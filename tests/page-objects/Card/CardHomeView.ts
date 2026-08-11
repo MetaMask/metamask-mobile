@@ -46,7 +46,7 @@ class CardHomeView {
   }
 
   get swapScreenSourceTokenArea(): Promise<AppiumElement> {
-    return Matchers.getElementByID('source-token-area');
+    return Matchers.getElementByID('source-token-selector-button');
   }
 
   /**
