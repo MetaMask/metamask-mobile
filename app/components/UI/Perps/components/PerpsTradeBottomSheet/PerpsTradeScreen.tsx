@@ -165,7 +165,7 @@ interface PerpsTradeScreenProps {
    * parent can record the picker being opened.
    */
   onPayWithPress: () => void;
-  onSubmit: () => void;
+  onSubmit: () => void | Promise<void | 'accountUnsupported'>;
   /** Closes the sheet right after `onSubmit`. */
   closesSheetOnSubmit?: boolean;
 }
@@ -360,10 +360,16 @@ const PerpsTradeScreen: React.FC<PerpsTradeScreenProps> = ({
 }) => {
   const { navigateTo, close, title, banner } = usePerpsTradeSheet();
   const marginModeLabel = getPerpsMarginModeLabel(marginMode);
-  const handleSubmitPress = () => {
-    onSubmit();
+  const handleSubmitPress = async () => {
+    const result = onSubmit();
     if (closesSheetOnSubmit) {
+      // Add funds is not a trade, so it has no account support check to wait
+      // for and the sheet closes right away.
       close();
+      return;
+    }
+    if ((await result) === 'accountUnsupported') {
+      navigateTo('accountUnsupported');
     }
   };
   const { denomination, setDenomination } = usePerpsSizeDenomination();
