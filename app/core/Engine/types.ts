@@ -627,6 +627,10 @@ import type {
   MfaRecoveryControllerState,
 } from '@metamask/mfa-recovery-controller';
 import type { MobileMfaRecoveryController } from './controllers/mfa-recovery-controller/mobile-mfa-recovery-controller';
+import type {
+  WatchOnlyAccountService,
+  WatchOnlyAccountServiceActions,
+} from '@metamask/watch-only-account-service';
 import { captureException } from '@sentry/react-native';
 import { Wallet } from '@metamask/wallet';
 
@@ -810,7 +814,8 @@ export type GlobalActions =
   | MoneyAccountLifecycleControllerActions
   | MfaRecoveryControllerActions
   | SentinelApiServiceActions
-  | MarketStatsServiceActions;
+  | MarketStatsServiceActions
+  | WatchOnlyAccountServiceActions;
 
 export type GlobalEvents =
   | SamplePetnamesControllerEvents
@@ -1071,6 +1076,7 @@ export type MessengerClients = {
   MoneyAccountUpgradeController: MoneyAccountUpgradeController;
   MoneyAccountLifecycleController: MoneyAccountLifecycleController;
   MfaRecoveryController: MobileMfaRecoveryController;
+  WatchOnlyAccountService: WatchOnlyAccountService;
 };
 
 /**
@@ -1273,7 +1279,8 @@ export type MessengerClientsToInitialize =
   | 'ChompApiService'
   | 'MoneyAccountUpgradeController'
   | 'MoneyAccountLifecycleController'
-  | 'MfaRecoveryController';
+  | 'MfaRecoveryController'
+  | 'WatchOnlyAccountService';
 
 /**
  * Callback that returns a controller messenger for a specific controller.
