@@ -691,7 +691,13 @@ export class Engine {
       MoneyAccountLifecycleController:
         messengerClientsByName.MoneyAccountLifecycleController,
       MfaRecoveryController: messengerClientsByName.MfaRecoveryController,
-      WatchOnlyAccountService: messengerClientsByName.WatchOnlyAccountService,
+      // Only constructed in dev builds with the watch-only gate on.
+      ...(messengerClientsByName.WatchOnlyAccountService
+        ? {
+            WatchOnlyAccountService:
+              messengerClientsByName.WatchOnlyAccountService,
+          }
+        : {}),
     };
 
     const childControllers = Object.assign({}, this.context);
