@@ -221,7 +221,7 @@ export const Amount = () => {
               color={textColor}
               cursor={{
                 animated: true,
-                style: styles.cursor,
+                style: { marginHorizontal: 0 },
                 testID: 'send-amount-cursor',
               }}
               fontFamily={FontFamily.Hero}
