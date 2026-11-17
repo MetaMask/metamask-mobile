@@ -43,6 +43,12 @@ import Logger from '../../../../../../util/Logger';
 import { selectMmPayDebugEnabled } from '../../../../../../reducers/experimentalSettings/selectors';
 import { setMmPayDebugEnabled } from '../../../../../../actions/experimental';
 import { isRc, isTestEnvironment } from '../../../../../../util/test/utils';
+import { selectSelectedInternalAccountByScope } from '../../../../../../selectors/multichainAccounts/accounts';
+import { SolScope } from '@metamask/keyring-api';
+import {
+  enableSolanaTestServerStrategy,
+  startSolanaTest,
+} from '../../../utils/solana-test';
 
 const POLYGON_USDCE_ADDRESS =
   '0x2791Bca1f2de4661ED88A30C99A7a9449Aa84174' as Hex;
@@ -86,6 +92,11 @@ export function ConfirmationsDeveloperOptions() {
           <>
             <ConfirmMembership />
             <ConfirmMembershipTrial />
+          </>
+        )}
+        <SolanaTest />
+        {isMoneyAccountDepositEnabled && (
+          <>
             <MembershipSubscription />
             <MoneyAccountDeposit />
           </>
@@ -389,6 +400,47 @@ function MoneyAccountWithdraw() {
       }
     />
   );
+}
+
+function SolanaTest() {
+  const evmAddress = useSelector(selectSelectedInternalAccountAddress);
+  const solanaAccount = useSelector(selectSelectedInternalAccountByScope)(
+    SolScope.Mainnet,
+  );
+  const { navigateToConfirmation } = useConfirmNavigation();
+
+  const { networkClientId } =
+    useSelector((state: RootState) =>
+      selectDefaultEndpointByChainId(state, CHAIN_IDS.ARBITRUM),
+    ) ?? {};
+
+  const handleDeposit = useCallback(async () => {
+    if (!evmAddress || !solanaAccount || !networkClientId) {
+      Logger.log(
+        'Developer Options: Solana test deposit requires EVM and Solana',
+      );
+      return;
+    }
+
+    try {
+      enableSolanaTestServerStrategy(process.env.MM_PAY_SERVER_BASE_URL);
+
+      const { amount } = await startSolanaTest({
+        evmAddress: evmAddress as Hex,
+        networkClientId,
+        solanaAccount,
+      });
+
+      navigateToConfirmation({ amount, stack: Routes.PREDICT.ROOT });
+    } catch (error) {
+      Logger.error(
+        error as Error,
+        'Developer Options: Solana test deposit failed',
+      );
+    }
+  }, [evmAddress, navigateToConfirmation, networkClientId, solanaAccount]);
+
+  return <DeveloperButton label="Solana Test" onPress={handleDeposit} />;
 }
 
 function useAddTransactionBatch() {

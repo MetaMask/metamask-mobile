@@ -25,6 +25,7 @@ import ContractDeployment from '../info/contract-deployment';
 import { PerpsDepositInfo } from '../info/perps-deposit-info';
 import { PredictDepositInfo } from '../info/predict-deposit-info';
 import { PredictNextDepositInfo } from '../info/predict-next-deposit-info';
+import { SolanaTestInfo } from '../info/solana-test-info';
 import { PredictClaimInfo } from '../info/predict-claim-info';
 import { PredictWithdrawInfo } from '../info/predict-withdraw-info';
 import { PerpsWithdrawInfo } from '../info/perps-withdraw-info';
@@ -130,6 +131,13 @@ const Info = ({ route }: InfoProps) => {
     ])
   ) {
     return <PredictNextDepositInfo />;
+  }
+
+  if (
+    transactionMetadata &&
+    hasTransactionType(transactionMetadata, [TransactionType.solanaTest])
+  ) {
+    return <SolanaTestInfo />;
   }
 
   if (

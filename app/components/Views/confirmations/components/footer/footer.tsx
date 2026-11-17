@@ -64,6 +64,7 @@ const HIDE_FOOTER_BY_DEFAULT_TYPES = [
   TransactionType.predictDeposit,
   TransactionType.predictKalshiDeposit,
   TransactionType.predictWithdraw,
+  TransactionType.solanaTest,
 ];
 
 export function Footer() {

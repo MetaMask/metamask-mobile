@@ -48,6 +48,15 @@ export const PERPS_WITHDRAW_TYPES = [
   TransactionType.perpsLighterWithdraw,
 ];
 
+/**
+ * Custom amount confirmations whose amount is provided by the caller and
+ * cannot be edited by the user.
+ */
+export const FIXED_AMOUNT_TRANSACTION_TYPES = [
+  TransactionType.membershipSubscription,
+  TransactionType.solanaTest,
+];
+
 export const CONFIRMATION_TRANSACTION_TYPES = [
   TransactionType.batch,
   TransactionType.contractInteraction,
@@ -61,6 +70,7 @@ export const CONFIRMATION_TRANSACTION_TYPES = [
   TransactionType.predictKalshiDeposit,
   TransactionType.revokeDelegation,
   TransactionType.simpleSend,
+  TransactionType.solanaTest,
   TransactionType.stakingClaim,
   TransactionType.stakingDeposit,
   TransactionType.stakingUnstake,
@@ -99,6 +109,7 @@ export const FULL_SCREEN_CONFIRMATIONS = [
   TransactionType.predictClaim,
   TransactionType.predictWithdraw,
   TransactionType.simpleSend,
+  TransactionType.solanaTest,
   TransactionType.stakingClaim,
   TransactionType.stakingDeposit,
   TransactionType.stakingUnstake,
@@ -182,6 +193,7 @@ export const MM_PAY_TRANSACTION_TYPES = [
   TransactionType.predictDepositAndOrder,
   TransactionType.predictKalshiDeposit,
   TransactionType.predictWithdraw,
+  TransactionType.solanaTest,
 ];
 
 /**
@@ -190,6 +202,7 @@ export const MM_PAY_TRANSACTION_TYPES = [
  */
 export const QUOTE_REQUIRED_TRANSACTION_TYPES = [
   ...MONEY_ACCOUNT_DEPOSIT_TYPES,
+  TransactionType.solanaTest,
 ] as const;
 
 /**
@@ -204,4 +217,5 @@ export const PAY_TOKEN_REQUIRED_TRANSACTION_TYPES = [
   TransactionType.predictDeposit,
   TransactionType.predictDepositAndOrder,
   TransactionType.predictKalshiDeposit,
+  TransactionType.solanaTest,
 ] as const;
