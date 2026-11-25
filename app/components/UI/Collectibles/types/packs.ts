@@ -14,12 +14,12 @@ export interface PopularPack {
   name: string;
   category: string;
   tier: number;
-  price?: number;
-  isOpen: boolean;
+  priceUsd?: number;
+  isMachineOpen: boolean;
 }
 
 export interface AvailablePopularPack extends PopularPack {
-  price: number;
+  priceUsd: number;
 }
 
 export interface CatalogPack {

@@ -6,7 +6,7 @@ import type { AvailablePopularPack, PopularPack } from '../types/packs';
 export const popularPacksLimit = 10;
 
 function isAvailable(pack: PopularPack): pack is AvailablePopularPack {
-  return pack.isOpen && pack.price !== undefined;
+  return pack.isMachineOpen && pack.priceUsd !== undefined;
 }
 
 export function selectPopularPacks(packs: PopularPack[]) {

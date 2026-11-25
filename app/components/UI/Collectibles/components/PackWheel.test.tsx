@@ -58,8 +58,8 @@ describe('PackWheel', () => {
     );
     expect(
       screen.getByText(
-        strings('collectibles.wheel.open_price', {
-          price: getFormatters().formatCurrency(first.price, 'USD'),
+        strings('collectibles.packs.open_price', {
+          price: getFormatters().formatCurrency(first.priceUsd, 'USD'),
         }),
       ),
     ).toBeOnTheScreen();

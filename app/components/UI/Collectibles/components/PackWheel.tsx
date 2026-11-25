@@ -32,9 +32,7 @@ const springAnimation: CarouselAnimation = {
   damping: 42,
 };
 
-function keyExtractor(pack: AvailablePopularPack) {
-  return pack.code;
-}
+const keyExtractor = (pack: AvailablePopularPack) => pack.code;
 
 function configurePanGesture(gesture: CarouselPanGesture) {
   gesture.activeOffsetX([-10, 10]).failOffsetY([-12, 12]);
@@ -114,22 +112,20 @@ function PackWheelCarousel({ packs }: Props) {
     }
   }
 
-  function renderItem({
+  const renderItem = ({
     item,
     index: itemIndex,
-  }: CarouselRenderItemInfo<AvailablePopularPack>) {
-    return (
-      <Pressable
-        className="flex-1 items-center justify-center"
-        accessibilityRole="button"
-        accessibilityLabel={item.name}
-        onPress={() => focusPack(itemIndex)}
-        testID={collectiblesTestIds.wheelPack(item.code)}
-      >
-        <PackArtPlaceholder />
-      </Pressable>
-    );
-  }
+  }: CarouselRenderItemInfo<AvailablePopularPack>) => (
+    <Pressable
+      className="flex-1 items-center justify-center"
+      accessibilityRole="button"
+      accessibilityLabel={item.name}
+      onPress={() => focusPack(itemIndex)}
+      testID={collectiblesTestIds.wheelPack(item.code)}
+    >
+      <PackArtPlaceholder />
+    </Pressable>
+  );
 
   return (
     <View testID={collectiblesTestIds.wheel}>
@@ -172,8 +168,8 @@ function PackWheelCarousel({ packs }: Props) {
           isFullWidth
           testID={collectiblesTestIds.wheelOpenButton}
         >
-          {strings('collectibles.wheel.open_price', {
-            price: formatCurrency(pack.price, 'USD'),
+          {strings('collectibles.packs.open_price', {
+            price: formatCurrency(pack.priceUsd, 'USD'),
           })}
         </Button>
       </View>
