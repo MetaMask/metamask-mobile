@@ -12,6 +12,10 @@ import {
 } from '#app/components/UI/Collectibles/routeNames';
 import { CollectiblesLayout } from './CollectiblesLayout';
 
+jest.mock('#app/components/UI/Collectibles/hooks/usePopularPacks', () => ({
+  usePopularPacks: () => ({ data: undefined }),
+}));
+
 interface MockPagerProps {
   children?: React.ReactNode;
   onPageSelected?: (e: { nativeEvent: { position: number } }) => void;

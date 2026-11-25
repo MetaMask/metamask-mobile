@@ -38752,6 +38752,7 @@ __metadata:
     react-native-quick-base64: "npm:3.0.0"
     react-native-quick-crypto: "npm:^1.1.9"
     react-native-reanimated: "npm:4.5.3"
+    react-native-reanimated-carousel: "npm:5.2.2"
     react-native-release-profiler: "npm:^0.4.4"
     react-native-render-html: "npm:^6.3.4"
     react-native-reorderable-list: "npm:^0.18.1"
@@ -45098,6 +45099,21 @@ __metadata:
     expo:
       optional: true
   checksum: 10/3a72178f8fc3f84d41b0434b094041939ee34ab7514848d9846e3ec5fcd2cf633bc206725b292cd5e7004f5aa260c4e45bf17125973ef7f9e5eba8145969964d
+  languageName: node
+  linkType: hard
+
+"react-native-reanimated-carousel@npm:5.2.2":
+  version: 5.2.2
+  resolution: "react-native-reanimated-carousel@npm:5.2.2"
+  peerDependencies:
+    react: ">=18.0.0"
+    react-native: ">=0.80.0"
+    react-native-gesture-handler: ">=2.9.0 <4.0.0"
+    react-native-reanimated: ">=4.1.0"
+    react-native-worklets: ">=0.5.0"
+  bin:
+    rnrc-v5-codemod: scripts/codemods/v5.mjs
+  checksum: 10/1414e122ae71d07b8dbc3ff795fa0d9c99f9c5e8db6af66d217437ec7675bb09ce6cf2d4b8b61b5957165ac910f327762d0473aa6a20f9c9affb0af21d174fba
   languageName: node
   linkType: hard
 

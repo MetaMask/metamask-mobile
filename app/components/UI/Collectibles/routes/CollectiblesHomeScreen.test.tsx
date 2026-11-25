@@ -5,6 +5,10 @@ import { strings } from '../../../../../locales/i18n';
 import { collectiblesTestIds } from '#app/components/UI/Collectibles/Collectibles.testIds';
 import { CollectiblesHomeScreen } from './CollectiblesHomeScreen';
 
+jest.mock('#app/components/UI/Collectibles/hooks/usePopularPacks', () => ({
+  usePopularPacks: () => ({ data: undefined }),
+}));
+
 const mockGoBack = jest.fn();
 let mockParams: { tab?: string } | undefined;
 

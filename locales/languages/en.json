@@ -5500,6 +5500,11 @@
     },
     "marketplace": {
       "coming_soon": "Coming soon"
+    },
+    "wheel": {
+      "category_tier": "{{category}} · Tier {{tier}}",
+      "open": "Open",
+      "open_price": "Open · {{price}}"
     }
   },
   "collectible": {

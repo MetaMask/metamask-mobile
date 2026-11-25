@@ -8,3 +8,16 @@ export interface HomePack {
   // Missing when the pack has no price; those tiles are hidden.
   priceLabel?: string;
 }
+
+export interface PopularPack {
+  code: string;
+  name: string;
+  category: string;
+  tier: number;
+  price?: number;
+  isOpen: boolean;
+}
+
+export interface AvailablePopularPack extends PopularPack {
+  price: number;
+}

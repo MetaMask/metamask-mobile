@@ -4,6 +4,7 @@ import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { strings } from '../../../../../locales/i18n';
 import { View } from '../../primitives/View';
 import { LandingSection } from '../components/LandingSection';
+import { PackWheel } from '../components/PackWheel';
 import { collectiblesTestIds } from '../Collectibles.testIds';
 
 export function PopularView() {
@@ -14,10 +15,9 @@ export function PopularView() {
       contentContainerStyle={tw.style('gap-4 pb-6 pt-4')}
       testID={collectiblesTestIds.popularView}
     >
-      <View
-        className="mx-4 h-64 rounded-2xl bg-muted"
-        testID={collectiblesTestIds.landingHero}
-      />
+      <View testID={collectiblesTestIds.landingHero}>
+        <PackWheel />
+      </View>
       <LandingSection
         name="just-opened"
         title={strings('collectibles.landing.just_opened')}

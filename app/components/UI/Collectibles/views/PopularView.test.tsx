@@ -5,12 +5,19 @@ import { strings } from '../../../../../locales/i18n';
 import { collectiblesTestIds } from '#app/components/UI/Collectibles/Collectibles.testIds';
 import { PopularView } from './PopularView';
 
+jest.mock('#app/components/UI/Collectibles/hooks/usePopularPacks', () => ({
+  usePopularPacks: () => ({ data: undefined }),
+}));
+
 describe('PopularView', () => {
   it('shows the hero and the sections', () => {
     renderWithProvider(<PopularView />);
 
     expect(
       screen.getByTestId(collectiblesTestIds.landingHero),
+    ).toBeOnTheScreen();
+    expect(
+      screen.getByTestId(collectiblesTestIds.wheelSkeleton),
     ).toBeOnTheScreen();
     for (const name of ['just-opened', 'epic-vs-odds', 'greatest-hits']) {
       expect(
