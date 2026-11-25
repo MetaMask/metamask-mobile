@@ -21,3 +21,28 @@ export interface PopularPack {
 export interface AvailablePopularPack extends PopularPack {
   price: number;
 }
+
+export interface CatalogPack {
+  code: string;
+  name: string;
+  openedCount: number;
+  priceUsd?: number;
+  isMachineOpen: boolean;
+  imageUrl?: string;
+}
+
+export interface ListedPack extends CatalogPack {
+  priceUsd: number;
+  categoryId?: string;
+}
+
+export interface PackCategory {
+  id: string;
+  name: string;
+  iconUrl?: string;
+}
+
+export interface PackCategoryMapping {
+  categories: PackCategory[];
+  packCategories: Record<string, string>;
+}
