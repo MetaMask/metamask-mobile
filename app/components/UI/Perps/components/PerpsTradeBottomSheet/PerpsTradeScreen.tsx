@@ -165,7 +165,7 @@ interface PerpsTradeScreenProps {
    * parent can record the picker being opened.
    */
   onPayWithPress: () => void;
-  onSubmit: () => void | Promise<void | 'accountUnsupported'>;
+  onSubmit: () => void | Promise<'accountUnsupported' | undefined>;
   /** Closes the sheet right after `onSubmit`. */
   closesSheetOnSubmit?: boolean;
 }
