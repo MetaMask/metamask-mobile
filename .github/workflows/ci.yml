@@ -1132,19 +1132,35 @@ jobs:
       - uses: actions/checkout@v6
         if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' && env.RESOLVED_RUNNER_PROVIDER != 'namespace' }}
       - uses: ./.github/actions/setup-ci-js-deps
+        id: setup-js-deps
         if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' }}
         with:
           runner_provider: ${{ env.RESOLVED_RUNNER_PROVIDER }}
+          jest_cache_name: unit
+          jest_cache_key_suffix: shard-${{ matrix.shard }}
       - name: Prepare results directory
         if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' }}
         run: mkdir -p tests/results
       # The "10" in this command is the total number of shards. It must be kept
       # in sync with the length of matrix.shard
       # Namespace Linux: --maxWorkers=33% (~3 workers on 8 vCPU) + 12GiB heap.
-      - if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' }}
-        run: yarn test:unit --shard=${{ matrix.shard }}/10${{ env.RESOLVED_RUNNER_PROVIDER == 'namespace' && ' --maxWorkers=33%' || '' }} --workerIdleMemoryLimit=2GB --forceExit --silent --coverageReporters=json ${JEST_COVERAGE_FLAG:+$JEST_COVERAGE_FLAG} --json --outputFile=tests/results/unit-test-results-${{ matrix.shard }}.json
+      # Run from the pinned workspace so babel-jest's absolute paths match main.
+      - name: Run unit tests
+        shell: bash
+        if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' }}
         env:
           NODE_OPTIONS: --max_old_space_size=12288
+        run: |
+          set -euo pipefail
+          cd "${JEST_WORKSPACE:-$GITHUB_WORKSPACE}"
+          yarn test:unit --shard=${{ matrix.shard }}/10${{ env.RESOLVED_RUNNER_PROVIDER == 'namespace' && ' --maxWorkers=33%' || '' }} --workerIdleMemoryLimit=2GB --forceExit --silent --coverageReporters=json ${JEST_COVERAGE_FLAG:+$JEST_COVERAGE_FLAG} --json --outputFile=tests/results/unit-test-results-${{ matrix.shard }}.json
+      - name: Save Jest cache on main
+        if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.setup-js-deps.outputs.jest_cache_hit != 'true' && steps.setup-js-deps.outputs.jest_cache_key != '' }}
+        continue-on-error: true
+        uses: actions/cache/save@v6
+        with:
+          path: /opt/jest-cache/unit
+          key: ${{ steps.setup-js-deps.outputs.jest_cache_key }}
       - name: Rename coverage report and extract test count for this shard
         if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' }}
         shell: bash
@@ -1480,21 +1496,35 @@ jobs:
       - uses: actions/checkout@v6
         if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' && env.RESOLVED_RUNNER_PROVIDER != 'namespace' }}
       - uses: ./.github/actions/setup-ci-js-deps
+        id: setup-js-deps
         if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' }}
         with:
           runner_provider: ${{ env.RESOLVED_RUNNER_PROVIDER }}
+          jest_cache_name: cv
+          jest_cache_key_suffix: shard-${{ matrix.shard }}
       - name: Prepare results directory
         if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' }}
         run: mkdir -p tests/results
-      - if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' }}
+      - name: Run component view tests
+        shell: bash
+        if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' }}
+        env:
+          NODE_OPTIONS: ${{ env.RESOLVED_RUNNER_PROVIDER == 'namespace' && '--max-old-space-size=12288' || '--max-old-space-size=20480' }}
         run: |
+          set -euo pipefail
+          cd "${JEST_WORKSPACE:-$GITHUB_WORKSPACE}"
           yarn test:view:ci \
             --shard=${{ matrix.shard }}/6 \
             ${JEST_COVERAGE_FLAG:+$JEST_COVERAGE_FLAG} \
             --json \
             --outputFile=tests/results/cv-test-results-${{ matrix.shard }}.json
-        env:
-          NODE_OPTIONS: ${{ env.RESOLVED_RUNNER_PROVIDER == 'namespace' && '--max-old-space-size=12288' || '--max-old-space-size=20480' }}
+      - name: Save Jest cache on main
+        if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.setup-js-deps.outputs.jest_cache_hit != 'true' && steps.setup-js-deps.outputs.jest_cache_key != '' }}
+        continue-on-error: true
+        uses: actions/cache/save@v6
+        with:
+          path: /opt/jest-cache/cv
+          key: ${{ steps.setup-js-deps.outputs.jest_cache_key }}
       - name: Rename coverage report and extract test count for this shard
         if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' }}
         shell: bash
@@ -1644,21 +1674,35 @@ jobs:
       - uses: actions/checkout@v6
         if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' && env.RESOLVED_RUNNER_PROVIDER != 'namespace' }}
       - uses: ./.github/actions/setup-ci-js-deps
+        id: setup-js-deps
         if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' }}
         with:
           runner_provider: ${{ env.RESOLVED_RUNNER_PROVIDER }}
+          jest_cache_name: integration
+          jest_cache_key_suffix: shard-${{ matrix.shard }}
       - name: Prepare results directory
         if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' }}
         run: mkdir -p tests/results
-      - if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' }}
+      - name: Run integration tests
+        shell: bash
+        if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' }}
+        env:
+          NODE_OPTIONS: ${{ env.RESOLVED_RUNNER_PROVIDER == 'namespace' && format('--max-old-space-size={0}', matrix.heap_mb) || '--max-old-space-size=20480' }}
         run: |
+          set -euo pipefail
+          cd "${JEST_WORKSPACE:-$GITHUB_WORKSPACE}"
           yarn test:integration:ci \
             --shard=${{ matrix.shard }}/2 \
             ${JEST_COVERAGE_FLAG:+$JEST_COVERAGE_FLAG} \
             --json \
             --outputFile=tests/results/integration-test-results-${{ matrix.shard }}.json
-        env:
-          NODE_OPTIONS: ${{ env.RESOLVED_RUNNER_PROVIDER == 'namespace' && format('--max-old-space-size={0}', matrix.heap_mb) || '--max-old-space-size=20480' }}
+      - name: Save Jest cache on main
+        if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.setup-js-deps.outputs.jest_cache_hit != 'true' && steps.setup-js-deps.outputs.jest_cache_key != '' }}
+        continue-on-error: true
+        uses: actions/cache/save@v6
+        with:
+          path: /opt/jest-cache/integration
+          key: ${{ steps.setup-js-deps.outputs.jest_cache_key }}
       - name: Rename coverage report and extract test count for this shard
         if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' }}
         shell: bash
