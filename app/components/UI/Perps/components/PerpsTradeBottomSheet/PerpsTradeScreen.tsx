@@ -984,7 +984,9 @@ const PerpsTradeScreen: React.FC<PerpsTradeScreenProps> = ({
                 size={ButtonSize.Lg}
                 isFullWidth
                 isDisabled={isSubmitDisabled}
-                onPress={handleSubmitPress}
+                onPress={() => {
+                  void handleSubmitPress();
+                }}
                 testID={PerpsTradeSheetSelectorsIDs.PLACE_ORDER_BUTTON}
               >
                 {submitLabel ?? directionLabel}
@@ -996,7 +998,9 @@ const PerpsTradeScreen: React.FC<PerpsTradeScreenProps> = ({
                 isFullWidth
                 isDisabled={isSubmitDisabled}
                 isLoading={isSubmitting}
-                onPress={handleSubmitPress}
+                onPress={() => {
+                  void handleSubmitPress();
+                }}
                 testID={PerpsTradeSheetSelectorsIDs.PLACE_ORDER_BUTTON}
               >
                 {submitLabel ?? directionLabel}
