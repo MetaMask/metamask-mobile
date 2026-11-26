@@ -1379,8 +1379,8 @@ const Wallet = ({
                     homepageSearchReturnTransition,
                   )}
                   showSearchPastePill={showPastePill}
-                  handleSearchPastePress={() => {
-                    handlePastePress().catch((error) =>
+                  handleSearchPastePress={(origin) => {
+                    handlePastePress(origin).catch((error) =>
                       Logger.error(
                         error as Error,
                         'Error handling homepage search paste',
