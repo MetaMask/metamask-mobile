@@ -3562,7 +3562,7 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
               variant={ButtonVariant.Secondary}
               size={ButtonSizeRNDesignSystem.Lg}
               onPress={() => handlePercentagePress(0.25)}
-              twClassName="flex-1 min-w-0 h-12 rounded-xl"
+              className="h-12 min-w-0 flex-1 rounded-xl"
             >
               25%
             </Button>
@@ -3571,7 +3571,7 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
               variant={ButtonVariant.Secondary}
               size={ButtonSizeRNDesignSystem.Lg}
               onPress={() => handlePercentagePress(0.5)}
-              twClassName="flex-1 min-w-0 h-12 rounded-xl"
+              className="h-12 min-w-0 flex-1 rounded-xl"
             >
               50%
             </Button>
@@ -3580,7 +3580,7 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
               variant={ButtonVariant.Secondary}
               size={ButtonSizeRNDesignSystem.Lg}
               onPress={handleMaxPress}
-              twClassName="flex-1 min-w-0 h-12 rounded-xl"
+              className="h-12 min-w-0 flex-1 rounded-xl"
             >
               {strings('perps.deposit.max_button')}
             </Button>
@@ -3589,7 +3589,7 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
               variant={ButtonVariant.Secondary}
               size={ButtonSizeRNDesignSystem.Lg}
               onPress={handleDonePress}
-              twClassName="flex-1 min-w-0 h-12 rounded-xl"
+              className="h-12 min-w-0 flex-1 rounded-xl"
             >
               {strings('perps.deposit.done_button')}
             </Button>
@@ -3606,7 +3606,7 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
       )}
       {/* OI Cap Warning - Shows when market is at capacity */}
       {!isInputFocused && isAtOICap && (
-        <Box twClassName="px-4 mb-4">
+        <Box className="mb-4 px-4">
           <PerpsOICapWarning symbol={orderForm.asset} variant="banner" />
         </Box>
       )}
@@ -3622,7 +3622,7 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
             notionalUsd={orderForm.amount}
             twClassName="mb-3"
           />
-          <Box twClassName="-mx-4 mb-3 border-t border-muted" />
+          <Box className="-mx-4 mb-3 border-t border-muted" />
 
           {footerErrors.length > 0 &&
             !isLoadingMarketData &&
