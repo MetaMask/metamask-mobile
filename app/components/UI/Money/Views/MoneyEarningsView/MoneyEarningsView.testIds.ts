@@ -14,12 +14,18 @@ export const MoneyEarningsViewTestIds = {
   APY_CHANGE: 'money-earnings-view-apy-change',
   APY_DATE_RANGE: 'money-earnings-view-apy-date-range',
   APY_CHART: 'money-earnings-view-apy-chart',
+  APY_CHART_PLOT: 'money-earnings-view-apy-chart-plot',
+  APY_CHART_LINE: 'money-earnings-view-apy-chart-line',
   APY_CHART_MARKER: 'money-earnings-view-apy-chart-marker',
   APY_CHART_AXIS_LABEL: (index: number): string =>
     `money-earnings-view-apy-chart-axis-label-${index}`,
   APY_CHART_POINT: (index: number): string =>
     `money-earnings-view-apy-chart-point-${index}`,
+  APY_CHART_GRIDLINE: (index: number): string =>
+    `money-earnings-view-apy-chart-gridline-${index}`,
   APY_RANGE_SELECTOR: 'money-earnings-view-apy-range-selector',
+  APY_RANGE_OPTION: (range: string): string =>
+    `money-earnings-view-apy-range-option-${range}`,
   APY_LOADING: 'money-earnings-view-apy-loading',
   APY_ERROR: 'money-earnings-view-apy-error',
   APY_EMPTY: 'money-earnings-view-apy-empty',

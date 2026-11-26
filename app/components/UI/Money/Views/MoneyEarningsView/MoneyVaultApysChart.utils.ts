@@ -259,3 +259,16 @@ export const getApyChartGeometry = (
 
   return { coordinates, minApyPercent, maxApyPercent };
 };
+
+/**
+ * Builds one SVG path for APY chart coordinates.
+ *
+ * @param coordinates - APY chart coordinates.
+ * @returns SVG path data, or an empty string for no coordinates.
+ */
+export const getApyChartPath = (
+  coordinates: MoneyVaultApysChartGeometry['coordinates'],
+): string =>
+  coordinates
+    .map(({ x, y }, index) => `${index === 0 ? 'M' : 'L'} ${x} ${y}`)
+    .join(' ');

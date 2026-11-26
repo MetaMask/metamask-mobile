@@ -1,0 +1,147 @@
+import React from 'react';
+import { AccessibilityInfo } from 'react-native';
+import { act } from '@testing-library/react-native';
+import renderWithProvider from '../../../../../util/test/renderWithProvider';
+import { strings } from '../../../../../../locales/i18n';
+import MoneyVaultApysChart from './MoneyVaultApysChart';
+import { MoneyEarningsViewTestIds } from './MoneyEarningsView.testIds';
+import type { MoneyVaultApysChartModel } from './MoneyVaultApysChart.types';
+
+const createModel = (): MoneyVaultApysChartModel => ({
+  points: [
+    { timestamp: '2026-11-01T00:00:00.000Z', apyPercent: 5 },
+    { timestamp: '2026-11-02T00:00:00.000Z', apyPercent: 6 },
+    { timestamp: '2026-11-03T00:00:00.000Z', apyPercent: 7 },
+  ],
+  minApyPercent: 5,
+  maxApyPercent: 7,
+  currentApyPercent: 7.2,
+});
+
+const createGestureEvent = (locationX: number) => ({
+  nativeEvent: { locationX },
+  touchHistory: {
+    indexOfSingleActiveTouch: 0,
+    mostRecentTimeStamp: 1,
+    numberActiveTouches: 1,
+    touchBank: [
+      {
+        touchActive: true,
+        startPageX: locationX,
+        startPageY: 0,
+        startTimeStamp: 1,
+        currentPageX: locationX,
+        currentPageY: 0,
+        currentTimeStamp: 1,
+        previousPageX: locationX,
+        previousPageY: 0,
+        previousTimeStamp: 1,
+      },
+    ],
+  },
+});
+
+describe('MoneyVaultApysChart', () => {
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it('renders one line path, two gridlines, axis labels, and latest marker', () => {
+    const { getByTestId } = renderWithProvider(
+      <MoneyVaultApysChart model={createModel()} />,
+    );
+
+    const line = getByTestId(MoneyEarningsViewTestIds.APY_CHART_LINE);
+    expect(line).toBeOnTheScreen();
+    expect(line.props.d).toMatch(/^M /);
+    expect(
+      getByTestId(MoneyEarningsViewTestIds.APY_CHART_GRIDLINE(0)),
+    ).toBeOnTheScreen();
+    expect(
+      getByTestId(MoneyEarningsViewTestIds.APY_CHART_GRIDLINE(1)),
+    ).toBeOnTheScreen();
+    expect(
+      getByTestId(MoneyEarningsViewTestIds.APY_CHART_AXIS_LABEL(0)),
+    ).toHaveTextContent(
+      strings('money.earnings.apy_axis_label', { percentage: 7 }),
+    );
+    expect(
+      getByTestId(MoneyEarningsViewTestIds.APY_CHART_AXIS_LABEL(1)),
+    ).toHaveTextContent(
+      strings('money.earnings.apy_axis_label', { percentage: 5 }),
+    );
+    expect(
+      getByTestId(MoneyEarningsViewTestIds.APY_CHART_MARKER).props.cx,
+    ).toBe(320);
+  });
+
+  it('moves the marker during scrub and restores the latest marker on release', () => {
+    const { getByTestId } = renderWithProvider(
+      <MoneyVaultApysChart model={createModel()} />,
+    );
+    const plot = getByTestId(MoneyEarningsViewTestIds.APY_CHART_PLOT);
+    const marker = () => getByTestId(MoneyEarningsViewTestIds.APY_CHART_MARKER);
+
+    act(() => {
+      plot.props.onResponderGrant(createGestureEvent(0), {});
+    });
+    expect(marker().props.cx).toBe(0);
+
+    act(() => {
+      plot.props.onResponderRelease(createGestureEvent(0), {});
+    });
+    expect(marker().props.cx).toBe(320);
+  });
+
+  it('exposes adjustable accessibility actions and announces selected points', () => {
+    const announceForAccessibility = jest
+      .spyOn(AccessibilityInfo, 'announceForAccessibility')
+      .mockImplementation(() => undefined);
+    const { getByTestId } = renderWithProvider(
+      <MoneyVaultApysChart model={createModel()} />,
+    );
+    const chart = getByTestId(MoneyEarningsViewTestIds.APY_CHART);
+
+    expect(chart.props.accessibilityRole).toBe('adjustable');
+    expect(chart.props.accessibilityActions).toEqual(
+      expect.arrayContaining([
+        {
+          name: 'increment',
+          label: strings('money.earnings.apy_accessibility_increment'),
+        },
+        {
+          name: 'decrement',
+          label: strings('money.earnings.apy_accessibility_decrement'),
+        },
+        {
+          name: 'activate',
+          label: strings('money.earnings.apy_accessibility_reset'),
+        },
+      ]),
+    );
+
+    act(() => {
+      chart.props.onAccessibilityAction({
+        nativeEvent: { actionName: 'decrement' },
+      });
+    });
+
+    expect(chart.props.accessibilityLabel).toContain('6% APY');
+    expect(announceForAccessibility).toHaveBeenLastCalledWith(
+      chart.props.accessibilityLabel,
+    );
+
+    act(() => {
+      chart.props.onAccessibilityAction({
+        nativeEvent: { actionName: 'activate' },
+      });
+    });
+
+    expect(chart.props.accessibilityLabel).toContain('7.2% APY');
+    expect(announceForAccessibility).toHaveBeenLastCalledWith(
+      strings('money.earnings.apy_current_accessibility', {
+        percentage: 7.2,
+      }),
+    );
+  });
+});

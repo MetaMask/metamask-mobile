@@ -10,6 +10,7 @@ import {
   formatApyPercent,
   formatSignedApyChange,
   getApyChartGeometry,
+  getApyChartPath,
   getApyChartPoints,
 } from './MoneyVaultApysChart.utils';
 import type {
@@ -263,6 +264,18 @@ describe('MoneyVaultApysChart.utils', () => {
 
       expect(getApyChartGeometry([], 100, 50)).toBeUndefined();
       expect(getApyChartGeometry([point], 0, 50)).toBeUndefined();
+    });
+
+    it('builds one SVG path from chart coordinates', () => {
+      const points: MoneyVaultApysChartPoint[] = [
+        { timestamp: '2026-11-01T00:00:00.000Z', apyPercent: 2 },
+        { timestamp: '2026-11-02T00:00:00.000Z', apyPercent: 8 },
+      ];
+      const geometry = getApyChartGeometry(points, 100, 50);
+
+      const result = getApyChartPath(geometry?.coordinates ?? []);
+
+      expect(result).toBe('M 0 50 L 100 0');
     });
   });
 });
