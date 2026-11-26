@@ -115,6 +115,19 @@ export const buildApyChartModel = (
 };
 
 /**
+ * Formats an APY percentage value.
+ *
+ * @param percentage - APY already converted to percentage units.
+ * @returns Formatted percentage, or undefined for unavailable/non-finite data.
+ */
+export const formatApyPercentageValue = (
+  percentage: number | undefined,
+): string | undefined =>
+  percentage !== undefined && Number.isFinite(percentage)
+    ? `${percentage}%`
+    : undefined;
+
+/**
  * Formats a decimal APY string as a one-decimal percentage.
  *
  * @param value - Decimal APY value from the API.
@@ -124,9 +137,24 @@ export const formatApyPercent = (
   value: string | null | undefined,
 ): string | undefined => {
   const percentage = toApyPercent(parseApy(value));
-  return percentage !== undefined && Number.isFinite(percentage)
-    ? `${percentage}%`
-    : undefined;
+  return formatApyPercentageValue(percentage);
+};
+
+/**
+ * Formats an APY percentage value with an explicit positive sign.
+ *
+ * @param percentage - APY change already converted to percentage units.
+ * @returns Signed formatted percentage, or undefined when unavailable.
+ */
+export const formatSignedApyPercentageValue = (
+  percentage: number | undefined,
+): string | undefined => {
+  const formattedPercentage = formatApyPercentageValue(percentage);
+  if (formattedPercentage === undefined || percentage === undefined) {
+    return undefined;
+  }
+
+  return percentage > 0 ? `+${formattedPercentage}` : formattedPercentage;
 };
 
 /**
@@ -139,15 +167,7 @@ export const formatSignedApyChange = (
   value: string | null | undefined,
 ): string | undefined => {
   const percentage = toApyPercent(parseApy(value));
-  if (percentage === undefined || !Number.isFinite(percentage)) {
-    return undefined;
-  }
-
-  if (percentage > 0) {
-    return `+${percentage}%`;
-  }
-
-  return `${percentage}%`;
+  return formatSignedApyPercentageValue(percentage);
 };
 
 /**
