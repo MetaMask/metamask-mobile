@@ -171,16 +171,7 @@ export const useBridgeConfirm = ({
       const moneyOp = resolveMoneyAccountOperation(sourceToken, destToken);
       const isPreDepositSwapFail =
         isFailed && moneyOp === MoneyAccountAction.Deposit;
-      if (moneyOp && !isPreDepositSwapFail) {
-        navigation.navigate(
-          Routes.HOME_TABS,
-          {
-            screen: Routes.MONEY.ROOT,
-            params: { screen: Routes.MONEY.HOME },
-          },
-          { pop: true },
-        );
-      } else {
+      if (!moneyOp || isPreDepositSwapFail) {
         navigation.navigate(Routes.BRIDGE.MODALS.ROOT, {
           screen: Routes.BRIDGE.MODALS.POST_TRADE_MODAL,
           params: modalParams,
