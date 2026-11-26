@@ -9,15 +9,15 @@ import {
 } from 'react-native-reanimated-carousel';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import {
+  Button,
   ButtonVariant,
+  Text,
   TextColor,
   TextVariant,
 } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../locales/i18n';
 import { useFormatters } from '../../../hooks/useFormatters';
 import { View } from '../../primitives/View';
-import { Text } from '../../primitives/Text';
-import { Button } from '../../primitives/Button';
 import { Pressable } from '../../primitives/Pressable';
 import { Skeleton } from '../../primitives/Skeleton';
 import { usePopularPacks } from '../hooks/usePopularPacks';
