@@ -1,0 +1,241 @@
+import { getIntlDateTimeFormatter } from '../../../../../util/intl';
+import { parseApy, toApyPercent } from '../../utils/apy';
+import type {
+  VaultApyHistoryDailyPoint,
+  VaultApyHistoryResponse,
+} from '../../types/moneyHistoricalVaultApys';
+import type {
+  MoneyVaultApysChartGeometry,
+  MoneyVaultApysChartModel,
+  MoneyVaultApysChartPoint,
+  MoneyVaultApysChartRange,
+  MoneyVaultApysDateRange,
+} from './MoneyVaultApysChart.types';
+
+export const APY_RANGE_DAYS: Record<MoneyVaultApysChartRange, number> = {
+  '1W': 7,
+  '1M': 30,
+  '3M': 90,
+  '6M': 180,
+  All: 365,
+};
+
+const CURRENT_APY_DAYS = 7;
+
+const isFiniteTimestamp = (timestamp: string): boolean =>
+  Number.isFinite(Date.parse(timestamp));
+
+const toChartPoint = (
+  point: VaultApyHistoryDailyPoint,
+): MoneyVaultApysChartPoint | undefined => {
+  if (point.status !== 'available' || !isFiniteTimestamp(point.boundary_at)) {
+    return undefined;
+  }
+
+  const apyPercent = toApyPercent(parseApy(point.apy));
+  return apyPercent !== undefined && Number.isFinite(apyPercent)
+    ? { timestamp: point.boundary_at, apyPercent }
+    : undefined;
+};
+
+/**
+ * Returns finite, available APY points for the selected trailing window.
+ *
+ * @param response - Historical vault APY response.
+ * @param range - Trailing chart range.
+ * @returns Chronological chart points, or an empty array when unavailable.
+ */
+export const getApyChartPoints = (
+  response: VaultApyHistoryResponse | undefined,
+  range: MoneyVaultApysChartRange,
+): MoneyVaultApysChartPoint[] => {
+  const dailyApy = response?.vaults[0]?.daily_apy;
+  if (!dailyApy) {
+    return [];
+  }
+
+  return dailyApy.slice(-APY_RANGE_DAYS[range]).flatMap((point) => {
+    const chartPoint = toChartPoint(point);
+    return chartPoint ? [chartPoint] : [];
+  });
+};
+
+const getCurrentApyDateRange = (
+  dailyApy: VaultApyHistoryDailyPoint[],
+): MoneyVaultApysDateRange | undefined => {
+  const latestSeven = dailyApy.slice(-CURRENT_APY_DAYS);
+  const firstTimestamp = latestSeven.find((point) =>
+    isFiniteTimestamp(point.boundary_at),
+  )?.boundary_at;
+  const lastTimestamp = [...latestSeven]
+    .reverse()
+    .find((point) => isFiniteTimestamp(point.boundary_at))?.boundary_at;
+
+  return firstTimestamp && lastTimestamp
+    ? { start: firstTimestamp, end: lastTimestamp }
+    : undefined;
+};
+
+/**
+ * Builds the APY data needed by the hero and chart.
+ *
+ * @param response - Historical vault APY response.
+ * @param range - Trailing chart range.
+ * @returns APY model, or undefined when no finite chart data exists.
+ */
+export const buildApyChartModel = (
+  response: VaultApyHistoryResponse | undefined,
+  range: MoneyVaultApysChartRange,
+): MoneyVaultApysChartModel | undefined => {
+  const vault = response?.vaults[0];
+  if (!vault) {
+    return undefined;
+  }
+
+  const points = getApyChartPoints(response, range);
+  if (points.length === 0) {
+    return undefined;
+  }
+
+  const apyValues = points.map(({ apyPercent }) => apyPercent);
+  const period = vault.periods?.['7d'];
+  const currentApyPercent = toApyPercent(parseApy(period?.realized_period_apy));
+  const currentApyChangePercent = toApyPercent(
+    parseApy(period?.absolute_change),
+  );
+
+  return {
+    points,
+    minApyPercent: Math.min(...apyValues),
+    maxApyPercent: Math.max(...apyValues),
+    currentApyPercent,
+    currentApyChangePercent,
+    currentApyDateRange: getCurrentApyDateRange(vault.daily_apy),
+  };
+};
+
+/**
+ * Formats a decimal APY string as a one-decimal percentage.
+ *
+ * @param value - Decimal APY value from the API.
+ * @returns Formatted percentage, or undefined for unavailable/non-finite data.
+ */
+export const formatApyPercent = (
+  value: string | null | undefined,
+): string | undefined => {
+  const percentage = toApyPercent(parseApy(value));
+  return percentage !== undefined && Number.isFinite(percentage)
+    ? `${percentage}%`
+    : undefined;
+};
+
+/**
+ * Formats a decimal APY change with an explicit positive sign.
+ *
+ * @param value - Decimal APY change from the API.
+ * @returns Signed formatted percentage, or undefined when unavailable.
+ */
+export const formatSignedApyChange = (
+  value: string | null | undefined,
+): string | undefined => {
+  const percentage = toApyPercent(parseApy(value));
+  if (percentage === undefined || !Number.isFinite(percentage)) {
+    return undefined;
+  }
+
+  if (percentage > 0) {
+    return `+${percentage}%`;
+  }
+
+  return `${percentage}%`;
+};
+
+/**
+ * Formats an APY timestamp in UTC.
+ *
+ * @param timestamp - ISO timestamp.
+ * @param locale - Locale used for formatting.
+ * @returns Localized UTC date, or undefined for an invalid timestamp.
+ */
+export const formatApyDate = (
+  timestamp: string,
+  locale: string,
+): string | undefined => {
+  if (!isFiniteTimestamp(timestamp)) {
+    return undefined;
+  }
+
+  return getIntlDateTimeFormatter(locale, {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(new Date(timestamp));
+};
+
+/**
+ * Formats an APY date range in UTC.
+ *
+ * @param dateRange - Inclusive daily APY date bounds.
+ * @param locale - Locale used for formatting.
+ * @returns Localized UTC date range, or undefined for invalid bounds.
+ */
+export const formatApyDateRange = (
+  dateRange: MoneyVaultApysDateRange | undefined,
+  locale: string,
+): string | undefined => {
+  if (!dateRange) {
+    return undefined;
+  }
+
+  const start = formatApyDate(dateRange.start, locale);
+  const end = formatApyDate(dateRange.end, locale);
+  if (!start || !end) {
+    return undefined;
+  }
+
+  return start === end ? start : `${start} – ${end}`;
+};
+
+/**
+ * Calculates chart coordinates from APY points.
+ *
+ * Flat series use a centered horizontal line and retain their real labels.
+ *
+ * @param points - Chronological APY points.
+ * @param width - Chart width in view-box units.
+ * @param height - Chart height in view-box units.
+ * @returns Geometry, or undefined for empty/invalid dimensions.
+ */
+export const getApyChartGeometry = (
+  points: MoneyVaultApysChartPoint[],
+  width: number,
+  height: number,
+): MoneyVaultApysChartGeometry | undefined => {
+  if (
+    points.length === 0 ||
+    !Number.isFinite(width) ||
+    !Number.isFinite(height) ||
+    width <= 0 ||
+    height <= 0
+  ) {
+    return undefined;
+  }
+
+  const apyValues = points.map(({ apyPercent }) => apyPercent);
+  const minApyPercent = Math.min(...apyValues);
+  const maxApyPercent = Math.max(...apyValues);
+  const apyRange = maxApyPercent - minApyPercent;
+  const lastIndex = points.length - 1;
+
+  const coordinates = points.map((point, index) => ({
+    ...point,
+    x: lastIndex === 0 ? width / 2 : (index / lastIndex) * width,
+    y:
+      apyRange === 0
+        ? height / 2
+        : ((maxApyPercent - point.apyPercent) / apyRange) * height,
+  }));
+
+  return { coordinates, minApyPercent, maxApyPercent };
+};
