@@ -46,9 +46,7 @@ describe('MoneyEarningsView', () => {
     expect(
       await findByTestId(MoneyEarningsViewTestIds.HERO_TOTAL),
     ).toHaveTextContent('+$30.00');
-    expect(
-      getByTestId(MoneyEarningsViewTestIds.HERO_PERIOD_DATE),
-    ).toHaveTextContent('Oct 18 – Nov 15');
+    expect(getByText('Oct 18 – Nov 15')).toBeOnTheScreen();
     expect(
       getByText(strings('money.earnings.payouts_disclaimer')),
     ).toBeOnTheScreen();
@@ -132,8 +130,8 @@ describe('MoneyEarningsView', () => {
       '+$10.00',
     );
     expect(
-      getByTestId(MoneyEarningsViewTestIds.HERO_PERIOD_DATE),
-    ).toHaveTextContent('Nov');
+      within(getByTestId(MoneyEarningsViewTestIds.HERO)).getByText('Nov'),
+    ).toBeOnTheScreen();
   });
 
   it('updates and restores the hero when a chart bar is held and released', async () => {
@@ -147,8 +145,10 @@ describe('MoneyEarningsView', () => {
       '+$20.00',
     );
     expect(
-      getByTestId(MoneyEarningsViewTestIds.HERO_PERIOD_DATE),
-    ).toHaveTextContent('Oct 18 – Oct 24');
+      within(getByTestId(MoneyEarningsViewTestIds.HERO)).getByText(
+        'Oct 18 – Oct 24',
+      ),
+    ).toBeOnTheScreen();
 
     fireEvent(selectedBar, 'pressOut');
     expect(getByTestId(MoneyEarningsViewTestIds.HERO_TOTAL)).toHaveTextContent(
