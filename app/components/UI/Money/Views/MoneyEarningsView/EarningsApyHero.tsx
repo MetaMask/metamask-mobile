@@ -8,7 +8,9 @@ import EarningsMetricHero, {
 import {
   formatApyDate,
   formatApyDateRange,
+  formatApyPercentageValue,
   formatSignedApyPercentageValue,
+  isCrossYearApyDateRange,
 } from './MoneyVaultApysChart.utils';
 import type {
   MoneyVaultApysChartModel,
@@ -22,7 +24,20 @@ interface EarningsApyHeroProps {
 
 const getChangeColor = (
   changePercent: number | undefined,
+  direction?: MoneyVaultApysChartModel['selectedRangeApyChangeDirection'],
 ): TextColor | undefined => {
+  if (direction === 'increase') {
+    return TextColor.SuccessDefault;
+  }
+
+  if (direction === 'decrease') {
+    return TextColor.ErrorDefault;
+  }
+
+  if (direction === 'unchanged') {
+    return TextColor.TextAlternative;
+  }
+
   if (changePercent === undefined || changePercent === 0) {
     return TextColor.TextAlternative;
   }
@@ -34,38 +49,38 @@ const EarningsApyHero = ({
   model,
   selectedPoint,
 }: EarningsApyHeroProps): React.ReactElement => {
-  const currentChange = formatSignedApyPercentageValue(
-    model.currentApyChangePercent,
+  const selectedRangeChange = formatSignedApyPercentageValue(
+    model.selectedRangeApyChangePercent,
+    model.selectedRangeApyChangeDirection,
   );
-  const currentDateRange = formatApyDateRange(
-    model.currentApyDateRange,
+  const includeYear = isCrossYearApyDateRange(model.selectedRangeApyDateRange);
+  const selectedRangeDateRange = formatApyDateRange(
+    model.selectedRangeApyDateRange,
     I18n.locale,
+    includeYear,
   );
   const value = selectedPoint
-    ? strings('money.earnings.apy_percentage', {
-        percentage: selectedPoint.apyPercent,
-      })
+    ? (formatApyPercentageValue(selectedPoint.apyPercent) ?? '')
     : model.currentApyPercent === undefined
       ? strings('money.earnings.unavailable')
-      : strings('money.earnings.apy_percentage', {
-          percentage: model.currentApyPercent,
-        });
+      : (formatApyPercentageValue(model.currentApyPercent) ?? '');
 
   const supportingText: string | readonly SupportingTextPart[] | undefined =
     selectedPoint
-      ? formatApyDate(selectedPoint.timestamp, I18n.locale)
+      ? formatApyDate(selectedPoint.timestamp, I18n.locale, includeYear)
       : [
-          ...(currentChange
+          ...(selectedRangeChange
             ? [
                 {
-                  text: strings('money.earnings.apy_change', {
-                    change: currentChange,
-                  }),
-                  color: getChangeColor(model.currentApyChangePercent),
+                  text: selectedRangeChange,
+                  color: getChangeColor(
+                    model.selectedRangeApyChangePercent,
+                    model.selectedRangeApyChangeDirection,
+                  ),
                 },
               ]
             : []),
-          ...(currentDateRange ? [{ text: currentDateRange }] : []),
+          ...(selectedRangeDateRange ? [{ text: selectedRangeDateRange }] : []),
         ];
 
   return (
@@ -78,7 +93,7 @@ const EarningsApyHero = ({
       )}
       value={value}
       valueColor={
-        !selectedPoint && model.currentApyPercent !== undefined
+        (selectedPoint || model.currentApyPercent !== undefined) && value !== ''
           ? TextColor.SuccessDefault
           : TextColor.TextDefault
       }

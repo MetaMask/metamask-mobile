@@ -17,6 +17,8 @@ export const MoneyEarningsViewTestIds = {
   APY_CHART_PLOT: 'money-earnings-view-apy-chart-plot',
   APY_CHART_LINE: 'money-earnings-view-apy-chart-line',
   APY_CHART_MARKER: 'money-earnings-view-apy-chart-marker',
+  APY_CHART_MARKER_INNER: 'money-earnings-view-apy-chart-marker-inner',
+  APY_CHART_SELECTOR_LINE: 'money-earnings-view-apy-chart-selector-line',
   APY_CHART_AXIS_LABEL: (index: number): string =>
     `money-earnings-view-apy-chart-axis-label-${index}`,
   APY_CHART_POINT: (index: number): string =>

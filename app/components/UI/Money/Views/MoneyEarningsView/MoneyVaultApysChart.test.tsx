@@ -47,7 +47,7 @@ describe('MoneyVaultApysChart', () => {
   });
 
   it('renders one line path, two gridlines, axis labels, and latest marker', () => {
-    const { getByTestId } = renderWithProvider(
+    const { getByTestId, queryByTestId } = renderWithProvider(
       <MoneyVaultApysChart model={createModel()} />,
     );
 
@@ -72,25 +72,58 @@ describe('MoneyVaultApysChart', () => {
     );
     expect(
       getByTestId(MoneyEarningsViewTestIds.APY_CHART_MARKER).props.cx,
-    ).toBe(320);
+    ).toBe(304);
+    expect(getByTestId(MoneyEarningsViewTestIds.APY_CHART_MARKER).props.r).toBe(
+      12,
+    );
+    expect(
+      getByTestId(MoneyEarningsViewTestIds.APY_CHART_MARKER).props.fill
+        .brushRef,
+    ).toBe('apy-latest-marker-gradient');
+    expect(
+      getByTestId(MoneyEarningsViewTestIds.APY_CHART_MARKER_INNER).props.r,
+    ).toBe(4);
+    expect(
+      queryByTestId(MoneyEarningsViewTestIds.APY_CHART_SELECTOR_LINE),
+    ).not.toBeOnTheScreen();
   });
 
-  it('moves the marker during scrub and restores the latest marker on release', () => {
-    const { getByTestId } = renderWithProvider(
+  it('shows only the selector line during scrub and restores the latest marker on release', () => {
+    const { getByTestId, queryByTestId } = renderWithProvider(
       <MoneyVaultApysChart model={createModel()} />,
     );
     const plot = getByTestId(MoneyEarningsViewTestIds.APY_CHART_PLOT);
-    const marker = () => getByTestId(MoneyEarningsViewTestIds.APY_CHART_MARKER);
 
     act(() => {
       plot.props.onResponderGrant(createGestureEvent(0), {});
     });
-    expect(marker().props.cx).toBe(0);
+    expect(
+      queryByTestId(MoneyEarningsViewTestIds.APY_CHART_MARKER),
+    ).not.toBeOnTheScreen();
+    expect(
+      queryByTestId(MoneyEarningsViewTestIds.APY_CHART_MARKER_INNER),
+    ).not.toBeOnTheScreen();
+    expect(
+      getByTestId(MoneyEarningsViewTestIds.APY_CHART_SELECTOR_LINE).props,
+    ).toEqual(
+      expect.objectContaining({
+        x1: 0,
+        x2: 0,
+        y1: 0,
+        y2: 160,
+        strokeWidth: 1,
+      }),
+    );
 
     act(() => {
       plot.props.onResponderRelease(createGestureEvent(0), {});
     });
-    expect(marker().props.cx).toBe(320);
+    expect(
+      getByTestId(MoneyEarningsViewTestIds.APY_CHART_MARKER).props.cx,
+    ).toBe(304);
+    expect(
+      queryByTestId(MoneyEarningsViewTestIds.APY_CHART_SELECTOR_LINE),
+    ).not.toBeOnTheScreen();
   });
 
   it('exposes adjustable accessibility actions and announces selected points', () => {

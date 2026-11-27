@@ -1,5 +1,6 @@
 import type {
   VaultApyHistoryDailyPoint,
+  VaultApyHistoryDirection,
   VaultApyHistoryResponse,
 } from '../../types/moneyHistoricalVaultApys';
 
@@ -22,6 +23,9 @@ export interface MoneyVaultApysChartModel {
   currentApyPercent?: number;
   currentApyChangePercent?: number;
   currentApyDateRange?: MoneyVaultApysDateRange;
+  selectedRangeApyChangePercent?: number;
+  selectedRangeApyChangeDirection?: VaultApyHistoryDirection | null;
+  selectedRangeApyDateRange?: MoneyVaultApysDateRange;
 }
 
 export interface MoneyVaultApysChartCoordinate

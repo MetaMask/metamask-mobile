@@ -12,6 +12,7 @@ import {
   getApyChartGeometry,
   getApyChartPath,
   getApyChartPoints,
+  isCrossYearApyDateRange,
 } from './MoneyVaultApysChart.utils';
 import type {
   MoneyVaultApysChartPoint,
@@ -138,6 +139,7 @@ describe('MoneyVaultApysChart.utils', () => {
         createResponse(dailyApy, {
           realized_period_apy: '0.071',
           absolute_change: '-0.001',
+          direction: 'decrease',
         }),
         '1W',
       );
@@ -148,7 +150,34 @@ describe('MoneyVaultApysChart.utils', () => {
         start: dailyApy[3].boundary_at,
         end: dailyApy[9].boundary_at,
       });
+      expect(result?.selectedRangeApyChangePercent).toBe(-0.1);
+      expect(result?.selectedRangeApyChangeDirection).toBe('decrease');
+      expect(result?.selectedRangeApyDateRange).toEqual({
+        start: '2026-11-01T00:00:00.000Z',
+        end: '2026-11-08T00:00:00.000Z',
+      });
     });
+
+    it.each([
+      ['1W', '7d'],
+      ['1M', '30d'],
+      ['3M', '90d'],
+      ['6M', '180d'],
+      ['All', '180d'],
+    ] as const)(
+      'uses the %s period for selected range data',
+      (range, period) => {
+        const response = createResponse();
+        response.vaults[0].periods['7d'].absolute_change = '0.001';
+        response.vaults[0].periods[period].absolute_change = '0.012';
+        response.vaults[0].periods[period].direction = 'decrease';
+
+        const result = buildApyChartModel(response, range);
+
+        expect(result?.selectedRangeApyChangePercent).toBe(1.2);
+        expect(result?.selectedRangeApyChangeDirection).toBe('decrease');
+      },
+    );
 
     it('leaves live APY values unavailable when seven-day period values are missing', () => {
       const result = buildApyChartModel(
@@ -208,6 +237,12 @@ describe('MoneyVaultApysChart.utils', () => {
       );
     });
 
+    it('omits the year when requested', () => {
+      expect(formatApyDate('2026-11-09T23:00:00.000Z', 'en-US', false)).toBe(
+        'Nov 9',
+      );
+    });
+
     it('formats APY date ranges in UTC', () => {
       expect(
         formatApyDateRange(
@@ -218,6 +253,21 @@ describe('MoneyVaultApysChart.utils', () => {
           'en-US',
         ),
       ).toBe('Nov 9, 2026 – Nov 15, 2026');
+    });
+
+    it('detects APY ranges that cross UTC calendar years', () => {
+      expect(
+        isCrossYearApyDateRange({
+          start: '2026-12-30T00:00:00.000Z',
+          end: '2027-01-02T00:00:00.000Z',
+        }),
+      ).toBe(true);
+      expect(
+        isCrossYearApyDateRange({
+          start: '2026-11-09T00:00:00.000Z',
+          end: '2026-11-15T00:00:00.000Z',
+        }),
+      ).toBe(false);
     });
   });
 

@@ -7,7 +7,11 @@ import type {
   MoneyVaultApysChartModel,
   MoneyVaultApysChartPoint,
 } from './MoneyVaultApysChart.types';
-import { formatApyDate, formatApyDateRange } from './MoneyVaultApysChart.utils';
+import {
+  formatApyDate,
+  formatApyDateRange,
+  formatApyPercentageValue,
+} from './MoneyVaultApysChart.utils';
 
 const DEFAULT_DATE_RANGE = {
   start: '2026-11-09T00:00:00.000Z',
@@ -28,6 +32,9 @@ const createModel = (
   currentApyPercent: 6.3,
   currentApyChangePercent: 0.2,
   currentApyDateRange: DEFAULT_DATE_RANGE,
+  selectedRangeApyChangePercent: 0.2,
+  selectedRangeApyChangeDirection: 'increase',
+  selectedRangeApyDateRange: DEFAULT_DATE_RANGE,
   ...overrides,
 });
 
@@ -46,9 +53,7 @@ describe('EarningsApyHero', () => {
     expect(getByText(strings('money.earnings.apy_current'))).toBeOnTheScreen();
     expect(
       getByTestId(MoneyEarningsViewTestIds.APY_PERCENTAGE),
-    ).toHaveTextContent(
-      strings('money.earnings.apy_percentage', { percentage: 6.3 }),
-    );
+    ).toHaveTextContent(formatApyPercentageValue(6.3) as string);
     expect(
       getByText(
         strings('money.earnings.apy_change', {
@@ -57,7 +62,9 @@ describe('EarningsApyHero', () => {
       ),
     ).toBeOnTheScreen();
     expect(
-      getByText(formatApyDateRange(DEFAULT_DATE_RANGE, 'en-US') as string),
+      getByText(
+        formatApyDateRange(DEFAULT_DATE_RANGE, 'en-US', false) as string,
+      ),
     ).toBeOnTheScreen();
   });
 
@@ -67,7 +74,7 @@ describe('EarningsApyHero', () => {
       apyPercent: 5.4,
     };
 
-    const { getByTestId, getByText } = renderHero(
+    const { getByTestId, getByText, queryByText } = renderHero(
       createModel({ currentApyPercent: 6.3 }),
       selectedPoint,
     );
@@ -75,40 +82,63 @@ describe('EarningsApyHero', () => {
     expect(getByText(strings('money.earnings.apy_past'))).toBeOnTheScreen();
     expect(
       getByTestId(MoneyEarningsViewTestIds.APY_PERCENTAGE),
-    ).toHaveTextContent(
-      strings('money.earnings.apy_percentage', { percentage: 5.4 }),
+    ).toHaveTextContent(formatApyPercentageValue(5.4) as string);
+    expect(
+      getByText(
+        formatApyDate(selectedPoint.timestamp, 'en-US', false) as string,
+      ),
+    ).toBeOnTheScreen();
+    expect(
+      queryByText(
+        strings('money.earnings.apy_change', {
+          change: '+0.2%',
+        }),
+      ),
+    ).not.toBeOnTheScreen();
+  });
+
+  it('renders a negative selected-range change', () => {
+    const { getByText } = renderHero(
+      createModel({
+        selectedRangeApyChangePercent: 0.2,
+        selectedRangeApyChangeDirection: 'decrease',
+      }),
     );
+
+    expect(getByText('-0.2%')).toBeOnTheScreen();
+  });
+
+  it('includes the year when the selected APY range crosses years', () => {
+    const dateRange = {
+      start: '2026-12-30T00:00:00.000Z',
+      end: '2027-01-02T00:00:00.000Z',
+    };
+    const selectedPoint = {
+      timestamp: '2027-01-01T00:00:00.000Z',
+      apyPercent: 5.4,
+    };
+
+    const { getByText } = renderHero(
+      createModel({
+        selectedRangeApyDateRange: dateRange,
+      }),
+      selectedPoint,
+    );
+
     expect(
       getByText(formatApyDate(selectedPoint.timestamp, 'en-US') as string),
     ).toBeOnTheScreen();
   });
 
-  it('renders a negative seven-day change', () => {
+  it('renders an unchanged selected-range change', () => {
     const { getByText } = renderHero(
-      createModel({ currentApyChangePercent: -0.2 }),
+      createModel({
+        selectedRangeApyChangePercent: 0,
+        selectedRangeApyChangeDirection: 'unchanged',
+      }),
     );
 
-    expect(
-      getByText(
-        strings('money.earnings.apy_change', {
-          change: '-0.2%',
-        }),
-      ),
-    ).toBeOnTheScreen();
-  });
-
-  it('renders an unchanged seven-day change', () => {
-    const { getByText } = renderHero(
-      createModel({ currentApyChangePercent: 0 }),
-    );
-
-    expect(
-      getByText(
-        strings('money.earnings.apy_change', {
-          change: '0%',
-        }),
-      ),
-    ).toBeOnTheScreen();
+    expect(getByText('0%')).toBeOnTheScreen();
   });
 
   it('renders zero APY without fallback data', () => {
@@ -121,9 +151,7 @@ describe('EarningsApyHero', () => {
 
     expect(
       getByTestId(MoneyEarningsViewTestIds.APY_PERCENTAGE),
-    ).toHaveTextContent(
-      strings('money.earnings.apy_percentage', { percentage: 0 }),
-    );
+    ).toHaveTextContent(formatApyPercentageValue(0) as string);
   });
 
   it('renders localized unavailable when live APY data is missing', () => {
@@ -138,7 +166,9 @@ describe('EarningsApyHero', () => {
       getByTestId(MoneyEarningsViewTestIds.APY_PERCENTAGE),
     ).toHaveTextContent(strings('money.earnings.unavailable'));
     expect(
-      getByText(formatApyDateRange(DEFAULT_DATE_RANGE, 'en-US') as string),
+      getByText(
+        formatApyDateRange(DEFAULT_DATE_RANGE, 'en-US', false) as string,
+      ),
     ).toBeOnTheScreen();
   });
 });

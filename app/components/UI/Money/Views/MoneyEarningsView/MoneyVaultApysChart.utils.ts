@@ -2,6 +2,7 @@ import { getIntlDateTimeFormatter } from '../../../../../util/intl';
 import { parseApy, toApyPercent } from '../../utils/apy';
 import type {
   VaultApyHistoryDailyPoint,
+  VaultApyHistoryDirection,
   VaultApyHistoryResponse,
 } from '../../types/moneyHistoricalVaultApys';
 import type {
@@ -18,6 +19,17 @@ export const APY_RANGE_DAYS: Record<MoneyVaultApysChartRange, number> = {
   '3M': 90,
   '6M': 180,
   All: 365,
+};
+
+export const APY_RANGE_PERIODS: Record<
+  MoneyVaultApysChartRange,
+  '7d' | '30d' | '90d' | '180d'
+> = {
+  '1W': '7d',
+  '1M': '30d',
+  '3M': '90d',
+  '6M': '180d',
+  All: '180d',
 };
 
 const CURRENT_APY_DAYS = 7;
@@ -76,6 +88,14 @@ const getCurrentApyDateRange = (
     : undefined;
 };
 
+const getPeriodDateRange = (
+  start: string | undefined,
+  end: string | undefined,
+): MoneyVaultApysDateRange | undefined =>
+  start && end && isFiniteTimestamp(start) && isFiniteTimestamp(end)
+    ? { start, end }
+    : undefined;
+
 /**
  * Builds the APY data needed by the hero and chart.
  *
@@ -98,11 +118,22 @@ export const buildApyChartModel = (
   }
 
   const apyValues = points.map(({ apyPercent }) => apyPercent);
-  const period = vault.periods?.['7d'];
-  const currentApyPercent = toApyPercent(parseApy(period?.realized_period_apy));
-  const currentApyChangePercent = toApyPercent(
-    parseApy(period?.absolute_change),
+  const currentPeriod = vault.periods?.['7d'];
+  const selectedRangePeriod = vault.periods?.[APY_RANGE_PERIODS[range]];
+  const currentApyPercent = toApyPercent(
+    parseApy(currentPeriod?.realized_period_apy),
   );
+  const currentApyChangePercent = toApyPercent(
+    parseApy(currentPeriod?.absolute_change),
+  );
+  const selectedRangeApyChangePercent =
+    selectedRangePeriod?.status === 'available'
+      ? toApyPercent(parseApy(selectedRangePeriod.absolute_change))
+      : undefined;
+  const selectedRangeApyChangeDirection =
+    selectedRangePeriod?.status === 'available'
+      ? selectedRangePeriod.direction
+      : undefined;
 
   return {
     points,
@@ -111,6 +142,12 @@ export const buildApyChartModel = (
     currentApyPercent,
     currentApyChangePercent,
     currentApyDateRange: getCurrentApyDateRange(vault.daily_apy),
+    selectedRangeApyChangePercent,
+    selectedRangeApyChangeDirection,
+    selectedRangeApyDateRange: getPeriodDateRange(
+      selectedRangePeriod?.start_timestamp,
+      selectedRangePeriod?.end_timestamp,
+    ),
   };
 };
 
@@ -148,13 +185,30 @@ export const formatApyPercent = (
  */
 export const formatSignedApyPercentageValue = (
   percentage: number | undefined,
+  direction?: VaultApyHistoryDirection | null,
 ): string | undefined => {
-  const formattedPercentage = formatApyPercentageValue(percentage);
-  if (formattedPercentage === undefined || percentage === undefined) {
+  if (percentage === undefined || !Number.isFinite(percentage)) {
     return undefined;
   }
 
-  return percentage > 0 ? `+${formattedPercentage}` : formattedPercentage;
+  const signedPercentage =
+    direction === 'increase'
+      ? Math.abs(percentage)
+      : direction === 'decrease'
+        ? -Math.abs(percentage)
+        : percentage;
+  const formattedPercentage = formatApyPercentageValue(
+    Math.abs(signedPercentage),
+  );
+  if (formattedPercentage === undefined) {
+    return undefined;
+  }
+
+  return signedPercentage > 0
+    ? `+${formattedPercentage}`
+    : signedPercentage < 0
+      ? `-${formattedPercentage}`
+      : formattedPercentage;
 };
 
 /**
@@ -180,6 +234,7 @@ export const formatSignedApyChange = (
 export const formatApyDate = (
   timestamp: string,
   locale: string,
+  includeYear = true,
 ): string | undefined => {
   if (!isFiniteTimestamp(timestamp)) {
     return undefined;
@@ -188,9 +243,22 @@ export const formatApyDate = (
   return getIntlDateTimeFormatter(locale, {
     month: 'short',
     day: 'numeric',
-    year: 'numeric',
+    ...(includeYear ? { year: 'numeric' } : {}),
     timeZone: 'UTC',
   }).format(new Date(timestamp));
+};
+
+export const isCrossYearApyDateRange = (
+  dateRange: MoneyVaultApysDateRange | undefined,
+): boolean => {
+  if (!dateRange) {
+    return false;
+  }
+
+  return (
+    new Date(dateRange.start).getUTCFullYear() !==
+    new Date(dateRange.end).getUTCFullYear()
+  );
 };
 
 /**
@@ -198,18 +266,20 @@ export const formatApyDate = (
  *
  * @param dateRange - Inclusive daily APY date bounds.
  * @param locale - Locale used for formatting.
+ * @param includeYear - Whether to include the year in the formatted dates.
  * @returns Localized UTC date range, or undefined for invalid bounds.
  */
 export const formatApyDateRange = (
   dateRange: MoneyVaultApysDateRange | undefined,
   locale: string,
+  includeYear = true,
 ): string | undefined => {
   if (!dateRange) {
     return undefined;
   }
 
-  const start = formatApyDate(dateRange.start, locale);
-  const end = formatApyDate(dateRange.end, locale);
+  const start = formatApyDate(dateRange.start, locale, includeYear);
+  const end = formatApyDate(dateRange.end, locale, includeYear);
   if (!start || !end) {
     return undefined;
   }
