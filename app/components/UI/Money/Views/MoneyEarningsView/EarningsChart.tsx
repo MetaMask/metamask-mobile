@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import {
   Box,
   BoxAlignItems,
@@ -12,6 +12,7 @@ import {
   TextVariant,
 } from '@metamask/design-system-react-native';
 import I18n, { strings } from '../../../../../../locales/i18n';
+import { useScreenTransitionComplete } from '../../../../hooks/useScreenTransitionComplete';
 import type { InterestHistoryResponse } from '../../types/moneyInterestHistory';
 import { MoneyEarningsViewTestIds } from './MoneyEarningsView.testIds';
 import {
@@ -55,6 +56,8 @@ const EarningsChart = ({
   setScrollEnabled,
 }: EarningsChartProps): React.ReactElement => {
   const [plotWidth, setPlotWidth] = useState(0);
+  const isScreenTransitionComplete = useScreenTransitionComplete();
+  const animatedRangesRef = useRef(new Set<EarningsRange>());
   const locale = I18n.locale;
   const { points, chartAmountsUsd, xAxisLabels, yAxisValuesUsd } =
     useMemo(() => {
@@ -107,6 +110,10 @@ const EarningsChart = ({
     resetSelection();
     onRangeChange(range);
   };
+  const shouldAnimateRange = !animatedRangesRef.current.has(selectedRange);
+  const handleAnimationStart = useCallback(() => {
+    animatedRangesRef.current.add(selectedRange);
+  }, [selectedRange]);
 
   const renderChartContent = (): React.ReactNode => {
     if (isLoading) {
@@ -179,6 +186,9 @@ const EarningsChart = ({
         onPointPressOut={handlePointPressOut}
         onPlotLayout={setPlotWidth}
         setScrollEnabled={setScrollEnabled}
+        isScreenTransitionComplete={isScreenTransitionComplete}
+        shouldAnimateRange={shouldAnimateRange}
+        onAnimationStart={handleAnimationStart}
       />
     );
   };
