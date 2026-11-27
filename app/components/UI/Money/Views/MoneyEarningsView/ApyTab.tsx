@@ -22,7 +22,9 @@ import type {
   VaultApyHistoryPeriodKey,
 } from '../../types/moneyHistoricalVaultApys';
 import EarningsApyHero from './EarningsApyHero';
-import MoneyVaultApysChart from './MoneyVaultApysChart';
+import MoneyVaultApysChart, {
+  MoneyVaultApysChartSkeleton,
+} from './MoneyVaultApysChart';
 import MoneyVaultApysChartRangeSelector from './MoneyVaultApysChartRangeSelector';
 import { MoneyEarningsViewTestIds } from './MoneyEarningsView.testIds';
 import {
@@ -36,6 +38,8 @@ import type {
 } from './MoneyVaultApysChart.types';
 
 const DEFAULT_APY_RANGE: MoneyVaultApysChartRange = '1M';
+const APY_VALUE_PLACEHOLDER = 'X.X%';
+const APY_CHANGE_PLACEHOLDER = '+X.X%';
 
 const AVERAGE_APY_PERIODS: {
   key: VaultApyHistoryPeriodKey;
@@ -71,11 +75,13 @@ const getApyChangeColor = (
 };
 
 interface AverageApySectionProps {
-  periods: VaultApyHistoryPeriods;
+  periods?: VaultApyHistoryPeriods;
+  isLoading?: boolean;
 }
 
 const AverageApySection = ({
   periods,
+  isLoading = false,
 }: AverageApySectionProps): React.ReactElement => (
   <Box
     testID={MoneyEarningsViewTestIds.AVERAGE_APY_SECTION}
@@ -92,13 +98,20 @@ const AverageApySection = ({
     </Text>
     <Box>
       {AVERAGE_APY_PERIODS.map(({ key, labelKey }) => {
-        const period = periods[key];
+        const period = isLoading
+          ? undefined
+          : (periods?.[key] ??
+            (() => {
+              throw new Error(
+                `Missing average APY period data for ${key} when not loading`,
+              );
+            })());
         const realizedApy =
-          period.status === 'available'
+          period?.status === 'available'
             ? formatApyPercent(period.realized_period_apy)
             : undefined;
         const absoluteChange =
-          period.status === 'available'
+          period?.status === 'available'
             ? formatSignedApyChange(period.absolute_change, period.direction)
             : undefined;
 
@@ -116,17 +129,47 @@ const AverageApySection = ({
             >
               {strings(labelKey)}
             </Text>
-            <Box twClassName="items-end">
-              <Text
-                testID={MoneyEarningsViewTestIds.AVERAGE_APY_VALUE(key)}
-                variant={TextVariant.BodyMd}
-                fontWeight={FontWeight.Medium}
-                color={getApyValueColor(period)}
-                numberOfLines={1}
-              >
-                {realizedApy ?? strings('money.earnings.unavailable')}
-              </Text>
-              {absoluteChange ? (
+            <Box twClassName="min-h-5 items-end gap-1">
+              {isLoading ? (
+                <Skeleton
+                  testID={MoneyEarningsViewTestIds.AVERAGE_APY_VALUE_LOADING(
+                    key,
+                  )}
+                  hideChildren
+                  twClassName="rounded-md"
+                >
+                  <Text variant={TextVariant.BodyMd}>
+                    {APY_VALUE_PLACEHOLDER}
+                  </Text>
+                </Skeleton>
+              ) : (
+                <Text
+                  testID={MoneyEarningsViewTestIds.AVERAGE_APY_VALUE(key)}
+                  variant={TextVariant.BodyMd}
+                  fontWeight={FontWeight.Medium}
+                  color={
+                    period === undefined
+                      ? TextColor.TextAlternative
+                      : getApyValueColor(period)
+                  }
+                  numberOfLines={1}
+                >
+                  {realizedApy ?? strings('money.earnings.unavailable')}
+                </Text>
+              )}
+              {isLoading ? (
+                <Skeleton
+                  testID={MoneyEarningsViewTestIds.AVERAGE_APY_CHANGE_LOADING(
+                    key,
+                  )}
+                  hideChildren
+                  twClassName="rounded-md"
+                >
+                  <Text variant={TextVariant.BodySm}>
+                    {APY_CHANGE_PLACEHOLDER}
+                  </Text>
+                </Skeleton>
+              ) : absoluteChange && period ? (
                 <Text
                   testID={MoneyEarningsViewTestIds.AVERAGE_APY_CHANGE(key)}
                   variant={TextVariant.BodySm}
@@ -135,7 +178,9 @@ const AverageApySection = ({
                 >
                   {absoluteChange}
                 </Text>
-              ) : null}
+              ) : (
+                <Box twClassName="h-4" />
+              )}
             </Box>
           </Box>
         );
@@ -203,16 +248,6 @@ const ApyTab = (): React.ReactElement => {
   }, [refetchHistoricalVaultApys]);
 
   const renderState = (): React.ReactElement | null => {
-    if (isLoading) {
-      return (
-        <Skeleton
-          height={160}
-          width="100%"
-          testID={MoneyEarningsViewTestIds.APY_LOADING}
-        />
-      );
-    }
-
     if (isError) {
       return (
         <Box
@@ -267,7 +302,12 @@ const ApyTab = (): React.ReactElement => {
       contentContainerStyle={tw.style('gap-6 px-4 py-2')}
       showsVerticalScrollIndicator={false}
     >
-      {!isError && model ? (
+      {isLoading ? (
+        <>
+          <EarningsApyHero isLoading />
+          <MoneyVaultApysChartSkeleton />
+        </>
+      ) : !isError && model ? (
         <>
           <EarningsApyHero model={model} selectedPoint={selectedPoint} />
           <MoneyVaultApysChart
@@ -282,8 +322,11 @@ const ApyTab = (): React.ReactElement => {
         selectedRange={selectedRange}
         onRangeChange={handleRangeChange}
       />
-      {!isError && data?.vaults[0]?.periods ? (
-        <AverageApySection periods={data.vaults[0].periods} />
+      {!isError && (isLoading || data?.vaults[0]?.periods) ? (
+        <AverageApySection
+          periods={data?.vaults[0]?.periods}
+          isLoading={isLoading}
+        />
       ) : null}
     </ScrollView>
   );

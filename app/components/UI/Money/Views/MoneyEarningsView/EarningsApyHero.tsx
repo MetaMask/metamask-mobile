@@ -1,5 +1,13 @@
 import React from 'react';
-import { TextColor } from '@metamask/design-system-react-native';
+import {
+  Box,
+  FontFamily,
+  FontWeight,
+  Skeleton,
+  Text,
+  TextColor,
+  TextVariant,
+} from '@metamask/design-system-react-native';
 import I18n, { strings } from '../../../../../../locales/i18n';
 import { MoneyEarningsViewTestIds } from './MoneyEarningsView.testIds';
 import EarningsMetricHero, {
@@ -17,9 +25,14 @@ import type {
   MoneyVaultApysChartPoint,
 } from './MoneyVaultApysChart.types';
 
+const APY_VALUE_PLACEHOLDER = 'X.X%';
+const APY_CHANGE_PLACEHOLDER = '+X.X%';
+const APY_DATE_RANGE_PLACEHOLDER = 'MMM DD – MMM DD';
+
 interface EarningsApyHeroProps {
-  model: MoneyVaultApysChartModel;
+  model?: MoneyVaultApysChartModel;
   selectedPoint?: MoneyVaultApysChartPoint;
+  isLoading?: boolean;
 }
 
 const getChangeColor = (
@@ -48,7 +61,45 @@ const getChangeColor = (
 const EarningsApyHero = ({
   model,
   selectedPoint,
+  isLoading = false,
 }: EarningsApyHeroProps): React.ReactElement => {
+  if (isLoading) {
+    return (
+      <Box
+        testID={MoneyEarningsViewTestIds.APY_LOADING}
+        className="gap-1"
+        accessible={false}
+      >
+        <Text variant={TextVariant.BodySm} color={TextColor.TextAlternative}>
+          {strings('money.earnings.apy_current')}
+        </Text>
+        <Skeleton hideChildren twClassName="rounded-md">
+          <Text
+            variant={TextVariant.AmountDisplayLg}
+            fontFamily={FontFamily.Hero}
+            fontWeight={FontWeight.Bold}
+          >
+            {APY_VALUE_PLACEHOLDER}
+          </Text>
+        </Skeleton>
+        <Box className="flex-row items-start gap-2">
+          <Skeleton hideChildren twClassName="rounded-md">
+            <Text variant={TextVariant.BodyMd}>{APY_CHANGE_PLACEHOLDER}</Text>
+          </Skeleton>
+          <Skeleton hideChildren twClassName="rounded-md">
+            <Text variant={TextVariant.BodyMd}>
+              {APY_DATE_RANGE_PLACEHOLDER}
+            </Text>
+          </Skeleton>
+        </Box>
+      </Box>
+    );
+  }
+
+  if (!model) {
+    throw new Error('Earnings APY hero requires model data when not loading');
+  }
+
   const selectedRangeChange = formatSignedApyPercentageValue(
     model.selectedRangeApyChangePercent,
     model.selectedRangeApyChangeDirection,

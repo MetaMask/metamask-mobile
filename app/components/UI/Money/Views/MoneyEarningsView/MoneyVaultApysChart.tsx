@@ -29,6 +29,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import {
   Box,
+  Skeleton,
   Text,
   TextColor,
   TextVariant,
@@ -63,6 +64,30 @@ const APY_CHART_MARKER_MIN_OPACITY = 0.2;
 const AXIS_LABEL_COUNT = 2;
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 const AnimatedRect = Animated.createAnimatedComponent(Rect);
+
+export const MoneyVaultApysChartSkeleton = (): React.ReactElement => (
+  <Box
+    testID={MoneyEarningsViewTestIds.APY_CHART_LOADING}
+    style={{ height: APY_CHART_CONTAINER_HEIGHT }}
+    accessible={false}
+  >
+    <Skeleton
+      height={APY_CHART_RENDER_HEIGHT}
+      twClassName="absolute left-0 right-12 top-0 rounded-md"
+      accessible={false}
+    />
+    <Box twClassName="absolute right-0 top-3 h-40 w-12" accessible={false}>
+      <Skeleton
+        twClassName="absolute right-0 top-0 h-4 w-10 rounded-md"
+        accessible={false}
+      />
+      <Skeleton
+        twClassName="absolute bottom-0 right-0 h-4 w-10 rounded-md"
+        accessible={false}
+      />
+    </Box>
+  </Box>
+);
 
 interface MoneyVaultApysChartProps {
   model: MoneyVaultApysChartModel;
