@@ -140,15 +140,10 @@ export const usePullToRefreshGesture = ({
         return;
       }
 
-      // Explicit check: React Compiler cannot lower `??=`, which would bail
-      // out of memoizing this hook and recreate Gesture.Pan() on every render.
-      let baselineY = gestureState.activationTranslationY.value;
-      if (baselineY === null) {
-        baselineY = event.translationY;
-        gestureState.activationTranslationY.value = baselineY;
-      }
+      gestureState.activationTranslationY.value ??= event.translationY;
 
-      const effectiveTranslationY = event.translationY - baselineY;
+      const effectiveTranslationY =
+        event.translationY - gestureState.activationTranslationY.value;
 
       if (effectiveTranslationY < 0) {
         gestureState.gestureType.value = null;
