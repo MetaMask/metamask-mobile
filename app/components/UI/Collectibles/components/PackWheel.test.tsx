@@ -67,6 +67,18 @@ describe('PackWheel', () => {
       screen.getByTestId(collectiblesTestIds.wheelPack(first.code)),
     ).toBeOnTheScreen();
   });
+
+  it('shows the artwork fallback for a pack without art', () => {
+    const packs = selectPopularPacks(mockPopularPacks);
+    const [first] = packs;
+    mockQuery = { data: packs };
+
+    renderWithProvider(<PackWheel />);
+
+    expect(
+      screen.getByTestId(collectiblesTestIds.wheelPackArtFallback(first.code)),
+    ).toBeOnTheScreen();
+  });
 });
 
 describe('selectPopularPacks', () => {

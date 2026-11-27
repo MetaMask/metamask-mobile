@@ -23,6 +23,7 @@ import { Skeleton } from '../../primitives/Skeleton';
 import { usePopularPacks } from '../hooks/usePopularPacks';
 import type { AvailablePopularPack } from '../types/packs';
 import { collectiblesTestIds } from '../Collectibles.testIds';
+import { ArtworkFallback } from './ArtworkFallback';
 
 const slotRatio = 0.62;
 
@@ -36,14 +37,6 @@ const keyExtractor = (pack: AvailablePopularPack) => pack.code;
 
 function configurePanGesture(gesture: CarouselPanGesture) {
   gesture.activeOffsetX([-10, 10]).failOffsetY([-12, 12]);
-}
-
-function PackArtPlaceholder() {
-  return (
-    <View className="h-[300px] w-[180px] overflow-hidden rounded-xl bg-muted p-3">
-      <View className="flex-1 rounded-lg bg-alternative" />
-    </View>
-  );
 }
 
 export function PackWheelSkeleton() {
@@ -123,7 +116,12 @@ function PackWheelCarousel({ packs }: Props) {
       onPress={() => focusPack(itemIndex)}
       testID={collectiblesTestIds.wheelPack(item.code)}
     >
-      <PackArtPlaceholder />
+      <View className="h-[300px] w-[180px] overflow-hidden rounded-xl bg-muted p-3">
+        <ArtworkFallback
+          className="flex-1 rounded-lg"
+          testID={collectiblesTestIds.wheelPackArtFallback(item.code)}
+        />
+      </View>
     </Pressable>
   );
 

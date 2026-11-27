@@ -19,6 +19,8 @@ export const collectiblesTestIds = {
   wheelMeta: 'collectibles-pack-wheel-meta',
   wheelOpenButton: 'collectibles-pack-wheel-open',
   wheelPack: (code: string) => `collectibles-pack-wheel-pack-${code}`,
+  wheelPackArtFallback: (code: string) =>
+    `collectibles-pack-wheel-pack-art-fallback-${code}`,
   packsView: 'collectibles-packs-view',
   collectionView: 'collectibles-collection-view',
   marketplaceView: 'collectibles-marketplace-view',
