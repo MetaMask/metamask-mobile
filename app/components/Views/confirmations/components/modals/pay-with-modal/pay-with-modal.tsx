@@ -23,7 +23,11 @@ import {
   useTransactionPayFiatPayment,
   useTransactionPayRequiredTokens,
 } from '../../../hooks/pay/useTransactionPayData';
-import { getAvailableTokens } from '../../../utils/transaction-pay';
+import {
+  getAvailableTokens,
+  isSolanaPayAsset,
+} from '../../../utils/transaction-pay';
+import { useIsSolanaPaySourceEnabled } from '../../../hooks/pay/useIsSolanaPaySourceEnabled';
 import { useTransactionPayBlockedTokens } from '../../../hooks/pay/useTransactionPayBlockedTokens';
 import { useTransactionMetadataRequest } from '../../../hooks/transactions/useTransactionMetadataRequest';
 import {
@@ -74,6 +78,7 @@ export function PayWithModal() {
   );
   const { payToken, setPayToken } = useTransactionPayToken();
   const encodeAssetId = useSelector(selectEvmAssetIdEncoder);
+  const isSolanaPayEnabled = useIsSolanaPaySourceEnabled();
   const { isWithdraw } = useTransactionPayWithdraw();
   const requiredTokens = useTransactionPayRequiredTokens();
   const fiatPayment = useTransactionPayFiatPayment();
@@ -108,6 +113,9 @@ export function PayWithModal() {
   const isMoneyAccount = hasTransactionType(transactionMeta, [
     ...MONEY_ACCOUNT_DEPOSIT_TYPES,
     TransactionType.moneyAccountWithdraw,
+  ]);
+  const isMoneyAccountDeposit = hasTransactionType(transactionMeta, [
+    TransactionType.moneyAccountDeposit,
   ]);
   const { renderNoFeeTag } = usePayWithNoFeeToken();
   const tagRenderers = useMemo(
@@ -167,7 +175,11 @@ export function PayWithModal() {
       // choosing a token leaves the previous selection intact.
       if (isSameAssetId(payToken?.assetId, assetId)) {
         close(() => {
-          clearPaymentOverride();
+          // A selected Solana source on a Money Account deposit carries the
+          // Money Account override for its vault second leg; keep it.
+          if (!(isSolanaPayAsset(token) && isMoneyAccountDeposit)) {
+            clearPaymentOverride();
+          }
           if (dismissOnSelectCount > 1) {
             navigation.dispatch(StackActions.pop(dismissOnSelectCount));
           }
@@ -221,6 +233,7 @@ export function PayWithModal() {
       dismissOnSelectCount,
       encodeAssetId,
       ensurePayToken,
+      isMoneyAccountDeposit,
       isPerpsDepositAndOrder,
       isPredictContext,
       isWithdraw,
@@ -246,6 +259,7 @@ export function PayWithModal() {
         payToken,
         requiredTokens,
         tokens,
+        isSolanaPayEnabled,
       });
 
       let filteredTokens: TokenListItem[] = availableTokens;
@@ -265,6 +279,7 @@ export function PayWithModal() {
     [
       blockedTokens,
       fiatPayment,
+      isSolanaPayEnabled,
       isPredictContext,
       minimumUsableTokenBalance,
       payToken,
