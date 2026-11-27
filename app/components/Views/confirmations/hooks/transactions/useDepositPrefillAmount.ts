@@ -102,7 +102,12 @@ export function useDepositPrefillAmount({
     rawAmount === undefined
       ? undefined
       : dotAndCommaDecimalFormatter(rawAmount);
-  const { payToken } = useTransactionPayToken();
+  const { payToken: selectedPayToken } = useTransactionPayToken();
+  // A non-EVM source, such as Solana, is only selected explicitly after entry,
+  // so only an EVM pay token drives the balance-based prefill.
+  const isNonEvmPayToken =
+    Boolean(selectedPayToken) && !decodePaymentTokenAssetId(selectedPayToken);
+  const payToken = isNonEvmPayToken ? undefined : selectedPayToken;
   const fiatPayment = useTransactionPayFiatPayment();
   const { availableTokens } = useTransactionPayAvailableTokens();
 
@@ -287,7 +292,8 @@ export function useDepositPrefillAmount({
     Boolean(payToken) && hasUsableBalance && prefillAmount === undefined;
   const isSkipped =
     enabled &&
-    (isFiatPrefillSkipped ||
+    (isNonEvmPayToken ||
+      isFiatPrefillSkipped ||
       (Boolean(payToken) && !hasUsableBalance) ||
       isDustBalance ||
       (!payToken && !hasFundedToken));

@@ -12,7 +12,10 @@ import { useTransactionPayToken } from '../pay/useTransactionPayToken';
 import { useTransactionPayBalance } from '../pay/useTransactionPayBalance';
 import { useTransactionPayPrefetch } from '../pay/useTransactionPayPrefetch';
 import { useUpdateTransactionPayAmount } from '../pay/useUpdateTransactionPayAmount';
-import { getTokenAddress } from '../../utils/transaction-pay';
+import {
+  getPaymentTokenKey,
+  getTokenAddress,
+} from '../../utils/transaction-pay';
 import { useParams } from '../../../../../util/navigation/navUtils';
 import { dotAndCommaDecimalFormatter } from '../../../../../util/number/bigint';
 import { ConfirmationParams } from '../../components/confirm/confirm-component';
@@ -184,7 +187,7 @@ export function useTransactionCustomAmount({
     isMoneyAccountDeposit || isMoneyAccountWithdraw || isExactOutputAtPar;
   const { balanceUsd } = useTransactionPayBalance({ currency });
   const { payToken } = useTransactionPayToken();
-  const payTokenKey = payToken?.assetId.toLowerCase() ?? '';
+  const payTokenKey = getPaymentTokenKey(payToken);
   const payTokenAsset = decodePaymentTokenAssetId(payToken);
 
   const clearPrefetchForTokenChange = useCallback(
