@@ -457,7 +457,6 @@ export default [
     files: ['app/**/*.{js,jsx,ts,tsx}'],
     ignores: [
       '**/*.test.{js,jsx,ts,tsx}',
-      '**/*.stories.{js,jsx,ts,tsx}',
       '**/__mocks__/**',
     ],
     plugins: { 'design-system': designSystemPlugin },
