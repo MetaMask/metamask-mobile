@@ -67,7 +67,17 @@ export const getApyChartPoints = (
     return [];
   }
 
-  return dailyApy.slice(-APY_RANGE_DAYS[range]).flatMap((point) => {
+  const selectedDailyApy = dailyApy.slice(-APY_RANGE_DAYS[range]);
+  const firstNonZeroIndex = selectedDailyApy.findIndex((point) => {
+    const apy = parseApy(point.apy);
+    return apy !== undefined && apy !== 0;
+  });
+
+  if (firstNonZeroIndex === -1) {
+    return [];
+  }
+
+  return selectedDailyApy.slice(firstNonZeroIndex).flatMap((point) => {
     const chartPoint = toChartPoint(point);
     return chartPoint ? [chartPoint] : [];
   });

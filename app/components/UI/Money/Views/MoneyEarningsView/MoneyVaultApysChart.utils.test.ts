@@ -92,6 +92,63 @@ describe('MoneyVaultApysChart.utils', () => {
       },
     );
 
+    it('trims leading zero APY values after selecting the one-month range', () => {
+      const dailyApy = Array.from({ length: 35 }, (_, index) =>
+        createDailyPoint(index, {
+          apy: index >= 5 && index < 10 ? '0' : '0.05',
+        }),
+      );
+
+      const result = getApyChartPoints(createResponse(dailyApy), '1M');
+
+      expect(result).toHaveLength(25);
+      expect(result[0].timestamp).toBe(dailyApy[10].boundary_at);
+    });
+
+    it('preserves zero APY values after the first non-zero value', () => {
+      const dailyApy = [
+        createDailyPoint(0, { apy: '0' }),
+        createDailyPoint(1, { apy: '0' }),
+        createDailyPoint(2, { apy: '0.05' }),
+        createDailyPoint(3, { apy: '0' }),
+        createDailyPoint(4, { apy: '0.06' }),
+      ];
+
+      const result = getApyChartPoints(createResponse(dailyApy), '1W');
+
+      expect(result).toEqual([
+        { timestamp: dailyApy[2].boundary_at, apyPercent: 5 },
+        { timestamp: dailyApy[3].boundary_at, apyPercent: 0 },
+        { timestamp: dailyApy[4].boundary_at, apyPercent: 6 },
+      ]);
+    });
+
+    it('retains a tiny non-zero APY before display rounding', () => {
+      const dailyApy = [
+        createDailyPoint(0, { apy: '0' }),
+        createDailyPoint(1, { apy: '0.00005' }),
+        createDailyPoint(2, { apy: '0.05' }),
+      ];
+
+      const result = getApyChartPoints(createResponse(dailyApy), '1W');
+
+      expect(result[0]).toEqual({
+        timestamp: dailyApy[1].boundary_at,
+        apyPercent: 0,
+      });
+    });
+
+    it('returns no points when the selected range contains only zero APY values', () => {
+      const dailyApy = [
+        createDailyPoint(0, { apy: '0' }),
+        createDailyPoint(1, { apy: '0' }),
+      ];
+
+      const result = getApyChartPoints(createResponse(dailyApy), '1W');
+
+      expect(result).toEqual([]);
+    });
+
     it('omits unavailable and null leading snapshots', () => {
       const dailyApy = [
         createDailyPoint(0, { status: 'unavailable', apy: null }),
