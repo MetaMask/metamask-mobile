@@ -1,5 +1,6 @@
 import '../../../../../../tests/component-view/mocks';
 import { fireEvent, within } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 import { strings } from '../../../../../../locales/i18n';
 import Routes from '../../../../../constants/navigation/Routes';
 import {
@@ -10,6 +11,8 @@ import { moneyVaultCompositionResponse } from '../../__fixtures__/moneyVaultComp
 import {
   clearMoneyEarningsApiMocks,
   clearMoneyAllocationApiMocks,
+  moneyHistoricalVaultApysResponse,
+  moneyVaultCompositionResponse,
   setupMoneyAllocationApiMock,
   setupMoneyEarningsApiMock,
 } from '../../../../../../tests/component-view/api-mocking/moneyEarnings';
@@ -310,6 +313,117 @@ describe('MoneyEarningsView', () => {
     expect(
       getByTestId(MoneyEarningsViewTestIds.EARNINGS_PANEL),
     ).toBeOnTheScreen();
+  });
+
+  describe('APY tab', () => {
+    beforeEach(() => {
+      setupMoneyAllocationApiMock();
+    });
+
+    afterEach(() => {
+      clearMoneyAllocationApiMocks();
+    });
+
+    it('renders all average APY periods and the disclaimer', async () => {
+      const { findByTestId, getByTestId } = renderMoneyEarningsView({
+        initialParams: { activeTab: 'apy' },
+      });
+
+      await findByTestId(MoneyEarningsViewTestIds.AVERAGE_APY_SECTION);
+
+      const expectedPeriods = [
+        ['7d', 'apy_period_7d', '0.1%', '+0.2%'],
+        ['30d', 'apy_period_30d', '0.4%', '+0.2%'],
+        ['90d', 'apy_period_90d', '1.2%', '+0.2%'],
+        ['180d', 'apy_period_180d', '2.4%', '+0.2%'],
+      ] as const;
+
+      expectedPeriods.forEach(([period, labelKey, realizedApy, change]) => {
+        const row = getByTestId(
+          MoneyEarningsViewTestIds.AVERAGE_APY_ROW(period),
+        );
+        const rowQueries = within(row);
+
+        expect(
+          rowQueries.getByText(strings(`money.earnings.${labelKey}`)),
+        ).toBeOnTheScreen();
+        expect(
+          rowQueries.getByTestId(
+            MoneyEarningsViewTestIds.AVERAGE_APY_VALUE(period),
+          ),
+        ).toHaveTextContent(realizedApy);
+        expect(
+          rowQueries.getByTestId(
+            MoneyEarningsViewTestIds.AVERAGE_APY_CHANGE(period),
+          ),
+        ).toHaveTextContent(change);
+      });
+
+      expect(
+        getByTestId(MoneyEarningsViewTestIds.AVERAGE_APY_HEADER),
+      ).toHaveTextContent(strings('money.earnings.apy_average_title'));
+      expect(
+        getByTestId(MoneyEarningsViewTestIds.AVERAGE_APY_DISCLAIMER),
+      ).toHaveTextContent(strings('money.earnings.apy_average_disclaimer'));
+    });
+
+    it('uses decrease formatting and explicit unavailable values', async () => {
+      const historicalApyResponse = {
+        ...moneyHistoricalVaultApysResponse,
+        vaults: moneyHistoricalVaultApysResponse.vaults.map((vault) => ({
+          ...vault,
+          periods: {
+            ...vault.periods,
+            '30d': {
+              ...vault.periods['30d'],
+              direction: 'decrease' as const,
+              absolute_change: '0.00005',
+            },
+            '90d': {
+              ...vault.periods['90d'],
+              status: 'unavailable' as const,
+              realized_period_apy: null,
+              absolute_change: null,
+              direction: null,
+            },
+          },
+        })),
+      };
+
+      setupMoneyAllocationApiMock({ historicalApyResponse });
+
+      const { findByTestId, getByTestId, queryByTestId } =
+        renderMoneyEarningsView({
+          initialParams: { activeTab: 'apy' },
+        });
+
+      await findByTestId(MoneyEarningsViewTestIds.AVERAGE_APY_SECTION);
+
+      const decreaseChange = getByTestId(
+        MoneyEarningsViewTestIds.AVERAGE_APY_CHANGE('30d'),
+      );
+      expect(decreaseChange).toHaveTextContent('-<0.01%');
+
+      const increaseChange = getByTestId(
+        MoneyEarningsViewTestIds.AVERAGE_APY_CHANGE('7d'),
+      );
+      const decreaseColor = StyleSheet.flatten(
+        decreaseChange.props.style,
+      ).color;
+      const increaseColor = StyleSheet.flatten(
+        increaseChange.props.style,
+      ).color;
+      expect(decreaseColor).toBeDefined();
+      expect(increaseColor).toBeDefined();
+      expect(decreaseColor).not.toBe(increaseColor);
+
+      expect(
+        getByTestId(MoneyEarningsViewTestIds.AVERAGE_APY_VALUE('90d')),
+      ).toHaveTextContent(strings('money.earnings.unavailable'));
+      expect(
+        queryByTestId(MoneyEarningsViewTestIds.AVERAGE_APY_CHANGE('90d')),
+      ).toBeNull();
+    });
   });
 
   describe('Allocation tab', () => {

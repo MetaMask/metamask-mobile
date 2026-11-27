@@ -32,6 +32,15 @@ export const MoneyEarningsViewTestIds = {
   APY_ERROR: 'money-earnings-view-apy-error',
   APY_EMPTY: 'money-earnings-view-apy-empty',
   APY_RETRY: 'money-earnings-view-apy-retry',
+  AVERAGE_APY_SECTION: 'money-earnings-view-average-apy-section',
+  AVERAGE_APY_HEADER: 'money-earnings-view-average-apy-header',
+  AVERAGE_APY_ROW: (period: string): string =>
+    `money-earnings-view-average-apy-row-${period}`,
+  AVERAGE_APY_VALUE: (period: string): string =>
+    `money-earnings-view-average-apy-value-${period}`,
+  AVERAGE_APY_CHANGE: (period: string): string =>
+    `money-earnings-view-average-apy-change-${period}`,
+  AVERAGE_APY_DISCLAIMER: 'money-earnings-view-average-apy-disclaimer',
   HERO: 'money-earnings-view-hero',
   HERO_TOTAL: 'money-earnings-view-hero-total',
   HERO_TOTAL_SKELETON: 'money-earnings-view-hero-total-skeleton',

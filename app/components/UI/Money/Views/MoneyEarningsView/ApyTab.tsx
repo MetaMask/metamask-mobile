@@ -5,6 +5,7 @@ import {
   Button,
   ButtonSize,
   ButtonVariant,
+  FontWeight,
   Skeleton,
   Text,
   TextColor,
@@ -14,17 +15,142 @@ import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { strings } from '../../../../../../locales/i18n';
 import Logger from '../../../../../util/Logger';
 import { useHistoricalVaultApys } from '../../hooks/useHistoricalVaultApys';
+import type {
+  VaultApyHistoryDirection,
+  VaultApyHistoryPeriod,
+  VaultApyHistoryPeriods,
+  VaultApyHistoryPeriodKey,
+} from '../../types/moneyHistoricalVaultApys';
 import EarningsApyHero from './EarningsApyHero';
 import MoneyVaultApysChart from './MoneyVaultApysChart';
 import MoneyVaultApysChartRangeSelector from './MoneyVaultApysChartRangeSelector';
 import { MoneyEarningsViewTestIds } from './MoneyEarningsView.testIds';
-import { buildApyChartModel } from './MoneyVaultApysChart.utils';
+import {
+  buildApyChartModel,
+  formatApyPercent,
+  formatSignedApyChange,
+} from './MoneyVaultApysChart.utils';
 import type {
   MoneyVaultApysChartRange,
   MoneyVaultApysChartPoint,
 } from './MoneyVaultApysChart.types';
 
 const DEFAULT_APY_RANGE: MoneyVaultApysChartRange = '1M';
+
+const AVERAGE_APY_PERIODS: {
+  key: VaultApyHistoryPeriodKey;
+  labelKey:
+    | 'money.earnings.apy_period_7d'
+    | 'money.earnings.apy_period_30d'
+    | 'money.earnings.apy_period_90d'
+    | 'money.earnings.apy_period_180d';
+}[] = [
+  { key: '7d', labelKey: 'money.earnings.apy_period_7d' },
+  { key: '30d', labelKey: 'money.earnings.apy_period_30d' },
+  { key: '90d', labelKey: 'money.earnings.apy_period_90d' },
+  { key: '180d', labelKey: 'money.earnings.apy_period_180d' },
+];
+
+const getApyValueColor = (period: VaultApyHistoryPeriod): TextColor =>
+  period.status === 'available'
+    ? TextColor.SuccessDefault
+    : TextColor.TextAlternative;
+
+const getApyChangeColor = (
+  direction: VaultApyHistoryDirection | null,
+): TextColor => {
+  if (direction === 'increase') {
+    return TextColor.SuccessDefault;
+  }
+
+  if (direction === 'decrease') {
+    return TextColor.ErrorDefault;
+  }
+
+  return TextColor.TextAlternative;
+};
+
+interface AverageApySectionProps {
+  periods: VaultApyHistoryPeriods;
+}
+
+const AverageApySection = ({
+  periods,
+}: AverageApySectionProps): React.ReactElement => (
+  <Box
+    testID={MoneyEarningsViewTestIds.AVERAGE_APY_SECTION}
+    twClassName="gap-2"
+  >
+    <Text
+      testID={MoneyEarningsViewTestIds.AVERAGE_APY_HEADER}
+      variant={TextVariant.HeadingMd}
+      color={TextColor.TextDefault}
+      accessibilityRole="header"
+      className="pt-4"
+    >
+      {strings('money.earnings.apy_average_title')}
+    </Text>
+    <Box>
+      {AVERAGE_APY_PERIODS.map(({ key, labelKey }) => {
+        const period = periods[key];
+        const realizedApy =
+          period.status === 'available'
+            ? formatApyPercent(period.realized_period_apy)
+            : undefined;
+        const absoluteChange =
+          period.status === 'available'
+            ? formatSignedApyChange(period.absolute_change, period.direction)
+            : undefined;
+
+        return (
+          <Box
+            key={key}
+            testID={MoneyEarningsViewTestIds.AVERAGE_APY_ROW(key)}
+            twClassName="flex-row items-center py-3"
+          >
+            <Text
+              variant={TextVariant.BodyMd}
+              color={TextColor.TextDefault}
+              numberOfLines={1}
+              className="min-w-0 flex-1"
+            >
+              {strings(labelKey)}
+            </Text>
+            <Box twClassName="items-end">
+              <Text
+                testID={MoneyEarningsViewTestIds.AVERAGE_APY_VALUE(key)}
+                variant={TextVariant.BodyMd}
+                fontWeight={FontWeight.Medium}
+                color={getApyValueColor(period)}
+                numberOfLines={1}
+              >
+                {realizedApy ?? strings('money.earnings.unavailable')}
+              </Text>
+              {absoluteChange ? (
+                <Text
+                  testID={MoneyEarningsViewTestIds.AVERAGE_APY_CHANGE(key)}
+                  variant={TextVariant.BodySm}
+                  color={getApyChangeColor(period.direction)}
+                  numberOfLines={1}
+                >
+                  {absoluteChange}
+                </Text>
+              ) : null}
+            </Box>
+          </Box>
+        );
+      })}
+    </Box>
+    <Text
+      testID={MoneyEarningsViewTestIds.AVERAGE_APY_DISCLAIMER}
+      variant={TextVariant.BodySm}
+      color={TextColor.TextAlternative}
+      className="py-4"
+    >
+      {strings('money.earnings.apy_average_disclaimer')}
+    </Text>
+  </Box>
+);
 
 const ApyTab = (): React.ReactElement => {
   const tw = useTailwind();
@@ -156,6 +282,9 @@ const ApyTab = (): React.ReactElement => {
         selectedRange={selectedRange}
         onRangeChange={handleRangeChange}
       />
+      {!isError && data?.vaults[0]?.periods ? (
+        <AverageApySection periods={data.vaults[0].periods} />
+      ) : null}
     </ScrollView>
   );
 };

@@ -219,6 +219,11 @@ describe('MoneyVaultApysChart.utils', () => {
       expect(formatApyPercent('0.037')).toBe('3.7%');
     });
 
+    it('uses a lower bound for APY values below one hundredth of a percent', () => {
+      expect(formatApyPercent('0.00005')).toBe('<0.01%');
+      expect(formatSignedApyChange('0.00005')).toBe('+<0.01%');
+    });
+
     it('returns undefined for unavailable or non-finite percentages', () => {
       expect(formatApyPercent(null)).toBeUndefined();
       expect(formatApyPercent('not-a-rate')).toBeUndefined();

@@ -33,6 +33,7 @@ export const APY_RANGE_PERIODS: Record<
 };
 
 const CURRENT_APY_DAYS = 7;
+const MIN_DISPLAY_APY_PERCENT = 0.01;
 
 const isFiniteTimestamp = (timestamp: string): boolean =>
   Number.isFinite(Date.parse(timestamp));
@@ -159,10 +160,20 @@ export const buildApyChartModel = (
  */
 export const formatApyPercentageValue = (
   percentage: number | undefined,
-): string | undefined =>
-  percentage !== undefined && Number.isFinite(percentage)
-    ? `${percentage}%`
-    : undefined;
+): string | undefined => {
+  if (percentage === undefined || !Number.isFinite(percentage)) {
+    return undefined;
+  }
+
+  if (
+    Math.abs(percentage) > 0 &&
+    Math.abs(percentage) < MIN_DISPLAY_APY_PERCENT
+  ) {
+    return '<0.01%';
+  }
+
+  return `${percentage}%`;
+};
 
 /**
  * Formats a decimal APY string as a one-decimal percentage.
@@ -173,8 +184,15 @@ export const formatApyPercentageValue = (
 export const formatApyPercent = (
   value: string | null | undefined,
 ): string | undefined => {
-  const percentage = toApyPercent(parseApy(value));
-  return formatApyPercentageValue(percentage);
+  const decimalApy = parseApy(value);
+  if (decimalApy === undefined) {
+    return undefined;
+  }
+
+  const rawPercentage = decimalApy * 100;
+  return rawPercentage > 0 && rawPercentage < MIN_DISPLAY_APY_PERCENT
+    ? '<0.01%'
+    : formatApyPercentageValue(toApyPercent(decimalApy));
 };
 
 /**
@@ -219,9 +237,20 @@ export const formatSignedApyPercentageValue = (
  */
 export const formatSignedApyChange = (
   value: string | null | undefined,
+  direction?: VaultApyHistoryDirection | null,
 ): string | undefined => {
-  const percentage = toApyPercent(parseApy(value));
-  return formatSignedApyPercentageValue(percentage);
+  const decimalChange = parseApy(value);
+  if (decimalChange === undefined) {
+    return undefined;
+  }
+
+  const rawPercentage = decimalChange * 100;
+  const percentage =
+    rawPercentage !== 0 && Math.abs(rawPercentage) < MIN_DISPLAY_APY_PERCENT
+      ? rawPercentage
+      : toApyPercent(decimalChange);
+
+  return formatSignedApyPercentageValue(percentage, direction);
 };
 
 /**
