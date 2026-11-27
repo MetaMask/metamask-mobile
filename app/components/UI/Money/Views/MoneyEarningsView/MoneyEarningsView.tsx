@@ -8,6 +8,7 @@ import { useSelector } from 'react-redux';
 import { Box } from '@metamask/design-system-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { strings } from '../../../../../../locales/i18n';
+import { useScreenTransitionComplete } from '../../../../hooks/useScreenTransitionComplete';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
 import TabsBar from '../../../../../component-library/components-temp/Tabs/TabsBar';
 import type { TabItem } from '../../../../../component-library/components-temp/Tabs/TabsBar/TabsBar.types';
@@ -47,6 +48,7 @@ const MoneyEarningsView = (): React.ReactElement => {
   const isGlassHeader = useSelector(selectMoneyBrandRefreshEnabled);
   const { params } = useRoute<MoneyEarningsRoute>();
   const initialActiveTab = getInitialActiveTab(params?.activeTab);
+  const isScreenTransitionComplete = useScreenTransitionComplete();
   const [activeTab, setActiveTab] =
     useState<MoneyEarningsTab>(initialActiveTab);
 
@@ -116,7 +118,9 @@ const MoneyEarningsView = (): React.ReactElement => {
           testID={MoneyEarningsViewTestIds.EARNINGS_PANEL}
           className="flex-1"
         >
-          <EarningsTab />
+          <EarningsTab
+            isScreenTransitionComplete={isScreenTransitionComplete}
+          />
         </Box>
       ) : null}
       {activeTab === 'apy' ? (

@@ -12,7 +12,6 @@ import {
   TextVariant,
 } from '@metamask/design-system-react-native';
 import I18n, { strings } from '../../../../../../locales/i18n';
-import { useScreenTransitionComplete } from '../../../../hooks/useScreenTransitionComplete';
 import type { InterestHistoryResponse } from '../../types/moneyInterestHistory';
 import { MoneyEarningsViewTestIds } from './MoneyEarningsView.testIds';
 import {
@@ -39,6 +38,7 @@ interface EarningsChartProps {
   selectedRange: EarningsRange;
   onRangeChange: (range: EarningsRange) => void;
   onActiveIndexChange: (index: number | null) => void;
+  isScreenTransitionComplete: boolean;
   // Allows the chart to pause the parent ScrollView while the user touches the
   // plot area, so a slightly vertical scrub doesn't get hijacked by native
   // scroll gesture recognizers.
@@ -53,10 +53,10 @@ const EarningsChart = ({
   selectedRange,
   onRangeChange,
   onActiveIndexChange,
+  isScreenTransitionComplete,
   setScrollEnabled,
 }: EarningsChartProps): React.ReactElement => {
   const [plotWidth, setPlotWidth] = useState(0);
-  const isScreenTransitionComplete = useScreenTransitionComplete();
   const animatedRangesRef = useRef(new Set<EarningsRange>());
   const locale = I18n.locale;
   const { points, chartAmountsUsd, xAxisLabels, yAxisValuesUsd } =
