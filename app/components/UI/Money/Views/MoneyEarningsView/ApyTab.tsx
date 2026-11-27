@@ -106,9 +106,9 @@ const AverageApySection = ({
                 `Missing average APY period data for ${key} when not loading`,
               );
             })());
-        const realizedApy =
+        const averageApy =
           period?.status === 'available'
-            ? formatApyPercent(period.realized_period_apy)
+            ? formatApyPercent(period.average_apy)
             : undefined;
         const absoluteChange =
           period?.status === 'available'
@@ -154,7 +154,7 @@ const AverageApySection = ({
                   }
                   numberOfLines={1}
                 >
-                  {realizedApy ?? strings('money.earnings.unavailable')}
+                  {averageApy ?? strings('money.earnings.unavailable')}
                 </Text>
               )}
               {isLoading ? (

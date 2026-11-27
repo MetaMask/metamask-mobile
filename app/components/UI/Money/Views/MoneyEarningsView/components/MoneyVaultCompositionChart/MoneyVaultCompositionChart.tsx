@@ -1,6 +1,14 @@
-import React, { useEffect, useMemo, useRef } from 'react';
+import React, { useEffect, useId, useMemo, useRef } from 'react';
 import { AccessibilityInfo } from 'react-native';
-import { G, Path, Svg } from 'react-native-svg';
+import { ClipPath, Defs, G, Path, Svg } from 'react-native-svg';
+import Animated, {
+  cancelAnimation,
+  Easing,
+  useAnimatedProps,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
 import {
   Box,
   Skeleton,
@@ -14,6 +22,8 @@ import { useTheme } from '../../../../../../../util/theme';
 import {
   buildVaultCompositionChartModel,
   CHART_VIEWBOX_SIZE,
+  CHART_CENTER,
+  DONUT_OUTER_RADIUS,
   getVaultCompositionComponentColor,
 } from './MoneyVaultCompositionChart.utils';
 import type {
@@ -23,12 +33,57 @@ import type {
 import { MoneyVaultCompositionChartTestIds } from './MoneyVaultCompositionChart.testIds';
 import useMoneyVaultCompositionChartInteraction from './useMoneyVaultCompositionChartInteraction';
 
+const CHART_ANIMATION_DURATION = 550;
+const AnimatedBox = Animated.createAnimatedComponent(Box);
+const AnimatedPath = Animated.createAnimatedComponent(Path);
+
+export const createClockwiseRevealPath = (progress: number): string => {
+  'worklet';
+
+  const clampedProgress = Math.max(0, Math.min(progress, 1));
+  if (clampedProgress === 0) {
+    return `M ${CHART_CENTER} ${CHART_CENTER} Z`;
+  }
+
+  if (clampedProgress === 1) {
+    return [
+      `M ${CHART_CENTER} ${CHART_CENTER - DONUT_OUTER_RADIUS}`,
+      `A ${DONUT_OUTER_RADIUS} ${DONUT_OUTER_RADIUS} 0 1 1 ${CHART_CENTER} ${
+        CHART_CENTER + DONUT_OUTER_RADIUS
+      }`,
+      `A ${DONUT_OUTER_RADIUS} ${DONUT_OUTER_RADIUS} 0 1 1 ${CHART_CENTER} ${
+        CHART_CENTER - DONUT_OUTER_RADIUS
+      }`,
+      'Z',
+    ].join(' ');
+  }
+
+  const endAngle = clampedProgress * Math.PI * 2;
+  const endX =
+    Math.round(
+      (CHART_CENTER + DONUT_OUTER_RADIUS * Math.sin(endAngle)) * 1_000_000,
+    ) / 1_000_000;
+  const endY =
+    Math.round(
+      (CHART_CENTER - DONUT_OUTER_RADIUS * Math.cos(endAngle)) * 1_000_000,
+    ) / 1_000_000;
+  const largeArcFlag = endAngle > Math.PI ? 1 : 0;
+
+  return [
+    `M ${CHART_CENTER} ${CHART_CENTER}`,
+    `L ${CHART_CENTER} ${CHART_CENTER - DONUT_OUTER_RADIUS}`,
+    `A ${DONUT_OUTER_RADIUS} ${DONUT_OUTER_RADIUS} 0 ${largeArcFlag} 1 ${endX} ${endY}`,
+    'Z',
+  ].join(' ');
+};
+
 const MoneyVaultCompositionChart = ({
   components,
   isLoading = false,
   setScrollEnabled,
 }: MoneyVaultCompositionChartProps): React.ReactElement => {
   const { colors } = useTheme();
+  const revealClipPathId = useId().replace(/[^a-zA-Z0-9]/g, '');
   const model = useMemo(
     () => buildVaultCompositionChartModel(components),
     [components],
@@ -48,6 +103,14 @@ const MoneyVaultCompositionChart = ({
         model.wedges[0])
       : undefined;
   const previousActiveKey = useRef<ComponentKey | null>(null);
+  const hasAnimationStarted = useRef(false);
+  const animationProgress = useSharedValue(0);
+  const centerLabelAnimationStyle = useAnimatedStyle(() => ({
+    opacity: animationProgress.value,
+  }));
+  const revealAnimatedProps = useAnimatedProps(() => ({
+    d: createClockwiseRevealPath(animationProgress.value),
+  }));
 
   const centerPercentage = activeWedge
     ? formatPercentage(activeWedge.allocationFraction)
@@ -74,6 +137,28 @@ const MoneyVaultCompositionChart = ({
 
     previousActiveKey.current = activeWedge.componentKey;
   }, [accessibilityText, activeWedge]);
+
+  useEffect(() => {
+    if (
+      isLoading ||
+      model.status !== 'ready' ||
+      !activeWedge ||
+      hasAnimationStarted.current
+    ) {
+      return;
+    }
+
+    hasAnimationStarted.current = true;
+    animationProgress.value = withTiming(1, {
+      duration: CHART_ANIMATION_DURATION,
+      easing: Easing.linear,
+    });
+  }, [activeWedge, animationProgress, isLoading, model.status]);
+
+  useEffect(
+    () => () => cancelAnimation(animationProgress),
+    [animationProgress],
+  );
 
   if (isLoading) {
     return (
@@ -157,42 +242,52 @@ const MoneyVaultCompositionChart = ({
         viewBox={`0 0 ${CHART_VIEWBOX_SIZE} ${CHART_VIEWBOX_SIZE}`}
         accessible={false}
       >
-        <G
-          testID={MoneyVaultCompositionChartTestIds.RING}
-          transform={`translate(${CHART_VIEWBOX_SIZE / 2}, ${
-            CHART_VIEWBOX_SIZE / 2
-          })`}
-          accessible={false}
-        >
-          {model.wedges.map((wedge) => (
-            <Path
-              key={wedge.componentKey}
-              testID={MoneyVaultCompositionChartTestIds.WEDGE(
-                wedge.componentKey,
-              )}
-              d={
-                isInteracting && wedge.componentKey === activeWedge.componentKey
-                  ? wedge.pressedPath
-                  : wedge.path
-              }
-              fill={getVaultCompositionComponentColor(
-                wedge.componentKey,
-                colors,
-              )}
-              opacity={
-                isInteracting && wedge.componentKey !== activeWedge.componentKey
-                  ? 0.35
-                  : undefined
-              }
-              accessible={false}
-            />
-          ))}
+        <Defs>
+          <ClipPath id={revealClipPathId}>
+            <AnimatedPath animatedProps={revealAnimatedProps} />
+          </ClipPath>
+        </Defs>
+        <G clipPath={`url(#${revealClipPathId})`}>
+          <G
+            testID={MoneyVaultCompositionChartTestIds.RING}
+            transform={`translate(${CHART_VIEWBOX_SIZE / 2}, ${
+              CHART_VIEWBOX_SIZE / 2
+            })`}
+            accessible={false}
+          >
+            {model.wedges.map((wedge) => (
+              <Path
+                key={wedge.componentKey}
+                testID={MoneyVaultCompositionChartTestIds.WEDGE(
+                  wedge.componentKey,
+                )}
+                d={
+                  isInteracting &&
+                  wedge.componentKey === activeWedge.componentKey
+                    ? wedge.pressedPath
+                    : wedge.path
+                }
+                fill={getVaultCompositionComponentColor(
+                  wedge.componentKey,
+                  colors,
+                )}
+                opacity={
+                  isInteracting &&
+                  wedge.componentKey !== activeWedge.componentKey
+                    ? 0.35
+                    : undefined
+                }
+                accessible={false}
+              />
+            ))}
+          </G>
         </G>
       </Svg>
-      <Box
+      <AnimatedBox
         pointerEvents="none"
         accessible={false}
         className="absolute inset-0 items-center justify-center px-8"
+        style={centerLabelAnimationStyle}
       >
         <Text
           testID={MoneyVaultCompositionChartTestIds.CENTER_PERCENTAGE}
@@ -213,7 +308,7 @@ const MoneyVaultCompositionChart = ({
         >
           {formatVaultCompositionLabel(activeWedge.component)}
         </Text>
-      </Box>
+      </AnimatedBox>
     </Box>
   );
 };
