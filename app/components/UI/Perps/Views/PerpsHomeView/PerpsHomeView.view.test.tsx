@@ -123,9 +123,18 @@ afterEach(async () => {
   await resetSocialTermsAcceptance();
 });
 
+// Clears call history only for the controller mocks these tests assert on.
+// jest.clearAllMocks() would also drop implementations set elsewhere in the file.
+const clearPerpsControllerCallHistory = () => {
+  jest
+    .mocked(Engine.context.PerpsController.depositWithConfirmation)
+    .mockClear();
+  jest.mocked(Engine.context.PerpsController.toggleWatchlistMarket).mockClear();
+};
+
 describe('PerpsHomeView', () => {
   beforeEach(() => {
-    jest.clearAllMocks();
+    clearPerpsControllerCallHistory();
     clearExploreSessionTab();
     setupPerpsOutreachApiMock();
   });
@@ -2455,7 +2464,7 @@ describe('PerpsHomeView', () => {
 
 describe('Perps home cross margin risk', () => {
   beforeEach(() => {
-    jest.clearAllMocks();
+    clearPerpsControllerCallHistory();
     clearExploreSessionTab();
     setupPerpsOutreachApiMock();
   });
