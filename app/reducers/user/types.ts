@@ -41,6 +41,7 @@ export interface UserState {
   loadingSet: boolean;
   passwordSet: boolean;
   seedphraseBackedUp: boolean;
+  srpBackupState: Record<string, boolean>;
   backUpSeedphraseVisible: boolean;
   protectWalletModalVisible: boolean;
   gasEducationCarouselSeen: boolean;

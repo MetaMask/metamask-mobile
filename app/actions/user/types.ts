@@ -13,6 +13,8 @@ export enum UserActionType {
   PASSWORD_UNSET = 'PASSWORD_UNSET',
   SEEDPHRASE_BACKED_UP = 'SEEDPHRASE_BACKED_UP',
   SEEDPHRASE_NOT_BACKED_UP = 'SEEDPHRASE_NOT_BACKED_UP',
+  SRP_BACKED_UP = 'SRP_BACKED_UP',
+  SRP_NOT_BACKED_UP = 'SRP_NOT_BACKED_UP',
   BACK_UP_SEEDPHRASE_VISIBLE = 'BACK_UP_SEEDPHRASE_VISIBLE',
   BACK_UP_SEEDPHRASE_NOT_VISIBLE = 'BACK_UP_SEEDPHRASE_NOT_VISIBLE',
   PROTECT_MODAL_VISIBLE = 'PROTECT_MODAL_VISIBLE',
@@ -62,6 +64,14 @@ export type SeedphraseBackedUpAction =
 
 export type SeedphraseNotBackedUpAction =
   Action<UserActionType.SEEDPHRASE_NOT_BACKED_UP>;
+
+export type SrpBackedUpAction = Action<UserActionType.SRP_BACKED_UP> & {
+  payload: { keyringId: string };
+};
+
+export type SrpNotBackedUpAction = Action<UserActionType.SRP_NOT_BACKED_UP> & {
+  payload: { keyringId: string };
+};
 
 export type BackUpSeedphraseVisibleAction =
   Action<UserActionType.BACK_UP_SEEDPHRASE_VISIBLE>;
@@ -184,6 +194,8 @@ export type UserAction =
   | PasswordUnsetAction
   | SeedphraseBackedUpAction
   | SeedphraseNotBackedUpAction
+  | SrpBackedUpAction
+  | SrpNotBackedUpAction
   | BackUpSeedphraseVisibleAction
   | BackUpSeedphraseNotVisibleAction
   | ProtectModalVisibleAction

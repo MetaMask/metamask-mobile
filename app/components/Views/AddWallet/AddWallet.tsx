@@ -1,4 +1,5 @@
-import React, { useCallback, useMemo } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
+import { Alert } from 'react-native';
 import { useSelector } from 'react-redux';
 import { useNavigation, StackActions } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../core/NavigationService/types';
@@ -26,13 +27,22 @@ import { IMetaMetricsEvent } from '../../../core/Analytics/MetaMetrics.types';
 import { useAnalytics } from '../../../components/hooks/useAnalytics/useAnalytics';
 import { selectAddDeviceSyncEnabled } from '../../../selectors/featureFlagController/addDeviceSync';
 import HeaderStandardGlass from '../../../component-library/components-temp/HeaderStandardGlass';
+import OnboardingFoxLoader from '../../UI/OnboardingFoxLoader/OnboardingFoxLoader';
+import { createNewSecretRecoveryPhrase } from '../../../actions/multiSrp';
+import Logger from '../../../util/Logger';
 import { AddWalletTestIds } from './AddWallet.testIds';
 
 interface ActionConfig {
   analyticsEvent: IMetaMetricsEvent;
   description: string;
   iconName: IconName;
-  routeName: string;
+  /** Route to navigate to when the row only performs a simple navigation. */
+  routeName?: string;
+  /**
+   * Custom handler for rows that need to run async work before navigating
+   * (e.g. "Create a new wallet", which generates a keyring first).
+   */
+  onPress?: () => void | Promise<void>;
   testID: string;
   title: string;
 }
@@ -42,9 +52,45 @@ const AddWallet = () => {
   const navigation = useNavigation<AppNavigationProp>();
   const { trackEvent, createEventBuilder } = useAnalytics();
   const isAddDeviceSyncEnabled = useSelector(selectAddDeviceSyncEnabled);
+  const [isCreatingWallet, setIsCreatingWallet] = useState(false);
+
+  const handleCreateWallet = useCallback(async () => {
+    setIsCreatingWallet(true);
+    try {
+      const { words, entropySource } = await createNewSecretRecoveryPhrase();
+      // Replace AddWallet with the backup flow (mirrors the hardware-wallet row
+      // below) so the backup screens don't stack on top of this entry screen.
+      // Swiping back or completing the flow then returns to the wallet instead
+      // of this screen, and avoids the double transition of pushing onto it.
+      navigation.dispatch(
+        StackActions.replace('ManualBackupStep1', {
+          seedPhrase: words,
+          keyringId: entropySource,
+          isNewWallet: true,
+        }),
+      );
+    } catch (error) {
+      Logger.error(error as Error, 'AddWallet: failed to create a new wallet');
+      setIsCreatingWallet(false);
+      Alert.alert(
+        strings('multichain_accounts.create_wallet_error_title'),
+        strings('multichain_accounts.create_wallet_error_message'),
+      );
+    }
+  }, [navigation]);
 
   const actionConfigs = useMemo<ActionConfig[]>(
     () => [
+      {
+        analyticsEvent: MetaMetricsEvents.WALLET_CREATED,
+        description: strings(
+          'multichain_accounts.add_wallet_create_description',
+        ),
+        iconName: IconName.Add,
+        onPress: handleCreateWallet,
+        testID: AddWalletTestIds.CREATE_WALLET_BUTTON,
+        title: strings('multichain_accounts.add_wallet_create'),
+      },
       {
         analyticsEvent: MetaMetricsEvents.IMPORT_SECRET_RECOVERY_PHRASE_CLICKED,
         description: strings('multichain_accounts.add_wallet_srp_description'),
@@ -89,13 +135,23 @@ const AddWallet = () => {
           ]
         : []),
     ],
-    [isAddDeviceSyncEnabled],
+    [handleCreateWallet, isAddDeviceSyncEnabled],
   );
 
   const handleBack = useCallback(() => navigation.goBack(), [navigation]);
 
   const handleActionPress = useCallback(
     (config: ActionConfig) => {
+      if (config.onPress) {
+        trackEvent(createEventBuilder(config.analyticsEvent).build());
+        void config.onPress();
+        return;
+      }
+
+      if (!config.routeName) {
+        return;
+      }
+
       if (config.routeName === Routes.HW.CONNECT) {
         // Replace AddWallet with the hardware wallet flow so completion
         // (pop(2) in the HW screens) lands on AccountSelector instead of
@@ -110,6 +166,10 @@ const AddWallet = () => {
     },
     [createEventBuilder, navigation, trackEvent],
   );
+
+  if (isCreatingWallet) {
+    return <OnboardingFoxLoader />;
+  }
 
   return (
     <SafeAreaView

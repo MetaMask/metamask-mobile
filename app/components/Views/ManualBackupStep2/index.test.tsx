@@ -9,6 +9,7 @@ import { fireEvent, waitFor } from '@testing-library/react-native';
 import { ManualBackUpStepsSelectorsIDs } from '../ManualBackupStep1/ManualBackUpSteps.testIds';
 import { ManualBackupConfirmErrorSheetSelectorsIDs } from './ManualBackupConfirmErrorSheet.testIds';
 import Routes from '../../../constants/navigation/Routes';
+import { srpBackedUp } from '../../../actions/user';
 import { InteractionManager, Platform } from 'react-native';
 import {
   AccountType,
@@ -404,6 +405,28 @@ describe('ManualBackupStep2', () => {
         ],
       });
       expect(mockNavigationDispatch).toHaveBeenCalledWith(resetAction);
+    });
+
+    it('backs up a specific SRP and returns to the wallet for a new wallet', async () => {
+      mockRoute.mockReturnValue({
+        params: {
+          ...defaultRouteParams,
+          isNewWallet: true,
+          keyringId: 'keyring:2',
+        },
+      });
+      mockMetricsIsEnabled.mockReturnValue(true);
+
+      const { wrapper, mockNavigate, mockNavigationDispatch, mockDispatch } =
+        setupTest();
+
+      fillMissingWordsInCorrectOrder(wrapper);
+
+      expect(mockDispatch).toHaveBeenCalledWith(srpBackedUp('keyring:2'));
+      expect(mockNavigate).toHaveBeenCalledWith('WalletView');
+      expect(mockNavigationDispatch).not.toHaveBeenCalled();
+
+      mockRoute.mockReturnValue({ params: { ...defaultRouteParams } });
     });
 
     it('disables a missing-word option after it is used', async () => {
