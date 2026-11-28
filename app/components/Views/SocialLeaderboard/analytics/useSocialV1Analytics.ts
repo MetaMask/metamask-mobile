@@ -42,7 +42,11 @@ interface UseSocialScreenViewedOptions {
 type SocialScreenContextProperties = SocialPositionAnalyticsProperties &
   Pick<
     SocialScreenViewedProperties,
-    'composer_entry' | 'share_id' | 'order_id' | 'transaction_hash'
+    | 'composer_entry'
+    | 'share_id'
+    | 'order_id'
+    | 'transaction_hash'
+    | 'onboarding_trigger'
   >;
 type SocialInteractionContext = Partial<
   Pick<SocialUIInteractionProperties, 'source' | 'tab_name' | 'step'>

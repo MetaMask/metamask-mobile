@@ -13,7 +13,7 @@ import Routes from '../../../../constants/navigation/Routes';
 import { selectInternalAccounts } from '../../../../selectors/accountsController';
 import { selectSelectedAccountGroupInternalAccounts } from '../../../../selectors/multichainAccounts/accountTreeController';
 import { useTheme } from '../../../../util/theme';
-import type { SocialEventSource } from '../analytics';
+import { SocialEvent, type SocialEventSource } from '../analytics';
 import { useMyProfile } from '../MyProfileView/hooks';
 import { resolveSocialPostComposerWallet } from '../navigation/resolveSocialPostComposerWallet';
 import type {
@@ -78,7 +78,9 @@ export const useOpenSocialPostComposer =
       });
 
       if (result.action === 'onboarding') {
-        navigation.navigate(Routes.SOCIAL.PROFILE_ONBOARDING);
+        navigation.navigate(Routes.SOCIAL.PROFILE_ONBOARDING, {
+          trigger: SocialEvent.OnboardingTrigger.POST_COMPOSER,
+        });
         return;
       }
 

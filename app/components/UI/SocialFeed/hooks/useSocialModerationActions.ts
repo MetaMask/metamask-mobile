@@ -7,6 +7,8 @@ import {
 import { reportSocialServiceFailure } from '../../../../util/social/socialServiceTelemetry';
 import { useSocialProfileId } from '../../../../util/social/useSocialProfileId';
 import { useRequireSocialProfileOnboarding } from '../../../Views/SocialLeaderboard/hooks/useRequireSocialProfileOnboarding';
+import { SocialEvent } from '../../../Views/SocialLeaderboard/analytics';
+import type { SocialGate } from '../../../Views/SocialLeaderboard/analytics/socialEvents';
 import {
   blockComment,
   blockProfile,
@@ -14,6 +16,11 @@ import {
 } from '../moderationApi';
 import { SocialEntryReportReason } from '../reportReasons';
 import { isViewerSocialAuthor } from '../utils/isViewerSocialAuthor';
+
+/** Block and report need a Social profile. */
+const MODERATION_GATE: SocialGate = {
+  trigger: SocialEvent.OnboardingTrigger.MODERATION,
+};
 
 /** The post an action is about. */
 export interface SocialModerationTarget {
@@ -79,7 +86,7 @@ export const useSocialModerationActions = (): SocialModerationActions => {
       operation: string,
       request?: () => Promise<void>,
     ) => {
-      if (!ensureSocialProfileOnboarding()) {
+      if (!ensureSocialProfileOnboarding(MODERATION_GATE)) {
         return;
       }
       update.apply();

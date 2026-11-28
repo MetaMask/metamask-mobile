@@ -110,6 +110,7 @@ import {
   useSocialLeaderboardAnalytics,
   type FollowTradingTokenSource,
 } from '../analytics';
+import type { SocialGate } from '../analytics/socialEvents';
 import { MetaMetricsEvents } from '../../../../core/Analytics';
 import { resolvePerpsSocialOrderSource } from '../../../UI/Perps/utils/perpsAnalyticsAttribution';
 import { chainNameToId } from '../../../UI/SocialFeed/utils/chainMapping';
@@ -137,6 +138,12 @@ import {
   getEarliestTradeMs,
 } from '../navigation/socialOgImageCards';
 import { logSocialOgShare } from '../navigation/socialOgShareLog';
+
+/** The Trade CTA opens a perps market order. */
+const PERP_TRADE_GATE: SocialGate = {
+  trigger: SocialEvent.OnboardingTrigger.POSITION_TRADE,
+  tradeType: SocialEvent.Trade.PERPS,
+};
 
 // Estimate (chart + vertical margins + time selector) so the spacer and the
 // sticky-header math are close before onLayout measures the real height — avoids
@@ -570,8 +577,10 @@ const TraderPositionView = () => {
     function perpTrade(targetSymbol: string): void {
       if (
         hasSocialV1Access &&
-        (!ensureSocialTermsAccepted(() => perpTrade(targetSymbol)) ||
-          !ensureSocialProfileOnboarding())
+        (!ensureSocialTermsAccepted(PERP_TRADE_GATE, () =>
+          perpTrade(targetSymbol),
+        ) ||
+          !ensureSocialProfileOnboarding(PERP_TRADE_GATE))
       ) {
         return;
       }

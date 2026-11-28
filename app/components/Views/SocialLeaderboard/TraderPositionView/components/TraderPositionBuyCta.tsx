@@ -35,6 +35,14 @@ import type {
 } from '../../../../UI/QuickBuy/analytics';
 import { useSocialTermsGate } from '../../terms/useSocialTermsGate';
 import { useRequireSocialProfileOnboarding } from '../../hooks/useRequireSocialProfileOnboarding';
+import { SocialEvent } from '../../analytics';
+import type { SocialGate } from '../../analytics/socialEvents';
+
+/** The Buy CTA opens a spot buy of the trader's token. */
+const BUY_GATE: SocialGate = {
+  trigger: SocialEvent.OnboardingTrigger.POSITION_TRADE,
+  tradeType: SocialEvent.Trade.SPOT,
+};
 
 /**
  * `sourcePage` reported to the swaps view for attribution. Snake_case matches
@@ -132,8 +140,8 @@ const TraderPositionBuyCta: React.FC<TraderPositionBuyCtaProps> = ({
       if (!position) return;
       if (
         requireSocialProfile &&
-        (!ensureSocialTermsAccepted(buyPress) ||
-          !ensureSocialProfileOnboarding())
+        (!ensureSocialTermsAccepted(BUY_GATE, buyPress) ||
+          !ensureSocialProfileOnboarding(BUY_GATE))
       ) {
         return;
       }

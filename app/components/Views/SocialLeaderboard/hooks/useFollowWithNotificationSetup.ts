@@ -1,10 +1,13 @@
 import { useCallback } from 'react';
+import { SocialEvent } from '../analytics';
 import { useSocialTermsGate } from '../terms/useSocialTermsGate';
 import { useOpenTradingSignalsSetup } from './useOpenTradingSignalsSetup';
 import { useRequireSocialProfileOnboarding } from './useRequireSocialProfileOnboarding';
 
 /** The follow or unfollow write. A follow runs before notification setup. */
 type PerformFollow = () => void | Promise<void>;
+
+const FOLLOW_GATE = { trigger: SocialEvent.OnboardingTrigger.FOLLOW } as const;
 
 export interface UseFollowWithNotificationSetupOptions {
   requireSocialTerms?: boolean;
@@ -70,13 +73,13 @@ export const useFollowWithNotificationSetup = ({
       // The gate blocked the toggle, so replaying it after Accept runs it once.
       if (
         requireSocialTerms &&
-        !ensureSocialTermsAccepted(() => {
+        !ensureSocialTermsAccepted(FOLLOW_GATE, () => {
           follow(isFollowing, performFollow).catch(() => undefined);
         })
       ) {
         return;
       }
-      if (requireSocialProfile && !ensureSocialProfileOnboarding()) {
+      if (requireSocialProfile && !ensureSocialProfileOnboarding(FOLLOW_GATE)) {
         return;
       }
       await performFollow();
