@@ -12318,10 +12318,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@metamask/stellar-wallet-snap@npm:^2.1.0":
-  version: 2.1.0
-  resolution: "@metamask/stellar-wallet-snap@npm:2.1.0"
-  checksum: 10/615dacab7718a3b1d60fd8f2fb02e548e8025cadcfc5048fa7a30d9d1de78c031519f677be9f89d2380fb1a19509401177e6390ae613f8ed13b8de0382de82b8
+"@metamask/stellar-wallet-snap@npm:^2.2.0":
+  version: 2.2.0
+  resolution: "@metamask/stellar-wallet-snap@npm:2.2.0"
+  checksum: 10/7acee1a8b19f55125e5794fa489d2a34485de4216e4fac8d0bcc39c0d8092c495b8e0cb4fdd777a14a4024eb93c263beabe8ce26793effde0ad07607fc832f87
   languageName: node
   linkType: hard
 
@@ -12443,12 +12443,15 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@metamask/tooling-insight@npm:^1.0.1":
-  version: 1.0.1
-  resolution: "@metamask/tooling-insight@npm:1.0.1"
+"@metamask/tooling-insight@npm:^1.1.0":
+  version: 1.1.0
+  resolution: "@metamask/tooling-insight@npm:1.1.0"
   bin:
     metamask-daily-anonymizer: ./dist/daily-anonymizer.mjs
-  checksum: 10/32792434263a931a81d095fac8171dc6fe5cfced7483f32a6e586634422b428536682089fecc0f69efab561f4eb183e22e65ca78ccab90102cac9f389b87949d
+    tooling-insight-claude: ./dist/hooks/claude.mjs
+    tooling-insight-cursor-pre-tool: ./dist/hooks/cursor-pre-tool.mjs
+    tooling-insight-cursor-prompt: ./dist/hooks/cursor-prompt.mjs
+  checksum: 10/3aed21514a541d4cdb226b782bd3a7cd6bfc2cc78b51034a7e456c178a175ed15ce8997a1a91e6dd48de1b87f4aa40e9d8f9841d015607a95e6ba7426cc7df3a
   languageName: node
   linkType: hard
 
@@ -12470,7 +12473,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@metamask/transaction-controller@npm:^74.5.0":
+"@metamask/transaction-controller@npm:^74.5.1":
   version: 74.5.1
   resolution: "@metamask/transaction-controller@npm:74.5.1"
   dependencies:
@@ -38545,7 +38548,7 @@ __metadata:
     "@metamask/solana-wallet-snap": "npm:^7.3.0"
     "@metamask/solana-wallet-standard": "npm:^0.6.0"
     "@metamask/stake-sdk": "npm:^3.4.0"
-    "@metamask/stellar-wallet-snap": "npm:^2.1.0"
+    "@metamask/stellar-wallet-snap": "npm:^2.2.0"
     "@metamask/storage-service": "npm:^2.0.0"
     "@metamask/subscription-controller": "npm:^16.0.0"
     "@metamask/superstruct": "npm:^3.4.1"
@@ -38554,8 +38557,8 @@ __metadata:
     "@metamask/test-dapp-bitcoin": "npm:^0.2.0"
     "@metamask/test-dapp-multichain": "npm:^0.17.1"
     "@metamask/test-dapp-solana": "npm:^0.3.0"
-    "@metamask/tooling-insight": "npm:^1.0.1"
-    "@metamask/transaction-controller": "npm:^74.5.0"
+    "@metamask/tooling-insight": "npm:^1.1.0"
+    "@metamask/transaction-controller": "npm:^74.5.1"
     "@metamask/transaction-pay-controller": "npm:^33.1.1"
     "@metamask/tron-wallet-snap": "npm:^4.6.0"
     "@metamask/utils": "npm:^12.0.2"
@@ -44719,6 +44722,17 @@ __metadata:
   languageName: node
   linkType: hard
 
+"react-native-get-random-values@npm:1.x":
+  version: 1.11.0
+  resolution: "react-native-get-random-values@npm:1.11.0"
+  dependencies:
+    fast-base64-decode: "npm:^1.0.0"
+  peerDependencies:
+    react-native: ">=0.56"
+  checksum: 10/eb04833ce2b66309d737f1447ab01ad32aca00a8d1cc4de7b4e751c23f4d9f8059a2643bb16e0b6f3e6b074a9e57e769bb2bf2afc50a912c5661d80a6ce4de34
+  languageName: node
+  linkType: hard
+
 "react-native-get-random-values@npm:^2.0.0":
   version: 2.0.0
   resolution: "react-native-get-random-values@npm:2.0.0"
@@ -47962,10 +47976,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"shell-quote@npm:1.9.0":
-  version: 1.9.0
-  resolution: "shell-quote@npm:1.9.0"
-  checksum: 10/c3bc91e74a469c4f96b6fd13b0c777fff16bcbda202692a4e5402d3d6b78fc6e02fe92fdf8dc0bddf992a9c6758e43207bfc5bdbefbf8a58190b1c885cbcc171
+"shell-quote@npm:1.8.0":
+  version: 1.8.0
+  resolution: "shell-quote@npm:1.8.0"
+  checksum: 10/df17ecc833c527ac573a3161dff6e624120d2575eccfdae8a71d417d927a69447fe19e4b8edf059d0d41eca686fd1c02098c314fcf19fbf50854e2a6d5d0d9c4
   languageName: node
   linkType: hard
 
