@@ -24,6 +24,8 @@ export const LIVE_INDEX_FLUSH_INTERVAL_MS = 250;
 export const LIVE_INDEX_MAX_ERRORS = 5;
 export const LIVE_INDEX_BACKOFF_BASE_MS = 1000;
 export const LIVE_INDEX_BACKOFF_MAX_MS = 30_000;
+/** The server's code for a feed that is behind. The Event stays subscribed. */
+const LIVE_INDEX_STALE_ERROR_CODE = 'upstream_stale';
 /** Silence after which the series counts as stale. The server sends 1 per s. */
 export const LIVE_INDEX_STALE_AFTER_MS = 15_000;
 
@@ -31,7 +33,7 @@ export const LIVE_INDEX_STALE_AFTER_MS = 15_000;
  * - `idle`: not watching (disabled, no Event, or the screen is not focused).
  * - `loading`: watching, no frame yet.
  * - `live`: frames arrive.
- * - `stale`: an error frame or silence. The last data stays. The hook backs off and tries again.
+ * - `stale`: an error frame, `upstream_stale` or silence. The last data stays. After `upstream_stale` the hook keeps its watch and waits for frames; after another error it backs off and tries again.
  * - `final`: the last frame of the window arrived. No frame follows it.
  * - `stopped`: too many errors in a row. The hook has released the Event and makes no more requests until the screen refocuses or the inputs change.
  */
@@ -97,7 +99,7 @@ const unwatchIndex = (venueId: PredictVenueId, eventId: PredictEntityId) =>
  * - A tick is appended to a mutable, ordered buffer and the buffer is trimmed to `maxPoints`. The series is never rebuilt per tick.
  * - React state changes at most once per `flushIntervalMs` (250 ms): the first frame after a quiet period flushes at once, later frames wait for the end of the interval.
  * - There is no polling loop. The server pushes frames. One silence timer marks the data stale.
- * - An error frame makes the hook release the Event, wait with exponential backoff and watch again. After `maxErrors` errors in a row it stops.
+ * - An error frame (other than `upstream_stale`) makes the hook release the Event, wait with exponential backoff and watch again. After `maxErrors` errors in a row it stops. `upstream_stale` only marks the series stale: the server still holds the Event and resumes on its own.
  * - It releases the Event when the screen loses focus, when `enabled` turns off, when the Event changes, and on unmount.
  */
 export const useLiveIndexSeries = (
@@ -254,6 +256,20 @@ export const useLiveIndexSeries = (
       }
       // Frames of a repeating error wait out the backoff already running.
       if (retryTimer !== undefined || status === 'stopped') {
+        return;
+      }
+      // The server still holds the Event and resumes frames on its own. Keep
+      // the watch and send nothing: a release and a new watch would make the
+      // server build a new snapshot each backoff for as long as the feed is
+      // behind, and the snapshot would reset the error count, so it would
+      // never stop.
+      if (error.code === LIVE_INDEX_STALE_ERROR_CODE) {
+        clearTimeout(staleTimer);
+        staleTimer = undefined;
+        if (status === 'loading' || status === 'live') {
+          status = 'stale';
+          scheduleFlush();
+        }
         return;
       }
       errorCount += 1;

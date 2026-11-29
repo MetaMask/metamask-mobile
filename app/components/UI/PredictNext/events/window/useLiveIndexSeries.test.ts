@@ -83,7 +83,7 @@ const snapshot = (seconds: number, pointSeconds: number[]) =>
     })),
   }) as PredictIndexSnapshot;
 
-const failure = (code = 'upstream_stale'): PredictIndexError => ({
+const failure = (code = 'no_live_data'): PredictIndexError => ({
   venueId,
   eventId,
   code,
@@ -399,6 +399,41 @@ describe('useLiveIndexSeries', () => {
   });
 
   describe('errors and backoff', () => {
+    it('keeps the watch and goes stale on upstream_stale, then recovers', () => {
+      const { result } = setup();
+      act(() => publish(SNAPSHOT_EVENT, snapshot(3, [0, 5])));
+      advance(LIVE_INDEX_FLUSH_INTERVAL_MS);
+
+      act(() => publish(FAILED_EVENT, failure('upstream_stale')));
+      advance(LIVE_INDEX_FLUSH_INTERVAL_MS);
+
+      expect(result.current.status).toBe('stale');
+      expect(result.current.errorCount).toBe(0);
+      expect(result.current.points).toHaveLength(2);
+
+      advance(60_000);
+      expect(calls(UNWATCH)).toHaveLength(0);
+      expect(calls(WATCH)).toHaveLength(1);
+
+      act(() => publish(TICK_EVENT, tick(70)));
+      advance(LIVE_INDEX_FLUSH_INTERVAL_MS);
+      expect(result.current.status).toBe('live');
+    });
+
+    it('never stops on repeated upstream_stale frames', () => {
+      const { result } = setup({ maxErrors: 2 });
+
+      for (let attempt = 0; attempt < 5; attempt += 1) {
+        act(() => publish(SNAPSHOT_EVENT, snapshot(3 + attempt, [0])));
+        act(() => publish(FAILED_EVENT, failure('upstream_stale')));
+        advance(1000);
+      }
+
+      expect(result.current.status).toBe('stale');
+      expect(calls(UNWATCH)).toHaveLength(0);
+      expect(calls(WATCH)).toHaveLength(1);
+    });
+
     it('goes stale on an error, keeps the data and releases the Event', () => {
       const { result } = setup();
       act(() => publish(SNAPSHOT_EVENT, snapshot(3, [0, 5])));

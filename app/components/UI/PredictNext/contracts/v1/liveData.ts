@@ -79,10 +79,16 @@ export interface PredictIndexPoint {
 
 /**
  * The 60-second average that settles an Up/Down window, as it builds up in
- * the last minute. `final` is `true` at the close tick, with 60 samples.
+ * the last minute. `final: true` ends the window (`samples` can be 59 when
+ * the close tick is late).
  */
 export interface PredictIndexSettlementAverage {
-  value: string;
+  /**
+   * The frame's own `average60s`. Absent on a late close tick when the server
+   * holds no value for the close second: then the last `average60s` is the
+   * settled value.
+   */
+  value?: string;
   samples: number;
   final: boolean;
 }
@@ -215,7 +221,7 @@ const quote = structType({
 });
 
 const indexSettlementAverage = structType({
-  value: amount,
+  value: optional(amount),
   samples: number(),
   final: boolean(),
 });

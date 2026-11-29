@@ -137,6 +137,28 @@ describe('index topic frames', () => {
     ).toMatchObject({ type: 'unsubscribed', events: [] });
   });
 
+  it('parses a late final tick whose settlement average has no value', () => {
+    const { settlementAverage, ...rest } = indexFrames.finalUpdate.index;
+    const frame = parsePredictLiveDataServerFrame({
+      ...indexFrames.finalUpdate,
+      index: {
+        ...rest,
+        settlementAverage: {
+          samples: settlementAverage.samples,
+          final: true,
+        },
+      },
+    });
+
+    expect(frame).toMatchObject({
+      type: 'index',
+      index: { settlementAverage: { samples: 60, final: true } },
+    });
+    expect(
+      frame?.type === 'index' && frame.index.settlementAverage?.value,
+    ).toBe(undefined);
+  });
+
   it('parses a final tick with 59 samples', () => {
     expect(
       parsePredictLiveDataServerFrame(indexFrames.finalUpdateWith59Samples),
