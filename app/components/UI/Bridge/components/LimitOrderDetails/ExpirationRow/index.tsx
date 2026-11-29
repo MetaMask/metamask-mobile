@@ -60,7 +60,7 @@ const ExpirationRow: React.FC<ExpirationRowProps> = ({
         </Box>
       </TouchableOpacity>
     }
-    className="h-auto"
+    twClassName="h-auto"
   />
 );
 

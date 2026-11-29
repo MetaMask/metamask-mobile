@@ -241,7 +241,7 @@ export const LimitOrderConfirmationModal = ({
         )}
       </>
       <BottomSheetFooter
-        className="mt-4"
+        twClassName="mt-4"
         primaryButtonProps={{
           children: primaryButton.label,
           onPress: primaryButton.onPress,

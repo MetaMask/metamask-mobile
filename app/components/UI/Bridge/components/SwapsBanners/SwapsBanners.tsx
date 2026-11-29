@@ -29,11 +29,7 @@ export const SwapsBanners = ({
     location={location}
     onAdjustSourceAmount={onAdjustSourceAmount}
   >
-    <Box
-      gap={gap}
-      className="mx-4"
-      testID={SwapsBannersSelectorsIDs.CONTAINER}
-    >
+    <Box gap={gap} className="mx-4" testID={SwapsBannersSelectorsIDs.CONTAINER}>
       {children}
     </Box>
   </SwapsBannersProvider>

@@ -57,7 +57,7 @@ const CostToleranceRow: React.FC<CostToleranceRowProps> = ({
         </Box>
       </TouchableOpacity>
     }
-    className="h-auto"
+    twClassName="h-auto"
   />
 );
 
