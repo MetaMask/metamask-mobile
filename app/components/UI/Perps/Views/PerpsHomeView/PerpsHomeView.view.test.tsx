@@ -2454,6 +2454,11 @@ describe('PerpsHomeView', () => {
           enabled: true,
           minimumVersion: '0.0.0',
         },
+        // Pin Lighter off: with it on, the header shows the settings gear instead of the Lite/Pro toggle.
+        perpsLighterProviderEnabled: {
+          enabled: false,
+          minimumVersion: '0.0.0',
+        },
       };
       if (headerFlag === 'treatment') {
         remoteFeatureFlags[PERPS_HEADER_AB_TEST_KEY] =

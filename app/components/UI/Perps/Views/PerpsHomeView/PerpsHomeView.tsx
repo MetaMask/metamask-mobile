@@ -19,6 +19,7 @@ import {
   useFocusEffect,
   type RouteProp,
 } from '@react-navigation/native';
+import Routes from '../../../../../constants/navigation/Routes';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
 
 import {
@@ -703,6 +704,12 @@ const PerpsHomeView = () => {
     },
   });
 
+  const handleSettingsPress = useCallback(() => {
+    navigation.navigate(Routes.PERPS.ROOT, {
+      screen: Routes.PERPS.SETTINGS,
+    });
+  }, [navigation]);
+
   const handleSearchToggle = useCallback(() => {
     // Track button click
     trackEvent(
@@ -1105,7 +1112,8 @@ const PerpsHomeView = () => {
       },
       {
         key: 'more',
-        visible: true,
+        // Its links move into perps settings when the Lighter flag is on.
+        visible: !isMultiProviderEnabled,
         content: <PerpsMoreSection items={moreItems} />,
       },
     ],
@@ -1150,6 +1158,7 @@ const PerpsHomeView = () => {
       recentActivity,
       handleSectionLayout,
       moreItems,
+      isMultiProviderEnabled,
     ],
   );
 
@@ -1281,7 +1290,16 @@ const PerpsHomeView = () => {
             accessibilityLabel="Search"
             testID={PerpsHomeViewSelectorsIDs.SEARCH_TOGGLE}
           />
-          {isPerpsProModeEnabled ? (
+          {isMultiProviderEnabled ? (
+            <ButtonIconGlass
+              isCapsule={isBrandRefresh}
+              iconName={IconName.Setting}
+              size={ButtonIconSize.Md}
+              onPress={handleSettingsPress}
+              accessibilityLabel="Settings"
+              testID={PerpsHomeViewSelectorsIDs.SETTINGS_BUTTON}
+            />
+          ) : isPerpsProModeEnabled ? (
             <PerpsModeToggle
               mode={perpsMode}
               onChange={handleModeChange}
