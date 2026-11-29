@@ -1,7 +1,11 @@
 import { KeyringTypes } from '@metamask/keyring-controller';
 import ExtendedKeyringTypes from '../../constants/keyringTypes';
 import Engine from '../../core/Engine';
-import { importNewSecretRecoveryPhrase } from './';
+import {
+  createNewSecretRecoveryPhrase,
+  importNewSecretRecoveryPhrase,
+} from './';
+import { srpNotBackedUp } from '../user';
 import { createMockInternalAccount } from '../../util/test/accountsControllerTestUtils';
 import { TraceName, TraceOperation } from '../../util/trace';
 import ReduxService from '../../core/redux/ReduxService';
@@ -90,10 +94,25 @@ const createMockState = (hasVault: boolean) => ({
   },
 });
 
+const mockDispatch = jest.fn();
+
 jest.mock('../../core/redux/ReduxService', () => ({
   store: {
     getState: () => ({}),
+    dispatch: (action: unknown) => mockDispatch(action),
   },
+}));
+
+const mockGeneratedPhrase =
+  'tornado social trip visa common clay buddy clinic hamster pair reject brass';
+
+jest.mock('@metamask/scure-bip39', () => ({
+  generateMnemonic: () => new Uint8Array([1, 2, 3]),
+}));
+
+jest.mock('../../util/mnemonic', () => ({
+  ...jest.requireActual('../../util/mnemonic'),
+  uint8ArrayToMnemonic: () => mockGeneratedPhrase,
 }));
 
 const mockDiscoverAccounts = jest.fn();
@@ -523,6 +542,40 @@ describe('MultiSRP Actions', () => {
           entropySource: mockEntropySource,
         });
       });
+    });
+  });
+
+  describe('createNewSecretRecoveryPhrase', () => {
+    beforeEach(() => {
+      mockDiscoverAccounts.mockResolvedValue(0);
+    });
+
+    it('generates a new SRP through the import pipeline and returns the words', async () => {
+      const result = await createNewSecretRecoveryPhrase();
+
+      expect(mockCreateMultichainAccountWallet).toHaveBeenCalledWith({
+        type: 'import',
+        mnemonic: mnemonicPhraseToBytes(mockGeneratedPhrase),
+      });
+      expect(result).toEqual({
+        address: mockAddress,
+        entropySource: mockEntropySource,
+        words: mockGeneratedPhrase.split(' '),
+      });
+    });
+
+    it('marks the generated SRP as not backed up (per keyring id)', async () => {
+      await createNewSecretRecoveryPhrase();
+
+      expect(mockDispatch).toHaveBeenCalledWith(
+        srpNotBackedUp(mockEntropySource),
+      );
+    });
+
+    it('selects the newly created account', async () => {
+      await createNewSecretRecoveryPhrase();
+
+      expect(mockSetSelectedAddress).toHaveBeenCalledWith(mockAddress);
     });
   });
 });
