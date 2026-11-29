@@ -96,7 +96,7 @@ describe('SocialPostAppealView confirmation', () => {
   it('lets the removal Done started go through', async () => {
     await confirmAppeal();
     const preventDefault = jest.fn();
-    mockNavigation.dispatch.mockImplementation(() =>
+    mockNavigation.dispatch.mockImplementationOnce(() =>
       getBeforeRemoveListener()({ preventDefault }),
     );
 
