@@ -1,6 +1,7 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "plugins": ["react", "typescript", "import"],
+  "jsPlugins": ["./scripts/eslint/design-system-plugin.js"],
   "options": {
     "typeAware": true
   },
@@ -181,6 +182,18 @@
     "valid-typeof": "error"
   },
   "overrides": [
+    {
+      "files": ["app/**/*.{js,jsx,ts,tsx}"],
+      "excludeFiles": [
+        "**/*.test.{js,jsx,ts,tsx}",
+        "**/*.stories.{js,jsx,ts,tsx}",
+        "**/__mocks__/**"
+      ],
+      "rules": {
+        "design-system/spacing-grid": "error",
+        "design-system/spacing-grid-disable-reason": "error"
+      }
+    },
     {
       "files": ["*.ts", "*.tsx"],
       "rules": {

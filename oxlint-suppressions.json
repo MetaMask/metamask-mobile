@@ -54,6 +54,16 @@
       "count": 1
     }
   },
+  "app/component-library/base-components/TagBase/TagBase.styles.ts": {
+    "design-system/spacing-grid": {
+      "count": 1
+    }
+  },
+  "app/component-library/components-temp/Accounts/AccountBalance/AccountBalance.styles.ts": {
+    "design-system/spacing-grid": {
+      "count": 1
+    }
+  },
   "app/component-library/components-temp/Accounts/AccountBase/AccountBase.tsx": {
     "typescript/prefer-nullish-coalescing": {
       "count": 1
@@ -66,6 +76,11 @@
   },
   "app/component-library/components-temp/AnimatedAmountDisplay/AnimatedAmountDisplay.tsx": {
     "typescript/promise-function-async": {
+      "count": 1
+    }
+  },
+  "app/component-library/components-temp/BaseNotification/BaseNotification.styles.ts": {
+    "design-system/spacing-grid": {
       "count": 1
     }
   },
@@ -120,6 +135,16 @@
   },
   "app/component-library/components-temp/ListItemMultiSelectButton/ListItemMultiSelectButton.tsx": {
     "typescript/prefer-nullish-coalescing": {
+      "count": 1
+    }
+  },
+  "app/component-library/components-temp/MainActionButton/MainActionButton.styles.ts": {
+    "design-system/spacing-grid": {
+      "count": 1
+    }
+  },
+  "app/component-library/components-temp/MultichainAccounts/AccountCell/AccountCell.styles.ts": {
+    "design-system/spacing-grid": {
       "count": 1
     }
   },
@@ -404,6 +429,11 @@
       "count": 1
     }
   },
+  "app/component-library/components/Toast/Toast.styles.ts": {
+    "design-system/spacing-grid": {
+      "count": 2
+    }
+  },
   "app/component-library/components/Toast/Toast.test.tsx": {
     "typescript/promise-function-async": {
       "count": 1
@@ -478,6 +508,11 @@
       "count": 2
     }
   },
+  "app/components/Approvals/SnapAccountCustomNameApproval/SnapAccountCustomNameApproval.styles.ts": {
+    "design-system/spacing-grid": {
+      "count": 2
+    }
+  },
   "app/components/Approvals/SnapAccountCustomNameApproval/SnapAccountCustomNameApproval.tsx": {
     "typescript/no-floating-promises": {
       "count": 1
@@ -506,9 +541,19 @@
       "count": 6
     }
   },
+  "app/components/Base/InfoModal.tsx": {
+    "design-system/spacing-grid": {
+      "count": 3
+    }
+  },
   "app/components/Base/Keypad/useCurrency.ts": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 1
+    }
+  },
+  "app/components/Base/ListItem.tsx": {
+    "design-system/spacing-grid": {
+      "count": 2
     }
   },
   "app/components/Base/RemoteImage/RemoteImageBadgeWrapper.tsx": {
@@ -526,6 +571,21 @@
       "count": 1
     },
     "typescript/prefer-nullish-coalescing": {
+      "count": 1
+    }
+  },
+  "app/components/Base/Summary.tsx": {
+    "design-system/spacing-grid": {
+      "count": 3
+    }
+  },
+  "app/components/Base/Text/Text.styles.ts": {
+    "design-system/spacing-grid": {
+      "count": 2
+    }
+  },
+  "app/components/Base/Title/Title.styles.tsx": {
+    "design-system/spacing-grid": {
       "count": 1
     }
   },
@@ -642,6 +702,11 @@
       "count": 3
     }
   },
+  "app/components/Snaps/SnapUICopyable/SnapUICopyable.styles.ts": {
+    "design-system/spacing-grid": {
+      "count": 1
+    }
+  },
   "app/components/Snaps/SnapUIFooterButton/SnapUIFooterButton.tsx": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 1
@@ -716,17 +781,38 @@
       "count": 1
     }
   },
+  "app/components/UI/AccountApproval/styles.ts": {
+    "design-system/spacing-grid": {
+      "count": 13
+    }
+  },
+  "app/components/UI/AccountInfoCard/index.js": {
+    "design-system/spacing-grid": {
+      "count": 1
+    }
+  },
   "app/components/UI/AccountInfoCard/index.test.tsx": {
     "typescript/promise-function-async": {
       "count": 1
     }
   },
   "app/components/UI/AccountRightButton/index.tsx": {
+    "design-system/spacing-grid": {
+      "count": 2
+    },
     "typescript/unbound-method": {
       "count": 2
     }
   },
+  "app/components/UI/ActivityListItemRow/ActivityListAccountImportTimeRow.styles.ts": {
+    "design-system/spacing-grid": {
+      "count": 1
+    }
+  },
   "app/components/UI/ActivityListItemRow/ActivityListItemRow.styles.ts": {
+    "design-system/spacing-grid": {
+      "count": 3
+    },
     "typescript/no-unnecessary-type-assertion": {
       "count": 11
     }
@@ -785,6 +871,9 @@
     }
   },
   "app/components/UI/AssetOverview/Price/Price.styles.tsx": {
+    "design-system/spacing-grid": {
+      "count": 2
+    },
     "typescript/no-unnecessary-type-assertion": {
       "count": 10
     }
@@ -810,6 +899,11 @@
     },
     "typescript/unbound-method": {
       "count": 2
+    }
+  },
+  "app/components/UI/AssetOverview/PriceChart/PriceChart.styles.tsx": {
+    "design-system/spacing-grid": {
+      "count": 1
     }
   },
   "app/components/UI/AssetOverview/PriceChart/PriceChart.tsx": {
@@ -934,6 +1028,9 @@
     }
   },
   "app/components/UI/Assets/PriceAlerts/Views/CreatePriceAlertView/PercentChangeAlertForm.tsx": {
+    "design-system/spacing-grid": {
+      "count": 1
+    },
     "typescript/no-misused-promises": {
       "count": 1
     },
@@ -1144,6 +1241,11 @@
     },
     "typescript/unbound-method": {
       "count": 2
+    }
+  },
+  "app/components/UI/BlockingActionModal/index.tsx": {
+    "design-system/spacing-grid": {
+      "count": 1
     }
   },
   "app/components/UI/BrazeBanner/brazeBannerProperties.test.ts": {
@@ -1465,6 +1567,11 @@
       "count": 1
     }
   },
+  "app/components/UI/Bridge/components/InputStepper/styles.tsx": {
+    "design-system/spacing-grid": {
+      "count": 1
+    }
+  },
   "app/components/UI/Bridge/components/LimitOrderAccountUpgradeFeeInfoSheet/LimitOrderAccountUpgradeFeeInfoSheet.tsx": {
     "typescript/no-unnecessary-boolean-literal-compare": {
       "count": 1
@@ -1504,6 +1611,11 @@
       "count": 1
     },
     "typescript/no-unnecessary-boolean-literal-compare": {
+      "count": 1
+    }
+  },
+  "app/components/UI/Bridge/components/LimitOrderPriceAdjustCard/ButtonPricePresetsSection/index.tsx": {
+    "design-system/spacing-grid": {
       "count": 1
     }
   },
@@ -1601,6 +1713,9 @@
     }
   },
   "app/components/UI/Bridge/components/QuoteDetailsCard/QuoteDetailsCard.tsx": {
+    "design-system/spacing-grid": {
+      "count": 1
+    },
     "typescript/prefer-nullish-coalescing": {
       "count": 1
     }
@@ -1648,6 +1763,11 @@
   },
   "app/components/UI/Bridge/components/RecurringRepeatInfoSheet/RecurringRepeatInfoSheet.tsx": {
     "typescript/no-unnecessary-boolean-literal-compare": {
+      "count": 1
+    }
+  },
+  "app/components/UI/Bridge/components/SkeletonItem.tsx": {
+    "design-system/spacing-grid": {
       "count": 1
     }
   },
@@ -1700,6 +1820,9 @@
     }
   },
   "app/components/UI/Bridge/components/TokenInputArea/index.tsx": {
+    "design-system/spacing-grid": {
+      "count": 6
+    },
     "typescript/prefer-nullish-coalescing": {
       "count": 1
     }
@@ -1709,7 +1832,15 @@
       "count": 2
     }
   },
+  "app/components/UI/Bridge/components/TokenSelectorItem.tsx": {
+    "design-system/spacing-grid": {
+      "count": 2
+    }
+  },
   "app/components/UI/Bridge/components/TokenWarningModal/index.tsx": {
+    "design-system/spacing-grid": {
+      "count": 1
+    },
     "typescript/no-misused-promises": {
       "count": 3
     },
@@ -1751,7 +1882,20 @@
       "count": 3
     }
   },
+  "app/components/UI/Bridge/components/TransactionDetails/StepProgressBarItem.tsx": {
+    "design-system/spacing-grid": {
+      "count": 4
+    }
+  },
+  "app/components/UI/Bridge/components/TransactionDetails/TransactionAsset.tsx": {
+    "design-system/spacing-grid": {
+      "count": 2
+    }
+  },
   "app/components/UI/Bridge/components/TransactionDetails/TransactionDetails.tsx": {
+    "design-system/spacing-grid": {
+      "count": 1
+    },
     "react-hooks/rules-of-hooks": {
       "count": 1
     },
@@ -2369,6 +2513,11 @@
       "count": 2
     }
   },
+  "app/components/UI/BrowserUrlBar/BrowserUrlBar.styles.ts": {
+    "design-system/spacing-grid": {
+      "count": 2
+    }
+  },
   "app/components/UI/BrowserUrlBar/BrowserUrlBar.tsx": {
     "typescript/switch-exhaustiveness-check": {
       "count": 1
@@ -2562,6 +2711,9 @@
     }
   },
   "app/components/UI/Card/Views/CardWelcome/CardWelcome.tsx": {
+    "design-system/spacing-grid": {
+      "count": 1
+    },
     "typescript/unbound-method": {
       "count": 2
     }
@@ -3956,6 +4108,9 @@
     }
   },
   "app/components/UI/CollectibleDetectionModal/index.tsx": {
+    "design-system/spacing-grid": {
+      "count": 1
+    },
     "typescript/no-floating-promises": {
       "count": 2
     },
@@ -3966,6 +4121,11 @@
   "app/components/UI/CollectibleMedia/CollectibleMedia.tsx": {
     "typescript/prefer-nullish-coalescing": {
       "count": 2
+    }
+  },
+  "app/components/UI/CollectibleOverview/index.js": {
+    "design-system/spacing-grid": {
+      "count": 3
     }
   },
   "app/components/UI/CollectibleOverview/index.test.tsx": {
@@ -4002,6 +4162,9 @@
     }
   },
   "app/components/UI/ConnectHeader/index.tsx": {
+    "design-system/spacing-grid": {
+      "count": 2
+    },
     "typescript/prefer-nullish-coalescing": {
       "count": 1
     }
@@ -4036,6 +4199,11 @@
     },
     "typescript/unbound-method": {
       "count": 2
+    }
+  },
+  "app/components/UI/DeFiPositions/DeFiPositionsListItem.styles.ts": {
+    "design-system/spacing-grid": {
+      "count": 1
     }
   },
   "app/components/UI/DeFiPositions/DeFiPositionsListItem.tsx": {
@@ -4088,6 +4256,11 @@
       "count": 1
     }
   },
+  "app/components/UI/DeprecatedNetworkModal/DeprecatedNetworkModal.styles.ts": {
+    "design-system/spacing-grid": {
+      "count": 1
+    }
+  },
   "app/components/UI/DeprecatedNetworkModal/DeprecatedNetworkModal.tsx": {
     "typescript/no-floating-promises": {
       "count": 1
@@ -4102,6 +4275,9 @@
     }
   },
   "app/components/UI/DesignerMode/DesignerModeRN.tsx": {
+    "design-system/spacing-grid": {
+      "count": 50
+    },
     "typescript/no-base-to-string": {
       "count": 1
     },
@@ -4139,6 +4315,11 @@
       "count": 1
     },
     "typescript/restrict-template-expressions": {
+      "count": 1
+    }
+  },
+  "app/components/UI/Earn/LendingLearnMoreModal/LendingLearnMoreModal.styles.ts": {
+    "design-system/spacing-grid": {
       "count": 1
     }
   },
@@ -4307,6 +4488,11 @@
       "count": 1
     }
   },
+  "app/components/UI/Earn/components/EarnLendingBalance/EarnLendingBalance.styles.ts": {
+    "design-system/spacing-grid": {
+      "count": 1
+    }
+  },
   "app/components/UI/Earn/components/EarnLendingBalance/index.tsx": {
     "typescript/no-misused-promises": {
       "count": 1
@@ -4347,6 +4533,11 @@
       "count": 2
     }
   },
+  "app/components/UI/Earn/components/EarnTokenSelector/EarnTokenSelector.styles.ts": {
+    "design-system/spacing-grid": {
+      "count": 1
+    }
+  },
   "app/components/UI/Earn/components/EarnWithdrawalTokenListItem/EarnWithdrawalTokenListItem.test.tsx": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 1
@@ -4364,6 +4555,16 @@
   },
   "app/components/UI/Earn/components/Earnings/EarningsHistory/EarningsHistoryChart/EarningsHistoryChart.tsx": {
     "typescript/prefer-optional-chain": {
+      "count": 1
+    }
+  },
+  "app/components/UI/Earn/components/Earnings/EarningsHistory/EarningsHistoryList/EarningsHistoryList.styles.ts": {
+    "design-system/spacing-grid": {
+      "count": 4
+    }
+  },
+  "app/components/UI/Earn/components/Earnings/EarningsHistory/EarningsTimePeriod/EarningsTimePeriod.styles.ts": {
+    "design-system/spacing-grid": {
       "count": 1
     }
   },
@@ -4388,6 +4589,11 @@
     },
     "typescript/unbound-method": {
       "count": 2
+    }
+  },
+  "app/components/UI/Earn/components/Tron/ResourceToggle/ResourceToggle.styles.ts": {
+    "design-system/spacing-grid": {
+      "count": 1
     }
   },
   "app/components/UI/Earn/components/Tron/StakePreview/TronStakePreview.test.tsx": {
@@ -4773,6 +4979,11 @@
       "count": 1
     }
   },
+  "app/components/UI/HardwareWallet/AccountDetails/styles.tsx": {
+    "design-system/spacing-grid": {
+      "count": 1
+    }
+  },
   "app/components/UI/HardwareWallet/AccountSelector/hooks.tsx": {
     "typescript/no-floating-promises": {
       "count": 1
@@ -4781,6 +4992,11 @@
   "app/components/UI/HardwareWallet/AccountSelector/index.tsx": {
     "typescript/unbound-method": {
       "count": 2
+    }
+  },
+  "app/components/UI/HardwareWallet/AccountSelector/styles.tsx": {
+    "design-system/spacing-grid": {
+      "count": 8
     }
   },
   "app/components/UI/HardwareWallet/Swaps/HardwareWalletsSwaps.test.tsx": {
@@ -4950,6 +5166,11 @@
       "count": 2
     }
   },
+  "app/components/UI/KYC/Views/Status/KycPending.tsx": {
+    "design-system/spacing-grid": {
+      "count": 2
+    }
+  },
   "app/components/UI/KYC/Views/Status/KycPending.view.test.tsx": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 1
@@ -5058,6 +5279,11 @@
   "app/components/UI/LoginOptionsSwitch/LoginOptionsSwitch.tsx": {
     "typescript/no-misused-promises": {
       "count": 2
+    }
+  },
+  "app/components/UI/ManageNetworks/ManageNetworks.styles.ts": {
+    "design-system/spacing-grid": {
+      "count": 1
     }
   },
   "app/components/UI/ManageNetworks/ManageNetworks.tsx": {
@@ -5304,6 +5530,16 @@
   },
   "app/components/UI/Money/components/MoneyPotentialEarnings/PotentialEarningsTokenRow.tsx": {
     "typescript/no-unnecessary-type-assertion": {
+      "count": 1
+    }
+  },
+  "app/components/UI/Money/components/MoneySheetOptionsList/MoneySheetOptionsList.styles.tsx": {
+    "design-system/spacing-grid": {
+      "count": 1
+    }
+  },
+  "app/components/UI/Money/components/MoneySheetOptionsList/MoneySheetOptionsList.tsx": {
+    "design-system/spacing-grid": {
       "count": 1
     }
   },
@@ -5678,9 +5914,22 @@
       "count": 1
     }
   },
+  "app/components/UI/Navbar/index.js": {
+    "design-system/spacing-grid": {
+      "count": 3
+    }
+  },
   "app/components/UI/NetworkConnectionBanner/NetworkConnectionBanner.tsx": {
+    "design-system/spacing-grid": {
+      "count": 1
+    },
     "typescript/no-misused-promises": {
       "count": 1
+    }
+  },
+  "app/components/UI/NetworkManager/index.styles.ts": {
+    "design-system/spacing-grid": {
+      "count": 2
     }
   },
   "app/components/UI/NetworkManager/index.test.tsx": {
@@ -5707,6 +5956,16 @@
   },
   "app/components/UI/NetworkManager/utils.ts": {
     "typescript/no-unnecessary-type-assertion": {
+      "count": 2
+    }
+  },
+  "app/components/UI/NetworkModal/NetworkDetails/index.tsx": {
+    "design-system/spacing-grid": {
+      "count": 2
+    }
+  },
+  "app/components/UI/NetworkModal/index.styles.ts": {
+    "design-system/spacing-grid": {
       "count": 2
     }
   },
@@ -5775,6 +6034,11 @@
       "count": 1
     }
   },
+  "app/components/UI/NetworkVerificationInfo/NetworkVerificationInfo.styles.ts": {
+    "design-system/spacing-grid": {
+      "count": 4
+    }
+  },
   "app/components/UI/NetworkVerificationInfo/NetworkVerificationInfo.tsx": {
     "typescript/no-floating-promises": {
       "count": 2
@@ -5841,7 +6105,20 @@
       "count": 2
     }
   },
+  "app/components/UI/Notification/List/styles.ts": {
+    "design-system/spacing-grid": {
+      "count": 4
+    }
+  },
+  "app/components/UI/Notification/Modal/styles.ts": {
+    "design-system/spacing-grid": {
+      "count": 4
+    }
+  },
   "app/components/UI/Notification/SwitchLoadingModal/Loader.tsx": {
+    "design-system/spacing-grid": {
+      "count": 1
+    },
     "typescript/prefer-nullish-coalescing": {
       "count": 1
     }
@@ -5889,6 +6166,16 @@
     },
     "typescript/prefer-nullish-coalescing": {
       "count": 1
+    }
+  },
+  "app/components/UI/PermissionsSummary/MaliciousDappIndicators.tsx": {
+    "design-system/spacing-grid": {
+      "count": 1
+    }
+  },
+  "app/components/UI/PermissionsSummary/PermissionsSummary.styles.ts": {
+    "design-system/spacing-grid": {
+      "count": 2
     }
   },
   "app/components/UI/PermissionsSummary/PermissionsSummary.tsx": {
@@ -5950,6 +6237,9 @@
     }
   },
   "app/components/UI/Perps/Views/PerpsAdjustMarginView/PerpsAdjustMarginView.tsx": {
+    "design-system/spacing-grid": {
+      "count": 1
+    },
     "typescript/no-misused-promises": {
       "count": 1
     },
@@ -6017,6 +6307,11 @@
       "count": 11
     }
   },
+  "app/components/UI/Perps/Views/PerpsHeroCardView/PerpsHeroCardView.styles.ts": {
+    "design-system/spacing-grid": {
+      "count": 2
+    }
+  },
   "app/components/UI/Perps/Views/PerpsHeroCardView/PerpsHeroCardView.test.tsx": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 1
@@ -6027,6 +6322,11 @@
   },
   "app/components/UI/Perps/Views/PerpsHeroCardView/PerpsHeroCardView.tsx": {
     "typescript/no-misused-promises": {
+      "count": 1
+    }
+  },
+  "app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.styles.ts": {
+    "design-system/spacing-grid": {
       "count": 1
     }
   },
@@ -6112,6 +6412,11 @@
       "count": 1
     }
   },
+  "app/components/UI/Perps/Views/PerpsMarketListView/PerpsMarketListView.styles.ts": {
+    "design-system/spacing-grid": {
+      "count": 3
+    }
+  },
   "app/components/UI/Perps/Views/PerpsMarketListView/PerpsMarketListView.test.tsx": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 5
@@ -6126,6 +6431,16 @@
     },
     "typescript/prefer-nullish-coalescing": {
       "count": 3
+    }
+  },
+  "app/components/UI/Perps/Views/PerpsMarketListView/components/PerpsMarketListEmptyState/PerpsMarketListEmptyState.tsx": {
+    "design-system/spacing-grid": {
+      "count": 1
+    }
+  },
+  "app/components/UI/Perps/Views/PerpsMarketListView/components/PerpsMarketRowSkeleton/PerpsMarketRowSkeleton.styles.ts": {
+    "design-system/spacing-grid": {
+      "count": 2
     }
   },
   "app/components/UI/Perps/Views/PerpsModeSelectionView/PerpsModeSelectionView.test.tsx": {
@@ -6162,6 +6477,11 @@
       "count": 4
     }
   },
+  "app/components/UI/Perps/Views/PerpsOrderDetailsView/PerpsOrderDetailsView.styles.ts": {
+    "design-system/spacing-grid": {
+      "count": 1
+    }
+  },
   "app/components/UI/Perps/Views/PerpsOrderDetailsView/PerpsOrderDetailsView.test.tsx": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 1
@@ -6188,6 +6508,11 @@
   "app/components/UI/Perps/Views/PerpsOrderRedirect.view.test.tsx": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 4
+    }
+  },
+  "app/components/UI/Perps/Views/PerpsOrderView/PerpsOrderView.styles.ts": {
+    "design-system/spacing-grid": {
+      "count": 5
     }
   },
   "app/components/UI/Perps/Views/PerpsOrderView/PerpsOrderView.test.tsx": {
@@ -6573,6 +6898,11 @@
       "count": 1
     }
   },
+  "app/components/UI/Perps/components/LivePriceDisplay/LivePriceHeader.tsx": {
+    "design-system/spacing-grid": {
+      "count": 2
+    }
+  },
   "app/components/UI/Perps/components/PerpsActionSheet/PerpsActionSheet.tsx": {
     "typescript/no-unnecessary-boolean-literal-compare": {
       "count": 1
@@ -6602,7 +6932,15 @@
       "count": 2
     }
   },
+  "app/components/UI/Perps/components/PerpsAggregatedFillsCheckbox/PerpsAggregatedFillsCheckbox.tsx": {
+    "design-system/spacing-grid": {
+      "count": 1
+    }
+  },
   "app/components/UI/Perps/components/PerpsBadge/PerpsBadge.styles.ts": {
+    "design-system/spacing-grid": {
+      "count": 2
+    },
     "typescript/prefer-nullish-coalescing": {
       "count": 1
     }
@@ -6648,6 +6986,11 @@
   "app/components/UI/Perps/components/PerpsBottomSheetTooltip/index.ts": {
     "typescript/consistent-type-exports": {
       "count": 1
+    }
+  },
+  "app/components/UI/Perps/components/PerpsCandlestickChartIntervalSelector/PerpsCandlestickChartIntervalSelector.styles.ts": {
+    "design-system/spacing-grid": {
+      "count": 2
     }
   },
   "app/components/UI/Perps/components/PerpsCard/PerpsCard.tsx": {
@@ -6711,6 +7054,11 @@
   },
   "app/components/UI/Perps/components/PerpsFillTag/PerpsFillTag.test.tsx": {
     "typescript/no-unnecessary-type-assertion": {
+      "count": 1
+    }
+  },
+  "app/components/UI/Perps/components/PerpsFlipPositionConfirmSheet/PerpsFlipPositionConfirmSheet.styles.ts": {
+    "design-system/spacing-grid": {
       "count": 1
     }
   },
@@ -6856,6 +7204,16 @@
       "count": 1
     }
   },
+  "app/components/UI/Perps/components/PerpsMarketStatisticsCard/PerpsMarketStatisticsCard.styles.ts": {
+    "design-system/spacing-grid": {
+      "count": 1
+    }
+  },
+  "app/components/UI/Perps/components/PerpsMarketTradesList/PerpsMarketTradesList.styles.ts": {
+    "design-system/spacing-grid": {
+      "count": 1
+    }
+  },
   "app/components/UI/Perps/components/PerpsMarketTradesList/PerpsMarketTradesList.test.tsx": {
     "typescript/prefer-nullish-coalescing": {
       "count": 4
@@ -6891,6 +7249,11 @@
   },
   "app/components/UI/Perps/components/PerpsNotificationBottomSheet/PerpsNotificationBottomSheet.tsx": {
     "typescript/no-misused-promises": {
+      "count": 1
+    }
+  },
+  "app/components/UI/Perps/components/PerpsOrderBookTable/PerpsOrderBookTable.styles.ts": {
+    "design-system/spacing-grid": {
       "count": 1
     }
   },
@@ -6964,6 +7327,11 @@
       "count": 2
     }
   },
+  "app/components/UI/Perps/components/PerpsRecentlyAddedSection/PerpsRecentlyAddedSection.styles.ts": {
+    "design-system/spacing-grid": {
+      "count": 2
+    }
+  },
   "app/components/UI/Perps/components/PerpsRowSkeleton/PerpsRowSkeleton.test.tsx": {
     "typescript/prefer-nullish-coalescing": {
       "count": 1
@@ -6971,6 +7339,11 @@
   },
   "app/components/UI/Perps/components/PerpsSelectionBottomSheet/PerpsSelectionBottomSheet.tsx": {
     "typescript/no-unnecessary-boolean-literal-compare": {
+      "count": 1
+    }
+  },
+  "app/components/UI/Perps/components/PerpsSelectionBottomSheet/PerpsSelectionOptionCard.tsx": {
+    "design-system/spacing-grid": {
       "count": 1
     }
   },
@@ -6982,6 +7355,11 @@
   "app/components/UI/Perps/components/PerpsSlider/PerpsSlider.tsx": {
     "typescript/no-floating-promises": {
       "count": 2
+    }
+  },
+  "app/components/UI/Perps/components/PerpsSlippageBottomSheet/PerpsCustomSlippageBottomSheet.styles.ts": {
+    "design-system/spacing-grid": {
+      "count": 1
     }
   },
   "app/components/UI/Perps/components/PerpsSlippageBottomSheet/PerpsCustomSlippageBottomSheet.tsx": {
@@ -7048,6 +7426,11 @@
       "count": 1
     }
   },
+  "app/components/UI/Perps/components/PerpsTutorialCarousel/PerpsTutorialCarousel.styles.ts": {
+    "design-system/spacing-grid": {
+      "count": 1
+    }
+  },
   "app/components/UI/Perps/components/PerpsTutorialCarousel/PerpsTutorialCarousel.test.tsx": {
     "typescript/prefer-nullish-coalescing": {
       "count": 3
@@ -7081,6 +7464,11 @@
       "count": 1
     }
   },
+  "app/components/UI/Perps/components/PerpsWebSocketHealthToast/PerpsWebSocketHealthToast.styles.ts": {
+    "design-system/spacing-grid": {
+      "count": 2
+    }
+  },
   "app/components/UI/Perps/components/PerpsWebSocketHealthToast/PerpsWebSocketHealthToast.test.tsx": {
     "typescript/no-base-to-string": {
       "count": 1
@@ -7098,6 +7486,11 @@
     },
     "typescript/promise-function-async": {
       "count": 1
+    }
+  },
+  "app/components/UI/Perps/components/TradingViewChart/TradingViewChart.styles.ts": {
+    "design-system/spacing-grid": {
+      "count": 2
     }
   },
   "app/components/UI/Perps/components/TradingViewChart/TradingViewChart.tsx": {
@@ -9074,6 +9467,11 @@
       "count": 1
     }
   },
+  "app/components/UI/Predict/views/PredictBuyWithAnyToken/components/PredictPayWithRow/PredictPayWithRow.tsx": {
+    "design-system/spacing-grid": {
+      "count": 1
+    }
+  },
   "app/components/UI/Predict/views/PredictBuyWithAnyToken/components/PredictQuickAmounts/PredictQuickAmounts.tsx": {
     "typescript/no-floating-promises": {
       "count": 1
@@ -9422,6 +9820,16 @@
       "count": 1
     }
   },
+  "app/components/UI/PredictNext/events/markets/internal/MarketCard.tsx": {
+    "design-system/spacing-grid": {
+      "count": 1
+    }
+  },
+  "app/components/UI/PredictNext/events/markets/internal/MarketGroupOptionSelector.tsx": {
+    "design-system/spacing-grid": {
+      "count": 1
+    }
+  },
   "app/components/UI/PredictNext/events/shared/formatting/formatThresholdLine.ts": {
     "typescript/prefer-nullish-coalescing": {
       "count": 1
@@ -9534,6 +9942,11 @@
   "app/components/UI/PredictNext/onboarding/internal/useKalshiDemoOnboarding.ts": {
     "typescript/promise-function-async": {
       "count": 4
+    }
+  },
+  "app/components/UI/PredictNext/searchResults/PredictSearchResultRow.styles.ts": {
+    "design-system/spacing-grid": {
+      "count": 2
     }
   },
   "app/components/UI/PredictNext/searchResults/PredictSearchResults.view.test.tsx": {
@@ -9838,6 +10251,11 @@
       "count": 1
     }
   },
+  "app/components/UI/PredictNext/views/PredictHome/internal/PortfolioActions.tsx": {
+    "design-system/spacing-grid": {
+      "count": 1
+    }
+  },
   "app/components/UI/PredictNext/views/PredictOrderFlow/PredictOrderFlow.view.test.tsx": {
     "typescript/no-base-to-string": {
       "count": 5
@@ -9925,6 +10343,9 @@
     }
   },
   "app/components/UI/QRHardware/AnimatedQRScanner.tsx": {
+    "design-system/spacing-grid": {
+      "count": 1
+    },
     "typescript/no-floating-promises": {
       "count": 3
     },
@@ -9939,6 +10360,9 @@
     }
   },
   "app/components/UI/QRHardware/QRSigningDetails.tsx": {
+    "design-system/spacing-grid": {
+      "count": 3
+    },
     "typescript/no-misused-promises": {
       "count": 1
     },
@@ -10278,16 +10702,30 @@
     }
   },
   "app/components/UI/Ramp/Aggregator/components/Account.tsx": {
+    "design-system/spacing-grid": {
+      "count": 3
+    },
     "typescript/prefer-nullish-coalescing": {
       "count": 3
     }
   },
   "app/components/UI/Ramp/Aggregator/components/AmountInput.tsx": {
+    "design-system/spacing-grid": {
+      "count": 1
+    },
     "typescript/prefer-nullish-coalescing": {
       "count": 1
     }
   },
+  "app/components/UI/Ramp/Aggregator/components/CustomAction/CustomAction.styles.ts": {
+    "design-system/spacing-grid": {
+      "count": 1
+    }
+  },
   "app/components/UI/Ramp/Aggregator/components/ErrorView.tsx": {
+    "design-system/spacing-grid": {
+      "count": 1
+    },
     "typescript/prefer-nullish-coalescing": {
       "count": 2
     }
@@ -10310,11 +10748,26 @@
       "count": 1
     }
   },
+  "app/components/UI/Ramp/Aggregator/components/PaymentMethod.tsx": {
+    "design-system/spacing-grid": {
+      "count": 2
+    }
+  },
+  "app/components/UI/Ramp/Aggregator/components/PaymentMethodSelector.tsx": {
+    "design-system/spacing-grid": {
+      "count": 2
+    }
+  },
   "app/components/UI/Ramp/Aggregator/components/PaymentMethodSelectorModal/PaymentMethodSelectorModal.tsx": {
     "typescript/no-unnecessary-boolean-literal-compare": {
       "count": 1
     },
     "typescript/no-unnecessary-type-assertion": {
+      "count": 1
+    }
+  },
+  "app/components/UI/Ramp/Aggregator/components/Quote/Quote.styles.ts": {
+    "design-system/spacing-grid": {
       "count": 1
     }
   },
@@ -10329,6 +10782,9 @@
     }
   },
   "app/components/UI/Ramp/Aggregator/components/RegionAlert.tsx": {
+    "design-system/spacing-grid": {
+      "count": 1
+    },
     "typescript/no-misused-promises": {
       "count": 1
     },
@@ -10347,6 +10803,11 @@
       "count": 1
     }
   },
+  "app/components/UI/Ramp/Aggregator/components/SkeletonText.tsx": {
+    "design-system/spacing-grid": {
+      "count": 4
+    }
+  },
   "app/components/UI/Ramp/Aggregator/components/TokenSelectModal/TokenSelectModal.tsx": {
     "typescript/no-unnecessary-boolean-literal-compare": {
       "count": 1
@@ -10355,6 +10816,11 @@
   "app/components/UI/Ramp/Aggregator/components/UnsupportedRegionModal/UnsupportedRegionModal.tsx": {
     "typescript/no-floating-promises": {
       "count": 1
+    }
+  },
+  "app/components/UI/Ramp/Aggregator/components/modals/Modal.styles.ts": {
+    "design-system/spacing-grid": {
+      "count": 4
     }
   },
   "app/components/UI/Ramp/Aggregator/containers/ApplePayButton.tsx": {
@@ -10523,6 +10989,11 @@
       "count": 1
     }
   },
+  "app/components/UI/Ramp/Views/HeadlessPlayground/HeadlessPlayground.styles.ts": {
+    "design-system/spacing-grid": {
+      "count": 15
+    }
+  },
   "app/components/UI/Ramp/Views/HeadlessPlayground/HeadlessPlayground.test.tsx": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 1
@@ -10646,6 +11117,11 @@
       "count": 7
     }
   },
+  "app/components/UI/Ramp/Views/NativeFlow/EnterAddress.styles.ts": {
+    "design-system/spacing-grid": {
+      "count": 1
+    }
+  },
   "app/components/UI/Ramp/Views/NativeFlow/EnterAddress.test.tsx": {
     "typescript/promise-function-async": {
       "count": 1
@@ -10713,6 +11189,11 @@
       "count": 1
     }
   },
+  "app/components/UI/Ramp/Views/NativeFlow/OtpCode.styles.ts": {
+    "design-system/spacing-grid": {
+      "count": 1
+    }
+  },
   "app/components/UI/Ramp/Views/NativeFlow/OtpCode.test.tsx": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 1
@@ -10742,6 +11223,11 @@
     },
     "typescript/unbound-method": {
       "count": 2
+    }
+  },
+  "app/components/UI/Ramp/Views/NativeFlow/StateSelector.styles.ts": {
+    "design-system/spacing-grid": {
+      "count": 1
     }
   },
   "app/components/UI/Ramp/Views/NativeFlow/StateSelector.tsx": {
@@ -11031,6 +11517,16 @@
       "count": 2
     }
   },
+  "app/components/UI/Ramp/components/DepositProgressBar/DepositProgressBar.styles.ts": {
+    "design-system/spacing-grid": {
+      "count": 1
+    }
+  },
+  "app/components/UI/Ramp/components/DepositTextField/DepositTextField.tsx": {
+    "design-system/spacing-grid": {
+      "count": 1
+    }
+  },
   "app/components/UI/Ramp/components/EligibilityFailedModal/EligibilityFailedModal.tsx": {
     "typescript/no-unnecessary-boolean-literal-compare": {
       "count": 1
@@ -11042,6 +11538,11 @@
   "app/components/UI/Ramp/components/ErrorView/ErrorView.tsx": {
     "typescript/prefer-nullish-coalescing": {
       "count": 3
+    }
+  },
+  "app/components/UI/Ramp/components/NetworksFilterBar/NetworksFilterBar.styles.ts": {
+    "design-system/spacing-grid": {
+      "count": 1
     }
   },
   "app/components/UI/Ramp/components/NetworksFilterBar/NetworksFilterBar.tsx": {
@@ -11065,6 +11566,9 @@
     }
   },
   "app/components/UI/Ramp/components/TruncatedError/TruncatedError.tsx": {
+    "design-system/spacing-grid": {
+      "count": 1
+    },
     "typescript/no-unnecessary-type-assertion": {
       "count": 1
     }
@@ -11385,6 +11889,11 @@
     },
     "typescript/promise-function-async": {
       "count": 1
+    }
+  },
+  "app/components/UI/ReviewModal/styles.ts": {
+    "design-system/spacing-grid": {
+      "count": 3
     }
   },
   "app/components/UI/Rewards/RewardsNavigator.test.tsx": {
@@ -11992,11 +12501,21 @@
       "count": 1
     }
   },
+  "app/components/UI/Rewards/components/RewardPointsAnimation/index.styles.tsx": {
+    "design-system/spacing-grid": {
+      "count": 1
+    }
+  },
   "app/components/UI/Rewards/components/RewardPointsAnimation/index.tsx": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 2
     },
     "typescript/prefer-nullish-coalescing": {
+      "count": 1
+    }
+  },
+  "app/components/UI/Rewards/components/RewardsDiscountBadge/RewardsDiscountBadge.tsx": {
+    "design-system/spacing-grid": {
       "count": 1
     }
   },
@@ -12845,6 +13364,11 @@
       "count": 1
     }
   },
+  "app/components/UI/SDKFeedback/index.tsx": {
+    "design-system/spacing-grid": {
+      "count": 1
+    }
+  },
   "app/components/UI/SRPList/SRPList.tsx": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 1
@@ -12901,6 +13425,11 @@
       "count": 1
     }
   },
+  "app/components/UI/SelectComponent/index.js": {
+    "design-system/spacing-grid": {
+      "count": 2
+    }
+  },
   "app/components/UI/SelectOptionSheet/OptionsSheet.tsx": {
     "typescript/prefer-nullish-coalescing": {
       "count": 2
@@ -12909,6 +13438,11 @@
   "app/components/UI/SelectOptionSheet/index.ts": {
     "typescript/consistent-type-exports": {
       "count": 1
+    }
+  },
+  "app/components/UI/SelectOptionSheet/styles.ts": {
+    "design-system/spacing-grid": {
+      "count": 4
     }
   },
   "app/components/UI/SettingsButtonSection/index.tsx": {
@@ -12924,6 +13458,11 @@
   "app/components/UI/SimulationDetails/AssetPill/AssetPill.tsx": {
     "typescript/prefer-nullish-coalescing": {
       "count": 1
+    }
+  },
+  "app/components/UI/SimulationDetails/BalanceChangeRow/BalanceChangeRow.styles.ts": {
+    "design-system/spacing-grid": {
+      "count": 2
     }
   },
   "app/components/UI/SimulationDetails/BalanceChangeRow/BalanceChangeRow.test.tsx": {
@@ -12952,9 +13491,24 @@
       "count": 1
     }
   },
+  "app/components/UI/SimulationDetails/FiatDisplay/FiatDisplay.tsx": {
+    "design-system/spacing-grid": {
+      "count": 1
+    }
+  },
+  "app/components/UI/SimulationDetails/SimulationDetails.styles.ts": {
+    "design-system/spacing-grid": {
+      "count": 2
+    }
+  },
   "app/components/UI/SimulationDetails/formatAmount.ts": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 2
+    }
+  },
+  "app/components/UI/SimulationDetails/shared.styles.ts": {
+    "design-system/spacing-grid": {
+      "count": 1
     }
   },
   "app/components/UI/SimulationDetails/useBalanceChanges.test.ts": {
@@ -12978,9 +13532,24 @@
       "count": 2
     }
   },
+  "app/components/UI/Sites/components/SiteRowItem/SiteRowItem.tsx": {
+    "design-system/spacing-grid": {
+      "count": 1
+    }
+  },
+  "app/components/UI/Sites/components/SiteSkeleton/SiteSkeleton.tsx": {
+    "design-system/spacing-grid": {
+      "count": 1
+    }
+  },
   "app/components/UI/Sites/hooks/useSiteData/useSitesData.ts": {
     "typescript/no-floating-promises": {
       "count": 2
+    }
+  },
+  "app/components/UI/SkipAccountSecurityModal/index.js": {
+    "design-system/spacing-grid": {
+      "count": 1
     }
   },
   "app/components/UI/SocialFeed/SocialFeedSurface.test.tsx": {
@@ -13177,6 +13746,9 @@
     }
   },
   "app/components/UI/SrpInputGrid/index.tsx": {
+    "design-system/spacing-grid": {
+      "count": 1
+    },
     "typescript/prefer-nullish-coalescing": {
       "count": 1
     }
@@ -13250,6 +13822,11 @@
       "count": 2
     }
   },
+  "app/components/UI/Stake/components/StakeButton/StakeButton.styles.ts": {
+    "design-system/spacing-grid": {
+      "count": 1
+    }
+  },
   "app/components/UI/Stake/components/StakeButton/StakeButton.test.tsx": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 1
@@ -13309,6 +13886,11 @@
   "app/components/UI/Stake/components/StakingBalance/StakingCta/StakingCta.tsx": {
     "typescript/unbound-method": {
       "count": 2
+    }
+  },
+  "app/components/UI/Stake/components/StakingConfirmation/ConfirmationFooter/ConfirmationFooter.styles.ts": {
+    "design-system/spacing-grid": {
+      "count": 1
     }
   },
   "app/components/UI/Stake/components/StakingConfirmation/ConfirmationFooter/FooterButtonGroup/FooterButtonGroup.tsx": {
@@ -13392,8 +13974,18 @@
       "count": 1
     }
   },
+  "app/components/UI/Tabs/TabThumbnail/TabThumbnail.styles.ts": {
+    "design-system/spacing-grid": {
+      "count": 6
+    }
+  },
   "app/components/UI/Tabs/TabThumbnail/TabThumbnail.tsx": {
     "typescript/prefer-nullish-coalescing": {
+      "count": 1
+    }
+  },
+  "app/components/UI/Tabs/index.js": {
+    "design-system/spacing-grid": {
       "count": 1
     }
   },
@@ -13476,6 +14068,9 @@
     }
   },
   "app/components/UI/TokenDetails/components/AssetOverviewContent.tsx": {
+    "design-system/spacing-grid": {
+      "count": 1
+    },
     "typescript/no-misused-promises": {
       "count": 1
     },
@@ -13526,6 +14121,9 @@
     }
   },
   "app/components/UI/TokenDetails/components/SecurityBanner.tsx": {
+    "design-system/spacing-grid": {
+      "count": 1
+    },
     "typescript/prefer-nullish-coalescing": {
       "count": 1
     }
@@ -13557,6 +14155,9 @@
     }
   },
   "app/components/UI/TokenDetails/components/TokenDetailsStickyFooter.tsx": {
+    "design-system/spacing-grid": {
+      "count": 1
+    },
     "typescript/no-misused-promises": {
       "count": 1
     }
@@ -13573,6 +14174,11 @@
   },
   "app/components/UI/TokenDetails/components/V1/SecurityTab/components/HoldersDistributionBar.tsx": {
     "typescript/no-unnecessary-type-assertion": {
+      "count": 1
+    }
+  },
+  "app/components/UI/TokenDetails/components/V1/StatBar/StatBar.tsx": {
+    "design-system/spacing-grid": {
       "count": 1
     }
   },
@@ -13959,14 +14565,34 @@
       "count": 1
     }
   },
+  "app/components/UI/TransactionElement/TransactionDetails/index.js": {
+    "design-system/spacing-grid": {
+      "count": 3
+    }
+  },
   "app/components/UI/TransactionElement/TransactionDetailsSheet/TransactionDetailsSheet.tsx": {
     "typescript/no-unnecessary-boolean-literal-compare": {
       "count": 1
     }
   },
+  "app/components/UI/TransactionElement/index.js": {
+    "design-system/spacing-grid": {
+      "count": 4
+    }
+  },
+  "app/components/UI/TransactionHeader/index.js": {
+    "design-system/spacing-grid": {
+      "count": 3
+    }
+  },
   "app/components/UI/Transactions/AssetDetailsActivityListItem.utils.test.ts": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 1
+    }
+  },
+  "app/components/UI/Transactions/index.js": {
+    "design-system/spacing-grid": {
+      "count": 2
     }
   },
   "app/components/UI/Transactions/index.test.tsx": {
@@ -14008,6 +14634,11 @@
       "count": 4
     }
   },
+  "app/components/UI/Trending/components/TrendingTokenRowItem/TrendingTokenRowItem.styles.ts": {
+    "design-system/spacing-grid": {
+      "count": 1
+    }
+  },
   "app/components/UI/Trending/components/TrendingTokenRowItem/TrendingTokenRowItem.test.tsx": {
     "typescript/await-thenable": {
       "count": 1
@@ -14031,6 +14662,11 @@
       "count": 1
     },
     "typescript/prefer-nullish-coalescing": {
+      "count": 1
+    }
+  },
+  "app/components/UI/Trending/components/TrendingTokenSkeleton/TrendingTokensSkeleton.tsx": {
+    "design-system/spacing-grid": {
       "count": 1
     }
   },
@@ -14188,6 +14824,11 @@
       "count": 2
     }
   },
+  "app/components/UI/UpdateNeeded/styles.ts": {
+    "design-system/spacing-grid": {
+      "count": 1
+    }
+  },
   "app/components/UI/UrlAutocomplete/index.test.tsx": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 1
@@ -14208,6 +14849,11 @@
     },
     "typescript/switch-exhaustiveness-check": {
       "count": 1
+    }
+  },
+  "app/components/UI/UrlAutocomplete/styles.ts": {
+    "design-system/spacing-grid": {
+      "count": 4
     }
   },
   "app/components/UI/WalletHomeOnboardingSteps/WalletHomeOnboardingSteps.test.tsx": {
@@ -14250,6 +14896,16 @@
   },
   "app/components/UI/WalletHomeOnboardingSteps/walletHomeOnboardingTradeSwapAssets.ts": {
     "typescript/no-unnecessary-type-assertion": {
+      "count": 1
+    }
+  },
+  "app/components/UI/WarningAlert/WarningAlert.styles.ts": {
+    "design-system/spacing-grid": {
+      "count": 1
+    }
+  },
+  "app/components/UI/WebviewError/index.js": {
+    "design-system/spacing-grid": {
       "count": 1
     }
   },
@@ -14718,6 +15374,9 @@
     }
   },
   "app/components/Views/AddAsset/components/AddCustomCollectible/AddCustomCollectible.tsx": {
+    "design-system/spacing-grid": {
+      "count": 2
+    },
     "typescript/no-floating-promises": {
       "count": 1
     },
@@ -14737,6 +15396,9 @@
     }
   },
   "app/components/Views/AddAsset/components/AddCustomToken/AddCustomToken.tsx": {
+    "design-system/spacing-grid": {
+      "count": 3
+    },
     "typescript/no-floating-promises": {
       "count": 1
     },
@@ -14785,6 +15447,11 @@
       "count": 2
     }
   },
+  "app/components/Views/AddressQRCode/index.js": {
+    "design-system/spacing-grid": {
+      "count": 4
+    }
+  },
   "app/components/Views/AddressSelector/AddressSelector.tsx": {
     "typescript/no-misused-promises": {
       "count": 1
@@ -14812,6 +15479,11 @@
   "app/components/Views/AesCryptoTestForm/Form.tsx": {
     "typescript/no-misused-promises": {
       "count": 1
+    }
+  },
+  "app/components/Views/AesCryptoTestForm/styles.ts": {
+    "design-system/spacing-grid": {
+      "count": 8
     }
   },
   "app/components/Views/AgenticCliApproval/index.test.tsx": {
@@ -15002,6 +15674,11 @@
       "count": 2
     }
   },
+  "app/components/Views/ConnectQRHardware/Instruction/styles.ts": {
+    "design-system/spacing-grid": {
+      "count": 1
+    }
+  },
   "app/components/Views/ConnectQRHardware/index.test.tsx": {
     "react-hooks/rules-of-hooks": {
       "count": 2
@@ -15028,6 +15705,11 @@
     },
     "typescript/unbound-method": {
       "count": 2
+    }
+  },
+  "app/components/Views/DataCollectionModal/styles.ts": {
+    "design-system/spacing-grid": {
+      "count": 3
     }
   },
   "app/components/Views/DeFiFullView/DeFiFullView.test.tsx": {
@@ -15059,6 +15741,16 @@
       "count": 2
     }
   },
+  "app/components/Views/EnterPasswordSimple/index.js": {
+    "design-system/spacing-grid": {
+      "count": 3
+    }
+  },
+  "app/components/Views/ErrorBoundary/index.js": {
+    "design-system/spacing-grid": {
+      "count": 1
+    }
+  },
   "app/components/Views/ErrorBoundary/index.test.tsx": {
     "typescript/no-floating-promises": {
       "count": 1
@@ -15070,6 +15762,11 @@
     },
     "typescript/unbound-method": {
       "count": 4
+    }
+  },
+  "app/components/Views/ExperienceEnhancerModal/styles.ts": {
+    "design-system/spacing-grid": {
+      "count": 6
     }
   },
   "app/components/Views/FeatureFlagOverride/FeatureFlagOverride.tsx": {
@@ -15133,6 +15830,11 @@
   "app/components/Views/Homepage/Sections/Perpetuals/PerpsSectionWithProvider.test.tsx": {
     "typescript/promise-function-async": {
       "count": 2
+    }
+  },
+  "app/components/Views/Homepage/Sections/Perpetuals/components/PerpsMarketTileCard/PerpsMarketTileCard.styles.ts": {
+    "design-system/spacing-grid": {
+      "count": 1
     }
   },
   "app/components/Views/Homepage/Sections/Perpetuals/components/PerpsMarketTileCard/PerpsMarketTileCard.test.tsx": {
@@ -15441,6 +16143,16 @@
       "count": 2
     }
   },
+  "app/components/Views/ImportPrivateKeySuccess/index.js": {
+    "design-system/spacing-grid": {
+      "count": 5
+    }
+  },
+  "app/components/Views/LedgerSelectAccount/index.styles.ts": {
+    "design-system/spacing-grid": {
+      "count": 4
+    }
+  },
   "app/components/Views/LedgerSelectAccount/index.tsx": {
     "typescript/no-floating-promises": {
       "count": 3
@@ -15520,6 +16232,16 @@
       "count": 2
     }
   },
+  "app/components/Views/MediaPlayer/AndroidMediaPlayer.js": {
+    "design-system/spacing-grid": {
+      "count": 2
+    }
+  },
+  "app/components/Views/MediaPlayer/Loader.tsx": {
+    "design-system/spacing-grid": {
+      "count": 2
+    }
+  },
   "app/components/Views/Mfa/MfaFlowHost/MfaFlowHost.tsx": {
     "typescript/no-unnecessary-boolean-literal-compare": {
       "count": 1
@@ -15584,6 +16306,11 @@
       "count": 1
     }
   },
+  "app/components/Views/MultichainAccounts/AccountDetails/AccountTypes/BaseAccountDetails/styles.ts": {
+    "design-system/spacing-grid": {
+      "count": 1
+    }
+  },
   "app/components/Views/MultichainAccounts/AccountDetails/components/SmartAccountModal/SmartAccountModal.tsx": {
     "typescript/no-unnecessary-boolean-literal-compare": {
       "count": 1
@@ -15591,6 +16318,11 @@
   },
   "app/components/Views/MultichainAccounts/AccountDetails/components/SmartAccountNetworkList/SmartAccountNetworkList.test.tsx": {
     "typescript/no-unnecessary-type-assertion": {
+      "count": 1
+    }
+  },
+  "app/components/Views/MultichainAccounts/AccountGroupDetails/AccountGroupDetails.styles.ts": {
+    "design-system/spacing-grid": {
       "count": 1
     }
   },
@@ -15615,6 +16347,11 @@
   "app/components/Views/MultichainAccounts/AddressList/AddressList.tsx": {
     "typescript/unbound-method": {
       "count": 2
+    }
+  },
+  "app/components/Views/MultichainAccounts/IntroModal/MultichainAccountsIntroModal.styles.ts": {
+    "design-system/spacing-grid": {
+      "count": 1
     }
   },
   "app/components/Views/MultichainAccounts/IntroModal/MultichainAccountsIntroModal.test.tsx": {
@@ -15661,6 +16398,11 @@
     },
     "typescript/unbound-method": {
       "count": 2
+    }
+  },
+  "app/components/Views/MultichainAccounts/MultichainAccountConnect/MultichainAccountConnectMultiSelector/MultichainAccountConnectMultiSelector.styles.ts": {
+    "design-system/spacing-grid": {
+      "count": 1
     }
   },
   "app/components/Views/MultichainAccounts/MultichainAccountPermissions/MultichainAccountPermissions.tsx": {
@@ -15710,6 +16452,9 @@
     }
   },
   "app/components/Views/MultichainAccounts/PrivateKeyList/PrivateKeyList.tsx": {
+    "design-system/spacing-grid": {
+      "count": 1
+    },
     "typescript/no-misused-promises": {
       "count": 2
     },
@@ -15728,6 +16473,11 @@
     },
     "typescript/no-unnecessary-boolean-literal-compare": {
       "count": 1
+    }
+  },
+  "app/components/Views/MultichainAccounts/WalletDetails/BaseWalletDetails/styles.ts": {
+    "design-system/spacing-grid": {
+      "count": 3
     }
   },
   "app/components/Views/MultichainAccounts/WalletDetails/WalletDetails.test.tsx": {
@@ -15758,6 +16508,11 @@
       "count": 1
     }
   },
+  "app/components/Views/MultichainAccounts/sheets/EditAccountName/EditAccountName.styles.ts": {
+    "design-system/spacing-grid": {
+      "count": 1
+    }
+  },
   "app/components/Views/MultichainAccounts/sheets/EditMultichainAccountName/EditMultichainAccountName.test.tsx": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 1
@@ -15782,6 +16537,9 @@
     }
   },
   "app/components/Views/MultichainAccounts/sheets/RevealSRP/RevealSRP.tsx": {
+    "design-system/spacing-grid": {
+      "count": 2
+    },
     "typescript/no-unnecessary-boolean-literal-compare": {
       "count": 1
     }
@@ -15853,6 +16611,16 @@
       "count": 2
     }
   },
+  "app/components/Views/NetworkSelector/NetworkSearchTextInput/NetworkSearchTextInput.styles.ts": {
+    "design-system/spacing-grid": {
+      "count": 6
+    }
+  },
+  "app/components/Views/NetworkSelector/NetworkSelector.styles.ts": {
+    "design-system/spacing-grid": {
+      "count": 6
+    }
+  },
   "app/components/Views/NetworkSelector/NetworkSelector.test.tsx": {
     "typescript/promise-function-async": {
       "count": 1
@@ -15890,6 +16658,11 @@
       "count": 1
     },
     "typescript/unbound-method": {
+      "count": 2
+    }
+  },
+  "app/components/Views/NetworksManagement/NetworkDetailsView/NetworkDetailsView.styles.ts": {
+    "design-system/spacing-grid": {
       "count": 2
     }
   },
@@ -16007,6 +16780,11 @@
       "count": 1
     }
   },
+  "app/components/Views/NftDetails/NftDetails.styles.ts": {
+    "design-system/spacing-grid": {
+      "count": 3
+    }
+  },
   "app/components/Views/NftDetails/NftDetails.tsx": {
     "typescript/no-misused-promises": {
       "count": 3
@@ -16085,6 +16863,11 @@
       "count": 1
     }
   },
+  "app/components/Views/Notifications/Details/styles.ts": {
+    "design-system/spacing-grid": {
+      "count": 2
+    }
+  },
   "app/components/Views/Notifications/PushNotificationOnboarding/ExistingUserSheet/ExistingUserSheet.test.tsx": {
     "typescript/promise-function-async": {
       "count": 1
@@ -16126,6 +16909,11 @@
   },
   "app/components/Views/OAuthRehydration/index.tsx": {
     "typescript/unbound-method": {
+      "count": 1
+    }
+  },
+  "app/components/Views/OfflineMode/index.js": {
+    "design-system/spacing-grid": {
       "count": 1
     }
   },
@@ -16179,6 +16967,11 @@
   },
   "app/components/Views/OnboardingInterestQuestionnaire/OtherBottomSheet/OtherBottomSheet.test.tsx": {
     "typescript/promise-function-async": {
+      "count": 1
+    }
+  },
+  "app/components/Views/OnboardingSuccess/OnboardingAssetsSettings/index.tsx": {
+    "design-system/spacing-grid": {
       "count": 1
     }
   },
@@ -16416,6 +17209,11 @@
       "count": 1
     }
   },
+  "app/components/Views/Quiz/QuizContent/styles.ts": {
+    "design-system/spacing-grid": {
+      "count": 4
+    }
+  },
   "app/components/Views/Quiz/SRPQuiz/SRPQuiz.tsx": {
     "typescript/no-floating-promises": {
       "count": 1
@@ -16433,6 +17231,9 @@
     }
   },
   "app/components/Views/ResetPassword/index.tsx": {
+    "design-system/spacing-grid": {
+      "count": 5
+    },
     "typescript/no-floating-promises": {
       "count": 3
     },
@@ -16475,6 +17276,11 @@
       "count": 2
     }
   },
+  "app/components/Views/RestoreWallet/styles.ts": {
+    "design-system/spacing-grid": {
+      "count": 1
+    }
+  },
   "app/components/Views/ReturnToAppNotification/ReturnToAppNotification.tsx": {
     "typescript/no-floating-promises": {
       "count": 1
@@ -16508,6 +17314,11 @@
     },
     "typescript/unbound-method": {
       "count": 2
+    }
+  },
+  "app/components/Views/RevealPrivateCredential/components/SeedPhraseConcealer.tsx": {
+    "design-system/spacing-grid": {
+      "count": 1
     }
   },
   "app/components/Views/RevealPrivateCredential/hooks/useRevealCredential.ts": {
@@ -16561,6 +17372,9 @@
     }
   },
   "app/components/Views/SDK/SDKSessionModal/SDKSessionModal.tsx": {
+    "design-system/spacing-grid": {
+      "count": 1
+    },
     "typescript/no-base-to-string": {
       "count": 3
     },
@@ -16572,6 +17386,9 @@
     }
   },
   "app/components/Views/SDK/SDKSessionsManager/SDKSessionItem.tsx": {
+    "design-system/spacing-grid": {
+      "count": 1
+    },
     "typescript/prefer-nullish-coalescing": {
       "count": 1
     }
@@ -16581,6 +17398,11 @@
       "count": 1
     }
   },
+  "app/components/Views/SDK/SDKSessionsManager/getSharedStyles.ts": {
+    "design-system/spacing-grid": {
+      "count": 4
+    }
+  },
   "app/components/Views/SelectSRP/SelectSRPBottomSheet.test.tsx": {
     "typescript/promise-function-async": {
       "count": 1
@@ -16588,6 +17410,11 @@
   },
   "app/components/Views/SelectSRP/SelectSRPBottomSheet.tsx": {
     "typescript/no-unnecessary-boolean-literal-compare": {
+      "count": 1
+    }
+  },
+  "app/components/Views/Settings/AdvancedSettings/AdvancedSettings.styles.ts": {
+    "design-system/spacing-grid": {
       "count": 1
     }
   },
@@ -16803,6 +17630,11 @@
       "count": 1
     }
   },
+  "app/components/Views/Settings/NetworksSettings/NetworkSettings/emptyList.tsx": {
+    "design-system/spacing-grid": {
+      "count": 1
+    }
+  },
   "app/components/Views/Settings/NotificationsSettings/AccountsList.tsx": {
     "typescript/no-misused-promises": {
       "count": 1
@@ -16845,6 +17677,11 @@
     },
     "typescript/unbound-method": {
       "count": 4
+    }
+  },
+  "app/components/Views/Settings/NotificationsSettings/NotificationsSettings.styles.ts": {
+    "design-system/spacing-grid": {
+      "count": 1
     }
   },
   "app/components/Views/Settings/NotificationsSettings/PushNotificationToggle.hooks.test.tsx": {
@@ -17070,6 +17907,11 @@
       "count": 1
     }
   },
+  "app/components/Views/Snaps/KeyringSnapRemovalWarning/KeyringSnapRemovalWarning.styles.ts": {
+    "design-system/spacing-grid": {
+      "count": 2
+    }
+  },
   "app/components/Views/Snaps/SnapSettings/SnapSettings.tsx": {
     "typescript/no-floating-promises": {
       "count": 3
@@ -17079,6 +17921,11 @@
     },
     "typescript/prefer-nullish-coalescing": {
       "count": 1
+    }
+  },
+  "app/components/Views/Snaps/SnapsSettingsList/SnapsSettingsList.styles.ts": {
+    "design-system/spacing-grid": {
+      "count": 3
     }
   },
   "app/components/Views/Snaps/SnapsSettingsList/SnapsSettingsList.test.tsx": {
@@ -17114,6 +17961,11 @@
   "app/components/Views/Snaps/components/SnapPermissions/SnapPermissions.tsx": {
     "typescript/no-unnecessary-boolean-literal-compare": {
       "count": 1
+    }
+  },
+  "app/components/Views/Snaps/components/SnapVersionTag/SnapVersionTag.styles.ts": {
+    "design-system/spacing-grid": {
+      "count": 2
     }
   },
   "app/components/Views/Snaps/components/SnapVersionTag/test/SnapVersionTag.test.tsx": {
@@ -17270,6 +18122,9 @@
     }
   },
   "app/components/Views/SocialLeaderboard/MyProfileView/components/MyProfileHeader.tsx": {
+    "design-system/spacing-grid": {
+      "count": 1
+    },
     "typescript/prefer-nullish-coalescing": {
       "count": 1
     }
@@ -17349,6 +18204,11 @@
   "app/components/Views/SocialLeaderboard/PositionDetailsSheet/components/PositionSheetChart.test.tsx": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 2
+    }
+  },
+  "app/components/Views/SocialLeaderboard/PositionDetailsSheet/components/PositionSheetChart.tsx": {
+    "design-system/spacing-grid": {
+      "count": 1
     }
   },
   "app/components/Views/SocialLeaderboard/PositionDetailsSheet/components/PositionSheetHeader.tsx": {
@@ -17915,6 +18775,9 @@
     }
   },
   "app/components/Views/SocialLeaderboard/shell/filters/SocialFiltersBottomSheet.tsx": {
+    "design-system/spacing-grid": {
+      "count": 2
+    },
     "typescript/no-unnecessary-boolean-literal-compare": {
       "count": 1
     }
@@ -18024,6 +18887,11 @@
       "count": 2
     }
   },
+  "app/components/Views/TradeWalletActions/TradeWalletActions.tsx": {
+    "design-system/spacing-grid": {
+      "count": 1
+    }
+  },
   "app/components/Views/TradeWalletActions/components/EarnTradeMenuRow/EarnTradeMenuRow.test.tsx": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 1
@@ -18055,6 +18923,11 @@
       "count": 1
     },
     "typescript/prefer-nullish-coalescing": {
+      "count": 1
+    }
+  },
+  "app/components/Views/TrendingView/components/PillRow.tsx": {
+    "design-system/spacing-grid": {
       "count": 1
     }
   },
@@ -18224,6 +19097,11 @@
       "count": 6
     }
   },
+  "app/components/Views/WalletConnectSessions/index.js": {
+    "design-system/spacing-grid": {
+      "count": 4
+    }
+  },
   "app/components/Views/WalletCreationError/SRPErrorScreen.tsx": {
     "typescript/no-misused-promises": {
       "count": 1
@@ -18247,6 +19125,9 @@
     }
   },
   "app/components/Views/WalletRecovery/index.tsx": {
+    "design-system/spacing-grid": {
+      "count": 1
+    },
     "typescript/no-unnecessary-boolean-literal-compare": {
       "count": 1
     },
@@ -18305,8 +19186,23 @@
       "count": 1
     }
   },
+  "app/components/Views/confirmations/components/UI/info-row/info-row.styles.ts": {
+    "design-system/spacing-grid": {
+      "count": 1
+    }
+  },
+  "app/components/Views/confirmations/components/UI/info-row/info-value/display-url/display-url.styles.ts": {
+    "design-system/spacing-grid": {
+      "count": 1
+    }
+  },
   "app/components/Views/confirmations/components/UI/info-row/info-value/display-url/display-url.tsx": {
     "typescript/no-unnecessary-type-assertion": {
+      "count": 1
+    }
+  },
+  "app/components/Views/confirmations/components/UI/inline-alert/inline-alert.styles.ts": {
+    "design-system/spacing-grid": {
       "count": 1
     }
   },
@@ -18322,6 +19218,11 @@
   },
   "app/components/Views/confirmations/components/UI/recipient/recipient.tsx": {
     "typescript/prefer-nullish-coalescing": {
+      "count": 1
+    }
+  },
+  "app/components/Views/confirmations/components/UI/text-field-with-label/text-field-with-label.styles.ts": {
+    "design-system/spacing-grid": {
       "count": 1
     }
   },
@@ -18434,12 +19335,20 @@
       "count": 22
     }
   },
+  "app/components/Views/confirmations/components/alert-banner/alert-banner.styles.ts": {
+    "design-system/spacing-grid": {
+      "count": 3
+    }
+  },
   "app/components/Views/confirmations/components/approve-static-simulations/approve-and-permit2/approve-and-permit2.test.tsx": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 2
     }
   },
   "app/components/Views/confirmations/components/blockaid-alert-content/blockaid-alert-content.styles.ts": {
+    "design-system/spacing-grid": {
+      "count": 2
+    },
     "typescript/no-unnecessary-type-assertion": {
       "count": 1
     }
@@ -18522,6 +19431,11 @@
       "count": 3
     }
   },
+  "app/components/Views/confirmations/components/gas/gas-fee-token-list-item/gas-fee-token-list-item.styles.ts": {
+    "design-system/spacing-grid": {
+      "count": 2
+    }
+  },
   "app/components/Views/confirmations/components/gas/gas-fee-token-modal/gas-fee-token-modal.test.tsx": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 4
@@ -18545,6 +19459,11 @@
   "app/components/Views/confirmations/components/gas/priority-fee-input/priority-fee-input.tsx": {
     "typescript/prefer-nullish-coalescing": {
       "count": 1
+    }
+  },
+  "app/components/Views/confirmations/components/gas/selected-gas-fee-token/selected-gas-fee-token.styles.ts": {
+    "design-system/spacing-grid": {
+      "count": 3
     }
   },
   "app/components/Views/confirmations/components/gas/selected-gas-fee-token/selected-gas-fee-token.tsx": {
@@ -18575,6 +19494,11 @@
   "app/components/Views/confirmations/components/info/custom-amount-info/custom-amount-info.styles.test.ts": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 1
+    }
+  },
+  "app/components/Views/confirmations/components/info/custom-amount-info/custom-amount-info.styles.ts": {
+    "design-system/spacing-grid": {
+      "count": 3
     }
   },
   "app/components/Views/confirmations/components/info/custom-amount-info/custom-amount-info.test.tsx": {
@@ -18641,6 +19565,9 @@
     }
   },
   "app/components/Views/confirmations/components/info/typed-sign-v3v4/simulation/typed-sign-permit/typed-sign-permit.tsx": {
+    "design-system/spacing-grid": {
+      "count": 1
+    },
     "typescript/no-unnecessary-type-assertion": {
       "count": 1
     }
@@ -18667,6 +19594,11 @@
   },
   "app/components/Views/confirmations/components/modals/edit-spending-cap-modal/edit-spending-cap-modal.tsx": {
     "typescript/no-misused-promises": {
+      "count": 1
+    }
+  },
+  "app/components/Views/confirmations/components/modals/mm-pay-debug-modal/mm-pay-debug-modal.styles.ts": {
+    "design-system/spacing-grid": {
       "count": 1
     }
   },
@@ -18711,6 +19643,11 @@
       "count": 1
     }
   },
+  "app/components/Views/confirmations/components/progress-list/progress-list.styles.ts": {
+    "design-system/spacing-grid": {
+      "count": 3
+    }
+  },
   "app/components/Views/confirmations/components/qr-info/qr-info.tsx": {
     "typescript/no-misused-promises": {
       "count": 1
@@ -18742,8 +19679,18 @@
       "count": 1
     }
   },
+  "app/components/Views/confirmations/components/rows/account-picker-row/account-picker-row.styles.ts": {
+    "design-system/spacing-grid": {
+      "count": 2
+    }
+  },
   "app/components/Views/confirmations/components/rows/bridge-fee-row/bridge-fee-row.test.tsx": {
     "typescript/no-unnecessary-type-assertion": {
+      "count": 1
+    }
+  },
+  "app/components/Views/confirmations/components/rows/pay-with-row/pay-with-row.styles.ts": {
+    "design-system/spacing-grid": {
       "count": 1
     }
   },
@@ -18780,12 +19727,22 @@
       "count": 1
     }
   },
+  "app/components/Views/confirmations/components/rows/transactions/from-to-row/from-to-row.styles.ts": {
+    "design-system/spacing-grid": {
+      "count": 1
+    }
+  },
   "app/components/Views/confirmations/components/rows/transactions/from-to-row/from-to-row.tsx": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 1
     },
     "typescript/prefer-nullish-coalescing": {
       "count": 2
+    }
+  },
+  "app/components/Views/confirmations/components/rows/transactions/gas-fee-details-row/gas-fee-details-row.styles.ts": {
+    "design-system/spacing-grid": {
+      "count": 1
     }
   },
   "app/components/Views/confirmations/components/rows/transactions/gas-fee-details-row/gas-fee-details-row.test.tsx": {
@@ -18865,6 +19822,11 @@
       "count": 18
     },
     "typescript/promise-function-async": {
+      "count": 1
+    }
+  },
+  "app/components/Views/confirmations/components/token-conversion-asset-header/token-conversion-asset-header.styles.ts": {
+    "design-system/spacing-grid": {
       "count": 1
     }
   },
@@ -19760,6 +20722,21 @@
       "count": 1
     }
   },
+  "app/components/Views/confirmations/legacy/components/CustomNonceModal/index.js": {
+    "design-system/spacing-grid": {
+      "count": 6
+    }
+  },
+  "app/components/Views/confirmations/legacy/components/ErrorMessage/index.js": {
+    "design-system/spacing-grid": {
+      "count": 1
+    }
+  },
+  "app/components/Views/confirmations/legacy/components/WatchAssetRequest/index.js": {
+    "design-system/spacing-grid": {
+      "count": 4
+    }
+  },
   "app/components/Views/confirmations/selectors/assets.ts": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 1
@@ -19874,7 +20851,15 @@
       "count": 1
     }
   },
+  "app/components/Views/shared/browser-tab-shared-styles.ts": {
+    "design-system/spacing-grid": {
+      "count": 2
+    }
+  },
   "app/components/Views/transactions/SmartTransactionStatus/SmartTransactionStatus.tsx": {
+    "design-system/spacing-grid": {
+      "count": 2
+    },
     "typescript/restrict-template-expressions": {
       "count": 1
     }
@@ -20239,6 +21224,11 @@
       "count": 1
     }
   },
+  "app/components/hooks/useOnboardingHeader.tsx": {
+    "design-system/spacing-grid": {
+      "count": 1
+    }
+  },
   "app/components/hooks/useQRScanner/useQRScanner.test.ts": {
     "typescript/await-thenable": {
       "count": 1
@@ -20327,6 +21317,11 @@
   "app/components/product-safety/scam-questionnaire/scam-questionnaire.constants.ts": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 1
+    }
+  },
+  "app/components/product-safety/scam-questionnaire/scam-questionnaire.styles.ts": {
+    "design-system/spacing-grid": {
+      "count": 5
     }
   },
   "app/components/product-safety/scam-questionnaire/scam-warning.test.tsx": {
@@ -21678,6 +22673,9 @@
     }
   },
   "app/core/HardwareWallet/components/HardwareWalletBottomSheet/contents/DeviceSelectionContent.tsx": {
+    "design-system/spacing-grid": {
+      "count": 1
+    },
     "typescript/no-base-to-string": {
       "count": 1
     }
@@ -22690,6 +23688,11 @@
   },
   "app/dev-tools/AgenticService/AgentStepHud.test.tsx": {
     "typescript/promise-function-async": {
+      "count": 1
+    }
+  },
+  "app/dev-tools/AgenticService/AgentStepHud.tsx": {
+    "design-system/spacing-grid": {
       "count": 1
     }
   },
