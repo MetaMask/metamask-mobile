@@ -5,7 +5,13 @@
  * Run with: yarn jest -c jest.config.view.js PerpsMarketListView.view.test
  */
 import '../../../../../../tests/component-view/mocks';
-import { act, screen, fireEvent, waitFor } from '@testing-library/react-native';
+import {
+  act,
+  screen,
+  fireEvent,
+  waitFor,
+  within,
+} from '@testing-library/react-native';
 import { renderPerpsMarketListView } from '../../../../../../tests/component-view/renderers/perpsViewRenderer';
 import { withLighterBuildEnabled } from '../../../../../../tests/component-view/helpers/perpsViewTestHelpers';
 import { perpsTwoExchangeState } from '../../../../../../tests/component-view/presets/perpsTwoExchangePresets';
@@ -13,11 +19,11 @@ import { strings } from '../../../../../../locales/i18n';
 import {
   PerpsMarketListViewSelectorsIDs,
   getPerpsMarketRowItemSelector,
+  PerpsProviderLogosSelectorsIDs,
 } from '../../Perps.testIds';
+import { PerpsExchangeFilterSheetSelectorsIDs } from '../../components/PerpsExchangeFilterSheet/PerpsExchangeFilterSheet';
 import { PERPS_SHOW_FULL_ASSET_NAMES_FLAG_KEY } from '../../selectors/featureFlags';
-import { PerpsMarketData } from '@metamask/perps-controller';
-
-const TIMEOUT_MS = 5000;
+import { PerpsMarketData, PerpsProviderType } from '@metamask/perps-controller';
 
 /** Crypto market (no HIP-3): counted in marketCounts.crypto */
 const cryptoMarket: PerpsMarketData = {
@@ -425,21 +431,16 @@ describe('PerpsMarketListView', () => {
       });
 
       // Assert – filter-only empty state container appears (no search term active)
-      await waitFor(
-        () => {
-          expect(
-            screen.getByTestId(
-              PerpsMarketListViewSelectorsIDs.NO_RESULTS_FILTER,
-            ),
-          ).toBeOnTheScreen();
-          expect(
-            screen.queryByTestId(
-              getPerpsMarketRowItemSelector.assetLabel('AAPL'),
-            ),
-          ).not.toBeOnTheScreen();
-        },
-        { timeout: TIMEOUT_MS },
-      );
+      await waitFor(() => {
+        expect(
+          screen.getByTestId(PerpsMarketListViewSelectorsIDs.NO_RESULTS_FILTER),
+        ).toBeOnTheScreen();
+        expect(
+          screen.queryByTestId(
+            getPerpsMarketRowItemSelector.assetLabel('AAPL'),
+          ),
+        ).not.toBeOnTheScreen();
+      });
 
       // Act – press the CTA to clear the active filter
       fireEvent.press(
@@ -447,19 +448,16 @@ describe('PerpsMarketListView', () => {
       );
 
       // Assert – filter resets; the crypto market reappears and the empty state is gone
-      await waitFor(
-        () => {
-          expect(
-            screen.getByTestId(getPerpsMarketRowItemSelector.assetLabel('BTC')),
-          ).toBeOnTheScreen();
-          expect(
-            screen.queryByTestId(
-              PerpsMarketListViewSelectorsIDs.NO_RESULTS_FILTER,
-            ),
-          ).not.toBeOnTheScreen();
-        },
-        { timeout: TIMEOUT_MS },
-      );
+      await waitFor(() => {
+        expect(
+          screen.getByTestId(getPerpsMarketRowItemSelector.assetLabel('BTC')),
+        ).toBeOnTheScreen();
+        expect(
+          screen.queryByTestId(
+            PerpsMarketListViewSelectorsIDs.NO_RESULTS_FILTER,
+          ),
+        ).not.toBeOnTheScreen();
+      });
     });
 
     it('markets added by stream while a category filter is active appear only if they match the active category', async () => {
@@ -518,21 +516,14 @@ describe('PerpsMarketListView', () => {
       });
 
       // Assert – the new stock market appears; the extra crypto does not
-      await waitFor(
-        () => {
-          expect(
-            screen.getByTestId(
-              getPerpsMarketRowItemSelector.assetLabel('TSLA'),
-            ),
-          ).toBeOnTheScreen();
-          expect(
-            screen.queryByTestId(
-              getPerpsMarketRowItemSelector.assetLabel('ETH'),
-            ),
-          ).not.toBeOnTheScreen();
-        },
-        { timeout: TIMEOUT_MS },
-      );
+      await waitFor(() => {
+        expect(
+          screen.getByTestId(getPerpsMarketRowItemSelector.assetLabel('TSLA')),
+        ).toBeOnTheScreen();
+        expect(
+          screen.queryByTestId(getPerpsMarketRowItemSelector.assetLabel('ETH')),
+        ).not.toBeOnTheScreen();
+      });
       // Original stock market remains visible
       expect(
         screen.getByTestId(getPerpsMarketRowItemSelector.assetLabel('AAPL')),
@@ -545,29 +536,177 @@ describe('Exchange (venue) filter — TAT-4407', () => {
   describe('with two venues available', () => {
     withLighterBuildEnabled();
 
-    it.each([
-      { venues: ['hyperliquid'], label: '1 exchange' },
-      { venues: ['hyperliquid', 'lighter'], label: '2 exchanges' },
-    ] as const)('renders $label', async ({ venues, label }) => {
-      const twoExchange = perpsTwoExchangeState('bothFunded');
-      renderPerpsMarketListView({
-        ...twoExchange,
-        overrides: {
-          ...twoExchange.overrides,
-          settings: {
-            ...twoExchange.overrides.settings,
-            perpsMarketListPreferences: { selectedProviderIds: [...venues] },
+    interface VenueFilterCase {
+      venues: PerpsProviderType[];
+      label: string;
+      listed: string[];
+      hidden: string[];
+    }
+
+    it.each<VenueFilterCase>([
+      {
+        venues: ['hyperliquid'],
+        label: '1 exchange',
+        listed: ['ETH'],
+        hidden: ['BTC'],
+      },
+      {
+        venues: ['lighter'],
+        label: '1 exchange',
+        listed: ['BTC'],
+        hidden: ['ETH'],
+      },
+      {
+        venues: ['hyperliquid', 'lighter'],
+        label: '2 exchanges',
+        listed: ['ETH', 'BTC'],
+        hidden: [],
+      },
+    ])(
+      'renders $label and lists only the selected venues ($listed)',
+      async ({ venues, listed, hidden }) => {
+        const twoExchange = perpsTwoExchangeState('bothFunded');
+        renderPerpsMarketListView({
+          ...twoExchange,
+          overrides: {
+            ...twoExchange.overrides,
+            settings: {
+              ...twoExchange.overrides.settings,
+              perpsMarketListPreferences: { selectedProviderIds: [...venues] },
+            },
           },
-        },
-      });
-      expect(await screen.findAllByText(label)).not.toHaveLength(0);
+        });
+
+        const sortFiltersId = PerpsMarketListViewSelectorsIDs.SORT_FILTERS;
+        // TAT-4511: the count itself is the exchange selector.
+        expect(
+          await screen.findAllByTestId(
+            `${sortFiltersId}-secondary-exchange-filter`,
+          ),
+        ).not.toHaveLength(0);
+        expect(
+          await screen.findAllByTestId(
+            `${sortFiltersId}-secondary-exchange-filter-chevron`,
+          ),
+        ).not.toHaveLength(0);
+
+        // The list shows the selected venues' markets only: the preset has
+        // ETH on Hyperliquid and BTC on Lighter.
+        for (const symbol of listed) {
+          expect(
+            await screen.findByTestId(
+              getPerpsMarketRowItemSelector.assetLabel(symbol),
+            ),
+          ).toBeOnTheScreen();
+        }
+        for (const symbol of hidden) {
+          expect(
+            screen.queryByTestId(
+              getPerpsMarketRowItemSelector.assetLabel(symbol),
+            ),
+          ).not.toBeOnTheScreen();
+        }
+      },
+    );
+
+    it('saves a venue selection from the sheet and drops the deselected venue rows', async () => {
+      const twoExchange = perpsTwoExchangeState('bothFunded');
+      renderPerpsMarketListView(twoExchange);
 
       const sortFiltersId = PerpsMarketListViewSelectorsIDs.SORT_FILTERS;
+
+      // Both venues are listed before the filter changes.
       expect(
-        await screen.findAllByTestId(
-          `${sortFiltersId}-secondary-exchange-filter`,
+        await screen.findByTestId(
+          getPerpsMarketRowItemSelector.assetLabel('ETH'),
         ),
-      ).not.toHaveLength(0);
+      ).toBeOnTheScreen();
+      expect(
+        await screen.findByTestId(
+          getPerpsMarketRowItemSelector.assetLabel('BTC'),
+        ),
+      ).toBeOnTheScreen();
+
+      // Act — open the sheet, deselect Lighter, save.
+      const [trigger] = screen.getAllByTestId(
+        `${sortFiltersId}-secondary-exchange-filter`,
+      );
+      fireEvent.press(trigger);
+      fireEvent.press(
+        await screen.findByTestId(
+          `${PerpsExchangeFilterSheetSelectorsIDs.OPTION}-lighter`,
+        ),
+      );
+      fireEvent.press(
+        screen.getByTestId(PerpsExchangeFilterSheetSelectorsIDs.SAVE_BUTTON),
+      );
+
+      // Assert — the count selector reads the saved selection (TAT-4511:
+      // only the Hyperliquid mark remains next to the count) and the sheet
+      // closes.
+      await waitFor(() => {
+        expect(
+          screen.queryByTestId(
+            `${PerpsExchangeFilterSheetSelectorsIDs.OPTION}-lighter`,
+          ),
+        ).not.toBeOnTheScreen();
+      });
+      const [countLogos] = screen.getAllByTestId(
+        `${sortFiltersId}-secondary-provider-logos`,
+      );
+      expect(
+        within(countLogos).getByTestId(
+          PerpsProviderLogosSelectorsIDs.HYPERLIQUID,
+        ),
+      ).toBeOnTheScreen();
+      expect(
+        within(countLogos).queryByTestId(
+          PerpsProviderLogosSelectorsIDs.LIGHTER,
+        ),
+      ).not.toBeOnTheScreen();
+
+      // The Lighter-only market left the list; the Hyperliquid one stayed.
+      await waitFor(() => {
+        expect(
+          screen.queryByTestId(getPerpsMarketRowItemSelector.assetLabel('BTC')),
+        ).not.toBeOnTheScreen();
+      });
+      expect(
+        screen.getByTestId(getPerpsMarketRowItemSelector.assetLabel('ETH')),
+      ).toBeOnTheScreen();
+    });
+
+    it('disables save when every option is deselected, keeping at least one venue', async () => {
+      const twoExchange = perpsTwoExchangeState('bothFunded');
+      renderPerpsMarketListView(twoExchange);
+
+      const sortFiltersId = PerpsMarketListViewSelectorsIDs.SORT_FILTERS;
+      const [trigger] = await screen.findAllByTestId(
+        `${sortFiltersId}-secondary-exchange-filter`,
+      );
+      fireEvent.press(trigger);
+
+      const saveButton = await screen.findByTestId(
+        PerpsExchangeFilterSheetSelectorsIDs.SAVE_BUTTON,
+      );
+      expect(saveButton).not.toBeDisabled();
+
+      // Act — deselect every option.
+      fireEvent.press(
+        screen.getByTestId(
+          `${PerpsExchangeFilterSheetSelectorsIDs.OPTION}-lighter`,
+        ),
+      );
+      fireEvent.press(
+        screen.getByTestId(
+          `${PerpsExchangeFilterSheetSelectorsIDs.OPTION}-hyperliquid`,
+        ),
+      );
+
+      // Assert — the "at least one venue" rule disables the save.
+      expect(
+        screen.getByTestId(PerpsExchangeFilterSheetSelectorsIDs.SAVE_BUTTON),
+      ).toBeDisabled();
     });
   });
 
@@ -579,6 +718,80 @@ describe('Exchange (venue) filter — TAT-4407', () => {
       await screen.findByText('Markets');
       expect(
         screen.queryByTestId(`${sortFiltersId}-secondary-exchange-filter`),
+      ).not.toBeOnTheScreen();
+    });
+  });
+});
+
+describe('Market-count exchange logos — TAT-4511', () => {
+  describe('with the Lighter flag off', () => {
+    it('renders no exchange logo next to the market count', async () => {
+      renderPerpsMarketListView();
+
+      const sortFiltersId = PerpsMarketListViewSelectorsIDs.SORT_FILTERS;
+      await screen.findByText('Markets');
+      expect(
+        screen.queryByTestId(`${sortFiltersId}-secondary-provider-logos`),
+      ).not.toBeOnTheScreen();
+      expect(
+        screen.queryByTestId(PerpsProviderLogosSelectorsIDs.HYPERLIQUID),
+      ).not.toBeOnTheScreen();
+      expect(
+        screen.queryByTestId(PerpsProviderLogosSelectorsIDs.LIGHTER),
+      ).not.toBeOnTheScreen();
+    });
+  });
+
+  describe('with the Lighter flag on in aggregated mode', () => {
+    withLighterBuildEnabled();
+
+    it('shows both exchange logos overlapped next to the count', async () => {
+      const twoExchange = perpsTwoExchangeState('bothFunded');
+      renderPerpsMarketListView(twoExchange);
+
+      const sortFiltersId = PerpsMarketListViewSelectorsIDs.SORT_FILTERS;
+      // Scoped to the count marks: the balance row renders its own pair,
+      // driven by the active provider rather than the venue filter.
+      const [countLogos] = await screen.findAllByTestId(
+        `${sortFiltersId}-secondary-provider-logos`,
+      );
+      expect(
+        within(countLogos).getByTestId(
+          PerpsProviderLogosSelectorsIDs.HYPERLIQUID,
+        ),
+      ).toBeOnTheScreen();
+      expect(
+        within(countLogos).getByTestId(PerpsProviderLogosSelectorsIDs.LIGHTER),
+      ).toBeOnTheScreen();
+    });
+
+    it('shows only the selected venue logo when one venue is selected', async () => {
+      const twoExchange = perpsTwoExchangeState('bothFunded');
+      renderPerpsMarketListView({
+        ...twoExchange,
+        overrides: {
+          ...twoExchange.overrides,
+          settings: {
+            ...twoExchange.overrides.settings,
+            perpsMarketListPreferences: { selectedProviderIds: ['lighter'] },
+          },
+        },
+      });
+
+      const sortFiltersId = PerpsMarketListViewSelectorsIDs.SORT_FILTERS;
+      const [countLogos] = await screen.findAllByTestId(
+        `${sortFiltersId}-secondary-provider-logos`,
+      );
+      expect(
+        within(countLogos).getByTestId(PerpsProviderLogosSelectorsIDs.LIGHTER),
+      ).toBeOnTheScreen();
+      // The unselected venue's mark must not appear next to the count. The
+      // query must be scoped: the balance row keeps both marks (they follow
+      // the active provider, not the venue filter).
+      expect(
+        within(countLogos).queryByTestId(
+          PerpsProviderLogosSelectorsIDs.HYPERLIQUID,
+        ),
       ).not.toBeOnTheScreen();
     });
   });
