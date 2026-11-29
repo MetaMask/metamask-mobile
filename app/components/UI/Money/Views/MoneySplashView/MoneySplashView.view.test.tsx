@@ -248,4 +248,16 @@ describeForPlatforms('MoneySplashView', () => {
       expect(queryByTestId(MoneySplashViewTestIds.CTA)).not.toBeOnTheScreen();
     });
   });
+
+  it('returns to the previous screen when the CTA is pressed with a back redirect', async () => {
+    const { findByTestId, findByText, queryByTestId } = renderMoneySplashView({
+      pushedOverHost: true,
+      params: { postOnboardingRedirect: { type: 'back' } },
+    });
+
+    fireEvent.press(await findByTestId(MoneySplashViewTestIds.CTA));
+
+    expect(await findByText('home')).toBeOnTheScreen();
+    expect(queryByTestId(MoneySplashViewTestIds.CTA)).not.toBeOnTheScreen();
+  });
 });

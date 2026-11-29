@@ -85,7 +85,10 @@ const resolveCtaAnalytics = (
     };
   }
 
-  if (redirect?.type === MoneyPostOnboardingRedirectType.DEPOSIT) {
+  if (
+    redirect?.type === MoneyPostOnboardingRedirectType.DEPOSIT ||
+    redirect?.type === MoneyPostOnboardingRedirectType.BACK
+  ) {
     return {
       button_intent: MONEY_BUTTON_INTENTS.ADD_MONEY,
       redirect_target: SCREEN_NAMES.MONEY_DEPOSIT,
@@ -154,18 +157,20 @@ export const MoneySplashView = () => {
   });
   useMountEffect(trackScreenViewed);
 
-  const depositStartedRef = useRef(false);
+  const oneShotRedirectStartedRef = useRef(false);
 
   const handleStartEarning = useCallback(() => {
-    const isDepositRedirect =
-      postOnboardingRedirect?.type === MoneyPostOnboardingRedirectType.DEPOSIT;
+    const isOneShotRedirect =
+      postOnboardingRedirect?.type ===
+        MoneyPostOnboardingRedirectType.DEPOSIT ||
+      postOnboardingRedirect?.type === MoneyPostOnboardingRedirectType.BACK;
 
-    if (isDepositRedirect && depositStartedRef.current) {
+    if (isOneShotRedirect && oneShotRedirectStartedRef.current) {
       return;
     }
 
-    if (isDepositRedirect) {
-      depositStartedRef.current = true;
+    if (isOneShotRedirect) {
+      oneShotRedirectStartedRef.current = true;
     }
 
     trackButtonClicked({

@@ -12,6 +12,7 @@ import {
   SCREEN_NAMES,
 } from '../../../../../UI/Money/constants/moneyEvents';
 import { useMoneyAnalytics } from '../../../../../UI/Money/hooks/useMoneyAnalytics';
+import { MoneyPostOnboardingRedirectType } from '../../../../../UI/Money/types/navigation';
 import { MoneyDepositApySheetTestIds } from '../../modals/money-apy-info-sheet';
 import {
   MoneyDepositToRow,
@@ -112,13 +113,17 @@ describe('MoneyDepositToRow', () => {
     expect(queryByTestId(MoneyDepositToRowIDs.APY_PRESSABLE)).toBeNull();
   });
 
-  it('opens the existing Money splash unchanged when MetaMask Money is pressed', () => {
+  it('opens the Money splash with a back redirect when MetaMask Money is pressed', () => {
     const { getByTestId } = renderWithProvider(<MoneyDepositToRow />);
 
     fireEvent.press(getByTestId(MoneyDepositToRowIDs.MONEY_PRESSABLE));
 
     expect(mockNavigate).toHaveBeenCalledTimes(1);
-    expect(mockNavigate).toHaveBeenCalledWith(Routes.MONEY.SPLASH);
+    expect(mockNavigate).toHaveBeenCalledWith(Routes.MONEY.SPLASH, {
+      postOnboardingRedirect: {
+        type: MoneyPostOnboardingRedirectType.BACK,
+      },
+    });
   });
 
   it('opens confirmation-local MoneyDepositApySheet with live APY when the APY run is pressed', () => {

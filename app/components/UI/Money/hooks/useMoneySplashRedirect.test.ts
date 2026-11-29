@@ -6,11 +6,17 @@ import Routes from '../../../../constants/navigation/Routes';
 import { MoneyPostOnboardingRedirectType } from '../types/navigation';
 
 const mockNavigate = jest.fn();
+const mockGoBack = jest.fn();
+const mockCanGoBack = jest.fn();
 const mockInitiateDeposit = jest.fn();
 const mockNavigateToMoneyHome = jest.fn();
 
 jest.mock('@react-navigation/native', () => ({
-  useNavigation: () => ({ navigate: mockNavigate }),
+  useNavigation: () => ({
+    navigate: mockNavigate,
+    goBack: mockGoBack,
+    canGoBack: mockCanGoBack,
+  }),
 }));
 
 jest.mock('./useMoneyAccount', () => ({
@@ -39,6 +45,37 @@ describe('useMoneySplashRedirect', () => {
       navigateToMoneyHome: mockNavigateToMoneyHome,
     });
     mockInitiateDeposit.mockResolvedValue(undefined);
+    mockCanGoBack.mockReturnValue(true);
+  });
+
+  it('returns to the previous screen after a BACK redirect', () => {
+    const { result } = renderHook(() =>
+      useMoneySplashRedirect({
+        type: MoneyPostOnboardingRedirectType.BACK,
+      }),
+    );
+
+    act(() => result.current.redirectAfterSplash());
+
+    expect(mockGoBack).toHaveBeenCalledTimes(1);
+    expect(mockNavigate).not.toHaveBeenCalled();
+    expect(mockInitiateDeposit).not.toHaveBeenCalled();
+  });
+
+  it('goes to Money home after a BACK redirect when there is no previous screen', () => {
+    mockCanGoBack.mockReturnValue(false);
+    const { result } = renderHook(() =>
+      useMoneySplashRedirect({
+        type: MoneyPostOnboardingRedirectType.BACK,
+      }),
+    );
+
+    act(() => result.current.redirectAfterSplash());
+
+    expect(mockNavigateToMoneyHome).toHaveBeenCalledWith({
+      skipFtueRedirect: true,
+    });
+    expect(mockGoBack).not.toHaveBeenCalled();
   });
 
   it.each([
