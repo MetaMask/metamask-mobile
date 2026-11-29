@@ -10,6 +10,8 @@ import {
   type SetOnboardingStepperStepAction,
   type SetBridgeLimitTabSeenAction,
   type SetBridgeRecurringTabSeenAction,
+  type SrpBackedUpAction,
+  type SrpNotBackedUpAction,
 } from '../../actions/user/types';
 import { ChartType } from '../../components/UI/Charts/AdvancedChart/AdvancedChart.types';
 import { DEFAULT_TOKEN_OVERVIEW_CHART_INTERVAL } from '../../components/UI/AssetOverview/Price/tokenOverviewChart.constants';
@@ -48,6 +50,91 @@ describe('user reducer', () => {
       expect(userInitialState.tokenOverviewChartInterval).toBe(
         DEFAULT_TOKEN_OVERVIEW_CHART_INTERVAL,
       );
+    });
+
+    it('has srpBackupState as empty object', () => {
+      expect(userInitialState.srpBackupState).toEqual({});
+    });
+  });
+
+  describe('SRP_NOT_BACKED_UP', () => {
+    it('marks a generated SRP as not backed up keyed by keyring id', () => {
+      const action: SrpNotBackedUpAction = {
+        type: UserActionType.SRP_NOT_BACKED_UP,
+        payload: { keyringId: 'keyring:2' },
+      };
+
+      const newState = userReducer(userInitialState, action);
+
+      expect(newState.srpBackupState).toEqual({ 'keyring:2': false });
+    });
+
+    it('merges without overwriting other SRP entries', () => {
+      const currentState = {
+        ...userInitialState,
+        srpBackupState: { 'keyring:1': true },
+      };
+      const action: SrpNotBackedUpAction = {
+        type: UserActionType.SRP_NOT_BACKED_UP,
+        payload: { keyringId: 'keyring:2' },
+      };
+
+      const newState = userReducer(currentState, action);
+
+      expect(newState.srpBackupState).toEqual({
+        'keyring:1': true,
+        'keyring:2': false,
+      });
+    });
+
+    it('does not change the global seedphraseBackedUp flag', () => {
+      const currentState = {
+        ...userInitialState,
+        seedphraseBackedUp: true,
+      };
+      const action: SrpNotBackedUpAction = {
+        type: UserActionType.SRP_NOT_BACKED_UP,
+        payload: { keyringId: 'keyring:2' },
+      };
+
+      const newState = userReducer(currentState, action);
+
+      expect(newState.seedphraseBackedUp).toBe(true);
+    });
+  });
+
+  describe('SRP_BACKED_UP', () => {
+    it('marks a generated SRP as backed up keyed by keyring id', () => {
+      const currentState = {
+        ...userInitialState,
+        srpBackupState: { 'keyring:2': false },
+      };
+      const action: SrpBackedUpAction = {
+        type: UserActionType.SRP_BACKED_UP,
+        payload: { keyringId: 'keyring:2' },
+      };
+
+      const newState = userReducer(currentState, action);
+
+      expect(newState.srpBackupState).toEqual({ 'keyring:2': true });
+    });
+
+    it('merges without overwriting other SRP entries', () => {
+      const currentState = {
+        ...userInitialState,
+        srpBackupState: { 'keyring:1': false },
+      };
+      const action: SrpBackedUpAction = {
+        type: UserActionType.SRP_BACKED_UP,
+        payload: { keyringId: 'keyring:2' },
+      };
+
+      const newState = userReducer(currentState, action);
+
+      expect(newState.srpBackupState).toEqual({
+        'keyring:1': false,
+        'keyring:2': true,
+      });
     });
   });
 
