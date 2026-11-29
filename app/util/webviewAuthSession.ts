@@ -18,7 +18,7 @@ export class WebviewAuthMountTimeoutError extends Error {
 }
 
 interface ActiveWebviewAuthSession {
-  redirectUri: string;
+  redirectUris: readonly string[];
   finish: (redirectUrl?: string) => void;
   clearMountTimeout: () => void;
   close?: () => void;
@@ -28,6 +28,9 @@ interface ActiveWebviewAuthSession {
 const activeSessions = new Map<string, ActiveWebviewAuthSession>();
 let nextSessionId = 0;
 
+const normalizePathname = (pathname: string): string =>
+  pathname.replace(/\/$/, '');
+
 function matchesRedirectUri(
   candidateUrl: string,
   redirectUri: string,
@@ -35,14 +38,27 @@ function matchesRedirectUri(
   try {
     const candidate = new URL(candidateUrl);
     const expected = new URL(redirectUri);
+    if (candidate.username || candidate.password) {
+      return false;
+    }
     return (
       candidate.protocol === expected.protocol &&
-      candidate.host === expected.host &&
-      candidate.pathname === expected.pathname
+      candidate.host.toLowerCase() === expected.host.toLowerCase() &&
+      normalizePathname(candidate.pathname) ===
+        normalizePathname(expected.pathname)
     );
   } catch {
     return false;
   }
+}
+
+function matchesAnyRedirectUri(
+  candidateUrl: string,
+  redirectUris: readonly string[],
+): boolean {
+  return redirectUris.some((redirectUri) =>
+    matchesRedirectUri(candidateUrl, redirectUri),
+  );
 }
 
 /**
@@ -79,7 +95,7 @@ export function handleWebviewAuthRedirect(
   url: string,
 ): boolean {
   const session = activeSessions.get(sessionId);
-  if (!session || !matchesRedirectUri(url, session.redirectUri)) {
+  if (!session || !matchesAnyRedirectUri(url, session.redirectUris)) {
     return false;
   }
   session.finish(url);
@@ -104,10 +120,12 @@ export function dismissWebviewAuthSession(sessionId: string): void {
  */
 export async function openWebviewAuthSession(options: {
   url: string;
-  redirectUri: string;
+  redirectUri: string | readonly string[];
   signal?: AbortSignal;
 }): Promise<string | undefined> {
   const { url, redirectUri, signal } = options;
+  const redirectUris =
+    typeof redirectUri === 'string' ? [redirectUri] : redirectUri;
 
   if (signal?.aborted) {
     return undefined;
@@ -158,7 +176,7 @@ export async function openWebviewAuthSession(options: {
     };
 
     const session: ActiveWebviewAuthSession = {
-      redirectUri,
+      redirectUris,
       get settled(): boolean {
         return settled;
       },

@@ -12,7 +12,11 @@ import {
   WebviewAuthMountTimeoutError,
 } from '../../util/webviewAuthSession';
 import { XAuthError, XAuthErrorType } from './XAuthError';
-import { X_REDIRECT_URI } from './XAuthConfig';
+import {
+  isAllowedXRedirectUrl,
+  resolveXRedirectUri,
+  X_ALLOWED_REDIRECT_URIS,
+} from './XAuthConfig';
 
 // Wait window for a Linking 'url' redirect event before the getInitialURL()
 // cold-start fallback and giving up (needed on iOS < 17.4).
@@ -222,8 +226,9 @@ function classifyWebviewFallbackError(
 /**
  * Fallback when `expo-web-browser` cannot launch an auth session on Android
  * (for example, devices with no Custom Tabs browser). Opens the authorization
- * URL in the in-app WebView modal and intercepts `X_REDIRECT_URI` before the
- * WebView loads it, avoiding Branch's HTTP redirect and `DeepLinkModal`.
+ * URL in the in-app WebView modal and intercepts any allowlisted X OAuth
+ * redirect URI before the WebView loads it, avoiding Branch's HTTP redirect
+ * and `DeepLinkModal`.
  */
 async function openInAppWebviewFallback(
   authorizationUrl: string,
@@ -234,7 +239,7 @@ async function openInAppWebviewFallback(
   try {
     redirectUrl = await openWebviewAuthSession({
       url: authorizationUrl,
-      redirectUri: X_REDIRECT_URI,
+      redirectUri: X_ALLOWED_REDIRECT_URIS,
       signal,
     });
   } catch (fallbackError) {
@@ -280,12 +285,14 @@ async function openAuthorizationSession(
     );
   }
 
+  const sessionRedirectUri = resolveXRedirectUri(authorizationUrl);
+  const preferUniversalLinks = sessionRedirectUri.startsWith('https://');
   const initialUrlBeforeSession = await Linking.getInitialURL();
 
   let removeRedirectListener: (() => void) | undefined;
   const redirectUrlPromise = new Promise<string>((resolve) => {
     const subscription = Linking.addEventListener('url', ({ url }) => {
-      if (url.startsWith(X_REDIRECT_URI)) {
+      if (isAllowedXRedirectUrl(url)) {
         resolve(url);
       }
     });
@@ -298,12 +305,15 @@ async function openAuthorizationSession(
     try {
       result = await openAuthSessionAsync(
         authorizationUrl,
-        X_REDIRECT_URI,
-        // iOS 17.4+ resolves the redirect directly; older iOS routes it
-        // through the universal link captured by the Linking fallback below.
+        sessionRedirectUri,
+        // Use ASWebAuthenticationSession universal link callbacks only when
+        // the backend issued an https:// redirect URI; custom metamask://
+        // redirects use callbackURLScheme natively across all iOS versions.
         {
           createTask: false,
-          preferUniversalLinks: true,
+          ...(preferUniversalLinks
+            ? { preferUniversalLinks: true }
+            : undefined),
           ...(androidBrowser.status === 'available'
             ? { browserPackage: androidBrowser.browserPackage }
             : undefined),
@@ -327,6 +337,12 @@ async function openAuthorizationSession(
     }
 
     if (result.type === 'success') {
+      if (!isAllowedXRedirectUrl(result.url)) {
+        throw new XAuthError(
+          XAuthErrorType.NetworkFailure,
+          'X authorization returned an unexpected redirect URI',
+        );
+      }
       return result.url;
     }
 
@@ -347,7 +363,8 @@ async function openAuthorizationSession(
     // fail the state check or replay a stale code — the caller must instead
     // see the real session outcome.
     if (
-      initialUrl?.startsWith(X_REDIRECT_URI) &&
+      initialUrl &&
+      isAllowedXRedirectUrl(initialUrl) &&
       initialUrl !== initialUrlBeforeSession
     ) {
       return initialUrl;
