@@ -15508,9 +15508,6 @@
     "typescript/no-misused-promises": {
       "count": 1
     },
-    "typescript/prefer-nullish-coalescing": {
-      "count": 2
-    },
     "typescript/unbound-method": {
       "count": 1
     }

@@ -307,6 +307,8 @@ describe('ManualBackupStep1', () => {
           ],
           backupFlow: true,
           settingsBackup: true,
+          isNewWallet: false,
+          keyringId: undefined,
         });
       });
     });
@@ -539,6 +541,8 @@ describe('ManualBackupStep1', () => {
         steps: expect.any(Array),
         backupFlow: false,
         settingsBackup: false,
+        isNewWallet: false,
+        keyringId: undefined,
       });
     });
   });
