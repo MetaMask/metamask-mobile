@@ -62,7 +62,7 @@ export const BaseWalletDetails = ({
   const accountGroupsFlashListRef =
     useRef<FlashListRef<AccountGroupListItem> | null>(null);
 
-  const { keyringId, isSRPBackedUp } = useWalletInfo(wallet);
+  const { keyringId, srpIndex, isSRPBackedUp } = useWalletInfo(wallet);
 
   const avatarAccountType = useSelector(selectAvatarAccountType);
 
@@ -92,11 +92,22 @@ export const BaseWalletDetails = ({
   }, [navigation, keyringId]);
 
   const handleBackupPressed = useCallback(() => {
+    // The primary SRP (index 1) keeps using the legacy global backup flag via
+    // the SetPasswordFlow. Additional (generated) SRPs are backed up per
+    // keyring id and return to the wallet when done.
+    if (srpIndex !== 1 && keyringId) {
+      navigation.navigate('ManualBackupStep1', {
+        isNewWallet: true,
+        keyringId,
+      });
+      return;
+    }
+
     navigation.navigate(Routes.SET_PASSWORD_FLOW.ROOT, {
       screen: Routes.SET_PASSWORD_FLOW.MANUAL_BACKUP_STEP_1,
       params: { backupFlow: true },
     });
-  }, [navigation]);
+  }, [navigation, srpIndex, keyringId]);
 
   const handleCreateAccount = useCallback(async () => {
     try {

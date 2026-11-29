@@ -15724,7 +15724,7 @@
       "count": 1
     },
     "typescript/no-unnecessary-boolean-literal-compare": {
-      "count": 1
+      "count": 2
     }
   },
   "app/components/Views/MultichainAccounts/WalletDetails/WalletDetails.test.tsx": {
