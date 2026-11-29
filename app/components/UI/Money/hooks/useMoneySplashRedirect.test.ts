@@ -60,6 +60,7 @@ describe('useMoneySplashRedirect', () => {
     expect(mockGoBack).toHaveBeenCalledTimes(1);
     expect(mockNavigate).not.toHaveBeenCalled();
     expect(mockInitiateDeposit).not.toHaveBeenCalled();
+    expect(mockNavigateToMoneyHome).not.toHaveBeenCalled();
   });
 
   it('goes to Money home after a BACK redirect when there is no previous screen', () => {
