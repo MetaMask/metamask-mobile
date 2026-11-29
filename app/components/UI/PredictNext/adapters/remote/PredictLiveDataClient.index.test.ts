@@ -28,7 +28,10 @@ class MockWebSocket {
     this.onclose?.();
   });
 
-  constructor(readonly url: string) {
+  readonly url: string;
+
+  constructor(url: string) {
+    this.url = url;
     MockWebSocket.instances.push(this);
   }
 
