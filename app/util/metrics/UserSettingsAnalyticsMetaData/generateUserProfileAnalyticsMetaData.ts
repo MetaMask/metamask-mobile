@@ -124,8 +124,12 @@ const generateUserProfileAnalyticsMetaData = (): AnalyticsUserTraits => {
     reduxState?.engine?.backgroundState?.AccountsController?.internalAccounts
       ?.accounts ?? {};
 
+  // Guarded like the other engine reads above: the strict selector throws when
+  // the engine state is absent, which would block the onboarding identify call.
   const hasSocialProfile = hasSocialProfileFromLinkedAddress(
-    selectProfileControllerLinkedEvmAddress(reduxState),
+    reduxState?.engine?.backgroundState
+      ? selectProfileControllerLinkedEvmAddress(reduxState)
+      : null,
   );
   const socialProfileCreatedAt = hasSocialProfile
     ? getSocialProfileCreatedAt()

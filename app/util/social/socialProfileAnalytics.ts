@@ -13,7 +13,7 @@ export const hasSocialProfileFromLinkedAddress = (
 
 /** When the Social profile was first created on this install, if known. */
 export const getSocialProfileCreatedAt = (): string | undefined =>
-  StorageWrapper.getItemSync(SOCIAL_PROFILE_CREATED_AT_KEY) || undefined;
+  StorageWrapper.getItemSync(SOCIAL_PROFILE_CREATED_AT_KEY) ?? undefined;
 
 /**
  * Stores the first profile creation time. Later calls keep the stored value,

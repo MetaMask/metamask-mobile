@@ -713,9 +713,9 @@ const SocialProfileOnboardingView: React.FC = () => {
   const fetchAndUpdateProfileRef = useRef(fetchAndUpdateProfile);
   const existingProfileLookupResultRef = useRef(existingProfileLookupResult);
   const trackInteractionRef = useRef(trackInteraction);
-  const { identify } = useAnalytics();
-  const identifyRef = useRef(identify);
-  identifyRef.current = identify;
+  const analytics = useAnalytics();
+  const analyticsRef = useRef(analytics);
+  analyticsRef.current = analytics;
   /** The exit was already reported, so a second signal must not repeat it. */
   const exitTrackedRef = useRef(false);
   draftRef.current = draft;
@@ -1412,8 +1412,8 @@ const SocialProfileOnboardingView: React.FC = () => {
       // reads from may not have synced to redux yet.
       const createdAt = new Date();
       recordSocialProfileCreatedAt(createdAt)
-        .then(() =>
-          identifyRef.current({
+        .then(async () =>
+          analyticsRef.current.identify({
             [UserProfileProperty.HAS_SOCIAL_PROFILE]: true,
             [UserProfileProperty.SOCIAL_PROFILE_CREATED_AT]:
               getSocialProfileCreatedAt() ?? createdAt.toISOString(),
@@ -1530,10 +1530,10 @@ const SocialProfileOnboardingView: React.FC = () => {
     setIsSubmitting(false);
   };
 
-  const startSync = (): Promise<void> => {
+  const startSync = async (): Promise<void> => {
     const inFlight = syncPromiseRef.current;
     if (inFlight) {
-      return inFlight.then(() => {
+      return inFlight.then(async () => {
         if (stepRef.current !== 'ready') {
           return undefined;
         }
@@ -1608,7 +1608,10 @@ const SocialProfileOnboardingView: React.FC = () => {
     startSyncRef.current().catch(() => undefined);
   }, [profileFingerprint, step]);
 
-  const createOnboardingProfile = useCallback(() => startSyncRef.current(), []);
+  const createOnboardingProfile = useCallback(
+    async () => startSyncRef.current(),
+    [],
+  );
 
   // Set before Let's go. The native stack reads this screen's animation when
   // the transition starts, and a pop with the default option leaves to the right.

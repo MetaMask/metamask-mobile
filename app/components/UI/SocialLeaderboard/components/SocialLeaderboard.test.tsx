@@ -243,6 +243,7 @@ describe('SocialLeaderboard', () => {
       expect(mockFollowSetupOptions).toHaveBeenLastCalledWith({
         requireSocialTerms: true,
         requireSocialProfile: true,
+        screenName: 'social_leaderboard',
       });
     });
 
@@ -252,6 +253,7 @@ describe('SocialLeaderboard', () => {
       expect(mockFollowSetupOptions).toHaveBeenLastCalledWith({
         requireSocialTerms: true,
         requireSocialProfile: false,
+        screenName: 'social_leaderboard',
       });
     });
 
@@ -263,6 +265,7 @@ describe('SocialLeaderboard', () => {
       expect(mockFollowSetupOptions).toHaveBeenLastCalledWith({
         requireSocialTerms: true,
         requireSocialProfile: false,
+        screenName: 'social_leaderboard',
       });
     });
   });
