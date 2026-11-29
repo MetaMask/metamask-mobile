@@ -1,5 +1,4 @@
-import AppConstants from '../../../core/AppConstants';
-import Engine from '../../../core/Engine';
+import { socialApiFetch } from '../../../util/social/socialApiFetch';
 
 /** Longest `email` the social API accepts. */
 export const SOCIAL_APPEAL_EMAIL_MAX_LENGTH = 254;
@@ -53,23 +52,16 @@ const readTicketId = (body: unknown): string => {
  * Opens a support ticket to appeal a moderation decision
  * (`POST /api/v1/appeal` on `SOCIAL_API_URL`).
  *
- * Auth is the bearer token the other social-api calls send. The API reads the
- * username from the viewer's profile, so it is not part of the request.
+ * Auth is the bearer token `socialApiFetch` sends. The API reads the username
+ * from the viewer's profile, so it is not part of the request.
  */
 export const submitSocialAppeal = async (
   request: SocialAppealRequest,
   signal?: AbortSignal,
 ): Promise<SocialAppealResponse> => {
-  const url = `${AppConstants.SOCIAL_API_URL.replace(/\/$/, '')}/api/v1/appeal`;
-  const token = await Engine.controllerMessenger.call(
-    'AuthenticationController:getBearerToken',
-  );
-  const response = await fetch(url, {
+  const response = await socialApiFetch('/api/v1/appeal', {
     method: 'POST',
-    headers: {
-      Authorization: `Bearer ${token}`,
-      'Content-Type': 'application/json',
-    },
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(request),
     signal,
   });

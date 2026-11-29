@@ -1,6 +1,7 @@
-import type {
-  SocialDecisionKind,
-  SocialPostDecisionViewParams,
+import {
+  SOCIAL_DECISION_KINDS,
+  type SocialDecisionKind,
+  type SocialPostDecisionViewParams,
 } from '../../../../components/Views/SocialLeaderboard/SocialPostDecisionView/SocialPostDecisionView.types';
 
 /**
@@ -17,15 +18,6 @@ const MAX_DATE_TIMESTAMP_MS = 8.64e15;
 const FOXICON_AVATAR_PREFIX = 'foxicon://';
 const HTTPS_AVATAR_PREFIX = 'https://';
 
-const DECISION_KINDS: readonly SocialDecisionKind[] = [
-  'post-removed',
-  'profile-hidden',
-  'report-post-removed',
-  'report-post-left-up',
-  'report-profile-hidden',
-  'report-profile-left-up',
-];
-
 /** Links without a `kind` predate the other outcomes and mean a removed post. */
 const DEFAULT_DECISION_KIND: SocialDecisionKind = 'post-removed';
 
@@ -36,7 +28,7 @@ const readKind = (
   if (!value) {
     return DEFAULT_DECISION_KIND;
   }
-  return DECISION_KINDS.find((kind) => kind === value);
+  return SOCIAL_DECISION_KINDS.find((kind) => kind === value);
 };
 
 const readText = (

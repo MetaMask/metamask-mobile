@@ -1,3 +1,4 @@
+import { SOCIAL_DECISION_KINDS } from '../../../../../components/Views/SocialLeaderboard/SocialPostDecisionView/SocialPostDecisionView.types';
 import {
   parseSocialPostDecisionParams,
   SOCIAL_POST_DECISION_MAX_HANDLE_LENGTH,
@@ -25,14 +26,7 @@ describe('parseSocialPostDecisionParams', () => {
     });
   });
 
-  it.each([
-    'post-removed',
-    'profile-hidden',
-    'report-post-removed',
-    'report-post-left-up',
-    'report-profile-hidden',
-    'report-profile-left-up',
-  ])('reads the %s kind', (kind) => {
+  it.each(SOCIAL_DECISION_KINDS)('reads the %s kind', (kind) => {
     expect(
       parseSocialPostDecisionParams(
         `/social/post/decision?kind=${kind}&${REQUIRED}`,

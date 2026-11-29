@@ -8,13 +8,16 @@
  * - `report-profile-hidden`: a profile the viewer reported was hidden.
  * - `report-profile-left-up`: a profile the viewer reported was left up.
  */
-export type SocialDecisionKind =
-  | 'post-removed'
-  | 'profile-hidden'
-  | 'report-post-removed'
-  | 'report-post-left-up'
-  | 'report-profile-hidden'
-  | 'report-profile-left-up';
+export const SOCIAL_DECISION_KINDS = [
+  'post-removed',
+  'profile-hidden',
+  'report-post-removed',
+  'report-post-left-up',
+  'report-profile-hidden',
+  'report-profile-left-up',
+] as const;
+
+export type SocialDecisionKind = (typeof SOCIAL_DECISION_KINDS)[number];
 
 /** Outcomes the poster can appeal. Reporters never appeal; Done ends the flow. */
 export const APPEALABLE_DECISION_KINDS: readonly SocialDecisionKind[] = [
