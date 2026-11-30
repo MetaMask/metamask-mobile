@@ -134,6 +134,34 @@ describe('waitForMfaFlowSuccess', () => {
     waiter.stop();
   });
 
+  it('ignores the flow already running when waiting starts', async () => {
+    const pending = startMfaFlow(buildOptions('money.mpcSign'));
+    pending.catch(() => undefined);
+    await flush();
+    const waiter = waitForMfaFlowSuccess('money.mpcSign');
+
+    getActiveMfaFlow()?.dispatch({ type: 'cancel' });
+    await flush();
+    await startMfaFlow(verifiedOptions('money.mpcSign'));
+
+    await expect(waiter.promise).resolves.toBeUndefined();
+    waiter.stop();
+  });
+
+  it('does not resolve on the success of the flow already running', async () => {
+    const running = startMfaFlow(verifiedOptions('money.mpcSign'));
+    const waiter = waitForMfaFlowSuccess('money.mpcSign');
+
+    await running;
+    const outcome = await Promise.race([
+      waiter.promise.then(() => 'resolved'),
+      flush().then(() => 'pending'),
+    ]);
+
+    expect(outcome).toBe('pending');
+    waiter.stop();
+  });
+
   it('ignores flows for other operations', async () => {
     const waiter = waitForMfaFlowSuccess('money.mpcSign');
 
