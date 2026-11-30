@@ -461,6 +461,7 @@ export const loadFixture = async (
 
 export const createMockAPIServer = async (
   testSpecificMock?: TestSpecificMock,
+  liveHosts?: readonly string[],
 ): Promise<{
   mockServerInstance: MockServerE2E;
   mockServerPort: number;
@@ -468,6 +469,7 @@ export const createMockAPIServer = async (
   const mockServerInstance = new MockServerE2E({
     events: DEFAULT_MOCKS,
     testSpecificMock,
+    liveHosts,
   });
 
   const mockServerPort = await startResourceWithRetry(
@@ -526,6 +528,7 @@ export async function withFixtures(
       },
     ],
     testSpecificMock,
+    liveHosts,
     launchArgs,
     languageAndLocale: _languageAndLocale,
     permissions: _permissions = {},
@@ -609,7 +612,10 @@ export async function withFixtures(
     }
 
     // Step 4: Start mock server (testSpecificMock can reference everything above)
-    const mockServerResult = await createMockAPIServer(testSpecificMock);
+    const mockServerResult = await createMockAPIServer(
+      testSpecificMock,
+      liveHosts,
+    );
     mockServerInstance = mockServerResult.mockServerInstance;
     mockServerPort = mockServerResult.mockServerPort;
 
