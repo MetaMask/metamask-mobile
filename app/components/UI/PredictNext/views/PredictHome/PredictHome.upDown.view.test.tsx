@@ -7,6 +7,9 @@ import {
 } from '../../../../../../tests/component-view/fixtures/predictNext';
 import Engine from '../../../../../core/Engine';
 import { fireEvent, waitFor, within } from '@testing-library/react-native';
+// eslint-disable-next-line import-x/no-namespace -- spy on the named `useNetInfo` export
+import * as NetInfoModule from '@react-native-community/netinfo';
+import type NetInfoMock from '../../../../../__mocks__/@react-native-community/netinfo';
 import cryptoUpDownLiveFeed from '../../contracts/v1/fixtures/crypto-up-down-live-feed.json';
 import { KALSHI_CRYPTO_UP_DOWN_CATALOG } from '../../contracts/v1/fixtures/kalshiVenueCatalog';
 import { parsePredictFeed } from '../../contracts/v1/marketData';
@@ -62,12 +65,15 @@ const flags = (isUpDownOn: boolean) => ({
 const CRYPTO_FEED_ID = KALSHI_CRYPTO_UP_DOWN_CATALOG.feeds
   .crypto as PredictFeedId;
 
-const standardEvent: PredictEvent = {
+const makeStandardEvent = (index: number): PredictEvent => ({
   ...BTC_TEMPLATE,
-  id: 'crypto-standard-1' as PredictEntityId,
-  title: 'Will BTC hit 100k?',
+  id: `crypto-standard-${index}` as PredictEntityId,
+  title: `Will BTC hit ${100 + index}k?`,
   window: undefined,
-};
+});
+const standardEvent = makeStandardEvent(1);
+
+const netInfoMock = NetInfoModule.default as unknown as typeof NetInfoMock;
 
 /** The API's first Up/Down shape: a section that reads the live Feed itself.
  * Kept only to prove that Home drops such a section while the flag is off. */
@@ -133,6 +139,10 @@ describe('PredictHome Crypto section', () => {
     configurePredictNextCatalog(KALSHI_CRYPTO_UP_DOWN_CATALOG);
   });
 
+  afterEach(() => {
+    netInfoMock.__resetMockNetInfo();
+  });
+
   afterAll(() => {
     resetPredictNextCatalog();
   });
@@ -165,19 +175,72 @@ describe('PredictHome Crypto section', () => {
     );
   });
 
-  it('counts live cards toward the section limit: BTC and ETH leave no room for a standard Event', async () => {
+  it('shows BTC and ETH, then the standard Crypto Events with their own limit of two', async () => {
     configureFeeds({
       [LIVE_FEED_ID]: [makeWindowEvent('BTC'), makeWindowEvent('ETH')],
-      [CRYPTO_FEED_ID]: [standardEvent],
+      [CRYPTO_FEED_ID]: [1, 2, 3].map(makeStandardEvent),
     });
 
     const view = renderHome();
     const section = await cryptoSection(view);
+    await section.findByTestId(CardIds.root('kalshi', 'crypto-standard-2'));
     await section.findByTestId(CardIds.root('kalshi', 'KXETH15M-live'));
 
     expect(cardIdsIn(section)).toEqual([
       CardIds.root('kalshi', 'KXBTC15M-live'),
       CardIds.root('kalshi', 'KXETH15M-live'),
+      CardIds.root('kalshi', 'crypto-standard-1'),
+      CardIds.root('kalshi', 'crypto-standard-2'),
+    ]);
+  });
+
+  it('keeps two standard Events when the Crypto Feed lists both live windows first', async () => {
+    configureFeeds({
+      [LIVE_FEED_ID]: [makeWindowEvent('BTC'), makeWindowEvent('ETH')],
+      [CRYPTO_FEED_ID]: [
+        makeWindowEvent('BTC'),
+        makeWindowEvent('ETH'),
+        makeStandardEvent(1),
+        makeStandardEvent(2),
+      ],
+    });
+
+    const view = renderHome();
+    const section = await cryptoSection(view);
+    await section.findByTestId(CardIds.root('kalshi', 'crypto-standard-2'));
+    await section.findByTestId(CardIds.root('kalshi', 'KXETH15M-live'));
+
+    expect(cardIdsIn(section)).toEqual([
+      CardIds.root('kalshi', 'KXBTC15M-live'),
+      CardIds.root('kalshi', 'KXETH15M-live'),
+      CardIds.root('kalshi', 'crypto-standard-1'),
+      CardIds.root('kalshi', 'crypto-standard-2'),
+    ]);
+    // The Crypto read asks for the windows it drops on top of its own two.
+    expect(feedReads(CRYPTO_FEED_ID).map(([, , , params]) => params)).toEqual([
+      { limit: 4 },
+    ]);
+  });
+
+  it('shows one live card and one standard Event on a constrained device', async () => {
+    netInfoMock.__setMockNetInfo({
+      type: 'cellular',
+      isInternetReachable: true,
+      details: { cellularGeneration: '3g' },
+    });
+    configureFeeds({
+      [LIVE_FEED_ID]: [makeWindowEvent('BTC'), makeWindowEvent('ETH')],
+      [CRYPTO_FEED_ID]: [1, 2].map(makeStandardEvent),
+    });
+
+    const view = renderHome();
+    const section = await cryptoSection(view);
+    await section.findByTestId(CardIds.root('kalshi', 'crypto-standard-1'));
+    await section.findByTestId(CardIds.root('kalshi', 'KXBTC15M-live'));
+
+    expect(cardIdsIn(section)).toEqual([
+      CardIds.root('kalshi', 'KXBTC15M-live'),
+      CardIds.root('kalshi', 'crypto-standard-1'),
     ]);
   });
 
@@ -241,6 +304,10 @@ describe('PredictHome Crypto section', () => {
       expect(view.queryByTestId(CardIds.up('KXBTC15M-live'))).toBeNull();
       expect(view.queryByTestId(CardIds.status('KXBTC15M-live'))).toBeNull();
       expect(feedReads(LIVE_FEED_ID)).toEqual([]);
+      // No live cards to drop: the Crypto read keeps the preview size.
+      expect(feedReads(CRYPTO_FEED_ID).map(([, , , params]) => params)).toEqual(
+        [{ limit: 2 }],
+      );
     });
 
     it('drops a section that reads the live Feed itself: no read, no title, no card', async () => {

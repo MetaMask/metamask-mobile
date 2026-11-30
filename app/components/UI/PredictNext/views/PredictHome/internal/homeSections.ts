@@ -2,6 +2,7 @@ import { strings } from '../../../../../../../locales/i18n';
 import {
   PREDICT_SURFACE_FEED_KEYS,
   getVenueFeedId,
+  getVenueLiveCompanionFeedId,
   type PredictVenueCapabilities,
 } from '../../../capabilities';
 import { getHomeSectionFeedKeys } from '../../../contracts/v1/venueCatalog';
@@ -41,8 +42,9 @@ const READ_SIZES: Record<
   'feed-preview': { standard: 2, constrained: 1 },
 };
 
-/** The most cards a preview section shows, live Up/Down cards included: as
- * many as it reads Events, so a constrained device shows fewer. */
+/** The most Events a preview section shows, and separately the most live
+ * Up/Down cards above them: as many as it reads Events, so a constrained
+ * device shows fewer. */
 export const getFeedPreviewCardLimit = (isConstrained: boolean): number =>
   READ_SIZES['feed-preview'][isConstrained ? 'constrained' : 'standard'];
 
@@ -94,11 +96,17 @@ export interface HomeFeedReadPlan {
  * sections first read it, asking for the most Events any section reading it
  * needs. One read serves every section on the same Feed, so a games row on a
  * Trending source shares Trending's read.
+ *
+ * With `isLiveEnabled`, a preview whose Feed has a live Up/Down companion
+ * (the Crypto preview) reads as many Events again: the Feed can list the
+ * windows the live cards show, and the preview drops those, so the extra
+ * Events keep its own list full.
  */
 export const planHomeFeedReads = (
   sections: readonly PredictHomeSection[],
   capabilities: PredictVenueCapabilities,
   isConstrained: boolean,
+  isLiveEnabled = false,
 ): HomeFeedReadPlan[] => {
   const plan: HomeFeedReadPlan[] = [];
   for (const section of sections) {
@@ -106,7 +114,12 @@ export const planHomeFeedReads = (
       continue;
     }
     const sizes = READ_SIZES[section.kind];
-    const limit = isConstrained ? sizes.constrained : sizes.standard;
+    const baseLimit = isConstrained ? sizes.constrained : sizes.standard;
+    const hasLiveCards =
+      isLiveEnabled &&
+      section.kind === 'feed-preview' &&
+      getVenueLiveCompanionFeedId(capabilities, section.feed) !== undefined;
+    const limit = hasLiveCards ? baseLimit * 2 : baseLimit;
     for (const feedKey of getHomeSectionFeedKeys(section)) {
       const planned = plan.find((read) => read.feedKey === feedKey);
       if (planned) {

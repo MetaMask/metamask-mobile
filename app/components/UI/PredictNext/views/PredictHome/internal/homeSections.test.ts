@@ -488,6 +488,50 @@ describe('planHomeFeedReads', () => {
     ]);
   });
 
+  describe('a preview with a live Up/Down companion', () => {
+    const cryptoCapabilities = {
+      status: 'ready',
+      descriptor: {
+        feeds: { crypto: 'crypto-feed', 'crypto-up-down-live': 'live-feed' },
+      },
+    } as unknown as PredictVenueCapabilities;
+    const cryptoPreview: PredictHomeSection[] = [
+      {
+        kind: 'feed-preview',
+        id: 'crypto',
+        title: 'Crypto',
+        feed: 'crypto',
+        screen: 'crypto',
+      },
+    ];
+
+    it('reads as many Events again while live cards can show, so dropped windows leave its list full', () => {
+      expect(
+        planHomeFeedReads(cryptoPreview, cryptoCapabilities, false, true),
+      ).toEqual([{ feedKey: 'crypto', feedId: 'crypto-feed', limit: 4 }]);
+      expect(
+        planHomeFeedReads(cryptoPreview, cryptoCapabilities, true, true),
+      ).toEqual([{ feedKey: 'crypto', feedId: 'crypto-feed', limit: 2 }]);
+    });
+
+    it('keeps the preview size with live cards off or no live Feed', () => {
+      expect(
+        planHomeFeedReads(cryptoPreview, cryptoCapabilities, false, false),
+      ).toEqual([{ feedKey: 'crypto', feedId: 'crypto-feed', limit: 2 }]);
+      expect(
+        planHomeFeedReads(
+          cryptoPreview,
+          {
+            status: 'ready',
+            descriptor: { feeds: { crypto: 'crypto-feed' } },
+          } as unknown as PredictVenueCapabilities,
+          false,
+          true,
+        ),
+      ).toEqual([{ feedKey: 'crypto', feedId: 'crypto-feed', limit: 2 }]);
+    });
+  });
+
   it('reads nothing for Categories or while capabilities are not ready', () => {
     expect(
       planHomeFeedReads([{ kind: 'categories' }], capabilities, false),
