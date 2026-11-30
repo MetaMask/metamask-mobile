@@ -74,6 +74,15 @@ describe('PredictDepositInfo', () => {
     );
   });
 
+  it('passes hasMax to CustomAmountInfo', () => {
+    render(<PredictDepositInfo />);
+
+    expect(mockCustomAmountInfo).toHaveBeenCalledWith(
+      expect.objectContaining({ hasMax: true }),
+      undefined,
+    );
+  });
+
   it('calls useDefaultPaySelectedSection', () => {
     render(<PredictDepositInfo />);
 

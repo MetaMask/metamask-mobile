@@ -30,5 +30,5 @@ export function PredictDepositInfo() {
     tokenAddress: POLYGON_PUSD.address,
   });
 
-  return <CustomAmountInfo currency={PREDICT_CURRENCY} />;
+  return <CustomAmountInfo currency={PREDICT_CURRENCY} hasMax />;
 }
