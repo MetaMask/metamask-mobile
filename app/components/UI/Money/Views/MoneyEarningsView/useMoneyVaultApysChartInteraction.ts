@@ -16,9 +16,6 @@ interface UseMoneyVaultApysChartInteractionOptions {
 export interface UseMoneyVaultApysChartInteractionResult {
   activeIndex: number | null;
   panHandlers: ReturnType<typeof PanResponder.create>['panHandlers'];
-  resetSelection: () => void;
-  selectNext: () => void;
-  selectPrevious: () => void;
 }
 
 const getLocationX = (
@@ -112,28 +109,6 @@ const useMoneyVaultApysChartInteraction = ({
     [selectPointAtX],
   );
 
-  const resetSelection = useCallback((): void => {
-    finishInteraction();
-  }, [finishInteraction]);
-
-  const selectNext = useCallback((): void => {
-    if (points.length === 0) {
-      return;
-    }
-
-    const currentIndex = activeIndexRef.current ?? points.length - 1;
-    updateActiveIndex(Math.min(currentIndex + 1, points.length - 1));
-  }, [points.length, updateActiveIndex]);
-
-  const selectPrevious = useCallback((): void => {
-    if (points.length === 0) {
-      return;
-    }
-
-    const currentIndex = activeIndexRef.current ?? points.length - 1;
-    updateActiveIndex(Math.max(currentIndex - 1, 0));
-  }, [points.length, updateActiveIndex]);
-
   const panResponder = useMemo(
     () =>
       PanResponder.create({
@@ -166,9 +141,6 @@ const useMoneyVaultApysChartInteraction = ({
   return {
     activeIndex,
     panHandlers: panResponder.panHandlers,
-    resetSelection,
-    selectNext,
-    selectPrevious,
   };
 };
 

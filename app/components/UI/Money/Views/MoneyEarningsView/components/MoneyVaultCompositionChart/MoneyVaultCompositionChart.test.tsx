@@ -1,9 +1,5 @@
 import React from 'react';
-import {
-  AccessibilityInfo,
-  PanResponder,
-  type PanResponderGestureState,
-} from 'react-native';
+import { PanResponder, type PanResponderGestureState } from 'react-native';
 import { act } from '@testing-library/react-native';
 import { cancelAnimation, withTiming } from 'react-native-reanimated';
 import { strings } from '../../../../../../../../locales/i18n';
@@ -485,10 +481,6 @@ describe('MoneyVaultCompositionChart', () => {
     );
 
     expect(
-      getByTestId(MoneyVaultCompositionChartTestIds.CHART).props
-        .accessibilityRole,
-    ).toBe('adjustable');
-    expect(
       getByTestId(MoneyVaultCompositionChartTestIds.CENTER_LABEL),
     ).toHaveTextContent('Cash reserve · mUSD');
   });
@@ -741,57 +733,6 @@ describe('MoneyVaultCompositionChart', () => {
     ).toHaveTextContent('Aave v3 · mUSD');
   });
 
-  it('changes selection through accessibility increment and decrement actions', () => {
-    const { getByTestId } = renderWithProvider(
-      <MoneyVaultCompositionChart components={createInteractionComponents()} />,
-    );
-    const chart = getByTestId(MoneyVaultCompositionChartTestIds.CHART);
-
-    expect(chart.props.accessibilityActions).toEqual(
-      expect.arrayContaining([{ name: 'increment' }, { name: 'decrement' }]),
-    );
-
-    act(() => {
-      chart.props.onAccessibilityAction({
-        nativeEvent: { actionName: 'increment' },
-      });
-    });
-    expect(
-      getByTestId(MoneyVaultCompositionChartTestIds.CENTER_LABEL),
-    ).toHaveTextContent('Cash reserve · USDC');
-
-    act(() => {
-      chart.props.onAccessibilityAction({
-        nativeEvent: { actionName: 'decrement' },
-      });
-    });
-    expect(
-      getByTestId(MoneyVaultCompositionChartTestIds.CENTER_LABEL),
-    ).toHaveTextContent('Cash reserve · mUSD');
-  });
-
-  it('announces changed selection through accessibility', () => {
-    const announceForAccessibility = jest
-      .spyOn(AccessibilityInfo, 'announceForAccessibility')
-      .mockImplementation(() => undefined);
-    const { getByTestId } = renderWithProvider(
-      <MoneyVaultCompositionChart components={createInteractionComponents()} />,
-    );
-    const chart = getByTestId(MoneyVaultCompositionChartTestIds.CHART);
-
-    announceForAccessibility.mockClear();
-
-    act(() => {
-      chart.props.onAccessibilityAction({
-        nativeEvent: { actionName: 'increment' },
-      });
-    });
-
-    expect(announceForAccessibility).toHaveBeenLastCalledWith(
-      'direct_idle_usdc, 30%',
-    );
-  });
-
   it('exposes the active allocation without separately exposing center text', () => {
     const { getByTestId } = renderWithProvider(
       <MoneyVaultCompositionChart components={createInteractionComponents()} />,
@@ -799,12 +740,6 @@ describe('MoneyVaultCompositionChart', () => {
     const chart = getByTestId(MoneyVaultCompositionChartTestIds.CHART);
 
     expect(chart.props.accessibilityLabel).toBe('direct_idle_musd, 50%');
-    expect(chart.props.accessibilityValue).toEqual({
-      min: 0,
-      max: 2,
-      now: 0,
-      text: 'direct_idle_musd, 50%',
-    });
     expect(
       getByTestId(MoneyVaultCompositionChartTestIds.CENTER_PERCENTAGE).props
         .accessible,

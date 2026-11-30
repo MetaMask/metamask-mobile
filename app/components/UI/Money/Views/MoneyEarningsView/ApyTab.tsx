@@ -1,5 +1,5 @@
 import React, { useCallback, useMemo, useRef, useState } from 'react';
-import { AccessibilityInfo, ScrollView } from 'react-native';
+import { ScrollView } from 'react-native';
 import {
   Box,
   Button,
@@ -234,9 +234,6 @@ const ApyTab = ({
       (error: unknown) => {
         const retryError =
           error instanceof Error ? error : new Error(String(error));
-        AccessibilityInfo.announceForAccessibility(
-          strings('money.earnings.apy_error'),
-        );
         Logger.error(
           retryError,
           '[ApyTab] Failed to refetch historical vault APYs',

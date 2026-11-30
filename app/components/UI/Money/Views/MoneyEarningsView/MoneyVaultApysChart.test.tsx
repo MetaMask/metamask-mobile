@@ -1,5 +1,4 @@
 import React from 'react';
-import { AccessibilityInfo } from 'react-native';
 import { act, fireEvent } from '@testing-library/react-native';
 import { withTiming } from 'react-native-reanimated';
 import renderWithProvider from '../../../../../util/test/renderWithProvider';
@@ -162,57 +161,5 @@ describe('MoneyVaultApysChart', () => {
     expect(
       queryByTestId(MoneyEarningsViewTestIds.APY_CHART_SELECTOR_LINE),
     ).not.toBeOnTheScreen();
-  });
-
-  it('exposes adjustable accessibility actions and announces selected points', () => {
-    const announceForAccessibility = jest
-      .spyOn(AccessibilityInfo, 'announceForAccessibility')
-      .mockImplementation(() => undefined);
-    const { getByTestId } = renderWithProvider(
-      <MoneyVaultApysChart model={createModel()} />,
-    );
-    const chart = getByTestId(MoneyEarningsViewTestIds.APY_CHART);
-
-    expect(chart.props.accessibilityRole).toBe('adjustable');
-    expect(chart.props.accessibilityActions).toEqual(
-      expect.arrayContaining([
-        {
-          name: 'increment',
-          label: strings('money.earnings.apy_accessibility_increment'),
-        },
-        {
-          name: 'decrement',
-          label: strings('money.earnings.apy_accessibility_decrement'),
-        },
-        {
-          name: 'activate',
-          label: strings('money.earnings.apy_accessibility_reset'),
-        },
-      ]),
-    );
-
-    act(() => {
-      chart.props.onAccessibilityAction({
-        nativeEvent: { actionName: 'decrement' },
-      });
-    });
-
-    expect(chart.props.accessibilityLabel).toContain('6% APY');
-    expect(announceForAccessibility).toHaveBeenLastCalledWith(
-      chart.props.accessibilityLabel,
-    );
-
-    act(() => {
-      chart.props.onAccessibilityAction({
-        nativeEvent: { actionName: 'activate' },
-      });
-    });
-
-    expect(chart.props.accessibilityLabel).toContain('7.2% APY');
-    expect(announceForAccessibility).toHaveBeenLastCalledWith(
-      strings('money.earnings.apy_current_accessibility', {
-        percentage: 7.2,
-      }),
-    );
   });
 });

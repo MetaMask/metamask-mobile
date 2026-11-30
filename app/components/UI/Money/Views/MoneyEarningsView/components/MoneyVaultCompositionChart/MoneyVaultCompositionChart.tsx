@@ -1,5 +1,4 @@
 import React, { useEffect, useId, useMemo, useRef } from 'react';
-import { AccessibilityInfo } from 'react-native';
 import { ClipPath, Defs, G, Path, Svg } from 'react-native-svg';
 import Animated, {
   cancelAnimation,
@@ -92,7 +91,7 @@ const MoneyVaultCompositionChart = ({
   const readyWedges = model.status === 'ready' ? model.wedges : [];
   const defaultActiveKey: ComponentKey | null =
     model.status === 'ready' ? model.defaultActiveKey : null;
-  const { activeKey, isInteracting, panHandlers, selectNext, selectPrevious } =
+  const { activeKey, isInteracting, panHandlers } =
     useMoneyVaultCompositionChartInteraction({
       wedges: readyWedges,
       defaultActiveKey,
@@ -103,7 +102,6 @@ const MoneyVaultCompositionChart = ({
       ? (model.wedges.find(({ componentKey }) => componentKey === activeKey) ??
         model.wedges[0])
       : undefined;
-  const previousActiveKey = useRef<ComponentKey | null>(null);
   const hasAnimationStarted = useRef(false);
   const animationProgress = useSharedValue(0);
   const centerLabelAnimationStyle = useAnimatedStyle(() => ({
@@ -122,22 +120,6 @@ const MoneyVaultCompositionChart = ({
         percentage: centerPercentage,
       })
     : null;
-
-  useEffect(() => {
-    if (!activeWedge || !accessibilityText) {
-      previousActiveKey.current = null;
-      return;
-    }
-
-    if (
-      previousActiveKey.current !== null &&
-      previousActiveKey.current !== activeWedge.componentKey
-    ) {
-      AccessibilityInfo.announceForAccessibility(accessibilityText);
-    }
-
-    previousActiveKey.current = activeWedge.componentKey;
-  }, [accessibilityText, activeWedge]);
 
   useEffect(() => {
     if (
@@ -213,31 +195,12 @@ const MoneyVaultCompositionChart = ({
     throw new Error('Ready vault composition chart has no active wedge');
   }
 
-  const activeWedgeIndex = model.wedges.findIndex(
-    ({ componentKey }) => componentKey === activeWedge.componentKey,
-  );
-
   return (
     <Box
       {...panHandlers}
       testID={MoneyVaultCompositionChartTestIds.CHART}
       accessible
-      accessibilityRole="adjustable"
       accessibilityLabel={accessibilityText ?? undefined}
-      accessibilityValue={{
-        min: 0,
-        max: model.wedges.length - 1,
-        now: activeWedgeIndex,
-        text: accessibilityText ?? undefined,
-      }}
-      accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
-      onAccessibilityAction={(event) => {
-        if (event.nativeEvent.actionName === 'increment') {
-          selectNext();
-        } else if (event.nativeEvent.actionName === 'decrement') {
-          selectPrevious();
-        }
-      }}
       className="items-center justify-center"
       style={{
         width: CHART_VIEWBOX_SIZE,

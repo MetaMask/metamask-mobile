@@ -127,29 +127,4 @@ describe('useMoneyVaultApysChartInteraction', () => {
     expect(result.current.activeIndex).toBeNull();
     expect(setScrollEnabled).toHaveBeenLastCalledWith(true);
   });
-
-  it('moves accessibility selection within chart bounds', () => {
-    const { result } = renderHook(() =>
-      useMoneyVaultApysChartInteraction({
-        points,
-        plotWidth: 100,
-      }),
-    );
-
-    act(() => {
-      result.current.selectPrevious();
-    });
-    expect(result.current.activeIndex).toBe(1);
-
-    act(() => {
-      result.current.selectNext();
-      result.current.selectNext();
-    });
-    expect(result.current.activeIndex).toBe(2);
-
-    act(() => {
-      result.current.resetSelection();
-    });
-    expect(result.current.activeIndex).toBeNull();
-  });
 });

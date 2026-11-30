@@ -6,7 +6,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { AccessibilityInfo, type LayoutChangeEvent } from 'react-native';
+import type { LayoutChangeEvent } from 'react-native';
 import {
   ClipPath,
   Circle,
@@ -125,13 +125,7 @@ const MoneyVaultApysChart = ({
   const [plotWidth, setPlotWidth] = useState(0);
   const chartWidth = plotWidth || DEFAULT_PLOT_WIDTH;
   const effectivePlotWidth = Math.max(chartWidth - APY_CHART_RIGHT_PADDING, 0);
-  const {
-    activeIndex,
-    panHandlers,
-    resetSelection,
-    selectNext,
-    selectPrevious,
-  } = useMoneyVaultApysChartInteraction({
+  const { activeIndex, panHandlers } = useMoneyVaultApysChartInteraction({
     points: model.points,
     plotWidth: effectivePlotWidth,
     onActiveIndexChange,
@@ -232,12 +226,6 @@ const MoneyVaultApysChart = ({
   );
 
   useEffect(() => {
-    if (activeIndex !== null && selectedPoint) {
-      AccessibilityInfo.announceForAccessibility(accessibilityLabel);
-    }
-  }, [accessibilityLabel, activeIndex, selectedPoint]);
-
-  useEffect(() => {
     cancelAnimation(markerPulse);
     markerPulse.value = 0;
 
@@ -261,61 +249,11 @@ const MoneyVaultApysChart = ({
     setPlotWidth(event.nativeEvent.layout.width);
   }, []);
 
-  const handleAccessibilityAction = useCallback(
-    (event: {
-      nativeEvent: {
-        actionName: string;
-      };
-    }): void => {
-      switch (event.nativeEvent.actionName) {
-        case 'increment':
-          selectNext();
-          break;
-        case 'decrement':
-          selectPrevious();
-          break;
-        case 'activate':
-          resetSelection();
-          AccessibilityInfo.announceForAccessibility(
-            model.currentApyPercent === undefined
-              ? strings('money.earnings.apy_accessibility_reset')
-              : strings('money.earnings.apy_current_accessibility', {
-                  percentage: model.currentApyPercent,
-                }),
-          );
-          break;
-      }
-    },
-    [model.currentApyPercent, resetSelection, selectNext, selectPrevious],
-  );
-
   return (
     <Box
       testID={MoneyEarningsViewTestIds.APY_CHART}
       accessible
-      accessibilityRole="adjustable"
       accessibilityLabel={accessibilityLabel}
-      accessibilityValue={{
-        min: 0,
-        max: Math.max(model.points.length - 1, 0),
-        now: Math.max(activeIndex ?? model.points.length - 1, 0),
-        text: accessibilityLabel,
-      }}
-      accessibilityActions={[
-        {
-          name: 'increment',
-          label: strings('money.earnings.apy_accessibility_increment'),
-        },
-        {
-          name: 'decrement',
-          label: strings('money.earnings.apy_accessibility_decrement'),
-        },
-        {
-          name: 'activate',
-          label: strings('money.earnings.apy_accessibility_reset'),
-        },
-      ]}
-      onAccessibilityAction={handleAccessibilityAction}
       style={{ height: APY_CHART_CONTAINER_HEIGHT }}
     >
       <Box
