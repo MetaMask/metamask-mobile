@@ -4,6 +4,19 @@ import NavigationService from '../../../../NavigationService';
 import { handleSocialPostDecisionUrl } from '../handleSocialPostDecisionUrl';
 import { navigateToSocialV1Profile } from '../../../../../components/Views/SocialLeaderboard/navigation/navigateToSocialV1Profile';
 import { trackSocialNotificationClick } from '../socialNotificationDeeplink';
+import { selectSocialPostAppealEnabled } from '../../../../../selectors/featureFlagController/socialPostAppeal';
+
+jest.mock(
+  '../../../../../selectors/featureFlagController/socialPostAppeal',
+  () => ({
+    selectSocialPostAppealEnabled: jest.fn(),
+  }),
+);
+
+jest.mock('../../../../redux', () => ({
+  __esModule: true,
+  default: { store: { getState: jest.fn(() => ({})) } },
+}));
 
 jest.mock(
   '../../../../../components/Views/SocialLeaderboard/navigation/navigateToSocialV1Profile',
@@ -28,9 +41,37 @@ jest.mock('../socialNotificationDeeplink', () => ({
 describe('handleSocialPostDecisionUrl', () => {
   const mockNavigate = NavigationService.navigation.navigate as jest.Mock;
   const mockNavigateToProfile = jest.mocked(navigateToSocialV1Profile);
+  const mockSelectAppealEnabled = jest.mocked(selectSocialPostAppealEnabled);
 
   beforeEach(() => {
     jest.clearAllMocks();
+    mockSelectAppealEnabled.mockReturnValue(true);
+  });
+
+  it('falls back to the profile while the appeal flag is off', () => {
+    mockSelectAppealEnabled.mockReturnValue(false);
+
+    handleSocialPostDecisionUrl({
+      actionPath: '/social/post/decision?handle=alphawhale&text=hi&reason=spam',
+    });
+
+    expect(mockNavigateToProfile).toHaveBeenCalledWith(
+      NavigationService.navigation,
+    );
+    expect(mockNavigate).not.toHaveBeenCalled();
+  });
+
+  it('still attributes the notification click while the appeal flag is off', () => {
+    mockSelectAppealEnabled.mockReturnValue(false);
+
+    handleSocialPostDecisionUrl({
+      actionPath:
+        '/social/post/decision?handle=alphawhale&text=hi&reason=spam&notification_subtype=post_removed',
+    });
+
+    expect(trackSocialNotificationClick).toHaveBeenCalledWith(
+      expect.objectContaining({ notificationSubtype: 'post_removed' }),
+    );
   });
 
   it('opens the decision screen with everything the link describes', () => {

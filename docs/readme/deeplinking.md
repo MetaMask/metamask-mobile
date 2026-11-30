@@ -1127,6 +1127,8 @@ The `deposit` / `metamask://deposit` deeplink is **deprecated** and no longer op
 
 `/social/post/decision` opens the screen that explains a moderation decision. The link carries everything the screen shows, because no backend contract exists yet. The link is not authenticated, so every value is capped and rendered as plain text.
 
+The screens sit behind the `aiSocialPostAppealEnabled` remote feature flag (version-gated). While it is off, the decision and appeal screens are not registered and every `/social/post/decision` link opens the viewer's profile.
+
 | Param                     | Notes                                                                                                                                                                              |
 | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `kind`                    | `post-removed` (default), `profile-hidden`, `report-post-removed`, `report-post-left-up`, `report-profile-hidden` or `report-profile-left-up`. Only the first two offer an Appeal. |

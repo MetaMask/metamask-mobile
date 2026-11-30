@@ -238,6 +238,7 @@ import {
   TraderPreviewSheet,
 } from '../../Views/SocialLeaderboard';
 import { selectSocialLeaderboardEnabled } from '../../../selectors/featureFlagController/socialLeaderboard';
+import { selectSocialPostAppealEnabled } from '../../../selectors/featureFlagController/socialPostAppeal';
 import PerpsPositionTransactionView from '../../UI/Perps/Views/PerpsTransactionsView/PerpsPositionTransactionView';
 import PerpsOrderTransactionView from '../../UI/Perps/Views/PerpsTransactionsView/PerpsOrderTransactionView';
 import PerpsFundingTransactionView from '../../UI/Perps/Views/PerpsTransactionsView/PerpsFundingTransactionView';
@@ -1140,6 +1141,7 @@ const MainNavigator = () => {
     selectSocialLeaderboardEnabled,
   );
   const isSocialV1Enabled = useSelector(selectHasSocialV1Access);
+  const isSocialPostAppealEnabled = useSelector(selectSocialPostAppealEnabled);
   const isSocialExperienceEnabled =
     isSocialV1Enabled || isSocialLeaderboardEnabled;
   return (
@@ -1611,14 +1613,18 @@ const MainNavigator = () => {
             name={Routes.SOCIAL.POST_COMPOSER}
             component={SocialPostComposerView}
           />
-          <NativeStack.Screen
-            name={Routes.SOCIAL.POST_DECISION}
-            component={SocialPostDecisionView}
-          />
-          <NativeStack.Screen
-            name={Routes.SOCIAL.POST_APPEAL}
-            component={SocialPostAppealView}
-          />
+          {isSocialPostAppealEnabled && (
+            <NativeStack.Screen
+              name={Routes.SOCIAL.POST_DECISION}
+              component={SocialPostDecisionView}
+            />
+          )}
+          {isSocialPostAppealEnabled && (
+            <NativeStack.Screen
+              name={Routes.SOCIAL.POST_APPEAL}
+              component={SocialPostAppealView}
+            />
+          )}
           <NativeStack.Screen
             name={Routes.SOCIAL.MY_PROFILE}
             component={MyProfileView}
