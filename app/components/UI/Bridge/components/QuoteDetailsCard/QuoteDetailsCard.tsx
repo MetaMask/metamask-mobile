@@ -305,7 +305,7 @@ const QuoteDetailsCard: React.FC<QuoteDetailsCardProps> = ({
                       flexDirection={BoxFlexDirection.Row}
                       alignItems={BoxAlignItems.Center}
                       gap={1}
-                      twClassName="rounded-md bg-muted px-1.5"
+                      className="rounded-md bg-muted px-1.5"
                     >
                       <AvatarToken
                         name={networkFeeAsset.symbol}
