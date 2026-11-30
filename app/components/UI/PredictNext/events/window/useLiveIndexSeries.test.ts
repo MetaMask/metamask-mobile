@@ -14,6 +14,7 @@ import Logger from '../../../../../util/Logger';
 import {
   LIVE_INDEX_FLUSH_INTERVAL_MS,
   LIVE_INDEX_MAX_ERRORS,
+  LIVE_INDEX_OPEN_GRACE_MS,
   useLiveIndexSeries,
 } from './useLiveIndexSeries';
 
@@ -360,7 +361,41 @@ describe('useLiveIndexSeries', () => {
 
       expect(result.current.status).toBe('final');
       expect(result.current.errorCount).toBe(0);
-      expect(calls(UNWATCH)).toHaveLength(0);
+      expect(calls(WATCH)).toHaveLength(1);
+    });
+
+    it('releases its watch on the final tick, once', () => {
+      const { result, unmount } = setup();
+
+      act(() =>
+        publish(
+          TICK_EVENT,
+          tick(900, {
+            settlementAverage: { value: '1', samples: 60, final: true },
+          }),
+        ),
+      );
+      act(() => publish(FAILED_EVENT, failure('no_live_data')));
+      unmount();
+
+      expect(result.current.status).toBe('final');
+      expect(calls(UNWATCH)).toEqual([[UNWATCH, venueId, [eventId]]]);
+    });
+
+    it('releases at once a watch whose replay is already final', () => {
+      mockCall.mockImplementation((name: string) => {
+        if (name === WATCH) {
+          publish(SNAPSHOT_EVENT, {
+            ...snapshot(900, [0]),
+            settlementAverage: { value: '1', samples: 60, final: true },
+          });
+        }
+      });
+
+      const { result } = setup();
+
+      expect(result.current.status).toBe('final');
+      expect(calls(UNWATCH)).toHaveLength(1);
     });
 
     it('does not mark a final window stale after silence', () => {
@@ -659,6 +694,45 @@ describe('useLiveIndexSeries', () => {
 
       expect(result.current.errorCount).toBe(0);
       expect(result.current.status).toBe('live');
+    });
+
+    it('does not reset the error count for one tick after a long silence', () => {
+      const { result } = setup({ backoffMaxMs: 30_000 });
+      act(() => publish(FAILED_EVENT, failure()));
+      advance(1000);
+      act(() => publish(SNAPSHOT_EVENT, snapshot(1, [0])));
+
+      advance(29_000);
+      act(() => publish(TICK_EVENT, tick(31)));
+      advance(LIVE_INDEX_FLUSH_INTERVAL_MS);
+
+      expect(result.current.errorCount).toBe(1);
+    });
+
+    it('does not reset the error count when the backoff wait passes the cap', () => {
+      const { result } = setup({ backoffBaseMs: 1000, backoffMaxMs: 1500 });
+      act(() => publish(FAILED_EVENT, failure()));
+      advance(1500);
+      act(() => publish(TICK_EVENT, tick(1)));
+      advance(LIVE_INDEX_FLUSH_INTERVAL_MS);
+
+      expect(result.current.errorCount).toBe(1);
+    });
+
+    it('ignores frames after a stop', () => {
+      const { result } = setup({ maxErrors: 1 });
+      act(() => publish(FAILED_EVENT, failure()));
+      expect(result.current.status).toBe('stopped');
+
+      act(() => {
+        publish(SNAPSHOT_EVENT, snapshot(3, [0]));
+        publish(TICK_EVENT, tick(4));
+      });
+      advance(LIVE_INDEX_FLUSH_INTERVAL_MS);
+
+      expect(result.current.status).toBe('stopped');
+      expect(result.current.latest).toBeUndefined();
+      expect(calls(WATCH)).toHaveLength(1);
     });
 
     it('watches again at once when frames flow during the backoff', () => {
@@ -1031,9 +1105,51 @@ describe('useLiveIndexSeries', () => {
       act(() => publish(FAILED_EVENT, failure('no_live_data')));
       advance(LIVE_INDEX_FLUSH_INTERVAL_MS);
       expect(result.current.errorCount).toBe(0);
-      advance(1000);
+      expect(result.current.status).toBe('idle');
+      expect(calls(UNWATCH)).toHaveLength(1);
 
+      // It waits for the open time instead of retrying.
+      advance(60_000);
+      expect(calls(WATCH)).toHaveLength(1);
+
+      advance(OPEN_IN_MS);
       expect(calls(WATCH)).toHaveLength(2);
+    });
+
+    it('ignores another surface error while it waits for the open time', () => {
+      const { result } = setup({ opensAt: START + OPEN_IN_MS });
+
+      act(() => publish(FAILED_EVENT, failure('no_live_data')));
+      advance(60_000);
+
+      expect(result.current.status).toBe('idle');
+      expect(calls(WATCH)).toHaveLength(0);
+    });
+
+    it('does not count no_live_data just after the open time', () => {
+      const { result } = setup({ opensAt: START - 1000 });
+
+      act(() => publish(FAILED_EVENT, failure('no_live_data')));
+      advance(LIVE_INDEX_FLUSH_INTERVAL_MS);
+      expect(result.current.errorCount).toBe(0);
+
+      advance(LIVE_INDEX_OPEN_GRACE_MS);
+      act(() => publish(FAILED_EVENT, failure('no_live_data')));
+      advance(LIVE_INDEX_FLUSH_INTERVAL_MS);
+      expect(result.current.errorCount).toBe(1);
+    });
+
+    it('reports idle on its first render before the open time', () => {
+      const statuses: string[] = [];
+      renderHook(() => {
+        const series = useLiveIndexSeries(venueId, eventId, {
+          opensAt: START + OPEN_IN_MS,
+        });
+        statuses.push(series.status);
+        return series;
+      });
+
+      expect(statuses[0]).toBe('idle');
     });
 
     it('stops its open timer on unmount', () => {

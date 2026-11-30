@@ -40,6 +40,11 @@ const LIVE_INDEX_STALE_ERROR_CODE = 'upstream_stale';
 const LIVE_INDEX_NO_DATA_ERROR_CODE = 'no_live_data';
 /** The server's release reason for a window that is over. */
 const LIVE_INDEX_WINDOW_CLOSED_REASON = 'window_closed';
+/**
+ * Time after `opensAt` in which `no_live_data` does not count toward
+ * `maxErrors`, for a phone clock that runs ahead of the server.
+ */
+export const LIVE_INDEX_OPEN_GRACE_MS = 10_000;
 /** Longest delay `setTimeout` takes. A later open time is checked again. */
 const MAX_TIMER_DELAY_MS = 2 ** 31 - 1;
 /**
@@ -168,7 +173,11 @@ export const useLiveIndexSeries = (
     series: LiveIndexSeries;
     /** True while the hook waits for `opensAt`. */
     waiting?: boolean;
-  }>({ key: seriesKey, series: IDLE_SERIES });
+  }>(() => ({
+    key: seriesKey,
+    series: IDLE_SERIES,
+    waiting: opensAtMs !== undefined && Date.now() < opensAtMs,
+  }));
 
   useEffect(() => {
     if (!isActive || eventId === undefined) {
@@ -181,7 +190,8 @@ export const useLiveIndexSeries = (
     let latest: PredictIndexLive | undefined;
     let status: LiveIndexSeriesStatus = 'loading';
     let errorCount = 0;
-    let lastErrorAt = Number.NEGATIVE_INFINITY;
+    /** When live ticks started to flow with no error, stale mark or release. */
+    let flowingSince: number | undefined;
     let watching = false;
     let disposed = false;
     let dirty = false;
@@ -247,26 +257,9 @@ export const useLiveIndexSeries = (
       scheduleFlush();
     };
 
-    /** @returns Whether the hook now holds the watch. */
-    const watch = (): boolean => {
-      if (watching) {
-        return true;
-      }
-      if (disposed || status === 'stopped') {
-        return false;
-      }
-      try {
-        watchIndex(venueId, eventId);
-        watching = true;
-        return true;
-      } catch (error) {
-        stopOnCallFailure('watchIndex', error);
-        return false;
-      }
-    };
-
     /** @returns Whether the release succeeded (or nothing was held). */
     const unwatch = (): boolean => {
+      flowingSince = undefined;
       if (!watching) {
         return true;
       }
@@ -280,10 +273,33 @@ export const useLiveIndexSeries = (
       }
     };
 
+    /** @returns Whether the hook now holds the watch. */
+    const watch = (): boolean => {
+      if (watching) {
+        return true;
+      }
+      if (disposed || status === 'stopped') {
+        return false;
+      }
+      try {
+        watchIndex(venueId, eventId);
+        watching = true;
+      } catch (error) {
+        stopOnCallFailure('watchIndex', error);
+        return false;
+      }
+      // The service replayed a final frame during the call.
+      if (status === 'final') {
+        unwatch();
+      }
+      return true;
+    };
+
     const armStaleTimer = (delay = staleAfterMs) => {
       clearTimeout(staleTimer);
       staleTimer = setTimeout(() => {
         staleTimer = undefined;
+        flowingSince = undefined;
         if (status === 'loading' || status === 'live') {
           status = 'stale';
           scheduleFlush();
@@ -304,13 +320,12 @@ export const useLiveIndexSeries = (
     }) => {
       // A snapshot does not reset the count: a server that repeats "error,
       // snapshot, error" must still reach `stopped`. Only live ticks that
-      // flow for a full backoff cap with no error do.
-      if (
-        isTick &&
-        errorCount > 0 &&
-        Date.now() - lastErrorAt >= backoffMaxMs
-      ) {
-        errorCount = 0;
+      // flow for a full backoff cap with no error, stale mark or release do.
+      if (isTick) {
+        flowingSince ??= Date.now();
+        if (errorCount > 0 && Date.now() - flowingSince >= backoffMaxMs) {
+          errorCount = 0;
+        }
       }
       if (retryTimer !== undefined || openTimer !== undefined) {
         // Another surface still holds the Event and frames flow: no need to
@@ -328,6 +343,10 @@ export const useLiveIndexSeries = (
       staleTimer = undefined;
       if (latest?.settlementAverage?.final) {
         status = 'final';
+        // No frame follows the final one. Holding the watch would keep the
+        // Event subscribed through a resume, when the server's release never
+        // comes.
+        unwatch();
       } else if (silentFor >= staleAfterMs) {
         status = 'stale';
       } else {
@@ -341,7 +360,13 @@ export const useLiveIndexSeries = (
       snapshot: PredictIndexSnapshot,
       replay?: PredictIndexReplay,
     ) => {
-      if (snapshot.venueId !== venueId || snapshot.eventId !== eventId) {
+      // After a stop the hook holds no watch until refocus: frames another
+      // surface still receives must not make it read `live`.
+      if (
+        snapshot.venueId !== venueId ||
+        snapshot.eventId !== eventId ||
+        status === 'stopped'
+      ) {
         return;
       }
       const { points, ...tick } = snapshot;
@@ -358,7 +383,11 @@ export const useLiveIndexSeries = (
     };
 
     const onTick = (incoming: PredictIndexLive) => {
-      if (incoming.venueId !== venueId || incoming.eventId !== eventId) {
+      if (
+        incoming.venueId !== venueId ||
+        incoming.eventId !== eventId ||
+        status === 'stopped'
+      ) {
         return;
       }
       if (latest && isOlderLiveFrame(incoming, latest)) {
@@ -376,19 +405,60 @@ export const useLiveIndexSeries = (
     const isBeforeOpen = () =>
       opensAtMs !== undefined && Date.now() < opensAtMs;
 
+    // A phone clock that runs ahead of the server watches before the server
+    // opens the window, so `no_live_data` stays uncounted for a while after.
+    const isNearOpen = () =>
+      opensAtMs !== undefined &&
+      Date.now() < opensAtMs + LIVE_INDEX_OPEN_GRACE_MS;
+
+    const start = () => {
+      // Drop what an earlier session left (a stopped or stale series). This
+      // does not start the flush interval, so a replayed frame still shows
+      // now.
+      setHeld((previous) =>
+        previous.key === seriesKey &&
+        previous.series === IDLE_SERIES &&
+        !previous.waiting
+          ? previous
+          : {
+              key: seriesKey,
+              series: { ...IDLE_SERIES, status: 'loading' },
+            },
+      );
+      if (watch() && staleTimer === undefined) {
+        armStaleTimer();
+      }
+    };
+
+    // Before the open time the server has no data for the Event: wait and
+    // watch at the open instead of spending the error budget.
+    const waitForOpen = () => {
+      if (opensAtMs === undefined || Date.now() >= opensAtMs) {
+        start();
+        return;
+      }
+      openTimer = setTimeout(
+        () => {
+          openTimer = undefined;
+          waitForOpen();
+        },
+        Math.min(MAX_TIMER_DELAY_MS, opensAtMs - Date.now()),
+      );
+    };
+
     // Releases the Event (if held), counts the error and backs off, or stops
     // after `maxErrors`. `counted: false` retries at the base delay and
     // leaves the count alone (no data before the window opens).
     const backOff = (code: string, { counted }: { counted: boolean }) => {
       clearTimeout(staleTimer);
       staleTimer = undefined;
+      flowingSince = undefined;
       if (!unwatch()) {
         return;
       }
 
       if (counted) {
         errorCount += 1;
-        lastErrorAt = Date.now();
         if (errorCount >= maxErrors) {
           status = 'stopped';
           Logger.log(
@@ -422,8 +492,13 @@ export const useLiveIndexSeries = (
       if (status === 'final') {
         return;
       }
-      // Frames of a repeating error wait out the backoff already running.
-      if (retryTimer !== undefined || status === 'stopped') {
+      // Frames of a repeating error wait out the backoff already running,
+      // and another surface's error does not end our wait for the open time.
+      if (
+        retryTimer !== undefined ||
+        openTimer !== undefined ||
+        status === 'stopped'
+      ) {
         return;
       }
       // The server still holds the Event and resumes frames on its own. Keep
@@ -433,17 +508,28 @@ export const useLiveIndexSeries = (
       if (error.code === LIVE_INDEX_STALE_ERROR_CODE) {
         clearTimeout(staleTimer);
         staleTimer = undefined;
+        flowingSince = undefined;
         if (status === 'loading' || status === 'live') {
           status = 'stale';
           scheduleFlush();
         }
         return;
       }
-      backOff(error.code, {
-        counted: !(
-          error.code === LIVE_INDEX_NO_DATA_ERROR_CODE && isBeforeOpen()
-        ),
-      });
+      const isNoData = error.code === LIVE_INDEX_NO_DATA_ERROR_CODE;
+      if (isNoData && isBeforeOpen()) {
+        // We watched early because another surface's frames flowed. Send
+        // nothing more until the open time.
+        if (!unwatch()) {
+          return;
+        }
+        clearTimeout(staleTimer);
+        staleTimer = undefined;
+        status = 'loading';
+        setHeld({ key: seriesKey, series: IDLE_SERIES, waiting: true });
+        waitForOpen();
+        return;
+      }
+      backOff(error.code, { counted: !(isNoData && isNearOpen()) });
     };
 
     // The server let the Event go and the service has dropped our watch.
@@ -492,41 +578,6 @@ export const useLiveIndexSeries = (
     messenger.subscribe(tickEvent, onTick);
     messenger.subscribe(failedEvent, onFailure);
     messenger.subscribe(releasedEvent, onReleased);
-
-    const start = () => {
-      // Drop what an earlier session left (a stopped or stale series). This
-      // does not start the flush interval, so a replayed frame still shows
-      // now.
-      setHeld((previous) =>
-        previous.key === seriesKey &&
-        previous.series === IDLE_SERIES &&
-        !previous.waiting
-          ? previous
-          : {
-              key: seriesKey,
-              series: { ...IDLE_SERIES, status: 'loading' },
-            },
-      );
-      if (watch() && staleTimer === undefined) {
-        armStaleTimer();
-      }
-    };
-
-    // Before the open time the server has no data for the Event: wait and
-    // watch at the open instead of spending the error budget.
-    const waitForOpen = () => {
-      if (opensAtMs === undefined || Date.now() >= opensAtMs) {
-        start();
-        return;
-      }
-      openTimer = setTimeout(
-        () => {
-          openTimer = undefined;
-          waitForOpen();
-        },
-        Math.min(MAX_TIMER_DELAY_MS, opensAtMs - Date.now()),
-      );
-    };
 
     if (isBeforeOpen()) {
       setHeld({ key: seriesKey, series: IDLE_SERIES, waiting: true });

@@ -172,6 +172,7 @@ describe('Event window contract', () => {
     ['a numeric price to beat', { priceToBeat: 60461.27 }],
     ['negative price decimals', { priceDecimals: -1 }],
     ['fractional price decimals', { priceDecimals: 1.5 }],
+    ['price decimals above 12', { priceDecimals: 13 }],
     ['zero averaging seconds', { averagingSeconds: 0 }],
   ])('keeps the Event standard for %s', (_name, overrides) => {
     const event = parsePredictEvent(

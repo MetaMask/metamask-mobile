@@ -35,6 +35,7 @@ import {
   type PredictTimestamp,
 } from '../../../components/UI/PredictNext/types';
 import { KALSHI_VENUE_ID } from '../../../components/UI/PredictNext/adapters/remote/KalshiRemoteAdapter';
+import { PredictLiveDataClient } from '../../../components/UI/PredictNext/adapters/remote/PredictLiveDataClient';
 import { ExtendedMessenger } from '../../ExtendedMessenger';
 import {
   getPredictLiveDataServiceMessenger,
@@ -62,6 +63,21 @@ jest.mock(
       '../../../components/UI/PredictNext/config/predictClusterUrls',
     );
     return { ...actual, getPredictApiUrl: jest.fn(actual.getPredictApiUrl) };
+  },
+);
+
+jest.mock(
+  '../../../components/UI/PredictNext/adapters/remote/PredictLiveDataClient',
+  () => {
+    const actual = jest.requireActual(
+      '../../../components/UI/PredictNext/adapters/remote/PredictLiveDataClient',
+    );
+    return {
+      ...actual,
+      PredictLiveDataClient: jest.fn(
+        (options: unknown) => new actual.PredictLiveDataClient(options),
+      ),
+    };
   },
 );
 
@@ -588,6 +604,71 @@ describe('Predict service initialization', () => {
       ...update,
       observedAtByField: { status: update.observedAt },
     });
+    controller.destroy();
+  });
+
+  it('wires every index callback of the client to the service', () => {
+    const rootMessenger = new ExtendedMessenger<
+      MockAnyNamespace,
+      PredictLiveDataServiceActions,
+      PredictLiveDataServiceEvents
+    >({ namespace: MOCK_ANY_NAMESPACE });
+    const messenger = getPredictLiveDataServiceMessenger(rootMessenger);
+    const request = {
+      ...buildMessengerClientInitRequestMock(rootMessenger),
+      controllerMessenger: messenger,
+      initMessenger: { call: jest.fn() },
+    } as unknown as MessengerClientInitRequest<
+      PredictLiveDataServiceMessenger,
+      PredictLiveDataServiceInitMessenger
+    >;
+    const eventId = 'KXBTC15M-26NOV261815' as PredictEntityId;
+    const frame = {
+      venueId: KALSHI_VENUE_ID,
+      eventId,
+      coin: 'BTC',
+      average60s: '60000.00',
+      observedAt: '2026-11-26T23:00:03.000Z' as PredictTimestamp,
+    };
+    const published: string[] = [];
+    (
+      [
+        'PredictLiveDataService:indexSnapshotUpdated',
+        'PredictLiveDataService:indexUpdated',
+        'PredictLiveDataService:indexFailed',
+        'PredictLiveDataService:indexReleased',
+      ] as const
+    ).forEach((name) =>
+      messenger.subscribe(name, () => {
+        published.push(name);
+      }),
+    );
+    jest.mocked(PredictLiveDataClient).mockClear();
+
+    const { controller } = predictLiveDataServiceInit(request);
+    const options = jest.mocked(PredictLiveDataClient).mock.calls[0][0];
+    messenger.call('PredictLiveDataService:watchIndex', KALSHI_VENUE_ID, [
+      eventId,
+    ]);
+    options.onIndexSnapshot?.({ ...frame, points: [] });
+    options.onIndexUpdate?.({
+      ...frame,
+      observedAt: '2026-11-26T23:00:04.000Z' as PredictTimestamp,
+    });
+    options.onIndexError?.({
+      venueId: KALSHI_VENUE_ID,
+      eventId,
+      code: 'upstream_stale',
+      message: 'upstream_stale',
+    });
+    options.onIndexReleased?.([eventId], 'window_closed');
+
+    expect(published).toEqual([
+      'PredictLiveDataService:indexSnapshotUpdated',
+      'PredictLiveDataService:indexUpdated',
+      'PredictLiveDataService:indexFailed',
+      'PredictLiveDataService:indexReleased',
+    ]);
     controller.destroy();
   });
 });

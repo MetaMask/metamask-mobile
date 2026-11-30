@@ -44,7 +44,8 @@ const scheduleClockTick = () => {
     sharedClock.nowMs = wholeSecondNow();
     sharedClock.listeners.forEach((listener) => listener());
 
-    if (sharedClock.listeners.size > 0) {
+    // A listener that subscribed during the loop has started a timer.
+    if (sharedClock.listeners.size > 0 && !sharedClock.timeout) {
       scheduleClockTick();
     }
   }, delayMs);

@@ -199,14 +199,47 @@ describe('PredictLiveDataClient index topic', () => {
     expect(log).not.toHaveBeenCalled();
   });
 
-  it('routes an error without a topic by its Event id', async () => {
+  it('routes only an error tagged with the index topic to the index path', async () => {
+    const log = jest.spyOn(Logger, 'log').mockImplementation(jest.fn());
     const { client, onIndexError } = setup();
     const socket = await connect(client);
 
     socket.message(indexFrames.errorWithoutTopic);
+    client.unsubscribe('index', venueId, [eventId]);
 
-    expect(onIndexError).toHaveBeenCalledWith(
-      expect.objectContaining({ eventId, code: 'no_live_data' }),
+    expect(onIndexError).not.toHaveBeenCalled();
+    expect(log).toHaveBeenCalledWith(
+      'PredictLiveDataClient: server error',
+      'no_live_data',
+      indexFrames.errorWithoutTopic.message,
+    );
+    expect(socket.send).toHaveBeenLastCalledWith(
+      JSON.stringify({
+        type: 'unsubscribe',
+        topic: 'index',
+        venueId,
+        events: [eventId],
+      }),
+    );
+  });
+
+  it('logs an index error that names no Event, such as invalid_payload', async () => {
+    const log = jest.spyOn(Logger, 'log').mockImplementation(jest.fn());
+    const { client, onIndexError } = setup();
+    const socket = await connect(client);
+
+    socket.message({
+      type: 'error',
+      topic: 'index',
+      code: 'invalid_payload',
+      message: 'Bad subscribe.',
+    });
+
+    expect(onIndexError).not.toHaveBeenCalled();
+    expect(log).toHaveBeenCalledWith(
+      'PredictLiveDataClient: index error',
+      'invalid_payload',
+      'Bad subscribe.',
     );
   });
 
@@ -537,5 +570,31 @@ describe('PredictLiveDataClient index topic', () => {
       1,
     ]);
     expect(PREDICT_LIVE_DATA_DEFAULT_INDEX_MAX_PER_CONNECTION).toBe(8);
+  });
+
+  it('uses the index limits that welcome sends', async () => {
+    const { client } = setup();
+    const ids = Array.from(
+      { length: 4 },
+      (_value, index) => `KXBTC15M-${index}` as PredictEntityId,
+    );
+    client.subscribe('index', venueId, ids);
+    await flushConnect();
+    const socket = MockWebSocket.instances[0];
+    socket.open();
+
+    socket.message({
+      ...indexFrames.welcome,
+      limits: {
+        ...indexFrames.welcome.limits,
+        index: { maxPerConnection: 3, maxPerMessage: 2 },
+      },
+    });
+
+    const sent = socket.send.mock.calls.map(([body]) => JSON.parse(body));
+    expect(sent.map(({ events }) => events)).toEqual([
+      [ids[0], ids[1]],
+      [ids[2]],
+    ]);
   });
 });
