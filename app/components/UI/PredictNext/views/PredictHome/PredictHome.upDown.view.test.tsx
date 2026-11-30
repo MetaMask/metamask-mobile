@@ -216,9 +216,10 @@ describe('PredictHome Crypto section', () => {
       CardIds.root('kalshi', 'crypto-standard-1'),
       CardIds.root('kalshi', 'crypto-standard-2'),
     ]);
-    // The Crypto read asks for the windows it drops on top of its own two.
+    // The preview's read margin covers the windows it leaves to the live
+    // cards: its own two, and five more.
     expect(feedReads(CRYPTO_FEED_ID).map(([, , , params]) => params)).toEqual([
-      { limit: 4 },
+      { limit: 7 },
     ]);
   });
 
@@ -304,9 +305,9 @@ describe('PredictHome Crypto section', () => {
       expect(view.queryByTestId(CardIds.up('KXBTC15M-live'))).toBeNull();
       expect(view.queryByTestId(CardIds.status('KXBTC15M-live'))).toBeNull();
       expect(feedReads(LIVE_FEED_ID)).toEqual([]);
-      // No live cards to drop: the Crypto read keeps the preview size.
+      // The flag changes nothing in the Crypto read: the preview's size.
       expect(feedReads(CRYPTO_FEED_ID).map(([, , , params]) => params)).toEqual(
-        [{ limit: 2 }],
+        [{ limit: 7 }],
       );
     });
 

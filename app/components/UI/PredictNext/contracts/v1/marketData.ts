@@ -1,5 +1,6 @@
 import {
   array,
+  boolean,
   coerce,
   defaulted,
   enums,
@@ -352,6 +353,7 @@ const marketSchema = object({
   status,
   group: marketGroupSchema,
   layout: marketLayoutSchema,
+  fractionalTradingEnabled: optional(boolean()),
   volume: optional(amount),
   volume24h: optional(amount),
   createdAt: optional(timestamp),

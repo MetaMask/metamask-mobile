@@ -2,7 +2,10 @@ import {
   makePredictNextEvent,
   makePredictNextGameEvent,
 } from '../../../../../../../tests/component-view/fixtures/predictNext';
+import { strings } from '../../../../../../../locales/i18n';
 import type { PredictVenueCapabilities } from '../../../capabilities';
+import cryptoUpDownLiveFeed from '../../../contracts/v1/fixtures/crypto-up-down-live-feed.json';
+import { parsePredictFeed } from '../../../contracts/v1/marketData';
 import type {
   PredictEvent,
   PredictFeedId,
@@ -13,11 +16,17 @@ import {
   assignHomeReadSlots,
   filterHomeSectionsForUpDown,
   getHomeSectionTitle,
+  getLivePreviewFeedKeys,
   isHomeReadConstrained,
   planHomeFeedReads,
   selectHomeSections,
   type HomeFeedReadEvents,
 } from './homeSections';
+
+jest.mock('../../../../../../../locales/i18n', () => {
+  const actual = jest.requireActual('../../../../../../../locales/i18n');
+  return { ...actual, strings: jest.fn(actual.strings) };
+});
 
 const game = (id: string, status: PredictGameStatus = 'scheduled') =>
   makePredictNextGameEvent(id, `${id} away`, `${id} home`, 'NFL', { status });
@@ -82,8 +91,9 @@ const politics = [
 const selectRows = (
   reads: HomeFeedReadEvents[],
   sections: PredictHomeSection[] = KALSHI_HOME,
+  isConstrained = false,
 ) => {
-  const home = selectHomeSections(sections, reads);
+  const home = selectHomeSections(sections, reads, isConstrained);
   const eventsOf = (kind: string) =>
     home.sections.flatMap((section) =>
       section.kind === kind && 'events' in section ? [section.events] : [],
@@ -110,6 +120,49 @@ describe('selectHomeSections', () => {
         'ncaa-1',
         'ncaa-2',
       ]);
+    });
+
+    it("fills to the section's limit, keeping two per read first", () => {
+      const sections: PredictHomeSection[] = [
+        {
+          kind: 'trending',
+          sources: ['nfl-games', 'college-football-games'],
+          limit: 3,
+        },
+        KALSHI_HOME[1],
+      ];
+
+      const rows = selectRows(
+        homeReads({ nfl: games('nfl', 6), ncaa: games('ncaa', 4) }),
+        sections,
+      );
+
+      expect(ids(rows.trending)).toEqual(['nfl-1', 'nfl-2', 'ncaa-1']);
+    });
+
+    it('shows one source in its read order up to the limit', () => {
+      const sections: PredictHomeSection[] = [
+        {
+          kind: 'trending',
+          sources: ['nfl-games'],
+          title: 'Live now',
+          limit: 4,
+        },
+      ];
+      const nfl = [
+        game('nfl-1', 'in_progress'),
+        game('nfl-2', 'in_progress'),
+        game('nfl-3', 'in_progress'),
+        game('nfl-4', 'in_progress'),
+        game('nfl-5', 'in_progress'),
+      ];
+
+      const rows = selectRows(homeReads({ nfl }), sections);
+
+      expect(rows.home.sections).toEqual([
+        expect.objectContaining({ kind: 'trending', title: 'Live now' }),
+      ]);
+      expect(ids(rows.trending)).toEqual(['nfl-1', 'nfl-2', 'nfl-3', 'nfl-4']);
     });
 
     it('shows live Games first, then read order', () => {
@@ -236,6 +289,7 @@ describe('selectHomeSections', () => {
       expect(home.sections[3]).toEqual({
         ...KALSHI_HOME[3],
         key: 'feed-preview-politics',
+        limit: 2,
         events: politics,
         read: reads[2],
       });
@@ -266,8 +320,77 @@ describe('selectHomeSections', () => {
       expect(ids(rows.sections[0].events)).toEqual([
         'politics-game',
         'politics-1',
-        'politics-2',
       ]);
+    });
+  });
+
+  describe('V1 Trending preview', () => {
+    /** PRED-1609's Home: Live now, the Categories, and Trending. */
+    const V1_HOME: PredictHomeSection[] = [
+      {
+        kind: 'trending',
+        sources: ['live-games'],
+        title: 'Live now',
+        limit: 5,
+        screen: 'sports',
+      },
+      { kind: 'categories' },
+      {
+        kind: 'feed-preview',
+        id: 'trending',
+        title: 'Trending',
+        feed: 'trending',
+        limit: 5,
+        screen: 'trending',
+      },
+    ];
+    const markets = (count: number) =>
+      Array.from({ length: count }, (_, index) =>
+        makePredictNextEvent(`market-${index + 1}`, `Market ${index + 1}?`),
+      );
+    const liveGames = [
+      game('live-1', 'in_progress'),
+      game('live-2', 'in_progress'),
+    ];
+    const preview = (rows: ReturnType<typeof selectRows>) =>
+      rows.home.sections.find(({ kind }) => kind === 'feed-preview');
+
+    it("shows the preview's limit of Events", () => {
+      const rows = selectRows([read('trending', markets(10))], V1_HOME);
+
+      expect(ids(rows.sections[0].events)).toEqual(ids(markets(5)));
+      expect(preview(rows)).toMatchObject({ limit: 5 });
+    });
+
+    it('shows two Events when the section serves no limit', () => {
+      const { limit: _limit, ...unlimited } = V1_HOME[2] as Extract<
+        PredictHomeSection,
+        { kind: 'feed-preview' }
+      >;
+
+      const rows = selectRows([read('trending', markets(10))], [unlimited]);
+
+      expect(ids(rows.sections[0].events)).toEqual(['market-1', 'market-2']);
+    });
+
+    it('shows three of five on a constrained device', () => {
+      const rows = selectRows([read('trending', markets(10))], V1_HOME, true);
+
+      expect(ids(rows.sections[0].events)).toEqual(ids(markets(3)));
+      expect(preview(rows)).toMatchObject({ limit: 3 });
+    });
+
+    it('fills its limit from the rest of its read when Live now shows its first Events', () => {
+      const rows = selectRows(
+        [
+          read('live-games', liveGames),
+          read('trending', [...liveGames, ...markets(5)]),
+        ],
+        V1_HOME,
+      );
+
+      expect(ids(rows.trending)).toEqual(['live-1', 'live-2']);
+      expect(ids(rows.sections[0].events)).toEqual(ids(markets(5)));
     });
   });
 
@@ -367,7 +490,7 @@ describe('selectHomeSections', () => {
     });
 
     it('returns no sections for an empty layout', () => {
-      expect(selectHomeSections([], homeReads({})).sections).toEqual([]);
+      expect(selectHomeSections([], homeReads({}), false).sections).toEqual([]);
     });
   });
 
@@ -446,18 +569,18 @@ describe('planHomeFeedReads', () => {
     },
   } as unknown as PredictVenueCapabilities;
 
-  it('reads six NFL, four NCAAF and two Politics Events for Kalshi', () => {
+  it('reads six NFL, five NCAAF and seven Politics Events for Kalshi', () => {
     expect(planHomeFeedReads(KALSHI_HOME, capabilities, false)).toEqual([
       { feedKey: 'nfl-games', feedId: 'nfl-feed' as PredictFeedId, limit: 6 },
       {
         feedKey: 'college-football-games',
         feedId: 'ncaa-feed' as PredictFeedId,
-        limit: 4,
+        limit: 5,
       },
       {
         feedKey: 'politics-trump',
         feedId: 'trump-feed' as PredictFeedId,
-        limit: 2,
+        limit: 7,
       },
     ]);
   });
@@ -467,8 +590,35 @@ describe('planHomeFeedReads', () => {
       planHomeFeedReads(KALSHI_HOME, capabilities, true).map(
         ({ limit }) => limit,
       ),
-    ).toEqual([4, 2, 1]);
+    ).toEqual([4, 2, 6]);
   });
+
+  it.each([
+    [false, 10],
+    [true, 8],
+  ])(
+    "reads a preview's limit and five more on a constrained device: %s",
+    (isConstrained, expected) => {
+      const sections: PredictHomeSection[] = [
+        {
+          kind: 'feed-preview',
+          id: 'politics',
+          title: 'Politics',
+          feed: 'politics-trump',
+          limit: 5,
+          screen: 'politics',
+        },
+      ];
+
+      expect(planHomeFeedReads(sections, capabilities, isConstrained)).toEqual([
+        {
+          feedKey: 'politics-trump',
+          feedId: 'trump-feed',
+          limit: expected,
+        },
+      ]);
+    },
+  );
 
   it('reads a Feed two sections share once, in first-read order', () => {
     const sections: PredictHomeSection[] = [
@@ -483,53 +633,24 @@ describe('planHomeFeedReads', () => {
     ];
 
     expect(planHomeFeedReads(sections, capabilities, false)).toEqual([
-      { feedKey: 'nfl-games', feedId: 'nfl-feed', limit: 4 },
-      { feedKey: 'college-football-games', feedId: 'ncaa-feed', limit: 4 },
+      { feedKey: 'nfl-games', feedId: 'nfl-feed', limit: 7 },
+      { feedKey: 'college-football-games', feedId: 'ncaa-feed', limit: 5 },
     ]);
   });
 
-  describe('a preview with a live Up/Down companion', () => {
-    const cryptoCapabilities = {
-      status: 'ready',
-      descriptor: {
-        feeds: { crypto: 'crypto-feed', 'crypto-up-down-live': 'live-feed' },
-      },
-    } as unknown as PredictVenueCapabilities;
-    const cryptoPreview: PredictHomeSection[] = [
-      {
-        kind: 'feed-preview',
-        id: 'crypto',
-        title: 'Crypto',
-        feed: 'crypto',
-        screen: 'crypto',
-      },
+  it("reads Trending's whole carousel from each source, two on a constrained device", () => {
+    const sections: PredictHomeSection[] = [
+      { kind: 'trending', sources: ['nfl-games'], limit: 8 },
     ];
 
-    it('reads as many Events again while live cards can show, so dropped windows leave its list full', () => {
-      expect(
-        planHomeFeedReads(cryptoPreview, cryptoCapabilities, false, true),
-      ).toEqual([{ feedKey: 'crypto', feedId: 'crypto-feed', limit: 4 }]);
-      expect(
-        planHomeFeedReads(cryptoPreview, cryptoCapabilities, true, true),
-      ).toEqual([{ feedKey: 'crypto', feedId: 'crypto-feed', limit: 2 }]);
-    });
-
-    it('keeps the preview size with live cards off or no live Feed', () => {
-      expect(
-        planHomeFeedReads(cryptoPreview, cryptoCapabilities, false, false),
-      ).toEqual([{ feedKey: 'crypto', feedId: 'crypto-feed', limit: 2 }]);
-      expect(
-        planHomeFeedReads(
-          cryptoPreview,
-          {
-            status: 'ready',
-            descriptor: { feeds: { crypto: 'crypto-feed' } },
-          } as unknown as PredictVenueCapabilities,
-          false,
-          true,
-        ),
-      ).toEqual([{ feedKey: 'crypto', feedId: 'crypto-feed', limit: 2 }]);
-    });
+    expect(
+      planHomeFeedReads(sections, capabilities, false).map(
+        ({ limit }) => limit,
+      ),
+    ).toEqual([8]);
+    expect(
+      planHomeFeedReads(sections, capabilities, true).map(({ limit }) => limit),
+    ).toEqual([2]);
   });
 
   it('reads nothing for Categories or while capabilities are not ready', () => {
@@ -563,6 +684,17 @@ describe('getHomeSectionTitle', () => {
   it("uses the app's translated copy for a known section the server titles as usual", () => {
     expect(getHomeSectionTitle('sports', 'Sports')).toBe('Sports');
     expect(getHomeSectionTitle('politics', 'Politics')).toBe('Politics');
+    expect(getHomeSectionTitle('trending', 'Trending')).toBe('Trending');
+  });
+
+  it('translates Trending with the Home feed copy', () => {
+    jest.mocked(strings).mockReturnValueOnce('Tendencias');
+
+    expect(getHomeSectionTitle('trending', 'Trending')).toBe('Tendencias');
+    expect(strings).toHaveBeenLastCalledWith(
+      'predict_next.home_feed.trending',
+      { defaultValue: 'Trending' },
+    );
   });
 
   it("uses the server's title when it retitles a known section", () => {
@@ -682,5 +814,66 @@ describe('filterHomeSectionsForUpDown', () => {
     expect(plan.map(({ feedKey }) => feedKey)).not.toContain(
       'crypto-up-down-live',
     );
+  });
+});
+
+describe('a preview under live Up/Down cards', () => {
+  const [WINDOW] = parsePredictFeed(cryptoUpDownLiveFeed).events;
+  const cryptoPreview: PredictHomeSection = {
+    kind: 'feed-preview',
+    id: 'crypto',
+    title: 'Crypto',
+    feed: 'crypto',
+    screen: 'crypto',
+  };
+  const withLiveKey = {
+    status: 'ready',
+    descriptor: {
+      feeds: { crypto: 'crypto-feed', 'crypto-up-down-live': 'live-feed' },
+    },
+  } as unknown as PredictVenueCapabilities;
+  const cryptoEvents = [
+    WINDOW,
+    makePredictNextEvent('crypto-1', 'Bitcoin above $150k?'),
+    makePredictNextEvent('crypto-2', 'Ether above $5k?'),
+  ];
+  const previewEvents = (livePreviewFeedKeys?: ReadonlySet<string>) => {
+    const [section] = selectHomeSections(
+      [cryptoPreview],
+      [read('crypto', cryptoEvents)],
+      false,
+      livePreviewFeedKeys,
+    ).sections;
+    return section.kind === 'feed-preview' ? ids(section.events) : [];
+  };
+
+  it('names the previews whose Feed has a live companion, only with the flag on', () => {
+    const sections = [...KALSHI_HOME, cryptoPreview];
+
+    expect([...getLivePreviewFeedKeys(sections, withLiveKey, true)]).toEqual([
+      'crypto',
+    ]);
+    expect(getLivePreviewFeedKeys(sections, withLiveKey, false).size).toBe(0);
+    expect(
+      getLivePreviewFeedKeys(
+        sections,
+        {
+          status: 'ready',
+          descriptor: { feeds: { crypto: 'crypto-feed' } },
+        } as unknown as PredictVenueCapabilities,
+        true,
+      ).size,
+    ).toBe(0);
+  });
+
+  it('leaves the windows to the live cards before its limit, so its own list fills', () => {
+    expect(previewEvents(new Set(['crypto']))).toEqual([
+      'crypto-1',
+      'crypto-2',
+    ]);
+  });
+
+  it('shows a window as one of its Events when no live cards show above it', () => {
+    expect(previewEvents()).toEqual([WINDOW.id, 'crypto-1']);
   });
 });

@@ -27,16 +27,16 @@ interface FeedPreviewSectionProps {
   /** The live Up/Down Feed that goes with the section's Feed, when the Venue
    * serves it: its cards show above the section's Events. */
   liveFeedId?: PredictFeedId;
-  /** Under live cards, the most cards each list shows: up to this many live
-   * Up/Down cards, then up to this many of the section's own Events. Live
-   * cards never take the room of the section's Events. */
-  cardLimit: number;
   /** The device tier is not known yet: start no live read, like Home's other
    * reads. */
   isHeld?: boolean;
   /** The catalog's section ID; the section's test IDs use it. */
   sectionId: string;
   title: string;
+  /** How many cards the section shows; it loads with one skeleton each. Live
+   * Up/Down cards above have the same limit of their own, so they never take
+   * the room of the section's Events. */
+  limit: number;
   events: readonly PredictEvent[];
   isLoading: boolean;
   isError: boolean;
@@ -63,10 +63,10 @@ interface FeedPreviewSectionProps {
 export const FeedPreviewSection = ({
   venueId,
   liveFeedId,
-  cardLimit,
   isHeld = false,
   sectionId,
   title,
+  limit,
   events,
   isLoading,
   isError,
@@ -80,17 +80,14 @@ export const FeedPreviewSection = ({
     venueId,
     isHeld ? undefined : liveFeedId,
   );
-  const liveEvents = liveWindows.slice(0, cardLimit);
+  const liveEvents = liveWindows.slice(0, limit);
   const hasLiveEvents = liveEvents.length > 0;
-  // An Event the live block shows never shows twice: the Crypto Feed can list
-  // the same windows. The Feed's own Events are capped only under live cards,
-  // where Home read extra to fill the room of the windows it drops.
+  // An Event the live block shows never shows twice. Home already leaves the
+  // windows out of `events` (see selectHomeSections); this keeps the rule
+  // when the live block shows before that choice catches up.
   const liveIds = new Set(liveEvents.map((event) => event.id));
   const cards = hasLiveEvents
-    ? [
-        ...liveEvents,
-        ...events.filter((event) => !liveIds.has(event.id)).slice(0, cardLimit),
-      ]
+    ? [...liveEvents, ...events.filter((event) => !liveIds.has(event.id))]
     : events;
 
   const renderEvent = (event: PredictEvent) => {
@@ -141,8 +138,13 @@ export const FeedPreviewSection = ({
           testID={PredictHomeTestIds.sectionLoading(sectionId)}
           twClassName="gap-3"
         >
-          <Box twClassName="h-32 rounded-xl bg-muted" />
-          <Box twClassName="h-32 rounded-xl bg-muted" />
+          {Array.from({ length: limit }, (_, index) => (
+            <Box
+              key={index}
+              testID={PredictHomeTestIds.sectionSkeleton(sectionId)}
+              twClassName="h-32 rounded-xl bg-muted"
+            />
+          ))}
         </Box>
       ) : isError && cards.length === 0 ? (
         <Box
