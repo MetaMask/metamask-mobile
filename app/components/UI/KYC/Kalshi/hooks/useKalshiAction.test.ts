@@ -1,0 +1,86 @@
+import { act, renderHook } from '@testing-library/react-native';
+import Engine from '../../../../../core/Engine';
+import { useKalshiAction } from './useKalshiAction';
+
+jest.mock('../../../../../util/Logger', () => ({
+  __esModule: true,
+  default: { log: jest.fn(), error: jest.fn() },
+}));
+
+jest.mock('../../../../../core/Engine', () => ({
+  __esModule: true,
+  default: {
+    context: { VendorOnboardingController: { refreshStep: jest.fn() } },
+  },
+}));
+
+const refreshStep = Engine.context.VendorOnboardingController
+  .refreshStep as jest.Mock;
+
+const runFailing = async (error: unknown) => {
+  const { result } = renderHook(() => useKalshiAction());
+  await act(async () => {
+    result.current.run(async () => {
+      throw error;
+    });
+  });
+  return result;
+};
+
+describe('useKalshiAction', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    refreshStep.mockResolvedValue('terms');
+  });
+
+  it('is busy while the action runs', async () => {
+    let finish: () => void = () => undefined;
+    const { result } = renderHook(() => useKalshiAction());
+
+    act(() => {
+      result.current.run(
+        async () =>
+          new Promise<void>((resolve) => {
+            finish = resolve;
+          }),
+      );
+    });
+    expect(result.current.busy).toBe(true);
+
+    await act(async () => {
+      finish();
+    });
+    expect(result.current.busy).toBe(false);
+    expect(result.current.error).toBeUndefined();
+  });
+
+  it('shows what went wrong with the status and code', async () => {
+    const result = await runFailing(
+      Object.assign(new Error('Kalshi refused'), {
+        status: 409,
+        code: 'onboarding_conflict',
+      }),
+    );
+
+    expect(result.current.error).toBe(
+      'Kalshi refused · onboarding_conflict · 409',
+    );
+  });
+
+  it('shows a plain message for something that is not an error', async () => {
+    const result = await runFailing('nope');
+
+    expect(result.current.error).toBe('Something went wrong.');
+  });
+
+  it('clears the message when the user tries again', async () => {
+    const result = await runFailing(new Error('first'));
+    expect(result.current.error).toBe('first');
+
+    await act(async () => {
+      result.current.run(async () => undefined);
+    });
+
+    expect(result.current.error).toBeUndefined();
+  });
+});

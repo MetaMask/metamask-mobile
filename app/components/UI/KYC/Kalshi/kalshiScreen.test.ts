@@ -1,0 +1,22 @@
+import { KYC_STEPS } from '@metamask/kyc-controller';
+import { deriveKalshiScreen } from './kalshiScreen';
+
+describe('deriveKalshiScreen', () => {
+  it('shows a loading page before kyc-api answers', () => {
+    expect(deriveKalshiScreen(undefined)).toBe('loading');
+    expect(deriveKalshiScreen(null)).toBe('loading');
+  });
+
+  it.each([['error', 'error']] as const)(
+    'maps %s to the %s page',
+    (step, expected) => {
+      expect(deriveKalshiScreen(step)).toBe(expected);
+    },
+  );
+
+  it('has a page for every step kyc-api can send', () => {
+    for (const step of KYC_STEPS) {
+      expect(deriveKalshiScreen(step)).not.toBe('loading');
+    }
+  });
+});
