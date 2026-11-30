@@ -60,17 +60,18 @@ When a harness is added or its public boundary changes, update this section. Fol
 
 Driven by [`core-ux-use-cases.md`](core-ux-use-cases.md):
 
-| Area                                          |   E2E | Integration |    CV |  Unit | Total |
-| --------------------------------------------- | ----: | ----------: | ----: | ----: | ----: |
-| Custom network add / remove / active fallback |       |           4 |       |       |     4 |
-| Polygon delete gate (`canDeleteNetwork`)      |       |             |       |     1 |     1 |
-| **Total (current matrix)**                    | **0** |       **4** | **0** | **1** | **5** |
+| Area                                          |   E2E | Integration |    CV |  Unit |   GAP | Total |
+| --------------------------------------------- | ----: | ----------: | ----: | ----: | ----: | ----: |
+| Custom network add / remove / active fallback |       |           4 |       |       |       |     4 |
+| Token wipe (`UX-NET-TOKEN-WIPE`)              |       |             |       |       |     1 |     1 |
+| Polygon delete gate (`canDeleteNetwork`)      |       |             |       |     1 |       |     1 |
+| **Total (current matrix)**                    | **0** |       **4** | **0** | **1** | **1** | **6** |
 
-Integration owns the product-risk network lifecycle paths; unit owns the pure delete gate. Appium network lifecycle is deliberately out of this matrix (Shape B replaces Test 2A for custom add/delete).
+Integration owns the product-risk network lifecycle paths; unit owns the pure delete gate. `UX-NET-TOKEN-WIPE` is the GAP (not covered) until AssetsController drops removed-chain assets. Appium network lifecycle is deliberately out of this matrix (Shape B replaces Test 2A for custom add/delete).
 
 ## Implementation plan
 
-Vertical slices already delivered for the matrix IDs below. Further work is optional follow-on, not required for current Core UX coverage.
+Vertical slices already delivered for the covered matrix IDs below. `UX-NET-TOKEN-WIPE` is a GAP, not a delivered slice. Further work beyond that is optional follow-on, not required for current Core UX coverage.
 
 ### Done — Shape A foundation
 
@@ -85,6 +86,10 @@ Use cases: `UX-NET-ADD`, `UX-NET-DEL`, `UX-NET-DEL-ACTIVE`.
 
 - **Integration.** `networks-flow.ts` + `useNetworkOperations.integration.test.ts` — save/enable, remove, active custom → mainnet fallback.
 - **Unit.** `UX-POLY-GATE` already covered in `app/util/networks/index.test.ts`.
+
+### Gap — `UX-NET-TOKEN-WIPE`
+
+Status **GAP** in [`core-ux-use-cases.md`](core-ux-use-cases.md). The old integration test depended on `TokensController`, which this PR removes. Re-add it once `AssetsController` drops removed-chain assets (ticket TBD).
 
 ### Optional follow-on (not in current matrix)
 
