@@ -13,6 +13,7 @@ export const MfaFlowSelectorsIDs = {
   PASTE_BUTTON: 'mfa-flow-paste-button',
   VERIFYING_INDICATOR: 'mfa-flow-verifying-indicator',
   RESEND_BUTTON: 'mfa-flow-resend-button',
+  PARTNER_SECONDARY_ACTION: 'mfa-flow-partner-secondary-action',
   PICKER_OPTION: 'mfa-flow-picker-option',
   INTRO_METHOD: 'mfa-flow-intro-method',
   TOTP_COPY_KEY: 'mfa-flow-totp-copy-key',
