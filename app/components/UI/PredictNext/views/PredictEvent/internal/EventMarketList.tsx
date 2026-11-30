@@ -35,7 +35,10 @@ import type {
   PredictOutcome,
   PredictPosition,
 } from '../../../types';
-import { EventPositionCard } from './EventPositionCard';
+import {
+  EventPositionCard,
+  type EventPositionCardTestIds,
+} from './EventPositionCard';
 import {
   createMarketGroupProjection,
   refreshMarketGroupProjection,
@@ -176,10 +179,64 @@ type SectionRow =
       /** Every Market of the section's period, shown or not. */
       marketCount: number;
     };
-type ContentRow =
-  | MarketGroupProjection
-  | SectionRow
-  | { type: 'position'; position: PredictPosition };
+interface PositionRow {
+  type: 'position';
+  position: PredictPosition;
+  market?: PredictMarket;
+  testIds: EventPositionCardTestIds;
+}
+type ContentRow = MarketGroupProjection | SectionRow | PositionRow;
+
+const areContentRowsEqual = (
+  previous: ContentRow,
+  next: ContentRow,
+): boolean => {
+  if (previous === next) {
+    return true;
+  }
+  if (previous.type !== next.type) {
+    return false;
+  }
+  switch (previous.type) {
+    case 'sectionHeader': {
+      const candidate = next as Extract<SectionRow, { type: 'sectionHeader' }>;
+      return (
+        previous.stateKey === candidate.stateKey &&
+        previous.section === candidate.section &&
+        previous.index === candidate.index &&
+        previous.open === candidate.open &&
+        previous.selectedPeriodKey === candidate.selectedPeriodKey
+      );
+    }
+    case 'sectionCard': {
+      const candidate = next as Extract<SectionRow, { type: 'sectionCard' }>;
+      return (
+        previous.stateKey === candidate.stateKey &&
+        previous.sectionKey === candidate.sectionKey &&
+        previous.card === candidate.card &&
+        previous.spaced === candidate.spaced
+      );
+    }
+    case 'sectionViewAll': {
+      const candidate = next as Extract<SectionRow, { type: 'sectionViewAll' }>;
+      return (
+        previous.stateKey === candidate.stateKey &&
+        previous.sectionKey === candidate.sectionKey &&
+        previous.periodKey === candidate.periodKey &&
+        previous.marketCount === candidate.marketCount
+      );
+    }
+    case 'position': {
+      const candidate = next as PositionRow;
+      return (
+        previous.position === candidate.position &&
+        previous.market === candidate.market
+      );
+    }
+    default:
+      return false;
+  }
+};
 
 const isSectionRow = (row: ContentRow): row is SectionRow =>
   row.type === 'sectionHeader' ||
@@ -530,25 +587,57 @@ const EventMarketListContent = ({
     setSelectedTab(activeTab);
   }
 
+  const previousRowsRef = useRef<{
+    list: readonly ContentRow[];
+    byKey: ReadonlyMap<string, ContentRow>;
+  }>({ list: [], byKey: new Map() });
   const rows = useMemo<readonly ContentRow[]>(() => {
+    let nextRows: ContentRow[];
     if (activeTab === POSITIONS_TAB) {
-      return positions.map((position) => ({ type: 'position', position }));
+      const marketsById = new Map(
+        event.markets.map((market) => [market.id, market]),
+      );
+      nextRows = positions.map((position) => ({
+        type: 'position',
+        position,
+        market: marketsById.get(position.marketId),
+        testIds: positionCardTestIds(position),
+      }));
+    } else {
+      const tab = marketTabs.find((candidate) => candidate.key === activeTab);
+      nextRows = tab
+        ? [
+            ...tab.sections.flatMap((entry) =>
+              toSectionRows(entry, {
+                openSections,
+                selectedPeriods,
+                expandedSections,
+              }),
+            ),
+            ...tab.flatRows,
+          ]
+        : [];
     }
-    const tab = marketTabs.find((candidate) => candidate.key === activeTab);
-    return tab
-      ? [
-          ...tab.sections.flatMap((entry) =>
-            toSectionRows(entry, {
-              openSections,
-              selectedPeriods,
-              expandedSections,
-            }),
-          ),
-          ...tab.flatRows,
-        ]
-      : [];
+    const { list: previousList, byKey: previousByKey } =
+      previousRowsRef.current;
+    const stabilized = nextRows.map((row) => {
+      const previous = previousByKey.get(getRowKey(row));
+      return previous && areContentRowsEqual(previous, row) ? previous : row;
+    });
+    if (
+      stabilized.length === previousList.length &&
+      stabilized.every((row, index) => row === previousList[index])
+    ) {
+      return previousList;
+    }
+    previousRowsRef.current = {
+      list: stabilized,
+      byKey: new Map(stabilized.map((row) => [getRowKey(row), row])),
+    };
+    return stabilized;
   }, [
     activeTab,
+    event.markets,
     expandedSections,
     marketTabs,
     openSections,
@@ -687,10 +776,6 @@ const EventMarketListContent = ({
     [],
   );
   const game = getEventGame(event);
-  const marketsById = useMemo(
-    () => new Map(event.markets.map((market) => [market.id, market])),
-    [event.markets],
-  );
   const renderMarket = useCallback(
     (projection: Exclude<ContentRow, { type: 'position' }>) => {
       if (projection.type === 'sectionHeader') {
@@ -813,17 +898,17 @@ const EventMarketListContent = ({
       row.type === 'position' ? (
         <EventPositionCard
           position={row.position}
-          market={marketsById.get(row.position.marketId)}
+          market={row.market}
           game={game}
           isPrivacyMode={isPrivacyMode}
           onOrder={onOrder}
           onCashOut={onCashOut}
-          testIds={positionCardTestIds(row.position)}
+          testIds={row.testIds}
         />
       ) : (
         renderMarket(row)
       ),
-    [game, isPrivacyMode, marketsById, onCashOut, onOrder, renderMarket],
+    [game, isPrivacyMode, onCashOut, onOrder, renderMarket],
   );
 
   return (
