@@ -19539,11 +19539,6 @@
       "count": 2
     }
   },
-  "app/components/Views/confirmations/hooks/transactions/useTransactionConfirm.test.ts": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 4
-    }
-  },
   "app/components/Views/confirmations/hooks/transactions/useTransactionConfirm.ts": {
     "typescript/prefer-nullish-coalescing": {
       "count": 1
