@@ -1707,19 +1707,17 @@ jobs:
           retention-days: 7
           runner-provider: ${{ env.RESOLVED_RUNNER_PROVIDER }}
 
-  # Shadow run of the three Jest jobs above. It runs only the suites that
-  # `--findRelatedTests` selects for the PR's changed files and saves what it
-  # selected so the selection can be compared with the full jobs. It is not in
-  # `check-all-jobs-pass`, nothing needs it, and it uploads no coverage.
+  # Non-blocking shadow of the Jest jobs above: lists the suites `--findRelatedTests`
+  # selects for the changed files and saves them with the full suite counts.
   related-tests-shadow:
-    name: Related tests shadow (${{ matrix.suite }} ${{ matrix.shard }}/${{ matrix.total }})
+    name: Related tests shadow
     permissions:
       contents: read
     continue-on-error: true
     runs-on: >-
       ${{
         (inputs.runner_provider != '' && inputs.runner_provider != 'inherit' && inputs.runner_provider || vars.NAMESPACE_RUNNER_LINUX || vars.NAMESPACE_RUNNER_PROVIDER || 'current') == 'namespace' &&
-        'namespace-profile-metamask-ci-linux' || 'ubuntu-latest'
+        'namespace-profile-metamask-ci-linux-small' || 'ubuntu-latest'
       }}
     env:
       # Effective provider for this job. Steps must test this, never inputs.runner_provider
@@ -1731,30 +1729,6 @@ jobs:
     if: ${{ !cancelled() && (github.event_name == 'pull_request' || github.event_name == 'merge_group') && needs.get_requirements.result == 'success' && needs.get_requirements.outputs.skip_everything != 'true' && needs.get_requirements.outputs.skip_jest_tests != 'true' }}
     needs:
       - get_requirements
-      - prepare-ci-js-deps
-    strategy:
-      fail-fast: false
-      matrix:
-        # `total` must match the shard count of the full job for the suite.
-        include:
-          - { suite: unit, script: 'test:unit', total: 10, shard: 1 }
-          - { suite: unit, script: 'test:unit', total: 10, shard: 2 }
-          - { suite: unit, script: 'test:unit', total: 10, shard: 3 }
-          - { suite: unit, script: 'test:unit', total: 10, shard: 4 }
-          - { suite: unit, script: 'test:unit', total: 10, shard: 5 }
-          - { suite: unit, script: 'test:unit', total: 10, shard: 6 }
-          - { suite: unit, script: 'test:unit', total: 10, shard: 7 }
-          - { suite: unit, script: 'test:unit', total: 10, shard: 8 }
-          - { suite: unit, script: 'test:unit', total: 10, shard: 9 }
-          - { suite: unit, script: 'test:unit', total: 10, shard: 10 }
-          - { suite: view, script: 'test:view:ci', total: 6, shard: 1 }
-          - { suite: view, script: 'test:view:ci', total: 6, shard: 2 }
-          - { suite: view, script: 'test:view:ci', total: 6, shard: 3 }
-          - { suite: view, script: 'test:view:ci', total: 6, shard: 4 }
-          - { suite: view, script: 'test:view:ci', total: 6, shard: 5 }
-          - { suite: view, script: 'test:view:ci', total: 6, shard: 6 }
-          - { suite: integration, script: 'test:integration:ci', total: 2, shard: 1 }
-          - { suite: integration, script: 'test:integration:ci', total: 2, shard: 2 }
     steps:
       # Depth 2 keeps the first parent of the pull request merge commit.
       - uses: namespacelabs/nscloud-checkout-action@938f5d2d403d6224d9a0c0dc559b1dae09c2ede4 # v8.1.1
@@ -1765,31 +1739,14 @@ jobs:
         if: ${{ env.RESOLVED_RUNNER_PROVIDER != 'namespace' }}
         with:
           fetch-depth: 2
-      - name: Download CI JS deps artifact
-        id: download-ci-js-deps
-        if: ${{ env.RESOLVED_RUNNER_PROVIDER != 'namespace' && needs.prepare-ci-js-deps.result == 'success' }}
-        continue-on-error: true
-        uses: actions/download-artifact@v7
-        with:
-          name: ci-js-deps
-          path: .
-      - name: Extract CI JS deps
-        if: ${{ env.RESOLVED_RUNNER_PROVIDER != 'namespace' && needs.prepare-ci-js-deps.result == 'success' && steps.download-ci-js-deps.outcome == 'success' }}
-        run: tar -xzf ci-js-deps.tar.gz && rm ci-js-deps.tar.gz
       - uses: ./.github/actions/setup-ci-js-deps
         with:
           runner_provider: ${{ env.RESOLVED_RUNNER_PROVIDER }}
-      - name: Run related tests
+      - name: List related tests
         env:
-          SUITE: ${{ matrix.suite }}
-          SCRIPT: ${{ matrix.script }}
-          SHARD: ${{ matrix.shard }}
-          TOTAL: ${{ matrix.total }}
           MERGE_GROUP_BASE_SHA: ${{ github.event.merge_group.base_sha }}
-          NODE_OPTIONS: ${{ env.RESOLVED_RUNNER_PROVIDER == 'namespace' && '--max-old-space-size=12288' || '--max-old-space-size=20480' }}
         run: |
           out=related-tests-shadow
-          results="$RUNNER_TEMP/jest-results.json"
           mkdir -p "$out"
 
           # A pull request checks out its merge commit, whose first parent is the base
@@ -1805,44 +1762,24 @@ jobs:
           # The "./" prefix keeps a path that starts with "-" from being read as an option.
           files=("${files[@]/#/./}")
 
-          # Same flags as the full jobs. --findRelatedTests ignores the unit script's
-          # path roots, so the unit run is restricted to the same roots here.
-          args=(--shard="$SHARD/$TOTAL" --json --outputFile="$results")
-          if [ "$SUITE" = unit ]; then
-            args+=(--workerIdleMemoryLimit=2GB --forceExit --silent --coverageReporters=json)
-            args+=('--testPathIgnorePatterns=^(?!<rootDir>/(app|locales)/)(?!<rootDir>/(tests|scripts|\.github)/.*\.test\.ts$)')
-            if [ "$RESOLVED_RUNNER_PROVIDER" = namespace ]; then args+=(--maxWorkers=33%); fi
-          fi
+          list() { yarn "$@" --listTests | { grep "^$PWD/" || true; } | sed "s|^$PWD/||" | sort; }
 
-          exit_code=0
-          start=$SECONDS
-          yarn "$SCRIPT" "${args[@]}" --passWithNoTests --findRelatedTests "${files[@]}" || exit_code=$?
-          seconds=$((SECONDS - start))
-
-          jq -r '.testResults[].name' "$results" 2>/dev/null | sed "s|^$PWD/||" | sort > "$out/selected-tests.txt" || true
-          selected=$(wc -l < "$out/selected-tests.txt")
-          full=$(yarn "$SCRIPT" --listTests --shard="$SHARD/$TOTAL" | grep -c "^$PWD/" || true)
-
-          jq -n \
-            --arg suite "$SUITE" --arg event "$GITHUB_EVENT_NAME" --arg sha "$GITHUB_SHA" --arg base "$(git rev-parse "$base")" \
-            --argjson shard "$SHARD" --argjson total "$TOTAL" --argjson changed "${#files[@]}" \
-            --argjson selected "$selected" --argjson full "$full" \
-            --argjson seconds "$seconds" --argjson exit_code "$exit_code" \
-            '{suite: $suite, shard: $shard, total_shards: $total, event: $event, sha: $sha, base_sha: $base,
-              changed_files: $changed, selected_suites: $selected, full_job_suites: $full,
-              jest_seconds: $seconds, jest_exit_code: $exit_code}' > "$out/summary.json"
-
-          {
-            echo "### Related tests shadow: $SUITE shard $SHARD/$TOTAL"
-            echo "Selected $selected of $full suites in this shard (full job) from ${#files[@]} changed files. Jest ran for ${seconds}s and exited with $exit_code."
-          } >> "$GITHUB_STEP_SUMMARY"
-
-          exit "$exit_code"
+          for pair in unit=test:unit view=test:view:ci integration=test:integration:ci; do
+            suite=${pair%%=*}
+            # --findRelatedTests ignores the unit script's path roots, so restrict it to the same roots.
+            ignore=()
+            if [ "$suite" = unit ]; then
+              ignore=('--testPathIgnorePatterns=^(?!<rootDir>/(app|locales)/)(?!<rootDir>/(tests|scripts|\.github)/.*\.test\.ts$)')
+            fi
+            list "${pair#*=}" "${ignore[@]}" --findRelatedTests "${files[@]}" > "$out/$suite-selected.txt"
+            echo "$suite selected=$(wc -l < "$out/$suite-selected.txt") total=$(list "${pair#*=}" | wc -l)" >> "$out/counts.txt"
+          done
+          echo "Related tests shadow, ${#files[@]} changed files: $(paste -sd, "$out/counts.txt")" >> "$GITHUB_STEP_SUMMARY"
       - name: Upload related tests shadow data
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
-          name: related-tests-shadow-${{ matrix.suite }}-${{ matrix.shard }}
+          name: related-tests-shadow
           path: related-tests-shadow/
           retention-days: 30
 
