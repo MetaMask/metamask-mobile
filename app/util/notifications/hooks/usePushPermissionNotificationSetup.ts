@@ -4,6 +4,7 @@ import Engine from '../../../core/Engine';
 import {
   assertIsFeatureEnabled,
   enableNotifications as enableNotificationsHelper,
+  getNotificationSetupBlocker,
   hasNotificationPreferences as hasNotificationPreferencesHelper,
   setMarketingNotificationPreferencesEnabled,
 } from '../../../actions/notification/helpers';
@@ -46,9 +47,7 @@ export function usePushPermissionNotificationSetup({
           if (onboarding) {
             if (
               !nativePermissionEnabled ||
-              !Engine.context.KeyringController.state.isUnlocked ||
-              Engine.context.NotificationServicesController.state
-                .isUpdatingMetamaskNotifications
+              getNotificationSetupBlocker({ requireUnlocked: true })
             ) {
               return false;
             }
@@ -57,9 +56,13 @@ export function usePushPermissionNotificationSetup({
             if (!Engine.context.AuthenticationController.state.isSignedIn) {
               await Engine.context.AuthenticationController.performSignIn();
             }
+            const blockerAfterSignIn = getNotificationSetupBlocker({
+              requireUnlocked: true,
+              requireSignedIn: true,
+            });
             if (
-              !Engine.context.AuthenticationController.state.isSignedIn ||
-              !Engine.context.KeyringController.state.isUnlocked
+              blockerAfterSignIn === 'locked' ||
+              blockerAfterSignIn === 'signed-out'
             ) {
               return false;
             }
