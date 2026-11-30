@@ -30,6 +30,10 @@ jest.mock('./useLighterWithdrawMinimumAlert', () => ({
   useLighterWithdrawMinimumAlert: () => [{ id: 'alert-11' }],
 }));
 
+jest.mock('./usePredictDepositAlerts', () => ({
+  usePredictDepositMinimumAlert: () => [{ id: 'alert-12' }],
+}));
+
 const useInsufficientPayTokenBalanceAlertMock = jest.mocked(
   useInsufficientPayTokenBalanceAlert,
 );
@@ -51,6 +55,7 @@ describe('usePendingAmountAlerts', () => {
       { id: 'alert-9' },
       { id: 'alert-10' },
       { id: 'alert-11' },
+      { id: 'alert-12' },
       { id: 'alert-6' },
     ]);
   });

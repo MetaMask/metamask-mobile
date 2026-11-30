@@ -35,6 +35,7 @@ import {
 import { PredictNextRoutes } from '../../navigation/routes';
 import type { PredictNextStackParamList } from '../../navigation/types';
 import { usePredictOrderFlow } from '../PredictOrderFlow';
+import { usePredictDepositLauncher } from '../PredictDeposit';
 import type {
   PredictEvent,
   PredictHomeSection,
@@ -201,10 +202,13 @@ const PredictHomeView = ({
     [navigation, venueId],
   );
   const canDeposit = usePredictNextDepositAvailable(venueId);
-  const openDeposit = useCallback(
+  const openDepositScreen = useCallback(
     () => navigation.navigate(PredictNextRoutes.DEPOSIT, { venueId }),
     [navigation, venueId],
   );
+  const openDeposit = usePredictDepositLauncher(venueId, {
+    openDepositScreen,
+  });
   const openWithdraw = useCallback(
     () => navigation.navigate(PredictNextRoutes.WITHDRAW, { venueId }),
     [navigation, venueId],

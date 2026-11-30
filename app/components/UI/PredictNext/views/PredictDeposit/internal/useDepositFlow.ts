@@ -10,6 +10,7 @@ import { isUserRejectedError } from '../../../../../../util/errorHandling/isUser
 import { DevLogger } from '../../../../../../core/SDKConnect/utils/DevLogger';
 import type { RootState } from '../../../../../../reducers';
 import { selectInternalAccounts } from '../../../../../../selectors/accountsController';
+import { ConfirmationLaunchSource } from '../../../../../Views/confirmations/components/confirm/confirm-component';
 import { useConfirmNavigation } from '../../../../../Views/confirmations/hooks/useConfirmNavigation';
 import type { PredictDepositEnvironment } from '../../../config/depositEnvironment';
 import { PredictError, PredictErrorCode } from '../../../errors';
@@ -33,6 +34,7 @@ import {
   type DepositWorkflowDeps,
   type ExistingDepositTransfer,
 } from '../../../funding';
+import { getPayDepositSession } from '../../../funding/payDeposit';
 import type {
   PredictAmount,
   PredictDepositOperation,
@@ -156,6 +158,23 @@ export const useDepositFlow = ({
         });
   }, [environment, navigateToConfirmation]);
 
+  // A transfer the MetaMask Pay deposit screen created reopens that screen at
+  // its amount; the bottom sheet would show it as a plain token transfer.
+  const presentPendingTransfer = useCallback(
+    (transactionId: string) => {
+      const session = getPayDepositSession(transactionId);
+      if (session) {
+        navigateToConfirmation({
+          launchedFrom: ConfirmationLaunchSource.PredictNextDeposit,
+          amount: session.plan?.amount,
+        });
+        return;
+      }
+      navigateToConfirmation({ forceBottomSheet: true });
+    },
+    [navigateToConfirmation],
+  );
+
   const buildDeps = useCallback(
     (
       from: PredictHex,
@@ -241,7 +260,7 @@ export const useDepositFlow = ({
                   matched.transactionMeta.status ===
                   TransactionStatus.unapproved,
                 presentConfirmation: () =>
-                  navigateToConfirmation({ forceBottomSheet: true }),
+                  presentPendingTransfer(matched.transactionMeta.id),
                 getTransaction: (id) =>
                   Engine.context.TransactionController.state.transactions.find(
                     (transaction) => transaction.id === id,
@@ -284,7 +303,7 @@ export const useDepositFlow = ({
         });
       },
     }),
-    [addressPollIntervalMs, navigateToConfirmation, store, venueId],
+    [addressPollIntervalMs, presentPendingTransfer, store, venueId],
   );
 
   /** Whether an open deposit already has a submitted or committed transfer waiting to finish and report. */

@@ -1,8 +1,6 @@
-import { toUsdcBaseUnits } from '../../../funding';
+import { MINIMUM_DEPOSIT_USD, toUsdcBaseUnits } from '../../../funding';
 import type { PredictAmount } from '../../../types';
 
-/** The Polymarket deposit rules: at least 1 USD, no maximum. */
-export const MINIMUM_DEPOSIT_USD = 1;
 const MAX_INPUT_DIGITS = 9;
 const USDC_BASE_UNITS_PER_CENT = BigInt(10_000);
 const CENTS_PER_DOLLAR = BigInt(100);

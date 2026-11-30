@@ -11,7 +11,15 @@ import {
   clearAllSessionDepositTransfers,
   recordSessionDepositTransfer,
 } from '../../../funding';
-import { makeDepositTransferTx } from '../../../funding/deposit/testUtils';
+import {
+  flushMicrotasks,
+  makeDepositTransferTx,
+} from '../../../funding/deposit/testUtils';
+import {
+  addPayDepositSession,
+  clearPayDepositSessions,
+} from '../../../funding/payDeposit/payDepositSessions';
+import { ConfirmationLaunchSource } from '../../../../../Views/confirmations/components/confirm/confirm-component';
 import { encodeUsdcTransfer } from '../../../funding/deposit/usdcTransfer';
 import type {
   PredictAmount,
@@ -40,11 +48,13 @@ jest.mock('../../../../../../core/Engine', () => ({
   },
 }));
 
+const mockNavigateToConfirmation = jest.fn();
+
 jest.mock(
   '../../../../../Views/confirmations/hooks/useConfirmNavigation',
   () => ({
     useConfirmNavigation: () => ({
-      navigateToConfirmation: jest.fn(),
+      navigateToConfirmation: mockNavigateToConfirmation,
     }),
   }),
 );
@@ -349,6 +359,74 @@ describe('useDepositFlow', () => {
             action === 'PredictFundingService:reportDepositTransfer',
         ),
       ).toHaveLength(1);
+    });
+  });
+
+  describe('continuing a deposit whose transfer awaits approval', () => {
+    const continueWithPendingTransfer = async () => {
+      const deposit = makeDeposit();
+      Engine.context.TransactionController.state.transactions = [
+        makeTx({ status: TransactionStatus.unapproved, hash: undefined }),
+      ];
+      jest
+        .mocked(Engine.controllerMessenger.call)
+        .mockImplementation((async () => deposit) as never);
+      const { result } = renderHookWithProvider(
+        () =>
+          useDepositFlow({
+            venueId: VENUE_ID,
+            environment: {
+              network: BASE_DEPOSIT_NETWORK,
+              transferMode: 'wallet',
+            },
+            fundingWallet: FUNDING_WALLET,
+            addressPollIntervalMs: 1000,
+          }),
+        { state: TEST_STATE },
+      );
+
+      await act(async () => {
+        result.current.payOpenDeposit(deposit);
+        await flushMicrotasks();
+      });
+    };
+
+    afterEach(() => {
+      clearPayDepositSessions();
+    });
+
+    it('reopens the MetaMask Pay deposit screen at its amount for a transfer it created', async () => {
+      addPayDepositSession({
+        transactionId: 'tx-1',
+        venueId: VENUE_ID,
+        from: FUNDING_WALLET,
+        network: BASE_DEPOSIT_NETWORK,
+        networkClientId: 'base-mainnet',
+        plan: {
+          chainId: BASE_DEPOSIT_NETWORK.chainId,
+          tokenContract: USDC,
+          amount: AMOUNT,
+          depositAddress: DEPOSIT_ADDRESS,
+          planExpiresAt: new Date(
+            Date.now() + 10 * 60_000,
+          ).toISOString() as PredictTimestamp,
+        },
+      });
+
+      await continueWithPendingTransfer();
+
+      expect(mockNavigateToConfirmation).toHaveBeenCalledWith({
+        launchedFrom: ConfirmationLaunchSource.PredictNextDeposit,
+        amount: AMOUNT,
+      });
+    });
+
+    it('presents any other pending transfer in the bottom sheet', async () => {
+      await continueWithPendingTransfer();
+
+      expect(mockNavigateToConfirmation).toHaveBeenCalledWith({
+        forceBottomSheet: true,
+      });
     });
   });
 });

@@ -143,9 +143,10 @@ const hasPlan = (deposit: PredictDepositOperation): boolean =>
 const isRequestingAddress = (deposit: PredictDepositOperation): boolean =>
   deposit.next?.kind === 'wait' && deposit.depositAddress === null;
 
-/** Whether what the wallet submitted still pays exactly the plan. */
-const paysPlan = (
-  submitted: SubmittedDepositTransfer,
+/** Whether a transfer pays exactly the plan: what the wallet submitted, or
+ * what a confirmation is about to submit. */
+export const paysPlan = (
+  submitted: Pick<SubmittedDepositTransfer, 'chainId' | 'to' | 'data'>,
   plan: PredictFundingPlan,
 ): boolean => {
   const decoded = decodeUsdcTransfer(submitted.data);
@@ -162,8 +163,11 @@ const paysPlan = (
 
 /** Cancels a deposit the app will not pay. Best effort: an open deposit
  * left behind blocks only the next one, which then offers Cancel. */
-const cancelQuietly = async (
-  deps: DepositWorkflowDeps,
+export const cancelQuietly = async (
+  deps: {
+    funding: Pick<DepositFunding, 'cancelDeposit'>;
+    logError: DepositWorkflowDeps['logError'];
+  },
   deposit: PredictDepositOperation,
 ): Promise<void> => {
   try {
@@ -174,8 +178,10 @@ const cancelQuietly = async (
 };
 
 /** Reads a deposit again while the venue prepares its address. */
-const awaitFundingPlan = async (
-  deps: DepositWorkflowDeps,
+export const awaitFundingPlan = async (
+  deps: Pick<DepositWorkflowDeps, 'wait' | 'addressPoll' | 'logError'> & {
+    funding: Pick<DepositFunding, 'getDeposit'>;
+  },
   deposit: PredictDepositOperation,
 ): Promise<PredictDepositOperation> => {
   let current = deposit;

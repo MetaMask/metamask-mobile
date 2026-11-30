@@ -41,6 +41,7 @@ PredictNext/
   funding/
     index.ts                   # resolvePredictFunding, the legacy deposit gate, usePredictNextDepositAvailable
     deposit/                   # Kalshi deposit workflow: Funding Plan check, USDC transfer, executors
+    payDeposit/                # MetaMask Pay deposit: launcher, Continue, check before submit, report
   homeSection/
     index.ts                   # Wallet Homepage Predictions section
     PredictHomeSection.tsx     # Legacy section, moved as-is to Predict/homeSection; next renders Positions or discovery

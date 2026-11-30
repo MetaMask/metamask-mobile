@@ -24,6 +24,7 @@ export enum AlertKeys {
   OriginTrustSignalWarning = 'origin_trust_signal_warning',
   PendingTransaction = 'pending_transaction',
   PerpsDepositMinimum = 'perps_deposit_minimum',
+  PredictDepositPlanExpiring = 'predict_deposit_plan_expiring',
   HeadlessBuyError = 'headless_buy_error',
   LighterAccountLookupPending = 'lighter_account_lookup_pending',
   LighterAccountLookupFailed = 'lighter_account_lookup_failed',

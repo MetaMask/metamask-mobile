@@ -6,6 +6,7 @@ import { useTransactionDepositLimitAlert } from './useTransactionDepositLimitAle
 import { useAccountNoFundsAlert } from './useAccountNoFundsAlert';
 import { useLighterDepositMinimumAlert } from './useLighterDepositMinimumAlert';
 import { useLighterWithdrawMinimumAlert } from './useLighterWithdrawMinimumAlert';
+import { usePredictDepositMinimumAlert } from './usePredictDepositAlerts';
 
 export function usePendingAmountAlerts({
   pendingFiatAmount,
@@ -32,6 +33,10 @@ export function usePendingAmountAlerts({
     pendingAmount: pendingFiatAmount,
   });
 
+  const predictDepositMinimumAlert = usePredictDepositMinimumAlert({
+    pendingAmount: pendingFiatAmount,
+  });
+
   const accountNoFundsAlert = useAccountNoFundsAlert();
 
   return useMemo(
@@ -41,6 +46,7 @@ export function usePendingAmountAlerts({
       ...depositLimitAlert,
       ...lighterDepositMinimumAlert,
       ...lighterWithdrawMinimumAlert,
+      ...predictDepositMinimumAlert,
       ...accountNoFundsAlert,
     ],
     [
@@ -49,6 +55,7 @@ export function usePendingAmountAlerts({
       depositLimitAlert,
       lighterDepositMinimumAlert,
       lighterWithdrawMinimumAlert,
+      predictDepositMinimumAlert,
       accountNoFundsAlert,
     ],
   );

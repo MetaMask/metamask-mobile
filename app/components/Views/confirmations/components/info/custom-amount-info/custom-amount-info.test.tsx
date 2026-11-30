@@ -72,6 +72,7 @@ import {
   useSnapAmountToMax,
 } from '../../../hooks/custom-amount/useSnapAmountToMax';
 import { PredictNextDepositInfo } from '../predict-next-deposit-info';
+import { usePredictDepositConfirmation } from '../../../../../UI/PredictNext';
 import useNavbar from '../../../hooks/ui/useNavbar';
 import { useAddToken } from '../../../hooks/tokens/useAddToken';
 import {
@@ -164,6 +165,13 @@ jest.mock('@metamask/design-system-react-native', () => {
 jest.mock('../../../hooks/ui/useClearConfirmationOnBackSwipe');
 jest.mock('../../../hooks/ui/useNavbar');
 jest.mock('../../../hooks/tokens/useAddToken');
+jest.mock('../../../../../UI/PredictNext', () => ({
+  usePredictDepositConfirmation: jest.fn(),
+  usePredictLegacyDeposit: () => ({
+    isAvailable: false,
+    isAvailableNow: () => false,
+  }),
+}));
 jest.mock('../../../hooks/custom-amount/useSnapAmountToMax', () => ({
   ...jest.requireActual('../../../hooks/custom-amount/useSnapAmountToMax'),
   useSnapAmountToMax: jest.fn(),
@@ -3484,10 +3492,46 @@ describe('CustomAmountInfo', () => {
         ),
       });
 
+    const usePredictDepositConfirmationMock = jest.mocked(
+      usePredictDepositConfirmation,
+    );
+
     beforeEach(() => {
       useTransactionCustomAmountMock.mockReturnValue(
         createCustomAmountMock({ amountFiat: '0', hasInput: false }),
       );
+      usePredictDepositConfirmationMock.mockReturnValue({
+        isPredictDeposit: true,
+        minimumAmountUsd: 1,
+        submit: 'not_ready',
+      });
+    });
+
+    it('keeps Add funds disabled until the transfer pays a Funding Plan with time left', async () => {
+      useTransactionCustomAmountMock.mockReturnValue(
+        createCustomAmountMock({ amountFiat: '25.50' }),
+      );
+      const view = renderPredictNextDeposit();
+      await act(async () => {
+        fireEvent.press(view.getByTestId('deposit-keyboard-done-button'));
+      });
+      useTransactionPayQuotesMock.mockReturnValue([{}] as never);
+      useTransactionPayQuotesLastUpdatedMock.mockReturnValue(1);
+      view.rerender(<PredictNextDepositInfo />);
+      expect(
+        view.getByTestId(ConfirmationFooterSelectorIDs.CONFIRM_BUTTON),
+      ).toBeDisabled();
+
+      usePredictDepositConfirmationMock.mockReturnValue({
+        isPredictDeposit: true,
+        minimumAmountUsd: 1,
+        submit: 'ready',
+      });
+      view.rerender(<PredictNextDepositInfo />);
+
+      expect(
+        view.getByTestId(ConfirmationFooterSelectorIDs.CONFIRM_BUTTON),
+      ).not.toBeDisabled();
     });
 
     it('offers the 10%, 25%, 50% and 90% keys and no Max key', () => {

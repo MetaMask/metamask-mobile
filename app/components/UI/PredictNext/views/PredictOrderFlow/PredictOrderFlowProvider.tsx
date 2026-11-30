@@ -18,6 +18,7 @@ import {
 import { formatThresholdLine } from '../../events/shared/formatting';
 import { usePredictNextDepositAvailable } from '../../funding';
 import { PredictNextRoutes } from '../../navigation/routes';
+import { usePredictDepositLauncher } from '../PredictDeposit';
 import type {
   PredictEvent,
   PredictMarket,
@@ -139,13 +140,22 @@ const SupportedOrderFlowSheet = ({
   // through the Predict root route.
   const navigation = useNavigation<AppNavigationProp>();
   const canDeposit = usePredictNextDepositAvailable(intent.venueId);
+  const openDepositScreen = useCallback(
+    () =>
+      navigation.navigate(Routes.PREDICT.ROOT, {
+        screen: PredictNextRoutes.DEPOSIT,
+        params: { venueId: intent.venueId },
+      }),
+    [intent.venueId, navigation],
+  );
+  const launchDeposit = usePredictDepositLauncher(intent.venueId, {
+    openDepositScreen,
+    stack: Routes.PREDICT.ROOT,
+  });
   const openDeposit = useCallback(() => {
     onClose();
-    navigation.navigate(Routes.PREDICT.ROOT, {
-      screen: PredictNextRoutes.DEPOSIT,
-      params: { venueId: intent.venueId },
-    });
-  }, [intent.venueId, navigation, onClose]);
+    launchDeposit();
+  }, [launchDeposit, onClose]);
 
   useEffect(() => {
     if (rejected) {

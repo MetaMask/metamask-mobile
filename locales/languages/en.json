@@ -104,6 +104,9 @@
     "perps_deposit_minimum": {
       "message": "Minimum $10"
     },
+    "predict_deposit_plan_expiring": {
+      "message": "This deposit offer is about to expire. Tap the amount, then Continue to get a new one."
+    },
     "insufficient_pay_token_balance": {
       "message": "Insufficient funds"
     },
@@ -4268,6 +4271,13 @@
       "notification": {
         "completed_title": "Deposit complete",
         "completed_description": "{{amount}} is ready to trade."
+      },
+      "pay_errors": {
+        "minimum": "The minimum deposit is $1.",
+        "in_progress": "Another deposit is still in progress. Finish or cancel it on the Predictions home screen, then try again.",
+        "amount_rejected": "This amount wasn't accepted. Try a different amount.",
+        "address_pending": "The deposit address isn't ready yet. Try again in a moment.",
+        "signing_refused": "This deposit couldn't be authorized. Try again."
       }
     },
     "withdraw": {

@@ -55,7 +55,9 @@ jest.mock('../../../../../core/Engine', () => ({
     },
   },
 }));
-jest.mock('../../external/types/transaction-pay-amount');
+jest.mock('../../external/types/transaction-pay-amount', () => ({
+  getTransactionPayAmountCalls: jest.fn(),
+}));
 jest.mock('../transactions/useTransactionAccountOverride');
 jest.mock('../transactions/useUpdateTokenAmount');
 jest.mock('./useTransactionPayData');
