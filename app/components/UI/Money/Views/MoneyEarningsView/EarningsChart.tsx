@@ -174,6 +174,7 @@ const EarningsChart = ({
 
     return (
       <EarningsChartPlot
+        key={selectedRange}
         points={points}
         chartAmountsUsd={chartAmountsUsd}
         xAxisLabels={xAxisLabels}
