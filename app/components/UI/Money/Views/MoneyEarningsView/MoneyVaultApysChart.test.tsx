@@ -1,11 +1,23 @@
 import React from 'react';
 import { AccessibilityInfo } from 'react-native';
-import { act } from '@testing-library/react-native';
+import { act, fireEvent } from '@testing-library/react-native';
+import { withTiming } from 'react-native-reanimated';
 import renderWithProvider from '../../../../../util/test/renderWithProvider';
 import { strings } from '../../../../../../locales/i18n';
 import MoneyVaultApysChart from './MoneyVaultApysChart';
 import { MoneyEarningsViewTestIds } from './MoneyEarningsView.testIds';
 import type { MoneyVaultApysChartModel } from './MoneyVaultApysChart.types';
+
+jest.mock('react-native-reanimated', () => {
+  const mockReanimated = jest.requireActual('react-native-reanimated/mock');
+
+  return {
+    ...mockReanimated,
+    useAnimatedProps: jest.fn((updater) => updater()),
+    useSharedValue: jest.fn((value) => ({ value })),
+    withTiming: jest.fn((value) => value),
+  };
+});
 
 const createModel = (): MoneyVaultApysChartModel => ({
   points: [
@@ -42,6 +54,10 @@ const createGestureEvent = (locationX: number) => ({
 });
 
 describe('MoneyVaultApysChart', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
   afterEach(() => {
     jest.restoreAllMocks();
   });
@@ -86,6 +102,28 @@ describe('MoneyVaultApysChart', () => {
     expect(
       queryByTestId(MoneyEarningsViewTestIds.APY_CHART_SELECTOR_LINE),
     ).not.toBeOnTheScreen();
+  });
+
+  it('starts animations after the screen transition completes', () => {
+    const withTimingMock = jest.mocked(withTiming);
+    const { getByTestId, rerender } = renderWithProvider(
+      <MoneyVaultApysChart
+        model={createModel()}
+        isScreenTransitionComplete={false}
+      />,
+    );
+
+    fireEvent(getByTestId(MoneyEarningsViewTestIds.APY_CHART_PLOT), 'layout', {
+      nativeEvent: { layout: { width: 320 } },
+    });
+
+    expect(withTimingMock).not.toHaveBeenCalled();
+
+    rerender(
+      <MoneyVaultApysChart model={createModel()} isScreenTransitionComplete />,
+    );
+
+    expect(withTimingMock).toHaveBeenCalled();
   });
 
   it('shows only the selector line during scrub and restores the latest marker on release', () => {

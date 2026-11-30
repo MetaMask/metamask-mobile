@@ -93,6 +93,7 @@ interface MoneyVaultApysChartProps {
   model: MoneyVaultApysChartModel;
   onActiveIndexChange?: (index: number | null) => void;
   setScrollEnabled?: (enabled: boolean) => void;
+  isScreenTransitionComplete?: boolean;
 }
 
 const getPointAccessibilityLabel = (
@@ -116,6 +117,7 @@ const MoneyVaultApysChart = ({
   model,
   onActiveIndexChange,
   setScrollEnabled,
+  isScreenTransitionComplete = true,
 }: MoneyVaultApysChartProps): React.ReactElement => {
   const { colors } = useTheme();
   const locale = I18n.locale;
@@ -180,7 +182,7 @@ const MoneyVaultApysChart = ({
         strings('money.earnings.apy_chart_accessibility'));
 
   useEffect(() => {
-    if (!path || plotWidth <= 0) {
+    if (!isScreenTransitionComplete || !path || plotWidth <= 0) {
       return;
     }
 
@@ -212,7 +214,14 @@ const MoneyVaultApysChart = ({
         }
       },
     );
-  }, [effectivePlotWidth, lineRevealWidth, markerReveal, path, plotWidth]);
+  }, [
+    effectivePlotWidth,
+    isScreenTransitionComplete,
+    lineRevealWidth,
+    markerReveal,
+    path,
+    plotWidth,
+  ]);
 
   useEffect(
     () => () => {
@@ -232,7 +241,7 @@ const MoneyVaultApysChart = ({
     cancelAnimation(markerPulse);
     markerPulse.value = 0;
 
-    if (isLatestMarkerVisible) {
+    if (isScreenTransitionComplete && isLatestMarkerVisible) {
       markerPulse.value = withRepeat(
         withTiming(1, {
           duration: APY_CHART_MARKER_PULSE_DURATION,
@@ -246,7 +255,7 @@ const MoneyVaultApysChart = ({
     }
 
     return () => cancelAnimation(markerPulse);
-  }, [isLatestMarkerVisible, markerPulse]);
+  }, [isLatestMarkerVisible, isScreenTransitionComplete, markerPulse]);
 
   const handlePlotLayout = useCallback((event: LayoutChangeEvent): void => {
     setPlotWidth(event.nativeEvent.layout.width);

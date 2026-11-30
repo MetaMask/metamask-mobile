@@ -105,8 +105,16 @@ jest.mock('./ApyTab', () => {
 
   return {
     __esModule: true,
-    default: () =>
-      mockReact.createElement(mockReactNative.Text, { testID: 'apy-child' }),
+    default: ({
+      isScreenTransitionComplete,
+    }: {
+      isScreenTransitionComplete?: boolean;
+    }) =>
+      mockReact.createElement(
+        mockReactNative.Text,
+        { testID: 'apy-child' },
+        String(isScreenTransitionComplete),
+      ),
   };
 });
 
@@ -151,5 +159,13 @@ describe('MoneyEarningsView transition gating', () => {
     fireEvent.press(getByTestId(MoneyEarningsViewTestIds.TAB_EARNINGS));
 
     expect(mockTransitionHookMounts).toBe(1);
+  });
+
+  it('passes the completed screen transition to the APY tab', () => {
+    const { getByTestId } = render(<MoneyEarningsView />);
+
+    fireEvent.press(getByTestId(MoneyEarningsViewTestIds.TAB_APY));
+
+    expect(getByTestId('apy-child')).toHaveTextContent('true');
   });
 });

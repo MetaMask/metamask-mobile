@@ -197,7 +197,13 @@ const AverageApySection = ({
   </Box>
 );
 
-const ApyTab = (): React.ReactElement => {
+interface ApyTabProps {
+  isScreenTransitionComplete?: boolean;
+}
+
+const ApyTab = ({
+  isScreenTransitionComplete = true,
+}: ApyTabProps): React.ReactElement => {
   const tw = useTailwind();
   const {
     data,
@@ -314,6 +320,7 @@ const ApyTab = (): React.ReactElement => {
             model={model}
             onActiveIndexChange={setSelectedPointIndex}
             setScrollEnabled={setScrollEnabled}
+            isScreenTransitionComplete={isScreenTransitionComplete}
           />
         </>
       ) : null}
