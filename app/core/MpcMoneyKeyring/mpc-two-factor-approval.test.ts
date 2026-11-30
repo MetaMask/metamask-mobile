@@ -14,6 +14,27 @@ const expectedRequest = {
   reason: { operation: 'money.mpcSign' },
 };
 
+describe('MPC_APPROVAL_AUDIENCE', () => {
+  it('uses the host of the configured MPC service', () => {
+    jest.replaceProperty(process, 'env', {
+      ...process.env,
+      MM_MONEY_MPC_CLOUD_URL: 'https://mpc.example/v2',
+    });
+
+    jest.isolateModules(() => {
+      const { MPC_APPROVAL_AUDIENCE: audience } = jest.requireActual<
+        typeof import('./mpc-two-factor-approval')
+      >('./mpc-two-factor-approval');
+
+      expect(audience).toBe('mpc.example');
+    });
+  });
+
+  it('defaults to the dev MPC service host', () => {
+    expect(MPC_APPROVAL_AUDIENCE).toBe('mpc-service.dev-api.cx.metamask.io');
+  });
+});
+
 describe('createMpcTwoFactorApproval', () => {
   it('verifies, then returns the approval bound to the signature hash', async () => {
     const calls: string[] = [];
