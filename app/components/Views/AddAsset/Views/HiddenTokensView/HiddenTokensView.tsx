@@ -172,7 +172,7 @@ const HiddenTokensView = () => {
 
   return (
     <SafeAreaView
-      edges={['left', 'right', 'bottom']}
+      edges={['left', 'right']}
       style={tw.style('flex-1 bg-default', { paddingTop: insets.top })}
       testID={ImportTokenViewSelectorsIDs.HIDDEN_TOKENS_CONTAINER}
     >
@@ -202,6 +202,7 @@ const HiddenTokensView = () => {
         </Box>
       ) : (
         <FlashList
+          contentContainerStyle={{ paddingBottom: insets.bottom }}
           data={rows}
           renderItem={renderItem}
           keyExtractor={(item) => item.assetId}
