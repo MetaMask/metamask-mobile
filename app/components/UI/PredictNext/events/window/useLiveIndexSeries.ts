@@ -373,7 +373,12 @@ export const useLiveIndexSeries = (
       // Not newer than what we hold (a replay for another watcher, or a
       // snapshot behind the ticks): take its history, keep the status.
       if (latest && !isOlderLiveFrame(latest, tick)) {
-        buffer = mergeIndexHistory(points, buffer, bufferOptions);
+        buffer = mergeIndexHistory(
+          points,
+          buffer,
+          bufferOptions,
+          latest.settlementAverage?.final ? latest.observedAt : undefined,
+        );
         scheduleFlush();
         return;
       }
