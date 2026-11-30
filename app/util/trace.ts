@@ -618,10 +618,9 @@ export interface TraceRequest {
   parentContext?: Span;
 
   /**
-   * Name of the parent trace, used to re-attach this trace when it is
-   * buffered before consent is known and replayed later.
-   * Needed when the parent was buffered too, because then there is no
-   * `parentContext` span to read the name from.
+   * Fallback parent trace name used to reconnect buffered child spans to their
+   * parent when {@link flushBufferedTraces} replays spans captured before
+   * metrics consent resolved (when `parentContext` was `undefined`).
    */
   parentTraceName?: TraceName;
 
@@ -1177,6 +1176,11 @@ export async function flushBufferedTraces() {
             parentSpan = span;
             break;
           }
+        }
+        if (!parentSpan) {
+          parentSpan = getTraceContext({
+            name: bufferedItem.parentTraceName as TraceName,
+          });
         }
       }
 
