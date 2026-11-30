@@ -115,4 +115,74 @@ describe('useDepositEnvironment', () => {
       reason: 'invalid_catalog',
     });
   });
+
+  describe('MM_PREDICT_DEPOSIT_TEST_ADDRESS override', () => {
+    const TEST_ADDRESS = '0x2222222222222222222222222222222222222222';
+    const originalTestAddress = process.env.MM_PREDICT_DEPOSIT_TEST_ADDRESS;
+    const originalEnvironment = process.env.METAMASK_ENVIRONMENT;
+    const devGlobal = globalThis as unknown as Record<
+      string,
+      boolean | undefined
+    >;
+    const originalDev = devGlobal.__DEV__;
+
+    afterEach(() => {
+      if (originalTestAddress === undefined) {
+        delete process.env.MM_PREDICT_DEPOSIT_TEST_ADDRESS;
+      } else {
+        process.env.MM_PREDICT_DEPOSIT_TEST_ADDRESS = originalTestAddress;
+      }
+      if (originalEnvironment === undefined) {
+        delete process.env.METAMASK_ENVIRONMENT;
+      } else {
+        process.env.METAMASK_ENVIRONMENT = originalEnvironment;
+      }
+      devGlobal.__DEV__ = originalDev;
+    });
+
+    it('resolves Base mainnet wallet mode over a sandbox catalog in dev', () => {
+      devGlobal.__DEV__ = true;
+      process.env.METAMASK_ENVIRONMENT = 'dev';
+      process.env.MM_PREDICT_DEPOSIT_TEST_ADDRESS = TEST_ADDRESS;
+
+      const resolved = renderEnvironmentHook(readyCapabilities('sandbox'));
+
+      expect(resolved.result.current).toStrictEqual({
+        status: 'ready',
+        environment: {
+          network: BASE_DEPOSIT_NETWORK,
+          transferMode: 'wallet',
+        },
+      });
+    });
+
+    it('keeps sandbox simulated mode when override is set in production or non-dev builds', () => {
+      process.env.MM_PREDICT_DEPOSIT_TEST_ADDRESS = TEST_ADDRESS;
+      devGlobal.__DEV__ = true;
+      process.env.METAMASK_ENVIRONMENT = 'production';
+
+      expect(
+        renderEnvironmentHook(readyCapabilities('sandbox')).result.current,
+      ).toStrictEqual({
+        status: 'ready',
+        environment: {
+          network: BASE_SEPOLIA_DEPOSIT_NETWORK,
+          transferMode: 'simulated',
+        },
+      });
+
+      process.env.METAMASK_ENVIRONMENT = 'dev';
+      devGlobal.__DEV__ = false;
+
+      expect(
+        renderEnvironmentHook(readyCapabilities('sandbox')).result.current,
+      ).toStrictEqual({
+        status: 'ready',
+        environment: {
+          network: BASE_SEPOLIA_DEPOSIT_NETWORK,
+          transferMode: 'simulated',
+        },
+      });
+    });
+  });
 });

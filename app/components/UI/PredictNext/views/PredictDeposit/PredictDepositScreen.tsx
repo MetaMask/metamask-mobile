@@ -24,6 +24,7 @@ import HeaderStandardGlass from '../../../../../component-library/components-tem
 import { selectPredictBrandRefreshEnabled } from '../../../../../selectors/featureFlagController/predictBrandRefresh';
 import { selectEvmAddress } from '../../../../../selectors/accountsController';
 import { useNetworkTier } from '../../../../../hooks/useNetworkTier';
+import { getPredictDepositTestAddress } from '../../config/depositEnvironment';
 import { PredictErrorCode } from '../../errors';
 import type { DepositOutcome } from '../../funding';
 import type { PredictNextStackParamList } from '../../navigation/types';
@@ -158,6 +159,7 @@ export const PredictDepositScreen = (): React.JSX.Element => {
       : undefined;
   const isEnvironmentReady = environmentResolution.status === 'ready';
   const isSimulated = environment?.transferMode === 'simulated';
+  const isTestAddressOverride = Boolean(getPredictDepositTestAddress());
   const isOffline = useNetworkTier() === 'NONE';
   const balance = useUsdcBalance({
     network: environment?.network,
@@ -182,7 +184,10 @@ export const PredictDepositScreen = (): React.JSX.Element => {
   const isComplete = isCompleteDepositAmount(input);
   const isBelowMinimum = isComplete && !meetsDepositMinimum(input);
   const isShort =
-    isEnvironmentReady && !isSimulated && exceedsBalance(input, balance);
+    isEnvironmentReady &&
+    !isSimulated &&
+    !isTestAddressOverride &&
+    exceedsBalance(input, balance);
   const canContinue =
     isEnvironmentReady &&
     Boolean(fundingWallet) &&

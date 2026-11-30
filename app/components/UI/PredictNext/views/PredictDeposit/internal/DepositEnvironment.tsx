@@ -5,6 +5,7 @@ import {
 } from '../../../capabilities';
 import type { PredictVenueCapabilitiesUnavailableReason } from '../../../capabilities/types';
 import {
+  getPredictDepositTestAddress,
   resolvePredictDepositEnvironment,
   type PredictDepositEnvironment,
 } from '../../../config/depositEnvironment';
@@ -37,8 +38,13 @@ export const useDepositEnvironment = (
       ? capabilities.retry
       : undefined;
 
+  const testAddress = getPredictDepositTestAddress();
+
   return useMemo(() => {
-    const environment = resolvePredictDepositEnvironment(venueEnvironment);
+    const environment = resolvePredictDepositEnvironment(
+      venueEnvironment,
+      testAddress,
+    );
     if (environment) {
       return { status: 'ready', environment };
     }
@@ -58,5 +64,11 @@ export const useDepositEnvironment = (
           ? unavailableReason
           : 'invalid_catalog',
     };
-  }, [venueEnvironment, capabilitiesStatus, unavailableReason, retry]);
+  }, [
+    venueEnvironment,
+    testAddress,
+    capabilitiesStatus,
+    unavailableReason,
+    retry,
+  ]);
 };
