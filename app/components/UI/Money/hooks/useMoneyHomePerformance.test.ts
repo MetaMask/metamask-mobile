@@ -446,6 +446,44 @@ describe('useMoneyHomePerformance', () => {
     );
   });
 
+  it('does not end a cancelled segment again on a second background', () => {
+    renderHook(() =>
+      useMoneyHomePerformance({ segments: segments(true, false) }),
+    );
+
+    setAppState('background');
+    mockEndTrace.mockClear();
+    setAppState('background');
+
+    expect(mockEndTrace).not.toHaveBeenCalled();
+  });
+
+  it('does not relabel a cancelled segment when unmounting while backgrounded', () => {
+    const { unmount } = renderHook(() =>
+      useMoneyHomePerformance({ segments: segments(true, false) }),
+    );
+
+    setAppState('background');
+    mockEndTrace.mockClear();
+    unmount();
+
+    expect(mockEndTrace).not.toHaveBeenCalled();
+  });
+
+  it('starts no spans when mounted while backgrounded', () => {
+    appState = 'background';
+
+    renderHook(() =>
+      useMoneyHomePerformance({ segments: segments(false, false) }),
+    );
+
+    expect(mockTrace).not.toHaveBeenCalled();
+
+    setAppState('active');
+
+    expect(mockTrace).toHaveBeenCalledTimes(2);
+  });
+
   it('backdates a late-enabled segment to the foreground time after a background cycle', () => {
     const mountTime = 1_786_370_400_000;
     const resumeTime = mountTime + 60_000;
