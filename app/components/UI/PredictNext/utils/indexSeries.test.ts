@@ -43,6 +43,30 @@ describe('mergeIndexHistory', () => {
     expect(merged).toEqual([point(0), point(5), point(12)]);
   });
 
+  it('keeps the settlement point when it falls inside the gap of the last history point', () => {
+    const settled = point(8, '60100');
+
+    const merged = mergeIndexHistory(
+      [point(0), point(5)],
+      [settled],
+      {},
+      settled.time,
+    );
+
+    expect(merged).toEqual([point(0), settled]);
+  });
+
+  it('thins a held point that is not the settlement point', () => {
+    const merged = mergeIndexHistory(
+      [point(0), point(5)],
+      [point(8, '60100')],
+      {},
+      point(20).time,
+    );
+
+    expect(merged).toEqual([point(0), point(5)]);
+  });
+
   it('returns the same series when the history is the held series', () => {
     const held = [point(0), point(5)];
 

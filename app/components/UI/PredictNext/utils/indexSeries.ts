@@ -103,15 +103,23 @@ export const toOrderedIndexPoints = (
 /**
  * Builds a new buffer from a snapshot that is not newer than the series
  * already held: the snapshot's points, then the held points after them. The
- * held points are thinned the same way as live ticks.
+ * held points are thinned the same way as live ticks. The held point at
+ * `finalTime` is the settlement point: it replaces a snapshot point that is
+ * too close to it, as it does for a live tick.
  */
 export const mergeIndexHistory = (
   history: readonly PredictIndexPoint[],
   buffer: readonly PredictIndexPoint[],
   options: IndexSeriesOptions = {},
+  finalTime?: PredictIndexPoint['time'],
 ): PredictIndexPoint[] => {
   const merged = toOrderedIndexPoints(history, options);
-  buffer.forEach((point) => appendIndexPoint(merged, point, options));
+  buffer.forEach((point) =>
+    appendIndexPoint(merged, point, {
+      ...options,
+      final: finalTime !== undefined && point.time === finalTime,
+    }),
+  );
   return merged;
 };
 
