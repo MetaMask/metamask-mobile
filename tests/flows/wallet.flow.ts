@@ -527,8 +527,10 @@ export const importWalletWithRecoveryPhrase = async ({
     );
     return;
   }
+  // Notification consent follows OptinMetrics whether or not metrics were
+  // accepted, so always advance past it (and the questionnaire when shown).
+  await dismissOnboardingInterestQuestionnaire();
   if (optInToMetrics) {
-    await dismissOnboardingInterestQuestionnaire();
     await waitForWalletHomePlaywright(resolveE2EWaitTimeoutMs(15_000));
   }
   //'Should dismiss Enable device Notifications checks alert'
@@ -646,8 +648,10 @@ export const CreateNewWallet = async ({
 
   await MetaMetricsOptInView.tapAgreeButton();
 
+  // Notification consent follows OptinMetrics whether or not metrics were
+  // accepted, so always advance past it (and the questionnaire when shown).
+  await dismissOnboardingInterestQuestionnaire();
   if (optInToMetrics) {
-    await dismissOnboardingInterestQuestionnaire();
     // iOS Appium: wallet-screen often exists but reports displayed=false; use readiness helpers.
     await waitForWalletHomePlaywright(resolveE2EWaitTimeoutMs(15_000));
   }

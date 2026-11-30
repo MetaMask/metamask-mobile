@@ -146,9 +146,10 @@ export const completeNewUserQrSyncSrp = async ({
   }
   await MetaMetricsOptInView.tapAgreeButton();
 
+  // Notification consent follows OptinMetrics whether or not metrics were
+  // accepted, so always advance past it (and the questionnaire when shown).
+  await dismissOnboardingInterestQuestionnaire();
   if (optInToMetrics) {
-    await dismissOnboardingInterestQuestionnaire();
-
     try {
       await ExperienceEnhancerBottomSheet.tapIAgree();
     } catch {
