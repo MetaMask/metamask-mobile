@@ -111,8 +111,9 @@ export const MarketStandardCard = React.memo(
 
     // A blank question would leave an empty title: name the card by its yes
     // side instead.
+    const question = market.question.trim();
     const title =
-      (useOutcomeLabels && market.question.trim()) || yesOutcome.label;
+      useOutcomeLabels && question !== '' ? question : yesOutcome.label;
 
     return (
       <MarketCard.Root testID={MarketStandardCardTestIds.card(market.id)}>

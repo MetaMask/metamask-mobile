@@ -48,7 +48,7 @@ const WindowSettlementSheet = ({
   window: windowInfo,
   onClose,
 }: WindowSettlementSheetProps) => {
-  const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
+  const isGlassHeader = useSelector(selectGlassHeadersEnabled);
   const sheetRef = useRef<BottomSheetRef>(null);
 
   useEffect(() => {

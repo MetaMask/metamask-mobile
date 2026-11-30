@@ -81,7 +81,7 @@ const historyFor = (id: string, range?: string) => ({
 
 const serveEvent = (event: PredictEvent, positions: unknown[] = []) =>
   mockPredictNextMessenger(
-    (action: string, _venueId: string, id: string, range?: string) => {
+    async (action: string, _venueId: string, id: string, range?: string) => {
       if (action === 'PredictMarketDataService:getEvent') {
         return Promise.resolve(event);
       }
@@ -97,7 +97,7 @@ const serveEvent = (event: PredictEvent, positions: unknown[] = []) =>
 
 const renderEvent = (event: PredictEvent, flags: Record<string, unknown>) =>
   renderPredictEventScreen(
-    { venueId, eventId: event.id as PredictEntityId, titleSnapshot: '' },
+    { venueId, eventId: event.id, titleSnapshot: '' },
     { remoteFeatureFlags: flags },
   );
 
