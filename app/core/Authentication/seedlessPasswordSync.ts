@@ -286,6 +286,8 @@ export const syncPasswordAndUnlockWallet = async (
         );
     }
   } catch (err) {
+    Logger.error(err as Error, 'Error in syncPasswordAndUnlockWallet');
+
     // Lock app again on error after partial unlock/reconciliation without
     // resetting navigation so the caller's error handler can route cleanly.
     await deps.lockApp({ locked: true, reset: false, navigateToLogin: false });
