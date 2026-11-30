@@ -1375,7 +1375,7 @@ jobs:
           find ./tests/coverage/coverage-* -name 'coverage-*.json' -exec mv {} ./tests/coverage/ \;
       - run: yarn test:merge-coverage
       # Pull requests collect coverage for changed files only, so the global
-      # thresholds are enforced in the merge queue and on push instead.
+      # thresholds run on push to main only. This job does not run in the merge queue.
       - name: Validate global coverage thresholds
         if: ${{ github.event_name != 'pull_request' }}
         run: yarn test:validate-coverage
