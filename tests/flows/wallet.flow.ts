@@ -398,7 +398,7 @@ export const dismissOnboardingInterestQuestionnaire =
 
         if (
           await isOptionalElementVisible(
-            () => OnboardingNotificationPermissionView.skipButton,
+            async () => OnboardingNotificationPermissionView.skipButton,
             OPTIONAL_SHEET_MAX_ABSENT_MS,
           )
         ) {
