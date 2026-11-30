@@ -413,20 +413,23 @@ jobs:
       inputs.channel == 'production'
     permissions:
       contents: read
-      pull-requests: read # release PR merge state
+      id-token: write # token exchange for the team approval check
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout scripts
-        uses: actions/checkout@v6
+      - name: Get token
+        id: get-token
+        uses: MetaMask/github-tools/.github/actions/get-token@v1
         with:
-          sparse-checkout: .github/scripts
+          token-exchange-url: ${{ vars.TOKEN_EXCHANGE_URL }}
+          permissions: |
+            members: read
 
-      - name: Require the release PR to meet the stable branch rules
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PR_NUMBER: ${{ needs.validate-pr.outputs.pr_number }}
-          EXPECTED_SHA: ${{ needs.validate-pr.outputs.commit_sha }}
-        run: .github/scripts/verify-release-pr-mergeable.sh
+      - name: Await approval from mobile release team
+        uses: op5dev/require-team-approval@dfd7b8b9a88bf82a955c103f7e19642b0411aecd
+        with:
+          team: release-team
+          pr-number: ${{ needs.validate-pr.outputs.pr_number }}
+          token: ${{ steps.get-token.outputs.token }}
 
   push-update-ios:
     name: Push EAS Update (iOS)
