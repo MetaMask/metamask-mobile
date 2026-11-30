@@ -92,7 +92,7 @@ const MembershipBanner = ({
             isDisabled: isActionBusy,
             isLoading: isActionBusy,
           }}
-          twClassName="mt-3"
+          className="mt-3"
           testID={ProHubTestIds.MEMBERSHIP_ALERT_BANNER(model.statusKind)}
         />
       ) : null}
@@ -103,7 +103,7 @@ const MembershipBanner = ({
           testID={ProHubTestIds.MEMBERSHIP_RESUME_ERROR}
           accessibilityRole="alert"
           accessibilityLiveRegion="polite"
-          twClassName="mt-2"
+          className="mt-2"
         >
           {actionErrorMessage}
         </Text>
