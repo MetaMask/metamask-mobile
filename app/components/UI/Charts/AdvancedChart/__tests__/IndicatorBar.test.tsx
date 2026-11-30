@@ -51,4 +51,31 @@ describe('IndicatorBar', () => {
 
     expect(onMAPress).toHaveBeenCalledTimes(1);
   });
+
+  it('renders inside a horizontal ScrollView when isScrollable is set', () => {
+    const { getByTestId, getByLabelText } = render(
+      <IndicatorBar
+        isScrollable
+        toggleIndicators={[{ name: 'RSI' }, { name: 'EMA21' }]}
+      />,
+    );
+
+    expect(getByTestId('indicator-bar-scroll').props.horizontal).toBe(true);
+    expect(getByLabelText('EMA21')).toBeOnTheScreen();
+  });
+
+  it('does not render a ScrollView by default', () => {
+    const { queryByTestId } = render(<IndicatorBar />);
+
+    expect(queryByTestId('indicator-bar-scroll')).toBeNull();
+  });
+
+  it('hides the MA button when showMAPicker is false', () => {
+    const { queryByLabelText, getByLabelText } = render(
+      <IndicatorBar showMAPicker={false} />,
+    );
+
+    expect(queryByLabelText('MA')).toBeNull();
+    expect(getByLabelText('RSI')).toBeOnTheScreen();
+  });
 });

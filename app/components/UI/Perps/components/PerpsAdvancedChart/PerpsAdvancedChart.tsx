@@ -18,6 +18,9 @@ import {
   type PositionLines,
   type PositionLineColors,
   type ChartRangeSettlePayload,
+  type IndicatorDefinitions,
+  type IndicatorType,
+  type LegendMode,
 } from '../../../Charts/AdvancedChart/AdvancedChart.types';
 import { useTheme } from '../../../../../util/theme';
 import type { Colors } from '../../../../../util/theme/models';
@@ -68,6 +71,10 @@ export interface PerpsAdvancedChartProps {
   fallbackFetchMoreHistory?: () => void;
   /** Duration used for RN-backed older-bar pagination. */
   paginationDuration?: TimeDuration;
+  // TEMP (registry spike): forwarded to AdvancedChart.
+  indicators?: IndicatorType[];
+  indicatorDefinitions?: IndicatorDefinitions;
+  legendMode?: LegendMode;
 }
 
 /**
@@ -230,6 +237,9 @@ const PerpsAdvancedChart: React.FC<PerpsAdvancedChartProps> = ({
   fallbackDeliveryRevision = 0,
   fallbackFetchMoreHistory,
   paginationDuration,
+  indicators,
+  indicatorDefinitions,
+  legendMode,
 }) => {
   const {
     ohlcvData,
@@ -641,6 +651,9 @@ const PerpsAdvancedChart: React.FC<PerpsAdvancedChartProps> = ({
       currentPriceLineColorOverride={positionLineColors.currentPrice}
       volumeSuccessColorOverride={volumeColors.success}
       volumeErrorColorOverride={volumeColors.error}
+      indicators={indicators}
+      indicatorDefinitions={indicatorDefinitions}
+      legendMode={legendMode}
     />
   );
 };

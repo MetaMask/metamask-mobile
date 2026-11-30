@@ -1,5 +1,5 @@
 import React from 'react';
-import { Pressable } from 'react-native';
+import { Pressable, ScrollView } from 'react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import {
   Box,
@@ -32,6 +32,13 @@ interface IndicatorBarProps {
   isGlass?: boolean;
   /** Toggle buttons rendered after the MA picker. Defaults to the Token Details set. */
   toggleIndicators?: readonly ToggleIndicatorOption[];
+  /**
+   * Lays the buttons out in a horizontal ScrollView so long indicator lists
+   * can overflow the screen width. Defaults to false (fixed row).
+   */
+  isScrollable?: boolean;
+  /** Renders the MA picker button. Defaults to true. */
+  showMAPicker?: boolean;
 }
 
 const IndicatorBar: React.FC<IndicatorBarProps> = ({
@@ -41,6 +48,8 @@ const IndicatorBar: React.FC<IndicatorBarProps> = ({
   onIndicatorToggle,
   isGlass = false,
   toggleIndicators = TOKEN_DETAILS_TOGGLE_INDICATORS,
+  isScrollable = false,
+  showMAPicker = true,
 }) => {
   const tw = useTailwind();
 
@@ -49,30 +58,32 @@ const IndicatorBar: React.FC<IndicatorBarProps> = ({
   const items = (
     <>
       {/* MA dropdown */}
-      <Pressable
-        style={({ pressed }) =>
-          tw.style(
-            'flex-row items-center gap-0.5 pr-3',
-            pressed && 'opacity-70',
-          )
-        }
-        onPress={onMAPress}
-        accessibilityRole="button"
-        accessibilityLabel="MA"
-      >
-        <Text
-          variant={TextVariant.BodyXs}
-          fontWeight={FontWeight.Medium}
-          twClassName="text-text-alternative"
+      {showMAPicker ? (
+        <Pressable
+          style={({ pressed }) =>
+            tw.style(
+              'flex-row items-center gap-0.5 pr-3',
+              pressed && 'opacity-70',
+            )
+          }
+          onPress={onMAPress}
+          accessibilityRole="button"
+          accessibilityLabel="MA"
         >
-          {maLabel}
-        </Text>
-        <Icon
-          name={IconName.ArrowDown}
-          size={IconSize.Xs}
-          twClassName="text-icon-alternative"
-        />
-      </Pressable>
+          <Text
+            variant={TextVariant.BodyXs}
+            fontWeight={FontWeight.Medium}
+            twClassName="text-text-alternative"
+          >
+            {maLabel}
+          </Text>
+          <Icon
+            name={IconName.ArrowDown}
+            size={IconSize.Xs}
+            twClassName="text-icon-alternative"
+          />
+        </Pressable>
+      ) : null}
 
       {toggleIndicators.map(({ name, showDividerAfter }) => {
         const active = isActive(name);
@@ -102,6 +113,21 @@ const IndicatorBar: React.FC<IndicatorBarProps> = ({
       })}
     </>
   );
+
+  if (isScrollable) {
+    return (
+      <Box twClassName="w-full border-t border-b border-border-muted">
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={tw.style('flex-row items-center px-4 py-2')}
+          testID="indicator-bar-scroll"
+        >
+          {items}
+        </ScrollView>
+      </Box>
+    );
+  }
 
   if (isGlass) {
     return (
