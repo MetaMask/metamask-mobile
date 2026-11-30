@@ -7,6 +7,7 @@ import {
   trace,
   TraceName,
   TraceOperation,
+  type TraceValue,
 } from '../../../../util/trace';
 
 export interface MoneyHomeSegment {
@@ -43,6 +44,29 @@ interface SegmentTrace {
   id: string;
   ended: boolean;
   cancelled?: boolean;
+}
+
+function endSegment(
+  name: TraceName,
+  segmentTrace: SegmentTrace,
+  data: Record<string, TraceValue>,
+): void {
+  endTrace({ name, id: segmentTrace.id, data });
+  segmentTrace.ended = true;
+}
+
+function endInFlightSegments(
+  traces: Map<TraceName, SegmentTrace>,
+  reason: 'unmounted' | 'app_backgrounded',
+  cancelled: boolean,
+): void {
+  for (const [name, segmentTrace] of traces) {
+    if (segmentTrace.ended) {
+      continue;
+    }
+    endSegment(name, segmentTrace, { success: false, reason });
+    segmentTrace.cancelled = cancelled;
+  }
 }
 
 /**
@@ -83,12 +107,10 @@ export function useMoneyHomePerformance({
         disabledSegmentsRef.current.add(name);
         const segmentTrace = traces.get(name);
         if (segmentTrace && !segmentTrace.ended) {
-          endTrace({
-            name,
-            id: segmentTrace.id,
-            data: { success: false, reason: 'disabled' },
+          endSegment(name, segmentTrace, {
+            success: false,
+            reason: 'disabled',
           });
-          segmentTrace.ended = true;
         }
         continue;
       }
@@ -113,19 +135,12 @@ export function useMoneyHomePerformance({
       }
 
       if (failed) {
-        endTrace({
-          name,
-          id: segmentTrace.id,
-          data: { success: false, reason: 'error' },
-        });
-        segmentTrace.ended = true;
+        endSegment(name, segmentTrace, { success: false, reason: 'error' });
       } else if (ready) {
-        endTrace({
-          name,
-          id: segmentTrace.id,
-          data: { success: true, content_state: contentState },
+        endSegment(name, segmentTrace, {
+          success: true,
+          content_state: contentState,
         });
-        segmentTrace.ended = true;
       }
     }
   }, []);
@@ -133,16 +148,7 @@ export function useMoneyHomePerformance({
   useEffect(() => {
     const traces = tracesRef.current;
     return () => {
-      for (const [name, segmentTrace] of traces) {
-        if (!segmentTrace.ended) {
-          endTrace({
-            name,
-            id: segmentTrace.id,
-            data: { success: false, reason: 'unmounted' },
-          });
-          segmentTrace.ended = true;
-        }
-      }
+      endInFlightSegments(traces, 'unmounted', false);
     };
   }, []);
 
@@ -157,18 +163,7 @@ export function useMoneyHomePerformance({
     const subscription = AppState.addEventListener('change', (nextState) => {
       if (nextState === 'background') {
         isBackgroundRef.current = true;
-        for (const [name, segmentTrace] of tracesRef.current) {
-          if (segmentTrace.ended) {
-            continue;
-          }
-          endTrace({
-            name,
-            id: segmentTrace.id,
-            data: { success: false, reason: 'app_backgrounded' },
-          });
-          segmentTrace.ended = true;
-          segmentTrace.cancelled = true;
-        }
+        endInFlightSegments(tracesRef.current, 'app_backgrounded', true);
         return;
       }
 
