@@ -45,6 +45,19 @@ class FooterActions {
   }
 
   /**
+   * Taps Confirm for a fiat (headless buy) payment. The confirmation stays
+   * mounted under the ramp overlay, so this does not wait for it to leave.
+   */
+  async tapConfirmToStartHeadlessBuy(): Promise<void> {
+    await ToastModal.waitForToastToDismiss({ appearTimeout: 2_000 });
+    await Gestures.waitAndTap(this.confirmButton, {
+      elemDescription: 'Confirm button (start headless buy)',
+      timeout: 30_000,
+      checkEnabled: true,
+    });
+  }
+
+  /**
    * Taps Confirm and waits for the confirmation footer to unmount, signalling
    * the confirmation has been processed.
    */

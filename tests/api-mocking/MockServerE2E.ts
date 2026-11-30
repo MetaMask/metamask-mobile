@@ -154,6 +154,15 @@ const translateFallbackPortToActual = (url: string): string => {
   }
 };
 
+const hostMatches = (hostname: string, hosts: readonly string[]): boolean =>
+  hosts.some((allowedHost) => {
+    if (allowedHost.startsWith('*.')) {
+      const domain = allowedHost.slice(2);
+      return hostname === domain || hostname.endsWith(`.${domain}`);
+    }
+    return hostname === allowedHost;
+  });
+
 const isUrlAllowed = (url: string): boolean => {
   try {
     if (ALLOWLISTED_URLS.includes(url)) {
@@ -173,15 +182,31 @@ const isUrlAllowed = (url: string): boolean => {
       return true;
     }
 
-    return ALLOWLISTED_HOSTS.some((allowedHost) => {
-      if (allowedHost.startsWith('*.')) {
-        const domain = allowedHost.slice(2);
-        return hostname === domain || hostname.endsWith(`.${domain}`);
-      }
-      return hostname === allowedHost;
-    });
+    return hostMatches(hostname, ALLOWLISTED_HOSTS);
   } catch (error) {
     logger.warn('Invalid URL:', url);
+    return false;
+  }
+};
+
+/**
+ * Whether a URL targets one of the spec-scoped live hosts. These bypass the
+ * default mock table and are not reported by validateLiveRequests().
+ *
+ * @param url - Request URL
+ * @param liveHosts - Exact hostnames, or `*.domain` wildcards
+ * @returns true when the URL hostname is a live host
+ */
+export const isLiveHostUrl = (
+  url: string,
+  liveHosts: readonly string[],
+): boolean => {
+  if (liveHosts.length === 0) {
+    return false;
+  }
+  try {
+    return hostMatches(new URL(url).hostname, liveHosts);
+  } catch {
     return false;
   }
 };
@@ -239,6 +264,7 @@ export default class MockServerE2E implements Resource {
   private _server: InternalMockServer | null = null;
   private _events: MockEventsObject;
   private _testSpecificMock?: TestSpecificMock;
+  private readonly _liveHosts: readonly string[];
   private _activeRequests = 0;
   private _shuttingDown = false;
   private _abortFilterHandler: ((...args: unknown[]) => void) | null = null;
@@ -250,10 +276,12 @@ export default class MockServerE2E implements Resource {
   constructor(params: {
     events: MockEventsObject;
     testSpecificMock?: TestSpecificMock;
+    liveHosts?: readonly string[];
   }) {
     this._events = params.events;
     this._serverPort = 0; // Will be set when starting the server
     this._testSpecificMock = params.testSpecificMock;
+    this._liveHosts = params.liveHosts ?? [];
   }
 
   isStarted(): boolean {
@@ -340,6 +368,20 @@ export default class MockServerE2E implements Resource {
           }
 
           const method = request.method;
+
+          if (isLiveHostUrl(urlEndpoint, this._liveHosts)) {
+            const hasBody = ['POST', 'PUT', 'PATCH'].includes(method);
+            const liveBody = hasBody
+              ? await safeGetBodyText(request)
+              : undefined;
+            logger.debug(`Forwarding ${method} to live host: ${urlEndpoint}`);
+            return await handleDirectFetch(
+              urlEndpoint,
+              method,
+              request.headers,
+              liveBody,
+            );
+          }
 
           let requestBodyText: string | undefined;
           let requestBodyJson: unknown;
@@ -501,8 +543,9 @@ export default class MockServerE2E implements Resource {
 
         // Translate fallback ports to actual allocated ports (host-side forwarding)
         const translatedUrl = translateFallbackPortToActual(request.url);
+        const isLiveHost = isLiveHostUrl(translatedUrl, this._liveHosts);
 
-        if (!isUrlAllowed(translatedUrl)) {
+        if (!isLiveHost && !isUrlAllowed(translatedUrl)) {
           const errorMessage = `Request going to live server: ${translatedUrl}`;
           logger.warn(errorMessage);
           if (request.method === 'POST') {

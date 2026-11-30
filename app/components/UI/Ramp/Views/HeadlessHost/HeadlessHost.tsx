@@ -45,8 +45,9 @@ import {
 } from '../../constants/rampScreenPerformance';
 
 import styleSheet from './HeadlessHost.styles';
+import { HEADLESS_HOST_CONTAINER_TEST_ID } from './HeadlessHost.testIds';
 
-export const HEADLESS_HOST_CONTAINER_TEST_ID = 'headless-host-container';
+export { HEADLESS_HOST_CONTAINER_TEST_ID };
 
 export interface HeadlessHostParams {
   /** Session id created by `useHeadlessBuy().startHeadlessBuy(...)`. */

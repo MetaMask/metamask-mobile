@@ -8,6 +8,7 @@ import {
 import { getAssetTestId } from '../../selectors/Wallet/WalletView.selectors';
 import { getNetworkFilterTestId } from '../../../app/components/Views/confirmations/components/network-filter/network-filter.testIds';
 import { TEXTFIELDSEARCH_TEST_ID } from '../../../app/component-library/components/Form/TextFieldSearch/TextFieldSearch.constants';
+import { HEADLESS_HOST_CONTAINER_TEST_ID } from '../../../app/components/UI/Ramp/Views/HeadlessHost/HeadlessHost.testIds';
 import enContent from '../../../locales/languages/en.json';
 import {
   Assertions,
@@ -26,6 +27,10 @@ const ARBITRUM_NETWORK_FILTER_TEST_ID = getNetworkFilterTestId('0xa4b1');
 // back button testID, `<title>-navbar-back-button`) from the destination.
 const PERPS_SEND_TITLE = enContent.perps.send_to_perps;
 const PREDICT_SEND_TITLE = enContent.predict.send_to_predictions;
+const MONEY_DEPOSIT_TITLE =
+  enContent.confirm.title.money_account_deposit_header;
+// `usePayWithFiatSection` row id for the ramps `debit-credit-card` payment type.
+const DEBIT_CARD_PAYMENT_ROW_TEST_ID = 'pay-with-fiat-debit-credit-card-row';
 
 export function getKeypadKeyTestId(key: string): string {
   return key === '.' ? 'keypad-key-dot' : `keypad-key-${key}`;
@@ -43,6 +48,17 @@ class TransactionPayConfirmation {
   async expectKeyboardLoaded(): Promise<void> {
     await Assertions.expectElementToBeVisible(this.keypad, {
       description: 'Deposit keyboard exists',
+      timeout: 30000,
+    });
+  }
+
+  /**
+   * The fiat card path hides the percentage row, which leaves `deposit-keyboard`
+   * empty and out of the iOS accessibility tree, so wait on a digit key.
+   */
+  async expectKeypadDigitsLoaded(): Promise<void> {
+    await Assertions.expectElementToBeVisible(this.getKeypadButton('1'), {
+      description: 'Deposit keypad digits exist',
       timeout: 30000,
     });
   }
@@ -525,6 +541,79 @@ class TransactionPayConfirmation {
 
   async tapPredictNavbarBackButton(): Promise<void> {
     await this.tapNavbarBackButton(PREDICT_SEND_TITLE);
+  }
+
+  get moneyDepositNavbarBackButton(): Promise<AppiumElement> {
+    return this.getNavbarBackButton(MONEY_DEPOSIT_TITLE);
+  }
+
+  /** Transparent HEADLESS_ENTRY Host that sits over the confirmation. */
+  get headlessHostContainer(): Promise<AppiumElement> {
+    return Matchers.getElementByID(HEADLESS_HOST_CONTAINER_TEST_ID);
+  }
+
+  /**
+   * Picks the debit or credit card fiat method in the Pay With sheet. On iOS
+   * the ramps API ranks Apple Pay first, and Apple Pay cannot complete on a
+   * simulator.
+   */
+  async selectDebitCardPayment(): Promise<void> {
+    await Assertions.expectElementToBeVisible(this.payWithSymbol, {
+      description: 'Pay with row should show a payment method',
+      timeout: 30_000,
+    });
+    await this.tapPayWithRow();
+    await Gestures.waitAndTap(
+      Matchers.getElementByID(DEBIT_CARD_PAYMENT_ROW_TEST_ID),
+      { elemDescription: 'Pay With sheet - debit or credit card row' },
+    );
+    await this.expectTextContains(
+      this.payWithSymbol,
+      'Debit',
+      'Pay with row should show the debit or credit card payment',
+    );
+  }
+
+  /**
+   * The Host container is transparent and may not be in the accessibility
+   * tree at all, so this only rules out a lingering Host. Pair it with a tap
+   * on the confirmation to prove touches reach it.
+   */
+  async expectHeadlessOverlayDismissed(timeout = 60_000): Promise<void> {
+    await Assertions.expectElementToNotBeVisible(this.headlessHostContainer, {
+      description: 'Headless buy overlay should be dismissed',
+      timeout,
+    });
+  }
+
+  /**
+   * Proves the confirmation accepts touches again: tapping Pay With opens the
+   * Pay With sheet. A stuck transparent overlay swallows this tap.
+   */
+  async expectPayWithRowAcceptsTap(): Promise<void> {
+    await this.tapPayWithRow();
+    await Assertions.expectElementToBeVisible(
+      Matchers.getElementByID(PayWithBottomSheetIDs.BOTTOM_SHEET),
+      {
+        description: 'Pay With sheet should open from the confirmation',
+        timeout: 15_000,
+      },
+    );
+  }
+
+  /**
+   * Taps the Money deposit back control and waits for the confirmation to
+   * leave. A stuck transparent overlay swallows this tap.
+   */
+  async expectBackControlNavigatesAway(): Promise<void> {
+    await this.tapNavbarBackButton(MONEY_DEPOSIT_TITLE);
+    await Assertions.expectElementToNotBeVisible(
+      this.moneyDepositNavbarBackButton,
+      {
+        description: 'Money deposit confirmation should close on back',
+        timeout: 15_000,
+      },
+    );
   }
 
   async verifyReceive(amount: string): Promise<void> {

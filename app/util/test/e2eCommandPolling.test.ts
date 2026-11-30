@@ -34,6 +34,12 @@ jest.mock('./e2eQrSyncCommandHandler', () => ({
     mockDispatchQrSyncCommand(...args),
 }));
 
+const mockDispatchRampsCommand = jest.fn().mockResolvedValue(undefined);
+jest.mock('./e2eRampsCommandHandler', () => ({
+  dispatchRampsCommand: (...args: unknown[]) =>
+    mockDispatchRampsCommand(...args),
+}));
+
 const mockedAxios = axios as jest.Mocked<typeof axios>;
 
 // Successful probe response for the initial server check
@@ -278,7 +284,7 @@ describe('e2eCommandPolling', () => {
     mockedAxios.get.mockResolvedValueOnce(probeResponse).mockResolvedValueOnce({
       status: 200,
       data: { queue: [command] },
-    } as AxiosResponse);
+    });
 
     await startE2ECommandPolling();
 
@@ -310,6 +316,28 @@ describe('e2eCommandPolling', () => {
     await flushMicrotasks();
 
     expect(mockDispatchQrSyncCommand).toHaveBeenCalledWith(command);
+  });
+
+  it('dispatches seed-transak-access-token command to ramps handler without logging the token', async () => {
+    mockHasTestOverrides = true;
+    const { startE2ECommandPolling } = loadModule();
+
+    const command = {
+      type: 'seed-transak-access-token',
+      args: { accessToken: SECRET_JWT, ttl: 2592000, created: 0 },
+    };
+    mockedAxios.get.mockResolvedValueOnce(probeResponse).mockResolvedValueOnce({
+      status: 200,
+      data: { queue: [command] },
+    });
+
+    await startE2ECommandPolling();
+
+    jest.advanceTimersByTime(0);
+    await flushMicrotasks();
+
+    expect(mockDispatchRampsCommand).toHaveBeenCalledWith(command);
+    expect(renderedPollingLogs()).not.toContain(SECRET_JWT);
   });
 
   it('dispatches force-liquidation command to perps handler', async () => {

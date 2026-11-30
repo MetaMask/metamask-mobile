@@ -258,6 +258,7 @@ export enum RampsRegionsEnum {
   FRANCE = 'france',
   UNITED_STATES = 'united-states',
   SPAIN = 'spain',
+  AUSTRIA = 'austria',
 }
 
 export const RampsRegions: Record<RampsRegionsEnum, RampsRegion> = {
@@ -306,6 +307,18 @@ export const RampsRegions: Record<RampsRegionsEnum, RampsRegion> = {
     name: 'Spain',
     countryName: 'Spain',
     countryIsoCode: 'ES',
+    support: { buy: true, sell: true, recurringBuy: true },
+    unsupported: false,
+    recommended: false,
+    detected: false,
+  },
+  [RampsRegionsEnum.AUSTRIA]: {
+    currencies: ['/currencies/fiat/eur'],
+    emoji: '🇦🇹',
+    id: '/regions/at',
+    name: 'Austria',
+    countryName: 'Austria',
+    countryIsoCode: 'AT',
     support: { buy: true, sell: true, recurringBuy: true },
     unsupported: false,
     recommended: false,
