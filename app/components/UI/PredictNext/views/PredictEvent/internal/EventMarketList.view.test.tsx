@@ -1947,6 +1947,73 @@ describe('EventMarketList', () => {
       ).toBeGreaterThan(1);
       expect(cardRow).toHaveStyle({ gap: 12 });
     });
+
+    it('keeps FlatList callbacks, separator component, and untouched row items stable on a live quote update', async () => {
+      const event = makePredictNextLaidOutGameEvent();
+      const { props, view } = renderLaidOut(event);
+      await view.findByTestId(
+        EventMarketLayoutSectionTestIds.card(
+          'total_points',
+          'nfl-total-points',
+        ),
+      );
+      const listBefore = view.UNSAFE_getByType(FlatList);
+      const renderItemBefore = listBefore.props.renderItem;
+      const separatorBefore = listBefore.props.ItemSeparatorComponent;
+      const rowsBefore = listBefore.props.data as readonly unknown[];
+      const keyExtractor = listBefore.props.keyExtractor as (
+        item: unknown,
+      ) => string;
+      const target = event.markets.find(
+        (market) => market.id === 'nfl-total-218-5',
+      );
+      if (!target) {
+        throw new Error('Expected a total market in the fixture');
+      }
+      const updatedMarket: PredictMarket = {
+        ...target,
+        outcomes: [
+          { ...target.outcomes[0], askPrice: '0.31' as PredictDecimal },
+          { ...target.outcomes[1], askPrice: '0.69' as PredictDecimal },
+        ],
+      };
+
+      act(() =>
+        view.updateProps({
+          ...props,
+          event: {
+            ...event,
+            markets: event.markets.map((market) =>
+              market.id === target.id ? updatedMarket : market,
+            ),
+          },
+        }),
+      );
+
+      expect(
+        view.getByTestId(
+          MarketGroupCardTestIds.outcomeButton(
+            'nfl-total-points',
+            target.id,
+            'yes',
+          ),
+        ),
+      ).toHaveTextContent('31¢');
+      const listAfter = view.UNSAFE_getByType(FlatList);
+      expect(listAfter.props.renderItem).toBe(renderItemBefore);
+      expect(listAfter.props.ItemSeparatorComponent).toBe(separatorBefore);
+      const rowsAfter = listAfter.props.data as readonly unknown[];
+      expect(rowsAfter).toHaveLength(rowsBefore.length);
+      rowsBefore.forEach((rowBefore, index) => {
+        const key = keyExtractor(rowBefore);
+        const isTouchedTotalRow = key.includes('"total_points"');
+        if (isTouchedTotalRow) {
+          expect(rowsAfter[index]).not.toBe(rowBefore);
+        } else {
+          expect(rowsAfter[index]).toBe(rowBefore);
+        }
+      });
+    });
   });
 
   describe('with player props', () => {
