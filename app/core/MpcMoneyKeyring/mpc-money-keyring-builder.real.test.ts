@@ -1,10 +1,6 @@
 import { MpcMoneyKeyring as RealMpcMoneyKeyring } from '@metamask/eth-money-mpc-keyring';
-import { getMfaRequirement } from '@metamask/money-account-mfa-whitelist';
-import { trackMoneyMpcSigningRequested } from '../../util/analytics/moneyMfaTracking';
-import { sha256 } from '@noble/hashes/sha2';
 import {
   buildRealMpcMoneyKeyringBuilder,
-  MPC_MFA_WHITELIST_CONFIG,
   setMpcTwoFactorTokenProvider,
 } from './mpc-money-keyring-builder';
 
@@ -15,36 +11,33 @@ jest.mock('@metamask/eth-money-mpc-keyring', () => ({
   ),
 }));
 
-jest.mock('@metamask/money-account-mfa-whitelist', () => ({
-  getMfaRequirement: jest.fn(),
-}));
-
-jest.mock('../../util/analytics/moneyMfaTracking', () => ({
-  trackMoneyMpcSigningRequested: jest.fn(),
-}));
-
 jest.mock('@metamask/mpc-react-native', () => ({
   cl24Lib: { name: 'cl24' },
   dkls23Lib: { name: 'dkls23' },
 }));
 
-const toBase64Url = (value: object) =>
-  Buffer.from(JSON.stringify(value)).toString('base64url');
-const TOKEN = `${toBase64Url({ alg: 'RS256' })}.${toBase64Url({ sub: 'profile-1' })}.sig`;
+const TOKEN = 'profile-token';
 
 const buildKeyring = (
+  build = buildRealMpcMoneyKeyringBuilder,
   getTwoFactorApproval?: (hash: Uint8Array) => Promise<string>,
   getTwoFactorToken?: () => Promise<string>,
-) => {
+): {
+  options: ConstructorParameters<typeof RealMpcMoneyKeyring>[0];
+  getBearerToken: jest.Mock<Promise<string>>;
+  getPrimaryMnemonic: jest.Mock<Promise<number[]>>;
+} => {
   const getBearerToken = jest.fn().mockResolvedValue(TOKEN);
-  const keyring = buildRealMpcMoneyKeyringBuilder({
+  const getPrimaryMnemonic = jest.fn().mockResolvedValue([109, 110, 101]);
+  const keyring = build({
     getBearerToken,
+    getPrimaryMnemonic,
     getTwoFactorApproval,
     getTwoFactorToken,
   })() as unknown as {
     options: ConstructorParameters<typeof RealMpcMoneyKeyring>[0];
   };
-  return { options: keyring.options, getBearerToken };
+  return { options: keyring.options, getBearerToken, getPrimaryMnemonic };
 };
 
 describe('buildRealMpcMoneyKeyringBuilder', () => {
@@ -56,6 +49,7 @@ describe('buildRealMpcMoneyKeyringBuilder', () => {
   it('is keyed by the MPC money keyring type', () => {
     const builder = buildRealMpcMoneyKeyringBuilder({
       getBearerToken: jest.fn(),
+      getPrimaryMnemonic: jest.fn(),
     });
 
     expect(builder.type).toBe('MPC Money Keyring');
@@ -73,39 +67,61 @@ describe('buildRealMpcMoneyKeyringBuilder', () => {
     });
   });
 
-  it('falls back to the dev MPC service when the URL overrides are empty', () => {
-    const original = {
-      cloud: process.env.MM_MONEY_MPC_CLOUD_URL,
-      relayer: process.env.MM_MONEY_MPC_RELAYER_URL,
-    };
-    process.env.MM_MONEY_MPC_CLOUD_URL = '';
-    process.env.MM_MONEY_MPC_RELAYER_URL = '';
-    let options: Record<string, unknown> = {};
+  it.each([
+    [
+      'unset',
+      undefined,
+      undefined,
+      'https://mpc-service.dev-api.cx.metamask.io/v1',
+      'wss://mfa-relayer.dev-api.cx.metamask.io/connection/websocket',
+    ],
+    [
+      'empty',
+      '',
+      '',
+      'https://mpc-service.dev-api.cx.metamask.io/v1',
+      'wss://mfa-relayer.dev-api.cx.metamask.io/connection/websocket',
+    ],
+    [
+      'custom',
+      'https://mpc.example/v2',
+      'wss://relay.example/websocket',
+      'https://mpc.example/v2',
+      'wss://relay.example/websocket',
+    ],
+  ])(
+    'uses the expected endpoints for %s URL overrides',
+    (_label, cloudURL, relayerURL, expectedCloudURL, expectedRelayerURL) => {
+      const env = { ...process.env };
+      if (cloudURL === undefined) {
+        delete env.MM_MONEY_MPC_CLOUD_URL;
+      } else {
+        env.MM_MONEY_MPC_CLOUD_URL = cloudURL;
+      }
+      if (relayerURL === undefined) {
+        delete env.MM_MONEY_MPC_RELAYER_URL;
+      } else {
+        env.MM_MONEY_MPC_RELAYER_URL = relayerURL;
+      }
+      jest.replaceProperty(process, 'env', env);
 
-    jest.isolateModules(() => {
-      const { buildRealMpcMoneyKeyringBuilder: build } = jest.requireActual<
-        typeof import('./mpc-money-keyring-builder')
-      >('./mpc-money-keyring-builder');
-      options = (
-        build({ getBearerToken: jest.fn() })() as unknown as {
-          options: Record<string, unknown>;
-        }
-      ).options;
-    });
+      jest.isolateModules(() => {
+        const { buildRealMpcMoneyKeyringBuilder: build } = jest.requireActual<
+          typeof import('./mpc-money-keyring-builder')
+        >('./mpc-money-keyring-builder');
 
-    process.env.MM_MONEY_MPC_CLOUD_URL = original.cloud;
-    process.env.MM_MONEY_MPC_RELAYER_URL = original.relayer;
-    expect(options).toMatchObject({
-      cloudURL: 'https://mpc-service.dev-api.cx.metamask.io/v1',
-      relayerURL:
-        'wss://mfa-relayer.dev-api.cx.metamask.io/connection/websocket',
-    });
-  });
+        const { options } = buildKeyring(build);
+
+        expect(options.cloudURL).toBe(expectedCloudURL);
+        expect(options.relayerURL).toBe(expectedRelayerURL);
+      });
+    },
+  );
 
   it('uses the bearer token as the profile token', async () => {
     const { options, getBearerToken } = buildKeyring();
 
-    expect(await options.getProfileToken({ twoFactor: true })).toBe(TOKEN);
+    expect(await options.getProfileToken()).toBe(TOKEN);
     expect(getBearerToken).toHaveBeenCalled();
   });
 
@@ -122,7 +138,7 @@ describe('buildRealMpcMoneyKeyringBuilder', () => {
 
   it('uses a 2FA approval for the signature hash when the call needs 2FA', async () => {
     const getTwoFactorApproval = jest.fn().mockResolvedValue('approval');
-    const { options, getBearerToken } = buildKeyring(getTwoFactorApproval);
+    const { options, getBearerToken } = buildKeyring(undefined, getTwoFactorApproval);
     const challenge = new Uint8Array(32).fill(1);
 
     expect(await options.getProfileToken({ twoFactor: true, challenge })).toBe(
@@ -137,6 +153,7 @@ describe('buildRealMpcMoneyKeyringBuilder', () => {
     const getTwoFactorApproval = jest.fn();
     const getTwoFactorToken = jest.fn().mockResolvedValue('aal2-token');
     const { options, getBearerToken } = buildKeyring(
+      undefined,
       getTwoFactorApproval,
       getTwoFactorToken,
     );
@@ -151,7 +168,11 @@ describe('buildRealMpcMoneyKeyringBuilder', () => {
   it('uses the approval, not the 2FA-verified token, when the call has a hash', async () => {
     const getTwoFactorApproval = jest.fn().mockResolvedValue('approval');
     const getTwoFactorToken = jest.fn();
-    const { options } = buildKeyring(getTwoFactorApproval, getTwoFactorToken);
+    const { options } = buildKeyring(
+      undefined,
+      getTwoFactorApproval,
+      getTwoFactorToken,
+    );
 
     expect(
       await options.getProfileToken({
@@ -165,7 +186,7 @@ describe('buildRealMpcMoneyKeyringBuilder', () => {
   it('prefers the QA 2FA token provider over the approval', async () => {
     setMpcTwoFactorTokenProvider(jest.fn().mockResolvedValue('2fa-token'));
     const getTwoFactorApproval = jest.fn();
-    const { options } = buildKeyring(getTwoFactorApproval);
+    const { options } = buildKeyring(undefined, getTwoFactorApproval);
 
     expect(
       await options.getProfileToken({
@@ -176,76 +197,21 @@ describe('buildRealMpcMoneyKeyringBuilder', () => {
     expect(getTwoFactorApproval).not.toHaveBeenCalled();
   });
 
-  it('checks signatures against the pinned Money Account whitelist config', async () => {
-    jest
-      .mocked(getMfaRequirement)
-      .mockReturnValue({ mfaRequired: true, reason: 'not whitelisted' });
-    const { options } = buildKeyring();
-    const request = { type: 'personal_message', message: '0x' } as never;
-    const context = { address: '0x1', hash: '0x2' } as const;
-
-    const isRequired = await options.isMfaRequired?.(request, context);
-
-    expect(isRequired).toBe(true);
-    expect(getMfaRequirement).toHaveBeenCalledWith(request, {
-      ...context,
-      config: MPC_MFA_WHITELIST_CONFIG,
-    });
-  });
-
-  it('skips 2FA for whitelisted signatures', async () => {
-    jest
-      .mocked(getMfaRequirement)
-      .mockReturnValue({ mfaRequired: false, rule: 'deposit' } as never);
+  it('leaves MFA decisions to the backend', () => {
     const { options } = buildKeyring();
 
-    expect(
-      await options.isMfaRequired?.({} as never, {
-        address: '0x1',
-        hash: '0x2',
-      }),
-    ).toBe(false);
+    expect(options).not.toHaveProperty('getMfaWhitelistConfig');
   });
 
-  it('tracks each signing request with its 2-step verification requirement', async () => {
-    const requirement = { mfaRequired: false, rule: 'chomp-authentication' };
-    jest.mocked(getMfaRequirement).mockReturnValue(requirement as never);
-    const { options } = buildKeyring();
-    const request = { method: 'signPersonalMessage' } as never;
+  it('passes the primary mnemonic callback without deriving a backup key', async () => {
+    const { options, getPrimaryMnemonic, getBearerToken } = buildKeyring();
 
-    await options.isMfaRequired?.(request, { address: '0x1', hash: '0x2' });
+    const mnemonic = await options.getPrimaryMnemonic();
 
-    expect(trackMoneyMpcSigningRequested).toHaveBeenCalledWith(
-      request,
-      requirement,
-    );
-  });
-
-  it('derives a 32-byte backup key from the profile id', async () => {
-    const { options } = buildKeyring();
-
-    expect(await options.getBackupEncryptionKey()).toStrictEqual(
-      sha256(new TextEncoder().encode('mm-mobile-dev-backup:profile-1')),
-    );
-  });
-
-  it('decodes a base64url profile token as base64', async () => {
-    const sub = 'profile-??>>';
-    const token = `${toBase64Url({ alg: 'RS256' })}.${toBase64Url({ sub })}.sig`;
-    expect(token.split('.')[1]).toMatch(/[-_]/u);
-    const from = jest.spyOn(Buffer, 'from');
-    const keyring = buildRealMpcMoneyKeyringBuilder({
-      getBearerToken: jest.fn().mockResolvedValue(token),
-    })() as unknown as {
-      options: ConstructorParameters<typeof RealMpcMoneyKeyring>[0];
-    };
-
-    expect(await keyring.options.getBackupEncryptionKey()).toStrictEqual(
-      sha256(new TextEncoder().encode(`mm-mobile-dev-backup:${sub}`)),
-    );
-    expect(from).toHaveBeenCalledWith(
-      expect.not.stringMatching(/[-_]/u),
-      'base64',
-    );
+    expect(options.getPrimaryMnemonic).toBe(getPrimaryMnemonic);
+    expect(mnemonic).toStrictEqual([109, 110, 101]);
+    expect(getPrimaryMnemonic).toHaveBeenCalledWith();
+    expect(getBearerToken).not.toHaveBeenCalled();
+    expect(options).not.toHaveProperty('getBackupEncryptionKey');
   });
 });

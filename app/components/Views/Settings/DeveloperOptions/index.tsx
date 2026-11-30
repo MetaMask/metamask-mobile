@@ -25,8 +25,8 @@ import { MusdDeveloperOptionsSection } from '../../../UI/Earn/components/MusdDev
 import { CardDeveloperOptionsSection } from '../../../UI/Card/components/CardDeveloperOptionsSection';
 import { selectMoneyEnableMoneyAccountFlag } from '../../../UI/Money/selectors/featureFlags';
 import { MoneyUiDeveloperOptionsSection } from '../../../UI/Money/components/MoneyUiDeveloperOptionsSection';
-import { MpcMoneyDeveloperOptionsSection } from './MpcMoneyDeveloperOptionsSection';
-import { isMpcMoneyKeyringBuildEnabled } from '../../../../constants/featureFlags';
+import { MpcMoneyDeveloperOptionsSection } from '../../../UI/Money/components/MpcMoneyDeveloperOptionsSection';
+import { isRealMpcMoneyKeyringBuildEnabled } from '../../../../constants/featureFlags';
 import NotificationsDeveloperOptionsSection from '../../../UI/Notification/DeveloperOptionsSection/NotificationsDeveloperOptionsSection';
 // eslint-disable-next-line import-x/no-restricted-paths -- TODO(ADR-0020): route-isolation backlog
 import SocialLeaderboardDeveloperOptionsSection from '../../SocialLeaderboard/components/SocialLeaderboardDeveloperOptionsSection/SocialLeaderboardDeveloperOptionsSection';
@@ -107,7 +107,9 @@ const DeveloperOptions = () => {
         <ConfirmationsDeveloperOptions />
         {isMusdConversionEnabled && <MusdDeveloperOptionsSection />}
         {isMoneyAccountEnabled && <MoneyUiDeveloperOptionsSection />}
-        {isMpcMoneyKeyringBuildEnabled() && <MpcMoneyDeveloperOptionsSection />}
+        {isRealMpcMoneyKeyringBuildEnabled() && (
+          <MpcMoneyDeveloperOptionsSection />
+        )}
         <CardDeveloperOptionsSection />
         <IdentityDeveloperOptionsSection />
         <SubscriptionDeveloperOptionsSection />

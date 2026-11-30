@@ -1,7 +1,3 @@
-import type {
-  MfaRequirement,
-  MoneyAccountSignatureRequest,
-} from '@metamask/money-account-mfa-whitelist';
 import { MetaMetricsEvents } from '../../core/Analytics/MetaMetrics.events';
 import { analytics } from './analytics';
 import { AnalyticsEventBuilder } from './AnalyticsEventBuilder';
@@ -84,28 +80,5 @@ export const trackMoneyMfaSetupStatus = (
     );
   } catch (error) {
     Logger.error(error as Error, 'Money MFA setup status not tracked');
-  }
-};
-
-export const trackMoneyMpcSigningRequested = (
-  request: MoneyAccountSignatureRequest,
-  requirement: MfaRequirement,
-): void => {
-  try {
-    analytics.trackEvent(
-      AnalyticsEventBuilder.createEventBuilder(
-        MetaMetricsEvents.MONEY_MPC_SIGNING_REQUESTED,
-      )
-        .addProperties({
-          signing_method: request.method,
-          mfa_required: requirement.mfaRequired,
-          ...(requirement.mfaRequired
-            ? {}
-            : { whitelist_rule: requirement.rule }),
-        })
-        .build(),
-    );
-  } catch (error) {
-    Logger.error(error as Error, 'Money MPC signing request not tracked');
   }
 };

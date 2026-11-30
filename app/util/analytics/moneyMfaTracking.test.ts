@@ -6,7 +6,6 @@ import {
   getErrorName,
   getMoneyUpgradeStepFailure,
   trackMoneyMfaSetupStatus,
-  trackMoneyMpcSigningRequested,
 } from './moneyMfaTracking';
 
 jest.mock('./analytics', () => ({
@@ -103,61 +102,6 @@ describe('moneyMfaTracking', () => {
       expect(Logger.error).toHaveBeenCalledWith(
         expect.any(Error),
         'Money MFA setup status not tracked',
-      );
-    });
-  });
-
-  describe('trackMoneyMpcSigningRequested', () => {
-    it('tracks a whitelisted request with its rule', () => {
-      trackMoneyMpcSigningRequested(
-        { method: 'signPersonalMessage', address: ADDRESS, message: '0x00' },
-        { mfaRequired: false, rule: 'chomp-authentication' },
-      );
-
-      expect(mockTrackEvent).toHaveBeenCalledWith(
-        AnalyticsEventBuilder.createEventBuilder(
-          MetaMetricsEvents.MONEY_MPC_SIGNING_REQUESTED,
-        )
-          .addProperties({
-            signing_method: 'signPersonalMessage',
-            mfa_required: false,
-            whitelist_rule: 'chomp-authentication',
-          })
-          .build(),
-      );
-    });
-
-    it('tracks a request that needs 2-step verification without a rule', () => {
-      trackMoneyMpcSigningRequested(
-        { method: 'signPersonalMessage', address: ADDRESS, message: '0x00' },
-        { mfaRequired: true, reason: 'not whitelisted' },
-      );
-
-      expect(mockTrackEvent).toHaveBeenCalledWith(
-        AnalyticsEventBuilder.createEventBuilder(
-          MetaMetricsEvents.MONEY_MPC_SIGNING_REQUESTED,
-        )
-          .addProperties({
-            signing_method: 'signPersonalMessage',
-            mfa_required: true,
-          })
-          .build(),
-      );
-    });
-
-    it('logs instead of throwing when tracking fails', () => {
-      mockTrackEvent.mockImplementationOnce(() => {
-        throw new Error('analytics down');
-      });
-
-      trackMoneyMpcSigningRequested(
-        { method: 'signPersonalMessage', address: ADDRESS, message: '0x00' },
-        { mfaRequired: true, reason: 'not whitelisted' },
-      );
-
-      expect(Logger.error).toHaveBeenCalledWith(
-        expect.any(Error),
-        'Money MPC signing request not tracked',
       );
     });
   });

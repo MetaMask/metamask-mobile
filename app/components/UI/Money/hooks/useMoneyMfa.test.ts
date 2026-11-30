@@ -47,6 +47,7 @@ jest.mock('../../../../util/identity/mfa', () => ({
 }));
 
 jest.mock('../../../../constants/featureFlags', () => ({
+  ...jest.requireActual('../../../../constants/featureFlags'),
   isMpcMoneyKeyringBuildEnabled: jest.fn(),
 }));
 
