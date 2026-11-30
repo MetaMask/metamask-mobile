@@ -1,8 +1,8 @@
 import React, { useCallback } from 'react';
-import { ScrollView } from 'react-native';
+import { View, ScrollView } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../core/NavigationService/types';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { TextColor } from '@metamask/design-system-react-native';
 
 import { strings } from '../../../../../locales/i18n';
@@ -48,6 +48,7 @@ const SampleFeatureDevSettingsEntryPoint: React.FC =
     : () => null;
 
 const DeveloperOptions = () => {
+  const { bottom: bottomInset } = useSafeAreaInsets();
   const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const navigation = useNavigation<AppNavigationProp>();
   const params = useParams<{ isFullScreenModal: boolean }>();
@@ -74,8 +75,7 @@ const DeveloperOptions = () => {
   }, [navigation]);
 
   return (
-    <SafeAreaView
-      edges={{ bottom: 'additive' }}
+    <View
       style={styles.wrapper}
       testID={DeveloperOptionsSelectorsIDs.CONTAINER}
     >
@@ -100,7 +100,12 @@ const DeveloperOptions = () => {
               },
             })}
       />
-      <ScrollView contentContainerStyle={styles.contentContainer}>
+      <ScrollView
+        contentContainerStyle={[
+          styles.contentContainer,
+          { paddingBottom: bottomInset + 56 },
+        ]}
+      >
         <SentryTest />
         <SampleFeatureDevSettingsEntryPoint />
         {isPerpsEnabled && <PerpsDeveloperOptionsSection />}
@@ -120,7 +125,7 @@ const DeveloperOptions = () => {
         <HapticsDeveloperOptionsSection />
         <NewWalletDeveloperOptionsSection />
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 };
 

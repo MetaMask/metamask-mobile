@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ScrollView, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { connect, useSelector } from 'react-redux';
 import type { Dispatch } from 'redux';
 
@@ -154,6 +154,7 @@ const Settings = ({
   hapticsEnabled,
   setHapticsEnabled,
 }: Props) => {
+  const { bottom: bottomInset } = useSafeAreaInsets();
   const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const { colors } = useTheme();
   const styles = createStyles(colors);
@@ -221,7 +222,7 @@ const Settings = ({
   };
 
   return (
-    <SafeAreaView edges={{ bottom: 'additive' }} style={styles.wrapper}>
+    <View style={styles.wrapper}>
       <HeaderStandardGlass
         isGlass={isGlassHeader}
         isFloating={false}
@@ -230,7 +231,10 @@ const Settings = ({
         backButtonProps={{ testID: GeneralSettingsSelectorsIDs.BACK_BUTTON }}
         includesTopInset
       />
-      <ScrollView style={styles.content}>
+      <ScrollView
+        contentContainerStyle={{ paddingBottom: bottomInset }}
+        style={styles.content}
+      >
         <View style={styles.inner}>
           <View style={[styles.setting, styles.firstSetting]}>
             <Text variant={TextVariant.BodyMd} fontWeight={FontWeight.Medium}>
@@ -356,7 +360,7 @@ const Settings = ({
           </View>
         </View>
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 };
 

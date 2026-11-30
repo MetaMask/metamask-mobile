@@ -8,7 +8,7 @@ import {
   Linking,
   InteractionManager,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import StorageWrapper from '../../../../store/storage-wrapper';
 import { useDispatch, useSelector } from 'react-redux';
 import { MAINNET } from '../../../../constants/network';
@@ -82,6 +82,7 @@ import HeaderStandardGlass from '../../../../component-library/components-temp/H
 import { selectGlassHeadersEnabled } from '../../../../selectors/featureFlagController/glassHeaders';
 
 const Settings: React.FC = () => {
+  const { bottom: bottomInset } = useSafeAreaInsets();
   const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const { trackEvent, isEnabled, createEventBuilder } = useAnalytics();
   const {
@@ -370,7 +371,7 @@ const Settings: React.FC = () => {
   const modalError = disableNotificationsError;
 
   return (
-    <SafeAreaView edges={{ bottom: 'additive' }} style={styles.wrapper}>
+    <View style={styles.wrapper}>
       <HeaderStandardGlass
         isGlass={isGlassHeader}
         isFloating={false}
@@ -381,7 +382,10 @@ const Settings: React.FC = () => {
       />
       <ScrollView
         style={styles.scrollView}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[
+          styles.scrollContent,
+          { paddingBottom: bottomInset + 48 },
+        ]}
         testID={SecurityPrivacyViewSelectorsIDs.SECURITY_SETTINGS_SCROLL}
         ref={scrollViewRef}
       >
@@ -464,7 +468,7 @@ const Settings: React.FC = () => {
         loadingText=""
         error={modalError}
       />
-    </SafeAreaView>
+    </View>
   );
 };
 

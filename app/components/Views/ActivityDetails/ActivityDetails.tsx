@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, type ReactNode } from 'react';
-import { ScrollView } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { View, ScrollView } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useIsFocused, useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../core/NavigationService/types';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
@@ -49,6 +49,7 @@ function ActivityDetailsProviders({ children }: { children: ReactNode }) {
 }
 
 function ActivityDetailsScreen() {
+  const { bottom: bottomInset } = useSafeAreaInsets();
   const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const { chainId, txIdentifier } = useParams<ActivityDetailsParams>();
   const { item: perpsItem, isLoading: isPerpsLoading } = usePerpsDetailsItem(
@@ -138,8 +139,7 @@ function ActivityDetailsScreen() {
   }, [item, isQRHardwareAccount, navigation, isFocused]);
 
   return (
-    <SafeAreaView
-      edges={{ bottom: 'additive' }}
+    <View
       style={tw.style('flex-1 bg-default')}
       testID={ActivityDetailsSelectorsIDs.SCREEN}
     >
@@ -159,7 +159,10 @@ function ActivityDetailsScreen() {
         {item ? (
           <ScrollView
             style={tw.style('flex-1')}
-            contentContainerStyle={tw.style('grow p-4')}
+            contentContainerStyle={[
+              tw.style('grow p-4'),
+              { paddingBottom: bottomInset + 16 },
+            ]}
           >
             {pendingTx ? (
               <ActivityDetailsPendingBanner
@@ -204,7 +207,7 @@ function ActivityDetailsScreen() {
           />
         ) : null}
       </Box>
-    </SafeAreaView>
+    </View>
   );
 }
 

@@ -1,6 +1,6 @@
 import React, { useCallback, useMemo } from 'react';
-import { ScrollView, Alert } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { View, ScrollView, Alert } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSelector } from 'react-redux';
 import { useNavigation } from '@react-navigation/native';
 import { BatchSellMetricsLocation } from '@metamask/bridge-controller';
@@ -63,6 +63,7 @@ import HeaderStandardGlass from '../../../component-library/components-temp/Head
 import { selectGlassHeadersEnabled } from '../../../selectors/featureFlagController/glassHeaders';
 
 const AccountsMenu = () => {
+  const { bottom: bottomInset } = useSafeAreaInsets();
   const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const tw = useTailwind();
   const { colors } = useTheme();
@@ -394,8 +395,7 @@ const AccountsMenu = () => {
   );
 
   return (
-    <SafeAreaView
-      edges={{ bottom: 'additive' }}
+    <View
       style={tw.style('flex-1', { backgroundColor: colors.background.default })}
     >
       <HeaderStandardGlass
@@ -406,6 +406,7 @@ const AccountsMenu = () => {
         includesTopInset
       />
       <ScrollView
+        contentContainerStyle={{ paddingBottom: bottomInset }}
         style={tw.style('flex-1', {
           backgroundColor: colors.background.default,
         })}
@@ -585,7 +586,7 @@ const AccountsMenu = () => {
           testID={AccountsMenuSelectorsIDs.LOCK}
         />
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 };
 
