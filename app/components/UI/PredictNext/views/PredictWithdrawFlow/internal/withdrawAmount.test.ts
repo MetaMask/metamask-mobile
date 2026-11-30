@@ -1,9 +1,5 @@
 import type { PredictAmount } from '../../../types';
-import {
-  normalizeWithdrawAmount,
-  sanitizeWithdrawAmount,
-  withdrawAmountIssue,
-} from './withdrawAmount';
+import { normalizeWithdrawAmount, withdrawAmountIssue } from './withdrawAmount';
 
 const balance = (value: string) => value as PredictAmount;
 
@@ -43,20 +39,6 @@ describe('withdrawAmountIssue', () => {
 
   it('treats an empty field as not yet an error', () => {
     expect(withdrawAmountIssue('', balance('0'))).toBeNull();
-  });
-});
-
-describe('sanitizeWithdrawAmount', () => {
-  it.each([
-    ['00010', '10'],
-    ['.5', '0.5'],
-    ['10.', '10.'],
-    ['10.555', '10.55'],
-    ['1.2.3', '1.23'],
-    ['abc', ''],
-    ['12,00', '1200'],
-  ])('keeps %s to a withdrawable shape as %s', (typed, kept) => {
-    expect(sanitizeWithdrawAmount(typed)).toBe(kept);
   });
 });
 

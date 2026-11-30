@@ -45,9 +45,9 @@ import {
   formatUsdcBalance,
   isCompleteDepositAmount,
   meetsDepositMinimum,
-  sanitizeDepositInput,
   toDepositAmount,
 } from './internal/depositAmount';
+import { sanitizeUsdInput } from '../../utils/sanitizeUsdInput';
 import { useDepositFlow } from './internal/useDepositFlow';
 import { useUsdcBalance, type UsdcBalance } from './internal/useUsdcBalance';
 import { PredictDepositScreenTestIds } from './PredictDepositScreen.testIds';
@@ -190,7 +190,7 @@ export const PredictDepositScreen = (): React.JSX.Element => {
     !isShort;
 
   const editAmount = useCallback((next: string) => {
-    setInput(sanitizeDepositInput(next));
+    setInput(sanitizeUsdInput(next));
     setNotice(undefined);
   }, []);
 
