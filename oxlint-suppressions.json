@@ -19311,7 +19311,7 @@
   },
   "app/components/Views/confirmations/hooks/pay/usePayTokenAccountBalance.test.ts": {
     "typescript/no-unnecessary-type-assertion": {
-      "count": 3
+      "count": 4
     }
   },
   "app/components/Views/confirmations/hooks/pay/usePayWithNoFeeToken.test.ts": {
@@ -21351,11 +21351,6 @@
     }
   },
   "app/core/Engine/controllers/transaction-controller/event-handlers/money-account-override.ts": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 1
-    }
-  },
-  "app/core/Engine/controllers/transaction-controller/event-handlers/notification.ts": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 1
     }
