@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { Pressable as NativePressable, type TextStyle } from 'react-native';
 import {
   Box,
   ButtonBase,
@@ -10,38 +11,62 @@ import {
 import { Image as ExpoImage } from 'expo-image';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { strings } from '../../../../../../locales/i18n';
-import type { PredictIndexPoint } from '../../contracts/v1/liveData';
+import type {
+  PredictIndexLive,
+  PredictIndexPoint,
+} from '../../contracts/v1/liveData';
 import type { PredictEvent, PredictMarket, PredictOutcome } from '../../types';
-import { formatAskPricePercent, formatVolume } from '../shared/formatting';
+import { formatVolume, getAskPricePercent } from '../shared/formatting';
 import { isOutcomeTradeable } from '../shared/tradeable';
 import {
+  formatWindowPrice,
   formatWindowTimer,
   getEventLiveWindow,
   getWindowPriceDelta,
   getWindowTimeRemainingMs,
   useLiveIndexSeries,
   useLiveWindowAllowed,
+  useLiveWindowVisible,
   usePriceToBeatRefresh,
   useSharedNowMs,
   useWindowRollover,
   type PredictEventLiveWindow,
   type WindowPriceDelta,
 } from '../window';
-import { EventCardUpDownTestIds as TestIds } from './EventCardUpDown.testIds';
+import {
+  EventCardUpDownTestIds as TestIds,
+  type UpDownPhase,
+} from './EventCardUpDown.testIds';
 import { EventCard } from './internal/EventCard';
 import { UpDownChart, type UpDownChartTone } from './UpDownChart';
 
 /**
  * How the Up and Down buttons write the odds: a percent, like the standard
- * cards (PRED-1595) and the Polymarket card. The Figma Hero writes cents
- * ("Up · 64¢"); `formatAskPrice` gives that if design wants it.
+ * cards (PRED-1595) and the Polymarket card. An open Market is never certain,
+ * so asks that would round to 0% or 100% read "<1%" and ">99%".
  */
-const formatOdds = formatAskPricePercent;
+export const formatUpDownOdds = (
+  askPrice: PredictOutcome['askPrice'],
+): string | undefined => {
+  const percent = getAskPricePercent(askPrice);
+  if (percent === undefined) {
+    return undefined;
+  }
+  if (percent > 0 && percent < 1) {
+    return '<1%';
+  }
+  if (percent > 99 && percent < 100) {
+    return '>99%';
+  }
+  return `${Math.round(percent)}%`;
+};
 
 /** The last stretch of a window: the dot and the timer turn red. */
 export const UP_DOWN_FINAL_SECONDS_MS = 60_000;
 
 const MS_PER_MINUTE = 60_000;
+
+const TABULAR_NUMS: TextStyle = { fontVariant: ['tabular-nums'] };
 
 export interface EventCardUpDownProps {
   event: PredictEvent;
@@ -57,35 +82,31 @@ interface UpDownContentProps extends EventCardUpDownProps {
   liveWindow: PredictEventLiveWindow;
 }
 
-/**
- * `stale` is a live window whose price stopped arriving. A window past its
- * close stays in `closing` (timer 00:00, buttons off) until the Feed hands
- * over the next window.
- */
-type UpDownPhase = 'live' | 'stale' | 'closing';
-
 const SIDES = [
   {
     side: 'yes',
+    labelKey: 'predict_next.up_down.side_up',
     testId: TestIds.up,
-    className:
-      'h-10 flex-1 rounded-full border border-success-muted bg-transparent',
+    className: 'h-10 flex-1 rounded-full bg-success-muted px-2',
     color: TextColor.SuccessDefault,
   },
   {
     side: 'no',
+    labelKey: 'predict_next.up_down.side_down',
     testId: TestIds.down,
-    className:
-      'h-10 flex-1 rounded-full border border-error-muted bg-transparent',
+    className: 'h-10 flex-1 rounded-full bg-error-muted px-2',
     color: TextColor.ErrorDefault,
   },
 ] as const;
 
+/** The 40pt pills reach a 48pt touch target. */
+const PILL_HIT_SLOP = { top: 4, bottom: 4 };
+
 /**
- * The status line per phase: the colour of its dot and timer, the dot's halo,
- * and the label a screen reader says for the line. Colour is not the only cue:
- * a stale price draws the dot as an outlined ring, and the closing timer
- * counts down from 1:00. The Figma design has no phase word on the card.
+ * The status line per phase: the colour of its dot and timer, the dot's halo
+ * and shape, and the label a screen reader says for the line. Colour is not
+ * the only cue: a delayed price draws the dot as an outlined ring (also in
+ * the last minute), and a paused or ended round has a grey dot.
  */
 const PHASE_STATUS: Record<
   UpDownPhase,
@@ -99,23 +120,43 @@ const PHASE_STATUS: Record<
   live: {
     color: TextColor.SuccessDefault,
     haloClassName: 'bg-success-muted',
-    dotClassName: 'bg-success-default',
+    dotClassName: 'size-1.5 bg-success-default',
     accessibilityLabelKey:
       'predict_next.up_down.status_live_accessibility_label',
   },
   stale: {
     color: TextColor.TextAlternative,
     haloClassName: 'bg-muted',
-    dotClassName: 'border border-icon-alternative bg-transparent',
+    dotClassName: 'size-2 border-2 border-icon-alternative bg-transparent',
     accessibilityLabelKey:
       'predict_next.up_down.status_stale_accessibility_label',
   },
   closing: {
     color: TextColor.ErrorDefault,
     haloClassName: 'bg-error-muted',
-    dotClassName: 'bg-error-default',
+    dotClassName: 'size-1.5 bg-error-default',
     accessibilityLabelKey:
       'predict_next.up_down.status_closing_accessibility_label',
+  },
+  closingStale: {
+    color: TextColor.ErrorDefault,
+    haloClassName: 'bg-error-muted',
+    dotClassName: 'size-2 border-2 border-error-default bg-transparent',
+    accessibilityLabelKey:
+      'predict_next.up_down.status_closing_stale_accessibility_label',
+  },
+  paused: {
+    color: TextColor.TextAlternative,
+    haloClassName: 'bg-muted',
+    dotClassName: 'size-1.5 bg-icon-alternative',
+    accessibilityLabelKey:
+      'predict_next.up_down.status_paused_accessibility_label',
+  },
+  closed: {
+    color: TextColor.TextAlternative,
+    haloClassName: 'bg-muted',
+    dotClassName: 'size-1.5 bg-icon-alternative',
+    accessibilityLabelKey: 'predict_next.up_down.status_closed',
   },
 };
 
@@ -131,30 +172,96 @@ const DELTA_LABEL_KEY: Record<WindowPriceDelta['direction'], string> = {
   flat: 'predict_next.up_down.delta_at_target',
 };
 
-const getPhase = (remainingMs: number, isPriceStale: boolean): UpDownPhase => {
+interface PhaseInput {
+  remainingMs: number;
+  /** The live price stopped arriving (`stale` or `stopped`). */
+  isPriceStale: boolean;
+  /** No live watch runs: the device or the screen does not allow one. */
+  isPaused: boolean;
+}
+
+/**
+ * `closed`: the window is past its close and waits for the Feed to hand over
+ * the next one. `paused`: no live price is watched. A delayed price keeps its
+ * cue in the last minute (`closingStale`).
+ */
+export const getUpDownPhase = ({
+  remainingMs,
+  isPriceStale,
+  isPaused,
+}: PhaseInput): UpDownPhase => {
+  if (remainingMs <= 0) {
+    return 'closed';
+  }
+  if (isPaused) {
+    return 'paused';
+  }
   if (remainingMs <= UP_DOWN_FINAL_SECONDS_MS) {
-    return 'closing';
+    return isPriceStale ? 'closingStale' : 'closing';
   }
   return isPriceStale ? 'stale' : 'live';
 };
 
 /**
- * The values of the series for the chart, with the same identity while the
- * data is the same. `useLiveIndexSeries` gives a new `points` array on each
- * flush; the last point and the length say whether the data changed.
+ * The time left as a screen reader says it: whole minutes, and one value for
+ * the last minute. It changes at most once a minute, so a focused screen
+ * reader is not interrupted each second, and it is never read as a clock
+ * time ("two fourteen").
  */
-const usePointValues = (points: readonly PredictIndexPoint[]) => {
+const getSpokenTimeLeft = (remainingMs: number): string => {
+  if (remainingMs <= UP_DOWN_FINAL_SECONDS_MS) {
+    return strings('predict_next.up_down.time_left_under_one_minute');
+  }
+  const minutes = Math.floor(remainingMs / MS_PER_MINUTE);
+  return minutes === 1
+    ? strings('predict_next.up_down.time_left_one_minute')
+    : strings('predict_next.up_down.time_left_minutes', { minutes });
+};
+
+/**
+ * The chart's values: the thinned series, ending at the newest tick. The
+ * series keeps a tick only every few seconds, but the gap and the tone use
+ * the newest tick, so the end dot is drawn from that same value and never
+ * sits on the other side of the target.
+ */
+const toChartValues = (
+  points: readonly PredictIndexPoint[],
+  latest: PredictIndexLive | undefined,
+): number[] => {
+  const values = points.map((point) => Number(point.value));
+  if (!latest) {
+    return values;
+  }
   const last = points[points.length - 1];
-  const key = `${points.length}|${last?.time}|${last?.value}`;
+  const latestValue = Number(latest.average60s);
+  if (last?.time === latest.observedAt) {
+    values[values.length - 1] = latestValue;
+  } else if (!last || Date.parse(latest.observedAt) > Date.parse(last.time)) {
+    values.push(latestValue);
+  }
+  return values;
+};
+
+/**
+ * The chart's values, with the same identity while the data is the same.
+ * `useLiveIndexSeries` gives a new `points` array on each flush; the last
+ * point, the length and the newest tick say whether the data changed.
+ */
+const useChartValues = (
+  points: readonly PredictIndexPoint[],
+  latest: PredictIndexLive | undefined,
+) => {
+  const last = points[points.length - 1];
+  const key = `${points.length}|${last?.time}|${last?.value}|${latest?.observedAt}|${latest?.average60s}`;
   const [held, setHeld] = useState(() => ({
     key,
-    values: points.map((point) => Number(point.value)),
+    values: toChartValues(points, latest),
   }));
   if (held.key === key) {
     return held.values;
   }
   // Derived state, updated during render: the data changed.
-  const next = { key, values: points.map((point) => Number(point.value)) };
+  const next = { key, values: toChartValues(points, latest) };
   setHeld(next);
   return next.values;
 };
@@ -163,18 +270,27 @@ interface UpDownStatusProps {
   eventId: PredictEvent['id'];
   endsAt: PredictEventLiveWindow['endsAt'];
   isPriceStale: boolean;
+  isPaused: boolean;
   /** Called when the window closes (and once on mount), so the card turns its
-   * pills off without subscribing to the clock itself. */
+   * live work off without subscribing to the clock itself. */
   onClosedChange: (isClosed: boolean) => void;
 }
 
 /**
- * The status line: a dot and the `MM:SS` timer. It is the only part of the
- * card that subscribes to the shared one-second clock, so the card around it
- * (the chart, the pills) does not re-render each second.
+ * The status line: a dot and the `MM:SS` timer ("Round ended" once closed).
+ * With the pills, it is the only part of the card that subscribes to the
+ * shared one-second clock, so the chart does not re-render each second. It
+ * is its own screen-reader stop, with a label that changes at most once a
+ * minute.
  */
 const UpDownStatus = React.memo(
-  ({ eventId, endsAt, isPriceStale, onClosedChange }: UpDownStatusProps) => {
+  ({
+    eventId,
+    endsAt,
+    isPriceStale,
+    isPaused,
+    onClosedChange,
+  }: UpDownStatusProps) => {
     const nowMs = useSharedNowMs();
     const remainingMs = getWindowTimeRemainingMs({ endsAt }, nowMs) ?? 0;
     const isClosed = remainingMs === 0;
@@ -182,26 +298,22 @@ const UpDownStatus = React.memo(
       onClosedChange(isClosed);
     }, [isClosed, onClosedChange]);
 
-    const phase = getPhase(remainingMs, isPriceStale);
+    const phase = getUpDownPhase({ remainingMs, isPriceStale, isPaused });
     const status = PHASE_STATUS[phase];
-    const timer = formatWindowTimer(remainingMs);
-    // One label for a screen reader: the phase and the time left, so the
-    // phase is not told by colour alone. It is not its own `accessible`
-    // element: the card's button reads it as part of its own description,
-    // and TalkBack does not make it a separate stop.
     return (
       <Box
-        twClassName="flex-row items-center gap-1"
+        className="flex-row items-center gap-1"
+        accessible
         accessibilityLabel={strings(status.accessibilityLabelKey, {
-          time: timer,
+          time: getSpokenTimeLeft(remainingMs),
         })}
         testID={TestIds.status(eventId)}
       >
         <Box
-          twClassName={`h-3 w-3 items-center justify-center rounded-full ${status.haloClassName}`}
+          className={`size-3 items-center justify-center rounded-full ${status.haloClassName}`}
         >
           <Box
-            twClassName={`h-1.5 w-1.5 rounded-full ${status.dotClassName}`}
+            className={`rounded-full ${status.dotClassName}`}
             testID={TestIds.statusDot(eventId, phase)}
           />
         </Box>
@@ -209,14 +321,89 @@ const UpDownStatus = React.memo(
           variant={TextVariant.BodyXs}
           fontWeight={FontWeight.Regular}
           color={status.color}
+          style={TABULAR_NUMS}
           testID={TestIds.countdown(eventId)}
         >
-          {timer}
+          {isClosed
+            ? strings('predict_next.up_down.status_closed')
+            : formatWindowTimer(remainingMs)}
         </Text>
       </Box>
     );
   },
 );
+
+/** True once the window's close time has passed on `nowMs`. */
+const isWindowOver = (
+  endsAt: PredictEventLiveWindow['endsAt'],
+  nowMs: number,
+): boolean => (getWindowTimeRemainingMs({ endsAt }, nowMs) ?? 0) === 0;
+
+interface UpDownPillsProps {
+  event: PredictEvent;
+  market: PredictMarket;
+  endsAt: PredictEventLiveWindow['endsAt'];
+  onOrder?: EventCardUpDownProps['onOrder'];
+}
+
+/**
+ * The Up and Down pills. They read the shared clock themselves, like the
+ * status line, so they turn off in the same render that shows the close, and
+ * a press checks the close time again: a tap between the close and the next
+ * tick never opens the Order Flow for a closed window. The side names are
+ * the app's own words, not the Venue's Outcome labels.
+ */
+const UpDownPills = ({ event, market, endsAt, onOrder }: UpDownPillsProps) => {
+  const isClosed = isWindowOver(endsAt, useSharedNowMs());
+  return (
+    <Box className="flex-row gap-2">
+      {SIDES.map(({ side, labelKey, testId, className, color }) => {
+        const outcome = market.outcomes.find((item) => item.side === side);
+        if (!outcome) {
+          return null;
+        }
+        const sideLabel = strings(labelKey);
+        const formattedPrice = formatUpDownOdds(outcome.askPrice);
+        const price = formattedPrice ?? '—';
+        return (
+          <ButtonBase
+            key={side}
+            testID={testId(event.id)}
+            className={className}
+            hitSlop={PILL_HIT_SLOP}
+            isDisabled={
+              !onOrder || isClosed || !isOutcomeTradeable(market, outcome)
+            }
+            accessibilityLabel={strings(
+              'predict_next.event.standard_outcome_accessibility_label',
+              {
+                title: event.title,
+                outcome: sideLabel,
+                price:
+                  formattedPrice ??
+                  strings('predict.market_groups.price_unavailable'),
+              },
+            )}
+            onPress={() => {
+              if (!isWindowOver(endsAt, Date.now())) {
+                onOrder?.(event, market, outcome);
+              }
+            }}
+          >
+            <Text
+              variant={TextVariant.BodyMd}
+              fontWeight={FontWeight.Medium}
+              color={color}
+              numberOfLines={1}
+            >
+              {sideLabel} · {price}
+            </Text>
+          </ButtonBase>
+        );
+      })}
+    </Box>
+  );
+};
 
 const getWindowMinutes = (liveWindow: PredictEventLiveWindow) => {
   const minutes =
@@ -225,6 +412,42 @@ const getWindowMinutes = (liveWindow: PredictEventLiveWindow) => {
   return Number.isFinite(minutes) && minutes > 0
     ? Math.round(minutes)
     : undefined;
+};
+
+interface ChartCaptionInput {
+  isClosed: boolean;
+  hasValues: boolean;
+  isPaused: boolean;
+  isPriceStale: boolean;
+  hasPriceToBeat: boolean;
+}
+
+/**
+ * The short neutral note the chart shows in place of the target pill: why
+ * there is no line, or that the round is still setting its target.
+ */
+const getChartCaption = ({
+  isClosed,
+  hasValues,
+  isPaused,
+  isPriceStale,
+  hasPriceToBeat,
+}: ChartCaptionInput): string | undefined => {
+  if (isClosed) {
+    return hasValues
+      ? undefined
+      : strings('predict_next.up_down.status_closed');
+  }
+  if (!hasValues && isPaused) {
+    return strings('predict_next.up_down.chart_paused');
+  }
+  if (!hasValues && isPriceStale) {
+    return strings('predict_next.up_down.chart_delayed');
+  }
+  if (!hasPriceToBeat) {
+    return strings('predict_next.up_down.chart_setting_target');
+  }
+  return undefined;
 };
 
 const UpDownContent = ({
@@ -239,19 +462,29 @@ const UpDownContent = ({
   // reads the clock.
   const [isClosed, setIsClosed] = useState(false);
 
-  // A closed window hands over to the next one through the Feed. After the
-  // last try the card hides itself and drops its `index` watch.
-  const hasGivenUp = useWindowRollover(event.venueId, event.id, isClosed);
-
+  // One gate for all the card's live work: the card is on screen (route
+  // focus, the Explore tab, the Feed's scrolled block) and the device allows
+  // live reads.
+  const isVisible = useLiveWindowVisible();
   const isLiveAllowed = useLiveWindowAllowed();
+  const canRead = isVisible && isLiveAllowed;
+
+  // A closed window hands over to the next one through the Feed. After the
+  // last try the card drops its `index` watch and stays in its ended state
+  // until the surface drops the window.
+  const hasGivenUp = useWindowRollover(event.venueId, event.id, isClosed, {
+    canRead,
+  });
+
   // With the open time, a `no_live_data` error right after a roll-over waits
   // out the open grace instead of counting toward the series' error limit.
   const series = useLiveIndexSeries(event.venueId, event.id, {
-    enabled: isLiveAllowed && !hasGivenUp,
+    enabled: canRead && !hasGivenUp,
     opensAt: liveWindow.startsAt,
   });
   const isPriceStale = series.status === 'stale' || series.status === 'stopped';
-  const chartValues = usePointValues(series.points);
+  const isPaused = series.status === 'idle';
+  const chartValues = useChartValues(series.points, series.latest);
 
   const { priceToBeat, priceDecimals } = windowInfo;
   // The Venue sets the price to beat and opens the Market (`initialized` to
@@ -262,7 +495,8 @@ const UpDownContent = ({
   const isAwaitingOpen = !priceToBeat || market.status === 'initialized';
   usePriceToBeatRefresh(event.venueId, event.id, {
     opensAt: liveWindow.startsAt,
-    enabled: isAwaitingOpen && isLiveAllowed && !isClosed && !hasGivenUp,
+    closesAt: endsAt,
+    enabled: isAwaitingOpen && canRead && !isClosed && !hasGivenUp,
   });
   // A window with no price to beat yet has no target line and no gap.
   const delta = getWindowPriceDelta(
@@ -274,6 +508,29 @@ const UpDownContent = ({
     ? strings(DELTA_LABEL_KEY[delta.direction], { amount: delta.label })
     : undefined;
   const target = priceToBeat ? Number(priceToBeat) : undefined;
+  const chartCaption = getChartCaption({
+    isClosed: isClosed || hasGivenUp,
+    hasValues: chartValues.length > 0,
+    isPaused,
+    isPriceStale,
+    hasPriceToBeat: Boolean(priceToBeat),
+  });
+  const price = formatWindowPrice(series.latest?.average60s, priceDecimals);
+  let chartAccessibilityLabel: string;
+  if (price && deltaLabel) {
+    chartAccessibilityLabel = strings(
+      'predict_next.up_down.chart_accessibility_label',
+      { price, delta: deltaLabel },
+    );
+  } else if (price) {
+    chartAccessibilityLabel = strings(
+      'predict_next.up_down.chart_price_accessibility_label',
+      { price },
+    );
+  } else {
+    chartAccessibilityLabel =
+      chartCaption ?? strings('predict_next.up_down.chart_waiting');
+  }
   const minutes = getWindowMinutes(liveWindow);
   const title =
     minutes === undefined
@@ -284,23 +541,25 @@ const UpDownContent = ({
         });
   const volume = formatVolume(event.volume);
 
-  if (hasGivenUp) {
-    return null;
-  }
-
   return (
     <EventCard.Root
       testID={TestIds.root(event.venueId, event.id)}
       twClassName="gap-3 p-4"
     >
+      {/* Touch only: the title is the card's button for screen readers, and
+          the status line and the chart are their own stops. */}
       <EventCard.Pressable
         onPress={onPress}
-        accessibilityRole="button"
+        accessible={false}
         testID={TestIds.content(event.venueId, event.id)}
       >
-        <Box twClassName="gap-3.5">
-          <Box twClassName="flex-row items-center gap-2">
-            <Box twClassName="h-8 w-8 items-center justify-center overflow-hidden rounded-[6px] bg-muted">
+        <Box className="gap-3.5">
+          <Box className="flex-row items-center gap-2">
+            <Box
+              className="size-8 items-center justify-center overflow-hidden rounded-md bg-muted"
+              accessibilityElementsHidden
+              importantForAccessibility="no-hide-descendants"
+            >
               {event.imageUrl ? (
                 <ExpoImage
                   source={event.imageUrl}
@@ -314,24 +573,32 @@ const UpDownContent = ({
                 </Text>
               )}
             </Box>
-            <Box twClassName="min-w-0 flex-1">
-              <Text
-                variant={TextVariant.BodySm}
-                fontWeight={FontWeight.Regular}
-                numberOfLines={1}
-                testID={TestIds.title(event.id)}
+            <Box className="min-w-0 flex-1">
+              <NativePressable
+                onPress={onPress}
+                accessibilityRole="button"
+                accessibilityLabel={title}
+                testID={TestIds.header(event.id)}
               >
-                {title}
-              </Text>
+                <Text
+                  variant={TextVariant.BodySm}
+                  fontWeight={FontWeight.Regular}
+                  numberOfLines={2}
+                  testID={TestIds.title(event.id)}
+                >
+                  {title}
+                </Text>
+              </NativePressable>
               <UpDownStatus
                 eventId={event.id}
                 endsAt={endsAt}
                 isPriceStale={isPriceStale}
+                isPaused={isPaused}
                 onClosedChange={setIsClosed}
               />
             </Box>
           </Box>
-          <Box twClassName="-mx-4">
+          <Box className="-mx-4">
             <UpDownChart
               values={chartValues}
               priceToBeat={
@@ -340,59 +607,38 @@ const UpDownContent = ({
                   : undefined
               }
               deltaLabel={deltaLabel}
+              caption={chartCaption}
               tone={delta ? DELTA_TONE[delta.direction] : 'neutral'}
+              isMuted={isPriceStale || isPaused || isClosed || hasGivenUp}
               isLoading={series.status === 'loading'}
+              accessibilityLabel={chartAccessibilityLabel}
               testID={TestIds.chart(event.id)}
             />
           </Box>
         </Box>
       </EventCard.Pressable>
-      <Box twClassName="flex-row gap-2">
-        {SIDES.map(({ side, testId, className, color }) => {
-          const outcome = market.outcomes.find((item) => item.side === side);
-          if (!outcome) {
-            return null;
-          }
-          const formattedPrice = formatOdds(outcome.askPrice);
-          const price = formattedPrice ?? '—';
-          return (
-            <ButtonBase
-              key={side}
-              testID={testId(event.id)}
-              twClassName={className}
-              isDisabled={
-                !onOrder || isClosed || !isOutcomeTradeable(market, outcome)
-              }
-              accessibilityLabel={strings(
-                'predict_next.event.standard_outcome_accessibility_label',
-                {
-                  title: event.title,
-                  outcome: outcome.label,
-                  price:
-                    formattedPrice ??
-                    strings('predict.market_groups.price_unavailable'),
-                },
-              )}
-              onPress={() => onOrder?.(event, market, outcome)}
-            >
-              <Text
-                variant={TextVariant.BodyMd}
-                fontWeight={FontWeight.Medium}
-                color={color}
-              >
-                {outcome.label} · {price}
-              </Text>
-            </ButtonBase>
-          );
-        })}
-      </Box>
+      <UpDownPills
+        event={event}
+        market={market}
+        endsAt={endsAt}
+        onOrder={onOrder}
+      />
       {volume === undefined ? null : (
-        <Box twClassName="pt-1">
-          <EventCard.Volume
-            value={event.volume}
+        <NativePressable
+          onPress={onPress}
+          accessible={false}
+          style={tw.style('pt-1')}
+          testID={TestIds.footer(event.id)}
+        >
+          <Text
+            variant={TextVariant.BodyXs}
+            fontWeight={FontWeight.Regular}
+            color={TextColor.TextAlternative}
             testID={TestIds.volume(event.id)}
-          />
-        </Box>
+          >
+            {strings('predict_next.event.card_volume_label', { volume })}
+          </Text>
+        </NativePressable>
       )}
     </EventCard.Root>
   );
@@ -403,9 +649,9 @@ const UpDownContent = ({
  * coin mark, a title with the window length, a status line (a dot and the
  * `MM:SS` timer), the live chart, a wide Up and a wide Down pill priced from
  * the `market` topic, and the volume. The dot and the timer are red in the
- * last 60 seconds. At the close the card moves to the next window through
- * the Feed, with no result of its own. The card opens the Event; a pill opens
- * the Order Flow.
+ * last 60 seconds. At the close the card shows "Round ended" and moves to the
+ * next window through the Feed, with no result of its own. The card opens the
+ * Event; a pill opens the Order Flow.
  *
  * It renders nothing for an Event without a valid live window. Callers choose
  * it with `getEventLiveWindow`, and only while the Up/Down flag is on.

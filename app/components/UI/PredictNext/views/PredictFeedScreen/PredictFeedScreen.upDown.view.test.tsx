@@ -321,7 +321,7 @@ describe('Crypto Feed Screen Up/Down cards', () => {
 
     expect(
       await view.findByTestId(CardIds.countdown('KXBTC15M-live')),
-    ).toHaveTextContent('00:00');
+    ).toHaveTextContent('Round ended');
     expect(view.getByTestId(CardIds.up('KXBTC15M-live'))).toBeDisabled();
     expect(
       await view.findByTestId(
