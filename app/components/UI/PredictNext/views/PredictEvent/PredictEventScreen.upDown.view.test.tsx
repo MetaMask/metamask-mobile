@@ -598,8 +598,21 @@ describe('PredictEventScreen for an Up/Down window', () => {
     });
 
     it('opens the next window from the next round button', async () => {
-      serveEvent(settledEvent);
-      const view = renderEvent(settledEvent, UP_DOWN_ENABLED);
+      // The next window is the one that is trading now.
+      const justClosed: PredictEvent = {
+        ...settledEvent,
+        window: settledEvent.window && {
+          ...settledEvent.window,
+          next: {
+            eventId: 'KXBTC15M-26NOV261830' as PredictEntityId,
+            opensAt: new Date(
+              Date.now() - 60_000,
+            ).toISOString() as PredictTimestamp,
+          },
+        },
+      };
+      serveEvent(justClosed);
+      const view = renderEvent(justClosed, UP_DOWN_ENABLED);
 
       fireEvent.press(
         await view.findByTestId(UpDownEventBodyTestIds.NEXT_ROUND_BUTTON),
@@ -612,6 +625,18 @@ describe('PredictEventScreen for an Up/Down window', () => {
           'KXBTC15M-26NOV261830',
         ),
       );
+    });
+
+    it('offers no next round when the next window is over too', async () => {
+      // The fixture is from the past: its next window closed long ago.
+      serveEvent(settledEvent);
+      const view = renderEvent(settledEvent, UP_DOWN_ENABLED);
+
+      await view.findByTestId(UpDownEventBodyTestIds.RESULT_TITLE);
+
+      expect(
+        view.queryByTestId(UpDownEventBodyTestIds.NEXT_ROUND_BUTTON),
+      ).not.toBeOnTheScreen();
     });
 
     it('offers no next round when the backend names none', async () => {

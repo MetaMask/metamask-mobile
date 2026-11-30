@@ -69,13 +69,23 @@ export const getUpDownChartState = ({
   isWatchAllowed,
   status,
   pointCount,
+  isOver = false,
 }: {
   /** The device and the connection may hold the live watch. */
   isWatchAllowed: boolean;
   status: LiveIndexSeriesStatus;
   pointCount: number;
+  /**
+   * The window is over. The server has released it, so a watch that restarts
+   * (the screen came back into focus) can only fail or stay silent. That is
+   * no outage: show the last data, paused, or nothing.
+   */
+  isOver?: boolean;
 }): UpDownChartState => {
   const canDraw = pointCount >= UP_DOWN_CHART_MIN_POINTS;
+  if (isOver) {
+    return canDraw ? 'paused' : 'empty';
+  }
   if (!isWatchAllowed || status === 'stopped') {
     return 'disconnected';
   }

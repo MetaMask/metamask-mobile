@@ -73,6 +73,26 @@ describe('getUpDownChartState', () => {
   );
 });
 
+describe('getUpDownChartState once the window is over', () => {
+  it.each([
+    ['stale', 5, 'paused'],
+    ['stopped', 5, 'paused'],
+    ['live', 5, 'paused'],
+    ['stale', 0, 'empty'],
+    ['stopped', 0, 'empty'],
+    ['final', 0, 'empty'],
+  ] as const)('status %s, %i points: %s', (status, pointCount, expected) => {
+    expect(
+      getUpDownChartState({
+        isWatchAllowed: true,
+        status,
+        pointCount,
+        isOver: true,
+      }),
+    ).toBe(expected);
+  });
+});
+
 describe('toLivelinePoints', () => {
   it('turns ISO times into seconds and decimals into numbers', () => {
     expect(

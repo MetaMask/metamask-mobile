@@ -13,11 +13,7 @@ import { useNetworkTier } from '../../../../../../../hooks/useNetworkTier';
 import { selectPrivacyMode } from '../../../../../../../selectors/preferencesController';
 import { getHardwareTier } from '../../../../../../../util/deviceCapability';
 import { useTheme } from '../../../../../../../util/theme';
-import {
-  useLiveIndexSeries,
-  useLiveWindowAllowed,
-  type PredictEventLiveWindow,
-} from '../../../../events/window';
+import type { PredictEventLiveWindow } from '../../../../events/window';
 import type {
   PredictEvent,
   PredictMarket,
@@ -27,20 +23,11 @@ import type {
 import { EventMarketListTestIds } from '../EventMarketList.testIds';
 import { EventPositionCard } from '../EventPositionCard';
 import { useEventPositions } from '../useEventPositions';
-import {
-  getCoinAccentColor,
-  getSettledPrice,
-  getUpDownChartHeight,
-  getUpDownChartState,
-  getUpDownPagePhase,
-  parseWindowNumber,
-  toLivelinePoints,
-} from './upDownModel';
+import { getUpDownChartHeight, getUpDownPagePhase } from './upDownModel';
 import { UpDownActions } from './UpDownActions';
 import { UpDownCountdown } from './UpDownCountdown';
 import { UpDownEventBodyTestIds } from './UpDownEventBody.testIds';
-import { UpDownLiveChart } from './UpDownLiveChart';
-import { UpDownPriceSummary } from './UpDownPriceSummary';
+import { UpDownLiveSection } from './UpDownLiveSection';
 import { UpDownResult } from './UpDownResult';
 import { useIsWindowOver } from './useIsWindowOver';
 import { useWindowResultRefresh } from './useWindowResultRefresh';
@@ -100,28 +87,10 @@ export const UpDownEventBody = ({
   // A window opened after its close has no live series to show: the server
   // released it. Do not hold a watch that can only fail.
   const [isEndedOnOpen] = useState(() => phase !== 'live');
-  const isWatchAllowed = useLiveWindowAllowed();
-  const series = useLiveIndexSeries(event.venueId, event.id, {
-    enabled: isWatchAllowed && !isEndedOnOpen,
-  });
 
   useWindowResultRefresh(phase === 'closed', onRefresh);
 
-  const data = useMemo(() => toLivelinePoints(series.points), [series.points]);
-  const latestValue = parseWindowNumber(series.latest?.average60s);
-  const chartState = isEndedOnOpen
-    ? 'empty'
-    : getUpDownChartState({
-        isWatchAllowed,
-        status: series.status,
-        pointCount: data.length,
-      });
-  const priceToBeat = parseWindowNumber(windowInfo.priceToBeat);
-  const accentColor = getCoinAccentColor(windowInfo.coin);
   const isOver = phase !== 'live';
-  const summaryPrice = isOver
-    ? getSettledPrice(windowInfo.settledPrice, series.latest)
-    : series.latest?.average60s;
 
   const positions = useEventPositions(event, true);
   const chartHeight = getUpDownChartHeight(screenHeight, positions.length > 0);
@@ -135,9 +104,20 @@ export const UpDownEventBody = ({
   }, [onRefresh]);
 
   const nextEventId = windowInfo.next?.eventId;
+  const nextOpensAt = windowInfo.next?.opensAt;
+  // An old window links to the window right after it, which may be over too.
+  // Offer no walk through old rounds. Read once: the screen is keyed by Event.
+  const [isNextRoundOver] = useState(() => {
+    const length = Date.parse(endsAt) - Date.parse(startsAt);
+    const nextEndsAt = Date.parse(nextOpensAt ?? '') + length;
+    return Number.isFinite(nextEndsAt) && nextEndsAt <= Date.now();
+  });
   const handleNextRound = useMemo(
-    () => (nextEventId ? () => onNextRound(nextEventId) : undefined),
-    [nextEventId, onNextRound],
+    () =>
+      nextEventId && !isNextRoundOver
+        ? () => onNextRound(nextEventId)
+        : undefined,
+    [nextEventId, isNextRoundOver, onNextRound],
   );
 
   return (
@@ -157,23 +137,13 @@ export const UpDownEventBody = ({
         }
       >
         {phase === 'live' ? <UpDownCountdown endsAt={endsAt} /> : null}
-        <UpDownPriceSummary
-          window={windowInfo}
-          price={summaryPrice}
+        <UpDownLiveSection
+          event={event}
+          liveWindow={liveWindow}
           isOver={isOver}
-          isPriceLoading={!isOver && chartState === 'loading'}
-          accentColor={accentColor}
-        />
-        <UpDownLiveChart
-          state={chartState}
-          data={data}
-          value={latestValue}
-          priceToBeat={priceToBeat}
-          startsAt={startsAt}
-          endsAt={endsAt}
-          color={accentColor}
-          height={chartHeight}
-          isStatic={isStaticChart}
+          isEndedOnOpen={isEndedOnOpen}
+          chartHeight={chartHeight}
+          isStaticChart={isStaticChart}
         />
         {isOver ? <UpDownResult market={market} /> : null}
         {positions.length > 0 ? (
