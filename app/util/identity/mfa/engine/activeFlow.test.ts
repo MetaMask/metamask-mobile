@@ -154,7 +154,10 @@ describe('waitForMfaFlowSuccess', () => {
 
     await running;
     const outcome = await Promise.race([
-      waiter.promise.then(() => 'resolved'),
+      waiter.promise.then(
+        () => 'resolved',
+        () => 'stopped',
+      ),
       flush().then(() => 'pending'),
     ]);
 
@@ -167,7 +170,10 @@ describe('waitForMfaFlowSuccess', () => {
 
     await startMfaFlow(verifiedOptions('vba.activate'));
     const outcome = await Promise.race([
-      waiter.promise.then(() => 'resolved'),
+      waiter.promise.then(
+        () => 'resolved',
+        () => 'stopped',
+      ),
       flush().then(() => 'pending'),
     ]);
 
@@ -182,11 +188,34 @@ describe('waitForMfaFlowSuccess', () => {
     await flush();
     getActiveMfaFlow()?.dispatch({ type: 'cancel' });
     const outcome = await Promise.race([
-      waiter.promise.then(() => 'resolved'),
+      waiter.promise.then(
+        () => 'resolved',
+        () => 'stopped',
+      ),
       flush().then(() => 'pending'),
     ]);
 
     expect(outcome).toBe('pending');
     waiter.stop();
+  });
+
+  it('rejects when stopped', async () => {
+    const waiter = waitForMfaFlowSuccess('money.mpcSign');
+
+    waiter.stop();
+
+    await expect(waiter.promise).rejects.toThrow(
+      'Stopped waiting for MFA verification',
+    );
+  });
+
+  it('stops listening once it resolves', async () => {
+    const waiter = waitForMfaFlowSuccess('money.mpcSign');
+    await startMfaFlow(verifiedOptions('money.mpcSign'));
+    await waiter.promise;
+
+    waiter.stop();
+
+    await expect(waiter.promise).resolves.toBeUndefined();
   });
 });

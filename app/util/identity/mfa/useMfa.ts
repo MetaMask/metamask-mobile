@@ -53,7 +53,7 @@ const clientOptions: Pick<
     ),
 };
 
-export const verifyOrEnroll = ({
+const verifyOrEnroll = ({
   reason,
   ...request
 }: VerifyOrEnrollOptions): Promise<MfaFlowResult> =>

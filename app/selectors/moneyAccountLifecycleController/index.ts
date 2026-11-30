@@ -4,6 +4,7 @@ import { RootState } from '../../reducers';
 import { selectPrimaryMoneyAccount } from '../moneyAccountController';
 import { selectRemoteFeatureFlags } from '../featureFlagController';
 import { isMoneyMfaEnabled } from '../../lib/Money/feature-flags';
+import { areAddressesEqual } from '../../util/address';
 
 const selectMoneyAccountLifecycles = (state: RootState) =>
   state.engine.backgroundState.MoneyAccountLifecycleController?.moneyAccounts;
@@ -42,7 +43,8 @@ export const selectMfaAddressPendingRestore = createSelector(
     const mfaAddress = lifecycle?.identity.currentAddress;
     if (
       !mfaAddress ||
-      mfaAddress.toLowerCase() === primaryMoneyAccount?.address.toLowerCase()
+      (primaryMoneyAccount &&
+        areAddressesEqual(mfaAddress, primaryMoneyAccount.address))
     ) {
       return undefined;
     }
