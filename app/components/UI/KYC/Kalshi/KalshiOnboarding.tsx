@@ -1,0 +1,33 @@
+import React, { useCallback, useEffect } from 'react';
+import { useSelector } from 'react-redux';
+import { useNavigation } from '@react-navigation/native';
+import KalshiStepLayout from './components/KalshiStepLayout';
+import { refreshKalshiStep, selectKalshiFlow } from './kalshiFlow';
+import { deriveKalshiScreen } from './kalshiScreen';
+import ErrorStep from './steps/ErrorStep/ErrorStep';
+
+/**
+ * Kalshi onboarding through `VendorOnboardingController`. Shows the page for
+ * whatever step kyc-api says the user is on, so it resumes wherever they left
+ * off, on any device. Each page runs its own actions.
+ */
+const KalshiOnboarding = () => {
+  const navigation = useNavigation();
+  const flow = useSelector(selectKalshiFlow);
+  const screen = deriveKalshiScreen(flow?.step);
+
+  useEffect(() => {
+    void refreshKalshiStep();
+  }, []);
+
+  const exit = useCallback(() => navigation.goBack(), [navigation]);
+
+  switch (screen) {
+    case 'loading':
+      return <KalshiStepLayout onBack={exit} loading />;
+    case 'error':
+      return <ErrorStep onBack={exit} />;
+  }
+};
+
+export default KalshiOnboarding;

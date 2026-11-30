@@ -2,6 +2,7 @@ import React from 'react';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { PredictDeviceAuthBootstrap } from '../auth/PredictDeviceAuthBootstrap';
 import { KalshiDemoOnboardingGate } from '../onboarding/KalshiDemoOnboardingGate';
+import KalshiOnboarding from '../../KYC/Kalshi/KalshiOnboarding';
 import { PredictHome } from '../views/PredictHome/PredictHome';
 import { PredictOrderFlowProvider } from '../views/PredictOrderFlow';
 import { PredictWithdrawScreen } from '../views/PredictWithdrawFlow';
@@ -47,6 +48,10 @@ const PredictNextStack = () => (
           <Stack.Screen
             name={PredictNextRoutes.WITHDRAW}
             component={PredictWithdrawScreen}
+          />
+          <Stack.Screen
+            name={PredictNextRoutes.KALSHI_ONBOARDING}
+            component={KalshiOnboarding}
           />
         </Stack.Navigator>
       </PredictOrderFlowProvider>
