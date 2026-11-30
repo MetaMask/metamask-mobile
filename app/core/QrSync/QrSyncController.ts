@@ -682,6 +682,72 @@ export class QrSyncController extends BaseController<
     );
   }
 
+  private markSessionFailed(error: QrSyncError): void {
+    reportQrSyncFailure(new Error(error.message), {
+      surface: QrSyncSurfaces.SESSION,
+      operation: QrSyncOperations.TERMINATE_WITH_ERROR,
+      errorCode: error.code,
+      phase: this.state.phase,
+      source: QrSyncTelemetrySources.CONTROLLER,
+      ...(this.state.syncFlow ? { syncFlow: this.state.syncFlow } : {}),
+    });
+    this.transitionTo(QrSyncPhases.FAILED, {
+      errorCode: error.code,
+      patch: (state) => {
+        state.error = error;
+      },
+    });
+  }
+
+  /**
+   * Detach before any await so a rescan can attach a new client, and so this
+   * teardown cannot disconnect a replacement session.
+   */
+  private detachEndingClient(endingClient: WalletClient): void {
+    if (this.client !== endingClient) {
+      return;
+    }
+    this.unbindClientListeners();
+    this.client = null;
+    this.sessionId = null;
+  }
+
+  private async sendPeerEndNotification(
+    endingClient: WalletClient,
+    wireType:
+      | typeof QrSyncActionTypes.SYNC_CANCEL
+      | typeof QrSyncActionTypes.SYNC_ERROR,
+    error?: QrSyncError,
+  ): Promise<void> {
+    const message: QrSyncWireMessage =
+      wireType === QrSyncActionTypes.SYNC_ERROR && error
+        ? {
+            type: QrSyncActionTypes.SYNC_ERROR,
+            version: QrSyncMessageVersion.V1,
+            data: error,
+          }
+        : {
+            type: QrSyncActionTypes.SYNC_CANCEL,
+            version: QrSyncMessageVersion.V1,
+          };
+
+    try {
+      await endingClient.sendResponse(message);
+    } catch {
+      // Best-effort peer notification; still terminate locally.
+    }
+  }
+
+  private async disconnectClientQuietly(
+    endingClient: WalletClient,
+  ): Promise<void> {
+    try {
+      await endingClient.disconnect();
+    } catch {
+      // Best-effort teardown.
+    }
+  }
+
   private async notifyPeerAndEndSession(
     wireType:
       | typeof QrSyncActionTypes.SYNC_CANCEL
@@ -690,59 +756,20 @@ export class QrSyncController extends BaseController<
   ): Promise<void> {
     const endingClient = this.client;
     const endingGeneration = this.sessionGeneration;
+    const isErrorTermination =
+      wireType === QrSyncActionTypes.SYNC_ERROR && Boolean(error);
 
-    if (wireType === QrSyncActionTypes.SYNC_ERROR && error) {
-      const phaseFrom = this.state.phase;
-      reportQrSyncFailure(new Error(error.message), {
-        surface: QrSyncSurfaces.SESSION,
-        operation: QrSyncOperations.TERMINATE_WITH_ERROR,
-        errorCode: error.code,
-        phase: phaseFrom,
-        source: QrSyncTelemetrySources.CONTROLLER,
-        ...(this.state.syncFlow ? { syncFlow: this.state.syncFlow } : {}),
-      });
-      this.transitionTo(QrSyncPhases.FAILED, {
-        errorCode: error.code,
-        patch: (state) => {
-          state.error = error;
-        },
-      });
-    }
-
-    // Detach before any await so a rescan can attach a new client, and so this
-    // teardown cannot disconnect a replacement session.
-    if (endingClient !== null && this.client === endingClient) {
-      this.unbindClientListeners();
-      this.client = null;
-      this.sessionId = null;
+    if (isErrorTermination && error) {
+      this.markSessionFailed(error);
     }
 
     if (endingClient) {
-      try {
-        if (wireType === QrSyncActionTypes.SYNC_ERROR && error) {
-          await endingClient.sendResponse({
-            type: QrSyncActionTypes.SYNC_ERROR,
-            version: QrSyncMessageVersion.V1,
-            data: error,
-          });
-        } else {
-          await endingClient.sendResponse({
-            type: QrSyncActionTypes.SYNC_CANCEL,
-            version: QrSyncMessageVersion.V1,
-          });
-        }
-      } catch {
-        // Best-effort peer notification; still terminate locally.
-      }
-
-      try {
-        await endingClient.disconnect();
-      } catch {
-        // Best-effort teardown.
-      }
+      this.detachEndingClient(endingClient);
+      await this.sendPeerEndNotification(endingClient, wireType, error);
+      await this.disconnectClientQuietly(endingClient);
     }
 
-    if (wireType === QrSyncActionTypes.SYNC_ERROR && error) {
+    if (isErrorTermination) {
       return;
     }
 
