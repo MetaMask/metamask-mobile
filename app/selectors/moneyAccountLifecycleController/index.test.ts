@@ -2,6 +2,7 @@ import type { MoneyAccountLifecycle } from '@metamask/money-account-lifecycle-co
 import type { DerivedIdentity } from '@metamask/chomp-api-service';
 import { RootState } from '../../reducers';
 import { selectPrimaryMoneyAccount } from '../moneyAccountController';
+import { isMoneyMfaEnabled } from '../../lib/Money/feature-flags';
 import {
   selectMfaAddressPendingRestore,
   selectMfaMoneyAccountLifecycle,
@@ -10,6 +11,14 @@ import {
 
 jest.mock('../moneyAccountController', () => ({
   selectPrimaryMoneyAccount: jest.fn(),
+}));
+
+jest.mock('../featureFlagController', () => ({
+  selectRemoteFeatureFlags: jest.fn(() => ({})),
+}));
+
+jest.mock('../../lib/Money/feature-flags', () => ({
+  isMoneyMfaEnabled: jest.fn(() => true),
 }));
 
 const mockSelectPrimaryMoneyAccount = jest.mocked(selectPrimaryMoneyAccount);
@@ -68,6 +77,15 @@ describe('MoneyAccountLifecycleController selectors', () => {
 
     it('returns undefined when the controller state is missing', () => {
       expect(selectMfaMoneyAccountLifecycle(buildState())).toBeUndefined();
+    });
+
+    it('returns undefined while Money 2-step verification is off', () => {
+      jest.mocked(isMoneyMfaEnabled).mockReturnValueOnce(false);
+      const state = buildState({
+        mfa: { type: 'mfa', identity: IDENTITY } as MoneyAccountLifecycle,
+      });
+
+      expect(selectMfaMoneyAccountLifecycle(state)).toBeUndefined();
     });
   });
 

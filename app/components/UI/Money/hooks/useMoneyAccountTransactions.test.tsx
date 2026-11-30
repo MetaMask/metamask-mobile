@@ -18,6 +18,11 @@ import {
 } from '../../../../selectors/keyringController/testUtils';
 import { useMoneyAccountTransactions } from './useMoneyAccountTransactions';
 
+jest.mock('../../../../lib/Money/feature-flags', () => ({
+  ...jest.requireActual('../../../../lib/Money/feature-flags'),
+  isMoneyMfaEnabled: () => true,
+}));
+
 const MOCK_MONEY_ACCOUNT: MoneyAccount = {
   id: 'account-1',
   address: '0x0000000000000000000000000000000000000abc',

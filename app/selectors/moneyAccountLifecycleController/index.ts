@@ -2,15 +2,26 @@ import { createSelector } from 'reselect';
 import type { MoneyAccountLifecycle } from '@metamask/money-account-lifecycle-controller';
 import { RootState } from '../../reducers';
 import { selectPrimaryMoneyAccount } from '../moneyAccountController';
+import { selectRemoteFeatureFlags } from '../featureFlagController';
+import { isMoneyMfaEnabled } from '../../lib/Money/feature-flags';
 
 const selectMoneyAccountLifecycles = (state: RootState) =>
   state.engine.backgroundState.MoneyAccountLifecycleController?.moneyAccounts;
 
-/** Selects the `mfa` lifecycle, if the wallet has one. */
+const selectIsMoneyMfaEnabled = createSelector(
+  selectRemoteFeatureFlags,
+  isMoneyMfaEnabled,
+);
+
+/** Selects the `mfa` lifecycle, if the wallet has one and Money 2-step verification is on. */
 export const selectMfaMoneyAccountLifecycle = createSelector(
   selectMoneyAccountLifecycles,
-  (lifecycles) =>
-    Object.values(lifecycles ?? {}).find(
+  selectIsMoneyMfaEnabled,
+  (lifecycles, isEnabled) => {
+    if (!isEnabled) {
+      return undefined;
+    }
+    return Object.values(lifecycles ?? {}).find(
       (
         lifecycle,
       ): lifecycle is Exclude<
@@ -19,7 +30,8 @@ export const selectMfaMoneyAccountLifecycle = createSelector(
       > & {
         type: 'mfa';
       } => lifecycle.type === 'mfa',
-    ),
+    );
+  },
 );
 
 /** Selects the MFA account's address while that account isn't on this device yet. */
