@@ -22,6 +22,37 @@ export const assertIsFeatureEnabled = () => {
   }
 };
 
+export type NotificationSetupBlocker = 'locked' | 'signed-out' | 'updating';
+
+/**
+ * Single source of truth for whether notification setup may proceed.
+ * Checks run in order: locked, signed out, then an update already in flight.
+ */
+export const getNotificationSetupBlocker = ({
+  requireUnlocked = false,
+  requireSignedIn = false,
+}: {
+  requireUnlocked?: boolean;
+  requireSignedIn?: boolean;
+} = {}): NotificationSetupBlocker | undefined => {
+  if (requireUnlocked && !Engine.context.KeyringController.state.isUnlocked) {
+    return 'locked';
+  }
+  if (
+    requireSignedIn &&
+    !Engine.context.AuthenticationController.state.isSignedIn
+  ) {
+    return 'signed-out';
+  }
+  if (
+    Engine.context.NotificationServicesController.state
+      .isUpdatingMetamaskNotifications
+  ) {
+    return 'updating';
+  }
+  return undefined;
+};
+
 const markBrazePushRegistrationDesiredSafely = async (): Promise<void> => {
   try {
     await markBrazePushRegistrationDesired();
@@ -48,18 +79,15 @@ export const enableNotifications = async (
   const operation = notificationEnableQueue.then(async () => {
     assertIsFeatureEnabled();
     const assertReady = () => {
-      if (
-        requireReady &&
-        (!Engine.context.KeyringController.state.isUnlocked ||
-          !Engine.context.AuthenticationController.state.isSignedIn)
-      ) {
-        throw new Error('Notification services are not ready');
-      }
-      if (
-        Engine.context.NotificationServicesController.state
-          .isUpdatingMetamaskNotifications
-      ) {
+      const blocker = getNotificationSetupBlocker({
+        requireUnlocked: requireReady,
+        requireSignedIn: requireReady,
+      });
+      if (blocker === 'updating') {
         throw new Error('Notification services are already updating');
+      }
+      if (blocker) {
+        throw new Error('Notification services are not ready');
       }
     };
     assertReady();

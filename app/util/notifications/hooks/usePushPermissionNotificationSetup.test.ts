@@ -4,6 +4,7 @@ import { act, renderHook, waitFor } from '@testing-library/react-native';
 import {
   assertIsFeatureEnabled,
   enableNotifications,
+  getNotificationSetupBlocker,
   hasNotificationPreferences,
   setMarketingNotificationPreferencesEnabled,
 } from '../../../actions/notification/helpers';
@@ -28,6 +29,7 @@ jest.mock('../../../core/Engine', () => ({
 jest.mock('../../../actions/notification/helpers', () => ({
   assertIsFeatureEnabled: jest.fn(),
   enableNotifications: jest.fn(),
+  getNotificationSetupBlocker: jest.fn(),
   hasNotificationPreferences: jest.fn(),
   setMarketingNotificationPreferencesEnabled: jest.fn(),
 }));
@@ -53,6 +55,12 @@ describe('usePushPermissionNotificationSetup', () => {
     Engine.context.AuthenticationController.state.isSignedIn = true;
     Engine.context.NotificationServicesController.state.isUpdatingMetamaskNotifications = false;
     jest.mocked(assertIsFeatureEnabled).mockImplementation(() => undefined);
+    jest
+      .mocked(getNotificationSetupBlocker)
+      .mockImplementation(
+        jest.requireActual('../../../actions/notification/helpers')
+          .getNotificationSetupBlocker,
+      );
     jest.mocked(requestPushPermissions).mockResolvedValue(true);
     jest.mocked(enableNotifications).mockResolvedValue(undefined);
     jest.mocked(hasNotificationPreferences).mockResolvedValue(false);

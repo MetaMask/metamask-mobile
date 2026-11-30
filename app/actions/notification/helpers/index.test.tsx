@@ -1,6 +1,7 @@
 import { TRIGGER_TYPES } from '@metamask/notification-services-controller/notification-services';
 import {
   enableNotifications,
+  getNotificationSetupBlocker,
   disableNotifications,
   fetchAccountNotificationSettings,
   disableAccounts,
@@ -68,6 +69,41 @@ beforeEach(() => {
   Engine.context.KeyringController.state.isUnlocked = true;
   Engine.context.AuthenticationController.state.isSignedIn = true;
   Engine.context.NotificationServicesController.state.isUpdatingMetamaskNotifications = false;
+});
+
+describe('helpers - getNotificationSetupBlocker()', () => {
+  it('returns undefined when nothing blocks setup', () => {
+    expect(
+      getNotificationSetupBlocker({
+        requireUnlocked: true,
+        requireSignedIn: true,
+      }),
+    ).toBeUndefined();
+  });
+
+  it('reports a locked wallet only when unlock is required', () => {
+    Engine.context.KeyringController.state.isUnlocked = false;
+
+    expect(getNotificationSetupBlocker({ requireUnlocked: true })).toBe(
+      'locked',
+    );
+    expect(getNotificationSetupBlocker()).toBeUndefined();
+  });
+
+  it('reports a signed-out user only when sign-in is required', () => {
+    Engine.context.AuthenticationController.state.isSignedIn = false;
+
+    expect(getNotificationSetupBlocker({ requireSignedIn: true })).toBe(
+      'signed-out',
+    );
+    expect(getNotificationSetupBlocker()).toBeUndefined();
+  });
+
+  it('reports an in-flight update regardless of requirements', () => {
+    Engine.context.NotificationServicesController.state.isUpdatingMetamaskNotifications = true;
+
+    expect(getNotificationSetupBlocker()).toBe('updating');
+  });
 });
 
 describe('helpers - enableNotificationServices()', () => {
