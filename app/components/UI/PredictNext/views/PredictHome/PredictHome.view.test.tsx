@@ -581,7 +581,7 @@ describe('PredictHome', () => {
     beforeEach(() => {
       findNetworkClientIdSpy = jest
         .spyOn(Engine.context.NetworkController, 'findNetworkClientIdByChainId')
-        .mockReturnValue('base-mainnet' as never);
+        .mockReturnValue('base-mainnet');
       jest
         .mocked(Engine.context.TransactionController.addTransaction)
         .mockReset()
@@ -610,7 +610,7 @@ describe('PredictHome', () => {
       jest
         .mocked(Engine.context.TransactionPayController.setTransactionConfig)
         .mockImplementation((_id, callback) => {
-          callback(config as never);
+          callback(config);
         });
       configurePredictNextCatalog({
         ...KALSHI_STATIC_VENUE_CATALOG,

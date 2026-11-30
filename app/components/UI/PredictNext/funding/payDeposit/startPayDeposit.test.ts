@@ -102,18 +102,17 @@ const awaitingTransfer = (): PredictDepositOperation => {
   };
 };
 
-const makeTransaction = (data: string): TransactionMeta =>
-  ({
-    id: TRANSACTION_ID,
-    chainId: '0x2105',
-    networkClientId: 'base-mainnet',
-    status: TransactionStatus.submitted,
-    time: Date.now(),
-    type: TransactionType.tokenMethodTransfer,
-    requestId: depositTransferRequestId(OPERATION_ID),
-    hash: TX_HASH,
-    txParams: { from: FROM, to: USDC, data, value: '0x0' },
-  }) as TransactionMeta;
+const makeTransaction = (data: string): TransactionMeta => ({
+  id: TRANSACTION_ID,
+  chainId: '0x2105',
+  networkClientId: 'base-mainnet',
+  status: TransactionStatus.submitted,
+  time: Date.now(),
+  type: TransactionType.tokenMethodTransfer,
+  requestId: depositTransferRequestId(OPERATION_ID),
+  hash: TX_HASH,
+  txParams: { from: FROM, to: USDC, data, value: '0x0' },
+});
 
 const setTransactions = (transactions: TransactionMeta[]) => {
   (
@@ -219,7 +218,7 @@ describe('startPayDeposit', () => {
       },
     );
     const config = { isTrueExactOutput: false };
-    setTransactionConfigMock.mock.calls[0][1](config as never);
+    setTransactionConfigMock.mock.calls[0][1](config);
     expect(setTransactionConfigMock).toHaveBeenCalledWith(
       TRANSACTION_ID,
       expect.any(Function),

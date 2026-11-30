@@ -1,5 +1,4 @@
 import { toHex } from '@metamask/controller-utils';
-import type { Hex } from '@metamask/utils';
 import { v4 as uuidv4 } from 'uuid';
 import Engine from '../../../../../core/Engine';
 import ReduxService from '../../../../../core/redux';
@@ -51,32 +50,32 @@ export const findPayDepositNetworkClientId = (
 export const createEngineDepositFunding = (
   venueId: PredictVenueId,
 ): DepositFunding => ({
-  prepareDeposit: (params) =>
+  prepareDeposit: async (params) =>
     Engine.controllerMessenger.call(
       'PredictFundingService:prepareDeposit',
       venueId,
       params,
       { kind: 'user-approved' },
     ),
-  getDeposit: (operationId) =>
+  getDeposit: async (operationId) =>
     Engine.controllerMessenger.call(
       'PredictFundingService:getDeposit',
       venueId,
       operationId,
     ),
-  listOpenDeposits: () =>
+  listOpenDeposits: async () =>
     Engine.controllerMessenger.call(
       'PredictFundingService:listOpenDeposits',
       venueId,
     ),
-  reportDepositTransfer: (operationId, params) =>
+  reportDepositTransfer: async (operationId, params) =>
     Engine.controllerMessenger.call(
       'PredictFundingService:reportDepositTransfer',
       venueId,
       operationId,
       params,
     ),
-  cancelDeposit: (operationId) =>
+  cancelDeposit: async (operationId) =>
     Engine.controllerMessenger.call(
       'PredictFundingService:cancelDeposit',
       venueId,
@@ -89,7 +88,7 @@ const readWalletAddresses = (): string[] =>
     (account) => account.address,
   );
 
-const wait = (ms: number): Promise<void> =>
+const wait = async (ms: number): Promise<void> =>
   new Promise((resolve) => setTimeout(resolve, ms));
 
 const findTransaction = (transactionId: string) =>
@@ -117,8 +116,8 @@ const estimateTransferGas = async (
     const { gas, simulationFails } =
       await Engine.context.TransactionController.estimateGasBuffered(
         {
-          from: transaction.txParams.from as Hex,
-          to: transaction.txParams.to as Hex | undefined,
+          from: transaction.txParams.from,
+          to: transaction.txParams.to,
           data,
           value: '0x0',
         },

@@ -386,7 +386,7 @@ describe('useDepositFlow', () => {
       );
 
       await act(async () => {
-        result.current.payOpenDeposit(deposit);
+        result.current.payOpenDeposit(deposit).catch(() => undefined);
         await flushMicrotasks();
       });
     };

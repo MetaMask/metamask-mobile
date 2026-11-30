@@ -1651,7 +1651,7 @@ describe('PredictOrderFlow', () => {
   it('opens the MetaMask Pay deposit screen through the Predict root from Add funds for a production catalog', async () => {
     const findNetworkClientIdSpy = jest
       .spyOn(Engine.context.NetworkController, 'findNetworkClientIdByChainId')
-      .mockReturnValue('base-mainnet' as never);
+      .mockReturnValue('base-mainnet');
     const addTransactionMock = jest
       .mocked(Engine.context.TransactionController.addTransaction)
       .mockReset()

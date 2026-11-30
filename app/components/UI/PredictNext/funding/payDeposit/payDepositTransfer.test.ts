@@ -22,6 +22,7 @@ import {
   getPayDepositSession,
   removePayDepositSession,
   updatePayDepositSession,
+  type PayDepositSession,
 } from './payDepositSessions';
 import {
   checkPayDepositSubmit,
@@ -135,23 +136,22 @@ const expectFailure = async (
 
 const makeTransaction = (
   overrides: Partial<TransactionMeta> = {},
-): TransactionMeta =>
-  ({
-    id: TRANSACTION_ID,
-    chainId: '0x2105',
-    networkClientId: 'base-mainnet',
-    status: TransactionStatus.unapproved,
-    time: NOW,
-    type: TransactionType.tokenMethodTransfer,
-    requestId: depositTransferRequestId(OPERATION_ID),
-    txParams: {
-      from: FROM,
-      to: USDC,
-      data: encodeUsdcTransfer(DEPOSIT_ADDRESS, '25.50' as PredictAmount),
-      value: '0x0',
-    },
-    ...overrides,
-  }) as TransactionMeta;
+): TransactionMeta => ({
+  id: TRANSACTION_ID,
+  chainId: '0x2105',
+  networkClientId: 'base-mainnet',
+  status: TransactionStatus.unapproved,
+  time: NOW,
+  type: TransactionType.tokenMethodTransfer,
+  requestId: depositTransferRequestId(OPERATION_ID),
+  txParams: {
+    from: FROM,
+    to: USDC,
+    data: encodeUsdcTransfer(DEPOSIT_ADDRESS, '25.50' as PredictAmount),
+    value: '0x0',
+  },
+  ...overrides,
+});
 
 describe('toPayDepositAmount', () => {
   it.each([
@@ -450,22 +450,24 @@ describe('preparePayDepositTransfer', () => {
 });
 
 describe('checkPayDepositSubmit', () => {
-  const sessionWithPlan = () => {
+  const sessionWithPlan = (): PayDepositSession => {
     clearPayDepositSessions();
     addSession();
     const deposit = awaitingTransfer();
-    return (
-      updatePayDepositSession(TRANSACTION_ID, {
-        deposit,
-        plan: {
-          chainId: 8453,
-          tokenContract: USDC,
-          amount: '25.50' as PredictAmount,
-          depositAddress: DEPOSIT_ADDRESS,
-          planExpiresAt: '2026-11-30T12:15:00.000Z' as PredictTimestamp,
-        },
-      }) ?? (getPayDepositSession(TRANSACTION_ID) as never)
-    );
+    const session = updatePayDepositSession(TRANSACTION_ID, {
+      deposit,
+      plan: {
+        chainId: 8453,
+        tokenContract: USDC,
+        amount: '25.50' as PredictAmount,
+        depositAddress: DEPOSIT_ADDRESS,
+        planExpiresAt: '2026-11-30T12:15:00.000Z' as PredictTimestamp,
+      },
+    });
+    if (!session) {
+      throw new Error('Expected pay deposit session');
+    }
+    return session;
   };
 
   it('allows Add funds when the transfer pays the plan with time to spare', () => {

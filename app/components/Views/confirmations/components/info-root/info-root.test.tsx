@@ -312,7 +312,7 @@ describe('Info', () => {
         key: 'test-route',
         name: 'TestRoute',
         params: {},
-      } as ReturnType<typeof useRoute>);
+      });
     });
 
     it('renders CustomAmountInfo for a token transfer launched from the PredictNext deposit', () => {
@@ -322,7 +322,7 @@ describe('Info', () => {
         params: {
           launchedFrom: ConfirmationLaunchSource.PredictNextDeposit,
         },
-      } as ReturnType<typeof useRoute>);
+      });
       const predictNextDepositConfirmation = {
         chainId: '0x2105',
         id: 'predict-next-deposit-confirmation-id',
