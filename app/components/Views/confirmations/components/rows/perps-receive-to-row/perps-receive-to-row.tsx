@@ -30,10 +30,7 @@ import images from '../../../../../../images/image-icons';
 import LighterLogo from 'images/lighter.svg';
 import type { SvgProps } from 'react-native-svg';
 import { selectPerpsLighterProviderEnabledFlag } from '../../../../../UI/Perps/selectors/featureFlags';
-import {
-  isLighterProviderEnabled,
-  isPerpsLighterConfirmationEnabled,
-} from '../../../../../UI/Perps/utils/lighterFeatureFlags';
+import { isLighterProviderEnabled } from '../../../../../UI/Perps/utils/lighterFeatureFlags';
 import { PerpsReceiveToSelectorsIDs } from '../../../ConfirmationView.testIds';
 import { useTransactionMetadataRequest } from '../../../hooks/transactions/useTransactionMetadataRequest';
 import { usePerpsProviderBalance } from '../usePerpsProviderBalance';
@@ -126,7 +123,7 @@ const PerpsReceiveToSelect: React.FC<PerpsReceiveToRowProps> = ({
           accessibilityLabel={`${rowLabel}, ${selectedLabel}, ${selectedBalance}`}
           keyLabel={rowLabel}
           onPress={() => setIsSheetVisible(true)}
-          selectButtonProps={{ placeholder: selectedLabel }}
+          selectButtonProps={{}}
           testID={PerpsReceiveToSelectorsIDs.ROW}
           value={selectedLabel}
           valueStartAccessory={
@@ -238,7 +235,6 @@ export const PerpsReceiveToRow: React.FC<PerpsReceiveToRowProps> = ({
   );
 
   const isVisible =
-    isPerpsLighterConfirmationEnabled() &&
     isLighterProviderEnabled() &&
     providerFlagEnabled &&
     hasTransactionType(transactionMeta, [

@@ -18,6 +18,9 @@ import { getTransactionPayAmountCalls } from '../../external/types/transaction-p
 import { useTransactionAccountOverride } from '../transactions/useTransactionAccountOverride';
 import { useUpdateTokenAmount } from '../transactions/useUpdateTokenAmount';
 import { useTransactionPayRequiredTokens } from './useTransactionPayData';
+import { useTransactionPayToken } from './useTransactionPayToken';
+import { LIGHTER_USDC_ASSET_ID } from '../../temp-lighter/perps-lighter-transactions';
+import { HYPERLIQUID_USDC_ASSET_ID } from '../../utils/perps-balance-asset';
 import Engine from '../../../../../core/Engine';
 
 jest.mock('@metamask/transaction-controller', () => ({
@@ -29,7 +32,20 @@ jest.mock('@metamask/transaction-controller', () => ({
     dropped: 'dropped',
     failed: 'failed',
   },
-  TransactionType: {},
+  TransactionType: {
+    perpsDeposit: 'perpsDeposit',
+    perpsLighterWithdraw: 'perpsLighterWithdraw',
+  },
+  hasTransactionType: (
+    meta: { type?: string; nestedTransactions?: { type?: string }[] },
+    types: string[],
+  ) =>
+    types.includes(meta?.type as string) ||
+    Boolean(
+      meta?.nestedTransactions?.some((nested) =>
+        types.includes(nested.type as string),
+      ),
+    ),
   updateEIP7702BatchData: jest.fn(),
 }));
 jest.mock('../../../../../core/Engine', () => ({
@@ -43,6 +59,14 @@ jest.mock('../../external/types/transaction-pay-amount');
 jest.mock('../transactions/useTransactionAccountOverride');
 jest.mock('../transactions/useUpdateTokenAmount');
 jest.mock('./useTransactionPayData');
+jest.mock('./useTransactionPayToken');
+
+function mockPayTokenAssetId(assetId: string | undefined) {
+  jest.mocked(useTransactionPayToken).mockReturnValue({
+    payToken: assetId ? { assetId } : undefined,
+    setPayToken: jest.fn(),
+  } as unknown as ReturnType<typeof useTransactionPayToken>);
+}
 
 const AMOUNT_MOCK = '1.23';
 const TOKEN_ADDRESS_MOCK = '0xToken' as Hex;
@@ -127,6 +151,7 @@ describe('useUpdateTransactionPayAmount', () => {
     useTransactionPayRequiredTokensMock.mockReturnValue([
       { decimals: 6 } as TransactionPayRequiredToken,
     ]);
+    mockPayTokenAssetId(undefined);
   });
 
   describe('updateTransactionPayAmount', () => {
@@ -140,6 +165,107 @@ describe('useUpdateTransactionPayAmount', () => {
 
       expect(updateTokenAmountMock).toHaveBeenCalledWith(AMOUNT_MOCK);
       expect(updateTransactionMetadataMock).not.toHaveBeenCalled();
+    });
+
+    describe('for a Lighter withdraw', () => {
+      const lighterWithdrawMeta = {
+        type: 'perpsLighterWithdraw',
+        requiredAssets: [requiredAssetMock],
+      } as unknown as Partial<TransactionMeta>;
+
+      it('subtracts the Lighter withdraw fee from the token amount update', async () => {
+        getTransactionPayAmountCallsMock.mockResolvedValue(undefined);
+
+        const { result } = runHook({ transactionMeta: lighterWithdrawMeta });
+        await act(async () => {
+          await result.current.updateTransactionPayAmount('10.5');
+        });
+
+        expect(updateTokenAmountMock).toHaveBeenCalledWith('9.5');
+      });
+
+      it('subtracts the Lighter withdraw fee from the committed required asset', async () => {
+        const { result } = runHook({ transactionMeta: lighterWithdrawMeta });
+        await act(async () => {
+          await result.current.updateTransactionPayAmount('3.23');
+        });
+
+        expect(getTransactionPayAmountCallsMock).toHaveBeenCalledWith(
+          expect.anything(),
+          '2.23',
+          undefined,
+        );
+
+        const meta = applyMetadataCallback({
+          txParams: { from: '0xabc' },
+          requiredAssets: [requiredAssetMock],
+        });
+
+        // 2.23 at 6 decimals -> 2230000 -> 0x2206f0
+        expect(meta.requiredAssets?.[0].amount).toBe('0x2206f0');
+      });
+
+      it.each(['0', '0.5', '1', ''])(
+        'does not go below zero for an amount of "%s"',
+        async (amount) => {
+          getTransactionPayAmountCallsMock.mockResolvedValue(undefined);
+
+          const { result } = runHook({ transactionMeta: lighterWithdrawMeta });
+          await act(async () => {
+            await result.current.updateTransactionPayAmount(amount);
+          });
+
+          expect(updateTokenAmountMock).toHaveBeenCalledWith('0');
+        },
+      );
+    });
+
+    describe('for a Perps deposit', () => {
+      const perpsDepositMeta = {
+        type: 'perpsDeposit',
+      } as unknown as Partial<TransactionMeta>;
+
+      it('subtracts the Lighter fee when paid from the Lighter balance', async () => {
+        getTransactionPayAmountCallsMock.mockResolvedValue(undefined);
+        mockPayTokenAssetId(LIGHTER_USDC_ASSET_ID);
+
+        const { result } = runHook({ transactionMeta: perpsDepositMeta });
+        await act(async () => {
+          await result.current.updateTransactionPayAmount('10.5');
+        });
+
+        expect(updateTokenAmountMock).toHaveBeenCalledWith('9.5');
+      });
+
+      it.each([HYPERLIQUID_USDC_ASSET_ID, 'eip155:1/erc20:0xabc', undefined])(
+        'does not subtract a fee when paid from %s',
+        async (assetId) => {
+          getTransactionPayAmountCallsMock.mockResolvedValue(undefined);
+          mockPayTokenAssetId(assetId);
+
+          const { result } = runHook({ transactionMeta: perpsDepositMeta });
+          await act(async () => {
+            await result.current.updateTransactionPayAmount('10.5');
+          });
+
+          expect(updateTokenAmountMock).toHaveBeenCalledWith('10.5');
+        },
+      );
+    });
+
+    it('does not subtract a fee for other transaction types', async () => {
+      getTransactionPayAmountCallsMock.mockResolvedValue(undefined);
+
+      const { result } = runHook({
+        transactionMeta: {
+          type: 'perpsWithdraw',
+        } as unknown as Partial<TransactionMeta>,
+      });
+      await act(async () => {
+        await result.current.updateTransactionPayAmount('10.5');
+      });
+
+      expect(updateTokenAmountMock).toHaveBeenCalledWith('10.5');
     });
 
     it('passes the account override to the external module', async () => {
