@@ -1644,23 +1644,13 @@ class AuthenticationService {
       return undefined;
     }
 
-    await this.syncPasswordAndUnlockWallet(password);
-    return await this.componentAuthenticationType(true, false);
-  };
-
-  /**
-   * Sync latest global seedless password and reconcile the local Keyring with
-   * the remote password state. Unlocks the vault with the latest global
-   * password.
-   *
-   * @param {string} globalPassword - latest global seedless password
-   */
-  syncPasswordAndUnlockWallet = async (globalPassword: string): Promise<void> =>
-    await syncPasswordAndUnlockWallet(globalPassword, {
+    await syncPasswordAndUnlockWallet(password, {
       rehydrateSeedPhrase: this.rehydrateSeedPhrase,
       lockApp: this.lockApp,
       resetPassword: this.resetPassword,
     });
+    return await this.componentAuthenticationType(true, false);
+  };
 
   /**
    * Checks if the seedless password is outdated or requires recovery.
