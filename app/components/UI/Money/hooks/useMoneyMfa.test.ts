@@ -9,10 +9,8 @@ import {
 } from '../../../../component-library/components/Toast';
 import { IconName } from '../../../../component-library/components/Icons/Icon';
 import { useMfa } from '../../../../util/identity/mfa';
-import {
-  selectMoneyEnableMfaFlag,
-  selectMoneyEnableMoneyAccountFlag,
-} from '../selectors/featureFlags';
+import { selectMoneyEnableMfaFlag } from '../selectors/featureFlags';
+import { selectIsMoneyAccountVisible } from '../selectors/visibility';
 import { selectMfaUiKitEnabled } from '../../../../selectors/featureFlagController/mfaUiKit';
 import { isMpcMoneyKeyringBuildEnabled } from '../../../../constants/featureFlags';
 import { mobileMfaControllerAdapter } from '../../../../util/identity/mfa/bindings';
@@ -171,7 +169,7 @@ const arrange = ({
   isFlagEnabled = true,
   isKitEnabled = true,
   isMpcKeyringEnabled = true,
-  isMoneyAccountEnabled = true,
+  isMoneyAccountVisible = true,
   credentials = [],
   lifecycle,
   primaryAddress,
@@ -179,7 +177,7 @@ const arrange = ({
   isFlagEnabled?: boolean;
   isKitEnabled?: boolean;
   isMpcKeyringEnabled?: boolean;
-  isMoneyAccountEnabled?: boolean;
+  isMoneyAccountVisible?: boolean;
   credentials?: EnrolledCredential[];
   lifecycle?: typeof mfaLifecycle;
   primaryAddress?: string;
@@ -187,8 +185,7 @@ const arrange = ({
   mockUseSelector.mockImplementation((selector) => {
     if (selector === selectMoneyEnableMfaFlag) return isFlagEnabled;
     if (selector === selectMfaUiKitEnabled) return isKitEnabled;
-    if (selector === selectMoneyEnableMoneyAccountFlag)
-      return isMoneyAccountEnabled;
+    if (selector === selectIsMoneyAccountVisible) return isMoneyAccountVisible;
     if (selector === selectMfaMoneyAccountLifecycle) return lifecycle;
     if (selector === selectPrimaryMoneyAccount)
       return primaryAddress ? { address: primaryAddress } : undefined;
@@ -243,8 +240,8 @@ describe('useMoneyMfa', () => {
       expect(result.current.status).toBe('unavailable');
     });
 
-    it('returns unavailable when the Money account flag is off', () => {
-      const { result } = arrange({ isMoneyAccountEnabled: false });
+    it('returns unavailable when the Money account is not visible', () => {
+      const { result } = arrange({ isMoneyAccountVisible: false });
 
       expect(result.current.status).toBe('unavailable');
     });

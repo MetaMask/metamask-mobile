@@ -20,10 +20,8 @@ import {
 } from '../../../../component-library/components/Toast/Toast.types';
 import { IconName as ToastIconName } from '../../../../component-library/components/Icons/Icon';
 import { useTheme } from '../../../../util/theme';
-import {
-  selectMoneyEnableMfaFlag,
-  selectMoneyEnableMoneyAccountFlag,
-} from '../selectors/featureFlags';
+import { selectMoneyEnableMfaFlag } from '../selectors/featureFlags';
+import { selectIsMoneyAccountVisible } from '../selectors/visibility';
 import { isMpcMoneyKeyringBuildEnabled } from '../../../../constants/featureFlags';
 import { selectMfaUiKitEnabled } from '../../../../selectors/featureFlagController/mfaUiKit';
 import { moneyMfaStore } from '../../../../lib/Money/mfa/moneyMfaStore';
@@ -91,7 +89,7 @@ const migrate = async (trigger: MoneyMfaSetupTrigger): Promise<void> => {
 export const useMoneyMfa = () => {
   const isFlagEnabled = useSelector(selectMoneyEnableMfaFlag);
   const isKitEnabled = useSelector(selectMfaUiKitEnabled);
-  const isMoneyAccountEnabled = useSelector(selectMoneyEnableMoneyAccountFlag);
+  const isMoneyAccountVisible = useSelector(selectIsMoneyAccountVisible);
   const { credentials, enroll, verifyOrEnroll } = useMfa();
   const { toastRef } = useContext(ToastContext);
   const theme = useTheme();
@@ -134,7 +132,7 @@ export const useMoneyMfa = () => {
   if (
     !isFlagEnabled ||
     !isKitEnabled ||
-    !isMoneyAccountEnabled ||
+    !isMoneyAccountVisible ||
     !isMpcMoneyKeyringBuildEnabled()
   ) {
     status = 'unavailable';
