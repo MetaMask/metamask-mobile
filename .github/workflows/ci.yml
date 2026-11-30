@@ -1707,64 +1707,6 @@ jobs:
           retention-days: 7
           runner-provider: ${{ env.RESOLVED_RUNNER_PROVIDER }}
 
-  # Non-blocking shadow of the Jest jobs above: lists the suites `--findRelatedTests`
-  # selects for the changed files and saves them with the full suite counts.
-  related-tests-shadow:
-    name: Related tests shadow
-    permissions:
-      contents: read
-    continue-on-error: true
-    runs-on: ubuntu-latest
-    if: ${{ !cancelled() && (github.event_name == 'pull_request' || github.event_name == 'merge_group') && needs.get_requirements.result == 'success' && needs.get_requirements.outputs.skip_everything != 'true' && needs.get_requirements.outputs.skip_jest_tests != 'true' }}
-    needs:
-      - get_requirements
-    steps:
-      # Depth 2 keeps the first parent of the pull request merge commit.
-      - uses: actions/checkout@v6
-        with:
-          fetch-depth: 2
-      - uses: ./.github/actions/setup-ci-js-deps
-      - name: List related tests
-        env:
-          MERGE_GROUP_BASE_SHA: ${{ github.event.merge_group.base_sha }}
-        run: |
-          out=related-tests-shadow
-          mkdir -p "$out"
-
-          # A pull request checks out its merge commit, whose first parent is the base
-          # branch tip it was merged into. The event's base.sha can be older than that.
-          base=HEAD^1
-          if [ "$GITHUB_EVENT_NAME" = merge_group ]; then
-            base=$MERGE_GROUP_BASE_SHA
-            git fetch --no-tags --depth=1 origin "$base"
-          fi
-          git diff --name-only --no-renames -z "$base" HEAD > "$RUNNER_TEMP/changed-files.z"
-          mapfile -d '' -t files < "$RUNNER_TEMP/changed-files.z"
-          tr '\0' '\n' < "$RUNNER_TEMP/changed-files.z" > "$out/changed-files.txt"
-          # The "./" prefix keeps a path that starts with "-" from being read as an option.
-          files=("${files[@]/#/./}")
-
-          list() { yarn "$@" --listTests | { grep "^$PWD/" || true; } | sed "s|^$PWD/||" | sort; }
-
-          for pair in unit=test:unit view=test:view:ci integration=test:integration:ci; do
-            suite=${pair%%=*}
-            # --findRelatedTests ignores the unit script's path roots, so restrict it to the same roots.
-            ignore=()
-            if [ "$suite" = unit ]; then
-              ignore=('--testPathIgnorePatterns=^(?!<rootDir>/(app|locales)/)(?!<rootDir>/(tests|scripts|\.github)/.*\.test\.ts$)')
-            fi
-            list "${pair#*=}" "${ignore[@]}" --findRelatedTests "${files[@]}" > "$out/$suite-selected.txt"
-            echo "$suite selected=$(wc -l < "$out/$suite-selected.txt") total=$(list "${pair#*=}" | wc -l)" >> "$out/counts.txt"
-          done
-          echo "Related tests shadow, ${#files[@]} changed files: $(paste -sd, "$out/counts.txt")" >> "$GITHUB_STEP_SUMMARY"
-      - name: Upload related tests shadow data
-        if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v7
-        with:
-          name: related-tests-shadow
-          path: related-tests-shadow/
-          retention-days: 30
-
   smart-e2e-selection:
     name: 'Smart E2E Selection'
     runs-on: >-

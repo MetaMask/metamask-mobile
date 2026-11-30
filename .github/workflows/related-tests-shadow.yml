@@ -1,0 +1,44 @@
+name: related-tests-shadow
+
+# Non-blocking shadow of the Jest jobs in ci.yml. Lists the suites that
+# `--findRelatedTests` selects for the changed files, runs no tests.
+on:
+  pull_request:
+    types:
+      - opened
+      - reopened
+      - synchronize
+    branches-ignore:
+      - stable
+  merge_group:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions: {}
+
+jobs:
+  related-tests-shadow:
+    name: Related tests shadow
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    permissions:
+      contents: read
+    steps:
+      # Depth 2 keeps the first parent of the pull request merge commit.
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 2
+      - uses: ./.github/actions/setup-ci-js-deps
+      - name: List related tests
+        run: node .github/scripts/related-tests-shadow.mjs
+        env:
+          MERGE_GROUP_BASE_SHA: ${{ github.event.merge_group.base_sha }}
+      - name: Upload related tests shadow data
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: related-tests-shadow
+          path: related-tests-shadow/
+          retention-days: 30
