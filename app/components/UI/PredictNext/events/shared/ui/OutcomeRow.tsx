@@ -6,6 +6,7 @@ import {
   ButtonVariant,
   FontWeight,
   Text,
+  TextColor,
   TextVariant,
 } from '@metamask/design-system-react-native';
 
@@ -16,7 +17,7 @@ const Root = ({
   children: React.ReactNode;
   testID?: string;
 }) => (
-  <Box twClassName="flex-row items-center gap-3" testID={testID}>
+  <Box className="flex-row items-center gap-3" testID={testID}>
     {children}
   </Box>
 );
@@ -36,14 +37,14 @@ const Label = ({
   lineTestID?: string;
   variant?: TextVariant;
 }) => (
-  <Box twClassName="min-w-0 flex-1 gap-2">
+  <Box className="min-w-0 flex-1 gap-2">
     <Text variant={variant} numberOfLines={1}>
       {label}
     </Text>
     {percent === undefined ? null : (
       <Box
         testID={lineTestID}
-        twClassName="h-0.5 rounded-full"
+        className="h-0.5 rounded-full"
         style={{ width: `${percent}%`, backgroundColor: color }}
       />
     )}
@@ -99,8 +100,93 @@ const Price = ({
   </Button>
 );
 
+const QUOTE_CLASS_NAME =
+  'min-w-[64px] h-[40px] rounded-full border border-success-muted bg-transparent px-3';
+
 /**
- * One Outcome of a Market card: an optional leading avatar, the label with its
- * chance line, an optional trailing value, and the price that opens an Order.
+ * An event card's quote: a 64x40 transparent pill with a muted green border.
+ * With a price and `onPress` it is a buy button, with only a price it shows
+ * the price without a button, and without a price it is a disabled "-".
  */
-export const OutcomeRow = { Root, Label, Value, Price };
+const Quote = ({
+  price,
+  onPress,
+  accessibilityLabel,
+  testID,
+}: {
+  /** Formatted quote, such as `47%`; a "-" when absent. */
+  price?: string;
+  onPress?: () => void;
+  accessibilityLabel?: string;
+  testID?: string;
+}) => {
+  if (!price) {
+    return (
+      <Button
+        testID={testID}
+        variant={ButtonVariant.Secondary}
+        size={ButtonSize.Md}
+        accessibilityLabel={accessibilityLabel}
+        className={QUOTE_CLASS_NAME}
+        isDisabled
+      >
+        <Text
+          variant={TextVariant.BodyMd}
+          fontWeight={FontWeight.Medium}
+          color={TextColor.TextAlternative}
+          numberOfLines={1}
+        >
+          -
+        </Text>
+      </Button>
+    );
+  }
+
+  if (!onPress) {
+    return (
+      <Box
+        testID={testID}
+        className={`${QUOTE_CLASS_NAME} items-center justify-center`}
+        accessible
+        accessibilityLabel={accessibilityLabel}
+      >
+        <Text
+          variant={TextVariant.BodyMd}
+          fontWeight={FontWeight.Medium}
+          color={TextColor.SuccessDefault}
+          numberOfLines={1}
+        >
+          {price}
+        </Text>
+      </Box>
+    );
+  }
+
+  return (
+    <Button
+      testID={testID}
+      variant={ButtonVariant.Secondary}
+      size={ButtonSize.Md}
+      onPress={onPress}
+      accessibilityLabel={accessibilityLabel}
+      className={QUOTE_CLASS_NAME}
+    >
+      <Text
+        variant={TextVariant.BodyMd}
+        fontWeight={FontWeight.Medium}
+        color={TextColor.SuccessDefault}
+        numberOfLines={1}
+      >
+        {price}
+      </Text>
+    </Button>
+  );
+};
+
+/**
+ * One Outcome of an Event or Market card: an optional leading avatar, the
+ * label with its chance line, an optional trailing value, and the pill that
+ * opens an Order. Event cards use the green `Quote`; Event screen Market
+ * cards use `Price`.
+ */
+export const OutcomeRow = { Root, Label, Value, Price, Quote };

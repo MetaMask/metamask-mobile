@@ -10,7 +10,7 @@ import { strings } from '../../../../../../locales/i18n';
 import type { PredictEvent, PredictMarket, PredictOutcome } from '../../types';
 import { formatAskPricePercent } from '../shared/formatting';
 import { isOutcomeTradeable } from '../shared/tradeable';
-import { OutcomeRow as SharedOutcomeRow, QuoteButton } from '../shared/ui';
+import { OutcomeRow as SharedOutcomeRow } from '../shared/ui';
 import {
   EVENT_CARD_VISIBLE_MARKET_COUNT,
   EventCard,
@@ -195,8 +195,8 @@ const TrendingMarketRow = ({
           {rank}
         </Text>
       </Box>
-      <QuoteButton
-        label={price}
+      <SharedOutcomeRow.Quote
+        price={price}
         onPress={
           onOrder && isOutcomeTradeable(market, outcome)
             ? () => onOrder(event, market, outcome)

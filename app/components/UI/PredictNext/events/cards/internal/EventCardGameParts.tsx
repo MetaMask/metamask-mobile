@@ -19,7 +19,10 @@ import type {
   PredictOutcome,
 } from '../../../types';
 import { formatVolume } from '../../shared/formatting';
-import { QuoteButton, TeamLogo as SharedTeamLogo } from '../../shared/ui';
+import {
+  OutcomeRow as SharedOutcomeRow,
+  TeamLogo as SharedTeamLogo,
+} from '../../shared/ui';
 import {
   createGameCardProjection,
   type GameCardProjection,
@@ -182,7 +185,7 @@ const OutcomePill = ({
 
   if (!quote || percentLabel === undefined) {
     return (
-      <QuoteButton
+      <SharedOutcomeRow.Quote
         testID={testID}
         accessibilityLabel={strings(
           'predict_next.event.game_quote_price_unavailable_accessibility_label',
@@ -197,9 +200,9 @@ const OutcomePill = ({
   const order = actions.order;
   if (!canOrder || !order) {
     return (
-      <QuoteButton
+      <SharedOutcomeRow.Quote
         testID={testID}
-        label={percentLabel}
+        price={percentLabel}
         accessibilityLabel={strings(
           'predict_next.event.game_quote_price_accessibility_label',
           { team: name, price: percentLabel },
@@ -209,9 +212,9 @@ const OutcomePill = ({
   }
 
   return (
-    <QuoteButton
+    <SharedOutcomeRow.Quote
       testID={testID}
-      label={percentLabel}
+      price={percentLabel}
       onPress={() => order(event, quote.market, quote.outcome)}
       accessibilityLabel={strings(
         'predict_next.event.game_quote_buy_accessibility_label',
@@ -247,8 +250,7 @@ const TeamOutcomeRow = ({
     percent !== undefined ? Math.max(0, Math.min(100, percent)) : undefined;
 
   return (
-    <Box
-      twClassName="min-h-[40px] flex-row items-center gap-3"
+    <SharedOutcomeRow.Root
       testID={`predict-next-game-team-${event.id}-${selection}`}
     >
       <NativePressable
@@ -304,7 +306,7 @@ const TeamOutcomeRow = ({
         percentLabel={percentLabel}
         canOrder={canOrder}
       />
-    </Box>
+    </SharedOutcomeRow.Root>
   );
 };
 
@@ -331,10 +333,7 @@ const DrawOutcomeRow = ({
       : undefined;
 
   return (
-    <Box
-      twClassName="min-h-[40px] flex-row items-center gap-3"
-      testID={`predict-next-game-team-${event.id}-draw`}
-    >
+    <SharedOutcomeRow.Root testID={`predict-next-game-team-${event.id}-draw`}>
       <NativePressable
         onPress={actions.openEvent}
         accessible={false}
@@ -382,7 +381,7 @@ const DrawOutcomeRow = ({
         percentLabel={draw.percentLabel}
         canOrder={draw.canOrder}
       />
-    </Box>
+    </SharedOutcomeRow.Root>
   );
 };
 

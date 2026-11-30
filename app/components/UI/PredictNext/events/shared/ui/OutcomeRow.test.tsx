@@ -1,7 +1,13 @@
 import React from 'react';
 import { Text } from 'react-native';
 import { TextVariant } from '@metamask/design-system-react-native';
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { lightTheme } from '@metamask/design-tokens';
+import {
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react-native';
 import { OutcomeRow } from './OutcomeRow';
 
 // Team colors come from the Venue, not design tokens.
@@ -162,5 +168,110 @@ describe('OutcomeRow', () => {
       fireEvent.press(screen.getByTestId('price'));
       expect(onPress).not.toHaveBeenCalled();
     });
+  });
+
+  describe('Quote', () => {
+    it('composes in a row after the label', () => {
+      render(
+        <OutcomeRow.Root testID="row">
+          <OutcomeRow.Label label="Yes" percent={47} color={TEAM_COLOR} />
+          <OutcomeRow.Quote price="47%" onPress={jest.fn()} testID="quote" />
+        </OutcomeRow.Root>,
+      );
+
+      expect(screen.getByTestId('row')).toHaveTextContent('Yes47%');
+    });
+
+    it('renders a green buy button when given a price and onPress', () => {
+      render(
+        <OutcomeRow.Quote
+          price="47%"
+          onPress={jest.fn()}
+          accessibilityLabel="Arizona Cardinals, 47%, buy"
+          testID="quote"
+        />,
+      );
+
+      const quote = screen.getByTestId('quote');
+      expect(quote).toBeEnabled();
+      expect(quote).toHaveProp('accessibilityRole', 'button');
+      expect(quote).toHaveProp(
+        'accessibilityLabel',
+        'Arizona Cardinals, 47%, buy',
+      );
+      expect(within(quote).getByText('47%')).toHaveStyle({
+        color: lightTheme.colors.success.default,
+      });
+    });
+
+    it('emits a press from the buy button', () => {
+      const onPress = jest.fn();
+      render(<OutcomeRow.Quote price="47%" onPress={onPress} testID="quote" />);
+
+      fireEvent.press(screen.getByTestId('quote'));
+
+      expect(onPress).toHaveBeenCalledTimes(1);
+    });
+
+    it('shows the price in green without a button when onPress is absent', () => {
+      render(
+        <OutcomeRow.Quote
+          price="47%"
+          accessibilityLabel="Arizona Cardinals, 47%"
+          testID="quote"
+        />,
+      );
+
+      const quote = screen.getByTestId('quote');
+      expect(quote).toHaveTextContent('47%');
+      expect(quote).not.toHaveProp('accessibilityRole', 'button');
+      expect(quote).toHaveProp('accessibilityLabel', 'Arizona Cardinals, 47%');
+      expect(within(quote).getByText('47%')).toHaveStyle({
+        color: lightTheme.colors.success.default,
+      });
+    });
+
+    it.each([undefined, ''])(
+      'shows a disabled muted "-" when the price is %p',
+      (missingPrice) => {
+        render(
+          <OutcomeRow.Quote
+            price={missingPrice}
+            onPress={jest.fn()}
+            accessibilityLabel="Arizona Cardinals, price unavailable"
+            testID="quote"
+          />,
+        );
+
+        const quote = screen.getByTestId('quote');
+        expect(quote).toHaveTextContent(/^-$/);
+        expect(quote).toBeDisabled();
+        expect(quote).toHaveProp(
+          'accessibilityLabel',
+          'Arizona Cardinals, price unavailable',
+        );
+        expect(within(quote).getByText('-')).toHaveStyle({
+          color: lightTheme.colors.text.alternative,
+        });
+      },
+    );
+
+    it.each([undefined, ''])(
+      'does not emit a press when the price is %p',
+      (missingPrice) => {
+        const onPress = jest.fn();
+        render(
+          <OutcomeRow.Quote
+            price={missingPrice}
+            onPress={onPress}
+            testID="quote"
+          />,
+        );
+
+        fireEvent.press(screen.getByTestId('quote'));
+
+        expect(onPress).not.toHaveBeenCalled();
+      },
+    );
   });
 });

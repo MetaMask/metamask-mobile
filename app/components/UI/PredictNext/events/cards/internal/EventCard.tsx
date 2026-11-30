@@ -33,7 +33,7 @@ import {
   getAskPricePercent,
 } from '../../shared/formatting';
 import { isOutcomeTradeable } from '../../shared/tradeable';
-import { OutcomeRow as SharedOutcomeRow, QuoteButton } from '../../shared/ui';
+import { OutcomeRow as SharedOutcomeRow } from '../../shared/ui';
 
 export const EVENT_CARD_VISIBLE_MARKET_COUNT = 3;
 
@@ -341,8 +341,8 @@ const OutcomeRow = ({
           variant={TextVariant.BodySm}
         />
       </Box>
-      <QuoteButton
-        label={price}
+      <SharedOutcomeRow.Quote
+        price={price}
         onPress={
           onOrder && isOutcomeTradeable(market, outcome)
             ? () => onOrder(event, market, outcome)
