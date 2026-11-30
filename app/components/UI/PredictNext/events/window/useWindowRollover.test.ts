@@ -39,7 +39,7 @@ describe('useWindowRollover', () => {
   });
 
   afterEach(() => {
-    invalidate.mockRestore();
+    jest.restoreAllMocks();
     jest.useRealTimers();
   });
 
@@ -91,6 +91,10 @@ describe('refreshFeedsListingEvent', () => {
     mockQueryClient.clear();
   });
 
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
   it('refreshes only the Feeds of the Venue that list the Event', async () => {
     seedFeed('live', 'a', EVENT);
     seedFeed('other', 'a', 'b');
@@ -110,7 +114,6 @@ describe('refreshFeedsListingEvent', () => {
       predicate({ state: { data: { pages: [{ events: [{ id: 'b' }] }] } } }),
     ).toBe(false);
     expect(predicate({ state: { data: undefined } })).toBe(false);
-    spy.mockRestore();
   });
 
   it('makes no read when no Feed lists the Event', async () => {
@@ -120,7 +123,6 @@ describe('refreshFeedsListingEvent', () => {
     await refreshFeedsListingEvent(mockQueryClient, VENUE, EVENT);
 
     expect(spy).not.toHaveBeenCalled();
-    spy.mockRestore();
   });
 
   it('makes one read when two windows of the same Feeds close in the same second', async () => {
@@ -149,6 +151,5 @@ describe('refreshFeedsListingEvent', () => {
     await first;
     await refreshFeedsListingEvent(mockQueryClient, VENUE, EVENT);
     expect(spy).toHaveBeenCalledTimes(2);
-    spy.mockRestore();
   });
 });

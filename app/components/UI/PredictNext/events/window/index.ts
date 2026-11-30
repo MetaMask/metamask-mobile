@@ -20,7 +20,13 @@ export {
   LIVE_WINDOW_FEED_PARAMS,
   useLiveWindowEvents,
 } from './useLiveWindowEvents';
+export { useWindowBoundaryTick } from './useWindowBoundaryTick';
 export { useLiveWindowAllowed } from './useLiveWindowAllowed';
+export {
+  PRICE_TO_BEAT_WAIT_MS,
+  usePriceToBeatRefresh,
+  type UsePriceToBeatRefreshOptions,
+} from './usePriceToBeatRefresh';
 export {
   refreshFeedsListingEvent,
   refreshFeedsListingWindow,

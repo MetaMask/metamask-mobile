@@ -21,6 +21,7 @@ import {
   getWindowTimeRemainingMs,
   useLiveIndexSeries,
   useLiveWindowAllowed,
+  usePriceToBeatRefresh,
   useSharedNowMs,
   useWindowRollover,
   type PredictEventLiveWindow,
@@ -80,29 +81,41 @@ const SIDES = [
   },
 ] as const;
 
-/** The status line: the colour of its dot and timer, and of the dot's halo. */
+/**
+ * The status line per phase: the colour of its dot and timer, the dot's halo,
+ * and the label a screen reader says for the line. Colour is not the only cue:
+ * a stale price draws the dot as an outlined ring, and the closing timer
+ * counts down from 1:00. The Figma design has no phase word on the card.
+ */
 const PHASE_STATUS: Record<
   UpDownPhase,
   {
     color: TextColor;
     haloClassName: string;
     dotClassName: string;
+    accessibilityLabelKey: string;
   }
 > = {
   live: {
     color: TextColor.SuccessDefault,
     haloClassName: 'bg-success-muted',
     dotClassName: 'bg-success-default',
+    accessibilityLabelKey:
+      'predict_next.up_down.status_live_accessibility_label',
   },
   stale: {
     color: TextColor.TextAlternative,
     haloClassName: 'bg-muted',
-    dotClassName: 'bg-icon-alternative',
+    dotClassName: 'border border-icon-alternative bg-transparent',
+    accessibilityLabelKey:
+      'predict_next.up_down.status_stale_accessibility_label',
   },
   closing: {
     color: TextColor.ErrorDefault,
     haloClassName: 'bg-error-muted',
     dotClassName: 'bg-error-default',
+    accessibilityLabelKey:
+      'predict_next.up_down.status_closing_accessibility_label',
   },
 };
 
@@ -169,11 +182,18 @@ const UpDownStatus = React.memo(
       onClosedChange(isClosed);
     }, [isClosed, onClosedChange]);
 
-    const status = PHASE_STATUS[getPhase(remainingMs, isPriceStale)];
+    const phase = getPhase(remainingMs, isPriceStale);
+    const status = PHASE_STATUS[phase];
     const timer = formatWindowTimer(remainingMs);
+    // One element for a screen reader: the phase and the time left, so the
+    // phase is not told by colour alone.
     return (
       <Box
         twClassName="flex-row items-center gap-1"
+        accessible
+        accessibilityLabel={strings(status.accessibilityLabelKey, {
+          time: timer,
+        })}
         testID={TestIds.status(eventId)}
       >
         <Box
@@ -181,16 +201,13 @@ const UpDownStatus = React.memo(
         >
           <Box
             twClassName={`h-1.5 w-1.5 rounded-full ${status.dotClassName}`}
+            testID={TestIds.statusDot(eventId, phase)}
           />
         </Box>
         <Text
           variant={TextVariant.BodyXs}
           fontWeight={FontWeight.Regular}
           color={status.color}
-          accessibilityLabel={strings(
-            'predict_next.up_down.countdown_accessibility_label',
-            { time: timer },
-          )}
           testID={TestIds.countdown(eventId)}
         >
           {timer}
@@ -233,6 +250,13 @@ const UpDownContent = ({
   const chartValues = usePointValues(series.points);
 
   const { priceToBeat, priceDecimals } = windowInfo;
+  // The Venue sets the price to beat some seconds after the open, often after
+  // the Feed handed this window over. Read the Feed again until it arrives:
+  // the same read brings the Market's first prices.
+  usePriceToBeatRefresh(event.venueId, event.id, {
+    opensAt: liveWindow.startsAt,
+    enabled: !priceToBeat && isLiveAllowed && !isClosed && !hasGivenUp,
+  });
   // A window with no price to beat yet has no target line and no gap.
   const delta = getWindowPriceDelta(
     series.latest?.average60s,
