@@ -770,15 +770,14 @@
     "cardHomeDataError": null,
     "cardHomeDataFetchedThisSession": false,
     "isAuthenticated": false,
-    "cardholderAccounts": [],
     "providerData": {},
     "moneyAccountCardLinkInProgress": false,
     "lastUnauthenticatedReason": null,
     "redeemWithdrawal": null,
+    "cashbackClaim": null,
     "signInLink": null,
     "cardLinks": null,
     "cardLinksFetchedAt": null,
-    "cardLinksSeeded": false,
     "cardLinkApiBlocked": false,
     "accountLookupCache": {}
   },
@@ -955,6 +954,7 @@
     "selectedPaymentToken": null,
     "accountMeta": {}
   },
+  "CollectiblesController": {},
   "QrSyncController": {
     "phase": "idle",
     "connectionStatus": "disconnected",
@@ -981,6 +981,7 @@
       "error": null
     },
     "providerAutoSelected": false,
+    "userSelectedProviderId": null,
     "providers": {
       "data": [],
       "selected": null,

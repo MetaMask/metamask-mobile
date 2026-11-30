@@ -1,6 +1,7 @@
 import { KALSHI_AUTHENTICATION_PROFILE } from '../auth/venueAuthProfiles';
 import {
   DEFAULT_PREDICT_CONFIG,
+  isCryptoUpDownEnabled,
   parsePredictConfig,
   resolveVenueAuthProfile,
 } from './predictConfig';
@@ -63,41 +64,7 @@ describe('parsePredictConfig', () => {
     expect(result.venues.kalshi.authProfileId).toBe('server-defined-profile');
   });
 
-  it('reads kalshiDepositsEnabled when the config sets it', () => {
-    const result = parsePredictConfig({
-      enabled: true,
-      venues: {
-        polymarket: { enabled: false },
-        kalshi: { enabled: true },
-      },
-      venueSelection: { enabled: false },
-      kalshiDepositsEnabled: true,
-    });
-
-    expect(result.kalshiDepositsEnabled).toBe(true);
-  });
-
-  it('parses a config from before kalshiDepositsEnabled, leaving Kalshi deposits off', () => {
-    const value = {
-      enabled: true,
-      venues: {
-        polymarket: { enabled: true },
-        kalshi: { enabled: true },
-      },
-      venueSelection: { enabled: true },
-    };
-
-    const result = parsePredictConfig(value);
-
-    expect(result).toEqual(value);
-    expect(result.kalshiDepositsEnabled).toBeUndefined();
-  });
-
-  it('keeps Kalshi deposits off by default', () => {
-    expect(DEFAULT_PREDICT_CONFIG.kalshiDepositsEnabled).toBeUndefined();
-  });
-
-  it('reads kalshiWithdrawalsEnabled when the config sets it', () => {
+  it('drops a leftover kalshiWithdrawalsEnabled', () => {
     const result = parsePredictConfig({
       enabled: true,
       venues: {
@@ -108,27 +75,8 @@ describe('parsePredictConfig', () => {
       kalshiWithdrawalsEnabled: true,
     });
 
-    expect(result.kalshiWithdrawalsEnabled).toBe(true);
-  });
-
-  it('parses a config from before kalshiWithdrawalsEnabled, leaving Kalshi withdrawals off', () => {
-    const value = {
-      enabled: true,
-      venues: {
-        polymarket: { enabled: true },
-        kalshi: { enabled: true },
-      },
-      venueSelection: { enabled: true },
-    };
-
-    const result = parsePredictConfig(value);
-
-    expect(result).toEqual(value);
-    expect(result.kalshiWithdrawalsEnabled).toBeUndefined();
-  });
-
-  it('keeps Kalshi withdrawals off by default', () => {
-    expect(DEFAULT_PREDICT_CONFIG.kalshiWithdrawalsEnabled).toBeUndefined();
+    expect(result).not.toHaveProperty('kalshiWithdrawalsEnabled');
+    expect(result.venues.kalshi.enabled).toBe(true);
   });
 
   it.each([undefined, {}, { enabled: true }, { enabled: 'true' }])(
@@ -139,20 +87,6 @@ describe('parsePredictConfig', () => {
       expect(result).toEqual(DEFAULT_PREDICT_CONFIG);
     },
   );
-
-  it('returns the safe config when kalshiDepositsEnabled is not a boolean', () => {
-    const result = parsePredictConfig({
-      enabled: true,
-      venues: {
-        polymarket: { enabled: false },
-        kalshi: { enabled: true },
-      },
-      venueSelection: { enabled: false },
-      kalshiDepositsEnabled: 'true',
-    });
-
-    expect(result).toEqual(DEFAULT_PREDICT_CONFIG);
-  });
 });
 
 describe('resolveVenueAuthProfile', () => {
@@ -220,4 +154,64 @@ describe('resolveVenueAuthProfile', () => {
 
     expect(resolveVenueAuthProfile(config)).toBeUndefined();
   });
+});
+
+describe('crypto Up/Down flag', () => {
+  const configWith = (
+    cryptoUpDown: unknown,
+    overrides: { enabled?: boolean; kalshi?: boolean } = {},
+  ) =>
+    parsePredictConfig({
+      enabled: overrides.enabled ?? true,
+      venues: {
+        polymarket: { enabled: false },
+        kalshi: { enabled: overrides.kalshi ?? true, cryptoUpDown },
+      },
+      venueSelection: { enabled: false },
+    });
+
+  it('is off by default', () => {
+    expect(isCryptoUpDownEnabled(DEFAULT_PREDICT_CONFIG)).toBe(false);
+  });
+
+  it('is off when the flag is absent', () => {
+    expect(isCryptoUpDownEnabled(configWith(undefined))).toBe(false);
+  });
+
+  it('is on when the flag is on', () => {
+    const config = configWith({ enabled: true });
+
+    expect(config.venues.kalshi.cryptoUpDown).toEqual({ enabled: true });
+    expect(isCryptoUpDownEnabled(config)).toBe(true);
+  });
+
+  it('is off when the flag is off, as its own kill switch', () => {
+    const config = configWith({ enabled: false });
+
+    expect(config.venues.kalshi.enabled).toBe(true);
+    expect(isCryptoUpDownEnabled(config)).toBe(false);
+  });
+
+  it('is off when the Kalshi Venue is off', () => {
+    expect(
+      isCryptoUpDownEnabled(configWith({ enabled: true }, { kalshi: false })),
+    ).toBe(false);
+  });
+
+  it('is off when Predict is off', () => {
+    expect(
+      isCryptoUpDownEnabled(configWith({ enabled: true }, { enabled: false })),
+    ).toBe(false);
+  });
+
+  it.each([{ enabled: 'true' }, 'on', 1, null, {}])(
+    'turns only Up/Down off for a malformed flag %p',
+    (value) => {
+      const config = configWith(value);
+
+      expect(config.venues.kalshi.enabled).toBe(true);
+      expect(config.enabled).toBe(true);
+      expect(isCryptoUpDownEnabled(config)).toBe(false);
+    },
+  );
 });
