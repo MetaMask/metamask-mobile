@@ -185,12 +185,13 @@ const UpDownStatus = React.memo(
     const phase = getPhase(remainingMs, isPriceStale);
     const status = PHASE_STATUS[phase];
     const timer = formatWindowTimer(remainingMs);
-    // One element for a screen reader: the phase and the time left, so the
-    // phase is not told by colour alone.
+    // One label for a screen reader: the phase and the time left, so the
+    // phase is not told by colour alone. It is not its own `accessible`
+    // element: the card's button reads it as part of its own description,
+    // and TalkBack does not make it a separate stop.
     return (
       <Box
         twClassName="flex-row items-center gap-1"
-        accessible
         accessibilityLabel={strings(status.accessibilityLabelKey, {
           time: timer,
         })}

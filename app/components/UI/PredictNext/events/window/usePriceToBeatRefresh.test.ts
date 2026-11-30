@@ -1,10 +1,12 @@
-import { act, renderHook } from '@testing-library/react-native';
+import { act, cleanup, renderHook } from '@testing-library/react-native';
 import { useIsFocused } from '@react-navigation/native';
 import { QueryClient } from '@tanstack/react-query';
+import { useNetworkTier } from '../../../../../hooks/useNetworkTier';
 import cryptoUpDownPriceTbdFeed from '../../contracts/v1/fixtures/crypto-up-down-live-feed-price-tbd.json';
 import { parsePredictFeed } from '../../contracts/v1/marketData';
 import type { PredictTimestamp } from '../../types';
 import {
+  PRICE_TO_BEAT_SLOW_RETRY_MS,
   PRICE_TO_BEAT_WAIT_MS,
   usePriceToBeatRefresh,
 } from './usePriceToBeatRefresh';
@@ -21,6 +23,9 @@ jest.mock('@tanstack/react-query', () => ({
 jest.mock('@react-navigation/native', () => ({
   ...jest.requireActual('@react-navigation/native'),
   useIsFocused: jest.fn(),
+}));
+jest.mock('../../../../../hooks/useNetworkTier', () => ({
+  useNetworkTier: jest.fn(),
 }));
 
 const [TBD_EVENT] = parsePredictFeed(cryptoUpDownPriceTbdFeed).events;
@@ -59,6 +64,7 @@ describe('usePriceToBeatRefresh', () => {
     // The hand-over: the window opened a few seconds ago, no price to beat.
     jest.setSystemTime(OPENS_AT_MS + 5_000);
     jest.mocked(useIsFocused).mockReturnValue(true);
+    jest.mocked(useNetworkTier).mockReturnValue('WIFI');
     mockQueryClient.clear();
     seedFeed();
     invalidate = jest
@@ -67,6 +73,8 @@ describe('usePriceToBeatRefresh', () => {
   });
 
   afterEach(() => {
+    // Unmount first, so no card's timer outlives its test.
+    cleanup();
     jest.restoreAllMocks();
     jest.useRealTimers();
   });
@@ -149,5 +157,83 @@ describe('usePriceToBeatRefresh', () => {
     await advance(WINDOW_ROLLOVER_RETRY_MS * 5);
 
     expect(invalidate).not.toHaveBeenCalled();
+  });
+
+  it('reads at the product default period while the network tier is unknown', async () => {
+    jest.mocked(useNetworkTier).mockReturnValue(null);
+    renderRefresh();
+
+    await advance(WINDOW_ROLLOVER_RETRY_MS * 3);
+
+    expect(invalidate).toHaveBeenCalledTimes(3);
+  });
+
+  it('reads rarely on a slow cellular link', async () => {
+    jest.setSystemTime(OPENS_AT_MS);
+    jest.mocked(useNetworkTier).mockReturnValue('SLOW_CELLULAR');
+    renderRefresh();
+
+    await advance(PRICE_TO_BEAT_SLOW_RETRY_MS - 1);
+    expect(invalidate).not.toHaveBeenCalled();
+
+    await advance(PRICE_TO_BEAT_WAIT_MS);
+    expect(invalidate).toHaveBeenCalledTimes(
+      PRICE_TO_BEAT_WAIT_MS / PRICE_TO_BEAT_SLOW_RETRY_MS,
+    );
+  });
+
+  it('reads nothing without a network', async () => {
+    jest.mocked(useNetworkTier).mockReturnValue('NONE');
+    renderRefresh();
+
+    await advance(WINDOW_ROLLOVER_RETRY_MS * 5);
+
+    expect(invalidate).not.toHaveBeenCalled();
+  });
+
+  it('resumes reading when the screen is focused again', async () => {
+    jest.mocked(useIsFocused).mockReturnValue(false);
+    const { rerender } = renderRefresh();
+    await advance(WINDOW_ROLLOVER_RETRY_MS * 2);
+    expect(invalidate).not.toHaveBeenCalled();
+
+    jest.mocked(useIsFocused).mockReturnValue(true);
+    rerender({ isWaiting: true });
+    await advance(WINDOW_ROLLOVER_RETRY_MS);
+
+    expect(invalidate).toHaveBeenCalledTimes(1);
+  });
+
+  it('makes one read for two cards of the same window while a read is in flight', async () => {
+    let finishRead: () => void = () => undefined;
+    invalidate.mockReturnValue(
+      new Promise<void>((resolve) => {
+        finishRead = resolve;
+      }),
+    );
+    renderRefresh();
+    renderRefresh();
+
+    await advance(WINDOW_ROLLOVER_RETRY_MS);
+
+    expect(invalidate).toHaveBeenCalledTimes(1);
+    // The in-flight check is shared by the module: end the read for later tests.
+    await act(async () => finishRead());
+  });
+
+  it('reads on the open-time grid, so cards that start apart read together', async () => {
+    const readTimes: number[] = [];
+    // Each read takes one second, so reads at one moment collapse into one.
+    invalidate.mockImplementation(async () => {
+      readTimes.push(Date.now());
+      await new Promise<void>((resolve) => setTimeout(resolve, 1_000));
+    });
+    renderRefresh();
+    await advance(2_500);
+    renderRefresh();
+
+    await advance(3_500);
+
+    expect(readTimes).toEqual([OPENS_AT_MS + 6_000, OPENS_AT_MS + 9_000]);
   });
 });

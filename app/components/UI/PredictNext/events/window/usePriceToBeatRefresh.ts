@@ -1,6 +1,10 @@
 import { useEffect } from 'react';
 import { useIsFocused } from '@react-navigation/native';
 import { useQueryClient } from '@tanstack/react-query';
+import {
+  useNetworkTier,
+  type NetworkTier,
+} from '../../../../../hooks/useNetworkTier';
 import type {
   PredictEntityId,
   PredictTimestamp,
@@ -18,6 +22,29 @@ import {
  * the surface's normal Feed reads.
  */
 export const PRICE_TO_BEAT_WAIT_MS = 2 * 60_000;
+
+/** The rare re-read the device-capability matrix asks for on a 2G or 3G link. */
+export const PRICE_TO_BEAT_SLOW_RETRY_MS = 15_000;
+
+/**
+ * The period of the price-to-beat re-read on `networkTier`, or undefined for
+ * no read. Without a network nothing is read; on a slow cellular link the
+ * read is rare. An unknown tier reads at the product default. The hardware
+ * tier does not change the period (the caller already drops the reads on LOW
+ * hardware over a slow link).
+ */
+export const getPriceToBeatRetryMs = (
+  networkTier: NetworkTier | null,
+): number | undefined => {
+  switch (networkTier) {
+    case 'NONE':
+      return undefined;
+    case 'SLOW_CELLULAR':
+      return PRICE_TO_BEAT_SLOW_RETRY_MS;
+    default:
+      return WINDOW_ROLLOVER_RETRY_MS;
+  }
+};
 
 export interface UsePriceToBeatRefreshOptions {
   /** The window's open time (`PredictEventLiveWindow['startsAt']`). */
@@ -38,11 +65,12 @@ export interface UsePriceToBeatRefreshOptions {
  * does not read that Feed again for minutes, so the card would show no target
  * and no odds until then.
  *
- * One timer per card: a read every `WINDOW_ROLLOVER_RETRY_MS` from the open,
- * until the price arrives (`enabled` turns off), the screen loses focus, the
- * card unmounts, or `PRICE_TO_BEAT_WAIT_MS` after the open. The reads share
- * the roll-over's in-flight check (`refreshFeedsListingWindow`), so two cards
- * of one Feed make one read at a time.
+ * One timer per card: a read every period (`getPriceToBeatRetryMs`) on a grid
+ * that starts at the open, until the price arrives (`enabled` turns off), the
+ * screen loses focus, the card unmounts, or `PRICE_TO_BEAT_WAIT_MS` after the
+ * open. Cards of windows that open together read at the same moments, and the
+ * reads share the roll-over's in-flight check (`refreshFeedsListingWindow`),
+ * so two cards of one Feed make one read at a time.
  */
 export const usePriceToBeatRefresh = (
   venueId: PredictVenueId,
@@ -51,11 +79,12 @@ export const usePriceToBeatRefresh = (
 ): void => {
   const queryClient = useQueryClient();
   const isFocused = useIsFocused();
+  const periodMs = getPriceToBeatRetryMs(useNetworkTier());
   const isActive = enabled && isFocused;
   const opensAtMs = Date.parse(opensAt);
 
   useEffect(() => {
-    if (!isActive || !Number.isFinite(opensAtMs)) {
+    if (!isActive || periodMs === undefined || !Number.isFinite(opensAtMs)) {
       return undefined;
     }
 
@@ -63,7 +92,12 @@ export const usePriceToBeatRefresh = (
     let timer: ReturnType<typeof setTimeout> | undefined;
     const scheduleNext = (): void => {
       const nowMs = Date.now();
-      const readAtMs = Math.max(nowMs, opensAtMs) + WINDOW_ROLLOVER_RETRY_MS;
+      // The next grid point strictly after now: open + period, + 2 periods...
+      const periodsPassed = Math.max(
+        0,
+        Math.floor((nowMs - opensAtMs) / periodMs),
+      );
+      const readAtMs = opensAtMs + (periodsPassed + 1) * periodMs;
       if (readAtMs > stopAtMs) {
         timer = undefined;
         return;
@@ -78,5 +112,5 @@ export const usePriceToBeatRefresh = (
     scheduleNext();
 
     return (): void => clearTimeout(timer);
-  }, [isActive, opensAtMs, queryClient, venueId, eventId]);
+  }, [isActive, periodMs, opensAtMs, queryClient, venueId, eventId]);
 };

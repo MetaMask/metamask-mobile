@@ -352,6 +352,11 @@ describe('EventCardUpDown', () => {
           'accessibilityLabel',
           label,
         );
+        // Part of the card's button, not a separate screen-reader stop.
+        expect(screen.getByTestId(TestIds.status(ID))).not.toHaveProp(
+          'accessible',
+          true,
+        );
         expect(
           screen.getByTestId(TestIds.statusDot(ID, phase)),
         ).toBeOnTheScreen();
