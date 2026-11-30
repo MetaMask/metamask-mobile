@@ -159,14 +159,9 @@ const buildSeedlessAuthData = (
  */
 export const loginWithNonceAndSeedlessAuthViaHandlers: LoginWithNonceAndSeedlessAuth =
   async ({ authConnection, nonce }) => {
-    // Android Google ACM falls back to legacy Google Sign-In when Credential
-    // Manager has no accounts; that legacy path drops the OIDC nonce, so MFA
-    // key-binding fails with "ID token nonce does not match". Force browser
-    // OAuth for nonce-bound Android Google logins (handler honors extraParams.nonce).
     const useBrowserFallback =
       Platform.OS === 'android' && authConnection === AuthConnection.Google;
 
-    // Pass the remote flag through — do not hardcode true.
     const telegramLoginEnabled =
       authConnection === AuthConnection.Telegram
         ? selectTelegramLoginEnabled(ReduxService.store.getState())
