@@ -44,13 +44,14 @@ const flushPromises = async () => await new Promise(process.nextTick);
 
 describe('useConfirmReject', () => {
   const useNavigationMock = jest.mocked(useNavigation);
+  const navigateSpy = jest.fn();
 
   beforeEach(() => {
     jest.clearAllMocks();
 
     useNavigationMock.mockReturnValue({
       goBack: jest.fn(),
-      navigate: jest.fn(),
+      navigate: navigateSpy,
     } as unknown as ReturnType<typeof useNavigation>);
   });
 
@@ -134,7 +135,6 @@ describe('useConfirmReject', () => {
   });
 
   it('navigates to the wallet tab when navigateToHome is set', async () => {
-    const navigateSpy = jest.mocked(useNavigationMock().navigate);
     jest.spyOn(QRHardwareHook, 'useQRHardwareContext').mockReturnValue({
       cancelQRScanRequestIfPresent: jest.fn().mockResolvedValue(undefined),
     } as unknown as QRHardwareHook.QRHardwareContextType);
