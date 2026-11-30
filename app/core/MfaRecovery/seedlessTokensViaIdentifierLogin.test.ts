@@ -1,10 +1,9 @@
 import { AuthConnection } from '../OAuthService/OAuthInterface';
 import Engine from '../Engine';
 import {
-  authenticateViaMfaIdentifier,
-  buildMfaIdentifierLogin,
   buildOidcIdentifier,
-} from './mfaIdentifierLogin';
+  getSeedlessTokensViaIdentifierLogin,
+} from './seedlessTokensViaIdentifierLogin';
 
 jest.mock('../Engine', () => ({
   context: {
@@ -104,64 +103,8 @@ describe('buildOidcIdentifier', () => {
   });
 });
 
-describe('buildMfaIdentifierLogin', () => {
-  const enabledParams = {
-    isMfaEnabled: true,
-    hasMfaRecoveryController: true,
-    createWallet: false,
-    provider: AuthConnection.Google,
-    seedlessUserId: 'seedless-user-1',
-    seedlessAuthConnection: AuthConnection.Google,
-  };
-
-  const googleIdentifier = {
-    type: 'social',
-    namespace: 'https://accounts.google.com',
-    value: '',
-    verifier: null,
-  };
-
-  it('checks the account when rehydrating a matching provider', () => {
-    expect(buildMfaIdentifierLogin(enabledParams)).toEqual({
-      identifier: googleIdentifier,
-      expectedSeedlessUserId: 'seedless-user-1',
-    });
-  });
-
-  it.each([
-    ['this is wallet creation', { createWallet: true }],
-    ['there is no seedless user', { seedlessUserId: null }],
-    [
-      'the seedless state is for another provider',
-      { seedlessAuthConnection: AuthConnection.Apple },
-    ],
-  ])(
-    'uses authenticateIdentifier without an account check when %s',
-    (_label, override) => {
-      expect(
-        buildMfaIdentifierLogin({ ...enabledParams, ...override }),
-      ).toEqual({
-        identifier: googleIdentifier,
-        expectedSeedlessUserId: undefined,
-      });
-    },
-  );
-
-  it.each([
-    ['the MFA flag is off', { isMfaEnabled: false }],
-    ['the MFA controller is missing', { hasMfaRecoveryController: false }],
-  ])('returns undefined when %s', (_label, override) => {
-    expect(
-      buildMfaIdentifierLogin({ ...enabledParams, ...override }),
-    ).toBeUndefined();
-  });
-});
-
-describe('authenticateViaMfaIdentifier', () => {
-  const identifier = buildOidcIdentifier({
-    authConnection: AuthConnection.Apple,
-    providerSubject: 'apple-sub-1',
-  });
+describe('getSeedlessTokensViaIdentifierLogin', () => {
+  const authConnection = AuthConnection.Apple;
 
   beforeEach(() => {
     jest.clearAllMocks();
@@ -172,8 +115,8 @@ describe('authenticateViaMfaIdentifier', () => {
       sessionWithSeedless(),
     );
 
-    const result = await authenticateViaMfaIdentifier({
-      identifier,
+    const result = await getSeedlessTokensViaIdentifierLogin({
+      authConnection,
       expectedSeedlessUserId: 'auth-sub',
     });
 
@@ -182,7 +125,12 @@ describe('authenticateViaMfaIdentifier', () => {
     ).toHaveBeenCalledTimes(1);
     expect(
       getMockMfaRecoveryController().authenticateIdentifier,
-    ).toHaveBeenCalledWith(identifier);
+    ).toHaveBeenCalledWith({
+      type: 'social',
+      namespace: 'https://appleid.apple.com',
+      value: '',
+      verifier: null,
+    });
     expect(result.authResponse).toEqual({
       id_token: 'auth-jwt',
       access_token: 'access',
@@ -202,7 +150,9 @@ describe('authenticateViaMfaIdentifier', () => {
       ...keyBoundSessionFields,
     });
 
-    await expect(authenticateViaMfaIdentifier({ identifier })).rejects.toThrow(
+    await expect(
+      getSeedlessTokensViaIdentifierLogin({ authConnection }),
+    ).rejects.toThrow(
       'MFA recovery: authenticateIdentifier did not return seedlessAuthData',
     );
   });
@@ -216,8 +166,8 @@ describe('authenticateViaMfaIdentifier', () => {
     );
 
     await expect(
-      authenticateViaMfaIdentifier({
-        identifier,
+      getSeedlessTokensViaIdentifierLogin({
+        authConnection,
         expectedSeedlessUserId: 'auth-sub',
       }),
     ).rejects.toThrow('MFA recovery: signed in with a different account');
@@ -229,7 +179,7 @@ describe('authenticateViaMfaIdentifier', () => {
     );
 
     await expect(
-      authenticateViaMfaIdentifier({ identifier }),
+      getSeedlessTokensViaIdentifierLogin({ authConnection }),
     ).resolves.toMatchObject({ userId: 'auth-sub' });
   });
 
@@ -245,9 +195,9 @@ describe('authenticateViaMfaIdentifier', () => {
       }
     ).MfaRecoveryController = undefined;
 
-    await expect(authenticateViaMfaIdentifier({ identifier })).rejects.toThrow(
-      'MfaRecoveryController is not on Engine.context',
-    );
+    await expect(
+      getSeedlessTokensViaIdentifierLogin({ authConnection }),
+    ).rejects.toThrow('MfaRecoveryController is not on Engine.context');
 
     (
       Engine.context as unknown as {
@@ -264,9 +214,9 @@ describe('authenticateViaMfaIdentifier', () => {
       }),
     );
 
-    await expect(authenticateViaMfaIdentifier({ identifier })).rejects.toThrow(
-      'MFA recovery: seedlessAuthData is missing idTokens',
-    );
+    await expect(
+      getSeedlessTokensViaIdentifierLogin({ authConnection }),
+    ).rejects.toThrow('MFA recovery: seedlessAuthData is missing idTokens');
   });
 
   it('throws when seedlessAuthData is missing revokeToken', async () => {
@@ -282,9 +232,9 @@ describe('authenticateViaMfaIdentifier', () => {
       }),
     );
 
-    await expect(authenticateViaMfaIdentifier({ identifier })).rejects.toThrow(
-      'MFA recovery: seedlessAuthData is missing revokeToken',
-    );
+    await expect(
+      getSeedlessTokensViaIdentifierLogin({ authConnection }),
+    ).rejects.toThrow('MFA recovery: seedlessAuthData is missing revokeToken');
   });
 
   it('omits account_name when socialLoginEmail is absent', async () => {
@@ -301,7 +251,9 @@ describe('authenticateViaMfaIdentifier', () => {
       }),
     );
 
-    const result = await authenticateViaMfaIdentifier({ identifier });
+    const result = await getSeedlessTokensViaIdentifierLogin({
+      authConnection,
+    });
 
     expect(result.authResponse).not.toHaveProperty('account_name');
     expect(result.accountName).toBeUndefined();

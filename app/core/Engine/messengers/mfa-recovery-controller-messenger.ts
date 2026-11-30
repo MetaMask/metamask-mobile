@@ -3,7 +3,6 @@ import {
   type MessengerActions,
   type MessengerEvents,
 } from '@metamask/messenger';
-import type { RemoteFeatureFlagControllerGetStateAction } from '@metamask/remote-feature-flag-controller';
 import type { MfaRecoveryControllerMessenger } from '@metamask/mfa-recovery-controller';
 import type { RootMessenger } from '../types';
 
@@ -29,36 +28,6 @@ export function getMfaRecoveryControllerMessenger(
       'AuthenticationController:refreshCanonicalProfileId',
       'SeedlessOnboardingController:getState',
     ],
-    messenger,
-  });
-  return messenger;
-}
-
-/**
- * The social unlock path only needs remote feature flags for the MFA OIDC
- * identifier auth provider gate.
- */
-type MfaRecoveryControllerInitMessengerActions =
-  RemoteFeatureFlagControllerGetStateAction;
-
-export type MfaRecoveryControllerInitMessenger = Messenger<
-  'MfaRecoveryControllerInitialization',
-  MfaRecoveryControllerInitMessengerActions
->;
-
-/** Returns the initialization messenger for MFA recovery dependencies. */
-export function getMfaRecoveryControllerInitMessenger(
-  rootMessenger: RootMessenger<
-    MessengerActions<MfaRecoveryControllerInitMessenger>,
-    MessengerEvents<MfaRecoveryControllerInitMessenger>
-  >,
-): MfaRecoveryControllerInitMessenger {
-  const messenger: MfaRecoveryControllerInitMessenger = new Messenger({
-    namespace: 'MfaRecoveryControllerInitialization',
-    parent: rootMessenger,
-  });
-  rootMessenger.delegate({
-    actions: ['RemoteFeatureFlagController:getState'],
     messenger,
   });
   return messenger;

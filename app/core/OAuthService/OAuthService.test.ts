@@ -1,5 +1,5 @@
 import { Platform } from 'react-native';
-import { AuthConnection } from './OAuthInterface';
+import { AuthConnection, OAuthLoginResultType } from './OAuthInterface';
 import ReduxService, { ReduxStore } from '../redux';
 import Engine from '../Engine';
 import { OAuthError, OAuthErrorType } from './error';
@@ -7,8 +7,7 @@ import { Web3AuthNetwork } from '@metamask/seedless-onboarding-controller';
 import { TraceName, TraceOperation, TraceContext } from '../../util/trace';
 import { signOut as acmSignOut } from '@metamask/react-native-acm';
 import { SET_SEEDLESS_ONBOARDING } from '../../actions/onboarding';
-import { authenticateViaMfaIdentifier } from '../MfaRecovery/mfaIdentifierLogin';
-import { MfaLoginHandler } from './OAuthLoginHandlers/shared/MfaLoginHandler';
+import { getSeedlessTokensViaIdentifierLogin } from '../MfaRecovery/seedlessTokensViaIdentifierLogin';
 
 const MOCK_JWT_TOKEN =
   'eyJhbGciOiJFUzI1NiIsInR5cCI6IkpXVCJ9.eyJlbWFpbCI6InN3bmFtOTA5QGdtYWlsLmNvbSIsInN1YiI6InN3bmFtOTA5QGdtYWlsLmNvbSIsImlzcyI6Im1ldGFtYXNrIiwiYXVkIjoibWV0YW1hc2siLCJpYXQiOjE3NDUyMDc1NjYsImVhdCI6MTc0NTIwNzg2NiwiZXhwIjoxNzQ1MjA3ODY2fQ.nXRRLB7fglRll7tMzFFCU0u7Pu6EddqEYf_DMyRgOENQ6tJ8OLtVknNf83_5a67kl_YKHFO-0PEjvJviPID6xg';
@@ -99,16 +98,30 @@ jest.mock('../../util/environment', () => ({
   getE2EByoaAuthSecret: () => mockGetE2EByoaAuthSecret(),
 }));
 
-jest.mock('../MfaRecovery/mfaIdentifierLogin', () => ({
-  authenticateViaMfaIdentifier: jest.fn(),
+jest.mock('../MfaRecovery/seedlessTokensViaIdentifierLogin', () => ({
+  getSeedlessTokensViaIdentifierLogin: jest.fn(),
 }));
 
 import { analytics } from '../../util/analytics/analytics';
 import { AccountType } from '../../constants/onboarding';
 import OAuthLoginService from './OAuthService';
-const mockAuthenticateViaMfaIdentifier = jest.mocked(
-  authenticateViaMfaIdentifier,
+
+const mockGetSeedlessTokensViaIdentifierLogin = jest.mocked(
+  getSeedlessTokensViaIdentifierLogin,
 );
+const defaultIdentifierLoginTokens = () => ({
+  authResponse: {
+    id_token: MOCK_JWT_TOKEN,
+    access_token: 'mock-access-token',
+    metadata_access_token: 'mock-metadata-access-token',
+    refresh_token: 'mock-refresh-token',
+    revoke_token: 'mock-revoke-token',
+    indexes: [],
+    endpoints: {},
+  },
+  userId: 'swnam909@gmail.com',
+  accountName: 'swnam909@gmail.com',
+});
 const defaultLoginHandlerResponse = () => ({
   idToken: MOCK_JWT_TOKEN,
   authConnection: AuthConnection.Google,
@@ -153,6 +166,10 @@ const mockCreateLoginHandler = jest.fn().mockImplementation(() => ({
     accountName: 'swnam909@gmail.com',
   }),
 }));
+const mockCreateLoginHandlerWithClientId = (clientId: string) => {
+  const loginHandler = mockCreateLoginHandler();
+  return { ...loginHandler, options: { ...loginHandler.options, clientId } };
+};
 
 jest.mock('../Engine', () => ({
   context: {
@@ -205,9 +222,17 @@ const expectOAuthError = async (
 describe('OAuth login service', () => {
   let mockDispatch: jest.Mock;
 
+  const rejectIdentifierLogin = (error: unknown) =>
+    mockGetSeedlessTokensViaIdentifierLogin.mockRejectedValue(error);
+
   beforeEach(() => {
     jest.clearAllMocks();
+    OAuthLoginService.resetOauthState();
     mockLoginHandlerResponse.mockImplementation(defaultLoginHandlerResponse);
+    mockGetSeedlessTokensViaIdentifierLogin.mockReset();
+    mockGetSeedlessTokensViaIdentifierLogin.mockResolvedValue(
+      defaultIdentifierLoginTokens(),
+    );
     mockPreloadToprfNodeDetails.mockResolvedValue(undefined);
     mockDispatch = jest.fn();
     mockDeviceIsAndroid.mockReturnValue(false);
@@ -233,151 +258,40 @@ describe('OAuth login service', () => {
     expect(result.type).toBe('success');
     expect(result.existingUser).toBe(false);
 
-    expect(mockLoginHandlerResponse).toHaveBeenCalledTimes(1);
-    expect(mockGetAuthTokens).toHaveBeenCalledTimes(1);
+    expect(mockGetSeedlessTokensViaIdentifierLogin).toHaveBeenCalledTimes(1);
+    expect(mockLoginHandlerResponse).not.toHaveBeenCalled();
+    expect(mockGetAuthTokens).not.toHaveBeenCalled();
     expect(mockAuthenticate).toHaveBeenCalledTimes(1);
     expect(mockAuthenticate).toHaveBeenCalledWith(
       expect.objectContaining({
+        idTokens: [MOCK_JWT_TOKEN],
+        userId: 'swnam909@gmail.com',
         authConnectionId: 'mock-ios-auth-connection-id',
         groupedAuthConnectionId: 'mock-ios-grouped-auth-connection-id',
       }),
     );
+    expect(OAuthLoginService.localState).toMatchObject({
+      loginInProgress: false,
+      oauthLoginSuccess: true,
+      userId: 'swnam909@gmail.com',
+      accountName: 'swnam909@gmail.com',
+    });
     expect(mockDispatch).toHaveBeenCalledWith({
       type: SET_SEEDLESS_ONBOARDING,
-      clientId: 'clientId',
+      clientId: loginHandler.options.clientId,
       authConnection: AuthConnection.Google,
     });
   });
 
-  describe('with an MfaLoginHandler', () => {
-    const mfaLogin = {
-      identifier: {
-        type: 'social' as const,
-        namespace: 'https://accounts.google.com',
-        value: '',
-        verifier: null,
-      },
-      expectedSeedlessUserId: 'seedless-user-id',
-    };
-    const mfaAuthResponse = {
-      id_token: 'auth-server-id-token',
-      access_token: 'mfa-access-token',
-      metadata_access_token: 'mfa-metadata-token',
-      refresh_token: 'mfa-refresh-token',
-      revoke_token: 'mfa-revoke-token',
-      indexes: [],
-      endpoints: {},
-      account_name: 'user@example.com',
-    };
-
-    const createMfaLoginHandler = () =>
-      new MfaLoginHandler(mockCreateLoginHandler(), mfaLogin);
-
-    beforeEach(() => {
-      OAuthLoginService.resetOauthState();
-      mockAuthenticateViaMfaIdentifier.mockReset();
-      mockAuthenticateViaMfaIdentifier.mockResolvedValue({
-        authResponse: mfaAuthResponse,
-        userId: 'seedless-user-id',
-        accountName: 'user@example.com',
-      });
-    });
-
-    it('authenticates with seedless using the tokens from one MFA login', async () => {
-      const result = await OAuthLoginService.handleOAuthLogin(
-        createMfaLoginHandler(),
-        true,
-      );
-
-      expect(result).toMatchObject({
-        type: 'success',
-        existingUser: false,
-        accountName: 'user@example.com',
-      });
-      expect(mockAuthenticateViaMfaIdentifier).toHaveBeenCalledTimes(1);
-      expect(mockAuthenticateViaMfaIdentifier).toHaveBeenCalledWith(mfaLogin);
-      // The provider handler's own login and token exchange are not used.
-      expect(mockLoginHandlerResponse).not.toHaveBeenCalled();
-      expect(mockGetAuthTokens).not.toHaveBeenCalled();
-      expect(mockAuthenticate).toHaveBeenCalledWith(
-        expect.objectContaining({
-          idTokens: ['auth-server-id-token'],
-          userId: 'seedless-user-id',
-          socialLoginEmail: 'user@example.com',
-          refreshToken: 'mfa-refresh-token',
-          revokeToken: 'mfa-revoke-token',
-          accessToken: 'mfa-access-token',
-          metadataAccessToken: 'mfa-metadata-token',
-        }),
-      );
-      expect(OAuthLoginService.localState).toMatchObject({
-        userId: 'seedless-user-id',
-        accountName: 'user@example.com',
-        userClickedRehydration: true,
-        oauthLoginSuccess: true,
-      });
-      expect(mockDispatch).toHaveBeenCalledWith({
-        type: SET_SEEDLESS_ONBOARDING,
-        clientId: 'e2e-mock-google-client-id',
-        authConnection: AuthConnection.Google,
-      });
-    });
-
-    it('reports an existing seedless user', async () => {
-      mockAuthenticate.mockImplementationOnce(() => ({
-        nodeAuthTokens: [],
-        isNewUser: false,
-      }));
-
-      const result = await OAuthLoginService.handleOAuthLogin(
-        createMfaLoginHandler(),
-        true,
-      );
-
-      expect(result).toMatchObject({ type: 'success', existingUser: true });
-    });
-
-    it('rethrows a failed MFA login without authenticating with seedless', async () => {
-      const cancelled = new OAuthError(
-        'user cancelled',
-        OAuthErrorType.UserCancelled,
-      );
-      mockAuthenticateViaMfaIdentifier.mockRejectedValue(cancelled);
-
-      await expect(
-        OAuthLoginService.handleOAuthLogin(createMfaLoginHandler(), true),
-      ).rejects.toBe(cancelled);
-
-      expect(mockAuthenticate).not.toHaveBeenCalled();
-      expect(OAuthLoginService.localState).toMatchObject({
-        loginInProgress: false,
-        oauthLoginSuccess: false,
-      });
-    });
-
-    it('wraps a non-OAuth MFA login error as LoginError', async () => {
-      mockAuthenticateViaMfaIdentifier.mockRejectedValue(
-        new Error('MFA recovery: signed in with a different account'),
-      );
-
-      await expectOAuthError(
-        OAuthLoginService.handleOAuthLogin(createMfaLoginHandler(), true),
-        OAuthErrorType.LoginError,
-      );
-      expect(mockAuthenticate).not.toHaveBeenCalled();
-    });
-  });
-
-  it('preloads TOPRF node details while provider login is pending', async () => {
-    let resolveProviderLogin!: (
-      value: ReturnType<typeof defaultLoginHandlerResponse>,
+  it('preloads TOPRF node details while the identifier login is pending', async () => {
+    let resolveIdentifierLogin!: (
+      value: ReturnType<typeof defaultIdentifierLoginTokens>,
     ) => void;
-    const providerLogin = new Promise<
-      ReturnType<typeof defaultLoginHandlerResponse>
-    >((resolve) => {
-      resolveProviderLogin = resolve;
-    });
-    mockLoginHandlerResponse.mockReturnValue(providerLogin);
+    mockGetSeedlessTokensViaIdentifierLogin.mockReturnValue(
+      new Promise((resolve) => {
+        resolveIdentifierLogin = resolve;
+      }),
+    );
     const loginHandler = mockCreateLoginHandler();
 
     const loginPromise = OAuthLoginService.handleOAuthLogin(
@@ -388,9 +302,9 @@ describe('OAuth login service', () => {
     await Promise.resolve();
 
     expect(mockPreloadToprfNodeDetails).toHaveBeenCalledTimes(1);
-    expect(mockGetAuthTokens).not.toHaveBeenCalled();
+    expect(mockAuthenticate).not.toHaveBeenCalled();
 
-    resolveProviderLogin(defaultLoginHandlerResponse());
+    resolveIdentifierLogin(defaultIdentifierLoginTokens());
     await loginPromise;
   });
 
@@ -409,14 +323,29 @@ describe('OAuth login service', () => {
     await Promise.resolve();
     await Promise.resolve();
     await Promise.resolve();
+    await Promise.resolve();
 
     expect(mockPreloadToprfNodeDetails).toHaveBeenCalledTimes(1);
-    expect(mockGetAuthTokens).toHaveBeenCalledTimes(1);
+    expect(mockGetSeedlessTokensViaIdentifierLogin).toHaveBeenCalledTimes(1);
     expect(mockAuthenticate).not.toHaveBeenCalled();
 
     resolvePreload();
     await loginPromise;
 
+    expect(mockAuthenticate).toHaveBeenCalledTimes(1);
+  });
+
+  it('continues when TOPRF preload fails and still logs in', async () => {
+    mockPreloadToprfNodeDetails.mockRejectedValueOnce(
+      new Error('preload failed'),
+    );
+
+    const result = await OAuthLoginService.handleOAuthLogin(
+      mockCreateLoginHandler(),
+      false,
+    );
+
+    expect(result).toMatchObject({ type: OAuthLoginResultType.SUCCESS });
     expect(mockAuthenticate).toHaveBeenCalledTimes(1);
   });
 
@@ -440,14 +369,14 @@ describe('OAuth login service', () => {
     );
     expect(mockTrace).toHaveBeenCalledWith(
       expect.objectContaining({
-        name: TraceName.OnboardingOAuthBYOAServerGetAuthTokens,
+        name: TraceName.OnboardingOAuthSeedlessAuthenticate,
         parentContext: parentTraceContext,
       }),
     );
-    expect(mockTrace).toHaveBeenCalledWith(
+    expect(mockEndTrace).toHaveBeenCalledWith(
       expect.objectContaining({
         name: TraceName.OnboardingOAuthSeedlessAuthenticate,
-        parentContext: parentTraceContext,
+        data: { success: true },
       }),
     );
   });
@@ -466,11 +395,75 @@ describe('OAuth login service', () => {
       loginHandler,
       false,
     );
-    expect(result).toBeDefined();
 
-    expect(mockLoginHandlerResponse).toHaveBeenCalledTimes(1);
-    expect(mockGetAuthTokens).toHaveBeenCalledTimes(1);
+    expect(result).toMatchObject({
+      type: OAuthLoginResultType.SUCCESS,
+      existingUser: true,
+    });
+    expect(mockGetSeedlessTokensViaIdentifierLogin).toHaveBeenCalledTimes(1);
     expect(mockAuthenticate).toHaveBeenCalledTimes(1);
+  });
+
+  describe('account check on the identifier login', () => {
+    const seedlessState = (
+      Engine.context.SeedlessOnboardingController as unknown as {
+        state: { userId?: string; authConnection?: string };
+      }
+    ).state;
+
+    beforeEach(() => {
+      seedlessState.userId = 'auth-sub';
+      seedlessState.authConnection = AuthConnection.Google;
+    });
+
+    afterEach(() => {
+      delete seedlessState.userId;
+      delete seedlessState.authConnection;
+    });
+
+    it('expects the stored seedless account when rehydrating with the same provider', async () => {
+      await OAuthLoginService.handleOAuthLogin(mockCreateLoginHandler(), true);
+
+      expect(mockGetSeedlessTokensViaIdentifierLogin).toHaveBeenCalledWith({
+        authConnection: AuthConnection.Google,
+        expectedSeedlessUserId: 'auth-sub',
+      });
+    });
+
+    it.each([
+      ['this is wallet creation', false, {}],
+      ['there is no seedless user', true, { userId: undefined }],
+      [
+        'the seedless state is for another provider',
+        true,
+        { authConnection: AuthConnection.Apple },
+      ],
+    ])(
+      'skips the account check when %s',
+      async (_label, userClickedRehydration, stateOverride) => {
+        Object.assign(seedlessState, stateOverride);
+
+        await OAuthLoginService.handleOAuthLogin(
+          mockCreateLoginHandler(),
+          userClickedRehydration,
+        );
+
+        expect(mockGetSeedlessTokensViaIdentifierLogin).toHaveBeenCalledWith({
+          authConnection: AuthConnection.Google,
+          expectedSeedlessUserId: undefined,
+        });
+      },
+    );
+  });
+
+  it('rejects when a login is already in progress', async () => {
+    OAuthLoginService.updateLocalState({ loginInProgress: true });
+
+    await expectOAuthError(
+      OAuthLoginService.handleOAuthLogin(mockCreateLoginHandler(), false),
+      OAuthErrorType.LoginInProgress,
+    );
+    expect(mockGetSeedlessTokensViaIdentifierLogin).not.toHaveBeenCalled();
   });
 
   it('uses Android auth connection config when the device is Android', async () => {
@@ -488,13 +481,9 @@ describe('OAuth login service', () => {
   });
 
   it('uses Android auth connection config for iOS Google web credential login before onboarding state is persisted', async () => {
-    mockLoginHandlerResponse.mockImplementation(() => ({
-      idToken: MOCK_JWT_TOKEN,
-      authConnection: AuthConnection.Google,
-      clientId: 'mock-android-google-client-id',
-      web3AuthNetwork: Web3AuthNetwork.Mainnet,
-    }));
-    const loginHandler = mockCreateLoginHandler();
+    const loginHandler = mockCreateLoginHandlerWithClientId(
+      'mock-android-google-client-id',
+    );
 
     await OAuthLoginService.handleOAuthLogin(loginHandler, false);
 
@@ -507,12 +496,6 @@ describe('OAuth login service', () => {
   });
 
   it('uses Android auth connection config when persisted onboarding clientId matches the web Google client', async () => {
-    mockLoginHandlerResponse.mockImplementation(() => ({
-      idToken: MOCK_JWT_TOKEN,
-      authConnection: AuthConnection.Google,
-      clientId: 'mock-android-google-client-id',
-      web3AuthNetwork: Web3AuthNetwork.Mainnet,
-    }));
     jest.spyOn(ReduxService, 'store', 'get').mockReturnValue({
       getState: () => ({
         security: { allowLoginWithRememberMe: true },
@@ -524,7 +507,9 @@ describe('OAuth login service', () => {
       }),
       dispatch: mockDispatch,
     } as unknown as ReduxStore);
-    const loginHandler = mockCreateLoginHandler();
+    const loginHandler = mockCreateLoginHandlerWithClientId(
+      'mock-android-google-client-id',
+    );
 
     await OAuthLoginService.handleOAuthLogin(loginHandler, false);
 
@@ -570,15 +555,22 @@ describe('OAuth login service', () => {
       OAuthErrorType.LoginError,
     );
 
-    expect(mockLoginHandlerResponse).toHaveBeenCalledTimes(1);
-    expect(mockGetAuthTokens).toHaveBeenCalledTimes(1);
+    expect(mockGetSeedlessTokensViaIdentifierLogin).toHaveBeenCalledTimes(1);
     expect(mockAuthenticate).toHaveBeenCalledTimes(1);
+    expect(analytics.trackEvent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: 'Social Login Failed',
+        properties: expect.objectContaining({
+          error_category: 'seedless_auth',
+        }),
+      }),
+    );
   });
 
-  it('throw on AuthServerError', async () => {
-    mockGetAuthTokens.mockImplementation(() => {
-      throw new OAuthError('Auth server error', OAuthErrorType.AuthServerError);
-    });
+  it('throw on AuthServerError and tracks it as get_auth_tokens', async () => {
+    rejectIdentifierLogin(
+      new OAuthError('Auth server error', OAuthErrorType.AuthServerError),
+    );
     const loginHandler = mockCreateLoginHandler();
 
     await expectOAuthError(
@@ -586,59 +578,70 @@ describe('OAuth login service', () => {
       OAuthErrorType.AuthServerError,
     );
 
-    expect(mockLoginHandlerResponse).toHaveBeenCalledTimes(1);
-    expect(mockGetAuthTokens).toHaveBeenCalledTimes(1);
     expect(mockAuthenticate).toHaveBeenCalledTimes(0);
+    expect(analytics.trackEvent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: 'Social Login Failed',
+        properties: expect.objectContaining({
+          error_category: 'get_auth_tokens',
+        }),
+      }),
+    );
   });
 
   it('throw on dismiss', async () => {
-    const loginHandler = mockCreateLoginHandler();
-    jest.spyOn(ReduxService, 'store', 'get').mockReturnValue({
-      getState: () => ({
-        security: { allowLoginWithRememberMe: true },
-        onboarding: {},
-      }),
-      dispatch: jest.fn(),
-    } as unknown as ReduxStore);
-
-    mockLoginHandlerResponse.mockImplementation(() => {
-      throw new OAuthError('Login dismissed', OAuthErrorType.UserDismissed);
-    });
+    rejectIdentifierLogin(
+      new OAuthError('Login dismissed', OAuthErrorType.UserDismissed),
+    );
 
     await expectOAuthError(
-      OAuthLoginService.handleOAuthLogin(loginHandler, false),
+      OAuthLoginService.handleOAuthLogin(mockCreateLoginHandler(), false),
       OAuthErrorType.UserDismissed,
     );
 
-    expect(mockLoginHandlerResponse).toHaveBeenCalledTimes(1);
-    expect(mockGetAuthTokens).toHaveBeenCalledTimes(0);
     expect(mockAuthenticate).toHaveBeenCalledTimes(0);
   });
 
   it('throw on login error', async () => {
-    const loginHandler = mockCreateLoginHandler();
-    mockLoginHandlerResponse.mockImplementation(() => {
-      throw new OAuthError('Login error', OAuthErrorType.LoginError);
-    });
+    rejectIdentifierLogin(
+      new OAuthError('Login error', OAuthErrorType.LoginError),
+    );
 
     await expectOAuthError(
-      OAuthLoginService.handleOAuthLogin(loginHandler, false),
+      OAuthLoginService.handleOAuthLogin(mockCreateLoginHandler(), false),
       OAuthErrorType.LoginError,
     );
 
-    expect(mockLoginHandlerResponse).toHaveBeenCalledTimes(1);
-    expect(mockGetAuthTokens).toHaveBeenCalledTimes(0);
     expect(mockAuthenticate).toHaveBeenCalledTimes(0);
+    expect(OAuthLoginService.localState.oauthLoginSuccess).toBe(false);
+  });
+
+  it('wraps non-OAuth identifier login errors as LoginError', async () => {
+    rejectIdentifierLogin(new Error('identifier login failed'));
+
+    await expectOAuthError(
+      OAuthLoginService.handleOAuthLogin(mockCreateLoginHandler(), false),
+      OAuthErrorType.LoginError,
+    );
+    expect(OAuthLoginService.localState.oauthLoginSuccess).toBe(false);
+  });
+
+  it('wraps non-Error throw values as LoginError', async () => {
+    rejectIdentifierLogin('boom');
+
+    await expectOAuthError(
+      OAuthLoginService.handleOAuthLogin(mockCreateLoginHandler(), false),
+      OAuthErrorType.LoginError,
+    );
   });
 
   it('tracks SOCIAL_LOGIN_FAILED with new-user account_type when not rehydrating', async () => {
-    const loginHandler = mockCreateLoginHandler();
-    mockLoginHandlerResponse.mockImplementation(() => {
-      throw new OAuthError('Login error', OAuthErrorType.LoginError);
-    });
+    rejectIdentifierLogin(
+      new OAuthError('Login error', OAuthErrorType.LoginError),
+    );
 
     await expect(
-      OAuthLoginService.handleOAuthLogin(loginHandler, false),
+      OAuthLoginService.handleOAuthLogin(mockCreateLoginHandler(), false),
     ).rejects.toMatchObject({ code: OAuthErrorType.LoginError });
 
     expect(analytics.trackEvent).toHaveBeenCalledTimes(1);
@@ -648,6 +651,7 @@ describe('OAuth login service', () => {
         properties: expect.objectContaining({
           account_type: AccountType.MetamaskGoogle,
           is_rehydration: 'false',
+          error_category: 'provider_login',
           resume_outcome: 'failed',
         }),
       }),
@@ -657,16 +661,12 @@ describe('OAuth login service', () => {
   it('does not track Social Login Failed for Android Google One Tap errors that fall back to browser', async () => {
     const originalPlatform = Platform.OS;
     Platform.OS = 'android';
-    const loginHandler = mockCreateLoginHandler();
-    mockLoginHandlerResponse.mockImplementation(() => {
-      throw new OAuthError(
-        'No credential',
-        OAuthErrorType.GoogleLoginNoCredential,
-      );
-    });
+    rejectIdentifierLogin(
+      new OAuthError('No credential', OAuthErrorType.GoogleLoginNoCredential),
+    );
 
     await expect(
-      OAuthLoginService.handleOAuthLogin(loginHandler, false),
+      OAuthLoginService.handleOAuthLogin(mockCreateLoginHandler(), false),
     ).rejects.toMatchObject({ code: OAuthErrorType.GoogleLoginNoCredential });
 
     expect(analytics.trackEvent).not.toHaveBeenCalledWith(
@@ -679,13 +679,12 @@ describe('OAuth login service', () => {
   });
 
   it('SOCIAL_LOGIN_FAILED uses existing-user account_type when rehydrating', async () => {
-    const loginHandler = mockCreateLoginHandler();
-    mockLoginHandlerResponse.mockImplementation(() => {
-      throw new OAuthError('Login error', OAuthErrorType.LoginError);
-    });
+    rejectIdentifierLogin(
+      new OAuthError('Login error', OAuthErrorType.LoginError),
+    );
 
     await expect(
-      OAuthLoginService.handleOAuthLogin(loginHandler, true),
+      OAuthLoginService.handleOAuthLogin(mockCreateLoginHandler(), true),
     ).rejects.toMatchObject({ code: OAuthErrorType.LoginError });
 
     expect(analytics.trackEvent).toHaveBeenCalledTimes(1);
@@ -702,13 +701,12 @@ describe('OAuth login service', () => {
   });
 
   it('tracks SOCIAL_LOGIN_AUTH_BROWSER_DISMISSED when provider login is dismissed', async () => {
-    const loginHandler = mockCreateLoginHandler();
-    mockLoginHandlerResponse.mockImplementation(() => {
-      throw new OAuthError('Login dismissed', OAuthErrorType.UserDismissed);
-    });
+    rejectIdentifierLogin(
+      new OAuthError('Login dismissed', OAuthErrorType.UserDismissed),
+    );
 
     await expect(
-      OAuthLoginService.handleOAuthLogin(loginHandler, false),
+      OAuthLoginService.handleOAuthLogin(mockCreateLoginHandler(), false),
     ).rejects.toMatchObject({ code: OAuthErrorType.UserDismissed });
 
     expect(analytics.trackEvent).toHaveBeenCalledTimes(1);
@@ -732,13 +730,12 @@ describe('OAuth login service', () => {
   });
 
   it('tracks SOCIAL_LOGIN_AUTH_BROWSER_DISMISSED for native provider cancel', async () => {
-    const loginHandler = mockCreateLoginHandler();
-    mockLoginHandlerResponse.mockImplementation(() => {
-      throw new OAuthError('Login cancelled', OAuthErrorType.UserCancelled);
-    });
+    rejectIdentifierLogin(
+      new OAuthError('Login cancelled', OAuthErrorType.UserCancelled),
+    );
 
     await expect(
-      OAuthLoginService.handleOAuthLogin(loginHandler, false),
+      OAuthLoginService.handleOAuthLogin(mockCreateLoginHandler(), false),
     ).rejects.toMatchObject({ code: OAuthErrorType.UserCancelled });
 
     expect(analytics.trackEvent).toHaveBeenCalledTimes(1);
@@ -762,13 +759,12 @@ describe('OAuth login service', () => {
   });
 
   it('tracks rehydration surface on SOCIAL_LOGIN_AUTH_BROWSER_DISMISSED when rehydrating', async () => {
-    const loginHandler = mockCreateLoginHandler();
-    mockLoginHandlerResponse.mockImplementation(() => {
-      throw new OAuthError('Login cancelled', OAuthErrorType.UserCancelled);
-    });
+    rejectIdentifierLogin(
+      new OAuthError('Login cancelled', OAuthErrorType.UserCancelled),
+    );
 
     await expect(
-      OAuthLoginService.handleOAuthLogin(loginHandler, true),
+      OAuthLoginService.handleOAuthLogin(mockCreateLoginHandler(), true),
     ).rejects.toMatchObject({ code: OAuthErrorType.UserCancelled });
 
     expect(analytics.trackEvent).toHaveBeenCalledTimes(1);
@@ -792,16 +788,15 @@ describe('OAuth login service', () => {
   });
 
   it('tracks SOCIAL_LOGIN_AUTH_BROWSER_DISMISSED for provider cancel mapped to AppleLoginError', async () => {
-    const loginHandler = mockCreateLoginHandler();
-    mockLoginHandlerResponse.mockImplementation(() => {
-      throw new OAuthError(
+    rejectIdentifierLogin(
+      new OAuthError(
         'Apple login error - The user canceled the authorization attempt',
         OAuthErrorType.AppleLoginError,
-      );
-    });
+      ),
+    );
 
     await expect(
-      OAuthLoginService.handleOAuthLogin(loginHandler, false),
+      OAuthLoginService.handleOAuthLogin(mockCreateLoginHandler(), false),
     ).rejects.toMatchObject({ code: OAuthErrorType.AppleLoginError });
 
     expect(analytics.trackEvent).toHaveBeenCalledTimes(1);
@@ -817,96 +812,53 @@ describe('OAuth login service', () => {
     );
   });
 
-  // use for loop to test undefine and null cases
-  for (const value of [undefined, null]) {
-    it(`throws error when login handler returns ${value}`, async () => {
-      mockLoginHandlerResponse.mockClear();
-      mockLoginHandlerResponse.mockImplementation(() => value);
-      const loginHandler = mockCreateLoginHandler();
+  it.each([
+    ['UserCancelled', OAuthErrorType.UserCancelled],
+    ['UserDismissed', OAuthErrorType.UserDismissed],
+  ])(
+    'does not trace OnboardingOAuthProviderLoginError when login throws %s',
+    async (_label, code) => {
+      rejectIdentifierLogin(new OAuthError('User action', code));
 
       await expectOAuthError(
-        OAuthLoginService.handleOAuthLogin(loginHandler, false),
-        OAuthErrorType.LoginError,
+        OAuthLoginService.handleOAuthLogin(mockCreateLoginHandler(), false),
+        code,
       );
 
-      expect(mockLoginHandlerResponse).toHaveBeenCalledTimes(1);
-      expect(mockGetAuthTokens).toHaveBeenCalledTimes(0);
-      expect(mockAuthenticate).toHaveBeenCalledTimes(0);
-    });
-  }
-
-  it('does not trace OnboardingOAuthProviderLoginError when login throws UserCancelled', async () => {
-    // Arrange
-    const loginHandler = mockCreateLoginHandler();
-    mockLoginHandlerResponse.mockImplementation(() => {
-      throw new OAuthError(
-        'User cancelled the login process',
-        OAuthErrorType.UserCancelled,
+      expect(mockTrace).not.toHaveBeenCalledWith(
+        expect.objectContaining({
+          name: TraceName.OnboardingOAuthProviderLoginError,
+        }),
       );
-    });
-
-    // Act
-    await expectOAuthError(
-      OAuthLoginService.handleOAuthLogin(loginHandler, false),
-      OAuthErrorType.UserCancelled,
-    );
-
-    // Assert
-    expect(mockTrace).not.toHaveBeenCalledWith(
-      expect.objectContaining({
-        name: TraceName.OnboardingOAuthProviderLoginError,
-      }),
-    );
-    expect(mockEndTrace).not.toHaveBeenCalledWith(
-      expect.objectContaining({
-        name: TraceName.OnboardingOAuthProviderLoginError,
-      }),
-    );
-  });
-
-  it('does not trace OnboardingOAuthProviderLoginError when login throws UserDismissed', async () => {
-    // Arrange
-    const loginHandler = mockCreateLoginHandler();
-    mockLoginHandlerResponse.mockImplementation(() => {
-      throw new OAuthError(
-        'User dismissed the login process',
-        OAuthErrorType.UserDismissed,
+      expect(mockEndTrace).not.toHaveBeenCalledWith(
+        expect.objectContaining({
+          name: TraceName.OnboardingOAuthProviderLoginError,
+        }),
       );
-    });
-
-    // Act
-    await expectOAuthError(
-      OAuthLoginService.handleOAuthLogin(loginHandler, false),
-      OAuthErrorType.UserDismissed,
-    );
-
-    // Assert
-    expect(mockTrace).not.toHaveBeenCalledWith(
-      expect.objectContaining({
-        name: TraceName.OnboardingOAuthProviderLoginError,
-      }),
-    );
-    expect(mockEndTrace).not.toHaveBeenCalledWith(
-      expect.objectContaining({
-        name: TraceName.OnboardingOAuthProviderLoginError,
-      }),
-    );
-  });
+      expect(mockTrace).not.toHaveBeenCalledWith(
+        expect.objectContaining({
+          name: TraceName.OnboardingOAuthSeedlessAuthenticate,
+        }),
+      );
+      expect(mockEndTrace).toHaveBeenCalledWith(
+        expect.objectContaining({
+          name: TraceName.OnboardingOAuthProviderLogin,
+          data: { success: false },
+        }),
+      );
+    },
+  );
 
   it('traces OnboardingOAuthProviderLoginError when login throws a non-user-action error', async () => {
-    // Arrange
-    const loginHandler = mockCreateLoginHandler();
-    mockLoginHandlerResponse.mockImplementation(() => {
-      throw new OAuthError('Login error', OAuthErrorType.LoginError);
-    });
+    rejectIdentifierLogin(
+      new OAuthError('Login error', OAuthErrorType.LoginError),
+    );
 
-    // Act
     await expectOAuthError(
-      OAuthLoginService.handleOAuthLogin(loginHandler, false),
+      OAuthLoginService.handleOAuthLogin(mockCreateLoginHandler(), false),
       OAuthErrorType.LoginError,
     );
 
-    // Assert
     expect(mockTrace).toHaveBeenCalledWith(
       expect.objectContaining({
         name: TraceName.OnboardingOAuthProviderLoginError,
@@ -925,20 +877,6 @@ describe('OAuth login service', () => {
     const originalPlatform = Platform.OS;
 
     beforeEach(() => {
-      mockLoginHandlerResponse.mockImplementation(() => ({
-        idToken: MOCK_JWT_TOKEN,
-        authConnection: AuthConnection.Google,
-        clientId: 'clientId',
-        web3AuthNetwork: Web3AuthNetwork.Mainnet,
-      }));
-      mockGetAuthTokens.mockImplementation(() => ({
-        id_token: MOCK_JWT_TOKEN,
-        access_token: 'mock-access-token',
-        indexes: [1, 2, 3],
-        endpoints: { endpoint1: 'value1' },
-        refresh_token: 'mock-refresh-token',
-        revoke_token: 'mock-revoke-token',
-      }));
       mockAuthenticate.mockImplementation(() => ({
         nodeAuthTokens: [],
         isNewUser: true,
@@ -982,9 +920,9 @@ describe('OAuth login service', () => {
 
     it('calls acmSignOut even when provider login fails on Android', async () => {
       Platform.OS = 'android';
-      mockLoginHandlerResponse.mockImplementation(() => {
-        throw new OAuthError('User cancelled', OAuthErrorType.UserCancelled);
-      });
+      rejectIdentifierLogin(
+        new OAuthError('User cancelled', OAuthErrorType.UserCancelled),
+      );
       const loginHandler = mockCreateLoginHandler();
 
       await expect(

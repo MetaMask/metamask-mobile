@@ -10,8 +10,8 @@ import type {
   SeedlessAuthData,
 } from '@metamask/mfa-recovery-controller';
 
-export interface MfaIdentifierLoginOptions {
-  identifier: Identifier;
+export interface IdentifierLoginOptions {
+  authConnection: AuthConnection;
   /**
    * Auth-server subject stored on SeedlessOnboardingController. Checked against
    * `seedlessAuthData.userId` after login so rehydration cannot continue as a
@@ -21,7 +21,7 @@ export interface MfaIdentifierLoginOptions {
   expectedSeedlessUserId?: string;
 }
 
-export interface MfaIdentifierLoginResult {
+export interface IdentifierLoginTokens {
   /** Auth-server tokens for `OAuthService.handleSeedlessAuthenticate`. */
   authResponse: AuthResponse;
   userId: string;
@@ -62,11 +62,13 @@ const toAuthResponse = (seedlessAuthData: SeedlessAuthData): AuthResponse => {
 };
 
 /**
- * The only social login: one `authenticateIdentifier` call. Returns the
+ * Runs the social login as a key-bound identifier login
+ * (`MfaRecoveryController.authenticateIdentifier`) and returns only the
  * auth-server tokens that {@link OAuthService.handleOAuthLogin} feeds into
- * seedless authenticate. Mobile checks that `seedlessAuthData` (including
- * `revokeToken`) is present and, when `expectedSeedlessUserId` is set, that
- * the account matches.
+ * seedless authenticate. The key-bound session is dropped.
+ *
+ * Mobile checks that `seedlessAuthData` (including `revokeToken`) is present
+ * and, when `expectedSeedlessUserId` is set, that the account matches.
  *
  * Does not authenticate with seedless or touch `oauthLoginSuccess` /
  * `setSeedlessOnboarding`; `OAuthService` owns that lifecycle so success is
@@ -74,14 +76,16 @@ const toAuthResponse = (seedlessAuthData: SeedlessAuthData): AuthResponse => {
  *
  * Requires `Engine.context.MfaRecoveryController` (`@metamask/mfa-recovery-controller`).
  */
-export async function authenticateViaMfaIdentifier({
-  identifier,
+export async function getSeedlessTokensViaIdentifierLogin({
+  authConnection,
   expectedSeedlessUserId,
-}: MfaIdentifierLoginOptions): Promise<MfaIdentifierLoginResult> {
+}: IdentifierLoginOptions): Promise<IdentifierLoginTokens> {
   const MfaRecoveryController = getMfaRecoveryController();
 
   const { seedlessAuthData } =
-    await MfaRecoveryController.authenticateIdentifier(identifier);
+    await MfaRecoveryController.authenticateIdentifier(
+      buildOidcIdentifier({ authConnection }),
+    );
 
   if (!seedlessAuthData) {
     throw new Error(
@@ -100,50 +104,6 @@ export async function authenticateViaMfaIdentifier({
     authResponse: toAuthResponse(seedlessAuthData),
     userId: seedlessAuthData.userId,
     accountName: seedlessAuthData.socialLoginEmail,
-  };
-}
-
-/**
- * Options for the single `authenticateIdentifier` login start, or `undefined`
- * when the legacy provider login should be used. `authenticateIdentifier` is
- * the token step for both wallet creation and an existing-user login. The
- * account check is only attached when rehydrating the same provider the
- * device's seedless state was created with.
- *
- * Returns `undefined` only when the flag is off or the MFA controller is
- * missing.
- */
-export function buildMfaIdentifierLogin(params: {
-  isMfaEnabled: boolean;
-  hasMfaRecoveryController: boolean;
-  createWallet: boolean;
-  provider: AuthConnection;
-  seedlessUserId?: string | null;
-  seedlessAuthConnection?: string | null;
-}): MfaIdentifierLoginOptions | undefined {
-  const {
-    isMfaEnabled,
-    hasMfaRecoveryController,
-    createWallet,
-    provider,
-    seedlessUserId,
-    seedlessAuthConnection,
-  } = params;
-
-  if (!isMfaEnabled || !hasMfaRecoveryController) {
-    return undefined;
-  }
-
-  const matchesExistingAccount =
-    !createWallet &&
-    Boolean(seedlessUserId) &&
-    seedlessAuthConnection === provider;
-
-  return {
-    identifier: buildOidcIdentifier({ authConnection: provider }),
-    expectedSeedlessUserId: matchesExistingAccount
-      ? (seedlessUserId ?? undefined)
-      : undefined,
   };
 }
 

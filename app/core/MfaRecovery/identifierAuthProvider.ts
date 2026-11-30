@@ -52,7 +52,6 @@ export type LoginWithNonceAndSeedlessAuth = (params: {
 }>;
 
 export interface OidcIdentifierAuthProviderOptions {
-  isEnabled: () => boolean;
   /**
    * Override for tests. Production uses
    * {@link loginWithNonceAndSeedlessAuthViaHandlers}.
@@ -156,15 +155,23 @@ const buildSeedlessAuthData = (
  */
 export const loginWithNonceAndSeedlessAuthViaHandlers: LoginWithNonceAndSeedlessAuth =
   async ({ authConnection, nonce }) => {
+    const useBrowserFallback =
+      Platform.OS === 'android' && authConnection === AuthConnection.Google;
+
     const telegramLoginEnabled =
       authConnection === AuthConnection.Telegram
         ? selectTelegramLoginEnabled(ReduxService.store.getState())
         : undefined;
 
-    const handler = createLoginHandler(Platform.OS, authConnection, false, {
-      nonce,
-      ...(telegramLoginEnabled !== undefined ? { telegramLoginEnabled } : {}),
-    });
+    const handler = createLoginHandler(
+      Platform.OS,
+      authConnection,
+      useBrowserFallback,
+      {
+        nonce,
+        ...(telegramLoginEnabled !== undefined ? { telegramLoginEnabled } : {}),
+      },
+    );
     const result = await handler.login();
     if (!result) {
       throw new OAuthError(
@@ -211,13 +218,7 @@ export const loginWithNonceAndSeedlessAuthViaHandlers: LoginWithNonceAndSeedless
     return { providerIdToken, seedlessAuthData };
   };
 
-const assertEnabledAndResolveConnection = (
-  isEnabled: () => boolean,
-  identifier: Identifier,
-): AuthConnection => {
-  if (!isEnabled()) {
-    throw new Error('MFA recovery is disabled');
-  }
+const resolveAuthConnection = (identifier: Identifier): AuthConnection => {
   // Core IDENTIFIER_AUTH_MODES registers social OIDC as `social` (not `oidc`).
   if (identifier.type !== 'social') {
     throw new Error(
@@ -363,19 +364,15 @@ const buildKeyBoundToken = (
  * login returns the key-bound token plus optional seedless auth-server data.
  */
 export const createOidcIdentifierAuthProvider = ({
-  isEnabled,
   loginWithNonceAndSeedlessAuth = loginWithNonceAndSeedlessAuthViaHandlers,
-}: OidcIdentifierAuthProviderOptions): RecoveryIdentifierAuthProvider => ({
+}: OidcIdentifierAuthProviderOptions = {}): RecoveryIdentifierAuthProvider => ({
   async getKeyBoundIdentifierLogin({
     identifier,
     proofPublicKey,
     requestHash,
     notAfter,
   }: KeyBoundIdentifierTokenRequest): Promise<KeyBoundIdentifierLogin> {
-    const authConnection = assertEnabledAndResolveConnection(
-      isEnabled,
-      identifier,
-    );
+    const authConnection = resolveAuthConnection(identifier);
     const proofPublicKeyHex = bytesToHex(proofPublicKey);
     const nonce = computeKeyBoundNonce(
       proofPublicKeyHex,

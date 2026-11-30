@@ -5,7 +5,6 @@ import {
   type RecoveryTrustedIdentifierStore,
 } from '@metamask/mfa-recovery-controller';
 import { createOidcIdentifierAuthProvider } from '../../MfaRecovery/identifierAuthProvider';
-import { isMfaRecoveryEnabled } from '../../../selectors/featureFlagController/mfaRecovery';
 import Logger from '../../../util/Logger';
 import type { MessengerClientInitFunctionsByMessengerClientName } from '../types';
 
@@ -22,8 +21,7 @@ const getMfaRecoveryPackageVersion = (): string => {
 
 // Stub surface for a method this social-login-only wiring never calls.
 const unwired =
-  (surface: string, method: string) =>
-  async (): Promise<never> /* NOSONAR: async keeps the provider Promise contract */ => {
+  (surface: string, method: string) => async (): Promise<never> => {
     throw new Error(
       `MfaRecoveryController ${surface}.${method} is not wired for social login`,
     );
@@ -40,7 +38,7 @@ const unwired =
  * Engine still starts (`MessengerClients.MfaRecoveryController` is optional).
  */
 export const mfaRecoveryControllerInit: MessengerClientInitFunctionsByMessengerClientName['MfaRecoveryController'] =
-  ({ controllerMessenger, initMessenger, persistedState }) => {
+  ({ controllerMessenger, persistedState }) => {
     const packageVersion = getMfaRecoveryPackageVersion();
     try {
       const controller = new MfaRecoveryController({
@@ -48,21 +46,14 @@ export const mfaRecoveryControllerInit: MessengerClientInitFunctionsByMessengerC
         state: persistedState.MfaRecoveryController,
         lockProvider: createUnwiredLockProviderStub(),
         trustedIdentifierStore: createUnwiredTrustedIdentifierStoreStub(),
-        // Flag is re-read on each login so remote flips apply without rebuilding.
-        identifierAuthProvider: createOidcIdentifierAuthProvider({
-          isEnabled: () =>
-            isMfaRecoveryEnabled(
-              initMessenger.call('RemoteFeatureFlagController:getState')
-                .remoteFeatureFlags,
-            ),
-        }),
+        identifierAuthProvider: createOidcIdentifierAuthProvider(),
         escrows: [createUnwiredEscrowStub()],
       });
 
       return { controller };
     } catch (error) {
-      // Do not abort Engine startup — fall back to classic OAuth rehydration
-      // when MFA gating sees no MfaRecoveryController on context.
+      // Do not abort Engine startup for the rest of the wallet. Social login
+      // requires this controller and fails until init succeeds.
       Logger.error(error instanceof Error ? error : new Error(String(error)), {
         tags: {
           feature: 'mfa',
@@ -96,7 +87,7 @@ function createUnwiredEscrowStub(): RecoveryEscrowProvider {
     id: 'unwired-stub',
     authAudience: 'unwired-stub',
     wrapPublicKey: new Uint8Array(32),
-    isAvailable: async () => false, // NOSONAR: async keeps the provider Promise contract
+    isAvailable: async () => false,
     generateChallenge: unwired('escrow', 'generateChallenge'),
     getIdentifiers: unwired('escrow', 'getIdentifiers'),
     getMutationReceipt: unwired('escrow', 'getMutationReceipt'),

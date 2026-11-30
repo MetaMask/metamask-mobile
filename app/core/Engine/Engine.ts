@@ -689,8 +689,8 @@ export class Engine {
       MoneyAccountUpgradeController: moneyAccountUpgradeController,
       MoneyAccountLifecycleController:
         messengerClientsByName.MoneyAccountLifecycleController,
-      // Omitted when init fails so Engine still starts; Onboarding falls back
-      // to classic OAuth when the controller is absent.
+      // Omitted when init fails so Engine still starts; social login then
+      // fails because it requires this controller.
       ...(messengerClientsByName.MfaRecoveryController && {
         MfaRecoveryController: messengerClientsByName.MfaRecoveryController,
       }),

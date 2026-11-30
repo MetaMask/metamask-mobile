@@ -2,13 +2,9 @@ import { MfaRecoveryController } from '@metamask/mfa-recovery-controller';
 import { MOCK_ANY_NAMESPACE, MockAnyNamespace } from '@metamask/messenger';
 import Logger from '../../../util/Logger';
 import { ExtendedMessenger } from '../../ExtendedMessenger';
-import {
-  getMfaRecoveryControllerMessenger,
-  type MfaRecoveryControllerInitMessenger,
-} from '../messengers/mfa-recovery-controller-messenger';
+import { getMfaRecoveryControllerMessenger } from '../messengers/mfa-recovery-controller-messenger';
 import type { MessengerClientInitRequest } from '../types';
 import { buildMessengerClientInitRequestMock } from '../utils/test-utils';
-import { isMfaRecoveryEnabled } from '../../../selectors/featureFlagController/mfaRecovery';
 import { mfaRecoveryControllerInit } from './mfa-recovery-controller-init';
 
 jest.mock('@metamask/mfa-recovery-controller', () => {
@@ -25,10 +21,6 @@ jest.mock('../../MfaRecovery/identifierAuthProvider', () => ({
   })),
 }));
 
-jest.mock('../../../selectors/featureFlagController/mfaRecovery', () => ({
-  isMfaRecoveryEnabled: jest.fn(),
-}));
-
 jest.mock('../../../util/Logger', () => ({
   __esModule: true,
   default: {
@@ -39,22 +31,16 @@ jest.mock('../../../util/Logger', () => ({
 
 function getInitRequestMock(): jest.Mocked<
   MessengerClientInitRequest<
-    ReturnType<typeof getMfaRecoveryControllerMessenger>,
-    MfaRecoveryControllerInitMessenger
+    ReturnType<typeof getMfaRecoveryControllerMessenger>
   >
 > {
   const baseMessenger = new ExtendedMessenger<MockAnyNamespace, never, never>({
     namespace: MOCK_ANY_NAMESPACE,
   });
 
-  const initMessenger = {
-    call: jest.fn().mockReturnValue({ remoteFeatureFlags: {} }),
-  } as unknown as MfaRecoveryControllerInitMessenger;
-
   return {
     ...buildMessengerClientInitRequestMock(baseMessenger),
     controllerMessenger: getMfaRecoveryControllerMessenger(baseMessenger),
-    initMessenger,
     persistedState: {},
   };
 }
@@ -69,7 +55,7 @@ describe('mfaRecoveryControllerInit', () => {
     );
   });
 
-  it('initializes MfaRecoveryController with unwired stubs and MFA identifier provider', () => {
+  it('initializes MfaRecoveryController with unwired stubs and the OIDC identifier provider', () => {
     const request = getInitRequestMock();
     const { controller } = mfaRecoveryControllerInit(request);
 
@@ -192,22 +178,14 @@ describe('mfaRecoveryControllerInit', () => {
     ).rejects.toThrow('escrow.verifyReceipt is not wired');
   });
 
-  it('gates the identifier auth provider on the mfaRecovery flag read via the init messenger', () => {
+  it('creates the identifier auth provider without a feature-flag gate', () => {
     const { createOidcIdentifierAuthProvider } = jest.requireMock<{
       createOidcIdentifierAuthProvider: jest.Mock;
     }>('../../MfaRecovery/identifierAuthProvider');
-    const request = getInitRequestMock();
-    jest.mocked(isMfaRecoveryEnabled).mockReturnValue(true);
 
-    mfaRecoveryControllerInit(request);
+    mfaRecoveryControllerInit(getInitRequestMock());
 
-    const { isEnabled } = createOidcIdentifierAuthProvider.mock.calls[0][0] as {
-      isEnabled: () => boolean;
-    };
-    expect(isEnabled()).toBe(true);
-    expect(request.initMessenger.call).toHaveBeenCalledWith(
-      'RemoteFeatureFlagController:getState',
-    );
-    expect(isMfaRecoveryEnabled).toHaveBeenCalledWith({});
+    expect(createOidcIdentifierAuthProvider).toHaveBeenCalledTimes(1);
+    expect(createOidcIdentifierAuthProvider).toHaveBeenCalledWith();
   });
 });

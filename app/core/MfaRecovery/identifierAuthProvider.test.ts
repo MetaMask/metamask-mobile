@@ -282,7 +282,7 @@ describe('loginWithNonceAndSeedlessAuthViaHandlers', () => {
     expect(mockCreateLoginHandler).toHaveBeenCalledWith(
       Platform.OS,
       AuthConnection.Google,
-      false,
+      Platform.OS === 'android',
       { nonce: '0xabc' },
     );
     expect(getAuthTokens).toHaveBeenCalledWith(
@@ -392,31 +392,25 @@ describe('loginWithNonceAndSeedlessAuthViaHandlers', () => {
     );
   });
 
-  it('uses One Tap (no browser fallback) for Android Google nonce logins', async () => {
+  it('forces browser fallback for Android Google nonce logins', async () => {
     const previousOs = Platform.OS;
     Object.defineProperty(Platform, 'OS', {
       configurable: true,
       value: 'android',
     });
-    // One Tap returns only the ID token, so the auth server response omits
-    // provider_id_token and the login result's idToken is the provider token.
-    const providerIdToken = tokenFor('0xabc');
     mockLoginHandler({
-      providerIdToken,
-      authResponse: authServerResponse(undefined),
       clientId: 'android-google-client',
       userInfo: { userId: 'auth-sub', accountName: 'a@b.com' },
     });
 
-    const result = await loginViaHandlers();
+    await loginViaHandlers();
 
     expect(mockCreateLoginHandler).toHaveBeenCalledWith(
       'android',
       AuthConnection.Google,
-      false,
+      true,
       { nonce: '0xabc' },
     );
-    expect(result.providerIdToken).toBe(providerIdToken);
     Object.defineProperty(Platform, 'OS', {
       configurable: true,
       value: previousOs,
@@ -546,10 +540,8 @@ describe('createOidcIdentifierAuthProvider', () => {
   const requestKeyBoundLogin = async (
     identifier: Identifier,
     loginWithNonceAndSeedlessAuth: LoginWithNonceAndSeedlessAuth = jest.fn(),
-    isEnabled: () => boolean = () => true,
   ) =>
     createOidcIdentifierAuthProvider({
-      isEnabled,
       loginWithNonceAndSeedlessAuth,
     }).getKeyBoundIdentifierLogin({
       identifier,
@@ -566,9 +558,7 @@ describe('createOidcIdentifierAuthProvider', () => {
   });
 
   it('exposes only getKeyBoundIdentifierLogin', () => {
-    const provider = createOidcIdentifierAuthProvider({
-      isEnabled: () => true,
-    });
+    const provider = createOidcIdentifierAuthProvider();
 
     expect(provider.getKeyBoundIdentifierLogin).toEqual(expect.any(Function));
     expect(provider).not.toHaveProperty('getKeyBoundIdentifierToken');
@@ -726,12 +716,6 @@ describe('createOidcIdentifierAuthProvider', () => {
         ),
       ),
     ).rejects.toThrow(nonceMismatchError);
-  });
-
-  it('rejects when MFA recovery is disabled', async () => {
-    await expect(
-      requestKeyBoundLogin(googleIdentifier, jest.fn(), () => false),
-    ).rejects.toThrow('MFA recovery is disabled');
   });
 
   it('rejects when the ID token nonce does not match', async () => {
