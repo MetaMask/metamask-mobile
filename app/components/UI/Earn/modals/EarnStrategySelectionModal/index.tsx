@@ -381,7 +381,7 @@ const EarnStrategySelectionModal = () => {
       goBack={handleGoBack}
       isInteractable
       testID={EarnStrategySelectionModalTestIds.MODAL}
-      className="flex-1"
+      twClassName="flex-1"
     >
       <BottomSheetHeaderGlass
         isGlass={isGlassHeader}

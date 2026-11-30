@@ -32,11 +32,11 @@ const ContractTag = ({
 
   return (
     <Tag
-      className="rounded-full bg-alternative px-2 py-0.5"
+      twClassName="rounded-full bg-alternative px-2 py-0.5"
       startAccessory={
         aaveAddresses.has(contractAddress.toLowerCase()) ? (
           <AvatarNetwork
-            className="rounded bg-default"
+            twClassName="rounded bg-default"
             size={AvatarNetworkSize.Xs}
             name={contractName}
             src={
@@ -47,7 +47,7 @@ const ContractTag = ({
           />
         ) : (
           <AvatarAccount
-            className="rounded bg-default"
+            twClassName="rounded bg-default"
             size={AvatarAccountSize.Xs}
             address={contractAddress}
             variant={getAvatarAccountVariant(avatarAccountType)}

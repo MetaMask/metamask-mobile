@@ -17,10 +17,10 @@ const AccountTag = ({
   avatarAccountType = AvatarAccountType.Maskicon,
 }: AccountTagProps) => (
   <Tag
-    className="rounded-full px-2 py-0.5"
+    twClassName="rounded-full px-2 py-0.5"
     startAccessory={
       <AvatarAccount
-        className="rounded bg-default"
+        twClassName="rounded bg-default"
         size={AvatarAccountSize.Xs}
         address={accountAddress}
         variant={getAvatarAccountVariant(avatarAccountType)}
