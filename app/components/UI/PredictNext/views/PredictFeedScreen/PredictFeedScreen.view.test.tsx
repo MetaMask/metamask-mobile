@@ -790,10 +790,6 @@ describe('PredictFeedScreen', () => {
     const games = Array.from({ length: 12 }, (_, index) =>
       makeGameEvent(`game-batch-${index}`),
     );
-    const renderedGameCards = () =>
-      games.filter((event) =>
-        view.queryByTestId(PredictHomeTestIds.event(KALSHI_VENUE_ID, event.id)),
-      ).length;
     configureFeeds({
       [NFL_GAMES_FEED_ID]: games,
       [NFL_WIN_TOTALS_FEED_ID]: [propsEvent],
@@ -802,6 +798,10 @@ describe('PredictFeedScreen', () => {
       venueId: KALSHI_VENUE_ID,
       feedScreenId: NFL_FEED_SCREEN_ID,
     });
+    const renderedGameCards = () =>
+      games.filter((event) =>
+        view.queryByTestId(PredictHomeTestIds.event(KALSHI_VENUE_ID, event.id)),
+      ).length;
     await view.findByTestId(
       PredictHomeTestIds.event(KALSHI_VENUE_ID, games[0].id),
     );
@@ -842,7 +842,7 @@ describe('PredictFeedScreen', () => {
     fireEvent.press(view.getByTestId(PredictFeedScreenTestIds.tab('props')));
     fireEvent.press(
       await view.findByTestId(
-        PredictHomeTestIds.event(KALSHI_VENUE_ID, propsEvent.id),
+        PredictHomeTestIds.eventContent(KALSHI_VENUE_ID, propsEvent.id),
       ),
     );
 

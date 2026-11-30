@@ -1,6 +1,7 @@
 import React, {
   useCallback,
   useDeferredValue,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -236,9 +237,12 @@ const PredictFeedContent = ({
   const viewableEventIds =
     viewable.tabId === activeTab.id ? viewable.eventIds : NO_EVENT_IDS;
   const activeTabIdRef = useRef(activeTab.id);
-  activeTabIdRef.current = activeTab.id;
   const feedEventIdsRef = useRef<ReadonlySet<PredictEntityId>>(new Set());
-  feedEventIdsRef.current = new Set(feedEvents.map((event) => event.id));
+  // A deferred render can be discarded, so the refs only take what committed.
+  useLayoutEffect(() => {
+    activeTabIdRef.current = activeTab.id;
+    feedEventIdsRef.current = new Set(feedEvents.map((event) => event.id));
+  }, [activeTab.id, feedEvents]);
   const viewabilityConfig = useRef({
     itemVisiblePercentThreshold: 10,
   }).current;
