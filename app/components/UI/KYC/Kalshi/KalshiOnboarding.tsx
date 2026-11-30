@@ -5,6 +5,7 @@ import KalshiStepLayout from './components/KalshiStepLayout';
 import { createKalshiMfaSession } from './hooks/useKalshiMfa';
 import { refreshKalshiStep, selectKalshiFlow } from './kalshiFlow';
 import { deriveKalshiScreen } from './kalshiScreen';
+import EmailLinkStep from './steps/EmailLinkStep/EmailLinkStep';
 import MFAStep from './steps/MFAStep/MFAStep';
 import ErrorStep from './steps/ErrorStep/ErrorStep';
 import TermsStep from './steps/TermsStep/TermsStep';
@@ -39,6 +40,8 @@ const KalshiOnboarding = () => {
       );
     case 'terms':
       return <TermsStep onBack={exit} />;
+    case 'email':
+      return <EmailLinkStep mfaSession={mfaSession} onBack={exit} />;
     case 'error':
       return <ErrorStep onBack={exit} />;
   }

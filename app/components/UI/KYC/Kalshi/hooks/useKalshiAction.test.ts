@@ -1,4 +1,5 @@
 import { act, renderHook } from '@testing-library/react-native';
+import { KycApiError } from '@metamask/kyc-controller';
 import Engine from '../../../../../core/Engine';
 import { MfaFlowError } from '../../../../../util/identity/mfa/engine/errors';
 import { useKalshiAction } from './useKalshiAction';
@@ -74,11 +75,30 @@ describe('useKalshiAction', () => {
     expect(result.current.error).toBe('Something went wrong.');
   });
 
+  it('words a relay error code for the user', async () => {
+    const result = await runFailing(
+      new KycApiError(400, 'Bad code', 'invalid_or_expired_code'),
+    );
+
+    expect(result.current.error).toMatchInlineSnapshot(
+      `"That code is wrong or has expired. Check it and try again, or send a new code."`,
+    );
+  });
+
   it('stays quiet when the user cancels MFA', async () => {
     const result = await runFailing(new MfaFlowError('flow_cancelled'));
 
     expect(result.current.error).toBeUndefined();
     expect(result.current.busy).toBe(false);
+  });
+
+  it('asks kyc-api where the user is when the session is past the email code', async () => {
+    const result = await runFailing(
+      new KycApiError(412, 'Not waiting', 'session_not_in_email_verification'),
+    );
+
+    expect(refreshStep).toHaveBeenCalledWith({ vendor: 'kalshi' });
+    expect(result.current.error).toBeUndefined();
   });
 
   it('clears the message when the user tries again', async () => {

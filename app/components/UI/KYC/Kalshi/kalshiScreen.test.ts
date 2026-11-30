@@ -10,6 +10,7 @@ describe('deriveKalshiScreen', () => {
   it.each([
     ['mfa', 'confirm'],
     ['terms', 'terms'],
+    ['kalshi_email_link', 'email'],
     ['error', 'error'],
   ] as const)('maps %s to the %s page', (step, expected) => {
     expect(deriveKalshiScreen(step)).toBe(expected);

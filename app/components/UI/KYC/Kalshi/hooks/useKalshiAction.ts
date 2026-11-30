@@ -1,9 +1,14 @@
 import { useCallback, useState } from 'react';
 import { getMfaErrorCode } from '@metamask/profile-sync-controller/sdk';
 import { strings } from '../../../../../../locales/i18n';
-import { logKalshiError } from '../kalshiFlow';
+import { describeKalshiError, shouldRefreshAfter } from '../kalshiErrors';
+import { logKalshiError, refreshKalshiStep } from '../kalshiFlow';
 
 const errorMessage = (error: unknown): string => {
+  const kalshiMessage = describeKalshiError(error);
+  if (kalshiMessage) {
+    return kalshiMessage;
+  }
   if (error instanceof Error && error.message) {
     const { status, code } = error as Error & {
       status?: number;
@@ -42,6 +47,10 @@ export const useKalshiAction = (): KalshiAction => {
           return;
         }
         logKalshiError(caught);
+        if (shouldRefreshAfter(caught)) {
+          await refreshKalshiStep();
+          return;
+        }
         setError(errorMessage(caught));
       } finally {
         setBusy(false);
