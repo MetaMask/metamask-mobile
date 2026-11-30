@@ -82,6 +82,14 @@ const declinedCardTransaction: CardTransaction = {
   fundingSources: [],
 };
 
+const pendingForeignCardTransaction: CardTransaction = {
+  ...declinedCardTransaction,
+  status: CardTransactionStatus.Pending,
+  billingAmount: { value: '11.95', currency: 'USD' },
+  originalAmount: { value: '30.00', currency: 'BRL' },
+  declineReason: undefined,
+};
+
 const mockNavigate = jest.fn();
 const mockGoBack = jest.fn();
 let mockBlockExplorerFlag = true;
@@ -326,7 +334,16 @@ describe('MoneyApiActivityDetailsView', () => {
 
     it('renders the spent amount with a minus sign formatted to 2 decimals', () => {
       const { getByText } = render(<MoneyApiActivityDetailsView />);
-      expect(getByText(/-5\.38 mUSD/)).toBeTruthy();
+      expect(getByText('-$5.38')).toBeTruthy();
+    });
+
+    it('renders the dollar amount once and no mUSD', () => {
+      const { getAllByText, queryByText } = render(
+        <MoneyApiActivityDetailsView />,
+      );
+
+      expect(getAllByText('-$5.38')).toHaveLength(1);
+      expect(queryByText(/mUSD/)).toBeNull();
     });
 
     it('renders the live historical amount instead of the route snapshot', () => {
@@ -355,8 +372,8 @@ describe('MoneyApiActivityDetailsView', () => {
         <MoneyApiActivityDetailsView />,
       );
 
-      expect(getByText(/-1\.00 mUSD/)).toBeTruthy();
-      expect(queryByText(/≈-5\.38 mUSD/)).toBeNull();
+      expect(getByText('-$1.00')).toBeTruthy();
+      expect(queryByText(/≈-\$5\.38/)).toBeNull();
     });
 
     it('renders the "You spent" label', () => {
@@ -673,7 +690,7 @@ describe('MoneyApiActivityDetailsView', () => {
       expect(queryByText('money.transaction.failed')).toBeNull();
     });
 
-    it('renders the Network fee row labeled with mUSD when feeAmount is present', () => {
+    it('renders the Network fee row in dollars when feeAmount is present', () => {
       mockRouteParams = {
         cardTransaction: {
           ...declinedCardTransaction,
@@ -684,7 +701,23 @@ describe('MoneyApiActivityDetailsView', () => {
       const { getByText } = render(<MoneyApiActivityDetailsView />);
 
       expect(getByText('card.transactions.network_fee')).toBeTruthy();
-      expect(getByText('0.02 mUSD')).toBeTruthy();
+      expect(getByText('$0.02')).toBeTruthy();
+    });
+
+    it('renders the declined purchase amount in dollars', () => {
+      const { getByText } = render(<MoneyApiActivityDetailsView />);
+
+      expect(getByText('-$12.50')).toBeTruthy();
+    });
+
+    it('renders a pending foreign purchase in dollars with the merchant amount as secondary', () => {
+      mockRouteParams = { cardTransaction: pendingForeignCardTransaction };
+
+      const { getByText } = render(<MoneyApiActivityDetailsView />);
+
+      expect(getByText('-$11.95')).toBeTruthy();
+      expect(getByText('-R$30.00')).toBeTruthy();
+      expect(getByText('card.transactions.pending')).toBeTruthy();
     });
   });
 
@@ -702,7 +735,7 @@ describe('MoneyApiActivityDetailsView', () => {
 
     it('renders the earned amount with a plus sign', () => {
       const { getByText } = render(<MoneyApiActivityDetailsView />);
-      expect(getByText(/\+0\.30 mUSD/)).toBeTruthy();
+      expect(getByText('+$0.30')).toBeTruthy();
     });
 
     it('renders the "You earned" label', () => {
@@ -1029,7 +1062,7 @@ describe('MoneyApiActivityDetailsView', () => {
 
     it('renders the refunded amount with a plus sign', () => {
       const { getByText } = render(<MoneyApiActivityDetailsView />);
-      expect(getByText(/\+1\.50 mUSD/)).toBeTruthy();
+      expect(getByText('+$1.50')).toBeTruthy();
     });
 
     it('renders the "You were refunded" label, not "You earned"', () => {
