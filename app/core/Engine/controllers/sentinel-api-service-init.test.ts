@@ -89,6 +89,22 @@ describe('sentinelApiServiceInit', () => {
     );
   });
 
+  it('traces without a callback by using a no-op default', async () => {
+    sentinelApiServiceInit(getInitRequestMock());
+    const { trace: traceCallback } =
+      jest.mocked(SentinelApiService).mock.calls[0][0];
+
+    const result = await traceCallback?.({
+      name: 'Sentinel Simulate Transactions',
+    });
+
+    expect(result).toBeUndefined();
+    expect(mockTrace).toHaveBeenCalledWith(
+      expect.objectContaining({ name: 'Sentinel Simulate Transactions' }),
+      expect.any(Function),
+    );
+  });
+
   it('sets messenger for legacy Sentinel utils', () => {
     const request = getInitRequestMock();
 
