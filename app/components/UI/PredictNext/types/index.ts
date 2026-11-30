@@ -159,6 +159,10 @@ export interface PredictMarket {
   rules?: string;
   outcomes: readonly [PredictOutcome, PredictOutcome];
   status: PredictMarketStatus;
+  /** The side that won. Present once the Market is determined. */
+  result?: PredictOutcomeSide;
+  /** What the winning side pays per contract. Present once determined. */
+  settlementValue?: PredictAmount;
   group?: PredictMarketGroup;
   layout?: PredictMarketLayout;
   /**

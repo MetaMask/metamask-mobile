@@ -9,6 +9,7 @@ import {
   SensitiveText,
   SensitiveTextLength,
   Text,
+  TextColor,
   TextVariant,
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
@@ -39,6 +40,8 @@ const NO_VALUE = '–';
 
 export interface EventPositionCardTestIds {
   root: string;
+  /** The "Won $X" or "Lost $X" line of a resolved Position. */
+  result: string;
   value: string;
   pnl: string;
   chance: string;
@@ -52,6 +55,12 @@ interface EventPositionCardProps {
   market?: PredictMarket;
   game?: PredictGame;
   isPrivacyMode: boolean;
+  /**
+   * The Event is an Up/Down window: the title is the Outcome alone ("Up"), and
+   * Cash Out is hidden once the Market is no longer active, as on the
+   * Polymarket Up/Down page.
+   */
+  isUpDown?: boolean;
   onOrder: (market: PredictMarket, outcome: PredictOutcome) => void;
   onCashOut: (position: PredictPosition) => void;
   testIds: EventPositionCardTestIds;
@@ -81,6 +90,7 @@ const getTitle = (
   position: PredictPosition,
   heldOutcome?: PredictOutcome,
   market?: PredictMarket,
+  isUpDown = false,
 ): string => {
   if (position.context?.marketLabels) {
     return getOutcomeName(position.side, position.context);
@@ -88,6 +98,10 @@ const getTitle = (
   const outcome =
     position.context?.outcomeLabel ??
     (heldOutcome?.label || getOutcomeName(position.side));
+  // "Yes · Up" would read as two answers: an Up/Down side is its own label.
+  if (isUpDown) {
+    return outcome;
+  }
   const label =
     market?.group?.groupType === 'choice' ? market.group.label : undefined;
   const name = label ? `${label} ${outcome}` : outcome;
@@ -96,6 +110,89 @@ const getTitle = (
     name,
   });
 };
+
+interface ResolvedResult {
+  text: string;
+  tone: 'won' | 'lost' | 'neutral';
+  /** The text carries an amount, so privacy mode hides it. */
+  isSensitive: boolean;
+}
+
+/**
+ * How a resolved Position ended, as the Polymarket Up/Down page writes it:
+ * "Won $X" (what it paid) or "Lost $X" (what it cost). It comes from the
+ * Position's own value and cost. A Position without them falls back to the
+ * Market's `result`: "Down won". Neither: no line.
+ */
+const getResolvedResult = (
+  position: PredictPosition,
+  market?: PredictMarket,
+): ResolvedResult | undefined => {
+  const { costBasis, currentValue, unrealizedPnl } = position;
+  if (
+    unrealizedPnl !== undefined &&
+    costBasis !== undefined &&
+    currentValue !== undefined &&
+    Number(unrealizedPnl) !== 0
+  ) {
+    return Number(unrealizedPnl) > 0
+      ? {
+          text: strings('predict_next.event.position.won', {
+            amount: formatUsdAmount(currentValue),
+          }),
+          tone: 'won',
+          isSensitive: true,
+        }
+      : {
+          text: strings('predict_next.event.position.lost', {
+            amount: formatUsdAmount(costBasis),
+          }),
+          tone: 'lost',
+          isSensitive: true,
+        };
+  }
+  const winner = market?.outcomes.find(
+    (outcome) => outcome.side === market.result,
+  );
+  return winner
+    ? {
+        text: strings('predict_next.event.position.side_won', {
+          outcome: winner.label,
+        }),
+        tone: 'neutral',
+        isSensitive: false,
+      }
+    : undefined;
+};
+
+const RESULT_COLOR: Record<ResolvedResult['tone'], TextColor> = {
+  won: TextColor.SuccessDefault,
+  lost: TextColor.ErrorDefault,
+  neutral: TextColor.TextAlternative,
+};
+
+/** The right-hand side of a resolved Position: how it ended. */
+const ResolvedValue = ({
+  result,
+  isPrivacyMode,
+  testID,
+}: {
+  result?: ResolvedResult;
+  isPrivacyMode: boolean;
+  testID: string;
+}) =>
+  result === undefined ? null : (
+    <SensitiveText
+      variant={TextVariant.BodyMd}
+      fontWeight={FontWeight.Medium}
+      color={RESULT_COLOR[result.tone]}
+      isHidden={isPrivacyMode && result.isSensitive}
+      length={SensitiveTextLength.Short}
+      testID={testID}
+    >
+      {result.text}
+    </SensitiveText>
+  );
 
 const PositionImage = ({
   team,
@@ -126,14 +223,17 @@ const PositionImage = ({
 };
 
 /**
- * One open Position on the Event screen: what it is, its chance to win, its
- * value and PnL, and Buy more and Cash Out. Amounts follow privacy mode.
+ * One Position on the Event screen: what it is, its chance to win, its value
+ * and PnL, and Buy more and Cash Out. A resolved Position (an Up/Down window
+ * keeps them) shows how it ended instead, with no buttons. Amounts follow
+ * privacy mode.
  */
 export const EventPositionCard = ({
   position,
   market,
   game,
   isPrivacyMode,
+  isUpDown = false,
   onOrder,
   onCashOut,
   testIds,
@@ -141,8 +241,12 @@ export const EventPositionCard = ({
   const heldOutcome = market?.outcomes.find(
     (outcome) => outcome.side === position.side,
   );
-  const title = getTitle(position, heldOutcome, market);
-  const chance = getAskPricePercent(heldOutcome?.askPrice);
+  const title = getTitle(position, heldOutcome, market, isUpDown);
+  const isResolved = position.status !== 'open';
+  // A resolved Market's last price is not a chance to win.
+  const chance = isResolved
+    ? undefined
+    : getAskPricePercent(heldOutcome?.askPrice);
   const chanceText =
     chance === undefined
       ? undefined
@@ -154,6 +258,8 @@ export const EventPositionCard = ({
     market !== undefined &&
     heldOutcome !== undefined &&
     isOutcomeTradeable(market, heldOutcome);
+  // An Up/Down window that stopped trading has nothing to sell into.
+  const canCashOut = !isUpDown || market?.status === 'active';
   const { averagePrice, currentValue, unrealizedPnl, unrealizedPnlPercent } =
     position;
   const shares = formatSharesAmount(position.shares);
@@ -200,64 +306,76 @@ export const EventPositionCard = ({
             </Text>
           )}
         </Box>
-        <Box twClassName="items-end">
-          <SensitiveText
-            variant={TextVariant.BodyMd}
-            fontWeight={FontWeight.Medium}
-            isHidden={isPrivacyMode}
-            length={SensitiveTextLength.Short}
-            testID={testIds.value}
-          >
-            {currentValue === undefined
-              ? NO_VALUE
-              : formatUsdAmount(currentValue)}
-          </SensitiveText>
-          {unrealizedPnl === undefined ? null : (
+        {isResolved ? (
+          <ResolvedValue
+            result={getResolvedResult(position, market)}
+            isPrivacyMode={isPrivacyMode}
+            testID={testIds.result}
+          />
+        ) : (
+          <Box twClassName="items-end">
             <SensitiveText
-              variant={TextVariant.BodySm}
-              twClassName={pnlToneClassName(unrealizedPnl)}
+              variant={TextVariant.BodyMd}
+              fontWeight={FontWeight.Medium}
               isHidden={isPrivacyMode}
               length={SensitiveTextLength.Short}
-              testID={testIds.pnl}
+              testID={testIds.value}
             >
-              {formatPositionPnl(unrealizedPnl, unrealizedPnlPercent)}
+              {currentValue === undefined
+                ? NO_VALUE
+                : formatUsdAmount(currentValue)}
             </SensitiveText>
-          )}
+            {unrealizedPnl === undefined ? null : (
+              <SensitiveText
+                variant={TextVariant.BodySm}
+                twClassName={pnlToneClassName(unrealizedPnl)}
+                isHidden={isPrivacyMode}
+                length={SensitiveTextLength.Short}
+                testID={testIds.pnl}
+              >
+                {formatPositionPnl(unrealizedPnl, unrealizedPnlPercent)}
+              </SensitiveText>
+            )}
+          </Box>
+        )}
+      </Box>
+      {isResolved ? null : (
+        <Box twClassName="flex-row gap-2">
+          <Button
+            variant={ButtonVariant.Secondary}
+            size={ButtonSize.Lg}
+            twClassName="h-12 min-w-0 flex-1 rounded-full bg-muted"
+            isDisabled={!canBuy}
+            accessibilityLabel={
+              price === undefined
+                ? strings('predict_next.event.position.buy_price_unavailable')
+                : undefined
+            }
+            accessibilityState={{ disabled: !canBuy }}
+            onPress={
+              canBuy && market && heldOutcome
+                ? () => onOrder(market, heldOutcome)
+                : undefined
+            }
+            testID={testIds.buy}
+          >
+            {strings('predict_next.event.position.buy', {
+              price: price ?? NO_VALUE,
+            })}
+          </Button>
+          {canCashOut ? (
+            <Button
+              variant={ButtonVariant.Secondary}
+              size={ButtonSize.Lg}
+              twClassName="h-12 min-w-0 flex-1 rounded-full bg-muted"
+              onPress={() => onCashOut(position)}
+              testID={testIds.cashOut}
+            >
+              {strings('predict_next.portfolio.cash_out')}
+            </Button>
+          ) : null}
         </Box>
-      </Box>
-      <Box twClassName="flex-row gap-2">
-        <Button
-          variant={ButtonVariant.Secondary}
-          size={ButtonSize.Lg}
-          twClassName="h-12 min-w-0 flex-1 rounded-full bg-muted"
-          isDisabled={!canBuy}
-          accessibilityLabel={
-            price === undefined
-              ? strings('predict_next.event.position.buy_price_unavailable')
-              : undefined
-          }
-          accessibilityState={{ disabled: !canBuy }}
-          onPress={
-            canBuy && market && heldOutcome
-              ? () => onOrder(market, heldOutcome)
-              : undefined
-          }
-          testID={testIds.buy}
-        >
-          {strings('predict_next.event.position.buy', {
-            price: price ?? NO_VALUE,
-          })}
-        </Button>
-        <Button
-          variant={ButtonVariant.Secondary}
-          size={ButtonSize.Lg}
-          twClassName="h-12 min-w-0 flex-1 rounded-full bg-muted"
-          onPress={() => onCashOut(position)}
-          testID={testIds.cashOut}
-        >
-          {strings('predict_next.portfolio.cash_out')}
-        </Button>
-      </Box>
+      )}
     </Box>
   );
 };

@@ -18,6 +18,7 @@ import {
   Button,
   ButtonVariant,
   Text,
+  TextColor,
   TextVariant,
 } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../../locales/i18n';
@@ -31,6 +32,11 @@ import { useEventWithLiveData } from '../../hooks/useEventWithLiveData';
 import type { LiveMarketWatchScope } from '../../hooks/useEventsWithLiveData';
 import { getOutcomeName } from '../../utils/entryCopy';
 import { formatThresholdLine } from '../../events/shared/formatting';
+import {
+  formatWindowPrice,
+  useEventWindow,
+  type PredictEventLiveWindow,
+} from '../../events/window';
 import { usePredictNextMeasurement } from '../../hooks/usePredictNextMeasurement';
 import { PredictNextRoutes } from '../../navigation/routes';
 import type { PredictNextStackParamList } from '../../navigation/types';
@@ -55,6 +61,7 @@ import {
   StandardEventHeader,
 } from './internal/EventHeaders';
 import RulesBottomSheet from './internal/RulesBottomSheet';
+import WindowSettlementSheet from './internal/WindowSettlementSheet';
 import { EventMarketList } from './internal/EventMarketList';
 import {
   createMarketGroupProjection,
@@ -152,19 +159,57 @@ const EventScreenLayout = ({
   );
 };
 
+/** Shown where a window's price to beat is not known yet. */
+const NO_PRICE = '--';
+
+/**
+ * An Up/Down window's price to beat, as the Polymarket Up/Down page shows it:
+ * a label over a large value, `--` while Kalshi has not set it. It takes the
+ * place of the market history, which an Up/Down window does not chart.
+ */
+const PriceToBeat = ({
+  window: windowInfo,
+}: {
+  window: PredictEventLiveWindow['window'];
+}) => (
+  <Box testID={PredictEventScreenTestIds.PRICE_TO_BEAT}>
+    <Text variant={TextVariant.BodySm} color={TextColor.TextAlternative}>
+      {strings('predict_next.up_down.price_to_beat')}
+    </Text>
+    <Text
+      variant={TextVariant.DisplayMd}
+      color={TextColor.TextAlternative}
+      testID={PredictEventScreenTestIds.PRICE_TO_BEAT_VALUE}
+    >
+      {formatWindowPrice(windowInfo.priceToBeat, windowInfo.priceDecimals) ??
+        NO_PRICE}
+    </Text>
+  </Box>
+);
+
 const EventLoadedHeader = React.memo(
   ({
     event,
+    liveWindow,
     winnerQuotes,
     historyMarket,
     topChartMarkets,
   }: {
     event: PredictEvent;
+    liveWindow?: PredictEventLiveWindow;
     winnerQuotes?: WinnerQuotes;
     historyMarket?: PredictMarket;
     topChartMarkets: readonly PredictMarket[];
   }): React.ReactElement => {
     const game = getEventGame(event);
+
+    if (liveWindow) {
+      return (
+        <Box twClassName="mt-4 mb-6">
+          <PriceToBeat window={liveWindow.window} />
+        </Box>
+      );
+    }
 
     const renderMarketHistory = (): React.ReactNode => {
       if (game && winnerQuotes) {
@@ -273,6 +318,8 @@ export const PredictEventScreen = (): React.ReactElement => {
   const { openOrderFlow } = usePredictOrderFlow();
   const [hasBlockingError, setHasBlockingError] = useState(false);
   const [rulesTarget, setRulesTarget] = useState<RulesTarget>(null);
+  const [isSettlementInfoOpen, setIsSettlementInfoOpen] = useState(false);
+  const liveWindow = useEventWindow(liveEvent);
   if (liveEvent && topChart?.eventId !== liveEvent.id) {
     setTopChart({
       eventId: liveEvent.id,
@@ -330,6 +377,7 @@ export const PredictEventScreen = (): React.ReactElement => {
   }, [query.data, query.isError]);
   useEffect(() => {
     setRulesTarget(null);
+    setIsSettlementInfoOpen(false);
   }, [eventId]);
   const handleBack = useCallback(
     () =>
@@ -346,6 +394,12 @@ export const PredictEventScreen = (): React.ReactElement => {
   }, []);
   const handleRulesClose = useCallback(() => {
     setRulesTarget(null);
+  }, []);
+  const handleSettlementInfoPress = useCallback(() => {
+    setIsSettlementInfoOpen(true);
+  }, []);
+  const handleSettlementInfoClose = useCallback(() => {
+    setIsSettlementInfoOpen(false);
   }, []);
   /** Opens the shared Order flow as a Cash Out: a sell bounded by the
    * Position's whole-contract size. Canonical identity comes from the
@@ -418,6 +472,14 @@ export const PredictEventScreen = (): React.ReactElement => {
             ) : (
               <StandardEventHeader
                 event={event}
+                window={
+                  liveWindow
+                    ? {
+                        endsAt: liveWindow.endsAt,
+                        onInfoPress: handleSettlementInfoPress,
+                      }
+                    : undefined
+                }
                 onBack={handleBack}
                 onRulesPress={onEventRulesPress}
               />
@@ -433,6 +495,7 @@ export const PredictEventScreen = (): React.ReactElement => {
           >
             <EventLoadedHeader
               event={event}
+              liveWindow={liveWindow}
               winnerQuotes={winnerQuotes}
               historyMarket={historyMarket}
               topChartMarkets={topChartMarkets}
@@ -446,6 +509,13 @@ export const PredictEventScreen = (): React.ReactElement => {
           settlementSources={event.settlementSources}
           onClose={handleRulesClose}
         />
+        {liveWindow ? (
+          <WindowSettlementSheet
+            isVisible={isSettlementInfoOpen}
+            window={liveWindow.window}
+            onClose={handleSettlementInfoClose}
+          />
+        ) : null}
       </>
     );
   }

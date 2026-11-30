@@ -3,6 +3,7 @@ import {
   coerce,
   defaulted,
   enums,
+  is,
   literal,
   mask,
   nullable,
@@ -318,12 +319,28 @@ const binaryOutcomes = refine(
   (outcomes) => new Set(outcomes.map((outcome) => outcome.side)).size === 2,
 );
 
+/**
+ * The side that won, once the Market is determined. Presentation only, so a
+ * value other than `yes` or `no` (a venue adding a result) reads as no result
+ * rather than rejecting the Event.
+ */
+const marketResultSchema = coerce(optional(side), unknown(), (value) =>
+  value === 'yes' || value === 'no' ? value : undefined,
+);
+
+/** What the winning side pays, once determined. Presentation only. */
+const settlementValueSchema = coerce(optional(amount), unknown(), (value) =>
+  is(value, amount) ? value : undefined,
+);
+
 const marketSchema = object({
   id: entityId,
   question: string(),
   rules: optional(string()),
   outcomes: binaryOutcomes,
   status,
+  result: marketResultSchema,
+  settlementValue: settlementValueSchema,
   group: marketGroupSchema,
   layout: marketLayoutSchema,
   volume: optional(amount),

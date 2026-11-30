@@ -13,6 +13,13 @@ export interface MarketStandardCardProps {
   market: PredictMarket;
   onRulesPress: (market: PredictMarket) => void;
   onOrder?: (market: PredictMarket, outcome: PredictOutcome) => void;
+  /**
+   * Names the two sides by their Outcome labels ("Up", "Down") and titles the
+   * card with the Market question, instead of "Yes" and "No" under the yes
+   * label. For a Market whose sides have their own names, such as an Up/Down
+   * window.
+   */
+  useOutcomeLabels?: boolean;
 }
 
 type Side = PredictOutcome['side'];
@@ -35,15 +42,20 @@ const SideRow = ({
   outcome,
   color,
   onOrder,
+  useOutcomeLabels,
 }: {
   market: PredictMarket;
   title: string;
   outcome: PredictOutcome;
   color: string;
   onOrder?: MarketStandardCardProps['onOrder'];
+  useOutcomeLabels?: boolean;
 }) => {
   const { side } = outcome;
-  const label = strings(SIDE_LABEL_IDS[side]);
+  const label =
+    useOutcomeLabels && outcome.label
+      ? outcome.label
+      : strings(SIDE_LABEL_IDS[side]);
   const price = formatAskPrice(outcome.askPrice);
 
   return (
@@ -82,7 +94,12 @@ const SideRow = ({
  * Yes row and a No row, each with its quote bar and the price that orders it.
  */
 export const MarketStandardCard = React.memo(
-  ({ market, onRulesPress, onOrder }: MarketStandardCardProps) => {
+  ({
+    market,
+    onRulesPress,
+    onOrder,
+    useOutcomeLabels,
+  }: MarketStandardCardProps) => {
     const { colors } = useTheme();
     const rules = market.rules?.trim();
     const yesOutcome = findOutcome(market, 'yes');
@@ -92,7 +109,7 @@ export const MarketStandardCard = React.memo(
       return null;
     }
 
-    const title = yesOutcome.label;
+    const title = useOutcomeLabels ? market.question : yesOutcome.label;
 
     return (
       <MarketCard.Root testID={MarketStandardCardTestIds.card(market.id)}>
@@ -112,6 +129,7 @@ export const MarketStandardCard = React.memo(
             outcome={yesOutcome}
             color={colors.success.default}
             onOrder={onOrder}
+            useOutcomeLabels={useOutcomeLabels}
           />
           <SideRow
             market={market}
@@ -119,6 +137,7 @@ export const MarketStandardCard = React.memo(
             outcome={noOutcome}
             color={colors.error.default}
             onOrder={onOrder}
+            useOutcomeLabels={useOutcomeLabels}
           />
         </Box>
       </MarketCard.Root>

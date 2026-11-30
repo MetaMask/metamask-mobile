@@ -23,6 +23,7 @@ import { getHardwareTier } from '../../../../../../util/deviceCapability';
 import { strings } from '../../../../../../../locales/i18n';
 import { PREDICT_MARKET_TYPES } from '../../../constants';
 import { getEventGame } from '../../../events/game';
+import { useEventWindow } from '../../../events/window';
 import {
   MarketList,
   MarketStandardCard,
@@ -104,6 +105,7 @@ const positionCardTestIds = ({
   value: string;
   pnl: string;
   chance: string;
+  result: string;
   buy: string;
   cashOut: string;
 } => ({
@@ -111,6 +113,7 @@ const positionCardTestIds = ({
   value: EventMarketListTestIds.positionValue(marketId, side),
   pnl: EventMarketListTestIds.positionPnl(marketId, side),
   chance: EventMarketListTestIds.positionChance(marketId, side),
+  result: EventMarketListTestIds.positionResult(marketId, side),
   buy: EventMarketListTestIds.positionBuy(marketId, side),
   cashOut: EventMarketListTestIds.positionCashOut(marketId, side),
 });
@@ -497,7 +500,10 @@ const EventMarketListContent = ({
     getHardwareTier() === 'LOW' && networkTier !== null
       ? LOW_HARDWARE_LIST_WINDOW
       : DEFAULT_LIST_WINDOW;
-  const positions = useEventPositions(event);
+  // An Up/Down window keeps its resolved Positions on the screen, and names
+  // its sides Up and Down.
+  const isUpDown = useEventWindow(event) !== undefined;
+  const positions = useEventPositions(event, isUpDown);
   const isPrivacyMode = useSelector(selectPrivacyMode);
   const [selectedMarketIds, setSelectedMarketIds] = useState<
     Record<string, PredictMarket['id']>
@@ -762,6 +768,7 @@ const EventMarketListContent = ({
             market={projection.market}
             onOrder={onOrder}
             onRulesPress={onRulesPress}
+            useOutcomeLabels={isUpDown}
           />
         );
       }
@@ -798,6 +805,7 @@ const EventMarketListContent = ({
     },
     [
       game,
+      isUpDown,
       handleGroupMarketSelect,
       handlePeriodSelect,
       handleSectionToggle,
@@ -816,6 +824,7 @@ const EventMarketListContent = ({
           market={marketsById.get(row.position.marketId)}
           game={game}
           isPrivacyMode={isPrivacyMode}
+          isUpDown={isUpDown}
           onOrder={onOrder}
           onCashOut={onCashOut}
           testIds={positionCardTestIds(row.position)}
@@ -823,7 +832,15 @@ const EventMarketListContent = ({
       ) : (
         renderMarket(row)
       ),
-    [game, isPrivacyMode, marketsById, onCashOut, onOrder, renderMarket],
+    [
+      game,
+      isPrivacyMode,
+      isUpDown,
+      marketsById,
+      onCashOut,
+      onOrder,
+      renderMarket,
+    ],
   );
 
   return (

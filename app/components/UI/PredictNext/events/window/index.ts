@@ -35,3 +35,5 @@ export {
   type WindowChartGeometry,
   type WindowChartInput,
 } from './windowChart';
+export { formatWindowEnd } from './windowEndDate';
+export { useEventWindow } from './useEventWindow';

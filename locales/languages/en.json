@@ -4025,7 +4025,12 @@
       "delta_above_target": "+{{amount}} above target",
       "delta_below_target": "-{{amount}} below target",
       "delta_at_target": "At target",
-      "countdown_accessibility_label": "{{time}} left in this round"
+      "countdown_accessibility_label": "{{time}} left in this round",
+      "price_to_beat": "Price to beat",
+      "settlement_info_accessibility_label": "Learn how this market settles",
+      "settlement_title": "How this market settles",
+      "settlement_description": "This market settles on the average {{coin}} price over the last {{seconds}} seconds before it closes, as reported by the {{index}} index. It does not settle on the price at the exact moment it closes.",
+      "settlement_disclaimer": "This information may be incomplete. Kalshi sets the market rules and decides the final result."
     },
     "event": {
       "your_positions": "Your positions",
@@ -4060,7 +4065,10 @@
         "buy": "Buy {{price}}",
         "buy_price_unavailable": "Buy, price unavailable",
         "holding": "{{shares}} shares at {{price}}",
-        "holding_shares": "{{shares}} shares"
+        "holding_shares": "{{shares}} shares",
+        "won": "Won {{amount}}",
+        "lost": "Lost {{amount}}",
+        "side_won": "{{outcome}} won"
       },
       "game_quote_price": "· {{price}}",
       "game_quote_buy_accessibility_label": "{{team}}, {{price}}, buy",
