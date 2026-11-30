@@ -77,6 +77,9 @@ export abstract class BaseLoginHandler {
 
   public nonce: string;
 
+  /** True when the caller supplied `nonce`. A generated nonce must not be sent as the OIDC nonce. */
+  protected readonly hasCallerNonce: boolean;
+
   protected readonly CODE_CHALLENGE_METHOD = 'S256';
 
   protected readonly AUTH_SERVER_TOKEN_PATH = '/api/v1/oauth/token';
@@ -93,22 +96,8 @@ export abstract class BaseLoginHandler {
 
   constructor(options: BaseHandlerOptions) {
     this.options = options;
+    this.hasCallerNonce = options.nonce !== undefined;
     this.nonce = options.nonce ?? this.generateNonce();
-  }
-
-  /**
-   * Get the provider-issued ID token (Google or Apple) bound to this handler's nonce.
-   *
-   * Unlike login(), this does not exchange the token with the auth server and
-   * does not touch any seedless or OAuth state. Handlers that support it override this.
-   *
-   * @returns The provider ID token.
-   */
-  async getProviderIdToken(): Promise<string> {
-    throw new OAuthError(
-      `${this.authConnection}: provider ID token is not supported on this platform`,
-      OAuthErrorType.UnsupportedPlatform,
-    );
   }
 
   /**

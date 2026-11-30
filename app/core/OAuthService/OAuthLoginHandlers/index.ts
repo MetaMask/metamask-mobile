@@ -31,8 +31,8 @@ export interface CreateLoginHandlerOptions {
    */
   telegramLoginEnabled?: boolean;
   /**
-   * Nonce bound into the provider login (Google and Apple only), to obtain a
-   * provider ID token for a caller-chosen nonce.
+   * OIDC nonce for one social login. Honoured by Google, Apple, and Telegram.
+   * The same login's auth-server response carries `provider_id_token`.
    */
   nonce?: string;
 }
@@ -107,6 +107,7 @@ export function createLoginHandler(
             authServerUrl: w3aAuthServerUrl,
             profileSyncEnv,
             web3AuthNetwork,
+            nonce: options?.nonce,
           });
         default:
           throw new OAuthError(
@@ -140,6 +141,7 @@ export function createLoginHandler(
             appRedirectUri: GoogleRedirectUri,
             authServerUrl: w3aAuthServerUrl,
             web3AuthNetwork,
+            nonce: options?.nonce,
           });
         case AuthConnection.Telegram:
           return new TelegramLoginHandler({
@@ -148,6 +150,7 @@ export function createLoginHandler(
             authServerUrl: w3aAuthServerUrl,
             profileSyncEnv,
             web3AuthNetwork,
+            nonce: options?.nonce,
           });
         default:
           throw new OAuthError(

@@ -226,12 +226,37 @@ describe('TelegramLoginHandler', () => {
       expect(parsedAuthorizationUrl.searchParams.get('state')).toBe(
         'fixed-telegram-nonce',
       );
+      expect(parsedAuthorizationUrl.searchParams.get('nonce')).toBeNull();
       expect(parsedAuthorizationUrl.searchParams.get('app_redirect_uri')).toBe(
         'metamask://oauth-tg',
       );
       expect(
         parsedAuthorizationUrl.searchParams.get('code_challenge'),
       ).toBeTruthy();
+    });
+
+    it('sends a caller nonce separately from the CSRF state', async () => {
+      (openAuthSessionAsync as jest.Mock).mockResolvedValue({
+        type: 'success',
+        url: 'metamask://oauth-tg?ok=1',
+      });
+      const nonceHandler = new TelegramLoginHandler({
+        ...baseOptions,
+        appRedirectUri: 'metamask://oauth-tg',
+        nonce: 'bound-nonce',
+      });
+
+      await nonceHandler.login();
+
+      const [authorizationUrl] = (openAuthSessionAsync as jest.Mock).mock
+        .calls[0];
+      const parsedAuthorizationUrl = new URL(authorizationUrl);
+      expect(parsedAuthorizationUrl.searchParams.get('nonce')).toBe(
+        'bound-nonce',
+      );
+      expect(parsedAuthorizationUrl.searchParams.get('state')).toBe(
+        'fixed-telegram-nonce',
+      );
     });
   });
 
@@ -371,6 +396,7 @@ describe('TelegramLoginHandler', () => {
       );
 
       expect(out.account_name).toBe('Telegram myhandle');
+      expect(out.provider_id_token).toBeUndefined();
       expect(fetchSpy.mock.calls[0][0]).toBe(
         'https://authentication.dev-api.cx.metamask.io/api/v2/telegram/login/verify',
       );
@@ -398,6 +424,40 @@ describe('TelegramLoginHandler', () => {
         'api/v1/oauth/mint',
         baseOptions.authServerUrl,
       );
+    });
+
+    it('copies the Telegram verify id_token onto provider_id_token', async () => {
+      const verifyJwt = makeJwt({ idp_sub: 'myhandle' });
+      jest.spyOn(global, 'fetch').mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            token: verifyJwt,
+            id_token: 'telegram-oidc-token',
+            expires_in: 3600,
+            profile: {},
+          }),
+          { status: 200 },
+        ),
+      );
+      jest.spyOn(global, 'fetch').mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            access_token: 'hydra-access',
+            expires_in: 3600,
+            scope: 'openid',
+            token_type: 'Bearer',
+          }),
+          { status: 200 },
+        ),
+      );
+      getAuthTokensSpy.mockResolvedValueOnce(createMockAuthResponse());
+
+      const out = await handler.getAuthTokens(
+        codeVerifierOnly,
+        baseOptions.authServerUrl,
+      );
+
+      expect(out.provider_id_token).toBe('telegram-oidc-token');
     });
 
     it('retries verify once when the first verify request fails at the network layer', async () => {

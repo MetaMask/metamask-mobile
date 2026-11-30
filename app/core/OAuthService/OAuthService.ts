@@ -38,6 +38,7 @@ import {
 } from './error';
 import { BaseLoginHandler } from './OAuthLoginHandlers/baseHandler';
 import { createLoginHandler } from './OAuthLoginHandlers';
+import { providerNonceMatches } from './providerNonce';
 import { Platform } from 'react-native';
 import { signOut as acmSignOut } from '@metamask/react-native-acm';
 import {
@@ -600,11 +601,12 @@ export class OAuthService {
   };
 
   /**
-   * Signs in with the wallet's social provider again to get a provider ID
-   * token whose `nonce` claim is `nonce`. The token is not exchanged with the
-   * auth server, and no OAuth or seedless state changes.
+   * One social login bound to `nonce`. Exchanges that same login with the auth
+   * server and returns the provider ID token (`provider_id_token`, or the
+   * native identity token when the provider returns one). Does not authenticate
+   * seedless and does not change OAuth state.
    *
-   * @param nonce - The nonce the ID token must carry.
+   * @param nonce - The nonce the provider ID token must carry.
    * @returns The provider ID token. Never log it.
    */
   getSocialIdTokenForNonce = async (nonce: string): Promise<string> => {
@@ -613,22 +615,72 @@ export class OAuthService {
       Engine.context.SeedlessOnboardingController.state;
     if (
       authConnection !== AuthConnection.Google &&
-      authConnection !== AuthConnection.Apple
+      authConnection !== AuthConnection.Apple &&
+      authConnection !== AuthConnection.Telegram
     ) {
       throw new OAuthError(
-        'Social sign-in for recovery supports Google and Apple only',
+        'Social sign-in for recovery supports Google, Apple, and Telegram only',
         OAuthErrorType.InvalidProvider,
       );
     }
 
+    // Credential Manager's legacy fallback drops the OIDC nonce.
+    const useBrowserFallback =
+      Platform.OS === 'android' && authConnection === AuthConnection.Google;
     const loginHandler = createLoginHandler(
       Platform.OS,
       authConnection,
-      false,
-      { nonce },
+      useBrowserFallback,
+      {
+        nonce,
+        ...(authConnection === AuthConnection.Telegram
+          ? { telegramLoginEnabled: true }
+          : {}),
+      },
     );
-    const idToken = await loginHandler.getProviderIdToken();
+    const result = await loginHandler.login();
+    if (!result) {
+      throw new OAuthError(
+        `${authConnection} login was cancelled`,
+        OAuthErrorType.UserCancelled,
+      );
+    }
 
+    let providerIdToken: string | undefined;
+    if ('idToken' in result && result.idToken) {
+      providerIdToken = result.idToken;
+    } else {
+      const authResponse = await loginHandler.getAuthTokens(
+        {
+          ...result,
+          web3AuthNetwork: currentWeb3AuthNetwork as Web3AuthNetwork,
+        },
+        AuthServerUrl,
+      );
+      providerIdToken = authResponse.provider_id_token;
+    }
+    if (!providerIdToken) {
+      throw new OAuthError(
+        `Auth server did not return the ${authConnection} ID token`,
+        OAuthErrorType.LoginError,
+      );
+    }
+
+    this.#assertProviderNonce(
+      loginHandler,
+      providerIdToken,
+      nonce,
+      authConnection,
+    );
+    return providerIdToken;
+  };
+
+  #assertProviderNonce(
+    loginHandler: BaseLoginHandler,
+    idToken: string,
+    nonce: string,
+    authConnection: AuthConnection,
+  ): void {
     let payload: unknown;
     try {
       payload = JSON.parse(loginHandler.decodeIdToken(idToken));
@@ -640,18 +692,17 @@ export class OAuthService {
         OAuthErrorType.InvalidOauthStateError,
       );
     }
-    if (
-      typeof payload !== 'object' ||
-      payload === null ||
-      (payload as { nonce?: unknown }).nonce !== nonce
-    ) {
+    const claimNonce =
+      typeof payload === 'object' && payload !== null
+        ? (payload as { nonce?: unknown }).nonce
+        : undefined;
+    if (!providerNonceMatches(claimNonce, nonce, authConnection)) {
       throw new OAuthError(
         'Provider ID token nonce does not match the requested nonce',
         OAuthErrorType.InvalidOauthStateError,
       );
     }
-    return idToken;
-  };
+  }
 
   private async getValidAccessToken(): Promise<string> {
     await whenEngineReady();

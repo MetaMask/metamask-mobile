@@ -1524,60 +1524,134 @@ describe('getMarketingOptInStatus', () => {
 
 describe('getSocialIdTokenForNonce', () => {
   const requestedNonce = 'recovery-nonce';
+  const originalPlatform = Platform.OS;
+
+  const codeLogin = {
+    authConnection: AuthConnection.Google,
+    code: 'auth-code',
+    clientId: 'client',
+    redirectUri: 'app://redirect',
+    codeVerifier: 'verifier',
+  };
 
   beforeEach(() => {
     jest.clearAllMocks();
+    Platform.OS = originalPlatform;
     Engine.context.SeedlessOnboardingController.state.authConnection =
       AuthConnection.Google;
     mockModuleCreateLoginHandler.mockReset();
   });
 
-  it('returns the provider ID token when the nonce matches', async () => {
-    const idToken = 'provider-id-token';
+  afterAll(() => {
+    Platform.OS = originalPlatform;
+  });
+
+  function mockHandler(overrides?: {
+    login?: jest.Mock;
+    getAuthTokens?: jest.Mock;
+    decodeIdToken?: jest.Mock;
+  }) {
+    const login = overrides?.login ?? jest.fn().mockResolvedValue(codeLogin);
+    const getAuthTokens =
+      overrides?.getAuthTokens ??
+      jest.fn().mockResolvedValue({
+        provider_id_token: 'provider-id-token',
+        id_token: 'auth-server-token',
+      });
+    const decodeIdToken =
+      overrides?.decodeIdToken ??
+      jest.fn().mockReturnValue(JSON.stringify({ nonce: requestedNonce }));
     mockModuleCreateLoginHandler.mockReturnValue({
-      getProviderIdToken: jest.fn().mockResolvedValue(idToken),
-      decodeIdToken: jest
-        .fn()
-        .mockReturnValue(
-          JSON.stringify({ nonce: requestedNonce, sub: 'user' }),
-        ),
+      login,
+      getAuthTokens,
+      decodeIdToken,
     });
+    return { login, getAuthTokens, decodeIdToken };
+  }
+
+  it('returns provider_id_token from the same login exchange', async () => {
+    const { getAuthTokens } = mockHandler();
 
     await expect(
       OAuthLoginService.getSocialIdTokenForNonce(requestedNonce),
-    ).resolves.toBe(idToken);
+    ).resolves.toBe('provider-id-token');
     expect(mockModuleCreateLoginHandler).toHaveBeenCalledWith(
       Platform.OS,
       AuthConnection.Google,
       false,
       { nonce: requestedNonce },
     );
+    expect(getAuthTokens).toHaveBeenCalledWith(
+      expect.objectContaining({
+        code: 'auth-code',
+        web3AuthNetwork: 'sapphire_mainnet',
+      }),
+      'https://auth.example.com',
+    );
   });
 
-  it('supports Apple as the social provider', async () => {
+  it('uses the native identity token and skips the auth-server exchange', async () => {
     Engine.context.SeedlessOnboardingController.state.authConnection =
       AuthConnection.Apple;
-    mockModuleCreateLoginHandler.mockReturnValue({
-      getProviderIdToken: jest.fn().mockResolvedValue('apple-token'),
-      decodeIdToken: jest
-        .fn()
-        .mockReturnValue(JSON.stringify({ nonce: requestedNonce })),
+    const { getAuthTokens } = mockHandler({
+      login: jest.fn().mockResolvedValue({
+        authConnection: AuthConnection.Apple,
+        idToken: 'apple-identity-token',
+        clientId: 'apple-client',
+      }),
     });
 
     await expect(
       OAuthLoginService.getSocialIdTokenForNonce(requestedNonce),
-    ).resolves.toBe('apple-token');
+    ).resolves.toBe('apple-identity-token');
+    expect(getAuthTokens).not.toHaveBeenCalled();
+  });
+
+  it('accepts an auth-server nonce of <server>.<client>', async () => {
+    mockHandler({
+      decodeIdToken: jest
+        .fn()
+        .mockReturnValue(JSON.stringify({ nonce: `server.${requestedNonce}` })),
+    });
+
+    await expect(
+      OAuthLoginService.getSocialIdTokenForNonce(requestedNonce),
+    ).resolves.toBe('provider-id-token');
+  });
+
+  it('forces the browser handler for nonce-bound Android Google', async () => {
+    Platform.OS = 'android';
+    mockHandler();
+
+    await OAuthLoginService.getSocialIdTokenForNonce(requestedNonce);
+
     expect(mockModuleCreateLoginHandler).toHaveBeenCalledWith(
-      Platform.OS,
-      AuthConnection.Apple,
-      false,
+      'android',
+      AuthConnection.Google,
+      true,
       { nonce: requestedNonce },
     );
   });
 
-  it('rejects Telegram and other providers', async () => {
+  it('allows Telegram and enables the handler for an existing Telegram user', async () => {
     Engine.context.SeedlessOnboardingController.state.authConnection =
       AuthConnection.Telegram;
+    mockHandler();
+
+    await expect(
+      OAuthLoginService.getSocialIdTokenForNonce(requestedNonce),
+    ).resolves.toBe('provider-id-token');
+    expect(mockModuleCreateLoginHandler).toHaveBeenCalledWith(
+      Platform.OS,
+      AuthConnection.Telegram,
+      false,
+      { nonce: requestedNonce, telegramLoginEnabled: true },
+    );
+  });
+
+  it('rejects providers other than Google, Apple, and Telegram', async () => {
+    Engine.context.SeedlessOnboardingController.state.authConnection =
+      'unknown' as AuthConnection;
 
     await expectOAuthError(
       OAuthLoginService.getSocialIdTokenForNonce(requestedNonce),
@@ -1586,9 +1660,28 @@ describe('getSocialIdTokenForNonce', () => {
     expect(mockModuleCreateLoginHandler).not.toHaveBeenCalled();
   });
 
+  it('rejects a cancelled login', async () => {
+    mockHandler({ login: jest.fn().mockResolvedValue(undefined) });
+
+    await expectOAuthError(
+      OAuthLoginService.getSocialIdTokenForNonce(requestedNonce),
+      OAuthErrorType.UserCancelled,
+    );
+  });
+
+  it('rejects a code login that returns no provider ID token', async () => {
+    mockHandler({
+      getAuthTokens: jest.fn().mockResolvedValue({ id_token: 'only-server' }),
+    });
+
+    await expectOAuthError(
+      OAuthLoginService.getSocialIdTokenForNonce(requestedNonce),
+      OAuthErrorType.LoginError,
+    );
+  });
+
   it('rejects when the decoded nonce does not match', async () => {
-    mockModuleCreateLoginHandler.mockReturnValue({
-      getProviderIdToken: jest.fn().mockResolvedValue('token'),
+    mockHandler({
       decodeIdToken: jest
         .fn()
         .mockReturnValue(JSON.stringify({ nonce: 'other-nonce' })),
@@ -1601,8 +1694,7 @@ describe('getSocialIdTokenForNonce', () => {
   });
 
   it('rejects when the decoded payload is not an object', async () => {
-    mockModuleCreateLoginHandler.mockReturnValue({
-      getProviderIdToken: jest.fn().mockResolvedValue('token'),
+    mockHandler({
       decodeIdToken: jest.fn().mockReturnValue(JSON.stringify(null)),
     });
 
@@ -1613,8 +1705,7 @@ describe('getSocialIdTokenForNonce', () => {
   });
 
   it('wraps malformed ID token payloads in OAuthError', async () => {
-    mockModuleCreateLoginHandler.mockReturnValue({
-      getProviderIdToken: jest.fn().mockResolvedValue('token'),
+    mockHandler({
       decodeIdToken: jest.fn().mockReturnValue('{not-json'),
     });
 

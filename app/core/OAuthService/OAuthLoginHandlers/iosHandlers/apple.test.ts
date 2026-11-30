@@ -31,13 +31,13 @@ describe('IosAppleLoginHandler', () => {
     });
   });
 
-  describe('getProviderIdToken', () => {
-    it('returns the Apple identity token bound to the handler nonce', async () => {
+  describe('login', () => {
+    it('returns the Apple identity token and sends a caller nonce', async () => {
       mockSignInAsync.mockResolvedValue({
         identityToken: 'apple-id-token',
       } as never);
 
-      const idToken = await handler.getProviderIdToken();
+      const result = await handler.login();
 
       expect(mockSignInAsync).toHaveBeenCalledWith({
         requestedScopes: [
@@ -46,13 +46,37 @@ describe('IosAppleLoginHandler', () => {
         ],
         nonce: 'recovery-nonce',
       });
-      expect(idToken).toBe('apple-id-token');
+      expect(result).toEqual({
+        authConnection: 'apple',
+        idToken: 'apple-id-token',
+        clientId: 'com.metamask.ios',
+      });
+    });
+
+    it('omits nonce when the caller did not supply one', async () => {
+      const plainHandler = new IosAppleLoginHandler({
+        clientId: 'com.metamask.ios',
+        authServerUrl: 'https://auth.example.com',
+        web3AuthNetwork: Web3AuthNetwork.Mainnet,
+      });
+      mockSignInAsync.mockResolvedValue({
+        identityToken: 'apple-id-token',
+      } as never);
+
+      await plainHandler.login();
+
+      expect(mockSignInAsync).toHaveBeenCalledWith({
+        requestedScopes: [
+          AppleAuthenticationScope.FULL_NAME,
+          AppleAuthenticationScope.EMAIL,
+        ],
+      });
     });
 
     it('throws AppleLoginError when identityToken is missing', async () => {
       mockSignInAsync.mockResolvedValue({ identityToken: null } as never);
 
-      await expect(handler.getProviderIdToken()).rejects.toMatchObject({
+      await expect(handler.login()).rejects.toMatchObject({
         code: OAuthErrorType.AppleLoginError,
       });
     });
@@ -63,7 +87,7 @@ describe('IosAppleLoginHandler', () => {
       });
       mockSignInAsync.mockRejectedValue(cancelError);
 
-      await expect(handler.getProviderIdToken()).rejects.toMatchObject({
+      await expect(handler.login()).rejects.toMatchObject({
         code: OAuthErrorType.UserCancelled,
       });
     });
@@ -71,7 +95,7 @@ describe('IosAppleLoginHandler', () => {
     it('wraps unexpected Apple sign-in errors in AppleLoginError', async () => {
       mockSignInAsync.mockRejectedValue(new Error('Keychain failure'));
 
-      await expect(handler.getProviderIdToken()).rejects.toMatchObject({
+      await expect(handler.login()).rejects.toMatchObject({
         code: OAuthErrorType.AppleLoginError,
       });
     });

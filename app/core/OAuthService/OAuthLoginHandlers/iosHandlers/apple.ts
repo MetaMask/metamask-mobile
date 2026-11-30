@@ -55,31 +55,11 @@ export class IosAppleLoginHandler extends BaseLoginHandler {
   }
 
   /**
-   * Returns the Apple identity token whose nonce claim is this handler's nonce.
-   * Uses its own sign-in call so the normal login() request is unchanged.
-   *
-   * @returns The Apple identity token.
-   */
-  async getProviderIdToken(): Promise<string> {
-    try {
-      const credential = await signInAsync({
-        requestedScopes: this.#scope,
-        nonce: this.nonce,
-      });
-      if (!credential.identityToken) {
-        throw new OAuthError(
-          'handleIosAppleLogin: Missing identity token',
-          OAuthErrorType.AppleLoginError,
-        );
-      }
-      return credential.identityToken;
-    } catch (error) {
-      this.#throwSignInError(error);
-    }
-  }
-
-  /**
    * This method is used to login with apple via expo-apple-authentication.
+   *
+   * The caller nonce is sent only to Apple. It is not added to the auth-server
+   * `/id_token` body: that check is an exact match, and the native Apple token
+   * carries the SHA-256 of the nonce.
    *
    * @returns LoginHandlerIdTokenResult
    */
@@ -87,6 +67,7 @@ export class IosAppleLoginHandler extends BaseLoginHandler {
     try {
       const credential = await signInAsync({
         requestedScopes: this.#scope,
+        ...(this.hasCallerNonce ? { nonce: this.nonce } : {}),
       });
 
       if (credential.identityToken) {

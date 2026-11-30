@@ -81,6 +81,38 @@ describe('AndroidGoogleFallbackLoginHandler', () => {
       });
     });
 
+    it('sends a caller nonce as the OIDC nonce', async () => {
+      const nonceHandler = new AndroidGoogleFallbackLoginHandler({
+        clientId: 'test-client-id',
+        redirectUri: 'test://redirect',
+        authServerUrl: 'https://test-auth-server.com',
+        web3AuthNetwork: Web3AuthNetwork.Mainnet,
+        nonce: '0xbound',
+      });
+      mockPromptAsync.mockResolvedValue({
+        type: 'success',
+        params: { code: 'test-auth-code' },
+      });
+
+      await nonceHandler.login();
+
+      expect(AuthRequest).toHaveBeenCalledWith(
+        expect.objectContaining({ extraParams: { nonce: '0xbound' } }),
+      );
+    });
+
+    it('omits the nonce parameter when no caller nonce is set', async () => {
+      mockPromptAsync.mockResolvedValue({
+        type: 'success',
+        params: { code: 'test-auth-code' },
+      });
+
+      await handler.login();
+
+      const request = (AuthRequest as jest.Mock).mock.calls[0][0];
+      expect(request.extraParams).toBeUndefined();
+    });
+
     it('throws GoogleLoginError for unknown result types', async () => {
       mockPromptAsync.mockResolvedValue({
         type: 'error',

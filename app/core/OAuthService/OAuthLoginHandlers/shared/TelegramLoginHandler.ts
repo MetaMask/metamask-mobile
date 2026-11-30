@@ -105,6 +105,11 @@ interface TelegramVerifyResponse {
     profile_id: string;
   };
   token: string;
+  /**
+   * Raw Telegram OIDC ID token. Mint does not return this, so it is copied to
+   * `provider_id_token`.
+   */
+  id_token?: string;
 }
 
 interface TelegramVerifyTokenPayload {
@@ -178,9 +183,15 @@ export class TelegramLoginHandler extends BaseLoginHandler {
       `${this.#getAuthenticationServerUrl()}${TELEGRAM_AUTH_SERVER_INITIATE_PATH}`,
     );
 
-    initiateUrl.searchParams.set('state', this.nonce);
+    // CSRF state stays random. A caller nonce is derivable, so it is sent only
+    // as the OIDC nonce and is never reused as state.
+    const csrfState = this.hasCallerNonce ? this.generateNonce() : this.nonce;
+    initiateUrl.searchParams.set('state', csrfState);
     initiateUrl.searchParams.set('app_redirect_uri', this.redirectUri);
     initiateUrl.searchParams.set('code_challenge', challenge);
+    if (this.hasCallerNonce) {
+      initiateUrl.searchParams.set('nonce', this.nonce);
+    }
 
     await this.loginWithAuthSession(initiateUrl.toString());
 
@@ -393,6 +404,9 @@ export class TelegramLoginHandler extends BaseLoginHandler {
     mintResponse.account_name = verifyTokenPayload.idp_sub
       ? `Telegram ${verifyTokenPayload.idp_sub}`
       : 'Telegram account';
+    if (verifyData.id_token?.trim()) {
+      mintResponse.provider_id_token = verifyData.id_token;
+    }
 
     return mintResponse;
   }
