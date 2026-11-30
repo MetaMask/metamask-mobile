@@ -741,59 +741,89 @@ export function trace<T>(
   ) as T;
 }
 
+interface EffectiveEndTime {
+  endTime: number;
+  timedOut: boolean;
+}
+
+/**
+ * Mark a span as timed out so `excludeEvents` drops it instead of recording a
+ * capped maximum-lifetime duration as a real metric.
+ *
+ * @param span - The Sentry span to flag, if available.
+ */
+function markSpanTimedOut(span?: Span): void {
+  span?.setStatus?.({
+    code: SPAN_STATUS_ERROR,
+    message: 'deadline_exceeded',
+  });
+  span?.setAttribute?.('trace.timed_out', true);
+}
+
 /**
  * Compute the effective end timestamp for a pending trace, capped at the
- * trace's maximum lifetime (startTime + TRACES_CLEANUP_INTERVAL).
+ * trace's maximum lifetime (startTime + maxLifetimeMs), and whether the trace
+ * reached or exceeded that maximum lifetime.
  *
  * JavaScript timers can execute hours late when the app is backgrounded, and
  * endTrace can likewise be invoked long after the app returns to the
  * foreground. Capping the end timestamp guarantees a manual trace governed by
- * the cleanup interval is never recorded with a duration exceeding it.
+ * the cleanup interval is never recorded with a duration exceeding it, and
+ * flagging timed-out spans ensures capped traces are dropped consistently with
+ * timer-based cleanups.
  *
  * @param pendingTrace - The pending trace being finished.
  * @param requestedEndTime - The requested end timestamp, if any.
- * @returns The capped end timestamp to record on the span.
+ * @returns The capped end timestamp and whether the maximum lifetime was reached.
  */
 function getEffectiveEndTime(
   pendingTrace: PendingTrace,
   requestedEndTime?: number,
-): number {
+): EffectiveEndTime {
   const maximumEndTime = pendingTrace.startTime + pendingTrace.maxLifetimeMs;
   const endTime = requestedEndTime ?? getPerformanceTimestamp();
 
   // Guard against non-finite timestamps (e.g. environments without a
   // performance implementation) so NaN never propagates into span.end().
   if (!Number.isFinite(maximumEndTime)) {
-    return endTime;
+    return { endTime, timedOut: false };
   }
   if (!Number.isFinite(endTime)) {
-    return maximumEndTime;
+    return { endTime: maximumEndTime, timedOut: false };
   }
 
-  return Math.min(endTime, maximumEndTime);
+  if (endTime >= maximumEndTime) {
+    return { endTime: maximumEndTime, timedOut: true };
+  }
+
+  return { endTime, timedOut: false };
 }
 
 /**
  * Finish a pending trace and remove it from the pending map.
- * The recorded end timestamp is capped at the trace's maximum lifetime.
+ * The recorded end timestamp is capped at the trace's maximum lifetime; spans
+ * that reach or exceed that limit are marked timed out before ending so they
+ * are dropped consistently with timer-based cleanup.
  *
  * @param key - The trace key in the pending map.
  * @param pendingTrace - The pending trace to finish.
- * @param requestedEndTime - The requested end timestamp, if any.
+ * @param effectiveEnd - Pre-resolved effective end time, if already computed.
  * @returns The effective (capped) end timestamp that was recorded.
  */
 function finishPendingTrace(
   key: string,
   pendingTrace: PendingTrace,
-  requestedEndTime?: number,
+  effectiveEnd: EffectiveEndTime = getEffectiveEndTime(pendingTrace),
 ): number {
-  const effectiveEndTime = getEffectiveEndTime(pendingTrace, requestedEndTime);
+  if (effectiveEnd.timedOut) {
+    markSpanTimedOut(pendingTrace.span);
+  }
 
-  pendingTrace.end(effectiveEndTime);
+  pendingTrace.end(effectiveEnd.endTime);
   clearTimeout(pendingTrace.timeoutId);
   tracesByKey.delete(key);
 
-  return effectiveEndTime;
+  return effectiveEnd.endTime;
 }
 
 /**
@@ -1033,18 +1063,16 @@ function endSentryTrace(request: EndTraceRequest): void {
     });
   }
 
-  let endTimeRequest = timestamp;
+  const effectiveEnd = getEffectiveEndTime(pendingTrace, timestamp);
 
   if (name === TraceName.OnboardingJourneyOverall) {
-    // Resolved here because the machine-time total needs the journey's end before
-    // the span is finished. Capping is idempotent, so handing the resolved value
-    // to finishPendingTrace records the same timestamp without re-reading the clock.
-    endTimeRequest = getEffectiveEndTime(pendingTrace, timestamp);
-    addOpenOnboardingMachineTime(request, endTimeRequest);
+    // Resolved before finishing because the machine-time total needs the
+    // journey's capped end time before the span is closed.
+    addOpenOnboardingMachineTime(request, effectiveEnd.endTime);
     finalizeOnboardingMachineTime(pendingTrace.span);
   }
 
-  const endTime = finishPendingTrace(key, pendingTrace, endTimeRequest);
+  const endTime = finishPendingTrace(key, pendingTrace, effectiveEnd);
 
   const { request: pendingRequest, startTime } = pendingTrace;
   const duration = endTime - startTime;
@@ -1387,13 +1415,7 @@ function startTrace(request: TraceRequest): TraceContext {
       }
 
       log('Trace cleanup due to timeout', name, id);
-      if (span) {
-        span.setStatus({
-          code: SPAN_STATUS_ERROR,
-          message: 'deadline_exceeded',
-        });
-        span.setAttribute('trace.timed_out', true);
-      }
+      markSpanTimedOut(span);
       // The timer only fires at or after the maximum lifetime (possibly hours
       // late when the app was backgrounded), so record the capped timestamp
       // rather than the current time.
