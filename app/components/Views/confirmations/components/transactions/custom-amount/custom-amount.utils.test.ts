@@ -109,5 +109,29 @@ describe('parseAmountWithAssistiveDecimals', () => {
         assistiveText: '',
       });
     });
+
+    it('rounds Max display to nearest cent to match the available balance', () => {
+      expect(parseAmountWithAssistiveDecimals('0.999998', false, true)).toEqual(
+        {
+          typedText: '1.00',
+          assistiveText: '',
+        },
+      );
+      expect(parseAmountWithAssistiveDecimals('10.379', false, true)).toEqual({
+        typedText: '10.38',
+        assistiveText: '',
+      });
+      expect(parseAmountWithAssistiveDecimals('10.374', false, true)).toEqual({
+        typedText: '10.37',
+        assistiveText: '',
+      });
+    });
+
+    it('still truncates while actively editing even when isMax is true', () => {
+      expect(parseAmountWithAssistiveDecimals('0.999998', true, true)).toEqual({
+        typedText: '0.99',
+        assistiveText: '',
+      });
+    });
   });
 });

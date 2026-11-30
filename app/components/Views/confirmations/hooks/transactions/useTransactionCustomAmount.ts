@@ -4,6 +4,7 @@ import {
   selectRelayAtomicMaxEnabled,
   selectRelayFixedSpread,
 } from '../../../../../selectors/featureFlagController/confirmations';
+import { selectPaymentOverrideByTransactionId } from '../../../../../selectors/transactionPayController';
 import { RootState } from '../../../../../reducers';
 import { isSubsidizedRoute } from '../../utils/relayFixedSpread';
 import { useTokenFiatRate } from '../tokens/useTokenFiatRates';
@@ -157,10 +158,17 @@ export function useTransactionCustomAmount({
   // other surface uses.
   const skipFiatRateConversion =
     isMoneyAccountDeposit || isMoneyAccountWithdraw;
+  const paymentOverride = useSelector((state: RootState) =>
+    selectPaymentOverrideByTransactionId(state, transactionId),
+  );
   const { balanceUsd } = useTransactionPayBalance({ currency });
   const { payToken } = useTransactionPayToken();
   const payTokenKey = payToken?.assetId.toLowerCase() ?? '';
   const payTokenAsset = decodePaymentTokenAssetId(payToken);
+  const fundingSourceKey = payTokenKey
+    ? `${payTokenKey}:${paymentOverride ?? ''}`
+    : '';
+  const previousFundingSourceKeyRef = useRef(fundingSourceKey);
 
   const clearPrefetchForTokenChange = useCallback(
     (keptAcrossReplacement: boolean): void => {
@@ -357,6 +365,35 @@ export function useTransactionCustomAmount({
       },
     );
   }, [shouldHintAtomicMax, isMaxAmount, isMoneyAccountDeposit, transactionId]);
+
+  useEffect(() => {
+    if (!fundingSourceKey) {
+      return;
+    }
+
+    const previousKey = previousFundingSourceKeyRef.current;
+    previousFundingSourceKeyRef.current = fundingSourceKey;
+
+    // Clear stale Max when switching funding sources on a deposit so we never
+    // carry Max onto a native token or a lower-balance same-token route.
+    if (
+      previousKey &&
+      previousKey !== fundingSourceKey &&
+      !keepAmountAfterReplacementRef.current &&
+      !isPostQuote &&
+      !isMoneyAccountDeposit &&
+      isMaxAmount
+    ) {
+      setIsMax(false);
+    }
+  }, [
+    fundingSourceKey,
+    isMaxAmount,
+    isMoneyAccountDeposit,
+    isPostQuote,
+    keepAmountAfterReplacementRef,
+    setIsMax,
+  ]);
 
   const updatePendingAmount = useCallback(
     (value: string) => {

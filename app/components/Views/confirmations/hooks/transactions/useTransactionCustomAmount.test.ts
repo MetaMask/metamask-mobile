@@ -3949,4 +3949,132 @@ describe('useTransactionCustomAmount', () => {
       expect(result.current.amountFiat).toBe('600');
     });
   });
+
+  describe('clearing stale Max when switching funding sources', () => {
+    it('clears isMaxAmount when switching pay token after Max on a predictDeposit', async () => {
+      useTransactionPayIsMaxAmountMock.mockReturnValue(true);
+      const initialPayToken =
+        useTransactionPayTokenMock.getMockImplementation()?.();
+
+      const { rerender } = runHook({
+        transactionMeta: {
+          type: TransactionType.predictDeposit,
+          chainId: '0x89',
+        },
+      });
+
+      setTransactionConfigMock.mockClear();
+
+      useTransactionPayTokenMock.mockReturnValue({
+        ...initialPayToken,
+        payToken: {
+          ...initialPayToken?.payToken,
+          assetId: evmAssetId(
+            '0x0000000000000000000000000000000000000000',
+            '0x89',
+          ),
+        },
+      } as ReturnType<typeof useTransactionPayToken>);
+
+      await act(async () => {
+        rerender({});
+      });
+
+      expect(setTransactionConfigMock).toHaveBeenCalledTimes(1);
+      const config: Record<string, unknown> = { isMaxAmount: true };
+      setTransactionConfigMock.mock.calls[0][1](config);
+      expect(config.isMaxAmount).toBe(false);
+    });
+
+    it('clears isMaxAmount when paymentOverride changes after Max on a predictDeposit', async () => {
+      useTransactionPayIsMaxAmountMock.mockReturnValue(true);
+
+      const { store } = runHook({
+        transactionMeta: {
+          type: TransactionType.predictDeposit,
+          chainId: '0x89',
+        },
+        stateOverrides: {
+          engine: {
+            backgroundState: {
+              TransactionPayController: {
+                transactionData: {
+                  [transactionIdMock]: {
+                    paymentOverride: PaymentOverride.MoneyAccount,
+                  },
+                },
+              },
+            },
+          },
+        },
+      });
+
+      setTransactionConfigMock.mockClear();
+
+      const currentState = store.getState();
+      const nextState = {
+        ...currentState,
+        engine: {
+          ...currentState.engine,
+          backgroundState: {
+            ...currentState.engine.backgroundState,
+            TransactionPayController: {
+              ...currentState.engine.backgroundState.TransactionPayController,
+              transactionData: {
+                [transactionIdMock]: {
+                  ...currentState.engine.backgroundState
+                    .TransactionPayController.transactionData[
+                    transactionIdMock
+                  ],
+                  paymentOverride: undefined,
+                },
+              },
+            },
+          },
+        },
+      };
+
+      await act(async () => {
+        store.replaceReducer(() => nextState);
+      });
+
+      expect(setTransactionConfigMock).toHaveBeenCalledTimes(1);
+      const config: Record<string, unknown> = { isMaxAmount: true };
+      setTransactionConfigMock.mock.calls[0][1](config);
+      expect(config.isMaxAmount).toBe(false);
+    });
+
+    it('keeps isMaxAmount when switching receive token on a withdraw', async () => {
+      useTransactionPayIsMaxAmountMock.mockReturnValue(true);
+      useTransactionPayIsPostQuoteMock.mockReturnValue(true);
+      const initialPayToken =
+        useTransactionPayTokenMock.getMockImplementation()?.();
+
+      const { rerender } = runHook({
+        transactionMeta: {
+          type: TransactionType.predictWithdraw,
+          chainId: '0x89',
+        },
+      });
+
+      setTransactionConfigMock.mockClear();
+
+      useTransactionPayTokenMock.mockReturnValue({
+        ...initialPayToken,
+        payToken: {
+          ...initialPayToken?.payToken,
+          assetId: evmAssetId(
+            '0x9999999999999999999999999999999999999999',
+            '0x1',
+          ),
+        },
+      } as ReturnType<typeof useTransactionPayToken>);
+
+      await act(async () => {
+        rerender({});
+      });
+
+      expect(setTransactionConfigMock).not.toHaveBeenCalled();
+    });
+  });
 });

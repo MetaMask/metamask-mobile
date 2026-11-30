@@ -60,10 +60,11 @@ export function useUpdateTokenAmount() {
 
   const updateTokenAmount = useCallback(
     (amountHuman: string) => {
+      // ROUND_DOWN so Max on direct same-token transfers never overshoots balanceRaw by 1 unit.
       const newAmountRaw = calcTokenValue(
         amountHuman,
         decimals ?? 18,
-      ).decimalPlaces(0, BigNumber.ROUND_UP);
+      ).decimalPlaces(0, BigNumber.ROUND_DOWN);
 
       if (newAmountRaw.isEqualTo(amountRaw)) {
         return;

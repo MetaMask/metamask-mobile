@@ -1,3 +1,4 @@
+import { BigNumber } from 'bignumber.js';
 import {
   CHAIN_IDS,
   TransactionMeta,
@@ -1107,6 +1108,18 @@ describe('Transaction Pay Utils', () => {
 
     it('returns the input unchanged when it is not a parseable number', () => {
       expect(formatAmountForDisplay('1.2.3')).toBe('1.2.3');
+    });
+
+    it('rounds to nearest cent when ROUND_HALF_UP is passed', () => {
+      expect(formatAmountForDisplay('0.999998', BigNumber.ROUND_HALF_UP)).toBe(
+        '1.00',
+      );
+      expect(formatAmountForDisplay('10.379', BigNumber.ROUND_HALF_UP)).toBe(
+        '10.38',
+      );
+      expect(formatAmountForDisplay('10.374', BigNumber.ROUND_HALF_UP)).toBe(
+        '10.37',
+      );
     });
   });
 

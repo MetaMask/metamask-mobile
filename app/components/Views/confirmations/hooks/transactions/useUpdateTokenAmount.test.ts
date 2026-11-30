@@ -203,10 +203,34 @@ describe('useUpdateTokenAmount', () => {
       },
     });
 
-    result.current.updateTokenAmount('0.000000000000000001');
+    result.current.updateTokenAmount('0.0001');
 
     expect(updateEditableParamsMock).not.toHaveBeenCalled();
     expect(updateAtomicBatchDataMock).not.toHaveBeenCalled();
+  });
+
+  it('rounds down fractional base units so Max never overshoots token balance', () => {
+    const { result } = runHook({
+      transactionMeta: {
+        txParams: {
+          data: TOKEN_TRANSFER_DATA_MOCK,
+          from: '0x13',
+          to: tokenAddress1Mock,
+        },
+      },
+    });
+
+    // tokenAddress1Mock has 4 decimals: 1.50009 -> 15000 (0x3a98), never 15001.
+    result.current.updateTokenAmount('1.50009');
+
+    expect(updateEditableParamsMock).toHaveBeenCalledWith(expect.any(String), {
+      data:
+        TOKEN_TRANSFER_DATA_MOCK.substring(
+          0,
+          TOKEN_TRANSFER_DATA_MOCK.length - 4,
+        ) + toHex(15000).substring(2),
+      updateType: false,
+    });
   });
 
   it('does not throw when transaction has no token transfer data', () => {

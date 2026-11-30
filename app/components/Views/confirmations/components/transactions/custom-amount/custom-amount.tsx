@@ -24,6 +24,7 @@ export interface CustomAmountProps {
   disabled?: boolean;
   hasAlert?: boolean;
   isLoading?: boolean;
+  isMax?: boolean;
   onPress?: () => void;
   showCursor?: boolean;
 }
@@ -35,6 +36,7 @@ export const CustomAmount: React.FC<CustomAmountProps> = React.memo((props) => {
     disabled: disabledProp = false,
     hasAlert = false,
     isLoading,
+    isMax = false,
     onPress,
     showCursor = true,
   } = props;
@@ -49,6 +51,7 @@ export const CustomAmount: React.FC<CustomAmountProps> = React.memo((props) => {
   const { typedText, assistiveText } = parseAmountWithAssistiveDecimals(
     amountFiat,
     isEditing,
+    isMax,
   );
 
   const amountLength =
