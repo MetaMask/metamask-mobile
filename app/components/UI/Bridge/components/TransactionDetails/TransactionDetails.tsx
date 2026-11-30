@@ -14,7 +14,7 @@ import {
   FontWeight,
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { TextVariant as TextVariantLegacy } from '../../../../../component-library/components/Texts/Text';
 import ScreenView from '../../../../Base/ScreenView';
 import { useBridgeTxHistoryData } from '../../../../../util/bridge/hooks/useBridgeTxHistoryData';
@@ -30,7 +30,7 @@ import Icon, {
 import { BatchSell7702TransactionAssets } from './BatchSell7702TransactionAssets';
 import { calcTokenAmount } from '../../../../../util/transactions';
 import { toTokenMinimalUnit } from '../../../../../util/number/bigint';
-import { ScrollView, StyleSheet, TouchableOpacity } from 'react-native';
+import { View, ScrollView, StyleSheet, TouchableOpacity } from 'react-native';
 import { calcHexGasTotal } from '../../utils/transactionGas';
 import { strings } from '../../../../../../locales/i18n';
 import BridgeStepList from './BridgeStepList';
@@ -123,6 +123,7 @@ const PaidByMetaMask = () => (
 export const BridgeTransactionDetails = (
   props: BridgeTransactionDetailsProps,
 ) => {
+  const { bottom: bottomInset } = useSafeAreaInsets();
   const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const navigation = useNavigation<AppNavigationProp>();
   const dispatch = useDispatch();
@@ -386,11 +387,7 @@ export const BridgeTransactionDetails = (
   };
 
   return (
-    <SafeAreaView
-      edges={{ bottom: 'additive' }}
-      style={tw.style('flex-1 bg-default')}
-    >
-      <Box className="flex-1 bg-default">
+    <Box className="flex-1 bg-default">
         <HeaderStandardGlass
           isGlass={isGlassHeader}
           isFloating={false}
@@ -403,7 +400,10 @@ export const BridgeTransactionDetails = (
         />
         <ScrollView
           style={tw.style('flex-1')}
-          contentContainerStyle={tw.style('grow p-4')}
+          contentContainerStyle={[
+            tw.style('grow p-4'),
+            { paddingBottom: bottomInset + 16 },
+          ]}
         >
           <ActivityDetailsTemplateFrame
             hero={
@@ -522,6 +522,6 @@ export const BridgeTransactionDetails = (
           />
         </ScrollView>
       </Box>
-    </SafeAreaView>
+    </View>
   );
 };
