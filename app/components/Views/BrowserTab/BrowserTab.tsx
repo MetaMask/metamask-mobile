@@ -457,7 +457,7 @@ export const BrowserTab: React.FC<BrowserTabProps> = React.memo(
         }: { hostname: string; pathname: string; query: string },
       ): Promise<IpfsContentResult | undefined | null> => {
         const { provider } =
-          Engine.context.NetworkController.getProviderAndBlockTracker();
+          Engine.context.NetworkController.getSelectedNetworkClient() ?? {};
         let gatewayUrl;
         try {
           const { type, hash } = await resolveEnsToIpfsContentId({
@@ -611,8 +611,8 @@ export const BrowserTab: React.FC<BrowserTabProps> = React.memo(
         );
       };
 
-      getEntryScriptWeb3();
-      handleFirstUrl();
+      void getEntryScriptWeb3();
+      void handleFirstUrl();
     }, [isTabActive, handleFirstUrl, webBrowserBridgeScript]);
 
     const teardownBackgroundBridge = useCallback(() => {
@@ -837,7 +837,7 @@ export const BrowserTab: React.FC<BrowserTabProps> = React.memo(
         // Send the active account after the bridge has been initialized for the
         // committed origin, so account data is delivered through a bridge whose
         // origin matches the rendered page.
-        sendActiveAccount(siteInfo.url);
+        void sendActiveAccount(siteInfo.url);
 
         // Prevent url from being set when the url bar is focused
         !isUrlBarFocused &&
@@ -920,7 +920,7 @@ export const BrowserTab: React.FC<BrowserTabProps> = React.memo(
           );
         }
 
-        handleSuccessfulPageResolution({
+        void handleSuccessfulPageResolution({
           title: usedPageReportedUrl
             ? (payload.title ?? pendingNav.title ?? titleRef.current)
             : (pendingNav.title ?? titleRef.current),
@@ -1020,7 +1020,7 @@ export const BrowserTab: React.FC<BrowserTabProps> = React.memo(
         const { protocol } = new URLParse(urlToLoad);
 
         if (trustedProtocolToDeeplink.includes(protocol)) {
-          allowLinkOpen(urlToLoad);
+          void allowLinkOpen(urlToLoad);
 
           // Webview should not load deeplink protocols
           // We redirect them to the OS linking system instead
@@ -1119,7 +1119,7 @@ export const BrowserTab: React.FC<BrowserTabProps> = React.memo(
         loadingUrlRef.current = '';
         // Always resolve a completed load, including JS cross-origin
         // redirects that never fire a matching onLoadStart (#33815).
-        handleSuccessfulPageResolution({
+        void handleSuccessfulPageResolution({
           title,
           url,
           icon: favicon,
@@ -1235,7 +1235,7 @@ export const BrowserTab: React.FC<BrowserTabProps> = React.memo(
                 typeof url === 'string' && url.trim().length > 0,
             );
             if (validIframeUrls.length > 0) {
-              checkIFrameUrls(validIframeUrls);
+              void checkIFrameUrls(validIframeUrls);
             }
             return;
           }
@@ -1375,7 +1375,7 @@ export const BrowserTab: React.FC<BrowserTabProps> = React.memo(
      * Check whenever permissions change / account changes for Dapp
      */
     useEffect(() => {
-      sendActiveAccount();
+      void sendActiveAccount();
     }, [sendActiveAccount, permittedEvmAccountsList]);
 
     /**
@@ -1474,7 +1474,7 @@ export const BrowserTab: React.FC<BrowserTabProps> = React.memo(
      * Reload current page
      */
     const reload = useCallback(() => {
-      onSubmitEditing(resolvedUrlRef.current);
+      void onSubmitEditing(resolvedUrlRef.current);
       triggerDappViewedEvent(resolvedUrlRef.current);
     }, [onSubmitEditing, triggerDappViewedEvent]);
 
@@ -1500,7 +1500,7 @@ export const BrowserTab: React.FC<BrowserTabProps> = React.memo(
      * Return to the MetaMask Dapp Homepage
      */
     const returnHome = useCallback(() => {
-      onSubmitEditing(HOMEPAGE_HOST);
+      void onSubmitEditing(HOMEPAGE_HOST);
     }, [onSubmitEditing]);
 
     /**
@@ -1588,7 +1588,7 @@ export const BrowserTab: React.FC<BrowserTabProps> = React.memo(
           case UrlAutocompleteCategory.Recents:
           case UrlAutocompleteCategory.Favorites:
           default:
-            onSubmitEditing(item.url);
+            void onSubmitEditing(item.url);
             break;
         }
       },
@@ -1816,7 +1816,7 @@ export const BrowserTab: React.FC<BrowserTabProps> = React.memo(
         if (!loading && url && url !== resolvedUrlRef.current) {
           const incomingOrigin = new URLParse(url).origin;
           if (incomingOrigin) {
-            handleSuccessfulPageResolution({
+            void handleSuccessfulPageResolution({
               title: title ?? titleRef.current,
               url,
               icon: favicon,
