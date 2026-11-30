@@ -1,6 +1,6 @@
 import React, { useCallback, useMemo, useEffect, useState } from 'react';
 import { View, StyleSheet, ScrollView } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../../util/theme';
 import { strings } from '../../../../locales/i18n';
 import { useNavigation } from '@react-navigation/native';
@@ -202,6 +202,7 @@ const SocialLinked = ({
 };
 
 const WalletRecovery = () => {
+  const { bottom: bottomInset } = useSafeAreaInsets();
   const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const { colors } = useTheme();
   const navigation = useNavigation<AppNavigationProp>();
@@ -307,7 +308,7 @@ const WalletRecovery = () => {
   }, [userEmail]);
 
   return (
-    <SafeAreaView edges={{ bottom: 'additive' }} style={styles.safeArea}>
+    <View style={styles.safeArea}>
       <HeaderStandardGlass
         isGlass={isGlassHeader}
         isFloating={false}
@@ -320,7 +321,7 @@ const WalletRecovery = () => {
           testID: 'wallet-recovery-back-button',
         }}
       />
-      <ScrollView>
+      <ScrollView contentContainerStyle={{ paddingBottom: bottomInset }}>
         <View style={styles.root}>
           {authConnection && (
             <View style={styles.socialContainer}>
@@ -376,7 +377,7 @@ const WalletRecovery = () => {
           </View>
         </View>
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 };
 

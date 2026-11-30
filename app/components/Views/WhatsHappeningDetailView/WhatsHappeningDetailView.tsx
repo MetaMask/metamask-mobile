@@ -6,7 +6,10 @@ import {
   NativeSyntheticEvent,
   ScrollView,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import {
+  useSafeAreaInsets,
+  SafeAreaView,
+} from 'react-native-safe-area-context';
 import { useSelector } from 'react-redux';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../core/NavigationService/types';
@@ -80,6 +83,7 @@ interface WhatsHappeningDetailParams {
 }
 
 const WhatsHappeningDetailView = () => {
+  const { bottom: bottomInset } = useSafeAreaInsets();
   const navigation = useNavigation<AppNavigationProp>();
   const tw = useTailwind();
   const route =
@@ -287,10 +291,7 @@ const WhatsHappeningDetailView = () => {
     // `slide_from_right` push and visibly drops the header into place. The top
     // inset comes from `includesTopInset` (JS `marginTop` off the already
     // resolved provider) instead, matching PerpsMarketDetailsView.
-    <SafeAreaView
-      edges={['bottom', 'left', 'right']}
-      style={tw`flex-1 bg-default`}
-    >
+    <SafeAreaView edges={['left', 'right']} style={tw`flex-1 bg-default`}>
       <HeaderStandardGlass
         isGlass={isBrandRefresh}
         isFloating={false}
@@ -306,7 +307,10 @@ const WhatsHappeningDetailView = () => {
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
-              contentContainerStyle={tw.style('px-4 gap-3 items-stretch')}
+              contentContainerStyle={[
+                tw.style('px-4 gap-3 items-stretch'),
+                { paddingBottom: bottomInset },
+              ]}
               testID="whats-happening-detail-skeleton"
             >
               {SKELETON_KEYS.map((key) => (
@@ -365,6 +369,7 @@ const WhatsHappeningDetailView = () => {
               )}
 
               <PageIndicator count={items.length} activeIndex={currentIndex} />
+              <Box style={{ height: bottomInset }} />
             </>
           )}
         </Box>

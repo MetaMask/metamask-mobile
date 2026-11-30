@@ -41,8 +41,8 @@ const DeFiFullView = () => {
 
   return (
     <SafeAreaView
-      style={tw.style('flex-1 bg-default pb-4', { paddingTop: insets.top })}
-      edges={['left', 'right', 'bottom']}
+      style={tw.style('flex-1 bg-default', { paddingTop: insets.top })}
+      edges={['left', 'right']}
     >
       <Box twClassName="flex-row items-center h-14 px-2">
         <ButtonIcon
