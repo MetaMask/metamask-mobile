@@ -14,7 +14,7 @@ import {
   OnboardingActionTypes,
   saveOnboardingEvent as saveEvent,
 } from '../../../actions/onboarding';
-import { connect, useSelector } from 'react-redux';
+import { connect, useDispatch, useSelector } from 'react-redux';
 import { Dispatch } from 'redux';
 import Routes from '../../../constants/navigation/Routes';
 // eslint-disable-next-line import-x/no-restricted-paths -- TODO(ADR-0020): route-isolation backlog
@@ -93,7 +93,8 @@ import HelpText, {
   HelpTextSeverity,
 } from '../../../component-library/components/Form/HelpText';
 import useAuthentication from '../../../core/Authentication/hooks/useAuthentication';
-import Engine from '../../../core/Engine';
+import { Authentication } from '../../../core';
+import { ensurePasswordlessRecoverySetup } from '../../../core/MfaRecovery/ensurePasswordlessRecoverySetup';
 import { containsErrorMessage } from '../../../util/errorHandling';
 import { ensureError } from '../../../util/errorUtils';
 import AUTHENTICATION_TYPE from '../../../constants/userProperties';
@@ -101,44 +102,20 @@ import type { AuthData } from '../../../core/Authentication/Authentication';
 import { selectOnboardingAccountType } from '../../../selectors/onboarding';
 import { selectMfaRecoveryEnabled } from '../../../selectors/featureFlagController/mfaRecovery';
 import { selectMfaUiKitEnabled } from '../../../selectors/featureFlagController/mfaUiKit';
+import { getSocialAccountType } from '../../../constants/onboarding';
+import { setDataCollectionForMarketing } from '../../../actions/security';
+import { UserProfileProperty } from '../../../util/metrics/UserSettingsAnalyticsMetaData/UserProfileAnalyticsMetaData.types';
+import { analytics } from '../../../util/analytics/analytics';
 import { selectSeedlessOnboardingAuthConnection } from '../../../selectors/seedlessOnboardingController';
 import { selectAnalyticsId } from '../../../selectors/analyticsController';
 import { ThemeContext } from '../../../util/theme';
 import Device from '../../../util/device';
 import OnboardingLoginCanvas from '../../UI/OnboardingAnimation/OnboardingLoginCanvas';
-import { getMfaErrorCode } from '@metamask/profile-sync-controller/sdk';
-import { useMfa } from '../../../util/identity/mfa';
-import type {
-  MfaMethod,
-  MfaReason,
-} from '../../../util/identity/mfa/engine/types';
 import type { OAuthRehydrationRouteParams } from './OAuthRehydration.types';
 import {
-  WalletRecoveryLoading,
-  WalletRecoveryPassword,
-  WalletRecoveryVerify,
+  WalletRecoveryFlow,
+  type WalletRecoveryUnlockOptions,
 } from './WalletRecovery';
-import type { WalletRecoveryMethod } from './WalletRecovery/WalletRecoveryVerify';
-import { promptPostMfaDeviceBiometrics } from './promptPostMfaDeviceBiometrics';
-
-/**
- * Best-effort social identifier pairing before locked MFA verify.
- * Failure is non-fatal — verify can still proceed.
- */
-const exchangeSocialTokenForLockedMfa = async () => {
-  try {
-    await Engine.context.AuthenticationController.exchangeSocialAccessToken();
-  } catch (exchangeError) {
-    Logger.log('OAuthRehydration: social login exchange failed', {
-      message:
-        exchangeError instanceof Error
-          ? exchangeError.message
-          : String(exchangeError),
-    });
-  }
-};
-
-type WalletRecoveryStep = 'loading' | 'verify' | 'password'; // existing password — only from custom picker (or no-MFA fallback)
 
 interface OAuthRehydrationProps {
   saveOnboardingEvent: (...eventArgs: [ITrackingEvent]) => void;
@@ -149,6 +126,7 @@ const OAuthRehydration: React.FC<OAuthRehydrationProps> = ({
 }) => {
   const { isEnabled: isMetricsEnabled } = useAnalytics();
   const accountType = useSelector(selectOnboardingAccountType) ?? 'social';
+  const dispatch = useDispatch();
   const isMfaUiKitEnabled = useSelector(selectMfaUiKitEnabled);
   const isMfaRecoveryEnabled = useSelector(selectMfaRecoveryEnabled);
   const route =
@@ -158,19 +136,11 @@ const OAuthRehydration: React.FC<OAuthRehydrationProps> = ({
   // WalletRecovery MFA is only for true social-login rehydration
   // (`oauthLoginSuccess` from onboarding). App lock / password-outdated /
   // Login→REHYDRATE handoffs omit that flag and must keep legacy unlock.
-  // While the locked list runs, show the WalletRecovery loader (not legacy)
-  // so we do not flash fox unlock before MFA.
-  const canAttemptSocialMfaVerify =
+  // Gated on mfaRecovery (not Money MFA). See #40595.
+  const canOfferSocialMfaVerify =
     Boolean(isComingFromOauthOnboarding) &&
     isMfaUiKitEnabled &&
     isMfaRecoveryEnabled;
-  const [hasEnrolledSocialMfaFactor, setHasEnrolledSocialMfaFactor] =
-    useState(false);
-  const [isListingSocialMfaFactors, setIsListingSocialMfaFactors] = useState(
-    () => canAttemptSocialMfaVerify,
-  );
-  const canOfferSocialMfaVerify =
-    canAttemptSocialMfaVerify && hasEnrolledSocialMfaFactor;
   const authConnection =
     useSelector(selectSeedlessOnboardingAuthConnection) ?? '';
   const analyticsId = useSelector(selectAnalyticsId);
@@ -235,7 +205,6 @@ const OAuthRehydration: React.FC<OAuthRehydrationProps> = ({
   const {
     unlockWallet,
     getAuthType,
-    componentAuthenticationType,
     requestBiometricsAccessControlForIOS,
     updateAuthPreference,
   } = useAuthentication();
@@ -598,349 +567,153 @@ const OAuthRehydration: React.FC<OAuthRehydrationProps> = ({
     ],
   );
 
-  // Loader → custom verify (enrolled methods) → password.
-  const [walletRecoveryStep, setWalletRecoveryStep] =
-    useState<WalletRecoveryStep>(
-      canOfferSocialMfaVerify ? 'loading' : 'password',
-    );
-  /** Active MFA factors from `refreshSocialLoginCredentials`. */
-  const [fallbackMethods, setFallbackMethods] = useState<MfaMethod[]>([]);
-  const [verifyBusy, setVerifyBusy] = useState(false);
-  const [verifyError, setVerifyError] = useState<string | null>(null);
-  /** Password opened from verify → back returns to the picker. */
-  const [passwordFromVerify, setPasswordFromVerify] = useState(false);
   /**
-   * Auth preference chosen right after MFA (device biometrics prompt).
-   * Reused when unlocking the vault so we do not prompt twice.
+   * Resolves `true` once unlocked. Failures are handled here (error copy,
+   * analytics, traces) and resolve `false`.
    */
-  const postMfaAuthPreferenceRef = useRef<AuthData | null>(null);
-  /**
-   * Last MFA factor that just succeeded. Passkey already showed an OS biometric
-   * sheet — do not prompt again in continueAfterVerified.
-   */
-  const lastVerifiedMfaMethodRef = useRef<MfaMethod | null>(null);
-  /** Prevent overlapping post-MFA biometric prompts. */
-  const continueAfterVerifiedInFlightRef = useRef(false);
-  /** Arrival verify (OS sheet) is in flight. Hardware back must not leave it. */
-  const lockedVerifyInFlightRef = useRef(false);
-  const { listActiveSocialLoginMethods, verifyForSocialLogin } = useMfa();
+  const onRehydrateLogin = useCallback(
+    async ({
+      password: unlockPassword = password,
+      authPreference,
+      recoveredSecrets,
+      keychainStored,
+    }: WalletRecoveryUnlockOptions = {}): Promise<boolean> => {
+      endTrace({ name: TraceName.LoginUserInteraction });
+      track(MetaMetricsEvents.REHYDRATION_PASSWORD_ATTEMPTED, {
+        account_type: accountType,
+        biometrics: biometryChoice,
+      });
+      let unlockTraceTokens: UnlockTraceTokens | null = null;
 
-  const lockedMfaReason = useMemo(
-    (): MfaReason => ({
-      operation: 'settings.social_mfa_verify',
-      presentation: 'modal',
-      verifyDescription: strings('wallet_recovery_mfa.verify_description'),
-    }),
-    [],
-  );
-
-  /**
-   * After MFA verified: prompt device biometrics, then existing password
-   * unlock. A rejected prompt keeps password-only auth for that unlock.
-   */
-  const continueAfterVerified = useCallback(async () => {
-    if (continueAfterVerifiedInFlightRef.current) {
-      return;
-    }
-    continueAfterVerifiedInFlightRef.current = true;
-
-    setError(null);
-    setVerifyError(null);
-    setPasswordFromVerify(false);
-    setPassword('');
-    // Stay on loader while the OS biometrics sheet is up.
-    setWalletRecoveryStep('loading');
-
-    // Post-MFA device biometrics (Figma): separate from passkey MFA.
-    // 1) Passkey / SMS / etc. = identity MFA
-    // 2) This prompt = enable device unlock biometrics
-    //    Accept or reject → existing password unlock (wallet needs a password today)
-    try {
-      postMfaAuthPreferenceRef.current = await promptPostMfaDeviceBiometrics(
-        {
-          componentAuthenticationType,
-          requestBiometricsAccessControlForIOS,
-        },
-        lastVerifiedMfaMethodRef.current === 'passkey',
-      );
-    } finally {
-      continueAfterVerifiedInFlightRef.current = false;
-    }
-
-    // Existing MetaMask password unlock.
-    // Ideal Figma end state is Wallet; password is still required to unlock today.
-    setWalletRecoveryStep('password');
-  }, [componentAuthenticationType, requestBiometricsAccessControlForIOS]);
-
-  /**
-   * Pre-password locked social MFA via `useMfa`.
-   * Lists enrolled factors once, verifies the highest allowed one, and on
-   * cancel opens the full-screen methods list. Email OTP is only allowed for
-   * Telegram (sign-in email is never a Google/Apple recovery factor).
-   */
-  const offerLockedSocialMfaVerify = useCallback(async () => {
-    if (!canAttemptSocialMfaVerify) {
-      setIsListingSocialMfaFactors(false);
-      setHasEnrolledSocialMfaFactor(false);
-      return;
-    }
-
-    setIsListingSocialMfaFactors(true);
-    setError(null);
-    setVerifyError(null);
-    setPasswordFromVerify(false);
-    lockedVerifyInFlightRef.current = true;
-    let allowedMethods: MfaMethod[] = [];
-    try {
       try {
-        const methods = await listActiveSocialLoginMethods();
-        // Google/Apple sign-in email is the first factor, so it is not a
-        // recovery factor. Telegram's inbox is separate, so email stays.
-        allowedMethods =
-          authConnection === 'telegram'
-            ? methods
-            : methods.filter((method) => method !== 'email_otp');
-      } catch (listError) {
-        Logger.log('OAuthRehydration: locked MFA list failed', {
-          code: getMfaErrorCode(listError),
-          message:
-            listError instanceof Error ? listError.message : String(listError),
-        });
-        setHasEnrolledSocialMfaFactor(false);
-        return;
-      }
-      if (allowedMethods.length === 0) {
-        setHasEnrolledSocialMfaFactor(false);
-        return;
-      }
-      // Factors found: open WalletRecovery (loader covers the OS MFA sheet).
-      setHasEnrolledSocialMfaFactor(true);
-      setFallbackMethods(allowedMethods);
-      setWalletRecoveryStep('loading');
-      setIsListingSocialMfaFactors(false);
+        if (finalLoading) return false;
 
-      const highestMethod = allowedMethods[0];
-      await exchangeSocialTokenForLockedMfa();
-      await verifyForSocialLogin({
-        reason: lockedMfaReason,
-        method: highestMethod,
-      });
-      Logger.log('OAuthRehydration: locked social MFA', {
-        status: 'verified',
-        method: highestMethod,
-      });
-      lastVerifiedMfaMethodRef.current = highestMethod;
-      await continueAfterVerified();
-    } catch (mfaError) {
-      const code = getMfaErrorCode(mfaError);
-      // OS passkey cancel before any kit screen (`!presented`) or back from
-      // kit retry → full-page methods list.
-      if (code === 'flow_cancelled') {
-        Logger.log('OAuthRehydration: locked social MFA', {
-          status: 'fallback_verify',
-          code,
-          message:
-            mfaError instanceof Error ? mfaError.message : String(mfaError),
+        unlockTraceTokens = startUnlockTraces({
+          appStartType: getLoginAppStartType(),
         });
-        if (allowedMethods.length === 0) {
-          setHasEnrolledSocialMfaFactor(false);
-          return;
+        setLoading(true);
+
+        // perf_fix: trace-registry-v1 — fetch parent from trace registry instead of route params
+        // Nest under Existing Social Login when that phase span is open; else journey.
+        const journeyCtx = getTraceContext({
+          name: TraceName.OnboardingJourneyOverall,
+        });
+        if (journeyCtx) {
+          passwordLoginAttemptTraceCtxRef.current = trace({
+            name: TraceName.OnboardingPasswordLoginAttempt,
+            op: TraceOperation.OnboardingUserJourney,
+            parentContext:
+              getTraceContext({
+                name: TraceName.OnboardingExistingSocialLogin,
+              }) ?? journeyCtx,
+          });
         }
-        setHasEnrolledSocialMfaFactor(true);
-        setFallbackMethods(allowedMethods);
-        setWalletRecoveryStep('verify');
-        return;
-      }
-      Logger.log('OAuthRehydration: locked social MFA', {
-        status: 'failed',
-        code,
-        message:
-          mfaError instanceof Error ? mfaError.message : String(mfaError),
-      });
-    } finally {
-      lockedVerifyInFlightRef.current = false;
-      setIsListingSocialMfaFactors(false);
-      setWalletRecoveryStep((step) => (step === 'loading' ? 'password' : step));
-    }
-  }, [
-    canAttemptSocialMfaVerify,
-    authConnection,
-    lockedMfaReason,
-    listActiveSocialLoginMethods,
-    verifyForSocialLogin,
-    continueAfterVerified,
-  ]);
+        const passwordLoginAttemptCtx = passwordLoginAttemptTraceCtxRef.current;
 
-  const handleRecoveryMethodSelect = useCallback(
-    async (method: WalletRecoveryMethod) => {
-      // Email OTP only for Telegram — never Google/Apple sign-in email.
-      if (method === 'email' && authConnection !== 'telegram') {
-        return;
-      }
+        // Prefer auth chosen by the recovery flow; otherwise password unlock then
+        // post-unlock biometric upgrade (picker Password / lock-screen path).
+        const authData: AuthData = authPreference ?? {
+          currentAuthType: AUTHENTICATION_TYPE.PASSWORD,
+          oauth2Login: true,
+        };
 
-      if (method === 'password') {
-        setVerifyError(null);
-        setPasswordFromVerify(true);
-        // Picker password is existing unlock — not the post-MFA biometric path.
-        postMfaAuthPreferenceRef.current = null;
-        setWalletRecoveryStep('password');
-        return;
-      }
-
-      const mfaMethod: MfaMethod = method === 'email' ? 'email_otp' : method;
-      setVerifyBusy(true);
-      setVerifyError(null);
-      setError(null);
-      try {
-        await exchangeSocialTokenForLockedMfa();
-        await verifyForSocialLogin({
-          reason: lockedMfaReason,
-          method: mfaMethod,
-        });
-        Logger.log('OAuthRehydration: locked social MFA', {
-          status: 'verified',
-          method: mfaMethod,
-        });
-        lastVerifiedMfaMethodRef.current = mfaMethod;
-        await continueAfterVerified();
-      } catch (mfaError) {
-        const code = getMfaErrorCode(mfaError);
-        Logger.log('OAuthRehydration: locked social MFA factor', {
-          status: 'failed',
-          method: mfaMethod,
-          code,
-        });
-        if (code === 'flow_cancelled') {
-          // Stay on full-screen verify; no error line.
-          return;
-        }
-        setVerifyError(strings('wallet_recovery_mfa.method_failed'));
-      } finally {
-        setVerifyBusy(false);
-      }
-    },
-    [
-      authConnection,
-      lockedMfaReason,
-      verifyForSocialLogin,
-      continueAfterVerified,
-    ],
-  );
-
-  const onRehydrateLogin = useCallback(async () => {
-    endTrace({ name: TraceName.LoginUserInteraction });
-    track(MetaMetricsEvents.REHYDRATION_PASSWORD_ATTEMPTED, {
-      account_type: accountType,
-      biometrics: biometryChoice,
-    });
-    let unlockTraceTokens: UnlockTraceTokens | null = null;
-
-    try {
-      if (finalLoading) return;
-
-      unlockTraceTokens = startUnlockTraces({
-        appStartType: getLoginAppStartType(),
-      });
-      setLoading(true);
-
-      // perf_fix: trace-registry-v1 — fetch parent from trace registry instead of route params
-      // Nest under Existing Social Login when that phase span is open; else journey.
-      const journeyCtx = getTraceContext({
-        name: TraceName.OnboardingJourneyOverall,
-      });
-      if (journeyCtx) {
-        passwordLoginAttemptTraceCtxRef.current = trace({
-          name: TraceName.OnboardingPasswordLoginAttempt,
-          op: TraceOperation.OnboardingUserJourney,
-          parentContext:
-            getTraceContext({
-              name: TraceName.OnboardingExistingSocialLogin,
-            }) ?? journeyCtx,
-        });
-      }
-      const passwordLoginAttemptCtx = passwordLoginAttemptTraceCtxRef.current;
-
-      // Prefer auth chosen right after MFA; otherwise password unlock then
-      // post-unlock biometric upgrade (picker Password / lock-screen path).
-      const postMfaAuth = postMfaAuthPreferenceRef.current;
-      const authData: AuthData = postMfaAuth ?? {
-        currentAuthType: AUTHENTICATION_TYPE.PASSWORD,
-        oauth2Login: true,
-      };
-
-      await trace(
-        {
-          name: TraceName.AuthenticateUser,
-          op: TraceOperation.Login,
-          parentContext: passwordLoginAttemptCtx ?? undefined,
-        },
-        async () => {
-          await unlockWallet({
-            password,
-            authPreference: authData,
-            onBeforeNavigate: async () => {
-              // End unlock/journey spans before any biometric wait so human
-              // biometric time is excluded from Password Login Attempt (and
-              // parent journey) duration. Still must finish before unlockWallet
-              // navigates home: navigation unmounts Onboarding, whose cleanup would
-              // otherwise end OnboardingJourneyOverall with success:false.
+        await trace(
+          {
+            name: TraceName.AuthenticateUser,
+            op: TraceOperation.Login,
+            parentContext: passwordLoginAttemptCtx ?? undefined,
+          },
+          async () => {
+            // End unlock/journey spans before any biometric wait so human
+            // biometric time is excluded from Password Login Attempt (and
+            // parent journey) duration. Still must finish before unlock
+            // navigates home: navigation unmounts Onboarding, whose cleanup would
+            // otherwise end OnboardingJourneyOverall with success:false.
+            const endJourneyTraces = () => {
               if (passwordLoginAttemptTraceCtxRef.current) {
                 endTrace({ name: TraceName.OnboardingPasswordLoginAttempt });
                 passwordLoginAttemptTraceCtxRef.current = null;
               }
               endTrace({ name: TraceName.OnboardingExistingSocialLogin });
               endTrace({ name: TraceName.OnboardingJourneyOverall });
-              if (!postMfaAuth) {
-                await upgradeKeychainAuthAfterSuccessfulUnlock(password);
-              }
-            },
-            // Nest OnboardingFetchSrps under Password Login Attempt when present.
-            parentContext: passwordLoginAttemptCtx ?? journeyCtx,
-          });
-        },
-      );
+            };
 
-      // Best-effort post-unlock UX: show biometric cancelled alert if needed.
-      // Failure here must not be treated as a login error — unlock already succeeded.
-      try {
-        await promptBiometricFailedAlert();
-      } catch (alertErr) {
-        Logger.log(alertErr, 'Failed to prompt biometric alert after unlock');
-      }
+            if (recoveredSecrets) {
+              await Authentication.unlockWithRecoveredSecrets(
+                unlockPassword,
+                recoveredSecrets,
+                {
+                  authType: authData.currentAuthType,
+                  keychainStored,
+                  onBeforeNavigate: async () => endJourneyTraces(),
+                },
+              );
+              return;
+            }
 
-      track(MetaMetricsEvents.REHYDRATION_COMPLETED, {
-        account_type: accountType,
-        biometrics: biometryChoice,
-        failed_attempts: rehydrationFailedAttempts,
-      });
+            await unlockWallet({
+              password: unlockPassword,
+              authPreference: authData,
+              onBeforeNavigate: async () => {
+                endJourneyTraces();
+                if (!authPreference) {
+                  await upgradeKeychainAuthAfterSuccessfulUnlock(
+                    unlockPassword,
+                  );
+                }
+                await ensurePasswordlessRecoverySetup();
+              },
+              // Nest OnboardingFetchSrps under Password Login Attempt when present.
+              parentContext: passwordLoginAttemptCtx ?? journeyCtx,
+            });
+          },
+        );
 
-      setLoading(false);
-      setError(null);
-    } catch (loginErr) {
-      if (unlockTraceTokens) {
-        cancelUnlockTraces(unlockTraceTokens);
-      }
-      await handleLoginError(ensureError(loginErr, 'Rehydrate login failed'));
-      if (passwordLoginAttemptTraceCtxRef.current) {
-        endTrace({
-          name: TraceName.OnboardingPasswordLoginAttempt,
-          data: { success: false },
+        // Best-effort post-unlock UX: show biometric cancelled alert if needed.
+        // Failure here must not be treated as a login error — unlock already succeeded.
+        try {
+          await promptBiometricFailedAlert();
+        } catch (alertErr) {
+          Logger.log(alertErr, 'Failed to prompt biometric alert after unlock');
+        }
+
+        track(MetaMetricsEvents.REHYDRATION_COMPLETED, {
+          account_type: accountType,
+          biometrics: biometryChoice,
+          failed_attempts: rehydrationFailedAttempts,
         });
-        passwordLoginAttemptTraceCtxRef.current = null;
+
+        setLoading(false);
+        setError(null);
+        return true;
+      } catch (loginErr) {
+        if (unlockTraceTokens) {
+          cancelUnlockTraces(unlockTraceTokens);
+        }
+        await handleLoginError(ensureError(loginErr, 'Rehydrate login failed'));
+        if (passwordLoginAttemptTraceCtxRef.current) {
+          endTrace({
+            name: TraceName.OnboardingPasswordLoginAttempt,
+            data: { success: false },
+          });
+          passwordLoginAttemptTraceCtxRef.current = null;
+        }
+        return false;
       }
-    }
-  }, [
-    password,
-    biometryChoice,
-    finalLoading,
-    rehydrationFailedAttempts,
-    handleLoginError,
-    track,
-    promptBiometricFailedAlert,
-    unlockWallet,
-    upgradeKeychainAuthAfterSuccessfulUnlock,
-    accountType,
-  ]);
+    },
+    [
+      password,
+      biometryChoice,
+      finalLoading,
+      rehydrationFailedAttempts,
+      handleLoginError,
+      track,
+      promptBiometricFailedAlert,
+      unlockWallet,
+      upgradeKeychainAuthAfterSuccessfulUnlock,
+      accountType,
+    ],
+  );
 
   const newGlobalPasswordLogin = useCallback(async () => {
     let unlockTraceTokens: UnlockTraceTokens | null = null;
@@ -953,16 +726,11 @@ const OAuthRehydration: React.FC<OAuthRehydrationProps> = ({
       });
       setLoading(true);
 
-      // Keep biometric preference from post-MFA, but never oauth2Login here —
-      // that would rehydrate instead of syncPasswordAndUnlockWallet for
-      // seedless-outdated unlock.
-      const postMfaAuth = postMfaAuthPreferenceRef.current;
-      const authData: AuthData = postMfaAuth
-        ? { ...postMfaAuth, oauth2Login: false }
-        : {
-            currentAuthType: AUTHENTICATION_TYPE.PASSWORD,
-            oauth2Login: false,
-          };
+      // biometrics/passcode preference is applied only after sync succeeds
+      const authData: AuthData = {
+        currentAuthType: AUTHENTICATION_TYPE.PASSWORD,
+        oauth2Login: false,
+      };
 
       await trace(
         {
@@ -974,11 +742,8 @@ const OAuthRehydration: React.FC<OAuthRehydrationProps> = ({
             password,
             authPreference: authData,
             onBeforeNavigate: async () => {
-              // Skip when MFA already prompted for device biometrics — same
-              // as onRehydrateLogin — so iOS does not show a second sheet.
-              if (!postMfaAuth) {
-                await upgradeKeychainAuthAfterSuccessfulUnlock(password);
-              }
+              await upgradeKeychainAuthAfterSuccessfulUnlock(password);
+              await ensurePasswordlessRecoverySetup();
             },
           });
         },
@@ -1030,46 +795,6 @@ const OAuthRehydration: React.FC<OAuthRehydrationProps> = ({
     track(MetaMetricsEvents.LOGIN_SCREEN_VIEWED, {});
   }, [track]);
 
-  // Wait for Seedless social authConnection before locked MFA — OAuth can
-  // land here before social state is written ("no social login").
-  const hasOfferedLockedSocialMfa = useRef(false);
-  const hasSocialAuthConnection =
-    authConnection === 'google' ||
-    authConnection === 'apple' ||
-    authConnection === 'telegram';
-  useEffect(() => {
-    if (
-      !canAttemptSocialMfaVerify ||
-      !hasSocialAuthConnection ||
-      hasOfferedLockedSocialMfa.current
-    ) {
-      return;
-    }
-    hasOfferedLockedSocialMfa.current = true;
-    void offerLockedSocialMfaVerify();
-  }, [
-    canAttemptSocialMfaVerify,
-    hasSocialAuthConnection,
-    offerLockedSocialMfaVerify,
-  ]);
-
-  // Safety: give up waiting for social state so a late connection cannot
-  // start MFA after we have already settled on legacy unlock.
-  useEffect(() => {
-    if (!canAttemptSocialMfaVerify || hasSocialAuthConnection) {
-      return;
-    }
-    const timer = setTimeout(() => {
-      Logger.log(
-        'OAuthRehydration: locked MFA gate timed out waiting for social auth',
-      );
-      hasOfferedLockedSocialMfa.current = true;
-      setHasEnrolledSocialMfaFactor(false);
-      setIsListingSocialMfaFactors(false);
-    }, 10_000);
-    return () => clearTimeout(timer);
-  }, [canAttemptSocialMfaVerify, hasSocialAuthConnection]);
-
   const handleUseOtherMethod = useCallback(() => {
     track(MetaMetricsEvents.USE_DIFFERENT_LOGIN_METHOD_CLICKED, {
       account_type: accountType,
@@ -1078,82 +803,27 @@ const OAuthRehydration: React.FC<OAuthRehydrationProps> = ({
     OAuthService.resetOauthState();
   }, [accountType, navigation, track]);
 
-  const handlePasswordBack = useCallback(() => {
-    // Existing-password unlock opened from the picker → return to picker.
-    if (passwordFromVerify && walletRecoveryStep === 'password') {
-      setError(null);
-      setWalletRecoveryStep('verify');
+  const handleForgotPasswordPress = useCallback(() => {
+    track(MetaMetricsEvents.FORGOT_PASSWORD_CLICKED, {});
+  }, [track]);
+
+  // WalletRecoveryFlow owns hardware back on recovery steps.
+  useEffect(() => {
+    if (canOfferSocialMfaVerify) {
       return;
     }
-    handleUseOtherMethod();
-  }, [passwordFromVerify, walletRecoveryStep, handleUseOtherMethod]);
-
-  // Hardware back matches header back on recovery steps.
-  const handleBackPress = useCallback(() => {
-    const isListingLoader =
-      canAttemptSocialMfaVerify && isListingSocialMfaFactors;
-
-    // Listing / social-auth wait shows WalletRecoveryLoading before
-    // canOfferSocialMfaVerify flips. Match 'loading': block while MFA is in
-    // flight (list → verify), else exit via other method so OAuth resets.
-    if (!canOfferSocialMfaVerify) {
-      if (isListingLoader) {
-        if (lockedVerifyInFlightRef.current) {
-          return true;
-        }
-        handleUseOtherMethod();
-        return true;
-      }
-      navigation.goBack();
-      return true;
-    }
-    if (walletRecoveryStep === 'password') {
-      if (finalLoading) {
-        return true;
-      }
-      handlePasswordBack();
-      return true;
-    }
-    if (walletRecoveryStep === 'verify') {
-      if (verifyBusy) {
-        return true;
-      }
-      handleUseOtherMethod();
-      return true;
-    }
-    // Loading covers the arrival OS sheet and the post-MFA biometrics sheet.
-    // Leaving now would keep that prompt running after navigation.
-    if (
-      walletRecoveryStep === 'loading' &&
-      (lockedVerifyInFlightRef.current ||
-        continueAfterVerifiedInFlightRef.current)
-    ) {
-      return true;
-    }
-    handleUseOtherMethod();
-    return true;
-  }, [
-    canAttemptSocialMfaVerify,
-    canOfferSocialMfaVerify,
-    isListingSocialMfaFactors,
-    walletRecoveryStep,
-    finalLoading,
-    verifyBusy,
-    handlePasswordBack,
-    handleUseOtherMethod,
-    navigation,
-  ]);
-
-  useEffect(() => {
     const backHandlerSubscription = BackHandler.addEventListener(
       'hardwareBackPress',
-      handleBackPress,
+      () => {
+        navigation.goBack();
+        return true;
+      },
     );
 
     return () => {
       backHandlerSubscription.remove();
     };
-  }, [handleBackPress]);
+  }, [canOfferSocialMfaVerify, navigation]);
 
   const handleDownloadStateLogs = () => {
     const fullState = ReduxService.store.getState();
@@ -1172,31 +842,22 @@ const OAuthRehydration: React.FC<OAuthRehydrationProps> = ({
     return null;
   };
 
-  const handlePasswordChange = (newPassword: string) => {
+  const handlePasswordChange = useCallback((newPassword: string) => {
     setPassword(newPassword);
     setError(null);
-  };
+  }, []);
 
-  const handleLogin = async () => {
-    // Picker unlock matches Login: Unlock enabled when non-empty;
-    // length / wrong-password come from unlock.
-    if (walletRecoveryStep === 'password' && password.length === 0) {
+  // Unlock enabled when non-empty; length / wrong-password come from unlock.
+  const handleLogin = async (authPreference?: AuthData) => {
+    if (password.length === 0) {
       return;
     }
     if (isSeedlessPasswordOutdated) {
       await newGlobalPasswordLogin();
     } else {
-      await onRehydrateLogin();
+      await onRehydrateLogin({ authPreference });
     }
     setPassword('');
-  };
-
-  /** Void wrappers for props that must not accept promise-returning handlers. */
-  const onLoginPress = () => {
-    handleLogin().catch(() => undefined);
-  };
-  const onRecoveryMethodSelect = (method: WalletRecoveryMethod) => {
-    handleRecoveryMethodSelect(method).catch(() => undefined);
   };
 
   /** Legacy Login reset-wallet (not Figma forgot-password recovery). */
@@ -1245,7 +906,9 @@ const OAuthRehydration: React.FC<OAuthRehydrationProps> = ({
             returnKeyType: 'done',
             autoCapitalize: 'none',
             secureTextEntry: true,
-            onSubmitEditing: onLoginPress,
+            onSubmitEditing: () => {
+              void handleLogin();
+            },
             keyboardAppearance: themeAppearance,
           }}
         />
@@ -1261,7 +924,9 @@ const OAuthRehydration: React.FC<OAuthRehydrationProps> = ({
       <Button
         variant={ButtonVariant.Primary}
         size={ctaSize}
-        onPress={onLoginPress}
+        onPress={() => {
+          void handleLogin();
+        }}
         isDisabled={password.length === 0 || disabledInput || finalLoading}
         testID={LoginViewSelectors.LOGIN_BUTTON_ID}
         isLoading={finalLoading}
@@ -1295,48 +960,6 @@ const OAuthRehydration: React.FC<OAuthRehydrationProps> = ({
     </OnboardingLoginCanvas>
   );
 
-  // Email OTP only when enrolled and auth is Telegram.
-  const showEmailOnVerify =
-    authConnection === 'telegram' && fallbackMethods.includes('email_otp');
-
-  const isRecoveryOffline =
-    netInfo.isConnected === false || netInfo.isInternetReachable === false;
-
-  const renderWalletRecovery = () => {
-    if (walletRecoveryStep === 'loading') {
-      return <WalletRecoveryLoading />;
-    }
-    if (walletRecoveryStep === 'verify') {
-      return (
-        <WalletRecoveryVerify
-          showPasskey={fallbackMethods.includes('passkey')}
-          showPassword
-          showEmail={showEmailOnVerify}
-          showTotp={fallbackMethods.includes('totp')}
-          isBusy={verifyBusy}
-          isOffline={isRecoveryOffline}
-          error={verifyError}
-          onBack={handleUseOtherMethod}
-          onSelectMethod={onRecoveryMethodSelect}
-        />
-      );
-    }
-    // Existing unlock (picker Password / no-MFA / after MFA).
-    return (
-      <WalletRecoveryPassword
-        password={password}
-        error={error}
-        isLoading={finalLoading}
-        isDisabled={disabledInput}
-        keyboardAppearance={themeAppearance}
-        onChangePassword={handlePasswordChange}
-        onSubmit={onLoginPress}
-        onBack={handlePasswordBack}
-        onForgotPassword={toggleWarningModal}
-      />
-    );
-  };
-
   return (
     <ErrorBoundary
       navigation={navigation}
@@ -1345,10 +968,19 @@ const OAuthRehydration: React.FC<OAuthRehydrationProps> = ({
     >
       <ThrowErrorIfNeeded />
       {canOfferSocialMfaVerify ? (
-        renderWalletRecovery()
-      ) : canAttemptSocialMfaVerify && isListingSocialMfaFactors ? (
-        // Loader while listing — avoids legacy flash before MFA.
-        <WalletRecoveryLoading />
+        <WalletRecoveryFlow
+          authConnection={authConnection}
+          isMfaRecoveryEnabled={isMfaRecoveryEnabled}
+          password={password}
+          onChangePassword={handlePasswordChange}
+          unlockError={error}
+          isUnlocking={finalLoading}
+          isInputDisabled={disabledInput}
+          onUnlock={onRehydrateLogin}
+          onSubmitPassword={handleLogin}
+          onForgotPasswordPress={handleForgotPasswordPress}
+          onUseOtherMethod={handleUseOtherMethod}
+        />
       ) : (
         renderLegacyUnlock()
       )}

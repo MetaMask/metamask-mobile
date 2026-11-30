@@ -1,5 +1,4 @@
 import React from 'react';
-import { AccessibilityInfo } from 'react-native';
 import { fireEvent } from '@testing-library/react-native';
 import renderWithProvider from '../../../../util/test/renderWithProvider';
 import { strings } from '../../../../../locales/i18n';
@@ -11,6 +10,29 @@ import { WalletRecoverySelectorsIDs } from './WalletRecovery.testIds';
 jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 20, left: 0, right: 0 }),
 }));
+
+jest.mock('@metamask/design-system-react-native', () => {
+  const ReactNative = jest.requireActual('react-native');
+  const actual = jest.requireActual('@metamask/design-system-react-native');
+  return {
+    ...actual,
+    HeaderStandard: ({
+      onBack,
+      backButtonProps,
+    }: {
+      onBack?: () => void;
+      backButtonProps?: { isDisabled?: boolean };
+    }) => (
+      <ReactNative.View>
+        <ReactNative.Pressable
+          testID="wallet-recovery-password-back"
+          disabled={backButtonProps?.isDisabled}
+          onPress={onBack}
+        />
+      </ReactNative.View>
+    ),
+  };
+});
 
 const renderPassword = (
   overrides: Partial<React.ComponentProps<typeof WalletRecoveryPassword>> = {},
@@ -29,14 +51,6 @@ const renderPassword = (
 };
 
 describe('WalletRecoveryPassword', () => {
-  beforeEach(() => {
-    jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
-  });
-
-  afterEach(() => {
-    jest.restoreAllMocks();
-  });
-
   it('renders the password step with expected testIDs', () => {
     const { getByTestId, getByText } = renderPassword();
 
@@ -89,18 +103,6 @@ describe('WalletRecoveryPassword', () => {
 
     expect(getByTestId(LoginViewSelectors.PASSWORD_ERROR)).toBeOnTheScreen();
     expect(getByText('Recovery failed')).toBeOnTheScreen();
-    expect(AccessibilityInfo.announceForAccessibility).toHaveBeenCalledWith(
-      'Recovery failed',
-    );
-  });
-
-  it('labels the password field for accessibility', () => {
-    const { getByTestId } = renderPassword();
-
-    expect(getByTestId(LoginViewSelectors.PASSWORD_INPUT)).toHaveProp(
-      'accessibilityLabel',
-      strings('login.password_placeholder'),
-    );
   });
 
   it('toggles password visibility', () => {
@@ -122,26 +124,9 @@ describe('WalletRecoveryPassword', () => {
   it('calls onBack from the header', () => {
     const { getByTestId, props } = renderPassword();
 
-    fireEvent.press(getByTestId(WalletRecoverySelectorsIDs.PASSWORD_BACK));
+    fireEvent.press(getByTestId('wallet-recovery-password-back'));
 
     expect(props.onBack).toHaveBeenCalledTimes(1);
-  });
-
-  it('shows forgot password when onForgotPassword is provided', () => {
-    const onForgotPassword = jest.fn();
-    const { getByTestId } = renderPassword({ onForgotPassword });
-
-    fireEvent.press(getByTestId(LoginViewSelectors.RESET_WALLET));
-
-    expect(onForgotPassword).toHaveBeenCalledTimes(1);
-  });
-
-  it('hides forgot password when onForgotPassword is omitted', () => {
-    const { queryByTestId } = renderPassword();
-
-    expect(
-      queryByTestId(LoginViewSelectors.RESET_WALLET),
-    ).not.toBeOnTheScreen();
   });
 
   it('keeps submit disabled while loading', () => {

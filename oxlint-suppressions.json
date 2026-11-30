@@ -15019,17 +15019,6 @@
       "count": 10
     }
   },
-  "app/components/Views/ChoosePassword/index.tsx": {
-    "typescript/no-floating-promises": {
-      "count": 1
-    },
-    "typescript/no-misused-promises": {
-      "count": 1
-    },
-    "typescript/promise-function-async": {
-      "count": 1
-    }
-  },
   "app/components/Views/ConnectHardware/HardwareWalletDiscoveryFlow/screens/DiscoverySelectDevice.tsx": {
     "typescript/no-unnecessary-boolean-literal-compare": {
       "count": 1

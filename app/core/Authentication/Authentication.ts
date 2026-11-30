@@ -14,7 +14,6 @@ import {
   logOut,
   passwordSet,
   setExistingUser,
-  setMoneyOnboardingSeen,
   setIsConnectionRemoved,
   setMoneySplashSeen,
 } from '../../actions/user';
@@ -65,6 +64,7 @@ import {
   EncAccountDataType,
   SeedlessOnboardingMigrationVersion,
   InvalidPrimarySecretDataTypeError,
+  type SecretMetadata,
 } from '@metamask/seedless-onboarding-controller';
 import { selectSeedlessOnboardingLoginFlow } from '../../selectors/seedlessOnboardingController';
 import { selectAnalyticsId } from '../../selectors/analyticsController';
@@ -740,6 +740,59 @@ class AuthenticationService {
   };
 
   /**
+   * Generates a random local wallet password for passwordless recovery.
+   *
+   * @returns 32 random bytes, hex-encoded without a `0x` prefix.
+   */
+  generateLocalPassword = (): string =>
+    remove0x(bytesToHex(globalThis.crypto.getRandomValues(new Uint8Array(32))));
+
+  /**
+   * Prompts for biometrics and stores the password in the keychain behind
+   * them. The prompt is explicit because an iOS keychain write with access
+   * control shows no sheet by itself.
+   *
+   * @param password - The password to store.
+   * @param authType - BIOMETRIC or DEVICE_AUTHENTICATION; other types are rejected.
+   * @returns Whether the user granted biometrics and the password was stored.
+   */
+  storeLocalPasswordWithBiometrics = async (
+    password: string,
+    authType: AUTHENTICATION_TYPE,
+  ): Promise<boolean> => {
+    if (
+      authType !== AUTHENTICATION_TYPE.BIOMETRIC &&
+      authType !== AUTHENTICATION_TYPE.DEVICE_AUTHENTICATION
+    ) {
+      return false;
+    }
+
+    try {
+      if (Platform.OS === 'ios') {
+        const granted =
+          await this.requestBiometricsAccessControlForIOS(authType);
+        if (granted !== authType) {
+          return false;
+        }
+      } else {
+        const result = await authenticateAsync({
+          promptMessage: strings('authentication.auth_prompt_desc'),
+          cancelLabel: strings('navigation.cancel'),
+          disableDeviceFallback: true,
+        });
+        if (!result.success) {
+          return false;
+        }
+      }
+
+      await this.storePassword(password, authType);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
+  /**
    * Setting up a new wallet for new users
    * @param password - password provided by user
    * @param authData - type of authentication required to fetch password from keychain
@@ -1050,41 +1103,7 @@ class AuthenticationService {
             return;
           }
 
-          // TODO: Refactor this orchestration to sagas.
-          // Navigate to optin metrics or home screen based on metrics consent and UI seen.
-          const isMetricsEnabled = analytics.isEnabled();
-          const isOptinMetaMetricsUISeen = await StorageWrapper.getItem(
-            OPTIN_META_METRICS_UI_SEEN,
-          );
-          if (!isOptinMetaMetricsUISeen && !isMetricsEnabled) {
-            const deeplinkAppStartType = getUnlockAppStartType();
-            cancelDeeplinkNavigatedTrace({ reason: 'metrics_opt_in' });
-            clearUnlockAppStartType();
-
-            NavigationService.navigation?.reset({
-              routes: [
-                {
-                  name: Routes.ONBOARDING.ROOT_NAV,
-                  params: {
-                    screen: Routes.ONBOARDING.NAV,
-                    params: {
-                      screen: Routes.ONBOARDING.OPTIN_METRICS,
-                      params: {
-                        onContinue: async () => {
-                          resumeUnlockDeeplinkNavigatedAfterOptIn({
-                            appStartType: deeplinkAppStartType,
-                          });
-                          await navigateToPostUnlockHome();
-                        },
-                      },
-                    },
-                  },
-                },
-              ],
-            });
-          } else {
-            await navigateToPostUnlockHome();
-          }
+          await this.navigateAfterUnlock();
         } else {
           // No password provided or derived. Navigate to login.
           NavigationService.navigation?.reset({
@@ -1160,6 +1179,111 @@ class AuthenticationService {
       // Wipe sensitive data.
       password = this.wipeSensitiveData();
       passwordToUse = this.wipeSensitiveData();
+    }
+  };
+
+  /**
+   * Rebuilds the keyring vault from secrets the seedless controller already
+   * recovered, then unlocks the wallet without fetching secrets again.
+   *
+   * @param password - The local wallet password the seedless vault was created with.
+   * @param secrets - The recovered secrets, primary SRP first.
+   * @param options - Unlock options.
+   * @param options.authType - Auth type to store the password under.
+   * @param options.keychainStored - The caller already stored `password` in the keychain behind biometrics.
+   * @param options.onBeforeNavigate - Awaited after unlock succeeds and before navigation.
+   */
+  unlockWithRecoveredSecrets = async (
+    password: string,
+    secrets: SecretMetadata[],
+    {
+      authType,
+      keychainStored = false,
+      onBeforeNavigate,
+    }: {
+      authType: AUTHENTICATION_TYPE;
+      keychainStored?: boolean;
+      onBeforeNavigate?: () => Promise<void>;
+    },
+  ): Promise<void> => {
+    try {
+      await this.restoreSeedlessSecretsToVault(password, secrets);
+      await this.loginVaultCreation(password);
+
+      if (!keychainStored) {
+        await this.updateAuthPreference({
+          password,
+          authType,
+          fallbackToPassword: true,
+        });
+      }
+
+      await this.dispatchLogin();
+      this.dispatchPasswordSet();
+      this.postLoginAsyncOperations().catch(() => undefined);
+
+      ReduxService.store.dispatch(setExistingUser(true));
+
+      await onBeforeNavigate?.();
+
+      await this.navigateAfterUnlock();
+    } catch (error) {
+      try {
+        await this.lockApp({ reset: false, navigateToLogin: false });
+      } catch (lockError) {
+        Logger.error(
+          lockError as Error,
+          'Failed to lock app during unlockWithRecoveredSecrets error condition.',
+        );
+      }
+
+      if (error instanceof Error) {
+        void trackErrorAsAnalytics('Unlock Wallet Error', error.message);
+      }
+      throw ensureError(error, 'Unlock wallet failed');
+    } finally {
+      password = this.wipeSensitiveData();
+    }
+  };
+
+  /**
+   * Navigates to the metrics opt-in or the post-unlock home, based on metrics
+   * consent and whether the opt-in UI was seen.
+   */
+  private readonly navigateAfterUnlock = async (): Promise<void> => {
+    // TODO: Refactor this orchestration to sagas.
+    const isMetricsEnabled = analytics.isEnabled();
+    const isOptinMetaMetricsUISeen = await StorageWrapper.getItem(
+      OPTIN_META_METRICS_UI_SEEN,
+    );
+    if (!isOptinMetaMetricsUISeen && !isMetricsEnabled) {
+      const deeplinkAppStartType = getUnlockAppStartType();
+      cancelDeeplinkNavigatedTrace({ reason: 'metrics_opt_in' });
+      clearUnlockAppStartType();
+
+      NavigationService.navigation?.reset({
+        routes: [
+          {
+            name: Routes.ONBOARDING.ROOT_NAV,
+            params: {
+              screen: Routes.ONBOARDING.NAV,
+              params: {
+                screen: Routes.ONBOARDING.OPTIN_METRICS,
+                params: {
+                  onContinue: async () => {
+                    resumeUnlockDeeplinkNavigatedAfterOptIn({
+                      appStartType: deeplinkAppStartType,
+                    });
+                    await navigateToPostUnlockHome();
+                  },
+                },
+              },
+            },
+          },
+        ],
+      });
+    } else {
+      await navigateToPostUnlockHome();
     }
   };
 
@@ -1572,59 +1696,71 @@ class AuthenticationService {
         });
       }
 
-      if (allSRPs.length > 0) {
-        const [firstSeedPhrase, ...restOfSeedPhrases] = allSRPs;
-        if (!firstSeedPhrase?.data) {
-          throw new Error('No seed phrase found');
-        }
-
-        const seedPhrase = uint8ArrayToMnemonic(firstSeedPhrase.data, wordlist);
-
-        await this.newWalletVaultAndRestore(password, seedPhrase, false);
-        // add in more srps
-        if (restOfSeedPhrases.length > 0) {
-          for (const item of restOfSeedPhrases) {
-            try {
-              // add new private key
-              if (item.type === SecretType.PrivateKey) {
-                await this.importAccountFromPrivateKey(bytesToHex(item.data), {
-                  shouldCreateSocialBackup: false,
-                  shouldSelectAccount: false,
-                });
-              } else if (item.type === SecretType.Mnemonic) {
-                const mnemonic = uint8ArrayToMnemonic(item.data, wordlist);
-                await this.importSeedlessMnemonicToVault(mnemonic);
-              } else {
-                Logger.error(
-                  new Error(
-                    'SeedlessOnboardingController : Unknown secret type',
-                  ),
-                  item.type,
-                );
-              }
-            } catch (error) {
-              // catch error to prevent unable to login
-              Logger.error(
-                error as Error,
-                'Error in rehydrateSeedPhrase- SeedlessOnboardingController',
-              );
-            }
-          }
-        }
-        await syncKeyringEncryptionKey();
-
-        this.dispatchOauthReset();
-        ReduxService.store.dispatch(setExistingUser(true));
-
-        await StorageWrapper.removeItem(SEED_PHRASE_HINTS);
-      } else {
-        throw new Error('No account data found');
-      }
+      await this.restoreSeedlessSecretsToVault(password, allSRPs);
     } catch (error) {
       this.lockApp({ reset: false, navigateToLogin: false });
       Logger.log(error);
       throw ensureError(error, 'Rehydrate seed phrase failed');
     }
+  };
+
+  /**
+   * Creates the keyring vault under `password` from secrets the seedless
+   * controller returned, imports the remaining secrets, and marks the user as
+   * existing. Shared by password rehydration and passwordless recovery.
+   *
+   * @param password - The wallet password for the keyring vault.
+   * @param secrets - The seedless secrets, primary SRP first.
+   * @throws When there are no secrets or the primary secret has no data.
+   */
+  private readonly restoreSeedlessSecretsToVault = async (
+    password: string,
+    secrets: SecretMetadata[],
+  ): Promise<void> => {
+    if (secrets.length === 0) {
+      throw new Error('No account data found');
+    }
+
+    const [firstSeedPhrase, ...restOfSeedPhrases] = secrets;
+    if (!firstSeedPhrase?.data) {
+      throw new Error('No seed phrase found');
+    }
+
+    const seedPhrase = uint8ArrayToMnemonic(firstSeedPhrase.data, wordlist);
+
+    await this.newWalletVaultAndRestore(password, seedPhrase, false);
+    // add in more srps
+    for (const item of restOfSeedPhrases) {
+      try {
+        // add new private key
+        if (item.type === SecretType.PrivateKey) {
+          await this.importAccountFromPrivateKey(bytesToHex(item.data), {
+            shouldCreateSocialBackup: false,
+            shouldSelectAccount: false,
+          });
+        } else if (item.type === SecretType.Mnemonic) {
+          const mnemonic = uint8ArrayToMnemonic(item.data, wordlist);
+          await this.importSeedlessMnemonicToVault(mnemonic);
+        } else {
+          Logger.error(
+            new Error('SeedlessOnboardingController : Unknown secret type'),
+            item.type,
+          );
+        }
+      } catch (error) {
+        // catch error to prevent unable to login
+        Logger.error(
+          error as Error,
+          'Error in rehydrateSeedPhrase- SeedlessOnboardingController',
+        );
+      }
+    }
+    await syncKeyringEncryptionKey();
+
+    this.dispatchOauthReset();
+    ReduxService.store.dispatch(setExistingUser(true));
+
+    await StorageWrapper.removeItem(SEED_PHRASE_HINTS);
   };
 
   /**

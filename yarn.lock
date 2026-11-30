@@ -11579,7 +11579,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@metamask/profile-sync-controller@npm:^36.1.2":
+"@metamask/profile-sync-controller@npm:36.1.2":
   version: 36.1.2
   resolution: "@metamask/profile-sync-controller@npm:36.1.2"
   dependencies:
@@ -11602,6 +11602,32 @@ __metadata:
     "@metamask/providers": ^22.0.0
     webextension-polyfill: ^0.10.0 || ^0.11.0 || ^0.12.0
   checksum: 10/8ab88337bc1efa77e6d2c3b22e72111f621bbe05b5797d1b14e129511b50fa4c90aa08fa71c367523451c2c002a1ed61041827ab40a48b0efdf92677f8ad774f
+  languageName: node
+  linkType: hard
+
+"@metamask/profile-sync-controller@patch:@metamask/profile-sync-controller@npm%3A36.1.2#~/.yarn/patches/@metamask-profile-sync-controller-npm-36.1.2-1b5393bc14.patch":
+  version: 36.1.2
+  resolution: "@metamask/profile-sync-controller@patch:@metamask/profile-sync-controller@npm%3A36.1.2#~/.yarn/patches/@metamask-profile-sync-controller-npm-36.1.2-1b5393bc14.patch::version=36.1.2&hash=d9761f"
+  dependencies:
+    "@metamask/address-book-controller": "npm:^8.0.0"
+    "@metamask/base-controller": "npm:^10.1.0"
+    "@metamask/controller-utils": "npm:^13.0.0"
+    "@metamask/cryptography": "npm:^1.1.2"
+    "@metamask/key-tree": "npm:^11.0.0"
+    "@metamask/keyring-controller": "npm:^28.2.1"
+    "@metamask/messenger": "npm:^3.0.0"
+    "@metamask/seedless-onboarding-controller": "npm:^12.0.0"
+    "@metamask/superstruct": "npm:^3.4.1"
+    "@metamask/utils": "npm:^12.0.2"
+    "@noble/curves": "npm:^1.9.7"
+    "@noble/hashes": "npm:^1.8.0"
+    "@signinwithethereum/siwe": "npm:^4.2.1"
+    immer: "npm:^11.1.18"
+    loglevel: "npm:^1.9.2"
+  peerDependencies:
+    "@metamask/providers": ^22.0.0
+    webextension-polyfill: ^0.10.0 || ^0.11.0 || ^0.12.0
+  checksum: 10/46366deeb2e6c7f563c5a915ed80b31760b2a7adfefced517f34c8ba3307e98226c36119c4d2571cf9121e948017641cf63597c7896af0f5cc98f055e179a64d
   languageName: node
   linkType: hard
 
@@ -38487,7 +38513,7 @@ __metadata:
     "@metamask/preinstalled-example-snap": "npm:^0.8.1"
     "@metamask/profile-controller": "npm:^3.1.0"
     "@metamask/profile-metrics-controller": "npm:^5.3.0"
-    "@metamask/profile-sync-controller": "npm:^36.1.2"
+    "@metamask/profile-sync-controller": "patch:@metamask/profile-sync-controller@npm%3A36.1.2#~/.yarn/patches/@metamask-profile-sync-controller-npm-36.1.2-1b5393bc14.patch"
     "@metamask/providers": "npm:^18.3.1"
     "@metamask/ramps-controller": "patch:@metamask/ramps-controller@npm%3A30.1.0#~/.yarn/patches/@metamask-ramps-controller-npm-30.1.0-35a790070c.patch"
     "@metamask/react-data-query": "npm:^2.0.0"

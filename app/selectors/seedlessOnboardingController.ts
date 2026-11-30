@@ -32,6 +32,16 @@ export const selectSeedlessOnboardingLoginFlow = createSelector(
     seedlessOnboardingControllerState?.vault != null,
 );
 
+/**
+ * True when the seedless vault was unlocked with a recovery-generated local
+ * password (passwordless social recovery), not the user's global password.
+ */
+export const selectSeedlessIsLocalPassword = createSelector(
+  selectSeedlessOnboardingControllerState,
+  (seedlessOnboardingControllerState: SeedlessOnboardingControllerState) =>
+    seedlessOnboardingControllerState?.isLocalPassword === true,
+);
+
 export const selectIsSeedlessPasswordOutdated = createSelector(
   selectSeedlessOnboardingControllerState,
   (seedlessOnboardingControllerState: SeedlessOnboardingControllerState) =>

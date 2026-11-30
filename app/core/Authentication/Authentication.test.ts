@@ -982,6 +982,212 @@ describe('Authentication', () => {
     });
   });
 
+  describe('generateLocalPassword', () => {
+    it('returns 64 lowercase hex characters without a 0x prefix', () => {
+      const password = Authentication.generateLocalPassword();
+
+      expect(password).toMatch(/^[0-9a-f]{64}$/);
+    });
+
+    it('returns a different password on each call', () => {
+      expect(Authentication.generateLocalPassword()).not.toBe(
+        Authentication.generateLocalPassword(),
+      );
+    });
+  });
+
+  describe('storeLocalPasswordWithBiometrics', () => {
+    const localPassword = 'local-password';
+
+    beforeEach(() => {
+      mockAuthenticateAsync.mockReset();
+      jest.spyOn(Authentication, 'storePassword').mockResolvedValue(undefined);
+    });
+
+    afterEach(() => {
+      jest.replaceProperty(Platform, 'OS', 'ios');
+    });
+
+    it.each([AUTHENTICATION_TYPE.PASSWORD, AUTHENTICATION_TYPE.PASSCODE])(
+      'returns false without prompting when authType is %s',
+      async (authType) => {
+        const result = await Authentication.storeLocalPasswordWithBiometrics(
+          localPassword,
+          authType,
+        );
+
+        expect(result).toBe(false);
+        expect(mockAuthenticateAsync).not.toHaveBeenCalled();
+        expect(Authentication.storePassword).not.toHaveBeenCalled();
+      },
+    );
+
+    it('stores the password after the iOS biometrics prompt succeeds', async () => {
+      jest.replaceProperty(Platform, 'OS', 'ios');
+      mockAuthenticateAsync.mockResolvedValue({ success: true });
+
+      const result = await Authentication.storeLocalPasswordWithBiometrics(
+        localPassword,
+        AUTHENTICATION_TYPE.BIOMETRIC,
+      );
+
+      expect(result).toBe(true);
+      expect(Authentication.storePassword).toHaveBeenCalledWith(
+        localPassword,
+        AUTHENTICATION_TYPE.BIOMETRIC,
+      );
+    });
+
+    it('returns false and does not store when the iOS prompt is rejected', async () => {
+      jest.replaceProperty(Platform, 'OS', 'ios');
+      mockAuthenticateAsync.mockResolvedValue({ success: false });
+
+      const result = await Authentication.storeLocalPasswordWithBiometrics(
+        localPassword,
+        AUTHENTICATION_TYPE.BIOMETRIC,
+      );
+
+      expect(result).toBe(false);
+      expect(Authentication.storePassword).not.toHaveBeenCalled();
+    });
+
+    it('prompts with device fallback disabled on Android and stores on success', async () => {
+      jest.replaceProperty(Platform, 'OS', 'android');
+      mockAuthenticateAsync.mockResolvedValue({ success: true });
+
+      const result = await Authentication.storeLocalPasswordWithBiometrics(
+        localPassword,
+        AUTHENTICATION_TYPE.DEVICE_AUTHENTICATION,
+      );
+
+      expect(result).toBe(true);
+      expect(mockAuthenticateAsync).toHaveBeenCalledWith(
+        expect.objectContaining({ disableDeviceFallback: true }),
+      );
+      expect(Authentication.storePassword).toHaveBeenCalledWith(
+        localPassword,
+        AUTHENTICATION_TYPE.DEVICE_AUTHENTICATION,
+      );
+    });
+
+    it('returns false and does not store when the Android prompt is rejected', async () => {
+      jest.replaceProperty(Platform, 'OS', 'android');
+      mockAuthenticateAsync.mockResolvedValue({ success: false });
+
+      const result = await Authentication.storeLocalPasswordWithBiometrics(
+        localPassword,
+        AUTHENTICATION_TYPE.BIOMETRIC,
+      );
+
+      expect(result).toBe(false);
+      expect(Authentication.storePassword).not.toHaveBeenCalled();
+    });
+
+    it('returns false when storing the password throws', async () => {
+      jest.replaceProperty(Platform, 'OS', 'ios');
+      mockAuthenticateAsync.mockResolvedValue({ success: true });
+      jest
+        .spyOn(Authentication, 'storePassword')
+        .mockRejectedValue(new Error('keychain failed'));
+
+      const result = await Authentication.storeLocalPasswordWithBiometrics(
+        localPassword,
+        AUTHENTICATION_TYPE.BIOMETRIC,
+      );
+
+      expect(result).toBe(false);
+    });
+  });
+
+  describe('unlockWithRecoveredSecrets', () => {
+    const localPassword = 'local-password';
+    const secrets = [
+      {
+        data: new Uint8Array([1]),
+        type: SecretType.Mnemonic,
+        itemId: 'primary-srp-id',
+        dataType: EncAccountDataType.PrimarySrp,
+      },
+    ] as unknown as Parameters<
+      typeof Authentication.unlockWithRecoveredSecrets
+    >[1];
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const auth = Authentication as any;
+
+    beforeEach(() => {
+      jest.spyOn(ReduxService, 'store', 'get').mockReturnValue({
+        dispatch: jest.fn(),
+        getState: () => ({}),
+      } as unknown as ReduxStore);
+      jest
+        .spyOn(auth, 'restoreSeedlessSecretsToVault')
+        .mockResolvedValue(undefined);
+      jest.spyOn(auth, 'loginVaultCreation').mockResolvedValue(undefined);
+      jest.spyOn(auth, 'dispatchLogin').mockResolvedValue(undefined);
+      jest.spyOn(auth, 'dispatchPasswordSet').mockReturnValue(undefined);
+      jest.spyOn(auth, 'postLoginAsyncOperations').mockResolvedValue(undefined);
+      jest.spyOn(auth, 'navigateAfterUnlock').mockResolvedValue(undefined);
+      jest.spyOn(auth, 'lockApp').mockResolvedValue(undefined);
+      jest
+        .spyOn(Authentication, 'updateAuthPreference')
+        .mockResolvedValue(undefined);
+    });
+
+    it('restores the vault, stores the auth preference, runs onBeforeNavigate, then navigates', async () => {
+      const order: string[] = [];
+      auth.navigateAfterUnlock.mockImplementation(async () => {
+        order.push('navigate');
+      });
+
+      await Authentication.unlockWithRecoveredSecrets(localPassword, secrets, {
+        authType: AUTHENTICATION_TYPE.PASSWORD,
+        onBeforeNavigate: async () => {
+          order.push('beforeNavigate');
+        },
+      });
+
+      expect(auth.restoreSeedlessSecretsToVault).toHaveBeenCalledWith(
+        localPassword,
+        secrets,
+      );
+      expect(auth.loginVaultCreation).toHaveBeenCalledWith(localPassword);
+      expect(Authentication.updateAuthPreference).toHaveBeenCalledWith({
+        password: localPassword,
+        authType: AUTHENTICATION_TYPE.PASSWORD,
+        fallbackToPassword: true,
+      });
+      expect(order).toEqual(['beforeNavigate', 'navigate']);
+    });
+
+    it('skips updating the auth preference when the keychain is already stored', async () => {
+      await Authentication.unlockWithRecoveredSecrets(localPassword, secrets, {
+        authType: AUTHENTICATION_TYPE.BIOMETRIC,
+        keychainStored: true,
+      });
+
+      expect(Authentication.updateAuthPreference).not.toHaveBeenCalled();
+      expect(auth.navigateAfterUnlock).toHaveBeenCalled();
+    });
+
+    it('locks the app and rethrows when restoring the vault fails', async () => {
+      auth.restoreSeedlessSecretsToVault.mockRejectedValue(
+        new Error('No account data found'),
+      );
+
+      await expect(
+        Authentication.unlockWithRecoveredSecrets(localPassword, [], {
+          authType: AUTHENTICATION_TYPE.PASSWORD,
+        }),
+      ).rejects.toThrow('No account data found');
+
+      expect(auth.lockApp).toHaveBeenCalledWith({
+        reset: false,
+        navigateToLogin: false,
+      });
+      expect(auth.navigateAfterUnlock).not.toHaveBeenCalled();
+    });
+  });
+
   describe('storePassword', () => {
     const mockPassword = 'test-password-123';
 
