@@ -142,9 +142,7 @@ const MoneyVaultApysChart = ({
     [geometry?.coordinates],
   );
   const selectedPoint =
-    activeIndex === null
-      ? model.points[model.points.length - 1]
-      : model.points[activeIndex];
+    activeIndex === null ? model.points.at(-1) : model.points[activeIndex];
   const selectedCoordinate =
     geometry === undefined
       ? undefined
@@ -386,7 +384,7 @@ const MoneyVaultApysChart = ({
               testID={MoneyEarningsViewTestIds.APY_CHART_AXIS_LABEL(index)}
               variant={TextVariant.BodySm}
               color={TextColor.TextAlternative}
-              twClassName={`absolute right-0 text-right ${
+              className={`absolute right-0 text-right ${
                 index === 0 ? '-top-3' : '-bottom-3'
               }`}
               numberOfLines={1}

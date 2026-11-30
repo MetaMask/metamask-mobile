@@ -106,6 +106,38 @@ const AverageApySection = ({
           period?.status === 'available'
             ? formatSignedApyChange(period.absolute_change, period.direction)
             : undefined;
+        const renderApyChange = (): React.ReactElement => {
+          if (isLoading) {
+            return (
+              <Skeleton
+                testID={MoneyEarningsViewTestIds.AVERAGE_APY_CHANGE_LOADING(
+                  key,
+                )}
+                hideChildren
+                twClassName="rounded-md"
+              >
+                <Text variant={TextVariant.BodySm}>
+                  {APY_CHANGE_PLACEHOLDER}
+                </Text>
+              </Skeleton>
+            );
+          }
+
+          if (absoluteChange && period) {
+            return (
+              <Text
+                testID={MoneyEarningsViewTestIds.AVERAGE_APY_CHANGE(key)}
+                variant={TextVariant.BodySm}
+                color={getApyChangeColor(period.direction)}
+                numberOfLines={1}
+              >
+                {absoluteChange}
+              </Text>
+            );
+          }
+
+          return <Box twClassName="h-4" />;
+        };
 
         return (
           <Box
@@ -149,30 +181,7 @@ const AverageApySection = ({
                   {averageApy ?? strings('money.earnings.unavailable')}
                 </Text>
               )}
-              {isLoading ? (
-                <Skeleton
-                  testID={MoneyEarningsViewTestIds.AVERAGE_APY_CHANGE_LOADING(
-                    key,
-                  )}
-                  hideChildren
-                  twClassName="rounded-md"
-                >
-                  <Text variant={TextVariant.BodySm}>
-                    {APY_CHANGE_PLACEHOLDER}
-                  </Text>
-                </Skeleton>
-              ) : absoluteChange && period ? (
-                <Text
-                  testID={MoneyEarningsViewTestIds.AVERAGE_APY_CHANGE(key)}
-                  variant={TextVariant.BodySm}
-                  color={getApyChangeColor(period.direction)}
-                  numberOfLines={1}
-                >
-                  {absoluteChange}
-                </Text>
-              ) : (
-                <Box twClassName="h-4" />
-              )}
+              {renderApyChange()}
             </Box>
           </Box>
         );
@@ -242,6 +251,33 @@ const ApyTab = ({
     );
   }, [refetchHistoricalVaultApys]);
 
+  const renderApyContent = (): React.ReactElement | null => {
+    if (isLoading) {
+      return (
+        <>
+          <EarningsApyHero isLoading />
+          <MoneyVaultApysChartSkeleton />
+        </>
+      );
+    }
+
+    if (!isError && model) {
+      return (
+        <>
+          <EarningsApyHero model={model} selectedPoint={selectedPoint} />
+          <MoneyVaultApysChart
+            model={model}
+            onActiveIndexChange={setSelectedPointIndex}
+            setScrollEnabled={setScrollEnabled}
+            isScreenTransitionComplete={isScreenTransitionComplete}
+          />
+        </>
+      );
+    }
+
+    return null;
+  };
+
   const renderState = (): React.ReactElement | null => {
     if (isError) {
       return (
@@ -280,22 +316,7 @@ const ApyTab = ({
       contentContainerStyle={tw.style('gap-6 px-4 py-2')}
       showsVerticalScrollIndicator={false}
     >
-      {isLoading ? (
-        <>
-          <EarningsApyHero isLoading />
-          <MoneyVaultApysChartSkeleton />
-        </>
-      ) : !isError && model ? (
-        <>
-          <EarningsApyHero model={model} selectedPoint={selectedPoint} />
-          <MoneyVaultApysChart
-            model={model}
-            onActiveIndexChange={setSelectedPointIndex}
-            setScrollEnabled={setScrollEnabled}
-            isScreenTransitionComplete={isScreenTransitionComplete}
-          />
-        </>
-      ) : null}
+      {renderApyContent()}
       {renderState()}
       <MoneyVaultApysChartRangeSelector
         selectedRange={selectedRange}

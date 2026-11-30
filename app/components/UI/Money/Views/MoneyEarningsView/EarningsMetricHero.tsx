@@ -51,9 +51,9 @@ const EarningsMetricHero = ({
       </Text>
       {supportingTextParts?.length ? (
         <Box className="flex-row items-start gap-2">
-          {supportingTextParts.map(({ text, color }, index) => (
+          {supportingTextParts.map(({ text, color }) => (
             <Text
-              key={index}
+              key={`${text}-${color ?? 'default'}`}
               variant={TextVariant.BodyMd}
               color={color ?? TextColor.TextAlternative}
             >
