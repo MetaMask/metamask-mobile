@@ -197,6 +197,21 @@ describe('EventCardStandard', () => {
       });
     });
 
+    it('renders no row avatars when the Event has no image', () => {
+      render(
+        <EventCardStandard
+          event={event([market('market-1')], { imageUrl: undefined })}
+          onPress={jest.fn()}
+        />,
+      );
+
+      (['yes', 'no'] as const).forEach((side) => {
+        expect(
+          screen.queryByTestId(`predict-next-outcome-event-1-${side}-avatar`),
+        ).not.toBeOnTheScreen();
+      });
+    });
+
     it('draws neutral quote bars sized to each price', () => {
       render(
         <EventCardStandard
@@ -298,7 +313,7 @@ describe('EventCardStandard', () => {
       });
     });
 
-    it('shows a placeholder avatar, not the Event image, for a Market without an image', () => {
+    it('shows the Event image for a Market without an image', () => {
       render(
         <EventCardStandard
           event={event([
@@ -310,11 +325,39 @@ describe('EventCardStandard', () => {
       );
 
       expect(
-        screen.getByTestId('predict-next-outcome-event-1-market-2-yes-avatar'),
-      ).toBeOnTheScreen();
+        screen.getByTestId(
+          'predict-next-outcome-event-1-market-1-yes-avatar-image',
+        ).props.source,
+      ).toBe(MARKET_IMAGE_URL('1'));
+      expect(
+        screen.getByTestId(
+          'predict-next-outcome-event-1-market-2-yes-avatar-image',
+        ).props.source,
+      ).toBe(IMAGE_URL);
+    });
+
+    it('renders no avatar on a Market row without any image', () => {
+      render(
+        <EventCardStandard
+          event={event(
+            [
+              market('market-1', '0.31', { imageUrl: MARKET_IMAGE_URL('1') }),
+              market('market-2', '0.24'),
+            ],
+            { imageUrl: undefined },
+          )}
+          onPress={jest.fn()}
+        />,
+      );
+
+      expect(
+        screen.getByTestId(
+          'predict-next-outcome-event-1-market-1-yes-avatar-image',
+        ).props.source,
+      ).toBe(MARKET_IMAGE_URL('1'));
       expect(
         screen.queryByTestId(
-          'predict-next-outcome-event-1-market-2-yes-avatar-image',
+          'predict-next-outcome-event-1-market-2-yes-avatar',
         ),
       ).not.toBeOnTheScreen();
     });

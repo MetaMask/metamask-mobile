@@ -250,15 +250,13 @@ describe('EventCard.OutcomeRow', () => {
     ).toBeOnTheScreen();
   });
 
-  it('keeps an empty avatar placeholder without an image', () => {
+  it('renders no avatar without an image', () => {
     renderRow({ askPrice: '0.42' });
 
     expect(
-      screen.getByTestId('predict-next-outcome-event-1-yes-avatar'),
-    ).toBeOnTheScreen();
-    expect(
-      screen.queryByTestId('predict-next-outcome-event-1-yes-avatar-image'),
+      screen.queryByTestId('predict-next-outcome-event-1-yes-avatar'),
     ).not.toBeOnTheScreen();
+    expect(screen.getByText('Yes')).toBeOnTheScreen();
   });
 
   it('omits the chance when Ask Price is missing', () => {

@@ -1041,7 +1041,7 @@ describe('PredictFeedScreen', () => {
     ).not.toBeOnTheScreen();
   });
 
-  it("shows each Market's image on a multi-Market default card, and a placeholder without one", async () => {
+  it("shows each Market's image on a multi-Market default card, and the Event image without one", async () => {
     const worldSeries: PredictEvent = {
       ...makePredictNextMultiMarketEvent(),
       imageUrl: 'https://example.com/world-series.png',
@@ -1063,12 +1063,33 @@ describe('PredictFeedScreen', () => {
       );
     expect(avatarImage(dodgers.id)?.props.source).toBe(dodgers.imageUrl);
     expect(avatarImage(yankees.id)?.props.source).toBe(yankees.imageUrl);
+    expect(avatarImage(field.id)?.props.source).toBe(worldSeries.imageUrl);
+  });
+
+  it('renders no avatar on a multi-Market row when neither the Market nor the Event has an image', async () => {
+    const worldSeries = makePredictNextMultiMarketEvent();
+    const [dodgers, , field] = worldSeries.markets;
+    configureFeeds({ [NFL_GAMES_FEED_ID]: [worldSeries] });
+
+    const view = renderPredictFeedScreen({
+      venueId: KALSHI_VENUE_ID,
+      feedScreenId: NFL_FEED_SCREEN_ID,
+    });
+
+    const card = await view.findByTestId(
+      PredictHomeTestIds.event(KALSHI_VENUE_ID, worldSeries.id),
+    );
+    const avatar = (marketId: string) =>
+      within(card).queryByTestId(
+        `${PredictHomeTestIds.marketOutcome(worldSeries.id, marketId)}-avatar`,
+      );
+    expect(avatar(dodgers.id)).toBeOnTheScreen();
+    expect(avatar(field.id)).not.toBeOnTheScreen();
     expect(
       within(card).getByTestId(
-        `${PredictHomeTestIds.marketOutcome(worldSeries.id, field.id)}-avatar`,
+        PredictHomeTestIds.marketOutcome(worldSeries.id, field.id),
       ),
     ).toBeOnTheScreen();
-    expect(avatarImage(field.id)).not.toBeOnTheScreen();
   });
 
   it('opens the Order flow from a tradeable Outcome row', async () => {

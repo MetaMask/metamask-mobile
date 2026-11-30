@@ -140,8 +140,9 @@ const makeStandardMarket = ({
 });
 
 /**
- * A non-game Event with three Markets. Dodgers and Yankees carry their own
- * images; Field has none, as when the backend omits Kalshi's placeholder art.
+ * A non-game Event with three Markets and no Event image. Dodgers and Yankees
+ * carry their own images; Field has none, as when the backend omits Kalshi's
+ * placeholder art.
  */
 export const makePredictNextMultiMarketEvent = (): PredictEvent => ({
   ...makeEvent('world-series', 'Who will win the World Series?'),

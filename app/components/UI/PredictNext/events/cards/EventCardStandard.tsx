@@ -51,8 +51,8 @@ const getOutcome = (market: PredictMarket, side: 'yes' | 'no') =>
  * The default presentation: its title and a close date and volume line, then
  * a Yes and a No row for a binary Event, or the Yes row of up to three
  * Markets otherwise. Yes and No rows show the Event's image. Market rows show
- * each Market's own image, or a placeholder without one; the Event's image
- * would repeat on every row.
+ * each Market's own image, or the Event's image when the Market has none. A
+ * row with neither image has no avatar.
  */
 const DefaultStandardCard = ({
   event,
@@ -102,7 +102,7 @@ const DefaultStandardCard = ({
                   event={event}
                   market={market}
                   outcome={getOutcome(market, 'yes')}
-                  imageUrl={market.imageUrl}
+                  imageUrl={market.imageUrl ?? event.imageUrl}
                   onOrder={onOrder}
                   testID={`predict-next-outcome-${event.id}-${market.id}-yes`}
                 />

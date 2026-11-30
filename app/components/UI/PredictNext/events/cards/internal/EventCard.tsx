@@ -289,7 +289,7 @@ interface OutcomeRowProps {
   market: PredictMarket;
   outcome: PredictOutcome;
   label?: string;
-  /** Avatar image; a token-coloured placeholder when absent. */
+  /** Avatar image; the row has no avatar when absent. */
   imageUrl?: string;
   onOrder?: (
     event: PredictEvent,
@@ -300,8 +300,8 @@ interface OutcomeRowProps {
 }
 
 /**
- * One Outcome on a feed card: an avatar, the label over a neutral quote bar,
- * and a muted price pill that opens an Order.
+ * One Outcome on a feed card: an avatar when there is an image, the label over
+ * a neutral quote bar, and a muted price pill that opens an Order.
  */
 const OutcomeRow = ({
   event,
@@ -319,11 +319,11 @@ const OutcomeRow = ({
   return (
     <SharedOutcomeRow.Root>
       <Box twClassName="min-w-0 flex-1 flex-row items-center gap-2">
-        <AvatarBase
-          size={AvatarBaseSize.Lg}
-          testID={testID ? `${testID}-avatar` : undefined}
-        >
-          {imageUrl ? (
+        {imageUrl ? (
+          <AvatarBase
+            size={AvatarBaseSize.Lg}
+            testID={testID ? `${testID}-avatar` : undefined}
+          >
             <ExpoImage
               source={imageUrl}
               style={tw.style('h-full w-full')}
@@ -331,8 +331,8 @@ const OutcomeRow = ({
               recyclingKey={imageUrl}
               testID={testID ? `${testID}-avatar-image` : undefined}
             />
-          ) : null}
-        </AvatarBase>
+          </AvatarBase>
+        ) : null}
         <SharedOutcomeRow.Label
           label={label}
           percent={getAskPricePercent(outcome.askPrice)}
