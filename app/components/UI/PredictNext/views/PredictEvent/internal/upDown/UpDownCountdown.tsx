@@ -19,7 +19,8 @@ import { UpDownEventBodyTestIds } from './UpDownEventBody.testIds';
  * The live window's countdown as the Polymarket Up/Down page's live time
  * slot shows it: a dot, "Live" and the `MM:SS` time left. In the last 60
  * seconds the dot and the timer turn red, as on the Up/Down card. Nothing
- * after the close. The only part of the page that reads the shared
+ * after the close. A screen reader says the pill as one status line, with
+ * the same labels as the Up/Down card. The only part of the page that reads the shared
  * one-second clock, so the rest of the page does not re-render each second.
  */
 export const UpDownCountdown = ({ endsAt }: { endsAt: string }) => {
@@ -38,6 +39,13 @@ export const UpDownCountdown = ({ endsAt }: { endsAt: string }) => {
           ? 'border-error-default bg-error-muted'
           : 'border-success-default bg-success-muted'
       }`}
+      accessible
+      accessibilityLabel={strings(
+        isFinal
+          ? 'predict_next.up_down.status_closing_accessibility_label'
+          : 'predict_next.up_down.status_live_accessibility_label',
+        { time: timer },
+      )}
       testID={UpDownEventBodyTestIds.COUNTDOWN}
     >
       <Box
@@ -52,10 +60,6 @@ export const UpDownCountdown = ({ endsAt }: { endsAt: string }) => {
         variant={TextVariant.BodySm}
         fontWeight={FontWeight.Medium}
         color={isFinal ? TextColor.ErrorDefault : TextColor.SuccessDefault}
-        accessibilityLabel={strings(
-          'predict_next.up_down.countdown_accessibility_label',
-          { time: timer },
-        )}
         testID={UpDownEventBodyTestIds.COUNTDOWN_TIMER}
       >
         {timer}
