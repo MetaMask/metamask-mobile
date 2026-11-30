@@ -26,7 +26,6 @@ import {
   setExistingUser,
   logIn,
   passwordSet,
-  setMoneyOnboardingSeen,
   setMoneySplashSeen,
 } from '../../actions/user';
 import { clearOnboarding } from '../../actions/onboarding';
@@ -89,6 +88,11 @@ const mockClearBrazeUser = jest.fn();
 
 jest.mock('../Braze', () => ({
   clearBrazeUser: () => mockClearBrazeUser(),
+}));
+
+const mockClearMoneyMfaDeviceState = jest.fn();
+jest.mock('../../lib/Money/mfa/clearMoneyMfaDeviceState', () => ({
+  clearMoneyMfaDeviceState: () => mockClearMoneyMfaDeviceState(),
 }));
 
 jest.mock('../Braze/resetInProgress', () => {
@@ -5092,6 +5096,12 @@ describe('Authentication', () => {
       EngineClass.disableAutomaticVaultBackup = false;
     });
 
+    it('clears the Money 2FA state saved on the device', async () => {
+      await Authentication.deleteWallet();
+
+      expect(mockClearMoneyMfaDeviceState).toHaveBeenCalledTimes(1);
+    });
+
     it('calls resetWalletState followed by deleteUser', async () => {
       // Arrange
       const resetWalletStateSpy = jest.spyOn(
@@ -5144,9 +5154,6 @@ describe('Authentication', () => {
       expect(createDataDeletionTaskMock).toHaveBeenCalledTimes(1);
       expect(removeItemSpy).toHaveBeenCalledWith(OPTIN_META_METRICS_UI_SEEN);
       expect(deleteWalletMockDispatch).toHaveBeenCalledWith(clearOnboarding());
-      expect(deleteWalletMockDispatch).toHaveBeenCalledWith(
-        setMoneyOnboardingSeen(false),
-      );
       expect(deleteWalletMockDispatch).toHaveBeenCalledWith(
         setMoneySplashSeen(false),
       );
