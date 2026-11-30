@@ -77,8 +77,10 @@ describe('feedScreens', () => {
         CRYPTO_SCREEN,
       ]);
 
-      expect(getFeedScreen('crypto', withKey)?.liveFeedId).toBe('venue-live');
-      expect(getFeedScreen('crypto', withoutKey)).not.toHaveProperty(
+      expect(getFeedScreen('crypto', withKey)?.tabs[0].liveFeedId).toBe(
+        'venue-live',
+      );
+      expect(getFeedScreen('crypto', withoutKey)?.tabs[0]).not.toHaveProperty(
         'liveFeedId',
       );
       expect(
@@ -88,8 +90,34 @@ describe('feedScreens', () => {
             'nfl-games': 'g',
             'crypto-up-down-live': 'venue-live',
           }),
-        )?.liveFeedId,
+        )?.tabs[0].liveFeedId,
       ).toBeUndefined();
+    });
+
+    it('names the live Up/Down Feed only on the tab whose Feed has it', () => {
+      const capabilities = readyCapabilities(
+        {
+          crypto: 'venue-crypto',
+          'crypto-up-down-live': 'venue-live',
+          'politics-trump': 'venue-trump',
+        },
+        [
+          {
+            id: 'mixed',
+            title: 'Mixed',
+            tabs: [
+              { id: 'crypto', title: 'Crypto', feed: 'crypto' },
+              { id: 'trump', title: 'Trump', feed: 'politics-trump' },
+            ],
+          },
+        ],
+      );
+
+      const [cryptoTab, trumpTab] =
+        getFeedScreen('mixed', capabilities)?.tabs ?? [];
+
+      expect(cryptoTab.liveFeedId).toBe('venue-live');
+      expect(trumpTab).not.toHaveProperty('liveFeedId');
     });
 
     it('labels a known screen and its tabs, resolving each tab to the Venue Feed ID in catalog order', () => {

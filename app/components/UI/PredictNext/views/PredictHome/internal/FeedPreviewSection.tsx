@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React from 'react';
 import { Pressable, type LayoutChangeEvent } from 'react-native';
 import {
   Box,
@@ -27,12 +27,12 @@ interface FeedPreviewSectionProps {
   /** The live Up/Down Feed that goes with the section's Feed, when the Venue
    * serves it: its cards show above the section's Events. */
   liveFeedId?: PredictFeedId;
-  /** The most cards each list shows: up to this many live Up/Down cards,
-   * then up to this many of the section's own Events. Live cards never take
-   * the room of the section's Events. */
+  /** Under live cards, the most cards each list shows: up to this many live
+   * Up/Down cards, then up to this many of the section's own Events. Live
+   * cards never take the room of the section's Events. */
   cardLimit: number;
-  /** The device tier is not known yet: start no live read, so its size is
-   * never read twice. */
+  /** The device tier is not known yet: start no live read, like Home's other
+   * reads. */
   isHeld?: boolean;
   /** The catalog's section ID; the section's test IDs use it. */
   sectionId: string;
@@ -76,21 +76,22 @@ export const FeedPreviewSection = ({
   onRetry,
   onLayout,
 }: FeedPreviewSectionProps) => {
-  const liveParams = useMemo(() => ({ limit: cardLimit }), [cardLimit]);
   const liveWindows = useLiveWindowCardEvents(
     venueId,
     isHeld ? undefined : liveFeedId,
-    liveParams,
   );
   const liveEvents = liveWindows.slice(0, cardLimit);
   const hasLiveEvents = liveEvents.length > 0;
   // An Event the live block shows never shows twice: the Crypto Feed can list
-  // the same windows.
+  // the same windows. The Feed's own Events are capped only under live cards,
+  // where Home read extra to fill the room of the windows it drops.
   const liveIds = new Set(liveEvents.map((event) => event.id));
-  const cards = [
-    ...liveEvents,
-    ...events.filter((event) => !liveIds.has(event.id)).slice(0, cardLimit),
-  ];
+  const cards = hasLiveEvents
+    ? [
+        ...liveEvents,
+        ...events.filter((event) => !liveIds.has(event.id)).slice(0, cardLimit),
+      ]
+    : events;
 
   const renderEvent = (event: PredictEvent) => {
     const handlePress = () => onOpenEvent(event);

@@ -2,6 +2,7 @@ import React from 'react';
 import { render, screen } from '@testing-library/react-native';
 import cryptoUpDownLiveFeed from '../contracts/v1/fixtures/crypto-up-down-live-feed.json';
 import { parsePredictFeed } from '../contracts/v1/marketData';
+import { useFeedRefresh } from '../../../Views/TrendingView/hooks/useFeedRefresh';
 import { useFeed } from '../hooks/useFeed';
 import { usePredictImplementation } from '../implementation';
 import { useVenueCapabilities } from '../capabilities';
@@ -153,12 +154,18 @@ describe('PredictCryptoCarousel', () => {
     );
   });
 
-  it('reads no live Feed and renders nothing while the flag is off', () => {
+  it('reads no live Feed, no Venue catalog and renders nothing while the flag is off', () => {
     given({ live: ['btc-live'], isEnabled: false });
 
     render(<PredictCryptoCarousel onViewAll={jest.fn()} />);
 
     expect(liveReads()).toEqual([]);
+    expect(useVenueCapabilities).not.toHaveBeenCalledWith('kalshi');
+    expect(useFeedRefresh).toHaveBeenCalledWith(
+      undefined,
+      expect.any(Function),
+      false,
+    );
     expect(screen.queryByTestId('carousel')).toBeNull();
   });
 
