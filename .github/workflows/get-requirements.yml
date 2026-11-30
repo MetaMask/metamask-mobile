@@ -229,7 +229,8 @@ jobs:
             reason="${ALL_CHANGES_COUNT} changed files (cap ${MAX_FILES})"
           else
             for file in $ALL_CHANGES_LIST; do
-              if [[ ! "$file" =~ ^[A-Za-z0-9_./@+-]+$ ]]; then
+              # No leading dash, or a root file named like a Jest option would be read as one.
+              if [[ ! "$file" =~ ^[A-Za-z0-9_./@+][A-Za-z0-9_./@+-]*$ ]]; then
                 files=()
                 reason="unsafe path '${file}'"
                 break

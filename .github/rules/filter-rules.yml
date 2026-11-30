@@ -151,6 +151,7 @@ jest_full_run_triggers:
   - 'jest.config*.js'
   - 'babel.config*.js'
   - 'scripts/babel/**'
+  - 'scripts/react-compiler.js'
   - 'package.json'
   - 'yarn.lock'
   - 'patches/**'
