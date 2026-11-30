@@ -56,6 +56,17 @@ export interface KalshiTermsDocument {
   url: string;
 }
 
+/**
+ * Whether a Kalshi document is the privacy policy. The `key` is the vendor
+ * disclaimer id from kyc-api, so its exact format is not ours to rely on; the
+ * title is matched too in case the id does not name the document.
+ *
+ * @param legalDocument - One Kalshi document from the catalog.
+ * @returns True when the key or title mentions privacy.
+ */
+const isPrivacyPolicyDocument = ({ key, title }: KalshiTermsDocument) =>
+  /privacy/i.test(key) || /privacy/i.test(title);
+
 const DocumentRow = ({
   legalDocument,
 }: {
@@ -131,8 +142,7 @@ const KalshiTerms = ({
   const [scrollOffset, setScrollOffset] = useState(0);
 
   const privacyPolicyUrl =
-    documents.find(({ key }) => key.startsWith('kalshi-privacy-policy'))?.url ??
-    KALSHI_PRIVACY_POLICY_URL;
+    documents.find(isPrivacyPolicyDocument)?.url ?? KALSHI_PRIVACY_POLICY_URL;
 
   const toggleSocureConsent = useCallback(
     () => checkboxRef.current?.toggle(),
@@ -312,6 +322,7 @@ const KalshiTerms = ({
               variant={TextVariant.BodySm}
               color={TextColor.ErrorDefault}
               twClassName="text-center"
+              accessibilityRole="alert"
               testID={KalshiTermsSelectorsIDs.ERROR}
             >
               {error}

@@ -158,6 +158,48 @@ describe('KalshiTerms', () => {
     expect(openUrlSpy).toHaveBeenLastCalledWith(KALSHI_PRIVACY_POLICY_URL);
   });
 
+  it('uses the privacy policy from the catalog when its id has another prefix', () => {
+    const { getByTestId } = renderPage({
+      documents: [
+        ...DOCUMENTS.slice(0, 2),
+        {
+          key: 'privacy-v1',
+          title: 'Kalshi Privacy Policy',
+          url: 'https://kalshi.example/privacy-v1',
+        },
+      ],
+    });
+
+    fireEvent.press(
+      getByTestId(KalshiTermsSelectorsIDs.AGREEMENT_PRIVACY_LINK),
+    );
+
+    expect(openUrlSpy).toHaveBeenLastCalledWith(
+      'https://kalshi.example/privacy-v1',
+    );
+  });
+
+  it('uses the privacy policy from the catalog when only its title names it', () => {
+    const { getByTestId } = renderPage({
+      documents: [
+        ...DOCUMENTS.slice(0, 2),
+        {
+          key: 'kalshiex-doc-3',
+          title: 'Privacy Policy',
+          url: 'https://kalshi.example/privacy-by-title',
+        },
+      ],
+    });
+
+    fireEvent.press(
+      getByTestId(KalshiTermsSelectorsIDs.AGREEMENT_PRIVACY_LINK),
+    );
+
+    expect(openUrlSpy).toHaveBeenLastCalledWith(
+      'https://kalshi.example/privacy-by-title',
+    );
+  });
+
   it('goes back from the header', () => {
     const { getByTestId, onBack } = renderPage();
 
@@ -171,6 +213,15 @@ describe('KalshiTerms', () => {
 
     expect(getByTestId(KalshiTermsSelectorsIDs.ERROR)).toHaveTextContent(
       'Kalshi is unavailable',
+    );
+  });
+
+  it('marks the error as an alert for screen readers', () => {
+    const { getByTestId } = renderPage({ error: 'Kalshi is unavailable' });
+
+    expect(getByTestId(KalshiTermsSelectorsIDs.ERROR)).toHaveProp(
+      'accessibilityRole',
+      'alert',
     );
   });
 
