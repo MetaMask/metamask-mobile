@@ -7,6 +7,33 @@ const baseConfig = require('./babel.config');
 // plugin name for both string and `[name, options]` forms — otherwise the global
 // inliner survives here and bakes env vars into every file at transform time,
 // defeating the per-file `exclude` list below (e.g. app/util/environment.ts).
+const eagerImports =
+  /^(react|react-native|react-native-reanimated|react-native-worklets|react-native-gesture-handler|react-native-get-random-values|react-native-url-polyfill|@ethersproject\/shims|reflect-metadata|i18n-js|@metamask\/native-utils|@keystonehq\/ur-decoder|.*usePredictOrderPreview)(\/|$)/;
+
+const lazyImports = (specifier) => 
+  !(
+    eagerImports.test(specifier) ||
+    /@testing-library\//.test(specifier) ||
+    /polyfill|shim/i.test(specifier) ||
+    /(^|\/)(app\/util\/test|util\/test|tests\/component-view|component-view|__mocks__|locales\/i18n|core\/Engine|store|deviceCapability|networkTierSnapshot|latencyStore)(\/|$)/.test(
+      specifier,
+    )
+  );
+
+const isExpoPreset = (preset) =>
+  (Array.isArray(preset) ? preset[0] : preset) === 'babel-preset-expo';
+
+const expoOptions = (() => {
+  const entry = baseConfig.presets.find(isExpoPreset);
+  return Array.isArray(entry) ? entry[1] : {};
+})();
+
+const newPresets = baseConfig.presets.map((preset) =>
+  isExpoPreset(preset)
+    ? ['babel-preset-expo', { ...expoOptions, lazyImports }]
+    : preset,
+);
+
 const newPlugins = baseConfig.plugins.filter((plugin) => {
   const name = Array.isArray(plugin) ? plugin[0] : plugin;
   return name !== 'transform-inline-environment-variables';
@@ -151,10 +178,29 @@ const newOverrides = [
     ],
     plugins: ['transform-inline-environment-variables'],
   },
+  {
+    test: (filename) =>
+      /\/(app\/components\/Nav\/App\/(App|ControllerEventToastBridge|index)|app\/components\/Nav\/Main|app\/components\/UI\/Predict|app\/components\/UI\/QRHardware|app\/core\/Multichain|app\/components\/UI\/Rewards\/utils|app\/core\/SDKConnect|app\/core\/WalletConnect|app\/util\/support|app\/util\/Logger|app\/components\/UI\/NetworkModal|app\/components\/UI\/Ramp\/Aggregator\/hooks|app\/lib\/ppom\/ppom-util|app\/selectors\/featureFlagController)(\/|\.)/.test(
+        filename,
+      ) ||
+      /\/app\/core\/(AppStateEventListener|redux|AppConstants|processAttribution|DeeplinkManager|Analytics|RPCMethods\/networkChecker(\.util)?)\.tsx?$/.test(
+        filename,
+      ) ||
+      /\/tests\/component-view\//.test(filename),
+    presets: [['babel-preset-expo', { ...expoOptions, lazyImports: false }]],
+  },
+  {
+    test: (filename) =>
+      /\.(test|spec)\.[jt]sx?$/.test(filename) ||
+      /app\/util\/test\//.test(filename) ||
+      /app\/util\/deviceCapability\//.test(filename),
+    presets: [['babel-preset-expo', { ...expoOptions, lazyImports: false }]],
+  },
 ];
 
 module.exports = {
   ...baseConfig,
+  presets: newPresets,
   plugins: newPlugins,
   overrides: newOverrides,
 };

@@ -1,0 +1,14 @@
+diff --git a/build/CoverageReporter.js b/build/CoverageReporter.js
+index 48ba4feb38349cb1a5671635ebf5841bbf5c31fa..52343ba34bfc0453725e7a52cc51994e27779121 100644
+--- a/build/CoverageReporter.js
++++ b/build/CoverageReporter.js
+@@ -200,6 +200,9 @@ class CoverageReporter extends _BaseReporter.default {
+     this._checkThreshold(map);
+   }
+   async _addUntestedFiles(testContexts) {
++    if (process.env.JEST_SKIP_UNTESTED_FILES === '1') {
++      return;
++    }
+     const files = [];
+     testContexts.forEach(context => {
+       const config = context.config;

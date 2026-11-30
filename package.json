@@ -343,7 +343,8 @@
     "http-proxy@npm:^1.18.1/follow-redirects": "1.16.3",
     "@open-rpc/server-js@npm:1.9.3/body-parser": "1.20.9",
     "express@npm:4.22.2/body-parser": "1.20.9",
-    "mockttp@npm:3.15.2/body-parser": "1.20.9"
+    "mockttp@npm:3.15.2/body-parser": "1.20.9",
+    "@jest/reporters@npm:^29.7.0": "patch:@jest/reporters@npm%3A29.7.0#~/.yarn/patches/@jest-reporters-npm-29.7.0-2561cd7a09.patch"
   },
   "dependencies": {
     "@braze/react-native-sdk": "23.0.0",
