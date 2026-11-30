@@ -273,23 +273,6 @@ const ApyTab = ({
       );
     }
 
-    if (!model) {
-      return (
-        <Box
-          testID={MoneyEarningsViewTestIds.APY_EMPTY}
-          className="items-center justify-center px-4 py-8"
-        >
-          <Text
-            variant={TextVariant.BodyMd}
-            color={TextColor.TextAlternative}
-            className="text-center"
-          >
-            {strings('money.earnings.apy_empty')}
-          </Text>
-        </Box>
-      );
-    }
-
     return null;
   };
 

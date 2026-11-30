@@ -10309,7 +10309,6 @@
       "apy_accessibility_reset": "Show current APY",
       "apy_error": "We couldn't load APY data. Try again.",
       "apy_retry": "Try again",
-      "apy_empty": "No APY history yet.",
       "monad": "Monad",
       "chart_empty": "No allocation data is available yet.",
       "chart_invalid": "We couldn't display allocation data. Try again later.",

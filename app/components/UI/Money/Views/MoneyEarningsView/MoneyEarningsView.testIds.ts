@@ -31,7 +31,6 @@ export const MoneyEarningsViewTestIds = {
   APY_LOADING: 'money-earnings-view-apy-loading',
   APY_CHART_LOADING: 'money-earnings-view-apy-chart-loading',
   APY_ERROR: 'money-earnings-view-apy-error',
-  APY_EMPTY: 'money-earnings-view-apy-empty',
   APY_RETRY: 'money-earnings-view-apy-retry',
   AVERAGE_APY_SECTION: 'money-earnings-view-average-apy-section',
   AVERAGE_APY_HEADER: 'money-earnings-view-average-apy-header',
