@@ -563,122 +563,137 @@ export class PredictLiveDataClient implements PredictLiveDataTransport {
   }
 
   #onFrame(frame: PredictLiveDataServerFrame, venueId: PredictVenueId): void {
-    if (frame.type === 'welcome') {
-      if (frame.protocol !== PROTOCOL_VERSION) {
-        this.#protocolRejected = true;
-        Logger.log(
-          'PredictLiveDataClient: unsupported live-data protocol',
-          frame.protocol,
-        );
-        this.#endConnectTrace({ success: false, reason: 'protocol' });
-        this.disconnect();
+    switch (frame.type) {
+      case 'welcome':
+        this.#onWelcome(frame, venueId);
         return;
-      }
-      this.#welcomed = true;
-      this.#endConnectTrace({
-        success: true,
-        reason: 'welcome',
-        marketWatchCount: this.#topics.market.watchCounts.size,
-        gameWatchCount: this.#topics.game.watchCounts.size,
-        indexWatchCount: this.#topics.index.watchCounts.size,
-      });
-      this.#reconnectAttempts = 0;
-      this.#loggedReconnectCap = false;
-      this.#forEachTopic((state) => {
-        state.applyLimits(frame.limits?.[state.topic]);
-        state.serverIds.clear();
-        this.#sendSubscription('subscribe', state.topic, venueId, [
-          ...state.watchCounts.keys(),
-        ]);
-      });
-      return;
-    }
-
-    if (frame.type === 'error') {
-      // `topic: "index"` marks an index error. An error without a topic is
-      // matched by Event id: a game Event id is never an index watch.
-      const index = this.#topics.index;
-      const indexEventIds = ((frame.events ?? []) as PredictEntityId[]).filter(
-        (eventId) => index.watchCounts.has(eventId),
-      );
-      if (frame.topic === 'index' || indexEventIds.length > 0) {
-        if (indexEventIds.length === 0) {
-          // Usually a late error for an Event we already released. Log each
-          // code once, to the dev log only: a stale feed repeats the frame.
-          if (!this.#loggedUnmatchedIndexErrors.has(frame.code)) {
-            this.#loggedUnmatchedIndexErrors.add(frame.code);
-            DevLogger.log(
-              'PredictLiveDataClient: index error for no watched Event',
-              frame.code,
-            );
-          }
-          return;
-        }
-        indexEventIds.forEach((eventId) => {
-          if (INDEX_REFUSAL_CODES.has(frame.code)) {
-            // The server does not hold this Event, so a later release must
-            // not send it an unsubscribe.
-            index.serverIds.delete(eventId);
-          }
-          this.#onIndexError?.({
+      case 'error':
+        this.#onErrorFrame(frame, venueId);
+        return;
+      case 'unsubscribed':
+        // A plain `unsubscribed` only acknowledges our own `unsubscribe`, which
+        // already released locally. Only a frame with a `reason` is the server
+        // letting go of an Event on its own.
+        if (frame.topic === 'index' && frame.reason !== undefined) {
+          this.#onIndexUnsubscribed(
             venueId,
-            eventId,
-            code: frame.code,
-            message: frame.message,
-          });
-        });
+            frame.events as PredictEntityId[],
+            frame.reason,
+          );
+        }
         return;
-      }
+      case 'game':
+      case 'game_snapshot':
+        if (this.#topics.game.watchCounts.has(frame.game.eventId)) {
+          this.#onGameUpdate(frame.game);
+        }
+        return;
+      case 'quote':
+      case 'quote_snapshot':
+        if (this.#topics.market.watchCounts.has(frame.quote.marketId)) {
+          this.#onQuoteUpdate(frame.quote);
+        }
+        return;
+      case 'index_snapshot':
+        if (this.#topics.index.watchCounts.has(frame.index.eventId)) {
+          this.#onIndexSnapshot?.(frame.index);
+        }
+        return;
+      case 'index':
+        if (this.#topics.index.watchCounts.has(frame.index.eventId)) {
+          this.#onIndexUpdate?.(frame.index);
+        }
+        return;
+      default:
+        return;
+    }
+  }
+
+  #onWelcome(
+    frame: Extract<PredictLiveDataServerFrame, { type: 'welcome' }>,
+    venueId: PredictVenueId,
+  ): void {
+    if (frame.protocol !== PROTOCOL_VERSION) {
+      this.#protocolRejected = true;
       Logger.log(
-        'PredictLiveDataClient: server error',
-        frame.code,
-        frame.message,
+        'PredictLiveDataClient: unsupported live-data protocol',
+        frame.protocol,
       );
+      this.#endConnectTrace({ success: false, reason: 'protocol' });
+      this.disconnect();
       return;
     }
+    this.#welcomed = true;
+    this.#endConnectTrace({
+      success: true,
+      reason: 'welcome',
+      marketWatchCount: this.#topics.market.watchCounts.size,
+      gameWatchCount: this.#topics.game.watchCounts.size,
+      indexWatchCount: this.#topics.index.watchCounts.size,
+    });
+    this.#reconnectAttempts = 0;
+    this.#loggedReconnectCap = false;
+    this.#forEachTopic((state) => {
+      state.applyLimits(frame.limits?.[state.topic]);
+      state.serverIds.clear();
+      this.#sendSubscription('subscribe', state.topic, venueId, [
+        ...state.watchCounts.keys(),
+      ]);
+    });
+  }
 
-    // A plain `unsubscribed` only acknowledges our own `unsubscribe`, which
-    // already released locally. Only a frame with a `reason` is the server
-    // letting go of an Event on its own.
-    if (
-      frame.type === 'unsubscribed' &&
-      frame.topic === 'index' &&
-      frame.reason !== undefined
-    ) {
-      this.#onIndexUnsubscribed(
+  #onErrorFrame(
+    frame: Extract<PredictLiveDataServerFrame, { type: 'error' }>,
+    venueId: PredictVenueId,
+  ): void {
+    // `topic: "index"` marks an index error. An error without a topic is
+    // matched by Event id: a game Event id is never an index watch.
+    const index = this.#topics.index;
+    const indexEventIds = ((frame.events ?? []) as PredictEntityId[]).filter(
+      (eventId) => index.watchCounts.has(eventId),
+    );
+    if (frame.topic === 'index' || indexEventIds.length > 0) {
+      this.#onIndexErrorFrame(frame, venueId, indexEventIds);
+      return;
+    }
+    Logger.log(
+      'PredictLiveDataClient: server error',
+      frame.code,
+      frame.message,
+    );
+  }
+
+  #onIndexErrorFrame(
+    frame: Extract<PredictLiveDataServerFrame, { type: 'error' }>,
+    venueId: PredictVenueId,
+    indexEventIds: readonly PredictEntityId[],
+  ): void {
+    if (indexEventIds.length === 0) {
+      // Usually a late error for an Event we already released. Log each
+      // code once, to the dev log only: a stale feed repeats the frame.
+      if (!this.#loggedUnmatchedIndexErrors.has(frame.code)) {
+        this.#loggedUnmatchedIndexErrors.add(frame.code);
+        DevLogger.log(
+          'PredictLiveDataClient: index error for no watched Event',
+          frame.code,
+        );
+      }
+      return;
+    }
+    const index = this.#topics.index;
+    indexEventIds.forEach((eventId) => {
+      if (INDEX_REFUSAL_CODES.has(frame.code)) {
+        // The server does not hold this Event, so a later release must
+        // not send it an unsubscribe.
+        index.serverIds.delete(eventId);
+      }
+      this.#onIndexError?.({
         venueId,
-        frame.events as PredictEntityId[],
-        frame.reason,
-      );
-      return;
-    }
-
-    if (frame.type === 'game' || frame.type === 'game_snapshot') {
-      if (this.#topics.game.watchCounts.has(frame.game.eventId)) {
-        this.#onGameUpdate(frame.game);
-      }
-      return;
-    }
-
-    if (frame.type === 'quote' || frame.type === 'quote_snapshot') {
-      if (this.#topics.market.watchCounts.has(frame.quote.marketId)) {
-        this.#onQuoteUpdate(frame.quote);
-      }
-      return;
-    }
-
-    if (frame.type === 'index_snapshot') {
-      if (this.#topics.index.watchCounts.has(frame.index.eventId)) {
-        this.#onIndexSnapshot?.(frame.index);
-      }
-      return;
-    }
-
-    if (frame.type === 'index') {
-      if (this.#topics.index.watchCounts.has(frame.index.eventId)) {
-        this.#onIndexUpdate?.(frame.index);
-      }
-    }
+        eventId,
+        code: frame.code,
+        message: frame.message,
+      });
+    });
   }
 
   /**
