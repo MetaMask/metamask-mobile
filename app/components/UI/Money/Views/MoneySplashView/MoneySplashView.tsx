@@ -75,6 +75,12 @@ const BENEFITS = [
   },
 ] as const;
 
+const isDepositConfirmationRedirect = (
+  redirect: MoneySplashParams['postOnboardingRedirect'],
+) =>
+  redirect?.type === MoneyPostOnboardingRedirectType.DEPOSIT ||
+  redirect?.type === MoneyPostOnboardingRedirectType.BACK;
+
 const resolveCtaAnalytics = (
   redirect: MoneySplashParams['postOnboardingRedirect'],
 ) => {
@@ -85,10 +91,7 @@ const resolveCtaAnalytics = (
     };
   }
 
-  if (
-    redirect?.type === MoneyPostOnboardingRedirectType.DEPOSIT ||
-    redirect?.type === MoneyPostOnboardingRedirectType.BACK
-  ) {
+  if (isDepositConfirmationRedirect(redirect)) {
     return {
       button_intent: MONEY_BUTTON_INTENTS.ADD_MONEY,
       redirect_target: SCREEN_NAMES.MONEY_DEPOSIT,
@@ -160,16 +163,11 @@ export const MoneySplashView = () => {
   const oneShotRedirectStartedRef = useRef(false);
 
   const handleStartEarning = useCallback(() => {
-    const isOneShotRedirect =
-      postOnboardingRedirect?.type ===
-        MoneyPostOnboardingRedirectType.DEPOSIT ||
-      postOnboardingRedirect?.type === MoneyPostOnboardingRedirectType.BACK;
+    if (isDepositConfirmationRedirect(postOnboardingRedirect)) {
+      if (oneShotRedirectStartedRef.current) {
+        return;
+      }
 
-    if (isOneShotRedirect && oneShotRedirectStartedRef.current) {
-      return;
-    }
-
-    if (isOneShotRedirect) {
       oneShotRedirectStartedRef.current = true;
     }
 

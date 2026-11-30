@@ -37,51 +37,25 @@ export interface RenderMoneySplashViewOptions {
   pushedOverProbe?: boolean;
 }
 
-const createMoneySplashHost = (params?: Record<string, unknown>) =>
-  function MoneySplashHost() {
+interface NavigateOnMountOptions {
+  navigate: (navigation: AppNavigationProp) => void;
+  testID?: string;
+  label?: string;
+}
+
+const createNavigateOnMount = ({
+  navigate,
+  testID,
+  label = 'home',
+}: NavigateOnMountOptions) =>
+  function NavigateOnMount() {
     const navigation = useNavigation<AppNavigationProp>();
 
     React.useEffect(() => {
-      if (params) {
-        navigation.navigate(Routes.MONEY.SPLASH, params);
-        return;
-      }
-
-      navigation.navigate(Routes.MONEY.SPLASH);
+      navigate(navigation);
     }, [navigation]);
 
-    return <Text>home</Text>;
-  };
-
-const createMoneySplashProbeHost = () =>
-  function MoneySplashProbeHost() {
-    const navigation = useNavigation<AppNavigationProp>();
-
-    React.useEffect(() => {
-      navigation.navigate(Routes.MONEY.CONFIRMATIONS_ROOT);
-    }, [navigation]);
-
-    return <Text>home</Text>;
-  };
-
-const createMoneySplashProbe = (params?: Record<string, unknown>) =>
-  function MoneySplashProbe() {
-    const navigation = useNavigation<AppNavigationProp>();
-
-    React.useEffect(() => {
-      if (params) {
-        navigation.navigate(Routes.MONEY.SPLASH, params);
-        return;
-      }
-
-      navigation.navigate(Routes.MONEY.SPLASH);
-    }, [navigation]);
-
-    return (
-      <Text testID={getRouteParamsProbeTestId(Routes.MONEY.CONFIRMATIONS_ROOT)}>
-        confirmation
-      </Text>
-    );
+    return <Text testID={testID}>{label}</Text>;
   };
 
 /**
@@ -148,7 +122,10 @@ export function renderMoneySplashView({
 
   if (pushedOverHost) {
     return renderScreenWithRoutes(
-      createMoneySplashHost(params) as unknown as React.ComponentType,
+      createNavigateOnMount({
+        navigate: (navigation) =>
+          navigation.navigate(Routes.MONEY.SPLASH, params),
+      }),
       { name: Routes.MONEY.HOME },
       [
         {
@@ -164,22 +141,28 @@ export function renderMoneySplashView({
 
   if (pushedOverProbe) {
     return renderScreenWithRoutes(
-      createMoneySplashProbeHost(),
+      createNavigateOnMount({
+        navigate: (navigation) =>
+          navigation.navigate(Routes.MONEY.CONFIRMATIONS_ROOT),
+      }),
       { name: Routes.MONEY.HOME },
       [
         {
           name: Routes.MONEY.CONFIRMATIONS_ROOT,
-          Component: createMoneySplashProbe(params),
+          Component: createNavigateOnMount({
+            navigate: (navigation) =>
+              navigation.navigate(Routes.MONEY.SPLASH, params),
+            testID: getRouteParamsProbeTestId(Routes.MONEY.CONFIRMATIONS_ROOT),
+            label: 'confirmation',
+          }),
         },
         {
           name: Routes.MONEY.SPLASH,
           Component: MoneySplashScreen,
         },
-        {
-          name: Routes.CARD.ROOT,
-          Component: createRouteParamsProbe(Routes.CARD.ROOT),
-        },
-        { name: Routes.HOME_TABS },
+        ...routes.filter(
+          ({ name }) => name !== Routes.MONEY.CONFIRMATIONS_ROOT,
+        ),
       ],
       { state },
     );
