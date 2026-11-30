@@ -269,14 +269,102 @@ describe('PredictLiveDataService index topic', () => {
       expect(snapshots).toHaveLength(1);
     });
 
-    it('ignores a snapshot that is older than the cached value', () => {
+    it('keeps the newer cached tick and takes the history of an older snapshot', () => {
       const { watch, callbacks, snapshots } = setup();
       watch();
       callbacks().onIndexUpdate(tick(20));
 
-      callbacks().onIndexSnapshot(snapshot(5));
+      callbacks().onIndexSnapshot(snapshot(5, [0, 5]));
+      snapshots.length = 0;
+      watch();
 
-      expect(snapshots).toEqual([]);
+      expect(snapshots[0]).toMatchObject({ observedAt: iso(20) });
+      expect(snapshots[0].points.map(({ time }) => time)).toEqual([
+        iso(0),
+        iso(5),
+        iso(20),
+      ]);
+    });
+
+    it('replays when the service received the newest frame', () => {
+      jest.useFakeTimers();
+      jest.setSystemTime(new Date(START));
+      const { watch, callbacks, messenger } = setup();
+      const replays: unknown[] = [];
+      messenger.subscribe(`${NAME}:indexSnapshotUpdated`, (_, replay) =>
+        replays.push(replay),
+      );
+      watch();
+      callbacks().onIndexSnapshot(snapshot(3));
+      jest.setSystemTime(new Date(START + 4000));
+      callbacks().onIndexUpdate(tick(4));
+      jest.setSystemTime(new Date(START + 9000));
+
+      watch();
+
+      expect(replays).toEqual([undefined, { receivedAt: START + 4000 }]);
+      jest.useRealTimers();
+    });
+
+    it('replays the upstream_stale error after the snapshot until a tick comes', () => {
+      const { watch, callbacks, failures } = setup();
+      const stale: PredictIndexError = {
+        venueId,
+        eventId,
+        code: 'upstream_stale',
+        message: 'upstream_stale',
+      };
+      watch();
+      callbacks().onIndexSnapshot(snapshot(3));
+      callbacks().onIndexError(stale);
+      failures.length = 0;
+
+      watch();
+      expect(failures).toEqual([stale]);
+
+      callbacks().onIndexUpdate(tick(10));
+      failures.length = 0;
+      watch();
+      expect(failures).toEqual([]);
+    });
+
+    it('does not replay an error other than upstream_stale', () => {
+      const { watch, callbacks, failures } = setup();
+      watch();
+      callbacks().onIndexSnapshot(snapshot(3));
+      callbacks().onIndexError({
+        venueId,
+        eventId,
+        code: 'no_live_data',
+        message: 'no_live_data',
+      });
+      failures.length = 0;
+
+      watch();
+
+      expect(failures).toEqual([]);
+    });
+
+    it('settles a final tick with no settlement value at the last average', () => {
+      const { watch, callbacks, ticks, snapshots } = setup();
+      watch();
+      callbacks().onIndexSnapshot(snapshot(3, [0]));
+      callbacks().onIndexUpdate({
+        ...tick(6, '60100.00'),
+        settlementAverage: { samples: 59, final: true },
+      });
+      snapshots.length = 0;
+      watch();
+
+      expect(ticks[0].settlementAverage).toEqual({
+        samples: 59,
+        final: true,
+        value: '60003.00',
+      });
+      expect(snapshots[0].points[snapshots[0].points.length - 1]).toEqual({
+        time: iso(6),
+        value: '60003.00',
+      });
     });
   });
 

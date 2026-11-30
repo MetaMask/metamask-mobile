@@ -646,13 +646,12 @@ export class PredictLiveDataClient implements PredictLiveDataTransport {
     frame: Extract<PredictLiveDataServerFrame, { type: 'error' }>,
     venueId: PredictVenueId,
   ): void {
-    // `topic: "index"` marks an index error. An error without a topic is
-    // matched by Event id: a game Event id is never an index watch.
-    const index = this.#topics.index;
-    const indexEventIds = ((frame.events ?? []) as PredictEntityId[]).filter(
-      (eventId) => index.watchCounts.has(eventId),
-    );
-    if (frame.topic === 'index' || indexEventIds.length > 0) {
+    // The server tags every index error with `topic: "index"`.
+    if (frame.topic === 'index') {
+      const index = this.#topics.index;
+      const indexEventIds = ((frame.events ?? []) as PredictEntityId[]).filter(
+        (eventId) => index.watchCounts.has(eventId),
+      );
       this.#onIndexErrorFrame(frame, venueId, indexEventIds);
       return;
     }
@@ -668,6 +667,15 @@ export class PredictLiveDataClient implements PredictLiveDataTransport {
     venueId: PredictVenueId,
     indexEventIds: readonly PredictEntityId[],
   ): void {
+    if (!frame.events?.length) {
+      // `invalid_payload` or `unknown_venue`: the client sent a bad frame.
+      Logger.log(
+        'PredictLiveDataClient: index error',
+        frame.code,
+        frame.message,
+      );
+      return;
+    }
     if (indexEventIds.length === 0) {
       // Usually a late error for an Event we already released. Log each
       // code once, to the dev log only: a stale feed repeats the frame.
