@@ -21,6 +21,7 @@ const PASSKEY_IDENTIFIER = { type: 'passkey', value: 'cred' } as Identifier;
 const SRP_ONE = new TextEncoder().encode('seed phrase one');
 const SRP_TWO = new TextEncoder().encode('seed phrase two');
 const LOCAL_PASSWORD = 'local-pw';
+const APPROVAL_OPERATION = 'qa.test';
 
 function createSeedless(options: {
   before: unknown[];
@@ -55,6 +56,7 @@ function createDependencies(
       seedless as unknown as MfaRecoveryFullRetrievalDependencies['seedless'],
     identifierType,
     localPassword: LOCAL_PASSWORD,
+    approvalOperation: APPROVAL_OPERATION,
   };
 }
 
@@ -111,6 +113,7 @@ describe('runMfaRecoveryFullRetrieval', () => {
     await runMfaRecoveryFullRetrieval(service, createDependencies(seedless));
 
     expect(order).toStrictEqual(['fetch', 'read', 'open_session', 'recover:9']);
+    expect(mockOpenRecoverySession).toHaveBeenCalledWith(APPROVAL_OPERATION);
   });
 
   it('reads the recovery secret with the passkey identifier when the user chose passkey', async () => {

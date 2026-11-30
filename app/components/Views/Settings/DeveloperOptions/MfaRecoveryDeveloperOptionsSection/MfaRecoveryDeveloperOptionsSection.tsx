@@ -226,12 +226,7 @@ const MfaRecoveryDeveloperOptionsSection = () => {
       setError(null);
 
       try {
-        const runResult = await runner(
-          createMfaRecoveryService({
-            approvalOperation: AAL2_APPROVAL_OPERATION,
-          }),
-          setStep,
-        );
+        const runResult = await runner(createMfaRecoveryService(), setStep);
         setResult(formatResult(runResult));
         return true;
       } catch (runError) {
@@ -294,6 +289,7 @@ const MfaRecoveryDeveloperOptionsSection = () => {
             seedless: Engine.context.SeedlessOnboardingController,
             identifierType,
             localPassword,
+            approvalOperation: AAL2_APPROVAL_OPERATION,
           },
           onStep,
         );

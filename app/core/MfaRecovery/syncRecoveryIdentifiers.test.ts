@@ -55,14 +55,12 @@ describe('syncRecoveryAfterEnroll', () => {
     jest.clearAllMocks();
   });
 
-  it('builds the service with only the setup approval operation', async () => {
+  it('builds the service with no options', async () => {
     createService();
 
     await syncRecoveryAfterEnroll('totp', { verifyMfa });
 
-    expect(createMfaRecoveryService).toHaveBeenCalledWith({
-      approvalOperation: PASSWORDLESS_RECOVERY_SETUP_OPERATION,
-    });
+    expect(createMfaRecoveryService).toHaveBeenCalledWith();
   });
 
   it('verifies the user before setting recovery up on first enrollment', async () => {
@@ -82,7 +80,9 @@ describe('syncRecoveryAfterEnroll', () => {
     await syncRecoveryAfterEnroll('passkey', { verifyMfa });
 
     expect(service.setUp).toHaveBeenCalledTimes(1);
-    expect(service.setUp).toHaveBeenCalledWith();
+    expect(service.setUp).toHaveBeenCalledWith({
+      approvalOperation: PASSWORDLESS_RECOVERY_SETUP_OPERATION,
+    });
     expect(service.addIdentifier).not.toHaveBeenCalled();
   });
 
@@ -186,14 +186,12 @@ describe('removePasskeyFromRecovery', () => {
     jest.clearAllMocks();
   });
 
-  it('builds the service with only the setup approval operation', async () => {
+  it('builds the service with no options', async () => {
     createService();
 
     await removePasskeyFromRecovery('credential', { verifyMfa });
 
-    expect(createMfaRecoveryService).toHaveBeenCalledWith({
-      approvalOperation: PASSWORDLESS_RECOVERY_SETUP_OPERATION,
-    });
+    expect(createMfaRecoveryService).toHaveBeenCalledWith();
   });
 
   it('verifies the user before removing the enrolled passkey', async () => {

@@ -3,7 +3,6 @@ import { getMfaRecoveryServiceMessenger } from '../Engine/messengers/mfa-recover
 import {
   MfaRecoveryService,
   type MfaRecoveryServiceMessenger,
-  type MfaRecoveryServiceOptions,
 } from './services/mfa-recovery-service';
 
 /**
@@ -28,18 +27,13 @@ function getServiceMessenger(): MfaRecoveryServiceMessenger {
 }
 
 /**
- * Builds a recovery service for one run of a flow, wired to the Engine
- * controllers. The caller verifies the user before calling service methods
- * that require it.
+ * Builds a recovery service wired to the Engine controllers. The caller
+ * verifies the user before calling service methods that require it.
  *
- * @param options - The run's approval options.
  * @returns The service.
  */
-export function createMfaRecoveryService(
-  options: Omit<MfaRecoveryServiceOptions, 'messenger'>,
-): MfaRecoveryService {
+export function createMfaRecoveryService(): MfaRecoveryService {
   return new MfaRecoveryService({
-    ...options,
     messenger: getServiceMessenger(),
   });
 }

@@ -96,11 +96,11 @@ export type MfaRecoveryServiceMessenger = Messenger<
 export interface MfaRecoveryServiceOptions {
   /** Reaches the MFA recovery, seedless, keyring, and Auth controllers. */
   messenger: MfaRecoveryServiceMessenger;
-  /** The MFA reason the recovery approvals are requested for. */
-  approvalOperation: string;
 }
 
 export interface MfaRecoverySetupOptions {
+  /** The MFA reason the recovery approvals are requested for. */
+  approvalOperation: string;
   /** Reject with {@link IdentifierNotApprovedError} if Auth approved no trusted passkey. */
   requirePasskey?: boolean;
 }
@@ -141,22 +141,18 @@ export class IdentifierNotApprovedError extends MfaRecoveryControllerError {
 }
 
 /**
- * Runs MFA recovery flows against the escrow and the TOPRF nodes. One instance
- * serves one run of a flow, and `approvalOperation` ties it to how that run
- * proves the user. Methods that need the user verified (`prepareRun`, `setUp`,
- * `addIdentifier`, `removeIdentifier`, `openRecoverySession`, `mintAal2Token`)
- * require the caller to have verified the user first.
+ * Runs MFA recovery flows against the escrow and the TOPRF nodes. Methods that
+ * need the user verified (`prepareRun`, `setUp`, `addIdentifier`,
+ * `removeIdentifier`, `openRecoverySession`, `mintAal2Token`) require the
+ * caller to have verified the user first.
  */
 export class MfaRecoveryService {
   readonly #messenger: MfaRecoveryServiceMessenger;
-
-  readonly #options: MfaRecoveryServiceOptions;
 
   readonly #siweSigner: SiweSigner;
 
   constructor(options: MfaRecoveryServiceOptions) {
     this.#messenger = options.messenger;
-    this.#options = options;
     this.#siweSigner = createSrpSiweSignerFromMessenger(this.#messenger);
   }
 
@@ -270,8 +266,10 @@ export class MfaRecoveryService {
   /**
    * Mints an approval for the TOPRF nodes. The caller must verify the user
    * first, since the approval requires a verification session.
+   *
+   * @param approvalOperation - The MFA reason the approval is requested for.
    */
-  async mintAal2Token(): Promise<string> {
+  async mintAal2Token(approvalOperation: string): Promise<string> {
     const { approval } = await this.#messenger.call(
       'AuthenticationController:requestMfaApproval',
       {
@@ -279,7 +277,7 @@ export class MfaRecoveryService {
         audiences: [getToprfRecoveryConfig().aal2Audience],
         requireVerification: true,
         includeIdentifiers: false,
-        reason: { operation: this.#options.approvalOperation },
+        reason: { operation: approvalOperation },
       },
     );
     return approval;
@@ -316,9 +314,11 @@ export class MfaRecoveryService {
   /**
    * Authenticates with the TOPRF nodes at aal2 for vault recovery. The caller
    * must verify the user first.
+   *
+   * @param approvalOperation - The MFA reason the approval is requested for.
    */
-  async openRecoverySession(): Promise<void> {
-    const aal2Token = await this.mintAal2Token();
+  async openRecoverySession(approvalOperation: string): Promise<void> {
+    const aal2Token = await this.mintAal2Token(approvalOperation);
     const { authConnectionId, groupedAuthConnectionId } =
       getToprfRecoveryConfig();
     await this.#messenger.call(
@@ -371,8 +371,9 @@ export class MfaRecoveryService {
    * The caller must verify the user first.
    */
   async setUp({
+    approvalOperation,
     requirePasskey = false,
-  }: MfaRecoverySetupOptions = {}): Promise<MfaRecoverySetupResult> {
+  }: MfaRecoverySetupOptions): Promise<MfaRecoverySetupResult> {
     if (this.#seedlessState().envelope) {
       return 'already_enabled';
     }
@@ -432,7 +433,7 @@ export class MfaRecoveryService {
           );
         }
 
-        await this.openRecoverySession();
+        await this.openRecoverySession(approvalOperation);
         // migrateToEnvelope rejects vaults whose data types are not migrated yet.
         // runMigrations is a no-op once they are.
         await this.#messenger.call(

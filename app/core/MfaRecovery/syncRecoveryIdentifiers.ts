@@ -28,13 +28,13 @@ export async function syncRecoveryAfterEnroll(
   options: SyncRecoveryAfterEnrollOptions,
 ): Promise<void> {
   const { verifyMfa } = options;
-  const service = createMfaRecoveryService({
-    approvalOperation: PASSWORDLESS_RECOVERY_SETUP_OPERATION,
-  });
+  const service = createMfaRecoveryService();
 
   if (service.getStatus() === 'NotEnabled') {
     await verifyMfa();
-    await service.setUp();
+    await service.setUp({
+      approvalOperation: PASSWORDLESS_RECOVERY_SETUP_OPERATION,
+    });
     return;
   }
 
@@ -72,9 +72,7 @@ export async function removePasskeyFromRecovery(
   credentialId: string,
   { verifyMfa }: RemovePasskeyFromRecoveryOptions,
 ): Promise<void> {
-  const service = createMfaRecoveryService({
-    approvalOperation: PASSWORDLESS_RECOVERY_SETUP_OPERATION,
-  });
+  const service = createMfaRecoveryService();
 
   if (service.getStatus() === 'NotEnabled') {
     return;
