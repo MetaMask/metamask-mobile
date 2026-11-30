@@ -136,6 +136,35 @@ export interface TVTimeRange {
 
 export type TVWidgetEvent = 'mouse_down' | 'mouse_up' | 'panes_height_changed';
 
+// SPIKE(P0): bar-mark shape, mirrors `Mark` in v30.1.0 datafeed-api.d.ts.
+export interface TVMark {
+  id: string | number;
+  /** Unix seconds; must equal a bar time. */
+  time: number;
+  color:
+    | 'red'
+    | 'green'
+    | 'blue'
+    | 'yellow'
+    | { border: string; background: string };
+  text: string;
+  label: string;
+  labelFontColor: string;
+  minSize: number;
+  borderWidth?: number;
+  hoveredBorderWidth?: number;
+  imageUrl?: string;
+  showLabelWhenImageLoaded?: boolean;
+}
+
+/** `widget.subscribe('onMarkClick', cb)` (SubscribeEventsMap, v30). Kept separate so existing widget mocks stay assignable. */
+export interface TVMarkClickSubscriber {
+  subscribe(
+    event: 'onMarkClick',
+    handler: (markId: TVMark['id']) => void,
+  ): void;
+}
+
 export interface TVChartingLibraryWidget {
   onChartReady(cb: () => void): void;
   activeChart(): TVActiveChart;
@@ -154,7 +183,13 @@ export interface TVSubscription<TArgs extends unknown[] = []> {
 export interface TVTimeScale {
   setRightOffset(offset: number): void;
   barSpacingChanged(): TVSubscription;
+  /** Fires when the chart is scrolled left/right (ITimeScaleApi, v30). */
+  rightOffsetChanged?(): TVSubscription<[number]>;
   width?(): number;
+  /** Pixels per bar (continuous, unlike the bar-quantized visible range). */
+  barSpacing?(): number;
+  /** Bars of empty space between the last bar and the right border. */
+  rightOffset?(): number;
 }
 
 export interface TVCrosshairParams {
@@ -281,6 +316,10 @@ export interface TVActiveChart {
   getVisibleBarsRange?(): { from: number; to: number } | null;
   getPanes?(): TVPane[];
   dataReady?(callback: () => void): void;
+  /** Re-requests bar + timescale marks (IChartWidgetApi, v30). */
+  refreshMarks?(): void;
+  /** ClearMarksMode: 0 all, 1 bar marks, 2 timescale marks (v30). */
+  clearMarks?(marksToClear?: 0 | 1 | 2): void;
 }
 
 export type TVWidgetConstructor = new (
@@ -388,6 +427,14 @@ export interface TVDatafeed {
     listenerGuid: string,
   ): void;
   unsubscribeBars(listenerGuid: string): void;
+  /** SPIKE(P0) bar marks; TV calls this only when supports_marks is true. */
+  getMarks?(
+    symbolInfo: SymbolInfo,
+    from: number,
+    to: number,
+    onDataCallback: (marks: TVMark[]) => void,
+    resolution: TVResolution,
+  ): void;
 }
 
 declare global {

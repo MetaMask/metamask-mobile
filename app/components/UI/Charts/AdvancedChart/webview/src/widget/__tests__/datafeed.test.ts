@@ -86,7 +86,7 @@ describe('customDatafeed', () => {
     const cfg = callback.mock.calls[0][0];
     expect(cfg.supported_resolutions).toContain('1');
     expect(cfg.supported_resolutions).toContain('1D');
-    expect(cfg.supports_marks).toBe(false);
+    expect(cfg.supports_marks).toBe(true); // SPIKE(P0) native bar marks
   });
 
   it('resolveSymbol echoes the symbol name with crypto defaults', () => {

@@ -41,6 +41,7 @@ import {
   getThemeLastPriceLineColor,
 } from './theme';
 import { installTradingViewExternalOpenBridge } from './externalLinkBridge';
+import { BASE_PANE_TOP_MARGIN } from './paneMargins';
 
 /**
  * Generates a 19-shade palette from a base hex color, light→base→dark.
@@ -85,6 +86,7 @@ function resolveEnabledFeatures(features: ChartFeaturesConfig): string[] {
   if (features.showBuiltInLegend) {
     list.push('always_show_legend_values_on_mobile');
   }
+  list.push('two_character_bar_marks_labels'); // SPIKE(P0) native bar marks
   return list;
 }
 
@@ -135,7 +137,7 @@ function buildWidgetOverrides(
     // Pane margins keep candle (high/low fit) and line (close-only fit) charts
     // visually consistent. Without them, line auto-fits tighter and looks
     // zoomed in vs the candle chart for the same OHLCV.
-    'paneProperties.topMargin': 12,
+    'paneProperties.topMargin': BASE_PANE_TOP_MARGIN,
     'paneProperties.bottomMargin': 8,
     ...getCandleStyleOverrides(theme),
     ...getSeriesColorOverrides(
