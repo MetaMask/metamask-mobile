@@ -248,7 +248,14 @@ const OnboardingInterestQuestionnaire = () => {
               variant={ListItemVariant.OneLine}
               isSelected={isSelected}
               endAccessory={
-                isSelected ? undefined : (
+                isSelected ? (
+                  <Checkbox
+                    isSelected
+                    onChange={() => handleOptionPress(option.id)}
+                    pointerEvents="none"
+                    accessibilityLabel={strings(option.labelKey)}
+                  />
+                ) : (
                   <Icon
                     name={IconName.Add}
                     size={IconSize.Lg}
@@ -257,28 +264,17 @@ const OnboardingInterestQuestionnaire = () => {
                 )
               }
               onPress={() => handleOptionPress(option.id)}
-              className={`rounded-full border px-6 py-4 ${
+              twClassName={`rounded-full border pl-6 pr-6 py-4 ${
                 isSelected ? 'border-icon-default' : 'border-muted'
               }`}
               startAccessory={
-                <Box twClassName="flex-row items-center gap-2">
-                  {isSelected && (
-                    <Checkbox
-                      isSelected
-                      onChange={() => handleOptionPress(option.id)}
-                      pointerEvents="none"
-                      accessibilityLabel={strings(option.labelKey)}
-                      checkboxContainerProps={{ className: 'rounded' }}
-                    />
-                  )}
-                  <Text
-                    variant={TextVariant.HeadingMd}
-                    fontWeight={FontWeight.Medium}
-                    color={TextColor.TextDefault}
-                  >
-                    {option.emoji}
-                  </Text>
-                </Box>
+                <Text
+                  variant={TextVariant.HeadingMd}
+                  fontWeight={FontWeight.Medium}
+                  color={TextColor.TextDefault}
+                >
+                  {option.emoji}
+                </Text>
               }
               title={strings(option.labelKey)}
               titleEndAccessory={
@@ -289,7 +285,7 @@ const OnboardingInterestQuestionnaire = () => {
                     testID={OnboardingInterestQuestionnaireTestIds.OTHER_TEXT}
                     numberOfLines={1}
                     ellipsizeMode="tail"
-                    className="flex-shrink"
+                    twClassName="flex-shrink"
                   >
                     {otherText}
                   </Text>
