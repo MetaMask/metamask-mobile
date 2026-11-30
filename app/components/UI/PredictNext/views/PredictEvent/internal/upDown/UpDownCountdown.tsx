@@ -8,6 +8,7 @@ import {
 } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../../../../locales/i18n';
 import {
+  formatSpokenTimeLeft,
   formatWindowTimer,
   getWindowTimeRemainingMs,
   useSharedNowMs,
@@ -20,7 +21,8 @@ import { UpDownEventBodyTestIds } from './UpDownEventBody.testIds';
  * slot shows it: a dot, "Live" and the `MM:SS` time left. In the last 60
  * seconds the dot and the timer turn red, as on the Up/Down card. Nothing
  * after the close. A screen reader says the pill as one status line, with
- * the same labels as the Up/Down card. The only part of the page that reads the shared
+ * the same labels and spoken time as the Up/Down card. The only part of the
+ * page that reads the shared
  * one-second clock, so the rest of the page does not re-render each second.
  */
 export const UpDownCountdown = ({ endsAt }: { endsAt: string }) => {
@@ -44,7 +46,7 @@ export const UpDownCountdown = ({ endsAt }: { endsAt: string }) => {
         isFinal
           ? 'predict_next.up_down.status_closing_accessibility_label'
           : 'predict_next.up_down.status_live_accessibility_label',
-        { time: timer },
+        { time: formatSpokenTimeLeft(remainingMs) },
       )}
       testID={UpDownEventBodyTestIds.COUNTDOWN}
     >

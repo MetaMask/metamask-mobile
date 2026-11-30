@@ -408,6 +408,10 @@ describe('PredictEventScreen for an Up/Down window', () => {
         view.getByTestId(UpDownEventBodyTestIds.COUNTDOWN),
       ).toHaveTextContent(/^Live(09:5\d|10:00)$/u);
       expect(
+        view.getByTestId(UpDownEventBodyTestIds.COUNTDOWN).props
+          .accessibilityLabel,
+      ).toMatch(/^Live, (9|10) minutes left$/u);
+      expect(
         view.getByTestId(UpDownEventBodyTestIds.COUNTDOWN_TIMER),
       ).toHaveStyle({ color: lightTheme.colors.success.default });
       expect(

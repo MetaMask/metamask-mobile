@@ -50,7 +50,7 @@ export {
   type WindowPriceDelta,
   type WindowPriceDirection,
 } from './windowPrice';
-export { formatWindowTimer } from './windowTimer';
+export { formatSpokenTimeLeft, formatWindowTimer } from './windowTimer';
 export {
   buildWindowChart,
   type WindowChartGeometry,

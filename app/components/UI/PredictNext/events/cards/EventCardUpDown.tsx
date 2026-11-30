@@ -19,6 +19,7 @@ import type { PredictEvent, PredictMarket, PredictOutcome } from '../../types';
 import { formatVolume, getAskPricePercent } from '../shared/formatting';
 import { isOutcomeTradeable } from '../shared/tradeable';
 import {
+  formatSpokenTimeLeft,
   formatWindowPrice,
   formatWindowTimer,
   getEventLiveWindow,
@@ -203,22 +204,6 @@ export const getUpDownPhase = ({
 };
 
 /**
- * The time left as a screen reader says it: whole minutes, and one value for
- * the last minute. It changes at most once a minute, so a focused screen
- * reader is not interrupted each second, and it is never read as a clock
- * time ("two fourteen").
- */
-const getSpokenTimeLeft = (remainingMs: number): string => {
-  if (remainingMs <= UP_DOWN_FINAL_SECONDS_MS) {
-    return strings('predict_next.up_down.time_left_under_one_minute');
-  }
-  const minutes = Math.floor(remainingMs / MS_PER_MINUTE);
-  return minutes === 1
-    ? strings('predict_next.up_down.time_left_one_minute')
-    : strings('predict_next.up_down.time_left_minutes', { minutes });
-};
-
-/**
  * The chart's values: the thinned series, ending at the newest tick. The
  * series keeps a tick only every few seconds, but the gap and the tone use
  * the newest tick, so the end dot is drawn from that same value and never
@@ -305,7 +290,7 @@ const UpDownStatus = React.memo(
         className="flex-row items-center gap-1"
         accessible
         accessibilityLabel={strings(status.accessibilityLabelKey, {
-          time: getSpokenTimeLeft(remainingMs),
+          time: formatSpokenTimeLeft(remainingMs),
         })}
         testID={TestIds.status(eventId)}
       >
