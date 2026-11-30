@@ -9,7 +9,7 @@
 #   pipeline_name       - Pipeline or workflow name (required)
 #   branch              - Git branch name (required)
 #   ipa_path            - Optional: Direct path to IPA file (if not provided, uses find-ipa-file.sh)
-#   testflight_group    - Optional: TestFlight external testing group name (default: MetaMask BETA & Release Candidates)
+#   testflight_group    - Optional: TestFlight external testing group name(s), comma-separated (default: MetaMask BETA & Release Candidates)
 #   distribute_external - Optional: Whether to distribute to external testers (default: false)
 #
 # Environment variables:

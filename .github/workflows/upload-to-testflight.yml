@@ -11,7 +11,7 @@ on:
         required: true
         type: string
       testflight_group:
-        description: 'TestFlight external testing group'
+        description: 'TestFlight external testing group(s), comma-separated'
         required: false
         type: string
         default: 'MetaMask BETA & Release Candidates'
@@ -81,7 +81,7 @@ jobs:
             echo "| **Build commit SHA** | \`${BUILD_COMMIT_SHA}\` |"
             echo "| **Build version** | \`${BUILD_VERSION}\` |"
             echo "| **Build number** | \`${BUILD_NUMBER}\` |"
-            echo "| **TestFlight group** | ${TESTFLIGHT_GROUP} |"
+            echo "| **TestFlight group(s)** | ${TESTFLIGHT_GROUP//,/, } |"
             echo "| **Workflow branch ref** | \`${GITHUB_REF_NAME}\` |"
           } >> "$GITHUB_STEP_SUMMARY"
 
