@@ -18,7 +18,6 @@ import {
 const mockNavigate = jest.fn();
 const mockGoBack = jest.fn();
 const mockFetchAccountsWithActivity = jest.fn();
-const mockCheckIsSeedlessPasswordOutdated = jest.fn();
 const mockImportAccountFromPrivateKey = jest.fn();
 
 jest.mock('@react-navigation/native', () => {
@@ -41,8 +40,6 @@ jest.mock('../../hooks/useAccountsWithNetworkActivitySync', () => ({
 jest.mock('../../../core', () => ({
   ...jest.requireActual('../../../core'),
   Authentication: {
-    checkIsSeedlessPasswordOutdated: () =>
-      mockCheckIsSeedlessPasswordOutdated(),
     importAccountFromPrivateKey: (privateKey: string) =>
       mockImportAccountFromPrivateKey(privateKey),
   },
@@ -88,7 +85,6 @@ describe('ImportPrivateKey', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    mockCheckIsSeedlessPasswordOutdated.mockResolvedValue(false);
   });
 
   it('calls dismiss function when close button is pressed', () => {

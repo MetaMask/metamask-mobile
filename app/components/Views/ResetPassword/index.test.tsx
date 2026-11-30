@@ -945,7 +945,9 @@ describe('ResetPassword', () => {
         ([eventName]) => eventName === 'hardwareBackPress',
       );
       expect(backPressCall).toBeDefined();
-      expect(backPressCall?.[1]()).toBe(true);
+      expect(
+        backPressCall?.[1]({ type: 'hardwareBackPress', timeStamp: 0 }),
+      ).toBe(true);
 
       await act(async () => {
         resolveRecreate();
