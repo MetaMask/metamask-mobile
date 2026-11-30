@@ -87,6 +87,86 @@ describe('MarketList', () => {
     expect(isSeparated).toHaveBeenCalledWith('b', 'c');
   });
 
+  it('keeps ItemSeparatorComponent identity stable across data updates with unchanged separator placement', () => {
+    interface Row {
+      id: string;
+      flush: boolean;
+      price: number;
+    }
+    const isSeparated = (leading: Row, trailing: Row) =>
+      !(leading.flush && trailing.flush);
+    const initialData: Row[] = [
+      { id: '1', flush: true, price: 40 },
+      { id: '2', flush: true, price: 60 },
+      { id: '3', flush: false, price: 50 },
+    ];
+    const view = render(
+      <MarketList
+        data={initialData}
+        keyExtractor={(item) => item.id}
+        renderItem={(item) => <Text>{item.price}</Text>}
+        isSeparated={isSeparated}
+      />,
+    );
+    const initialSeparator =
+      view.UNSAFE_getByType(FlatList).props.ItemSeparatorComponent;
+
+    view.rerender(
+      <MarketList
+        data={[
+          initialData[0],
+          { ...initialData[1], price: 65 },
+          initialData[2],
+        ]}
+        keyExtractor={(item) => item.id}
+        renderItem={(item) => <Text>{item.price}</Text>}
+        isSeparated={isSeparated}
+      />,
+    );
+
+    expect(view.UNSAFE_getByType(FlatList).props.ItemSeparatorComponent).toBe(
+      initialSeparator,
+    );
+    expect(screen.getAllByTestId(MarketListTestIds.SEPARATOR)).toHaveLength(1);
+  });
+
+  it('updates rendered separators when data changes separator placement', () => {
+    interface Row {
+      id: string;
+      flush: boolean;
+    }
+    const isSeparated = (leading: Row, trailing: Row) =>
+      !(leading.flush && trailing.flush);
+    const view = render(
+      <MarketList
+        data={[
+          { id: '1', flush: true },
+          { id: '2', flush: true },
+          { id: '3', flush: false },
+        ]}
+        keyExtractor={(item) => item.id}
+        renderItem={(item) => <Text>{item.id}</Text>}
+        isSeparated={isSeparated}
+      />,
+    );
+    expect(screen.getAllByTestId(MarketListTestIds.SEPARATOR)).toHaveLength(1);
+
+    view.rerender(
+      <MarketList
+        data={[
+          { id: '1', flush: true },
+          { id: '2', flush: false },
+          { id: '3', flush: false },
+        ]}
+        keyExtractor={(item) => item.id}
+        renderItem={(item) => <Text>{item.id}</Text>}
+        isSeparated={isSeparated}
+      />,
+    );
+
+    expect(screen.getAllByTestId(MarketListTestIds.SEPARATOR)).toHaveLength(2);
+  });
+
   it('uses a caller-supplied test ID', () => {
     render(
       <MarketList
