@@ -117,6 +117,20 @@ jest.mock(
   }),
 );
 
+const renderAndPress = async (
+  buttonId: OnboardingNotificationPermissionTestIds,
+  presses = 1,
+) => {
+  const utils = render(<OnboardingNotificationPermission />);
+  const button = await utils.findByTestId(buttonId);
+  await act(async () => {
+    for (let i = 0; i < presses; i++) {
+      fireEvent.press(button);
+    }
+  });
+  return utils;
+};
+
 describe('OnboardingNotificationPermission', () => {
   beforeEach(() => {
     jest.clearAllMocks();
@@ -201,14 +215,7 @@ describe('OnboardingNotificationPermission', () => {
 
   it('completes onboarding when no questionnaire is required', async () => {
     mockShowQuestionnaire = false;
-    const { findByTestId } = render(<OnboardingNotificationPermission />);
-    const skip = await findByTestId(
-      OnboardingNotificationPermissionTestIds.SKIP_BUTTON,
-    );
-
-    await act(async () => {
-      fireEvent.press(skip);
-    });
+    await renderAndPress(OnboardingNotificationPermissionTestIds.SKIP_BUTTON);
 
     expect(mockOnComplete).toHaveBeenCalledTimes(1);
     expect(mockNavigate).not.toHaveBeenCalled();
@@ -216,12 +223,7 @@ describe('OnboardingNotificationPermission', () => {
 
   it('continues when native permission is declined', async () => {
     mockRequestPushPermission.mockResolvedValueOnce(false);
-    const { findByTestId } = render(<OnboardingNotificationPermission />);
-    const enable = await findByTestId(
-      OnboardingNotificationPermissionTestIds.ENABLE_BUTTON,
-    );
-
-    fireEvent.press(enable);
+    await renderAndPress(OnboardingNotificationPermissionTestIds.ENABLE_BUTTON);
 
     await waitFor(() => expect(mockNavigate).toHaveBeenCalledTimes(1));
     expect(mockEnableNotificationsInBackground).not.toHaveBeenCalled();
@@ -246,14 +248,7 @@ describe('OnboardingNotificationPermission', () => {
   );
 
   it('requests notification permission and continues to the questionnaire', async () => {
-    const { findByTestId, getByTestId } = render(
-      <OnboardingNotificationPermission />,
-    );
-    await findByTestId(OnboardingNotificationPermissionTestIds.ENABLE_BUTTON);
-
-    fireEvent.press(
-      getByTestId(OnboardingNotificationPermissionTestIds.ENABLE_BUTTON),
-    );
+    await renderAndPress(OnboardingNotificationPermissionTestIds.ENABLE_BUTTON);
 
     await waitFor(() => {
       expect(mockRequestPushPermission).toHaveBeenCalledTimes(1);
@@ -264,14 +259,7 @@ describe('OnboardingNotificationPermission', () => {
   });
 
   it('continues without requesting permission when the user skips', async () => {
-    const { findByTestId, getByTestId } = render(
-      <OnboardingNotificationPermission />,
-    );
-    await findByTestId(OnboardingNotificationPermissionTestIds.SKIP_BUTTON);
-
-    fireEvent.press(
-      getByTestId(OnboardingNotificationPermissionTestIds.SKIP_BUTTON),
-    );
+    await renderAndPress(OnboardingNotificationPermissionTestIds.SKIP_BUTTON);
 
     await waitFor(() => {
       expect(mockRequestPushPermission).not.toHaveBeenCalled();
@@ -288,15 +276,10 @@ describe('OnboardingNotificationPermission', () => {
   });
 
   it('ignores a duplicate Enable tap while permission resolves', async () => {
-    const { findByTestId } = render(<OnboardingNotificationPermission />);
-    const enable = await findByTestId(
+    await renderAndPress(
       OnboardingNotificationPermissionTestIds.ENABLE_BUTTON,
+      2,
     );
-
-    await act(async () => {
-      fireEvent.press(enable);
-      fireEvent.press(enable);
-    });
 
     expect(mockRequestPushPermission).toHaveBeenCalledTimes(1);
     expect(mockEnableMarketingConsent).toHaveBeenCalledTimes(1);

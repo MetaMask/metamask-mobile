@@ -6,7 +6,11 @@ import Routes from '../../../constants/navigation/Routes';
 import { PUSH_PRE_PROMPT_SHOWN, TRUE } from '../../../constants/storage';
 import storageWrapper from '../../../store/storage-wrapper';
 import { createStateFixture } from '../../../../tests/component-view/stateFixture';
-import { buildNotificationsState } from '../../../../tests/component-view/presets/notifications';
+import {
+  buildNotificationsState,
+  mockNotifeeAuthorizationStatus,
+  mockNotifeePermissionRequest,
+} from '../../../../tests/component-view/presets/notifications';
 import { renderComponentViewScreen } from '../../../../tests/component-view/render';
 import { describeForPlatforms } from '../../../../tests/component-view/platform';
 import OnboardingNotificationPermission from './OnboardingNotificationPermission';
@@ -56,9 +60,7 @@ describeForPlatforms('onboarding notification consent', () => {
       state: { isSignedIn: true },
     });
     Engine.context.NotificationServicesController.state.isUpdatingMetamaskNotifications = false;
-    jest.mocked(notifee.getNotificationSettings).mockResolvedValue({
-      authorizationStatus: AuthorizationStatus.AUTHORIZED,
-    } as Awaited<ReturnType<typeof notifee.getNotificationSettings>>);
+    mockNotifeeAuthorizationStatus(AuthorizationStatus.AUTHORIZED);
   });
 
   afterEach(async () => {
@@ -126,12 +128,8 @@ describeForPlatforms('onboarding notification consent', () => {
     );
   });
   it('leaves notifications and marketing unchanged after native denial', async () => {
-    jest.mocked(notifee.getNotificationSettings).mockResolvedValue({
-      authorizationStatus: AuthorizationStatus.NOT_DETERMINED,
-    } as Awaited<ReturnType<typeof notifee.getNotificationSettings>>);
-    jest.mocked(notifee.requestPermission).mockResolvedValue({
-      authorizationStatus: AuthorizationStatus.DENIED,
-    } as Awaited<ReturnType<typeof notifee.requestPermission>>);
+    mockNotifeeAuthorizationStatus(AuthorizationStatus.NOT_DETERMINED);
+    mockNotifeePermissionRequest(AuthorizationStatus.DENIED);
     const view = renderOnboarding();
     const enable = await view.findByTestId(IDs.ENABLE_BUTTON);
 
