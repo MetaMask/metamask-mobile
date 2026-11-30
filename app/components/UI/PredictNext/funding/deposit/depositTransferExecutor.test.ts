@@ -60,11 +60,29 @@ describe('createWalletTransferExecutor', () => {
         transactionMeta: meta(),
       })),
       getTransaction: jest.fn(() => meta()),
+      setTransactionConfig: jest.fn(),
       presentConfirmation: jest.fn(),
       ...overrides,
     };
     return { deps, executor: createWalletTransferExecutor(deps) };
   };
+
+  it('opts the transaction into an exact-output quote before opening the confirmation', async () => {
+    const order: string[] = [];
+    const { deps, executor } = setup({
+      addTransaction: jest.fn(async () => ({
+        result: Promise.resolve(HASH),
+        transactionMeta: meta(),
+      })),
+      setTransactionConfig: jest.fn(() => order.push('config')),
+      presentConfirmation: jest.fn(() => order.push('confirmation')),
+    });
+
+    await executor.send(TRANSFER);
+
+    expect(deps.setTransactionConfig).toHaveBeenCalledWith('tx-1');
+    expect(order).toStrictEqual(['config', 'confirmation']);
+  });
 
   it('adds the plain token transfer on the plan network as an internal transaction', async () => {
     const { deps, executor } = setup();

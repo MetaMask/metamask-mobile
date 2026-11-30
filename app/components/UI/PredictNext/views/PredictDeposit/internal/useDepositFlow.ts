@@ -145,6 +145,15 @@ export const useDepositFlow = ({
             Engine.context.TransactionController.state.transactions.find(
               (transaction) => transaction.id === id,
             ),
+          // Kalshi matches the deposit by its exact amount, so the recipient
+          // must receive the exact USDC amount with no surplus.
+          setTransactionConfig: (transactionId) =>
+            Engine.context.TransactionPayController.setTransactionConfig(
+              transactionId,
+              (config) => {
+                config.isTrueExactOutput = true;
+              },
+            ),
           // The bottom-sheet confirmation goes back to this screen when
           // the user confirms or rejects; the full-screen one would leave
           // Predict for Activity.

@@ -76,6 +76,8 @@ export interface WalletTransferExecutorDeps {
   ) => Promise<{ result: Promise<string>; transactionMeta: TransactionMeta }>;
   /** The latest state of a transaction, by ID. */
   getTransaction: (id: string) => TransactionMeta | undefined;
+  /** Opts the transaction into an exact-output quote, before the confirmation opens. */
+  setTransactionConfig: (transactionId: string) => void;
   /** Opens the standard confirmation for the transaction just added. */
   presentConfirmation: () => void;
 }
@@ -115,6 +117,7 @@ export const createWalletTransferExecutor = (
         requestId: depositTransferRequestId(transfer.operationId),
       },
     );
+    deps.setTransactionConfig(transactionMeta.id);
     deps.presentConfirmation();
     const txHash = (await result) as PredictHex;
     const submitted =
