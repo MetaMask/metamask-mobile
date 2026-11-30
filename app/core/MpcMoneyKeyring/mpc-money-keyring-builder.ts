@@ -75,36 +75,56 @@ export interface RealMpcMoneyKeyringBuilderOptions {
   getBearerToken: () => Promise<string>;
   /** Returns the wallet's primary mnemonic as UTF-8 byte values. */
   getPrimaryMnemonic: () => Promise<number[]>;
+  /** Returns a one-time 2FA approval for a signature hash. */
+  getTwoFactorApproval?: (hash: Uint8Array) => Promise<string>;
+  /** Returns a 2FA-verified profile token, for 2FA calls without a hash. */
+  getTwoFactorToken?: () => Promise<string>;
 }
 
 /**
  * Build the V1 keyring builder for the real Money MPC keyring, backed by the
  * DKLS23/CL24 libraries from `@metamask/mpc-react-native` and the MPC service.
  *
- * The profile bearer token is used as the profile token: the dev MPC service
- * does not enforce the 2FA claims yet. The keyring derives backup keys from
- * the wallet's primary mnemonic.
+ * Calls that need 2FA use `getTwoFactorApproval` (with a signature hash) or
+ * `getTwoFactorToken` (without one); otherwise they use the bearer token.
  *
  * @param options - Builder options.
  * @param options.getBearerToken - Returns the profile access token.
  * @param options.getPrimaryMnemonic - Returns the primary mnemonic as UTF-8 bytes.
+ * @param options.getTwoFactorApproval - Returns a 2FA approval for a hash.
+ * @param options.getTwoFactorToken - Returns a 2FA-verified profile token.
  * @returns The real Money MPC keyring builder.
  */
 export function buildRealMpcMoneyKeyringBuilder({
   getBearerToken,
   getPrimaryMnemonic,
+  getTwoFactorApproval,
+  getTwoFactorToken,
 }: RealMpcMoneyKeyringBuilderOptions): KeyringBuilder {
   const builder: KeyringBuilder = () => {
     // Loaded lazily so builds without the real keyring never load the native
     // module.
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const { cl24Lib, dkls23Lib } = require('@metamask/mpc-react-native');
+    const getProfileToken = async (options?: {
+      twoFactor?: boolean;
+      challenge?: Uint8Array;
+    }) => {
+      if (options?.twoFactor && options.challenge && getTwoFactorApproval) {
+        return getTwoFactorApproval(options.challenge);
+      }
+      if (options?.twoFactor && !options.challenge && getTwoFactorToken) {
+        return getTwoFactorToken();
+      }
+      return getBearerToken();
+    };
+
     return new RealMpcMoneyKeyring({
       cl24Lib,
       dkls23Lib,
       cloudURL: MPC_CLOUD_URL,
       relayerURL: MPC_RELAYER_URL,
-      getProfileToken: async () => getBearerToken(),
+      getProfileToken,
       getPrimaryMnemonic,
       webSocket: WebSocket,
     });
