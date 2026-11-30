@@ -144,7 +144,7 @@ const TronStakePreview = ({
         },
       ]}
     >
-      <Box className="w-full rounded-lg bg-default px-6" style={tw.style()}>
+      <Box className="w-full rounded-lg bg-default px-6">
         {mode === 'stake' && (
           <Row
             label={strings('stake.tron.estimated_annual_reward')}
