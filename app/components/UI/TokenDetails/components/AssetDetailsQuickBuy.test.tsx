@@ -79,6 +79,30 @@ describe('AssetDetailsQuickBuy', () => {
     );
   });
 
+  it('normalizes the Polygon native POL address to the zero address', () => {
+    const polToken = {
+      address: '0x0000000000000000000000000000000000001010',
+      symbol: 'POL',
+      name: 'POL',
+      chainId: '0x89',
+    } as unknown as TokenDetailsRouteParams;
+
+    render(
+      <AssetDetailsQuickBuy isVisible token={polToken} onClose={jest.fn()} />,
+    );
+
+    expect(mockQuickBuyRoot).toHaveBeenCalledWith(
+      expect.objectContaining({
+        target: {
+          tokenAddress: '0x0000000000000000000000000000000000000000',
+          tokenSymbol: 'POL',
+          tokenName: 'POL',
+          chain: 'eip155:137',
+        },
+      }),
+    );
+  });
+
   it('passes null target when token has no address', () => {
     const tokenNoAddress = {
       symbol: 'TKN',

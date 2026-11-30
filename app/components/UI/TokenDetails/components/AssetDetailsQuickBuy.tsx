@@ -1,6 +1,7 @@
 import { formatChainIdToCaip } from '@metamask/bridge-controller';
 import type { CaipChainId, Hex } from '@metamask/utils';
 import React, { useMemo } from 'react';
+import { normalizeTokenAddress } from '../../Bridge/utils/tokenUtils';
 import { TOP_TRADERS_QUICK_BUY_FEATURES } from '../../QuickBuy/features';
 import { QuickBuy } from '../../QuickBuy/quickBuy';
 import type { QuickBuySheetSource } from '../../QuickBuy/analytics';
@@ -53,7 +54,7 @@ const AssetDetailsQuickBuy: React.FC<AssetDetailsQuickBuyProps> = ({
     }
     if (!chain) return null;
     return {
-      tokenAddress,
+      tokenAddress: normalizeTokenAddress(tokenAddress, chainId as Hex),
       tokenSymbol: tokenSymbol ?? '',
       tokenName: tokenName ?? tokenSymbol ?? '',
       chain,
