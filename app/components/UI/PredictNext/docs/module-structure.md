@@ -71,6 +71,8 @@ PredictNext/
       findGameSelectionQuote.ts
       findWinnerMarketQuotes.ts
       useGameTeamColors.ts     # Team colors with the theme fallback
+    window/
+      index.ts                 # Timed-window Events (Up/Down): getEventLiveWindow and useLiveIndexSeries
     markets/
       index.ts                 # Supported Market-card and list API
       MarketList.tsx           # Card-agnostic detail-list composition
@@ -89,7 +91,7 @@ PredictNext/
       internal/                # Screen-owned detail helpers
     PredictDeposit/
       PredictDepositScreen.tsx # Kalshi deposit: amount, review, processing (PRED-1495)
-      internal/                # Deposit flow hook, USDC balance, open-deposit sheet, build environment
+      internal/                # Deposit flow hook, USDC balance, open-deposit sheet, deposit environment from the Venue catalog
     PredictPortfolio/
       PredictPortfolioScreen.tsx
       internal/                # Summary, tabs, and empty-state composition
@@ -111,7 +113,7 @@ PredictNext/
     PredictDeviceAuthBootstrap.tsx
 
   capabilities/
-    index.ts                   # Venue descriptors, capability hooks and selectors
+    index.ts                   # Venue descriptors, capability hooks and selectors (requires explicit catalog environment for deposit)
     surfaceFeedKeys.ts         # The surface section/tab to Feed key table
 
   contracts/                   # Runtime API contracts

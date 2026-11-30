@@ -154,6 +154,7 @@
           "providerData": {},
           "providerUserId": null,
           "redeemWithdrawal": null,
+          "cashbackClaim": null,
           "selectedCountry": null,
           "signInLink": null
         },
@@ -1041,7 +1042,6 @@
       "loadingMsg": "",
       "loadingSet": false,
       "moneyEarnBannerDismissedTokens": {},
-      "moneyOnboardingSeen": false,
       "moneySplashSeen": false,
       "multichainAccountsIntroModalSeen": true,
       "musdConversionAssetDetailCtasSeen": {},
