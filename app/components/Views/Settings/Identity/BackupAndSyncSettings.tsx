@@ -1,9 +1,9 @@
 import React, { useCallback } from 'react';
 
-import { ScrollView } from 'react-native';
+import { View, ScrollView } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../core/NavigationService/types';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { useTheme } from '../../../../util/theme';
@@ -19,6 +19,7 @@ import HeaderStandardGlass from '../../../../component-library/components-temp/H
 import { selectGlassHeadersEnabled } from '../../../../selectors/featureFlagController/glassHeaders';
 
 const BackupAndSyncSettings = () => {
+  const { bottom: bottomInset } = useSafeAreaInsets();
   const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const tw = useTailwind();
   const navigation = useNavigation<AppNavigationProp>();
@@ -30,8 +31,7 @@ const BackupAndSyncSettings = () => {
   }, [navigation]);
 
   return (
-    <SafeAreaView
-      edges={{ bottom: 'additive' }}
+    <View
       style={tw.style('flex-1 bg-default')}
       testID={BackupAndSyncSettingsSelectorsIDs.SAFE_AREA}
     >
@@ -46,11 +46,14 @@ const BackupAndSyncSettings = () => {
           testID: CommonSelectorsIDs.BACK_ARROW_BUTTON,
         }}
       />
-      <ScrollView style={styles.wrapper}>
+      <ScrollView
+        contentContainerStyle={{ paddingBottom: bottomInset }}
+        style={styles.wrapper}
+      >
         <BackupAndSyncToggle />
         <BackupAndSyncFeaturesToggles />
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 };
 

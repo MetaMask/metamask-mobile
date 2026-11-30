@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { TextInput } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { View, TextInput } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   Box,
   Button,
@@ -187,6 +187,7 @@ const ContactForm = ({
   chainId,
   route,
 }: ContactFormProps) => {
+  const { bottom: bottomInset } = useSafeAreaInsets();
   const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const { themeAppearance = 'light' } = useTheme();
   const tw = useTailwind();
@@ -403,10 +404,9 @@ const ContactForm = ({
   );
 
   return (
-    <SafeAreaView
+    <View
       style={tw.style('flex-1 bg-default')}
       testID={AddContactViewSelectorsIDs.CONTAINER}
-      edges={{ bottom: 'additive' }}
     >
       <HeaderStandardGlass
         isGlass={isGlassHeader}
@@ -419,7 +419,10 @@ const ContactForm = ({
         }}
       />
       <KeyboardAwareScrollView
-        contentContainerStyle={tw.style('px-4')}
+        contentContainerStyle={[
+          tw.style('px-4'),
+          { paddingBottom: bottomInset },
+        ]}
         style={tw.style('flex-1')}
       >
         <Box className="flex-1 gap-4 py-3">
@@ -529,7 +532,7 @@ const ContactForm = ({
           sheetRef={sheetRef}
         />
       ) : null}
-    </SafeAreaView>
+    </View>
   );
 };
 
