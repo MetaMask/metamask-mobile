@@ -7,7 +7,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react-native';
-import { Linking, StyleSheet } from 'react-native';
+import { AccessibilityInfo, Linking, StyleSheet } from 'react-native';
 import { Text, Button } from '@metamask/design-system-react-native';
 
 import { strings } from '../../../../../../locales/i18n';
@@ -17,6 +17,9 @@ import { KALSHI_STATIC_VENUE_CATALOG } from '../../contracts/v1/fixtures/kalshiV
 import {
   composePredictNextOrderService,
   configurePredictNextCatalog,
+  makePredictNextEvent,
+  makePredictNextPlayerPropsEvent,
+  makePredictNextPosition,
   makePredictNextSellPreview,
   makePredictNextSellReceipt,
   messengerCall,
@@ -39,11 +42,17 @@ import Engine from '../../../../../core/Engine';
 import { updateBgState } from '../../../../../core/redux/slices/engine';
 import type { PredictOrderService } from '../../services/PredictOrderService';
 import { PredictOrderFlowTestIds } from './internal/PredictOrderFlow.testIds';
-import {
-  usePredictOrderFlow,
-  type PredictOrderFlowIntent,
-} from './PredictOrderFlowProvider';
-import { type PredictDecimal, type PredictEntityId } from '../../types';
+import { usePredictOrderFlow } from './PredictOrderFlowProvider';
+import type {
+  PredictAmount,
+  PredictDecimal,
+  PredictEntityId,
+  PredictEvent,
+  PredictHttpsUrl,
+  PredictMarket,
+  PredictOutcome,
+  PredictPosition,
+} from '../../types';
 import { KALSHI_VENUE_ID } from '../../adapters/remote/KalshiRemoteAdapter';
 
 // The provider resolves the Order workflow service from Engine.context, the
@@ -106,6 +115,44 @@ const COMMIT_URL = /\/orders\/[^/]+\/commit$/u;
 /** `GET /v1/venues/:venueId/orders/:previewId`: observing the operation. */
 const OBSERVE_URL = /\/orders\/[0-9a-f-]{36}$/u;
 
+const quotedBuyContracts = (
+  body: unknown,
+): { previewId: string; estimatedContracts: number } | undefined => {
+  const quote = body as Record<string, unknown> | undefined;
+  return typeof quote?.previewId === 'string' &&
+    quote.action === 'buy' &&
+    typeof quote.estimatedContracts === 'number'
+    ? {
+        previewId: quote.previewId,
+        estimatedContracts: quote.estimatedContracts,
+      }
+    : undefined;
+};
+
+/** The predict-api commit route (va-mmcx-predict-api#120): a buy's signed
+ * `count` must equal its quote's `estimatedContracts`, or it is refused with
+ * 403 `venue_preview_mismatch`. */
+const commitAgainstQuote = (
+  quotedContracts: number | undefined,
+  init?: RequestInit,
+): FetchReply => {
+  const count =
+    typeof init?.body === 'string'
+      ? (JSON.parse(init.body) as { count?: unknown }).count
+      : undefined;
+  if (quotedContracts === undefined || Number(count) === quotedContracts) {
+    return { status: 200, body: makeReceipt() };
+  }
+  return {
+    status: 403,
+    body: {
+      code: 'venue_preview_mismatch',
+      message: 'The signed order does not match the quote.',
+      outcome: 'not_placed',
+    },
+  };
+};
+
 const stubFetch = (
   reply: (url: string, init?: RequestInit) => FetchReply,
   {
@@ -113,19 +160,31 @@ const stubFetch = (
     commit,
   }: { commitDelayMs?: number; commit?: () => FetchReply } = {},
 ) => {
+  const quotes = new Map<string, number>();
   fetchMock.mockImplementation(async (url, init) => {
     // The commit route returns the canonical Order Receipt, and so does the
     // observation read of the same operation; previews are quoted by the
     // preview route only.
+    const isCommitPost = COMMIT_URL.test(String(url));
     const isCommit =
-      COMMIT_URL.test(String(url)) ||
-      (OBSERVE_URL.test(String(url)) && init?.method === 'GET');
+      isCommitPost || (OBSERVE_URL.test(String(url)) && init?.method === 'GET');
     if (isCommit && commitDelayMs > 0) {
       await new Promise((resolve) => setTimeout(resolve, commitDelayMs));
     }
+    const previewId = String(url).match(/\/orders\/([^/]+)\/commit$/u)?.[1];
     const { status = 200, body } = isCommit
-      ? (commit?.() ?? { status: 200, body: makeReceipt() })
+      ? (commit?.() ??
+        (isCommitPost
+          ? commitAgainstQuote(
+              previewId === undefined ? undefined : quotes.get(previewId),
+              init,
+            )
+          : { status: 200, body: makeReceipt() }))
       : reply(String(url), init);
+    const quoted = isCommit ? undefined : quotedBuyContracts(body);
+    if (quoted) {
+      quotes.set(quoted.previewId, quoted.estimatedContracts);
+    }
     const response = {
       ok: status >= 200 && status < 300,
       status,
@@ -187,47 +246,102 @@ const stubBalance = (
     return Promise.resolve(undefined);
   });
 
-const buyIntent: PredictOrderFlowIntent = {
-  action: 'buy',
-  eventId: 'event-1' as PredictEntityId,
-  venueId: KALSHI_VENUE_ID,
-  marketId: 'KXTEST-26-A' as PredictEntityId,
-  side: 'yes',
-  outcomeLabel: 'Buffalo Bills',
-  eventTitle: 'Buffalo Bills vs. Kansas City Chiefs',
-  eventImageUrl: 'https://predict.example/bills.png',
-  askPrice: '0.53' as PredictDecimal,
-};
+const orderEvent: PredictEvent = (() => {
+  const base = makePredictNextEvent(
+    'event-1',
+    'Buffalo Bills vs. Kansas City Chiefs',
+  );
+  const [market] = base.markets;
+  const [yesOutcome, noOutcome] = market.outcomes;
+  return {
+    ...base,
+    venueId: KALSHI_VENUE_ID,
+    imageUrl: 'https://predict.example/bills.png',
+    markets: [
+      {
+        ...market,
+        id: 'KXTEST-26-A' as PredictEntityId,
+        outcomes: [
+          {
+            ...yesOutcome,
+            label: 'Buffalo Bills',
+            askPrice: '0.53' as PredictDecimal,
+            bidPrice: '0.53' as PredictDecimal,
+          },
+          noOutcome,
+        ],
+      },
+    ],
+  };
+})();
 
-const sellIntent: PredictOrderFlowIntent = {
-  action: 'sell',
-  eventId: 'event-1' as PredictEntityId,
-  venueId: KALSHI_VENUE_ID,
-  marketId: 'KXTEST-26-A' as PredictEntityId,
-  side: 'yes',
-  outcomeLabel: 'Buffalo Bills',
-  eventTitle: 'Buffalo Bills vs. Kansas City Chiefs',
-  eventImageUrl: 'https://predict.example/bills.png',
-  bidPrice: '0.53' as PredictDecimal,
-  maxContracts: 75,
-};
+const [orderMarket] = orderEvent.markets;
+const [orderOutcome] = orderMarket.outcomes;
 
-const Probe = ({ intent }: { intent: PredictOrderFlowIntent }) => {
-  const { openOrderFlow } = usePredictOrderFlow();
+const sellPosition: PredictPosition = makePredictNextPosition({
+  venueId: KALSHI_VENUE_ID,
+  marketId: 'KXTEST-26-A',
+  side: 'yes',
+  shares: '75.00',
+  context: {
+    eventId: 'event-1',
+    eventTitle: 'Buffalo Bills vs. Kansas City Chiefs',
+    marketQuestion: orderMarket.question,
+    outcomeId: orderOutcome.id,
+    outcomeLabel: 'Buffalo Bills',
+    imageUrl: 'https://predict.example/bills.png',
+  },
+});
+
+const BuyOrderProbe = ({
+  event = orderEvent,
+  market = orderMarket,
+  outcome = orderOutcome,
+}: {
+  event?: PredictEvent;
+  market?: PredictMarket;
+  outcome?: PredictOutcome;
+}) => {
+  const { openBuyOrder } = usePredictOrderFlow();
   return (
-    <Button testID={PROBE_BUTTON} onPress={() => openOrderFlow(intent)}>
+    <Button
+      testID={PROBE_BUTTON}
+      onPress={() => openBuyOrder(event, market, outcome)}
+    >
       <Text>Open order flow</Text>
     </Button>
   );
 };
 
-const BuyProbe = () => <Probe intent={buyIntent} />;
-const SellProbe = () => <Probe intent={sellIntent} />;
+const CashOutProbe = ({
+  position = sellPosition,
+  event = orderEvent,
+}: {
+  position?: PredictPosition;
+  event?: PredictEvent;
+}) => {
+  const { openCashOut } = usePredictOrderFlow();
+  return (
+    <Button testID={PROBE_BUTTON} onPress={() => openCashOut(position, event)}>
+      <Text>Open order flow</Text>
+    </Button>
+  );
+};
+
+const BuyProbe = () => <BuyOrderProbe />;
+const SellProbe = () => <CashOutProbe />;
 
 /** A sell probe bounded by a specific whole-contract position size. */
 const sellProbeWithMax =
   (maxContracts: number): React.ComponentType =>
-  () => <Probe intent={{ ...sellIntent, maxContracts }} />;
+  () => (
+    <CashOutProbe
+      position={{
+        ...sellPosition,
+        shares: `${maxContracts}.00` as PredictAmount,
+      }}
+    />
+  );
 
 const renderProbe = (Component: React.ComponentType = BuyProbe) =>
   renderPredictOrderFlow(Component);
@@ -444,19 +558,13 @@ describe('PredictOrderFlow', () => {
     });
   });
 
-  /** Drives the flow to the approval step: type the amount, wait for the
-   * quote, and open the review. */
-  const reviewOrder = async () => {
+  /** Drives a buy to a Buy the user can tap: type the amount and wait for
+   * the quote and the phone's check of what it would sign. */
+  const quoteOrder = async () => {
     await openSheet();
     typeAmount('20');
     await waitFor(() =>
       expect(screen.getByTestId(PredictOrderFlowTestIds.REVIEW)).toBeEnabled(),
-    );
-    fireEvent.press(screen.getByTestId(PredictOrderFlowTestIds.REVIEW));
-    await waitFor(() =>
-      expect(
-        screen.getByTestId(PredictOrderFlowTestIds.APPROVAL),
-      ).toBeOnTheScreen(),
     );
   };
 
@@ -473,8 +581,8 @@ describe('PredictOrderFlow', () => {
   /**
    * Opens the details sheet for the current quote and checks the money
    * story: Fees plus You'll receive is the Total debit, that debit is
-   * within the entered amount, and the approval step charges exactly it.
-   * Ends on the approval step and returns the details figures in cents.
+   * within the entered amount, and the signed maximum cost the Buy tap
+   * approves is exactly it. Returns the details figures in cents.
    */
   const expectBreakdownReconciles = async (entered: string) => {
     await waitFor(() =>
@@ -500,16 +608,14 @@ describe('PredictOrderFlow', () => {
     expect(fee + contracts).toBe(total);
     expect(total).toBeLessThanOrEqual(Math.round(Number(entered) * 100));
 
-    fireEvent.press(screen.getByTestId(PredictOrderFlowTestIds.REVIEW));
-    await screen.findByTestId(PredictOrderFlowTestIds.APPROVAL);
     expect(
-      shownCents(screen.getByTestId(PredictOrderFlowTestIds.TOTAL_DEBIT)),
+      shownCents(details.getByTestId(PredictOrderFlowTestIds.MAX_COST)),
     ).toBe(total);
     return { fee, contracts, total };
   };
 
   describe('the entered amount is the maximum spend, fees included', () => {
-    it('keeps a typed $20 within $20: contracts plus fee is the approval debit', async () => {
+    it('keeps a typed $20 within $20: contracts plus fee is the signed maximum cost', async () => {
       // 40 contracts at 50 cents and their fee would be $20.80, so the API
       // quotes 38: $19.00 plus a $0.76 fee.
       stubFlatBook({ priceCents: 50 });
@@ -545,45 +651,119 @@ describe('PredictOrderFlow', () => {
       const breakdown = await expectBreakdownReconciles('1.5');
 
       expect(breakdown).toEqual({ fee: 6, contracts: 141, total: 147 });
-      expect(
-        screen.getByTestId(PredictOrderFlowTestIds.FEE_COMPONENT('venue')),
-      ).toHaveTextContent('$0.03');
-      expect(
-        screen.getByTestId(PredictOrderFlowTestIds.FEE_COMPONENT('metamask')),
-      ).toHaveTextContent('$0.03');
     });
   });
 
-  /** Drives the flow through approval into the commit. */
-  const approveOrder = async () => {
-    await reviewOrder();
-    fireEvent.press(screen.getByTestId(PredictOrderFlowTestIds.APPROVE));
+  /** Drives a buy into its Commit: the Buy tap is the approval. */
+  const buyOrder = async () => {
+    await quoteOrder();
+    fireEvent.press(screen.getByTestId(PredictOrderFlowTestIds.REVIEW));
   };
 
-  it('renders the event snapshot with the outcome label, the swap icon and no price', async () => {
+  it('renders the buy header outcome with askPrice odds and omits the swap icon', async () => {
     stubFetch(() => ({ body: makePreview() }));
 
     await openSheet();
+
     expect(
       screen.getByText('Buffalo Bills vs. Kansas City Chiefs'),
     ).toBeOnTheScreen();
     const outcomeLabel = screen.getByTestId(
       PredictOrderFlowTestIds.OUTCOME_LABEL,
     );
-    expect(outcomeLabel).toHaveTextContent('Buffalo Bills', { exact: true });
+    expect(outcomeLabel).toHaveTextContent('Buffalo Bills at 53%', {
+      exact: true,
+    });
     expect(
-      within(outcomeLabel).getByTestId(
-        PredictOrderFlowTestIds.OUTCOME_SWAP_ICON,
+      screen.queryByTestId('predict-order-flow-outcome-swap-icon'),
+    ).not.toBeOnTheScreen();
+    expect(StyleSheet.flatten(outcomeLabel.props.style)).toMatchObject({
+      fontSize: 14,
+      lineHeight: 22,
+      fontFamily: 'Inter-SemiBold',
+    });
+  });
+
+  it('updates the buy header odds from preview averagePrice to match Price details', async () => {
+    stubFetch(() => ({ body: makePreview() }));
+
+    await openSheet();
+    typeAmount('20');
+    await waitFor(() =>
+      expect(screen.getByTestId(PredictOrderFlowTestIds.REVIEW)).toBeEnabled(),
+    );
+
+    expect(
+      screen.getByTestId(PredictOrderFlowTestIds.OUTCOME_LABEL),
+    ).toHaveTextContent('Buffalo Bills at 46.5%', { exact: true });
+
+    fireEvent.press(screen.getByTestId(PredictOrderFlowTestIds.TO_WIN));
+
+    const details = within(
+      screen.getByTestId(PredictOrderFlowTestIds.BREAKDOWN),
+    );
+    expect(
+      details.getByText(
+        '~41 contracts at 46.5¢ each. Final amount may vary based on order book availability.',
       ),
     ).toBeOnTheScreen();
+  });
 
+  it('falls back to askPrice odds while re-quoting a changed amount', async () => {
+    stubEchoingPreview();
+
+    await openSheet();
     typeAmount('20');
     await waitFor(() =>
       expect(screen.getByTestId(PredictOrderFlowTestIds.REVIEW)).toBeEnabled(),
     );
     expect(
       screen.getByTestId(PredictOrderFlowTestIds.OUTCOME_LABEL),
+    ).toHaveTextContent('Buffalo Bills at 46.5%', { exact: true });
+
+    replaceAmount('20', '50');
+
+    expect(
+      screen.getByTestId(PredictOrderFlowTestIds.OUTCOME_LABEL),
+    ).toHaveTextContent('Buffalo Bills at 53%', { exact: true });
+  });
+
+  it('renders only the outcome label when askPrice and preview are absent', async () => {
+    stubFetch(() => ({ body: makePreview() }));
+    const BuyWithoutAskProbe = () => (
+      <BuyOrderProbe outcome={{ ...orderOutcome, askPrice: undefined }} />
+    );
+
+    await openSheet(BuyWithoutAskProbe);
+
+    expect(
+      screen.getByTestId(PredictOrderFlowTestIds.OUTCOME_LABEL),
     ).toHaveTextContent('Buffalo Bills', { exact: true });
+  });
+
+  it('includes the threshold line in the buy outcome label for any caller', async () => {
+    stubFetch(() => ({ body: makePreview() }));
+    const thresholdEvent = makePredictNextPlayerPropsEvent();
+    const thresholdMarket = thresholdEvent.markets.find(
+      (market) => market.question === 'Rhamondre Stevenson: 40+',
+    );
+    if (!thresholdMarket) {
+      throw new Error('Expected a threshold market in player-props fixture');
+    }
+    const thresholdOutcome = thresholdMarket.outcomes[0];
+    const ThresholdBuyProbe = () => (
+      <BuyOrderProbe
+        event={thresholdEvent}
+        market={thresholdMarket}
+        outcome={thresholdOutcome}
+      />
+    );
+
+    await openSheet(ThresholdBuyProbe);
+
+    expect(
+      screen.getByTestId(PredictOrderFlowTestIds.OUTCOME_LABEL),
+    ).toHaveTextContent(/^Yes · Rhamondre Stevenson · 40\+/);
   });
 
   it('shows the Predictions balance on the Pay with row', async () => {
@@ -608,6 +788,50 @@ describe('PredictOrderFlow', () => {
         screen.getByTestId(PredictOrderFlowTestIds.PAY_WITH),
       ).toHaveTextContent('Predictions balance ($1,000.00)'),
     );
+  });
+
+  it('lets the Pay with label truncate before clipping a wide balance amount', async () => {
+    stubBalance(undefined, '123456789.12');
+    stubFetch(() => ({ body: makePreview() }));
+
+    await openSheet();
+
+    await waitFor(() =>
+      expect(
+        screen.getByTestId(PredictOrderFlowTestIds.PAY_WITH),
+      ).toHaveTextContent('Predictions balance ($123,456,789.12)'),
+    );
+
+    const payWith = within(
+      screen.getByTestId(PredictOrderFlowTestIds.PAY_WITH),
+    );
+    const label = payWith.getByText(
+      strings('predict_next.order_preview.predictions_balance'),
+    );
+    const amount = payWith.getByText(/\(\$123,456,789\.12\)/u);
+
+    expect(label).toHaveProp('numberOfLines', 1);
+    expect(StyleSheet.flatten(label.props.style)).toMatchObject({
+      flexShrink: 1,
+    });
+    expect(StyleSheet.flatten(amount.props.style)).toMatchObject({
+      flexShrink: 0,
+    });
+  });
+
+  it('shows the Pay with row without an amount while the balance is unknown', async () => {
+    mockPredictNextMessenger(async (action: string) =>
+      action === 'PredictPortfolioService:getBalance'
+        ? new Promise(() => undefined)
+        : Promise.resolve(undefined),
+    );
+    stubFetch(() => ({ body: makePreview() }));
+
+    await openSheet();
+
+    expect(
+      screen.getByTestId(PredictOrderFlowTestIds.PAY_WITH),
+    ).toHaveTextContent('Predictions balance', { exact: true });
   });
 
   it('shows no Total row and labels the primary action Buy', async () => {
@@ -734,19 +958,247 @@ describe('PredictOrderFlow', () => {
     expect(screen.queryByTestId(PredictOrderFlowTestIds.TO_WIN)).toBeNull();
   });
 
-  it('shows the full fee breakdown and total debit on the approval step', async () => {
+  it('keeps the signed maximum cost off the buy sheet', async () => {
     stubFetch(() => ({ body: makePreview() }));
 
-    await reviewOrder();
+    await quoteOrder();
 
     expect(
-      screen.getByTestId(PredictOrderFlowTestIds.AVERAGE_PRICE),
-    ).toHaveTextContent('46.5¢');
-    expect(screen.getByText('Exchange fee')).toBeOnTheScreen();
-    expect(screen.getByText('MetaMask fee')).toBeOnTheScreen();
+      screen.queryByText(strings('predict_next.order_preview.max_cost')),
+    ).not.toBeOnTheScreen();
     expect(
-      screen.getByTestId(PredictOrderFlowTestIds.TOTAL_DEBIT),
+      screen.queryByTestId(PredictOrderFlowTestIds.MAX_COST),
+    ).not.toBeOnTheScreen();
+  });
+
+  it('shows the signed maximum cost in Price details before Buy is tapped', async () => {
+    stubFetch(() => ({ body: makePreview() }));
+    const service = Engine.context.PredictOrderService;
+    const review = service.reviewPreview.bind(service);
+    jest
+      .spyOn(service, 'reviewPreview')
+      .mockImplementation(async (venueId, previewId) => ({
+        ...(await review(venueId, previewId)),
+        maxCost: '19.95',
+      }));
+
+    await quoteOrder();
+
+    fireEvent.press(screen.getByTestId(PredictOrderFlowTestIds.TO_WIN));
+    const details = within(
+      screen.getByTestId(PredictOrderFlowTestIds.BREAKDOWN),
+    );
+    expect(
+      details.getByText(strings('predict_next.order_preview.max_cost')),
+    ).toBeOnTheScreen();
+    expect(
+      details.getByTestId(PredictOrderFlowTestIds.MAX_COST),
+    ).toHaveTextContent('$19.95');
+    expect(
+      details.getByTestId(PredictOrderFlowTestIds.DETAILS_TOTAL),
     ).toHaveTextContent('$19.89');
+    expect(screen.getByTestId(PredictOrderFlowTestIds.REVIEW)).toBeEnabled();
+    expect(commitCalls()).toHaveLength(0);
+  });
+
+  it('keeps Buy disabled until the phone has checked what it would sign', async () => {
+    stubFetch(() => ({ body: makePreview() }));
+    const service = Engine.context.PredictOrderService;
+    const review = service.reviewPreview.bind(service);
+    let releaseReview: () => void = () => undefined;
+    const reviewGate = new Promise<void>((resolve) => {
+      releaseReview = resolve;
+    });
+    jest
+      .spyOn(service, 'reviewPreview')
+      .mockImplementation(async (venueId, previewId) => {
+        await reviewGate;
+        return review(venueId, previewId);
+      });
+
+    await openSheet();
+    typeAmount('20');
+    await waitFor(() =>
+      expect(
+        screen.getByTestId(PredictOrderFlowTestIds.TO_WIN),
+      ).toHaveTextContent('To win $41.00'),
+    );
+
+    expect(screen.getByTestId(PredictOrderFlowTestIds.REVIEW)).toBeDisabled();
+    fireEvent.press(screen.getByTestId(PredictOrderFlowTestIds.TO_WIN));
+    const details = within(
+      screen.getByTestId(PredictOrderFlowTestIds.BREAKDOWN),
+    );
+    expect(
+      details.getByTestId(PredictOrderFlowTestIds.MAX_COST),
+    ).toHaveTextContent('—');
+    fireEvent.press(screen.getByTestId(PredictOrderFlowTestIds.REVIEW));
+
+    await act(async () => releaseReview());
+    await waitFor(() =>
+      expect(screen.getByTestId(PredictOrderFlowTestIds.REVIEW)).toBeEnabled(),
+    );
+    expect(
+      details.getByTestId(PredictOrderFlowTestIds.MAX_COST),
+    ).toHaveTextContent('$19.89');
+    expect(commitCalls()).toHaveLength(0);
+  });
+
+  it('ignores a replaced preview review that lands after the next quote settles', async () => {
+    const previewIdA = 'aaaaaaaa-1111-4222-8333-444455556666';
+    const previewIdB = 'bbbbbbbb-1111-4222-8333-444455556666';
+    stubFetch(
+      (_url, init) => {
+        const { amount } = JSON.parse(init?.body as string) as {
+          amount: string;
+        };
+        const reply = quoteFlatBook(amount, {
+          priceCents: 50,
+          balance: '123.12',
+        });
+        return {
+          ...reply,
+          body: {
+            ...(reply.body as Record<string, unknown>),
+            previewId: amount === '20' ? previewIdA : previewIdB,
+          },
+        };
+      },
+      { commit: () => ({ body: makeReceipt({ previewId: previewIdB }) }) },
+    );
+    const service = Engine.context.PredictOrderService;
+    const review = service.reviewPreview.bind(service);
+    const releases = new Map<string, () => void>();
+    const reviewPromises = new Map<string, Promise<unknown>>();
+    jest
+      .spyOn(service, 'reviewPreview')
+      .mockImplementation(async (venueId, previewId) => {
+        const run = async () => {
+          await new Promise<void>((resolve) => {
+            releases.set(previewId, resolve);
+          });
+          return review(venueId, previewId);
+        };
+        const promise = run();
+        reviewPromises.set(previewId, promise);
+        return promise;
+      });
+    const commit = jest.spyOn(service, 'commitPreview');
+
+    await openSheet();
+    typeAmount('20');
+    await waitFor(() => expect(releases.has(previewIdA)).toBe(true));
+
+    replaceAmount('20', '10');
+    await waitFor(() => expect(releases.has(previewIdB)).toBe(true));
+
+    await act(async () => {
+      releases.get(previewIdB)?.();
+      await reviewPromises.get(previewIdB);
+    });
+    await waitFor(() =>
+      expect(screen.getByTestId(PredictOrderFlowTestIds.REVIEW)).toBeEnabled(),
+    );
+    fireEvent.press(screen.getByTestId(PredictOrderFlowTestIds.TO_WIN));
+    const details = within(
+      screen.getByTestId(PredictOrderFlowTestIds.BREAKDOWN),
+    );
+    expect(
+      details.getByTestId(PredictOrderFlowTestIds.MAX_COST),
+    ).toHaveTextContent('$9.88');
+
+    await act(async () => {
+      releases.get(previewIdA)?.();
+      await reviewPromises.get(previewIdA);
+    });
+
+    expect(
+      details.getByTestId(PredictOrderFlowTestIds.MAX_COST),
+    ).toHaveTextContent('$9.88');
+    expect(screen.getByTestId(PredictOrderFlowTestIds.REVIEW)).toBeEnabled();
+
+    fireEvent.press(
+      details.getByTestId(PredictOrderFlowTestIds.BREAKDOWN_CLOSE),
+    );
+    await waitFor(() =>
+      expect(
+        screen.queryByTestId(PredictOrderFlowTestIds.BREAKDOWN),
+      ).not.toBeOnTheScreen(),
+    );
+
+    fireEvent.press(screen.getByTestId(PredictOrderFlowTestIds.REVIEW));
+    await screen.findByTestId(PredictOrderFlowTestIds.RECEIPT_FILLED);
+
+    expect(commit).toHaveBeenCalledTimes(1);
+    expect(commit).toHaveBeenCalledWith(KALSHI_VENUE_ID, previewIdB, {
+      kind: 'user-approved',
+    });
+  });
+
+  it('keeps Buy disabled with the reason when the signing profile refuses the quote', async () => {
+    // One contract at the 99¢ limit plus the fee ceiling costs more than the
+    // $1 entered, so the phone has no order it may sign.
+    let quotes = 0;
+    stubFetch(() => {
+      quotes += 1;
+      return {
+        body: makePreview(
+          quotes === 1
+            ? { requestedAmount: '1.00', limitPrice: '0.99' }
+            : {
+                previewId: 'cccccccc-1111-4222-8333-444455556666',
+                requestedAmount: '1.00',
+                orderAmount: '0.50',
+                estimatedContracts: 1,
+                averagePrice: '0.50',
+                limitPrice: '0.50',
+                fee: '0.02',
+                feeBreakdown: [
+                  { source: 'venue', amount: '0.01' },
+                  { source: 'metamask', amount: '0.01' },
+                ],
+                totalDebit: '0.52',
+                potentialPayout: '1.00',
+                potentialProfit: '0.48',
+              },
+        ),
+      };
+    });
+
+    await openSheet();
+    typeAmount('1');
+
+    expect(
+      await screen.findByTestId(PredictOrderFlowTestIds.ERROR),
+    ).toHaveTextContent('A quote is unavailable right now.');
+    expect(screen.queryByTestId(PredictOrderFlowTestIds.REVIEW)).toBeNull();
+    expect(
+      screen.getByTestId(PredictOrderFlowTestIds.REFRESH),
+    ).toBeOnTheScreen();
+    fireEvent.press(screen.getByTestId(PredictOrderFlowTestIds.TO_WIN));
+    const details = within(
+      screen.getByTestId(PredictOrderFlowTestIds.BREAKDOWN),
+    );
+    expect(
+      details.getByTestId(PredictOrderFlowTestIds.MAX_COST),
+    ).toHaveTextContent('—');
+    fireEvent.press(
+      details.getByTestId(PredictOrderFlowTestIds.BREAKDOWN_CLOSE),
+    );
+    await waitFor(() =>
+      expect(
+        screen.queryByTestId(PredictOrderFlowTestIds.BREAKDOWN),
+      ).not.toBeOnTheScreen(),
+    );
+    expect(commitCalls()).toHaveLength(0);
+
+    fireEvent.press(screen.getByTestId(PredictOrderFlowTestIds.REFRESH));
+    await waitFor(() =>
+      expect(screen.getByTestId(PredictOrderFlowTestIds.REVIEW)).toBeEnabled(),
+    );
+    expect(screen.queryByTestId(PredictOrderFlowTestIds.ERROR)).toBeNull();
+    expect(previewCalls()).toHaveLength(2);
+    expect(commitCalls()).toHaveLength(0);
   });
 
   it('sends the exact intent with the authenticated request', async () => {
@@ -764,6 +1216,7 @@ describe('PredictOrderFlow', () => {
       marketId: 'KXTEST-26-A',
       side: 'yes',
       amount: '20',
+      allowFractionalContracts: false,
       // Phone-generated per quote; the preview stores it as `client_order_id`.
       idempotencyKey: expect.any(String),
     });
@@ -864,6 +1317,7 @@ describe('PredictOrderFlow', () => {
       marketId: 'KXTEST-26-A',
       side: 'yes',
       amount: '5',
+      allowFractionalContracts: false,
       idempotencyKey: expect.any(String),
     });
   });
@@ -936,6 +1390,7 @@ describe('PredictOrderFlow', () => {
         marketId: 'KXTEST-26-A',
         side: 'yes',
         amount: '92.34',
+        allowFractionalContracts: false,
         idempotencyKey: expect.any(String),
       });
       expect(
@@ -959,6 +1414,7 @@ describe('PredictOrderFlow', () => {
         marketId: 'KXTEST-26-A',
         side: 'yes',
         amount: '61.56',
+        allowFractionalContracts: false,
         idempotencyKey: expect.any(String),
       });
     });
@@ -1135,7 +1591,7 @@ describe('PredictOrderFlow', () => {
       screen.getByTestId(PredictOrderFlowTestIds.REFRESH),
     ).toBeOnTheScreen();
     expect(screen.queryByTestId(PredictOrderFlowTestIds.REVIEW)).toBeNull();
-    expect(screen.queryByTestId(PredictOrderFlowTestIds.APPROVE)).toBeNull();
+    expect(screen.queryByTestId(PredictOrderFlowTestIds.APPROVAL)).toBeNull();
 
     fireEvent.press(screen.getByTestId(PredictOrderFlowTestIds.REFRESH));
     await waitFor(() => expect(previewCalls()).toHaveLength(2));
@@ -1214,118 +1670,343 @@ describe('PredictOrderFlow', () => {
     expect(screen.queryByTestId(PredictOrderFlowTestIds.ADD_FUNDS)).toBeNull();
   });
 
-  it('presents the exact quoted values for approval before committing', async () => {
-    stubFetch(() => ({ body: makePreview() }));
-
-    await reviewOrder();
-
-    expect(
-      screen.getByTestId(PredictOrderFlowTestIds.ESTIMATED_CONTRACTS),
-    ).toHaveTextContent('41');
-    expect(
-      screen.getByTestId(PredictOrderFlowTestIds.TOTAL_DEBIT),
-    ).toHaveTextContent('$19.89');
-    expect(
-      screen.getByTestId(PredictOrderFlowTestIds.EXPIRY),
-    ).toBeOnTheScreen();
-    expect(screen.queryByTestId(PredictOrderFlowTestIds.REVIEW)).toBeNull();
-
-    fireEvent.press(screen.getByTestId(PredictOrderFlowTestIds.BACK));
-    await waitFor(() =>
-      expect(
-        screen.getByTestId(PredictOrderFlowTestIds.REVIEW),
-      ).toBeOnTheScreen(),
-    );
-    expect(
-      screen.getByTestId(PredictOrderFlowTestIds.AMOUNT_INPUT),
-    ).toHaveTextContent('$20');
-  }, 30000);
-
-  it('approves only the checked preview identity without sending venue rendering inputs through the view', async () => {
+  it('commits the checked preview identity on a single Buy tap, with no approval step', async () => {
     stubFetch(() => ({ body: makePreview() }));
     const service = Engine.context.PredictOrderService;
     const commit = jest.spyOn(service, 'commitPreview');
 
-    await reviewOrder();
+    await quoteOrder();
     expect(commit).not.toHaveBeenCalled();
-    fireEvent.press(screen.getByTestId(PredictOrderFlowTestIds.APPROVE));
-    await waitFor(() => expect(commitCalls()).toHaveLength(1));
+    fireEvent.press(screen.getByTestId(PredictOrderFlowTestIds.REVIEW));
+    await screen.findByTestId(PredictOrderFlowTestIds.RECEIPT_FILLED);
 
+    expect(commit).toHaveBeenCalledTimes(1);
     expect(commit).toHaveBeenCalledWith(
       KALSHI_VENUE_ID,
       'b3c2a1d0-1111-4222-8333-444455556666',
       { kind: 'user-approved' },
     );
+    expect(commitCalls()).toHaveLength(1);
     expect(commitCalls()[0]?.body).toMatchObject({
       ticker: 'KXTEST-26-A',
       count: '41.00',
       price: '0.4651',
     });
+    expect(
+      screen.queryByTestId(PredictOrderFlowTestIds.APPROVAL),
+    ).not.toBeOnTheScreen();
+  }, 30000);
+
+  describe('a fractional quote', () => {
+    const FractionalBuyProbe = () => (
+      <BuyOrderProbe
+        market={{ ...orderMarket, fractionalTradingEnabled: true }}
+      />
+    );
+
+    /** The predict-api quote for $20 at 46.51¢ (va-mmcx-predict-api#120):
+     * 41.22 contracts when the preview asks for fractions, else 41. A
+     * `staleContracts` quote ignores the preview's ask. */
+    const buyQuote = async (
+      Component: React.ComponentType,
+      staleContracts?: number,
+    ) => {
+      stubFetch((url, init) => {
+        const ask =
+          url.endsWith('/orders/preview') && typeof init?.body === 'string'
+            ? (JSON.parse(init.body) as { allowFractionalContracts?: boolean })
+            : {};
+        return {
+          body: makePreview({
+            estimatedContracts:
+              staleContracts ??
+              (ask.allowFractionalContracts === true ? 41.22 : 41),
+          }),
+        };
+      });
+      await openSheet(Component);
+      typeAmount('20');
+      await waitFor(() =>
+        expect(
+          screen.getByTestId(PredictOrderFlowTestIds.REVIEW),
+        ).toBeEnabled(),
+      );
+      fireEvent.press(screen.getByTestId(PredictOrderFlowTestIds.REVIEW));
+    };
+
+    it('shows the quoted hundredths of a contract in Price details', async () => {
+      stubFetch(() => ({ body: makePreview({ estimatedContracts: 41.22 }) }));
+      await openSheet(FractionalBuyProbe);
+      typeAmount('20');
+      await waitFor(() =>
+        expect(
+          screen.getByTestId(PredictOrderFlowTestIds.REVIEW),
+        ).toBeEnabled(),
+      );
+
+      fireEvent.press(screen.getByTestId(PredictOrderFlowTestIds.TO_WIN));
+
+      expect(
+        within(screen.getByTestId(PredictOrderFlowTestIds.BREAKDOWN)).getByText(
+          '~41.22 contracts at 46.5¢ each. Final amount may vary based on order book availability.',
+        ),
+      ).toBeOnTheScreen();
+    });
+
+    it('asks for fractions and signs the quoted hundredths on a fractional Market', async () => {
+      await buyQuote(FractionalBuyProbe);
+      await screen.findByTestId(PredictOrderFlowTestIds.RECEIPT_FILLED);
+
+      expect(previewCalls()[0]?.body).toMatchObject({
+        allowFractionalContracts: true,
+      });
+      // 2000 cents / (46.51 + 2) cents per contract is 41.228..., so 41.22.
+      expect(commitCalls()[0]?.body).toMatchObject({ count: '41.22' });
+    }, 30000);
+
+    it('asks for whole contracts and signs them on a whole-only Market', async () => {
+      await buyQuote(BuyProbe);
+      await screen.findByTestId(PredictOrderFlowTestIds.RECEIPT_FILLED);
+
+      expect(previewCalls()[0]?.body).toMatchObject({
+        allowFractionalContracts: false,
+      });
+      expect(commitCalls()[0]?.body).toMatchObject({ count: '41.00' });
+    }, 30000);
+
+    it('floors a stale fractional quote on a whole-only Market, which the commit route refuses', async () => {
+      await buyQuote(BuyProbe, 41.5);
+
+      await screen.findByTestId(PredictOrderFlowTestIds.EXPIRED);
+      expect(previewCalls()[0]?.body).toMatchObject({
+        allowFractionalContracts: false,
+      });
+      expect(commitCalls()[0]?.body).toMatchObject({ count: '41.00' });
+      expect(
+        screen.queryByTestId(PredictOrderFlowTestIds.RECEIPT_FILLED),
+      ).toBeNull();
+    }, 30000);
   });
 
-  it('refuses approval after the reviewed preview is revoked by the service lifecycle', async () => {
+  it('refuses a Buy after the reviewed preview is revoked by the service lifecycle', async () => {
     stubFetch(() => ({ body: makePreview() }));
-    await reviewOrder();
+    await quoteOrder();
 
     Engine.context.PredictOrderService.cancelUncommittedPreviews();
-    fireEvent.press(screen.getByTestId(PredictOrderFlowTestIds.APPROVE));
+    fireEvent.press(screen.getByTestId(PredictOrderFlowTestIds.REVIEW));
 
     await screen.findByTestId(PredictOrderFlowTestIds.EXPIRED);
+    expect(
+      screen.getByTestId(PredictOrderFlowTestIds.REFRESH),
+    ).toBeOnTheScreen();
+    expect(
+      screen.queryByTestId(PredictOrderFlowTestIds.APPROVAL),
+    ).not.toBeOnTheScreen();
     expect(commitCalls()).toHaveLength(0);
   });
-  it('degrades an expired preview in the approval step to a re-quote affordance', async () => {
+
+  it('disables Buy once a live quote expires on the buy sheet, and refreshes it', async () => {
     stubFetch(() => ({
       body: makePreview({
         expiresAt: new Date(Date.now() + 1200).toISOString(),
       }),
     }));
 
-    await reviewOrder();
+    await openSheet();
+    typeAmount('20');
 
     await waitFor(() =>
       expect(
         screen.getByTestId(PredictOrderFlowTestIds.EXPIRED),
       ).toBeOnTheScreen(),
     );
-    expect(screen.queryByTestId(PredictOrderFlowTestIds.APPROVE)).toBeNull();
+    expect(screen.queryByTestId(PredictOrderFlowTestIds.REVIEW)).toBeNull();
     expect(
       screen.getByTestId(PredictOrderFlowTestIds.REFRESH),
     ).toBeOnTheScreen();
 
     fireEvent.press(screen.getByTestId(PredictOrderFlowTestIds.REFRESH));
     await waitFor(() => expect(previewCalls()).toHaveLength(2));
+    expect(commitCalls()).toHaveLength(0);
   }, 30000);
 
-  it('degrades a venue-expired preview at commit time to a re-quote affordance', async () => {
+  it.each([
+    [
+      'preview_expired',
+      410,
+      'Order Preview has expired; request a fresh quote.',
+    ],
+    [
+      'venue_preview_mismatch',
+      403,
+      'The signed order does not match the quote.',
+    ],
+  ])(
+    'degrades a %s Buy to Refresh on the buy sheet and re-quotes',
+    async (code, status, message) => {
+      stubFetch(
+        () => ({
+          body: makePreview({
+            previewId: `${String(previewCalls().length).padStart(8, '0')}-1111-4222-8333-444455556666`,
+          }),
+        }),
+        {
+          commit: () => ({
+            status,
+            body: { code, message, outcome: 'not_placed' },
+          }),
+        },
+      );
+
+      await buyOrder();
+
+      await waitFor(() =>
+        expect(
+          screen.getByTestId(PredictOrderFlowTestIds.EXPIRED),
+        ).toBeOnTheScreen(),
+      );
+      expect(
+        screen.queryByTestId(PredictOrderFlowTestIds.APPROVAL),
+      ).not.toBeOnTheScreen();
+      expect(screen.queryByTestId(PredictOrderFlowTestIds.ERROR)).toBeNull();
+      expect(screen.queryByTestId(PredictOrderFlowTestIds.REVIEW)).toBeNull();
+      expect(commitCalls()).toHaveLength(1);
+      // Nothing re-quotes until the user asks.
+      await act(async () => new Promise((resolve) => setTimeout(resolve, 0)));
+      expect(previewCalls()).toHaveLength(1);
+
+      fireEvent.press(screen.getByTestId(PredictOrderFlowTestIds.REFRESH));
+      await waitFor(() =>
+        expect(
+          screen.getByTestId(PredictOrderFlowTestIds.REVIEW),
+        ).toBeEnabled(),
+      );
+      expect(previewCalls()).toHaveLength(2);
+      expect(commitCalls()).toHaveLength(1);
+    },
+    30000,
+  );
+
+  it('shows a Buy refused before it was placed inline, and retries the same preview', async () => {
+    let commits = 0;
+    stubFetch(() => ({ body: makePreview() }), {
+      commit: () => {
+        commits += 1;
+        return commits === 1
+          ? {
+              status: 503,
+              body: {
+                code: 'venue_unavailable',
+                message: 'Venue unavailable.',
+                outcome: 'not_placed',
+              },
+            }
+          : { body: makeReceipt() };
+      },
+    });
+
+    await buyOrder();
+
+    expect(
+      await screen.findByTestId(PredictOrderFlowTestIds.ERROR),
+    ).toBeOnTheScreen();
+    expect(
+      screen.queryByTestId(PredictOrderFlowTestIds.APPROVAL),
+    ).not.toBeOnTheScreen();
+    expect(screen.getByTestId(PredictOrderFlowTestIds.REVIEW)).toBeEnabled();
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 0)));
+    expect(previewCalls()).toHaveLength(1);
+
+    fireEvent.press(screen.getByTestId(PredictOrderFlowTestIds.REVIEW));
+
+    await screen.findByTestId(PredictOrderFlowTestIds.RECEIPT_FILLED);
+    expect(commitCalls()).toHaveLength(2);
+    expect(commitCalls().map((call) => call.url)).toEqual([
+      expect.stringContaining('/orders/b3c2a1d0-1111-4222-8333-444455556666/'),
+      expect.stringContaining('/orders/b3c2a1d0-1111-4222-8333-444455556666/'),
+    ]);
+    expect(previewCalls()).toHaveLength(1);
+  }, 30000);
+
+  it('announces a failed Buy commit to screen readers on every attempt', async () => {
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+    announce.mockClear();
     stubFetch(() => ({ body: makePreview() }), {
       commit: () => ({
-        status: 410,
+        status: 503,
         body: {
-          code: 'preview_expired',
-          message: 'Order Preview has expired; request a fresh quote.',
+          code: 'venue_unavailable',
+          message: 'Venue unavailable.',
           outcome: 'not_placed',
         },
       }),
     });
 
-    await approveOrder();
+    await buyOrder();
+
+    const error = await screen.findByTestId(PredictOrderFlowTestIds.ERROR);
+    expect(error).toHaveProp('accessibilityRole', 'alert');
+    expect(announce).toHaveBeenCalledTimes(1);
+    expect(announce).toHaveBeenLastCalledWith(
+      'This prediction venue is unavailable.',
+    );
+
+    announce.mockClear();
+    fireEvent.press(screen.getByTestId(PredictOrderFlowTestIds.REVIEW));
 
     await waitFor(() =>
-      expect(
-        screen.getByTestId(PredictOrderFlowTestIds.EXPIRED),
-      ).toBeOnTheScreen(),
+      expect(screen.getByTestId(PredictOrderFlowTestIds.REVIEW)).toBeEnabled(),
     );
-    expect(screen.queryByTestId(PredictOrderFlowTestIds.APPROVE)).toBeNull();
-    expect(
-      screen.getByTestId(PredictOrderFlowTestIds.REFRESH),
-    ).toBeOnTheScreen();
+    expect(screen.getByTestId(PredictOrderFlowTestIds.ERROR)).toHaveProp(
+      'accessibilityRole',
+      'alert',
+    );
+    expect(announce).toHaveBeenCalledTimes(1);
+    expect(announce).toHaveBeenLastCalledWith(
+      'This prediction venue is unavailable.',
+    );
+  }, 30000);
+
+  it('clears a refused Buy and re-quotes when the amount changes', async () => {
+    stubFetch(
+      (_url, init) => {
+        const body = JSON.parse(init?.body as string) as { amount: string };
+        return {
+          body: makePreview({
+            previewId: `${String(previewCalls().length).padStart(8, '0')}-1111-4222-8333-444455556666`,
+            requestedAmount: Number(body.amount).toFixed(2),
+          }),
+        };
+      },
+      {
+        commit: () => ({
+          status: 503,
+          body: {
+            code: 'venue_unavailable',
+            message: 'Venue unavailable.',
+            outcome: 'not_placed',
+          },
+        }),
+      },
+    );
+
+    await buyOrder();
+    await screen.findByTestId(PredictOrderFlowTestIds.ERROR);
+
+    replaceAmount('20', '50');
+
+    expect(screen.queryByTestId(PredictOrderFlowTestIds.ERROR)).toBeNull();
+    await waitFor(() => expect(previewCalls()).toHaveLength(2));
+    await waitFor(() =>
+      expect(screen.getByTestId(PredictOrderFlowTestIds.REVIEW)).toBeEnabled(),
+    );
     expect(commitCalls()).toHaveLength(1);
   }, 30000);
 
   it('commits the signed venue order with the approved previewId and renders the full Fill receipt with the reported execution values', async () => {
     stubFetch(() => ({ body: makePreview() }));
 
-    await approveOrder();
+    await buyOrder();
 
     expect(
       screen.getByTestId(PredictOrderFlowTestIds.SUBMITTING),
@@ -1383,12 +2064,12 @@ describe('PredictOrderFlow', () => {
   it('locks the submit while committing: repeated taps do nothing', async () => {
     stubFetch(() => ({ body: makePreview() }), { commitDelayMs: 150 });
 
-    await approveOrder();
+    await buyOrder();
 
     expect(
       screen.getByTestId(PredictOrderFlowTestIds.SUBMITTING),
     ).toBeOnTheScreen();
-    expect(screen.queryByTestId(PredictOrderFlowTestIds.APPROVE)).toBeNull();
+    expect(screen.queryByTestId(PredictOrderFlowTestIds.APPROVAL)).toBeNull();
     expect(screen.queryByTestId(PredictOrderFlowTestIds.REVIEW)).toBeNull();
 
     await waitFor(() =>
@@ -1413,7 +2094,7 @@ describe('PredictOrderFlow', () => {
       }),
     });
 
-    await approveOrder();
+    await buyOrder();
 
     await waitFor(() =>
       expect(
@@ -1432,12 +2113,39 @@ describe('PredictOrderFlow', () => {
     ).toHaveTextContent('$12.00');
   }, 30000);
 
+  it('renders a fractional partial Fill with an exact remainder', async () => {
+    // 12.5 - 7.29 in floating point is 5.209999999999999.
+    stubFetch(() => ({ body: makePreview() }), {
+      commit: () => ({
+        body: makeReceipt({
+          status: 'partially_filled',
+          quotedContracts: 12.5,
+          filledContracts: '7.29',
+          actualSpend: '3.54',
+          averageFillPrice: '0.4855',
+          fee: '0.15',
+          payoutExposure: '7.29',
+        }),
+      }),
+    });
+
+    await buyOrder();
+
+    expect(
+      await screen.findByTestId(PredictOrderFlowTestIds.REMAINDER),
+    ).toHaveTextContent(/7\.29 of 12\.5 contracts filled/);
+    expect(screen.getByText(/remaining 5\.21 were canceled/)).toBeOnTheScreen();
+    expect(
+      screen.getByTestId(PredictOrderFlowTestIds.FILLED_CONTRACTS),
+    ).toHaveTextContent('7.29');
+  }, 30000);
+
   it('renders a zero Fill with the Order-not-filled treatment and a re-quote', async () => {
     stubFetch(() => ({ body: makePreview() }), {
       commit: () => ({ body: makeUnresolvedReceipt('not_filled') }),
     });
 
-    await approveOrder();
+    await buyOrder();
 
     await waitFor(() =>
       expect(
@@ -1458,7 +2166,7 @@ describe('PredictOrderFlow', () => {
       commit: () => ({ body: makeUnresolvedReceipt('rejected') }),
     });
 
-    await approveOrder();
+    await buyOrder();
 
     await waitFor(() =>
       expect(
@@ -1484,7 +2192,7 @@ describe('PredictOrderFlow', () => {
       },
     });
 
-    await approveOrder();
+    await buyOrder();
 
     await waitFor(() =>
       expect(
@@ -1509,38 +2217,88 @@ describe('PredictOrderFlow', () => {
     expect(observeCalls().length).toBeGreaterThan(0);
   }, 30000);
 
-  it('keeps an ambiguous commit on the approval step with observe-only refresh', async () => {
+  it('keeps an ambiguous Buy on the buy sheet with observe-only Keep checking', async () => {
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+    announce.mockClear();
     stubFetch(() => ({ body: makePreview() }), {
       commit: () => ({
         status: 500,
         body: {},
       }),
     });
+    const commit = jest.spyOn(
+      Engine.context.PredictOrderService,
+      'commitPreview',
+    );
 
-    await approveOrder();
+    await buyOrder();
 
     await waitFor(() =>
       expect(
         screen.getByTestId(PredictOrderFlowTestIds.ERROR),
       ).toBeOnTheScreen(),
     );
+    expect(screen.getByTestId(PredictOrderFlowTestIds.ERROR)).toHaveProp(
+      'accessibilityRole',
+      'alert',
+    );
     expect(
       screen.getByText(
         'Order outcome could not be confirmed. Check your activity or contact support.',
       ),
     ).toBeOnTheScreen();
-    expect(screen.queryByTestId(PredictOrderFlowTestIds.APPROVE)).toBeNull();
-    expect(screen.queryByTestId(PredictOrderFlowTestIds.BACK)).toBeNull();
+    expect(announce).toHaveBeenCalledTimes(1);
+    expect(announce).toHaveBeenCalledWith(
+      'Order outcome could not be confirmed. Check your activity or contact support.',
+    );
+    expect(
+      screen.queryByTestId(PredictOrderFlowTestIds.APPROVAL),
+    ).not.toBeOnTheScreen();
+    // No second Buy, no re-quote and no amount edit: the order is observed.
+    expect(screen.queryByTestId(PredictOrderFlowTestIds.REVIEW)).toBeNull();
+    expect(screen.queryByTestId(PredictOrderFlowTestIds.REFRESH)).toBeNull();
+    fireEvent.press(screen.getByTestId(PredictOrderFlowTestIds.AMOUNT_INPUT));
+    expect(
+      screen.queryByTestId(PredictOrderFlowTestIds.KEYPAD),
+    ).not.toBeOnTheScreen();
+
     fireEvent.press(screen.getByTestId(PredictOrderFlowTestIds.KEEP_CHECKING));
     await waitFor(() => expect(observeCalls().length).toBeGreaterThan(0));
     expect(commitCalls()).toHaveLength(1);
+    expect(previewCalls()).toHaveLength(1);
+    // The observation carries no approval.
+    expect(commit).toHaveBeenLastCalledWith(
+      KALSHI_VENUE_ID,
+      'b3c2a1d0-1111-4222-8333-444455556666',
+    );
+  }, 30000);
+
+  it('moves an ambiguous Buy to its receipt once Keep checking reads it', async () => {
+    let commits = 0;
+    stubFetch(() => ({ body: makePreview() }), {
+      commit: () => {
+        commits += 1;
+        return commits === 1
+          ? { status: 500, body: {} }
+          : { body: makeReceipt() };
+      },
+    });
+
+    await buyOrder();
+    await screen.findByTestId(PredictOrderFlowTestIds.KEEP_CHECKING);
+
+    fireEvent.press(screen.getByTestId(PredictOrderFlowTestIds.KEEP_CHECKING));
+
+    await screen.findByTestId(PredictOrderFlowTestIds.RECEIPT_FILLED);
+    expect(commitCalls()).toHaveLength(1);
+    expect(screen.queryByTestId(PredictOrderFlowTestIds.ERROR)).toBeNull();
   }, 30000);
 
   it('shows manual review without a submit or re-quote action', async () => {
     stubFetch(() => ({ body: makePreview() }), {
       commit: () => ({ body: makeUnresolvedReceipt('needs_manual_review') }),
     });
-    await approveOrder();
+    await buyOrder();
     expect(
       await screen.findByTestId(PredictOrderFlowTestIds.RECEIPT_NEEDS_REVIEW),
     ).toBeOnTheScreen();
@@ -1548,7 +2306,7 @@ describe('PredictOrderFlow', () => {
       screen.queryByTestId(PredictOrderFlowTestIds.RECEIPT_NOT_FILLED),
     ).toBeNull();
     expect(screen.queryByTestId(PredictOrderFlowTestIds.REQUOTE)).toBeNull();
-    expect(screen.queryByTestId(PredictOrderFlowTestIds.APPROVE)).toBeNull();
+    expect(screen.queryByTestId(PredictOrderFlowTestIds.REVIEW)).toBeNull();
     expect(screen.getByTestId(PredictOrderFlowTestIds.DONE)).toBeOnTheScreen();
     expect(commitCalls()).toHaveLength(1);
   });
@@ -1557,7 +2315,7 @@ describe('PredictOrderFlow', () => {
     stubFetch(() => ({ body: makePreview() }), {
       commit: () => ({ body: makeUnresolvedReceipt('needs_manual_review') }),
     });
-    await approveOrder();
+    await buyOrder();
 
     expect(
       await screen.findByTestId(
@@ -1641,12 +2399,12 @@ describe('PredictOrderFlow', () => {
       expect(commitCalls()).toHaveLength(0);
     });
 
-    it('drops an approval that was never committed', async () => {
-      stubFetch(() => ({ body: makePreview() }));
-      const view = renderProbe();
+    it('drops a Cash Out approval that was never committed', async () => {
+      stubFetch(() => ({ body: makePredictNextSellPreview() }));
+      const view = renderProbe(SellProbe);
       fireEvent.press(screen.getByTestId(PROBE_BUTTON));
       await screen.findByTestId(PredictOrderFlowTestIds.SHEET);
-      typeAmount('20');
+      typeAmount('75');
       await waitFor(() =>
         expect(
           screen.getByTestId(PredictOrderFlowTestIds.REVIEW),
@@ -1666,26 +2424,20 @@ describe('PredictOrderFlow', () => {
       expect(commitCalls()).toHaveLength(0);
     });
 
-    it('keeps showing a committed operation but never re-approves it from a stale sheet', async () => {
+    it('keeps showing a committed Buy but never observes it from a stale sheet', async () => {
       stubFetch(() => ({ body: makePreview() }), {
         commit: () => ({ status: 502, body: {} }),
       });
-      const view = await (async () => {
-        const rendered = renderProbe();
-        fireEvent.press(screen.getByTestId(PROBE_BUTTON));
-        await screen.findByTestId(PredictOrderFlowTestIds.SHEET);
-        typeAmount('20');
-        await waitFor(() =>
-          expect(
-            screen.getByTestId(PredictOrderFlowTestIds.REVIEW),
-          ).toBeEnabled(),
-        );
-        fireEvent.press(screen.getByTestId(PredictOrderFlowTestIds.REVIEW));
-        fireEvent.press(
-          await screen.findByTestId(PredictOrderFlowTestIds.APPROVE),
-        );
-        return rendered;
-      })();
+      const view = renderProbe();
+      fireEvent.press(screen.getByTestId(PROBE_BUTTON));
+      await screen.findByTestId(PredictOrderFlowTestIds.SHEET);
+      typeAmount('20');
+      await waitFor(() =>
+        expect(
+          screen.getByTestId(PredictOrderFlowTestIds.REVIEW),
+        ).toBeEnabled(),
+      );
+      fireEvent.press(screen.getByTestId(PredictOrderFlowTestIds.REVIEW));
       // The response was lost: the Commit is ambiguous.
       await screen.findByTestId(PredictOrderFlowTestIds.ERROR);
       expect(commitCalls()).toHaveLength(1);
@@ -1694,8 +2446,14 @@ describe('PredictOrderFlow', () => {
 
       // Still shown, but a stale sheet cannot initiate an observation.
       expect(
-        screen.getByTestId(PredictOrderFlowTestIds.APPROVAL),
+        screen.getByTestId(PredictOrderFlowTestIds.ERROR),
       ).toBeOnTheScreen();
+      expect(
+        screen.getByTestId(PredictOrderFlowTestIds.VENUE_CHANGED),
+      ).toBeOnTheScreen();
+      expect(
+        screen.queryByTestId(PredictOrderFlowTestIds.APPROVAL),
+      ).not.toBeOnTheScreen();
       expect(
         screen.getByTestId(PredictOrderFlowTestIds.KEEP_CHECKING),
       ).toBeDisabled();
@@ -1712,7 +2470,7 @@ describe('PredictOrderFlow', () => {
   it('keeps the original previewId after a failed commit even when the quote later expires', async () => {
     // The sheet arms a real-time expiry timer when the quote lands, so the
     // quote must outlive the same worker stall SHEET_LOAD absorbs, or it can
-    // expire before Review or Approve is pressed.
+    // expire before Buy is pressed.
     let quoteExpiresAt = 0;
     stubFetch(
       () => {
@@ -1731,7 +2489,7 @@ describe('PredictOrderFlow', () => {
       },
     );
 
-    await approveOrder();
+    await buyOrder();
 
     await waitFor(() =>
       expect(
@@ -1756,11 +2514,12 @@ describe('PredictOrderFlow', () => {
       screen.getByTestId(PredictOrderFlowTestIds.KEEP_CHECKING),
     ).toBeOnTheScreen();
     expect(screen.queryByTestId(PredictOrderFlowTestIds.REFRESH)).toBeNull();
+    expect(screen.queryByTestId(PredictOrderFlowTestIds.EXPIRED)).toBeNull();
 
     fireEvent.press(screen.getByTestId(PredictOrderFlowTestIds.KEEP_CHECKING));
     await waitFor(() => expect(observeCalls().length).toBeGreaterThan(0));
     expect(commitCalls()).toHaveLength(1);
-    expect(screen.queryByTestId(PredictOrderFlowTestIds.APPROVE)).toBeNull();
+    expect(screen.queryByTestId(PredictOrderFlowTestIds.REVIEW)).toBeNull();
   }, 30000);
 
   it('links the backend-owned terms URL when the venue publishes one', async () => {
@@ -1863,9 +2622,11 @@ describe('PredictOrderFlow', () => {
       expect(
         screen.getByText('Buffalo Bills vs. Kansas City Chiefs'),
       ).toBeOnTheScreen();
-      expect(
-        screen.getByTestId(PredictOrderFlowTestIds.OUTCOME_LABEL),
-      ).toHaveTextContent('Buffalo Bills · 53¢');
+      const outcomeLabel = screen.getByTestId(
+        PredictOrderFlowTestIds.OUTCOME_LABEL,
+      );
+      expect(within(outcomeLabel).getByText('Buffalo Bills')).toBeOnTheScreen();
+      expect(within(outcomeLabel).getByText('· 53¢')).toBeOnTheScreen();
       expect(
         screen.getByTestId(PredictOrderFlowTestIds.HELD_CONTRACTS),
       ).toHaveTextContent('You hold 75 contracts');
@@ -1875,21 +2636,50 @@ describe('PredictOrderFlow', () => {
       expect(screen.queryByTestId(PredictOrderFlowTestIds.TO_WIN)).toBeNull();
     });
 
-    it('keeps the Cash Out sheet as it was: no swap icon, Review order, generic terms, bare backspace', async () => {
+    it('prices the header from the quote once it arrives', async () => {
+      stubEchoingSellPreview();
+
+      await openSheet(SellProbe);
+      typeContracts('75');
+      await waitFor(() =>
+        expect(
+          screen.getByTestId(PredictOrderFlowTestIds.REVIEW),
+        ).toBeEnabled(),
+      );
+
+      expect(
+        within(
+          screen.getByTestId(PredictOrderFlowTestIds.OUTCOME_LABEL),
+        ).getByText('· 48¢'),
+      ).toBeOnTheScreen();
+    });
+
+    it('matches the buy sheet: buy-sized outcome label, pill chips, Cash out, venue terms, filled keys', async () => {
       stubEchoingSellPreview();
 
       await openSheet(SellProbe);
 
+      // One held Position: no outcome to switch to, so no swap icon.
       expect(
-        screen.queryByTestId(PredictOrderFlowTestIds.OUTCOME_SWAP_ICON),
+        screen.queryByTestId('predict-order-flow-outcome-swap-icon'),
       ).toBeNull();
       expect(
+        within(
+          screen.getByTestId(PredictOrderFlowTestIds.OUTCOME_LABEL),
+        ).getByText('Buffalo Bills'),
+      ).toHaveStyle({ fontSize: 16 });
+      expect(
         screen.getByTestId(PredictOrderFlowTestIds.REVIEW),
-      ).toHaveTextContent('Review order', { exact: true });
-      expect(screen.getByText(/platform terms/)).toBeOnTheScreen();
+      ).toHaveTextContent('Cash out', { exact: true });
+      expect(
+        await screen.findByText("By continuing, you accept Kalshi's terms."),
+      ).toBeOnTheScreen();
       expect(
         screen.queryByTestId(PredictOrderFlowTestIds.QUICK_AMOUNT('75')),
       ).toBeNull();
+      expect(
+        screen.getByTestId(PredictOrderFlowTestIds.QUICK_CONTRACT('half')),
+      ).toHaveStyle({ height: 48 });
 
       fireEvent.press(screen.getByTestId(PredictOrderFlowTestIds.AMOUNT_INPUT));
       const background = (key: string) =>
@@ -1898,7 +2688,83 @@ describe('PredictOrderFlow', () => {
             .style,
         ).backgroundColor;
       expect(background('1')).toBeDefined();
-      expect(background('delete')).toBeUndefined();
+      expect(background('delete')).toBe(background('1'));
+    });
+
+    it('renders Net proceeds with the info icon and opens Price details with the sell values', async () => {
+      stubFetch(() => ({ body: makePredictNextSellPreview() }));
+
+      await openSheet(SellProbe);
+      const netProceeds = screen.getByTestId(
+        PredictOrderFlowTestIds.NET_PROCEEDS_LINE,
+      );
+      expect(
+        within(netProceeds).getByTestId(
+          PredictOrderFlowTestIds.NET_PROCEEDS_INFO_ICON,
+        ),
+      ).toBeOnTheScreen();
+
+      typeContracts('75');
+      await waitFor(() =>
+        expect(
+          screen.getByTestId(PredictOrderFlowTestIds.REVIEW),
+        ).toBeEnabled(),
+      );
+      expect(
+        screen.getByTestId(PredictOrderFlowTestIds.NET_PROCEEDS_LINE),
+      ).toHaveTextContent('Net proceeds $33.26');
+
+      fireEvent.press(
+        screen.getByTestId(PredictOrderFlowTestIds.NET_PROCEEDS_INFO_ICON),
+      );
+
+      const details = within(
+        screen.getByTestId(PredictOrderFlowTestIds.BREAKDOWN),
+      );
+      expect(
+        details.getByTestId(PredictOrderFlowTestIds.BREAKDOWN_HEADER),
+      ).toHaveTextContent('Price details');
+      expect(
+        details.getByText(
+          '~70 contracts at 48¢ each. Final amount may vary based on order book availability.',
+        ),
+      ).toBeOnTheScreen();
+      expect(
+        details.getByTestId(PredictOrderFlowTestIds.DETAILS_ORDER_AMOUNT),
+      ).toHaveTextContent('$33.60');
+      expect(
+        details.getByTestId(PredictOrderFlowTestIds.DETAILS_METAMASK_FEE),
+      ).toHaveTextContent('$0.17');
+      expect(
+        details.getByTestId(PredictOrderFlowTestIds.DETAILS_EXCHANGE_FEE),
+      ).toHaveTextContent('$0.17');
+      expect(
+        details.getByTestId(PredictOrderFlowTestIds.DETAILS_TOTAL),
+      ).toHaveTextContent('$33.26');
+
+      fireEvent.press(
+        details.getByTestId(PredictOrderFlowTestIds.BREAKDOWN_CLOSE),
+      );
+      await waitFor(() =>
+        expect(
+          screen.queryByTestId(PredictOrderFlowTestIds.BREAKDOWN),
+        ).not.toBeOnTheScreen(),
+      );
+      expect(
+        screen.getByTestId(PredictOrderFlowTestIds.SHEET),
+      ).toBeOnTheScreen();
+    });
+
+    it('keeps Net proceeds inert until a quote exists', async () => {
+      stubEchoingSellPreview();
+
+      await openSheet(SellProbe);
+      fireEvent.press(
+        screen.getByTestId(PredictOrderFlowTestIds.NET_PROCEEDS_LINE),
+      );
+      expect(
+        screen.queryByTestId(PredictOrderFlowTestIds.BREAKDOWN),
+      ).not.toBeOnTheScreen();
     });
 
     it('enters whole contracts only: no decimal key and no leading zeros', async () => {
@@ -2344,5 +3210,70 @@ describe('PredictOrderFlow', () => {
         expect.stringContaining('/orders/b3c2a1d0-1111-4222-8333-444455556666'),
       );
     }, 30000);
+
+    it('announces a failed Cash Out commit on the approval step to screen readers', async () => {
+      const announce = jest.spyOn(
+        AccessibilityInfo,
+        'announceForAccessibility',
+      );
+      announce.mockClear();
+      stubFetch(() => ({ body: makePredictNextSellPreview() }), {
+        commit: () => ({
+          status: 503,
+          body: {
+            code: 'venue_unavailable',
+            message: 'Venue unavailable.',
+            outcome: 'not_placed',
+          },
+        }),
+      });
+
+      await approveSellOrder();
+
+      const error = await screen.findByTestId(PredictOrderFlowTestIds.ERROR);
+      expect(error).toHaveProp('accessibilityRole', 'alert');
+      expect(announce).toHaveBeenCalledTimes(1);
+      expect(announce).toHaveBeenCalledWith(
+        'This prediction venue is unavailable.',
+      );
+    }, 30000);
+
+    it('falls back to Position catalog context and floors fractional shares when opened without a live Event', async () => {
+      stubEchoingSellPreview();
+      const contextPosition = makePredictNextPosition({
+        venueId: KALSHI_VENUE_ID,
+        marketId: 'KXTEST-26-A',
+        side: 'yes',
+        shares: '12.90',
+        context: {
+          eventId: 'event-1',
+          eventTitle: 'Catalog Event Title',
+          marketQuestion: 'Rhamondre Stevenson: 60+',
+          outcomeLabel: 'Yes',
+          marketLabels: ['Rhamondre Stevenson', '60+'],
+        },
+      });
+      const PortfolioCashOutProbe = () => {
+        const { openCashOut } = usePredictOrderFlow();
+        return (
+          <Button
+            testID={PROBE_BUTTON}
+            onPress={() => openCashOut(contextPosition)}
+          >
+            <Text>Open order flow</Text>
+          </Button>
+        );
+      };
+
+      await openSheet(PortfolioCashOutProbe);
+
+      expect(screen.getByText('Catalog Event Title')).toBeOnTheScreen();
+      expect(
+        screen.getByTestId(PredictOrderFlowTestIds.OUTCOME_LABEL),
+      ).toHaveTextContent('Yes · Rhamondre Stevenson · 60+', { exact: true });
+      expect(
+        screen.getByTestId(PredictOrderFlowTestIds.HELD_CONTRACTS),
+      ).toHaveTextContent('You hold 12 contracts');
+    });
   });
 });
