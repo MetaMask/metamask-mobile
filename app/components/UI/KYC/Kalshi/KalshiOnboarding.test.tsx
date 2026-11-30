@@ -48,6 +48,7 @@ function mockPage(name: string) {
   };
 }
 
+jest.mock('./steps/ConfirmStep/ConfirmStep', () => mockPage('confirm'));
 jest.mock('./steps/ErrorStep/ErrorStep', () => mockPage('error'));
 
 const refreshStep = Engine.context.VendorOnboardingController
@@ -89,20 +90,26 @@ describe('KalshiOnboarding', () => {
 
   it('keeps the saved step when kyc-api cannot be reached', async () => {
     refreshStep.mockRejectedValue(new Error('offline'));
-    const screen = render('error');
+    const screen = render('mfa');
 
     await waitFor(() => expect(refreshStep).toHaveBeenCalled());
-    expect(screen.getByText('error')).toBeOnTheScreen();
+    expect(screen.getByText('confirm:false')).toBeOnTheScreen();
   });
 
-  it.each([['error', 'none', 'error']] as const)(
-    'shows the %s step (%s) on the %s page',
-    (step, status, page) => {
-      const screen = render(step, status);
+  it.each([
+    ['mfa', 'none', 'confirm:false'],
+    ['error', 'none', 'error'],
+  ] as const)('shows the %s step (%s) on the %s page', (step, status, page) => {
+    const screen = render(step, status);
 
-      expect(screen.getByText(page)).toBeOnTheScreen();
-    },
-  );
+    expect(screen.getByText(page)).toBeOnTheScreen();
+  });
+
+  it('tells the confirm page that kyc-api already recorded MFA', () => {
+    const screen = render('mfa', 'none', true);
+
+    expect(screen.getByText('confirm:true')).toBeOnTheScreen();
+  });
 
   it.each([['error', 'none', 'error']] as const)(
     'leaves the flow from the %s (%s) page',

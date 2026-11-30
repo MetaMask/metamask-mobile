@@ -5,7 +5,7 @@ import type { KycStep } from '@metamask/kyc-controller';
  * more than one part, such as an address and then its code, switches between
  * them inside its page.
  */
-export type KalshiScreen = 'loading' | 'error';
+export type KalshiScreen = 'loading' | 'confirm' | 'error';
 
 /**
  * Picks the page for the step kyc-api decided.
@@ -21,6 +21,8 @@ export function deriveKalshiScreen(
     case undefined:
     case null:
       return 'loading';
+    case 'mfa':
+      return 'confirm';
     default:
       return 'error';
   }

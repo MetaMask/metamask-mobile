@@ -1,5 +1,6 @@
 import { act, renderHook } from '@testing-library/react-native';
 import Engine from '../../../../../core/Engine';
+import { MfaFlowError } from '../../../../../util/identity/mfa/engine/errors';
 import { useKalshiAction } from './useKalshiAction';
 
 jest.mock('../../../../../util/Logger', () => ({
@@ -71,6 +72,13 @@ describe('useKalshiAction', () => {
     const result = await runFailing('nope');
 
     expect(result.current.error).toBe('Something went wrong.');
+  });
+
+  it('stays quiet when the user cancels MFA', async () => {
+    const result = await runFailing(new MfaFlowError('flow_cancelled'));
+
+    expect(result.current.error).toBeUndefined();
+    expect(result.current.busy).toBe(false);
   });
 
   it('clears the message when the user tries again', async () => {

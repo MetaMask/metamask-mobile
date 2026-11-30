@@ -7,12 +7,12 @@ describe('deriveKalshiScreen', () => {
     expect(deriveKalshiScreen(null)).toBe('loading');
   });
 
-  it.each([['error', 'error']] as const)(
-    'maps %s to the %s page',
-    (step, expected) => {
-      expect(deriveKalshiScreen(step)).toBe(expected);
-    },
-  );
+  it.each([
+    ['mfa', 'confirm'],
+    ['error', 'error'],
+  ] as const)('maps %s to the %s page', (step, expected) => {
+    expect(deriveKalshiScreen(step)).toBe(expected);
+  });
 
   it('has a page for every step kyc-api can send', () => {
     for (const step of KYC_STEPS) {
