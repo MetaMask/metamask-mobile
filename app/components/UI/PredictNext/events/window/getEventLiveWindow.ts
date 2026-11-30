@@ -47,8 +47,8 @@ export const getEventLiveWindow = (
     return undefined;
   }
 
-  const sides = market.outcomes.map((outcome) => outcome.side);
-  if (!sides.includes('yes') || !sides.includes('no')) {
+  const sides = new Set(market.outcomes.map((outcome) => outcome.side));
+  if (!sides.has('yes') || !sides.has('no')) {
     return undefined;
   }
 
