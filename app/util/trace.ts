@@ -326,6 +326,8 @@ export enum TraceName {
   HomepageSectionDataFetch = 'Homepage Section Data Fetch',
   // Explore Search Performance
   ExploreSearchQuery = 'Explore Search Query',
+  // Sentinel API
+  SentinelSimulateTransactions = 'Sentinel Simulate Transactions',
   // Money Home Performance
   MoneyHomeTimeToContent = 'Money Home Time To Content',
   MoneyHomeBalanceTimeToContent = 'Money Home Balance Time To Content',
@@ -427,6 +429,7 @@ export enum TraceOperation {
   // Money Home Performance
   MoneyHomePerformance = 'money.home.performance',
   MoneyAccountDataFetch = 'money.account.data_fetch',
+  SentinelApi = 'sentinel.api',
   MoneyMfaSetup = 'money.mfa.setup',
   // Rewards
   RewardsPerformance = 'rewards.performance',
