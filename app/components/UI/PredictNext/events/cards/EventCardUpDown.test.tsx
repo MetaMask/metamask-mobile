@@ -335,6 +335,49 @@ describe('EventCardUpDown', () => {
       expect(useWindowRollover).toHaveBeenLastCalledWith('kalshi', ID, false);
     });
   });
+  describe('status line', () => {
+    it.each([
+      ['live', 'live', CLOSES_AT - 11 * 60_000, 'Live, 11:00 left'],
+      ['stale', 'stale', CLOSES_AT - 11 * 60_000, 'Price delayed, 11:00 left'],
+      ['closing', 'live', CLOSES_AT - 42_000, 'Closing, 00:42 left'],
+    ] as const)(
+      'names the %s phase and the time left for a screen reader',
+      (phase, status, nowMs, label) => {
+        givenNow(nowMs);
+        givenSeries(series(status, '60512.84', ['60480.10', '60512.84']));
+
+        renderCard();
+
+        expect(screen.getByTestId(TestIds.status(ID))).toHaveProp(
+          'accessibilityLabel',
+          label,
+        );
+        expect(
+          screen.getByTestId(TestIds.statusDot(ID, phase)),
+        ).toBeOnTheScreen();
+      },
+    );
+
+    it('draws the dot as an outlined ring while the price is delayed', () => {
+      givenSeries(series('stale', '60512.84', ['60480.10', '60512.84']));
+
+      renderCard();
+
+      expect(screen.getByTestId(TestIds.statusDot(ID, 'stale'))).toHaveStyle({
+        borderWidth: 1,
+        backgroundColor: 'transparent',
+      });
+    });
+
+    it('draws a filled dot while the price is live', () => {
+      renderCard();
+
+      expect(screen.getByTestId(TestIds.statusDot(ID, 'live'))).not.toHaveStyle(
+        { backgroundColor: 'transparent' },
+      );
+    });
+  });
+
   describe('hand-over to a window whose price to beat is not set yet', () => {
     const NEXT_ID = 'KXBTC15M-26NOV261830' as PredictEvent['id'];
     const NEXT_OPENS_AT = CLOSES_AT;

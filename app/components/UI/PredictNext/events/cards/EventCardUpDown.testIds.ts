@@ -10,6 +10,9 @@ export const EventCardUpDownTestIds = {
   title: (eventId: string) => `predict-next-up-down-title-${eventId}`,
   /** The status line: the dot and the timer. */
   status: (eventId: string) => `predict-next-up-down-status-${eventId}`,
+  /** The status dot, by phase: `live`, `stale` (an outlined ring) or `closing`. */
+  statusDot: (eventId: string, phase: 'live' | 'stale' | 'closing') =>
+    `predict-next-up-down-status-dot-${phase}-${eventId}`,
   countdown: (eventId: string) => `predict-next-up-down-countdown-${eventId}`,
   chart,
   chartSkeleton: (eventId: string) => `${chart(eventId)}-skeleton`,

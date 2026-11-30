@@ -4032,7 +4032,9 @@
       "delta_above_target": "+{{amount}} above target",
       "delta_below_target": "-{{amount}} below target",
       "delta_at_target": "At target",
-      "countdown_accessibility_label": "{{time}} left in this round"
+      "status_live_accessibility_label": "Live, {{time}} left",
+      "status_stale_accessibility_label": "Price delayed, {{time}} left",
+      "status_closing_accessibility_label": "Closing, {{time}} left"
     },
     "event": {
       "your_positions": "Your positions",
