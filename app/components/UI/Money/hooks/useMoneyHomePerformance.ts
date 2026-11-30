@@ -1,7 +1,9 @@
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
+import { AppState } from 'react-native';
 import { v4 as uuidv4 } from 'uuid';
 import {
   endTrace,
+  getPerformanceTimestamp,
   trace,
   TraceName,
   TraceOperation,
@@ -40,6 +42,7 @@ interface UseMoneyHomePerformanceConfig {
 interface SegmentTrace {
   id: string;
   ended: boolean;
+  cancelled?: boolean;
 }
 
 /**
@@ -53,24 +56,11 @@ export function useMoneyHomePerformance({
 }: UseMoneyHomePerformanceConfig): void {
   const tracesRef = useRef<Map<TraceName, SegmentTrace>>(new Map());
   const disabledSegmentsRef = useRef<Set<TraceName>>(new Set());
-  const screenMountTimeRef = useRef(Date.now());
+  const screenMountTimeRef = useRef(getPerformanceTimestamp());
+  const segmentsRef = useRef(segments);
+  const isBackgroundRef = useRef(AppState.currentState === 'background');
 
-  // End any traces still in flight when the screen unmounts.
-  useEffect(() => {
-    const traces = tracesRef.current;
-    return () => {
-      for (const [name, segmentTrace] of traces) {
-        if (!segmentTrace.ended) {
-          endTrace({
-            name,
-            id: segmentTrace.id,
-            data: { success: false, reason: 'unmounted' },
-          });
-          segmentTrace.ended = true;
-        }
-      }
-    };
-  }, []);
+  segmentsRef.current = segments;
 
   // Start applicable segments and end each the first time it becomes ready or
   // fails. A segment may only become applicable after balance/activity data
@@ -79,7 +69,7 @@ export function useMoneyHomePerformance({
   // Failure is checked first: an error that arrives with (or before) readiness
   // means the content never truly loaded, while an error after a successful
   // end is ignored (the span is already closed with an accurate duration).
-  useEffect(() => {
+  const applySegments = useCallback((current: MoneyHomeSegment[]) => {
     const traces = tracesRef.current;
     for (const {
       name,
@@ -88,7 +78,7 @@ export function useMoneyHomePerformance({
       ready,
       failed,
       contentState,
-    } of segments) {
+    } of current) {
       if (!enabled) {
         disabledSegmentsRef.current.add(name);
         const segmentTrace = traces.get(name);
@@ -138,5 +128,73 @@ export function useMoneyHomePerformance({
         segmentTrace.ended = true;
       }
     }
-  }, [segments]);
+  }, []);
+
+  // End any traces still in flight when the screen unmounts.
+  useEffect(() => {
+    const traces = tracesRef.current;
+    return () => {
+      for (const [name, segmentTrace] of traces) {
+        if (!segmentTrace.ended) {
+          endTrace({
+            name,
+            id: segmentTrace.id,
+            data: { success: false, reason: 'unmounted' },
+          });
+          segmentTrace.ended = true;
+        }
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (isBackgroundRef.current) {
+      return;
+    }
+    applySegments(segments);
+  }, [segments, applySegments]);
+
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (nextState) => {
+      if (nextState === 'background') {
+        isBackgroundRef.current = true;
+        for (const [name, segmentTrace] of tracesRef.current) {
+          if (segmentTrace.ended) {
+            continue;
+          }
+          endTrace({
+            name,
+            id: segmentTrace.id,
+            data: { success: false, reason: 'app_backgrounded' },
+          });
+          segmentTrace.ended = true;
+          segmentTrace.cancelled = true;
+        }
+        return;
+      }
+
+      if (nextState !== 'active' || !isBackgroundRef.current) {
+        return;
+      }
+
+      isBackgroundRef.current = false;
+      screenMountTimeRef.current = getPerformanceTimestamp();
+      for (const [name, segmentTrace] of tracesRef.current) {
+        if (!segmentTrace.cancelled) {
+          continue;
+        }
+        const segment = segmentsRef.current.find(
+          (candidate) => candidate.name === name,
+        );
+        if (segment?.ready || segment?.failed) {
+          segmentTrace.cancelled = false;
+          continue;
+        }
+        tracesRef.current.delete(name);
+      }
+      applySegments(segmentsRef.current);
+    });
+
+    return () => subscription.remove();
+  }, [applySegments]);
 }

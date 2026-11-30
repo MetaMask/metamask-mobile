@@ -1,4 +1,5 @@
-import { renderHook } from '@testing-library/react-native';
+import { act, renderHook } from '@testing-library/react-native';
+import { AppState, type AppStateStatus } from 'react-native';
 import { TraceName, TraceOperation } from '../../../../util/trace';
 import {
   useMoneyHomePerformance,
@@ -8,6 +9,7 @@ import {
 jest.mock('../../../../util/trace', () => ({
   trace: jest.fn(),
   endTrace: jest.fn(),
+  getPerformanceTimestamp: jest.fn(),
   TraceName: {
     MoneyHomeTimeToContent: 'Money Home Time To Content',
     MoneyHomeBalanceTimeToContent: 'Money Home Balance Time To Content',
@@ -20,9 +22,11 @@ jest.mock('../../../../util/trace', () => ({
   },
 }));
 
-const { trace: mockTrace, endTrace: mockEndTrace } = jest.requireMock(
-  '../../../../util/trace',
-);
+const {
+  trace: mockTrace,
+  endTrace: mockEndTrace,
+  getPerformanceTimestamp: mockGetPerformanceTimestamp,
+} = jest.requireMock('../../../../util/trace');
 
 const BALANCE = TraceName.MoneyHomeBalanceTimeToContent;
 const ACTIVITY = TraceName.MoneyHomeActivityTimeToContent;
@@ -50,8 +54,34 @@ const segments = (
 ];
 
 describe('useMoneyHomePerformance', () => {
+  let appState: AppStateStatus;
+  let appStateListener: (state: AppStateStatus) => void;
+
+  const setAppState = (nextState: AppStateStatus) => {
+    appState = nextState;
+    act(() => {
+      appStateListener(nextState);
+    });
+  };
+
   beforeEach(() => {
     jest.clearAllMocks();
+    mockGetPerformanceTimestamp.mockReturnValue(1_786_370_400_000);
+    appState = 'active';
+    Object.defineProperty(AppState, 'currentState', {
+      configurable: true,
+      get: () => appState,
+    });
+    jest
+      .spyOn(AppState, 'addEventListener')
+      .mockImplementation((_event, listener) => {
+        appStateListener = listener;
+        return { remove: jest.fn() };
+      });
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
   });
 
   it('starts one span per segment on mount, none ended yet', () => {
@@ -115,7 +145,7 @@ describe('useMoneyHomePerformance', () => {
 
   it('backdates a segment that becomes enabled after mount', () => {
     const mountTime = 1_786_370_400_000;
-    const dateNowSpy = jest.spyOn(Date, 'now').mockReturnValue(mountTime);
+    mockGetPerformanceTimestamp.mockReturnValue(mountTime);
     const { rerender } = renderHook(
       ({ enabled, ready }) =>
         useMoneyHomePerformance({
@@ -152,7 +182,6 @@ describe('useMoneyHomePerformance', () => {
         }),
       }),
     );
-    dateNowSpy.mockRestore();
   });
 
   it('ends an in-flight segment when it becomes disabled', () => {
@@ -321,6 +350,130 @@ describe('useMoneyHomePerformance', () => {
         name: ACTIVITY,
         data: expect.objectContaining({ success: false, reason: 'unmounted' }),
       }),
+    );
+  });
+
+  it('ends only in-flight segments when the app goes to the background', () => {
+    renderHook(() =>
+      useMoneyHomePerformance({ segments: segments(true, false) }),
+    );
+
+    mockEndTrace.mockClear();
+    setAppState('background');
+
+    expect(mockEndTrace).toHaveBeenCalledTimes(1);
+    expect(mockEndTrace).toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: ACTIVITY,
+        data: { success: false, reason: 'app_backgrounded' },
+      }),
+    );
+  });
+
+  it('restarts a cancelled segment on foreground without re-measuring a completed one', () => {
+    renderHook(() =>
+      useMoneyHomePerformance({ segments: segments(true, false) }),
+    );
+
+    setAppState('background');
+    mockTrace.mockClear();
+    mockEndTrace.mockClear();
+    setAppState('active');
+
+    expect(mockTrace).toHaveBeenCalledTimes(1);
+    expect(mockTrace).toHaveBeenCalledWith(
+      expect.objectContaining({ name: ACTIVITY }),
+    );
+    expect(mockEndTrace).not.toHaveBeenCalled();
+  });
+
+  it('ends the restarted segment when it becomes ready', () => {
+    const { rerender } = renderHook(
+      ({ b, a }) => useMoneyHomePerformance({ segments: segments(b, a) }),
+      { initialProps: { b: true, a: false } },
+    );
+
+    setAppState('background');
+    setAppState('active');
+    mockEndTrace.mockClear();
+
+    rerender({ b: true, a: true });
+
+    expect(mockEndTrace).toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: ACTIVITY,
+        data: expect.objectContaining({ success: true }),
+      }),
+    );
+  });
+
+  it('does not restart a segment that settled while backgrounded', () => {
+    const { rerender } = renderHook(
+      ({ b, a }) => useMoneyHomePerformance({ segments: segments(b, a) }),
+      { initialProps: { b: true, a: false } },
+    );
+
+    setAppState('background');
+    rerender({ b: true, a: true });
+    mockTrace.mockClear();
+    setAppState('active');
+
+    expect(mockTrace).not.toHaveBeenCalled();
+  });
+
+  it('starts no spans while backgrounded and picks up a newly enabled segment on resume', () => {
+    const { rerender } = renderHook(
+      ({ enabled }) =>
+        useMoneyHomePerformance({
+          segments: [
+            { name: BALANCE, ready: true, contentState: 'filled' },
+            { name: EARNINGS, enabled, ready: false, contentState: 'empty' },
+          ],
+        }),
+      { initialProps: { enabled: false } },
+    );
+
+    setAppState('background');
+    mockTrace.mockClear();
+
+    rerender({ enabled: true });
+    expect(mockTrace).not.toHaveBeenCalled();
+
+    setAppState('active');
+    expect(mockTrace).toHaveBeenCalledTimes(1);
+    expect(mockTrace).toHaveBeenCalledWith(
+      expect.objectContaining({ name: EARNINGS }),
+    );
+  });
+
+  it('backdates a late-enabled segment to the foreground time after a background cycle', () => {
+    const mountTime = 1_786_370_400_000;
+    const resumeTime = mountTime + 60_000;
+    mockGetPerformanceTimestamp.mockReturnValue(mountTime);
+
+    const { rerender } = renderHook(
+      ({ enabled, ready }) =>
+        useMoneyHomePerformance({
+          segments: [
+            {
+              name: EARNINGS,
+              enabled,
+              backdateToMount: true,
+              ready,
+              contentState: 'filled',
+            },
+          ],
+        }),
+      { initialProps: { enabled: false, ready: false } },
+    );
+
+    setAppState('background');
+    mockGetPerformanceTimestamp.mockReturnValue(resumeTime);
+    setAppState('active');
+    rerender({ enabled: true, ready: false });
+
+    expect(mockTrace).toHaveBeenCalledWith(
+      expect.objectContaining({ name: EARNINGS, startTime: resumeTime }),
     );
   });
 });
