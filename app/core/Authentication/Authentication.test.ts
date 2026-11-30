@@ -7280,7 +7280,7 @@ describe('Authentication', () => {
             },
           },
         }),
-      } as unknown as ReduxStore);
+      });
 
       await Authentication.tryBiometricUnlock();
 
