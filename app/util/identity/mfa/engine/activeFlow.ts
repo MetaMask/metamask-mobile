@@ -54,7 +54,7 @@ export const subscribeToActiveMfaFlow = (listener: () => void) => {
 };
 
 /**
- * Waits for a flow for `operation` to succeed.
+ * Waits for a flow for `operation`, started after this call, to succeed.
  *
  * @param operation - The verification reason to wait for.
  * @returns A promise that resolves on success, and `stop` to stop waiting.
@@ -62,7 +62,7 @@ export const subscribeToActiveMfaFlow = (listener: () => void) => {
 export const waitForMfaFlowSuccess = (operation: string) => {
   let stop = () => undefined;
   const promise = new Promise<void>((resolve) => {
-    const watched = new Set<MfaFlow>();
+    const watched = new Set<MfaFlow>(activeFlow ? [activeFlow] : []);
     const watch = () => {
       const flow = activeFlow;
       if (!flow || watched.has(flow) || flow.reason.operation !== operation) {
@@ -79,7 +79,6 @@ export const waitForMfaFlowSuccess = (operation: string) => {
       unsubscribe();
       return undefined;
     };
-    watch();
   });
   return { promise, stop };
 };
