@@ -3,7 +3,7 @@ export const mockArtworkBaseUrl =
 
 export const mockHomeArtwork = {
   pokemon:
-    'https://raw.githubusercontent.com/MetaMask/metamask-mobile/de4c1aba2de2005bf92806112b92358354b48dd9/app/components/UI/Gacha/assets/pack-artwork/pokemon-25-ember.webp',
+    `${mockArtworkBaseUrl}/pokemon-core.webp`,
   sealed:
     'https://raw.githubusercontent.com/MetaMask/metamask-mobile/de4c1aba2de2005bf92806112b92358354b48dd9/app/components/UI/Gacha/assets/pack-artwork/sealed-80-vault.webp',
 };
