@@ -4,11 +4,9 @@ import { ApiEnv, getApiEnv } from '../apiEnv';
 import {
   MfaRecoveryService,
   type MfaRecoveryServiceMessenger,
-  type MfaRecoveryServiceOptions,
   type RecoveryIdentifierType,
 } from './services/mfa-recovery-service';
 import { getMfaRecoveryServiceMessenger } from '../Engine/messengers/mfa-recovery-controller-messenger';
-import { PASSWORDLESS_RECOVERY_OPERATION } from './passwordlessSocialRecovery';
 
 /**
  * Delegation registers the messenger on the root for good, so build it once
@@ -36,30 +34,24 @@ function getServiceMessenger(): MfaRecoveryServiceMessenger {
 }
 
 /**
- * Builds a recovery service for one run of a flow, wired to the Engine
- * controllers.
+ * Builds a recovery service wired to the Engine controllers. The caller
+ * verifies the user before calling service methods that require it.
  *
- * @param options - How the run proves the user.
  * @returns The service.
  */
-export function createMfaRecoveryService(
-  options: Omit<MfaRecoveryServiceOptions, 'messenger'>,
-): MfaRecoveryService {
+export function createMfaRecoveryService(): MfaRecoveryService {
   return new MfaRecoveryService({
-    ...options,
     messenger: getServiceMessenger(),
   });
 }
 
 /**
  * Builds the service the locked passwordless recovery flow runs on. The user
- * verifies before recovery starts, so the service must not prompt again.
+ * verifies before recovery starts, so the caller must not prompt again and
+ * passes its own approval operation to each approval-backed call.
  */
 export function createPasswordlessRecoveryService(): MfaRecoveryService {
-  return createMfaRecoveryService({
-    verifyMfa: async () => undefined,
-    approvalOperation: PASSWORDLESS_RECOVERY_OPERATION,
-  });
+  return createMfaRecoveryService();
 }
 
 /**

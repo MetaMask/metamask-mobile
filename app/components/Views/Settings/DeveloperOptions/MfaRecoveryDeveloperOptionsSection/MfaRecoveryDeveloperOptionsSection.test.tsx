@@ -47,7 +47,7 @@ jest.mock(
 );
 
 jest.mock('../../../../../core/MfaRecovery/engineBindings', () => ({
-  createMfaRecoveryService: (options: unknown) => mockCreateService(options),
+  createMfaRecoveryService: () => mockCreateService(),
 }));
 
 jest.mock('../../../../../core/MfaRecovery/services/recovery-setup', () => ({
@@ -228,7 +228,7 @@ describe('MfaRecoveryDeveloperOptionsSection', () => {
     await findByText(/Recovery test failed: aal2_required/u);
   });
 
-  it('verifies the passkey MFA before running through the service', async () => {
+  it('verifies the passkey MFA before reading the Recovery Secret', async () => {
     const { getByTestId, findByText } = renderWithProvider(
       <MfaRecoveryDeveloperOptionsSection />,
     );
@@ -236,16 +236,41 @@ describe('MfaRecoveryDeveloperOptionsSection', () => {
     fireEvent.press(getByTestId(`${RECOVER_OPTION_TEST_ID_PREFIX}-siwe`));
     await findByText(/Recovery succeeded/u);
 
-    const { verifyMfa } = mockCreateService.mock.calls[0][0] as {
-      verifyMfa: () => Promise<void>;
-    };
-    await verifyMfa();
-
+    expect(mockCreateService).toHaveBeenCalledWith();
+    expect(mockVerifyOrEnroll).toHaveBeenCalledTimes(1);
     expect(mockVerifyOrEnroll).toHaveBeenCalledWith({
       methods: ['passkey'],
       verifyWith: ['passkey'],
       reason: { operation: 'qa.mfaRecoveryDevOptions' },
     });
+    expect(mockVerifyOrEnroll.mock.invocationCallOrder[0]).toBeLessThan(
+      mockRunCubistRecover.mock.invocationCallOrder[0],
+    );
+  });
+
+  it('verifies the passkey MFA before running the full retrieval', async () => {
+    const { getByTestId, findByText } = renderWithProvider(
+      <MfaRecoveryDeveloperOptionsSection />,
+    );
+    await pressWhenEnabled(getByTestId, FULL_RETRIEVAL_BUTTON_TEST_ID);
+    fireEvent.press(
+      getByTestId(`${FULL_RETRIEVAL_OPTION_TEST_ID_PREFIX}-siwe`),
+    );
+    await submitPassword(getByTestId, 'local-password');
+    await findByText(/Full retrieval finished/u);
+
+    expect(mockCreateService).toHaveBeenCalledWith();
+    expect(mockVerifyOrEnroll).toHaveBeenCalledTimes(1);
+    expect(mockVerifyOrEnroll.mock.invocationCallOrder[0]).toBeLessThan(
+      mockRunFullRetrieval.mock.invocationCallOrder[0],
+    );
+    expect(mockRunFullRetrieval).toHaveBeenCalledWith(
+      mockService,
+      expect.objectContaining({
+        approvalOperation: 'qa.mfaRecoveryDevOptions',
+      }),
+      expect.any(Function),
+    );
   });
 
   it('asks for the local password before running the full retrieval', async () => {

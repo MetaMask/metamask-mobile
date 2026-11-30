@@ -96,13 +96,11 @@ export type MfaRecoveryServiceMessenger = Messenger<
 export interface MfaRecoveryServiceOptions {
   /** Reaches the MFA recovery, seedless, keyring, and Auth controllers. */
   messenger: MfaRecoveryServiceMessenger;
-  /** Starts the verification session recovery approvals require. */
-  verifyMfa: () => Promise<void>;
-  /** The MFA reason the recovery approvals are requested for. */
-  approvalOperation: string;
 }
 
 export interface MfaRecoverySetupOptions {
+  /** The MFA reason the recovery approvals are requested for. */
+  approvalOperation: string;
   /** Reject with {@link IdentifierNotApprovedError} if Auth approved no trusted passkey. */
   requirePasskey?: boolean;
 }
@@ -143,23 +141,18 @@ export class IdentifierNotApprovedError extends MfaRecoveryControllerError {
 }
 
 /**
- * Runs MFA recovery flows against the escrow and the TOPRF nodes. One instance
- * serves one run of a flow: `verifyMfa` and `approvalOperation` tie it to how
- * that run proves the user, and its verification session lasts as long as the
- * instance.
+ * Runs MFA recovery flows against the escrow and the TOPRF nodes. Methods that
+ * need the user verified (`prepareRun`, `setUp`, `addIdentifier`,
+ * `removeIdentifier`, `openRecoverySession`, `mintAal2Token`) require the
+ * caller to have verified the user first.
  */
 export class MfaRecoveryService {
   readonly #messenger: MfaRecoveryServiceMessenger;
-
-  readonly #options: MfaRecoveryServiceOptions;
-
-  #verification?: Promise<void>;
 
   readonly #siweSigner: SiweSigner;
 
   constructor(options: MfaRecoveryServiceOptions) {
     this.#messenger = options.messenger;
-    this.#options = options;
     this.#siweSigner = createSrpSiweSignerFromMessenger(this.#messenger);
   }
 
@@ -203,12 +196,12 @@ export class MfaRecoveryService {
   }
 
   /**
-   * Verifies the user, resumes any pending escrow operation, and resolves the
-   * identifiers a developer recovery run reads the Recovery Secret with.
+   * Resumes any pending escrow operation and resolves the identifiers a
+   * developer recovery run reads the Recovery Secret with. The caller must
+   * verify the user first.
    */
   async prepareRun(): Promise<MfaRecoveryRunIdentifiers> {
     const address = await this.getSiweAddress();
-    await this.verifyMfa();
     await this.#resumePendingOperation();
     const { authIdentifiers } = await this.#messenger.call(
       'MfaRecoveryController:getIdentifiers',
@@ -271,19 +264,12 @@ export class MfaRecoveryService {
   }
 
   /**
-   * Verifies the user once per instance; later approvals reuse the session.
-   * A failed verification is retried on the next call.
+   * Mints an approval for the TOPRF nodes. The caller must verify the user
+   * first, since the approval requires a verification session.
+   *
+   * @param approvalOperation - The MFA reason the approval is requested for.
    */
-  async verifyMfa(): Promise<void> {
-    this.#verification ??= this.#options.verifyMfa().catch((error) => {
-      this.#verification = undefined;
-      throw error;
-    });
-    await this.#verification;
-  }
-
-  /** Mints an approval for the TOPRF nodes; needs a verification session. */
-  async mintAal2Token(): Promise<string> {
+  async mintAal2Token(approvalOperation: string): Promise<string> {
     const { approval } = await this.#messenger.call(
       'AuthenticationController:requestMfaApproval',
       {
@@ -291,7 +277,7 @@ export class MfaRecoveryService {
         audiences: [getToprfRecoveryConfig().aal2Audience],
         requireVerification: true,
         includeIdentifiers: false,
-        reason: { operation: this.#options.approvalOperation },
+        reason: { operation: approvalOperation },
       },
     );
     return approval;
@@ -325,9 +311,14 @@ export class MfaRecoveryService {
     }
   }
 
-  /** Authenticates with the TOPRF nodes at aal2 for vault recovery. */
-  async openRecoverySession(): Promise<void> {
-    const aal2Token = await this.mintAal2Token();
+  /**
+   * Authenticates with the TOPRF nodes at aal2 for vault recovery. The caller
+   * must verify the user first.
+   *
+   * @param approvalOperation - The MFA reason the approval is requested for.
+   */
+  async openRecoverySession(approvalOperation: string): Promise<void> {
+    const aal2Token = await this.mintAal2Token(approvalOperation);
     const { authConnectionId, groupedAuthConnectionId } =
       getToprfRecoveryConfig();
     await this.#messenger.call(
@@ -377,16 +368,17 @@ export class MfaRecoveryService {
    * passkeys Auth approved, then seals the vault with it. An existing Cubist
    * registration is read with SIWE, never overwritten. The current password
    * still unlocks the wallet. Does nothing when the vault is already sealed.
+   * The caller must verify the user first.
    */
   async setUp({
+    approvalOperation,
     requirePasskey = false,
-  }: MfaRecoverySetupOptions = {}): Promise<MfaRecoverySetupResult> {
+  }: MfaRecoverySetupOptions): Promise<MfaRecoverySetupResult> {
     if (this.#seedlessState().envelope) {
       return 'already_enabled';
     }
 
     const address = await this.getSiweAddress();
-    await this.verifyMfa();
 
     return await this.#withRecoveryLock<MfaRecoverySetupResult>(async () => {
       await this.#resumePendingOperation();
@@ -441,7 +433,7 @@ export class MfaRecoveryService {
           );
         }
 
-        await this.openRecoverySession();
+        await this.openRecoverySession(approvalOperation);
         // migrateToEnvelope rejects vaults whose data types are not migrated yet.
         // runMigrations is a no-op once they are.
         await this.#messenger.call(
@@ -462,12 +454,11 @@ export class MfaRecoveryService {
    * Adds an identifier to Cubist. Cubist may hold several passkeys but one
    * identifier of each other type. Rejects with `identifier_already_enrolled`
    * when the passkey is already enrolled, or for other types when one of the
-   * type is.
+   * type is. The caller must verify the user first.
    */
   async addIdentifier(
     identifier: Identifier,
   ): Promise<CubistIdentifierChangeResult> {
-    await this.verifyMfa();
     return await this.#withRecoveryLock(async () => {
       const { identifiers, epoch, authIdentifiers } =
         await this.#loadForMutation();
@@ -492,11 +483,13 @@ export class MfaRecoveryService {
     });
   }
 
-  /** Removes one enrolled identifier, keeping at least two in Cubist. */
+  /**
+   * Removes one enrolled identifier, keeping at least two in Cubist. The
+   * caller must verify the user first.
+   */
   async removeIdentifier(
     target: Identifier,
   ): Promise<CubistIdentifierChangeResult> {
-    await this.verifyMfa();
     return await this.#withRecoveryLock(async () => {
       const { identifiers, epoch, authIdentifiers } =
         await this.#loadForMutation();

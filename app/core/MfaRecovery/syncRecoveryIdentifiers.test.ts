@@ -55,33 +55,23 @@ describe('syncRecoveryAfterEnroll', () => {
     jest.clearAllMocks();
   });
 
-  it("builds the service with the caller's verifyMfa and the setup approval operation", async () => {
+  it('builds the service with no options', async () => {
     createService();
 
     await syncRecoveryAfterEnroll('totp', { verifyMfa });
 
-    expect(createMfaRecoveryService).toHaveBeenCalledWith({
-      verifyMfa,
-      approvalOperation: PASSWORDLESS_RECOVERY_SETUP_OPERATION,
-    });
+    expect(createMfaRecoveryService).toHaveBeenCalledWith();
   });
 
-  it("builds a new service with each call's own verifyMfa", async () => {
-    createService();
-    const verifyPasskey = jest.fn();
-    const verifyTotp = jest.fn();
+  it('verifies the user before setting recovery up on first enrollment', async () => {
+    const service = createService({ status: 'NotEnabled' });
 
-    await syncRecoveryAfterEnroll('passkey', { verifyMfa: verifyPasskey });
-    await syncRecoveryAfterEnroll('totp', { verifyMfa: verifyTotp });
+    await syncRecoveryAfterEnroll('passkey', { verifyMfa });
 
-    expect(createMfaRecoveryService).toHaveBeenNthCalledWith(1, {
-      verifyMfa: verifyPasskey,
-      approvalOperation: PASSWORDLESS_RECOVERY_SETUP_OPERATION,
-    });
-    expect(createMfaRecoveryService).toHaveBeenNthCalledWith(2, {
-      verifyMfa: verifyTotp,
-      approvalOperation: PASSWORDLESS_RECOVERY_SETUP_OPERATION,
-    });
+    expect(verifyMfa).toHaveBeenCalledTimes(1);
+    expect(verifyMfa.mock.invocationCallOrder[0]).toBeLessThan(
+      service.setUp.mock.invocationCallOrder[0],
+    );
   });
 
   it('sets recovery up on first enrollment', async () => {
@@ -90,8 +80,32 @@ describe('syncRecoveryAfterEnroll', () => {
     await syncRecoveryAfterEnroll('passkey', { verifyMfa });
 
     expect(service.setUp).toHaveBeenCalledTimes(1);
-    expect(service.setUp).toHaveBeenCalledWith();
+    expect(service.setUp).toHaveBeenCalledWith({
+      approvalOperation: PASSWORDLESS_RECOVERY_SETUP_OPERATION,
+    });
     expect(service.addIdentifier).not.toHaveBeenCalled();
+  });
+
+  it('does not set recovery up when the user cannot be verified', async () => {
+    const service = createService({ status: 'NotEnabled' });
+    verifyMfa.mockRejectedValueOnce(new Error('verification cancelled'));
+
+    await expect(
+      syncRecoveryAfterEnroll('passkey', { verifyMfa }),
+    ).rejects.toThrow('verification cancelled');
+
+    expect(service.setUp).not.toHaveBeenCalled();
+  });
+
+  it('verifies the user once before adding a new passkey', async () => {
+    const service = createService({ unenrolledPasskeys: [NEW_PASSKEY] });
+
+    await syncRecoveryAfterEnroll('passkey', { verifyMfa });
+
+    expect(verifyMfa).toHaveBeenCalledTimes(1);
+    expect(verifyMfa.mock.invocationCallOrder[0]).toBeLessThan(
+      service.addIdentifier.mock.invocationCallOrder[0],
+    );
   });
 
   it('adds a new passkey when recovery is set up', async () => {
@@ -110,9 +124,21 @@ describe('syncRecoveryAfterEnroll', () => {
 
     await syncRecoveryAfterEnroll('passkey', { verifyMfa });
 
+    expect(verifyMfa).toHaveBeenCalledTimes(1);
     expect(service.addIdentifier).toHaveBeenCalledTimes(2);
     expect(service.addIdentifier).toHaveBeenNthCalledWith(1, PASSKEY);
     expect(service.addIdentifier).toHaveBeenNthCalledWith(2, NEW_PASSKEY);
+  });
+
+  it('does not add passkeys when the user cannot be verified', async () => {
+    const service = createService({ unenrolledPasskeys: [NEW_PASSKEY] });
+    verifyMfa.mockRejectedValueOnce(new Error('verification cancelled'));
+
+    await expect(
+      syncRecoveryAfterEnroll('passkey', { verifyMfa }),
+    ).rejects.toThrow('verification cancelled');
+
+    expect(service.addIdentifier).not.toHaveBeenCalled();
   });
 
   it('does nothing when Cubist already has every passkey', async () => {
@@ -120,6 +146,7 @@ describe('syncRecoveryAfterEnroll', () => {
 
     await syncRecoveryAfterEnroll('passkey', { verifyMfa });
 
+    expect(verifyMfa).not.toHaveBeenCalled();
     expect(service.addIdentifier).not.toHaveBeenCalled();
     expect(service.setUp).not.toHaveBeenCalled();
   });
@@ -129,6 +156,7 @@ describe('syncRecoveryAfterEnroll', () => {
 
     await syncRecoveryAfterEnroll('totp', { verifyMfa });
 
+    expect(verifyMfa).not.toHaveBeenCalled();
     expect(service.getUnenrolledPasskeyIdentifiers).not.toHaveBeenCalled();
     expect(service.addIdentifier).not.toHaveBeenCalled();
     expect(service.setUp).not.toHaveBeenCalled();
@@ -158,18 +186,15 @@ describe('removePasskeyFromRecovery', () => {
     jest.clearAllMocks();
   });
 
-  it("builds the service with the caller's verifyMfa and the setup approval operation", async () => {
+  it('builds the service with no options', async () => {
     createService();
 
     await removePasskeyFromRecovery('credential', { verifyMfa });
 
-    expect(createMfaRecoveryService).toHaveBeenCalledWith({
-      verifyMfa,
-      approvalOperation: PASSWORDLESS_RECOVERY_SETUP_OPERATION,
-    });
+    expect(createMfaRecoveryService).toHaveBeenCalledWith();
   });
 
-  it('removes the enrolled passkey with the credential ID', async () => {
+  it('verifies the user before removing the enrolled passkey', async () => {
     const service = createService();
 
     await removePasskeyFromRecovery('credential', { verifyMfa });
@@ -177,7 +202,22 @@ describe('removePasskeyFromRecovery', () => {
     expect(service.findEnrolledPasskeyIdentifier).toHaveBeenCalledWith(
       'credential',
     );
+    expect(verifyMfa).toHaveBeenCalledTimes(1);
+    expect(verifyMfa.mock.invocationCallOrder[0]).toBeLessThan(
+      service.removeIdentifier.mock.invocationCallOrder[0],
+    );
     expect(service.removeIdentifier).toHaveBeenCalledWith(PASSKEY);
+  });
+
+  it('does not remove the passkey when the user cannot be verified', async () => {
+    const service = createService();
+    verifyMfa.mockRejectedValueOnce(new Error('verification cancelled'));
+
+    await expect(
+      removePasskeyFromRecovery('credential', { verifyMfa }),
+    ).rejects.toThrow('verification cancelled');
+
+    expect(service.removeIdentifier).not.toHaveBeenCalled();
   });
 
   it('does nothing when recovery is not set up', async () => {
@@ -185,6 +225,7 @@ describe('removePasskeyFromRecovery', () => {
 
     await removePasskeyFromRecovery('credential', { verifyMfa });
 
+    expect(verifyMfa).not.toHaveBeenCalled();
     expect(service.findEnrolledPasskeyIdentifier).not.toHaveBeenCalled();
     expect(service.removeIdentifier).not.toHaveBeenCalled();
   });
@@ -194,6 +235,7 @@ describe('removePasskeyFromRecovery', () => {
 
     await removePasskeyFromRecovery('credential', { verifyMfa });
 
+    expect(verifyMfa).not.toHaveBeenCalled();
     expect(service.removeIdentifier).not.toHaveBeenCalled();
   });
 

@@ -36,22 +36,26 @@ describe('setupPasswordlessRecovery', () => {
     mockService.setUp.mockResolvedValue('enabled');
   });
 
-  it('creates the service with the verifier and the setup operation', async () => {
+  it('verifies the user before setting up with the setup operation', async () => {
     const verifyMfa = jest.fn(async () => undefined);
 
     await setupPasswordlessRecovery(verifyMfa);
 
-    expect(createMfaRecoveryService).toHaveBeenCalledWith({
-      verifyMfa,
-      approvalOperation: PASSWORDLESS_RECOVERY_SETUP_OPERATION,
-    });
+    expect(createMfaRecoveryService).toHaveBeenCalledWith();
+    expect(verifyMfa).toHaveBeenCalledTimes(1);
+    expect(verifyMfa.mock.invocationCallOrder[0]).toBeLessThan(
+      mockService.setUp.mock.invocationCallOrder[0],
+    );
   });
 
   it('sets up recovery requiring a trusted passkey', async () => {
     const result = await setupPasswordlessRecovery(jest.fn());
 
     expect(result).toBe('enabled');
-    expect(mockService.setUp).toHaveBeenCalledWith({ requirePasskey: true });
+    expect(mockService.setUp).toHaveBeenCalledWith({
+      approvalOperation: PASSWORDLESS_RECOVERY_SETUP_OPERATION,
+      requirePasskey: true,
+    });
   });
 
   it('returns the service result when setUp finds the vault sealed', async () => {

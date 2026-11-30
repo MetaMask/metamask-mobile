@@ -140,7 +140,6 @@ function createService({
   siweAddress?: string | null;
   keyring?: ReturnType<typeof createTestKeyringController>;
 } = {}) {
-  const verifyMfa = jest.fn().mockResolvedValue(undefined);
   const requestMfaApproval = jest.fn(async () => ({ approval: 'aal2-token' }));
   Object.assign(controllers, {
     MfaRecoveryController: controller,
@@ -150,8 +149,6 @@ function createService({
   });
   const service = new MfaRecoveryService({
     messenger: createMfaRecoveryServiceTestMessenger(() => controllers),
-    verifyMfa,
-    approvalOperation: OPERATION,
   });
   if (siweAddress !== null) {
     jest.spyOn(service, 'getSiweAddress').mockResolvedValue(siweAddress);
@@ -160,7 +157,6 @@ function createService({
     service,
     controller,
     seedless,
-    verifyMfa,
     requestMfaApproval,
   };
 }
@@ -313,17 +309,6 @@ describe('MfaRecoveryService', () => {
   });
 
   describe('prepareRun', () => {
-    it('verifies the user before reading the identifiers', async () => {
-      const { service, verifyMfa, controller } = createService();
-
-      await service.prepareRun();
-
-      expect(verifyMfa).toHaveBeenCalledTimes(1);
-      expect(verifyMfa.mock.invocationCallOrder[0]).toBeLessThan(
-        controller.getIdentifiers.mock.invocationCallOrder[0],
-      );
-    });
-
     it('resumes a pending operation before resolving the identifiers', async () => {
       const controller = createController({ phase: 'pending' });
       const { service } = createService({ controller });
@@ -400,17 +385,6 @@ describe('MfaRecoveryService', () => {
 
       expect(() => run.passkeyIdentifier).toThrow(IdentifierNotApprovedError);
     });
-
-    it('does not read the identifiers when the user is not verified', async () => {
-      const { service, verifyMfa, controller } = createService();
-      verifyMfa.mockRejectedValueOnce(new Error('verification cancelled'));
-
-      await expect(service.prepareRun()).rejects.toThrow(
-        'verification cancelled',
-      );
-
-      expect(controller.getIdentifiers).not.toHaveBeenCalled();
-    });
   });
 
   describe('vault password methods', () => {
@@ -459,7 +433,9 @@ describe('MfaRecoveryService', () => {
     it('mints the aal2 token for the configured TOPRF audience with the flow operation', async () => {
       const { service, requestMfaApproval } = createService();
 
-      await expect(service.mintAal2Token()).resolves.toBe('aal2-token');
+      await expect(service.mintAal2Token(OPERATION)).resolves.toBe(
+        'aal2-token',
+      );
 
       expect(requestMfaApproval).toHaveBeenCalledWith({
         requestHash: `0x${'07'.repeat(32)}`,
@@ -471,28 +447,6 @@ describe('MfaRecoveryService', () => {
     });
   });
 
-  describe('verifyMfa', () => {
-    it('verifies once per instance', async () => {
-      const { service, verifyMfa } = createService();
-
-      await service.verifyMfa();
-      await service.verifyMfa();
-
-      expect(verifyMfa).toHaveBeenCalledTimes(1);
-    });
-
-    it('verifies again after a failed verification', async () => {
-      const { service, verifyMfa } = createService();
-      const error = new Error('verification failed');
-      verifyMfa.mockRejectedValueOnce(error);
-
-      await expect(service.verifyMfa()).rejects.toBe(error);
-      await service.verifyMfa();
-
-      expect(verifyMfa).toHaveBeenCalledTimes(2);
-    });
-  });
-
   describe('getStatus', () => {
     it('is NotEnabled until the vault is envelope-managed', async () => {
       const { service } = createService({
@@ -500,7 +454,7 @@ describe('MfaRecoveryService', () => {
       });
 
       expect(service.getStatus()).toBe('NotEnabled');
-      await service.setUp();
+      await service.setUp({ approvalOperation: OPERATION });
       expect(service.getStatus()).toBe('Enabled');
     });
   });
@@ -546,7 +500,7 @@ describe('MfaRecoveryService', () => {
     it('authenticates with the configured TOPRF connection and an aal2 token', async () => {
       const { service, seedless } = createService();
 
-      await service.openRecoverySession();
+      await service.openRecoverySession(OPERATION);
 
       expect(seedless.authenticateForRecovery).toHaveBeenCalledWith({
         aal2Token: 'aal2-token',
@@ -562,7 +516,7 @@ describe('MfaRecoveryService', () => {
         identifiers: [SIWE, PASSKEY, SOCIAL],
         authIdentifiers: [PASSKEY, SOCIAL],
       });
-      const { service, verifyMfa } = createService({ controller });
+      const { service } = createService({ controller });
 
       await expect(
         service.findRecoveryIdentifier({
@@ -570,7 +524,6 @@ describe('MfaRecoveryService', () => {
           canProveSocialIdentifier: true,
         }),
       ).resolves.toStrictEqual(PROVABLE_PASSKEY);
-      expect(verifyMfa).not.toHaveBeenCalled();
     });
 
     it('returns null for the passkey type when only social is approved', async () => {
@@ -593,7 +546,7 @@ describe('MfaRecoveryService', () => {
         identifiers: [SIWE, PASSKEY, SOCIAL],
         authIdentifiers: [PASSKEY, SOCIAL],
       });
-      const { service, verifyMfa } = createService({ controller });
+      const { service } = createService({ controller });
 
       await expect(
         service.findRecoveryIdentifier({
@@ -601,7 +554,6 @@ describe('MfaRecoveryService', () => {
           canProveSocialIdentifier: true,
         }),
       ).resolves.toBe(SOCIAL);
-      expect(verifyMfa).not.toHaveBeenCalled();
     });
 
     it('returns null for the social type when the social login cannot be proven', async () => {
@@ -666,38 +618,39 @@ describe('MfaRecoveryService', () => {
       });
     }
 
-    it('returns already_enabled without verifying when the vault is sealed', async () => {
+    it('returns already_enabled when the vault is sealed', async () => {
       const seedless = createSeedless();
       seedless.state.envelope = { v: 1, vaultAuthPubKey: 'pk' };
-      const { service, controller, verifyMfa } = createSetUpService({
+      const { service, controller } = createSetUpService({
         seedless,
       });
 
-      await expect(service.setUp()).resolves.toBe('already_enabled');
-      expect(verifyMfa).not.toHaveBeenCalled();
+      await expect(
+        service.setUp({ approvalOperation: OPERATION }),
+      ).resolves.toBe('already_enabled');
       expect(controller.getIdentifiers).not.toHaveBeenCalled();
       expect(controller.register).not.toHaveBeenCalled();
     });
 
-    it('throws primary_account_unavailable without verifying when the keyring is locked', async () => {
-      const { service, verifyMfa } = createSetUpService({
+    it('throws primary_account_unavailable when the keyring is locked', async () => {
+      const { service } = createSetUpService({
         siweAddress: null,
         keyring: createTestKeyringController({ isUnlocked: false }),
       });
 
-      await expect(service.setUp()).rejects.toMatchObject({
+      await expect(
+        service.setUp({ approvalOperation: OPERATION }),
+      ).rejects.toMatchObject({
         code: 'primary_account_unavailable',
       });
-      expect(verifyMfa).not.toHaveBeenCalled();
     });
 
-    it('verifies and resumes a pending operation', async () => {
+    it('resumes a pending operation', async () => {
       const controller = createController({ epoch: 0, phase: 'writing' });
-      const { service, verifyMfa } = createSetUpService({ controller });
+      const { service } = createSetUpService({ controller });
 
-      await service.setUp();
+      await service.setUp({ approvalOperation: OPERATION });
 
-      expect(verifyMfa).toHaveBeenCalledTimes(1);
       expect(controller.resume).toHaveBeenCalledTimes(1);
     });
 
@@ -708,7 +661,9 @@ describe('MfaRecoveryService', () => {
       );
       const { service } = createSetUpService({ controller });
 
-      await expect(service.setUp()).resolves.toBe('enabled');
+      await expect(
+        service.setUp({ approvalOperation: OPERATION }),
+      ).resolves.toBe('enabled');
       expect(mockLoggerLog).toHaveBeenCalledWith(
         'MfaRecovery cleared unapplied pending operation',
         { message: 'unapplied pending operation' },
@@ -719,7 +674,9 @@ describe('MfaRecoveryService', () => {
       const { service, controller, seedless } = createSetUpService();
       const captured = captureSecrets(controller, seedless);
 
-      await expect(service.setUp()).resolves.toBe('enabled');
+      await expect(
+        service.setUp({ approvalOperation: OPERATION }),
+      ).resolves.toBe('enabled');
 
       expect(controller.getIdentifiers).toHaveBeenCalledTimes(1);
       expect(controller.register).toHaveBeenCalledWith(expect.any(Uint8Array), [
@@ -739,7 +696,7 @@ describe('MfaRecoveryService', () => {
         }),
       });
 
-      await service.setUp();
+      await service.setUp({ approvalOperation: OPERATION });
 
       expect(controller.register).toHaveBeenCalledWith(expect.any(Uint8Array), [
         AUTH_SIWE,
@@ -756,7 +713,9 @@ describe('MfaRecoveryService', () => {
         }),
       });
 
-      await expect(service.setUp()).resolves.toBe('enabled');
+      await expect(
+        service.setUp({ approvalOperation: OPERATION }),
+      ).resolves.toBe('enabled');
 
       expect(controller.getIdentifiers).toHaveBeenCalledTimes(1);
       expect(controller.register).toHaveBeenCalledWith(expect.any(Uint8Array), [
@@ -778,7 +737,7 @@ describe('MfaRecoveryService', () => {
       const { service } = createSetUpService({ controller });
 
       await expect(
-        service.setUp({ requirePasskey: true }),
+        service.setUp({ approvalOperation: OPERATION, requirePasskey: true }),
       ).rejects.toBeInstanceOf(IdentifierNotApprovedError);
       expect(controller.register).not.toHaveBeenCalled();
     });
@@ -796,9 +755,9 @@ describe('MfaRecoveryService', () => {
       });
       const { service } = createSetUpService({ controller });
 
-      await expect(service.setUp({ requirePasskey: true })).resolves.toBe(
-        'enabled',
-      );
+      await expect(
+        service.setUp({ approvalOperation: OPERATION, requirePasskey: true }),
+      ).resolves.toBe('enabled');
 
       expect(controller.register).toHaveBeenCalledWith(expect.any(Uint8Array), [
         SIWE,
@@ -815,7 +774,7 @@ describe('MfaRecoveryService', () => {
         }),
       });
 
-      await service.setUp();
+      await service.setUp({ approvalOperation: OPERATION });
 
       expect(controller.register).toHaveBeenCalledWith(expect.any(Uint8Array), [
         SIWE,
@@ -830,7 +789,9 @@ describe('MfaRecoveryService', () => {
       });
       const { service, seedless } = createSetUpService({ controller });
 
-      await expect(service.setUp()).rejects.toMatchObject({
+      await expect(
+        service.setUp({ approvalOperation: OPERATION }),
+      ).rejects.toMatchObject({
         code: 'social_identifier_not_approved',
       });
       expect(controller.register).not.toHaveBeenCalled();
@@ -854,7 +815,7 @@ describe('MfaRecoveryService', () => {
         order.push('migrate');
       });
 
-      await service.setUp();
+      await service.setUp({ approvalOperation: OPERATION });
 
       expect(order).toStrictEqual([
         'register',
@@ -878,7 +839,9 @@ describe('MfaRecoveryService', () => {
       const captured = captureSecrets(controller, seedless);
       const { service } = createService({ controller, seedless });
 
-      await expect(service.setUp()).resolves.toBe('enabled');
+      await expect(
+        service.setUp({ approvalOperation: OPERATION }),
+      ).resolves.toBe('enabled');
 
       expect(controller.register).not.toHaveBeenCalled();
       expect(controller.updateIdentifiers).not.toHaveBeenCalled();
@@ -904,7 +867,9 @@ describe('MfaRecoveryService', () => {
       const captured = captureSecrets(controller, seedless);
       const { service } = createService({ controller, seedless });
 
-      await expect(service.setUp()).resolves.toBe('enabled');
+      await expect(
+        service.setUp({ approvalOperation: OPERATION }),
+      ).resolves.toBe('enabled');
 
       expect(controller.register).not.toHaveBeenCalled();
       expect(controller.updateIdentifiers).toHaveBeenCalledWith(
@@ -920,7 +885,7 @@ describe('MfaRecoveryService', () => {
     it('zeroes the secret after sealing the vault', async () => {
       const { service, controller, seedless } = createSetUpService();
 
-      await service.setUp();
+      await service.setUp({ approvalOperation: OPERATION });
 
       const [secret] = controller.register.mock.calls[0];
       expect(secret).toStrictEqual(new Uint8Array(32));
@@ -934,7 +899,9 @@ describe('MfaRecoveryService', () => {
       const error = new Error('register failed');
       controller.register.mockRejectedValueOnce(error);
 
-      await expect(service.setUp()).rejects.toBe(error);
+      await expect(
+        service.setUp({ approvalOperation: OPERATION }),
+      ).rejects.toBe(error);
       expect(controller.register.mock.calls[0][0]).toStrictEqual(
         new Uint8Array(32),
       );
@@ -943,13 +910,12 @@ describe('MfaRecoveryService', () => {
   });
 
   describe('addIdentifier', () => {
-    it('verifies MFA and adds the identifier, authorizing with SIWE', async () => {
+    it('adds the identifier, authorizing with SIWE', async () => {
       const controller = createController({ identifiers: [SIWE, SOCIAL] });
-      const { service, verifyMfa } = createService({ controller });
+      const { service } = createService({ controller });
 
       const result = await service.addIdentifier(AUTH_PASSKEY);
 
-      expect(verifyMfa).toHaveBeenCalled();
       expect(controller.updateIdentifiers).toHaveBeenCalledWith(
         SIWE,
         [SIWE, SOCIAL, AUTH_PASSKEY],
@@ -1088,7 +1054,9 @@ describe('MfaRecoveryService', () => {
       });
       const { service } = createService({ controller });
 
-      await expect(service.setUp()).resolves.toBe('enabled');
+      await expect(
+        service.setUp({ approvalOperation: OPERATION }),
+      ).resolves.toBe('enabled');
 
       expect(order).toStrictEqual([
         'acquireLock',
@@ -1106,7 +1074,9 @@ describe('MfaRecoveryService', () => {
       controller.register.mockRejectedValueOnce(registerError);
       controller.releaseLock.mockRejectedValueOnce(releaseError);
 
-      await expect(service.setUp()).rejects.toBe(registerError);
+      await expect(
+        service.setUp({ approvalOperation: OPERATION }),
+      ).rejects.toBe(registerError);
       expect(controller.acquireLock).toHaveBeenCalledTimes(1);
       expect(controller.releaseLock).toHaveBeenCalledTimes(1);
     });
@@ -1117,7 +1087,9 @@ describe('MfaRecoveryService', () => {
       const lockError = new Error('recovery_lock_conflict');
       controller.acquireLock.mockRejectedValueOnce(lockError);
 
-      await expect(service.setUp()).rejects.toBe(lockError);
+      await expect(
+        service.setUp({ approvalOperation: OPERATION }),
+      ).rejects.toBe(lockError);
       expect(controller.getIdentifiers).not.toHaveBeenCalled();
       expect(controller.releaseLock).not.toHaveBeenCalled();
     });

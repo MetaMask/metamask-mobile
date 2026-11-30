@@ -17,6 +17,8 @@ export interface MfaRecoveryFullRetrievalDependencies {
   identifierType: MfaRecoveryFullRetrievalIdentifierType;
   /** The password of the local vault the recovery creates. Never logged. */
   localPassword: string;
+  /** The MFA reason the recovery approval is requested for. */
+  approvalOperation: string;
 }
 
 export type MfaRecoveryFullRetrievalIdentifierType = 'siwe' | 'passkey';
@@ -75,6 +77,7 @@ export async function runMfaRecoveryFullRetrieval(
     seedless,
     identifierType,
     localPassword,
+    approvalOperation,
   }: MfaRecoveryFullRetrievalDependencies,
   onStep: (step: MfaRecoveryFullRetrievalStep) => void = () => undefined,
 ): Promise<MfaRecoveryFullRetrievalResult> {
@@ -97,7 +100,7 @@ export async function runMfaRecoveryFullRetrieval(
   >;
   try {
     onStep('authenticating_aal2');
-    await service.openRecoverySession();
+    await service.openRecoverySession(approvalOperation);
     onStep('recovering_vault');
     recoveredItems = await seedless.recoverWithRecoverySecret({
       recoverySecret,

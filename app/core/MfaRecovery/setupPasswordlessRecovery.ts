@@ -44,18 +44,19 @@ export class PasswordlessRecoverySetupError extends Error {
 export async function setupPasswordlessRecovery(
   verifyMfa: () => Promise<void>,
 ): Promise<PasswordlessRecoverySetupResult> {
-  const service = createMfaRecoveryService({
-    verifyMfa,
-    approvalOperation: PASSWORDLESS_RECOVERY_SETUP_OPERATION,
-  });
+  const service = createMfaRecoveryService();
   if (service.getStatus() === 'Enabled') {
     return 'already_enabled';
   }
 
   try {
-    // `setUp` proves MFA, finds SIWE / social / passkey identifiers, registers
-    // the recovery secret, and seals the vault. Do not pass Identifier[].
-    return await service.setUp({ requirePasskey: true });
+    await verifyMfa();
+    // `setUp` finds SIWE / social / passkey identifiers, registers the
+    // recovery secret, and seals the vault. Do not pass Identifier[].
+    return await service.setUp({
+      approvalOperation: PASSWORDLESS_RECOVERY_SETUP_OPERATION,
+      requirePasskey: true,
+    });
   } catch (error) {
     throw toSetupError(error);
   }

@@ -62,7 +62,7 @@ export async function recoverWithLocalPassword(
       service
         .readRecoverySecret(identifier)
         .then((result) => result.recoverySecret),
-      service.openRecoverySession(),
+      service.openRecoverySession(PASSWORDLESS_RECOVERY_OPERATION),
     ]);
     if (secretResult.status === 'rejected') {
       throw secretResult.reason;

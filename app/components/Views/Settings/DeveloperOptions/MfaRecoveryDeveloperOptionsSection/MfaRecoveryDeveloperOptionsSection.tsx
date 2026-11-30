@@ -226,13 +226,7 @@ const MfaRecoveryDeveloperOptionsSection = () => {
       setError(null);
 
       try {
-        const runResult = await runner(
-          createMfaRecoveryService({
-            verifyMfa,
-            approvalOperation: AAL2_APPROVAL_OPERATION,
-          }),
-          setStep,
-        );
+        const runResult = await runner(createMfaRecoveryService(), setStep);
         setResult(formatResult(runResult));
         return true;
       } catch (runError) {
@@ -246,7 +240,7 @@ const MfaRecoveryDeveloperOptionsSection = () => {
         setIsRunning(false);
       }
     },
-    [isRunning, verifyMfa],
+    [isRunning],
   );
 
   const handleRecoverSecret = useCallback(
@@ -261,6 +255,7 @@ const MfaRecoveryDeveloperOptionsSection = () => {
                 Engine.context.SeedlessOnboardingController.state,
               )
             : undefined;
+        await verifyMfa();
         return await runMfaRecoveryCubistRecover(
           service,
           onStep,
@@ -269,7 +264,7 @@ const MfaRecoveryDeveloperOptionsSection = () => {
         );
       }, formatRecoverResult).catch(() => undefined);
     },
-    [handleRun],
+    [handleRun, verifyMfa],
   );
 
   const handleFullRetrievalIdentifier = useCallback(
@@ -286,24 +281,24 @@ const MfaRecoveryDeveloperOptionsSection = () => {
       localPassword: string,
     ) => {
       setPasswordPrompt(null);
-      const succeeded = await handleRun(
-        async (service, onStep) =>
-          runMfaRecoveryFullRetrieval(
-            service,
-            {
-              seedless: Engine.context.SeedlessOnboardingController,
-              identifierType,
-              localPassword,
-            },
-            onStep,
-          ),
-        formatFullRetrievalResult,
-      );
+      const succeeded = await handleRun(async (service, onStep) => {
+        await verifyMfa();
+        return await runMfaRecoveryFullRetrieval(
+          service,
+          {
+            seedless: Engine.context.SeedlessOnboardingController,
+            identifierType,
+            localPassword,
+            approvalOperation: AAL2_APPROVAL_OPERATION,
+          },
+          onStep,
+        );
+      }, formatFullRetrievalResult);
       if (succeeded) {
         setHasRecoveredVault(true);
       }
     },
-    [handleRun],
+    [handleRun, verifyMfa],
   );
 
   const handleResetPassword = useCallback(

@@ -27,8 +27,6 @@ import {
   createPasswordlessRecoveryService,
   getRecoveryIdentifierType,
 } from './engineBindings';
-import { PASSWORDLESS_RECOVERY_OPERATION } from './passwordlessSocialRecovery';
-
 describe('canProveSocialIdentifier', () => {
   it('allows Google on iOS and Android', () => {
     expect(canProveSocialIdentifier('ios', 'google')).toBe(true);
@@ -86,28 +84,20 @@ describe('createMfaRecoveryService', () => {
     jest.clearAllMocks();
   });
 
-  it("builds the service with the run's options and the Engine messenger", () => {
-    const verifyMfa = jest.fn();
-
-    const service = createMfaRecoveryService({
-      verifyMfa,
-      approvalOperation: 'test.operation',
-    });
+  it('builds the service with the Engine messenger', () => {
+    const service = createMfaRecoveryService();
 
     expect(service).toBeInstanceOf(MfaRecoveryService);
     expect(MfaRecoveryService).toHaveBeenCalledWith({
-      verifyMfa,
-      approvalOperation: 'test.operation',
       messenger: { serviceMessengerFor: mockEngine.controllerMessenger },
     });
   });
 
   it('reuses the service messenger while the Engine messenger is the same', () => {
     mockEngine.controllerMessenger = { name: 'root-reuse' };
-    const options = { verifyMfa: jest.fn(), approvalOperation: 'test' };
 
-    createMfaRecoveryService(options);
-    createMfaRecoveryService(options);
+    createMfaRecoveryService();
+    createMfaRecoveryService();
 
     const [first, second] = jest
       .mocked(MfaRecoveryService)
@@ -117,11 +107,10 @@ describe('createMfaRecoveryService', () => {
   });
 
   it('builds a new service messenger when the Engine messenger changes', () => {
-    const options = { verifyMfa: jest.fn(), approvalOperation: 'test' };
     mockEngine.controllerMessenger = { name: 'root-a' };
-    createMfaRecoveryService(options);
+    createMfaRecoveryService();
     mockEngine.controllerMessenger = { name: 'root-b' };
-    createMfaRecoveryService(options);
+    createMfaRecoveryService();
 
     expect(getMfaRecoveryServiceMessenger).toHaveBeenCalledTimes(2);
     expect(getMfaRecoveryServiceMessenger).toHaveBeenLastCalledWith(
@@ -135,22 +124,12 @@ describe('createPasswordlessRecoveryService', () => {
     jest.clearAllMocks();
   });
 
-  it('builds the service for the passwordless recovery operation', () => {
+  it('builds the service with the Engine messenger', () => {
     const service = createPasswordlessRecoveryService();
 
     expect(service).toBeInstanceOf(MfaRecoveryService);
-    expect(MfaRecoveryService).toHaveBeenCalledWith(
-      expect.objectContaining({
-        verifyMfa: expect.any(Function),
-        approvalOperation: PASSWORDLESS_RECOVERY_OPERATION,
-      }),
-    );
-  });
-
-  it('gives the service a verification that does not prompt', async () => {
-    createPasswordlessRecoveryService();
-    const [{ verifyMfa }] = jest.mocked(MfaRecoveryService).mock.calls[0];
-
-    await expect(verifyMfa()).resolves.toBeUndefined();
+    expect(MfaRecoveryService).toHaveBeenCalledWith({
+      messenger: { serviceMessengerFor: mockEngine.controllerMessenger },
+    });
   });
 });
