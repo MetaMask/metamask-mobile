@@ -8,6 +8,9 @@ import { useSyncExternalStore } from 'react';
 
 const CLOCK_UPDATE_OFFSET_MS = 50;
 
+/** The current time, floored to the whole second, so reads in one second agree. */
+const wholeSecondNow = () => Math.floor(Date.now() / 1000) * 1000;
+
 interface SharedClock {
   listeners: Set<() => void>;
   nowMs: number;
@@ -16,7 +19,7 @@ interface SharedClock {
 
 const sharedClock: SharedClock = {
   listeners: new Set(),
-  nowMs: Date.now(),
+  nowMs: wholeSecondNow(),
   timeout: undefined,
 };
 
@@ -30,7 +33,7 @@ export const resetSharedClockForTest = () => {
   }
   sharedClock.listeners.clear();
   sharedClock.timeout = undefined;
-  sharedClock.nowMs = Date.now();
+  sharedClock.nowMs = wholeSecondNow();
 };
 
 const scheduleClockTick = () => {
@@ -38,7 +41,7 @@ const scheduleClockTick = () => {
 
   sharedClock.timeout = setTimeout(() => {
     sharedClock.timeout = undefined;
-    sharedClock.nowMs = Date.now();
+    sharedClock.nowMs = wholeSecondNow();
     sharedClock.listeners.forEach((listener) => listener());
 
     if (sharedClock.listeners.size > 0) {
@@ -48,8 +51,13 @@ const scheduleClockTick = () => {
 };
 
 const subscribeClock = (listener: () => void) => {
+  const nowMs = wholeSecondNow();
+  if (nowMs !== sharedClock.nowMs) {
+    sharedClock.nowMs = nowMs;
+    // The snapshot changed: the cards already on screen must show it too.
+    sharedClock.listeners.forEach((other) => other());
+  }
   sharedClock.listeners.add(listener);
-  sharedClock.nowMs = Date.now();
 
   if (!sharedClock.timeout) {
     scheduleClockTick();
@@ -65,7 +73,14 @@ const subscribeClock = (listener: () => void) => {
   };
 };
 
-const getClockSnapshot = () => sharedClock.nowMs;
+// With no subscriber the timer is off and `nowMs` can be old, so the first
+// render of the next card reads the current second instead.
+const getClockSnapshot = () => {
+  if (sharedClock.listeners.size === 0) {
+    sharedClock.nowMs = wholeSecondNow();
+  }
+  return sharedClock.nowMs;
+};
 
 /** The current time in ms, ticking once per second. */
 export const useSharedNowMs = () =>

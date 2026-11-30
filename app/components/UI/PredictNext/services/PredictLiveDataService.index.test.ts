@@ -296,6 +296,18 @@ describe('PredictLiveDataService index topic', () => {
       expect(snapshots).toEqual([]);
     });
 
+    it.each(['window_closed', 'unavailable'])(
+      'passes the server reason %s to the watchers',
+      (reason) => {
+        const { watch, callbacks, releases } = setup();
+        watch();
+
+        callbacks().onIndexReleased([eventId], reason);
+
+        expect(releases).toEqual([{ venueId, eventId, reason }]);
+      },
+    );
+
     it('ignores frames for the Event after the release', () => {
       const { watch, callbacks, ticks, failures } = setup();
       watch();
