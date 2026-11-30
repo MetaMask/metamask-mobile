@@ -89,7 +89,7 @@ interface ChartFeatures {
  * (e.g. legend labels) can't close the script tag.
  */
 const serializeForInlineScript = (value: unknown): string =>
-  JSON.stringify(value).replace(/</g, '\\u003c');
+  JSON.stringify(value).replace(/</g, String.raw`\u003c`);
 
 const createConfigScript = (
   libraryUrl: string,

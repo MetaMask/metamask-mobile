@@ -46,14 +46,14 @@ export function resolveStudyPreset(
   if (!def) {
     return {
       studyName: name,
-      inputs: { ...(inputsOverride ?? {}) },
+      inputs: { ...inputsOverride },
       overrides: {},
     };
   }
   return {
     studyName: def.study.name,
-    inputs: { ...(def.study.inputs ?? {}), ...(inputsOverride ?? {}) },
-    overrides: { ...(def.study.overrides ?? {}) },
+    inputs: { ...def.study.inputs, ...inputsOverride },
+    overrides: { ...def.study.overrides },
     pane: def.study.pane,
   };
 }
