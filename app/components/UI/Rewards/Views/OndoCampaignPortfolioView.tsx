@@ -1,5 +1,10 @@
 import React, { useCallback, useMemo } from 'react';
-import { FlatList, RefreshControl, ActivityIndicator } from 'react-native';
+import {
+  View,
+  FlatList,
+  RefreshControl,
+  ActivityIndicator,
+} from 'react-native';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../core/NavigationService/types';
 
@@ -12,7 +17,7 @@ import {
   TextVariant,
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import ErrorBoundary from '../../../Views/ErrorBoundary';
 import OndoActivityRow from '../components/Campaigns/OndoActivityRow';
 import RewardsErrorBanner from '../components/RewardsErrorBanner';
@@ -41,6 +46,7 @@ export const CAMPAIGN_PORTFOLIO_TEST_IDS = {
 } as const;
 
 const OndoCampaignPortfolioView: React.FC = () => {
+  const { bottom: bottomInset } = useSafeAreaInsets();
   const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const tw = useTailwind();
   const navigation = useNavigation<AppNavigationProp>();
@@ -175,8 +181,7 @@ const OndoCampaignPortfolioView: React.FC = () => {
 
   return (
     <ErrorBoundary navigation={navigation} view="OndoCampaignPortfolioView">
-      <SafeAreaView
-        edges={{ bottom: 'additive' }}
+      <View
         style={tw.style('flex-1 bg-default')}
         testID={CAMPAIGN_PORTFOLIO_TEST_IDS.CONTAINER}
       >
@@ -201,6 +206,7 @@ const OndoCampaignPortfolioView: React.FC = () => {
         />
 
         <FlatList<ActivityListItem>
+          contentContainerStyle={{ paddingBottom: bottomInset }}
           data={groupedItems}
           renderItem={renderItem}
           keyExtractor={keyExtractor}
@@ -217,7 +223,7 @@ const OndoCampaignPortfolioView: React.FC = () => {
           }
           showsVerticalScrollIndicator={false}
         />
-      </SafeAreaView>
+      </View>
     </ErrorBoundary>
   );
 };
