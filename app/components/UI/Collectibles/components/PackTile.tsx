@@ -45,6 +45,7 @@ export function PackTile({
       <PackArt
         code={pack.code}
         openedCount={pack.openedCount}
+        imageUrl={pack.imageUrl}
         className="p-3"
         artClassName="h-[276px]"
         badge={badge}

@@ -3,6 +3,7 @@ export interface HomePack {
   code: string;
   name: string;
   subtitle: string;
+  imageUrl?: string;
   // Packs opened over the past 7 days, across all users.
   openedCount: number;
   priceUsd: number;
