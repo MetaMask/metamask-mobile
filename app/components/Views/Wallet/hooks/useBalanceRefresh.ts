@@ -1,12 +1,9 @@
 import { useCallback, useState } from 'react';
 import { useSelector } from 'react-redux';
-import { toEvmCaipChainId } from '@metamask/multichain-network-controller';
 import Engine from '../../../../core/Engine';
 import Logger from '../../../../util/Logger';
 import { useNetworkEnablement } from '../../../hooks/useNetworkEnablement/useNetworkEnablement';
 import { selectUseNftDetection } from '../../../../selectors/preferencesController';
-import { selectSelectedAccountGroupInternalAccounts } from '../../../../selectors/multichainAccounts/accountTreeController';
-import { FUNGIBLE_ASSET_TYPES } from '../../../../core/Assets/accountGroupAssetLoader';
 
 const REFRESH_TIMEOUT_MS = 5000;
 const REFRESH_TIMEOUT_ERROR_MESSAGE = 'Balance refresh timed out';
@@ -15,8 +12,8 @@ const isRefreshTimeoutError = (error: unknown): error is Error =>
   error instanceof Error && error.message === REFRESH_TIMEOUT_ERROR_MESSAGE;
 
 /**
- * Hook to manage balance refresh functionality for the Wallet screen.
- * Handles refreshing account balances and currency exchange rates.
+ * Hook to manage non-fungible refresh for the Wallet screen (NFT detection).
+ * Fungible balances are refreshed by `TokensSection`.
  * @returns Object containing:
  * - refreshBalance: Function to refresh balance without managing loading state
  * - handleRefresh: Function to refresh balance with loading state management
@@ -28,21 +25,13 @@ export const useBalanceRefresh = () => {
 
   const isNftDetectionEnabled = useSelector(selectUseNftDetection);
 
-  const selectedAccountGroupAccounts = useSelector(
-    selectSelectedAccountGroupInternalAccounts,
-  );
-
   const refreshBalance = useCallback(async () => {
-    const { AssetsController, NftDetectionController } = Engine.context;
+    const { NftDetectionController } = Engine.context;
 
     try {
-      const refreshTasks: Promise<unknown>[] = [
-        AssetsController.getAssets([...selectedAccountGroupAccounts], {
-          forceUpdate: true,
-          chainIds: evmChainIds.map(toEvmCaipChainId),
-          assetTypes: FUNGIBLE_ASSET_TYPES,
-        }),
-      ];
+      // Fungible balances are force-refreshed once per pull-to-refresh by
+      // `TokensSection` (via `useRefreshTokens`), so they are not fetched here.
+      const refreshTasks: Promise<unknown>[] = [];
 
       if (isNftDetectionEnabled) {
         refreshTasks.push(
@@ -69,7 +58,7 @@ export const useBalanceRefresh = () => {
 
       Logger.error(error as Error, 'Error refreshing balance');
     }
-  }, [selectedAccountGroupAccounts, evmChainIds, isNftDetectionEnabled]);
+  }, [evmChainIds, isNftDetectionEnabled]);
 
   const handleRefresh = useCallback(async () => {
     setRefreshing(true);
