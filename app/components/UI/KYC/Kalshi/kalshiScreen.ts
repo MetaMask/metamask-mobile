@@ -21,17 +21,14 @@ export type KalshiScreen =
 /**
  * What the phone knows beyond the step.
  *
- * `kalshi_email_link` covers the Kalshi email and its code. The email field
- * shows until the code was sent from this screen, because the address is what
- * opens the session, and again when the user goes back to change it.
+ * `kalshi_email_link` covers the Kalshi email and its code. The code screen
+ * comes first; the email field shows only while the user changes the address.
  * `kalshi_phone_link` covers the phone number and, once it was sent, its code.
  * kyc-api cannot tell those screens apart, so only the phone knows which is
  * showing.
  */
 export interface KalshiScreenContext {
-  /** The email code was sent from this screen and is being entered. */
-  emailSent: boolean;
-  /** On the code step, the user went back to change the address. */
+  /** On the code step, the user chose to use another email. */
   editingEmail: boolean;
   /** The phone code was sent from this screen and is being entered. */
   phoneCodeSent: boolean;
@@ -60,9 +57,7 @@ export function deriveKalshiScreen(
     case 'terms':
       return 'terms';
     case 'kalshi_email_link':
-      return context.emailSent && !context.editingEmail
-        ? 'email_code'
-        : 'email';
+      return context.editingEmail ? 'email' : 'email_code';
     case 'kalshi_phone_link':
       return context.phoneCodeSent ? 'phone_code' : 'phone';
     case 'sumsub':

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Linking } from 'react-native';
+import { Alert, Linking } from 'react-native';
 import { act, fireEvent, waitFor } from '@testing-library/react-native';
 import {
   KycApiError,
@@ -9,9 +9,17 @@ import {
 import Engine from '../../../../core/Engine';
 import { updateBgState } from '../../../../core/redux/slices/engine';
 import { MfaFlowError } from '../../../../util/identity/mfa/engine/errors';
+import { MfaFlowSelectorsIDs } from '../../../Views/Mfa/Mfa.testIds';
 import renderWithProvider from '../../../../util/test/renderWithProvider';
 import { trackKycEvent } from '../utils/trackKycEvent';
 import KalshiOnboarding, { KalshiOnboardingTestIds } from './KalshiOnboarding';
+import { KalshiEmailEntrySelectorsIDs } from './KalshiEmailEntry';
+import { KalshiStepLayoutSelectorsIDs } from './KalshiStepLayout';
+import {
+  clearKalshiEmailCodeSent,
+  getKalshiEmailCodeSentAt,
+  markKalshiEmailCodeSent,
+} from './kalshiEmailCodeSent';
 import {
   KycPartnerTermsSelectorsIDs,
   KycVerifyIdentitySelectorsIDs,
@@ -32,6 +40,24 @@ jest.mock('../../../../util/identity/mfa', () => ({
 jest.mock('../../../../util/Logger', () => ({
   __esModule: true,
   default: { log: jest.fn(), error: jest.fn() },
+}));
+
+/**
+ * How long "Resend code" is held back after a send. A past time by default, so
+ * tests that resend right after a send are not blocked; the cooldown tests set
+ * the real length.
+ */
+const NO_COOLDOWN_MS = -60_000;
+let mockResendCooldownMs = NO_COOLDOWN_MS;
+
+jest.mock('./KalshiEmailCode', () => ({
+  __esModule: true,
+  ...jest.requireActual('./KalshiEmailCode'),
+  // The name has to match the real export.
+  // eslint-disable-next-line @typescript-eslint/naming-convention
+  get KALSHI_RESEND_COOLDOWN_MS() {
+    return mockResendCooldownMs;
+  },
 }));
 
 jest.mock('../utils/toSumSubLocale', () => ({
@@ -171,35 +197,93 @@ async function confirmWithMetaMask() {
   return screen;
 }
 
-/**
- * The Kalshi email step, before the code was sent from this screen.
- *
- * @returns The rendered screen, showing the email field.
- */
-async function reachEmailEntry() {
+const PARTNER_EMAIL = 'ann@example.com';
+const CODE_SCREEN_TITLE = "Enter Kalshi's verification code";
+const ENTRY_SCREEN_TITLE = 'Already have a Kalshi account?';
+const CODE_NOT_SENT_TITLE = "Couldn't send your code";
+
+const typeCode = (screen: ReturnType<typeof render>, code: string) =>
+  fireEvent.changeText(
+    screen.getByTestId(MfaFlowSelectorsIDs.CODE_INPUT),
+    code,
+  );
+
+/** Stores the step, as the controller does after an action. */
+function moveToStep(screen: ReturnType<typeof render>, step: KycStep) {
+  const engine = Engine as unknown as { state?: unknown };
+  engine.state = {
+    VendorOnboardingController: {
+      vendors: { kalshi: { step, status: 'none', mfaCompleted: true } },
+    },
+  };
+  act(() => {
+    screen.store.dispatch(updateBgState({ key: 'VendorOnboardingController' }));
+  });
+}
+
+/** Confirms with MetaMask, then opens the email step, which sends the first code. */
+async function reachEmailCodeAfterConfirm() {
+  // The MFA result carries no email: it comes from MetaMask Auth.
+  mockVerifyOrEnroll.mockResolvedValue({ token: { accessToken: 'aal2' } });
+  flow.getPartnerEmail.mockResolvedValue(PARTNER_EMAIL);
+  const screen = await confirmWithMetaMask();
+  moveToStep(screen, 'kalshi_email_link');
+  await screen.findByText(/We sent it to a•••@example\.com/u);
+  return screen;
+}
+
+/** What `startSession` throws when no session exists and no MFA token is given. */
+const aal2TokenRequired = () =>
+  new Error(
+    'VendorOnboardingController.startSession: aal2Token is required to create a KYC session.',
+  );
+
+/** Opens the email step without MetaMask's token, on the session kyc-api has. */
+async function reachEmailCodeWithoutToken() {
+  flow.getPartnerEmail.mockResolvedValue(PARTNER_EMAIL);
   const screen = render('kalshi_email_link');
-  await screen.findByText('Your email');
+  await screen.findByText(/We sent it to a•••@example\.com/u);
   return screen;
 }
 
 /**
- * Sends the email from the email step, which opens the session and sends the
- * code.
- *
- * @returns The rendered screen, showing the code field.
+ * Opens the email step with no session and no token, so nothing is sent
+ * until the user asks, and MetaMask's prompt is cancelled when they do.
  */
-async function reachEmailCode() {
-  const screen = await reachEmailEntry();
-  typeInto(screen, 'kalshi@b.co');
-  fireEvent.press(primary(screen));
-  await screen.findByText('Check your email');
+async function reachEmailCodeWithoutSending() {
+  flow.startSession.mockRejectedValue(aal2TokenRequired());
+  mockVerifyOrEnroll.mockRejectedValue(new MfaFlowError('flow_cancelled'));
+  flow.getPartnerEmail.mockResolvedValue(PARTNER_EMAIL);
+  const screen = render('kalshi_email_link');
+  await waitFor(() => expect(flow.startSession).toHaveBeenCalled());
+  await screen.findByText(CODE_SCREEN_TITLE);
   return screen;
+}
+
+async function openEmailEntry(screen: ReturnType<typeof render>) {
+  fireEvent.press(
+    screen.getByTestId(MfaFlowSelectorsIDs.PARTNER_SECONDARY_ACTION),
+  );
+  await screen.findByText(ENTRY_SCREEN_TITLE);
+}
+
+function sendToEmail(screen: ReturnType<typeof render>, email: string) {
+  fireEvent.changeText(
+    screen.getByTestId(KalshiEmailEntrySelectorsIDs.INPUT),
+    email,
+  );
+  fireEvent.press(screen.getByTestId(KalshiEmailEntrySelectorsIDs.SEND_BUTTON));
 }
 
 describe('KalshiOnboarding', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockResendCooldownMs = NO_COOLDOWN_MS;
+    // The "code sent" flag lives in memory, so each test starts without it.
+    clearKalshiEmailCodeSent();
     jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+    jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    jest.mocked(Engine.controllerMessenger.call).mockResolvedValue(undefined);
     flow.refreshStep.mockResolvedValue('terms');
     flow.getPartnerEmail.mockResolvedValue(undefined);
     for (const name of [
@@ -509,7 +593,7 @@ describe('KalshiOnboarding', () => {
         vendor: 'kalshi',
       });
       expect(flow.startSession).not.toHaveBeenCalled();
-      expect(screen.queryByText('Your email')).toBeNull();
+      expect(screen.queryByText(CODE_SCREEN_TITLE)).toBeNull();
     });
 
     it('resumes the open session when kyc-api still asks for MFA', async () => {
@@ -524,73 +608,6 @@ describe('KalshiOnboarding', () => {
       );
       expect(mockVerifyOrEnroll).not.toHaveBeenCalled();
       expect(screen.queryByTestId(KalshiOnboardingTestIds.ERROR)).toBeNull();
-    });
-
-    it('opens the session with the MFA token and the typed email', async () => {
-      const screen = await reachEmailEntry();
-      typeInto(screen, '  kalshi@b.co ');
-
-      fireEvent.press(primary(screen));
-
-      await waitFor(() =>
-        expect(flow.startSession).toHaveBeenCalledWith({
-          vendor: 'kalshi',
-          aal2Token: 'aal2',
-          email: 'kalshi@b.co',
-        }),
-      );
-      expect(flow.sendEmailOtp).not.toHaveBeenCalled();
-    });
-
-    it('starts the field with the verified MetaMask email and opens the session with it', async () => {
-      flow.getPartnerEmail.mockResolvedValue('ann+kalshi@example.com');
-      const screen = await reachEmailEntry();
-
-      await waitFor(() =>
-        expect(primary(screen).props.accessibilityState?.disabled).toBeFalsy(),
-      );
-      fireEvent.press(primary(screen));
-
-      await waitFor(() =>
-        expect(flow.startSession).toHaveBeenCalledWith({
-          vendor: 'kalshi',
-          aal2Token: 'aal2',
-          email: 'ann+kalshi@example.com',
-        }),
-      );
-      expect(flow.getPartnerEmail).toHaveBeenCalledWith({ vendor: 'kalshi' });
-    });
-
-    it('leaves the field empty when the verified email cannot be read', async () => {
-      flow.getPartnerEmail.mockRejectedValue(new Error('offline'));
-      const screen = await reachEmailEntry();
-
-      await waitFor(() => expect(flow.getPartnerEmail).toHaveBeenCalled());
-
-      expect(primary(screen).props.accessibilityState?.disabled).toBe(true);
-    });
-
-    it('does not send an empty email', async () => {
-      const screen = await reachEmailEntry();
-
-      expect(primary(screen).props.accessibilityState?.disabled).toBe(true);
-      expect(flow.startSession).not.toHaveBeenCalled();
-    });
-
-    it('asks MetaMask to confirm again when the email step opens a session without a token', async () => {
-      const screen = await reachEmailEntry();
-      typeInto(screen, 'kalshi@b.co');
-
-      fireEvent.press(primary(screen));
-
-      await waitFor(() =>
-        expect(flow.startSession).toHaveBeenCalledWith({
-          vendor: 'kalshi',
-          aal2Token: 'aal2',
-          email: 'kalshi@b.co',
-        }),
-      );
-      expect(mockVerifyOrEnroll).toHaveBeenCalledTimes(1);
     });
 
     it('stops holding the confirm screen once the controller step reaches terms', async () => {
@@ -655,87 +672,373 @@ describe('KalshiOnboarding', () => {
       expect(screen.queryByTestId(KalshiOnboardingTestIds.ERROR)).toBeNull();
       expect(flow.startSession).not.toHaveBeenCalled();
     });
-
-    it('signs again once after Kalshi rejects the A2T', async () => {
-      flow.startSession.mockRejectedValueOnce(
-        new KycApiError(
-          400,
-          'Kalshi refused the token',
-          'kalshi_signed_request_rejected',
-        ),
-      );
-      const screen = await reachEmailEntry();
-      typeInto(screen, 'a@b.co');
-
-      fireEvent.press(primary(screen));
-
-      await waitFor(() => expect(flow.startSession).toHaveBeenCalledTimes(2));
-      expect(Engine.controllerMessenger.call).toHaveBeenCalledWith(
-        'PredictDeviceAuthService:clear',
-      );
-      expect(screen.queryByTestId(KalshiOnboardingTestIds.ERROR)).toBeNull();
-    });
-
-    it('shows what went wrong with the status and code', async () => {
-      flow.startSession.mockRejectedValue(
-        Object.assign(new Error('Kalshi refused'), {
-          status: 409,
-          code: 'onboarding_conflict',
-        }),
-      );
-      const screen = await reachEmailEntry();
-      typeInto(screen, 'a@b.co');
-
-      fireEvent.press(primary(screen));
-
-      expect(
-        await screen.findByText('Kalshi refused · onboarding_conflict · 409'),
-      ).toBeOnTheScreen();
-    });
-
-    it('shows a plain message for something that is not an error', async () => {
-      flow.startSession.mockRejectedValue('nope');
-      const screen = await reachEmailEntry();
-      typeInto(screen, 'a@b.co');
-
-      fireEvent.press(primary(screen));
-
-      expect(
-        await screen.findByText('Something went wrong.'),
-      ).toBeOnTheScreen();
-    });
-
-    it('clears the message when the user tries again', async () => {
-      flow.startSession.mockRejectedValueOnce(new Error('first'));
-      const screen = await reachEmailEntry();
-      typeInto(screen, 'a@b.co');
-      fireEvent.press(primary(screen));
-      await screen.findByText('first');
-
-      fireEvent.press(primary(screen));
-
-      await waitFor(() =>
-        expect(screen.queryByTestId(KalshiOnboardingTestIds.ERROR)).toBeNull(),
-      );
-    });
   });
 
-  describe('identity verification', () => {
-    it('asks for the code the new session sent', async () => {
-      const screen = await reachEmailCode();
+  describe('email code', () => {
+    it('sends the first code to the MetaMask email on its own, once', async () => {
+      const screen = await reachEmailCodeAfterConfirm();
 
-      expect(
-        screen.getByTestId(KalshiOnboardingTestIds.INPUT),
-      ).toBeOnTheScreen();
       expect(flow.startSession).toHaveBeenCalledTimes(1);
+      expect(flow.startSession).toHaveBeenCalledWith({
+        vendor: 'kalshi',
+        aal2Token: 'aal2',
+        email: PARTNER_EMAIL,
+      });
       expect(flow.sendEmailOtp).not.toHaveBeenCalled();
+      expect(screen.getByText(CODE_SCREEN_TITLE)).toBeOnTheScreen();
+      expect(
+        screen.getByTestId(KalshiStepLayoutSelectorsIDs.CONTAINER),
+      ).toBeOnTheScreen();
     });
 
-    it('verifies the email code idOS is waiting for', async () => {
-      const screen = await reachEmailCode();
-      typeInto(screen, ' 123456 ');
+    it('sends the code on the existing session without asking MetaMask again', async () => {
+      const screen = await reachEmailCodeWithoutToken();
+
+      expect(flow.getPartnerEmail).toHaveBeenCalledWith({ vendor: 'kalshi' });
+      expect(mockVerifyOrEnroll).not.toHaveBeenCalled();
+      expect(flow.startSession).toHaveBeenCalledTimes(1);
+      expect(flow.startSession).toHaveBeenCalledWith({
+        vendor: 'kalshi',
+        email: PARTNER_EMAIL,
+      });
+      expect(screen.getByText('Resend code')).toBeOnTheScreen();
+      expect(screen.queryByText('Send code')).toBeNull();
+    });
+
+    it('never opens the MetaMask prompt on landing, and asks from Resend code when no session exists', async () => {
+      flow.startSession
+        .mockRejectedValueOnce(aal2TokenRequired())
+        .mockRejectedValueOnce(aal2TokenRequired());
+      flow.getPartnerEmail.mockResolvedValue(PARTNER_EMAIL);
+      const screen = render('kalshi_email_link');
+      await waitFor(() => expect(flow.startSession).toHaveBeenCalledTimes(1));
+      await screen.findByText(CODE_SCREEN_TITLE);
+
+      expect(mockVerifyOrEnroll).not.toHaveBeenCalled();
+      expect(Alert.alert).not.toHaveBeenCalled();
+
+      fireEvent.press(screen.getByTestId(MfaFlowSelectorsIDs.RESEND_BUTTON));
+
+      await waitFor(() => expect(flow.startSession).toHaveBeenCalledTimes(3));
+      expect(mockVerifyOrEnroll).toHaveBeenCalledTimes(1);
+      expect(flow.startSession).toHaveBeenLastCalledWith({
+        vendor: 'kalshi',
+        aal2Token: 'aal2',
+        email: PARTNER_EMAIL,
+      });
+      expect(screen.queryByText('We sent you a new code.')).toBeNull();
+    });
+
+    it('shows the code screen only once MetaMask has given the email it goes to', async () => {
+      let resolveEmail: (email: string) => void = () => undefined;
+      flow.getPartnerEmail.mockReturnValue(
+        new Promise<string>((resolve) => {
+          resolveEmail = resolve;
+        }),
+      );
+      const screen = render('kalshi_email_link');
+      await waitFor(() => expect(flow.getPartnerEmail).toHaveBeenCalled());
+
+      expect(
+        screen.getByTestId(KalshiOnboardingTestIds.LOADER),
+      ).toBeOnTheScreen();
+      expect(screen.queryByText(/your email/u)).toBeNull();
+      expect(screen.queryByTestId(MfaFlowSelectorsIDs.CODE_INPUT)).toBeNull();
+
+      await act(async () => resolveEmail(PARTNER_EMAIL));
+
+      expect(
+        await screen.findByText(/We sent it to a•••@example\.com/u),
+      ).toBeOnTheScreen();
+      await waitFor(() => expect(flow.startSession).toHaveBeenCalledTimes(1));
+      expect(Alert.alert).not.toHaveBeenCalled();
+    });
+
+    it('never names "your email" in place of the address', async () => {
+      flow.getPartnerEmail.mockResolvedValue(undefined);
+      const screen = render('kalshi_email_link');
+
+      await screen.findByText(
+        "MetaMask couldn't read the email this code goes to. Try again.",
+      );
+      expect(screen.queryByText(/to your email/u)).toBeNull();
+      expect(screen.queryByTestId(MfaFlowSelectorsIDs.CODE_INPUT)).toBeNull();
+      expect(flow.startSession).not.toHaveBeenCalled();
+    });
+
+    it('grants identity-sharing consent for Kalshi before reading the MetaMask email', async () => {
+      const screen = await reachEmailCodeWithoutToken();
+
+      expect(screen.getByText(CODE_SCREEN_TITLE)).toBeOnTheScreen();
+      expect(Engine.controllerMessenger.call).toHaveBeenCalledWith(
+        'AuthenticatedUserStorageService:putIdentitySharingConsent',
+        { audience: 'kalshi', granted: true },
+      );
+      expect(flow.getPartnerEmail).toHaveBeenCalledWith({ vendor: 'kalshi' });
+      expect(
+        jest.mocked(Engine.controllerMessenger.call).mock
+          .invocationCallOrder[0],
+      ).toBeLessThan(flow.getPartnerEmail.mock.invocationCallOrder[0]);
+    });
+
+    describe('the first code', () => {
+      it('is remembered as sent, with the time, once it goes out', async () => {
+        expect(getKalshiEmailCodeSentAt()).toBeUndefined();
+        const before = Date.now();
+
+        await reachEmailCodeWithoutToken();
+
+        expect(getKalshiEmailCodeSentAt()).toBeGreaterThanOrEqual(before);
+      });
+
+      it('is not remembered when it failed to send, so the next visit sends it', async () => {
+        flow.startSession.mockRejectedValue(new Error('Kalshi is down'));
+        flow.getPartnerEmail.mockResolvedValue(PARTNER_EMAIL);
+        render('kalshi_email_link');
+        await waitFor(() => expect(Alert.alert).toHaveBeenCalledTimes(1));
+
+        expect(getKalshiEmailCodeSentAt()).toBeUndefined();
+      });
+
+      it('is not sent again when the screen is opened again, and Resend code still works', async () => {
+        const first = await reachEmailCodeWithoutToken();
+        await waitFor(() => expect(flow.startSession).toHaveBeenCalledTimes(1));
+        first.unmount();
+
+        const screen = render('kalshi_email_link');
+
+        expect(
+          await screen.findByText(/We sent it to a•••@example\.com/u),
+        ).toBeOnTheScreen();
+        expect(flow.startSession).toHaveBeenCalledTimes(1);
+        expect(flow.sendEmailOtp).not.toHaveBeenCalled();
+
+        fireEvent.press(screen.getByTestId(MfaFlowSelectorsIDs.RESEND_BUTTON));
+
+        await waitFor(() =>
+          expect(flow.sendEmailOtp).toHaveBeenCalledWith({
+            vendor: 'kalshi',
+            email: PARTNER_EMAIL,
+          }),
+        );
+        expect(flow.startSession).toHaveBeenCalledTimes(1);
+      });
+
+      it('is not sent when a code was already sent from this app run', async () => {
+        markKalshiEmailCodeSent();
+        flow.getPartnerEmail.mockResolvedValue(PARTNER_EMAIL);
+
+        const screen = render('kalshi_email_link');
+
+        expect(
+          await screen.findByText(/We sent it to a•••@example\.com/u),
+        ).toBeOnTheScreen();
+        expect(flow.startSession).not.toHaveBeenCalled();
+        expect(flow.sendEmailOtp).not.toHaveBeenCalled();
+      });
+
+      it('is sent again once the app was killed, which forgets the flag', async () => {
+        markKalshiEmailCodeSent();
+        // A killed app starts with nothing in memory.
+        clearKalshiEmailCodeSent();
+
+        await reachEmailCodeWithoutToken();
+
+        await waitFor(() => expect(flow.startSession).toHaveBeenCalledTimes(1));
+      });
+
+      it('keeps the flag while the user is on the email steps', async () => {
+        markKalshiEmailCodeSent();
+        flow.getPartnerEmail.mockResolvedValue(PARTNER_EMAIL);
+        const screen = render('kalshi_email_link');
+        await screen.findByText(/We sent it to a•••@example\.com/u);
+        await openEmailEntry(screen);
+
+        expect(getKalshiEmailCodeSentAt()).toBeDefined();
+      });
+
+      it('forgets the flag once the flow is past the email step', async () => {
+        markKalshiEmailCodeSent();
+
+        render('kalshi_phone_link');
+
+        await waitFor(() => expect(getKalshiEmailCodeSentAt()).toBeUndefined());
+      });
+
+      it('forgets the flag when the flow starts again', async () => {
+        markKalshiEmailCodeSent();
+
+        render('mfa');
+
+        await waitFor(() => expect(getKalshiEmailCodeSentAt()).toBeUndefined());
+      });
+    });
+
+    describe('resend cooldown', () => {
+      const RESEND_IN = /Resend code in \d+s/u;
+
+      it('starts after the first code the screen sends on its own', async () => {
+        mockResendCooldownMs = 30_000;
+
+        const screen = await reachEmailCodeWithoutToken();
+
+        expect(await screen.findByText(RESEND_IN)).toBeOnTheScreen();
+        expect(
+          screen.getByTestId(MfaFlowSelectorsIDs.RESEND_BUTTON),
+        ).toBeDisabled();
+        fireEvent.press(screen.getByTestId(MfaFlowSelectorsIDs.RESEND_BUTTON));
+        expect(flow.sendEmailOtp).not.toHaveBeenCalled();
+      });
+
+      it('starts again after a resend, so it cannot be tapped over and over', async () => {
+        const screen = await reachEmailCodeWithoutToken();
+        expect(screen.getByText('Resend code')).toBeOnTheScreen();
+        mockResendCooldownMs = 30_000;
+
+        fireEvent.press(screen.getByTestId(MfaFlowSelectorsIDs.RESEND_BUTTON));
+        await waitFor(() => expect(flow.sendEmailOtp).toHaveBeenCalledTimes(1));
+        expect(await screen.findByText(RESEND_IN)).toBeOnTheScreen();
+        expect(
+          screen.getByTestId(MfaFlowSelectorsIDs.RESEND_BUTTON),
+        ).toBeDisabled();
+
+        fireEvent.press(screen.getByTestId(MfaFlowSelectorsIDs.RESEND_BUTTON));
+
+        expect(flow.sendEmailOtp).toHaveBeenCalledTimes(1);
+      });
+
+      it('starts after a code sent to another email, and keeps going when the screen changes address', async () => {
+        const screen = await reachEmailCodeAfterConfirm();
+        mockResendCooldownMs = 30_000;
+        await openEmailEntry(screen);
+
+        sendToEmail(screen, 'other@b.co');
+
+        expect(
+          await screen.findByText(/We sent it to o•••@b\.co/u),
+        ).toBeOnTheScreen();
+        expect(screen.getByText(RESEND_IN)).toBeOnTheScreen();
+      });
+
+      it('keeps running when the screen is opened again', async () => {
+        mockResendCooldownMs = 30_000;
+        markKalshiEmailCodeSent(Date.now() - 10_000);
+        flow.getPartnerEmail.mockResolvedValue(PARTNER_EMAIL);
+
+        const screen = render('kalshi_email_link');
+        await screen.findByText(/We sent it to a•••@example\.com/u);
+
+        expect(
+          screen.getByText(/Resend code in (19|20|21)s/u),
+        ).toBeOnTheScreen();
+        expect(
+          screen.getByTestId(MfaFlowSelectorsIDs.RESEND_BUTTON),
+        ).toBeDisabled();
+        expect(flow.startSession).not.toHaveBeenCalled();
+      });
+
+      it('is over when the screen is opened again after the delay', async () => {
+        mockResendCooldownMs = 30_000;
+        markKalshiEmailCodeSent(Date.now() - 31_000);
+        flow.getPartnerEmail.mockResolvedValue(PARTNER_EMAIL);
+
+        const screen = render('kalshi_email_link');
+        await screen.findByText(/We sent it to a•••@example\.com/u);
+
+        expect(screen.getByText('Resend code')).toBeOnTheScreen();
+        expect(
+          screen.getByTestId(MfaFlowSelectorsIDs.RESEND_BUTTON),
+        ).toBeEnabled();
+        expect(flow.startSession).not.toHaveBeenCalled();
+      });
+
+      it('is not running after the app was killed', async () => {
+        mockResendCooldownMs = 30_000;
+        markKalshiEmailCodeSent();
+        // A killed app starts with nothing in memory.
+        clearKalshiEmailCodeSent();
+
+        const screen = await reachEmailCodeWithoutToken();
+
+        expect(
+          await screen.findByText(/Resend code in \d+s/u),
+        ).toBeOnTheScreen();
+        await waitFor(() => expect(flow.startSession).toHaveBeenCalledTimes(1));
+      });
+
+      it('does not start when the code failed to send, so the user can try again', async () => {
+        mockResendCooldownMs = 30_000;
+        flow.startSession.mockRejectedValue(new Error('Kalshi is down'));
+        flow.getPartnerEmail.mockResolvedValue(PARTNER_EMAIL);
+
+        const screen = render('kalshi_email_link');
+        await waitFor(() => expect(Alert.alert).toHaveBeenCalledTimes(1));
+
+        expect(screen.getByText('Resend code')).toBeOnTheScreen();
+        expect(
+          screen.getByTestId(MfaFlowSelectorsIDs.RESEND_BUTTON),
+        ).toBeEnabled();
+      });
+    });
+
+    it('does not read the email when the consent cannot be granted', async () => {
+      jest
+        .mocked(Engine.controllerMessenger.call)
+        .mockRejectedValue(new Error('offline'));
+      const screen = render('kalshi_email_link');
+
+      expect(
+        await screen.findByText(/couldn't read the email/u),
+      ).toBeOnTheScreen();
+      expect(flow.getPartnerEmail).not.toHaveBeenCalled();
+      expect(flow.startSession).not.toHaveBeenCalled();
+    });
+
+    it('reads the MetaMask email again from Check again', async () => {
+      flow.getPartnerEmail
+        .mockResolvedValueOnce(undefined)
+        .mockResolvedValueOnce(PARTNER_EMAIL);
+      const screen = render('kalshi_email_link');
+      await screen.findByText(/couldn't read the email/u);
 
       fireEvent.press(primary(screen));
+
+      expect(
+        await screen.findByText(/We sent it to a•••@example\.com/u),
+      ).toBeOnTheScreen();
+      expect(flow.getPartnerEmail).toHaveBeenCalledTimes(2);
+    });
+
+    it('treats a failed read of the MetaMask email like a missing one', async () => {
+      flow.getPartnerEmail.mockRejectedValue(new Error('offline'));
+      const screen = render('kalshi_email_link');
+
+      expect(
+        await screen.findByText(/couldn't read the email/u),
+      ).toBeOnTheScreen();
+      expect(flow.startSession).not.toHaveBeenCalled();
+    });
+
+    it('stays quiet when the user cancels the MetaMask prompt for the first send', async () => {
+      const withToken = expect.objectContaining({
+        aal2Token: expect.anything(),
+      });
+      const screen = await reachEmailCodeWithoutSending();
+
+      expect(mockVerifyOrEnroll).not.toHaveBeenCalled();
+      expect(Alert.alert).not.toHaveBeenCalled();
+
+      fireEvent.press(screen.getByTestId(MfaFlowSelectorsIDs.RESEND_BUTTON));
+
+      await waitFor(() => expect(mockVerifyOrEnroll).toHaveBeenCalledTimes(1));
+      expect(flow.startSession).not.toHaveBeenCalledWith(withToken);
+      expect(Alert.alert).not.toHaveBeenCalled();
+    });
+
+    it('verifies the code the user enters', async () => {
+      const screen = await reachEmailCodeAfterConfirm();
+
+      typeCode(screen, '123456');
 
       await waitFor(() =>
         expect(flow.verifyEmailOtp).toHaveBeenCalledWith({
@@ -745,36 +1048,186 @@ describe('KalshiOnboarding', () => {
       );
     });
 
-    it('signs a corrected email into a new link on the same session', async () => {
-      const screen = await reachEmailCode();
+    it('sends a new code on the same session', async () => {
+      const screen = await reachEmailCodeAfterConfirm();
 
-      fireEvent.press(screen.getByTestId(KalshiOnboardingTestIds.SECONDARY));
-      await screen.findByText('Your email');
-      typeInto(screen, '  other@b.co ');
-      fireEvent.press(primary(screen));
-
-      expect(await screen.findByText('Check your email')).toBeOnTheScreen();
-      expect(flow.sendEmailOtp).toHaveBeenCalledWith({
-        vendor: 'kalshi',
-        email: 'other@b.co',
-      });
-      expect(flow.startSession).toHaveBeenCalledTimes(1);
-    });
-
-    it('sends a new code to the address that was last sent', async () => {
-      const screen = await reachEmailCode();
-
-      fireEvent.press(screen.getByTestId(KalshiOnboardingTestIds.RESEND));
+      fireEvent.press(screen.getByTestId(MfaFlowSelectorsIDs.RESEND_BUTTON));
 
       await waitFor(() =>
         expect(flow.sendEmailOtp).toHaveBeenCalledWith({
           vendor: 'kalshi',
-          email: 'kalshi@b.co',
+          email: PARTNER_EMAIL,
         }),
       );
       expect(flow.startSession).toHaveBeenCalledTimes(1);
+      expect(
+        await screen.findByText('We sent you a new code.'),
+      ).toBeOnTheScreen();
     });
 
+    it('signs again once after Kalshi rejects the A2T', async () => {
+      flow.startSession.mockRejectedValueOnce(
+        new KycApiError(
+          400,
+          'Kalshi refused the token',
+          'kalshi_signed_request_rejected',
+        ),
+      );
+
+      await reachEmailCodeAfterConfirm();
+
+      expect(flow.startSession).toHaveBeenCalledTimes(2);
+      expect(Engine.controllerMessenger.call).toHaveBeenCalledWith(
+        'PredictDeviceAuthService:clear',
+      );
+      expect(Alert.alert).not.toHaveBeenCalled();
+    });
+
+    it('leaves the flow with the back button', async () => {
+      const screen = await reachEmailCodeAfterConfirm();
+
+      fireEvent.press(
+        screen.getByTestId(KalshiStepLayoutSelectorsIDs.BACK_BUTTON),
+      );
+
+      expect(mockGoBack).toHaveBeenCalled();
+    });
+
+    describe('when Kalshi cannot send the code', () => {
+      const pressTryAgain = () => {
+        const buttons = jest.mocked(Alert.alert).mock.calls[0][2];
+        act(() =>
+          buttons?.find(({ text }) => text === 'Try again')?.onPress?.(),
+        );
+      };
+
+      it('says so with a native dialog and does not send again by itself', async () => {
+        flow.startSession.mockRejectedValue(new Error('Kalshi is down'));
+        flow.getPartnerEmail.mockResolvedValue(PARTNER_EMAIL);
+        mockVerifyOrEnroll.mockResolvedValue({
+          token: { accessToken: 'aal2' },
+        });
+        const screen = await confirmWithMetaMask();
+        moveToStep(screen, 'kalshi_email_link');
+
+        await waitFor(() => expect(Alert.alert).toHaveBeenCalledTimes(1));
+        expect(Alert.alert).toHaveBeenCalledWith(
+          CODE_NOT_SENT_TITLE,
+          "Kalshi couldn't send a code to your email right now. Try again in a few minutes.",
+          expect.any(Array),
+        );
+        expect(flow.startSession).toHaveBeenCalledTimes(1);
+        expect(screen.getByText(CODE_SCREEN_TITLE)).toBeOnTheScreen();
+      });
+
+      it('sends again from Try again', async () => {
+        flow.startSession.mockRejectedValueOnce(new Error('Kalshi is down'));
+        flow.getPartnerEmail.mockResolvedValue(PARTNER_EMAIL);
+        mockVerifyOrEnroll.mockResolvedValue({
+          token: { accessToken: 'aal2' },
+        });
+        const screen = await confirmWithMetaMask();
+        moveToStep(screen, 'kalshi_email_link');
+        await waitFor(() => expect(Alert.alert).toHaveBeenCalledTimes(1));
+
+        pressTryAgain();
+
+        expect(
+          await screen.findByText(/We sent it to a•••@example\.com/u),
+        ).toBeOnTheScreen();
+        expect(flow.startSession).toHaveBeenCalledTimes(2);
+      });
+
+      it('words a relay refusal in the dialog', async () => {
+        flow.startSession.mockRejectedValue(
+          new KycApiError(503, 'down', 'idos_relay_unavailable'),
+        );
+        flow.getPartnerEmail.mockResolvedValue(PARTNER_EMAIL);
+        render('kalshi_email_link');
+
+        await waitFor(() =>
+          expect(Alert.alert).toHaveBeenCalledWith(
+            CODE_NOT_SENT_TITLE,
+            'The verification service is unavailable. Try again in a moment.',
+            expect.any(Array),
+          ),
+        );
+      });
+    });
+
+    describe('another email', () => {
+      it('opens the email screen and goes back to the code screen without sending', async () => {
+        const screen = await reachEmailCodeAfterConfirm();
+
+        await openEmailEntry(screen);
+        fireEvent.press(
+          screen.getByTestId(KalshiStepLayoutSelectorsIDs.BACK_BUTTON),
+        );
+
+        expect(await screen.findByText(CODE_SCREEN_TITLE)).toBeOnTheScreen();
+        expect(flow.sendEmailOtp).not.toHaveBeenCalled();
+        expect(flow.startSession).toHaveBeenCalledTimes(1);
+      });
+
+      it('sends a code to the other email on the same session', async () => {
+        const screen = await reachEmailCodeAfterConfirm();
+        await openEmailEntry(screen);
+
+        sendToEmail(screen, '  other@b.co ');
+
+        expect(
+          await screen.findByText(/We sent it to o•••@b\.co/u),
+        ).toBeOnTheScreen();
+        expect(flow.sendEmailOtp).toHaveBeenCalledWith({
+          vendor: 'kalshi',
+          email: 'other@b.co',
+        });
+        expect(flow.startSession).toHaveBeenCalledTimes(1);
+      });
+
+      it('shows what Kalshi said under the field when it refuses the email', async () => {
+        flow.sendEmailOtp.mockRejectedValue(
+          new KycApiError(
+            400,
+            'Mismatch',
+            'kalshi_signed_request_email_mismatch',
+          ),
+        );
+        const screen = await reachEmailCodeAfterConfirm();
+        await openEmailEntry(screen);
+
+        sendToEmail(screen, 'other@b.co');
+
+        expect(
+          await screen.findByText(
+            'Kalshi has to be linked to the email you confirmed with MetaMask. Enter that address and try again.',
+          ),
+        ).toBeOnTheScreen();
+        expect(screen.getByText(ENTRY_SCREEN_TITLE)).toBeOnTheScreen();
+        expect(Alert.alert).not.toHaveBeenCalled();
+      });
+
+      it('stays on the email screen when the user cancels the MetaMask prompt', async () => {
+        mockVerifyOrEnroll.mockRejectedValue(
+          new MfaFlowError('flow_cancelled'),
+        );
+        const screen = await reachEmailCodeWithoutSending();
+        await openEmailEntry(screen);
+
+        sendToEmail(screen, 'other@b.co');
+
+        await waitFor(() =>
+          expect(mockVerifyOrEnroll).toHaveBeenCalledTimes(1),
+        );
+        expect(screen.getByText(ENTRY_SCREEN_TITLE)).toBeOnTheScreen();
+        expect(
+          screen.queryByTestId(KalshiEmailEntrySelectorsIDs.ERROR),
+        ).toBeNull();
+      });
+    });
+  });
+
+  describe('identity verification', () => {
     it('asks for the phone, then its code', async () => {
       const screen = render('kalshi_phone_link');
       expect(await screen.findByText('Your phone')).toBeOnTheScreen();
@@ -974,16 +1427,17 @@ describe('KalshiOnboarding', () => {
       flow.verifyEmailOtp.mockRejectedValue(
         new KycApiError(400, 'Bad code', 'invalid_or_expired_code'),
       );
-      const screen = await reachEmailCode();
-      typeInto(screen, '000000');
+      const screen = await reachEmailCodeAfterConfirm();
 
-      fireEvent.press(primary(screen));
+      typeCode(screen, '000000');
 
-      const error = await screen.findByTestId(KalshiOnboardingTestIds.ERROR);
-      expect(error.props.children).toMatchInlineSnapshot(
-        `"That code is wrong or has expired. Check it and try again, or send a new code."`,
-      );
-      expect(screen.getByText('Check your email')).toBeOnTheScreen();
+      expect(
+        await screen.findByText(
+          'That code is wrong or has expired. Check it and try again, or send a new code.',
+        ),
+      ).toBeOnTheScreen();
+      expect(screen.getByText(CODE_SCREEN_TITLE)).toBeOnTheScreen();
+      expect(Alert.alert).not.toHaveBeenCalled();
       expect(Engine.controllerMessenger.call).not.toHaveBeenCalledWith(
         'PredictDeviceAuthService:clear',
       );
@@ -993,17 +1447,16 @@ describe('KalshiOnboarding', () => {
       flow.verifyEmailOtp.mockRejectedValue(
         new KycApiError(400, 'Rejected', 'kalshi_signed_request_rejected'),
       );
-      const screen = await reachEmailCode();
-      typeInto(screen, '123456');
+      const screen = await reachEmailCodeAfterConfirm();
 
-      fireEvent.press(primary(screen));
+      typeCode(screen, '123456');
 
-      const error = await screen.findByTestId(KalshiOnboardingTestIds.ERROR);
-      expect(error.props.children).toMatchInlineSnapshot(
-        `"Kalshi couldn’t confirm this request. Try again."`,
-      );
+      expect(
+        await screen.findByText(
+          'Kalshi couldn’t confirm this request. Try again.',
+        ),
+      ).toBeOnTheScreen();
       expect(flow.verifyEmailOtp).toHaveBeenCalledTimes(2);
-      expect(primary(screen).props.accessibilityState?.disabled).toBe(false);
     });
 
     it('asks kyc-api where the user is when the session is past the email code', async () => {
@@ -1014,31 +1467,41 @@ describe('KalshiOnboarding', () => {
           'session_not_in_email_verification',
         ),
       );
-      const screen = await reachEmailCode();
-      await waitFor(() => expect(flow.refreshStep).toHaveBeenCalledTimes(1));
-      typeInto(screen, '123456');
+      const screen = await reachEmailCodeAfterConfirm();
+      const reads = flow.refreshStep.mock.calls.length;
 
-      fireEvent.press(primary(screen));
+      typeCode(screen, '123456');
 
-      await waitFor(() => expect(flow.refreshStep).toHaveBeenCalledTimes(2));
-      expect(
-        screen.queryByTestId(KalshiOnboardingTestIds.ERROR),
-      ).not.toBeOnTheScreen();
+      await waitFor(() =>
+        expect(flow.refreshStep).toHaveBeenCalledTimes(reads + 1),
+      );
+      expect(screen.queryByTestId(MfaFlowSelectorsIDs.ERROR)).toBeNull();
     });
 
     it('words a request kyc-api refused as a failed send', async () => {
       flow.verifyEmailOtp.mockRejectedValue(
         new KycApiError(400, 'x', 'kalshi_signed_request_body_invalid'),
       );
-      const screen = await reachEmailCode();
-      typeInto(screen, '123456');
+      const screen = await reachEmailCodeAfterConfirm();
 
-      fireEvent.press(primary(screen));
+      typeCode(screen, '123456');
 
-      const error = await screen.findByTestId(KalshiOnboardingTestIds.ERROR);
-      expect(error.props.children).toMatchInlineSnapshot(
-        `"MetaMask couldn’t send this request to Kalshi. Try again. (kalshi_signed_request_body_invalid)"`,
-      );
+      expect(
+        await screen.findByText(
+          'MetaMask couldn’t send this request to Kalshi. Try again. (kalshi_signed_request_body_invalid)',
+        ),
+      ).toBeOnTheScreen();
+    });
+
+    it('shows a plain message for a failure that is not an error', async () => {
+      flow.verifyEmailOtp.mockRejectedValue('nope');
+      const screen = await reachEmailCodeAfterConfirm();
+
+      typeCode(screen, '123456');
+
+      expect(
+        await screen.findByText('Something went wrong.'),
+      ).toBeOnTheScreen();
     });
 
     it('shows the phone screen error when the user already has a Kalshi account', async () => {

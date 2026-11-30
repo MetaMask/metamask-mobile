@@ -2,7 +2,6 @@ import { KYC_STEPS } from '@metamask/kyc-controller';
 import { deriveKalshiScreen } from './kalshiScreen';
 
 const context = {
-  emailSent: false,
   editingEmail: false,
   phoneCodeSent: false,
 };
@@ -16,7 +15,7 @@ describe('deriveKalshiScreen', () => {
   it.each([
     ['terms', 'terms'],
     ['mfa', 'confirm'],
-    ['kalshi_email_link', 'email'],
+    ['kalshi_email_link', 'email_code'],
     ['kalshi_phone_link', 'phone'],
     ['sumsub', 'sumsub'],
     ['error', 'error'],
@@ -37,29 +36,28 @@ describe('deriveKalshiScreen', () => {
   });
 
   describe('kalshi_email_link', () => {
-    it('asks for the email until a session exists', () => {
+    it('asks for the code first, which goes to the MetaMask email', () => {
       expect(deriveKalshiScreen('kalshi_email_link', 'none', context)).toBe(
-        'email',
+        'email_code',
       );
     });
 
-    it('asks for the code once the session sent it', () => {
+    it('shows the email field while the user uses another email', () => {
       expect(
         deriveKalshiScreen('kalshi_email_link', 'none', {
           ...context,
-          emailSent: true,
-        }),
-      ).toBe('email_code');
-    });
-
-    it('goes back to the email field to change the address', () => {
-      expect(
-        deriveKalshiScreen('kalshi_email_link', 'none', {
-          ...context,
-          emailSent: true,
           editingEmail: true,
         }),
       ).toBe('email');
+    });
+
+    it('forgets the email field once the step moves on', () => {
+      expect(
+        deriveKalshiScreen('kalshi_phone_link', 'none', {
+          ...context,
+          editingEmail: true,
+        }),
+      ).toBe('phone');
     });
   });
 
