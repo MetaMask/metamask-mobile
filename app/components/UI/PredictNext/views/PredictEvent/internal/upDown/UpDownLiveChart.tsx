@@ -100,7 +100,13 @@ export const UpDownLiveChart = React.memo(
 
     if (state === 'loading') {
       return (
-        <Box testID={UpDownEventBodyTestIds.CHART_SKELETON}>
+        <Box
+          accessible
+          accessibilityLabel={strings(
+            'predict_next.up_down.chart_loading_accessibility_label',
+          )}
+          testID={UpDownEventBodyTestIds.CHART_SKELETON}
+        >
           <Skeleton height={height} width="100%" />
         </Box>
       );

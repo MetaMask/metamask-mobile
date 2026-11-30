@@ -97,7 +97,8 @@ export const UpDownActions = ({
         if (!outcome) {
           return null;
         }
-        const price = formatAskPrice(outcome.askPrice) ?? NO_PRICE;
+        const formattedPrice = formatAskPrice(outcome.askPrice);
+        const price = formattedPrice ?? NO_PRICE;
         const isEnabled = isOutcomeTradeable(market, outcome);
         return (
           <ButtonBase
@@ -108,7 +109,13 @@ export const UpDownActions = ({
             accessibilityState={{ disabled: !isEnabled }}
             accessibilityLabel={strings(
               'predict_next.event.standard_outcome_accessibility_label',
-              { title: eventTitle, outcome: outcome.label, price },
+              {
+                title: eventTitle,
+                outcome: outcome.label,
+                price:
+                  formattedPrice ??
+                  strings('predict.market_groups.price_unavailable'),
+              },
             )}
             onPress={
               isEnabled
