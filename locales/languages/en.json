@@ -6392,17 +6392,17 @@
       "scan_qr_code_desc": "Scan this with the MetaMask app on the device you want to add.",
       "enter_verification_code": "Enter verification code",
       "enter_verification_code_desc": "For security, enter the code shown in the MetaMask app on your device.",
-      "add_device_to_wallet": "Add this device to wallet",
+      "add_device_to_wallet": "Import from MetaMask extension",
       "points": {
-        "one_title": "Open MetaMask",
-        "one_description": "On your other device.",
-        "two_title": "Add device",
-        "two_description_prefix": "Go to",
-        "two_description_path": "Settings > Add device",
+        "one_title": "Open MetaMask extension",
+        "one_description": "On your computer, open your unlocked wallet.",
+        "two_title": "Open extension on your computer",
+        "two_description_prefix": "In the MetaMask extension, go to",
+        "two_description_path": "Settings > Add to mobile.",
         "three_title": "Scan the QR code",
         "three_description": "Point this device's camera at the code.",
-        "four_title": "Enter the security code",
-        "four_description": "Type it on your other device to confirm"
+        "four_title": "Enter the verification code",
+        "four_description": "Type it in your extension to confirm."
       },
       "scan_qr_code_button": "Scan QR code",
       "scanner": {
@@ -6432,7 +6432,9 @@
       "already_synced_button": "Close",
       "import_failed_title": "Couldn't add account",
       "import_failed_description": "Something went wrong while adding the account from your extension. Try again.",
-      "import_failed_button": "Close"
+      "import_failed_button": "Close",
+      "verification_code_expires_in": "Expires in {{time}}",
+      "verification_code_expired": "Code expired. Start again with a new QR code."
     }
   },
   "aes_crypto_test_form": {
