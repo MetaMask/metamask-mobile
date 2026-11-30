@@ -48,13 +48,12 @@ export const ACCOUNT_SELECTOR_TEST_IDS = {
 
 export interface AccountSelectorProps {
   selectedAddress?: string;
-  onAccountSelected: (address: string) => void;
+  onAccountSelected: (account: InternalAccount) => void;
   /** Label shown on the left side of the row. Defaults to the "To" i18n string. */
   label?: string;
   /** Title in the account selection bottom sheet (header). */
   selectorTitle?: string;
   style?: StyleProp<ViewStyle>;
-  isAccountAllowed?: (account: InternalAccount) => boolean;
 }
 
 const AccountSelector: React.FC<AccountSelectorProps> = ({
@@ -63,7 +62,6 @@ const AccountSelector: React.FC<AccountSelectorProps> = ({
   label = strings('confirm.label.to'),
   selectorTitle = strings('bridge.select_recipient'),
   style,
-  isAccountAllowed,
 }) => {
   const isGlassHeader = useIsGlassHeader();
   const [isModalVisible, setIsModalVisible] = useState(false);
@@ -76,14 +74,9 @@ const AccountSelector: React.FC<AccountSelectorProps> = ({
   const accountAvatarType = useSelector(selectAvatarAccountType);
 
   const getIsAccountSupported = useCallback(
-    (accountId: AccountId) => {
-      const account = internalAccountsById[accountId];
-      return Boolean(
-        account?.scopes.includes(EthScope.Eoa) &&
-          (isAccountAllowed?.(account) ?? true),
-      );
-    },
-    [internalAccountsById, isAccountAllowed],
+    (accountId: AccountId) =>
+      Boolean(internalAccountsById[accountId]?.scopes.includes(EthScope.Eoa)),
+    [internalAccountsById],
   );
 
   const openModal = useCallback(() => setIsModalVisible(true), []);
@@ -107,7 +100,7 @@ const AccountSelector: React.FC<AccountSelectorProps> = ({
       );
       if (internalAccountId) {
         const internalAccount = internalAccountsById[internalAccountId];
-        onAccountSelected(internalAccount.address);
+        onAccountSelected(internalAccount);
         closeAccountSheet();
       }
     },
@@ -198,7 +191,7 @@ const AccountSelector: React.FC<AccountSelectorProps> = ({
                 variant={TextVariant.BodyMd}
                 numberOfLines={1}
                 ellipsizeMode="middle"
-                twClassName="shrink"
+                className="shrink"
               >
                 {accountName}
               </Text>

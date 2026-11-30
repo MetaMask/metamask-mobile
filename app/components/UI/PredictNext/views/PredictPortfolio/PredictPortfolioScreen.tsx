@@ -18,19 +18,17 @@ import { usePositions } from '../../hooks/usePositions';
 import { usePredictNextMeasurement } from '../../hooks/usePredictNextMeasurement';
 import { PredictNextRoutes } from '../../navigation/routes';
 import { PORTFOLIO_PAGE_LIMIT } from '../../queries/portfolioQueries';
-import { usePredictOrderFlow } from '../PredictOrderFlow';
-import { usePredictWithdrawAvailable } from '../../funding';
-import type { PredictEntityId, PredictPosition } from '../../types';
+import type { PredictEntityId } from '../../types';
 import type {
   PredictNextStackParamList,
   PredictPortfolioTab,
 } from '../../navigation/types';
 import { PortfolioActivityPanel } from './internal/PortfolioActivityPanel';
+import { DepositStatusLine } from '../../components/DepositStatusLine';
 import { PortfolioPositionsPanel } from './internal/PortfolioPositionsPanel';
 import { PortfolioSummaryCard } from './internal/PortfolioSummaryCard';
 import { PortfolioRecoveryPanel } from './internal/PortfolioRecoveryPanel';
 import { PortfolioTabs } from './internal/PortfolioTabs';
-import { getEntryTitle, getOutcomeName } from '../../utils/entryCopy';
 import { PredictPortfolioScreenTestIds } from './PredictPortfolioScreen.testIds';
 import HeaderStandardGlass from '../../../../../component-library/components-temp/HeaderStandardGlass';
 import { selectPredictBrandRefreshEnabled } from '../../../../../selectors/featureFlagController/predictBrandRefresh';
@@ -58,8 +56,6 @@ export const PredictPortfolioScreen = () => {
   const activityQuery = useActivity(venueId, PAGE_PARAMS, {
     enabled: activityActive,
   });
-  const { openOrderFlow } = usePredictOrderFlow();
-  const withdrawResolution = usePredictWithdrawAvailable();
   const activeListQuery = positionsActive ? positionsQuery : activityQuery;
 
   useEffect(() => {
@@ -95,30 +91,6 @@ export const PredictPortfolioScreen = () => {
     [navigation, venueId],
   );
 
-  const openWithdraw = useCallback(
-    () => navigation.navigate(PredictNextRoutes.WITHDRAW, { venueId }),
-    [navigation, venueId],
-  );
-
-  /** Opens the shared Order flow as a Cash Out: a sell bounded by the
-   * Position's whole-contract size, labeled from its catalog context. */
-  const cashOut = useCallback(
-    (position: PredictPosition) => {
-      openOrderFlow({
-        action: 'sell',
-        eventId: position.context?.eventId,
-        venueId,
-        marketId: position.marketId,
-        side: position.side,
-        outcomeLabel: getOutcomeName(position.side, position.context),
-        eventTitle: getEntryTitle(position.context),
-        eventImageUrl: position.context?.imageUrl,
-        maxContracts: Math.floor(Number(position.shares)),
-      });
-    },
-    [openOrderFlow, venueId],
-  );
-
   return (
     <SafeAreaView
       edges={['left', 'right', 'bottom']}
@@ -141,8 +113,11 @@ export const PredictPortfolioScreen = () => {
           isLoading={summaryQuery.isPending}
           isPrivacyMode={Boolean(privacyMode)}
           onRetry={() => summaryQuery.refetch()}
-          onWithdrawPress={
-            withdrawResolution.status === 'ready' ? openWithdraw : undefined
+          depositStatus={
+            <DepositStatusLine
+              venueId={venueId}
+              testID={PredictPortfolioScreenTestIds.DEPOSIT_STATUS}
+            />
           }
         />
         <PortfolioRecoveryPanel venueId={venueId} />
@@ -162,7 +137,6 @@ export const PredictPortfolioScreen = () => {
               isPrivacyMode={Boolean(privacyMode)}
               onOpenEvent={openEvent}
               onBrowseMarkets={browseMarkets}
-              onCashOut={cashOut}
             />
           </Box>
           <Box

@@ -7,7 +7,7 @@ import {
 } from '@testing-library/react-native';
 import { useIsFocused } from '@react-navigation/native';
 import type { Position } from '@metamask/social-controllers';
-import type { FlashListProps } from '@shopify/flash-list';
+import type { FlashListProps, ViewToken } from '@shopify/flash-list';
 import React from 'react';
 import { FlatList, RefreshControl, StyleSheet, Text } from 'react-native';
 import { FloatingTabBarInsetContext } from '../../../../component-library/components/Navigation/TabBarFloating/FloatingTabBarInsetContext';
@@ -35,6 +35,7 @@ import SocialFeedVirtualized, {
   REFRESH_MIN_DURATION_MS,
   getSocialFeedListItemType,
   shouldSlideFeedCell,
+  viewablePostIds,
 } from './SocialFeedVirtualized';
 import type { SocialFeedListItem } from '../utils/buildSocialFeedListItems';
 
@@ -158,8 +159,6 @@ jest.mock('./FeedItemEntryAnimation', () => ({
   createFeedItemEntryScheduler: () => () => 0,
   FEED_ITEM_ENTRY_DURATION_MS: 500,
   FEED_ROW_SLIDE_MS_LOW: 250,
-  FEED_ROW_LAYOUT_TRANSITION: 'row-layout-transition',
-  FEED_ROW_LAYOUT_TRANSITION_LOW: 'row-layout-transition-low',
 }));
 
 jest.mock('react-native-reanimated', () => {
@@ -409,6 +408,48 @@ describe('SocialFeedVirtualized', () => {
       holdNewPosts: false,
       filterPost,
     });
+  });
+
+  it('keeps every page across live, profile, and following feeds', () => {
+    renderFeed();
+    expect(lastFeedOptions()?.maxPages).toBeUndefined();
+
+    renderFeed({ profileId: 'profile-1' });
+    expect(lastFeedOptions()?.maxPages).toBeUndefined();
+
+    renderFeed({ scope: 'following_v1' });
+    expect(lastFeedOptions()?.maxPages).toBeUndefined();
+  });
+
+  it('keeps maintainVisibleContentPosition disabled across scroll transitions', async () => {
+    mockUseSocialFeed.mockReturnValue(feedState({ posts: [post('one')] }));
+    renderFeed();
+    const nearTopWorklet = (
+      mockUseAnimatedScrollHandler.mock.calls[0][0] as {
+        onScroll: NearTopWorklet;
+      }
+    ).onScroll;
+
+    act(() => {
+      nearTopWorklet({ contentOffset: { y: 120 } }, {});
+    });
+
+    await waitFor(() => expect(lastFeedOptions()?.nearTop).toBe(false));
+    expect(getList().props.maintainVisibleContentPosition).toEqual({
+      disabled: true,
+    });
+    expect(getList().props.onStartReached).toBeUndefined();
+  });
+
+  it('keeps the slide-in animation at the top of the newest page', () => {
+    mockUseSocialFeed.mockReturnValue(feedState({ posts: [post('one')] }));
+
+    renderFeed();
+
+    expect(getList().props.maintainVisibleContentPosition).toEqual({
+      disabled: true,
+    });
+    expect(getList().props.onStartReached).toBeUndefined();
   });
 
   it('stops fetching while unfocused', () => {
@@ -693,6 +734,33 @@ describe('SocialFeedVirtualized', () => {
     });
 
     expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it('drops a stale cache before the pull-to-refresh refetch', async () => {
+    jest.useFakeTimers();
+    const order: string[] = [];
+    const refresh = jest.fn(async () => {
+      order.push('refetch');
+    });
+    const prepareRefresh = jest.fn(async () => {
+      order.push('prepare');
+    });
+    const onRefresh = jest.fn(() => {
+      order.push('host');
+    });
+    mockUseSocialFeed.mockReturnValue(feedState({ refresh }));
+    renderFeed({ prepareRefresh, onRefresh });
+
+    await act(async () => {
+      const refreshing = screen
+        .UNSAFE_getByType(RefreshControl)
+        .props.onRefresh();
+      await Promise.resolve();
+      jest.advanceTimersByTime(REFRESH_MIN_DURATION_MS);
+      await refreshing;
+    });
+
+    expect(order).toEqual(['prepare', 'refetch', 'host']);
   });
 
   it('tells the host about a pull-to-refresh', async () => {
@@ -1179,5 +1247,27 @@ describe('SocialFeedVirtualized', () => {
         performance: context,
       });
     });
+  });
+});
+
+describe('viewablePostIds', () => {
+  const token = (
+    id: string,
+    isViewable: boolean,
+  ): ViewToken<SocialFeedListItem> => ({
+    item: { kind: 'post', post: { id } as SocialV1FeedPost },
+    key: id,
+    index: 0,
+    isViewable,
+    timestamp: 0,
+  });
+
+  it('keeps posts that are on screen', () => {
+    const ids = viewablePostIds([
+      token('on-screen', true),
+      token('buffered', false),
+    ]);
+
+    expect([...ids]).toEqual(['on-screen']);
   });
 });

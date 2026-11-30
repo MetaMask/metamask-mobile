@@ -242,6 +242,7 @@ const buildHookResult = (
   baseFeePercentage: undefined,
   buttonError: null,
   hasValidAmount: false,
+  isBelowPostTradeShareMinimum: false,
   isConfirmDisabled: true,
   confirmButtonState: 'idle',
   getButtonLabel: () => 'social_leaderboard.trader_position.buy',
@@ -574,6 +575,34 @@ describe('QuickBuyRoot', () => {
       />,
     );
     expect(toJSON()).toBeNull();
+  });
+
+  it('normalizes the Polygon native POL address to the zero address', () => {
+    renderWithProvider(
+      <QuickBuyRoot
+        isVisible
+        target={{
+          tokenAddress: '0x0000000000000000000000000000000000001010',
+          tokenSymbol: 'POL',
+          tokenName: 'POL',
+          chain: 'eip155:137',
+        }}
+        features={TOP_TRADERS_QUICK_BUY_FEATURES}
+        onClose={jest.fn()}
+        analyticsContext={sheetAnalyticsContext}
+      />,
+    );
+
+    act(() => {
+      storedOnOpenCallback?.();
+    });
+
+    expect((useQuickBuyController as jest.Mock).mock.calls[0][0]).toEqual(
+      expect.objectContaining({
+        tokenAddress: '0x0000000000000000000000000000000000000000',
+        chain: 'eip155:137',
+      }),
+    );
   });
 
   it('renders nothing when target is null', () => {
