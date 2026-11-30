@@ -69,18 +69,27 @@ describe('tokenUtils', () => {
       expect(result.estimatedAnnualRewardsFormatted).toBe('€19');
     });
 
-    it('keeps cents below 1 in a currency without decimals', () => {
-      const result = getEstimatedAnnualRewards(
-        '10',
-        4.2,
-        '4200000000000000000',
-        'jpy',
-        18,
-        'ETH',
-      );
+    it.each([
+      ['jpy', '¥0'],
+      ['krw', '₩0'],
+      ['clp', 'CLP\u00a00'],
+      ['idr', 'IDR\u00a00'],
+      ['huf', 'HUF\u00a00'],
+    ])(
+      'follows %s having no decimals for an estimate below 1',
+      (currency, expected) => {
+        const result = getEstimatedAnnualRewards(
+          '10',
+          4.2,
+          '4200000000000000000',
+          currency,
+          18,
+          'ETH',
+        );
 
-      expect(result.estimatedAnnualRewardsFormatted).toBe('¥0.42');
-    });
+        expect(result.estimatedAnnualRewardsFormatted).toBe(expected);
+      },
+    );
 
     it('keeps the amount before the code for a crypto display currency', () => {
       const result = getEstimatedAnnualRewards(
