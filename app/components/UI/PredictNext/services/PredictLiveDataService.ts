@@ -11,7 +11,13 @@ import type {
 } from '../contracts/v1/liveData';
 import { PredictError, PredictErrorCode } from '../errors';
 import type { PredictEntityId, PredictEvent, PredictVenueId } from '../types';
-import { appendIndexPoint, toOrderedIndexPoints } from '../utils/indexSeries';
+import {
+  appendIndexPoint,
+  mergeIndexHistory,
+  toIndexPoint,
+  toOrderedIndexPoints,
+  withSettledValue,
+} from '../utils/indexSeries';
 import { isOlderLiveFrame, mergeGameLiveFrames } from '../utils/mergeLiveData';
 import {
   LiveEventSubscriptions,
@@ -78,10 +84,20 @@ export interface PredictLiveDataServiceQuoteUpdatedEvent {
   payload: [PredictQuote];
 }
 
-/** The window so far. Also the replay for a watcher that joins late. */
+/** Set on a snapshot the service replays from its cache. */
+export interface PredictIndexReplay {
+  /** When the service received the newest frame in it (`now()`, epoch ms). */
+  receivedAt: number;
+}
+
+/**
+ * The window so far. Also the replay for a watcher that joins late: it goes
+ * to every listener of the Event and carries `replay`. A snapshot that is not
+ * newer than the series a listener holds only adds history.
+ */
 export interface PredictLiveDataServiceIndexSnapshotEvent {
   type: 'PredictLiveDataService:indexSnapshotUpdated';
-  payload: [PredictIndexSnapshot];
+  payload: [snapshot: PredictIndexSnapshot, replay?: PredictIndexReplay];
 }
 
 /** One live index tick. */
@@ -198,7 +214,16 @@ class TopicCache<TValue> {
 interface IndexCacheEntry {
   latest: PredictIndexLive;
   points: PredictIndexPoint[];
+  /** When the newest frame arrived. */
+  receivedAt: number;
+  /**
+   * The `upstream_stale` error since the last tick. The server sends it once,
+   * so a watcher that joins later is replayed it after the snapshot.
+   */
+  staleError?: PredictIndexError;
 }
+
+const INDEX_STALE_ERROR_CODE = 'upstream_stale';
 
 /**
  * Owns live-data subscriptions for one Venue. Surfaces watch Events; the
@@ -214,6 +239,7 @@ export class PredictLiveDataService {
   readonly #quotes = new TopicCache<PredictQuote>();
   readonly #indexes = new TopicCache<IndexCacheEntry>();
   readonly #events: LiveEventSubscriptions;
+  readonly #now: () => number;
 
   constructor({
     messenger,
@@ -224,6 +250,7 @@ export class PredictLiveDataService {
   }: PredictLiveDataServiceOptions) {
     this.#messenger = messenger;
     this.#venueId = venueId;
+    this.#now = now ?? Date.now;
     this.#client = createClient({
       onGameUpdate: (game) => this.onGameUpdate(game),
       onQuoteUpdate: (quote) => this.onQuoteUpdate(quote),
@@ -350,14 +377,17 @@ export class PredictLiveDataService {
       return;
     }
     const previous = this.#indexes.values.get(snapshot.eventId);
-    if (previous && isOlderLiveFrame(snapshot, previous.latest)) {
-      return;
-    }
     const { points, ...latest } = snapshot;
-    this.#indexes.values.set(snapshot.eventId, {
-      latest,
-      points: toOrderedIndexPoints(points),
-    });
+    if (previous && isOlderLiveFrame(snapshot, previous.latest)) {
+      // Newer ticks came first: keep them and take the window history.
+      previous.points = mergeIndexHistory(points, previous.points);
+    } else {
+      this.#indexes.values.set(snapshot.eventId, {
+        latest,
+        points: toOrderedIndexPoints(points),
+        receivedAt: this.#now(),
+      });
+    }
     this.#messenger.publish(
       'PredictLiveDataService:indexSnapshotUpdated',
       snapshot,
@@ -371,22 +401,21 @@ export class PredictLiveDataService {
     ) {
       return;
     }
-    const entry = this.#indexes.values.get(index.eventId) ?? {
-      latest: index,
-      points: [],
-    };
-    if (isOlderLiveFrame(index, entry.latest)) {
+    const previous = this.#indexes.values.get(index.eventId);
+    if (previous && isOlderLiveFrame(index, previous.latest)) {
       return;
     }
+    const frame = withSettledValue(index, previous?.latest);
+    const entry = previous ?? { latest: frame, points: [], receivedAt: 0 };
     // Keep the series a late watcher is replayed in step with the live ticks.
-    appendIndexPoint(
-      entry.points,
-      { time: index.observedAt, value: index.average60s },
-      { final: index.settlementAverage?.final === true },
-    );
-    entry.latest = index;
+    appendIndexPoint(entry.points, toIndexPoint(frame), {
+      final: frame.settlementAverage?.final === true,
+    });
+    entry.latest = frame;
+    entry.receivedAt = this.#now();
+    entry.staleError = undefined;
     this.#indexes.values.set(index.eventId, entry);
-    this.#messenger.publish('PredictLiveDataService:indexUpdated', index);
+    this.#messenger.publish('PredictLiveDataService:indexUpdated', frame);
   }
 
   onIndexError(error: PredictIndexError): void {
@@ -395,6 +424,10 @@ export class PredictLiveDataService {
       !this.#indexes.watchCounts.has(error.eventId)
     ) {
       return;
+    }
+    const entry = this.#indexes.values.get(error.eventId);
+    if (entry && error.code === INDEX_STALE_ERROR_CODE) {
+      entry.staleError = error;
     }
     this.#messenger.publish('PredictLiveDataService:indexFailed', error);
   }
@@ -475,15 +508,26 @@ export class PredictLiveDataService {
       .forEach((id) => cache.values.delete(id));
   }
 
-  /** Publishes the last known series of each Event as one snapshot. */
+  /**
+   * Publishes the last known series of each Event as one snapshot, then the
+   * Event's `upstream_stale` error when no tick came since it.
+   */
   #replayIndex(ids: readonly PredictEntityId[]): void {
     ids.forEach((id) => {
       const entry = this.#indexes.values.get(id);
-      if (entry) {
-        this.#messenger.publish('PredictLiveDataService:indexSnapshotUpdated', {
-          ...entry.latest,
-          points: [...entry.points],
-        });
+      if (!entry) {
+        return;
+      }
+      this.#messenger.publish(
+        'PredictLiveDataService:indexSnapshotUpdated',
+        { ...entry.latest, points: [...entry.points] },
+        { receivedAt: entry.receivedAt },
+      );
+      if (entry.staleError) {
+        this.#messenger.publish(
+          'PredictLiveDataService:indexFailed',
+          entry.staleError,
+        );
       }
     });
   }
