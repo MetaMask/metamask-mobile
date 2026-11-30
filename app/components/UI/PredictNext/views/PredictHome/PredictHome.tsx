@@ -69,6 +69,7 @@ import { PortfolioActions } from './internal/PortfolioActions';
 import { useVisibleSections } from './internal/useVisibleSections';
 import { PredictHomeTestIds } from './PredictHome.testIds';
 import { strings } from '../../../../../../locales/i18n';
+import { KalshiActivationPrompt } from '../../onboarding/KalshiActivationPrompt';
 
 const NO_SECTIONS: readonly PredictHomeSection[] = [];
 
@@ -463,6 +464,7 @@ const PredictHomeView = ({
           ))}
         </Box>
       </Reanimated.ScrollView>
+      <KalshiActivationPrompt venueId={venueId} />
     </Box>
   );
 };
