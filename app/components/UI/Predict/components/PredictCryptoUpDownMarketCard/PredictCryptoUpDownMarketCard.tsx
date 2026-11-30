@@ -1346,6 +1346,7 @@ const PredictCryptoUpDownMarketCard: React.FC<
           'h-full rounded-2xl border border-muted bg-muted overflow-hidden',
         )}
       >
+        {/* eslint-disable-next-line design-system/spacing-grid -- prototype: 1px border offset */}
         <Box twClassName="flex-1 p-[15px] items-center justify-between">
           <Box twClassName="items-center">
             <LiveStatus

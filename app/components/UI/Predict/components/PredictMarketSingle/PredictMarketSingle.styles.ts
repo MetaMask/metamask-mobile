@@ -18,6 +18,7 @@ const styleSheet = (params: {
       borderRadius: 12,
       // Prototype: every card gets a solid 1px border.muted (padding trimmed 1px);
       // carousel cards use a 16px radius to match the carousel's rounded-2xl clip.
+      // eslint-disable-next-line design-system/spacing-grid -- prototype: 1px border.muted is inside the box, so padding is trimmed 1px to keep the footprint
       padding: 15,
       borderWidth: 1,
       borderColor: theme.colors.border.muted,

@@ -83,6 +83,7 @@ const TopTraderCard: React.FC<TopTraderCardProps> = ({
         )
       }
     >
+      {/* eslint-disable-next-line design-system/spacing-grid -- prototype: 1px border offset */}
       <Box twClassName="gap-4 p-[15px]">
         <Box
           flexDirection={BoxFlexDirection.Row}
@@ -134,7 +135,6 @@ const TopTraderCard: React.FC<TopTraderCardProps> = ({
 
         <Box style={{ height: FOLLOW_BUTTON_HEIGHT }} />
       </Box>
-
       <View
         pointerEvents="box-none"
         style={tw.style('absolute bottom-0 left-0 right-0 px-4 pb-4')}

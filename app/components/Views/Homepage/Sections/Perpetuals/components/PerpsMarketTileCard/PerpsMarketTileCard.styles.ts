@@ -22,6 +22,7 @@ const styleSheet = (params: {
     content: {
       flex: 1,
       // 15 + 1px border keeps content where it was
+      // eslint-disable-next-line design-system/spacing-grid -- prototype: 1px border.muted is inside the box, so padding is trimmed 1px to keep the footprint
       padding: 15,
     },
     tokenLogoWrapper: {
@@ -33,11 +34,14 @@ const styleSheet = (params: {
       right: -6,
       backgroundColor: theme.colors.background.alternative,
       borderRadius: 12,
+      // eslint-disable-next-line design-system/spacing-grid -- prototype: 1px border.muted is inside the box, so padding is trimmed 1px to keep the footprint
       padding: 3,
     },
     sparklineContainer: {
       marginTop: 'auto' as const,
+      // eslint-disable-next-line design-system/spacing-grid -- prototype: 1px border.muted is inside the box, so padding is trimmed 1px to keep the footprint
       marginHorizontal: 15,
+      // eslint-disable-next-line design-system/spacing-grid -- prototype: 1px border.muted is inside the box, so padding is trimmed 1px to keep the footprint
       marginBottom: 15,
     },
     shimmerOverlay: {

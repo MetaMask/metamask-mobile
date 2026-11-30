@@ -89,7 +89,9 @@ const createStyles = ({ theme }: { theme: Theme }) =>
       marginHorizontal: 16,
       marginBottom: 8,
       // Prototype: 1px border.muted; padding trimmed 1px to keep the size.
+      // eslint-disable-next-line design-system/spacing-grid -- prototype: 1px border.muted is inside the box, so padding is trimmed 1px to keep the footprint
       paddingHorizontal: 15,
+      // eslint-disable-next-line design-system/spacing-grid -- prototype: 1px border.muted is inside the box, so padding is trimmed 1px to keep the footprint
       paddingVertical: 11,
       borderRadius: 12,
       borderWidth: 1,
