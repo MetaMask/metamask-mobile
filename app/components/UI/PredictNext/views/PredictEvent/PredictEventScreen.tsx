@@ -320,15 +320,15 @@ export const PredictEventScreen = (): React.ReactElement => {
   const winnerQuotes = useMemo(() => {
     const next = liveEvent ? findWinnerMarketQuotes(liveEvent) : undefined;
     const previous = prevWinnerQuotesRef.current;
-    if (
-      previous &&
-      next &&
-      previous.away.market === next.away.market &&
-      previous.away.outcome === next.away.outcome &&
-      previous.home.market === next.home.market &&
-      previous.home.outcome === next.home.outcome
-    ) {
-      return previous;
+    if (previous && next) {
+      const isSame =
+        previous.away.market === next.away.market &&
+        previous.away.outcome === next.away.outcome &&
+        previous.home.market === next.home.market &&
+        previous.home.outcome === next.home.outcome;
+      if (isSame) {
+        return previous;
+      }
     }
     prevWinnerQuotesRef.current = next;
     return next;

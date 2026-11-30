@@ -40,13 +40,16 @@ export const useEventPositions = (event: PredictEvent) => {
     set: ReadonlySet<PredictMarket['id']>;
   } | null>(null);
   const marketIdSet = useMemo(() => {
-    const previous = marketIdsRef.current;
-    if (
-      previous &&
-      previous.ids.length === event.markets.length &&
-      previous.ids.every((id, index) => id === event.markets[index].id)
-    ) {
-      return previous.set;
+    const prev = marketIdsRef.current;
+    if (prev) {
+      const ids = prev.ids;
+      const sameLength = ids.length === event.markets.length;
+      const sameOrder =
+        sameLength &&
+        ids.every((id, index) => id === event.markets[index].id);
+      if (sameOrder) {
+        return prev.set;
+      }
     }
     const ids = event.markets.map((market) => market.id);
     const set = new Set(ids);

@@ -138,6 +138,7 @@ const EventPositionCardComponent = ({
   onCashOut,
   testIds,
 }: EventPositionCardProps) => {
+  const tw = useTailwind();
   const heldOutcome = market?.outcomes.find(
     (outcome) => outcome.side === position.side,
   );
@@ -193,7 +194,7 @@ const EventPositionCardComponent = ({
           {chanceText === undefined ? null : (
             <Text
               variant={TextVariant.BodySm}
-              twClassName="text-alternative"
+              style={tw.style('text-alternative')}
               testID={testIds.chance}
             >
               {chanceText}
@@ -215,7 +216,7 @@ const EventPositionCardComponent = ({
           {unrealizedPnl === undefined ? null : (
             <SensitiveText
               variant={TextVariant.BodySm}
-              twClassName={pnlToneClassName(unrealizedPnl)}
+              style={tw.style(pnlToneClassName(unrealizedPnl))}
               isHidden={isPrivacyMode}
               length={SensitiveTextLength.Short}
               testID={testIds.pnl}
@@ -229,7 +230,7 @@ const EventPositionCardComponent = ({
         <Button
           variant={ButtonVariant.Secondary}
           size={ButtonSize.Lg}
-          twClassName="h-12 min-w-0 flex-1 rounded-full bg-muted"
+          style={tw.style('h-12 min-w-0 flex-1 rounded-full bg-muted')}
           isDisabled={!canBuy}
           accessibilityLabel={
             price === undefined
@@ -251,7 +252,7 @@ const EventPositionCardComponent = ({
         <Button
           variant={ButtonVariant.Secondary}
           size={ButtonSize.Lg}
-          twClassName="h-12 min-w-0 flex-1 rounded-full bg-muted"
+          style={tw.style('h-12 min-w-0 flex-1 rounded-full bg-muted')}
           onPress={() => onCashOut(position)}
           testID={testIds.cashOut}
         >
