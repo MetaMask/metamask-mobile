@@ -99,14 +99,6 @@ const getCurrentApyDateRange = (
     : undefined;
 };
 
-const getPeriodDateRange = (
-  start: string | undefined,
-  end: string | undefined,
-): MoneyVaultApysDateRange | undefined =>
-  start && end && isFiniteTimestamp(start) && isFiniteTimestamp(end)
-    ? { start, end }
-    : undefined;
-
 /**
  * Builds the APY data needed by the hero and chart.
  *
@@ -155,10 +147,10 @@ export const buildApyChartModel = (
     currentApyDateRange: getCurrentApyDateRange(vault.daily_apy),
     selectedRangeApyChangePercent,
     selectedRangeApyChangeDirection,
-    selectedRangeApyDateRange: getPeriodDateRange(
-      selectedRangePeriod?.start_timestamp,
-      selectedRangePeriod?.end_timestamp,
-    ),
+    selectedRangeApyDateRange: {
+      start: points[0].timestamp,
+      end: points[points.length - 1].timestamp,
+    },
   };
 };
 

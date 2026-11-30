@@ -210,10 +210,26 @@ describe('MoneyVaultApysChart.utils', () => {
       expect(result?.selectedRangeApyChangePercent).toBe(-0.1);
       expect(result?.selectedRangeApyChangeDirection).toBe('decrease');
       expect(result?.selectedRangeApyDateRange).toEqual({
-        start: '2026-11-01T00:00:00.000Z',
-        end: '2026-11-08T00:00:00.000Z',
+        start: dailyApy[3].boundary_at,
+        end: dailyApy[9].boundary_at,
       });
     });
+
+    it.each(['6M', 'All'] as const)(
+      'uses the plotted %s point bounds after trimming leading zero APYs',
+      (range) => {
+        const dailyApy = Array.from({ length: 200 }, (_, index) =>
+          createDailyPoint(index, { apy: index < 35 ? '0' : '0.05' }),
+        );
+
+        const result = buildApyChartModel(createResponse(dailyApy), range);
+
+        expect(result?.selectedRangeApyDateRange).toEqual({
+          start: dailyApy[35].boundary_at,
+          end: dailyApy[199].boundary_at,
+        });
+      },
+    );
 
     it.each([
       ['1W', '7d'],
