@@ -7,6 +7,8 @@ import {
   resetPredictNextCatalog,
 } from '../../../../../../tests/component-view/fixtures/predictNext';
 import Engine from '../../../../../core/Engine';
+import NetInfo from '@react-native-community/netinfo';
+import type NetInfoMock from '../../../../../__mocks__/@react-native-community/netinfo';
 import { fireEvent, waitFor, within } from '@testing-library/react-native';
 import cryptoUpDownLiveFeed from '../../contracts/v1/fixtures/crypto-up-down-live-feed.json';
 import { KALSHI_CRYPTO_UP_DOWN_CATALOG } from '../../contracts/v1/fixtures/kalshiVenueCatalog';
@@ -22,6 +24,7 @@ import { PredictEventScreenTestIds } from '../PredictEvent/PredictEventScreen.te
 import { PredictHomeTestIds } from './PredictHome.testIds';
 
 const messengerCall = Engine.controllerMessenger.call as unknown as jest.Mock;
+const netInfoMock = NetInfo as unknown as typeof NetInfoMock;
 const [BTC_TEMPLATE] = parsePredictFeed(cryptoUpDownLiveFeed).events;
 const { feeds } = KALSHI_CRYPTO_UP_DOWN_CATALOG;
 const LIVE_GAMES_FEED_ID = feeds['live-games'] as PredictFeedId;
@@ -77,9 +80,10 @@ const feedReads = (feedId: PredictFeedId) =>
       action === 'PredictMarketDataService:getFeed' && readFeedId === feedId,
   );
 
-/** Serves `events` by Feed ID; any other Feed is empty. */
+/** Serves `events` by Feed ID, or fails with an Error; any other Feed is
+ * empty. */
 const configureFeeds = (
-  events: Partial<Record<string, readonly PredictEvent[]>>,
+  events: Partial<Record<string, readonly PredictEvent[] | Error>>,
 ) => {
   messengerCall.mockImplementation(
     async (
@@ -94,11 +98,15 @@ const configureFeeds = (
       if (action !== 'PredictMarketDataService:getFeed') {
         return undefined;
       }
+      const served = events[feedId];
+      if (served instanceof Error) {
+        throw served;
+      }
       return {
         venueId,
         id: feedId,
         title: feedId,
-        events: events[feedId] ?? [],
+        events: served ?? [],
       };
     },
   );
@@ -120,6 +128,10 @@ describe('PredictHome Live now with Up/Down windows', () => {
     messengerCall.mockReset();
     (Engine.controllerMessenger.subscribe as unknown as jest.Mock).mockClear();
     configurePredictNextCatalog(KALSHI_CRYPTO_UP_DOWN_CATALOG);
+  });
+
+  afterEach(() => {
+    netInfoMock.__resetMockNetInfo();
   });
 
   afterAll(() => {
@@ -229,5 +241,36 @@ describe('PredictHome Live now with Up/Down windows', () => {
     expect(
       view.queryByTestId(CardIds.root('kalshi', 'KXBTC15M-live')),
     ).toBeNull();
+  });
+
+  it('watches the index topic for a window card in Live now', async () => {
+    // The shared NetInfo mock reports offline, which turns live data off.
+    netInfoMock.__setMockNetInfo({ type: 'wifi', isInternetReachable: true });
+    configureFeeds({ [LIVE_FEED_ID]: [makeWindowEvent('BTC')] });
+
+    const view = renderHome();
+    await view.findByTestId(CardIds.up('KXBTC15M-live'));
+
+    await waitFor(() =>
+      expect(messengerCall).toHaveBeenCalledWith(
+        'PredictLiveDataService:watchIndex',
+        'kalshi',
+        ['KXBTC15M-live'],
+      ),
+    );
+  });
+
+  it('shows the live Games and no Games error when only the Up/Down read fails', async () => {
+    configureFeeds({
+      [LIVE_GAMES_FEED_ID]: [liveGame(1)],
+      [LIVE_FEED_ID]: new Error('Up/Down failed'),
+    });
+
+    const view = renderHome();
+    await view.findByTestId(PredictHomeTestIds.event('kalshi', 'live-1'));
+
+    expect(feedReads(LIVE_FEED_ID).length).toBeGreaterThan(0);
+    expect(carouselCardIds(view)).toEqual(['live-1']);
+    expect(view.queryByTestId(PredictHomeTestIds.HOME_GAMES_ERROR)).toBeNull();
   });
 });

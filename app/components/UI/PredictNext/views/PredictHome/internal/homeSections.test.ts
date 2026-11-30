@@ -6,6 +6,7 @@ import { strings } from '../../../../../../../locales/i18n';
 import type { PredictVenueCapabilities } from '../../../capabilities';
 import cryptoUpDownLiveFeed from '../../../contracts/v1/fixtures/crypto-up-down-live-feed.json';
 import { parsePredictFeed } from '../../../contracts/v1/marketData';
+import { LIVE_WINDOW_FEED_PARAMS } from '../../../events/window';
 import type {
   PredictEntityId,
   PredictEvent,
@@ -19,6 +20,7 @@ import {
   assignHomeReadSlots,
   filterHomeSectionsForUpDown,
   getHomeSectionTitle,
+  getTrendingWindowEvents,
   isHomeReadConstrained,
   planHomeFeedReads,
   selectHomeSections,
@@ -981,5 +983,85 @@ describe('Live now with Up/Down windows', () => {
         ]),
       ]),
     ).toEqual([]);
+  });
+
+  it('marks a closed window Live now drops as shown, so a preview below never lists it', () => {
+    const closed = upDownWindow('btc-closed', 'BTC', WINDOW_MS + 5_000);
+    const successor = upDownWindow('btc-next', 'BTC', 5_000);
+
+    const { sections } = selectHomeSections(
+      UP_DOWN_HOME,
+      [
+        read('crypto-up-down-live', [closed, successor]),
+        read('live-games', []),
+        read('trending', [closed, makePredictNextEvent('market-1', 'Rain?')]),
+      ],
+      false,
+      { isEnabled: true, nowMs: NOW },
+    );
+    const preview = sections.find(({ kind }) => kind === 'feed-preview');
+
+    expect(preview && 'events' in preview ? ids(preview.events) : []).toEqual([
+      'market-1',
+    ]);
+  });
+
+  it('shows no Games error when only the live Up/Down read fails', () => {
+    const { failedGamesReads, sections } = selectHomeSections(
+      [LIVE_NOW_SECTION],
+      [
+        read('crypto-up-down-live', [], { isError: true }),
+        read('live-games', [game('live-1', 'in_progress')]),
+      ],
+      false,
+      { isEnabled: true, nowMs: NOW },
+    );
+
+    expect(failedGamesReads).toEqual([]);
+    expect(
+      sections[0].kind === 'trending' ? ids(sections[0].events) : [],
+    ).toEqual(['live-1']);
+  });
+
+  it.each([false, true])(
+    'reads the live Up/Down Feed at the shared live-window size (constrained: %s)',
+    (isConstrained) => {
+      const plan = planHomeFeedReads(
+        UP_DOWN_HOME,
+        {
+          status: 'ready',
+          descriptor: {
+            feeds: {
+              'live-games': 'live-games',
+              'crypto-up-down-live': 'live',
+              trending: 'trending',
+            },
+          },
+        } as unknown as PredictVenueCapabilities,
+        isConstrained,
+      );
+
+      expect(
+        plan.find(({ feedKey }) => feedKey === 'crypto-up-down-live'),
+      ).toEqual({
+        feedKey: 'crypto-up-down-live',
+        feedId: 'live',
+        limit: LIVE_WINDOW_FEED_PARAMS.limit,
+      });
+    },
+  );
+
+  it("lists the windows of Trending's source reads only", () => {
+    const btc = upDownWindow('btc');
+
+    expect(
+      ids(
+        getTrendingWindowEvents(UP_DOWN_HOME, [
+          read('crypto-up-down-live', [btc, game('live-1', 'in_progress')]),
+          read('trending', [upDownWindow('eth', 'ETH')]),
+        ]),
+      ),
+    ).toEqual(['btc']);
+    expect(getTrendingWindowEvents(KALSHI_HOME.slice(1), [])).toEqual([]);
   });
 });

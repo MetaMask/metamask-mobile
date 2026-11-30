@@ -20,6 +20,7 @@ export {
   LIVE_WINDOW_FEED_PARAMS,
   useLiveWindowEvents,
 } from './useLiveWindowEvents';
+export { useWindowBoundaryTick } from './useWindowBoundaryTick';
 export { useLiveWindowAllowed } from './useLiveWindowAllowed';
 export {
   refreshFeedsListingEvent,
