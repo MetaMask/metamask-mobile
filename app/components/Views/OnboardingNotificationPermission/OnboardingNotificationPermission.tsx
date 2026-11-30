@@ -430,14 +430,14 @@ const OnboardingNotificationPermission = (): React.ReactElement => {
           size: ButtonSize.Lg,
           isLoading: isSubmitting,
           isDisabled: !isReady || isSubmitting,
-          onPress: handleEnableNotifications,
+          onPress: () => void handleEnableNotifications(),
           testID: OnboardingNotificationPermissionTestIds.ENABLE_BUTTON,
         }}
         tertiaryButtonProps={{
           children: strings('notifications.push_onboarding.onboarding.skip'),
           size: ButtonSize.Lg,
           isDisabled: isSubmitting,
-          onPress: handleSkip,
+          onPress: () => void handleSkip(),
           testID: OnboardingNotificationPermissionTestIds.SKIP_BUTTON,
         }}
       />
