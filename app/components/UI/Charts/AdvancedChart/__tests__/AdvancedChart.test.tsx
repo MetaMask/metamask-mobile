@@ -1665,6 +1665,43 @@ describe('AdvancedChart', () => {
     );
   });
 
+  it('removes an indicator deselected before its INDICATOR_ADDED ack arrived', () => {
+    const { getByTestId, rerender } = render(
+      <AdvancedChart ohlcvData={MOCK_BARS} indicators={['MA20']} />,
+    );
+    const webView = getByTestId('mock-webview');
+    const send = (type: string, payload: Record<string, unknown> = {}) =>
+      act(() => {
+        webView.props.onMessage({
+          nativeEvent: { data: JSON.stringify({ type, payload }) },
+        });
+      });
+    act(() => {
+      webView.props.onLoadEnd();
+    });
+    send('CHART_READY');
+    send('CHART_LAYOUT_SETTLED');
+    const sentMessages = () =>
+      mockPostMessage.mock.calls.map((call) => JSON.parse(call[0] as string));
+    expect(
+      sentMessages().some(
+        (m) => m.type === 'ADD_INDICATOR' && m.payload.name === 'MA20',
+      ),
+    ).toBe(true);
+
+    // Deselected while the create is still in flight (no ack yet).
+    rerender(<AdvancedChart ohlcvData={MOCK_BARS} indicators={[]} />);
+    mockPostMessage.mockClear();
+
+    // The in-flight create completes after the deselect.
+    send('INDICATOR_ADDED', { name: 'MA20', id: 'sid-MA20' });
+
+    expect(sentMessages()).toContainEqual({
+      type: 'REMOVE_INDICATOR',
+      payload: { name: 'MA20' },
+    });
+  });
+
   it('serializes indicatorDefinitions and legendMode into the WebView CONFIG', () => {
     const { getByTestId } = render(
       <AdvancedChart
