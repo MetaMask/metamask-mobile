@@ -201,25 +201,22 @@ describe('Event window contract', () => {
     expect(feed.events[1].window).toBeUndefined();
   });
   describe('Market result', () => {
-    it('keeps the winning side and what it pays once the Market is determined', () => {
+    it('keeps the winning side once the Market is determined', () => {
       const event = parsePredictEvent(cryptoUpDownDeterminedEvent);
 
       expect(event.markets[0].result).toBe('no');
-      expect(event.markets[0].settlementValue).toBe('0');
     });
 
-    it('keeps them once the Market is finalized', () => {
+    it('keeps it once the Market is finalized', () => {
       const event = parsePredictEvent(cryptoUpDownSettledEvent);
 
       expect(event.markets[0].result).toBe('no');
-      expect(event.markets[0].settlementValue).toBe('0');
     });
 
     it('has no result while the Market trades', () => {
       const event = parsePredictEvent(liveEvent);
 
       expect(event.markets[0].result).toBeUndefined();
-      expect(event.markets[0].settlementValue).toBeUndefined();
     });
 
     it('reads a result the client does not know as no result, without rejecting the Event', () => {
@@ -227,12 +224,11 @@ describe('Event window contract', () => {
 
       const event = parsePredictEvent({
         ...cryptoUpDownDeterminedEvent,
-        markets: [{ ...market, result: 'void', settlementValue: 'abc' }],
+        markets: [{ ...market, result: 'void' }],
       });
 
       expect(event.markets[0].status).toBe('determined');
       expect(event.markets[0].result).toBeUndefined();
-      expect(event.markets[0].settlementValue).toBeUndefined();
     });
 
     it('reads a null result as no result', () => {
@@ -240,11 +236,10 @@ describe('Event window contract', () => {
 
       const event = parsePredictEvent({
         ...cryptoUpDownDeterminedEvent,
-        markets: [{ ...market, result: null, settlementValue: null }],
+        markets: [{ ...market, result: null }],
       });
 
       expect(event.markets[0].result).toBeUndefined();
-      expect(event.markets[0].settlementValue).toBeUndefined();
     });
   });
 

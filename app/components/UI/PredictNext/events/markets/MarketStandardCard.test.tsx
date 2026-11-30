@@ -46,11 +46,9 @@ const renderMarketCard = (
   {
     onRulesPress = jest.fn(),
     onOrder,
-    useOutcomeLabels,
   }: {
     onRulesPress?: (market: PredictMarket) => void;
     onOrder?: (market: PredictMarket, outcome: PredictOutcome) => void;
-    useOutcomeLabels?: boolean;
   } = {},
 ) =>
   render(
@@ -58,7 +56,6 @@ const renderMarketCard = (
       market={market}
       onRulesPress={onRulesPress}
       onOrder={onOrder}
-      useOutcomeLabels={useOutcomeLabels}
     />,
   );
 
@@ -270,70 +267,5 @@ describe('MarketStandardCard', () => {
     fireEvent.press(title);
 
     expect(onRulesPress).not.toHaveBeenCalled();
-  });
-  describe('with Outcome labels', () => {
-    const upDownMarket = () =>
-      createMarket({
-        question: 'BTC price up in next 15 mins?',
-        outcomes: [
-          createOutcome('yes', '0.64', 'Up'),
-          createOutcome('no', '0.37', 'Down'),
-        ],
-      });
-
-    it('names the sides by their labels under the Market question', () => {
-      const market = upDownMarket();
-
-      renderMarketCard(market, { useOutcomeLabels: true });
-
-      expect(
-        screen.getByTestId(MarketStandardCardTestIds.title(market.id)),
-      ).toHaveTextContent('BTC price up in next 15 mins?');
-      expect(
-        screen.getByTestId(MarketStandardCardTestIds.row(market.id, 'yes')),
-      ).toHaveTextContent(/^Up64¢$/u);
-      expect(
-        screen.getByTestId(MarketStandardCardTestIds.row(market.id, 'no')),
-      ).toHaveTextContent(/^Down37¢$/u);
-    });
-
-    it('names the side in the accessibility label and orders it', () => {
-      const market = upDownMarket();
-      const onOrder = jest.fn();
-
-      renderMarketCard(market, { useOutcomeLabels: true, onOrder });
-      const down = screen.getByTestId(
-        MarketStandardCardTestIds.noButton(market.id),
-      );
-
-      expect(down.props.accessibilityLabel).toContain('Down');
-      fireEvent.press(down);
-      expect(onOrder).toHaveBeenCalledWith(market, market.outcomes[1]);
-    });
-
-    it('titles the card by its yes side when the Market question is blank', () => {
-      const market = { ...upDownMarket(), question: '  ' };
-
-      renderMarketCard(market, { useOutcomeLabels: true });
-
-      expect(
-        screen.getByTestId(MarketStandardCardTestIds.title(market.id)),
-      ).toHaveTextContent('Up');
-    });
-
-    it('keeps Yes and No without the option', () => {
-      const market = upDownMarket();
-
-      renderMarketCard(market);
-
-      expect(
-        within(
-          screen.getByTestId(MarketStandardCardTestIds.row(market.id, 'no')),
-        ).getByText(no),
-      ).toBeOnTheScreen();
-      expect(
-        screen.getByTestId(MarketStandardCardTestIds.title(market.id)),
-      ).toHaveTextContent('Up');
-    });
   });
 });

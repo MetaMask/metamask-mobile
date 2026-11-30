@@ -4,7 +4,6 @@ import {
   coerce,
   defaulted,
   enums,
-  is,
   literal,
   mask,
   nullable,
@@ -355,11 +354,6 @@ const marketResultSchema = coerce(optional(side), unknown(), (value) =>
   value === 'yes' || value === 'no' ? value : undefined,
 );
 
-/** What the yes side pays per contract (0 or 1). Presentation only. */
-const settlementValueSchema = coerce(optional(amount), unknown(), (value) =>
-  is(value, amount) ? value : undefined,
-);
-
 const marketSchema = object({
   id: entityId,
   question: string(),
@@ -367,7 +361,6 @@ const marketSchema = object({
   outcomes: binaryOutcomes,
   status,
   result: marketResultSchema,
-  settlementValue: settlementValueSchema,
   group: marketGroupSchema,
   layout: marketLayoutSchema,
   fractionalTradingEnabled: optional(boolean()),

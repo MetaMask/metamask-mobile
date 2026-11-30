@@ -161,8 +161,6 @@ export interface PredictMarket {
   status: PredictMarketStatus;
   /** The side that won. Present once the Market is determined. */
   result?: PredictOutcomeSide;
-  /** What the yes side pays per contract (0 or 1). Present once determined. */
-  settlementValue?: PredictAmount;
   group?: PredictMarketGroup;
   layout?: PredictMarketLayout;
   /** The Venue fills buys in hundredths of a contract. Absent means whole

@@ -23,7 +23,6 @@ import { getHardwareTier } from '../../../../../../util/deviceCapability';
 import { strings } from '../../../../../../../locales/i18n';
 import { PREDICT_MARKET_TYPES } from '../../../constants';
 import { getEventGame } from '../../../events/game';
-import { useEventWindow } from '../../../events/window';
 import {
   MarketList,
   MarketStandardCard,
@@ -557,10 +556,7 @@ const EventMarketListContent = ({
     getHardwareTier() === 'LOW' && networkTier !== null
       ? LOW_HARDWARE_LIST_WINDOW
       : DEFAULT_LIST_WINDOW;
-  // An Up/Down window keeps its resolved Positions on the screen, and names
-  // its sides Up and Down.
-  const isUpDown = useEventWindow(event) !== undefined;
-  const positions = useEventPositions(event, isUpDown);
+  const positions = useEventPositions(event);
   const isPrivacyMode = useSelector(selectPrivacyMode);
   const [selectedMarketIds, setSelectedMarketIds] = useState<
     Record<string, PredictMarket['id']>
@@ -853,7 +849,6 @@ const EventMarketListContent = ({
             market={projection.market}
             onOrder={onOrder}
             onRulesPress={onRulesPress}
-            useOutcomeLabels={isUpDown}
           />
         );
       }
@@ -890,7 +885,6 @@ const EventMarketListContent = ({
     },
     [
       game,
-      isUpDown,
       handleGroupMarketSelect,
       handlePeriodSelect,
       handleSectionToggle,
@@ -909,7 +903,6 @@ const EventMarketListContent = ({
           market={row.market}
           game={game}
           isPrivacyMode={isPrivacyMode}
-          isUpDown={isUpDown}
           onOrder={onOrder}
           onCashOut={onCashOut}
           testIds={row.testIds}
@@ -917,7 +910,7 @@ const EventMarketListContent = ({
       ) : (
         renderMarket(row)
       ),
-    [game, isPrivacyMode, isUpDown, onCashOut, onOrder, renderMarket],
+    [game, isPrivacyMode, onCashOut, onOrder, renderMarket],
   );
 
   return (
