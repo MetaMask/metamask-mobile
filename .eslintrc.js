@@ -163,6 +163,26 @@ const cvDynamicMockBan = (message) => ({
   message,
 });
 
+// no-unnecessary-arbitrary-value across all app source; the rest of the
+// tailwindcss rules stay scoped to the two trees they cover today. The
+// detection options live on the rule, not as settings.tailwindcss: rule
+// options win over settings (see the plugin's settings.js getOption), and
+// shared settings would hand classRegex to every tailwindcss rule, widening
+// classnames-order and enforces-shorthand to twClassName and className
+// attributes (~1,400 autofixable findings; deferred from the spacing-grid
+// lint PR). twClassName attributes are not read without a classRegex, and
+// tw.style() needs an explicit callee entry because callees match
+// `object.property` strings exactly.
+const tailwindNoUnnecessaryArbitraryValue = [
+  'error',
+  {
+    callees: ['twClassName', 'tw', 'tw.style'],
+    classRegex: '^(class(Name)?|twClassName)$',
+    config: './tailwind.config.js',
+    tags: ['tw'],
+  },
+];
+
 module.exports = {
   root: true,
   parser: '@typescript-eslint/parser',
@@ -556,6 +576,37 @@ module.exports = {
           cssFiles: [],
           tags: ['tw'], // Enable template literal support for tw`classnames`
         },
+      },
+    },
+    {
+      // Tests, stories and __mocks__ stay linted only where the tailwindcss
+      // override above already lints them (components and component-library
+      // have no such exclusion); the rule entry from this later override
+      // replaces the plain 'error' there so the wider detection applies
+      // without touching the other tailwindcss rules.
+      files: ['app/**/*.{js,jsx,ts,tsx}'],
+      excludedFiles: [
+        'app/component-library/**',
+        'app/components/**',
+        '**/*.test.{js,jsx,ts,tsx}',
+        '**/*.stories.{js,jsx,ts,tsx}',
+        '**/__mocks__/**',
+      ],
+      rules: {
+        'tailwindcss/no-unnecessary-arbitrary-value':
+          tailwindNoUnnecessaryArbitraryValue,
+      },
+    },
+    {
+      // Same rule inside the two trees the tailwindcss override above covers,
+      // including their test, story and __mocks__ files.
+      files: [
+        'app/component-library/**/*.{js,ts,tsx}',
+        'app/components/**/*.{js,ts,tsx}',
+      ],
+      rules: {
+        'tailwindcss/no-unnecessary-arbitrary-value':
+          tailwindNoUnnecessaryArbitraryValue,
       },
     },
     {

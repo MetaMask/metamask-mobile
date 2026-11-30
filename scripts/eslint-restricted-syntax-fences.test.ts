@@ -25,6 +25,10 @@ const designSystemPlugin = require('./eslint/design-system-plugin') as {
   rules: Record<string, Rule.RuleModule>;
 };
 
+const tailwindcssPlugin = require('eslint-plugin-tailwindcss') as {
+  rules: Record<string, Rule.RuleModule>;
+};
+
 const RULE = 'no-restricted-syntax';
 const PLUGIN_RULES = [
   'component-view/no-restricted-syntax',
@@ -36,6 +40,11 @@ const SPACING_RULES = [
   SPACING_RULE,
   'design-system/spacing-grid-disable-reason',
 ] as const;
+const TAILWIND_RULE = 'tailwindcss/no-unnecessary-arbitrary-value';
+const TAILWIND_CLASS_REGEX = '^(class(Name)?|twClassName)$';
+// A scoped tailwindcss rule resolved alongside TAILWIND_RULE to assert the
+// scope split in the flat config.
+const TAILWIND_SCOPED_RULE = 'tailwindcss/no-custom-classname';
 const SPACING_FILE = 'app/components/UI/ReviewModal/styles.ts';
 const SPACING_COMPONENT_FILE =
   'app/components/UI/Bridge/components/TokenWarningModal/index.tsx';
@@ -168,6 +177,7 @@ const FENCE_CASES: FenceCase[] = [
 interface ResolvedConfig {
   syntax: Record<string, Linter.RuleEntry | null>;
   plugin: Record<string, Record<string, Linter.RuleEntry | null>>;
+  tailwindSettings: Record<string, Record<string, unknown> | null>;
 }
 
 /**
@@ -185,13 +195,14 @@ const { ESLint } = require('eslint');
 const fs = require('node:fs');
 const path = require('node:path');
 const files = ${JSON.stringify(unique)};
-const pluginRules = ${JSON.stringify([...PLUGIN_RULES, ...SPACING_RULES])};
+const pluginRules = ${JSON.stringify([...PLUGIN_RULES, ...SPACING_RULES, TAILWIND_RULE, TAILWIND_SCOPED_RULE])};
 const cwd = ${JSON.stringify(REPO_ROOT)};
 const outPath = ${JSON.stringify(outPath)};
 const eslint = new ESLint({ cwd });
 (async () => {
   const syntax = {};
   const plugin = {};
+  const tailwindSettings = {};
   for (const file of files) {
     const config = await eslint.calculateConfigForFile(path.join(cwd, file));
     syntax[file] = config.rules[${JSON.stringify(RULE)}] ?? null;
@@ -199,8 +210,9 @@ const eslint = new ESLint({ cwd });
     for (const ruleId of pluginRules) {
       plugin[file][ruleId] = config.rules[ruleId] ?? null;
     }
+    tailwindSettings[file] = config.settings?.tailwindcss ?? null;
   }
-  fs.writeFileSync(outPath, JSON.stringify({ syntax, plugin }));
+  fs.writeFileSync(outPath, JSON.stringify({ syntax, plugin, tailwindSettings }));
 })().catch((error) => {
   console.error(error);
   process.exit(1);
@@ -221,17 +233,20 @@ const eslint = new ESLint({ cwd });
   return parsed;
 };
 
-const { syntax: resolvedRules, plugin: resolvedPluginRules } = loadResolvedRules(
-  [
-    ...FENCE_CASES.map((item) => item.file),
-    'app/core/Engine/Engine.ts',
-    SPACING_FILE,
-    SPACING_COMPONENT_FILE,
-    'app/components/UI/ReviewModal/index.test.tsx',
-    'app/component-library/components/Texts/Text/Text.stories.tsx',
-    'tests/component-view/platform.ts',
-  ],
-);
+const {
+  syntax: resolvedRules,
+  plugin: resolvedPluginRules,
+  tailwindSettings: resolvedTailwindSettings,
+} = loadResolvedRules([
+  ...FENCE_CASES.map((item) => item.file),
+  'app/core/Engine/Engine.ts',
+  SPACING_FILE,
+  SPACING_COMPONENT_FILE,
+  'app/components/UI/ReviewModal/index.test.tsx',
+  'app/component-library/components/Texts/Text/Text.stories.tsx',
+  'app/core/apiClient.test.ts',
+  'tests/component-view/platform.ts',
+]);
 const linter = new Linter({ cwd: REPO_ROOT });
 
 const lintSyntax = (file: string, code: string): string[] => {
@@ -653,5 +668,162 @@ describe('design-system spacing grid', () => {
     const result = lintSpacing(file, code);
 
     expect(result.map(classifySpacingMessage)).toStrictEqual(messages);
+  });
+});
+
+const TAILWIND_OPTIONS_FILE = 'app/core/Engine/Engine.ts';
+const TAILWIND_COMPONENT_FILE =
+  'app/components/UI/Bridge/components/TokenWarningModal/index.tsx';
+const TAILWIND_IN_SCOPE_TEST_FILE =
+  'app/components/UI/ReviewModal/index.test.tsx';
+const TAILWIND_IN_SCOPE_STORY_FILE =
+  'app/component-library/components/Texts/Text/Text.stories.tsx';
+const TAILWIND_OUT_OF_SCOPE_TEST_FILE = 'app/core/apiClient.test.ts';
+
+// The detection options travel on the rule, not on settings.tailwindcss:
+// rule options win over settings in the plugin's settings.js getOption, and
+// a shared classRegex would widen classnames-order and enforces-shorthand
+// to twClassName and className attributes.
+const TAILWIND_OPTIONS = {
+  callees: ['twClassName', 'tw', 'tw.style'],
+  classRegex: TAILWIND_CLASS_REGEX,
+  config: './tailwind.config.js',
+  tags: ['tw'],
+};
+
+interface TailwindCase {
+  name: string;
+  code: string;
+  messages: number;
+}
+
+const TAILWIND_CASES: TailwindCase[] = [
+  {
+    name: 'flags an unnecessary arbitrary value in a className attribute',
+    code: '<View className="p-[1rem]" />;\n',
+    messages: 1,
+  },
+  {
+    name: 'flags one in a twClassName attribute',
+    code: '<View twClassName="p-[1rem]" />;\n',
+    messages: 1,
+  },
+  {
+    name: 'flags one in a tw() call',
+    code: "tw('p-[1rem]');\n",
+    messages: 1,
+  },
+  {
+    name: 'flags one in a tw.style() call',
+    code: "tw.style('p-[1rem]');\n",
+    messages: 1,
+  },
+  {
+    name: 'flags one in a tagged tw template',
+    code: 'tw`p-[1rem]`;\n',
+    messages: 1,
+  },
+  {
+    name: 'flags one in a twClassName() call',
+    code: "twClassName('p-[1rem]');\n",
+    messages: 1,
+  },
+  {
+    name: 'flags both classes of a multi-class attribute in one message',
+    code: '<View className="p-[1rem] gap-[0.5rem]" />;\n',
+    messages: 1,
+  },
+  {
+    name: 'allows scale classes and preset-less arbitrary values',
+    code: '<View className="p-4 w-[37px]" />;\n',
+    messages: 0,
+  },
+];
+
+const lintTailwind = (file: string, code: string): string[] => {
+  const rule = resolvedPluginRules[file]?.[TAILWIND_RULE];
+  if (rule == null) {
+    throw new Error(`No ${TAILWIND_RULE} config was resolved for ${file}`);
+  }
+  return linter
+    .verify(
+      code,
+      {
+        files: ['**/*.{js,jsx,ts,tsx}'],
+        languageOptions: {
+          ecmaVersion: 2022,
+          sourceType: 'module',
+          parserOptions: { ecmaFeatures: { jsx: true } },
+        },
+        plugins: { tailwindcss: tailwindcssPlugin },
+        rules: { [TAILWIND_RULE]: rule },
+      },
+      { filename: path.join(REPO_ROOT, file) },
+    )
+    .filter((message) => message.ruleId === TAILWIND_RULE)
+    .map((message) => message.message);
+};
+
+describe('tailwindcss no-unnecessary-arbitrary-value', () => {
+  it('applies the wide detection to app source outside the tailwindcss trees', () => {
+    const rule = resolvedPluginRules[TAILWIND_OPTIONS_FILE]?.[TAILWIND_RULE];
+
+    expect(rule).toStrictEqual([2, TAILWIND_OPTIONS]);
+  });
+
+  it.each([
+    TAILWIND_IN_SCOPE_TEST_FILE,
+    TAILWIND_IN_SCOPE_STORY_FILE,
+  ])('keeps linting %s with the wide detection', (file) => {
+    const rule = resolvedPluginRules[file]?.[TAILWIND_RULE];
+
+    expect(rule).toStrictEqual([2, TAILWIND_OPTIONS]);
+  });
+
+  it('does not apply to a test file outside the tailwindcss trees', () => {
+    const rule =
+      resolvedPluginRules[TAILWIND_OUT_OF_SCOPE_TEST_FILE]?.[TAILWIND_RULE] ??
+      null;
+
+    expect(rule).toBeNull();
+  });
+
+  it('leaves the shared tailwindcss settings without classRegex', () => {
+    const settings = resolvedTailwindSettings[TAILWIND_COMPONENT_FILE];
+
+    expect(settings).toStrictEqual({
+      callees: ['twClassName', 'tw'],
+      config: './tailwind.config.js',
+      cssFiles: [],
+      tags: ['tw'],
+    });
+  });
+
+  it('keeps the other tailwindcss rules scoped to the two trees', () => {
+    expect(
+      resolvedPluginRules[TAILWIND_COMPONENT_FILE]?.[
+        'tailwindcss/no-custom-classname'
+      ] ?? null,
+    ).toStrictEqual([2]);
+    expect(
+      resolvedPluginRules[TAILWIND_OPTIONS_FILE]?.[
+        'tailwindcss/no-custom-classname'
+      ] ?? null,
+    ).toBeNull();
+  });
+
+  it.each(TAILWIND_CASES)('$name', ({ code, messages }) => {
+    const result = lintTailwind(TAILWIND_OPTIONS_FILE, code);
+
+    expect(result).toHaveLength(messages);
+  });
+
+  it('flags the twClassName attribute of a component file too', () => {
+    const result = lintTailwind(
+      TAILWIND_COMPONENT_FILE,
+      '<View twClassName="p-[1rem]" />;\n',
+    );
+
+    expect(result).toHaveLength(1);
   });
 });
