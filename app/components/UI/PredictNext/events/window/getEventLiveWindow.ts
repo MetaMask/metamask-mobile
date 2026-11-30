@@ -8,7 +8,7 @@ import type {
 /**
  * An Event that renders as a live timed window, such as a crypto Up/Down
  * round, instead of a standard Event. `startsAt` and `endsAt` are the clock
- * input of the window: pass them to the neutral `windowClock` module.
+ * input of the window: pass them to `getWindowTimeRemainingMs`.
  */
 export interface PredictEventLiveWindow {
   kind: PredictCryptoUpDownWindow['kind'];

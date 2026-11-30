@@ -13,3 +13,5 @@ export {
   type LiveIndexSeriesStatus,
   type UseLiveIndexSeriesOptions,
 } from './useLiveIndexSeries';
+export { getWindowTimeRemainingMs, type WindowClockInput } from './windowClock';
+export { useSharedNowMs } from './sharedClock';

@@ -1,10 +1,4 @@
 import type { PredictMarket, PredictSeries } from '../types';
-import {
-  formatWindowCountdown,
-  getAlignedWindowStartMs,
-  getWindowProgressRemaining,
-  getWindowTimeRemainingMs,
-} from '../windowClock/windowClock';
 
 const SECONDS_PER_MINUTE = 60;
 const SECONDS_PER_HOUR = 3600;
@@ -43,8 +37,16 @@ export const getSeriesDurationMs = (recurrence?: string): number => {
     : DEFAULT_SERIES_MARKET_DURATION_MS;
 };
 
-/** Moved to `windowClock` as `getAlignedWindowStartMs`. Same behaviour. */
-export const getCurrentSeriesWindowMs = getAlignedWindowStartMs;
+export const getCurrentSeriesWindowMs = (
+  durationMs: number,
+  nowMs = Date.now(),
+): number => {
+  if (!Number.isFinite(nowMs) || durationMs <= 0) {
+    return 0;
+  }
+
+  return Math.floor(nowMs / durationMs) * durationMs;
+};
 
 export const getSeriesMarketWindow = ({
   anchorMs,
@@ -61,17 +63,50 @@ export const getSeriesMarketWindow = ({
   endDateMax: new Date(anchorMs + lookahead * durationMs).toISOString(),
 });
 
-/** Moved to `windowClock` as `getWindowTimeRemainingMs`. Same behaviour. */
 export const getSeriesMarketTimeRemainingMs = (
   endDate?: string,
   nowMs = Date.now(),
-): number | undefined => getWindowTimeRemainingMs({ endsAt: endDate }, nowMs);
+): number | undefined => {
+  if (!endDate) {
+    return undefined;
+  }
 
-/** Moved to `windowClock` as `formatWindowCountdown`. Same behaviour. */
+  const endDateMs = new Date(endDate).getTime();
+  if (!Number.isFinite(endDateMs)) {
+    return undefined;
+  }
+
+  return Math.max(0, endDateMs - nowMs);
+};
+
 export const formatSeriesMarketCountdown = (
   endDate?: string,
   nowMs = Date.now(),
-): string => formatWindowCountdown({ endsAt: endDate }, nowMs);
+): string => {
+  const remainingMs = getSeriesMarketTimeRemainingMs(endDate, nowMs);
+  if (typeof remainingMs !== 'number') {
+    return '--:--';
+  }
+
+  if (remainingMs <= 0) {
+    return '00:00';
+  }
+
+  const totalSeconds = Math.ceil(remainingMs / 1000);
+  const hours = Math.floor(totalSeconds / SECONDS_PER_HOUR);
+  const minutes = Math.floor(
+    (totalSeconds % SECONDS_PER_HOUR) / SECONDS_PER_MINUTE,
+  );
+  const seconds = totalSeconds % SECONDS_PER_MINUTE;
+
+  if (hours > 0) {
+    return `${hours}:${minutes.toString().padStart(2, '0')}:${seconds
+      .toString()
+      .padStart(2, '0')}`;
+  }
+
+  return `${minutes}:${seconds.toString().padStart(2, '0')}`;
+};
 
 const pluralize = (count: number, unit: string): string =>
   `${count} ${unit}${count === 1 ? '' : 's'}`;
@@ -111,12 +146,22 @@ export const formatSeriesDuration = (durationMs: number): string => {
   return `${minutes} min`;
 };
 
-/** Moved to `windowClock` as `getWindowProgressRemaining`. Same behaviour. */
 export const getSeriesMarketProgressRemaining = (
   endDate: string | undefined,
   durationMs: number,
   nowMs = Date.now(),
-): number => getWindowProgressRemaining({ endsAt: endDate }, nowMs, durationMs);
+): number => {
+  if (durationMs <= 0) {
+    return 0;
+  }
+
+  const remainingMs = getSeriesMarketTimeRemainingMs(endDate, nowMs);
+  if (typeof remainingMs !== 'number') {
+    return 0;
+  }
+
+  return Math.min(remainingMs / durationMs, 1);
+};
 
 /**
  * Returns the market with the smallest positive time remaining (i.e. the

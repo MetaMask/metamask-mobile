@@ -1,11 +1,9 @@
-import { useCallback, useSyncExternalStore } from 'react';
-import { getAlignedWindowStartMs } from './windowClock';
+import { useSyncExternalStore } from 'react';
 
 /**
  * One shared one-second clock for every window card on screen. All
  * subscribers re-render on the same tick, and the timer stops when the last
- * subscriber leaves. Moved from `PredictCryptoUpDownMarketCard` without
- * behaviour change.
+ * subscriber leaves.
  */
 
 const CLOCK_UPDATE_OFFSET_MS = 50;
@@ -23,11 +21,10 @@ const sharedClock: SharedClock = {
 };
 
 /**
- * Test-only: resets the shared clock so tests don't leak listeners or
- * timers across cases. Mirrors the reference-counter teardown used by
- * `PredictPreviewSheetContext` (PR #30219).
+ * Test-only: resets the shared clock so tests don't leak listeners or timers
+ * across cases.
  */
-export const __resetCardClockForTest = () => {
+export const resetSharedClockForTest = () => {
   if (sharedClock.timeout) {
     clearTimeout(sharedClock.timeout);
   }
@@ -70,31 +67,6 @@ const subscribeClock = (listener: () => void) => {
 
 const getClockSnapshot = () => sharedClock.nowMs;
 
+/** The current time in ms, ticking once per second. */
 export const useSharedNowMs = () =>
   useSyncExternalStore(subscribeClock, getClockSnapshot, getClockSnapshot);
-
-export const useSharedSeriesWindowMs = (durationMs: number) => {
-  const getWindowSnapshot = useCallback(
-    () => getAlignedWindowStartMs(durationMs, sharedClock.nowMs),
-    [durationMs],
-  );
-
-  return useSyncExternalStore(
-    subscribeClock,
-    getWindowSnapshot,
-    getWindowSnapshot,
-  );
-};
-
-export const useSharedBucketedNowMs = (bucketMs: number) => {
-  const getBucketSnapshot = useCallback(
-    () => Math.floor(sharedClock.nowMs / bucketMs) * bucketMs,
-    [bucketMs],
-  );
-
-  return useSyncExternalStore(
-    subscribeClock,
-    getBucketSnapshot,
-    getBucketSnapshot,
-  );
-};
