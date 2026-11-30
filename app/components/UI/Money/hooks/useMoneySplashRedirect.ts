@@ -32,6 +32,15 @@ export const useMoneySplashRedirect = (
   }, [analyticsContext, navigateToMoneyHome]);
 
   const redirectAfterSplash = useCallback(() => {
+    if (postOnboardingRedirect?.type === MoneyPostOnboardingRedirectType.BACK) {
+      if (navigation.canGoBack()) {
+        navigation.goBack();
+      } else {
+        goToMoneyHome();
+      }
+      return;
+    }
+
     if (postOnboardingRedirect?.type === MoneyPostOnboardingRedirectType.CARD) {
       navigation.navigate(
         Routes.CARD.ROOT,

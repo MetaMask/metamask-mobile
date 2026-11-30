@@ -17,9 +17,9 @@ jest.mock('@react-navigation/native', () => ({
 jest.mock('../../../../Predict/hooks/usePredictNavigation', () => ({
   usePredictNavigation: () => ({ navigateToMarketDetails: jest.fn() }),
 }));
-const mockOpenOrderFlow = jest.fn();
+const mockOpenBuyOrder = jest.fn();
 jest.mock('../../../views/PredictOrderFlow', () => ({
-  usePredictOrderFlow: () => ({ openOrderFlow: mockOpenOrderFlow }),
+  usePredictOrderFlow: () => ({ openBuyOrder: mockOpenBuyOrder }),
 }));
 jest.mock('../../../implementation/activeVenue', () => ({
   useActiveVenue: jest.fn(),
@@ -92,17 +92,7 @@ describe('useOrderNextTrendingOutcome', () => {
 
     expect(opened).toBe(true);
     expect(beforeOpen).toHaveBeenCalledTimes(1);
-    expect(mockOpenOrderFlow).toHaveBeenCalledWith({
-      action: 'buy',
-      eventId: 'kxnfl-1',
-      venueId: 'kalshi',
-      marketId: MARKET.id,
-      side: 'yes',
-      outcomeLabel: 'Yes',
-      eventTitle: 'Packers vs Steelers',
-      eventImageUrl: undefined,
-      askPrice: '0.6',
-    });
+    expect(mockOpenBuyOrder).toHaveBeenCalledWith(EVENT, MARKET, YES);
   });
 
   it.each([
@@ -119,7 +109,7 @@ describe('useOrderNextTrendingOutcome', () => {
 
       expect(opened).toBe(false);
       expect(beforeOpen).not.toHaveBeenCalled();
-      expect(mockOpenOrderFlow).not.toHaveBeenCalled();
+      expect(mockOpenBuyOrder).not.toHaveBeenCalled();
     },
   );
 });
