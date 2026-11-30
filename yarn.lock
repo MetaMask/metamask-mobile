@@ -11856,9 +11856,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@metamask/seedless-onboarding-controller@npm:@metamask-previews/seedless-onboarding-controller@12.1.0-preview-b4b27350d":
-  version: 12.1.0-preview-b4b27350d
-  resolution: "@metamask-previews/seedless-onboarding-controller@npm:12.1.0-preview-b4b27350d"
+"@metamask/seedless-onboarding-controller@npm:^13.0.0":
+  version: 13.0.0
+  resolution: "@metamask/seedless-onboarding-controller@npm:13.0.0"
   dependencies:
     "@metamask/analytics-controller": "npm:^4.4.0"
     "@metamask/auth-network-utils": "npm:^0.5.0"
@@ -11873,7 +11873,7 @@ __metadata:
     "@noble/curves": "npm:^1.9.7"
     "@noble/hashes": "npm:^1.8.0"
     async-mutex: "npm:^0.5.0"
-  checksum: 10/eb4f6f42ce7deb9a1a88614c32f87c9213fa3c4da1a1351a105051aefab620fa205a958419e7307f9ff46a4305e18e9ce90aaa12292693e0bfcab52e30a9d3f2
+  checksum: 10/bfde167fb1b4c1d4ad31d5c901ec973b8bf949d44567fb5ec52f9bac3b4758ab2db773d586b0795e75759686621580077f0021e868f8645b04ea4b4b2b770b7c
   languageName: node
   linkType: hard
 
@@ -38456,7 +38456,7 @@ __metadata:
     "@metamask/sample-controllers": "npm:^6.1.0"
     "@metamask/scure-bip39": "npm:^2.1.1"
     "@metamask/sdk-communication-layer": "npm:0.33.1"
-    "@metamask/seedless-onboarding-controller": "npm:@metamask-previews/seedless-onboarding-controller@12.1.0-preview-b4b27350d"
+    "@metamask/seedless-onboarding-controller": "npm:^13.0.0"
     "@metamask/selected-network-controller": "npm:^27.1.0"
     "@metamask/sentinel-api-service": "npm:^2.3.0"
     "@metamask/shield-controller": "npm:^7.1.2"
