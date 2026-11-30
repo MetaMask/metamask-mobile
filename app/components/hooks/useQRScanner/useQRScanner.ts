@@ -47,6 +47,12 @@ export function useQRScanner(): { openQRScanner: () => void } {
                     navigation.navigate('ImportPrivateKeyView', {
                       screen: 'ImportPrivateKeySuccess',
                     });
+                  } else {
+                    // `false` means the seedless password is outdated; surface the
+                    // modal explicitly instead of relying on a state change.
+                    await Authentication.checkAndShowSeedlessPasswordOutdatedModal(
+                      true,
+                    );
                   }
                 } catch {
                   Alert.alert(
