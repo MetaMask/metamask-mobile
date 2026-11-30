@@ -91,7 +91,6 @@ export const PredictPortfolioScreen = () => {
     [navigation, venueId],
   );
 
-  
   return (
     <SafeAreaView
       edges={['left', 'right', 'bottom']}
@@ -138,7 +137,6 @@ export const PredictPortfolioScreen = () => {
               isPrivacyMode={Boolean(privacyMode)}
               onOpenEvent={openEvent}
               onBrowseMarkets={browseMarkets}
-            
             />
           </Box>
           <Box
