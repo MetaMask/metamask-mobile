@@ -356,7 +356,7 @@ describe('useMoneyPremiumVaultRate', () => {
       expect(result.current.rate).toBeUndefined();
     });
 
-    it('ignores the premium controls when the query is disabled', () => {
+    it('applies the premium override when the query is disabled', () => {
       setSelectors({
         remoteApyConfig: { ...PREMIUM_CONTROLS, premiumVaultApyOverride: 0.07 },
       });
@@ -365,7 +365,7 @@ describe('useMoneyPremiumVaultRate', () => {
         useMoneyPremiumVaultRate({ enabled: false }),
       );
 
-      expect(result.current.rate).toBeUndefined();
+      expect(result.current.rate).toBe('0.07');
     });
   });
 });

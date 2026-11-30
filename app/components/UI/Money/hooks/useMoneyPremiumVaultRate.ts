@@ -56,9 +56,9 @@ interface UseMoneyPremiumVaultRateResult {
  * (`vault_key`), including when no vault address is available yet. The account
  * address comes from the primary Money account.
  *
- * While the query is enabled, the `earnMoneyVaultApyControl` remote flag can
- * replace the rate (`premiumVaultApyOverride`) or fill it in after the query
- * settles with an error or no usable rate (`premiumVaultApyFallback`). The
+ * The `earnMoneyVaultApyControl` remote flag can replace the rate
+ * (`premiumVaultApyOverride`) or fill it in when no usable rate is available
+ * (`premiumVaultApyFallback`), including while the query is disabled. The
  * fallback is not used during the first load, so it does not flash.
  *
  * @param options - Optional enable flag and fallback vault. `enabled` defaults
@@ -96,9 +96,7 @@ const useMoneyPremiumVaultRate = ({
   const shouldUseFallback =
     !vaultRateQuery.isLoading && parseApy(liveRate) === undefined;
   const fallbackApy = shouldUseFallback ? premiumVaultApyFallback : undefined;
-  const configuredApy = isEnabled
-    ? (premiumVaultApyOverride ?? fallbackApy)
-    : undefined;
+  const configuredApy = premiumVaultApyOverride ?? fallbackApy;
   const rate =
     configuredApy === undefined ? liveRate : configuredApy.toString();
   const ratePercent = toApyPercent(parseApy(rate));
