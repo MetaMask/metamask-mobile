@@ -326,6 +326,23 @@ describe('useMoneyPremiumVaultRate', () => {
       },
     );
 
+    it('keeps the cached premium APY when a refetch errors', () => {
+      setSelectors({ remoteApyConfig: PREMIUM_CONTROLS });
+      mockUseQuery.mockReturnValue({
+        data: {
+          positions: [
+            { vault_address: MOCK_VAULT_ADDRESS, current_apy: '0.04' },
+          ],
+        },
+        isLoading: false,
+        isError: true,
+      } as never);
+
+      const { result } = renderHook(() => useMoneyPremiumVaultRate());
+
+      expect(result.current.rate).toBe('0.04');
+    });
+
     it('does not use the premium fallback during the first load', () => {
       setSelectors({ remoteApyConfig: PREMIUM_CONTROLS });
       mockUseQuery.mockReturnValue({

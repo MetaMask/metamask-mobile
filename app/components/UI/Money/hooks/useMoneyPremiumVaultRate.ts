@@ -94,8 +94,7 @@ const useMoneyPremiumVaultRate = ({
   const position = findVault(positions, vaultAddress, 'premium');
   const liveRate = position?.current_apy;
   const shouldUseFallback =
-    !vaultRateQuery.isLoading &&
-    (vaultRateQuery.isError || parseApy(liveRate) === undefined);
+    !vaultRateQuery.isLoading && parseApy(liveRate) === undefined;
   const fallbackApy = shouldUseFallback ? premiumVaultApyFallback : undefined;
   const configuredApy = isEnabled
     ? (premiumVaultApyOverride ?? fallbackApy)
