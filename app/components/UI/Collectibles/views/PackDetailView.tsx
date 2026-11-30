@@ -63,12 +63,16 @@ export function PackDetailView({ packCode, onOpenPack }: Props) {
 
   const { value: isSeeMoreVisible, setValue: setSeeMoreVisible } = useBoolean();
 
+  const { value: isScrolling, setValue: setScrolling } = useBoolean();
+
   const [idleKey, restartIdle] = useReducer((key: number) => key + 1, 0);
 
   useEffect(() => {
-    const timer = setTimeout(() => setSeeMoreVisible(true), seeMoreDelayMs);
+    const timer = isScrolling
+      ? undefined
+      : setTimeout(() => setSeeMoreVisible(true), seeMoreDelayMs);
     return () => clearTimeout(timer);
-  }, [idleKey, setSeeMoreVisible]);
+  }, [idleKey, isScrolling, setSeeMoreVisible]);
 
   const pack = packQuery.data;
   const cards = cardsQuery.data?.pages.flatMap((page) => page.cards) ?? [];
@@ -84,6 +88,11 @@ export function PackDetailView({ packCode, onOpenPack }: Props) {
 
   function handleScrollStart() {
     setSeeMoreVisible(false);
+    setScrolling(true);
+  }
+
+  function handleScrollEnd() {
+    setScrolling(false);
     restartIdle();
   }
 
@@ -92,7 +101,8 @@ export function PackDetailView({ packCode, onOpenPack }: Props) {
       .sort((a, b) => a - b)
       .find((offset) => offset > scrollOffset.current + 1);
 
-    handleScrollStart();
+    setSeeMoreVisible(false);
+    restartIdle();
 
     if (nextOffset !== undefined) {
       listRef.current?.scrollToOffset({ offset: nextOffset, animated: true });
@@ -217,8 +227,9 @@ export function PackDetailView({ packCode, onOpenPack }: Props) {
           onEndReached={loadMoreCards}
           onScroll={handleScroll}
           onScrollBeginDrag={handleScrollStart}
-          onScrollEndDrag={restartIdle}
-          onMomentumScrollEnd={restartIdle}
+          onScrollEndDrag={handleScrollEnd}
+          onMomentumScrollBegin={handleScrollStart}
+          onMomentumScrollEnd={handleScrollEnd}
           scrollEventThrottle={16}
           contentContainerStyle={tw.style('px-2 pb-6')}
           testID={collectiblesTestIds.packDetailList}

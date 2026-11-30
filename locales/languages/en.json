@@ -5593,7 +5593,6 @@
       "value_range": "{{min}} – {{max}}",
       "value_from": "{{min}}+",
       "in_this_pack": "In this pack",
-      "card_label": "{{name}}, {{value}}",
       "value_grade": "{{value}} · {{grade}}",
       "no_cards": "No cards to show yet",
       "cards_error": "Couldn't load these cards",

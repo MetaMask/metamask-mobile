@@ -289,4 +289,21 @@ describe('PackDetailView', () => {
       screen.queryByTestId(collectiblesTestIds.packDetailSeeMore),
     ).not.toBeOnTheScreen();
   });
+
+  it('keeps See more hidden while the user is scrolling', () => {
+    jest.useFakeTimers();
+    render(<PackDetailView packCode="pack-1" onOpenPack={jest.fn()} />);
+
+    fireEvent(
+      screen.getByTestId(collectiblesTestIds.packDetailList),
+      'scrollBeginDrag',
+    );
+    act(() => {
+      jest.advanceTimersByTime(4000);
+    });
+
+    expect(
+      screen.queryByTestId(collectiblesTestIds.packDetailSeeMore),
+    ).not.toBeOnTheScreen();
+  });
 });

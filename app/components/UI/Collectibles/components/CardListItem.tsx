@@ -33,6 +33,9 @@ export function CardListItem({ card, className = '', onPress }: Props) {
     : 'border-muted';
   const identity = [card.year, card.set].filter(Boolean).join(' ');
   const grade = [card.gradingCompany, card.grade].filter(Boolean).join(' ');
+  const rarity = card.rarity
+    ? strings(`collectibles.rarity.${card.rarity}`)
+    : undefined;
   const value =
     card.insuredValue === undefined
       ? strings('collectibles.pack_detail.no_value')
@@ -40,20 +43,12 @@ export function CardListItem({ card, className = '', onPress }: Props) {
           minimumFractionDigits: 0,
           maximumFractionDigits: 0,
         });
+  const accessibilityLabel = [card.name, identity, rarity, value, grade]
+    .filter(Boolean)
+    .join(', ');
 
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={strings('collectibles.pack_detail.card_label', {
-        name: card.name,
-        value,
-      })}
-      className={`gap-2 ${className}`}
-      pressedClassName="opacity-70"
-      disabled={!onPress}
-      onPress={() => onPress?.(card)}
-      testID={collectiblesTestIds.cardListItem(card.mint)}
-    >
+  const content = (
+    <>
       <View
         className={`overflow-hidden rounded-xl border-2 bg-muted p-2 ${frameClassName}`}
       >
@@ -95,6 +90,32 @@ export function CardListItem({ card, className = '', onPress }: Props) {
             : value}
         </Text>
       </View>
+    </>
+  );
+
+  if (!onPress) {
+    return (
+      <View
+        accessible
+        accessibilityLabel={accessibilityLabel}
+        className={`gap-2 ${className}`}
+        testID={collectiblesTestIds.cardListItem(card.mint)}
+      >
+        {content}
+      </View>
+    );
+  }
+
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      className={`gap-2 ${className}`}
+      pressedClassName="opacity-70"
+      onPress={() => onPress(card)}
+      testID={collectiblesTestIds.cardListItem(card.mint)}
+    >
+      {content}
     </Pressable>
   );
 }

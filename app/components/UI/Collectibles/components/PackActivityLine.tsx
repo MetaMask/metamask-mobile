@@ -1,5 +1,9 @@
 import React, { useEffect, useReducer } from 'react';
-import Animated, { FadeInDown, FadeOutUp } from 'react-native-reanimated';
+import Animated, {
+  FadeInDown,
+  FadeOutUp,
+  useReducedMotion,
+} from 'react-native-reanimated';
 import {
   Text,
   TextColor,
@@ -22,12 +26,16 @@ export function PackActivityLine({ activity }: Props) {
 
   const { formatCompact } = useFormatters();
 
+  const isReducedMotion = useReducedMotion();
+
   const [step, nextStep] = useReducer((value: number) => value + 1, 0);
 
   useEffect(() => {
-    const timer = setInterval(nextStep, rotationMs);
+    const timer = isReducedMotion
+      ? undefined
+      : setInterval(nextStep, rotationMs);
     return () => clearInterval(timer);
-  }, []);
+  }, [isReducedMotion]);
 
   const messages = [
     strings('collectibles.pack_detail.opened_by', {

@@ -14,7 +14,7 @@ import {
   CollectiblesCarouselEmpty,
   CollectiblesCarouselSkeleton,
 } from './CollectiblesCarousel';
-import { EpicOverdueBadge } from './EpicOverdueBadge';
+import { EpicOverdueBadge, getEpicOverdueLabel } from './EpicOverdueBadge';
 import { EpicHuntInfoSheet } from './EpicHuntInfoSheet';
 import { LandingSection } from './LandingSection';
 import { PackTile } from './PackTile';
@@ -24,6 +24,7 @@ const renderItem = ({ item }: { item: EpicHuntPack }) => (
     pack={item}
     badge={<EpicOverdueBadge code={item.code} value={item.pullsOverAverage} />}
     caption={item.subtitle}
+    badgeLabel={getEpicOverdueLabel(item.pullsOverAverage)}
   />
 );
 

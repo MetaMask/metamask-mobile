@@ -92,11 +92,19 @@ describe('CardListItem', () => {
     expect(onPress).toHaveBeenCalledWith(card);
   });
 
-  it('is disabled without onPress', () => {
+  it('is not a button without onPress', () => {
+    render(<CardListItem card={card} />);
+
+    expect(screen.queryByRole('button')).not.toBeOnTheScreen();
+  });
+
+  it('describes the whole card to screen readers', () => {
     render(<CardListItem card={card} />);
 
     expect(
-      screen.getByTestId(collectiblesTestIds.cardListItem(card.mint)),
-    ).toBeDisabled();
+      screen.getByLabelText(
+        'Lorem ipsum, 2023 Dolor Sit, Rare, $420, PSA GEM-MT 10',
+      ),
+    ).toBeOnTheScreen();
   });
 });

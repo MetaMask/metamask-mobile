@@ -79,7 +79,11 @@ export function PackDetailHeader({ pack }: Props) {
             {categoryLine}
           </Text>
         ) : null}
-        <Text variant={TextVariant.HeadingLg} className="text-center">
+        <Text
+          variant={TextVariant.HeadingLg}
+          className="text-center"
+          accessibilityRole="header"
+        >
           {pack.name}
         </Text>
       </View>

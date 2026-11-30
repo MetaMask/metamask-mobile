@@ -31,7 +31,26 @@ describe('PackTile', () => {
     [20_000, '20,000 opens, trending'],
   ])('labels a count of %d as "%s"', (openedCount, label) => {
     render(<PackTile pack={{ ...pack, openedCount }} />);
-    expect(screen.getByLabelText(label)).toBeOnTheScreen();
+    expect(
+      screen.getByLabelText(
+        strings('collectibles.packs.tile_label', {
+          name: pack.name,
+          opens: label,
+        }),
+      ),
+    ).toBeOnTheScreen();
+  });
+
+  it('labels the art with the badge label when one is passed', () => {
+    render(<PackTile pack={pack} badgeLabel="Lorem badge" />);
+    expect(
+      screen.getByLabelText(
+        strings('collectibles.packs.tile_label', {
+          name: pack.name,
+          opens: 'Lorem badge',
+        }),
+      ),
+    ).toBeOnTheScreen();
   });
 
   it('shows the formatted count', () => {

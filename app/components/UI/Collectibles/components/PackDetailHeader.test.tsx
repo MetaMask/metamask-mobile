@@ -98,4 +98,12 @@ describe('PackDetailHeader', () => {
       screen.getByTestId(collectiblesTestIds.packDetailArtFallback),
     ).toBeOnTheScreen();
   });
+
+  it('marks the pack name as a header', () => {
+    render(<PackDetailHeader pack={pack} />);
+
+    expect(
+      screen.getByRole('header', { name: 'Lorem ipsum' }),
+    ).toBeOnTheScreen();
+  });
 });

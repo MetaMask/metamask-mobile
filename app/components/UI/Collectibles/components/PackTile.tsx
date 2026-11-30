@@ -13,6 +13,7 @@ import { View } from '../../primitives/View';
 import { Pressable } from '../../primitives/Pressable';
 import { collectiblesRoutes, type CollectiblesParamList } from '../routeNames';
 import { PackArt } from './PackArt';
+import { getOpensLabel } from './PackOpensBadge';
 
 export const packTileWidth = 192;
 
@@ -21,6 +22,7 @@ interface Props {
   width?: number;
   badge?: ReactNode;
   caption?: string;
+  badgeLabel?: string;
 }
 
 export function PackTile({
@@ -28,6 +30,7 @@ export function PackTile({
   width = packTileWidth,
   badge,
   caption,
+  badgeLabel,
 }: Props) {
   const { formatCurrency } = useFormatters();
 
@@ -54,7 +57,10 @@ export function PackTile({
         {...detailLink}
         role="button"
         accessibilityRole="button"
-        accessibilityLabel={pack.name}
+        accessibilityLabel={strings('collectibles.packs.tile_label', {
+          name: pack.name,
+          opens: badgeLabel ?? getOpensLabel(pack.openedCount),
+        })}
         pressedClassName="opacity-70"
         testID={collectiblesTestIds.tileDetail(pack.code)}
       >
@@ -63,6 +69,7 @@ export function PackTile({
           openedCount={pack.openedCount}
           className="p-3"
           artClassName="h-[276px]"
+          isBadgeAccessible={false}
           badge={badge}
         />
       </Pressable>
