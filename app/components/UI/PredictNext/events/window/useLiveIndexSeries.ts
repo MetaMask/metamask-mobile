@@ -8,13 +8,19 @@ import type {
   PredictIndexPoint,
   PredictIndexSnapshot,
 } from '../../contracts/v1/liveData';
-import { PREDICT_LIVE_DATA_SERVICE_NAME } from '../../services/PredictLiveDataService';
+import {
+  PREDICT_LIVE_DATA_SERVICE_NAME,
+  type PredictIndexReplay,
+} from '../../services/PredictLiveDataService';
 import type { PredictEntityId, PredictVenueId } from '../../types';
 import {
   appendIndexPoint,
+  mergeIndexHistory,
   PREDICT_INDEX_SERIES_MAX_POINTS,
   PREDICT_INDEX_SERIES_MIN_POINT_GAP_MS,
+  toIndexPoint,
   toOrderedIndexPoints,
+  withSettledValue,
 } from '../../utils/indexSeries';
 import { isOlderLiveFrame } from '../../utils/mergeLiveData';
 
@@ -36,8 +42,13 @@ const LIVE_INDEX_NO_DATA_ERROR_CODE = 'no_live_data';
 const LIVE_INDEX_WINDOW_CLOSED_REASON = 'window_closed';
 /** Longest delay `setTimeout` takes. A later open time is checked again. */
 const MAX_TIMER_DELAY_MS = 2 ** 31 - 1;
-/** Silence after which the series counts as stale. The server sends 1 per s. */
-export const LIVE_INDEX_STALE_AFTER_MS = 15_000;
+/**
+ * Silence after which the series counts as stale. The server sends about one
+ * tick per second (one per 2 s from its REST source) and sends
+ * `upstream_stale` after 5 s with no tick, so this mostly catches a dropped
+ * socket.
+ */
+export const LIVE_INDEX_STALE_AFTER_MS = 8000;
 
 /**
  * - `idle`: not watching (disabled, no Event, the screen is not focused, or the window has not reached `opensAt`).
@@ -241,7 +252,7 @@ export const useLiveIndexSeries = (
       if (watching) {
         return true;
       }
-      if (status === 'stopped') {
+      if (disposed || status === 'stopped') {
         return false;
       }
       try {
@@ -269,7 +280,7 @@ export const useLiveIndexSeries = (
       }
     };
 
-    const armStaleTimer = () => {
+    const armStaleTimer = (delay = staleAfterMs) => {
       clearTimeout(staleTimer);
       staleTimer = setTimeout(() => {
         staleTimer = undefined;
@@ -277,10 +288,20 @@ export const useLiveIndexSeries = (
           status = 'stale';
           scheduleFlush();
         }
-      }, staleAfterMs);
+      }, delay);
     };
 
-    const onGoodFrame = ({ isTick }: { isTick: boolean }) => {
+    /**
+     * @param receivedAt - When the service received a replayed frame. Its
+     * silence counts from then, not from now.
+     */
+    const onGoodFrame = ({
+      isTick,
+      receivedAt,
+    }: {
+      isTick: boolean;
+      receivedAt?: number;
+    }) => {
       // A snapshot does not reset the count: a server that repeats "error,
       // snapshot, error" must still reach `stopped`. Only live ticks that
       // flow for a full backoff cap with no error do.
@@ -302,42 +323,52 @@ export const useLiveIndexSeries = (
           return;
         }
       }
+      const silentFor = receivedAt === undefined ? 0 : Date.now() - receivedAt;
+      clearTimeout(staleTimer);
+      staleTimer = undefined;
       if (latest?.settlementAverage?.final) {
         status = 'final';
-        clearTimeout(staleTimer);
-        staleTimer = undefined;
+      } else if (silentFor >= staleAfterMs) {
+        status = 'stale';
       } else {
         status = 'live';
-        armStaleTimer();
+        armStaleTimer(staleAfterMs - silentFor);
       }
       scheduleFlush();
     };
 
-    const onSnapshot = (snapshot: PredictIndexSnapshot) => {
+    const onSnapshot = (
+      snapshot: PredictIndexSnapshot,
+      replay?: PredictIndexReplay,
+    ) => {
       if (snapshot.venueId !== venueId || snapshot.eventId !== eventId) {
         return;
       }
       const { points, ...tick } = snapshot;
-      if (latest && isOlderLiveFrame(tick, latest)) {
+      // Not newer than what we hold (a replay for another watcher, or a
+      // snapshot behind the ticks): take its history, keep the status.
+      if (latest && !isOlderLiveFrame(latest, tick)) {
+        buffer = mergeIndexHistory(points, buffer, bufferOptions);
+        scheduleFlush();
         return;
       }
       buffer = toOrderedIndexPoints(points, bufferOptions);
       latest = tick;
-      onGoodFrame({ isTick: false });
+      onGoodFrame({ isTick: false, receivedAt: replay?.receivedAt });
     };
 
-    const onTick = (tick: PredictIndexLive) => {
-      if (tick.venueId !== venueId || tick.eventId !== eventId) {
+    const onTick = (incoming: PredictIndexLive) => {
+      if (incoming.venueId !== venueId || incoming.eventId !== eventId) {
         return;
       }
-      if (latest && isOlderLiveFrame(tick, latest)) {
+      if (latest && isOlderLiveFrame(incoming, latest)) {
         return;
       }
-      appendIndexPoint(
-        buffer,
-        { time: tick.observedAt, value: tick.average60s },
-        { ...bufferOptions, final: tick.settlementAverage?.final === true },
-      );
+      const tick = withSettledValue(incoming, latest);
+      appendIndexPoint(buffer, toIndexPoint(tick), {
+        ...bufferOptions,
+        final: tick.settlementAverage?.final === true,
+      });
       latest = tick;
       onGoodFrame({ isTick: true });
     };
@@ -376,7 +407,8 @@ export const useLiveIndexSeries = (
         : backoffBaseMs;
       retryTimer = setTimeout(() => {
         retryTimer = undefined;
-        if (watch()) {
+        // A replayed frame has armed its own timer.
+        if (watch() && staleTimer === undefined) {
           armStaleTimer();
         }
       }, delay);
@@ -475,7 +507,7 @@ export const useLiveIndexSeries = (
               series: { ...IDLE_SERIES, status: 'loading' },
             },
       );
-      if (watch()) {
+      if (watch() && staleTimer === undefined) {
         armStaleTimer();
       }
     };

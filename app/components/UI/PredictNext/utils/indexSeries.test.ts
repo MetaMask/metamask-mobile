@@ -1,9 +1,16 @@
-import type { PredictIndexPoint } from '../contracts/v1/liveData';
+import type {
+  PredictIndexLive,
+  PredictIndexPoint,
+} from '../contracts/v1/liveData';
+import type { PredictEntityId, PredictVenueId } from '../types';
 import {
   appendIndexPoint,
+  mergeIndexHistory,
   PREDICT_INDEX_SERIES_MAX_POINTS,
   PREDICT_INDEX_SERIES_MIN_POINT_GAP_MS,
+  toIndexPoint,
   toOrderedIndexPoints,
+  withSettledValue,
 } from './indexSeries';
 
 const START = Date.parse('2026-11-26T23:00:00.000Z');
@@ -13,6 +20,73 @@ const point = (seconds: number, value = String(60000 + seconds)) =>
     time: new Date(START + seconds * 1000).toISOString(),
     value,
   }) as PredictIndexPoint;
+
+const live = (
+  seconds: number,
+  extra: Partial<PredictIndexLive> = {},
+): PredictIndexLive => ({
+  venueId: 'kalshi' as PredictVenueId,
+  eventId: 'KXBTC15M-26NOV261815' as PredictEntityId,
+  coin: 'BTC',
+  average60s: String(60000 + seconds),
+  observedAt: point(seconds).time,
+  ...extra,
+});
+
+describe('mergeIndexHistory', () => {
+  it('puts the history first and keeps the held points after it, thinned', () => {
+    const merged = mergeIndexHistory(
+      [point(0), point(5)],
+      [point(7), point(12), point(13)],
+    );
+
+    expect(merged).toEqual([point(0), point(5), point(12)]);
+  });
+
+  it('returns the same series when the history is the held series', () => {
+    const held = [point(0), point(5)];
+
+    expect(mergeIndexHistory(held, held)).toEqual(held);
+  });
+});
+
+describe('withSettledValue', () => {
+  const settled = { samples: 59, final: true };
+
+  it('fills a missing final value from the previous average', () => {
+    expect(
+      withSettledValue(live(7, { settlementAverage: settled }), live(5))
+        .settlementAverage,
+    ).toEqual({ ...settled, value: '60005' });
+  });
+
+  it('leaves a frame with a value, a non-final frame or no previous alone', () => {
+    const withValue = live(7, {
+      settlementAverage: { ...settled, value: '60007' },
+    });
+    const notFinal = live(7, {
+      settlementAverage: { samples: 50, final: false },
+    });
+    const first = live(7, { settlementAverage: settled });
+
+    expect(withSettledValue(withValue, live(5))).toBe(withValue);
+    expect(withSettledValue(notFinal, live(5))).toBe(notFinal);
+    expect(withSettledValue(first, undefined)).toBe(first);
+  });
+});
+
+describe('toIndexPoint', () => {
+  it('uses the settled value on the final frame, else the average', () => {
+    expect(
+      toIndexPoint(
+        live(7, {
+          settlementAverage: { value: '1', samples: 60, final: true },
+        }),
+      ),
+    ).toEqual(point(7, '1'));
+    expect(toIndexPoint(live(7))).toEqual(point(7));
+  });
+});
 
 describe('appendIndexPoint', () => {
   it('replaces the last point with a final point inside the minimum gap', () => {

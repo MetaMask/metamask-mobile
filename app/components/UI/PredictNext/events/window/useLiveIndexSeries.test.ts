@@ -245,10 +245,60 @@ describe('useLiveIndexSeries', () => {
       advance(LIVE_INDEX_FLUSH_INTERVAL_MS);
 
       expect(result.current.status).toBe('final');
-      expect(result.current.points.map(({ time }) => time)).toEqual([
-        iso(0),
-        iso(7),
+      expect(result.current.points).toEqual([
+        { time: iso(0), value: '60000.00' },
+        { time: iso(7), value: '60005.00' },
       ]);
+    });
+
+    it('settles a final tick with no settlement value at the last average', () => {
+      const { result } = setup();
+      act(() => publish(SNAPSHOT_EVENT, snapshot(5, [0, 5])));
+
+      act(() =>
+        publish(
+          TICK_EVENT,
+          tick(7, { settlementAverage: { samples: 59, final: true } }),
+        ),
+      );
+      advance(LIVE_INDEX_FLUSH_INTERVAL_MS);
+
+      expect(result.current.latest?.average60s).toBe('60007.00');
+      expect(result.current.latest?.settlementAverage?.value).toBe('60005.00');
+    });
+
+    it('keeps the final settlement value it was sent', () => {
+      const { result } = setup();
+      act(() => publish(SNAPSHOT_EVENT, snapshot(5, [0, 5])));
+
+      act(() =>
+        publish(
+          TICK_EVENT,
+          tick(10, {
+            settlementAverage: { value: '60010.00', samples: 60, final: true },
+          }),
+        ),
+      );
+      advance(LIVE_INDEX_FLUSH_INTERVAL_MS);
+
+      expect(result.current.latest?.settlementAverage?.value).toBe('60010.00');
+      expect(result.current.points[2]).toEqual({
+        time: iso(10),
+        value: '60010.00',
+      });
+    });
+
+    it('keeps its status when a snapshot is not newer than its series', () => {
+      const { result } = setup({ staleAfterMs: 5000 });
+      act(() => publish(SNAPSHOT_EVENT, snapshot(3, [0])));
+      advance(5000);
+      expect(result.current.status).toBe('stale');
+
+      act(() => publish(SNAPSHOT_EVENT, snapshot(3, [0])));
+      advance(LIVE_INDEX_FLUSH_INTERVAL_MS);
+
+      expect(result.current.status).toBe('stale');
+      expect(result.current.points).toHaveLength(1);
     });
 
     it('marks the window final when the snapshot already has the final average', () => {
@@ -830,6 +880,19 @@ describe('useLiveIndexSeries', () => {
       rerender({});
 
       expect(calls(WATCH)).toHaveLength(2);
+    });
+
+    it('leaves one watch held after a blur during a backoff and a refocus', () => {
+      const { rerender } = setup();
+      act(() => publish(FAILED_EVENT, failure()));
+
+      mockIsFocused = false;
+      rerender({});
+      mockIsFocused = true;
+      rerender({});
+      advance(60_000);
+
+      expect(calls(WATCH).length - calls(UNWATCH).length).toBe(1);
     });
 
     it('starts a fresh series after a stop when focus returns', () => {

@@ -1,4 +1,7 @@
-import type { PredictIndexPoint } from '../contracts/v1/liveData';
+import type {
+  PredictIndexLive,
+  PredictIndexPoint,
+} from '../contracts/v1/liveData';
 
 /**
  * Most points a window series holds. The snapshot already covers a whole
@@ -96,3 +99,48 @@ export const toOrderedIndexPoints = (
     ? ordered.slice(ordered.length - maxPoints)
     : ordered;
 };
+
+/**
+ * Builds a new buffer from a snapshot that is not newer than the series
+ * already held: the snapshot's points, then the held points after them. The
+ * held points are thinned the same way as live ticks.
+ */
+export const mergeIndexHistory = (
+  history: readonly PredictIndexPoint[],
+  buffer: readonly PredictIndexPoint[],
+  options: IndexSeriesOptions = {},
+): PredictIndexPoint[] => {
+  const merged = toOrderedIndexPoints(history, options);
+  buffer.forEach((point) => appendIndexPoint(merged, point, options));
+  return merged;
+};
+
+/**
+ * A final tick with no `settlementAverage.value` settles at the last
+ * `average60s` before it, not at its own (post-close) average.
+ */
+export const withSettledValue = (
+  tick: PredictIndexLive,
+  previous: PredictIndexLive | undefined,
+): PredictIndexLive => {
+  const settlement = tick.settlementAverage;
+  if (!settlement?.final || settlement.value !== undefined || !previous) {
+    return tick;
+  }
+  return {
+    ...tick,
+    settlementAverage: { ...settlement, value: previous.average60s },
+  };
+};
+
+/** The series point of a tick. The final point carries the settled value. */
+export const toIndexPoint = ({
+  observedAt,
+  average60s,
+  settlementAverage,
+}: PredictIndexLive): PredictIndexPoint => ({
+  time: observedAt,
+  value:
+    (settlementAverage?.final ? settlementAverage.value : undefined) ??
+    average60s,
+});
