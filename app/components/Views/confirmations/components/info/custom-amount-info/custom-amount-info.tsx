@@ -12,6 +12,7 @@ import {
   TransactionType,
   hasTransactionType,
 } from '@metamask/transaction-controller';
+import { BUY_FALLBACK_PAY_TYPES } from '../../../constants/confirmations';
 import { AlertMessage } from '../../alerts/alert-message';
 import { PayTokenAmount, PayTokenAmountSkeleton } from '../../pay-token-amount';
 import { BalanceProjection } from '../../../../../UI/Money/components/BalanceProjection';
@@ -103,13 +104,6 @@ import {
 } from '@metamask/design-system-react-native';
 
 const AMOUNT_UPDATE_ERROR_PREFIX = 'MetaMask Pay: Amount Update: ';
-
-// Buy crypto when a skipped prefill means nothing can fund the deposit.
-// Money account deposit is excluded (CONF-2285, PRED-1533).
-const BUY_FALLBACK_WHEN_PREFILL_SKIPPED: TransactionType[] = [
-  TransactionType.perpsDeposit,
-  TransactionType.predictDeposit,
-];
 
 export interface CustomAmountInfoProps {
   autoSelectFiatPayment?: boolean;
@@ -494,7 +488,7 @@ export const CustomAmountInfo: React.FC<CustomAmountInfoProps> = memo(
 
     const showBuyForSkippedPrefill =
       skipDepositPrefill &&
-      hasTransactionType(transactionMeta, BUY_FALLBACK_WHEN_PREFILL_SKIPPED);
+      hasTransactionType(transactionMeta, BUY_FALLBACK_PAY_TYPES);
 
     const showBuyButton =
       (!hasPaymentOption || hasAccountNoFunds) &&
