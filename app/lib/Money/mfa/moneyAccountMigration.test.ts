@@ -9,6 +9,11 @@ import {
 import Logger from '../../../util/Logger';
 import { trackMoneyMfaSetupStatus } from '../../../util/analytics/moneyMfaTracking';
 import { endTrace, TraceName } from '../../../util/trace';
+import { markMpcBackupRekeyed } from './rekeyMpcBackup';
+
+jest.mock('./rekeyMpcBackup', () => ({
+  markMpcBackupRekeyed: jest.fn(async () => Promise.resolve()),
+}));
 
 jest.mock('../../../store/storage-wrapper', () => ({
   __esModule: true,
@@ -98,6 +103,7 @@ describe('moneyAccountMigration', () => {
 
     expect(mockStartMigration).toHaveBeenCalledTimes(1);
     expect(moneyAccountMigration.getStatus()).toBe('done');
+    expect(markMpcBackupRekeyed).toHaveBeenCalledTimes(1);
   });
 
   it('finishes a resumed run without restarting when CHOMP already migrated the Money account', async () => {

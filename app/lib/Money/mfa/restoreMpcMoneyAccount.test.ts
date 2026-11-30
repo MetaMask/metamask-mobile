@@ -1,6 +1,11 @@
 import Engine from '../../../core/Engine';
 import Logger from '../../../util/Logger';
 import { restoreMpcMoneyAccount } from './restoreMpcMoneyAccount';
+import { markMpcBackupRekeyed } from './rekeyMpcBackup';
+
+jest.mock('./rekeyMpcBackup', () => ({
+  markMpcBackupRekeyed: jest.fn(async () => Promise.resolve()),
+}));
 
 jest.mock('../../../core/Engine', () => ({
   __esModule: true,
@@ -54,6 +59,7 @@ describe('restoreMpcMoneyAccount', () => {
     expect(mockCreateMoneyAccount).toHaveBeenCalledWith({ type: 'mpc' });
     expect(mockSetDefault).toHaveBeenCalledWith(MPC_ID);
     expect(mockRefresh).toHaveBeenCalledTimes(1);
+    expect(markMpcBackupRekeyed).toHaveBeenCalledTimes(1);
   });
 
   it('resolves without waiting for the lifecycle refresh', async () => {

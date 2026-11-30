@@ -116,8 +116,13 @@ import {
   type VbaEligibility,
 } from '../../../Ramp/Views/VirtualBankAccount/hooks/useVbaEligibility';
 import { GLASS_SURFACE_SHEEN_TEST_ID } from '../../../../../component-library/components-temp/BoxGlass';
+import { rekeyMpcBackup } from '../../../../../lib/Money/mfa/rekeyMpcBackup';
 
 let mockIsMoneyGlass = false;
+jest.mock('../../../../../lib/Money/mfa/rekeyMpcBackup', () => ({
+  rekeyMpcBackup: jest.fn(async () => Promise.resolve()),
+}));
+
 jest.mock('../../../../hooks/useIsGlassSurfaceEnabled', () => ({
   useIsGlassSurfaceEnabled: () => mockIsMoneyGlass,
 }));
@@ -2986,6 +2991,22 @@ describe('MoneyHomeView', () => {
 
         expectSignInStarted(false);
       });
+    });
+
+    it('rotates a pre-existing MPC backup to the current key when 2-step verification is enabled', () => {
+      mockMfaStatus('enabled');
+
+      renderWithProvider(<MoneyHomeView />);
+
+      expect(rekeyMpcBackup).toHaveBeenCalledTimes(1);
+    });
+
+    it('leaves the MPC backup alone until 2-step verification is enabled', () => {
+      mockMfaStatus('not_set_up');
+
+      renderWithProvider(<MoneyHomeView />);
+
+      expect(rekeyMpcBackup).not.toHaveBeenCalled();
     });
 
     it('opens the Transfer sheet when 2-step verification is enabled', () => {

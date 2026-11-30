@@ -15,6 +15,7 @@ import {
   type MoneyMfaSetupFailedStep,
   type MoneyMfaSetupTrigger,
 } from '../../../util/analytics/moneyMfaTracking';
+import { markMpcBackupRekeyed } from './rekeyMpcBackup';
 
 export type MoneyAccountMigrationStatus =
   | 'not_started'
@@ -204,6 +205,9 @@ export const moneyAccountMigration = {
       duration_ms: Date.now() - startedAt,
     });
     endTrace({ name: TraceName.MoneyMfaSetup, status: 'ok' });
+    markMpcBackupRekeyed().catch((error: Error) =>
+      Logger.error(error, 'Money MPC backup key state not saved'),
+    );
     setStatus('done');
   },
   reset: () => {

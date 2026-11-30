@@ -1,5 +1,6 @@
 import Engine from '../../../core/Engine';
 import Logger from '../../../util/Logger';
+import { markMpcBackupRekeyed } from './rekeyMpcBackup';
 
 /** Restores the MPC Money account from its key-share backup after 2-step verification. */
 export const restoreMpcMoneyAccount = async (
@@ -15,6 +16,9 @@ export const restoreMpcMoneyAccount = async (
       `Restored MPC Money account ${account.address} does not match ${expectedAddress}`,
     );
   }
+  markMpcBackupRekeyed().catch((error: Error) =>
+    Logger.error(error, 'Money MPC backup key state not saved'),
+  );
   // Default it now so Money switches without waiting on CHOMP; MALC agrees once it refreshes.
   MoneyAccountController.setDefaultMoneyAccount(account.id);
   MoneyAccountLifecycleController.refresh().catch((error: Error) =>
