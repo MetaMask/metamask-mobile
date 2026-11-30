@@ -35,7 +35,7 @@ const TONE_TEXT_COLOR: Record<UpDownChartTone, TextColor> = {
 interface UpDownChartProps {
   /**
    * The live series (60-second average), oldest first. Keep the identity
-   * while the data is the same (`useStablePointValues`): the chart is memoised
+   * while the data is the same (`usePointValues`): the chart is memoised
    * on it.
    */
   values: readonly number[];

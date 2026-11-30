@@ -227,14 +227,17 @@ const PredictFeedContent = ({
   );
   // The standard Crypto Feed can list the windows the live block shows. An
   // Event shows once: in the live block, with its one pair of watches.
+  // Keyed on the ids, not the array: a live quote makes a new array several
+  // times a second, and the standard list must not rebuild each time.
+  const liveWindowIds = liveWindowEvents.map((event) => event.id).join('|');
   const feedEvents = useMemo(() => {
-    const liveIds = new Set(liveWindowEvents.map((event) => event.id));
+    const liveIds = new Set(liveWindowIds ? liveWindowIds.split('|') : []);
     return (
       data?.pages
         .flatMap((page) => page.events)
         .filter((event) => !liveIds.has(event.id)) ?? []
     );
-  }, [data, liveWindowEvents]);
+  }, [data, liveWindowIds]);
   const [viewableEventIds, setViewableEventIds] = useState<
     readonly PredictEntityId[]
   >([]);

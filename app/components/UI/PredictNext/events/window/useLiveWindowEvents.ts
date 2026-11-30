@@ -11,6 +11,17 @@ const NO_EVENTS: readonly PredictEvent[] = [];
 const MAX_TIMER_MS = 60_000;
 /** Past the boundary, so the clock has crossed it when the timer fires. */
 const BOUNDARY_SLACK_MS = 50;
+/**
+ * A closed window with no successor stays this long, then leaves the list. It
+ * is longer than the card's own wait for the roll-over (10 reads, about 30 s),
+ * so the card hides first and the surfaces then stop counting it.
+ */
+export const CLOSED_WINDOW_GRACE_MS = 45_000;
+
+const getCloseTime = (event: PredictEvent): number | undefined => {
+  const liveWindow = getEventLiveWindow(event);
+  return liveWindow ? Date.parse(liveWindow.endsAt) : undefined;
+};
 
 /**
  * Whether an Event takes the Up/Down card: a Kalshi Event with a valid
@@ -29,7 +40,8 @@ const getOpenTime = (event: PredictEvent): number | undefined => {
  * Drops a window once a newer window of the same coin has opened. A Feed can
  * list the closed window and the next one together for a moment; only the
  * newer one shows. A window whose successor has not opened yet stays, and so
- * does the only window of a coin.
+ * does the only window of a coin, until it has been closed for
+ * `CLOSED_WINDOW_GRACE_MS`.
  */
 export const dropSupersededWindows = (
   events: readonly PredictEvent[],
@@ -40,6 +52,13 @@ export const dropSupersededWindows = (
     const openTime = getOpenTime(event);
     if (!liveWindow || openTime === undefined) {
       return true;
+    }
+    const closeTime = getCloseTime(event);
+    if (
+      closeTime !== undefined &&
+      closeTime + CLOSED_WINDOW_GRACE_MS <= nowMs
+    ) {
+      return false;
     }
     return !events.some((other) => {
       const otherWindow = getEventLiveWindow(other);
@@ -71,7 +90,7 @@ export const useLiveWindowEvents = (
 ) => {
   const isEnabled = useUpDownEnabled(venueId);
   const feed = useFeed(venueId, isEnabled ? feedId : undefined, params);
-  const [nowMs, setNowMs] = useState(() => Date.now());
+  const [tickMs, setTickMs] = useState(() => Date.now());
   const listed = useMemo(
     () =>
       feed.data?.pages
@@ -83,22 +102,34 @@ export const useLiveWindowEvents = (
   useEffect(() => {
     const now = Date.now();
     const next = listed
-      .map(getOpenTime)
+      .flatMap((event) => {
+        const closeTime = getCloseTime(event);
+        return [
+          getOpenTime(event),
+          closeTime === undefined
+            ? undefined
+            : closeTime + CLOSED_WINDOW_GRACE_MS,
+        ];
+      })
       .filter((time): time is number => time !== undefined && time > now);
     if (next.length === 0) {
       return undefined;
     }
     const delayMs = Math.min(Math.min(...next) - now, MAX_TIMER_MS);
     const timer = setTimeout(
-      () => setNowMs(Date.now()),
+      () => setTickMs(Date.now()),
       delayMs + BOUNDARY_SLACK_MS,
     );
     return () => clearTimeout(timer);
-  }, [listed, nowMs]);
+  }, [listed, tickMs]);
 
+  // The clock is read again whenever the Feed lists new windows, not only at
+  // a timer: a Feed that lists the next window after it opened sets no timer.
   const events = useMemo(
-    () => dropSupersededWindows(listed, nowMs),
-    [listed, nowMs],
+    () => dropSupersededWindows(listed, Math.max(tickMs, Date.now())),
+    // `tickMs` re-runs the check at each boundary timer.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [listed, tickMs],
   );
 
   return { events, isLoading: feed.isLoading, isError: feed.isError };

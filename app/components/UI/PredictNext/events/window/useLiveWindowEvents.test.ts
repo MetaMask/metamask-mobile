@@ -10,6 +10,7 @@ import type {
   PredictVenueId,
 } from '../../types';
 import {
+  CLOSED_WINDOW_GRACE_MS,
   dropSupersededWindows,
   useLiveWindowEvents,
 } from './useLiveWindowEvents';
@@ -68,10 +69,19 @@ describe('dropSupersededWindows', () => {
     expect(result.map((event) => event.id)).toEqual(['btc-1', 'btc-2']);
   });
 
-  it('keeps the only window of a coin', () => {
-    expect(dropSupersededWindows([closed], BASE + 60 * MINUTE)).toEqual([
-      closed,
-    ]);
+  it('keeps the only window of a coin just after its close', () => {
+    expect(dropSupersededWindows([closed], BASE + 15 * MINUTE + 1_000)).toEqual(
+      [closed],
+    );
+  });
+
+  it('drops the only window of a coin once it has been closed for the grace time', () => {
+    expect(
+      dropSupersededWindows(
+        [closed],
+        BASE + 15 * MINUTE + CLOSED_WINDOW_GRACE_MS,
+      ),
+    ).toEqual([]);
   });
 });
 
@@ -138,5 +148,38 @@ describe('useLiveWindowEvents', () => {
     });
 
     expect(result.current.events.map((event) => event.id)).toEqual(['btc-2']);
+  });
+
+  it('drops the closed window when the Feed lists the next one only after it opened', () => {
+    // The hook mounted at 12:14. The roll-over read arrives at 12:15:01 with
+    // both windows: no timer was set for the open time, which is in the past.
+    givenFeed(windowEvent('btc-1', 'BTC', BASE));
+    const { result, rerender } = renderHook(() =>
+      useLiveWindowEvents(KALSHI, FEED, PARAMS),
+    );
+
+    jest.setSystemTime(BASE + 15 * MINUTE + 1_000);
+    givenFeed(
+      windowEvent('btc-1', 'BTC', BASE),
+      windowEvent('btc-2', 'BTC', BASE + 15 * MINUTE),
+    );
+    rerender({});
+
+    expect(result.current.events.map((event) => event.id)).toEqual(['btc-2']);
+  });
+
+  it('drops a closed window that has no successor after the grace time', () => {
+    jest.setSystemTime(BASE + 15 * MINUTE - 1_000);
+    givenFeed(windowEvent('btc-1', 'BTC', BASE));
+    const { result } = renderHook(() =>
+      useLiveWindowEvents(KALSHI, FEED, PARAMS),
+    );
+    expect(result.current.events).toHaveLength(1);
+
+    act(() => {
+      jest.advanceTimersByTime(1_000 + CLOSED_WINDOW_GRACE_MS + 100);
+    });
+
+    expect(result.current.events).toEqual([]);
   });
 });
