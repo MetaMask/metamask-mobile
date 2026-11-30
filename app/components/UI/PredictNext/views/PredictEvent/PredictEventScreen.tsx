@@ -6,6 +6,7 @@ import React, {
   useState,
 } from 'react';
 import { ScrollView } from 'react-native';
+import { useQueryClient } from '@tanstack/react-query';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import {
   useNavigation,
@@ -27,6 +28,7 @@ import {
   getGameMoneylineMarkets,
 } from '../../events/game';
 import { useEvent } from '../../hooks/useEvent';
+import { marketDataQueries } from '../../queries/marketDataQueries';
 import { useEventWithLiveData } from '../../hooks/useEventWithLiveData';
 import type { LiveMarketWatchScope } from '../../hooks/useEventsWithLiveData';
 import { useEventWindow } from '../../events/window';
@@ -375,10 +377,16 @@ export const PredictEventScreen = (): React.ReactElement => {
   const handleSettlementInfoClose = useCallback(() => {
     setIsSettlementInfoOpen(false);
   }, []);
-  const { refetch: refetchEvent } = query;
+  const queryClient = useQueryClient();
+  // `refetch()` would be answered from PredictMarketDataService's own cache
+  // (60 s stale time). Invalidating marks that cache stale too, so the read
+  // reaches the backend.
   const handleWindowRefresh = useCallback(
-    async () => refetchEvent(),
-    [refetchEvent],
+    async () =>
+      queryClient.invalidateQueries({
+        queryKey: marketDataQueries.getEvent(venueId, eventId).queryKey,
+      }),
+    [eventId, queryClient, venueId],
   );
   /** Moves the screen to the next Up/Down window in place, as the Polymarket
    * Up/Down page moves to the live window, so Back still leaves the Event. */

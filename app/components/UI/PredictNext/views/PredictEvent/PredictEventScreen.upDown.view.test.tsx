@@ -667,6 +667,53 @@ describe('PredictEventScreen for an Up/Down window', () => {
       ).toBe(false);
     });
 
+    it('reads the settled price from the backend, not the cached Event, on refresh', async () => {
+      const determinedEvent: PredictEvent = {
+        ...settledEvent,
+        window: settledEvent.window && {
+          ...settledEvent.window,
+          settledPrice: undefined,
+        },
+      };
+      let currentEvent: PredictEvent = determinedEvent;
+      mockPredictNextMessenger(async (action: string) => {
+        if (action === 'PredictMarketDataService:getEvent') {
+          return Promise.resolve(currentEvent);
+        }
+        if (action === 'PredictPortfolioService:getPositions') {
+          return Promise.resolve({ venueId, positions: [] });
+        }
+        return Promise.resolve(undefined);
+      });
+
+      const view = renderEvent(determinedEvent, UP_DOWN_ENABLED);
+      expect(
+        await view.findByTestId(UpDownEventBodyTestIds.RESULT_TITLE),
+      ).toHaveTextContent('Down won');
+      expect(
+        view.getByTestId(UpDownEventBodyTestIds.CURRENT_PRICE_VALUE),
+      ).toHaveTextContent('--');
+
+      currentEvent = settledEvent;
+      const scrollView = view.getByTestId(UpDownEventBodyTestIds.SCROLL_VIEW);
+      await act(async () => {
+        await scrollView.props.refreshControl.props.onRefresh();
+      });
+
+      expect(messengerCall).toHaveBeenCalledWith(
+        'PredictMarketDataService:invalidateQueries',
+        expect.objectContaining({
+          queryKey: [
+            'PredictMarketDataService:getEvent',
+            venueId,
+            settledEvent.id,
+          ],
+        }),
+        undefined,
+      );
+      expect(await view.findByText('$60,461.27')).toBeOnTheScreen();
+    });
+
     it('releases the live watch and refreshes Positions once a watched window resolves', async () => {
       let currentEvent = liveEvent;
       let currentPositions: unknown[] = [upPosition(liveEvent)];
