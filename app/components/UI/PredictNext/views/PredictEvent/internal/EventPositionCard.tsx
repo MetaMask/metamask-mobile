@@ -119,37 +119,58 @@ interface ResolvedResult {
 }
 
 /**
+ * Whether a resolved Position won. The Market's `result` decides, because the
+ * Position's PnL includes the entry fees: a winner can show a PnL of zero or
+ * below. Without a result, a payout above zero means it won; the PnL sign is
+ * the last resort. `undefined` when none of them says.
+ */
+const didPositionWin = (
+  position: PredictPosition,
+  market?: PredictMarket,
+): boolean | undefined => {
+  const { currentValue, unrealizedPnl } = position;
+  if (market?.result !== undefined) {
+    return market.result === position.side;
+  }
+  if (currentValue !== undefined) {
+    return Number(currentValue) > 0;
+  }
+  if (unrealizedPnl !== undefined && Number(unrealizedPnl) !== 0) {
+    return Number(unrealizedPnl) > 0;
+  }
+  return undefined;
+};
+
+/**
  * How a resolved Position ended, as the Polymarket Up/Down page writes it:
- * "Won $X" (what it paid) or "Lost $X" (what it cost). It comes from the
- * Position's own value and cost. A Position without them falls back to the
- * Market's `result`: "Down won". Neither: no line.
+ * "Won $X" (what it paid) or "Lost $X" (what it cost). Which one comes from
+ * {@link didPositionWin}; the amount is the Position's own value (a win) or
+ * cost (a loss). When that amount is missing, the line names the winning side
+ * from the Market's `result` ("Down won"). Neither: no line.
  */
 const getResolvedResult = (
   position: PredictPosition,
   market?: PredictMarket,
 ): ResolvedResult | undefined => {
-  const { costBasis, currentValue, unrealizedPnl } = position;
-  if (
-    unrealizedPnl !== undefined &&
-    costBasis !== undefined &&
-    currentValue !== undefined &&
-    Number(unrealizedPnl) !== 0
-  ) {
-    return Number(unrealizedPnl) > 0
-      ? {
-          text: strings('predict_next.event.position.won', {
-            amount: formatUsdAmount(currentValue),
-          }),
-          tone: 'won',
-          isSensitive: true,
-        }
-      : {
-          text: strings('predict_next.event.position.lost', {
-            amount: formatUsdAmount(costBasis),
-          }),
-          tone: 'lost',
-          isSensitive: true,
-        };
+  const { costBasis, currentValue } = position;
+  const didWin = didPositionWin(position, market);
+  if (didWin === true && currentValue !== undefined) {
+    return {
+      text: strings('predict_next.event.position.won', {
+        amount: formatUsdAmount(currentValue),
+      }),
+      tone: 'won',
+      isSensitive: true,
+    };
+  }
+  if (didWin === false && costBasis !== undefined) {
+    return {
+      text: strings('predict_next.event.position.lost', {
+        amount: formatUsdAmount(costBasis),
+      }),
+      tone: 'lost',
+      isSensitive: true,
+    };
   }
   const winner = market?.outcomes.find(
     (outcome) => outcome.side === market.result,

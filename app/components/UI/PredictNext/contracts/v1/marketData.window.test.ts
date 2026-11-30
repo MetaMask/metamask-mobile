@@ -173,10 +173,6 @@ describe('Event window contract', () => {
     ['negative price decimals', { priceDecimals: -1 }],
     ['fractional price decimals', { priceDecimals: 1.5 }],
     ['zero averaging seconds', { averagingSeconds: 0 }],
-    [
-      'a next round with a bad time',
-      { next: { eventId: 'next', opensAt: 'soon' } },
-    ],
   ])('keeps the Event standard for %s', (_name, overrides) => {
     const event = parsePredictEvent(
       withWindow({ ...liveEvent.window, ...overrides }),
@@ -248,6 +244,67 @@ describe('Event window contract', () => {
 
       expect(event.markets[0].result).toBeUndefined();
       expect(event.markets[0].settlementValue).toBeUndefined();
+    });
+  });
+
+  describe('tolerant optional fields', () => {
+    it('keeps the window and drops a next round with a bad open time', () => {
+      const event = parsePredictEvent(
+        withWindow({
+          ...liveEvent.window,
+          next: { ...liveEvent.window.next, opensAt: 'not a time' },
+        }),
+      );
+
+      expect(event.window).toMatchObject({
+        kind: 'crypto_up_down',
+        coin: 'BTC',
+        priceToBeat: '60461.27',
+      });
+      expect(event.window?.next).toBeUndefined();
+      expect(DevLogger.log).toHaveBeenCalledWith(
+        expect.stringContaining('`next`'),
+        expect.anything(),
+      );
+    });
+
+    it('keeps the window and drops a bad settled price', () => {
+      const event = parsePredictEvent(
+        withWindow({ ...liveEvent.window, settledPrice: 'abc' }),
+      );
+
+      expect(event.window).toMatchObject({
+        kind: 'crypto_up_down',
+        priceToBeat: '60461.27',
+      });
+      expect(event.window?.settledPrice).toBeUndefined();
+      expect(event.window?.next).toBeDefined();
+      expect(DevLogger.log).toHaveBeenCalledWith(
+        expect.stringContaining('`settledPrice`'),
+        expect.anything(),
+      );
+    });
+
+    it('still drops the whole window for a bad price to beat', () => {
+      const event = parsePredictEvent(
+        withWindow({ ...liveEvent.window, priceToBeat: 'abc' }),
+      );
+
+      expect(event.window).toBeUndefined();
+      expect(event.markets).toHaveLength(liveEvent.markets.length);
+    });
+
+    it.each([
+      ['coin', ''],
+      ['priceDecimals', 1.5],
+      ['indexName', ''],
+      ['averagingSeconds', 0],
+    ])('still drops the whole window for a bad %s', (field, value) => {
+      const event = parsePredictEvent(
+        withWindow({ ...liveEvent.window, [field]: value }),
+      );
+
+      expect(event.window).toBeUndefined();
     });
   });
 });

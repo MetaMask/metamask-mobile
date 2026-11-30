@@ -11,9 +11,12 @@ import { AccessibilityInfo, Linking, StyleSheet } from 'react-native';
 import { Text, Button } from '@metamask/design-system-react-native';
 
 import { strings } from '../../../../../../locales/i18n';
+import { createComponentViewQueryClient } from '../../../../../../tests/component-view/render';
 import { renderPredictOrderFlow } from '../../../../../../tests/component-view/renderers/predictNext';
 import Routes from '../../../../../constants/navigation/Routes';
+import cryptoUpDownLiveFeed from '../../contracts/v1/fixtures/crypto-up-down-live-feed.json';
 import { KALSHI_STATIC_VENUE_CATALOG } from '../../contracts/v1/fixtures/kalshiVenueCatalog';
+import { parsePredictFeed } from '../../contracts/v1/marketData';
 import {
   composePredictNextOrderService,
   configurePredictNextCatalog,
@@ -1249,6 +1252,66 @@ describe('PredictOrderFlow', () => {
       );
       await act(async () => new Promise((resolve) => setTimeout(resolve, 0)));
       expect(requestedAmounts()).toEqual(['123.12', '123.12']);
+    });
+
+    it('reads the Feeds once when quotes are refused because an Up/Down window closed, however often the amount changes', async () => {
+      const queryClient = createComponentViewQueryClient();
+      const [windowEvent] = parsePredictFeed(cryptoUpDownLiveFeed).events;
+      queryClient.setQueryData(
+        ['PredictMarketDataService:getFeed', KALSHI_VENUE_ID, 'live-feed', {}],
+        { pages: [{ events: [{ ...windowEvent, id: buyIntent.eventId }] }] },
+      );
+      const invalidate = jest.spyOn(queryClient, 'invalidateQueries');
+      stubBalance(undefined, '123.12');
+      stubFetch(() => ({
+        status: 409,
+        body: { code: 'market_not_tradeable', message: 'The market closed.' },
+      }));
+
+      renderPredictOrderFlow(BuyProbe, {
+        remoteFeatureFlags: {
+          predictTradingEnabled: {
+            enabled: true,
+            featureVersion: '1.0.0',
+            minimumVersion: '0.0.1',
+          },
+          predictConfig: {
+            enabled: true,
+            venues: {
+              polymarket: { enabled: false },
+              kalshi: { enabled: true, cryptoUpDown: { enabled: true } },
+            },
+            venueSelection: { enabled: false },
+          },
+        },
+        queryClient,
+      });
+      fireEvent.press(screen.getByTestId(PROBE_BUTTON));
+      await screen.findByTestId(PredictOrderFlowTestIds.SHEET, {}, SHEET_LOAD);
+      await waitFor(
+        () =>
+          expect(
+            screen.getByTestId(PredictOrderFlowTestIds.QUICK_AMOUNT('max')),
+          ).toBeEnabled(),
+        SHEET_LOAD,
+      );
+
+      pressQuickAmount('max');
+      await screen.findByTestId(
+        PredictOrderFlowTestIds.REFRESH,
+        {},
+        SHEET_LOAD,
+      );
+      expect(invalidate).toHaveBeenCalledTimes(1);
+
+      // Another amount is another quote, refused again: no second read.
+      pressQuickAmount('50');
+      await waitFor(
+        () => expect(requestedAmounts().length).toBeGreaterThan(1),
+        SHEET_LOAD,
+      );
+      await act(async () => new Promise((resolve) => setTimeout(resolve, 0)));
+      expect(invalidate).toHaveBeenCalledTimes(1);
     });
 
     it('keeps Max at the whole balance on a balance just above the minimum', async () => {

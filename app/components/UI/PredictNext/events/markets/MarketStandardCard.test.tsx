@@ -311,6 +311,16 @@ describe('MarketStandardCard', () => {
       expect(onOrder).toHaveBeenCalledWith(market, market.outcomes[1]);
     });
 
+    it('titles the card by its yes side when the Market question is blank', () => {
+      const market = { ...upDownMarket(), question: '  ' };
+
+      renderMarketCard(market, { useOutcomeLabels: true });
+
+      expect(
+        screen.getByTestId(MarketStandardCardTestIds.title(market.id)),
+      ).toHaveTextContent('Up');
+    });
+
     it('keeps Yes and No without the option', () => {
       const market = upDownMarket();
 

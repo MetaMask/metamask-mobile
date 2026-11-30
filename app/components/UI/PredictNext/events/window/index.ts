@@ -19,6 +19,7 @@ export { isUpDownCardEvent, useLiveWindowEvents } from './useLiveWindowEvents';
 export { useLiveWindowAllowed } from './useLiveWindowAllowed';
 export {
   refreshFeedsListingEvent,
+  refreshFeedsListingWindow,
   useWindowRollover,
   WINDOW_ROLLOVER_MAX_ATTEMPTS,
   WINDOW_ROLLOVER_RETRY_MS,

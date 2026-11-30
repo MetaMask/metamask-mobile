@@ -108,6 +108,29 @@ const sportsContextSchema = object({
   game: optional(gameSchema),
 });
 
+/**
+ * An optional window field that is presentation only: a malformed value
+ * reads as absent (with one dev log line) instead of dropping the whole
+ * window, so one bad optional field cannot turn a live round into a standard
+ * Event.
+ */
+const tolerantOptional = <TValue>(struct: Struct<TValue>, field: string) =>
+  coerce(optional(struct), unknown(), (value) => {
+    if (value === undefined) {
+      return undefined;
+    }
+
+    try {
+      return mask(value, struct);
+    } catch (error) {
+      DevLogger.log(
+        `[PredictNext] Dropped malformed Event window field \`${field}\`; the window stays`,
+        error instanceof Error ? error.message : error,
+      );
+      return undefined;
+    }
+  });
+
 const cryptoUpDownWindowSchema = object({
   kind: literal('crypto_up_down'),
   coin: nonEmptyString('PredictWindowCoin'),
@@ -115,7 +138,7 @@ const cryptoUpDownWindowSchema = object({
   // reads as "not set yet", the same as an explicit null.
   priceToBeat: defaulted(nullable(amount), null),
   // Null until Kalshi determines the market (4 to 10 s after the close).
-  settledPrice: optional(nullable(amount)),
+  settledPrice: tolerantOptional(nullable(amount), 'settledPrice'),
   priceDecimals: refine(
     number(),
     'PredictWindowPriceDecimals',
@@ -127,7 +150,10 @@ const cryptoUpDownWindowSchema = object({
     'PredictWindowAveragingSeconds',
     (value) => Number.isInteger(value) && value > 0,
   ),
-  next: optional(object({ eventId: entityId, opensAt: timestamp })),
+  next: tolerantOptional(
+    object({ eventId: entityId, opensAt: timestamp }),
+    'next',
+  ),
 });
 
 /**
@@ -328,7 +354,7 @@ const marketResultSchema = coerce(optional(side), unknown(), (value) =>
   value === 'yes' || value === 'no' ? value : undefined,
 );
 
-/** What the winning side pays, once determined. Presentation only. */
+/** What the yes side pays per contract (0 or 1). Presentation only. */
 const settlementValueSchema = coerce(optional(amount), unknown(), (value) =>
   is(value, amount) ? value : undefined,
 );

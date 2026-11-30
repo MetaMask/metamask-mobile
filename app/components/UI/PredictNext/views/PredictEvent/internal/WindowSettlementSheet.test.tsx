@@ -83,4 +83,19 @@ describe('WindowSettlementSheet', () => {
       screen.getByTestId(WindowSettlementSheetTestIds.CLOSE_BUTTON),
     ).toBeOnTheScreen();
   });
+
+  it('labels the close button "Close", not "Close rules"', () => {
+    render(
+      <WindowSettlementSheet
+        isVisible
+        window={windowInfo}
+        onClose={jest.fn()}
+      />,
+    );
+
+    expect(
+      screen.getByTestId(WindowSettlementSheetTestIds.CLOSE_BUTTON).props
+        .accessibilityLabel,
+    ).toBe('Close');
+  });
 });

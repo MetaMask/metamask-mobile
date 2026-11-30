@@ -87,7 +87,7 @@ const WindowSettlementSheet = ({
                 closeButtonProps={{
                   testID: WindowSettlementSheetTestIds.CLOSE_BUTTON,
                   accessibilityLabel: strings(
-                    'predict.rules.close_accessibility_label',
+                    'predict_next.up_down.settlement_close_accessibility_label',
                   ),
                 }}
               >

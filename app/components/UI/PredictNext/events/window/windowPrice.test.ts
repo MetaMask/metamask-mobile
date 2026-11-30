@@ -41,3 +41,16 @@ describe('getWindowPriceDelta', () => {
     expect(getWindowPriceDelta(live, priceToBeat, 2)).toBeUndefined();
   });
 });
+
+describe('formatWindowPrice formatter cache', () => {
+  it('builds one number formatter per decimals value', () => {
+    const create = jest.spyOn(Intl, 'NumberFormat');
+
+    formatWindowPrice('1.00', 7);
+    formatWindowPrice('2.00', 7);
+    formatWindowPrice('3.00', 7);
+
+    expect(create).toHaveBeenCalledTimes(1);
+    create.mockRestore();
+  });
+});

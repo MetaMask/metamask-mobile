@@ -10,7 +10,6 @@ import {
   TextVariant,
 } from '@metamask/design-system-react-native';
 import { useTheme } from '../../../../../util/theme';
-import type { PredictIndexPoint } from '../../contracts/v1/liveData';
 import { buildWindowChart } from '../window';
 
 export type UpDownChartTone = 'success' | 'error' | 'neutral';
@@ -34,8 +33,12 @@ const TONE_TEXT_COLOR: Record<UpDownChartTone, TextColor> = {
 };
 
 interface UpDownChartProps {
-  /** The live series (60-second average), oldest first. */
-  points: readonly PredictIndexPoint[];
+  /**
+   * The live series (60-second average), oldest first. Keep the identity
+   * while the data is the same (`useStablePointValues`): the chart is memoised
+   * on it.
+   */
+  values: readonly number[];
   /** The price to beat; undefined while it is not set (no target line). */
   priceToBeat: number | undefined;
   /** The text of the pill on the target line. */
@@ -60,8 +63,8 @@ interface UpDownChartProps {
  * Gaps: loading shows a skeleton; no price to beat shows the line with no
  * target line and no pill; with no points only the target line shows.
  */
-export const UpDownChart = ({
-  points,
+const UpDownChartView = ({
+  values,
   priceToBeat,
   deltaLabel,
   tone,
@@ -75,10 +78,6 @@ export const UpDownChart = ({
     setWidth((current) => (current === next ? current : next));
   };
 
-  const values = useMemo(
-    () => points.map((point) => Number(point.value)),
-    [points],
-  );
   const geometry = useMemo(
     () =>
       buildWindowChart({
@@ -106,7 +105,7 @@ export const UpDownChart = ({
           Math.max(0, targetY - TARGET_PILL_HEIGHT / 2),
         );
 
-  if (isLoading && points.length === 0) {
+  if (isLoading && values.length === 0) {
     return (
       <Box testID={testID ? `${testID}-skeleton` : undefined}>
         <Skeleton height={UP_DOWN_CHART_HEIGHT} width="100%" />
@@ -125,7 +124,7 @@ export const UpDownChart = ({
           <Svg width={width} height={UP_DOWN_CHART_HEIGHT} style={styles.layer}>
             {targetY === undefined ? null : (
               <Line
-                x1={CARD_INSET}
+                x1={0}
                 x2={width - CARD_INSET}
                 y1={targetY}
                 y2={targetY}
@@ -188,3 +187,10 @@ export const UpDownChart = ({
     </Box>
   );
 };
+
+/**
+ * Memoised: it re-renders only when the series, the price to beat, the gap
+ * text, the tone or the loading state changes, not on the card's other
+ * updates.
+ */
+export const UpDownChart = React.memo(UpDownChartView);

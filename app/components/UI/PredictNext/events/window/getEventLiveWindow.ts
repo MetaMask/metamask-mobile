@@ -1,3 +1,4 @@
+import { KALSHI_VENUE_ID } from '../../adapters/remote/KalshiRemoteAdapter';
 import type {
   PredictCryptoUpDownWindow,
   PredictEvent,
@@ -24,23 +25,30 @@ export interface PredictEventLiveWindow {
 /**
  * The one rule that picks the Up/Down presentation for an Event.
  *
- * An Event is a live window when its parsed `window` is a known kind, it has
- * the open and close times the clock needs, and it has a Market. Anything
- * else is a standard Event, so a card or screen that gets `undefined` falls
- * back to the standard composition. The Kalshi feature flag is a separate
- * check made by the caller.
+ * An Event is a live window when it is a Kalshi Event (the only Venue whose
+ * live data serves the `index` topic), its parsed `window` is a known kind,
+ * it has the open and close times the clock needs, and its first Market has
+ * both a `yes` (Up) and a `no` (Down) Outcome. Anything else is a standard
+ * Event, so a card or screen that gets `undefined` falls back to the
+ * standard composition. The Kalshi feature flag is a separate check made by
+ * the caller.
  */
 export const getEventLiveWindow = (
   event: PredictEvent,
 ): PredictEventLiveWindow | undefined => {
-  const { window: eventWindow, startsAt, closesAt, markets } = event;
+  const { venueId, window: eventWindow, startsAt, closesAt, markets } = event;
 
-  if (eventWindow?.kind !== 'crypto_up_down') {
+  if (venueId !== KALSHI_VENUE_ID || eventWindow?.kind !== 'crypto_up_down') {
     return undefined;
   }
 
   const [market] = markets;
   if (!startsAt || !closesAt || !market) {
+    return undefined;
+  }
+
+  const sides = market.outcomes.map((outcome) => outcome.side);
+  if (!sides.includes('yes') || !sides.includes('no')) {
     return undefined;
   }
 

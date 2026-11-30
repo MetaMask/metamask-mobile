@@ -90,9 +90,11 @@ export const KALSHI_STATIC_VENUE_CATALOG = {
 } as const;
 
 /**
- * The Kalshi catalog once the API serves the crypto Up/Down Feed (PRED-1600):
- * the `crypto` and `crypto-up-down-live` Feeds, the Crypto Feed Screen, and
- * Home's Crypto Up/Down preview after Trending. Kept apart from
+ * The Kalshi catalog once the API serves the crypto Up/Down Feed (PRED-1600,
+ * API PR #121): the `crypto` and `crypto-up-down-live` Feeds, the Crypto Feed
+ * Screen, and one Crypto preview section after Trending. The section previews
+ * the standard `crypto` Feed; the live Up/Down cards come on top of it
+ * because the Venue serves the live key. Kept apart from
  * `KALSHI_STATIC_VENUE_CATALOG`, whose Home sections tests read by position.
  */
 export const KALSHI_CRYPTO_UP_DOWN_CATALOG = {
@@ -115,9 +117,9 @@ export const KALSHI_CRYPTO_UP_DOWN_CATALOG = {
       KALSHI_STATIC_VENUE_CATALOG.home.sections[0],
       {
         kind: 'feed-preview',
-        id: 'crypto-up-down',
-        title: 'Crypto Up/Down',
-        feed: 'crypto-up-down-live',
+        id: 'crypto',
+        title: 'Crypto',
+        feed: 'crypto',
         screen: 'crypto',
       },
       ...KALSHI_STATIC_VENUE_CATALOG.home.sections.slice(1),

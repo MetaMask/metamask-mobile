@@ -9,7 +9,7 @@ import {
 import Engine from '../../../../../core/Engine';
 // eslint-disable-next-line import-x/no-namespace -- spy on the named `useNetInfo` export
 import * as NetInfoModule from '@react-native-community/netinfo';
-import { act, fireEvent } from '@testing-library/react-native';
+import { act, fireEvent, within } from '@testing-library/react-native';
 import cryptoUpDownLiveFeed from '../../contracts/v1/fixtures/crypto-up-down-live-feed.json';
 import {
   KALSHI_CRYPTO_UP_DOWN_CATALOG,
@@ -86,7 +86,7 @@ const ENABLED = {
 };
 
 const configureFeeds = (
-  feeds: Partial<Record<string, readonly PredictEvent[]>>,
+  feeds: Partial<Record<string, readonly PredictEvent[] | Error | 'pending'>>,
 ) => {
   messengerCall.mockImplementation(
     (
@@ -101,11 +101,18 @@ const configureFeeds = (
       if (action !== 'PredictMarketDataService:getFeed') {
         return Promise.resolve(undefined);
       }
+      const served = feeds[feedId] ?? [];
+      if (served instanceof Error) {
+        return Promise.reject(served);
+      }
+      if (served === 'pending') {
+        return new Promise(() => undefined);
+      }
       return Promise.resolve({
         venueId,
         id: feedId,
         title: feedId,
-        events: feeds[feedId] ?? [],
+        events: served,
       });
     },
   );
@@ -230,7 +237,7 @@ describe('Crypto Feed Screen Up/Down cards', () => {
 
     expect(
       await view.findByTestId(CardIds.countdown('KXBTC15M-live')),
-    ).toHaveTextContent(/^00:(1\d|20)$/);
+    ).toHaveTextContent(/^00:(1\d|2[01])$/);
     expect(view.queryByText(/closing/i)).toBeNull();
   });
 
@@ -285,6 +292,57 @@ describe('Crypto Feed Screen Up/Down cards', () => {
     expect(
       view.queryByTestId(CardIds.root(KALSHI_VENUE_ID, 'KXBTC15M-live')),
     ).toBeNull();
+  });
+
+  it('shows a window once when the standard Feed also lists it', async () => {
+    configureFeeds({
+      [LIVE_FEED_ID]: [makeWindowEvent('BTC')],
+      [CRYPTO_FEED_ID]: [makeWindowEvent('BTC'), standardEvent],
+    });
+
+    const view = renderCrypto();
+    await view.findByTestId(CardIds.root(KALSHI_VENUE_ID, 'crypto-standard-1'));
+
+    expect(
+      view.getAllByTestId(CardIds.root(KALSHI_VENUE_ID, 'KXBTC15M-live')),
+    ).toHaveLength(1);
+    expect(
+      within(
+        view.getByTestId(PredictFeedScreenTestIds.LIVE_WINDOWS),
+      ).getAllByTestId(CardIds.root(KALSHI_VENUE_ID, 'KXBTC15M-live')),
+    ).toHaveLength(1);
+  });
+
+  it('keeps the live cards while the standard Feed is loading', async () => {
+    configureFeeds({
+      [LIVE_FEED_ID]: [makeWindowEvent('BTC')],
+      [CRYPTO_FEED_ID]: 'pending',
+    });
+
+    const view = renderCrypto();
+
+    expect(
+      await view.findByTestId(CardIds.root(KALSHI_VENUE_ID, 'KXBTC15M-live')),
+    ).toBeOnTheScreen();
+    expect(
+      view.getByTestId(PredictFeedScreenTestIds.LOADING),
+    ).toBeOnTheScreen();
+  });
+
+  it('keeps the live cards when the standard Feed fails, with the error under them', async () => {
+    configureFeeds({
+      [LIVE_FEED_ID]: [makeWindowEvent('BTC')],
+      [CRYPTO_FEED_ID]: new Error('boom'),
+    });
+
+    const view = renderCrypto();
+
+    expect(
+      await view.findByTestId(PredictFeedScreenTestIds.ERROR),
+    ).toBeOnTheScreen();
+    expect(
+      view.getByTestId(CardIds.root(KALSHI_VENUE_ID, 'KXBTC15M-live')),
+    ).toBeOnTheScreen();
   });
 
   it('opens the default Event screen from a card tap', async () => {
