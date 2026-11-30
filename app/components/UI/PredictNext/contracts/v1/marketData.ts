@@ -354,6 +354,7 @@ const marketSchema = object({
   group: marketGroupSchema,
   layout: marketLayoutSchema,
   fractionalTradingEnabled: optional(boolean()),
+  imageUrl: optional(httpsUrl),
   volume: optional(amount),
   volume24h: optional(amount),
   createdAt: optional(timestamp),

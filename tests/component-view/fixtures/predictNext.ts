@@ -45,6 +45,7 @@ import type {
   PredictEvent,
   PredictFeedId,
   PredictGameStatus,
+  PredictHttpsUrl,
   PredictMarket,
   PredictMarketLayout,
   PredictOutcome,
@@ -108,17 +109,20 @@ const makeStandardMarket = ({
   yesAskPrice,
   noAskPrice,
   volume,
+  imageUrl,
 }: {
   id: string;
   label: string;
   yesAskPrice?: string;
   noAskPrice?: string;
   volume?: string;
+  imageUrl?: string;
 }): PredictMarket => ({
   id: id as PredictEntityId,
   question: `Will ${label} win?`,
   status: 'active',
   volume,
+  ...(imageUrl ? { imageUrl: imageUrl as PredictHttpsUrl } : {}),
   outcomes: [
     {
       id: `${id}-yes` as PredictEntityId,
@@ -135,6 +139,10 @@ const makeStandardMarket = ({
   ],
 });
 
+/**
+ * A non-game Event with three Markets. Dodgers and Yankees carry their own
+ * images; Field has none, as when the backend omits Kalshi's placeholder art.
+ */
 export const makePredictNextMultiMarketEvent = (): PredictEvent => ({
   ...makeEvent('world-series', 'Who will win the World Series?'),
   markets: [
@@ -144,6 +152,7 @@ export const makePredictNextMultiMarketEvent = (): PredictEvent => ({
       yesAskPrice: '0.38',
       noAskPrice: '0.62',
       volume: '3200000',
+      imageUrl: 'https://example.com/dodgers.png',
     }),
     makeStandardMarket({
       id: 'yankees',
@@ -151,6 +160,7 @@ export const makePredictNextMultiMarketEvent = (): PredictEvent => ({
       yesAskPrice: '0.24',
       noAskPrice: '0.76',
       volume: '2100000',
+      imageUrl: 'https://example.com/yankees.png',
     }),
     makeStandardMarket({
       id: 'field',

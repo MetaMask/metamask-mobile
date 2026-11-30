@@ -13,6 +13,7 @@ import type {
   PredictDecimal,
   PredictEntityId,
   PredictEvent,
+  PredictHttpsUrl,
   PredictMarket,
   PredictOutcome,
   PredictTimestamp,
@@ -32,6 +33,8 @@ const { isEventLive: actualIsEventLive } = jest.requireActual<
 >('./internal/isEventLive');
 
 const IMAGE_URL = 'https://example.com/event.png';
+const MARKET_IMAGE_URL = (id: string): PredictHttpsUrl =>
+  `https://example.com/market-${id}.png` as PredictHttpsUrl;
 
 const outcome = (
   side: 'yes' | 'no',
@@ -175,6 +178,25 @@ describe('EventCardStandard', () => {
       ).toBeOnTheScreen();
     });
 
+    it('keeps the Event image on both rows when the Market has its own image', () => {
+      render(
+        <EventCardStandard
+          event={event([
+            market('market-1', '0.42', { imageUrl: MARKET_IMAGE_URL('1') }),
+          ])}
+          onPress={jest.fn()}
+        />,
+      );
+
+      (['yes', 'no'] as const).forEach((side) => {
+        expect(
+          screen.getByTestId(
+            `predict-next-outcome-event-1-${side}-avatar-image`,
+          ).props.source,
+        ).toBe(IMAGE_URL);
+      });
+    });
+
     it('draws neutral quote bars sized to each price', () => {
       render(
         <EventCardStandard
@@ -256,34 +278,43 @@ describe('EventCardStandard', () => {
       });
     });
 
-    it('falls back to the Event image for every row avatar', () => {
+    it("shows each Market's own image as its row avatar", () => {
       render(
-        <EventCardStandard event={event(threeMarkets())} onPress={jest.fn()} />,
+        <EventCardStandard
+          event={event([
+            market('market-1', '0.31', { imageUrl: MARKET_IMAGE_URL('1') }),
+            market('market-2', '0.24', { imageUrl: MARKET_IMAGE_URL('2') }),
+          ])}
+          onPress={jest.fn()}
+        />,
       );
 
-      ['market-1', 'market-2', 'market-3'].forEach((id) => {
+      ['1', '2'].forEach((id) => {
         expect(
           screen.getByTestId(
-            `predict-next-outcome-event-1-${id}-yes-avatar-image`,
-          ),
-        ).toBeOnTheScreen();
+            `predict-next-outcome-event-1-market-${id}-yes-avatar-image`,
+          ).props.source,
+        ).toBe(MARKET_IMAGE_URL(id));
       });
     });
 
-    it('shows a placeholder avatar when the Event has no image', () => {
+    it('shows a placeholder avatar, not the Event image, for a Market without an image', () => {
       render(
         <EventCardStandard
-          event={event(threeMarkets(), { imageUrl: undefined })}
+          event={event([
+            market('market-1', '0.31', { imageUrl: MARKET_IMAGE_URL('1') }),
+            market('market-2', '0.24'),
+          ])}
           onPress={jest.fn()}
         />,
       );
 
       expect(
-        screen.getByTestId('predict-next-outcome-event-1-market-1-yes-avatar'),
+        screen.getByTestId('predict-next-outcome-event-1-market-2-yes-avatar'),
       ).toBeOnTheScreen();
       expect(
         screen.queryByTestId(
-          'predict-next-outcome-event-1-market-1-yes-avatar-image',
+          'predict-next-outcome-event-1-market-2-yes-avatar-image',
         ),
       ).not.toBeOnTheScreen();
     });
@@ -433,6 +464,7 @@ describe('EventCardStandard trending', () => {
     id: ticker,
     question: `Will ${name} win Album of the Year?`,
     status: 'active',
+    imageUrl: `https://example.com/${ticker}.png`,
     outcomes: [
       { id: `${ticker}:yes`, side: 'yes', label: name, askPrice: yesAskPrice },
       {

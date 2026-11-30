@@ -498,6 +498,44 @@ describe('Predict API canonical response parsers', () => {
     );
   });
 
+  it('parses a Market image URL', () => {
+    const input = createEvent({
+      markets: [
+        createMarket({ imageUrl: 'https://example.com/candidate.png' }),
+      ],
+    });
+
+    const result = parsePredictEvent(input);
+
+    expect(result.markets[0].imageUrl).toBe(
+      'https://example.com/candidate.png',
+    );
+  });
+
+  it('parses a Market without an image URL', () => {
+    const input = createEvent({
+      imageUrl: 'https://example.com/event.png',
+      markets: [createMarket()],
+    });
+
+    const result = parsePredictEvent(input);
+
+    expect(result.markets[0]).not.toHaveProperty('imageUrl');
+  });
+
+  it.each([
+    '/images/candidate.png',
+    'http://example.com/candidate.png',
+    'data:image/png;base64,encoded-image',
+    'https:example.com/candidate.png',
+  ])('rejects Market image URL %s', (imageUrl) => {
+    const input = createEvent({ markets: [createMarket({ imageUrl })] });
+
+    expect(() => parsePredictEvent(input)).toThrow(
+      'Invalid Predict API response.',
+    );
+  });
+
   it('parses an American-football Game Event', () => {
     const input = createEvent({
       startsAt: '2026-09-11T00:20:00Z',
