@@ -57,7 +57,9 @@ const PredictPickItem: React.FC<PredictPickItemProps> = ({
       {!position.claimable && (
         <Button
           variant={ButtonVariant.Secondary}
-          twClassName="light:bg-muted/5"
+          // `light:` is a twrnc theme variant that the Tailwind lint config does not know.
+          // eslint-disable-next-line tailwindcss/no-custom-classname
+          className="light:bg-muted/5"
           onPress={() => onCashOut(position)}
           isDisabled={isOptimistic}
           testID={`${PREDICT_PICK_ITEM_TEST_IDS.PREDICT_PICKS_CASH_OUT_BUTTON}-${position.id}`}
