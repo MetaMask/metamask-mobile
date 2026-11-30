@@ -3,6 +3,7 @@ import { lightTheme } from '@metamask/design-tokens';
 import Login from './';
 import renderWithProvider from '../../../util/test/renderWithProvider';
 import { mockTheme } from '../../../util/theme';
+import { AppThemeKey } from '../../../util/theme/models';
 import { fireEvent, act, waitFor, screen } from '@testing-library/react-native';
 import { LoginViewSelectors } from './LoginView.testIds';
 import { InteractionManager, BackHandler, Platform, Alert } from 'react-native';
@@ -496,7 +497,7 @@ describe('Login', () => {
 
     it('uses an opaque default fill for the password field in light mode', () => {
       const { getByTestId } = renderWithProvider(<Login />, {
-        theme: { ...mockTheme, themeAppearance: 'light' },
+        theme: { ...mockTheme, themeAppearance: AppThemeKey.light },
       });
 
       expect(getByTestId(LoginViewSelectors.PASSWORD_FIELD)).toHaveStyle({
@@ -506,7 +507,7 @@ describe('Login', () => {
 
     it('keeps the muted fill for the password field in dark mode', () => {
       const { getByTestId } = renderWithProvider(<Login />, {
-        theme: { ...mockTheme, themeAppearance: 'dark' },
+        theme: { ...mockTheme, themeAppearance: AppThemeKey.dark },
       });
 
       expect(getByTestId(LoginViewSelectors.PASSWORD_FIELD)).not.toHaveStyle({
