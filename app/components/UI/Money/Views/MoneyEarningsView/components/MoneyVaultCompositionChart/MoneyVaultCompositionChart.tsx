@@ -81,6 +81,7 @@ const MoneyVaultCompositionChart = ({
   components,
   isLoading = false,
   setScrollEnabled,
+  isScreenTransitionComplete = true,
 }: MoneyVaultCompositionChartProps): React.ReactElement => {
   const { colors } = useTheme();
   const revealClipPathId = useId().replace(/[^a-zA-Z0-9]/g, '');
@@ -140,6 +141,7 @@ const MoneyVaultCompositionChart = ({
 
   useEffect(() => {
     if (
+      !isScreenTransitionComplete ||
       isLoading ||
       model.status !== 'ready' ||
       !activeWedge ||
@@ -153,7 +155,13 @@ const MoneyVaultCompositionChart = ({
       duration: CHART_ANIMATION_DURATION,
       easing: Easing.linear,
     });
-  }, [activeWedge, animationProgress, isLoading, model.status]);
+  }, [
+    activeWedge,
+    animationProgress,
+    isLoading,
+    isScreenTransitionComplete,
+    model.status,
+  ]);
 
   useEffect(
     () => () => cancelAnimation(animationProgress),

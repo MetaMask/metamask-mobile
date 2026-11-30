@@ -110,11 +110,14 @@ const EarningsApyHero = ({
     I18n.locale,
     includeYear,
   );
-  const value = selectedPoint
-    ? (formatApyPercentageValue(selectedPoint.apyPercent) ?? '')
-    : model.currentApyPercent === undefined
-      ? strings('money.earnings.unavailable')
-      : (formatApyPercentageValue(model.currentApyPercent) ?? '');
+  let value: string;
+  if (selectedPoint) {
+    value = formatApyPercentageValue(selectedPoint.apyPercent) ?? '';
+  } else if (model.currentApyPercent === undefined) {
+    value = strings('money.earnings.unavailable');
+  } else {
+    value = formatApyPercentageValue(model.currentApyPercent) ?? '';
+  }
 
   const supportingText: string | readonly SupportingTextPart[] | undefined =
     selectedPoint

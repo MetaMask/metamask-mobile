@@ -172,6 +172,27 @@ describe('MoneyVaultCompositionChart', () => {
     );
   });
 
+  it('starts the timing animation after the screen transition completes', () => {
+    const withTimingMock = jest.mocked(withTiming);
+    const { rerender } = renderWithProvider(
+      <MoneyVaultCompositionChart
+        components={createComponents(3)}
+        isScreenTransitionComplete={false}
+      />,
+    );
+
+    expect(withTimingMock).not.toHaveBeenCalled();
+
+    rerender(
+      <MoneyVaultCompositionChart
+        components={createComponents(3)}
+        isScreenTransitionComplete
+      />,
+    );
+
+    expect(withTimingMock).toHaveBeenCalledTimes(1);
+  });
+
   it('builds a clockwise reveal sector from the top of the chart', () => {
     const revealPath = createClockwiseRevealPath(0.25);
 

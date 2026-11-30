@@ -125,10 +125,16 @@ jest.mock('./AllocationTab', () => {
 
   return {
     __esModule: true,
-    default: () =>
-      mockReact.createElement(mockReactNative.Text, {
-        testID: 'allocation-child',
-      }),
+    default: ({
+      isScreenTransitionComplete,
+    }: {
+      isScreenTransitionComplete?: boolean;
+    }) =>
+      mockReact.createElement(
+        mockReactNative.Text,
+        { testID: 'allocation-child' },
+        String(isScreenTransitionComplete),
+      ),
   };
 });
 
@@ -167,5 +173,13 @@ describe('MoneyEarningsView transition gating', () => {
     fireEvent.press(getByTestId(MoneyEarningsViewTestIds.TAB_APY));
 
     expect(getByTestId('apy-child')).toHaveTextContent('true');
+  });
+
+  it('passes the completed screen transition to the Allocation tab', () => {
+    const { getByTestId } = render(<MoneyEarningsView />);
+
+    fireEvent.press(getByTestId(MoneyEarningsViewTestIds.TAB_ALLOCATION));
+
+    expect(getByTestId('allocation-child')).toHaveTextContent('true');
   });
 });

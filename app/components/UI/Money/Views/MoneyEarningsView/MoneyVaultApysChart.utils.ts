@@ -219,12 +219,12 @@ export const formatSignedApyPercentageValue = (
     return undefined;
   }
 
-  const signedPercentage =
-    direction === 'increase'
-      ? Math.abs(percentage)
-      : direction === 'decrease'
-        ? -Math.abs(percentage)
-        : percentage;
+  let signedPercentage = percentage;
+  if (direction === 'increase') {
+    signedPercentage = Math.abs(percentage);
+  } else if (direction === 'decrease') {
+    signedPercentage = -Math.abs(percentage);
+  }
   const formattedPercentage = formatApyPercentageValue(
     Math.abs(signedPercentage),
   );
@@ -232,11 +232,13 @@ export const formatSignedApyPercentageValue = (
     return undefined;
   }
 
-  return signedPercentage > 0
-    ? `+${formattedPercentage}`
-    : signedPercentage < 0
-      ? `-${formattedPercentage}`
-      : formattedPercentage;
+  if (signedPercentage > 0) {
+    return `+${formattedPercentage}`;
+  }
+  if (signedPercentage < 0) {
+    return `-${formattedPercentage}`;
+  }
+  return formattedPercentage;
 };
 
 /**
