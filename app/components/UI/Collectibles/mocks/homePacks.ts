@@ -1,5 +1,5 @@
 import type { HomePack } from '../types/packs';
-import { mockArtworkBaseUrl } from './artwork';
+import { mockArtworkBaseUrl, mockHomeArtwork } from './artwork';
 
 // Placeholder packs until the real APIs are wired.
 export const mockHomePacks: HomePack[] = [
@@ -7,7 +7,7 @@ export const mockHomePacks: HomePack[] = [
     code: 'lorem-1',
     name: 'Lorem ipsum',
     subtitle: 'Dolor sit amet',
-    imageUrl: `${mockArtworkBaseUrl}/pokemon-core.webp`,
+    imageUrl: mockHomeArtwork.pokemon,
     openedCount: 48210,
     priceUsd: 25,
   },
@@ -15,7 +15,7 @@ export const mockHomePacks: HomePack[] = [
     code: 'lorem-2',
     name: 'Consectetur adipiscing',
     subtitle: 'Sed do eiusmod',
-    imageUrl: `${mockArtworkBaseUrl}/one-piece-charged.webp`,
+    imageUrl: mockHomeArtwork.mystery,
     openedCount: 21500,
     priceUsd: 10,
   },
