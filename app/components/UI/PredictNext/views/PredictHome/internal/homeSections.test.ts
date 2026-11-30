@@ -7,16 +7,18 @@ import type { PredictVenueCapabilities } from '../../../capabilities';
 import cryptoUpDownLiveFeed from '../../../contracts/v1/fixtures/crypto-up-down-live-feed.json';
 import { parsePredictFeed } from '../../../contracts/v1/marketData';
 import type {
+  PredictEntityId,
   PredictEvent,
   PredictFeedId,
   PredictGameStatus,
   PredictHomeSection,
+  PredictTimestamp,
+  PredictVenueId,
 } from '../../../types';
 import {
   assignHomeReadSlots,
   filterHomeSectionsForUpDown,
   getHomeSectionTitle,
-  getLivePreviewFeedKeys,
   isHomeReadConstrained,
   planHomeFeedReads,
   selectHomeSections,
@@ -762,118 +764,222 @@ describe('assignHomeReadSlots', () => {
   });
 });
 
+/** Kalshi's Home once the API serves the live Up/Down Feed (PRED-1600). */
+const LIVE_NOW_SECTION: PredictHomeSection = {
+  kind: 'trending',
+  title: 'Live now',
+  sources: ['crypto-up-down-live', 'live-games'],
+  limit: 5,
+  screen: 'sports',
+};
+const UP_DOWN_HOME: PredictHomeSection[] = [
+  LIVE_NOW_SECTION,
+  { kind: 'categories' },
+  {
+    kind: 'feed-preview',
+    id: 'trending',
+    title: 'Trending',
+    feed: 'trending',
+    limit: 5,
+    screen: 'trending',
+  },
+];
+
 describe('filterHomeSectionsForUpDown', () => {
-  const sections: PredictHomeSection[] = [
-    ...KALSHI_HOME,
-    {
-      kind: 'feed-preview',
-      id: 'crypto-up-down',
-      title: 'Crypto Up/Down',
-      feed: 'crypto-up-down-live',
-      screen: 'crypto',
-    },
-    {
-      kind: 'feed-preview',
-      id: 'crypto',
-      title: 'Crypto',
-      feed: 'crypto',
-      screen: 'crypto',
-    },
-  ];
-
-  it('drops a section that reads the live Feed while the flag is off, and no other', () => {
-    const result = filterHomeSectionsForUpDown(sections, false);
-
-    expect(result).toHaveLength(sections.length - 1);
-    expect(
-      result.some(
-        (section) => 'id' in section && section.id === 'crypto-up-down',
-      ),
-    ).toBe(false);
-    expect(
-      result.some((section) => 'id' in section && section.id === 'crypto'),
-    ).toBe(true);
+  it('keeps every section while the flag is on', () => {
+    expect(filterHomeSectionsForUpDown(UP_DOWN_HOME, true)).toBe(UP_DOWN_HOME);
   });
 
-  it('keeps every section while the flag is on', () => {
-    expect(filterHomeSectionsForUpDown(sections, true)).toBe(sections);
+  it('drops only the live Up/Down source from Live now while the flag is off', () => {
+    const [liveNow, ...rest] = filterHomeSectionsForUpDown(UP_DOWN_HOME, false);
+
+    expect(liveNow).toEqual({ ...LIVE_NOW_SECTION, sources: ['live-games'] });
+    expect(rest).toEqual(UP_DOWN_HOME.slice(1));
+  });
+
+  it('keeps a section that does not read the live Feed as it is', () => {
+    const result = filterHomeSectionsForUpDown(KALSHI_HOME, false);
+
+    expect(result).toEqual(KALSHI_HOME);
+    expect(result[0]).toBe(KALSHI_HOME[0]);
+  });
+
+  it('drops a Trending section whose only source is the live Feed, and a preview or games row of it', () => {
+    const sections: PredictHomeSection[] = [
+      { kind: 'trending', sources: ['crypto-up-down-live'] },
+      {
+        kind: 'feed-preview',
+        id: 'crypto-up-down',
+        title: 'Crypto Up/Down',
+        feed: 'crypto-up-down-live',
+        screen: 'crypto',
+      },
+      {
+        kind: 'games-row',
+        id: 'up-down',
+        title: 'Up/Down',
+        feed: 'crypto-up-down-live',
+      },
+      { kind: 'categories' },
+    ];
+
+    expect(filterHomeSectionsForUpDown(sections, false)).toEqual([
+      { kind: 'categories' },
+    ]);
   });
 
   it('leaves the read plan without the live Feed while the flag is off', () => {
     const plan = planHomeFeedReads(
-      filterHomeSectionsForUpDown(sections, false),
+      filterHomeSectionsForUpDown(UP_DOWN_HOME, false),
       {
         status: 'ready',
         descriptor: {
-          feeds: { 'crypto-up-down-live': 'live', crypto: 'crypto' },
+          feeds: {
+            'live-games': 'live-games',
+            'crypto-up-down-live': 'live',
+            trending: 'trending',
+          },
         },
       } as unknown as PredictVenueCapabilities,
       false,
     );
 
-    expect(plan.map(({ feedKey }) => feedKey)).not.toContain(
-      'crypto-up-down-live',
-    );
+    expect(plan.map(({ feedKey }) => feedKey)).toEqual([
+      'live-games',
+      'trending',
+    ]);
   });
 });
 
-describe('a preview under live Up/Down cards', () => {
-  const [WINDOW] = parsePredictFeed(cryptoUpDownLiveFeed).events;
-  const cryptoPreview: PredictHomeSection = {
-    kind: 'feed-preview',
-    id: 'crypto',
-    title: 'Crypto',
-    feed: 'crypto',
-    screen: 'crypto',
+describe('Live now with Up/Down windows', () => {
+  const [TEMPLATE] = parsePredictFeed(cryptoUpDownLiveFeed).events;
+  const WINDOW_MS = 15 * 60 * 1000;
+  const NOW = Date.parse('2026-11-26T23:20:00.000Z');
+  const iso = (ms: number) => new Date(ms).toISOString() as PredictTimestamp;
+
+  /** A window of `coin` that opened `openedAgoMs` before {@link NOW}. */
+  const upDownWindow = (
+    id: string,
+    coin = 'BTC',
+    openedAgoMs = 5 * 60 * 1000,
+  ): PredictEvent => {
+    const startsAt = NOW - openedAgoMs;
+    return {
+      ...TEMPLATE,
+      id: id as PredictEntityId,
+      startsAt: iso(startsAt),
+      closesAt: iso(startsAt + WINDOW_MS),
+      window: {
+        ...(TEMPLATE.window as NonNullable<PredictEvent['window']>),
+        coin,
+        next: undefined,
+      },
+    };
   };
-  const withLiveKey = {
-    status: 'ready',
-    descriptor: {
-      feeds: { crypto: 'crypto-feed', 'crypto-up-down-live': 'live-feed' },
-    },
-  } as unknown as PredictVenueCapabilities;
-  const cryptoEvents = [
-    WINDOW,
-    makePredictNextEvent('crypto-1', 'Bitcoin above $150k?'),
-    makePredictNextEvent('crypto-2', 'Ether above $5k?'),
+
+  const liveNowIds = (
+    reads: HomeFeedReadEvents[],
+    isEnabled = true,
+    section: PredictHomeSection = LIVE_NOW_SECTION,
+  ) => {
+    const [liveNow] = selectHomeSections([section], reads, false, {
+      isEnabled,
+      nowMs: NOW,
+    }).sections;
+    return liveNow.kind === 'trending' ? ids(liveNow.events) : [];
+  };
+
+  const liveGames = [1, 2, 3, 4].map((n) => game(`live-${n}`, 'in_progress'));
+  const windows = [
+    upDownWindow('btc'),
+    upDownWindow('eth', 'ETH'),
+    upDownWindow('sol', 'SOL'),
+    upDownWindow('xrp', 'XRP'),
   ];
-  const previewEvents = (livePreviewFeedKeys?: ReadonlySet<string>) => {
-    const [section] = selectHomeSections(
-      [cryptoPreview],
-      [read('crypto', cryptoEvents)],
-      false,
-      livePreviewFeedKeys,
-    ).sections;
-    return section.kind === 'feed-preview' ? ids(section.events) : [];
-  };
 
-  it('names the previews whose Feed has a live companion, only with the flag on', () => {
-    const sections = [...KALSHI_HOME, cryptoPreview];
-
-    expect([...getLivePreviewFeedKeys(sections, withLiveKey, true)]).toEqual([
-      'crypto',
-    ]);
-    expect(getLivePreviewFeedKeys(sections, withLiveKey, false).size).toBe(0);
+  it('ranks the windows as live, in the catalog source order, before scheduled Games', () => {
     expect(
-      getLivePreviewFeedKeys(
-        sections,
-        {
-          status: 'ready',
-          descriptor: { feeds: { crypto: 'crypto-feed' } },
-        } as unknown as PredictVenueCapabilities,
+      liveNowIds([
+        read('live-games', [
+          game('scheduled-1'),
+          game('live-1', 'in_progress'),
+        ]),
+        read('crypto-up-down-live', windows.slice(0, 2)),
+      ]),
+    ).toEqual(['btc', 'eth', 'live-1', 'scheduled-1']);
+  });
+
+  it('follows the source order the catalog serves, with no fixed order of kinds', () => {
+    expect(
+      liveNowIds(
+        [
+          read('live-games', [game('live-1', 'in_progress')]),
+          read('crypto-up-down-live', windows.slice(0, 2)),
+        ],
         true,
-      ).size,
-    ).toBe(0);
+        { ...LIVE_NOW_SECTION, sources: ['live-games', 'crypto-up-down-live'] },
+      ),
+    ).toEqual(['live-1', 'btc', 'eth']);
   });
 
-  it('leaves the windows to the live cards before its limit, so its own list fills', () => {
-    expect(previewEvents(new Set(['crypto']))).toEqual([
-      'crypto-1',
-      'crypto-2',
-    ]);
+  it('keeps two cards per read first, then fills to the limit in rank order', () => {
+    expect(
+      liveNowIds([
+        read('live-games', liveGames),
+        read('crypto-up-down-live', windows),
+      ]),
+    ).toEqual(['btc', 'eth', 'sol', 'live-1', 'live-2']);
   });
 
-  it('shows a window as one of its Events when no live cards show above it', () => {
-    expect(previewEvents()).toEqual([WINDOW.id, 'crypto-1']);
+  it('lets the windows fill the carousel when there is no Game', () => {
+    expect(
+      liveNowIds([
+        read('live-games', []),
+        read('crypto-up-down-live', [
+          upDownWindow('btc'),
+          upDownWindow('eth', 'ETH'),
+        ]),
+      ]),
+    ).toEqual(['btc', 'eth']);
+  });
+
+  it('shows only the successor once it opens, not the closed window it replaces', () => {
+    const closed = upDownWindow('btc-closed', 'BTC', WINDOW_MS + 5_000);
+    const successor = upDownWindow('btc-next', 'BTC', 5_000);
+
+    expect(
+      liveNowIds([
+        read('live-games', []),
+        read('crypto-up-down-live', [
+          closed,
+          successor,
+          upDownWindow('eth', 'ETH'),
+        ]),
+      ]),
+    ).toEqual(['btc-next', 'eth']);
+  });
+
+  it('takes Games only while the flag is off', () => {
+    expect(
+      liveNowIds(
+        [
+          read('live-games', [game('live-1', 'in_progress')]),
+          read('crypto-up-down-live', [upDownWindow('btc')]),
+        ],
+        false,
+      ),
+    ).toEqual(['live-1']);
+  });
+
+  it('never takes a standard Event or a window of another Venue', () => {
+    expect(
+      liveNowIds([
+        read('live-games', []),
+        read('crypto-up-down-live', [
+          makePredictNextEvent('standard', 'Bitcoin above $150k?'),
+          { ...upDownWindow('poly'), venueId: 'polymarket' as PredictVenueId },
+        ]),
+      ]),
+    ).toEqual([]);
   });
 });

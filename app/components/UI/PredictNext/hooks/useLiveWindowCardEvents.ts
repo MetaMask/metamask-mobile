@@ -11,9 +11,8 @@ import { useEventsWithLiveData } from './useEventsWithLiveData';
  * windows of `liveFeedId`, with their `market` prices live while the screen is
  * focused. `liveFeedId` is the Venue's companion of the standard Feed
  * (`getVenueLiveCompanionFeedId`); without it, or while the Up/Down flag is
- * off, nothing is read. The Crypto Feed Screen and Home's Crypto preview share
- * this rule, and one read of the live Feed. Each card watches its own `index`
- * topic.
+ * off, nothing is read. The Crypto Feed Screen uses it. Each card watches its
+ * own `index` topic.
  */
 export const useLiveWindowCardEvents = (
   venueId: PredictVenueId,

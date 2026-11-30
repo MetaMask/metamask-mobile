@@ -2,12 +2,14 @@ import { strings } from '../../../../../../../locales/i18n';
 import {
   PREDICT_SURFACE_FEED_KEYS,
   getVenueFeedId,
-  getVenueLiveCompanionFeedId,
   type PredictVenueCapabilities,
 } from '../../../capabilities';
 import { getHomeSectionFeedKeys } from '../../../contracts/v1/venueCatalog';
 import { getEventGame } from '../../../events/game';
-import { isUpDownCardEvent } from '../../../events/window';
+import {
+  dropSupersededWindows,
+  isUpDownCardEvent,
+} from '../../../events/window/useLiveWindowEvents';
 import type {
   PredictEntityId,
   PredictEvent,
@@ -56,53 +58,42 @@ const getPreviewLimit = (
   return isConstrained ? Math.ceil(limit / 2) : limit;
 };
 
-const NO_FEED_KEYS: ReadonlySet<PredictFeedKey> = new Set();
-
-/**
- * The Feeds, by key, of the previews that show live Up/Down cards above their
- * Events: with the Up/Down flag on, each preview whose Feed has a live
- * companion the Venue serves (`getVenueLiveCompanionFeedId`).
- */
-export const getLivePreviewFeedKeys = (
-  sections: readonly PredictHomeSection[],
-  capabilities: PredictVenueCapabilities,
-  isLiveEnabled: boolean,
-): ReadonlySet<PredictFeedKey> =>
-  isLiveEnabled
-    ? new Set(
-        sections.flatMap((section) =>
-          section.kind === 'feed-preview' &&
-          getVenueLiveCompanionFeedId(capabilities, section.feed) !== undefined
-            ? [section.feed]
-            : [],
-        ),
-      )
-    : NO_FEED_KEYS;
-
 const LIVE_COMPANION_FEED_KEYS: ReadonlySet<PredictFeedKey> = new Set(
   Object.values(PREDICT_SURFACE_FEED_KEYS.liveCompanions),
 );
 
+const isLiveCompanionKey = (feedKey: PredictFeedKey): boolean =>
+  LIVE_COMPANION_FEED_KEYS.has(feedKey);
+
 /**
- * `sections` without the ones that read a live Up/Down Feed
- * (`PREDICT_SURFACE_FEED_KEYS.liveCompanions`) while `isLiveEnabled` is false.
- * With the Up/Down flag off, or on a Venue that is not Kalshi, a catalog that
- * lists such a section (the API's first Up/Down shape) must not make Home read
- * that Feed or show its windows as standard cards. Both the read plan and the
+ * `sections` without the live Up/Down Feed
+ * (`PREDICT_SURFACE_FEED_KEYS.liveCompanions`) while `isUpDownEnabled` is
+ * false, so Home never reads it with the Up/Down flag off or on a Venue that
+ * is not Kalshi. Trending loses that source only, and goes only when no
+ * source is left: Live now keeps its Games. A section that reads only the
+ * live Feed (a preview or a games row) goes. Both the read plan and the
  * section choice take the filtered list.
  */
 export const filterHomeSectionsForUpDown = (
   sections: readonly PredictHomeSection[],
-  isLiveEnabled: boolean,
+  isUpDownEnabled: boolean,
 ): readonly PredictHomeSection[] =>
-  isLiveEnabled
+  isUpDownEnabled
     ? sections
-    : sections.filter(
-        (section) =>
-          !getHomeSectionFeedKeys(section).some((feedKey) =>
-            LIVE_COMPANION_FEED_KEYS.has(feedKey),
-          ),
-      );
+    : sections.flatMap((section): PredictHomeSection[] => {
+        if (section.kind === 'trending') {
+          const sources = section.sources.filter(
+            (feedKey) => !isLiveCompanionKey(feedKey),
+          );
+          if (sources.length === section.sources.length) {
+            return [section];
+          }
+          return sources.length > 0 ? [{ ...section, sources }] : [];
+        }
+        return getHomeSectionFeedKeys(section).some(isLiveCompanionKey)
+          ? []
+          : [section];
+      });
 
 /**
  * How many Events Trending reads from each source for a carousel of
@@ -207,8 +198,6 @@ export type HomeSectionView<TRead extends HomeFeedReadEvents> =
       key: string;
       id: string;
       title: string;
-      /** The Feed the section previews, by key. */
-      feed: PredictFeedKey;
       screen: string;
       /** How many Events the preview shows, and skeletons while it loads. */
       limit: number;
@@ -228,38 +217,71 @@ export interface HomeSections<TRead extends HomeFeedReadEvents> {
 const isLiveGame = (event: PredictEvent): boolean =>
   getEventGame(event)?.status === 'in_progress';
 
+/** How Live now treats Up/Down windows. */
+export interface HomeUpDownOptions {
+  /** The Up/Down flag (`useUpDownEnabled`): off, Live now takes Games only. */
+  isEnabled: boolean;
+  /** The time the windows are judged at (see `dropSupersededWindows`). */
+  nowMs: number;
+}
+
+const UP_DOWN_OFF: HomeUpDownOptions = { isEnabled: false, nowMs: 0 };
+
 /**
- * Trending takes game Events only, from its source reads. Live Games rank
- * first, then read order: read by read, each in backend order. Each read
- * fills at most two cards, then the best of the rest fill the carousel to
- * `limit`, so one league cannot take every card while another has Games. The
- * carousel shows its Events in rank order.
+ * Trending takes game Events and, with the Up/Down flag on, live Up/Down
+ * windows (`isUpDownCardEvent`), from its source reads. Live Games and the
+ * windows rank first, then the rest; each group keeps read order: read by
+ * read, each in backend order, so the catalog's source order decides. Each
+ * read fills at most two cards, then the best of the rest fill the carousel
+ * to `limit`, so one league cannot take every card while another has Games.
+ * The carousel shows its Events in rank order. A closed window whose
+ * successor has opened leaves (`dropSupersededWindows`), so the two never
+ * show together.
  *
  * The ranking is a snapshot of the reads: it uses each Game's status as the
  * Feed returned it. A Game that goes live or ends through streamed data keeps
  * its place, and shows its live status, until the next Feed read ranks it
  * again. Home does not re-rank on live updates; it reads Trending's sources
- * again on a period while it is focused (see `useLiveNowPollInterval`).
+ * again on a period while it is focused (see `useLiveNowPollInterval`), and a
+ * window card that closes reads its Feed again at once (`useWindowRollover`).
  */
 const selectTrendingEvents = (
   reads: readonly (readonly PredictEvent[])[],
   isShown: (event: PredictEvent) => boolean,
   limit: number,
+  upDown: HomeUpDownOptions,
 ): PredictEvent[] => {
+  const isWindow = (event: PredictEvent): boolean =>
+    upDown.isEnabled && isUpDownCardEvent(event);
   const seen = new Set<PredictEntityId>();
-  const games: { event: PredictEvent; readIndex: number }[] = [];
+  const candidates: { event: PredictEvent; readIndex: number }[] = [];
   reads.forEach((events, readIndex) => {
     for (const event of events) {
-      if (getEventGame(event) && !seen.has(event.id) && !isShown(event)) {
+      if (
+        (getEventGame(event) || isWindow(event)) &&
+        !seen.has(event.id) &&
+        !isShown(event)
+      ) {
         seen.add(event.id);
-        games.push({ event, readIndex });
+        candidates.push({ event, readIndex });
       }
     }
   });
-  // Splitting keeps read order among the live Games and among the rest.
+  const openWindows = new Set(
+    dropSupersededWindows(
+      candidates.flatMap(({ event }) => (isWindow(event) ? [event] : [])),
+      upDown.nowMs,
+    ),
+  );
+  const listed = candidates.filter(
+    ({ event }) => !isWindow(event) || openWindows.has(event),
+  );
+  const isLive = (event: PredictEvent): boolean =>
+    isLiveGame(event) || isWindow(event);
+  // Splitting keeps read order among the live Events and among the rest.
   const ranked = [
-    ...games.filter(({ event }) => isLiveGame(event)),
-    ...games.filter(({ event }) => !isLiveGame(event)),
+    ...listed.filter(({ event }) => isLive(event)),
+    ...listed.filter(({ event }) => !isLive(event)),
   ];
 
   const picked = new Set<PredictEvent>();
@@ -285,12 +307,10 @@ const sectionKey = (section: PredictHomeSection): string =>
 
 /**
  * Chooses each Home section's Events from the Feed reads, in catalog order.
- * Trending ranks its sources' Games (see {@link selectTrendingEvents}); a
- * games row shows its Feed's Games, up to six; a preview shows its Feed's
- * first Events, up to its limit (see {@link getPreviewLimit}), without the
- * Up/Down windows when it shows live cards above them (`livePreviewFeedKeys`,
- * see {@link getLivePreviewFeedKeys}). No Event shows
- * twice: each section drops the Events a section above it shows, and a
+ * Trending ranks its sources' Games, and their Up/Down windows when `upDown`
+ * is on (see {@link selectTrendingEvents}); a games row shows its Feed's
+ * Games, up to six; a preview shows its Feed's first Events, up to its limit
+ * (see {@link getPreviewLimit}). No Event shows twice: each section drops the Events a section above it shows, and a
  * preview reads more than it shows to fill its limit after that.
  *
  * Trending and the games rows wait for their own reads and for those of every
@@ -308,7 +328,7 @@ export const selectHomeSections = <TRead extends HomeFeedReadEvents>(
   sections: readonly PredictHomeSection[],
   reads: readonly TRead[],
   isConstrained: boolean,
-  livePreviewFeedKeys: ReadonlySet<PredictFeedKey> = NO_FEED_KEYS,
+  upDown: HomeUpDownOptions = UP_DOWN_OFF,
 ): HomeSections<TRead> => {
   const readOf = (feedKey: PredictFeedKey): TRead | undefined =>
     reads.find((read) => read.feedKey === feedKey);
@@ -333,16 +353,8 @@ export const selectHomeSections = <TRead extends HomeFeedReadEvents>(
     if (section.kind === 'feed-preview') {
       const read = sectionReads[0];
       const limit = getPreviewLimit(section, isConstrained);
-      // A preview under live cards leaves the windows to them, before its
-      // limit, so its own list still fills.
-      const hasLiveCards = livePreviewFeedKeys.has(section.feed);
       const events =
-        read?.events
-          .filter(
-            (event) =>
-              !isShown(event) && !(hasLiveCards && isUpDownCardEvent(event)),
-          )
-          .slice(0, limit) ?? [];
+        read?.events.filter((event) => !isShown(event)).slice(0, limit) ?? [];
       return { ...section, key, limit, events: show(events), read };
     }
     gamesReads.push(...sectionReads);
@@ -356,6 +368,7 @@ export const selectHomeSections = <TRead extends HomeFeedReadEvents>(
             sectionReads.map((read) => read.events),
             isShown,
             section.limit ?? TRENDING_LIMIT,
+            upDown,
           );
       return {
         kind: 'trending',

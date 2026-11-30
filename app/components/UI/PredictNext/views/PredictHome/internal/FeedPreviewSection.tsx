@@ -12,30 +12,18 @@ import {
 } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../../../locales/i18n';
 import { PredictEventCard } from '../../../events/cards';
-import { useLiveWindowCardEvents } from '../../../hooks/useLiveWindowCardEvents';
 import type {
   PredictEvent,
-  PredictFeedId,
   PredictMarket,
   PredictOutcome,
-  PredictVenueId,
 } from '../../../types';
 import { PredictHomeTestIds } from '../PredictHome.testIds';
 
 interface FeedPreviewSectionProps {
-  venueId: PredictVenueId;
-  /** The live Up/Down Feed that goes with the section's Feed, when the Venue
-   * serves it: its cards show above the section's Events. */
-  liveFeedId?: PredictFeedId;
-  /** The device tier is not known yet: start no live read, like Home's other
-   * reads. */
-  isHeld?: boolean;
   /** The catalog's section ID; the section's test IDs use it. */
   sectionId: string;
   title: string;
-  /** How many cards the section shows; it loads with one skeleton each. Live
-   * Up/Down cards above have the same limit of their own, so they never take
-   * the room of the section's Events. */
+  /** How many cards the section shows; it loads with one skeleton each. */
   limit: number;
   events: readonly PredictEvent[];
   isLoading: boolean;
@@ -56,14 +44,9 @@ interface FeedPreviewSectionProps {
 
 /**
  * A Home section previewing one Feed's first Events as featured cards, under a
- * header that opens the section's Feed Screen when there is one. When the
- * Venue serves a live Up/Down companion of the Feed (the Crypto preview), its
- * cards come first, and the Feed's own Events follow with their usual limit.
+ * header that opens the section's Feed Screen when there is one.
  */
 export const FeedPreviewSection = ({
-  venueId,
-  liveFeedId,
-  isHeld = false,
   sectionId,
   title,
   limit,
@@ -76,20 +59,6 @@ export const FeedPreviewSection = ({
   onRetry,
   onLayout,
 }: FeedPreviewSectionProps) => {
-  const liveWindows = useLiveWindowCardEvents(
-    venueId,
-    isHeld ? undefined : liveFeedId,
-  );
-  const liveEvents = liveWindows.slice(0, limit);
-  const hasLiveEvents = liveEvents.length > 0;
-  // An Event the live block shows never shows twice. Home already leaves the
-  // windows out of `events` (see selectHomeSections); this keeps the rule
-  // when the live block shows before that choice catches up.
-  const liveIds = new Set(liveEvents.map((event) => event.id));
-  const cards = hasLiveEvents
-    ? [...liveEvents, ...events.filter((event) => !liveIds.has(event.id))]
-    : events;
-
   const renderEvent = (event: PredictEvent) => {
     const handlePress = () => onOpenEvent(event);
     return (
@@ -133,7 +102,7 @@ export const FeedPreviewSection = ({
         </Text>
       )}
 
-      {isLoading && !hasLiveEvents ? (
+      {isLoading ? (
         <Box
           testID={PredictHomeTestIds.sectionLoading(sectionId)}
           twClassName="gap-3"
@@ -146,7 +115,7 @@ export const FeedPreviewSection = ({
             />
           ))}
         </Box>
-      ) : isError && cards.length === 0 ? (
+      ) : isError && events.length === 0 ? (
         <Box
           testID={PredictHomeTestIds.sectionError(sectionId)}
           twClassName="items-start gap-2 py-4"
@@ -160,7 +129,7 @@ export const FeedPreviewSection = ({
             {strings('predict_next.home_feed.retry')}
           </Button>
         </Box>
-      ) : cards.length === 0 ? (
+      ) : events.length === 0 ? (
         <Box
           testID={PredictHomeTestIds.sectionEmpty(sectionId)}
           twClassName="py-4"
@@ -168,7 +137,7 @@ export const FeedPreviewSection = ({
           <Text>{strings('predict_next.home_feed.preview_empty')}</Text>
         </Box>
       ) : (
-        <Box twClassName="gap-3">{cards.map(renderEvent)}</Box>
+        <Box twClassName="gap-3">{events.map(renderEvent)}</Box>
       )}
     </Box>
   );
