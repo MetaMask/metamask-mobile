@@ -31,7 +31,11 @@ import { createMockUseAnalyticsHook } from '../../../../../util/test/analyticsMo
 import renderWithProvider from '../../../../../util/test/renderWithProvider';
 import { ConfirmationUIType } from '../../ConfirmationView.testIds';
 import { TraceName, endTrace, trace } from '../../../../../util/trace';
-import { Confirm, ConfirmationLoader } from './confirm-component';
+import {
+  Confirm,
+  ConfirmationLaunchSource,
+  ConfirmationLoader,
+} from './confirm-component';
 import { TransactionType } from '@metamask/transaction-controller';
 import { useTokensWithBalance } from '../../../../UI/Bridge/hooks/useTokensWithBalance';
 import { useConfirmActions } from '../../hooks/useConfirmActions';
@@ -267,6 +271,19 @@ describe('Confirm', () => {
     });
 
     expect(getByTestId('security-alert-banner-0')).toBeOnTheScreen();
+  });
+
+  it('hides the generic alert banner for a confirmation launched from the PredictNext deposit', () => {
+    jest.mocked(useConfirmationAlerts).mockReturnValue(mockGeneralAlert);
+    useParamsMock.mockReturnValue({
+      launchedFrom: ConfirmationLaunchSource.PredictNextDeposit,
+    });
+
+    const { queryByTestId } = renderWithProvider(<Confirm />, {
+      state: generateContractInteractionState,
+    });
+
+    expect(queryByTestId('security-alert-banner-0')).toBeNull();
   });
 
   describe('first-frame deferral', () => {

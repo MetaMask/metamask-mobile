@@ -16,3 +16,12 @@ export const POLYGON_PUSD = {
   name: 'Polymarket USD',
   symbol: 'pUSD',
 };
+
+export const BASE_CHAIN_ID = '0x2105' as Hex;
+
+export const BASE_USDC = {
+  address: '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913' as Hex,
+  decimals: 6,
+  name: 'USD Coin',
+  symbol: 'USDC',
+};

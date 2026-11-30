@@ -25,6 +25,7 @@ import {
   useIsTransactionPayQuoteLoading,
   useTransactionPayIsMaxAmount,
   useTransactionPayIsPostQuote,
+  useTransactionPayIsTrueExactOutput,
   useTransactionPayFiatPayment,
   useTransactionPayQuotesLastUpdated,
 } from '../pay/useTransactionPayData';
@@ -221,6 +222,9 @@ describe('useTransactionCustomAmount', () => {
   const useTransactionPayIsPostQuoteMock = jest.mocked(
     useTransactionPayIsPostQuote,
   );
+  const useTransactionPayIsTrueExactOutputMock = jest.mocked(
+    useTransactionPayIsTrueExactOutput,
+  );
   const useIsTransactionPayQuoteLoadingMock = jest.mocked(
     useIsTransactionPayQuoteLoading,
   );
@@ -292,6 +296,7 @@ describe('useTransactionCustomAmount', () => {
     } as unknown as ReturnType<typeof useConfirmationMetricEvents>);
     useTransactionPayIsMaxAmountMock.mockReturnValue(false);
     useTransactionPayIsPostQuoteMock.mockReturnValue(false);
+    useTransactionPayIsTrueExactOutputMock.mockReturnValue(false);
     useIsTransactionPayQuoteLoadingMock.mockReturnValue(false);
     useTransactionPayQuotesLastUpdatedMock.mockReturnValue(undefined);
     useTransactionPayHasSourceAmountMock.mockReturnValue(true);
@@ -3947,6 +3952,61 @@ describe('useTransactionCustomAmount', () => {
 
       // This was a user-initiated change, so prefill applies: 50% of 1200 = 600
       expect(result.current.amountFiat).toBe('600');
+    });
+  });
+
+  describe('exact-output transfer', () => {
+    it('encodes the typed USD amount without the token fiat rate', async () => {
+      useTransactionPayIsTrueExactOutputMock.mockReturnValue(true);
+      useTokenFiatRateMock.mockReturnValue(0.998);
+      const { result } = runHook({
+        transactionMeta: {
+          id: transactionIdMock,
+          chainId: '0x2105',
+          type: TransactionType.tokenMethodTransfer,
+        },
+      });
+
+      await act(async () => {
+        result.current.updatePendingAmount('10');
+      });
+
+      expect(result.current.amountHuman).toBe('10');
+    });
+
+    it('keeps the typed USD amount while the token fiat rate is unknown', async () => {
+      useTransactionPayIsTrueExactOutputMock.mockReturnValue(true);
+      useTokenFiatRateMock.mockReturnValue(undefined);
+      const { result } = runHook({
+        transactionMeta: {
+          id: transactionIdMock,
+          chainId: '0x2105',
+          type: TransactionType.tokenMethodTransfer,
+        },
+      });
+
+      await act(async () => {
+        result.current.updatePendingAmount('0.52');
+      });
+
+      expect(result.current.amountHuman).toBe('0.52');
+    });
+
+    it('converts through the token fiat rate when the transfer is not exact output', async () => {
+      useTokenFiatRateMock.mockReturnValue(2);
+      const { result } = runHook({
+        transactionMeta: {
+          id: transactionIdMock,
+          chainId: '0x2105',
+          type: TransactionType.tokenMethodTransfer,
+        },
+      });
+
+      await act(async () => {
+        result.current.updatePendingAmount('10');
+      });
+
+      expect(result.current.amountHuman).toBe('5');
     });
   });
 });

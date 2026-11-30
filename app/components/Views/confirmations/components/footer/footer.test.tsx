@@ -35,6 +35,8 @@ import {
 import { useIsTransactionPayAmountStale } from '../../hooks/pay/useIsTransactionPayAmountStale';
 import { useIsGaslessLoading } from '../../hooks/gas/useIsGaslessLoading';
 import { SCAM_QUESTIONNAIRE_FLAG_KEY } from '../../../../product-safety/scam-questionnaire/scam-questionnaire.constants';
+import { useParams } from '../../../../../util/navigation/navUtils';
+import { ConfirmationLaunchSource } from '../confirm/confirm-component';
 
 const mockConfirmSpy = jest.fn();
 const mockRejectSpy = jest.fn();
@@ -93,6 +95,11 @@ jest.mock('../../hooks/gas/useIsGaslessLoading', () => ({
   })),
 }));
 
+jest.mock('../../../../../util/navigation/navUtils', () => ({
+  ...jest.requireActual('../../../../../util/navigation/navUtils'),
+  useParams: jest.fn(() => ({})),
+}));
+
 const mockTrackAlertMetrics = jest.fn();
 
 (useConfirmationAlertMetrics as jest.Mock).mockReturnValue({
@@ -128,6 +135,7 @@ describe('Footer', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    jest.mocked(useParams).mockReturnValue({});
 
     mockUseConfirmationContext.mockReturnValue({
       mmPayRequestInProgressNavHandler: { current: false },
@@ -518,6 +526,63 @@ describe('Footer', () => {
     expect(
       queryByTestId(ConfirmationFooterSelectorIDs.CONFIRM_BUTTON),
     ).toBeNull();
+  });
+
+  it('hides footer by default for a token transfer launched from the PredictNext deposit', () => {
+    jest.mocked(useParams).mockReturnValue({
+      launchedFrom: ConfirmationLaunchSource.PredictNextDeposit,
+    });
+    mockUseConfirmationContext.mockReturnValue({
+      ...mockUseConfirmationContext(),
+      isFooterVisible: undefined,
+    });
+    const tokenTransferConfirmation = {
+      chainId: '0x2105',
+      id: 'predict-next-deposit-footer-id',
+      networkClientId: 'base-mainnet',
+      origin: 'metamask',
+      txParams: {
+        from: '0x935e73edb9ff52e23bac7f7e043a1ecd06d05477',
+        to: '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913',
+        value: '0x0',
+      },
+      type: TransactionType.tokenMethodTransfer,
+    } as unknown as TransactionMeta;
+
+    const { queryByTestId } = renderWithProvider(<Footer />, {
+      state: getAppStateForConfirmation(tokenTransferConfirmation),
+    });
+
+    expect(
+      queryByTestId(ConfirmationFooterSelectorIDs.CONFIRM_BUTTON),
+    ).toBeNull();
+  });
+
+  it('shows footer for a token transfer opened from anywhere else', () => {
+    mockUseConfirmationContext.mockReturnValue({
+      ...mockUseConfirmationContext(),
+      isFooterVisible: undefined,
+    });
+    const tokenTransferConfirmation = {
+      chainId: '0x2105',
+      id: 'token-transfer-footer-id',
+      networkClientId: 'base-mainnet',
+      origin: 'metamask',
+      txParams: {
+        from: '0x935e73edb9ff52e23bac7f7e043a1ecd06d05477',
+        to: '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913',
+        value: '0x0',
+      },
+      type: TransactionType.tokenMethodTransfer,
+    } as unknown as TransactionMeta;
+
+    const { getByTestId } = renderWithProvider(<Footer />, {
+      state: getAppStateForConfirmation(tokenTransferConfirmation),
+    });
+
+    expect(
+      getByTestId(ConfirmationFooterSelectorIDs.CONFIRM_BUTTON),
+    ).toBeOnTheScreen();
   });
 
   it('hides footer when isFooterVisible is false', () => {

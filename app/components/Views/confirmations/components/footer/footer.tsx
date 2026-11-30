@@ -51,6 +51,11 @@ import { Skeleton } from '../../../../../component-library/components-temp/Skele
 import { useQRHardwareContext } from '../../context/qr-hardware-context';
 import { useIsConfirmationFromQrAccount } from '../../../../../core/HardwareWallet/hooks/useIsConfirmationFromQrAccount';
 import { useIsGaslessLoading } from '../../hooks/gas/useIsGaslessLoading';
+import { useParams } from '../../../../../util/navigation/navUtils';
+import {
+  ConfirmationLaunchSource,
+  type ConfirmationParams,
+} from '../confirm/confirm-component';
 
 const HIDE_FOOTER_BY_DEFAULT_TYPES = [
   ...MONEY_ACCOUNT_DEPOSIT_TYPES,
@@ -68,11 +73,13 @@ const HIDE_FOOTER_BY_DEFAULT_TYPES = [
 export function Footer() {
   const transactionMetadata = useTransactionMetadataRequest();
   const { isFooterVisible } = useConfirmationContext();
+  const { launchedFrom } = useParams<ConfirmationParams>({});
 
   if (
     isFooterVisible === false ||
     (isFooterVisible === undefined &&
-      hasTransactionType(transactionMetadata, HIDE_FOOTER_BY_DEFAULT_TYPES))
+      (hasTransactionType(transactionMetadata, HIDE_FOOTER_BY_DEFAULT_TYPES) ||
+        launchedFrom === ConfirmationLaunchSource.PredictNextDeposit))
   ) {
     return null;
   }
