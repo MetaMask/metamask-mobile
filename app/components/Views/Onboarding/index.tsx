@@ -110,6 +110,10 @@ import { AuthConnection } from '../../../core/OAuthService/OAuthInterface';
 import { buildMfaIdentifierLogin } from '../../../core/MfaRecovery/mfaIdentifierLogin';
 import Engine from '../../../core/Engine';
 import { selectMoneyEnableMfaFlag } from '../../UI/Money/selectors/featureFlags';
+import {
+  selectSeedlessOnboardingAuthConnection,
+  selectSeedlessOnboardingUserId,
+} from '../../../selectors/seedlessOnboardingController';
 import { selectWalletSetupCompletedAttributionAnalyticsProps } from '../../../selectors/attribution';
 import { useAnalytics } from '../../hooks/useAnalytics/useAnalytics';
 import { isSentryEnabled, setupSentry } from '../../../util/sentry/utils';
@@ -268,6 +272,10 @@ const Onboarding = () => {
   );
   const isTelegramLoginEnabled = useSelector(selectTelegramLoginEnabled);
   const isMfaEnabled = useSelector(selectMoneyEnableMfaFlag);
+  const seedlessUserId = useSelector(selectSeedlessOnboardingUserId);
+  const seedlessAuthConnection = useSelector(
+    selectSeedlessOnboardingAuthConnection,
+  );
   const walletSetupAttributionAnalyticsProps = useSelector(
     selectWalletSetupCompletedAttributionAnalyticsProps,
   );
@@ -1169,8 +1177,6 @@ const Onboarding = () => {
           // an existing-user login, then the shared seedless authenticate.
           // Otherwise mfaLogin is undefined and it runs the legacy provider
           // login.
-          const seedlessState =
-            Engine.context.SeedlessOnboardingController?.state;
           const mfaLogin = buildMfaIdentifierLogin({
             isMfaEnabled,
             hasMfaRecoveryController: Boolean(
@@ -1178,8 +1184,8 @@ const Onboarding = () => {
             ),
             createWallet,
             provider,
-            seedlessUserId: seedlessState?.userId,
-            seedlessAuthConnection: seedlessState?.authConnection,
+            seedlessUserId,
+            seedlessAuthConnection,
           });
 
           try {
@@ -1259,6 +1265,8 @@ const Onboarding = () => {
       isGoogleLoginIosUnsupportedBlockingEnabled,
       isTelegramLoginEnabled,
       isMfaEnabled,
+      seedlessUserId,
+      seedlessAuthConnection,
     ],
   );
 

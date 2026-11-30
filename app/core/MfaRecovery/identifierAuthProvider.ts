@@ -13,12 +13,12 @@ import {
   web3AuthNetwork,
 } from '../OAuthService/OAuthLoginHandlers/constants';
 import {
-  fromBase64UrlSafe,
+  decodeJwtPayload,
   toBase64UrlSafe,
 } from '../OAuthService/OAuthLoginHandlers/utils';
 import { OAuthError, OAuthErrorType } from '../OAuthService/error';
 import { getAuthConnectionIdFromClientId } from '../OAuthService/OAuthService';
-import { fromByteArray, toByteArray } from 'react-native-quick-base64';
+import { fromByteArray } from 'react-native-quick-base64';
 import ReduxService from '../redux';
 import { selectTelegramLoginEnabled } from '../../selectors/featureFlagController/seedlessTelegramLogin';
 import type {
@@ -30,17 +30,18 @@ import type {
   SeedlessAuthData,
 } from '@metamask/mfa-recovery-controller';
 
-export const OIDC_ISSUERS: Record<string, AuthConnection> = {
-  'https://accounts.google.com': AuthConnection.Google,
-  'https://appleid.apple.com': AuthConnection.Apple,
-  'https://oauth.telegram.org': AuthConnection.Telegram,
-};
-
 export const AUTH_CONNECTION_OIDC_ISSUERS: Record<AuthConnection, string> = {
   [AuthConnection.Google]: 'https://accounts.google.com',
   [AuthConnection.Apple]: 'https://appleid.apple.com',
   [AuthConnection.Telegram]: 'https://oauth.telegram.org',
 };
+
+/** Reverse of {@link AUTH_CONNECTION_OIDC_ISSUERS}: issuer URL to connection. */
+export const OIDC_ISSUERS = Object.fromEntries(
+  Object.entries(AUTH_CONNECTION_OIDC_ISSUERS).map(
+    ([authConnection, issuer]) => [issuer, authConnection as AuthConnection],
+  ),
+) as Record<string, AuthConnection>;
 
 export type LoginWithNonceAndSeedlessAuth = (params: {
   authConnection: AuthConnection;
@@ -78,15 +79,11 @@ export const computeKeyBoundNonce = (
     ),
   );
 
-const decodeJwtPayload = (jwt: string): Record<string, unknown> => {
-  const [, payload] = jwt.split('.');
-  if (!payload) {
+const parseJwtClaims = (jwt: string): Record<string, unknown> => {
+  if (!jwt.split('.')[1]) {
     throw new Error('MFA recovery: provider returned a malformed ID token');
   }
-  const json = new TextDecoder().decode(
-    toByteArray(fromBase64UrlSafe(payload)),
-  );
-  return JSON.parse(json) as Record<string, unknown>;
+  return JSON.parse(decodeJwtPayload(jwt)) as Record<string, unknown>;
 };
 
 const trimTrailingSlash = (value: string) => value.replace(/\/$/u, '');
@@ -331,7 +328,7 @@ const validateProviderIdToken = (
   nonce: string,
 ): string => {
   const issuer = trimTrailingSlash(identifier.namespace);
-  const claims = decodeJwtPayload(idToken);
+  const claims = parseJwtClaims(idToken);
   if (!isMatchingProviderNonce(claims.nonce, nonce, issuer)) {
     throw new Error('MFA recovery: ID token nonce does not match the request');
   }

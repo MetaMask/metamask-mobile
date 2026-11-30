@@ -1,3 +1,5 @@
+import { bytesToString } from '@metamask/utils';
+import { toByteArray } from 'react-native-quick-base64';
 import { OAuthError } from '../error';
 
 export function toBase64UrlSafe(base64String: string): string {
@@ -12,6 +14,20 @@ export function fromBase64UrlSafe(base64String: string): string {
     .replace(/-/g, '+')
     .replace(/_/g, '/')
     .padEnd(base64String.length + ((4 - (base64String.length % 4)) % 4), '=');
+}
+
+/**
+ * Decode the payload (second segment) of a JWT into its JSON string.
+ *
+ * Uses a byte-array decode instead of `atob` because user info can contain
+ * emojis, which `atob` does not support.
+ *
+ * @param jwt - The JWT to decode.
+ * @returns The decoded payload as a JSON string.
+ */
+export function decodeJwtPayload(jwt: string): string {
+  const [, payload] = jwt.split('.');
+  return bytesToString(toByteArray(fromBase64UrlSafe(payload)));
 }
 
 export interface RetryContext {
