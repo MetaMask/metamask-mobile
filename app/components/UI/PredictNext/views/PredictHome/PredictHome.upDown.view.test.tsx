@@ -103,7 +103,7 @@ const configureFeeds = (
   feeds: Partial<Record<string, readonly PredictEvent[]>>,
 ) => {
   messengerCall.mockImplementation(
-    (
+    async (
       action: string,
       venueId: string,
       feedId: PredictFeedId,

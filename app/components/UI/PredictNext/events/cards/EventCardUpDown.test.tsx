@@ -113,7 +113,7 @@ describe('EventCardUpDown', () => {
   });
 
   it('shows the volume in the footer, and no footer without one', () => {
-    renderCard({ ...LIVE_EVENT, volume: '1000000' } as PredictEvent);
+    renderCard({ ...LIVE_EVENT, volume: '1000000' });
     expect(screen.getByTestId(TestIds.volume(ID))).toHaveTextContent('$1M Vol');
 
     screen.unmount();

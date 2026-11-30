@@ -89,7 +89,7 @@ const configureFeeds = (
   feeds: Partial<Record<string, readonly PredictEvent[] | Error | 'pending'>>,
 ) => {
   messengerCall.mockImplementation(
-    (
+    async (
       action: string,
       venueId: string,
       feedId: PredictFeedId,
@@ -250,7 +250,7 @@ describe('Crypto Feed Screen Up/Down cards', () => {
     // The Feed serves the closed window first, then the next one.
     let reads = 0;
     messengerCall.mockImplementation(
-      (action: string, venueId: string, feedId: PredictFeedId) => {
+      async (action: string, venueId: string, feedId: PredictFeedId) => {
         const catalogResponse = answerPredictNextCatalog(action);
         if (catalogResponse) {
           return catalogResponse;
