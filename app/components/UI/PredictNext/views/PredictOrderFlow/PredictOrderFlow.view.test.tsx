@@ -17,6 +17,9 @@ import { KALSHI_STATIC_VENUE_CATALOG } from '../../contracts/v1/fixtures/kalshiV
 import {
   composePredictNextOrderService,
   configurePredictNextCatalog,
+  makePredictNextEvent,
+  makePredictNextPlayerPropsEvent,
+  makePredictNextPosition,
   makePredictNextSellPreview,
   makePredictNextSellReceipt,
   messengerCall,
@@ -39,11 +42,17 @@ import Engine from '../../../../../core/Engine';
 import { updateBgState } from '../../../../../core/redux/slices/engine';
 import type { PredictOrderService } from '../../services/PredictOrderService';
 import { PredictOrderFlowTestIds } from './internal/PredictOrderFlow.testIds';
-import {
-  usePredictOrderFlow,
-  type PredictOrderFlowIntent,
-} from './PredictOrderFlowProvider';
-import { type PredictDecimal, type PredictEntityId } from '../../types';
+import { usePredictOrderFlow } from './PredictOrderFlowProvider';
+import type {
+  PredictAmount,
+  PredictDecimal,
+  PredictEntityId,
+  PredictEvent,
+  PredictHttpsUrl,
+  PredictMarket,
+  PredictOutcome,
+  PredictPosition,
+} from '../../types';
 import { KALSHI_VENUE_ID } from '../../adapters/remote/KalshiRemoteAdapter';
 
 // The provider resolves the Order workflow service from Engine.context, the
@@ -187,47 +196,102 @@ const stubBalance = (
     return Promise.resolve(undefined);
   });
 
-const buyIntent: PredictOrderFlowIntent = {
-  action: 'buy',
-  eventId: 'event-1' as PredictEntityId,
+const orderEvent: PredictEvent = (() => {
+  const base = makePredictNextEvent(
+    'event-1',
+    'Buffalo Bills vs. Kansas City Chiefs',
+  );
+  const [market] = base.markets;
+  const [yesOutcome, noOutcome] = market.outcomes;
+  return {
+    ...base,
+    venueId: KALSHI_VENUE_ID,
+    imageUrl: 'https://predict.example/bills.png' as PredictHttpsUrl,
+    markets: [
+      {
+        ...market,
+        id: 'KXTEST-26-A' as PredictEntityId,
+        outcomes: [
+          {
+            ...yesOutcome,
+            label: 'Buffalo Bills',
+            askPrice: '0.53' as PredictDecimal,
+            bidPrice: '0.53' as PredictDecimal,
+          },
+          noOutcome,
+        ],
+      },
+    ],
+  };
+})();
+
+const [orderMarket] = orderEvent.markets;
+const [orderOutcome] = orderMarket.outcomes;
+
+const sellPosition: PredictPosition = makePredictNextPosition({
   venueId: KALSHI_VENUE_ID,
   marketId: 'KXTEST-26-A' as PredictEntityId,
   side: 'yes',
-  outcomeLabel: 'Buffalo Bills',
-  eventTitle: 'Buffalo Bills vs. Kansas City Chiefs',
-  eventImageUrl: 'https://predict.example/bills.png',
-  askPrice: '0.53' as PredictDecimal,
-};
+  shares: '75.00' as PredictAmount,
+  context: {
+    eventId: 'event-1' as PredictEntityId,
+    eventTitle: 'Buffalo Bills vs. Kansas City Chiefs',
+    marketQuestion: orderMarket.question,
+    outcomeId: orderOutcome.id,
+    outcomeLabel: 'Buffalo Bills',
+    imageUrl: 'https://predict.example/bills.png' as PredictHttpsUrl,
+  },
+});
 
-const sellIntent: PredictOrderFlowIntent = {
-  action: 'sell',
-  eventId: 'event-1' as PredictEntityId,
-  venueId: KALSHI_VENUE_ID,
-  marketId: 'KXTEST-26-A' as PredictEntityId,
-  side: 'yes',
-  outcomeLabel: 'Buffalo Bills',
-  eventTitle: 'Buffalo Bills vs. Kansas City Chiefs',
-  eventImageUrl: 'https://predict.example/bills.png',
-  bidPrice: '0.53' as PredictDecimal,
-  maxContracts: 75,
-};
-
-const Probe = ({ intent }: { intent: PredictOrderFlowIntent }) => {
-  const { openOrderFlow } = usePredictOrderFlow();
+const BuyOrderProbe = ({
+  event = orderEvent,
+  market = orderMarket,
+  outcome = orderOutcome,
+}: {
+  event?: PredictEvent;
+  market?: PredictMarket;
+  outcome?: PredictOutcome;
+}) => {
+  const { openBuyOrder } = usePredictOrderFlow();
   return (
-    <Button testID={PROBE_BUTTON} onPress={() => openOrderFlow(intent)}>
+    <Button
+      testID={PROBE_BUTTON}
+      onPress={() => openBuyOrder(event, market, outcome)}
+    >
       <Text>Open order flow</Text>
     </Button>
   );
 };
 
-const BuyProbe = () => <Probe intent={buyIntent} />;
-const SellProbe = () => <Probe intent={sellIntent} />;
+const CashOutProbe = ({
+  position = sellPosition,
+  event = orderEvent,
+}: {
+  position?: PredictPosition;
+  event?: PredictEvent;
+}) => {
+  const { openCashOut } = usePredictOrderFlow();
+  return (
+    <Button testID={PROBE_BUTTON} onPress={() => openCashOut(position, event)}>
+      <Text>Open order flow</Text>
+    </Button>
+  );
+};
+
+const BuyProbe = () => <BuyOrderProbe />;
+const SellProbe = () => <CashOutProbe />;
 
 /** A sell probe bounded by a specific whole-contract position size. */
 const sellProbeWithMax =
   (maxContracts: number): React.ComponentType =>
-  () => <Probe intent={{ ...sellIntent, maxContracts }} />;
+  () => (
+    <CashOutProbe
+      position={{
+        ...sellPosition,
+        shares: `${maxContracts}.00` as PredictAmount,
+      }}
+    />
+  );
 
 const renderProbe = (Component: React.ComponentType = BuyProbe) =>
   renderPredictOrderFlow(Component);
@@ -617,7 +681,7 @@ describe('PredictOrderFlow', () => {
   it('renders only the outcome label when askPrice and preview are absent', async () => {
     stubFetch(() => ({ body: makePreview() }));
     const BuyWithoutAskProbe = () => (
-      <Probe intent={{ ...buyIntent, askPrice: undefined }} />
+      <BuyOrderProbe outcome={{ ...orderOutcome, askPrice: undefined }} />
     );
 
     await openSheet(BuyWithoutAskProbe);
@@ -625,6 +689,31 @@ describe('PredictOrderFlow', () => {
     expect(
       screen.getByTestId(PredictOrderFlowTestIds.OUTCOME_LABEL),
     ).toHaveTextContent('Buffalo Bills', { exact: true });
+  });
+
+  it('includes the threshold line in the buy outcome label for any caller', async () => {
+    stubFetch(() => ({ body: makePreview() }));
+    const thresholdEvent = makePredictNextPlayerPropsEvent();
+    const thresholdMarket = thresholdEvent.markets.find(
+      (market) => market.question === 'Rhamondre Stevenson: 40+',
+    );
+    if (!thresholdMarket) {
+      throw new Error('Expected a threshold market in player-props fixture');
+    }
+    const thresholdOutcome = thresholdMarket.outcomes[0];
+    const ThresholdBuyProbe = () => (
+      <BuyOrderProbe
+        event={thresholdEvent}
+        market={thresholdMarket}
+        outcome={thresholdOutcome}
+      />
+    );
+
+    await openSheet(ThresholdBuyProbe);
+
+    expect(
+      screen.getByTestId(PredictOrderFlowTestIds.OUTCOME_LABEL),
+    ).toHaveTextContent(/^Yes · Rhamondre Stevenson · 40\+/);
   });
 
   it('shows the Predictions balance on the Pay with row', async () => {
@@ -2893,5 +2982,43 @@ describe('PredictOrderFlow', () => {
         'This prediction venue is unavailable.',
       );
     }, 30000);
+
+    it('falls back to Position catalog context and floors fractional shares when opened without a live Event', async () => {
+      stubEchoingSellPreview();
+      const contextPosition = makePredictNextPosition({
+        venueId: KALSHI_VENUE_ID,
+        marketId: 'KXTEST-26-A' as PredictEntityId,
+        side: 'yes',
+        shares: '12.90' as PredictAmount,
+        context: {
+          eventId: 'event-1' as PredictEntityId,
+          eventTitle: 'Catalog Event Title',
+          marketQuestion: 'Rhamondre Stevenson: 60+',
+          outcomeLabel: 'Yes',
+          marketLabels: ['Rhamondre Stevenson', '60+'],
+        },
+      });
+      const PortfolioCashOutProbe = () => {
+        const { openCashOut } = usePredictOrderFlow();
+        return (
+          <Button
+            testID={PROBE_BUTTON}
+            onPress={() => openCashOut(contextPosition)}
+          >
+            <Text>Open order flow</Text>
+          </Button>
+        );
+      };
+
+      await openSheet(PortfolioCashOutProbe);
+
+      expect(screen.getByText('Catalog Event Title')).toBeOnTheScreen();
+      expect(
+        screen.getByTestId(PredictOrderFlowTestIds.OUTCOME_LABEL),
+      ).toHaveTextContent('Yes · Rhamondre Stevenson · 60+', { exact: true });
+      expect(
+        screen.getByTestId(PredictOrderFlowTestIds.HELD_CONTRACTS),
+      ).toHaveTextContent('You hold 12 contracts');
+    });
   });
 });

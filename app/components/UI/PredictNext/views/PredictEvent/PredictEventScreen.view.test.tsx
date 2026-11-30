@@ -3063,8 +3063,24 @@ describe('PredictEventScreen', () => {
     };
 
     it('renders held Positions for the Event Markets and opens the bounded Cash Out flow', async () => {
+      const event = createEvent();
+      const [market] = event.markets;
+      const [yesOutcome, noOutcome] = market.outcomes;
       configurePredictNextFeeds({
-        details: [createEvent()],
+        details: [
+          {
+            ...event,
+            markets: [
+              {
+                ...market,
+                outcomes: [
+                  { ...yesOutcome, bidPrice: '0.47' as PredictDecimal },
+                  noOutcome,
+                ],
+              },
+            ],
+          },
+        ],
         positions: [
           makePredictNextPosition({
             marketId: 'market-1',
@@ -3106,9 +3122,11 @@ describe('PredictEventScreen', () => {
       expect(
         view.getByTestId(PredictOrderFlowTestIds.HELD_CONTRACTS),
       ).toHaveTextContent('You hold 75 contracts');
-      expect(
-        view.getByTestId(PredictOrderFlowTestIds.OUTCOME_LABEL),
-      ).toHaveTextContent('Yes');
+      const outcomeLabel = view.getByTestId(
+        PredictOrderFlowTestIds.OUTCOME_LABEL,
+      );
+      expect(within(outcomeLabel).getByText('Yes')).toBeOnTheScreen();
+      expect(within(outcomeLabel).getByText('· 47¢')).toBeOnTheScreen();
     });
 
     it("titles a threshold Position by its context's Market labels, not its Yes or No label", async () => {

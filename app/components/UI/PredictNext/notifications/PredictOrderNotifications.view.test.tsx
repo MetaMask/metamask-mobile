@@ -11,6 +11,7 @@ import {
 
 import {
   composePredictNextOrderService,
+  makePredictNextEvent,
   mockPredictNextMessenger,
   resetPredictNextCatalog,
   routeControllerMessengerEventsTo,
@@ -22,7 +23,7 @@ import { KALSHI_VENUE_ID } from '../adapters/remote/KalshiRemoteAdapter';
 import { PredictImplementationSwitch } from '../implementation';
 import type { PredictConfiguredVenue } from '../implementation/types';
 import type { PredictOrderService } from '../services/PredictOrderService';
-import type { PredictDecimal, PredictEntityId } from '../types';
+import type { PredictDecimal, PredictEntityId, PredictEvent } from '../types';
 import {
   PredictOrderFlowProvider,
   usePredictOrderFlow,
@@ -113,23 +114,41 @@ const stubOrderRoutes = () => {
   };
 };
 
+const probeEvent: PredictEvent = (() => {
+  const base = makePredictNextEvent(
+    'event-1',
+    'Buffalo Bills vs. Kansas City Chiefs',
+  );
+  const [market] = base.markets;
+  const [yesOutcome, noOutcome] = market.outcomes;
+  return {
+    ...base,
+    venueId: KALSHI_VENUE_ID,
+    markets: [
+      {
+        ...market,
+        id: 'KXTEST-26-A' as PredictEntityId,
+        outcomes: [
+          {
+            ...yesOutcome,
+            label: 'Buffalo Bills',
+            askPrice: '0.53' as PredictDecimal,
+          },
+          noOutcome,
+        ],
+      },
+    ],
+  };
+})();
+
 const OrderProbe = () => {
-  const { openOrderFlow } = usePredictOrderFlow();
+  const { openBuyOrder } = usePredictOrderFlow();
+  const [market] = probeEvent.markets;
+  const [outcome] = market.outcomes;
   return (
     <Button
       testID={PROBE_BUTTON}
-      onPress={() =>
-        openOrderFlow({
-          action: 'buy',
-          eventId: 'event-1' as PredictEntityId,
-          venueId: KALSHI_VENUE_ID,
-          marketId: 'KXTEST-26-A' as PredictEntityId,
-          side: 'yes',
-          outcomeLabel: 'Buffalo Bills',
-          eventTitle: 'Buffalo Bills vs. Kansas City Chiefs',
-          askPrice: '0.53' as PredictDecimal,
-        })
-      }
+      onPress={() => openBuyOrder(probeEvent, market, outcome)}
     >
       <Text>Open order flow</Text>
     </Button>

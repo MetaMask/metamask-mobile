@@ -59,7 +59,7 @@ export const useOpenNextTrendingEvent = (entryPoint: PredictEntryPoint) => {
  * @returns Whether the Order Flow opened.
  */
 export const useOrderNextTrendingOutcome = () => {
-  const { openOrderFlow } = usePredictOrderFlow();
+  const { openBuyOrder } = usePredictOrderFlow();
   const implementation = usePredictImplementation();
   const activeNextVenueId =
     implementation.status === 'ready' &&
@@ -78,19 +78,9 @@ export const useOrderNextTrendingOutcome = () => {
         return false;
       }
       beforeOpen?.();
-      openOrderFlow({
-        action: 'buy',
-        eventId: event.id,
-        venueId: event.venueId,
-        marketId: market.id,
-        side: outcome.side,
-        outcomeLabel: outcome.label,
-        eventTitle: event.title,
-        eventImageUrl: event.imageUrl,
-        askPrice: outcome.askPrice,
-      });
+      openBuyOrder(event, market, outcome);
       return true;
     },
-    [activeNextVenueId, openOrderFlow],
+    [activeNextVenueId, openBuyOrder],
   );
 };

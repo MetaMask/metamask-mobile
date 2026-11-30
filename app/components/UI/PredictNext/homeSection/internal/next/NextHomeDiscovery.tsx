@@ -38,12 +38,7 @@ import {
   type PredictNextVenue,
 } from '../../../navigation/entry';
 import { usePredictOrderFlow } from '../../../views/PredictOrderFlow';
-import type {
-  PredictEvent,
-  PredictMarket,
-  PredictOutcome,
-  PredictVenueId,
-} from '../../../types';
+import type { PredictEvent, PredictVenueId } from '../../../types';
 import { PredictHomeSectionTestIds } from '../../PredictHomeSection.testIds';
 import {
   HomeDiscoveryFeedReads,
@@ -137,7 +132,7 @@ const DiscoveryCarousel = ({
     networkTier,
   );
   const { openPredict } = usePredictEntryActions();
-  const { openOrderFlow } = usePredictOrderFlow();
+  const { openBuyOrder } = usePredictOrderFlow();
   const { onStateChange, isVisible } = host;
 
   const events = useMemo(
@@ -194,24 +189,8 @@ const DiscoveryCarousel = ({
     [openPredict],
   );
 
-  const openOrder = useCallback(
-    (event: PredictEvent, market: PredictMarket, outcome: PredictOutcome) => {
-      openOrderFlow({
-        action: 'buy',
-        eventId: event.id,
-        venueId: event.venueId,
-        marketId: market.id,
-        side: outcome.side,
-        outcomeLabel: outcome.label,
-        eventTitle: event.title,
-        eventImageUrl: event.imageUrl,
-        askPrice: outcome.askPrice,
-      });
-    },
-    [openOrderFlow],
-  );
   const onOrder = canPerformVenueAction(capabilities, 'buy')
-    ? openOrder
+    ? openBuyOrder
     : undefined;
 
   if (state.status === 'hidden') {
