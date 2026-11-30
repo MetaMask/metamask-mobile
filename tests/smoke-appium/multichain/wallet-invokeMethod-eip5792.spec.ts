@@ -27,7 +27,7 @@ function buildAnvilLocalEthFixture() {
 }
 
 const ANVIL_NODE_OPTIONS_WITH_GATOR: AnvilNodeOptions = {
-  hardfork: 'prague' as Hardfork,
+  hardfork: 'amsterdam' as Hardfork,
   loadState: './tests/seeder/network-states/7702/withDelegatorContracts.json',
 };
 

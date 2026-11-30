@@ -84,7 +84,7 @@ appiumTest.describe.skip(
             localNodeOptions: [
               {
                 type: LocalNodeType.anvil,
-                options: { hardfork: 'prague' as Hardfork },
+                options: { hardfork: 'amsterdam' as Hardfork },
               },
             ],
           },

@@ -43,7 +43,7 @@ import {
 import { AnvilManager, Hardfork } from '../../../../seeder/anvil-manager.js';
 
 const ANVIL_NODE_OPTIONS_WITH_7702: AnvilNodeOptions = {
-  hardfork: 'prague' as Hardfork,
+  hardfork: 'amsterdam' as Hardfork,
   // Seeder dump only — Detox twin pre-designates Account 1 (upgrade becomes downgrade).
   loadState: './tests/seeder/network-states/7702/withDelegatorContracts.json',
 };
