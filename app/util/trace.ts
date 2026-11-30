@@ -1177,11 +1177,9 @@ export async function flushBufferedTraces() {
             break;
           }
         }
-        if (!parentSpan) {
-          parentSpan = getTraceContext({
-            name: bufferedItem.parentTraceName as TraceName,
-          });
-        }
+        parentSpan ??= getTraceContext({
+          name: bufferedItem.parentTraceName as TraceName,
+        });
       }
 
       // Replays skip the timeline: it already has these traces at their real times.
@@ -1333,23 +1331,24 @@ export function discardBufferedTraces() {
   localBufferedTraces.length = 0;
 }
 
+function getBufferedParentTraceName(request: TraceRequest): string | undefined {
+  if (request.parentTraceName) {
+    return request.parentTraceName;
+  }
+
+  if (request.parentContext && typeof request.parentContext === 'object') {
+    const parentSpan = request.parentContext as SentrySpanWithName;
+    return parentSpan._name;
+  }
+
+  return undefined;
+}
+
 function traceCallback<T>(request: TraceRequest, fn: TraceCallback<T>): T {
   const { name } = request;
 
   if (getCachedConsent() !== true) {
-    // An explicit parentTraceName wins: the parent itself may have been
-    // buffered, so parentContext is undefined and carries no name to read.
-    let parentTraceName: string | undefined = request.parentTraceName;
-    if (
-      !parentTraceName &&
-      request.parentContext &&
-      typeof request.parentContext === 'object'
-    ) {
-      const parentSpan = request.parentContext as SentrySpanWithName;
-      parentTraceName = parentSpan._name;
-    }
-
-    bufferTraceStartCallLocal(request, parentTraceName);
+    bufferTraceStartCallLocal(request, getBufferedParentTraceName(request));
     const result = fn(undefined);
     bufferTraceEndCallLocal({
       name: request.name,
@@ -1402,19 +1401,7 @@ function startTrace(request: TraceRequest): TraceContext {
   }
 
   if (getCachedConsent() !== true) {
-    // An explicit parentTraceName wins: the parent itself may have been
-    // buffered, so parentContext is undefined and carries no name to read.
-    let parentTraceName: string | undefined = request.parentTraceName;
-    if (
-      !parentTraceName &&
-      request.parentContext &&
-      typeof request.parentContext === 'object'
-    ) {
-      const parentSpan = request.parentContext as SentrySpanWithName;
-      parentTraceName = parentSpan._name;
-    }
-
-    bufferTraceStartCallLocal(request, parentTraceName);
+    bufferTraceStartCallLocal(request, getBufferedParentTraceName(request));
     return undefined;
   }
 

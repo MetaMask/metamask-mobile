@@ -79,7 +79,7 @@ describe('getUIStartupSpan', () => {
       existing.push({
         span,
         end,
-        parentSpan: options.parentSpan as Span | null | undefined,
+        parentSpan: options.parentSpan,
         startTime: options.startTime as number | undefined,
         op: options.op,
       });

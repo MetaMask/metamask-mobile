@@ -2308,6 +2308,43 @@ describe('Trace', () => {
       );
       endTrace({ name: TraceName.UIStartup });
     });
+
+    it('falls back to parentContext._name when buffering without explicit parentTraceName', async () => {
+      const parentSpan = {
+        _name: TraceName.UIStartup,
+        end: jest.fn(),
+        setStatus: jest.fn(),
+        setAttribute: jest.fn(),
+      } as unknown as Span;
+      const childSpan = {
+        end: jest.fn(),
+        setStatus: jest.fn(),
+        setAttribute: jest.fn(),
+      } as unknown as Span;
+      startSpanManualMock
+        .mockImplementationOnce((_, fn) => fn(parentSpan, () => undefined))
+        .mockImplementationOnce((_, fn) => fn(childSpan, () => undefined));
+
+      trace({ name: TraceName.UIStartup, op: TraceOperation.UIStartup });
+      trace({
+        name: TraceName.StoreInit,
+        parentContext: parentSpan,
+      });
+      endTrace({ name: TraceName.StoreInit });
+      endTrace({ name: TraceName.UIStartup });
+
+      updateCachedConsent(true);
+      await flushBufferedTraces();
+
+      expect(startSpanManualMock).toHaveBeenNthCalledWith(
+        2,
+        expect.objectContaining({
+          name: TraceName.StoreInit,
+          parentSpan,
+        }),
+        expect.any(Function),
+      );
+    });
   });
 
   describe('performance timeline', () => {
