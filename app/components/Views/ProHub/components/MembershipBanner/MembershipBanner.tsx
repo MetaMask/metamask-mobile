@@ -38,8 +38,6 @@ const MembershipBanner = ({
   actionErrorMessage = null,
 }: MembershipBannerProps) => {
   const membershipAlert = model.alert;
-  const isResumeBusy =
-    isActionBusy && membershipAlert?.action === MembershipAlertAction.Resume;
 
   return (
     <Card
@@ -93,9 +91,6 @@ const MembershipBanner = ({
             testID: ProHubTestIds.MEMBERSHIP_ALERT_ACTION(model.statusKind),
             isDisabled: isActionBusy,
             isLoading: isActionBusy,
-            loadingText: isResumeBusy
-              ? strings('pro_hub.membership.resume_in_progress')
-              : undefined,
           }}
           twClassName="mt-3"
           testID={ProHubTestIds.MEMBERSHIP_ALERT_BANNER(model.statusKind)}
