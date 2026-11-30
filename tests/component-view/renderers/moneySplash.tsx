@@ -7,7 +7,11 @@ import { MoneySplashView } from '../../../app/components/UI/Money/Views/MoneySpl
 import Routes from '../../../app/constants/navigation/Routes';
 import NavigationService from '../../../app/core/NavigationService/NavigationService';
 import type { AppNavigationProp } from '../../../app/core/NavigationService/types';
-import { createRouteParamsProbe, renderScreenWithRoutes } from '../render';
+import {
+  createRouteParamsProbe,
+  getRouteParamsProbeTestId,
+  renderScreenWithRoutes,
+} from '../render';
 import { MONAD_VAULT } from '../presets/moneyAccount';
 import { moneySplashViewState } from '../presets/moneySplash';
 
@@ -29,22 +33,29 @@ export interface RenderMoneySplashViewOptions {
   params?: Record<string, unknown>;
   /** Push the splash over a host screen so dismissal can be asserted. */
   pushedOverHost?: boolean;
+  /** Push the splash over a confirmation probe so a second redirect is observable. */
+  pushedOverProbe?: boolean;
 }
 
-const createMoneySplashHost = (params?: Record<string, unknown>) =>
-  function MoneySplashHost() {
+interface NavigateOnMountOptions {
+  navigate: (navigation: AppNavigationProp) => void;
+  testID?: string;
+  label?: string;
+}
+
+const createNavigateOnMount = ({
+  navigate,
+  testID,
+  label = 'home',
+}: NavigateOnMountOptions) =>
+  function NavigateOnMount() {
     const navigation = useNavigation<AppNavigationProp>();
 
     React.useEffect(() => {
-      if (params) {
-        navigation.navigate(Routes.MONEY.SPLASH, params);
-        return;
-      }
-
-      navigation.navigate(Routes.MONEY.SPLASH);
+      navigate(navigation);
     }, [navigation]);
 
-    return <Text>home</Text>;
+    return <Text testID={testID}>{label}</Text>;
   };
 
 /**
@@ -68,6 +79,7 @@ export function renderMoneySplashView({
   hasVaultConfig = true,
   params,
   pushedOverHost = false,
+  pushedOverProbe = false,
 }: RenderMoneySplashViewOptions = {}) {
   installNetworkClientMock();
   engineCall.mockReset();
@@ -110,7 +122,10 @@ export function renderMoneySplashView({
 
   if (pushedOverHost) {
     return renderScreenWithRoutes(
-      createMoneySplashHost(params) as unknown as React.ComponentType,
+      createNavigateOnMount({
+        navigate: (navigation) =>
+          navigation.navigate(Routes.MONEY.SPLASH, params),
+      }),
       { name: Routes.MONEY.HOME },
       [
         {
@@ -119,6 +134,35 @@ export function renderMoneySplashView({
             MoneySplashScreen as unknown as React.ComponentType<object>,
         },
         ...routes,
+      ],
+      { state },
+    );
+  }
+
+  if (pushedOverProbe) {
+    return renderScreenWithRoutes(
+      createNavigateOnMount({
+        navigate: (navigation) =>
+          navigation.navigate(Routes.MONEY.CONFIRMATIONS_ROOT),
+      }),
+      { name: Routes.MONEY.HOME },
+      [
+        {
+          name: Routes.MONEY.CONFIRMATIONS_ROOT,
+          Component: createNavigateOnMount({
+            navigate: (navigation) =>
+              navigation.navigate(Routes.MONEY.SPLASH, params),
+            testID: getRouteParamsProbeTestId(Routes.MONEY.CONFIRMATIONS_ROOT),
+            label: 'confirmation',
+          }),
+        },
+        {
+          name: Routes.MONEY.SPLASH,
+          Component: MoneySplashScreen,
+        },
+        ...routes.filter(
+          ({ name }) => name !== Routes.MONEY.CONFIRMATIONS_ROOT,
+        ),
       ],
       { state },
     );
