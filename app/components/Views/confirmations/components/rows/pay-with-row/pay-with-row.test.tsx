@@ -29,6 +29,7 @@ import {
   usePerpsTransferBalance,
   usePerpsTransferTarget,
 } from '../../../hooks/pay/usePerpsTransferTarget';
+import { TransactionPayComponentIDs } from '../../../ConfirmationView.testIds';
 
 jest.mock('../../../hooks/transactions/useTransactionMetadataRequest');
 jest.mock('../../../../../../util/navigation/navUtils');
@@ -484,17 +485,100 @@ describe('PayWithRow', () => {
       });
     }
 
+    function mockMoneyAccountBalance(
+      withdrawableFiatFormatted: string | undefined,
+    ): void {
+      jest.mocked(useMoneyAccountBalance).mockReturnValue({
+        withdrawableFiatFormatted,
+      } as ReturnType<typeof useMoneyAccountBalance>);
+    }
+
     beforeEach(() => {
       jest.mocked(useTransactionMetadataRequest).mockReturnValue({
         id: TRANSACTION_ID_MOCK,
       } as never);
     });
 
-    it('renders money balance label without inline balance', () => {
+    it('hides balance when withdrawableFiatFormatted is undefined', () => {
       const { getByTestId, queryByTestId } = renderMoneyAccount();
 
-      expect(getByTestId('pay-with-symbol')).toHaveTextContent('Money account');
-      expect(queryByTestId('pay-with-balance')).toBeNull();
+      expect(
+        getByTestId(TransactionPayComponentIDs.PAY_WITH_SYMBOL),
+      ).toHaveTextContent(/^Money account$/);
+      expect(
+        queryByTestId(TransactionPayComponentIDs.PAY_WITH_BALANCE),
+      ).toBeNull();
+    });
+
+    it('shows the Money Account balance next to the label', () => {
+      mockMoneyAccountBalance('$1,234.56');
+
+      const { getByTestId, getByText } = renderMoneyAccount();
+
+      expect(getByText('Pay with')).toBeDefined();
+      expect(
+        getByTestId(TransactionPayComponentIDs.PAY_WITH_SYMBOL),
+      ).toHaveTextContent('Money account ($1,234.56)');
+      expect(
+        getByTestId(TransactionPayComponentIDs.PAY_WITH_BALANCE),
+      ).toHaveTextContent('($1,234.56)');
+      expect(useMoneyAccountBalance).toHaveBeenCalledWith({ enabled: true });
+    });
+
+    it.each([TransactionType.perpsDeposit, TransactionType.predictDeposit])(
+      'shows the Money Account balance for %s',
+      (type) => {
+        jest.mocked(useTransactionMetadataRequest).mockReturnValue({
+          id: TRANSACTION_ID_MOCK,
+          type,
+        } as never);
+        mockMoneyAccountBalance('$250.00');
+
+        const { getByTestId, getByText } = renderMoneyAccount();
+
+        expect(getByText('Pay with')).toBeDefined();
+        expect(
+          getByTestId(TransactionPayComponentIDs.PAY_WITH_SYMBOL),
+        ).toHaveTextContent('Money account ($250.00)');
+        expect(
+          getByTestId(TransactionPayComponentIDs.PAY_WITH_BALANCE),
+        ).toHaveTextContent('($250.00)');
+      },
+    );
+
+    it('hides the Money Account balance in withdraw mode', () => {
+      useTransactionPayWithdrawMock.mockReturnValue({
+        isWithdraw: true,
+        canSelectWithdrawToken: true,
+      });
+      mockMoneyAccountBalance('$1,234.56');
+
+      const { getByTestId, getByText, queryByTestId } = renderMoneyAccount();
+
+      expect(getByText('Receive')).toBeDefined();
+      expect(
+        getByTestId(TransactionPayComponentIDs.PAY_WITH_SYMBOL),
+      ).toHaveTextContent(/^Money account$/);
+      expect(
+        queryByTestId(TransactionPayComponentIDs.PAY_WITH_BALANCE),
+      ).toBeNull();
+      expect(useMoneyAccountBalance).toHaveBeenCalledWith({ enabled: false });
+    });
+
+    it('hides the Money Account balance in Perps transfer mode', () => {
+      jest.mocked(usePerpsTransferTarget).mockReturnValue('lighter');
+      mockMoneyAccountBalance('$1,234.56');
+
+      const { getByTestId, getByText, queryByTestId } = renderMoneyAccount();
+
+      expect(getByText('To')).toBeDefined();
+      expect(
+        getByTestId(TransactionPayComponentIDs.PAY_WITH_SYMBOL),
+      ).toHaveTextContent(/^Money account$/);
+      expect(
+        queryByTestId(TransactionPayComponentIDs.PAY_WITH_BALANCE),
+      ).toBeNull();
+      expect(useMoneyAccountBalance).toHaveBeenCalledWith({ enabled: false });
     });
 
     it('renders money account row even when no pay token', () => {
