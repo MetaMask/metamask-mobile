@@ -122,7 +122,6 @@ function SendTransaction() {
       !assetChainId.startsWith('eip155:'),
     [assetChainId],
   );
-  const isStellar = assetChainId?.startsWith('stellar:') ?? false;
   const usesSnapValidation = usesSnapAmountValidation(assetChainId);
   const chainIdAsHex = useMemo(
     () => getEvmHexChainId(assetChainId),
@@ -556,7 +555,6 @@ function SendTransaction() {
               isDisabled={
                 isConfirming ||
                 isValidating ||
-                isStellar ||
                 Boolean(validationError) ||
                 (!isNonEvm && !networkClientId)
               }
