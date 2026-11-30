@@ -27,7 +27,7 @@ jest.mock('../../core/pinTslibHelpers', () => {
         Object.defineProperty(target, name, {
           configurable: true,
           get: () => helper,
-          set: () => undefined,
+          set: () => {},
         });
       } catch {
         continue;

@@ -51,6 +51,11 @@ ignores:
   - 'agent-device'
   # jest-junit is used as a Jest/Playwright reporter in E2E CI reporting
   - 'jest-junit'
+  # Preloaded by app/util/test/testSetup.js so the OpenRPC schema chain is
+  # materialized before lazy test imports defer it; both arrive transitively
+  # via @metamask/multichain-api-middleware and the background bridge packages.
+  - '@open-rpc/spec-types'
+  - '@open-rpc/spec'
   # Required directly only by scripts/babel/named-capturing-groups-regex.test.ts
   # (a regression guard for the @react-native/babel-preset patch). It's provided
   # transitively via @expo/metro-config + Metro, so we don't declare it as a
