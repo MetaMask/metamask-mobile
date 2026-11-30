@@ -3,6 +3,7 @@ import {
   getActiveMfaFlow,
   startMfaFlow,
   subscribeToActiveMfaFlow,
+  waitForMfaFlowSuccess,
 } from './activeFlow';
 import type { MfaControllerAdapter, MfaFlowOptions, MfaReason } from './types';
 
@@ -91,5 +92,71 @@ describe('startMfaFlow', () => {
     await flush();
 
     expect(getActiveMfaFlow()).toBeUndefined();
+  });
+});
+
+describe('waitForMfaFlowSuccess', () => {
+  const verifiedOptions = (operation: MfaReason['operation']) => {
+    const options = buildOptions(operation);
+    options.controller.refreshEnrolledCredentials = jest.fn(async () => [
+      {
+        id: 'email_otp',
+        type: 'email_otp' as const,
+        status: 'active' as const,
+        email: 'a@b.co',
+        verified: true,
+      },
+    ]);
+    options.controller.getVerificationToken = jest.fn(async () => ({
+      accessToken: 'token',
+      expiresIn: 900,
+      obtainedAt: Date.now(),
+      claims: {
+        sub: 'profile',
+        amr: ['email_otp'],
+        exp: Date.now() / 1000 + 900,
+      },
+    }));
+    return options;
+  };
+
+  afterEach(async () => {
+    getActiveMfaFlow()?.dispatch({ type: 'cancel' });
+    await flush();
+  });
+
+  it('resolves when a flow for the operation succeeds', async () => {
+    const waiter = waitForMfaFlowSuccess('money.mpcSign');
+
+    await startMfaFlow(verifiedOptions('money.mpcSign'));
+
+    await expect(waiter.promise).resolves.toBeUndefined();
+    waiter.stop();
+  });
+
+  it('ignores flows for other operations', async () => {
+    const onSuccess = jest.fn();
+    const waiter = waitForMfaFlowSuccess('money.mpcSign');
+    waiter.promise.then(onSuccess);
+
+    await startMfaFlow(verifiedOptions('vba.activate'));
+    await flush();
+
+    expect(onSuccess).not.toHaveBeenCalled();
+    waiter.stop();
+  });
+
+  it('does not resolve when the flow is cancelled', async () => {
+    const onSuccess = jest.fn();
+    const waiter = waitForMfaFlowSuccess('vba.activate');
+    waiter.promise.then(onSuccess);
+
+    startMfaFlow(buildOptions('vba.activate')).catch(() => undefined);
+    await flush();
+    getActiveMfaFlow()?.dispatch({ type: 'cancel' });
+    await flush();
+
+    expect(onSuccess).not.toHaveBeenCalled();
+    waiter.stop();
   });
 });
