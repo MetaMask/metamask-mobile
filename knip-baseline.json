@@ -82,9 +82,6 @@
     "files|app/selectors/types.ts",
     "dependencies|package.json|@react-native/babel-preset",
     "dependencies|package.json|@react-native/typescript-config",
-    "dependencies|package.json|@sentry/react",
-    "dependencies|package.json|cross-spawn",
-    "dependencies|package.json|react-native-aes-crypto",
-    "dependencies|package.json|react-native-swipe-gestures"
+    "dependencies|package.json|react-native-aes-crypto"
   ]
 }
