@@ -56,6 +56,14 @@ const hasPathSegment = (value, path) =>
   value.endsWith(`/${path}`) ||
   value.includes(`/${path}/`);
 
+// Modules with import-time state that `jest.isolateModules` harnesses must
+// reset per test (e.g. the Trigger API config cache in
+// `@metamask/notification-services-controller`). Lazy getters defer these
+// requires to first access — after the isolation window has closed — so the
+// whole chain that defines the state must evaluate eagerly, inside the
+// window. Matched as substrings of the import specifier.
+const eagerModuleNames = ['api-notifications', 'notification-config-cache'];
+
 const lazyImports = (specifier) => {
   const lowerCaseSpecifier = specifier.toLowerCase();
   return !(
@@ -63,7 +71,8 @@ const lazyImports = (specifier) => {
     specifier.includes('@testing-library/') ||
     lowerCaseSpecifier.includes('polyfill') ||
     lowerCaseSpecifier.includes('shim') ||
-    eagerPathSegments.some((path) => hasPathSegment(specifier, path))
+    eagerPathSegments.some((path) => hasPathSegment(specifier, path)) ||
+    eagerModuleNames.some((name) => specifier.includes(name))
   );
 };
 
