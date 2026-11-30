@@ -5,10 +5,13 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { ActivityIndicator, TouchableOpacity } from 'react-native';
+import { View, ActivityIndicator, TouchableOpacity } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import {
+  useSafeAreaInsets,
+  SafeAreaView,
+} from 'react-native-safe-area-context';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
 import {
   Box,
@@ -72,6 +75,7 @@ interface SpendingLimitProps {
  * Supports three flows: onboarding, enable, and manage.
  */
 const SpendingLimit: React.FC<SpendingLimitProps> = ({ route }) => {
+  const { bottom: bottomInset } = useSafeAreaInsets();
   const navigation = useNavigation<AppNavigationProp>();
   const theme = useTheme();
   const tw = useTailwind();
@@ -338,10 +342,7 @@ const SpendingLimit: React.FC<SpendingLimitProps> = ({ route }) => {
   }
 
   return (
-    <SafeAreaView
-      style={tw.style('flex-1 bg-background-default')}
-      edges={['bottom']}
-    >
+    <View style={tw.style('flex-1 bg-background-default')}>
       <HeaderStandardGlass
         isGlass={isGlassHeader}
         isFloating={false}
@@ -355,7 +356,10 @@ const SpendingLimit: React.FC<SpendingLimitProps> = ({ route }) => {
         alwaysBounceVertical={false}
         enableOnAndroid
         enableAutomaticScroll
-        contentContainerStyle={tw.style('flex-grow pb-4')}
+        contentContainerStyle={[
+          tw.style('flex-grow pb-4'),
+          { paddingBottom: bottomInset + 16 },
+        ]}
       >
         {/* Header copy */}
         <Box className="mb-6">
@@ -465,7 +469,7 @@ const SpendingLimit: React.FC<SpendingLimitProps> = ({ route }) => {
           </Box>
         </Box>
       </KeyboardAwareScrollView>
-    </SafeAreaView>
+    </View>
   );
 };
 
