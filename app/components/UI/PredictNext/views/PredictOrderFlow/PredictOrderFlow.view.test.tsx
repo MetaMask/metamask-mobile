@@ -206,17 +206,17 @@ const orderEvent: PredictEvent = (() => {
   return {
     ...base,
     venueId: KALSHI_VENUE_ID,
-    imageUrl: 'https://predict.example/bills.png' as PredictHttpsUrl,
+    imageUrl: 'https://predict.example/bills.png',
     markets: [
       {
         ...market,
-        id: 'KXTEST-26-A' as PredictEntityId,
+        id: 'KXTEST-26-A',
         outcomes: [
           {
             ...yesOutcome,
             label: 'Buffalo Bills',
-            askPrice: '0.53' as PredictDecimal,
-            bidPrice: '0.53' as PredictDecimal,
+            askPrice: '0.53',
+            bidPrice: '0.53',
           },
           noOutcome,
         ],
@@ -230,16 +230,16 @@ const [orderOutcome] = orderMarket.outcomes;
 
 const sellPosition: PredictPosition = makePredictNextPosition({
   venueId: KALSHI_VENUE_ID,
-  marketId: 'KXTEST-26-A' as PredictEntityId,
+  marketId: 'KXTEST-26-A',
   side: 'yes',
-  shares: '75.00' as PredictAmount,
+  shares: '75.00',
   context: {
-    eventId: 'event-1' as PredictEntityId,
+    eventId: 'event-1',
     eventTitle: 'Buffalo Bills vs. Kansas City Chiefs',
     marketQuestion: orderMarket.question,
     outcomeId: orderOutcome.id,
     outcomeLabel: 'Buffalo Bills',
-    imageUrl: 'https://predict.example/bills.png' as PredictHttpsUrl,
+    imageUrl: 'https://predict.example/bills.png',
   },
 });
 
@@ -2987,11 +2987,11 @@ describe('PredictOrderFlow', () => {
       stubEchoingSellPreview();
       const contextPosition = makePredictNextPosition({
         venueId: KALSHI_VENUE_ID,
-        marketId: 'KXTEST-26-A' as PredictEntityId,
+        marketId: 'KXTEST-26-A',
         side: 'yes',
-        shares: '12.90' as PredictAmount,
+        shares: '12.90',
         context: {
-          eventId: 'event-1' as PredictEntityId,
+          eventId: 'event-1',
           eventTitle: 'Catalog Event Title',
           marketQuestion: 'Rhamondre Stevenson: 60+',
           outcomeLabel: 'Yes',
