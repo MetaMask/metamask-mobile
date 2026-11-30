@@ -50,6 +50,7 @@ import { usePushPrePromptAnalytics } from '../../../util/notifications/hooks/use
 import { selectIsUnlocked } from '../../../selectors/keyringController';
 import { selectIsUpdatingMetamaskNotifications } from '../../../selectors/notifications';
 import Logger from '../../../util/Logger';
+import { ensureError } from '../../../util/errorUtils';
 import { useTheme } from '../../../util/theme';
 import { AppThemeKey } from '../../../util/theme/models';
 import LightBackgroundImage from '../../../images/notification-onboarding-background-light.png';
@@ -208,7 +209,7 @@ const OnboardingNotificationPermission = (): React.ReactElement => {
         }
       } catch (error) {
         Logger.error(
-          error instanceof Error ? error : new Error(String(error)),
+          ensureError(error),
           'Failed to resolve onboarding notification permission',
         );
         if (!cancelled) {
@@ -258,7 +259,7 @@ const OnboardingNotificationPermission = (): React.ReactElement => {
     } catch (error) {
       setSetupFailed(true);
       Logger.error(
-        error instanceof Error ? error : new Error(String(error)),
+        ensureError(error),
         'Failed to complete onboarding notification setup',
       );
     } finally {
@@ -302,7 +303,7 @@ const OnboardingNotificationPermission = (): React.ReactElement => {
     } catch (error) {
       setSetupFailed(true);
       Logger.error(
-        error instanceof Error ? error : new Error(String(error)),
+        ensureError(error),
         'Failed to record onboarding notification answer',
       );
     } finally {
