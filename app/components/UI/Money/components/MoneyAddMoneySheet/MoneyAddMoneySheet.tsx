@@ -240,7 +240,8 @@ const MoneyAddMoneySheetContent: React.FC = () => {
       mfaAddressPendingRestore,
       ownedAssets,
       navigation,
-    ],  );
+    ],
+  );
 
   // Live row (eligible): promoted to the top. Coming-soon row (flag off):
   // keeps its pre-flag position further down. Hidden (flag on but not
@@ -297,25 +298,26 @@ const MoneyAddMoneySheetContent: React.FC = () => {
   const stablecoinOptions: MoneySheetOption[] =
     quickDepositStablecoin &&
     (!mfaAddressPendingRestore || quickDepositStablecoin.symbol === 'mUSD')
-    ? [
-        {
-          label: {
-            maskedText: moneyFormatUsd(
-              new BigNumber(quickDepositStablecoin.aggregatedBalance),
-            ),
-            suffix: quickDepositStablecoin.symbol,
+      ? [
+          {
+            label: {
+              maskedText: moneyFormatUsd(
+                new BigNumber(quickDepositStablecoin.aggregatedBalance),
+              ),
+              suffix: quickDepositStablecoin.symbol,
+            },
+            icon: IconName.Add,
+            onPress: () => depositHeldStablecoin(quickDepositStablecoin),
+            testID: MoneyAddMoneySheetTestIds.MOVE_STABLECOIN_OPTION,
           },
-          icon: IconName.Add,
-          onPress: () => depositHeldStablecoin(quickDepositStablecoin),
-          testID: MoneyAddMoneySheetTestIds.MOVE_STABLECOIN_OPTION,
-        },
-      ]
-    : [];
+        ]
+      : [];
 
   const options: MoneySheetOption[] = [
     ...(mfaAddressPendingRestore ? [] : baseOptions),
     ...stablecoinOptions,
-    ...(mfaAddressPendingRestore ? [] : comingSoonBankAccountOptions),  ];
+    ...(mfaAddressPendingRestore ? [] : comingSoonBankAccountOptions),
+  ];
 
   return (
     <BottomSheet

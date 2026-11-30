@@ -138,7 +138,10 @@ describe('buildRealMpcMoneyKeyringBuilder', () => {
 
   it('uses a 2FA approval for the signature hash when the call needs 2FA', async () => {
     const getTwoFactorApproval = jest.fn().mockResolvedValue('approval');
-    const { options, getBearerToken } = buildKeyring(undefined, getTwoFactorApproval);
+    const { options, getBearerToken } = buildKeyring(
+      undefined,
+      getTwoFactorApproval,
+    );
     const challenge = new Uint8Array(32).fill(1);
 
     expect(await options.getProfileToken({ twoFactor: true, challenge })).toBe(
