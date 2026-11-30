@@ -103,7 +103,6 @@ import PerpsPriceDeviationWarning from '../../components/PerpsPriceDeviationWarn
 import PerpsRelatedMarkets from '../../components/PerpsRelatedMarkets';
 import PerpsHomeSection from '../../components/PerpsHomeSection/PerpsHomeSection';
 import PerpsHomeSectionList from '../../components/PerpsHomeSectionList';
-import { useScreenTransitionComplete } from '../../../../hooks/useScreenTransitionComplete';
 import {
   PERPS_FEED_CHAINS,
   usePerpsSocialTabsPrefetch,
@@ -350,7 +349,6 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
   generationTrigger = 'initial',
   edgeInsets,
 }) => {
-  const isTransitionComplete = useScreenTransitionComplete();
   // Use centralized navigation hook for all Perps navigation
   const {
     navigateToOrder,
@@ -2083,7 +2081,7 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
   usePerpsSocialTabsPrefetch({
     symbol: market?.symbol,
     feedAssetIds,
-    enabled: isPerpsSocialEnabled && isTransitionComplete,
+    enabled: isPerpsSocialEnabled && isDeferredReady,
   });
 
   if (!market) {
