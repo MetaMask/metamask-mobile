@@ -391,7 +391,8 @@ const DecisionDetails: React.FC<DecisionDetailsProps> = ({
 /**
  * Explains a moderation decision: the poster's removed post or hidden
  * profile, or the outcome of a post or profile the viewer reported. The poster
- * can appeal; a reporter's outcome ends with Done.
+ * and a reporter whose report was left up can appeal; other reporter outcomes
+ * end with Done.
  * Opened from the matching notification deeplink.
  */
 const SocialPostDecisionView: React.FC = () => {

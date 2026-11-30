@@ -246,32 +246,29 @@ describe('SocialPostDecisionView', () => {
     ).not.toBeOnTheScreen();
   });
 
-  it.each<SocialDecisionKind>(['post-removed', 'profile-hidden'])(
-    'lets the poster appeal the %s outcome',
-    async (kind) => {
-      renderSocialPostDecisionView({
-        ...POST_DECISION,
-        kind,
-        reason: 'Financial conduct',
-      });
-
-      expect(
-        await screen.findByTestId(
-          SocialPostDecisionViewSelectorsIDs.APPEAL_BUTTON,
-        ),
-      ).toBeOnTheScreen();
-      expect(
-        screen.queryByTestId(SocialPostDecisionViewSelectorsIDs.DONE_BUTTON),
-      ).not.toBeOnTheScreen();
-    },
-  );
-
   it.each<SocialDecisionKind>([
-    'report-post-removed',
+    'post-removed',
+    'profile-hidden',
     'report-post-left-up',
-    'report-profile-hidden',
     'report-profile-left-up',
-  ])(
+  ])('lets the viewer appeal the %s outcome', async (kind) => {
+    renderSocialPostDecisionView({
+      ...POST_DECISION,
+      kind,
+      reason: 'Financial conduct',
+    });
+
+    expect(
+      await screen.findByTestId(
+        SocialPostDecisionViewSelectorsIDs.APPEAL_BUTTON,
+      ),
+    ).toBeOnTheScreen();
+    expect(
+      screen.queryByTestId(SocialPostDecisionViewSelectorsIDs.DONE_BUTTON),
+    ).not.toBeOnTheScreen();
+  });
+
+  it.each<SocialDecisionKind>(['report-post-removed', 'report-profile-hidden'])(
     'ends the reporter %s outcome with Done instead of an appeal',
     async (kind) => {
       renderSocialPostDecisionView({

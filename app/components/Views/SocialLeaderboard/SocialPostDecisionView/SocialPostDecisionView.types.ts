@@ -19,10 +19,16 @@ export const SOCIAL_DECISION_KINDS = [
 
 export type SocialDecisionKind = (typeof SOCIAL_DECISION_KINDS)[number];
 
-/** Outcomes the poster can appeal. Reporters never appeal; Done ends the flow. */
+/**
+ * Outcomes the viewer can appeal: the poster's removed post or hidden profile,
+ * and a reporter's outcome where the post or profile was left up. Other
+ * reporter outcomes end with Done.
+ */
 export const APPEALABLE_DECISION_KINDS: readonly SocialDecisionKind[] = [
   'post-removed',
   'profile-hidden',
+  'report-post-left-up',
+  'report-profile-left-up',
 ];
 
 /** Outcomes of a post or profile the viewer reported. */
