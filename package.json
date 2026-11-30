@@ -194,13 +194,8 @@
       "prettier --write"
     ]
   },
-  "previewBuilds": {
-    "@metamask/ramps-controller": {
-      "type": "non-breaking",
-      "previewVersion": "31.0.0-preview-8f7b3c6"
-    }
-  },
   "resolutions": {
+    "@metamask/ramps-controller@^31.0.0": "npm:@metamask-previews/ramps-controller@31.0.0-preview-8f7b3c6",
     "uniffi-bindgen-react-native": "0.31.0-2",
     "@metamask/mfa-wallet-network": "0.2.0",
     "@metamask/money-account-mfa-whitelist": "^0.2.0",
