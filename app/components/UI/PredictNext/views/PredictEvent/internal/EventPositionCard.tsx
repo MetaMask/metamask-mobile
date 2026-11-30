@@ -61,6 +61,8 @@ interface EventPositionCardProps {
    * Polymarket Up/Down page.
    */
   isUpDown?: boolean;
+  /** The Up/Down window is over (by clock or status), before Market status refreshes. */
+  isWindowOver?: boolean;
   onOrder: (market: PredictMarket, outcome: PredictOutcome) => void;
   onCashOut: (position: PredictPosition) => void;
   testIds: EventPositionCardTestIds;
@@ -255,6 +257,7 @@ const EventPositionCardComponent = ({
   game,
   isPrivacyMode,
   isUpDown = false,
+  isWindowOver = false,
   onOrder,
   onCashOut,
   testIds,
@@ -276,12 +279,15 @@ const EventPositionCardComponent = ({
           percent: Math.round(chance),
         });
   const price = formatAskPrice(heldOutcome?.askPrice);
+  const isTradingOpen = !isWindowOver;
   const canBuy =
+    isTradingOpen &&
     market !== undefined &&
     heldOutcome !== undefined &&
     isOutcomeTradeable(market, heldOutcome);
   // An Up/Down window that stopped trading has nothing to sell into.
-  const canCashOut = !isUpDown || market?.status === 'active';
+  const canCashOut =
+    !isUpDown || (isTradingOpen && market?.status === 'active');
   const { averagePrice, currentValue, unrealizedPnl, unrealizedPnlPercent } =
     position;
   const shares = formatSharesAmount(position.shares);

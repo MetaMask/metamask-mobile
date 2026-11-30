@@ -1,5 +1,12 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { RefreshControl, ScrollView, useWindowDimensions } from 'react-native';
+import { useQueryClient } from '@tanstack/react-query';
 import { useSelector } from 'react-redux';
 import {
   Box,
@@ -14,6 +21,7 @@ import { selectPrivacyMode } from '../../../../../../../selectors/preferencesCon
 import { getHardwareTier } from '../../../../../../../util/deviceCapability';
 import { useTheme } from '../../../../../../../util/theme';
 import type { PredictEventLiveWindow } from '../../../../events/window';
+import { portfolioQueries } from '../../../../queries/portfolioQueries';
 import type {
   PredictEvent,
   PredictMarket,
@@ -91,17 +99,52 @@ export const UpDownEventBody = ({
   useWindowResultRefresh(phase === 'closed', onRefresh);
 
   const isOver = phase !== 'live';
+  const isResolved = phase === 'resolved';
 
+  const queryClient = useQueryClient();
   const positions = useEventPositions(event, true);
   const chartHeight = getUpDownChartHeight(screenHeight, positions.length > 0);
+
+  const refreshPositions = useCallback(async () => {
+    if (networkTier === 'NONE') {
+      return;
+    }
+    await queryClient.invalidateQueries({
+      queryKey: portfolioQueries.getPositions(event.venueId, {}).family,
+    });
+  }, [event.venueId, networkTier, queryClient]);
+
+  const hasOpenPosition = positions.some(
+    (position) => position.status === 'open',
+  );
+  const hasRefreshedResolvedPositionsRef = useRef(false);
+  useEffect(() => {
+    if (
+      !isResolved ||
+      isEndedOnOpen ||
+      !hasOpenPosition ||
+      networkTier === 'NONE' ||
+      hasRefreshedResolvedPositionsRef.current
+    ) {
+      return;
+    }
+    hasRefreshedResolvedPositionsRef.current = true;
+    refreshPositions().catch(() => undefined);
+  }, [
+    isResolved,
+    isEndedOnOpen,
+    hasOpenPosition,
+    networkTier,
+    refreshPositions,
+  ]);
 
   const [isRefreshing, setIsRefreshing] = useState(false);
   const handleRefresh = useCallback(() => {
     setIsRefreshing(true);
-    onRefresh()
+    Promise.all([onRefresh(), refreshPositions()])
       .catch(() => undefined)
       .finally(() => setIsRefreshing(false));
-  }, [onRefresh]);
+  }, [onRefresh, refreshPositions]);
 
   const nextEventId = windowInfo.next?.eventId;
   const nextOpensAt = windowInfo.next?.opensAt;
@@ -145,6 +188,7 @@ export const UpDownEventBody = ({
           event={event}
           liveWindow={liveWindow}
           isOver={isOver}
+          isResolved={isResolved}
           isEndedOnOpen={isEndedOnOpen}
           chartHeight={chartHeight}
           isStaticChart={isStaticChart}
@@ -164,6 +208,7 @@ export const UpDownEventBody = ({
                 )}
                 isPrivacyMode={isPrivacyMode}
                 isUpDown
+                isWindowOver={isOver}
                 onOrder={onOrder}
                 onCashOut={onCashOut}
                 testIds={positionTestIds(position)}
@@ -175,6 +220,7 @@ export const UpDownEventBody = ({
       <UpDownActions
         eventTitle={event.title}
         market={market}
+        endsAt={endsAt}
         isLive={phase === 'live'}
         onOrder={onOrder}
         onNextRound={handleNextRound}

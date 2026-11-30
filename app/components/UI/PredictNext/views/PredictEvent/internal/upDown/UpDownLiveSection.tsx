@@ -20,6 +20,8 @@ export interface UpDownLiveSectionProps {
   liveWindow: PredictEventLiveWindow;
   /** The window is over (the close time passed, or the Market stopped). */
   isOver: boolean;
+  /** The Market has a result: release any live watch while keeping the last data. */
+  isResolved: boolean;
   /** The window was already over when the screen opened: hold no watch. */
   isEndedOnOpen: boolean;
   chartHeight: number;
@@ -36,6 +38,7 @@ export const UpDownLiveSection = React.memo(
     event,
     liveWindow,
     isOver,
+    isResolved,
     isEndedOnOpen,
     chartHeight,
     isStaticChart,
@@ -43,7 +46,7 @@ export const UpDownLiveSection = React.memo(
     const { window: windowInfo, startsAt, endsAt } = liveWindow;
     const isWatchAllowed = useLiveWindowAllowed();
     const series = useLiveIndexSeries(event.venueId, event.id, {
-      enabled: isWatchAllowed && !isEndedOnOpen,
+      enabled: isWatchAllowed && !isEndedOnOpen && !isResolved,
       // A window that has not opened has no series yet. Wait for its open
       // time instead of counting "no live data" answers as errors.
       opensAt: startsAt,

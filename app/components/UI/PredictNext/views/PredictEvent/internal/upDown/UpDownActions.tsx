@@ -45,6 +45,8 @@ const SIDES: readonly {
 export interface UpDownActionsProps {
   eventTitle: string;
   market: PredictMarket;
+  /** The window's close time: a tap after it never opens the Order flow. */
+  endsAt: string;
   /** The window is open: the Up and Down buttons. Else the next round. */
   isLive: boolean;
   onOrder: (market: PredictMarket, outcome: PredictOutcome) => void;
@@ -61,6 +63,7 @@ export interface UpDownActionsProps {
 export const UpDownActions = ({
   eventTitle,
   market,
+  endsAt,
   isLive,
   onOrder,
   onNextRound,
@@ -107,7 +110,16 @@ export const UpDownActions = ({
               'predict_next.event.standard_outcome_accessibility_label',
               { title: eventTitle, outcome: outcome.label, price },
             )}
-            onPress={isEnabled ? () => onOrder(market, outcome) : undefined}
+            onPress={
+              isEnabled
+                ? () => {
+                    const endMs = Date.parse(endsAt);
+                    if (!Number.isFinite(endMs) || Date.now() < endMs) {
+                      onOrder(market, outcome);
+                    }
+                  }
+                : undefined
+            }
           >
             <Text
               variant={TextVariant.BodyMd}
