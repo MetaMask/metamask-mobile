@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo } from 'react';
+import React, { useCallback, useMemo, useRef } from 'react';
 import {
   FlatList,
   type FlatListProps,
@@ -50,24 +50,40 @@ export const MarketList = <T,>({
   isSeparated,
 }: MarketListProps<T>) => {
   const tw = useTailwind();
+  const listStyle = useMemo(() => tw.style('flex-1'), [tw]);
   const listContentContainerStyle = useMemo(
     () => [tw.style('flex-grow pb-8'), contentContainerStyle],
     [contentContainerStyle, tw],
   );
-  // FlatList passes a separator only the row above it, so look up the next.
-  const ItemSeparator = useMemo(() => {
-    if (!isSeparated) return MarketSeparator;
-    const nextItems = new Map(
-      data.slice(0, -1).map((item, index) => [item, data[index + 1]]),
-    );
-    return ({ leadingItem }: { leadingItem: T }) => {
-      const trailingItem = nextItems.get(leadingItem);
-      return trailingItem === undefined ||
-        isSeparated(leadingItem, trailingItem) ? (
-        <MarketSeparator />
-      ) : null;
-    };
+  // FlatList passes a separator only the row above it, so precompute each
+  // leading row's gap and keep the component identity stable while placement
+  // stays unchanged (avoiding separator unmount/remount on live quote ticks).
+  const separatorState = useMemo(() => {
+    if (!isSeparated) {
+      return null;
+    }
+    const separated = new Map<T, boolean>();
+    let signature = '';
+    for (let index = 0; index < data.length - 1; index += 1) {
+      const leading = data[index];
+      const hasGap = isSeparated(leading, data[index + 1]);
+      separated.set(leading, hasGap);
+      signature += hasGap ? '1' : '0';
+    }
+    return { separated, signature };
   }, [data, isSeparated]);
+  const separatedRef = useRef<Map<T, boolean> | null>(null);
+  separatedRef.current = separatorState?.separated ?? null;
+  const separatorSignature = separatorState?.signature ?? null;
+  const ItemSeparator = useMemo(() => {
+    if (separatorSignature === null) {
+      return MarketSeparator;
+    }
+    return ({ leadingItem }: { leadingItem: T }) =>
+      separatedRef.current?.get(leadingItem) === false ? null : (
+        <MarketSeparator />
+      );
+  }, [separatorSignature]);
   const handleRenderItem = useCallback(
     ({ item }: ListRenderItemInfo<T>) => renderItem(item),
     [renderItem],
@@ -76,7 +92,7 @@ export const MarketList = <T,>({
   return (
     <FlatList
       testID={testID}
-      style={tw.style('flex-1')}
+      style={listStyle}
       data={data as T[]}
       initialNumToRender={initialNumToRender}
       maxToRenderPerBatch={maxToRenderPerBatch}
