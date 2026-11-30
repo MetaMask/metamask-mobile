@@ -304,25 +304,28 @@ describe('AddDeviceToWallet', () => {
         phase: QrSyncPhases.AWAITING_SYNC_READY,
       });
 
-      expect(getByTestId('device-added-loader')).toBeOnTheScreen();
+      expect(getByTestId('extension-handoff-animation')).toBeOnTheScreen();
       expect(
         getByText(strings('app_settings.add_device.waiting_for_extension')),
       ).toBeOnTheScreen();
     });
 
-    it('does not show sync error message on the instructions screen', () => {
-      const { queryByText, getByText } = renderComponent({
+    it('shows the sync failure screen when the session failed', () => {
+      const { getByText, queryByText } = renderComponent({
         phase: QrSyncPhases.FAILED,
         error: {
-          code: 'SYNC_FAILED',
+          code: 'CHANNEL_DISCONNECTED',
           message: 'Sync failed',
         },
       });
 
       expect(
-        getByText(strings('app_settings.add_device.add_device_to_wallet')),
+        getByText(strings('app_settings.add_device.connection_lost_title')),
       ).toBeOnTheScreen();
       expect(queryByText('Sync failed')).toBeNull();
+      expect(
+        queryByText(strings('app_settings.add_device.add_device_to_wallet')),
+      ).toBeNull();
     });
   });
 

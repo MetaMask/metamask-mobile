@@ -27,6 +27,7 @@ import {
   // eslint-disable-next-line import-x/no-restricted-paths
 } from '../QRTabSwitcher';
 import DeviceAdded from './DeviceAdded';
+import SyncFailure from './SyncFailure';
 import { useMessenger } from '../../../hooks/useMessenger';
 import { RouteMessengerInstance } from './messenger';
 import { showAddDeviceVerificationSheet } from '../../../core/QrSync/showAddDeviceVerificationSheet';
@@ -184,6 +185,16 @@ const AddDeviceToWallet = () => {
       });
     });
   }, [submitManualQrPayload]);
+
+  const handleTryAgain = useCallback(() => {
+    Promise.resolve(messenger.call('QrSyncController:resetState')).catch(
+      () => undefined,
+    );
+  }, [messenger]);
+
+  if (presentation === 'error' && !isScannerOpen) {
+    return <SyncFailure onBack={handleBack} onTryAgain={handleTryAgain} />;
+  }
 
   if (presentation === 'device-linked' && !isScannerOpen) {
     return <DeviceAdded onCancel={handleBack} />;

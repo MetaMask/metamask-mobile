@@ -6447,8 +6447,8 @@
       "done": "Done",
       "waiting_for_extension": "Waiting for extension",
       "waiting_for_extension_description": "Finish choosing accounts on your computer. Don’t go back or close MetaMask until your accounts are imported.",
-      "extension_cancelled_title": "Import cancelled",
-      "extension_cancelled_description": "The account import was cancelled/failed. Try again.",
+      "extension_cancelled_title": "Import canceled",
+      "extension_cancelled_description": "The account import was canceled. Try again.",
       "extension_cancelled_button": "Try again",
       "already_synced_title": "Account already imported",
       "already_synced_description": "This account has already been imported to this device.",
@@ -6472,7 +6472,9 @@
         "discard_description": "These accounts will be removed from this device. To import them again, start over from your extension.",
         "discard_action": "Discard",
         "discard_cancel": "Cancel"
-      }
+      },
+      "connection_lost_title": "Connection lost",
+      "connection_lost_description": "We lost the connection to your extension. Open MetaMask on your computer and try again."
     }
   },
   "aes_crypto_test_form": {
