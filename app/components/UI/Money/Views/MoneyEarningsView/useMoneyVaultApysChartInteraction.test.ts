@@ -1,8 +1,5 @@
 import { act, renderHook } from '@testing-library/react-native';
-import type {
-  GestureResponderEvent,
-  PanResponderGestureState,
-} from 'react-native';
+import type { GestureResponderEvent } from 'react-native';
 import type { MoneyVaultApysChartPoint } from './MoneyVaultApysChart.types';
 import useMoneyVaultApysChartInteraction from './useMoneyVaultApysChartInteraction';
 
@@ -36,8 +33,6 @@ const createGestureEvent = (locationX: number): GestureResponderEvent =>
     },
   }) as unknown as GestureResponderEvent;
 
-const gestureState = {} as PanResponderGestureState;
-
 describe('useMoneyVaultApysChartInteraction', () => {
   it('selects nearest points during scrub and clears on release', () => {
     const onActiveIndexChange = jest.fn();
@@ -53,14 +48,8 @@ describe('useMoneyVaultApysChartInteraction', () => {
     setScrollEnabled.mockClear();
 
     act(() => {
-      result.current.panHandlers.onResponderGrant?.(
-        createGestureEvent(0),
-        gestureState,
-      );
-      result.current.panHandlers.onResponderMove?.(
-        createGestureEvent(90),
-        gestureState,
-      );
+      result.current.panHandlers.onResponderGrant?.(createGestureEvent(0));
+      result.current.panHandlers.onResponderMove?.(createGestureEvent(90));
     });
 
     expect(result.current.activeIndex).toBe(2);
@@ -68,10 +57,7 @@ describe('useMoneyVaultApysChartInteraction', () => {
     expect(setScrollEnabled).toHaveBeenLastCalledWith(false);
 
     act(() => {
-      result.current.panHandlers.onResponderRelease?.(
-        createGestureEvent(90),
-        gestureState,
-      );
+      result.current.panHandlers.onResponderRelease?.(createGestureEvent(90));
     });
 
     expect(result.current.activeIndex).toBeNull();
@@ -89,14 +75,8 @@ describe('useMoneyVaultApysChartInteraction', () => {
     );
 
     act(() => {
-      result.current.panHandlers.onResponderGrant?.(
-        createGestureEvent(50),
-        gestureState,
-      );
-      result.current.panHandlers.onResponderMove?.(
-        createGestureEvent(50),
-        gestureState,
-      );
+      result.current.panHandlers.onResponderGrant?.(createGestureEvent(50));
+      result.current.panHandlers.onResponderMove?.(createGestureEvent(50));
     });
 
     expect(onActiveIndexChange).toHaveBeenCalledTimes(1);
@@ -115,14 +95,8 @@ describe('useMoneyVaultApysChartInteraction', () => {
     setScrollEnabled.mockClear();
 
     act(() => {
-      result.current.panHandlers.onResponderGrant?.(
-        createGestureEvent(50),
-        gestureState,
-      );
-      result.current.panHandlers.onResponderTerminate?.(
-        createGestureEvent(50),
-        gestureState,
-      );
+      result.current.panHandlers.onResponderGrant?.(createGestureEvent(50));
+      result.current.panHandlers.onResponderTerminate?.(createGestureEvent(50));
     });
 
     expect(setScrollEnabled).toHaveBeenNthCalledWith(1, false);
@@ -143,10 +117,7 @@ describe('useMoneyVaultApysChartInteraction', () => {
     setScrollEnabled.mockClear();
 
     act(() => {
-      result.current.panHandlers.onResponderGrant?.(
-        createGestureEvent(50),
-        gestureState,
-      );
+      result.current.panHandlers.onResponderGrant?.(createGestureEvent(50));
     });
 
     rerender({

@@ -12,7 +12,6 @@ import {
   clearMoneyEarningsApiMocks,
   clearMoneyAllocationApiMocks,
   moneyHistoricalVaultApysResponse,
-  moneyVaultCompositionResponse,
   setupMoneyAllocationApiMock,
   setupMoneyEarningsApiMock,
 } from '../../../../../../tests/component-view/api-mocking/moneyEarnings';
@@ -300,21 +299,6 @@ describe('MoneyEarningsView', () => {
     ).not.toBeOnTheScreen();
   });
 
-  it('keeps Earnings active when disabled tabs are pressed or requested', async () => {
-    const { findByTestId, getByTestId } = renderMoneyEarningsView({
-      initialParams: { activeTab: 'apy' },
-    });
-
-    expect(
-      await findByTestId(MoneyEarningsViewTestIds.EARNINGS_PANEL),
-    ).toBeOnTheScreen();
-    fireEvent.press(getByTestId(MoneyEarningsViewTestIds.TAB_APY));
-
-    expect(
-      getByTestId(MoneyEarningsViewTestIds.EARNINGS_PANEL),
-    ).toBeOnTheScreen();
-  });
-
   describe('APY tab', () => {
     beforeEach(() => {
       setupMoneyAllocationApiMock();
@@ -322,6 +306,19 @@ describe('MoneyEarningsView', () => {
 
     afterEach(() => {
       clearMoneyAllocationApiMocks();
+    });
+
+    it('opens the APY tab from the APY route parameter', async () => {
+      const { findByTestId, queryByTestId } = renderMoneyEarningsView({
+        initialParams: { activeTab: 'apy' },
+      });
+
+      expect(
+        await findByTestId(MoneyEarningsViewTestIds.APY_PANEL),
+      ).toBeOnTheScreen();
+      expect(
+        queryByTestId(MoneyEarningsViewTestIds.EARNINGS_PANEL),
+      ).not.toBeOnTheScreen();
     });
 
     it('shows APY skeletons without skeletonizing static content while loading', async () => {
@@ -403,13 +400,13 @@ describe('MoneyEarningsView', () => {
       await findByTestId(MoneyEarningsViewTestIds.AVERAGE_APY_VALUE('7d'));
 
       const expectedPeriods = [
-        ['7d', 'apy_period_7d', '0.1%', '+0.2%'],
-        ['30d', 'apy_period_30d', '0.4%', '+0.2%'],
-        ['90d', 'apy_period_90d', '1.2%', '+0.2%'],
-        ['180d', 'apy_period_180d', '2.4%', '+0.2%'],
+        ['7d', 'apy_period_7d', '5.2%', '+0.2%'],
+        ['30d', 'apy_period_30d', '5.2%', '+0.2%'],
+        ['90d', 'apy_period_90d', '5.1%', '+0.2%'],
+        ['180d', 'apy_period_180d', '5%', '+0.2%'],
       ] as const;
 
-      expectedPeriods.forEach(([period, labelKey, realizedApy, change]) => {
+      expectedPeriods.forEach(([period, labelKey, averageApy, change]) => {
         const row = getByTestId(
           MoneyEarningsViewTestIds.AVERAGE_APY_ROW(period),
         );
@@ -422,7 +419,7 @@ describe('MoneyEarningsView', () => {
           rowQueries.getByTestId(
             MoneyEarningsViewTestIds.AVERAGE_APY_VALUE(period),
           ),
-        ).toHaveTextContent(realizedApy);
+        ).toHaveTextContent(averageApy);
         expect(
           rowQueries.getByTestId(
             MoneyEarningsViewTestIds.AVERAGE_APY_CHANGE(period),

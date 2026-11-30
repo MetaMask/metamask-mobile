@@ -1,12 +1,10 @@
 import React from 'react';
 import {
   Box,
-  FontWeight,
   Skeleton,
   Text,
   TextColor,
   TextVariant,
-  FontFamily,
 } from '@metamask/design-system-react-native';
 import { typography } from '@metamask/design-tokens';
 import I18n, { strings } from '../../../../../../locales/i18n';

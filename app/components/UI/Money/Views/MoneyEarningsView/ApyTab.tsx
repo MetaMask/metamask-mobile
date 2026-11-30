@@ -19,7 +19,6 @@ import type {
   VaultApyHistoryDirection,
   VaultApyHistoryPeriod,
   VaultApyHistoryPeriods,
-  VaultApyHistoryPeriodKey,
 } from '../../types/moneyHistoricalVaultApys';
 import EarningsApyHero from './EarningsApyHero';
 import MoneyVaultApysChart, {
@@ -42,7 +41,7 @@ const APY_VALUE_PLACEHOLDER = 'X.X%';
 const APY_CHANGE_PLACEHOLDER = '+X.X%';
 
 const AVERAGE_APY_PERIODS: {
-  key: VaultApyHistoryPeriodKey;
+  key: keyof VaultApyHistoryPeriods;
   labelKey:
     | 'money.earnings.apy_period_7d'
     | 'money.earnings.apy_period_30d'
@@ -98,14 +97,7 @@ const AverageApySection = ({
     </Text>
     <Box>
       {AVERAGE_APY_PERIODS.map(({ key, labelKey }) => {
-        const period = isLoading
-          ? undefined
-          : (periods?.[key] ??
-            (() => {
-              throw new Error(
-                `Missing average APY period data for ${key} when not loading`,
-              );
-            })());
+        const period = periods?.[key];
         const averageApy =
           period?.status === 'available'
             ? formatApyPercent(period.average_apy)
