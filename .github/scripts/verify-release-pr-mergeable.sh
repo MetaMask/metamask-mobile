@@ -13,7 +13,7 @@
 #
 # Environment Variables (required):
 #   PR_NUMBER         - The release PR to verify
-#   GH_TOKEN          - GitHub API token with pull_requests: read and members: read
+#   GH_TOKEN          - GitHub API token with members: read (the repository is public)
 #   GITHUB_REPOSITORY - Repository in format "owner/repo"
 #
 # Environment Variables (optional):
