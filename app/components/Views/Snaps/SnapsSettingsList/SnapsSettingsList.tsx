@@ -1,9 +1,9 @@
 import React, { useCallback } from 'react';
-import { ScrollView } from 'react-native';
+import { View, ScrollView } from 'react-native';
 import { useSelector } from 'react-redux';
 import { useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../core/NavigationService/types';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { SnapElement } from '../components/SnapElement';
 import { createNavigationDetails } from '../../../../util/navigation/navUtils';
@@ -26,6 +26,7 @@ export const createSnapsSettingsListNavDetails = createNavigationDetails(
 );
 
 const SnapsSettingsList = () => {
+  const { bottom: bottomInset } = useSafeAreaInsets();
   const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const navigation = useNavigation<AppNavigationProp>();
   const { styles } = useStyles(stylesheet, {});
@@ -36,7 +37,7 @@ const SnapsSettingsList = () => {
   }, [navigation]);
 
   return (
-    <SafeAreaView edges={{ bottom: 'additive' }} style={styles.container}>
+    <View style={styles.container}>
       <HeaderStandardGlass
         isGlass={isGlassHeader}
         isFloating={false}
@@ -49,12 +50,12 @@ const SnapsSettingsList = () => {
           testID: SNAPS_SETTINGS_LIST_BACK_BUTTON,
         }}
       />
-      <ScrollView>
+      <ScrollView contentContainerStyle={{ paddingBottom: bottomInset }}>
         {(Object.values(snaps) as Snap[]).map((snap: Snap) => (
           <SnapElement {...snap} key={snap.id} />
         ))}
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 };
 
