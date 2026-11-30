@@ -429,8 +429,9 @@ export enum TraceOperation {
   // Money Home Performance
   MoneyHomePerformance = 'money.home.performance',
   MoneyAccountDataFetch = 'money.account.data_fetch',
-  SentinelApi = 'sentinel.api',
   MoneyMfaSetup = 'money.mfa.setup',
+  // Transactions
+  SentinelApi = 'sentinel.api',
   // Rewards
   RewardsPerformance = 'rewards.performance',
   // Notifications & Braze Performance
