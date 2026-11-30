@@ -334,16 +334,19 @@ describe('MoneyApiActivityDetailsView', () => {
 
     it('renders the spent amount with a minus sign formatted to 2 decimals', () => {
       const { getByText } = render(<MoneyApiActivityDetailsView />);
-      expect(getByText('-$5.38')).toBeTruthy();
+      expect(getByText('-$5.38')).toBeOnTheScreen();
     });
 
-    it('renders the dollar amount once and no mUSD', () => {
-      const { getAllByText, queryByText } = render(
-        <MoneyApiActivityDetailsView />,
-      );
+    it('renders the spent amount once', () => {
+      const { getAllByText } = render(<MoneyApiActivityDetailsView />);
 
       expect(getAllByText('-$5.38')).toHaveLength(1);
-      expect(queryByText(/mUSD/)).toBeNull();
+    });
+
+    it('renders no mUSD on the settled card details', () => {
+      const { queryByText } = render(<MoneyApiActivityDetailsView />);
+
+      expect(queryByText(/mUSD/)).not.toBeOnTheScreen();
     });
 
     it('renders the live historical amount instead of the route snapshot', () => {
@@ -372,8 +375,8 @@ describe('MoneyApiActivityDetailsView', () => {
         <MoneyApiActivityDetailsView />,
       );
 
-      expect(getByText('-$1.00')).toBeTruthy();
-      expect(queryByText(/≈-\$5\.38/)).toBeNull();
+      expect(getByText('-$1.00')).toBeOnTheScreen();
+      expect(queryByText(/≈-\$5\.38/)).not.toBeOnTheScreen();
     });
 
     it('renders the "You spent" label', () => {
@@ -418,6 +421,28 @@ describe('MoneyApiActivityDetailsView', () => {
       expect(getByText('transaction.transaction_id')).toBeTruthy();
       expect(getByText('1000131559458')).toBeTruthy();
       expect(getByTestId('card-transaction-details-copy-id')).toBeTruthy();
+    });
+
+    it('renders the settled network fee in dollars', () => {
+      mockRouteParams = {
+        activity: card,
+        enrichment: {
+          id: 'baanx-id',
+          providerId: 'baanx',
+          timestamp: card.time,
+          status: CardTransactionStatus.Completed,
+          type: CardTransactionType.Purchase,
+          isDebit: true,
+          billingAmount: { value: '5.38', currency: 'USD' },
+          feeAmount: { value: '0.02', currency: 'USDC' },
+          fundingSources: [],
+        },
+      };
+
+      const { getByText } = render(<MoneyApiActivityDetailsView />);
+
+      expect(getByText('card.transactions.network_fee')).toBeOnTheScreen();
+      expect(getByText('$0.02')).toBeOnTheScreen();
     });
 
     it.each([
@@ -700,14 +725,14 @@ describe('MoneyApiActivityDetailsView', () => {
 
       const { getByText } = render(<MoneyApiActivityDetailsView />);
 
-      expect(getByText('card.transactions.network_fee')).toBeTruthy();
-      expect(getByText('$0.02')).toBeTruthy();
+      expect(getByText('card.transactions.network_fee')).toBeOnTheScreen();
+      expect(getByText('$0.02')).toBeOnTheScreen();
     });
 
     it('renders the declined purchase amount in dollars', () => {
       const { getByText } = render(<MoneyApiActivityDetailsView />);
 
-      expect(getByText('-$12.50')).toBeTruthy();
+      expect(getByText('-$12.50')).toBeOnTheScreen();
     });
 
     it('renders a pending foreign purchase in dollars with the merchant amount as secondary', () => {
@@ -715,9 +740,9 @@ describe('MoneyApiActivityDetailsView', () => {
 
       const { getByText } = render(<MoneyApiActivityDetailsView />);
 
-      expect(getByText('-$11.95')).toBeTruthy();
-      expect(getByText('-R$30.00')).toBeTruthy();
-      expect(getByText('card.transactions.pending')).toBeTruthy();
+      expect(getByText('-$11.95')).toBeOnTheScreen();
+      expect(getByText('-R$30.00')).toBeOnTheScreen();
+      expect(getByText('card.transactions.pending')).toBeOnTheScreen();
     });
   });
 
@@ -735,7 +760,7 @@ describe('MoneyApiActivityDetailsView', () => {
 
     it('renders the earned amount with a plus sign', () => {
       const { getByText } = render(<MoneyApiActivityDetailsView />);
-      expect(getByText('+$0.30')).toBeTruthy();
+      expect(getByText('+$0.30')).toBeOnTheScreen();
     });
 
     it('renders the "You earned" label', () => {
@@ -1062,7 +1087,7 @@ describe('MoneyApiActivityDetailsView', () => {
 
     it('renders the refunded amount with a plus sign', () => {
       const { getByText } = render(<MoneyApiActivityDetailsView />);
-      expect(getByText('+$1.50')).toBeTruthy();
+      expect(getByText('+$1.50')).toBeOnTheScreen();
     });
 
     it('renders the "You were refunded" label, not "You earned"', () => {

@@ -173,7 +173,8 @@ export function cardTransactionMoneyDetailsDisplayInfo(
 
   return {
     ...details,
-    primaryAmount: getUsdBillingLine(tx),
+    primaryAmount:
+      getUsdBillingLine(tx) || formatCardAmount(tx.billingAmount, tx.isDebit),
     fiatAmount: localAmount ? formatCardAmount(localAmount, tx.isDebit) : '',
     showPrimaryAmount: true,
   };

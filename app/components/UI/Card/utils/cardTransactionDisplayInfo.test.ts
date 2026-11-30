@@ -396,4 +396,15 @@ describe('cardTransactionMoneyDetailsDisplayInfo', () => {
 
     expect(details.primaryAmount).toBe('+$5.00');
   });
+
+  it('falls back to the raw billing label when the billing value is not numeric', () => {
+    const details = cardTransactionMoneyDetailsDisplayInfo(
+      createTransaction({
+        billingAmount: { value: 'n/a', currency: 'USD' },
+      }),
+    );
+
+    expect(details.primaryAmount).toBe('-n/a USD');
+    expect(details.fiatAmount).toBe('');
+  });
 });
