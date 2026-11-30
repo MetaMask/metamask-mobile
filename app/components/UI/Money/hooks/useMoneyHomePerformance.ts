@@ -64,7 +64,7 @@ export function useMoneyHomePerformance({
 
   // Start applicable segments and end each the first time it becomes ready or
   // fails. A segment may only become applicable after balance/activity data
-  // settles; backdating preserves screen-mount-to-content semantics while
+  // settles; backdating preserves screen-visible-to-content semantics while
   // avoiding spans for sections that never render.
   // Failure is checked first: an error that arrives with (or before) readiness
   // means the content never truly loaded, while an error after a successful
@@ -130,7 +130,6 @@ export function useMoneyHomePerformance({
     }
   }, []);
 
-  // End any traces still in flight when the screen unmounts.
   useEffect(() => {
     const traces = tracesRef.current;
     return () => {
