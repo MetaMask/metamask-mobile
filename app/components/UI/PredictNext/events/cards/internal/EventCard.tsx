@@ -33,7 +33,7 @@ import {
   getAskPricePercent,
 } from '../../shared/formatting';
 import { isOutcomeTradeable } from '../../shared/tradeable';
-import { OutcomeRow as SharedOutcomeRow } from '../../shared/ui';
+import { OutcomeRow as SharedOutcomeRow, QuoteButton } from '../../shared/ui';
 
 export const EVENT_CARD_VISIBLE_MARKET_COUNT = 3;
 
@@ -301,7 +301,7 @@ interface OutcomeRowProps {
 
 /**
  * One Outcome on a feed card: an avatar, the label over a neutral quote bar,
- * and a muted price pill that opens an Order.
+ * and a quote pill that opens an Order.
  */
 const OutcomeRow = ({
   event,
@@ -318,7 +318,7 @@ const OutcomeRow = ({
 
   return (
     <SharedOutcomeRow.Root>
-      <Box twClassName="min-w-0 flex-1 flex-row items-center gap-2">
+      <Box className="min-w-0 flex-1 flex-row items-center gap-2">
         <AvatarBase
           size={AvatarBaseSize.Lg}
           testID={testID ? `${testID}-avatar` : undefined}
@@ -341,11 +341,13 @@ const OutcomeRow = ({
           variant={TextVariant.BodySm}
         />
       </Box>
-      <SharedOutcomeRow.Price
-        price={price}
-        color={colors.text.default}
-        isDisabled={!onOrder || !isOutcomeTradeable(market, outcome)}
-        onPress={() => onOrder?.(event, market, outcome)}
+      <QuoteButton
+        label={price}
+        onPress={
+          onOrder && isOutcomeTradeable(market, outcome)
+            ? () => onOrder(event, market, outcome)
+            : undefined
+        }
         accessibilityLabel={strings(
           'predict_next.event.standard_outcome_accessibility_label',
           {

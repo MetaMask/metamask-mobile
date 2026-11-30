@@ -1,6 +1,11 @@
 import React from 'react';
 import { StyleSheet } from 'react-native';
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import {
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react-native';
 import { Theme, ThemeProvider } from '@metamask/design-system-twrnc-preset';
 import { darkTheme, lightTheme } from '@metamask/design-tokens';
 import type {
@@ -231,12 +236,12 @@ describe('EventCard.OutcomeRow', () => {
     expect(screen.getByLabelText('Election winner, Yes 42%')).toBeOnTheScreen();
   });
 
-  it('shows a dash and price unavailable label when Ask Price is missing', () => {
+  it('shows a disabled "-" pill and price unavailable label when Ask Price is missing', () => {
     renderRow();
 
-    expect(
-      screen.getByTestId('predict-next-outcome-event-1-yes'),
-    ).toHaveTextContent('—');
+    const pill = screen.getByTestId('predict-next-outcome-event-1-yes');
+    expect(pill).toHaveTextContent(/^-$/);
+    expect(pill).toBeDisabled();
     expect(
       screen.getByLabelText('Election winner, Yes price unavailable'),
     ).toBeOnTheScreen();
@@ -269,32 +274,57 @@ describe('EventCard.OutcomeRow', () => {
     ).toBeNull();
   });
 
-  it('emits the selected Event, Market, and Outcome', () => {
+  it('renders the shared 64x40 green quote pill and emits the selected Event, Market, and Outcome', () => {
     const onOrder = jest.fn();
     const { value, valueMarket, valueOutcome } = renderRow({
       askPrice: '0.42',
       onOrder,
     });
 
-    fireEvent.press(screen.getByTestId('predict-next-outcome-event-1-yes'));
+    const pill = screen.getByTestId('predict-next-outcome-event-1-yes');
+    expect(pill).toHaveStyle({
+      minWidth: 64,
+      height: 40,
+      borderRadius: 9999,
+      borderWidth: 1,
+      borderColor: lightTheme.colors.success.muted,
+      backgroundColor: 'transparent',
+    });
+    expect(within(pill).getByText('42%')).toHaveStyle({
+      color: lightTheme.colors.success.default,
+    });
+
+    fireEvent.press(pill);
 
     expect(onOrder).toHaveBeenCalledWith(value, valueMarket, valueOutcome);
   });
 
-  it('disables the price without an order handler', () => {
+  it('shows a non-pressable green pill without an order handler', () => {
     renderRow({ askPrice: '0.42' });
 
+    const pill = screen.getByTestId('predict-next-outcome-event-1-yes');
+    expect(pill).toHaveTextContent('42%');
+    expect(within(pill).getByText('42%')).toHaveStyle({
+      color: lightTheme.colors.success.default,
+    });
+    expect(pill).not.toHaveProp('accessibilityRole', 'button');
+    expect(screen.getByLabelText('Election winner, Yes 42%')).toBeOnTheScreen();
     expect(
-      screen.getByTestId('predict-next-outcome-event-1-yes'),
-    ).toBeDisabled();
+      screen.queryByRole('button', { name: 'Election winner, Yes 42%' }),
+    ).not.toBeOnTheScreen();
   });
 
-  it('disables the price when the Market is not active', () => {
-    renderRow({ askPrice: '0.42', onOrder: jest.fn(), status: 'closed' });
+  it('shows a non-pressable green pill when the Market is not active', () => {
+    const onOrder = jest.fn();
+    renderRow({ askPrice: '0.42', onOrder, status: 'closed' });
 
-    expect(
-      screen.getByTestId('predict-next-outcome-event-1-yes'),
-    ).toBeDisabled();
+    const pill = screen.getByTestId('predict-next-outcome-event-1-yes');
+    expect(pill).toHaveTextContent('42%');
+    expect(pill).not.toHaveProp('accessibilityRole', 'button');
+
+    fireEvent.press(pill);
+
+    expect(onOrder).not.toHaveBeenCalled();
   });
 });
 

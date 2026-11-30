@@ -7,11 +7,10 @@ import {
   TextVariant,
 } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../../locales/i18n';
-import { useTheme } from '../../../../../util/theme';
 import type { PredictEvent, PredictMarket, PredictOutcome } from '../../types';
 import { formatAskPricePercent } from '../shared/formatting';
 import { isOutcomeTradeable } from '../shared/tradeable';
-import { OutcomeRow as SharedOutcomeRow } from '../shared/ui';
+import { OutcomeRow as SharedOutcomeRow, QuoteButton } from '../shared/ui';
 import {
   EVENT_CARD_VISIBLE_MARKET_COUNT,
   EventCard,
@@ -122,8 +121,6 @@ const TRENDING_VISIBLE_MARKET_COUNT = 2;
  */
 const TRENDING_ROW_LABELS: readonly [string, string] = ['Leads', 'Second'];
 
-const TRENDING_PRICE_CLASS_NAME = 'min-w-[64px] h-[37px] px-3';
-
 interface TrendingRow {
   market: PredictMarket;
   outcome: PredictOutcome;
@@ -165,7 +162,7 @@ interface TrendingMarketRowProps
 }
 
 /**
- * One Market: its yes Outcome's name over a muted second line, and a 64x37
+ * One Market: its yes Outcome's name over a muted second line, and a quote
  * pill that opens an Order for that Outcome. No avatar and no price bar.
  */
 const TrendingMarketRow = ({
@@ -175,14 +172,13 @@ const TrendingMarketRow = ({
   rank,
   onOrder,
 }: TrendingMarketRowProps) => {
-  const { colors } = useTheme();
   const price = formatAskPricePercent(outcome.askPrice);
 
   return (
     <SharedOutcomeRow.Root
       testID={`predict-next-outcome-row-${event.id}-${market.id}`}
     >
-      <Box twClassName="min-w-0 flex-1">
+      <Box className="min-w-0 flex-1">
         <Text
           variant={TextVariant.BodySm}
           fontWeight={FontWeight.Medium}
@@ -199,11 +195,13 @@ const TrendingMarketRow = ({
           {rank}
         </Text>
       </Box>
-      <SharedOutcomeRow.Price
-        price={price}
-        color={colors.text.default}
-        isDisabled={!onOrder || !isOutcomeTradeable(market, outcome)}
-        onPress={() => onOrder?.(event, market, outcome)}
+      <QuoteButton
+        label={price}
+        onPress={
+          onOrder && isOutcomeTradeable(market, outcome)
+            ? () => onOrder(event, market, outcome)
+            : undefined
+        }
         accessibilityLabel={strings(
           'predict_next.event.standard_outcome_accessibility_label',
           {
@@ -213,7 +211,6 @@ const TrendingMarketRow = ({
           },
         )}
         testID={`predict-next-outcome-${event.id}-${market.id}-yes`}
-        twClassName={TRENDING_PRICE_CLASS_NAME}
       />
     </SharedOutcomeRow.Root>
   );

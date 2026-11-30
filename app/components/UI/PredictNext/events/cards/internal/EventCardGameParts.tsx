@@ -19,7 +19,7 @@ import type {
   PredictOutcome,
 } from '../../../types';
 import { formatVolume } from '../../shared/formatting';
-import { TeamLogo as SharedTeamLogo } from '../../shared/ui';
+import { QuoteButton, TeamLogo as SharedTeamLogo } from '../../shared/ui';
 import {
   createGameCardProjection,
   type GameCardProjection,
@@ -164,9 +164,6 @@ const Header = () => {
   );
 };
 
-const OUTCOME_PILL_CLASS_NAME =
-  'min-w-[64px] h-[40px] rounded-full border border-success-muted bg-transparent px-3';
-
 const OutcomePill = ({
   selection,
   name,
@@ -185,75 +182,42 @@ const OutcomePill = ({
 
   if (!quote || percentLabel === undefined) {
     return (
-      <Button
+      <QuoteButton
         testID={testID}
-        variant={ButtonVariant.Secondary}
-        size={ButtonSize.Md}
         accessibilityLabel={strings(
           'predict_next.event.game_quote_price_unavailable_accessibility_label',
           { team: name },
         )}
-        twClassName={OUTCOME_PILL_CLASS_NAME}
-        isDisabled
-      >
-        <Text
-          variant={TextVariant.BodyMd}
-          fontWeight={FontWeight.Medium}
-          color={TextColor.TextAlternative}
-          numberOfLines={1}
-        >
-          -
-        </Text>
-      </Button>
+      />
     );
   }
 
   // Without an order handler (the Venue does not support buy) or when the
   // Market is not active, the probability is shown without a buy button.
-  if (!canOrder || !actions.order) {
+  const order = actions.order;
+  if (!canOrder || !order) {
     return (
-      <Box
+      <QuoteButton
         testID={testID}
-        twClassName={`${OUTCOME_PILL_CLASS_NAME} items-center justify-center`}
-        accessible
+        label={percentLabel}
         accessibilityLabel={strings(
           'predict_next.event.game_quote_price_accessibility_label',
           { team: name, price: percentLabel },
         )}
-      >
-        <Text
-          variant={TextVariant.BodyMd}
-          fontWeight={FontWeight.Medium}
-          color={TextColor.SuccessDefault}
-          numberOfLines={1}
-        >
-          {percentLabel}
-        </Text>
-      </Box>
+      />
     );
   }
 
   return (
-    <Button
+    <QuoteButton
       testID={testID}
-      variant={ButtonVariant.Secondary}
-      size={ButtonSize.Md}
-      onPress={() => actions.order?.(event, quote.market, quote.outcome)}
+      label={percentLabel}
+      onPress={() => order(event, quote.market, quote.outcome)}
       accessibilityLabel={strings(
         'predict_next.event.game_quote_buy_accessibility_label',
         { team: name, price: percentLabel },
       )}
-      twClassName={OUTCOME_PILL_CLASS_NAME}
-    >
-      <Text
-        variant={TextVariant.BodyMd}
-        fontWeight={FontWeight.Medium}
-        color={TextColor.SuccessDefault}
-        numberOfLines={1}
-      >
-        {percentLabel}
-      </Text>
-    </Button>
+    />
   );
 };
 

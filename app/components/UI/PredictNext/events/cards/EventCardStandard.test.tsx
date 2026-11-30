@@ -365,7 +365,7 @@ describe('EventCardStandard', () => {
       );
     });
 
-    it('disables the price of an Outcome that is not tradeable', () => {
+    it('shows a non-pressable pill for an Outcome that is not tradeable', () => {
       const onOrder = jest.fn();
 
       render(
@@ -379,12 +379,63 @@ describe('EventCardStandard', () => {
         />,
       );
 
+      const closedPill = screen.getByTestId(
+        'predict-next-outcome-event-1-market-1-yes',
+      );
+      const activePill = screen.getByTestId(
+        'predict-next-outcome-event-1-market-2-yes',
+      );
+      expect(closedPill).toHaveTextContent('31%');
+      expect(closedPill).not.toHaveProp('accessibilityRole', 'button');
+      fireEvent.press(closedPill);
+      expect(onOrder).not.toHaveBeenCalled();
+
+      expect(activePill).toBeEnabled();
+      expect(activePill).toHaveProp('accessibilityRole', 'button');
+    });
+
+    it('shows non-pressable pills without an order handler', () => {
+      render(
+        <EventCardStandard
+          event={event([market('market-1')])}
+          onPress={jest.fn()}
+        />,
+      );
+
+      const yesPill = screen.getByTestId('predict-next-outcome-event-1-yes');
+      expect(yesPill).toHaveTextContent('42%');
+      expect(yesPill).not.toHaveProp('accessibilityRole', 'button');
       expect(
-        screen.getByTestId('predict-next-outcome-event-1-market-1-yes'),
-      ).toBeDisabled();
+        screen.queryByRole('button', { name: /Election winner/ }),
+      ).not.toBeOnTheScreen();
+    });
+
+    it('shows a disabled "-" pill when Ask Price is missing', () => {
+      const onOrder = jest.fn();
+      const onPress = jest.fn();
+
+      render(
+        <EventCardStandard
+          event={event([
+            market('market-1', '0.42', {
+              outcomes: [outcome('yes'), outcome('no', '0.58')],
+            }),
+          ])}
+          onPress={onPress}
+          onOrder={onOrder}
+        />,
+      );
+
+      const yesPill = screen.getByTestId('predict-next-outcome-event-1-yes');
+      expect(yesPill).toHaveTextContent(/^-$/);
+      expect(yesPill).toBeDisabled();
       expect(
-        screen.getByTestId('predict-next-outcome-event-1-market-2-yes'),
-      ).toBeEnabled();
+        screen.getByLabelText('Election winner, Yes price unavailable'),
+      ).toBeOnTheScreen();
+
+      fireEvent.press(yesPill);
+      expect(onOrder).not.toHaveBeenCalled();
+      expect(onPress).not.toHaveBeenCalled();
     });
   });
 });
@@ -652,7 +703,7 @@ describe('EventCardStandard trending', () => {
       ).not.toBeOnTheScreen();
     });
 
-    it('shows a dash and price unavailable label when Ask Price is missing', () => {
+    it('shows a disabled "-" pill and price unavailable label when Ask Price is missing', () => {
       const album = albumOfTheYear();
       const [swift, ...others] = album.markets;
 
@@ -670,9 +721,12 @@ describe('EventCardStandard trending', () => {
             ...others,
           ],
         },
+        onOrder: jest.fn(),
       });
 
-      expect(screen.getByTestId(priceTestId(SWIFT))).toHaveTextContent('—');
+      const pill = screen.getByTestId(priceTestId(SWIFT));
+      expect(pill).toHaveTextContent(/^-$/);
+      expect(pill).toBeDisabled();
       expect(
         screen.getByLabelText(
           'Album of the Year, Taylor Swift price unavailable',
@@ -694,12 +748,20 @@ describe('EventCardStandard trending', () => {
       ).toBeOnTheScreen();
     });
 
-    it('prices each row in a 64x37 pill', () => {
-      renderCard();
+    it('prices each row in the shared 64x40 green quote pill', () => {
+      renderCard({ onOrder: jest.fn() });
 
-      expect(screen.getByTestId(priceTestId(SWIFT))).toHaveStyle({
-        height: 37,
+      const pill = screen.getByTestId(priceTestId(SWIFT));
+      expect(pill).toHaveStyle({
+        height: 40,
         minWidth: 64,
+        borderRadius: 9999,
+        borderWidth: 1,
+        borderColor: lightTheme.colors.success.muted,
+        backgroundColor: 'transparent',
+      });
+      expect(within(pill).getByText('34%')).toHaveStyle({
+        color: lightTheme.colors.success.default,
       });
     });
 
@@ -762,27 +824,55 @@ describe('EventCardStandard trending', () => {
       expect(onOrder).not.toHaveBeenCalled();
     });
 
-    it('disables the price of a Market that is not tradeable', () => {
+    it('shows a non-pressable pill for a Market that is not tradeable', () => {
       const album = albumOfTheYear();
       const [swift, ...others] = album.markets;
+      const onOrder = jest.fn();
 
       renderCard({
         event: {
           ...album,
           markets: [{ ...swift, status: 'closed' }, ...others],
         },
-        onOrder: jest.fn(),
+        onOrder,
       });
 
-      expect(screen.getByTestId(priceTestId(SWIFT))).toBeDisabled();
+      const closedPill = screen.getByTestId(priceTestId(SWIFT));
+      expect(closedPill).toHaveTextContent('34%');
+      expect(closedPill).not.toHaveProp('accessibilityRole', 'button');
+      fireEvent.press(closedPill);
+      expect(onOrder).not.toHaveBeenCalled();
+
       expect(screen.getByTestId(priceTestId(EILISH))).toBeEnabled();
+      expect(screen.getByTestId(priceTestId(EILISH))).toHaveProp(
+        'accessibilityRole',
+        'button',
+      );
     });
 
-    it('disables every price without an order handler', () => {
+    it('shows non-pressable pills without an order handler', () => {
       renderCard();
 
-      expect(screen.getByTestId(priceTestId(SWIFT))).toBeDisabled();
-      expect(screen.getByTestId(priceTestId(EILISH))).toBeDisabled();
+      expect(screen.getByTestId(priceTestId(SWIFT))).toHaveTextContent('34%');
+      expect(screen.getByTestId(priceTestId(EILISH))).toHaveTextContent('22%');
+      expect(screen.getByTestId(priceTestId(SWIFT))).not.toHaveProp(
+        'accessibilityRole',
+        'button',
+      );
+      expect(screen.getByTestId(priceTestId(EILISH))).not.toHaveProp(
+        'accessibilityRole',
+        'button',
+      );
+      expect(
+        screen.queryByRole('button', {
+          name: 'Album of the Year, Taylor Swift 34%',
+        }),
+      ).not.toBeOnTheScreen();
+      expect(
+        screen.queryByRole('button', {
+          name: 'Album of the Year, Billie Eilish 22%',
+        }),
+      ).not.toBeOnTheScreen();
     });
   });
 });
