@@ -1193,28 +1193,10 @@ jobs:
       # The "10" in this command is the total number of shards. It must be kept
       # in sync with the length of matrix.shard
       # Namespace Linux: --maxWorkers=33% (~3 workers on 8 vCPU) + 12GiB heap.
-      # Related runs give every shard the whole changed-file list and let Jest's
-      # --shard split the resolved suites; --passWithNoTests covers an empty shard.
-      - name: Run unit tests
-        if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' }}
-        shell: bash
-        run: |
-          related_ignore=''
-          if [[ -n "$JEST_RELATED_ARGS" ]]; then
-            # --findRelatedTests ignores the script's path roots, so without this
-            # it would also load files outside the unit suite (Playwright specs,
-            # .ai-pr-analyzer, .yarn). Keep only ./app/, ./locales/ and *.test.ts
-            # under tests, scripts, .github.
-            related_ignore='--testPathIgnorePatterns=^(?!<rootDir>/(app|locales)/)(?!<rootDir>/(tests|scripts|\.github)/.*\.test\.ts$)'
-          fi
-          # JEST_COVERAGE_ARGS and JEST_RELATED_ARGS are validated in
-          # get-requirements, so word-splitting them is intended.
-          # shellcheck disable=SC2086
-          yarn test:unit --shard=${{ matrix.shard }}/10${{ env.RESOLVED_RUNNER_PROVIDER == 'namespace' && ' --maxWorkers=33%' || '' }} --workerIdleMemoryLimit=2GB --forceExit --silent $JEST_COVERAGE_ARGS --coverageReporters=json --json --outputFile=tests/results/unit-test-results-${{ matrix.shard }}.json ${related_ignore:+"$related_ignore"} $JEST_RELATED_ARGS
+      - if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' }}
+        run: yarn test:unit --shard=${{ matrix.shard }}/10${{ env.RESOLVED_RUNNER_PROVIDER == 'namespace' && ' --maxWorkers=33%' || '' }} --workerIdleMemoryLimit=2GB --forceExit --silent --coverageReporters=json --json --outputFile=tests/results/unit-test-results-${{ matrix.shard }}.json
         env:
           NODE_OPTIONS: --max_old_space_size=12288
-          JEST_COVERAGE_ARGS: ${{ needs.get_requirements.outputs.jest_coverage_args }}
-          JEST_RELATED_ARGS: ${{ needs.get_requirements.outputs.jest_related_args }}
       - name: Rename coverage report and extract test count for this shard
         if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' }}
         shell: bash
@@ -1374,11 +1356,7 @@ jobs:
 
           find ./tests/coverage/coverage-* -name 'coverage-*.json' -exec mv {} ./tests/coverage/ \;
       - run: yarn test:merge-coverage
-      # Pull requests collect coverage for changed files only, so the global
-      # thresholds run on push to main only. This job does not run in the merge queue.
-      - name: Validate global coverage thresholds
-        if: ${{ github.event_name != 'pull_request' }}
-        run: yarn test:validate-coverage
+      - run: yarn test:validate-coverage
       - name: Upload lcov.info (artifact stores)
         uses: ./.github/actions/dual-upload-e2e-artifact
         with:
@@ -1524,21 +1502,14 @@ jobs:
       - name: Prepare results directory
         if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' }}
         run: mkdir -p tests/results
-      - name: Run component view tests
-        if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' }}
-        shell: bash
+      - if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' }}
         run: |
-          # shellcheck disable=SC2086
           yarn test:view:ci \
             --shard=${{ matrix.shard }}/6 \
-            $JEST_COVERAGE_ARGS \
             --json \
-            --outputFile=tests/results/cv-test-results-${{ matrix.shard }}.json \
-            $JEST_RELATED_ARGS
+            --outputFile=tests/results/cv-test-results-${{ matrix.shard }}.json
         env:
           NODE_OPTIONS: ${{ env.RESOLVED_RUNNER_PROVIDER == 'namespace' && '--max-old-space-size=12288' || '--max-old-space-size=20480' }}
-          JEST_COVERAGE_ARGS: ${{ needs.get_requirements.outputs.jest_coverage_args }}
-          JEST_RELATED_ARGS: ${{ needs.get_requirements.outputs.jest_related_args }}
       - name: Rename coverage report and extract test count for this shard
         if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' }}
         shell: bash
@@ -1709,21 +1680,14 @@ jobs:
       - name: Prepare results directory
         if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' }}
         run: mkdir -p tests/results
-      - name: Run integration tests
-        if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' }}
-        shell: bash
+      - if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' }}
         run: |
-          # shellcheck disable=SC2086
           yarn test:integration:ci \
             --shard=${{ matrix.shard }}/2 \
-            $JEST_COVERAGE_ARGS \
             --json \
-            --outputFile=tests/results/integration-test-results-${{ matrix.shard }}.json \
-            $JEST_RELATED_ARGS
+            --outputFile=tests/results/integration-test-results-${{ matrix.shard }}.json
         env:
           NODE_OPTIONS: ${{ env.RESOLVED_RUNNER_PROVIDER == 'namespace' && format('--max-old-space-size={0}', matrix.heap_mb) || '--max-old-space-size=20480' }}
-          JEST_COVERAGE_ARGS: ${{ needs.get_requirements.outputs.jest_coverage_args }}
-          JEST_RELATED_ARGS: ${{ needs.get_requirements.outputs.jest_related_args }}
       - name: Rename coverage report and extract test count for this shard
         if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' }}
         shell: bash
@@ -1742,6 +1706,134 @@ jobs:
           if-no-files-found: error
           retention-days: 7
           runner-provider: ${{ env.RESOLVED_RUNNER_PROVIDER }}
+
+  # Shadow run of the three Jest jobs above. It runs only the suites that
+  # `--findRelatedTests` selects for the PR's changed files and saves what it
+  # selected so the selection can be compared with the full jobs. It is not in
+  # `check-all-jobs-pass`, nothing needs it, and it uploads no coverage.
+  related-tests-shadow:
+    name: Related tests shadow (${{ matrix.suite }} ${{ matrix.shard }}/${{ matrix.total }})
+    permissions:
+      contents: read
+    continue-on-error: true
+    runs-on: >-
+      ${{
+        (inputs.runner_provider != '' && inputs.runner_provider != 'inherit' && inputs.runner_provider || vars.NAMESPACE_RUNNER_LINUX || vars.NAMESPACE_RUNNER_PROVIDER || 'current') == 'namespace' &&
+        'namespace-profile-metamask-ci-linux' || 'ubuntu-latest'
+      }}
+    env:
+      # Effective provider for this job. Steps must test this, never inputs.runner_provider
+      # directly, or a provider set through the repo variables would be ignored.
+      RESOLVED_RUNNER_PROVIDER: >-
+        ${{
+          (inputs.runner_provider != '' && inputs.runner_provider != 'inherit' && inputs.runner_provider || vars.NAMESPACE_RUNNER_LINUX || vars.NAMESPACE_RUNNER_PROVIDER || 'current')
+        }}
+    if: ${{ !cancelled() && (github.event_name == 'pull_request' || github.event_name == 'merge_group') && needs.get_requirements.result == 'success' && needs.get_requirements.outputs.skip_everything != 'true' && needs.get_requirements.outputs.skip_jest_tests != 'true' }}
+    needs:
+      - get_requirements
+      - prepare-ci-js-deps
+    strategy:
+      fail-fast: false
+      matrix:
+        # `total` must match the shard count of the full job for the suite.
+        include:
+          - { suite: unit, script: 'test:unit', total: 10, shard: 1 }
+          - { suite: unit, script: 'test:unit', total: 10, shard: 2 }
+          - { suite: unit, script: 'test:unit', total: 10, shard: 3 }
+          - { suite: unit, script: 'test:unit', total: 10, shard: 4 }
+          - { suite: unit, script: 'test:unit', total: 10, shard: 5 }
+          - { suite: unit, script: 'test:unit', total: 10, shard: 6 }
+          - { suite: unit, script: 'test:unit', total: 10, shard: 7 }
+          - { suite: unit, script: 'test:unit', total: 10, shard: 8 }
+          - { suite: unit, script: 'test:unit', total: 10, shard: 9 }
+          - { suite: unit, script: 'test:unit', total: 10, shard: 10 }
+          - { suite: view, script: 'test:view:ci', total: 6, shard: 1 }
+          - { suite: view, script: 'test:view:ci', total: 6, shard: 2 }
+          - { suite: view, script: 'test:view:ci', total: 6, shard: 3 }
+          - { suite: view, script: 'test:view:ci', total: 6, shard: 4 }
+          - { suite: view, script: 'test:view:ci', total: 6, shard: 5 }
+          - { suite: view, script: 'test:view:ci', total: 6, shard: 6 }
+          - { suite: integration, script: 'test:integration:ci', total: 2, shard: 1 }
+          - { suite: integration, script: 'test:integration:ci', total: 2, shard: 2 }
+    steps:
+      - uses: namespacelabs/nscloud-checkout-action@938f5d2d403d6224d9a0c0dc559b1dae09c2ede4 # v8.1.1
+        if: ${{ env.RESOLVED_RUNNER_PROVIDER == 'namespace' }}
+      - uses: actions/checkout@v6
+        if: ${{ env.RESOLVED_RUNNER_PROVIDER != 'namespace' }}
+      - name: Download CI JS deps artifact
+        id: download-ci-js-deps
+        if: ${{ env.RESOLVED_RUNNER_PROVIDER != 'namespace' && needs.prepare-ci-js-deps.result == 'success' }}
+        continue-on-error: true
+        uses: actions/download-artifact@v7
+        with:
+          name: ci-js-deps
+          path: .
+      - name: Extract CI JS deps
+        if: ${{ env.RESOLVED_RUNNER_PROVIDER != 'namespace' && needs.prepare-ci-js-deps.result == 'success' && steps.download-ci-js-deps.outcome == 'success' }}
+        run: tar -xzf ci-js-deps.tar.gz && rm ci-js-deps.tar.gz
+      - uses: ./.github/actions/setup-ci-js-deps
+        with:
+          runner_provider: ${{ env.RESOLVED_RUNNER_PROVIDER }}
+      - name: Run related tests
+        env:
+          SUITE: ${{ matrix.suite }}
+          SCRIPT: ${{ matrix.script }}
+          SHARD: ${{ matrix.shard }}
+          TOTAL: ${{ matrix.total }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+          NODE_OPTIONS: ${{ env.RESOLVED_RUNNER_PROVIDER == 'namespace' && '--max-old-space-size=12288' || '--max-old-space-size=20480' }}
+        run: |
+          out=related-tests-shadow
+          results="$RUNNER_TEMP/jest-results.json"
+          mkdir -p "$out"
+
+          git fetch --no-tags --depth=1 origin "$BASE_SHA"
+          git diff --name-only --no-renames -z "$BASE_SHA" HEAD > "$RUNNER_TEMP/changed-files.z"
+          mapfile -d '' -t files < "$RUNNER_TEMP/changed-files.z"
+          tr '\0' '\n' < "$RUNNER_TEMP/changed-files.z" > "$out/changed-files.txt"
+          # The "./" prefix keeps a path that starts with "-" from being read as an option.
+          files=("${files[@]/#/./}")
+
+          # Same flags as the full jobs. --findRelatedTests ignores the unit script's
+          # path roots, so the unit run is restricted to the same roots here.
+          args=(--shard="$SHARD/$TOTAL" --json --outputFile="$results")
+          if [ "$SUITE" = unit ]; then
+            args+=(--workerIdleMemoryLimit=2GB --forceExit --silent --coverageReporters=json)
+            args+=('--testPathIgnorePatterns=^(?!<rootDir>/(app|locales)/)(?!<rootDir>/(tests|scripts|\.github)/.*\.test\.ts$)')
+            if [ "$RESOLVED_RUNNER_PROVIDER" = namespace ]; then args+=(--maxWorkers=33%); fi
+          fi
+
+          exit_code=0
+          start=$SECONDS
+          yarn "$SCRIPT" "${args[@]}" --passWithNoTests --findRelatedTests "${files[@]}" || exit_code=$?
+          seconds=$((SECONDS - start))
+
+          jq -r '.testResults[].name' "$results" 2>/dev/null | sed "s|^$PWD/||" | sort > "$out/selected-tests.txt" || true
+          selected=$(wc -l < "$out/selected-tests.txt")
+          full=$(yarn "$SCRIPT" --listTests --shard="$SHARD/$TOTAL" | grep -c "^$PWD/" || true)
+
+          jq -n \
+            --arg suite "$SUITE" --arg event "$GITHUB_EVENT_NAME" --arg sha "$GITHUB_SHA" --arg base "$BASE_SHA" \
+            --argjson shard "$SHARD" --argjson total "$TOTAL" --argjson changed "${#files[@]}" \
+            --argjson selected "$selected" --argjson full "$full" \
+            --argjson seconds "$seconds" --argjson exit_code "$exit_code" \
+            '{suite: $suite, shard: $shard, total_shards: $total, event: $event, sha: $sha, base_sha: $base,
+              changed_files: $changed, selected_suites: $selected, full_job_suites: $full,
+              jest_seconds: $seconds, jest_exit_code: $exit_code}' > "$out/summary.json"
+
+          {
+            echo "### Related tests shadow: $SUITE shard $SHARD/$TOTAL"
+            echo "Selected $selected of $full suites in this shard (full job) from ${#files[@]} changed files. Jest ran for ${seconds}s and exited with $exit_code."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          exit "$exit_code"
+      - name: Upload related tests shadow data
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: related-tests-shadow-${{ matrix.suite }}-${{ matrix.shard }}
+          path: related-tests-shadow/
+          retention-days: 30
 
   smart-e2e-selection:
     name: 'Smart E2E Selection'
