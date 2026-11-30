@@ -94,7 +94,6 @@ import HelpText, {
 } from '../../../component-library/components/Form/HelpText';
 import useAuthentication from '../../../core/Authentication/hooks/useAuthentication';
 import { Authentication } from '../../../core';
-import { ensurePasswordlessRecoverySetup } from '../../../core/MfaRecovery/ensurePasswordlessRecoverySetup';
 import { containsErrorMessage } from '../../../util/errorHandling';
 import { ensureError } from '../../../util/errorUtils';
 import AUTHENTICATION_TYPE from '../../../constants/userProperties';
@@ -661,7 +660,6 @@ const OAuthRehydration: React.FC<OAuthRehydrationProps> = ({
                     unlockPassword,
                   );
                 }
-                await ensurePasswordlessRecoverySetup();
               },
               // Nest OnboardingFetchSrps under Password Login Attempt when present.
               parentContext: passwordLoginAttemptCtx ?? journeyCtx,
@@ -743,7 +741,6 @@ const OAuthRehydration: React.FC<OAuthRehydrationProps> = ({
             authPreference: authData,
             onBeforeNavigate: async () => {
               await upgradeKeychainAuthAfterSuccessfulUnlock(password);
-              await ensurePasswordlessRecoverySetup();
             },
           });
         },

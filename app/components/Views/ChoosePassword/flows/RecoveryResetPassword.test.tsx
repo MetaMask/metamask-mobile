@@ -52,7 +52,7 @@ jest.mock('../../../UI/OnboardingFoxLoader/OnboardingFoxLoader');
 
 const mockResetGlobalPassword = jest.fn();
 jest.mock('../../../../core/MfaRecovery/engineBindings', () => ({
-  createPasswordlessRecoveryService: () => ({
+  createMfaRecoveryService: () => ({
     resetGlobalPassword: mockResetGlobalPassword,
   }),
 }));

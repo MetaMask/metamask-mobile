@@ -46,15 +46,6 @@ export function createMfaRecoveryService(): MfaRecoveryService {
 }
 
 /**
- * Builds the service the locked passwordless recovery flow runs on. The user
- * verifies before recovery starts, so the caller must not prompt again and
- * passes its own approval operation to each approval-backed call.
- */
-export function createPasswordlessRecoveryService(): MfaRecoveryService {
-  return createMfaRecoveryService();
-}
-
-/**
  * Whether the social provider can sign in again with a caller nonce on this
  * platform. Android Apple and Telegram sign in through the auth server, which
  * does not return the provider's ID token.

@@ -20,7 +20,7 @@ import type { AppNavigationProp } from '../../../../core/NavigationService/types
 import { isMfaRecoveryConfigured } from '../../../../core/Engine/controllers/mfa-recovery-controller/config';
 import {
   canProveSocialIdentifier,
-  createPasswordlessRecoveryService,
+  createMfaRecoveryService,
   getRecoveryIdentifierType,
 } from '../../../../core/MfaRecovery/engineBindings';
 import { recoverWithLocalPassword } from '../../../../core/MfaRecovery/passwordlessSocialRecovery';
@@ -65,6 +65,13 @@ export interface UseWalletRecoveryFlowParams {
   onForgotPasswordPress: () => void;
   onUseOtherMethod: () => void;
 }
+
+const ANDROID_BIOMETRIC_UNAVAILABLE_ERRORS = new Set([
+  'not_enrolled',
+  'not_available',
+  'passcode_not_set',
+  'hardware_unavailable',
+]);
 
 const waitForSheetDismissal = async (afterPasskey: boolean): Promise<void> =>
   new Promise<void>((resolve) => {
@@ -142,6 +149,51 @@ const useWalletRecoveryFlow = ({
     );
   }, []);
 
+  const goToEnterPassword = useCallback(
+    (
+      availableBiometryType?: string | null,
+      authType: AUTHENTICATION_TYPE = AUTHENTICATION_TYPE.PASSWORD,
+    ) => {
+      setRejectedBiometryLabel(
+        labelForBiometryType(availableBiometryType ?? 'Fingerprint'),
+      );
+      postMfaAuthPreferenceRef.current = {
+        currentAuthType: authType,
+        oauth2Login: true,
+        availableBiometryType,
+      };
+      setStep('enterPassword');
+    },
+    [],
+  );
+
+  const openVerifyPicker = useCallback(
+    async (
+      enrolledMethods: MfaMethod[],
+      onEmpty: () => void,
+      logContext: string,
+    ) => {
+      try {
+        const methods =
+          enrolledMethods.length > 0
+            ? enrolledMethods
+            : await listActiveSocialLoginMethods();
+        if (methods.length === 0) {
+          onEmpty();
+          return;
+        }
+        setFallbackMethods(methods);
+        setStep('verify');
+      } catch (listError) {
+        Logger.log(logContext, {
+          code: getMfaErrorCode(listError),
+        });
+        onEmpty();
+      }
+    },
+    [listActiveSocialLoginMethods],
+  );
+
   /**
    * Recovers the wallet key with a generated local password. Resolves `null`
    * when no recovery identifier is enrolled.
@@ -150,7 +202,7 @@ const useWalletRecoveryFlow = ({
     service: MfaRecoveryService;
     localPassword: string;
   } | null> => {
-    const service = createPasswordlessRecoveryService();
+    const service = createMfaRecoveryService();
     const identifier = await service.findRecoveryIdentifier({
       identifierType: getRecoveryIdentifierType(),
       canProveSocialIdentifier: canProveSocialIdentifier(
@@ -284,12 +336,7 @@ const useWalletRecoveryFlow = ({
               } else {
                 const promptError =
                   'error' in promptResult ? String(promptResult.error) : '';
-                if (
-                  promptError === 'not_enrolled' ||
-                  promptError === 'not_available' ||
-                  promptError === 'passcode_not_set' ||
-                  promptError === 'hardware_unavailable'
-                ) {
+                if (ANDROID_BIOMETRIC_UNAVAILABLE_ERRORS.has(promptError)) {
                   biometricsWereOffered = false;
                   afterPrompt = typeBeforePrompt;
                 } else {
@@ -305,16 +352,6 @@ const useWalletRecoveryFlow = ({
 
         biometricsRejected =
           biometricsWereOffered && afterPrompt === AUTHENTICATION_TYPE.PASSWORD;
-
-        if (biometricsRejected) {
-          afterPrompt = AUTHENTICATION_TYPE.PASSWORD;
-          setRejectedBiometryLabel(
-            labelForBiometryType(
-              authPreference.availableBiometryType ?? 'Fingerprint',
-            ),
-          );
-        }
-
         authPreference.currentAuthType = afterPrompt;
         postMfaAuthPreferenceRef.current = authPreference;
 
@@ -344,13 +381,11 @@ const useWalletRecoveryFlow = ({
       // - Face ID accepted → unlock screen with biometric auth preference
       //   (vault password still required when passwordless recovery did not run).
       if (biometricsRejected || !biometricsWereOffered) {
-        if (!biometricsRejected) {
-          setRejectedBiometryLabel(
-            labelForBiometryType(
-              authPreference.availableBiometryType ?? 'Fingerprint',
-            ),
-          );
-        }
+        setRejectedBiometryLabel(
+          labelForBiometryType(
+            authPreference.availableBiometryType ?? 'Fingerprint',
+          ),
+        );
         setStep('enterPassword');
         return;
       }
@@ -445,17 +480,7 @@ const useWalletRecoveryFlow = ({
       });
 
       if (!stored) {
-        setRejectedBiometryLabel(
-          labelForBiometryType(
-            authPreference.availableBiometryType ?? 'Fingerprint',
-          ),
-        );
-        postMfaAuthPreferenceRef.current = {
-          currentAuthType: AUTHENTICATION_TYPE.PASSWORD,
-          oauth2Login: true,
-          availableBiometryType: authPreference.availableBiometryType,
-        };
-        setStep('enterPassword');
+        goToEnterPassword(authPreference.availableBiometryType);
         return;
       }
 
@@ -486,17 +511,7 @@ const useWalletRecoveryFlow = ({
           'OAuthRehydration: recovered wallet rollback',
         );
       }
-      postMfaAuthPreferenceRef.current = {
-        currentAuthType: authType,
-        oauth2Login: true,
-        availableBiometryType: authPreference.availableBiometryType,
-      };
-      setRejectedBiometryLabel(
-        labelForBiometryType(
-          authPreference.availableBiometryType ?? 'Fingerprint',
-        ),
-      );
-      setStep('enterPassword');
+      goToEnterPassword(authPreference.availableBiometryType, authType);
     } finally {
       continueAfterVerifiedInFlightRef.current = false;
     }
@@ -507,6 +522,7 @@ const useWalletRecoveryFlow = ({
     recoverWallet,
     offerDeviceBiometrics,
     componentAuthenticationType,
+    goToEnterPassword,
     onUnlock,
   ]);
 
@@ -557,27 +573,15 @@ const useWalletRecoveryFlow = ({
       });
     }
 
-    try {
-      const methods =
-        enrolledMethods.length > 0
-          ? enrolledMethods
-          : await listActiveSocialLoginMethods();
-      if (methods.length === 0) {
+    await openVerifyPicker(
+      enrolledMethods,
+      () => {
         forgotPasswordFlowRef.current = false;
         setRecoveryError(strings('wallet_recovery_mfa.method_failed'));
         setStep('enterPassword');
-        return;
-      }
-      setFallbackMethods(methods);
-      setStep('verify');
-    } catch (listError) {
-      forgotPasswordFlowRef.current = false;
-      Logger.log('OAuthRehydration: forgot-password list failed', {
-        code: getMfaErrorCode(listError),
-      });
-      setRecoveryError(strings('wallet_recovery_mfa.method_failed'));
-      setStep('enterPassword');
-    }
+      },
+      'OAuthRehydration: forgot-password list failed',
+    );
   }, [
     onForgotPasswordPress,
     clearErrors,
@@ -587,6 +591,7 @@ const useWalletRecoveryFlow = ({
     lockedMfaReason,
     rememberHeldAal2,
     continueAfterVerified,
+    openVerifyPicker,
   ]);
 
   /**
@@ -656,23 +661,11 @@ const useWalletRecoveryFlow = ({
           code,
           message: error instanceof Error ? error.message : String(error),
         });
-        try {
-          const methods =
-            enrolledMethods.length > 0
-              ? enrolledMethods
-              : await listActiveSocialLoginMethods();
-          if (methods.length === 0) {
-            setStep('enterPassword');
-            return;
-          }
-          setFallbackMethods(methods);
-          setStep('verify');
-        } catch (listError) {
-          Logger.log('OAuthRehydration: locked MFA list failed', {
-            code: getMfaErrorCode(listError),
-          });
-          setStep('enterPassword');
-        }
+        await openVerifyPicker(
+          enrolledMethods,
+          () => setStep('enterPassword'),
+          'OAuthRehydration: locked MFA list failed',
+        );
         return;
       }
       Logger.log('OAuthRehydration: locked social MFA', {
@@ -693,6 +686,7 @@ const useWalletRecoveryFlow = ({
     listActiveSocialLoginMethods,
     rememberHeldAal2,
     continueAfterVerified,
+    openVerifyPicker,
   ]);
 
   const handleRecoveryMethodSelect = useCallback(

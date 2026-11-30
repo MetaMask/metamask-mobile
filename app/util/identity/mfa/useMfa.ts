@@ -53,13 +53,7 @@ const clientOptions: Pick<
     ),
 };
 
-/**
- * Makes sure `methods` are set up, then, when `verifyWith` is set, resolves
- * with a verification token proven with one of them. Exported for non-React
- * call sites such as passwordless recovery setup (seals the TOPRF share the
- * locked social-login recovery flow later checks).
- */
-export const verifyOrEnroll = ({
+const verifyOrEnroll = ({
   reason,
   ...request
 }: VerifyOrEnrollOptions): Promise<MfaFlowResult> =>

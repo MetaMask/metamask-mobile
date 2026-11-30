@@ -235,8 +235,7 @@ const mockCreatePasswordlessRecoveryService = jest.fn(
 const mockGetRecoveryIdentifierType = jest.fn();
 jest.mock('../../../core/MfaRecovery/engineBindings', () => ({
   canProveSocialIdentifier: jest.fn(() => true),
-  createPasswordlessRecoveryService: () =>
-    mockCreatePasswordlessRecoveryService(),
+  createMfaRecoveryService: () => mockCreatePasswordlessRecoveryService(),
   getRecoveryIdentifierType: () => mockGetRecoveryIdentifierType(),
 }));
 
@@ -260,11 +259,6 @@ jest.mock('../../../core', () => ({
     unlockWithRecoveredSecrets: (...args: unknown[]) =>
       mockUnlockWithRecoveredSecrets(...args),
   },
-}));
-
-const mockEnsurePasswordlessRecoverySetup = jest.fn();
-jest.mock('../../../core/MfaRecovery/ensurePasswordlessRecoverySetup', () => ({
-  ensurePasswordlessRecoverySetup: () => mockEnsurePasswordlessRecoverySetup(),
 }));
 
 jest.mock(
@@ -2371,7 +2365,6 @@ describe('OAuthRehydration', () => {
           { timeout: 3000 },
         );
         expect(mockUnlockWallet).not.toHaveBeenCalled();
-        expect(mockEnsurePasswordlessRecoverySetup).not.toHaveBeenCalled();
         expect(
           mockStoreLocalPasswordWithBiometrics.mock.invocationCallOrder[0],
         ).toBeLessThan(
@@ -2485,7 +2478,6 @@ describe('OAuthRehydration', () => {
         expect(mockUnlockWallet.mock.calls[0][0]).not.toHaveProperty(
           'recoveredSecrets',
         );
-        expect(mockEnsurePasswordlessRecoverySetup).toHaveBeenCalledTimes(1);
       });
 
       it('opens ChoosePassword from Forgot without recovering again when the password is local', async () => {

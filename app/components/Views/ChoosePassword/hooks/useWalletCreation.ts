@@ -42,7 +42,6 @@ import {
 } from '../../../../util/trace';
 import { uint8ArrayToMnemonic } from '../../../../util/mnemonic';
 import { getWalletSetupAttributionPropsFromStore } from '../../../../util/analytics/walletSetupCompletedAttribution';
-import { ensurePasswordlessRecoverySetup } from '../../../../core/MfaRecovery/ensurePasswordlessRecoverySetup';
 import type { AppNavigationProp } from '../../../../core/NavigationService/types';
 import { UserProfileProperty } from '../../../../util/metrics/UserSettingsAnalyticsMetaData/UserProfileAnalyticsMetaData.types';
 import generateDeviceAnalyticsMetaData, {
@@ -300,9 +299,6 @@ export const useWalletCreation = ({
       } catch (analyticsError) {
         Logger.error(analyticsError as Error);
       }
-
-      // New social wallet: seal Recovery Secret while unlocked. Soft-fails.
-      await ensurePasswordlessRecoverySetup();
 
       const accountType = reduxAccountType;
       if (shouldShowQuestionnaire) {

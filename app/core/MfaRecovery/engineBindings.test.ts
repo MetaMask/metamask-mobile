@@ -24,7 +24,6 @@ import { getMfaRecoveryServiceMessenger } from '../Engine/messengers/mfa-recover
 import {
   canProveSocialIdentifier,
   createMfaRecoveryService,
-  createPasswordlessRecoveryService,
   getRecoveryIdentifierType,
 } from './engineBindings';
 describe('canProveSocialIdentifier', () => {
@@ -116,20 +115,5 @@ describe('createMfaRecoveryService', () => {
     expect(getMfaRecoveryServiceMessenger).toHaveBeenLastCalledWith(
       mockEngine.controllerMessenger,
     );
-  });
-});
-
-describe('createPasswordlessRecoveryService', () => {
-  beforeEach(() => {
-    jest.clearAllMocks();
-  });
-
-  it('builds the service with the Engine messenger', () => {
-    const service = createPasswordlessRecoveryService();
-
-    expect(service).toBeInstanceOf(MfaRecoveryService);
-    expect(MfaRecoveryService).toHaveBeenCalledWith({
-      messenger: { serviceMessengerFor: mockEngine.controllerMessenger },
-    });
   });
 });

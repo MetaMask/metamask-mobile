@@ -18,19 +18,11 @@ import {
 } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../locales/i18n';
 import FooterGlass from '../../../../component-library/components-temp/FooterGlass';
-import { MIN_PASSWORD_LENGTH } from '../../../../util/password';
 // eslint-disable-next-line import-x/no-restricted-paths -- TODO(ADR-0020): route-isolation backlog
 import { LoginViewSelectors } from '../../Login/LoginView.testIds';
 import { WalletRecoverySelectorsIDs } from './WalletRecovery.testIds';
 
-export type WalletRecoveryPasswordMode = 'unlock' | 'create';
-
 export interface WalletRecoveryPasswordProps {
-  /**
-   * `unlock` — existing password from the custom picker (Login-like).
-   * `create` — new password after MFA when passwordless recovery is prepared.
-   */
-  mode?: WalletRecoveryPasswordMode;
   password: string;
   error?: string | null;
   isLoading?: boolean;
@@ -42,12 +34,11 @@ export interface WalletRecoveryPasswordProps {
 }
 
 /**
- * Password step of wallet recovery (picker → unlock, or create after recovery).
- * Unlock is Unlock-only — no Forgot / alternate MFA factors (those stay on
+ * Password step of wallet recovery (picker → unlock).
+ * Unlock-only — no Forgot / alternate MFA factors (those stay on
  * Enter password after Face ID decline, and on the method picker).
  */
 const WalletRecoveryPassword = ({
-  mode = 'unlock',
   password,
   error = null,
   isLoading = false,
@@ -61,30 +52,8 @@ const WalletRecoveryPassword = ({
   const insets = useSafeAreaInsets();
   const [isPasswordVisible, setIsPasswordVisible] = useState(false);
   const inputDisabled = isDisabled || isLoading;
-  // Unlock: same as Login — enable once non-empty (min length checked on submit).
-  // Create: require ChoosePassword minimum before CTA enables.
-  const submitDisabled =
-    inputDisabled ||
-    (mode === 'create'
-      ? password.length < MIN_PASSWORD_LENGTH
-      : password.length === 0);
-
-  const title =
-    mode === 'create'
-      ? strings('wallet_recovery_mfa.create_password_title')
-      : strings('wallet_recovery_mfa.verify_title');
-  const description =
-    mode === 'create'
-      ? strings('wallet_recovery_mfa.create_password_description')
-      : strings('wallet_recovery_mfa.password_description');
-  const ctaLabel =
-    mode === 'create'
-      ? strings('wallet_recovery_mfa.create_password_cta')
-      : strings('login.unlock_button');
-  const placeholder =
-    mode === 'create'
-      ? strings('choose_password.new_password_placeholder')
-      : strings('login.password_placeholder');
+  // Same as Login — enable once non-empty (min length checked on submit).
+  const submitDisabled = inputDisabled || password.length === 0;
 
   return (
     <Box twClassName="flex-1 bg-default" testID={LoginViewSelectors.CONTAINER}>
@@ -105,19 +74,19 @@ const WalletRecoveryPassword = ({
       >
         <Box twClassName="flex-1 pt-0">
           <Text variant={TextVariant.HeadingLg} color={TextColor.TextDefault}>
-            {title}
+            {strings('wallet_recovery_mfa.verify_title')}
           </Text>
           <Text
             variant={TextVariant.BodyMd}
             color={TextColor.TextAlternative}
             twClassName="mt-4"
           >
-            {description}
+            {strings('wallet_recovery_mfa.password_description')}
           </Text>
 
           <Box twClassName="mt-4 gap-4">
             <TextField
-              placeholder={placeholder}
+              placeholder={strings('login.password_placeholder')}
               onChangeText={onChangePassword}
               value={password}
               isDisabled={inputDisabled}
@@ -166,7 +135,7 @@ const WalletRecoveryPassword = ({
             <FooterGlass
               twClassName="px-0 w-full"
               primaryButtonProps={{
-                children: ctaLabel,
+                children: strings('login.unlock_button'),
                 onPress: onSubmit,
                 isDisabled: submitDisabled,
                 isLoading,

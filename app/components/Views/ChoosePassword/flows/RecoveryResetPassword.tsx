@@ -5,7 +5,7 @@ import { strings } from '../../../../../locales/i18n';
 import Engine from '../../../../core/Engine';
 import { Authentication } from '../../../../core';
 import AppConstants from '../../../../core/AppConstants';
-import { createPasswordlessRecoveryService } from '../../../../core/MfaRecovery/engineBindings';
+import { createMfaRecoveryService } from '../../../../core/MfaRecovery/engineBindings';
 import OAuthLoginService from '../../../../core/OAuthService/OAuthService';
 import { passwordSet as passwordSetAction } from '../../../../actions/user';
 import { setLockTime as setLockTimeAction } from '../../../../actions/settings';
@@ -55,7 +55,7 @@ const RecoveryResetPassword = ({ params }: ChoosePasswordFlowProps) => {
     setLoading(true);
     let step: RecoveryStep = 'reset_global_password';
     try {
-      await createPasswordlessRecoveryService().resetGlobalPassword(password);
+      await createMfaRecoveryService().resetGlobalPassword(password);
 
       step = 'fetch_secrets';
       const secrets =
