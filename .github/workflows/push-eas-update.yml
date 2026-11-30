@@ -414,6 +414,8 @@ jobs:
     permissions:
       contents: read
       pull-requests: read # release PR merge state
+      checks: read # required CI checks on the release PR head
+      id-token: write # token exchange for release-team membership
     runs-on: ubuntu-latest
     steps:
       - name: Checkout scripts
@@ -421,9 +423,20 @@ jobs:
         with:
           sparse-checkout: .github/scripts
 
+      - name: Get token
+        id: get-token
+        uses: MetaMask/github-tools/.github/actions/get-token@v1
+        with:
+          token-exchange-url: ${{ vars.TOKEN_EXCHANGE_URL }}
+          permissions: |
+            contents: read
+            pull_requests: read
+            members: read
+
       - name: Require the release PR to meet the stable branch rules
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ steps.get-token.outputs.token }}
+          CHECKS_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ needs.validate-pr.outputs.pr_number }}
           EXPECTED_SHA: ${{ needs.validate-pr.outputs.commit_sha }}
         run: .github/scripts/verify-release-pr-mergeable.sh
