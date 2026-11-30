@@ -365,6 +365,7 @@ builds:
       # Money MPC test build only. Not for merge.
       MM_MONEY_MFA_ENABLED: 'true'
       MM_MONEY_MPC_KEYRING_ENABLED: 'true'
+      MM_MONEY_MPC_REAL_KEYRING: 'true'
 
   # Same app config as main-dev, but signed with the RC certificate so the IPA is
   # accepted by TestFlight.
@@ -379,6 +380,7 @@ builds:
       # Money MPC test build only. Not for merge.
       MM_MONEY_MFA_ENABLED: 'true'
       MM_MONEY_MPC_KEYRING_ENABLED: 'true'
+      MM_MONEY_MPC_REAL_KEYRING: 'true'
 
   # Expo dev build (Debug, simulator + device — triggered on push to main)
   main-dev-expo:
