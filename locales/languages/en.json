@@ -3972,7 +3972,13 @@
       "unavailable": "No markets are available right now."
     },
     "home_categories": {
+      "trending": "Trending",
+      "football": "Football",
+      "basketball": "Basketball",
+      "finance": "Finance",
       "politics": "Politics",
+      "culture": "Culture",
+      "tech": "Tech",
       "sports": "Sports"
     },
     "feed_screens": {
@@ -4111,7 +4117,7 @@
       "positions_value": "Positions",
       "claimable_value": "Claimable",
       "unrealized_pnl": "Unrealized P&L",
-      "summary_incomplete": "Partial total: some positions couldn't be valued right now.",
+      "summary_incomplete": "Partial P&L: some positions couldn't be valued right now.",
       "summary_unavailable": "Portfolio value unavailable",
       "value_unavailable": "No price",
       "unknown_market": "Market details unavailable",
@@ -9131,6 +9137,8 @@
   "deeplink": {
     "invalid": "Invalid deeplink",
     "not_supported": "Deeplink not supported",
+    "site_not_connected_title": "Site not connected",
+    "site_not_connected_description": "Connect your account to this site before it can request a transaction.",
     "solana_pay_transaction_request_not_supported": "This Solana Pay QR uses a transaction request, which is not supported yet.",
     "solana_pay_reference_not_supported": "This Solana Pay QR includes a payment reference, which is not supported yet.",
     "solana_pay_memo_not_supported": "This Solana Pay QR includes a memo, which is not supported yet.",
