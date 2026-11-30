@@ -7,8 +7,6 @@ import {
   selectSocialLeaderboardEnabled,
   selectSocialLeaderboardPerpsEnabled,
 } from '../../../../selectors/featureFlagController/socialLeaderboard';
-import { useNetworkTier } from '../../../../hooks/useNetworkTier';
-import { getHardwareTier } from '../../../../util/deviceCapability';
 import { HYPERLIQUID_CAIP2_CHAIN_ID } from '../../SocialFeed/data/feed-constants';
 import {
   FEED_PAGE_LIMIT,
@@ -27,12 +25,12 @@ import {
   getTokenHoldersNextPageParam,
 } from '../../TokenDetails/components/tabs/holders/tokenHoldersQueries';
 
-/** Wait for the screen to settle so the prefetch never races the first paint. */
-const PREFETCH_DELAY_MS = 1500;
+/** Chains of the Perps Feed query, shared by the tab and this prefetch. */
+export const PERPS_FEED_CHAINS = [HYPERLIQUID_CAIP2_CHAIN_ID];
 
 /**
- * How long a prefetched page stays fresh, matching the API's `max-age=60`.
- * Without it the tab's own observer sees stale data and refetches on mount.
+ * How long a prefetched page stays fresh. The tabs' observers use the default
+ * `staleTime` of 0, so without this they would refetch as soon as they mount.
  */
 const PREFETCH_STALE_TIME_MS = 60_000;
 
@@ -40,7 +38,7 @@ interface UsePerpsSocialTabsPrefetchParams {
   symbol: string | undefined;
   /** Asset ids of the Perps feed query. `null` when the market has no feed. */
   feedAssetIds: readonly CaipAssetType[] | null;
-  /** Social tabs are mounted on this screen. */
+  /** Social tabs are mounted and the screen is ready. */
   enabled: boolean;
 }
 
@@ -48,10 +46,9 @@ interface UsePerpsSocialTabsPrefetchParams {
  * Warms the first page of the Feed and Holders tabs while the user is on
  * Overview, so opening either tab shows rows instead of a skeleton.
  *
- * Deliberately cheap: it runs once per market, after a short delay, fetches
- * only page 1, and writes into the same cache entries the tabs read. Skipped on LOW hardware, when offline and on a slow cellular link, per
- * the device-capability UX matrix. The two tiers are checked separately; an
- * unknown (`null`) tier is not treated as LOW or offline.
+ * Runs once per market when enabled, fetches page 1 only, and writes into the
+ * same cache entries the tabs read. A failed prefetch is ignored: the tab
+ * fetches when it opens.
  */
 export const usePerpsSocialTabsPrefetch = ({
   symbol,
@@ -64,96 +61,74 @@ export const usePerpsSocialTabsPrefetch = ({
   const isLeaderboardPerpsEnabled = useSelector(
     selectSocialLeaderboardPerpsEnabled,
   );
-  const networkTier = useNetworkTier();
-  const isNetworkUsable =
-    networkTier !== 'NONE' && networkTier !== 'SLOW_CELLULAR';
-  const isLowHardware = getHardwareTier() === 'LOW';
   const shouldPrefetchHolders =
     isLeaderboardEnabled && isLeaderboardPerpsEnabled;
 
   useEffect(() => {
-    if (
-      !enabled ||
-      !isUnlocked ||
-      !isNetworkUsable ||
-      isLowHardware ||
-      !symbol
-    ) {
-      return undefined;
+    if (!enabled || !isUnlocked || !symbol) {
+      return;
     }
 
-    const timeoutId = setTimeout(() => {
-      const prefetches: Promise<unknown>[] = [];
-      const feedRequest = feedAssetIds
-        ? toSocialFeedRequest({
-            scope: 'all',
-            chains: [HYPERLIQUID_CAIP2_CHAIN_ID],
-            assetIds: feedAssetIds,
-          })
-        : null;
-      if (feedRequest) {
-        const queryKey = buildSocialFeedQueryKey(feedRequest, FEED_PAGE_LIMIT);
-        queryClient.setQueryDefaults(queryKey, {
+    const feedRequest = feedAssetIds
+      ? toSocialFeedRequest({
+          scope: 'all',
+          chains: PERPS_FEED_CHAINS,
+          assetIds: feedAssetIds,
+        })
+      : null;
+    if (feedRequest) {
+      const queryKey = buildSocialFeedQueryKey(feedRequest, FEED_PAGE_LIMIT);
+      queryClient.setQueryDefaults(queryKey, {
+        staleTime: PREFETCH_STALE_TIME_MS,
+      });
+      queryClient
+        .infiniteQuery({
+          queryKey,
+          queryFn: async ({ pageParam }: { pageParam?: string }) =>
+            fetchSocialFeedPage(feedRequest, FEED_PAGE_LIMIT, pageParam),
+          initialPageParam: undefined as string | undefined,
+          getNextPageParam: getSocialFeedNextPageParam,
           staleTime: PREFETCH_STALE_TIME_MS,
-        });
-        prefetches.push(
-          queryClient.infiniteQuery({
-            queryKey,
-            queryFn: async ({ pageParam }: { pageParam?: string }) =>
-              fetchSocialFeedPage(feedRequest, FEED_PAGE_LIMIT, pageParam),
-            initialPageParam: undefined as string | undefined,
-            getNextPageParam: getSocialFeedNextPageParam,
-            staleTime: PREFETCH_STALE_TIME_MS,
-            pages: 1,
-          }),
-        );
-      }
+          pages: 1,
+        })
+        .catch(() => undefined);
+    }
 
-      const holdersAssetId = shouldPrefetchHolders
-        ? toFeedAssetId({
-            chain: HYPERLIQUID_CHAIN_NAME,
-            tokenAddress: symbol,
-          })
-        : null;
-      if (holdersAssetId) {
-        const queryKey = buildTokenHoldersQueryKey(holdersAssetId);
-        queryClient.setQueryDefaults(queryKey, {
-          staleTime: PREFETCH_STALE_TIME_MS,
-        });
-        prefetches.push(
-          queryClient.infiniteQuery({
-            queryKey,
-            queryFn: async ({
-              pageParam,
+    const holdersAssetId = shouldPrefetchHolders
+      ? toFeedAssetId({
+          chain: HYPERLIQUID_CHAIN_NAME,
+          tokenAddress: symbol,
+        })
+      : null;
+    if (holdersAssetId) {
+      const queryKey = buildTokenHoldersQueryKey(holdersAssetId);
+      queryClient.setQueryDefaults(queryKey, {
+        staleTime: PREFETCH_STALE_TIME_MS,
+      });
+      queryClient
+        .infiniteQuery({
+          queryKey,
+          queryFn: async ({
+            pageParam,
+            signal,
+          }: {
+            pageParam: number;
+            signal: AbortSignal;
+          }) =>
+            fetchTokenHoldersPage(holdersAssetId, {
+              page: pageParam,
               signal,
-            }: {
-              pageParam: number;
-              signal: AbortSignal;
-            }) =>
-              fetchTokenHoldersPage(holdersAssetId, {
-                page: pageParam,
-                signal,
-              }),
-            initialPageParam: 1,
-            getNextPageParam: getTokenHoldersNextPageParam,
-            staleTime: PREFETCH_STALE_TIME_MS,
-            pages: 1,
-          }),
-        );
-      }
-
-      // A failed prefetch is not an error: the tab fetches when it opens.
-      void Promise.allSettled(prefetches);
-    }, PREFETCH_DELAY_MS);
-
-    return () => {
-      clearTimeout(timeoutId);
-    };
+            }),
+          initialPageParam: 1,
+          getNextPageParam: getTokenHoldersNextPageParam,
+          staleTime: PREFETCH_STALE_TIME_MS,
+          pages: 1,
+        })
+        .catch(() => undefined);
+    }
   }, [
     enabled,
     feedAssetIds,
-    isLowHardware,
-    isNetworkUsable,
     isUnlocked,
     queryClient,
     shouldPrefetchHolders,

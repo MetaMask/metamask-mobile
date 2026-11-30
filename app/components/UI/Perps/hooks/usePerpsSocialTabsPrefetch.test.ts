@@ -2,18 +2,15 @@ import { renderHook } from '@testing-library/react-native';
 import type { CaipAssetType } from '@metamask/utils';
 import { useSelector } from 'react-redux';
 import { useQueryClient } from '@tanstack/react-query';
-import { getHardwareTier } from '../../../../util/deviceCapability';
-import { useNetworkTier } from '../../../../hooks/useNetworkTier';
+import { selectIsUnlocked } from '../../../../selectors/keyringController';
+import {
+  selectSocialLeaderboardEnabled,
+  selectSocialLeaderboardPerpsEnabled,
+} from '../../../../selectors/featureFlagController/socialLeaderboard';
 import { usePerpsSocialTabsPrefetch } from './usePerpsSocialTabsPrefetch';
 
 jest.mock('react-redux', () => ({ useSelector: jest.fn() }));
 jest.mock('@tanstack/react-query', () => ({ useQueryClient: jest.fn() }));
-jest.mock('../../../../hooks/useNetworkTier', () => ({
-  useNetworkTier: jest.fn(),
-}));
-jest.mock('../../../../util/deviceCapability', () => ({
-  getHardwareTier: jest.fn(),
-}));
 jest.mock('../../SocialFeed/data/socialFeedQueries', () => ({
   FEED_PAGE_LIMIT: 30,
   buildSocialFeedQueryKey: jest.fn(() => ['feed-key']),
@@ -34,37 +31,41 @@ const FEED_ASSET_IDS = [
 ] as const satisfies readonly CaipAssetType[];
 
 describe('usePerpsSocialTabsPrefetch', () => {
-  const infiniteQuery = jest.fn().mockResolvedValue(undefined);
+  const infiniteQuery = jest.fn();
   const setQueryDefaults = jest.fn();
+  let flags: Map<unknown, boolean>;
 
-  beforeEach(() => {
-    jest.useFakeTimers();
-    jest.clearAllMocks();
-    (useQueryClient as jest.Mock).mockReturnValue({
-      infiniteQuery,
-      setQueryDefaults,
-    });
-    (useSelector as jest.Mock).mockReturnValue(true);
-    (useNetworkTier as jest.Mock).mockReturnValue('WIFI');
-    (getHardwareTier as jest.Mock).mockReturnValue('HIGH');
-  });
-
-  afterEach(() => {
-    jest.useRealTimers();
-  });
-
-  it('prefetches the first page of the feed and holders after the delay', () => {
+  const run = (
+    overrides: Partial<Parameters<typeof usePerpsSocialTabsPrefetch>[0]> = {},
+  ) =>
     renderHook(() =>
       usePerpsSocialTabsPrefetch({
         symbol: 'BTC',
         feedAssetIds: FEED_ASSET_IDS,
         enabled: true,
+        ...overrides,
       }),
     );
 
-    expect(infiniteQuery).not.toHaveBeenCalled();
+  beforeEach(() => {
+    jest.clearAllMocks();
+    infiniteQuery.mockResolvedValue(undefined);
+    (useQueryClient as jest.Mock).mockReturnValue({
+      infiniteQuery,
+      setQueryDefaults,
+    });
+    flags = new Map<unknown, boolean>([
+      [selectIsUnlocked, true],
+      [selectSocialLeaderboardEnabled, true],
+      [selectSocialLeaderboardPerpsEnabled, true],
+    ]);
+    (useSelector as jest.Mock).mockImplementation((selector: unknown) =>
+      flags.get(selector),
+    );
+  });
 
-    jest.advanceTimersByTime(1500);
+  it('prefetches the first page of the feed and holders', () => {
+    run();
 
     expect(infiniteQuery).toHaveBeenCalledTimes(2);
     expect(infiniteQuery).toHaveBeenCalledWith(
@@ -76,66 +77,43 @@ describe('usePerpsSocialTabsPrefetch', () => {
     });
   });
 
-  it.each(['NONE', 'SLOW_CELLULAR'])(
-    'does not prefetch on a %s network',
-    (tier) => {
-      (useNetworkTier as jest.Mock).mockReturnValue(tier);
-
-      renderHook(() =>
-        usePerpsSocialTabsPrefetch({
-          symbol: 'BTC',
-          feedAssetIds: FEED_ASSET_IDS,
-          enabled: true,
-        }),
-      );
-      jest.advanceTimersByTime(5000);
-
-      expect(infiniteQuery).not.toHaveBeenCalled();
-    },
-  );
-
-  it('does not prefetch on LOW hardware', () => {
-    (getHardwareTier as jest.Mock).mockReturnValue('LOW');
-
-    renderHook(() =>
-      usePerpsSocialTabsPrefetch({
-        symbol: 'BTC',
-        feedAssetIds: FEED_ASSET_IDS,
-        enabled: true,
-      }),
-    );
-    jest.advanceTimersByTime(5000);
+  it('does nothing when disabled', () => {
+    run({ enabled: false });
 
     expect(infiniteQuery).not.toHaveBeenCalled();
   });
 
-  it('prefetches when the hardware tier is unknown', () => {
-    (getHardwareTier as jest.Mock).mockReturnValue(null);
+  it('does nothing while the wallet is locked', () => {
+    flags.set(selectIsUnlocked, false);
 
-    renderHook(() =>
-      usePerpsSocialTabsPrefetch({
-        symbol: 'BTC',
-        feedAssetIds: FEED_ASSET_IDS,
-        enabled: true,
-      }),
-    );
-    jest.advanceTimersByTime(1500);
-
-    expect(infiniteQuery).toHaveBeenCalledTimes(2);
-  });
-
-  it('cancels a pending prefetch on unmount', () => {
-    const { unmount } = renderHook(() =>
-      usePerpsSocialTabsPrefetch({
-        symbol: 'BTC',
-        feedAssetIds: FEED_ASSET_IDS,
-        enabled: true,
-      }),
-    );
-
-    unmount();
-    jest.advanceTimersByTime(5000);
+    run();
 
     expect(infiniteQuery).not.toHaveBeenCalled();
+  });
+
+  it('prefetches only the feed when the holders flags are off', () => {
+    flags.set(selectSocialLeaderboardPerpsEnabled, false);
+
+    run();
+
+    expect(infiniteQuery).toHaveBeenCalledTimes(1);
+    expect(infiniteQuery).toHaveBeenCalledWith(
+      expect.objectContaining({ queryKey: ['feed-key'] }),
+    );
+  });
+
+  it('prefetches only holders when the market has no feed', () => {
+    run({ feedAssetIds: null });
+
+    expect(infiniteQuery).toHaveBeenCalledTimes(1);
+    expect(infiniteQuery).toHaveBeenCalledWith(
+      expect.objectContaining({ queryKey: ['holders-key'] }),
+    );
+  });
+
+  it('ignores a failed prefetch', () => {
+    infiniteQuery.mockRejectedValue(new Error('network'));
+
+    expect(() => run()).not.toThrow();
   });
 });

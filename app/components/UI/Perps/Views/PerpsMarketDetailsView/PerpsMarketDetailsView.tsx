@@ -100,11 +100,15 @@ import PerpsPriceDeviationWarning from '../../components/PerpsPriceDeviationWarn
 import PerpsRelatedMarkets from '../../components/PerpsRelatedMarkets';
 import PerpsHomeSection from '../../components/PerpsHomeSection/PerpsHomeSection';
 import PerpsHomeSectionList from '../../components/PerpsHomeSectionList';
-import { usePerpsSocialTabsPrefetch } from '../../hooks/usePerpsSocialTabsPrefetch';
+import { useScreenTransitionComplete } from '../../../../hooks/useScreenTransitionComplete';
+import {
+  PERPS_FEED_CHAINS,
+  usePerpsSocialTabsPrefetch,
+} from '../../hooks/usePerpsSocialTabsPrefetch';
 import PerpsMarketSocialTabs from '../../components/PerpsMarketSocialTabs';
 import type { PerpsMarketSocialTab } from '../../components/PerpsMarketSocialTabs/PerpsMarketSocialTabs';
 import SocialFeedVirtualized from '../../../SocialFeed/components/SocialFeedVirtualized';
-import { HYPERLIQUID_CAIP2_CHAIN_ID, toFeedAssetId } from '../../../SocialFeed';
+import { toFeedAssetId } from '../../../SocialFeed';
 import { HYPERLIQUID_CHAIN_NAME } from '../../../SocialFeed/utils/perp';
 import type { SocialFeedPageHandle } from '../../../SocialFeed/types';
 import { useSocialFeedPostNavigation } from '../../../../Views/SocialLeaderboard/hooks/useSocialFeedPostNavigation';
@@ -304,8 +308,6 @@ const resolveAccountSectionState = (
   return hasAccount ? 'content' : 'empty';
 };
 
-const PERPS_FEED_CHAINS = [HYPERLIQUID_CAIP2_CHAIN_ID];
-
 type PerpsFeedScrollerProps = Omit<
   React.ComponentProps<typeof SocialFeedVirtualized>,
   'scrollMode' | 'onAuthorPress' | 'onPositionPress'
@@ -331,6 +333,7 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
   generationTrigger = 'initial',
   edgeInsets,
 }) => {
+  const isTransitionComplete = useScreenTransitionComplete();
   // Use centralized navigation hook for all Perps navigation
   const {
     navigateToOrder,
@@ -1958,7 +1961,7 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
   usePerpsSocialTabsPrefetch({
     symbol: market?.symbol,
     feedAssetIds,
-    enabled: isPerpsSocialEnabled,
+    enabled: isPerpsSocialEnabled && isTransitionComplete,
   });
 
   if (!market) {
