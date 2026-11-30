@@ -657,6 +657,9 @@ const Login: React.FC<LoginProps> = ({ saveOnboardingEvent }) => {
             }
             isError={!!error}
             isDisabled={loading}
+            // The muted fill is translucent and blends into the light-mode cream canvas, so use an opaque fill there
+            className={themeAppearance === 'dark' ? undefined : 'bg-default'}
+            testID={LoginViewSelectors.PASSWORD_FIELD}
             inputProps={{
               testID: LoginViewSelectors.PASSWORD_INPUT,
               accessibilityLabel: LoginViewSelectors.PASSWORD_INPUT,
