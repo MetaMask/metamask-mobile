@@ -828,6 +828,7 @@ enum EVENT_NAME {
   MONEY_ACCOUNT_CAMPAIGN_TRIGGERED = 'Money Account Campaign Triggered',
   MONEY_ONBOARDING_EVENT = 'Money Onboarding Event',
   MONEY_TOOLTIP_CLICKED = 'Money Tooltip Clicked',
+  MONEY_MFA_SETUP_STATUS_UPDATED = 'Money MFA Setup Status Updated',
   MONEY_VBA_TRANSACTION_UPDATED = 'Money VBA Transaction Updated',
 
   // KYC (virtual bank account onboarding)
@@ -2281,6 +2282,9 @@ const events = {
   ),
   MONEY_ONBOARDING_EVENT: generateOpt(EVENT_NAME.MONEY_ONBOARDING_EVENT),
   MONEY_TOOLTIP_CLICKED: generateOpt(EVENT_NAME.MONEY_TOOLTIP_CLICKED),
+  MONEY_MFA_SETUP_STATUS_UPDATED: generateOpt(
+    EVENT_NAME.MONEY_MFA_SETUP_STATUS_UPDATED,
+  ),
   MONEY_VBA_TRANSACTION_UPDATED: generateOpt(
     EVENT_NAME.MONEY_VBA_TRANSACTION_UPDATED,
   ),
