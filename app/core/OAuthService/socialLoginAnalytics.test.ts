@@ -4,6 +4,7 @@ import { MetaMetricsEvents } from '../Analytics/MetaMetrics.events';
 import { AuthConnection } from './OAuthInterface';
 import { OAuthError, OAuthErrorType } from './error';
 import {
+  getMfaIdentifierLoginErrorCategory,
   isPreOAuthSocialLoginFailure,
   shouldAttemptAndroidGoogleBrowserFallback,
   trackSocialLoginFailed,
@@ -20,6 +21,40 @@ jest.mock('../../util/analytics/analytics', () => ({
 describe('socialLoginAnalytics', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+  });
+
+  describe('getMfaIdentifierLoginErrorCategory', () => {
+    it('classifies provider cancel and login errors as provider_login', () => {
+      expect(
+        getMfaIdentifierLoginErrorCategory(
+          new OAuthError('cancelled', OAuthErrorType.UserCancelled),
+        ),
+      ).toBe('provider_login');
+      expect(
+        getMfaIdentifierLoginErrorCategory(
+          new OAuthError('telegram', OAuthErrorType.TelegramLoginError),
+        ),
+      ).toBe('provider_login');
+    });
+
+    it('classifies auth-server token errors as get_auth_tokens', () => {
+      expect(
+        getMfaIdentifierLoginErrorCategory(
+          new OAuthError('auth server', OAuthErrorType.AuthServerError),
+        ),
+      ).toBe('get_auth_tokens');
+    });
+
+    it('classifies other failures as provider_login', () => {
+      expect(
+        getMfaIdentifierLoginErrorCategory(new Error('login failed')),
+      ).toBe('provider_login');
+      expect(
+        getMfaIdentifierLoginErrorCategory(
+          new OAuthError('login', OAuthErrorType.LoginError),
+        ),
+      ).toBe('provider_login');
+    });
   });
 
   describe('isPreOAuthSocialLoginFailure', () => {

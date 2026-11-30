@@ -53,6 +53,28 @@ export function isPreOAuthSocialLoginFailure(error: OAuthError): boolean {
   );
 }
 
+const MFA_GET_AUTH_TOKENS_ERROR_CODES: ReadonlySet<OAuthErrorType> = new Set([
+  OAuthErrorType.AuthServerError,
+  OAuthErrorType.InvalidGetAuthTokenParams,
+]);
+
+/**
+ * Classifies failures from the MFA login step (`authenticateIdentifier`) in
+ * {@link OAuthService.handleOAuthLogin}. Provider cancel / login and the
+ * auth-token exchange happen inside that call, so they are labeled as such.
+ * Seedless authenticate is tracked separately as `seedless_auth`.
+ */
+export function getMfaIdentifierLoginErrorCategory(
+  error: unknown,
+): SocialLoginFailureErrorCategory {
+  if (error instanceof OAuthError) {
+    if (MFA_GET_AUTH_TOKENS_ERROR_CODES.has(error.code)) {
+      return 'get_auth_tokens';
+    }
+  }
+  return 'provider_login';
+}
+
 /**
  * Tracks the Social Login Failed analytics event.
  */

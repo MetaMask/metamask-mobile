@@ -143,6 +143,7 @@ import { nftDetectionControllerInit } from './controllers/nft-detection-controll
 import { smartTransactionsControllerInit } from './controllers/smart-transactions-controller-init';
 import { userStorageControllerInit } from './controllers/identity/user-storage-controller-init';
 import { authenticationControllerInit } from './controllers/identity/authentication-controller-init';
+import { mfaRecoveryControllerInit } from './controllers/mfa-recovery-controller-init';
 import { earnControllerInit } from './controllers/earn-controller-init';
 import { moneyAccountControllerInit } from './controllers/money-account-controller-init';
 import { moneyAccountBalanceServiceInit } from './controllers/money-account-balance-service-init';
@@ -344,6 +345,7 @@ export class Engine {
         WebSocketService: WebSocketServiceInit,
         AuthenticationController: authenticationControllerInit,
         UserStorageController: userStorageControllerInit,
+        MfaRecoveryController: mfaRecoveryControllerInit,
         BackendWebSocketService: backendWebSocketServiceInit,
         AccountActivityService: accountActivityServiceInit,
         OHLCVService: ohlcvServiceInit,
@@ -687,6 +689,11 @@ export class Engine {
       MoneyAccountUpgradeController: moneyAccountUpgradeController,
       MoneyAccountLifecycleController:
         messengerClientsByName.MoneyAccountLifecycleController,
+      // Omitted when init fails so Engine still starts; Onboarding falls back
+      // to classic OAuth when the controller is absent.
+      ...(messengerClientsByName.MfaRecoveryController && {
+        MfaRecoveryController: messengerClientsByName.MfaRecoveryController,
+      }),
     };
 
     const childControllers = Object.assign({}, this.context);
@@ -1665,6 +1672,7 @@ export default {
       MoneyAccountController,
       MoneyAccountUpgradeController,
       MoneyAccountLifecycleController,
+      MfaRecoveryController,
       QrSyncController,
     } = instance.context;
 
@@ -1747,6 +1755,9 @@ export default {
       MoneyAccountController: MoneyAccountController.state,
       MoneyAccountUpgradeController: MoneyAccountUpgradeController.state,
       MoneyAccountLifecycleController: MoneyAccountLifecycleController.state,
+      ...(MfaRecoveryController && {
+        MfaRecoveryController: MfaRecoveryController.state,
+      }),
       QrSyncController: QrSyncController.state,
     };
   },

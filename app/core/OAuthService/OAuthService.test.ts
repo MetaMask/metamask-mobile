@@ -1,5 +1,5 @@
 import { Platform } from 'react-native';
-import { AuthConnection } from './OAuthInterface';
+import { AuthConnection, OAuthLoginResultType } from './OAuthInterface';
 import ReduxService, { ReduxStore } from '../redux';
 import Engine from '../Engine';
 import { OAuthError, OAuthErrorType } from './error';
@@ -7,6 +7,7 @@ import { Web3AuthNetwork } from '@metamask/seedless-onboarding-controller';
 import { TraceName, TraceOperation, TraceContext } from '../../util/trace';
 import { signOut as acmSignOut } from '@metamask/react-native-acm';
 import { SET_SEEDLESS_ONBOARDING } from '../../actions/onboarding';
+import { authenticateViaMfaIdentifier } from '../MfaRecovery/mfaIdentifierLogin';
 
 const MOCK_JWT_TOKEN =
   'eyJhbGciOiJFUzI1NiIsInR5cCI6IkpXVCJ9.eyJlbWFpbCI6InN3bmFtOTA5QGdtYWlsLmNvbSIsInN1YiI6InN3bmFtOTA5QGdtYWlsLmNvbSIsImlzcyI6Im1ldGFtYXNrIiwiYXVkIjoibWV0YW1hc2siLCJpYXQiOjE3NDUyMDc1NjYsImVhdCI6MTc0NTIwNzg2NiwiZXhwIjoxNzQ1MjA3ODY2fQ.nXRRLB7fglRll7tMzFFCU0u7Pu6EddqEYf_DMyRgOENQ6tJ8OLtVknNf83_5a67kl_YKHFO-0PEjvJviPID6xg';
@@ -97,9 +98,17 @@ jest.mock('../../util/environment', () => ({
   getE2EByoaAuthSecret: () => mockGetE2EByoaAuthSecret(),
 }));
 
+jest.mock('../MfaRecovery/mfaIdentifierLogin', () => ({
+  authenticateViaMfaIdentifier: jest.fn(),
+}));
+
 import { analytics } from '../../util/analytics/analytics';
 import { AccountType } from '../../constants/onboarding';
 import OAuthLoginService from './OAuthService';
+
+const mockAuthenticateViaMfaIdentifier = jest.mocked(
+  authenticateViaMfaIdentifier,
+);
 const defaultLoginHandlerResponse = () => ({
   idToken: MOCK_JWT_TOKEN,
   authConnection: AuthConnection.Google,
@@ -1042,6 +1051,190 @@ describe('OAuth login service', () => {
         clientId: 'e2e-mock-google-client-id',
         authConnection: AuthConnection.Google,
       });
+    });
+  });
+
+  describe('handleOAuthLogin with mfaLogin (single social login start)', () => {
+    const mfaLogin = {
+      identifier: {
+        type: 'social' as const,
+        namespace: 'https://accounts.google.com',
+        value: '',
+        verifier: null,
+      },
+      expectedSeedlessUserId: 'auth-sub',
+    };
+    const parentTrace = { name: 'parent' } as unknown as TraceContext;
+    const mfaAuthResponse = {
+      id_token: MOCK_JWT_TOKEN,
+      access_token: 'mock-access-token',
+      metadata_access_token: 'mock-metadata-token',
+      refresh_token: 'mock-refresh-token',
+      revoke_token: 'mock-revoke-token',
+      indexes: [],
+      endpoints: {},
+      account_name: 'user@example.com',
+    };
+
+    beforeEach(() => {
+      OAuthLoginService.resetOauthState();
+      mockAuthenticateViaMfaIdentifier.mockReset();
+      mockAuthenticateViaMfaIdentifier.mockResolvedValue({
+        authResponse: mfaAuthResponse,
+        userId: 'auth-sub',
+        accountName: 'user@example.com',
+      });
+      mockPreloadToprfNodeDetails.mockResolvedValue(undefined);
+    });
+
+    it('uses only the MFA login for the token step, then seedless authenticate and persists clientId', async () => {
+      const loginHandler = mockCreateLoginHandler();
+
+      const result = await OAuthLoginService.handleOAuthLogin(
+        loginHandler,
+        true,
+        parentTrace,
+        mfaLogin,
+      );
+
+      expect(mockAuthenticateViaMfaIdentifier).toHaveBeenCalledTimes(1);
+      expect(mockAuthenticateViaMfaIdentifier).toHaveBeenCalledWith(mfaLogin);
+      expect(mockLoginHandlerResponse).not.toHaveBeenCalled();
+      expect(mockGetAuthTokens).not.toHaveBeenCalled();
+      expect(result).toMatchObject({ type: OAuthLoginResultType.SUCCESS });
+      expect(OAuthLoginService.localState).toMatchObject({
+        loginInProgress: false,
+        oauthLoginSuccess: true,
+        userClickedRehydration: true,
+        userId: 'auth-sub',
+        accountName: 'user@example.com',
+      });
+      expect(mockDispatch).toHaveBeenCalledWith({
+        type: SET_SEEDLESS_ONBOARDING,
+        clientId: loginHandler.options.clientId,
+        authConnection: AuthConnection.Google,
+      });
+      expect(mockTrace).toHaveBeenCalledWith(
+        expect.objectContaining({
+          name: TraceName.OnboardingOAuthSeedlessAuthenticate,
+          parentContext: parentTrace,
+        }),
+      );
+      expect(mockEndTrace).toHaveBeenCalledWith(
+        expect.objectContaining({
+          name: TraceName.OnboardingOAuthSeedlessAuthenticate,
+          data: { success: true },
+        }),
+      );
+      expect(mockPreloadToprfNodeDetails).toHaveBeenCalled();
+    });
+
+    it('keeps the legacy provider login when mfaLogin is omitted', async () => {
+      await OAuthLoginService.handleOAuthLogin(
+        mockCreateLoginHandler(),
+        false,
+        parentTrace,
+      );
+
+      expect(mockAuthenticateViaMfaIdentifier).not.toHaveBeenCalled();
+      expect(mockLoginHandlerResponse).toHaveBeenCalledTimes(1);
+      expect(mockGetAuthTokens).toHaveBeenCalledTimes(1);
+    });
+
+    it('rejects when a login is already in progress', async () => {
+      OAuthLoginService.updateLocalState({ loginInProgress: true });
+
+      await expectOAuthError(
+        OAuthLoginService.handleOAuthLogin(
+          mockCreateLoginHandler(),
+          false,
+          undefined,
+          mfaLogin,
+        ),
+        OAuthErrorType.LoginInProgress,
+      );
+      expect(mockAuthenticateViaMfaIdentifier).not.toHaveBeenCalled();
+    });
+
+    it('continues when TOPRF preload fails and still logs in', async () => {
+      mockPreloadToprfNodeDetails.mockRejectedValueOnce(
+        new Error('preload failed'),
+      );
+
+      const result = await OAuthLoginService.handleOAuthLogin(
+        mockCreateLoginHandler(),
+        false,
+        undefined,
+        mfaLogin,
+      );
+
+      expect(result).toMatchObject({ type: OAuthLoginResultType.SUCCESS });
+      expect(mockAuthenticateViaMfaIdentifier).toHaveBeenCalled();
+    });
+
+    it('rethrows provider cancel without labeling it as seedless_auth', async () => {
+      const oauthError = new OAuthError(
+        'user cancelled',
+        OAuthErrorType.UserCancelled,
+      );
+      mockAuthenticateViaMfaIdentifier.mockRejectedValue(oauthError);
+
+      await expect(
+        OAuthLoginService.handleOAuthLogin(
+          mockCreateLoginHandler(),
+          true,
+          parentTrace,
+          mfaLogin,
+        ),
+      ).rejects.toBe(oauthError);
+
+      expect(OAuthLoginService.localState).toMatchObject({
+        loginInProgress: false,
+        oauthLoginSuccess: false,
+        oauthLoginError: oauthError.message,
+      });
+      expect(mockTrace).not.toHaveBeenCalledWith(
+        expect.objectContaining({
+          name: TraceName.OnboardingOAuthSeedlessAuthenticate,
+        }),
+      );
+      expect(mockEndTrace).toHaveBeenCalledWith(
+        expect.objectContaining({
+          name: TraceName.OnboardingOAuthProviderLogin,
+          data: { success: false },
+        }),
+      );
+    });
+
+    it('wraps non-OAuth MFA login errors as LoginError', async () => {
+      mockAuthenticateViaMfaIdentifier.mockRejectedValue(
+        new Error('mfa login failed'),
+      );
+
+      await expectOAuthError(
+        OAuthLoginService.handleOAuthLogin(
+          mockCreateLoginHandler(),
+          false,
+          undefined,
+          mfaLogin,
+        ),
+        OAuthErrorType.LoginError,
+      );
+      expect(OAuthLoginService.localState.oauthLoginSuccess).toBe(false);
+    });
+
+    it('wraps non-Error throw values as LoginError', async () => {
+      mockAuthenticateViaMfaIdentifier.mockRejectedValue('boom');
+
+      await expectOAuthError(
+        OAuthLoginService.handleOAuthLogin(
+          mockCreateLoginHandler(),
+          false,
+          undefined,
+          mfaLogin,
+        ),
+        OAuthErrorType.LoginError,
+      );
     });
   });
 });
