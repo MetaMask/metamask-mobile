@@ -90,6 +90,9 @@ const flaskTags = {};
 const otherTags = {
   sampleFeature: 'SampleFeature:',
   fixtureValidation: 'FixtureValidation:',
+  // Live Transak Staging run (run-appium-headless-buy-sandbox.yml). Not in
+  // smokeTags or the smoke shard lists, so mocked smoke jobs never select it.
+  smokeHeadlessBuySandbox: 'SmokeHeadlessBuySandbox:',
 };
 
 /** @param {string} tagPrefix Tag label including trailing colon, e.g. "SmokeAccounts:" */
@@ -137,7 +140,7 @@ const {
   SmokeMMConnect,
 } = createSmokeDescribeFunctions(smokeTags);
 
-const { SampleFeature, FixtureValidation } =
+const { SampleFeature, FixtureValidation, SmokeHeadlessBuySandbox } =
   createOtherDescribeFunctions(otherTags);
 
 export {
@@ -160,4 +163,5 @@ export {
   SampleFeature,
   SmokeSnaps,
   FixtureValidation,
+  SmokeHeadlessBuySandbox,
 };
