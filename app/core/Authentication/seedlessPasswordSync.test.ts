@@ -512,9 +512,6 @@ describe('seedlessPasswordSync', () => {
         mockSeedlessController.completePasswordChange,
       ).toHaveBeenCalledTimes(1);
       expect(mockSignOutCardAfterPasswordChange).toHaveBeenCalledTimes(1);
-      expect(
-        mockSeedlessController.resolvePasswordSyncState,
-      ).toHaveBeenCalledWith({ skipCache: true });
       expect(deps.resetPassword).toHaveBeenCalledTimes(1);
       expect(deps.lockApp).not.toHaveBeenCalled();
     });
@@ -537,29 +534,6 @@ describe('seedlessPasswordSync', () => {
         mockSeedlessController.completePasswordChange,
       ).toHaveBeenCalledTimes(1);
       expect(mockSignOutCardAfterPasswordChange).toHaveBeenCalledTimes(1);
-      expect(
-        mockSeedlessController.resolvePasswordSyncState,
-      ).toHaveBeenCalledWith({ skipCache: true });
-      expect(deps.resetPassword).toHaveBeenCalledTimes(1);
-    });
-
-    it('does not lock the app or fail when the post-sync cache refresh fails', async () => {
-      mockSeedlessController.reconcilePassword.mockResolvedValueOnce(
-        PasswordSyncInstruction.SyncKey,
-      );
-      mockSeedlessController.resolvePasswordSyncState.mockRejectedValueOnce(
-        new Error('network error'),
-      );
-
-      await expect(
-        syncPasswordAndUnlockWallet(mockGlobalPassword, deps),
-      ).resolves.toBeUndefined();
-
-      expect(deps.lockApp).not.toHaveBeenCalled();
-      expect(Logger.error).toHaveBeenCalledWith(
-        expect.any(Error),
-        'Failed to refresh password sync state after successful password sync',
-      );
       expect(deps.resetPassword).toHaveBeenCalledTimes(1);
     });
 

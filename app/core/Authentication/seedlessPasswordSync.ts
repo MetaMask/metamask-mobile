@@ -292,22 +292,6 @@ export const syncPasswordAndUnlockWallet = async (
     throw err;
   }
 
-  // `reconcilePassword` updates the Seedless vault but does not invalidate
-  // the controller's cached outdated-password result. Refresh it so the
-  // post-recovery check on Main sees in-sync state instead of a stale modal.
-  // This is a best-effort cache refresh: the password sync already succeeded,
-  // so a failure here must not lock the app or fail the operation.
-  try {
-    await SeedlessOnboardingController.resolvePasswordSyncState({
-      skipCache: true,
-    });
-  } catch (refreshError) {
-    Logger.error(
-      refreshError as Error,
-      'Failed to refresh password sync state after successful password sync',
-    );
-  }
-
   // Reset biometrics since the previously stored password is no longer valid.
   await deps.resetPassword();
 };
