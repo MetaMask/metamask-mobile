@@ -19,6 +19,7 @@ import {
   configurePredictNextFeeds,
   makePredictNextGameEvent,
   messengerCall,
+  PREDICT_NEXT_FEED_IDS,
 } from '../../../../../../tests/component-view/fixtures/predictNext';
 
 const netInfoMock = NetInfoModule.default as unknown as typeof NetInfoMock;
@@ -80,13 +81,16 @@ const carouselEventIds = (view: ReturnType<typeof renderPredictNext>) =>
 const isLiveNowRead = (query: Query) =>
   query.queryKey.includes(LIVE_GAMES_FEED_ID);
 
-/** The poll period Home gives React Query for the Live now read. */
-const liveNowPollMs = (queryClient: QueryClient) =>
+/** The poll period Home gives React Query for a Feed's read, Live now's by
+ * default. */
+const pollMs = (queryClient: QueryClient, feedId: string) =>
   queryClient
     .getQueryCache()
-    .findAll({ predicate: isLiveNowRead })
+    .findAll({ predicate: (query) => query.queryKey.includes(feedId) })
     .flatMap((query) => query.observers)
     .map((observer) => observer.options.refetchInterval ?? false)[0];
+const liveNowPollMs = (queryClient: QueryClient) =>
+  pollMs(queryClient, LIVE_GAMES_FEED_ID);
 
 describe('PredictHome Live now carousel', () => {
   beforeEach(() => {
@@ -223,6 +227,84 @@ describe('PredictHome Live now carousel', () => {
       fireEvent.press(view.getByTestId(PredictFeedScreenTestIds.BACK));
       await waitFor(() =>
         expect(liveNowPollMs(queryClient)).toBe(LIVE_NOW_POLL_MS),
+      );
+    });
+
+    it('reads at once back on Home when the read is older than a period', async () => {
+      const queryClient = createComponentViewQueryClient();
+      const view = renderPredictNext(false, { queryClient });
+      await view.findByTestId(PredictHomeTestIds.event('kalshi', 'live-1'));
+
+      fireEvent.press(
+        view.getByTestId(PredictHomeTestIds.HOME_TRENDING_HEADER),
+      );
+      await view.findByTestId(PredictFeedScreenTestIds.VIEW);
+      await waitFor(() => expect(liveNowPollMs(queryClient)).toBe(false));
+      // A long stay on another screen: the read is now two periods old.
+      const [liveNowQuery] = queryClient
+        .getQueryCache()
+        .findAll({ predicate: isLiveNowRead });
+      act(() => {
+        queryClient.setQueryData(
+          liveNowQuery.queryKey,
+          liveNowQuery.state.data,
+          {
+            updatedAt: Date.now() - 2 * LIVE_NOW_POLL_MS,
+          },
+        );
+      });
+      serveLiveGames([liveGame(7)]);
+      messengerCall.mockClear();
+
+      fireEvent.press(view.getByTestId(PredictFeedScreenTestIds.BACK));
+
+      await view.findByTestId(PredictHomeTestIds.event('kalshi', 'live-7'));
+      expect(liveNowReads()).toBe(1);
+    });
+
+    it('does not read again back on Home when the read is fresh', async () => {
+      const queryClient = createComponentViewQueryClient();
+      const view = renderPredictNext(false, { queryClient });
+      await view.findByTestId(PredictHomeTestIds.event('kalshi', 'live-1'));
+
+      fireEvent.press(
+        view.getByTestId(PredictHomeTestIds.HOME_TRENDING_HEADER),
+      );
+      await view.findByTestId(PredictFeedScreenTestIds.VIEW);
+      fireEvent.press(view.getByTestId(PredictFeedScreenTestIds.BACK));
+      await waitFor(() =>
+        expect(liveNowPollMs(queryClient)).toBe(LIVE_NOW_POLL_MS),
+      );
+
+      expect(liveNowReads()).toBe(1);
+    });
+
+    it('does not poll a source another section also reads', async () => {
+      configurePredictNextFeeds();
+      configurePredictNextCatalog({
+        ...KALSHI_STATIC_VENUE_CATALOG,
+        home: {
+          sections: [
+            {
+              kind: 'trending',
+              sources: ['nfl-games', 'college-football-games'],
+            },
+            {
+              kind: 'games-row',
+              id: 'sports',
+              title: 'Sports',
+              feed: 'nfl-games',
+            },
+          ],
+        },
+      });
+      const queryClient = createComponentViewQueryClient();
+      const view = renderPredictNext(false, { queryClient });
+      await view.findByTestId(PredictHomeTestIds.event('kalshi', 'ncaa-1'));
+
+      expect(pollMs(queryClient, PREDICT_NEXT_FEED_IDS.nflGames)).toBe(false);
+      expect(pollMs(queryClient, PREDICT_NEXT_FEED_IDS.ncaaGames)).toBe(
+        LIVE_NOW_POLL_MS,
       );
     });
 

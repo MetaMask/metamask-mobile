@@ -35,6 +35,7 @@ import {
   type PredictVenueCapabilities,
 } from '../../capabilities';
 import { useNextVenueId } from '../../implementation';
+import { getHomeSectionFeedKeys } from '../../contracts/v1/venueCatalog';
 import {
   usePredictNextDepositAvailable,
   usePredictWithdrawAvailable,
@@ -532,13 +533,24 @@ export const PredictHome = () => {
     [sections, capabilities, isConstrained],
   );
   // Trending reads its sources again while Home is focused, so finished
-  // Games leave Live now and new ones join.
+  // Games leave Live now and new ones join. A source another section also
+  // reads is not polled: the reads share one query, and that section would
+  // re-rank under the user.
   const isFocused = useIsFocused();
   const pollIntervalMs = useLiveNowPollInterval(isFocused);
   const poll = useMemo<HomeFeedPoll | undefined>(() => {
     const trending = sections.find((section) => section.kind === 'trending');
-    return trending?.kind === 'trending' && pollIntervalMs !== undefined
-      ? { feedKeys: trending.sources, intervalMs: pollIntervalMs }
+    if (trending?.kind !== 'trending' || pollIntervalMs === undefined) {
+      return undefined;
+    }
+    const readElsewhere = new Set(
+      sections
+        .filter((section) => section !== trending)
+        .flatMap(getHomeSectionFeedKeys),
+    );
+    const feedKeys = trending.sources.filter((key) => !readElsewhere.has(key));
+    return feedKeys.length > 0
+      ? { feedKeys, intervalMs: pollIntervalMs }
       : undefined;
   }, [sections, pollIntervalMs]);
 

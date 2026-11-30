@@ -1,4 +1,4 @@
-import React, { useMemo, useState, type ReactElement } from 'react';
+import React, { useEffect, useMemo, useState, type ReactElement } from 'react';
 import { useFeed } from '../../../hooks/useFeed';
 import { MAX_HOME_FEED_READS } from '../../../contracts/v1/venueCatalog';
 import type {
@@ -43,7 +43,8 @@ interface HomeFeedReadsProps {
   plan: readonly HomeFeedReadPlan[];
   /** Holds every read, shown as loading, until the plan's sizes are final. */
   isHeld?: boolean;
-  /** Reads these Feeds again every `intervalMs`; without it nothing polls. */
+  /** Reads these Feeds again every `intervalMs`, and at once when a poll
+   * starts on a read older than that; without it nothing polls. */
   poll?: HomeFeedPoll;
   /** Receives one read per plan entry, in slot order (see
    * {@link assignHomeReadSlots}); consumers find a read by its Feed key. */
@@ -89,7 +90,19 @@ const HomeFeedReadStep = ({
     enabled: !isHeld,
     refetchInterval,
   });
-  const { data, isError, refetch } = query;
+  const { data, isError, refetch, dataUpdatedAt, isFetching } = query;
+  // React Query only restarts the timer when a poll starts again (Home
+  // regains focus), so a read older than one period reads at once.
+  useEffect(() => {
+    if (
+      refetchInterval !== false &&
+      dataUpdatedAt > 0 &&
+      !isFetching &&
+      Date.now() - dataUpdatedAt >= refetchInterval
+    ) {
+      refetch({ cancelRefetch: false }).catch(() => undefined);
+    }
+  }, [refetchInterval, dataUpdatedAt, isFetching, refetch]);
   // A held read sends nothing; it shows as loading only while it has a Feed
   // to read, so a step past the plan or a key the Venue lacks never holds.
   const isLoading =
