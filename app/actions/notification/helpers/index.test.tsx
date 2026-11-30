@@ -88,7 +88,7 @@ describe('helpers - enableNotificationServices()', () => {
     const enable = jest.mocked(
       Engine.context.NotificationServicesController.enableMetamaskNotifications,
     );
-    enable.mockImplementationOnce(() => blocked);
+    enable.mockReturnValueOnce(blocked);
 
     const first = enableNotifications({ registerPushNotifications: false });
     const second = enableNotifications({ hasMarketingConsent: true });

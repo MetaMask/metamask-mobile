@@ -41,7 +41,7 @@ const markBrazePushRegistrationDesiredSafely = async (): Promise<void> => {
 // Serialize callers before the first await (including Braze persistence). Controller
 // loading state alone cannot protect two calls that arrive in the same JS turn.
 let notificationEnableQueue: Promise<void> = Promise.resolve();
-export const enableNotifications = (
+export const enableNotifications = async (
   options?: NotificationServicesControllerEnableNotificationsOptions,
   requireReady = false,
 ): Promise<void> => {
