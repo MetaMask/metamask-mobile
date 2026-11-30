@@ -4943,7 +4943,7 @@
       "slippage": "Slippage",
       "price_details": "Price details",
       "prediction_order": "Prediction order",
-      "prediction_order_description": "~{{count}} shares at {{price}} each. Final amount may vary based on order book availability (up to {{slippage}}%).",
+      "prediction_order_description": "~{{count}} contracts at {{price}} each. Final amount may vary based on order book availability (up to {{slippage}}%).",
       "metamask_fee_description": "Service fee for processing this prediction",
       "exchange_fee": "Exchange fee",
       "exchange_fee_description": "Fee paid to the exchange or market",

@@ -38,7 +38,7 @@ jest.mock('../../../../../../locales/i18n', () => ({
       return 'Prediction order';
     }
     if (key === 'predict.fee_summary.prediction_order_description') {
-      return `~${params?.count ?? '0.00'} shares at ${params?.price ?? '$0.00'} each. Final amount may vary based on order book availability (up to ${params?.slippage ?? '0'}%).`;
+      return `~${params?.count ?? '0.00'} contracts at ${params?.price ?? '$0.00'} each. Final amount may vary based on order book availability (up to ${params?.slippage ?? '0'}%).`;
     }
     if (key === 'predict.fee_summary.metamask_fee') {
       return 'MetaMask fee';
@@ -164,7 +164,7 @@ describe('PredictFeeBreakdownSheet', () => {
 
       expect(
         getByText(
-          '~22.22 shares at $0.45 each. Final amount may vary based on order book availability (up to 3%).',
+          '~22.22 contracts at $0.45 each. Final amount may vary based on order book availability (up to 3%).',
         ),
       ).toBeOnTheScreen();
     });
