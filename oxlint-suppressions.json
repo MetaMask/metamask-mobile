@@ -1404,11 +1404,6 @@
       "count": 9
     }
   },
-  "app/components/UI/Bridge/components/AvatarGroup.tsx": {
-    "typescript/prefer-nullish-coalescing": {
-      "count": 1
-    }
-  },
   "app/components/UI/Bridge/components/BatchSellDestinationTokenSelectorModal/BatchSellDestinationTokenSelectorModal.test.tsx": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 1
@@ -19632,11 +19627,6 @@
       "count": 1
     }
   },
-  "app/components/Views/confirmations/hooks/pay/debug/useIsMmPayDebugVisible.ts": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 1
-    }
-  },
   "app/components/Views/confirmations/hooks/pay/debug/useMmPayQuoteDebug.ts": {
     "typescript/no-base-to-string": {
       "count": 1
@@ -20254,6 +20244,11 @@
     }
   },
   "app/components/Views/confirmations/selectors/assets.ts": {
+    "typescript/no-unnecessary-type-assertion": {
+      "count": 1
+    }
+  },
+  "app/components/Views/confirmations/utils/confirm.ts": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 1
     }
@@ -21877,6 +21872,11 @@
       "count": 1
     }
   },
+  "app/core/Engine/controllers/transaction-controller/event-handlers/notification.ts": {
+    "typescript/no-unnecessary-type-assertion": {
+      "count": 1
+    }
+  },
   "app/core/Engine/controllers/transaction-controller/metrics_properties/base.ts": {
     "typescript/await-thenable": {
       "count": 1
@@ -22047,7 +22047,7 @@
       "count": 1
     },
     "typescript/no-unnecessary-type-assertion": {
-      "count": 4
+      "count": 5
     },
     "typescript/promise-function-async": {
       "count": 4
@@ -25796,7 +25796,7 @@
   },
   "tests/flows/wallet-home-readiness.ts": {
     "typescript/promise-function-async": {
-      "count": 2
+      "count": 1
     },
     "typescript/restrict-template-expressions": {
       "count": 1
