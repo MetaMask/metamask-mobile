@@ -1,9 +1,14 @@
 import {
+  barIndexToX,
+  containingBarIndex,
   getPlotWidth,
+  getTimeScaleGeometry,
   getVisibleTimeRangeSec,
+  isXWithinPlot,
+  nearestBarIndex,
   priceToY,
 } from '../chartCoordinates';
-import type { TVActiveChart } from '../types';
+import type { OHLCVBar, TVActiveChart } from '../types';
 
 interface ScaleOptions {
   from?: number;
@@ -169,5 +174,109 @@ describe('getPlotWidth', () => {
 
     expect(getPlotWidth(noWidth)).toBe(0);
     expect(getPlotWidth(throws)).toBe(0);
+  });
+});
+
+describe('getTimeScaleGeometry', () => {
+  it('reads barSpacing and rightOffset', () => {
+    const chart = {
+      getTimeScale: () => ({ barSpacing: () => 8, rightOffset: () => 2 }),
+    } as unknown as TVActiveChart;
+
+    expect(getTimeScaleGeometry(chart)).toEqual({
+      barSpacing: 8,
+      rightOffset: 2,
+    });
+  });
+
+  it('defaults rightOffset to 0 when missing or non-finite', () => {
+    const missing = {
+      getTimeScale: () => ({ barSpacing: () => 8 }),
+    } as unknown as TVActiveChart;
+    const nan = {
+      getTimeScale: () => ({ barSpacing: () => 8, rightOffset: () => NaN }),
+    } as unknown as TVActiveChart;
+
+    expect(getTimeScaleGeometry(missing)?.rightOffset).toBe(0);
+    expect(getTimeScaleGeometry(nan)?.rightOffset).toBe(0);
+  });
+
+  it('returns null without a usable barSpacing', () => {
+    const none = { getTimeScale: () => ({}) } as unknown as TVActiveChart;
+    const zero = {
+      getTimeScale: () => ({ barSpacing: () => 0 }),
+    } as unknown as TVActiveChart;
+    const throws = {
+      getTimeScale: () => {
+        throw new Error('boom');
+      },
+    } as unknown as TVActiveChart;
+
+    expect(getTimeScaleGeometry(none)).toBeNull();
+    expect(getTimeScaleGeometry(zero)).toBeNull();
+    expect(getTimeScaleGeometry(throws)).toBeNull();
+  });
+});
+
+describe('barIndexToX', () => {
+  it('places the last bar half a bar left of the right border plus rightOffset', () => {
+    expect(barIndexToX({ barSpacing: 10, rightOffset: 2 }, 9, 9, 300)).toBe(
+      275,
+    );
+  });
+
+  it('returns negative X for bars scrolled off the left edge', () => {
+    expect(barIndexToX({ barSpacing: 10, rightOffset: 0 }, 0, 99, 300)).toBe(
+      -695,
+    );
+  });
+});
+
+describe('isXWithinPlot', () => {
+  it('includes the margin on both sides, inclusive', () => {
+    expect(isXWithinPlot(-14, 300, 14)).toBe(true);
+    expect(isXWithinPlot(-15, 300, 14)).toBe(false);
+    expect(isXWithinPlot(314, 300, 14)).toBe(true);
+    expect(isXWithinPlot(315, 300, 14)).toBe(false);
+    expect(isXWithinPlot(NaN, 300, 14)).toBe(false);
+  });
+});
+
+describe('nearestBarIndex', () => {
+  const data = [1_000, 2_000, 3_000].map(
+    (time): OHLCVBar => ({ time, open: 1, high: 1, low: 1, close: 1 }),
+  );
+
+  it('snaps to the nearest bar, ties favoring the earlier one', () => {
+    expect(nearestBarIndex(data, 2_400)).toBe(1);
+    expect(nearestBarIndex(data, 2_500)).toBe(1);
+    expect(nearestBarIndex(data, 2_600)).toBe(2);
+    expect(nearestBarIndex(data, -5)).toBe(0);
+    expect(nearestBarIndex(data, 9_999)).toBe(2);
+  });
+
+  it('returns -1 for empty data or a non-finite time', () => {
+    expect(nearestBarIndex([], 1_000)).toBe(-1);
+    expect(nearestBarIndex(data, NaN)).toBe(-1);
+  });
+});
+
+describe('containingBarIndex', () => {
+  const data = [1_000, 2_000, 3_000].map(
+    (time): OHLCVBar => ({ time, open: 1, high: 1, low: 1, close: 1 }),
+  );
+
+  it('maps a time to the bar whose period contains it (bar time = open)', () => {
+    expect(containingBarIndex(data, 1_000)).toBe(0);
+    expect(containingBarIndex(data, 1_999)).toBe(0);
+    expect(containingBarIndex(data, 2_000)).toBe(1);
+    expect(containingBarIndex(data, 2_900)).toBe(1);
+    expect(containingBarIndex(data, 9_999)).toBe(2);
+  });
+
+  it('returns -1 before the first bar, for empty data, or a non-finite time', () => {
+    expect(containingBarIndex(data, 999)).toBe(-1);
+    expect(containingBarIndex([], 1_000)).toBe(-1);
+    expect(containingBarIndex(data, NaN)).toBe(-1);
   });
 });

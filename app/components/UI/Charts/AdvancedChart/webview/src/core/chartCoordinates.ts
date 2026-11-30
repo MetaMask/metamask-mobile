@@ -6,15 +6,20 @@
 // isInverted but no priceToCoordinate (that only appears in newer releases,
 // documented under /latest/). So Y is derived from the visible price range +
 // pane height. Likewise ITimeScaleApi only exposes coordinateToTime (pixel →
-// time), not the reverse, so callers derive X from bar geometry
-// (barSpacing/rightOffset/width).
+// time), not the reverse, so X is derived from bar geometry
+// (barSpacing/rightOffset/width — see `barIndexToX`).
+//
+// Visibility is decided in pixels (`isXWithinPlot`), NOT from the visible
+// bars range: that range is bar-quantized (a half-scrolled-off candle still
+// counts as visible, and it toggles at bar boundaries while panning) and in
+// v30.1.0 getVisibleBarsRange can report a wrongly time-shifted window.
 //
 // Keep ALL such math in this file: if the hosted charting_library is upgraded
 // to a version with priceToCoordinate, swap the implementation of `priceToY`
 // here and every overlay picks it up.
 
 import { normalizeChartUnixSec } from './timeUtils';
-import type { TVActiveChart } from './types';
+import type { OHLCVBar, TVActiveChart } from './types';
 
 /** TradingView `PriceScaleMode.Log`. */
 const PRICE_SCALE_MODE_LOG = 1;
@@ -75,6 +80,117 @@ export function getPlotWidth(chart: TVActiveChart): number {
     // ignore — callers treat 0 as unavailable
   }
   return 0;
+}
+
+/**
+ * Continuous time-scale geometry: `barSpacing` (px per bar) and `rightOffset`
+ * (bars of empty space right of the last bar). Unlike the bar-quantized visible
+ * range, both update smoothly every frame during pan/zoom.
+ */
+export interface TimeScaleGeometry {
+  barSpacing: number;
+  rightOffset: number;
+}
+
+/**
+ * Reads the time scale's continuous geometry once per frame. Returns null when
+ * the runtime time scale doesn't expose a usable `barSpacing()`; a missing or
+ * non-finite `rightOffset()` is treated as 0.
+ */
+export function getTimeScaleGeometry(
+  chart: TVActiveChart,
+): TimeScaleGeometry | null {
+  try {
+    const ts = chart.getTimeScale();
+    if (!ts || typeof ts.barSpacing !== 'function') return null;
+    const barSpacing = ts.barSpacing();
+    if (!Number.isFinite(barSpacing) || barSpacing <= 0) return null;
+    let rightOffset = 0;
+    if (typeof ts.rightOffset === 'function') {
+      try {
+        const ro = ts.rightOffset();
+        if (Number.isFinite(ro)) rightOffset = ro;
+      } catch {
+        // keep 0
+      }
+    }
+    return { barSpacing, rightOffset };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Center X (px, relative to the plot's left edge) of bar `barIdx` in a series
+ * whose last bar is `lastIndex`. May be negative (scrolled off the left edge)
+ * or greater than `plotWidth` (off the right edge) — callers decide visibility
+ * with {@link isXWithinPlot}.
+ */
+export function barIndexToX(
+  geometry: TimeScaleGeometry,
+  barIdx: number,
+  lastIndex: number,
+  plotWidth: number,
+): number {
+  // Distance (in bars) from the right border to this bar's center, then px.
+  const barsFromRightBorder = geometry.rightOffset + (lastIndex - barIdx) + 0.5;
+  return plotWidth - barsFromRightBorder * geometry.barSpacing;
+}
+
+/**
+ * Pixel-X visibility: true when something centered at `x` with half-extent
+ * `marginPx` still overlaps the plot `[0, plotWidth]`, i.e.
+ * `-marginPx <= x <= plotWidth + marginPx`.
+ */
+export function isXWithinPlot(
+  x: number,
+  plotWidth: number,
+  marginPx: number,
+): boolean {
+  return Number.isFinite(x) && x >= -marginPx && x <= plotWidth + marginPx;
+}
+
+/**
+ * Index of the bar nearest `tMs` (ms) via binary search; ties favor the
+ * earlier bar (the candle the timestamp falls within). -1 when no data or
+ * `tMs` is non-finite.
+ */
+export function nearestBarIndex(
+  data: readonly OHLCVBar[],
+  tMs: number,
+): number {
+  if (!data.length || !Number.isFinite(tMs)) return -1;
+  let lo = 0;
+  let hi = data.length - 1;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (data[mid].time < tMs) lo = mid + 1;
+    else hi = mid;
+  }
+  if (lo > 0 && tMs - data[lo - 1].time <= data[lo].time - tMs) return lo - 1;
+  return lo;
+}
+
+/**
+ * Index of the bar whose period CONTAINS `tMs` (ms): the last bar with
+ * `time <= tMs` (OHLCV `time` is the bar OPEN). Unlike {@link nearestBarIndex}
+ * a trade at 12:04 on a 5m chart lands on the 12:00 bar, not 12:05. -1 when
+ * no data, `tMs` is non-finite, or `tMs` is before the first bar (not loaded).
+ * Times past the last bar map to the last (live) bar.
+ */
+export function containingBarIndex(
+  data: readonly OHLCVBar[],
+  tMs: number,
+): number {
+  if (!data.length || !Number.isFinite(tMs) || tMs < data[0].time) return -1;
+  let lo = 0;
+  let hi = data.length - 1;
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1;
+    if (data[mid].time <= tMs) lo = mid;
+    else hi = mid - 1;
+  }
+  return lo;
 }
 
 /** Y for `price` on a linear scale spanning [lo, hi] over `h` pixels. */

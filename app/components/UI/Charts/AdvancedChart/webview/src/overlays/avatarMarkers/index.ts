@@ -8,8 +8,19 @@
 // #tv_chart_container. X comes from the time scale's continuous barSpacing()/
 // rightOffset() geometry (smooth on zoom) and Y from the visible price range
 // (core/chartCoordinates.ts). Positions are re-synced on pan/zoom/data and every
-// animation frame while the user is actively dragging the chart (TV exposes no
-// per-frame pan hook).
+// animation frame while the chart is moving: mouse_down/up bracket drags, and
+// the time scale's rightOffsetChanged (pan) / barSpacingChanged (zoom) plus
+// onVisibleRangeChanged keep the rAF loop alive through inertial and
+// programmatic moves (see attachAvatarMarkerSync).
+//
+// Visibility is decided per marker in PIXELS from that same continuous X: a
+// marker is drawn iff `-AVATAR_SIZE/2 <= x <= plotWidth + AVATAR_SIZE/2`
+// (computeMarkerLayouts). The bar-quantized visible range is not used — it
+// kept scrolled-off candles "visible" (pinning their avatar at the edge) and
+// toggled at bar boundaries (flicker). The overlay has `overflow:hidden`, so a
+// face whose candle is crossing the edge is clipped, never pulled inward.
+// Frames where the chart is ready but layout inputs are unusable hide the
+// faces instead of leaving stale positions on screen (hideAllFaces).
 //
 // Grouping (see grouping.ts): markers are first bucketed per candle — one
 // candle is the smallest group and never splits, however far the user zooms.
@@ -41,9 +52,14 @@ import type {
   TVChartingLibraryWidget,
 } from '../../core/types';
 import {
+  barIndexToX,
   getPlotWidth,
+  getTimeScaleGeometry,
   getVisibleTimeRangeSec,
+  isXWithinPlot,
+  containingBarIndex,
   priceToY,
+  type TimeScaleGeometry,
 } from '../../core/chartCoordinates';
 import { setReservedTopPx } from '../../widget/paneMargins';
 import {
@@ -58,6 +74,7 @@ import {
 import {
   AVATAR_SIZE,
   bucketByCandle,
+  fanStepPx,
   mergeOverlappingGroups,
   planGroupRender,
   type MarkerLayout,
@@ -143,6 +160,10 @@ function ensureOverlayElement(): HTMLDivElement | null {
   if (!container) return null;
   const div = document.createElement('div');
   div.id = OVERLAY_ID;
+  // overflow:hidden clips faces whose candle is crossing a plot edge (they are
+  // never pulled inward). Width starts at 100% and is narrowed to the plot
+  // width every positioning pass (clipOverlayToPlot) so the right price axis
+  // is excluded from the clip region.
   div.style.cssText =
     'position:absolute;top:0;left:0;width:100%;height:100%;' +
     'z-index:4;pointer-events:none;overflow:hidden;';
@@ -339,83 +360,37 @@ export function clearAvatarMarkers(): void {
   prevGroupKeys = new Set();
 }
 
-/** Index of the bar nearest `tMs` (ms) via binary search, or -1 when no data. */
-function nearestBarIndex(data: readonly OHLCVBar[], tMs: number): number {
-  if (!data.length || !Number.isFinite(tMs)) return -1;
-  let lo = 0;
-  let hi = data.length - 1;
-  while (lo < hi) {
-    const mid = (lo + hi) >> 1;
-    if (data[mid].time < tMs) lo = mid + 1;
-    else hi = mid;
-  }
-  let best = lo;
-  if (lo > 0 && tMs - data[lo - 1].time <= data[lo].time - tMs) best = lo - 1;
-  return best;
+interface PlacementContext {
+  geometry: TimeScaleGeometry;
+  plotWidth: number;
+  data: readonly OHLCVBar[];
 }
 
 /**
- * Continuous X (pixels) for a bar center using the time scale's `barSpacing()`
- * (pixels-per-bar) + `rightOffset()` (bars of right margin). Unlike the
- * bar-quantized visible range, these update smoothly every frame during a
- * zoom, so the avatar tracks its candle without stepping. Returns null when the
- * runtime time scale doesn't expose `barSpacing()`.
+ * Resolves the on-screen X + anchor price for every visible marker.
+ *
+ * Visibility is decided in pixels from the continuous bar geometry: a marker
+ * is kept iff some part of its face can overlap the plot, i.e.
+ * `-AVATAR_SIZE/2 <= x <= plotWidth + AVATAR_SIZE/2`. The bar-quantized
+ * visible range is deliberately NOT used — it still counts a candle that has
+ * mostly/fully scrolled off as visible (which pinned its avatar at the edge),
+ * toggles at bar boundaries while panning (flicker), and is time-shifted by a
+ * 30.1.0 getVisibleBarsRange bug. Partially visible faces are clipped by the
+ * overlay's `overflow:hidden`.
  */
-function barCenterX(
-  chart: TVActiveChart,
-  markerIdx: number,
-  dataLen: number,
-  plotWidth: number,
-): number | null {
-  let ts: ReturnType<TVActiveChart['getTimeScale']>;
-  try {
-    ts = chart.getTimeScale();
-  } catch {
-    return null;
-  }
-  if (!ts || typeof ts.barSpacing !== 'function') return null;
-  let spacing: number;
-  try {
-    spacing = ts.barSpacing();
-  } catch {
-    return null;
-  }
-  if (!Number.isFinite(spacing) || spacing <= 0) return null;
-  let rightOffset = 0;
-  if (typeof ts.rightOffset === 'function') {
-    try {
-      const ro = ts.rightOffset();
-      if (Number.isFinite(ro)) rightOffset = ro;
-    } catch {
-      // keep 0
-    }
-  }
-  const lastIndex = dataLen - 1;
-  // Distance (in bars) from the right border to this bar's center, then px.
-  const barsFromRightBorder = rightOffset + (lastIndex - markerIdx) + 0.5;
-  return plotWidth - barsFromRightBorder * spacing;
-}
-
-interface PlacementContext {
-  chart: TVActiveChart;
-  plotWidth: number;
-  data: readonly OHLCVBar[];
-  firstIdx: number;
-  lastIdx: number;
-}
-
-/** Resolves the on-screen X + anchor price for every visible marker. */
 function computeMarkerLayouts(
   markers: readonly AvatarMarker[],
   ctx: PlacementContext,
 ): MarkerLayout[] {
   const layouts: MarkerLayout[] = [];
+  const lastIndex = ctx.data.length - 1;
   for (const marker of markers) {
     if (!Number.isFinite(marker.time)) continue;
-    const barIdx = nearestBarIndex(ctx.data, marker.time);
-    if (barIdx < 0 || barIdx < ctx.firstIdx || barIdx > ctx.lastIdx) continue;
-    const x = barCenterX(ctx.chart, barIdx, ctx.data.length, ctx.plotWidth);
-    if (x == null) continue;
+    // The bar whose period contains the trade (bar time = open).
+    const barIdx = containingBarIndex(ctx.data, marker.time);
+    if (barIdx < 0) continue;
+    const x = barIndexToX(ctx.geometry, barIdx, lastIndex, ctx.plotWidth);
+    if (!isXWithinPlot(x, ctx.plotWidth, AVATAR_SIZE / 2)) continue;
     const bar = ctx.data[barIdx];
     // TODO(ASSETS-4102): MUST FIX before launch — a marker on the live/forming
     // last candle jiggles and flashes, because that bar's `high` updates on
@@ -537,6 +512,29 @@ function updateGroupCountBadges(
   }
 }
 
+/**
+ * Hides every face element without destroying it. Used for frames where the
+ * chart is ready but layout inputs are unusable (no plot width, no bar
+ * geometry, no data): leaving the previous frame's elements on screen would
+ * show stale positions. Elements (and their cached <img>) are kept so the next
+ * valid frame just re-shows them — no rebuild, no image re-decode flash.
+ */
+function hideAllFaces(): void {
+  for (const el of getAvatarElements().values()) el.style.display = 'none';
+}
+
+/**
+ * Sizes the overlay to the plot area (time-scale width) so its
+ * `overflow:hidden` clips faces at the plot edges — including the right edge,
+ * where the price axis sits — instead of drawing them over the axis.
+ */
+function clipOverlayToPlot(plotWidth: number): void {
+  const overlay = document.getElementById(OVERLAY_ID);
+  if (!overlay) return;
+  const width = `${plotWidth}px`;
+  if (overlay.style.width !== width) overlay.style.width = width;
+}
+
 export function positionAvatarMarkers(): void {
   const markers = getAvatarMarkers();
   if (!markers?.length) return;
@@ -554,28 +552,31 @@ export function positionAvatarMarkers(): void {
   if (!chart) return;
   // Keep headroom reserved for the faces (no-op unless pane height changed).
   setReservedTopPx(RESERVED_TOP_PX, chart);
-  const range = getVisibleTimeRangeSec(chart);
-  if (!range || range.hi <= range.lo) return;
   const plotWidth = getPlotWidth(chart);
-  if (plotWidth <= 0) return;
-
+  const geometry = getTimeScaleGeometry(chart);
   const data = getOhlcvData();
-  if (!data.length) return;
-  // Resolve the visible bar window to indices (range is in seconds; bar.time ms).
-  const firstIdx = nearestBarIndex(data, range.lo * 1000);
-  const lastIdx = nearestBarIndex(data, range.hi * 1000);
-  if (firstIdx < 0 || lastIdx <= firstIdx) return;
+  // The visible range is only a readiness signal here (TV has laid out bars);
+  // visibility itself is decided in pixels (computeMarkerLayouts).
+  const range = getVisibleTimeRangeSec(chart);
+  if (!range || !(plotWidth > 0) || !geometry || !data.length) {
+    hideAllFaces();
+    return;
+  }
+  clipOverlayToPlot(plotWidth);
 
-  const ctx: PlacementContext = { chart, plotWidth, data, firstIdx, lastIdx };
+  const ctx: PlacementContext = { geometry, plotWidth, data };
   const layouts = computeMarkerLayouts(markers, ctx);
-  // One group per candle, then merge groups whose fixed-width footprints would
-  // overlap (hysteresis against last frame's groups keeps zoom flicker-free).
-  const groups = mergeOverlappingGroups(
-    bucketByCandle(layouts),
-    undefined,
-    prevGroupKeys,
-  );
-  const plan = planGroupRender(groups, plotWidth);
+  // One group per candle, then merge groups whose drawn footprints (at the
+  // same edge-clamped X planGroupRender uses) would overlap; hysteresis against
+  // last frame's groups keeps pan/zoom flicker-free.
+  // Fan step follows bar spacing so zoomed-in candles get their own groups.
+  const fanPx = fanStepPx(geometry.barSpacing);
+  const groups = mergeOverlappingGroups(bucketByCandle(layouts), {
+    plotWidth,
+    prevMergedKeys: prevGroupKeys,
+    fanPx,
+  });
+  const plan = planGroupRender(groups, plotWidth, fanPx);
   prevGroupKeys = plan.groupKeys;
 
   // Tapping any face reports its whole group (all n members, not just faces).
@@ -672,9 +673,12 @@ function stopInteractionSync(): void {
 
 /**
  * Subscribes pan/zoom drivers so markers track the chart per-frame and stay
- * visible+locked. mouse_down/up bracket pointer drags; visible-range +
- * bar-spacing changes (which also fire during pinch-zoom and inertial/
- * programmatic moves) keep the rAF loop alive for a short settle window.
+ * visible+locked. `mouse_down`/`mouse_up` bracket pointer drags (the loop runs
+ * while held). `ITimeScaleApi.rightOffsetChanged` fires whenever the chart is
+ * scrolled left/right (including inertial/programmatic pans),
+ * `ITimeScaleApi.barSpacingChanged` fires on zoom, and `onVisibleRangeChanged`
+ * is a coarse (bar-quantized) catch-all; each of those three keeps the rAF loop
+ * alive for a short settle window.
  */
 export function attachAvatarMarkerSync(
   widget: TVChartingLibraryWidget,
@@ -695,6 +699,14 @@ export function attachAvatarMarkerSync(
     chart.getTimeScale().barSpacingChanged().subscribe(null, bumpActive);
   } catch {
     // barSpacingChanged may be unavailable; visibleRange covers most cases.
+  }
+  try {
+    const timeScale = chart.getTimeScale();
+    if (typeof timeScale.rightOffsetChanged === 'function') {
+      timeScale.rightOffsetChanged().subscribe(null, bumpActive);
+    }
+  } catch (error) {
+    reportErrorToRN(error);
   }
 }
 

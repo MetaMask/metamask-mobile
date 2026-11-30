@@ -21,8 +21,15 @@ import type { TVActiveChart } from '../core/types';
 
 /** Base top margin (%) shared by candle + line charts (see scaleLayout.ts). */
 export const BASE_PANE_TOP_MARGIN = 12;
+/**
+ * Hard limit (%) TradingView accepts for a price-scale top margin. v30.1.0
+ * `PriceScale.setMargins` throws `RangeError('invalid margin')` when
+ * `top > 30`, so a larger `paneProperties.topMargin` is never applied (the
+ * pane keeps its previous margin and the content above candles clips).
+ */
+export const TV_MAX_PANE_TOP_MARGIN = 30;
 /** Upper bound (%) so a very short pane never squashes candles. */
-export const MAX_PANE_TOP_MARGIN = 35;
+export const MAX_PANE_TOP_MARGIN = TV_MAX_PANE_TOP_MARGIN;
 
 let reservedTopPx = 0;
 let lastPaneHeight = 0;

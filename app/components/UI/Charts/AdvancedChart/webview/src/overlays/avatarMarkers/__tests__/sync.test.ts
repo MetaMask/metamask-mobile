@@ -20,13 +20,19 @@ interface Harness {
   fire: {
     visibleRange: () => void;
     barSpacing: () => void;
+    rightOffset: () => void;
   };
+  /** Whether the time scale exposed rightOffsetChanged and it was subscribed. */
+  isRightOffsetSubscribed: () => boolean;
 }
 
-function makeHarness(): Harness {
+function makeHarness({
+  withRightOffsetChanged = true,
+}: { withRightOffsetChanged?: boolean } = {}): Harness {
   const widgetHandlers: Partial<Record<TVWidgetEvent, Callback>> = {};
   let visibleRangeCb: Callback = () => undefined;
   let barSpacingCb: Callback = () => undefined;
+  let rightOffsetCb: Callback | null = null;
 
   const subscription = (assign: (cb: Callback) => void) => ({
     subscribe: (_scope: unknown, cb: Callback) => assign(cb),
@@ -39,6 +45,14 @@ function makeHarness(): Harness {
       subscription((cb) => {
         barSpacingCb = cb;
       }),
+    ...(withRightOffsetChanged
+      ? {
+          rightOffsetChanged: () =>
+            subscription((cb) => {
+              rightOffsetCb = cb;
+            }),
+        }
+      : {}),
   };
 
   const chart = {
@@ -63,7 +77,9 @@ function makeHarness(): Harness {
     fire: {
       visibleRange: () => visibleRangeCb(),
       barSpacing: () => barSpacingCb(),
+      rightOffset: () => rightOffsetCb?.(),
     },
+    isRightOffsetSubscribed: () => rightOffsetCb !== null,
   };
 }
 
@@ -95,6 +111,7 @@ describe('attachAvatarMarkerSync', () => {
 
   it.each([
     ['barSpacingChanged (zoom)', 'barSpacing'],
+    ['rightOffsetChanged (pan)', 'rightOffset'],
     ['onVisibleRangeChanged', 'visibleRange'],
   ] as const)('starts the reposition loop on %s', (_label, signal) => {
     const h = makeHarness();
@@ -113,6 +130,24 @@ describe('attachAvatarMarkerSync', () => {
     h.fire.visibleRange();
     h.fire.barSpacing();
 
+    expect(rafSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('subscribes rightOffsetChanged when the time scale exposes it', () => {
+    const h = makeHarness();
+
+    attachAvatarMarkerSync(h.widget, h.chart);
+
+    expect(h.isRightOffsetSubscribed()).toBe(true);
+  });
+
+  it('skips rightOffsetChanged without throwing when the time scale lacks it', () => {
+    const h = makeHarness({ withRightOffsetChanged: false });
+
+    expect(() => attachAvatarMarkerSync(h.widget, h.chart)).not.toThrow();
+    h.fire.barSpacing();
+
+    expect(h.isRightOffsetSubscribed()).toBe(false);
     expect(rafSpy).toHaveBeenCalledTimes(1);
   });
 

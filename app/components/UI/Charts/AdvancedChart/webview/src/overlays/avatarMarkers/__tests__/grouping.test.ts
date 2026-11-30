@@ -5,9 +5,11 @@ import {
   GROUP_GAP_PX,
   HYSTERESIS_PX,
   MAX_FACES,
+  MIN_FAN_PX,
   bucketByCandle,
   clampGroupX,
   countBadgeLabel,
+  fanStepPx,
   groupKeyOf,
   groupWidthPx,
   mergeOverlappingGroups,
@@ -70,6 +72,27 @@ describe('avatar marker grouping', () => {
     });
   });
 
+  describe('fanStepPx', () => {
+    it('keeps the design fan while bars are too narrow to hold a group', () => {
+      expect(fanStepPx(6)).toBe(AVATAR_FAN_PX);
+      expect(fanStepPx(40)).toBe(AVATAR_FAN_PX);
+    });
+
+    it('shrinks the fan so a full group fits one bar slot with split clearance', () => {
+      for (const barSpacing of [48, 50, 60]) {
+        const step = fanStepPx(barSpacing);
+        expect(step).toBeGreaterThanOrEqual(MIN_FAN_PX);
+        expect(groupWidthPx(MAX_FACES, step)).toBeLessThanOrEqual(
+          barSpacing - GROUP_GAP_PX - HYSTERESIS_PX,
+        );
+      }
+    });
+
+    it('caps at the design fan once bars are wide', () => {
+      expect(fanStepPx(200)).toBe(AVATAR_FAN_PX);
+    });
+  });
+
   describe('bucketByCandle', () => {
     it('collapses every trade on one candle into a single group', () => {
       const groups = bucketByCandle(candle(5, 200, 100));
@@ -102,8 +125,50 @@ describe('avatar marker grouping', () => {
 
       expect(merged).toHaveLength(1);
       expect(merged[0].members).toHaveLength(5);
-      expect(merged[0].x).toBe(105);
+      // Drawn over the tallest candle (x=110, high 20), not between candles.
+      expect(merged[0].x).toBe(110);
       expect(merged[0].anchorPrice).toBe(20);
+    });
+
+    it('anchors a merged group on its tallest candle, whichever side it is on', () => {
+      const groups = bucketByCandle([
+        ...candle(0, 100, 3, 30),
+        ...candle(1, 110, 3, 20),
+        ...candle(2, 120, 3, 10),
+      ]);
+
+      const merged = mergeOverlappingGroups(groups);
+
+      expect(merged).toHaveLength(1);
+      expect(merged[0].x).toBe(100);
+      expect(merged[0].anchorPrice).toBe(30);
+    });
+
+    it('prefers an on-plot candle over a taller off-plot one as anchor', () => {
+      const plotWidth = 400;
+      const groups = bucketByCandle([
+        ...candle(0, -5, 3, 30),
+        ...candle(1, 5, 3, 20),
+      ]);
+
+      const merged = mergeOverlappingGroups(groups, { plotWidth });
+
+      expect(merged).toHaveLength(1);
+      expect(merged[0].x).toBe(5);
+      expect(merged[0].anchorPrice).toBe(20);
+    });
+
+    it('splits neighbouring candles sooner with the bar-spacing fan step', () => {
+      const barSpacing = 50;
+      const groups = bucketByCandle([
+        ...candle(0, 100, 3),
+        ...candle(1, 100 + barSpacing, 3),
+      ]);
+
+      expect(mergeOverlappingGroups(groups)).toHaveLength(1);
+      expect(
+        mergeOverlappingGroups(groups, { fanPx: fanStepPx(barSpacing) }),
+      ).toHaveLength(2);
     });
 
     it('keeps groups apart once the gap exceeds the threshold (zoomed in)', () => {
@@ -148,16 +213,106 @@ describe('avatar marker grouping', () => {
 
       expect(mergeOverlappingGroups(groups)).toHaveLength(2);
       expect(
-        mergeOverlappingGroups(groups, GROUP_GAP_PX, new Set([prevKey])),
+        mergeOverlappingGroups(groups, {
+          gapPx: GROUP_GAP_PX,
+          prevMergedKeys: new Set([prevKey]),
+        }),
       ).toHaveLength(1);
+    });
+
+    it('measures footprints by drawn faces, not member count', () => {
+      // One trader with 3 trades draws ONE face, so its footprint is
+      // AVATAR_SIZE wide (not MAX_WIDTH): the neighbour clears it.
+      const solo = [0, 1, 2].map((i) =>
+        layout({ barIdx: 0, x: 100, trader: 'solo', time: i }),
+      );
+      const neighbourX = 100 + AVATAR_SIZE + GROUP_GAP_PX + 1;
+      const groups = bucketByCandle([
+        ...solo,
+        layout({ barIdx: 1, x: neighbourX }),
+      ]);
+
+      expect(mergeOverlappingGroups(groups)).toHaveLength(2);
+    });
+
+    it('merges using the rendered (edge-clamped) X, matching planGroupRender', () => {
+      // Two 2-face groups near the left edge. Raw centers are far enough
+      // apart, but the left group's fan is nudged inward when rendered,
+      // closing the gap below GROUP_GAP_PX — so they must merge.
+      const plotWidth = 400;
+      const width2 = AVATAR_SIZE + AVATAR_FAN_PX;
+      const leftX = 10;
+      const leftRendered = clampGroupX(leftX, width2, plotWidth);
+      expect(leftRendered).toBeGreaterThan(leftX);
+      // Raw gap = GROUP_GAP_PX + 1 (no merge); rendered gap is smaller.
+      const rightX = leftX + width2 + GROUP_GAP_PX + 1;
+      const groups = bucketByCandle([
+        ...candle(0, leftX, 2),
+        ...candle(1, rightX, 2),
+      ]);
+
+      expect(mergeOverlappingGroups(groups)).toHaveLength(2);
+      const merged = mergeOverlappingGroups(groups, { plotWidth });
+      expect(merged).toHaveLength(1);
+
+      // Without the merge, planGroupRender would have drawn them overlapping.
+      const plan = planGroupRender(groups, plotWidth);
+      const xs = plan.faces.map((f) => f.x as number);
+      const leftRightEdge = xs[1] + AVATAR_SIZE / 2;
+      const rightLeftEdge = xs[2] - AVATAR_SIZE / 2;
+      expect(rightLeftEdge - leftRightEdge).toBeLessThan(GROUP_GAP_PX);
     });
   });
 
   describe('clampGroupX', () => {
-    it('keeps the full footprint inside the plot', () => {
-      expect(clampGroupX(5, 60, 300)).toBe(30);
-      expect(clampGroupX(295, 60, 300)).toBe(270);
-      expect(clampGroupX(150, 60, 300)).toBe(150);
+    const plotWidth = 300;
+
+    it('leaves a group centered well inside the plot untouched', () => {
+      expect(clampGroupX(150, MAX_WIDTH, plotWidth)).toBe(150);
+    });
+
+    it('still clamps an on-plot edge group so its whole fan stays inside', () => {
+      // Anchor 20px in: shift needed (MAX_WIDTH/2 - 20) is within the fan
+      // half-spread, so the full footprint ends up inside the plot.
+      expect(clampGroupX(20, MAX_WIDTH, plotWidth)).toBe(MAX_WIDTH / 2);
+      expect(clampGroupX(plotWidth - 20, MAX_WIDTH, plotWidth)).toBe(
+        plotWidth - MAX_WIDTH / 2,
+      );
+    });
+
+    it('never shifts the fan past its anchor (outermost face covers the candle)', () => {
+      const maxShift = (MAX_WIDTH - AVATAR_SIZE) / 2;
+      for (const x of [1, 5, 10, 14, 20, 30]) {
+        const cx = clampGroupX(x, MAX_WIDTH, plotWidth);
+        expect(cx - x).toBeLessThanOrEqual(maxShift);
+        expect(cx - maxShift).toBeLessThanOrEqual(x);
+        const rx = clampGroupX(plotWidth - x, MAX_WIDTH, plotWidth);
+        expect(rx + maxShift).toBeGreaterThanOrEqual(plotWidth - x);
+      }
+    });
+
+    it('tapers the shift to zero as the anchor reaches the edge (no jump)', () => {
+      expect(clampGroupX(0, MAX_WIDTH, plotWidth)).toBe(0);
+      expect(clampGroupX(plotWidth, MAX_WIDTH, plotWidth)).toBe(plotWidth);
+      expect(clampGroupX(1, MAX_WIDTH, plotWidth)).toBe(2);
+    });
+
+    it('never moves a single face (no fan spread)', () => {
+      expect(clampGroupX(3, AVATAR_SIZE, plotWidth)).toBe(3);
+      expect(clampGroupX(plotWidth - 3, AVATAR_SIZE, plotWidth)).toBe(
+        plotWidth - 3,
+      );
+    });
+
+    it('never pulls an off-plot anchor back in', () => {
+      expect(clampGroupX(-1, MAX_WIDTH, plotWidth)).toBe(-1);
+      expect(clampGroupX(-300, MAX_WIDTH, plotWidth)).toBe(-300);
+      expect(clampGroupX(plotWidth + 1, MAX_WIDTH, plotWidth)).toBe(
+        plotWidth + 1,
+      );
+      expect(clampGroupX(plotWidth * 2, MAX_WIDTH, plotWidth)).toBe(
+        plotWidth * 2,
+      );
     });
   });
 
@@ -211,16 +366,33 @@ describe('avatar marker grouping', () => {
     });
 
     it('fans faces around the clamped center and omits the badge for small groups', () => {
-      const groups = bucketByCandle(candle(0, 0, 2));
+      // Anchor 20px in: the 2-face fan is nudged inward until it fits.
+      const groups = bucketByCandle(candle(0, 20, 2));
 
       const plan = planGroupRender(groups, 400);
 
-      const width = AVATAR_SIZE + AVATAR_FAN_PX;
+      const cx = (AVATAR_SIZE + AVATAR_FAN_PX) / 2;
       expect(plan.faces.map((f) => f.x)).toEqual([
-        width / 2 - AVATAR_FAN_PX / 2,
-        width / 2 + AVATAR_FAN_PX / 2,
+        cx - AVATAR_FAN_PX / 2,
+        cx + AVATAR_FAN_PX / 2,
       ]);
       expect(plan.badgeByFaceKey.size).toBe(0);
+    });
+
+    it('does not pull a partially off-plot group back in', () => {
+      const plotWidth = 400;
+      const left = planGroupRender(bucketByCandle(candle(0, -5, 3)), plotWidth);
+      expect(left.faces.map((f) => f.x)).toEqual([
+        -5 - AVATAR_FAN_PX,
+        -5,
+        -5 + AVATAR_FAN_PX,
+      ]);
+
+      const right = planGroupRender(
+        bucketByCandle(candle(0, plotWidth + 5, 3)),
+        plotWidth,
+      );
+      expect(right.faces[1].x).toBe(plotWidth + 5);
     });
 
     it('uses face keys that stay stable when only positions change', () => {
@@ -229,6 +401,12 @@ describe('avatar marker grouping', () => {
       const b = planGroupRender(bucketByCandle(candle(0, 180, 4)), 400);
 
       expect(a.faces.map((f) => f.key)).toEqual(b.faces.map((f) => f.key));
+    });
+
+    it('fans faces with the given step', () => {
+      const plan = planGroupRender(bucketByCandle(candle(0, 200, 3)), 400, 7);
+
+      expect(plan.faces.map((f) => f.x)).toEqual([193, 200, 207]);
     });
   });
 });

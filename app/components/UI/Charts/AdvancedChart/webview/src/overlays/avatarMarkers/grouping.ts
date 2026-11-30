@@ -11,6 +11,21 @@
 //   right; as the user zooms in (bars spread apart) multi-candle groups split.
 //   A small hysteresis keeps a pair merged until it clearly separates, so the
 //   grouping doesn't flicker at the threshold during a pinch.
+// - A merged group is drawn over its TALLEST candle (the one whose high is the
+//   group's Y anchor), never between candles, so it always sits on a real bar.
+// - When zoomed in, the fan step shrinks with bar spacing (`fanStepPx`) so one
+//   candle's group fits its own slot: neighbouring candles split as soon as
+//   bars can hold a group, instead of staying merged until bars are wider
+//   than a full 17px-step fan.
+// - Overlap is measured on the footprint actually drawn: the same width
+//   (distinct-trader faces, `drawnWidthPx`) and the same edge-clamped center
+//   (`clampGroupX`) that planGroupRender uses, so merge decisions match what
+//   is on screen.
+// - Edge clamping only nudges the fan of an ON-plot group inward, by at most
+//   the fan's half-spread (a face always stays over its candle) and tapering
+//   to 0 at the plot edge (no jump). A group whose anchor is off-plot is never
+//   pulled back in — it scrolls out and is clipped by the overlay. Visibility
+//   itself is decided per marker in pixels by index.ts (`isXWithinPlot`).
 
 import type { AvatarMarker } from '../../messages/contract';
 import type { AvatarCluster } from './state';
@@ -25,6 +40,26 @@ export const MAX_FACES = 3;
 export const GROUP_GAP_PX = 4;
 /** Extra gap (px) a previously-merged pair needs before it is allowed to split. */
 export const HYSTERESIS_PX = 4;
+/** Tightest fan step (px) that still reads as separate faces. */
+export const MIN_FAN_PX = 6;
+
+/**
+ * Fan step (px) for the current bar spacing.
+ *
+ * Once bars are wide enough that a full MAX_FACES group fits one bar slot with
+ * GROUP_GAP_PX + HYSTERESIS_PX to spare at a step >= MIN_FAN_PX, the step is
+ * the widest that fits (capped at AVATAR_FAN_PX), so neighbouring candles get
+ * their own groups (~48px bars instead of ~70px with a fixed 17px step).
+ * Below that, neighbouring busy candles merge anyway, so the full design fan
+ * is kept. Depends only on bar spacing, so it can't oscillate frame to frame.
+ */
+export function fanStepPx(barSpacing: number): number {
+  if (!Number.isFinite(barSpacing) || barSpacing <= 0) return AVATAR_FAN_PX;
+  const room = barSpacing - GROUP_GAP_PX - HYSTERESIS_PX - AVATAR_SIZE;
+  const step = room / (MAX_FACES - 1);
+  if (step < MIN_FAN_PX) return AVATAR_FAN_PX;
+  return Math.min(AVATAR_FAN_PX, step);
+}
 
 /** Per-marker on-screen layout, resolved once per positioning pass. */
 export interface MarkerLayout {
@@ -48,9 +83,6 @@ export interface MarkerGroup {
   /** Leftmost / rightmost bar index covered by the group. */
   minBarIdx: number;
   maxBarIdx: number;
-  /** Center X of the leftmost / rightmost candle (used to re-center on merge). */
-  minX: number;
-  maxX: number;
 }
 
 /** Stable marker id as a string. */
@@ -63,11 +95,11 @@ export function faceCount(n: number): number {
   return Math.max(0, Math.min(n, MAX_FACES));
 }
 
-/** Fixed on-screen width (px) of a group of `n` markers. */
-export function groupWidthPx(n: number): number {
+/** On-screen width (px) of a group of `n` faces at fan step `fanPx`. */
+export function groupWidthPx(n: number, fanPx: number = AVATAR_FAN_PX): number {
   const faces = faceCount(n);
   if (faces === 0) return 0;
-  return AVATAR_SIZE + (faces - 1) * AVATAR_FAN_PX;
+  return AVATAR_SIZE + (faces - 1) * fanPx;
 }
 
 function maxAnchor(a: number | null, b: number | null): number | null {
@@ -108,8 +140,6 @@ export function bucketByCandle(
       anchorPrice: layout.anchorPrice,
       minBarIdx: layout.barIdx,
       maxBarIdx: layout.barIdx,
-      minX: layout.x,
-      maxX: layout.x,
     });
   }
   const groups = Array.from(byBar.values());
@@ -123,24 +153,66 @@ export function groupKeyOf(group: MarkerGroup): string {
   return group.members.map(markerIdOf).sort().join('|');
 }
 
-function mergeTwo(a: MarkerGroup, b: MarkerGroup): MarkerGroup {
-  const minX = Math.min(a.minX, b.minX);
-  const maxX = Math.max(a.maxX, b.maxX);
+/**
+ * Which of two groups the merged group is drawn over: an on-plot anchor beats
+ * an off-plot one (never hand the group to a candle that is scrolled out),
+ * then the higher high (that candle is the Y anchor, so the group sits right
+ * above it and clears every lower candle), then the newer (right) group.
+ */
+function anchorSideOf(
+  a: MarkerGroup,
+  b: MarkerGroup,
+  plotWidth: number | undefined,
+): MarkerGroup {
+  if (plotWidth !== undefined) {
+    const aOn = a.x >= 0 && a.x <= plotWidth;
+    const bOn = b.x >= 0 && b.x <= plotWidth;
+    if (aOn !== bOn) return aOn ? a : b;
+  }
+  if (a.anchorPrice == null) return b;
+  if (b.anchorPrice == null) return a;
+  return a.anchorPrice > b.anchorPrice ? a : b;
+}
+
+function mergeTwo(
+  a: MarkerGroup,
+  b: MarkerGroup,
+  plotWidth?: number,
+): MarkerGroup {
+  const anchor = anchorSideOf(a, b, plotWidth);
   return {
     members: a.members.concat(b.members).sort(byTimeThenId),
-    x: (minX + maxX) / 2,
-    anchorPrice: maxAnchor(a.anchorPrice, b.anchorPrice),
+    // Over the anchor candle, not the midpoint (which lands between bars).
+    x: anchor.x,
+    anchorPrice: anchor.anchorPrice ?? maxAnchor(a.anchorPrice, b.anchorPrice),
     minBarIdx: Math.min(a.minBarIdx, b.minBarIdx),
     maxBarIdx: Math.max(a.maxBarIdx, b.maxBarIdx),
-    minX,
-    maxX,
   };
 }
 
+export interface MergeOptions {
+  /**
+   * Plot width (px). When set, footprints are measured at the edge-clamped
+   * center that will actually be rendered (`renderedGroupX`); when omitted,
+   * at the raw group center.
+   */
+  plotWidth?: number;
+  /** Minimum gap (px) between two drawn footprints before they merge. */
+  gapPx?: number;
+  /** Group keys rendered last frame (drives hysteresis). */
+  prevMergedKeys?: ReadonlySet<string>;
+  /** Extra clearance a previously-merged pair needs before splitting. */
+  hysteresisPx?: number;
+  /** Fan step (px) the groups are drawn with (see fanStepPx). */
+  fanPx?: number;
+}
+
 /**
- * Merges X-sorted groups whose fixed-width footprints would overlap (closer
- * than `gapPx`), left to right, repeating until stable (a merge re-centers and
- * can widen a group, which may then touch its neighbour).
+ * Merges X-sorted groups whose drawn footprints would overlap (closer than
+ * `gapPx`), left to right, repeating until stable (a merge re-centers and can
+ * widen a group, which may then touch its neighbour). Footprints use the same
+ * width + center that planGroupRender draws (`drawnWidthPx` /
+ * `renderedGroupX`), so a merge never disagrees with what is on screen.
  *
  * `prevMergedKeys` holds the group keys rendered last frame. Two groups whose
  * members all belonged to one previous group need `gapPx + hysteresisPx` of
@@ -148,9 +220,13 @@ function mergeTwo(a: MarkerGroup, b: MarkerGroup): MarkerGroup {
  */
 export function mergeOverlappingGroups(
   groups: readonly MarkerGroup[],
-  gapPx: number = GROUP_GAP_PX,
-  prevMergedKeys: ReadonlySet<string> = new Set(),
-  hysteresisPx: number = HYSTERESIS_PX,
+  {
+    plotWidth,
+    gapPx = GROUP_GAP_PX,
+    prevMergedKeys = new Set<string>(),
+    hysteresisPx = HYSTERESIS_PX,
+    fanPx = AVATAR_FAN_PX,
+  }: MergeOptions = {},
 ): MarkerGroup[] {
   // markerId -> previous group key, to detect "was merged last frame".
   const prevGroupOf = new Map<string, string>();
@@ -162,8 +238,21 @@ export function mergeOverlappingGroups(
     if (!ka) return false;
     return ka === prevGroupOf.get(markerIdOf(b.members[0]));
   };
+  const footprint = (group: MarkerGroup): { cx: number; half: number } => {
+    const width = drawnWidthPx(group, fanPx);
+    const cx =
+      plotWidth === undefined
+        ? group.x
+        : clampGroupX(group.x, width, plotWidth);
+    return { cx, half: width / 2 };
+  };
+  const sortByRenderedX = (list: MarkerGroup[]): MarkerGroup[] =>
+    list
+      .map((group) => ({ group, cx: footprint(group).cx }))
+      .sort((a, b) => a.cx - b.cx)
+      .map(({ group }) => group);
 
-  let current = groups.slice().sort((a, b) => a.x - b.x);
+  let current = sortByRenderedX(groups.slice());
   let changed = true;
   while (changed && current.length > 1) {
     changed = false;
@@ -174,30 +263,61 @@ export function mergeOverlappingGroups(
         next.push(group);
         continue;
       }
-      const prevRight = prev.x + groupWidthPx(prev.members.length) / 2;
-      const left = group.x - groupWidthPx(group.members.length) / 2;
+      const a = footprint(prev);
+      const b = footprint(group);
+      const gap = b.cx - b.half - (a.cx + a.half);
       const required = gapPx + (wereTogether(prev, group) ? hysteresisPx : 0);
-      if (left - prevRight < required) {
-        next[next.length - 1] = mergeTwo(prev, group);
+      if (gap < required) {
+        next[next.length - 1] = mergeTwo(prev, group, plotWidth);
         changed = true;
       } else {
         next.push(group);
       }
     }
-    current = next.sort((a, b) => a.x - b.x);
+    current = sortByRenderedX(next);
   }
   return current;
 }
 
-/** Clamps a group's center so its full footprint stays inside the plot. */
+/**
+ * Rendered center X for a drawn group of `width` px whose anchor (candle
+ * center, or merged-span center) is at `x`.
+ *
+ * Anchor off-plot (`x < 0` or `x > plotWidth`): returned unchanged — an
+ * off-screen candle is never pulled back in; the overlay clips it instead.
+ *
+ * Anchor on-plot: the center is nudged inward toward keeping the whole fan
+ * inside the plot, by at most the fan's half-spread
+ * (`(width - AVATAR_SIZE) / 2`, so the outermost face still sits over the
+ * anchor) and at most the anchor's distance to the nearest plot edge (so the
+ * shift tapers to 0 at the edge and the group never jumps as its anchor
+ * crosses it). A single face (no spread) never moves; the overlay clips it.
+ */
 export function clampGroupX(
   x: number,
   width: number,
   plotWidth: number,
 ): number {
+  if (!(x >= 0 && x <= plotWidth)) return x;
   const half = width / 2;
-  if (plotWidth <= width) return plotWidth / 2;
-  return Math.min(Math.max(x, half), plotWidth - half);
+  const target =
+    plotWidth <= width
+      ? plotWidth / 2
+      : Math.min(Math.max(x, half), plotWidth - half);
+  const limit = Math.min(
+    Math.max(0, (width - AVATAR_SIZE) / 2),
+    x,
+    plotWidth - x,
+  );
+  return x + Math.min(limit, Math.max(-limit, target - x));
+}
+
+/** Width (px) a group actually draws: one face per distinct trader, capped. */
+export function drawnWidthPx(
+  group: MarkerGroup,
+  fanPx: number = AVATAR_FAN_PX,
+): number {
+  return groupWidthPx(pickFaces(group.members).length, fanPx);
 }
 
 function traderKeyOf(marker: AvatarMarker): string {
@@ -253,7 +373,9 @@ export interface GroupRenderPlan {
 
 /**
  * Turns merged groups into drawable faces: picks up to MAX_FACES distinct-trader
- * faces per group, fans them around the (plot-clamped) group center, and records
+ * faces per group, fans them around the group center (edge-clamped only while
+ * the anchor is on-plot — see clampGroupX; pass the same `plotWidth` to
+ * mergeOverlappingGroups so merging sees these exact positions), and records
  * the count label and tap membership. Face keys are `g:<groupKey>:<slot>`, so a
  * key only changes when the group's membership changes (merge/split/new data),
  * never on a pure reposition frame.
@@ -261,6 +383,7 @@ export interface GroupRenderPlan {
 export function planGroupRender(
   groups: readonly MarkerGroup[],
   plotWidth: number,
+  fanPx: number = AVATAR_FAN_PX,
 ): GroupRenderPlan {
   const faces: AvatarCluster[] = [];
   const badgeByFaceKey = new Map<string, string>();
@@ -277,14 +400,14 @@ export function planGroupRender(
     }
 
     const picked = pickFaces(group.members);
-    const width = groupWidthPx(picked.length);
+    const width = groupWidthPx(picked.length, fanPx);
     const cx = clampGroupX(group.x, width, plotWidth);
     const mid = (picked.length - 1) / 2;
     picked.forEach((face, slot) => {
       faces.push({
         key: `g:${key}:${slot}`,
         marker: face.marker,
-        x: cx + (slot - mid) * AVATAR_FAN_PX,
+        x: cx + (slot - mid) * fanPx,
         y: group.anchorPrice,
       });
     });

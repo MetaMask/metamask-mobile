@@ -9,12 +9,22 @@
 // piggy-backing on interaction/crosshair.ts, so overlays/tradeMarkers
 // stays self-contained and interaction/* has no knowledge of the
 // overlay's data.
+//
+// Off-screen markers are never hit: a marker is a candidate only while its
+// candle's continuous bar-center X is within the plot (± the ring radius) —
+// the same pixel-X rule the avatar overlay uses (core/chartCoordinates.ts
+// `isXWithinPlot`), not the bar-quantized visible range.
 
 import { postToRN, reportErrorToRN } from '../../core/bridge';
 import {
+  barIndexToX,
   getPlotWidth,
+  getTimeScaleGeometry,
   getVisibleTimeRangeSec,
+  isXWithinPlot,
+  nearestBarIndex,
   priceToY,
+  type TimeScaleGeometry,
   type VisibleTimeRangeSec,
 } from '../../core/chartCoordinates';
 import { getOhlcvData, getWidget, isChartReady } from '../../core/state';
@@ -26,7 +36,7 @@ import type {
 } from '../../core/types';
 import type { TradeMarker } from '../../messages/contract';
 import { getMarkers, getShapesByMarkerId } from './state';
-import { snapMarkerToNearestBar } from './index';
+import { snapMarkerToNearestBar, TRADE_MARKER_RING_SIZE } from './index';
 
 /** Pixel radius (Euclidean) for matching a tap to a marker. */
 const TAP_RADIUS_PX = 26;
@@ -76,10 +86,40 @@ interface HitTestContext {
   chart: TVActiveChart;
   range: VisibleTimeRangeSec;
   pxPerSec: number;
+  plotWidth: number;
+  /** Continuous bar geometry; null when the runtime doesn't expose it. */
+  geometry: TimeScaleGeometry | null;
   drawn: Map<string, unknown>;
   data: readonly OHLCVBar[];
   timeSec: number;
   offsetY: number | undefined;
+}
+
+/**
+ * Whether the marker's candle is on screen. Uses the same pixel-X rule as the
+ * avatar overlay: the marker's continuous bar-center X must be within
+ * `[-r, plotWidth + r]` (r = drawn ring radius), so a marker whose candle has
+ * scrolled off an edge can never be hit. Falls back to the bar-quantized
+ * visible time range only when bar geometry is unavailable.
+ */
+function isMarkerOnScreen(
+  ctx: HitTestContext,
+  markerTimeMs: number,
+  markerSec: number,
+): boolean {
+  if (ctx.geometry && ctx.data.length) {
+    const barIdx = nearestBarIndex(ctx.data, markerTimeMs);
+    if (barIdx >= 0) {
+      const x = barIndexToX(
+        ctx.geometry,
+        barIdx,
+        ctx.data.length - 1,
+        ctx.plotWidth,
+      );
+      return isXWithinPlot(x, ctx.plotWidth, TRADE_MARKER_RING_SIZE / 2);
+    }
+  }
+  return markerSec >= ctx.range.lo && markerSec <= ctx.range.hi;
 }
 
 function computeMarkerDistance(
@@ -91,7 +131,7 @@ function computeMarkerDistance(
   if (!ctx.drawn.has(markerKey)) return null;
   const snapped = snapMarkerToNearestBar(ctx.data, marker.time);
   const mSec = snapped ? snapped.timeSec : marker.time / 1000;
-  if (mSec < ctx.range.lo || mSec > ctx.range.hi) return null;
+  if (!isMarkerOnScreen(ctx, marker.time, mSec)) return null;
   const dxPx = (mSec - ctx.timeSec) * ctx.pxPerSec;
   const dyPx = computeYDistance(ctx.chart, ctx.offsetY, snapped, marker.price);
   return { key: markerKey, dist: Math.hypot(dxPx, dyPx) };
@@ -128,6 +168,8 @@ export function findTradeMarkerIdNearPoint(
     chart,
     range,
     pxPerSec: plotW / (range.hi - range.lo),
+    plotWidth: plotW,
+    geometry: getTimeScaleGeometry(chart),
     drawn,
     data: getOhlcvData(),
     timeSec,

@@ -1,6 +1,7 @@
 import {
   BASE_PANE_TOP_MARGIN,
   MAX_PANE_TOP_MARGIN,
+  TV_MAX_PANE_TOP_MARGIN,
   __resetPaneMarginsForTests,
   computeTopMarginPercent,
   getPaneTopMarginPercent,
@@ -49,6 +50,12 @@ describe('computeTopMarginPercent', () => {
 
   it('caps at MAX_PANE_TOP_MARGIN on very short panes', () => {
     expect(computeTopMarginPercent(40, 50)).toBe(MAX_PANE_TOP_MARGIN);
+  });
+
+  it('never exceeds TV setMargins limit (top > 30 throws in v30.1.0)', () => {
+    // 134 / 185 = 73% wanted -> clamped to 30.
+    expect(computeTopMarginPercent(134, 185)).toBe(TV_MAX_PANE_TOP_MARGIN);
+    expect(MAX_PANE_TOP_MARGIN).toBeLessThanOrEqual(TV_MAX_PANE_TOP_MARGIN);
   });
 });
 
