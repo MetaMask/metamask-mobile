@@ -1,5 +1,6 @@
 import { AppState, type AppStateStatus } from 'react-native';
 import Logger from '../../../../../util/Logger';
+import { DevLogger } from '../../../../../core/SDKConnect/utils/DevLogger';
 import {
   endTrace,
   trace,
@@ -92,11 +93,15 @@ export interface PredictLiveDataClientOptions {
    */
   onIndexError?: (error: PredictIndexError) => void;
   /**
-   * The server dropped these watched Events on its own (a window that closed
-   * more than 30 s ago). The client has already removed them from its
-   * refcount; this is not an error.
+   * The server dropped these watched Events on its own. `reason` is the
+   * server's reason: `window_closed` (a window that closed more than 30 s
+   * ago) or `unavailable` (the feed for the Event went away). The client has
+   * already removed them from its refcount.
    */
-  onIndexReleased?: (eventIds: readonly PredictEntityId[]) => void;
+  onIndexReleased?: (
+    eventIds: readonly PredictEntityId[],
+    reason?: string,
+  ) => void;
 }
 
 /**
@@ -220,7 +225,10 @@ export class PredictLiveDataClient implements PredictLiveDataTransport {
   readonly #onIndexSnapshot?: (snapshot: PredictIndexSnapshot) => void;
   readonly #onIndexUpdate?: (index: PredictIndexLive) => void;
   readonly #onIndexError?: (error: PredictIndexError) => void;
-  readonly #onIndexReleased?: (eventIds: readonly PredictEntityId[]) => void;
+  readonly #onIndexReleased?: (
+    eventIds: readonly PredictEntityId[],
+    reason?: string,
+  ) => void;
   readonly #topics: Record<PredictLiveDataTopic, TopicState> = {
     game: new TopicState('game'),
     market: new TopicState('market'),
@@ -234,6 +242,8 @@ export class PredictLiveDataClient implements PredictLiveDataTransport {
   #loggedMissingUrl = false;
   #loggedMissingToken = false;
   #loggedReconnectCap = false;
+  // Codes of index errors that named no watched Event, logged once each.
+  readonly #loggedUnmatchedIndexErrors = new Set<string>();
   // Bumped whenever the current connection intent is abandoned (disconnect,
   // suspend) so an in-flight token fetch cannot resurrect a socket.
   #connectEpoch = 0;
@@ -570,6 +580,7 @@ export class PredictLiveDataClient implements PredictLiveDataTransport {
         reason: 'welcome',
         marketWatchCount: this.#topics.market.watchCounts.size,
         gameWatchCount: this.#topics.game.watchCounts.size,
+        indexWatchCount: this.#topics.index.watchCounts.size,
       });
       this.#reconnectAttempts = 0;
       this.#loggedReconnectCap = false;
@@ -591,6 +602,18 @@ export class PredictLiveDataClient implements PredictLiveDataTransport {
         (eventId) => index.watchCounts.has(eventId),
       );
       if (frame.topic === 'index' || indexEventIds.length > 0) {
+        if (indexEventIds.length === 0) {
+          // Usually a late error for an Event we already released. Log each
+          // code once, to the dev log only: a stale feed repeats the frame.
+          if (!this.#loggedUnmatchedIndexErrors.has(frame.code)) {
+            this.#loggedUnmatchedIndexErrors.add(frame.code);
+            DevLogger.log(
+              'PredictLiveDataClient: index error for no watched Event',
+              frame.code,
+            );
+          }
+          return;
+        }
         indexEventIds.forEach((eventId) => {
           if (INDEX_REFUSAL_CODES.has(frame.code)) {
             // The server does not hold this Event, so a later release must
@@ -622,7 +645,11 @@ export class PredictLiveDataClient implements PredictLiveDataTransport {
       frame.topic === 'index' &&
       frame.reason !== undefined
     ) {
-      this.#onIndexUnsubscribed(frame.events as PredictEntityId[]);
+      this.#onIndexUnsubscribed(
+        venueId,
+        frame.events as PredictEntityId[],
+        frame.reason,
+      );
       return;
     }
 
@@ -658,9 +685,14 @@ export class PredictLiveDataClient implements PredictLiveDataTransport {
    * A server-initiated `unsubscribed` (it has a `reason`) for an Event a
    * watcher still holds means the server let it go, for example a window that
    * closed more than 30 s ago. Drop it from the refcount and the connection
-   * slot so nothing waits on it and nothing is sent for it. Not an error.
+   * slot so nothing waits on it and nothing is sent for it, then give the
+   * freed slots to waiting watches. The watcher reads `reason`.
    */
-  #onIndexUnsubscribed(eventIds: readonly PredictEntityId[]): void {
+  #onIndexUnsubscribed(
+    venueId: PredictVenueId,
+    eventIds: readonly PredictEntityId[],
+    reason: string,
+  ): void {
     const index = this.#topics.index;
     const released: PredictEntityId[] = [];
     eventIds.forEach((eventId) => {
@@ -669,8 +701,13 @@ export class PredictLiveDataClient implements PredictLiveDataTransport {
         released.push(eventId);
       }
     });
+    // Slots above the connection cap wait for a free one.
+    this.#flushUnsentWatches('index', venueId);
     if (released.length > 0) {
-      this.#onIndexReleased?.(released);
+      this.#onIndexReleased?.(released, reason);
+    }
+    if (this.#watchedCount() === 0) {
+      this.#scheduleLinger();
     }
   }
 

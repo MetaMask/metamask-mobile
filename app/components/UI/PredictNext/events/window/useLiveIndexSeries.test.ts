@@ -10,6 +10,7 @@ import type {
   PredictTimestamp,
   PredictVenueId,
 } from '../../types';
+import Logger from '../../../../../util/Logger';
 import {
   LIVE_INDEX_FLUSH_INTERVAL_MS,
   LIVE_INDEX_MAX_ERRORS,
@@ -111,6 +112,7 @@ describe('useLiveIndexSeries', () => {
     jest.setSystemTime(new Date(START));
     mockListeners.clear();
     mockCall.mockReset();
+    jest.mocked(Logger.log).mockClear();
     mockIsFocused = true;
   });
 
@@ -226,6 +228,27 @@ describe('useLiveIndexSeries', () => {
 
       expect(result.current.status).toBe('final');
       expect(result.current.latest?.settlementAverage?.final).toBe(true);
+    });
+
+    it('keeps the final point even inside the minimum point gap', () => {
+      const { result } = setup();
+      act(() => publish(SNAPSHOT_EVENT, snapshot(5, [0, 5])));
+
+      act(() =>
+        publish(
+          TICK_EVENT,
+          tick(7, {
+            settlementAverage: { samples: 60, final: true },
+          }),
+        ),
+      );
+      advance(LIVE_INDEX_FLUSH_INTERVAL_MS);
+
+      expect(result.current.status).toBe('final');
+      expect(result.current.points.map(({ time }) => time)).toEqual([
+        iso(0),
+        iso(7),
+      ]);
     });
 
     it('marks the window final when the snapshot already has the final average', () => {
@@ -470,7 +493,7 @@ describe('useLiveIndexSeries', () => {
       expect(calls(WATCH)).toHaveLength(4);
     });
 
-    it('retries a window that has not opened yet (no_live_data)', () => {
+    it('retries after no_live_data and keeps the error counted after the snapshot', () => {
       const { result } = setup({ backoffBaseMs: 1000 });
 
       act(() => publish(FAILED_EVENT, failure('no_live_data')));
@@ -479,7 +502,26 @@ describe('useLiveIndexSeries', () => {
 
       expect(calls(WATCH)).toHaveLength(2);
       expect(result.current.status).toBe('live');
-      expect(result.current.errorCount).toBe(0);
+      expect(result.current.errorCount).toBe(1);
+    });
+
+    it('stops when the server repeats error, snapshot, error', () => {
+      const { result } = setup();
+
+      // 1 + 2 + 4 + 8 s of backoff: well inside the 30 s cap.
+      for (let attempt = 0; attempt < LIVE_INDEX_MAX_ERRORS - 1; attempt += 1) {
+        act(() => publish(FAILED_EVENT, failure('internal')));
+        advance(2 ** attempt * 1000);
+        act(() => publish(SNAPSHOT_EVENT, snapshot(attempt + 1, [0])));
+      }
+      act(() => publish(FAILED_EVENT, failure('internal')));
+      advance(LIVE_INDEX_FLUSH_INTERVAL_MS);
+
+      expect(result.current.status).toBe('stopped');
+      expect(result.current.errorCount).toBe(LIVE_INDEX_MAX_ERRORS);
+      expect(calls(WATCH)).toHaveLength(LIVE_INDEX_MAX_ERRORS);
+      advance(10 * 60 * 1000);
+      expect(calls(WATCH)).toHaveLength(LIVE_INDEX_MAX_ERRORS);
     });
 
     it('caps the backoff delay', () => {
@@ -547,12 +589,22 @@ describe('useLiveIndexSeries', () => {
       expect(result.current.status).toBe('stopped');
     });
 
-    it('resets the error count after a good frame', () => {
-      const { result } = setup({ maxErrors: 3 });
+    it('resets the error count after live ticks flow for the backoff cap', () => {
+      const { result } = setup({ maxErrors: 3, backoffMaxMs: 30_000 });
 
       act(() => publish(FAILED_EVENT, failure()));
       advance(1000);
       act(() => publish(TICK_EVENT, tick(1)));
+      advance(LIVE_INDEX_FLUSH_INTERVAL_MS);
+      expect(result.current.errorCount).toBe(1);
+      expect(result.current.status).toBe('live');
+
+      for (let seconds = 2; seconds <= 31; seconds += 1) {
+        act(() => {
+          jest.advanceTimersByTime(1000);
+          publish(TICK_EVENT, tick(seconds));
+        });
+      }
       advance(LIVE_INDEX_FLUSH_INTERVAL_MS);
 
       expect(result.current.errorCount).toBe(0);
@@ -632,6 +684,52 @@ describe('useLiveIndexSeries', () => {
       expect(jest.getTimerCount()).toBe(0);
     });
 
+    it('ends the window on a window_closed release', () => {
+      const { result } = setup();
+      act(() => publish(SNAPSHOT_EVENT, snapshot(3, [0, 5])));
+
+      act(() =>
+        publish(RELEASED_EVENT, { venueId, eventId, reason: 'window_closed' }),
+      );
+      advance(LIVE_INDEX_FLUSH_INTERVAL_MS);
+
+      expect(result.current.status).toBe('final');
+      expect(result.current.errorCount).toBe(0);
+    });
+
+    it('goes stale and retries on an unavailable release', () => {
+      const { result } = setup({ backoffBaseMs: 1000 });
+      act(() => publish(SNAPSHOT_EVENT, snapshot(3, [0, 5])));
+
+      act(() =>
+        publish(RELEASED_EVENT, { venueId, eventId, reason: 'unavailable' }),
+      );
+      advance(LIVE_INDEX_FLUSH_INTERVAL_MS);
+
+      expect(result.current.status).toBe('stale');
+      expect(result.current.errorCount).toBe(1);
+      expect(result.current.points).toHaveLength(2);
+      // The service already dropped the watch: nothing to release.
+      expect(calls(UNWATCH)).toHaveLength(0);
+      advance(1000);
+      expect(calls(WATCH)).toHaveLength(2);
+    });
+
+    it('stops after repeated unavailable releases', () => {
+      const { result } = setup({ maxErrors: 2 });
+
+      act(() =>
+        publish(RELEASED_EVENT, { venueId, eventId, reason: 'unavailable' }),
+      );
+      advance(30_000);
+      act(() =>
+        publish(RELEASED_EVENT, { venueId, eventId, reason: 'unavailable' }),
+      );
+      advance(LIVE_INDEX_FLUSH_INTERVAL_MS);
+
+      expect(result.current.status).toBe('stopped');
+    });
+
     it('ignores a release of another Event', () => {
       const { result } = setup();
 
@@ -645,10 +743,14 @@ describe('useLiveIndexSeries', () => {
     it('keeps backing off when no_live_data is followed by the server unsubscribe', () => {
       const { result } = setup({ backoffBaseMs: 1000 });
 
-      // The server sends the error first, then `unsubscribed`; the service
-      // only publishes a release for an Event that is still watched.
+      // The server sends the error first, then `unsubscribed`. The hook
+      // already released the Event, so the release does not end the window.
       act(() => publish(FAILED_EVENT, failure('no_live_data')));
+      act(() =>
+        publish(RELEASED_EVENT, { venueId, eventId, reason: 'unavailable' }),
+      );
       expect(calls(UNWATCH)).toHaveLength(1);
+      expect(result.current.status).toBe('stale');
       advance(1000);
 
       expect(calls(WATCH)).toHaveLength(2);
@@ -809,5 +911,130 @@ describe('useLiveIndexSeries', () => {
 
     expect(result.current.points).toHaveLength(2);
     expect(result.current.status).toBe('live');
+  });
+
+  describe('opensAt', () => {
+    const OPEN_IN_MS = 10 * 60 * 1000;
+
+    it('holds no watch before the open time and watches at it', () => {
+      const { result } = setup({
+        opensAt: new Date(START + OPEN_IN_MS).toISOString(),
+      });
+
+      expect(result.current.status).toBe('idle');
+      expect(calls(WATCH)).toHaveLength(0);
+
+      advance(OPEN_IN_MS - 1);
+      expect(calls(WATCH)).toHaveLength(0);
+      expect(result.current.status).toBe('idle');
+
+      advance(1);
+      expect(calls(WATCH)).toEqual([[WATCH, venueId, [eventId]]]);
+      expect(result.current.status).toBe('loading');
+    });
+
+    it('does not go stale or stop while it waits for the open time', () => {
+      const { result } = setup({ opensAt: START + OPEN_IN_MS });
+
+      advance(OPEN_IN_MS - 1);
+
+      expect(result.current.status).toBe('idle');
+      expect(result.current.errorCount).toBe(0);
+    });
+
+    it('watches at once when the open time has passed', () => {
+      const { result } = setup({ opensAt: START - 1000 });
+
+      expect(calls(WATCH)).toHaveLength(1);
+      expect(result.current.status).toBe('loading');
+    });
+
+    it('watches at once for an open time it cannot read', () => {
+      setup({ opensAt: 'not a time' });
+
+      expect(calls(WATCH)).toHaveLength(1);
+    });
+
+    it('does not count no_live_data that arrives before the open time', () => {
+      const { result } = setup({
+        opensAt: START + OPEN_IN_MS,
+        backoffBaseMs: 1000,
+      });
+      // Another surface already holds the Event: a frame makes the hook
+      // watch early.
+      act(() => publish(TICK_EVENT, tick(1)));
+      expect(calls(WATCH)).toHaveLength(1);
+
+      act(() => publish(FAILED_EVENT, failure('no_live_data')));
+      advance(LIVE_INDEX_FLUSH_INTERVAL_MS);
+      expect(result.current.errorCount).toBe(0);
+      advance(1000);
+
+      expect(calls(WATCH)).toHaveLength(2);
+    });
+
+    it('stops its open timer on unmount', () => {
+      const { unmount } = setup({ opensAt: START + OPEN_IN_MS });
+
+      unmount();
+
+      expect(jest.getTimerCount()).toBe(0);
+      expect(calls(UNWATCH)).toHaveLength(0);
+    });
+  });
+
+  describe('failed service calls', () => {
+    it('stops and logs once when the watch call throws', () => {
+      mockCall.mockImplementation(() => {
+        throw new Error('unsupported venue');
+      });
+
+      const { result } = setup();
+      advance(60_000);
+
+      expect(result.current.status).toBe('stopped');
+      expect(Logger.log).toHaveBeenCalledTimes(1);
+      expect(calls(WATCH)).toHaveLength(1);
+    });
+
+    it('stops when the unwatch call throws after an error', () => {
+      mockCall.mockImplementation((name: string) => {
+        if (name === UNWATCH) {
+          throw new Error('unsupported venue');
+        }
+      });
+      const { result } = setup();
+
+      act(() => publish(FAILED_EVENT, failure()));
+      advance(60_000);
+
+      expect(result.current.status).toBe('stopped');
+      expect(calls(WATCH)).toHaveLength(1);
+    });
+
+    it('stops when the retry watch call throws', () => {
+      const { result } = setup({ backoffBaseMs: 1000 });
+      act(() => publish(FAILED_EVENT, failure()));
+      mockCall.mockImplementation(() => {
+        throw new Error('unsupported venue');
+      });
+
+      advance(1000);
+      advance(LIVE_INDEX_FLUSH_INTERVAL_MS);
+
+      expect(result.current.status).toBe('stopped');
+      expect(Logger.log).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not throw when the unwatch call throws on unmount', () => {
+      mockCall.mockImplementation((name: string) => {
+        if (name === UNWATCH) {
+          throw new Error('unsupported venue');
+        }
+      });
+      const { unmount } = setup();
+
+      expect(() => unmount()).not.toThrow();
+    });
   });
 });

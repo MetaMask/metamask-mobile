@@ -15,6 +15,39 @@ const point = (seconds: number, value = String(60000 + seconds)) =>
   }) as PredictIndexPoint;
 
 describe('appendIndexPoint', () => {
+  it('replaces the last point with a final point inside the minimum gap', () => {
+    const buffer: PredictIndexPoint[] = [point(0), point(5)];
+
+    const changed = appendIndexPoint(buffer, point(7, 'final'), {
+      final: true,
+    });
+
+    expect(changed).toBe(true);
+    expect(buffer).toEqual([point(0), point(7, 'final')]);
+  });
+
+  it('appends a final point that is past the minimum gap', () => {
+    const buffer: PredictIndexPoint[] = [point(0)];
+
+    appendIndexPoint(buffer, point(6, 'final'), { final: true });
+
+    expect(buffer).toEqual([point(0), point(6, 'final')]);
+  });
+
+  it('drops a final point that is older than the last point', () => {
+    const buffer: PredictIndexPoint[] = [point(10)];
+
+    expect(appendIndexPoint(buffer, point(8), { final: true })).toBe(false);
+    expect(buffer).toEqual([point(10)]);
+  });
+
+  it('drops a non-final point inside the minimum gap', () => {
+    const buffer: PredictIndexPoint[] = [point(0), point(5)];
+
+    expect(appendIndexPoint(buffer, point(7))).toBe(false);
+    expect(buffer).toEqual([point(0), point(5)]);
+  });
+
   it('appends ticks in time order', () => {
     const buffer: PredictIndexPoint[] = [];
 

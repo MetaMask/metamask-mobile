@@ -20,22 +20,32 @@ import { isOlderLiveFrame } from '../../utils/mergeLiveData';
 
 /** Least time between two state updates. Frames inside it flush together. */
 export const LIVE_INDEX_FLUSH_INTERVAL_MS = 250;
-/** Consecutive errors, with no good frame between, before the hook stops. */
+/**
+ * Errors before the hook stops. The count resets only after live ticks have
+ * flowed for `backoffMaxMs` with no error, so a snapshot between two errors
+ * does not reset it.
+ */
 export const LIVE_INDEX_MAX_ERRORS = 5;
 export const LIVE_INDEX_BACKOFF_BASE_MS = 1000;
 export const LIVE_INDEX_BACKOFF_MAX_MS = 30_000;
 /** The server's code for a feed that is behind. The Event stays subscribed. */
 const LIVE_INDEX_STALE_ERROR_CODE = 'upstream_stale';
+/** The server's code for an Event with no data yet, such as an unopened window. */
+const LIVE_INDEX_NO_DATA_ERROR_CODE = 'no_live_data';
+/** The server's release reason for a window that is over. */
+const LIVE_INDEX_WINDOW_CLOSED_REASON = 'window_closed';
+/** Longest delay `setTimeout` takes. A later open time is checked again. */
+const MAX_TIMER_DELAY_MS = 2 ** 31 - 1;
 /** Silence after which the series counts as stale. The server sends 1 per s. */
 export const LIVE_INDEX_STALE_AFTER_MS = 15_000;
 
 /**
- * - `idle`: not watching (disabled, no Event, or the screen is not focused).
+ * - `idle`: not watching (disabled, no Event, the screen is not focused, or the window has not reached `opensAt`).
  * - `loading`: watching, no frame yet.
  * - `live`: frames arrive.
  * - `stale`: an error frame, `upstream_stale` or silence. The last data stays. After `upstream_stale` the hook keeps its watch and waits for frames; after another error it backs off and tries again.
- * - `final`: the last frame of the window arrived. No frame follows it.
- * - `stopped`: too many errors in a row. The hook has released the Event and makes no more requests until the screen refocuses or the inputs change.
+ * - `final`: the last frame of the window arrived, or the server released the Event with `window_closed` (or no reason). No frame follows it.
+ * - `stopped`: too many errors, or the watch call failed. The hook has released the Event and makes no more requests until the screen refocuses or the inputs change.
  */
 export type LiveIndexSeriesStatus =
   | 'idle'
@@ -51,7 +61,10 @@ export interface LiveIndexSeries {
   points: readonly PredictIndexPoint[];
   /** The newest tick: the value to show, with the settlement average. */
   latest: PredictIndexLive | undefined;
-  /** Errors since the last good frame. */
+  /**
+   * Errors counted toward `maxErrors`. Reset after live ticks have flowed for
+   * `backoffMaxMs` with no error.
+   */
   errorCount: number;
 }
 
@@ -66,6 +79,13 @@ export interface UseLiveIndexSeriesOptions {
   backoffBaseMs?: number;
   backoffMaxMs?: number;
   staleAfterMs?: number;
+  /**
+   * The window's open time (ISO string or epoch ms). Before it the hook holds
+   * no watch and reports `idle`; it watches at that time. A `no_live_data`
+   * error that arrives before it does not count toward `maxErrors`. Leave it
+   * unset to watch at once.
+   */
+  opensAt?: string | number;
 }
 
 const EMPTY: readonly PredictIndexPoint[] = [];
@@ -75,6 +95,14 @@ const IDLE_SERIES: LiveIndexSeries = {
   points: EMPTY,
   latest: undefined,
   errorCount: 0,
+};
+
+const toEpochMs = (value: string | number | undefined): number | undefined => {
+  if (value === undefined) {
+    return undefined;
+  }
+  const ms = typeof value === 'number' ? value : Date.parse(value);
+  return Number.isFinite(ms) ? ms : undefined;
 };
 
 const watchIndex = (venueId: PredictVenueId, eventId: PredictEntityId) =>
@@ -99,7 +127,10 @@ const unwatchIndex = (venueId: PredictVenueId, eventId: PredictEntityId) =>
  * - A tick is appended to a mutable, ordered buffer and the buffer is trimmed to `maxPoints`. The series is never rebuilt per tick.
  * - React state changes at most once per `flushIntervalMs` (250 ms): the first frame after a quiet period flushes at once, later frames wait for the end of the interval.
  * - There is no polling loop. The server pushes frames. One silence timer marks the data stale.
- * - An error frame (other than `upstream_stale`) makes the hook release the Event, wait with exponential backoff and watch again. After `maxErrors` errors in a row it stops. `upstream_stale` only marks the series stale: the server still holds the Event and resumes on its own.
+ * - An error frame (other than `upstream_stale`) makes the hook release the Event, wait with exponential backoff and watch again. After `maxErrors` errors it stops. A snapshot does not reset the count, only `backoffMaxMs` of live ticks with no error, so a server that repeats "error, snapshot, error" still reaches `stopped`. `upstream_stale` only marks the series stale: the server still holds the Event and resumes on its own.
+ * - A server release with `window_closed` ends the window (`final`). A release with another reason (`unavailable`) counts as an error and backs off.
+ * - With `opensAt` set, the hook waits for the open time before it watches.
+ * - A failed watch or unwatch call stops the hook (`stopped`) instead of throwing.
  * - It releases the Event when the screen loses focus, when `enabled` turns off, when the Event changes, and on unmount.
  */
 export const useLiveIndexSeries = (
@@ -114,14 +145,18 @@ export const useLiveIndexSeries = (
     backoffBaseMs = LIVE_INDEX_BACKOFF_BASE_MS,
     backoffMaxMs = LIVE_INDEX_BACKOFF_MAX_MS,
     staleAfterMs = LIVE_INDEX_STALE_AFTER_MS,
+    opensAt,
   }: UseLiveIndexSeriesOptions = {},
 ): LiveIndexSeries => {
   const isFocused = useIsFocused();
   const isActive = enabled && isFocused && eventId !== undefined;
   const seriesKey = `${venueId}:${eventId ?? ''}`;
+  const opensAtMs = toEpochMs(opensAt);
   const [held, setHeld] = useState<{
     key: string;
     series: LiveIndexSeries;
+    /** True while the hook waits for `opensAt`. */
+    waiting?: boolean;
   }>({ key: seriesKey, series: IDLE_SERIES });
 
   useEffect(() => {
@@ -135,6 +170,7 @@ export const useLiveIndexSeries = (
     let latest: PredictIndexLive | undefined;
     let status: LiveIndexSeriesStatus = 'loading';
     let errorCount = 0;
+    let lastErrorAt = Number.NEGATIVE_INFINITY;
     let watching = false;
     let disposed = false;
     let dirty = false;
@@ -142,6 +178,7 @@ export const useLiveIndexSeries = (
     let flushTimer: ReturnType<typeof setTimeout> | undefined;
     let retryTimer: ReturnType<typeof setTimeout> | undefined;
     let staleTimer: ReturnType<typeof setTimeout> | undefined;
+    let openTimer: ReturnType<typeof setTimeout> | undefined;
 
     const flush = () => {
       if (!dirty || disposed) {
@@ -172,17 +209,63 @@ export const useLiveIndexSeries = (
       }, wait);
     };
 
-    const watch = () => {
-      if (!watching) {
-        watching = true;
+    // A watch or unwatch call can throw (for example a Venue the service
+    // does not serve). Stop instead of throwing out of an effect or a timer.
+    const stopOnCallFailure = (action: string, error: unknown) => {
+      clearTimeout(retryTimer);
+      retryTimer = undefined;
+      clearTimeout(staleTimer);
+      staleTimer = undefined;
+      clearTimeout(openTimer);
+      openTimer = undefined;
+      if (status === 'stopped') {
+        return;
+      }
+      status = 'stopped';
+      if (disposed) {
+        Logger.log(
+          `useLiveIndexSeries: ${action} failed on release`,
+          error instanceof Error ? error.message : error,
+        );
+        return;
+      }
+      Logger.log(
+        `useLiveIndexSeries: ${action} failed, stopped`,
+        error instanceof Error ? error.message : error,
+      );
+      scheduleFlush();
+    };
+
+    /** @returns Whether the hook now holds the watch. */
+    const watch = (): boolean => {
+      if (watching) {
+        return true;
+      }
+      if (status === 'stopped') {
+        return false;
+      }
+      try {
         watchIndex(venueId, eventId);
+        watching = true;
+        return true;
+      } catch (error) {
+        stopOnCallFailure('watchIndex', error);
+        return false;
       }
     };
 
-    const unwatch = () => {
-      if (watching) {
-        watching = false;
+    /** @returns Whether the release succeeded (or nothing was held). */
+    const unwatch = (): boolean => {
+      if (!watching) {
+        return true;
+      }
+      watching = false;
+      try {
         unwatchIndex(venueId, eventId);
+        return true;
+      } catch (error) {
+        stopOnCallFailure('unwatchIndex', error);
+        return false;
       }
     };
 
@@ -197,14 +280,27 @@ export const useLiveIndexSeries = (
       }, staleAfterMs);
     };
 
-    const onGoodFrame = () => {
-      errorCount = 0;
-      if (retryTimer !== undefined) {
+    const onGoodFrame = ({ isTick }: { isTick: boolean }) => {
+      // A snapshot does not reset the count: a server that repeats "error,
+      // snapshot, error" must still reach `stopped`. Only live ticks that
+      // flow for a full backoff cap with no error do.
+      if (
+        isTick &&
+        errorCount > 0 &&
+        Date.now() - lastErrorAt >= backoffMaxMs
+      ) {
+        errorCount = 0;
+      }
+      if (retryTimer !== undefined || openTimer !== undefined) {
         // Another surface still holds the Event and frames flow: no need to
-        // wait out the backoff.
+        // wait out the backoff or the open time.
         clearTimeout(retryTimer);
         retryTimer = undefined;
-        watch();
+        clearTimeout(openTimer);
+        openTimer = undefined;
+        if (!watch()) {
+          return;
+        }
       }
       if (latest?.settlementAverage?.final) {
         status = 'final';
@@ -227,7 +323,7 @@ export const useLiveIndexSeries = (
       }
       buffer = toOrderedIndexPoints(points, bufferOptions);
       latest = tick;
-      onGoodFrame();
+      onGoodFrame({ isTick: false });
     };
 
     const onTick = (tick: PredictIndexLive) => {
@@ -240,10 +336,50 @@ export const useLiveIndexSeries = (
       appendIndexPoint(
         buffer,
         { time: tick.observedAt, value: tick.average60s },
-        bufferOptions,
+        { ...bufferOptions, final: tick.settlementAverage?.final === true },
       );
       latest = tick;
-      onGoodFrame();
+      onGoodFrame({ isTick: true });
+    };
+
+    const isBeforeOpen = () =>
+      opensAtMs !== undefined && Date.now() < opensAtMs;
+
+    // Releases the Event (if held), counts the error and backs off, or stops
+    // after `maxErrors`. `counted: false` retries at the base delay and
+    // leaves the count alone (no data before the window opens).
+    const backOff = (code: string, { counted }: { counted: boolean }) => {
+      clearTimeout(staleTimer);
+      staleTimer = undefined;
+      if (!unwatch()) {
+        return;
+      }
+
+      if (counted) {
+        errorCount += 1;
+        lastErrorAt = Date.now();
+        if (errorCount >= maxErrors) {
+          status = 'stopped';
+          Logger.log(
+            'useLiveIndexSeries: stopped after repeated index errors',
+            code,
+          );
+          scheduleFlush();
+          return;
+        }
+      }
+
+      status = 'stale';
+      scheduleFlush();
+      const delay = counted
+        ? Math.min(backoffMaxMs, backoffBaseMs * 2 ** (errorCount - 1))
+        : backoffBaseMs;
+      retryTimer = setTimeout(() => {
+        retryTimer = undefined;
+        if (watch()) {
+          armStaleTimer();
+        }
+      }, delay);
     };
 
     const onFailure = (error: PredictIndexError) => {
@@ -261,8 +397,7 @@ export const useLiveIndexSeries = (
       // The server still holds the Event and resumes frames on its own. Keep
       // the watch and send nothing: a release and a new watch would make the
       // server build a new snapshot each backoff for as long as the feed is
-      // behind, and the snapshot would reset the error count, so it would
-      // never stop.
+      // behind.
       if (error.code === LIVE_INDEX_STALE_ERROR_CODE) {
         clearTimeout(staleTimer);
         staleTimer = undefined;
@@ -272,39 +407,22 @@ export const useLiveIndexSeries = (
         }
         return;
       }
-      errorCount += 1;
-      clearTimeout(staleTimer);
-      staleTimer = undefined;
-      unwatch();
-
-      if (errorCount >= maxErrors) {
-        status = 'stopped';
-        Logger.log(
-          'useLiveIndexSeries: stopped after repeated index errors',
-          error.code,
-        );
-        scheduleFlush();
-        return;
-      }
-
-      status = 'stale';
-      scheduleFlush();
-      retryTimer = setTimeout(
-        () => {
-          retryTimer = undefined;
-          watch();
-          armStaleTimer();
-        },
-        Math.min(backoffMaxMs, backoffBaseMs * 2 ** (errorCount - 1)),
-      );
+      backOff(error.code, {
+        counted: !(
+          error.code === LIVE_INDEX_NO_DATA_ERROR_CODE && isBeforeOpen()
+        ),
+      });
     };
 
-    // The server let the Event go (a window closed more than 30 s ago) and
-    // the service has dropped our watch. Not an error: the window is over.
-    // While we are in a backoff we hold no watch, so this does not apply.
+    // The server let the Event go and the service has dropped our watch.
+    // `window_closed` (or no reason): the window is over, not an error.
+    // Another reason (`unavailable`): the feed went away; back off and try
+    // again inside the error budget. While we are in a backoff we hold no
+    // watch, so this does not apply.
     const onReleased = (released: {
       venueId: PredictVenueId;
       eventId: PredictEntityId;
+      reason?: string;
     }) => {
       if (
         released.venueId !== venueId ||
@@ -316,8 +434,16 @@ export const useLiveIndexSeries = (
       watching = false;
       clearTimeout(staleTimer);
       staleTimer = undefined;
-      status = 'final';
-      scheduleFlush();
+      if (
+        status === 'final' ||
+        released.reason === undefined ||
+        released.reason === LIVE_INDEX_WINDOW_CLOSED_REASON
+      ) {
+        status = 'final';
+        scheduleFlush();
+        return;
+      }
+      backOff(released.reason, { counted: true });
     };
 
     // Listen before watching: the service replays its last snapshot
@@ -335,18 +461,45 @@ export const useLiveIndexSeries = (
     messenger.subscribe(failedEvent, onFailure);
     messenger.subscribe(releasedEvent, onReleased);
 
-    // Drop what an earlier session left (a stopped or stale series). This
-    // does not start the flush interval, so a replayed frame still shows now.
-    setHeld((previous) =>
-      previous.key === seriesKey && previous.series === IDLE_SERIES
-        ? previous
-        : {
-            key: seriesKey,
-            series: { ...IDLE_SERIES, status: 'loading' },
-          },
-    );
-    watch();
-    armStaleTimer();
+    const start = () => {
+      // Drop what an earlier session left (a stopped or stale series). This
+      // does not start the flush interval, so a replayed frame still shows
+      // now.
+      setHeld((previous) =>
+        previous.key === seriesKey &&
+        previous.series === IDLE_SERIES &&
+        !previous.waiting
+          ? previous
+          : {
+              key: seriesKey,
+              series: { ...IDLE_SERIES, status: 'loading' },
+            },
+      );
+      if (watch()) {
+        armStaleTimer();
+      }
+    };
+
+    // Before the open time the server has no data for the Event: wait and
+    // watch at the open instead of spending the error budget.
+    const waitForOpen = () => {
+      if (opensAtMs === undefined || Date.now() >= opensAtMs) {
+        start();
+        return;
+      }
+      openTimer = setTimeout(
+        () => {
+          openTimer = undefined;
+          waitForOpen();
+        },
+        Math.min(MAX_TIMER_DELAY_MS, opensAtMs - Date.now()),
+      );
+    };
+
+    if (isBeforeOpen()) {
+      setHeld({ key: seriesKey, series: IDLE_SERIES, waiting: true });
+    }
+    waitForOpen();
 
     return () => {
       disposed = true;
@@ -357,6 +510,7 @@ export const useLiveIndexSeries = (
       clearTimeout(flushTimer);
       clearTimeout(retryTimer);
       clearTimeout(staleTimer);
+      clearTimeout(openTimer);
       unwatch();
     };
   }, [
@@ -371,11 +525,13 @@ export const useLiveIndexSeries = (
     backoffBaseMs,
     backoffMaxMs,
     staleAfterMs,
+    opensAtMs,
   ]);
 
   return useMemo(() => {
-    const series = held.key === seriesKey ? held.series : IDLE_SERIES;
-    if (!isActive) {
+    const matches = held.key === seriesKey;
+    const series = matches ? held.series : IDLE_SERIES;
+    if (!isActive || (matches && held.waiting)) {
       return series === IDLE_SERIES ? series : { ...series, status: 'idle' };
     }
     return series.status === 'idle' ? { ...series, status: 'loading' } : series;
