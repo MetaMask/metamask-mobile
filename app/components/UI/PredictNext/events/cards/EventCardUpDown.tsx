@@ -21,6 +21,7 @@ import {
   getWindowTimeRemainingMs,
   useLiveIndexSeries,
   useLiveWindowAllowed,
+  usePriceToBeatRefresh,
   useSharedNowMs,
   useWindowRollover,
   type PredictEventLiveWindow,
@@ -233,6 +234,13 @@ const UpDownContent = ({
   const chartValues = usePointValues(series.points);
 
   const { priceToBeat, priceDecimals } = windowInfo;
+  // The Venue sets the price to beat some seconds after the open, often after
+  // the Feed handed this window over. Read the Feed again until it arrives:
+  // the same read brings the Market's first prices.
+  usePriceToBeatRefresh(event.venueId, event.id, {
+    opensAt: liveWindow.startsAt,
+    enabled: !priceToBeat && isLiveAllowed && !isClosed && !hasGivenUp,
+  });
   // A window with no price to beat yet has no target line and no gap.
   const delta = getWindowPriceDelta(
     series.latest?.average60s,
