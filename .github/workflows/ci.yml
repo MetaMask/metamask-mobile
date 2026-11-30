@@ -1756,10 +1756,15 @@ jobs:
           - { suite: integration, script: 'test:integration:ci', total: 2, shard: 1 }
           - { suite: integration, script: 'test:integration:ci', total: 2, shard: 2 }
     steps:
+      # Depth 2 keeps the first parent of the pull request merge commit.
       - uses: namespacelabs/nscloud-checkout-action@938f5d2d403d6224d9a0c0dc559b1dae09c2ede4 # v8.1.1
         if: ${{ env.RESOLVED_RUNNER_PROVIDER == 'namespace' }}
+        with:
+          fetch-depth: 2
       - uses: actions/checkout@v6
         if: ${{ env.RESOLVED_RUNNER_PROVIDER != 'namespace' }}
+        with:
+          fetch-depth: 2
       - name: Download CI JS deps artifact
         id: download-ci-js-deps
         if: ${{ env.RESOLVED_RUNNER_PROVIDER != 'namespace' && needs.prepare-ci-js-deps.result == 'success' }}
@@ -1780,15 +1785,21 @@ jobs:
           SCRIPT: ${{ matrix.script }}
           SHARD: ${{ matrix.shard }}
           TOTAL: ${{ matrix.total }}
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+          MERGE_GROUP_BASE_SHA: ${{ github.event.merge_group.base_sha }}
           NODE_OPTIONS: ${{ env.RESOLVED_RUNNER_PROVIDER == 'namespace' && '--max-old-space-size=12288' || '--max-old-space-size=20480' }}
         run: |
           out=related-tests-shadow
           results="$RUNNER_TEMP/jest-results.json"
           mkdir -p "$out"
 
-          git fetch --no-tags --depth=1 origin "$BASE_SHA"
-          git diff --name-only --no-renames -z "$BASE_SHA" HEAD > "$RUNNER_TEMP/changed-files.z"
+          # A pull request checks out its merge commit, whose first parent is the base
+          # branch tip it was merged into. The event's base.sha can be older than that.
+          base=HEAD^1
+          if [ "$GITHUB_EVENT_NAME" = merge_group ]; then
+            base=$MERGE_GROUP_BASE_SHA
+            git fetch --no-tags --depth=1 origin "$base"
+          fi
+          git diff --name-only --no-renames -z "$base" HEAD > "$RUNNER_TEMP/changed-files.z"
           mapfile -d '' -t files < "$RUNNER_TEMP/changed-files.z"
           tr '\0' '\n' < "$RUNNER_TEMP/changed-files.z" > "$out/changed-files.txt"
           # The "./" prefix keeps a path that starts with "-" from being read as an option.
@@ -1813,7 +1824,7 @@ jobs:
           full=$(yarn "$SCRIPT" --listTests --shard="$SHARD/$TOTAL" | grep -c "^$PWD/" || true)
 
           jq -n \
-            --arg suite "$SUITE" --arg event "$GITHUB_EVENT_NAME" --arg sha "$GITHUB_SHA" --arg base "$BASE_SHA" \
+            --arg suite "$SUITE" --arg event "$GITHUB_EVENT_NAME" --arg sha "$GITHUB_SHA" --arg base "$(git rev-parse "$base")" \
             --argjson shard "$SHARD" --argjson total "$TOTAL" --argjson changed "${#files[@]}" \
             --argjson selected "$selected" --argjson full "$full" \
             --argjson seconds "$seconds" --argjson exit_code "$exit_code" \
