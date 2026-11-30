@@ -51,7 +51,6 @@ import {
   filterHomeSectionsForUpDown,
   getHomeSectionTitle,
   planHomeFeedReads,
-  selectHomeSections,
   type HomeFeedReadPlan,
   type HomeSectionView,
 } from './internal/homeSections';
@@ -61,6 +60,7 @@ import {
   type HomeFeedRead,
 } from './internal/HomeFeedReads';
 import { useHomeReadSize } from './internal/useHomeReadSize';
+import { useHomeSections } from './internal/useHomeSections';
 import { useLiveNowPollInterval } from './internal/useLiveNowPollInterval';
 import { HomeGamesError } from './internal/HomeGamesError';
 import { HomeHeaderActions } from './internal/HomeHeaderActions';
@@ -111,19 +111,11 @@ const PredictHomeView = ({
     useHeaderGlassInset(isGlassHeader, topInset);
   // Rows are chosen once per Feed read, so their order is the reads'
   // snapshot: a Game that goes live through streamed data keeps its place
-  // until the next Feed read (see selectHomeSections). Rows still loading
-  // show skeletons, so their partial picks are neither shown nor watched.
-  // Up/Down windows are judged at the time of the read (no clock runs here):
-  // a closed window's card reads its Feed again, and that new read picks
-  // again.
-  const home = useMemo(
-    () =>
-      selectHomeSections(sections, reads, isConstrained, {
-        isEnabled: isUpDownEnabled,
-        nowMs: Date.now(),
-      }),
-    [sections, reads, isConstrained, isUpDownEnabled],
-  );
+  // until the next Feed read. Rows still loading show skeletons, so their
+  // partial picks are neither shown nor watched. Up/Down windows are judged
+  // again at each window boundary, so a closed window leaves even when a
+  // refetch returns the same data (see useHomeSections).
+  const home = useHomeSections(sections, reads, isConstrained, isUpDownEnabled);
   const sectionKeys = useMemo(
     () => home.sections.map((section) => section.key),
     [home],

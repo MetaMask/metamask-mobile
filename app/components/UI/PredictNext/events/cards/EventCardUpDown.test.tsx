@@ -1,12 +1,19 @@
 import React from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { Path } from 'react-native-svg';
+import { mockTheme } from '../../../../../util/theme';
 import cryptoUpDownLiveFeed from '../../contracts/v1/fixtures/crypto-up-down-live-feed.json';
 import cryptoUpDownPriceTbdFeed from '../../contracts/v1/fixtures/crypto-up-down-live-feed-price-tbd.json';
 import { parsePredictFeed } from '../../contracts/v1/marketData';
-import type { PredictEvent, PredictTimestamp } from '../../types';
+import type {
+  PredictEvent,
+  PredictOutcome,
+  PredictTimestamp,
+} from '../../types';
 import {
   useLiveIndexSeries,
   useLiveWindowAllowed,
+  usePriceToBeatRefresh,
   useSharedNowMs,
   useWindowRollover,
   type LiveIndexSeries,
@@ -21,6 +28,7 @@ jest.mock('../window', () => ({
   ...jest.requireActual('../window'),
   useLiveIndexSeries: jest.fn(),
   useLiveWindowAllowed: jest.fn(),
+  usePriceToBeatRefresh: jest.fn(),
   useSharedNowMs: jest.fn(),
   useWindowRollover: jest.fn(),
 }));
@@ -325,6 +333,158 @@ describe('EventCardUpDown', () => {
       renderCard();
 
       expect(useWindowRollover).toHaveBeenLastCalledWith('kalshi', ID, false);
+    });
+  });
+  describe('status line', () => {
+    it.each([
+      ['live', 'live', CLOSES_AT - 11 * 60_000, 'Live, 11:00 left'],
+      ['stale', 'stale', CLOSES_AT - 11 * 60_000, 'Price delayed, 11:00 left'],
+      ['closing', 'live', CLOSES_AT - 42_000, 'Closing, 00:42 left'],
+    ] as const)(
+      'names the %s phase and the time left for a screen reader',
+      (phase, status, nowMs, label) => {
+        givenNow(nowMs);
+        givenSeries(series(status, '60512.84', ['60480.10', '60512.84']));
+
+        renderCard();
+
+        expect(screen.getByTestId(TestIds.status(ID))).toHaveProp(
+          'accessibilityLabel',
+          label,
+        );
+        expect(
+          screen.getByTestId(TestIds.statusDot(ID, phase)),
+        ).toBeOnTheScreen();
+      },
+    );
+
+    it('draws the dot as an outlined ring while the price is delayed', () => {
+      givenSeries(series('stale', '60512.84', ['60480.10', '60512.84']));
+
+      renderCard();
+
+      expect(screen.getByTestId(TestIds.statusDot(ID, 'stale'))).toHaveStyle({
+        borderWidth: 1,
+        backgroundColor: 'transparent',
+      });
+    });
+
+    it('draws a filled dot while the price is live', () => {
+      renderCard();
+
+      expect(screen.getByTestId(TestIds.statusDot(ID, 'live'))).not.toHaveStyle(
+        { backgroundColor: 'transparent' },
+      );
+    });
+  });
+
+  describe('hand-over to a window whose price to beat is not set yet', () => {
+    const NEXT_ID = 'KXBTC15M-26NOV261830' as PredictEvent['id'];
+    const NEXT_OPENS_AT = CLOSES_AT;
+    const [liveMarket] = LIVE_EVENT.markets;
+    const unpriced = (outcome: PredictOutcome): PredictOutcome => ({
+      ...outcome,
+      bidPrice: undefined,
+      askPrice: undefined,
+    });
+    const nextWindow = (priced: boolean): PredictEvent => ({
+      ...LIVE_EVENT,
+      id: NEXT_ID,
+      startsAt: new Date(NEXT_OPENS_AT).toISOString() as PredictTimestamp,
+      closesAt: new Date(
+        NEXT_OPENS_AT + 15 * 60_000,
+      ).toISOString() as PredictTimestamp,
+      markets: [
+        {
+          ...liveMarket,
+          outcomes: priced
+            ? liveMarket.outcomes
+            : [
+                unpriced(liveMarket.outcomes[0]),
+                unpriced(liveMarket.outcomes[1]),
+              ],
+        },
+      ],
+      window: LIVE_EVENT.window && {
+        ...LIVE_EVENT.window,
+        priceToBeat: priced ? LIVE_EVENT.window.priceToBeat : null,
+      },
+    });
+    const lineStroke = () => screen.UNSAFE_getByType(Path).props.stroke;
+
+    beforeEach(() => {
+      givenNow(NEXT_OPENS_AT + 15_000);
+    });
+
+    it('reads the Feed for the price to beat, with a grey line, no target pill and pills without odds', () => {
+      renderCard(nextWindow(false), { onOrder: jest.fn() });
+
+      expect(usePriceToBeatRefresh).toHaveBeenLastCalledWith(
+        'kalshi',
+        NEXT_ID,
+        {
+          opensAt: new Date(NEXT_OPENS_AT).toISOString(),
+          enabled: true,
+        },
+      );
+      expect(screen.queryByTestId(TestIds.delta(NEXT_ID))).toBeNull();
+      expect(lineStroke()).toBe(mockTheme.colors.icon.alternative);
+      expect(screen.getByTestId(TestIds.up(NEXT_ID))).toHaveTextContent(
+        'Up · —',
+      );
+      // No ask price means no buy quote: the pill cannot open an order.
+      expect(screen.getByTestId(TestIds.up(NEXT_ID))).toBeDisabled();
+    });
+
+    it('shows the target pill, the line colour and the odds once the Feed read brings them, and stops reading', () => {
+      const onOrder = jest.fn();
+      const view = renderCard(nextWindow(false), { onOrder });
+
+      view.rerender(
+        <EventCardUpDown
+          event={nextWindow(true)}
+          onPress={jest.fn()}
+          onOrder={onOrder}
+        />,
+      );
+
+      expect(screen.getByTestId(TestIds.delta(NEXT_ID))).toHaveTextContent(
+        '+$51.57 above target',
+      );
+      expect(lineStroke()).toBe(mockTheme.colors.success.default);
+      expect(screen.getByTestId(TestIds.up(NEXT_ID))).toHaveTextContent(
+        'Up · 64%',
+      );
+      expect(screen.getByTestId(TestIds.up(NEXT_ID))).toBeEnabled();
+      expect(usePriceToBeatRefresh).toHaveBeenLastCalledWith(
+        'kalshi',
+        NEXT_ID,
+        expect.objectContaining({ enabled: false }),
+      );
+    });
+
+    it('does not read the Feed when the device does not allow live reads', () => {
+      jest.mocked(useLiveWindowAllowed).mockReturnValue(false);
+
+      renderCard(nextWindow(false));
+
+      expect(usePriceToBeatRefresh).toHaveBeenLastCalledWith(
+        'kalshi',
+        NEXT_ID,
+        expect.objectContaining({ enabled: false }),
+      );
+    });
+
+    it('does not read the Feed once the window has closed', () => {
+      givenNow(NEXT_OPENS_AT + 16 * 60_000);
+
+      renderCard(nextWindow(false));
+
+      expect(usePriceToBeatRefresh).toHaveBeenLastCalledWith(
+        'kalshi',
+        NEXT_ID,
+        expect.objectContaining({ enabled: false }),
+      );
     });
   });
 });

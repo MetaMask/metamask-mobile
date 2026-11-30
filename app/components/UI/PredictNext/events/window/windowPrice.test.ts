@@ -43,6 +43,10 @@ describe('getWindowPriceDelta', () => {
 });
 
 describe('formatWindowPrice formatter cache', () => {
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
   it('builds one number formatter per decimals value', () => {
     const create = jest.spyOn(Intl, 'NumberFormat');
 
@@ -51,6 +55,5 @@ describe('formatWindowPrice formatter cache', () => {
     formatWindowPrice('3.00', 7);
 
     expect(create).toHaveBeenCalledTimes(1);
-    create.mockRestore();
   });
 });
