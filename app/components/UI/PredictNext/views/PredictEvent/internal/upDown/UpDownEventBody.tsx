@@ -96,7 +96,16 @@ export const UpDownEventBody = ({
   // released it. Do not hold a watch that can only fail.
   const [isEndedOnOpen] = useState(() => phase !== 'live');
 
-  useWindowResultRefresh(phase === 'closed', onRefresh);
+  const isAwaitingOpen =
+    phase === 'live' &&
+    (!windowInfo.priceToBeat || market.status === 'initialized');
+  useWindowResultRefresh(isAwaitingOpen, onRefresh);
+  // Kalshi can determine the result before the backend stores the settled
+  // price, so a resolved window keeps reading until the Final price arrives.
+  useWindowResultRefresh(
+    phase === 'closed' || (phase === 'resolved' && !windowInfo.settledPrice),
+    onRefresh,
+  );
 
   const isOver = phase !== 'live';
   const isResolved = phase === 'resolved';
