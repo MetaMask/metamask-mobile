@@ -45,8 +45,7 @@ export const useEventPositions = (event: PredictEvent) => {
       const ids = prev.ids;
       const sameLength = ids.length === event.markets.length;
       const sameOrder =
-        sameLength &&
-        ids.every((id, index) => id === event.markets[index].id);
+        sameLength && ids.every((id, index) => id === event.markets[index].id);
       if (sameOrder) {
         return prev.set;
       }
