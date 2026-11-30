@@ -995,7 +995,7 @@ export const useTransakRouting = (config?: UseTransakRoutingConfig) => {
 
             if (idProofForm) {
               const { metadata } = idProofForm;
-              if (!metadata) {
+              if (!metadata?.kycUrl || !metadata.workFlowRunId) {
                 throw new Error('Missing ID proof metadata');
               }
 
