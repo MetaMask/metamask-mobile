@@ -33,13 +33,16 @@ describe('useClearConfirmationOnBackSwipe', () => {
   const mockAddListener = jest.fn().mockReturnValue(mockUnsubscribe);
   const mockBackHandlerRemove = jest.fn();
   const mockOnReject = jest.fn();
+  const mockIsFocused = jest.fn();
 
   beforeEach(() => {
     jest.clearAllMocks();
+    mockIsFocused.mockReturnValue(true);
 
     (useNavigation as jest.Mock).mockReturnValue({
       addListener: mockAddListener,
       goBack: jest.fn(),
+      isFocused: mockIsFocused,
     });
 
     (useConfirmReject as jest.Mock).mockReturnValue({
@@ -205,6 +208,18 @@ describe('useClearConfirmationOnBackSwipe', () => {
       expect(mockOnReject).toHaveBeenCalledTimes(1);
       expect(mockOnReject).toHaveBeenCalledWith(undefined, false);
       expect(result).toBe(true);
+    });
+
+    it('ignores hardware back when the confirmation is not focused', () => {
+      mockIsFocused.mockReturnValue(false);
+
+      renderHook(() => useClearConfirmationOnBackSwipe());
+      const backHandlerCallback = (BackHandler.addEventListener as jest.Mock)
+        .mock.calls[0][1];
+      const result = backHandlerCallback();
+
+      expect(result).toBe(false);
+      expect(mockOnReject).not.toHaveBeenCalled();
     });
 
     it('does not reject on hardware back when confirmation is submitting', () => {

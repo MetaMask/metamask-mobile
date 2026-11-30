@@ -54,6 +54,10 @@ const useClearConfirmationOnBackSwipe = () => {
       const backHandlerSubscription = BackHandler.addEventListener(
         'hardwareBackPress',
         () => {
+          if (!navigation.isFocused()) {
+            return false;
+          }
+
           if (!mmPayRequestInProgressNavHandler.current) {
             rejectConfirmation();
           }
@@ -68,6 +72,7 @@ const useClearConfirmationOnBackSwipe = () => {
   }, [
     mmPayRequestInProgressNavHandler,
     isFullScreenConfirmation,
+    navigation,
     rejectConfirmation,
   ]);
 
