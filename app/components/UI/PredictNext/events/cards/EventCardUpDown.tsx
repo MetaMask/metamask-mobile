@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Box,
   ButtonBase,
@@ -10,6 +10,7 @@ import {
 import { Image as ExpoImage } from 'expo-image';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { strings } from '../../../../../../locales/i18n';
+import type { PredictIndexPoint } from '../../contracts/v1/liveData';
 import type { PredictEvent, PredictMarket, PredictOutcome } from '../../types';
 import { formatAskPricePercent, formatVolume } from '../shared/formatting';
 import { isOutcomeTradeable } from '../shared/tradeable';
@@ -124,6 +125,81 @@ const getPhase = (remainingMs: number, isPriceStale: boolean): UpDownPhase => {
   return isPriceStale ? 'stale' : 'live';
 };
 
+/**
+ * The values of the series for the chart, with the same identity while the
+ * data is the same. `useLiveIndexSeries` gives a new `points` array on each
+ * flush; the last point and the length say whether the data changed.
+ */
+const usePointValues = (points: readonly PredictIndexPoint[]) => {
+  const last = points[points.length - 1];
+  const key = `${points.length}|${last?.time}|${last?.value}`;
+  const [held, setHeld] = useState(() => ({
+    key,
+    values: points.map((point) => Number(point.value)),
+  }));
+  if (held.key === key) {
+    return held.values;
+  }
+  // Derived state, updated during render: the data changed.
+  const next = { key, values: points.map((point) => Number(point.value)) };
+  setHeld(next);
+  return next.values;
+};
+
+interface UpDownStatusProps {
+  eventId: PredictEvent['id'];
+  endsAt: PredictEventLiveWindow['endsAt'];
+  isPriceStale: boolean;
+  /** Called when the window closes (and once on mount), so the card turns its
+   * pills off without subscribing to the clock itself. */
+  onClosedChange: (isClosed: boolean) => void;
+}
+
+/**
+ * The status line: a dot and the `MM:SS` timer. It is the only part of the
+ * card that subscribes to the shared one-second clock, so the card around it
+ * (the chart, the pills) does not re-render each second.
+ */
+const UpDownStatus = React.memo(
+  ({ eventId, endsAt, isPriceStale, onClosedChange }: UpDownStatusProps) => {
+    const nowMs = useSharedNowMs();
+    const remainingMs = getWindowTimeRemainingMs({ endsAt }, nowMs) ?? 0;
+    const isClosed = remainingMs === 0;
+    useEffect(() => {
+      onClosedChange(isClosed);
+    }, [isClosed, onClosedChange]);
+
+    const status = PHASE_STATUS[getPhase(remainingMs, isPriceStale)];
+    const timer = formatWindowTimer(remainingMs);
+    return (
+      <Box
+        twClassName="flex-row items-center gap-1"
+        testID={TestIds.status(eventId)}
+      >
+        <Box
+          twClassName={`h-3 w-3 items-center justify-center rounded-full ${status.haloClassName}`}
+        >
+          <Box
+            twClassName={`h-1.5 w-1.5 rounded-full ${status.dotClassName}`}
+          />
+        </Box>
+        <Text
+          variant={TextVariant.BodyXs}
+          fontWeight={FontWeight.Regular}
+          color={status.color}
+          accessibilityLabel={strings(
+            'predict_next.up_down.countdown_accessibility_label',
+            { time: timer },
+          )}
+          testID={TestIds.countdown(eventId)}
+        >
+          {timer}
+        </Text>
+      </Box>
+    );
+  },
+);
+
 const getWindowMinutes = (liveWindow: PredictEventLiveWindow) => {
   const minutes =
     (Date.parse(liveWindow.endsAt) - Date.parse(liveWindow.startsAt)) /
@@ -141,22 +217,20 @@ const UpDownContent = ({
 }: UpDownContentProps) => {
   const tw = useTailwind();
   const { window: windowInfo, endsAt, market } = liveWindow;
-  const nowMs = useSharedNowMs();
-  const remainingMs = getWindowTimeRemainingMs({ endsAt }, nowMs) ?? 0;
-  const isClosed = remainingMs === 0;
+  // Set by the status line when the window closes. The card itself never
+  // reads the clock.
+  const [isClosed, setIsClosed] = useState(false);
+
+  // A closed window hands over to the next one through the Feed. After the
+  // last try the card hides itself and drops its `index` watch.
+  const hasGivenUp = useWindowRollover(event.venueId, event.id, isClosed);
 
   const isLiveAllowed = useLiveWindowAllowed();
   const series = useLiveIndexSeries(event.venueId, event.id, {
-    enabled: isLiveAllowed,
+    enabled: isLiveAllowed && !hasGivenUp,
   });
-  const phase = getPhase(
-    remainingMs,
-    series.status === 'stale' || series.status === 'stopped',
-  );
-  const status = PHASE_STATUS[phase];
-
-  // A closed window hands over to the next one through the Feed.
-  useWindowRollover(event.venueId, event.id, isClosed);
+  const isPriceStale = series.status === 'stale' || series.status === 'stopped';
+  const chartValues = usePointValues(series.points);
 
   const { priceToBeat, priceDecimals } = windowInfo;
   // A window with no price to beat yet has no target line and no gap.
@@ -179,6 +253,10 @@ const UpDownContent = ({
         });
   const volume = formatVolume(event.volume);
 
+  if (hasGivenUp) {
+    return null;
+  }
+
   return (
     <EventCard.Root
       testID={TestIds.root(event.venueId, event.id)}
@@ -187,7 +265,6 @@ const UpDownContent = ({
       <EventCard.Pressable
         onPress={onPress}
         accessibilityRole="button"
-        accessibilityLabel={title}
         testID={TestIds.content(event.venueId, event.id)}
       >
         <Box twClassName="gap-3.5">
@@ -215,35 +292,17 @@ const UpDownContent = ({
               >
                 {title}
               </Text>
-              <Box
-                twClassName="flex-row items-center gap-1"
-                testID={TestIds.status(event.id)}
-              >
-                <Box
-                  twClassName={`h-3 w-3 items-center justify-center rounded-full ${status.haloClassName}`}
-                >
-                  <Box
-                    twClassName={`h-1.5 w-1.5 rounded-full ${status.dotClassName}`}
-                  />
-                </Box>
-                <Text
-                  variant={TextVariant.BodyXs}
-                  fontWeight={FontWeight.Regular}
-                  color={status.color}
-                  accessibilityLabel={strings(
-                    'predict_next.up_down.countdown_accessibility_label',
-                    { time: formatWindowTimer(remainingMs) },
-                  )}
-                  testID={TestIds.countdown(event.id)}
-                >
-                  {formatWindowTimer(remainingMs)}
-                </Text>
-              </Box>
+              <UpDownStatus
+                eventId={event.id}
+                endsAt={endsAt}
+                isPriceStale={isPriceStale}
+                onClosedChange={setIsClosed}
+              />
             </Box>
           </Box>
           <Box twClassName="-mx-4">
             <UpDownChart
-              points={series.points}
+              values={chartValues}
               priceToBeat={
                 target !== undefined && Number.isFinite(target)
                   ? target
@@ -263,7 +322,8 @@ const UpDownContent = ({
           if (!outcome) {
             return null;
           }
-          const price = formatOdds(outcome.askPrice) ?? '—';
+          const formattedPrice = formatOdds(outcome.askPrice);
+          const price = formattedPrice ?? '—';
           return (
             <ButtonBase
               key={side}
@@ -274,7 +334,13 @@ const UpDownContent = ({
               }
               accessibilityLabel={strings(
                 'predict_next.event.standard_outcome_accessibility_label',
-                { title: event.title, outcome: outcome.label, price },
+                {
+                  title: event.title,
+                  outcome: outcome.label,
+                  price:
+                    formattedPrice ??
+                    strings('predict.market_groups.price_unavailable'),
+                },
               )}
               onPress={() => onOrder?.(event, market, outcome)}
             >

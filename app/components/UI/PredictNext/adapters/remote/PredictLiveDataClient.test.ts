@@ -1107,6 +1107,7 @@ describe('PredictLiveDataClient', () => {
         reason: 'welcome',
         marketWatchCount: 0,
         gameWatchCount: 1,
+        indexWatchCount: 0,
       },
     });
   });
@@ -1154,6 +1155,7 @@ describe('PredictLiveDataClient', () => {
         reason: 'welcome',
         marketWatchCount: 0,
         gameWatchCount: 1,
+        indexWatchCount: 0,
       },
     });
   });

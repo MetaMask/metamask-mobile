@@ -97,12 +97,16 @@ export interface PredictLiveDataServiceIndexFailedEvent {
 }
 
 /**
- * The server let an index Event go (a window that closed more than 30 s
- * ago). Every watcher of it is released and its cache is gone. Not an error.
+ * The server let an index Event go. Every watcher of it is released and its
+ * cache is gone. `reason` is the server's reason: `window_closed` (the window
+ * closed more than 30 s ago, not an error) or `unavailable` (the feed went
+ * away; a watcher can try again).
  */
 export interface PredictLiveDataServiceIndexReleasedEvent {
   type: 'PredictLiveDataService:indexReleased';
-  payload: [{ venueId: PredictVenueId; eventId: PredictEntityId }];
+  payload: [
+    { venueId: PredictVenueId; eventId: PredictEntityId; reason?: string },
+  ];
 }
 
 export type PredictLiveDataServiceActions =
@@ -131,7 +135,10 @@ export interface PredictLiveDataTransportCallbacks {
   onIndexSnapshot: (snapshot: PredictIndexSnapshot) => void;
   onIndexUpdate: (index: PredictIndexLive) => void;
   onIndexError: (error: PredictIndexError) => void;
-  onIndexReleased: (eventIds: readonly PredictEntityId[]) => void;
+  onIndexReleased: (
+    eventIds: readonly PredictEntityId[],
+    reason?: string,
+  ) => void;
 }
 
 export type PredictLiveDataTransportFactory = (
@@ -223,7 +230,8 @@ export class PredictLiveDataService {
       onIndexSnapshot: (snapshot) => this.onIndexSnapshot(snapshot),
       onIndexUpdate: (index) => this.onIndexUpdate(index),
       onIndexError: (error) => this.onIndexError(error),
-      onIndexReleased: (eventIds) => this.onIndexReleased(eventIds),
+      onIndexReleased: (eventIds, reason) =>
+        this.onIndexReleased(eventIds, reason),
     });
     this.#events = new LiveEventSubscriptions({
       resolveEvent: (eventId) => resolveEvent(venueId, eventId),
@@ -371,10 +379,11 @@ export class PredictLiveDataService {
       return;
     }
     // Keep the series a late watcher is replayed in step with the live ticks.
-    appendIndexPoint(entry.points, {
-      time: index.observedAt,
-      value: index.average60s,
-    });
+    appendIndexPoint(
+      entry.points,
+      { time: index.observedAt, value: index.average60s },
+      { final: index.settlementAverage?.final === true },
+    );
     entry.latest = index;
     this.#indexes.values.set(index.eventId, entry);
     this.#messenger.publish('PredictLiveDataService:indexUpdated', index);
@@ -390,7 +399,7 @@ export class PredictLiveDataService {
     this.#messenger.publish('PredictLiveDataService:indexFailed', error);
   }
 
-  onIndexReleased(eventIds: readonly PredictEntityId[]): void {
+  onIndexReleased(eventIds: readonly PredictEntityId[], reason?: string): void {
     eventIds.forEach((eventId) => {
       if (!this.#indexes.watchCounts.delete(eventId)) {
         return;
@@ -399,6 +408,7 @@ export class PredictLiveDataService {
       this.#messenger.publish('PredictLiveDataService:indexReleased', {
         venueId: this.#venueId,
         eventId,
+        ...(reason === undefined ? {} : { reason }),
       });
     });
   }

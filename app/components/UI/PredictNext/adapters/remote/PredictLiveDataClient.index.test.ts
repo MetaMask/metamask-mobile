@@ -1,9 +1,12 @@
 import type { AppStateStatus } from 'react-native';
+import { DevLogger } from '../../../../../core/SDKConnect/utils/DevLogger';
 import Logger from '../../../../../util/Logger';
+import { endTrace } from '../../../../../util/trace';
 import indexFrames from '../../contracts/v1/fixtures/index-topic-frames.json';
 import type { PredictEntityId, PredictVenueId } from '../../types';
 import {
   PREDICT_LIVE_DATA_DEFAULT_INDEX_MAX_PER_CONNECTION,
+  PREDICT_LIVE_DATA_DISCONNECT_LINGER_MS,
   PREDICT_LIVE_DATA_DEFAULT_INDEX_MAX_PER_MESSAGE,
   PredictLiveDataClient,
 } from './PredictLiveDataClient';
@@ -12,6 +15,10 @@ jest.mock('../../../../../util/trace', () => {
   const actual = jest.requireActual('../../../../../util/trace');
   return { ...actual, trace: jest.fn(), endTrace: jest.fn() };
 });
+
+jest.mock('../../../../../core/SDKConnect/utils/DevLogger', () => ({
+  DevLogger: { log: jest.fn() },
+}));
 
 const venueId = 'kalshi' as PredictVenueId;
 const eventId = indexFrames.snapshot.index.eventId as PredictEntityId;
@@ -287,7 +294,7 @@ describe('PredictLiveDataClient index topic', () => {
       socket.message(indexFrames.unsubscribedByServer);
       socket.message(indexFrames.update);
 
-      expect(onIndexReleased).toHaveBeenCalledWith([eventId]);
+      expect(onIndexReleased).toHaveBeenCalledWith([eventId], 'window_closed');
       expect(onIndexError).not.toHaveBeenCalled();
       expect(log).not.toHaveBeenCalled();
       // Both watchers are gone, so the client delivers nothing and a later
@@ -301,14 +308,79 @@ describe('PredictLiveDataClient index topic', () => {
     it('frees the connection slot so the Event can be watched again', async () => {
       const { client } = setup();
       const socket = await connect(client);
+      const others = Array.from(
+        { length: PREDICT_LIVE_DATA_DEFAULT_INDEX_MAX_PER_CONNECTION - 1 },
+        (_value, index) => `KXBTC15M-OTHER-${index}` as PredictEntityId,
+      );
+      // Fill every slot, so a free slot can only come from the release.
+      client.subscribe('index', venueId, others);
       socket.message(indexFrames.unsubscribedByServer);
       socket.send.mockClear();
 
       client.subscribe('index', venueId, [eventId]);
 
       expect(socket.send).toHaveBeenCalledWith(
-        expect.stringContaining('"type":"subscribe"'),
+        JSON.stringify({
+          type: 'subscribe',
+          topic: 'index',
+          venueId,
+          events: [eventId],
+        }),
       );
+    });
+
+    it('gives the freed slot to a watch that waits above the cap', async () => {
+      const log = jest.spyOn(Logger, 'log').mockImplementation(jest.fn());
+      const { client } = setup();
+      const socket = await connect(client);
+      const others = Array.from(
+        { length: PREDICT_LIVE_DATA_DEFAULT_INDEX_MAX_PER_CONNECTION - 1 },
+        (_value, index) => `KXBTC15M-OTHER-${index}` as PredictEntityId,
+      );
+      client.subscribe('index', venueId, others);
+      const waiting = 'KXBTC15M-WAITING' as PredictEntityId;
+      client.subscribe('index', venueId, [waiting]);
+      expect(log).toHaveBeenCalledWith(
+        'PredictLiveDataClient: index subscription limit reached',
+        1,
+        PREDICT_LIVE_DATA_DEFAULT_INDEX_MAX_PER_CONNECTION,
+      );
+      socket.send.mockClear();
+
+      socket.message(indexFrames.unsubscribedByServer);
+
+      expect(socket.send).toHaveBeenCalledTimes(1);
+      expect(socket.send).toHaveBeenCalledWith(
+        JSON.stringify({
+          type: 'subscribe',
+          topic: 'index',
+          venueId,
+          events: [waiting],
+        }),
+      );
+    });
+
+    it('closes the socket after the linger when the release leaves no watch', async () => {
+      const { client } = setup();
+      const socket = await connect(client);
+
+      socket.message(indexFrames.unsubscribedByServer);
+      jest.advanceTimersByTime(PREDICT_LIVE_DATA_DISCONNECT_LINGER_MS - 1);
+      expect(socket.close).not.toHaveBeenCalled();
+      jest.advanceTimersByTime(1);
+
+      expect(socket.close).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps the socket after the release while another watch remains', async () => {
+      const { client } = setup();
+      const socket = await connect(client);
+      client.subscribe('index', venueId, ['KXBTC15M-OTHER' as PredictEntityId]);
+
+      socket.message(indexFrames.unsubscribedByServer);
+      jest.advanceTimersByTime(PREDICT_LIVE_DATA_DISCONNECT_LINGER_MS);
+
+      expect(socket.close).not.toHaveBeenCalled();
     });
 
     it.each(['window_closed', 'unavailable'])(
@@ -319,7 +391,7 @@ describe('PredictLiveDataClient index topic', () => {
 
         socket.message({ ...indexFrames.unsubscribedByServer, reason });
 
-        expect(onIndexReleased).toHaveBeenCalledWith([eventId]);
+        expect(onIndexReleased).toHaveBeenCalledWith([eventId], reason);
       },
     );
 
@@ -380,6 +452,46 @@ describe('PredictLiveDataClient index topic', () => {
 
       expect(onIndexReleased).not.toHaveBeenCalled();
     });
+  });
+
+  it('logs an index error that names no watched Event once per code, to the dev log only', async () => {
+    const log = jest.spyOn(Logger, 'log').mockImplementation(jest.fn());
+    jest.mocked(DevLogger.log).mockClear();
+    const { client, onIndexError } = setup();
+    const socket = await connect(client);
+    const orphan = {
+      ...indexFrames.errorNoLiveData,
+      events: ['KXBTC15M-RELEASED'],
+    };
+
+    socket.message(orphan);
+    socket.message(orphan);
+    socket.message({ ...orphan, code: 'upstream_stale' });
+
+    expect(onIndexError).not.toHaveBeenCalled();
+    expect(log).not.toHaveBeenCalled();
+    expect(DevLogger.log).toHaveBeenCalledTimes(2);
+    expect(DevLogger.log).toHaveBeenCalledWith(
+      'PredictLiveDataClient: index error for no watched Event',
+      orphan.code,
+    );
+  });
+
+  it('records the index watch count in the connect trace', async () => {
+    jest.mocked(endTrace).mockClear();
+    const { client } = setup();
+
+    await connect(client);
+
+    expect(endTrace).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          success: true,
+          reason: 'welcome',
+          indexWatchCount: 1,
+        }),
+      }),
+    );
   });
 
   it('resubscribes the watched Events after a reconnect', async () => {

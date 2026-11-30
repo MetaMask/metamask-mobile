@@ -218,10 +218,23 @@ const PredictFeedContent = ({
     isLoading,
     refetch,
   } = useFeed(venueId, activeTab.feedId, FEED_PARAMS);
-  const feedEvents = useMemo(
-    () => data?.pages.flatMap((page) => page.events) ?? [],
-    [data],
+  // Live Up/Down cards above the list, when the screen has them (flag on and
+  // the Venue catalog serves their Feed key).
+  const liveWindowEvents = useLiveWindowCardEvents(
+    venueId,
+    definition.liveFeedId,
+    LIVE_WINDOW_FEED_PARAMS,
   );
+  // The standard Crypto Feed can list the windows the live block shows. An
+  // Event shows once: in the live block, with its one pair of watches.
+  const feedEvents = useMemo(() => {
+    const liveIds = new Set(liveWindowEvents.map((event) => event.id));
+    return (
+      data?.pages
+        .flatMap((page) => page.events)
+        .filter((event) => !liveIds.has(event.id)) ?? []
+    );
+  }, [data, liveWindowEvents]);
   const [viewableEventIds, setViewableEventIds] = useState<
     readonly PredictEntityId[]
   >([]);
@@ -259,13 +272,6 @@ const PredictFeedContent = ({
     marketScope: 'card',
   });
   const hasInitialError = isError && events.length === 0;
-  // Live Up/Down cards above the list, when the screen has them (flag on and
-  // the Venue catalog serves their Feed key).
-  const liveWindowEvents = useLiveWindowCardEvents(
-    venueId,
-    definition.liveFeedId,
-    LIVE_WINDOW_FEED_PARAMS,
-  );
 
   usePredictNextMeasurement({
     traceName: TraceName.PredictNextFeedView,
@@ -355,13 +361,22 @@ const PredictFeedContent = ({
     return null;
   }, [isFetchingNextPage]);
 
-  let feedContent: React.ReactNode;
+  // Loading and error show in the list, under the live block, so a slow or
+  // failed standard Feed never hides the live cards. With no live cards the
+  // loader and the error fill the screen, as they did.
+  const hasLiveWindows = liveWindowEvents.length > 0;
+  let listEmpty: React.ReactElement | null = hasLiveWindows
+    ? null
+    : renderEmpty();
   if (isLoading) {
-    feedContent = <FeedLoading />;
+    listEmpty = <FeedLoading />;
   } else if (hasInitialError) {
-    feedContent = <FeedError onRetry={handleRetry} />;
-  } else {
-    feedContent = (
+    listEmpty = <FeedError onRetry={handleRetry} />;
+  }
+  const feedContent =
+    (isLoading || hasInitialError) && !hasLiveWindows ? (
+      listEmpty
+    ) : (
       <FlatList
         ref={listRef}
         testID={PredictFeedScreenTestIds.LIST}
@@ -371,7 +386,7 @@ const PredictFeedContent = ({
         keyExtractor={getEventKey}
         ItemSeparatorComponent={EventSeparator}
         ListHeaderComponent={renderLiveWindows}
-        ListEmptyComponent={liveWindowEvents.length > 0 ? null : renderEmpty}
+        ListEmptyComponent={listEmpty}
         ListFooterComponent={renderFooter}
         contentContainerStyle={listContentContainerStyle}
         onEndReached={handleEndReached}
@@ -381,7 +396,6 @@ const PredictFeedContent = ({
         showsVerticalScrollIndicator={false}
       />
     );
-  }
 
   return (
     <FeedScreenFrame definition={definition} onBack={onBack}>

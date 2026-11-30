@@ -41,4 +41,27 @@ describe('sharedClock', () => {
 
     expect(jest.getTimerCount()).toBe(1);
   });
+
+  it('shows the current second on the first render after an idle period', () => {
+    const first = renderHook(() => useSharedNowMs());
+    first.unmount();
+    act(() => {
+      jest.advanceTimersByTime(60_000);
+    });
+
+    const { result } = renderHook(() => useSharedNowMs());
+
+    expect(result.current).toBe(NOW.getTime() + 60_000);
+  });
+
+  it('tells the cards on screen when a new subscriber moves the clock', () => {
+    const { result } = renderHook(() => useSharedNowMs());
+    expect(result.current).toBe(NOW.getTime());
+    // Move the system time without firing the tick timer.
+    jest.setSystemTime(NOW.getTime() + 1_000);
+
+    renderHook(() => useSharedNowMs());
+
+    expect(result.current).toBe(NOW.getTime() + 1_000);
+  });
 });

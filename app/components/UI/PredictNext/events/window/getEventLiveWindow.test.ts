@@ -5,6 +5,7 @@ import {
   parsePredictEvent,
   parsePredictFeed,
 } from '../../contracts/v1/marketData';
+import type { PredictVenueId } from '../../types';
 import { getEventLiveWindow } from './getEventLiveWindow';
 
 jest.mock('../../../../../core/SDKConnect/utils/DevLogger', () => ({
@@ -72,5 +73,38 @@ describe('getEventLiveWindow', () => {
 
   it('returns undefined without a Market', () => {
     expect(getEventLiveWindow({ ...liveEvent, markets: [] })).toBeUndefined();
+  });
+
+  it('returns undefined for an Event of another Venue', () => {
+    expect(
+      getEventLiveWindow({
+        ...liveEvent,
+        venueId: 'polymarket' as PredictVenueId,
+      }),
+    ).toBeUndefined();
+  });
+
+  it('returns undefined when the first Market lacks a no Outcome', () => {
+    const [market] = liveEvent.markets;
+    const [yes] = market.outcomes;
+
+    expect(
+      getEventLiveWindow({
+        ...liveEvent,
+        markets: [{ ...market, outcomes: [yes, { ...yes }] }],
+      }),
+    ).toBeUndefined();
+  });
+
+  it('returns undefined when the first Market lacks a yes Outcome', () => {
+    const [market] = liveEvent.markets;
+    const [, no] = market.outcomes;
+
+    expect(
+      getEventLiveWindow({
+        ...liveEvent,
+        markets: [{ ...market, outcomes: [{ ...no }, no] }],
+      }),
+    ).toBeUndefined();
   });
 });

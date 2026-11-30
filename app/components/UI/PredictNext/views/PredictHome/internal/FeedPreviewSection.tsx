@@ -27,8 +27,12 @@ interface FeedPreviewSectionProps {
   /** The live Up/Down Feed that goes with the section's Feed, when the Venue
    * serves it: its cards show above the section's Events. */
   liveFeedId?: PredictFeedId;
-  /** Most live cards to show. */
-  liveCardLimit: number;
+  /** The most cards to show, live Up/Down cards included: live cards count
+   * toward it, and the section's own Events fill what is left. */
+  cardLimit: number;
+  /** The device tier is not known yet: start no live read, so its size is
+   * never read twice. */
+  isHeld?: boolean;
   /** The catalog's section ID; the section's test IDs use it. */
   sectionId: string;
   title: string;
@@ -58,7 +62,8 @@ interface FeedPreviewSectionProps {
 export const FeedPreviewSection = ({
   venueId,
   liveFeedId,
-  liveCardLimit,
+  cardLimit,
+  isHeld = false,
   sectionId,
   title,
   events,
@@ -70,10 +75,23 @@ export const FeedPreviewSection = ({
   onRetry,
   onLayout,
 }: FeedPreviewSectionProps) => {
-  const liveParams = useMemo(() => ({ limit: liveCardLimit }), [liveCardLimit]);
-  const liveEvents = useLiveWindowCardEvents(venueId, liveFeedId, liveParams);
+  const liveParams = useMemo(() => ({ limit: cardLimit }), [cardLimit]);
+  const liveWindows = useLiveWindowCardEvents(
+    venueId,
+    isHeld ? undefined : liveFeedId,
+    liveParams,
+  );
+  const liveEvents = liveWindows.slice(0, cardLimit);
   const hasLiveEvents = liveEvents.length > 0;
-  const cards = [...liveEvents, ...events];
+  // An Event the live block shows never shows twice: the Crypto Feed can list
+  // the same windows.
+  const liveIds = new Set(liveEvents.map((event) => event.id));
+  const cards = [
+    ...liveEvents,
+    ...events
+      .filter((event) => !liveIds.has(event.id))
+      .slice(0, Math.max(0, cardLimit - liveEvents.length)),
+  ];
 
   const renderEvent = (event: PredictEvent) => {
     const handlePress = () => onOpenEvent(event);

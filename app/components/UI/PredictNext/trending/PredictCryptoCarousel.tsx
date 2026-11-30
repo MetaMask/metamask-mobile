@@ -78,8 +78,8 @@ interface PredictCryptoCarouselProps {
 /**
  * Explore's Crypto tab section: the live Up/Down cards (BTC and ETH) on top,
  * then the standard Crypto cards, in the Predictions carousel layout. It
- * renders nothing, and no divider, unless there are live windows to show or
- * they are loading, so a Venue with no live Feed (and the legacy lane) keeps
+ * renders nothing, and no divider, until there are live windows to show (not
+ * while they load), so a Venue with no live Feed (and the legacy lane) keeps
  * the tab as it was and reads no standard Crypto Feed.
  */
 export const PredictCryptoCarousel = ({
@@ -87,7 +87,9 @@ export const PredictCryptoCarousel = ({
   onViewAll,
 }: PredictCryptoCarouselProps) => {
   const live = usePredictCryptoLiveFeed(refresh);
-  const hasLive = live.isLoading || live.data.length > 0;
+  // Nothing shows, and the standard Crypto Feed is not read, until a live
+  // window is there: a loading skeleton would only vanish for a Venue with none.
+  const hasLive = live.data.length > 0;
   const standard = usePredictTrendingFeed({
     tab: 'crypto',
     refresh,
@@ -100,9 +102,9 @@ export const PredictCryptoCarousel = ({
         ...live.data,
         ...standard.data.filter((market) => !liveIds.has(market.id)),
       ],
-      isLoading: live.isLoading,
+      isLoading: false,
     };
-  }, [live.data, live.isLoading, standard.data]);
+  }, [live.data, standard.data]);
 
   if (!hasLive) {
     return null;
