@@ -165,6 +165,22 @@ describe('PredictEventScreen for an Up/Down window', () => {
       ).toHaveTextContent('Bitcoin up or down');
     });
 
+    it('keeps the category when the close time does not read as a date', async () => {
+      const broken = {
+        ...liveEvent,
+        closesAt: 'soon',
+      } as unknown as PredictEvent;
+      serveEvent(broken);
+      const view = renderEvent(broken, UP_DOWN_ENABLED);
+
+      expect(
+        await view.findByTestId(PredictEventScreenTestIds.CATEGORY),
+      ).toHaveTextContent('crypto');
+      expect(
+        view.queryByTestId(PredictEventScreenTestIds.WINDOW_END),
+      ).not.toBeOnTheScreen();
+    });
+
     it('keeps the category and no end time when the Up/Down flag is off', async () => {
       serveEvent(liveEvent);
       const view = renderEvent(liveEvent, {});
@@ -413,6 +429,113 @@ describe('PredictEventScreen for an Up/Down window', () => {
           EventMarketListTestIds.positionResult(marketId(settledEvent), 'no'),
         ),
       ).toHaveTextContent('Won $20.00');
+    });
+
+    describe('Won or Lost', () => {
+      /** The settled Event's result is "no": Down won. */
+      const downPosition = (overrides: Record<string, unknown>) =>
+        upPosition(settledEvent, {
+          side: 'no',
+          status: 'settled',
+          context: { ...upContext(settledEvent), outcomeLabel: 'Down' },
+          ...overrides,
+        });
+
+      const resultText = async (
+        event: PredictEvent,
+        position: unknown,
+        side: 'yes' | 'no',
+      ) => {
+        serveEvent(event, [position]);
+        const view = renderEvent(event, UP_DOWN_ENABLED);
+        await openPositionsTab(view);
+        return view.findByTestId(
+          EventMarketListTestIds.positionResult(marketId(event), side),
+        );
+      };
+
+      it('shows "Won" for a winner whose PnL is zero because of the entry fee', async () => {
+        const winner = downPosition({
+          costBasis: '1.00',
+          currentValue: '1.00',
+          unrealizedPnl: '0.00',
+          unrealizedPnlPercent: undefined,
+        });
+
+        expect(await resultText(settledEvent, winner, 'no')).toHaveTextContent(
+          'Won $1.00',
+        );
+      });
+
+      it('shows "Won" for a winner whose PnL is below zero', async () => {
+        const winner = downPosition({
+          costBasis: '1.01',
+          currentValue: '1.00',
+          unrealizedPnl: '-0.01',
+          unrealizedPnlPercent: '-0.99',
+        });
+
+        expect(await resultText(settledEvent, winner, 'no')).toHaveTextContent(
+          'Won $1.00',
+        );
+      });
+
+      it('shows "Lost" with the cost when the Position has a cost but no value', async () => {
+        const loser = upPosition(settledEvent, {
+          status: 'settled',
+          costBasis: '12.80',
+          currentValue: undefined,
+          unrealizedPnl: undefined,
+          unrealizedPnlPercent: undefined,
+        });
+
+        expect(await resultText(settledEvent, loser, 'yes')).toHaveTextContent(
+          'Lost $12.80',
+        );
+      });
+
+      it('names the winning side for a winner that has no value', async () => {
+        const winner = downPosition({
+          costBasis: '12.80',
+          currentValue: undefined,
+          unrealizedPnl: undefined,
+          unrealizedPnlPercent: undefined,
+        });
+
+        expect(await resultText(settledEvent, winner, 'no')).toHaveTextContent(
+          'Down won',
+        );
+      });
+
+      it('reads a payout above zero as a win when the Market has no result', async () => {
+        const noResult = withMarket(settledEvent, { result: undefined });
+        const winner = upPosition(noResult, {
+          side: 'no',
+          status: 'settled',
+          costBasis: '1.00',
+          currentValue: '1.00',
+          unrealizedPnl: '0.00',
+          unrealizedPnlPercent: undefined,
+        });
+
+        expect(await resultText(noResult, winner, 'no')).toHaveTextContent(
+          'Won $1.00',
+        );
+      });
+
+      it('reads a payout of zero as a loss when the Market has no result', async () => {
+        const noResult = withMarket(settledEvent, { result: undefined });
+        const loser = upPosition(noResult, {
+          status: 'settled',
+          costBasis: '12.80',
+          currentValue: '0.00',
+          unrealizedPnl: '-12.80',
+        });
+
+        expect(await resultText(noResult, loser, 'yes')).toHaveTextContent(
+          'Lost $12.80',
+        );
+      });
     });
 
     it('says which side won from the Market result when the Position has no cost or value', async () => {

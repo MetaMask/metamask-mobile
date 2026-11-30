@@ -328,7 +328,7 @@ const marketResultSchema = coerce(optional(side), unknown(), (value) =>
   value === 'yes' || value === 'no' ? value : undefined,
 );
 
-/** What the winning side pays, once determined. Presentation only. */
+/** What the yes side pays per contract (0 or 1). Presentation only. */
 const settlementValueSchema = coerce(optional(amount), unknown(), (value) =>
   is(value, amount) ? value : undefined,
 );

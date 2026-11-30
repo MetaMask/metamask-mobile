@@ -123,10 +123,10 @@ const EventAvatar = ({ imageUrl }: { imageUrl: string }) => {
  * style.
  */
 const WindowEndDescription = ({
-  endsAt,
+  endText,
   onInfoPress,
 }: {
-  endsAt: string;
+  endText: string;
   onInfoPress: () => void;
 }) => (
   <Box twClassName="flex-row items-center gap-1">
@@ -136,7 +136,7 @@ const WindowEndDescription = ({
       fontWeight={FontWeight.Medium}
       color={TextColor.TextAlternative}
     >
-      {formatWindowEnd(endsAt)}
+      {endText}
     </Text>
     <Pressable
       accessibilityRole="button"
@@ -180,6 +180,10 @@ export const StandardEventHeader = ({
   window?: StandardEventHeaderWindow;
 }) => {
   const isGlass = useSelector(selectPredictBrandRefreshEnabled) === true;
+  // A close time that does not read as a date leaves the category in place.
+  const windowEnd = windowHeader
+    ? formatWindowEnd(windowHeader.endsAt)
+    : undefined;
   return (
     <HeaderSubpageGlass
       testID={PredictEventScreenTestIds.STANDARD_HEADER}
@@ -202,9 +206,9 @@ export const StandardEventHeader = ({
         accessibilityRole: 'header',
       }}
       description={
-        windowHeader ? (
+        windowHeader && windowEnd ? (
           <WindowEndDescription
-            endsAt={windowHeader.endsAt}
+            endText={windowEnd}
             onInfoPress={windowHeader.onInfoPress}
           />
         ) : (

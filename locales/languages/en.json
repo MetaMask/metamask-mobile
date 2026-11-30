@@ -4028,6 +4028,7 @@
       "countdown_accessibility_label": "{{time}} left in this round",
       "price_to_beat": "Price to beat",
       "settlement_info_accessibility_label": "Learn how this market settles",
+      "settlement_close_accessibility_label": "Close",
       "settlement_title": "How this market settles",
       "settlement_description": "This market settles on the average {{coin}} price over the last {{seconds}} seconds before it closes, as reported by the {{index}} index. It does not settle on the price at the exact moment it closes.",
       "settlement_disclaimer": "This information may be incomplete. Kalshi sets the market rules and decides the final result."
