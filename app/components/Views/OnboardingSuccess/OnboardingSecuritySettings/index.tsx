@@ -13,12 +13,16 @@ import { useAnalytics } from '../../../hooks/useAnalytics/useAnalytics';
 import { SEEDLESS_ONBOARDING_ENABLED } from '../../../../core/OAuthService/OAuthLoginHandlers/constants';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import HeaderStandardGlass from '../../../../component-library/components-temp/HeaderStandardGlass';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import {
+  useSafeAreaInsets,
+  SafeAreaView,
+} from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../core/NavigationService/types';
 import { selectMobileUxBftcConsolidationFlagEnabled } from '../../../../selectors/featureFlagController/basicFunctionalityConsolidation';
 
 const SecuritySettings = () => {
+  const { bottom: bottomInset } = useSafeAreaInsets();
   const tw = useTailwind();
   const [headerInset, setHeaderInset] = useState(0);
   const { isEnabled } = useAnalytics();
@@ -34,7 +38,7 @@ const SecuritySettings = () => {
 
   return (
     <SafeAreaView
-      edges={['left', 'right', 'bottom']}
+      edges={['left', 'right']}
       style={tw.style('flex-1 bg-default')}
     >
       <HeaderStandardGlass
@@ -47,7 +51,10 @@ const SecuritySettings = () => {
       />
       <ScrollView
         style={tw.style('flex-1 pt-4 px-4')}
-        contentContainerStyle={{ paddingTop: headerInset }}
+        contentContainerStyle={[
+          { paddingTop: headerInset },
+          { paddingBottom: bottomInset },
+        ]}
       >
         {!isBasicFunctionalityConsolidationEnabled && (
           <NetworkDetailsCheckSettings />

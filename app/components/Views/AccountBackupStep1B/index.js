@@ -1,12 +1,13 @@
 import React, { useState, useMemo } from 'react';
 import PropTypes from 'prop-types';
 import {
+  View,
   ScrollView,
   TouchableOpacity,
   Image,
   useWindowDimensions,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { connect, useSelector } from 'react-redux';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import {
@@ -79,6 +80,7 @@ BulletText.propTypes = {
 };
 
 const AccountBackupStep1B = (props) => {
+  const { bottom: bottomInset } = useSafeAreaInsets();
   const [showWhySecureWalletModal, setWhySecureWalletModal] = useState(false);
   const { colors } = useTheme();
   const tw = useTailwind();
@@ -143,10 +145,7 @@ const AccountBackupStep1B = (props) => {
   const imgHeight = imgWidth * IMAGE_1_RATIO;
 
   return (
-    <SafeAreaView
-      style={tw.style('flex-1 bg-default')}
-      edges={{ bottom: 'additive' }}
-    >
+    <View style={tw.style('flex-1 bg-default')}>
       <HeaderStandardGlass
         isFloating={false}
         isNativeHeaderEnabled
@@ -154,7 +153,10 @@ const AccountBackupStep1B = (props) => {
         title={metamaskLogoTitle}
       />
       <ScrollView
-        contentContainerStyle={tw.style('flex-grow')}
+        contentContainerStyle={[
+          tw.style('flex-grow'),
+          { paddingBottom: bottomInset },
+        ]}
         style={tw.style('flex-1 bg-default')}
       >
         <Box
@@ -329,7 +331,7 @@ const AccountBackupStep1B = (props) => {
           </Box>
         </Box>
       </ActionModal>
-    </SafeAreaView>
+    </View>
   );
 };
 

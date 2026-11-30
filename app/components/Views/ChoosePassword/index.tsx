@@ -6,8 +6,14 @@ import React, {
   useContext,
   useMemo,
 } from 'react';
-import { AccessibilityInfo, Platform, Keyboard, TextInput } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import {
+  View,
+  AccessibilityInfo,
+  Platform,
+  Keyboard,
+  TextInput,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { captureException } from '@sentry/react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
@@ -229,6 +235,7 @@ async function reimportPrivateKeyAccounts(
 }
 
 const ChoosePassword = () => {
+  const { bottom: bottomInset } = useSafeAreaInsets();
   const { themeAppearance } = useContext(ThemeContext);
   const tw = useTailwind();
   const [headerInset, setHeaderInset] = useState(0);
@@ -923,10 +930,7 @@ const ChoosePassword = () => {
     const showPasswordError = hasLeftPasswordField && !passwordMeetsLength;
 
     return (
-      <SafeAreaView
-        edges={{ bottom: 'additive' }}
-        style={tw.style('flex-1 bg-background-default')}
-      >
+      <View style={tw.style('flex-1 bg-background-default')}>
         <HeaderStandardGlass
           isFloating={false}
           isNativeHeaderEnabled
@@ -941,6 +945,7 @@ const ChoosePassword = () => {
           contentContainerStyle={[
             tw.style('flex-1 px-4'),
             { paddingTop: headerInset },
+            { paddingBottom: bottomInset },
           ]}
           keyboardShouldPersistTaps="handled"
           // Pre-1.21 reflow behavior so the mt-auto CTA lifts with the keyboard
@@ -1127,7 +1132,7 @@ const ChoosePassword = () => {
           onConfirm={onConfirmWarningSheet}
           onDismiss={onDismissWarningSheet}
         />
-      </SafeAreaView>
+      </View>
     );
   };
 
