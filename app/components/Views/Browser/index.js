@@ -477,6 +477,7 @@ export const BrowserPure = (props) => {
               fromExploreSearch={route.params?.fromExploreSearch}
               fromPerps={route.params?.fromPerps}
               fromBenefit={route.params?.fromBenefit}
+              fromRewards={route.params?.fromRewards}
               fromCard={route.params?.fromCard}
               fromWhatsHappening={route.params?.fromWhatsHappening}
               fromMarketInsights={route.params?.fromMarketInsights}
@@ -507,6 +508,7 @@ export const BrowserPure = (props) => {
       route.params?.fromExploreSearch,
       route.params?.fromPerps,
       route.params?.fromBenefit,
+      route.params?.fromRewards,
       route.params?.fromCard,
       route.params?.fromWhatsHappening,
       route.params?.fromMarketInsights,

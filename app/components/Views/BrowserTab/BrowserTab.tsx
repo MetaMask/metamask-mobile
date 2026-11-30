@@ -175,6 +175,7 @@ export const BrowserTab: React.FC<BrowserTabProps> = React.memo(
     fromExploreSearch,
     fromPerps,
     fromBenefit,
+    fromRewards,
     fromCard,
     fromWhatsHappening,
     fromMarketInsights,
@@ -1629,6 +1630,9 @@ export const BrowserTab: React.FC<BrowserTabProps> = React.memo(
         navigateToPerpsHome();
       } else if (fromBenefit) {
         navigation.goBack();
+      } else if (fromRewards) {
+        // The Rewards screen that opened the browser is the previous screen; goBack returns to it.
+        navigation.goBack();
       } else if (fromCard) {
         navigation.navigate(
           Routes.CARD.ROOT,
@@ -1669,6 +1673,7 @@ export const BrowserTab: React.FC<BrowserTabProps> = React.memo(
       fromExploreSearch,
       fromPerps,
       fromBenefit,
+      fromRewards,
       fromCard,
       fromWhatsHappening,
       fromMarketInsights,
