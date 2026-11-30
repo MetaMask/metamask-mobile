@@ -22,6 +22,7 @@ import { MarketStandardCardTestIds } from '../../events/markets/MarketStandardCa
 import type {
   PredictEntityId,
   PredictEvent,
+  PredictTimestamp,
   PredictMarket,
   PredictVenueId,
 } from '../../types';
@@ -144,8 +145,8 @@ const closingIn = (event: PredictEvent, endsInMs: number): PredictEvent => {
   const end = Date.now() + endsInMs;
   return {
     ...event,
-    startsAt: new Date(end - 15 * MINUTE_MS).toISOString(),
-    closesAt: new Date(end).toISOString(),
+    startsAt: new Date(end - 15 * MINUTE_MS).toISOString() as PredictTimestamp,
+    closesAt: new Date(end).toISOString() as PredictTimestamp,
   };
 };
 
@@ -761,7 +762,6 @@ describe('PredictEventScreen for an Up/Down window', () => {
       ) => {
         serveEvent(event, [position]);
         const view = renderEvent(event, UP_DOWN_ENABLED);
-        await openPositionsTab(view);
         return view.findByTestId(
           EventMarketListTestIds.positionResult(marketId(event), side),
         );

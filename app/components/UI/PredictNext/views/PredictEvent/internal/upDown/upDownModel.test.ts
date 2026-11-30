@@ -1,3 +1,4 @@
+import type { PredictIndexLive } from '../../../../contracts/v1/liveData';
 import type { PredictMarket } from '../../../../types';
 import {
   UP_DOWN_FORMAT_TIME,
@@ -13,16 +14,17 @@ import {
   toLivelinePoints,
 } from './upDownModel';
 
-const market = (overrides: Partial<PredictMarket> = {}): PredictMarket => ({
-  id: 'm1',
-  question: 'BTC price up in next 15 mins?',
-  status: 'active',
-  outcomes: [
-    { id: 'm1:yes', side: 'yes', label: 'Up', askPrice: '0.64' },
-    { id: 'm1:no', side: 'no', label: 'Down', askPrice: '0.37' },
-  ],
-  ...overrides,
-});
+const market = (overrides: Partial<PredictMarket> = {}): PredictMarket =>
+  ({
+    id: 'm1',
+    question: 'BTC price up in next 15 mins?',
+    status: 'active',
+    outcomes: [
+      { id: 'm1:yes', side: 'yes', label: 'Up', askPrice: '0.64' },
+      { id: 'm1:no', side: 'no', label: 'Down', askPrice: '0.37' },
+    ],
+    ...overrides,
+  }) as PredictMarket;
 
 describe('getUpDownPagePhase', () => {
   it('is live while the window is open and the Market trades', () => {
@@ -77,7 +79,7 @@ describe('toLivelinePoints', () => {
       toLivelinePoints([
         { time: '2026-11-26T23:00:00.000Z', value: '60461.27' },
         { time: '2026-11-26T23:00:05.000Z', value: '60462.5' },
-      ]),
+      ] as unknown as Parameters<typeof toLivelinePoints>[0]),
     ).toEqual([
       { time: Date.parse('2026-11-26T23:00:00.000Z') / 1000, value: 60461.27 },
       { time: Date.parse('2026-11-26T23:00:05.000Z') / 1000, value: 60462.5 },
@@ -89,7 +91,7 @@ describe('toLivelinePoints', () => {
       toLivelinePoints([
         { time: 'not a date', value: '1' },
         { time: '2026-11-26T23:00:00.000Z', value: 'abc' },
-      ]),
+      ] as unknown as Parameters<typeof toLivelinePoints>[0]),
     ).toEqual([]);
   });
 });
@@ -194,7 +196,7 @@ describe('getSettledPrice', () => {
     coin: 'BTC',
     average60s: '60400.00',
     observedAt: '2026-11-26T23:15:00.000Z',
-  };
+  } as unknown as PredictIndexLive;
 
   it("prefers the backend's settled price", () => {
     expect(getSettledPrice('60461.27', tick)).toBe('60461.27');
