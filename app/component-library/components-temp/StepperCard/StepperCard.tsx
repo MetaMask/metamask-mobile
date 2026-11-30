@@ -72,7 +72,7 @@ const StepperCard = ({
           <Text
             variant={TextVariant.DisplayMd}
             fontFamily={FontFamily.Hero}
-            twClassName="leading-[32px]"
+            twClassName="leading-heading-lg"
             testID={getTestId('title')}
           >
             {step.title}

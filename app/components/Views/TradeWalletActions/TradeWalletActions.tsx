@@ -631,7 +631,7 @@ function TradeWalletActions() {
         )}
         {hasBottomNotch && (
           <View
-            style={tw.style('flex-row mt-[-1px]', { height: bottomMaskHeight })}
+            style={tw.style('flex-row -mt-px', { height: bottomMaskHeight })}
           >
             <View
               style={tw.style(

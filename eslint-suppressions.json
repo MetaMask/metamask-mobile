@@ -732,11 +732,6 @@
       "count": 1
     }
   },
-  "app/components/UI/Rewards/components/RewardsDiscountBadge/RewardsDiscountBadge.tsx": {
-    "design-system/spacing-grid": {
-      "count": 1
-    }
-  },
   "app/components/UI/SDKFeedback/index.tsx": {
     "design-system/spacing-grid": {
       "count": 1
@@ -783,11 +778,6 @@
     }
   },
   "app/components/UI/SkipAccountSecurityModal/index.js": {
-    "design-system/spacing-grid": {
-      "count": 1
-    }
-  },
-  "app/components/UI/SrpInputGrid/index.tsx": {
     "design-system/spacing-grid": {
       "count": 1
     }
@@ -1151,11 +1141,6 @@
   "app/components/Views/SocialLeaderboard/shell/filters/SocialFiltersBottomSheet.tsx": {
     "design-system/spacing-grid": {
       "count": 2
-    }
-  },
-  "app/components/Views/TradeWalletActions/TradeWalletActions.tsx": {
-    "design-system/spacing-grid": {
-      "count": 1
     }
   },
   "app/components/Views/TrendingView/components/PillRow.tsx": {

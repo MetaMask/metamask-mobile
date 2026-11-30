@@ -215,7 +215,7 @@ const PredictMarketMultiple: React.FC<PredictMarketMultipleProps> = ({
                 color={TextColor.TextDefault}
                 fontWeight={FontWeight.Medium}
                 style={tw.style(
-                  isCarousel ? 'leading-[20px]' : 'leading-[24px]',
+                  isCarousel ? 'leading-body-xs' : 'leading-heading-md',
                 )}
                 numberOfLines={isCarousel ? 2 : undefined}
               >

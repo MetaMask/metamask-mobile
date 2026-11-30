@@ -20,7 +20,7 @@ const PredictMarketCardSkeleton: React.FC = () => {
       >
         <View style={tw.style('gap-6')}>
           {/* Title skeleton */}
-          <View style={tw.style('w-[80%] h-5 rounded')} />
+          <View style={tw.style('w-4/5 h-5 rounded')} />
 
           {/* Outcome rows skeleton */}
           <View style={tw.style('gap-2')}>
@@ -28,7 +28,7 @@ const PredictMarketCardSkeleton: React.FC = () => {
             <View style={tw.style('flex-row items-center gap-3')}>
               <View style={tw.style('w-6 h-6 rounded-lg')} />
               <View style={tw.style('flex-1')}>
-                <View style={tw.style('w-[60%] h-4 rounded')} />
+                <View style={tw.style('w-3/5 h-4 rounded')} />
               </View>
               <View style={tw.style('w-8 h-4 rounded')} />
             </View>
@@ -37,7 +37,7 @@ const PredictMarketCardSkeleton: React.FC = () => {
             <View style={tw.style('flex-row items-center gap-3')}>
               <View style={tw.style('w-6 h-6 rounded-lg')} />
               <View style={tw.style('flex-1')}>
-                <View style={tw.style('w-[50%] h-4 rounded')} />
+                <View style={tw.style('w-1/2 h-4 rounded')} />
               </View>
               <View style={tw.style('w-8 h-4 rounded')} />
             </View>

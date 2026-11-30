@@ -234,7 +234,7 @@ const RewardsClaimBottomSheetModal = ({
 
   const renderTitle = () => (
     <Box twClassName="flex-row items-center justify-between w-full">
-      <Text variant={TextVariant.HeadingLg} twClassName="w-[80%]">
+      <Text variant={TextVariant.HeadingLg} twClassName="w-4/5">
         {title}
       </Text>
       <Box

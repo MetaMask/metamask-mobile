@@ -38,7 +38,7 @@ export const RewardsDiscountBadge: React.FC<{
         angleCenter={{ x: 0.5, y: 0.7 }}
         locations={[0.3, 0.9]}
         colors={borderColors}
-        style={tw.style('flex-1 w-full h-full rounded-[4px] p-[1px]')}
+        style={tw.style('flex-1 w-full h-full rounded-[4px] p-px')}
       >
         <Box twClassName="rounded-[4px] bg-default">
           <Box twClassName="filter blur-sm max-w-min w-min flex flex-row rounded-sm whitespace-nowrap px-2 py-0 gap-1 bg-warning-default bg-opacity-10 items-center">

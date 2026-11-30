@@ -333,7 +333,7 @@ function OrdersTabs<TOpen, THistory>({
   return (
     <Box testID={OrdersTabsSelectorsIDs.CONTAINER} twClassName="grow">
       <Box gap={2}>
-        <Box twClassName="border-t-[1px] border-muted" />
+        <Box twClassName="border-t border-muted" />
         <TabsBar
           tabs={tabs}
           activeIndex={activeIndex}

@@ -95,7 +95,7 @@ const BalanceEmptyState: React.FC<BalanceEmptyStateProps> = ({
           variant={TextVariant.DisplayMd}
           color={TextColor.TextDefault}
           fontFamily={FontFamily.Hero}
-          twClassName="leading-[32px]"
+          twClassName="leading-heading-lg"
           testID={`${testID}-title`}
         >
           {strings('wallet.fund_your_wallet')}

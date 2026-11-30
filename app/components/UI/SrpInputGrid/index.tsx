@@ -467,7 +467,7 @@ const SrpInputGrid = React.forwardRef<SrpInputGridRef, SrpInputGridProps>(
         )}
 
         {(showPaste || showClearAll) && (
-          <Box twClassName="flex-row justify-end items-end pt-1 pb-[1px]">
+          <Box twClassName="flex-row justify-end items-end pt-1 pb-px">
             <Button
               variant={ButtonVariant.Tertiary}
               onPress={showClearAll ? handleClear : handlePaste}

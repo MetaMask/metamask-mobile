@@ -84,7 +84,7 @@ const WhatsHappeningExpandedCardSkeleton: React.FC<
                       <View style={tw.style('w-10 h-10 rounded-full')} />
                       <View style={tw.style('flex-1 gap-1.5')}>
                         <View style={tw.style('w-[55%] h-4 rounded')} />
-                        <View style={tw.style('w-[40%] h-3 rounded')} />
+                        <View style={tw.style('w-2/5 h-3 rounded')} />
                       </View>
                     </View>
                     <View style={tw.style('w-[72px] h-9 rounded-lg')} />

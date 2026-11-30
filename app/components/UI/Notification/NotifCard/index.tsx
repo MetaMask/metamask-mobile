@@ -78,7 +78,7 @@ const NotifCard = ({
               <Text
                 variant={TextVariant.BodyXs}
                 fontWeight={FontWeight.Medium}
-                twClassName="leading-[20px]"
+                twClassName="leading-body-xs"
               >
                 {title}
               </Text>
