@@ -169,6 +169,7 @@ describe('useSectionPerformance', () => {
       expect(mockEndTrace).toHaveBeenCalledWith(
         expect.objectContaining({
           name: TraceName.HomepageSectionTimeToContent,
+          status: 'cancelled',
           data: expect.objectContaining({
             success: false,
             reason: 'unfocused',
@@ -190,6 +191,7 @@ describe('useSectionPerformance', () => {
           data: expect.objectContaining({ success: true }),
         }),
       );
+      expect(mockEndTrace.mock.calls[0][0]).not.toHaveProperty('status');
     });
 
     it('keeps pending frame completion when demand stops after content is ready', () => {
@@ -310,6 +312,7 @@ describe('useSectionPerformance', () => {
       expect(mockEndTrace).toHaveBeenCalledWith(
         expect.objectContaining({
           name: TraceName.HomepageSectionTimeToContent,
+          status: 'cancelled',
           data: expect.objectContaining({
             success: false,
             reason: 'unmounted',
@@ -371,6 +374,7 @@ describe('useSectionPerformance', () => {
       expect(mockEndTrace).toHaveBeenCalledWith(
         expect.objectContaining({
           name: TraceName.HomepageSectionTimeToContent,
+          status: 'error',
           data: expect.objectContaining({
             content_state: 'error',
             reason: 'content_error',
@@ -381,6 +385,7 @@ describe('useSectionPerformance', () => {
       expect(mockEndTrace).toHaveBeenCalledWith(
         expect.objectContaining({
           name: TraceName.HomepageSectionDataFetch,
+          status: 'error',
           data: expect.objectContaining({
             content_state: 'error',
             reason: 'content_error',
@@ -438,6 +443,7 @@ describe('useSectionPerformance', () => {
       expect(mockEndTrace).toHaveBeenCalledWith(
         expect.objectContaining({
           name: TraceName.HomepageSectionTimeToContent,
+          status: 'cancelled',
           data: expect.objectContaining({
             success: false,
             reason: 'unmounted',
@@ -473,6 +479,7 @@ describe('useSectionPerformance', () => {
       expect(mockEndTrace).toHaveBeenCalledWith(
         expect.objectContaining({
           name: TraceName.HomepageSectionTimeToContent,
+          status: 'cancelled',
           data: expect.objectContaining({
             lifecycle: 'background_reconnect',
             perps_session_id: 'session-id-2',
@@ -528,6 +535,7 @@ describe('useSectionPerformance', () => {
       expect(mockEndTrace).toHaveBeenCalledWith(
         expect.objectContaining({
           name: TraceName.HomepageSectionTimeToContent,
+          status: 'cancelled',
           data: expect.objectContaining({
             lifecycle: 'cold_no_cache',
             perps_session_id: 'session-id-1',
@@ -539,6 +547,7 @@ describe('useSectionPerformance', () => {
       expect(mockEndTrace).toHaveBeenCalledWith(
         expect.objectContaining({
           name: TraceName.HomepageSectionDataFetch,
+          status: 'cancelled',
           data: expect.objectContaining({
             lifecycle: 'cold_no_cache',
             perps_session_id: 'session-id-1',
@@ -562,6 +571,41 @@ describe('useSectionPerformance', () => {
           tags: expect.objectContaining({ lifecycle: 'background_short' }),
           data: expect.objectContaining({
             perps_session_id: 'session-id-2',
+          }),
+        }),
+      );
+    });
+
+    it('marks in-flight TTC and DFD as cancelled when generationKey changes', () => {
+      const { rerender } = renderHook(
+        ({ generationKey }) =>
+          useSectionPerformance({
+            ...defaultConfig,
+            generationKey,
+            isLoading: true,
+          }),
+        { initialProps: { generationKey: 'session-1' } },
+      );
+
+      rerender({ generationKey: 'session-2' });
+
+      expect(mockEndTrace).toHaveBeenCalledWith(
+        expect.objectContaining({
+          name: TraceName.HomepageSectionTimeToContent,
+          status: 'cancelled',
+          data: expect.objectContaining({
+            reason: 'generation_changed',
+            success: false,
+          }),
+        }),
+      );
+      expect(mockEndTrace).toHaveBeenCalledWith(
+        expect.objectContaining({
+          name: TraceName.HomepageSectionDataFetch,
+          status: 'cancelled',
+          data: expect.objectContaining({
+            reason: 'generation_changed',
+            success: false,
           }),
         }),
       );
@@ -642,6 +686,7 @@ describe('useSectionPerformance', () => {
           }),
         }),
       );
+      expect(mockEndTrace.mock.calls[0][0]).not.toHaveProperty('status');
     });
 
     it('does not end the fetch trace if isLoading was never true', () => {
@@ -690,6 +735,7 @@ describe('useSectionPerformance', () => {
       expect(mockEndTrace).toHaveBeenCalledWith(
         expect.objectContaining({
           name: TraceName.HomepageSectionDataFetch,
+          status: 'cancelled',
           data: expect.objectContaining({
             success: false,
             reason: 'unmounted',
@@ -725,6 +771,7 @@ describe('useSectionPerformance', () => {
       expect(mockEndTrace).toHaveBeenCalledWith(
         expect.objectContaining({
           name: TraceName.HomepageSectionDataFetch,
+          status: 'cancelled',
           data: expect.objectContaining({
             lifecycle: 'background_reconnect',
             perps_session_id: 'session-id-2',

@@ -741,11 +741,12 @@ describe('Trace', () => {
     });
 
     it.each([
-      ['ok', SPAN_STATUS_OK],
-      ['error', SPAN_STATUS_ERROR],
+      ['ok', { code: SPAN_STATUS_OK }],
+      ['error', { code: SPAN_STATUS_ERROR }],
+      ['cancelled', { code: SPAN_STATUS_ERROR, message: 'cancelled' }],
     ] as const)(
       'sets the Sentry span status to %s before ending it',
-      (status, code) => {
+      (status, expectedStatus) => {
         updateCachedConsent(true);
 
         const spanEndMock = jest.fn();
@@ -765,12 +766,36 @@ describe('Trace', () => {
         trace({ name: NAME_MOCK, id: ID_MOCK });
         endTrace({ name: NAME_MOCK, id: ID_MOCK, status });
 
-        expect(setStatusMock).toHaveBeenCalledWith({ code });
+        expect(setStatusMock).toHaveBeenCalledWith(expectedStatus);
         expect(setStatusMock.mock.invocationCallOrder[0]).toBeLessThan(
           spanEndMock.mock.invocationCallOrder[0],
         );
       },
     );
+
+    it('does not set span status when status is omitted', () => {
+      updateCachedConsent(true);
+
+      const spanEndMock = jest.fn();
+      const setStatusMock = jest.fn();
+      const spanMock = {
+        end: spanEndMock,
+        setStatus: setStatusMock,
+        setAttribute: jest.fn(),
+      } as unknown as Span;
+
+      startSpanManualMock.mockImplementationOnce((_, fn) =>
+        fn(spanMock, () => {
+          // Intentionally empty
+        }),
+      );
+
+      trace({ name: NAME_MOCK, id: ID_MOCK });
+      endTrace({ name: NAME_MOCK, id: ID_MOCK });
+
+      expect(setStatusMock).not.toHaveBeenCalled();
+      expect(spanEndMock).toHaveBeenCalledTimes(1);
+    });
 
     it('ends Sentry span matching name and default ID', () => {
       updateCachedConsent(true);
@@ -1936,6 +1961,38 @@ describe('Trace', () => {
       );
 
       dateNowSpy.mockRestore();
+    });
+
+    it('preserves cancelled status on buffered endTrace calls when flushed', async () => {
+      const setStatusMock = jest.fn();
+      const spanEndMock = jest.fn();
+      const spanMock = {
+        end: spanEndMock,
+        setStatus: setStatusMock,
+        setAttribute: jest.fn(),
+      } as unknown as Span;
+
+      startSpanManualMock.mockImplementationOnce((_, fn) =>
+        fn(spanMock, () => undefined),
+      );
+
+      updateCachedConsent(false);
+      trace({ name: TraceName.HomepageReady, id: 'buffered-cancel' });
+      endTrace({
+        name: TraceName.HomepageReady,
+        id: 'buffered-cancel',
+        status: 'cancelled',
+        data: { success: false, reason: 'unlock_failed' },
+      });
+
+      updateCachedConsent(true);
+      await flushBufferedTraces();
+
+      expect(setStatusMock).toHaveBeenCalledWith({
+        code: SPAN_STATUS_ERROR,
+        message: 'cancelled',
+      });
+      expect(spanEndMock).toHaveBeenCalledTimes(1);
     });
   });
 

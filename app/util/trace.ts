@@ -661,7 +661,7 @@ export interface EndTraceRequest {
   /**
    * Final status to record on the span.
    */
-  status?: 'ok' | 'error';
+  status?: 'ok' | 'error' | 'cancelled';
 
   /**
    * Custom data to associate with the trace when ending it.
@@ -1028,9 +1028,16 @@ function endSentryTrace(request: EndTraceRequest): void {
   }
 
   if (request.status && pendingTrace.span) {
-    pendingTrace.span.setStatus({
-      code: request.status === 'ok' ? SPAN_STATUS_OK : SPAN_STATUS_ERROR,
-    });
+    if (request.status === 'ok') {
+      pendingTrace.span.setStatus({ code: SPAN_STATUS_OK });
+    } else if (request.status === 'cancelled') {
+      pendingTrace.span.setStatus({
+        code: SPAN_STATUS_ERROR,
+        message: 'cancelled',
+      });
+    } else {
+      pendingTrace.span.setStatus({ code: SPAN_STATUS_ERROR });
+    }
   }
 
   let endTimeRequest = timestamp;

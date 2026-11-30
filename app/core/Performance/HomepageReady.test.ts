@@ -137,6 +137,7 @@ describe('HomepageReady', () => {
 
     expect(mockEndTrace).toHaveBeenCalledWith({
       name: TraceName.HomepageReady,
+      status: 'cancelled',
       data: {
         success: false,
         reason: 'unlock_failed',
@@ -213,6 +214,7 @@ describe('HomepageReady', () => {
 
     expect(mockEndTrace).toHaveBeenCalledWith({
       name: TraceName.HomepageReady,
+      status: 'error',
       data: {
         success: false,
         content_state: 'error',
