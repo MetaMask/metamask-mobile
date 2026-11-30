@@ -4019,6 +4019,14 @@
       "title": "Get started in a few steps",
       "body": "Verify your identity and sign in with Kalshi to trade prediction markets."
     },
+    "up_down": {
+      "section_title": "Crypto",
+      "card_title": "{{coin}} Up/Down - {{minutes}} min",
+      "delta_above_target": "+{{amount}} above target",
+      "delta_below_target": "-{{amount}} below target",
+      "delta_at_target": "At target",
+      "countdown_accessibility_label": "{{time}} left in this round"
+    },
     "event": {
       "your_positions": "Your positions",
       "game_lines": "Game Lines",

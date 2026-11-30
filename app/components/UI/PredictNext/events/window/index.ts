@@ -15,3 +15,23 @@ export {
 } from './useLiveIndexSeries';
 export { getWindowTimeRemainingMs, type WindowClockInput } from './windowClock';
 export { useSharedNowMs } from './sharedClock';
+export { isUpDownCardEvent, useLiveWindowEvents } from './useLiveWindowEvents';
+export { useLiveWindowAllowed } from './useLiveWindowAllowed';
+export {
+  refreshFeedsListingEvent,
+  useWindowRollover,
+  WINDOW_ROLLOVER_MAX_ATTEMPTS,
+  WINDOW_ROLLOVER_RETRY_MS,
+} from './useWindowRollover';
+export {
+  formatWindowPrice,
+  getWindowPriceDelta,
+  type WindowPriceDelta,
+  type WindowPriceDirection,
+} from './windowPrice';
+export { formatWindowTimer } from './windowTimer';
+export {
+  buildWindowChart,
+  type WindowChartGeometry,
+  type WindowChartInput,
+} from './windowChart';

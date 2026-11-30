@@ -28,6 +28,12 @@ import {
 import { getHardwareTier } from '../../../../util/deviceCapability';
 import { useNetworkTier } from '../../../../hooks/useNetworkTier';
 import type { TrendingAsset } from '@metamask/assets-controllers';
+import {
+  PredictCryptoCarousel,
+  selectPredictAvailability,
+  usePredictEntryActions,
+} from '../../../UI/PredictNext';
+import { navigateToExplorePredictionsList } from '../feeds/predictions/predictionsNavigation';
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
@@ -86,20 +92,39 @@ const CryptoTabContent: React.FC<TabProps> = ({
     setFeedActivePillKey(effectiveActiveCryptoPillKey);
   }, [effectiveActiveCryptoPillKey]);
 
-  const topTraders = useMemo(
-    () =>
-      showTopTraders ? (
-        <>
-          <Box twClassName="pb-1">
-            <TopTradersSection
-              source="explore_crypto"
-              prefetchProfiles={prefetchTraderProfiles}
-            />
-          </Box>
-          <SectionDivider />
-        </>
-      ) : null,
-    [showTopTraders, prefetchTraderProfiles],
+  const isPredictEnabled = useSelector(selectPredictAvailability);
+  const { openPredict } = usePredictEntryActions();
+  const listHeader = useMemo(
+    () => (
+      <>
+        {isPredictEnabled ? (
+          <PredictCryptoCarousel
+            refresh={refresh}
+            onViewAll={() =>
+              navigateToExplorePredictionsList(openPredict, 'crypto')
+            }
+          />
+        ) : null}
+        {showTopTraders ? (
+          <>
+            <Box twClassName="pb-1">
+              <TopTradersSection
+                source="explore_crypto"
+                prefetchProfiles={prefetchTraderProfiles}
+              />
+            </Box>
+            <SectionDivider />
+          </>
+        ) : null}
+      </>
+    ),
+    [
+      isPredictEnabled,
+      openPredict,
+      prefetchTraderProfiles,
+      refresh,
+      showTopTraders,
+    ],
   );
 
   if (!showTokensSection) {
@@ -110,7 +135,7 @@ const CryptoTabContent: React.FC<TabProps> = ({
           onRefresh={onRefresh}
           testID={TrendingViewSelectorsIDs.EXPLORE_CRYPTO_SCROLL_VIEW}
         >
-          {topTraders}
+          {listHeader}
         </ExploreScroll>
       </View>
     );
@@ -130,7 +155,7 @@ const CryptoTabContent: React.FC<TabProps> = ({
         idPrefix="tokens"
         testIdPrefix="crypto-tokens"
         listTestId="crypto-tokens-list"
-        ListHeaderComponent={topTraders}
+        ListHeaderComponent={listHeader}
         refreshing={refreshing}
         onRefresh={onRefresh}
         testID={TrendingViewSelectorsIDs.EXPLORE_CRYPTO_SCROLL_VIEW}

@@ -35,6 +35,7 @@ import { useVenueCapabilities } from '../../capabilities';
 import { PredictNextRoutes } from '../../navigation/routes';
 import type { PredictNextStackParamList } from '../../navigation/types';
 import { PredictEventCard } from '../../events/cards';
+import { useLiveWindowCardEvents } from '../../hooks/useLiveWindowCardEvents';
 import type {
   PredictEntityId,
   PredictEvent,
@@ -49,6 +50,8 @@ import { selectPredictBrandRefreshEnabled } from '../../../../../selectors/featu
 
 const FEED_PAGE_LIMIT = 20;
 const FEED_PARAMS = { limit: FEED_PAGE_LIMIT };
+/** One open window per coin, so a short page holds every live card. */
+const LIVE_WINDOW_FEED_PARAMS = { limit: 4 };
 
 const getEventKey = (event: PredictEvent) => `${event.venueId}-${event.id}`;
 
@@ -256,6 +259,13 @@ const PredictFeedContent = ({
     marketScope: 'card',
   });
   const hasInitialError = isError && events.length === 0;
+  // Live Up/Down cards above the list, when the screen has them (flag on and
+  // the Venue catalog serves their Feed key).
+  const liveWindowEvents = useLiveWindowCardEvents(
+    venueId,
+    definition.liveFeedId,
+    LIVE_WINDOW_FEED_PARAMS,
+  );
 
   usePredictNextMeasurement({
     traceName: TraceName.PredictNextFeedView,
@@ -297,6 +307,25 @@ const PredictFeedContent = ({
       <FeedEventRow event={item} onOpenEvent={onOpenEvent} />
     ),
     [onOpenEvent],
+  );
+
+  const renderLiveWindows = useCallback(
+    () =>
+      liveWindowEvents.length > 0 ? (
+        <Box
+          testID={PredictFeedScreenTestIds.LIVE_WINDOWS}
+          twClassName="gap-3 pb-3"
+        >
+          {liveWindowEvents.map((event) => (
+            <FeedEventRow
+              key={getEventKey(event)}
+              event={event}
+              onOpenEvent={onOpenEvent}
+            />
+          ))}
+        </Box>
+      ) : null,
+    [liveWindowEvents, onOpenEvent],
   );
 
   const renderEmpty = useCallback(
@@ -341,7 +370,8 @@ const PredictFeedContent = ({
         renderItem={renderItem}
         keyExtractor={getEventKey}
         ItemSeparatorComponent={EventSeparator}
-        ListEmptyComponent={renderEmpty}
+        ListHeaderComponent={renderLiveWindows}
+        ListEmptyComponent={liveWindowEvents.length > 0 ? null : renderEmpty}
         ListFooterComponent={renderFooter}
         contentContainerStyle={listContentContainerStyle}
         onEndReached={handleEndReached}

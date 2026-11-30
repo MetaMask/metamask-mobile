@@ -13,6 +13,7 @@ import {
   Linking,
   Pressable,
 } from 'react-native';
+import { useQueryClient } from '@tanstack/react-query';
 import { v4 as uuidv4 } from 'uuid';
 import {
   BottomSheet,
@@ -44,6 +45,7 @@ import { useVenueStatus } from '../../../hooks/useVenueStatus';
 import { usePredictImplementation } from '../../../implementation';
 import { getVenueCapabilitySource } from '../../../capabilities/venueCapabilities';
 import { PredictError, PredictErrorCode } from '../../../errors';
+import { refreshFeedsListingEvent } from '../../../events/window';
 import type {
   PredictAmount,
   PredictDecimal,
@@ -480,6 +482,23 @@ export const PredictOrderFlowSheet = ({
     !isStale &&
     !isObserving &&
     (isExpired || Boolean(quoteError) || isSigningRefusal);
+
+  // A Market that stopped trading (an Up/Down window that just closed) is
+  // refused with the message below. Reading its Feeds again moves the surface
+  // behind the sheet on to the next window.
+  const queryClient = useQueryClient();
+  const refusedCode = (commitError ?? quoteError)?.code;
+  const { eventId, venueId } = intent;
+  useEffect(() => {
+    if (
+      refusedCode === PredictErrorCode.MARKET_NOT_TRADEABLE &&
+      eventId !== undefined
+    ) {
+      refreshFeedsListingEvent(queryClient, venueId, eventId).catch(
+        () => undefined,
+      );
+    }
+  }, [refusedCode, queryClient, venueId, eventId]);
 
   /** Leaves the Commit the amount entry shows after a buy that did not
    * settle: the sheet stops presenting it, so the amount quotes again. */

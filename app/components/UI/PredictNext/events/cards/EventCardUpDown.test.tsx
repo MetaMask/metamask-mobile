@@ -1,0 +1,276 @@
+import React from 'react';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import cryptoUpDownLiveFeed from '../../contracts/v1/fixtures/crypto-up-down-live-feed.json';
+import cryptoUpDownPriceTbdFeed from '../../contracts/v1/fixtures/crypto-up-down-live-feed-price-tbd.json';
+import { parsePredictFeed } from '../../contracts/v1/marketData';
+import type { PredictEvent, PredictTimestamp } from '../../types';
+import {
+  useLiveIndexSeries,
+  useLiveWindowAllowed,
+  useSharedNowMs,
+  useWindowRollover,
+  type LiveIndexSeries,
+} from '../window';
+import { EventCardUpDown } from './EventCardUpDown';
+import { EventCardUpDownTestIds as TestIds } from './EventCardUpDown.testIds';
+
+jest.mock('../../../../../core/SDKConnect/utils/DevLogger', () => ({
+  DevLogger: { log: jest.fn() },
+}));
+jest.mock('../window', () => ({
+  ...jest.requireActual('../window'),
+  useLiveIndexSeries: jest.fn(),
+  useLiveWindowAllowed: jest.fn(),
+  useSharedNowMs: jest.fn(),
+  useWindowRollover: jest.fn(),
+}));
+
+const [LIVE_EVENT] = parsePredictFeed(cryptoUpDownLiveFeed).events;
+const [TBD_EVENT] = parsePredictFeed(cryptoUpDownPriceTbdFeed).events;
+const OPENS_AT = Date.parse('2026-11-26T23:00:00.000Z');
+const CLOSES_AT = Date.parse('2026-11-26T23:15:00.000Z');
+const ID = LIVE_EVENT.id;
+
+const point = (minute: number, value: string) => ({
+  time: new Date(OPENS_AT + minute * 60_000).toISOString() as PredictTimestamp,
+  value,
+});
+
+const series = (
+  status: LiveIndexSeries['status'],
+  average60s?: string,
+  values: string[] = average60s ? [average60s] : [],
+): LiveIndexSeries => ({
+  status,
+  points: values.map((value, index) => point(index, value)),
+  errorCount: 0,
+  latest: average60s
+    ? ({ average60s } as NonNullable<LiveIndexSeries['latest']>)
+    : undefined,
+});
+
+const givenNow = (nowMs: number) =>
+  jest.mocked(useSharedNowMs).mockReturnValue(nowMs);
+const givenSeries = (value: LiveIndexSeries) =>
+  jest.mocked(useLiveIndexSeries).mockReturnValue(value);
+
+const renderCard = (
+  event: PredictEvent = LIVE_EVENT,
+  handlers: { onPress?: jest.Mock; onOrder?: jest.Mock } = {},
+) => {
+  const view = render(
+    <EventCardUpDown
+      event={event}
+      onPress={handlers.onPress ?? jest.fn()}
+      onOrder={handlers.onOrder}
+    />,
+  );
+  // The chart draws once it knows its width.
+  const chart = screen.queryByTestId(TestIds.chart(event.id));
+  if (chart) {
+    act(() => {
+      fireEvent(chart, 'layout', {
+        nativeEvent: { layout: { width: 320, height: 72 } },
+      });
+    });
+  }
+  return view;
+};
+
+describe('EventCardUpDown', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    jest.mocked(useLiveWindowAllowed).mockReturnValue(true);
+    givenNow(OPENS_AT + 4 * 60 * 1000);
+    givenSeries(series('live', '60512.84', ['60480.10', '60512.84']));
+  });
+
+  it('shows the coin, the window length, a green dot with the MM:SS timer, the chart and the pills', () => {
+    renderCard();
+
+    expect(screen.getByTestId(TestIds.title(ID))).toHaveTextContent(
+      'BTC Up/Down - 15 min',
+    );
+    expect(screen.getByTestId(TestIds.countdown(ID))).toHaveTextContent(
+      '11:00',
+    );
+    expect(screen.getByTestId(TestIds.chart(ID))).toBeOnTheScreen();
+    expect(screen.getByTestId(TestIds.up(ID))).toHaveTextContent('Up · 64%');
+    expect(screen.getByTestId(TestIds.down(ID))).toHaveTextContent(
+      'Down · 37%',
+    );
+  });
+
+  it('never writes "5 min" and shows no price label, no price line and no comment count', () => {
+    renderCard();
+
+    expect(screen.queryByText(/\b5 min/i)).toBeNull();
+    expect(screen.queryByText('Current price')).toBeNull();
+    expect(screen.queryByText(/Price to beat/)).toBeNull();
+    expect(screen.queryByText(/\$60,512\.84/)).toBeNull();
+    expect(screen.queryByLabelText(/comment/i)).toBeNull();
+  });
+
+  it('shows the volume in the footer, and no footer without one', () => {
+    renderCard({ ...LIVE_EVENT, volume: '1000000' } as PredictEvent);
+    expect(screen.getByTestId(TestIds.volume(ID))).toHaveTextContent('$1M Vol');
+
+    screen.unmount();
+    renderCard({ ...LIVE_EVENT, volume: undefined });
+    expect(screen.queryByTestId(TestIds.volume(ID))).toBeNull();
+  });
+
+  describe('target pill', () => {
+    it('shows the dollar gap above the price to beat', () => {
+      renderCard();
+
+      expect(screen.getByTestId(TestIds.delta(ID))).toHaveTextContent(
+        '+$51.57 above target',
+      );
+    });
+
+    it('shows the dollar gap below the price to beat when the price falls under it', () => {
+      givenSeries(series('live', '60400.00', ['60480.10', '60400.00']));
+
+      renderCard();
+
+      expect(screen.getByTestId(TestIds.delta(ID))).toHaveTextContent(
+        '-$61.27 below target',
+      );
+    });
+
+    it('shows "At target" when the price equals the price to beat', () => {
+      givenSeries(series('live', '60461.27', ['60461.27']));
+
+      renderCard();
+
+      expect(screen.getByTestId(TestIds.delta(ID))).toHaveTextContent(
+        'At target',
+      );
+    });
+  });
+
+  it('prices the Up and Down pills from the Market and opens the Order Flow for each', () => {
+    const onOrder = jest.fn();
+    renderCard(LIVE_EVENT, { onOrder });
+
+    fireEvent.press(screen.getByTestId(TestIds.up(ID)));
+    fireEvent.press(screen.getByTestId(TestIds.down(ID)));
+
+    expect(onOrder).toHaveBeenNthCalledWith(
+      1,
+      LIVE_EVENT,
+      LIVE_EVENT.markets[0],
+      LIVE_EVENT.markets[0].outcomes[0],
+    );
+    expect(onOrder).toHaveBeenNthCalledWith(
+      2,
+      LIVE_EVENT,
+      LIVE_EVENT.markets[0],
+      LIVE_EVENT.markets[0].outcomes[1],
+    );
+  });
+
+  it('opens the Event when the card body is pressed, not the Order Flow', () => {
+    const onPress = jest.fn();
+    const onOrder = jest.fn();
+    renderCard(LIVE_EVENT, { onPress, onOrder });
+
+    fireEvent.press(
+      screen.getByTestId(TestIds.content(LIVE_EVENT.venueId, ID)),
+    );
+
+    expect(onPress).toHaveBeenCalledTimes(1);
+    expect(onOrder).not.toHaveBeenCalled();
+  });
+
+  it('disables the pills when the Event has no order handler', () => {
+    renderCard();
+
+    expect(screen.getByTestId(TestIds.up(ID))).toBeDisabled();
+  });
+
+  describe('price to beat not set yet', () => {
+    it('draws the line with no target pill', () => {
+      renderCard(TBD_EVENT);
+
+      expect(screen.getByTestId(TestIds.chart(TBD_EVENT.id))).toBeOnTheScreen();
+      expect(screen.queryByTestId(TestIds.delta(TBD_EVENT.id))).toBeNull();
+    });
+  });
+
+  describe('loading and stale', () => {
+    it('shows a skeleton in place of the chart until the first frame arrives', () => {
+      givenSeries(series('loading'));
+
+      renderCard();
+
+      expect(screen.getByTestId(TestIds.chartSkeleton(ID))).toBeOnTheScreen();
+      expect(screen.queryByTestId(TestIds.delta(ID))).toBeNull();
+    });
+
+    it.each(['stale', 'stopped'] as const)(
+      'keeps the last data on a %s series and shows the timer',
+      (status) => {
+        givenSeries(series(status, '60512.84', ['60480.10', '60512.84']));
+
+        renderCard();
+
+        expect(screen.getByTestId(TestIds.delta(ID))).toBeOnTheScreen();
+        expect(screen.getByTestId(TestIds.countdown(ID))).toHaveTextContent(
+          '11:00',
+        );
+      },
+    );
+
+    it('asks the live series for no watch when the device does not allow one', () => {
+      jest.mocked(useLiveWindowAllowed).mockReturnValue(false);
+
+      renderCard();
+
+      expect(useLiveIndexSeries).toHaveBeenCalledWith('kalshi', ID, {
+        enabled: false,
+      });
+    });
+  });
+
+  describe('closing and closed', () => {
+    it('keeps the pills live in the last 60 seconds and shows no CLOSING word', () => {
+      givenNow(CLOSES_AT - 60_000);
+      renderCard(LIVE_EVENT, { onOrder: jest.fn() });
+
+      expect(screen.getByTestId(TestIds.countdown(ID))).toHaveTextContent(
+        '01:00',
+      );
+      expect(screen.queryByText(/closing/i)).toBeNull();
+      expect(screen.getByTestId(TestIds.up(ID))).toBeEnabled();
+    });
+
+    it('pads the timer to MM:SS', () => {
+      givenNow(CLOSES_AT - 5_000);
+      renderCard();
+
+      expect(screen.getByTestId(TestIds.countdown(ID))).toHaveTextContent(
+        '00:05',
+      );
+    });
+
+    it('turns the pills off and starts the roll-over at the close, with no result of its own', () => {
+      givenNow(CLOSES_AT + 1000);
+      renderCard(LIVE_EVENT, { onOrder: jest.fn() });
+
+      expect(screen.getByTestId(TestIds.countdown(ID))).toHaveTextContent(
+        '00:00',
+      );
+      expect(screen.getByTestId(TestIds.up(ID))).toBeDisabled();
+      expect(screen.getByTestId(TestIds.down(ID))).toBeDisabled();
+      expect(useWindowRollover).toHaveBeenLastCalledWith('kalshi', ID, true);
+    });
+
+    it('does not start the roll-over while the window is open', () => {
+      renderCard();
+
+      expect(useWindowRollover).toHaveBeenLastCalledWith('kalshi', ID, false);
+    });
+  });
+});

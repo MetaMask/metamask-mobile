@@ -246,7 +246,12 @@ export const renderPredictPortfolioScreen = (
     queryClient,
   );
 
-export const renderPredictFeedScreen = (initialParams: PredictNextFeedParams) =>
+export const renderPredictFeedScreen = (
+  initialParams: PredictNextFeedParams,
+  {
+    remoteFeatureFlags = {},
+  }: { remoteFeatureFlags?: Record<string, unknown> } = {},
+) =>
   renderScreenWithRoutes(
     FeedScreen,
     { name: PredictNextRoutes.FEED },
@@ -254,7 +259,11 @@ export const renderPredictFeedScreen = (initialParams: PredictNextFeedParams) =>
       { name: PredictNextRoutes.HOME, Component: HomeScreen },
       { name: PredictNextRoutes.EVENT, Component: EventScreen },
     ],
-    { state: initialStatePredictNext().build() },
+    {
+      state: initialStatePredictNext()
+        .withRemoteFeatureFlags(remoteFeatureFlags)
+        .build(),
+    },
     { ...initialParams },
   );
 

@@ -22,6 +22,7 @@ import { useBalance } from '../../hooks/useBalance';
 import { getFeedScreen, type FeedScreenId } from '../../navigation/feedScreens';
 import {
   canPerformVenueAction,
+  getVenueLiveCompanionFeedId,
   isVenueSearchSupported,
   useVenueCapabilities,
   type PredictVenueCapabilities,
@@ -48,6 +49,7 @@ import { FeedPreviewSection } from './internal/FeedPreviewSection';
 import { HomeCategoriesSection } from './internal/HomeCategoriesSection';
 import { resolveHomeCategories } from './internal/homeCategories';
 import {
+  getFeedPreviewLiveLimit,
   getHomeSectionTitle,
   planHomeFeedReads,
   selectHomeSections,
@@ -70,6 +72,8 @@ const NO_SECTIONS: readonly PredictHomeSection[] = [];
 
 interface PredictHomeViewProps {
   venueId: PredictVenueId;
+  /** How many live Up/Down cards a preview section shows. */
+  liveCardLimit: number;
   capabilities: PredictVenueCapabilities;
   /** The catalog's Home sections, in display order. */
   sections: readonly PredictHomeSection[];
@@ -79,6 +83,7 @@ interface PredictHomeViewProps {
 
 const PredictHomeView = ({
   venueId,
+  liveCardLimit,
   capabilities,
   sections,
   reads,
@@ -312,6 +317,9 @@ const PredictHomeView = ({
         return read ? (
           <FeedPreviewSection
             key={section.key}
+            venueId={venueId}
+            liveFeedId={getVenueLiveCompanionFeedId(capabilities, section.feed)}
+            liveCardLimit={liveCardLimit}
             sectionId={section.id}
             onLayout={onSectionLayout(section.key)}
             title={getHomeSectionTitle(section.id, section.title)}
@@ -502,6 +510,7 @@ export const PredictHome = () => {
       {(reads) => (
         <PredictHomeView
           venueId={venueId}
+          liveCardLimit={getFeedPreviewLiveLimit(isConstrained ?? false)}
           capabilities={capabilities}
           sections={sections}
           reads={reads}

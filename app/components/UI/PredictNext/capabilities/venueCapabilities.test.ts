@@ -1,5 +1,8 @@
 import { POLYMARKET_STATIC_VENUE_CATALOG } from '../config/venueCatalogs';
-import { KALSHI_STATIC_VENUE_CATALOG } from '../contracts/v1/fixtures/kalshiVenueCatalog';
+import {
+  KALSHI_CRYPTO_UP_DOWN_CATALOG,
+  KALSHI_STATIC_VENUE_CATALOG,
+} from '../contracts/v1/fixtures/kalshiVenueCatalog';
 import {
   PREDICT_VENUE_ACTIONS,
   type PredictFeedId,
@@ -12,6 +15,7 @@ import {
   getVenueCapabilitySource,
   getVenueEnvironment,
   getVenueFeedId,
+  getVenueLiveCompanionFeedId,
   isVenueSearchSupported,
   resolveSurfaceFeeds,
   resolveVenueCapabilities,
@@ -208,6 +212,24 @@ describe('capability selectors', () => {
       'sports-football-nfl-games',
     );
     expect(getVenueFeedId(ready, 'trending')).toBeUndefined();
+  });
+
+  it('gives a Feed its live Up/Down companion only when the Venue serves that key', () => {
+    const withCompanion = resolveVenueCapabilities(
+      KALSHI,
+      read({ data: KALSHI_CRYPTO_UP_DOWN_CATALOG }),
+    );
+
+    expect(getVenueLiveCompanionFeedId(withCompanion, 'crypto')).toBe(
+      'crypto-up-down-live',
+    );
+    expect(getVenueLiveCompanionFeedId(withCompanion, 'nfl-games')).toBe(
+      undefined,
+    );
+    expect(getVenueLiveCompanionFeedId(ready, 'crypto')).toBeUndefined();
+    expect(
+      getVenueLiveCompanionFeedId({ status: 'loading' }, 'crypto'),
+    ).toBeUndefined();
   });
 
   it('reports search support from the descriptor', () => {

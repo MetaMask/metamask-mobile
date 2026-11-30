@@ -40,6 +40,11 @@ const READ_SIZES: Record<
   'feed-preview': { standard: 2, constrained: 1 },
 };
 
+/** How many live Up/Down cards a preview section shows above its Events: as
+ * many as the section reads Events, so a constrained device shows fewer. */
+export const getFeedPreviewLiveLimit = (isConstrained: boolean): number =>
+  READ_SIZES['feed-preview'][isConstrained ? 'constrained' : 'standard'];
+
 /**
  * Whether Home reads short lists on this device: low-end hardware or a slow
  * cellular link. Unknown tiers keep the product default, and so does having
@@ -124,6 +129,8 @@ export type HomeSectionView<TRead extends HomeFeedReadEvents> =
       key: string;
       id: string;
       title: string;
+      /** The Feed the section previews, by key. */
+      feed: PredictFeedKey;
       screen: string;
       events: PredictEvent[];
       /** The preview's own read. */

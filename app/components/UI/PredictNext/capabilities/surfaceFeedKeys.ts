@@ -27,7 +27,18 @@ export const PREDICT_SURFACE_FEED_KEYS = {
     crypto: 'crypto',
     sports: 'sports',
   },
+  /**
+   * The live Up/Down Feed that goes with a standard Feed, by the standard
+   * Feed's key (PRED-1600). A surface that shows the standard Feed (the Crypto
+   * Feed Screen, Home's Crypto preview) puts the live cards above it when the
+   * Venue catalog serves the companion key. The catalog still decides: no key,
+   * no cards, and the flag decides too.
+   */
+  liveCompanions: {
+    crypto: 'crypto-up-down-live',
+  },
 } as const satisfies {
   homepageSlots: Record<string, PredictFeedKey>;
   exploreTabs: Record<string, PredictFeedKey>;
+  liveCompanions: Record<string, PredictFeedKey>;
 };

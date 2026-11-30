@@ -26,7 +26,10 @@ import { PredictFundingService } from '../../../app/components/UI/PredictNext/se
 import { getPredictPortfolioServiceMessenger } from '../../../app/core/Engine/messengers/predict-portfolio-service-messenger';
 import { PREDICT_MARKET_TYPES } from '../../../app/components/UI/PredictNext/constants';
 import { fullGameMoneylineMetadata } from '../../../app/components/UI/PredictNext/contracts/v1/fixtures/fullGameMoneyline';
-import { KALSHI_STATIC_VENUE_CATALOG } from '../../../app/components/UI/PredictNext/contracts/v1/fixtures/kalshiVenueCatalog';
+import {
+  KALSHI_CRYPTO_UP_DOWN_CATALOG,
+  KALSHI_STATIC_VENUE_CATALOG,
+} from '../../../app/components/UI/PredictNext/contracts/v1/fixtures/kalshiVenueCatalog';
 import type {
   PredictGameLive,
   PredictQuote,
@@ -642,6 +645,13 @@ export const PREDICT_NEXT_FEED_IDS = {
   ] as PredictFeedId,
 } as const;
 
+/** The catalog's crypto Feeds, which the default messenger serves empty: no
+ * default test fills them. */
+const EMPTY_FEED_IDS: ReadonlySet<string> = new Set([
+  KALSHI_CRYPTO_UP_DOWN_CATALOG.feeds.crypto,
+  KALSHI_CRYPTO_UP_DOWN_CATALOG.feeds['crypto-up-down-live'],
+]);
+
 /** The Politics topic Feed IDs, which the default messenger serves from
  * `politics`. */
 const POLITICS_FEED_IDS: ReadonlySet<string> = new Set([
@@ -1204,6 +1214,18 @@ export const publishPredictNextGameLiveUpdate = (update: PredictGameLive) =>
 export const publishPredictNextQuoteUpdate = (update: PredictQuote) =>
   publishPredictNextLiveUpdate('PredictLiveDataService:quoteUpdated', update);
 
+/** Delivers an Up/Down index snapshot (the first frame of a watch) to every
+ * listener the screen registered. */
+export const publishPredictNextIndexSnapshot = (snapshot: unknown) =>
+  publishPredictNextLiveUpdate(
+    'PredictLiveDataService:indexSnapshotUpdated',
+    snapshot,
+  );
+
+/** Delivers a live Up/Down index tick to every listener the screen registered. */
+export const publishPredictNextIndexTick = (tick: unknown) =>
+  publishPredictNextLiveUpdate('PredictLiveDataService:indexUpdated', tick);
+
 /** Delivers a deposit status change to every surface that subscribed. */
 export const publishPredictNextDepositStatus = (deposit: unknown) =>
   publishPredictNextLiveUpdate('PredictFundingService:depositStatusChanged', {
@@ -1340,11 +1362,14 @@ export const configurePredictNextFeeds = ({
 
       const feedId = resourceId as PredictFeedId;
       const isPolitics = POLITICS_FEED_IDS.has(feedId);
-      const result = isPolitics
-        ? politics
-        : feedId === PREDICT_NEXT_FEED_IDS.nflGames
-          ? nfl
-          : ncaa;
+      let result = ncaa;
+      if (isPolitics) {
+        result = politics;
+      } else if (feedId === PREDICT_NEXT_FEED_IDS.nflGames) {
+        result = nfl;
+      } else if (EMPTY_FEED_IDS.has(feedId)) {
+        result = [];
+      }
       if (result instanceof Error) {
         return Promise.reject(result);
       }

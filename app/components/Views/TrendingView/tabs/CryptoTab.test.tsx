@@ -10,6 +10,7 @@ import { useABTest } from '../../../../hooks/useABTest';
 import { useCryptoPillFeed } from '../feeds/tokens/useCryptoPillFeed';
 import type { CryptoPillKey } from '../feeds/tokens/cryptoPillConfig';
 import { selectTokenWatchlistEnabled } from '../../../UI/Assets/selectors/featureFlags';
+import { selectPredictAvailability } from '../../../UI/PredictNext';
 import { ExploreActiveTabProvider } from '../ExploreActiveTabContext';
 import CryptoTab from './CryptoTab';
 
@@ -123,6 +124,16 @@ jest.mock('../../../UI/Trending/contexts', () => ({
   }),
 }));
 
+const mockPredictCryptoCarousel = jest.fn(
+  (_props: Record<string, unknown>) => null,
+);
+jest.mock('../../../UI/PredictNext', () => ({
+  PredictCryptoCarousel: (props: Record<string, unknown>) =>
+    mockPredictCryptoCarousel(props),
+  selectPredictAvailability: jest.fn(),
+  usePredictEntryActions: () => ({ openPredict: jest.fn() }),
+}));
+
 jest.mock('../../../../hooks/useABTest', () => ({
   useABTest: jest.fn(() => ({
     variant: { showQuickTradeButton: false },
@@ -139,10 +150,12 @@ const arrangeMocks = ({
   quickTradeEnabled = false,
   watchlistEnabled = false,
   topTradersEnabled = true,
+  predictEnabled = false,
 }: {
   quickTradeEnabled?: boolean;
   watchlistEnabled?: boolean;
   topTradersEnabled?: boolean;
+  predictEnabled?: boolean;
 } = {}) => {
   jest.clearAllMocks();
   mockUseIsFocused.mockReturnValue(true);
@@ -158,6 +171,7 @@ const arrangeMocks = ({
   mockUseSelector.mockImplementation((selector) => {
     if (selector === selectTokenWatchlistEnabled) return watchlistEnabled;
     if (selector === selectSocialLeaderboardEnabled) return topTradersEnabled;
+    if (selector === selectPredictAvailability) return predictEnabled;
     // Other selectors, such as Predict's Active Venue, read the default state.
     return selector({
       engine: { backgroundState },
@@ -217,6 +231,29 @@ describe('CryptoTab — section ordering', () => {
         ]),
       ),
     ).toEqual(['top-traders-section', 'explore-section-tokens']);
+  });
+});
+
+describe('CryptoTab — Predict Up/Down section', () => {
+  it('renders the Up/Down carousel when Predict is available', () => {
+    arrangeMocks({ predictEnabled: true });
+
+    render(<CryptoTab {...defaultTabProps} />);
+
+    expect(mockPredictCryptoCarousel).toHaveBeenCalledWith(
+      expect.objectContaining({
+        refresh: defaultTabProps.refresh,
+        onViewAll: expect.any(Function),
+      }),
+    );
+  });
+
+  it('leaves the Up/Down carousel out when Predict is unavailable', () => {
+    arrangeMocks({ predictEnabled: false });
+
+    render(<CryptoTab {...defaultTabProps} />);
+
+    expect(mockPredictCryptoCarousel).not.toHaveBeenCalled();
   });
 });
 

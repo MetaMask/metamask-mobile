@@ -60,8 +60,38 @@ const readyCapabilities = (
   },
 });
 
+const CRYPTO_SCREEN: PredictVenueFeedScreen = {
+  id: 'crypto',
+  title: 'Crypto',
+  tabs: [{ id: 'all', title: 'All', feed: 'crypto' }],
+};
+
 describe('feedScreens', () => {
   describe('getFeedScreen', () => {
+    it('names the live Up/Down Feed of a tab only when the Venue serves its key', () => {
+      const withKey = readyCapabilities(
+        { crypto: 'venue-crypto', 'crypto-up-down-live': 'venue-live' },
+        [CRYPTO_SCREEN],
+      );
+      const withoutKey = readyCapabilities({ crypto: 'venue-crypto' }, [
+        CRYPTO_SCREEN,
+      ]);
+
+      expect(getFeedScreen('crypto', withKey)?.liveFeedId).toBe('venue-live');
+      expect(getFeedScreen('crypto', withoutKey)).not.toHaveProperty(
+        'liveFeedId',
+      );
+      expect(
+        getFeedScreen(
+          NFL_FEED_SCREEN_ID,
+          readyCapabilities({
+            'nfl-games': 'g',
+            'crypto-up-down-live': 'venue-live',
+          }),
+        )?.liveFeedId,
+      ).toBeUndefined();
+    });
+
     it('labels a known screen and its tabs, resolving each tab to the Venue Feed ID in catalog order', () => {
       const capabilities = readyCapabilities({
         'nfl-props': 'venue-nfl-props',

@@ -88,3 +88,39 @@ export const KALSHI_STATIC_VENUE_CATALOG = {
     ],
   },
 } as const;
+
+/**
+ * The Kalshi catalog once the API serves the crypto Up/Down Feed (PRED-1600):
+ * the `crypto` and `crypto-up-down-live` Feeds, the Crypto Feed Screen, and
+ * Home's Crypto Up/Down preview after Trending. Kept apart from
+ * `KALSHI_STATIC_VENUE_CATALOG`, whose Home sections tests read by position.
+ */
+export const KALSHI_CRYPTO_UP_DOWN_CATALOG = {
+  ...KALSHI_STATIC_VENUE_CATALOG,
+  feeds: {
+    ...KALSHI_STATIC_VENUE_CATALOG.feeds,
+    crypto: 'crypto',
+    'crypto-up-down-live': 'crypto-up-down-live',
+  },
+  screens: [
+    ...KALSHI_STATIC_VENUE_CATALOG.screens,
+    {
+      id: 'crypto',
+      title: 'Crypto',
+      tabs: [{ id: 'all', title: 'All', feed: 'crypto' }],
+    },
+  ],
+  home: {
+    sections: [
+      KALSHI_STATIC_VENUE_CATALOG.home.sections[0],
+      {
+        kind: 'feed-preview',
+        id: 'crypto-up-down',
+        title: 'Crypto Up/Down',
+        feed: 'crypto-up-down-live',
+        screen: 'crypto',
+      },
+      ...KALSHI_STATIC_VENUE_CATALOG.home.sections.slice(1),
+    ],
+  },
+} as const;
