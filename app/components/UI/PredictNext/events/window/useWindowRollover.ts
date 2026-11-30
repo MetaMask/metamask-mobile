@@ -34,7 +34,7 @@ const isEventInFeed = (data: unknown, eventId: PredictEntityId): boolean =>
  * Feeds is not repeated, and a running read is never cancelled
  * (`cancelRefetch: false`), so one tick makes one refresh.
  */
-export const refreshFeedsListingEvent = (
+export const refreshFeedsListingEvent = async (
   queryClient: QueryClient,
   venueId: PredictVenueId,
   eventId: PredictEntityId,
@@ -48,17 +48,17 @@ export const refreshFeedsListingEvent = (
     .sort()
     .join('|');
   if (feeds === '' || refreshesInFlight.has(feeds)) {
-    return Promise.resolve();
+    return;
   }
   refreshesInFlight.add(feeds);
-  return queryClient
-    .invalidateQueries(
+  try {
+    await queryClient.invalidateQueries(
       { queryKey: [FEED_QUERY_NAME, venueId], predicate },
       { cancelRefetch: false },
-    )
-    .finally(() => {
-      refreshesInFlight.delete(feeds);
-    });
+    );
+  } finally {
+    refreshesInFlight.delete(feeds);
+  }
 };
 
 /**
@@ -66,7 +66,7 @@ export const refreshFeedsListingEvent = (
  * must list `eventId` with a valid `window`. A standard Event is left alone,
  * so a surface can call it for any Event it was refused on.
  */
-export const refreshFeedsListingWindow = (
+export const refreshFeedsListingWindow = async (
   queryClient: QueryClient,
   venueId: PredictVenueId,
   eventId: PredictEntityId,
@@ -83,9 +83,9 @@ export const refreshFeedsListingWindow = (
           ),
       ),
     );
-  return isWindowListed
-    ? refreshFeedsListingEvent(queryClient, venueId, eventId)
-    : Promise.resolve();
+  if (isWindowListed) {
+    await refreshFeedsListingEvent(queryClient, venueId, eventId);
+  }
 };
 
 /**
