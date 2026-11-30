@@ -1305,7 +1305,7 @@ describe('EarnInputView', () => {
           amountFiat: '750',
           amountWei: '375000000000000000',
           annualRewardRate: '50%',
-          annualRewardsFiat: '375 USD',
+          annualRewardsFiat: '$375.00',
           annualRewardsToken: '0.1875 ETH',
           estimatedGasFee: '0.25',
           estimatedGasFeePercentage: '66%',

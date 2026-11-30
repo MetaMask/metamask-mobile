@@ -3,7 +3,7 @@ import { useSelector } from 'react-redux';
 import { CaipAssetType } from '@metamask/utils';
 import { selectMultichainAssetsRates } from '../../../../selectors/multichain';
 import { isNonEvmChainId } from '../../../../core/Multichain/utils';
-import { addCurrencySymbol } from '../../../../util/number';
+import { getFormatters } from '../../../hooks/useFormatters';
 import { Keys } from '../../../Base/Keypad/constants';
 import { EarnTokenDetails } from '../types/lending.types';
 
@@ -189,7 +189,10 @@ const useMultichainInputHandlers = ({
     }
     const ticker = earnToken?.ticker ?? earnToken?.symbol ?? '';
     const amountTokenText = `${amountToken} ${ticker}`;
-    const amountFiatText = addCurrencySymbol(amountFiatNumber, currentCurrency);
+    const amountFiatText = getFormatters().formatCurrency(
+      Number(amountFiatNumber),
+      currentCurrency.toUpperCase(),
+    );
     return isFiat ? amountTokenText : amountFiatText;
   }, [
     isNonEvm,

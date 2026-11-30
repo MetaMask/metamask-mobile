@@ -158,7 +158,7 @@ describe('useEarnInputHandlers', () => {
     expect(result.current.estimatedAnnualRewards).toBe('-');
     expect(result.current.calculateEstimatedAnnualRewards).toBeDefined();
     expect(result.current.annualRewardsToken).toBe('0 ETH');
-    expect(result.current.annualRewardsFiat).toBe('0 USD');
+    expect(result.current.annualRewardsFiat).toBe('$0.00');
     expect(result.current.annualRewardRate).toBe('5%');
     expect(result.current.handleMax).toBeDefined();
     expect(result.current.isLoadingEarnGasFee).toBe(false);

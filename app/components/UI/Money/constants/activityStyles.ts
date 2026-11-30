@@ -2,8 +2,7 @@ import {
   type TransactionMeta,
   TransactionType as EvmTransactionType,
 } from '@metamask/transaction-controller';
-import I18n from '../../../../../locales/i18n';
-import { getIntlNumberFormatter } from '../../../../util/intl';
+import { getFormatters } from '../../../hooks/useFormatters';
 import { fromTokenMinimalUnit } from '../../../../util/number/bigint';
 import {
   isMusdOnMoneyAccountChain,
@@ -12,14 +11,6 @@ import {
 } from '../../Earn/constants/musd';
 import { isPerpsPredictMoneyWithdraw } from '../utils/moneyTransactionGuards';
 import { decodeErc20Transfer } from '../../../../util/transactions/erc20-transfer';
-
-function formatNumber(num: number): string {
-  return getIntlNumberFormatter(I18n.locale, {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-    useGrouping: true,
-  }).format(num);
-}
 
 const OUTGOING_EVM_TYPES: EvmTransactionType[] = [
   EvmTransactionType.moneyAccountWithdraw,
@@ -138,7 +129,10 @@ export function getMusdDisplayAmountFromTransactionMeta(
   const num = parseFloat(humanReadable);
   if (isNaN(num)) return '';
   const prefix = getMoneyAmountPrefixForTransactionMeta(tx);
-  return `${prefix}${formatNumber(num)} ${meta.symbol}`;
+  return `${prefix}${getFormatters().formatToken(num, meta.symbol, {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}`;
 }
 
 export function isIncomingMoneyTransactionMeta(tx: TransactionMeta): boolean {

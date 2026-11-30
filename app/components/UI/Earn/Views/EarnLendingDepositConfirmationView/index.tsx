@@ -16,10 +16,8 @@ import Engine from '../../../../../core/Engine';
 import { selectSelectedInternalAccountByScope } from '../../../../../selectors/multichainAccounts/accounts';
 import { selectCurrentCurrency } from '../../../../../selectors/currencyRateController';
 import { capitalize } from '../../../../../util/general';
-import {
-  addCurrencySymbol,
-  renderFromTokenMinimalUnit,
-} from '../../../../../util/number';
+import { renderFromTokenMinimalUnit } from '../../../../../util/number';
+import { useFormatters } from '../../../../hooks/useFormatters';
 import { useStyles } from '../../../../hooks/useStyles';
 
 import { useAnalytics } from '../../../../hooks/useAnalytics/useAnalytics';
@@ -83,6 +81,7 @@ const EarnLendingDepositConfirmationView = () => {
   const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const { styles } = useStyles(styleSheet, {});
   const currentCurrency = useSelector(selectCurrentCurrency);
+  const { formatCurrency } = useFormatters();
   const { params } =
     useRoute<EarnLendingDepositConfirmationViewProps['route']>();
 
@@ -835,9 +834,9 @@ const EarnLendingDepositConfirmationView = () => {
               tokenSnapshot?.token.symbol ||
               '')
           }
-          receiptTokenAmountFiat={addCurrencySymbol(
-            amountFiat,
-            currentCurrency,
+          receiptTokenAmountFiat={formatCurrency(
+            Number(amountFiat),
+            currentCurrency.toUpperCase(),
           )}
         />
       </ScrollView>

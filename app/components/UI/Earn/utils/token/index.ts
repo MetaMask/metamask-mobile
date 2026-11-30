@@ -1,8 +1,6 @@
 import BigNumber from 'bignumber.js';
-import {
-  addCurrencySymbol,
-  renderFromTokenMinimalUnit,
-} from '../../../../../util/number';
+import { renderFromTokenMinimalUnit } from '../../../../../util/number';
+import { getFormatters } from '../../../../hooks/useFormatters';
 import { EarnTokenDetails } from '../../types/lending.types';
 import { TOKENS_REQUIRING_ALLOWANCE_RESET } from '../../constants/token';
 
@@ -42,13 +40,12 @@ export const getEstimatedAnnualRewards = (
     // Show cents ($0.50) for small amounts. Otherwise round up to nearest dollar ($2).
     const numDecimalPlacesToShow = estimatedAnnualRewardsDecimal > 1 ? 0 : 2;
 
-    estimatedAnnualRewardsFormatted = `${addCurrencySymbol(
-      new BigNumber(estimatedAnnualRewardsDecimal).toFixed(
-        numDecimalPlacesToShow,
-        BigNumber.ROUND_UP,
-      ),
-      currentCurrency,
-    )}`;
+    estimatedAnnualRewardsFormatted = getFormatters().formatCurrency(
+      new BigNumber(estimatedAnnualRewardsDecimal)
+        .decimalPlaces(numDecimalPlacesToShow, BigNumber.ROUND_UP)
+        .toNumber(),
+      currentCurrency.toUpperCase(),
+    );
     estimatedAnnualRewardsTokenFormatted =
       renderFromTokenMinimalUnit(
         estimatedAnnualRewardsTokenMinimalUnit,

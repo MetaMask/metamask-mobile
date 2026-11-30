@@ -141,7 +141,7 @@ describe('EarningsHistory Utils', () => {
         2000,
         1,
       );
-      expect(result).toBe('$2000');
+      expect(result).toBe('$2,000.00');
     });
 
     it('should format rewards to fiat currency when asset.isETH is false', () => {
@@ -152,7 +152,19 @@ describe('EarningsHistory Utils', () => {
         2000,
         1,
       );
-      expect(result).toBe('$2000');
+      expect(result).toBe('$2,000.00');
+    });
+
+    it('formats a lowercase non-USD currency code with its symbol', () => {
+      const result = formatRewardsFiat(
+        '1000000000000000000',
+        MOCK_STAKED_ETH_MAINNET_ASSET,
+        'eur',
+        1234.5,
+        1,
+      );
+
+      expect(result).toBe('€1,234.50');
     });
   });
 });

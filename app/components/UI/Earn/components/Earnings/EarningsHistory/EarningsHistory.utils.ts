@@ -1,12 +1,12 @@
 import {
   balanceToFiatNumber,
   renderFromTokenMinimalUnit,
-  renderFiat,
   fromTokenMinimalUnit,
   weiToFiatNumber,
   renderFromWei,
   fromWei,
 } from '../../../../../../util/number';
+import { getFormatters } from '../../../../../hooks/useFormatters';
 import { BN } from 'ethereumjs-util';
 import type { TimePeriodGroupInfo } from './EarningsHistory.types';
 import { DateRange } from './EarningsTimePeriod/EarningsTimePeriod.types';
@@ -169,12 +169,18 @@ export const formatRewardsFiat = (
       rewardsValue.toString(),
       conversionRate,
     );
-    return renderFiat(weiFiatNumber, currency, 2);
+    return getFormatters().formatCurrency(
+      weiFiatNumber,
+      currency.toUpperCase(),
+    );
   }
   const balanceFiatNumber = balanceToFiatNumber(
     renderFromTokenMinimalUnit(rewardsValue.toString(), asset.decimals),
     conversionRate,
     exchangeRate,
   );
-  return renderFiat(balanceFiatNumber, currency, 2);
+  return getFormatters().formatCurrency(
+    balanceFiatNumber,
+    currency.toUpperCase(),
+  );
 };
