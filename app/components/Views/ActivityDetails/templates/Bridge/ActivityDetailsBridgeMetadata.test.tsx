@@ -10,19 +10,18 @@ jest.mock('../../../../../core/ClipboardManager', () => ({
 
 type BridgeItem = Extract<ActivityListItem, { type: 'bridge' }>;
 
-const makeBridgeItem = (overrides: Partial<BridgeItem> = {}): BridgeItem =>
-  ({
-    type: 'bridge',
-    chainId: 'eip155:1',
-    status: 'success',
-    timestamp: 1,
-    hash: '0xabc0000000000000000000000000000000000000000000000000000000abcdef',
-    data: {
-      sourceToken: { symbol: 'ETH', amount: '0.085', direction: 'out' },
-      destinationToken: { symbol: 'ETH', amount: '0.085', direction: 'in' },
-    },
-    ...overrides,
-  }) as BridgeItem;
+const makeBridgeItem = (overrides: Partial<BridgeItem> = {}): BridgeItem => ({
+  type: 'bridge',
+  chainId: 'eip155:1',
+  status: 'success',
+  timestamp: 1,
+  hash: '0xabc0000000000000000000000000000000000000000000000000000000abcdef',
+  data: {
+    sourceToken: { symbol: 'ETH', amount: '0.085', direction: 'out' },
+    destinationToken: { symbol: 'ETH', amount: '0.085', direction: 'in' },
+  },
+  ...overrides,
+});
 
 describe('ActivityDetailsBridgeMetadata', () => {
   it('renders status, date, network route, and a copyable transaction id', () => {
@@ -53,7 +52,7 @@ describe('ActivityDetailsBridgeMetadata', () => {
   it('collapses the transaction id row when the item has no hash', () => {
     const { getByTestId, queryByTestId } = renderWithProvider(
       <ActivityDetailsBridgeMetadata
-        item={makeBridgeItem({ hash: '' } as Partial<BridgeItem>)}
+        item={makeBridgeItem({ hash: '' })}
         bridgeHistoryItem={undefined}
         destinationChainId="eip155:59144"
       />,
