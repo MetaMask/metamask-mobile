@@ -106,6 +106,44 @@ const COMMIT_URL = /\/orders\/[^/]+\/commit$/u;
 /** `GET /v1/venues/:venueId/orders/:previewId`: observing the operation. */
 const OBSERVE_URL = /\/orders\/[0-9a-f-]{36}$/u;
 
+const quotedBuyContracts = (
+  body: unknown,
+): { previewId: string; estimatedContracts: number } | undefined => {
+  const quote = body as Record<string, unknown> | undefined;
+  return typeof quote?.previewId === 'string' &&
+    quote.action === 'buy' &&
+    typeof quote.estimatedContracts === 'number'
+    ? {
+        previewId: quote.previewId,
+        estimatedContracts: quote.estimatedContracts,
+      }
+    : undefined;
+};
+
+/** The predict-api commit route (va-mmcx-predict-api#120): a buy's signed
+ * `count` must equal its quote's `estimatedContracts`, or it is refused with
+ * 403 `venue_preview_mismatch`. */
+const commitAgainstQuote = (
+  quotedContracts: number | undefined,
+  init?: RequestInit,
+): FetchReply => {
+  const count =
+    typeof init?.body === 'string'
+      ? (JSON.parse(init.body) as { count?: unknown }).count
+      : undefined;
+  if (quotedContracts === undefined || Number(count) === quotedContracts) {
+    return { status: 200, body: makeReceipt() };
+  }
+  return {
+    status: 403,
+    body: {
+      code: 'venue_preview_mismatch',
+      message: 'The signed order does not match the quote.',
+      outcome: 'not_placed',
+    },
+  };
+};
+
 const stubFetch = (
   reply: (url: string, init?: RequestInit) => FetchReply,
   {
@@ -113,19 +151,31 @@ const stubFetch = (
     commit,
   }: { commitDelayMs?: number; commit?: () => FetchReply } = {},
 ) => {
+  const quotes = new Map<string, number>();
   fetchMock.mockImplementation(async (url, init) => {
     // The commit route returns the canonical Order Receipt, and so does the
     // observation read of the same operation; previews are quoted by the
     // preview route only.
+    const isCommitPost = COMMIT_URL.test(String(url));
     const isCommit =
-      COMMIT_URL.test(String(url)) ||
-      (OBSERVE_URL.test(String(url)) && init?.method === 'GET');
+      isCommitPost || (OBSERVE_URL.test(String(url)) && init?.method === 'GET');
     if (isCommit && commitDelayMs > 0) {
       await new Promise((resolve) => setTimeout(resolve, commitDelayMs));
     }
+    const previewId = String(url).match(/\/orders\/([^/]+)\/commit$/u)?.[1];
     const { status = 200, body } = isCommit
-      ? (commit?.() ?? { status: 200, body: makeReceipt() })
+      ? (commit?.() ??
+        (isCommitPost
+          ? commitAgainstQuote(
+              previewId === undefined ? undefined : quotes.get(previewId),
+              init,
+            )
+          : { status: 200, body: makeReceipt() }))
       : reply(String(url), init);
+    const quoted = isCommit ? undefined : quotedBuyContracts(body);
+    if (quoted) {
+      quotes.set(quoted.previewId, quoted.estimatedContracts);
+    }
     const response = {
       ok: status >= 200 && status < 300,
       status,
@@ -1033,7 +1083,7 @@ describe('PredictOrderFlow', () => {
       marketId: 'KXTEST-26-A',
       side: 'yes',
       amount: '20',
-      allowFractionalContracts: true,
+      allowFractionalContracts: false,
       // Phone-generated per quote; the preview stores it as `client_order_id`.
       idempotencyKey: expect.any(String),
     });
@@ -1134,7 +1184,7 @@ describe('PredictOrderFlow', () => {
       marketId: 'KXTEST-26-A',
       side: 'yes',
       amount: '5',
-      allowFractionalContracts: true,
+      allowFractionalContracts: false,
       idempotencyKey: expect.any(String),
     });
   });
@@ -1207,7 +1257,7 @@ describe('PredictOrderFlow', () => {
         marketId: 'KXTEST-26-A',
         side: 'yes',
         amount: '92.34',
-        allowFractionalContracts: true,
+        allowFractionalContracts: false,
         idempotencyKey: expect.any(String),
       });
       expect(
@@ -1231,7 +1281,7 @@ describe('PredictOrderFlow', () => {
         marketId: 'KXTEST-26-A',
         side: 'yes',
         amount: '61.56',
-        allowFractionalContracts: true,
+        allowFractionalContracts: false,
         idempotencyKey: expect.any(String),
       });
     });
@@ -1519,8 +1569,26 @@ describe('PredictOrderFlow', () => {
       <Probe intent={{ ...buyIntent, fractionalTradingEnabled: true }} />
     );
 
-    const buyFractionalQuote = async (Component: React.ComponentType) => {
-      stubFetch(() => ({ body: makePreview({ estimatedContracts: 41.5 }) }));
+    /** The predict-api quote for $20 at 46.51¢ (va-mmcx-predict-api#120):
+     * 41.22 contracts when the preview asks for fractions, else 41. A
+     * `staleContracts` quote ignores the preview's ask. */
+    const buyQuote = async (
+      Component: React.ComponentType,
+      staleContracts?: number,
+    ) => {
+      stubFetch((url, init) => {
+        const ask =
+          url.endsWith('/orders/preview') && typeof init?.body === 'string'
+            ? (JSON.parse(init.body) as { allowFractionalContracts?: boolean })
+            : {};
+        return {
+          body: makePreview({
+            estimatedContracts:
+              staleContracts ??
+              (ask.allowFractionalContracts === true ? 41.22 : 41),
+          }),
+        };
+      });
       await openSheet(Component);
       typeAmount('20');
       await waitFor(() =>
@@ -1529,11 +1597,10 @@ describe('PredictOrderFlow', () => {
         ).toBeEnabled(),
       );
       fireEvent.press(screen.getByTestId(PredictOrderFlowTestIds.REVIEW));
-      await screen.findByTestId(PredictOrderFlowTestIds.RECEIPT_FILLED);
     };
 
     it('shows the quoted hundredths of a contract in Price details', async () => {
-      stubFetch(() => ({ body: makePreview({ estimatedContracts: 41.5 }) }));
+      stubFetch(() => ({ body: makePreview({ estimatedContracts: 41.22 }) }));
       await openSheet(FractionalBuyProbe);
       typeAmount('20');
       await waitFor(() =>
@@ -1546,22 +1613,43 @@ describe('PredictOrderFlow', () => {
 
       expect(
         within(screen.getByTestId(PredictOrderFlowTestIds.BREAKDOWN)).getByText(
-          '~41.5 contracts at 46.5¢ each. Final amount may vary based on order book availability.',
+          '~41.22 contracts at 46.5¢ each. Final amount may vary based on order book availability.',
         ),
       ).toBeOnTheScreen();
     });
 
-    it('signs the hundredths the $20 covers on a fractional Market', async () => {
-      await buyFractionalQuote(FractionalBuyProbe);
+    it('asks for fractions and signs the quoted hundredths on a fractional Market', async () => {
+      await buyQuote(FractionalBuyProbe);
+      await screen.findByTestId(PredictOrderFlowTestIds.RECEIPT_FILLED);
 
+      expect(previewCalls()[0]?.body).toMatchObject({
+        allowFractionalContracts: true,
+      });
       // 2000 cents / (46.51 + 2) cents per contract is 41.228..., so 41.22.
       expect(commitCalls()[0]?.body).toMatchObject({ count: '41.22' });
     }, 30000);
 
-    it('signs whole contracts on a whole-only Market', async () => {
-      await buyFractionalQuote(BuyProbe);
+    it('asks for whole contracts and signs them on a whole-only Market', async () => {
+      await buyQuote(BuyProbe);
+      await screen.findByTestId(PredictOrderFlowTestIds.RECEIPT_FILLED);
 
+      expect(previewCalls()[0]?.body).toMatchObject({
+        allowFractionalContracts: false,
+      });
       expect(commitCalls()[0]?.body).toMatchObject({ count: '41.00' });
+    }, 30000);
+
+    it('floors a stale fractional quote on a whole-only Market, which the commit route refuses', async () => {
+      await buyQuote(BuyProbe, 41.5);
+
+      await screen.findByTestId(PredictOrderFlowTestIds.EXPIRED);
+      expect(previewCalls()[0]?.body).toMatchObject({
+        allowFractionalContracts: false,
+      });
+      expect(commitCalls()[0]?.body).toMatchObject({ count: '41.00' });
+      expect(
+        screen.queryByTestId(PredictOrderFlowTestIds.RECEIPT_FILLED),
+      ).toBeNull();
     }, 30000);
   });
 

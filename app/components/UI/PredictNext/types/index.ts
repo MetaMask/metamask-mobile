@@ -374,7 +374,9 @@ export type PredictOrderPreviewParams =
       action: 'buy';
       /** The entered maximum USD spend before fees. */
       amount: PredictAmount;
-      /** The Market's `fractionalTradingEnabled`. Without it a buy signs
+      /** The Market's `fractionalTradingEnabled`. It drives both the
+       * preview's `allowFractionalContracts` and the signed count, so the
+       * quote and the signature agree. Without it the buy asks for and signs
        * whole contracts only. */
       fractionalTradingEnabled?: boolean;
       /** Phone-generated id. The preview stores it as `client_order_id`. */
@@ -402,9 +404,10 @@ export type FetchOrderPreviewParams =
       marketId: string;
       side: PredictOutcomeSide;
       amount: string;
-      /** The phone can sign fractional counts (PRED-1615). The backend
-       * quotes them only on Markets with fractional trading enabled. */
-      allowFractionalContracts: true;
+      /** The phone will sign fractional counts (PRED-1615): the buy's
+       * `fractionalTradingEnabled`. The backend quotes them only when this
+       * is true and its Market has fractional trading enabled. */
+      allowFractionalContracts?: boolean;
       idempotencyKey: string;
     }
   | {

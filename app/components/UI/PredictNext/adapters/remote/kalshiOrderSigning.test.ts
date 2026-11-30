@@ -202,7 +202,32 @@ describe('kalshiOrderSigningInput', () => {
   });
 
   describe('on a Market with fractional trading enabled', () => {
-    it('signs the hundredths of a contract the spend covers at the limit plus the fee ceiling', () => {
+    it('signs an affordable quoted count unchanged, even below what the spend covers', () => {
+      const params = buyParams({
+        amount: '20' as BuyParams['amount'],
+        fractionalTradingEnabled: true,
+      });
+      // The backend's cent-rounded fees step 40.81 down to 40.80.
+      const preview = buyPreview({
+        estimatedContracts: 40.8,
+        limitPrice: '0.4700' as PredictBuyOrderPreview['limitPrice'],
+        requestedAmount: '20.00' as PredictBuyOrderPreview['requestedAmount'],
+      });
+
+      const result = kalshiOrderSigningInput(
+        params,
+        preview,
+        FEE_CEILING_CENTS,
+      );
+
+      // The phone's bound allows 40.81; the commit route requires the
+      // signed count to equal the quoted 40.80.
+      expect(result?.values).toEqual({ count: '40.80', price: '0.4700' });
+    });
+
+    it('caps an over-quote at the local affordable bound, in hundredths', () => {
+      // Not normal server output: the commit route refuses this signature,
+      // because it no longer equals the quoted 43.
       const params = buyParams({
         amount: '20' as BuyParams['amount'],
         fractionalTradingEnabled: true,
@@ -292,7 +317,7 @@ describe('kalshiOrderSigningInput', () => {
         fractionalTradingEnabled: true,
       });
       const preview = buyPreview({
-        estimatedContracts: 43,
+        estimatedContracts: 40.8,
         limitPrice: '0.4700' as PredictBuyOrderPreview['limitPrice'],
         requestedAmount: '20.00' as PredictBuyOrderPreview['requestedAmount'],
       });
@@ -314,8 +339,8 @@ describe('kalshiOrderSigningInput', () => {
         { ...signing, nowMs: 1_700_000_000_000 },
       );
 
-      // 40.81 x 0.49 is 19.9969, which the display rounds up to 20.00.
-      expect(rendered.display?.contracts).toBe('40.81');
+      // 40.80 x 0.49 is 19.992, which the display rounds up to 20.00.
+      expect(rendered.display?.contracts).toBe('40.80');
       expect(rendered.display?.maxCost).toBe('20.00');
     });
   });
@@ -332,13 +357,13 @@ describe('kalshiOrderSigningInput', () => {
     expect(result?.values.count).toBe('12.00');
   });
 
-  it('signs whole contracts when fractional trading is disabled', () => {
+  it('signs a whole quoted count unchanged when fractional trading is disabled', () => {
     const params = buyParams({
       amount: '20' as BuyParams['amount'],
       fractionalTradingEnabled: false,
     });
     const preview = buyPreview({
-      estimatedContracts: 43,
+      estimatedContracts: 40,
       limitPrice: '0.4700' as PredictBuyOrderPreview['limitPrice'],
       requestedAmount: '20.00' as PredictBuyOrderPreview['requestedAmount'],
     });

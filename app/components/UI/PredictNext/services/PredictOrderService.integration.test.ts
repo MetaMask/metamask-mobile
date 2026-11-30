@@ -270,6 +270,37 @@ describe('PredictNext Order Preview request', () => {
           marketId: 'KXTEST-26-A',
           side: 'yes',
           amount: '20.00',
+          allowFractionalContracts: false,
+          idempotencyKey: previewResponse.previewId,
+        }),
+      }),
+    );
+  });
+
+  it('asks the backend for fractional contracts only on a fractional Market', async () => {
+    const harness = buildPredictNextIntegrationHarness((url, init) =>
+      String(url).endsWith('/v1/venues/kalshi/orders/preview') &&
+      init?.method === 'POST'
+        ? { body: previewResponse }
+        : { status: 404 },
+    );
+
+    await buildService(harness).requestQuote(KALSHI_VENUE_ID, {
+      marketId: 'KXTEST-26-A' as never,
+      side: 'yes',
+      action: 'buy',
+      amount: '20.00' as never,
+      fractionalTradingEnabled: true,
+      idempotencyKey: previewResponse.previewId,
+    });
+
+    expect(harness.fetchMock).toHaveBeenCalledWith(
+      'https://predict.example/v1/venues/kalshi/orders/preview',
+      expect.objectContaining({
+        body: JSON.stringify({
+          marketId: 'KXTEST-26-A',
+          side: 'yes',
+          amount: '20.00',
           allowFractionalContracts: true,
           idempotencyKey: previewResponse.previewId,
         }),

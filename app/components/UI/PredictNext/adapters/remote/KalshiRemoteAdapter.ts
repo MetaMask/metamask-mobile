@@ -340,14 +340,17 @@ export class KalshiRemoteAdapter {
           // Version tolerance (ADR-0001): the deployed backend's strict
           // request schema rejects unknown keys, so a buy carries no
           // `action`; only a sell carries the discriminator. Only a buy
-          // offers fractional counts (PRED-1615): a sell stays whole.
+          // offers fractional counts (PRED-1615): a sell stays whole. The
+          // opt-in is the flag the signer floors with, so the backend quotes
+          // whole contracts whenever the phone will sign whole contracts.
           const wireParams: FetchOrderPreviewParams =
             params.action === 'buy'
               ? {
                   marketId: params.marketId,
                   side: params.side,
                   amount: params.amount,
-                  allowFractionalContracts: true,
+                  allowFractionalContracts:
+                    params.fractionalTradingEnabled === true,
                   idempotencyKey: params.idempotencyKey,
                 }
               : {
