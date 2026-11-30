@@ -27,7 +27,7 @@ describe('WindowSettlementSheet', () => {
     expect(
       screen.getByTestId(WindowSettlementSheetTestIds.DESCRIPTION),
     ).toHaveTextContent(
-      'This market settles on the average BTC price over the last 60 seconds before it closes, as reported by the CF Benchmarks BRTI index. It does not settle on the price at the exact moment it closes.',
+      'This market settles on the average BTC price over the last 60 seconds before it closes, as reported by the CF Benchmarks BRTI index. It doesn’t settle on the price at the exact moment it closes.',
     );
     expect(
       screen.getByTestId(WindowSettlementSheetTestIds.DISCLAIMER),

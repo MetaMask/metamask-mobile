@@ -540,7 +540,7 @@ describe('PredictEventScreen for an Up/Down window', () => {
 
       expect(
         await view.findByTestId(UpDownEventBodyTestIds.CHART_STALE),
-      ).toHaveTextContent('The live price is delayed');
+      ).toHaveTextContent('The live price is delayed.');
       expect(
         view.getByTestId(UpDownEventBodyTestIds.CHART_LIVE),
       ).toBeOnTheScreen();
@@ -559,7 +559,7 @@ describe('PredictEventScreen for an Up/Down window', () => {
 
       expect(
         await view.findByTestId(UpDownEventBodyTestIds.CHART_DISCONNECTED),
-      ).toHaveTextContent('There is an issue connecting. Try again later.');
+      ).toHaveTextContent('There’s an issue connecting. Try again later.');
       expect(
         messengerCall.mock.calls.some(
           ([action]) => action === 'PredictLiveDataService:watchIndex',
