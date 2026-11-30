@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ScrollView } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { View, ScrollView } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   type RouteProp,
   useNavigation,
@@ -82,6 +82,7 @@ const EMPTY_PROFILE: Profile = {
 };
 
 const ManageProfile = () => {
+  const { bottom: bottomInset } = useSafeAreaInsets();
   const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const tw = useTailwind();
   const navigation = useNavigation<AppNavigationProp>();
@@ -139,8 +140,7 @@ const ManageProfile = () => {
   );
 
   return (
-    <SafeAreaView
-      edges={{ bottom: 'additive' }}
+    <View
       style={tw.style('flex-1 bg-default')}
       testID={ManageProfileSelectorsIDs.SAFE_AREA}
     >
@@ -156,7 +156,10 @@ const ManageProfile = () => {
         }}
       />
       <ScrollView
-        contentContainerStyle={tw.style('pb-8')}
+        contentContainerStyle={[
+          tw.style('pb-8'),
+          { paddingBottom: bottomInset + 32 },
+        ]}
         testID={ManageProfileSelectorsIDs.CONTENT}
       >
         <Box alignItems={BoxAlignItems.Center} className="py-4">
@@ -262,7 +265,7 @@ const ManageProfile = () => {
           />
         </Card>
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 };
 
