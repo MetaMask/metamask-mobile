@@ -1,8 +1,4 @@
-import type {
-  VaultApyHistoryDailyPoint,
-  VaultApyHistoryDirection,
-  VaultApyHistoryResponse,
-} from '../../types/moneyHistoricalVaultApys';
+import type { VaultApyHistoryDirection } from '../../types/moneyHistoricalVaultApys';
 
 export type MoneyVaultApysChartRange = '1W' | '1M' | '3M' | '6M' | 'All';
 
@@ -39,7 +35,3 @@ export interface MoneyVaultApysChartGeometry {
   minApyPercent: number;
   maxApyPercent: number;
 }
-
-export type MoneyVaultApysChartResponse = VaultApyHistoryResponse | undefined;
-
-export type MoneyVaultApysDailyPoint = VaultApyHistoryDailyPoint;

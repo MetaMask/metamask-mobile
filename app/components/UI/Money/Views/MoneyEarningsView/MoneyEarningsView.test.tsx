@@ -150,19 +150,17 @@ jest.mock('./MoneyEarningsFooter', () => {
   };
 });
 
+// Real tab switching is covered by MoneyEarningsView.view.test.tsx. This unit
+// suite keeps only the transition-hook lifecycle and prop-threading seam,
+// which component-view tests cannot observe because the hook is internal.
 describe('MoneyEarningsView transition gating', () => {
   beforeEach(() => {
     mockTransitionHookMounts = 0;
     jest.clearAllMocks();
   });
 
-  it('keeps the transition gate mounted while switching between tabs', () => {
-    const { getByTestId } = render(<MoneyEarningsView />);
-
-    expect(mockTransitionHookMounts).toBe(1);
-
-    fireEvent.press(getByTestId(MoneyEarningsViewTestIds.TAB_APY));
-    fireEvent.press(getByTestId(MoneyEarningsViewTestIds.TAB_EARNINGS));
+  it('mounts one transition gate for the view', () => {
+    render(<MoneyEarningsView />);
 
     expect(mockTransitionHookMounts).toBe(1);
   });

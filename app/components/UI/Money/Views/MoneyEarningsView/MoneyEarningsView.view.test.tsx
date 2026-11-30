@@ -1,8 +1,15 @@
 import '../../../../../../tests/component-view/mocks';
-import { fireEvent, within } from '@testing-library/react-native';
+import {
+  act,
+  fireEvent,
+  waitFor,
+  within,
+  type RenderAPI,
+} from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 import { strings } from '../../../../../../locales/i18n';
 import Routes from '../../../../../constants/navigation/Routes';
+import Logger from '../../../../../util/Logger';
 import {
   moneyHistoricalEarningsResponse,
   withRangeOverride,
@@ -25,6 +32,64 @@ import { MoneyVaultCompositionChartTestIds } from './components/MoneyVaultCompos
 import { MoneyVaultCompositionMarketRowTestIds } from './components/MoneyVaultCompositionMarketRow/MoneyVaultCompositionMarketRow.testIds';
 import { MoneyVaultCompositionMarketsTableTestIds } from './components/MoneyVaultCompositionMarketsTable/MoneyVaultCompositionMarketsTable.testIds';
 import { AllocationDetailsTestIds } from './components/AllocationDetails/AllocationDetails.testIds';
+
+const createApyGestureEvent = (locationX: number) => ({
+  nativeEvent: { locationX },
+  touchHistory: {
+    indexOfSingleActiveTouch: 0,
+    mostRecentTimeStamp: 1,
+    numberActiveTouches: 1,
+    touchBank: [
+      {
+        touchActive: true,
+        startPageX: locationX,
+        startPageY: 0,
+        startTimeStamp: 1,
+        currentPageX: locationX,
+        currentPageY: 0,
+        currentTimeStamp: 1,
+        previousPageX: locationX,
+        previousPageY: 0,
+        previousTimeStamp: 1,
+      },
+    ],
+  },
+});
+
+const renderApyWithFailedLoad = () => {
+  let historicalApyRequests = 0;
+  const observeHistoricalApyRequest = (): void => {
+    historicalApyRequests += 1;
+  };
+
+  setupMoneyAllocationApiMock({
+    historicalApyStatus: 500,
+    onHistoricalApyRequest: observeHistoricalApyRequest,
+  });
+
+  return {
+    ...renderMoneyEarningsView({
+      initialParams: { activeTab: 'apy' },
+    }),
+    getHistoricalApyRequestCount: (): number => historicalApyRequests,
+    observeHistoricalApyRequest,
+  };
+};
+
+const retryApyRequest = async (
+  getByTestId: RenderAPI['getByTestId'],
+  observeHistoricalApyRequest: (url: string) => void,
+  historicalApyStatus = 200,
+): Promise<void> => {
+  setupMoneyAllocationApiMock({
+    historicalApyStatus,
+    onHistoricalApyRequest: observeHistoricalApyRequest,
+  });
+
+  await act(async () => {
+    fireEvent.press(getByTestId(MoneyEarningsViewTestIds.APY_RETRY));
+  });
+};
 
 describe('MoneyEarningsView', () => {
   beforeEach(() => {
@@ -308,6 +373,33 @@ describe('MoneyEarningsView', () => {
       clearMoneyAllocationApiMocks();
     });
 
+    it('switches from earnings to APY and allocation panels', async () => {
+      const { findByTestId, getByTestId, queryByTestId } =
+        renderMoneyEarningsView();
+
+      expect(
+        await findByTestId(MoneyEarningsViewTestIds.EARNINGS_PANEL),
+      ).toBeOnTheScreen();
+
+      fireEvent.press(getByTestId(MoneyEarningsViewTestIds.TAB_APY));
+
+      expect(
+        await findByTestId(MoneyEarningsViewTestIds.APY_PANEL),
+      ).toBeOnTheScreen();
+      expect(
+        queryByTestId(MoneyEarningsViewTestIds.EARNINGS_PANEL),
+      ).not.toBeOnTheScreen();
+
+      fireEvent.press(getByTestId(MoneyEarningsViewTestIds.TAB_ALLOCATION));
+
+      expect(
+        await findByTestId(MoneyEarningsViewTestIds.ALLOCATION_PANEL),
+      ).toBeOnTheScreen();
+      expect(
+        queryByTestId(MoneyEarningsViewTestIds.APY_PANEL),
+      ).not.toBeOnTheScreen();
+    });
+
     it('opens the APY tab from the APY route parameter', async () => {
       const { findByTestId, queryByTestId } = renderMoneyEarningsView({
         initialParams: { activeTab: 'apy' },
@@ -390,6 +482,69 @@ describe('MoneyEarningsView', () => {
       expect(
         getByTestId(MoneyEarningsViewTestIds.APY_PERCENTAGE),
       ).toHaveTextContent('0.1%');
+    });
+
+    it('recovers from a failed APY load after retry', async () => {
+      const {
+        findByTestId,
+        getByTestId,
+        queryByTestId,
+        getHistoricalApyRequestCount,
+        observeHistoricalApyRequest,
+      } = renderApyWithFailedLoad();
+
+      expect(
+        await findByTestId(MoneyEarningsViewTestIds.APY_ERROR),
+      ).toBeOnTheScreen();
+
+      await retryApyRequest(getByTestId, observeHistoricalApyRequest);
+
+      expect(
+        await findByTestId(MoneyEarningsViewTestIds.APY_HERO),
+      ).toBeOnTheScreen();
+      expect(
+        queryByTestId(MoneyEarningsViewTestIds.APY_ERROR),
+      ).not.toBeOnTheScreen();
+      expect(getHistoricalApyRequestCount()).toBe(2);
+    });
+
+    it('keeps the APY error visible when retry fails', async () => {
+      const {
+        findByTestId,
+        getByTestId,
+        queryByTestId,
+        getHistoricalApyRequestCount,
+        observeHistoricalApyRequest,
+      } = renderApyWithFailedLoad();
+
+      expect(
+        await findByTestId(MoneyEarningsViewTestIds.APY_ERROR),
+      ).toBeOnTheScreen();
+
+      const loggerErrorSpy = jest
+        .spyOn(Logger, 'error')
+        .mockImplementation(() => undefined);
+
+      try {
+        await retryApyRequest(getByTestId, observeHistoricalApyRequest, 500);
+
+        await waitFor(() => {
+          expect(loggerErrorSpy).toHaveBeenCalledWith(
+            expect.any(Error),
+            '[ApyTab] Failed to refetch historical vault APYs',
+          );
+        });
+
+        expect(
+          getByTestId(MoneyEarningsViewTestIds.APY_ERROR),
+        ).toBeOnTheScreen();
+        expect(
+          queryByTestId(MoneyEarningsViewTestIds.APY_HERO),
+        ).not.toBeOnTheScreen();
+        expect(getHistoricalApyRequestCount()).toBe(2);
+      } finally {
+        loggerErrorSpy.mockRestore();
+      }
     });
 
     it('renders all average APY periods and the disclaimer', async () => {
@@ -491,6 +646,101 @@ describe('MoneyEarningsView', () => {
       expect(
         queryByTestId(MoneyEarningsViewTestIds.AVERAGE_APY_CHANGE('90d')),
       ).toBeNull();
+    });
+
+    it('changes the selected APY range and visible date range', async () => {
+      const { findByTestId, getByTestId, getByText } = renderMoneyEarningsView({
+        initialParams: { activeTab: 'apy' },
+      });
+
+      expect(
+        await findByTestId(MoneyEarningsViewTestIds.APY_HERO),
+      ).toBeOnTheScreen();
+      expect(
+        getByTestId(MoneyEarningsViewTestIds.APY_RANGE_OPTION('1M')).props
+          .accessibilityState,
+      ).toEqual(expect.objectContaining({ selected: true }));
+      expect(
+        getByTestId(MoneyEarningsViewTestIds.APY_RANGE_OPTION('1W')).props
+          .accessibilityState,
+      ).toEqual(expect.objectContaining({ selected: false }));
+      expect(getByText('Nov 17 – Nov 26')).toBeOnTheScreen();
+      expect(
+        getByTestId(MoneyEarningsViewTestIds.APY_CHART_AXIS_LABEL(1)),
+      ).toHaveTextContent(
+        strings('money.earnings.apy_axis_label', { percentage: 4.5 }),
+      );
+
+      fireEvent.press(
+        getByTestId(MoneyEarningsViewTestIds.APY_RANGE_OPTION('1W')),
+      );
+
+      expect(
+        getByTestId(MoneyEarningsViewTestIds.APY_RANGE_OPTION('1W')).props
+          .accessibilityState,
+      ).toEqual(expect.objectContaining({ selected: true }));
+      expect(
+        getByTestId(MoneyEarningsViewTestIds.APY_RANGE_OPTION('1M')).props
+          .accessibilityState,
+      ).toEqual(expect.objectContaining({ selected: false }));
+      expect(getByText('Nov 20 – Nov 26')).toBeOnTheScreen();
+      expect(
+        getByTestId(MoneyEarningsViewTestIds.APY_CHART_AXIS_LABEL(1)),
+      ).toHaveTextContent(
+        strings('money.earnings.apy_axis_label', { percentage: 4.8 }),
+      );
+    });
+
+    it('shows a past APY point while scrubbing and restores the current APY on release', async () => {
+      const { findByTestId, getByTestId, getByText, queryByTestId } =
+        renderMoneyEarningsView({
+          initialParams: { activeTab: 'apy' },
+        });
+
+      await findByTestId(MoneyEarningsViewTestIds.APY_CHART);
+      const plot = getByTestId(MoneyEarningsViewTestIds.APY_CHART_PLOT);
+
+      act(() => {
+        plot.props.onResponderGrant(createApyGestureEvent(0), {});
+      });
+
+      expect(getByText(strings('money.earnings.apy_past'))).toBeOnTheScreen();
+      expect(
+        getByTestId(MoneyEarningsViewTestIds.APY_PERCENTAGE),
+      ).toHaveTextContent('4.5%');
+      expect(getByText('Nov 17')).toBeOnTheScreen();
+      expect(
+        getByTestId(MoneyEarningsViewTestIds.APY_CHART_SELECTOR_LINE),
+      ).toBeOnTheScreen();
+      expect(
+        queryByTestId(MoneyEarningsViewTestIds.APY_CHART_MARKER),
+      ).not.toBeOnTheScreen();
+
+      act(() => {
+        plot.props.onResponderMove(createApyGestureEvent(304), {});
+      });
+
+      expect(
+        getByTestId(MoneyEarningsViewTestIds.APY_PERCENTAGE),
+      ).toHaveTextContent('5.4%');
+      expect(getByText('Nov 26')).toBeOnTheScreen();
+
+      act(() => {
+        plot.props.onResponderRelease(createApyGestureEvent(0), {});
+      });
+
+      expect(
+        getByText(strings('money.earnings.apy_current')),
+      ).toBeOnTheScreen();
+      expect(
+        getByTestId(MoneyEarningsViewTestIds.APY_PERCENTAGE),
+      ).toHaveTextContent('0.1%');
+      expect(
+        queryByTestId(MoneyEarningsViewTestIds.APY_CHART_SELECTOR_LINE),
+      ).not.toBeOnTheScreen();
+      expect(
+        getByTestId(MoneyEarningsViewTestIds.APY_CHART_MARKER),
+      ).toBeOnTheScreen();
     });
   });
 

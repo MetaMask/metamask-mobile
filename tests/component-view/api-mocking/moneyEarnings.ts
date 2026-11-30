@@ -1,5 +1,8 @@
 import type { InterestHistoryResponse } from '../../../app/components/UI/Money/types/moneyInterestHistory';
-import type { VaultApyHistoryResponse } from '../../../app/components/UI/Money/types/moneyHistoricalVaultApys';
+import type {
+  VaultApyHistoryDailyPoint,
+  VaultApyHistoryResponse,
+} from '../../../app/components/UI/Money/types/moneyHistoricalVaultApys';
 import type { VaultCompositionResponse } from '../../../app/components/UI/Money/types/moneyVaultComposition';
 import { moneyHistoricalEarningsResponse } from '../../../app/components/UI/Money/__fixtures__/moneyInterestHistory';
 import { moneyVaultCompositionResponse } from '../../../app/components/UI/Money/__fixtures__/moneyVaultComposition';
@@ -16,13 +19,76 @@ const MONEY_EARNINGS_ORIGINS = [
   'https://money.api.cx.metamask.io',
 ] as const;
 
+const moneyHistoricalVaultApyDailyPoints: VaultApyHistoryDailyPoint[] = [
+  {
+    boundary_at: '2026-11-17T00:00:00Z',
+    status: 'available',
+    apy: '0.045',
+    unavailable_reason: null,
+  },
+  {
+    boundary_at: '2026-11-18T00:00:00Z',
+    status: 'available',
+    apy: '0.046',
+    unavailable_reason: null,
+  },
+  {
+    boundary_at: '2026-11-19T00:00:00Z',
+    status: 'available',
+    apy: '0.047',
+    unavailable_reason: null,
+  },
+  {
+    boundary_at: '2026-11-20T00:00:00Z',
+    status: 'available',
+    apy: '0.048',
+    unavailable_reason: null,
+  },
+  {
+    boundary_at: '2026-11-21T00:00:00Z',
+    status: 'available',
+    apy: '0.049',
+    unavailable_reason: null,
+  },
+  {
+    boundary_at: '2026-11-22T00:00:00Z',
+    status: 'available',
+    apy: '0.050',
+    unavailable_reason: null,
+  },
+  {
+    boundary_at: '2026-11-23T00:00:00Z',
+    status: 'available',
+    apy: '0.051',
+    unavailable_reason: null,
+  },
+  {
+    boundary_at: '2026-11-24T00:00:00Z',
+    status: 'available',
+    apy: '0.052',
+    unavailable_reason: null,
+  },
+  {
+    boundary_at: '2026-11-25T00:00:00Z',
+    status: 'available',
+    apy: '0.053',
+    unavailable_reason: null,
+  },
+  {
+    boundary_at: '2026-11-26T00:00:00Z',
+    status: 'available',
+    apy: '0.054',
+    unavailable_reason: null,
+  },
+];
+
 export const moneyHistoricalVaultApysResponse: VaultApyHistoryResponse = {
   chain_id: 143,
   vaults: [
     {
       vault_key: 'standard',
       vault_address: moneyVaultCompositionResponse.vault_address,
-      daily_apy: [],
+      daily_apy: moneyHistoricalVaultApyDailyPoints,
       periods: {
         '7d': {
           status: 'available',
@@ -100,6 +166,7 @@ interface SetupMoneyAllocationApiMockOptions {
   status?: number;
   compositionStatus?: number;
   historicalApyStatus?: number;
+  onHistoricalApyRequest?: (url: string) => void;
 }
 
 export const setupMoneyEarningsApiMock = ({
@@ -127,6 +194,7 @@ export const setupMoneyAllocationApiMock = ({
   status = 200,
   compositionStatus = status,
   historicalApyStatus = status,
+  onHistoricalApyRequest,
 }: SetupMoneyAllocationApiMockOptions = {}): void => {
   MONEY_EARNINGS_ORIGINS.forEach((origin) => {
     stubFetchPath(
@@ -143,7 +211,10 @@ export const setupMoneyAllocationApiMock = ({
       MONEY_VAULT_APY_HISTORY_PATH,
       historicalApyResponse,
       historicalApyStatus,
-      { method: 'GET' },
+      {
+        method: 'GET',
+        onRequest: ({ url }) => onHistoricalApyRequest?.(url),
+      },
     );
   });
 };
