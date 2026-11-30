@@ -209,7 +209,7 @@ describe('useUpdateTokenAmount', () => {
     expect(updateAtomicBatchDataMock).not.toHaveBeenCalled();
   });
 
-  it('rounds down fractional base units so Max never overshoots token balance', () => {
+  it('rounds down fractional base units so Max never overshoots token balance', async () => {
     const { result } = runHook({
       transactionMeta: {
         txParams: {
@@ -221,7 +221,7 @@ describe('useUpdateTokenAmount', () => {
     });
 
     // tokenAddress1Mock has 4 decimals: 1.50009 -> 15000 (0x3a98), never 15001.
-    result.current.updateTokenAmount('1.50009');
+    await result.current.updateTokenAmount('1.50009');
 
     expect(updateEditableParamsMock).toHaveBeenCalledWith(expect.any(String), {
       data:
