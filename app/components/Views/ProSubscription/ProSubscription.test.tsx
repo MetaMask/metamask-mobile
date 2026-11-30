@@ -515,10 +515,11 @@ describe('ProSubscription', () => {
     });
 
     it('keeps the success screen visible once the user becomes a subscriber', () => {
-      const { getByTestId } = render(<ProSubscription />);
+      const { getByTestId, rerender } = render(<ProSubscription />);
 
       fireEvent.press(getByTestId('mock-benefits'));
       mockUseHasProMembership.mockReturnValue(true);
+      rerender(<ProSubscription />);
 
       expect(getByTestId('mock-success')).toBeOnTheScreen();
       expect(mockDispatch).not.toHaveBeenCalled();
