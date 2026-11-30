@@ -4,8 +4,10 @@ import { Path } from 'react-native-svg';
 import { mockTheme } from '../../../../../util/theme';
 import cryptoUpDownLiveFeed from '../../contracts/v1/fixtures/crypto-up-down-live-feed.json';
 import cryptoUpDownPriceTbdFeed from '../../contracts/v1/fixtures/crypto-up-down-live-feed-price-tbd.json';
+import cryptoUpDownInitializedFeed from '../../contracts/v1/fixtures/crypto-up-down-live-feed-initialized.json';
 import { parsePredictFeed } from '../../contracts/v1/marketData';
 import type {
+  PredictDecimal,
   PredictEvent,
   PredictOutcome,
   PredictTimestamp,
@@ -501,6 +503,111 @@ describe('EventCardUpDown', () => {
         NEXT_ID,
         expect.objectContaining({ enabled: false }),
       );
+    });
+  });
+
+  describe('the hand-over before the Venue opens the Market', () => {
+    // A real hand-over read (Kalshi DEMO): the new window has opened, its
+    // Market is still `initialized`, with no price to beat, no odds and no
+    // volume. The Venue opens it some seconds later.
+    const [HANDED_OVER] = parsePredictFeed(cryptoUpDownInitializedFeed).events;
+    const HANDED_OVER_ID = HANDED_OVER.id;
+    const HANDED_OVER_OPENS_AT = Date.parse(HANDED_OVER.startsAt as string);
+    const [initializedMarket] = HANDED_OVER.markets;
+    // The next read of the same Feed: the Market is `active` and priced.
+    const opened = (priceToBeat: string | null): PredictEvent => ({
+      ...HANDED_OVER,
+      markets: [
+        {
+          ...initializedMarket,
+          status: 'active',
+          outcomes: [
+            {
+              ...initializedMarket.outcomes[0],
+              askPrice: '0.56' as PredictDecimal,
+            },
+            {
+              ...initializedMarket.outcomes[1],
+              askPrice: '0.54' as PredictDecimal,
+            },
+          ],
+        },
+      ],
+      window: HANDED_OVER.window && { ...HANDED_OVER.window, priceToBeat },
+    });
+    const priced = (status: PredictEvent['markets'][number]['status']) => {
+      const event = opened('58960.16');
+      return {
+        ...event,
+        markets: [{ ...event.markets[0], status }],
+      };
+    };
+
+    beforeEach(() => {
+      givenNow(HANDED_OVER_OPENS_AT + 5_000);
+    });
+
+    it('keeps the window open and reads the Feed again while the Market is initialized', () => {
+      expect(initializedMarket.status).toBe('initialized');
+      expect(HANDED_OVER.window?.priceToBeat).toBeNull();
+
+      renderCard(HANDED_OVER, { onOrder: jest.fn() });
+
+      expect(
+        screen.getByTestId(TestIds.countdown(HANDED_OVER_ID)),
+      ).toHaveTextContent('14:55');
+      expect(useWindowRollover).toHaveBeenLastCalledWith(
+        'kalshi',
+        HANDED_OVER_ID,
+        false,
+      );
+      expect(usePriceToBeatRefresh).toHaveBeenLastCalledWith(
+        'kalshi',
+        HANDED_OVER_ID,
+        { opensAt: HANDED_OVER.startsAt, enabled: true },
+      );
+      expect(screen.getByTestId(TestIds.up(HANDED_OVER_ID))).toBeDisabled();
+    });
+
+    it('keeps reading while the price to beat is set but the Market is still initialized', () => {
+      renderCard(priced('initialized'), { onOrder: jest.fn() });
+
+      expect(usePriceToBeatRefresh).toHaveBeenLastCalledWith(
+        'kalshi',
+        HANDED_OVER_ID,
+        expect.objectContaining({ enabled: true }),
+      );
+      expect(screen.getByTestId(TestIds.up(HANDED_OVER_ID))).toBeDisabled();
+    });
+
+    it('keeps reading while the Market is active but the price to beat is not set', () => {
+      renderCard(opened(null), { onOrder: jest.fn() });
+
+      expect(usePriceToBeatRefresh).toHaveBeenLastCalledWith(
+        'kalshi',
+        HANDED_OVER_ID,
+        expect.objectContaining({ enabled: true }),
+      );
+    });
+
+    it('stops reading and turns the pills on once the Market is active with a price to beat', () => {
+      const onOrder = jest.fn();
+      const view = renderCard(HANDED_OVER, { onOrder });
+
+      view.rerender(
+        <EventCardUpDown
+          event={priced('active')}
+          onPress={jest.fn()}
+          onOrder={onOrder}
+        />,
+      );
+
+      expect(usePriceToBeatRefresh).toHaveBeenLastCalledWith(
+        'kalshi',
+        HANDED_OVER_ID,
+        expect.objectContaining({ enabled: false }),
+      );
+      expect(screen.getByTestId(TestIds.up(HANDED_OVER_ID))).toBeEnabled();
     });
   });
 });

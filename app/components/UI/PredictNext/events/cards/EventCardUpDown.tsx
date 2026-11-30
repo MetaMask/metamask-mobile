@@ -254,12 +254,15 @@ const UpDownContent = ({
   const chartValues = usePointValues(series.points);
 
   const { priceToBeat, priceDecimals } = windowInfo;
-  // The Venue sets the price to beat some seconds after the open, often after
-  // the Feed handed this window over. Read the Feed again until it arrives:
-  // the same read brings the Market's first prices.
+  // The Venue sets the price to beat and opens the Market (`initialized` to
+  // `active`) some seconds after the window opens, often after the Feed
+  // handed this window over. Read the Feed again until both have happened:
+  // the same read brings the Market's first prices. The Market's status never
+  // closes the card: only its timer does.
+  const isAwaitingOpen = !priceToBeat || market.status === 'initialized';
   usePriceToBeatRefresh(event.venueId, event.id, {
     opensAt: liveWindow.startsAt,
-    enabled: !priceToBeat && isLiveAllowed && !isClosed && !hasGivenUp,
+    enabled: isAwaitingOpen && isLiveAllowed && !isClosed && !hasGivenUp,
   });
   // A window with no price to beat yet has no target line and no gap.
   const delta = getWindowPriceDelta(
