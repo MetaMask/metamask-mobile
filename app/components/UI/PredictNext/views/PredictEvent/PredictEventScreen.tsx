@@ -360,7 +360,10 @@ export const PredictEventScreen = (): React.ReactElement => {
     setIsSettlementInfoOpen(false);
   }, []);
   const { refetch: refetchEvent } = query;
-  const handleWindowRefresh = useCallback(() => refetchEvent(), [refetchEvent]);
+  const handleWindowRefresh = useCallback(
+    async () => refetchEvent(),
+    [refetchEvent],
+  );
   /** Moves the screen to the next Up/Down window in place, as the Polymarket
    * Up/Down page moves to the live window, so Back still leaves the Event. */
   const handleNextRound = useCallback(

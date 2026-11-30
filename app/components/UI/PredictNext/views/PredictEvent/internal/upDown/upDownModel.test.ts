@@ -189,7 +189,9 @@ describe('getUpDownLivelineProps', () => {
   });
 
   it('formats values as whole dollars in the WebView', () => {
+    // The WebView runs this string as code: the test runs it the same way.
     // eslint-disable-next-line no-new-func
+    // oxlint-disable-next-line eslint/no-new-func, typescript/no-implied-eval
     const format = new Function('v', UP_DOWN_FORMAT_VALUE);
 
     expect(format(60461.27)).toBe('$60,461');

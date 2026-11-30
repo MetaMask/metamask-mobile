@@ -21,7 +21,7 @@ describe('useWindowResultRefresh', () => {
   });
 
   it('reads the Event again every interval while the result is not known', () => {
-    const refetch = jest.fn(() => Promise.resolve());
+    const refetch = jest.fn(async () => undefined);
     renderHook(() => useWindowResultRefresh(true, refetch));
 
     expect(refetch).not.toHaveBeenCalled();
@@ -33,7 +33,7 @@ describe('useWindowResultRefresh', () => {
   });
 
   it('stops after the most reads', () => {
-    const refetch = jest.fn(() => Promise.resolve());
+    const refetch = jest.fn(async () => undefined);
     renderHook(() => useWindowResultRefresh(true, refetch));
 
     act(() => {
@@ -47,7 +47,7 @@ describe('useWindowResultRefresh', () => {
   });
 
   it('stops once the result is known', () => {
-    const refetch = jest.fn(() => Promise.resolve());
+    const refetch = jest.fn(async () => undefined);
     const { rerender } = renderHook(
       ({ awaiting }: { awaiting: boolean }) =>
         useWindowResultRefresh(awaiting, refetch),
@@ -64,7 +64,7 @@ describe('useWindowResultRefresh', () => {
 
   it('does not read while the screen is not focused', () => {
     jest.mocked(useIsFocused).mockReturnValue(false);
-    const refetch = jest.fn(() => Promise.resolve());
+    const refetch = jest.fn(async () => undefined);
     renderHook(() => useWindowResultRefresh(true, refetch));
 
     act(() => {
@@ -75,7 +75,7 @@ describe('useWindowResultRefresh', () => {
   });
 
   it('ignores a failed read', () => {
-    const refetch = jest.fn(() => Promise.reject(new Error('offline')));
+    const refetch = jest.fn(async () => Promise.reject(new Error('offline')));
     renderHook(() => useWindowResultRefresh(true, refetch));
 
     expect(() =>

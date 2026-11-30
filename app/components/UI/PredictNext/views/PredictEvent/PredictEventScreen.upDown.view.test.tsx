@@ -185,7 +185,7 @@ const indexSnapshot = (
   };
 };
 
-const waitForIndexWatch = () =>
+const waitForIndexWatch = async () =>
   waitFor(() =>
     expect(
       messengerCall.mock.calls.some(
