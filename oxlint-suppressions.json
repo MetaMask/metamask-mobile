@@ -24401,7 +24401,7 @@
       "count": 1
     },
     "typescript/no-unnecessary-type-assertion": {
-      "count": 13
+      "count": 12
     }
   },
   "app/util/test/e2eCommandPolling.ts": {

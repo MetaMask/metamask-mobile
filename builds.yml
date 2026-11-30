@@ -296,6 +296,24 @@ builds:
       IGNORE_BOXLOGS_DEVELOPMENT: 'true'
       IS_SIM_BUILD: 'true'
 
+  # main-e2e on the UAT cluster: ramps quotes on UAT and Transak on Staging.
+  # Used by the Headless Buy sandbox spec. MM_API_ENV is inlined into the JS
+  # bundle, so a main-e2e simulator .app repacked with this env (yarn
+  # build:repack:ios) is enough; no native rebuild is needed.
+  main-e2e-uat:
+    script_name: main-e2e
+    github_environment: build-e2e
+    signing: *signing_uat
+    env:
+      <<: *api_uat
+      METAMASK_ENVIRONMENT: 'e2e'
+      METAMASK_BUILD_TYPE: 'main'
+      RAMP_INTERNAL_BUILD: 'true'
+      RAMP_DEV_BUILD: 'true'
+      HAS_TEST_OVERRIDES: 'true'
+      IGNORE_BOXLOGS_DEVELOPMENT: 'true'
+      IS_SIM_BUILD: 'true'
+
   # Experimental builds
   main-exp:
     github_environment: build-exp

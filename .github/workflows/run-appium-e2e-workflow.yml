@@ -528,6 +528,9 @@ jobs:
           E2E_WORKERS: ${{ inputs.android-device-pool-size }}
           # Required for Anvil mainnet forks (SmokeStake and other fork-based suites).
           MM_INFURA_PROJECT_ID: ${{ secrets.MM_INFURA_PROJECT_ID }}
+          # Stored Transak Staging tokens for SmokeHeadlessBuySandbox.
+          TRANSAK_SANDBOX_ACCESS_TOKEN: ${{ secrets.TRANSAK_SANDBOX_ACCESS_TOKEN }}
+          TRANSAK_SANDBOX_FAILED_ACCESS_TOKEN: ${{ secrets.TRANSAK_SANDBOX_FAILED_ACCESS_TOKEN }}
           # Disable retries for fixture validation — failures must surface immediately. - Otherwise it will fall back to playwright config default
           APPIUM_RETRIES_OVERRIDE: ${{ inputs.test_suite_tag == 'FixtureValidation' && '0' || '' }}
           TEST_SUITE_TAG: ${{ inputs.test_suite_tag }}
@@ -592,6 +595,9 @@ jobs:
           E2E_WORKERS: ${{ inputs.ios-device-pool-size }}
           # Required for Anvil mainnet forks (SmokeStake and other fork-based suites).
           MM_INFURA_PROJECT_ID: ${{ secrets.MM_INFURA_PROJECT_ID }}
+          # Stored Transak Staging tokens for SmokeHeadlessBuySandbox.
+          TRANSAK_SANDBOX_ACCESS_TOKEN: ${{ secrets.TRANSAK_SANDBOX_ACCESS_TOKEN }}
+          TRANSAK_SANDBOX_FAILED_ACCESS_TOKEN: ${{ secrets.TRANSAK_SANDBOX_FAILED_ACCESS_TOKEN }}
           # Disable retries for fixture validation — failures must surface immediately. - Otherwise it will fall back to playwright config default
           APPIUM_RETRIES_OVERRIDE: ${{ inputs.test_suite_tag == 'FixtureValidation' && '0' || '' }}
           TEST_SUITE_TAG: ${{ inputs.test_suite_tag }}

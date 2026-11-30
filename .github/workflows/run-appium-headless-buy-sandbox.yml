@@ -1,0 +1,75 @@
+# Runs the Headless Buy sandbox spec (SmokeHeadlessBuySandbox) against
+# Transak Staging. It talks to live staging services, so it stays out of the
+# default smoke shards and runs here instead. It is manual dispatch only: it
+# never runs on pull requests, so PRs never get the sandbox secrets.
+#
+# Needs repository secrets TRANSAK_SANDBOX_ACCESS_TOKEN and
+# TRANSAK_SANDBOX_FAILED_ACCESS_TOKEN, minted with
+# scripts/transak-sandbox-token.ts. There is no OTP fallback: a missing or
+# expired token fails the run as needs-remint. The sandbox user (and its
+# +failed alias) must have finished Transak KYC once, because ID proof and the
+# live selfie cannot be automated on a simulator.
+
+name: Appium Headless Buy Sandbox
+
+on:
+  workflow_dispatch:
+    inputs:
+      runner_provider:
+        description: 'Runner provider (namespace or current). Empty uses repo vars.'
+        required: false
+        type: string
+        default: ''
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build-ios:
+    name: Build iOS main-e2e
+    permissions:
+      contents: read
+      id-token: write
+      actions: read
+      statuses: read
+      pull-requests: read
+    uses: ./.github/workflows/build-ios-e2e.yml
+    with:
+      build_type: 'main'
+      metamask_environment: 'e2e'
+      runner_provider: >-
+        ${{
+          inputs.runner_provider != '' && inputs.runner_provider ||
+          vars.NAMESPACE_RUNNER_IOS || vars.NAMESPACE_RUNNER_PROVIDER || 'current'
+        }}
+    secrets: inherit
+
+  headless-buy-sandbox-ios:
+    name: Headless Buy sandbox (iOS)
+    needs: [build-ios]
+    permissions:
+      contents: read
+      checks: write
+      id-token: write
+      actions: read
+      pull-requests: read
+    uses: ./.github/workflows/run-appium-e2e-workflow.yml
+    with:
+      test-suite-name: headless-buy-sandbox-ios
+      platform: ios
+      test_suite_tag: SmokeHeadlessBuySandbox
+      split_number: 1
+      total_splits: 1
+      test-timeout-minutes: 40
+      build_type: 'main'
+      metamask_environment: 'e2e'
+      runner_provider: >-
+        ${{
+          inputs.runner_provider != '' && inputs.runner_provider ||
+          vars.NAMESPACE_RUNNER_IOS || vars.NAMESPACE_RUNNER_PROVIDER || 'current'
+        }}
+    secrets: inherit
