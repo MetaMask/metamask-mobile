@@ -1044,5 +1044,9 @@
   "MoneyAccountLifecycleController": {
     "moneyAccounts": {},
     "addressRegistrations": {}
+  },
+  "MfaRecoveryController": {
+    "lockId": null,
+    "pendingOperation": null
   }
 }
