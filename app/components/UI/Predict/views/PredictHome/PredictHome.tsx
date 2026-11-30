@@ -49,6 +49,7 @@ import { POPULAR_TODAY_FILTER_PARAMS } from './components/PredictPopularTodaySec
 import { usePredictFilterOptions } from '../../hooks/usePredictFilterOptions';
 import { useHeaderGlassInset } from '../../../../../component-library/components-temp/HeaderGlass';
 import { useIsGlassSurfaceEnabled } from '../../../../hooks/useIsGlassSurfaceEnabled';
+import { useNetworkTier } from '../../../../../hooks/useNetworkTier';
 import { selectPredictBrandRefreshEnabled } from '../../../../../selectors/featureFlagController/predictBrandRefresh';
 
 /**
@@ -80,9 +81,14 @@ const PredictHome: React.FC = () => {
     usePredictStackedHeader();
   const isBrandRefresh = useSelector(selectPredictBrandRefreshEnabled) === true;
   const isGlass = useIsGlassSurfaceEnabled(selectPredictBrandRefreshEnabled);
+  // Offline is local-only UI on every hardware tier, so the header drops its
+  // glass; LOW hardware already gets an opaque capsule from the glass
+  // material. An unknown network keeps the glass.
+  const isOffline = useNetworkTier() === 'NONE';
+  const isGlassHeader = isBrandRefresh && !isOffline;
   const safeAreaInsets = useSafeAreaInsets();
   const { inset: floatingHeaderInset, onLayout: handleFloatingHeaderLayout } =
-    useHeaderGlassInset(isBrandRefresh, safeAreaInsets.top);
+    useHeaderGlassInset(isGlassHeader, safeAreaInsets.top);
 
   const handleSectionViewed = useCallback(
     (sectionId: string) => {
@@ -194,8 +200,8 @@ const PredictHome: React.FC = () => {
           titleSectionHeight={titleSectionHeight}
           onBack={handleBackPress}
           onSearchPress={handleShowSearch}
-          isGlass={isBrandRefresh}
-          onLayout={isBrandRefresh ? handleFloatingHeaderLayout : undefined}
+          isGlass={isGlassHeader}
+          onLayout={isGlassHeader ? handleFloatingHeaderLayout : undefined}
         />
 
         {showHomeError ? (
