@@ -7,6 +7,7 @@ import { selectSingleTokenPriceMarketData } from '../../../../selectors/tokenRat
 import { getDecimalChainId } from '../../../../util/networks';
 import {
   balanceToFiatNumber,
+  renderFiat,
   renderFromTokenMinimalUnit,
   renderFromWei,
   weiToFiatNumber,
@@ -19,6 +20,7 @@ import { EarnTokenDetails } from '../types/lending.types';
 import useEarnLendingPositions from './useEarnLendingPosition';
 import { useEarnMetadata } from './useEarnMetadata';
 import { useFormatters } from '../../../hooks/useFormatters';
+import { isCryptoDisplayCurrency } from '../../../../util/isCryptoDisplayCurrency';
 
 const { selectEarnTokenPair } = earnSelectors;
 
@@ -34,6 +36,10 @@ const useEarnings = ({ asset }: { asset: TokenI }) => {
 
   const { currentCurrency, conversionRate } = useBalance(assetChainId);
   const { formatCurrency } = useFormatters();
+  const formatFiat = (value: number) =>
+    isCryptoDisplayCurrency(currentCurrency)
+      ? renderFiat(value, currentCurrency, 2)
+      : formatCurrency(value, currentCurrency.toUpperCase());
 
   const { pooledStakesData, isLoadingPooledStakesData, hasStakedPositions } =
     usePooledStakes(assetChainId);
@@ -64,7 +70,7 @@ const useEarnings = ({ asset }: { asset: TokenI }) => {
       outputToken.decimals,
       5,
     )} ${outputToken.ticker || outputToken.symbol}`;
-    lifetimeRewardsFiat = formatCurrency(
+    lifetimeRewardsFiat = formatFiat(
       balanceToFiatNumber(
         renderFromTokenMinimalUnit(
           lifetimeRewardsLending,
@@ -74,7 +80,6 @@ const useEarnings = ({ asset }: { asset: TokenI }) => {
         conversionRate,
         tokenExchangeRate?.[outputToken.address]?.price ?? 0,
       ),
-      currentCurrency.toUpperCase(),
     );
     const estimatedEarningsCalc = new BigNumber(
       outputToken.balanceMinimalUnit ?? 0,
@@ -86,7 +91,7 @@ const useEarnings = ({ asset }: { asset: TokenI }) => {
       outputToken.decimals,
       5,
     )} ${outputToken.ticker || outputToken.symbol}`;
-    estimatedAnnualEarningsFiat = formatCurrency(
+    estimatedAnnualEarningsFiat = formatFiat(
       balanceToFiatNumber(
         renderFromTokenMinimalUnit(
           estimatedEarningsCalc,
@@ -96,25 +101,22 @@ const useEarnings = ({ asset }: { asset: TokenI }) => {
         conversionRate,
         tokenExchangeRate?.[outputToken.address]?.price ?? 0,
       ),
-      currentCurrency.toUpperCase(),
     );
   } else if (
     outputToken &&
     outputToken.experience.type === EARN_EXPERIENCES.POOLED_STAKING
   ) {
     lifetimeRewards = `${renderFromWei(lifetimeRewardsPooledStakes, 5)} ETH`;
-    lifetimeRewardsFiat = formatCurrency(
+    lifetimeRewardsFiat = formatFiat(
       weiToFiatNumber(lifetimeRewardsPooledStakes, conversionRate),
-      currentCurrency.toUpperCase(),
     );
     const assets = pooledStakesData?.assets ?? 0;
     const estimatedEarningsCalc = new BigNumber(assets)
       .multipliedBy(annualRewardRateDecimal)
       .toFixed(0);
     estimatedAnnualEarnings = `${renderFromWei(estimatedEarningsCalc, 5)} ETH`;
-    estimatedAnnualEarningsFiat = formatCurrency(
+    estimatedAnnualEarningsFiat = formatFiat(
       weiToFiatNumber(estimatedEarningsCalc, conversionRate),
-      currentCurrency.toUpperCase(),
     );
   }
 

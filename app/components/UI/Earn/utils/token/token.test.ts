@@ -56,6 +56,19 @@ describe('tokenUtils', () => {
       expect(result.estimatedAnnualRewardsTokenFormatted).toBe('0.05 ETH');
     });
 
+    it('keeps the amount before the code for a crypto display currency', () => {
+      const result = getEstimatedAnnualRewards(
+        '10',
+        0.5,
+        '500000000000000000',
+        'btc',
+        18,
+        'ETH',
+      );
+
+      expect(result.estimatedAnnualRewardsFormatted).toBe('0.05 btc');
+    });
+
     it('returns empty strings and zero values for invalid inputs', () => {
       const result = getEstimatedAnnualRewards(
         'NaN', // Invalid APR

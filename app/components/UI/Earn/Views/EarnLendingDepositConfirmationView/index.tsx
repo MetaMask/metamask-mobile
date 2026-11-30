@@ -16,7 +16,11 @@ import Engine from '../../../../../core/Engine';
 import { selectSelectedInternalAccountByScope } from '../../../../../selectors/multichainAccounts/accounts';
 import { selectCurrentCurrency } from '../../../../../selectors/currencyRateController';
 import { capitalize } from '../../../../../util/general';
-import { renderFromTokenMinimalUnit } from '../../../../../util/number';
+import {
+  addCurrencySymbol,
+  renderFromTokenMinimalUnit,
+} from '../../../../../util/number';
+import { isCryptoDisplayCurrency } from '../../../../../util/isCryptoDisplayCurrency';
 import { useFormatters } from '../../../../hooks/useFormatters';
 import { useStyles } from '../../../../hooks/useStyles';
 
@@ -834,10 +838,14 @@ const EarnLendingDepositConfirmationView = () => {
               tokenSnapshot?.token.symbol ||
               '')
           }
-          receiptTokenAmountFiat={formatCurrency(
-            Number(amountFiat),
-            currentCurrency.toUpperCase(),
-          )}
+          receiptTokenAmountFiat={
+            isCryptoDisplayCurrency(currentCurrency)
+              ? addCurrencySymbol(amountFiat, currentCurrency)
+              : formatCurrency(
+                  Number(amountFiat),
+                  currentCurrency.toUpperCase(),
+                )
+          }
         />
       </ScrollView>
       <ConfirmationFooter

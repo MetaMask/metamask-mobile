@@ -1,5 +1,9 @@
 import BigNumber from 'bignumber.js';
-import { renderFromTokenMinimalUnit } from '../../../../../util/number';
+import {
+  addCurrencySymbol,
+  renderFromTokenMinimalUnit,
+} from '../../../../../util/number';
+import { isCryptoDisplayCurrency } from '../../../../../util/isCryptoDisplayCurrency';
 import { getFormatters } from '../../../../hooks/useFormatters';
 import { EarnTokenDetails } from '../../types/lending.types';
 import { TOKENS_REQUIRING_ALLOWANCE_RESET } from '../../constants/token';
@@ -40,12 +44,18 @@ export const getEstimatedAnnualRewards = (
     // Below $1 keep cents ($0.50); above, round up to a whole amount ($2.30 → $3.00).
     const numDecimalPlacesToShow = estimatedAnnualRewardsDecimal > 1 ? 0 : 2;
 
-    estimatedAnnualRewardsFormatted = getFormatters().formatCurrency(
-      new BigNumber(estimatedAnnualRewardsDecimal)
-        .decimalPlaces(numDecimalPlacesToShow, BigNumber.ROUND_UP)
-        .toNumber(),
-      currentCurrency.toUpperCase(),
-    );
+    const roundedRewards = new BigNumber(estimatedAnnualRewardsDecimal)
+      .decimalPlaces(numDecimalPlacesToShow, BigNumber.ROUND_UP)
+      .toNumber();
+    estimatedAnnualRewardsFormatted = isCryptoDisplayCurrency(currentCurrency)
+      ? addCurrencySymbol(
+          roundedRewards.toFixed(numDecimalPlacesToShow),
+          currentCurrency,
+        )
+      : getFormatters().formatCurrency(
+          roundedRewards,
+          currentCurrency.toUpperCase(),
+        );
     estimatedAnnualRewardsTokenFormatted =
       renderFromTokenMinimalUnit(
         estimatedAnnualRewardsTokenMinimalUnit,

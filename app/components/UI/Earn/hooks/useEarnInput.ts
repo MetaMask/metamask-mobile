@@ -4,8 +4,10 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import {
   fromTokenMinimalUnit,
   limitToMaximumDecimalPlaces,
+  renderFiat,
   weiToFiatNumber,
 } from '../../../../util/number';
+import { isCryptoDisplayCurrency } from '../../../../util/isCryptoDisplayCurrency';
 import { useFormatters } from '../../../hooks/useFormatters';
 import useBalance from '../../Stake/hooks/useBalance';
 import { EarnTokenDetails } from '../types/lending.types';
@@ -213,11 +215,11 @@ const useEarnInputHandlers = ({
   );
 
   const annualRewardsFiat = useMemo(() => {
-    const fiatAmount = parseFloat(amountFiatNumber) || 0;
-    return formatCurrency(
-      fiatAmount * annualRewardRateDecimal,
-      currentCurrency.toUpperCase(),
-    );
+    const annualRewards =
+      (parseFloat(amountFiatNumber) || 0) * annualRewardRateDecimal;
+    return isCryptoDisplayCurrency(currentCurrency)
+      ? renderFiat(annualRewards, currentCurrency, 2)
+      : formatCurrency(annualRewards, currentCurrency.toUpperCase());
   }, [
     amountFiatNumber,
     annualRewardRateDecimal,

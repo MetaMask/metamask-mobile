@@ -166,5 +166,17 @@ describe('EarningsHistory Utils', () => {
 
       expect(result).toBe('€1,234.50');
     });
+
+    it('keeps the legacy format for a crypto display currency', () => {
+      const result = formatRewardsFiat(
+        '1000000000000000000',
+        MOCK_STAKED_ETH_MAINNET_ASSET,
+        'btc',
+        0.5,
+        1,
+      );
+
+      expect(result).toBe('0.5 BTC');
+    });
   });
 });

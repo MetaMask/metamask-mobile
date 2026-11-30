@@ -277,10 +277,10 @@ describe('EarningsHistory', () => {
     expect(getByText('Lifetime earnings')).toBeTruthy();
     expect(getByText('400 USDC')).toBeTruthy();
     expect(getByText('December')).toBeTruthy();
-    expect(getByText('XLM\u00a0229.77')).toBeTruthy();
+    expect(getByText('229.77 XLM')).toBeTruthy();
     expect(getByText('+ 100 USDC')).toBeTruthy();
     expect(getByText('January')).toBeTruthy();
-    expect(getByText('XLM\u00a0689.30')).toBeTruthy();
+    expect(getByText('689.3 XLM')).toBeTruthy();
     expect(getByText('+ 300 USDC')).toBeTruthy();
     expect(queryByText('November')).toBeFalsy();
   });

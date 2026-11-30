@@ -1,11 +1,13 @@
 import {
   balanceToFiatNumber,
   renderFromTokenMinimalUnit,
+  renderFiat,
   fromTokenMinimalUnit,
   weiToFiatNumber,
   renderFromWei,
   fromWei,
 } from '../../../../../../util/number';
+import { isCryptoDisplayCurrency } from '../../../../../../util/isCryptoDisplayCurrency';
 import { getFormatters } from '../../../../../hooks/useFormatters';
 import { BN } from 'ethereumjs-util';
 import type { TimePeriodGroupInfo } from './EarningsHistory.types';
@@ -164,23 +166,14 @@ export const formatRewardsFiat = (
   conversionRate: number,
   exchangeRate: number = 0,
 ): string => {
-  if (asset.isETH) {
-    const weiFiatNumber = weiToFiatNumber(
-      rewardsValue.toString(),
-      conversionRate,
-    );
-    return getFormatters().formatCurrency(
-      weiFiatNumber,
-      currency.toUpperCase(),
-    );
-  }
-  const balanceFiatNumber = balanceToFiatNumber(
-    renderFromTokenMinimalUnit(rewardsValue.toString(), asset.decimals),
-    conversionRate,
-    exchangeRate,
-  );
-  return getFormatters().formatCurrency(
-    balanceFiatNumber,
-    currency.toUpperCase(),
-  );
+  const fiatNumber = asset.isETH
+    ? weiToFiatNumber(rewardsValue.toString(), conversionRate)
+    : balanceToFiatNumber(
+        renderFromTokenMinimalUnit(rewardsValue.toString(), asset.decimals),
+        conversionRate,
+        exchangeRate,
+      );
+  return isCryptoDisplayCurrency(currency)
+    ? renderFiat(fiatNumber, currency, 2)
+    : getFormatters().formatCurrency(fiatNumber, currency.toUpperCase());
 };
