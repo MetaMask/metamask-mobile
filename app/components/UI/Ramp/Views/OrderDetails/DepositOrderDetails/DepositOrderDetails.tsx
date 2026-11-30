@@ -1,4 +1,5 @@
 import React, { useCallback } from 'react';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSelector } from 'react-redux';
 import { useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../../../core/NavigationService/types';
@@ -28,6 +29,7 @@ export const createDepositOrderDetailsNavDetails =
 
 /** Read-only view for persisted legacy DEPOSIT orders (no live polling). */
 const DepositOrderDetails = () => {
+  const { bottom: bottomInset } = useSafeAreaInsets();
   const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const params = useParams<DepositOrderDetailsParams>();
   const order = useSelector((state: RootState) =>
@@ -56,7 +58,7 @@ const DepositOrderDetails = () => {
   }
 
   return (
-    <ScreenLayout>
+    <ScreenLayout disableBottomInset>
       <HeaderStandardGlass
         isGlass={isGlassHeader}
         isFloating={false}
@@ -65,7 +67,7 @@ const DepositOrderDetails = () => {
         backButtonProps={{ testID: 'deposit-order-details-back-button' }}
         includesTopInset
       />
-      <ScrollView>
+      <ScrollView contentContainerStyle={{ paddingBottom: bottomInset }}>
         <ScreenLayout.Body>
           <ScreenLayout.Content>
             <DepositOrderContent order={order} />
