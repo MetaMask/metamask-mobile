@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React from 'react';
 import { Pressable, type LayoutChangeEvent } from 'react-native';
 import {
   Box,
@@ -12,31 +12,19 @@ import {
 } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../../../locales/i18n';
 import { PredictEventCard } from '../../../events/cards';
-import { useLiveWindowCardEvents } from '../../../hooks/useLiveWindowCardEvents';
 import type {
   PredictEvent,
-  PredictFeedId,
   PredictMarket,
   PredictOutcome,
-  PredictVenueId,
 } from '../../../types';
 import { PredictHomeTestIds } from '../PredictHome.testIds';
 
 interface FeedPreviewSectionProps {
-  venueId: PredictVenueId;
-  /** The live Up/Down Feed that goes with the section's Feed, when the Venue
-   * serves it: its cards show above the section's Events. */
-  liveFeedId?: PredictFeedId;
-  /** The most cards each list shows: up to this many live Up/Down cards,
-   * then up to this many of the section's own Events. Live cards never take
-   * the room of the section's Events. */
-  cardLimit: number;
-  /** The device tier is not known yet: start no live read, so its size is
-   * never read twice. */
-  isHeld?: boolean;
   /** The catalog's section ID; the section's test IDs use it. */
   sectionId: string;
   title: string;
+  /** How many cards the section shows; it loads with one skeleton each. */
+  limit: number;
   events: readonly PredictEvent[];
   isLoading: boolean;
   isError: boolean;
@@ -56,17 +44,12 @@ interface FeedPreviewSectionProps {
 
 /**
  * A Home section previewing one Feed's first Events as featured cards, under a
- * header that opens the section's Feed Screen when there is one. When the
- * Venue serves a live Up/Down companion of the Feed (the Crypto preview), its
- * cards come first, and the Feed's own Events follow with their usual limit.
+ * header that opens the section's Feed Screen when there is one.
  */
 export const FeedPreviewSection = ({
-  venueId,
-  liveFeedId,
-  cardLimit,
-  isHeld = false,
   sectionId,
   title,
+  limit,
   events,
   isLoading,
   isError,
@@ -76,22 +59,6 @@ export const FeedPreviewSection = ({
   onRetry,
   onLayout,
 }: FeedPreviewSectionProps) => {
-  const liveParams = useMemo(() => ({ limit: cardLimit }), [cardLimit]);
-  const liveWindows = useLiveWindowCardEvents(
-    venueId,
-    isHeld ? undefined : liveFeedId,
-    liveParams,
-  );
-  const liveEvents = liveWindows.slice(0, cardLimit);
-  const hasLiveEvents = liveEvents.length > 0;
-  // An Event the live block shows never shows twice: the Crypto Feed can list
-  // the same windows.
-  const liveIds = new Set(liveEvents.map((event) => event.id));
-  const cards = [
-    ...liveEvents,
-    ...events.filter((event) => !liveIds.has(event.id)).slice(0, cardLimit),
-  ];
-
   const renderEvent = (event: PredictEvent) => {
     const handlePress = () => onOpenEvent(event);
     return (
@@ -135,15 +102,20 @@ export const FeedPreviewSection = ({
         </Text>
       )}
 
-      {isLoading && !hasLiveEvents ? (
+      {isLoading ? (
         <Box
           testID={PredictHomeTestIds.sectionLoading(sectionId)}
           twClassName="gap-3"
         >
-          <Box twClassName="h-32 rounded-xl bg-muted" />
-          <Box twClassName="h-32 rounded-xl bg-muted" />
+          {Array.from({ length: limit }, (_, index) => (
+            <Box
+              key={index}
+              testID={PredictHomeTestIds.sectionSkeleton(sectionId)}
+              twClassName="h-32 rounded-xl bg-muted"
+            />
+          ))}
         </Box>
-      ) : isError && cards.length === 0 ? (
+      ) : isError && events.length === 0 ? (
         <Box
           testID={PredictHomeTestIds.sectionError(sectionId)}
           twClassName="items-start gap-2 py-4"
@@ -157,7 +129,7 @@ export const FeedPreviewSection = ({
             {strings('predict_next.home_feed.retry')}
           </Button>
         </Box>
-      ) : cards.length === 0 ? (
+      ) : events.length === 0 ? (
         <Box
           testID={PredictHomeTestIds.sectionEmpty(sectionId)}
           twClassName="py-4"
@@ -165,7 +137,7 @@ export const FeedPreviewSection = ({
           <Text>{strings('predict_next.home_feed.preview_empty')}</Text>
         </Box>
       ) : (
-        <Box twClassName="gap-3">{cards.map(renderEvent)}</Box>
+        <Box twClassName="gap-3">{events.map(renderEvent)}</Box>
       )}
     </Box>
   );

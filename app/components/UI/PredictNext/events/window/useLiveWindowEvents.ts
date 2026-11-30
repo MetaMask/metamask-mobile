@@ -5,18 +5,30 @@ import type { FeedParams } from '../../queries/marketDataQueries';
 import type { PredictEvent, PredictFeedId, PredictVenueId } from '../../types';
 import { getEventLiveWindow } from './getEventLiveWindow';
 import { useUpDownEnabled } from './useUpDownEnabled';
+import {
+  WINDOW_ROLLOVER_MAX_ATTEMPTS,
+  WINDOW_ROLLOVER_RETRY_MS,
+} from './useWindowRollover';
 
 const NO_EVENTS: readonly PredictEvent[] = [];
+/**
+ * The page every surface reads the live Feed with, so they share one read.
+ * Room for the closed and the next window of each coin (BTC and ETH) while
+ * the Feed lists both at a roll-over.
+ */
+export const LIVE_WINDOW_FEED_PARAMS: FeedParams = { limit: 4 };
 /** Longest wait for one timer: well inside the 32-bit limit of `setTimeout`. */
 const MAX_TIMER_MS = 60_000;
 /** Past the boundary, so the clock has crossed it when the timer fires. */
 const BOUNDARY_SLACK_MS = 50;
 /**
  * A closed window with no successor stays this long, then leaves the list. It
- * is longer than the card's own wait for the roll-over (10 reads, about 30 s),
- * so the card hides first and the surfaces then stop counting it.
+ * is just longer than the card's own wait for the roll-over (10 reads, about
+ * 30 s), so the card hides first and the surfaces stop counting it soon
+ * after: a carousel cell of fixed width stays empty only for that moment.
  */
-export const CLOSED_WINDOW_GRACE_MS = 45_000;
+export const CLOSED_WINDOW_GRACE_MS =
+  WINDOW_ROLLOVER_RETRY_MS * WINDOW_ROLLOVER_MAX_ATTEMPTS + 2_000;
 
 const getCloseTime = (event: PredictEvent): number | undefined => {
   const liveWindow = getEventLiveWindow(event);

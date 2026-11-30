@@ -91,38 +91,55 @@ export const KALSHI_STATIC_VENUE_CATALOG = {
 
 /**
  * The Kalshi catalog once the API serves the crypto Up/Down Feed (PRED-1600,
- * API PR #121): the `crypto` and `crypto-up-down-live` Feeds, the Crypto Feed
- * Screen, and one Crypto preview section after Trending. The section previews
- * the standard `crypto` Feed; the live Up/Down cards come on top of it
- * because the Venue serves the live key. Kept apart from
- * `KALSHI_STATIC_VENUE_CATALOG`, whose Home sections tests read by position.
+ * va-mmcx-predict-api PR #123). Home has no Crypto section: Live now reads
+ * `crypto-up-down-live` then `live-games`, so the 15-minute windows show
+ * first, then the live Games, and the Categories add `crypto`, whose Feed Screen (with
+ * the `Coin` icon) shows the live windows above the standard `crypto` Feed.
+ * Kept apart from `KALSHI_STATIC_VENUE_CATALOG`, whose Home sections tests
+ * read by position.
  */
 export const KALSHI_CRYPTO_UP_DOWN_CATALOG = {
   ...KALSHI_STATIC_VENUE_CATALOG,
   feeds: {
     ...KALSHI_STATIC_VENUE_CATALOG.feeds,
+    'live-games': 'sports-live-games',
+    trending: 'trending',
     crypto: 'crypto',
     'crypto-up-down-live': 'crypto-up-down-live',
   },
+  categories: [...KALSHI_STATIC_VENUE_CATALOG.categories, 'crypto'],
   screens: [
     ...KALSHI_STATIC_VENUE_CATALOG.screens,
     {
+      id: 'trending',
+      title: 'Trending',
+      tabs: [{ id: 'all', title: 'All', feed: 'trending' }],
+    },
+    {
       id: 'crypto',
       title: 'Crypto',
+      icon: 'Coin',
       tabs: [{ id: 'all', title: 'All', feed: 'crypto' }],
     },
   ],
   home: {
     sections: [
-      KALSHI_STATIC_VENUE_CATALOG.home.sections[0],
+      {
+        kind: 'trending',
+        sources: ['crypto-up-down-live', 'live-games'],
+        title: 'Live now',
+        limit: 5,
+        screen: 'sports',
+      },
+      { kind: 'categories' },
       {
         kind: 'feed-preview',
-        id: 'crypto',
-        title: 'Crypto',
-        feed: 'crypto',
-        screen: 'crypto',
+        id: 'trending',
+        title: 'Trending',
+        feed: 'trending',
+        limit: 5,
+        screen: 'trending',
       },
-      ...KALSHI_STATIC_VENUE_CATALOG.home.sections.slice(1),
     ],
   },
 } as const;

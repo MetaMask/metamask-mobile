@@ -124,6 +124,7 @@ describe('refreshFeedsListingEvent', () => {
   });
 
   it('makes one read when two windows of the same Feeds close in the same second', async () => {
+    seedFeed('trending', 'KXETH15M-26NOV261815', EVENT);
     seedFeed('live', EVENT, 'KXETH15M-26NOV261815');
     let finish: () => void = () => undefined;
     const spy = jest

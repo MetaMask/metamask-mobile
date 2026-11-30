@@ -22,13 +22,13 @@ import { useBalance } from '../../hooks/useBalance';
 import { getFeedScreen, type FeedScreenId } from '../../navigation/feedScreens';
 import {
   canPerformVenueAction,
-  getVenueLiveCompanionFeedId,
   isVenueSearchSupported,
   useVenueCapabilities,
   type PredictVenueCapabilities,
 } from '../../capabilities';
 import { useUpDownEnabled } from '../../events/window/useUpDownEnabled';
 import { useNextVenueId } from '../../implementation';
+import { getHomeSectionFeedKeys } from '../../contracts/v1/venueCatalog';
 import {
   usePredictNextDepositAvailable,
   usePredictWithdrawAvailable,
@@ -39,8 +39,6 @@ import { usePredictOrderFlow } from '../PredictOrderFlow';
 import type {
   PredictEvent,
   PredictHomeSection,
-  PredictMarket,
-  PredictOutcome,
   PredictVenueId,
 } from '../../types';
 import { TraceName } from '../../../../../util/trace';
@@ -51,15 +49,19 @@ import { HomeCategoriesSection } from './internal/HomeCategoriesSection';
 import { resolveHomeCategories } from './internal/homeCategories';
 import {
   filterHomeSectionsForUpDown,
-  getFeedPreviewCardLimit,
   getHomeSectionTitle,
   planHomeFeedReads,
   selectHomeSections,
   type HomeFeedReadPlan,
   type HomeSectionView,
 } from './internal/homeSections';
-import { HomeFeedReads, type HomeFeedRead } from './internal/HomeFeedReads';
+import {
+  HomeFeedReads,
+  type HomeFeedPoll,
+  type HomeFeedRead,
+} from './internal/HomeFeedReads';
 import { useHomeReadSize } from './internal/useHomeReadSize';
+import { useLiveNowPollInterval } from './internal/useLiveNowPollInterval';
 import { HomeGamesError } from './internal/HomeGamesError';
 import { HomeHeaderActions } from './internal/HomeHeaderActions';
 import { HomeSectionsStatus } from './internal/HomeSectionsStatus';
@@ -74,25 +76,24 @@ const NO_SECTIONS: readonly PredictHomeSection[] = [];
 
 interface PredictHomeViewProps {
   venueId: PredictVenueId;
-  /** The most Events a preview section shows, and separately the most live
-   * Up/Down cards above them. */
-  cardLimit: number;
-  /** The device tier is not known yet: no live read starts. */
-  isHeld: boolean;
+  /** The Up/Down flag: Live now also takes the live Up/Down windows. */
+  isUpDownEnabled: boolean;
   capabilities: PredictVenueCapabilities;
   /** The catalog's Home sections, in display order. */
   sections: readonly PredictHomeSection[];
   /** One read per entry of Home's read plan. */
   reads: readonly HomeFeedRead[];
+  /** Whether Home reads and shows short lists (see `useHomeReadSize`). */
+  isConstrained: boolean;
 }
 
 const PredictHomeView = ({
   venueId,
-  cardLimit,
-  isHeld,
+  isUpDownEnabled,
   capabilities,
   sections,
   reads,
+  isConstrained,
 }: PredictHomeViewProps) => {
   const navigation =
     useNavigation<NativeStackNavigationProp<PredictNextStackParamList>>();
@@ -112,9 +113,16 @@ const PredictHomeView = ({
   // snapshot: a Game that goes live through streamed data keeps its place
   // until the next Feed read (see selectHomeSections). Rows still loading
   // show skeletons, so their partial picks are neither shown nor watched.
+  // Up/Down windows are judged at the time of the read (no clock runs here):
+  // a closed window's card reads its Feed again, and that new read picks
+  // again.
   const home = useMemo(
-    () => selectHomeSections(sections, reads),
-    [sections, reads],
+    () =>
+      selectHomeSections(sections, reads, isConstrained, {
+        isEnabled: isUpDownEnabled,
+        nowMs: Date.now(),
+      }),
+    [sections, reads, isConstrained, isUpDownEnabled],
   );
   const sectionKeys = useMemo(
     () => home.sections.map((section) => section.key),
@@ -255,7 +263,7 @@ const PredictHomeView = ({
     },
     [categories, navigation, venueId],
   );
-  const { openOrderFlow } = usePredictOrderFlow();
+  const { openBuyOrder } = usePredictOrderFlow();
   const openEvent = useCallback(
     (event: PredictEvent) =>
       navigation.navigate(PredictNextRoutes.EVENT, {
@@ -265,22 +273,6 @@ const PredictHomeView = ({
       }),
     [navigation],
   );
-  const openOrder = useCallback(
-    (event: PredictEvent, market: PredictMarket, outcome: PredictOutcome) => {
-      openOrderFlow({
-        action: 'buy',
-        eventId: event.id,
-        venueId: event.venueId,
-        marketId: market.id,
-        side: outcome.side,
-        outcomeLabel: outcome.label,
-        eventTitle: event.title,
-        eventImageUrl: event.imageUrl,
-        askPrice: outcome.askPrice,
-      });
-    },
-    [openOrderFlow],
-  );
 
   const renderSection = (section: HomeSectionView<HomeFeedRead>) => {
     switch (section.kind) {
@@ -288,11 +280,12 @@ const PredictHomeView = ({
         return (
           <HomeTrendingSection
             key={section.key}
+            title={section.title}
             events={section.events}
             isLoading={section.isLoading}
             onOpen={openableScreen(section.screen)}
             onOpenEvent={openEvent}
-            onOrder={canBuy ? openOrder : undefined}
+            onOrder={canBuy ? openBuyOrder : undefined}
             onLayout={onSectionLayout(section.key)}
           />
         );
@@ -306,7 +299,7 @@ const PredictHomeView = ({
             isLoading={section.isLoading}
             onOpen={openableScreen(section.screen)}
             onOpenEvent={openEvent}
-            onOrder={canBuy ? openOrder : undefined}
+            onOrder={canBuy ? openBuyOrder : undefined}
             onLayout={onSectionLayout(section.key)}
           />
         );
@@ -323,19 +316,16 @@ const PredictHomeView = ({
         return read ? (
           <FeedPreviewSection
             key={section.key}
-            venueId={venueId}
-            liveFeedId={getVenueLiveCompanionFeedId(capabilities, section.feed)}
-            cardLimit={cardLimit}
-            isHeld={isHeld}
             sectionId={section.id}
             onLayout={onSectionLayout(section.key)}
             title={getHomeSectionTitle(section.id, section.title)}
+            limit={section.limit}
             events={section.events}
             isLoading={read.isLoading}
             isError={read.isError}
             onOpen={openableScreen(section.screen)}
             onOpenEvent={openEvent}
-            onOrder={canBuy ? openOrder : undefined}
+            onOrder={canBuy ? openBuyOrder : undefined}
             onRetry={read.refetch}
           />
         ) : null;
@@ -499,42 +489,58 @@ export const PredictHome = () => {
   const venueId = useNextVenueId();
   const capabilities = useVenueCapabilities(venueId);
   const isConstrained = useHomeReadSize(capabilities.status === 'ready');
-  const isLiveEnabled = useUpDownEnabled(venueId);
+  const isUpDownEnabled = useUpDownEnabled(venueId);
   const catalogSections =
     capabilities.status === 'ready'
       ? (capabilities.descriptor.home?.sections ?? NO_SECTIONS)
       : NO_SECTIONS;
-  // A section that reads the live Up/Down Feed needs the flag: with it off,
-  // Home neither reads that Feed nor shows the section.
+  // The live Up/Down Feed needs the flag: with it off, Home never reads it,
+  // and Live now keeps its other sources.
   const sections = useMemo(
-    () => filterHomeSectionsForUpDown(catalogSections, isLiveEnabled),
-    [catalogSections, isLiveEnabled],
+    () => filterHomeSectionsForUpDown(catalogSections, isUpDownEnabled),
+    [catalogSections, isUpDownEnabled],
   );
   const plan = useMemo<readonly HomeFeedReadPlan[]>(
-    () =>
-      planHomeFeedReads(
-        sections,
-        capabilities,
-        isConstrained ?? false,
-        isLiveEnabled,
-      ),
-    [sections, capabilities, isConstrained, isLiveEnabled],
+    () => planHomeFeedReads(sections, capabilities, isConstrained ?? false),
+    [sections, capabilities, isConstrained],
   );
+  // Trending reads its sources again while Home is focused, so finished
+  // Games leave Live now and new ones join. A source another section also
+  // reads is not polled: the reads share one query, and that section would
+  // re-rank under the user.
+  const isFocused = useIsFocused();
+  const pollIntervalMs = useLiveNowPollInterval(isFocused);
+  const poll = useMemo<HomeFeedPoll | undefined>(() => {
+    const trending = sections.find((section) => section.kind === 'trending');
+    if (trending?.kind !== 'trending' || pollIntervalMs === undefined) {
+      return undefined;
+    }
+    const readElsewhere = new Set(
+      sections
+        .filter((section) => section !== trending)
+        .flatMap(getHomeSectionFeedKeys),
+    );
+    const feedKeys = trending.sources.filter((key) => !readElsewhere.has(key));
+    return feedKeys.length > 0
+      ? { feedKeys, intervalMs: pollIntervalMs }
+      : undefined;
+  }, [sections, pollIntervalMs]);
 
   return (
     <HomeFeedReads
       venueId={venueId}
       plan={plan}
       isHeld={isConstrained === undefined}
+      poll={poll}
     >
       {(reads) => (
         <PredictHomeView
           venueId={venueId}
-          cardLimit={getFeedPreviewCardLimit(isConstrained ?? false)}
-          isHeld={isConstrained === undefined}
+          isUpDownEnabled={isUpDownEnabled}
           capabilities={capabilities}
           sections={sections}
           reads={reads}
+          isConstrained={isConstrained ?? false}
         />
       )}
     </HomeFeedReads>

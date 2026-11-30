@@ -85,7 +85,7 @@ const renderPortfolio = async (withLabels: boolean) => {
     summary: makePredictNextSummary(),
   });
   const view = renderPredictPortfolioScreen({ venueId: KALSHI_VENUE_ID });
-  await view.findByTestId(TestIds.TOTAL_VALUE);
+  await view.findByTestId(TestIds.BALANCE_VALUE);
   return view;
 };
 

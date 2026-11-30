@@ -25,6 +25,12 @@ export interface FeedScreenTab {
   id: string;
   label: string;
   feedId: PredictFeedId;
+  /**
+   * The live Up/Down Feed shown as cards above the tab's list: the companion
+   * (`PREDICT_SURFACE_FEED_KEYS.liveCompanions`) of the tab's Feed, when the
+   * Venue serves its key.
+   */
+  liveFeedId?: PredictFeedId;
 }
 
 /** A Feed Screen from the Venue catalog, labelled for display. */
@@ -34,12 +40,6 @@ export interface FeedScreenDefinition {
   selectionLabel?: string;
   /** In catalog order; never empty. */
   tabs: readonly FeedScreenTab[];
-  /**
-   * The live Up/Down Feed shown as cards above the list: the companion
-   * (`PREDICT_SURFACE_FEED_KEYS.liveCompanions`) of a tab's Feed, when the
-   * Venue serves its key.
-   */
-  liveFeedId?: PredictFeedId;
 }
 
 /**
@@ -77,12 +77,14 @@ export const getFeedScreen = (
   }
   const tabs = screen.tabs.flatMap((tab) => {
     const feedId = getVenueFeedId(capabilities, tab.feed);
+    const liveFeedId = getVenueLiveCompanionFeedId(capabilities, tab.feed);
     return feedId
       ? [
           {
             id: tab.id,
             label: localized(`tabs.${screen.id}.${tab.id}`, tab.title),
             feedId,
+            ...(liveFeedId ? { liveFeedId } : {}),
           },
         ]
       : [];
@@ -90,9 +92,6 @@ export const getFeedScreen = (
   if (tabs.length === 0) {
     return undefined;
   }
-  const liveFeedId = screen.tabs
-    .map(({ feed }) => getVenueLiveCompanionFeedId(capabilities, feed))
-    .find((feedId) => feedId !== undefined);
   return {
     id: screen.id,
     title: localized(`titles.${screen.id}`, screen.title),
@@ -102,7 +101,6 @@ export const getFeedScreen = (
         }
       : {}),
     tabs,
-    ...(liveFeedId ? { liveFeedId } : {}),
   };
 };
 

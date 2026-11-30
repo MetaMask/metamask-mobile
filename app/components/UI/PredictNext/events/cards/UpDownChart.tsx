@@ -105,21 +105,22 @@ const UpDownChartView = ({
           Math.max(0, targetY - TARGET_PILL_HEIGHT / 2),
         );
 
-  if (isLoading && values.length === 0) {
-    return (
-      <Box testID={testID ? `${testID}-skeleton` : undefined}>
-        <Skeleton height={UP_DOWN_CHART_HEIGHT} width="100%" />
-      </Box>
-    );
-  }
+  const isSkeleton = isLoading && values.length === 0;
 
+  // The frame is measured while the skeleton shows, so the first data draws
+  // at once, with no blank frame.
   return (
     <Box
       testID={testID}
       onLayout={handleLayout}
       style={{ height: UP_DOWN_CHART_HEIGHT }}
     >
-      {width > 0 ? (
+      {isSkeleton ? (
+        <Box testID={testID ? `${testID}-skeleton` : undefined}>
+          <Skeleton height={UP_DOWN_CHART_HEIGHT} width="100%" />
+        </Box>
+      ) : null}
+      {!isSkeleton && width > 0 ? (
         <>
           <Svg width={width} height={UP_DOWN_CHART_HEIGHT} style={styles.layer}>
             {targetY === undefined ? null : (

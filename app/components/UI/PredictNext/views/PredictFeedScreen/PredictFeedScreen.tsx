@@ -50,8 +50,6 @@ import { selectPredictBrandRefreshEnabled } from '../../../../../selectors/featu
 
 const FEED_PAGE_LIMIT = 20;
 const FEED_PARAMS = { limit: FEED_PAGE_LIMIT };
-/** One open window per coin, so a short page holds every live card. */
-const LIVE_WINDOW_FEED_PARAMS = { limit: 4 };
 
 const getEventKey = (event: PredictEvent) => `${event.venueId}-${event.id}`;
 
@@ -96,26 +94,14 @@ interface FeedEventRowProps {
 const EventSeparator = () => <Box twClassName="h-3" />;
 
 const FeedEventRow = React.memo(({ event, onOpenEvent }: FeedEventRowProps) => {
-  const { openOrderFlow } = usePredictOrderFlow();
+  const { openBuyOrder } = usePredictOrderFlow();
 
   return (
     <PredictEventCard
       event={event}
       variant="featured"
       onPress={() => onOpenEvent(event)}
-      onOrder={(cardEvent, market, outcome) =>
-        openOrderFlow({
-          action: 'buy',
-          eventId: cardEvent.id,
-          venueId: cardEvent.venueId,
-          marketId: market.id,
-          side: outcome.side,
-          outcomeLabel: outcome.label,
-          eventTitle: cardEvent.title,
-          eventImageUrl: cardEvent.imageUrl,
-          askPrice: outcome.askPrice,
-        })
-      }
+      onOrder={openBuyOrder}
     />
   );
 });
@@ -218,12 +204,11 @@ const PredictFeedContent = ({
     isLoading,
     refetch,
   } = useFeed(venueId, activeTab.feedId, FEED_PARAMS);
-  // Live Up/Down cards above the list, when the screen has them (flag on and
-  // the Venue catalog serves their Feed key).
+  // Live Up/Down cards above the list, when the active tab has them (flag on
+  // and the Venue catalog serves their Feed key).
   const liveWindowEvents = useLiveWindowCardEvents(
     venueId,
-    definition.liveFeedId,
-    LIVE_WINDOW_FEED_PARAMS,
+    activeTab.liveFeedId,
   );
   // The standard Crypto Feed can list the windows the live block shows. An
   // Event shows once: in the live block, with its one pair of watches.

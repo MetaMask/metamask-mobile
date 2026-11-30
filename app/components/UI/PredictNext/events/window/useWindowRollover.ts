@@ -45,7 +45,7 @@ export const refreshFeedsListingEvent = async (
     .getQueryCache()
     .findAll({ queryKey: [FEED_QUERY_NAME, venueId], predicate })
     .map((query) => query.queryHash)
-    .sort()
+    .sort((a, b) => a.localeCompare(b))
     .join('|');
   if (feeds === '' || refreshesInFlight.has(feeds)) {
     return;

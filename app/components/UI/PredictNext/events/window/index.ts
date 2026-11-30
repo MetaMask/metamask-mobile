@@ -15,7 +15,11 @@ export {
 } from './useLiveIndexSeries';
 export { getWindowTimeRemainingMs, type WindowClockInput } from './windowClock';
 export { useSharedNowMs } from './sharedClock';
-export { isUpDownCardEvent, useLiveWindowEvents } from './useLiveWindowEvents';
+export {
+  isUpDownCardEvent,
+  LIVE_WINDOW_FEED_PARAMS,
+  useLiveWindowEvents,
+} from './useLiveWindowEvents';
 export { useLiveWindowAllowed } from './useLiveWindowAllowed';
 export {
   refreshFeedsListingEvent,
