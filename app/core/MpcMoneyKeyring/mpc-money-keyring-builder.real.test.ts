@@ -17,6 +17,8 @@ const TOKEN = 'profile-token';
 
 const buildKeyring = (
   build = buildRealMpcMoneyKeyringBuilder,
+  getTwoFactorApproval?: (hash: Uint8Array) => Promise<string>,
+  getTwoFactorToken?: () => Promise<string>,
 ): {
   options: ConstructorParameters<typeof RealMpcMoneyKeyring>[0];
   getBearerToken: jest.Mock<Promise<string>>;
@@ -27,6 +29,8 @@ const buildKeyring = (
   const keyring = build({
     getBearerToken,
     getPrimaryMnemonic,
+    getTwoFactorApproval,
+    getTwoFactorToken,
   })() as unknown as {
     options: ConstructorParameters<typeof RealMpcMoneyKeyring>[0];
   };
@@ -115,6 +119,56 @@ describe('buildRealMpcMoneyKeyringBuilder', () => {
 
     expect(await options.getProfileToken()).toBe(TOKEN);
     expect(getBearerToken).toHaveBeenCalled();
+  });
+
+  it('uses a 2FA approval for the signature hash when the call needs 2FA', async () => {
+    const getTwoFactorApproval = jest.fn().mockResolvedValue('approval');
+    const { options, getBearerToken } = buildKeyring(
+      undefined,
+      getTwoFactorApproval,
+    );
+    const challenge = new Uint8Array(32).fill(1);
+
+    expect(await options.getProfileToken({ twoFactor: true, challenge })).toBe(
+      'approval',
+    );
+    expect(getTwoFactorApproval).toHaveBeenCalledWith(challenge);
+    expect(await options.getProfileToken()).toBe(TOKEN);
+    expect(getBearerToken).toHaveBeenCalledTimes(1);
+  });
+
+  it('uses a 2FA-verified profile token when the call needs 2FA without a hash', async () => {
+    const getTwoFactorApproval = jest.fn();
+    const getTwoFactorToken = jest.fn().mockResolvedValue('aal2-token');
+    const { options, getBearerToken } = buildKeyring(
+      undefined,
+      getTwoFactorApproval,
+      getTwoFactorToken,
+    );
+
+    expect(await options.getProfileToken({ twoFactor: true })).toBe(
+      'aal2-token',
+    );
+    expect(getTwoFactorApproval).not.toHaveBeenCalled();
+    expect(getBearerToken).not.toHaveBeenCalled();
+  });
+
+  it('uses the approval, not the 2FA-verified token, when the call has a hash', async () => {
+    const getTwoFactorApproval = jest.fn().mockResolvedValue('approval');
+    const getTwoFactorToken = jest.fn();
+    const { options } = buildKeyring(
+      undefined,
+      getTwoFactorApproval,
+      getTwoFactorToken,
+    );
+
+    expect(
+      await options.getProfileToken({
+        twoFactor: true,
+        challenge: new Uint8Array(32),
+      }),
+    ).toBe('approval');
+    expect(getTwoFactorToken).not.toHaveBeenCalled();
   });
 
   it('leaves MFA decisions to the backend', () => {
