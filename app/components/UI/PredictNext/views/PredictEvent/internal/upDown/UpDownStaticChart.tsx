@@ -20,12 +20,15 @@ const END_HALO_RADIUS = 8;
 export const UpDownStaticChart = React.memo(
   ({
     data,
+    value,
     priceToBeat,
     color,
     height,
     testID,
   }: {
     data: readonly LivelinePoint[];
+    /** The newest tick: keeps the end dot aligned with Current price. */
+    value?: number;
     priceToBeat: number | undefined;
     color: string;
     height: number;
@@ -37,7 +40,17 @@ export const UpDownStaticChart = React.memo(
       const next = Math.round(event.nativeEvent.layout.width);
       setWidth((current) => (current === next ? current : next));
     };
-    const values = useMemo(() => data.map((point) => point.value), [data]);
+    const values = useMemo(() => {
+      const points = data.map((point) => point.value);
+      if (
+        value !== undefined &&
+        Number.isFinite(value) &&
+        points[points.length - 1] !== value
+      ) {
+        points.push(value);
+      }
+      return points;
+    }, [data, value]);
     const { path, end, targetY } = useMemo(
       () =>
         buildWindowChart({

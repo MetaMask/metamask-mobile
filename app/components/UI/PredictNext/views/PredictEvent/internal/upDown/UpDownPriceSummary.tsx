@@ -129,7 +129,7 @@ export const UpDownPriceSummary = React.memo(
           />
         </Box>
         <Box twClassName="flex-1" testID={UpDownEventBodyTestIds.CURRENT_PRICE}>
-          <Box twClassName="flex-row gap-1">
+          <Box twClassName="flex-row flex-wrap items-center gap-x-1">
             <Text
               variant={TextVariant.BodySm}
               fontWeight={FontWeight.Medium}

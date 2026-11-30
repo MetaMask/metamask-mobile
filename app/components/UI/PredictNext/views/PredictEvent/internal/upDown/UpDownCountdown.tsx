@@ -1,4 +1,5 @@
 import React from 'react';
+import type { TextStyle } from 'react-native';
 import {
   Box,
   FontWeight,
@@ -15,6 +16,8 @@ import {
 } from '../../../../events/window';
 import { UP_DOWN_FINAL_SECONDS_MS } from './upDownModel';
 import { UpDownEventBodyTestIds } from './UpDownEventBody.testIds';
+
+const TABULAR_NUMS: TextStyle = { fontVariant: ['tabular-nums'] };
 
 /**
  * The live window's countdown as the Polymarket Up/Down page's live time
@@ -62,6 +65,7 @@ export const UpDownCountdown = ({ endsAt }: { endsAt: string }) => {
         variant={TextVariant.BodySm}
         fontWeight={FontWeight.Medium}
         color={isFinal ? TextColor.ErrorDefault : TextColor.SuccessDefault}
+        style={TABULAR_NUMS}
         testID={UpDownEventBodyTestIds.COUNTDOWN_TIMER}
       >
         {timer}

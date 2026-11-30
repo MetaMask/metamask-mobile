@@ -117,6 +117,14 @@ export const UpDownEventBody = ({
 
   const queryClient = useQueryClient();
   const positions = useEventPositions(event, true);
+  const positionRows = useMemo(
+    () =>
+      positions.map((position) => ({
+        position,
+        testIds: positionTestIds(position),
+      })),
+    [positions],
+  );
   const chartHeight = getUpDownChartHeight(screenHeight, positions.length > 0);
 
   const refreshPositions = useCallback(async () => {
@@ -213,7 +221,7 @@ export const UpDownEventBody = ({
             <Text variant={TextVariant.HeadingSm} fontWeight={FontWeight.Bold}>
               {strings('predict_next.event.your_positions')}
             </Text>
-            {positions.map((position) => (
+            {positionRows.map(({ position, testIds }) => (
               <EventPositionCard
                 key={`${position.marketId}:${position.side}`}
                 position={position}
@@ -225,7 +233,7 @@ export const UpDownEventBody = ({
                 isWindowOver={isOver}
                 onOrder={onOrder}
                 onCashOut={onCashOut}
-                testIds={positionTestIds(position)}
+                testIds={testIds}
               />
             ))}
           </Box>

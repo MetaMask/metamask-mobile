@@ -71,7 +71,7 @@ export const UpDownLiveChart = React.memo(
     const targetLabel = strings('predict_next.up_down.chart_target');
     const chartProps = useMemo(
       () =>
-        lineValue === undefined
+        isStatic || lineValue === undefined
           ? undefined
           : getUpDownLivelineProps({
               data,
@@ -88,6 +88,7 @@ export const UpDownLiveChart = React.memo(
         data,
         height,
         isPaused,
+        isStatic,
         lineValue,
         priceToBeat,
         targetLabel,
@@ -131,7 +132,11 @@ export const UpDownLiveChart = React.memo(
       );
     }
 
-    if (state === 'disconnected' || chartProps === undefined) {
+    if (
+      state === 'disconnected' ||
+      (!isStatic && chartProps === undefined) ||
+      (isStatic && lineValue === undefined)
+    ) {
       return (
         <Box
           style={{ height }}
@@ -168,16 +173,17 @@ export const UpDownLiveChart = React.memo(
         {isStatic ? (
           <UpDownStaticChart
             data={data}
+            value={lineValue}
             priceToBeat={priceToBeat}
             color={color}
             height={height}
             testID={UpDownEventBodyTestIds.CHART_STATIC}
           />
-        ) : (
+        ) : chartProps ? (
           <Box testID={UpDownEventBodyTestIds.CHART_LIVE}>
             <LivelineChart height={height} {...chartProps} />
           </Box>
-        )}
+        ) : null}
       </Box>
     );
   },

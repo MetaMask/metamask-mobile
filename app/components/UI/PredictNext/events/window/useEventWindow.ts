@@ -6,7 +6,6 @@ import {
   getEventLiveWindow,
   type PredictEventLiveWindow,
 } from './getEventLiveWindow';
-import { isUpDownCardEvent } from './useLiveWindowEvents';
 
 /**
  * The Up/Down window of an Event the Event Screen shows, or `undefined` for a
@@ -21,9 +20,7 @@ export const useEventWindow = (
 
   return useMemo(
     () =>
-      isEnabled && event !== undefined && isUpDownCardEvent(event)
-        ? getEventLiveWindow(event)
-        : undefined,
+      isEnabled && event !== undefined ? getEventLiveWindow(event) : undefined,
     [event, isEnabled],
   );
 };

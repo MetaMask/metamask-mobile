@@ -143,7 +143,7 @@ const WindowEndDescription = ({
       accessibilityLabel={strings(
         'predict_next.up_down.settlement_info_accessibility_label',
       )}
-      hitSlop={8}
+      hitSlop={16}
       onPress={onInfoPress}
       testID={PredictEventScreenTestIds.WINDOW_INFO_BUTTON}
     >
