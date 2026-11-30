@@ -262,6 +262,59 @@ describe('PredictHome Live now carousel', () => {
       expect(liveNowReads()).toBe(1);
     });
 
+    it('leaves a failed read on return to the timer instead of retrying at once', async () => {
+      const queryClient = createComponentViewQueryClient();
+      const view = renderPredictNext(false, { queryClient });
+      await view.findByTestId(PredictHomeTestIds.event('kalshi', 'live-1'));
+      fireEvent.press(
+        view.getByTestId(PredictHomeTestIds.HOME_TRENDING_HEADER),
+      );
+      await view.findByTestId(PredictFeedScreenTestIds.VIEW);
+      await waitFor(() => expect(liveNowPollMs(queryClient)).toBe(false));
+      const [liveNowQuery] = queryClient
+        .getQueryCache()
+        .findAll({ predicate: isLiveNowRead });
+      act(() => {
+        queryClient.setQueryData(
+          liveNowQuery.queryKey,
+          liveNowQuery.state.data,
+          { updatedAt: Date.now() - 2 * LIVE_NOW_POLL_MS },
+        );
+      });
+      // Live now reads stay in flight until the test fails them, as on a
+      // real network.
+      const failReads: ((error: Error) => void)[] = [];
+      const answer = messengerCall.getMockImplementation();
+      messengerCall.mockImplementation(
+        async (action: string, ...params: unknown[]) =>
+          action === 'PredictMarketDataService:getFeed' &&
+          params[1] === LIVE_GAMES_FEED_ID
+            ? new Promise((_resolve, reject) => {
+                failReads.push(reject);
+              })
+            : answer?.(action, ...params),
+      );
+      messengerCall.mockClear();
+
+      fireEvent.press(view.getByTestId(PredictFeedScreenTestIds.BACK));
+      await waitFor(() =>
+        expect(liveNowQuery.state.fetchStatus).toBe('fetching'),
+      );
+      act(() => failReads[0](new Error('Feed unavailable')));
+      await waitFor(() =>
+        expect(liveNowQuery.state.errorUpdatedAt).toBeGreaterThan(0),
+      );
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      });
+
+      expect(liveNowReads()).toBe(1);
+      // The cached games stay on screen.
+      expect(
+        view.getByTestId(PredictHomeTestIds.event('kalshi', 'live-1')),
+      ).toBeOnTheScreen();
+    });
+
     it('does not read again back on Home when the read is fresh', async () => {
       const queryClient = createComponentViewQueryClient();
       const view = renderPredictNext(false, { queryClient });
