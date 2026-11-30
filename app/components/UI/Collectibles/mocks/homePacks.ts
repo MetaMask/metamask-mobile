@@ -15,7 +15,7 @@ export const mockHomePacks: HomePack[] = [
     code: 'lorem-2',
     name: 'Consectetur adipiscing',
     subtitle: 'Sed do eiusmod',
-    imageUrl: mockHomeArtwork.mystery,
+    imageUrl: mockHomeArtwork.sealed,
     openedCount: 21500,
     priceUsd: 10,
   },
