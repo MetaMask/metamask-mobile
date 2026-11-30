@@ -14,6 +14,7 @@ import { strings } from '../../../../../../../../locales/i18n';
 import { LivelineChart } from '../../../../../Charts/LivelineChart';
 import type { LivelinePoint } from '../../../../../Charts/LivelineChart/LivelineChart.types';
 import {
+  UP_DOWN_CHART_MIN_POINTS,
   getUpDownChartWindowSecs,
   getUpDownLivelineProps,
   type UpDownChartState,
@@ -108,6 +109,24 @@ export const UpDownLiveChart = React.memo(
           testID={UpDownEventBodyTestIds.CHART_SKELETON}
         >
           <Skeleton height={height} width="100%" />
+        </Box>
+      );
+    }
+
+    if (state === 'paused' && data.length < UP_DOWN_CHART_MIN_POINTS) {
+      return (
+        <Box
+          style={{ height }}
+          twClassName="items-center justify-center px-8"
+          testID={UpDownEventBodyTestIds.CHART_PAUSED}
+        >
+          <Text
+            variant={TextVariant.BodyMd}
+            color={TextColor.TextAlternative}
+            twClassName="text-center"
+          >
+            {strings('predict_next.up_down.chart_paused')}
+          </Text>
         </Box>
       );
     }

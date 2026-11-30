@@ -310,50 +310,6 @@ describe('PredictEventScreen for an Up/Down window', () => {
       ).toHaveTextContent('--');
       expect(view.getByText('Price to beat')).toBeOnTheScreen();
     });
-
-    it('re-reads the Event until the price to beat arrives', async () => {
-      jest.useFakeTimers({
-        doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'],
-      });
-      try {
-        let currentEvent = priceTbdEvent;
-        mockPredictNextMessenger(async (action: string) => {
-          if (action === 'PredictMarketDataService:getEvent') {
-            return Promise.resolve(currentEvent);
-          }
-          if (action === 'PredictPortfolioService:getPositions') {
-            return Promise.resolve({ venueId, positions: [] });
-          }
-          return Promise.resolve(undefined);
-        });
-
-        const view = renderEvent(priceTbdEvent, UP_DOWN_ENABLED);
-        expect(
-          await view.findByTestId(
-            PredictEventScreenTestIds.PRICE_TO_BEAT_VALUE,
-          ),
-        ).toHaveTextContent('--');
-
-        currentEvent = {
-          ...priceTbdEvent,
-          window: priceTbdEvent.window && {
-            ...priceTbdEvent.window,
-            priceToBeat: '60461.27',
-          },
-        };
-        await act(async () => {
-          await jest.advanceTimersByTimeAsync(5000);
-        });
-
-        await waitFor(() =>
-          expect(
-            view.getByTestId(PredictEventScreenTestIds.PRICE_TO_BEAT_VALUE),
-          ).toHaveTextContent('$60,461.27'),
-        );
-      } finally {
-        jest.useRealTimers();
-      }
-    });
   });
 
   describe('market history', () => {
@@ -610,6 +566,33 @@ describe('PredictEventScreen for an Up/Down window', () => {
         ),
       ).toBe(false);
     });
+
+    it('shows a paused message (not disconnected) on LOW hardware over slow cellular', async () => {
+      jest.mocked(getTotalMemorySync).mockReturnValue(2 * 1024 ** 3);
+      netInfoMock.__setMockNetInfo({
+        type: 'cellular',
+        isInternetReachable: true,
+        details: { cellularGeneration: '3g' },
+      });
+      try {
+        serveEvent(liveEvent);
+        const view = renderEvent(liveEvent, UP_DOWN_ENABLED);
+
+        expect(
+          await view.findByTestId(UpDownEventBodyTestIds.CHART_PAUSED),
+        ).toHaveTextContent('Live price paused');
+        expect(
+          view.queryByTestId(UpDownEventBodyTestIds.CHART_DISCONNECTED),
+        ).not.toBeOnTheScreen();
+        expect(
+          messengerCall.mock.calls.some(
+            ([action]) => action === 'PredictLiveDataService:watchIndex',
+          ),
+        ).toBe(false);
+      } finally {
+        jest.mocked(getTotalMemorySync).mockReturnValue(6 * 1024 ** 3);
+      }
+    });
   });
 
   describe('price to beat not set', () => {
@@ -682,48 +665,6 @@ describe('PredictEventScreen for an Up/Down window', () => {
           ([action]) => action === 'PredictLiveDataService:watchIndex',
         ),
       ).toBe(false);
-    });
-
-    it('keeps reading a resolved window until its settled price arrives', async () => {
-      jest.useFakeTimers({
-        doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'],
-      });
-      try {
-        const determinedEvent = {
-          ...settledEvent,
-          window: settledEvent.window && {
-            ...settledEvent.window,
-            settledPrice: undefined,
-          },
-        };
-        let currentEvent = determinedEvent;
-        mockPredictNextMessenger(async (action: string) => {
-          if (action === 'PredictMarketDataService:getEvent') {
-            return Promise.resolve(currentEvent);
-          }
-          if (action === 'PredictPortfolioService:getPositions') {
-            return Promise.resolve({ venueId, positions: [] });
-          }
-          return Promise.resolve(undefined);
-        });
-
-        const view = renderEvent(determinedEvent, UP_DOWN_ENABLED);
-        expect(
-          await view.findByTestId(UpDownEventBodyTestIds.RESULT_TITLE),
-        ).toHaveTextContent('Down won');
-        expect(
-          view.getByTestId(UpDownEventBodyTestIds.CURRENT_PRICE_VALUE),
-        ).toHaveTextContent('--');
-
-        currentEvent = settledEvent;
-        await act(async () => {
-          jest.advanceTimersByTime(5000);
-        });
-
-        expect(await view.findByText('$60,461.27')).toBeOnTheScreen();
-      } finally {
-        jest.useRealTimers();
-      }
     });
 
     it('releases the live watch and refreshes Positions once a watched window resolves', async () => {

@@ -45,6 +45,26 @@ export const getUpDownPagePhase = (
 };
 
 /**
+ * Whether an open Up/Down window should re-read the Event while waiting for
+ * Kalshi to set `priceToBeat` or open the Market from `initialized`.
+ */
+export const shouldRefreshOpenWindow = (
+  phase: UpDownPagePhase,
+  priceToBeat: string | null | undefined,
+  marketStatus: PredictMarket['status'],
+): boolean =>
+  phase === 'live' && (!priceToBeat || marketStatus === 'initialized');
+
+/**
+ * Whether an ended Up/Down window should re-read the Event while waiting for
+ * its `result` or `settledPrice`.
+ */
+export const shouldRefreshWindowResult = (
+  phase: UpDownPagePhase,
+  settledPrice: string | null | undefined,
+): boolean => phase === 'closed' || (phase === 'resolved' && !settledPrice);
+
+/**
  * What the chart area shows.
  *
  * - `live`: the animated chart.
@@ -67,12 +87,15 @@ export const UP_DOWN_CHART_MIN_POINTS = 2;
 
 export const getUpDownChartState = ({
   isWatchAllowed,
+  isOffline = !isWatchAllowed,
   status,
   pointCount,
   isOver = false,
 }: {
   /** The device and the connection may hold the live watch. */
   isWatchAllowed: boolean;
+  /** True when the device has no usable internet (`networkTier === 'NONE'`). */
+  isOffline?: boolean;
   status: LiveIndexSeriesStatus;
   pointCount: number;
   /**
@@ -86,7 +109,10 @@ export const getUpDownChartState = ({
   if (isOver) {
     return canDraw ? 'paused' : 'empty';
   }
-  if (!isWatchAllowed || status === 'stopped') {
+  if (!isWatchAllowed) {
+    return isOffline ? 'disconnected' : 'paused';
+  }
+  if (status === 'stopped') {
     return 'disconnected';
   }
   switch (status) {

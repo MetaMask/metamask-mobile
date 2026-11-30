@@ -11,6 +11,8 @@ import {
   getUpDownLivelineProps,
   getUpDownPagePhase,
   parseWindowNumber,
+  shouldRefreshOpenWindow,
+  shouldRefreshWindowResult,
   toLivelinePoints,
 } from './upDownModel';
 
@@ -49,6 +51,35 @@ describe('getUpDownPagePhase', () => {
   });
 });
 
+describe('shouldRefreshOpenWindow', () => {
+  it('is true while live without priceToBeat or while initialized', () => {
+    expect(shouldRefreshOpenWindow('live', null, 'active')).toBe(true);
+    expect(shouldRefreshOpenWindow('live', undefined, 'active')).toBe(true);
+    expect(shouldRefreshOpenWindow('live', '60461.27', 'initialized')).toBe(
+      true,
+    );
+  });
+
+  it('is false once priced and active, or after the window closes', () => {
+    expect(shouldRefreshOpenWindow('live', '60461.27', 'active')).toBe(false);
+    expect(shouldRefreshOpenWindow('closed', null, 'closed')).toBe(false);
+    expect(shouldRefreshOpenWindow('resolved', null, 'finalized')).toBe(false);
+  });
+});
+
+describe('shouldRefreshWindowResult', () => {
+  it('is true while closed, or resolved before settledPrice arrives', () => {
+    expect(shouldRefreshWindowResult('closed', undefined)).toBe(true);
+    expect(shouldRefreshWindowResult('resolved', undefined)).toBe(true);
+    expect(shouldRefreshWindowResult('resolved', null)).toBe(true);
+  });
+
+  it('is false while live, or once resolved with settledPrice', () => {
+    expect(shouldRefreshWindowResult('live', undefined)).toBe(false);
+    expect(shouldRefreshWindowResult('resolved', '60461.27')).toBe(false);
+  });
+});
+
 describe('getUpDownChartState', () => {
   it.each([
     [true, 'live', 5, 'live'],
@@ -71,6 +102,25 @@ describe('getUpDownChartState', () => {
       );
     },
   );
+
+  it('returns paused (not disconnected) when the watch is paused on a slow link', () => {
+    expect(
+      getUpDownChartState({
+        isWatchAllowed: false,
+        isOffline: false,
+        status: 'idle',
+        pointCount: 0,
+      }),
+    ).toBe('paused');
+    expect(
+      getUpDownChartState({
+        isWatchAllowed: false,
+        isOffline: false,
+        status: 'idle',
+        pointCount: 5,
+      }),
+    ).toBe('paused');
+  });
 });
 
 describe('getUpDownChartState once the window is over', () => {

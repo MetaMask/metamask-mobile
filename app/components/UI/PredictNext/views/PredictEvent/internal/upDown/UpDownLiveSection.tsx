@@ -1,4 +1,5 @@
 import React, { useMemo } from 'react';
+import { useNetworkTier } from '../../../../../../../hooks/useNetworkTier';
 import {
   useLiveIndexSeries,
   useLiveWindowAllowed,
@@ -44,6 +45,7 @@ export const UpDownLiveSection = React.memo(
     isStaticChart,
   }: UpDownLiveSectionProps) => {
     const { window: windowInfo, startsAt, endsAt } = liveWindow;
+    const networkTier = useNetworkTier();
     const isWatchAllowed = useLiveWindowAllowed();
     const series = useLiveIndexSeries(event.venueId, event.id, {
       enabled: isWatchAllowed && !isEndedOnOpen && !isResolved,
@@ -60,6 +62,7 @@ export const UpDownLiveSection = React.memo(
       ? 'empty'
       : getUpDownChartState({
           isWatchAllowed,
+          isOffline: networkTier === 'NONE',
           status: series.status,
           pointCount: data.length,
           isOver,

@@ -11,6 +11,7 @@ export const UpDownEventBodyTestIds = {
   CHART_LIVE: 'predict-next-up-down-chart-live',
   CHART_STATIC: 'predict-next-up-down-chart-static',
   CHART_SKELETON: 'predict-next-up-down-chart-skeleton',
+  CHART_PAUSED: 'predict-next-up-down-chart-paused',
   CHART_DISCONNECTED: 'predict-next-up-down-chart-disconnected',
   CHART_STALE: 'predict-next-up-down-chart-stale',
   RESULT: 'predict-next-up-down-result',

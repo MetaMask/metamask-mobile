@@ -31,7 +31,12 @@ import type {
 import { EventMarketListTestIds } from '../EventMarketList.testIds';
 import { EventPositionCard } from '../EventPositionCard';
 import { useEventPositions } from '../useEventPositions';
-import { getUpDownChartHeight, getUpDownPagePhase } from './upDownModel';
+import {
+  getUpDownChartHeight,
+  getUpDownPagePhase,
+  shouldRefreshOpenWindow,
+  shouldRefreshWindowResult,
+} from './upDownModel';
 import { UpDownActions } from './UpDownActions';
 import { UpDownCountdown } from './UpDownCountdown';
 import { UpDownEventBodyTestIds } from './UpDownEventBody.testIds';
@@ -96,14 +101,14 @@ export const UpDownEventBody = ({
   // released it. Do not hold a watch that can only fail.
   const [isEndedOnOpen] = useState(() => phase !== 'live');
 
-  const isAwaitingOpen =
-    phase === 'live' &&
-    (!windowInfo.priceToBeat || market.status === 'initialized');
-  useWindowResultRefresh(isAwaitingOpen, onRefresh);
+  useWindowResultRefresh(
+    shouldRefreshOpenWindow(phase, windowInfo.priceToBeat, market.status),
+    onRefresh,
+  );
   // Kalshi can determine the result before the backend stores the settled
   // price, so a resolved window keeps reading until the Final price arrives.
   useWindowResultRefresh(
-    phase === 'closed' || (phase === 'resolved' && !windowInfo.settledPrice),
+    shouldRefreshWindowResult(phase, windowInfo.settledPrice),
     onRefresh,
   );
 
