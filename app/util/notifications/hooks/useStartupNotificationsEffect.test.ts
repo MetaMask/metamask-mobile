@@ -440,11 +440,14 @@ describe('useEnableNotificationsByDefaultEffect', () => {
       .spyOn(storageWrapper, 'getItemSync')
       .mockReturnValue('true');
 
-    renderHookWithProvider(() => useEnableNotificationsByDefaultEffect(), {});
-    await waitFor(() => expect(answered).toHaveBeenCalled());
+    try {
+      renderHookWithProvider(() => useEnableNotificationsByDefaultEffect(), {});
+      await waitFor(() => expect(answered).toHaveBeenCalled());
 
-    expect(mocks.hooks.enableNotifications).not.toHaveBeenCalled();
-    answered.mockRestore();
+      expect(mocks.hooks.enableNotifications).not.toHaveBeenCalled();
+    } finally {
+      answered.mockRestore();
+    }
   });
 
   it('enables notifications by default when all conditions are met and user has not turned off notifications', async () => {

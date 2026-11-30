@@ -47,6 +47,11 @@ jest.mock('../../Logger', () => ({
 describe('usePushPermissionNotificationSetup', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    // Tests mutate Engine readiness flags; restore them so a failure or
+    // reordering cannot leak state into later cases.
+    Engine.context.KeyringController.state.isUnlocked = true;
+    Engine.context.AuthenticationController.state.isSignedIn = true;
+    Engine.context.NotificationServicesController.state.isUpdatingMetamaskNotifications = false;
     jest.mocked(assertIsFeatureEnabled).mockImplementation(() => undefined);
     jest.mocked(requestPushPermissions).mockResolvedValue(true);
     jest.mocked(enableNotifications).mockResolvedValue(undefined);
@@ -241,9 +246,6 @@ describe('usePushPermissionNotificationSetup', () => {
       expect(enabled).toBe(false);
       expect(enableNotifications).not.toHaveBeenCalled();
       expect(setMarketingNotificationPreferencesEnabled).not.toHaveBeenCalled();
-      Engine.context.KeyringController.state.isUnlocked = true;
-      Engine.context.AuthenticationController.state.isSignedIn = true;
-      Engine.context.NotificationServicesController.state.isUpdatingMetamaskNotifications = false;
     },
   );
   it('completes explicit sign-in before onboarding setup', async () => {

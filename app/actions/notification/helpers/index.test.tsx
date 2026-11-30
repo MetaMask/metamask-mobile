@@ -63,6 +63,11 @@ beforeEach(() => {
   jest.resetAllMocks();
   jest.mocked(unregisterBrazePush).mockResolvedValue(true);
   Engine.context.NotificationServicesPushController.state.fcmToken = '';
+  // Tests mutate Engine readiness flags; restore them so a failure or
+  // reordering cannot leak state into later cases.
+  Engine.context.KeyringController.state.isUnlocked = true;
+  Engine.context.AuthenticationController.state.isSignedIn = true;
+  Engine.context.NotificationServicesController.state.isUpdatingMetamaskNotifications = false;
 });
 
 describe('helpers - enableNotificationServices()', () => {
@@ -111,7 +116,6 @@ describe('helpers - enableNotificationServices()', () => {
     expect(
       Engine.context.NotificationServicesController.enableMetamaskNotifications,
     ).not.toHaveBeenCalled();
-    Engine.context.KeyringController.state.isUnlocked = true;
   });
 
   it('allows retry after a failed enable', async () => {
@@ -134,7 +138,6 @@ describe('helpers - enableNotificationServices()', () => {
     expect(
       Engine.context.NotificationServicesController.enableMetamaskNotifications,
     ).not.toHaveBeenCalled();
-    Engine.context.NotificationServicesController.state.isUpdatingMetamaskNotifications = false;
   });
 
   it('passes marketing consent to notification services method', async () => {
