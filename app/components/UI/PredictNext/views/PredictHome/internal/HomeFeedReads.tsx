@@ -1,4 +1,4 @@
-import React, { useMemo, useState, type ReactElement } from 'react';
+import React, { useEffect, useMemo, useState, type ReactElement } from 'react';
 import { useFeed } from '../../../hooks/useFeed';
 import { MAX_HOME_FEED_READS } from '../../../contracts/v1/venueCatalog';
 import type {
@@ -31,12 +31,21 @@ export interface HomeFeedRead {
   refetch: () => void;
 }
 
+/** The Feeds Home reads again on a period, and the period. */
+export interface HomeFeedPoll {
+  feedKeys: readonly PredictFeedKey[];
+  intervalMs: number;
+}
+
 interface HomeFeedReadsProps {
   venueId: PredictVenueId;
   /** The Feeds to read, in order; at most {@link HOME_FEED_READ_DEPTH}. */
   plan: readonly HomeFeedReadPlan[];
   /** Holds every read, shown as loading, until the plan's sizes are final. */
   isHeld?: boolean;
+  /** Reads these Feeds again every `intervalMs`, and at once when a poll
+   * starts on a read older than that; without it nothing polls. */
+  poll?: HomeFeedPoll;
   /** Receives one read per plan entry, in slot order (see
    * {@link assignHomeReadSlots}); consumers find a read by its Feed key. */
   children: (reads: readonly HomeFeedRead[]) => ReactElement;
@@ -62,6 +71,7 @@ const HomeFeedReadStep = ({
   venueId,
   slots,
   isHeld = false,
+  poll,
   index,
   reads,
   render,
@@ -72,10 +82,31 @@ const HomeFeedReadStep = ({
     () => (limit === undefined ? NO_PARAMS : { limit }),
     [limit],
   );
+  const refetchInterval =
+    planned && poll?.feedKeys.includes(planned.feedKey)
+      ? poll.intervalMs
+      : false;
   const query = useFeed(venueId, planned?.feedId, params, {
     enabled: !isHeld,
+    refetchInterval,
   });
-  const { data, isError, refetch } = query;
+  const { data, isError, refetch, dataUpdatedAt, errorUpdatedAt, isFetching } =
+    query;
+  // React Query only restarts the timer when a poll starts again (Home
+  // regains focus), so a read whose last attempt is older than one period
+  // reads at once. A failed attempt counts, so a failure waits for the timer
+  // instead of retrying at once.
+  const lastAttemptAt = Math.max(dataUpdatedAt, errorUpdatedAt);
+  useEffect(() => {
+    if (
+      refetchInterval !== false &&
+      lastAttemptAt > 0 &&
+      !isFetching &&
+      Date.now() - lastAttemptAt >= refetchInterval
+    ) {
+      refetch({ cancelRefetch: false }).catch(() => undefined);
+    }
+  }, [refetchInterval, lastAttemptAt, isFetching, refetch]);
   // A held read sends nothing; it shows as loading only while it has a Feed
   // to read, so a step past the plan or a key the Venue lacks never holds.
   const isLoading =
@@ -112,6 +143,7 @@ const HomeFeedReadStep = ({
       venueId={venueId}
       slots={slots}
       isHeld={isHeld}
+      poll={poll}
       index={index + 1}
       reads={nextReads}
       render={render}
@@ -131,6 +163,7 @@ export const HomeFeedReads = ({
   venueId,
   plan,
   isHeld,
+  poll,
   children,
 }: HomeFeedReadsProps) => {
   // Each Feed keeps its step while the plan changes, so a layout the server
@@ -149,6 +182,7 @@ export const HomeFeedReads = ({
       venueId={venueId}
       slots={nextSlots}
       isHeld={isHeld}
+      poll={poll}
       index={0}
       reads={NO_READS}
       render={children}

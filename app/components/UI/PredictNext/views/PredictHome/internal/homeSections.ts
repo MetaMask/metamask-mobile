@@ -15,7 +15,7 @@ import type {
 import type { HardwareTier } from '../../../../../../util/deviceCapability/types';
 import type { NetworkTier } from '../../../../../../hooks/useNetworkTier';
 
-/** Most cards the Trending carousel shows. */
+/** Most cards the Trending carousel shows when its section sets no `limit`. */
 const TRENDING_LIMIT = 5;
 /** Most Trending cards one read fills before the rest fill the carousel. */
 const TRENDING_PER_READ = 2;
@@ -25,32 +25,19 @@ const GAMES_ROW_LIMIT = 6;
 const DEFAULT_PREVIEW_LIMIT = 2;
 /**
  * How many more Events a preview reads than it shows, so that it still fills
- * when sections above it show some of its Events: the most cards a Trending
- * carousel shows, since Live now Games are often among the Events a Trending
+ * when sections above it show some of its Events: the cards a Trending
+ * carousel shows by default, since Live now Games are often among the Events a Trending
  * Feed ranks first. It is the same on every device, so a constrained device,
  * whose carousel reads fewer Games per source, reads a few more than it needs.
  */
 const PREVIEW_READ_MARGIN = TRENDING_LIMIT;
 
-type GamesReadingKind = Extract<
-  PredictHomeSection['kind'],
-  'trending' | 'games-row'
->;
-
 /**
- * How many Events one read asks for, by the kind of games section that reads
- * it. A games row reads more than it may show because Trending above it can
- * take some of its Games; Trending reads up to two cards per source and a few
- * more to fill the carousel. Constrained devices get shorter lists
- * (device-capability UX matrix).
+ * How many Events a games row's read asks for. A games row reads more than it
+ * may show because Trending above it can take some of its Games. Constrained
+ * devices get shorter lists (device-capability UX matrix).
  */
-const READ_SIZES: Record<
-  GamesReadingKind,
-  { standard: number; constrained: number }
-> = {
-  trending: { standard: 4, constrained: 2 },
-  'games-row': { standard: 6, constrained: 4 },
-};
+const GAMES_ROW_READ_SIZE = { standard: 6, constrained: 4 };
 
 /**
  * How many Events a preview shows: its section's `limit`, or two. A
@@ -65,6 +52,14 @@ const getPreviewLimit = (
   const limit = section.limit ?? DEFAULT_PREVIEW_LIMIT;
   return isConstrained ? Math.ceil(limit / 2) : limit;
 };
+
+/**
+ * How many Events Trending reads from each source for a carousel of
+ * `limit` cards: the whole carousel, since one source can fill it. On a
+ * constrained device each source reads two.
+ */
+const getTrendingReadSize = (limit: number, isConstrained: boolean): number =>
+  isConstrained ? Math.min(limit, TRENDING_PER_READ) : limit;
 
 /**
  * Whether Home reads short lists on this device: low-end hardware or a slow
@@ -103,9 +98,13 @@ export const planHomeFeedReads = (
     let limit: number;
     if (section.kind === 'feed-preview') {
       limit = getPreviewLimit(section, isConstrained) + PREVIEW_READ_MARGIN;
+    } else if (section.kind === 'trending') {
+      limit = getTrendingReadSize(
+        section.limit ?? TRENDING_LIMIT,
+        isConstrained,
+      );
     } else {
-      const sizes = READ_SIZES[section.kind];
-      limit = isConstrained ? sizes.constrained : sizes.standard;
+      limit = GAMES_ROW_READ_SIZE[isConstrained ? 'constrained' : 'standard'];
     }
     for (const feedKey of getHomeSectionFeedKeys(section)) {
       const planned = plan.find((read) => read.feedKey === feedKey);
@@ -136,6 +135,8 @@ export type HomeSectionView<TRead extends HomeFeedReadEvents> =
   | {
       kind: 'trending';
       key: string;
+      /** The server's title; without it the carousel reads "Trending". */
+      title?: string;
       screen?: string;
       events: PredictEvent[];
       isLoading: boolean;
@@ -178,17 +179,19 @@ const isLiveGame = (event: PredictEvent): boolean =>
  * Trending takes game Events only, from its source reads. Live Games rank
  * first, then read order: read by read, each in backend order. Each read
  * fills at most two cards, then the best of the rest fill the carousel to
- * five, so one league cannot take every card while another has Games. The
+ * `limit`, so one league cannot take every card while another has Games. The
  * carousel shows its Events in rank order.
  *
  * The ranking is a snapshot of the reads: it uses each Game's status as the
- * Feed returned it. A Game that goes live through streamed data keeps its
- * place, and shows its live status, until the next Feed read ranks it again.
- * Home neither re-ranks on live updates nor refetches to pick them up.
+ * Feed returned it. A Game that goes live or ends through streamed data keeps
+ * its place, and shows its live status, until the next Feed read ranks it
+ * again. Home does not re-rank on live updates; it reads Trending's sources
+ * again on a period while it is focused (see `useLiveNowPollInterval`).
  */
 const selectTrendingEvents = (
   reads: readonly (readonly PredictEvent[])[],
   isShown: (event: PredictEvent) => boolean,
+  limit: number,
 ): PredictEvent[] => {
   const seen = new Set<PredictEntityId>();
   const games: { event: PredictEvent; readIndex: number }[] = [];
@@ -210,13 +213,13 @@ const selectTrendingEvents = (
   const pickedPerRead = new Map<number, number>();
   for (const { event, readIndex } of ranked) {
     const count = pickedPerRead.get(readIndex) ?? 0;
-    if (picked.size < TRENDING_LIMIT && count < TRENDING_PER_READ) {
+    if (picked.size < limit && count < TRENDING_PER_READ) {
       picked.add(event);
       pickedPerRead.set(readIndex, count + 1);
     }
   }
   for (const { event } of ranked) {
-    if (picked.size < TRENDING_LIMIT) {
+    if (picked.size < limit) {
       picked.add(event);
     }
   }
@@ -288,10 +291,12 @@ export const selectHomeSections = <TRead extends HomeFeedReadEvents>(
         : selectTrendingEvents(
             sectionReads.map((read) => read.events),
             isShown,
+            section.limit ?? TRENDING_LIMIT,
           );
       return {
         kind: 'trending',
         key,
+        ...(section.title ? { title: section.title } : {}),
         ...(section.screen ? { screen: section.screen } : {}),
         events: show(events),
         isLoading,

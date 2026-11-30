@@ -27,6 +27,7 @@ import {
   type PredictVenueCapabilities,
 } from '../../capabilities';
 import { useNextVenueId } from '../../implementation';
+import { getHomeSectionFeedKeys } from '../../contracts/v1/venueCatalog';
 import {
   usePredictNextDepositAvailable,
   usePredictWithdrawAvailable,
@@ -54,8 +55,13 @@ import {
   type HomeFeedReadPlan,
   type HomeSectionView,
 } from './internal/homeSections';
-import { HomeFeedReads, type HomeFeedRead } from './internal/HomeFeedReads';
+import {
+  HomeFeedReads,
+  type HomeFeedPoll,
+  type HomeFeedRead,
+} from './internal/HomeFeedReads';
 import { useHomeReadSize } from './internal/useHomeReadSize';
+import { useLiveNowPollInterval } from './internal/useLiveNowPollInterval';
 import { HomeGamesError } from './internal/HomeGamesError';
 import { HomeHeaderActions } from './internal/HomeHeaderActions';
 import { HomeSectionsStatus } from './internal/HomeSectionsStatus';
@@ -280,6 +286,7 @@ const PredictHomeView = ({
         return (
           <HomeTrendingSection
             key={section.key}
+            title={section.title}
             events={section.events}
             isLoading={section.isLoading}
             onOpen={openableScreen(section.screen)}
@@ -496,12 +503,34 @@ export const PredictHome = () => {
     () => planHomeFeedReads(sections, capabilities, isConstrained ?? false),
     [sections, capabilities, isConstrained],
   );
+  // Trending reads its sources again while Home is focused, so finished
+  // Games leave Live now and new ones join. A source another section also
+  // reads is not polled: the reads share one query, and that section would
+  // re-rank under the user.
+  const isFocused = useIsFocused();
+  const pollIntervalMs = useLiveNowPollInterval(isFocused);
+  const poll = useMemo<HomeFeedPoll | undefined>(() => {
+    const trending = sections.find((section) => section.kind === 'trending');
+    if (trending?.kind !== 'trending' || pollIntervalMs === undefined) {
+      return undefined;
+    }
+    const readElsewhere = new Set(
+      sections
+        .filter((section) => section !== trending)
+        .flatMap(getHomeSectionFeedKeys),
+    );
+    const feedKeys = trending.sources.filter((key) => !readElsewhere.has(key));
+    return feedKeys.length > 0
+      ? { feedKeys, intervalMs: pollIntervalMs }
+      : undefined;
+  }, [sections, pollIntervalMs]);
 
   return (
     <HomeFeedReads
       venueId={venueId}
       plan={plan}
       isHeld={isConstrained === undefined}
+      poll={poll}
     >
       {(reads) => (
         <PredictHomeView
