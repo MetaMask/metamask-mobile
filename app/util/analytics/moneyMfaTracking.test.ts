@@ -19,8 +19,6 @@ jest.mock('../Logger', () => ({
 
 const mockTrackEvent = jest.mocked(analytics.trackEvent);
 
-const ADDRESS = '0x1111111111111111111111111111111111111111';
-
 describe('moneyMfaTracking', () => {
   afterEach(() => {
     jest.clearAllMocks();

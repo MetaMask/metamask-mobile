@@ -7,6 +7,7 @@ import React, {
 } from 'react';
 
 import { useNavigation } from '@react-navigation/native';
+import { strings } from '../../../../../../locales/i18n';
 import Engine from '../../../../../core/Engine';
 import Routes from '../../../../../constants/navigation/Routes';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
@@ -14,15 +15,21 @@ import {
   canPerformVenueAction,
   useVenueCapabilities,
 } from '../../capabilities';
+import { formatThresholdLine } from '../../events/shared/formatting';
 import { usePredictNextDepositAvailable } from '../../funding';
 import { PredictNextRoutes } from '../../navigation/routes';
+import type {
+  PredictEvent,
+  PredictMarket,
+  PredictOutcome,
+  PredictPosition,
+} from '../../types';
+import { getEntryTitle, getOutcomeName } from '../../utils/entryCopy';
 
 import {
   PredictOrderFlowSheet,
   type PredictOrderFlowIntent,
 } from './internal/PredictOrderFlowSheet';
-
-export type { PredictOrderFlowIntent };
 
 interface OpenOrderFlow {
   /** Distinguishes each opening, so support is checked per intent. */
@@ -31,8 +38,81 @@ interface OpenOrderFlow {
 }
 
 interface PredictOrderFlowContextValue {
-  openOrderFlow: (intent: PredictOrderFlowIntent) => void;
+  /** Opens a buy Order sheet for an Outcome of a canonical Event Market. */
+  openBuyOrder: (
+    event: PredictEvent,
+    market: PredictMarket,
+    outcome: PredictOutcome,
+  ) => void;
+  /** Opens a Cash Out (sell) Order sheet for a held Position, preferring
+   * live Event metadata when the caller already presents that Event. */
+  openCashOut: (position: PredictPosition, event?: PredictEvent) => void;
 }
+
+/**
+ * The Outcome as the Order sheet names it. A threshold line's Outcome is just
+ * "Yes" or "No", so it also names the line: "Yes · Josh Jacobs · 60+".
+ */
+const orderOutcomeLabel = (
+  market: PredictMarket,
+  outcome: PredictOutcome,
+): string => {
+  const line = formatThresholdLine(market);
+  return line
+    ? strings('predict.market_groups.threshold_order_outcome', {
+        outcome: outcome.label,
+        line,
+      })
+    : outcome.label;
+};
+
+/** Whole contracts available to sell from a Position's decimal share count. */
+const wholeContracts = (shares: PredictPosition['shares']): number => {
+  const count = Math.floor(Number(shares));
+  return Number.isFinite(count) && count > 0 ? count : 0;
+};
+
+const createBuyOrderIntent = (
+  event: PredictEvent,
+  market: PredictMarket,
+  outcome: PredictOutcome,
+): PredictOrderFlowIntent => ({
+  action: 'buy',
+  eventId: event.id,
+  venueId: event.venueId,
+  marketId: market.id,
+  side: outcome.side,
+  outcomeLabel: orderOutcomeLabel(market, outcome),
+  eventTitle: event.title,
+  eventImageUrl: event.imageUrl,
+  askPrice: outcome.askPrice,
+});
+
+const createCashOutIntent = (
+  position: PredictPosition,
+  event?: PredictEvent,
+): PredictOrderFlowIntent => {
+  const market = event?.markets.find(
+    (candidate) => candidate.id === position.marketId,
+  );
+  const outcome = market?.outcomes.find(
+    (candidate) => candidate.side === position.side,
+  );
+  return {
+    action: 'sell',
+    eventId: event ? event.id : position.context?.eventId,
+    venueId: event ? event.venueId : position.venueId,
+    marketId: position.marketId,
+    side: position.side,
+    outcomeLabel:
+      (market && outcome && orderOutcomeLabel(market, outcome)) ??
+      getOutcomeName(position.side, position.context),
+    eventTitle: event ? event.title : getEntryTitle(position.context),
+    eventImageUrl: event ? event.imageUrl : position.context?.imageUrl,
+    bidPrice: outcome?.bidPrice,
+    maxContracts: wholeContracts(position.shares),
+  };
+};
 
 /**
  * Opens the sheet only for an action the intent's Venue supports. Unknown,
@@ -99,14 +179,26 @@ export const PredictOrderFlowProvider = ({
 }) => {
   const [open, setOpen] = useState<OpenOrderFlow | null>(null);
 
-  const openOrderFlow = useCallback((intent: OpenOrderFlow['intent']) => {
+  const openIntent = useCallback((intent: OpenOrderFlow['intent']) => {
     setOpen((current) => ({ id: (current?.id ?? 0) + 1, intent }));
   }, []);
+  const openBuyOrder = useCallback(
+    (event: PredictEvent, market: PredictMarket, outcome: PredictOutcome) => {
+      openIntent(createBuyOrderIntent(event, market, outcome));
+    },
+    [openIntent],
+  );
+  const openCashOut = useCallback(
+    (position: PredictPosition, event?: PredictEvent) => {
+      openIntent(createCashOutIntent(position, event));
+    },
+    [openIntent],
+  );
   const closeOrderFlow = useCallback(() => setOpen(null), []);
 
   const contextValue = React.useMemo(
-    () => ({ openOrderFlow }),
-    [openOrderFlow],
+    () => ({ openBuyOrder, openCashOut }),
+    [openBuyOrder, openCashOut],
   );
 
   return (
