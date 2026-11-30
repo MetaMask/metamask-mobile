@@ -135,28 +135,30 @@ describe('waitForMfaFlowSuccess', () => {
   });
 
   it('ignores flows for other operations', async () => {
-    const onSuccess = jest.fn();
     const waiter = waitForMfaFlowSuccess('money.mpcSign');
-    waiter.promise.then(onSuccess);
 
     await startMfaFlow(verifiedOptions('vba.activate'));
-    await flush();
+    const outcome = await Promise.race([
+      waiter.promise.then(() => 'resolved'),
+      flush().then(() => 'pending'),
+    ]);
 
-    expect(onSuccess).not.toHaveBeenCalled();
+    expect(outcome).toBe('pending');
     waiter.stop();
   });
 
   it('does not resolve when the flow is cancelled', async () => {
-    const onSuccess = jest.fn();
     const waiter = waitForMfaFlowSuccess('vba.activate');
-    waiter.promise.then(onSuccess);
 
     startMfaFlow(buildOptions('vba.activate')).catch(() => undefined);
     await flush();
     getActiveMfaFlow()?.dispatch({ type: 'cancel' });
-    await flush();
+    const outcome = await Promise.race([
+      waiter.promise.then(() => 'resolved'),
+      flush().then(() => 'pending'),
+    ]);
 
-    expect(onSuccess).not.toHaveBeenCalled();
+    expect(outcome).toBe('pending');
     waiter.stop();
   });
 });
