@@ -36,7 +36,7 @@ done
 
 # "BLOCKED" is allowed because it can indicate failing optional checks
 # Required status checks are validated separately
-if [[ "$BASE_REF" != "stable" || ! "$MERGE_STATE" =~ ^(CLEAN|BLOCKED)$ ]]; then
+if [[ "$BASE_REF" != "stable" || ! "$MERGE_STATE" =~ ^(CLEAN|UNSTABLE|BLOCKED)$ ]]; then
   echo "::error::Release PR #${PR_NUMBER} must be an open, non-draft PR into stable that meets the stable branch rules (approvals, required checks). Base: ${BASE_REF}, merge state: ${MERGE_STATE}."
   exit 1
 fi
