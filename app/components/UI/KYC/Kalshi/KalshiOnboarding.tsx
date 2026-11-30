@@ -7,6 +7,7 @@ import { refreshKalshiStep, selectKalshiFlow } from './kalshiFlow';
 import { deriveKalshiScreen } from './kalshiScreen';
 import ConfirmStep from './steps/ConfirmStep/ConfirmStep';
 import ErrorStep from './steps/ErrorStep/ErrorStep';
+import TermsStep from './steps/TermsStep/TermsStep';
 
 /**
  * Kalshi onboarding through `VendorOnboardingController`. Shows the page for
@@ -36,6 +37,8 @@ const KalshiOnboarding = () => {
           onBack={exit}
         />
       );
+    case 'terms':
+      return <TermsStep onBack={exit} />;
     case 'error':
       return <ErrorStep onBack={exit} />;
   }

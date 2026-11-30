@@ -49,6 +49,7 @@ function mockPage(name: string) {
 }
 
 jest.mock('./steps/ConfirmStep/ConfirmStep', () => mockPage('confirm'));
+jest.mock('./steps/TermsStep/TermsStep', () => mockPage('terms'));
 jest.mock('./steps/ErrorStep/ErrorStep', () => mockPage('error'));
 
 const refreshStep = Engine.context.VendorOnboardingController
@@ -98,6 +99,7 @@ describe('KalshiOnboarding', () => {
 
   it.each([
     ['mfa', 'none', 'confirm:false'],
+    ['terms', 'none', 'terms'],
     ['error', 'none', 'error'],
   ] as const)('shows the %s step (%s) on the %s page', (step, status, page) => {
     const screen = render(step, status);
@@ -111,16 +113,16 @@ describe('KalshiOnboarding', () => {
     expect(screen.getByText('confirm:true')).toBeOnTheScreen();
   });
 
-  it.each([['error', 'none', 'error']] as const)(
-    'leaves the flow from the %s (%s) page',
-    (step, status, page) => {
-      const screen = render(step, status);
+  it.each([
+    ['terms', 'none', 'terms'],
+    ['error', 'none', 'error'],
+  ] as const)('leaves the flow from the %s (%s) page', (step, status, page) => {
+    const screen = render(step, status);
 
-      fireEvent.press(screen.getByText(page));
+    fireEvent.press(screen.getByText(page));
 
-      expect(mockGoBack).toHaveBeenCalledTimes(1);
-    },
-  );
+    expect(mockGoBack).toHaveBeenCalledTimes(1);
+  });
 
   it('leaves the flow from the loader', () => {
     const screen = render();

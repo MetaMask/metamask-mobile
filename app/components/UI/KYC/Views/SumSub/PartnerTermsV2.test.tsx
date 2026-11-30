@@ -6,6 +6,7 @@ import KycPartnerTermsV2 from './PartnerTermsV2';
 import { KycPartnerTermsV2SelectorsIDs } from './VerifyIdentityV2.testIds';
 import type { KycCatalogDisclaimerLink } from '../../hooks/useKycSessionDisclaimers';
 import { trackKycEvent } from '../../utils/trackKycEvent';
+import { trackIdentityTerms } from '../../utils/identityTermsAnalytics';
 import { useScreenPerformance } from '../../../../../hooks/useScreenPerformance';
 import {
   KYC_SCREEN_ID,
@@ -75,6 +76,7 @@ const renderScreen = (
       disclaimers={disclaimers}
       onAgree={mockOnAgree}
       onBack={mockOnBack}
+      onTermsProgress={trackIdentityTerms}
     />,
     location
       ? {
@@ -141,6 +143,7 @@ describe('KycPartnerTermsV2', () => {
       config: KYC_SCREEN_PERFORMANCE_CONFIG,
       screenId: KYC_SCREEN_ID.PROVIDER_TERMS_MODAL,
       contentReady: true,
+      enabled: true,
     });
   });
 
@@ -150,6 +153,36 @@ describe('KycPartnerTermsV2', () => {
     const indicator = getByTestId(KycPartnerTermsV2SelectorsIDs.STEP_INDICATOR);
     expect(indicator).toHaveTextContent('Step 2 of 2');
     expect(indicator.props.accessibilityLabel).toBe('Step 2 of 2');
+  });
+
+  it('counts this page against the total a longer flow passes', () => {
+    const { getByTestId } = renderWithProvider(
+      <KycPartnerTermsV2
+        disclaimers={DISCLAIMERS}
+        onAgree={mockOnAgree}
+        onBack={mockOnBack}
+        totalSteps={3}
+      />,
+    );
+
+    const indicator = getByTestId(KycPartnerTermsV2SelectorsIDs.STEP_INDICATOR);
+    expect(indicator).toHaveTextContent('Step 2 of 3');
+    expect(indicator.props.accessibilityLabel).toBe('Step 2 of 3');
+  });
+
+  it('turns screen performance tracking off when a longer flow passes a different total', () => {
+    renderWithProvider(
+      <KycPartnerTermsV2
+        disclaimers={DISCLAIMERS}
+        onAgree={mockOnAgree}
+        onBack={mockOnBack}
+        totalSteps={3}
+      />,
+    );
+
+    expect(mockUseScreenPerformance).toHaveBeenCalledWith(
+      expect.objectContaining({ enabled: false }),
+    );
   });
 
   it('lists the idOS privacy policy and transparency document', () => {
