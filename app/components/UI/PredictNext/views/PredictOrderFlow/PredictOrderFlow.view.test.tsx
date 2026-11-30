@@ -1648,6 +1648,89 @@ describe('PredictOrderFlow', () => {
     expect(screen.queryByTestId(PredictOrderFlowTestIds.SHEET)).toBeNull();
   });
 
+  it('launches single-screen CustomAmountInfo from Order Flow Add funds when MM_PREDICT_DEPOSIT_TEST_ADDRESS is set in dev', async () => {
+    const testAddress = '0x2222222222222222222222222222222222222222';
+    const originalTestAddress = process.env.MM_PREDICT_DEPOSIT_TEST_ADDRESS;
+    const originalEnvironment = process.env.METAMASK_ENVIRONMENT;
+    const devGlobal = globalThis as unknown as Record<
+      string,
+      boolean | undefined
+    >;
+    const originalDev = devGlobal.__DEV__;
+    const capturedConfig: { isTrueExactOutput?: boolean } = {};
+
+    try {
+      devGlobal.__DEV__ = true;
+      process.env.METAMASK_ENVIRONMENT = 'dev';
+      process.env.MM_PREDICT_DEPOSIT_TEST_ADDRESS = testAddress;
+      stubFetch(() => ({
+        status: 422,
+        body: {
+          code: 'insufficient_balance',
+          message: 'Estimated total debit exceeds the available balance.',
+        },
+      }));
+      jest
+        .spyOn(Engine.context.NetworkController, 'findNetworkClientIdByChainId')
+        .mockReturnValue('base-mainnet' as never);
+      jest
+        .mocked(Engine.context.TransactionController.addTransaction)
+        .mockResolvedValue({
+          result: new Promise(() => undefined),
+          transactionMeta: {
+            id: 'tx-order-poc',
+            chainId: '0x2105',
+            txParams: {},
+          },
+        } as never);
+      jest
+        .mocked(Engine.context.TransactionPayController.setTransactionConfig)
+        .mockImplementation((_id, callback) => {
+          callback(capturedConfig);
+        });
+
+      renderPredictOrderFlow(BuyProbe);
+      fireEvent.press(screen.getByTestId(PROBE_BUTTON));
+      await screen.findByTestId(PredictOrderFlowTestIds.SHEET, {}, SHEET_LOAD);
+      typeAmount('20');
+
+      fireEvent.press(
+        await screen.findByTestId(PredictOrderFlowTestIds.ADD_FUNDS),
+      );
+
+      expect(
+        await screen.findByTestId(`route-${Routes.PREDICT.ROOT}-params`),
+      ).toHaveTextContent(
+        JSON.stringify({
+          screen: Routes.FULL_SCREEN_CONFIRMATIONS.CONFIRMATIONS,
+          params: {
+            loader: 'customAmount',
+            launchedFrom: 'predict-next-deposit',
+          },
+        }),
+      );
+      await waitFor(() => {
+        expect(
+          Engine.context.TransactionPayController.setTransactionConfig,
+        ).toHaveBeenCalledWith('tx-order-poc', expect.any(Function));
+      });
+      expect(capturedConfig.isTrueExactOutput).toBe(true);
+      expect(screen.queryByTestId(PredictOrderFlowTestIds.SHEET)).toBeNull();
+    } finally {
+      if (originalTestAddress === undefined) {
+        delete process.env.MM_PREDICT_DEPOSIT_TEST_ADDRESS;
+      } else {
+        process.env.MM_PREDICT_DEPOSIT_TEST_ADDRESS = originalTestAddress;
+      }
+      if (originalEnvironment === undefined) {
+        delete process.env.METAMASK_ENVIRONMENT;
+      } else {
+        process.env.METAMASK_ENVIRONMENT = originalEnvironment;
+      }
+      devGlobal.__DEV__ = originalDev;
+    }
+  });
+
   it('offers no Add funds under an insufficient_balance quote while the Kalshi catalog omits deposit', async () => {
     stubFetch(() => ({
       status: 422,

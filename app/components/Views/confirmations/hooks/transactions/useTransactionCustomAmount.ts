@@ -28,6 +28,7 @@ import {
   useTransactionPayFiatPayment,
   useTransactionPayIsMaxAmount,
   useTransactionPayIsPostQuote,
+  useTransactionPayIsTrueExactOutput,
   useTransactionPayQuotesLastUpdated,
 } from '../pay/useTransactionPayData';
 import { useMMPayFiatConfig } from '../pay/useMMPayFiatConfig';
@@ -138,6 +139,7 @@ export function useTransactionCustomAmount({
     selectRelayAtomicMaxEnabled(state, transactionMeta),
   );
   const isMaxAmount = useTransactionPayIsMaxAmount();
+  const isTrueExactOutput = useTransactionPayIsTrueExactOutput();
   const isMoneyAccountWithdraw = hasTransactionType(transactionMeta, [
     TransactionType.moneyAccountWithdraw,
   ]);
@@ -154,9 +156,10 @@ export function useTransactionCustomAmount({
   // TransactionPayController values the committed `requiredAssets` from the
   // vault chain's, and Total came out short of amount + fee by that spread.
   // The money account itself counts 1 mUSD as $1, so par is the figure every
-  // other surface uses.
+  // other surface uses. Exact-output USD stablecoin deposits (e.g. PredictNext
+  // Base USDC) also skip fiat rate conversion so $10 encodes 10.000000 USDC.
   const skipFiatRateConversion =
-    isMoneyAccountDeposit || isMoneyAccountWithdraw;
+    isMoneyAccountDeposit || isMoneyAccountWithdraw || isTrueExactOutput;
   const { balanceUsd } = useTransactionPayBalance({ currency });
   const { payToken } = useTransactionPayToken();
   const payTokenKey = payToken?.assetId.toLowerCase() ?? '';

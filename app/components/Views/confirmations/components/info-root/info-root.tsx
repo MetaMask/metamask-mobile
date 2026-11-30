@@ -24,6 +24,7 @@ import QRInfo from '../qr-info';
 import ContractDeployment from '../info/contract-deployment';
 import { PerpsDepositInfo } from '../info/perps-deposit-info';
 import { PredictDepositInfo } from '../info/predict-deposit-info';
+import { PredictNextDepositInfo } from '../info/predict-next-deposit-info';
 import { PredictClaimInfo } from '../info/predict-claim-info';
 import { PredictWithdrawInfo } from '../info/predict-withdraw-info';
 import { PerpsWithdrawInfo } from '../info/perps-withdraw-info';
@@ -34,6 +35,11 @@ import { useRefreshSmartTransactionsLiveness } from '../../../../hooks/useRefres
 import { useTransactionPayAutoFiatSubmission } from '../../hooks/pay/useTransactionPayAutoFiatSubmission';
 import PerpsOrderView from '../../../../UI/Perps/Views/PerpsOrderView';
 import { MONEY_ACCOUNT_DEPOSIT_TYPES } from '../../constants/confirmations';
+import { useParams } from '../../../../../util/navigation/navUtils';
+import {
+  ConfirmationLaunchSource,
+  type ConfirmationParams,
+} from '../confirm/confirm-component';
 
 interface ConfirmationInfoComponentRequest {
   signatureRequestVersion?: string;
@@ -90,6 +96,7 @@ interface InfoProps {
 const Info = ({ route }: InfoProps) => {
   const { approvalRequest } = useApprovalRequest();
   const transactionMetadata = useTransactionMetadataRequest();
+  const { launchedFrom } = useParams<ConfirmationParams>({});
   const { isSigningQRObject, signingConfirmed } = useQRHardwareContext();
   const { isDowngrade, isUpgradeOnly } = use7702TransactionType();
   // Refresh STX liveness for the transaction's network
@@ -120,6 +127,16 @@ const Info = ({ route }: InfoProps) => {
     hasTransactionType(transactionMetadata, [TransactionType.predictDeposit])
   ) {
     return <PredictDepositInfo />;
+  }
+
+  if (
+    launchedFrom === ConfirmationLaunchSource.PredictNextDeposit &&
+    transactionMetadata &&
+    hasTransactionType(transactionMetadata, [
+      TransactionType.tokenMethodTransfer,
+    ])
+  ) {
+    return <PredictNextDepositInfo />;
   }
 
   if (

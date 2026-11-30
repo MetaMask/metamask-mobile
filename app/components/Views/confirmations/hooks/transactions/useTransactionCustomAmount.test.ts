@@ -25,6 +25,7 @@ import {
   useIsTransactionPayQuoteLoading,
   useTransactionPayIsMaxAmount,
   useTransactionPayIsPostQuote,
+  useTransactionPayIsTrueExactOutput,
   useTransactionPayFiatPayment,
   useTransactionPayQuotesLastUpdated,
 } from '../pay/useTransactionPayData';
@@ -221,6 +222,9 @@ describe('useTransactionCustomAmount', () => {
   const useTransactionPayIsPostQuoteMock = jest.mocked(
     useTransactionPayIsPostQuote,
   );
+  const useTransactionPayIsTrueExactOutputMock = jest.mocked(
+    useTransactionPayIsTrueExactOutput,
+  );
   const useIsTransactionPayQuoteLoadingMock = jest.mocked(
     useIsTransactionPayQuoteLoading,
   );
@@ -292,6 +296,7 @@ describe('useTransactionCustomAmount', () => {
     } as unknown as ReturnType<typeof useConfirmationMetricEvents>);
     useTransactionPayIsMaxAmountMock.mockReturnValue(false);
     useTransactionPayIsPostQuoteMock.mockReturnValue(false);
+    useTransactionPayIsTrueExactOutputMock.mockReturnValue(false);
     useIsTransactionPayQuoteLoadingMock.mockReturnValue(false);
     useTransactionPayQuotesLastUpdatedMock.mockReturnValue(undefined);
     useTransactionPayHasSourceAmountMock.mockReturnValue(true);
@@ -3947,6 +3952,56 @@ describe('useTransactionCustomAmount', () => {
 
       // This was a user-initiated change, so prefill applies: 50% of 1200 = 600
       expect(result.current.amountFiat).toBe('600');
+    });
+  });
+
+  describe('isTrueExactOutput 1:1 USD conversion', () => {
+    beforeEach(() => {
+      jest.useFakeTimers();
+    });
+
+    it('skips fiat rate conversion when isTrueExactOutput is true', async () => {
+      useTransactionPayIsTrueExactOutputMock.mockReturnValue(true);
+      useTokenFiatRateMock.mockReturnValue(0.998);
+
+      const { result } = runHook({
+        transactionMeta: {
+          id: transactionIdMock,
+          chainId: '0x2105',
+          type: TransactionType.tokenMethodTransfer,
+        },
+      });
+
+      await act(async () => {
+        result.current.updatePendingAmount('10');
+      });
+
+      await act(async () => {
+        jest.runAllTimers();
+      });
+
+      expect(result.current.amountHuman).toBe('10');
+      expect(result.current.amountHumanDebounced).toBe('10');
+    });
+
+    it('keeps amountHuman equal to amountFiat when isTrueExactOutput is true and tokenFiatRate is undefined', async () => {
+      useTransactionPayIsTrueExactOutputMock.mockReturnValue(true);
+      useTokenFiatRateMock.mockReturnValue(undefined);
+
+      const { result } = runHook({
+        transactionMeta: {
+          id: transactionIdMock,
+          chainId: '0x2105',
+          type: TransactionType.tokenMethodTransfer,
+        },
+      });
+
+      await act(async () => {
+        result.current.updatePendingAmount('10');
+        jest.runAllTimers();
+      });
+
+      expect(result.current.amountHuman).toBe('10');
     });
   });
 });

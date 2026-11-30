@@ -202,6 +202,8 @@ export function useTransactionConfirm() {
           { pop: true },
         );
       }
+    } else if (launchedFrom === ConfirmationLaunchSource.PredictNextDeposit) {
+      navigation.goBack();
     } else if (
       isFullScreenConfirmation &&
       !hasTransactionType(transactionMetadata, GO_BACK_TYPES)

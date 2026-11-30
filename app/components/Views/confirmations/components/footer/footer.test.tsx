@@ -35,6 +35,8 @@ import {
 import { useIsTransactionPayAmountStale } from '../../hooks/pay/useIsTransactionPayAmountStale';
 import { useIsGaslessLoading } from '../../hooks/gas/useIsGaslessLoading';
 import { SCAM_QUESTIONNAIRE_FLAG_KEY } from '../../../../product-safety/scam-questionnaire/scam-questionnaire.constants';
+import { useParams } from '../../../../../util/navigation/navUtils';
+import { ConfirmationLaunchSource } from '../confirm/confirm-component';
 
 const mockConfirmSpy = jest.fn();
 const mockRejectSpy = jest.fn();
@@ -91,6 +93,11 @@ jest.mock('../../hooks/gas/useIsGaslessLoading', () => ({
   useIsGaslessLoading: jest.fn(() => ({
     isGaslessLoading: false,
   })),
+}));
+
+jest.mock('../../../../../util/navigation/navUtils', () => ({
+  ...jest.requireActual('../../../../../util/navigation/navUtils'),
+  useParams: jest.fn(() => ({})),
 }));
 
 const mockTrackAlertMetrics = jest.fn();
@@ -513,6 +520,53 @@ describe('Footer', () => {
 
     const { queryByTestId } = renderWithProvider(<Footer />, {
       state: getAppStateForConfirmation(moneyAccountWithdrawConfirmation),
+    });
+
+    expect(
+      queryByTestId(ConfirmationFooterSelectorIDs.CONFIRM_BUTTON),
+    ).toBeNull();
+  });
+
+  it('hides footer by default when launchedFrom is PredictNextDeposit', () => {
+    jest.mocked(useParams).mockReturnValueOnce({
+      launchedFrom: ConfirmationLaunchSource.PredictNextDeposit,
+    });
+    mockUseConfirmationContext.mockReturnValue({
+      mmPayRequestInProgressNavHandler: { current: false },
+      headlessBuyError: undefined,
+      isFooterVisible: undefined,
+      isConfirmationSubmitting: false,
+      isConfirmationSubmittingRef: { current: false },
+      isHeadlessBuyInProgress: false,
+      isTransactionDataUpdating: false,
+      isTransactionValueUpdating: false,
+      setHeadlessBuyError: jest.fn(),
+      setIsFooterVisible: jest.fn(),
+      pendingFiatAmount: undefined,
+      setPendingFiatAmount: jest.fn(),
+      setIsConfirmationSubmitting: jest.fn(),
+      setIsHeadlessBuyInProgress: jest.fn(),
+      setIsTransactionDataUpdating: jest.fn(),
+      setIsTransactionValueUpdating: jest.fn(),
+      isGasFeeModalVisible: false,
+      setIsGasFeeModalVisible: jest.fn(),
+    });
+
+    const tokenTransferConfirmation = {
+      chainId: '0x2105',
+      id: 'predict-next-deposit-footer-id',
+      networkClientId: 'base-mainnet',
+      origin: 'metamask',
+      txParams: {
+        from: '0x935e73edb9ff52e23bac7f7e043a1ecd06d05477',
+        to: '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913',
+        value: '0x0',
+      },
+      type: TransactionType.tokenMethodTransfer,
+    } as unknown as TransactionMeta;
+
+    const { queryByTestId } = renderWithProvider(<Footer />, {
+      state: getAppStateForConfirmation(tokenTransferConfirmation),
     });
 
     expect(

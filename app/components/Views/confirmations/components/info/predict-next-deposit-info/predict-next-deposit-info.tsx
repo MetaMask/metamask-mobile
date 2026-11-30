@@ -1,0 +1,24 @@
+import React from 'react';
+import { strings } from '../../../../../../../locales/i18n';
+import {
+  BASE_CHAIN_ID,
+  BASE_USDC,
+  PREDICT_CURRENCY,
+} from '../../../constants/predict';
+import { useAddToken } from '../../../hooks/tokens/useAddToken';
+import useNavbar from '../../../hooks/ui/useNavbar';
+import { CustomAmountInfo } from '../custom-amount-info';
+
+export const PredictNextDepositInfo = () => {
+  useNavbar(strings('predict_next.deposit.title'));
+
+  useAddToken({
+    chainId: BASE_CHAIN_ID,
+    decimals: BASE_USDC.decimals,
+    name: BASE_USDC.name,
+    symbol: BASE_USDC.symbol,
+    tokenAddress: BASE_USDC.address,
+  });
+
+  return <CustomAmountInfo currency={PREDICT_CURRENCY} hidePayTokenAmount />;
+};

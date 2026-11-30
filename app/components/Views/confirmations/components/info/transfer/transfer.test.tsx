@@ -1,13 +1,10 @@
 import React from 'react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import renderWithProvider from '../../../../../../util/test/renderWithProvider';
 import { transferConfirmationState } from '../../../../../../util/test/confirm-data-helpers';
 import useClearConfirmationOnBackSwipe from '../../../hooks/ui/useClearConfirmationOnBackSwipe';
-import { useAutomaticTransactionPayToken } from '../../../hooks/pay/useAutomaticTransactionPayToken';
 import { useConfirmActions } from '../../../hooks/useConfirmActions';
 import { useConfirmReject } from '../../../hooks/useConfirmReject';
 import { useConfirmationMetricEvents } from '../../../hooks/metrics/useConfirmationMetricEvents';
-import { ConfirmationRowComponentIDs } from '../../../ConfirmationView.testIds';
 import { getNavbar } from '../../UI/navbar/navbar';
 import Transfer from './transfer';
 
@@ -88,10 +85,6 @@ jest.mock('../../../hooks/ui/useClearConfirmationOnBackSwipe', () => ({
   default: jest.fn(),
 }));
 
-jest.mock('../../../hooks/pay/useAutomaticTransactionPayToken', () => ({
-  useAutomaticTransactionPayToken: jest.fn(),
-}));
-
 jest.mock('../../../components/UI/animated-pulse', () => ({
   __esModule: true,
   default: ({ children }: { children: React.ReactNode }) => children,
@@ -170,75 +163,5 @@ describe('Transfer', () => {
         asset_type: 'erc20',
       },
     });
-    expect(useAutomaticTransactionPayToken).not.toHaveBeenCalled();
-  });
-
-  it('renders PayWithRow and runs automatic pay token selection when isTrueExactOutput is enabled', () => {
-    const txId =
-      transferConfirmationState.engine.backgroundState.TransactionController
-        .transactions[0].id;
-    const stateWithExactOutput = {
-      ...transferConfirmationState,
-      engine: {
-        ...transferConfirmationState.engine,
-        backgroundState: {
-          ...transferConfirmationState.engine.backgroundState,
-          TransactionPayController: {
-            transactionData: {
-              [txId]: {
-                isTrueExactOutput: true,
-                isLoading: false,
-                tokens: [
-                  {
-                    address:
-                      '0x833589fcd6edb6e08f4c7c32d4f71b54bda02913' as const,
-                    amountFiat: '25',
-                    amountHuman: '25',
-                    amountRaw: '25000000',
-                    amountUsd: '25',
-                    balanceFiat: '0',
-                    balanceHuman: '0',
-                    balanceRaw: '0',
-                    balanceUsd: '0',
-                    chainId: '0x2105' as const,
-                    decimals: 6,
-                    skipIfBalance: false,
-                    symbol: 'USDC',
-                  },
-                ],
-                sourceAmounts: [
-                  {
-                    sourceAmountHuman: '25',
-                    sourceAmountRaw: '25000000',
-                    targetTokenAddress:
-                      '0x833589fcd6edb6e08f4c7c32d4f71b54bda02913' as const,
-                  },
-                ],
-                fiatPayment: {},
-              },
-            },
-          },
-        },
-      },
-    };
-
-    const queryClient = new QueryClient({
-      defaultOptions: { queries: { retry: false, gcTime: 0 } },
-    });
-
-    const { getByTestId, queryByText } = renderWithProvider(
-      <QueryClientProvider client={queryClient}>
-        <Transfer />
-      </QueryClientProvider>,
-      {
-        state: stateWithExactOutput,
-      },
-    );
-
-    expect(useAutomaticTransactionPayToken).toHaveBeenCalled();
-    expect(getByTestId(ConfirmationRowComponentIDs.PAY_WITH)).toBeDefined();
-    expect(getByTestId('bridge-fee-row')).toBeDefined();
-    expect(queryByText('Network fee')).toBeNull();
-    queryClient.clear();
   });
 });

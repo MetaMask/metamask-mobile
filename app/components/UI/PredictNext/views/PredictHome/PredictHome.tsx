@@ -30,6 +30,7 @@ import { useNextVenueId } from '../../implementation';
 import { getHomeSectionFeedKeys } from '../../contracts/v1/venueCatalog';
 import {
   usePredictNextDepositAvailable,
+  usePredictNextExactOutputPocDeposit,
   usePredictWithdrawAvailable,
 } from '../../funding';
 import { PredictNextRoutes } from '../../navigation/routes';
@@ -201,10 +202,13 @@ const PredictHomeView = ({
     [navigation, venueId],
   );
   const canDeposit = usePredictNextDepositAvailable(venueId);
-  const openDeposit = useCallback(
-    () => navigation.navigate(PredictNextRoutes.DEPOSIT, { venueId }),
-    [navigation, venueId],
-  );
+  const { launchExactOutputPocDeposit } = usePredictNextExactOutputPocDeposit();
+  const openDeposit = useCallback(() => {
+    if (launchExactOutputPocDeposit()) {
+      return;
+    }
+    navigation.navigate(PredictNextRoutes.DEPOSIT, { venueId });
+  }, [launchExactOutputPocDeposit, navigation, venueId]);
   const openWithdraw = useCallback(
     () => navigation.navigate(PredictNextRoutes.WITHDRAW, { venueId }),
     [navigation, venueId],

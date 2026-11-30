@@ -14,6 +14,10 @@ export type {
 } from './types';
 export { usePredictNextDepositAvailable } from './usePredictNextDepositAvailable';
 export {
+  usePredictNextExactOutputPocDeposit,
+  type UsePredictNextExactOutputPocDepositOptions,
+} from './usePredictNextExactOutputPocDeposit';
+export {
   createSimulatedTransferExecutor,
   createWalletTransferExecutor,
   depositTransferRequestId,

@@ -11,13 +11,6 @@ import useNavbar from '../../../hooks/ui/useNavbar';
 import { useMaxValueRefresher } from '../../../hooks/useMaxValueRefresher';
 import { useTokenAmount } from '../../../hooks/useTokenAmount';
 import { useTransferAssetType } from '../../../hooks/useTransferAssetType';
-import { useAutomaticTransactionPayToken } from '../../../hooks/pay/useAutomaticTransactionPayToken';
-import { useTransactionPayIsTrueExactOutput } from '../../../hooks/pay/useTransactionPayData';
-import { useTransactionPayHasSourceAmount } from '../../../hooks/pay/useTransactionPayHasSourceAmount';
-import InfoSection from '../../UI/info-row/info-section';
-import { BridgeFeeRow } from '../../rows/bridge-fee-row';
-import { BridgeTimeRow } from '../../rows/bridge-time-row';
-import { PayWithRow } from '../../rows/pay-with-row';
 import { HeroRow, HeroRowSkeleton } from '../../rows/transactions/hero-row';
 import {
   NetworkAndOriginRow,
@@ -33,28 +26,10 @@ import AdvancedDetailsRow, {
   AdvancedDetailsRowSkeleton,
 } from '../../rows/transactions/advanced-details-row';
 
-const ExactOutputPayControls = ({ isUsingPay }: { isUsingPay: boolean }) => {
-  useAutomaticTransactionPayToken();
-
-  return (
-    <>
-      <PayWithRow />
-      {isUsingPay ? (
-        <InfoSection>
-          <BridgeFeeRow />
-          <BridgeTimeRow />
-        </InfoSection>
-      ) : null}
-    </>
-  );
-};
-
 const Transfer = () => {
   // Set navbar without title
   useNavbar('');
   const transactionMetadata = useTransactionMetadataRequest();
-  const isTrueExactOutput = useTransactionPayIsTrueExactOutput();
-  const isUsingPay = useTransactionPayHasSourceAmount();
   const { usdValue } = useTokenAmount();
   const { assetType } = useTransferAssetType();
   const { trackPageViewedEvent, setConfirmationMetric } =
@@ -76,15 +51,12 @@ const Transfer = () => {
     <View testID={ConfirmationInfoComponentIDs.TRANSFER}>
       <HeroRow layout="horizontal" />
       <FromToRow />
-      {isTrueExactOutput ? (
-        <ExactOutputPayControls isUsingPay={isUsingPay} />
-      ) : null}
       <NetworkAndOriginRow />
       <SimulationDetails
         transaction={transactionMetadata as TransactionMeta}
         enableMetrics
       />
-      {isTrueExactOutput && isUsingPay ? null : <GasFeesDetailsRow />}
+      <GasFeesDetailsRow />
       <AdvancedDetailsRow />
     </View>
   );

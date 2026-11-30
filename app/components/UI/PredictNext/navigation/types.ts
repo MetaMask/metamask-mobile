@@ -42,4 +42,7 @@ export type PredictNextStackParamList = {
   PredictNextSearch: PredictNextSearchParams;
   PredictNextDeposit: PredictNextDepositParams;
   PredictNextWithdraw: PredictNextWithdrawParams;
+  Confirmations: undefined;
+  ConfirmationPayWithModal: undefined;
+  ConfirmationPayWithBottomSheet: undefined;
 };

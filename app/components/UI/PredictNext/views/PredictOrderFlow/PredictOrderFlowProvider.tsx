@@ -16,7 +16,10 @@ import {
   useVenueCapabilities,
 } from '../../capabilities';
 import { formatThresholdLine } from '../../events/shared/formatting';
-import { usePredictNextDepositAvailable } from '../../funding';
+import {
+  usePredictNextDepositAvailable,
+  usePredictNextExactOutputPocDeposit,
+} from '../../funding';
 import { PredictNextRoutes } from '../../navigation/routes';
 import type {
   PredictEvent,
@@ -139,13 +142,19 @@ const SupportedOrderFlowSheet = ({
   // through the Predict root route.
   const navigation = useNavigation<AppNavigationProp>();
   const canDeposit = usePredictNextDepositAvailable(intent.venueId);
+  const { launchExactOutputPocDeposit } = usePredictNextExactOutputPocDeposit({
+    stack: Routes.PREDICT.ROOT,
+  });
   const openDeposit = useCallback(() => {
     onClose();
+    if (launchExactOutputPocDeposit()) {
+      return;
+    }
     navigation.navigate(Routes.PREDICT.ROOT, {
       screen: PredictNextRoutes.DEPOSIT,
       params: { venueId: intent.venueId },
     });
-  }, [intent.venueId, navigation, onClose]);
+  }, [intent.venueId, launchExactOutputPocDeposit, navigation, onClose]);
 
   useEffect(() => {
     if (rejected) {

@@ -114,6 +114,11 @@ export enum ConfirmationLaunchSource {
    * and land back on the sheet.
    */
   PerpsAdjustMargin = 'perps-adjust-margin',
+  /**
+   * PredictNext deposit flow. Opens the single-screen custom amount
+   * confirmation over PredictNext and returns to the prior screen on confirm.
+   */
+  PredictNextDeposit = 'predict-next-deposit',
 }
 
 export interface ConfirmationParams {
@@ -168,6 +173,9 @@ const ConfirmWrapped = ({
 }) => {
   const transaction = useTransactionMetadataRequest();
   const isScrollDisabled = useDisableScroll();
+  const { launchedFrom } = useParams<ConfirmationParams>({});
+  const isAlertBannerDisabled =
+    launchedFrom === ConfirmationLaunchSource.PredictNextDeposit;
 
   return (
     <ConfirmationContextProvider>
@@ -189,9 +197,11 @@ const ConfirmWrapped = ({
               >
                 <TouchableWithoutFeedback>
                   <>
-                    <AlertBanner
-                      ignoreTypes={TRANSACTION_TYPES_DISABLE_ALERT_BANNER}
-                    />
+                    {!isAlertBannerDisabled && (
+                      <AlertBanner
+                        ignoreTypes={TRANSACTION_TYPES_DISABLE_ALERT_BANNER}
+                      />
+                    )}
                     <Info route={route} />
                   </>
                 </TouchableWithoutFeedback>

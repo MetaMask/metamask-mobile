@@ -570,6 +570,90 @@ describe('PredictHome', () => {
     expect(view.queryByText('Withdraw')).not.toBeOnTheScreen();
   });
 
+  it('launches single-screen CustomAmountInfo directly from Add funds when MM_PREDICT_DEPOSIT_TEST_ADDRESS is set in dev', async () => {
+    const testAddress = '0x2222222222222222222222222222222222222222';
+    const originalTestAddress = process.env.MM_PREDICT_DEPOSIT_TEST_ADDRESS;
+    const originalEnvironment = process.env.METAMASK_ENVIRONMENT;
+    const devGlobal = globalThis as unknown as Record<
+      string,
+      boolean | undefined
+    >;
+    const originalDev = devGlobal.__DEV__;
+    const capturedConfig: { isTrueExactOutput?: boolean } = {};
+
+    try {
+      devGlobal.__DEV__ = true;
+      process.env.METAMASK_ENVIRONMENT = 'dev';
+      process.env.MM_PREDICT_DEPOSIT_TEST_ADDRESS = testAddress;
+      configurePredictNextCatalog({
+        ...KALSHI_STATIC_VENUE_CATALOG,
+        environment: 'sandbox',
+        actions: ['buy', 'sell', 'deposit'],
+      });
+      jest
+        .spyOn(Engine.context.NetworkController, 'findNetworkClientIdByChainId')
+        .mockReturnValue('base-mainnet' as never);
+      jest
+        .mocked(Engine.context.TransactionController.addTransaction)
+        .mockResolvedValue({
+          result: new Promise(() => undefined),
+          transactionMeta: {
+            id: 'tx-home-poc',
+            chainId: '0x2105',
+            txParams: {},
+          },
+        } as never);
+      jest
+        .mocked(Engine.context.TransactionPayController.setTransactionConfig)
+        .mockImplementation((_id, callback) => {
+          callback(capturedConfig);
+        });
+
+      const view = renderPredictNext();
+      await view.findByTestId(PredictHomeTestIds.BALANCE_AMOUNT);
+
+      fireEvent.press(view.getByTestId(PredictHomeTestIds.ADD_FUNDS));
+
+      expect(
+        await view.findByTestId(
+          getRouteProbeTestId(Routes.FULL_SCREEN_CONFIRMATIONS.CONFIRMATIONS),
+        ),
+      ).toBeOnTheScreen();
+      await waitFor(() => {
+        expect(
+          Engine.context.TransactionController.addTransaction,
+        ).toHaveBeenCalledWith(
+          {
+            from: '0x0000000000000000000000000000000000000001',
+            to: '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913',
+            data: encodeUsdcTransfer(testAddress, '0' as PredictAmount),
+            value: '0x0',
+          },
+          expect.objectContaining({
+            networkClientId: 'base-mainnet',
+            isInternal: true,
+          }),
+        );
+      });
+      expect(
+        Engine.context.TransactionPayController.setTransactionConfig,
+      ).toHaveBeenCalledWith('tx-home-poc', expect.any(Function));
+      expect(capturedConfig.isTrueExactOutput).toBe(true);
+    } finally {
+      if (originalTestAddress === undefined) {
+        delete process.env.MM_PREDICT_DEPOSIT_TEST_ADDRESS;
+      } else {
+        process.env.MM_PREDICT_DEPOSIT_TEST_ADDRESS = originalTestAddress;
+      }
+      if (originalEnvironment === undefined) {
+        delete process.env.METAMASK_ENVIRONMENT;
+      } else {
+        process.env.METAMASK_ENVIRONMENT = originalEnvironment;
+      }
+      devGlobal.__DEV__ = originalDev;
+    }
+  });
+
   it('masks Balance when privacy mode is enabled', async () => {
     const view = renderPredictNext(true);
 
