@@ -1,6 +1,9 @@
 import React, { useCallback } from 'react';
 import { ScrollView } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import {
+  useSafeAreaInsets,
+  SafeAreaView,
+} from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { useSelector } from 'react-redux';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
@@ -71,6 +74,7 @@ const BreakdownRow = ({
 );
 
 const Earned = () => {
+  const { bottom: bottomInset } = useSafeAreaInsets();
   const navigation = useNavigation<AppNavigationProp>();
   const tw = useTailwind();
   const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
@@ -87,7 +91,7 @@ const Earned = () => {
   return (
     <SafeAreaView
       style={tw.style('flex-1 bg-background-default')}
-      edges={['top', 'bottom']}
+      edges={['top']}
       testID={EarnedTestIds.CONTAINER}
     >
       <HeaderBaseGlass
@@ -103,7 +107,10 @@ const Earned = () => {
       />
 
       <ScrollView
-        contentContainerStyle={tw.style('px-4 pt-2 pb-10')}
+        contentContainerStyle={[
+          tw.style('px-4 pt-2 pb-10'),
+          { paddingBottom: bottomInset + 40 },
+        ]}
         showsVerticalScrollIndicator={false}
       >
         <Box className="gap-y-2">
