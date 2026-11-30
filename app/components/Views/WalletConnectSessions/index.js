@@ -8,7 +8,7 @@ import {
   Text,
   TouchableOpacity,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { fontStyles } from '../../../styles/common';
 import { strings } from '../../../../locales/i18n';
 import WebsiteIcon from '../../UI/WebsiteIcon';
@@ -196,11 +196,7 @@ export default class WalletConnectSessions extends PureComponent {
     const styles = createStyles(colors);
 
     return (
-      <SafeAreaView
-        edges={{ bottom: 'additive' }}
-        style={styles.wrapper}
-        testID={ExperimentalSelectorsIDs.CONTAINER}
-      >
+      <View style={styles.wrapper} testID={ExperimentalSelectorsIDs.CONTAINER}>
         <HeaderStandard
           title={strings('experimental_settings.wallet_connect_dapps')}
           onBack={() => this.props.navigation.goBack()}
@@ -211,12 +207,19 @@ export default class WalletConnectSessions extends PureComponent {
           testID={ExperimentalSelectorsIDs.WALLET_CONNECT_SESSIONS_HEADER}
           includesTopInset
         />
-        <ScrollView
-          style={styles.wrapper}
-          contentContainerStyle={styles.scrollviewContent}
-        >
-          {sessions.length > 0 ? this.renderSessions() : this.renderEmpty()}
-        </ScrollView>
+        <SafeAreaInsetsContext.Consumer>
+          {(insets) => (
+            <ScrollView
+              style={styles.wrapper}
+              contentContainerStyle={[
+                styles.scrollviewContent,
+                { paddingBottom: insets?.bottom ?? 0 },
+              ]}
+            >
+              {sessions.length > 0 ? this.renderSessions() : this.renderEmpty()}
+            </ScrollView>
+          )}
+        </SafeAreaInsetsContext.Consumer>
         <ActionSheet
           ref={this.createActionSheetRef}
           title={strings('walletconnect_sessions.end_session_title')}
@@ -229,7 +232,7 @@ export default class WalletConnectSessions extends PureComponent {
           onPress={this.onActionSheetPress}
           theme={themeAppearance}
         />
-      </SafeAreaView>
+      </View>
     );
   };
 }
