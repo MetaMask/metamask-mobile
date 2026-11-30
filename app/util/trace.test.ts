@@ -1903,6 +1903,44 @@ describe('Trace', () => {
       expect(withIsolationScopeMock).toHaveBeenCalledTimes(2);
     });
 
+    it('re-attaches a buffered child to its flushed parent by parentTraceName', async () => {
+      const createSpan = () =>
+        ({
+          end: jest.fn(),
+          setStatus: jest.fn(),
+          setAttribute: jest.fn(),
+        }) as unknown as Span;
+      const parentSpan = createSpan();
+      const childSpan = createSpan();
+      startSpanManualMock.mockImplementation((options, fn) =>
+        fn(
+          options.name === TraceName.NestedTest1 ? childSpan : parentSpan,
+          () => undefined,
+        ),
+      );
+
+      // Consent is not known yet, so both starts buffer. The child has no
+      // parentContext because its parent's trace() call returned undefined.
+      trace({ name: TraceName.Middleware });
+      trace({
+        name: TraceName.NestedTest1,
+        parentTraceName: TraceName.Middleware,
+      });
+
+      updateCachedConsent(true);
+      await flushBufferedTraces();
+
+      expect(startSpanManualMock).toHaveBeenCalledTimes(2);
+      expect(startSpanManualMock).toHaveBeenNthCalledWith(
+        2,
+        expect.objectContaining({
+          name: TraceName.NestedTest1,
+          parentSpan,
+        }),
+        expect.any(Function),
+      );
+    });
+
     it('uses getPerformanceTimestamp (not Date.now) for buffered start and end timing', async () => {
       const performanceMock = performance as unknown as {
         timeOrigin: number;

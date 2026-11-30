@@ -27,7 +27,7 @@ import { DeepPartial } from '../test/renderWithProvider';
 import { RootState } from '../../reducers';
 import { NetworkStatus } from '@metamask/network-controller';
 import { EthScope } from '@metamask/keyring-api';
-import { TraceName } from '../trace';
+import { TraceName, flushBufferedTraces, hasMetricsConsent } from '../trace';
 import { beginNavigationInitializationAppStart } from './navigationInitializationAppStart';
 import { resetOutgoingRequestAnnotationForTesting } from './outgoingRequestContext';
 import { store } from '../../store';
@@ -74,6 +74,7 @@ jest.mock('./tags', () => ({
 
 jest.mock('../trace', () => ({
   hasMetricsConsent: jest.fn().mockResolvedValue(true),
+  flushBufferedTraces: jest.fn().mockResolvedValue(undefined),
   TraceName: {
     UIStartup: 'UIStartup',
     SwapQuoteFetch: 'Swap Quote Fetch',
@@ -1492,6 +1493,37 @@ describe('setupSentry', () => {
     expect(
       shouldCreateSpanForRequest('http://localhost:8081/index.bundle'),
     ).toBe(true);
+  });
+
+  describe('buffered startup traces', () => {
+    const mockedHasMetricsConsent = jest.mocked(hasMetricsConsent);
+    const mockedFlushBufferedTraces = jest.mocked(flushBufferedTraces);
+
+    beforeEach(() => {
+      mockedFlushBufferedTraces.mockClear();
+    });
+
+    afterEach(() => {
+      mockedHasMetricsConsent.mockResolvedValue(true);
+    });
+
+    it('flushes buffered traces after Sentry.init when the user has consented', async () => {
+      await setupSentry();
+
+      expect(mockedFlushBufferedTraces).toHaveBeenCalledTimes(1);
+      // The flush needs the client that init creates.
+      expect(mockedInit.mock.invocationCallOrder[0]).toBeLessThan(
+        mockedFlushBufferedTraces.mock.invocationCallOrder[0],
+      );
+    });
+
+    it('does not flush buffered traces when the user has not consented', async () => {
+      mockedHasMetricsConsent.mockResolvedValue(false);
+
+      await setupSentry();
+
+      expect(mockedFlushBufferedTraces).not.toHaveBeenCalled();
+    });
   });
 
   it('stamps perf_fix tag on transactions via beforeSendTransaction, not as a global tag', async () => {

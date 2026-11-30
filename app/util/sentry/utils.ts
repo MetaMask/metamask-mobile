@@ -14,7 +14,7 @@ import { hasTestOverrides, isE2EOrExpEnvironment } from '../test/utils';
 import { store } from '../../store';
 import { Performance } from '../../core/Performance';
 import Device from '../device';
-import { TraceName, hasMetricsConsent } from '../trace';
+import { TraceName, flushBufferedTraces, hasMetricsConsent } from '../trace';
 import { beginNavigationInitializationAppStart } from './navigationInitializationAppStart';
 import {
   installStandaloneOutgoingFetchSpan,
@@ -774,6 +774,14 @@ export async function setupSentry(
         enableStandaloneAppStartTracing: true,
       },
     });
+
+    // Startup traces (UI Startup, Store Initialization) start before consent is
+    // loaded and sit in the buffer. For a user who has already opted in, nothing
+    // else flushes them: the opt-in screen only runs during onboarding. Flushing
+    // needs the client above, so it can't happen any earlier.
+    if (hasConsent) {
+      await flushBufferedTraces();
+    }
 
     // Route and connection type are captured here, at request start.
     // beforeSendSpan runs when the span is sent, after the parent has ended,

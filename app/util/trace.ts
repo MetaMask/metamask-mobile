@@ -612,6 +612,14 @@ export interface TraceRequest {
    */
   parentContext?: TraceContext;
 
+  /**
+   * Name of the parent trace, used to re-attach this trace when it is
+   * buffered before consent is known and replayed later.
+   * Needed when the parent was buffered too, because then there is no
+   * `parentContext` span to read the name from.
+   */
+  parentTraceName?: TraceName;
+
   /** Root transaction; without parentContext also starts a fresh Sentry trace ID. */
   forceTransaction?: boolean;
 
@@ -1285,9 +1293,14 @@ function traceCallback<T>(request: TraceRequest, fn: TraceCallback<T>): T {
   const { name } = request;
 
   if (getCachedConsent() !== true) {
-    // Extract parent trace name if parentContext exists
-    let parentTraceName: string | undefined;
-    if (request.parentContext && typeof request.parentContext === 'object') {
+    // An explicit parentTraceName wins: the parent itself may have been
+    // buffered, so parentContext is undefined and carries no name to read.
+    let parentTraceName: string | undefined = request.parentTraceName;
+    if (
+      !parentTraceName &&
+      request.parentContext &&
+      typeof request.parentContext === 'object'
+    ) {
       const parentSpan = request.parentContext as SentrySpanWithName;
       parentTraceName = parentSpan._name;
     }
@@ -1345,9 +1358,14 @@ function startTrace(request: TraceRequest): TraceContext {
   }
 
   if (getCachedConsent() !== true) {
-    // Extract parent trace name if parentContext exists
-    let parentTraceName: string | undefined;
-    if (request.parentContext && typeof request.parentContext === 'object') {
+    // An explicit parentTraceName wins: the parent itself may have been
+    // buffered, so parentContext is undefined and carries no name to read.
+    let parentTraceName: string | undefined = request.parentTraceName;
+    if (
+      !parentTraceName &&
+      request.parentContext &&
+      typeof request.parentContext === 'object'
+    ) {
       const parentSpan = request.parentContext as SentrySpanWithName;
       parentTraceName = parentSpan._name;
     }
