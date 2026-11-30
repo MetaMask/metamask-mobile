@@ -27,6 +27,7 @@ import {
   type PredictVenueCapabilities,
 } from '../../capabilities';
 import { useNextVenueId } from '../../implementation';
+import { getHomeSectionFeedKeys } from '../../contracts/v1/venueCatalog';
 import {
   usePredictNextDepositAvailable,
   usePredictWithdrawAvailable,
@@ -37,8 +38,6 @@ import { usePredictOrderFlow } from '../PredictOrderFlow';
 import type {
   PredictEvent,
   PredictHomeSection,
-  PredictMarket,
-  PredictOutcome,
   PredictVenueId,
 } from '../../types';
 import { TraceName } from '../../../../../util/trace';
@@ -54,8 +53,13 @@ import {
   type HomeFeedReadPlan,
   type HomeSectionView,
 } from './internal/homeSections';
-import { HomeFeedReads, type HomeFeedRead } from './internal/HomeFeedReads';
+import {
+  HomeFeedReads,
+  type HomeFeedPoll,
+  type HomeFeedRead,
+} from './internal/HomeFeedReads';
 import { useHomeReadSize } from './internal/useHomeReadSize';
+import { useLiveNowPollInterval } from './internal/useLiveNowPollInterval';
 import { HomeGamesError } from './internal/HomeGamesError';
 import { HomeHeaderActions } from './internal/HomeHeaderActions';
 import { HomeSectionsStatus } from './internal/HomeSectionsStatus';
@@ -75,6 +79,8 @@ interface PredictHomeViewProps {
   sections: readonly PredictHomeSection[];
   /** One read per entry of Home's read plan. */
   reads: readonly HomeFeedRead[];
+  /** Whether Home reads and shows short lists (see `useHomeReadSize`). */
+  isConstrained: boolean;
 }
 
 const PredictHomeView = ({
@@ -82,6 +88,7 @@ const PredictHomeView = ({
   capabilities,
   sections,
   reads,
+  isConstrained,
 }: PredictHomeViewProps) => {
   const navigation =
     useNavigation<NativeStackNavigationProp<PredictNextStackParamList>>();
@@ -102,8 +109,8 @@ const PredictHomeView = ({
   // until the next Feed read (see selectHomeSections). Rows still loading
   // show skeletons, so their partial picks are neither shown nor watched.
   const home = useMemo(
-    () => selectHomeSections(sections, reads),
-    [sections, reads],
+    () => selectHomeSections(sections, reads, isConstrained),
+    [sections, reads, isConstrained],
   );
   const sectionKeys = useMemo(
     () => home.sections.map((section) => section.key),
@@ -244,7 +251,7 @@ const PredictHomeView = ({
     },
     [categories, navigation, venueId],
   );
-  const { openOrderFlow } = usePredictOrderFlow();
+  const { openBuyOrder } = usePredictOrderFlow();
   const openEvent = useCallback(
     (event: PredictEvent) =>
       navigation.navigate(PredictNextRoutes.EVENT, {
@@ -254,22 +261,6 @@ const PredictHomeView = ({
       }),
     [navigation],
   );
-  const openOrder = useCallback(
-    (event: PredictEvent, market: PredictMarket, outcome: PredictOutcome) => {
-      openOrderFlow({
-        action: 'buy',
-        eventId: event.id,
-        venueId: event.venueId,
-        marketId: market.id,
-        side: outcome.side,
-        outcomeLabel: outcome.label,
-        eventTitle: event.title,
-        eventImageUrl: event.imageUrl,
-        askPrice: outcome.askPrice,
-      });
-    },
-    [openOrderFlow],
-  );
 
   const renderSection = (section: HomeSectionView<HomeFeedRead>) => {
     switch (section.kind) {
@@ -277,11 +268,12 @@ const PredictHomeView = ({
         return (
           <HomeTrendingSection
             key={section.key}
+            title={section.title}
             events={section.events}
             isLoading={section.isLoading}
             onOpen={openableScreen(section.screen)}
             onOpenEvent={openEvent}
-            onOrder={canBuy ? openOrder : undefined}
+            onOrder={canBuy ? openBuyOrder : undefined}
             onLayout={onSectionLayout(section.key)}
           />
         );
@@ -295,7 +287,7 @@ const PredictHomeView = ({
             isLoading={section.isLoading}
             onOpen={openableScreen(section.screen)}
             onOpenEvent={openEvent}
-            onOrder={canBuy ? openOrder : undefined}
+            onOrder={canBuy ? openBuyOrder : undefined}
             onLayout={onSectionLayout(section.key)}
           />
         );
@@ -315,12 +307,13 @@ const PredictHomeView = ({
             sectionId={section.id}
             onLayout={onSectionLayout(section.key)}
             title={getHomeSectionTitle(section.id, section.title)}
+            limit={section.limit}
             events={section.events}
             isLoading={read.isLoading}
             isError={read.isError}
             onOpen={openableScreen(section.screen)}
             onOpenEvent={openEvent}
-            onOrder={canBuy ? openOrder : undefined}
+            onOrder={canBuy ? openBuyOrder : undefined}
             onRetry={read.refetch}
           />
         ) : null;
@@ -492,12 +485,34 @@ export const PredictHome = () => {
     () => planHomeFeedReads(sections, capabilities, isConstrained ?? false),
     [sections, capabilities, isConstrained],
   );
+  // Trending reads its sources again while Home is focused, so finished
+  // Games leave Live now and new ones join. A source another section also
+  // reads is not polled: the reads share one query, and that section would
+  // re-rank under the user.
+  const isFocused = useIsFocused();
+  const pollIntervalMs = useLiveNowPollInterval(isFocused);
+  const poll = useMemo<HomeFeedPoll | undefined>(() => {
+    const trending = sections.find((section) => section.kind === 'trending');
+    if (trending?.kind !== 'trending' || pollIntervalMs === undefined) {
+      return undefined;
+    }
+    const readElsewhere = new Set(
+      sections
+        .filter((section) => section !== trending)
+        .flatMap(getHomeSectionFeedKeys),
+    );
+    const feedKeys = trending.sources.filter((key) => !readElsewhere.has(key));
+    return feedKeys.length > 0
+      ? { feedKeys, intervalMs: pollIntervalMs }
+      : undefined;
+  }, [sections, pollIntervalMs]);
 
   return (
     <HomeFeedReads
       venueId={venueId}
       plan={plan}
       isHeld={isConstrained === undefined}
+      poll={poll}
     >
       {(reads) => (
         <PredictHomeView
@@ -505,6 +520,7 @@ export const PredictHome = () => {
           capabilities={capabilities}
           sections={sections}
           reads={reads}
+          isConstrained={isConstrained ?? false}
         />
       )}
     </HomeFeedReads>

@@ -61,6 +61,7 @@ import type SettingsView from '../Settings/SettingsView';
 import type ShareAddress from '../MultichainAccounts/ShareAddress';
 import type SkipAccountSecurityModal from '../Onboarding/SkipAccountSecurityModal';
 import type SmartAccount from '../MultichainAccounts/SmartAccount';
+import type SnapsSettingsListView from '../Settings/SnapsSettingsListView';
 import type SnapSettingsView from '../Settings/SnapSettingsView';
 import type SocialProfileOnboardingView from '../Social/SocialProfileOnboardingView';
 import type SocialV1View from '../Social/SocialV1View';
@@ -127,6 +128,7 @@ interface PageObjectModules {
   ShareAddress: typeof ShareAddress;
   SkipAccountSecurityModal: typeof SkipAccountSecurityModal;
   SmartAccount: typeof SmartAccount;
+  SnapsSettingsListView: typeof SnapsSettingsListView;
   SnapSettingsView: typeof SnapSettingsView;
   SocialProfileOnboardingView: typeof SocialProfileOnboardingView;
   SocialV1View: typeof SocialV1View;
@@ -206,6 +208,7 @@ const PAGE_OBJECT_ROUTES: Record<string, PageObject> = {
   ShareAddress: 'ShareAddress',
   SkipAccountSecurityModal: 'SkipAccountSecurityModal',
   SmartAccount: 'SmartAccount',
+  SnapsSettingsList: 'SnapsSettingsListView',
   SnapSettings: 'SnapSettingsView',
   SocialProfileOnboardingView: 'SocialProfileOnboardingView',
   SocialV1View: 'SocialV1View',
@@ -246,7 +249,7 @@ const NO_PAGE_OBJECT_ROUTES =
   ManageProfileView ManageProfileXAccount ManualBackupStep2 ManualBackupStep3 MAPicker MarketClosedModal MaxBrowserTabsModal MaxInput
   MfaFlow MfaMethodDetails MfaPasskeys MfaSettings MissingPriceModal ModalConfirmation ModalMandatory MoneyAccountStatus
   MoneyApyInfoSheet MoneyBalanceInfoSheet MoneyConfirmations MoneyDeeplinkModal MoneyDepositDeeplink MoneyEarnCryptoInfoSheet
-  MoneyEarnings MoneyEarningsInfoSheet MoneyEstimatedBalanceSheet MoneyFirstTimeDeposit MoneyGeoBlockSheet MoneyHowItWorks MoneyLinkCardSheet MoneyMoreSheet MoneyMusdRescueRecipient MoneyMusdRescueSend
+  MoneyEarnings MoneyEarningsInfoSheet MoneyEstimatedBalanceSheet MoneyFirstTimeDeposit MoneyGeoBlockSheet MoneyHowItWorks MoneyLinkCardSheet MoneyMfaEnabledSheet MoneyMfaIntro MoneyMfaPromptSheet MoneyMfaSettingUpSheet MoneyMfaTurnOffSheet MoneyMoreSheet MoneyMusdRescueRecipient MoneyMusdRescueSend
   MoneyPotentialEarnings MoneySplash MoreTokenActionsMenu MultichainAccountActions MultichainAccountDetailActions MultichainAccountGroupDetails
   MultichainAccountsExplorerWebview MultichainAccountsIntroModal MultichainAccountsLearnMoreBottomSheet MultichainPrivateKeyList MultichainTransactionDetails MultiRPcMigrationModal
   MyProfileView NetworkDetails NetworkSelector NetworksManagement NFTAutoDetectionModal NftDetails NftFullView NoHeaderConfirmations
