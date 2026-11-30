@@ -44,7 +44,11 @@ export class FakeToprfBackend {
     const sk = BigInt(keyId);
     const pk = secp256k1.Point.BASE.multiply(sk).toBytes(true);
     const authKeyPair: KeyPair = { sk, pk };
-    return { encKey, pwEncKey, authKeyPair, oprfKey: sk };
+    const envelopeKeys = {
+      authKeyPair,
+      wrapKey: new Uint8Array(32).fill(keyId + 200),
+    };
+    return { encKey, pwEncKey, authKeyPair, envelopeKeys, oprfKey: sk };
   }
 
   createKey(password: string): number {
@@ -172,11 +176,14 @@ const installFakeToprfClient = (
       if (!saved || saved.password !== password) {
         throw new Error('Invalid password');
       }
-      const { encKey, pwEncKey, authKeyPair } = backend.keyFor(saved.keyId);
+      const { encKey, pwEncKey, authKeyPair, envelopeKeys } = backend.keyFor(
+        saved.keyId,
+      );
       return {
         encKey,
         pwEncKey,
         authKeyPair,
+        envelopeKeys,
         keyShareIndex: 1,
         rateLimitResetResult: Promise.resolve(),
       };
@@ -228,10 +235,10 @@ export const loseNextResponse = (
   const commit = mocked.getMockImplementation() as (
     ...args: unknown[]
   ) => Promise<unknown>;
-  mocked.mockImplementationOnce((async (...args: unknown[]) => {
+  mocked.mockImplementationOnce(async (...args: unknown[]) => {
     await commit(...args);
     throw new Error(`${method} response lost`);
-  }) as never);
+  });
 };
 
 export const buildSeedlessIntegrationHarness =
@@ -246,11 +253,11 @@ export const buildSeedlessIntegrationHarness =
       });
 
       const controller = new SeedlessOnboardingController({
-        messenger: messenger as never,
+        messenger,
         encryptor: seedlessOnboardingEncryptorAdapter as never,
         network: Web3AuthNetwork.Devnet,
         refreshJWTToken: jest.fn(async () => ({
-          idTokens: [longLivedJwt('refreshed-id')],
+          idTokens: [longLivedJwt(USER_ID)],
           accessToken: longLivedJwt('refreshed-access'),
           metadataAccessToken: longLivedJwt('refreshed-metadata'),
         })),
@@ -265,7 +272,7 @@ export const buildSeedlessIntegrationHarness =
 
       const signIn = async () =>
         await controller.authenticate({
-          idTokens: [longLivedJwt('id-token')],
+          idTokens: [longLivedJwt(USER_ID)],
           accessToken: longLivedJwt('access-token'),
           metadataAccessToken: longLivedJwt('metadata-access-token'),
           refreshToken: 'refresh-token',

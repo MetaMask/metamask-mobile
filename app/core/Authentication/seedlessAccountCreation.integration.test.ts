@@ -39,7 +39,9 @@ const startOver = async (install: SeedlessInstall) => {
 const recoverOnNewInstall = async (harness: SeedlessIntegrationHarness) => {
   const install = harness.newInstall();
   await install.signIn();
-  return await install.controller.fetchAllSecretData(PASSWORD);
+  return await install.controller.restoreVaultWithPassword({
+    password: PASSWORD,
+  });
 };
 
 describe('seedless account creation', () => {
@@ -133,7 +135,9 @@ describe('seedless account creation', () => {
 
     await expect(createAccount(install, FIRST_ATTEMPT_SRP)).rejects.toThrow();
     const { isNewUser } = await startOver(install);
-    const secrets = await install.controller.fetchAllSecretData(PASSWORD);
+    const secrets = await install.controller.restoreVaultWithPassword({
+      password: PASSWORD,
+    });
 
     expect(isNewUser).toBe(false);
     expect(secrets.map((secret) => secret.data)).toStrictEqual([
@@ -150,7 +154,9 @@ describe('seedless account creation', () => {
     await expect(createAccount(install, FIRST_ATTEMPT_SRP)).rejects.toThrow();
     const freshInstall = harness.newInstall();
     const { isNewUser } = await freshInstall.signIn();
-    const secrets = await freshInstall.controller.fetchAllSecretData(PASSWORD);
+    const secrets = await freshInstall.controller.restoreVaultWithPassword({
+      password: PASSWORD,
+    });
 
     expect(isNewUser).toBe(false);
     expect(secrets.map((secret) => secret.data)).toStrictEqual([
