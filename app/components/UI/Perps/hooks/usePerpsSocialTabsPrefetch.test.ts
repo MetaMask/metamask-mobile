@@ -33,6 +33,7 @@ const FEED_ASSET_IDS = [
 describe('usePerpsSocialTabsPrefetch', () => {
   const infiniteQuery = jest.fn();
   const setQueryDefaults = jest.fn();
+  const cancelQueries = jest.fn();
   let flags: Map<unknown, boolean>;
 
   const run = (
@@ -50,9 +51,11 @@ describe('usePerpsSocialTabsPrefetch', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     infiniteQuery.mockResolvedValue(undefined);
+    cancelQueries.mockResolvedValue(undefined);
     (useQueryClient as jest.Mock).mockReturnValue({
       infiniteQuery,
       setQueryDefaults,
+      cancelQueries,
     });
     flags = new Map<unknown, boolean>([
       [selectIsUnlocked, true],
@@ -115,5 +118,14 @@ describe('usePerpsSocialTabsPrefetch', () => {
     infiniteQuery.mockRejectedValue(new Error('network'));
 
     expect(() => run()).not.toThrow();
+  });
+
+  it('cancels the in-flight prefetches on unmount', () => {
+    const { unmount } = run();
+
+    unmount();
+
+    expect(cancelQueries).toHaveBeenCalledWith({ queryKey: ['feed-key'] });
+    expect(cancelQueries).toHaveBeenCalledWith({ queryKey: ['holders-key'] });
   });
 });
