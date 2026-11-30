@@ -1,7 +1,6 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { IconName } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../../locales/i18n';
-import { useTrackKycResultViewed } from '../../hooks/useTrackKycResultViewed';
 import KycOnboardingError from '../../components/OnboardingError';
 
 export const KycRejectedV2SelectorsIDs = {
@@ -20,6 +19,12 @@ interface KycRejectedV2Props {
    */
   action: KycRejectedV2Action;
   onAction: () => void | Promise<void>;
+  /**
+   * Reports that the result was viewed. Nothing is reported without it, so
+   * each product passes its own reporter (VBA passes `useTrackKycResultViewed`).
+   * Pass a stable callback: it runs again whenever it changes.
+   */
+  onResultViewed?: () => void;
 }
 
 /**
@@ -27,8 +32,14 @@ interface KycRejectedV2Props {
  * provider flow was resubmitted. Rejection contacts support. A retryable
  * session re-enters identity verification.
  */
-const KycRejectedV2 = ({ action, onAction }: KycRejectedV2Props) => {
-  useTrackKycResultViewed('rejected');
+const KycRejectedV2 = ({
+  action,
+  onAction,
+  onResultViewed,
+}: KycRejectedV2Props) => {
+  useEffect(() => {
+    onResultViewed?.();
+  }, [onResultViewed]);
   const isRetry = action === 'retry';
 
   return (

@@ -1,4 +1,4 @@
-import React, { useCallback } from 'react';
+import React, { useCallback, useEffect } from 'react';
 import { ScrollView } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -18,7 +18,6 @@ import {
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { strings } from '../../../../../../locales/i18n';
-import { useTrackKycResultViewed } from '../../hooks/useTrackKycResultViewed';
 import useVerifiedSuccessCascade from '../../hooks/useVerifiedSuccessCascade';
 import VerifiedCheckAnimation from '../../components/VerifiedCheckAnimation';
 import { fireImpact, ImpactMoment } from '../../../../../util/haptics';
@@ -39,6 +38,12 @@ interface KycIdentityVerifiedV2Props {
   onExit: () => void;
   /** Continues after approval. The caller chooses the next step. */
   onContinue: () => void;
+  /**
+   * Reports that the result was viewed. Nothing is reported without it, so
+   * each product passes its own reporter (VBA passes `useTrackKycResultViewed`).
+   * Pass a stable callback: it runs again whenever it changes.
+   */
+  onResultViewed?: () => void;
 }
 
 /**
@@ -48,9 +53,12 @@ interface KycIdentityVerifiedV2Props {
 const KycIdentityVerifiedV2 = ({
   onExit,
   onContinue,
+  onResultViewed,
 }: KycIdentityVerifiedV2Props) => {
   const isGlassHeader = useSelector(selectGlassHeadersEnabled);
-  useTrackKycResultViewed('approved');
+  useEffect(() => {
+    onResultViewed?.();
+  }, [onResultViewed]);
   const tw = useTailwind();
   const {
     mode,

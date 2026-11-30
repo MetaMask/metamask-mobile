@@ -53,7 +53,10 @@ jest.mock('./steps/TermsStep/TermsStep', () => mockPage('terms'));
 jest.mock('./steps/EmailLinkStep/EmailLinkStep', () => mockPage('email'));
 jest.mock('./steps/PhoneLinkStep/PhoneLinkStep', () => mockPage('phone'));
 jest.mock('./steps/SumSubStep/SumSubStep', () => mockPage('sumsub'));
+jest.mock('./steps/WaitingStep/WaitingStep', () => mockPage('waiting'));
 jest.mock('./steps/ErrorStep/ErrorStep', () => mockPage('error'));
+jest.mock('../Views/Status/KycRejectedV2', () => mockPage('rejected'));
+jest.mock('../Views/Status/IdentityVerifiedV2', () => mockPage('verified'));
 
 const refreshStep = Engine.context.VendorOnboardingController
   .refreshStep as jest.Mock;
@@ -106,6 +109,9 @@ describe('KalshiOnboarding', () => {
     ['kalshi_email_link', 'none', 'email'],
     ['kalshi_phone_link', 'none', 'phone'],
     ['sumsub', 'retry', 'sumsub'],
+    ['decision', 'pending', 'waiting'],
+    ['decision', 'rejected', 'rejected'],
+    ['decision', 'approved', 'verified'],
     ['error', 'none', 'error'],
   ] as const)('shows the %s step (%s) on the %s page', (step, status, page) => {
     const screen = render(step, status);
@@ -121,6 +127,8 @@ describe('KalshiOnboarding', () => {
 
   it.each([
     ['terms', 'none', 'terms'],
+    ['decision', 'rejected', 'rejected'],
+    ['decision', 'approved', 'verified'],
     ['error', 'none', 'error'],
   ] as const)('leaves the flow from the %s (%s) page', (step, status, page) => {
     const screen = render(step, status);

@@ -2,9 +2,6 @@ import React from 'react';
 import { fireEvent } from '@testing-library/react-native';
 import renderWithProvider from '../../../../../util/test/renderWithProvider';
 import KycRejectedV2, { KycRejectedV2SelectorsIDs } from './KycRejectedV2';
-import { useTrackKycResultViewed } from '../../hooks/useTrackKycResultViewed';
-
-jest.mock('../../hooks/useTrackKycResultViewed');
 
 const mockGoBack = jest.fn();
 const mockOnAction = jest.fn();
@@ -32,11 +29,17 @@ describe('KycRejectedV2', () => {
     expect(mockGoBack).toHaveBeenCalledTimes(1);
   });
 
-  it('reports the rejected result as viewed', () => {
+  it('reports the rejected result as viewed through the supplied callback', () => {
+    const onResultViewed = jest.fn();
+
     renderWithProvider(
-      <KycRejectedV2 action="contactSupport" onAction={mockOnAction} />,
+      <KycRejectedV2
+        action="contactSupport"
+        onAction={mockOnAction}
+        onResultViewed={onResultViewed}
+      />,
     );
 
-    expect(useTrackKycResultViewed).toHaveBeenCalledWith('rejected');
+    expect(onResultViewed).toHaveBeenCalledTimes(1);
   });
 });

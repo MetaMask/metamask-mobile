@@ -1,4 +1,4 @@
-import React, { useCallback } from 'react';
+import React, { useCallback, useEffect } from 'react';
 import { ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
@@ -13,7 +13,6 @@ import {
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { strings } from '../../../../../../locales/i18n';
-import { useTrackKycResultViewed } from '../../hooks/useTrackKycResultViewed';
 import KycIllustration, {
   KycIllustrationSource,
 } from '../../components/Illustration';
@@ -25,8 +24,20 @@ export const KycPendingV2SelectorsIDs = {
   COME_BACK_LATER_BUTTON: 'kyc-pending-come-back-later-button',
 } as const;
 
-const KycPendingV2 = ({ onLeave }: { onLeave: () => void }) => {
-  useTrackKycResultViewed('pending');
+interface KycPendingV2Props {
+  onLeave: () => void;
+  /**
+   * Reports that the result was viewed. Nothing is reported without it, so
+   * each product passes its own reporter (VBA passes `useTrackKycResultViewed`).
+   * Pass a stable callback: it runs again whenever it changes.
+   */
+  onResultViewed?: () => void;
+}
+
+const KycPendingV2 = ({ onLeave, onResultViewed }: KycPendingV2Props) => {
+  useEffect(() => {
+    onResultViewed?.();
+  }, [onResultViewed]);
   const tw = useTailwind();
 
   const handleComeBackLater = useCallback(() => {

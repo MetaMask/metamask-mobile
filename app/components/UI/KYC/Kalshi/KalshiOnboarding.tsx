@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { useNavigation } from '@react-navigation/native';
+import KycRejectedV2 from '../Views/Status/KycRejectedV2';
+import KycIdentityVerifiedV2 from '../Views/Status/IdentityVerifiedV2';
 import KalshiStepLayout from './components/KalshiStepLayout';
 import { createKalshiMfaSession } from './hooks/useKalshiMfa';
 import { refreshKalshiStep, selectKalshiFlow } from './kalshiFlow';
@@ -11,6 +13,7 @@ import ErrorStep from './steps/ErrorStep/ErrorStep';
 import PhoneLinkStep from './steps/PhoneLinkStep/PhoneLinkStep';
 import SumSubStep from './steps/SumSubStep/SumSubStep';
 import TermsStep from './steps/TermsStep/TermsStep';
+import WaitingStep from './steps/WaitingStep/WaitingStep';
 
 /**
  * Kalshi onboarding through `VendorOnboardingController`. Shows the page for
@@ -21,7 +24,7 @@ const KalshiOnboarding = () => {
   const navigation = useNavigation();
   const flow = useSelector(selectKalshiFlow);
   const [mfaSession] = useState(createKalshiMfaSession);
-  const screen = deriveKalshiScreen(flow?.step);
+  const screen = deriveKalshiScreen(flow?.step, flow?.status ?? 'none');
 
   useEffect(() => {
     void refreshKalshiStep();
@@ -48,6 +51,12 @@ const KalshiOnboarding = () => {
       return <PhoneLinkStep onBack={exit} />;
     case 'sumsub':
       return <SumSubStep onBack={exit} />;
+    case 'waiting':
+      return <WaitingStep onBack={exit} />;
+    case 'rejected':
+      return <KycRejectedV2 action="contactSupport" onAction={exit} />;
+    case 'done':
+      return <KycIdentityVerifiedV2 onExit={exit} onContinue={exit} />;
     case 'error':
       return <ErrorStep onBack={exit} />;
   }

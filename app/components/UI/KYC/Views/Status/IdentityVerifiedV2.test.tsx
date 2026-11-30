@@ -5,7 +5,6 @@ import renderWithProvider from '../../../../../util/test/renderWithProvider';
 import KycIdentityVerifiedV2, {
   KycIdentityVerifiedV2SelectorsIDs,
 } from './IdentityVerifiedV2';
-import { useTrackKycResultViewed } from '../../hooks/useTrackKycResultViewed';
 import { useReduceMotionState } from '../../../Money/hooks/useReduceMotion';
 import { useNetworkTier } from '../../../../../hooks/useNetworkTier';
 import { VerifiedCheckAnimationSelectors } from '../../components/VerifiedCheckAnimation.testIds';
@@ -15,8 +14,6 @@ import {
   fireImpact,
   ImpactMoment,
 } from '../../../../../util/haptics';
-
-jest.mock('../../hooks/useTrackKycResultViewed');
 
 jest.mock('../../../Money/hooks/useReduceMotion', () => ({
   useReduceMotionState: jest.fn(),
@@ -96,12 +93,18 @@ describe('KycIdentityVerifiedV2', () => {
     expect(onContinue).not.toHaveBeenCalled();
   });
 
-  it('reports the approved result as viewed', () => {
+  it('reports the approved result as viewed through the supplied callback', () => {
+    const onResultViewed = jest.fn();
+
     renderWithProvider(
-      <KycIdentityVerifiedV2 onExit={jest.fn()} onContinue={jest.fn()} />,
+      <KycIdentityVerifiedV2
+        onExit={jest.fn()}
+        onContinue={jest.fn()}
+        onResultViewed={onResultViewed}
+      />,
     );
 
-    expect(useTrackKycResultViewed).toHaveBeenCalledWith('approved');
+    expect(onResultViewed).toHaveBeenCalledTimes(1);
   });
 
   it.each([
