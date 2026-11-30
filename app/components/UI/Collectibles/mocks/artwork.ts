@@ -3,7 +3,7 @@ export const mockArtworkBaseUrl =
 
 export const mockHomeArtwork = {
   pokemon:
-    'https://degwuxynwtb2zaso.public.blob.vercel-storage.com/machines/pokemon_50/imageNobg-XvuRTLlLQdHWJc8wG7EIYmOITBIjQC.png',
+    'https://raw.githubusercontent.com/MetaMask/metamask-mobile/de4c1aba2de2005bf92806112b92358354b48dd9/app/components/UI/Gacha/assets/pack-artwork/pokemon-25-ember.webp',
   mystery:
-    'https://degwuxynwtb2zaso.public.blob.vercel-storage.com/machines/sealed_80/imageNobg-0mxGfbwxgREZHyv9NlAAXJhakS4Vnt.png',
+    'https://raw.githubusercontent.com/MetaMask/metamask-mobile/de4c1aba2de2005bf92806112b92358354b48dd9/app/components/UI/Gacha/assets/pack-artwork/sealed-80-vault.webp',
 };
