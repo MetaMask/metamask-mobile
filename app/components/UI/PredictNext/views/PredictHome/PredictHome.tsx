@@ -74,7 +74,8 @@ const NO_SECTIONS: readonly PredictHomeSection[] = [];
 
 interface PredictHomeViewProps {
   venueId: PredictVenueId;
-  /** The most cards a preview section shows, live Up/Down cards included. */
+  /** The most Events a preview section shows, and separately the most live
+   * Up/Down cards above them. */
   cardLimit: number;
   /** The device tier is not known yet: no live read starts. */
   isHeld: boolean;
@@ -510,8 +511,14 @@ export const PredictHome = () => {
     [catalogSections, isLiveEnabled],
   );
   const plan = useMemo<readonly HomeFeedReadPlan[]>(
-    () => planHomeFeedReads(sections, capabilities, isConstrained ?? false),
-    [sections, capabilities, isConstrained],
+    () =>
+      planHomeFeedReads(
+        sections,
+        capabilities,
+        isConstrained ?? false,
+        isLiveEnabled,
+      ),
+    [sections, capabilities, isConstrained, isLiveEnabled],
   );
 
   return (

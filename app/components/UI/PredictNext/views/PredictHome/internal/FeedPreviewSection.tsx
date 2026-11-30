@@ -27,8 +27,9 @@ interface FeedPreviewSectionProps {
   /** The live Up/Down Feed that goes with the section's Feed, when the Venue
    * serves it: its cards show above the section's Events. */
   liveFeedId?: PredictFeedId;
-  /** The most cards to show, live Up/Down cards included: live cards count
-   * toward it, and the section's own Events fill what is left. */
+  /** The most cards each list shows: up to this many live Up/Down cards,
+   * then up to this many of the section's own Events. Live cards never take
+   * the room of the section's Events. */
   cardLimit: number;
   /** The device tier is not known yet: start no live read, so its size is
    * never read twice. */
@@ -57,7 +58,7 @@ interface FeedPreviewSectionProps {
  * A Home section previewing one Feed's first Events as featured cards, under a
  * header that opens the section's Feed Screen when there is one. When the
  * Venue serves a live Up/Down companion of the Feed (the Crypto preview), its
- * cards come first.
+ * cards come first, and the Feed's own Events follow with their usual limit.
  */
 export const FeedPreviewSection = ({
   venueId,
@@ -88,9 +89,7 @@ export const FeedPreviewSection = ({
   const liveIds = new Set(liveEvents.map((event) => event.id));
   const cards = [
     ...liveEvents,
-    ...events
-      .filter((event) => !liveIds.has(event.id))
-      .slice(0, Math.max(0, cardLimit - liveEvents.length)),
+    ...events.filter((event) => !liveIds.has(event.id)).slice(0, cardLimit),
   ];
 
   const renderEvent = (event: PredictEvent) => {
