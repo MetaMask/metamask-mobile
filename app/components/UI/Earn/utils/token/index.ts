@@ -37,7 +37,7 @@ export const getEstimatedAnnualRewards = (
     !Number.isNaN(estimatedAnnualRewardsDecimal) &&
     estimatedAnnualRewardsTokenMinimalUnit !== '0'
   ) {
-    // Show cents ($0.50) for small amounts. Otherwise round up to nearest dollar ($2).
+    // Below $1 keep cents ($0.50); above, round up to a whole amount ($2.30 → $3.00).
     const numDecimalPlacesToShow = estimatedAnnualRewardsDecimal > 1 ? 0 : 2;
 
     estimatedAnnualRewardsFormatted = getFormatters().formatCurrency(
