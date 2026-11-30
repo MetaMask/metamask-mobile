@@ -106,12 +106,16 @@ export const UpDownEventBody = ({
   const nextEventId = windowInfo.next?.eventId;
   const nextOpensAt = windowInfo.next?.opensAt;
   // An old window links to the window right after it, which may be over too.
-  // Offer no walk through old rounds. Read once: the screen is keyed by Event.
-  const [isNextRoundOver] = useState(() => {
+  // Offer no walk through old rounds, and drop the button if that round also
+  // closes while this screen stays open.
+  const nextEndsAt = useMemo(() => {
     const length = Date.parse(endsAt) - Date.parse(startsAt);
-    const nextEndsAt = Date.parse(nextOpensAt ?? '') + length;
-    return Number.isFinite(nextEndsAt) && nextEndsAt <= Date.now();
-  });
+    const nextEndMs = Date.parse(nextOpensAt ?? '') + length;
+    return length > 0 && Number.isFinite(nextEndMs)
+      ? new Date(nextEndMs).toISOString()
+      : '';
+  }, [endsAt, startsAt, nextOpensAt]);
+  const isNextRoundOver = useIsWindowOver(nextEndsAt);
   const handleNextRound = useMemo(
     () =>
       nextEventId && !isNextRoundOver
