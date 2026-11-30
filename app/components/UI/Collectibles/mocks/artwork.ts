@@ -3,5 +3,7 @@ export const mockArtworkBaseUrl =
 
 export const mockHomeArtwork = {
   pokemonCore: `${mockArtworkBaseUrl}/pokemon-core.webp`,
+  mystery:
+    'https://raw.githubusercontent.com/MetaMask/metamask-mobile/d8ede6ff2d68756c401bf829b1ec4369272a0566/app/components/UI/Collectibles/assets/named-packs/mystery.webp',
   pokemonGhosts: `${mockArtworkBaseUrl}/pokemon-ghosts.webp`,
 };
