@@ -417,6 +417,29 @@ function startTimeout(): void {
   }, RENDER_TIMEOUT_MS);
 }
 
+/**
+ * S11: retries exist only to wait for studies to compute after a load /
+ * resolution change. A silent refresh (realtime tick / crosshair dismiss)
+ * never retries — unless a non-silent refresh it superseded is still waiting
+ * to settle. Applies to failed, invalid and partially-empty exports alike.
+ */
+function canRetry(): boolean {
+  return !currentRefreshSilent || pendingNotify;
+}
+
+/**
+ * Failed/invalid export on a silent refresh: no retry. Restore the last
+ * good last-bar values (a crosshair dismiss would otherwise leave the
+ * scrubbed values on screen); the next realtime tick refreshes again.
+ */
+function retryOrKeepLast(gen: number): void {
+  if (canRetry()) {
+    scheduleRetry(gen);
+    return;
+  }
+  if (lastEntries && !crosshairActive) renderOverlay(lastEntries);
+}
+
 function scheduleRetry(gen: number): void {
   if (retryCount >= MAX_RETRIES) {
     retryCount = 0;
@@ -574,7 +597,7 @@ function runExport(isRetry: boolean, disableFrom = false): void {
       handleExportData(data, gen);
     })
     .catch(() => {
-      if (gen === exportGeneration) scheduleRetry(gen);
+      if (gen === exportGeneration) retryOrKeepLast(gen);
     });
 }
 
@@ -607,17 +630,14 @@ function buildStudyMapFromExport(
 
 function handleExportData(data: TVExportData, gen: number): void {
   if (!isValidExportData(data) || !data.data.at(-1)) {
-    scheduleRetry(gen);
+    retryOrKeepLast(gen);
     return;
   }
   const entries = buildOrderedEntries(buildStudyMapFromExport(data));
   lastEntries = entries;
   const consumedEmpty = getConsumedEmpty(entries);
   if (consumedEmpty.length > 0) {
-    // S11: a silent refresh (realtime / crosshair dismiss) never retries,
-    // unless a non-silent refresh it superseded is still waiting to settle.
-    const allowRetry = !currentRefreshSilent || pendingNotify;
-    if (allowRetry && retryCount < MAX_RETRIES) {
+    if (canRetry() && retryCount < MAX_RETRIES) {
       scheduleRetry(gen);
       return;
     }

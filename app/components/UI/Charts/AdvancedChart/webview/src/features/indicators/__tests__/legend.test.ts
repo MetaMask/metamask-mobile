@@ -1883,6 +1883,63 @@ describe('legend', () => {
       expect(exportData).toHaveBeenCalledTimes(5);
     });
 
+    it('never retries a silent realtime refresh whose export rejects', async () => {
+      const { chart, exportData } = makeChart(new Error('fail'));
+      enableOverlayWithStudies(chart);
+      registerStudy('active', 'RSI', 'sid-rsi');
+      requestLegendRealtimeRefresh();
+      jest.advanceTimersByTime(1000);
+      await flush(12);
+      expect(exportData).toHaveBeenCalledTimes(1);
+    });
+
+    it('never retries a silent realtime refresh whose export is invalid', async () => {
+      const { chart, exportData } = makeChart(makeExportData([], []));
+      enableOverlayWithStudies(chart);
+      registerStudy('active', 'RSI', 'sid-rsi');
+      requestLegendRealtimeRefresh();
+      jest.advanceTimersByTime(1000);
+      await flush(12);
+      expect(exportData).toHaveBeenCalledTimes(1);
+    });
+
+    it('restores last-bar values when the crosshair-dismiss export fails', async () => {
+      const good = makeExportData(
+        [
+          { type: 'time' },
+          { type: 'value', sourceId: 'sid-rsi', plotTitle: 'Plot' },
+        ],
+        [[1700000000, 50]],
+        [['', '50.00']],
+      );
+      const { chart, exportData } = makeChart(good);
+      enableOverlayWithStudies(chart);
+      registerStudy('active', 'RSI', 'sid-rsi');
+      refreshStudyLegendFromExport();
+      await flush(2);
+      const overlay = document.getElementById(OVERLAY_ID) as HTMLElement;
+      expect(overlay.innerHTML).toContain('50.00');
+
+      renderLegendFromEntityValues({
+        'sid-rsi': {
+          isHovered: false,
+          title: 'RSI',
+          values: [{ title: 'Plot', value: '40.00' }],
+        },
+      });
+      jest.advanceTimersByTime(16);
+      expect(overlay.innerHTML).toContain('40.00');
+
+      exportData.mockRejectedValueOnce(new Error('fail'));
+      const callsBefore = exportData.mock.calls.length;
+      onLegendCrosshairDismissed();
+      jest.advanceTimersByTime(32); // two rAFs
+      await flush(12);
+      expect(exportData.mock.calls.length - callsBefore).toBe(1);
+      expect(overlay.innerHTML).toContain('50.00');
+      expect(overlay.innerHTML).not.toContain('40.00');
+    });
+
     it('a silent refresh superseding a pending load refresh keeps retrying', async () => {
       const { chart, exportData } = makeChart(rsiEmpty());
       enableOverlayWithStudies(chart);
