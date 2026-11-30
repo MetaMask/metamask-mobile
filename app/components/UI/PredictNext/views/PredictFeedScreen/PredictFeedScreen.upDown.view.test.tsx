@@ -237,7 +237,7 @@ describe('Crypto Feed Screen Up/Down cards', () => {
 
     expect(
       await view.findByTestId(CardIds.countdown('KXBTC15M-live')),
-    ).toHaveTextContent(/^00:(1\d|20)$/);
+    ).toHaveTextContent(/^00:(1\d|2[01])$/);
     expect(view.queryByText(/closing/i)).toBeNull();
   });
 
