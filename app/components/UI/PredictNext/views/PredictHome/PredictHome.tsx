@@ -42,6 +42,7 @@ import type {
 } from '../../types';
 import { TraceName } from '../../../../../util/trace';
 import { DepositStatusLine } from '../../components/DepositStatusLine';
+import { KalshiDebugPanel } from '../../onboarding/KalshiDebugPanel';
 import { BalanceSummary } from './internal/BalanceSummary';
 import { FeedPreviewSection } from './internal/FeedPreviewSection';
 import { HomeCategoriesSection } from './internal/HomeCategoriesSection';
@@ -461,6 +462,7 @@ const PredictHomeView = ({
               {item.node}
             </React.Fragment>
           ))}
+          <KalshiDebugPanel />
         </Box>
       </Reanimated.ScrollView>
     </Box>
