@@ -27,6 +27,7 @@ import { moneyAccountRestore } from '../../../../lib/Money/mfa/moneyAccountResto
 import { selectMfaMoneyAccountLifecycle } from '../../../../selectors/moneyAccountLifecycleController';
 import { selectPrimaryMoneyAccount } from '../../../../selectors/moneyAccountController';
 import Logger from '../../../../util/Logger';
+import { verifyMoneyMfa } from '../../../../lib/Money/mfa/verifyMoneyMfa';
 
 jest.mock('react-redux', () => ({
   ...jest.requireActual('react-redux'),
@@ -47,12 +48,7 @@ jest.mock('../../../../util/identity/mfa', () => ({
 }));
 
 jest.mock('../../../../lib/Money/mfa/verifyMoneyMfa', () => ({
-  verifyMoneyMfa: (options: { methods: string[] }) =>
-    mockVerifyOrEnroll({
-      ...options,
-      verifyOnly: true,
-      verifyWith: options.methods,
-    }),
+  verifyMoneyMfa: jest.fn(),
 }));
 jest.mock('../../../../constants/featureFlags', () => ({
   ...jest.requireActual('../../../../constants/featureFlags'),
@@ -225,6 +221,13 @@ describe('useMoneyMfa', () => {
     moneyAccountMigration.reset();
     mockEnroll.mockResolvedValue({});
     mockVerifyOrEnroll.mockResolvedValue({});
+    jest.mocked(verifyMoneyMfa).mockImplementation((options) =>
+      mockVerifyOrEnroll({
+        ...options,
+        verifyOnly: true,
+        verifyWith: options.methods,
+      }),
+    );
     mockStart.mockImplementation(async () => {
       setMigration('migrating');
       setMigration('done');

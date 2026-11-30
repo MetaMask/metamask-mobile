@@ -12,8 +12,8 @@ const mockVerifyOrEnroll = jest.mocked(verifyOrEnroll);
 const credential = (type: string) =>
   ({ id: type, type, status: 'active' }) as unknown as EnrolledCredential;
 
-const options = {
-  methods: ['passkey', 'totp'] as ('passkey' | 'totp')[],
+const options: Parameters<typeof verifyMoneyMfa>[0] = {
+  methods: ['passkey', 'totp'],
   maxSessionAgeMs: 0,
   reason: { operation: 'money.test' },
 };
@@ -60,7 +60,7 @@ describe('verifyMoneyMfa', () => {
   });
 
   it('rethrows other passkey errors', async () => {
-    const error = new MfaFlowError('network_error');
+    const error = new MfaFlowError('server_error');
     mockVerifyOrEnroll.mockRejectedValueOnce(error);
 
     await expect(
