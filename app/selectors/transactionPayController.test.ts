@@ -12,6 +12,7 @@ import {
   selectTransactionPaySourceAmountsByTransactionId,
   selectTransactionPayIsMaxAmountByTransactionId,
   selectTransactionPayIsPostQuoteByTransactionId,
+  selectTransactionPayIsTrueExactOutputByTransactionId,
   selectTransactionPayFiatPaymentByTransactionId,
   selectTransactionPayTransactionData,
   selectAccountOverrideByTransactionId,
@@ -552,6 +553,32 @@ describe('transactionPayController selectors', () => {
       );
 
       expect(result).toBe(true);
+    });
+  });
+
+  describe('selectTransactionPayIsTrueExactOutputByTransactionId', () => {
+    it('returns true when isTrueExactOutput is enabled on the transaction', () => {
+      const state = createMockRootState({
+        [TRANSACTION_ID_MOCK]: { isTrueExactOutput: true },
+      });
+
+      const result = selectTransactionPayIsTrueExactOutputByTransactionId(
+        state,
+        TRANSACTION_ID_MOCK,
+      );
+
+      expect(result).toBe(true);
+    });
+
+    it('returns false when isTrueExactOutput is omitted or transaction data is missing', () => {
+      const state = createMockRootState({});
+
+      const result = selectTransactionPayIsTrueExactOutputByTransactionId(
+        state,
+        TRANSACTION_ID_MOCK,
+      );
+
+      expect(result).toBe(false);
     });
   });
 });
