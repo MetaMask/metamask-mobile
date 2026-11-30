@@ -1,11 +1,13 @@
 import '../../../../../../tests/component-view/mocks';
+import { lightTheme } from '@metamask/design-tokens';
 import {
   makePredictNextPosition,
   mockPredictNextMessenger,
 } from '../../../../../../tests/component-view/fixtures/predictNext';
 import { renderPredictEventScreen } from '../../../../../../tests/component-view/renderers/predictNext';
 import Engine from '../../../../../core/Engine';
-import { fireEvent, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, waitFor } from '@testing-library/react-native';
+import { getTotalMemorySync } from 'react-native-device-info';
 import NetInfo from '@react-native-community/netinfo';
 import type NetInfoMock from '../../../../../__mocks__/@react-native-community/netinfo';
 import cryptoUpDownDeterminedEvent from '../../contracts/v1/fixtures/crypto-up-down-determined-event.json';
@@ -27,10 +29,13 @@ import { PredictOrderFlowTestIds } from '../PredictOrderFlow/internal/PredictOrd
 import { EventMarketListTestIds } from './internal/EventMarketList.testIds';
 import { PredictMarketHistoryTestIds } from './internal/PredictMarketHistory.testIds';
 import { WindowSettlementSheetTestIds } from './internal/WindowSettlementSheet.testIds';
+import { UpDownEventBodyTestIds } from './internal/upDown/UpDownEventBody.testIds';
 import { PredictEventScreenTestIds } from './PredictEventScreen.testIds';
 
 const netInfoMock = NetInfo as unknown as typeof NetInfoMock;
 const messengerCall = Engine.controllerMessenger.call as unknown as jest.Mock;
+const messengerSubscribe = Engine.controllerMessenger
+  .subscribe as unknown as jest.Mock;
 const venueId = 'kalshi' as PredictVenueId;
 
 const UP_DOWN_ENABLED = {
@@ -44,8 +49,11 @@ const UP_DOWN_ENABLED = {
   },
 };
 
-const [liveEvent] = parsePredictFeed(cryptoUpDownLiveFeed).events;
-const [priceTbdEvent] = parsePredictFeed(cryptoUpDownPriceTbdFeed).events;
+const MINUTE_MS = 60_000;
+const [fixtureLiveEvent] = parsePredictFeed(cryptoUpDownLiveFeed).events;
+const [fixturePriceTbdEvent] = parsePredictFeed(
+  cryptoUpDownPriceTbdFeed,
+).events;
 const determinedEvent = parsePredictEvent(cryptoUpDownDeterminedEvent);
 const settledEvent = parsePredictEvent(cryptoUpDownSettledEvent);
 
@@ -128,12 +136,62 @@ const upPosition = (
     ...overrides,
   });
 
-const openPositionsTab = async (
-  view: ReturnType<typeof renderPredictEventScreen>,
-) => {
-  await view.findByTestId(EventMarketListTestIds.POSITIONS_TAB);
-  fireEvent.press(view.getByTestId(EventMarketListTestIds.POSITIONS_TAB));
+/**
+ * The same window moved so that it closes `endsInMs` from now: the fixtures
+ * are fixed dates in the past, and the page reads the real clock.
+ */
+const closingIn = (event: PredictEvent, endsInMs: number): PredictEvent => {
+  const end = Date.now() + endsInMs;
+  return {
+    ...event,
+    startsAt: new Date(end - 15 * MINUTE_MS).toISOString(),
+    closesAt: new Date(end).toISOString(),
+  };
 };
+
+/** The live fixture, open for ten more minutes. */
+const liveEvent = closingIn(fixtureLiveEvent, 10 * MINUTE_MS);
+const priceTbdEvent = closingIn(fixturePriceTbdEvent, 10 * MINUTE_MS);
+
+/** Sends an `index` frame to every hook that listens for it. */
+const emitIndex = (
+  eventName: 'indexSnapshotUpdated' | 'indexUpdated' | 'indexFailed',
+  payload: unknown,
+) =>
+  act(() => {
+    messengerSubscribe.mock.calls
+      .filter(([name]) => name === `PredictLiveDataService:${eventName}`)
+      .forEach(([, listener]) => listener(payload));
+  });
+
+/** A snapshot of `count` points 5 s apart, ending now at `latest`. */
+const indexSnapshot = (
+  event: PredictEvent,
+  latest: string,
+  count = 6,
+): Record<string, unknown> => {
+  const now = Date.now();
+  return {
+    venueId,
+    eventId: event.id,
+    coin: 'BTC',
+    average60s: latest,
+    observedAt: new Date(now).toISOString(),
+    points: Array.from({ length: count }, (_, index) => ({
+      time: new Date(now - (count - 1 - index) * 5000).toISOString(),
+      value: index === count - 1 ? latest : String(60400 + index * 10),
+    })),
+  };
+};
+
+const waitForIndexWatch = () =>
+  waitFor(() =>
+    expect(
+      messengerCall.mock.calls.some(
+        ([action]) => action === 'PredictLiveDataService:watchIndex',
+      ),
+    ).toBe(true),
+  );
 
 describe('PredictEventScreen for an Up/Down window', () => {
   beforeEach(() => {
@@ -148,8 +206,8 @@ describe('PredictEventScreen for an Up/Down window', () => {
 
   describe('header', () => {
     it("shows the window's end time with its date, in place of the category", async () => {
-      serveEvent(liveEvent);
-      const view = renderEvent(liveEvent, UP_DOWN_ENABLED);
+      serveEvent(fixtureLiveEvent);
+      const view = renderEvent(fixtureLiveEvent, UP_DOWN_ENABLED);
 
       const end = await view.findByTestId(PredictEventScreenTestIds.WINDOW_END);
 
@@ -256,28 +314,27 @@ describe('PredictEventScreen for an Up/Down window', () => {
     });
   });
 
-  describe('outcomes', () => {
-    it('names the sides Up and Down under the Market question', async () => {
+  describe('Up and Down actions', () => {
+    it('shows Up and Down under the page with their cents, and no Market card', async () => {
       serveEvent(liveEvent);
       const view = renderEvent(liveEvent, UP_DOWN_ENABLED);
-      const id = marketId(liveEvent);
 
-      const card = await view.findByTestId(MarketStandardCardTestIds.card(id));
-
-      expect(card).toHaveTextContent(
-        /^BTC price up in next 15 mins\?Up64¢Down37¢$/u,
-      );
+      expect(
+        await view.findByTestId(UpDownEventBodyTestIds.UP_BUTTON),
+      ).toHaveTextContent('Up · 64¢');
+      expect(
+        view.getByTestId(UpDownEventBodyTestIds.DOWN_BUTTON),
+      ).toHaveTextContent('Down · 37¢');
+      expect(
+        view.queryByTestId(MarketStandardCardTestIds.card(marketId(liveEvent))),
+      ).not.toBeOnTheScreen();
     });
 
-    it('keeps the price format of the default card and opens the Order flow for Down', async () => {
+    it('opens the Order flow for Down', async () => {
       serveEvent(liveEvent);
       const view = renderEvent(liveEvent, UP_DOWN_ENABLED);
-      const id = marketId(liveEvent);
 
-      const down = await view.findByTestId(
-        MarketStandardCardTestIds.noButton(id),
-      );
-      expect(down).toHaveTextContent('37¢');
+      const down = await view.findByTestId(UpDownEventBodyTestIds.DOWN_BUTTON);
       expect(down.props.accessibilityLabel).toContain('Down');
       fireEvent.press(down);
 
@@ -289,7 +346,25 @@ describe('PredictEventScreen for an Up/Down window', () => {
       ).toHaveTextContent(/^Down\b/u);
     });
 
-    it('keeps Yes and No on a standard Event', async () => {
+    it('disables a side with no buy quote', async () => {
+      const noQuote = withMarket(liveEvent, {
+        outcomes: [
+          liveEvent.markets[0].outcomes[0],
+          { ...liveEvent.markets[0].outcomes[1], askPrice: undefined },
+        ],
+      });
+      serveEvent(noQuote);
+      const view = renderEvent(noQuote, UP_DOWN_ENABLED);
+
+      const down = await view.findByTestId(UpDownEventBodyTestIds.DOWN_BUTTON);
+
+      expect(down).toHaveTextContent('Down · --');
+      expect(down.props.accessibilityState).toEqual(
+        expect.objectContaining({ disabled: true }),
+      );
+    });
+
+    it('keeps the Market card with Yes and No on a standard Event', async () => {
       serveEvent(liveEvent);
       const view = renderEvent(liveEvent, {});
       const id = marketId(liveEvent);
@@ -297,6 +372,247 @@ describe('PredictEventScreen for an Up/Down window', () => {
       const card = await view.findByTestId(MarketStandardCardTestIds.card(id));
 
       expect(card).toHaveTextContent(/^UpYes64¢No37¢$/u);
+      expect(
+        view.queryByTestId(UpDownEventBodyTestIds.ROOT),
+      ).not.toBeOnTheScreen();
+    });
+  });
+
+  describe('live window', () => {
+    it('shows the countdown, the live price with its gap and the live chart', async () => {
+      serveEvent(liveEvent);
+      const view = renderEvent(liveEvent, UP_DOWN_ENABLED);
+      await view.findByTestId(UpDownEventBodyTestIds.ROOT);
+      await waitForIndexWatch();
+
+      emitIndex('indexSnapshotUpdated', indexSnapshot(liveEvent, '60500.12'));
+
+      expect(
+        view.getByTestId(UpDownEventBodyTestIds.COUNTDOWN),
+      ).toHaveTextContent(/^Live(09:5\d|10:00)$/u);
+      expect(
+        view.getByTestId(UpDownEventBodyTestIds.COUNTDOWN_TIMER),
+      ).toHaveStyle({ color: lightTheme.colors.success.default });
+      expect(
+        view.getByTestId(UpDownEventBodyTestIds.CURRENT_PRICE_LABEL),
+      ).toHaveTextContent('Current price');
+      expect(
+        view.getByTestId(UpDownEventBodyTestIds.CURRENT_PRICE_VALUE),
+      ).toHaveTextContent('$60,500.12');
+      expect(
+        view.getByTestId(UpDownEventBodyTestIds.CURRENT_PRICE_DELTA),
+      ).toHaveTextContent('+$38.85');
+      expect(
+        view.getByTestId(UpDownEventBodyTestIds.CHART_LIVE),
+      ).toBeOnTheScreen();
+      expect(view.getByTestId('liveline-chart-webview')).toBeOnTheScreen();
+      expect(
+        view.queryByTestId(UpDownEventBodyTestIds.RESULT),
+      ).not.toBeOnTheScreen();
+    });
+
+    it('shows a skeleton until two points arrive', async () => {
+      serveEvent(liveEvent);
+      const view = renderEvent(liveEvent, UP_DOWN_ENABLED);
+
+      expect(
+        await view.findByTestId(UpDownEventBodyTestIds.CHART_SKELETON),
+      ).toBeOnTheScreen();
+      expect(
+        view.queryByTestId(UpDownEventBodyTestIds.CHART_LIVE),
+      ).not.toBeOnTheScreen();
+    });
+
+    it('draws the static chart on LOW hardware, with no LivelineChart', async () => {
+      jest.mocked(getTotalMemorySync).mockReturnValue(2 * 1024 ** 3);
+      try {
+        serveEvent(liveEvent);
+        const view = renderEvent(liveEvent, UP_DOWN_ENABLED);
+        await view.findByTestId(UpDownEventBodyTestIds.ROOT);
+        await waitForIndexWatch();
+
+        emitIndex('indexSnapshotUpdated', indexSnapshot(liveEvent, '60500.12'));
+
+        expect(
+          view.getByTestId(UpDownEventBodyTestIds.CHART_STATIC),
+        ).toBeOnTheScreen();
+        expect(
+          view.queryByTestId('liveline-chart-webview'),
+        ).not.toBeOnTheScreen();
+      } finally {
+        jest.mocked(getTotalMemorySync).mockReturnValue(6 * 1024 ** 3);
+      }
+    });
+  });
+
+  describe('final seconds', () => {
+    it('turns the countdown red in the last minute and keeps the actions', async () => {
+      const closing = closingIn(fixtureLiveEvent, 30_000);
+      serveEvent(closing);
+      const view = renderEvent(closing, UP_DOWN_ENABLED);
+
+      const timer = await view.findByTestId(
+        UpDownEventBodyTestIds.COUNTDOWN_TIMER,
+      );
+
+      expect(timer).toHaveTextContent(/^00:[23]\d$/u);
+      expect(timer).toHaveStyle({ color: lightTheme.colors.error.default });
+      expect(
+        view.getByTestId(UpDownEventBodyTestIds.UP_BUTTON),
+      ).toBeOnTheScreen();
+    });
+  });
+
+  describe('chart states', () => {
+    it('keeps the last data with a delayed note when the price goes stale', async () => {
+      serveEvent(liveEvent);
+      const view = renderEvent(liveEvent, UP_DOWN_ENABLED);
+      await view.findByTestId(UpDownEventBodyTestIds.ROOT);
+      await waitForIndexWatch();
+      emitIndex('indexSnapshotUpdated', indexSnapshot(liveEvent, '60500.12'));
+
+      emitIndex('indexFailed', {
+        venueId,
+        eventId: liveEvent.id,
+        code: 'upstream_stale',
+        message: 'behind',
+      });
+
+      expect(
+        await view.findByTestId(UpDownEventBodyTestIds.CHART_STALE),
+      ).toHaveTextContent('The live price is delayed');
+      expect(
+        view.getByTestId(UpDownEventBodyTestIds.CHART_LIVE),
+      ).toBeOnTheScreen();
+      expect(
+        view.getByTestId(UpDownEventBodyTestIds.CURRENT_PRICE_VALUE),
+      ).toHaveTextContent('$60,500.12');
+    });
+
+    it('shows the connection message with no internet, and no watch', async () => {
+      netInfoMock.__setMockNetInfo({
+        type: 'none',
+        isInternetReachable: false,
+      });
+      serveEvent(liveEvent);
+      const view = renderEvent(liveEvent, UP_DOWN_ENABLED);
+
+      expect(
+        await view.findByTestId(UpDownEventBodyTestIds.CHART_DISCONNECTED),
+      ).toHaveTextContent('There is an issue connecting. Try again later.');
+      expect(
+        messengerCall.mock.calls.some(
+          ([action]) => action === 'PredictLiveDataService:watchIndex',
+        ),
+      ).toBe(false);
+    });
+  });
+
+  describe('price to beat not set', () => {
+    it('shows -- and no gap, and draws the chart with no target', async () => {
+      serveEvent(priceTbdEvent);
+      const view = renderEvent(priceTbdEvent, UP_DOWN_ENABLED);
+      await view.findByTestId(UpDownEventBodyTestIds.ROOT);
+      await waitForIndexWatch();
+
+      emitIndex(
+        'indexSnapshotUpdated',
+        indexSnapshot(priceTbdEvent, '60500.12'),
+      );
+
+      expect(
+        view.getByTestId(PredictEventScreenTestIds.PRICE_TO_BEAT_VALUE),
+      ).toHaveTextContent('--');
+      expect(
+        view.getByTestId(UpDownEventBodyTestIds.CURRENT_PRICE_VALUE),
+      ).toHaveTextContent('$60,500.12');
+      expect(
+        view.queryByTestId(UpDownEventBodyTestIds.CURRENT_PRICE_DELTA),
+      ).not.toBeOnTheScreen();
+      expect(
+        view.getByTestId(UpDownEventBodyTestIds.CHART_LIVE),
+      ).toBeOnTheScreen();
+    });
+  });
+
+  describe('ended window', () => {
+    it('waits for the result with no countdown and no Up or Down', async () => {
+      const closed = withMarket(closingIn(fixtureLiveEvent, -5000), {
+        status: 'closed',
+      });
+      serveEvent(closed);
+      const view = renderEvent(closed, UP_DOWN_ENABLED);
+
+      expect(
+        await view.findByTestId(UpDownEventBodyTestIds.RESULT_TITLE),
+      ).toHaveTextContent('Waiting for the result');
+      expect(
+        view.queryByTestId(UpDownEventBodyTestIds.COUNTDOWN),
+      ).not.toBeOnTheScreen();
+      expect(
+        view.queryByTestId(UpDownEventBodyTestIds.UP_BUTTON),
+      ).not.toBeOnTheScreen();
+      expect(
+        view.getByTestId(UpDownEventBodyTestIds.CURRENT_PRICE_LABEL),
+      ).toHaveTextContent('Final price');
+    });
+
+    it('shows the result, the settled price and the next round', async () => {
+      serveEvent(settledEvent);
+      const view = renderEvent(settledEvent, UP_DOWN_ENABLED);
+
+      expect(
+        await view.findByTestId(UpDownEventBodyTestIds.RESULT_TITLE),
+      ).toHaveTextContent('Down won');
+      expect(
+        view.getByTestId(UpDownEventBodyTestIds.CURRENT_PRICE_VALUE),
+      ).toHaveTextContent('$60,461.27');
+      expect(
+        view.getByTestId(UpDownEventBodyTestIds.CURRENT_PRICE_DELTA),
+      ).toHaveTextContent('-$81.01');
+      expect(
+        view.queryByTestId(UpDownEventBodyTestIds.CHART_LIVE),
+      ).not.toBeOnTheScreen();
+      expect(
+        messengerCall.mock.calls.some(
+          ([action]) => action === 'PredictLiveDataService:watchIndex',
+        ),
+      ).toBe(false);
+    });
+
+    it('opens the next window from the next round button', async () => {
+      serveEvent(settledEvent);
+      const view = renderEvent(settledEvent, UP_DOWN_ENABLED);
+
+      fireEvent.press(
+        await view.findByTestId(UpDownEventBodyTestIds.NEXT_ROUND_BUTTON),
+      );
+
+      await waitFor(() =>
+        expect(messengerCall).toHaveBeenCalledWith(
+          'PredictMarketDataService:getEvent',
+          venueId,
+          'KXBTC15M-26NOV261830',
+        ),
+      );
+    });
+
+    it('offers no next round when the backend names none', async () => {
+      const last: PredictEvent = {
+        ...settledEvent,
+        window: settledEvent.window && {
+          ...settledEvent.window,
+          next: undefined,
+        },
+      };
+      serveEvent(last);
+      const view = renderEvent(last, UP_DOWN_ENABLED);
+
+      await view.findByTestId(UpDownEventBodyTestIds.RESULT_TITLE);
+
+      expect(
+        view.queryByTestId(UpDownEventBodyTestIds.NEXT_ROUND_BUTTON),
+      ).not.toBeOnTheScreen();
     });
   });
 
@@ -304,7 +620,6 @@ describe('PredictEventScreen for an Up/Down window', () => {
     it('titles an open Position by its side and offers Buy more and Cash Out while trading', async () => {
       serveEvent(liveEvent, [upPosition(liveEvent)]);
       const view = renderEvent(liveEvent, UP_DOWN_ENABLED);
-      await openPositionsTab(view);
       const id = marketId(liveEvent);
 
       const row = await view.findByTestId(
@@ -326,7 +641,6 @@ describe('PredictEventScreen for an Up/Down window', () => {
       });
       serveEvent(liveEvent, [labelled]);
       const view = renderEvent(liveEvent, UP_DOWN_ENABLED);
-      await openPositionsTab(view);
 
       expect(
         await view.findByTestId(
@@ -339,7 +653,6 @@ describe('PredictEventScreen for an Up/Down window', () => {
       const closed = withMarket(liveEvent, { status: 'closed' });
       serveEvent(closed, [upPosition(closed)]);
       const view = renderEvent(closed, UP_DOWN_ENABLED);
-      await openPositionsTab(view);
       const id = marketId(closed);
 
       const buy = await view.findByTestId(
@@ -358,7 +671,9 @@ describe('PredictEventScreen for an Up/Down window', () => {
       const closed = withMarket(liveEvent, { status: 'closed' });
       serveEvent(closed, [upPosition(closed)]);
       const view = renderEvent(closed, {});
-      await openPositionsTab(view);
+      fireEvent.press(
+        await view.findByTestId(EventMarketListTestIds.POSITIONS_TAB),
+      );
 
       expect(
         await view.findByTestId(
@@ -376,7 +691,6 @@ describe('PredictEventScreen for an Up/Down window', () => {
       });
       serveEvent(settledEvent, [lost]);
       const view = renderEvent(settledEvent, UP_DOWN_ENABLED);
-      await openPositionsTab(view);
       const id = marketId(settledEvent);
 
       expect(
@@ -406,7 +720,6 @@ describe('PredictEventScreen for an Up/Down window', () => {
       });
       serveEvent(settledEvent, [won]);
       const view = renderEvent(settledEvent, UP_DOWN_ENABLED);
-      await openPositionsTab(view);
 
       expect(
         await view.findByTestId(
@@ -425,7 +738,6 @@ describe('PredictEventScreen for an Up/Down window', () => {
       });
       serveEvent(determinedEvent, [bare]);
       const view = renderEvent(determinedEvent, UP_DOWN_ENABLED);
-      await openPositionsTab(view);
 
       expect(
         await view.findByTestId(
@@ -448,7 +760,6 @@ describe('PredictEventScreen for an Up/Down window', () => {
       });
       serveEvent(unknown, [bare]);
       const view = renderEvent(unknown, UP_DOWN_ENABLED);
-      await openPositionsTab(view);
       const id = marketId(unknown);
 
       await view.findByTestId(EventMarketListTestIds.positionRow(id, 'yes'));

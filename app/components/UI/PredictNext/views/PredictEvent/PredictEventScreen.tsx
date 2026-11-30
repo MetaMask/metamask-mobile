@@ -18,7 +18,6 @@ import {
   Button,
   ButtonVariant,
   Text,
-  TextColor,
   TextVariant,
 } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../../locales/i18n';
@@ -32,11 +31,7 @@ import { useEventWithLiveData } from '../../hooks/useEventWithLiveData';
 import type { LiveMarketWatchScope } from '../../hooks/useEventsWithLiveData';
 import { getOutcomeName } from '../../utils/entryCopy';
 import { formatThresholdLine } from '../../events/shared/formatting';
-import {
-  formatWindowPrice,
-  useEventWindow,
-  type PredictEventLiveWindow,
-} from '../../events/window';
+import { useEventWindow } from '../../events/window';
 import { usePredictNextMeasurement } from '../../hooks/usePredictNextMeasurement';
 import { PredictNextRoutes } from '../../navigation/routes';
 import type { PredictNextStackParamList } from '../../navigation/types';
@@ -63,6 +58,7 @@ import {
 import RulesBottomSheet from './internal/RulesBottomSheet';
 import WindowSettlementSheet from './internal/WindowSettlementSheet';
 import { EventMarketList } from './internal/EventMarketList';
+import { UpDownEventBody } from './internal/upDown/UpDownEventBody';
 import {
   createMarketGroupProjection,
   refreshMarketGroupProjection,
@@ -159,57 +155,19 @@ const EventScreenLayout = ({
   );
 };
 
-/** Shown where a window's price to beat is not known yet. */
-const NO_PRICE = '--';
-
-/**
- * An Up/Down window's price to beat, as the Polymarket Up/Down page shows it:
- * a label over a large value, `--` while Kalshi has not set it. It takes the
- * place of the market history, which an Up/Down window does not chart.
- */
-const PriceToBeat = ({
-  window: windowInfo,
-}: {
-  window: PredictEventLiveWindow['window'];
-}) => (
-  <Box testID={PredictEventScreenTestIds.PRICE_TO_BEAT}>
-    <Text variant={TextVariant.BodySm} color={TextColor.TextAlternative}>
-      {strings('predict_next.up_down.price_to_beat')}
-    </Text>
-    <Text
-      variant={TextVariant.DisplayMd}
-      color={TextColor.TextAlternative}
-      testID={PredictEventScreenTestIds.PRICE_TO_BEAT_VALUE}
-    >
-      {formatWindowPrice(windowInfo.priceToBeat, windowInfo.priceDecimals) ??
-        NO_PRICE}
-    </Text>
-  </Box>
-);
-
 const EventLoadedHeader = React.memo(
   ({
     event,
-    liveWindow,
     winnerQuotes,
     historyMarket,
     topChartMarkets,
   }: {
     event: PredictEvent;
-    liveWindow?: PredictEventLiveWindow;
     winnerQuotes?: WinnerQuotes;
     historyMarket?: PredictMarket;
     topChartMarkets: readonly PredictMarket[];
   }): React.ReactElement => {
     const game = getEventGame(event);
-
-    if (liveWindow) {
-      return (
-        <Box twClassName="mt-4 mb-6">
-          <PriceToBeat window={liveWindow.window} />
-        </Box>
-      );
-    }
 
     const renderMarketHistory = (): React.ReactNode => {
       if (game && winnerQuotes) {
@@ -401,6 +359,19 @@ export const PredictEventScreen = (): React.ReactElement => {
   const handleSettlementInfoClose = useCallback(() => {
     setIsSettlementInfoOpen(false);
   }, []);
+  const { refetch: refetchEvent } = query;
+  const handleWindowRefresh = useCallback(() => refetchEvent(), [refetchEvent]);
+  /** Moves the screen to the next Up/Down window in place, as the Polymarket
+   * Up/Down page moves to the live window, so Back still leaves the Event. */
+  const handleNextRound = useCallback(
+    (nextEventId: PredictEvent['id']) => {
+      navigation.setParams({
+        eventId: nextEventId,
+        titleSnapshot: liveEvent?.title ?? titleSnapshot,
+      });
+    },
+    [liveEvent?.title, navigation, titleSnapshot],
+  );
   /** Opens the shared Order flow as a Cash Out: a sell bounded by the
    * Position's whole-contract size. Canonical identity comes from the
    * presented Event; display context falls back to the Position's catalog
@@ -486,21 +457,32 @@ export const PredictEventScreen = (): React.ReactElement => {
             )
           }
         >
-          <EventMarketList
-            event={event}
-            onOrder={handleMarketOrder}
-            onRulesPress={handleMarketRulesPress}
-            onCashOut={handlePositionCashOut}
-            onVisibleMarketIdsChange={setListMarketIds}
-          >
-            <EventLoadedHeader
+          {liveWindow ? (
+            <UpDownEventBody
+              key={event.id}
               event={event}
               liveWindow={liveWindow}
-              winnerQuotes={winnerQuotes}
-              historyMarket={historyMarket}
-              topChartMarkets={topChartMarkets}
+              onOrder={handleMarketOrder}
+              onCashOut={handlePositionCashOut}
+              onRefresh={handleWindowRefresh}
+              onNextRound={handleNextRound}
             />
-          </EventMarketList>
+          ) : (
+            <EventMarketList
+              event={event}
+              onOrder={handleMarketOrder}
+              onRulesPress={handleMarketRulesPress}
+              onCashOut={handlePositionCashOut}
+              onVisibleMarketIdsChange={setListMarketIds}
+            >
+              <EventLoadedHeader
+                event={event}
+                winnerQuotes={winnerQuotes}
+                historyMarket={historyMarket}
+                topChartMarkets={topChartMarkets}
+              />
+            </EventMarketList>
+          )}
         </EventScreenChrome>
         <RulesBottomSheet
           isVisible={rulesTarget !== null}

@@ -4030,7 +4030,16 @@
       "settlement_info_accessibility_label": "Learn how this market settles",
       "settlement_title": "How this market settles",
       "settlement_description": "This market settles on the average {{coin}} price over the last {{seconds}} seconds before it closes, as reported by the {{index}} index. It does not settle on the price at the exact moment it closes.",
-      "settlement_disclaimer": "This information may be incomplete. Kalshi sets the market rules and decides the final result."
+      "settlement_disclaimer": "This information may be incomplete. Kalshi sets the market rules and decides the final result.",
+      "live": "Live",
+      "current_price": "Current price",
+      "final_price": "Final price",
+      "chart_target": "Target",
+      "chart_disconnected": "There is an issue connecting. Try again later.",
+      "chart_stale": "The live price is delayed",
+      "awaiting_result": "Waiting for the result",
+      "result_won": "{{outcome}} won",
+      "next_round": "Go to the next round"
     },
     "event": {
       "your_positions": "Your positions",
