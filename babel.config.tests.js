@@ -10,7 +10,7 @@ const baseConfig = require('./babel.config');
 const eagerImports =
   /^(react|react-native|react-native-reanimated|react-native-worklets|react-native-gesture-handler|react-native-get-random-values|react-native-url-polyfill|@ethersproject\/shims|reflect-metadata|i18n-js|@metamask\/native-utils|@keystonehq\/ur-decoder|.*usePredictOrderPreview)(\/|$)/;
 
-const lazyImports = (specifier) => 
+const lazyImports = (specifier) =>
   !(
     eagerImports.test(specifier) ||
     /@testing-library\//.test(specifier) ||
