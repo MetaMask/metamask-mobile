@@ -117,6 +117,35 @@ describe('useIsOriginalNativeTokenSymbol', () => {
     expect(result?.result.current).toBe(true);
   });
 
+  it.each([
+    ['GCM', true],
+    ['gcm', true],
+    ['ETH', false],
+    ['BNB', false],
+  ])(
+    'validates GOAL Chain ticker %s against its registered native symbol',
+    async (ticker, expected) => {
+      mockSelectorState(
+        mockStateWithNetworks(['0xaefe9'], {
+          useSafeChainsListValidation: true,
+        }),
+      );
+      (useSafeChains as jest.Mock).mockReturnValue({
+        safeChains: [],
+        error: new Error('Chain list unavailable'),
+      });
+
+      let result!: RenderHookResult<boolean | null, unknown>;
+      await act(async () => {
+        result = renderHook(() =>
+          useIsOriginalNativeTokenSymbol('0xaefe9', ticker, 'rpc'),
+        );
+      });
+
+      expect(result.result.current).toBe(expected);
+    },
+  );
+
   it('returns false when native symbol does not match the ticker', async () => {
     mockSelectorState(
       mockStateWithNetworks(['314'], { useSafeChainsListValidation: true }),
