@@ -1,9 +1,11 @@
-import React, { useCallback, useEffect } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { useNavigation } from '@react-navigation/native';
 import KalshiStepLayout from './components/KalshiStepLayout';
+import { createKalshiMfaSession } from './hooks/useKalshiMfa';
 import { refreshKalshiStep, selectKalshiFlow } from './kalshiFlow';
 import { deriveKalshiScreen } from './kalshiScreen';
+import ConfirmStep from './steps/ConfirmStep/ConfirmStep';
 import ErrorStep from './steps/ErrorStep/ErrorStep';
 
 /**
@@ -14,6 +16,7 @@ import ErrorStep from './steps/ErrorStep/ErrorStep';
 const KalshiOnboarding = () => {
   const navigation = useNavigation();
   const flow = useSelector(selectKalshiFlow);
+  const [mfaSession] = useState(createKalshiMfaSession);
   const screen = deriveKalshiScreen(flow?.step);
 
   useEffect(() => {
@@ -25,6 +28,14 @@ const KalshiOnboarding = () => {
   switch (screen) {
     case 'loading':
       return <KalshiStepLayout onBack={exit} loading />;
+    case 'confirm':
+      return (
+        <ConfirmStep
+          mfaSession={mfaSession}
+          mfaCompleted={flow?.mfaCompleted === true}
+          onBack={exit}
+        />
+      );
     case 'error':
       return <ErrorStep onBack={exit} />;
   }

@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react';
+import { getMfaErrorCode } from '@metamask/profile-sync-controller/sdk';
 import { strings } from '../../../../../../locales/i18n';
 import { logKalshiError } from '../kalshiFlow';
 
@@ -37,6 +38,9 @@ export const useKalshiAction = (): KalshiAction => {
       try {
         await action();
       } catch (caught) {
+        if (getMfaErrorCode(caught) === 'flow_cancelled') {
+          return;
+        }
         logKalshiError(caught);
         setError(errorMessage(caught));
       } finally {
