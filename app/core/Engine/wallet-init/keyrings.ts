@@ -88,20 +88,18 @@ async function verifyMoneyMpc(
 ): Promise<string> {
   // Loaded lazily: the MFA flow pulls in UI and store modules that import the Engine.
   /* eslint-disable @typescript-eslint/no-require-imports */
-  const { verifyOrEnroll } = require('../../../util/identity/mfa/useMfa');
+  const { verifyMoneyMfa } = require('../../../lib/Money/mfa/verifyMoneyMfa');
   const {
     MONEY_MFA_METHODS,
   } = require('../../../components/UI/Money/hooks/useMoneyMfa');
+  const { selectEnrolledCredentials } = require('../../../selectors/identity');
   /* eslint-enable @typescript-eslint/no-require-imports */
   let token: { accessToken: string } | undefined;
   try {
-    ({ token } = await verifyOrEnroll({
-      methods: MONEY_MFA_METHODS,
-      verifyWith: MONEY_MFA_METHODS,
-      maxSessionAgeMs,
-      verifyOnly: true,
-      reason: { operation },
-    }));
+    ({ token } = await verifyMoneyMfa(
+      { methods: MONEY_MFA_METHODS, maxSessionAgeMs, reason: { operation } },
+      selectEnrolledCredentials(store.getState()),
+    ));
   } catch (error) {
     // Closing the prompt declines the request, like rejecting a confirmation.
     if (error instanceof MfaFlowError && error.mfaCode === 'flow_cancelled') {

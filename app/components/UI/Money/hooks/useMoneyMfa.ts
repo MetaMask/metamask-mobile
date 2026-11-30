@@ -30,6 +30,7 @@ import { moneyMfaStore } from '../../../../lib/Money/mfa/moneyMfaStore';
 import { moneyAccountMigration } from '../../../../lib/Money/mfa/moneyAccountMigration';
 import type { MoneyMfaSetupTrigger } from '../../../../util/analytics/moneyMfaTracking';
 import { moneyAccountRestore } from '../../../../lib/Money/mfa/moneyAccountRestore';
+import { verifyMoneyMfa } from '../../../../lib/Money/mfa/verifyMoneyMfa';
 import { selectMfaMoneyAccountLifecycle } from '../../../../selectors/moneyAccountLifecycleController';
 import { selectPrimaryMoneyAccount } from '../../../../selectors/moneyAccountController';
 
@@ -215,13 +216,14 @@ export const useMoneyMfa = () => {
   const turnOff = useCallback(async () => {
     // Turning this off needs a passkey or TOTP; email alone can't.
     try {
-      await verifyOrEnroll({
-        methods: MONEY_MFA_METHODS,
-        verifyWith: MONEY_MFA_METHODS,
-        maxSessionAgeMs: 0,
-        verifyOnly: true,
-        reason: getTurnOffReason(),
-      });
+      await verifyMoneyMfa(
+        {
+          methods: MONEY_MFA_METHODS,
+          maxSessionAgeMs: 0,
+          reason: getTurnOffReason(),
+        },
+        credentials,
+      );
     } catch {
       return;
     }
@@ -230,7 +232,7 @@ export const useMoneyMfa = () => {
       hasUnseenEnabledConfirmation: false,
     });
     showToast('money.mfa.toast_off');
-  }, [verifyOrEnroll, showToast]);
+  }, [credentials, showToast]);
 
   const currentMpcAddress = mfaLifecycle?.identity.currentAddress;
   const signIn = useCallback(async () => {
@@ -240,16 +242,17 @@ export const useMoneyMfa = () => {
     try {
       // The keyring's restore prompt reuses this verification.
       // Restoring only needs one enrolled method, so it never asks to set up a missing one.
-      await verifyOrEnroll({
-        methods: MONEY_MFA_METHODS,
-        verifyWith: MONEY_MFA_METHODS,
-        maxSessionAgeMs: 0,
-        verifyOnly: true,
-        reason: {
-          operation: 'money.mpcRestore',
-          verifyDescription: strings('money.mfa.sign_in_verify_description'),
+      await verifyMoneyMfa(
+        {
+          methods: MONEY_MFA_METHODS,
+          maxSessionAgeMs: 0,
+          reason: {
+            operation: 'money.mpcRestore',
+            verifyDescription: strings('money.mfa.sign_in_verify_description'),
+          },
         },
-      });
+        credentials,
+      );
     } catch {
       moneyAccountRestore.end();
       return;
@@ -258,7 +261,7 @@ export const useMoneyMfa = () => {
       moneyMfaStore.setState({ isMoneyAccountMfaEnabled: true });
       showToast('money.mfa.sign_in_toast');
     }
-  }, [currentMpcAddress, verifyOrEnroll, showToast]);
+  }, [currentMpcAddress, credentials, showToast]);
 
   const retry = useCallback(async () => {
     moneyMfaStore.setState({ isMigrationBannerDismissed: false });

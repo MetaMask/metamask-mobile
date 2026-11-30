@@ -46,6 +46,14 @@ jest.mock('../../../../util/identity/mfa', () => ({
   useMfa: jest.fn(),
 }));
 
+jest.mock('../../../../lib/Money/mfa/verifyMoneyMfa', () => ({
+  verifyMoneyMfa: (options: { methods: string[] }) =>
+    mockVerifyOrEnroll({
+      ...options,
+      verifyOnly: true,
+      verifyWith: options.methods,
+    }),
+}));
 jest.mock('../../../../constants/featureFlags', () => ({
   ...jest.requireActual('../../../../constants/featureFlags'),
   isMpcMoneyKeyringBuildEnabled: jest.fn(),
