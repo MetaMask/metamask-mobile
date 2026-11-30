@@ -50,6 +50,7 @@ const newOverrides = [
       // Money MPC keyring stub: the build gate and static address are read at
       // runtime so tests can flip them per-case.
       'app/constants/featureFlags.ts',
+      'app/constants/featureFlags.test.ts',
       'app/core/MpcMoneyKeyring/MpcMoneyKeyring.ts',
       'app/core/MpcMoneyKeyring/MpcMoneyKeyring.test.ts',
       'app/core/MpcMoneyKeyring/mpc-money-keyring-builder.test.ts',
@@ -146,8 +147,7 @@ const newOverrides = [
       'tests/framework/services/providers/emulator/reinstallLocalBuildFromPath.ts',
       'tests/framework/services/appium/ScreenRecording.ts',
       'tests/framework/services/appium/AppiumServer.ts',
-      '.yarn/plugins/plugin-usage-tracking.cjs',
-      '.yarn/plugins/plugin-usage-tracking.test.ts',
+      '.yarn/plugins/plugin-tooling-insight.test.ts',
     ],
     plugins: ['transform-inline-environment-variables'],
   },
