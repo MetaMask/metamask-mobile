@@ -3,6 +3,7 @@ import { ExtendedMessenger } from '../../../ExtendedMessenger';
 import { getVendorOnboardingControllerMessenger } from '../../messengers/kyc/vendor-onboarding-controller-messenger';
 import { MessengerClientInitRequest } from '../../types';
 import { vendorOnboardingControllerInit } from './vendor-onboarding-controller-init';
+import { createKalshiVendorRequestSigner } from '../../../../components/UI/KYC/Kalshi/kalshiVendorRequestSigner';
 import {
   VendorOnboardingController,
   type VendorOnboardingControllerMessenger,
@@ -22,6 +23,13 @@ jest.mock('@metamask/kyc-controller', () => {
 
   return { VendorOnboardingController: MockVendorOnboardingController };
 });
+
+jest.mock(
+  '../../../../components/UI/KYC/Kalshi/kalshiVendorRequestSigner',
+  () => ({
+    createKalshiVendorRequestSigner: jest.fn(() => jest.fn()),
+  }),
+);
 
 interface MockVendorOnboardingControllerConstructor {
   lastConstructorArgs: Record<string, unknown>[];
@@ -95,5 +103,14 @@ describe('vendorOnboardingControllerInit', () => {
     vendorOnboardingControllerInit(getInitRequestMock());
 
     expect(getLastConstructorArgs()?.state).toBeUndefined();
+  });
+
+  it('injects the Kalshi request signer', () => {
+    vendorOnboardingControllerInit(getInitRequestMock());
+
+    expect(createKalshiVendorRequestSigner).toHaveBeenCalledTimes(1);
+    expect(getLastConstructorArgs()?.kalshiRequestSigner).toStrictEqual(
+      expect.any(Function),
+    );
   });
 });
