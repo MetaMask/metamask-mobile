@@ -210,13 +210,13 @@ const orderEvent: PredictEvent = (() => {
     markets: [
       {
         ...market,
-        id: 'KXTEST-26-A',
+        id: 'KXTEST-26-A' as PredictEntityId,
         outcomes: [
           {
             ...yesOutcome,
             label: 'Buffalo Bills',
-            askPrice: '0.53',
-            bidPrice: '0.53',
+            askPrice: '0.53' as PredictDecimal,
+            bidPrice: '0.53' as PredictDecimal,
           },
           noOutcome,
         ],
