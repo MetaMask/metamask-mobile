@@ -80,6 +80,7 @@ const renderCard = (
 describe('EventCardUpDown', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    jest.mocked(useWindowRollover).mockReturnValue(false);
     jest.mocked(useLiveWindowAllowed).mockReturnValue(true);
     givenNow(OPENS_AT + 4 * 60 * 1000);
     givenSeries(series('live', '60512.84', ['60480.10', '60512.84']));
@@ -265,6 +266,18 @@ describe('EventCardUpDown', () => {
       expect(screen.getByTestId(TestIds.up(ID))).toBeDisabled();
       expect(screen.getByTestId(TestIds.down(ID))).toBeDisabled();
       expect(useWindowRollover).toHaveBeenLastCalledWith('kalshi', ID, true);
+    });
+
+    it('hides the card and drops its index watch once the roll-over gives up', () => {
+      givenNow(CLOSES_AT + 1000);
+      jest.mocked(useWindowRollover).mockReturnValue(true);
+
+      renderCard();
+
+      expect(screen.queryByTestId(TestIds.root('kalshi', ID))).toBeNull();
+      expect(useLiveIndexSeries).toHaveBeenLastCalledWith('kalshi', ID, {
+        enabled: false,
+      });
     });
 
     it('does not start the roll-over while the window is open', () => {

@@ -6,7 +6,7 @@ import {
   resetPredictNextCatalog,
 } from '../../../../../../tests/component-view/fixtures/predictNext';
 import Engine from '../../../../../core/Engine';
-import { fireEvent, within } from '@testing-library/react-native';
+import { fireEvent, waitFor, within } from '@testing-library/react-native';
 import cryptoUpDownLiveFeed from '../../contracts/v1/fixtures/crypto-up-down-live-feed.json';
 import { KALSHI_CRYPTO_UP_DOWN_CATALOG } from '../../contracts/v1/fixtures/kalshiVenueCatalog';
 import { parsePredictFeed } from '../../contracts/v1/marketData';
@@ -25,7 +25,6 @@ const [BTC_TEMPLATE] = parsePredictFeed(cryptoUpDownLiveFeed).events;
 const LIVE_FEED_ID = KALSHI_CRYPTO_UP_DOWN_CATALOG.feeds[
   'crypto-up-down-live'
 ] as PredictFeedId;
-const SECTION_ID = 'crypto-up-down';
 
 const WINDOW_MS = 15 * 60 * 1000;
 const iso = (ms: number) => new Date(ms).toISOString() as PredictTimestamp;
@@ -70,24 +69,35 @@ const standardEvent: PredictEvent = {
   window: undefined,
 };
 
-/** The planned catalog: one Crypto section for the standard Feed, with the
- * live Feed as its companion. */
-const CRYPTO_SECTION_CATALOG = {
+/** The API's first Up/Down shape: a section that reads the live Feed itself.
+ * Kept only to prove that Home drops such a section while the flag is off. */
+const LIVE_FEED_SECTION_CATALOG = {
   ...KALSHI_CRYPTO_UP_DOWN_CATALOG,
   home: {
     sections: KALSHI_CRYPTO_UP_DOWN_CATALOG.home.sections.map((section) =>
-      'id' in section && section.id === 'crypto-up-down'
+      'id' in section && section.id === 'crypto'
         ? {
             kind: 'feed-preview' as const,
-            id: 'crypto',
-            title: 'Crypto',
-            feed: 'crypto',
+            id: 'crypto-up-down',
+            title: 'Crypto Up/Down',
+            feed: 'crypto-up-down-live',
             screen: 'crypto',
           }
         : section,
     ),
   },
 };
+
+const feedReads = (feedId: PredictFeedId) =>
+  messengerCall.mock.calls.filter(
+    ([action, , readFeedId]) =>
+      action === 'PredictMarketDataService:getFeed' && readFeedId === feedId,
+  );
+
+const cardIdsIn = (section: HTMLElement | ReturnType<typeof within>) =>
+  (section as ReturnType<typeof within>)
+    .getAllByTestId(/^predict-next-event-kalshi-/)
+    .map((card) => String(card.props.testID));
 
 const configureFeeds = (
   feeds: Partial<Record<string, readonly PredictEvent[]>>,
@@ -115,7 +125,7 @@ const configureFeeds = (
   );
 };
 
-describe('PredictHome Crypto Up/Down preview', () => {
+describe('PredictHome Crypto section', () => {
   beforeEach(() => {
     // Each test serves its own Feeds: drop the last implementation too.
     messengerCall.mockReset();
@@ -127,14 +137,73 @@ describe('PredictHome Crypto Up/Down preview', () => {
     resetPredictNextCatalog();
   });
 
-  it('shows the live BTC and ETH cards in the section the catalog places after Trending', async () => {
+  const renderHome = (isUpDownOn = true) =>
+    renderPredictNext(false, { remoteFeatureFlags: flags(isUpDownOn) });
+
+  const cryptoSection = async (view: ReturnType<typeof renderHome>) =>
+    within(await view.findByTestId(PredictHomeTestIds.section('crypto')));
+
+  it('shows the live card first, then the standard Crypto Events, in one Crypto section', async () => {
+    configureFeeds({
+      [LIVE_FEED_ID]: [makeWindowEvent('BTC')],
+      [CRYPTO_FEED_ID]: [standardEvent],
+    });
+
+    const view = renderHome();
+    const section = await cryptoSection(view);
+    await section.findByTestId(CardIds.root('kalshi', 'crypto-standard-1'));
+
+    expect(cardIdsIn(section)).toEqual([
+      CardIds.root('kalshi', 'KXBTC15M-live'),
+      CardIds.root('kalshi', 'crypto-standard-1'),
+    ]);
+    expect(
+      view.getByTestId(PredictHomeTestIds.sectionHeader('crypto')),
+    ).toHaveTextContent('Crypto');
+    expect(view.getByTestId(CardIds.up('KXBTC15M-live'))).toHaveTextContent(
+      'Up · 64%',
+    );
+  });
+
+  it('counts live cards toward the section limit: BTC and ETH leave no room for a standard Event', async () => {
+    configureFeeds({
+      [LIVE_FEED_ID]: [makeWindowEvent('BTC'), makeWindowEvent('ETH')],
+      [CRYPTO_FEED_ID]: [standardEvent],
+    });
+
+    const view = renderHome();
+    const section = await cryptoSection(view);
+    await section.findByTestId(CardIds.root('kalshi', 'KXETH15M-live'));
+
+    expect(cardIdsIn(section)).toEqual([
+      CardIds.root('kalshi', 'KXBTC15M-live'),
+      CardIds.root('kalshi', 'KXETH15M-live'),
+    ]);
+  });
+
+  it('shows an Event once when the standard Feed also lists the live window', async () => {
+    configureFeeds({
+      [LIVE_FEED_ID]: [makeWindowEvent('BTC')],
+      [CRYPTO_FEED_ID]: [makeWindowEvent('BTC'), standardEvent],
+    });
+
+    const view = renderHome();
+    const section = await cryptoSection(view);
+    await section.findByTestId(CardIds.root('kalshi', 'crypto-standard-1'));
+
+    expect(cardIdsIn(section)).toEqual([
+      CardIds.root('kalshi', 'KXBTC15M-live'),
+      CardIds.root('kalshi', 'crypto-standard-1'),
+    ]);
+  });
+
+  it('works with the API first shape, a section that reads the live Feed itself', async () => {
+    configurePredictNextCatalog(LIVE_FEED_SECTION_CATALOG);
     configureFeeds({
       [LIVE_FEED_ID]: [makeWindowEvent('BTC'), makeWindowEvent('ETH')],
     });
 
-    const view = renderPredictNext(false, {
-      remoteFeatureFlags: flags(true),
-    });
+    const view = renderHome();
 
     expect(
       await view.findByTestId(CardIds.root('kalshi', 'KXBTC15M-live')),
@@ -142,68 +211,11 @@ describe('PredictHome Crypto Up/Down preview', () => {
     expect(
       view.getByTestId(CardIds.root('kalshi', 'KXETH15M-live')),
     ).toBeOnTheScreen();
-    expect(
-      view.getByTestId(PredictHomeTestIds.sectionHeader(SECTION_ID)),
-    ).toHaveTextContent('Crypto Up/Down');
-    expect(view.getByTestId(CardIds.up('KXBTC15M-live'))).toHaveTextContent(
-      'Up · 64%',
-    );
-  });
-
-  it('puts the live cards on top of the standard Crypto Events in one Crypto section', async () => {
-    configurePredictNextCatalog(CRYPTO_SECTION_CATALOG);
-    configureFeeds({
-      [LIVE_FEED_ID]: [makeWindowEvent('BTC'), makeWindowEvent('ETH')],
-      [CRYPTO_FEED_ID]: [standardEvent],
-    });
-
-    const view = renderPredictNext(false, {
-      remoteFeatureFlags: flags(true),
-    });
-
-    const section = await view.findByTestId(
-      PredictHomeTestIds.section('crypto'),
-    );
-    expect(
-      await within(section).findByTestId(
-        CardIds.root('kalshi', 'crypto-standard-1'),
-      ),
-    ).toBeOnTheScreen();
-    const cardIds = within(section)
-      .getAllByTestId(/^predict-next-event-kalshi-/)
-      .map((card) => String(card.props.testID));
-    expect(cardIds).toEqual([
-      CardIds.root('kalshi', 'KXBTC15M-live'),
-      CardIds.root('kalshi', 'KXETH15M-live'),
-      CardIds.root('kalshi', 'crypto-standard-1'),
-    ]);
-    expect(
-      view.queryByTestId(PredictHomeTestIds.section('crypto-up-down')),
-    ).toBeNull();
-  });
-
-  it('shows only the standard Crypto Events in that section while the flag is off', async () => {
-    configurePredictNextCatalog(CRYPTO_SECTION_CATALOG);
-    configureFeeds({
-      [LIVE_FEED_ID]: [makeWindowEvent('BTC')],
-      [CRYPTO_FEED_ID]: [standardEvent],
-    });
-
-    const view = renderPredictNext(false, {
-      remoteFeatureFlags: flags(false),
-    });
-
-    expect(
-      await view.findByTestId(CardIds.root('kalshi', 'crypto-standard-1')),
-    ).toBeOnTheScreen();
-    expect(view.queryByTestId(CardIds.up('KXBTC15M-live'))).toBeNull();
   });
 
   it('opens the default Event screen from a card tap', async () => {
     configureFeeds({ [LIVE_FEED_ID]: [makeWindowEvent('BTC')] });
-    const view = renderPredictNext(false, {
-      remoteFeatureFlags: flags(true),
-    });
+    const view = renderHome();
 
     fireEvent.press(
       await view.findByTestId(CardIds.content('kalshi', 'KXBTC15M-live')),
@@ -214,15 +226,39 @@ describe('PredictHome Crypto Up/Down preview', () => {
     ).toBeOnTheScreen();
   });
 
-  it('shows no Up/Down card, and reads no live Feed, while the flag is off', async () => {
-    configureFeeds({ [LIVE_FEED_ID]: [makeWindowEvent('BTC')] });
+  describe('with the flag off', () => {
+    it('shows only the standard Crypto Events and never reads the live Feed', async () => {
+      configureFeeds({
+        [LIVE_FEED_ID]: [makeWindowEvent('BTC')],
+        [CRYPTO_FEED_ID]: [standardEvent],
+      });
 
-    const view = renderPredictNext(false, {
-      remoteFeatureFlags: flags(false),
+      const view = renderHome(false);
+
+      expect(
+        await view.findByTestId(CardIds.root('kalshi', 'crypto-standard-1')),
+      ).toBeOnTheScreen();
+      expect(view.queryByTestId(CardIds.up('KXBTC15M-live'))).toBeNull();
+      expect(view.queryByTestId(CardIds.status('KXBTC15M-live'))).toBeNull();
+      expect(feedReads(LIVE_FEED_ID)).toEqual([]);
     });
 
-    await view.findByTestId(PredictHomeTestIds.ACTIONS);
-    expect(view.queryByTestId(CardIds.up('KXBTC15M-live'))).toBeNull();
-    expect(view.queryByTestId(CardIds.status('KXBTC15M-live'))).toBeNull();
+    it('drops a section that reads the live Feed itself: no read, no title, no card', async () => {
+      configurePredictNextCatalog(LIVE_FEED_SECTION_CATALOG);
+      configureFeeds({ [LIVE_FEED_ID]: [makeWindowEvent('BTC')] });
+
+      const view = renderHome(false);
+
+      await view.findByTestId(PredictHomeTestIds.ACTIONS);
+      await waitFor(() => expect(feedReads(CRYPTO_FEED_ID)).toEqual([]));
+      expect(feedReads(LIVE_FEED_ID)).toEqual([]);
+      expect(
+        view.queryByTestId(PredictHomeTestIds.section('crypto-up-down')),
+      ).toBeNull();
+      expect(view.queryByText('Crypto Up/Down')).toBeNull();
+      expect(
+        view.queryByTestId(CardIds.root('kalshi', 'KXBTC15M-live')),
+      ).toBeNull();
+    });
   });
 });

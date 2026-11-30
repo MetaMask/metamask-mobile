@@ -114,7 +114,14 @@ const PredictRootParamsProbe = () => {
  */
 export const renderPredictOrderFlow = (
   Component: React.ComponentType,
-  { remoteFeatureFlags }: { remoteFeatureFlags?: Record<string, unknown> } = {},
+  {
+    remoteFeatureFlags,
+    queryClient,
+  }: {
+    remoteFeatureFlags?: Record<string, unknown>;
+    /** A caller-owned client, for tests that seed or watch the cache. */
+    queryClient?: QueryClient;
+  } = {},
 ) =>
   renderScreenWithRoutes(
     withOrderFlow(Component),
@@ -126,6 +133,8 @@ export const renderPredictOrderFlow = (
         : initialStatePredictNext()
       ).build(),
     },
+    undefined,
+    queryClient,
   );
 
 export const renderPredictNext = (

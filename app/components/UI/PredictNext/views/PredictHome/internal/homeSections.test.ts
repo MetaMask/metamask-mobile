@@ -11,6 +11,7 @@ import type {
 } from '../../../types';
 import {
   assignHomeReadSlots,
+  filterHomeSectionsForUpDown,
   getHomeSectionTitle,
   isHomeReadConstrained,
   planHomeFeedReads,
@@ -582,5 +583,60 @@ describe('assignHomeReadSlots', () => {
     const first = assignHomeReadSlots([], plan(['a', 6], ['b', 4]), 3);
 
     expect(assignHomeReadSlots(first, plan(['b', 4], ['a', 6]), 3)).toBe(first);
+  });
+});
+
+describe('filterHomeSectionsForUpDown', () => {
+  const sections: PredictHomeSection[] = [
+    ...KALSHI_HOME,
+    {
+      kind: 'feed-preview',
+      id: 'crypto-up-down',
+      title: 'Crypto Up/Down',
+      feed: 'crypto-up-down-live',
+      screen: 'crypto',
+    },
+    {
+      kind: 'feed-preview',
+      id: 'crypto',
+      title: 'Crypto',
+      feed: 'crypto',
+      screen: 'crypto',
+    },
+  ];
+
+  it('drops a section that reads the live Feed while the flag is off, and no other', () => {
+    const result = filterHomeSectionsForUpDown(sections, false);
+
+    expect(result).toHaveLength(sections.length - 1);
+    expect(
+      result.some(
+        (section) => 'id' in section && section.id === 'crypto-up-down',
+      ),
+    ).toBe(false);
+    expect(
+      result.some((section) => 'id' in section && section.id === 'crypto'),
+    ).toBe(true);
+  });
+
+  it('keeps every section while the flag is on', () => {
+    expect(filterHomeSectionsForUpDown(sections, true)).toBe(sections);
+  });
+
+  it('leaves the read plan without the live Feed while the flag is off', () => {
+    const plan = planHomeFeedReads(
+      filterHomeSectionsForUpDown(sections, false),
+      {
+        status: 'ready',
+        descriptor: {
+          feeds: { 'crypto-up-down-live': 'live', crypto: 'crypto' },
+        },
+      } as unknown as PredictVenueCapabilities,
+      false,
+    );
+
+    expect(plan.map(({ feedKey }) => feedKey)).not.toContain(
+      'crypto-up-down-live',
+    );
   });
 });

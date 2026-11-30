@@ -1,13 +1,19 @@
 import React from 'react';
 import { render, screen } from '@testing-library/react-native';
-import { PredictCryptoCarousel } from './PredictCryptoCarousel';
-import { usePredictTrendingFeed } from './usePredictTrendingFeed';
-import { useLiveWindowEvents } from '../events/window';
+import cryptoUpDownLiveFeed from '../contracts/v1/fixtures/crypto-up-down-live-feed.json';
+import { parsePredictFeed } from '../contracts/v1/marketData';
+import { useFeed } from '../hooks/useFeed';
 import { usePredictImplementation } from '../implementation';
 import { useVenueCapabilities } from '../capabilities';
+import { useUpDownEnabled } from '../events/window/useUpDownEnabled';
 import { toNextTrendingMarket } from './internal/nextMarkets';
-import type { PredictEvent } from '../types';
+import { PredictCryptoCarousel } from './PredictCryptoCarousel';
+import { usePredictTrendingFeed } from './usePredictTrendingFeed';
+import type { PredictEntityId, PredictEvent } from '../types';
 
+// Only the data layers are mocked: the real live-window hook, the real
+// companion rule and the real Venue check run, so a flag that is off or a key
+// the Venue lacks is tested end to end.
 jest.mock('@tanstack/react-query', () => ({
   useQueryClient: () => ({ invalidateQueries: jest.fn() }),
 }));
@@ -21,8 +27,9 @@ jest.mock('../capabilities', () => ({
   ...jest.requireActual('../capabilities'),
   useVenueCapabilities: jest.fn(),
 }));
-jest.mock('../events/window', () => ({
-  useLiveWindowEvents: jest.fn(),
+jest.mock('../hooks/useFeed', () => ({ useFeed: jest.fn() }));
+jest.mock('../events/window/useUpDownEnabled', () => ({
+  useUpDownEnabled: jest.fn(),
 }));
 jest.mock('./usePredictTrendingFeed', () => ({
   usePredictTrendingFeed: jest.fn(),
@@ -44,14 +51,22 @@ jest.mock('./PredictTrendingCarousel', () => ({
   },
 }));
 
-const event = (id: string) => ({ id }) as unknown as PredictEvent;
-const market = (id: string) => toNextTrendingMarket(event(id));
+const [BTC_TEMPLATE] = parsePredictFeed(cryptoUpDownLiveFeed).events;
+const LIVE_FEED_ID = 'live-feed';
+
+const liveEvent = (id: string): PredictEvent => ({
+  ...BTC_TEMPLATE,
+  id: id as PredictEntityId,
+});
+const standardMarket = (id: string) =>
+  toNextTrendingMarket({ id } as unknown as PredictEvent);
 
 const given = ({
   live = [] as string[],
   isLoading = false,
   standard = [] as string[],
   hasKey = true,
+  isEnabled = true,
 }) => {
   jest.mocked(usePredictImplementation).mockReturnValue({
     status: 'ready',
@@ -62,21 +77,31 @@ const given = ({
     status: 'ready',
     descriptor: {
       feeds: hasKey
-        ? { crypto: 'crypto', 'crypto-up-down-live': 'live-feed' }
+        ? { crypto: 'crypto', 'crypto-up-down-live': LIVE_FEED_ID }
         : { crypto: 'crypto' },
     },
   } as unknown as ReturnType<typeof useVenueCapabilities>);
-  jest.mocked(useLiveWindowEvents).mockReturnValue({
-    events: live.map(event),
-    isLoading,
-    isError: false,
-  });
+  jest.mocked(useUpDownEnabled).mockReturnValue(isEnabled);
+  jest.mocked(useFeed).mockImplementation(
+    (_venueId, feedId) =>
+      ({
+        data:
+          feedId === LIVE_FEED_ID
+            ? { pages: [{ events: live.map(liveEvent) }] }
+            : undefined,
+        isLoading,
+        isError: false,
+      }) as unknown as ReturnType<typeof useFeed>,
+  );
   jest.mocked(usePredictTrendingFeed).mockReturnValue({
-    data: standard.map(market),
+    data: standard.map(standardMarket),
     isLoading: false,
     refetch: jest.fn(),
   });
 };
+
+const liveReads = () =>
+  jest.mocked(useFeed).mock.calls.filter(([, feedId]) => feedId !== undefined);
 
 describe('PredictCryptoCarousel', () => {
   beforeEach(() => {
@@ -106,7 +131,18 @@ describe('PredictCryptoCarousel', () => {
     );
   });
 
-  it('renders nothing, and reads no standard Crypto Feed, without live windows', () => {
+  it('renders nothing, and reads no standard Crypto Feed, while the live windows load', () => {
+    given({ isLoading: true, standard: ['will-btc-hit'] });
+
+    render(<PredictCryptoCarousel onViewAll={jest.fn()} />);
+
+    expect(screen.queryByTestId('carousel')).toBeNull();
+    expect(usePredictTrendingFeed).toHaveBeenCalledWith(
+      expect.objectContaining({ enabled: false }),
+    );
+  });
+
+  it('renders nothing, and reads no standard Crypto Feed, when the live Feed is empty', () => {
     given({ live: [], standard: ['will-btc-hit'] });
 
     render(<PredictCryptoCarousel onViewAll={jest.fn()} />);
@@ -117,24 +153,21 @@ describe('PredictCryptoCarousel', () => {
     );
   });
 
-  it('asks for no live Feed when the Venue lacks its key', () => {
-    given({ hasKey: false });
+  it('reads no live Feed and renders nothing while the flag is off', () => {
+    given({ live: ['btc-live'], isEnabled: false });
 
     render(<PredictCryptoCarousel onViewAll={jest.fn()} />);
 
-    expect(useLiveWindowEvents).toHaveBeenCalledWith(
-      'kalshi',
-      undefined,
-      expect.anything(),
-    );
+    expect(liveReads()).toEqual([]);
     expect(screen.queryByTestId('carousel')).toBeNull();
   });
 
-  it('shows the section while the live windows load', () => {
-    given({ isLoading: true });
+  it('reads no live Feed and renders nothing when the Venue lacks its key', () => {
+    given({ live: ['btc-live'], hasKey: false });
 
     render(<PredictCryptoCarousel onViewAll={jest.fn()} />);
 
-    expect(screen.getByTestId('carousel')).toBeOnTheScreen();
+    expect(liveReads()).toEqual([]);
+    expect(screen.queryByTestId('carousel')).toBeNull();
   });
 });

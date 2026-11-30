@@ -1,5 +1,6 @@
 import { strings } from '../../../../../../../locales/i18n';
 import {
+  PREDICT_SURFACE_FEED_KEYS,
   getVenueFeedId,
   type PredictVenueCapabilities,
 } from '../../../capabilities';
@@ -40,10 +41,35 @@ const READ_SIZES: Record<
   'feed-preview': { standard: 2, constrained: 1 },
 };
 
-/** How many live Up/Down cards a preview section shows above its Events: as
- * many as the section reads Events, so a constrained device shows fewer. */
-export const getFeedPreviewLiveLimit = (isConstrained: boolean): number =>
+/** The most cards a preview section shows, live Up/Down cards included: as
+ * many as it reads Events, so a constrained device shows fewer. */
+export const getFeedPreviewCardLimit = (isConstrained: boolean): number =>
   READ_SIZES['feed-preview'][isConstrained ? 'constrained' : 'standard'];
+
+const LIVE_COMPANION_FEED_KEYS: ReadonlySet<PredictFeedKey> = new Set(
+  Object.values(PREDICT_SURFACE_FEED_KEYS.liveCompanions),
+);
+
+/**
+ * `sections` without the ones that read a live Up/Down Feed
+ * (`PREDICT_SURFACE_FEED_KEYS.liveCompanions`) while `isLiveEnabled` is false.
+ * With the Up/Down flag off, or on a Venue that is not Kalshi, a catalog that
+ * lists such a section (the API's first Up/Down shape) must not make Home read
+ * that Feed or show its windows as standard cards. Both the read plan and the
+ * section choice take the filtered list.
+ */
+export const filterHomeSectionsForUpDown = (
+  sections: readonly PredictHomeSection[],
+  isLiveEnabled: boolean,
+): readonly PredictHomeSection[] =>
+  isLiveEnabled
+    ? sections
+    : sections.filter(
+        (section) =>
+          !getHomeSectionFeedKeys(section).some((feedKey) =>
+            LIVE_COMPANION_FEED_KEYS.has(feedKey),
+          ),
+      );
 
 /**
  * Whether Home reads short lists on this device: low-end hardware or a slow
