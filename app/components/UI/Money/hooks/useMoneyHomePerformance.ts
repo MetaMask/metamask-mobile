@@ -58,14 +58,13 @@ function endSegment(
 function endInFlightSegments(
   traces: Map<TraceName, SegmentTrace>,
   reason: 'unmounted' | 'app_backgrounded',
-  cancelled: boolean,
 ): void {
   for (const [name, segmentTrace] of traces) {
     if (segmentTrace.ended) {
       continue;
     }
     endSegment(name, segmentTrace, { success: false, reason });
-    segmentTrace.cancelled = cancelled;
+    segmentTrace.cancelled = reason === 'app_backgrounded';
   }
 }
 
@@ -94,6 +93,9 @@ export function useMoneyHomePerformance({
   // means the content never truly loaded, while an error after a successful
   // end is ignored (the span is already closed with an accurate duration).
   const applySegments = useCallback((current: MoneyHomeSegment[]) => {
+    if (isBackgroundRef.current) {
+      return;
+    }
     const traces = tracesRef.current;
     for (const {
       name,
@@ -116,6 +118,15 @@ export function useMoneyHomePerformance({
       }
 
       let segmentTrace = traces.get(name);
+      if (segmentTrace?.cancelled) {
+        if (ready || failed) {
+          segmentTrace.cancelled = false;
+          continue;
+        }
+        traces.delete(name);
+        segmentTrace = undefined;
+      }
+
       if (!segmentTrace) {
         const id = uuidv4();
         trace({
@@ -148,14 +159,11 @@ export function useMoneyHomePerformance({
   useEffect(() => {
     const traces = tracesRef.current;
     return () => {
-      endInFlightSegments(traces, 'unmounted', false);
+      endInFlightSegments(traces, 'unmounted');
     };
   }, []);
 
   useEffect(() => {
-    if (isBackgroundRef.current) {
-      return;
-    }
     applySegments(segments);
   }, [segments, applySegments]);
 
@@ -163,7 +171,7 @@ export function useMoneyHomePerformance({
     const subscription = AppState.addEventListener('change', (nextState) => {
       if (nextState === 'background') {
         isBackgroundRef.current = true;
-        endInFlightSegments(tracesRef.current, 'app_backgrounded', true);
+        endInFlightSegments(tracesRef.current, 'app_backgrounded');
         return;
       }
 
@@ -173,19 +181,6 @@ export function useMoneyHomePerformance({
 
       isBackgroundRef.current = false;
       screenMountTimeRef.current = getPerformanceTimestamp();
-      for (const [name, segmentTrace] of tracesRef.current) {
-        if (!segmentTrace.cancelled) {
-          continue;
-        }
-        const segment = segmentsRef.current.find(
-          (candidate) => candidate.name === name,
-        );
-        if (segment?.ready || segment?.failed) {
-          segmentTrace.cancelled = false;
-          continue;
-        }
-        tracesRef.current.delete(name);
-      }
       applySegments(segmentsRef.current);
     });
 
