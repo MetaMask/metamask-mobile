@@ -1643,6 +1643,7 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
       isInputFocused || isLimitPriceFocused || isAvailableToTradeLoading,
     originalUsdAmount: orderForm.amount,
     maxLeverage: maxLeverage ?? undefined,
+    szDecimals: szDecimals ?? undefined,
   });
 
   // Filter out specific validation error(s) from display (similar to ClosePositionView pattern)
@@ -2899,7 +2900,7 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
       direction: orderForm.direction,
       limitPrice: orderForm.limitPrice,
       midPrice: assetData.price,
-      szDecimals: szDecimals ?? DECIMAL_PRECISION_CONFIG.FallbackSizeDecimals,
+      szDecimals: szDecimals ?? undefined,
     });
     const rawPercentChange = Number.parseFloat(
       currentPrice?.percentChange24h ?? '',

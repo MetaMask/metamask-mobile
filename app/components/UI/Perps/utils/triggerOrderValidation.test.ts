@@ -543,6 +543,22 @@ describe('typed order price validation', () => {
     expect(result).toBe('123.46');
   });
 
+  it('keeps a sub-$1 price when size decimals are unknown', () => {
+    const result = canonicalizeOrderPrice('0.0985', undefined);
+
+    expect(result).toBe('0.0985');
+  });
+
+  it('does not reject a sub-$1 limit price when size decimals are unknown', () => {
+    const result = getLimitPriceValidationIssue({
+      orderType: 'limit',
+      limitPrice: '0.0985',
+      midPrice: 0.0989,
+    });
+
+    expect(result).toBeUndefined();
+  });
+
   it.each(['stop_limit', 'take_profit_limit'] as const)(
     'does not block a positive limit price relationship for %s',
     (orderType) => {

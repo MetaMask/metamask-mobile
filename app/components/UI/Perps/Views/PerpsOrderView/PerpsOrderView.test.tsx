@@ -1837,6 +1837,70 @@ describe('PerpsOrderView', () => {
     );
   });
 
+  it('validates sub-$1 limit orders with the market size decimals', () => {
+    (usePerpsMarketData as jest.Mock).mockReturnValue({
+      marketData: {
+        name: 'ENA',
+        szDecimals: 0,
+        maxLeverage: 10,
+        marginTableId: 52,
+      },
+      isLoading: false,
+      error: null,
+      refetch: jest.fn(),
+    });
+    (usePerpsLivePrices as jest.Mock).mockReturnValue({
+      ENA: { price: '0.0989', percentChange24h: '1.2', markPrice: '0.0989' },
+    });
+    (usePerpsOrderContext as jest.Mock).mockReturnValue({
+      ...defaultMockHooks.usePerpsOrderContext,
+      orderForm: {
+        ...defaultMockHooks.usePerpsOrderContext.orderForm,
+        asset: 'ENA',
+        type: 'limit',
+        limitPrice: '0.0985',
+      },
+    });
+    (useRoute as jest.Mock).mockReturnValue({
+      params: { asset: 'ENA', direction: 'long' },
+    });
+
+    render(<PerpsOrderView />, { wrapper: TestWrapper });
+
+    expect(usePerpsOrderValidation).toHaveBeenLastCalledWith(
+      expect.objectContaining({ szDecimals: 0 }),
+    );
+  });
+
+  it('warns about a market-crossing sub-$1 limit price before market data loads', () => {
+    (usePerpsMarketData as jest.Mock).mockReturnValue({
+      marketData: null,
+      isLoading: true,
+      error: null,
+      refetch: jest.fn(),
+    });
+    (usePerpsLivePrices as jest.Mock).mockReturnValue({
+      ENA: { price: '0.0989', percentChange24h: '1.2', markPrice: '0.0989' },
+    });
+    (usePerpsOrderContext as jest.Mock).mockReturnValue({
+      ...defaultMockHooks.usePerpsOrderContext,
+      orderForm: {
+        ...defaultMockHooks.usePerpsOrderContext.orderForm,
+        asset: 'ENA',
+        type: 'limit',
+        direction: 'long',
+        limitPrice: '0.12',
+      },
+    });
+    useTradeSheetRoute({ asset: 'ENA' });
+
+    render(<PerpsOrderView />, { wrapper: TestWrapper });
+
+    expect(getMockTradeScreenProps().limitPriceWarning).toBe(
+      'perps.order.validation.limit_price_above_warning',
+    );
+  });
+
   it('switches a market order to limit and opens the price keypad on toggle', () => {
     const setOrderType = jest.fn();
     (usePerpsOrderContext as jest.Mock).mockReturnValue({

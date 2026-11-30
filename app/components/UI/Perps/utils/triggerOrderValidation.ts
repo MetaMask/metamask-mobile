@@ -1,5 +1,4 @@
 import {
-  DECIMAL_PRECISION_CONFIG,
   formatHyperLiquidPrice,
   getTriggerDirection,
   isLimitExecutionOrderType,
@@ -86,8 +85,9 @@ const TRIGGER_WRONG_SIDE_KEYS = {
   below: 'perps.order.validation.trigger_must_be_below_mid',
 } as const;
 
-const getPriceDecimals = (szDecimals?: number): number =>
-  szDecimals ?? DECIMAL_PRECISION_CONFIG.FallbackSizeDecimals;
+// Prices allow `MaxPriceDecimals - szDecimals` places. Without market size
+// decimals, use the widest price grid so sub-$1 prices never round to zero.
+const getPriceDecimals = (szDecimals?: number): number => szDecimals ?? 0;
 
 /**
  * Formats a user-entered price using Hyperliquid's significant-figure and
