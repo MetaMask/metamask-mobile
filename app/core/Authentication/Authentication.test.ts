@@ -86,6 +86,11 @@ jest.mock('../Braze', () => ({
   clearBrazeUser: () => mockClearBrazeUser(),
 }));
 
+const mockClearMoneyMfaDeviceState = jest.fn();
+jest.mock('../../lib/Money/mfa/clearMoneyMfaDeviceState', () => ({
+  clearMoneyMfaDeviceState: () => mockClearMoneyMfaDeviceState(),
+}));
+
 jest.mock('../Braze/resetInProgress', () => {
   let value = false;
   return {
@@ -2908,6 +2913,7 @@ describe('Authentication', () => {
         resolvePasswordSyncState: jest
           .fn()
           .mockResolvedValue(PasswordSyncInstruction.InSync),
+        submitPassword: jest.fn().mockResolvedValue(undefined),
       } as unknown as SeedlessOnboardingController<EncryptionKey>;
       Engine.context.KeyringController.verifyPassword = jest
         .fn()
@@ -2918,11 +2924,34 @@ describe('Authentication', () => {
         .fn()
         .mockResolvedValue('mock-keyring-encryption-key');
 
+      const storeSpy = jest
+        .spyOn(ReduxService, 'store', 'get')
+        .mockReturnValue({
+          getState: () => ({
+            user: { existingUser: true },
+            security: { allowLoginWithRememberMe: false },
+            engine: {
+              backgroundState: {
+                SeedlessOnboardingController: {
+                  vault: 'encrypted-seedless-vault',
+                },
+              },
+            },
+          }),
+          dispatch: jest.fn(),
+        } as unknown as ReduxStore);
+      jest
+        .spyOn(Authentication, 'checkIsSeedlessPasswordOutdated')
+        .mockResolvedValueOnce(true);
       const resetPasswordSpy = jest
         .spyOn(Authentication, 'resetPassword')
         .mockResolvedValueOnce(undefined);
 
-      await Authentication.syncPasswordAndUnlockWallet(mockGlobalPassword);
+      try {
+        await Authentication.unlockWallet({ password: mockGlobalPassword });
+      } finally {
+        storeSpy.mockRestore();
+      }
 
       expect(
         Engine.context.SeedlessOnboardingController.reconcilePassword,
@@ -3210,6 +3239,31 @@ describe('Authentication', () => {
       expect(
         Engine.context.KeyringController.importAccountWithStrategy,
       ).not.toHaveBeenCalled();
+    });
+
+    it('skips outdated password check when shouldCreateSocialBackup is false', async () => {
+      // Arrange
+      const checkIsSeedlessPasswordOutdatedSpy = jest
+        .spyOn(Authentication, 'checkIsSeedlessPasswordOutdated')
+        .mockResolvedValue(true);
+
+      // Act
+      const result = await Authentication.importAccountFromPrivateKey(
+        mockPrivateKey,
+        {
+          shouldCreateSocialBackup: false,
+          shouldSelectAccount: false,
+        },
+      );
+
+      // Assert
+      expect(checkIsSeedlessPasswordOutdatedSpy).not.toHaveBeenCalled();
+      expect(result).toBe(true);
+      expect(
+        Engine.context.KeyringController.importAccountWithStrategy,
+      ).toHaveBeenCalledWith(AccountImportStrategy.privateKey, [
+        '1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef',
+      ]);
     });
 
     it('import account from private key without seedless flow', async () => {
@@ -4437,6 +4491,12 @@ describe('Authentication', () => {
 
     afterEach(() => {
       EngineClass.disableAutomaticVaultBackup = false;
+    });
+
+    it('clears the Money 2FA state saved on the device', async () => {
+      await Authentication.deleteWallet();
+
+      expect(mockClearMoneyMfaDeviceState).toHaveBeenCalledTimes(1);
     });
 
     it('calls resetWalletState followed by deleteUser', async () => {
@@ -5807,6 +5867,27 @@ describe('Authentication', () => {
     });
 
     describe('when using seedless onboarding', () => {
+      const seedlessPasswordSync = jest.requireActual<
+        typeof import('./seedlessPasswordSync')
+      >('./seedlessPasswordSync');
+
+      beforeEach(() => {
+        jest.spyOn(ReduxService, 'store', 'get').mockReturnValue({
+          getState: () => ({
+            user: { existingUser: true },
+            security: { allowLoginWithRememberMe: false },
+            engine: {
+              backgroundState: {
+                SeedlessOnboardingController: {
+                  vault: 'encrypted-seedless-vault',
+                },
+              },
+            },
+          }),
+          dispatch: mockDispatch,
+        } as unknown as ReduxStore);
+      });
+
       afterEach(() => {
         jest.restoreAllMocks();
       });
@@ -5836,7 +5917,7 @@ describe('Authentication', () => {
       it('syncs password and unlocks wallet when seedless password is outdated', async () => {
         // Spy on syncPasswordAndUnlockWallet.
         const syncPasswordAndUnlockWalletSpy = jest
-          .spyOn(Authentication, 'syncPasswordAndUnlockWallet')
+          .spyOn(seedlessPasswordSync, 'syncPasswordAndUnlockWallet')
           .mockResolvedValueOnce();
 
         // Mock checkIsSeedlessPasswordOutdated to return true.
@@ -5852,6 +5933,42 @@ describe('Authentication', () => {
         // Verify that syncPasswordAndUnlockWallet is called.
         expect(syncPasswordAndUnlockWalletSpy).toHaveBeenCalledWith(
           passwordToUse,
+          expect.objectContaining({
+            rehydrateSeedPhrase: Authentication.rehydrateSeedPhrase,
+            lockApp: Authentication.lockApp,
+            resetPassword: Authentication.resetPassword,
+          }),
+        );
+      });
+
+      it('syncs password when checkIsSeedlessPasswordOutdated returns false but a seedless recovery checkpoint is pending', async () => {
+        const Engine = jest.requireMock('../Engine');
+        const originalState = Engine.context.SeedlessOnboardingController.state;
+        Engine.context.SeedlessOnboardingController.state = {
+          ...originalState,
+          seedlessOperationLifecycle: {
+            operation: 'PASSWORD_CHANGE',
+            checkpoint: 'KEY_SYNC_PENDING',
+          },
+        };
+        const syncPasswordAndUnlockWalletSpy = jest
+          .spyOn(seedlessPasswordSync, 'syncPasswordAndUnlockWallet')
+          .mockResolvedValueOnce();
+        jest
+          .spyOn(Authentication, 'checkIsSeedlessPasswordOutdated')
+          .mockResolvedValueOnce(false);
+
+        try {
+          await Authentication.unlockWallet({
+            password: passwordToUse,
+          });
+        } finally {
+          Engine.context.SeedlessOnboardingController.state = originalState;
+        }
+
+        expect(syncPasswordAndUnlockWalletSpy).toHaveBeenCalledWith(
+          passwordToUse,
+          expect.any(Object),
         );
       });
 
@@ -5876,7 +5993,7 @@ describe('Authentication', () => {
       it('throws error when syncing password and unlocking wallet fails', async () => {
         // Mock syncPasswordAndUnlockWallet to reject.
         jest
-          .spyOn(Authentication, 'syncPasswordAndUnlockWallet')
+          .spyOn(seedlessPasswordSync, 'syncPasswordAndUnlockWallet')
           .mockRejectedValueOnce(
             new Error('Failed to sync password and unlock wallet'),
           );
@@ -5927,7 +6044,7 @@ describe('Authentication', () => {
           .spyOn(Authentication, 'checkIsSeedlessPasswordOutdated')
           .mockResolvedValueOnce(true);
         jest
-          .spyOn(Authentication, 'syncPasswordAndUnlockWallet')
+          .spyOn(seedlessPasswordSync, 'syncPasswordAndUnlockWallet')
           .mockResolvedValueOnce();
 
         const updateAuthPreferenceSpy = jest.spyOn(
@@ -5976,6 +6093,30 @@ describe('Authentication', () => {
           password: passwordToUse,
           fallbackToPassword: false,
         });
+      });
+
+      it('skips seedless password sync check when not in seedless onboarding flow', async () => {
+        jest.spyOn(ReduxService, 'store', 'get').mockReturnValue({
+          getState: () => ({
+            user: { existingUser: true },
+            security: { allowLoginWithRememberMe: false },
+            engine: { backgroundState: {} },
+          }),
+          dispatch: mockDispatch,
+        } as unknown as ReduxStore);
+        const checkOutdatedSpy = jest.spyOn(
+          Authentication,
+          'checkIsSeedlessPasswordOutdated',
+        );
+        const syncSpy = jest.spyOn(
+          seedlessPasswordSync,
+          'syncPasswordAndUnlockWallet',
+        );
+
+        await Authentication.unlockWallet({ password: passwordToUse });
+
+        expect(checkOutdatedSpy).not.toHaveBeenCalled();
+        expect(syncSpy).not.toHaveBeenCalled();
       });
 
       describe('when biometric authentication fails due to changed biometrics', () => {

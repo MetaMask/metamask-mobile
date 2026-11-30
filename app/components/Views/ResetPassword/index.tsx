@@ -4,7 +4,7 @@ import {
   KeyboardAvoidingView,
   ActivityIndicator,
   Alert,
-  InteractionManager,
+  BackHandler,
   TouchableOpacity,
   TextInput,
 } from 'react-native';
@@ -101,6 +101,7 @@ interface ResetPasswordNavigation {
   goBack(): void;
   navigate(screen: string, params?: Record<string, unknown>): void;
   replace(screen: string, params?: Record<string, unknown>): void;
+  setOptions?(options: { gestureEnabled?: boolean }): void;
 }
 
 interface ResetPasswordRoute {
@@ -229,6 +230,25 @@ const ResetPassword = ({ navigation, route }: ResetPasswordProps) => {
     initAuth();
   }, [reauthenticate]);
 
+  // Freeze user-initiated back navigation while a password change is in flight
+  // so the user cannot leave with an active seedless operation lifecycle.
+  useEffect(() => {
+    if (!loading) {
+      return undefined;
+    }
+
+    navigation.setOptions?.({ gestureEnabled: false });
+    const backSubscription = BackHandler.addEventListener(
+      'hardwareBackPress',
+      () => true,
+    );
+
+    return (): void => {
+      navigation.setOptions?.({ gestureEnabled: true });
+      backSubscription.remove();
+    };
+  }, [navigation, loading]);
+
   const toggleSelection = useCallback(() => {
     setIsSelected((prev) => !prev);
   }, []);
@@ -339,13 +359,11 @@ const ResetPassword = ({ navigation, route }: ResetPasswordProps) => {
 
       setLoading(false);
       navigation.navigate(Routes.SETTINGS.SECURITY_SETTINGS);
-      InteractionManager.runAfterInteractions(() => {
-        NotificationManager.showSimpleNotification({
-          status: 'success',
-          duration: 5000,
-          title: strings('reset_password.password_updated'),
-          description: strings('reset_password.successfully_changed'),
-        });
+      NotificationManager.showSimpleNotification({
+        status: 'success',
+        duration: 5000,
+        title: strings('reset_password.password_updated'),
+        description: strings('reset_password.successfully_changed'),
       });
     } catch (err) {
       const castError = err as Error;
@@ -431,7 +449,9 @@ const ResetPassword = ({ navigation, route }: ResetPasswordProps) => {
     if (!pwd) {
       return;
     }
-    reauthenticate(pwd);
+    reauthenticate(pwd).catch((error) => {
+      Logger.error(error as Error);
+    });
   }, [reauthenticate]);
 
   const isError = useCallback(
@@ -808,7 +828,9 @@ const ResetPassword = ({ navigation, route }: ResetPasswordProps) => {
                       if (isSeedlessOnboardingLoginFlow) {
                         handleConfirmAction();
                       } else {
-                        onPressCreate();
+                        onPressCreate().catch((error) => {
+                          Logger.error(error as Error);
+                        });
                       }
                     }}
                     testID={ChoosePasswordSelectorsIDs.SUBMIT_BUTTON_ID}
@@ -850,7 +872,11 @@ const ResetPassword = ({ navigation, route }: ResetPasswordProps) => {
         isFloating={false}
         testID="header"
         title={strings('password_reset.change_password')}
-        onBack={() => navigation.goBack()}
+        onBack={() => {
+          if (!loading) {
+            navigation.goBack();
+          }
+        }}
         backButtonProps={{ isDisabled: loading }}
         includesTopInset
       />
