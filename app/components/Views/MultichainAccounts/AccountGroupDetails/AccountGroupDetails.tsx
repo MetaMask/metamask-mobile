@@ -1,6 +1,9 @@
 import React, { useCallback, useEffect, useMemo } from 'react';
 import { BackHandler, ScrollView, TouchableOpacity } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import {
+  useSafeAreaInsets,
+  SafeAreaView,
+} from 'react-native-safe-area-context';
 import { strings } from '../../../../../locales/i18n';
 import styleSheet from './AccountGroupDetails.styles';
 import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
@@ -70,6 +73,7 @@ interface AccountGroupDetailsRouteParams {
 const HEADER_BASE_TITLE_TEST_ID = 'header-title';
 
 export const AccountGroupDetails = () => {
+  const { bottom: bottomInset } = useSafeAreaInsets();
   const route =
     useRoute<RouteProp<{ params: AccountGroupDetailsRouteParams }, 'params'>>();
   const navigation = useNavigation<AppNavigationProp>();
@@ -188,7 +192,7 @@ export const AccountGroupDetails = () => {
   }, [navigation]);
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={['left', 'right', 'bottom']}>
+    <SafeAreaView style={styles.safeArea} edges={['left', 'right']}>
       <HeaderBaseGlass
         isGlass={isGlassHeader}
         isFloating={false}
@@ -212,6 +216,7 @@ export const AccountGroupDetails = () => {
         </Text>
       </HeaderBaseGlass>
       <ScrollView
+        contentContainerStyle={{ paddingBottom: bottomInset }}
         style={styles.container}
         testID={AccountDetailsIds.ACCOUNT_DETAILS_CONTAINER}
       >

@@ -1,6 +1,9 @@
 import React, { useCallback } from 'react';
 import { ScrollView, TouchableOpacity } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import {
+  useSafeAreaInsets,
+  SafeAreaView,
+} from 'react-native-safe-area-context';
 import { InternalAccount } from '@metamask/keyring-internal-api';
 import {
   AvatarAccount,
@@ -65,6 +68,7 @@ export const BaseAccountDetails = ({
   account,
   children,
 }: BaseAccountDetailsProps) => {
+  const { bottom: bottomInset } = useSafeAreaInsets();
   const navigation = useNavigation<AppNavigationProp>();
   const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const { styles } = useStyles(styleSheet, {});
@@ -105,7 +109,7 @@ export const BaseAccountDetails = ({
   }, [navigation, wallet]);
 
   return (
-    <SafeAreaView style={styles.safeArea}>
+    <SafeAreaView edges={['top', 'left', 'right']} style={styles.safeArea}>
       <HeaderBaseGlass
         isGlass={isGlassHeader}
         isFloating={false}
@@ -120,6 +124,7 @@ export const BaseAccountDetails = ({
         {account.metadata.name}
       </HeaderBaseGlass>
       <ScrollView
+        contentContainerStyle={{ paddingBottom: bottomInset }}
         style={styles.container}
         testID={AccountDetailsIds.ACCOUNT_DETAILS_CONTAINER}
       >
