@@ -25,9 +25,10 @@ const GAMES_ROW_LIMIT = 6;
 const DEFAULT_PREVIEW_LIMIT = 2;
 /**
  * How many more Events a preview reads than it shows, so that it still fills
- * when sections above it show some of its Events: as many as the Trending
- * carousel shows, on any device, since Live now Games are often among the
- * Events a Trending Feed ranks first.
+ * when sections above it show some of its Events: the most cards a Trending
+ * carousel shows, since Live now Games are often among the Events a Trending
+ * Feed ranks first. It is the same on every device, so a constrained device,
+ * whose carousel reads fewer Games per source, reads a few more than it needs.
  */
 const PREVIEW_READ_MARGIN = TRENDING_LIMIT;
 
@@ -238,9 +239,12 @@ const sectionKey = (section: PredictHomeSection): string =>
  * games section above them, so a row never paints Games a row above it is
  * about to take; until then they show skeletons and claim no Events. A
  * preview waits for its own read only, so a slow games read never holds it.
- * The trade-off: a preview below a games row whose Feed overlaps the row's
- * (a broad sports Feed under `nfl-games`) can paint Games the row takes once
- * it loads, and then reflows. Kalshi's layout has no such overlap.
+ * The trade-off: a preview below a games section whose Feed overlaps its own
+ * can paint Games that section takes once it loads, and then reflows. Kalshi's
+ * V1 layout has this overlap: when the Trending Feed answers before
+ * `live-games`, the Trending preview shows the live Games until Live now
+ * takes them, then fills from the rest of its read. It happens on a first
+ * load only, and settles once both reads land.
  */
 export const selectHomeSections = <TRead extends HomeFeedReadEvents>(
   sections: readonly PredictHomeSection[],
