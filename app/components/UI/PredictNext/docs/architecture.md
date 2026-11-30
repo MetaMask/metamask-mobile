@@ -234,10 +234,11 @@ Credentials, bearer tokens, OTPs, raw Venue sessions, PII/KYC values, and transf
 Each vertical slice leaves the smallest meaningful coverage at its deep interfaces:
 
 - runtime parser tests against synthetic canonical values,
-- adapter transformation tests against sanitized Venue payloads,
+- adapter transformation and transport tests against sanitized Venue payloads, verifying one uncached, non-retried network attempt per call,
 - service tests for retry, state transitions, and reconciliation,
 - component-view tests for user-visible behavior,
-- explicit authorization, redaction, duplicate, lost-response, and restart tests for sensitive/write flows.
+- cross-user authorization, secret/PII redaction, duplicate-request, lost-response, and restart tests for account and write flows,
+- failure isolation tests proving a Kalshi outage or kill switch does not affect Polymarket.
 
 Follow the repository's canonical unit, component-view, and E2E testing guides. Add Predict-specific test documentation only when a repeated local convention emerges.
 
