@@ -253,7 +253,7 @@ export const mergeIndicatorDefinitions = (
   overrides?: IndicatorDefinitions,
 ): IndicatorDefinitions => ({
   ...buildIndicatorDefinitions(themeAppearance),
-  ...(overrides ?? {}),
+  ...overrides,
 });
 
 // ----- Derived helpers -------------------------------------------------------

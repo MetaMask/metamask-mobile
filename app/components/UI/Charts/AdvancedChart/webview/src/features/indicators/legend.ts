@@ -262,52 +262,79 @@ function wrapPill(innerHtml: string, color?: string): string {
   return `<span class="legend-pill"${style}>${innerHtml}</span>`;
 }
 
-function buildHTML(entries: StudyDataEntry[]): string {
-  const altColor = getLegendAltColor();
-  const successColor = getTheme()?.successColor ?? 'rgb(38,166,154)';
-  const pills: string[] = [];
+interface PillColors {
+  altColor: string;
+  successColor: string;
+}
 
-  for (const entry of entries) {
-    const cfg = getLegendCfg(entry.name);
-    if (!cfg || cfg.plots.length === 0) continue;
+/** Moving averages: one compact pill in the plot color, e.g. "MA(20) 1.23". */
+function buildMAPills(
+  entry: StudyDataEntry,
+  cfg: IndicatorLegendCfg,
+): string[] {
+  const ma = cfg.plots[0];
+  const val = plotValue(entry, cfg, ma);
+  if (isEmptyValue(val)) return [];
+  return [wrapPill(`${ma.label} ${val}`, ma.color ?? undefined)];
+}
 
-    // Moving averages render as one compact pill in the plot color:
-    // "MA(20) 1.23".
-    if (getDefinition(entry.name)?.group === MA_GROUP) {
-      const ma = cfg.plots[0];
-      const val = plotValue(entry, cfg, ma);
-      if (isEmptyValue(val)) continue;
-      pills.push(wrapPill(`${ma.label} ${val}`, ma.color ?? undefined));
-      continue;
-    }
-
-    if (cfg.title) {
-      const labelColor = cfg.plots[0].color ?? successColor;
-      let inner = `<span style="color:${labelColor}">${cfg.title}</span>`;
-      let hasValues = false;
-      for (const plot of cfg.plots) {
-        const v = plotValue(entry, cfg, plot);
-        if (isEmptyValue(v)) continue;
-        hasValues = true;
-        inner +=
-          `<span style="color:${labelColor}">&nbsp;${plot.label}</span>` +
-          `<span style="color:${altColor}">&nbsp;${v}</span>`;
-      }
-      if (hasValues) pills.push(wrapPill(inner));
-      continue;
-    }
-
-    for (const plot of cfg.plots) {
-      const v = plotValue(entry, cfg, plot);
-      if (isEmptyValue(v)) continue;
-      const color = plotColor(entry, cfg, plot, successColor);
-      const inner =
-        `<span style="color:${color}">${plot.label}</span>` +
-        `<span style="color:${altColor}">&nbsp;${v}</span>`;
-      pills.push(wrapPill(inner));
-    }
+/** Titled indicators (e.g. BB): all plots combined into a single pill. */
+function buildCombinedPill(
+  entry: StudyDataEntry,
+  cfg: IndicatorLegendCfg,
+  { altColor, successColor }: PillColors,
+): string[] {
+  const labelColor = cfg.plots[0].color ?? successColor;
+  let inner = `<span style="color:${labelColor}">${cfg.title}</span>`;
+  let hasValues = false;
+  for (const plot of cfg.plots) {
+    const v = plotValue(entry, cfg, plot);
+    if (isEmptyValue(v)) continue;
+    hasValues = true;
+    inner +=
+      `<span style="color:${labelColor}">&nbsp;${plot.label}</span>` +
+      `<span style="color:${altColor}">&nbsp;${v}</span>`;
   }
-  return pills.join('');
+  return hasValues ? [wrapPill(inner)] : [];
+}
+
+/** Default: one pill per plot (e.g. MACD, RSI, Volume). */
+function buildPlotPills(
+  entry: StudyDataEntry,
+  cfg: IndicatorLegendCfg,
+  { altColor, successColor }: PillColors,
+): string[] {
+  const pills: string[] = [];
+  for (const plot of cfg.plots) {
+    const v = plotValue(entry, cfg, plot);
+    if (isEmptyValue(v)) continue;
+    const color = plotColor(entry, cfg, plot, successColor);
+    pills.push(
+      wrapPill(
+        `<span style="color:${color}">${plot.label}</span>` +
+          `<span style="color:${altColor}">&nbsp;${v}</span>`,
+      ),
+    );
+  }
+  return pills;
+}
+
+function buildEntryPills(entry: StudyDataEntry, colors: PillColors): string[] {
+  const cfg = getLegendCfg(entry.name);
+  if (!cfg || cfg.plots.length === 0) return [];
+  if (getDefinition(entry.name)?.group === MA_GROUP) {
+    return buildMAPills(entry, cfg);
+  }
+  if (cfg.title) return buildCombinedPill(entry, cfg, colors);
+  return buildPlotPills(entry, cfg, colors);
+}
+
+function buildHTML(entries: StudyDataEntry[]): string {
+  const colors: PillColors = {
+    altColor: getLegendAltColor(),
+    successColor: getTheme()?.successColor ?? 'rgb(38,166,154)',
+  };
+  return entries.flatMap((entry) => buildEntryPills(entry, colors)).join('');
 }
 
 // ----- Study id bookkeeping ------------------------------------------------
