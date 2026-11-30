@@ -24,7 +24,7 @@ Feature: Notification consent during onboarding
 
   Scenario Outline: Accept native permission
     Given I onboard using <method> with undecided OS notification permission
-    When I tap "Enable notifications" and allow the native prompt
+    When I tap "Turn on notifications" and allow the native prompt
     Then MetaMask notifications and marketing consent are enabled once
     And I advance to the questionnaire or wallet home
     And home does not present a second notification prompt
@@ -37,7 +37,7 @@ Feature: Notification consent during onboarding
 
   Scenario: Deny the native prompt
     Given OS notification permission is undecided
-    When I tap "Enable notifications" and deny the native prompt
+    When I tap "Turn on notifications" and deny the native prompt
     Then existing notification and marketing settings remain unchanged
     And social-login marketing consent is not sent to the auth server
     And I advance to the questionnaire or wallet home
@@ -55,7 +55,7 @@ Feature: Notification consent during onboarding
     Given OS notification permission is granted but MetaMask notifications are off
     When I reach the notification consent screen
     Then MetaMask notifications remain off until I choose Enable
-    When I tap "Enable notifications"
+    When I tap "Turn on notifications"
     Then setup completes without a new OS dialog
     And marketing consent is enabled
 
