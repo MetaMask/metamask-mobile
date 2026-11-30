@@ -1,6 +1,7 @@
 import { createSelector } from 'reselect';
+import type { AccountGroupId } from '@metamask/account-api';
 import {
-  getAccountGroupLoadingStatus,
+  getAccountLoadingStatus,
   getIsAssetsBackgroundLoadingForSelectedAccountGroup,
   getIsAssetsLoadingForSelectedAccountGroup,
   getDefaultAssetsControllerState,
@@ -21,68 +22,116 @@ const defaultState = getDefaultAssetsControllerState();
 const getAssetsController = (state: RootState): AssetsControllerState =>
   state.engine?.backgroundState?.AssetsController ?? defaultState;
 
+const getAssetsLoadingStatus = (
+  state: RootState,
+): AssetsControllerState['assetsLoadingStatus'] =>
+  getAssetsController(state).assetsLoadingStatus;
+
+const getAssetsBackgroundLoadingStatus = (
+  state: RootState,
+): AssetsControllerState['assetsBackgroundLoadingStatus'] =>
+  getAssetsController(state).assetsBackgroundLoadingStatus;
+
+const getSelectedGroupAccountIds = (
+  accountTreeState: ReturnType<typeof selectAccountTreeControllerState>,
+  selectedGroupId: AccountGroupId,
+): string[] => {
+  const wallets = accountTreeState?.accountTree?.wallets ?? {};
+  for (const wallet of Object.values(wallets)) {
+    const group = wallet?.groups?.[selectedGroupId];
+    if (group?.accounts) {
+      return group.accounts;
+    }
+  }
+  return [];
+};
+
 export const selectIsAssetsLoadingForSelectedAccountGroup = createSelector(
   [getAssetsController, selectAccountTreeControllerState],
   getIsAssetsLoadingForSelectedAccountGroup,
 );
 
 /**
- * Whether the selected account group's complete asset load has settled.
+ * Whether the selected account group's initial (fast-lane) asset load has
+ * settled, without waiting for slow background Snap/RPC fetches.
  *
- * An absent initial status means the first load has not started yet — treating
- * that as loaded briefly exposes placeholder zero balances. The account tree
- * and background phase must also settle because SRP import discovers accounts
- * asynchronously and background fetch supplies remaining RPC/Snap assets.
+ * Waits on `isAccountTreeSyncingInProgress` only before the account tree has
+ * completed its first sync (`hasAccountTreeSyncingSyncedAtLeastOnce`), so
+ * returning users are not blocked by routine Backup & Sync on Main mount.
+ * Checks every account in the group explicitly so accounts whose loading status
+ * is still `undefined` (e.g. non-EVM accounts not yet populated) cannot make
+ * the group appear loaded early.
+ *
+ * @param state - Redux root state.
+ * @returns True once the selected group's initial fast-lane load has settled.
+ */
+export const selectInitialAssetsHaveLoadedForSelectedAccountGroup =
+  createSelector(
+    [getAssetsLoadingStatus, selectAccountTreeControllerState],
+    (assetsLoadingStatus, accountTreeState): boolean => {
+      const selectedGroupId = accountTreeState?.selectedAccountGroup;
+      const isInitialAccountTreeSyncInProgress =
+        Boolean(accountTreeState?.isAccountTreeSyncingInProgress) &&
+        !accountTreeState?.hasAccountTreeSyncingSyncedAtLeastOnce;
+
+      if (!selectedGroupId || isInitialAccountTreeSyncInProgress) {
+        return false;
+      }
+
+      const accountIds = getSelectedGroupAccountIds(
+        accountTreeState,
+        selectedGroupId,
+      );
+
+      // `#start()` can return early with no accounts/chains and never write a
+      // status. Treat an empty group as settled so home does not stay on
+      // skeletons for the whole session.
+      if (accountIds.length === 0) {
+        return true;
+      }
+
+      return accountIds.every(
+        (accountId) =>
+          getAccountLoadingStatus({ assetsLoadingStatus }, accountId) ===
+          'loaded',
+      );
+    },
+  );
+
+/**
+ * Whether the selected account group's complete asset load (initial fast lane
+ * plus slow background Snap/RPC lane) has settled.
  *
  * @param state - Redux root state.
  * @returns True once initial and background loads have settled.
  */
 export const selectAssetsHaveLoadedForSelectedAccountGroup = createSelector(
-  [getAssetsController, selectAccountTreeControllerState],
-  (assetsController, accountTreeState): boolean => {
-    const selectedGroupId = accountTreeState?.selectedAccountGroup;
-    if (!selectedGroupId || accountTreeState.isAccountTreeSyncingInProgress) {
+  [
+    selectInitialAssetsHaveLoadedForSelectedAccountGroup,
+    getAssetsBackgroundLoadingStatus,
+    selectAccountTreeControllerState,
+  ],
+  (
+    initialLoadHasSettled,
+    assetsBackgroundLoadingStatus,
+    accountTreeState,
+  ): boolean => {
+    if (!initialLoadHasSettled) {
       return false;
     }
 
-    const statuses = Object.values(
-      getAccountGroupLoadingStatus(
-        {
-          assetsLoadingStatus: assetsController.assetsLoadingStatus,
-        },
-        accountTreeState,
-        selectedGroupId,
-      ),
-    );
-
-    // `#start()` can return early with no accounts/chains and never write a
-    // status. Treat an empty group as settled so home does not stay on
-    // skeletons for the whole session.
-    if (statuses.length === 0) {
-      const wallets = accountTreeState.accountTree?.wallets ?? {};
-      const groupHasAccounts = Object.values(wallets).some((wallet) => {
-        const group = wallet?.groups?.[selectedGroupId];
-        return Boolean(group?.accounts?.length);
-      });
-      return !groupHasAccounts;
-    }
-
-    const initialLoadHasSettled = statuses.every(
-      (status) => status === 'loaded',
-    );
     const backgroundLoadIsRunning =
       getIsAssetsBackgroundLoadingForSelectedAccountGroup(
         {
-          assetsBackgroundLoadingStatus:
-            assetsController.assetsBackgroundLoadingStatus,
+          assetsBackgroundLoadingStatus,
         },
         accountTreeState,
       );
 
     // Soft-gating in Tokens / balance UI shows real rows during background
-    // work; the selector still waits on background so empty/placeholder
-    // wallets do not flash zero-value funding prompts too early.
-    return initialLoadHasSettled && !backgroundLoadIsRunning;
+    // work; this selector still waits on background so full-load callers do
+    // not treat Snap/RPC-only wallets as empty too early.
+    return !backgroundLoadIsRunning;
   },
 );
 

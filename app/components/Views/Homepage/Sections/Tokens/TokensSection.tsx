@@ -51,7 +51,10 @@ import { WalletViewSelectorsIDs } from '../../../Wallet/WalletView.testIds';
 import { selectMoneyHubEnabledFlag } from '../../../../UI/Money/selectors/featureFlags';
 import { useMoneyTokenListCta } from '../../../../UI/Money/hooks/useMoneyTokenListCta';
 import { SCREEN_NAMES } from '../../../../UI/Money/constants/moneyEvents';
-import { useAssetsHaveLoaded } from '../../../../UI/Assets/hooks/useAssetsHaveLoaded';
+import {
+  ASSETS_LOADING_TIMEOUT_MS,
+  useAssetsHaveLoaded,
+} from '../../../../UI/Assets/hooks/useAssetsHaveLoaded';
 import { shouldShowAssetsLoadingSkeleton } from '../../../../UI/Assets/utils/shouldShowAssetsLoadingSkeleton';
 
 interface TokensSectionProps {
@@ -98,7 +101,13 @@ const TokensSection = forwardRef<SectionRefreshHandle, TokensSectionProps>(
   ) => {
     const sectionViewRef = useRef<View>(null);
     const navigation = useNavigation<AppNavigationProp>();
-    const assetsHaveLoaded = useAssetsHaveLoaded();
+    // Don't block the initial homepage skeleton on slow background Snap/RPC
+    // fetches, and cap unsettled loads so hung fetches cannot pin empty wallets
+    // on TokenListSkeleton or stall Homepage Ready.
+    const assetsHaveLoaded = useAssetsHaveLoaded({
+      waitForBackground: false,
+      timeoutMs: ASSETS_LOADING_TIMEOUT_MS,
+    });
     const hasZeroBalance = useIsZeroBalanceAccount();
     const isZeroBalanceAccount = assetsHaveLoaded && hasZeroBalance;
     const { popularNetworks } = useNetworkEnablement();

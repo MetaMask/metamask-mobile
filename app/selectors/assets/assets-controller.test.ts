@@ -6,6 +6,7 @@ import {
   getAssetsBalance,
   getAssetsInfo,
   selectAssetsHaveLoadedForSelectedAccountGroup,
+  selectInitialAssetsHaveLoadedForSelectedAccountGroup,
   selectErc20MetadataLookup,
   selectEvmAssetIdEncoder,
 } from './assets-controller';
@@ -193,18 +194,23 @@ describe('selectErc20MetadataLookup', () => {
 
 describe('selectAssetsHaveLoadedForSelectedAccountGroup', () => {
   const accountId = 'account-1';
+  const nonEvmAccountId = 'account-2';
   const groupId = 'keyring:wallet-1/group-1';
 
   const buildRootState = ({
     assetsLoadingStatus,
     assetsBackgroundLoadingStatus,
     isAccountTreeSyncingInProgress = false,
+    hasAccountTreeSyncingSyncedAtLeastOnce = false,
     selectedAccountGroup = groupId,
+    accounts = [accountId],
   }: {
     assetsLoadingStatus?: Record<string, 'loading' | 'loaded'>;
     assetsBackgroundLoadingStatus?: Record<string, 'loading' | 'loaded'>;
     isAccountTreeSyncingInProgress?: boolean;
+    hasAccountTreeSyncingSyncedAtLeastOnce?: boolean;
     selectedAccountGroup?: string | null;
+    accounts?: string[];
   }): RootState =>
     ({
       engine: {
@@ -217,6 +223,7 @@ describe('selectAssetsHaveLoadedForSelectedAccountGroup', () => {
           AccountTreeController: {
             selectedAccountGroup,
             isAccountTreeSyncingInProgress,
+            hasAccountTreeSyncingSyncedAtLeastOnce,
             accountTree: {
               wallets: {
                 'keyring:wallet-1': {
@@ -224,7 +231,7 @@ describe('selectAssetsHaveLoadedForSelectedAccountGroup', () => {
                   groups: {
                     [groupId]: {
                       id: groupId,
-                      accounts: [accountId],
+                      accounts,
                     },
                   },
                 },
@@ -242,27 +249,43 @@ describe('selectAssetsHaveLoadedForSelectedAccountGroup', () => {
   });
 
   it('returns true when the selected group has no accounts and no status was written', () => {
-    const state = buildRootState({});
-    (
-      state.engine.backgroundState.AccountTreeController as {
-        accountTree: {
-          wallets: Record<
-            string,
-            { groups: Record<string, { accounts: string[] }> }
-          >;
-        };
-      }
-    ).accountTree.wallets['keyring:wallet-1'].groups[groupId].accounts = [];
-
-    expect(selectAssetsHaveLoadedForSelectedAccountGroup(state)).toBe(true);
+    expect(
+      selectAssetsHaveLoadedForSelectedAccountGroup(
+        buildRootState({ accounts: [] }),
+      ),
+    ).toBe(true);
   });
 
-  it('returns false while the account tree is still syncing', () => {
+  it('returns false while the account tree is syncing for the first time', () => {
     expect(
       selectAssetsHaveLoadedForSelectedAccountGroup(
         buildRootState({
           assetsLoadingStatus: { [accountId]: 'loaded' },
           isAccountTreeSyncingInProgress: true,
+          hasAccountTreeSyncingSyncedAtLeastOnce: false,
+        }),
+      ),
+    ).toBe(false);
+  });
+
+  it('returns true during routine account tree sync once the tree has synced at least once', () => {
+    expect(
+      selectAssetsHaveLoadedForSelectedAccountGroup(
+        buildRootState({
+          assetsLoadingStatus: { [accountId]: 'loaded' },
+          isAccountTreeSyncingInProgress: true,
+          hasAccountTreeSyncingSyncedAtLeastOnce: true,
+        }),
+      ),
+    ).toBe(true);
+  });
+
+  it('returns false when another account in the group still has undefined loading status', () => {
+    expect(
+      selectAssetsHaveLoadedForSelectedAccountGroup(
+        buildRootState({
+          accounts: [accountId, nonEvmAccountId],
+          assetsLoadingStatus: { [accountId]: 'loaded' },
         }),
       ),
     ).toBe(false);
@@ -298,6 +321,91 @@ describe('selectAssetsHaveLoadedForSelectedAccountGroup', () => {
         }),
       ),
     ).toBe(true);
+  });
+
+  describe('selectInitialAssetsHaveLoadedForSelectedAccountGroup', () => {
+    it('returns true once all accounts in the group finish initial load even while background loading is running', () => {
+      expect(
+        selectInitialAssetsHaveLoadedForSelectedAccountGroup(
+          buildRootState({
+            accounts: [accountId, nonEvmAccountId],
+            assetsLoadingStatus: {
+              [accountId]: 'loaded',
+              [nonEvmAccountId]: 'loaded',
+            },
+            assetsBackgroundLoadingStatus: {
+              [nonEvmAccountId]: 'loading',
+            },
+          }),
+        ),
+      ).toBe(true);
+    });
+
+    it('returns false when a non-EVM account in the group has undefined initial loading status', () => {
+      expect(
+        selectInitialAssetsHaveLoadedForSelectedAccountGroup(
+          buildRootState({
+            accounts: [accountId, nonEvmAccountId],
+            assetsLoadingStatus: { [accountId]: 'loaded' },
+          }),
+        ),
+      ).toBe(false);
+    });
+
+    it('returns false when any account in the group is still loading initially', () => {
+      expect(
+        selectInitialAssetsHaveLoadedForSelectedAccountGroup(
+          buildRootState({
+            accounts: [accountId, nonEvmAccountId],
+            assetsLoadingStatus: {
+              [accountId]: 'loaded',
+              [nonEvmAccountId]: 'loading',
+            },
+          }),
+        ),
+      ).toBe(false);
+    });
+
+    it('waits on account tree sync only when the tree has never synced', () => {
+      expect(
+        selectInitialAssetsHaveLoadedForSelectedAccountGroup(
+          buildRootState({
+            assetsLoadingStatus: { [accountId]: 'loaded' },
+            isAccountTreeSyncingInProgress: true,
+            hasAccountTreeSyncingSyncedAtLeastOnce: false,
+          }),
+        ),
+      ).toBe(false);
+
+      expect(
+        selectInitialAssetsHaveLoadedForSelectedAccountGroup(
+          buildRootState({
+            assetsLoadingStatus: { [accountId]: 'loaded' },
+            isAccountTreeSyncingInProgress: true,
+            hasAccountTreeSyncingSyncedAtLeastOnce: true,
+          }),
+        ),
+      ).toBe(true);
+    });
+
+    it('returns false when no account group is selected', () => {
+      expect(
+        selectInitialAssetsHaveLoadedForSelectedAccountGroup(
+          buildRootState({
+            selectedAccountGroup: null,
+            assetsLoadingStatus: { [accountId]: 'loaded' },
+          }),
+        ),
+      ).toBe(false);
+    });
+
+    it('returns true when the selected group has no accounts', () => {
+      expect(
+        selectInitialAssetsHaveLoadedForSelectedAccountGroup(
+          buildRootState({ accounts: [] }),
+        ),
+      ).toBe(true);
+    });
   });
 });
 
