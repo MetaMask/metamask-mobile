@@ -826,6 +826,31 @@ describe('PredictFeedScreen', () => {
     ).toEqual({ selected: true });
   });
 
+  it('opens the Event of a card on the tab switched to', async () => {
+    configureFeeds({
+      [NFL_GAMES_FEED_ID]: [gameEvent],
+      [NFL_WIN_TOTALS_FEED_ID]: [propsEvent],
+    });
+    const view = renderPredictFeedScreen({
+      venueId: KALSHI_VENUE_ID,
+      feedScreenId: NFL_FEED_SCREEN_ID,
+    });
+    await view.findByTestId(
+      PredictHomeTestIds.event(KALSHI_VENUE_ID, gameEvent.id),
+    );
+
+    fireEvent.press(view.getByTestId(PredictFeedScreenTestIds.tab('props')));
+    fireEvent.press(
+      await view.findByTestId(
+        PredictHomeTestIds.event(KALSHI_VENUE_ID, propsEvent.id),
+      ),
+    );
+
+    expect(
+      await view.findByTestId(PredictEventScreenTestIds.VIEW),
+    ).toBeOnTheScreen();
+  });
+
   it('keeps the loaded Feed when the selected tab is pressed again', async () => {
     configureFeeds({ [NFL_GAMES_FEED_ID]: [gameEvent] });
     const view = renderPredictFeedScreen({
