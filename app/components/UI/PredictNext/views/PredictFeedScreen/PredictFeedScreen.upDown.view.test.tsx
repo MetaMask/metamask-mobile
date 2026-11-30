@@ -4,6 +4,7 @@ import {
   answerPredictNextCatalog,
   configurePredictNextCatalog,
   publishPredictNextIndexSnapshot,
+  publishPredictNextQuoteUpdate,
   resetPredictNextCatalog,
 } from '../../../../../../tests/component-view/fixtures/predictNext';
 import Engine from '../../../../../core/Engine';
@@ -18,6 +19,7 @@ import {
 import { parsePredictFeed } from '../../contracts/v1/marketData';
 import { KALSHI_VENUE_ID } from '../../adapters/remote/KalshiRemoteAdapter';
 import type {
+  PredictDecimal,
   PredictEntityId,
   PredictEvent,
   PredictFeedId,
@@ -228,6 +230,45 @@ describe('Crypto Feed Screen Up/Down cards', () => {
     expect(view.queryByTestId(CardIds.delta('KXBTC15M-live'))).toBeNull();
   });
 
+  it('keeps the live card mounted when its quotes update', async () => {
+    const btc = makeWindowEvent('BTC');
+    configureFeeds({ [LIVE_FEED_ID]: [btc] });
+    const view = renderCrypto();
+    const card = await view.findByTestId(
+      CardIds.root(KALSHI_VENUE_ID, 'KXBTC15M-live'),
+    );
+    const [market] = btc.markets;
+
+    // A live quote gives the screen a new list of live windows.
+    await act(async () => {
+      publishPredictNextQuoteUpdate({
+        venueId: KALSHI_VENUE_ID,
+        marketId: market.id,
+        outcomes: [
+          {
+            id: market.outcomes[0].id,
+            side: market.outcomes[0].side,
+            askPrice: '0.61' as PredictDecimal,
+          },
+          {
+            id: market.outcomes[1].id,
+            side: market.outcomes[1].side,
+            askPrice: '0.41' as PredictDecimal,
+          },
+        ],
+        updatedAt: iso(Date.now()),
+      });
+    });
+
+    expect(view.getByTestId(CardIds.up('KXBTC15M-live'))).toHaveTextContent(
+      /61/,
+    );
+    // The same host element: the card was not unmounted and mounted again.
+    expect(
+      view.getByTestId(CardIds.root(KALSHI_VENUE_ID, 'KXBTC15M-live')),
+    ).toBe(card);
+  });
+
   it('shows the timer, with no CLOSING word, in the last seconds', async () => {
     configureFeeds({
       [LIVE_FEED_ID]: [makeWindowEvent('BTC', WINDOW_MS - 20_000)],
@@ -280,7 +321,7 @@ describe('Crypto Feed Screen Up/Down cards', () => {
 
     expect(
       await view.findByTestId(CardIds.countdown('KXBTC15M-live')),
-    ).toHaveTextContent('00:00');
+    ).toHaveTextContent('Round ended');
     expect(view.getByTestId(CardIds.up('KXBTC15M-live'))).toBeDisabled();
     expect(
       await view.findByTestId(

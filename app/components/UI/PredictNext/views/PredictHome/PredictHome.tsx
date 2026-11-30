@@ -26,6 +26,8 @@ import {
   useVenueCapabilities,
   type PredictVenueCapabilities,
 } from '../../capabilities';
+import { useLiveWindowAllowed } from '../../events/window/useLiveWindowAllowed';
+import { isUpDownCardEvent } from '../../events/window/useLiveWindowEvents';
 import { useUpDownEnabled } from '../../events/window/useUpDownEnabled';
 import { useNextVenueId } from '../../implementation';
 import { getHomeSectionFeedKeys } from '../../contracts/v1/venueCatalog';
@@ -145,14 +147,21 @@ const PredictHomeView = ({
   );
   // Section-level visibility: every Event of a section that overlaps the
   // viewport is watched; a section scrolled fully out releases its Events.
+  // Up/Down cards take live odds only where the device allows their index
+  // watch too (`useLiveWindowAllowed`).
+  const isLiveWindowAllowed = useLiveWindowAllowed();
   const visibleEventIds = useMemo(
     () =>
       home.sections.flatMap((section) =>
         'events' in section && visibleKeys.includes(section.key)
-          ? section.events.map((event) => event.id)
+          ? section.events
+              .filter(
+                (event) => isLiveWindowAllowed || !isUpDownCardEvent(event),
+              )
+              .map((event) => event.id)
           : [],
       ),
-    [visibleKeys, home],
+    [visibleKeys, home, isLiveWindowAllowed],
   );
   const liveEvents = useEventsWithLiveData(venueId, shownEvents, {
     visibleEventIds,

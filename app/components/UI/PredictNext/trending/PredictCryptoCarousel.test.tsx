@@ -15,6 +15,10 @@ import type { PredictEntityId, PredictEvent } from '../types';
 // Only the data layers are mocked: the real live-window hook, the real
 // companion rule and the real Venue check run, so a flag that is off or a key
 // the Venue lacks is tested end to end.
+jest.mock('@react-navigation/native', () => ({
+  ...jest.requireActual('@react-navigation/native'),
+  useIsFocused: () => true,
+}));
 jest.mock('@tanstack/react-query', () => ({
   useQueryClient: () => ({ invalidateQueries: jest.fn() }),
 }));

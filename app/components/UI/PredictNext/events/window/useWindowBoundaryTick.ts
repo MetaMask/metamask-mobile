@@ -38,7 +38,8 @@ export const getWindowCloseTime = (event: PredictEvent): number | undefined => {
  * to `dropSupersededWindows` (with `Date.now()`, whichever is later) so the
  * list changes when a window opens or a closed window's grace ends, even when
  * the Feed read returns the same data. One timer, capped at one minute and
- * set again when it fires; there is no per-second work.
+ * set again when it fires; the value changes only once a boundary passes, and
+ * there is no per-second work.
  */
 export const useWindowBoundaryTick = (
   events: readonly PredictEvent[],
@@ -61,11 +62,24 @@ export const useWindowBoundaryTick = (
     if (next.length === 0) {
       return undefined;
     }
-    const delayMs = Math.min(Math.min(...next) - now, MAX_TIMER_MS);
-    const timer = setTimeout(
-      () => setTickMs(Date.now()),
-      delayMs + BOUNDARY_SLACK_MS,
-    );
+    const boundaryMs = Math.min(...next);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    // A capped timer that fires before the boundary arms again with no state
+    // change, so the surface does not re-select its lists every minute.
+    const arm = (): void => {
+      const delayMs = Math.min(boundaryMs - Date.now(), MAX_TIMER_MS);
+      timer = setTimeout(
+        (): void => {
+          if (Date.now() < boundaryMs) {
+            arm();
+            return;
+          }
+          setTickMs(Date.now());
+        },
+        Math.max(delayMs, 0) + BOUNDARY_SLACK_MS,
+      );
+    };
+    arm();
     return () => clearTimeout(timer);
   }, [events, tickMs]);
 

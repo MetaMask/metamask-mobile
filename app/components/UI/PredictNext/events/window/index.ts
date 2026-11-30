@@ -16,12 +16,21 @@ export {
 export { getWindowTimeRemainingMs, type WindowClockInput } from './windowClock';
 export { useSharedNowMs } from './sharedClock';
 export {
+  getLiveWindowRecoveryMs,
   isUpDownCardEvent,
   LIVE_WINDOW_FEED_PARAMS,
+  LIVE_WINDOW_RECOVERY_MS,
+  LIVE_WINDOW_SLOW_RECOVERY_MS,
   useLiveWindowEvents,
+  type UseLiveWindowEventsOptions,
 } from './useLiveWindowEvents';
 export { useWindowBoundaryTick } from './useWindowBoundaryTick';
 export { useLiveWindowAllowed } from './useLiveWindowAllowed';
+export {
+  LiveWindowVisibilityProvider,
+  useAppActive,
+  useLiveWindowVisible,
+} from './liveWindowVisibility';
 export {
   PRICE_TO_BEAT_WAIT_MS,
   usePriceToBeatRefresh,
@@ -31,6 +40,7 @@ export {
   refreshFeedsListingEvent,
   refreshFeedsListingWindow,
   useWindowRollover,
+  type UseWindowRolloverOptions,
   WINDOW_ROLLOVER_MAX_ATTEMPTS,
   WINDOW_ROLLOVER_RETRY_MS,
 } from './useWindowRollover';

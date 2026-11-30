@@ -1,9 +1,11 @@
 import React, { useCallback, useMemo } from 'react';
+import { useIsFocused } from '@react-navigation/native';
 import { useQueryClient } from '@tanstack/react-query';
 import { SectionDivider } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../locales/i18n';
 import type { RefreshConfig } from '../../../Views/TrendingView/hooks/useExploreRefresh';
 import { useFeedRefresh } from '../../../Views/TrendingView/hooks/useFeedRefresh';
+import { useExploreActiveTab } from '../../../Views/TrendingView/ExploreActiveTabContext';
 import {
   PREDICT_SURFACE_FEED_KEYS,
   getVenueLiveCompanionFeedId,
@@ -44,10 +46,15 @@ const usePredictCryptoLiveFeed = (
           capabilities,
           PREDICT_SURFACE_FEED_KEYS.exploreTabs.crypto,
         );
+  // The recovery read runs only while the Crypto tab shows: Explore keeps
+  // its other tabs mounted.
+  const isFocused = useIsFocused();
+  const isTabActive = useExploreActiveTab() === 'Crypto';
   const { events, isLoading } = useLiveWindowEvents(
     venueId,
     feedId,
     LIVE_WINDOW_FEED_PARAMS,
+    { isVisible: isFocused && isTabActive },
   );
 
   // Invalidates through the data service, so a pull to refresh reads the
