@@ -19583,11 +19583,6 @@
       "count": 1
     }
   },
-  "app/components/Views/confirmations/hooks/ui/useClearConfirmationOnBackSwipe.ts": {
-    "typescript/no-floating-promises": {
-      "count": 1
-    }
-  },
   "app/components/Views/confirmations/hooks/ui/useNavbar.ts": {
     "typescript/no-misused-promises": {
       "count": 1
@@ -25006,7 +25001,7 @@
   },
   "tests/component-view/renderers/moneySplash.tsx": {
     "typescript/no-unnecessary-type-assertion": {
-      "count": 2
+      "count": 1
     },
     "typescript/unbound-method": {
       "count": 1
