@@ -367,7 +367,7 @@
     "continue_with_google": "Continue with Google",
     "continue_with_apple": "Continue with Apple",
     "or": "or",
-    "import_existing_wallet": "Import existing wallet",
+    "import_existing_wallet": "Use Secret Recovery Phrase",
     "bottom_sheet_title": "Choose an option to continue",
     "continue_with_srp": "Use Secret Recovery Phrase",
     "import_srp": "Import using Secret Recovery Phrase",
@@ -377,13 +377,16 @@
     "sign_in_with_telegram": "Sign in with Telegram",
     "your_wallet": "You successfully reset your wallet.",
     "delete_current": "Reset current wallet",
-    "have_existing_wallet": "I have an existing wallet",
+    "have_existing_wallet": "Use an existing wallet",
     "import_using_srp": "Import using Secret Recovery Phrase",
     "import_using_srp_social_login": "I have an existing wallet",
     "by_continuing": "By continuing, you agree to MetaMask's",
     "terms_of_use": "Terms of use",
     "privacy_notice": "Privacy notice",
-    "and": "and"
+    "and": "and",
+    "import_wallet_options_title": "Import wallet",
+    "metamask_extension": "From MetaMask extension",
+    "using_secret_recovery_phrase": "Using Secret Recovery Phrase"
   },
   "onboarding_success": {
     "title": "Keep your Secret Recovery Phrase safe!",
@@ -11219,8 +11222,7 @@
       "try_again": "Try again",
       "today": "Today"
     },
-          "money_name": "MetaMask USD",
-
+    "money_name": "MetaMask USD",
     "limit": {
       "pair": "{{source}} → {{dest}}",
       "expiry": "Expires after: {{timeLeft}}",
@@ -11852,13 +11854,13 @@
       "confirm_button": "Confirm"
     },
     "add_wallet": "Add wallet",
-    "add_wallet_srp_description": "Using a 12, 18 or 24-word seed phrase",
-    "add_wallet_private_key_description": "Via a private key",
+    "add_wallet_srp_description": "Using your Secret Recovery Phrase",
+    "add_wallet_private_key_description": "Via a Private Key",
     "add_wallet_hardware_description": "Using Bluetooth or a QR code",
     "add_hardware_wallet": "Add a hardware wallet",
     "syncing": "Syncing",
     "link_metamask_extension": "Import from MetaMask extension",
-    "link_metamask_extension_description": "Scan a QR code to add your accounts",
+    "link_metamask_extension_description": "Scan the QR code in your extension",
     "account_details": {
       "header_title": "Account details",
       "account_name": "Account name",
@@ -11974,7 +11976,9 @@
       "locked": "Lock",
       "remove": "Remove",
       "remove_wallet": "Remove wallet"
-    }
+    },
+    "create_wallet_description": "Generates a new Secret Recovery Phrase",
+    "import_wallet_description": "From MetaMask extension or Secret Recovery Phrase"
   },
   "deep_link_modal": {
     "private_link": {
