@@ -171,7 +171,7 @@ const PredictOrderFlowContext =
  * Every Yes/No Outcome entry point (Event Screen buttons, Event cards) opens
  * the same flow. The Order workflow service is the Engine-registered
  * PredictOrderService — adapter composition lives at the Engine composition
- * root, never in product modules (see venue-adapters.md).
+ * root, never in product modules (see docs/architecture.md).
  */
 export const PredictOrderFlowProvider = ({
   children,

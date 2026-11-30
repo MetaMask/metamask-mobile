@@ -194,10 +194,11 @@ Credentials, bearer tokens, refresh tokens, OTPs, raw Venue sessions, raw authen
 Each vertical slice leaves focused coverage at its deep interfaces:
 
 - runtime parser tests against synthetic canonical values,
-- adapter transformation tests against sanitized Venue payloads,
+- adapter transformation and transport tests against sanitized Venue payloads, verifying one uncached, non-retried network attempt per call,
 - service tests for retry, state transitions, and reconciliation,
 - component-view tests for user-visible behavior,
-- authorization, redaction, duplicate, lost-response, and restart tests for sensitive and write flows.
+- cross-user authorization, secret/PII redaction, duplicate-request, lost-response, and restart tests for account and write flows,
+- failure isolation tests proving a Kalshi outage or kill switch does not affect Polymarket.
 
 See [`../AGENTS.md`](../AGENTS.md) for PredictNext test renderer, fixture, and integration harness paths.
 
