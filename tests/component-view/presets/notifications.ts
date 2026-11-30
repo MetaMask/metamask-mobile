@@ -162,16 +162,12 @@ export function buildNotificationsState(
   };
 }
 
-export const mockNotifeeAuthorizationStatus = (
+export const mockNotifeeAuthorization = (
   authorizationStatus: AuthorizationStatus,
+  method:
+    | 'getNotificationSettings'
+    | 'requestPermission' = 'getNotificationSettings',
 ) =>
-  jest.mocked(notifee).getNotificationSettings.mockResolvedValue({
+  jest.mocked(notifee)[method].mockResolvedValue({
     authorizationStatus,
   } as Awaited<ReturnType<typeof notifee.getNotificationSettings>>);
-
-export const mockNotifeePermissionRequest = (
-  authorizationStatus: AuthorizationStatus,
-) =>
-  jest.mocked(notifee).requestPermission.mockResolvedValue({
-    authorizationStatus,
-  } as Awaited<ReturnType<typeof notifee.requestPermission>>);

@@ -8,8 +8,7 @@ import storageWrapper from '../../../store/storage-wrapper';
 import { createStateFixture } from '../../../../tests/component-view/stateFixture';
 import {
   buildNotificationsState,
-  mockNotifeeAuthorizationStatus,
-  mockNotifeePermissionRequest,
+  mockNotifeeAuthorization,
 } from '../../../../tests/component-view/presets/notifications';
 import { renderComponentViewScreen } from '../../../../tests/component-view/render';
 import { describeForPlatforms } from '../../../../tests/component-view/platform';
@@ -60,7 +59,7 @@ describeForPlatforms('onboarding notification consent', () => {
       state: { isSignedIn: true },
     });
     Engine.context.NotificationServicesController.state.isUpdatingMetamaskNotifications = false;
-    mockNotifeeAuthorizationStatus(AuthorizationStatus.AUTHORIZED);
+    mockNotifeeAuthorization(AuthorizationStatus.AUTHORIZED);
   });
 
   afterEach(async () => {
@@ -128,8 +127,8 @@ describeForPlatforms('onboarding notification consent', () => {
     );
   });
   it('leaves notifications and marketing unchanged after native denial', async () => {
-    mockNotifeeAuthorizationStatus(AuthorizationStatus.NOT_DETERMINED);
-    mockNotifeePermissionRequest(AuthorizationStatus.DENIED);
+    mockNotifeeAuthorization(AuthorizationStatus.NOT_DETERMINED);
+    mockNotifeeAuthorization(AuthorizationStatus.DENIED, 'requestPermission');
     const view = renderOnboarding();
     const enable = await view.findByTestId(IDs.ENABLE_BUTTON);
 
