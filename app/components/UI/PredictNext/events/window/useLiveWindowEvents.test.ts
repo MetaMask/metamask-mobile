@@ -1,4 +1,7 @@
+import React from 'react';
 import { act, renderHook } from '@testing-library/react-native';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { useNetworkTier } from '../../../../../hooks/useNetworkTier';
 import cryptoUpDownLiveFeed from '../../contracts/v1/fixtures/crypto-up-down-live-feed.json';
 import { parsePredictFeed } from '../../contracts/v1/marketData';
 import { useFeed } from '../../hooks/useFeed';
@@ -12,17 +15,24 @@ import type {
 import {
   CLOSED_WINDOW_GRACE_MS,
   dropSupersededWindows,
+  getLiveWindowRecoveryMs,
+  LIVE_WINDOW_RECOVERY_MS,
+  LIVE_WINDOW_SLOW_RECOVERY_MS,
   useLiveWindowEvents,
 } from './useLiveWindowEvents';
 import { useUpDownEnabled } from './useUpDownEnabled';
 
 jest.mock('../../hooks/useFeed', () => ({ useFeed: jest.fn() }));
 jest.mock('./useUpDownEnabled', () => ({ useUpDownEnabled: jest.fn() }));
+jest.mock('../../../../../hooks/useNetworkTier', () => ({
+  useNetworkTier: jest.fn(),
+}));
 
 const [TEMPLATE] = parsePredictFeed(cryptoUpDownLiveFeed).events;
 const KALSHI = 'kalshi' as PredictVenueId;
 const FEED = 'live-feed' as PredictFeedId;
 const PARAMS = { limit: 4 };
+const SHOWN = { isVisible: true };
 const MINUTE = 60_000;
 const BASE = Date.parse('2026-11-30T12:00:00.000Z');
 const iso = (ms: number) => new Date(ms).toISOString() as PredictTimestamp;
@@ -90,30 +100,78 @@ describe('useLiveWindowEvents', () => {
     jest.useFakeTimers();
     jest.setSystemTime(BASE + 14 * MINUTE);
     jest.mocked(useUpDownEnabled).mockReturnValue(true);
+    jest.mocked(useNetworkTier).mockReturnValue('WIFI');
     givenFeed();
   });
 
   afterEach(() => {
+    jest.clearAllMocks();
     jest.useRealTimers();
   });
 
   it('reads the Feed only when the Venue may show live windows', () => {
     jest.mocked(useUpDownEnabled).mockReturnValue(false);
 
-    renderHook(() => useLiveWindowEvents(KALSHI, FEED, PARAMS));
+    renderHook(() => useLiveWindowEvents(KALSHI, FEED, PARAMS, SHOWN));
 
-    expect(useFeed).toHaveBeenCalledWith(KALSHI, undefined, PARAMS);
+    expect(useFeed).toHaveBeenCalledWith(
+      KALSHI,
+      undefined,
+      PARAMS,
+      expect.anything(),
+    );
   });
 
   it('reads the Feed when it may', () => {
-    renderHook(() => useLiveWindowEvents(KALSHI, FEED, PARAMS));
+    renderHook(() => useLiveWindowEvents(KALSHI, FEED, PARAMS, SHOWN));
 
-    expect(useFeed).toHaveBeenCalledWith(KALSHI, FEED, PARAMS);
+    expect(useFeed).toHaveBeenCalledWith(
+      KALSHI,
+      FEED,
+      PARAMS,
+      expect.anything(),
+    );
+  });
+
+  it.each([
+    ['WIFI', LIVE_WINDOW_RECOVERY_MS],
+    ['FAST_CELLULAR', LIVE_WINDOW_RECOVERY_MS],
+    ['SLOW_CELLULAR', LIVE_WINDOW_SLOW_RECOVERY_MS],
+    [null, LIVE_WINDOW_RECOVERY_MS],
+    ['NONE', false],
+  ] as const)(
+    'reads the shown Feed again on the recovery period of the %s tier',
+    (tier, refetchInterval) => {
+      jest.mocked(useNetworkTier).mockReturnValue(tier);
+
+      renderHook(() => useLiveWindowEvents(KALSHI, FEED, PARAMS, SHOWN));
+
+      expect(useFeed).toHaveBeenLastCalledWith(KALSHI, FEED, PARAMS, {
+        refetchInterval,
+      });
+    },
+  );
+
+  it('sets no recovery read while the surface is hidden', () => {
+    const { rerender } = renderHook(
+      ({ isVisible }) =>
+        useLiveWindowEvents(KALSHI, FEED, PARAMS, { isVisible }),
+      { initialProps: { isVisible: true } },
+    );
+    expect(useFeed).toHaveBeenLastCalledWith(KALSHI, FEED, PARAMS, {
+      refetchInterval: LIVE_WINDOW_RECOVERY_MS,
+    });
+
+    rerender({ isVisible: false });
+
+    expect(useFeed).toHaveBeenLastCalledWith(KALSHI, FEED, PARAMS, {
+      refetchInterval: false,
+    });
   });
 
   it('asks the Venue and the flag together, never the flag alone', () => {
     renderHook(() =>
-      useLiveWindowEvents('polymarket' as PredictVenueId, FEED, PARAMS),
+      useLiveWindowEvents('polymarket' as PredictVenueId, FEED, PARAMS, SHOWN),
     );
 
     expect(useUpDownEnabled).toHaveBeenCalledWith('polymarket');
@@ -123,7 +181,7 @@ describe('useLiveWindowEvents', () => {
     givenFeed({ ...TEMPLATE, window: undefined });
 
     const { result } = renderHook(() =>
-      useLiveWindowEvents(KALSHI, FEED, PARAMS),
+      useLiveWindowEvents(KALSHI, FEED, PARAMS, SHOWN),
     );
 
     expect(result.current.events).toEqual([]);
@@ -136,7 +194,7 @@ describe('useLiveWindowEvents', () => {
     );
 
     const { result } = renderHook(() =>
-      useLiveWindowEvents(KALSHI, FEED, PARAMS),
+      useLiveWindowEvents(KALSHI, FEED, PARAMS, SHOWN),
     );
     expect(result.current.events.map((event) => event.id)).toEqual([
       'btc-1',
@@ -155,7 +213,7 @@ describe('useLiveWindowEvents', () => {
     // both windows: no timer was set for the open time, which is in the past.
     givenFeed(windowEvent('btc-1', 'BTC', BASE));
     const { result, rerender } = renderHook(() =>
-      useLiveWindowEvents(KALSHI, FEED, PARAMS),
+      useLiveWindowEvents(KALSHI, FEED, PARAMS, SHOWN),
     );
 
     jest.setSystemTime(BASE + 15 * MINUTE + 1_000);
@@ -172,7 +230,7 @@ describe('useLiveWindowEvents', () => {
     jest.setSystemTime(BASE + 15 * MINUTE - 1_000);
     givenFeed(windowEvent('btc-1', 'BTC', BASE));
     const { result } = renderHook(() =>
-      useLiveWindowEvents(KALSHI, FEED, PARAMS),
+      useLiveWindowEvents(KALSHI, FEED, PARAMS, SHOWN),
     );
     expect(result.current.events).toHaveLength(1);
 
@@ -181,5 +239,96 @@ describe('useLiveWindowEvents', () => {
     });
 
     expect(result.current.events).toEqual([]);
+  });
+});
+
+describe('getLiveWindowRecoveryMs', () => {
+  it('reads every minute by default and with an unknown tier', () => {
+    expect(getLiveWindowRecoveryMs('WIFI')).toBe(LIVE_WINDOW_RECOVERY_MS);
+    expect(getLiveWindowRecoveryMs(null)).toBe(LIVE_WINDOW_RECOVERY_MS);
+  });
+
+  it('reads every five minutes on a slow cellular link', () => {
+    expect(getLiveWindowRecoveryMs('SLOW_CELLULAR')).toBe(
+      LIVE_WINDOW_SLOW_RECOVERY_MS,
+    );
+  });
+
+  it('never reads offline', () => {
+    expect(getLiveWindowRecoveryMs('NONE')).toBeUndefined();
+  });
+});
+
+describe('useLiveWindowEvents recovery read', () => {
+  // The real Feed hook on a real query client, so the recovery period is
+  // React Query's own interval.
+  let queryClient: QueryClient;
+  let serveFeed: jest.Mock;
+  // React Query hands a read's result to the hook on a zero-delay timer, so
+  // each step runs the clock a little past the read.
+  const SETTLE_MS = 100;
+  const advance = async (ms: number) => {
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(ms + SETTLE_MS);
+    });
+  };
+
+  const wrapper = ({ children }: { children: React.ReactNode }) =>
+    React.createElement(QueryClientProvider, { client: queryClient }, children);
+
+  beforeEach(() => {
+    jest.useFakeTimers();
+    jest.setSystemTime(BASE + 14 * MINUTE);
+    jest.mocked(useUpDownEnabled).mockReturnValue(true);
+    jest.mocked(useNetworkTier).mockReturnValue('WIFI');
+    jest
+      .mocked(useFeed)
+      .mockImplementation(
+        jest.requireActual<typeof import('../../hooks/useFeed')>(
+          '../../hooks/useFeed',
+        ).useFeed,
+      );
+    serveFeed = jest.fn();
+    queryClient = new QueryClient({
+      defaultOptions: { queries: { gcTime: Infinity, queryFn: serveFeed } },
+    });
+  });
+
+  afterEach(() => {
+    queryClient.clear();
+    jest.clearAllMocks();
+    jest.useRealTimers();
+  });
+
+  it('shows a window that a Feed empty at mount lists later, with no remount', async () => {
+    // A venue gap: the first read lists nothing, so no card asks for a read.
+    serveFeed.mockResolvedValueOnce({ events: [] }).mockResolvedValue({
+      events: [windowEvent('btc-1', 'BTC', BASE + 14 * MINUTE)],
+    });
+    const { result } = renderHook(
+      () => useLiveWindowEvents(KALSHI, FEED, PARAMS, SHOWN),
+      { wrapper },
+    );
+    await advance(0);
+    expect(serveFeed).toHaveBeenCalledTimes(1);
+    expect(result.current.events).toEqual([]);
+
+    await advance(LIVE_WINDOW_RECOVERY_MS);
+
+    expect(serveFeed).toHaveBeenCalledTimes(2);
+    expect(result.current.events.map((event) => event.id)).toEqual(['btc-1']);
+  });
+
+  it('reads no recovery while the surface is hidden', async () => {
+    serveFeed.mockResolvedValue({ events: [] });
+    renderHook(
+      () => useLiveWindowEvents(KALSHI, FEED, PARAMS, { isVisible: false }),
+      { wrapper },
+    );
+    await advance(0);
+
+    await advance(LIVE_WINDOW_RECOVERY_MS * 3);
+
+    expect(serveFeed).toHaveBeenCalledTimes(1);
   });
 });

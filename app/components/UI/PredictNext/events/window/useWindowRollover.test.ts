@@ -1,4 +1,5 @@
 import { act, renderHook } from '@testing-library/react-native';
+import { AppState, type AppStateStatus } from 'react-native';
 import { QueryClient } from '@tanstack/react-query';
 import {
   WINDOW_ROLLOVER_MAX_ATTEMPTS,
@@ -26,11 +27,45 @@ const seedFeed = (feedId: string, ...ids: string[]) =>
     pages: [{ events: ids.map((id) => ({ id })) }],
   });
 
+/** Lets each read settle: a read in flight is not repeated. */
+const advance = async (ms: number) => {
+  await act(async () => {
+    await jest.advanceTimersByTimeAsync(ms);
+  });
+};
+
 describe('useWindowRollover', () => {
   let invalidate: jest.SpyInstance;
+  let appState: AppStateStatus;
+  let appStateListeners: ((state: AppStateStatus) => void)[];
+
+  const setAppState = (state: AppStateStatus) =>
+    act(() => {
+      appState = state;
+      appStateListeners.forEach((listener) => listener(state));
+    });
+
+  const renderRollover = (canRead = true) =>
+    renderHook(
+      ({ isReadable }) =>
+        useWindowRollover(VENUE, EVENT, true, { canRead: isReadable }),
+      { initialProps: { isReadable: canRead } },
+    );
 
   beforeEach(() => {
     jest.useFakeTimers();
+    appState = 'active';
+    appStateListeners = [];
+    jest
+      .spyOn(AppState, 'addEventListener')
+      .mockImplementation((_event, handler) => {
+        appStateListeners.push(handler);
+        return { remove: jest.fn() };
+      });
+    Object.defineProperty(AppState, 'currentState', {
+      configurable: true,
+      get: () => appState,
+    });
     mockQueryClient.clear();
     seedFeed('live', EVENT);
     invalidate = jest
@@ -83,6 +118,63 @@ describe('useWindowRollover', () => {
     jest.advanceTimersByTime(WINDOW_ROLLOVER_RETRY_MS * 5);
 
     expect(invalidate).toHaveBeenCalledTimes(1);
+  });
+
+  it('reads nothing while the card may not read', async () => {
+    renderRollover(false);
+
+    await advance(WINDOW_ROLLOVER_RETRY_MS * 5);
+
+    expect(invalidate).not.toHaveBeenCalled();
+  });
+
+  it('pauses a pending retry while the card may not read, spending no tries', async () => {
+    const { rerender } = renderRollover();
+    await advance(WINDOW_ROLLOVER_RETRY_MS);
+    expect(invalidate).toHaveBeenCalledTimes(2);
+
+    rerender({ isReadable: false });
+    await advance(WINDOW_ROLLOVER_RETRY_MS * 20);
+    expect(invalidate).toHaveBeenCalledTimes(2);
+
+    rerender({ isReadable: true });
+    expect(invalidate).toHaveBeenCalledTimes(3);
+  });
+
+  it('gives up after the same total of tries across a pause', async () => {
+    const { result, rerender } = renderRollover();
+    await advance(WINDOW_ROLLOVER_RETRY_MS * 3);
+    expect(invalidate).toHaveBeenCalledTimes(4);
+    rerender({ isReadable: false });
+    await advance(WINDOW_ROLLOVER_RETRY_MS * 20);
+
+    rerender({ isReadable: true });
+    await advance(WINDOW_ROLLOVER_RETRY_MS * 50);
+
+    expect(invalidate).toHaveBeenCalledTimes(WINDOW_ROLLOVER_MAX_ATTEMPTS);
+    expect(result.current).toBe(true);
+  });
+
+  it('pauses while the app is in the background and reads at once on resume', async () => {
+    renderRollover();
+    await advance(WINDOW_ROLLOVER_RETRY_MS);
+    expect(invalidate).toHaveBeenCalledTimes(2);
+
+    setAppState('background');
+    await advance(WINDOW_ROLLOVER_RETRY_MS * 20);
+    expect(invalidate).toHaveBeenCalledTimes(2);
+
+    setAppState('active');
+    expect(invalidate).toHaveBeenCalledTimes(3);
+  });
+
+  it('reads nothing when it mounts with the app in the background', async () => {
+    appState = 'background';
+    renderRollover();
+
+    await advance(WINDOW_ROLLOVER_RETRY_MS * 5);
+
+    expect(invalidate).not.toHaveBeenCalled();
   });
 });
 

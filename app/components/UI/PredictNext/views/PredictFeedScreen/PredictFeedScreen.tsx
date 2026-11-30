@@ -2,7 +2,10 @@ import React, { useCallback, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
+  type LayoutChangeEvent,
   type ListRenderItemInfo,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
   type ViewToken,
 } from 'react-native';
 import {
@@ -35,6 +38,7 @@ import { useVenueCapabilities } from '../../capabilities';
 import { PredictNextRoutes } from '../../navigation/routes';
 import type { PredictNextStackParamList } from '../../navigation/types';
 import { PredictEventCard } from '../../events/cards';
+import { LiveWindowVisibilityProvider } from '../../events/window/liveWindowVisibility';
 import { useLiveWindowCardEvents } from '../../hooks/useLiveWindowCardEvents';
 import type {
   PredictEntityId,
@@ -204,11 +208,31 @@ const PredictFeedContent = ({
     isLoading,
     refetch,
   } = useFeed(venueId, activeTab.feedId, FEED_PARAMS);
+  // The live block is the list's header, so it stays mounted when it
+  // scrolls out of view. Its cards release their live odds, index watch and
+  // Feed reads while no part of it is on screen.
+  const [isLiveBlockVisible, setIsLiveBlockVisible] = useState(true);
+  const liveBlockScrollRef = useRef({ height: 0, offsetY: 0 });
+  const handleLiveBlockLayout = useCallback((event: LayoutChangeEvent) => {
+    const scroll = liveBlockScrollRef.current;
+    scroll.height = event.nativeEvent.layout.height;
+    setIsLiveBlockVisible(scroll.offsetY < scroll.height);
+  }, []);
+  const handleListScroll = useCallback(
+    (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+      const scroll = liveBlockScrollRef.current;
+      scroll.offsetY = event.nativeEvent.contentOffset.y;
+      // Same value most of the time: React skips the render.
+      setIsLiveBlockVisible(scroll.offsetY < scroll.height);
+    },
+    [],
+  );
   // Live Up/Down cards above the list, when the active tab has them (flag on
   // and the Venue catalog serves their Feed key).
   const liveWindowEvents = useLiveWindowCardEvents(
     venueId,
     activeTab.liveFeedId,
+    { isBlockVisible: isLiveBlockVisible },
   );
   // The standard Crypto Feed can list the windows the live block shows. An
   // Event shows once: in the live block, with its one pair of watches.
@@ -290,6 +314,8 @@ const PredictFeedContent = ({
       }
 
       listRef.current?.scrollToOffset({ offset: 0, animated: false });
+      liveBlockScrollRef.current.offsetY = 0;
+      setIsLiveBlockVisible(true);
       setViewableEventIds([]);
       setActiveTabId(tabId);
     },
@@ -309,20 +335,23 @@ const PredictFeedContent = ({
   const liveWindowsHeader = useMemo(
     () =>
       liveWindowEvents.length > 0 ? (
-        <Box
-          testID={PredictFeedScreenTestIds.LIVE_WINDOWS}
-          twClassName="gap-3 pb-3"
-        >
-          {liveWindowEvents.map((event) => (
-            <FeedEventRow
-              key={getEventKey(event)}
-              event={event}
-              onOpenEvent={onOpenEvent}
-            />
-          ))}
-        </Box>
+        <LiveWindowVisibilityProvider isVisible={isLiveBlockVisible}>
+          <Box
+            testID={PredictFeedScreenTestIds.LIVE_WINDOWS}
+            className="gap-3 pb-3"
+            onLayout={handleLiveBlockLayout}
+          >
+            {liveWindowEvents.map((event) => (
+              <FeedEventRow
+                key={getEventKey(event)}
+                event={event}
+                onOpenEvent={onOpenEvent}
+              />
+            ))}
+          </Box>
+        </LiveWindowVisibilityProvider>
       ) : null,
-    [liveWindowEvents, onOpenEvent],
+    [handleLiveBlockLayout, isLiveBlockVisible, liveWindowEvents, onOpenEvent],
   );
 
   const renderEmpty = useCallback(
@@ -384,6 +413,8 @@ const PredictFeedContent = ({
         onEndReachedThreshold={0.6}
         onViewableItemsChanged={onViewableItemsChanged}
         viewabilityConfig={viewabilityConfig}
+        onScroll={handleListScroll}
+        scrollEventThrottle={100}
         showsVerticalScrollIndicator={false}
       />
     );

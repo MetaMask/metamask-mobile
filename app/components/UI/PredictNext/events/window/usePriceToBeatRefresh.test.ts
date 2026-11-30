@@ -1,4 +1,5 @@
 import { act, cleanup, renderHook } from '@testing-library/react-native';
+import { AppState, type AppStateStatus } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
 import { QueryClient } from '@tanstack/react-query';
 import { useNetworkTier } from '../../../../../hooks/useNetworkTier';
@@ -39,11 +40,14 @@ const seedFeed = () =>
     { pages: [{ events: [TBD_EVENT] }] },
   );
 
-const renderRefresh = (enabled = true) =>
+const iso = (ms: number) => new Date(ms).toISOString() as PredictTimestamp;
+
+const renderRefresh = (enabled = true, closesAt?: PredictTimestamp) =>
   renderHook(
     ({ isWaiting }) =>
       usePriceToBeatRefresh(VENUE, EVENT, {
         opensAt: OPENS_AT,
+        closesAt,
         enabled: isWaiting,
       }),
     { initialProps: { isWaiting: enabled } },
@@ -58,9 +62,29 @@ const advance = async (ms: number) => {
 
 describe('usePriceToBeatRefresh', () => {
   let invalidate: jest.SpyInstance;
+  let appState: AppStateStatus;
+  let appStateListeners: ((state: AppStateStatus) => void)[];
+
+  const setAppState = (state: AppStateStatus) =>
+    act(() => {
+      appState = state;
+      appStateListeners.forEach((listener) => listener(state));
+    });
 
   beforeEach(() => {
     jest.useFakeTimers();
+    appState = 'active';
+    appStateListeners = [];
+    jest
+      .spyOn(AppState, 'addEventListener')
+      .mockImplementation((_event, handler) => {
+        appStateListeners.push(handler);
+        return { remove: jest.fn() };
+      });
+    Object.defineProperty(AppState, 'currentState', {
+      configurable: true,
+      get: () => appState,
+    });
     // The hand-over: the window opened a few seconds ago, no price to beat.
     jest.setSystemTime(OPENS_AT_MS + 5_000);
     jest.mocked(useIsFocused).mockReturnValue(true);
@@ -235,5 +259,84 @@ describe('usePriceToBeatRefresh', () => {
     await advance(3_500);
 
     expect(readTimes).toEqual([OPENS_AT_MS + 6_000, OPENS_AT_MS + 9_000]);
+  });
+
+  it('makes no read from a timer that fires after the two-minute limit', async () => {
+    renderRefresh();
+
+    // A suspended app delivers the pending timer late: the wall clock is
+    // past the limit when it runs.
+    jest.setSystemTime(OPENS_AT_MS + PRICE_TO_BEAT_WAIT_MS + 1);
+    await advance(WINDOW_ROLLOVER_RETRY_MS);
+
+    expect(invalidate).not.toHaveBeenCalled();
+  });
+
+  it('makes no read from a timer that fires after the window closed', async () => {
+    const closesAtMs = OPENS_AT_MS + 60_000;
+    renderRefresh(true, iso(closesAtMs));
+
+    jest.setSystemTime(closesAtMs);
+    await advance(WINDOW_ROLLOVER_RETRY_MS);
+
+    expect(invalidate).not.toHaveBeenCalled();
+  });
+
+  it('sets no read at or after the close time', async () => {
+    // The next read on the grid (6 s after the open) is the close.
+    renderRefresh(true, iso(OPENS_AT_MS + 6_000));
+
+    await advance(WINDOW_ROLLOVER_RETRY_MS * 5);
+
+    expect(invalidate).not.toHaveBeenCalled();
+  });
+
+  it('reads up to the close of a window that closes before the two-minute limit', async () => {
+    jest.setSystemTime(OPENS_AT_MS);
+    renderRefresh(true, iso(OPENS_AT_MS + 10_000));
+
+    await advance(PRICE_TO_BEAT_WAIT_MS);
+
+    // Reads at 3, 6 and 9 s; the one at 12 s is past the close.
+    expect(invalidate).toHaveBeenCalledTimes(3);
+  });
+
+  it('reads with no close time up to the two-minute limit', async () => {
+    jest.setSystemTime(OPENS_AT_MS);
+    renderRefresh(true, 'not-a-time' as PredictTimestamp);
+
+    await advance(PRICE_TO_BEAT_WAIT_MS * 2);
+
+    expect(invalidate).toHaveBeenCalledTimes(
+      PRICE_TO_BEAT_WAIT_MS / WINDOW_ROLLOVER_RETRY_MS,
+    );
+  });
+
+  it('stops while the app is in the background and resumes on the clock grid', async () => {
+    renderRefresh();
+    await advance(WINDOW_ROLLOVER_RETRY_MS);
+    expect(invalidate).toHaveBeenCalledTimes(1);
+
+    setAppState('background');
+    await advance(30_000);
+    expect(invalidate).toHaveBeenCalledTimes(1);
+
+    // Resumed at 38 s after the open: the next read is at 39 s.
+    setAppState('active');
+    await advance(999);
+    expect(invalidate).toHaveBeenCalledTimes(1);
+    await advance(1);
+    expect(invalidate).toHaveBeenCalledTimes(2);
+  });
+
+  it('makes no read on resume once the two-minute limit has passed', async () => {
+    renderRefresh();
+    setAppState('background');
+
+    jest.setSystemTime(OPENS_AT_MS + PRICE_TO_BEAT_WAIT_MS + 1);
+    setAppState('active');
+    await advance(WINDOW_ROLLOVER_RETRY_MS * 5);
+
+    expect(invalidate).not.toHaveBeenCalled();
   });
 });

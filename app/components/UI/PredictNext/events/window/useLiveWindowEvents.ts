@@ -1,4 +1,8 @@
 import { useMemo } from 'react';
+import {
+  useNetworkTier,
+  type NetworkTier,
+} from '../../../../../hooks/useNetworkTier';
 import { KALSHI_VENUE_ID } from '../../adapters/remote/KalshiRemoteAdapter';
 import { useFeed } from '../../hooks/useFeed';
 import type { FeedParams } from '../../queries/marketDataQueries';
@@ -22,6 +26,38 @@ const NO_EVENTS: readonly PredictEvent[] = [];
  * ETH) while the Feed lists both at a roll-over.
  */
 export const LIVE_WINDOW_FEED_PARAMS = { limit: 4 } satisfies FeedParams;
+
+/** How often a shown live Feed is read again with no card asking for it. */
+export const LIVE_WINDOW_RECOVERY_MS = 60_000;
+/** The rare read the device-capability matrix asks for on a 2G or 3G link. */
+export const LIVE_WINDOW_SLOW_RECOVERY_MS = 300_000;
+
+/**
+ * The live Feed's recovery period on `networkTier`, or undefined for no read
+ * (offline). An unknown tier reads at the product default. Same rule as
+ * Home's Live now poll.
+ */
+export const getLiveWindowRecoveryMs = (
+  networkTier: NetworkTier | null,
+): number | undefined => {
+  switch (networkTier) {
+    case 'NONE':
+      return undefined;
+    case 'SLOW_CELLULAR':
+      return LIVE_WINDOW_SLOW_RECOVERY_MS;
+    default:
+      return LIVE_WINDOW_RECOVERY_MS;
+  }
+};
+
+export interface UseLiveWindowEventsOptions {
+  /**
+   * True while the surface shows the live Feed's place (the route is focused
+   * and, on Explore, the tab is active). Only then does the recovery read
+   * run.
+   */
+  isVisible: boolean;
+}
 
 /**
  * Whether an Event takes the Up/Down card: a Kalshi Event with a valid
@@ -77,14 +113,24 @@ export const dropSupersededWindows = (
  * leaves once the Feed lists the next window of its coin and that window has
  * opened. One timer (`useWindowBoundaryTick`), set to the next boundary,
  * re-checks that; there is no per-second work.
+ *
+ * The cards ask for the next window at a close, but a Feed that is empty (a
+ * venue gap) or whose last card gave up has no card left to ask. So while
+ * `isVisible` the Feed is also read on a slow period
+ * (`getLiveWindowRecoveryMs`): once a minute, every five minutes on a slow
+ * link, never offline. React Query pauses it in the background.
  */
 export const useLiveWindowEvents = (
   venueId: PredictVenueId,
   feedId: PredictFeedId | undefined,
   params: FeedParams,
+  { isVisible }: UseLiveWindowEventsOptions,
 ) => {
   const isEnabled = useUpDownEnabled(venueId);
-  const feed = useFeed(venueId, isEnabled ? feedId : undefined, params);
+  const recoveryMs = getLiveWindowRecoveryMs(useNetworkTier());
+  const feed = useFeed(venueId, isEnabled ? feedId : undefined, params, {
+    refetchInterval: isVisible && recoveryMs !== undefined ? recoveryMs : false,
+  });
   const listed = useMemo(
     () =>
       feed.data?.pages

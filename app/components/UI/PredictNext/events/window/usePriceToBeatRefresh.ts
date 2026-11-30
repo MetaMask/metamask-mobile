@@ -10,6 +10,7 @@ import type {
   PredictTimestamp,
   PredictVenueId,
 } from '../../types';
+import { useAppActive } from './liveWindowVisibility';
 import {
   refreshFeedsListingWindow,
   WINDOW_ROLLOVER_RETRY_MS,
@@ -50,9 +51,14 @@ export interface UsePriceToBeatRefreshOptions {
   /** The window's open time (`PredictEventLiveWindow['startsAt']`). */
   opensAt: PredictTimestamp;
   /**
+   * The window's close time (`PredictEventLiveWindow['endsAt']`). No read
+   * starts at or after it.
+   */
+  closesAt?: PredictTimestamp;
+  /**
    * True while the card shows the window without a price to beat. The caller
    * also turns it off when the window closes, when the device does not allow
-   * live reads, or when the card hides.
+   * live reads, or when the card hides (`useLiveWindowVisible`).
    */
   enabled: boolean;
 }
@@ -67,21 +73,31 @@ export interface UsePriceToBeatRefreshOptions {
  *
  * One timer per card: a read every period (`getPriceToBeatRetryMs`) on a grid
  * that starts at the open, until the price arrives (`enabled` turns off), the
- * screen loses focus, the card unmounts, or `PRICE_TO_BEAT_WAIT_MS` after the
- * open. Cards of windows that open together read at the same moments, and the
+ * screen loses focus, the card unmounts, the window closes, or
+ * `PRICE_TO_BEAT_WAIT_MS` after the open. The timer stops while the app is in
+ * the background and starts again from the clock on resume. Each timer
+ * checks the deadline and the close time again when it fires, so a timer
+ * that a suspended app delivers late never reads for a window that is over.
+ * Cards of windows that open together read at the same moments, and the
  * reads share the roll-over's in-flight check (`refreshFeedsListingWindow`),
  * so two cards of one Feed make one read at a time.
  */
 export const usePriceToBeatRefresh = (
   venueId: PredictVenueId,
   eventId: PredictEntityId,
-  { opensAt, enabled }: UsePriceToBeatRefreshOptions,
+  { opensAt, closesAt, enabled }: UsePriceToBeatRefreshOptions,
 ): void => {
   const queryClient = useQueryClient();
   const isFocused = useIsFocused();
+  const isAppActive = useAppActive();
   const periodMs = getPriceToBeatRetryMs(useNetworkTier());
-  const isActive = enabled && isFocused;
+  const isActive = enabled && isFocused && isAppActive;
   const opensAtMs = Date.parse(opensAt);
+  const parsedClosesAtMs = closesAt === undefined ? NaN : Date.parse(closesAt);
+  // An absent or unreadable close time leaves only the wait limit.
+  const closesAtMs = Number.isNaN(parsedClosesAtMs)
+    ? Number.POSITIVE_INFINITY
+    : parsedClosesAtMs;
 
   useEffect(() => {
     if (!isActive || periodMs === undefined || !Number.isFinite(opensAtMs)) {
@@ -89,6 +105,7 @@ export const usePriceToBeatRefresh = (
     }
 
     const stopAtMs = opensAtMs + PRICE_TO_BEAT_WAIT_MS;
+    const isOver = (atMs: number) => atMs > stopAtMs || atMs >= closesAtMs;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const scheduleNext = (): void => {
       const nowMs = Date.now();
@@ -98,11 +115,16 @@ export const usePriceToBeatRefresh = (
         Math.floor((nowMs - opensAtMs) / periodMs),
       );
       const readAtMs = opensAtMs + (periodsPassed + 1) * periodMs;
-      if (readAtMs > stopAtMs) {
+      if (isOver(readAtMs)) {
         timer = undefined;
         return;
       }
       timer = setTimeout(() => {
+        // The callback can run late (a suspended app): check the clock again.
+        if (isOver(Date.now())) {
+          timer = undefined;
+          return;
+        }
         refreshFeedsListingWindow(queryClient, venueId, eventId).catch(
           () => undefined,
         );
@@ -112,5 +134,13 @@ export const usePriceToBeatRefresh = (
     scheduleNext();
 
     return (): void => clearTimeout(timer);
-  }, [isActive, periodMs, opensAtMs, queryClient, venueId, eventId]);
+  }, [
+    isActive,
+    periodMs,
+    opensAtMs,
+    closesAtMs,
+    queryClient,
+    venueId,
+    eventId,
+  ]);
 };

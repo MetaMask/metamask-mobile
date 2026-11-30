@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   useQueryClient,
   type InfiniteData,
@@ -7,6 +7,7 @@ import {
 import type { GetFeedResult } from '../../queries/marketDataQueries';
 import type { PredictEntityId, PredictVenueId } from '../../types';
 import { getEventLiveWindow } from './getEventLiveWindow';
+import { useAppActive } from './liveWindowVisibility';
 
 /** Wait between two Feed reads while a closed window waits for the next one. */
 export const WINDOW_ROLLOVER_RETRY_MS = 3000;
@@ -88,6 +89,15 @@ export const refreshFeedsListingWindow = async (
   }
 };
 
+export interface UseWindowRolloverOptions {
+  /**
+   * False while the card may not read: the card is hidden (route blur, a
+   * hidden Explore tab, a scrolled-away block) or the device does not allow
+   * live reads. The reads pause, and the paused time spends no tries.
+   */
+  canRead?: boolean;
+}
+
 /**
  * Rolls a closed window over to the next one with no user action. The next
  * window is the Feed's pointer, not something the card guesses: while
@@ -96,6 +106,10 @@ export const refreshFeedsListingWindow = async (
  * close by a few seconds. The owning surface then renders the new Event
  * (and watches its prices) like any Feed update. It stops when the card
  * unmounts, which is when the Feed no longer lists the window.
+ *
+ * The reads run only while `canRead` is true and the app is in the
+ * foreground. A pause keeps the count of tries; on resume the next read is at
+ * once.
  *
  * After `WINDOW_ROLLOVER_MAX_ATTEMPTS` reads with no hand-over it returns
  * `true`: the card should hide itself, so it stops holding its `index` watch
@@ -106,34 +120,43 @@ export const useWindowRollover = (
   venueId: PredictVenueId,
   eventId: PredictEntityId,
   isClosed: boolean,
+  { canRead = true }: UseWindowRolloverOptions = {},
 ): boolean => {
   const queryClient = useQueryClient();
+  const isAppActive = useAppActive();
   const [hasGivenUp, setHasGivenUp] = useState(false);
+  // Tries for this window, kept across pauses.
+  const attemptsRef = useRef({ eventId, count: 0 });
+  if (attemptsRef.current.eventId !== eventId) {
+    attemptsRef.current = { eventId, count: 0 };
+  }
+  const isActive = isClosed && canRead && isAppActive && !hasGivenUp;
 
   useEffect(() => {
-    if (!isClosed) {
+    if (!isActive) {
       return undefined;
     }
 
-    let attempts = 0;
-    const refresh = () => {
-      attempts += 1;
+    const attempts = attemptsRef.current;
+    let timer: ReturnType<typeof setInterval> | undefined;
+    const refresh = (): boolean => {
+      if (attempts.count >= WINDOW_ROLLOVER_MAX_ATTEMPTS) {
+        clearInterval(timer);
+        setHasGivenUp(true);
+        return false;
+      }
+      attempts.count += 1;
       refreshFeedsListingEvent(queryClient, venueId, eventId).catch(
         () => undefined,
       );
+      return true;
     };
-    refresh();
-    const timer = setInterval(() => {
-      if (attempts >= WINDOW_ROLLOVER_MAX_ATTEMPTS) {
-        clearInterval(timer);
-        setHasGivenUp(true);
-        return;
-      }
-      refresh();
-    }, WINDOW_ROLLOVER_RETRY_MS);
+    if (refresh()) {
+      timer = setInterval(refresh, WINDOW_ROLLOVER_RETRY_MS);
+    }
 
     return () => clearInterval(timer);
-  }, [isClosed, queryClient, venueId, eventId]);
+  }, [isActive, queryClient, venueId, eventId]);
 
   return hasGivenUp;
 };
