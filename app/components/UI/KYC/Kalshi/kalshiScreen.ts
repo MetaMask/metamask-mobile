@@ -11,6 +11,7 @@ export type KalshiScreen =
   | 'terms'
   | 'email'
   | 'phone'
+  | 'sumsub'
   | 'error';
 
 /**
@@ -35,6 +36,8 @@ export function deriveKalshiScreen(
       return 'email';
     case 'kalshi_phone_link':
       return 'phone';
+    case 'sumsub':
+      return 'sumsub';
     default:
       return 'error';
   }

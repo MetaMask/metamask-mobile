@@ -9,6 +9,7 @@ import EmailLinkStep from './steps/EmailLinkStep/EmailLinkStep';
 import MFAStep from './steps/MFAStep/MFAStep';
 import ErrorStep from './steps/ErrorStep/ErrorStep';
 import PhoneLinkStep from './steps/PhoneLinkStep/PhoneLinkStep';
+import SumSubStep from './steps/SumSubStep/SumSubStep';
 import TermsStep from './steps/TermsStep/TermsStep';
 
 /**
@@ -45,6 +46,8 @@ const KalshiOnboarding = () => {
       return <EmailLinkStep mfaSession={mfaSession} onBack={exit} />;
     case 'phone':
       return <PhoneLinkStep onBack={exit} />;
+    case 'sumsub':
+      return <SumSubStep onBack={exit} />;
     case 'error':
       return <ErrorStep onBack={exit} />;
   }

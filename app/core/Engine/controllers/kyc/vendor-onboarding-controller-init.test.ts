@@ -3,6 +3,7 @@ import { ExtendedMessenger } from '../../../ExtendedMessenger';
 import { getVendorOnboardingControllerMessenger } from '../../messengers/kyc/vendor-onboarding-controller-messenger';
 import { MessengerClientInitRequest } from '../../types';
 import { vendorOnboardingControllerInit } from './vendor-onboarding-controller-init';
+import { sumsubLauncher } from './sumSubLauncher';
 import { createKalshiVendorRequestSigner } from '../../../../components/UI/KYC/Kalshi/kalshiVendorRequestSigner';
 import {
   VendorOnboardingController,
@@ -103,6 +104,12 @@ describe('vendorOnboardingControllerInit', () => {
     vendorOnboardingControllerInit(getInitRequestMock());
 
     expect(getLastConstructorArgs()?.state).toBeUndefined();
+  });
+
+  it('injects the SumSub launcher', () => {
+    vendorOnboardingControllerInit(getInitRequestMock());
+
+    expect(getLastConstructorArgs()?.sumsubLauncher).toBe(sumsubLauncher);
   });
 
   it('injects the Kalshi request signer', () => {
