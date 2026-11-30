@@ -84,7 +84,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- Fixed Money referral invites being dropped when the eligibility check failed, timed out, or returned nothing (#40341)
 - Fixed inconsistent spacing below the tabs in Limit and Recurring open orders and history empty states (#40301)
 - Fixed sponsored network fees in transaction confirmations to show the correct sponsor name and tooltip (#40475)
 - Fixed Rewards claim states and added captions showing the minutes until the next claim and when earnings belong to accounts not on this device (#40262)
@@ -93,7 +92,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Fixed the wallet home onboarding checklist buttons so Receive and Add funds, and Skip and the primary button on later steps, are the same width (#40615)
 - Fixed duplicating a recurring order so the per-swap source amount is prefilled on the Recurring tab (#40559)
 - Fixed the Money deposit link sometimes returning to the wallet home screen instead of opening the deposit when it launched the app (#40388)
-- Fixed X account connection failing on Android devices without a Custom Tabs browser by adding an in-app browser fallback (#40553)
 - Fixed a missing failure toast when a Pro subscription top-up is declined (#40568)
 - Fixed the Perps order form so Available shows the amount available to trade on cross margin accounts (#40047)
 - Fixed the missing estimated liquidation price on cross margin order tickets (#40386)
@@ -105,7 +103,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Fixed the Perps price-alert keypad allowing more decimal places than the displayed price, such as two for ETH when the app shows one (#40514)
 - Fixed the header fade covering the top of onboarding and Add wallet screens on Android and on iOS with Reduce Transparency (#40281)
 - Fixed the end of the token details page being hidden behind the position bar when you hold the token (#40506)
-- Fixed Android briefly showing the invalid-link screen when opening Branch short links (#40421)
 - Fixed missing historical Money activity values after loading more activity (#40432)
 - Fixed cross-margin position cards showing initial margin instead of the Hyperliquid margin (#40484)
 - Fixed Cross margin being unavailable on XYZ markets that permit it in Perps Pro mode (#40477)
@@ -214,6 +211,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Fixed the Money referral invite not appearing when the eligibility check failed, timed out, or returned nothing, causing the referral code to be dropped without prompting (#40341)
+- Fixed Android briefly showing the invalid-link screen when opening Branch short links (#40421)
 - Fixed a bug that sent users back to the MetaMask Card sign-in screen after they signed in (#40536)
 - Fixed a bug that could create two MetaMask Cards for one card request (#40495)
 - Fixed networks added from the config registry showing a letter fallback instead of their network logo in the network selector, tokens page, and networks management screens (#39669)
@@ -280,6 +279,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Security
 
 - Hid Warning, Spam, and Malicious tokens from the Swap screen Trending list and post-trade token suggestions (#40439)
+
+## [8.21.3]
+
+### Fixed
+
+- Fixed X account connection failing on Android devices without a Custom Tabs browser by adding an in-app WebView fallback (#40553)
+
+## [8.21.2]
+
+### Changed
+
+- Allowed browsing Social V1 without creating a profile, and required Social terms and profile onboarding for follow, copy trade, reactions, and trade actions (#40539)
+- Refined random username generation word list (#40533)
 
 ## [8.21.1]
 
@@ -15704,7 +15716,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 [Unreleased]: https://github.com/MetaMask/metamask-mobile/compare/v8.23.0...HEAD
 [8.23.0]: https://github.com/MetaMask/metamask-mobile/compare/v8.22.0...v8.23.0
-[8.22.0]: https://github.com/MetaMask/metamask-mobile/compare/v8.21.1...v8.22.0
+[8.22.0]: https://github.com/MetaMask/metamask-mobile/compare/v8.21.3...v8.22.0
+[8.21.3]: https://github.com/MetaMask/metamask-mobile/compare/v8.21.2...v8.21.3
+[8.21.2]: https://github.com/MetaMask/metamask-mobile/compare/v8.21.1...v8.21.2
 [8.21.1]: https://github.com/MetaMask/metamask-mobile/compare/v8.21.0...v8.21.1
 [8.21.0]: https://github.com/MetaMask/metamask-mobile/compare/v8.20.2...v8.21.0
 [8.20.2]: https://github.com/MetaMask/metamask-mobile/compare/v8.20.1...v8.20.2
