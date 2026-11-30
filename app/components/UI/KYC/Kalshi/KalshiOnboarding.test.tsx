@@ -48,7 +48,7 @@ function mockPage(name: string) {
   };
 }
 
-jest.mock('./steps/ConfirmStep/ConfirmStep', () => mockPage('confirm'));
+jest.mock('./steps/MFAStep/MFAStep', () => mockPage('confirm'));
 jest.mock('./steps/ErrorStep/ErrorStep', () => mockPage('error'));
 
 const refreshStep = Engine.context.VendorOnboardingController

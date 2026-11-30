@@ -6,7 +6,7 @@ import { useKalshiAction } from '../../hooks/useKalshiAction';
 import { useKalshiMfa, type KalshiMfaSession } from '../../hooks/useKalshiMfa';
 import { KALSHI_VENDOR } from '../../kalshiFlow';
 
-interface ConfirmStepProps {
+interface MFAStepProps {
   mfaSession: KalshiMfaSession;
   /** kyc-api already recorded MFA for this flow. */
   mfaCompleted: boolean;
@@ -18,11 +18,7 @@ interface ConfirmStepProps {
  * session until the Kalshi email opens the session, and kyc-api is told MFA
  * is done so the next step is the terms.
  */
-const ConfirmStep = ({
-  mfaSession,
-  mfaCompleted,
-  onBack,
-}: ConfirmStepProps) => {
+const MFAStep = ({ mfaSession, mfaCompleted, onBack }: MFAStepProps) => {
   const { verify } = useKalshiMfa(mfaSession);
   const { run, busy, error } = useKalshiAction();
   /**
@@ -94,4 +90,4 @@ const ConfirmStep = ({
   );
 };
 
-export default ConfirmStep;
+export default MFAStep;

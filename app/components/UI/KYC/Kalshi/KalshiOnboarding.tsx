@@ -5,7 +5,7 @@ import KalshiStepLayout from './components/KalshiStepLayout';
 import { createKalshiMfaSession } from './hooks/useKalshiMfa';
 import { refreshKalshiStep, selectKalshiFlow } from './kalshiFlow';
 import { deriveKalshiScreen } from './kalshiScreen';
-import ConfirmStep from './steps/ConfirmStep/ConfirmStep';
+import MFAStep from './steps/MFAStep/MFAStep';
 import ErrorStep from './steps/ErrorStep/ErrorStep';
 
 /**
@@ -30,7 +30,7 @@ const KalshiOnboarding = () => {
       return <KalshiStepLayout onBack={exit} loading />;
     case 'confirm':
       return (
-        <ConfirmStep
+        <MFAStep
           mfaSession={mfaSession}
           mfaCompleted={flow?.mfaCompleted === true}
           onBack={exit}

@@ -5,7 +5,7 @@ import { MfaFlowError } from '../../../../../../util/identity/mfa/engine/errors'
 import renderWithProvider from '../../../../../../util/test/renderWithProvider';
 import { createKalshiMfaSession } from '../../hooks/useKalshiMfa';
 import { KalshiOnboardingTestIds } from '../../KalshiOnboarding.testIds';
-import ConfirmStep from './ConfirmStep';
+import MFAStep from './MFAStep';
 
 const mockVerifyOrEnroll = jest.fn();
 
@@ -42,7 +42,7 @@ const render = (
 ) => ({
   mfaSession,
   ...renderWithProvider(
-    <ConfirmStep
+    <MFAStep
       mfaSession={mfaSession}
       mfaCompleted={mfaCompleted}
       onBack={jest.fn()}
@@ -53,7 +53,7 @@ const render = (
 const confirm = (screen: ReturnType<typeof render>) =>
   fireEvent.press(screen.getByTestId(KalshiOnboardingTestIds.PRIMARY));
 
-describe('ConfirmStep', () => {
+describe('MFAStep', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     flow.recordMfaCompleted.mockResolvedValue('terms');
