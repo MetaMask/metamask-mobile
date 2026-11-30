@@ -5832,6 +5832,23 @@ describe('Authentication', () => {
     });
 
     describe('when using seedless onboarding', () => {
+      beforeEach(() => {
+        jest.spyOn(ReduxService, 'store', 'get').mockReturnValue({
+          getState: () => ({
+            user: { existingUser: true },
+            security: { allowLoginWithRememberMe: false },
+            engine: {
+              backgroundState: {
+                SeedlessOnboardingController: {
+                  vault: 'encrypted-seedless-vault',
+                },
+              },
+            },
+          }),
+          dispatch: mockDispatch,
+        } as unknown as ReduxStore);
+      });
+
       afterEach(() => {
         jest.restoreAllMocks();
       });
@@ -6048,6 +6065,30 @@ describe('Authentication', () => {
           password: passwordToUse,
           fallbackToPassword: false,
         });
+      });
+
+      it('skips seedless password sync check when not in seedless onboarding flow', async () => {
+        jest.spyOn(ReduxService, 'store', 'get').mockReturnValue({
+          getState: () => ({
+            user: { existingUser: true },
+            security: { allowLoginWithRememberMe: false },
+            engine: { backgroundState: {} },
+          }),
+          dispatch: mockDispatch,
+        } as unknown as ReduxStore);
+        const checkOutdatedSpy = jest.spyOn(
+          Authentication,
+          'checkIsSeedlessPasswordOutdated',
+        );
+        const syncSpy = jest.spyOn(
+          Authentication,
+          'syncPasswordAndUnlockWallet',
+        );
+
+        await Authentication.unlockWallet({ password: passwordToUse });
+
+        expect(checkOutdatedSpy).not.toHaveBeenCalled();
+        expect(syncSpy).not.toHaveBeenCalled();
       });
 
       describe('when biometric authentication fails due to changed biometrics', () => {

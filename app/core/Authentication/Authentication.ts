@@ -915,7 +915,7 @@ class AuthenticationService {
         authType,
         deviceAuthRequiresSettings,
       };
-    } catch (error) {
+    } catch {
       // On error, default to no capabilities
       return {
         isBiometricsAvailable: false,
@@ -991,28 +991,10 @@ class AuthenticationService {
             await this.rehydrateSeedPhrase(passwordToUse, parentContext);
             fallbackToPassword = true;
           } else {
-            const isSeedlessPasswordOutdated =
-              await this.checkIsSeedlessPasswordOutdated({
-                skipCache: false,
-                captureSentryError: true,
-              });
-            const hasPendingSeedlessLifecycle =
-              selectSeedlessOnboardingLoginFlow(
-                ReduxService.store.getState(),
-              ) &&
-              Engine.context.SeedlessOnboardingController?.state
-                ?.seedlessOperationLifecycle !== undefined;
-
-            if (isSeedlessPasswordOutdated || hasPendingSeedlessLifecycle) {
-              // If seedless flow completed && seedless password is outdated (or a
-              // recovery checkpoint is still pending after a failed check), sync
-              // the password and unlock the wallet
-              await this.syncPasswordAndUnlockWallet(passwordToUse);
-              // try to enable biometric/passcode as default
-              authPreference = await this.componentAuthenticationType(
-                true,
-                false,
-              );
+            const syncedAuthPreference =
+              await this.syncSeedlessPasswordIfNeeded(passwordToUse);
+            if (syncedAuthPreference) {
+              authPreference = syncedAuthPreference;
               fallbackToPassword = true;
             }
           }
@@ -1636,6 +1618,34 @@ class AuthenticationService {
       Logger.log(error);
       throw ensureError(error, 'Rehydrate seed phrase failed');
     }
+  };
+
+  /**
+   * Syncs the seedless password when in the seedless onboarding flow and
+   * either the password is outdated or a recovery lifecycle checkpoint is
+   * pending. Returns the refreshed auth preference if a sync ran.
+   */
+  private readonly syncSeedlessPasswordIfNeeded = async (
+    password: string,
+  ): Promise<AuthData | undefined> => {
+    if (!selectSeedlessOnboardingLoginFlow(ReduxService.store.getState())) {
+      return undefined;
+    }
+
+    const isOutdated = await this.checkIsSeedlessPasswordOutdated({
+      skipCache: false,
+      captureSentryError: true,
+    });
+    const hasPendingLifecycle =
+      Engine.context.SeedlessOnboardingController?.state
+        ?.seedlessOperationLifecycle !== undefined;
+
+    if (!isOutdated && !hasPendingLifecycle) {
+      return undefined;
+    }
+
+    await this.syncPasswordAndUnlockWallet(password);
+    return await this.componentAuthenticationType(true, false);
   };
 
   /**
