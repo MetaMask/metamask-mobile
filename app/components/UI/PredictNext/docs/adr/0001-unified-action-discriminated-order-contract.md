@@ -20,7 +20,7 @@ PredictNext is unreleased. The version-tolerance rules below describe implemente
 - Mobile Preview/Receipt parsers branch on `action` and fail closed on cross-action fields (a sell receipt carrying `totalDebit`-shaped fields is invalid).
 - The backend stores one `order_previews`/`order_operations` pair with an `action` column plus nullable sell columns, not new tables.
 - Kalshi submission and Reconciliation identity checks become action-aware: sell Yes submits an `ask` on the YES leg, sell No submits a `bid` on the YES leg at 1 − p, and the looked-up order's book side must match the approved action and side.
-- [`../interface-ledger.md`](../interface-ledger.md) remains the wire source of truth; the sell extension is documented there in the backend PR.
+- `contracts/v1/trading.ts` is the executable wire schema for buy and sell Previews and Receipts.
 
 ## Amendment: version tolerance for the wire boundary
 
