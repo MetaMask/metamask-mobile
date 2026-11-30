@@ -160,7 +160,11 @@ const OAuthRehydration: React.FC<OAuthRehydrationProps> = ({
   // Login→REHYDRATE handoffs omit that flag and must keep legacy unlock.
   // While the locked list runs, show the WalletRecovery loader (not legacy)
   // so we do not flash fox unlock before MFA.
+  // QA BUILD ONLY, never merge: skip the MFA / passkey recovery flow and go
+  // straight to the legacy password unlock screen.
+  const QA_SKIP_SOCIAL_MFA_VERIFY = true;
   const canAttemptSocialMfaVerify =
+    !QA_SKIP_SOCIAL_MFA_VERIFY &&
     Boolean(isComingFromOauthOnboarding) &&
     isMfaUiKitEnabled &&
     isMfaRecoveryEnabled;
