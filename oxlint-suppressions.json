@@ -5061,9 +5061,6 @@
     }
   },
   "app/components/UI/ManageNetworks/ManageNetworks.tsx": {
-    "typescript/no-floating-promises": {
-      "count": 2
-    },
     "typescript/unbound-method": {
       "count": 2
     }
@@ -9869,7 +9866,7 @@
   },
   "app/components/UI/PredictNext/views/PredictPortfolio/PredictPortfolioScreen.view.test.tsx": {
     "typescript/no-base-to-string": {
-      "count": 3
+      "count": 1
     },
     "typescript/promise-function-async": {
       "count": 11
@@ -10144,7 +10141,7 @@
   },
   "app/components/UI/Ramp/Aggregator/Views/BuildQuote/BuildQuote.test.tsx": {
     "typescript/prefer-nullish-coalescing": {
-      "count": 10
+      "count": 9
     }
   },
   "app/components/UI/Ramp/Aggregator/Views/BuildQuote/BuildQuote.tsx": {
@@ -10152,7 +10149,7 @@
       "count": 1
     },
     "typescript/prefer-nullish-coalescing": {
-      "count": 5
+      "count": 4
     },
     "typescript/prefer-optional-chain": {
       "count": 3
@@ -10377,19 +10374,6 @@
       "count": 1
     }
   },
-  "app/components/UI/Ramp/Aggregator/hooks/useERC20GasLimitEstimation.test.ts": {
-    "typescript/promise-function-async": {
-      "count": 2
-    }
-  },
-  "app/components/UI/Ramp/Aggregator/hooks/useERC20GasLimitEstimation.ts": {
-    "typescript/no-floating-promises": {
-      "count": 1
-    },
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 1
-    }
-  },
   "app/components/UI/Ramp/Aggregator/hooks/useFetchRampNetworks.ts": {
     "typescript/no-floating-promises": {
       "count": 1
@@ -10401,16 +10385,6 @@
     },
     "typescript/prefer-nullish-coalescing": {
       "count": 2
-    }
-  },
-  "app/components/UI/Ramp/Aggregator/hooks/useGasPriceEstimation.test.ts": {
-    "typescript/no-floating-promises": {
-      "count": 1
-    }
-  },
-  "app/components/UI/Ramp/Aggregator/hooks/useGasPriceEstimation.ts": {
-    "typescript/no-floating-promises": {
-      "count": 1
     }
   },
   "app/components/UI/Ramp/Aggregator/hooks/useInAppBrowser.ts": {
@@ -16452,12 +16426,12 @@
       "count": 1
     },
     "typescript/promise-function-async": {
-      "count": 13
+      "count": 11
     }
   },
   "app/components/Views/ResetPassword/index.tsx": {
     "typescript/no-floating-promises": {
-      "count": 3
+      "count": 1
     },
     "typescript/no-unnecessary-boolean-literal-compare": {
       "count": 1
@@ -20464,19 +20438,16 @@
       "count": 3
     },
     "typescript/no-unnecessary-type-assertion": {
-      "count": 31
+      "count": 16
     },
     "typescript/only-throw-error": {
       "count": 1
     },
     "typescript/promise-function-async": {
-      "count": 8
+      "count": 6
     }
   },
   "app/core/Authentication/Authentication.ts": {
-    "typescript/await-thenable": {
-      "count": 1
-    },
     "typescript/no-floating-promises": {
       "count": 6
     },
@@ -23836,11 +23807,6 @@
   },
   "app/util/confirmation/transactions.ts": {
     "typescript/prefer-nullish-coalescing": {
-      "count": 1
-    }
-  },
-  "app/util/custom-gas/index.test.ts": {
-    "typescript/promise-function-async": {
       "count": 1
     }
   },
