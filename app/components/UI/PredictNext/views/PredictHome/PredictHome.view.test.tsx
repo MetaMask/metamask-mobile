@@ -68,6 +68,7 @@ import {
   expectPredictNextGameCard,
   expectPredictNextSmallGameCard,
   feedScreenTabLabels,
+  makePredictNextEvent,
   makePredictNextGameEvent,
   makePredictNextSummary,
   makePredictNextTrade,
@@ -79,6 +80,7 @@ import {
   PREDICT_NEXT_FEED_IDS,
   publishPredictNextDepositStatus,
   publishPredictNextGameLiveUpdate,
+  resetPredictNextCatalog,
   routePredictPortfolioServicesTo,
   waitForPredictFeedQueries,
 } from '../../../../../../tests/component-view/fixtures/predictNext';
@@ -727,7 +729,7 @@ describe('PredictHome', () => {
       return tabs;
     };
 
-    it('reads six NFL, four NCAAF and two Politics Events', async () => {
+    it('reads six NFL, four NCAAF and seven Politics Events', async () => {
       renderPredictNext();
 
       await waitFor(() => {
@@ -747,7 +749,7 @@ describe('PredictHome', () => {
           'PredictMarketDataService:getFeed',
           'kalshi',
           POLITICS_TRUMP_FEED_ID,
-          { limit: 2 },
+          { limit: 7 },
         );
       });
     });
@@ -1937,7 +1939,7 @@ describe('PredictHome', () => {
         'PredictMarketDataService:getFeed',
         'kalshi',
         POLITICS_TRUMP_FEED_ID,
-        { limit: 2 },
+        { limit: 7 },
       );
     });
 
@@ -2025,6 +2027,135 @@ describe('PredictHome', () => {
             feedId === POLITICS_TRUMP_FEED_ID,
         ),
       ).toHaveLength(0);
+    });
+  });
+
+  describe('V1 Home (PRED-1609)', () => {
+    const LIVE_GAMES_FEED_ID = 'live-games-feed' as PredictFeedId;
+    const TRENDING_FEED_ID = 'trending-feed' as PredictFeedId;
+    const liveGames = [
+      makePredictNextGameEvent('live-1', 'Bills', 'Rams', 'NFL'),
+      makePredictNextGameEvent('live-2', 'Chiefs', 'Broncos', 'NFL'),
+    ];
+    const markets = Array.from({ length: 8 }, (_, index) => ({
+      ...makePredictNextEvent(`market-${index + 1}`, `Market ${index + 1}?`),
+      category: 'Economics',
+    }));
+    /** Trending ranks the Live now Games among its first Events. */
+    const trendingEvents = [
+      liveGames[0],
+      markets[0],
+      liveGames[1],
+      ...markets.slice(1),
+    ];
+
+    beforeEach(() => {
+      configurePredictNextCatalog({
+        ...KALSHI_STATIC_VENUE_CATALOG,
+        feeds: {
+          ...KALSHI_STATIC_VENUE_CATALOG.feeds,
+          'live-games': LIVE_GAMES_FEED_ID,
+          trending: TRENDING_FEED_ID,
+        },
+        home: {
+          sections: [
+            {
+              kind: 'trending',
+              sources: ['live-games'],
+              title: 'Live now',
+              limit: 5,
+              screen: 'sports',
+            },
+            { kind: 'categories' },
+            {
+              kind: 'feed-preview',
+              id: 'trending',
+              title: 'Trending',
+              feed: 'trending',
+              limit: 5,
+              screen: 'trending',
+            },
+          ],
+        },
+      });
+      mockPredictNextMessenger(
+        async (action: string, venueId: string, feedId: string) => {
+          if (action === 'PredictMarketDataService:getFeed') {
+            const events =
+              feedId === LIVE_GAMES_FEED_ID ? liveGames : trendingEvents;
+            return { venueId, id: feedId, title: '', events };
+          }
+          if (action === 'PredictPortfolioService:getBalance') {
+            return { venueId, currency: 'USD', available: '1' };
+          }
+          return undefined;
+        },
+      );
+    });
+
+    afterEach(() => {
+      resetPredictNextCatalog();
+      netInfoMock.__resetMockNetInfo();
+    });
+
+    it('shows Live now, the Categories, then five Trending Events Live now does not show', async () => {
+      const view = renderPredictNext();
+
+      const trending = await view.findByTestId(
+        PredictHomeTestIds.section('trending'),
+      );
+      await waitFor(() =>
+        expect(rowEventIds(trending)).toEqual([
+          'market-1',
+          'market-2',
+          'market-3',
+          'market-4',
+          'market-5',
+        ]),
+      );
+      expect(
+        rowEventIds(view.getByTestId(PredictHomeTestIds.HOME_TRENDING)),
+      ).toEqual(['live-1', 'live-2']);
+      expect(
+        within(
+          view.getByTestId(PredictHomeTestIds.sectionHeader('trending')),
+        ).getByText(strings('predict_next.home_feed.trending')),
+      ).toBeOnTheScreen();
+      const sectionIds: string[] = [
+        PredictHomeTestIds.HOME_TRENDING,
+        PredictHomeTestIds.CATEGORIES_LIST,
+        PredictHomeTestIds.section('trending'),
+      ];
+      const sectionsInOrder = view.UNSAFE_root.findAll((node) =>
+        sectionIds.includes(node.props.testID),
+      ).map((node) => node.props.testID);
+      expect([...new Set(sectionsInOrder)]).toEqual(sectionIds);
+      expect(
+        feedCalls(TRENDING_FEED_ID).map(([, , , params]) => params),
+      ).toEqual([{ limit: 10 }]);
+    });
+
+    it('shows three Trending Events on a slow cellular link', async () => {
+      netInfoMock.__setMockNetInfo({
+        type: 'cellular',
+        isInternetReachable: true,
+        details: { cellularGeneration: '3g' },
+      });
+      const view = renderPredictNext();
+
+      const trending = await view.findByTestId(
+        PredictHomeTestIds.section('trending'),
+      );
+      await waitFor(() =>
+        expect(rowEventIds(trending)).toEqual([
+          'market-1',
+          'market-2',
+          'market-3',
+        ]),
+      );
+      expect(
+        feedCalls(TRENDING_FEED_ID).map(([, , , params]) => params),
+      ).toEqual([{ limit: 8 }]);
     });
   });
 
