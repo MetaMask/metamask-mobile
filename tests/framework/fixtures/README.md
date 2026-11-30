@@ -50,12 +50,6 @@ describe('My Test Suite', () => {
 | `skipReactNativeReload` | `boolean`                                               | `false`  | `false` | Skip React Native reload during cleanup to preserve app state between tests                           |
 | `useCommandQueueServer` | `boolean`                                               | `false`  | `false` | Launches an instance of CommandQueueServer to create a queue of items the app consumes on E2E context |
 
-## Local node (Anvil)
-
-The Anvil binary is installed by `yarn install:foundryup` and pinned (Foundry release tag plus per-platform SHA-256 checksums of the `anvil` binary) in the `foundryup` block of `package.json`. The default hardfork is `amsterdam` (`defaultOptions` in `tests/seeder/anvil-manager.ts`); pass `options: { hardfork: '...' }` in `localNodeOptions` to pin another one.
-
-When bumping the Foundry version, recompute the checksums for every platform and re-check that the `loadState` files (`tests/seeder/network-states/7702/withDelegatorContracts.json`, `tests/smoke-appium/confirmations/transactions/7702/withDelegatorContracts.json`, `tests/smoke-appium/swap/withTokens.json`) still load with `anvil --load-state <file>`. Anvil rejects state files whose format it no longer parses.
-
 ## Migration from Legacy Options
 
 | Legacy Option                          | Modern Replacement                                                                                                                                                                        |

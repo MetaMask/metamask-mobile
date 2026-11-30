@@ -1,18 +1,4 @@
 {
-  "block": {
-    "number": "0x0",
-    "beneficiary": "0x0000000000000000000000000000000000000000",
-    "timestamp": "0x67e350f4",
-    "gas_limit": 30000000,
-    "basefee": 1000000000,
-    "difficulty": "0x0",
-    "prevrandao": "0x0000000000000000000000000000000000000000000000000000000000000000",
-    "blob_excess_gas_and_price": {
-      "excess_blob_gas": 0,
-      "blob_gasprice": 1
-    },
-    "slot_num": 0
-  },
   "accounts": {
     "0x76cf1cdd1fcc252442b50d6e97207228aa4aefc3": {
       "nonce": 0,
@@ -37,37 +23,18 @@
       }
     }
   },
-  "best_block_number": 0,
-  "blocks": [
-    {
-      "header": {
-        "parentHash": "0x0000000000000000000000000000000000000000000000000000000000000000",
-        "sha3Uncles": "0x1dcc4de8dec75d7aab85b567b6ccd41ad312451b948a7413f0a142fd40d49347",
-        "miner": "0x0000000000000000000000000000000000000000",
-        "stateRoot": "0x56e81f171bcc55a6ff8345e692c0f86e5b48e01b996cadc001622fb5e363b421",
-        "transactionsRoot": "0x56e81f171bcc55a6ff8345e692c0f86e5b48e01b996cadc001622fb5e363b421",
-        "receiptsRoot": "0x56e81f171bcc55a6ff8345e692c0f86e5b48e01b996cadc001622fb5e363b421",
-        "logsBloom": "0x00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
-        "difficulty": "0x0",
-        "number": "0x0",
-        "gasLimit": "0x1c9c380",
-        "gasUsed": "0x0",
-        "timestamp": "0x67e350f4",
-        "extraData": "0x",
-        "mixHash": "0x0000000000000000000000000000000000000000000000000000000000000000",
-        "nonce": "0x0000000000000000",
-        "baseFeePerGas": "0x3b9aca00",
-        "withdrawalsRoot": "0x56e81f171bcc55a6ff8345e692c0f86e5b48e01b996cadc001622fb5e363b421",
-        "blobGasUsed": "0x0",
-        "excessBlobGas": "0x0",
-        "parentBeaconBlockRoot": "0x0000000000000000000000000000000000000000000000000000000000000000",
-        "requestsHash": "0xe3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-      },
-      "transactions": [],
-      "ommers": [],
-      "withdrawals": []
+  "block": {
+    "number": "0x4",
+    "coinbase": "0x0000000000000000000000000000000000000000",
+    "timestamp": "0x67e150f4",
+    "gas_limit": "0x1c9c380",
+    "basefee": "0x2d81f0ba",
+    "difficulty": "0x0",
+    "prevrandao": "0x76d5ccfe10566cec19b4cb071969bfb3b3f7ae18b8f5e23d9c3056505c8128a2",
+    "blob_excess_gas_and_price": {
+      "excess_blob_gas": 0,
+      "blob_gasprice": 1
     }
-  ],
-  "transactions": [],
-  "historical_states": null
+  },
+  "best_block_number": "0x0"
 }
