@@ -1325,6 +1325,13 @@
       "details_description": "Make sure your information matches your documents",
       "button": "Contact support",
       "retry_button": "Try again"
+    },
+    "kalshi_onboarding": {
+      "back": "Back",
+      "check_again": "Check again",
+      "generic_error": "Something went wrong.",
+      "error_title": "Can’t finish setup",
+      "error_body": "Something went wrong with this step. Try again in a moment."
     }
   },
   "social": {
