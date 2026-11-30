@@ -102,7 +102,7 @@ describe('useInputHandler', () => {
     expect(result.current.isFiat).toBe(false);
     expect(result.current.isNonZeroAmount).toBe(false);
     expect(result.current.currentCurrency).toBe('USD');
-    expect(result.current.currencyToggleValue).toBe('0 USD');
+    expect(result.current.currencyToggleValue).toBe('$0.00');
   });
 
   it('should initialize with default values with stablecoin lending enabled', () => {
@@ -119,7 +119,7 @@ describe('useInputHandler', () => {
     expect(result.current.isFiat).toBe(false);
     expect(result.current.isNonZeroAmount).toBe(false);
     expect(result.current.currentCurrency).toBe('USD');
-    expect(result.current.currencyToggleValue).toBe('$0');
+    expect(result.current.currencyToggleValue).toBe('$0.00');
   });
 
   it('should handle token input correctly', () => {

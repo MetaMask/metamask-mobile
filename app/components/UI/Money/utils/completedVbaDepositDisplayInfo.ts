@@ -1,9 +1,8 @@
 import BigNumber from 'bignumber.js';
 import { IconName } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../locales/i18n';
-import { getFormatters } from '../../../hooks/useFormatters';
+import { formatMusdAmount } from './moneyAmount';
 import type { MoneyTransactionDisplayInfo } from '../hooks/useMoneyTransactionDisplayInfo';
-import { MUSD_TOKEN } from '../../Earn/constants/musd';
 import { moneyFormatUsd } from './moneyFormatFiat';
 import type { CompletedVbaDepositDisplayInput } from '../types/completedVbaDeposit';
 
@@ -58,16 +57,10 @@ export function completedVbaDepositDisplayInfo(
     };
   }
 
-  const formattedAmount = getFormatters().formatToken(
-    amountAsNumber,
-    MUSD_TOKEN.symbol,
-    { minimumFractionDigits: 2, maximumFractionDigits: 2 },
-  );
-
   return {
     description: strings('money.transaction.bank_transfer'),
     label: strings('money.transaction.deposited'),
-    primaryAmount: `+${formattedAmount}`,
+    primaryAmount: formatMusdAmount(amount, true),
     fiatAmount: `+${moneyFormatUsd(amount)}`,
     isIncoming: true,
     icon: IconName.Add,

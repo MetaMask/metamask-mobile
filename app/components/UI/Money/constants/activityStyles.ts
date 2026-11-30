@@ -2,7 +2,8 @@ import {
   type TransactionMeta,
   TransactionType as EvmTransactionType,
 } from '@metamask/transaction-controller';
-import { getFormatters } from '../../../hooks/useFormatters';
+import BigNumber from 'bignumber.js';
+import { formatMusdAmount } from '../utils/moneyAmount';
 import { fromTokenMinimalUnit } from '../../../../util/number/bigint';
 import {
   isMusdOnMoneyAccountChain,
@@ -129,10 +130,7 @@ export function getMusdDisplayAmountFromTransactionMeta(
   const num = parseFloat(humanReadable);
   if (isNaN(num)) return '';
   const prefix = getMoneyAmountPrefixForTransactionMeta(tx);
-  return `${prefix}${getFormatters().formatToken(num, meta.symbol, {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  })}`;
+  return formatMusdAmount(new BigNumber(num), prefix === '+', meta.symbol);
 }
 
 export function isIncomingMoneyTransactionMeta(tx: TransactionMeta): boolean {

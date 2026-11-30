@@ -41,7 +41,7 @@ export const getEstimatedAnnualRewards = (
     !Number.isNaN(estimatedAnnualRewardsDecimal) &&
     estimatedAnnualRewardsTokenMinimalUnit !== '0'
   ) {
-    // Below $1 keep cents ($0.50); above, round up to a whole amount ($2.30 → $3.00).
+    // Below $1 keep cents ($0.50); above, round up to a whole amount ($2.30 → $3).
     const numDecimalPlacesToShow = estimatedAnnualRewardsDecimal > 1 ? 0 : 2;
 
     const roundedRewards = new BigNumber(estimatedAnnualRewardsDecimal)
@@ -55,6 +55,10 @@ export const getEstimatedAnnualRewards = (
       : getFormatters().formatCurrency(
           roundedRewards,
           currentCurrency.toUpperCase(),
+          {
+            minimumFractionDigits: numDecimalPlacesToShow,
+            maximumFractionDigits: numDecimalPlacesToShow,
+          },
         );
     estimatedAnnualRewardsTokenFormatted =
       renderFromTokenMinimalUnit(
