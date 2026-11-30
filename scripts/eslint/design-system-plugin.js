@@ -14,7 +14,7 @@
 
 const SPACING_RULE_ID = 'design-system/spacing-grid';
 
-const MISSING_REASON_MESSAGE = `An eslint-disable for ${SPACING_RULE_ID} needs a reason: add "-- <why>" after the rule name.`;
+const MISSING_REASON_MESSAGE = `An eslint-disable for ${SPACING_RULE_ID} needs a reason. Add "-- " after the rule name, or fix the spacing instead.`;
 
 const spacingGridDisableReason = {
   meta: {

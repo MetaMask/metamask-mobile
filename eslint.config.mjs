@@ -77,9 +77,9 @@ const ARBITRARY_SPACING_CLASS =
   '/(^|[\\s:!])-?((m|p)[trblxyse]?|gap(-[xy])?)-\\[-?\\d/';
 const CLASS_ATTRIBUTE = '/^(className|twClassName)$/';
 const OFF_GRID_MESSAGE =
-  'Spacing is off the 4px grid. Use a multiple of 4, or a Tailwind class or Box spacing prop (1 = 4px). A 2px half-step or optical offset needs an eslint-disable comment that says why.';
+  'Spacing is off the 4px grid. Use a Tailwind spacing class (p-4 = 16px, p-0.5 = 2px), or a multiple of 4. A 2px half-step or optical offset needs an eslint-disable comment that says why.';
 const ARBITRARY_SPACING_MESSAGE =
-  'Arbitrary spacing values like p-[15px] skip the 4px grid. Use a spacing step (p-4 = 16px, p-0.5 = 2px). An optical offset needs an eslint-disable comment that says why.';
+  'Arbitrary spacing values like p-[15px] skip the 4px grid. Use a Tailwind spacing class (p-4 = 16px, p-0.5 = 2px). An optical offset needs an eslint-disable comment that says why.';
 const spacingGridSelectors = [
   {
     selector: `Property[key.name=${SPACING_KEY}] > Literal[raw=${OFF_GRID_NUMBER}]`,
