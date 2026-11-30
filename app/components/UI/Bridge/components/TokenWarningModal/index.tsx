@@ -196,10 +196,7 @@ const TokenWarningModalSheet = ({
               size={IconSize.Xl}
               color={headlineIconColor}
             />
-            <Text
-              variant={TextVariant.HeadingMd}
-              className="mt-4 text-center"
-            >
+            <Text variant={TextVariant.HeadingMd} className="mt-4 text-center">
               {title}
             </Text>
             {isMalicious ? (
