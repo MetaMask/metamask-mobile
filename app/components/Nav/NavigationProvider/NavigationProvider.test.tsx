@@ -16,6 +16,7 @@ import { endTrace, trace, TraceName } from '../../../util/trace';
 import { getNavIntegration } from '../../../util/sentry/utils';
 import { endNavigationInitializationAppStart } from '../../../util/sentry/navigationInitializationAppStart';
 import { handleDeeplinkNavigationStateChange } from '../../../core/Performance/DeeplinkPerformance';
+import { handleHomepageReadyNavigationStateChange } from '../../../core/Performance/HomepageReady';
 import { AppThemeKey } from '../../../util/theme/models';
 import {
   resetNavigationAnalyticsAttributionForTests,
@@ -65,6 +66,10 @@ jest.mock('react-redux', () => ({
 
 jest.mock('../../../core/Performance/DeeplinkPerformance', () => ({
   handleDeeplinkNavigationStateChange: jest.fn(),
+}));
+
+jest.mock('../../../core/Performance/HomepageReady', () => ({
+  handleHomepageReadyNavigationStateChange: jest.fn(),
 }));
 
 const mockCapturedNavContainerProps: {
@@ -264,6 +269,9 @@ describe('NavigationProvider', () => {
     expect(handleDeeplinkNavigationStateChange).toHaveBeenCalledWith({
       focusedRouteNames: ['HomeNav', 'TrendingView'],
     });
+    expect(handleHomepageReadyNavigationStateChange).toHaveBeenCalledWith({
+      focusedRouteNames: ['HomeNav', 'TrendingView'],
+    });
   });
 
   it('records the leaf route when a stack pushes', () => {
@@ -384,6 +392,7 @@ describe('NavigationProvider', () => {
     mockCapturedNavContainerProps.onStateChange?.(undefined);
 
     expect(handleDeeplinkNavigationStateChange).not.toHaveBeenCalled();
+    expect(handleHomepageReadyNavigationStateChange).not.toHaveBeenCalled();
   });
 
   it('Measures performance trace order when navigation provider is initialized', () => {

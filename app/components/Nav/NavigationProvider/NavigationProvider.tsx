@@ -24,6 +24,7 @@ import { NavigationProviderProps } from './types';
 import { getNavIntegration } from '../../../util/sentry/utils';
 import { endNavigationInitializationAppStart } from '../../../util/sentry/navigationInitializationAppStart';
 import { handleDeeplinkNavigationStateChange } from '../../../core/Performance/DeeplinkPerformance';
+import { handleHomepageReadyNavigationStateChange } from '../../../core/Performance/HomepageReady';
 import {
   focusedRouteFromNavigationState,
   recordFocusedRoute,
@@ -109,8 +110,12 @@ const NavigationProvider: React.FC<NavigationProviderProps> = ({
     if (focusedRoute) {
       recordFocusedRoute(focusedRoute);
     }
+    const focusedRouteNames = collectFocusedRouteNames(state);
     handleDeeplinkNavigationStateChange({
-      focusedRouteNames: collectFocusedRouteNames(state),
+      focusedRouteNames,
+    });
+    handleHomepageReadyNavigationStateChange({
+      focusedRouteNames,
     });
   };
 

@@ -33,9 +33,12 @@ import { isNetworkUiRedesignEnabled } from '../../../util/networks/isNetworkUiRe
 import Logger from '../../../util/Logger';
 
 const mockQueueColdHomepageReadyTrace = jest.fn();
+const mockDiscardColdHomepageReadyTrace = jest.fn();
 jest.mock('../../../core/Performance/HomepageReady', () => ({
   queueColdHomepageReadyTrace: (...args: unknown[]) =>
     mockQueueColdHomepageReadyTrace(...args),
+  discardColdHomepageReadyTrace: (...args: unknown[]) =>
+    mockDiscardColdHomepageReadyTrace(...args),
 }));
 
 const initialState: DeepPartial<RootState> = {
@@ -1432,6 +1435,40 @@ describe('App', () => {
       });
 
       expect(mockQueueColdHomepageReadyTrace).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not queue Homepage Ready when a new user completes onboarding after mount', () => {
+      const newUserState: DeepPartial<RootState> = {
+        ...getHomepageReadyState(false),
+        user: {
+          ...initialState.user,
+          existingUser: false,
+        },
+      };
+      const unlockedExistingUserState = getHomepageReadyState(true);
+      const store = createStore((state: unknown | undefined, action) => {
+        if (action.type === 'TEST/ONBOARDING_COMPLETE') {
+          return unlockedExistingUserState;
+        }
+        return state ?? newUserState;
+      }, newUserState as unknown);
+      const Providers = ({ children }: { children: React.ReactElement }) => (
+        <NavigationContainer>
+          <Provider store={store}>
+            <ThemeContext.Provider value={mockTheme}>
+              {children}
+            </ThemeContext.Provider>
+          </Provider>
+        </NavigationContainer>
+      );
+
+      render(<App />, { wrapper: Providers });
+
+      act(() => {
+        store.dispatch({ type: 'TEST/ONBOARDING_COMPLETE' });
+      });
+
+      expect(mockQueueColdHomepageReadyTrace).not.toHaveBeenCalled();
     });
   });
 
