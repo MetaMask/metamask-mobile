@@ -11,7 +11,7 @@ import { MpcMoneyKeyring } from './MpcMoneyKeyring';
 import { importLegacyBackup } from './legacy-backup-import';
 
 // Only dev is deployed so far.
-const MPC_CLOUD_URL =
+export const MPC_CLOUD_URL =
   // Empty env overrides must fall back to the dev endpoint.
   // oxlint-disable-next-line typescript/prefer-nullish-coalescing
   process.env.MM_MONEY_MPC_CLOUD_URL ||

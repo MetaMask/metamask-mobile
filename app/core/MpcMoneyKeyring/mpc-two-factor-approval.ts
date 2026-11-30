@@ -3,9 +3,11 @@ import type {
   RequestMfaApprovalRequest,
 } from '@metamask/profile-sync-controller/sdk';
 import { bytesToHex } from '@metamask/utils';
+import { MONEY_MPC_SIGN_OPERATION } from './constants';
+import { MPC_CLOUD_URL } from './mpc-money-keyring-builder';
 
-/** The dev MPC service, as the auth API lists it in its allowed audiences. */
-export const MPC_APPROVAL_AUDIENCE = 'mpc-service.dev-api.cx.metamask.io';
+/** The MPC service host, as the auth API lists it in its allowed audiences. */
+export const MPC_APPROVAL_AUDIENCE = new URL(MPC_CLOUD_URL).host;
 
 export interface MpcTwoFactorApprovalOptions {
   requestMfaApproval: (
@@ -24,7 +26,7 @@ export const createMpcTwoFactorApproval =
       audiences: [MPC_APPROVAL_AUDIENCE],
       requireVerification: true,
       includeIdentifiers: false,
-      reason: { operation: 'money.mpcSign' },
+      reason: { operation: MONEY_MPC_SIGN_OPERATION },
     };
     await verify();
     return (await requestMfaApproval(request)).approval;
