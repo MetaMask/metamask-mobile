@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { View, ScrollView } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import Engine from '../../../../core/Engine';
 import Text, {
@@ -49,6 +49,7 @@ export const createSnapSettingsNavDetails =
   createNavigationDetails<SnapSettingsProps>(Routes.SNAPS.SNAP_SETTINGS);
 
 const SnapSettings = () => {
+  const { bottom: bottomInset } = useSafeAreaInsets();
   const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const { styles, theme } = useStyles(stylesheet, {});
   const { colors } = theme;
@@ -150,8 +151,7 @@ const SnapSettings = () => {
 
   return (
     <>
-      <SafeAreaView
-        edges={{ bottom: 'additive' }}
+      <View
         style={[
           styles.snapSettingsContainer,
           { backgroundColor: colors.background.default },
@@ -171,7 +171,10 @@ const SnapSettings = () => {
         />
         <ScrollView
           testID={SNAP_SETTINGS_SCROLLVIEW}
-          contentContainerStyle={styles.scrollContent}
+          contentContainerStyle={[
+            styles.scrollContent,
+            { paddingBottom: bottomInset },
+          ]}
         >
           <SnapDetails snap={snap} />
           <View style={styles.itemPaddedContainer}>
@@ -208,7 +211,7 @@ const SnapSettings = () => {
             </Button>
           </View>
         </ScrollView>
-      </SafeAreaView>
+      </View>
       {shouldRenderRemoveSnapAccountWarning && (
         <KeyringSnapRemovalWarning
           snap={snap}
