@@ -87,7 +87,6 @@ export abstract class BaseGoogleLoginHandler extends BaseLoginHandler {
       usePKCE: true,
       state,
       prompt: [Prompt.SelectAccount],
-      ...(this.hasCallerNonce ? { extraParams: { nonce: this.nonce } } : {}),
     });
 
     const result = await authRequest.promptAsync(

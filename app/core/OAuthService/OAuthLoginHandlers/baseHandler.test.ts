@@ -118,6 +118,14 @@ describe('BaseLoginHandler', () => {
     });
   });
 
+  describe('getProviderIdToken', () => {
+    it('rejects as unsupported on the base handler', async () => {
+      await expect(mockHandler.getProviderIdToken()).rejects.toMatchObject({
+        code: OAuthErrorType.UnsupportedPlatform,
+      });
+    });
+  });
+
   describe('abstract properties', () => {
     it('authConnection is correct', () => {
       expect(mockHandler.authConnection).toBe(AuthConnection.Google);
