@@ -27,10 +27,9 @@ interface ResolvedAccountsApiAmount {
 }
 
 /**
- * Resolves the signed dollar line for an Accounts API row. Card and cashback
- * rows prefer a historical or approximate valuation over the raw settlement
- * amount. Refunds and bank transfers ignore that valuation and use the
- * settlement amount.
+ * Card and cashback rows prefer a historical or approximate valuation over
+ * the raw settlement amount. Refunds and bank transfers ignore that valuation
+ * and use the settlement amount.
  */
 function resolveAccountsApiAmount(
   activity: AccountsApiActivity,
@@ -73,8 +72,7 @@ function withCardEnrichment(
   base: MoneyTransactionDisplayInfo,
   enrichment: CardTransaction,
 ): MoneyTransactionDisplayInfo {
-  // originalAmount is the merchant-currency amount from the Card provider;
-  // USD purchases have no secondary line.
+  // originalAmount is the merchant-currency amount from the Card provider.
   const original = enrichment.originalAmount;
   const secondaryAmount =
     original && original.currency.toUpperCase() !== 'USD'
@@ -147,8 +145,7 @@ export function accountsApiActivityDisplayInfo(
  * The Money activity list is a neobanking ledger: one dollar amount per row,
  * with the same sign and colour as other inflows and outflows. Any
  * merchant-currency secondary line stays on
- * {@link accountsApiActivityDisplayInfo} for the details screen. Pending and
- * unavailable valuations have no dollar figure yet, so the placeholder stays.
+ * {@link accountsApiActivityDisplayInfo} for the details screen.
  */
 export function accountsApiActivityListDisplayInfo(
   activity: AccountsApiActivity,
