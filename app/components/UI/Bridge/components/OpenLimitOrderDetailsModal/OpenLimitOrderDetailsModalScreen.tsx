@@ -1,14 +1,11 @@
 import React, { useCallback } from 'react';
 import { useNavigation } from '@react-navigation/native';
-import { useSelector } from 'react-redux';
 import { strings } from '../../../../../../locales/i18n';
 import Routes from '../../../../../constants/navigation/Routes';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
-import { selectCurrentCurrency } from '../../../../../selectors/currencyRateController';
+import { formatTimestampToDateTime } from '../../../../../util/date';
 import { useParams } from '../../../../../util/navigation/navUtils';
-import { useFiatToUsdRate } from '../../hooks/useFiatToUsdRate';
 import { formatLimitOrderAmount } from '../../utils/limitOrders/formatLimitOrderAmount';
-import { formatLimitOrderDate } from '../../utils/limitOrders/formatLimitOrderDate';
 import { getLimitOrderTokens } from '../../utils/limitOrders/getLimitOrderTokens';
 import { OpenLimitOrderDetailsModal } from './OpenLimitOrderDetailsModal';
 import type { OpenLimitOrderDetailsModalParams } from './types';
@@ -17,15 +14,11 @@ import { getTriggerPrice } from './utils';
 export const OpenLimitOrderDetailsModalScreen = () => {
   const navigation = useNavigation<AppNavigationProp>();
   const { order } = useParams<OpenLimitOrderDetailsModalParams>();
-  const currentCurrency = useSelector(selectCurrentCurrency);
   const { sourceToken, destinationToken } = getLimitOrderTokens(order);
-  const fiatToUsdRate = useFiatToUsdRate(sourceToken.chainId);
-  const { triggerPrice, triggerToken, usdTriggerPrice } = getTriggerPrice(
+  const { triggerPrice, triggerToken, triggerDirection } = getTriggerPrice(
     order,
     sourceToken,
     destinationToken,
-    currentCurrency,
-    fiatToUsdRate,
   );
 
   const handleCancelOrder = useCallback(() => {
@@ -39,9 +32,11 @@ export const OpenLimitOrderDetailsModalScreen = () => {
     <OpenLimitOrderDetailsModal
       sourceToken={sourceToken}
       destToken={destinationToken}
-      // Only an open order can be cancelled, which is the sole action this
-      // sheet offers, so it is the only status the tab row opens it for.
-      status={strings('bridge.limit.in_progress')}
+      status={
+        order.isCancellable
+          ? strings('bridge.limit.open')
+          : strings('bridge.limit.in_progress')
+      }
       submittedAmount={strings('bridge.limit.quote_unit', {
         amount: formatLimitOrderAmount(
           order.src.amount,
@@ -51,8 +46,11 @@ export const OpenLimitOrderDetailsModalScreen = () => {
       })}
       triggerPrice={triggerPrice}
       triggerToken={triggerToken}
-      usdTriggerPrice={usdTriggerPrice}
-      expiry={formatLimitOrderDate(order.timingData.expiresAt)}
+      triggerDirection={triggerDirection}
+      expiry={
+        formatTimestampToDateTime(Date.parse(order.timingData.expiresAt)) ??
+        '--'
+      }
       onCancelOrder={
         order.isCancellable === false ? undefined : handleCancelOrder
       }

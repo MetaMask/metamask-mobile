@@ -3,6 +3,7 @@ import {
   BoxAlignItems,
   BoxFlexDirection,
   BoxJustifyContent,
+  type BottomSheetRef,
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
@@ -18,7 +19,6 @@ import { ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useSelector } from 'react-redux';
 import { strings } from '../../../../../../locales/i18n';
-import { BottomSheetRef } from '../../../../../component-library/components/BottomSheets/BottomSheet';
 import Engine from '../../../../../core/Engine';
 import { TraceName } from '../../../../../util/trace';
 import { PredictBuyPreviewSelectorsIDs } from '../../Predict.testIds';
@@ -37,12 +37,18 @@ import PredictOrderRetrySheet from '../../components/PredictOrderRetrySheet';
 import PredictPayWithAnyTokenInfo from './components/PredictPayWithAnyTokenInfo';
 import { PredictPayWithRow } from './components/PredictPayWithRow';
 import PredictQuickAmounts from './components/PredictQuickAmounts';
+import { CHAIN_IDS } from '@metamask/transaction-controller';
 import { useMoneyAccountDepositAndOrder } from '../../../../Views/confirmations/hooks/pay/useMoneyAccountDepositAndOrder';
+import { useIsMoneyAccountPaymentOverride } from '../../../../Views/confirmations/hooks/pay/useIsMoneyAccountPaymentOverride';
+import { POLYGON_PUSD } from '../../../../Views/confirmations/constants/predict';
+import { useAddToken } from '../../../../Views/confirmations/hooks/tokens/useAddToken';
 import { usePredictBuyAvailableBalance } from './hooks/usePredictBuyAvailableBalance';
 import { usePredictBuyConditions } from './hooks/usePredictBuyConditions';
 import { usePredictBuyInfo } from './hooks/usePredictBuyInfo';
 import { usePredictBuyInputState } from './hooks/usePredictBuyInputState';
 import { usePredictBuyActions } from './hooks/usePredictBuyActions';
+import { usePredictBalance } from '../../hooks/usePredictBalance';
+import { usePredictPaymentToken } from '../../hooks/usePredictPaymentToken';
 import { usePredictMeasurement } from '../../hooks/usePredictMeasurement';
 import { usePredictOrderPreview } from '../../hooks/usePredictOrderPreview';
 import { usePredictOrderRetry } from '../../hooks/usePredictOrderRetry';
@@ -52,7 +58,8 @@ import {
   selectPredictFakOrdersEnabledFlag,
   selectPredictWithAnyTokenEnabledFlag,
 } from '../../selectors/featureFlags';
-import { Side } from '../../types';
+import { ActiveOrderState, Side } from '../../types';
+import { MINIMUM_BET } from '../../constants/transactions';
 import {
   PredictBuyPreviewProps,
   PredictNavigationParamList,
@@ -61,7 +68,7 @@ import Routes from '../../../../../constants/navigation/Routes';
 import { PredictTradeStatus } from '../../constants/eventNames';
 import { parseAnalyticsProperties } from '../../utils/analytics';
 import { formatPrice } from '../../utils/format';
-import { buildPredictFeeBreakdownAmounts } from '../../utils/orders';
+import { buildPredictFeeBreakdowns } from '../../utils/orders';
 import { getDisplayBuyPrice } from '../../utils/prices';
 import { usePredictBuyError } from './hooks/usePredictBuyError';
 import { usePredictActiveOrder } from '../../hooks/usePredictActiveOrder';
@@ -141,6 +148,10 @@ const PredictBuyWithAnyToken = (props: PredictBuyPreviewProps) => {
   const { deposit } = usePredictDeposit();
 
   const [isFeeBreakdownVisible, setIsFeeBreakdownVisible] = useState(false);
+  const [hasOpenedPaymentSelector, setHasOpenedPaymentSelector] =
+    useState(false);
+  const [hasUserPickedPaymentSource, setHasUserPickedPaymentSource] =
+    useState(false);
 
   const payWithAnyTokenEnabled = useSelector(
     selectPredictWithAnyTokenEnabledFlag,
@@ -155,16 +166,27 @@ const PredictBuyWithAnyToken = (props: PredictBuyPreviewProps) => {
         entryPoint,
         predictFeedTab,
         predictScreen,
+        outcome,
       ),
-    [market, outcomeToken, entryPoint, predictFeedTab, predictScreen],
+    [market, outcomeToken, entryPoint, predictFeedTab, predictScreen, outcome],
   );
 
   const { availableBalance, isBalanceLoading, isPredictBalanceSelected } =
     usePredictBuyAvailableBalance();
+  const { data: predictBalance, isLoading: isPredictBalanceLoading } =
+    usePredictBalance();
+  const { selectedPaymentToken } = usePredictPaymentToken();
+  const [paymentTokenAtSelectorOpen, setPaymentTokenAtSelectorOpen] =
+    useState<typeof selectedPaymentToken>(null);
+  const isMoneyAccountSelected = useIsMoneyAccountPaymentOverride();
 
-  // Money Account is not reachable through this view's own pay-token
-  // defaulting, so opt this flow into the shared money-account selection.
-  useMoneyAccountDepositAndOrder();
+  useAddToken({
+    chainId: CHAIN_IDS.POLYGON,
+    decimals: POLYGON_PUSD.decimals,
+    name: POLYGON_PUSD.name,
+    symbol: POLYGON_PUSD.symbol,
+    tokenAddress: POLYGON_PUSD.address,
+  });
 
   const {
     currentValue,
@@ -200,6 +222,7 @@ const PredictBuyWithAnyToken = (props: PredictBuyPreviewProps) => {
     preview,
     error: previewError,
     isCalculating: isPreviewCalculating,
+    refetchPreview,
   } = usePredictOrderPreview({
     marketId: market.id,
     outcomeId: outcome.id,
@@ -243,7 +266,76 @@ const PredictBuyWithAnyToken = (props: PredictBuyPreviewProps) => {
     isConfirming,
     isPlacingOrder,
   });
-  const feeBreakdown = buildPredictFeeBreakdownAmounts({
+
+  const requiredPredictBalance = Math.max(
+    MINIMUM_BET,
+    currentValue,
+    totalPayForPredictBalance,
+  );
+  const isPredictBalanceCoveringOrder =
+    !isPredictBalanceLoading &&
+    predictBalance !== undefined &&
+    predictBalance >= requiredPredictBalance;
+  const isExplicitTokenSelection =
+    hasOpenedPaymentSelector &&
+    Boolean(selectedPaymentToken) &&
+    selectedPaymentToken !== paymentTokenAtSelectorOpen;
+
+  // Money Account is not reachable through this view's own pay-token
+  // defaulting, so opt this flow into the shared money-account selection.
+  // Hold automatic/flag selection back while the Predict balance is still
+  // loading, already covers the order, or after the user explicitly picked a
+  // payment source in Pay with (manual picks ignore `disable`).
+  useMoneyAccountDepositAndOrder({
+    disable:
+      isPredictBalanceLoading ||
+      predictBalance === undefined ||
+      isPredictBalanceCoveringOrder ||
+      isExplicitTokenSelection ||
+      hasUserPickedPaymentSource,
+  });
+
+  // All three Money Account selection paths (manual row, automatic fallback,
+  // remote-flag default) write `paymentOverride` on TransactionPayController
+  // without notifying PredictController. Move the active order to
+  // PAY_WITH_ANY_TOKEN here so handleConfirm runs onApprovalConfirm and
+  // placeOrder takes the deposit-and-order branch.
+  const wasMoneyAccountSelectedRef = useRef(false);
+  useEffect(() => {
+    const wasMoneyAccountSelected = wasMoneyAccountSelectedRef.current;
+    const didSelectMoneyAccount =
+      isMoneyAccountSelected && !wasMoneyAccountSelected;
+    wasMoneyAccountSelectedRef.current = isMoneyAccountSelected;
+
+    if (
+      isExplicitTokenSelection ||
+      (hasOpenedPaymentSelector &&
+        wasMoneyAccountSelected &&
+        !isMoneyAccountSelected)
+    ) {
+      setHasUserPickedPaymentSource(true);
+    }
+
+    if (!isMoneyAccountSelected) {
+      return;
+    }
+
+    if (
+      didSelectMoneyAccount ||
+      activeOrder?.state === ActiveOrderState.PREVIEW
+    ) {
+      Engine.context.PredictController.enterPayWithAnyToken({
+        clearError: didSelectMoneyAccount,
+      });
+    }
+  }, [
+    isMoneyAccountSelected,
+    activeOrder?.state,
+    isExplicitTokenSelection,
+    hasOpenedPaymentSelector,
+  ]);
+  const { feeBreakdown, originalFeeBreakdown } = buildPredictFeeBreakdowns({
+    preview,
     side: Side.BUY,
     order: currentValue,
     metamaskFee,
@@ -278,6 +370,7 @@ const PredictBuyWithAnyToken = (props: PredictBuyPreviewProps) => {
     errorMessageSource,
     buyErrorBanner,
     isOrderNotFilled,
+    retryOrderState,
     resetOrderNotFilled,
     clearBuyErrorBanner,
   } = usePredictBuyError({
@@ -303,10 +396,16 @@ const PredictBuyWithAnyToken = (props: PredictBuyPreviewProps) => {
     [isCurrentTokenInsufficient, hasAlternativeBalance],
   );
 
-  const handleChangePaymentMethod = useCallback(() => {
+  const handlePaymentSelectorOpen = useCallback(() => {
+    setHasOpenedPaymentSelector(true);
+    setPaymentTokenAtSelectorOpen(selectedPaymentToken);
     lockPaymentSelectorNavigation();
+  }, [lockPaymentSelectorNavigation, selectedPaymentToken]);
+
+  const handleChangePaymentMethod = useCallback(() => {
+    handlePaymentSelectorOpen();
     navigation.navigate(Routes.CONFIRMATION_PAY_WITH_BOTTOM_SHEET);
-  }, [lockPaymentSelectorNavigation, navigation]);
+  }, [handlePaymentSelectorOpen, navigation]);
 
   const handleAddFunds = useCallback(() => {
     if (isSheetMode) {
@@ -315,7 +414,7 @@ const PredictBuyWithAnyToken = (props: PredictBuyPreviewProps) => {
         params: { autoDeposit: true },
       });
     } else {
-      deposit();
+      deposit(); // NOSONAR
     }
   }, [deposit, isSheetMode, navigation]);
 
@@ -363,15 +462,16 @@ const PredictBuyWithAnyToken = (props: PredictBuyPreviewProps) => {
     activeOrder?.paymentTokenSymbol,
   ]);
 
-  const { handleConfirm, placeOrder } = usePredictBuyActions({
-    analyticsProperties,
-    preview,
-    amountUsd: currentValue,
-    setIsConfirming,
-    isSheetMode,
-    onClose,
-    transactionActiveAbTests,
-  });
+  const { handleConfirm, placeOrder, lastSubmittedPreview } =
+    usePredictBuyActions({
+      analyticsProperties,
+      preview,
+      amountUsd: currentValue,
+      setIsConfirming,
+      isSheetMode,
+      onClose,
+      transactionActiveAbTests,
+    });
 
   useEffect(() => {
     if (!isPreviewCalculating) {
@@ -390,14 +490,20 @@ const PredictBuyWithAnyToken = (props: PredictBuyPreviewProps) => {
   const {
     retrySheetRef,
     retrySheetVariant,
+    retryQuote,
+    retryPreviousPrice,
     isRetrying,
-    handleRetryWithBestPrice,
+    handleRetry,
+    handleRetryConfirm,
   } = usePredictOrderRetry({
     preview,
+    refetchPreview,
+    lastSubmittedPreview,
     placeOrder,
     analyticsProperties,
     isOrderNotFilled,
     resetOrderNotFilled,
+    orderState: retryOrderState,
     isSheetMode,
     attempt: Engine.context.PredictController.getRetryablePredictBuyAttempt(),
   });
@@ -427,11 +533,15 @@ const PredictBuyWithAnyToken = (props: PredictBuyPreviewProps) => {
     clearBuyErrorBanner,
   ]);
 
-  // When the banner appears in sheet mode, close the keypad so the Retry CTA
-  // + banner are immediately visible without the user having to dismiss the
-  // keyboard.
+  // When the banner appears in sheet mode, close the keypad once so the Retry
+  // CTA + banner are immediately visible without blocking the user from
+  // tapping the amount field to re-open the keypad and edit the amount.
+  const wasBannerActiveRef = useRef(false);
   useEffect(() => {
-    if (isSheetMode && isBannerActive && isKeypadOpen) {
+    const didBannerAppear = isBannerActive && !wasBannerActiveRef.current;
+    wasBannerActiveRef.current = isBannerActive;
+
+    if (isSheetMode && didBannerAppear && isKeypadOpen) {
       setIsKeypadOpen(false);
     }
   }, [isSheetMode, isBannerActive, isKeypadOpen, setIsKeypadOpen]);
@@ -442,7 +552,15 @@ const PredictBuyWithAnyToken = (props: PredictBuyPreviewProps) => {
     }
 
     if (isBannerActive) {
-      handleRetryWithBestPrice();
+      if (isOrderNotFilled && (retryOrderState ?? 'unknown') === 'unknown') {
+        void handleRetry();
+      } else {
+        // Non-fill banners (order_failed, payment_failed) or blocked retry
+        // states (e.g. PAY_WITH_ANY_TOKEN where a blind CLOB retry without
+        // deposit is unsafe) clear the banner so the action button returns to
+        // the normal confirm path instead of silently doing nothing.
+        clearBuyErrorBanner();
+      }
       return;
     }
     if (isChangePaymentMode) {
@@ -453,13 +571,16 @@ const PredictBuyWithAnyToken = (props: PredictBuyPreviewProps) => {
       handleAddFunds();
       return;
     }
-    handleConfirm();
+    handleConfirm(); // NOSONAR
   }, [
     isBannerActive,
     isPaymentSelectorNavigationLocked,
     isChangePaymentMode,
     isAddFundsMode,
-    handleRetryWithBestPrice,
+    isOrderNotFilled,
+    retryOrderState,
+    handleRetry,
+    clearBuyErrorBanner,
     handleChangePaymentMethod,
     handleAddFunds,
     handleConfirm,
@@ -521,7 +642,7 @@ const PredictBuyWithAnyToken = (props: PredictBuyPreviewProps) => {
         <Box
           flexDirection={BoxFlexDirection.Column}
           alignItems={BoxAlignItems.Center}
-          twClassName="w-full py-4"
+          twClassName="w-full pt-6 pb-8"
         >
           <PredictBuyAmountSection
             currentValueUSDString={currentValueUSDString}
@@ -535,6 +656,13 @@ const PredictBuyWithAnyToken = (props: PredictBuyPreviewProps) => {
             isPlacingOrder={isPlacingOrder}
             hideAvailableBalance={isSheetMode}
           />
+          {shouldRenderInlineError && (
+            <PredictBuyError
+              errorMessage={
+                shouldSuppressInlineError ? undefined : errorMessage
+              }
+            />
+          )}
         </Box>
       ) : (
         <ScrollView
@@ -563,13 +691,13 @@ const PredictBuyWithAnyToken = (props: PredictBuyPreviewProps) => {
             {payWithAnyTokenEnabled && (
               <PredictPayWithRow
                 disabled={isPlacingOrder || isPaymentSelectorNavigationLocked}
-                onPaymentSelectorOpen={lockPaymentSelectorNavigation}
+                onPaymentSelectorOpen={handlePaymentSelectorOpen}
               />
             )}
           </Box>
         </ScrollView>
       )}
-      {shouldRenderInlineError && (
+      {!isSheetMode && shouldRenderInlineError && (
         <PredictBuyError
           errorMessage={shouldSuppressInlineError ? undefined : errorMessage}
         />
@@ -600,7 +728,7 @@ const PredictBuyWithAnyToken = (props: PredictBuyPreviewProps) => {
               availableBalance={
                 isAvailableBalanceLoading ? undefined : availableBalanceDisplay
               }
-              onPaymentSelectorOpen={lockPaymentSelectorNavigation}
+              onPaymentSelectorOpen={handlePaymentSelectorOpen}
             />
           )}
           {/* Always enabled when rendered: in legacy mode the parent only
@@ -610,6 +738,8 @@ const PredictBuyWithAnyToken = (props: PredictBuyPreviewProps) => {
             disabled={false}
             loading={isPayFeesLoading}
             total={total}
+            originalTotal={originalFeeBreakdown?.total}
+            feePolicy={preview?.feePolicy}
             rewardsFeeAmountUsd={rewardsFeeAmount}
             rewardsLoadingOverride={isUserChangeTriggeringCalculation}
             handleFeesInfoPress={handleFeesInfoPress}
@@ -675,6 +805,8 @@ const PredictBuyWithAnyToken = (props: PredictBuyPreviewProps) => {
           ref={feeBreakdownSheetRef}
           providerFee={feeBreakdown.exchangeFee}
           metamaskFee={feeBreakdown.metamaskFee}
+          originalTotal={originalFeeBreakdown?.total}
+          feePolicy={preview?.feePolicy}
           depositFee={feeBreakdown.depositFee}
           sharePrice={
             preview?.sharePrice ?? getDisplayBuyPrice(outcomeToken) ?? 0
@@ -689,11 +821,11 @@ const PredictBuyWithAnyToken = (props: PredictBuyPreviewProps) => {
       <PredictOrderRetrySheet
         ref={retrySheetRef}
         variant={retrySheetVariant}
-        sharePrice={
-          preview?.sharePrice ?? getDisplayBuyPrice(outcomeToken) ?? 0
-        }
+        preview={retryQuote}
+        previousPrice={retryPreviousPrice}
         side={Side.BUY}
-        onRetry={handleRetryWithBestPrice}
+        onRetry={handleRetry}
+        onConfirm={handleRetryConfirm}
         onDismiss={handleRetryDismiss}
         isRetrying={isRetrying}
       />

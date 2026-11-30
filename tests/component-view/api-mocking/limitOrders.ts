@@ -1,7 +1,8 @@
 // eslint-disable-next-line import-x/no-extraneous-dependencies
-import nock, { type Scope } from 'nock';
+import nock from 'nock';
 import Engine from '../../../app/core/Engine';
 import { BRIDGE_API_BASE_URL } from '../../../app/constants/bridge';
+import type { CreatedLimitOrderTransaction } from '../../../app/components/UI/Bridge/api/limitOrders/create/schema';
 import type { getLimitOrders } from '../../../app/components/UI/Bridge/api/limitOrders/getLimitOrders';
 import {
   LimitOrderState,
@@ -21,7 +22,7 @@ interface LimitOrdersDataServiceMockOptions {
 
 export function setupLimitOrdersDataServiceMock({
   // An empty page, so component view tests never reach the API.
-  limitOrders = async () => ({ orders: [] }),
+  limitOrders = async () => ({ orders: [], total: 0 }),
 }: LimitOrdersDataServiceMockOptions = {}) {
   // Captured at call time (not import time) so this composes with other
   // api-mocking helpers (e.g. recurringOrders) regardless of setup order.
@@ -98,7 +99,7 @@ export function setupCancelLimitOrderApiMock({
   },
   delayMs = 0,
   onRequest,
-}: CancelLimitOrderApiMockOptions): Scope {
+}: CancelLimitOrderApiMockOptions): nock.Scope {
   disableNetConnect();
 
   return nock(BRIDGE_API_BASE_URL)
@@ -112,5 +113,47 @@ export function setupCancelLimitOrderApiMock({
 }
 
 export function clearCancelLimitOrderApiMock() {
+  teardownNock();
+}
+
+interface GetLimitOrderApiMockOptions {
+  /**
+   * The order being fetched. The request is only intercepted for its id and
+   * account, and a successful reply echoes it back.
+   */
+  order: LimitOrder;
+  /**
+   * The fill attempts made against the order.
+   */
+  transactions?: CreatedLimitOrderTransaction[];
+  /**
+   * HTTP status to reply with. Anything but 2xx fails the request.
+   */
+  status?: number;
+}
+
+/**
+ * Registers a `GET /v2/orders/limit/{id}` interceptor on the Bridge API,
+ * replying with the order and its fill attempts. Pair with
+ * {@link clearGetLimitOrderApiMock} in `afterEach`.
+ *
+ * @param options - The order to fetch and how the API replies.
+ * @returns The nock scope.
+ */
+export function setupGetLimitOrderApiMock({
+  order,
+  transactions = [],
+  status = 200,
+}: GetLimitOrderApiMockOptions): nock.Scope {
+  disableNetConnect();
+
+  return nock(BRIDGE_API_BASE_URL)
+    .get(`/v2/orders/limit/${encodeURIComponent(order.id)}`)
+    .query({ accountAddress: order.account })
+    .reply(status, { order, transactions })
+    .persist();
+}
+
+export function clearGetLimitOrderApiMock() {
   teardownNock();
 }

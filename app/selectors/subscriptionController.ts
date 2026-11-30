@@ -3,8 +3,9 @@ import {
   getDefaultSubscriptionControllerState,
   MoneyAccountFeature,
   PRODUCT_TYPES,
+  RECURRING_INTERVALS,
+  SUBSCRIPTION_STATUSES,
   selectHasEntitlement,
-  selectIsActiveSubscriber,
   type CachedLastSelectedPaymentMethod,
   type ProductType,
   type Subscription,
@@ -12,10 +13,16 @@ import {
   type SubscriptionControllerState,
 } from '@metamask/subscription-controller';
 import { RootState } from '../reducers';
+import {
+  isActiveSubscriptionStatus,
+  isHubMembershipSubscriptionStatus,
+  isManageableSubscriptionStatus,
+} from '../util/subscription/moneyAccountPlusStatus';
 import { mapMoneyAccountPlusPricing } from '../components/Views/ProSubscription/screens/Benefits/utils/mapMoneyAccountPlusPricing';
 
 const EMPTY_SUBSCRIPTIONS: Subscription[] = [];
 const EMPTY_TRIALED_PRODUCTS: ProductType[] = [];
+
 const MONEY_ACCOUNT_PLUS_FEATURES = Object.values(MoneyAccountFeature);
 
 /**
@@ -92,6 +99,62 @@ export const selectTrialedSubscriptionProducts = createSelector(
 );
 
 /**
+ * Selects whether the user has an active Money Account Plus (Pro)
+ * subscription. Active covers `active`, `trialing`, and `provisional`.
+ *
+ * @param state - The root Redux state.
+ * @returns True when a subscription grants Money Account Plus.
+ */
+export const selectIsMoneyAccountPlusSubscriber = createSelector(
+  selectSubscriptions,
+  (subscriptions) =>
+    subscriptions.some(
+      (subscription) =>
+        isActiveSubscriptionStatus(subscription.status) &&
+        hasProduct(subscription, PRODUCT_TYPES.MONEY_ACCOUNT_PLUS),
+    ),
+);
+
+/**
+ * Selects whether the Plus subscription should open Pro Hub.
+ *
+ * Active, trialing, provisional, awaiting funds, past due, paused, and unpaid
+ * use the MetaMask Orange label and Pro Hub. Canceled, incomplete, and
+ * incomplete-expired plans stay on the join label and Benefits.
+ *
+ * @param state - The root Redux state.
+ * @returns True when the Orange row should label the membership and open Pro Hub.
+ */
+export const selectHasMoneyAccountPlusMembership = createSelector(
+  selectSubscriptions,
+  (subscriptions) =>
+    subscriptions.some(
+      (subscription) =>
+        hasProduct(subscription, PRODUCT_TYPES.MONEY_ACCOUNT_PLUS) &&
+        isHubMembershipSubscriptionStatus(subscription.status),
+    ),
+);
+
+/**
+ * Selects whether the user holds a Money Account Plus subscription they can
+ * still manage. Covers every active status plus `paused`, so a subscriber
+ * whose payment lapsed is routed to Pro Hub rather than the upsell and can
+ * resolve the problem or cancel from Membership.
+ *
+ * @param state - The root Redux state.
+ * @returns True when a manageable Money Account Plus subscription exists.
+ */
+export const selectHasExistingMoneyAccountPlusSubscription = createSelector(
+  selectSubscriptions,
+  (subscriptions) =>
+    subscriptions.some(
+      (subscription) =>
+        isManageableSubscriptionStatus(subscription.status) &&
+        hasProduct(subscription, PRODUCT_TYPES.MONEY_ACCOUNT_PLUS),
+    ),
+);
+
+/**
  * Selects the current subscription that contains the given product. A
  * subscription may contain multiple products; matching is by
  * `subscription.products`.
@@ -144,23 +207,6 @@ export const selectLastSelectedPaymentMethodByProduct = (
   ];
 
 /**
- * Selects whether the user has an active Money Account Plus subscription.
- * Active covers `active`, `trialing`, and `provisional`; every other status
- * fails closed.
- *
- * @param state - The root Redux state.
- * @returns Whether the user is an active Plus subscriber.
- */
-export const selectIsMoneyAccountPlusSubscriber = createSelector(
-  selectSubscriptionControllerState,
-  (subscriptionControllerState): boolean =>
-    selectIsActiveSubscriber(
-      subscriptionControllerState ?? DEFAULT_CONTROLLER_STATE,
-      PRODUCT_TYPES.MONEY_ACCOUNT_PLUS,
-    ),
-);
-
-/**
  * Selects whether the user still holds any Money Account Plus entitlement.
  *
  * Entitlements are granted by the server independently of subscription
@@ -180,6 +226,25 @@ export const selectHasAnyMoneyAccountPlusEntitlement = createSelector(
         PRODUCT_TYPES.MONEY_ACCOUNT_PLUS,
         feature,
       ),
+    ),
+);
+
+/**
+ * Selects whether the JWT grants the Money Account Plus `premiumApy`
+ * entitlement. Entitlements are independent of subscription status, so a
+ * lapsed or paused subscriber keeps premium APY until the server revokes it.
+ * Fails closed when the controller is absent or the feature is omitted.
+ *
+ * @param state - The root Redux state.
+ * @returns Whether the premium APY entitlement is granted.
+ */
+export const selectHasMoneyAccountPremiumApyEntitlement = createSelector(
+  selectSubscriptionControllerState,
+  (subscriptionControllerState): boolean =>
+    selectHasEntitlement(
+      subscriptionControllerState ?? DEFAULT_CONTROLLER_STATE,
+      PRODUCT_TYPES.MONEY_ACCOUNT_PLUS,
+      MoneyAccountFeature.PremiumApy,
     ),
 );
 
@@ -206,3 +271,70 @@ export const selectMoneyAccountPlusSubscription = (
   state: RootState,
 ): Subscription | undefined =>
   selectSubscriptionByProduct(state, PRODUCT_TYPES.MONEY_ACCOUNT_PLUS);
+
+/**
+ * Selects the Money Account Plus subscription to show on Pro Hub.
+ *
+ * Prefers the current subscription at any status. When that list has none,
+ * falls back to the last subscription so a cancelled plan can still render.
+ *
+ * @param state - The root Redux state.
+ * @returns The displayed Plus subscription, or undefined when the user has none.
+ */
+export const selectDisplayedMoneyAccountPlusSubscription = (
+  state: RootState,
+): Subscription | undefined =>
+  selectMoneyAccountPlusSubscription(state) ??
+  selectLastSubscriptionByProduct(state, PRODUCT_TYPES.MONEY_ACCOUNT_PLUS);
+
+/**
+ * Whether this Plus subscription should use the free-trial Pro Hub treatment.
+ *
+ * A free trial is `provisional` until CHOMP mints and the subscription moves
+ * to `trialing`. `trialPeriodDays` is what separates that provisional plan
+ * from a paid one. After the trial ends the paid plan can still carry
+ * `trialPeriodDays`, so the field only counts while the status is
+ * `provisional`. `trialedProducts` stays populated after conversion and is
+ * not current trial state.
+ *
+ * @param subscription - The current Plus subscription, when one exists.
+ * @returns Whether the hub should show the free-trial label, lock, and card.
+ */
+export function isMoneyAccountPlusFreeTrial(
+  subscription: Subscription | undefined,
+): boolean {
+  if (subscription?.status === SUBSCRIPTION_STATUSES.trialing) {
+    return true;
+  }
+
+  return (
+    subscription?.status === SUBSCRIPTION_STATUSES.provisional &&
+    (subscription.trialPeriodDays ?? 0) > 0
+  );
+}
+
+/**
+ * Selects whether the current Money Account Plus subscription is a free trial.
+ *
+ * @param state - The root Redux state.
+ * @returns Whether Plus is currently in a trial.
+ */
+export const selectIsMoneyAccountPlusTrialing = createSelector(
+  selectMoneyAccountPlusSubscription,
+  isMoneyAccountPlusFreeTrial,
+);
+
+/**
+ * Selects whether the current Money Account Plus subscription bills annually.
+ *
+ * The free physical card is an annual-plan benefit, so monthly plans and
+ * plans with no known interval do not qualify.
+ *
+ * @param state - The root Redux state.
+ * @returns Whether Plus is on the annual plan.
+ */
+export const selectIsMoneyAccountPlusAnnual = createSelector(
+  selectMoneyAccountPlusSubscription,
+  (subscription): boolean =>
+    subscription?.interval === RECURRING_INTERVALS.year,
+);

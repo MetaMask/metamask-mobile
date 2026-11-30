@@ -26,7 +26,6 @@ import {
   BoxJustifyContent,
   BottomSheet,
   BottomSheetFooter,
-  BottomSheetHeader,
   type BottomSheetRef,
   ButtonsAlignment,
   Button,
@@ -36,7 +35,6 @@ import {
   ButtonSize,
   ButtonVariant,
   FontWeight,
-  HeaderStandard,
   HelpText,
   HelpTextSeverity,
   Icon,
@@ -85,6 +83,11 @@ import {
   LIQUIDATION_DISTANCE_DECIMALS,
   TP_SL_VIEW_CONFIG,
 } from '../../constants/perpsConfig';
+import { useSelector } from 'react-redux';
+import HeaderStandardGlass from '../../../../../component-library/components-temp/HeaderStandardGlass';
+import { selectPerpsBrandRefreshEnabled } from '../../../../../selectors/featureFlagController/perpsBrandRefresh';
+import BottomSheetHeaderGlass from '../../../../../component-library/components-temp/BottomSheetHeaderGlass';
+import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagController/glassHeaders';
 
 /**
  * Await a dismissal that may never call back.
@@ -252,10 +255,12 @@ export interface PerpsTPSLViewProps {
 const PerpsTPSLView: React.FC<PerpsTPSLViewProps> = ({
   variant = 'screen',
 }) => {
+  const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const navigation = useNavigation<AppNavigationProp>();
   const route = useRoute<RouteProp<PerpsNavigationParamList, 'PerpsTPSL'>>();
   const tw = useTailwind();
   const { playImpact, playSelection } = useHaptics();
+  const isBrandRefresh = useSelector(selectPerpsBrandRefreshEnabled) === true;
 
   const isSheet = variant === 'sheet';
   const sheetRef = useRef<BottomSheetRef>(null);
@@ -293,11 +298,14 @@ const PerpsTPSLView: React.FC<PerpsTPSLViewProps> = ({
     initialTakeProfitPrice,
     initialStopLossPrice,
     leverage: propLeverage,
+    marginMode = 'isolated',
     orderType,
     limitPrice,
     amount,
     szDecimals,
     enableHaptics = false,
+    onBeforeConfirm,
+    isPositionReviewCurrent,
     onConfirm,
   } = route.params;
 
@@ -320,6 +328,7 @@ const PerpsTPSLView: React.FC<PerpsTPSLViewProps> = ({
   // Subscribe to real-time price only when we have an asset
   // Use throttle for TP/SL screen to reduce re-renders
   const priceData = usePerpsLivePrices({
+    providerId: position?.providerId,
     symbols: asset ? [asset] : [],
     throttleMs: TP_SL_VIEW_CONFIG.PriceThrottleMs,
   });
@@ -384,7 +393,12 @@ const PerpsTPSLView: React.FC<PerpsTPSLViewProps> = ({
 
   // Calculate liquidation price for new orders (when there's no existing position)
   const shouldCalculateLiquidation =
-    !position && currentPrice > 0 && propLeverage && actualDirection && asset;
+    marginMode !== 'cross' &&
+    !position &&
+    currentPrice > 0 &&
+    propLeverage &&
+    actualDirection &&
+    asset;
   const { liquidationPrice: calculatedLiquidationPrice } =
     usePerpsLiquidationPrice({
       entryPrice: shouldCalculateLiquidation ? currentPrice : 0,
@@ -473,10 +487,16 @@ const PerpsTPSLView: React.FC<PerpsTPSLViewProps> = ({
     usePerpsLivePositions({
       throttleMs: TP_SL_VIEW_CONFIG.PositionThrottleMs,
     });
+  const isPositionReviewUnavailable =
+    position !== undefined &&
+    isPositionReviewCurrent !== undefined &&
+    isPositionReviewCurrent(position) !== true;
   const isPositionGone =
     isEditingExistingPosition &&
-    !isPositionsLoading &&
-    !livePositions.some((p) => p.symbol === position.symbol);
+    (isPositionReviewCurrent !== undefined
+      ? isPositionReviewUnavailable
+      : !isPositionsLoading &&
+        !livePositions.some((p) => p.symbol === position.symbol));
   const tpslScreenType = isEditingExistingPosition
     ? PERPS_EVENT_VALUE.SCREEN_TYPE.EDIT_TPSL
     : PERPS_EVENT_VALUE.SCREEN_TYPE.CREATE_TPSL;
@@ -687,6 +707,18 @@ const PerpsTPSLView: React.FC<PerpsTPSLViewProps> = ({
       return;
     }
 
+    if (
+      position !== undefined &&
+      isPositionReviewCurrent !== undefined &&
+      isPositionReviewCurrent(position) !== true
+    ) {
+      return;
+    }
+
+    if (onBeforeConfirm !== undefined && onBeforeConfirm() !== true) {
+      return;
+    }
+
     if (focusedInput) {
       dismissKeypad();
     }
@@ -751,6 +783,8 @@ const PerpsTPSLView: React.FC<PerpsTPSLViewProps> = ({
     focusedInput,
     takeProfitPrice,
     stopLossPrice,
+    onBeforeConfirm,
+    isPositionReviewCurrent,
     onConfirm,
     dismissKeypad,
     dismiss,
@@ -1159,6 +1193,15 @@ const PerpsTPSLView: React.FC<PerpsTPSLViewProps> = ({
           twClassName={isSheet ? undefined : 'flex-1'}
           testID="scroll-content"
         >
+          {isPositionReviewUnavailable && (
+            <HelpText
+              severity={HelpTextSeverity.Warning}
+              showIcon
+              testID={PerpsTPSLViewSelectorsIDs.RECOVERY_REVIEW_EXPIRED}
+            >
+              {strings('perps.recovery.review_expired')}
+            </HelpText>
+          )}
           {/* Current price and liquidation price info */}
           <Box twClassName={isSheet ? undefined : 'mb-6 gap-2'}>
             {position && (
@@ -1539,7 +1582,9 @@ const PerpsTPSLView: React.FC<PerpsTPSLViewProps> = ({
         twClassName="bg-default"
         testID={PerpsTPSLViewSelectorsIDs.BOTTOM_SHEET}
       >
-        <BottomSheetHeader>{strings('perps.tpsl.title')}</BottomSheetHeader>
+        <BottomSheetHeaderGlass isGlass={isGlassHeader}>
+          {strings('perps.tpsl.title')}
+        </BottomSheetHeaderGlass>
         {body}
       </BottomSheet>
     );
@@ -1551,7 +1596,9 @@ const PerpsTPSLView: React.FC<PerpsTPSLViewProps> = ({
       edges={['bottom']}
       testID={PerpsTPSLViewSelectorsIDs.BOTTOM_SHEET}
     >
-      <HeaderStandard
+      <HeaderStandardGlass
+        isGlass={isBrandRefresh}
+        isFloating={false}
         includesTopInset
         title={strings('perps.tpsl.title')}
         onBack={handleBack}

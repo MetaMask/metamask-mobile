@@ -16,8 +16,6 @@ import {
   BoxJustifyContent,
   BoxBackgroundColor,
   BoxBorderColor,
-  Button,
-  ButtonVariant,
   ButtonSize,
   ButtonIcon,
   ButtonIconSize,
@@ -29,8 +27,9 @@ import {
   TextVariant,
   TextColor,
   FontWeight,
-  HeaderStandard,
 } from '@metamask/design-system-react-native';
+import HeaderStandardGlass from '../../../component-library/components-temp/HeaderStandardGlass';
+import FooterGlass from '../../../component-library/components-temp/FooterGlass';
 import OnboardingProgress from '../../UI/OnboardingProgress';
 import { strings } from '../../../../locales/i18n';
 // eslint-disable-next-line import-x/no-restricted-paths -- TODO(ADR-0020): route-isolation backlog
@@ -148,7 +147,12 @@ const AccountBackupStep1B = (props) => {
       style={tw.style('flex-1 bg-default')}
       edges={{ bottom: 'additive' }}
     >
-      <HeaderStandard includesTopInset title={metamaskLogoTitle} />
+      <HeaderStandardGlass
+        isFloating={false}
+        isNativeHeaderEnabled
+        includesTopInset
+        title={metamaskLogoTitle}
+      />
       <ScrollView
         contentContainerStyle={tw.style('flex-grow')}
         style={tw.style('flex-1 bg-default')}
@@ -244,14 +248,14 @@ const AccountBackupStep1B = (props) => {
               twClassName="mb-5"
             />
 
-            <Button
-              variant={ButtonVariant.Primary}
-              onPress={goNext}
-              isFullWidth
-              size={ButtonSize.Lg}
-            >
-              {strings('account_backup_step_1B.cta_text')}
-            </Button>
+            <FooterGlass
+              twClassName="px-0"
+              primaryButtonProps={{
+                children: strings('account_backup_step_1B.cta_text'),
+                onPress: goNext,
+                size: ButtonSize.Lg,
+              }}
+            />
           </Box>
         </Box>
       </ScrollView>

@@ -4,7 +4,6 @@ import { useSelector } from 'react-redux';
 import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
 import { View } from 'react-native';
-import { BottomSheetHeader } from '@metamask/design-system-react-native';
 
 import { selectSelectedInternalAccountByScope } from '../../../../../selectors/multichainAccounts/accounts';
 import BottomSheet, {
@@ -32,16 +31,17 @@ import { MetaMetricsEvents } from '../../../../../core/Analytics';
 import { EVENT_LOCATIONS, EVENT_PROVIDERS } from '../../constants/events';
 import usePoolStakedDeposit from '../../hooks/usePoolStakedDeposit';
 import { EVM_SCOPE } from '../../../Earn/constants/networks';
+import BottomSheetHeaderGlass from '../../../../../component-library/components-temp/BottomSheetHeaderGlass';
+import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagController/glassHeaders';
 
 export const GAS_IMPACT_MODAL_CLOSE_BUTTON_TEST_ID =
   'gas-impact-modal-close-button';
 
 const GasImpactModal = () => {
+  const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const route =
     useRoute<RouteProp<{ params: GasImpactModalRouteParams }, 'params'>>();
   const { styles } = useStyles(styleSheet, {});
-  // TODO: Remove dead code as we are not using the legacy confirmations anymore
-  const isStakingDepositRedesignedEnabled = true;
   const { attemptDepositTransaction } = usePoolStakedDeposit();
   const selectedAccount = useSelector(selectSelectedInternalAccountByScope)(
     EVM_SCOPE,
@@ -52,16 +52,8 @@ const GasImpactModal = () => {
 
   const sheetRef = useRef<BottomSheetRef>(null);
 
-  const {
-    amountWei,
-    annualRewardRate,
-    annualRewardsFiat,
-    annualRewardsETH,
-    amountFiat,
-    estimatedGasFee,
-    estimatedGasFeePercentage,
-    chainId,
-  } = route.params;
+  const { amountWei, amountFiat, estimatedGasFee, estimatedGasFeePercentage } =
+    route.params;
 
   const metricsEvent = useCallback(
     (
@@ -100,46 +92,26 @@ const GasImpactModal = () => {
   const handleNavigateToStakeReviewScreen = useCallback(async () => {
     const amountWeiString = amountWei.toString();
 
-    if (isStakingDepositRedesignedEnabled) {
-      if (!attemptDepositTransaction) return;
+    if (!attemptDepositTransaction) return;
 
-      try {
-        await attemptDepositTransaction(
-          amountWeiString,
-          selectedAccount?.address as string,
-        );
-        navigate('StakeScreens', {
-          screen: Routes.FULL_SCREEN_CONFIRMATIONS.REDESIGNED_CONFIRMATIONS,
-        });
-      } catch (error) {
-        console.error(error);
-      }
-    } else {
+    try {
+      await attemptDepositTransaction(
+        amountWeiString,
+        selectedAccount?.address as string,
+      );
       navigate('StakeScreens', {
-        screen: Routes.STAKING.STAKE_CONFIRMATION,
-        params: {
-          amountWei: amountWeiString,
-          amountFiat,
-          annualRewardsETH,
-          annualRewardsFiat,
-          annualRewardRate,
-          chainId,
-        },
+        screen: Routes.FULL_SCREEN_CONFIRMATIONS.CONFIRMATIONS,
       });
+    } catch (error) {
+      console.error(error);
     }
     metricsEvent(MetaMetricsEvents.STAKE_GAS_COST_IMPACT_PROCEEDED_CLICKED);
   }, [
     amountWei,
-    isStakingDepositRedesignedEnabled,
     metricsEvent,
     attemptDepositTransaction,
     selectedAccount?.address,
     navigate,
-    amountFiat,
-    annualRewardsETH,
-    annualRewardsFiat,
-    annualRewardRate,
-    chainId,
   ]);
 
   const footerButtons: ButtonProps[] = [
@@ -169,12 +141,13 @@ const GasImpactModal = () => {
   return (
     <BottomSheet ref={sheetRef}>
       <View style={styles.container}>
-        <BottomSheetHeader
+        <BottomSheetHeaderGlass
+          isGlass={isGlassHeader}
           onClose={handleClose}
           closeButtonProps={{ testID: GAS_IMPACT_MODAL_CLOSE_BUTTON_TEST_ID }}
         >
           {strings('stake.gas_cost_impact')}
-        </BottomSheetHeader>
+        </BottomSheetHeaderGlass>
         <Text style={styles.content}>
           {strings('stake.gas_cost_impact_warning', { percentOverDeposit: 30 })}
         </Text>

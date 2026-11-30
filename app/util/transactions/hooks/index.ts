@@ -47,6 +47,9 @@ import {
   QUOTE_REQUIRED_TRANSACTION_TYPES,
 } from '../../../components/Views/confirmations/constants/confirmations';
 import { getPostQuoteTransactionType } from '../../../components/Views/confirmations/utils/transaction';
+import { isBridgeDepositTx } from '../../bridge/money-operations';
+
+const STX_GET_FEES_ERROR_METRIC_NAME = 'stx_get_fees_error';
 
 const TRANSACTION_SUBMISSION_METHOD_METRIC_NAME =
   'transaction_submission_method';
@@ -171,6 +174,7 @@ function publishHook({
       }).getHook();
 
       const result = await hook(transactionMeta, signedTransactionInHex);
+
       if (result?.transactionHash) {
         try {
           store.dispatch(
@@ -206,6 +210,26 @@ function publishHook({
         transactionController: getTransactionController(),
         transactionMeta,
       });
+
+      if (result?.getFeesError) {
+        try {
+          store.dispatch(
+            updateConfirmationMetric({
+              id: transactionMeta.id,
+              params: {
+                properties: {
+                  [STX_GET_FEES_ERROR_METRIC_NAME]: result.getFeesError,
+                },
+              },
+            }),
+          );
+        } catch (e) {
+          console.error(
+            'Failed to record stx_get_fees_error metrics fragment',
+            e,
+          );
+        }
+      }
 
       if (result?.transactionHash) {
         try {
@@ -246,6 +270,8 @@ function validateRequiredQuote(
     PAY_TOKEN_REQUIRED_TRANSACTION_TYPES,
   );
 
+  const isBridgeDepositTransaction = isBridgeDepositTx(transactionMeta);
+
   const postQuoteType = getPostQuoteTransactionType(transactionMeta);
 
   const isPostQuoteWithdraw =
@@ -273,7 +299,7 @@ function validateRequiredQuote(
     return;
   }
 
-  if (isPayTokenRequiredType) {
+  if (isPayTokenRequiredType || isBridgeDepositTransaction) {
     if (isPayTokenSubmitReady(data)) {
       return;
     }

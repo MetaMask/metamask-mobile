@@ -9,6 +9,7 @@ import {
   withIsolationScope,
   startNewTrace,
   SPAN_STATUS_ERROR,
+  SPAN_STATUS_OK,
 } from '@sentry/core';
 import {
   endTrace,
@@ -50,6 +51,7 @@ jest.mock('@sentry/core', () => ({
   withIsolationScope: jest.fn(),
   startNewTrace: jest.fn((fn: () => unknown) => fn()),
   SPAN_STATUS_ERROR: 2,
+  SPAN_STATUS_OK: 1,
 }));
 
 jest.mock('../store/storage-wrapper', () => ({
@@ -158,7 +160,7 @@ describe('Trace', () => {
       expect(result).toBe(true);
     });
 
-    it('invokes Sentry if callback provided', () => {
+    it('keeps callback trace tags on span attributes and off the shared scope', () => {
       updateCachedConsent(true);
 
       trace(
@@ -186,15 +188,13 @@ describe('Trace', () => {
         expect.any(Function),
       );
 
-      expect(setTagMock).toHaveBeenCalledTimes(2);
-      expect(setTagMock).toHaveBeenCalledWith('tag1', 'value1');
-      expect(setTagMock).toHaveBeenCalledWith('tag2', true);
+      expect(setTagMock).not.toHaveBeenCalled();
 
       expect(setMeasurementMock).toHaveBeenCalledTimes(1);
       expect(setMeasurementMock).toHaveBeenCalledWith('tag3', 123, 'none');
     });
 
-    it('invokes Sentry if no callback provided', () => {
+    it('keeps manual trace tags on span attributes and off the shared scope', () => {
       updateCachedConsent(true);
 
       trace({
@@ -220,9 +220,7 @@ describe('Trace', () => {
         expect.any(Function),
       );
 
-      expect(setTagMock).toHaveBeenCalledTimes(2);
-      expect(setTagMock).toHaveBeenCalledWith('tag1', 'value1');
-      expect(setTagMock).toHaveBeenCalledWith('tag2', true);
+      expect(setTagMock).not.toHaveBeenCalled();
 
       expect(setMeasurementMock).toHaveBeenCalledTimes(1);
       expect(setMeasurementMock).toHaveBeenCalledWith('tag3', 123, 'none');
@@ -244,7 +242,7 @@ describe('Trace', () => {
         expect.objectContaining({ attributes: { shared: 'data' } }),
         expect.any(Function),
       );
-      expect(setTagMock).toHaveBeenCalledWith('shared', 'tag');
+      expect(setTagMock).not.toHaveBeenCalled();
     });
 
     it('buffers traces when consent is not given', () => {
@@ -294,9 +292,7 @@ describe('Trace', () => {
         expect.any(Function),
       );
 
-      expect(setTagMock).toHaveBeenCalledTimes(2);
-      expect(setTagMock).toHaveBeenCalledWith('tag1', 'value1');
-      expect(setTagMock).toHaveBeenCalledWith('tag2', true);
+      expect(setTagMock).not.toHaveBeenCalled();
 
       expect(setMeasurementMock).toHaveBeenCalledTimes(1);
       expect(setMeasurementMock).toHaveBeenCalledWith('tag3', 123, 'none');
@@ -741,6 +737,63 @@ describe('Trace', () => {
 
       endTrace({ name: NAME_MOCK, id: ID_MOCK });
 
+      expect(spanEndMock).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+      ['ok', { code: SPAN_STATUS_OK }],
+      ['error', { code: SPAN_STATUS_ERROR }],
+      ['cancelled', { code: SPAN_STATUS_ERROR, message: 'cancelled' }],
+    ] as const)(
+      'sets the Sentry span status to %s before ending it',
+      (status, expectedStatus) => {
+        updateCachedConsent(true);
+
+        const spanEndMock = jest.fn();
+        const setStatusMock = jest.fn();
+        const spanMock = {
+          end: spanEndMock,
+          setStatus: setStatusMock,
+          setAttribute: jest.fn(),
+        } as unknown as Span;
+
+        startSpanManualMock.mockImplementationOnce((_, fn) =>
+          fn(spanMock, () => {
+            // Intentionally empty
+          }),
+        );
+
+        trace({ name: NAME_MOCK, id: ID_MOCK });
+        endTrace({ name: NAME_MOCK, id: ID_MOCK, status });
+
+        expect(setStatusMock).toHaveBeenCalledWith(expectedStatus);
+        expect(setStatusMock.mock.invocationCallOrder[0]).toBeLessThan(
+          spanEndMock.mock.invocationCallOrder[0],
+        );
+      },
+    );
+
+    it('does not set span status when status is omitted', () => {
+      updateCachedConsent(true);
+
+      const spanEndMock = jest.fn();
+      const setStatusMock = jest.fn();
+      const spanMock = {
+        end: spanEndMock,
+        setStatus: setStatusMock,
+        setAttribute: jest.fn(),
+      } as unknown as Span;
+
+      startSpanManualMock.mockImplementationOnce((_, fn) =>
+        fn(spanMock, () => {
+          // Intentionally empty
+        }),
+      );
+
+      trace({ name: NAME_MOCK, id: ID_MOCK });
+      endTrace({ name: NAME_MOCK, id: ID_MOCK });
+
+      expect(setStatusMock).not.toHaveBeenCalled();
       expect(spanEndMock).toHaveBeenCalledTimes(1);
     });
 
@@ -1482,6 +1535,61 @@ describe('Trace', () => {
       );
     });
 
+    it('caps a trace at its custom maximum lifetime', () => {
+      updateCachedConsent(true);
+
+      const startTime = 2_000;
+      const maxLifetimeMs = 30 * 60 * 1000;
+      const { spanEndMock, spanMock } = createSpanMock();
+      startSpanManualMock.mockImplementationOnce((_, fn) =>
+        fn(spanMock, () => {
+          // Intentionally empty
+        }),
+      );
+
+      trace({
+        name: NAME_MOCK,
+        id: ID_MOCK,
+        startTime,
+        maxLifetimeMs,
+      });
+      endTrace({
+        name: NAME_MOCK,
+        id: ID_MOCK,
+        timestamp: startTime + maxLifetimeMs + 1,
+      });
+
+      expect(spanEndMock).toHaveBeenCalledWith(startTime + maxLifetimeMs);
+    });
+
+    it('runs cleanup at a trace custom maximum lifetime', () => {
+      jest.useFakeTimers();
+      updateCachedConsent(true);
+
+      const startTime = 3_000;
+      const maxLifetimeMs = 10 * 60 * 1000;
+      const { spanEndMock, spanMock } = createSpanMock();
+      startSpanManualMock.mockImplementationOnce((_, fn) =>
+        fn(spanMock, () => {
+          // Intentionally empty
+        }),
+      );
+
+      trace({
+        name: NAME_MOCK,
+        id: ID_MOCK,
+        startTime,
+        maxLifetimeMs,
+      });
+      jest.advanceTimersByTime(maxLifetimeMs - 1);
+
+      expect(spanEndMock).not.toHaveBeenCalled();
+
+      jest.advanceTimersByTime(1);
+
+      expect(spanEndMock).toHaveBeenCalledWith(startTime + maxLifetimeMs);
+    });
+
     it('finishes the previous span with a capped timestamp when a duplicate trace key is started', () => {
       updateCachedConsent(true);
 
@@ -1853,6 +1961,206 @@ describe('Trace', () => {
       );
 
       dateNowSpy.mockRestore();
+    });
+
+    it('preserves cancelled status on buffered endTrace calls when flushed', async () => {
+      const setStatusMock = jest.fn();
+      const spanEndMock = jest.fn();
+      const spanMock = {
+        end: spanEndMock,
+        setStatus: setStatusMock,
+        setAttribute: jest.fn(),
+      } as unknown as Span;
+
+      startSpanManualMock.mockImplementationOnce((_, fn) =>
+        fn(spanMock, () => undefined),
+      );
+
+      updateCachedConsent(false);
+      trace({ name: TraceName.HomepageReady, id: 'buffered-cancel' });
+      endTrace({
+        name: TraceName.HomepageReady,
+        id: 'buffered-cancel',
+        status: 'cancelled',
+        data: { success: false, reason: 'unlock_failed' },
+      });
+
+      updateCachedConsent(true);
+      await flushBufferedTraces();
+
+      expect(setStatusMock).toHaveBeenCalledWith({
+        code: SPAN_STATUS_ERROR,
+        message: 'cancelled',
+      });
+      expect(spanEndMock).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('performance timeline', () => {
+    // Jest's console has no timeStamp; React Native's runtime console does.
+    const consoleMock = console as { timeStamp?: unknown };
+    const originalTimeStamp = consoleMock.timeStamp;
+    let timeStampSpy: jest.Mock;
+    let nowSpy: jest.SpyInstance;
+
+    beforeEach(() => {
+      timeStampSpy = jest.fn();
+      consoleMock.timeStamp = timeStampSpy;
+      nowSpy = jest.spyOn(globalThis.performance, 'now').mockReturnValue(0);
+    });
+
+    afterEach(() => {
+      nowSpy.mockRestore();
+      if (originalTimeStamp === undefined) {
+        delete consoleMock.timeStamp;
+      } else {
+        consoleMock.timeStamp = originalTimeStamp;
+      }
+    });
+
+    it('adds a manual trace from trace() to endTrace()', () => {
+      nowSpy.mockReturnValueOnce(100).mockReturnValueOnce(250);
+
+      trace({ name: NAME_MOCK, id: 'timeline-manual' });
+      expect(timeStampSpy).not.toHaveBeenCalled();
+      endTrace({ name: NAME_MOCK, id: 'timeline-manual' });
+
+      expect(timeStampSpy).toHaveBeenCalledTimes(1);
+      expect(timeStampSpy).toHaveBeenCalledWith(
+        NAME_MOCK,
+        100,
+        250,
+        'Traces',
+        'MetaMask',
+        'tertiary',
+      );
+    });
+
+    it('marks a manual trace that ends with an error status', () => {
+      updateCachedConsent(true);
+      nowSpy.mockReturnValueOnce(100).mockReturnValueOnce(250);
+
+      trace({ name: NAME_MOCK, id: 'timeline-manual-error' });
+      endTrace({
+        name: NAME_MOCK,
+        id: 'timeline-manual-error',
+        status: 'error',
+      });
+
+      expect(timeStampSpy).toHaveBeenCalledWith(
+        NAME_MOCK,
+        100,
+        250,
+        'Traces',
+        'MetaMask',
+        'error',
+      );
+    });
+
+    it.each([true, false])(
+      'adds a synchronous callback trace (consent %s)',
+      (consent) => {
+        updateCachedConsent(consent);
+        nowSpy.mockReturnValueOnce(10).mockReturnValueOnce(30);
+
+        const result = trace({ name: NAME_MOCK }, () => 'done');
+
+        expect(result).toBe('done');
+        expect(timeStampSpy).toHaveBeenCalledTimes(1);
+        expect(timeStampSpy).toHaveBeenCalledWith(
+          NAME_MOCK,
+          10,
+          30,
+          'Traces',
+          'MetaMask',
+          'tertiary',
+        );
+      },
+    );
+
+    it('adds an asynchronous callback trace once its promise settles', async () => {
+      updateCachedConsent(true);
+      nowSpy.mockReturnValueOnce(10).mockReturnValueOnce(40);
+      let resolve: (value: string) => void = () => undefined;
+
+      const promise = trace(
+        { name: NAME_MOCK },
+        () =>
+          new Promise<string>((resolver) => {
+            resolve = resolver;
+          }),
+      );
+
+      expect(timeStampSpy).not.toHaveBeenCalled();
+      resolve('done');
+      await expect(promise).resolves.toBe('done');
+      expect(timeStampSpy).toHaveBeenCalledTimes(1);
+      expect(timeStampSpy).toHaveBeenCalledWith(
+        NAME_MOCK,
+        10,
+        40,
+        'Traces',
+        'MetaMask',
+        'tertiary',
+      );
+    });
+
+    it('marks a callback trace that throws and rethrows its error', () => {
+      nowSpy.mockReturnValueOnce(10).mockReturnValueOnce(20);
+      const error = new Error('callback failed');
+
+      expect(() =>
+        trace({ name: NAME_MOCK }, () => {
+          throw error;
+        }),
+      ).toThrow(error);
+      expect(timeStampSpy).toHaveBeenCalledWith(
+        NAME_MOCK,
+        10,
+        20,
+        'Traces',
+        'MetaMask',
+        'error',
+      );
+    });
+
+    it('never lets a failing console.timeStamp break a trace', async () => {
+      updateCachedConsent(true);
+      timeStampSpy.mockImplementation(() => {
+        throw new Error('timeline failed');
+      });
+
+      expect(trace({ name: NAME_MOCK }, () => 'sync')).toBe('sync');
+      await expect(
+        trace({ name: NAME_MOCK }, async () => 'async'),
+      ).resolves.toBe('async');
+      expect(trace({ name: NAME_MOCK, id: 'timeline-throws' })).toBeDefined();
+      expect(() =>
+        endTrace({ name: NAME_MOCK, id: 'timeline-throws' }),
+      ).not.toThrow();
+      expect(timeStampSpy).toHaveBeenCalledTimes(3);
+    });
+
+    it('skips the timeline when console.timeStamp is unavailable', () => {
+      delete consoleMock.timeStamp;
+
+      expect(trace({ name: NAME_MOCK }, () => 'done')).toBe('done');
+      trace({ name: NAME_MOCK, id: 'timeline-unavailable' });
+      endTrace({ name: NAME_MOCK, id: 'timeline-unavailable' });
+
+      expect(nowSpy).not.toHaveBeenCalled();
+    });
+
+    it('does not add buffered traces again when they are flushed', async () => {
+      trace({ name: NAME_MOCK, id: 'timeline-flush' });
+      endTrace({ name: NAME_MOCK, id: 'timeline-flush' });
+      expect(timeStampSpy).toHaveBeenCalledTimes(1);
+
+      updateCachedConsent(true);
+      await flushBufferedTraces();
+
+      expect(startSpanManualMock).toHaveBeenCalledTimes(1);
+      expect(timeStampSpy).toHaveBeenCalledTimes(1);
     });
   });
 });

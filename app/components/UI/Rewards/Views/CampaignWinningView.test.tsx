@@ -21,7 +21,7 @@ jest.mock('@react-navigation/native', () => ({
 
 jest.mock('@metamask/design-system-twrnc-preset', () => {
   const tw = (..._args: unknown[]) => ({});
-  tw.style = (..._args: unknown[]) => ({});
+  tw.style = jest.fn((..._args: unknown[]) => ({}));
   return { useTailwind: () => tw };
 });
 
@@ -75,7 +75,7 @@ jest.mock('../../../hooks/useAnalytics/useAnalytics', () => ({
   }),
 }));
 
-jest.mock('../components/ReferralDetails/CopyableField', () => {
+jest.mock('../components/CopyableField', () => {
   const ReactActual = jest.requireActual('react');
   const { View, Text, Pressable } = jest.requireActual('react-native');
   return {

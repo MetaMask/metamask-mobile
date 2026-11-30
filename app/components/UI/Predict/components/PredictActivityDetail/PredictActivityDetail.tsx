@@ -12,6 +12,8 @@ import SensitiveText, {
   SensitiveTextLength,
 } from '../../../../../component-library/components/Texts/SensitiveText';
 import { selectPrivacyMode } from '../../../../../selectors/preferencesController';
+import { selectPredictBrandRefreshEnabled } from '../../../../../selectors/featureFlagController/predictBrandRefresh';
+import HeaderStandardGlass from '../../../../../component-library/components-temp/HeaderStandardGlass';
 import Routes from '../../../../../constants/navigation/Routes';
 import Engine from '../../../../../core/Engine';
 import { PredictNavigationParamList } from '../../types/navigation';
@@ -28,7 +30,6 @@ import {
   BoxFlexDirection,
   BoxAlignItems,
   BoxJustifyContent,
-  HeaderStandard,
   Text as DesignSystemText,
   TextColor as DesignSystemTextColor,
   TextVariant as DesignSystemTextVariant,
@@ -45,6 +46,7 @@ const PredictActivityDetails: React.FC<PredictActivityDetailProps> = () => {
   const { activity } = route.params || {};
   const tw = useTailwind();
   const privacyMode = useSelector(selectPrivacyMode);
+  const isBrandRefresh = useSelector(selectPredictBrandRefreshEnabled) === true;
 
   // Determine activity type for analytics
   const activityType = useMemo(() => {
@@ -417,8 +419,18 @@ const PredictActivityDetails: React.FC<PredictActivityDetailProps> = () => {
       return null;
     }
 
+    const hasSectionDivider =
+      activity?.type === PredictActivityType.BUY ||
+      activity?.type === PredictActivityType.SELL;
+
     return (
-      <Box twClassName="mb-6">
+      // When the divider is shown, the bottom margin matches the divider's top
+      // margin so the rule sits evenly between the last market row and the
+      // first transaction row.
+      <Box
+        twClassName={hasSectionDivider ? 'mb-3' : 'mb-6'}
+        testID={PredictActivityDetailsSelectorsIDs.MARKET_SECTION}
+      >
         {activityDetails.marketRows.map((row, index) => (
           <React.Fragment key={`${row.label}-${index}`}>
             {row.isMarket
@@ -435,9 +447,11 @@ const PredictActivityDetails: React.FC<PredictActivityDetailProps> = () => {
             ) : null}
           </React.Fragment>
         ))}
-        {activity?.type === PredictActivityType.BUY ||
-        activity?.type === PredictActivityType.SELL ? (
-          <Box twClassName="w-full border-t border-muted mt-3" />
+        {hasSectionDivider ? (
+          <Box
+            twClassName="w-full border-t border-muted mt-3"
+            testID={PredictActivityDetailsSelectorsIDs.SECTION_DIVIDER}
+          />
         ) : null}
       </Box>
     );
@@ -505,7 +519,9 @@ const PredictActivityDetails: React.FC<PredictActivityDetailProps> = () => {
       testID={PredictActivityDetailsSelectorsIDs.CONTAINER}
     >
       <Box twClassName="flex-1">
-        <HeaderStandard
+        <HeaderStandardGlass
+          isGlass={isBrandRefresh}
+          isFloating={false}
           title={
             activityDetails?.headerTitle ??
             strings('predict.transactions.activity_details')

@@ -1,22 +1,24 @@
 import { BridgeClientId, getClientHeaders } from '@metamask/bridge-controller';
 import { KnownCaipNamespace, toCaipAccountId } from '@metamask/utils';
-import { BRIDGE_API_BASE_URL } from '../../../../../../constants/bridge';
 import Engine from '../../../../../../core/Engine';
 import { getBaseSemVerVersion } from '../../../../../../util/version';
 import type { GetLimitOrdersQuery, GetLimitOrdersResponse } from './types';
 import { parseLimitOrderPageResponse } from './validators';
+import { getLimitOrdersBaseUrl } from '../getLimitOrdersBaseUrl';
 
 /**
  * Fetches one page of the wallet's limit orders, newest first. Pass the
  * `nextCursor` of a page as `cursor` to fetch the page after it.
  *
  * @param query - The orders to fetch.
- * @returns One page of orders, and the cursor of the next page if there is one.
+ * @returns One page of orders, the cursor of the next page if there is one,
+ * and how many orders match the query across every page.
  */
 export async function getLimitOrders({
   walletAddress,
   states,
   chainId,
+  assetId,
   limit,
   cursor,
 }: GetLimitOrdersQuery): Promise<GetLimitOrdersResponse> {
@@ -41,6 +43,10 @@ export async function getLimitOrders({
     searchParams.set('chainIds', chainId);
   }
 
+  if (assetId) {
+    searchParams.set('assetId', assetId);
+  }
+
   if (limit !== undefined) {
     searchParams.set('limit', String(limit));
   }
@@ -50,7 +56,7 @@ export async function getLimitOrders({
   }
 
   const response = await fetch(
-    `${BRIDGE_API_BASE_URL}/v2/orders/limit?${searchParams.toString()}`,
+    `${getLimitOrdersBaseUrl()}/v2/orders/limit?${searchParams.toString()}`,
     {
       method: 'GET',
       headers: {
@@ -70,12 +76,13 @@ export async function getLimitOrders({
     );
   }
 
-  const { orders, endCursor, hasNextPage } = parseLimitOrderPageResponse(
+  const { orders, endCursor, hasNextPage, total } = parseLimitOrderPageResponse(
     await response.json(),
   );
 
   return {
     orders,
     ...(hasNextPage && endCursor ? { nextCursor: endCursor } : {}),
+    total,
   };
 }

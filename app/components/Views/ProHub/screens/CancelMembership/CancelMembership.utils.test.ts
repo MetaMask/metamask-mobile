@@ -4,10 +4,11 @@ import {
   CANCEL_TYPES,
 } from '@metamask/subscription-controller';
 import Routes from '../../../../../constants/navigation/Routes';
-import { CANCEL_REASONS, OTHER_REASON_ID } from './CancelMembership.constants';
+import { CANCEL_REASONS } from './CancelMembership.constants';
 import {
   CANCELLATION_TIMINGS,
   POST_CANCELLATION_PRO_HUB_SOURCE,
+  buildPostCancellationHomeResetState,
   buildPostCancellationResetState,
   getCancellationTiming,
   shuffleCancelReasons,
@@ -34,7 +35,7 @@ describe('shuffleCancelReasons', () => {
   it('pins other as the last item', () => {
     const result = shuffleCancelReasons(CANCEL_REASONS);
 
-    expect(result[result.length - 1]?.id).toBe(OTHER_REASON_ID);
+    expect(result[result.length - 1]?.id).toBe(CANCELLATION_REASONS.OTHER);
   });
 
   it('keeps the same reason ids as the input', () => {
@@ -147,19 +148,6 @@ describe('buildPostCancellationResetState', () => {
     ]);
   });
 
-  it('returns directly to the origin after immediate cancellation', () => {
-    const state = createStackState([
-      'Money',
-      Routes.PRO_HUB.ROOT,
-      Routes.PRO_HUB.CANCEL_MEMBERSHIP,
-    ]);
-
-    const nextState = buildPostCancellationResetState(state, false);
-
-    expect(nextState.index).toBe(0);
-    expect(nextState.routes).toEqual([{ key: 'Money-0', name: 'Money' }]);
-  });
-
   it('drops the Join Pro benefits modal so back from Pro Hub does not open it', () => {
     const state = createStackState([
       'Home',
@@ -249,5 +237,16 @@ describe('buildPostCancellationResetState', () => {
         params: { source: POST_CANCELLATION_PRO_HUB_SOURCE },
       },
     ]);
+  });
+});
+
+describe('buildPostCancellationHomeResetState', () => {
+  it('resets Home, Money, Accounts, and a Pro-only stack to HomeNav', () => {
+    const nextState = buildPostCancellationHomeResetState();
+
+    expect(nextState).toEqual({
+      index: 0,
+      routes: [{ name: Routes.ONBOARDING.HOME_NAV }],
+    });
   });
 });

@@ -15,6 +15,7 @@ import { getBrazeBlockedEventNames } from '../../selectors/featureFlagController
 import {
   BANNER_EVENT_DISMISSED,
   BANNER_EVENT_DISPLAY,
+  BANNER_EVENT_SELECT,
 } from '../../constants/engagement';
 
 const mockSetBrazeProfileId = jest.fn();
@@ -160,9 +161,33 @@ describe('Braze service', () => {
 
   describe('logBrazeBannerClick', () => {
     it('calls logBannerClick with the placementId and null', () => {
-      logBrazeBannerClick('placement-1');
+      logBrazeBannerClick('placement-1', null);
 
       expect(Braze.logBannerClick).toHaveBeenCalledWith('placement-1', null);
+    });
+
+    it('logs a select custom event with the supplied properties', () => {
+      logBrazeBannerClick('placement-1', {
+        campaign_name: 'campaign-abc',
+        variant_name: 'variant-1',
+      });
+
+      expect(Braze.logCustomEvent).toHaveBeenCalledWith(BANNER_EVENT_SELECT, {
+        campaign_name: 'campaign-abc',
+        variant_name: 'variant-1',
+      });
+    });
+
+    it('skips the select custom event when properties is null', () => {
+      logBrazeBannerClick('placement-1', null);
+
+      expect(Braze.logCustomEvent).not.toHaveBeenCalled();
+    });
+
+    it('does not flush the select event immediately', () => {
+      logBrazeBannerClick('placement-1', { campaign_name: 'campaign-abc' });
+
+      expect(Braze.requestImmediateDataFlush).not.toHaveBeenCalled();
     });
   });
 
@@ -201,22 +226,28 @@ describe('Braze service', () => {
   });
 
   describe('dismissBrazeBanner', () => {
-    it('logs the dismissed event with the supplied properties', () => {
-      dismissBrazeBanner({ banner_id: 'campaign-xyz', placement_id: 'home' });
+    it('calls Braze.dismissBanner with the placement ID', () => {
+      dismissBrazeBanner('placement-1', { campaign_name: 'campaign-abc' });
+
+      expect(Braze.dismissBanner).toHaveBeenCalledWith('placement-1');
+    });
+
+    it('logs a custom dismissed event with the supplied properties', () => {
+      dismissBrazeBanner('placement-1', { campaign_name: 'campaign-abc' });
 
       expect(Braze.logCustomEvent).toHaveBeenCalledWith(
         BANNER_EVENT_DISMISSED,
-        {
-          banner_id: 'campaign-xyz',
-          placement_id: 'home',
-        },
+        { campaign_name: 'campaign-abc' },
       );
+      expect(Braze.requestImmediateDataFlush).toHaveBeenCalled();
     });
 
-    it('requests an immediate data flush after logging the event', () => {
-      dismissBrazeBanner({ banner_id: 'campaign-xyz' });
+    it('skips the custom dismissed event when properties is null', () => {
+      dismissBrazeBanner('placement-1', null);
 
-      expect(Braze.requestImmediateDataFlush).toHaveBeenCalledTimes(1);
+      expect(Braze.dismissBanner).toHaveBeenCalledWith('placement-1');
+      expect(Braze.logCustomEvent).not.toHaveBeenCalled();
+      expect(Braze.requestImmediateDataFlush).not.toHaveBeenCalled();
     });
   });
 });

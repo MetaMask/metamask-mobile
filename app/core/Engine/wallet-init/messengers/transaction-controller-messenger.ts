@@ -51,11 +51,13 @@ import {
 } from '@metamask/bridge-status-controller';
 import type { GasFeeControllerFetchGasFeeEstimatesAction } from '@metamask/gas-fee-controller';
 import { DelegationControllerSignDelegationAction } from '@metamask/delegation-controller';
+import { AssetsControllerGetStateAction } from '@metamask/assets-controller';
 import {
   AccountTrackerControllerGetStateAction,
   CurrencyRateControllerActions,
 } from '@metamask/assets-controllers';
 import { TransactionPayControllerActions } from '@metamask/transaction-pay-controller';
+import type { PerpsControllerSubmitLighterTransferAction } from '@metamask/perps-controller';
 import { RootMessenger } from '../../types';
 import { AnalyticsControllerActions } from '@metamask/analytics-controller';
 import {
@@ -73,6 +75,7 @@ export type TransactionControllerInitMessengerActions =
   | AccountsControllerGetStateAction
   | AccountsControllerGetSelectedAccountAction
   | AccountTrackerControllerGetStateAction
+  | AssetsControllerGetStateAction
   | ApprovalControllerActions
   | BridgeStatusControllerActions
   | CurrencyRateControllerActions
@@ -87,6 +90,7 @@ export type TransactionControllerInitMessengerActions =
   | NetworkControllerGetEIP1559CompatibilityAction
   | NetworkControllerGetNetworkClientByIdAction
   | NetworkControllerGetNetworkConfigurationByChainIdAction
+  | PerpsControllerSubmitLighterTransferAction
   | PreferencesControllerGetStateAction
   | RemoteFeatureFlagControllerGetStateAction
   | SmartTransactionsControllerGetFeesAction
@@ -142,7 +146,6 @@ export function getTransactionControllerInitMessenger(
   rootMessenger.delegate({
     actions: [
       'AccountsController:getSelectedAccount',
-      'AccountTrackerController:getState',
       'ApprovalController:addRequest',
       'ApprovalController:endFlow',
       'ApprovalController:startFlow',
@@ -160,6 +163,9 @@ export function getTransactionControllerInitMessenger(
       'KeyringController:getState',
       'KeyringController:signEip7702Authorization',
       'KeyringController:signTypedMessage',
+      // The Pay submit hook runs on this messenger, and submits Lighter
+      // withdrawal transfers through the PerpsController.
+      'PerpsController:submitLighterTransfer',
       'PreferencesController:getState',
       'RemoteFeatureFlagController:getState',
       'SmartTransactionsController:getFees',
@@ -175,6 +181,7 @@ export function getTransactionControllerInitMessenger(
       'TransactionController:isAtomicBatchSupported',
       'TransactionController:updateTransaction',
       'TransactionPayController:getAmountData',
+      'TransactionPayController:getClientId',
       'TransactionPayController:getDelegationTransaction',
       'TransactionPayController:getFiatOptions',
       'TransactionPayController:getPaymentOverrideData',
@@ -186,6 +193,7 @@ export function getTransactionControllerInitMessenger(
       'PredictController:beforePublish',
       'PredictController:beforeSign',
       'PredictController:publish',
+      'AssetsController:getState',
       // Missing actions to use fiat payment hook from publish hook
       // Actions below are provided by patched controllers not yet in upstream types
       // @ts-expect-error See above
@@ -200,10 +208,6 @@ export function getTransactionControllerInitMessenger(
       'RampsController:getQuotes',
       // @ts-expect-error See above
       'RampsController:getState',
-      // @ts-expect-error See above
-      'TokenBalancesController:getState',
-      // @ts-expect-error See above
-      'TokenRatesController:getState',
       // @ts-expect-error See above
       'TokensController:getState',
     ],

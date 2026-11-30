@@ -86,6 +86,16 @@ describe('CandleStreamChannel', () => {
       );
     });
 
+    it('treats a candle inside the freshness window as the live chart price', () => {
+      expect(channel.isChartCacheFresh(mockCandleData)).toBe(true);
+      expect(
+        channel.isChartCacheFresh(
+          mockCandleData,
+          mockCandleData.candles[0].time + 3 * 60 * 60 * 1000,
+        ),
+      ).toBe(false);
+    });
+
     it('should return cached data immediately if available', () => {
       const callback1 = jest.fn();
       const callback2 = jest.fn();
@@ -2099,6 +2109,38 @@ describe('CandleStreamChannel', () => {
   });
 
   describe('reconnect', () => {
+    it('reconnects an untagged HIP-3 dex named lighter separately from a Lighter listing', () => {
+      mockSubscribeToCandles.mockReturnValue(jest.fn());
+      const options = {
+        interval: CandlePeriod.OneHour,
+        duration: TimeDuration.OneDay,
+        callback: jest.fn(),
+      };
+      channel.subscribe({ ...options, symbol: 'lighter:FOO-USD' });
+      channel.subscribe({
+        ...options,
+        symbol: 'FOO-USD',
+        providerId: 'lighter',
+      });
+      flushConnectDebounce();
+      mockSubscribeToCandles.mockClear();
+      channel.reconnect();
+      flushConnectDebounce();
+      expect(mockSubscribeToCandles).toHaveBeenCalledTimes(2);
+      expect(mockSubscribeToCandles).toHaveBeenCalledWith(
+        expect.objectContaining({
+          symbol: 'lighter:FOO-USD',
+          interval: CandlePeriod.OneHour,
+        }),
+      );
+      expect(mockSubscribeToCandles).toHaveBeenCalledWith(
+        expect.objectContaining({
+          symbol: 'FOO-USD',
+          providerId: 'lighter',
+          interval: CandlePeriod.OneHour,
+        }),
+      );
+    });
     it('should correctly parse cache keys with coin symbols containing hyphens', () => {
       const mockEthUsdUnsubscribe = jest.fn();
       const mockBtcUnsubscribe = jest.fn();

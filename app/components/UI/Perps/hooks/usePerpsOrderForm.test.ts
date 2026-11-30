@@ -17,6 +17,7 @@ import {
   type Position,
 } from '@metamask/perps-controller';
 import Engine from '../../../../core/Engine';
+import { PERPS_SLIPPAGE_DEFAULT_BPS } from '../constants/slippageConfig';
 import {
   PerpsStreamProvider,
   PerpsStreamManager,
@@ -27,11 +28,47 @@ jest.mock('./stream/usePerpsLiveAccount');
 jest.mock('./stream/usePerpsLivePrices');
 jest.mock('./stream/usePerpsLivePositions');
 jest.mock('./usePerpsMarketData');
+let mockAvailableToTradeSides: { long: string; short: string } | null = null;
+let mockHoldAvailableToTrade = false;
+
 jest.mock('../../../../core/Engine', () => ({
   context: {
     PerpsController: {
       setSelectedOrderType: jest.fn(),
       saveTradeConfiguration: jest.fn(),
+      subscribeToAvailableToTrade: jest.fn(
+        (params: {
+          symbol: string;
+          callback: (update: {
+            providerId: 'hyperliquid';
+            symbol: string;
+            long: string;
+            short: string;
+          }) => void;
+        }) => {
+          if (mockHoldAvailableToTrade) {
+            return jest.fn();
+          }
+          const { usePerpsLiveAccount } = jest.requireMock<{
+            usePerpsLiveAccount: () => {
+              account?: { spendableBalance?: string };
+            };
+          }>('./stream/usePerpsLiveAccount');
+          const spendable =
+            usePerpsLiveAccount().account?.spendableBalance ?? '0';
+          const sides = mockAvailableToTradeSides ?? {
+            long: String(spendable),
+            short: String(spendable),
+          };
+          params.callback({
+            providerId: 'hyperliquid',
+            symbol: params.symbol,
+            long: sides.long,
+            short: sides.short,
+          });
+          return jest.fn();
+        },
+      ),
     },
   },
 }));
@@ -200,6 +237,8 @@ describe('usePerpsOrderForm', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    mockAvailableToTradeSides = null;
+    mockHoldAvailableToTrade = false;
     mockUsePerpsNetwork.mockReturnValue('mainnet');
     mockUsePerpsLiveAccount.mockReturnValue({
       account: {
@@ -239,6 +278,7 @@ describe('usePerpsOrderForm', () => {
       },
       refetch: jest.fn(),
       isLoading: false,
+      isProviderMetadataAvailable: true,
       error: null,
     });
   });
@@ -274,7 +314,30 @@ describe('usePerpsOrderForm', () => {
         },
       );
 
-      expect(mockUsePerpsMarketData).toHaveBeenCalledWith('');
+      expect(mockUsePerpsMarketData).toHaveBeenCalledWith(
+        expect.objectContaining({ asset: '' }),
+      );
+    });
+
+    it('reads market data and existing leverage from the requested venue', () => {
+      mockUsePerpsLivePositions.mockReturnValue({
+        positions: [
+          { ...createMockPosition('ETH', 20), providerId: 'hyperliquid' },
+          { ...createMockPosition('ETH', 5), providerId: 'lighter' },
+        ],
+        isInitialLoading: false,
+      });
+
+      const { result } = renderHook(
+        () => usePerpsOrderForm({ initialAsset: 'ETH', providerId: 'lighter' }),
+        { wrapper: createWrapper() },
+      );
+
+      expect(mockUsePerpsMarketData).toHaveBeenCalledWith({
+        asset: 'ETH',
+        providerId: 'lighter',
+      });
+      expect(result.current.orderForm.leverage).toBe(5);
     });
 
     it('keeps an empty surface fallback empty', () => {
@@ -302,10 +365,12 @@ describe('usePerpsOrderForm', () => {
               isTestnet: false,
               tradeConfigurations: {
                 mainnet: {
-                  BTC: {
-                    pendingConfig: {
-                      amount: '125',
-                      timestamp: Date.now(),
+                  hyperliquid: {
+                    BTC: {
+                      pendingConfig: {
+                        amount: '125',
+                        timestamp: Date.now(),
+                      },
                     },
                   },
                 },
@@ -332,11 +397,13 @@ describe('usePerpsOrderForm', () => {
               isTestnet: false,
               tradeConfigurations: {
                 mainnet: {
-                  BTC: {
-                    pendingConfig: {
-                      amount: '125',
-                      direction: 'short',
-                      timestamp: Date.now(),
+                  hyperliquid: {
+                    BTC: {
+                      pendingConfig: {
+                        amount: '125',
+                        direction: 'short',
+                        timestamp: Date.now(),
+                      },
                     },
                   },
                 },
@@ -365,11 +432,13 @@ describe('usePerpsOrderForm', () => {
               isTestnet: false,
               tradeConfigurations: {
                 mainnet: {
-                  BTC: {
-                    pendingConfig: {
-                      amount: '125',
-                      direction: 'short',
-                      timestamp: Date.now(),
+                  hyperliquid: {
+                    BTC: {
+                      pendingConfig: {
+                        amount: '125',
+                        direction: 'short',
+                        timestamp: Date.now(),
+                      },
                     },
                   },
                 },
@@ -402,11 +471,13 @@ describe('usePerpsOrderForm', () => {
             selectedOrderType: 'limit',
             tradeConfigurations: {
               mainnet: {
-                BTC: {
-                  pendingConfig: {
-                    amount: '125',
-                    orderType: 'market',
-                    timestamp: Date.now(),
+                hyperliquid: {
+                  BTC: {
+                    pendingConfig: {
+                      amount: '125',
+                      orderType: 'market',
+                      timestamp: Date.now(),
+                    },
                   },
                 },
               },
@@ -482,7 +553,9 @@ describe('usePerpsOrderForm', () => {
                   isTestnet: false,
                   tradeConfigurations: {
                     mainnet: {
-                      BTC: { leverage: 5 },
+                      hyperliquid: {
+                        BTC: { leverage: 5 },
+                      },
                     },
                     testnet: {},
                   },
@@ -533,7 +606,9 @@ describe('usePerpsOrderForm', () => {
                   isTestnet: false,
                   tradeConfigurations: {
                     mainnet: {
-                      BTC: { leverage: 5 },
+                      hyperliquid: {
+                        BTC: { leverage: 5 },
+                      },
                     },
                     testnet: {},
                   },
@@ -697,6 +772,287 @@ describe('usePerpsOrderForm', () => {
       );
     });
 
+    it('sizes from the venue available to trade instead of withdrawable', () => {
+      mockUsePerpsLiveAccount.mockReturnValue({
+        account: {
+          spendableBalance: '400',
+          withdrawableBalance: '400',
+          marginUsed: '200',
+          unrealizedPnl: '0',
+          returnOnEquity: '0',
+          totalBalance: '1000',
+        },
+        isInitialLoading: false,
+      });
+      const withdrawableForm = renderHook(() => usePerpsOrderForm(), {
+        wrapper: createWrapper(),
+      });
+
+      mockAvailableToTradeSides = { long: '800', short: '150' };
+      const { result } = renderHook(
+        () => usePerpsOrderForm({ initialDirection: 'long' }),
+        { wrapper: createWrapper() },
+      );
+
+      expect(result.current.perpsAvailableToTrade).toBe(800);
+      expect(result.current.balanceForValidation).toBe(800);
+      expect(withdrawableForm.result.current.balanceForValidation).toBe(400);
+      expect(result.current.maxPossibleAmount).toBeGreaterThan(
+        withdrawableForm.result.current.maxPossibleAmount,
+      );
+
+      act(() => {
+        result.current.setDirection('short');
+      });
+
+      expect(result.current.perpsAvailableToTrade).toBe(150);
+      expect(result.current.balanceForValidation).toBe(150);
+    });
+
+    it('raises available to trade when the venue stream updates', () => {
+      mockAvailableToTradeSides = { long: '800', short: '800' };
+      const { result } = renderHook(() => usePerpsOrderForm(), {
+        wrapper: createWrapper(),
+      });
+
+      expect(result.current.balanceForValidation).toBe(800);
+
+      const subscription = (
+        Engine.context.PerpsController.subscribeToAvailableToTrade as jest.Mock
+      ).mock.calls.at(-1)?.[0] as {
+        callback: (update: {
+          providerId: 'hyperliquid';
+          symbol: string;
+          long: string;
+          short: string;
+        }) => void;
+      };
+
+      act(() => {
+        subscription.callback({
+          providerId: 'hyperliquid',
+          symbol: 'BTC',
+          long: '900',
+          short: '900',
+        });
+      });
+
+      expect(result.current.perpsAvailableToTrade).toBe(900);
+      expect(result.current.balanceForValidation).toBe(900);
+    });
+
+    interface AvailableToTradeSubscription {
+      callback: (update: {
+        providerId: 'hyperliquid';
+        symbol: string;
+        long: string;
+        short: string;
+      }) => void;
+      onError?: (error: Error) => void;
+    }
+    const latestAvailableToTradeSubscription =
+      (): AvailableToTradeSubscription =>
+        (
+          Engine.context.PerpsController
+            .subscribeToAvailableToTrade as jest.Mock
+        ).mock.calls.at(-1)?.[0] as AvailableToTradeSubscription;
+    const accountWithSpendable = (spendableBalance: string) => ({
+      account: {
+        spendableBalance,
+        withdrawableBalance: spendableBalance,
+        marginUsed: '0',
+        unrealizedPnl: '0',
+        returnOnEquity: '0',
+        totalBalance: spendableBalance,
+      },
+      isInitialLoading: false,
+    });
+
+    it('keeps the balance unknown, and sizes nothing from it, until the venue reports', () => {
+      mockHoldAvailableToTrade = true;
+      const { result } = renderHook(() => usePerpsOrderForm(), {
+        wrapper: createWrapper(),
+      });
+      const initialAmount = result.current.orderForm.amount;
+
+      expect(result.current.perpsAvailableToTrade).toBeUndefined();
+      expect(result.current.isAvailableToTradeLoading).toBe(true);
+      expect(result.current.maxPossibleAmount).toBe(0);
+
+      act(() => {
+        result.current.handleMaxAmount();
+        result.current.handlePercentageAmount(0.5);
+      });
+
+      expect(result.current.orderForm.amount).toBe(initialAmount);
+    });
+
+    it('leaves loading and uses the account spendable balance when the stream errors before a value', () => {
+      mockHoldAvailableToTrade = true;
+      mockUsePerpsLiveAccount.mockReturnValue(accountWithSpendable('400'));
+      const { result } = renderHook(() => usePerpsOrderForm(), {
+        wrapper: createWrapper(),
+      });
+      expect(result.current.isAvailableToTradeLoading).toBe(true);
+
+      act(() => {
+        latestAvailableToTradeSubscription().onError?.(
+          new Error('stream closed'),
+        );
+      });
+
+      expect(result.current.isAvailableToTradeLoading).toBe(false);
+      expect(result.current.perpsAvailableToTrade).toBe(400);
+      expect(result.current.balanceForValidation).toBe(400);
+      expect(result.current.maxPossibleAmount).toBeGreaterThan(0);
+    });
+
+    it('stays loading when the stream errors before the account reports a spendable balance', () => {
+      mockHoldAvailableToTrade = true;
+      mockUsePerpsLiveAccount.mockReturnValue({
+        account: null,
+        isInitialLoading: true,
+      });
+      const { result } = renderHook(() => usePerpsOrderForm(), {
+        wrapper: createWrapper(),
+      });
+
+      act(() => {
+        latestAvailableToTradeSubscription().onError?.(
+          new Error('stream closed'),
+        );
+      });
+
+      expect(result.current.perpsAvailableToTrade).toBeUndefined();
+      expect(result.current.isAvailableToTradeLoading).toBe(true);
+    });
+
+    it('falls back to the account spendable balance when the stream errors after a value', () => {
+      mockUsePerpsLiveAccount.mockReturnValue(accountWithSpendable('400'));
+      mockAvailableToTradeSides = { long: '800', short: '800' };
+      const { result } = renderHook(() => usePerpsOrderForm(), {
+        wrapper: createWrapper(),
+      });
+      expect(result.current.balanceForValidation).toBe(800);
+
+      act(() => {
+        latestAvailableToTradeSubscription().onError?.(
+          new Error('stream closed'),
+        );
+      });
+
+      expect(result.current.isAvailableToTradeLoading).toBe(false);
+      expect(result.current.balanceForValidation).toBe(400);
+    });
+
+    it('returns to the venue figure when the stream reports again after an error', () => {
+      mockHoldAvailableToTrade = true;
+      mockUsePerpsLiveAccount.mockReturnValue(accountWithSpendable('400'));
+      const { result } = renderHook(() => usePerpsOrderForm(), {
+        wrapper: createWrapper(),
+      });
+      act(() => {
+        latestAvailableToTradeSubscription().onError?.(
+          new Error('stream closed'),
+        );
+      });
+      expect(result.current.perpsAvailableToTrade).toBe(400);
+
+      act(() => {
+        latestAvailableToTradeSubscription().callback({
+          providerId: 'hyperliquid',
+          symbol: 'BTC',
+          long: '900',
+          short: '900',
+        });
+      });
+
+      expect(result.current.perpsAvailableToTrade).toBe(900);
+      expect(result.current.balanceForValidation).toBe(900);
+    });
+
+    it('does not treat an unknown Perps balance as zero while a payment balance caps the order', () => {
+      mockHoldAvailableToTrade = true;
+      const { result } = renderHook(
+        () => usePerpsOrderForm({ effectiveAvailableBalance: 125 }),
+        { wrapper: createWrapper() },
+      );
+
+      expect(result.current.perpsAvailableToTrade).toBeUndefined();
+      expect(result.current.isAvailableToTradeLoading).toBe(false);
+      expect(result.current.balanceForValidation).toBe(125);
+    });
+
+    it('keeps a typed amount when available to trade arrives later', () => {
+      mockHoldAvailableToTrade = true;
+      const { result } = renderHook(() => usePerpsOrderForm(), {
+        wrapper: createWrapper(),
+      });
+      const subscription = (
+        Engine.context.PerpsController.subscribeToAvailableToTrade as jest.Mock
+      ).mock.calls.at(-1)?.[0] as {
+        callback: (update: {
+          providerId: 'hyperliquid';
+          symbol: string;
+          long: string;
+          short: string;
+        }) => void;
+      };
+
+      act(() => {
+        result.current.setAmount('42');
+      });
+      act(() => {
+        subscription.callback({
+          providerId: 'hyperliquid',
+          symbol: 'BTC',
+          long: '1000',
+          short: '1000',
+        });
+      });
+
+      expect(result.current.perpsAvailableToTrade).toBe(1000);
+      expect(result.current.orderForm.amount).toBe('42');
+    });
+
+    it('replaces the default amount with zero when available to trade is zero', () => {
+      mockAvailableToTradeSides = { long: '0', short: '0' };
+
+      const { result } = renderHook(() => usePerpsOrderForm(), {
+        wrapper: createWrapper(),
+      });
+
+      expect(result.current.perpsAvailableToTrade).toBe(0);
+      expect(result.current.orderForm.amount).toBe('0');
+    });
+
+    it('keeps a selected payment balance ahead of available to trade', () => {
+      mockUsePerpsLiveAccount.mockReturnValue({
+        account: {
+          spendableBalance: '400',
+          withdrawableBalance: '400',
+          marginUsed: '200',
+          unrealizedPnl: '0',
+          returnOnEquity: '0',
+          totalBalance: '1000',
+          crossMarginSummary: {
+            accountValue: '1000',
+            maintenanceMargin: '100',
+            marginUsed: '200',
+            notional: '2000',
+          },
+        },
+        isInitialLoading: false,
+      });
+
+      const { result } = renderHook(
+        () => usePerpsOrderForm({ effectiveAvailableBalance: 125 }),
+        { wrapper: createWrapper() },
+      );
+
+      expect(result.current.balanceForValidation).toBe(125);
+    });
+
     it('sets amount to maxPossibleAmount when available balance times leverage is less than default amount', () => {
       // Arrange - Set low available balance
       mockUsePerpsLiveAccount.mockReturnValue({
@@ -780,9 +1136,25 @@ describe('usePerpsOrderForm', () => {
       });
       expect(result.current.orderForm.amount).toBe('999');
 
-      // Act - Change the available balance so the new max is below user's amount
-      mockAccount.account.spendableBalance = '1'; // $1 balance → max order size drops below 999
-      mockUsePerpsLiveAccount.mockReturnValue(mockAccount);
+      // Act - The venue reports a smaller available to trade, below the typed amount
+      const subscription = (
+        Engine.context.PerpsController.subscribeToAvailableToTrade as jest.Mock
+      ).mock.calls.at(-1)?.[0] as {
+        callback: (update: {
+          providerId: 'hyperliquid';
+          symbol: string;
+          long: string;
+          short: string;
+        }) => void;
+      };
+      act(() => {
+        subscription.callback({
+          providerId: 'hyperliquid',
+          symbol: 'BTC',
+          long: '1',
+          short: '1',
+        });
+      });
       rerender({});
 
       // Assert - Amount should be clamped to the new max when effective balance drops (payment token change or balance update)
@@ -989,6 +1361,108 @@ describe('usePerpsOrderForm', () => {
       ).toHaveBeenCalledWith('limit');
     });
 
+    it('clears the active price field when the order type changes', () => {
+      // A field tied to the previous type (e.g. a Scale rung) no longer
+      // exists once the type changes, so a stale selection must not persist.
+      const { result } = renderHook(() => usePerpsOrderForm(), {
+        wrapper: createWrapper(),
+      });
+
+      act(() => {
+        result.current.setActivePriceField('scaleStart');
+      });
+      expect(result.current.activePriceField).toBe('scaleStart');
+
+      act(() => {
+        result.current.setOrderType('limit');
+      });
+
+      expect(result.current.activePriceField).toBeNull();
+    });
+
+    it('clears the active price field when the asset changes', () => {
+      const { result } = renderHook(() => usePerpsOrderForm(), {
+        wrapper: createWrapper(),
+      });
+
+      act(() => {
+        result.current.setActivePriceField('limit');
+      });
+      expect(result.current.activePriceField).toBe('limit');
+
+      act(() => {
+        result.current.setAsset('SOL');
+      });
+
+      expect(result.current.activePriceField).toBeNull();
+    });
+
+    it('commits an order-book price to the limit field without a registered handler', () => {
+      const { result } = renderHook(() => usePerpsOrderForm(), {
+        wrapper: createWrapper(),
+      });
+
+      let committed = false;
+      act(() => {
+        committed = result.current.commitPriceToField('limit', '50000');
+      });
+
+      expect(committed).toBe(true);
+      expect(result.current.orderForm.limitPrice).toBe('50000');
+      expect(result.current.hasBlurredLimitPrice).toBe(true);
+    });
+
+    it('commits an order-book price to the trigger field without a registered handler', () => {
+      const { result } = renderHook(() => usePerpsOrderForm(), {
+        wrapper: createWrapper(),
+      });
+
+      let committed = false;
+      act(() => {
+        committed = result.current.commitPriceToField('trigger', '51000');
+      });
+
+      expect(committed).toBe(true);
+      expect(result.current.triggerPrice).toBe('51000');
+      expect(result.current.hasBlurredTriggerPrice).toBe(true);
+    });
+
+    it('returns false for a Pro-only field with no registered handler', () => {
+      // Lite never registers Scale/Chase handlers, so the caller (an
+      // order-book tap) knows to fall back to its own default field.
+      const { result } = renderHook(() => usePerpsOrderForm(), {
+        wrapper: createWrapper(),
+      });
+
+      let committed = true;
+      act(() => {
+        committed = result.current.commitPriceToField('scaleStart', '50000');
+      });
+
+      expect(committed).toBe(false);
+    });
+
+    it('routes to a handler registered for a Pro-only field', () => {
+      const { result } = renderHook(() => usePerpsOrderForm(), {
+        wrapper: createWrapper(),
+      });
+
+      const scaleStartHandler = jest.fn();
+      act(() => {
+        result.current.registerPriceFieldHandlers({
+          scaleStart: scaleStartHandler,
+        });
+      });
+
+      let committed = false;
+      act(() => {
+        committed = result.current.commitPriceToField('scaleStart', '50000');
+      });
+
+      expect(committed).toBe(true);
+      expect(scaleStartHandler).toHaveBeenCalledWith('50000');
+    });
+
     it('persists leverage via saveTradeConfiguration', () => {
       const { result } = renderHook(() => usePerpsOrderForm(), {
         wrapper: createWrapper(),
@@ -1098,6 +1572,23 @@ describe('usePerpsOrderForm', () => {
       expect(at100).toBe(result.current.maxPossibleAmount);
     });
 
+    it('caps an amount set above the margin max at that max', () => {
+      // The Pro order-book size fill (TAT-4085) relies on this cap.
+      const { result } = renderHook(() => usePerpsOrderForm(), {
+        wrapper: createWrapper(),
+      });
+      const marginMax = result.current.maxPossibleAmount;
+
+      act(() => {
+        result.current.setAmount(String(marginMax * 10));
+      });
+
+      expect(marginMax).toBeGreaterThan(0);
+      expect(result.current.orderForm.amount).toBe(
+        String(Math.floor(marginMax)),
+      );
+    });
+
     it('does not clamp typed amounts while a max override is set', () => {
       const { result } = renderHook(() => usePerpsOrderForm(), {
         wrapper: createWrapper(),
@@ -1154,6 +1645,159 @@ describe('usePerpsOrderForm', () => {
     });
   });
 
+  describe('fee-adjusted max amount', () => {
+    const feeRate = 0.0045;
+
+    it('reserves the trading fee so margin plus fee fits the balance at 100%', () => {
+      const { result } = renderHook(() => usePerpsOrderForm(), {
+        wrapper: createWrapper(),
+      });
+      const unreservedMax = result.current.maxPossibleAmount;
+
+      act(() => {
+        result.current.setEstimatedFeeRate(feeRate);
+      });
+      act(() => {
+        result.current.handlePercentageAmount(1);
+      });
+
+      const notional = Number(result.current.orderForm.amount);
+      const { leverage } = result.current.orderForm;
+      expect(result.current.maxPossibleAmount).toBeLessThan(unreservedMax);
+      expect(notional).toBe(result.current.maxPossibleAmount);
+      expect(notional / leverage + notional * feeRate).toBeLessThanOrEqual(
+        1000,
+      );
+    });
+
+    it('lowers an amount held at max when the quoted fee rate rises', () => {
+      const { result } = renderHook(() => usePerpsOrderForm(), {
+        wrapper: createWrapper(),
+      });
+      act(() => {
+        result.current.setEstimatedFeeRate(0.001);
+      });
+      act(() => {
+        result.current.handlePercentageAmount(1);
+      });
+      const lowFeeMax = Number(result.current.orderForm.amount);
+
+      act(() => {
+        result.current.setEstimatedFeeRate(0.02);
+      });
+
+      expect(result.current.maxPossibleAmount).toBeLessThan(lowFeeMax);
+      expect(Number(result.current.orderForm.amount)).toBe(
+        result.current.maxPossibleAmount,
+      );
+    });
+
+    it('restores the unreserved max when the quote is cleared', () => {
+      const { result } = renderHook(() => usePerpsOrderForm(), {
+        wrapper: createWrapper(),
+      });
+      const unreservedMax = result.current.maxPossibleAmount;
+
+      act(() => {
+        result.current.setEstimatedFeeRate(feeRate);
+      });
+      act(() => {
+        result.current.setEstimatedFeeRate(0);
+      });
+
+      expect(result.current.maxPossibleAmount).toBe(unreservedMax);
+    });
+  });
+
+  describe('pay-with-token max amount', () => {
+    const paymentBalance = 1000;
+    // Market orders deposit margin plus the max slippage, so the default
+    // slippage must fit the balance on top of margin and fees.
+    const defaultSlippageRate = PERPS_SLIPPAGE_DEFAULT_BPS / 10_000;
+
+    it('reserves slippage so the buffered deposit fits the payment balance at 100%', () => {
+      const { result } = renderHook(
+        () => usePerpsOrderForm({ effectiveAvailableBalance: paymentBalance }),
+        { wrapper: createWrapper() },
+      );
+      const feeRate = 0.0045;
+      act(() => {
+        result.current.setEstimatedFeeRate(feeRate);
+      });
+      act(() => {
+        result.current.handlePercentageAmount(1);
+      });
+
+      const notional = Number(result.current.orderForm.amount);
+      const { leverage } = result.current.orderForm;
+      const margin = notional / leverage;
+      const deposit = margin * (1 + defaultSlippageRate) + notional * feeRate;
+      expect(notional).toBe(result.current.maxPossibleAmount);
+      expect(deposit).toBeLessThanOrEqual(paymentBalance);
+    });
+
+    it('fits the mark-priced deposit in the payment balance when mark is above mid', () => {
+      const midPrice = 50000;
+      const markPrice = 50500;
+      mockUsePerpsLivePrices.mockReturnValue({
+        BTC: {
+          price: String(midPrice),
+          markPrice: String(markPrice),
+          timestamp: Date.now(),
+          symbol: 'BTC',
+          isTradable: true,
+        },
+      });
+      const { result } = renderHook(
+        () => usePerpsOrderForm({ effectiveAvailableBalance: paymentBalance }),
+        { wrapper: createWrapper() },
+      );
+      const feeRate = 0.0045;
+      act(() => {
+        result.current.setEstimatedFeeRate(feeRate);
+      });
+      act(() => {
+        result.current.handlePercentageAmount(1);
+      });
+
+      const notional = Number(result.current.orderForm.amount);
+      const { leverage } = result.current.orderForm;
+      const markMargin = ((notional / midPrice) * markPrice) / leverage;
+      const deposit =
+        markMargin * (1 + defaultSlippageRate) + notional * feeRate;
+      expect(notional).toBeGreaterThan(0);
+      expect(deposit).toBeLessThanOrEqual(paymentBalance);
+    });
+
+    it('does not reserve slippage when paying from the Perps balance', () => {
+      const { result: perpsBalance } = renderHook(() => usePerpsOrderForm(), {
+        wrapper: createWrapper(),
+      });
+      const { result: paymentToken } = renderHook(
+        () => usePerpsOrderForm({ effectiveAvailableBalance: 1000 }),
+        { wrapper: createWrapper() },
+      );
+
+      expect(paymentToken.current.maxPossibleAmount).toBeLessThan(
+        perpsBalance.current.maxPossibleAmount,
+      );
+    });
+
+    it('does not reserve slippage for limit orders', () => {
+      const { result } = renderHook(
+        () => usePerpsOrderForm({ effectiveAvailableBalance: paymentBalance }),
+        { wrapper: createWrapper() },
+      );
+      const marketMax = result.current.maxPossibleAmount;
+
+      act(() => {
+        result.current.setOrderType('limit');
+      });
+
+      expect(result.current.maxPossibleAmount).toBeGreaterThan(marketMax);
+    });
+  });
+
   describe('limit order price adjustment', () => {
     it('uses limit price for maxPossibleAmount when order type is limit', () => {
       // Use low-precision asset where price difference causes rounding differences
@@ -1166,6 +1810,7 @@ describe('usePerpsOrderForm', () => {
         },
         refetch: jest.fn(),
         isLoading: false,
+        isProviderMetadataAvailable: true,
         error: null,
       });
 
@@ -1244,6 +1889,7 @@ describe('usePerpsOrderForm', () => {
         },
         refetch: jest.fn(),
         isLoading: false,
+        isProviderMetadataAvailable: true,
         error: null,
       });
 
@@ -1385,6 +2031,9 @@ describe('usePerpsOrderForm', () => {
       'setLimitPrice',
       'setTriggerPrice',
       'setOrderType',
+      'setActivePriceField',
+      'registerPriceFieldHandlers',
+      'commitPriceToField',
       'handlePercentageAmount',
       'handleMaxAmount',
       'handleMinAmount',

@@ -10,6 +10,7 @@ import type {
 } from '@metamask/account-tree-controller';
 import type { AccountsControllerGetStateAction } from '@metamask/accounts-controller';
 import type {
+  KeyringControllerGetStateAction,
   KeyringControllerUnlockEvent,
   KeyringControllerSignPersonalMessageAction,
 } from '@metamask/keyring-controller';
@@ -21,6 +22,7 @@ import type {
   NetworkControllerFindNetworkClientIdByChainIdAction,
   NetworkControllerGetNetworkClientByIdAction,
 } from '@metamask/network-controller';
+import type { AuthenticationController } from '@metamask/profile-sync-controller';
 import type {
   TransactionControllerAddTransactionAction,
   TransactionControllerAddTransactionBatchAction,
@@ -100,9 +102,58 @@ export interface CardRedeemWithdrawal {
   error: CardRedeemWithdrawalError | null;
 }
 
+export type CardCashbackClaimStatus = 'pending' | 'failed';
+
+/**
+ * Last cashback withdrawal that may not have reached Money activity yet.
+ * Not persisted. Cleared when the Accounts API reports the settlement or the
+ * claim expires.
+ */
+export interface CardCashbackClaim {
+  status: CardCashbackClaimStatus;
+  amount: string;
+  moneyAddress: string;
+  submittedAt: number;
+  txHash: string | null;
+}
+
 export interface FetchCardHomeDataOptions {
   force?: boolean;
 }
+
+export type CardLinkStatus = 'onboarding' | 'active' | 'closed';
+
+export type CardLinkWriteStatus = Exclude<CardLinkStatus, 'closed'>;
+
+// eslint-disable-next-line @typescript-eslint/consistent-type-definitions
+export type CardLink = {
+  provider: CardProviderId;
+  status: CardLinkStatus;
+  linkedAccountRef: string | null;
+  closedReason: 'migrated' | 'terminated' | null;
+  migratedToProvider: string | null;
+  linkedAt: string;
+  updatedAt: string;
+};
+
+export interface CardLinkWriteBody {
+  status: CardLinkWriteStatus;
+  providerCardholderId?: string;
+  linkedAccountRef?: string;
+  walletProof?: {
+    message: string;
+    signature: string;
+  };
+}
+
+export interface CardClientInfo {
+  product: string;
+  version: string;
+  build?: string;
+  platform: string;
+}
+
+export type CardSha256 = (text: string) => Promise<Uint8Array>;
 
 // eslint-disable-next-line @typescript-eslint/consistent-type-definitions
 export type CardControllerState = {
@@ -116,8 +167,6 @@ export type CardControllerState = {
   providerUserId: string | null;
   /** Last reason the active provider session became unauthenticated. */
   lastUnauthenticatedReason: CardUnauthenticatedReason | null;
-  /** CAIP-10 account IDs that are card holders. */
-  cardholderAccounts: string[];
   /**
    * Per-provider persistent data keyed by provider ID.
    * Values are JSON-serializable objects (e.g. `{ location: 'us' }`).
@@ -148,8 +197,15 @@ export type CardControllerState = {
    * Typed as Record<string, Json> for StateConstraint; cast at read sites.
    */
   redeemWithdrawal: Record<string, Json> | null;
+  /** Typed as Record<string, Json> for StateConstraint; cast at read sites. */
+  cashbackClaim: Record<string, Json> | null;
   signInLink: Record<string, Json> | null;
   accountLookupCache: Record<string, Json>;
+  /** `null` until fetched; `[]` means never linked. */
+  cardLinks: CardLink[] | null;
+  cardLinksFetchedAt: number | null;
+  /** Card API refused this client version (403); treated as the flag being off. */
+  cardLinkApiBlocked: boolean;
 };
 
 export type CardControllerActions = ControllerGetStateAction<
@@ -165,7 +221,10 @@ export type CardControllerEvents = ControllerStateChangeEvent<
 type CardControllerAllowedActions =
   | AccountsControllerGetStateAction
   | AccountTreeControllerGetAccountFromSelectedAccountGroupAction
+  | AuthenticationController.AuthenticationControllerGetBearerTokenAction
+  | AuthenticationController.AuthenticationControllerRefreshCanonicalProfileIdAction
   | RemoteFeatureFlagControllerGetStateAction
+  | KeyringControllerGetStateAction
   | KeyringControllerSignPersonalMessageAction
   | NetworkControllerFindNetworkClientIdByChainIdAction
   | NetworkControllerGetNetworkClientByIdAction
@@ -177,6 +236,8 @@ type CardControllerAllowedEvents =
   | AccountTreeControllerStateChangeEvent
   | RemoteFeatureFlagControllerStateChangeEvent
   | KeyringControllerUnlockEvent
+  | AuthenticationController.AuthenticationControllerStateChangeEvent
+  | AuthenticationController.AuthenticationControllerProfileSignInEvent
   | TransactionControllerTransactionConfirmedEvent
   | TransactionControllerTransactionFailedEvent;
 

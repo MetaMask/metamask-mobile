@@ -3,8 +3,8 @@ import {
   TransactionMeta,
   TransactionType,
 } from '@metamask/transaction-controller';
-import { Hex } from '@metamask/utils';
-import { TransactionPaymentToken } from '@metamask/transaction-pay-controller';
+import { Hex, type Json } from '@metamask/utils';
+import type { TransactionPaymentToken } from '@metamask/transaction-pay-controller';
 import { renderHookWithProvider } from '../../../../../util/test/renderWithProvider';
 import {
   DepositPrefillStatus,
@@ -15,7 +15,11 @@ import {
   selectDepositLimits,
 } from '../../../../../selectors/featureFlagController/confirmations';
 import { selectAccountOverrideByTransactionId } from '../../../../../selectors/transactionPayController';
-import { isRouteToken } from '../../utils/relayFixedSpread';
+import {
+  selectStablecoins,
+  STABLE_TOKENS_FLAG,
+} from '../../../../../selectors/featureFlagController/stableTokens';
+import { mockedEmptyFlagsState } from '../../../../../selectors/featureFlagController/mocks';
 import { useTransactionPayToken } from '../pay/useTransactionPayToken';
 import { useTransactionPayAvailableTokens } from '../pay/useTransactionPayAvailableTokens';
 import { useTransactionPayBalance } from '../pay/useTransactionPayBalance';
@@ -25,8 +29,13 @@ import { getMoneyAccountDepositIntent } from '../../../../UI/Money/utils/moneyAc
 import { resolveABTestAssignment } from '../../../../../util/abTest';
 import { MoneyAccountDepositPrefillVariant } from './abTestConfig';
 import { useParams } from '../../../../../util/navigation/navUtils';
+import {
+  buildPaymentTokenMock,
+  evmAssetId,
+} from '../../__mocks__/pay-token.mock';
 
 jest.mock('../../../../UI/Money/utils/moneyAccountDepositIntent', () => ({
+  ...jest.requireActual('../../../../UI/Money/utils/moneyAccountDepositIntent'),
   getMoneyAccountDepositIntent: jest.fn(),
 }));
 
@@ -50,11 +59,6 @@ jest.mock(
   }),
 );
 
-jest.mock('../../utils/relayFixedSpread', () => ({
-  ...jest.requireActual('../../utils/relayFixedSpread'),
-  isRouteToken: jest.fn(),
-}));
-
 jest.mock('../pay/useTransactionPayToken');
 jest.mock('../pay/useTransactionPayAvailableTokens');
 jest.mock('../pay/useTransactionPayBalance');
@@ -67,8 +71,17 @@ jest.mock('../../../../../selectors/transactionPayController', () => ({
 }));
 
 const TOKEN_ADDRESS_MOCK = '0x1234567890123456789012345678901234567890' as Hex;
-const TOKEN_ADDRESS_B_MOCK =
-  '0x9876543210987654321098765432109876543210' as Hex;
+/** Ethereum USDT, listed in both the stableTokens fallback and the production flag. */
+const ETHEREUM_USDT_ADDRESS =
+  '0xdac17f958d2ee523a2206206994597c13d831ec7' as Hex;
+/** Ethereum USDC, also a listed stablecoin, used when switching pay tokens. */
+const ETHEREUM_USDC_ADDRESS =
+  '0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48' as Hex;
+/** Ethereum DAI. Present on the production stableTokens flag, absent from the fallback list. */
+const ETHEREUM_DAI_ADDRESS =
+  '0x6b175474e89094c44da98b954eedeac495271d0f' as Hex;
+const NON_STABLECOIN_ADDRESS =
+  '0x1111111111111111111111111111111111111111' as Hex;
 const CHAIN_ID_MOCK = '0x1' as Hex;
 const BATCH_ID_MOCK = '0xtestbatchid';
 const TRANSACTION_ID_MOCK = 'test-tx-id';
@@ -87,7 +100,6 @@ const useTransactionPayFiatPaymentMock = jest.mocked(
 const selectMetaMaskPayFlagsMock =
   selectMetaMaskPayFlags as unknown as jest.Mock;
 const selectDepositLimitsMock = selectDepositLimits as unknown as jest.Mock;
-const isRouteTokenMock = isRouteToken as unknown as jest.Mock;
 const selectAccountOverrideMock =
   selectAccountOverrideByTransactionId as unknown as jest.Mock;
 const getMoneyAccountDepositIntentMock = jest.mocked(
@@ -119,14 +131,14 @@ function makeTransactionMeta(
 }
 
 function makePayToken(
-  overrides?: Partial<TransactionPaymentToken>,
+  overrides?: Partial<Parameters<typeof buildPaymentTokenMock>[0]>,
 ): TransactionPaymentToken {
-  return {
-    address: TOKEN_ADDRESS_MOCK,
+  return buildPaymentTokenMock({
+    address: ETHEREUM_USDT_ADDRESS,
     balanceUsd: '1000',
     chainId: CHAIN_ID_MOCK,
     ...overrides,
-  } as TransactionPaymentToken;
+  });
 }
 
 /**
@@ -171,10 +183,16 @@ function setupMocks(
     depositIntent = 'convert',
   } = overrides;
 
-  const resolvedPayToken =
+  let resolvedPayToken =
     'payToken' in overrides
       ? (overrides.payToken ?? undefined)
       : makePayToken();
+  if (resolvedPayToken && !stablecoin) {
+    resolvedPayToken = {
+      ...resolvedPayToken,
+      assetId: evmAssetId(NON_STABLECOIN_ADDRESS, CHAIN_ID_MOCK),
+    };
+  }
 
   useTransactionMetadataRequestMock.mockReturnValue(transactionMeta);
   setPayTokenWithBalance(resolvedPayToken);
@@ -196,7 +214,7 @@ function setupMocks(
   } as ReturnType<typeof useTransactionPayAvailableTokens>);
   useTransactionPayFiatPaymentMock.mockReturnValue(
     overrides.fiatPaymentSelected
-      ? ({ selectedPaymentMethodId: 'fiat-method' } as never)
+      ? { selectedPaymentMethodId: 'fiat-method' }
       : undefined,
   );
 
@@ -207,17 +225,38 @@ function setupMocks(
     },
   });
   selectDepositLimitsMock.mockReturnValue(depositLimits);
-  isRouteTokenMock.mockReturnValue(stablecoin);
   selectAccountOverrideMock.mockReturnValue(overrides.accountOverride);
   getMoneyAccountDepositIntentMock.mockReturnValue(
     depositIntent as ReturnType<typeof getMoneyAccountDepositIntent>,
   );
 }
 
-function runHook(options?: { autoSelectFiatPayment?: boolean }) {
-  return renderHookWithProvider(() => useDepositPrefillAmount(options), {
-    state: {},
-  });
+function runHook(options?: {
+  autoSelectFiatPayment?: boolean;
+  stableTokens?: Record<string, Json>;
+}) {
+  return renderHookWithProvider(
+    () =>
+      useDepositPrefillAmount({
+        autoSelectFiatPayment: options?.autoSelectFiatPayment,
+      }),
+    {
+      state: options?.stableTokens
+        ? {
+            engine: {
+              backgroundState: {
+                RemoteFeatureFlagController: {
+                  remoteFeatureFlags: {
+                    [STABLE_TOKENS_FLAG]: options.stableTokens,
+                  },
+                  cacheTimestamp: 0,
+                },
+              },
+            },
+          }
+        : {},
+    },
+  );
 }
 
 describe('useDepositPrefillAmount', () => {
@@ -247,19 +286,39 @@ describe('useDepositPrefillAmount', () => {
       });
     });
 
-    it('does not enable amount prefill for addMusd when kill-switch/A/B are off', () => {
-      mockDepositPrefillAbVariant(MoneyAccountDepositPrefillVariant.Control);
-      setupMocks({
-        depositIntent: 'addMusd',
-        prefilledAmountDefault: { enabled: false },
-        prefilledAmountOverrides: {},
-      });
+    it.each(['addMusd', 'addUsdc', 'addUsdt'] as const)(
+      'does not enable amount prefill for %s when kill-switch/A/B are off',
+      (depositIntent) => {
+        mockDepositPrefillAbVariant(MoneyAccountDepositPrefillVariant.Control);
+        setupMocks({
+          depositIntent,
+          prefilledAmountDefault: { enabled: false },
+          prefilledAmountOverrides: {},
+        });
 
-      const { result } = runHook();
+        const { result } = runHook();
 
-      // addMusd amount autofill is owned by useTransactionCustomAmount at 100%.
-      expect(result.current.status).toBe(DepositPrefillStatus.Disabled);
-    });
+        // Full-balance amount autofill is owned by useTransactionCustomAmount.
+        expect(result.current.status).toBe(DepositPrefillStatus.Disabled);
+      },
+    );
+
+    it.each(['addMusd', 'addUsdc', 'addUsdt'] as const)(
+      'does not enable A/B amount prefill for %s without an explicit amount',
+      (depositIntent) => {
+        mockDepositPrefillAbVariant(
+          MoneyAccountDepositPrefillVariant.Treatment,
+        );
+        setupMocks({
+          depositIntent,
+          prefilledAmountOverrides: { moneyAccountDeposit: { enabled: true } },
+        });
+
+        const { result } = runHook();
+
+        expect(result.current.status).toBe(DepositPrefillStatus.Disabled);
+      },
+    );
 
     it('returns disabled for card intent even when treatment and flag enabled', () => {
       setupMocks({ depositIntent: 'card' });
@@ -409,7 +468,7 @@ describe('useDepositPrefillAmount', () => {
       const { result } = runHook();
 
       expect(result.current.status).toBe(DepositPrefillStatus.Prefilled);
-      expect(result.current.prefillAmount).toBe('1000');
+      expect(result.current.prefillAmount).toBe('500');
     });
 
     it('does not apply the money-account A/B gate for non-deposit transaction types', () => {
@@ -431,6 +490,25 @@ describe('useDepositPrefillAmount', () => {
   });
 
   describe('prefillAmount computation', () => {
+    it.each([
+      TransactionType.perpsDeposit,
+      TransactionType.predictDeposit,
+      TransactionType.predictDepositAndOrder,
+    ])('computes 50% for stablecoin %s transactions', (transactionType) => {
+      setupMocks({
+        transactionMeta: makeTransactionMeta({ type: transactionType }),
+        stablecoin: true,
+        payToken: makePayToken({ balanceUsd: '1000' }),
+        prefilledAmountDefault: { enabled: true },
+        prefilledAmountOverrides: {},
+      });
+
+      const { result } = runHook();
+
+      expect(result.current.prefillAmount).toBe('500');
+      expect(result.current.percentage).toBe(50);
+    });
+
     it('computes 100% for stablecoin', () => {
       setupMocks({
         stablecoin: true,
@@ -442,6 +520,80 @@ describe('useDepositPrefillAmount', () => {
       expect(result.current.prefillAmount).toBe('500');
       expect(result.current.percentage).toBe(100);
       expect(result.current.isLimitCapped).toBe(false);
+    });
+
+    it('prefills the full balance for every fallback stablecoin', () => {
+      const stablecoins = selectStablecoins(mockedEmptyFlagsState);
+
+      for (const [chainId, addresses] of Object.entries(stablecoins)) {
+        for (const address of addresses) {
+          setupMocks({
+            payToken: makePayToken({
+              address,
+              balanceUsd: '1000',
+              chainId,
+            }),
+          });
+
+          const { result } = runHook();
+
+          expect(result.current.prefillAmount).toBe('1000');
+          expect(result.current.percentage).toBe(100);
+          expect(result.current.isLimitCapped).toBe(false);
+        }
+      }
+    });
+
+    it('prefills Ethereum USDT to max when the address is checksummed', () => {
+      setupMocks({
+        payToken: makePayToken({
+          address: '0xdAC17F958D2ee523a2206206994597C13D831ec7',
+          balanceUsd: '80',
+        }),
+      });
+
+      const { result } = runHook();
+
+      expect(result.current.prefillAmount).toBe('80');
+      expect(result.current.percentage).toBe(100);
+    });
+
+    it('prefills tokens on the stableTokens flag to max, including ones absent from the fallback list', () => {
+      setupMocks({
+        payToken: makePayToken({
+          address: ETHEREUM_DAI_ADDRESS,
+          balanceUsd: '1000',
+        }),
+      });
+
+      const { result } = runHook({
+        stableTokens: {
+          rc: true,
+          '0x1': [ETHEREUM_USDT_ADDRESS, ETHEREUM_DAI_ADDRESS],
+        },
+      });
+
+      expect(result.current.prefillAmount).toBe('1000');
+      expect(result.current.percentage).toBe(100);
+      expect(result.current.isLimitCapped).toBe(false);
+    });
+
+    it('prefills 50% for a fallback stablecoin the stableTokens flag omits', () => {
+      setupMocks({
+        payToken: makePayToken({
+          address: ETHEREUM_USDT_ADDRESS,
+          balanceUsd: '1000',
+        }),
+      });
+
+      const { result } = runHook({
+        stableTokens: {
+          '0x1': [ETHEREUM_USDC_ADDRESS],
+        },
+      });
+
+      expect(result.current.prefillAmount).toBe('500');
+      expect(result.current.percentage).toBe(50);
     });
 
     it('computes 50% for non-stablecoin', () => {
@@ -581,6 +733,45 @@ describe('useDepositPrefillAmount', () => {
       expect(result.current.prefillAmount).toBe('59.64');
     });
 
+    it('skips a stablecoin whose whole balance is sub-cent dust', () => {
+      // Dust renders as $0.00 and the percentage path refuses to apply it,
+      // so a prefill here would leave the previous token's amount in place.
+      setupMocks({
+        stablecoin: true,
+        payToken: makePayToken({ balanceUsd: '0.005' }),
+      });
+
+      const { result } = runHook();
+
+      expect(result.current.status).toBe(DepositPrefillStatus.Skipped);
+      expect(result.current.prefillAmount).toBeUndefined();
+      expect(result.current.percentage).toBeUndefined();
+    });
+
+    it('skips a non-stablecoin whose 50% share is sub-cent dust', () => {
+      setupMocks({
+        stablecoin: false,
+        payToken: makePayToken({ balanceUsd: '0.015' }),
+      });
+
+      const { result } = runHook();
+
+      expect(result.current.status).toBe(DepositPrefillStatus.Skipped);
+      expect(result.current.prefillAmount).toBeUndefined();
+    });
+
+    it('still prefills a balance of exactly one cent', () => {
+      setupMocks({
+        stablecoin: true,
+        payToken: makePayToken({ balanceUsd: '0.01' }),
+      });
+
+      const { result } = runHook();
+
+      expect(result.current.status).toBe(DepositPrefillStatus.Prefilled);
+      expect(result.current.prefillAmount).toBe('0.01');
+    });
+
     it('settles instead of loading when the balance snapshot is not numeric', () => {
       // The snapshot on the pay token can be non-numeric while the reactive
       // balance in the pay-with row is fine. `NaN` produces no prefill amount
@@ -684,7 +875,7 @@ describe('useDepositPrefillAmount', () => {
 
       setPayTokenWithBalance(
         makePayToken({
-          address: TOKEN_ADDRESS_B_MOCK,
+          address: ETHEREUM_USDC_ADDRESS,
           balanceUsd: '800',
         }),
       );

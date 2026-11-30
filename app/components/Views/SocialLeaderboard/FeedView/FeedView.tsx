@@ -7,6 +7,7 @@ import {
   Button,
   ButtonSize,
   ButtonVariant,
+  FontWeight,
   Text,
   TextColor,
   TextVariant,
@@ -72,12 +73,8 @@ import { TypeFilterSelector, TypeFilterSheet } from '../components/Filters';
 import FollowingEmptyState from './components/FollowingEmptyState';
 import { useFeedNow } from './hooks/useFeedNow';
 import { useTraderFeed } from './hooks/useTraderFeed';
-import type {
-  FeedAudience,
-  FeedItem,
-  FeedSection,
-  FeedTypeFilter,
-} from './types';
+import type { FeedAudience, FeedItem } from '../../../UI/SocialFeed/types';
+import type { FeedSection, FeedTypeFilter } from './types';
 import type { SocialTabPageHandle } from '../shared/tabPageScroll';
 import { FeedViewSelectorsIDs } from './FeedView.testIds';
 
@@ -515,11 +512,19 @@ const FeedView: React.FC<FeedViewProps> = ({
           testID={FeedViewSelectorsIDs.ERROR_STATE}
         >
           <Text
+            variant={TextVariant.HeadingSm}
+            fontWeight={FontWeight.Bold}
+            color={TextColor.TextDefault}
+            twClassName="text-center"
+          >
+            {strings('social_leaderboard.feed.error.title')}
+          </Text>
+          <Text
             variant={TextVariant.BodyMd}
             color={TextColor.TextAlternative}
             twClassName="text-center"
           >
-            {strings('social_leaderboard.feed.error.title')}
+            {strings('social_leaderboard.feed.error.description')}
           </Text>
           <Button
             variant={ButtonVariant.Secondary}

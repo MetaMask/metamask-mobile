@@ -8,6 +8,8 @@ const {
   MM_UNIVERSAL_LINK_TEST_APP_HOST_ALTERNATE,
   MM_IO_UNIVERSAL_LINK_HOST,
   MM_IO_UNIVERSAL_LINK_TEST_HOST,
+  MM_COM_UNIVERSAL_LINK_HOST,
+  MM_COM_UNIVERSAL_LINK_TEST_HOST,
 } = AppConstants;
 
 export const METAMASK_DEEPLINK_HOSTS: readonly string[] = [
@@ -17,6 +19,8 @@ export const METAMASK_DEEPLINK_HOSTS: readonly string[] = [
       MM_UNIVERSAL_LINK_HOST_ALTERNATE,
       MM_IO_UNIVERSAL_LINK_HOST,
       MM_IO_UNIVERSAL_LINK_TEST_HOST,
+      MM_COM_UNIVERSAL_LINK_HOST,
+      MM_COM_UNIVERSAL_LINK_TEST_HOST,
       MM_UNIVERSAL_LINK_TEST_APP_HOST,
       MM_UNIVERSAL_LINK_TEST_APP_HOST_ALTERNATE,
     ].filter(Boolean),
@@ -113,7 +117,8 @@ export const isSDKServiceDeeplink = (
  * within the app rather than passed to the OS.
  *
  * Matches both custom schemes (metamask:, ethereum:, dapp:, solana:) and
- * MetaMask universal link hosts (metamask.app.link, link.metamask.io, etc.).
+ * MetaMask universal link hosts (metamask.app.link, link.metamask.io,
+ * link.metamask.com, etc.).
  *
  * @param url - The URL to check
  * @returns true if the URL is a MetaMask internal deeplink
@@ -131,11 +136,34 @@ export const isInternalDeepLink = (url: string | null | undefined): boolean => {
 };
 
 /**
- * Determines if a URL should be opened externally (Linking.openURL())
- * This is the inverse of isInternalDeepLink but kept separate for clarity.
+ * Checks if an internal deeplink resolves to a transaction request handled by
+ * `handleEthereumUrl`: an `ethereum:` URL, or a `send` action on the
+ * `metamask:` scheme or a MetaMask universal link (both are rewritten to
+ * `ethereum:` before handling).
  *
  * @param url - The URL to check
- * @returns true if the URL should be opened externally
+ * @returns true if the URL creates a transaction request
  */
-export const shouldOpenExternally = (url: string): boolean =>
-  !isInternalDeepLink(url);
+export const isTransactionDeepLink = (
+  url: string | null | undefined,
+): boolean => {
+  if (!url) return false;
+
+  if (url.toLowerCase().startsWith(`${PROTOCOLS.ETHEREUM}:`)) {
+    return true;
+  }
+
+  const universalLinkUrl = url.replace(
+    new RegExp(`^${PROTOCOLS.METAMASK}://`, 'i'),
+    `${PROTOCOLS.HTTPS}://${AppConstants.MM_IO_UNIVERSAL_LINK_HOST}/`,
+  );
+
+  if (!isMetaMaskUniversalLink(universalLinkUrl)) return false;
+
+  try {
+    const [, action] = new URL(universalLinkUrl).pathname.split('/');
+    return action === ACTIONS.SEND;
+  } catch {
+    return false;
+  }
+};

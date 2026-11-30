@@ -16,13 +16,13 @@ import {
   Button,
   ButtonSize,
   ButtonVariant,
-  HeaderStandard,
   Text,
   TextColor,
   TextField,
   TextVariant,
   TitleStandard,
 } from '@metamask/design-system-react-native';
+import HeaderStandardGlass from '../../../component-library/components-temp/HeaderStandardGlass';
 import { connect } from 'react-redux';
 import { ScreenshotDeterrent } from '../../UI/ScreenshotDeterrent';
 import SecureContentView from '../../UI/SecureContentView';
@@ -403,7 +403,9 @@ const ManualBackupStep2 = ({
       edges={{ bottom: 'additive' }}
       style={tw.style('flex-1 bg-default')}
     >
-      <HeaderStandard
+      <HeaderStandardGlass
+        isFloating={false}
+        isNativeHeaderEnabled
         includesTopInset
         onBack={() => navigation.goBack()}
         backButtonProps={{
@@ -411,7 +413,7 @@ const ManualBackupStep2 = ({
         }}
       />
       <Box
-        twClassName="flex-1 px-4 gap-4"
+        twClassName="flex-1 px-4 gap-6"
         testID={ManualBackUpStepsSelectorsIDs.PROTECT_CONTAINER}
       >
         <TitleStandard

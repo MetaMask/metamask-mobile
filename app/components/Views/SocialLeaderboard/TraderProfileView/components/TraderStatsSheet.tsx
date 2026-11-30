@@ -15,8 +15,8 @@ import {
   type BottomSheetRef,
 } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../../locales/i18n';
-// eslint-disable-next-line import-x/no-restricted-paths -- TODO(ADR-0020): route-isolation backlog
-import TraderAvatar from '../../../Homepage/Sections/TopTraders/components/TraderAvatar';
+
+import TraderAvatar from '../../../../UI/SocialFeed/components/TraderAvatar';
 import {
   getCopytradedCount,
   type TraderProfileWithSheetStats,
@@ -188,6 +188,7 @@ const TraderStatsSheet: React.FC<TraderStatsSheetProps> = ({
             <TraderAvatar
               imageUrl={profile.profile.imageUrl}
               address={profile.profile.address}
+              profileId={profile.profile.profileId}
               size={SHEET_AVATAR_SIZE}
               recyclingKey={profile.profile.profileId}
               testID={TraderStatsSheetSelectorsIDs.HEADER_AVATAR}

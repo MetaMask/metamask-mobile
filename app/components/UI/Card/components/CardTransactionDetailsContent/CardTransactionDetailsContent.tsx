@@ -8,7 +8,6 @@ import {
   ButtonSize,
   ButtonVariant,
   FontWeight,
-  HeaderStandard,
   IconName,
   Text,
   TextButton,
@@ -25,6 +24,10 @@ import CopyButton from '../../../../Views/confirmations/components/UI/copy-butto
 import { strings } from '../../../../../../locales/i18n';
 import MoneyBalanceIcon from '../../../../../images/money-balance.svg';
 import type { CardTransactionHeroToken } from '../../utils/getCardTransactionHeroToken';
+import { useSelector } from 'react-redux';
+import HeaderStandardGlass from '../../../../../component-library/components-temp/HeaderStandardGlass';
+import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagController/glassHeaders';
+import { CardTransactionDetailsTestIds } from '../../Views/CardTransactionDetails/CardTransactionDetails.testIds';
 
 export interface CardTransactionDetailsContentProps {
   heroCopy: string;
@@ -63,20 +66,28 @@ const CardTransactionDetailsContent = ({
   transactionId,
   networkFeeLabel,
   heroToken,
-  heroIconTestID = 'card-transaction-details-asset-icon',
+  heroIconTestID = CardTransactionDetailsTestIds.ASSET_ICON,
   onBack,
   onReportPress,
   onViewOnExplorer,
   footer,
-}: CardTransactionDetailsContentProps) => {
+}: CardTransactionDetailsContentProps): React.JSX.Element => {
+  const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const tw = useTailwind();
 
   return (
-    <Box twClassName="flex-1 bg-background-default">
-      <HeaderStandard
+    <Box
+      twClassName="flex-1 bg-background-default"
+      testID={CardTransactionDetailsTestIds.CONTAINER}
+    >
+      <HeaderStandardGlass
+        isGlass={isGlassHeader}
+        isFloating={false}
         title={strings('card.transactions.details_title')}
         onBack={onBack}
-        backButtonProps={{ testID: 'card-transaction-details-back-button' }}
+        backButtonProps={{
+          testID: CardTransactionDetailsTestIds.BACK_BUTTON,
+        }}
         includesTopInset
       />
       <ScrollView
@@ -194,8 +205,8 @@ const CardTransactionDetailsContent = ({
                   size={ButtonSize.Lg}
                   isFullWidth
                   onPress={onViewOnExplorer}
-                  startIconName={IconName.Export}
-                  testID="card-transaction-details-explorer-button"
+                  startIconName={IconName.ArrowSquareOut}
+                  testID={CardTransactionDetailsTestIds.EXPLORER_BUTTON}
                 >
                   {strings('card.transactions.view_on_explorer')}
                 </Button>
@@ -206,7 +217,7 @@ const CardTransactionDetailsContent = ({
               <Box twClassName="w-full items-center pt-2">
                 <TextButton
                   onPress={onReportPress}
-                  testID="card-transaction-details-report-button"
+                  testID={CardTransactionDetailsTestIds.REPORT_BUTTON}
                 >
                   {strings('card.transactions.report_cta')}
                 </TextButton>

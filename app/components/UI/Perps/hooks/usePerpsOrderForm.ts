@@ -12,6 +12,7 @@ import {
   selectTradeConfiguration,
   selectPendingTradeConfiguration,
   selectSelectedOrderType,
+  type PerpsProviderType,
   type OrderFormState,
 } from '@metamask/perps-controller';
 import Engine from '../../../../core/Engine';
@@ -20,6 +21,10 @@ import {
   usePerpsLivePositions,
   usePerpsLivePrices,
 } from './stream';
+import {
+  readAvailableToTradeUsd,
+  usePerpsLiveAvailableToTrade,
+} from './stream/usePerpsLiveAvailableToTrade';
 import { usePerpsMarketData } from './usePerpsMarketData';
 import { usePerpsNetwork } from './usePerpsNetwork';
 import { usePerpsMaxSlippage } from './usePerpsMaxSlippage';
@@ -33,7 +38,32 @@ import {
 import { canonicalizeOrderPrice } from '../utils/triggerOrderValidation';
 import { resolvePerpsMaxSlippageBps } from '../constants/slippageConfig';
 
+/**
+ * Price-bearing field the user last focused in the order form.
+ *
+ * An order-book tap fills this field instead of the order type's default.
+ * Scale and Chase fields live in the Pro form and register their own handlers.
+ */
+export type PerpsOrderPriceField =
+  | 'limit'
+  | 'trigger'
+  | 'scaleStart'
+  | 'scaleEnd'
+  | 'chaseMaxDistance';
+
+/**
+ * Commit handlers for price fields this hook does not itself own. Registered
+ * by `usePerpsProOrderForm` (Pro-only scale/chase state) so `commitPriceToField`
+ * can route an order-book tap to them without lifting that state up here.
+ */
+export interface PerpsOrderPriceFieldHandlers {
+  scaleStart?: (price?: string) => void;
+  scaleEnd?: (price?: string) => void;
+  chaseMaxDistance?: (price?: string) => void;
+}
+
 interface UsePerpsOrderFormParams {
+  providerId?: PerpsProviderType;
   initialAsset?: string;
   initialDirection?: 'long' | 'short';
   initialAmount?: string;
@@ -81,6 +111,17 @@ export interface UsePerpsOrderFormReturn {
   setTriggerPrice: (price?: string) => void;
   /** Clears price-field interaction state without clearing entered prices. */
   resetPriceInputInteraction: () => void;
+  /** Price field the user last focused; null once order type/asset changes. */
+  activePriceField: PerpsOrderPriceField | null;
+  setActivePriceField: (field: PerpsOrderPriceField | null) => void;
+  /** Lets `usePerpsProOrderForm` expose commit handlers for fields it owns. */
+  registerPriceFieldHandlers: (handlers: PerpsOrderPriceFieldHandlers) => void;
+  /**
+   * Commits an order-book price to `field`. Returns false when `field` has no
+   * registered handler (e.g. a Pro-only field on a Lite surface), letting the
+   * caller fall back to its own order-type-based default.
+   */
+  commitPriceToField: (field: PerpsOrderPriceField, price?: string) => boolean;
   setOrderType: (type: OrderType) => void;
   /** Reduce-only flag restored from the 30s pending draft, if present. */
   pendingReduceOnly: boolean | undefined;
@@ -93,8 +134,25 @@ export interface UsePerpsOrderFormReturn {
    * the open position notional). Pass `null` to restore the margin-based cap.
    */
   setMaxPossibleAmountOverride: (amount: number | null) => void;
+  /** Reserves the quoted trading fee (fraction of notional) in the margin-based max. */
+  setEstimatedFeeRate: (rate: number) => void;
   /** Balance to use for validation and UI (Perps balance or selected token amount in USD when paying with custom token) */
   balanceForValidation: number;
+  /**
+   * Perps balance that caps the order for the current side, in USD: the venue
+   * figure from `subscribeToAvailableToTrade`. If that stream reports an
+   * error, it is the account `spendableBalance` (the pre-stream source), so the
+   * form leaves loading instead of waiting forever. Undefined while it is
+   * unknown. Not used when a payment balance caps the order.
+   */
+  perpsAvailableToTrade: number | undefined;
+  /**
+   * True while the perps balance is unknown: the venue figure has not arrived
+   * and the stream has not failed. A selected payment balance does not wait on
+   * the stream. `balanceForValidation` is 0 while this is true, so callers
+   * must not treat that 0 as a real balance.
+   */
+  isAvailableToTradeLoading: boolean;
 }
 
 /**
@@ -120,13 +178,15 @@ export function usePerpsOrderForm(
   const { account } = usePerpsLiveAccount();
   const { positions } = usePerpsLivePositions();
   const prices = usePerpsLivePrices({
+    providerId: params.providerId,
     symbols: [initialAsset],
     throttleMs: 1000,
   });
   const currentPrice = prices[initialAsset];
-  const { marketData } = usePerpsMarketData(
-    initialSzDecimals == null ? initialAsset : '',
-  );
+  const { marketData } = usePerpsMarketData({
+    asset: initialSzDecimals == null ? initialAsset : '',
+    providerId: params.providerId,
+  });
   const assetSzDecimals =
     initialSzDecimals ??
     marketData?.szDecimals ??
@@ -135,8 +195,15 @@ export function usePerpsOrderForm(
   // Get existing position leverage for this asset (protocol constraint)
   // Positions load asynchronously via WebSocket, so this may be undefined initially
   const existingPositionLeverage = useMemo(
-    () => positions.find((p) => p.symbol === initialAsset)?.leverage?.value,
-    [positions, initialAsset],
+    () =>
+      positions.find(
+        (p) =>
+          p.symbol === initialAsset &&
+          (!p.providerId ||
+            !params.providerId ||
+            p.providerId === params.providerId),
+      )?.leverage?.value,
+    [positions, initialAsset, params.providerId],
   );
 
   // Get saved trade configuration for this asset (user preference for new positions)
@@ -151,15 +218,6 @@ export function usePerpsOrderForm(
 
   const persistedOrderType = usePerpsSelector(selectSelectedOrderType);
   const perpsMode = useSelector(selectPerpsMode);
-
-  const spendableBalance = Number.parseFloat(
-    effectiveAvailableBalanceParam != null
-      ? effectiveAvailableBalanceParam.toString()
-      : (account?.spendableBalance?.toString() ?? '0'),
-  );
-
-  // When paying with a custom token, use selected token amount in USD (including 0); otherwise use Perps balance
-  const balanceForMax = effectiveAvailableBalanceParam ?? spendableBalance;
 
   // Determine default amount based on network
   const defaultAmount =
@@ -176,10 +234,79 @@ export function usePerpsOrderForm(
     savedConfig?.leverage ||
     TRADING_DEFAULTS.leverage;
 
-  // Priority for amount: navigation param > pending config > calculated default
-  // Use memoized calculation for initial amount to ensure it updates when dependencies change
+  // Navigation param > persisted global type > pending draft.
+  // Pending is per-market, so it must not override a type chosen on another market.
+  // Lite only offers market/limit; skip Pro-only types (twap, triggers) so they
+  // stay stored for Pro instead of being submitted from Lite.
+  const defaultOrderType =
+    [initialType, persistedOrderType, pendingConfig?.orderType].find((type) =>
+      isOrderTypeAllowedOnSurface(type, perpsMode),
+    ) ?? 'market';
+
+  // Navigation param > pending draft > long. Do not default the param to long
+  // or a short draft cannot restore when the route omits direction.
+  const defaultDirection =
+    initialDirection ?? pendingConfig?.direction ?? 'long';
+
+  const initialAmountSeed =
+    initialAmount ?? pendingConfig?.amount ?? fallbackAmount;
+
+  // Initialize form state with pending config if available. The venue
+  // available-to-trade stream arrives after mount, and the effect below
+  // replaces this seed once that figure can cap the amount.
+  const [orderForm, setOrderForm] = useState<OrderFormState>({
+    asset: initialAsset,
+    direction: defaultDirection,
+    amount: initialAmountSeed,
+    leverage: defaultLeverage,
+    balancePercent:
+      initialAmountSeed === '' ? 0 : TRADING_DEFAULTS.marginPercent,
+    takeProfitPrice: pendingConfig?.takeProfitPrice,
+    stopLossPrice: pendingConfig?.stopLossPrice,
+    limitPrice: pendingConfig?.limitPrice,
+    type: defaultOrderType,
+  });
+
+  const { availableToTrade, isUnavailable: isAvailableToTradeStreamFailed } =
+    usePerpsLiveAvailableToTrade({
+      symbol: orderForm.asset,
+    });
+  // A wallet or Money Account payment caps size at that balance. Perps
+  // balance is the venue's available to trade for this market and side. It
+  // stays undefined until the venue reports. If the stream fails, fall back to
+  // the account `spendableBalance` so the form does not wait forever, which is
+  // the same fallback `useDefaultPayWithTokenWhenNoPerpsBalance` uses.
+  const venueAvailableToTrade = readAvailableToTradeUsd(
+    availableToTrade,
+    orderForm.direction,
+  );
+  // Stays NaN while the account has not reported, so a failed stream does not
+  // turn a missing balance into a real zero.
+  const accountSpendableBalance =
+    account?.spendableBalance == null
+      ? Number.NaN
+      : Number.parseFloat(account.spendableBalance.toString());
+  const perpsAvailableToTrade =
+    venueAvailableToTrade ??
+    (isAvailableToTradeStreamFailed && Number.isFinite(accountSpendableBalance)
+      ? accountSpendableBalance
+      : undefined);
+  const parsedPaymentBalance =
+    effectiveAvailableBalanceParam != null
+      ? Number.parseFloat(effectiveAvailableBalanceParam.toString())
+      : Number.NaN;
+  const hasPaymentBalance = Number.isFinite(parsedPaymentBalance);
+  const isAvailableToTradeLoading =
+    !hasPaymentBalance && perpsAvailableToTrade === undefined;
+  // Stays undefined while the Perps balance is unknown. Sizing below waits on
+  // it instead of treating it as zero.
+  const balanceForMax: number | undefined = hasPaymentBalance
+    ? parsedPaymentBalance
+    : perpsAvailableToTrade;
+
+  // Priority for amount: navigation param > pending config > calculated default.
+  // The memo updates when the venue figure arrives so the effect can cap the seed.
   const initialAmountValue = useMemo(() => {
-    // If we have a pending config with amount, use it (unless overridden by navigation param)
     if (initialAmount) {
       return initialAmount;
     }
@@ -197,11 +324,15 @@ export function usePerpsOrderForm(
       return '';
     }
 
+    if (balanceForMax === undefined) {
+      return fallbackAmount;
+    }
+
     const tempMaxAmount = getMaxAllowedAmount({
       spendableBalance: balanceForMax,
       assetPrice: Number.parseFloat(currentPrice.price),
       assetSzDecimals,
-      leverage: defaultLeverage, // Use default leverage for initial calculation
+      leverage: defaultLeverage,
     });
 
     const numericFallbackAmount = Number.parseFloat(fallbackAmount);
@@ -227,43 +358,6 @@ export function usePerpsOrderForm(
     defaultLeverage,
   ]);
 
-  // Navigation param > persisted global type > pending draft.
-  // Pending is per-market, so it must not override a type chosen on another market.
-  // Lite only offers market/limit; skip Pro-only types (twap, triggers) so they
-  // stay stored for Pro instead of being submitted from Lite.
-  const defaultOrderType =
-    [initialType, persistedOrderType, pendingConfig?.orderType].find((type) =>
-      isOrderTypeAllowedOnSurface(type, perpsMode),
-    ) ?? 'market';
-
-  // Navigation param > pending draft > long. Do not default the param to long
-  // or a short draft cannot restore when the route omits direction.
-  const defaultDirection =
-    initialDirection ?? pendingConfig?.direction ?? 'long';
-
-  // Calculate initial balance percentage
-  const parsedInitialAmount = Number.parseFloat(initialAmountValue);
-  const initialMarginRequired = Number.isFinite(parsedInitialAmount)
-    ? parsedInitialAmount / defaultLeverage
-    : 0;
-  const initialBalancePercent =
-    spendableBalance > 0
-      ? Math.min((initialMarginRequired / spendableBalance) * 100, 100)
-      : TRADING_DEFAULTS.marginPercent;
-
-  // Initialize form state with pending config if available
-  const [orderForm, setOrderForm] = useState<OrderFormState>({
-    asset: initialAsset,
-    direction: defaultDirection,
-    amount: initialAmountValue, // Will be updated by useEffect when initialAmountValue is calculated
-    leverage: defaultLeverage,
-    balancePercent: Math.round(initialBalancePercent * 100) / 100,
-    takeProfitPrice: pendingConfig?.takeProfitPrice,
-    stopLossPrice: pendingConfig?.stopLossPrice,
-    limitPrice: pendingConfig?.limitPrice,
-    type: defaultOrderType,
-  });
-
   const [maxPossibleAmountOverride, setMaxPossibleAmountOverride] = useState<
     number | null
   >(null);
@@ -274,6 +368,21 @@ export function usePerpsOrderForm(
     setHasBlurredLimitPrice(false);
     setHasBlurredTriggerPrice(false);
   }, []);
+  const [activePriceField, setActivePriceField] =
+    useState<PerpsOrderPriceField | null>(null);
+  const priceFieldHandlersRef = useRef<PerpsOrderPriceFieldHandlers>({});
+  const registerPriceFieldHandlers = useCallback(
+    (handlers: PerpsOrderPriceFieldHandlers) => {
+      priceFieldHandlersRef.current = handlers;
+    },
+    [],
+  );
+  // Fee rate (protocol + MetaMask) as a fraction of notional, pushed in by the
+  // order surface from its own resolved fee quote (`usePerpsOrderFees`), so the
+  // max size and the displayed fee never diverge. Fees are charged on top of
+  // margin, so the max size must leave room for them.
+  const [estimatedFeeRate, setEstimatedFeeRate] = useState(0);
+
   const effectiveMaxSlippageBps = useMemo(
     () =>
       resolvePerpsMaxSlippageBps({
@@ -288,6 +397,22 @@ export function usePerpsOrderForm(
   // For priced placements, use the prospective execution price so the 100% slider
   // correctly reflects the max order size at the user-specified price
   const marginBasedMaxPossibleAmount = useMemo(() => {
+    // No cap can be derived until the Perps balance is known.
+    if (balanceForMax === undefined) {
+      return 0;
+    }
+    // Margin + fee <= balance, with fee = rate * notional = rate * margin * leverage.
+    // Pay-with-token market orders also deposit margin plus the max slippage
+    // (see `getPayWithTokenDepositAmount`), so that reserve must fit the
+    // balance too or 100% always reads as insufficient funds.
+    const isMarketOrder =
+      !isLimitExecutionOrderType(orderForm.type) &&
+      !isTriggerOrderType(orderForm.type);
+    const slippageReserveRate =
+      hasPaymentBalance && isMarketOrder ? effectiveMaxSlippageBps / 10_000 : 0;
+    const feeAdjustedBalance =
+      balanceForMax /
+      (1 + estimatedFeeRate * orderForm.leverage + slippageReserveRate);
     const marketPrice = Number.parseFloat(currentPrice?.price) || 0;
     const sizeDecimals = assetSzDecimals;
     const canonicalLimitPrice = canonicalizeOrderPrice(
@@ -319,7 +444,7 @@ export function usePerpsOrderForm(
 
     if (triggerMarketCapPrice !== undefined) {
       return getMaxAllowedAmountAtExecutionPrice({
-        spendableBalance: balanceForMax,
+        spendableBalance: feeAdjustedBalance,
         sizePrice: effectiveAssetPrice,
         executionPrice: triggerMarketCapPrice,
         assetSzDecimals: sizeDecimals,
@@ -327,15 +452,36 @@ export function usePerpsOrderForm(
       });
     }
 
+    // The pay-with-token deposit prices margin at the mark, so a mark above
+    // mid must cap the size too or 100% still exceeds the token balance.
+    const markPrice = Number.parseFloat(currentPrice?.markPrice ?? '') || 0;
+    if (
+      hasPaymentBalance &&
+      isMarketOrder &&
+      markPrice > effectiveAssetPrice &&
+      effectiveAssetPrice > 0
+    ) {
+      return getMaxAllowedAmountAtExecutionPrice({
+        spendableBalance: feeAdjustedBalance,
+        sizePrice: effectiveAssetPrice,
+        executionPrice: markPrice,
+        assetSzDecimals: sizeDecimals,
+        leverage: orderForm.leverage,
+      });
+    }
+
     return getMaxAllowedAmount({
-      spendableBalance: balanceForMax,
+      spendableBalance: feeAdjustedBalance,
       assetPrice: effectiveAssetPrice,
       assetSzDecimals,
       leverage: orderForm.leverage,
     });
   }, [
     balanceForMax,
+    hasPaymentBalance,
+    estimatedFeeRate,
     currentPrice?.price,
+    currentPrice?.markPrice,
     orderForm.type,
     orderForm.direction,
     orderForm.limitPrice,
@@ -350,15 +496,45 @@ export function usePerpsOrderForm(
       ? maxPossibleAmountOverride
       : marginBasedMaxPossibleAmount;
 
-  // Update amount only once when the hook first calculates the initial value
-  // We use a ref to track if we've already set the initial amount to avoid overwriting user input
+  // Update amount only once when the hook first calculates the initial value.
+  // Any amount the user sets also settles it, so a late venue figure never
+  // overwrites their input.
   const hasSetInitialAmount = useRef(false);
+  const isInitialAmountCapPending =
+    !initialAmount &&
+    !pendingConfig?.amount &&
+    fallbackAmount !== '' &&
+    (isAvailableToTradeLoading || !currentPrice?.price);
   useEffect(() => {
-    if (!hasSetInitialAmount.current && initialAmountValue !== '0') {
-      setOrderForm((prev) => ({ ...prev, amount: initialAmountValue }));
-      hasSetInitialAmount.current = true;
+    // The default amount is capped by available to trade at the current
+    // price. Wait for both; a confirmed zero balance still commits. The form
+    // is already seeded, so waiting for an unknown balance changes only the
+    // balance percent.
+    if (
+      hasSetInitialAmount.current ||
+      isInitialAmountCapPending ||
+      balanceForMax === undefined
+    ) {
+      return;
     }
-  }, [initialAmountValue]);
+    const parsedAmount = Number.parseFloat(initialAmountValue);
+    const margin = Number.isFinite(parsedAmount)
+      ? parsedAmount / defaultLeverage
+      : 0;
+    const percent =
+      balanceForMax > 0 ? Math.min((margin / balanceForMax) * 100, 100) : 0;
+    setOrderForm((prev) => ({
+      ...prev,
+      amount: initialAmountValue,
+      balancePercent: Math.round(percent * 100) / 100,
+    }));
+    hasSetInitialAmount.current = true;
+  }, [
+    balanceForMax,
+    defaultLeverage,
+    initialAmountValue,
+    isInitialAmountCapPending,
+  ]);
 
   useEffect(() => {
     if (!pendingConfig) return;
@@ -452,6 +628,7 @@ export function usePerpsOrderForm(
 
   // Individual setters for common operations
   const setAmount = useCallback((amount: string) => {
+    hasSetInitialAmount.current = true;
     setOrderForm((prev) => ({ ...prev, amount: amount || '0' }));
   }, []);
 
@@ -481,6 +658,7 @@ export function usePerpsOrderForm(
       }));
       setTriggerPrice(undefined);
       resetPriceInputInteraction();
+      setActivePriceField(null);
     },
     [resetPriceInputInteraction],
   );
@@ -529,19 +707,43 @@ export function usePerpsOrderForm(
     setHasBlurredTriggerPrice(true);
   }, []);
 
+  // A field tied to the previous order type (e.g. a Scale rung) no longer
+  // exists once the type changes, so the selection must not carry over.
   const setOrderType = useCallback((type: OrderType) => {
     setOrderForm((prev) => ({ ...prev, type }));
     Engine.context.PerpsController.setSelectedOrderType(type);
+    setActivePriceField(null);
   }, []);
+
+  const commitPriceToField = useCallback(
+    (field: PerpsOrderPriceField, price?: string): boolean => {
+      if (field === 'limit') {
+        commitLimitPrice(price);
+        return true;
+      }
+      if (field === 'trigger') {
+        commitTriggerPrice(price);
+        return true;
+      }
+      const handler = priceFieldHandlersRef.current[field];
+      if (!handler) {
+        return false;
+      }
+      handler(price);
+      return true;
+    },
+    [commitLimitPrice, commitTriggerPrice],
+  );
 
   // Handle percentage-based amount selection (respects custom token amount when set).
   // Clamp to maxPossibleAmount so near-100% values never exceed the buffered max.
   const handlePercentageAmount = useCallback(
     (percentage: number) => {
-      if (balanceForMax === 0) return;
+      if (!balanceForMax) return;
       const raw = balanceForMax * orderForm.leverage * percentage;
       const clamped = Math.min(raw, maxPossibleAmount);
       const newAmount = Math.floor(clamped).toString();
+      hasSetInitialAmount.current = true;
       setOrderForm((prev) => ({ ...prev, amount: newAmount }));
     },
     [balanceForMax, orderForm.leverage, maxPossibleAmount],
@@ -550,7 +752,8 @@ export function usePerpsOrderForm(
   // Handle max amount selection (respects custom token amount when set).
   // Uses maxPossibleAmount (includes margin buffer) to avoid "Insufficient margin" rejections.
   const handleMaxAmount = useCallback(() => {
-    if (balanceForMax === 0) return;
+    if (!balanceForMax) return;
+    hasSetInitialAmount.current = true;
     setOrderForm((prev) => ({
       ...prev,
       amount: Math.floor(maxPossibleAmount).toString(),
@@ -563,6 +766,7 @@ export function usePerpsOrderForm(
       currentNetwork === 'mainnet'
         ? TRADING_DEFAULTS.amount.mainnet
         : TRADING_DEFAULTS.amount.testnet;
+    hasSetInitialAmount.current = true;
     setOrderForm((prev) => ({
       ...prev,
       amount: minAmount.toString(),
@@ -587,6 +791,10 @@ export function usePerpsOrderForm(
       triggerPrice,
       setTriggerPrice: setTriggerPriceValue,
       resetPriceInputInteraction,
+      activePriceField,
+      setActivePriceField,
+      registerPriceFieldHandlers,
+      commitPriceToField,
       setOrderType,
       pendingReduceOnly: pendingConfig?.reduceOnly,
       handlePercentageAmount,
@@ -594,7 +802,11 @@ export function usePerpsOrderForm(
       handleMinAmount,
       maxPossibleAmount,
       setMaxPossibleAmountOverride,
-      balanceForValidation: balanceForMax,
+      setEstimatedFeeRate,
+      // 0 only while `isAvailableToTradeLoading`; callers gate on that flag.
+      balanceForValidation: balanceForMax ?? 0,
+      perpsAvailableToTrade,
+      isAvailableToTradeLoading,
     }),
     [
       orderForm,
@@ -613,6 +825,10 @@ export function usePerpsOrderForm(
       triggerPrice,
       setTriggerPriceValue,
       resetPriceInputInteraction,
+      activePriceField,
+      setActivePriceField,
+      registerPriceFieldHandlers,
+      commitPriceToField,
       setOrderType,
       pendingConfig?.reduceOnly,
       handlePercentageAmount,
@@ -620,7 +836,10 @@ export function usePerpsOrderForm(
       handleMinAmount,
       maxPossibleAmount,
       setMaxPossibleAmountOverride,
+      setEstimatedFeeRate,
       balanceForMax,
+      perpsAvailableToTrade,
+      isAvailableToTradeLoading,
     ],
   );
 }

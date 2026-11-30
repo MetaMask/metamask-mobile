@@ -4,7 +4,6 @@ import {
   Box,
   BoxAlignItems,
   BoxFlexDirection,
-  FontWeight,
   Icon,
   IconColor,
   IconName,
@@ -16,7 +15,7 @@ import {
   TextVariant,
 } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../../../locales/i18n';
-import { LimitOrderCostToleranceTooltip } from '../../LimitOrderCostToleranceTooltip';
+import { PriceToleranceTooltip } from '../../PriceToleranceTooltip';
 import { CostToleranceRowSelectorsIDs } from './testIds';
 import type { CostToleranceRowProps } from './types';
 
@@ -27,16 +26,8 @@ const CostToleranceRow: React.FC<CostToleranceRowProps> = ({
 }) => (
   <KeyValueRow
     variant={KeyValueRowVariant.Summary}
-    keyLabel={strings('bridge.cost_tolerance')}
-    keyTextProps={{
-      variant: TextVariant.BodyMd,
-      color: TextColor.TextAlternative,
-      fontWeight: FontWeight.Regular,
-    }}
-    keyEndAccessory={
-      <LimitOrderCostToleranceTooltip
-        testID={CostToleranceRowSelectorsIDs.TOOLTIP}
-      />
+    keyLabel={
+      <PriceToleranceTooltip testID={CostToleranceRowSelectorsIDs.TOOLTIP} />
     }
     value={
       <TouchableOpacity
@@ -53,21 +44,20 @@ const CostToleranceRow: React.FC<CostToleranceRowProps> = ({
         >
           <Text
             variant={TextVariant.BodyMd}
-            color={TextColor.TextAlternative}
+            color={TextColor.TextDefault}
             testID={CostToleranceRowSelectorsIDs.VALUE}
           >
             {value}
           </Text>
           <Icon
-            name={IconName.Edit}
+            name={IconName.ArrowRight}
             size={IconSize.Sm}
             color={IconColor.IconAlternative}
-            twClassName="-mt-0.5"
           />
         </Box>
       </TouchableOpacity>
     }
-    twClassName="h-8"
+    twClassName="h-auto"
   />
 );
 

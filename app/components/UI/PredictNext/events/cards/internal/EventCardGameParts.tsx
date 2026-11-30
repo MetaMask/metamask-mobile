@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useMemo, useState } from 'react';
+import React, { createContext, useContext, useMemo } from 'react';
 import { Pressable as NativePressable } from 'react-native';
 import {
   Box,
@@ -11,18 +11,19 @@ import {
   TextVariant,
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
-import { Image as ExpoImage } from 'expo-image';
-import { useTheme } from '../../../../../../util/theme';
+import { strings } from '../../../../../../../locales/i18n';
 import type {
   PredictEvent,
   PredictGame,
   PredictMarket,
   PredictOutcome,
 } from '../../../types';
-import { EventCard } from './EventCard';
+import { formatVolume } from '../../shared/formatting';
+import { TeamLogo as SharedTeamLogo } from '../../shared/ui';
 import {
   createGameCardProjection,
   type GameCardProjection,
+  type GameCardQuote,
   type GameSelection,
 } from './createGameCardProjection';
 
@@ -32,6 +33,10 @@ type OrderHandler = (
   outcome: PredictOutcome,
 ) => void;
 
+export type GameOutcomeLabelVariant =
+  | typeof TextVariant.BodySm
+  | typeof TextVariant.BodyMd;
+
 interface GameCardContextValue {
   event: PredictEvent;
   game: PredictGame;
@@ -40,7 +45,6 @@ interface GameCardContextValue {
     openEvent: () => void;
     order?: OrderHandler;
   };
-  colors: Record<GameSelection, string>;
 }
 
 const GameCardContext = createContext<GameCardContextValue | undefined>(
@@ -60,7 +64,6 @@ const useTeam = (selection: GameSelection) => {
   return {
     ...value,
     ...value.projection.teams[selection],
-    fallbackColor: value.colors[selection],
   };
 };
 
@@ -79,26 +82,14 @@ const Provider = ({
   onPress,
   onOrder,
 }: ProviderProps) => {
-  const { colors } = useTheme();
   const value = useMemo<GameCardContextValue>(
     () => ({
       event,
       game,
       projection: createGameCardProjection(event, game),
       actions: { openEvent: onPress, order: onOrder },
-      colors: {
-        away: colors.info.default,
-        home: colors.success.default,
-      },
     }),
-    [
-      colors.info.default,
-      colors.success.default,
-      event,
-      game,
-      onOrder,
-      onPress,
-    ],
+    [event, game, onOrder, onPress],
   );
 
   return (
@@ -108,268 +99,135 @@ const Provider = ({
   );
 };
 
-const TeamLogo = ({
-  selection,
-  size = 'small',
-}: {
-  selection: GameSelection;
-  size?: 'small' | 'large';
-}) => {
-  const { event, team, abbreviation } = useTeam(selection);
-  const tw = useTailwind();
-  const [failed, setFailed] = useState(false);
-  const showImage = team.logoUrl && !failed;
-  const sizeClassName = size === 'large' ? 'h-12 w-12' : 'h-8 w-8';
+const Header = () => {
+  const { event, projection } = useGameCard();
+  const { isLive, liveText, statusText, competition } = projection.status;
+  const nonLiveLine = [statusText, competition].filter(Boolean).join(' • ');
 
   return (
-    <Box
-      twClassName={`${sizeClassName} items-center justify-center`}
-      accessibilityElementsHidden
-      importantForAccessibility="no-hide-descendants"
-    >
-      {showImage ? (
-        <ExpoImage
-          source={team.logoUrl}
-          style={tw.style(sizeClassName)}
-          contentFit="contain"
-          recyclingKey={team.logoUrl}
-          onError={() => setFailed(true)}
-          testID={`predict-next-game-logo-${event.id}-${selection}`}
-        />
-      ) : (
+    <Box twClassName="gap-0.5" testID={`predict-next-game-header-${event.id}`}>
+      <Text
+        variant={TextVariant.BodySm}
+        fontWeight={FontWeight.Regular}
+        color={TextColor.TextDefault}
+        numberOfLines={1}
+        testID={`predict-next-game-header-${event.id}-title`}
+      >
+        {event.title}
+      </Text>
+      {isLive || nonLiveLine ? (
         <Box
-          twClassName={`${sizeClassName} items-center justify-center rounded-full bg-muted`}
+          twClassName="flex-row items-center"
+          testID={`predict-next-game-status-${event.id}`}
         >
-          <Text
-            variant={TextVariant.BodyXs}
-            fontWeight={FontWeight.Medium}
-            testID={`predict-next-game-logo-fallback-${event.id}-${selection}`}
-          >
-            {abbreviation}
-          </Text>
+          {isLive ? (
+            <>
+              <Box
+                testID={`predict-next-game-live-dot-${event.id}`}
+                twClassName="mr-1.5 h-3 w-3 shrink-0 rounded-full bg-error-default"
+              />
+              {liveText ? (
+                <Text
+                  variant={TextVariant.BodyXs}
+                  fontWeight={FontWeight.Regular}
+                  color={TextColor.ErrorDefault}
+                  numberOfLines={1}
+                >
+                  {liveText}
+                </Text>
+              ) : null}
+              {competition ? (
+                <Text
+                  variant={TextVariant.BodyXs}
+                  fontWeight={FontWeight.Regular}
+                  color={TextColor.TextAlternative}
+                  numberOfLines={1}
+                  twClassName="min-w-0 shrink"
+                >
+                  {liveText ? ` • ${competition}` : competition}
+                </Text>
+              ) : null}
+            </>
+          ) : (
+            <Text
+              variant={TextVariant.BodyXs}
+              fontWeight={FontWeight.Regular}
+              color={TextColor.TextAlternative}
+              numberOfLines={1}
+            >
+              {nonLiveLine}
+            </Text>
+          )}
         </Box>
-      )}
-    </Box>
-  );
-};
-
-const StatusContent = ({ variant }: { variant: 'compact' | 'featured' }) => {
-  const { event, game, projection } = useGameCard();
-  const line = projection.status[variant];
-  const featured = variant === 'featured';
-
-  return (
-    <Box
-      twClassName={`${featured ? 'items-center' : 'flex-row pb-1'} gap-2`}
-      testID={`predict-next-game-status-${event.id}`}
-    >
-      <Box twClassName="flex-row items-center gap-2">
-        {game.status === 'in_progress' ? (
-          <Box twClassName="h-2.5 w-2.5 rounded-full bg-success-default" />
-        ) : null}
-        <Text
-          variant={TextVariant.BodyXs}
-          fontWeight={FontWeight.Bold}
-          color={
-            game.status === 'in_progress'
-              ? TextColor.SuccessDefault
-              : featured && game.status === 'scheduled'
-                ? TextColor.TextDefault
-                : TextColor.TextAlternative
-          }
-        >
-          {line.label}
-        </Text>
-      </Box>
-      {line.metadata ? (
-        <Text
-          variant={TextVariant.BodyXs}
-          fontWeight={FontWeight.Bold}
-          color={TextColor.TextAlternative}
-        >
-          {line.metadata}
-        </Text>
       ) : null}
     </Box>
   );
 };
 
-const CompactStatus = () => <StatusContent variant="compact" />;
-const FeaturedStatus = () => <StatusContent variant="featured" />;
+const OUTCOME_PILL_CLASS_NAME =
+  'min-w-[64px] h-[40px] rounded-full border border-success-muted bg-transparent px-3';
 
-const CompactTeamRow = ({ selection }: { selection: GameSelection }) => {
-  const { event, game, team, percent, multiplier, fallbackColor } =
-    useTeam(selection);
-  const score = game.score?.[selection];
-  const color = team.primaryColor ?? fallbackColor;
-
-  return (
-    <Box
-      twClassName="flex-row items-center gap-3"
-      testID={`predict-next-game-team-${event.id}-${selection}`}
-    >
-      <TeamLogo selection={selection} />
-      <Box twClassName="min-w-0 flex-1 gap-2">
-        <Text
-          variant={TextVariant.HeadingSm}
-          fontWeight={FontWeight.Bold}
-          numberOfLines={1}
-        >
-          {team.name}
-        </Text>
-        {percent !== undefined ? (
-          <Box twClassName="h-0.5 overflow-hidden rounded-full bg-muted">
-            <Box
-              twClassName="h-full rounded-full"
-              style={{ width: `${percent}%`, backgroundColor: color }}
-            />
-          </Box>
-        ) : null}
-      </Box>
-      {game.status === 'scheduled' && multiplier ? (
-        <Text
-          variant={TextVariant.BodySm}
-          fontWeight={FontWeight.Medium}
-          color={TextColor.TextAlternative}
-          twClassName="w-12 text-right"
-        >
-          {multiplier}
-        </Text>
-      ) : score !== undefined ? (
-        <Box twClassName="h-8 w-8 items-center justify-center rounded-lg border border-muted p-1">
-          <Text variant={TextVariant.BodySm} fontWeight={FontWeight.Bold}>
-            {score}
-          </Text>
-        </Box>
-      ) : (
-        <Box twClassName="w-8" />
-      )}
-    </Box>
-  );
-};
-
-const FeaturedTeam = ({ selection }: { selection: GameSelection }) => {
-  const { team } = useTeam(selection);
-
-  return (
-    <Box twClassName="w-14 items-center gap-1">
-      <TeamLogo selection={selection} size="large" />
-      <Text
-        variant={TextVariant.BodyXs}
-        fontWeight={FontWeight.Bold}
-        color={TextColor.TextAlternative}
-        numberOfLines={1}
-        twClassName="w-20 text-center"
-      >
-        {team.name}
-      </Text>
-    </Box>
-  );
-};
-
-const Score = ({ selection }: { selection: GameSelection }) => {
-  const { game } = useGameCard();
-  return game.score ? (
-    <Text
-      variant={TextVariant.DisplayMd}
-      fontWeight={FontWeight.Bold}
-      twClassName="min-w-0 flex-1 text-center"
-    >
-      {game.score[selection]}
-    </Text>
-  ) : null;
-};
-
-const Matchup = ({ children }: { children: React.ReactNode }) => {
-  const { event } = useGameCard();
-  return (
-    <Box
-      twClassName="h-24 flex-row items-center justify-between pb-4"
-      testID={`predict-next-game-matchup-${event.id}`}
-    >
-      {children}
-    </Box>
-  );
-};
-
-const ProbabilityBar = () => {
-  const { event, game, projection, colors } = useGameCard();
-  const awayWidth = projection.awayProbabilityPercent;
-
-  if (awayWidth === undefined) {
-    return null;
-  }
-
-  return (
-    <Box
-      testID={`predict-next-game-bar-${event.id}`}
-      twClassName="h-0.5 flex-row overflow-hidden rounded-full"
-    >
-      <Box
-        testID={`predict-next-game-bar-${event.id}-away`}
-        style={{
-          width: `${awayWidth}%`,
-          backgroundColor: game.awayTeam.primaryColor ?? colors.away,
-        }}
-      />
-      <Box
-        testID={`predict-next-game-bar-${event.id}-home`}
-        twClassName="flex-1"
-        style={{
-          backgroundColor: game.homeTeam.primaryColor ?? colors.home,
-        }}
-      />
-    </Box>
-  );
-};
-
-const Quote = ({ selection }: { selection: GameSelection }) => {
-  const { colors: themeColors } = useTheme();
-  const {
-    event,
-    team,
-    quote,
-    abbreviation,
-    formattedPrice,
-    canOrder,
-    actions,
-    fallbackColor,
-  } = useTeam(selection);
-
-  if (!quote) {
-    return null;
-  }
-
-  const label = formattedPrice
-    ? `${abbreviation} · ${formattedPrice}`
-    : abbreviation;
+const OutcomePill = ({
+  selection,
+  name,
+  quote,
+  percentLabel,
+  canOrder,
+}: {
+  selection: GameSelection | 'draw';
+  name: string;
+  quote?: GameCardQuote;
+  percentLabel?: string;
+  canOrder: boolean;
+}) => {
+  const { event, actions } = useGameCard();
   const testID = `predict-next-game-quote-${event.id}-${selection}`;
 
-  if (!formattedPrice) {
+  if (!quote || percentLabel === undefined) {
     return (
       <Button
         testID={testID}
         variant={ButtonVariant.Secondary}
-        accessibilityLabel={`${team.name}, price unavailable`}
-        size={ButtonSize.Lg}
-        twClassName="w-full px-3"
+        size={ButtonSize.Md}
+        accessibilityLabel={strings(
+          'predict_next.event.game_quote_price_unavailable_accessibility_label',
+          { team: name },
+        )}
+        twClassName={OUTCOME_PILL_CLASS_NAME}
         isDisabled
       >
-        {label}
+        <Text
+          variant={TextVariant.BodyMd}
+          fontWeight={FontWeight.Medium}
+          color={TextColor.TextAlternative}
+          numberOfLines={1}
+        >
+          -
+        </Text>
       </Button>
     );
   }
 
-  if (!canOrder) {
+  // Without an order handler (the Venue does not support buy) or when the
+  // Market is not active, the probability is shown without a buy button.
+  if (!canOrder || !actions.order) {
     return (
       <Box
         testID={testID}
-        twClassName="min-w-20 items-center rounded-lg px-3 py-2"
+        twClassName={`${OUTCOME_PILL_CLASS_NAME} items-center justify-center`}
         accessible
-        accessibilityLabel={`${team.name}, ${formattedPrice}`}
+        accessibilityLabel={strings(
+          'predict_next.event.game_quote_price_accessibility_label',
+          { team: name, price: percentLabel },
+        )}
       >
-        <Text variant={TextVariant.BodyMd} fontWeight={FontWeight.Medium}>
-          {label}
+        <Text
+          variant={TextVariant.BodyMd}
+          fontWeight={FontWeight.Medium}
+          color={TextColor.SuccessDefault}
+          numberOfLines={1}
+        >
+          {percentLabel}
         </Text>
       </Box>
     );
@@ -379,80 +237,347 @@ const Quote = ({ selection }: { selection: GameSelection }) => {
     <Button
       testID={testID}
       variant={ButtonVariant.Secondary}
+      size={ButtonSize.Md}
       onPress={() => actions.order?.(event, quote.market, quote.outcome)}
-      accessibilityLabel={`${team.name}, ${formattedPrice}, buy`}
-      style={{ backgroundColor: team.primaryColor ?? fallbackColor }}
-      size={ButtonSize.Lg}
-      twClassName="w-full px-3"
+      accessibilityLabel={strings(
+        'predict_next.event.game_quote_buy_accessibility_label',
+        { team: name, price: percentLabel },
+      )}
+      twClassName={OUTCOME_PILL_CLASS_NAME}
     >
       <Text
         variant={TextVariant.BodyMd}
         fontWeight={FontWeight.Medium}
+        color={TextColor.SuccessDefault}
         numberOfLines={1}
-        style={{ color: themeColors.overlay.inverse }}
       >
-        {label}
+        {percentLabel}
       </Text>
     </Button>
   );
 };
 
-const Actions = () => {
-  const { projection } = useGameCard();
-  const selections = (['away', 'home'] as const).filter(
-    (selection) => projection.teams[selection].quote,
-  );
+const TeamOutcomeRow = ({
+  selection,
+  labelVariant,
+}: {
+  selection: GameSelection;
+  labelVariant: GameOutcomeLabelVariant;
+}) => {
+  const tw = useTailwind();
+  const {
+    event,
+    game,
+    projection,
+    team,
+    abbreviation,
+    label,
+    quote,
+    percent,
+    percentLabel,
+    canOrder,
+    actions,
+  } = useTeam(selection);
+  const score = projection.showScore ? game.score?.[selection] : undefined;
+  const barPercent =
+    percent !== undefined ? Math.max(0, Math.min(100, percent)) : undefined;
 
-  return selections.length ? (
-    <EventCard.Actions>
-      {selections.map((selection) => (
-        <EventCard.Action key={selection}>
-          <Quote selection={selection} />
-        </EventCard.Action>
-      ))}
-    </EventCard.Actions>
-  ) : null;
+  return (
+    <Box
+      twClassName="min-h-[40px] flex-row items-center gap-3"
+      testID={`predict-next-game-team-${event.id}-${selection}`}
+    >
+      <NativePressable
+        onPress={actions.openEvent}
+        accessible={false}
+        style={tw.style('min-w-0 flex-1 flex-row items-center gap-3')}
+        testID={`predict-next-game-team-content-${event.id}-${selection}`}
+      >
+        <SharedTeamLogo
+          team={team}
+          abbreviation={abbreviation}
+          size="xs"
+          flipped={false}
+          testID={`predict-next-game-logo-${event.id}-${selection}`}
+          fallbackTestID={`predict-next-game-logo-fallback-${event.id}-${selection}`}
+        />
+        <Box twClassName="min-w-0 flex-1 gap-1.5">
+          <Text
+            variant={labelVariant}
+            fontWeight={FontWeight.Regular}
+            color={TextColor.TextDefault}
+            numberOfLines={1}
+            accessibilityLabel={team.name}
+            testID={`predict-next-game-team-label-${event.id}-${selection}`}
+          >
+            {label}
+          </Text>
+          {barPercent !== undefined ? (
+            <Box
+              testID={`predict-next-game-bar-${event.id}-${selection}`}
+              twClassName="h-[2px] rounded-full bg-success-default"
+              style={{ width: `${barPercent}%` }}
+            />
+          ) : null}
+        </Box>
+        {score !== undefined ? (
+          <Text
+            variant={TextVariant.BodyMd}
+            fontWeight={FontWeight.Medium}
+            color={TextColor.TextDefault}
+            numberOfLines={1}
+            twClassName="min-w-[24px] shrink-0 text-right"
+            testID={`predict-next-game-score-${event.id}-${selection}`}
+          >
+            {score}
+          </Text>
+        ) : null}
+      </NativePressable>
+      <OutcomePill
+        selection={selection}
+        name={team.name}
+        quote={quote}
+        percentLabel={percentLabel}
+        canOrder={canOrder}
+      />
+    </Box>
+  );
 };
 
-const Footer = ({ children }: { children: React.ReactNode }) => {
-  const { event, projection } = useGameCard();
+const DrawOutcomeRow = ({
+  labelVariant,
+}: {
+  labelVariant: GameOutcomeLabelVariant;
+}) => {
+  const tw = useTailwind();
+  const { event, game, projection, actions } = useGameCard();
+  const { draw } = projection;
 
-  if (
-    !event.sports?.competition?.label &&
-    !event.volume &&
-    !projection.hiddenMarketCount
-  ) {
+  if (!draw) {
+    return null;
+  }
+
+  const drawLabel = strings('predict_next.event.game_draw_label');
+  const hasScore =
+    projection.showScore &&
+    (game.score?.away !== undefined || game.score?.home !== undefined);
+  const barPercent =
+    draw.percent !== undefined
+      ? Math.max(0, Math.min(100, draw.percent))
+      : undefined;
+
+  return (
+    <Box
+      twClassName="min-h-[40px] flex-row items-center gap-3"
+      testID={`predict-next-game-team-${event.id}-draw`}
+    >
+      <NativePressable
+        onPress={actions.openEvent}
+        accessible={false}
+        style={tw.style('min-w-0 flex-1 flex-row items-center gap-3')}
+        testID={`predict-next-game-team-content-${event.id}-draw`}
+      >
+        <Box
+          twClassName="h-7 w-7 shrink-0"
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+          testID={`predict-next-game-logo-spacer-${event.id}-draw`}
+        />
+        <Box twClassName="min-w-0 flex-1 gap-1.5">
+          <Text
+            variant={labelVariant}
+            fontWeight={FontWeight.Regular}
+            color={TextColor.TextDefault}
+            numberOfLines={1}
+            accessibilityLabel={drawLabel}
+            testID={`predict-next-game-team-label-${event.id}-draw`}
+          >
+            {drawLabel}
+          </Text>
+          {barPercent !== undefined ? (
+            <Box
+              testID={`predict-next-game-bar-${event.id}-draw`}
+              twClassName="h-[2px] rounded-full bg-success-default"
+              style={{ width: `${barPercent}%` }}
+            />
+          ) : null}
+        </Box>
+        {hasScore ? (
+          <Box
+            twClassName="min-w-[24px] shrink-0"
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+            testID={`predict-next-game-score-spacer-${event.id}-draw`}
+          />
+        ) : null}
+      </NativePressable>
+      <OutcomePill
+        selection="draw"
+        name={drawLabel}
+        quote={draw.quote}
+        percentLabel={draw.percentLabel}
+        canOrder={draw.canOrder}
+      />
+    </Box>
+  );
+};
+
+const OutcomeRows = ({
+  labelVariant = TextVariant.BodyMd,
+}: {
+  labelVariant?: GameOutcomeLabelVariant;
+}) => {
+  const { projection } = useGameCard();
+  const [first, second] = projection.teamOrder;
+
+  return (
+    <Box twClassName="gap-2">
+      <TeamOutcomeRow selection={first} labelVariant={labelVariant} />
+      {projection.draw ? <DrawOutcomeRow labelVariant={labelVariant} /> : null}
+      <TeamOutcomeRow selection={second} labelVariant={labelVariant} />
+    </Box>
+  );
+};
+
+const VolumeFooter = () => {
+  const { event, actions } = useGameCard();
+  const volume = formatVolume(event.volume);
+
+  if (volume === undefined) {
     return null;
   }
 
   return (
-    <EventCard.Body twClassName="pt-3">
-      <EventCard.Footer testID={`predict-next-game-${event.id}-footer`}>
-        {children}
-      </EventCard.Footer>
-    </EventCard.Body>
+    <NativePressable
+      onPress={actions.openEvent}
+      accessible={false}
+      testID={`predict-next-game-${event.id}-footer`}
+    >
+      <Text
+        variant={TextVariant.BodyXs}
+        fontWeight={FontWeight.Regular}
+        color={TextColor.TextAlternative}
+        testID={`predict-next-event-volume-${event.id}`}
+      >
+        {strings('predict_next.event.card_volume_label', { volume })}
+      </Text>
+    </NativePressable>
   );
 };
 
-const Competition = () => {
-  const { event } = useGameCard();
-  const competition = event.sports?.competition?.label;
-  return competition ? (
-    <EventCard.MetadataTag testID={`predict-next-game-${event.id}-competition`}>
-      {competition}
-    </EventCard.MetadataTag>
-  ) : null;
-};
+const SMALL_QUOTE_CLASS_NAME = 'h-8 w-[54px] px-0';
 
-const MoreMarkets = () => {
-  const { event, projection, actions } = useGameCard();
+/**
+ * A small card's 54x32 price pill. A priced, active quote opens the order
+ * flow for its Outcome; without a price it shows "-" and takes no action.
+ */
+const SmallQuote = ({ selection }: { selection: GameSelection }) => {
+  const { event, team, quote, formattedPrice, canOrder, actions } =
+    useTeam(selection);
+  const testID = `predict-next-game-quote-${event.id}-${selection}`;
+
+  if (!quote || !formattedPrice) {
+    return (
+      <Button
+        testID={testID}
+        variant={ButtonVariant.Secondary}
+        size={ButtonSize.Sm}
+        accessibilityLabel={strings(
+          'predict_next.event.game_quote_price_unavailable_accessibility_label',
+          { team: team.name },
+        )}
+        twClassName={SMALL_QUOTE_CLASS_NAME}
+        isDisabled
+      >
+        <Text variant={TextVariant.BodyMd} fontWeight={FontWeight.Medium}>
+          -
+        </Text>
+      </Button>
+    );
+  }
+
+  // Without an order handler (the Venue does not support buy) the price is
+  // shown, never offered as a button.
+  if (!canOrder || !actions.order) {
+    return (
+      <Box
+        testID={testID}
+        twClassName="h-8 w-[54px] items-center justify-center rounded-full bg-muted"
+        accessible
+        accessibilityLabel={strings(
+          'predict_next.event.game_quote_price_accessibility_label',
+          { team: team.name, price: formattedPrice },
+        )}
+      >
+        <Text variant={TextVariant.BodyMd} fontWeight={FontWeight.Medium}>
+          {formattedPrice}
+        </Text>
+      </Box>
+    );
+  }
 
   return (
-    <EventCard.MoreMarkets
-      count={projection.hiddenMarketCount}
-      onPress={actions.openEvent}
-      testID={`predict-next-event-more-${event.id}`}
-    />
+    <Button
+      testID={testID}
+      variant={ButtonVariant.Secondary}
+      size={ButtonSize.Sm}
+      onPress={() => actions.order?.(event, quote.market, quote.outcome)}
+      accessibilityLabel={strings(
+        'predict_next.event.game_quote_buy_accessibility_label',
+        { team: team.name, price: formattedPrice },
+      )}
+      twClassName={SMALL_QUOTE_CLASS_NAME}
+    >
+      <Text variant={TextVariant.BodyMd} fontWeight={FontWeight.Medium}>
+        {formattedPrice}
+      </Text>
+    </Button>
+  );
+};
+
+/**
+ * A small card Team row: logo and abbreviation, which open the Event, and the
+ * Team's price pill. The pill sits outside the Event press target, so a pill
+ * without a price does nothing when tapped and screen readers reach each
+ * pill on its own.
+ */
+const SmallTeamRow = ({ selection }: { selection: GameSelection }) => {
+  const tw = useTailwind();
+  const { event, team, abbreviation, actions } = useTeam(selection);
+
+  return (
+    <Box
+      twClassName="flex-row items-center gap-2"
+      testID={`predict-next-game-team-${event.id}-${selection}`}
+    >
+      {/* The header row is the Event's accessible button; this repeats it for touch only. */}
+      <NativePressable
+        onPress={actions.openEvent}
+        accessible={false}
+        style={tw.style('min-w-0 flex-1 flex-row items-center gap-2')}
+        testID={`predict-next-game-team-content-${event.id}-${selection}`}
+      >
+        <SharedTeamLogo
+          team={team}
+          abbreviation={abbreviation}
+          size="small"
+          flipped={false}
+          testID={`predict-next-game-logo-${event.id}-${selection}`}
+          fallbackTestID={`predict-next-game-logo-fallback-${event.id}-${selection}`}
+        />
+        <Text
+          variant={TextVariant.BodyMd}
+          fontWeight={FontWeight.Medium}
+          numberOfLines={1}
+          twClassName="min-w-0 flex-1"
+          accessibilityLabel={team.name}
+          testID={`predict-next-game-team-label-${event.id}-${selection}`}
+        >
+          {abbreviation}
+        </Text>
+      </NativePressable>
+      <SmallQuote selection={selection} />
+    </Box>
   );
 };
 
@@ -473,15 +598,8 @@ const Navigation = ({ children }: { children: React.ReactNode }) => {
 export const GameCard = {
   Provider,
   Navigation,
-  CompactStatus,
-  FeaturedStatus,
-  CompactTeamRow,
-  FeaturedTeam,
-  Score,
-  Matchup,
-  ProbabilityBar,
-  Actions,
-  Footer,
-  Competition,
-  MoreMarkets,
+  Header,
+  OutcomeRows,
+  VolumeFooter,
+  SmallTeamRow,
 };

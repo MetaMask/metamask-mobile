@@ -11,7 +11,6 @@ import {
   ButtonSize,
   ButtonIcon,
   ButtonIconSize,
-  HeaderStandard,
   AvatarAccount,
   AvatarBaseSize,
   IconColor,
@@ -61,6 +60,8 @@ import {
 import { REDEEM_CONFIG } from './RedeemWallet.config';
 import { CardRedeemWithdrawalInProgressError } from '../../../../../core/Engine/controllers/card-controller/provider-types';
 import { capRedeemAmount } from '../../../../../core/Engine/controllers/card-controller/utils/redeemAmount';
+import HeaderStandardGlass from '../../../../../component-library/components-temp/HeaderStandardGlass';
+import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagController/glassHeaders';
 
 interface RedeemWalletProps {
   mode: RedeemableWalletMode;
@@ -72,6 +73,7 @@ const RedeemWallet: React.FC<RedeemWalletProps> = ({ mode }) => {
   const navigation = useNavigation<AppNavigationProp>();
   const tw = useTailwind();
   const headerHandlers = useCardHeaderHandlers('back');
+  const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const theme = useTheme();
   const { toastRef } = useContext(ToastContext);
 
@@ -244,9 +246,20 @@ const RedeemWallet: React.FC<RedeemWalletProps> = ({ mode }) => {
     if (monitoringStatus === 'monitoring' || isWithdrawing) return;
 
     if (isSuccess) {
+      const successLabels = [
+        { label: strings(config.strings.withdrawalSuccess) },
+      ];
+      if (config.strings.withdrawalSuccessDescription) {
+        successLabels.push(
+          { label: '\n' },
+          {
+            label: strings(config.strings.withdrawalSuccessDescription),
+          },
+        );
+      }
       toastRef?.current?.showToast({
         variant: ToastVariants.Icon,
-        labelOptions: [{ label: strings(config.strings.withdrawalSuccess) }],
+        labelOptions: successLabels,
         iconName: ToastIconName.Confirmation,
         iconColor: theme.colors.success.default,
         hasNoTimeout: false,
@@ -299,7 +312,14 @@ const RedeemWallet: React.FC<RedeemWalletProps> = ({ mode }) => {
       // Estimation failure surfaces via estimationError / button state; still
       // allow withdraw — controller re-fetches estimation at submit time.
     }
-    withdraw(balance);
+    if (destination.isMoneyAccountDestination && destination.receivingAddress) {
+      withdraw({
+        amount: balance,
+        moneyAccountAddress: destination.receivingAddress,
+      });
+    } else {
+      withdraw(balance);
+    }
   }, [
     balance,
     withdraw,
@@ -309,6 +329,8 @@ const RedeemWallet: React.FC<RedeemWalletProps> = ({ mode }) => {
     isFundingStatusUnavailable,
     isWithdrawing,
     monitoringStatus,
+    destination.isMoneyAccountDestination,
+    destination.receivingAddress,
   ]);
 
   const handleNavigateToSpendingLimit = useCallback(() => {
@@ -397,7 +419,9 @@ const RedeemWallet: React.FC<RedeemWalletProps> = ({ mode }) => {
       edges={['bottom']}
       testID={testIds.CONTAINER}
     >
-      <HeaderStandard
+      <HeaderStandardGlass
+        isGlass={isGlassHeader}
+        isFloating={false}
         includesTopInset
         twClassName="bg-background-default"
         {...headerHandlers}

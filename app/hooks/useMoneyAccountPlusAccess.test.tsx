@@ -4,10 +4,12 @@ import { useProSubscriptionEnabled } from './useProSubscriptionEnabled';
 import useSubscriptions from '../components/hooks/useSubscriptions';
 import {
   selectHasAnyMoneyAccountPlusEntitlement,
-  selectIsMoneyAccountPlusSubscriber,
+  selectHasExistingMoneyAccountPlusSubscription,
 } from '../selectors/subscriptionController';
 import {
   MoneyAccountPlusAccess,
+  MoneyAccountPlusEntry,
+  resolveMoneyAccountPlusEntry,
   useMoneyAccountPlusAccess,
   useMoneyAccountPlusAccessState,
 } from './useMoneyAccountPlusAccess';
@@ -26,15 +28,15 @@ const mockUseProSubscriptionEnabled = jest.mocked(useProSubscriptionEnabled);
 const mockUseSubscriptions = jest.mocked(useSubscriptions);
 
 const mockSubscriptionState = ({
-  isSubscriber = false,
+  hasExistingSubscription = false,
   hasEntitlement = false,
 }: {
-  isSubscriber?: boolean;
+  hasExistingSubscription?: boolean;
   hasEntitlement?: boolean;
 } = {}) => {
   mockUseSelector.mockImplementation((selector) => {
-    if (selector === selectIsMoneyAccountPlusSubscriber) {
-      return isSubscriber;
+    if (selector === selectHasExistingMoneyAccountPlusSubscription) {
+      return hasExistingSubscription;
     }
     if (selector === selectHasAnyMoneyAccountPlusEntitlement) {
       return hasEntitlement;
@@ -48,12 +50,12 @@ describe('useMoneyAccountPlusAccess', () => {
     jest.clearAllMocks();
     mockUseProSubscriptionEnabled.mockReturnValue({
       isProSubscriptionEnabled: true,
-      variantName: 'treatment',
-      isActive: true,
     });
     mockUseSubscriptions.mockReturnValue({
       isLoading: false,
       isError: false,
+      isFetched: true,
+      isFetching: false,
     } as ReturnType<typeof useSubscriptions>);
     mockSubscriptionState();
   });
@@ -61,10 +63,11 @@ describe('useMoneyAccountPlusAccess', () => {
   it('is disabled when the Pro subscription flag is off', () => {
     mockUseProSubscriptionEnabled.mockReturnValue({
       isProSubscriptionEnabled: false,
-      variantName: 'control',
-      isActive: false,
     });
-    mockSubscriptionState({ isSubscriber: true, hasEntitlement: true });
+    mockSubscriptionState({
+      hasExistingSubscription: true,
+      hasEntitlement: true,
+    });
 
     const { result } = renderHook(() => useMoneyAccountPlusAccess());
 
@@ -72,8 +75,19 @@ describe('useMoneyAccountPlusAccess', () => {
     expect(mockUseSubscriptions).toHaveBeenCalledWith({ enabled: false });
   });
 
+  it('grants subscriber access to an existing subscription', () => {
+    mockSubscriptionState({ hasExistingSubscription: true });
+
+    const { result } = renderHook(() => useMoneyAccountPlusAccess());
+
+    expect(result.current).toBe(MoneyAccountPlusAccess.Subscriber);
+  });
+
   it('keeps subscriber access when entitlements outlive an active status', () => {
-    mockSubscriptionState({ isSubscriber: false, hasEntitlement: true });
+    mockSubscriptionState({
+      hasExistingSubscription: false,
+      hasEntitlement: true,
+    });
 
     const { result } = renderHook(() => useMoneyAccountPlusAccess());
 
@@ -81,7 +95,7 @@ describe('useMoneyAccountPlusAccess', () => {
   });
 
   it('grants subscriber access even while the query is still loading', () => {
-    mockSubscriptionState({ isSubscriber: true });
+    mockSubscriptionState({ hasExistingSubscription: true });
     mockUseSubscriptions.mockReturnValue({
       isLoading: true,
       isError: false,
@@ -96,6 +110,19 @@ describe('useMoneyAccountPlusAccess', () => {
     mockUseSubscriptions.mockReturnValue({
       isLoading: true,
       isError: false,
+    } as ReturnType<typeof useSubscriptions>);
+
+    const { result } = renderHook(() => useMoneyAccountPlusAccess());
+
+    expect(result.current).toBe(MoneyAccountPlusAccess.Unknown);
+  });
+
+  it('stays unknown while a refetch is in flight and no membership is stored', () => {
+    mockUseSubscriptions.mockReturnValue({
+      isLoading: false,
+      isError: false,
+      isFetched: true,
+      isFetching: true,
     } as ReturnType<typeof useSubscriptions>);
 
     const { result } = renderHook(() => useMoneyAccountPlusAccess());
@@ -127,10 +154,8 @@ describe('useMoneyAccountPlusAccessState', () => {
     jest.clearAllMocks();
     mockUseProSubscriptionEnabled.mockReturnValue({
       isProSubscriptionEnabled: true,
-      variantName: 'treatment',
-      isActive: true,
     });
-    mockSubscriptionState({ isSubscriber: true });
+    mockSubscriptionState({ hasExistingSubscription: true });
   });
 
   it.each([
@@ -153,6 +178,55 @@ describe('useMoneyAccountPlusAccessState', () => {
         access: MoneyAccountPlusAccess.Subscriber,
         isSubscriptionsSettled: expected,
       });
+    },
+  );
+});
+
+describe('resolveMoneyAccountPlusEntry', () => {
+  it.each([
+    [
+      MoneyAccountPlusAccess.Disabled,
+      true,
+      true,
+      MoneyAccountPlusEntry.Disabled,
+    ],
+    [MoneyAccountPlusAccess.Unknown, true, false, MoneyAccountPlusEntry.Hub],
+    [MoneyAccountPlusAccess.Eligible, true, true, MoneyAccountPlusEntry.Hub],
+    [MoneyAccountPlusAccess.Eligible, false, true, MoneyAccountPlusEntry.Join],
+    [
+      MoneyAccountPlusAccess.Subscriber,
+      false,
+      true,
+      MoneyAccountPlusEntry.Join,
+    ],
+    [
+      MoneyAccountPlusAccess.Subscriber,
+      false,
+      false,
+      MoneyAccountPlusEntry.Pending,
+    ],
+    [
+      MoneyAccountPlusAccess.Eligible,
+      false,
+      false,
+      MoneyAccountPlusEntry.Pending,
+    ],
+    [
+      MoneyAccountPlusAccess.Unknown,
+      false,
+      true,
+      MoneyAccountPlusEntry.Pending,
+    ],
+  ])(
+    'resolves %s access with membership %s and settled %s to %s',
+    (access, hasMembership, isSubscriptionsSettled, expected) => {
+      expect(
+        resolveMoneyAccountPlusEntry({
+          access,
+          hasMembership,
+          isSubscriptionsSettled,
+        }),
+      ).toBe(expected);
     },
   );
 });

@@ -9,6 +9,8 @@ import {
 } from '@metamask/transaction-controller';
 import {
   getRelayFixedSpreadFromConfig,
+  hasRelayFixedSpreadAliasRoute,
+  PERPS_MONEY_ACCOUNT_NO_FEE_ROUTE,
   RelayFixedSpreadConfig,
 } from '../../../components/Views/confirmations/utils/relayFixedSpread';
 
@@ -38,6 +40,7 @@ export const STX_DISABLED_DEFAULT = false;
 export interface PreferredToken {
   address: string;
   chainId: string;
+  name?: string;
   successRate: number;
 }
 
@@ -227,6 +230,20 @@ export function selectDepositLimits(state: RootState): Record<string, number> {
   );
 }
 
+/**
+ * True when `confirmations_relay_fixed_spread` lists the Monad mUSD →
+ * Hyperliquid perps route. That route gates the Money account "No fee" tag
+ * on perps deposits.
+ */
+export const selectPerpsMoneyAccountNoFeeRouteEnabled = createSelector(
+  selectRemoteFeatureFlags,
+  (featureFlags): boolean =>
+    hasRelayFixedSpreadAliasRoute(
+      featureFlags?.confirmations_relay_fixed_spread,
+      PERPS_MONEY_ACCOUNT_NO_FEE_ROUTE,
+    ),
+);
+
 export const selectMetaMaskPayTokensFlags = createSelector(
   selectRemoteFeatureFlags,
   (featureFlags): MetaMaskPayTokensFlags => {
@@ -318,6 +335,14 @@ export function getPreferredTokensForTransactionType(
     return preferredTokens.overrides[transactionType];
   }
   return preferredTokens.default;
+}
+
+/** Resolves only the transaction-type override, without the default fallback. */
+export function getPreferredTokenOverride(
+  preferredTokens: PreferredTokensConfig,
+  transactionType: string,
+): PreferredToken[] {
+  return preferredTokens.overrides[transactionType] ?? [];
 }
 
 /**

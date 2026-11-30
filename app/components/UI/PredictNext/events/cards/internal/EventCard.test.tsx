@@ -1,6 +1,8 @@
 import React from 'react';
+import { StyleSheet } from 'react-native';
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import { lightTheme } from '@metamask/design-tokens';
+import { Theme, ThemeProvider } from '@metamask/design-system-twrnc-preset';
+import { darkTheme, lightTheme } from '@metamask/design-tokens';
 import type {
   PredictDecimal,
   PredictEntityId,
@@ -32,20 +34,110 @@ const event = (): PredictEvent => ({
   markets: [market()],
 });
 
+describe('EventCard.Root', () => {
+  it('uses the elevated1 surface, 20pt radius, muted border, and default padding', () => {
+    render(
+      <EventCard.Root testID="card-root">
+        <EventCard.Title>Election winner</EventCard.Title>
+      </EventCard.Root>,
+    );
+
+    const card = screen.getByTestId('card-root');
+    expect(card).toHaveStyle({
+      backgroundColor: lightTheme.colors.background.elevated1,
+      borderRadius: 20,
+      borderWidth: 1,
+      borderColor: lightTheme.colors.border.muted,
+      paddingTop: 12,
+      paddingRight: 16,
+      paddingBottom: 16,
+      paddingLeft: 16,
+    });
+  });
+
+  it('uses dark theme elevated1 surface and muted border in dark mode', () => {
+    render(
+      <ThemeProvider theme={Theme.Dark}>
+        <EventCard.Root testID="card-root">
+          <EventCard.Title>Election winner</EventCard.Title>
+        </EventCard.Root>
+      </ThemeProvider>,
+    );
+
+    expect(screen.getByTestId('card-root')).toHaveStyle({
+      backgroundColor: darkTheme.colors.background.elevated1,
+      borderColor: darkTheme.colors.border.muted,
+    });
+  });
+
+  it('keeps the shared outline and default surface when twClassName overrides layout', () => {
+    render(
+      <EventCard.Root testID="card-root" twClassName="gap-3 py-4">
+        <EventCard.Title>Election winner</EventCard.Title>
+      </EventCard.Root>,
+    );
+
+    const style = StyleSheet.flatten(
+      screen.getByTestId('card-root').props.style,
+    );
+    expect(style).toMatchObject({
+      backgroundColor: lightTheme.colors.background.elevated1,
+      borderRadius: 20,
+      borderWidth: 1,
+      borderColor: lightTheme.colors.border.muted,
+      paddingTop: 16,
+      paddingBottom: 16,
+    });
+    expect(style.paddingLeft).toBeUndefined();
+    expect(style.paddingRight).toBeUndefined();
+  });
+
+  it('keeps the shared outline when twClassName sets another surface or radius', () => {
+    render(
+      <EventCard.Root
+        testID="card-root"
+        twClassName="rounded-2xl border-0 bg-section p-4"
+      >
+        <EventCard.Title>Election winner</EventCard.Title>
+      </EventCard.Root>,
+    );
+
+    expect(screen.getByTestId('card-root')).toHaveStyle({
+      backgroundColor: lightTheme.colors.background.section,
+      borderRadius: 20,
+      borderWidth: 1,
+      borderColor: lightTheme.colors.border.muted,
+      paddingTop: 16,
+      paddingRight: 16,
+      paddingBottom: 16,
+      paddingLeft: 16,
+    });
+  });
+});
+
 describe('EventCard primitives', () => {
-  it('composes header content', () => {
+  it('composes header content with BodySm title and BodyXs subtitle', () => {
     render(
       <EventCard.Header>
-        <EventCard.Image
-          source="https://example.com/event.png"
-          testID="event-image"
-        />
         <EventCard.Title>Election winner</EventCard.Title>
+        <EventCard.Subtitle testID="event-subtitle">
+          Closes Jul 2028 · $4.2M
+        </EventCard.Subtitle>
       </EventCard.Header>,
     );
 
-    expect(screen.getByTestId('event-image')).toBeOnTheScreen();
-    expect(screen.getByText('Election winner')).toBeOnTheScreen();
+    expect(screen.getByText('Election winner')).toHaveStyle({
+      fontSize: 14,
+      lineHeight: 22,
+      color: lightTheme.colors.text.default,
+    });
+    const subtitle = screen.getByTestId('event-subtitle');
+    expect(subtitle).toHaveTextContent('Closes Jul 2028 · $4.2M');
+    expect(subtitle).toHaveStyle({
+      fontSize: 12,
+      lineHeight: 20,
+      color: lightTheme.colors.text.alternative,
+    });
   });
 
   it('composes footer metadata and its action', () => {
@@ -82,62 +174,193 @@ describe('EventCard primitives', () => {
 });
 
 describe('EventCard.OutcomeRow', () => {
-  const renderRow = (
-    askPrice?: string,
-    color: 'green' | 'indigo' | 'red' = 'green',
-    onOrder?: () => void,
-  ) => {
+  const renderRow = ({
+    askPrice,
+    imageUrl,
+    onOrder,
+    status = 'active',
+  }: {
+    askPrice?: string;
+    imageUrl?: string;
+    onOrder?: () => void;
+    status?: PredictMarket['status'];
+  } = {}) => {
     const value = event();
+    const valueMarket = { ...value.markets[0], status };
     const valueOutcome = outcome('yes', askPrice);
 
     render(
       <EventCard.OutcomeRow
         event={value}
-        market={value.markets[0]}
+        market={valueMarket}
         outcome={valueOutcome}
-        color={color}
+        imageUrl={imageUrl}
         onOrder={onOrder}
         testID="predict-next-outcome-event-1-yes"
       />,
     );
 
-    return { value, valueOutcome };
+    return { value, valueMarket, valueOutcome };
   };
 
-  it('shows the outcome label, multiplier, Ask Price, and chance', () => {
-    renderRow('0.42');
+  it('shows the outcome label in BodySm, percentage price, and chance without a multiplier', () => {
+    renderRow({ askPrice: '0.42' });
 
-    expect(screen.getByText('Yes')).toBeOnTheScreen();
-    expect(screen.getByText('2.38x')).toBeOnTheScreen();
-    expect(screen.getByText('42¢')).toBeOnTheScreen();
+    expect(screen.getByText('Yes')).toHaveStyle({
+      fontSize: 14,
+      lineHeight: 22,
+    });
+    expect(screen.getByText('42%')).toBeOnTheScreen();
+    expect(screen.queryByText('2.38x')).not.toBeOnTheScreen();
     expect(
       screen.getByTestId('predict-next-outcome-event-1-yes-bar'),
     ).toHaveStyle({ width: '42%' });
   });
 
-  it('uses the selected outcome color', () => {
-    renderRow('0.5', 'red');
+  it('draws the chance in a neutral colour', () => {
+    renderRow({ askPrice: '0.5' });
 
     expect(
       screen.getByTestId('predict-next-outcome-event-1-yes-bar'),
-    ).toHaveStyle({ backgroundColor: lightTheme.colors.error.default });
+    ).toHaveStyle({ backgroundColor: lightTheme.colors.icon.alternative });
   });
 
-  it('omits the chance and multiplier when Ask Price is missing', () => {
+  it('labels the price with the Event title, Outcome, and percentage price', () => {
+    renderRow({ askPrice: '0.42' });
+
+    expect(screen.getByLabelText('Election winner, Yes 42%')).toBeOnTheScreen();
+  });
+
+  it('shows a dash and price unavailable label when Ask Price is missing', () => {
+    renderRow();
+
+    expect(
+      screen.getByTestId('predict-next-outcome-event-1-yes'),
+    ).toHaveTextContent('—');
+    expect(
+      screen.getByLabelText('Election winner, Yes price unavailable'),
+    ).toBeOnTheScreen();
+  });
+
+  it('shows the avatar image when one is given', () => {
+    renderRow({ askPrice: '0.42', imageUrl: 'https://example.com/a.png' });
+
+    expect(
+      screen.getByTestId('predict-next-outcome-event-1-yes-avatar-image'),
+    ).toBeOnTheScreen();
+  });
+
+  it('keeps an empty avatar placeholder without an image', () => {
+    renderRow({ askPrice: '0.42' });
+
+    expect(
+      screen.getByTestId('predict-next-outcome-event-1-yes-avatar'),
+    ).toBeOnTheScreen();
+    expect(
+      screen.queryByTestId('predict-next-outcome-event-1-yes-avatar-image'),
+    ).not.toBeOnTheScreen();
+  });
+
+  it('omits the chance when Ask Price is missing', () => {
     renderRow();
 
     expect(
       screen.queryByTestId('predict-next-outcome-event-1-yes-bar'),
     ).toBeNull();
-    expect(screen.queryByText(/x$/)).toBeNull();
   });
 
   it('emits the selected Event, Market, and Outcome', () => {
     const onOrder = jest.fn();
-    const { value, valueOutcome } = renderRow('0.42', 'green', onOrder);
+    const { value, valueMarket, valueOutcome } = renderRow({
+      askPrice: '0.42',
+      onOrder,
+    });
 
     fireEvent.press(screen.getByTestId('predict-next-outcome-event-1-yes'));
 
-    expect(onOrder).toHaveBeenCalledWith(value, value.markets[0], valueOutcome);
+    expect(onOrder).toHaveBeenCalledWith(value, valueMarket, valueOutcome);
+  });
+
+  it('disables the price without an order handler', () => {
+    renderRow({ askPrice: '0.42' });
+
+    expect(
+      screen.getByTestId('predict-next-outcome-event-1-yes'),
+    ).toBeDisabled();
+  });
+
+  it('disables the price when the Market is not active', () => {
+    renderRow({ askPrice: '0.42', onOrder: jest.fn(), status: 'closed' });
+
+    expect(
+      screen.getByTestId('predict-next-outcome-event-1-yes'),
+    ).toBeDisabled();
+  });
+});
+
+describe('EventCard.HeaderRow', () => {
+  it('lays out leading and trailing content above a dashed divider', () => {
+    render(
+      <EventCard.HeaderRow testID="header">
+        <EventCard.HeaderRow.Title testID="header-title">
+          Panthers vs. Eagles
+        </EventCard.HeaderRow.Title>
+        <EventCard.HeaderRow.Meta testID="header-meta">
+          NFL
+        </EventCard.HeaderRow.Meta>
+      </EventCard.HeaderRow>,
+    );
+
+    const title = screen.getByTestId('header-title');
+    const meta = screen.getByTestId('header-meta');
+    expect(title).toHaveTextContent('Panthers vs. Eagles');
+    expect(title).toHaveProp('numberOfLines', 1);
+    expect(meta).toHaveTextContent('NFL');
+    expect(meta).toHaveStyle({ color: lightTheme.colors.text.alternative });
+    expect(screen.getByTestId('header-row')).toHaveStyle({
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+    });
+    const divider = screen.getByTestId('header-divider');
+    expect(divider).toHaveStyle({
+      borderStyle: 'dashed',
+      borderColor: lightTheme.colors.border.muted,
+    });
+  });
+
+  it('keeps the Title at 60% of the row or more, so a long Meta truncates beside it', () => {
+    render(
+      <EventCard.HeaderRow>
+        <EventCard.HeaderRow.Title testID="header-title">
+          Los Angeles Lakers vs. Boston Celtics
+        </EventCard.HeaderRow.Title>
+        <EventCard.HeaderRow.Meta testID="header-meta">
+          National Basketball Association Regular Season
+        </EventCard.HeaderRow.Meta>
+      </EventCard.HeaderRow>,
+    );
+
+    const title = screen.getByTestId('header-title');
+    expect(title).toHaveStyle({ flexGrow: 1, minWidth: '60%' });
+    expect(title).toHaveProp('numberOfLines', 1);
+    const meta = screen.getByTestId('header-meta');
+    expect(meta).toHaveStyle({ flexShrink: 1 });
+    expect(meta).not.toHaveStyle({ maxWidth: expect.anything() });
+    expect(meta).toHaveProp('numberOfLines', 1);
+  });
+
+  it('accepts any element on either side', () => {
+    render(
+      <EventCard.HeaderRow>
+        <EventCard.HeaderRow.Meta>Sports</EventCard.HeaderRow.Meta>
+        <EventCard.MetadataTag testID="trailing-tag">
+          LIVE
+        </EventCard.MetadataTag>
+      </EventCard.HeaderRow>,
+    );
+
+    expect(screen.getByText('Sports')).toBeOnTheScreen();
+    expect(screen.getByTestId('trailing-tag')).toHaveTextContent('LIVE');
   });
 });

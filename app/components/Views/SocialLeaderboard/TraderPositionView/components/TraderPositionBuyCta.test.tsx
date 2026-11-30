@@ -1,10 +1,16 @@
 import React from 'react';
-import { fireEvent, render } from '@testing-library/react-native';
+import { act, fireEvent, render } from '@testing-library/react-native';
 import type { Position } from '@metamask/social-controllers';
 import TraderPositionBuyCta from './TraderPositionBuyCta';
 import { useABTest } from '../../../../../hooks/useABTest';
 import { useSwapBridgeNavigation } from '../../../../UI/Bridge/hooks/useSwapBridgeNavigation';
 import { useQuickBuySetup } from '../../../../UI/QuickBuy/hooks/useQuickBuySetup';
+import {
+  beginPostTradeShareSession,
+  clearPostTradeShareSession,
+  PostTradeShareOwner,
+  requestPostTradeShareReopen,
+} from '../../PostTradeShareBottomSheet/postTradeShareSession';
 import {
   TOP_TRADERS_BUY_ACTION_AB_KEY,
   TOP_TRADERS_BUY_ACTION_EXPOSURE_METADATA,
@@ -17,6 +23,22 @@ const mockPlayImpact = jest.fn();
 let mockIsFocused = true;
 jest.mock('@react-navigation/native', () => ({
   useIsFocused: () => mockIsFocused,
+}));
+
+const mockEnsureSocialTermsAccepted = jest.fn(
+  (_onAccepted?: () => void) => true,
+);
+jest.mock('../../terms/useSocialTermsGate', () => ({
+  useSocialTermsGate: () => ({
+    ensureSocialTermsAccepted: mockEnsureSocialTermsAccepted,
+  }),
+}));
+
+const mockEnsureSocialProfileOnboarding = jest.fn(() => true);
+jest.mock('../../hooks/useRequireSocialProfileOnboarding', () => ({
+  useRequireSocialProfileOnboarding: () => ({
+    ensureSocialProfileOnboarding: mockEnsureSocialProfileOnboarding,
+  }),
 }));
 
 jest.mock('../../../../../hooks/useABTest', () => ({
@@ -119,6 +141,7 @@ const renderCta = (
 describe('TraderPositionBuyCta', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    clearPostTradeShareSession();
     mockIsFocused = true;
     mockUseSwapBridgeNavigation.mockReturnValue({
       goToSwaps: mockGoToSwaps,
@@ -138,12 +161,10 @@ describe('TraderPositionBuyCta', () => {
 
   it('opens the swaps view with follow_trader attribution', () => {
     renderCta();
-    expect(mockUseSwapBridgeNavigation).toHaveBeenCalledWith(
-      expect.objectContaining({
-        location: 'Follow Trading Token Screen',
-        sourcePage: 'follow_trader',
-      }),
-    );
+    expect(mockUseSwapBridgeNavigation).toHaveBeenCalledWith({
+      location: 'Follow Trading Token Screen',
+      sourcePage: 'follow_trader',
+    });
   });
 
   it('labels the spot position action as Trade', () => {
@@ -155,6 +176,37 @@ describe('TraderPositionBuyCta', () => {
 
   describe('control variant', () => {
     beforeEach(() => setVariant(false));
+
+    it('reopens a failed sell on the sell side', () => {
+      renderCta({ postTradeShare: true });
+
+      act(() => {
+        beginPostTradeShareSession({
+          target: {
+            tokenAddress: '0xtoken',
+            tokenSymbol: 'TKN',
+            tokenName: 'Token',
+            chain: 'eip155:1',
+          },
+          tradeMode: 'sell',
+          owner: PostTradeShareOwner.traderPosition,
+          preview: {
+            tokenSymbol: 'TKN',
+            tokenAddress: '0xtoken',
+            chain: 'ethereum',
+            side: 'sell',
+          },
+        });
+        requestPostTradeShareReopen();
+      });
+
+      expect(mockTraderPositionQuickBuy).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          isVisible: true,
+          initialTradeMode: 'sell',
+        }),
+      );
+    });
 
     it('opens QuickBuy and does not navigate to swaps on Buy press', () => {
       const onBuyCtaClicked = jest.fn();
@@ -266,6 +318,69 @@ describe('TraderPositionBuyCta', () => {
     });
   });
 
+  describe('social profile gate', () => {
+    it('opens profile onboarding instead of buying without a linked wallet', () => {
+      mockEnsureSocialProfileOnboarding.mockReturnValueOnce(false);
+      const onBuyCtaClicked = jest.fn();
+      const { getByTestId } = renderCta({
+        onBuyCtaClicked,
+        requireSocialProfile: true,
+      });
+
+      fireEvent.press(getByTestId(BUY_BUTTON_TEST_ID));
+
+      expect(mockEnsureSocialProfileOnboarding).toHaveBeenCalledTimes(1);
+      expect(onBuyCtaClicked).not.toHaveBeenCalled();
+      expect(mockTraderPositionQuickBuy).toHaveBeenLastCalledWith(
+        expect.objectContaining({ isVisible: false }),
+      );
+    });
+
+    it('asks for the Social terms before buying', () => {
+      mockEnsureSocialTermsAccepted.mockReturnValueOnce(false);
+      const onBuyCtaClicked = jest.fn();
+      const { getByTestId } = renderCta({
+        onBuyCtaClicked,
+        requireSocialProfile: true,
+      });
+
+      fireEvent.press(getByTestId(BUY_BUTTON_TEST_ID));
+
+      expect(mockEnsureSocialTermsAccepted).toHaveBeenCalledWith(
+        expect.any(Function),
+      );
+      expect(mockEnsureSocialProfileOnboarding).not.toHaveBeenCalled();
+      expect(onBuyCtaClicked).not.toHaveBeenCalled();
+    });
+
+    it('opens QuickBuy once the Social profile is set up', () => {
+      const onBuyCtaClicked = jest.fn();
+      const { getByTestId } = renderCta({
+        onBuyCtaClicked,
+        requireSocialProfile: true,
+      });
+
+      fireEvent.press(getByTestId(BUY_BUTTON_TEST_ID));
+
+      expect(onBuyCtaClicked).toHaveBeenCalledTimes(1);
+      expect(mockTraderPositionQuickBuy).toHaveBeenLastCalledWith(
+        expect.objectContaining({ isVisible: true }),
+      );
+    });
+
+    it('skips the gates when the profile is not required', () => {
+      const { getByTestId } = renderCta();
+
+      fireEvent.press(getByTestId(BUY_BUTTON_TEST_ID));
+
+      expect(mockEnsureSocialTermsAccepted).not.toHaveBeenCalled();
+      expect(mockEnsureSocialProfileOnboarding).not.toHaveBeenCalled();
+      expect(mockTraderPositionQuickBuy).toHaveBeenLastCalledWith(
+        expect.objectContaining({ isVisible: true }),
+      );
+    });
+  });
+
   it('does nothing when there is no position', () => {
     const onBuyCtaClicked = jest.fn();
     const { getByTestId } = renderCta({ position: null, onBuyCtaClicked });
@@ -284,6 +399,7 @@ describe('TraderPositionBuyCta', () => {
       source: 'profile_position',
       originalEntryPoint: 'leaderboard',
       isTraderPositionClosed: true,
+      postTradeShare: true,
     });
 
     expect(mockTraderPositionQuickBuy).toHaveBeenLastCalledWith(
@@ -294,6 +410,7 @@ describe('TraderPositionBuyCta', () => {
         source: 'profile_position',
         originalEntryPoint: 'leaderboard',
         isTraderPositionClosed: true,
+        postTradeShare: true,
       }),
     );
   });

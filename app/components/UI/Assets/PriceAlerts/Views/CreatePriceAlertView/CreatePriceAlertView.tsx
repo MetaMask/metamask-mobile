@@ -10,12 +10,13 @@ import {
   useRoute,
   type RouteProp,
 } from '@react-navigation/native';
+import { useSelector } from 'react-redux';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Box, HeaderStandard } from '@metamask/design-system-react-native';
+import { Box } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { strings } from '../../../../../../../locales/i18n';
 import type { AppStackNavigationProp } from '../../../../../../core/NavigationService/types';
-import { formatPriceWithSubscriptNotation } from '../../../../Predict/utils/format';
+import { formatPriceWithSubscriptNotation } from '../../../../../../util/number/subscriptNotation';
 import { formatPerpsPrice } from '../../../../Perps/utils/formatUtils';
 import { PerpsStreamProvider } from '../../../../Perps/providers/PerpsStreamManager';
 import { usePerpsLiveFocusedPrice } from '../../../../Perps/hooks/stream/usePerpsLiveFocusedPrice';
@@ -33,6 +34,11 @@ import usePerpAlertSaveFlow from '../../perpApi';
 import AbsolutePriceAlertForm from './AbsolutePriceAlertForm';
 import PercentChangeAlertForm from './PercentChangeAlertForm';
 import { FeatureNotificationsGate } from '../../../../../../components/Views/Settings/NotificationsSettings/FeatureNotificationsGate';
+import { getHardwareTier } from '../../../../../../util/deviceCapability';
+import { useNetworkTier } from '../../../../../../hooks/useNetworkTier';
+import { selectPerpsPriceAlertsPercentChangeEnabledFlag } from '../../../../Perps/selectors/featureFlags';
+import HeaderStandardGlass from '../../../../../../component-library/components-temp/HeaderStandardGlass';
+import { selectGlassHeadersEnabled } from '../../../../../../selectors/featureFlagController/glassHeaders';
 
 /**
  * Mounted only in perps mode (inside PerpsStreamProvider). Spot Create lives
@@ -57,6 +63,7 @@ const PerpsAlertLivePrice: React.FC<{
 };
 
 const CreatePriceAlertView: React.FC = () => {
+  const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const tw = useTailwind();
   const navigation = useNavigation<AppStackNavigationProp>();
   const route =
@@ -79,9 +86,16 @@ const CreatePriceAlertView: React.FC = () => {
     initialType,
     mode,
     marketId,
-    szDecimals,
   } = route.params;
   const isPerpsMode = mode === 'perps';
+  const isPerpsPercentChangeEnabled = useSelector(
+    selectPerpsPriceAlertsPercentChangeEnabledFlag,
+  );
+  const hardwareTier = getHardwareTier();
+  const networkTier = useNetworkTier();
+  const shouldUseLivePrice =
+    networkTier !== 'NONE' &&
+    !(hardwareTier === 'LOW' && networkTier === 'SLOW_CELLULAR');
   const [livePrice, setLivePrice] = useState<number | undefined>();
   const displayPrice =
     isPerpsMode && livePrice !== undefined ? livePrice : currentPrice;
@@ -159,6 +173,8 @@ const CreatePriceAlertView: React.FC = () => {
     editingAlert?.type === 'absolute_price' ? editingAlert : undefined;
   const editingPercentAlert =
     editingAlert?.type === 'percent_change' ? editingAlert : undefined;
+  const canUsePercentChange =
+    !isPerpsMode || isPerpsPercentChangeEnabled || Boolean(editingPercentAlert);
 
   return (
     <SafeAreaView
@@ -168,7 +184,9 @@ const CreatePriceAlertView: React.FC = () => {
       <Box twClassName="flex-1 bg-default">
         {/* The header centers the title block but not the text inside it, so
             longer translations wrap with their trailing line pushed left. */}
-        <HeaderStandard
+        <HeaderStandardGlass
+          isGlass={isGlassHeader}
+          isFloating={false}
           title={strings(
             isEditing ? 'price_alerts.edit_title' : 'price_alerts.create_title',
             { ticker: displayTicker },
@@ -185,14 +203,13 @@ const CreatePriceAlertView: React.FC = () => {
           onBack={handleBack}
         />
 
-        {isPerpsMode ? (
+        {isPerpsMode && shouldUseLivePrice ? (
           <PerpsStreamProvider>
             <PerpsAlertLivePrice symbol={assetId} onPrice={setLivePrice} />
           </PerpsStreamProvider>
         ) : null}
 
-        {/* Percent-change tab is not supported by the perp alerts API */}
-        {!isPerpsMode && (
+        {(!isPerpsMode || isPerpsPercentChangeEnabled) && (
           <AlertTypeToggle
             value={alertType}
             onChange={setAlertType}
@@ -200,9 +217,10 @@ const CreatePriceAlertView: React.FC = () => {
           />
         )}
 
-        {!isPerpsMode && alertType === 'percent_change' ? (
+        {alertType === 'percent_change' && canUsePercentChange ? (
           <PercentChangeAlertForm
             assetId={assetId}
+            marketId={isPerpsMode ? marketId : undefined}
             saveAlert={saveAlert}
             editingAlert={editingPercentAlert}
             existingPercentAlerts={existingPercentAlerts}
@@ -217,7 +235,7 @@ const CreatePriceAlertView: React.FC = () => {
             editingAlert={editingAbsoluteAlert}
             existingAbsoluteAlerts={existingAbsoluteAlerts}
             marketId={isPerpsMode ? marketId : undefined}
-            szDecimals={szDecimals}
+            isPerps={isPerpsMode}
           />
         )}
 

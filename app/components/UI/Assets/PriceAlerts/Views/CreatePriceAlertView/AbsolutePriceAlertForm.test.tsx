@@ -167,13 +167,13 @@ describe('AbsolutePriceAlertForm', () => {
       ),
     );
 
-    expect(screen.getByText('$1322.18')).toBeOnTheScreen();
+    expect(screen.getByRole('text', { name: '$1322.18' })).toBeOnTheScreen();
   });
 
   it('displays pre-filled current price with $ prefix', () => {
     const screen = renderForm();
 
-    expect(screen.getByText('$1201.98')).toBeOnTheScreen();
+    expect(screen.getByRole('text', { name: '$1201.98' })).toBeOnTheScreen();
   });
 
   it('shows only the $ sign with no digits after fully clearing the input', () => {
@@ -181,7 +181,7 @@ describe('AbsolutePriceAlertForm', () => {
 
     clearKeypad(screen.getByTestId);
 
-    expect(screen.getByText('$')).toBeOnTheScreen();
+    expect(screen.getByRole('text', { name: '$' })).toBeOnTheScreen();
     expect(
       screen.getByTestId(CreatePriceAlertTestIds.SET_ALERT_BUTTON),
     ).toBeDisabled();
@@ -193,7 +193,7 @@ describe('AbsolutePriceAlertForm', () => {
     clearKeypad(screen.getByTestId);
     fireEvent.press(screen.getByTestId('keypad-key-1'));
 
-    expect(screen.getByText('$1')).toBeOnTheScreen();
+    expect(screen.getByRole('text', { name: '$1' })).toBeOnTheScreen();
   });
 
   it('displays an approximate zero percent before input', () => {
@@ -369,104 +369,12 @@ describe('AbsolutePriceAlertForm', () => {
     });
   });
 
-  describe('tiny price tokens', () => {
-    const tinyAsset =
-      'eip155:1/erc20:0x95aD61b0a150d79219dCF64E1E6Cc01f0B64C4cE';
-
-    it('displays quick-percentage values without scientific notation', () => {
-      const screen = renderForm({
-        assetId: tinyAsset,
-        displayTicker: 'SHIB',
-        currentPrice: 0.00000000000001,
-      });
-
-      fireEvent.press(
-        screen.getByTestId(
-          `${CreatePriceAlertTestIds.QUICK_PERCENTAGE_PREFIX}-5`,
-        ),
-      );
-
-      expect(screen.getByText('$0.000000000000011')).toBeOnTheScreen();
-    });
-
-    it('enables saving for a non-zero tiny quick-percentage value', () => {
-      const screen = renderForm({
-        assetId: tinyAsset,
-        displayTicker: 'SHIB',
-        currentPrice: 0.00000000000001,
-      });
-
-      fireEvent.press(
-        screen.getByTestId(
-          `${CreatePriceAlertTestIds.QUICK_PERCENTAGE_PREFIX}-5`,
-        ),
-      );
-
-      expect(
-        screen.getByTestId(CreatePriceAlertTestIds.SET_ALERT_BUTTON),
-      ).not.toBeDisabled();
-    });
-
-    it('accepts manual keypad input beyond two decimals', () => {
-      const screen = renderForm({
-        assetId: tinyAsset,
-        displayTicker: 'SHIB',
-        currentPrice: 0.00001234,
-      });
-
-      clearKeypad(screen.getByTestId);
-      for (const key of [
-        '0',
-        'dot',
-        '0',
-        '0',
-        '0',
-        '0',
-        '1',
-        '2',
-        '3',
-        '4',
-        '5',
-      ]) {
-        fireEvent.press(screen.getByTestId(`keypad-key-${key}`));
-      }
-
-      expect(screen.getByText('$0.000012345')).toBeOnTheScreen();
-      expect(
-        screen.getByTestId(CreatePriceAlertTestIds.SET_ALERT_BUTTON),
-      ).toBeOnTheScreen();
-    });
-
-    it('blocks a sixteenth decimal digit', () => {
-      const screen = renderForm({
-        assetId: tinyAsset,
-        displayTicker: 'SHIB',
-        currentPrice: 0.0000000001,
-      });
-      clearKeypad(screen.getByTestId);
-      fireEvent.press(screen.getByTestId('keypad-key-dot'));
-      for (let index = 0; index < 15; index++) {
-        fireEvent.press(screen.getByTestId('keypad-key-1'));
-      }
-
-      fireEvent.press(screen.getByTestId('keypad-key-2'));
-
-      expect(screen.getByText('$0.111111111111111')).toBeOnTheScreen();
-    });
-  });
-
   describe('editing', () => {
     const renderEditingForm = () =>
       renderForm({
         editingAlert,
         existingAbsoluteAlerts: [editingAlert],
       });
-
-    it('prepopulates the existing threshold', () => {
-      const screen = renderEditingForm();
-
-      expect(screen.getByText('$1500')).toBeOnTheScreen();
-    });
 
     it('renders the Set button for a prepopulated threshold', () => {
       const screen = renderEditingForm();
@@ -664,10 +572,10 @@ describe('AbsolutePriceAlertForm', () => {
     });
   });
 
-  it('pre-fills BTC with integer keypad precision when szDecimals is 5', () => {
+  it('pre-fills BTC with integer keypad precision in perps mode', () => {
     const screen = renderForm({
       currentPrice: 83714,
-      szDecimals: 5,
+      isPerps: true,
       displayTicker: 'BTC',
       marketId: 'btc-hyperliquid-mainnet',
     });
@@ -677,15 +585,94 @@ describe('AbsolutePriceAlertForm', () => {
     ).toHaveTextContent('$83,714');
   });
 
-  it('allows 6 keypad decimal places when szDecimals is 0', () => {
+  it('allows 6 keypad decimal places for a sub-cent perps price', () => {
     const screen = renderForm({
       currentPrice: 0.008764,
-      szDecimals: 0,
+      isPerps: true,
       displayTicker: 'kPEPE',
     });
 
     expect(
       screen.getByTestId(CreatePriceAlertTestIds.TARGET_PRICE_INPUT),
     ).toHaveTextContent('$0.008764');
+  });
+
+  it('caps ETH at one decimal in perps mode, matching the displayed price', () => {
+    const screen = renderForm({
+      currentPrice: 2406.64,
+      isPerps: true,
+      displayTicker: 'ETH',
+      marketId: 'eth-hyperliquid-mainnet',
+    });
+
+    // Tick precision (szDecimals 4 → 2 decimals) used to prefill $2,406.64;
+    // the display rule pre-fills what the market header shows.
+    expect(
+      screen.getByTestId(CreatePriceAlertTestIds.TARGET_PRICE_INPUT),
+    ).toHaveTextContent('$2,406.6');
+  });
+
+  it('prefills a legacy finer threshold exactly and keeps Save disabled', () => {
+    const screen = renderForm({
+      currentPrice: 2406.64,
+      isPerps: true,
+      displayTicker: 'ETH',
+      marketId: 'eth-hyperliquid-mainnet',
+      // An alert saved at tick precision (2 decimals), finer than the
+      // display cap of 1.
+      editingAlert: { ...editingAlert, threshold: 2406.64 },
+    });
+
+    // The stored value is shown exactly, not rounded to the display cap…
+    expect(
+      screen.getByTestId(CreatePriceAlertTestIds.TARGET_PRICE_INPUT),
+    ).toHaveTextContent('$2,406.64');
+    // …and Save stays disabled: opening the edit form is not a change, so a
+    // reflexive tap cannot silently rewrite the stored threshold.
+    expect(
+      screen.getByTestId(CreatePriceAlertTestIds.SET_ALERT_BUTTON),
+    ).toBeDisabled();
+  });
+
+  it('caps quick-percentage pills at the displayed decimals in perps mode', () => {
+    const screen = renderForm({
+      currentPrice: 2406.64,
+      isPerps: true,
+      displayTicker: 'ETH',
+    });
+
+    // +10% of 2406.64 is 2647.304 — the pill must land on the display cap
+    // (1 decimal), not tick precision.
+    fireEvent.press(
+      screen.getByTestId(
+        `${CreatePriceAlertTestIds.QUICK_PERCENTAGE_PREFIX}-10`,
+      ),
+    );
+
+    expect(
+      screen.getByTestId(CreatePriceAlertTestIds.TARGET_PRICE_INPUT),
+    ).toHaveTextContent('$2647.3');
+  });
+
+  it('rejects a second decimal when typing an ETH target in perps mode', () => {
+    const screen = renderForm({
+      currentPrice: 2406.64,
+      isPerps: true,
+      displayTicker: 'ETH',
+    });
+    const { getByTestId } = screen;
+
+    clearKeypad(getByTestId);
+    // Type 2406.64 — the trailing 4 must be dropped by the one-decimal cap.
+    for (const digit of ['2', '4', '0', '6']) {
+      fireEvent.press(getByTestId(`keypad-key-${digit}`));
+    }
+    fireEvent.press(getByTestId('keypad-key-dot'));
+    fireEvent.press(getByTestId('keypad-key-6'));
+    fireEvent.press(getByTestId('keypad-key-4'));
+
+    expect(
+      screen.getByTestId(CreatePriceAlertTestIds.TARGET_PRICE_INPUT),
+    ).toHaveTextContent('$2406.6');
   });
 });

@@ -1,7 +1,9 @@
+import type { PerpsFeeDiscountKind } from '../../../../utils/feeDiscount';
 import {
   BASIS_POINTS_DIVISOR,
   DECIMAL_PRECISION_CONFIG,
   CHASE_ORDER_CONFIG,
+  PERFORMANCE_CONFIG,
   PERPS_CONSTANTS,
   PERPS_ERROR_CODES,
   SCALE_ORDER_COUNT,
@@ -15,10 +17,16 @@ import {
   isTriggerOrderType,
   splitScaleSizes,
   type ChaseOrder,
+  type ExpectedScaleLadder,
+  type GetScalePriceLadderParams,
+  type MarginMode,
+  type MarginModeLockReason,
   type OrderType,
+  type PerpsFeeSource,
   type PerpsMarketData,
   type PerpsProviderType,
   type Position,
+  type TriggerOrderType,
 } from '@metamask/perps-controller';
 import {
   PERPS_EVENT_PROPERTY,
@@ -52,12 +60,17 @@ import { ensureError } from '../../../../../../../util/errorUtils';
 import { useVipTier } from '../../../../../Rewards/hooks/useVipTier';
 import { useComplianceGate } from '../../../../../Compliance';
 import type { PerpsTooltipContentKey } from '../../../../components/PerpsBottomSheetTooltip/PerpsBottomSheetTooltip.types';
-import { PERPS_ANALYTICS_PREVIOUS_LEVERAGE } from '../../../../constants/perpsAnalytics';
+import {
+  PERPS_ANALYTICS_PREVIOUS_LEVERAGE,
+  PERPS_ANALYTICS_SIZE_UNIT,
+} from '../../../../constants/perpsAnalytics';
+import { toPerpsSizeUnitAnalyticsValue } from '../../../../utils/perpsSizeDenomination';
 import {
   bpsToPercent,
   resolvePerpsMaxSlippageBps,
 } from '../../../../constants/slippageConfig';
 import { usePerpsOrderContext } from '../../../../contexts/PerpsOrderContext';
+import type { PerpsOrderPriceField } from '../../../../hooks/usePerpsOrderForm';
 import { usePerpsSavePendingConfig } from '../../../../hooks/usePerpsSavePendingConfig';
 import {
   useHasExistingPosition,
@@ -66,6 +79,7 @@ import {
   usePerpsNetwork,
   usePerpsOrderExecution,
   usePerpsOrderFees,
+  usePerpsQuotedFeeReservation,
   usePerpsOrderValidation,
   usePerpsToasts,
   usePerpsTrading,
@@ -73,9 +87,16 @@ import {
 } from '../../../../hooks';
 import { usePerpsHomeActions } from '../../../../hooks/usePerpsHomeActions';
 import {
+  usePerpsLiveAccount,
   usePerpsLivePrices,
   usePerpsTopOfBook,
 } from '../../../../hooks/stream';
+import {
+  getCrossLiquidationRefreshKey,
+  liquidationPriceForOrderSide,
+  presentCrossLiquidationEstimate,
+} from '../../../../utils/crossMarginSummary';
+import { usePerpsCrossLiquidationEstimate } from '../../../../hooks/usePerpsCrossLiquidationEstimate';
 import { usePerpsConnection } from '../../../../hooks/usePerpsConnection';
 import { usePerpsEstimatedSlippage } from '../../../../hooks/usePerpsEstimatedSlippage';
 import { usePerpsEventTracking } from '../../../../hooks/usePerpsEventTracking';
@@ -85,6 +106,18 @@ import {
   usePerpsChaseOrders,
 } from '../../../../hooks/usePerpsChaseOrders';
 import { usePerpsOICap } from '../../../../hooks/usePerpsOICap';
+import { usePerpsScalePriceLadder } from '../../../../hooks/usePerpsScalePriceLadder';
+import { PerpsCacheInvalidator } from '../../../../services/PerpsCacheInvalidator';
+import {
+  newPerpsUiObservationId,
+  recordPerpsUiScaleForm,
+  unmountPerpsUiScaleForm,
+} from '../../../../utils/perpsUiObservations';
+import { usePerpsScreenVsBottomSheetAbTest } from '../../../../hooks/usePerpsScreenVsBottomSheetAbTest';
+import { usePerpsFeeDisplayAbTest } from '../../../../hooks/usePerpsFeeDisplayAbTest';
+import { usePerpsMarginModeLock } from '../../../../hooks/usePerpsMarginModeLock';
+import { usePerpsSavedMarginMode } from '../../../../hooks/usePerpsSavedMarginMode';
+import { selectPerpsSelectedAccountAddress } from '../../../../selectors/selectedAccountAddress';
 import type { PerpsStackParamList } from '../../../../types/navigation';
 import { getPerpsChartLibrary } from '../../../../utils/chartAnalytics';
 import {
@@ -96,7 +129,9 @@ import {
 } from '../../../../utils/formatUtils';
 import {
   buildPerpsOrderParams,
+  buildPerpsScaleOrderParams,
   buildPerpsOrderTrackingData,
+  isVenueSizedScaleOrder,
 } from '../../../../utils/orderParams';
 import {
   deriveOrderSizing,
@@ -104,6 +139,10 @@ import {
   getReduceOnlyMaxUsdAmount,
 } from '../../../../utils/orderSizing';
 import { willFlipPosition } from '../../../../utils/orderUtils';
+import {
+  isPerpsErrorCode,
+  translatePerpsError,
+} from '../../../../utils/translatePerpsError';
 import {
   validateReduceOnlyOrder,
   getReduceOnlyPositionError,
@@ -144,6 +183,7 @@ import {
 import type {
   PerpsProOrderDirection,
   PerpsProOrderNotice,
+  PerpsProRebateQuote,
   PerpsProOrderSummaryProps,
   PerpsProScaleOrderModel,
   PerpsProSizeInputModel,
@@ -153,6 +193,7 @@ import type {
 import { formatTwapRuntimeSummary } from './PerpsProTwapFields';
 import { usePerpsProSizeInput } from './usePerpsProSizeInput';
 import { usePerpsProPositionModifyPreview } from './usePerpsProPositionModifyPreview';
+import { getLighterScaleReceipt, getVenueScalePreview } from './scalePreview';
 
 const SCALE_DEFAULT_SKEW = '1.00';
 const SCALE_SKEW_DECIMAL_PLACES = 2;
@@ -191,8 +232,11 @@ type ScaleLadderResult =
       skew: number;
       orderValue: string;
       totalSize: string;
+      sizingIntent?: GetScalePriceLadderParams['sizing'];
+      expectedScaleLadder?: ExpectedScaleLadder;
     }
-  | { success: false; code: ScaleOrderValidationCode };
+  | { success: false; pending: true }
+  | { success: false; code: ScaleOrderValidationCode; message?: string };
 
 const REDUCE_ONLY_ERROR_I18N_KEYS: Record<ReduceOnlyValidationCode, string> = {
   no_position: 'perps.order.validation.reduce_only_no_position',
@@ -234,6 +278,26 @@ const coerceScaleSkew = (value: string): string => {
         .decimalPlaces(SCALE_SKEW_DECIMAL_PLACES, BigNumber.ROUND_HALF_UP)
         .toFixed(SCALE_SKEW_DECIMAL_PLACES)
     : value;
+};
+
+/**
+ * Digit-capped Chase offset. A distance is not a venue price, so this does not
+ * apply price-tick rounding, which can turn a positive sub-tick offset into 0.
+ *
+ * @param value - Positive USD distance or percent offset.
+ * @returns Decimal string within the shared 9-digit input cap.
+ */
+const formatChaseDistanceValue = (value: BigNumber): string => {
+  const integerDigits = value
+    .integerValue(BigNumber.ROUND_DOWN)
+    .toFixed(0).length;
+  const fractionDigits = Math.max(0, MAX_PERPS_INPUT_DIGITS - integerDigits);
+  const fixed = value
+    .decimalPlaces(fractionDigits, BigNumber.ROUND_HALF_UP)
+    .toFixed(fractionDigits);
+  const [whole, fraction] = fixed.split('.');
+  const trimmedFraction = (fraction ?? '').replace(/0+$/u, '');
+  return trimmedFraction.length > 0 ? `${whole}.${trimmedFraction}` : whole;
 };
 
 const getScaleRangePercentage = (minPrice: number, maxPrice: number) =>
@@ -458,6 +522,14 @@ export interface UsePerpsProOrderFormParams {
   market: PerpsMarketData;
   /** Feature-gate trigger order placement as well as the type picker. */
   isTriggeredOrdersEnabled: boolean;
+  /** True while the selected route's trigger capability query is unresolved. */
+  isTriggerAvailabilityPending: boolean;
+  /** Standalone types explicitly declared by the selected provider route. */
+  supportedTriggerOrderTypes: readonly TriggerOrderType[];
+  /** Concrete route whose standalone trigger declaration authorizes placement. */
+  resolvedTriggerProviderId: PerpsProviderType | undefined;
+  /** Refresh the selected route immediately before sending a trigger order. */
+  checkTriggerOrderSupport: (type: TriggerOrderType) => Promise<boolean>;
   /** Gate Hyperliquid TWAP placement as well as the type picker. */
   isTwapEnabled: boolean;
   /** True while a rollout-enabled market capability query is unresolved. */
@@ -484,6 +556,8 @@ export interface UsePerpsProOrderFormParams {
   chaseProviderId: PerpsProviderType | null;
   /** Whether this Pro market screen is currently focused. */
   isScreenFocused?: boolean;
+  /** Flag, provider, and market allow placing Cross margin orders. */
+  isCrossMarginAvailable?: boolean;
 }
 
 export interface UsePerpsProOrderFormResult {
@@ -523,10 +597,22 @@ export interface UsePerpsProOrderFormResult {
   onTPSLPress: () => void;
   notices: PerpsProOrderNotice[];
   summary: PerpsProOrderSummaryProps;
+  rebateQuote?: PerpsProRebateQuote;
   scaleOrder: PerpsProScaleOrderModel;
   isPlaceOrderDisabled: boolean;
   isPlaceOrderLoading: boolean;
   onPlaceOrderPress: () => Promise<void>;
+  // Margin mode sheet
+  marginMode: MarginMode;
+  isCrossMarginAvailableForMarket: boolean;
+  isMarginModeLocked: boolean;
+  /** Why the venue fixes the margin mode; undefined while unknown or unlocked. */
+  marginModeLockReason?: MarginModeLockReason;
+  /** Re-read the venue lock before the trader changes the margin mode. */
+  refreshMarginModeLock: () => void;
+  onMarginModeSelect: (marginMode: MarginMode) => void;
+  /** Explains why the other margin mode cannot be picked. */
+  onLockedMarginModePress: () => void;
   // Leverage sheet
   isLeverageVisible: boolean;
   minLeverage: number;
@@ -556,6 +642,7 @@ export interface UsePerpsProOrderFormResult {
   feeProtocolFeeRate: number | undefined;
   feeOriginalMetamaskFeeRate: number | undefined;
   feeDiscountPercentage: number | undefined;
+  feeDiscountKind: PerpsFeeDiscountKind | undefined;
 }
 
 /**
@@ -572,6 +659,10 @@ export interface UsePerpsProOrderFormResult {
 export const usePerpsProOrderForm = ({
   market,
   isTriggeredOrdersEnabled,
+  supportedTriggerOrderTypes,
+  resolvedTriggerProviderId,
+  checkTriggerOrderSupport,
+  isTriggerAvailabilityPending,
   isTwapEnabled,
   isTwapAvailabilityPending,
   resolvedTwapProviderId,
@@ -585,6 +676,7 @@ export const usePerpsProOrderForm = ({
   refreshChaseCapability,
   chaseProviderId,
   isScreenFocused = true,
+  isCrossMarginAvailable = false,
 }: UsePerpsProOrderFormParams): UsePerpsProOrderFormResult => {
   const symbol = market.symbol;
   const selectedAddress = useSelector(selectSelectedInternalAccountAddress);
@@ -599,6 +691,11 @@ export const usePerpsProOrderForm = ({
     useRoute<RouteProp<PerpsStackParamList, 'PerpsMarketDetails'>>();
   const source = route.params?.source;
   const sourceSection = route.params?.source_section;
+  const stayOnCurrentScreen = Boolean(
+    route.params &&
+      'stayOnCurrentScreen' in route.params &&
+      route.params.stayOnCurrentScreen,
+  );
 
   const isAdvancedChartEnabled = useSelector(
     selectPerpsAdvancedChartEnabledFlag,
@@ -613,6 +710,13 @@ export const usePerpsProOrderForm = ({
   const { playImpact } = useHaptics();
   const { showToast, PerpsToastOptions } = usePerpsToasts();
   const { updatePositionTPSL } = usePerpsTrading();
+  // Tracks exposure. The positions panel on this same screen reads the
+  // experiment too, but `useABTest` emits once per session per assignment, so
+  // this cannot double-count — and silencing it here would drop exposure
+  // entirely whenever that panel is absent.
+  const { useBottomSheet } = usePerpsScreenVsBottomSheetAbTest();
+  // Fee row shows a $ amount, or Taker/Maker rates when treatment is assigned.
+  const { feeDisplayMode } = usePerpsFeeDisplayAbTest();
 
   const {
     orderForm,
@@ -630,15 +734,23 @@ export const usePerpsProOrderForm = ({
     triggerPrice,
     setTriggerPrice,
     resetPriceInputInteraction,
+    registerPriceFieldHandlers,
     setOrderType,
     pendingReduceOnly,
     maxPossibleAmount,
     setMaxPossibleAmountOverride,
     balanceForValidation: spendableBalance,
+    isAvailableToTradeLoading,
+    orderBookSizeFill,
+    clearOrderBookSizeFill,
   } = usePerpsOrderContext();
 
   // Restore reduce-only from the 30s pending draft.
   const [reduceOnly, setReduceOnly] = useState(Boolean(pendingReduceOnly));
+  // Opening orders may show rates. Closes and TWAP stay on dollars: a TWAP
+  // quote has no builder fee, and the limit quote for the other side does.
+  const effectiveFeeDisplayMode =
+    reduceOnly || orderForm.type === 'twap' ? 'dollar' : feeDisplayMode;
   const [twapDays, setTwapDays] = useState('');
   const [twapHours, setTwapHours] = useState('');
   const [twapMinutes, setTwapMinutes] = useState(
@@ -670,6 +782,12 @@ export const usePerpsProOrderForm = ({
   const [chaseMaxDistanceUnit, setChaseMaxDistanceUnit] = useState<
     'usd' | 'percent'
   >('usd');
+  // The distance the last order-book tap wrote to Chase max distance, and the
+  // tapped price it came from.
+  const [orderBookChaseEntry, setOrderBookChaseEntry] = useState<{
+    price: string;
+    distance: string;
+  }>();
   const activeChaseCount = useMemo(
     () => chaseOrders.filter(occupiesChasePlacementSlot).length,
     [chaseOrders],
@@ -690,6 +808,17 @@ export const usePerpsProOrderForm = ({
   const scalePlacementProviderIdRef = useRef<PerpsProviderType | undefined>(
     undefined,
   );
+  const scalePreflightRef = useRef<
+    | {
+        account: string;
+        network: string;
+        providerId: PerpsProviderType | undefined;
+        lifecycle: number;
+        dispatched: boolean;
+        notified: boolean;
+      }
+    | undefined
+  >(undefined);
   const isScaleOrdersEnabledRef = useRef(isScaleOrdersEnabled);
   const isScaleOrderSupportPendingRef = useRef(isScaleOrderSupportPending);
   const scaleProviderIdRef = useRef(scaleProviderId);
@@ -698,6 +827,28 @@ export const usePerpsProOrderForm = ({
   const isChaseAvailabilityPendingRef = useRef(isChaseAvailabilityPending);
   const chaseProviderIdRef = useRef(chaseProviderId);
   const refreshChaseCapabilityRef = useRef(refreshChaseCapability);
+  const triggerGateRef = useRef({
+    enabled: isTriggeredOrdersEnabled,
+    pending: isTriggerAvailabilityPending,
+    types: supportedTriggerOrderTypes,
+    checkSupport: checkTriggerOrderSupport,
+    providerId: resolvedTriggerProviderId,
+  });
+  useLayoutEffect(() => {
+    triggerGateRef.current = {
+      enabled: isTriggeredOrdersEnabled,
+      pending: isTriggerAvailabilityPending,
+      types: supportedTriggerOrderTypes,
+      checkSupport: checkTriggerOrderSupport,
+      providerId: resolvedTriggerProviderId,
+    };
+  }, [
+    checkTriggerOrderSupport,
+    isTriggerAvailabilityPending,
+    isTriggeredOrdersEnabled,
+    supportedTriggerOrderTypes,
+    resolvedTriggerProviderId,
+  ]);
   useLayoutEffect(() => {
     isScaleOrdersEnabledRef.current = isScaleOrdersEnabled;
     isScaleOrderSupportPendingRef.current = isScaleOrderSupportPending;
@@ -757,7 +908,7 @@ export const usePerpsProOrderForm = ({
     maxSlippageSource,
   });
 
-  const { isAtCap } = usePerpsOICap(symbol);
+  const { isAtCap } = usePerpsOICap(symbol, market.providerId);
   const vipTier = useVipTier();
 
   const {
@@ -775,9 +926,16 @@ export const usePerpsProOrderForm = ({
   const {
     marketData,
     isLoading: isMarketDataLoading,
+    isProviderMetadataAvailable,
     error: marketDataError,
   } = usePerpsMarketData({
     asset: symbol,
+    // Aggregated markets list the symbol once per provider; the selected
+    // market's restrictions (e.g. isolated-only) decide Cross eligibility.
+    providerId: market.providerId,
+    // Terminal v4 omits venue-only margin restrictions. Read provider metadata
+    // so Pro never offers Cross for an isolated-only market.
+    useProviderMetadata: true,
     showErrorToast: false,
   });
   const network = usePerpsNetwork();
@@ -805,6 +963,32 @@ export const usePerpsProOrderForm = ({
   useLayoutEffect(() => {
     networkRef.current = network;
   }, [network]);
+  useEffect(() => {
+    const attempt = scalePreflightRef.current;
+    if (
+      !isScalePlacementPending ||
+      !attempt ||
+      attempt.dispatched ||
+      attempt.notified ||
+      attempt.lifecycle !== lifecycleGenerationRef.current ||
+      attempt.account !== normalizedSelectedAddress ||
+      (attempt.providerId === scaleProviderId && attempt.network === network)
+    )
+      return;
+    attempt.notified = true;
+    showToast(
+      PerpsToastOptions.formValidation.orderForm.validationError(
+        strings('perps.pro_order_form.scale.validation.route_changed'),
+      ),
+    );
+  }, [
+    isScalePlacementPending,
+    network,
+    normalizedSelectedAddress,
+    scaleProviderId,
+    showToast,
+    PerpsToastOptions.formValidation.orderForm,
+  ]);
   const scaleMinimumOrderAmount =
     network === 'mainnet'
       ? TRADING_DEFAULTS.amount.mainnet
@@ -815,6 +999,10 @@ export const usePerpsProOrderForm = ({
     marketData?.maxLeverage ?? PERPS_CONSTANTS.DefaultMaxLeverage;
   const isLoadingMarketData = isMarketDataLoading && marketData === null;
   const isScaleOrder = orderForm.type === 'scale';
+  const isVenueSizedScale = isVenueSizedScaleOrder(
+    orderForm.type,
+    scaleProviderId,
+  );
   const guardScaleMutation = useCallback((mutation: () => void) => {
     if (
       isScalePlacementLockedRef.current ||
@@ -867,13 +1055,178 @@ export const usePerpsProOrderForm = ({
     isLoading: isPositionStreamLoading,
   } = useHasExistingPosition({
     asset: symbol,
+    // Ignore another provider's same-symbol position.
+    providerId: market.providerId,
     loadOnMount: true,
   });
   const isReduceOnlyPositionLoading = reduceOnly && isPositionStreamLoading;
 
-  const prices = usePerpsLivePrices({ symbols: [symbol], throttleMs: 1000 });
+  // The venue also refuses Cross on assets restricted to isolated margin; wait
+  // for restrictions from the current source (a refetch keeps stale data).
+  const isCrossMarginAvailableForMarket =
+    isCrossMarginAvailable &&
+    isProviderMetadataAvailable &&
+    !isMarketDataLoading &&
+    !!marketData &&
+    !marketData.onlyIsolated &&
+    !marketData.marginMode;
+  // Loading is temporary uncertainty, not a change to the trader's choice.
+  // Clear the in-memory pick only when the gate or fresh metadata rules out
+  // Cross. A missing metadata read is not a restriction.
+  const isCrossMarginUnsupported =
+    !isCrossMarginAvailable ||
+    !isProviderMetadataAvailable ||
+    (!isMarketDataLoading &&
+      !!marketData &&
+      !!(marketData.onlyIsolated || marketData.marginMode));
+  const isCrossMarginRestrictedByMetadata =
+    !isMarketDataLoading &&
+    !!marketData &&
+    !!(marketData.onlyIsolated || marketData.marginMode);
+  // An omitted provider in this eligible flow means the default Hyperliquid
+  // route, so hydrating its id does not change the selection context.
+  const perpsAccountAddress = useSelector(selectPerpsSelectedAccountAddress);
+  const marginModeContextKey = JSON.stringify([
+    symbol,
+    market.providerId ?? PROVIDER_CONFIG.DefaultProvider,
+    perpsAccountAddress,
+    network,
+  ]);
+  const { savedMarginMode, saveMarginMode } = usePerpsSavedMarginMode(
+    symbol,
+    market.providerId,
+  );
+  const [marginModeSelection, setMarginModeSelection] = useState<{
+    contextKey: string;
+    marginMode: MarginMode;
+  } | null>(null);
+  // Fresh metadata restricted Cross this visit, so a metadata reload must not
+  // revive the saved mode. The form is keyed per market, and a later visit
+  // reads the saved mode again. The temporary cross-margin gate is not a
+  // restriction; isCrossMarginUnsupported hides the saved mode while it lasts.
+  const [isSavedMarginModeRuledOut, setIsSavedMarginModeRuledOut] =
+    useState(false);
+  // The in-memory pick overrides the saved mode for this visit. Drop it on a
+  // context change or restriction; the saved per-market mode then applies.
+  // A metadata reload in the same context keeps it.
+  useEffect(() => {
+    setMarginModeSelection((selection) =>
+      !isCrossMarginUnsupported &&
+      selection?.contextKey === marginModeContextKey
+        ? selection
+        : null,
+    );
+  }, [marginModeContextKey, isCrossMarginUnsupported]);
+  useEffect(() => {
+    if (isCrossMarginRestrictedByMetadata) {
+      setIsSavedMarginModeRuledOut(true);
+    }
+  }, [isCrossMarginRestrictedByMetadata]);
+  const persistedMarginMode =
+    !isSavedMarginModeRuledOut &&
+    (savedMarginMode === 'cross' || savedMarginMode === 'isolated')
+      ? savedMarginMode
+      : undefined;
+  const selectedMarginMode: MarginMode =
+    !isCrossMarginUnsupported &&
+    marginModeSelection?.contextKey === marginModeContextKey
+      ? marginModeSelection.marginMode
+      : !isCrossMarginUnsupported && persistedMarginMode
+        ? persistedMarginMode
+        : 'isolated';
+  const onMarginModeSelect = useCallback(
+    (nextMarginMode: MarginMode) => {
+      setMarginModeSelection({
+        contextKey: marginModeContextKey,
+        marginMode: nextMarginMode,
+      });
+      setIsSavedMarginModeRuledOut(false);
+      saveMarginMode(nextMarginMode);
+    },
+    [marginModeContextKey, saveMarginMode],
+  );
+  const {
+    lock: marginModeLock,
+    isResolved: isMarginModeLockResolved,
+    isPending: isMarginModeLockReadPending,
+    refresh: refreshMarginModeLock,
+  } = usePerpsMarginModeLock({
+    symbol,
+    providerId: market.providerId,
+    enabled: isCrossMarginAvailableForMarket,
+    refreshKey: currentMarketPosition?.leverage?.type,
+  });
+  // Re-read on return to the screen: orders placed or canceled elsewhere may
+  // have changed the venue lock while this form stayed mounted.
+  const wasScreenFocusedRef = useRef(isScreenFocused);
+  useEffect(() => {
+    if (isScreenFocused && !wasScreenFocusedRef.current) {
+      refreshMarginModeLock();
+    }
+    wasScreenFocusedRef.current = isScreenFocused;
+  }, [isScreenFocused, refreshMarginModeLock]);
+  const venueLockedMarginMode =
+    marginModeLock?.status === 'locked' ? marginModeLock.marginMode : undefined;
+  // The venue refuses a mode change while a position, resting order, or TWAP
+  // is open, so that mode wins over the picker. Undefined keeps the isolated
+  // default.
+  const resolveOrderMarginMode = useCallback(
+    (position?: Position | null): MarginMode | undefined =>
+      !isCrossMarginUnsupported
+        ? (position?.leverage?.type ??
+          venueLockedMarginMode ??
+          selectedMarginMode)
+        : undefined,
+    [isCrossMarginUnsupported, venueLockedMarginMode, selectedMarginMode],
+  );
+  const marginMode =
+    resolveOrderMarginMode(currentMarketPosition) ?? 'isolated';
+  // Fail closed: until the venue answers for this account and market, keep the
+  // picker on the current mode instead of offering a switch it may refuse.
+  const isMarginModeLocked =
+    isCrossMarginAvailableForMarket &&
+    (!!currentMarketPosition ||
+      venueLockedMarginMode !== undefined ||
+      !isMarginModeLockResolved);
+  const marginModeLockReason: MarginModeLockReason | undefined =
+    !isCrossMarginAvailableForMarket
+      ? undefined
+      : currentMarketPosition
+        ? 'position'
+        : marginModeLock?.status === 'locked'
+          ? marginModeLock.reason
+          : undefined;
+  const onLockedMarginModePress = useCallback(() => {
+    if (!marginModeLockReason) {
+      return;
+    }
+    showToast(
+      PerpsToastOptions.formValidation.orderForm.marginModeLocked(
+        marginModeLockReason,
+      ),
+    );
+  }, [marginModeLockReason, showToast, PerpsToastOptions]);
+  // Keep the displayed choice through a metadata reload, but hold submission
+  // until the current restrictions and the subsequent venue read arrive.
+  // An `unavailable` lock answer does not hold it; the venue re-checks at submit.
+  const isMarginModeLockPending =
+    isCrossMarginAvailable &&
+    (isMarketDataLoading || !marketData || isMarginModeLockReadPending);
+  const isMarginModeLockPendingRef = useRef(isMarginModeLockPending);
+  useLayoutEffect(() => {
+    isMarginModeLockPendingRef.current = isMarginModeLockPending;
+  }, [isMarginModeLockPending]);
+
+  const prices = usePerpsLivePrices({
+    providerId: market.providerId,
+    symbols: [symbol],
+    throttleMs: 1000,
+  });
   const currentPrice = prices[symbol];
-  const currentTopOfBook = usePerpsTopOfBook({ symbol });
+  const currentTopOfBook = usePerpsTopOfBook({
+    symbol,
+    providerId: market.providerId,
+  });
 
   const assetData = useMemo(() => {
     if (!currentPrice) {
@@ -930,6 +1283,45 @@ export const usePerpsProOrderForm = ({
     orderForm.limitPrice,
     szDecimals,
   );
+  // An order-book row fill sizes the order by the row's exact base size until
+  // the amount or the field it filled changes. A field the order type does not
+  // use holds no price.
+  const orderBookFillFieldPrices: Record<
+    PerpsOrderPriceField,
+    string | undefined
+  > = {
+    limit: isLimitExecutionOrderType(orderForm.type)
+      ? normalizedLimitPrice
+      : undefined,
+    trigger: isTriggerOrderType(orderForm.type)
+      ? normalizedTriggerPrice
+      : undefined,
+    scaleStart: isScaleOrder ? scaleStartPrice : undefined,
+    scaleEnd: isScaleOrder ? scaleEndPrice : undefined,
+    // Chase keeps a distance from the live price, so the tapped price stands
+    // while the distance the tap wrote does.
+    chaseMaxDistance:
+      orderForm.type === 'chase' &&
+      orderBookChaseEntry?.distance === chaseMaxDistance
+        ? orderBookChaseEntry.price
+        : undefined,
+  };
+  const orderBookFillPrice =
+    orderBookSizeFill && orderBookFillFieldPrices[orderBookSizeFill.field];
+  const orderBookFillSize =
+    orderBookSizeFill !== undefined &&
+    orderBookFillPrice !== undefined &&
+    orderBookSizeFill.amount === orderForm.amount &&
+    new BigNumber(orderBookSizeFill.price).eq(orderBookFillPrice)
+      ? orderBookSizeFill.size
+      : undefined;
+  // Once the amount or price moves off the fill, drop it: setting them back
+  // is a new entry and sizes from the amount.
+  useEffect(() => {
+    if (orderBookSizeFill !== undefined && orderBookFillSize === undefined) {
+      clearOrderBookSizeFill();
+    }
+  }, [clearOrderBookSizeFill, orderBookFillSize, orderBookSizeFill]);
 
   const effectiveInputPrice = useMemo(
     () =>
@@ -986,6 +1378,7 @@ export const usePerpsProOrderForm = ({
     sizeInput,
     sizeSlider,
     effectiveUsdAmount,
+    exactAssetAmount,
     commitPendingSliderPreview,
     isAtMaxAmount,
   } = usePerpsProSizeInput({
@@ -998,7 +1391,17 @@ export const usePerpsProOrderForm = ({
     maxDigits: MAX_PERPS_INPUT_DIGITS,
     keepSizeEmpty: keepReduceOnlySizeEmpty,
     preserveMaxIntent: orderForm.type === 'chase',
+    preserveAssetIntent: isVenueSizedScale,
+    fillAssetAmount: orderBookFillSize,
   });
+  // A slider preview or typed draft is a new size intent, so the row size only
+  // sizes, validates and places the order while the amount in use is the
+  // filled one.
+  const exactOrderBookFillSize =
+    orderBookSizeFill !== undefined &&
+    new BigNumber(effectiveUsdAmount).eq(orderBookSizeFill.amount)
+      ? orderBookFillSize
+      : undefined;
   const isTwapOrder = orderForm.type === 'twap';
   const isChaseOrder = orderForm.type === 'chase';
   const orderProviderId = isTwapOrder
@@ -1007,7 +1410,9 @@ export const usePerpsProOrderForm = ({
       ? scaleProviderId
       : isChaseOrder
         ? (chaseProviderId ?? undefined)
-        : market.providerId;
+        : isTriggerOrderType(orderForm.type)
+          ? resolvedTriggerProviderId
+          : market.providerId;
   const isTwapEnabledRef = useRef(isTwapEnabled);
   const resolvedTwapProviderIdRef = useRef(resolvedTwapProviderId);
   const checkTwapOrderSupportRef = useRef(checkTwapOrderSupport);
@@ -1049,16 +1454,97 @@ export const usePerpsProOrderForm = ({
       return undefined;
     }
 
-    return formatPositionSize(absolutePositionSize.toFixed(), szDecimals);
+    return isVenueSizedScale
+      ? absolutePositionSize.toFixed()
+      : formatPositionSize(absolutePositionSize.toFixed(), szDecimals);
   }, [
     currentMarketPosition?.size,
     isAtMaxAmount,
     isReduceOnlyPositionLoading,
     keepReduceOnlySizeEmpty,
     reduceOnly,
+    isVenueSizedScale,
     szDecimals,
   ]);
   const isExactFullClose = exactFullCloseSize !== undefined;
+
+  const scaleBaseSize =
+    exactFullCloseSize ?? exactAssetAmount ?? exactOrderBookFillSize;
+  // A live USD projection is display-only when the trader chose asset units.
+  const scaleUsdAmount =
+    scaleBaseSize === undefined ? effectiveUsdAmount : undefined;
+  const scaleExecutionContext = useMemo(
+    () => ({
+      account: normalizedSelectedAddress,
+      network,
+      providerId: scaleProviderId,
+      asset: orderForm.asset,
+    }),
+    [normalizedSelectedAddress, network, scaleProviderId, orderForm.asset],
+  );
+  const scaleExecutionContextRef = useRef<
+    typeof scaleExecutionContext | undefined
+  >(scaleExecutionContext);
+  useLayoutEffect(() => {
+    scaleExecutionContextRef.current = scaleExecutionContext;
+    return () => {
+      scaleExecutionContextRef.current = undefined;
+    };
+  }, [scaleExecutionContext]);
+
+  const scalePreviewParams = useMemo<
+    GetScalePriceLadderParams | undefined
+  >(() => {
+    const minPrice = Number(scaleStartPrice);
+    const maxPrice = Number(scaleEndPrice);
+    const count = Number(scaleTotalOrders);
+    const skew = Number(scaleSizeSkew);
+    const amount = scaleBaseSize ?? scaleUsdAmount;
+    if (amount === undefined) return undefined;
+    const exposure = new BigNumber(amount);
+    if (
+      !isScaleOrder ||
+      !scaleProviderId ||
+      !isScaleOrdersEnabled ||
+      isScaleOrderSupportPending ||
+      !Number.isFinite(minPrice) ||
+      minPrice <= 0 ||
+      !Number.isFinite(maxPrice) ||
+      maxPrice <= minPrice ||
+      !Number.isInteger(count) ||
+      count < SCALE_ORDER_COUNT.min ||
+      count > SCALE_ORDER_COUNT.max ||
+      !Number.isFinite(skew) ||
+      skew <= 0 ||
+      !exposure.isFinite() ||
+      !exposure.gt(0)
+    )
+      return undefined;
+    return {
+      symbol: orderForm.asset,
+      minPrice,
+      maxPrice,
+      count,
+      providerId: scaleProviderId,
+      sizing:
+        scaleBaseSize === undefined
+          ? { usdAmount: amount, skew }
+          : { size: scaleBaseSize, skew },
+    };
+  }, [
+    scaleUsdAmount,
+    scaleBaseSize,
+    isScaleOrder,
+    isScaleOrdersEnabled,
+    isScaleOrderSupportPending,
+    orderForm.asset,
+    scaleEndPrice,
+    scaleProviderId,
+    scaleSizeSkew,
+    scaleStartPrice,
+    scaleTotalOrders,
+  ]);
+  const scalePreview = usePerpsScalePriceLadder(scalePreviewParams);
 
   const scaleLadderResult = useMemo<ScaleLadderResult>(() => {
     const minPrice = Number(scaleStartPrice);
@@ -1066,6 +1552,10 @@ export const usePerpsProOrderForm = ({
     const orderCount = Number(scaleTotalOrders);
     const skew = Number(scaleSizeSkew);
     const targetOrderValue = new BigNumber(effectiveUsdAmount);
+    const targetExposure = new BigNumber(scaleBaseSize ?? effectiveUsdAmount);
+    // A full close or an order-book row size is split as given rather than
+    // grown to the USD target.
+    const exactTotalSize = exactFullCloseSize ?? exactOrderBookFillSize;
 
     if (
       !Number.isFinite(minPrice) ||
@@ -1088,13 +1578,30 @@ export const usePerpsProOrderForm = ({
     if (!Number.isFinite(skew) || skew <= 0) {
       return { success: false, code: 'invalid_skew' };
     }
-    if (
-      exactFullCloseSize === undefined &&
-      (!targetOrderValue.isFinite() || targetOrderValue.lte(0))
-    ) {
+    if (!targetExposure.isFinite() || targetExposure.lte(0)) {
       return { success: false, code: 'size_required' };
     }
+    if (
+      scalePreviewParams &&
+      scalePreview.result?.status === 'ready' &&
+      scalePreview.result.sizingPreview
+    ) {
+      return (
+        getVenueScalePreview(scalePreviewParams, scalePreview.result) ?? {
+          success: false,
+          code: 'calculation_error',
+        }
+      );
+    }
     if (scaleProviderId !== PROVIDER_CONFIG.DefaultProvider) {
+      if (scalePreview.isLoading) return { success: false, pending: true };
+      if (scalePreview.error) {
+        return {
+          success: false,
+          code: 'calculation_error',
+          message: translatePerpsError(scalePreview.error.message),
+        };
+      }
       return { success: false, code: 'calculation_error' };
     }
 
@@ -1124,7 +1631,7 @@ export const usePerpsProOrderForm = ({
         )
         .div(weightTotal);
       let totalSize =
-        exactFullCloseSize ??
+        exactTotalSize ??
         targetOrderValue
           .div(weightedAveragePrice)
           .decimalPlaces(szDecimals, BigNumber.ROUND_CEIL)
@@ -1152,7 +1659,7 @@ export const usePerpsProOrderForm = ({
 
       let rungs = buildRungs(totalSize);
       let orderValue = getOrderValue(rungs);
-      if (exactFullCloseSize === undefined && orderValue.lt(targetOrderValue)) {
+      if (exactTotalSize === undefined && orderValue.lt(targetOrderValue)) {
         const sizeMultiplier = new BigNumber(10).pow(szDecimals);
         const initialSizeUnits = new BigNumber(totalSize)
           .times(sizeMultiplier)
@@ -1289,14 +1796,22 @@ export const usePerpsProOrderForm = ({
   }, [
     effectiveUsdAmount,
     exactFullCloseSize,
+    exactOrderBookFillSize,
+    scaleBaseSize,
     scaleMinimumOrderAmount,
     scaleEndPrice,
     scaleSizeSkew,
     scaleStartPrice,
     scaleTotalOrders,
     scaleProviderId,
+    scalePreviewParams,
+    scalePreview.result,
+    scalePreview.error,
+    scalePreview.isLoading,
     szDecimals,
   ]);
+
+  const [scaleObservationFormId] = useState(newPerpsUiObservationId);
 
   const scaleAveragePrice = useMemo(() => {
     if (scaleLadderResult.success) {
@@ -1335,10 +1850,12 @@ export const usePerpsProOrderForm = ({
     currentBidPrice: currentTopOfBook?.bestBid
       ? Number.parseFloat(currentTopOfBook.bestBid)
       : undefined,
+    includeFeeRateBreakdown: effectiveFeeDisplayMode === 'percentage',
   });
+  // Size the max off the same resolved quote that drives the displayed fee.
+  usePerpsQuotedFeeReservation(feeResults.totalFeeRate);
   const estimatedFees = feeResults.totalFee;
   const undiscountedEstimatedFees = feeResults.undiscountedTotalFee;
-
   // Scale endpoints are compared against the side of the book they would hit:
   // best ask for a long, best bid for a short. Top-of-book arrives on its own
   // stream and can be absent for the first frames; mid is not a substitute,
@@ -1363,7 +1880,10 @@ export const usePerpsProOrderForm = ({
     getTriggerExecution(orderForm.type) === 'market';
   const hidesSlippage =
     isScaleOrder || isLimitExecutionOrderType(orderForm.type) || isTwapOrder;
-  const hasValidAmount = Number.parseFloat(effectiveUsdAmount) > 0;
+  const hasValidAmount = isVenueSizedScale
+    ? scaleLadderResult.success &&
+      new BigNumber(scaleLadderResult.totalSize).gt(0)
+    : Number.parseFloat(effectiveUsdAmount) > 0;
 
   const orderUsdAmount = useMemo(
     () => Number.parseFloat(effectiveUsdAmount) || 0,
@@ -1409,12 +1929,30 @@ export const usePerpsProOrderForm = ({
     isTwapOrder &&
     orderUsdAmount > 0 &&
     orderUsdAmount < PERPS_TWAP_UI_CONFIG.MinimumNotionalUsd;
-  const { estimatedSlippageBps } = usePerpsEstimatedSlippage({
+  const {
+    estimatedSlippageBps,
+    isReady: isSlippageReady,
+    canFillWithinSlippage,
+  } = usePerpsEstimatedSlippage({
     symbol: orderForm.asset,
+    providerId: market.providerId,
     sizeUsd: orderUsdAmount,
+    currentPrice: assetData.price,
+    maxSlippageBps: resolvedMaxSlippageBps,
+    szDecimals: szDecimals ?? DECIMAL_PRECISION_CONFIG.FallbackSizeDecimals,
+    reduceOnly,
+    size: exactFullCloseSize,
     isBuy: orderForm.direction === 'long',
     enabled: isMarketOrder && hasValidAmount && isInitialized,
   });
+  const liquidityError =
+    isMarketOrder && hasValidAmount && isSlippageReady
+      ? estimatedSlippageBps === null
+        ? strings('perps.slippage.insufficient_depth')
+        : canFillWithinSlippage === false
+          ? strings('perps.slippage.cannot_fill')
+          : undefined
+      : undefined;
   const estimatedSlippagePct: number | null = useMemo(
     () =>
       typeof estimatedSlippageBps === 'number'
@@ -1446,6 +1984,7 @@ export const usePerpsProOrderForm = ({
         isBuy: orderForm.direction === 'long',
         maxSlippageBps: resolvedMaxSlippageBps,
         isLoadingMarketData,
+        size: exactOrderBookFillSize,
       }),
     [
       calculationUsdAmount,
@@ -1459,6 +1998,7 @@ export const usePerpsProOrderForm = ({
       szDecimals,
       isLoadingMarketData,
       resolvedMaxSlippageBps,
+      exactOrderBookFillSize,
     ],
   );
   const submissionPositionSize =
@@ -1481,8 +2021,54 @@ export const usePerpsProOrderForm = ({
           selectedAddress: normalizedSelectedAddress,
           providerId: chaseProviderId,
           network,
+          marginMode,
+          marginModeContextKey,
+          isCrossMarginUnsupported,
         })
-      : orderForm.type;
+      : isVenueSizedScale
+        ? JSON.stringify({
+            type: orderForm.type,
+            asset: orderForm.asset,
+            direction: orderForm.direction,
+            sizeIntent: scalePreviewParams?.sizing,
+            scaleStartPrice,
+            scaleEndPrice,
+            scaleTotalOrders,
+            scaleSizeSkew,
+            leverage: orderForm.leverage,
+            reduceOnly,
+            selectedAddress: normalizedSelectedAddress,
+            providerId: scaleProviderId,
+            network,
+            marginMode,
+            marginModeContextKey,
+            isCrossMarginUnsupported,
+          })
+        : isTriggerOrderType(orderForm.type)
+          ? JSON.stringify({
+              type: orderForm.type,
+              asset: orderForm.asset,
+              direction: orderForm.direction,
+              amount: orderForm.amount,
+              leverage: orderForm.leverage,
+              reduceOnly,
+              triggerPrice: normalizedTriggerPrice,
+              limitPrice: normalizedLimitPrice,
+              maxSlippageBps: resolvedMaxSlippageBps,
+              selectedAddress: normalizedSelectedAddress,
+              providerId: orderProviderId,
+              marketProviderId: market.providerId,
+              network,
+              marginMode,
+              marginModeContextKey,
+              isCrossMarginUnsupported,
+            })
+          : JSON.stringify({
+              type: orderForm.type,
+              marginMode,
+              marginModeContextKey,
+              isCrossMarginUnsupported,
+            });
   const currentComplianceState =
     orderForm.type === 'chase'
       ? JSON.stringify({
@@ -1566,8 +2152,44 @@ export const usePerpsProOrderForm = ({
       orderForm.asset,
     ],
   );
-  const { liquidationPrice, isCalculating: isLiquidationCalculating } =
-    usePerpsLiquidationPrice(liquidationPriceParams);
+  const {
+    liquidationPrice: isolatedLiquidationPrice,
+    isCalculating: isLiquidationCalculating,
+  } = usePerpsLiquidationPrice(liquidationPriceParams);
+  // A Cross order liquidates against the whole cross account, including an
+  // order that changes an open position, so the controller estimates it. A
+  // Scale ladder stays unknown.
+  const { account: liveAccount } = usePerpsLiveAccount({
+    // Subscribe before Cross is selected so the estimate re-reads the account
+    // as soon as it changes.
+    enabled: isCrossMarginAvailableForMarket || marginMode === 'cross',
+  });
+  const { estimate: crossLiquidationEstimate } =
+    usePerpsCrossLiquidationEstimate({
+      enabled: marginMode === 'cross' && !isScaleOrder && hasValidAmount,
+      symbol: orderForm.asset,
+      direction: orderForm.direction,
+      // A max close submits the exact position size, so estimate that size.
+      size: submissionPositionSize,
+      entryPrice: effectivePrice,
+      leverage: orderForm.leverage,
+      providerId: market.providerId ?? PROVIDER_CONFIG.DefaultProvider,
+      refreshKey: getCrossLiquidationRefreshKey({
+        account: liveAccount,
+        positionSize: currentMarketPosition?.size,
+      }),
+      debounceMs: PERFORMANCE_CONFIG.ValidationDebounceMs,
+    });
+  const presentedCrossLiquidation = presentCrossLiquidationEstimate({
+    estimate: crossLiquidationEstimate,
+    hasValidAmount,
+  });
+  const crossLiquidationPrice = presentedCrossLiquidation.rawPrice;
+  const crossLiquidationDisplay = presentedCrossLiquidation.display;
+  const liquidationPrice =
+    marginMode === 'cross'
+      ? crossLiquidationPrice || undefined
+      : isolatedLiquidationPrice;
 
   const {
     summaryDisplay: positionModifySummaryDisplay,
@@ -1585,7 +2207,13 @@ export const usePerpsProOrderForm = ({
         : undefined,
     providerId: orderProviderId ?? currentMarketPosition?.providerId,
     hasValidAmount,
-    enabled: isPositionModifyPreviewEnabled && !isScaleOrder && !isTwapOrder,
+    // perps-controller 26.0.0 projects held Cross positions; the before→after
+    // row stays off for them until product signs off on Cross projections.
+    enabled:
+      isPositionModifyPreviewEnabled &&
+      !isScaleOrder &&
+      !isTwapOrder &&
+      currentMarketPosition?.leverage?.type !== 'cross',
   });
 
   const existingPositionLeverageForValidation =
@@ -1634,11 +2262,15 @@ export const usePerpsProOrderForm = ({
     // Skip protocol validation until position data is ready so we don't flash
     // unrelated errors while waiting for the position snapshot.
     skipValidation:
+      isAvailableToTradeLoading ||
       isReduceOnlyPositionLoading ||
       (orderForm.type === 'chase' &&
         (!isChaseEnabled || chaseProviderId === null)),
+    // Providers re-derive the size from a USD amount, so exact sizes omit it.
     originalUsdAmount:
-      isExactFullClose || isScaleOrder ? undefined : effectiveUsdAmount,
+      isExactFullClose || isScaleOrder || exactOrderBookFillSize !== undefined
+        ? undefined
+        : effectiveUsdAmount,
     reduceOnly,
     isFullClose: reduceOnlyValidation.isFullClose || isExactFullClose,
     providerId:
@@ -1653,6 +2285,7 @@ export const usePerpsProOrderForm = ({
     suppressedProtocolErrorCodes: isTwapOrder
       ? TWAP_OWNED_PROTOCOL_ERROR_CODES
       : undefined,
+    maxLeverage: marketData?.maxLeverage,
   });
   const { validateNow } = orderValidation;
   const scaleValidationInputKey = JSON.stringify({
@@ -1661,7 +2294,7 @@ export const usePerpsProOrderForm = ({
     spendableBalance,
     marginRequired: reduceOnly ? '0' : effectiveMarginRequired || '0',
     existingPositionLeverage: existingPositionLeverageForValidation,
-    skipValidation: isReduceOnlyPositionLoading,
+    skipValidation: isAvailableToTradeLoading || isReduceOnlyPositionLoading,
     reduceOnly,
     isFullClose: reduceOnlyValidation.isFullClose || isExactFullClose,
     triggerPrice: normalizedTriggerPrice,
@@ -1708,34 +2341,141 @@ export const usePerpsProOrderForm = ({
       validateNow,
     ],
   );
+  const isScalePreviewCurrent = scalePreview.isCurrent;
+  useLayoutEffect(() => {
+    if (!__DEV__) return;
+    if (!isScaleOrder || !isScreenFocused) {
+      unmountPerpsUiScaleForm(scaleObservationFormId);
+      return;
+    }
+    recordPerpsUiScaleForm({
+      formId: scaleObservationFormId,
+      mounted: true,
+      scope: {
+        account: normalizedSelectedAddress || null,
+        provider: scaleProviderId ?? null,
+        network,
+        market: orderForm.asset,
+      },
+      input: {
+        minPrice: scaleStartPrice,
+        maxPrice: scaleEndPrice,
+        count: scaleTotalOrders,
+        skew: scaleSizeSkew,
+        size: scaleBaseSize,
+        usdAmount: effectiveUsdAmount,
+        isBuy: orderForm.direction === 'long',
+        reduceOnly,
+        leverage: orderForm.leverage,
+      },
+      previewGeneration: scalePreview.observationGeneration,
+      previewSequence: scalePreview.observationSequence,
+      loading: scalePreview.isLoading,
+      stale:
+        !isScalePreviewCurrent() ||
+        scalePreview.isLoading ||
+        !scaleLadderResult.success,
+      source: isVenueSizedScale ? 'venue' : 'estimate',
+      displayedLeverage: orderForm.leverage,
+      preview: scalePreview.result,
+      expectedRequest:
+        scaleLadderResult.success && scaleProviderId
+          ? buildPerpsScaleOrderParams({
+              asset: orderForm.asset,
+              isBuy: orderForm.direction === 'long',
+              size: submissionPositionSize,
+              usdAmount: scaleLadderResult.sizingIntent?.usdAmount,
+              effectivePrice,
+              leverage: orderForm.leverage,
+              maxSlippageBps: resolvedMaxSlippageBps,
+              reduceOnly,
+              providerId: scaleProviderId,
+              marginMode: resolveOrderMarginMode(currentMarketPosition),
+              isFullClose: reduceOnly
+                ? reduceOnlyValidation.isFullClose || isExactFullClose
+                : undefined,
+              trackingData: undefined,
+              scaleMinPrice: scaleLadderResult.minPrice,
+              scaleMaxPrice: scaleLadderResult.maxPrice,
+              scaleNumOrders: scaleLadderResult.orderCount,
+              scaleSkew: scaleLadderResult.skew,
+              expectedScaleLadder: scaleLadderResult.expectedScaleLadder,
+            })
+          : null,
+      ladder: scaleLadderResult.success
+        ? scaleLadderResult.rungs.map(({ price, size }) => ({ price, size }))
+        : null,
+    });
+  }, [
+    scaleObservationFormId,
+    isScaleOrder,
+    isScreenFocused,
+    normalizedSelectedAddress,
+    scaleProviderId,
+    network,
+    orderForm.asset,
+    orderForm.direction,
+    orderForm.leverage,
+    scaleStartPrice,
+    scaleEndPrice,
+    scaleTotalOrders,
+    scaleSizeSkew,
+    scaleBaseSize,
+    effectiveUsdAmount,
+    reduceOnly,
+    scalePreview.observationGeneration,
+    scalePreview.observationSequence,
+    scalePreview.isLoading,
+    isScalePreviewCurrent,
+    scalePreview.result,
+    scaleLadderResult,
+    isVenueSizedScale,
+    submissionPositionSize,
+    effectivePrice,
+    resolvedMaxSlippageBps,
+    reduceOnlyValidation.isFullClose,
+    isExactFullClose,
+    resolveOrderMarginMode,
+    currentMarketPosition,
+  ]);
+  useLayoutEffect(
+    () => () => unmountPerpsUiScaleForm(scaleObservationFormId),
+    [scaleObservationFormId],
+  );
+
   const scalePlacementSnapshotRef = useRef(currentScalePlacementSnapshot);
   useLayoutEffect(() => {
     scalePlacementSnapshotRef.current = currentScalePlacementSnapshot;
   }, [currentScalePlacementSnapshot]);
-  const validateLatestScalePlacement = useCallback(async () => {
-    for (
-      let attempt = 0;
-      attempt < SCALE_VALIDATION_MAX_ATTEMPTS;
-      attempt += 1
-    ) {
-      const snapshot = scalePlacementSnapshotRef.current;
-      const validationResult = await snapshot.validateNow();
-      const latestSnapshot = scalePlacementSnapshotRef.current;
-      if (
-        snapshot.scaleValidationInputKey ===
-        latestSnapshot.scaleValidationInputKey
+  const validateLatestScalePlacement = useCallback(
+    async (isCurrent: () => boolean) => {
+      for (
+        let attempt = 0;
+        attempt < SCALE_VALIDATION_MAX_ATTEMPTS;
+        attempt += 1
       ) {
-        return { snapshot: latestSnapshot, validationResult };
+        const snapshot = scalePlacementSnapshotRef.current;
+        const validationResult = await snapshot.validateNow();
+        if (!isCurrent()) return undefined;
+        const latestSnapshot = scalePlacementSnapshotRef.current;
+        if (
+          snapshot.scaleValidationInputKey ===
+          latestSnapshot.scaleValidationInputKey
+        ) {
+          return { snapshot: latestSnapshot, validationResult };
+        }
       }
-    }
-    return undefined;
-  }, []);
+      return undefined;
+    },
+    [],
+  );
   const chaseValidationInputKey = JSON.stringify({
     asset: orderForm.asset,
     direction: orderForm.direction,
     amount: effectiveUsdAmount,
     leverage: orderForm.leverage,
     spendableBalance,
+    isAvailableToTradeLoading,
     currentPositionIdentity: currentMarketPosition
       ? {
           symbol: currentMarketPosition.symbol,
@@ -1827,17 +2567,20 @@ export const usePerpsProOrderForm = ({
     if (
       !isScaleOrder ||
       !hasScaleValidationInteraction ||
-      scaleLadderResult.success
+      scaleLadderResult.success ||
+      'pending' in scaleLadderResult
     ) {
       return undefined;
     }
     return {
       id: 'scale',
       variant: 'banner',
-      message: getScaleValidationMessage(
-        scaleLadderResult.code,
-        scaleMinimumOrderAmount,
-      ),
+      message:
+        scaleLadderResult.message ??
+        getScaleValidationMessage(
+          scaleLadderResult.code,
+          scaleMinimumOrderAmount,
+        ),
     };
   }, [
     hasScaleValidationInteraction,
@@ -1850,7 +2593,8 @@ export const usePerpsProOrderForm = ({
     if (
       !isScaleOrder ||
       !hasScaleValidationInteraction ||
-      scaleLadderResult.success
+      scaleLadderResult.success ||
+      'pending' in scaleLadderResult
     ) {
       lastTrackedScaleValidationRef.current = undefined;
       return;
@@ -1876,6 +2620,13 @@ export const usePerpsProOrderForm = ({
 
   const tpslDirection =
     positionModifySummaryDisplay.tpslDirection ?? orderForm.direction;
+  const crossLiquidationPriceForTpSl = liquidationPriceForOrderSide({
+    liquidationPrice: crossLiquidationPrice,
+    existingSignedSize: Number.parseFloat(currentMarketPosition?.size ?? '0'),
+    orderSize: Number.parseFloat(submissionPositionSize),
+    orderIsLong: orderForm.direction === 'long',
+    checkIsLong: tpslDirection === 'long',
+  });
   const {
     doesStopLossRiskLiquidation,
     isTakeProfitPriceInvalid,
@@ -1888,7 +2639,10 @@ export const usePerpsProOrderForm = ({
     takeProfitPrice: orderForm.takeProfitPrice,
     stopLossPrice: orderForm.stopLossPrice,
     liquidationPrice:
-      positionModifySummaryDisplay.tpslLiquidationPrice ?? liquidationPrice,
+      marginMode === 'cross'
+        ? crossLiquidationPriceForTpSl || undefined
+        : (positionModifySummaryDisplay.tpslLiquidationPrice ??
+          liquidationPrice),
     marketPrice: assetData.price,
   });
   const standardOrderToastOptions =
@@ -1899,9 +2653,14 @@ export const usePerpsProOrderForm = ({
       : PerpsToastOptions.orderManagement.market;
   const chaseConfirmationPositionSizeRef = useRef(submissionPositionSize);
   const isChaseExecutionRef = useRef(false);
+  const scaleExecutionIsCurrentRef = useRef<(() => boolean) | undefined>(
+    undefined,
+  );
 
   const { placeOrder: executeOrder, isPlacing } = usePerpsOrderExecution({
     onSuccess: (_position, result) => {
+      // A resting order or TWAP now binds the market's margin mode.
+      refreshMarginModeLock();
       if (isScaleOrder) {
         return;
       }
@@ -1927,11 +2686,19 @@ export const usePerpsProOrderForm = ({
               orderForm.asset,
             );
       showToast(toast);
+      // Lighter copy trade has no sheet. The balance-order screen was opened
+      // over the feed; after the order is in, return there instead of leaving
+      // the trader on the order form.
+      if (stayOnCurrentScreen) {
+        navigation.goBack();
+      }
     },
     onError: (error) => {
+      if (isScaleOrder && scaleExecutionIsCurrentRef.current?.() === false)
+        return;
       if (
         isChaseExecutionRef.current &&
-        error === PERPS_ERROR_CODES.ORDER_CHASE_LIMIT_REACHED
+        isPerpsErrorCode(error, PERPS_ERROR_CODES.ORDER_CHASE_LIMIT_REACHED)
       ) {
         trackChaseConcurrencyLimitHit();
       }
@@ -1956,7 +2723,10 @@ export const usePerpsProOrderForm = ({
       : PERPS_EVENT_VALUE.DIRECTION.SHORT;
   const rejectCrossMarginPosition = useCallback(
     (position?: Position | null) => {
-      if (position?.leverage?.type !== 'cross') {
+      if (
+        isCrossMarginAvailableForMarket ||
+        position?.leverage?.type !== 'cross'
+      ) {
         return false;
       }
 
@@ -1974,7 +2744,7 @@ export const usePerpsProOrderForm = ({
       });
       return true;
     },
-    [navigation, track],
+    [isCrossMarginAvailableForMarket, navigation, track],
   );
 
   const handlePlaceOrder = async (
@@ -1986,7 +2756,7 @@ export const usePerpsProOrderForm = ({
     expectedLifecycleGeneration: number,
     expectedComplianceState: string,
   ) => {
-    if (isSubmittingRef.current) {
+    if (isSubmittingRef.current || isMarginModeLockPendingRef.current) {
       return;
     }
 
@@ -2028,7 +2798,10 @@ export const usePerpsProOrderForm = ({
     const isCurrentLifecycle = () =>
       lifecycleGenerationRef.current === expectedLifecycleGeneration;
     const isCurrentSubmission = () =>
-      isCurrentLifecycle() && submissionStateRef.current === expectedState;
+      isCurrentLifecycle() &&
+      !isMarginModeLockPendingRef.current &&
+      submissionStateRef.current === expectedState &&
+      (!isVenueSizedScale || scalePreview.isCurrent());
     if (!isCurrentSubmission()) {
       if (isCurrentLifecycle() && isChaseSubmission) {
         reportChaseSubmissionChanged();
@@ -2043,6 +2816,9 @@ export const usePerpsProOrderForm = ({
         PERPS_EVENT_VALUE.BUTTON_CLICKED.PLACE_ORDER,
       [PERPS_EVENT_PROPERTY.ASSET]: orderForm.asset,
       [PERPS_EVENT_PROPERTY.DIRECTION]: directionTrackingValue,
+      [PERPS_ANALYTICS_SIZE_UNIT]: toPerpsSizeUnitAnalyticsValue(
+        sizeInput.denomination.unit,
+      ),
       ...(isChaseSubmission
         ? {
             [PERPS_EVENT_PROPERTY.ORDER_TYPE]:
@@ -2052,7 +2828,16 @@ export const usePerpsProOrderForm = ({
         : {}),
     });
 
-    if (!isTriggeredOrdersEnabled && isTriggerOrderType(orderForm.type)) {
+    if (isTriggerOrderType(orderForm.type) && isTriggerAvailabilityPending) {
+      return;
+    }
+
+    if (
+      isTriggerOrderType(orderForm.type) &&
+      (!isTriggeredOrdersEnabled ||
+        !supportedTriggerOrderTypes.includes(orderForm.type) ||
+        !resolvedTriggerProviderId)
+    ) {
       showToast(
         PerpsToastOptions.formValidation.orderForm.validationError(
           strings('perps.order.validation.trigger_orders_unavailable'),
@@ -2120,6 +2905,15 @@ export const usePerpsProOrderForm = ({
     if (currentBlockingIssue) {
       reportValidationFailure(
         getOrderFormFieldIssueMessage(currentBlockingIssue),
+      );
+      return;
+    }
+
+    if (liquidityError) {
+      showToast(
+        PerpsToastOptions.formValidation.orderForm.validationError(
+          liquidityError,
+        ),
       );
       return;
     }
@@ -2242,9 +3036,9 @@ export const usePerpsProOrderForm = ({
       }
 
       const initialScaleValidation = isScaleOrder
-        ? await validateLatestScalePlacement()
+        ? await validateLatestScalePlacement(isCurrentSubmission)
         : undefined;
-      if (!isCurrentLifecycle()) return;
+      if (isScaleOrder ? !isCurrentSubmission() : !isCurrentLifecycle()) return;
       if (isScaleOrder && !initialScaleValidation) {
         reportValidationFailure(strings('perps.order.validation.error'));
         return;
@@ -2297,9 +3091,13 @@ export const usePerpsProOrderForm = ({
       if (isTwapOrder) {
         const expectedProviderId = orderProviderId;
         const checkCurrentTwapSupport = checkTwapOrderSupportRef.current;
+        const currentTwapSupport = expectedProviderId
+          ? await checkCurrentTwapSupport()
+          : false;
+        if (!isCurrentSubmission()) return;
         if (
           !expectedProviderId ||
-          !(await checkCurrentTwapSupport()) ||
+          !currentTwapSupport ||
           !isTwapEnabledRef.current ||
           resolvedTwapProviderIdRef.current !== expectedProviderId ||
           checkTwapOrderSupportRef.current !== checkCurrentTwapSupport
@@ -2355,14 +3153,20 @@ export const usePerpsProOrderForm = ({
       }
 
       if (isScaleOrder) {
+        let expectedScaleLadder: ExpectedScaleLadder | undefined;
         const expectedProviderId = scalePlacementProviderIdRef.current;
         const checkCurrentScaleSupport = checkScaleOrderSupportRef.current;
+        const currentScaleSupport =
+          expectedProviderId &&
+          isScaleOrdersEnabledRef.current &&
+          !isScaleOrderSupportPendingRef.current &&
+          scaleProviderIdRef.current === expectedProviderId
+            ? await checkCurrentScaleSupport()
+            : false;
+        if (!isCurrentSubmission()) return;
         if (
           !expectedProviderId ||
-          !isScaleOrdersEnabledRef.current ||
-          isScaleOrderSupportPendingRef.current ||
-          scaleProviderIdRef.current !== expectedProviderId ||
-          !(await checkCurrentScaleSupport()) ||
+          !currentScaleSupport ||
           // Capability checks are async. Re-read every route guard before
           // accepting the result so a changed flag or provider fails closed.
           !isScaleOrdersEnabledRef.current ||
@@ -2378,7 +3182,29 @@ export const usePerpsProOrderForm = ({
           return;
         }
 
-        const latestScaleValidation = await validateLatestScalePlacement();
+        if (isVenueSizedScale) {
+          const previewRequest = scalePreviewParams;
+          const displayedLadder =
+            scalePlacementSnapshotRef.current.scaleLadderResult;
+          const previewResult = await scalePreview.refresh();
+          if (!isCurrentSubmission()) return;
+          const freshLadder =
+            previewRequest &&
+            getVenueScalePreview(previewRequest, previewResult);
+          if (
+            !freshLadder ||
+            !displayedLadder.success ||
+            JSON.stringify(freshLadder.rungs) !==
+              JSON.stringify(displayedLadder.rungs)
+          ) {
+            reportValidationFailure(strings('perps.order.validation.error'));
+            return;
+          }
+          expectedScaleLadder = freshLadder.expectedScaleLadder;
+        }
+        const latestScaleValidation =
+          await validateLatestScalePlacement(isCurrentSubmission);
+        if (!isCurrentSubmission()) return;
         if (!latestScaleValidation) {
           reportValidationFailure(strings('perps.order.validation.error'));
           return;
@@ -2410,6 +3236,7 @@ export const usePerpsProOrderForm = ({
 
         const latestScale = latestScaleValidation.snapshot;
         if (
+          isMarginModeLockPendingRef.current ||
           latestScale.isReduceOnlyPositionLoading ||
           (latestScale.reduceOnly && !latestScale.reduceOnlyValidation.isValid)
         ) {
@@ -2419,6 +3246,7 @@ export const usePerpsProOrderForm = ({
           return;
         }
         if (!latestScale.scaleLadderResult.success) {
+          if ('pending' in latestScale.scaleLadderResult) return;
           showToast(
             PerpsToastOptions.formValidation.orderForm.validationError(
               getScaleValidationMessage(
@@ -2435,6 +3263,7 @@ export const usePerpsProOrderForm = ({
           feeResults: latestScale.feeResults,
           marketPrice: latestScale.assetPrice,
           inputMethod: 'default',
+          orderType: 'scale',
           source,
           sourceSection,
           currentMarketPosition: latestScale.currentMarketPosition,
@@ -2442,28 +3271,28 @@ export const usePerpsProOrderForm = ({
           chartLibrary,
           vipTier,
         });
-        const scaleOrderParams = {
-          ...buildPerpsOrderParams({
-            asset: latestScale.orderForm.asset,
-            isBuy: latestScale.orderForm.direction === 'long',
-            size: latestScale.submissionPositionSize,
-            orderType: 'scale',
-            effectivePrice: latestScale.effectivePrice,
-            leverage: latestScale.orderForm.leverage,
-            maxSlippageBps: resolvedMaxSlippageBps,
-            reduceOnly: latestScale.reduceOnly,
-            providerId: expectedProviderId,
-            isFullClose: latestScale.reduceOnly
-              ? latestScale.reduceOnlyValidation.isFullClose ||
-                latestScale.isExactFullClose
-              : undefined,
-            trackingData,
-          }),
+        const scaleOrderParams = buildPerpsScaleOrderParams({
+          asset: latestScale.orderForm.asset,
+          isBuy: latestScale.orderForm.direction === 'long',
+          size: latestScale.submissionPositionSize,
+          usdAmount: latestScale.scaleLadderResult.sizingIntent?.usdAmount,
+          effectivePrice: latestScale.effectivePrice,
+          leverage: latestScale.orderForm.leverage,
+          maxSlippageBps: resolvedMaxSlippageBps,
+          reduceOnly: latestScale.reduceOnly,
+          providerId: expectedProviderId,
+          marginMode: resolveOrderMarginMode(latestScale.currentMarketPosition),
+          isFullClose: latestScale.reduceOnly
+            ? latestScale.reduceOnlyValidation.isFullClose ||
+              latestScale.isExactFullClose
+            : undefined,
+          trackingData,
           scaleMinPrice: latestScale.scaleLadderResult.minPrice,
           scaleMaxPrice: latestScale.scaleLadderResult.maxPrice,
           scaleNumOrders: latestScale.scaleLadderResult.orderCount,
           scaleSkew: latestScale.scaleLadderResult.skew,
-        };
+          expectedScaleLadder,
+        });
 
         // Haptics are non-critical feedback; a device haptics failure must not
         // prevent the already-validated controller request from being placed.
@@ -2489,36 +3318,75 @@ export const usePerpsProOrderForm = ({
         });
 
         isChaseExecutionRef.current = false;
+        // After dispatch, receipts belong to the issuing route and lifetime,
+        // independently of later preview refreshes or form display projections.
+        const isCurrentScaleExecution = () =>
+          isCurrentLifecycle() &&
+          scaleExecutionContextRef.current === scaleExecutionContext;
+        scaleExecutionIsCurrentRef.current = isCurrentScaleExecution;
+        if (scalePreflightRef.current)
+          scalePreflightRef.current.dispatched = true;
         const orderResult = await executeOrder(scaleOrderParams);
-        if (!orderResult?.success) {
+        if (!isCurrentScaleExecution()) return;
+        if (isVenueSizedScale) PerpsCacheInvalidator.invalidate('accountState');
+        if (!orderResult || (!orderResult.success && !isVenueSizedScale))
+          return;
+
+        if (
+          isVenueSizedScale &&
+          !orderResult.success &&
+          !orderResult.orderId &&
+          orderResult.acceptedChildren === undefined
+        ) {
+          showToast(
+            PerpsToastOptions.orderManagement.limit.creationFailed(
+              orderResult.error,
+              orderResult.error ? translatePerpsError(orderResult) : undefined,
+            ),
+          );
           return;
         }
 
-        // Empty child arrays on a successful legacy result do not prove that
-        // zero rungs were accepted. Use non-empty explicit counts, otherwise
-        // fall back to the requested ladder rather than rendering "0 of N".
-        const acceptedOrderCount =
-          orderResult.acceptedChildren?.length ||
-          orderResult.childOrderIds?.length ||
-          latestScale.scaleLadderResult.orderCount;
-        // Before `acceptedSize` existed, patched v13 providers returned the
-        // accepted rung total in `submittedSize`. Keep that fallback until all
-        // providers expose the new field, then fall back to the requested size.
-        const acceptedSize =
-          orderResult.acceptedSize ??
-          orderResult.submittedSize ??
-          latestScale.submissionPositionSize;
-        const isPartialPlacement =
-          acceptedOrderCount < latestScale.scaleLadderResult.orderCount;
+        const lighterReceipt = isVenueSizedScale
+          ? getLighterScaleReceipt(
+              orderResult,
+              latestScale.scaleLadderResult.orderCount,
+            )
+          : undefined;
+        const acceptedOrderCount = lighterReceipt
+          ? (lighterReceipt.acceptedCount ??
+            PERPS_CONSTANTS.FallbackDataDisplay)
+          : orderResult.acceptedChildren?.length ||
+            orderResult.childOrderIds?.length ||
+            latestScale.scaleLadderResult.orderCount;
+        const acceptedSize = lighterReceipt
+          ? (lighterReceipt.acceptedSize ?? PERPS_CONSTANTS.FallbackDataDisplay)
+          : (orderResult.acceptedSize ??
+            orderResult.submittedSize ??
+            latestScale.submissionPositionSize);
+        const isUncertainPlacement = lighterReceipt?.isUncertain ?? false;
+        const isRejectedPlacement = lighterReceipt?.isRejected ?? false;
+        const isPartialPlacement = lighterReceipt
+          ? lighterReceipt.isPartial
+          : Number(acceptedOrderCount) <
+            latestScale.scaleLadderResult.orderCount;
         const scalePlacementTitle = strings(
-          isPartialPlacement
-            ? 'perps.pro_order_form.scale.orders_partially_placed'
-            : 'perps.pro_order_form.scale.orders_placed',
+          isUncertainPlacement
+            ? 'perps.pro_order_form.scale.orders_uncertain'
+            : isRejectedPlacement
+              ? 'perps.pro_order_form.scale.orders_rejected'
+              : isPartialPlacement
+                ? 'perps.pro_order_form.scale.orders_partially_placed'
+                : 'perps.pro_order_form.scale.orders_placed',
         );
         const scalePlacementSummary = strings(
-          isPartialPlacement
-            ? 'perps.pro_order_form.scale.partial_placement_summary'
-            : 'perps.pro_order_form.scale.placement_summary',
+          isUncertainPlacement
+            ? 'perps.pro_order_form.scale.uncertain_placement_summary'
+            : isRejectedPlacement
+              ? 'perps.pro_order_form.scale.rejected_placement_summary'
+              : isPartialPlacement
+                ? 'perps.pro_order_form.scale.partial_placement_summary'
+                : 'perps.pro_order_form.scale.placement_summary',
           {
             submittedCount: acceptedOrderCount,
             totalCount: latestScale.scaleLadderResult.orderCount,
@@ -2527,16 +3395,21 @@ export const usePerpsProOrderForm = ({
           },
         );
         showToast({
-          ...PerpsToastOptions.orderManagement.limit.confirmed(
-            latestScale.orderForm.direction,
-            acceptedSize,
-            latestScale.orderForm.asset,
-          ),
+          ...(lighterReceipt && !lighterReceipt.isComplete
+            ? PerpsToastOptions.orderManagement.limit.creationFailed(
+                orderResult.error,
+              )
+            : PerpsToastOptions.orderManagement.limit.confirmed(
+                latestScale.orderForm.direction,
+                acceptedSize,
+                latestScale.orderForm.asset,
+              )),
           labelOptions: getPerpsToastLabels(
             scalePlacementTitle,
             scalePlacementSummary,
           ),
         });
+        if (lighterReceipt && !lighterReceipt.isComplete) return;
         Engine.context.PerpsController?.clearPendingTradeConfiguration(
           latestScale.orderForm.asset,
         );
@@ -2642,7 +3515,10 @@ export const usePerpsProOrderForm = ({
         orderType: placementOrderForm.type,
         effectivePrice: placementEffectivePrice,
         leverage: placementOrderForm.leverage,
-        usdAmount: placementIsExactFullClose ? undefined : placementUsdAmount,
+        usdAmount:
+          placementIsExactFullClose || exactOrderBookFillSize !== undefined
+            ? undefined
+            : placementUsdAmount,
         maxSlippageBps: resolvedMaxSlippageBps,
         limitPrice: finalizedLimitPrice,
         chaseMaxDistanceBps: latestChaseMaxDistanceBps,
@@ -2664,6 +3540,7 @@ export const usePerpsProOrderForm = ({
             ? undefined
             : placementOrderForm.stopLossPrice,
         reduceOnly: placementReduceOnly,
+        marginMode: resolveOrderMarginMode(placementCurrentMarketPosition),
         twapDuration: isTwapOrder ? twapDuration : undefined,
         twapRandomize: isTwapOrder ? twapRandomize : undefined,
         isFullClose: placementReduceOnly
@@ -2677,14 +3554,47 @@ export const usePerpsProOrderForm = ({
           feeResults: submissionChaseSnapshot?.feeResults ?? feeResults,
           marketPrice: submissionChaseSnapshot?.assetPrice ?? assetData.price,
           inputMethod: 'default',
+          orderType: placementOrderForm.type,
           source,
           sourceSection,
           currentMarketPosition: placementCurrentMarketPosition,
           direction: placementOrderForm.direction,
           chartLibrary,
           vipTier,
+          maxSlippageBps: resolvedMaxSlippageBps,
+          maxSlippageSource,
+          estimatedSlippageBps:
+            typeof estimatedSlippageBps === 'number'
+              ? estimatedSlippageBps
+              : undefined,
         }),
       });
+
+      if (isTriggerOrderType(placementOrderForm.type)) {
+        const triggerGate = triggerGateRef.current;
+        const isSupported =
+          triggerGate.enabled &&
+          !triggerGate.pending &&
+          triggerGate.providerId !== undefined &&
+          triggerGate.types.includes(placementOrderForm.type) &&
+          (await triggerGate.checkSupport(placementOrderForm.type));
+        if (
+          !isSupported ||
+          triggerGateRef.current !== triggerGate ||
+          !isCurrentSubmission() ||
+          selectedAddressRef.current !== expectedSelectedAddress ||
+          networkRef.current !== expectedNetwork
+        ) {
+          if (isCurrentLifecycle()) {
+            showToast(
+              PerpsToastOptions.formValidation.orderForm.validationError(
+                strings('perps.order.validation.trigger_orders_unavailable'),
+              ),
+            );
+          }
+          return;
+        }
+      }
 
       playImpact(ImpactMoment.PrimaryCTA).catch(() => undefined);
       isChaseExecutionRef.current = isChaseSubmission;
@@ -2735,8 +3645,7 @@ export const usePerpsProOrderForm = ({
         });
 
         if (!tpslResult.success) {
-          const errorMessage =
-            tpslResult.error || strings('perps.errors.unknown');
+          const errorMessage = translatePerpsError(tpslResult);
           showToast(
             PerpsToastOptions.positionManagement.tpsl.updateTPSLError(
               errorMessage,
@@ -2816,11 +3725,13 @@ export const usePerpsProOrderForm = ({
       leverage: orderForm.leverage,
       orderType: orderForm.type,
       limitPrice: normalizedLimitPrice,
+      marginMode,
       initialTakeProfitPrice: orderForm.takeProfitPrice,
       initialStopLossPrice: orderForm.stopLossPrice,
       amount: effectiveUsdAmount,
       szDecimals,
       enableHaptics: true,
+      ...(useBottomSheet ? { useBottomSheet: true } : {}),
       onConfirm: async (
         _position?: Position,
         takeProfitPrice?: string,
@@ -2833,6 +3744,7 @@ export const usePerpsProOrderForm = ({
   }, [
     PerpsToastOptions.formValidation.orderForm.limitPriceRequired,
     normalizedLimitPrice,
+    marginMode,
     orderForm.limitPrice,
     orderForm.type,
     orderForm.asset,
@@ -2848,6 +3760,7 @@ export const usePerpsProOrderForm = ({
     setTakeProfitPrice,
     setStopLossPrice,
     szDecimals,
+    useBottomSheet,
   ]);
 
   const onLeverageConfirm = useCallback(
@@ -2857,7 +3770,11 @@ export const usePerpsProOrderForm = ({
 
         const currentAmount = Number.parseFloat(effectiveUsdAmount || '0');
         const newMaxAmount = spendableBalance * leverage;
-        if (!reduceOnly && currentAmount > newMaxAmount) {
+        if (
+          !reduceOnly &&
+          !isAvailableToTradeLoading &&
+          currentAmount > newMaxAmount
+        ) {
           setAmount(Math.floor(newMaxAmount).toString());
         }
 
@@ -2895,6 +3812,7 @@ export const usePerpsProOrderForm = ({
       orderForm.direction,
       orderForm.leverage,
       reduceOnly,
+      isAvailableToTradeLoading,
       spendableBalance,
       track,
       guardScaleMutation,
@@ -2933,7 +3851,13 @@ export const usePerpsProOrderForm = ({
   const onOrderTypeSelect = useCallback(
     (type: OrderType) => {
       guardScaleMutation(() => {
-        if (!isTriggeredOrdersEnabled && isTriggerOrderType(type)) {
+        if (
+          isTriggerOrderType(type) &&
+          (isTriggerAvailabilityPending ||
+            !isTriggeredOrdersEnabled ||
+            !supportedTriggerOrderTypes.includes(type) ||
+            !resolvedTriggerProviderId)
+        ) {
           setIsOrderTypeVisible(false);
           return;
         }
@@ -2969,7 +3893,10 @@ export const usePerpsProOrderForm = ({
       });
     },
     [
+      isTriggerAvailabilityPending,
       isTriggeredOrdersEnabled,
+      supportedTriggerOrderTypes,
+      resolvedTriggerProviderId,
       isScaleOrdersEnabled,
       isTwapEnabled,
       isChaseEnabled,
@@ -2999,7 +3926,7 @@ export const usePerpsProOrderForm = ({
   }, [assetData.price, commitLimitPrice, szDecimals]);
 
   const availableBalance = useMemo(() => {
-    if (!isInitialized) {
+    if (!isInitialized || isAvailableToTradeLoading) {
       return strings('perps.pro_order_form.available_balance_unavailable');
     }
 
@@ -3008,10 +3935,14 @@ export const usePerpsProOrderForm = ({
         ranges: PRICE_RANGES_MINIMAL_VIEW,
       }),
     });
-  }, [isInitialized, spendableBalance]);
+  }, [isAvailableToTradeLoading, isInitialized, spendableBalance]);
 
   const isTriggerOrderUnavailable =
-    !isTriggeredOrdersEnabled && isTriggerOrderType(orderForm.type);
+    isTriggerOrderType(orderForm.type) &&
+    !isTriggerAvailabilityPending &&
+    (!isTriggeredOrdersEnabled ||
+      !supportedTriggerOrderTypes.includes(orderForm.type) ||
+      !resolvedTriggerProviderId);
 
   const farFromMarketWarning = useMemo(() => {
     // Wait for start/end blur. Change-time interaction is too early:
@@ -3090,6 +4021,15 @@ export const usePerpsProOrderForm = ({
 
   const notices = useMemo<PerpsProOrderNotice[]>(() => {
     const list = [
+      ...(liquidityError
+        ? [
+            {
+              id: 'liquidity',
+              variant: 'banner' as const,
+              message: liquidityError,
+            },
+          ]
+        : []),
       ...(scaleValidationNotice ? [scaleValidationNotice] : []),
       ...getBlockingNotices({
         reduceOnlyErrorCode: reduceOnly
@@ -3175,6 +4115,7 @@ export const usePerpsProOrderForm = ({
   }, [
     reduceOnly,
     scaleValidationNotice,
+    liquidityError,
     farFromMarketWarning,
     isScaleOrder,
     isReduceOnlyPositionLoading,
@@ -3258,8 +4199,6 @@ export const usePerpsProOrderForm = ({
     }
     const formatMargin = (value: number | string) =>
       formatPerpsFiat(value, { ranges: PRICE_RANGES_MINIMAL_VIEW });
-    const formatLiquidation = (value: number | string) =>
-      formatPerpsFiat(value, { ranges: PRICE_RANGES_UNIVERSAL });
     const formatBeforeAfter = (before: string, after: string) =>
       strings('perps.pro_order_form.before_after', { before, after });
 
@@ -3267,9 +4206,14 @@ export const usePerpsProOrderForm = ({
       effectiveMarginRequired !== undefined && effectiveMarginRequired !== null
         ? formatMargin(effectiveMarginRequired)
         : PERPS_CONSTANTS.FallbackDataDisplay;
-    const orderLiquidationDisplay = hasValidAmount
-      ? formatLiquidation(liquidationPrice)
-      : PERPS_CONSTANTS.FallbackDataDisplay;
+    let orderLiquidationDisplay: string = PERPS_CONSTANTS.FallbackDataDisplay;
+    if (marginMode === 'cross') {
+      orderLiquidationDisplay = crossLiquidationDisplay;
+    } else if (hasValidAmount && liquidationPrice) {
+      orderLiquidationDisplay = formatPerpsFiat(liquidationPrice, {
+        ranges: PRICE_RANGES_UNIVERSAL,
+      });
+    }
 
     let margin = orderMarginDisplay;
     let liquidationPriceDisplay = orderLiquidationDisplay;
@@ -3281,10 +4225,12 @@ export const usePerpsProOrderForm = ({
         positionModifySummaryDisplay.currentMarginDisplay,
         positionModifySummaryDisplay.resultingMarginDisplay,
       );
-      liquidationPriceDisplay = formatBeforeAfter(
-        positionModifySummaryDisplay.currentLiquidationDisplay,
-        positionModifySummaryDisplay.resultingLiquidationDisplay,
-      );
+      if (marginMode !== 'cross') {
+        liquidationPriceDisplay = formatBeforeAfter(
+          positionModifySummaryDisplay.currentLiquidationDisplay,
+          positionModifySummaryDisplay.resultingLiquidationDisplay,
+        );
+      }
     }
 
     return {
@@ -3297,6 +4243,10 @@ export const usePerpsProOrderForm = ({
       originalFee: hasValidAmount ? undiscountedEstimatedFees : undefined,
       feeDiscountPercentage: feeResults.feeDiscountPercentage,
       onFeesInfoPress: () => setSelectedTooltip('fees'),
+      feeDiscountKind: feeResults.feeDiscountKind,
+      feeDisplayMode: effectiveFeeDisplayMode,
+      takerFeeRate: hasValidAmount ? feeResults.takerFeeRate : undefined,
+      makerFeeRate: hasValidAmount ? feeResults.makerFeeRate : undefined,
       twapSummary: isTwapOrder
         ? {
             runtime: twapRuntimeSummary,
@@ -3314,12 +4264,18 @@ export const usePerpsProOrderForm = ({
     effectiveMarginRequired,
     hasValidAmount,
     liquidationPrice,
+    crossLiquidationDisplay,
+    marginMode,
     estimatedSlippagePctDisplay,
     maxSlippageBps,
     resolvedMaxSlippageBps,
     estimatedFees,
     undiscountedEstimatedFees,
     feeResults.feeDiscountPercentage,
+    feeResults.feeDiscountKind,
+    feeResults.takerFeeRate,
+    feeResults.makerFeeRate,
+    effectiveFeeDisplayMode,
     onSlippagePress,
     isPositionModifyPreviewEnabled,
     positionModifySummaryDisplay,
@@ -3340,6 +4296,73 @@ export const usePerpsProOrderForm = ({
     },
     [scaleAnalyticsProperties, track],
   );
+
+  // Lets an order-book tap fill the last focused Scale or Chase field.
+  // Chase max distance is an unsigned offset from the live reference, in the
+  // field's current unit. Core applies that offset on the adverse side.
+  useEffect(() => {
+    registerPriceFieldHandlers({
+      scaleStart: (price) =>
+        guardScaleMutation(() => {
+          if (price === undefined) {
+            return;
+          }
+          setHasScaleValidationInteraction(true);
+          setHasBlurredScalePrice(true);
+          setScaleStartPrice(price);
+          trackScaleConfiguration(
+            PERPS_EVENT_VALUE.SETTING_TYPE.SCALE_START_PRICE,
+          );
+        }),
+      scaleEnd: (price) =>
+        guardScaleMutation(() => {
+          if (price === undefined) {
+            return;
+          }
+          setHasScaleValidationInteraction(true);
+          setHasBlurredScalePrice(true);
+          setScaleEndPrice(price);
+          trackScaleConfiguration(
+            PERPS_EVENT_VALUE.SETTING_TYPE.SCALE_END_PRICE,
+          );
+        }),
+      chaseMaxDistance: (price) =>
+        guardScaleMutation(() => {
+          const tappedPrice = new BigNumber(price ?? '');
+          const referencePrice = new BigNumber(assetData.price);
+          if (
+            !tappedPrice.isFinite() ||
+            !referencePrice.isFinite() ||
+            referencePrice.lte(0)
+          ) {
+            return;
+          }
+          const distance = tappedPrice.minus(referencePrice).abs();
+          if (distance.lte(0)) {
+            return;
+          }
+          const nextValue =
+            chaseMaxDistanceUnit === 'percent'
+              ? formatChaseDistanceValue(
+                  distance.multipliedBy(100).dividedBy(referencePrice),
+                )
+              : formatChaseDistanceValue(distance);
+          setChaseMaxDistance(nextValue);
+          setOrderBookChaseEntry({
+            price: tappedPrice.toFixed(),
+            distance: nextValue,
+          });
+        }),
+    });
+
+    return () => registerPriceFieldHandlers({});
+  }, [
+    assetData.price,
+    chaseMaxDistanceUnit,
+    guardScaleMutation,
+    registerPriceFieldHandlers,
+    trackScaleConfiguration,
+  ]);
 
   // Margin reports the whole ladder requirement. With no open position, the
   // liquidation row reports the new position at the ladder's average entry.
@@ -3362,7 +4385,11 @@ export const usePerpsProOrderForm = ({
   }, [effectiveMarginRequired, isScaleOrder, scaleLadderResult.success]);
 
   const scaleLiquidationPrice = useMemo(() => {
-    if (!canCalculateScaleLiquidation || isLiquidationCalculating) {
+    if (
+      !canCalculateScaleLiquidation ||
+      isLiquidationCalculating ||
+      liquidationPrice === undefined
+    ) {
       return PERPS_CONSTANTS.FallbackPriceDisplay;
     }
 
@@ -3477,6 +4504,7 @@ export const usePerpsProOrderForm = ({
   );
 
   const isPlaceOrderDisabled =
+    Boolean(liquidityError) ||
     !hasValidAmount ||
     !orderValidation.isValid ||
     isAtCap ||
@@ -3494,15 +4522,17 @@ export const usePerpsProOrderForm = ({
     isMarketDataBlocking ||
     isReduceOnlyPositionLoading ||
     (reduceOnly && !reduceOnlyValidation.isValid) ||
-    (isScaleOrder && !scaleLadderResult.success) ||
+    (isScaleOrder && (!scaleLadderResult.success || scalePreview.isLoading)) ||
     (isScaleOrder && !isScaleOrdersEnabled) ||
     (isScaleOrder && isScaleOrderSupportPending) ||
     (!isTwapEnabled && isTwapOrder) ||
     hasTpslBlocker ||
+    (isTriggerOrderType(orderForm.type) && isTriggerAvailabilityPending) ||
     isTriggerOrderUnavailable ||
     twapDurationMissing ||
     twapDurationError ||
-    twapMinimumSizeError;
+    twapMinimumSizeError ||
+    isMarginModeLockPending;
 
   const onDirectionChange = useCallback(
     (direction: PerpsProOrderDirection) =>
@@ -3609,13 +4639,20 @@ export const usePerpsProOrderForm = ({
         : undefined;
     }
 
-    // Only a field the user has finished editing may speak, so a half-typed
-    // price is not judged mid-keystroke.
-    const visibleIssues = orderValidation.fieldIssues.filter((fieldIssue) =>
-      fieldIssue.field === 'triggerPrice'
+    // A 95% band miss already disables Place. Show it without waiting for
+    // blur so the CTA is not dead with no copy. Other issues still wait so
+    // a half-typed or empty price is not judged mid-keystroke.
+    const visibleIssues = orderValidation.fieldIssues.filter((fieldIssue) => {
+      if (
+        fieldIssue.field === 'limitPrice' &&
+        fieldIssue.issue.code === 'too_far'
+      ) {
+        return true;
+      }
+      return fieldIssue.field === 'triggerPrice'
         ? hasBlurredTriggerPrice
-        : hasBlurredLimitPrice,
-    );
+        : hasBlurredLimitPrice;
+    });
     // A blocking issue explains why the order cannot be placed, so it outranks
     // advice about a price that would place fine. Ordering by field instead
     // would let a trigger warning hide the empty limit price holding the CTA
@@ -3693,7 +4730,7 @@ export const usePerpsProOrderForm = ({
   ]);
 
   const onPlaceOrderPress = useCallback(async () => {
-    if (isScalePlacementLockedRef.current) {
+    if (isScalePlacementLockedRef.current || isMarginModeLockPending) {
       return;
     }
 
@@ -3724,6 +4761,14 @@ export const usePerpsProOrderForm = ({
       return;
     }
     if (locksScalePlacement) {
+      scalePreflightRef.current = {
+        account: expectedSelectedAddress,
+        network: expectedNetwork,
+        providerId: scaleProviderIdRef.current,
+        lifecycle: expectedLifecycleGeneration,
+        dispatched: false,
+        notified: false,
+      };
       isScalePlacementLockedRef.current = true;
       scalePlacementProviderIdRef.current = scaleProviderIdRef.current;
       setIsScalePlacementPending(true);
@@ -3775,7 +4820,9 @@ export const usePerpsProOrderForm = ({
       if (locksScalePlacement) {
         isScalePlacementLockedRef.current = false;
         scalePlacementProviderIdRef.current = undefined;
-        setIsScalePlacementPending(false);
+        scalePreflightRef.current = undefined;
+        if (lifecycleGenerationRef.current === expectedLifecycleGeneration)
+          setIsScalePlacementPending(false);
       }
       if (locksChasePreflight) {
         isChasePreflightPendingRef.current = false;
@@ -3787,6 +4834,7 @@ export const usePerpsProOrderForm = ({
     gate,
     isChaseLimitBannerVisible,
     isEligible,
+    isMarginModeLockPending,
     orderForm.type,
     PerpsToastOptions.formValidation.orderForm,
     isScaleOrder,
@@ -3967,11 +5015,24 @@ export const usePerpsProOrderForm = ({
     onTPSLPress,
     notices,
     summary,
+    rebateQuote: {
+      coin: orderForm.asset,
+      direction: orderForm.direction,
+      notionalUsd: calculationUsdAmount,
+    },
     scaleOrder,
     isPlaceOrderDisabled,
     isPlaceOrderLoading:
       isScalePlacementPending || isChasePreflightPending || isPlacing,
     onPlaceOrderPress,
+    // Margin mode sheet
+    marginMode,
+    isCrossMarginAvailableForMarket,
+    isMarginModeLocked,
+    marginModeLockReason,
+    refreshMarginModeLock,
+    onMarginModeSelect,
+    onLockedMarginModePress,
     // Leverage sheet
     isLeverageVisible,
     minLeverage: 1,
@@ -3998,6 +5059,7 @@ export const usePerpsProOrderForm = ({
     feeProtocolFeeRate: feeResults.protocolFeeRate,
     feeOriginalMetamaskFeeRate: feeResults.originalMetamaskFeeRate,
     feeDiscountPercentage: feeResults.feeDiscountPercentage,
+    feeDiscountKind: feeResults.feeDiscountKind,
   };
 };
 

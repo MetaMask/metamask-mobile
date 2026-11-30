@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useRef } from 'react';
 import {
+  type PerpsProviderType,
   DECIMAL_PRECISION_CONFIG,
   PERPS_EVENT_PROPERTY,
   PERPS_EVENT_VALUE,
@@ -22,6 +23,7 @@ import {
   isPriceOutsideDeviationBand,
   resolveOracleReferencePrice,
 } from '../utils/orderUtils';
+import { getLimitPriceTooFarMessage } from '../utils/triggerOrderValidation';
 
 export interface PerpsLimitPricePreset {
   label: string;
@@ -42,6 +44,7 @@ export interface PerpsLimitPricePresetTestIDs {
 
 export interface UsePerpsLimitPriceInputParams {
   asset: string;
+  providerId?: PerpsProviderType;
   currentPrice: number;
   /** Direction of the order being placed, i.e. the opposite of a closing position. */
   direction: 'long' | 'short';
@@ -49,8 +52,8 @@ export interface UsePerpsLimitPriceInputParams {
   setLimitPrice: (price: string) => void;
   testIDs: PerpsLimitPricePresetTestIDs;
   /**
-   * Applies HyperLiquid's max-deviation gate. Opening a limit order is left to
-   * the order form's own validation.
+   * Used for direction-warning copy. The 95% venue band applies to every limit
+   * price, opening or closing.
    */
   isClosingPosition?: boolean;
   /** Unsubscribes from live price and book data while a modal is hidden. */
@@ -82,6 +85,7 @@ export interface UsePerpsLimitPriceInputResult {
  */
 export function usePerpsLimitPriceInput({
   asset,
+  providerId,
   currentPrice: passedCurrentPrice,
   direction,
   limitPrice,
@@ -94,6 +98,7 @@ export function usePerpsLimitPriceInput({
   const inputMethodRef = useRef<string | null>(null);
 
   const priceData = usePerpsLivePrices({
+    providerId,
     symbols: enabled ? [asset] : [],
     throttleMs: 1000,
   });
@@ -103,11 +108,14 @@ export function usePerpsLimitPriceInput({
     : passedCurrentPrice;
 
   const referencePrice = resolveOracleReferencePrice(
-    currentPriceData?.markPrice,
+    currentPriceData?.oraclePrice,
     currentPrice,
   );
 
-  const topOfBook = usePerpsTopOfBook({ symbol: enabled ? asset : '' });
+  const topOfBook = usePerpsTopOfBook({
+    symbol: enabled ? asset : '',
+    providerId,
+  });
   const isLong = direction === 'long';
 
   // Destructured so an inline `testIDs` literal from a caller cannot rebuild
@@ -219,16 +227,15 @@ export function usePerpsLimitPriceInput({
     [limitPrice],
   );
 
-  const exceedsMaxDeviation = useMemo(() => {
-    if (!isClosingPosition) {
-      return false;
-    }
-    return isPriceOutsideDeviationBand(
-      Number.parseFloat(limitPrice.replace(/[$,]/g, '')),
-      referencePrice,
-      LIMIT_PRICE_CONFIG.MaxDeviationFromMarket,
-    );
-  }, [isClosingPosition, limitPrice, referencePrice]);
+  const exceedsMaxDeviation = useMemo(
+    () =>
+      isPriceOutsideDeviationBand(
+        Number.parseFloat(limitPrice.replace(/[$,]/g, '')),
+        referencePrice,
+        LIMIT_PRICE_CONFIG.MaxDeviationFromMarket,
+      ),
+    [limitPrice, referencePrice],
+  );
 
   const directionWarning = useMemo(
     () =>
@@ -242,7 +249,7 @@ export function usePerpsLimitPriceInput({
   );
 
   const error = exceedsMaxDeviation
-    ? strings('perps.order.limit_price_modal.limit_price_too_far')
+    ? getLimitPriceTooFarMessage(referencePrice)
     : directionWarning;
 
   const trackInputMethod = useCallback(() => {

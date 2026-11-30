@@ -1,10 +1,16 @@
 import type { NavigatorScreenParams } from '@react-navigation/native';
+import type { CardRootParamList } from '../../../UI/Card/types/navigation';
 import type { NavigationAnalyticsRouteParams } from '../../../../util/analytics/navigationAnalyticsAttribution';
+import type { SocialShellTab } from '../../../Views/SocialLeaderboard/shell/types';
 import type {
   AssetLoaderParams,
   AssetViewParams,
 } from '../../../Views/Asset/Asset.types';
 import type { TokenDetailsRouteParams } from '../../../UI/TokenDetails/constants/constants';
+import type {
+  TdpVersion,
+  TdpTokenCategory,
+} from '../../../UI/TokenDetails/analytics/getTdpAnalyticsBase';
 import type {
   CreatePriceAlertRouteParams,
   PriceAlertRouteParams,
@@ -42,7 +48,11 @@ export type AssetStackParamList = {
   Asset: AssetViewParams | undefined;
   SecurityTrust: TokenDetailsRouteParams & {
     isPricePositive?: boolean;
-    useAmbientColor?: boolean;
+  };
+  ContractSecurity: {
+    token: TokenDetailsRouteParams;
+    tdpVersion?: TdpVersion;
+    tokenCategory?: TdpTokenCategory;
   };
   CreatePriceAlert: CreatePriceAlertRouteParams;
   ManagePriceAlerts: PriceAlertRouteParams;
@@ -51,10 +61,16 @@ export type AssetStackParamList = {
 /**
  * Param list for screens inside `WalletTabStackFlow`.
  */
+export interface WalletTabHomeParams {
+  openNetworkSelector?: boolean | null;
+  shouldSelectPerpsTab?: boolean | null;
+  initialTab?: string | null;
+}
+
 // ParamListBase requires `type`; `interface` cannot satisfy it.
 // eslint-disable-next-line @typescript-eslint/consistent-type-definitions
 export type WalletTabStackParamList = {
-  WalletView: undefined;
+  WalletView: WalletTabHomeParams | undefined;
   RevealPrivateCredential: RevealPrivateCredentialParams | undefined;
 };
 
@@ -70,6 +86,11 @@ export type WalletTabHomeParamList = WalletTabStackParamList & {
     | NavigatorScreenParams<WalletTabStackParamList>
     | undefined;
 };
+
+export type WalletTabHomeRouteParams =
+  | WalletTabHomeParams
+  | NavigatorScreenParams<WalletTabHomeParamList>
+  | undefined;
 
 /**
  * Param list for screens inside `SettingsFlow` (`SettingsView`).
@@ -87,6 +108,7 @@ export type SettingsStackParamList = {
   NetworkDetails: NetworkDetailsViewParams | undefined;
   SDKSessionsManager: undefined;
   SecuritySettings: undefined;
+  MfaSettings: undefined;
   RampSettings: undefined;
   RampActivationKeyForm: undefined;
   RampHeadlessPlayground: undefined;
@@ -122,6 +144,11 @@ export type BrowserTabHomeParamList = {
   AssetLoader: AssetLoaderParams | undefined;
   AssetView: AssetViewParams | undefined;
 };
+
+export type BrowserTabHomeRouteParams =
+  | BrowserParams
+  | NavigatorScreenParams<BrowserTabHomeParamList>
+  | undefined;
 
 /**
  * Param list for screens inside the `Webview` stack.
@@ -190,8 +217,8 @@ export type TransactionsHomeParamList = {
 // ParamListBase requires `type`; `interface` cannot satisfy it.
 // eslint-disable-next-line @typescript-eslint/consistent-type-definitions
 export type RewardsHomeParamList = {
-  RewardsOnboardingFlow: undefined;
   RewardsDashboard: undefined;
+  RewardsMoneyDashboard: undefined;
 };
 
 /**
@@ -203,9 +230,10 @@ export type RewardsHomeParamList = {
 // ParamListBase requires `type`; `interface` cannot satisfy it.
 // eslint-disable-next-line @typescript-eslint/consistent-type-definitions
 export type HomeTabsParamList = {
-  WalletTabHome: NavigatorScreenParams<WalletTabHomeParamList> | undefined;
+  WalletTabHome: WalletTabHomeRouteParams;
   TrendingView: ExploreFeedRouteParams | undefined;
-  BrowserTabHome: NavigatorScreenParams<BrowserTabHomeParamList> | undefined;
+  BrowserTabHome: BrowserTabHomeRouteParams;
+  SocialLeaderboardTab: SocialLeaderboardTabParams | undefined;
   TradeWalletActions:
     | NavigatorScreenParams<WalletTabStackParamList>
     | undefined;
@@ -215,6 +243,14 @@ export type HomeTabsParamList = {
     | undefined;
   RewardsView: NavigatorScreenParams<RewardsHomeParamList> | undefined;
 };
+
+export interface SocialLeaderboardTabParams {
+  source?: string;
+  showNotificationsBanner?: boolean;
+  landingTab?: 'leaderboard' | 'feed';
+  landingFeedAudience?: 'all' | 'following';
+  initialTab?: SocialShellTab;
+}
 
 /**
  * Param list for `MainNavigator` (`ConnectedMain`).
@@ -226,4 +262,5 @@ export type HomeTabsParamList = {
 // eslint-disable-next-line @typescript-eslint/consistent-type-definitions
 export type MainStackParamList = {
   Home: NavigatorScreenParams<HomeTabsParamList> | undefined;
+  CardScreens: NavigatorScreenParams<CardRootParamList> | undefined;
 };

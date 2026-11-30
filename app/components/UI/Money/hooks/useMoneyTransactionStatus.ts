@@ -26,8 +26,10 @@ import {
 import { moneyFormatUsd } from '../utils/moneyFormatFiat';
 import { TELLER_ABI } from '../utils/moneyAccountTransactions';
 import {
+  isMembershipTopUpTx,
   isMoneyAccountTx,
   isMoneyDepositTx,
+  isMusdRescueSendTx,
   isPerpsPredictMoneyActivity,
   isPerpsPredictMoneyDeposit,
   isPerpsPredictMoneyWithdraw,
@@ -42,6 +44,8 @@ import {
   isHardwareFundedDeposit,
 } from '../utils/hardwareDepositSigning';
 import { isTransactionStatusSignedOrLater } from '../../../Views/confirmations/utils/batch-signing';
+import { subscribeMusdRescueSetupFailures } from '../utils/musdRescueInFlight';
+import { isFiatOrderDeclineError } from '../../../../util/errorHandling/isFiatOrderDeclineError';
 import useMoneyToasts from './useMoneyToasts';
 import {
   clearMoneyAccountDepositIntent,
@@ -192,7 +196,11 @@ export const useMoneyTransactionStatus = () => {
 
     const showInProgressFor = (transactionMeta: TransactionMeta) => {
       const isSend = isPerpsPredictMoneyDeposit(transactionMeta);
-      if (!isMoneyAccountTx(transactionMeta) && !isSend) return;
+      const isRescue = isMusdRescueSendTx(transactionMeta);
+      if (!isMoneyAccountTx(transactionMeta) && !isSend && !isRescue) return;
+      // The rescue pending toast is shown immediately by the review screen at
+      // submission start; the monitor must not duplicate it on `approved`.
+      if (isRescue) return;
       // Not reserved yet: a later `signed` event retries via
       // `showInProgressForSignedDeposits`.
       if (isAwaitingHardwareSignature(transactionMeta)) return;
@@ -229,16 +237,43 @@ export const useMoneyTransactionStatus = () => {
 
     const showFailedFor = (transactionMeta: TransactionMeta) => {
       const isSend = isPerpsPredictMoneyDeposit(transactionMeta);
-      if (!isMoneyAccountTx(transactionMeta) && !isSend) return;
+      const isRescue = isMusdRescueSendTx(transactionMeta);
+      const isMembershipTopUp = isMembershipTopUpTx(transactionMeta);
+      if (
+        !isMoneyAccountTx(transactionMeta) &&
+        !isSend &&
+        !isRescue &&
+        !isMembershipTopUp
+      )
+        return;
       cancelPendingInProgress(transactionMeta.id);
       if (!reserveToastKey(transactionMeta.id, FAILED_KEY)) return;
       const onPress = () =>
         navigateToMoneyTransactionDetails(transactionMeta.id);
-      if (isSend) {
+      if (isRescue) {
+        showToast(MoneyToastOptions.rescue.failed());
+      } else if (isSend) {
         showToast(MoneyToastOptions.send.failed({ onPress }));
-      } else if (isMoneyDepositTx(transactionMeta)) {
-        const intent = resolveDepositIntent(transactionMeta);
-        showToast(MoneyToastOptions.deposit.failed({ intent, onPress }));
+      } else if (isMoneyDepositTx(transactionMeta) || isMembershipTopUp) {
+        // A Pro top-up has no Money activity row, so its toast has no link.
+        const depositOnPress = isMembershipTopUp ? undefined : onPress;
+        if (isFiatOrderDeclineError(transactionMeta.error?.message)) {
+          showToast(
+            MoneyToastOptions.deposit.declined({ onPress: depositOnPress }),
+          );
+        } else {
+          // A Pro top-up adds mUSD to the Money Account, so it keeps the
+          // add-funds copy even though its type is not a Money deposit.
+          const intent = isMembershipTopUp
+            ? 'addMusd'
+            : resolveDepositIntent(transactionMeta);
+          showToast(
+            MoneyToastOptions.deposit.failed({
+              intent,
+              onPress: depositOnPress,
+            }),
+          );
+        }
         clearMoneyAccountDepositIntent(transactionMeta.batchId);
       } else {
         showToast(MoneyToastOptions.withdraw.failed());
@@ -249,7 +284,14 @@ export const useMoneyTransactionStatus = () => {
     const showConfirmedFor = (transactionMeta: TransactionMeta) => {
       const isSend = isPerpsPredictMoneyDeposit(transactionMeta);
       const isReceive = isPerpsPredictMoneyWithdraw(transactionMeta);
-      if (!isMoneyAccountTx(transactionMeta) && !isSend && !isReceive) return;
+      const isRescue = isMusdRescueSendTx(transactionMeta);
+      if (
+        !isMoneyAccountTx(transactionMeta) &&
+        !isSend &&
+        !isReceive &&
+        !isRescue
+      )
+        return;
       // The in-progress toast has no timeout and is normally dismissed by the
       // final toast replacing it. It has actually been displayed only if its
       // key was reserved and its deferral timer already fired.
@@ -261,6 +303,28 @@ export const useMoneyTransactionStatus = () => {
       if (!reserveToastKey(transactionMeta.id, CONFIRMED_KEY)) return;
       const onPress = () =>
         navigateToMoneyTransactionDetails(transactionMeta.id);
+
+      if (isRescue) {
+        // `txParams.to` is the mUSD token contract, not the recipient — the
+        // actual destination lives in the transfer calldata.
+        const transfer = decodeErc20Transfer(
+          nestedTxWithType(transactionMeta, TransactionType.tokenMethodTransfer)
+            ?.data ?? transactionMeta.txParams?.data,
+          TransactionType.tokenMethodTransfer,
+        );
+        const amountFiat = transfer
+          ? formatMusdAmountForToast(BigInt(transfer.amount))
+          : undefined;
+        const destination =
+          (transfer?.recipient &&
+            resolveWithdrawDestination(transfer.recipient)) ??
+          strings('money.toasts.withdraw_fallback_destination');
+        showToast(
+          MoneyToastOptions.rescue.success({ amountFiat, destination }),
+        );
+        scheduleCleanup(transactionMeta.id, CONFIRMED_KEY);
+        return;
+      }
 
       if (isSend) {
         const amountFiat = formatMetamaskPayFiat(
@@ -339,8 +403,13 @@ export const useMoneyTransactionStatus = () => {
         const amountFiat = transfer
           ? formatMusdAmountForToast(BigInt(transfer.amount))
           : undefined;
+        // Quoted withdrawals transfer to the money account, not the destination.
+        const recipient =
+          transfer?.recipient === transactionMeta.txParams?.from?.toLowerCase()
+            ? undefined
+            : transfer?.recipient;
         const destination =
-          resolveWithdrawDestination(transfer?.recipient) ??
+          resolveWithdrawDestination(recipient) ??
           strings('money.toasts.withdraw_fallback_destination');
         showToast(
           MoneyToastOptions.withdraw.success({ amountFiat, destination }),
@@ -382,6 +451,21 @@ export const useMoneyTransactionStatus = () => {
       showConfirmedFor(transactionMeta);
     };
 
+    // A rescue submission can fail before any transaction metadata exists
+    // (setup failure after the review screen already navigated Home). No
+    // transaction-status event fires for that, so the send hook notifies via
+    // this channel and the pending toast is replaced with the failure toast.
+    // The batch id is used as the toast-correlation key so a later unrelated
+    // transaction can never clear or overwrite it.
+    const unsubscribeSetupFailures = subscribeMusdRescueSetupFailures(
+      (batchId) => {
+        cancelPendingInProgress(batchId);
+        if (!reserveToastKey(batchId, FAILED_KEY)) return;
+        showToast(MoneyToastOptions.rescue.failed());
+        scheduleCleanup(batchId, FAILED_KEY);
+      },
+    );
+
     Engine.controllerMessenger.subscribe(
       'TransactionController:transactionStatusUpdated',
       handleTransactionStatusUpdated,
@@ -392,6 +476,7 @@ export const useMoneyTransactionStatus = () => {
     );
 
     return () => {
+      unsubscribeSetupFailures();
       Engine.controllerMessenger.unsubscribe(
         'TransactionController:transactionStatusUpdated',
         handleTransactionStatusUpdated,
@@ -409,6 +494,7 @@ export const useMoneyTransactionStatus = () => {
     MoneyToastOptions.deposit,
     MoneyToastOptions.withdraw,
     MoneyToastOptions.send,
+    MoneyToastOptions.rescue,
     showToast,
     closeToast,
   ]);

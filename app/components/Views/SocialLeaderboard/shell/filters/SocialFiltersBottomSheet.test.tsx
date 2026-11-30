@@ -5,6 +5,11 @@ import SocialFiltersBottomSheet from './SocialFiltersBottomSheet';
 import { DEFAULT_FILTERS } from './filterDefaults';
 import type { SocialShellFilters } from './types';
 
+jest.mock('react-redux', () => ({
+  ...jest.requireActual('react-redux'),
+  useSelector: jest.fn(() => false),
+}));
+
 jest.mock('../../../../../../locales/i18n', () => ({
   strings: (key: string) => key,
 }));
@@ -65,6 +70,8 @@ jest.mock('@metamask/design-system-react-native', () => {
     Pressable,
   } = jest.requireActual('react-native');
   return {
+    ButtonIconSize: jest.requireActual('@metamask/design-system-react-native')
+      .ButtonIconSize,
     BottomSheet: ({
       children,
       testID,
@@ -82,12 +89,16 @@ jest.mock('@metamask/design-system-react-native', () => {
         onPress: () => void;
         testID: string;
         children: string;
+        style?: Record<string, unknown>;
       };
       secondaryButtonProps?: {
         onPress: () => void;
         testID: string;
         children: string;
+        style?: Record<string, unknown>;
       };
+      // The real footer applies `flex-1` first and merges the caller's style
+      // after it, so forwarding `style` mirrors what the button receives.
     }) =>
       ReactActual.createElement(
         View,
@@ -98,6 +109,10 @@ jest.mock('@metamask/design-system-react-native', () => {
               {
                 onPress: secondaryButtonProps.onPress,
                 testID: secondaryButtonProps.testID,
+                style: [
+                  { flexGrow: 1, flexBasis: '0%' },
+                  secondaryButtonProps.style,
+                ],
               },
               secondaryButtonProps.children,
             )
@@ -107,6 +122,7 @@ jest.mock('@metamask/design-system-react-native', () => {
           {
             onPress: primaryButtonProps.onPress,
             testID: primaryButtonProps.testID,
+            style: [{ flexGrow: 1, flexBasis: '0%' }, primaryButtonProps.style],
           },
           primaryButtonProps.children,
         ),
@@ -168,7 +184,7 @@ jest.mock('@metamask/design-system-react-native', () => {
           onPress: () => onChange?.(value),
         });
       }),
-    FilterButtonSize: { Lg: 'lg' },
+    FilterButtonSize: { Sm: 'sm', Lg: 'lg' },
     FilterButtonVariant: { Secondary: 'secondary' },
   };
 });
@@ -197,10 +213,27 @@ describe('SocialFiltersBottomSheet', () => {
     ).toBeOnTheScreen();
   });
 
-  it('renders the Type section for every tab', () => {
+  it('hides the Type section on the Leaderboard tab', () => {
     render(
       <SocialFiltersBottomSheet
         tab="leaderboard"
+        draft={baseDraft}
+        onChange={jest.fn()}
+        onApply={jest.fn()}
+        onReset={jest.fn()}
+        onClose={jest.fn()}
+      />,
+    );
+
+    expect(screen.queryByTestId('social-filters-type-all')).toBeNull();
+    expect(screen.queryByTestId('social-filters-type-tokens')).toBeNull();
+    expect(screen.queryByTestId('social-filters-type-predictions')).toBeNull();
+  });
+
+  it('renders the Type section on non-Leaderboard tabs', () => {
+    render(
+      <SocialFiltersBottomSheet
+        tab="following"
         draft={baseDraft}
         onChange={jest.fn()}
         onApply={jest.fn()}
@@ -213,10 +246,10 @@ describe('SocialFiltersBottomSheet', () => {
     expect(screen.getByTestId('social-filters-type-tokens')).toBeOnTheScreen();
   });
 
-  it('hides the Time frame section on Following and Live trades', () => {
+  it('hides the Time frame section on Following and Live', () => {
     render(
       <SocialFiltersBottomSheet
-        tab="liveTrades"
+        tab="live"
         draft={baseDraft}
         onChange={jest.fn()}
         onApply={jest.fn()}
@@ -225,7 +258,7 @@ describe('SocialFiltersBottomSheet', () => {
       />,
     );
 
-    expect(screen.queryByTestId('social-filters-timeframe-1h')).toBeNull();
+    expect(screen.queryByTestId('social-filters-timeframe-7d')).toBeNull();
   });
 
   it('shows the Time frame section on Leaderboard only', () => {
@@ -239,7 +272,7 @@ describe('SocialFiltersBottomSheet', () => {
         onClose={jest.fn()}
       />,
     );
-    expect(screen.queryByTestId('social-filters-timeframe-1h')).toBeNull();
+    expect(screen.queryByTestId('social-filters-timeframe-7d')).toBeNull();
 
     rerender(
       <SocialFiltersBottomSheet
@@ -251,7 +284,12 @@ describe('SocialFiltersBottomSheet', () => {
         onClose={jest.fn()}
       />,
     );
-    expect(screen.getByTestId('social-filters-timeframe-1h')).toBeOnTheScreen();
+    expect(screen.getByTestId('social-filters-timeframe-7d')).toBeOnTheScreen();
+    expect(
+      screen.getByTestId('social-filters-timeframe-30d'),
+    ).toBeOnTheScreen();
+    expect(screen.queryByTestId('social-filters-timeframe-1h')).toBeNull();
+    expect(screen.queryByTestId('social-filters-timeframe-24h')).toBeNull();
   });
 
   it('hides the Market cap and 24h volume sliders on the Leaderboard tab', () => {
@@ -270,7 +308,7 @@ describe('SocialFiltersBottomSheet', () => {
     expect(screen.queryByTestId('social-filters-volume_24h-slider')).toBeNull();
   });
 
-  it('shows the Following cohort chip on Live trades and Leaderboard but not Following', () => {
+  it('shows the Following cohort chip on Leaderboard but not Following or Live', () => {
     const { rerender } = render(
       <SocialFiltersBottomSheet
         tab="following"
@@ -281,11 +319,15 @@ describe('SocialFiltersBottomSheet', () => {
         onClose={jest.fn()}
       />,
     );
+    expect(screen.queryByTestId('social-filters-cohort-all')).toBeNull();
     expect(screen.queryByTestId('social-filters-cohort-following')).toBeNull();
+    expect(screen.queryByTestId('social-filters-cohort-shrimp')).toBeNull();
+    expect(screen.queryByTestId('social-filters-cohort-dolphin')).toBeNull();
+    expect(screen.queryByTestId('social-filters-cohort-whale')).toBeNull();
 
     rerender(
       <SocialFiltersBottomSheet
-        tab="liveTrades"
+        tab="live"
         draft={baseDraft}
         onChange={jest.fn()}
         onApply={jest.fn()}
@@ -293,9 +335,11 @@ describe('SocialFiltersBottomSheet', () => {
         onClose={jest.fn()}
       />,
     );
-    expect(
-      screen.getByTestId('social-filters-cohort-following'),
-    ).toBeOnTheScreen();
+    expect(screen.queryByTestId('social-filters-cohort-all')).toBeNull();
+    expect(screen.queryByTestId('social-filters-cohort-following')).toBeNull();
+    expect(screen.queryByTestId('social-filters-cohort-shrimp')).toBeNull();
+    expect(screen.queryByTestId('social-filters-cohort-dolphin')).toBeNull();
+    expect(screen.queryByTestId('social-filters-cohort-whale')).toBeNull();
 
     rerender(
       <SocialFiltersBottomSheet
@@ -310,9 +354,33 @@ describe('SocialFiltersBottomSheet', () => {
     expect(
       screen.getByTestId('social-filters-cohort-following'),
     ).toBeOnTheScreen();
-    expect(
-      screen.getByTestId('social-filters-cohort-verified'),
-    ).toBeOnTheScreen();
+    expect(screen.queryByTestId('social-filters-cohort-verified')).toBeNull();
+  });
+
+  it('sizes Reset by its label and lets Apply take the remaining width', () => {
+    render(
+      <SocialFiltersBottomSheet
+        tab="following"
+        draft={baseDraft}
+        onChange={jest.fn()}
+        onApply={jest.fn()}
+        onReset={jest.fn()}
+        onClose={jest.fn()}
+      />,
+    );
+
+    expect(screen.getByTestId('social-filters-bottom-sheet-reset')).toHaveStyle(
+      {
+        flexGrow: 0,
+        flexShrink: 1,
+        flexBasis: 'auto',
+      },
+    );
+    expect(screen.getByTestId('social-filters-bottom-sheet-apply')).toHaveStyle(
+      {
+        flexGrow: 1,
+      },
+    );
   });
 
   it('calls onApply when Apply is tapped', () => {
@@ -369,7 +437,7 @@ describe('SocialFiltersBottomSheet', () => {
     expect(onChange).toHaveBeenCalledWith({ type: 'tokens' });
   });
 
-  it('renders market cap and 24h volume sliders on Trending and Live trades', () => {
+  it('hides Market cap and 24h volume on Following and Live', () => {
     const { rerender } = render(
       <SocialFiltersBottomSheet
         tab="following"
@@ -381,16 +449,12 @@ describe('SocialFiltersBottomSheet', () => {
       />,
     );
 
-    expect(
-      screen.getByTestId('social-filters-market_cap-slider'),
-    ).toBeOnTheScreen();
-    expect(
-      screen.getByTestId('social-filters-volume_24h-slider'),
-    ).toBeOnTheScreen();
+    expect(screen.queryByTestId('social-filters-market_cap-slider')).toBeNull();
+    expect(screen.queryByTestId('social-filters-volume_24h-slider')).toBeNull();
 
     rerender(
       <SocialFiltersBottomSheet
-        tab="liveTrades"
+        tab="live"
         draft={baseDraft}
         onChange={jest.fn()}
         onApply={jest.fn()}
@@ -399,12 +463,8 @@ describe('SocialFiltersBottomSheet', () => {
       />,
     );
 
-    expect(
-      screen.getByTestId('social-filters-market_cap-slider'),
-    ).toBeOnTheScreen();
-    expect(
-      screen.getByTestId('social-filters-volume_24h-slider'),
-    ).toBeOnTheScreen();
+    expect(screen.queryByTestId('social-filters-market_cap-slider')).toBeNull();
+    expect(screen.queryByTestId('social-filters-volume_24h-slider')).toBeNull();
   });
 
   it('calls onClose when the backdrop is pressed', () => {
@@ -428,7 +488,7 @@ describe('SocialFiltersBottomSheet', () => {
   it('hides Network chips on every tab', () => {
     render(
       <SocialFiltersBottomSheet
-        tab="liveTrades"
+        tab="live"
         draft={baseDraft}
         onChange={jest.fn()}
         onApply={jest.fn()}
@@ -440,7 +500,79 @@ describe('SocialFiltersBottomSheet', () => {
     expect(screen.queryByTestId('social-filters-network-all')).toBeNull();
   });
 
-  it('omits Predictions on Following and shows Verification', () => {
+  it('shows Positions on Trending, Following, and Live', () => {
+    const { rerender } = render(
+      <SocialFiltersBottomSheet
+        tab="trending"
+        draft={baseDraft}
+        onChange={jest.fn()}
+        onApply={jest.fn()}
+        onReset={jest.fn()}
+        onClose={jest.fn()}
+      />,
+    );
+
+    expect(
+      screen.getByTestId('social-filters-positions-all'),
+    ).toBeOnTheScreen();
+    expect(
+      screen.getByTestId('social-filters-positions-open'),
+    ).toBeOnTheScreen();
+    expect(
+      screen.getByTestId('social-filters-positions-closed'),
+    ).toBeOnTheScreen();
+    expect(screen.queryByTestId('social-filters-type-predictions')).toBeNull();
+    expect(
+      screen.queryByTestId('social-filters-verification-verified'),
+    ).toBeNull();
+    expect(screen.queryByTestId('social-filters-market_cap-slider')).toBeNull();
+
+    rerender(
+      <SocialFiltersBottomSheet
+        tab="following"
+        draft={baseDraft}
+        onChange={jest.fn()}
+        onApply={jest.fn()}
+        onReset={jest.fn()}
+        onClose={jest.fn()}
+      />,
+    );
+
+    expect(
+      screen.getByTestId('social-filters-positions-open'),
+    ).toBeOnTheScreen();
+
+    rerender(
+      <SocialFiltersBottomSheet
+        tab="live"
+        draft={baseDraft}
+        onChange={jest.fn()}
+        onApply={jest.fn()}
+        onReset={jest.fn()}
+        onClose={jest.fn()}
+      />,
+    );
+
+    expect(
+      screen.getByTestId('social-filters-positions-closed'),
+    ).toBeOnTheScreen();
+    expect(screen.queryByTestId('social-filters-cohort-following')).toBeNull();
+
+    rerender(
+      <SocialFiltersBottomSheet
+        tab="leaderboard"
+        draft={baseDraft}
+        onChange={jest.fn()}
+        onApply={jest.fn()}
+        onReset={jest.fn()}
+        onClose={jest.fn()}
+      />,
+    );
+
+    expect(screen.queryByTestId('social-filters-positions-open')).toBeNull();
+  });
+
+  it('omits Predictions and Verification on Following', () => {
     render(
       <SocialFiltersBottomSheet
         tab="following"
@@ -454,8 +586,8 @@ describe('SocialFiltersBottomSheet', () => {
 
     expect(screen.queryByTestId('social-filters-type-predictions')).toBeNull();
     expect(
-      screen.getByTestId('social-filters-verification-verified'),
-    ).toBeOnTheScreen();
+      screen.queryByTestId('social-filters-verification-verified'),
+    ).toBeNull();
   });
 
   it('omits KOL from Traders chips', () => {

@@ -37,6 +37,7 @@ import {
   WEB_DOWNLOAD_MESSAGE_TYPE,
   buildWebDownloadInterceptorScript,
   buildDocumentUrlForUrlBarScript,
+  buildBlobIframeSrcdocScript,
 } from '../../../util/browserScripts';
 import {
   handleWebShare,
@@ -65,6 +66,7 @@ import { getRpcMethodMiddleware } from '../../../core/RPCMethods/RPCMethodMiddle
 import downloadFile from '../../../util/browser/downloadFile';
 import { MAX_MESSAGE_LENGTH } from '../../../constants/dapp';
 import sanitizeUrlInput from '../../../util/url/sanitizeUrlInput';
+import { isSameOrigin } from '../../../util/url';
 import {
   getPermittedCaipAccountIdsByHostname,
   getPermittedEvmAddressesByHostname,
@@ -72,7 +74,11 @@ import {
 } from '../../../core/Permissions';
 import Routes from '../../../constants/navigation/Routes';
 import { useNavigateToPerpsHome } from '../../UI/Perps/utils/perpsModeSwitch';
-import { isInternalDeepLink } from '../../../core/DeeplinkManager/util/deeplinks';
+import { usePredictEntryActions } from '../../UI/PredictNext';
+import {
+  isInternalDeepLink,
+  isTransactionDeepLink,
+} from '../../../core/DeeplinkManager/util/deeplinks';
 import SharedDeeplinkManager from '../../../core/DeeplinkManager/DeeplinkManager';
 import {
   selectIpfsGateway,
@@ -121,9 +127,11 @@ import BrowserUrlBar, {
 import {
   createRequestId,
   getMaskedUrl,
+  getTransactionDeeplinkOrigin,
   isDisallowedExplicitPort,
   isDocumentUrlForUrlBarPayload,
   isENSUrl,
+  isHttpPageUrl,
   resolveCommittedDocumentUrl,
 } from './utils';
 import { getURLProtocol } from '../../../util/general';
@@ -136,6 +144,7 @@ import UrlAutocomplete, {
 } from '../../UI/UrlAutocomplete';
 import { selectSearchEngine } from '../../../reducers/browser/selectors';
 import { getPhishingTestResultAsync } from '../../../util/phishingDetection';
+import { RequestSourceFlow } from '@metamask/phishing-controller';
 import { parseCaipAccountId } from '@metamask/utils';
 import { selectBrowserFullscreen } from '../../../selectors/browser';
 import {
@@ -176,6 +185,7 @@ export const BrowserTab: React.FC<BrowserTabProps> = React.memo(
     'use no memo';
     const navigation = useNavigation();
     const navigateToPerpsHome = useNavigateToPerpsHome();
+    const { openPredict } = usePredictEntryActions();
     const { styles } = useStyles(styleSheet, {});
     const [backEnabled, setBackEnabled] = useState(false);
     const [forwardEnabled, setForwardEnabled] = useState(false);
@@ -233,6 +243,9 @@ export const BrowserTab: React.FC<BrowserTabProps> = React.memo(
     }, []);
     // Tracks currently loading URL to prevent phishing alerts when user navigates away from malicious sites before detection completes
     const loadingUrlRef = useRef('');
+    const loadStartIdRef = useRef(0);
+    const lastBoundWebViewKeyRef = useRef<number | null>(null);
+    const [webViewReloadKey, setWebViewReloadKey] = useState(0);
     const submittedUrlRef = useRef('');
     const titleRef = useRef<string>('');
     const iconRef = useRef<ImageSourcePropType | undefined>(undefined);
@@ -381,7 +394,10 @@ export const BrowserTab: React.FC<BrowserTabProps> = React.memo(
           return true;
         }
 
-        const testResult = await getPhishingTestResultAsync(urlToCheck);
+        const testResult = await getPhishingTestResultAsync(
+          urlToCheck,
+          RequestSourceFlow.Browser,
+        );
         return !testResult?.result;
       },
       [whitelist],
@@ -580,11 +596,17 @@ export const BrowserTab: React.FC<BrowserTabProps> = React.memo(
 
       const getEntryScriptWeb3 = async () => {
         const entryScriptWeb3Fetched = await EntryScriptWeb3.get();
+        // The blob shim has to run in nested frames (TradingView creates the
+        // chart iframe inside its own document). The provider and the rest of
+        // the bridge stay on the top frame.
         setEntryScriptWeb3(
-          webBrowserBridgeScript +
+          buildBlobIframeSrcdocScript() +
+            `(function(){try{if(window.top!==window)return;}catch(e){return;}\n` +
+            webBrowserBridgeScript +
             entryScriptWeb3Fetched +
             SPA_urlChangeListener +
-            SCROLL_TRACKER_SCRIPT,
+            SCROLL_TRACKER_SCRIPT +
+            `\n}).call(window);\n`,
         );
       };
 
@@ -592,12 +614,17 @@ export const BrowserTab: React.FC<BrowserTabProps> = React.memo(
       handleFirstUrl();
     }, [isTabActive, handleFirstUrl, webBrowserBridgeScript]);
 
+    const teardownBackgroundBridge = useCallback(() => {
+      backgroundBridgeRef.current?.onDisconnect();
+      backgroundBridgeRef.current = undefined;
+    }, []);
+
     // Cleanup bridges when tab is closed
     useEffect(
       () => () => {
-        backgroundBridgeRef.current?.onDisconnect();
+        teardownBackgroundBridge();
       },
-      [],
+      [teardownBackgroundBridge],
     );
 
     useEffect(() => {
@@ -693,9 +720,17 @@ export const BrowserTab: React.FC<BrowserTabProps> = React.memo(
 
     const initializeBackgroundBridge = useCallback(
       (urlBridge: string, isMainFrame: boolean) => {
-        // First disconnect and reset bridge
-        backgroundBridgeRef.current?.onDisconnect();
-        backgroundBridgeRef.current = undefined;
+        let hostname: string;
+        try {
+          hostname = new URL(urlBridge).origin;
+        } catch {
+          return;
+        }
+        if (!hostname || hostname === 'null') {
+          return;
+        }
+
+        teardownBackgroundBridge();
 
         //@ts-expect-error - We should type bacgkround bridge js file
         const newBridge = new BackgroundBridge({
@@ -707,7 +742,7 @@ export const BrowserTab: React.FC<BrowserTabProps> = React.memo(
             getProviderState: () => void;
           }) =>
             getRpcMethodMiddleware({
-              hostname: new URL(urlBridge).origin,
+              hostname,
               getProviderState,
               navigation,
               // Website info
@@ -723,8 +758,9 @@ export const BrowserTab: React.FC<BrowserTabProps> = React.memo(
           isMainFrame,
         });
         backgroundBridgeRef.current = newBridge;
+        lastBoundWebViewKeyRef.current = webViewReloadKey;
       },
-      [navigation, tabId],
+      [navigation, tabId, teardownBackgroundBridge, webViewReloadKey],
     );
 
     const sendActiveAccount = useCallback(
@@ -790,10 +826,13 @@ export const BrowserTab: React.FC<BrowserTabProps> = React.memo(
         titleRef.current = siteInfo.title;
         if (siteInfo.icon) iconRef.current = siteInfo.icon;
 
-        // Initialize the background bridge only once the navigation has
-        // committed, so the bridge origin always matches the page actually
-        // rendered in the WebView.
-        initializeBackgroundBridge(hostName, true);
+        // Bind on commit unless the destination-origin bridge was already
+        // created when this navigation started. Recreating it here would
+        // disconnect in-flight provider traffic on permitted dapps.
+        const existingBridge = backgroundBridgeRef.current;
+        if (!existingBridge || !isSameOrigin(existingBridge.url, hostName)) {
+          initializeBackgroundBridge(hostName, true);
+        }
         // Send the active account after the bridge has been initialized for the
         // committed origin, so account data is delivered through a bridge whose
         // origin matches the rendered page.
@@ -904,7 +943,6 @@ export const BrowserTab: React.FC<BrowserTabProps> = React.memo(
      * on iOS (RNCWebView's iOS `loadUrl` command is a no-op; Android uses
      * native `loadUrl`). Remount matches Explore's fresh-tab loadRequest path.
      */
-    const [webViewReloadKey, setWebViewReloadKey] = useState(0);
     const navigateWebViewToUrl = useCallback((url: string) => {
       const sanitizedUrl = sanitizeUrlInput(url);
       if (!sanitizedUrl) {
@@ -926,7 +964,13 @@ export const BrowserTab: React.FC<BrowserTabProps> = React.memo(
      * Return `true` to continue loading the request and `false` to stop loading.
      */
     const onShouldStartLoadWithRequest = useCallback(
-      ({ url: urlToLoad }: { url: string }) => {
+      ({
+        url: urlToLoad,
+        isTopFrame,
+      }: {
+        url: string;
+        isTopFrame?: boolean;
+      }) => {
         if (!isTabActive) return false;
 
         if (isDisallowedExplicitPort(urlToLoad)) {
@@ -943,10 +987,19 @@ export const BrowserTab: React.FC<BrowserTabProps> = React.memo(
 
         // Check if this is an internal MetaMask deeplink that should be handled within the app
         if (isInternalDeepLink(urlToLoad)) {
+          // Transaction requests are attributed to the page that sent them so
+          // they are checked against that page's permissions.
+          const deeplinkOrigin = isTransactionDeepLink(urlToLoad)
+            ? getTransactionDeeplinkOrigin({
+                isTopFrame,
+                resolvedUrl: resolvedUrlRef.current,
+                loadingUrl: loadingUrlRef.current,
+              })
+            : AppConstants.DEEPLINKS.ORIGIN_IN_APP_BROWSER;
           // Handle the deeplink internally instead of passing to OS
           SharedDeeplinkManager.getInstance()
             .parse(urlToLoad, {
-              origin: AppConstants.DEEPLINKS.ORIGIN_IN_APP_BROWSER,
+              origin: deeplinkOrigin,
               browserCallBack: (url: string) => {
                 // If the deeplink handler wants to navigate to a different URL in the browser
                 if (url) {
@@ -973,7 +1026,14 @@ export const BrowserTab: React.FC<BrowserTabProps> = React.memo(
           return false;
         }
 
-        if (protocolAllowList.includes(protocol)) {
+        // Chart embeds navigate an iframe to a blob: document. Blocking it
+        // shows a false "external application" alert and leaves the chart
+        // blank. A top-level blob: page stays blocked: it is never
+        // phishing-scanned and has no real address for the URL bar.
+        // A request that does not report its frame is treated as top-level.
+        const isAllowedBlob = protocol === 'blob:' && isTopFrame === false;
+
+        if (protocolAllowList.includes(protocol) || isAllowedBlob) {
           // Continue with the URL loading on the Webview
           return true;
         }
@@ -1204,7 +1264,29 @@ export const BrowserTab: React.FC<BrowserTabProps> = React.memo(
             return;
           }
           if (dataParsed.name) {
-            backgroundBridgeRef.current?.onMessage(dataParsed);
+            // Drop provider messages while the live bridge origin does not
+            // match the in-flight load. The destination-origin bridge is
+            // bound on allowed onLoadStart so permitted pages can talk
+            // before commit.
+            const bridgeUrl = backgroundBridgeRef.current?.url;
+            if (
+              isHttpPageUrl(loadingUrlRef.current) &&
+              bridgeUrl &&
+              !isSameOrigin(loadingUrlRef.current, bridgeUrl)
+            ) {
+              return;
+            }
+
+            // Provider messages use the frame URL from the WebView event.
+            const frameUrl = nativeEvent.url;
+            if (!isHttpPageUrl(frameUrl)) {
+              return;
+            }
+
+            backgroundBridgeRef.current?.onMessage({
+              ...dataParsed,
+              origin: frameUrl,
+            });
             return;
           }
         } catch (e: unknown) {
@@ -1223,27 +1305,69 @@ export const BrowserTab: React.FC<BrowserTabProps> = React.memo(
      */
     const onLoadStart = useCallback(
       async ({ nativeEvent }: WebViewNavigationEvent) => {
+        const loadStartId = loadStartIdRef.current + 1;
+        loadStartIdRef.current = loadStartId;
         loadingUrlRef.current = nativeEvent.url;
 
         // Use URL to produce real url. This should be the actual website that the user is viewing.
         const { origin: urlOrigin } = new URLParse(nativeEvent.url);
+        const canBindProvider = isHttpPageUrl(nativeEvent.url);
+
+        // Disconnect the previous-origin bridge on cross-origin http(s)
+        // navigation start. Compare against the live bridge origin — not the
+        // last committed document — so overlapping navigations (A → B → C
+        // before B commits) tear down the connection that is actually live.
+        // Same-origin navigations keep it. Blank loads from a WebView remount
+        // must not disconnect the live provider.
+        const liveBridgeUrl = backgroundBridgeRef.current?.url;
+        if (
+          canBindProvider &&
+          liveBridgeUrl &&
+          !isSameOrigin(nativeEvent.url, liveBridgeUrl)
+        ) {
+          teardownBackgroundBridge();
+        }
 
         // Cancel loading the page if we detect its a phishing page.
         // Pass the full URL (including path) so the scanner can evaluate it,
         // not just the origin.
         const isAllowed = await isAllowedUrl(nativeEvent.url);
+        if (loadStartId !== loadStartIdRef.current) {
+          return false;
+        }
         if (!isAllowed) {
-          handleNotAllowedUrl(urlOrigin);
+          if (canBindProvider) {
+            handleNotAllowedUrl(urlOrigin);
+          }
           return false;
         }
 
-        // The background bridge is intentionally not initialized here.
-        // `onLoadStart` fires before the navigation has committed, so the bridge
-        // is initialized and the active account sent only once the navigation
-        // has committed, in `handleSuccessfulPageResolution`.
+        // Bind the destination-origin bridge as soon as the load is allowed
+        // so the incoming page can use the provider before commit. Skip when
+        // the current bridge already matches this origin on the same WebView.
+        // URL-bar navigations remount the WebView; the previous Port is dead
+        // and must be rebuilt even when the origin is unchanged.
+        if (canBindProvider && urlOrigin) {
+          const existingBridge = backgroundBridgeRef.current;
+          const webViewRemounted =
+            lastBoundWebViewKeyRef.current !== webViewReloadKey;
+          if (
+            !existingBridge ||
+            !isSameOrigin(existingBridge.url, urlOrigin) ||
+            webViewRemounted
+          ) {
+            initializeBackgroundBridge(urlOrigin, true);
+          }
+        }
         iconRef.current = undefined;
       },
-      [isAllowedUrl, handleNotAllowedUrl],
+      [
+        isAllowedUrl,
+        handleNotAllowedUrl,
+        teardownBackgroundBridge,
+        initializeBackgroundBridge,
+        webViewReloadKey,
+      ],
     );
 
     /**
@@ -1453,13 +1577,10 @@ export const BrowserTab: React.FC<BrowserTabProps> = React.memo(
           case UrlAutocompleteCategory.Predictions:
             // Set flag to prevent onBlur from hiding autocomplete
             isNavigatingToDetailRef.current = true;
-            navigation.navigate(Routes.PREDICT.ROOT, {
-              screen: Routes.PREDICT.MARKET_DETAILS,
-              params: {
-                marketId: item.id,
-                providerId: item.providerId,
-              },
-            });
+            if (!openPredict(item.intent)) {
+              // The Active Venue cannot open this market: nothing navigated.
+              isNavigatingToDetailRef.current = false;
+            }
             break;
 
           case UrlAutocompleteCategory.Sites:
@@ -1470,7 +1591,7 @@ export const BrowserTab: React.FC<BrowserTabProps> = React.memo(
             break;
         }
       },
-      [onSubmitEditing, navigation],
+      [onSubmitEditing, navigation, openPredict],
     );
 
     /**
@@ -1501,18 +1622,24 @@ export const BrowserTab: React.FC<BrowserTabProps> = React.memo(
 
     const handleClosePress = useCallback(() => {
       if (fromExploreSearch) {
-        navigation.navigate(Routes.HOME_TABS, undefined, { pop: true });
+        // ExploreSearch is the previous screen on the root stack; goBack keeps
+        // the user on Search instead of dismissing it to Home or Explore.
+        navigation.goBack();
       } else if (fromPerps) {
         navigateToPerpsHome();
       } else if (fromBenefit) {
         navigation.goBack();
       } else if (fromCard) {
-        navigation.navigate(Routes.CARD.ROOT, {
-          screen: Routes.CARD.HOME,
-          params: {
+        navigation.navigate(
+          Routes.CARD.ROOT,
+          {
             screen: Routes.CARD.HOME,
+            params: {
+              screen: Routes.CARD.HOME,
+            },
           },
-        });
+          { pop: true },
+        );
       } else if (fromWhatsHappening) {
         // WhatsHappeningDetailView is in the stack navigator so goBack() works correctly.
         navigation.goBack();
@@ -1619,6 +1746,23 @@ export const BrowserTab: React.FC<BrowserTabProps> = React.memo(
     const { OnLoadEnd, OnLoadProgress, OnLoadStart } =
       WebViewNavigationEventName;
 
+    const rebindBridgeOnCrossOriginBackForward = useCallback(
+      (nextUrl: string) => {
+        const liveBridgeUrl = backgroundBridgeRef.current?.url;
+        if (
+          !isHttpPageUrl(nextUrl) ||
+          !liveBridgeUrl ||
+          isSameOrigin(nextUrl, liveBridgeUrl)
+        ) {
+          return;
+        }
+
+        teardownBackgroundBridge();
+        initializeBackgroundBridge(new URLParse(nextUrl).origin, true);
+      },
+      [teardownBackgroundBridge, initializeBackgroundBridge],
+    );
+
     const handleOnNavigationStateChange = useCallback(
       (event: WebViewNavigation) => {
         const { canGoForward, canGoBack, navigationType, loading, url, title } =
@@ -1639,6 +1783,10 @@ export const BrowserTab: React.FC<BrowserTabProps> = React.memo(
             return;
           }
 
+          // Disconnect the previous-origin bridge before the document-URL
+          // handshake when back/forward lands on a different http(s) origin.
+          rebindBridgeOnCrossOriginBackForward(url);
+
           // Sync the URL bar from the document; navigation events are not always
           // aligned with window.location after back/forward transitions.
           const requestId = createRequestId();
@@ -1655,12 +1803,14 @@ export const BrowserTab: React.FC<BrowserTabProps> = React.memo(
           return;
         }
 
-        // JS `location.href` can skip onLoadEnd on both platforms. Commit when
-        // the load finishes at a new origin so the URL bar can catch up.
-        if (!loading && url) {
+        // Android reports History API path changes (pushState / replaceState)
+        // through onNavigationStateChange and does not fire onLoadEnd. Commit
+        // a finished navigation when the URL changed, including same-origin
+        // SPA routes. Cross-origin location.href updates that skip onLoadEnd
+        // still commit here.
+        if (!loading && url && url !== resolvedUrlRef.current) {
           const incomingOrigin = new URLParse(url).origin;
-          const activeOrigin = new URLParse(resolvedUrlRef.current).origin;
-          if (incomingOrigin && incomingOrigin !== activeOrigin) {
+          if (incomingOrigin) {
             handleSuccessfulPageResolution({
               title: title ?? titleRef.current,
               url,
@@ -1671,7 +1821,11 @@ export const BrowserTab: React.FC<BrowserTabProps> = React.memo(
           }
         }
       },
-      [favicon, handleSuccessfulPageResolution],
+      [
+        favicon,
+        handleSuccessfulPageResolution,
+        rebindBridgeOnCrossOriginBackForward,
+      ],
     );
 
     /*
@@ -1781,6 +1935,9 @@ export const BrowserTab: React.FC<BrowserTabProps> = React.memo(
                         renderError={renderError}
                         source={webViewSource}
                         injectedJavaScriptBeforeContentLoaded={entryScriptWeb3}
+                        injectedJavaScriptBeforeContentLoadedForMainFrameOnly={
+                          false
+                        }
                         injectedJavaScript={webBrowserBridgeScript}
                         style={styles.webview}
                         onLoadStart={handleWebviewNavigationChange(OnLoadStart)}

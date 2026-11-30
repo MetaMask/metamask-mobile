@@ -4,11 +4,9 @@
 # on the runner (no artifact upload/download). Every stage script lives in
 # .github/scripts/flaky-unit-test-detection/:
 #
-#   1. Deterministic history — flaky-history-analysis.ts lists 14d of ci.yml
-#      runs, keeps only SHAs that can be a retry, GraphQL-batches failed Unit
-#      tests check runs, confirms the same job later passed, then downloads
-#      logs only for those jobs. Stops when every modified file has a hit.
-#      historyComplete is false when a cap ends the walk early.
+#   1. Deterministic history — flaky-history-analysis.ts reads the nightly
+#      index from flaky-unit-test-index.yml and looks up modified unit tests.
+#      historyComplete is false when that index is stale or still has gap days.
 #      → writes .ai-pr-analyzer/flaky-history.json
 #
 #   2. AI analyzer — flaky-ai-analysis.ts runs MetaMask/ai-analyzer once per
@@ -55,6 +53,7 @@ permissions:
   contents: read
   actions: read
   pull-requests: write
+  id-token: write # required by MetaMask/github-tools/.github/actions/get-token
 
 jobs:
   detect-flaky-tests:
@@ -75,7 +74,7 @@ jobs:
           fetch-depth: 0
 
       - name: Fetch base branch for Stage 1 diff
-        run: git fetch --no-tags origin ${{ github.base_ref }}
+        run: git fetch --no-tags origin "$GITHUB_BASE_REF"
 
       - name: Set up Node.js
         uses: actions/setup-node@v6
@@ -94,7 +93,7 @@ jobs:
       # Stage 1: ID-first funnel — list ci.yml runs, keep retry candidate SHAs,
       # The history itself is built nightly on main by
       # flaky-unit-test-index.yml; this job only reads it. Walking it here
-      # instead cost minutes per push and a GraphQL budget shared with every
+      # instead cost minutes per push and a request budget shared with every
       # other workflow, to answer a question about a handful of files.
       - name: Resolve the nightly history index
         id: history-index
@@ -186,8 +185,21 @@ jobs:
       # Stage 2: AI analyzer review, scoped to only the modified unit test
       # files (via --changed-files), using the flaky-unit-test-analysis
       # custom mode defined in .ai-pr-analyzer/modes/. Skipped on fork PRs
-      # because AI_ANALYZER_TOKEN / AI_ANALYZER_LITELLM_KEY are not available
-      # to workflows triggered from forks.
+      # because the token-exchange OIDC token and AI_ANALYZER_LITELLM_KEY
+      # are not available to workflows triggered from forks.
+      - name: Get AI Analyzer token
+        id: get-ai-analyzer-token
+        if: >-
+          steps.detect-history.outputs.should_analyze == 'true' &&
+          steps.detect-history.outputs.files_to_analyze_count != '0' &&
+          !github.event.pull_request.head.repo.fork
+        continue-on-error: true
+        uses: MetaMask/github-tools/.github/actions/get-token@v1
+        with:
+          token-exchange-url: ${{ vars.TOKEN_EXCHANGE_URL }}
+          target-repository: MetaMask/ai-analyzer
+          permissions: |
+            contents: read
       - name: Checkout AI Analyzer
         id: ai-checkout
         if: >-
@@ -201,7 +213,7 @@ jobs:
           # https://github.com/MetaMask/ai-analyzer/releases — v2.3.0
           ref: f9a82c6ae0bfdadb352b9b736d26174705fe6348
           path: .ai-analyzer-action
-          token: ${{ secrets.AI_ANALYZER_TOKEN }}
+          token: ${{ steps.get-ai-analyzer-token.outputs.token }}
 
       # Keyed off the analyzer's own lockfile, checked out at the pinned ref
       # just above, so the key follows the ref without repeating it. npm ci
