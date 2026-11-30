@@ -227,14 +227,17 @@ const ProSubscription = () => {
       style={tw.style('flex-1 bg-background-default')}
       edges={SAFE_AREA_EDGES}
     >
-      {/* Shared close button — sits above both Benefits and Success screens */}
+      {/* Close button sits above Benefits. Success has no close button, so
+          the header keeps its height and the content stays aligned. */}
       <Box twClassName="px-4 pt-4 pb-8 flex-row items-center justify-end">
-        <ButtonIcon
-          iconName={IconName.Close}
-          size={ButtonIconSize.Md}
-          onPress={handleClose}
-          testID={ProSubscriptionTestIds.CLOSE_BUTTON}
-        />
+        {currentScreen === ProSubscriptionScreen.Benefits ? (
+          <ButtonIcon
+            iconName={IconName.Close}
+            size={ButtonIconSize.Md}
+            onPress={handleClose}
+            testID={ProSubscriptionTestIds.CLOSE_BUTTON}
+          />
+        ) : null}
       </Box>
 
       {/* Membership statuses leave for the hub. Everyone else, including a
