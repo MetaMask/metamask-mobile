@@ -129,7 +129,7 @@ const PositionImage = ({
  * One open Position on the Event screen: what it is, its chance to win, its
  * value and PnL, and Buy more and Cash Out. Amounts follow privacy mode.
  */
-export const EventPositionCard = ({
+const EventPositionCardComponent = ({
   position,
   market,
   game,
@@ -261,3 +261,5 @@ export const EventPositionCard = ({
     </Box>
   );
 };
+
+export const EventPositionCard = React.memo(EventPositionCardComponent);
