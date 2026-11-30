@@ -380,7 +380,14 @@ export class PredictLiveDataService {
     const { points, ...latest } = snapshot;
     if (previous && isOlderLiveFrame(snapshot, previous.latest)) {
       // Newer ticks came first: keep them and take the window history.
-      previous.points = mergeIndexHistory(points, previous.points);
+      previous.points = mergeIndexHistory(
+        points,
+        previous.points,
+        undefined,
+        previous.latest.settlementAverage?.final
+          ? previous.latest.observedAt
+          : undefined,
+      );
     } else {
       this.#indexes.values.set(snapshot.eventId, {
         latest,
