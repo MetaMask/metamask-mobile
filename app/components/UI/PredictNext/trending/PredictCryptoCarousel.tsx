@@ -9,7 +9,8 @@ import {
   getVenueLiveCompanionFeedId,
   useVenueCapabilities,
 } from '../capabilities';
-import { useLiveWindowEvents } from '../events/window';
+import { LIVE_WINDOW_FEED_PARAMS, useLiveWindowEvents } from '../events/window';
+import { useUpDownEnabled } from '../events/window/useUpDownEnabled';
 import { usePredictImplementation } from '../implementation';
 import { marketDataQueries } from '../queries/marketDataQueries';
 import { PredictTrendingCarousel } from './PredictTrendingCarousel';
@@ -17,9 +18,6 @@ import { usePredictTrendingFeed } from './usePredictTrendingFeed';
 import { NO_VENUE } from './internal/next/useNextTrendingFeed';
 import { toNextTrendingMarket } from './internal/nextMarkets';
 import type { PredictTrendingFeed } from './types';
-
-/** One open window per coin: BTC and ETH at launch. */
-const FEED_PARAMS = { limit: 4 };
 
 /**
  * The live Up/Down windows for Explore's Crypto tab. Only a next Venue whose
@@ -32,10 +30,12 @@ const usePredictCryptoLiveFeed = (
 ): PredictTrendingFeed => {
   const queryClient = useQueryClient();
   const resolution = usePredictImplementation();
-  const venueId =
+  const nextVenueId =
     resolution.status === 'ready' && resolution.implementation === 'next'
       ? resolution.venueId
       : NO_VENUE;
+  // With the flag off, not even the Venue catalog is read for this tab.
+  const venueId = useUpDownEnabled(nextVenueId) ? nextVenueId : NO_VENUE;
   const capabilities = useVenueCapabilities(venueId);
   const feedId =
     venueId === NO_VENUE
@@ -47,7 +47,7 @@ const usePredictCryptoLiveFeed = (
   const { events, isLoading } = useLiveWindowEvents(
     venueId,
     feedId,
-    FEED_PARAMS,
+    LIVE_WINDOW_FEED_PARAMS,
   );
 
   // Invalidates through the data service, so a pull to refresh reads the
@@ -55,8 +55,11 @@ const usePredictCryptoLiveFeed = (
   const refetch = useCallback(async () => {
     if (feedId === undefined) return;
     await queryClient.invalidateQueries({
-      queryKey: marketDataQueries.getFeed(venueId, feedId, FEED_PARAMS)
-        .queryKey,
+      queryKey: marketDataQueries.getFeed(
+        venueId,
+        feedId,
+        LIVE_WINDOW_FEED_PARAMS,
+      ).queryKey,
       exact: true,
     });
   }, [feedId, queryClient, venueId]);

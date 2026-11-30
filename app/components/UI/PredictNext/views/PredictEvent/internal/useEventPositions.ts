@@ -1,8 +1,8 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useNetworkTier } from '../../../../../../hooks/useNetworkTier';
 import { usePositions } from '../../../hooks/usePositions';
 import { PORTFOLIO_PAGE_LIMIT } from '../../../queries/portfolioQueries';
-import type { PredictEvent } from '../../../types';
+import type { PredictEvent, PredictMarket } from '../../../types';
 import { dedupeLatestPositions } from '../../../utils/positions';
 
 const PAGE_PARAMS = { limit: PORTFOLIO_PAGE_LIMIT };
@@ -41,8 +41,30 @@ export const useEventPositions = (
     fetchNextPage({ cancelRefetch: false }).catch(() => undefined);
   }, [canFetch, data, fetchNextPage, hasNextPage, isError, isFetching]);
 
+  // Live quote ticks replace event.markets with new objects for the same IDs;
+  // keep the ID set stable so holdings do not recompute on every price tick.
+  const marketIdsRef = useRef<{
+    ids: readonly PredictMarket['id'][];
+    set: ReadonlySet<PredictMarket['id']>;
+  } | null>(null);
+  const marketIdSet = useMemo(() => {
+    const prev = marketIdsRef.current;
+    if (prev) {
+      const ids = prev.ids;
+      const sameLength = ids.length === event.markets.length;
+      const sameOrder =
+        sameLength && ids.every((id, index) => id === event.markets[index].id);
+      if (sameOrder) {
+        return prev.set;
+      }
+    }
+    const ids = event.markets.map((market) => market.id);
+    const set = new Set(ids);
+    marketIdsRef.current = { ids, set };
+    return set;
+  }, [event.markets]);
+
   return useMemo(() => {
-    const marketIds = new Set(event.markets.map((market) => market.id));
     // The bound limits discovery, not usable pages already in the shared cache.
     // A repeated Position keeps its later copy: status and size can advance
     // across pages. Resolved holdings cannot be cashed out, so they stay on
@@ -52,12 +74,12 @@ export const useEventPositions = (
         positions: page.positions.filter(
           (position) =>
             position.venueId === event.venueId &&
-            marketIds.has(position.marketId),
+            marketIdSet.has(position.marketId),
         ),
       })),
     );
     return includeResolved
       ? latest
       : latest.filter((position) => position.status === 'open');
-  }, [data, event.markets, event.venueId, includeResolved]);
+  }, [data, event.venueId, includeResolved, marketIdSet]);
 };

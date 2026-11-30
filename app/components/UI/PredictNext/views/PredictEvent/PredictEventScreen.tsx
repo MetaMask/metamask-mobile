@@ -30,8 +30,6 @@ import {
 import { useEvent } from '../../hooks/useEvent';
 import { useEventWithLiveData } from '../../hooks/useEventWithLiveData';
 import type { LiveMarketWatchScope } from '../../hooks/useEventsWithLiveData';
-import { getOutcomeName } from '../../utils/entryCopy';
-import { formatThresholdLine } from '../../events/shared/formatting';
 import {
   formatWindowPrice,
   useEventWindow,
@@ -40,12 +38,7 @@ import {
 import { usePredictNextMeasurement } from '../../hooks/usePredictNextMeasurement';
 import { PredictNextRoutes } from '../../navigation/routes';
 import type { PredictNextStackParamList } from '../../navigation/types';
-import type {
-  PredictEvent,
-  PredictMarket,
-  PredictOutcome,
-  PredictPosition,
-} from '../../types';
+import type { PredictEvent, PredictMarket, PredictPosition } from '../../types';
 import { usePredictOrderFlow } from '../PredictOrderFlow';
 import { TraceName } from '../../../../../util/trace';
 import {
@@ -187,6 +180,29 @@ const PriceToBeat = ({
   </Box>
 );
 
+interface EventLoadedHeaderProps {
+  event: PredictEvent;
+  liveWindow?: PredictEventLiveWindow;
+  winnerQuotes?: WinnerQuotes;
+  historyMarket?: PredictMarket;
+  topChartMarkets: readonly PredictMarket[];
+}
+
+// Live quote ticks produce a new event object even when the header's game
+// snapshot and charted markets did not change; compare only what the header reads.
+const areEventLoadedHeaderPropsEqual = (
+  previous: EventLoadedHeaderProps,
+  next: EventLoadedHeaderProps,
+): boolean =>
+  previous.liveWindow?.window === next.liveWindow?.window &&
+  previous.winnerQuotes === next.winnerQuotes &&
+  previous.historyMarket === next.historyMarket &&
+  previous.topChartMarkets === next.topChartMarkets &&
+  previous.event.venueId === next.event.venueId &&
+  previous.event.startsAt === next.event.startsAt &&
+  getEventGame(previous.event) === getEventGame(next.event) &&
+  previous.event.markets.length > 1 === next.event.markets.length > 1;
+
 const EventLoadedHeader = React.memo(
   ({
     event,
@@ -194,13 +210,7 @@ const EventLoadedHeader = React.memo(
     winnerQuotes,
     historyMarket,
     topChartMarkets,
-  }: {
-    event: PredictEvent;
-    liveWindow?: PredictEventLiveWindow;
-    winnerQuotes?: WinnerQuotes;
-    historyMarket?: PredictMarket;
-    topChartMarkets: readonly PredictMarket[];
-  }): React.ReactElement => {
+  }: EventLoadedHeaderProps): React.ReactElement => {
     const game = getEventGame(event);
 
     if (liveWindow) {
@@ -263,24 +273,8 @@ const EventLoadedHeader = React.memo(
       </Box>
     );
   },
+  areEventLoadedHeaderPropsEqual,
 );
-
-/**
- * The Outcome as the Order sheet names it. A threshold line's Outcome is just
- * "Yes" or "No", so it also names the line: "Yes · Josh Jacobs · 60+".
- */
-const orderOutcomeLabel = (
-  market: PredictMarket,
-  outcome: PredictOutcome,
-): string => {
-  const line = formatThresholdLine(market);
-  return line
-    ? strings('predict.market_groups.threshold_order_outcome', {
-        outcome: outcome.label,
-        line,
-      })
-    : outcome.label;
-};
 
 export const PredictEventScreen = (): React.ReactElement => {
   const navigation =
@@ -315,7 +309,9 @@ export const PredictEventScreen = (): React.ReactElement => {
     [listMarketIds, query.data, topChartMarketIds],
   );
   const liveEvent = useEventWithLiveData(venueId, query.data, { marketScope });
-  const { openOrderFlow } = usePredictOrderFlow();
+  const liveEventRef = useRef(liveEvent);
+  liveEventRef.current = liveEvent;
+  const { openBuyOrder, openCashOut } = usePredictOrderFlow();
   const [hasBlockingError, setHasBlockingError] = useState(false);
   const [rulesTarget, setRulesTarget] = useState<RulesTarget>(null);
   const [isSettlementInfoOpen, setIsSettlementInfoOpen] = useState(false);
@@ -328,20 +324,41 @@ export const PredictEventScreen = (): React.ReactElement => {
       ),
     });
   }
-  const topChartMarkets = useMemo(
-    () =>
-      (topChart?.marketIds ?? []).flatMap((marketId) => {
-        const market = liveEvent?.markets.find(
-          (candidate) => candidate.id === marketId,
-        );
-        return market ? [market] : [];
-      }),
-    [liveEvent?.markets, topChart],
-  );
-  const winnerQuotes = useMemo(
-    () => (liveEvent ? findWinnerMarketQuotes(liveEvent) : undefined),
-    [liveEvent],
-  );
+  const prevTopChartMarketsRef = useRef<readonly PredictMarket[]>(NO_MARKETS);
+  const topChartMarkets = useMemo(() => {
+    const next = (topChart?.marketIds ?? []).flatMap((marketId) => {
+      const market = liveEvent?.markets.find(
+        (candidate) => candidate.id === marketId,
+      );
+      return market ? [market] : [];
+    });
+    const previous = prevTopChartMarketsRef.current;
+    if (
+      previous.length === next.length &&
+      previous.every((market, index) => market === next[index])
+    ) {
+      return previous;
+    }
+    prevTopChartMarketsRef.current = next;
+    return next;
+  }, [liveEvent?.markets, topChart]);
+  const prevWinnerQuotesRef = useRef<WinnerQuotes | undefined>(undefined);
+  const winnerQuotes = useMemo(() => {
+    const next = liveEvent ? findWinnerMarketQuotes(liveEvent) : undefined;
+    const previous = prevWinnerQuotesRef.current;
+    if (previous && next) {
+      const isSame =
+        previous.away.market === next.away.market &&
+        previous.away.outcome === next.away.outcome &&
+        previous.home.market === next.home.market &&
+        previous.home.outcome === next.home.outcome;
+      if (isSame) {
+        return previous;
+      }
+    }
+    prevWinnerQuotesRef.current = next;
+    return next;
+  }, [liveEvent]);
   const marketGroupCache = useRef<{
     markets: readonly PredictMarket[];
     projection: readonly MarketGroupProjection[];
@@ -401,52 +418,25 @@ export const PredictEventScreen = (): React.ReactElement => {
   const handleSettlementInfoClose = useCallback(() => {
     setIsSettlementInfoOpen(false);
   }, []);
-  /** Opens the shared Order flow as a Cash Out: a sell bounded by the
-   * Position's whole-contract size. Canonical identity comes from the
-   * presented Event; display context falls back to the Position's catalog
-   * context only when the live Event cannot supply it. */
   const handlePositionCashOut = useCallback(
     (position: PredictPosition) => {
-      if (!liveEvent) {
+      const currentEvent = liveEventRef.current;
+      if (!currentEvent) {
         return;
       }
-      const market = liveEvent.markets.find(
-        (candidate) => candidate.id === position.marketId,
-      );
-      const outcome = market?.outcomes.find(
-        (candidate) => candidate.side === position.side,
-      );
-      openOrderFlow({
-        action: 'sell',
-        eventId,
-        venueId,
-        marketId: position.marketId,
-        side: position.side,
-        outcomeLabel:
-          (market && outcome && orderOutcomeLabel(market, outcome)) ??
-          getOutcomeName(position.side, position.context),
-        eventTitle: liveEvent.title,
-        eventImageUrl: liveEvent.imageUrl,
-        maxContracts: Math.floor(Number(position.shares)),
-      });
+      openCashOut(position, currentEvent);
     },
-    [eventId, liveEvent, openOrderFlow, venueId],
+    [openCashOut],
   );
   const handleMarketOrder = useCallback(
     (market: PredictMarket, outcome: (typeof market.outcomes)[number]) => {
-      openOrderFlow({
-        action: 'buy',
-        eventId,
-        venueId,
-        marketId: market.id,
-        side: outcome.side,
-        outcomeLabel: orderOutcomeLabel(market, outcome),
-        eventTitle: liveEvent?.title ?? '',
-        eventImageUrl: liveEvent?.imageUrl,
-        askPrice: outcome.askPrice,
-      });
+      const currentEvent = liveEventRef.current;
+      if (!currentEvent) {
+        return;
+      }
+      openBuyOrder(currentEvent, market, outcome);
     },
-    [eventId, liveEvent?.title, liveEvent?.imageUrl, openOrderFlow, venueId],
+    [openBuyOrder],
   );
   if (liveEvent) {
     const event = liveEvent;

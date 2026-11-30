@@ -210,6 +210,17 @@ describe('EventCardUpDown', () => {
       expect(screen.queryByTestId(TestIds.delta(ID))).toBeNull();
     });
 
+    it('draws the first frame at once, measured while the skeleton showed', () => {
+      givenSeries(series('loading'));
+      const view = renderCard();
+
+      givenSeries(series('live', '60512.84', ['60480.10', '60512.84']));
+      view.rerender(<EventCardUpDown event={LIVE_EVENT} onPress={jest.fn()} />);
+
+      expect(screen.queryByTestId(TestIds.chartSkeleton(ID))).toBeNull();
+      expect(screen.getByTestId(TestIds.delta(ID))).toBeOnTheScreen();
+    });
+
     it.each(['stale', 'stopped'] as const)(
       'keeps the last data on a %s series and shows the timer',
       (status) => {
@@ -278,6 +289,36 @@ describe('EventCardUpDown', () => {
       expect(useLiveIndexSeries).toHaveBeenLastCalledWith('kalshi', ID, {
         enabled: false,
       });
+    });
+
+    it('shows the next window in the same slot after the last one gave up', () => {
+      // Gives up per card instance, like the real hook.
+      jest
+        .mocked(useWindowRollover)
+        .mockImplementation((_venueId, _eventId, isClosed) => {
+          const [hasGivenUp, setHasGivenUp] = React.useState(false);
+          React.useEffect(() => {
+            if (isClosed) setHasGivenUp(true);
+          }, [isClosed]);
+          return hasGivenUp;
+        });
+      const nextEvent: PredictEvent = {
+        ...LIVE_EVENT,
+        id: 'KXBTC15M-26NOV261830' as PredictEvent['id'],
+        startsAt: new Date(CLOSES_AT).toISOString() as PredictTimestamp,
+        closesAt: new Date(
+          CLOSES_AT + 15 * 60_000,
+        ).toISOString() as PredictTimestamp,
+      };
+      givenNow(CLOSES_AT + 1000);
+      const view = renderCard();
+      expect(screen.queryByTestId(TestIds.root('kalshi', ID))).toBeNull();
+
+      view.rerender(<EventCardUpDown event={nextEvent} onPress={jest.fn()} />);
+
+      expect(
+        screen.getByTestId(TestIds.root('kalshi', nextEvent.id)),
+      ).toBeOnTheScreen();
     });
 
     it('does not start the roll-over while the window is open', () => {

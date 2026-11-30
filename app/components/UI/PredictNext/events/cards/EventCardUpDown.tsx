@@ -381,7 +381,10 @@ const UpDownContent = ({
  */
 export const EventCardUpDown = (props: EventCardUpDownProps) => {
   const liveWindow = getEventLiveWindow(props.event);
+  // Keyed by the Event: a list that keys or recycles its cells by position
+  // (Explore's carousel) must not carry one window's closed or given-up state
+  // into the next window.
   return liveWindow ? (
-    <UpDownContent {...props} liveWindow={liveWindow} />
+    <UpDownContent key={props.event.id} {...props} liveWindow={liveWindow} />
   ) : null;
 };
