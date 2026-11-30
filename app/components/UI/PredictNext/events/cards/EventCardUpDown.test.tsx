@@ -250,6 +250,16 @@ describe('EventCardUpDown', () => {
 
       expect(useLiveIndexSeries).toHaveBeenCalledWith('kalshi', ID, {
         enabled: false,
+        opensAt: LIVE_EVENT.startsAt,
+      });
+    });
+
+    it("passes the window's open time, so no live data just after a roll-over waits out the open grace", () => {
+      renderCard();
+
+      expect(useLiveIndexSeries).toHaveBeenLastCalledWith('kalshi', ID, {
+        enabled: true,
+        opensAt: LIVE_EVENT.startsAt,
       });
     });
   });
@@ -296,6 +306,7 @@ describe('EventCardUpDown', () => {
       expect(screen.queryByTestId(TestIds.root('kalshi', ID))).toBeNull();
       expect(useLiveIndexSeries).toHaveBeenLastCalledWith('kalshi', ID, {
         enabled: false,
+        opensAt: LIVE_EVENT.startsAt,
       });
     });
 

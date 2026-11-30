@@ -303,7 +303,10 @@ const PredictFeedContent = ({
     [onOpenEvent],
   );
 
-  const renderLiveWindows = useCallback(
+  // An element, not a render function: FlatList mounts a function as a
+  // component type, so a new function on each live quote would remount the
+  // cards (their chart, timers and `index` watch). An element keeps them.
+  const liveWindowsHeader = useMemo(
     () =>
       liveWindowEvents.length > 0 ? (
         <Box
@@ -373,7 +376,7 @@ const PredictFeedContent = ({
         renderItem={renderItem}
         keyExtractor={getEventKey}
         ItemSeparatorComponent={EventSeparator}
-        ListHeaderComponent={renderLiveWindows}
+        ListHeaderComponent={liveWindowsHeader}
         ListEmptyComponent={listEmpty}
         ListFooterComponent={renderFooter}
         contentContainerStyle={listContentContainerStyle}

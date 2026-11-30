@@ -244,8 +244,11 @@ const UpDownContent = ({
   const hasGivenUp = useWindowRollover(event.venueId, event.id, isClosed);
 
   const isLiveAllowed = useLiveWindowAllowed();
+  // With the open time, a `no_live_data` error right after a roll-over waits
+  // out the open grace instead of counting toward the series' error limit.
   const series = useLiveIndexSeries(event.venueId, event.id, {
     enabled: isLiveAllowed && !hasGivenUp,
+    opensAt: liveWindow.startsAt,
   });
   const isPriceStale = series.status === 'stale' || series.status === 'stopped';
   const chartValues = usePointValues(series.points);
