@@ -152,18 +152,34 @@ const EventScreenLayout = ({
   );
 };
 
+interface EventLoadedHeaderProps {
+  event: PredictEvent;
+  winnerQuotes?: WinnerQuotes;
+  historyMarket?: PredictMarket;
+  topChartMarkets: readonly PredictMarket[];
+}
+
+// Live quote ticks produce a new event object even when the header's game
+// snapshot and charted markets did not change; compare only what the header reads.
+const areEventLoadedHeaderPropsEqual = (
+  previous: EventLoadedHeaderProps,
+  next: EventLoadedHeaderProps,
+): boolean =>
+  previous.winnerQuotes === next.winnerQuotes &&
+  previous.historyMarket === next.historyMarket &&
+  previous.topChartMarkets === next.topChartMarkets &&
+  previous.event.venueId === next.event.venueId &&
+  previous.event.startsAt === next.event.startsAt &&
+  getEventGame(previous.event) === getEventGame(next.event) &&
+  previous.event.markets.length > 1 === next.event.markets.length > 1;
+
 const EventLoadedHeader = React.memo(
   ({
     event,
     winnerQuotes,
     historyMarket,
     topChartMarkets,
-  }: {
-    event: PredictEvent;
-    winnerQuotes?: WinnerQuotes;
-    historyMarket?: PredictMarket;
-    topChartMarkets: readonly PredictMarket[];
-  }): React.ReactElement => {
+  }: EventLoadedHeaderProps): React.ReactElement => {
     const game = getEventGame(event);
 
     const renderMarketHistory = (): React.ReactNode => {
@@ -218,6 +234,7 @@ const EventLoadedHeader = React.memo(
       </Box>
     );
   },
+  areEventLoadedHeaderPropsEqual,
 );
 
 /**
@@ -281,20 +298,41 @@ export const PredictEventScreen = (): React.ReactElement => {
       ),
     });
   }
-  const topChartMarkets = useMemo(
-    () =>
-      (topChart?.marketIds ?? []).flatMap((marketId) => {
-        const market = liveEvent?.markets.find(
-          (candidate) => candidate.id === marketId,
-        );
-        return market ? [market] : [];
-      }),
-    [liveEvent?.markets, topChart],
-  );
-  const winnerQuotes = useMemo(
-    () => (liveEvent ? findWinnerMarketQuotes(liveEvent) : undefined),
-    [liveEvent],
-  );
+  const prevTopChartMarketsRef = useRef<readonly PredictMarket[]>(NO_MARKETS);
+  const topChartMarkets = useMemo(() => {
+    const next = (topChart?.marketIds ?? []).flatMap((marketId) => {
+      const market = liveEvent?.markets.find(
+        (candidate) => candidate.id === marketId,
+      );
+      return market ? [market] : [];
+    });
+    const previous = prevTopChartMarketsRef.current;
+    if (
+      previous.length === next.length &&
+      previous.every((market, index) => market === next[index])
+    ) {
+      return previous;
+    }
+    prevTopChartMarketsRef.current = next;
+    return next;
+  }, [liveEvent?.markets, topChart]);
+  const prevWinnerQuotesRef = useRef<WinnerQuotes | undefined>(undefined);
+  const winnerQuotes = useMemo(() => {
+    const next = liveEvent ? findWinnerMarketQuotes(liveEvent) : undefined;
+    const previous = prevWinnerQuotesRef.current;
+    if (previous && next) {
+      const isSame =
+        previous.away.market === next.away.market &&
+        previous.away.outcome === next.away.outcome &&
+        previous.home.market === next.home.market &&
+        previous.home.outcome === next.home.outcome;
+      if (isSame) {
+        return previous;
+      }
+    }
+    prevWinnerQuotesRef.current = next;
+    return next;
+  }, [liveEvent]);
   const marketGroupCache = useRef<{
     markets: readonly PredictMarket[];
     projection: readonly MarketGroupProjection[];
@@ -351,12 +389,15 @@ export const PredictEventScreen = (): React.ReactElement => {
    * Position's whole-contract size. Canonical identity comes from the
    * presented Event; display context falls back to the Position's catalog
    * context only when the live Event cannot supply it. */
+  const liveEventRef = useRef(liveEvent);
+  liveEventRef.current = liveEvent;
   const handlePositionCashOut = useCallback(
     (position: PredictPosition) => {
-      if (!liveEvent) {
+      const currentEvent = liveEventRef.current;
+      if (!currentEvent) {
         return;
       }
-      const market = liveEvent.markets.find(
+      const market = currentEvent.markets.find(
         (candidate) => candidate.id === position.marketId,
       );
       const outcome = market?.outcomes.find(
@@ -371,12 +412,12 @@ export const PredictEventScreen = (): React.ReactElement => {
         outcomeLabel:
           (market && outcome && orderOutcomeLabel(market, outcome)) ??
           getOutcomeName(position.side, position.context),
-        eventTitle: liveEvent.title,
-        eventImageUrl: liveEvent.imageUrl,
+        eventTitle: currentEvent.title,
+        eventImageUrl: currentEvent.imageUrl,
         maxContracts: Math.floor(Number(position.shares)),
       });
     },
-    [eventId, liveEvent, openOrderFlow, venueId],
+    [eventId, openOrderFlow, venueId],
   );
   const handleMarketOrder = useCallback(
     (market: PredictMarket, outcome: (typeof market.outcomes)[number]) => {

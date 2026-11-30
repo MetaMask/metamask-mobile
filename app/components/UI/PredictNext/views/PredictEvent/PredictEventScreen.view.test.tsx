@@ -24,6 +24,7 @@ import { focusManager } from '@tanstack/react-query';
 import NetInfo from '@react-native-community/netinfo';
 import type NetInfoMock from '../../../../../__mocks__/@react-native-community/netinfo';
 import {
+  FlatList,
   processColor,
   StyleSheet,
   type NativeScrollEvent,
@@ -64,6 +65,8 @@ import {
   type PredictLiveDataClientOptions,
 } from '../../adapters/remote/PredictLiveDataClient';
 import { EVENT_LIST_LIVE_MARKET_BUDGET } from './internal/EventMarketList';
+// eslint-disable-next-line import-x/no-namespace -- spy on the named `GameEventHeader` export
+import * as EventHeaders from './internal/EventHeaders';
 import { TOP_CHART_MARKET_LIMIT } from './internal/selectTopChartMarkets';
 
 const venueId = 'kalshi' as PredictVenueId;
@@ -2717,6 +2720,78 @@ describe('PredictEventScreen', () => {
         ).toHaveTextContent('31¢'),
       );
       expect(callsSince(before)).toEqual([]);
+    });
+
+    it('skips EventLoadedHeader re-renders and keeps list callbacks stable on unrelated live quote ticks', async () => {
+      const gameHeaderSpy = jest.spyOn(EventHeaders, 'GameEventHeader');
+      try {
+        const { event, view } = await renderFullGame();
+        const total = event.markets.find((market) => market.id === FIRST_TOTAL);
+        if (!total) {
+          throw new Error(`No ${FIRST_TOTAL} in the fixture`);
+        }
+        const [yes, no] = total.outcomes;
+        const listBefore = view.UNSAFE_getByType(FlatList);
+        const renderItemBefore = listBefore.props.renderItem;
+        const separatorBefore = listBefore.props.ItemSeparatorComponent;
+        const headerRendersBefore = gameHeaderSpy.mock.calls.length;
+
+        act(() => {
+          publishPredictNextQuoteUpdate({
+            venueId,
+            marketId: total.id,
+            outcomes: [
+              {
+                id: yes.id,
+                side: yes.side,
+                askPrice: '0.31' as PredictDecimal,
+              },
+              { id: no.id, side: no.side, askPrice: '0.69' as PredictDecimal },
+            ],
+            updatedAt: '2026-09-11T03:00:00.000Z' as PredictTimestamp,
+          });
+        });
+
+        await waitFor(() =>
+          expect(
+            view.getByTestId(
+              MarketGroupCardTestIds.outcomeButton(
+                'nfl-total-points',
+                FIRST_TOTAL,
+                'yes',
+              ),
+            ),
+          ).toHaveTextContent('31¢'),
+        );
+
+        const listAfter = view.UNSAFE_getByType(FlatList);
+        expect(gameHeaderSpy.mock.calls.length).toBe(headerRendersBefore);
+        expect(listAfter.props.renderItem).toBe(renderItemBefore);
+        expect(listAfter.props.ItemSeparatorComponent).toBe(separatorBefore);
+
+        act(() => {
+          publishPredictNextGameLiveUpdate({
+            venueId,
+            eventId: event.id,
+            type: 'football_game',
+            status: 'in_progress',
+            score: { away: '28', home: '24' },
+            period: 'Q4',
+            clock: '01:12',
+            observedAt: '2026-09-11T03:01:00.000Z' as PredictTimestamp,
+          });
+        });
+
+        await waitFor(() =>
+          expect(
+            within(
+              view.getByTestId(PredictEventScreenTestIds.GAME_HEADER),
+            ).getByTestId(PredictEventScreenTestIds.teamScore('away'), HIDDEN),
+          ).toHaveTextContent('28'),
+        );
+      } finally {
+        gameHeaderSpy.mockRestore();
+      }
     });
 
     it('does not re-scope on scroll while the tab is within the live budget', async () => {
