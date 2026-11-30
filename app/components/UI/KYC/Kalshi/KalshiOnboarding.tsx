@@ -8,6 +8,7 @@ import { deriveKalshiScreen } from './kalshiScreen';
 import EmailLinkStep from './steps/EmailLinkStep/EmailLinkStep';
 import MFAStep from './steps/MFAStep/MFAStep';
 import ErrorStep from './steps/ErrorStep/ErrorStep';
+import PhoneLinkStep from './steps/PhoneLinkStep/PhoneLinkStep';
 import TermsStep from './steps/TermsStep/TermsStep';
 
 /**
@@ -42,6 +43,8 @@ const KalshiOnboarding = () => {
       return <TermsStep onBack={exit} />;
     case 'email':
       return <EmailLinkStep mfaSession={mfaSession} onBack={exit} />;
+    case 'phone':
+      return <PhoneLinkStep onBack={exit} />;
     case 'error':
       return <ErrorStep onBack={exit} />;
   }

@@ -51,6 +51,7 @@ function mockPage(name: string) {
 jest.mock('./steps/MFAStep/MFAStep', () => mockPage('confirm'));
 jest.mock('./steps/TermsStep/TermsStep', () => mockPage('terms'));
 jest.mock('./steps/EmailLinkStep/EmailLinkStep', () => mockPage('email'));
+jest.mock('./steps/PhoneLinkStep/PhoneLinkStep', () => mockPage('phone'));
 jest.mock('./steps/ErrorStep/ErrorStep', () => mockPage('error'));
 
 const refreshStep = Engine.context.VendorOnboardingController
@@ -102,6 +103,7 @@ describe('KalshiOnboarding', () => {
     ['mfa', 'none', 'confirm:false'],
     ['terms', 'none', 'terms'],
     ['kalshi_email_link', 'none', 'email'],
+    ['kalshi_phone_link', 'none', 'phone'],
     ['error', 'none', 'error'],
   ] as const)('shows the %s step (%s) on the %s page', (step, status, page) => {
     const screen = render(step, status);
