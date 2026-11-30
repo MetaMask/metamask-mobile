@@ -4,6 +4,7 @@ import BrowserView from '../page-objects/Browser/BrowserView';
 import TestSnaps from '../page-objects/Browser/TestSnaps';
 import SettingsView from '../page-objects/Settings/SettingsView';
 import SnapSettingsView from '../page-objects/Settings/SnapSettingsView';
+import SnapsSettingsListView from '../page-objects/Settings/SnapsSettingsListView';
 import TrendingView from '../page-objects/Trending/TrendingView';
 import TabBarComponent from '../page-objects/wallet/TabBarComponent';
 import WalletView from '../page-objects/wallet/WalletView';
@@ -46,6 +47,7 @@ export const navigateFromBrowserToSnapSettings = async (): Promise<void> => {
     description: 'Settings view title should be visible',
   });
   await SettingsView.tapSnaps();
+  await SnapsSettingsListView.expectVisible();
 };
 
 /**
@@ -55,7 +57,7 @@ export const navigateFromBrowserToSnapSettings = async (): Promise<void> => {
  */
 export const navigateFromSnapSettingsToBrowser = async (): Promise<void> => {
   await SnapSettingsView.tapBackButton();
-  await SnapSettingsView.tapListBackButton();
+  await SnapsSettingsListView.tapBackButton();
 
   await Assertions.expectElementToBeVisible(SettingsView.title, {
     timeout: 10_000,
