@@ -134,11 +134,7 @@ describe('useConfirmReject', () => {
   });
 
   it('navigates to the wallet tab when navigateToHome is set', async () => {
-    const navigateSpy = jest.fn();
-    useNavigationMock.mockReturnValue({
-      goBack: jest.fn(),
-      navigate: navigateSpy,
-    } as unknown as ReturnType<typeof useNavigation>);
+    const navigateSpy = jest.mocked(useNavigationMock().navigate);
     jest.spyOn(QRHardwareHook, 'useQRHardwareContext').mockReturnValue({
       cancelQRScanRequestIfPresent: jest.fn().mockResolvedValue(undefined),
     } as unknown as QRHardwareHook.QRHardwareContextType);
@@ -147,8 +143,7 @@ describe('useConfirmReject', () => {
       state: personalSignatureConfirmationState,
     });
 
-    result?.current?.onReject(undefined, true, true);
-    await flushPromises();
+    await result?.current?.onReject(undefined, true, true);
 
     expect(navigateSpy).toHaveBeenCalledWith(Routes.WALLET.HOME);
   });
