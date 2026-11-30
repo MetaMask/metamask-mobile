@@ -8,6 +8,7 @@ import {
 } from '@metamask/eth-money-mpc-keyring/v2';
 import { MpcMoneyKeyring as RealMpcMoneyKeyring } from '@metamask/eth-money-mpc-keyring';
 import { MpcMoneyKeyring } from './MpcMoneyKeyring';
+import { importLegacyBackup } from './legacy-backup-import';
 
 // Only dev is deployed so far.
 const MPC_CLOUD_URL =
@@ -98,26 +99,49 @@ export function buildRealMpcMoneyKeyringBuilder({
     // Lazy so builds without the real keyring never load the native module.
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const { cl24Lib, dkls23Lib } = require('@metamask/mpc-react-native');
-    return new RealMpcMoneyKeyring({
+    const getProfileToken = async (options?: {
+      twoFactor?: boolean;
+      challenge?: Uint8Array;
+    }) => {
+      if (options?.twoFactor && twoFactorTokenProvider) {
+        return twoFactorTokenProvider();
+      }
+      if (options?.twoFactor && options.challenge && getTwoFactorApproval) {
+        return getTwoFactorApproval(options.challenge);
+      }
+      if (options?.twoFactor && !options.challenge && getTwoFactorToken) {
+        return getTwoFactorToken();
+      }
+      return getBearerToken();
+    };
+
+    // Temporary: falls back to backups made with the old dev key. Remove with importLegacyBackup.
+    class LegacyBackupMpcMoneyKeyring extends RealMpcMoneyKeyring {
+      async setup() {
+        try {
+          await super.setup();
+        } catch (error) {
+          try {
+            await importLegacyBackup({
+              keyring: this,
+              cloudURL: MPC_CLOUD_URL,
+              getTwoFactorProfileToken: async () =>
+                getProfileToken({ twoFactor: true }),
+              getBearerToken,
+            });
+          } catch {
+            throw error;
+          }
+        }
+      }
+    }
+
+    return new LegacyBackupMpcMoneyKeyring({
       cl24Lib,
       dkls23Lib,
       cloudURL: MPC_CLOUD_URL,
       relayerURL: MPC_RELAYER_URL,
-      getProfileToken: async (options?: {
-        twoFactor?: boolean;
-        challenge?: Uint8Array;
-      }) => {
-        if (options?.twoFactor && twoFactorTokenProvider) {
-          return twoFactorTokenProvider();
-        }
-        if (options?.twoFactor && options.challenge && getTwoFactorApproval) {
-          return getTwoFactorApproval(options.challenge);
-        }
-        if (options?.twoFactor && !options.challenge && getTwoFactorToken) {
-          return getTwoFactorToken();
-        }
-        return getBearerToken();
-      },
+      getProfileToken,
       getPrimaryMnemonic,
       webSocket: WebSocket,
     });

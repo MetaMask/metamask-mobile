@@ -3,12 +3,25 @@ import {
   buildRealMpcMoneyKeyringBuilder,
   setMpcTwoFactorTokenProvider,
 } from './mpc-money-keyring-builder';
+import { importLegacyBackup } from './legacy-backup-import';
+
+const mockSetup = jest.fn();
 
 jest.mock('@metamask/eth-money-mpc-keyring', () => ({
-  MpcMoneyKeyring: Object.assign(
-    jest.fn().mockImplementation((options) => ({ options })),
-    { type: 'MPC Money Keyring' },
-  ),
+  MpcMoneyKeyring: class {
+    static type = 'MPC Money Keyring';
+    options: unknown;
+    constructor(options: unknown) {
+      this.options = options;
+    }
+    async setup() {
+      return mockSetup();
+    }
+  },
+}));
+
+jest.mock('./legacy-backup-import', () => ({
+  importLegacyBackup: jest.fn(),
 }));
 
 jest.mock('@metamask/mpc-react-native', () => ({
@@ -198,6 +211,52 @@ describe('buildRealMpcMoneyKeyringBuilder', () => {
       }),
     ).toBe('2fa-token');
     expect(getTwoFactorApproval).not.toHaveBeenCalled();
+  });
+
+  describe('setup with a backup made before the SRP-derived key', () => {
+    const buildSetupKeyring = () =>
+      buildRealMpcMoneyKeyringBuilder({
+        getBearerToken: jest.fn().mockResolvedValue(TOKEN),
+        getPrimaryMnemonic: jest.fn(),
+        getTwoFactorToken: jest.fn().mockResolvedValue('aal2-token'),
+      })() as unknown as { setup: () => Promise<void> };
+
+    afterEach(() => {
+      mockSetup.mockReset();
+      jest.mocked(importLegacyBackup).mockReset();
+    });
+
+    it('does not touch the old backup when setup succeeds', async () => {
+      mockSetup.mockResolvedValue(undefined);
+
+      await buildSetupKeyring().setup();
+
+      expect(importLegacyBackup).not.toHaveBeenCalled();
+    });
+
+    it('imports the old backup with a 2-step verified token when setup fails', async () => {
+      mockSetup.mockRejectedValue(new Error('decrypt failed'));
+      jest.mocked(importLegacyBackup).mockResolvedValue(undefined);
+      const keyring = buildSetupKeyring();
+
+      await keyring.setup();
+
+      const [options] = jest.mocked(importLegacyBackup).mock.calls[0];
+      expect(options.keyring).toBe(keyring);
+      expect(options.cloudURL).toBe(
+        'https://mpc-service.dev-api.cx.metamask.io/v1',
+      );
+      expect(await options.getTwoFactorProfileToken()).toBe('aal2-token');
+      expect(await options.getBearerToken()).toBe(TOKEN);
+    });
+
+    it('rejects with the setup error when the old backup cannot be imported either', async () => {
+      const error = new Error('decrypt failed');
+      mockSetup.mockRejectedValue(error);
+      jest.mocked(importLegacyBackup).mockRejectedValue(new Error('404'));
+
+      await expect(buildSetupKeyring().setup()).rejects.toBe(error);
+    });
   });
 
   it('leaves MFA decisions to the backend', () => {
