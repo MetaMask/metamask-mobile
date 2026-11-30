@@ -7,18 +7,65 @@ const baseConfig = require('./babel.config');
 // plugin name for both string and `[name, options]` forms — otherwise the global
 // inliner survives here and bakes env vars into every file at transform time,
 // defeating the per-file `exclude` list below (e.g. app/util/environment.ts).
-const eagerImports =
-  /^(react|react-native|react-native-reanimated|react-native-worklets|react-native-gesture-handler|react-native-get-random-values|react-native-url-polyfill|@ethersproject\/shims|reflect-metadata|i18n-js|@metamask\/native-utils|@keystonehq\/ur-decoder|.*usePredictOrderPreview)(\/|$)/;
+const eagerPackages = [
+  'react',
+  'react-native',
+  'react-native-reanimated',
+  'react-native-worklets',
+  'react-native-gesture-handler',
+  'react-native-get-random-values',
+  'react-native-url-polyfill',
+  '@ethersproject/shims',
+  'reflect-metadata',
+  'i18n-js',
+  '@metamask/native-utils',
+  '@keystonehq/ur-decoder',
+];
 
-const lazyImports = (specifier) =>
-  !(
-    eagerImports.test(specifier) ||
-    /@testing-library\//.test(specifier) ||
-    /polyfill|shim/i.test(specifier) ||
-    /(^|\/)(app\/util\/test|util\/test|tests\/component-view|component-view|__mocks__|locales\/i18n|core\/Engine|store|deviceCapability|networkTierSnapshot|latencyStore)(\/|$)/.test(
-      specifier,
-    )
+// Any module named `usePredictOrderPreview`, whatever path it is imported
+// from, must also load eagerly.
+const eagerHook = 'usePredictOrderPreview';
+
+const isEagerImport = (specifier) =>
+  eagerPackages.some(
+    (name) => specifier === name || specifier.startsWith(`${name}/`),
+  ) ||
+  specifier.endsWith(eagerHook) ||
+  specifier.includes(`${eagerHook}/`);
+
+// Directories that must be imported eagerly from any test file.
+const eagerPathSegments = [
+  'app/util/test',
+  'util/test',
+  'tests/component-view',
+  'component-view',
+  '__mocks__',
+  'locales/i18n',
+  'core/Engine',
+  'store',
+  'deviceCapability',
+  'networkTierSnapshot',
+  'latencyStore',
+];
+
+// True when `value` contains `path` as a whole path segment: at the start,
+// the end, or between `/` separators.
+const hasPathSegment = (value, path) =>
+  value === path ||
+  value.startsWith(`${path}/`) ||
+  value.endsWith(`/${path}`) ||
+  value.includes(`/${path}/`);
+
+const lazyImports = (specifier) => {
+  const lowerCaseSpecifier = specifier.toLowerCase();
+  return !(
+    isEagerImport(specifier) ||
+    specifier.includes('@testing-library/') ||
+    lowerCaseSpecifier.includes('polyfill') ||
+    lowerCaseSpecifier.includes('shim') ||
+    eagerPathSegments.some((path) => hasPathSegment(specifier, path))
   );
+};
 
 const isExpoPreset = (preset) =>
   (Array.isArray(preset) ? preset[0] : preset) === 'babel-preset-expo';
@@ -38,6 +85,62 @@ const newPlugins = baseConfig.plugins.filter((plugin) => {
   const name = Array.isArray(plugin) ? plugin[0] : plugin;
   return name !== 'transform-inline-environment-variables';
 });
+
+// Files under these paths keep eager imports. `containsPath` matches a
+// path followed by a `/` directory boundary or the `.` of a file extension.
+const eagerOverridePaths = [
+  'app/components/Nav/App/App',
+  'app/components/Nav/App/ControllerEventToastBridge',
+  'app/components/Nav/App/index',
+  'app/components/Nav/Main',
+  'app/components/UI/Predict',
+  'app/components/UI/QRHardware',
+  'app/core/Multichain',
+  'app/components/UI/Rewards/utils',
+  'app/core/SDKConnect',
+  'app/core/WalletConnect',
+  'app/util/support',
+  'app/util/Logger',
+  'app/components/UI/NetworkModal',
+  'app/components/UI/Ramp/Aggregator/hooks',
+  'app/lib/ppom/ppom-util',
+  'app/selectors/featureFlagController',
+];
+
+// `.ts`/`.tsx` files directly under `app/core/` with these names keep eager
+// imports.
+const eagerAppCoreFiles = [
+  'AppStateEventListener',
+  'redux',
+  'AppConstants',
+  'processAttribution',
+  'DeeplinkManager',
+  'Analytics',
+  'RPCMethods/networkChecker',
+  'RPCMethods/networkChecker.util',
+];
+
+const eagerTestDirectories = ['tests/component-view', 'tests/integration'];
+
+const containsPath = (filename, path) =>
+  filename.includes(`/${path}/`) || filename.includes(`/${path}.`);
+
+const hasEagerAppCoreFile = (filename) =>
+  eagerAppCoreFiles.some((name) =>
+    ['.ts', '.tsx'].some((extension) =>
+      filename.endsWith(`/app/core/${name}${extension}`),
+    ),
+  );
+
+const keepsEagerImports = (filename) =>
+  eagerOverridePaths.some((path) => containsPath(filename, path)) ||
+  hasEagerAppCoreFile(filename) ||
+  eagerTestDirectories.some((directory) => filename.includes(`/${directory}/`));
+
+const isTestFile = (filename) =>
+  /\.(test|spec)\.[jt]sx?$/.test(filename) ||
+  filename.includes('app/util/test/') ||
+  filename.includes('app/util/deviceCapability/');
 
 const newOverrides = [
   ...baseConfig.overrides.map((override) => {
@@ -179,21 +282,11 @@ const newOverrides = [
     plugins: ['transform-inline-environment-variables'],
   },
   {
-    test: (filename) =>
-      /\/(app\/components\/Nav\/App\/(App|ControllerEventToastBridge|index)|app\/components\/Nav\/Main|app\/components\/UI\/Predict|app\/components\/UI\/QRHardware|app\/core\/Multichain|app\/components\/UI\/Rewards\/utils|app\/core\/SDKConnect|app\/core\/WalletConnect|app\/util\/support|app\/util\/Logger|app\/components\/UI\/NetworkModal|app\/components\/UI\/Ramp\/Aggregator\/hooks|app\/lib\/ppom\/ppom-util|app\/selectors\/featureFlagController)(\/|\.)/.test(
-        filename,
-      ) ||
-      /\/app\/core\/(AppStateEventListener|redux|AppConstants|processAttribution|DeeplinkManager|Analytics|RPCMethods\/networkChecker(\.util)?)\.tsx?$/.test(
-        filename,
-      ) ||
-      /\/tests\/(component-view|integration)\//.test(filename),
+    test: keepsEagerImports,
     presets: [['babel-preset-expo', { ...expoOptions, lazyImports: false }]],
   },
   {
-    test: (filename) =>
-      /\.(test|spec)\.[jt]sx?$/.test(filename) ||
-      /app\/util\/test\//.test(filename) ||
-      /app\/util\/deviceCapability\//.test(filename),
+    test: isTestFile,
     presets: [['babel-preset-expo', { ...expoOptions, lazyImports: false }]],
   },
 ];
