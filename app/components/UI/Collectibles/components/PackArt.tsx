@@ -1,8 +1,9 @@
-import React, { useState } from 'react';
+import React, { useState, type ReactNode } from 'react';
 import { collectiblesTestIds } from '../Collectibles.testIds';
 import { Image } from '../../primitives/Image';
 import { View } from '../../primitives/View';
 import { PackOpensBadge } from './PackOpensBadge';
+import { ArtworkFallback } from './ArtworkFallback';
 
 interface Props {
   code: string;
@@ -11,6 +12,7 @@ interface Props {
   className?: string;
   artClassName?: string;
   isBadgeAccessible?: boolean;
+  badge?: ReactNode;
 }
 
 export function PackArt({
@@ -20,6 +22,7 @@ export function PackArt({
   className = 'p-2',
   artClassName = 'h-56',
   isBadgeAccessible = true,
+  badge,
 }: Props) {
   const [failedImageUrl, setFailedImageUrl] = useState<string>();
   const hasArtFailed = failedImageUrl === imageUrl;
@@ -35,17 +38,21 @@ export function PackArt({
           testID={collectiblesTestIds.packsTileArt(code)}
         />
       ) : (
-        <View
-          className={`w-full rounded-lg bg-alternative ${artClassName}`}
+        <ArtworkFallback
+          className={`w-full rounded-lg ${artClassName}`}
           testID={collectiblesTestIds.packsTileArtPlaceholder(code)}
         />
       )}
-      <PackOpensBadge
-        className="absolute left-2 top-2"
-        code={code}
-        openedCount={openedCount}
-        isAccessible={isBadgeAccessible}
-      />
+      {badge ? (
+        <View className="absolute left-2 top-2">{badge}</View>
+      ) : (
+        <PackOpensBadge
+          className="absolute left-2 top-2"
+          code={code}
+          openedCount={openedCount}
+          isAccessible={isBadgeAccessible}
+        />
+      )}
     </View>
   );
 }
