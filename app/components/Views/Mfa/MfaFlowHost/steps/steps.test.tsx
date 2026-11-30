@@ -69,7 +69,7 @@ describe('IntroStep', () => {
     expect(
       getByText('Confirm with your device or password manager'),
     ).toBeOnTheScreen();
-    expect(queryByText('Saved to this device')).toBeNull();
+    expect(queryByText('Saved to your password manager.')).toBeNull();
     fireEvent.press(getByTestId(MfaFlowSelectorsIDs.PRIMARY_BUTTON));
     expect(onAction).toHaveBeenCalledWith({ type: 'continue' });
   });
@@ -105,7 +105,7 @@ describe('IntroStep', () => {
       />,
     );
 
-    expect(getByText('Saved to this device')).toBeOnTheScreen();
+    expect(getByText('Saved to your password manager.')).toBeOnTheScreen();
     expect(
       getByTestId(`${MfaFlowSelectorsIDs.INTRO_METHOD}-email_otp-done`),
     ).toBeOnTheScreen();
