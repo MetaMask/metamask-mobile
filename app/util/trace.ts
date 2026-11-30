@@ -146,6 +146,9 @@ export enum TraceName {
   SwapQuoteFetch = 'Swap Quote Fetch',
   SwapTokenSearch = 'Swap Token Search',
   SwapPopularTokensFetch = 'Swap Popular Tokens Fetch',
+  RecurringOrdersListReady = 'Recurring Orders List Ready',
+  RecurringOrderCreate = 'Recurring Order Create',
+  RecurringOrderCancel = 'Recurring Order Cancel',
   Card = 'Card',
   // Earn
   EarnDepositScreen = 'Earn Deposit Screen',
@@ -302,6 +305,8 @@ export enum TraceName {
   PredictNextSearchEvents = 'PredictNext Search Events',
   PredictNextOrderPreview = 'PredictNext Order Preview',
   PredictNextOrderCommit = 'PredictNext Order Commit',
+  PredictNextWithdrawPreview = 'PredictNext Withdraw Preview',
+  PredictNextWithdrawCommit = 'PredictNext Withdraw Commit',
   PredictNextLiveDataConnect = 'PredictNext Live Data Connect',
   // mUSD Conversion
   MusdConversionNavigation = 'mUSD Conversion Navigation',
@@ -331,6 +336,10 @@ export enum TraceName {
   // Money Home Data Fetches
   MoneyActivityFetch = 'Money Activity Fetch',
   MoneyActivityVaultShareValuationsFetch = 'Money Activity Vault Share Valuations Fetch',
+  // Money 2-step verification setup
+  MoneyMfaSetup = 'Money MFA Setup',
+  MoneyMfaMigrationStart = 'Money MFA Migration Start',
+  MoneyMfaMigrationTransfer = 'Money MFA Migration Transfer',
   CardHomeDataFetch = 'Card Home Data Fetch',
   CardRedeemWithdraw = 'Card Redeem Withdraw',
   // Rewards
@@ -381,6 +390,7 @@ export enum TraceOperation {
   // Swap/Bridge
   BridgeScreenPerformance = 'bridge.screen.performance',
   BridgeDataFetch = 'bridge.data_fetch',
+  BridgeExecution = 'bridge.execution',
   // Accounts
   AccountCreate = 'account.create',
   AccountDiscover = 'account.discover',
@@ -417,6 +427,7 @@ export enum TraceOperation {
   // Money Home Performance
   MoneyHomePerformance = 'money.home.performance',
   MoneyAccountDataFetch = 'money.account.data_fetch',
+  MoneyMfaSetup = 'money.mfa.setup',
   // Rewards
   RewardsPerformance = 'rewards.performance',
   // Notifications & Braze Performance
@@ -655,7 +666,7 @@ export interface EndTraceRequest {
   /**
    * Final status to record on the span.
    */
-  status?: 'ok' | 'error';
+  status?: 'ok' | 'error' | 'cancelled';
 
   /**
    * Custom data to associate with the trace when ending it.
@@ -1022,9 +1033,16 @@ function endSentryTrace(request: EndTraceRequest): void {
   }
 
   if (request.status && pendingTrace.span) {
-    pendingTrace.span.setStatus({
-      code: request.status === 'ok' ? SPAN_STATUS_OK : SPAN_STATUS_ERROR,
-    });
+    if (request.status === 'ok') {
+      pendingTrace.span.setStatus({ code: SPAN_STATUS_OK });
+    } else if (request.status === 'cancelled') {
+      pendingTrace.span.setStatus({
+        code: SPAN_STATUS_ERROR,
+        message: 'cancelled',
+      });
+    } else {
+      pendingTrace.span.setStatus({ code: SPAN_STATUS_ERROR });
+    }
   }
 
   let endTimeRequest = timestamp;
