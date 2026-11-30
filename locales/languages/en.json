@@ -8815,14 +8815,14 @@
     "push_onboarding": {
       "onboarding": {
         "title": "Get instant updates",
-        "setup_error": "Couldn’t enable notifications. Try again or skip for now.",
-        "body": "Enable push notifications about transaction updates, prediction results, important news, and more based on how you use MetaMask.",
-        "enable": "Enable notifications",
+        "setup_error": "We couldn’t turn on notifications. Try again or skip for now.",
+        "body": "Get notifications about your transactions, prediction results, important news, and more based on how you use MetaMask.",
+        "enable": "Turn on notifications",
         "skip": "Skip for now",
         "preview_price": {
           "time": "Now",
           "title": "ETH is up 4.2% today",
-          "message": "Now at $2,334.23 - above price alert"
+          "message": "Now at $2,334.23, above your price alert"
         },
         "preview_transaction": {
           "time": "2m ago",
@@ -8831,8 +8831,8 @@
         },
         "preview_prediction": {
           "time": "14m ago",
-          "title": "🎉 Congrats, you won!",
-          "message": "$52.23 paid out - Team A vs Team B"
+          "title": "🎉 You won your prediction",
+          "message": "$52.23 paid out for Team A vs Team B"
         }
       },
       "new_user": {
