@@ -917,7 +917,11 @@ const AdvancedChart = forwardRef<AdvancedChartRef, AdvancedChartProps>(
       });
     }, [realtimeBar, isChartReady, postMessage]);
 
-    // Sync indicators prop (depends on chartReadyCount to re-fire on chart recreation)
+    // Sync indicators prop (depends on chartReadyCount to re-fire on chart recreation).
+    // `appliedIndicatorCount` re-runs the diff when an INDICATOR_ADDED/REMOVED ack
+    // lands: an indicator deselected while its create was still in flight is only
+    // in activeIndicatorsRef after the ack, so it is removed at that point.
+    // Re-posting ADD for still-pending creates is a no-op in the WebView.
     useEffect(() => {
       if (chartReadyCount === 0 || !indicatorsSyncReady) return;
 
@@ -939,6 +943,7 @@ const AdvancedChart = forwardRef<AdvancedChartRef, AdvancedChartProps>(
       indicators,
       chartReadyCount,
       indicatorsSyncReady,
+      appliedIndicatorCount,
       addIndicator,
       removeIndicator,
     ]);
