@@ -250,8 +250,8 @@ describeForPlatforms('MoneySplashView', () => {
   });
 
   it('returns to the previous screen when the CTA is pressed with a back redirect', async () => {
-    const { findByTestId, queryByTestId } = renderMoneySplashView({
-      pushedOverHost: true,
+    const { findByTestId, getByTestId, queryByTestId } = renderMoneySplashView({
+      pushedOverProbe: true,
       params: { postOnboardingRedirect: { type: 'back' } },
     });
 
@@ -260,6 +260,9 @@ describeForPlatforms('MoneySplashView', () => {
     await waitFor(() => {
       expect(queryByTestId(MoneySplashViewTestIds.CTA)).not.toBeOnTheScreen();
     });
+    expect(
+      getByTestId(getRouteParamsProbeTestId(Routes.MONEY.CONFIRMATIONS_ROOT)),
+    ).toBeOnTheScreen();
   });
 
   it('redirects once when the back CTA is pressed twice', async () => {
