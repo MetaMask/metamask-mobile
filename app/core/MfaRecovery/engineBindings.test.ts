@@ -29,16 +29,12 @@ describe('createMfaRecoveryService', () => {
   });
 
   it("builds the service with the run's options and the Engine messenger", () => {
-    const verifyMfa = jest.fn();
-
     const service = createMfaRecoveryService({
-      verifyMfa,
       approvalOperation: 'test.operation',
     });
 
     expect(service).toBeInstanceOf(MfaRecoveryService);
     expect(MfaRecoveryService).toHaveBeenCalledWith({
-      verifyMfa,
       approvalOperation: 'test.operation',
       messenger: { serviceMessengerFor: mockEngine.controllerMessenger },
     });
@@ -46,7 +42,7 @@ describe('createMfaRecoveryService', () => {
 
   it('reuses the service messenger while the Engine messenger is the same', () => {
     mockEngine.controllerMessenger = { name: 'root-reuse' };
-    const options = { verifyMfa: jest.fn(), approvalOperation: 'test' };
+    const options = { approvalOperation: 'test' };
 
     createMfaRecoveryService(options);
     createMfaRecoveryService(options);
@@ -59,7 +55,7 @@ describe('createMfaRecoveryService', () => {
   });
 
   it('builds a new service messenger when the Engine messenger changes', () => {
-    const options = { verifyMfa: jest.fn(), approvalOperation: 'test' };
+    const options = { approvalOperation: 'test' };
     mockEngine.controllerMessenger = { name: 'root-a' };
     createMfaRecoveryService(options);
     mockEngine.controllerMessenger = { name: 'root-b' };

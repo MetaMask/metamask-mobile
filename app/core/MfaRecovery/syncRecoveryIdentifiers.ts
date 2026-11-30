@@ -27,12 +27,13 @@ export async function syncRecoveryAfterEnroll(
   method: MfaMethod,
   options: SyncRecoveryAfterEnrollOptions,
 ): Promise<void> {
+  const { verifyMfa } = options;
   const service = createMfaRecoveryService({
-    ...options,
     approvalOperation: PASSWORDLESS_RECOVERY_SETUP_OPERATION,
   });
 
   if (service.getStatus() === 'NotEnabled') {
+    await verifyMfa();
     await service.setUp();
     return;
   }
@@ -42,6 +43,11 @@ export async function syncRecoveryAfterEnroll(
   }
 
   const unenrolledPasskeys = await service.getUnenrolledPasskeyIdentifiers();
+  if (unenrolledPasskeys.length === 0) {
+    return;
+  }
+
+  await verifyMfa();
   // Each addIdentifier acquires the recovery lock and advances the Cubist
   // epoch, so passkeys must be added sequentially rather than with Promise.all.
   await unenrolledPasskeys.reduce<Promise<void>>(
@@ -67,7 +73,6 @@ export async function removePasskeyFromRecovery(
   { verifyMfa }: RemovePasskeyFromRecoveryOptions,
 ): Promise<void> {
   const service = createMfaRecoveryService({
-    verifyMfa,
     approvalOperation: PASSWORDLESS_RECOVERY_SETUP_OPERATION,
   });
 
@@ -77,6 +82,7 @@ export async function removePasskeyFromRecovery(
 
   const passkey = await service.findEnrolledPasskeyIdentifier(credentialId);
   if (passkey) {
+    await verifyMfa();
     await service.removeIdentifier(passkey);
   }
 }

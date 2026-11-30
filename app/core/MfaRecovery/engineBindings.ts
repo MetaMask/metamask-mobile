@@ -29,9 +29,10 @@ function getServiceMessenger(): MfaRecoveryServiceMessenger {
 
 /**
  * Builds a recovery service for one run of a flow, wired to the Engine
- * controllers.
+ * controllers. The caller verifies the user before calling service methods
+ * that require it.
  *
- * @param options - How the run proves the user.
+ * @param options - The run's approval options.
  * @returns The service.
  */
 export function createMfaRecoveryService(

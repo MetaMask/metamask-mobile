@@ -140,7 +140,6 @@ function createService({
   siweAddress?: string | null;
   keyring?: ReturnType<typeof createTestKeyringController>;
 } = {}) {
-  const verifyMfa = jest.fn().mockResolvedValue(undefined);
   const requestMfaApproval = jest.fn(async () => ({ approval: 'aal2-token' }));
   Object.assign(controllers, {
     MfaRecoveryController: controller,
@@ -150,7 +149,6 @@ function createService({
   });
   const service = new MfaRecoveryService({
     messenger: createMfaRecoveryServiceTestMessenger(() => controllers),
-    verifyMfa,
     approvalOperation: OPERATION,
   });
   if (siweAddress !== null) {
@@ -160,7 +158,6 @@ function createService({
     service,
     controller,
     seedless,
-    verifyMfa,
     requestMfaApproval,
   };
 }
@@ -313,17 +310,6 @@ describe('MfaRecoveryService', () => {
   });
 
   describe('prepareRun', () => {
-    it('verifies the user before reading the identifiers', async () => {
-      const { service, verifyMfa, controller } = createService();
-
-      await service.prepareRun();
-
-      expect(verifyMfa).toHaveBeenCalledTimes(1);
-      expect(verifyMfa.mock.invocationCallOrder[0]).toBeLessThan(
-        controller.getIdentifiers.mock.invocationCallOrder[0],
-      );
-    });
-
     it('resumes a pending operation before resolving the identifiers', async () => {
       const controller = createController({ phase: 'pending' });
       const { service } = createService({ controller });
@@ -400,17 +386,6 @@ describe('MfaRecoveryService', () => {
 
       expect(() => run.passkeyIdentifier).toThrow(IdentifierNotApprovedError);
     });
-
-    it('does not read the identifiers when the user is not verified', async () => {
-      const { service, verifyMfa, controller } = createService();
-      verifyMfa.mockRejectedValueOnce(new Error('verification cancelled'));
-
-      await expect(service.prepareRun()).rejects.toThrow(
-        'verification cancelled',
-      );
-
-      expect(controller.getIdentifiers).not.toHaveBeenCalled();
-    });
   });
 
   describe('vault password methods', () => {
@@ -468,28 +443,6 @@ describe('MfaRecoveryService', () => {
         includeIdentifiers: false,
         reason: { operation: OPERATION },
       });
-    });
-  });
-
-  describe('verifyMfa', () => {
-    it('verifies once per instance', async () => {
-      const { service, verifyMfa } = createService();
-
-      await service.verifyMfa();
-      await service.verifyMfa();
-
-      expect(verifyMfa).toHaveBeenCalledTimes(1);
-    });
-
-    it('verifies again after a failed verification', async () => {
-      const { service, verifyMfa } = createService();
-      const error = new Error('verification failed');
-      verifyMfa.mockRejectedValueOnce(error);
-
-      await expect(service.verifyMfa()).rejects.toBe(error);
-      await service.verifyMfa();
-
-      expect(verifyMfa).toHaveBeenCalledTimes(2);
     });
   });
 
@@ -562,7 +515,7 @@ describe('MfaRecoveryService', () => {
         identifiers: [SIWE, PASSKEY, SOCIAL],
         authIdentifiers: [PASSKEY, SOCIAL],
       });
-      const { service, verifyMfa } = createService({ controller });
+      const { service } = createService({ controller });
 
       await expect(
         service.findRecoveryIdentifier({
@@ -570,7 +523,6 @@ describe('MfaRecoveryService', () => {
           canProveSocialIdentifier: true,
         }),
       ).resolves.toStrictEqual(PROVABLE_PASSKEY);
-      expect(verifyMfa).not.toHaveBeenCalled();
     });
 
     it('returns null for the passkey type when only social is approved', async () => {
@@ -593,7 +545,7 @@ describe('MfaRecoveryService', () => {
         identifiers: [SIWE, PASSKEY, SOCIAL],
         authIdentifiers: [PASSKEY, SOCIAL],
       });
-      const { service, verifyMfa } = createService({ controller });
+      const { service } = createService({ controller });
 
       await expect(
         service.findRecoveryIdentifier({
@@ -601,7 +553,6 @@ describe('MfaRecoveryService', () => {
           canProveSocialIdentifier: true,
         }),
       ).resolves.toBe(SOCIAL);
-      expect(verifyMfa).not.toHaveBeenCalled();
     });
 
     it('returns null for the social type when the social login cannot be proven', async () => {
@@ -666,21 +617,20 @@ describe('MfaRecoveryService', () => {
       });
     }
 
-    it('returns already_enabled without verifying when the vault is sealed', async () => {
+    it('returns already_enabled when the vault is sealed', async () => {
       const seedless = createSeedless();
       seedless.state.envelope = { v: 1, vaultAuthPubKey: 'pk' };
-      const { service, controller, verifyMfa } = createSetUpService({
+      const { service, controller } = createSetUpService({
         seedless,
       });
 
       await expect(service.setUp()).resolves.toBe('already_enabled');
-      expect(verifyMfa).not.toHaveBeenCalled();
       expect(controller.getIdentifiers).not.toHaveBeenCalled();
       expect(controller.register).not.toHaveBeenCalled();
     });
 
-    it('throws primary_account_unavailable without verifying when the keyring is locked', async () => {
-      const { service, verifyMfa } = createSetUpService({
+    it('throws primary_account_unavailable when the keyring is locked', async () => {
+      const { service } = createSetUpService({
         siweAddress: null,
         keyring: createTestKeyringController({ isUnlocked: false }),
       });
@@ -688,16 +638,14 @@ describe('MfaRecoveryService', () => {
       await expect(service.setUp()).rejects.toMatchObject({
         code: 'primary_account_unavailable',
       });
-      expect(verifyMfa).not.toHaveBeenCalled();
     });
 
-    it('verifies and resumes a pending operation', async () => {
+    it('resumes a pending operation', async () => {
       const controller = createController({ epoch: 0, phase: 'writing' });
-      const { service, verifyMfa } = createSetUpService({ controller });
+      const { service } = createSetUpService({ controller });
 
       await service.setUp();
 
-      expect(verifyMfa).toHaveBeenCalledTimes(1);
       expect(controller.resume).toHaveBeenCalledTimes(1);
     });
 
@@ -943,13 +891,12 @@ describe('MfaRecoveryService', () => {
   });
 
   describe('addIdentifier', () => {
-    it('verifies MFA and adds the identifier, authorizing with SIWE', async () => {
+    it('adds the identifier, authorizing with SIWE', async () => {
       const controller = createController({ identifiers: [SIWE, SOCIAL] });
-      const { service, verifyMfa } = createService({ controller });
+      const { service } = createService({ controller });
 
       const result = await service.addIdentifier(AUTH_PASSKEY);
 
-      expect(verifyMfa).toHaveBeenCalled();
       expect(controller.updateIdentifiers).toHaveBeenCalledWith(
         SIWE,
         [SIWE, SOCIAL, AUTH_PASSKEY],
