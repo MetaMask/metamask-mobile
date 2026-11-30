@@ -20,8 +20,8 @@ export const logKalshiError = (error: unknown): void => {
 };
 
 /**
- * Asks kyc-api for the step, for opening the flow and for polling. A failure
- * is logged and the saved step stays on screen.
+ * Asks kyc-api for the step when a screen opens. A failure is logged and the
+ * saved step stays on screen. An open decision keeps reading on its own.
  */
 export const refreshKalshiStep = async (): Promise<void> => {
   try {
