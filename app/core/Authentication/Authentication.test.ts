@@ -4681,12 +4681,10 @@ describe('Authentication', () => {
     });
 
     it('forgets the step kyc-api decided for each vendor', async () => {
-      // Act
       await (
         Authentication as unknown as { resetWalletState: () => Promise<void> }
       ).resetWalletState();
 
-      // Assert
       expect(
         Engine.context.VendorOnboardingController.reset,
       ).toHaveBeenCalledTimes(1);
