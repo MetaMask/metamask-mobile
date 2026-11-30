@@ -720,10 +720,6 @@ describeForPlatforms('TokenDetailsV1', () => {
       releaseSecurity();
     });
 
-    // Loading the security payload rewrites the tab strip, and the commit that
-    // adds Holders can land after the one `findByTestId` resolved on: the node
-    // it hands back is then already detached. Re-query the strip inside the
-    // wait so the element comes from the tree that is still mounted.
     await waitFor(() =>
       expect(getByTestId(TokenDetailsIds.tab('holders'))).toBeOnTheScreen(),
     );
@@ -733,7 +729,6 @@ describeForPlatforms('TokenDetailsV1', () => {
       resolveQuoteTokens(QUOTE_TOKENS);
     });
 
-    // Same rewrite when the quote-token list reveals Feed.
     await waitFor(() =>
       expect(getByTestId(TokenDetailsIds.tab('feed'))).toBeOnTheScreen(),
     );
