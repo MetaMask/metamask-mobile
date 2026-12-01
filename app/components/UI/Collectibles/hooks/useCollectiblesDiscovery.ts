@@ -1,4 +1,7 @@
-import { collectiblesQueries } from '../services/data/collectiblesQueries';
+import {
+  collectiblesQueries,
+  sortedPackTypes,
+} from '../services/data/collectiblesQueries';
 import { usePackPartnerAccount } from '../providers/pack-partner/hooks/usePackPartnerAccount';
 import { useInfiniteQuery, useQuery } from '@metamask/react-data-query';
 import { collectiblesDataScope } from '../services/data/queryKeys';
@@ -12,8 +15,6 @@ import type { CollectiblesSocialApiClient } from '../services/clients/Collectibl
 type Result<Key extends keyof CollectiblesApiClient> = Awaited<
   ReturnType<CollectiblesApiClient[Key]>
 >;
-
-const uniqueSorted = (ids: string[]) => [...new Set(ids)].sort();
 
 /** Fetch statistics for the model currently shown on Pack Detail. */
 export const usePackTypeStats = (packType: string) => {
@@ -105,7 +106,7 @@ export const useCollectiblesGreatestHits = (
 export const usePackSocialContext = (packTypes: string[]) => {
   const online = useNetworkTier() !== 'NONE';
   const account = usePackPartnerAccount();
-  const ids = uniqueSorted(packTypes);
+  const ids = sortedPackTypes(packTypes);
   return useQuery<
     Awaited<ReturnType<CollectiblesSocialApiClient['getPackSocialContext']>>
   >({

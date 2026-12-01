@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useLayoutEffect, useMemo, useRef } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import Engine from '../../../../core/Engine';
 import type { CollectiblesSocialApiClient } from '../services/clients/CollectiblesSocialApiClient';
@@ -19,46 +19,46 @@ function useSocialCommand<RequestValue, Result>(
   const account = usePackPartnerAccount();
   const scope = collectiblesDataScope(account);
   const enabled = online && Boolean(account);
-  const inFlight = useRef<Promise<Result> | undefined>(undefined);
-  const identity = `${scope}:${targetIdentity}`;
-  const activeIdentity = useRef(identity);
-  activeIdentity.current = identity;
-  const mounted = useRef(true);
-  useEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
+  const pending = useRef(new Set<string>());
+  const view = useMemo(
+    () => [scope, targetIdentity] as const,
+    [scope, targetIdentity],
+  );
+  const activeView = useRef<typeof view | null>(null);
+  useLayoutEffect(() => {
+    activeView.current = view;
+    return (): void => {
+      activeView.current = null;
     };
-  }, []);
+  }, [view]);
   const mutation = useMutation({
+    mutationKey: view,
     // Reject offline commands immediately rather than queueing them for reconnect.
     networkMode: 'always',
     retry: false,
     mutationFn: async (request: RequestValue) => {
       if (!enabled) {
-        return Promise.reject(
-          new Error(
-            'Social is unavailable while offline or without an account.',
-          ),
+        throw new Error(
+          'Social is unavailable while offline or without an account.',
         );
       }
-      if (inFlight.current) {
-        return Promise.reject(
-          new Error('A Social command is already pending.'),
-        );
-      }
-      const operation = execute(scope, request).then((result) => {
-        // The write still belongs to its original account. A stale completion
-        // must not close or acknowledge a different account/target's view.
-        if (!mounted.current || activeIdentity.current !== identity) {
+      const ensureCurrentView = (): void => {
+        if (activeView.current !== view) {
           throw new Error('The Social command view has changed.');
         }
-        return result;
-      });
-      inFlight.current = operation;
-      return operation.finally(() => {
-        if (inFlight.current === operation) inFlight.current = undefined;
-      });
+      };
+      ensureCurrentView();
+      const identity = JSON.stringify(view);
+      if (pending.current.has(identity)) {
+        throw new Error('A Social command is already pending.');
+      }
+      pending.current.add(identity);
+      try {
+        // A write belongs to the view that started it, even after switching away and back.
+        return await execute(scope, request).finally(ensureCurrentView);
+      } finally {
+        pending.current.delete(identity);
+      }
     },
   });
   return { ...mutation, enabled };

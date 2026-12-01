@@ -629,7 +629,7 @@ export class MockCollectiblesApiClient implements CollectiblesApiClient {
             ? [pack.opening.occurredAt]
             : [],
         )
-        .sort();
+        .sort((a, b) => Date.parse(a) - Date.parse(b));
       return {
         ...species,
         imageUrl: `${spriteRoot}/${species.id}.png`,

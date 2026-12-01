@@ -103,7 +103,7 @@ export class CollectiblesApiDataService extends BaseDataService<
     scope: string,
     request: Request<'getCardStats'>,
   ): Promise<Result<'getCardStats'>> {
-    return this.fetchQuery({
+    return await this.fetchQuery({
       queryKey: collectiblesQueries.api('getCardStats', scope, request),
       staleTime: 2000,
       queryFn: async () =>
@@ -117,7 +117,7 @@ export class CollectiblesApiDataService extends BaseDataService<
     scope: string,
     request: Request<'getPackTypeStats'>,
   ): Promise<Result<'getPackTypeStats'>> {
-    return this.fetchQuery({
+    return await this.fetchQuery({
       queryKey: collectiblesQueries.api('getPackTypeStats', scope, request),
       staleTime: 2000,
       queryFn: async () =>
@@ -131,7 +131,7 @@ export class CollectiblesApiDataService extends BaseDataService<
     scope: string,
     request: Request<'getPacks'>,
   ): Promise<Result<'getPacks'>> {
-    return this.fetchQuery({
+    return await this.fetchQuery({
       queryKey: collectiblesQueries.api('getPacks', scope, request),
       staleTime: 10_000,
       queryFn: async () =>
@@ -144,7 +144,7 @@ export class CollectiblesApiDataService extends BaseDataService<
     request: Omit<Request<'getWalletHistory'>, 'cursor'>,
     cursor?: string,
   ): Promise<Result<'getWalletHistory'>> {
-    return this.fetchInfiniteQuery(
+    return await this.fetchInfiniteQuery(
       {
         queryKey: collectiblesQueries.api('getWalletHistory', scope, request),
         staleTime: 10000,
@@ -166,7 +166,7 @@ export class CollectiblesApiDataService extends BaseDataService<
     scope: string,
     request: Request<'getPokedex'>,
   ): Promise<Result<'getPokedex'>> {
-    return this.fetchQuery({
+    return await this.fetchQuery({
       queryKey: collectiblesQueries.api('getPokedex', scope, request),
       staleTime: 10000,
       queryFn: async () =>
@@ -180,7 +180,7 @@ export class CollectiblesApiDataService extends BaseDataService<
     scope: string,
     request: Request<'getWalletSummary'>,
   ): Promise<Result<'getWalletSummary'>> {
-    return this.fetchQuery({
+    return await this.fetchQuery({
       queryKey: collectiblesQueries.api('getWalletSummary', scope, request),
       staleTime: 10000,
       queryFn: async () =>
@@ -195,7 +195,7 @@ export class CollectiblesApiDataService extends BaseDataService<
     request: PackCatalogueRequest,
   ): Promise<Result<'getPackTypes'>> {
     const normalized = normalizePackCatalogueRequest(request);
-    return this.fetchQuery({
+    return await this.fetchQuery({
       queryKey: collectiblesQueries.api('getPackTypes', scope, normalized),
       staleTime: 0,
       gcTime: 0,

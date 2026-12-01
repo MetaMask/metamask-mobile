@@ -135,7 +135,7 @@ export class CollectiblesSocialApiDataService extends BaseDataService<
       ...request,
       packTypes: uniqueBatch(request.packTypes),
     };
-    return this.fetchQuery({
+    return await this.fetchQuery({
       queryKey: collectiblesQueries.social(
         'getPackSocialContext',
         scope,
@@ -154,7 +154,7 @@ export class CollectiblesSocialApiDataService extends BaseDataService<
     request: Omit<Request<'getLeaderboard'>, 'cursor'>,
     cursor?: string,
   ): Promise<Result<'getLeaderboard'>> {
-    return this.fetchInfiniteQuery(
+    return await this.fetchInfiniteQuery(
       {
         queryKey: collectiblesQueries.social('getLeaderboard', scope, request),
         staleTime: 300000,
@@ -177,7 +177,7 @@ export class CollectiblesSocialApiDataService extends BaseDataService<
     request: Omit<Request<'getFeed'>, 'cursor'>,
     cursor?: string,
   ): Promise<Result<'getFeed'>> {
-    return this.fetchInfiniteQuery(
+    return await this.fetchInfiniteQuery(
       {
         queryKey: collectiblesQueries.social('getFeed', scope, request),
         staleTime: 10000,
@@ -199,7 +199,7 @@ export class CollectiblesSocialApiDataService extends BaseDataService<
     scope: string,
     request: Request<'getProfile'>,
   ): Promise<Result<'getProfile'>> {
-    return this.fetchQuery({
+    return await this.fetchQuery({
       queryKey: collectiblesQueries.social('getProfile', scope, request),
       staleTime: 10000,
       queryFn: async () =>
@@ -224,7 +224,7 @@ export class CollectiblesSocialApiDataService extends BaseDataService<
     scope: string,
     request: Request<'getProfileFavoritePacks'>,
   ): Promise<Result<'getProfileFavoritePacks'>> {
-    return this.fetchQuery({
+    return await this.fetchQuery({
       queryKey: collectiblesQueries.social(
         'getProfileFavoritePacks',
         scope,
@@ -243,7 +243,7 @@ export class CollectiblesSocialApiDataService extends BaseDataService<
     request: Omit<Request<'getProfileCollectibles'>, 'cursor'>,
     cursor?: string,
   ): Promise<Result<'getProfileCollectibles'>> {
-    return this.fetchInfiniteQuery(
+    return await this.fetchInfiniteQuery(
       {
         queryKey: collectiblesQueries.social(
           'getProfileCollectibles',
@@ -268,7 +268,7 @@ export class CollectiblesSocialApiDataService extends BaseDataService<
     scope: string,
     request: Request<'getProfilePokedex'>,
   ): Promise<Result<'getProfilePokedex'>> {
-    return this.fetchQuery({
+    return await this.fetchQuery({
       queryKey: collectiblesQueries.social('getProfilePokedex', scope, request),
       staleTime: 10000,
       queryFn: async () =>
@@ -283,7 +283,7 @@ export class CollectiblesSocialApiDataService extends BaseDataService<
     request: Omit<Request<'getComments'>, 'cursor'>,
     cursor?: string,
   ): Promise<Result<'getComments'>> {
-    return this.fetchInfiniteQuery(
+    return await this.fetchInfiniteQuery(
       {
         queryKey: collectiblesQueries.social('getComments', scope, request),
         staleTime: 10000,

@@ -222,7 +222,7 @@ export class CollectiblesController extends BaseController<
 > {
   readonly #packPartner: PackPartnerProvider;
 
-  readonly #checkpoint?: () => Promise<void>;
+  readonly #checkpoint?: (state?: CollectiblesControllerState) => Promise<void>;
 
   #journalQuarantined: boolean;
 
@@ -249,8 +249,9 @@ export class CollectiblesController extends BaseController<
     try {
       state = persist ? restoreControllerState(persistedState) : {};
     } catch {
-      // Keep the unreadable journal on disk. Other wallet features can still start.
-      state = restoreControllerState(undefined);
+      // Engine only schedules an initial write for non-empty projections.
+      // Expose no persisted fields until a wallet reset replaces the journal.
+      state = getDefaultCollectiblesControllerState();
       quarantined = true;
     }
     const now = packPartner?.now ?? Date.now;
@@ -299,9 +300,9 @@ export class CollectiblesController extends BaseController<
     this.#journalQuarantined = quarantined;
     this.#checkpoint =
       persist &&
-      (async () => {
+      (async (snapshot = this.state) => {
         const projection = deriveStateFromMetadata(
-          this.state,
+          snapshot,
           metadata,
           'persist',
         );
@@ -470,16 +471,32 @@ export class CollectiblesController extends BaseController<
     return this.#writableProvider.sellCard(params);
   }
 
-  /**
-   * Invalidates provider work and clears feature state when the wallet resets.
-   */
-  async clearState(): Promise<void> {
-    if (!this.#checkpoint) return;
+  /** Resets the memory-only controller registered before journal persistence is enabled. */
+  clearState(): void {
+    if (this.#checkpoint) {
+      throw new Error(
+        'Use clearStateAndPersist to reset the Collectibles journal',
+      );
+    }
+    this.update(() => getDefaultCollectiblesControllerState());
+  }
+
+  /** Fences provider work and acknowledges the journal reset before the wallet reopens. */
+  async clearStateAndPersist(): Promise<void> {
+    if (!this.#checkpoint) return this.clearState();
+    const emptyJournal = restoreControllerState(undefined);
+    if (this.#journalQuarantined) {
+      // Publishing first would let background persistence overwrite the unreadable
+      // file even if the explicit reset fails. No provider work can run in quarantine.
+      await this.#checkpoint(emptyJournal);
+      this.#journalQuarantined = false;
+      this.update(() => emptyJournal);
+      return;
+    }
     this.#packPartner.clearState();
     // Reset every network archive as well as the active provider. Otherwise a
     // later environment switch could restore the previous wallet's operations.
-    this.update(() => restoreControllerState(undefined));
+    this.update(() => emptyJournal);
     await this.#checkpoint();
-    this.#journalQuarantined = false;
   }
 }

@@ -7,11 +7,11 @@ import type {
   PackPartnerPackOperationStatus,
 } from '../types/packPartner';
 
-const TERMINAL_STATUSES: readonly PackPartnerPackOperationStatus[] = [
+const TERMINAL_STATUSES = new Set<PackPartnerPackOperationStatus>([
   'opened',
   'expired',
   'failed',
-];
+]);
 
 /**
  * Whether the operation reached its final status.
@@ -21,11 +21,11 @@ const TERMINAL_STATUSES: readonly PackPartnerPackOperationStatus[] = [
  */
 export const isOperationTerminal = (
   operation: PackPartnerPackOperation,
-): boolean => TERMINAL_STATUSES.includes(operation.status);
+): boolean => TERMINAL_STATUSES.has(operation.status);
 
 /**
- * Operations the UI must surface: resumable (processing), opened (card to
- * reveal), expired, failed. Sorted newest first.
+ * Show submitted and paid purchases, unfinished card reveals, expirations and
+ * failures. A Turbo payout without a card has no reveal to resume.
  *
  * @param operations - Operations of the account, by memo.
  * @returns The operations needing attention.
@@ -33,9 +33,19 @@ export const isOperationTerminal = (
 export const getAttentionOperations = (
   operations: Record<string, PackPartnerPackOperation> | undefined,
 ): PackPartnerPackOperation[] =>
-  Object.values(operations ?? {}).sort(
-    (a, b) => b.createdAt - a.createdAt || b.memo.localeCompare(a.memo),
-  );
+  Object.values(operations ?? {})
+    .filter(({ status, revealCompleted, turboPayoutAmount }) => {
+      if (status === 'opened') {
+        return !revealCompleted && turboPayoutAmount === undefined;
+      }
+      return (
+        status === 'submitted' ||
+        status === 'paid' ||
+        status === 'expired' ||
+        status === 'failed'
+      );
+    })
+    .sort((a, b) => b.createdAt - a.createdAt || b.memo.localeCompare(a.memo));
 
 /** Optional fields a transition may set or remove. */
 const PATCHABLE_OPTIONAL_KEYS = [
