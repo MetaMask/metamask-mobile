@@ -13,6 +13,7 @@ import {
 export type SocialLoginFailureErrorCategory =
   | 'provider_login'
   | 'get_auth_tokens'
+  | 'identifier_validation'
   | 'seedless_auth';
 
 const ANDROID_GOOGLE_BROWSER_FALLBACK_ERROR_CODES: ReadonlySet<OAuthErrorType> =
@@ -26,14 +27,14 @@ const ANDROID_GOOGLE_BROWSER_FALLBACK_ERROR_CODES: ReadonlySet<OAuthErrorType> =
   ]);
 
 /**
- * Android Google One Tap failures retry in the system browser. Skip terminal
- * Social Login Failed for these errors so a successful fallback is not paired
- * with a Failed event for the same attempt.
+ * Android Google One Tap failures retry in the system browser. The identifier
+ * auth provider owns that retry; this also identifies the failure of the retry
+ * itself, which Onboarding reports as a failed fallback.
  */
 export function shouldAttemptAndroidGoogleBrowserFallback(
   error: unknown,
   socialConnectionType: string,
-): boolean {
+): error is OAuthError {
   return (
     Platform.OS === 'android' &&
     socialConnectionType === AuthConnection.Google &&
@@ -51,6 +52,70 @@ export function isPreOAuthSocialLoginFailure(error: OAuthError): boolean {
     error.code === OAuthErrorType.InvalidProvider ||
     error.code === OAuthErrorType.UnsupportedPlatform
   );
+}
+
+const IDENTIFIER_LOGIN_GET_AUTH_TOKENS_ERROR_CODES: ReadonlySet<OAuthErrorType> =
+  new Set([
+    OAuthErrorType.AuthServerError,
+    OAuthErrorType.InvalidGetAuthTokenParams,
+  ]);
+
+/**
+ * Step labels recorded by {@link markIdentifierLoginErrorCategory}. A WeakMap
+ * keeps the error object itself untouched, so callers that check
+ * `instanceof OAuthError` and `error.code` keep working.
+ */
+const identifierLoginErrorCategories = new WeakMap<
+  Error,
+  SocialLoginFailureErrorCategory
+>();
+
+/**
+ * Records which step of the identifier login produced `error`. The provider
+ * login and the auth-token exchange both run inside
+ * `MfaRecoveryController.authenticateIdentifier`, and the same error codes can
+ * come from either, so the failing step has to be recorded where it is known.
+ *
+ * @param error - The error being thrown. Non-`Error` values are returned as is.
+ * @param category - The step that failed.
+ * @returns The same `error`, so it can be rethrown inline.
+ */
+export function markIdentifierLoginErrorCategory<ThrownValue>(
+  error: ThrownValue,
+  category: SocialLoginFailureErrorCategory,
+): ThrownValue {
+  if (error instanceof Error) {
+    identifierLoginErrorCategories.set(error, category);
+  }
+  return error;
+}
+
+/**
+ * Classifies failures from the key-bound identifier login step
+ * (`authenticateIdentifier`) in {@link OAuthService.handleOAuthLogin}. Provider
+ * cancel / login and the auth-token exchange happen inside that call. The
+ * failing step is read from {@link markIdentifierLoginErrorCategory} first;
+ * unmarked auth-server errors still map to `get_auth_tokens`, since those codes
+ * only come from the token exchange. Checks on what the login returned
+ * (token binding, account match) are marked `identifier_validation`. Seedless
+ * authenticate is tracked separately as `seedless_auth`.
+ */
+export function getIdentifierLoginErrorCategory(
+  error: unknown,
+): SocialLoginFailureErrorCategory {
+  if (error instanceof Error) {
+    const markedCategory = identifierLoginErrorCategories.get(error);
+    if (markedCategory) {
+      return markedCategory;
+    }
+  }
+  if (
+    error instanceof OAuthError &&
+    IDENTIFIER_LOGIN_GET_AUTH_TOKENS_ERROR_CODES.has(error.code)
+  ) {
+    return 'get_auth_tokens';
+  }
+  return 'provider_login';
 }
 
 /**

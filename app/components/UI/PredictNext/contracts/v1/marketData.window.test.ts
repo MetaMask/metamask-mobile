@@ -200,6 +200,48 @@ describe('Event window contract', () => {
     expect(feed.events[0].window).toBeDefined();
     expect(feed.events[1].window).toBeUndefined();
   });
+  describe('Market result', () => {
+    it('keeps the winning side once the Market is determined', () => {
+      const event = parsePredictEvent(cryptoUpDownDeterminedEvent);
+
+      expect(event.markets[0].result).toBe('no');
+    });
+
+    it('keeps it once the Market is finalized', () => {
+      const event = parsePredictEvent(cryptoUpDownSettledEvent);
+
+      expect(event.markets[0].result).toBe('no');
+    });
+
+    it('has no result while the Market trades', () => {
+      const event = parsePredictEvent(liveEvent);
+
+      expect(event.markets[0].result).toBeUndefined();
+    });
+
+    it('reads a result the client does not know as no result, without rejecting the Event', () => {
+      const [market] = cryptoUpDownDeterminedEvent.markets;
+
+      const event = parsePredictEvent({
+        ...cryptoUpDownDeterminedEvent,
+        markets: [{ ...market, result: 'void' }],
+      });
+
+      expect(event.markets[0].status).toBe('determined');
+      expect(event.markets[0].result).toBeUndefined();
+    });
+
+    it('reads a null result as no result', () => {
+      const [market] = cryptoUpDownDeterminedEvent.markets;
+
+      const event = parsePredictEvent({
+        ...cryptoUpDownDeterminedEvent,
+        markets: [{ ...market, result: null }],
+      });
+
+      expect(event.markets[0].result).toBeUndefined();
+    });
+  });
 
   describe('tolerant optional fields', () => {
     it('keeps the window and drops a next round with a bad open time', () => {

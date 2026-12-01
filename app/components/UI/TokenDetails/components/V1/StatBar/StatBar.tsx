@@ -127,7 +127,7 @@ const StatBarItem: React.FC<StatBarItemProps> = ({
             fontWeight={FontWeight.Regular}
             color={TextColor.TextAlternative}
             numberOfLines={1}
-            twClassName="-mt-0.5"
+            className="-mt-0.5"
           >
             {label}
           </Text>
@@ -176,10 +176,7 @@ export const StatBar: React.FC<StatBarProps> = ({
   );
 
   return (
-    <Box
-      twClassName="border-t border-b border-muted"
-      testID={StatBarSelectors.BAR}
-    >
+    <Box className="border-y border-muted" testID={StatBarSelectors.BAR}>
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
