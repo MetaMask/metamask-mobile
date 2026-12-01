@@ -36,6 +36,11 @@ export interface PullToRefreshGestureState {
   topScrollOffset: SharedValue<number>;
 }
 
+export interface UsePullToRefreshGestureResult {
+  combinedGesture: ReturnType<typeof Gesture.Simultaneous>;
+  scrollViewNativeGesture: ReturnType<typeof Gesture.Native>;
+}
+
 export const usePullToRefreshGesture = ({
   state,
   onCancel,
@@ -43,14 +48,16 @@ export const usePullToRefreshGesture = ({
   onThreshold,
   writeRivePulling,
   writeRiveProgress,
-}: UsePullToRefreshGestureOptions): ReturnType<typeof Gesture.Simultaneous> => {
+}: UsePullToRefreshGestureOptions): UsePullToRefreshGestureResult => {
   const gestureState = { ...state };
+  const scrollViewNativeGesture = useMemo(() => Gesture.Native(), []);
 
   // Not wrapped in useMemo: the React Compiler memoizes this gesture, and a
   // manual useMemo could not be preserved because its worklets capture shared
   // values tracked by the compiler.
   const pullGesture = Gesture.Pan()
     .manualActivation(true)
+    .simultaneousWithExternalGesture(scrollViewNativeGesture)
     .onTouchesDown((event, stateManager) => {
       'worklet';
       if (
@@ -230,5 +237,5 @@ export const usePullToRefreshGesture = ({
     [nativeGesture, pullGesture],
   );
 
-  return combinedGesture;
+  return { combinedGesture, scrollViewNativeGesture };
 };

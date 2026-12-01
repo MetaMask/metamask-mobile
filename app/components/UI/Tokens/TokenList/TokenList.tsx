@@ -1,5 +1,5 @@
 import React, { useCallback, useRef, useMemo, useEffect } from 'react';
-import { DeviceEventEmitter } from 'react-native';
+import { DeviceEventEmitter, type RefreshControlProps } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FlashList, FlashListRef } from '@shopify/flash-list';
 import { useSelector } from 'react-redux';
@@ -50,7 +50,7 @@ interface TokenListProps {
    * one wired via `refreshing` + `onRefresh` so callers can compose their own
    * refresh orchestrator (e.g. Money Hub).
    */
-  refreshControl?: React.ReactElement;
+  refreshControl?: React.ReactElement<RefreshControlProps>;
   /**
    * When true, mUSD rows render only the native balance on the secondary row
    * (no token price / 24h change). Used by the Money Hub.
@@ -235,6 +235,8 @@ const TokenListComponent = ({
       <FlashList
         showsVerticalScrollIndicator={false}
         ref={listRef}
+        style={tw.style('flex-1')}
+        alwaysBounceVertical
         testID={WalletViewSelectorsIDs.TOKENS_CONTAINER_LIST}
         data={displayTokenKeys}
         removeClippedSubviews={false}
@@ -256,10 +258,16 @@ const TokenListComponent = ({
   ) : (
     <Box className={'flex-1 bg-default'}>
       <PullToRefresh refreshing={refreshing} onRefresh={onRefresh}>
-        {({ scrollProps, refreshControl: fallbackRefreshControl }) => (
+        {({
+          scrollProps,
+          refreshControl: fallbackRefreshControl,
+          renderScrollComponent,
+        }) => (
           <FlashList
             showsVerticalScrollIndicator={false}
             ref={listRef}
+            style={tw.style('flex-1')}
+            alwaysBounceVertical
             testID={WalletViewSelectorsIDs.TOKENS_CONTAINER_LIST}
             data={displayTokenKeys}
             removeClippedSubviews={false}
@@ -268,6 +276,7 @@ const TokenListComponent = ({
             renderItem={renderTokenListItem}
             keyExtractor={(item, idx) => `${getTokenKey(item)}-${idx}`}
             {...scrollProps}
+            renderScrollComponent={renderScrollComponent}
             refreshControl={fallbackRefreshControl}
             extraData={{ isTokenNetworkFilterEqualCurrentNetwork }}
             contentContainerStyle={

@@ -98,7 +98,10 @@ export const TrendingTokensData = (props: TrendingTokensDataProps) => {
   const isSearching = search.searchQuery.trim().length > 0;
   const hasSearchResults = search.searchResults.length > 0;
 
-  if (isLoading) {
+  // Keep the list and PullToRefresh mounted during pull-to-refresh so the
+  // Fox Rive indicator plays its full refreshing and outro animation instead
+  // of unmounting for the skeleton loader.
+  if (isLoading && !refreshing) {
     return (
       <View style={tw`flex-1 px-4`} testID="trending-tokens-skeleton">
         {Array.from({ length: 12 }).map((_, index) => (
@@ -119,7 +122,7 @@ export const TrendingTokensData = (props: TrendingTokensDataProps) => {
   return (
     <View style={tw`flex-1 px-4`}>
       <PullToRefresh refreshing={refreshing} onRefresh={handleRefresh}>
-        {({ scrollProps, refreshControl }) => (
+        {({ scrollProps, refreshControl, renderScrollComponent }) => (
           <TrendingTokensList
             trendingTokens={trendingTokens}
             selectedTimeOption={selectedTimeOption}
@@ -129,6 +132,7 @@ export const TrendingTokensData = (props: TrendingTokensDataProps) => {
             onQuickTrade={onQuickTrade}
             tokenDetailsSource={tokenDetailsSource}
             pullToRefreshScrollProps={scrollProps}
+            renderScrollComponent={renderScrollComponent}
             refreshControl={refreshControl}
           />
         )}
@@ -277,7 +281,7 @@ const TrendingTokensFullView = () => {
   const handleRefresh = useCallback(async () => {
     setRefreshing(true);
     try {
-      refetchTokensSection?.();
+      await refetchTokensSection?.();
     } catch (error) {
       console.warn('Failed to refresh trending tokens:', error);
     } finally {

@@ -99,9 +99,15 @@ export interface SocialLeaderboardHandle {
 
 export type SocialLeaderboardVirtualizedListProps = Pick<
   FlashListProps<RankedTrader>,
+  | 'accessibilityActions'
+  | 'accessibilityState'
+  | 'bounces'
   | 'contentContainerStyle'
+  | 'onAccessibilityAction'
   | 'onScroll'
+  | 'overScrollMode'
   | 'refreshControl'
+  | 'renderScrollComponent'
   | 'scrollEventThrottle'
   | 'showsVerticalScrollIndicator'
   | 'style'

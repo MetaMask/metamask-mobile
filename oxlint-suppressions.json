@@ -13982,9 +13982,6 @@
     }
   },
   "app/components/UI/Trending/Views/TrendingTokensFullView/TrendingTokensFullView.tsx": {
-    "typescript/no-floating-promises": {
-      "count": 1
-    },
     "typescript/no-misused-promises": {
       "count": 2
     },
@@ -17882,11 +17879,6 @@
   },
   "app/components/Views/SocialLeaderboard/shared/withSocialAccountGate.tsx": {
     "typescript/prefer-nullish-coalescing": {
-      "count": 1
-    }
-  },
-  "app/components/Views/SocialLeaderboard/shell/LeaderboardShellTabPage.tsx": {
-    "typescript/no-misused-promises": {
       "count": 1
     }
   },

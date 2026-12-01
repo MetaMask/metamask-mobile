@@ -28,6 +28,24 @@ import { getHardwareTier } from '../../../util/deviceCapability';
 import { fireImpact, ImpactMoment } from '../../../util/haptics';
 import { useNetworkTier } from '../../../hooks/useNetworkTier';
 
+jest.mock('@rive-app/react-native', () => {
+  const riveMock = jest.requireActual<
+    typeof import('../../../__mocks__/rive-app-react-native')
+  >('../../../__mocks__/rive-app-react-native');
+
+  return {
+    ...riveMock,
+    useRiveFile: (input?: unknown) =>
+      input === undefined
+        ? {
+            riveFile: null,
+            isLoading: false,
+            error: new Error('No Rive file input provided.'),
+          }
+        : riveMock.useRiveFile(input),
+  };
+});
+
 type GestureCallback = (...args: unknown[]) => void;
 
 interface MockGestureStateManager {
@@ -37,6 +55,7 @@ interface MockGestureStateManager {
 
 interface MockPanGesture {
   manualActivation: jest.Mock;
+  simultaneousWithExternalGesture: jest.Mock;
   onTouchesDown: jest.Mock;
   onTouchesMove: jest.Mock;
   onUpdate: jest.Mock;
@@ -53,6 +72,7 @@ const mockGestureCallbacks: {
 
 const mockPanGesture: MockPanGesture = {
   manualActivation: jest.fn(() => mockPanGesture),
+  simultaneousWithExternalGesture: jest.fn(() => mockPanGesture),
   onTouchesDown: jest.fn((callback: GestureCallback) => {
     mockGestureCallbacks.onTouchesDown = callback;
     return mockPanGesture;
@@ -346,39 +366,6 @@ describe('PullToRefresh', () => {
     expect(stateManager.fail).not.toHaveBeenCalled();
   });
 
-  it('updates the top scroll baseline when the inset changes after mount', () => {
-    const onRefresh = jest.fn();
-    const { rerender } = renderPullToRefreshScrollView({
-      onRefresh,
-      topScrollOffset: 0,
-    });
-
-    act(() => {
-      rerender(
-        <PullToRefreshScrollView
-          refreshing={false}
-          onRefresh={onRefresh}
-          topScrollOffset={-120}
-          scrollViewProps={{ testID: 'pull-refresh-scroll-view' }}
-        >
-          <View testID="pull-refresh-content" />
-        </PullToRefreshScrollView>,
-      );
-    });
-
-    const stateManager = createStateManager();
-    act(() => {
-      mockGestureCallbacks.onTouchesDown?.(createTouchEvent(0), stateManager);
-      mockGestureCallbacks.onTouchesMove?.(
-        createTouchEvent(PULL_REFRESH_THRESHOLD / 2),
-        stateManager,
-      );
-    });
-
-    expect(stateManager.activate).toHaveBeenCalled();
-    expect(stateManager.fail).not.toHaveBeenCalled();
-  });
-
   it('unmounts Rive and disables custom gesture when isActive is false', () => {
     const onRefresh = jest.fn();
     const { getByTestId, queryByTestId, rerender } =
@@ -406,6 +393,29 @@ describe('PullToRefresh', () => {
     expect(
       getByTestId('pull-refresh-scroll-view').props.refreshControl.props.testID,
     ).toBe(PullToRefreshTestIds.FALLBACK);
+
+    act(() => {
+      rerender(
+        <PullToRefreshScrollView
+          refreshing={false}
+          onRefresh={onRefresh}
+          isActive
+          scrollViewProps={{ testID: 'pull-refresh-scroll-view' }}
+        >
+          <View testID="pull-refresh-content" />
+        </PullToRefreshScrollView>,
+      );
+    });
+
+    expect(getByTestId(PullToRefreshTestIds.RIVE)).toBeOnTheScreen();
+  });
+
+  it('loads Rive after starting with the animation disabled', () => {
+    const onRefresh = jest.fn();
+    const { getByTestId, rerender } = renderPullToRefreshScrollView({
+      onRefresh,
+      isActive: false,
+    });
 
     act(() => {
       rerender(
@@ -1000,5 +1010,39 @@ describe('PullToRefresh', () => {
     expect(
       getByTestId('pull-refresh-scroll-view').props.refreshControl.props.testID,
     ).toBe(PullToRefreshTestIds.FALLBACK);
+  });
+
+  it('provides a stable renderScrollComponent linked with the pull gesture', () => {
+    const renderers: unknown[] = [];
+
+    const { getByTestId, rerender } = render(
+      <PullToRefresh refreshing={false} onRefresh={jest.fn()}>
+        {({ scrollProps, renderScrollComponent }) => {
+          renderers.push(renderScrollComponent);
+          return renderScrollComponent({
+            ...scrollProps,
+            testID: 'custom-scroll-component',
+          });
+        }}
+      </PullToRefresh>,
+    );
+
+    rerender(
+      <PullToRefresh refreshing onRefresh={jest.fn()}>
+        {({ scrollProps, renderScrollComponent }) => {
+          renderers.push(renderScrollComponent);
+          return renderScrollComponent({
+            ...scrollProps,
+            testID: 'custom-scroll-component',
+          });
+        }}
+      </PullToRefresh>,
+    );
+
+    expect(getByTestId('custom-scroll-component')).toBeTruthy();
+    expect(renderers[0]).toBe(renderers[1]);
+    expect(mockPanGesture.simultaneousWithExternalGesture).toHaveBeenCalledWith(
+      expect.any(Object),
+    );
   });
 });

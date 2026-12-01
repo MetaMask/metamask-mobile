@@ -33,6 +33,14 @@ export interface PullToRefreshRenderProps {
   refreshControl: React.ReactElement<RefreshControlProps> | undefined;
   /** Whether the custom Rive pull-to-refresh gesture is currently active. */
   isCustomGestureActive: boolean;
+  /**
+   * Referentially stable `renderScrollComponent` callback that renders a
+   * `ScrollView` wrapped in a `Gesture.Native()` detector linked simultaneously
+   * with the pull pan gesture.
+   * Pass as `renderScrollComponent` on `FlashList` / `FlatList` / `SectionList`
+   * so iOS `UIScrollView` does not block the pull-to-refresh pan gesture.
+   */
+  renderScrollComponent: (props: ScrollViewProps) => React.ReactElement;
 }
 
 export interface PullToRefreshProps {
