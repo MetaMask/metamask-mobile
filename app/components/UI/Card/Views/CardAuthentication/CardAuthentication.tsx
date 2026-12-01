@@ -447,24 +447,12 @@ const CardAuthentication = () => {
       details: {
         method: 'email_password' | 'email_code' | 'siwe';
         step: 'initiate' | 'submit' | 'request_code' | 'otp';
-        providerId: string | null | undefined;
       },
     ) => {
-      const reason = getCardSignInErrorReason(err);
-      trackEvent(
-        createEventBuilder(MetaMetricsEvents.CARD_SIGN_IN_FAILED)
-          .addProperties(
-            withCardProvider(details.providerId, {
-              method: details.method,
-              step: details.step,
-              ...reason,
-            }),
-          )
-          .build(),
-      );
       if (!isUnexpectedCardSignInError(err)) {
         return;
       }
+      const reason = getCardSignInErrorReason(err);
       const reportedError =
         err instanceof Error ? err : new Error('Card sign-in failed');
       Logger.error(reportedError, {
@@ -479,7 +467,7 @@ const CardAuthentication = () => {
         },
       });
     },
-    [createEventBuilder, trackEvent],
+    [],
   );
 
   useEffect(() => {
@@ -490,13 +478,11 @@ const CardAuthentication = () => {
         reportSignInFailure(err, {
           method: isBaanxPasswordless ? 'email_code' : 'email_password',
           step: 'otp',
-          providerId: emailOption?.providerId,
         });
         Logger.log('CardAuthentication::Send OTP login failed', err);
       },
     });
   }, [
-    emailOption?.providerId,
     isBaanxPasswordless,
     isOtpStep,
     otpMode,
@@ -662,7 +648,6 @@ const CardAuthentication = () => {
         reportSignInFailure(err, {
           method: isBaanxPasswordless ? 'email_code' : 'email_password',
           step: failureStep,
-          providerId: emailOption.providerId,
         });
         Logger.log('CardAuthentication::Login failed', err);
         if (
@@ -790,7 +775,6 @@ const CardAuthentication = () => {
       reportSignInFailure(err, {
         method: 'siwe',
         step: 'submit',
-        providerId: walletOption.providerId,
       });
       if (
         err instanceof CardProviderError &&
@@ -901,13 +885,11 @@ const CardAuthentication = () => {
         reportSignInFailure(err, {
           method: isBaanxPasswordless ? 'email_code' : 'email_password',
           step: 'otp',
-          providerId: emailOption?.providerId,
         });
         Logger.log('CardAuthentication::Resend OTP failed', err);
       },
     });
   }, [
-    emailOption?.providerId,
     isBaanxPasswordless,
     otpLoading,
     reportSignInFailure,
@@ -958,7 +940,6 @@ const CardAuthentication = () => {
       reportSignInFailure(err, {
         method: 'email_code',
         step: failureStep,
-        providerId: emailOption.providerId,
       });
       Logger.log('CardAuthentication::Request email code failed', err);
     } finally {

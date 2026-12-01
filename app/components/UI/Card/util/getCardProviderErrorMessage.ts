@@ -97,7 +97,7 @@ export function getCardProviderErrorMessage(err: unknown): string {
 }
 
 /**
- * Non-PII fields for sign-in failure analytics and Sentry.
+ * Non-PII fields for unexpected sign-in failures reported to Sentry.
  */
 export function getCardSignInErrorReason(err: unknown): CardSignInErrorReason {
   if (err instanceof CardProviderError) {

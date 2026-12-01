@@ -2,7 +2,6 @@ import React from 'react';
 import { AccessibilityInfo, TextInput } from 'react-native';
 import { fireEvent, screen, waitFor, act } from '@testing-library/react-native';
 import { renderScreen } from '../../../../../util/test/renderWithProvider';
-import { MetaMetricsEvents } from '../../../../../core/Analytics';
 import { useAnalytics } from '../../../../hooks/useAnalytics/useAnalytics';
 import { createMockUseAnalyticsHook } from '../../../../../util/test/analyticsMock';
 import { AnalyticsEventBuilder } from '../../../../../util/analytics/AnalyticsEventBuilder';
@@ -367,18 +366,6 @@ jest.useFakeTimers({ advanceTimers: true });
 jest
   .spyOn(AccessibilityInfo, 'announceForAccessibility')
   .mockReturnValue(undefined);
-
-function signInFailures(): { properties: Record<string, unknown> }[] {
-  return mockTrackEvent.mock.calls
-    .map(
-      (call) =>
-        call[0] as { name?: string; properties?: Record<string, unknown> },
-    )
-    .filter(
-      (event) => event?.name === MetaMetricsEvents.CARD_SIGN_IN_FAILED.category,
-    )
-    .map((event) => ({ properties: event.properties ?? {} }));
-}
 
 describe('CardAuthentication', () => {
   beforeEach(() => {
@@ -2241,39 +2228,28 @@ describe('CardAuthentication', () => {
       });
     }
 
-    it('tracks a rejected password and keeps the raw error out of Sentry', async () => {
-      const invalidCredentials = new CardProviderError(
-        CardProviderErrorCode.InvalidCredentials,
-        'Invalid login details',
-        401,
+    it('does not report a rejected password', async () => {
+      mockSubmitMutateAsync.mockRejectedValue(
+        new CardProviderError(
+          CardProviderErrorCode.InvalidCredentials,
+          'Invalid login details',
+          401,
+        ),
       );
-      mockSubmitMutateAsync.mockRejectedValue(invalidCredentials);
       setResolution({ kind: 'email', option: emailOption });
       render();
 
       await submitEmailLogin();
 
       await waitFor(() => {
-        expect(signInFailures()).toEqual([
-          {
-            properties: expect.objectContaining({
-              provider: CardProviderIds.Baanx,
-              method: 'email_password',
-              step: 'submit',
-              error_code: CardProviderErrorCode.InvalidCredentials,
-              provider_error_code: null,
-              status_code: 401,
-            }),
-          },
-        ]);
+        expect(
+          screen.getByTestId(CardAuthenticationSelectors.BANNER),
+        ).toBeOnTheScreen();
       });
-      expect(JSON.stringify(signInFailures())).not.toContain(
-        'Invalid login details',
-      );
       expect(Logger.error).not.toHaveBeenCalled();
     });
 
-    it('tracks and reports an unexpected password failure', async () => {
+    it('reports an unexpected password failure', async () => {
       const serverError = new CardProviderError(
         CardProviderErrorCode.ServerError,
         'upstream exploded',
@@ -2287,36 +2263,26 @@ describe('CardAuthentication', () => {
       await submitEmailLogin();
 
       await waitFor(() => {
-        expect(signInFailures()[0]?.properties).toEqual(
+        expect(Logger.error).toHaveBeenCalledWith(
+          serverError,
           expect.objectContaining({
-            method: 'email_password',
-            step: 'submit',
-            error_code: CardProviderErrorCode.ServerError,
-            provider_error_code: 'INTERNAL',
-            status_code: 500,
+            tags: { feature: 'card', operation: 'signIn' },
+            context: {
+              name: 'CardAuthentication',
+              data: expect.objectContaining({
+                method: 'email_password',
+                step: 'submit',
+                error_code: CardProviderErrorCode.ServerError,
+                provider_error_code: 'INTERNAL',
+                status_code: 500,
+              }),
+            },
           }),
         );
       });
-      expect(JSON.stringify(signInFailures())).not.toContain(
-        'upstream exploded',
-      );
-      expect(Logger.error).toHaveBeenCalledWith(
-        serverError,
-        expect.objectContaining({
-          tags: { feature: 'card', operation: 'signIn' },
-          context: {
-            name: 'CardAuthentication',
-            data: expect.objectContaining({
-              method: 'email_password',
-              step: 'submit',
-              error_code: CardProviderErrorCode.ServerError,
-            }),
-          },
-        }),
-      );
     });
 
-    it('records the initiate step when starting sign-in fails', async () => {
+    it('does not report a network failure while starting sign-in', async () => {
       mockInitiateMutateAsync.mockRejectedValue(
         new CardProviderError(CardProviderErrorCode.Network, 'offline', 0),
       );
@@ -2326,18 +2292,12 @@ describe('CardAuthentication', () => {
       await submitEmailLogin();
 
       await waitFor(() => {
-        expect(signInFailures()[0]?.properties).toEqual(
-          expect.objectContaining({
-            method: 'email_password',
-            step: 'initiate',
-            error_code: CardProviderErrorCode.Network,
-          }),
-        );
+        expect(mockInitiateMutateAsync).toHaveBeenCalled();
       });
       expect(Logger.error).not.toHaveBeenCalled();
     });
 
-    it('tracks a missing card without reporting it', async () => {
+    it('does not report a missing card', async () => {
       mockVerifyAccount.mockResolvedValue('found');
       mockSignInWithWallet.mockRejectedValue(
         new CardProviderError(
@@ -2363,16 +2323,10 @@ describe('CardAuthentication', () => {
       });
 
       await waitFor(() => {
-        expect(signInFailures()[0]?.properties).toEqual(
-          expect.objectContaining({
-            provider: CardProviderIds.Immersve,
-            method: 'siwe',
-            step: 'submit',
-            error_code: CardProviderErrorCode.NotFound,
-          }),
-        );
+        expect(
+          screen.getByTestId(CardAuthenticationSelectors.BANNER),
+        ).toBeOnTheScreen();
       });
-      expect(JSON.stringify(signInFailures())).not.toContain('0xabc');
       expect(Logger.error).not.toHaveBeenCalled();
     });
 
@@ -2416,7 +2370,7 @@ describe('CardAuthentication', () => {
       });
     });
 
-    it('tracks a failed email-code request without reporting it', async () => {
+    it('does not report a failed email-code request', async () => {
       mockPasswordlessFlag.enabled = true;
       mockRequestEmailCode.mockRejectedValue(
         new CardProviderError(CardProviderErrorCode.Timeout, 'timed out', 408),
@@ -2435,15 +2389,8 @@ describe('CardAuthentication', () => {
       });
 
       await waitFor(() => {
-        expect(signInFailures()[0]?.properties).toEqual(
-          expect.objectContaining({
-            method: 'email_code',
-            step: 'request_code',
-            error_code: CardProviderErrorCode.Timeout,
-          }),
-        );
+        expect(mockRequestEmailCode).toHaveBeenCalledWith('a@b.com');
       });
-      expect(JSON.stringify(signInFailures())).not.toContain('a@b.com');
       expect(Logger.error).not.toHaveBeenCalled();
     });
 
@@ -2464,15 +2411,20 @@ describe('CardAuthentication', () => {
       render();
 
       await waitFor(() => {
-        expect(signInFailures()[0]?.properties).toEqual(
+        expect(Logger.error).toHaveBeenCalledWith(
+          serverError,
           expect.objectContaining({
-            method: 'email_password',
-            step: 'otp',
-            error_code: CardProviderErrorCode.Unknown,
+            context: {
+              name: 'CardAuthentication',
+              data: expect.objectContaining({
+                method: 'email_password',
+                step: 'otp',
+                error_code: CardProviderErrorCode.Unknown,
+              }),
+            },
           }),
         );
       });
-      expect(Logger.error).toHaveBeenCalledWith(serverError, expect.anything());
     });
 
     it('reports a failed one-time code resend', async () => {
@@ -2503,11 +2455,16 @@ describe('CardAuthentication', () => {
       fireEvent.press(screen.getByText('Resend it'));
 
       await waitFor(() => {
-        expect(signInFailures().map((event) => event.properties.step)).toEqual(
-          expect.arrayContaining(['otp']),
+        expect(Logger.error).toHaveBeenCalledWith(
+          serverError,
+          expect.objectContaining({
+            context: {
+              name: 'CardAuthentication',
+              data: expect.objectContaining({ step: 'otp' }),
+            },
+          }),
         );
       });
-      expect(Logger.error).toHaveBeenCalledWith(serverError, expect.anything());
     });
   });
 });
