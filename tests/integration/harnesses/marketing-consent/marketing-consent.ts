@@ -80,9 +80,8 @@ import {
   getDefaultAnalyticsControllerState,
   type AnalyticsControllerMessenger,
   type AnalyticsControllerState,
-  type AnalyticsPlatformAdapter,
 } from '@metamask/analytics-controller';
-import { configureStore, type Middleware } from '@reduxjs/toolkit';
+import { configureStore } from '@reduxjs/toolkit';
 import createSagaMiddleware, { type Task } from 'redux-saga';
 import type { Reducer } from 'redux';
 
@@ -335,7 +334,7 @@ export async function buildMarketingConsentHarness(
       analyticsId:
         options.persistedControllerState?.analyticsId ?? HARNESS_ANALYTICS_ID,
     },
-    platformAdapter: platformAdapter as unknown as AnalyticsPlatformAdapter,
+    platformAdapter,
     isAnonymousEventsFeatureEnabled: true,
     isGeolocationEnabled: false,
   });
@@ -356,11 +355,10 @@ export async function buildMarketingConsentHarness(
         ...options.persistedSecurityState,
       },
     },
-    middleware: (getDefaultMiddleware) =>
-      [
-        ...getDefaultMiddleware({ thunk: false, serializableCheck: false }),
-        sagaMiddleware,
-      ] as unknown as Middleware[],
+    middleware: (getDefaultMiddleware) => [
+      ...getDefaultMiddleware({ thunk: false, serializableCheck: false }),
+      sagaMiddleware,
+    ],
   });
 
   // Engine → Redux state sync (production dispatches UPDATE_BG_STATE the same
