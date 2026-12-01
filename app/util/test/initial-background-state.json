@@ -774,6 +774,7 @@
     "moneyAccountCardLinkInProgress": false,
     "lastUnauthenticatedReason": null,
     "redeemWithdrawal": null,
+    "cashbackClaim": null,
     "signInLink": null,
     "cardLinks": null,
     "cardLinksFetchedAt": null,
@@ -1032,6 +1033,10 @@
       }
     },
     "orders": []
+  },
+  "MfaRecoveryController": {
+    "lockId": null,
+    "pendingOperation": null
   },
   "MoneyAccountController": {
     "moneyAccounts": {},

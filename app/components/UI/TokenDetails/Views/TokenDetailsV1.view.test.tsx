@@ -92,6 +92,8 @@ const serveQuoteTokens = (
   return messenger;
 };
 
+// Token details hydrate through a chain of metadata, pricing and security
+// reads; those chains regularly outlast the 5s default on a loaded CV shard.
 const FIND_TIMEOUT = { timeout: 15000 };
 const OVERVIEW_TAB_DESCRIPTION_TEST_ID = TokenDetailsIds.overview.description;
 const OVERVIEW_TAB_PERFORMANCE_TEST_ID = TokenDetailsIds.overview.performance;
@@ -718,16 +720,18 @@ describeForPlatforms('TokenDetailsV1', () => {
       releaseSecurity();
     });
 
-    expect(
-      await findByTestId(TokenDetailsIds.tab('holders')),
-    ).toBeOnTheScreen();
+    await waitFor(() =>
+      expect(getByTestId(TokenDetailsIds.tab('holders'))).toBeOnTheScreen(),
+    );
     expect(getByTestId(TokenDetailsIds.tabPage('overview'))).toBeOnTheScreen();
 
     await act(async () => {
       resolveQuoteTokens(QUOTE_TOKENS);
     });
 
-    expect(await findByTestId(TokenDetailsIds.tab('feed'))).toBeOnTheScreen();
+    await waitFor(() =>
+      expect(getByTestId(TokenDetailsIds.tab('feed'))).toBeOnTheScreen(),
+    );
     expect(getByTestId(TokenDetailsIds.tabPage('overview'))).toBeOnTheScreen();
     expect(
       queryByTestId(TokenDetailsIds.tabPage('feed')),

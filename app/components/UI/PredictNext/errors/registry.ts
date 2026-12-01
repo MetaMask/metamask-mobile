@@ -183,7 +183,7 @@ export const predictErrorRegistry: Record<
   // Venue evidence, so a local over-sell that slips through fails here.
   [PredictErrorCode.INSUFFICIENT_POSITION]: {
     category: 'action_failed',
-    message: 'Not enough contracts in this position.',
+    message: 'Not enough shares in this position.',
     recoverable: true,
   },
   [PredictErrorCode.POSITION_UNAVAILABLE]: {

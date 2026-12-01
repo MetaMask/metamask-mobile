@@ -10,26 +10,33 @@ import {
   Box,
 } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../../../locales/i18n';
-import type { PredictBuyOrderPreview } from '../../../types';
+import type { PredictOrderPreview } from '../../../types';
 
 import { OrderDetailsRows } from './OrderDetailsRows';
 import { PredictOrderFlowTestIds } from './PredictOrderFlow.testIds';
 
 interface OrderBreakdownSheetProps {
-  preview: PredictBuyOrderPreview;
+  preview: PredictOrderPreview;
+  /** The signed maximum cost of a quoted buy, once the phone has checked
+   * what it would sign. */
+  maxCost?: string;
+  /** The signed full-fill proceeds of a quoted Cash Out, once the phone has
+   * checked what it would sign. */
+  proceedsIfFullyFilled?: string;
   onClose: () => void;
 }
 
 /**
- * The buy price details sheet opened from the "To win" line, stacked above
- * the Order sheet. Matches the Legacy "Price details" sheet layout with a
- * header and close button, and renders backend-owned values verbatim via
- * OrderDetailsRows.
+ * The price details sheet opened from the "To win" line of a buy or the
+ * "Net proceeds" line of a Cash Out, stacked above the Order sheet. Matches
+ * the Legacy "Price details" sheet layout with a header and close button,
+ * and renders backend-owned values verbatim via OrderDetailsRows, plus the
+ * signed maximum cost of a buy or signed full-fill proceeds of a Cash Out.
  */
 export const OrderBreakdownSheet = forwardRef<
   React.ComponentRef<typeof BottomSheet>,
   OrderBreakdownSheetProps
->(({ preview, onClose }, ref) => {
+>(({ preview, maxCost, proceedsIfFullyFilled, onClose }, ref) => {
   const sheetRef = useRef<React.ComponentRef<typeof BottomSheet>>(null);
 
   useImperativeHandle(
@@ -70,8 +77,12 @@ export const OrderBreakdownSheet = forwardRef<
       >
         {strings('predict.fee_summary.price_details')}
       </BottomSheetHeader>
-      <Box twClassName="px-4 pb-6">
-        <OrderDetailsRows preview={preview} />
+      <Box className="px-4 pb-6">
+        <OrderDetailsRows
+          preview={preview}
+          maxCost={maxCost}
+          proceedsIfFullyFilled={proceedsIfFullyFilled}
+        />
       </Box>
     </BottomSheet>
   );
