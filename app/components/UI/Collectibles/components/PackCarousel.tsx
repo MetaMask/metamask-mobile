@@ -237,9 +237,6 @@ function PackCarouselContent({ packs }: Props) {
       <View className="px-4 pt-6">
         <Button
           {...buySheetLink}
-          onPress={() => {
-            void buySheetLink.onPress();
-          }}
           variant={ButtonVariant.Primary}
           isFullWidth
           testID={collectiblesTestIds.packCarouselOpenButton}
@@ -260,7 +257,11 @@ function PackCarouselContent({ packs }: Props) {
           accessibilityRole="link"
           accessibilityLabel={strings('collectibles.carousel.provider')}
           className="flex-row items-center gap-1"
-          onPress={() => Linking.openURL('https://collectorcrypt.com/')}
+          onPress={() => {
+            Linking.openURL('https://collectorcrypt.com/').catch(
+              () => undefined,
+            );
+          }}
         >
           <Icon
             name={IconName.Category}

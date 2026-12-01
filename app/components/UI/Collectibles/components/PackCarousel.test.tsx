@@ -14,6 +14,14 @@ jest.mock('#app/components/UI/Collectibles/hooks/usePopularPacks', () => ({
   usePopularPacks: () => mockQuery,
 }));
 
+jest.mock('#app/hooks/useNetworkTier', () => ({
+  useNetworkTier: () => 'WIFI',
+}));
+
+jest.mock('#app/util/deviceCapability', () => ({
+  getHardwareTier: () => 'LOW',
+}));
+
 describe('PackCarousel', () => {
   it('renders nothing while loading', () => {
     mockQuery = { data: undefined };
