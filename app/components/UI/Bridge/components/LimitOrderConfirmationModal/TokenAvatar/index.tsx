@@ -37,7 +37,7 @@ export const TokenAvatar = ({ token, withNetworkBadge }: TokenAvatarProps) => {
   return (
     <BadgeWrapper
       position={BadgeWrapperPosition.BottomRight}
-      twClassName="mt-1"
+      className="mt-1"
       testID={TokenAvatarSelectorsIDs.NETWORK_BADGE}
       badge={
         <Box className="size-[8px] overflow-hidden rounded-[2px] border-2 border-background-default bg-default">
