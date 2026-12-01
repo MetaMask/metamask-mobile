@@ -707,7 +707,7 @@ describe('PredictOrderFlow', () => {
     );
     expect(
       details.getByText(
-        '~41 contracts at 46.5¢ each. Final amount may vary based on order book availability.',
+        '~41 shares at 46.5¢ each. Final amount may vary based on order book availability.',
       ),
     ).toBeOnTheScreen();
   });
@@ -897,7 +897,7 @@ describe('PredictOrderFlow', () => {
     expect(details.getByText('Prediction order')).toBeOnTheScreen();
     expect(
       details.getByText(
-        '~41 contracts at 46.5¢ each. Final amount may vary based on order book availability.',
+        '~41 shares at 46.5¢ each. Final amount may vary based on order book availability.',
       ),
     ).toBeOnTheScreen();
     expect(
@@ -1811,7 +1811,7 @@ describe('PredictOrderFlow', () => {
 
       expect(
         within(screen.getByTestId(PredictOrderFlowTestIds.BREAKDOWN)).getByText(
-          '~41.22 contracts at 46.5¢ each. Final amount may vary based on order book availability.',
+          '~41.22 shares at 46.5¢ each. Final amount may vary based on order book availability.',
         ),
       ).toBeOnTheScreen();
     });
@@ -2116,7 +2116,7 @@ describe('PredictOrderFlow', () => {
     ).toHaveTextContent('$43.00');
     expect(
       screen.getByTestId(PredictOrderFlowTestIds.POSITION_CONTEXT),
-    ).toHaveTextContent('You now own 43 Buffalo Bills contracts');
+    ).toHaveTextContent('You now own 43 Buffalo Bills shares');
 
     fireEvent.press(screen.getByTestId(PredictOrderFlowTestIds.DONE));
     await waitFor(() =>
@@ -2166,7 +2166,7 @@ describe('PredictOrderFlow', () => {
     );
     expect(
       screen.getByTestId(PredictOrderFlowTestIds.REMAINDER),
-    ).toHaveTextContent(/12 of 43 contracts filled/);
+    ).toHaveTextContent(/12 of 43 shares filled/);
     expect(screen.getByText(/remaining 31 were canceled/)).toBeOnTheScreen();
     expect(
       screen.getByTestId(PredictOrderFlowTestIds.ACTUAL_SPEND),
@@ -2196,7 +2196,7 @@ describe('PredictOrderFlow', () => {
 
     expect(
       await screen.findByTestId(PredictOrderFlowTestIds.REMAINDER),
-    ).toHaveTextContent(/7\.29 of 12\.5 contracts filled/);
+    ).toHaveTextContent(/7\.29 of 12\.5 shares filled/);
     expect(screen.getByText(/remaining 5\.21 were canceled/)).toBeOnTheScreen();
     expect(
       screen.getByTestId(PredictOrderFlowTestIds.FILLED_CONTRACTS),
@@ -2692,7 +2692,7 @@ describe('PredictOrderFlow', () => {
       expect(within(outcomeLabel).getByText('· 53¢')).toBeOnTheScreen();
       expect(
         screen.getByTestId(PredictOrderFlowTestIds.HELD_CONTRACTS),
-      ).toHaveTextContent('You hold 75 contracts');
+      ).toHaveTextContent('You hold 75 shares');
       expect(
         screen.getByTestId(PredictOrderFlowTestIds.NET_PROCEEDS_LINE),
       ).toHaveTextContent('Net proceeds $0.00');
@@ -2789,7 +2789,7 @@ describe('PredictOrderFlow', () => {
       ).toHaveTextContent('Price details');
       expect(
         details.getByText(
-          '~70 contracts at 48¢ each. Final amount may vary based on order book availability.',
+          '~70 shares at 48¢ each. Final amount may vary based on order book availability.',
         ),
       ).toBeOnTheScreen();
       expect(
@@ -2955,13 +2955,13 @@ describe('PredictOrderFlow', () => {
       );
       expect(
         screen.getByTestId(PredictOrderFlowTestIds.REMAINDER),
-      ).toHaveTextContent(/2.5 of 6 contracts sold/);
+      ).toHaveTextContent(/2.5 of 6 shares sold/);
       expect(
         screen.getByText(/other 3.5 remain in your position/),
       ).toBeOnTheScreen();
       expect(
         screen.getByTestId(PredictOrderFlowTestIds.POSITION_CONTEXT),
-      ).toHaveTextContent('You sold 2.5 Buffalo Bills contracts');
+      ).toHaveTextContent('You sold 2.5 Buffalo Bills shares');
       expect(
         screen.getByTestId(PredictOrderFlowTestIds.FILLED_CONTRACTS),
       ).toHaveTextContent('2.5');
@@ -2977,7 +2977,7 @@ describe('PredictOrderFlow', () => {
         await screen.findByTestId(
           PredictOrderFlowTestIds.CONTRACTS_INPUT_ERROR,
         ),
-      ).toHaveTextContent('You can sell up to 75 contracts.');
+      ).toHaveTextContent('You can sell up to 75 shares.');
       expect(screen.getByTestId(PredictOrderFlowTestIds.REVIEW)).toBeDisabled();
       expect(previewCalls()).toHaveLength(0);
 
@@ -3001,7 +3001,7 @@ describe('PredictOrderFlow', () => {
         await screen.findByTestId(
           PredictOrderFlowTestIds.CONTRACTS_INPUT_ERROR,
         ),
-      ).toHaveTextContent('Enter at least 1 contract.');
+      ).toHaveTextContent('Enter at least 1 share.');
       expect(screen.getByTestId(PredictOrderFlowTestIds.REVIEW)).toBeDisabled();
       expect(previewCalls()).toHaveLength(0);
     });
@@ -3011,7 +3011,7 @@ describe('PredictOrderFlow', () => {
         status: 422,
         body: {
           code: 'insufficient_position',
-          message: 'Not enough contracts in this position.',
+          message: 'Not enough shares in this position.',
         },
       }));
 
@@ -3022,7 +3022,7 @@ describe('PredictOrderFlow', () => {
         await screen.findByTestId(PredictOrderFlowTestIds.ERROR),
       ).toBeOnTheScreen();
       expect(
-        screen.getByText('Not enough contracts in this position.'),
+        screen.getByText('Not enough shares in this position.'),
       ).toBeOnTheScreen();
       expect(
         screen.getByTestId(PredictOrderFlowTestIds.REFRESH),
@@ -3094,7 +3094,7 @@ describe('PredictOrderFlow', () => {
       );
       expect(
         screen.getByTestId(PredictOrderFlowTestIds.POSITION_CONTEXT),
-      ).toHaveTextContent('You sold 70 Buffalo Bills contracts');
+      ).toHaveTextContent('You sold 70 Buffalo Bills shares');
       expect(
         screen.getByTestId(PredictOrderFlowTestIds.FILLED_CONTRACTS),
       ).toHaveTextContent('70');
@@ -3173,13 +3173,13 @@ describe('PredictOrderFlow', () => {
       );
       expect(
         screen.getByTestId(PredictOrderFlowTestIds.REMAINDER),
-      ).toHaveTextContent(/1 of 10 contracts sold/);
+      ).toHaveTextContent(/1 of 10 shares sold/);
       expect(
         screen.getByText(/other 9 remain in your position/),
       ).toBeOnTheScreen();
       expect(
         screen.getByTestId(PredictOrderFlowTestIds.POSITION_CONTEXT),
-      ).toHaveTextContent('You sold 1 Buffalo Bills contracts');
+      ).toHaveTextContent('You sold 1 Buffalo Bills shares');
       expect(
         screen.getByTestId(PredictOrderFlowTestIds.NET_PROCEEDS),
       ).toHaveTextContent('$0.59');
@@ -3336,7 +3336,7 @@ describe('PredictOrderFlow', () => {
       ).toHaveTextContent('Yes · Rhamondre Stevenson · 60+', { exact: true });
       expect(
         screen.getByTestId(PredictOrderFlowTestIds.HELD_CONTRACTS),
-      ).toHaveTextContent('You hold 12 contracts');
+      ).toHaveTextContent('You hold 12 shares');
     });
   });
 });

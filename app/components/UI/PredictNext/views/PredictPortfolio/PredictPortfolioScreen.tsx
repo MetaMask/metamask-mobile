@@ -107,7 +107,7 @@ export const PredictPortfolioScreen = () => {
           backButtonProps={{ testID: PredictPortfolioScreenTestIds.BACK }}
         />
       </Box>
-      <Box twClassName="flex-1 px-4">
+      <Box className="flex-1 px-4">
         <PortfolioSummaryCard
           summary={summaryQuery.data}
           isLoading={summaryQuery.isPending}
@@ -122,7 +122,7 @@ export const PredictPortfolioScreen = () => {
         />
         <PortfolioRecoveryPanel venueId={venueId} />
         <PortfolioTabs activeTab={activeTab} onTabPress={setActiveTab} />
-        <Box twClassName="flex-1">
+        <Box className="flex-1">
           <Box
             accessibilityElementsHidden={!positionsActive}
             importantForAccessibility={

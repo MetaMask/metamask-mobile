@@ -720,16 +720,18 @@ describeForPlatforms('TokenDetailsV1', () => {
       releaseSecurity();
     });
 
-    expect(
-      await findByTestId(TokenDetailsIds.tab('holders')),
-    ).toBeOnTheScreen();
+    await waitFor(() =>
+      expect(getByTestId(TokenDetailsIds.tab('holders'))).toBeOnTheScreen(),
+    );
     expect(getByTestId(TokenDetailsIds.tabPage('overview'))).toBeOnTheScreen();
 
     await act(async () => {
       resolveQuoteTokens(QUOTE_TOKENS);
     });
 
-    expect(await findByTestId(TokenDetailsIds.tab('feed'))).toBeOnTheScreen();
+    await waitFor(() =>
+      expect(getByTestId(TokenDetailsIds.tab('feed'))).toBeOnTheScreen(),
+    );
     expect(getByTestId(TokenDetailsIds.tabPage('overview'))).toBeOnTheScreen();
     expect(
       queryByTestId(TokenDetailsIds.tabPage('feed')),
