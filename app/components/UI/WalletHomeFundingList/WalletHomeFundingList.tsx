@@ -38,12 +38,9 @@ export type HomeFundingListBadgeRow =
 
 export interface WalletHomeFundingListProps {
   testID?: string;
-  /** True while the balance is still loading; shows a same-height placeholder. */
+  /** Balance still loading — show same-height placeholder. */
   isAwaitingBalance?: boolean;
-  /**
-   * Which row shows the "Most used" badge. Defaults to Receive.
-   * Pass `buy` if Design moves the badge.
-   */
+  /** Which row shows the "Most used" badge (default Receive). */
   mostUsedBadgeRow?: HomeFundingListBadgeRow;
 }
 
@@ -54,14 +51,12 @@ interface FundingRowProps {
   icon: IconName;
   title: string;
   subtitle: ReactNode;
-  /** Plain-text subtitle used for the accessibility label. */
   accessibilitySubtitle: string;
   badge?: string;
   hint: string;
   onPress: () => void;
 }
 
-/** One tappable row: circled leading icon, title, subtitle, optional badge, chevron. */
 const FundingRow = ({
   testID,
   icon,
@@ -133,7 +128,6 @@ const FundingRow = ({
   </Pressable>
 );
 
-/** Local row skeleton matching `FundingRow` layout. Drop another for a third row. */
 const FundingRowSkeleton = () => (
   <Box
     flexDirection={BoxFlexDirection.Row}
@@ -150,14 +144,7 @@ const FundingRowSkeleton = () => (
   </Box>
 );
 
-/**
- * TMCU-1950 treatment for the post-onboarding Home tile: a static list of
- * Receive, then Buy. Replaces the three-step checklist (control) for the
- * `treatment` variant only. No progress bar, no Trade or Notifications row.
- *
- * The list hides itself once the account group is funded (positive balance),
- * using the same debounced gate as the checklist fund step.
- */
+/** TMCU-1950 treatment: static Receive then Buy; suppresses once funded. */
 const WalletHomeFundingList = ({
   testID = WalletHomeFundingListSelectors.CONTAINER,
   isAwaitingBalance = false,
@@ -171,8 +158,7 @@ const WalletHomeFundingList = ({
   const { apyPercent, isBaseApyLoading } = useMoneyVaultApy();
   const { onReceivePress, onBuyPress } = useWalletHomeFundingListActions();
 
-  // Match control: do not act on a positive aggregate while the balance shell
-  // is still up — a stale flash would clear eligibility permanently.
+  // Match control: ignore funded flashes while the balance shell is visible.
   const isFundedAfterBalance = useWalletHomeOnboardingFundStepBalanceGate({
     enabled: !isAwaitingBalance,
     accountGroupBalance,
@@ -191,7 +177,9 @@ const WalletHomeFundingList = ({
     return (
       <Box
         testID={`${testID}-loading`}
+        accessible
         accessibilityLabel={strings('wallet.home_funding_list.loading_a11y')}
+        accessibilityState={{ busy: true }}
         flexDirection={BoxFlexDirection.Column}
         gap={4}
         className="w-full"
@@ -222,6 +210,7 @@ const WalletHomeFundingList = ({
         <Text
           variant={TextVariant.HeadingMd}
           color={TextColor.TextDefault}
+          accessibilityRole="header"
         >
           {strings('wallet.home_funding_list.title')}
         </Text>

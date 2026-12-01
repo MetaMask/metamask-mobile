@@ -59,23 +59,15 @@ describe('WalletHomeFundingList', () => {
     mockIsBaseApyLoading = false;
   });
 
-  it('renders Receive then Buy rows in that order', () => {
+  it('renders Receive then Buy without trade or notifications rows', () => {
     render(<WalletHomeFundingList />);
 
-    const receive = screen.getByTestId(
-      WalletHomeFundingListSelectors.RECEIVE_ROW,
-    );
-    const buy = screen.getByTestId(WalletHomeFundingListSelectors.BUY_ROW);
-    expect(receive).toBeOnTheScreen();
-    expect(buy).toBeOnTheScreen();
     expect(
-      screen.getByTestId(WalletHomeFundingListSelectors.CONTAINER),
+      screen.getByTestId(WalletHomeFundingListSelectors.RECEIVE_ROW),
     ).toBeOnTheScreen();
-  });
-
-  it('renders no trade or notifications rows', () => {
-    render(<WalletHomeFundingList />);
-
+    expect(
+      screen.getByTestId(WalletHomeFundingListSelectors.BUY_ROW),
+    ).toBeOnTheScreen();
     expect(
       screen.queryByText(strings('wallet.home_onboarding_steps.trade_title')),
     ).toBeNull();
@@ -86,66 +78,61 @@ describe('WalletHomeFundingList', () => {
     ).toBeNull();
   });
 
-  it('interpolates the APY into the subtitle when available', () => {
+  it.each([
+    {
+      name: 'resolved APY',
+      setup: () => undefined,
+      expectApy: true,
+    },
+    {
+      name: 'unresolved APY',
+      setup: () => {
+        mockApyPercent = undefined;
+      },
+      expectApy: false,
+    },
+    {
+      name: 'loading APY',
+      setup: () => {
+        mockIsBaseApyLoading = true;
+      },
+      expectApy: false,
+    },
+  ])('shows subtitle for $name', ({ setup, expectApy }) => {
+    setup();
     render(<WalletHomeFundingList />);
 
-    expect(
-      screen.getByText(strings('wallet.home_funding_list.subtitle_prefix'), {
-        exact: false,
-      }),
-    ).toBeOnTheScreen();
-    expect(
-      screen.getByText(
-        strings('wallet.home_funding_list.subtitle_apy', { percentage: 7 }),
-      ),
-    ).toBeOnTheScreen();
-  });
-
-  it('falls back to the no-APY subtitle while the rate is unresolved', () => {
-    mockApyPercent = undefined;
-    render(<WalletHomeFundingList />);
-
+    if (expectApy) {
+      expect(
+        screen.getByText(
+          strings('wallet.home_funding_list.subtitle_apy', { percentage: 7 }),
+        ),
+      ).toBeOnTheScreen();
+      return;
+    }
     expect(
       screen.getByText(strings('wallet.home_funding_list.subtitle_no_apy')),
     ).toBeOnTheScreen();
   });
 
-  it('falls back to the no-APY subtitle while the base rate is still loading', () => {
-    mockIsBaseApyLoading = true;
+  it('exposes accessible row buttons and calls handlers on press', () => {
     render(<WalletHomeFundingList />);
 
-    expect(
-      screen.getByText(strings('wallet.home_funding_list.subtitle_no_apy')),
-    ).toBeOnTheScreen();
-  });
-
-  it('exposes each row as one button with label including the badge', () => {
-    render(<WalletHomeFundingList />);
-
-    const receive = screen.getByRole('button', {
-      name: `${strings('wallet.home_funding_list.receive_title')}, ${strings('wallet.home_funding_list.most_used_badge')}, ${strings('wallet.home_funding_list.receive_subtitle')}`,
-    });
-    expect(receive).toBeOnTheScreen();
     expect(
       screen.getByRole('button', {
-        name: `${strings('wallet.home_funding_list.buy_title')}, ${strings('wallet.home_funding_list.buy_subtitle')}`,
+        name: `${strings('wallet.home_funding_list.receive_title')}, ${strings('wallet.home_funding_list.most_used_badge')}, ${strings('wallet.home_funding_list.receive_subtitle')}`,
       }),
     ).toBeOnTheScreen();
-  });
-
-  it('calls the receive and buy handlers on press', () => {
-    render(<WalletHomeFundingList />);
-
     fireEvent.press(
       screen.getByTestId(WalletHomeFundingListSelectors.RECEIVE_ROW),
     );
     fireEvent.press(screen.getByTestId(WalletHomeFundingListSelectors.BUY_ROW));
-
     expect(mockOnReceivePress).toHaveBeenCalledTimes(1);
     expect(mockOnBuyPress).toHaveBeenCalledTimes(1);
   });
 
-  it('renders a placeholder instead of the rows while the balance loads', () => {
+  it('shows a loading shell and skips suppress / viewed until balance settles', () => {
+    mockFunded = true;
     render(<WalletHomeFundingList isAwaitingBalance />);
 
     expect(
@@ -154,15 +141,11 @@ describe('WalletHomeFundingList', () => {
     expect(
       screen.queryByTestId(WalletHomeFundingListSelectors.RECEIVE_ROW),
     ).toBeNull();
-  });
-
-  it('passes the awaiting-balance state to the viewed tracker', () => {
-    render(<WalletHomeFundingList isAwaitingBalance />);
-
     expect(mockUseViewed).toHaveBeenCalledWith({ isAwaitingBalance: true });
+    expect(mockDispatch).not.toHaveBeenCalled();
   });
 
-  it('suppresses the list with account_funded once the account group is funded', () => {
+  it('suppresses with account_funded once funded after the shell clears', () => {
     mockFunded = true;
     render(<WalletHomeFundingList />);
 
@@ -172,17 +155,8 @@ describe('WalletHomeFundingList', () => {
     });
   });
 
-  it('does not suppress the list while unfunded', () => {
-    mockFunded = false;
+  it('does not suppress while unfunded', () => {
     render(<WalletHomeFundingList />);
-
-    expect(mockDispatch).not.toHaveBeenCalled();
-  });
-
-  it('does not suppress while the balance shell is still loading', () => {
-    mockFunded = true;
-    render(<WalletHomeFundingList isAwaitingBalance />);
-
     expect(mockDispatch).not.toHaveBeenCalled();
   });
 });

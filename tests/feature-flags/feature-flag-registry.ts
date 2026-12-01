@@ -8670,6 +8670,29 @@ export const FEATURE_FLAG_REGISTRY: Record<string, FeatureFlagRegistryEntry> = {
     status: FeatureFlagStatus.Active,
   },
 
+  homeTMCU1950AbtestHomeFundingList: {
+    name: 'homeTMCU1950AbtestHomeFundingList',
+    type: FeatureFlagType.Remote,
+    inProd: true,
+    productionDefault: [
+      {
+        name: 'control',
+        scope: {
+          type: 'percentage_rollout',
+          value: 1,
+        },
+      },
+      {
+        name: 'treatment',
+        scope: {
+          type: 'percentage_rollout',
+          value: 0,
+        },
+      },
+    ],
+    status: FeatureFlagStatus.Active,
+  },
+
   moneyAccountWithdrawalSlippageTolerance: {
     name: 'moneyAccountWithdrawalSlippageTolerance',
     type: FeatureFlagType.Remote,

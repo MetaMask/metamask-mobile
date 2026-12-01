@@ -28,7 +28,6 @@ import { RAMPS_BUY_CUF_SURFACE } from '../Ramp/constants/rampsBuyCufTags';
 import { useWalletHomeOnboardingFundRampIntent } from '../WalletHomeOnboardingSteps/useWalletHomeOnboardingFundRampIntent';
 import { HOME_FUNDING_LIST_ENTRY_POINT } from './abTestConfig';
 
-/** Row positions in the static list (Receive first, then Buy). */
 export const HOME_FUNDING_LIST_OPTION = {
   RECEIVE: 'receive',
   BUY: 'buy',
@@ -44,17 +43,7 @@ export interface UseWalletHomeFundingListActionsResult {
   onBuyPress: () => void;
 }
 
-/**
- * Row actions for the TMCU-1950 treatment funding list.
- *
- * - Receive opens the receiving address list (`source` = home_funding_sheet).
- * - Buy opens the normal buy flow with the fund-step asset priority (mUSD, then ETH),
- * the region default amount, and no payment-method preselect.
- *
- * Neither row advances or touches the control-only checklist fund-flow marker.
- * Phase 1 Buy subtitle is generic copy (not Ramps payment methods), so
- * `pay_method_label` stays null until a later dynamic-label phase.
- */
+/** Receive / Buy row handlers for the TMCU-1950 treatment list. */
 export function useWalletHomeFundingListActions(): UseWalletHomeFundingListActionsResult {
   const navigation = useNavigation<AppNavigationProp>();
   const selectedAccountGroupId = useSelector(selectSelectedAccountGroupId);
@@ -74,6 +63,23 @@ export function useWalletHomeFundingListActions(): UseWalletHomeFundingListActio
   const { rampIntent } = useWalletHomeOnboardingFundRampIntent();
   const { userRegion } = useRampsUserRegion();
 
+  const trackOptionClicked = useCallback(
+    (option: string, position: number) => {
+      trackEvent(
+        createEventBuilder(MetaMetricsEvents.HOME_FUNDING_OPTION_CLICKED)
+          .addProperties({
+            option,
+            position,
+            pay_method_label: null,
+            entry_point: HOME_FUNDING_LIST_ENTRY_POINT,
+            account_type: accountType,
+          })
+          .build(),
+      );
+    },
+    [accountType, createEventBuilder, trackEvent],
+  );
+
   const onReceivePress = useCallback(() => {
     const didNavigate = navigateToReceiveAddressList({
       navigation,
@@ -84,19 +90,10 @@ export function useWalletHomeFundingListActions(): UseWalletHomeFundingListActio
     if (!didNavigate) {
       return;
     }
-
-    trackEvent(
-      createEventBuilder(MetaMetricsEvents.HOME_FUNDING_OPTION_CLICKED)
-        .addProperties({
-          option: HOME_FUNDING_LIST_OPTION.RECEIVE,
-          position: HOME_FUNDING_LIST_POSITION.RECEIVE,
-          pay_method_label: null,
-          entry_point: HOME_FUNDING_LIST_ENTRY_POINT,
-          account_type: accountType,
-        })
-        .build(),
+    trackOptionClicked(
+      HOME_FUNDING_LIST_OPTION.RECEIVE,
+      HOME_FUNDING_LIST_POSITION.RECEIVE,
     );
-
     trackActionButtonClick(
       (event: AnalyticsTrackingEvent) => trackEvent(event),
       (event: IMetaMetricsEvent) => createEventBuilder(event),
@@ -108,26 +105,18 @@ export function useWalletHomeFundingListActions(): UseWalletHomeFundingListActio
       },
     );
   }, [
-    accountType,
     createEventBuilder,
     navigation,
     selectedAccountGroupId,
     trackEvent,
+    trackOptionClicked,
   ]);
 
   const onBuyPress = useCallback(() => {
-    trackEvent(
-      createEventBuilder(MetaMetricsEvents.HOME_FUNDING_OPTION_CLICKED)
-        .addProperties({
-          option: HOME_FUNDING_LIST_OPTION.BUY,
-          position: HOME_FUNDING_LIST_POSITION.BUY,
-          pay_method_label: null,
-          entry_point: HOME_FUNDING_LIST_ENTRY_POINT,
-          account_type: accountType,
-        })
-        .build(),
+    trackOptionClicked(
+      HOME_FUNDING_LIST_OPTION.BUY,
+      HOME_FUNDING_LIST_POSITION.BUY,
     );
-
     trackEvent(
       createEventBuilder(MetaMetricsEvents.RAMPS_BUTTON_CLICKED)
         .addProperties({
@@ -141,20 +130,17 @@ export function useWalletHomeFundingListActions(): UseWalletHomeFundingListActio
         })
         .build(),
     );
-
     const defaultAmount = userRegion?.country?.defaultAmount;
-    const intent = rampIntent
-      ? {
-          ...rampIntent,
-          amount: defaultAmount != null ? String(defaultAmount) : undefined,
-        }
-      : undefined;
-
-    goToBuy(intent, { surface: RAMPS_BUY_CUF_SURFACE.HOME }).catch(
-      () => undefined,
-    );
+    goToBuy(
+      rampIntent
+        ? {
+            ...rampIntent,
+            amount: defaultAmount != null ? String(defaultAmount) : undefined,
+          }
+        : undefined,
+      { surface: RAMPS_BUY_CUF_SURFACE.HOME },
+    ).catch(() => undefined);
   }, [
-    accountType,
     buttonClickData.is_authenticated,
     buttonClickData.order_count,
     buttonClickData.preferred_provider,
@@ -163,6 +149,7 @@ export function useWalletHomeFundingListActions(): UseWalletHomeFundingListActio
     rampIntent,
     region,
     trackEvent,
+    trackOptionClicked,
     userRegion?.country?.defaultAmount,
   ]);
 

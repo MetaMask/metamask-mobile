@@ -16,23 +16,19 @@ jest.mock('../../../hooks/useABTest', () => ({
 
 jest.mock('../WalletHomeOnboardingSteps', () => ({
   __esModule: true,
-  default: (props: { testID?: string }) => {
-    const { View, Text } = jest.requireActual('react-native');
-    return (
-      <View testID="legacy-checklist">
-        <Text>{props.testID ?? 'legacy'}</Text>
-      </View>
-    );
+  default: () => {
+    const { View } = jest.requireActual('react-native');
+    return <View testID="legacy-checklist" />;
   },
 }));
 
 jest.mock('./WalletHomeFundingList', () => ({
   __esModule: true,
-  default: (props: { testID?: string; isAwaitingBalance?: boolean }) => {
-    const { View, Text } = jest.requireActual('react-native');
+  default: (props: { isAwaitingBalance?: boolean }) => {
+    const { View, Text: RNText } = jest.requireActual('react-native');
     return (
       <View testID="funding-list">
-        <Text>{`awaiting:${String(props.isAwaitingBalance)}`}</Text>
+        <RNText>{`awaiting:${String(props.isAwaitingBalance)}`}</RNText>
       </View>
     );
   },
@@ -51,18 +47,7 @@ describe('WalletHomePostOnboardingEntry', () => {
     jest.clearAllMocks();
   });
 
-  it('resolves the assignment with the TMCU-1950 flag, variants, and exposure options', () => {
-    setVariant(HomeFundingListVariant.Control);
-    render(<WalletHomePostOnboardingEntry isAwaitingBalance={false} />);
-
-    expect(mockUseABTest).toHaveBeenCalledWith(
-      HOME_FUNDING_LIST_AB_KEY,
-      HOME_FUNDING_LIST_VARIANTS,
-      HOME_FUNDING_LIST_AB_TEST_EXPOSURE_OPTIONS,
-    );
-  });
-
-  it('renders the existing checklist for control', () => {
+  it('wires useABTest and renders control checklist without balance header', () => {
     setVariant(HomeFundingListVariant.Control);
     render(
       <WalletHomePostOnboardingEntry
@@ -71,12 +56,17 @@ describe('WalletHomePostOnboardingEntry', () => {
       />,
     );
 
+    expect(mockUseABTest).toHaveBeenCalledWith(
+      HOME_FUNDING_LIST_AB_KEY,
+      HOME_FUNDING_LIST_VARIANTS,
+      HOME_FUNDING_LIST_AB_TEST_EXPOSURE_OPTIONS,
+    );
     expect(screen.getByTestId('legacy-checklist')).toBeOnTheScreen();
     expect(screen.queryByTestId('funding-list')).toBeNull();
     expect(screen.queryByTestId('balance-header')).toBeNull();
   });
 
-  it('renders balance header and the static funding list for treatment', () => {
+  it('renders balance header and funding list for treatment', () => {
     setVariant(HomeFundingListVariant.Treatment);
     render(
       <WalletHomePostOnboardingEntry

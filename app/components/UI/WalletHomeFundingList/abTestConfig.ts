@@ -3,12 +3,7 @@ import { ActionLocation } from '../../../util/analytics/actionButtonTracking';
 import { AddressListViewedSource } from '../../../util/analytics/addressListViewedTracking';
 import type { ABTestAnalyticsMapping } from '../../../util/analytics/abTestAnalytics.types';
 
-// ─── Home funding list (TMCU-1950) ──────────────────────────────────────────
-
-/**
- * LaunchDarkly / remote flag key. Pattern: `{team}{TICKET}Abtest{Name}`.
- * Create the JSON flag in LD with the threshold array (control 0.5, treatment 1.0).
- */
+/** LaunchDarkly key: `{team}{TICKET}Abtest{Name}`. */
 export const HOME_FUNDING_LIST_AB_KEY = 'homeTMCU1950AbtestHomeFundingList';
 
 export enum HomeFundingListVariant {
@@ -17,7 +12,6 @@ export enum HomeFundingListVariant {
 }
 
 interface HomeFundingListVariantConfig {
-  /** When true, the post-onboarding tile is the static Receive / Buy list. */
   showFundingList: boolean;
 }
 
@@ -25,15 +19,10 @@ export const HOME_FUNDING_LIST_VARIANTS: Record<
   HomeFundingListVariant,
   HomeFundingListVariantConfig
 > = {
-  [HomeFundingListVariant.Control]: {
-    showFundingList: false,
-  },
-  [HomeFundingListVariant.Treatment]: {
-    showFundingList: true,
-  },
+  [HomeFundingListVariant.Control]: { showFundingList: false },
+  [HomeFundingListVariant.Treatment]: { showFundingList: true },
 };
 
-/** Shared `entry_point` / location / source value for the treatment surface. */
 export const HOME_FUNDING_LIST_ENTRY_POINT = 'home_funding_sheet';
 
 export const HOME_FUNDING_LIST_AB_TEST_EXPOSURE_OPTIONS = {
@@ -44,10 +33,7 @@ export const HOME_FUNDING_LIST_AB_TEST_EXPOSURE_OPTIONS = {
   },
 } as const;
 
-/**
- * Business-event attribution for the funding surface. Both arms are tagged
- * on their own surface so the comparison stays symmetric.
- */
+/** Symmetric AB attribution for checklist + funding-list funding surfaces. */
 export const HOME_FUNDING_LIST_AB_TEST_ANALYTICS_MAPPING: ABTestAnalyticsMapping =
   {
     flagKey: HOME_FUNDING_LIST_AB_KEY,
@@ -60,9 +46,7 @@ export const HOME_FUNDING_LIST_AB_TEST_ANALYTICS_MAPPING: ABTestAnalyticsMapping
       EVENT_NAME.ADDRESS_LIST_VIEWED,
       EVENT_NAME.ACTION_BUTTON_CLICKED,
     ],
-    // Control fires Home Viewed during the balance shell with `is_empty: true`;
-    // treatment skips sheet Viewed until the shell clears. Exclude shell impressions
-    // so both arms only attribute real surface views.
+    // Exclude control shell Home Viewed (`is_empty: true`); treatment skips sheet Viewed while awaiting.
     excludeWhenPropertiesMatch: {
       is_empty: true,
     },

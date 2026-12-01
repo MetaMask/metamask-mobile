@@ -10,10 +10,7 @@ import { useHomepageScrollContext } from '../../Views/Homepage/context/HomepageS
 import { HOME_FUNDING_LIST_ENTRY_POINT } from './abTestConfig';
 import { HOME_FUNDING_LIST_OPTION } from './useWalletHomeFundingListActions';
 
-/**
- * Fires `Home Funding Sheet Viewed` once per Home visit while the funding rows are
- * on screen (not during the balance-loading placeholder). Deduped by `visitId`.
- */
+/** Fires Home Funding Sheet Viewed once per visit while rows are visible. */
 export function useWalletHomeFundingListViewed({
   isAwaitingBalance,
 }: {

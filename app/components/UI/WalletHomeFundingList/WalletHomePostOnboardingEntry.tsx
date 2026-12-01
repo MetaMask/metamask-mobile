@@ -1,8 +1,5 @@
 import React, { type ReactNode } from 'react';
-import {
-  Box,
-  BoxFlexDirection,
-} from '@metamask/design-system-react-native';
+import { Box, BoxFlexDirection } from '@metamask/design-system-react-native';
 import { useABTest } from '../../../hooks/useABTest';
 import WalletHomeOnboardingSteps, {
   type WalletHomeOnboardingStepsProps,
@@ -15,22 +12,11 @@ import {
 } from './abTestConfig';
 
 export type WalletHomePostOnboardingEntryProps = WalletHomeOnboardingStepsProps & {
-  /**
-   * Balance amount shown above the treatment list (Figma: $0.00 above the rows).
-   * Control ignores this — the checklist still replaces the balance row.
-   */
+  /** Balance amount above the treatment list; ignored by control. */
   balanceHeader?: ReactNode;
 };
 
-/**
- * Renders the post-onboarding Home tile for the TMCU-1950 A/B test.
- *
- * - control: the existing three-step checklist (`WalletHomeOnboardingSteps`), unchanged.
- * - treatment: balance header + static Receive / Buy list (`WalletHomeFundingList`).
- *
- * Mounted only while the tile is active, so `Experiment Viewed` fires only for users
- * who actually see the tile.
- */
+/** TMCU-1950 entry: control checklist vs treatment Receive/Buy list. */
 const WalletHomePostOnboardingEntry = ({
   balanceHeader,
   ...props
