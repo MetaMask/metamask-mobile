@@ -167,7 +167,7 @@ const PinDotSlot: React.FC<{
 
       {showDigit ? (
         <Animated.View style={digitOverlayStyle}>
-          <Text variant={TextVariant.HeadingMd} twClassName={digitColorClass}>
+          <Text variant={TextVariant.HeadingMd} className={digitColorClass}>
             {revealedDigit ?? fadeDigit ?? lastDigit}
           </Text>
         </Animated.View>

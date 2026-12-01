@@ -70,16 +70,33 @@ const FeeRow = ({ title, description, amount, testID }: FeeRowProps) => (
  * - MetaMask fee / Exchange fee: from `preview.feeBreakdown` when present, falling back to a single Fees row using `preview.fee` when absent/empty.
  * - Total: bold `totalDebit` (buy) or `estimatedNetProceeds` (sell), plus the partial-fill disclaimer note.
  * - Maximum cost (signed), buy only: the worst case the phone signs (ADR-0004). The Buy tap approves it, so a dash stands in until the phone has checked the quote.
+ * - Proceeds if fully filled (signed), Cash Out only: the floor the phone signs for the full count. The Cash out tap approves it, so a dash stands in until the phone has checked the quote.
  */
 export const OrderDetailsRows = ({
   preview,
   maxCost,
+  proceedsIfFullyFilled,
 }: {
   preview: PredictOrderPreview;
   /** The signed maximum cost of the quoted buy, once the phone has checked
    * what it would sign. */
   maxCost?: string;
+  /** The signed full-fill proceeds of the quoted Cash Out, once the phone
+   * has checked what it would sign. */
+  proceedsIfFullyFilled?: string;
 }) => {
+  const signedTotal =
+    preview.action === 'buy'
+      ? {
+          label: strings('predict_next.order_preview.max_cost'),
+          value: maxCost,
+          testID: PredictOrderFlowTestIds.MAX_COST,
+        }
+      : {
+          label: strings('predict_next.order_preview.proceeds_if_fully_filled'),
+          value: proceedsIfFullyFilled,
+          testID: PredictOrderFlowTestIds.SIGNED_PROCEEDS,
+        };
   const orderAmount =
     preview.action === 'buy' ? preview.orderAmount : preview.estimatedProceeds;
   const total =
@@ -159,20 +176,22 @@ export const OrderDetailsRows = ({
         </Text>
       </Box>
 
-      {preview.action === 'buy' ? (
-        <Box className="flex-row items-center justify-between gap-4 pt-2">
-          <Text color={TextColor.TextAlternative} variant={TextVariant.BodyMd}>
-            {strings('predict_next.order_preview.max_cost')}
-          </Text>
-          <Text
-            color={TextColor.TextDefault}
-            variant={TextVariant.BodyMd}
-            testID={PredictOrderFlowTestIds.MAX_COST}
-          >
-            {maxCost ? formatUsd(maxCost) : '—'}
-          </Text>
-        </Box>
-      ) : null}
+      <Box className="flex-row items-center justify-between gap-4 pt-2">
+        <Text
+          color={TextColor.TextAlternative}
+          variant={TextVariant.BodyMd}
+          className="shrink"
+        >
+          {signedTotal.label}
+        </Text>
+        <Text
+          color={TextColor.TextDefault}
+          variant={TextVariant.BodyMd}
+          testID={signedTotal.testID}
+        >
+          {signedTotal.value ? formatUsd(signedTotal.value) : '—'}
+        </Text>
+      </Box>
 
       <Text
         testID={PredictOrderFlowTestIds.DETAILS_PARTIAL_FILL_NOTE}

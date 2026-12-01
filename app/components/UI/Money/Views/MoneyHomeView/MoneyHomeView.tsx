@@ -452,6 +452,8 @@ const MoneyHomeView = () => {
     enableCard,
     provisioningView,
     setupStep,
+    needsKycReverify,
+    continueVerification,
     isEnableCardPending,
     markCardFlowOpened,
   } = useCardEnableCard(cardHomeData, {
@@ -465,6 +467,7 @@ const MoneyHomeView = () => {
     ),
     provisioningView,
     setupStep,
+    needsKycReverify,
   });
 
   const isMoneyAccountFunded = Boolean(
@@ -1213,7 +1216,9 @@ const MoneyHomeView = () => {
             onManagePress={navigateToCardHome}
             onSignInPress={navigateToCardLogin}
             setupView={cardSetupView ?? undefined}
-            onSetupContinuePress={enableCard ?? navigateToCardHome}
+            onSetupContinuePress={
+              continueVerification ?? enableCard ?? navigateToCardHome
+            }
             isSetupContinueLoading={isEnableCardPending}
             showMetalCard={hasMetalCard}
             isLinkDisabled={isLinking}

@@ -370,6 +370,8 @@ export type CardAlertType =
   | 'card_provisioning'
   /** Cardholder zeroed their on-chain allowance; the card needs re-approval. */
   | 'allowance_revoked'
+  /** Cardholder has a card, but Immersve asks them to verify their identity again. */
+  | 'kyc_action_required'
   | 'close_to_spending_limit'
   | 'limited_allowance';
 

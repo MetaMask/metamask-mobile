@@ -6,7 +6,10 @@ import type {
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { Position } from '@metamask/social-controllers';
 import type { SocialPostComposerViewParams } from '../../components/Views/SocialLeaderboard/SocialPostComposerView/SocialPostComposerView.types';
+import type { SocialPostAppealViewParams } from '../../components/Views/SocialLeaderboard/SocialPostAppealView/SocialPostAppealView.types';
+import type { SocialPostDecisionViewParams } from '../../components/Views/SocialLeaderboard/SocialPostDecisionView/SocialPostDecisionView.types';
 import type { SocialShellTab } from '../../components/Views/SocialLeaderboard/shell/types';
+import type { SocialOnboardingTrigger } from '../../components/Views/SocialLeaderboard/analytics/socialEvents';
 import type { NavigationAnalyticsRouteParams } from '../../util/analytics/navigationAnalyticsAttribution';
 
 // ============================================================================
@@ -1069,10 +1072,17 @@ export type RootStackParamList = {
       }
     | undefined;
   SocialPostComposerView: SocialPostComposerViewParams | undefined;
+  SocialPostDecisionView: SocialPostDecisionViewParams;
+  SocialPostAppealView: SocialPostAppealViewParams;
   SocialProfileOnboardingView:
     | {
         /** Opens only the terms sheet for users with an existing profile. */
         termsOnly?: boolean;
+        /**
+         * The gated action that opened onboarding. Analytics only: it is sent
+         * as `onboarding_trigger` and never changes the flow.
+         */
+        trigger?: SocialOnboardingTrigger;
       }
     | undefined;
   MyProfileView: SocialV1ProfileViewParams | undefined;

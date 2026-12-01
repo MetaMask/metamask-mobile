@@ -241,6 +241,47 @@ describe('EventCardGame', () => {
       ).not.toBeOnTheScreen();
     });
 
+    it('keeps a long period whole and the scores wide enough for three digits', () => {
+      const event = createEvent();
+      const game = getGame(event);
+      game.period = 'End of 4th Quarter';
+      game.clock = '0:00';
+      game.score = { away: '112', home: '98' };
+
+      renderCard(event, { ...variantProps, onOrder: jest.fn() });
+
+      // One Text for period and clock: the reader gets the whole period, never
+      // a truncated "End of 4th…".
+      const period = screen.getByText('End of 4th Quarter 0:00');
+      expect(period).toBeOnTheScreen();
+      expect(period.props.numberOfLines).toBe(1);
+      expect(period).toHaveStyle({
+        color: lightTheme.colors.error.default,
+        fontSize: 12,
+        lineHeight: 20,
+      });
+
+      // A 32px floor with tabular digits holds a three-digit score, so two- and
+      // three-digit scores share one column and never reach the label or pill.
+      const awayScore = screen.getByTestId(
+        'predict-next-game-score-game-event-away',
+      );
+      expect(awayScore).toHaveTextContent('112');
+      expect(awayScore).toHaveStyle({
+        minWidth: 32,
+        textAlign: 'right',
+        fontVariant: ['tabular-nums'],
+      });
+      const homeScore = screen.getByTestId(
+        'predict-next-game-score-game-event-home',
+      );
+      expect(homeScore).toHaveTextContent('98');
+      expect(homeScore).toHaveStyle({
+        minWidth: 32,
+        fontVariant: ['tabular-nums'],
+      });
+    });
+
     it('renders competition without a leading bullet when a live game has no period or clock', () => {
       const event = createEvent();
       const game = getGame(event);
@@ -391,7 +432,7 @@ describe('EventCardGame', () => {
       expect(awayScore).toHaveStyle({
         fontSize: 16,
         lineHeight: 24,
-        minWidth: 24,
+        minWidth: 32,
         color: lightTheme.colors.text.default,
       });
 
@@ -458,7 +499,7 @@ describe('EventCardGame', () => {
           'predict-next-game-score-spacer-game-event-draw',
           HIDDEN,
         ),
-      ).toHaveStyle({ minWidth: 24 });
+      ).toHaveStyle({ minWidth: 32 });
       expect(
         screen.getByTestId('predict-next-game-bar-game-event-draw'),
       ).toHaveStyle({ width: '25%', height: 2, borderRadius: 9999 });
