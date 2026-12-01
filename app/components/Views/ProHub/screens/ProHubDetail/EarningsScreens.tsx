@@ -40,10 +40,16 @@ const EarningsScreen = ({
 export const MoneyEarnings = () => {
   const navigation = useNavigation<AppNavigationProp>();
   const handlePress = useCallback(() => {
-    navigation.navigate(Routes.HOME_TABS, {
-      screen: Routes.MONEY.ROOT,
-      params: { screen: Routes.MONEY.HOME },
-    });
+    // `pop: true` returns to the Home that is already in the stack. Without
+    // it, a new Home opens first and shows the accounts menu before Money.
+    navigation.navigate(
+      Routes.HOME_TABS,
+      {
+        screen: Routes.MONEY.ROOT,
+        params: { screen: Routes.MONEY.HOME },
+      },
+      { pop: true },
+    );
   }, [navigation]);
 
   return (

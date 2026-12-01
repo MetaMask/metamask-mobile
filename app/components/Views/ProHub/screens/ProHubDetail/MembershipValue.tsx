@@ -11,7 +11,11 @@ import {
 import { strings } from '../../../../../../locales/i18n';
 import { useProHubTotalEarnings } from '../../hooks/useProHubTotalEarnings';
 import { useMembershipBannerModel } from '../../hooks/useMembershipBannerModel';
-import { formatMemberSince, formatSignedEarnings } from '../../ProHub.utils';
+import {
+  formatMemberSince,
+  formatSignedEarnings,
+  hasPositiveEarnings,
+} from '../../ProHub.utils';
 import ProHubDetailLayout from './ProHubDetailLayout';
 import ProHubDetailPlaceholder from './ProHubDetailPlaceholder';
 import { ProHubDetailTestIds } from './ProHubDetail.testIds';
@@ -43,7 +47,11 @@ const MembershipValue = () => {
         <Text
           variant={TextVariant.AmountDisplayLg}
           fontFamily={FontFamily.Hero}
-          color={TextColor.SuccessDefault}
+          color={
+            hasPositiveEarnings(totalEarned)
+              ? TextColor.SuccessDefault
+              : TextColor.TextDefault
+          }
           testID={ProHubDetailTestIds.TOTAL_VALUE}
         >
           {formatSignedEarnings(totalEarned)}

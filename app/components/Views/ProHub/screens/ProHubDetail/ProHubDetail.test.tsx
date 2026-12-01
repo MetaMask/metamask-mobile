@@ -1,5 +1,6 @@
 import React from 'react';
 import { Provider } from 'react-redux';
+import { StyleSheet } from 'react-native';
 import { fireEvent, render } from '@testing-library/react-native';
 import type { Subscription } from '@metamask/subscription-controller';
 import {
@@ -30,12 +31,6 @@ jest.mock('@react-navigation/native', () => {
     useNavigation: () => ({ goBack: mockGoBack, navigate: mockNavigate }),
   };
 });
-
-jest.mock('@metamask/design-system-twrnc-preset', () => ({
-  useTailwind: () => ({
-    style: (..._args: unknown[]) => ({}),
-  }),
-}));
 
 // ─── Data and entry hooks ─────────────────────────────────────────────────────
 
@@ -176,10 +171,14 @@ describe('ProHubDetail screens', () => {
     it('opens the Money home from Money earnings', () => {
       pressCta(MoneyEarnings, ProHubDetailTestIds.MONEY_EARNINGS);
 
-      expect(mockNavigate).toHaveBeenCalledWith(Routes.HOME_TABS, {
-        screen: Routes.MONEY.ROOT,
-        params: { screen: Routes.MONEY.HOME },
-      });
+      expect(mockNavigate).toHaveBeenCalledWith(
+        Routes.HOME_TABS,
+        {
+          screen: Routes.MONEY.ROOT,
+          params: { screen: Routes.MONEY.HOME },
+        },
+        { pop: true },
+      );
     });
 
     it('opens Card from Card earnings', () => {
@@ -275,6 +274,25 @@ describe('ProHubDetail screens', () => {
       expect(getByTestId(ProHubDetailTestIds.TOTAL_VALUE)).toHaveTextContent(
         '$0.00',
       );
+    });
+
+    it('shows a total above zero in a different color than a zero total', () => {
+      const getColor = (total: string) => {
+        mockTotalEarnings = total;
+        const { getByTestId, unmount } = renderScreen(MembershipValue);
+        const color = StyleSheet.flatten(
+          getByTestId(ProHubDetailTestIds.TOTAL_VALUE).props.style,
+        )?.color;
+        unmount();
+        return color;
+      };
+
+      const positiveColor = getColor('$192.34');
+      const zeroColor = getColor('$0.00');
+
+      expect(positiveColor).toBeDefined();
+      expect(zeroColor).toBeDefined();
+      expect(zeroColor).not.toBe(positiveColor);
     });
 
     it('hides the join month when the subscription has no date', () => {
