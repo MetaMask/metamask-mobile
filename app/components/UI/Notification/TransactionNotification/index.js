@@ -47,8 +47,7 @@ function TransactionNotification(props) {
   const store = useStore();
   const [transactionElement, setTransactionElement] = useState(undefined);
   const [tx, setTx] = useState({});
-  const [resolvedNotificationKey, setResolvedNotificationKey] =
-    useState(undefined);
+  const [resolvedNotificationKey, setResolvedNotificationKey] = useState('');
 
   const onPressNotification = useCallback(() => {
     onDismissComplete?.();
