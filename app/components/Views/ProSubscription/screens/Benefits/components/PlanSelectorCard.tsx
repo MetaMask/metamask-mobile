@@ -111,8 +111,8 @@ const PlanSelectorDetails = ({ plan, copy }: PlanSelectorDetailsProps) => {
     plan.id === PLAN_IDS.monthly && Boolean(copy.trialLabel);
 
   return (
-    <Box twClassName="flex flex-1 min-w-0 flex-col gap-y-1 pr-2">
-      <Box twClassName="flex flex-row flex-wrap gap-x-2 gap-y-1 items-center">
+    <Box className="flex min-w-0 flex-1 flex-col gap-y-1 pr-2">
+      <Box className="flex flex-row flex-wrap items-center gap-x-2 gap-y-1">
         <Text variant={TextVariant.BodyMd} fontWeight={FontWeight.Bold}>
           {strings(plan.label)}
         </Text>
@@ -139,11 +139,11 @@ const PlanSelectorDetails = ({ plan, copy }: PlanSelectorDetailsProps) => {
         ) : null}
       </Box>
 
-      <Box twClassName="flex flex-row flex-wrap gap-x-1 gap-y-1 items-center">
+      <Box className="flex flex-row flex-wrap items-center gap-1">
         <Text
           variant={TextVariant.BodyMd}
           fontWeight={FontWeight.Bold}
-          twClassName="shrink"
+          className="shrink"
           testID={BenefitsTestIds.PLAN_CARD_PRICE(plan.id)}
         >
           {copy.price}
@@ -152,7 +152,7 @@ const PlanSelectorDetails = ({ plan, copy }: PlanSelectorDetailsProps) => {
           <Text
             variant={TextVariant.BodyMd}
             color={TextColor.TextAlternative}
-            twClassName="shrink"
+            className="shrink"
             testID={BenefitsTestIds.PLAN_CARD_SUB_PRICE(plan.id)}
           >
             {copy.subPrice}
@@ -219,7 +219,7 @@ const PlanSelectorCard = ({
         <Box
           flexDirection={BoxFlexDirection.Row}
           alignItems={BoxAlignItems.Center}
-          twClassName="p-4 flex flex-row items-center justify-between"
+          className="flex flex-row items-center justify-between p-4"
         >
           <PlanSelectorDetails plan={plan} copy={copy} />
           <PlanSelectorRadio planId={plan.id} isSelected={isSelected} />
