@@ -803,7 +803,7 @@ export const PredictOrderFlowSheet = ({
       );
       return onAddFunds &&
         quoteError.code === PredictErrorCode.INSUFFICIENT_BALANCE ? (
-        <Box twClassName="items-center">
+        <Box className="items-center">
           {message}
           <Button
             variant={ButtonVariant.Tertiary}
@@ -853,7 +853,7 @@ export const PredictOrderFlowSheet = ({
     if (phase === 'submitting') {
       return (
         <Box
-          twClassName="h-12 flex-row items-center justify-center gap-2"
+          className="h-12 flex-row items-center justify-center gap-2"
           testID={PredictOrderFlowTestIds.SUBMITTING}
         >
           <ActivityIndicator size="small" />
@@ -927,7 +927,7 @@ export const PredictOrderFlowSheet = ({
         onClose={onClose}
         testID={PredictOrderFlowTestIds.SHEET}
       >
-        <Box twClassName="flex-row items-center gap-3 px-4 pb-3 pt-1">
+        <Box className="flex-row items-center gap-3 px-4 pb-3 pt-1">
           {/* The event mark is unboxed, as the Kalshi x Predict design
            * does with team logos. */}
           {intent.eventImageUrl ? (
@@ -937,9 +937,9 @@ export const PredictOrderFlowSheet = ({
               resizeMode="contain"
             />
           ) : (
-            <Box twClassName="h-10 w-10 rounded-full bg-muted" />
+            <Box className="size-10 rounded-full bg-muted" />
           )}
-          <Box twClassName="min-w-0 flex-1">
+          <Box className="min-w-0 flex-1">
             <Text
               variant={TextVariant.BodyMd}
               color={TextColor.TextAlternative}
@@ -998,7 +998,7 @@ export const PredictOrderFlowSheet = ({
             accessibilityLabel={strings('predict_next.order_preview.close')}
           />
         </Box>
-        <Box twClassName="px-4">
+        <Box className="px-4">
           {phase === 'receipt' && receipt ? (
             <>
               {isStale ? statusMessage : null}
@@ -1014,7 +1014,7 @@ export const PredictOrderFlowSheet = ({
               />
             </>
           ) : phase === 'approval' && preview ? (
-            <Box twClassName="gap-2 py-3">
+            <Box className="gap-2 py-3">
               {commitError ? (
                 <Text
                   variant={TextVariant.BodySm}
@@ -1040,7 +1040,7 @@ export const PredictOrderFlowSheet = ({
             </Box>
           ) : (
             <>
-              <Box twClassName="items-center justify-center gap-2 py-6">
+              <Box className="items-center justify-center gap-2 py-6">
                 <PredictAmountDisplay
                   amount={intent.action === 'sell' ? contracts : amount}
                   isActive={isKeypadOpen}
@@ -1071,7 +1071,7 @@ export const PredictOrderFlowSheet = ({
                         : PredictOrderFlowTestIds.TO_WIN
                     }
                   >
-                    <Box twClassName="flex-row items-center gap-1">
+                    <Box className="flex-row items-center gap-1">
                       <Text
                         variant={TextVariant.BodyMd}
                         fontWeight={FontWeight.Bold}
@@ -1127,12 +1127,12 @@ export const PredictOrderFlowSheet = ({
                   isDisabled={!isAmountEditable}
                 />
               )}
-              <Box twClassName="py-3">
+              <Box className="py-3">
                 {intent.action === 'sell' ? null : (
                   <OrderSummaryRows balance={balanceLabel} />
                 )}
               </Box>
-              <Box twClassName="gap-2">
+              <Box className="gap-2">
                 {intent.action === 'buy' && commitError ? (
                   <Text
                     variant={TextVariant.BodySm}
@@ -1146,7 +1146,7 @@ export const PredictOrderFlowSheet = ({
                 ) : null}
                 {statusMessage}
                 {renderCta()}
-                <Box twClassName="flex-row flex-wrap justify-center gap-1">
+                <Box className="flex-row flex-wrap justify-center gap-1">
                   <Text
                     variant={TextVariant.BodyXs}
                     color={TextColor.TextAlternative}
