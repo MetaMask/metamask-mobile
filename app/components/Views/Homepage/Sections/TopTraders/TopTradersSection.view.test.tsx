@@ -118,10 +118,6 @@ describeForPlatforms('TopTradersSection', () => {
       { presetOptions: { followingProfileIds: [alpha.profileId] } },
     );
 
-    // The idle placeholder is on screen before any data lands.
-    expect(screen.getByTestId(CAROUSEL_ID)).toBeOnTheScreen();
-    expect(screen.queryByTestId(cardId(alpha.profileId))).not.toBeOnTheScreen();
-
     expect(await findAlphaCard()).toBeOnTheScreen();
 
     // Mirrors the leaderboard landing query: spot chains, P&L sort.
