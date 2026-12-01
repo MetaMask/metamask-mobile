@@ -1,5 +1,4 @@
 import {
-  DEFAULT_REGISTRATION_URL,
   getCubistConfig,
   getMfaConfig,
   getRegistrationUrl,
@@ -31,8 +30,8 @@ describe('resolveMfaConfigKey', () => {
     ['dev', 'dev'],
     ['local', 'dev'],
     ['test', 'dev'],
-    ['unknown-env', 'dev'],
-    [undefined, 'dev'],
+    ['unknown-env', undefined],
+    ['Production', undefined],
   ] as const)('maps %s to %s', (environment, expected) => {
     expect(resolveMfaConfigKey(environment)).toBe(expected);
   });
@@ -50,6 +49,20 @@ describe('getMfaConfig', () => {
   it('returns the prod configuration set for production builds', () => {
     expect(getMfaConfig('production')).toBe(MFA_CONFIG.prod);
   });
+
+  it.each(['unknown-env', 'Production'])(
+    'returns the empty configuration set for environment %s',
+    (environment) => {
+      expect(getMfaConfig(environment)).toEqual(
+        expect.objectContaining({
+          cubistEnvironment: '',
+          orgId: '',
+          registrationUrl: '',
+        }),
+      );
+      expect(isMfaRecoveryConfigured(getMfaConfig(environment))).toBe(false);
+    },
+  );
 });
 
 describe('getCubistConfig', () => {
@@ -68,12 +81,14 @@ describe('getCubistConfig', () => {
     expect(config.authAudience).toBe(MFA_CONFIG.dev.cubistAuthAudience);
   });
 
-  it('falls back to the default registration URL when blank', () => {
-    const config = getCubistConfig(
-      createValidConfig({ registrationUrl: '   ' }),
+  it('rejects a blank registration URL instead of falling back to dev', () => {
+    expect(() =>
+      getCubistConfig(createValidConfig({ registrationUrl: '   ' })),
+    ).toThrow(
+      expect.objectContaining({
+        message: 'MFA_CONFIG.registrationUrl is not configured',
+      }),
     );
-
-    expect(config.registrationUrl).toBe(DEFAULT_REGISTRATION_URL);
   });
 
   it('rejects an unsupported Cubist environment', () => {
@@ -159,10 +174,10 @@ describe('getRegistrationUrl', () => {
     );
   });
 
-  it('falls back to the default when other Cubist values are missing', () => {
-    expect(
-      getRegistrationUrl(createValidConfig({ orgId: '', registrationUrl: '' })),
-    ).toBe(DEFAULT_REGISTRATION_URL);
+  it('throws when the registration URL is missing', () => {
+    expect(() =>
+      getRegistrationUrl(createValidConfig({ registrationUrl: '' })),
+    ).toThrow(MfaRecoveryControllerError);
   });
 });
 
