@@ -308,12 +308,12 @@ describe('useCardArrivalAnimation', () => {
             isRiveAllowed,
           }),
         {
-          state: { card: { ...initialCardState } } as ProviderValues['state'],
+          state: { card: { ...initialCardState } },
         },
       );
 
       isRiveAllowed = true;
-      act(() => rerender({} as never));
+      act(() => rerender({}));
 
       expect(result.current.usesRiveCard).toBe(true);
       expect(result.current.playReveal).toBe(true);
