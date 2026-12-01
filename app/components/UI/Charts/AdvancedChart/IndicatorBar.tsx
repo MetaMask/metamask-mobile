@@ -73,14 +73,14 @@ const IndicatorBar: React.FC<IndicatorBarProps> = ({
           <Text
             variant={TextVariant.BodyXs}
             fontWeight={FontWeight.Medium}
-            twClassName="text-text-alternative"
+            className="text-text-alternative"
           >
             {maLabel}
           </Text>
           <Icon
             name={IconName.ArrowDown}
             size={IconSize.Xs}
-            twClassName="text-icon-alternative"
+            className="text-icon-alternative"
           />
         </Pressable>
       ) : null}
@@ -98,7 +98,7 @@ const IndicatorBar: React.FC<IndicatorBarProps> = ({
               <Text
                 variant={TextVariant.BodyXs}
                 fontWeight={active ? FontWeight.Bold : FontWeight.Medium}
-                twClassName={
+                className={
                   active ? 'text-text-default' : 'text-text-alternative'
                 }
               >
@@ -106,7 +106,7 @@ const IndicatorBar: React.FC<IndicatorBarProps> = ({
               </Text>
             </Pressable>
             {showDividerAfter ? (
-              <Box twClassName="h-4 w-px bg-border-muted" />
+              <Box className="h-4 w-px bg-border-muted" />
             ) : null}
           </React.Fragment>
         );
@@ -116,7 +116,7 @@ const IndicatorBar: React.FC<IndicatorBarProps> = ({
 
   if (isScrollable) {
     return (
-      <Box twClassName="w-full border-t border-b border-border-muted">
+      <Box className="w-full border-y border-border-muted">
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
@@ -145,7 +145,7 @@ const IndicatorBar: React.FC<IndicatorBarProps> = ({
     <Box
       flexDirection={BoxFlexDirection.Row}
       alignItems={BoxAlignItems.Center}
-      twClassName="w-full border-t border-b border-border-muted px-4 py-2"
+      className="w-full border-y border-border-muted px-4 py-2"
     >
       {items}
     </Box>

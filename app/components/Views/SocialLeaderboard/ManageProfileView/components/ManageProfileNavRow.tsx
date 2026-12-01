@@ -55,7 +55,7 @@ const ManageProfileNavRow: React.FC<ManageProfileNavRowProps> = ({
       <Box
         flexDirection={BoxFlexDirection.Row}
         alignItems={BoxAlignItems.Center}
-        twClassName="flex-shrink min-w-0 ml-4"
+        className="ml-4 min-w-0 flex-shrink"
         gap={2}
       >
         {valueAccessory}
@@ -64,7 +64,7 @@ const ManageProfileNavRow: React.FC<ManageProfileNavRowProps> = ({
             variant={TextVariant.BodyMd}
             color={disabled ? TextColor.TextMuted : TextColor.TextAlternative}
             numberOfLines={1}
-            twClassName="flex-shrink"
+            className="flex-shrink"
           >
             {value}
           </Text>

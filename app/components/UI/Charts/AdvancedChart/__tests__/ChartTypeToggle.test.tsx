@@ -120,6 +120,6 @@ describe('ChartTypeToggle', () => {
 
     const container = UNSAFE_getByType(Box);
 
-    expect(container.props.twClassName).toBe(customClass);
+    expect(container.props.className).toBe(customClass);
   });
 });

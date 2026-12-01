@@ -670,6 +670,8 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
     handlePerpsModeChange,
   } = usePerpsMarketHeaderActions({
     symbol: market?.symbol,
+    marketKey: market?.marketKey,
+    venues: (market as Partial<PerpsMarketRow> | undefined)?.venues,
     backFallback: 'home',
   });
 
@@ -687,7 +689,7 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
   // Record the view for the Recently Viewed rail — fires for every entry
   // path into this screen (market list, watchlist, related markets,
   // homepage, deep links, trade-again), not just market-list taps.
-  usePerpsRecordMarketViewed(market?.symbol);
+  usePerpsRecordMarketViewed(market);
 
   const {
     scrollY: scrollYShared,
@@ -2291,7 +2293,7 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
         <Box
           flexDirection={BoxFlexDirection.Row}
           alignItems={BoxAlignItems.Center}
-          twClassName="mt-2 mb-2 gap-6"
+          className="my-2 gap-6"
         >
           <CandlePeriodSelector
             selectedPeriod={selectedCandlePeriod}
@@ -2360,7 +2362,7 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
       {Boolean(market?.symbol) &&
         isTradingHalted &&
         !isLoadingTradingHalted && (
-          <Box twClassName="px-4 mb-4">
+          <Box className="mb-4 px-4">
             <PerpsPriceDeviationWarning
               testID={`${PerpsMarketDetailsViewSelectorsIDs.CONTAINER}-price-deviation-warning`}
             />
@@ -2369,14 +2371,14 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
 
       {/* OI Cap Warning - Shows when market is at capacity */}
       {isAtOICap && market.symbol ? (
-        <Box twClassName="px-4 mb-4">
+        <Box className="mb-4 px-4">
           <PerpsOICapWarning symbol={market.symbol} variant="banner" />
         </Box>
       ) : null}
 
       {/* Market Hours Banner - Hidden when OI cap warning is showing */}
       {!isAtOICap && isEquityAsset(market?.marketType) && (
-        <Box twClassName="px-4 mb-4">
+        <Box className="mb-4 px-4">
           <PerpsMarketHoursBanner
             marketType={market?.marketType}
             onInfoPress={handleMarketHoursInfoPress}
@@ -2388,7 +2390,7 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
       {/* Stop Loss Prompt Banner - Shows when position needs attention */}
       {/* Keep mounted while isStopLossSuccess is true to allow fade animation to complete */}
       {(isBannerVisible || isStopLossSuccess) && bannerVariant && (
-        <Box twClassName="px-4 mb-4">
+        <Box className="mb-4 px-4">
           <PerpsStopLossPromptBanner
             variant={bannerVariant}
             liquidationDistance={liquidationDistance ?? 0}
@@ -2405,7 +2407,7 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
       )}
 
       {shouldShowPerpsMarketInsightsSection && !isPerpsSocialEnabled ? (
-        <Box twClassName="mb-4">{marketInsightsCard}</Box>
+        <Box className="mb-4">{marketInsightsCard}</Box>
       ) : null}
 
       {isDeferredReady ? (
@@ -2425,7 +2427,7 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
                       key: 'market-insights',
                       visible: shouldShowPerpsMarketInsightsSection,
                       content: (
-                        <Box twClassName="pt-3 pb-6">{marketInsightsCard}</Box>
+                        <Box className="pb-6 pt-3">{marketInsightsCard}</Box>
                       ),
                     },
                     ...overviewSections,
@@ -2457,7 +2459,7 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
           its title row once the content is scrolled. Outer flag guard avoids
           mounting the padded wrapper (and banner hooks) when disabled. */}
       {isServiceInterruptionBannerEnabled && (
-        <Box twClassName="px-4 pb-2" style={{ paddingTop: edgeInsets?.top }}>
+        <Box className="px-4 pb-2" style={{ paddingTop: edgeInsets?.top }}>
           <PerpsServiceInterruptionBanner
             scrollY={scrollYShared}
             testID={
