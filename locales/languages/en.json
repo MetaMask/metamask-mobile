@@ -11508,6 +11508,7 @@
       "needs_smart_account": "Smart account required",
       "delegate_your_account": "Delegate your account",
       "execution_failed": "Execution failed",
+      "unknown_skip_reason": "Swap skipped",
       "history_empty": "No swap history yet",
       "history_error": "Swap history couldn’t be loaded",
       "failed": "Failed",

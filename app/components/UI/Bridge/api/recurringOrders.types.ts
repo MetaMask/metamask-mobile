@@ -51,7 +51,7 @@ export const RecurringSwapStatusSchema = enums([
 ]);
 export type RecurringSwapStatus = Infer<typeof RecurringSwapStatusSchema>;
 
-export const RecurringSwapSkipReasonSchema = enums([
+export const RECURRING_SWAP_SKIP_REASONS = [
   'not_enough_gas',
   'out_of_price_range',
   'price_tolerance_exceeded',
@@ -59,7 +59,9 @@ export const RecurringSwapSkipReasonSchema = enums([
   'no_quotes_available',
   'needs_smart_account',
   'execution_failed',
-]);
+] as const;
+
+export const RecurringSwapSkipReasonSchema = string();
 export type RecurringSwapSkipReason = Infer<
   typeof RecurringSwapSkipReasonSchema
 >;
