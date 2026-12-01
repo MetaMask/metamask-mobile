@@ -30,6 +30,9 @@ import { ProHubTestIds } from './ProHub.testIds';
 import { ALSO_INCLUDED_ITEMS, MOCK_PRO_HUB_STATS } from './ProHub.constants';
 import AlsoIncludedRow from './components/AlsoIncludedRow';
 import MembershipBanner from './components/MembershipBanner';
+import MembershipHero from './components/MembershipHero';
+import MembershipStatusPill from './components/MembershipStatusPill';
+import { formatSignedEarnings } from './ProHub.utils';
 import { MembershipAlertAction } from './components/MembershipBanner/MembershipBanner.utils';
 import { useMembershipBannerModel } from './hooks/useMembershipBannerModel';
 import { useResumeMembership } from './hooks/useResumeMembership';
@@ -52,6 +55,7 @@ import { formatCombinedSinceInceptionInterest } from '../../UI/Money/utils/forma
 import PhysicalCardBanner from './components/PhysicalCardBanner';
 import MemberPricingOnTrades from './components/MemberPricingOnTrades';
 import HeaderBaseGlass from '../../../component-library/components-temp/HeaderBaseGlass';
+import ButtonIconGlass from '../../../component-library/components-temp/ButtonIconGlass';
 
 const formatPercent = (value: number): string => `${value}%`;
 
@@ -255,24 +259,35 @@ const ProHub = () => {
           accessibilityLabel: strings('navigation.back'),
           testID: ProHubTestIds.BACK_BUTTON,
         }}
-        endButtonIconProps={[
-          {
-            iconName: IconName.Setting,
-            onPress: handleManageMembership,
-            accessibilityLabel: strings('pro_hub.manage'),
-            testID: ProHubTestIds.MANAGE_PLANS_BUTTON,
-          },
-        ]}
-      >
-        {strings('pro_hub.title')}
-      </HeaderBaseGlass>
+        endAccessory={
+          <Box
+            flexDirection={BoxFlexDirection.Row}
+            alignItems={BoxAlignItems.Center}
+            className="gap-x-2"
+          >
+            <MembershipStatusPill
+              model={membershipBanner}
+              isGlass={isGlassHeader}
+            />
+            <ButtonIconGlass
+              isCapsule={isGlassHeader}
+              iconName={IconName.Setting}
+              onPress={handleManageMembership}
+              accessibilityLabel={strings('pro_hub.manage')}
+              testID={ProHubTestIds.MANAGE_PLANS_BUTTON}
+            />
+          </Box>
+        }
+      />
 
       {showHubContent && (
         <ScrollView
-          contentContainerStyle={tw.style('px-4 pt-2 pb-10')}
+          contentContainerStyle={tw.style('px-4 pt-6 pb-10')}
           showsVerticalScrollIndicator={false}
         >
-          <Box className="mb-4 w-full gap-y-4">
+          <Box className="w-full gap-y-4 pb-4">
+            <MembershipHero amount={formatSignedEarnings(totalInterest)} />
+
             <MembershipBanner
               testID={ProHubTestIds.MEMBERSHIP_BANNER}
               model={membershipBanner}
@@ -280,48 +295,31 @@ const ProHub = () => {
               isActionBusy={isResuming || isCheckingBalance}
               actionErrorMessage={resumeErrorMessage}
             />
+          </Box>
 
-            <Box
-              className="gap-y-4"
-              testID={ProHubTestIds.LIFETIME_EARNINGS_SECTION}
-            >
-              <Box className="gap-y-1">
-                <Text
-                  variant={TextVariant.BodySm}
-                  fontWeight={FontWeight.Medium}
-                  color={TextColor.TextAlternative}
-                >
-                  {strings('pro_hub.lifetime_earnings')}
-                </Text>
-                <Text
-                  variant={TextVariant.AmountDisplayLg}
-                  fontFamily={FontFamily.Hero}
-                  color={TextColor.TextDefault}
-                >
-                  {totalInterest}
-                </Text>
-              </Box>
+          <SectionDivider marginVertical={5} />
 
-              <Box className="gap-y-4">
-                <StatRow
-                  iconName={IconName.TrendUp}
-                  label={strings('pro_hub.money_balance', {
-                    apy: moneyBalanceApy,
-                  })}
-                  value={totalInterest}
-                  testID={ProHubTestIds.MONEY_BALANCE_ROW}
-                />
-                <StatRow
-                  iconName={IconName.Card}
-                  label={strings('pro_hub.musd_back', {
-                    rate: formatPercent(MOCK_PRO_HUB_STATS.musdBackRate),
-                  })}
-                  value={isTrialing ? undefined : MOCK_PRO_HUB_STATS.musdBack}
-                  isLocked={isTrialing}
-                  testID={ProHubTestIds.MUSD_BACK_ROW}
-                />
-              </Box>
-            </Box>
+          <Box
+            className="mb-4 mt-2 gap-y-4"
+            testID={ProHubTestIds.LIFETIME_EARNINGS_SECTION}
+          >
+            <StatRow
+              iconName={IconName.TrendUp}
+              label={strings('pro_hub.money_balance', {
+                apy: moneyBalanceApy,
+              })}
+              value={totalInterest}
+              testID={ProHubTestIds.MONEY_BALANCE_ROW}
+            />
+            <StatRow
+              iconName={IconName.Card}
+              label={strings('pro_hub.musd_back', {
+                rate: formatPercent(MOCK_PRO_HUB_STATS.musdBackRate),
+              })}
+              value={isTrialing ? undefined : MOCK_PRO_HUB_STATS.musdBack}
+              isLocked={isTrialing}
+              testID={ProHubTestIds.MUSD_BACK_ROW}
+            />
           </Box>
 
           {isAnnual && (

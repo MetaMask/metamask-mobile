@@ -1,0 +1,66 @@
+import React from 'react';
+import {
+  Box,
+  BoxAlignItems,
+  BoxFlexDirection,
+  FontFamily,
+  FontWeight,
+  Icon,
+  IconColor,
+  IconName,
+  IconSize,
+  Text,
+  TextColor,
+  TextVariant,
+} from '@metamask/design-system-react-native';
+import { strings } from '../../../../../../locales/i18n';
+import { ProHubTestIds } from '../../ProHub.testIds';
+
+interface MembershipHeroProps {
+  /** Formatted membership value, such as `+$192.34`. */
+  amount: string;
+}
+
+/**
+ * Title and headline value at the top of Pro Hub.
+ */
+const MembershipHero = ({ amount }: MembershipHeroProps) => (
+  <Box testID={ProHubTestIds.HERO}>
+    <Text
+      variant={TextVariant.HeadingLg}
+      color={TextColor.TextDefault}
+      testID={ProHubTestIds.HERO_TITLE}
+    >
+      {strings('pro_hub.title')}
+    </Text>
+    <Text
+      variant={TextVariant.AmountDisplayLg}
+      fontFamily={FontFamily.Hero}
+      color={TextColor.SuccessDefault}
+      className="mt-2"
+      testID={ProHubTestIds.HERO_VALUE}
+    >
+      {amount}
+    </Text>
+    <Box
+      flexDirection={BoxFlexDirection.Row}
+      alignItems={BoxAlignItems.Center}
+      className="mt-1 gap-x-1"
+    >
+      <Text
+        variant={TextVariant.BodyMd}
+        fontWeight={FontWeight.Medium}
+        color={TextColor.TextAlternative}
+      >
+        {strings('pro_hub.membership_value')}
+      </Text>
+      <Icon
+        name={IconName.ArrowRight}
+        size={IconSize.Md}
+        color={IconColor.IconAlternative}
+      />
+    </Box>
+  </Box>
+);
+
+export default MembershipHero;

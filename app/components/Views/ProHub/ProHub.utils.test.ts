@@ -10,6 +10,7 @@ import {
 import I18n from '../../../../locales/i18n';
 import {
   canResumeMembership,
+  formatSignedEarnings,
   formatSubscriptionPeriodEnd,
   getMembershipManageAction,
   isCancelBlocked,
@@ -17,6 +18,20 @@ import {
   isPeriodEndCancellationPending,
   MembershipManageAction,
 } from './ProHub.utils';
+
+describe('formatSignedEarnings', () => {
+  it.each([
+    ['$192.34', '+$192.34'],
+    ['$1,000.00', '+$1,000.00'],
+    ['$0.01', '+$0.01'],
+  ])('adds a plus to %s', (input, expected) => {
+    expect(formatSignedEarnings(input)).toBe(expected);
+  });
+
+  it.each(['$0.00', '—', '<$0.01'])('leaves %s without a sign', (input) => {
+    expect(formatSignedEarnings(input)).toBe(input);
+  });
+});
 
 describe('formatSubscriptionPeriodEnd', () => {
   const originalLocale = I18n.locale;

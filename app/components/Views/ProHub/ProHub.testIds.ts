@@ -4,8 +4,12 @@ export const ProHubTestIds = {
   HEADER_ROOT: 'pro-hub-header-root',
   MANAGE_PLANS_BUTTON: 'pro-hub-manage-plans-button',
   MEMBERSHIP_BANNER: 'pro-hub-membership-banner',
+  MEMBERSHIP_STATUS_PILL: 'pro-hub-membership-status-pill',
   MEMBERSHIP_STATUS_LABEL: 'pro-hub-membership-status-label',
-  MEMBERSHIP_STATUS_ICON: 'pro-hub-membership-status-icon',
+  MEMBERSHIP_STATUS_DOT: 'pro-hub-membership-status-dot',
+  HERO: 'pro-hub-hero',
+  HERO_TITLE: 'pro-hub-hero-title',
+  HERO_VALUE: 'pro-hub-hero-value',
   MEMBERSHIP_STATUS_TAG: 'pro-hub-membership-status-tag',
   MEMBERSHIP_STATUS_DETAIL: 'pro-hub-membership-status-detail',
   MEMBERSHIP_ALERT_BANNER: (kind: string) =>

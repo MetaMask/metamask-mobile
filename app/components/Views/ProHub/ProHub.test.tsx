@@ -318,7 +318,7 @@ describe('ProHub', () => {
       const { queryByTestId } = renderProHub({ subscriptions: [] });
 
       expect(mockGoBack).not.toHaveBeenCalled();
-      expect(queryByTestId(ProHubTestIds.MEMBERSHIP_BANNER)).toBeNull();
+      expect(queryByTestId(ProHubTestIds.HERO)).toBeNull();
     });
 
     it('stays open while Plus access is unresolved', () => {
@@ -329,7 +329,7 @@ describe('ProHub', () => {
       const { queryByTestId } = renderProHub({ subscriptions: [] });
 
       expect(mockGoBack).not.toHaveBeenCalled();
-      expect(queryByTestId(ProHubTestIds.MEMBERSHIP_BANNER)).toBeNull();
+      expect(queryByTestId(ProHubTestIds.HERO)).toBeNull();
     });
 
     it.each([
@@ -346,7 +346,7 @@ describe('ProHub', () => {
       });
 
       expect(mockGoBack).not.toHaveBeenCalled();
-      expect(getByTestId(ProHubTestIds.MEMBERSHIP_BANNER)).toBeOnTheScreen();
+      expect(getByTestId(ProHubTestIds.HERO)).toBeOnTheScreen();
     });
 
     it('stays open for an entitled subscriber', () => {
@@ -372,7 +372,7 @@ describe('ProHub', () => {
       });
 
       expect(mockGoBack).toHaveBeenCalledTimes(1);
-      expect(queryByTestId(ProHubTestIds.MEMBERSHIP_BANNER)).toBeNull();
+      expect(queryByTestId(ProHubTestIds.HERO)).toBeNull();
     });
 
     it('stays open for a paused plan without an entitlement', () => {
@@ -385,7 +385,7 @@ describe('ProHub', () => {
       });
 
       expect(mockGoBack).not.toHaveBeenCalled();
-      expect(getByTestId(ProHubTestIds.MEMBERSHIP_BANNER)).toBeOnTheScreen();
+      expect(getByTestId(ProHubTestIds.HERO)).toBeOnTheScreen();
     });
 
     it.each([
@@ -401,7 +401,7 @@ describe('ProHub', () => {
       });
 
       expect(mockGoBack).toHaveBeenCalledTimes(1);
-      expect(queryByTestId(ProHubTestIds.MEMBERSHIP_BANNER)).toBeNull();
+      expect(queryByTestId(ProHubTestIds.HERO)).toBeNull();
     });
 
     it('leaves when Pro is disabled even if a plan is still displayed', () => {
@@ -419,7 +419,7 @@ describe('ProHub', () => {
       const { queryByTestId } = renderProHub();
 
       expect(mockGoBack).toHaveBeenCalledTimes(1);
-      expect(queryByTestId(ProHubTestIds.MEMBERSHIP_BANNER)).toBeNull();
+      expect(queryByTestId(ProHubTestIds.HERO)).toBeNull();
     });
 
     it('does not render subscriber content without a membership', () => {
@@ -429,7 +429,7 @@ describe('ProHub', () => {
 
       const { queryByTestId } = renderProHub({ subscriptions: [] });
 
-      expect(queryByTestId(ProHubTestIds.MEMBERSHIP_BANNER)).toBeNull();
+      expect(queryByTestId(ProHubTestIds.HERO)).toBeNull();
     });
   });
 
@@ -448,12 +448,36 @@ describe('ProHub', () => {
       expect(container).toBeOnTheScreen();
     });
 
-    it('renders the title from i18n', () => {
+    it('renders the title from i18n in the hero', () => {
+      const { getByTestId } = renderProHub();
+
+      const heroTitle = getByTestId(ProHubTestIds.HERO_TITLE);
+
+      expect(heroTitle).toHaveTextContent(strings('pro_hub.title'));
+    });
+
+    it('renders the membership status pill in the header', () => {
       const { getByTestId } = renderProHub();
 
       const header = getByTestId(ProHubTestIds.HEADER_ROOT);
+      const pill = getByTestId(ProHubTestIds.MEMBERSHIP_STATUS_PILL);
 
-      expect(header).toHaveTextContent(strings('pro_hub.title'));
+      expect(header).toContainElement(pill);
+      expect(
+        getByTestId(ProHubTestIds.MEMBERSHIP_STATUS_LABEL),
+      ).toHaveTextContent(strings('pro_hub.membership_status.active'));
+    });
+
+    it('shows the membership value with a leading plus in the hero', () => {
+      const { getByTestId } = renderProHub();
+
+      const heroValue = getByTestId(ProHubTestIds.HERO_VALUE);
+
+      expect(heroValue).toHaveTextContent('+$12.50');
+      expect(getByTestId(ProHubTestIds.HERO)).toHaveTextContent(
+        strings('pro_hub.membership_value'),
+        { exact: false },
+      );
     });
 
     it('renders the header bar', () => {
@@ -480,28 +504,19 @@ describe('ProHub', () => {
       expect(managePlansButton).toBeOnTheScreen();
     });
 
-    it('renders membership card, lifetime earnings, and stat rows', () => {
+    it('renders the stat rows and no banner for a membership without an alert', () => {
       const { getByTestId, queryByTestId } = renderProHub();
 
-      const membershipBanner = getByTestId(ProHubTestIds.MEMBERSHIP_BANNER);
       const lifetimeEarningsSection = getByTestId(
         ProHubTestIds.LIFETIME_EARNINGS_SECTION,
       );
       const moneyBalanceRow = getByTestId(ProHubTestIds.MONEY_BALANCE_ROW);
       const musdBackRow = getByTestId(ProHubTestIds.MUSD_BACK_ROW);
 
-      expect(membershipBanner).toHaveTextContent(
-        toRegex(strings('pro_hub.title')),
-      );
-      expect(membershipBanner).toHaveTextContent(
-        toRegex(strings('pro_hub.membership_status.active')),
-      );
-      expect(lifetimeEarningsSection).toHaveTextContent(
-        toRegex(strings('pro_hub.lifetime_earnings')),
-      );
+      expect(queryByTestId(ProHubTestIds.MEMBERSHIP_BANNER)).toBeNull();
       expect(
         within(lifetimeEarningsSection).getAllByText('$12.50'),
-      ).toHaveLength(2);
+      ).toHaveLength(1);
       expect(lifetimeEarningsSection).not.toHaveTextContent(toRegex('$86.42'));
       expect(moneyBalanceRow).toHaveTextContent(
         toRegex(
@@ -579,10 +594,14 @@ describe('ProHub', () => {
         toRegex(strings('pro_hub.money_balance', { apy: '—' })),
       );
       expect(moneyBalanceRow).toHaveTextContent(toRegex('$0.00'));
-      // Headline, Money balance row, and the still-mocked mUSD back amount.
+      // Money balance row and the still-mocked mUSD back amount.
       expect(
         within(lifetimeEarningsSection).getAllByText('$0.00'),
-      ).toHaveLength(3);
+      ).toHaveLength(2);
+      // The hero shows a zero amount without a plus sign.
+      expect(getByTestId(ProHubTestIds.HERO_VALUE)).toHaveTextContent(
+        /^\$0\.00$/,
+      );
     });
 
     it('shows premium plus base interest on the headline and the money balance row', () => {
@@ -592,14 +611,11 @@ describe('ProHub', () => {
       } as ReturnType<typeof useMoneyAccountSinceInceptionInterest>);
 
       const { getByTestId } = renderProHub();
-      const lifetimeEarningsSection = getByTestId(
-        ProHubTestIds.LIFETIME_EARNINGS_SECTION,
-      );
       const moneyBalanceRow = getByTestId(ProHubTestIds.MONEY_BALANCE_ROW);
 
-      expect(
-        within(lifetimeEarningsSection).getAllByText('$15.00'),
-      ).toHaveLength(2);
+      expect(getByTestId(ProHubTestIds.HERO_VALUE)).toHaveTextContent(
+        '+$15.00',
+      );
       expect(moneyBalanceRow).toHaveTextContent(toRegex('$15.00'));
       expect(moneyBalanceRow).not.toHaveTextContent(toRegex('$12.50'));
     });
@@ -616,7 +632,8 @@ describe('ProHub', () => {
       );
       const moneyBalanceRow = getByTestId(ProHubTestIds.MONEY_BALANCE_ROW);
 
-      expect(within(lifetimeEarningsSection).getAllByText('—')).toHaveLength(2);
+      expect(getByTestId(ProHubTestIds.HERO_VALUE)).toHaveTextContent('—');
+      expect(within(lifetimeEarningsSection).getAllByText('—')).toHaveLength(1);
       expect(moneyBalanceRow).toHaveTextContent(toRegex('—'));
       expect(moneyBalanceRow).not.toHaveTextContent(toRegex('$12.50'));
     });

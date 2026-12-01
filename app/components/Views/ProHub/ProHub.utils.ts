@@ -163,6 +163,19 @@ export interface FormatSubscriptionPeriodEndOptions {
 }
 
 /**
+ * Adds a leading plus to a formatted earnings amount, as the Pro Hub design
+ * shows (`+$192.34`). A zero amount, a sub-cent amount, and the failed-amount
+ * placeholder have no sign, because they are not earnings to celebrate.
+ *
+ * @param formattedAmount - A formatted USD amount such as `$12.50`.
+ * @returns The amount with a leading plus, or the input when it has no sign.
+ */
+export const formatSignedEarnings = (formattedAmount: string): string =>
+  /^\$(?!0\.00$)/.test(formattedAmount)
+    ? `+${formattedAmount}`
+    : formattedAmount;
+
+/**
  * Formats a subscription date as one UTC calendar day.
  *
  * `currentPeriodEnd` is the exclusive start of the next period. By default
