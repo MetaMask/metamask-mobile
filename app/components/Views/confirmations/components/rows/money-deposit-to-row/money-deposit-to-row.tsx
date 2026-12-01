@@ -25,6 +25,7 @@ import DottedUnderline from '../../../../../UI/DottedUnderline';
 import useMoneyVaultApy from '../../../../../UI/Money/hooks/useMoneyVaultApy';
 import { useMoneyAnalytics } from '../../../../../UI/Money/hooks/useMoneyAnalytics';
 import { isPositiveNumberOrZero } from '../../../../../UI/Money/utils/number';
+import { MoneyPostOnboardingRedirectType } from '../../../../../UI/Money/types/navigation';
 import {
   MONEY_TOOLTIP_NAMES,
   MONEY_TOOLTIP_TYPES,
@@ -56,7 +57,11 @@ function MoneyDepositToRowComponent() {
   const [isApySheetOpen, setIsApySheetOpen] = useState(false);
 
   const handleMoneyPress = useCallback(() => {
-    navigation.navigate(Routes.MONEY.SPLASH);
+    navigation.navigate(Routes.MONEY.SPLASH, {
+      postOnboardingRedirect: {
+        type: MoneyPostOnboardingRedirectType.BACK,
+      },
+    });
   }, [navigation]);
 
   const handleApyPress = useCallback(() => {
@@ -92,7 +97,7 @@ function MoneyDepositToRowComponent() {
         <Box
           flexDirection={BoxFlexDirection.Row}
           alignItems={BoxAlignItems.Center}
-          twClassName="gap-2"
+          className="gap-2"
         >
           <MoneyBalanceIcon
             width={24}

@@ -10,6 +10,7 @@ import {
 import { strings } from '../../../../../../../locales/i18n';
 import type { PredictDecimal, PredictOrderPreview } from '../../../types';
 import { formatCents } from '../../../utils/formatCents';
+import { formatContractCount } from '../../../utils/formatShares';
 import { formatUsd } from '../../../utils/formatUsd';
 
 import { PredictOrderFlowTestIds } from './PredictOrderFlow.testIds';
@@ -37,8 +38,8 @@ interface FeeRowProps {
 
 const FeeRow = ({ title, description, amount, testID }: FeeRowProps) => (
   <>
-    <Box twClassName="flex-row items-start py-4">
-      <Box twClassName="flex-1 pr-4 gap-1">
+    <Box className="flex-row items-start py-4">
+      <Box className="flex-1 gap-1 pr-4">
         <Text color={TextColor.TextDefault} variant={TextVariant.BodyMd}>
           {title}
         </Text>
@@ -56,7 +57,7 @@ const FeeRow = ({ title, description, amount, testID }: FeeRowProps) => (
         {amount}
       </Text>
     </Box>
-    <Box twClassName="border-t border-muted" />
+    <Box className="border-t border-muted" />
   </>
 );
 
@@ -68,12 +69,34 @@ const FeeRow = ({ title, description, amount, testID }: FeeRowProps) => (
  * - Prediction order: contracts, per-contract average price, and the order cost (buy) or gross Proceeds (sell).
  * - MetaMask fee / Exchange fee: from `preview.feeBreakdown` when present, falling back to a single Fees row using `preview.fee` when absent/empty.
  * - Total: bold `totalDebit` (buy) or `estimatedNetProceeds` (sell), plus the partial-fill disclaimer note.
+ * - Maximum cost (signed), buy only: the worst case the phone signs (ADR-0004). The Buy tap approves it, so a dash stands in until the phone has checked the quote.
+ * - Proceeds if fully filled (signed), Cash Out only: the floor the phone signs for the full count. The Cash out tap approves it, so a dash stands in until the phone has checked the quote.
  */
 export const OrderDetailsRows = ({
   preview,
+  maxCost,
+  proceedsIfFullyFilled,
 }: {
   preview: PredictOrderPreview;
+  /** The signed maximum cost of the quoted buy, once the phone has checked
+   * what it would sign. */
+  maxCost?: string;
+  /** The signed full-fill proceeds of the quoted Cash Out, once the phone
+   * has checked what it would sign. */
+  proceedsIfFullyFilled?: string;
 }) => {
+  const signedTotal =
+    preview.action === 'buy'
+      ? {
+          label: strings('predict_next.order_preview.max_cost'),
+          value: maxCost,
+          testID: PredictOrderFlowTestIds.MAX_COST,
+        }
+      : {
+          label: strings('predict_next.order_preview.proceeds_if_fully_filled'),
+          value: proceedsIfFullyFilled,
+          testID: PredictOrderFlowTestIds.SIGNED_PROCEEDS,
+        };
   const orderAmount =
     preview.action === 'buy' ? preview.orderAmount : preview.estimatedProceeds;
   const total =
@@ -96,7 +119,7 @@ export const OrderDetailsRows = ({
         description={strings(
           'predict_next.order_preview.prediction_order_description',
           {
-            count: String(preview.estimatedContracts),
+            count: formatContractCount(preview.estimatedContracts),
             price: formatCents(preview.averagePrice),
           },
         )}
@@ -135,7 +158,7 @@ export const OrderDetailsRows = ({
         />
       )}
 
-      <Box twClassName="flex-row justify-between items-center pt-4">
+      <Box className="flex-row items-center justify-between pt-4">
         <Text
           color={TextColor.TextDefault}
           variant={TextVariant.BodyMd}
@@ -150,6 +173,23 @@ export const OrderDetailsRows = ({
           testID={PredictOrderFlowTestIds.DETAILS_TOTAL}
         >
           {formatUsd(total)}
+        </Text>
+      </Box>
+
+      <Box className="flex-row items-center justify-between gap-4 pt-2">
+        <Text
+          color={TextColor.TextAlternative}
+          variant={TextVariant.BodyMd}
+          className="shrink"
+        >
+          {signedTotal.label}
+        </Text>
+        <Text
+          color={TextColor.TextDefault}
+          variant={TextVariant.BodyMd}
+          testID={signedTotal.testID}
+        >
+          {signedTotal.value ? formatUsd(signedTotal.value) : '—'}
         </Text>
       </Box>
 

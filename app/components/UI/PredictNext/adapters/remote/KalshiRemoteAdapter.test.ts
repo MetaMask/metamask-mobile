@@ -968,7 +968,7 @@ describe('KalshiRemoteAdapter', () => {
       expect(result).toMatchObject({ requestedAmount: '20.00' });
     });
 
-    it('sends the legacy buy wire shape without an action key', async () => {
+    it('sends the buy wire shape without an action key, asking for whole contracts when the Market flag is absent', async () => {
       client.fetchOrderPreview.mockResolvedValue(previewPayload);
 
       await adapter.trading.previewOrder(previewParams);
@@ -980,6 +980,51 @@ describe('KalshiRemoteAdapter', () => {
           marketId,
           side: 'yes',
           amount: '20',
+          allowFractionalContracts: false,
+          idempotencyKey: previewParams.idempotencyKey,
+        },
+        undefined,
+      );
+    });
+
+    it('asks for whole contracts when the Market takes no fractions', async () => {
+      adapter.trading.invalidatePreviews();
+      client.fetchOrderPreview.mockResolvedValue(previewPayload);
+
+      await adapter.trading.previewOrder({
+        ...previewParams,
+        fractionalTradingEnabled: false,
+      });
+
+      expect(client.fetchOrderPreview).toHaveBeenCalledWith(
+        adapter.venueId,
+        {
+          marketId,
+          side: 'yes',
+          amount: '20',
+          allowFractionalContracts: false,
+          idempotencyKey: previewParams.idempotencyKey,
+        },
+        undefined,
+      );
+    });
+
+    it('asks for fractional contracts when the Market takes them, keeping the Market flag off the wire', async () => {
+      adapter.trading.invalidatePreviews();
+      client.fetchOrderPreview.mockResolvedValue(previewPayload);
+
+      await adapter.trading.previewOrder({
+        ...previewParams,
+        fractionalTradingEnabled: true,
+      });
+
+      expect(client.fetchOrderPreview).toHaveBeenCalledWith(
+        adapter.venueId,
+        {
+          marketId,
+          side: 'yes',
+          amount: '20',
+          allowFractionalContracts: true,
           idempotencyKey: previewParams.idempotencyKey,
         },
         undefined,

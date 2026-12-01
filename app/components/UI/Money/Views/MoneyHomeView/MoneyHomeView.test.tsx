@@ -924,6 +924,8 @@ describe('MoneyHomeView', () => {
       enableCard: null,
       provisioningView: 'provisioning',
       setupStep: null,
+      needsKycReverify: false,
+      continueVerification: null,
       isEnableCardPending: false,
       isProvisioningPollActive: false,
       recheck: jest.fn(),
@@ -4293,6 +4295,8 @@ describe('MoneyHomeView', () => {
         enableCard: null,
         provisioningView: 'provisioning',
         setupStep: null,
+        needsKycReverify: false,
+        continueVerification: null,
         isEnableCardPending: false,
         isProvisioningPollActive: false,
         recheck: jest.fn(),
@@ -4513,6 +4517,8 @@ describe('MoneyHomeView', () => {
         enableCard,
         provisioningView: 'hidden',
         setupStep: 'kyc',
+        needsKycReverify: false,
+        continueVerification: null,
         isEnableCardPending: false,
         isProvisioningPollActive: false,
         recheck: jest.fn(),
@@ -4550,6 +4556,61 @@ describe('MoneyHomeView', () => {
       );
     });
 
+    it('asks a linked cardholder to verify again instead of showing manage', () => {
+      const enableCard = jest.fn();
+      const continueVerification = jest.fn();
+      mockSelectHasCard.mockReturnValue(true);
+      mockUseMoneyAccountCardLinkage.mockReturnValue(
+        createLinkageMock({
+          isCardAuthenticated: true,
+          isCardLinkedToMoneyAccount: true,
+          reportsVerificationStatus: false,
+          isMoneyCardSectionAvailable: true,
+          hasMoneyAccountRequirements: true,
+          hasMoneyAccountBaseRequirements: true,
+        }),
+      );
+      mockUseCardHomeData.mockReturnValue({
+        data: {
+          card: { id: 'card-1' },
+          alerts: [{ type: 'kyc_action_required', dismissable: false }],
+        },
+        isLoading: false,
+        isRefreshing: false,
+        isError: false,
+        refetch: jest.fn(),
+        primaryToken: null,
+        availableTokens: [],
+        fundingTokens: [],
+        balanceMap: new Map(),
+      } as unknown as ReturnType<typeof useCardHomeData>);
+      mockUseCardEnableCard.mockReturnValue({
+        canEnableCard: false,
+        enableCard,
+        provisioningView: 'hidden',
+        setupStep: null,
+        needsKycReverify: true,
+        continueVerification,
+        isEnableCardPending: false,
+        isProvisioningPollActive: false,
+        recheck: jest.fn(),
+        markCardFlowOpened: jest.fn(),
+      });
+
+      const { getByTestId, getByText } = renderWithProvider(<MoneyHomeView />);
+
+      expect(
+        getByText(strings('money.metamask_card.setup.reverify_kyc_title')),
+      ).toBeOnTheScreen();
+
+      fireEvent.press(
+        getByTestId(MoneyMetaMaskCardTestIds.SETUP_CONTINUE_BUTTON),
+      );
+
+      expect(continueVerification).toHaveBeenCalledTimes(1);
+      expect(enableCard).not.toHaveBeenCalled();
+    });
+
     it('marks the Card flow before opening Card Home from the setup row', () => {
       const markCardFlowOpened = jest.fn();
       mockSelectHasCard.mockReturnValue(false);
@@ -4581,6 +4642,8 @@ describe('MoneyHomeView', () => {
         enableCard: jest.fn(),
         provisioningView: 'hidden',
         setupStep: 'kyc',
+        needsKycReverify: false,
+        continueVerification: null,
         isEnableCardPending: false,
         isProvisioningPollActive: false,
         recheck: jest.fn(),
