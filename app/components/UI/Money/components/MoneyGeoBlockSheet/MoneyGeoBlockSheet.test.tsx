@@ -1,4 +1,5 @@
 import React from 'react';
+import { AccessibilityInfo } from 'react-native';
 import { UNKNOWN_LOCATION } from '@metamask/geolocation-controller';
 import { act, fireEvent, waitFor } from '@testing-library/react-native';
 import { updateBgState } from '../../../../../core/redux/slices/engine';
@@ -26,6 +27,9 @@ jest.mock('../../../../../core/Engine', () => ({
     GeolocationController: {
       refreshGeolocation: (...args: unknown[]) =>
         mockRefreshGeolocation(...args),
+      get state() {
+        return mockEngineGeolocationState;
+      },
     },
   },
   get state() {
@@ -322,6 +326,47 @@ describe('MoneyGeoBlockSheet', () => {
       expect(
         getByTestId(MoneyGeoBlockSheetTestIds.RETRY_BUTTON),
       ).toBeOnTheScreen();
+    });
+
+    it('announces the failure to screen readers when the retry still cannot resolve a location', async () => {
+      const announceSpy = jest
+        .spyOn(AccessibilityInfo, 'announceForAccessibility')
+        .mockImplementation(() => undefined);
+      mockRefreshGeolocation.mockRejectedValue(new Error('network'));
+      const { getByTestId } = renderWithProvider(<MoneyGeoBlockSheet />, {
+        state: lookupErrorState,
+      });
+
+      await act(async () => {
+        fireEvent.press(getByTestId(MoneyGeoBlockSheetTestIds.RETRY_BUTTON));
+      });
+
+      expect(announceSpy).toHaveBeenCalledWith(
+        strings('fiat_on_ramp_aggregator.eligibility_failed_modal.description'),
+      );
+      announceSpy.mockRestore();
+    });
+
+    it('does not announce a failure when the retry resolves a location', async () => {
+      const announceSpy = jest
+        .spyOn(AccessibilityInfo, 'announceForAccessibility')
+        .mockImplementation(() => undefined);
+      const { getByTestId, store } = renderWithProvider(
+        <MoneyGeoBlockSheet />,
+        { state: lookupErrorState },
+      );
+      mockRefreshGeolocation.mockImplementation(async () => {
+        mockEngineGeolocationState = { location: 'ES', status: 'complete' };
+        store.dispatch(updateBgState({ key: 'GeolocationController' }));
+        return 'ES';
+      });
+
+      await act(async () => {
+        fireEvent.press(getByTestId(MoneyGeoBlockSheetTestIds.RETRY_BUTTON));
+      });
+
+      expect(announceSpy).not.toHaveBeenCalled();
+      announceSpy.mockRestore();
     });
   });
 

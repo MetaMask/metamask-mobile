@@ -34,12 +34,13 @@ export function fetchInitialGeolocation(
     return () => undefined;
   }
 
-  geolocationController.getGeolocation().catch(() => {
-    // Best-effort fetch; errors are surfaced via controller state.
-  });
-
   let isRetrying = false;
   let isStopped = false;
+  let isReachable = false;
+  // Set when connectivity returns while a lookup is still in flight. The
+  // listener only fires on reachability changes, so without this a lookup that
+  // fails after the network is already back would never be retried.
+  let hasPendingRetry = false;
   // NetInfo may invoke the listener synchronously during `addEventListener`
   // (when it already has a cached state), so the unsubscribe handle can be
   // undefined on that first call. `isStopped` covers that window.
@@ -50,8 +51,8 @@ export function fetchInitialGeolocation(
     subscription.remove?.();
   };
 
-  subscription.remove = addEventListener(({ isInternetReachable }) => {
-    if (isStopped) {
+  const retryIfNeeded = () => {
+    if (isStopped || isRetrying || !isReachable) {
       return;
     }
 
@@ -60,14 +61,13 @@ export function fetchInitialGeolocation(
       return;
     }
 
-    if (
-      isRetrying ||
-      isInternetReachable !== true ||
-      geolocationController.state.status !== 'error'
-    ) {
+    if (geolocationController.state.status !== 'error') {
+      // A lookup is still in flight; retry once it settles if it failed.
+      hasPendingRetry = true;
       return;
     }
 
+    hasPendingRetry = false;
     isRetrying = true;
     geolocationController
       .refreshGeolocation()
@@ -80,6 +80,31 @@ export function fetchInitialGeolocation(
           unsubscribe();
         }
       });
+  };
+
+  geolocationController
+    .getGeolocation()
+    .catch(() => {
+      // Best-effort fetch; errors are surfaced via controller state.
+    })
+    .finally(() => {
+      if (hasPendingRetry) {
+        retryIfNeeded();
+      }
+    });
+
+  subscription.remove = addEventListener(({ isInternetReachable }) => {
+    if (isStopped) {
+      return;
+    }
+
+    isReachable = isInternetReachable === true;
+    if (!isReachable) {
+      hasPendingRetry = false;
+      return;
+    }
+
+    retryIfNeeded();
   });
 
   if (isStopped) {

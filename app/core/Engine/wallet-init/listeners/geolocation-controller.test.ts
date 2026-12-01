@@ -118,6 +118,47 @@ describe('fetchInitialGeolocation', () => {
       expect(controller.refreshGeolocation).not.toHaveBeenCalled();
     });
 
+    it('refreshes once the in-flight initial lookup fails after connectivity already returned', async () => {
+      const controller = buildGeolocationController(UNKNOWN_LOCATION);
+      let rejectInitialLookup: (error: Error) => void = () => undefined;
+      controller.getGeolocation.mockReturnValue(
+        new Promise((_resolve, reject) => {
+          rejectInitialLookup = reject;
+        }),
+      );
+      fetchInitialGeolocation(controller);
+      controller.state.status = 'loading';
+
+      emitConnectivity(true);
+      expect(controller.refreshGeolocation).not.toHaveBeenCalled();
+
+      controller.state.status = 'error';
+      rejectInitialLookup(new Error('network'));
+      await flushPromises();
+
+      expect(controller.refreshGeolocation).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not refresh after the in-flight lookup fails if connectivity was lost again', async () => {
+      const controller = buildGeolocationController(UNKNOWN_LOCATION);
+      let rejectInitialLookup: (error: Error) => void = () => undefined;
+      controller.getGeolocation.mockReturnValue(
+        new Promise((_resolve, reject) => {
+          rejectInitialLookup = reject;
+        }),
+      );
+      fetchInitialGeolocation(controller);
+      controller.state.status = 'loading';
+
+      emitConnectivity(true);
+      emitConnectivity(false);
+      controller.state.status = 'error';
+      rejectInitialLookup(new Error('network'));
+      await flushPromises();
+
+      expect(controller.refreshGeolocation).not.toHaveBeenCalled();
+    });
+
     it('does not start a second refresh while one is in flight', async () => {
       const controller = buildGeolocationController(UNKNOWN_LOCATION);
       controller.refreshGeolocation.mockReturnValue(

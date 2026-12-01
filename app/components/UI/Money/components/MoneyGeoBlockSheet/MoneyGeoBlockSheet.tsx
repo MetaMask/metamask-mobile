@@ -5,6 +5,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
+import { AccessibilityInfo } from 'react-native';
 import { UNKNOWN_LOCATION } from '@metamask/geolocation-controller';
 import {
   BottomSheet,
@@ -114,6 +115,15 @@ const MoneyGeoBlockSheet = () => {
       // Errors are surfaced via controller state; the sheet stays open.
     } finally {
       setIsRetrying(false);
+    }
+
+    // If the retry still could not resolve a location the sheet looks the
+    // same as before, so tell screen reader users the attempt failed.
+    const { location } = Engine.context.GeolocationController.state;
+    if (!location || location === UNKNOWN_LOCATION) {
+      AccessibilityInfo.announceForAccessibility(
+        strings('fiat_on_ramp_aggregator.eligibility_failed_modal.description'),
+      );
     }
   }, []);
 
