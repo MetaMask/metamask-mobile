@@ -9317,6 +9317,21 @@ describe('usePerpsProOrderForm', () => {
       expect(mockCommitLimitPrice).toHaveBeenCalledWith('12.5');
     });
 
+    it('keeps a sub-$1 limit price on blur while market data has not loaded', () => {
+      // Arrange
+      mockMarketData = null;
+      mockOrderForm.limitPrice = '0.0985';
+      const { result } = renderProForm();
+
+      // Act
+      act(() => {
+        result.current.onLimitPriceBlur();
+      });
+
+      // Assert
+      expect(mockCommitLimitPrice).toHaveBeenCalledWith('0.0985');
+    });
+
     it('sets the limit price from the live mid', () => {
       // Arrange
       const { result } = renderProForm();

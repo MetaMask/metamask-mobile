@@ -187,10 +187,9 @@ export function usePerpsOrderForm(
     asset: initialSzDecimals == null ? initialAsset : '',
     providerId: params.providerId,
   });
+  const knownSzDecimals = initialSzDecimals ?? marketData?.szDecimals;
   const assetSzDecimals =
-    initialSzDecimals ??
-    marketData?.szDecimals ??
-    DECIMAL_PRECISION_CONFIG.FallbackSizeDecimals;
+    knownSzDecimals ?? DECIMAL_PRECISION_CONFIG.FallbackSizeDecimals;
 
   // Get existing position leverage for this asset (protocol constraint)
   // Positions load asynchronously via WebSocket, so this may be undefined initially
@@ -417,11 +416,11 @@ export function usePerpsOrderForm(
     const sizeDecimals = assetSzDecimals;
     const canonicalLimitPrice = canonicalizeOrderPrice(
       orderForm.limitPrice,
-      sizeDecimals,
+      knownSzDecimals,
     );
     const canonicalTriggerPrice = canonicalizeOrderPrice(
       triggerPrice,
-      sizeDecimals,
+      knownSzDecimals,
     );
     const effectiveAssetPrice = getProspectiveExecutionPrice({
       orderType: orderForm.type,
@@ -487,6 +486,7 @@ export function usePerpsOrderForm(
     orderForm.limitPrice,
     triggerPrice,
     assetSzDecimals,
+    knownSzDecimals,
     orderForm.leverage,
     effectiveMaxSlippageBps,
   ]);

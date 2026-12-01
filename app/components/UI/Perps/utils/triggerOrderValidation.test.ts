@@ -549,6 +549,14 @@ describe('typed order price validation', () => {
     expect(result).toBe('0.0985');
   });
 
+  it('returns the trimmed input unchanged on a coarse-grid market when size decimals are unknown', () => {
+    const unknown = canonicalizeOrderPrice(' 65432.123456 ', undefined);
+    const known = canonicalizeOrderPrice('65432.123456', 5);
+
+    expect(unknown).toBe('65432.123456');
+    expect(known).toBe('65432');
+  });
+
   it('does not reject a sub-$1 limit price when size decimals are unknown', () => {
     const result = getLimitPriceValidationIssue({
       orderType: 'limit',

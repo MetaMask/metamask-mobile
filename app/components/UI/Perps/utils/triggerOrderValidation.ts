@@ -85,16 +85,13 @@ const TRIGGER_WRONG_SIDE_KEYS = {
   below: 'perps.order.validation.trigger_must_be_below_mid',
 } as const;
 
-// Prices allow `MaxPriceDecimals - szDecimals` places. Without market size
-// decimals, use the widest price grid so sub-$1 prices never round to zero.
-const getPriceDecimals = (szDecimals?: number): number => szDecimals ?? 0;
-
 /**
  * Formats a user-entered price using Hyperliquid's significant-figure and
  * decimal-place rules before it is compared or submitted.
  *
  * @param price - Raw numeric text.
- * @param szDecimals - Asset size decimals.
+ * @param szDecimals - Asset size decimals. Price precision depends on it, so
+ * the trimmed input is returned unchanged while it is unknown.
  * @returns The venue-formatted price, or `undefined` for empty input.
  */
 export const canonicalizeOrderPrice = (
@@ -107,14 +104,11 @@ export const canonicalizeOrderPrice = (
   }
 
   const parsed = Number.parseFloat(trimmed);
-  if (!Number.isFinite(parsed) || parsed <= 0) {
+  if (!Number.isFinite(parsed) || parsed <= 0 || szDecimals === undefined) {
     return trimmed;
   }
 
-  return formatHyperLiquidPrice({
-    price: trimmed,
-    szDecimals: getPriceDecimals(szDecimals),
-  });
+  return formatHyperLiquidPrice({ price: trimmed, szDecimals });
 };
 
 /**

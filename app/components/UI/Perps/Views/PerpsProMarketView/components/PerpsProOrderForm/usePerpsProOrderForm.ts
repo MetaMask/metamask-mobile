@@ -995,6 +995,9 @@ export const usePerpsProOrderForm = ({
       : TRADING_DEFAULTS.amount.testnet;
   const szDecimals =
     marketData?.szDecimals ?? DECIMAL_PRECISION_CONFIG.FallbackSizeDecimals;
+  // Price precision is `MaxPriceDecimals - szDecimals`, so the size fallback
+  // above would round a sub-$1 price to zero. Leave it unknown instead.
+  const priceSzDecimals = marketData?.szDecimals;
   const maxLeverage =
     marketData?.maxLeverage ?? PERPS_CONSTANTS.DefaultMaxLeverage;
   const isLoadingMarketData = isMarketDataLoading && marketData === null;
@@ -1277,11 +1280,11 @@ export const usePerpsProOrderForm = ({
 
   const normalizedTriggerPrice = canonicalizeOrderPrice(
     triggerPrice,
-    szDecimals,
+    priceSzDecimals,
   );
   const normalizedLimitPrice = canonicalizeOrderPrice(
     orderForm.limitPrice,
-    szDecimals,
+    priceSzDecimals,
   );
   // An order-book row fill sizes the order by the row's exact base size until
   // the amount or the field it filled changes. A field the order type does not
@@ -2897,7 +2900,7 @@ export const usePerpsProOrderForm = ({
           triggerPrice: normalizedTriggerPrice,
           limitPrice: normalizedLimitPrice,
           midPrice: assetData.price,
-          szDecimals,
+          szDecimals: priceSzDecimals,
         });
     const currentBlockingIssue = currentFieldIssues.find(
       (issue) => !isAdvisoryOrderFormFieldIssue(issue),
@@ -3118,7 +3121,7 @@ export const usePerpsProOrderForm = ({
         triggerPrice: normalizedTriggerPrice,
         limitPrice: normalizedLimitPrice,
         midPrice: latestMidPriceRef.current,
-        szDecimals,
+        szDecimals: priceSzDecimals,
       });
       const latestBlockingIssue = latestFieldIssues.find(
         (issue) => !isAdvisoryOrderFormFieldIssue(issue),
@@ -3457,7 +3460,7 @@ export const usePerpsProOrderForm = ({
       const finalizedLimitPrice = orderForm.limitPrice
         ? canonicalizeOrderPrice(
             finalizeNumericTextInput(orderForm.limitPrice),
-            szDecimals,
+            priceSzDecimals,
           )
         : orderForm.limitPrice;
       const finalizedTriggerPrice = normalizedTriggerPrice;
@@ -3919,11 +3922,11 @@ export const usePerpsProOrderForm = ({
             assetData.price,
             DECIMAL_PRECISION_CONFIG.MaxSignificantFigures,
           ).value.toString(),
-          szDecimals,
+          priceSzDecimals,
         ),
       );
     }
-  }, [assetData.price, commitLimitPrice, szDecimals]);
+  }, [assetData.price, commitLimitPrice, priceSzDecimals]);
 
   const availableBalance = useMemo(() => {
     if (!isInitialized || isAvailableToTradeLoading) {
@@ -4569,8 +4572,10 @@ export const usePerpsProOrderForm = ({
   const onLimitPriceBlur = useCallback(() => {
     const currentLimitPrice = orderForm.limitPrice ?? '';
     const finalizedLimitPrice = finalizeNumericTextInput(currentLimitPrice);
-    commitLimitPrice(canonicalizeOrderPrice(finalizedLimitPrice, szDecimals));
-  }, [commitLimitPrice, orderForm.limitPrice, szDecimals]);
+    commitLimitPrice(
+      canonicalizeOrderPrice(finalizedLimitPrice, priceSzDecimals),
+    );
+  }, [commitLimitPrice, orderForm.limitPrice, priceSzDecimals]);
 
   const onTriggerPriceChange = useCallback(
     (value: string) => {
@@ -4590,9 +4595,9 @@ export const usePerpsProOrderForm = ({
     const currentTriggerPrice = triggerPrice ?? '';
     const finalizedTriggerPrice = finalizeNumericTextInput(currentTriggerPrice);
     commitTriggerPrice(
-      canonicalizeOrderPrice(finalizedTriggerPrice, szDecimals),
+      canonicalizeOrderPrice(finalizedTriggerPrice, priceSzDecimals),
     );
-  }, [commitTriggerPrice, szDecimals, triggerPrice]);
+  }, [commitTriggerPrice, priceSzDecimals, triggerPrice]);
 
   const onChaseMaxDistanceChange = useCallback(
     (value: string) =>
@@ -4632,7 +4637,7 @@ export const usePerpsProOrderForm = ({
         startPrice: scaleStartPrice,
         endPrice: scaleEndPrice,
         referencePrice: scaleCrossingReferencePrice,
-        szDecimals,
+        szDecimals: priceSzDecimals,
       });
       return scaleWarning
         ? { severity: 'warning' as const, message: scaleWarning }
@@ -4689,7 +4694,7 @@ export const usePerpsProOrderForm = ({
           direction: orderForm.direction,
           limitPrice: normalizedLimitPrice,
           triggerPrice: normalizedTriggerPrice,
-          szDecimals,
+          szDecimals: priceSzDecimals,
         })
       : undefined;
     if (limitVsTriggerWarning) {
@@ -4701,7 +4706,7 @@ export const usePerpsProOrderForm = ({
       direction: orderForm.direction,
       limitPrice: normalizedLimitPrice,
       midPrice: assetData.price,
-      szDecimals,
+      szDecimals: priceSzDecimals,
     });
     if (warning) {
       return { severity: 'warning' as const, message: warning };
@@ -4726,7 +4731,7 @@ export const usePerpsProOrderForm = ({
     scaleCrossingReferencePrice,
     scaleEndPrice,
     scaleStartPrice,
-    szDecimals,
+    priceSzDecimals,
   ]);
 
   const onPlaceOrderPress = useCallback(async () => {
