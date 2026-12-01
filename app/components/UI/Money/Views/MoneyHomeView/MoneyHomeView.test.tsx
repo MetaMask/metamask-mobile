@@ -925,6 +925,7 @@ describe('MoneyHomeView', () => {
       provisioningView: 'provisioning',
       setupStep: null,
       needsKycReverify: false,
+      continueVerification: null,
       isEnableCardPending: false,
       isProvisioningPollActive: false,
       recheck: jest.fn(),
@@ -4295,6 +4296,7 @@ describe('MoneyHomeView', () => {
         provisioningView: 'provisioning',
         setupStep: null,
         needsKycReverify: false,
+        continueVerification: null,
         isEnableCardPending: false,
         isProvisioningPollActive: false,
         recheck: jest.fn(),
@@ -4516,6 +4518,7 @@ describe('MoneyHomeView', () => {
         provisioningView: 'hidden',
         setupStep: 'kyc',
         needsKycReverify: false,
+        continueVerification: null,
         isEnableCardPending: false,
         isProvisioningPollActive: false,
         recheck: jest.fn(),
@@ -4555,6 +4558,7 @@ describe('MoneyHomeView', () => {
 
     it('asks a linked cardholder to verify again instead of showing manage', () => {
       const enableCard = jest.fn();
+      const continueVerification = jest.fn();
       mockSelectHasCard.mockReturnValue(true);
       mockUseMoneyAccountCardLinkage.mockReturnValue(
         createLinkageMock({
@@ -4586,6 +4590,7 @@ describe('MoneyHomeView', () => {
         provisioningView: 'hidden',
         setupStep: null,
         needsKycReverify: true,
+        continueVerification,
         isEnableCardPending: false,
         isProvisioningPollActive: false,
         recheck: jest.fn(),
@@ -4602,7 +4607,8 @@ describe('MoneyHomeView', () => {
         getByTestId(MoneyMetaMaskCardTestIds.SETUP_CONTINUE_BUTTON),
       );
 
-      expect(enableCard).toHaveBeenCalledTimes(1);
+      expect(continueVerification).toHaveBeenCalledTimes(1);
+      expect(enableCard).not.toHaveBeenCalled();
     });
 
     it('marks the Card flow before opening Card Home from the setup row', () => {
@@ -4637,6 +4643,7 @@ describe('MoneyHomeView', () => {
         provisioningView: 'hidden',
         setupStep: 'kyc',
         needsKycReverify: false,
+        continueVerification: null,
         isEnableCardPending: false,
         isProvisioningPollActive: false,
         recheck: jest.fn(),

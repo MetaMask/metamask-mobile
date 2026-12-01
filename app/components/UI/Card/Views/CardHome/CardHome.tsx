@@ -322,6 +322,7 @@ const CardHome = () => {
   const {
     canEnableCard,
     enableCard,
+    continueVerification,
     provisioningView,
     isEnableCardPending,
     isProvisioningPollActive,
@@ -1139,7 +1140,7 @@ const CardHome = () => {
                     onDismissSpendingLimitWarning={() =>
                       setIsSpendingLimitWarningDismissed(true)
                     }
-                    onContinueVerification={enableCard ?? undefined}
+                    onContinueVerification={continueVerification ?? undefined}
                     provisioningView={provisioningView}
                   />
                 ) : null}

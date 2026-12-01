@@ -598,7 +598,7 @@ describe('useImmersveEnableCard', () => {
       const { result } = renderHook(() => useImmersveEnableCard(REVERIFY_DATA));
 
       await act(async () => {
-        result.current.enableCard();
+        result.current.continueVerification();
       });
 
       expect(mockResolveFundingSourceId).toHaveBeenCalledWith(
@@ -628,7 +628,7 @@ describe('useImmersveEnableCard', () => {
       );
 
       await act(async () => {
-        result.current.enableCard();
+        result.current.continueVerification();
       });
 
       expect(mockRoute).toHaveBeenCalledWith(
@@ -641,12 +641,43 @@ describe('useImmersveEnableCard', () => {
       );
     });
 
+    it('keeps Enable card on re-approval when the allowance is also revoked', async () => {
+      const { result } = renderHook(() =>
+        useImmersveEnableCard({
+          alerts: [
+            { type: 'allowance_revoked', dismissable: false },
+            { type: 'kyc_action_required', dismissable: false },
+          ],
+        } as never),
+      );
+
+      act(() => {
+        result.current.enableCard();
+      });
+      expect(mockNavigate).toHaveBeenCalledWith(
+        Routes.CARD.ONBOARDING.ROOT,
+        expect.objectContaining({
+          screen: Routes.CARD.ONBOARDING.FUNDING_APPROVAL,
+          params: expect.objectContaining({ mode: 'reapprove' }),
+        }),
+      );
+      expect(mockRoute).not.toHaveBeenCalled();
+
+      await act(async () => {
+        result.current.continueVerification();
+      });
+      expect(mockRoute).toHaveBeenCalledWith(
+        { type: 'kyc' },
+        { navigateFromRoot: true, countryKey: 'GB' },
+      );
+    });
+
     it('does not route when the funding source cannot be resolved', async () => {
       mockResolveFundingSourceId.mockRejectedValue(new Error('network down'));
       const { result } = renderHook(() => useImmersveEnableCard(REVERIFY_DATA));
 
       await act(async () => {
-        result.current.enableCard();
+        result.current.continueVerification();
       });
 
       expect(mockDispatch).not.toHaveBeenCalled();

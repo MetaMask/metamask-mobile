@@ -17,6 +17,7 @@ const mockUseImmersveEnableCard = useImmersveEnableCard as jest.MockedFunction<
   typeof useImmersveEnableCard
 >;
 const mockEnableCard = jest.fn();
+const mockContinueVerification = jest.fn();
 
 function mockActiveProvider(providerId: string) {
   mockUseSelector.mockImplementation(() => providerId);
@@ -32,6 +33,7 @@ function mockImmersveState(
     isKycUnderReview: false,
     hasPendingAction: false,
     needsKycReverify: false,
+    continueVerification: mockContinueVerification,
     provisioningView: 'hidden',
     setupStep: null,
     isEnableCardPending: false,
@@ -90,7 +92,7 @@ describe('useCardEnableCard', () => {
     expect(result.current.enableCard).toBeNull();
   });
 
-  it('exposes the Immersve handler for re-verification without an Enable card button', () => {
+  it('exposes a separate re-verification handler without an Enable card button', () => {
     mockActiveProvider(CardProviderIds.Immersve);
     mockImmersveState({ canEnableCard: false, needsKycReverify: true });
 
@@ -98,7 +100,17 @@ describe('useCardEnableCard', () => {
 
     expect(result.current.canEnableCard).toBe(false);
     expect(result.current.needsKycReverify).toBe(true);
-    expect(result.current.enableCard).toBe(mockEnableCard);
+    expect(result.current.enableCard).toBeNull();
+    expect(result.current.continueVerification).toBe(mockContinueVerification);
+  });
+
+  it('withholds the re-verification handler when no verification is needed', () => {
+    mockActiveProvider(CardProviderIds.Immersve);
+    mockImmersveState({ needsKycReverify: false });
+
+    const { result } = renderHook(() => useCardEnableCard(PROVISIONING_DATA));
+
+    expect(result.current.continueVerification).toBeNull();
   });
 
   it('keeps the default provisioning banner for a non-Immersve provider', () => {

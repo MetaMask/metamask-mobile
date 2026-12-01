@@ -112,7 +112,7 @@ export function useImmersveEnableCard(
       (cardAlert) => cardAlert.type === 'kyc_action_required',
     );
 
-  const continueVerification = useCallback(async () => {
+  const verifyAgain = useCallback(async () => {
     if (continueVerificationLock.current) {
       return;
     }
@@ -176,6 +176,10 @@ export function useImmersveEnableCard(
     kycRegion,
     options?.navigateFromOutsideCard,
   ]);
+
+  const continueVerification = useCallback(() => {
+    verifyAgain().catch(() => undefined);
+  }, [verifyAgain]);
 
   const setupStep: CardSetupStep | null =
     pendingAction && isCardSetupStep(pendingAction) ? pendingAction.type : null;
@@ -253,15 +257,9 @@ export function useImmersveEnableCard(
       ).catch(() => undefined);
       return;
     }
-    if (needsKycReverify && !pendingAction) {
-      continueVerification().catch(() => undefined);
-      return;
-    }
     resumePendingAction();
   }, [
     isAllowanceRevoked,
-    needsKycReverify,
-    continueVerification,
     isMoneyAccountMode,
     isReconciling,
     confirmLinkInBackground,
@@ -283,6 +281,12 @@ export function useImmersveEnableCard(
     isKycUnderReview,
     hasPendingAction: Boolean(pendingAction),
     needsKycReverify,
+    /**
+     * Opens identity verification for a cardholder asked to verify again.
+     * Kept apart from `enableCard`, which re-approves a revoked allowance
+     * first when both apply.
+     */
+    continueVerification,
     provisioningView,
     setupStep,
     isProvisioningPollActive,
