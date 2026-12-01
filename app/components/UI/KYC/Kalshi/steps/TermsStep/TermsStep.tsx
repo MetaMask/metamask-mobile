@@ -118,17 +118,15 @@ const TermsStep = ({ onBack }: TermsStepProps) => {
   return (
     <KalshiTermsPage
       documents={vendorTerms?.documents}
-      pageNumber={TERMS_PAGE.kalshi}
-      totalPages={TOTAL_PAGES}
-      busy={busy}
+      isSubmitting={busy}
       error={error}
+      totalSteps={TOTAL_PAGES}
       onAccept={() => {
         if (vendorTerms) {
           submit(vendorTerms, partnerDisclaimers);
         }
       }}
-      onPrevious={() => setPage(TERMS_PAGE.partners)}
-      onBack={onBack}
+      onBack={() => setPage(TERMS_PAGE.partners)}
     />
   );
 };

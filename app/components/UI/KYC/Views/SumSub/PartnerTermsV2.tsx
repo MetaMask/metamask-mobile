@@ -5,13 +5,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import {
-  Linking,
-  ScrollView,
-  type LayoutChangeEvent,
-  type NativeScrollEvent,
-  type NativeSyntheticEvent,
-} from 'react-native';
+import { Linking, ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   Box,
@@ -42,6 +36,7 @@ import {
 } from '../../constants';
 import { KycPartnerTermsV2SelectorsIDs } from './VerifyIdentityV2.testIds';
 import type { KycCatalogDisclaimerLink } from '../../hooks/useKycSessionDisclaimers';
+import { useConsentScrollGate } from '../../hooks/useConsentScrollGate';
 import type { KycIdentityTermsStatus } from '../../utils/identityTermsAnalytics';
 import { useScreenPerformance } from '../../../../../hooks/useScreenPerformance';
 import {
@@ -70,13 +65,6 @@ const PAGE_NUMBER = 2;
  * its own terms page after them passes a larger total.
  */
 const DEFAULT_TOTAL_PAGES = 2;
-
-/**
- * How much of the consent row must be on screen to count as seen: the
- * checkbox itself plus a little room, so the footer switches once the tick
- * target is visible rather than only when the whole sentence is.
- */
-const CHECKBOX_VISIBLE_HEIGHT = 24;
 
 const isUnitedStatesLocation = (location: string | undefined) =>
   location?.toUpperCase().split('-')[0] === 'US';
@@ -157,9 +145,8 @@ const KycPartnerTermsV2 = ({
   const tw = useTailwind();
   const [hasBiometricConsent, setHasBiometricConsent] = useState(false);
   const checkboxRef = useRef<{ toggle: () => void }>(null);
-  const [consentRowY, setConsentRowY] = useState<number>();
-  const [viewportHeight, setViewportHeight] = useState(0);
-  const [scrollOffset, setScrollOffset] = useState(0);
+  const { ctaLabel, scrollViewProps, consentRowProps } =
+    useConsentScrollGate(hasBiometricConsent);
 
   useScreenPerformance({
     config: KYC_SCREEN_PERFORMANCE_CONFIG,
@@ -233,33 +220,6 @@ const KycPartnerTermsV2 = ({
     await onAgree();
   }, [onAgree, onTermsProgress]);
 
-  const handleViewportLayout = useCallback(
-    (event: LayoutChangeEvent) =>
-      setViewportHeight(event.nativeEvent.layout.height),
-    [],
-  );
-  const handleConsentRowLayout = useCallback(
-    (event: LayoutChangeEvent) => setConsentRowY(event.nativeEvent.layout.y),
-    [],
-  );
-  const handleScroll = useCallback(
-    (event: NativeSyntheticEvent<NativeScrollEvent>) =>
-      setScrollOffset(event.nativeEvent.contentOffset.y),
-    [],
-  );
-
-  const isConsentRowInView =
-    consentRowY !== undefined &&
-    viewportHeight > 0 &&
-    consentRowY + CHECKBOX_VISIBLE_HEIGHT <= scrollOffset + viewportHeight;
-
-  let ctaLabel = strings('kyc.partner_terms.scroll_to_continue_button');
-  if (hasBiometricConsent) {
-    ctaLabel = strings('kyc.partner_terms.button');
-  } else if (isConsentRowInView) {
-    ctaLabel = strings('kyc.partner_terms.agree_to_consent_above_button');
-  }
-
   const stepIndicator = (
     <Text
       variant={TextVariant.BodySm}
@@ -299,9 +259,7 @@ const KycPartnerTermsV2 = ({
         />
         <ScrollView
           contentContainerStyle={tw.style('flex-grow pb-4')}
-          scrollEventThrottle={16}
-          onScroll={handleScroll}
-          onLayout={handleViewportLayout}
+          {...scrollViewProps}
           testID={KycPartnerTermsV2SelectorsIDs.CONTAINER}
         >
           <TitleStandard
@@ -380,7 +338,7 @@ const KycPartnerTermsV2 = ({
             flexDirection={BoxFlexDirection.Row}
             alignItems={BoxAlignItems.Start}
             twClassName="mx-4 mt-4 gap-3"
-            onLayout={handleConsentRowLayout}
+            {...consentRowProps}
             testID={KycPartnerTermsV2SelectorsIDs.BIOMETRIC_CONSENT_ROW}
           >
             <Checkbox

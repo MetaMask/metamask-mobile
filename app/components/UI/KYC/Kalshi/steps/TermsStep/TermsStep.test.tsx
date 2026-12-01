@@ -9,6 +9,7 @@ import {
   KycVerifyIdentityV2SelectorsIDs,
 } from '../../../Views/SumSub/VerifyIdentityV2.testIds';
 import { KalshiOnboardingTestIds } from '../../KalshiOnboarding.testIds';
+import { KalshiTermsSelectorsIDs } from './KalshiTermsPage.testIds';
 import TermsStep from './TermsStep';
 
 jest.mock('../../../../../../util/Logger', () => ({
@@ -97,6 +98,15 @@ async function reachKalshiTerms(screen: Screen) {
   await agreeToMetaMaskTerms(screen);
   await agreeToPartnerTerms(screen);
   expect(await screen.findByText('Kalshi terms')).toBeOnTheScreen();
+}
+
+function acceptKalshiTerms(screen: Screen) {
+  fireEvent(
+    screen.getByTestId(KalshiTermsSelectorsIDs.SOCURE_CONSENT_CHECKBOX),
+    'change',
+    true,
+  );
+  fireEvent.press(screen.getByTestId(KalshiTermsSelectorsIDs.AGREE_BUTTON));
 }
 
 describe('TermsStep', () => {
@@ -205,7 +215,7 @@ describe('TermsStep', () => {
     const screen = render();
     await reachKalshiTerms(screen);
 
-    fireEvent.press(screen.getByTestId(KalshiOnboardingTestIds.PRIMARY));
+    acceptKalshiTerms(screen);
 
     await waitFor(() => expect(flow.submitTerms).toHaveBeenCalledTimes(1));
     expect(flow.submitTerms.mock.calls[0][0]).toMatchInlineSnapshot(`
@@ -236,7 +246,7 @@ describe('TermsStep', () => {
     const screen = render();
     await reachKalshiTerms(screen);
 
-    fireEvent.press(screen.getByTestId(KalshiOnboardingTestIds.PRIMARY));
+    acceptKalshiTerms(screen);
 
     await waitFor(() => expect(flow.submitTerms).toHaveBeenCalledTimes(1));
     expect(trackKycEvent).not.toHaveBeenCalled();
@@ -254,7 +264,7 @@ describe('TermsStep', () => {
     expect(await screen.findByText('Verify your identity')).toBeOnTheScreen();
     await reachKalshiTerms(screen);
 
-    fireEvent.press(screen.getByTestId(KalshiOnboardingTestIds.SECONDARY));
+    fireEvent.press(screen.getByTestId(KalshiTermsSelectorsIDs.BACK_BUTTON));
 
     expect(
       await screen.findByText('Our verification partners'),
