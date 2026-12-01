@@ -193,7 +193,7 @@ const BannerRow = ({
         <Box
           accessible={false}
           importantForAccessibility="no-hide-descendants"
-          className="h-18 w-18 shrink-0 items-center justify-center overflow-hidden rounded-lg"
+          className="size-[72px] shrink-0 items-center justify-center overflow-hidden rounded-lg"
         >
           {art}
         </Box>
