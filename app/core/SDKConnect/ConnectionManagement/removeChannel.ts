@@ -7,6 +7,7 @@ import AppConstants from '../../../core/AppConstants';
 import Engine from '../../Engine';
 import SDKConnect from '../SDKConnect';
 import DevLogger from '../utils/DevLogger';
+import { rejectChannelApprovals } from '../utils/rejectChannelApprovals.util';
 import { revokeChannelPermissions } from '../utils/revokeChannelPermissions.util';
 
 async function removeChannel({
@@ -57,6 +58,19 @@ async function removeChannel({
     } catch (err) {
       // A failed remote close does not keep the session.
       console.error(`Can't remove connection ${channelId}`, err);
+    }
+  }
+
+  // The dApp can still send requests until the socket closes. Reject any
+  // prompt it raised after the revoke so it cannot regain permissions.
+  if (engine) {
+    try {
+      rejectChannelApprovals(channelId);
+    } catch (error) {
+      DevLogger.log(
+        `SDKConnect::removeChannel channelId=${channelId} failed to reject pending approvals`,
+        error,
+      );
     }
   }
 

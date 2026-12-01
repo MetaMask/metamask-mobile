@@ -1,6 +1,7 @@
 import AppConstants from '../../../core/AppConstants';
 import Engine from '../../Engine';
 import SDKConnect from '../SDKConnect';
+import { rejectChannelApprovals } from '../utils/rejectChannelApprovals.util';
 import { revokeChannelPermissions } from '../utils/revokeChannelPermissions.util';
 import removeChannel from './removeChannel';
 
@@ -9,6 +10,7 @@ jest.mock('../../Engine', () => ({ context: {} }));
 jest.mock('../SDKConnect');
 jest.mock('../utils/DevLogger');
 jest.mock('../utils/revokeChannelPermissions.util');
+jest.mock('../utils/rejectChannelApprovals.util');
 jest.mock('../../../store/storage-wrapper', () => ({
   setItem: jest.fn().mockResolvedValue([]),
   getItem: jest.fn().mockResolvedValue(JSON.stringify({})),
@@ -165,8 +167,49 @@ describe('removeChannel', () => {
 
     expect(result).toBe(false);
     expect(mockRemoveConnection).not.toHaveBeenCalled();
+    expect(rejectChannelApprovals).not.toHaveBeenCalled();
     expect(mockInstance.state.connected[mockChannelId]).toBeDefined();
     expect(mockInstance.state.approvedHosts[mockHost]).toBe(1234567890);
+  });
+
+  it('rejects approvals the channel raised once the connection is closed', async () => {
+    const mockChannelId = 'mockChannelId';
+    const mockRemoveConnection = jest.fn().mockResolvedValue(true);
+
+    mockInstance.state.connected[mockChannelId] = {
+      removeConnection: mockRemoveConnection,
+    } as unknown as SDKConnect['state']['connected'][string];
+
+    await removeChannel({
+      channelId: mockChannelId,
+      engine: Engine,
+      instance: mockInstance,
+    });
+
+    expect(rejectChannelApprovals).toHaveBeenCalledWith(mockChannelId);
+    expect(
+      jest.mocked(rejectChannelApprovals).mock.invocationCallOrder[0],
+    ).toBeGreaterThan(mockRemoveConnection.mock.invocationCallOrder[0]);
+  });
+
+  it('removes the channel when rejecting pending approvals throws', async () => {
+    const mockChannelId = 'mockChannelId';
+
+    mockInstance.state.connected[mockChannelId] = {
+      removeConnection: jest.fn().mockResolvedValue(true),
+    } as unknown as SDKConnect['state']['connected'][string];
+    jest.mocked(rejectChannelApprovals).mockImplementationOnce(() => {
+      throw new Error('reject failed');
+    });
+
+    const result = await removeChannel({
+      channelId: mockChannelId,
+      engine: Engine,
+      instance: mockInstance,
+    });
+
+    expect(result).toBe(true);
+    expect(mockInstance.state.connected[mockChannelId]).toBeUndefined();
   });
 
   it('revokes permissions before closing the connection', async () => {
@@ -218,5 +261,6 @@ describe('removeChannel', () => {
     });
 
     expect(revokeChannelPermissions).not.toHaveBeenCalled();
+    expect(rejectChannelApprovals).not.toHaveBeenCalled();
   });
 });
