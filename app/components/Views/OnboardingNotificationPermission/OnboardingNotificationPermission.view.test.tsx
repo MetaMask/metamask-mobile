@@ -57,6 +57,7 @@ describeForPlatforms('onboarding notification consent', () => {
     Engine.context.KeyringController.state.isUnlocked = true;
     Object.assign(Engine.context.AuthenticationController, {
       state: { isSignedIn: true },
+      performSignIn: jest.fn(),
     });
     Engine.context.NotificationServicesController.state.isUpdatingMetamaskNotifications = false;
     mockNotifeeAuthorization(AuthorizationStatus.AUTHORIZED);
@@ -126,6 +127,7 @@ describeForPlatforms('onboarding notification consent', () => {
       false,
     );
   });
+
   it('leaves notifications and marketing unchanged after native denial', async () => {
     mockNotifeeAuthorization(AuthorizationStatus.NOT_DETERMINED);
     mockNotifeeAuthorization(AuthorizationStatus.DENIED, 'requestPermission');
@@ -176,6 +178,7 @@ describeForPlatforms('onboarding notification consent', () => {
       true,
     );
   });
+
   it('finishes sign-in after explicit Enable before enabling services', async () => {
     Engine.context.AuthenticationController.state.isSignedIn = false;
     const signIn = jest.fn(async () => {
