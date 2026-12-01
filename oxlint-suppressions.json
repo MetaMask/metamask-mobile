@@ -14838,7 +14838,7 @@
   },
   "app/components/Views/BrowserTab/BrowserTab.tsx": {
     "typescript/no-floating-promises": {
-      "count": 16
+      "count": 4
     },
     "typescript/no-misused-promises": {
       "count": 9
