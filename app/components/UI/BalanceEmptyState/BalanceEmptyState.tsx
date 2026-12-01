@@ -35,6 +35,7 @@ import { useRampsButtonClickData } from '../Ramp/hooks/useRampsButtonClickData';
  */
 const BalanceEmptyState: React.FC<BalanceEmptyStateProps> = ({
   testID = 'balance-empty-state',
+  className,
   ...props
 }) => {
   const tw = useTailwind();
@@ -78,7 +79,7 @@ const BalanceEmptyState: React.FC<BalanceEmptyStateProps> = ({
       gap={5}
       testID={testID}
       {...props}
-      className={`rounded-2xl ${props?.twClassName ?? ''}`}
+      className={`rounded-2xl ${className ?? ''}`}
     >
       <Box
         flexDirection={BoxFlexDirection.Column}
