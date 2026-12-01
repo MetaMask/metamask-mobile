@@ -4,10 +4,7 @@
  */
 
 import Engine from '../../app/core/Engine';
-import {
-  isStressEnabled,
-  stressWrapMockImplementationSetters,
-} from './stress';
+import { isStressEnabled, stressWrapMockImplementationSetters } from './stress';
 
 // Under `CV_FLAKINESS_STRESS=1` (the flakiness detection job's load mode),
 // the Engine messenger mock settles its thenable answers after a small
