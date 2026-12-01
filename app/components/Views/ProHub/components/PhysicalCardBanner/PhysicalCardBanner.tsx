@@ -41,11 +41,11 @@ const PhysicalCardBanner = ({
       <Box
         flexDirection={BoxFlexDirection.Row}
         alignItems={BoxAlignItems.Center}
-        twClassName="gap-x-3"
+        className="gap-x-3"
       >
-        <Box twClassName="w-14 h-10 rounded-md bg-background-muted shrink-0" />
+        <Box className="h-10 w-14 shrink-0 rounded-md bg-background-muted" />
 
-        <Box twClassName="flex-1 gap-y-0.5">
+        <Box className="flex-1 gap-y-0.5">
           <Text
             variant={TextVariant.BodyMd}
             fontWeight={FontWeight.Medium}

@@ -10,6 +10,7 @@ export interface BrowserParams {
   fromExploreSearch?: boolean;
   fromPerps?: boolean;
   fromBenefit?: boolean;
+  fromRewards?: boolean;
   fromCard?: boolean;
   fromWhatsHappening?: boolean;
   fromMarketInsights?: boolean;

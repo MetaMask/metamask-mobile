@@ -18,7 +18,7 @@ export type PredictRootScreenParamList = PredictStackParamList &
 /**
  * The routes Predict registers on the app's root navigator, owned by
  * PredictNext. `NavigationService` types take Predict's entries from here.
- * The legacy entries go with the legacy stack (PRED-1356).
+ * The legacy entries go with the legacy stack.
  */
 // ParamListBase requires `type`; `interface` cannot satisfy it.
 // eslint-disable-next-line @typescript-eslint/consistent-type-definitions
