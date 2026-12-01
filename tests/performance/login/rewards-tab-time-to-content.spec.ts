@@ -1,7 +1,7 @@
 import { test as perfTest } from '../../framework/fixtures/playwright';
 import TimerHelper from '../../framework/TimerHelper';
 import { loginToAppPlaywright } from '../../flows/wallet.flow';
-import { Utilities } from '../../framework';
+import { isOptionalElementVisible } from '../../framework/AppiumUtilities';
 import TabBarComponent from '../../page-objects/wallet/TabBarComponent';
 import ToastModal from '../../page-objects/wallet/ToastModal';
 import RewardsView from '../../page-objects/Rewards/RewardsView';
@@ -14,7 +14,9 @@ import {
 import { enableHermesAppProfiling } from '../helpers/appProfiling';
 
 const REWARDS_CONTENT_TIMEOUT_MS = 30_000;
-// Per-element probe. Kept short so the loop re-checks both dashboards quickly.
+// Per-element probe budget for an absent element. `isOptionalElementVisible`
+// looks the element up under a short implicit wait, so an absent dashboard
+// costs about this long instead of the session's 3.5s implicit wait.
 const REWARDS_PROBE_TIMEOUT_MS = 500;
 
 /**
@@ -31,16 +33,16 @@ const waitForRewardsDashboard = async (): Promise<
 
   while (Date.now() < deadline) {
     if (
-      await Utilities.isElementVisible(
-        RewardsView.title,
+      await isOptionalElementVisible(
+        async () => RewardsView.title,
         REWARDS_PROBE_TIMEOUT_MS,
       )
     ) {
       return 'dashboard';
     }
     if (
-      await Utilities.isElementVisible(
-        RewardsMoneyView.dashboard,
+      await isOptionalElementVisible(
+        async () => RewardsMoneyView.dashboard,
         REWARDS_PROBE_TIMEOUT_MS,
       )
     ) {
