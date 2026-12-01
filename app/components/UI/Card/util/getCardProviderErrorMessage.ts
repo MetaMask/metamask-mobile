@@ -56,22 +56,6 @@ export const CARD_PROVIDER_ERROR_CODE_OVERRIDES: Record<string, string> = {
   MFA_CODE_EXPIRED: 'card.mfa.errors.code_expired',
 };
 
-const UNEXPECTED_SIGN_IN_ERROR_CODES = new Set<CardProviderErrorCode>([
-  CardProviderErrorCode.Unknown,
-  CardProviderErrorCode.ServerError,
-  CardProviderErrorCode.InvalidRequest,
-  CardProviderErrorCode.Conflict,
-  CardProviderErrorCode.Forbidden,
-]);
-
-/* eslint-disable @typescript-eslint/naming-convention -- analytics event properties are snake_case */
-export interface CardSignInErrorReason {
-  error_code: string;
-  provider_error_code: string | null;
-  status_code: number | null;
-}
-/* eslint-enable @typescript-eslint/naming-convention */
-
 function resolveMessageKey(err: CardProviderError): string {
   const overrideKey = err.errorCode
     ? CARD_PROVIDER_ERROR_CODE_OVERRIDES[err.errorCode]
@@ -94,34 +78,4 @@ export function getCardProviderErrorMessage(err: unknown): string {
     return strings(UNKNOWN_ERROR_KEY);
   }
   return strings(resolveMessageKey(err));
-}
-
-/**
- * Non-PII fields for unexpected sign-in failures reported to Sentry.
- */
-export function getCardSignInErrorReason(err: unknown): CardSignInErrorReason {
-  if (err instanceof CardProviderError) {
-    return {
-      error_code: err.code,
-      provider_error_code: err.errorCode ?? null,
-      status_code: err.statusCode ?? null,
-    };
-  }
-  return {
-    error_code: 'non_provider_error',
-    provider_error_code: null,
-    status_code: null,
-  };
-}
-
-/**
- * Expected user mistakes (bad credentials, MFA, offline) stay out of Sentry.
- * Unexpected provider failures and anything that is not a provider error
- * are reported.
- */
-export function isUnexpectedCardSignInError(err: unknown): boolean {
-  if (!(err instanceof CardProviderError)) {
-    return true;
-  }
-  return UNEXPECTED_SIGN_IN_ERROR_CODES.has(err.code);
 }

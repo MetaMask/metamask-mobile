@@ -2,8 +2,6 @@ import {
   CARD_PROVIDER_ERROR_CODE_OVERRIDES,
   CARD_PROVIDER_ERROR_MESSAGE_KEYS,
   getCardProviderErrorMessage,
-  getCardSignInErrorReason,
-  isUnexpectedCardSignInError,
 } from './getCardProviderErrorMessage';
 import {
   CardProviderError,
@@ -85,63 +83,4 @@ describe('getCardProviderErrorMessage', () => {
       expect(result).not.toContain(RAW_MESSAGE);
     },
   );
-});
-
-describe('getCardSignInErrorReason', () => {
-  it('reports the provider code without the raw message', () => {
-    const error = new CardProviderError(
-      CardProviderErrorCode.ServerError,
-      RAW_MESSAGE,
-      500,
-      RAW_CODE,
-    );
-
-    expect(getCardSignInErrorReason(error)).toEqual({
-      error_code: CardProviderErrorCode.ServerError,
-      provider_error_code: RAW_CODE,
-      status_code: 500,
-    });
-  });
-
-  it('reports a non-provider failure without a status', () => {
-    expect(getCardSignInErrorReason(new Error(RAW_MESSAGE))).toEqual({
-      error_code: 'non_provider_error',
-      provider_error_code: null,
-      status_code: null,
-    });
-  });
-});
-
-describe('isUnexpectedCardSignInError', () => {
-  it.each([
-    CardProviderErrorCode.Unknown,
-    CardProviderErrorCode.ServerError,
-    CardProviderErrorCode.InvalidRequest,
-    CardProviderErrorCode.Conflict,
-    CardProviderErrorCode.Forbidden,
-  ])('reports %s', (code) => {
-    expect(
-      isUnexpectedCardSignInError(new CardProviderError(code, RAW_MESSAGE)),
-    ).toBe(true);
-  });
-
-  it.each([
-    CardProviderErrorCode.InvalidCredentials,
-    CardProviderErrorCode.InvalidOtp,
-    CardProviderErrorCode.AccountDisabled,
-    CardProviderErrorCode.Network,
-    CardProviderErrorCode.Timeout,
-    CardProviderErrorCode.NotFound,
-    CardProviderErrorCode.NoCard,
-    CardProviderErrorCode.MfaDestinationMismatch,
-    CardProviderErrorCode.AuthRestartRequired,
-  ])('skips %s', (code) => {
-    expect(
-      isUnexpectedCardSignInError(new CardProviderError(code, RAW_MESSAGE)),
-    ).toBe(false);
-  });
-
-  it('reports errors that are not provider errors', () => {
-    expect(isUnexpectedCardSignInError(new Error(RAW_MESSAGE))).toBe(true);
-  });
 });
