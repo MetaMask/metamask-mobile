@@ -78,7 +78,7 @@ describe('PackCarousel', () => {
     ).toBeOnTheScreen();
   });
 
-  it('shows the artwork fallback for a pack without art', () => {
+  it('does not render an artwork fallback for a pack without art', () => {
     const pack = mockPopularPacks.find(({ code }) => code === 'lorem-12');
     if (!pack) {
       throw new Error('Expected a popular pack without artwork');
@@ -88,10 +88,10 @@ describe('PackCarousel', () => {
     renderWithProvider(<PackCarousel />);
 
     expect(
-      screen.getByTestId(
+      screen.queryByTestId(
         collectiblesTestIds.packCarouselPackArtFallback(pack.code),
       ),
-    ).toBeOnTheScreen();
+    ).toBeNull();
   });
 });
 

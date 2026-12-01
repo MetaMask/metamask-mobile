@@ -28,7 +28,6 @@ import { Skeleton } from '../../primitives/Skeleton';
 import { usePopularPacks } from '../hooks/usePopularPacks';
 import type { AvailablePopularPack } from '../types/packs';
 import { collectiblesTestIds } from '../Collectibles.testIds';
-import { ArtworkFallback } from './ArtworkFallback';
 
 const slotRatio = 0.62;
 
@@ -47,7 +46,6 @@ function PackCarouselItem({
   pack: AvailablePopularPack;
   onPress: () => void;
 }) {
-  const [failedImageUrl, setFailedImageUrl] = useState<string>();
   const imageUrl = pack.imageUrl;
 
   return (
@@ -58,23 +56,16 @@ function PackCarouselItem({
       onPress={onPress}
       testID={collectiblesTestIds.packCarouselPack(pack.code)}
     >
-      <View className="h-[420px] w-[250px]">
-        {imageUrl && failedImageUrl !== imageUrl ? (
+      {imageUrl && (
+        <View className="h-[420px] w-[250px]">
           <Image
             source={{ uri: imageUrl }}
             contentFit="contain"
             className="flex-1"
-            onError={() => setFailedImageUrl(imageUrl)}
             testID={collectiblesTestIds.packCarouselPackArt(pack.code)}
           />
-        ) : (
-          <ArtworkFallback
-            className="flex-1"
-            showBackground={false}
-            testID={collectiblesTestIds.packCarouselPackArtFallback(pack.code)}
-          />
-        )}
-      </View>
+        </View>
+      )}
     </Pressable>
   );
 }
