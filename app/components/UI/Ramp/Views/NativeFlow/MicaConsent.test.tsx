@@ -133,6 +133,45 @@ describe('MicaConsent', () => {
     });
   });
 
+  it('exposes the title, subtitle hint and expanded state on the details toggle', async () => {
+    const { getByTestId } = renderScreen();
+
+    const toggle = await waitFor(() =>
+      getByTestId('mica-consent-review-details-toggle'),
+    );
+
+    expect(toggle.props.accessibilityRole).toBe('button');
+    expect(toggle.props.accessibilityLabel).toBe(
+      'deposit.mica.reviewDetailsTitle',
+    );
+    expect(toggle.props.accessibilityHint).toBe(
+      'deposit.mica.reviewDetailsSubtitle',
+    );
+    expect(toggle.props.accessibilityState?.expanded).toBe(false);
+
+    fireEvent.press(toggle);
+
+    await waitFor(() => {
+      expect(
+        getByTestId('mica-consent-review-details-toggle').props
+          .accessibilityState?.expanded,
+      ).toBe(true);
+    });
+    expect(
+      getByTestId('mica-consent-review-details-toggle').props.accessibilityHint,
+    ).toBe('deposit.mica.reviewDetailsSubtitle');
+  });
+
+  it('applies the rounded-lg radius token to the details toggle', async () => {
+    const { getByTestId } = renderScreen();
+
+    const toggle = await waitFor(() =>
+      getByTestId('mica-consent-review-details-toggle'),
+    );
+
+    expect(toggle).toHaveStyle({ borderRadius: 8 });
+  });
+
   it('fetches and displays user details when expanded', async () => {
     const { getByText, getByTestId } = renderScreen();
 

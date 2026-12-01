@@ -14,7 +14,6 @@ const styleSheet = (params: { theme: Theme }) => {
     },
     collapsibleRow: {
       backgroundColor: colors.background.alternative,
-      borderRadius: 8,
       marginBottom: 12,
     },
     collapsibleRowContent: {

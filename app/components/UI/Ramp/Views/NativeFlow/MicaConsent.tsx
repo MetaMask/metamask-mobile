@@ -17,6 +17,7 @@ import {
   IconName,
   IconSize,
 } from '@metamask/design-system-react-native';
+import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { useStyles } from '../../../../hooks/useStyles';
 import { useParams } from '../../../../../util/navigation/navUtils';
 import { strings } from '../../../../../../locales/i18n';
@@ -113,6 +114,7 @@ const openExternalUrl = (url: string, failureMessage: string) => {
 
 const MicaConsent = (): React.JSX.Element => {
   const { styles } = useStyles(styleSheet, {});
+  const tw = useTailwind();
   const { quote, quoteId, headlessSessionId } = useParams<MicaConsentParams>();
   const {
     getUserDetails,
@@ -284,12 +286,13 @@ const MicaConsent = (): React.JSX.Element => {
         </Text>
 
         <TouchableOpacity
-          style={styles.collapsibleRow}
+          style={[styles.collapsibleRow, tw.style('rounded-lg')]}
           onPress={() => setIsDetailsExpanded(!isDetailsExpanded)}
           testID="mica-consent-review-details-toggle"
           accessibilityRole="button"
           accessibilityState={{ expanded: isDetailsExpanded }}
           accessibilityLabel={strings('deposit.mica.reviewDetailsTitle')}
+          accessibilityHint={strings('deposit.mica.reviewDetailsSubtitle')}
         >
           <View style={styles.collapsibleRowContent}>
             <View style={styles.collapsibleRowText}>
