@@ -27,7 +27,7 @@ import MembershipBanner from './components/MembershipBanner';
 import BenefitCard from './components/BenefitCard';
 import MembershipHero from './components/MembershipHero';
 import MembershipStatusPill from './components/MembershipStatusPill';
-import { formatSignedEarnings } from './ProHub.utils';
+import { formatSignedEarnings, hasPositiveEarnings } from './ProHub.utils';
 import { MembershipAlertAction } from './components/MembershipBanner/MembershipBanner.utils';
 import { useMembershipBannerModel } from './hooks/useMembershipBannerModel';
 import { useResumeMembership } from './hooks/useResumeMembership';
@@ -266,6 +266,7 @@ const ProHub = () => {
                     apy: moneyBalanceApy,
                   })}
                   earnings={formatSignedEarnings(totalInterest)}
+                  hasEarnings={hasPositiveEarnings(totalInterest)}
                   testID={ProHubTestIds.BENEFIT_CARD('money')}
                 />
                 <BenefitCard
@@ -274,6 +275,7 @@ const ProHub = () => {
                     rate: formatPercent(MOCK_PRO_HUB_STATS.musdBackRate),
                   })}
                   earnings={formatSignedEarnings(MOCK_PRO_HUB_STATS.musdBack)}
+                  hasEarnings={hasPositiveEarnings(MOCK_PRO_HUB_STATS.musdBack)}
                   isLocked={isTrialing}
                   isFlipped
                   lockLabel={strings('pro_hub.musd_back_locked')}

@@ -176,6 +176,18 @@ export const formatSignedEarnings = (formattedAmount: string): string =>
     : formattedAmount;
 
 /**
+ * Whether a formatted earnings amount is above zero.
+ *
+ * `$0.00` and the failure dash are not above zero. `$12.50`, `+$12.50`, and
+ * `<$0.01` are.
+ *
+ * @param formattedAmount - Amount text, such as `$12.50` or `—`.
+ * @returns True when the amount is above zero.
+ */
+export const hasPositiveEarnings = (formattedAmount: string): boolean =>
+  /^\+?<?\$(?!0\.00$)/.test(formattedAmount);
+
+/**
  * Formats a subscription date as one UTC calendar day.
  *
  * `currentPeriodEnd` is the exclusive start of the next period. By default

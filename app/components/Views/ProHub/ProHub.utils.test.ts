@@ -11,6 +11,7 @@ import I18n from '../../../../locales/i18n';
 import {
   canResumeMembership,
   formatSignedEarnings,
+  hasPositiveEarnings,
   formatSubscriptionPeriodEnd,
   getMembershipManageAction,
   isCancelBlocked,
@@ -18,6 +19,19 @@ import {
   isPeriodEndCancellationPending,
   MembershipManageAction,
 } from './ProHub.utils';
+
+describe('hasPositiveEarnings', () => {
+  it.each(['$192.34', '+$192.34', '<$0.01', '$1,000.00'])(
+    'returns true for %s',
+    (input) => {
+      expect(hasPositiveEarnings(input)).toBe(true);
+    },
+  );
+
+  it.each(['$0.00', '+$0.00', '—', ''])('returns false for %s', (input) => {
+    expect(hasPositiveEarnings(input)).toBe(false);
+  });
+});
 
 describe('formatSignedEarnings', () => {
   it.each([

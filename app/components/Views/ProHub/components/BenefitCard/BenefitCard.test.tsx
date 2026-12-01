@@ -1,4 +1,5 @@
 import React from 'react';
+import { StyleSheet } from 'react-native';
 import { render } from '@testing-library/react-native';
 import BenefitCard from './BenefitCard';
 
@@ -51,5 +52,48 @@ describe('BenefitCard', () => {
     );
 
     expect(getByTestId(TEST_ID)).toBeOnTheScreen();
+  });
+
+  it('uses a different earnings color for zero than for earnings above zero', () => {
+    const getColor = (hasEarnings: boolean) => {
+      const { getByTestId, unmount } = render(
+        <BenefitCard
+          title="Money"
+          rate="7% APY"
+          earnings="$0.00"
+          hasEarnings={hasEarnings}
+          testID={TEST_ID}
+        />,
+      );
+      const style = StyleSheet.flatten(
+        getByTestId(`${TEST_ID}-earnings`).props.style,
+      );
+      unmount();
+      return style?.color;
+    };
+
+    const zeroColor = getColor(false);
+    const positiveColor = getColor(true);
+
+    expect(zeroColor).toBeDefined();
+    expect(positiveColor).toBeDefined();
+    expect(zeroColor).not.toBe(positiveColor);
+  });
+
+  it('shows earnings above zero in the same color as the rate', () => {
+    const { getByTestId } = render(
+      <BenefitCard
+        title="Money"
+        rate="7% APY"
+        earnings="+$4.20"
+        testID={TEST_ID}
+      />,
+    );
+
+    expect(
+      StyleSheet.flatten(getByTestId(`${TEST_ID}-earnings`).props.style)?.color,
+    ).toBe(
+      StyleSheet.flatten(getByTestId(`${TEST_ID}-rate`).props.style)?.color,
+    );
   });
 });

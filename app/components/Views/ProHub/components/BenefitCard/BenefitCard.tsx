@@ -28,6 +28,8 @@ interface BenefitCardProps {
   rate: string;
   /** Formatted earnings. Ignored while `isLocked` is true. */
   earnings: string;
+  /** Green earnings when above zero. White earnings when zero. */
+  hasEarnings?: boolean;
   /** Shows a lock instead of the earnings, as during a free trial. */
   isLocked?: boolean;
   /** Mirrors the card shape top to bottom, so the cut corner swaps sides. */
@@ -129,6 +131,7 @@ const BenefitCard = ({
   title,
   rate,
   earnings,
+  hasEarnings = true,
   isLocked = false,
   isFlipped = false,
   lockLabel,
@@ -188,7 +191,7 @@ const BenefitCard = ({
       ) : (
         <Text
           variant={TextVariant.HeadingSm}
-          color={TextColor.SuccessDefault}
+          color={hasEarnings ? TextColor.SuccessDefault : TextColor.TextDefault}
           className="mt-1"
           testID={`${testID}-earnings`}
         >
