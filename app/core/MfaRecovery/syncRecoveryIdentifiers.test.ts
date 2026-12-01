@@ -1,4 +1,6 @@
 import type { Identifier } from '@metamask/mfa-recovery-controller';
+import { selectMfaRecoveryEnabled } from '../../selectors/featureFlagController/mfaRecovery';
+import { selectSeedlessOnboardingLoginFlow } from '../../selectors/seedlessOnboardingController';
 import type { MfaRecoveryService } from './services/mfa-recovery-service';
 import { createMfaRecoveryService } from './engineBindings';
 import {
@@ -8,6 +10,16 @@ import {
 } from './syncRecoveryIdentifiers';
 
 jest.mock('./engineBindings', () => ({ createMfaRecoveryService: jest.fn() }));
+jest.mock('../redux', () => ({
+  __esModule: true,
+  default: { store: { getState: jest.fn(() => ({})) } },
+}));
+jest.mock('../../selectors/featureFlagController/mfaRecovery', () => ({
+  selectMfaRecoveryEnabled: jest.fn(),
+}));
+jest.mock('../../selectors/seedlessOnboardingController', () => ({
+  selectSeedlessOnboardingLoginFlow: jest.fn(),
+}));
 
 const PASSKEY: Identifier = {
   type: 'passkey',
@@ -53,6 +65,8 @@ function createService({
 describe('syncRecoveryAfterEnroll', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    jest.mocked(selectMfaRecoveryEnabled).mockReturnValue(true);
+    jest.mocked(selectSeedlessOnboardingLoginFlow).mockReturnValue(true);
   });
 
   it('builds the service with no options', async () => {
@@ -61,6 +75,26 @@ describe('syncRecoveryAfterEnroll', () => {
     await syncRecoveryAfterEnroll('totp', { verifyMfa });
 
     expect(createMfaRecoveryService).toHaveBeenCalledWith();
+  });
+
+  it('does nothing when the mfaRecovery flag is off', async () => {
+    jest.mocked(selectMfaRecoveryEnabled).mockReturnValue(false);
+    createService({ status: 'NotEnabled' });
+
+    await syncRecoveryAfterEnroll('passkey', { verifyMfa });
+
+    expect(verifyMfa).not.toHaveBeenCalled();
+    expect(createMfaRecoveryService).not.toHaveBeenCalled();
+  });
+
+  it('does nothing when the wallet does not use social login', async () => {
+    jest.mocked(selectSeedlessOnboardingLoginFlow).mockReturnValue(false);
+    createService({ status: 'NotEnabled' });
+
+    await syncRecoveryAfterEnroll('passkey', { verifyMfa });
+
+    expect(verifyMfa).not.toHaveBeenCalled();
+    expect(createMfaRecoveryService).not.toHaveBeenCalled();
   });
 
   it('verifies the user before setting recovery up on first enrollment', async () => {
