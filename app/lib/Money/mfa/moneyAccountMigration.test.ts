@@ -71,9 +71,7 @@ const mockStartMigration = jest.mocked(
 const mockRefresh = jest.mocked(
   Engine.context.MoneyAccountLifecycleController.refresh,
 );
-const mockIsUnlocked = jest.mocked(
-  Engine.context.KeyringController.isUnlocked,
-);
+const mockIsUnlocked = jest.mocked(Engine.context.KeyringController.isUnlocked);
 const lifecycleState = Engine.context.MoneyAccountLifecycleController.state as {
   moneyAccounts: Record<string, { type: string }>;
 };
