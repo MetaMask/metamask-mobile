@@ -3972,7 +3972,13 @@
       "unavailable": "No markets are available right now."
     },
     "home_categories": {
+      "trending": "Trending",
+      "football": "Football",
+      "basketball": "Basketball",
+      "finance": "Finance",
       "politics": "Politics",
+      "culture": "Culture",
+      "tech": "Tech",
       "sports": "Sports"
     },
     "feed_screens": {
@@ -4008,6 +4014,7 @@
     },
     "home_feed": {
       "trending": "Trending",
+      "live_now": "Live now",
       "sports": "Sports",
       "games_error": "Games couldn’t be loaded.",
       "retry": "Retry",
@@ -4018,6 +4025,31 @@
     "get_started_banner": {
       "title": "Get started in a few steps",
       "body": "Verify your identity and sign in with Kalshi to trade prediction markets."
+    },
+    "up_down": {
+      "section_title": "Crypto",
+      "card_title": "{{coin}} Up/Down - {{minutes}} min",
+      "delta_above_target": "+{{amount}} above target",
+      "delta_below_target": "-{{amount}} below target",
+      "delta_at_target": "At target",
+      "status_live_accessibility_label": "Live, {{time}}",
+      "status_stale_accessibility_label": "Price delayed, {{time}}",
+      "status_closing_accessibility_label": "Closing, {{time}}",
+      "status_closing_stale_accessibility_label": "Closing, price delayed, {{time}}",
+      "status_paused_accessibility_label": "Paused, {{time}}",
+      "status_closed": "Round ended",
+      "time_left_minutes": "{{minutes}} minutes left",
+      "time_left_one_minute": "1 minute left",
+      "time_left_under_one_minute": "less than 1 minute left",
+      "side_up": "Up",
+      "side_down": "Down",
+      "chart_accessibility_label": "Price {{price}}, {{delta}}",
+      "chart_price_accessibility_label": "Price {{price}}",
+      "chart_loading_accessibility_label": "Loading price",
+      "chart_waiting": "Waiting for price",
+      "chart_setting_target": "Setting target price…",
+      "chart_paused": "Live price paused",
+      "chart_delayed": "Price delayed"
     },
     "event": {
       "your_positions": "Your positions",
@@ -4111,7 +4143,7 @@
       "positions_value": "Positions",
       "claimable_value": "Claimable",
       "unrealized_pnl": "Unrealized P&L",
-      "summary_incomplete": "Partial total: some positions couldn't be valued right now.",
+      "summary_incomplete": "Partial P&L: some positions couldn't be valued right now.",
       "summary_unavailable": "Portfolio value unavailable",
       "value_unavailable": "No price",
       "unknown_market": "Market details unavailable",
@@ -4131,12 +4163,12 @@
     },
     "order_preview": {
       "amount": "USD amount",
-      "contracts": "Contract count",
+      "contracts": "Share count",
       "minimum_amount": "Enter at least ${{amount}}.",
-      "minimum_contracts": "Enter at least 1 contract.",
-      "over_sell": "You can sell up to {{contracts}} contracts.",
-      "held_contracts": "You hold {{contracts}} contracts",
-      "estimated_contracts": "Est. contracts",
+      "minimum_contracts": "Enter at least 1 share.",
+      "over_sell": "You can sell up to {{contracts}} shares.",
+      "held_contracts": "You hold {{contracts}} shares",
+      "estimated_contracts": "Est. shares",
       "average_price": "Avg. price",
       "limit_price": "Limit price",
       "proceeds": "Proceeds",
@@ -4151,15 +4183,15 @@
       "total_debit": "Total debit",
       "max_cost": "Maximum cost (signed)",
       "proceeds_if_fully_filled": "Proceeds if fully filled (signed)",
-      "partial_fill_proceeds_description": "This amount assumes all contracts fill. A partial fill can result in lower proceeds. If no contracts fill, you receive no proceeds and nothing is sold.",
+      "partial_fill_proceeds_description": "This amount assumes all shares fill. A partial fill can result in lower proceeds. If no shares fill, you receive no proceeds and nothing is sold.",
       "to_win": "To win {{amount}}",
       "outcome_at_odds": "{{outcome}} at {{odds}}",
       "pay_with": "Pay with",
       "predictions_balance": "Predictions balance",
       "odds": "Odds",
-      "contracts_row": "Contracts",
+      "contracts_row": "Shares",
       "fees": "Fees",
-      "prediction_order_description": "~{{count}} contracts at {{price}} each. Final amount may vary based on order book availability.",
+      "prediction_order_description": "~{{count}} shares at {{price}} each. Final amount may vary based on order book availability.",
       "you_will_receive": "You'll receive",
       "you_will_receive_value": "{{amount}} ({{price}} avg)",
       "estimated_payout": "Est. payout",
@@ -4185,12 +4217,12 @@
     "order_receipt": {
       "filled_title": "Order filled",
       "partial_title": "Order partially filled",
-      "partial_description": "{{filled}} of {{quoted}} contracts filled. The remaining {{remainder}} were canceled and won't be placed.",
-      "position_context": "You now own {{contracts}} {{outcome}} contracts",
+      "partial_description": "{{filled}} of {{quoted}} shares filled. The remaining {{remainder}} were canceled and won't be placed.",
+      "position_context": "You now own {{contracts}} {{outcome}} shares",
       "sell_filled_title": "Cash Out complete",
       "sell_partial_title": "Cash Out partially filled",
-      "sell_partial_description": "{{filled}} of {{quoted}} contracts sold. The other {{remainder}} remain in your position.",
-      "sold_context": "You sold {{contracts}} {{outcome}} contracts",
+      "sell_partial_description": "{{filled}} of {{quoted}} shares sold. The other {{remainder}} remain in your position.",
+      "sold_context": "You sold {{contracts}} {{outcome}} shares",
       "filled_contracts": "Filled",
       "average_fill_price": "Avg. fill price",
       "actual_spend": "Spent",
@@ -4385,9 +4417,7 @@
     "prediction_markets": "Prediction markets",
     "market_list": "Market list",
     "market": {
-      "volume": "{{value}} Vol.",
-      "draw": "Draw",
-      "footer_price_unavailable": "price unavailable"
+      "volume": "{{value}} Vol."
     },
     "market_groups": {
       "total_points": "Total points",
@@ -9131,6 +9161,8 @@
   "deeplink": {
     "invalid": "Invalid deeplink",
     "not_supported": "Deeplink not supported",
+    "site_not_connected_title": "Site not connected",
+    "site_not_connected_description": "Connect your account to this site before it can request a transaction.",
     "solana_pay_transaction_request_not_supported": "This Solana Pay QR uses a transaction request, which is not supported yet.",
     "solana_pay_reference_not_supported": "This Solana Pay QR includes a payment reference, which is not supported yet.",
     "solana_pay_memo_not_supported": "This Solana Pay QR includes a memo, which is not supported yet.",
@@ -9247,7 +9279,8 @@
       "passkey": "Verify with Passkey",
       "email_otp": "Get a verification code",
       "totp": "Use authenticator app",
-      "or": "or"
+      "or": "or",
+      "passkey_failed": "Couldn't use your passkey. Try again or use another method."
     },
     "email_entry": {
       "title": "Verify your email",
@@ -10317,6 +10350,42 @@
       "what_you_get": "Benefits",
       "contact_support": "Contact support"
     },
+    "mfa": {
+      "card_title": "Protect your Money account",
+      "card_description": "Add 2-step verification on transactions.",
+      "card_cta": "Set up now",
+      "intro_title": "Protect your account with a passkey",
+      "intro_description": "Get an extra layer of protection in case you lose your wallet or your login is compromised.",
+      "intro_benefit_login": "Log in without your password",
+      "intro_benefit_devices": "Use it across your devices",
+      "intro_benefit_approve": "Approve every Money transaction",
+      "intro_cta": "Add passkey",
+      "intro_screen_title": "Protect your\nMoney account",
+      "intro_screen_description": "Confirm it’s you before money moves, adding protection even if your password or recovery phrase is compromised.",
+      "intro_continue": "Continue",
+      "intro_not_now": "Not now",
+      "setting_up_title": "Setting up 2-step verification",
+      "setting_up_description": "This takes a few seconds. Keep the app open until it's done.",
+      "failed_title": "Couldn't turn on 2-step verification",
+      "failed_description": "Something went wrong.",
+      "failed_retry": "Try again",
+      "enabled_title": "2-step verification is on",
+      "enabled_description": "Passkeys are used to confirm every Money account transaction, protecting you from unauthorized transfers.",
+      "got_it": "Got it",
+      "send_blocked_title": "Setting up verification",
+      "send_blocked_description": "Your Money account will be ready to use once setup is complete. This usually takes a few seconds.",
+      "more_sheet_title": "2-step verification",
+      "more_sheet_description": "Protect your Money transactions.",
+      "turn_off_title": "Turn off 2-step verification",
+      "turn_off_description": "Your Money account will no longer have an extra layer of protection. If another security method is compromised, unauthorized transactions become more likely.",
+      "turn_off_cta": "Turn off",
+      "turn_off_verify_description": "Verify it's you to turn off 2-step verification",
+      "cancel": "Cancel",
+      "dismiss": "Dismiss",
+      "badge_label": "2-step verification is on",
+      "toast_on": "2-step verification is on",
+      "toast_off": "2-step verification is off"
+    },
     "transfer_sheet": {
       "move_title": "Move funds",
       "withdraw_to_accounts": "Withdraw to accounts",
@@ -10828,7 +10897,9 @@
   "common": {
     "please_wait": "Please wait",
     "disconnect_you_from": "This will disconnect you from {{dappUrl}}",
-    "disconnect": "Disconnect"
+    "disconnect": "Disconnect",
+    "refreshing": "Refreshing",
+    "updated": "Updated"
   },
   "tooltip_modal": {
     "reward_rate": {
@@ -11448,7 +11519,9 @@
     "quote_info_title": "Rate",
     "network_fee_info_title": "Network fee",
     "network_fee_info_content": "Network fees depend on how busy the network is and how complex your transaction is.",
-    "network_fee_info_content_gasless": "When you don’t have enough native tokens, you’ll pay this fee using tokens in your swap.",
+    "network_fee_info_content_high_fee": "Network fees depend on how busy the network is and how complex your transaction is. This fee is {{percent}}% of what you'll receive. Swapping a larger amount lowers that share.",
+    "network_fee_info_content_gasless": "This fee is paid in {{feeToken}} and taken from your swap, so you can swap without {{networkToken}}. Network fees depend on how busy the network is and how complex your transaction is.",
+    "network_fee_info_content_gasless_high_fee": "This fee is paid in {{feeToken}} and taken from your swap, so you can swap without {{networkToken}}. It's {{percent}}% of what you'll receive. Swapping a larger amount lowers that share.",
     "batch_sell_network_fee_info_content": "Network fees depend on how busy the network is and how complex your transaction is. If you don't have enough to cover the fee, we'll take it from the token you're converting to.",
     "network_fee_info_content_sponsored": "This network fee is paid by MetaMask, so you can transact without {{nativeToken}} in your account.",
     "points": "Est. points",
@@ -14385,8 +14458,8 @@
       "try_again": "Try again"
     },
     "success": {
-      "title": "You just leveled up",
-      "description": "Time to start earning.",
+      "title": "[insert header]",
+      "description": "[insert subheader]",
       "cta": "Continue",
       "continue_error": "We couldn't confirm your membership. Try again."
     }
