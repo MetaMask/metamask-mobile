@@ -4,7 +4,6 @@ import {
   BoxAlignItems,
   BoxFlexDirection,
   BoxJustifyContent,
-  FontWeight,
   Icon,
   IconColor,
   IconName,
@@ -127,8 +126,7 @@ const TradeAllowanceRow = ({ item }: TradeAllowanceRowProps) => {
           />
         </Box>
         <Text
-          variant={TextVariant.BodyMd}
-          fontWeight={FontWeight.Medium}
+          variant={TextVariant.HeadingSm}
           color={hasUsage ? TextColor.SuccessDefault : TextColor.TextDefault}
           testID={MemberPricingOnTradesTestIds.VALUE(item.id)}
         >
@@ -137,7 +135,7 @@ const TradeAllowanceRow = ({ item }: TradeAllowanceRowProps) => {
       </Box>
 
       <Box
-        className="h-3 overflow-hidden rounded-full bg-muted"
+        className="h-3 overflow-hidden bg-muted"
         testID={MemberPricingOnTradesTestIds.PROGRESS(item.id)}
         accessible
         accessibilityRole="progressbar"
@@ -149,7 +147,7 @@ const TradeAllowanceRow = ({ item }: TradeAllowanceRowProps) => {
         }}
       >
         <Box
-          className="h-full rounded-full bg-icon-default"
+          className="h-full bg-icon-default"
           style={{ width: `${progressPercent}%` }}
           testID={MemberPricingOnTradesTestIds.PROGRESS_FILL(item.id)}
         />
