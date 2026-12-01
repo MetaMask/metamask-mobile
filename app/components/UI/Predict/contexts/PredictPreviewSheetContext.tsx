@@ -5,6 +5,8 @@ import {
   Text,
   TextColor,
   TextVariant,
+  toast,
+  ToastSeverity,
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import React, {
@@ -22,11 +24,6 @@ import { useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../core/NavigationService/types';
 import { strings } from '../../../../../locales/i18n';
 import Routes from '../../../../constants/navigation/Routes';
-import { IconName } from '../../../../component-library/components/Icons/Icon';
-import { ToastVariants } from '../../../../component-library/components/Toast';
-import { ButtonVariants } from '../../../../component-library/components/Buttons/Button';
-import ToastService from '../../../../core/ToastService';
-import { useAppThemeFromContext } from '../../../../util/theme';
 import {
   PredictEventValues,
   PredictTradeStatus,
@@ -277,7 +274,6 @@ export const PredictPreviewSheetProvider: React.FC<
     selectPredictWithAnyTokenEnabledFlag,
   );
   const { activeOrder, clearOrderError } = usePredictActiveOrder();
-  const theme = useAppThemeFromContext();
 
   const buySheetRef = useRef<PredictPreviewSheetRef>(null);
   const sellSheetRef = useRef<PredictPreviewSheetRef>(null);
@@ -299,17 +295,9 @@ export const PredictPreviewSheetProvider: React.FC<
   const lastBuyParamsRef = useRef<PredictBuyPreviewParams | null>(null);
 
   /**
-   * Holds the latest theme so the failure-toast effect can read its colors
-   * without listing them as deps (which would re-run the effect on theme
-   * changes and risk re-firing the toast for a still-truthy error).
-   */
-  const themeRef = useRef(theme);
-  themeRef.current = theme;
-
-  /**
    * Pending timer that auto-clears `activeOrder.error` after the failure
    * toast finishes auto-dismissing (~3s — `visibilityDuration` 2750ms +
-   * exit animation in `Toast.tsx`). Cancelled whenever the buy sheet reopens
+   * exit animation in the design-system `Toaster`). Cancelled whenever the buy sheet reopens
    * (so the reopened slip surfaces the error banner) and on unmount.
    */
   const clearErrorTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -469,52 +457,30 @@ export const PredictPreviewSheetProvider: React.FC<
       });
     }
 
-    // Use `closeButtonOptions` (with `ButtonVariants.Link`) rather than
-    // `linkButtonOptions` so the Retry / Add funds sits inline on the right of
-    // the row (`[icon] [label] [action]`) instead of stacked below the label.
-    // This matches the deposit "Adding funds / Track" toast convention.
-    ToastService.showToast({
-      variant: ToastVariants.Icon,
-      labelOptions: [
-        {
-          label: strings('predict.order.prediction_failed'),
-          isBold: true,
-        },
-      ],
-      // The description provides useful context AND makes the labels
-      // container two lines tall — same height as the action Primary
-      // button — so the row's `alignItems: flex-start` produces a
-      // visually-balanced layout (matches the deposit/Track toast).
-      descriptionOptions: {
-        description: isPaymentFailure
-          ? strings('predict.order.payment_failed_body_generic')
-          : strings('predict.order.order_failed_generic'),
-      },
-      iconName: IconName.Error,
-      iconColor: themeRef.current.colors.error.default,
-      backgroundColor: themeRef.current.colors.error.muted,
-      hasNoTimeout: false,
-      closeButtonOptions: {
-        label: isPaymentFailure
-          ? strings('predict.deposit.add_funds')
-          : strings('predict.order.retry'),
-        variant: ButtonVariants.Link,
-        onPress: () => {
-          if (isPaymentFailure) {
-            Engine.context.PredictController.trackPredictOrderEvent({
-              status: PredictTradeStatus.ADD_FUNDS_SUBMITTED,
-              analyticsProperties: toastAnalyticsProperties,
-              paymentTokenAddress: activeOrder?.paymentTokenAddress,
-              paymentTokenSymbol: activeOrder?.paymentTokenSymbol,
-            });
-            navigation.navigate(Routes.PREDICT.MODALS.ROOT, {
-              screen: Routes.PREDICT.MODALS.ADD_FUNDS_SHEET,
-              params: { autoDeposit: true },
-            });
-            return;
-          }
-          openBuySheet(lastParams);
-        },
+    toast({
+      severity: ToastSeverity.Danger,
+      title: strings('predict.order.prediction_failed'),
+      description: isPaymentFailure
+        ? strings('predict.order.payment_failed_body_generic')
+        : strings('predict.order.order_failed_generic'),
+      actionButtonLabel: isPaymentFailure
+        ? strings('predict.deposit.add_funds')
+        : strings('predict.order.retry'),
+      actionButtonOnPress: () => {
+        if (isPaymentFailure) {
+          Engine.context.PredictController.trackPredictOrderEvent({
+            status: PredictTradeStatus.ADD_FUNDS_SUBMITTED,
+            analyticsProperties: toastAnalyticsProperties,
+            paymentTokenAddress: activeOrder?.paymentTokenAddress,
+            paymentTokenSymbol: activeOrder?.paymentTokenSymbol,
+          });
+          navigation.navigate(Routes.PREDICT.MODALS.ROOT, {
+            screen: Routes.PREDICT.MODALS.ADD_FUNDS_SHEET,
+            params: { autoDeposit: true },
+          });
+          return;
+        }
+        openBuySheet(lastParams);
       },
     });
 
