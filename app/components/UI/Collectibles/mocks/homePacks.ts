@@ -1,5 +1,5 @@
 import type { HomePack } from '../types/packs';
-import { mockArtworkBaseUrl, mockHomeArtwork } from './artwork';
+import { mockArtworkBaseUrl } from './artwork';
 
 // Placeholder packs until the real APIs are wired.
 export const mockHomePacks: HomePack[] = [
@@ -7,7 +7,7 @@ export const mockHomePacks: HomePack[] = [
     code: 'lorem-1',
     name: 'Lorem ipsum',
     subtitle: 'Dolor sit amet',
-    imageUrl: mockHomeArtwork.pokemonCore,
+    imageUrl: `${mockArtworkBaseUrl}/pokemon-core.webp`,
     imageContentFit: 'cover',
     openedCount: 48210,
     priceUsd: 25,
@@ -16,7 +16,7 @@ export const mockHomePacks: HomePack[] = [
     code: 'lorem-2',
     name: 'Consectetur adipiscing',
     subtitle: 'Sed do eiusmod',
-    imageUrl: mockHomeArtwork.mystery,
+    imageUrl: `${mockArtworkBaseUrl}/pokemon-charged.webp`,
     imageContentFit: 'cover',
     openedCount: 21500,
     priceUsd: 10,
@@ -25,7 +25,7 @@ export const mockHomePacks: HomePack[] = [
     code: 'lorem-3',
     name: 'Tempor incididunt',
     subtitle: 'Ut labore et dolore',
-    imageUrl: mockHomeArtwork.pokemonGhosts,
+    imageUrl: `${mockArtworkBaseUrl}/pokemon-ghosts.webp`,
     imageContentFit: 'cover',
     openedCount: 19999,
     priceUsd: 50,
@@ -34,7 +34,7 @@ export const mockHomePacks: HomePack[] = [
     code: 'lorem-4',
     name: 'Magna aliqua',
     subtitle: 'Ut enim ad minim',
-    imageUrl: `${mockArtworkBaseUrl}/pokemon-charged.webp`,
+    imageUrl: `${mockArtworkBaseUrl}/sports-core.webp`,
     imageContentFit: 'cover',
     openedCount: 12345,
     priceUsd: 100,
