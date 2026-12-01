@@ -86,6 +86,7 @@ function PackCarouselItem({
       className="flex-1 items-center justify-center"
       accessibilityRole="button"
       accessibilityLabel={pack.name}
+      accessibilityState={{ selected: isFocused }}
       onPress={onPress}
       testID={collectiblesTestIds.packCarouselPack(pack.code)}
     >
@@ -213,6 +214,7 @@ function PackCarouselContent({ packs }: Props) {
       <View className="items-center px-4 pt-2">
         <Text
           variant={TextVariant.HeadingLg}
+          accessibilityRole="header"
           numberOfLines={1}
           testID={collectiblesTestIds.packCarouselName}
         >
