@@ -530,7 +530,7 @@ const EarnLendingDepositConfirmationView = () => {
 
   useEffect(() => {
     if (!outputToken) {
-      getTokenSnapshot(
+      void getTokenSnapshot(
         earnToken?.chainId as Hex,
         earnToken?.experience.market?.outputToken?.address as Hex,
       );
@@ -842,7 +842,7 @@ const EarnLendingDepositConfirmationView = () => {
             isCryptoDisplayCurrency(currentCurrency)
               ? addCurrencySymbol(amountFiat, currentCurrency)
               : formatCurrency(
-                  parseFloat(amountFiat) || 0,
+                  Number.parseFloat(amountFiat) || 0,
                   currentCurrency.toUpperCase(),
                 )
           }

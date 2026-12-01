@@ -216,7 +216,7 @@ const useEarnInputHandlers = ({
 
   const annualRewardsFiat = useMemo(() => {
     const annualRewards =
-      (parseFloat(amountFiatNumber) || 0) * annualRewardRateDecimal;
+      (Number.parseFloat(amountFiatNumber) || 0) * annualRewardRateDecimal;
     return isCryptoDisplayCurrency(currentCurrency)
       ? renderFiat(annualRewards, currentCurrency, 2)
       : formatCurrency(annualRewards, currentCurrency.toUpperCase());

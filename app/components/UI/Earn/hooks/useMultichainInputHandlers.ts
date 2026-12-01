@@ -195,7 +195,7 @@ const useMultichainInputHandlers = ({
     const amountFiatText = isCryptoDisplayCurrency(currentCurrency)
       ? addCurrencySymbol(amountFiatNumber, currentCurrency)
       : formatCurrency(
-          parseFloat(amountFiatNumber) || 0,
+          Number.parseFloat(amountFiatNumber) || 0,
           currentCurrency.toUpperCase(),
         );
     return isFiat ? amountTokenText : amountFiatText;

@@ -187,7 +187,7 @@ const useInputHandler = ({
     const amountFiatText = isCryptoDisplayCurrency(currentCurrency)
       ? addCurrencySymbol(amountFiatNumber, currentCurrency.toUpperCase())
       : formatCurrency(
-          parseFloat(amountFiatNumber) || 0,
+          Number.parseFloat(amountFiatNumber) || 0,
           currentCurrency.toUpperCase(),
         );
     return isFiat ? amountTokenText : amountFiatText;
