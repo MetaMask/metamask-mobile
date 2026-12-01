@@ -20,9 +20,9 @@ import { VenueSelectorSheet } from './internal/VenueSelectorSheet';
 export interface PredictVenueSelectorButtonProps {
   /**
    * `standard` matches an MMDS header icon; `glass` matches the glass capsule
-   * icons of a floating header (`HeaderStandardAnimatedGlass`);
-   * `glass-group` is the brand refresh sliders icon, seated in a capsule the
-   * caller shares with its other header icons.
+   * icons of a floating header (`HeaderStandardGlass`); `glass-group` is
+   * seated in a capsule the caller shares with its other header icons. Every
+   * variant draws the same sliders icon.
    */
   variant: 'standard' | 'glass' | 'glass-group';
 }
@@ -62,7 +62,7 @@ export const PredictVenueSelectorButton = ({
   }
 
   const buttonProps: ButtonIconProps = {
-    iconName: IconName.Setting,
+    iconName: IconName.Customize,
     size: ButtonIconSize.Md,
     onPress: openSheet,
     testID: PredictVenueSelectorTestIds.BUTTON,
@@ -75,13 +75,7 @@ export const PredictVenueSelectorButton = ({
       case 'glass':
         return <ButtonIconGlass isCapsule {...buttonProps} />;
       case 'glass-group':
-        return (
-          <ButtonIcon
-            {...buttonProps}
-            iconName={IconName.Customize}
-            hitSlop={CAPSULE_ITEM_HIT_SLOP}
-          />
-        );
+        return <ButtonIcon {...buttonProps} hitSlop={CAPSULE_ITEM_HIT_SLOP} />;
       default:
         return <ButtonIcon {...buttonProps} />;
     }
