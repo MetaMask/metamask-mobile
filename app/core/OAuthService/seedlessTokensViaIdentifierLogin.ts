@@ -1,12 +1,27 @@
 import Engine from '../Engine';
 import { AuthConnection, type AuthResponse } from './OAuthInterface';
 import { createSocialIdentifier } from '../Engine/controllers/mfa-recovery-controller/auth/identifier-auth-provider';
-import type {
-  IdentifierSession,
-  SeedlessAuthData,
+import {
+  MfaRecoveryError,
+  type IdentifierSession,
+  type SeedlessAuthData,
 } from '@metamask/mfa-recovery-controller';
 import type { TraceContext } from '../../util/trace';
 import { withIdentifierLoginParentTraceContext } from './identifierLoginTraceContext';
+import { markIdentifierLoginErrorCategory } from './socialLoginAnalytics';
+
+/**
+ * Controller errors raised when what the provider returned does not check out
+ * (token not bound to the request, seedless auth data malformed or for another
+ * provider). They are validation failures, not provider login failures.
+ */
+const IDENTIFIER_VALIDATION_ERROR_CODES: ReadonlySet<string> = new Set([
+  'invalid_identifier_token',
+  'invalid_seedless_auth_data',
+]);
+
+const identifierValidationError = (message: string): Error =>
+  markIdentifierLoginErrorCategory(new Error(message), 'identifier_validation');
 
 interface IdentifierLoginOptions {
   authConnection: AuthConnection;
@@ -41,10 +56,14 @@ export interface IdentifierLoginTokens {
 const toAuthResponse = (seedlessAuthData: SeedlessAuthData): AuthResponse => {
   const idToken = seedlessAuthData.idTokens[0];
   if (!idToken) {
-    throw new Error('MFA recovery: seedlessAuthData is missing idTokens');
+    throw identifierValidationError(
+      'MFA recovery: seedlessAuthData is missing idTokens',
+    );
   }
   if (!seedlessAuthData.revokeToken) {
-    throw new Error('MFA recovery: seedlessAuthData is missing revokeToken');
+    throw identifierValidationError(
+      'MFA recovery: seedlessAuthData is missing revokeToken',
+    );
   }
 
   return {
@@ -82,14 +101,25 @@ export async function getSeedlessTokensViaIdentifierLogin({
   const { seedlessAuthData, ...recoverySession } =
     await withIdentifierLoginParentTraceContext(
       parentTraceContext,
-      async () =>
-        await Engine.context.MfaRecoveryController.authenticateIdentifier(
-          createSocialIdentifier(authConnection),
-        ),
+      async () => {
+        try {
+          return await Engine.context.MfaRecoveryController.authenticateIdentifier(
+            createSocialIdentifier(authConnection),
+          );
+        } catch (error) {
+          if (
+            error instanceof MfaRecoveryError &&
+            IDENTIFIER_VALIDATION_ERROR_CODES.has(error.code)
+          ) {
+            markIdentifierLoginErrorCategory(error, 'identifier_validation');
+          }
+          throw error;
+        }
+      },
     );
 
   if (!seedlessAuthData) {
-    throw new Error(
+    throw identifierValidationError(
       'MFA recovery: authenticateIdentifier did not return seedlessAuthData',
     );
   }
@@ -98,7 +128,9 @@ export async function getSeedlessTokensViaIdentifierLogin({
     expectedSeedlessUserId &&
     seedlessAuthData.userId !== expectedSeedlessUserId
   ) {
-    throw new Error('MFA recovery: signed in with a different account');
+    throw identifierValidationError(
+      'MFA recovery: signed in with a different account',
+    );
   }
 
   return {

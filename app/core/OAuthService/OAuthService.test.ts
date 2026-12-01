@@ -434,21 +434,23 @@ describe('OAuth login service', () => {
   describe('account check on the identifier login', () => {
     const seedlessState = (
       Engine.context.SeedlessOnboardingController as unknown as {
-        state: { userId?: string; authConnection?: string };
+        state: { userId?: string; authConnection?: string; vault?: string };
       }
     ).state;
 
     beforeEach(() => {
       seedlessState.userId = 'auth-sub';
       seedlessState.authConnection = AuthConnection.Google;
+      seedlessState.vault = 'encrypted-vault';
     });
 
     afterEach(() => {
       delete seedlessState.userId;
       delete seedlessState.authConnection;
+      delete seedlessState.vault;
     });
 
-    it('expects the stored seedless account when rehydrating with the same provider', async () => {
+    it('expects the stored seedless account when the device holds its vault and the provider matches', async () => {
       await OAuthLoginService.handleOAuthLogin(mockCreateLoginHandler(), true);
 
       expect(mockGetSeedlessTokensViaIdentifierLogin).toHaveBeenCalledWith({
@@ -460,6 +462,11 @@ describe('OAuth login service', () => {
     it.each([
       ['this is wallet creation', false, {}],
       ['there is no seedless user', true, { userId: undefined }],
+      [
+        'the device holds no vault for the seedless user (account not found earlier)',
+        true,
+        { vault: undefined },
+      ],
       [
         'the seedless state is for another provider',
         true,
@@ -683,29 +690,32 @@ describe('OAuth login service', () => {
     );
   });
 
-  it('tracks an identifier login error marked as get_auth_tokens with that category', async () => {
-    rejectIdentifierLogin(
-      markIdentifierLoginErrorCategory(
-        new OAuthError('No token found', OAuthErrorType.LoginError),
-        'get_auth_tokens',
-      ),
-    );
+  it.each(['get_auth_tokens', 'identifier_validation'] as const)(
+    'tracks an identifier login error marked as %s with that category',
+    async (category) => {
+      rejectIdentifierLogin(
+        markIdentifierLoginErrorCategory(
+          new OAuthError('No token found', OAuthErrorType.LoginError),
+          category,
+        ),
+      );
 
-    await expectOAuthError(
-      OAuthLoginService.handleOAuthLogin(mockCreateLoginHandler(), false),
-      OAuthErrorType.LoginError,
-    );
+      await expectOAuthError(
+        OAuthLoginService.handleOAuthLogin(mockCreateLoginHandler(), false),
+        OAuthErrorType.LoginError,
+      );
 
-    expect(analytics.trackEvent).toHaveBeenCalledWith(
-      expect.objectContaining({
-        name: 'Social Login Failed',
-        properties: expect.objectContaining({
-          error_category: 'get_auth_tokens',
-          oauth_error_code: String(OAuthErrorType.LoginError),
+      expect(analytics.trackEvent).toHaveBeenCalledWith(
+        expect.objectContaining({
+          name: 'Social Login Failed',
+          properties: expect.objectContaining({
+            error_category: category,
+            oauth_error_code: String(OAuthErrorType.LoginError),
+          }),
         }),
-      }),
-    );
-  });
+      );
+    },
+  );
 
   it('tracks SOCIAL_LOGIN_FAILED with new-user account_type when not rehydrating', async () => {
     rejectIdentifierLogin(
@@ -730,7 +740,7 @@ describe('OAuth login service', () => {
     );
   });
 
-  it('does not track Social Login Failed for Android Google One Tap errors that fall back to browser', async () => {
+  it('tracks Social Login Failed for Android Google One Tap errors, since the provider already retried in the browser', async () => {
     const originalPlatform = Platform.OS;
     Platform.OS = 'android';
     rejectIdentifierLogin(
@@ -741,9 +751,12 @@ describe('OAuth login service', () => {
       OAuthLoginService.handleOAuthLogin(mockCreateLoginHandler(), false),
     ).rejects.toMatchObject({ code: OAuthErrorType.GoogleLoginNoCredential });
 
-    expect(analytics.trackEvent).not.toHaveBeenCalledWith(
+    expect(analytics.trackEvent).toHaveBeenCalledWith(
       expect.objectContaining({
         name: 'Social Login Failed',
+        properties: expect.objectContaining({
+          error_category: 'provider_login',
+        }),
       }),
     );
 

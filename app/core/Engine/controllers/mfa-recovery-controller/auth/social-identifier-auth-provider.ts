@@ -172,6 +172,7 @@ export const loginWithNonceAndSeedlessAuthViaHandlers: LoginWithNonceAndSeedless
         ...(telegramLoginEnabled !== undefined ? { telegramLoginEnabled } : {}),
       });
 
+    const parentContext = getIdentifierLoginParentTraceContext();
     let handler = createHandler(false);
     let result;
     try {
@@ -182,6 +183,20 @@ export const loginWithNonceAndSeedlessAuthViaHandlers: LoginWithNonceAndSeedless
       if (!shouldAttemptAndroidGoogleBrowserFallback(error, authConnection)) {
         throw error;
       }
+      // The retry replaces this error, so record it first: without this span
+      // the native failure and the fact that the browser fallback ran would
+      // not show up in Sentry.
+      trace({
+        name: TraceName.OnboardingOAuthProviderLoginError,
+        op: TraceOperation.OnboardingError,
+        tags: {
+          errorMessage: error.message,
+          errorCode: String(error.code),
+          fallback: 'browser',
+        },
+        parentContext,
+      });
+      endTrace({ name: TraceName.OnboardingOAuthProviderLoginError });
       handler = createHandler(true);
       result = await handler.login(nonce);
     }
@@ -197,7 +212,6 @@ export const loginWithNonceAndSeedlessAuthViaHandlers: LoginWithNonceAndSeedless
     // covers the exchange and the checks on its response, and failures are
     // marked so analytics reports `get_auth_tokens` instead of guessing from
     // the code.
-    const parentContext = getIdentifierLoginParentTraceContext();
     let getAuthTokensSuccess = false;
     try {
       trace({
@@ -429,11 +443,17 @@ export class SocialIdentifierAuthProvider
     const { providerIdToken, seedlessAuthData } =
       await this.#loginWithNonceAndSeedlessAuth({ authConnection, nonce });
 
-    const providerSubject = validateProviderIdToken(
-      providerIdToken,
-      identifier,
-      nonce,
-    );
+    let providerSubject: string;
+    try {
+      providerSubject = validateProviderIdToken(
+        providerIdToken,
+        identifier,
+        nonce,
+      );
+    } catch (error) {
+      // The login itself succeeded; the token failed the checks on it.
+      throw markIdentifierLoginErrorCategory(error, 'identifier_validation');
+    }
 
     return {
       token: buildKeyBoundToken(

@@ -16136,7 +16136,7 @@
   },
   "app/components/Views/Onboarding/index.test.tsx": {
     "typescript/await-thenable": {
-      "count": 42
+      "count": 34
     },
     "typescript/no-unnecessary-type-assertion": {
       "count": 3

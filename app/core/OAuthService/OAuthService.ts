@@ -329,9 +329,15 @@ export class OAuthService {
   }
 
   /**
-   * The seedless account a rehydration must log back into: set only when the
-   * user is rehydrating with the provider this device's seedless state was
-   * created with. Wallet creation and provider switches skip the check.
+   * The seedless account a rehydration must log back into: set only when this
+   * device holds a seedless vault for that user and the user is rehydrating
+   * with the provider it was created with. Wallet creation and provider
+   * switches skip the check.
+   *
+   * A `userId` alone is not enough: `authenticate` writes it even when the
+   * account never got a vault (for example "account not found"), and the user
+   * may then pick a different account of the same provider, which
+   * `handleSeedlessAuthenticate` accepts after `clearState()`.
    */
   #getExpectedSeedlessUserId(
     authConnection: AuthConnection,
@@ -339,9 +345,13 @@ export class OAuthService {
     if (!this.localState.userClickedRehydration) {
       return undefined;
     }
-    const { userId, authConnection: seedlessAuthConnection } =
-      Engine.context.SeedlessOnboardingController.state;
+    const {
+      userId,
+      vault,
+      authConnection: seedlessAuthConnection,
+    } = Engine.context.SeedlessOnboardingController.state;
     return userId &&
+      vault &&
       seedlessAuthConnection ===
         (authConnection as unknown as SeedlessAuthConnection)
       ? userId
@@ -513,14 +523,9 @@ export class OAuthService {
           authConnection: loginHandler.authConnection,
           elapsedMs: Date.now() - providerLoginStartedAt,
         });
-      } else if (
-        !shouldAttemptAndroidGoogleBrowserFallback(
-          error,
-          loginHandler.authConnection,
-        )
-      ) {
-        // One Tap errors that retry in the browser must not emit Failed; the
-        // fallback attempt owns the terminal Completed / Failed / Dismissed.
+      } else {
+        // The provider retries Android Google One Tap failures in the browser
+        // itself, so any error that reaches here is terminal.
         trackSocialLoginFailed({
           authConnection: loginHandler.authConnection,
           isRehydration: this.localState.userClickedRehydration,

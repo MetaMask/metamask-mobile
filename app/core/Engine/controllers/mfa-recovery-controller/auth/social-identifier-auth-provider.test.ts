@@ -465,6 +465,16 @@ describe('loginWithNonceAndSeedlessAuthViaHandlers', () => {
       expect(browserLogin).toHaveBeenCalledWith('0xabc');
       expect(getAuthTokens).toHaveBeenCalledTimes(1);
       expect(result.providerIdToken).toBe(providerIdToken);
+      // The retry replaces the native error, so it is recorded before retrying.
+      expect(mockTrace).toHaveBeenCalledWith(
+        expect.objectContaining({
+          name: TraceName.OnboardingOAuthProviderLoginError,
+          tags: expect.objectContaining({
+            errorCode: String(OAuthErrorType.GoogleLoginOneTapFailure),
+            fallback: 'browser',
+          }),
+        }),
+      );
     });
 
     it('does not retry in the browser when the user cancels', async () => {
@@ -1031,6 +1041,32 @@ describe('SocialIdentifierAuthProvider', () => {
       ),
     ).rejects.toThrow('MFA recovery: signed in with a different account');
   });
+
+  it.each([
+    ['a nonce mismatch', () => googleIdentifier, () => tokenFor('wrong-nonce')],
+    [
+      'a missing subject',
+      () => googleIdentifier,
+      () => tokenFor(expectedNonce, { sub: '' }),
+    ],
+    [
+      'a different pre-known account',
+      () => ({ ...googleIdentifier, value: 'other-google-sub' }),
+      () => tokenFor(expectedNonce),
+    ],
+  ])(
+    'reports %s as identifier_validation, not provider_login',
+    async (_label, identifier, idToken) => {
+      const error: unknown = await requestKeyBoundLogin(
+        identifier(),
+        mockSeedlessLogin(idToken()),
+      ).catch((caught: unknown) => caught);
+
+      expect(getIdentifierLoginErrorCategory(error)).toBe(
+        'identifier_validation',
+      );
+    },
+  );
 
   it('rejects unsupported identifier types', async () => {
     await expect(
