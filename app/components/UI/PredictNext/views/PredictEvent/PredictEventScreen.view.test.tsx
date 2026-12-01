@@ -2636,6 +2636,7 @@ describe('PredictEventScreen', () => {
           ),
         )
         .map((node) => node.props.testID);
+      const expectedUrl = buildPredictEventShareUrl(venueId, eventId);
 
       expect(headerButtons).toEqual([
         PredictEventScreenTestIds.EVENT_RULES_BUTTON,
@@ -2648,7 +2649,13 @@ describe('PredictEventScreen', () => {
         );
       });
 
-      expect(shareSpy).toHaveBeenCalledTimes(1);
+      expect(shareSpy).toHaveBeenCalledWith(
+        {
+          url: expectedUrl,
+          message: `Check out this prediction market on MetaMask:\n\n${expectedUrl}`,
+        },
+        {},
+      );
     });
 
     it('ignores a rejected native share sheet without showing a toast', async () => {

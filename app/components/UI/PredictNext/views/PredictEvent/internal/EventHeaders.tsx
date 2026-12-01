@@ -58,6 +58,7 @@ const eventHeaderEndButtons = ({
       testID: PredictEventScreenTestIds.SHARE_BUTTON,
       accessibilityLabel: strings('predict.buttons.share'),
       accessibilityRole: 'button',
+      hitSlop: 16,
     });
   }
   if (onRulesPress) {
@@ -67,6 +68,7 @@ const eventHeaderEndButtons = ({
       testID: PredictEventScreenTestIds.EVENT_RULES_BUTTON,
       accessibilityLabel: strings('predict.rules.event_accessibility_label'),
       accessibilityRole: 'button',
+      hitSlop: 16,
     });
   }
   return buttons.length > 0 ? buttons : undefined;
