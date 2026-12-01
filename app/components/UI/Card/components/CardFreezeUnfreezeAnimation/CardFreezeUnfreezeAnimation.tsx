@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  Animated,
   Image,
   StyleSheet,
   View,
@@ -20,9 +21,7 @@ import {
   type RiveViewRef,
 } from '@rive-app/react-native';
 import Logger from '../../../../../util/Logger';
-import CardImage from '../CardImage';
-import { CardStatus, CardType } from '../../types';
-import { useReduceMotion } from '../../../Money/hooks/useReduceMotion';
+import { useReduceMotionState } from '../../../Money/hooks/useReduceMotion';
 import cardFreezeUnfreezeRiv from '../../../../../animations/card_freeze_unfreeze.riv';
 import cardArtFallback from '../../../../../images/mm_card_regular.png';
 import cardFrontFullRes from '../../../../../images/card_freeze_card_front.png';
@@ -51,6 +50,7 @@ const CARD_IN_ARTBOARD_WIDTH = 851;
 const CARD_IN_ARTBOARD_HEIGHT = 540;
 const CARD_IN_ARTBOARD_X = 65;
 const CARD_IN_ARTBOARD_Y = 334;
+const STATIC_ART_FADE_MS = 150;
 
 const styles = StyleSheet.create({
   hidden: {
@@ -110,8 +110,10 @@ export interface CardFreezeUnfreezeAnimationProps {
  * artboard's card lands on the card art's position. `pointerEvents="none"` on the overlay lets touches
  * pass through to the tiles below.
  *
- * The static card art stays visible until the Rive view is ready, and it is
- * the only thing rendered when Reduce Motion is on or Rive fails.
+ * The static card art fades in once loaded and stays visible until the Rive
+ * view is ready; it is the only thing rendered when Reduce Motion is on or
+ * Rive fails. A card that is already frozen opens in the file's frozen pose
+ * (no replay); the freeze plays only when the card is frozen during the visit.
  *
  * The card face (`cardFront` on the view model) is supplied out-of-band via
  * the referenced-assets mechanism — the .riv file's embedded copy is empty.
@@ -126,9 +128,12 @@ const CardFreezeUnfreezeAnimation = ({
   width,
   testID,
 }: CardFreezeUnfreezeAnimationProps) => {
-  const reduceMotion = useReduceMotion();
+  // Unresolved (null) counts as "animate" for the static source, so the
+  // full-resolution card loads once at mount instead of after a swap.
+  const reduceMotionState = useReduceMotionState();
   const [hasRiveError, setHasRiveError] = useState(false);
-  const [isStaticArtLoaded, setIsStaticArtLoaded] = useState(false);
+  const wasFrozenAtMountRef = useRef(isFrozen);
+  const hasEverFiredRef = useRef(false);
   const { riveFile } = useRiveFile(cardFreezeUnfreezeRiv, RIVE_FILE_OPTIONS);
   const { riveViewRef, setHybridRef } = useRive();
   const isFrozenRef = useRef(isFrozen);
@@ -140,7 +145,8 @@ const CardFreezeUnfreezeAnimation = ({
       instance.booleanProperty(FROZEN_PATH)?.set(isFrozenRef.current),
   });
 
-  const animate = !reduceMotion && !hasRiveError;
+  const useStaticFallback = reduceMotionState === true || hasRiveError;
+  const animate = reduceMotionState === false && !hasRiveError;
   const isRiveReady = animate && Boolean(riveFile) && Boolean(riveViewRef);
 
   const handleError = useCallback((riveError: RiveError) => {
@@ -206,8 +212,17 @@ const CardFreezeUnfreezeAnimation = ({
     setFrozenRef.current(isFrozenRef.current);
     if (!hasFiredRef.current) {
       hasFiredRef.current = true;
-      if (isFrozenRef.current) {
+      // A card frozen at mount (or a view that came back) shows the frozen
+      // pose set in onInit; only a freeze started this visit plays.
+      const playFreeze =
+        isFrozenRef.current &&
+        !wasFrozenAtMountRef.current &&
+        !hasEverFiredRef.current;
+      hasEverFiredRef.current = true;
+      if (playFreeze) {
         fireFreezeRef.current?.();
+      }
+      if (isFrozenRef.current) {
         riveViewRefRef.current?.playIfNeeded();
       }
       return;
@@ -259,42 +274,50 @@ const CardFreezeUnfreezeAnimation = ({
     };
   }, [riveViewRef]);
 
+  const staticOpacity = useRef(new Animated.Value(0)).current;
+  const handleStaticArtLoad = useCallback((): void => {
+    if (reduceMotionState === true) {
+      staticOpacity.setValue(1);
+      return;
+    }
+    Animated.timing(staticOpacity, {
+      toValue: 1,
+      duration: STATIC_ART_FADE_MS,
+      useNativeDriver: true,
+    }).start();
+  }, [reduceMotionState, staticOpacity]);
+
   return (
     <Box
       style={[{ width, height: cardHeight }, styles.overflowVisible]}
       testID={testID}
     >
-      {(!needsRive || !isRiveReady || !hasLaidOut) && !isStaticArtLoaded && (
-        // A bundled image still loads asynchronously (seconds on a dev build),
-        // which left the card area blank; the vector card draws at once.
-        <View
-          style={[styles.topLeft, { width, height: cardHeight }]}
-          testID={testID ? `${testID}-placeholder` : undefined}
-        >
-          <CardImage
-            type={CardType.VIRTUAL}
-            status={
-              isFrozen && !animate ? CardStatus.FROZEN : CardStatus.ACTIVE
-            }
-          />
-        </View>
-      )}
       {(!needsRive || !isRiveReady || !hasLaidOut) && (
-        <Image
-          onLoad={(): void => setIsStaticArtLoaded(true)}
-          source={animate ? cardFrontFullRes : fallbackSource}
-          // Explicit size: iOS gives a bundled image its intrinsic size
-          // (851×540pt here) when the style sets none, overriding insets.
-          // Without Rive the static art has no ice, so a frozen card is
-          // dimmed like CardImage; with Rive the ice starts from the clean card.
+        <Animated.View
           style={[
             styles.topLeft,
-            { width, height: cardHeight },
-            isFrozen && !animate && styles.frozenFallback,
+            { width, height: cardHeight, opacity: staticOpacity },
           ]}
-          resizeMode="contain"
-          accessible={false}
-        />
+        >
+          <Image
+            source={useStaticFallback ? fallbackSource : cardFrontFullRes}
+            onLoad={handleStaticArtLoad}
+            // Explicit size: iOS gives a bundled image its intrinsic size
+            // (851×540pt here) when the style sets none, overriding insets.
+            // A card frozen at mount (or without Rive) is dimmed like
+            // CardImage until the ice shows; a freeze started this visit
+            // grows the ice from the clean card.
+            style={[
+              styles.topLeft,
+              { width, height: cardHeight },
+              isFrozen &&
+                (useStaticFallback || wasFrozenAtMountRef.current) &&
+                styles.frozenFallback,
+            ]}
+            resizeMode="contain"
+            accessible={false}
+          />
+        </Animated.View>
       )}
       {/* Nitro binds the view model when the native view is created, so the
           view mounts only once the instance exists (as the Money card views

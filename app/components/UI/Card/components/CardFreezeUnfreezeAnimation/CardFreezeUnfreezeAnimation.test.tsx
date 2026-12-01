@@ -13,7 +13,7 @@ import {
   type RiveError,
 } from '@rive-app/react-native';
 import CardFreezeUnfreezeAnimation from './CardFreezeUnfreezeAnimation';
-import { useReduceMotion } from '../../../Money/hooks/useReduceMotion';
+import { useReduceMotionState } from '../../../Money/hooks/useReduceMotion';
 import { __resetRiveMocks } from '../../../../../__mocks__/rive-app-react-native';
 import cardFrontFullRes from '../../../../../images/card_freeze_card_front.png';
 
@@ -105,7 +105,7 @@ jest.mock('@rive-app/react-native', () => {
 });
 
 jest.mock('../../../Money/hooks/useReduceMotion', () => ({
-  useReduceMotion: jest.fn(() => false),
+  useReduceMotionState: jest.fn(() => false),
 }));
 
 jest.mock(
@@ -113,7 +113,7 @@ jest.mock(
   () => 'card_freeze_unfreeze.riv',
 );
 
-const mockUseReduceMotion = useReduceMotion as jest.Mock;
+const mockUseReduceMotion = useReduceMotionState as jest.Mock;
 
 const FALLBACK_SOURCE = 123;
 
@@ -270,11 +270,11 @@ describe('CardFreezeUnfreezeAnimation', () => {
     expect(mockSetFrozen).toHaveBeenLastCalledWith('frozen', true);
   });
 
-  it('fires the freeze trigger on mount for a card that loads frozen', () => {
+  it('opens a card that loads frozen in the frozen pose without replaying the freeze', () => {
     render(animationElement(true));
 
-    expect(mockTrigger).toHaveBeenCalledTimes(1);
-    expect(mockTrigger).toHaveBeenCalledWith('freeze');
+    expect(mockTrigger).not.toHaveBeenCalled();
+    expect(mockSetFrozen).toHaveBeenLastCalledWith('frozen', true);
     expect(mockPlayIfNeeded).toHaveBeenCalledTimes(1);
   });
 
@@ -290,17 +290,17 @@ describe('CardFreezeUnfreezeAnimation', () => {
 
     rerender(animationElement(false));
 
-    expect(mockTrigger).toHaveBeenCalledTimes(2);
-    expect(mockTrigger).toHaveBeenNthCalledWith(1, 'freeze');
-    expect(mockTrigger).toHaveBeenNthCalledWith(2, 'unfreeze');
-    // The state machine stops advancing once the freeze settles, so each
-    // trigger is followed by playIfNeeded to draw the next one.
+    expect(mockTrigger).toHaveBeenCalledTimes(1);
+    expect(mockTrigger).toHaveBeenCalledWith('unfreeze');
+    // The state machine stops advancing once the freeze settles, so the
+    // trigger is followed by playIfNeeded to draw it.
     expect(mockPlayIfNeeded).toHaveBeenCalledTimes(2);
   });
 
-  it('waits for the view model instance before firing a mount-time freeze', async () => {
+  it('waits for the view model instance before playing a freeze started this visit', async () => {
     mockInstanceReady = false;
-    const { rerender } = render(animationElement(true));
+    const { rerender } = render(animationElement(false));
+    rerender(animationElement(true));
 
     expect(mockTrigger).not.toHaveBeenCalled();
 
@@ -312,9 +312,10 @@ describe('CardFreezeUnfreezeAnimation', () => {
     });
   });
 
-  it('waits for the Rive view before firing a mount-time freeze', async () => {
+  it('waits for the Rive view before playing a freeze started this visit', async () => {
     mockViewReady = false;
-    const { rerender } = render(animationElement(true));
+    const { rerender } = render(animationElement(false));
+    rerender(animationElement(true));
 
     expect(mockTrigger).not.toHaveBeenCalled();
 
@@ -325,6 +326,30 @@ describe('CardFreezeUnfreezeAnimation', () => {
       expect(mockTrigger).toHaveBeenCalledTimes(1);
     });
     expect(mockTrigger).toHaveBeenCalledWith('freeze');
+  });
+
+  it('loads the full-resolution card at mount while reduce motion is unresolved', () => {
+    mockUseReduceMotion.mockReturnValue(null);
+
+    const { getByTestId, queryByTestId } = render(animationElement(true));
+
+    const staticImage = getByTestId('freeze-animation').findAllByType(Image)[0];
+    expect(staticImage.props.source).toBe(cardFrontFullRes);
+    expect(queryByTestId('mock-rive-view')).toBeNull();
+  });
+
+  it('keeps the static card hidden until it loads', async () => {
+    mockUseReduceMotion.mockReturnValue(true);
+    const { getByTestId } = render(animationElement(false));
+    const staticImage = getByTestId('freeze-animation').findAllByType(Image)[0];
+    const fadeWrapper = () =>
+      StyleSheet.flatten(staticImage.parent?.props.style).opacity;
+
+    expect(fadeWrapper()).toBe(0);
+
+    await act(async () => staticImage.props.onLoad());
+
+    expect(fadeWrapper()).toBe(1);
   });
 
   it('renders only the static fallback under reduce motion', () => {
@@ -359,27 +384,27 @@ describe('CardFreezeUnfreezeAnimation', () => {
     expect(style.height).toBeCloseTo((300 * 540) / 851, 6);
   });
 
-  it('keeps the static card undimmed while a frozen card waits for Rive', () => {
+  it('dims the static card while a card that loaded frozen waits for Rive', () => {
     mockViewReady = false;
 
     const { getByTestId } = render(animationElement(true));
 
     const fallbackImage =
       getByTestId('freeze-animation').findAllByType(Image)[0];
+    expect(StyleSheet.flatten(fallbackImage.props.style).opacity).toBe(0.5);
+  });
+
+  it('keeps the static card undimmed while a freeze started this visit waits for Rive', () => {
+    mockViewReady = false;
+
+    const { getByTestId, rerender } = render(animationElement(false));
+    rerender(animationElement(true));
+
+    const fallbackImage =
+      getByTestId('freeze-animation').findAllByType(Image)[0];
     expect(
       StyleSheet.flatten(fallbackImage.props.style).opacity,
     ).toBeUndefined();
-  });
-
-  it('shows the vector card until the static card image loads', async () => {
-    const { getByTestId, queryByTestId } = render(animationElement(false));
-
-    expect(getByTestId('freeze-animation-placeholder')).toBeOnTheScreen();
-
-    const staticImage = getByTestId('freeze-animation').findAllByType(Image)[0];
-    await act(async () => staticImage.props.onLoad());
-
-    expect(queryByTestId('freeze-animation-placeholder')).toBeNull();
   });
 
   it('does not play the melt when the Rive view recovers on an unfrozen card', () => {
@@ -393,23 +418,25 @@ describe('CardFreezeUnfreezeAnimation', () => {
     expect(mockTrigger).not.toHaveBeenCalled();
   });
 
-  it('re-applies the freeze when the Rive view recovers on a frozen card', () => {
-    const { rerender } = render(animationElement(true));
+  it('re-applies the frozen pose without replaying when the Rive view recovers', () => {
+    const { rerender } = render(animationElement(false));
+    rerender(animationElement(true));
     mockTrigger.mockClear();
+    mockSetFrozen.mockClear();
 
     mockViewReady = false;
     rerender(animationElement(true));
     mockViewReady = true;
     rerender(animationElement(true));
 
-    expect(mockTrigger).toHaveBeenCalledTimes(1);
-    expect(mockTrigger).toHaveBeenCalledWith('freeze');
+    expect(mockTrigger).not.toHaveBeenCalled();
+    expect(mockSetFrozen).toHaveBeenLastCalledWith('frozen', true);
   });
 
   it('falls back to the static card when the Rive view reports an error', () => {
     const { getByTestId, queryByTestId } = render(animationElement(true));
 
-    expect(mockTrigger).toHaveBeenCalledWith('freeze');
+    expect(getByTestId('mock-rive-view')).toBeOnTheScreen();
 
     act(() => {
       mockLastRiveViewProps.current?.onError?.({

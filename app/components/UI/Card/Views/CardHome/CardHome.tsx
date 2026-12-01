@@ -6,7 +6,12 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { RefreshControl, ScrollView, useWindowDimensions } from 'react-native';
+import {
+  Image,
+  RefreshControl,
+  ScrollView,
+  useWindowDimensions,
+} from 'react-native';
 import { useQueryClient } from '@tanstack/react-query';
 import Animated from 'react-native-reanimated';
 import {
@@ -129,6 +134,7 @@ import { selectCurrentCurrency } from '../../../../../selectors/currencyRateCont
 import CardImageSection from './components/CardImageSection';
 import CardImage from '../../components/CardImage';
 import cardArtFallbackPng from '../../../../../images/mm_card_regular.png';
+import cardFrontPng from '../../../../../images/card_freeze_card_front.png';
 import ManageCardOptions from './components/ManageCardOptions';
 import CardHomeLoadingSkeleton from './components/CardHomeLoadingSkeleton';
 import CardHomeRecentActivity from './components/CardHomeRecentActivity';
@@ -142,7 +148,7 @@ import CardHomeMoreSheet from './components/CardHomeMoreSheet';
 import { useIsGlassSurfaceEnabled } from '../../../../hooks/useIsGlassSurfaceEnabled';
 import { selectMoneyBrandRefreshEnabled } from '../../../../../selectors/featureFlagController/moneyBrandRefresh';
 import { useCardArrivalAnimation } from './hooks/useCardArrivalAnimation';
-import { useReduceMotion } from '../../../Money/hooks/useReduceMotion';
+import { useReduceMotionState } from '../../../Money/hooks/useReduceMotion';
 import { useCardHomeActions } from './hooks/useCardHomeActions';
 import { useCardHomeAnalytics } from './hooks/useCardHomeAnalytics';
 import { useCardIntercomSupport } from './hooks/useCardIntercomSupport';
@@ -187,6 +193,14 @@ enum CardHomeSegment {
 const CardHome = () => {
   // --- Data ---
   const { data, isLoading, isError, refetch, primaryToken } = useCardHomeData();
+
+  // Decode the card art while the data loads, so it is ready when shown.
+  useEffect(() => {
+    const uri = Image.resolveAssetSource(cardFrontPng)?.uri;
+    if (uri) {
+      Image.prefetch(uri).catch(() => undefined);
+    }
+  }, []);
   const capabilities = useCardCapabilities();
   const transactionHistoryDestination = useCardTransactionHistoryDestination();
   const isAuthenticated = useSelector(selectIsCardAuthenticated);
@@ -920,7 +934,7 @@ const CardHome = () => {
     isRevealingCardDetails,
     isRiveAllowed: allowCardRive,
   });
-  const reduceMotion = useReduceMotion();
+  const reduceMotion = useReduceMotionState();
 
   // The arrival reveal holds the card only until a Freeze or Unfreeze press
   // this visit; then the freeze file takes over so the ice or melt plays.
@@ -940,7 +954,7 @@ const CardHome = () => {
   // card image (which dims a frozen card) is used and the .riv never loads.
   const showFreezeCardArt =
     allowCardRive &&
-    !reduceMotion &&
+    reduceMotion !== true &&
     !arrivalHoldsCard &&
     !isSetupReconciling &&
     data?.card?.type === CardType.VIRTUAL &&
