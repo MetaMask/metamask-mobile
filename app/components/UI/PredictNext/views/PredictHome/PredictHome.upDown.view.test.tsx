@@ -95,6 +95,9 @@ const configureFeeds = (
       if (catalogResponse) {
         return catalogResponse;
       }
+      if (action === 'PredictPortfolioService:getPositions') {
+        return { venueId, positions: [] };
+      }
       if (action !== 'PredictMarketDataService:getFeed') {
         return undefined;
       }

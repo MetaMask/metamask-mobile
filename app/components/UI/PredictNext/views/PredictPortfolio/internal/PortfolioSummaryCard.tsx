@@ -20,8 +20,7 @@ import { strings } from '../../../../../../../locales/i18n';
 import type { PredictPortfolioSummary } from '../../../types';
 import { PredictPortfolioScreenTestIds } from '../PredictPortfolioScreen.testIds';
 import {
-  formatSignedPercent,
-  formatSignedUsdAmount,
+  formatUnrealizedPnl,
   formatUsdAmount,
   pnlToneClassName,
 } from '../../../utils/portfolioFormatting';
@@ -83,21 +82,6 @@ const SummarySkeleton = ({ width }: { width: number }) => (
   <Skeleton height={20} width={width} twClassName="rounded-md" />
 );
 
-/** The unrealized PnL amount, with its percent only when the backend sent
- * one: a zero cost basis has no percent, and none is invented. */
-const formatPnl = ({
-  unrealizedPnl,
-  unrealizedPnlPercent,
-}: PredictPortfolioSummary): string => {
-  const amount = formatSignedUsdAmount(unrealizedPnl);
-  return unrealizedPnlPercent === undefined
-    ? amount
-    : strings('predict_next.portfolio.pnl_with_percent', {
-        amount,
-        percent: formatSignedPercent(unrealizedPnlPercent),
-      });
-};
-
 const SummaryLoadingRows = () => (
   <Box testID={PredictPortfolioScreenTestIds.SUMMARY_LOADING}>
     <SummaryRow label={strings('predict_next.available_balance')}>
@@ -147,7 +131,7 @@ const SummaryRows = ({
     <RowDivider />
     <SummaryRow label={strings('predict_next.portfolio.unrealized_pnl')}>
       <SummaryValue
-        value={formatPnl(summary)}
+        value={formatUnrealizedPnl(summary)}
         isPrivacyMode={isPrivacyMode}
         className={pnlToneClassName(summary.unrealizedPnl)}
         testID={PredictPortfolioScreenTestIds.UNREALIZED_PNL}
