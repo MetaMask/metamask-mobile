@@ -339,6 +339,7 @@ const CardHome = () => {
   const {
     canEnableCard,
     enableCard,
+    continueVerification,
     provisioningView,
     isEnableCardPending,
     isProvisioningPollActive,
@@ -1049,7 +1050,7 @@ const CardHome = () => {
   // --- Error state ---
   if (isError) {
     return (
-      <Box twClassName="flex-1 bg-background-default">
+      <Box className="flex-1 bg-background-default">
         <HeaderStandardGlass
           isGlass={isGlassHeader}
           isFloating={false}
@@ -1057,7 +1058,7 @@ const CardHome = () => {
           twClassName="bg-background-default"
           {...headerHandlers}
         />
-        <Box twClassName="flex-1 items-center justify-center gap-2">
+        <Box className="flex-1 items-center justify-center gap-2">
           <Icon
             name={IconName.Forest}
             size={IconSize.Xl}
@@ -1065,17 +1066,17 @@ const CardHome = () => {
           />
           <Text
             variant={TextVariant.HeadingSm}
-            twClassName="text-text-alternative"
+            className="text-text-alternative"
           >
             {strings('card.card_home.error_title')}
           </Text>
           <Text
             variant={TextVariant.BodyMd}
-            twClassName="text-text-alternative text-center px-12"
+            className="px-12 text-center text-text-alternative"
           >
             {strings('card.card_home.error_description')}
           </Text>
-          <Box twClassName="pt-2">
+          <Box className="pt-2">
             <Button
               variant={ButtonVariant.Primary}
               size={ButtonSize.Md}
@@ -1101,7 +1102,11 @@ const CardHome = () => {
       ),
   );
   const hasAlertSectionBanners = dashboardAlerts.some((a) => {
-    if (a.type === 'close_to_spending_limit' || a.type === 'kyc_pending') {
+    if (
+      a.type === 'close_to_spending_limit' ||
+      a.type === 'kyc_pending' ||
+      a.type === 'kyc_action_required'
+    ) {
       return true;
     }
     if (a.type === 'card_provisioning') {
@@ -1151,7 +1156,7 @@ const CardHome = () => {
           asset={
             <Box
               // Dimmed: the card is not live yet, so the art reads as pending.
-              twClassName="w-full opacity-50"
+              className="w-full opacity-50"
               testID={CardHomeSelectors.CARD_ART}
             >
               <CardImage
@@ -1196,7 +1201,7 @@ const CardHome = () => {
 
   // --- Main render ---
   return (
-    <Box twClassName="flex-1 bg-background-default">
+    <Box className="flex-1 bg-background-default">
       <HeaderStandardGlass
         isGlass={isGlassHeader}
         isFloating={false}
@@ -1228,7 +1233,7 @@ const CardHome = () => {
             {/* Status banners sit under the header and above the balance. */}
             {hasDashboardBanners ? (
               <Box
-                twClassName="px-4 pt-2 mb-4 gap-2"
+                className="mb-4 gap-2 px-4 pt-2"
                 testID={CardHomeSelectors.DASHBOARD_BANNERS}
               >
                 {hasAlertSectionBanners ? (
@@ -1240,6 +1245,7 @@ const CardHome = () => {
                     onDismissSpendingLimitWarning={() =>
                       setIsSpendingLimitWarningDismissed(true)
                     }
+                    onContinueVerification={continueVerification ?? undefined}
                     provisioningView={provisioningView}
                   />
                 ) : null}
@@ -1305,7 +1311,7 @@ const CardHome = () => {
                 Stacked above the content below so the freeze animation's
                 drips fall over the action buttons; the animation overlay
                 itself ignores touches (pointerEvents="none"). */}
-            <Box twClassName="mt-4 mx-4 z-20 overflow-visible">
+            <Box className="z-20 mx-4 mt-4 overflow-visible">
               <Animated.View
                 style={[
                   tw.style('w-full relative overflow-visible'),
@@ -1314,7 +1320,7 @@ const CardHome = () => {
               >
                 {/* Muted while identity is in review, so the card doesn't look ready. */}
                 <Box
-                  twClassName={`overflow-visible ${isSignedOutKycPending ? 'opacity-50' : ''}`}
+                  className={`overflow-visible ${isSignedOutKycPending ? 'opacity-50' : ''}`}
                   testID={CardHomeSelectors.CARD_ART}
                 >
                   {/* Freeze/unfreeze only fire triggers on the mounted virtual
@@ -1324,9 +1330,9 @@ const CardHome = () => {
                   {showFreezeCardArt ? (
                     // Every wrapper stays overflow-visible: Android clips by
                     // default, which would cut the drips off at the card edge.
-                    <Box twClassName="relative overflow-visible">
+                    <Box className="relative overflow-visible">
                       <Box
-                        twClassName={
+                        className={
                           isRevealingCardDetails
                             ? 'overflow-visible opacity-0'
                             : 'overflow-visible'
@@ -1341,7 +1347,7 @@ const CardHome = () => {
                         />
                       </Box>
                       {isRevealingCardDetails && (
-                        <Box twClassName="absolute inset-0">
+                        <Box className="absolute inset-0">
                           <CardImageSection
                             isLoading={isLoading || isSetupReconciling}
                             isCardDetailsLoading={
@@ -1394,7 +1400,7 @@ const CardHome = () => {
               </Animated.View>
 
               {isAuthenticated && !isUkMigrationForced && hasSetupActions && (
-                <Box twClassName="w-full mt-4">
+                <Box className="mt-4 w-full">
                   <CardActionsButtons
                     actions={effectiveActions}
                     isLoading={isLoading}
@@ -1411,9 +1417,9 @@ const CardHome = () => {
               !isLoading &&
               walletEntry === 'push' &&
               !isUkMigrationForced && (
-                <Box twClassName="w-full px-4 pt-3 items-center justify-center">
+                <Box className="w-full items-center justify-center px-4 pt-3">
                   {isProvisioning ? (
-                    <Box twClassName="h-12 items-center justify-center">
+                    <Box className="h-12 items-center justify-center">
                       <Spinner
                         testID="push-provisioning-spinner"
                         spinnerIconProps={{ size: IconSize.Xl }}
@@ -1488,7 +1494,7 @@ const CardHome = () => {
               />
             )}
             {showHomeSegments && (
-              <Box twClassName="px-4 mt-4 mb-4">
+              <Box className="my-4 px-4">
                 <SegmentedControl
                   value={activeHomeSegment}
                   onChange={(value) =>
@@ -1540,7 +1546,7 @@ const CardHome = () => {
               !hasAlertOnlyState &&
               !isUkMigrationForced && (
                 <Box
-                  twClassName="mx-4 mt-4"
+                  className="mx-4 mt-4"
                   testID={CardHomeSelectors.CREDIT_BANNER}
                 >
                   <CardMessageBox
@@ -1557,7 +1563,7 @@ const CardHome = () => {
 
             {isAuthenticated && showLinkMoneyAccountCta && (
               <>
-                <Box twClassName="mb-6 mt-7">
+                <Box className="mb-6 mt-7">
                   <MoneyMetaMaskCard
                     mode="link"
                     hideCardImage
@@ -1576,7 +1582,7 @@ const CardHome = () => {
                   />
                 </Box>
                 <Box
-                  twClassName="h-px bg-border-muted"
+                  className="h-px bg-border-muted"
                   testID={CardHomeSelectors.LINK_MONEY_ACCOUNT_DIVIDER_BOTTOM}
                 />
               </>

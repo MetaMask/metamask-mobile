@@ -159,7 +159,7 @@ const ManageProfile = () => {
         contentContainerStyle={tw.style('pb-8')}
         testID={ManageProfileSelectorsIDs.CONTENT}
       >
-        <Box alignItems={BoxAlignItems.Center} twClassName="py-4">
+        <Box alignItems={BoxAlignItems.Center} className="py-4">
           <ProfileAvatar
             src={profile.image}
             twClassName="bg-default"
