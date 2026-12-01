@@ -171,17 +171,19 @@ const WalletHomeFundingList = ({
   const { apyPercent, isBaseApyLoading } = useMoneyVaultApy();
   const { onReceivePress, onBuyPress } = useWalletHomeFundingListActions();
 
+  // Match control: do not act on a positive aggregate while the balance shell
+  // is still up — a stale flash would clear eligibility permanently.
   const isFundedAfterBalance = useWalletHomeOnboardingFundStepBalanceGate({
-    enabled: true,
+    enabled: !isAwaitingBalance,
     accountGroupBalance,
     groupId: selectedAccountGroupId ?? null,
   });
 
   useEffect(() => {
-    if (isFundedAfterBalance) {
+    if (!isAwaitingBalance && isFundedAfterBalance) {
       dispatch(suppressWalletHomeOnboardingSteps('account_funded'));
     }
-  }, [dispatch, isFundedAfterBalance]);
+  }, [dispatch, isAwaitingBalance, isFundedAfterBalance]);
 
   useWalletHomeFundingListViewed({ isAwaitingBalance });
 

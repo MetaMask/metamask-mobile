@@ -60,6 +60,12 @@ export const HOME_FUNDING_LIST_AB_TEST_ANALYTICS_MAPPING: ABTestAnalyticsMapping
       EVENT_NAME.ADDRESS_LIST_VIEWED,
       EVENT_NAME.ACTION_BUTTON_CLICKED,
     ],
+    // Control fires Home Viewed during the balance shell with `is_empty: true`;
+    // treatment skips sheet Viewed until the shell clears. Exclude shell impressions
+    // so both arms only attribute real surface views.
+    excludeWhenPropertiesMatch: {
+      is_empty: true,
+    },
     eventPropertyRequirements: {
       [EVENT_NAME.HOME_VIEWED]: {
         interaction_type: 'onboarding_checklist',

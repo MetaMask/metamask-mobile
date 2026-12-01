@@ -178,4 +178,11 @@ describe('WalletHomeFundingList', () => {
 
     expect(mockDispatch).not.toHaveBeenCalled();
   });
+
+  it('does not suppress while the balance shell is still loading', () => {
+    mockFunded = true;
+    render(<WalletHomeFundingList isAwaitingBalance />);
+
+    expect(mockDispatch).not.toHaveBeenCalled();
+  });
 });
