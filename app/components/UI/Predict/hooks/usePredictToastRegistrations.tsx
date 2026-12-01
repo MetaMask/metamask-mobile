@@ -2,6 +2,8 @@ import {
   IconColor as ReactNativeDsIconColor,
   IconSize as ReactNativeDsIconSize,
   Spinner,
+  toast,
+  ToastSeverity,
 } from '@metamask/design-system-react-native';
 import { useNavigation } from '@react-navigation/native';
 import { toEvmCaipChainId } from '@metamask/multichain-network-controller';
@@ -38,8 +40,13 @@ import { resolveWithdrawTokenInfo } from '../../../Views/confirmations/utils/wit
 import { selectPredictBottomSheetEnabledFlag } from '../selectors/featureFlags';
 import { shouldSuppressLegacyOrderFailureToast } from '../contexts/PredictPreviewSheetContext';
 import { showDepositErrorToast } from '../utils/predictErrorHandler';
+import {
+  buildPredictInlineToastAction,
+  PREDICT_INFO_TOAST_ACCESSORY,
+  PREDICT_PENDING_TOAST_ACCESSORY,
+} from '../utils/predictToasts';
 
-const showPendingToast = ({
+const showLegacyPendingToast = ({
   showToast,
   title,
   description,
@@ -78,7 +85,7 @@ const showPendingToast = ({
       : {}),
   });
 
-const showSuccessToast = ({
+const showLegacySuccessToast = ({
   showToast,
   title,
   description,
@@ -103,7 +110,7 @@ const showSuccessToast = ({
     hasNoTimeout: false,
   });
 
-const showErrorToast = ({
+const showLegacyErrorToast = ({
   showToast,
   title,
   description,
@@ -134,6 +141,83 @@ const showErrorToast = ({
             label: retryLabel,
             onPress: onRetry,
           },
+        }
+      : {}),
+  });
+
+const showPendingToast = ({
+  title,
+  description,
+  trackLabel,
+  onTrack,
+}: {
+  title: string;
+  description: string;
+  trackLabel?: string;
+  onTrack?: () => void;
+}) =>
+  toast({
+    title,
+    description,
+    startAccessory: PREDICT_PENDING_TOAST_ACCESSORY,
+    hasNoTimeout: false,
+    showCloseButton: false,
+    ...(trackLabel && onTrack
+      ? buildPredictInlineToastAction(trackLabel, onTrack)
+      : {}),
+  });
+
+const showSuccessToast = ({
+  title,
+  description,
+}: {
+  title: string;
+  description: string;
+}) =>
+  toast({
+    title,
+    description,
+    severity: ToastSeverity.Success,
+    hasNoTimeout: false,
+    showCloseButton: false,
+  });
+
+const showInfoToast = ({
+  title,
+  description,
+}: {
+  title: string;
+  description: string;
+}) =>
+  toast({
+    title,
+    description,
+    startAccessory: PREDICT_INFO_TOAST_ACCESSORY,
+    hasNoTimeout: false,
+    showCloseButton: false,
+  });
+
+const showErrorToast = ({
+  title,
+  description,
+  retryLabel,
+  onRetry,
+}: {
+  title: string;
+  description: string;
+  retryLabel?: string;
+  onRetry?: () => void;
+}) =>
+  toast({
+    title,
+    description,
+    severity: ToastSeverity.Danger,
+    hasNoTimeout: false,
+    showCloseButton: false,
+    ...(retryLabel && onRetry
+      ? {
+          actionButtonLabel: retryLabel,
+          actionButtonOnPress: onRetry,
         }
       : {}),
   });
@@ -196,7 +280,6 @@ export const usePredictToastRegistrations = (): ToastRegistration[] => {
 
         if (status === 'approved') {
           showPendingToast({
-            showToast,
             title: strings('predict.deposit.adding_funds'),
             description: strings('predict.deposit.available_in_minutes', {
               minutes: 1,
@@ -224,12 +307,10 @@ export const usePredictToastRegistrations = (): ToastRegistration[] => {
               : strings('predict.deposit.account_ready');
 
           showSuccessToast({
-            showToast,
             title: strings('predict.deposit.ready_to_trade'),
             description: strings('predict.deposit.account_ready_description', {
               amount: depositAmount,
             }),
-            iconColor: theme.colors.success.default,
           });
           return;
         }
@@ -255,7 +336,6 @@ export const usePredictToastRegistrations = (): ToastRegistration[] => {
 
         if (status === 'approved') {
           showPendingToast({
-            showToast,
             title: strings('predict.claim.toasts.pending.title', {
               amount: formattedClaimAmount,
             }),
@@ -268,30 +348,24 @@ export const usePredictToastRegistrations = (): ToastRegistration[] => {
 
         if (status === 'confirmed') {
           if ((amount ?? 0) <= 0) {
-            showSuccessToast({
-              showToast,
+            showInfoToast({
               title: strings('predict.claim.toasts.redeemed.title'),
               description: strings('predict.claim.toasts.redeemed.description'),
-              iconName: IconName.Info,
-              iconColor: theme.colors.primary.default,
             });
             return;
           }
 
           showSuccessToast({
-            showToast,
             title: strings('predict.claim.toasts.confirmed.title'),
             description: strings('predict.claim.toasts.confirmed.description', {
               amount: formattedClaimAmount,
             }),
-            iconColor: theme.colors.success.default,
           });
           return;
         }
 
         if (status === 'failed') {
           showErrorToast({
-            showToast,
             title: strings('predict.claim.toasts.error.title'),
             description: strings('predict.claim.toasts.error.description'),
             ...(canRetry
@@ -304,7 +378,6 @@ export const usePredictToastRegistrations = (): ToastRegistration[] => {
                   },
                 }
               : {}),
-            iconColor: theme.colors.error.default,
           });
         }
 
@@ -313,7 +386,7 @@ export const usePredictToastRegistrations = (): ToastRegistration[] => {
 
       if (type === 'withdraw') {
         if (status === 'approved') {
-          showPendingToast({
+          showLegacyPendingToast({
             showToast,
             title: strings('predict.withdraw.withdrawing'),
             description: strings('predict.withdraw.withdrawing_subtitle'),
@@ -335,7 +408,7 @@ export const usePredictToastRegistrations = (): ToastRegistration[] => {
             fallbackAmount,
           );
 
-          showSuccessToast({
+          showLegacySuccessToast({
             showToast,
             title,
             description,
@@ -345,7 +418,7 @@ export const usePredictToastRegistrations = (): ToastRegistration[] => {
         }
 
         if (status === 'failed') {
-          showErrorToast({
+          showLegacyErrorToast({
             showToast,
             title: strings('predict.withdraw.error_title'),
             description: strings('predict.withdraw.error_description'),
@@ -369,7 +442,7 @@ export const usePredictToastRegistrations = (): ToastRegistration[] => {
             queryKey: predictQueries.positions.keys.all(),
           });
 
-          showPendingToast({
+          showLegacyPendingToast({
             showToast,
             title: strings('predict.order.prediction_in_progress'),
             description: strings(
@@ -431,7 +504,7 @@ export const usePredictToastRegistrations = (): ToastRegistration[] => {
           if (bottomSheetEnabled && shouldSuppressLegacyOrderFailureToast()) {
             return;
           }
-          showErrorToast({
+          showLegacyErrorToast({
             showToast,
             title: strings('predict.order.prediction_failed'),
             description: strings('predict.order.order_failed_generic'),
@@ -449,7 +522,6 @@ export const usePredictToastRegistrations = (): ToastRegistration[] => {
       normalizedSelectedAddress,
       queryClient,
       theme.colors.error.default,
-      theme.colors.primary.default,
       theme.colors.success.default,
       withdraw,
       withdrawTransaction?.amount,
