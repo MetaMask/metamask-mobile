@@ -124,7 +124,7 @@ const EarningsChart = ({
         <Box
           alignItems={BoxAlignItems.Center}
           justifyContent={BoxJustifyContent.Center}
-          twClassName="h-40 gap-3 px-4"
+          className="h-40 gap-3 px-4"
           testID={MoneyEarningsViewTestIds.ERROR}
         >
           <Text
@@ -151,7 +151,7 @@ const EarningsChart = ({
         <Box
           alignItems={BoxAlignItems.Center}
           justifyContent={BoxJustifyContent.Center}
-          twClassName="h-40 px-4"
+          className="h-40 px-4"
           testID={MoneyEarningsViewTestIds.EMPTY}
         >
           <Text
