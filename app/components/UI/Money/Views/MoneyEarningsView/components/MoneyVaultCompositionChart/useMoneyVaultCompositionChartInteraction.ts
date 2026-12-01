@@ -13,6 +13,7 @@ import type {
 interface UseMoneyVaultCompositionChartInteractionOptions {
   segments: VaultCompositionSegment[];
   width: number | null;
+  barX: number | null;
   setScrollEnabled?: (enabled: boolean) => void;
 }
 
@@ -24,13 +25,31 @@ interface UseMoneyVaultCompositionChartInteractionResult {
 
 const getPointFromEvent = (
   event?: GestureResponderEvent,
-  _gestureState?: PanResponderGestureState,
+  gestureState?: PanResponderGestureState,
+  barX?: number | null,
 ): { x: number; y: number } | null => {
   if (!event) {
     return null;
   }
 
-  const { locationX, locationY } = event.nativeEvent;
+  const { locationX, locationY, pageX, pageY } = event.nativeEvent;
+  const screenX = Number.isFinite(pageX) ? pageX : gestureState?.moveX;
+  const screenY = Number.isFinite(pageY) ? pageY : gestureState?.moveY;
+  const measuredBarX =
+    typeof barX === 'number' && Number.isFinite(barX) ? barX : null;
+
+  if (
+    measuredBarX !== null &&
+    typeof screenX === 'number' &&
+    Number.isFinite(screenX) &&
+    typeof screenY === 'number' &&
+    Number.isFinite(screenY)
+  ) {
+    return {
+      x: screenX - measuredBarX,
+      y: screenY,
+    };
+  }
 
   if (Number.isFinite(locationX) && Number.isFinite(locationY)) {
     return { x: locationX, y: locationY };
@@ -42,6 +61,7 @@ const getPointFromEvent = (
 const useMoneyVaultCompositionChartInteraction = ({
   segments,
   width,
+  barX,
   setScrollEnabled,
 }: UseMoneyVaultCompositionChartInteractionOptions): UseMoneyVaultCompositionChartInteractionResult => {
   const [activeKey, setActiveKey] = useState<ComponentKey | null>(null);
@@ -90,13 +110,13 @@ const useMoneyVaultCompositionChartInteraction = ({
       event: GestureResponderEvent,
       gestureState?: PanResponderGestureState,
     ): ComponentKey | null => {
-      const point = getPointFromEvent(event, gestureState);
+      const point = getPointFromEvent(event, gestureState, barX);
 
       return point === null
         ? null
         : getVaultCompositionComponentKeyAtPoint(point.x, segments);
     },
-    [segments],
+    [barX, segments],
   );
 
   const finishInteraction = useCallback(() => {
@@ -111,7 +131,7 @@ const useMoneyVaultCompositionChartInteraction = ({
     () =>
       PanResponder.create({
         onStartShouldSetPanResponder: (event) => {
-          const point = getPointFromEvent(event);
+          const point = getPointFromEvent(event, undefined, barX);
           return (
             point !== null &&
             width !== null &&
@@ -143,7 +163,14 @@ const useMoneyVaultCompositionChartInteraction = ({
         onPanResponderTerminate: finishInteraction,
         onPanResponderTerminationRequest: () => true,
       }),
-    [finishInteraction, getKeyAtEvent, selectKey, setScrollEnabled, width],
+    [
+      barX,
+      finishInteraction,
+      getKeyAtEvent,
+      selectKey,
+      setScrollEnabled,
+      width,
+    ],
   );
 
   return {

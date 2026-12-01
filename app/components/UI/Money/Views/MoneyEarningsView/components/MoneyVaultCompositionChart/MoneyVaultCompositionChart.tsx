@@ -1,5 +1,5 @@
-import React, { useCallback, useMemo, useState } from 'react';
-import type { LayoutChangeEvent } from 'react-native';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
+import type { LayoutChangeEvent, View } from 'react-native';
 import {
   Box,
   Skeleton,
@@ -27,7 +27,9 @@ const MoneyVaultCompositionChart = ({
 }: MoneyVaultCompositionChartProps): React.ReactElement => {
   const { colors } = useTheme();
   const tw = useTailwind();
+  const barRef = useRef<View>(null);
   const [width, setWidth] = useState<number | null>(null);
+  const [barX, setBarX] = useState<number | null>(null);
   const compositionModel = useMemo(
     () => buildVaultCompositionChartModel(components),
     [components],
@@ -41,6 +43,7 @@ const MoneyVaultCompositionChart = ({
     useMoneyVaultCompositionChartInteraction({
       segments,
       width,
+      barX,
       setScrollEnabled,
     });
   const handleLayout = useCallback((event: LayoutChangeEvent): void => {
@@ -50,6 +53,10 @@ const MoneyVaultCompositionChart = ({
         ? measuredWidth
         : null,
     );
+
+    barRef.current?.measureInWindow((x) => {
+      setBarX(Number.isFinite(x) ? x : null);
+    });
   }, []);
 
   if (isLoading) {
@@ -116,6 +123,7 @@ const MoneyVaultCompositionChart = ({
       />
       <Box
         {...panHandlers}
+        ref={barRef}
         testID={MoneyVaultCompositionChartTestIds.BAR}
         accessible={false}
         className="w-full flex-row"

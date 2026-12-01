@@ -1,5 +1,9 @@
 import React from 'react';
-import { PanResponder, type PanResponderGestureState } from 'react-native';
+import {
+  PanResponder,
+  View,
+  type PanResponderGestureState,
+} from 'react-native';
 import { act } from '@testing-library/react-native';
 import renderWithProvider from '../../../../../../../util/test/renderWithProvider';
 import { createVaultCompositionComponent } from '../../../../__fixtures__/moneyVaultComposition';
@@ -702,6 +706,11 @@ describe('MoneyVaultCompositionChart legacy donut coverage', () => {
 
 describe('MoneyVaultCompositionChart segmented bar', () => {
   beforeEach(() => {
+    jest
+      .spyOn(View.prototype, 'measureInWindow')
+      .mockImplementation((callback) => {
+        callback(16, 0, 300, 198);
+      });
     jest.spyOn(PanResponder, 'create').mockImplementation((config) => ({
       panHandlers: {
         onResponderGrant: config.onPanResponderGrant
@@ -777,6 +786,27 @@ describe('MoneyVaultCompositionChart segmented bar', () => {
     expect(
       getByTestId(MoneyVaultCompositionHeroTestIds.VALUE),
     ).toHaveTextContent('100%');
+  });
+
+  it('selects the tapped segment when location is relative to a child segment', () => {
+    const { chart, getByText } = renderReadyChart();
+    const touch = {
+      nativeEvent: {
+        locationX: 0,
+        locationY: 20,
+        pageX: 226,
+        pageY: 20,
+      },
+    };
+
+    act(() => {
+      chart.props.onResponderGrant(touch, {
+        moveX: 226,
+      });
+    });
+
+    expect(getByText('30%')).toBeOnTheScreen();
+    expect(getByText('Cash reserve • USDC')).toBeOnTheScreen();
   });
 
   it('scrubs across painted segments and retains selection in a gap', () => {

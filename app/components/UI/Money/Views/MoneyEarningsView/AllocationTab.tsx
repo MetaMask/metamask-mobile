@@ -150,7 +150,7 @@ const AllocationTab = (): React.ReactElement => {
     <ScrollView
       ref={scrollViewRef}
       style={tw.style('flex-1')}
-      contentContainerStyle={tw.style('items-center justify-center px-4 py-6')}
+      contentContainerStyle={tw.style('items-center px-4 py-2')}
       showsVerticalScrollIndicator={false}
     >
       {renderContent()}
