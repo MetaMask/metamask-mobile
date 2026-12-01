@@ -32,7 +32,7 @@ const ContractTag = ({
 
   return (
     <Tag
-      twClassName="rounded-full px-2 py-0.5 bg-alternative"
+      twClassName="rounded-full bg-alternative px-2 py-0.5"
       startAccessory={
         aaveAddresses.has(contractAddress.toLowerCase()) ? (
           <AvatarNetwork

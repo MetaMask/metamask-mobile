@@ -29,17 +29,10 @@ import {
 import { useEvent } from '../../hooks/useEvent';
 import { useEventWithLiveData } from '../../hooks/useEventWithLiveData';
 import type { LiveMarketWatchScope } from '../../hooks/useEventsWithLiveData';
-import { getOutcomeName } from '../../utils/entryCopy';
-import { formatThresholdLine } from '../../events/shared/formatting';
 import { usePredictNextMeasurement } from '../../hooks/usePredictNextMeasurement';
 import { PredictNextRoutes } from '../../navigation/routes';
 import type { PredictNextStackParamList } from '../../navigation/types';
-import type {
-  PredictEvent,
-  PredictMarket,
-  PredictOutcome,
-  PredictPosition,
-} from '../../types';
+import type { PredictEvent, PredictMarket, PredictPosition } from '../../types';
 import { usePredictOrderFlow } from '../PredictOrderFlow';
 import { TraceName } from '../../../../../util/trace';
 import {
@@ -124,7 +117,7 @@ const EventScreenChrome = ({
   children: React.ReactNode;
   header: React.ReactNode;
 }): React.ReactElement => (
-  <Box testID={PredictEventScreenTestIds.VIEW} twClassName="flex-1 bg-default">
+  <Box testID={PredictEventScreenTestIds.VIEW} className="flex-1 bg-default">
     {header}
     {children}
   </Box>
@@ -146,7 +139,7 @@ const EventScreenLayout = ({
       header={<EventTitleHeader title={title} onBack={onBack} />}
     >
       <ScrollView contentContainerStyle={tw.style('flex-grow')}>
-        <Box twClassName="flex-1 px-4 pb-8">{children}</Box>
+        <Box className="flex-1 px-4 pb-8">{children}</Box>
       </ScrollView>
     </EventScreenChrome>
   );
@@ -229,30 +222,13 @@ const EventLoadedHeader = React.memo(
       <Box>
         {game ? <GameEventHeader event={event} /> : null}
         {marketHistory ? (
-          <Box twClassName="mt-4 mb-6">{marketHistory}</Box>
+          <Box className="mb-6 mt-4">{marketHistory}</Box>
         ) : null}
       </Box>
     );
   },
   areEventLoadedHeaderPropsEqual,
 );
-
-/**
- * The Outcome as the Order sheet names it. A threshold line's Outcome is just
- * "Yes" or "No", so it also names the line: "Yes · Josh Jacobs · 60+".
- */
-const orderOutcomeLabel = (
-  market: PredictMarket,
-  outcome: PredictOutcome,
-): string => {
-  const line = formatThresholdLine(market);
-  return line
-    ? strings('predict.market_groups.threshold_order_outcome', {
-        outcome: outcome.label,
-        line,
-      })
-    : outcome.label;
-};
 
 export const PredictEventScreen = (): React.ReactElement => {
   const navigation =
@@ -287,7 +263,9 @@ export const PredictEventScreen = (): React.ReactElement => {
     [listMarketIds, query.data, topChartMarketIds],
   );
   const liveEvent = useEventWithLiveData(venueId, query.data, { marketScope });
-  const { openOrderFlow } = usePredictOrderFlow();
+  const liveEventRef = useRef(liveEvent);
+  liveEventRef.current = liveEvent;
+  const { openBuyOrder, openCashOut } = usePredictOrderFlow();
   const [hasBlockingError, setHasBlockingError] = useState(false);
   const [rulesTarget, setRulesTarget] = useState<RulesTarget>(null);
   if (liveEvent && topChart?.eventId !== liveEvent.id) {
@@ -385,55 +363,25 @@ export const PredictEventScreen = (): React.ReactElement => {
   const handleRulesClose = useCallback(() => {
     setRulesTarget(null);
   }, []);
-  /** Opens the shared Order flow as a Cash Out: a sell bounded by the
-   * Position's whole-contract size. Canonical identity comes from the
-   * presented Event; display context falls back to the Position's catalog
-   * context only when the live Event cannot supply it. */
-  const liveEventRef = useRef(liveEvent);
-  liveEventRef.current = liveEvent;
   const handlePositionCashOut = useCallback(
     (position: PredictPosition) => {
       const currentEvent = liveEventRef.current;
       if (!currentEvent) {
         return;
       }
-      const market = currentEvent.markets.find(
-        (candidate) => candidate.id === position.marketId,
-      );
-      const outcome = market?.outcomes.find(
-        (candidate) => candidate.side === position.side,
-      );
-      openOrderFlow({
-        action: 'sell',
-        eventId,
-        venueId,
-        marketId: position.marketId,
-        side: position.side,
-        outcomeLabel:
-          (market && outcome && orderOutcomeLabel(market, outcome)) ??
-          getOutcomeName(position.side, position.context),
-        eventTitle: currentEvent.title,
-        eventImageUrl: currentEvent.imageUrl,
-        maxContracts: Math.floor(Number(position.shares)),
-      });
+      openCashOut(position, currentEvent);
     },
-    [eventId, openOrderFlow, venueId],
+    [openCashOut],
   );
   const handleMarketOrder = useCallback(
     (market: PredictMarket, outcome: (typeof market.outcomes)[number]) => {
-      openOrderFlow({
-        action: 'buy',
-        eventId,
-        venueId,
-        marketId: market.id,
-        side: outcome.side,
-        outcomeLabel: orderOutcomeLabel(market, outcome),
-        eventTitle: liveEvent?.title ?? '',
-        eventImageUrl: liveEvent?.imageUrl,
-        askPrice: outcome.askPrice,
-      });
+      const currentEvent = liveEventRef.current;
+      if (!currentEvent) {
+        return;
+      }
+      openBuyOrder(currentEvent, market, outcome);
     },
-    [eventId, liveEvent?.title, liveEvent?.imageUrl, openOrderFlow, venueId],
+    [openBuyOrder],
   );
   if (liveEvent) {
     const event = liveEvent;
@@ -494,10 +442,10 @@ export const PredictEventScreen = (): React.ReactElement => {
   if (query.isError || hasBlockingError) {
     return (
       <EventScreenLayout title={titleSnapshot} onBack={handleBack}>
-        <Box twClassName="gap-6">
+        <Box className="gap-6">
           <Box
             testID={PredictEventScreenTestIds.ERROR}
-            twClassName="items-start gap-3 py-4"
+            className="items-start gap-3 py-4"
           >
             <Text
               testID={PredictEventScreenTestIds.ERROR_MESSAGE}

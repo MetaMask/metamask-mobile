@@ -17,6 +17,9 @@ import { KALSHI_STATIC_VENUE_CATALOG } from '../../contracts/v1/fixtures/kalshiV
 import {
   composePredictNextOrderService,
   configurePredictNextCatalog,
+  makePredictNextEvent,
+  makePredictNextPlayerPropsEvent,
+  makePredictNextPosition,
   makePredictNextSellPreview,
   makePredictNextSellReceipt,
   messengerCall,
@@ -39,11 +42,17 @@ import Engine from '../../../../../core/Engine';
 import { updateBgState } from '../../../../../core/redux/slices/engine';
 import type { PredictOrderService } from '../../services/PredictOrderService';
 import { PredictOrderFlowTestIds } from './internal/PredictOrderFlow.testIds';
-import {
-  usePredictOrderFlow,
-  type PredictOrderFlowIntent,
-} from './PredictOrderFlowProvider';
-import { type PredictDecimal, type PredictEntityId } from '../../types';
+import { usePredictOrderFlow } from './PredictOrderFlowProvider';
+import type {
+  PredictAmount,
+  PredictDecimal,
+  PredictEntityId,
+  PredictEvent,
+  PredictHttpsUrl,
+  PredictMarket,
+  PredictOutcome,
+  PredictPosition,
+} from '../../types';
 import { KALSHI_VENUE_ID } from '../../adapters/remote/KalshiRemoteAdapter';
 
 // The provider resolves the Order workflow service from Engine.context, the
@@ -106,6 +115,44 @@ const COMMIT_URL = /\/orders\/[^/]+\/commit$/u;
 /** `GET /v1/venues/:venueId/orders/:previewId`: observing the operation. */
 const OBSERVE_URL = /\/orders\/[0-9a-f-]{36}$/u;
 
+const quotedBuyContracts = (
+  body: unknown,
+): { previewId: string; estimatedContracts: number } | undefined => {
+  const quote = body as Record<string, unknown> | undefined;
+  return typeof quote?.previewId === 'string' &&
+    quote.action === 'buy' &&
+    typeof quote.estimatedContracts === 'number'
+    ? {
+        previewId: quote.previewId,
+        estimatedContracts: quote.estimatedContracts,
+      }
+    : undefined;
+};
+
+/** The predict-api commit route (va-mmcx-predict-api#120): a buy's signed
+ * `count` must equal its quote's `estimatedContracts`, or it is refused with
+ * 403 `venue_preview_mismatch`. */
+const commitAgainstQuote = (
+  quotedContracts: number | undefined,
+  init?: RequestInit,
+): FetchReply => {
+  const count =
+    typeof init?.body === 'string'
+      ? (JSON.parse(init.body) as { count?: unknown }).count
+      : undefined;
+  if (quotedContracts === undefined || Number(count) === quotedContracts) {
+    return { status: 200, body: makeReceipt() };
+  }
+  return {
+    status: 403,
+    body: {
+      code: 'venue_preview_mismatch',
+      message: 'The signed order does not match the quote.',
+      outcome: 'not_placed',
+    },
+  };
+};
+
 const stubFetch = (
   reply: (url: string, init?: RequestInit) => FetchReply,
   {
@@ -113,19 +160,31 @@ const stubFetch = (
     commit,
   }: { commitDelayMs?: number; commit?: () => FetchReply } = {},
 ) => {
+  const quotes = new Map<string, number>();
   fetchMock.mockImplementation(async (url, init) => {
     // The commit route returns the canonical Order Receipt, and so does the
     // observation read of the same operation; previews are quoted by the
     // preview route only.
+    const isCommitPost = COMMIT_URL.test(String(url));
     const isCommit =
-      COMMIT_URL.test(String(url)) ||
-      (OBSERVE_URL.test(String(url)) && init?.method === 'GET');
+      isCommitPost || (OBSERVE_URL.test(String(url)) && init?.method === 'GET');
     if (isCommit && commitDelayMs > 0) {
       await new Promise((resolve) => setTimeout(resolve, commitDelayMs));
     }
+    const previewId = String(url).match(/\/orders\/([^/]+)\/commit$/u)?.[1];
     const { status = 200, body } = isCommit
-      ? (commit?.() ?? { status: 200, body: makeReceipt() })
+      ? (commit?.() ??
+        (isCommitPost
+          ? commitAgainstQuote(
+              previewId === undefined ? undefined : quotes.get(previewId),
+              init,
+            )
+          : { status: 200, body: makeReceipt() }))
       : reply(String(url), init);
+    const quoted = isCommit ? undefined : quotedBuyContracts(body);
+    if (quoted) {
+      quotes.set(quoted.previewId, quoted.estimatedContracts);
+    }
     const response = {
       ok: status >= 200 && status < 300,
       status,
@@ -187,47 +246,102 @@ const stubBalance = (
     return Promise.resolve(undefined);
   });
 
-const buyIntent: PredictOrderFlowIntent = {
-  action: 'buy',
-  eventId: 'event-1' as PredictEntityId,
-  venueId: KALSHI_VENUE_ID,
-  marketId: 'KXTEST-26-A' as PredictEntityId,
-  side: 'yes',
-  outcomeLabel: 'Buffalo Bills',
-  eventTitle: 'Buffalo Bills vs. Kansas City Chiefs',
-  eventImageUrl: 'https://predict.example/bills.png',
-  askPrice: '0.53' as PredictDecimal,
-};
+const orderEvent: PredictEvent = (() => {
+  const base = makePredictNextEvent(
+    'event-1',
+    'Buffalo Bills vs. Kansas City Chiefs',
+  );
+  const [market] = base.markets;
+  const [yesOutcome, noOutcome] = market.outcomes;
+  return {
+    ...base,
+    venueId: KALSHI_VENUE_ID,
+    imageUrl: 'https://predict.example/bills.png',
+    markets: [
+      {
+        ...market,
+        id: 'KXTEST-26-A' as PredictEntityId,
+        outcomes: [
+          {
+            ...yesOutcome,
+            label: 'Buffalo Bills',
+            askPrice: '0.53' as PredictDecimal,
+            bidPrice: '0.53' as PredictDecimal,
+          },
+          noOutcome,
+        ],
+      },
+    ],
+  };
+})();
 
-const sellIntent: PredictOrderFlowIntent = {
-  action: 'sell',
-  eventId: 'event-1' as PredictEntityId,
-  venueId: KALSHI_VENUE_ID,
-  marketId: 'KXTEST-26-A' as PredictEntityId,
-  side: 'yes',
-  outcomeLabel: 'Buffalo Bills',
-  eventTitle: 'Buffalo Bills vs. Kansas City Chiefs',
-  eventImageUrl: 'https://predict.example/bills.png',
-  bidPrice: '0.53' as PredictDecimal,
-  maxContracts: 75,
-};
+const [orderMarket] = orderEvent.markets;
+const [orderOutcome] = orderMarket.outcomes;
 
-const Probe = ({ intent }: { intent: PredictOrderFlowIntent }) => {
-  const { openOrderFlow } = usePredictOrderFlow();
+const sellPosition: PredictPosition = makePredictNextPosition({
+  venueId: KALSHI_VENUE_ID,
+  marketId: 'KXTEST-26-A',
+  side: 'yes',
+  shares: '75.00',
+  context: {
+    eventId: 'event-1',
+    eventTitle: 'Buffalo Bills vs. Kansas City Chiefs',
+    marketQuestion: orderMarket.question,
+    outcomeId: orderOutcome.id,
+    outcomeLabel: 'Buffalo Bills',
+    imageUrl: 'https://predict.example/bills.png',
+  },
+});
+
+const BuyOrderProbe = ({
+  event = orderEvent,
+  market = orderMarket,
+  outcome = orderOutcome,
+}: {
+  event?: PredictEvent;
+  market?: PredictMarket;
+  outcome?: PredictOutcome;
+}) => {
+  const { openBuyOrder } = usePredictOrderFlow();
   return (
-    <Button testID={PROBE_BUTTON} onPress={() => openOrderFlow(intent)}>
+    <Button
+      testID={PROBE_BUTTON}
+      onPress={() => openBuyOrder(event, market, outcome)}
+    >
       <Text>Open order flow</Text>
     </Button>
   );
 };
 
-const BuyProbe = () => <Probe intent={buyIntent} />;
-const SellProbe = () => <Probe intent={sellIntent} />;
+const CashOutProbe = ({
+  position = sellPosition,
+  event = orderEvent,
+}: {
+  position?: PredictPosition;
+  event?: PredictEvent;
+}) => {
+  const { openCashOut } = usePredictOrderFlow();
+  return (
+    <Button testID={PROBE_BUTTON} onPress={() => openCashOut(position, event)}>
+      <Text>Open order flow</Text>
+    </Button>
+  );
+};
+
+const BuyProbe = () => <BuyOrderProbe />;
+const SellProbe = () => <CashOutProbe />;
 
 /** A sell probe bounded by a specific whole-contract position size. */
 const sellProbeWithMax =
   (maxContracts: number): React.ComponentType =>
-  () => <Probe intent={{ ...sellIntent, maxContracts }} />;
+  () => (
+    <CashOutProbe
+      position={{
+        ...sellPosition,
+        shares: `${maxContracts}.00` as PredictAmount,
+      }}
+    />
+  );
 
 const renderProbe = (Component: React.ComponentType = BuyProbe) =>
   renderPredictOrderFlow(Component);
@@ -495,7 +609,7 @@ describe('PredictOrderFlow', () => {
     expect(total).toBeLessThanOrEqual(Math.round(Number(entered) * 100));
 
     expect(
-      shownCents(screen.getByTestId(PredictOrderFlowTestIds.MAX_COST)),
+      shownCents(details.getByTestId(PredictOrderFlowTestIds.MAX_COST)),
     ).toBe(total);
     return { fee, contracts, total };
   };
@@ -590,7 +704,7 @@ describe('PredictOrderFlow', () => {
     );
     expect(
       details.getByText(
-        '~41 contracts at 46.5¢ each. Final amount may vary based on order book availability.',
+        '~41 shares at 46.5¢ each. Final amount may vary based on order book availability.',
       ),
     ).toBeOnTheScreen();
   });
@@ -617,7 +731,7 @@ describe('PredictOrderFlow', () => {
   it('renders only the outcome label when askPrice and preview are absent', async () => {
     stubFetch(() => ({ body: makePreview() }));
     const BuyWithoutAskProbe = () => (
-      <Probe intent={{ ...buyIntent, askPrice: undefined }} />
+      <BuyOrderProbe outcome={{ ...orderOutcome, askPrice: undefined }} />
     );
 
     await openSheet(BuyWithoutAskProbe);
@@ -625,6 +739,31 @@ describe('PredictOrderFlow', () => {
     expect(
       screen.getByTestId(PredictOrderFlowTestIds.OUTCOME_LABEL),
     ).toHaveTextContent('Buffalo Bills', { exact: true });
+  });
+
+  it('includes the threshold line in the buy outcome label for any caller', async () => {
+    stubFetch(() => ({ body: makePreview() }));
+    const thresholdEvent = makePredictNextPlayerPropsEvent();
+    const thresholdMarket = thresholdEvent.markets.find(
+      (market) => market.question === 'Rhamondre Stevenson: 40+',
+    );
+    if (!thresholdMarket) {
+      throw new Error('Expected a threshold market in player-props fixture');
+    }
+    const thresholdOutcome = thresholdMarket.outcomes[0];
+    const ThresholdBuyProbe = () => (
+      <BuyOrderProbe
+        event={thresholdEvent}
+        market={thresholdMarket}
+        outcome={thresholdOutcome}
+      />
+    );
+
+    await openSheet(ThresholdBuyProbe);
+
+    expect(
+      screen.getByTestId(PredictOrderFlowTestIds.OUTCOME_LABEL),
+    ).toHaveTextContent(/^Yes · Rhamondre Stevenson · 40\+/);
   });
 
   it('shows the Predictions balance on the Pay with row', async () => {
@@ -755,7 +894,7 @@ describe('PredictOrderFlow', () => {
     expect(details.getByText('Prediction order')).toBeOnTheScreen();
     expect(
       details.getByText(
-        '~41 contracts at 46.5¢ each. Final amount may vary based on order book availability.',
+        '~41 shares at 46.5¢ each. Final amount may vary based on order book availability.',
       ),
     ).toBeOnTheScreen();
     expect(
@@ -819,7 +958,20 @@ describe('PredictOrderFlow', () => {
     expect(screen.queryByTestId(PredictOrderFlowTestIds.TO_WIN)).toBeNull();
   });
 
-  it('shows the signed maximum cost on the buy sheet before Buy is tapped', async () => {
+  it('keeps the signed maximum cost off the buy sheet', async () => {
+    stubFetch(() => ({ body: makePreview() }));
+
+    await quoteOrder();
+
+    expect(
+      screen.queryByText(strings('predict_next.order_preview.max_cost')),
+    ).not.toBeOnTheScreen();
+    expect(
+      screen.queryByTestId(PredictOrderFlowTestIds.MAX_COST),
+    ).not.toBeOnTheScreen();
+  });
+
+  it('shows the signed maximum cost in Price details before Buy is tapped', async () => {
     stubFetch(() => ({ body: makePreview() }));
     const service = Engine.context.PredictOrderService;
     const review = service.reviewPreview.bind(service);
@@ -830,30 +982,23 @@ describe('PredictOrderFlow', () => {
         maxCost: '19.95',
       }));
 
-    await openSheet();
-    expect(
-      screen.getByText(strings('predict_next.order_preview.max_cost')),
-    ).toBeOnTheScreen();
-    expect(
-      screen.getByTestId(PredictOrderFlowTestIds.MAX_COST),
-    ).toHaveTextContent('—');
-
-    typeAmount('20');
-
-    await waitFor(() =>
-      expect(
-        screen.getByTestId(PredictOrderFlowTestIds.MAX_COST),
-      ).toHaveTextContent('$19.95'),
-    );
-    expect(screen.getByTestId(PredictOrderFlowTestIds.REVIEW)).toBeEnabled();
-    expect(commitCalls()).toHaveLength(0);
+    await quoteOrder();
 
     fireEvent.press(screen.getByTestId(PredictOrderFlowTestIds.TO_WIN));
+    const details = within(
+      screen.getByTestId(PredictOrderFlowTestIds.BREAKDOWN),
+    );
     expect(
-      within(screen.getByTestId(PredictOrderFlowTestIds.BREAKDOWN)).getByTestId(
-        PredictOrderFlowTestIds.DETAILS_TOTAL,
-      ),
+      details.getByText(strings('predict_next.order_preview.max_cost')),
+    ).toBeOnTheScreen();
+    expect(
+      details.getByTestId(PredictOrderFlowTestIds.MAX_COST),
+    ).toHaveTextContent('$19.95');
+    expect(
+      details.getByTestId(PredictOrderFlowTestIds.DETAILS_TOTAL),
     ).toHaveTextContent('$19.89');
+    expect(screen.getByTestId(PredictOrderFlowTestIds.REVIEW)).toBeEnabled();
+    expect(commitCalls()).toHaveLength(0);
   });
 
   it('keeps Buy disabled until the phone has checked what it would sign', async () => {
@@ -880,8 +1025,12 @@ describe('PredictOrderFlow', () => {
     );
 
     expect(screen.getByTestId(PredictOrderFlowTestIds.REVIEW)).toBeDisabled();
+    fireEvent.press(screen.getByTestId(PredictOrderFlowTestIds.TO_WIN));
+    const details = within(
+      screen.getByTestId(PredictOrderFlowTestIds.BREAKDOWN),
+    );
     expect(
-      screen.getByTestId(PredictOrderFlowTestIds.MAX_COST),
+      details.getByTestId(PredictOrderFlowTestIds.MAX_COST),
     ).toHaveTextContent('—');
     fireEvent.press(screen.getByTestId(PredictOrderFlowTestIds.REVIEW));
 
@@ -889,6 +1038,9 @@ describe('PredictOrderFlow', () => {
     await waitFor(() =>
       expect(screen.getByTestId(PredictOrderFlowTestIds.REVIEW)).toBeEnabled(),
     );
+    expect(
+      details.getByTestId(PredictOrderFlowTestIds.MAX_COST),
+    ).toHaveTextContent('$19.89');
     expect(commitCalls()).toHaveLength(0);
   });
 
@@ -945,10 +1097,15 @@ describe('PredictOrderFlow', () => {
       await reviewPromises.get(previewIdB);
     });
     await waitFor(() =>
-      expect(
-        screen.getByTestId(PredictOrderFlowTestIds.MAX_COST),
-      ).toHaveTextContent('$9.88'),
+      expect(screen.getByTestId(PredictOrderFlowTestIds.REVIEW)).toBeEnabled(),
     );
+    fireEvent.press(screen.getByTestId(PredictOrderFlowTestIds.TO_WIN));
+    const details = within(
+      screen.getByTestId(PredictOrderFlowTestIds.BREAKDOWN),
+    );
+    expect(
+      details.getByTestId(PredictOrderFlowTestIds.MAX_COST),
+    ).toHaveTextContent('$9.88');
 
     await act(async () => {
       releases.get(previewIdA)?.();
@@ -956,9 +1113,18 @@ describe('PredictOrderFlow', () => {
     });
 
     expect(
-      screen.getByTestId(PredictOrderFlowTestIds.MAX_COST),
+      details.getByTestId(PredictOrderFlowTestIds.MAX_COST),
     ).toHaveTextContent('$9.88');
     expect(screen.getByTestId(PredictOrderFlowTestIds.REVIEW)).toBeEnabled();
+
+    fireEvent.press(
+      details.getByTestId(PredictOrderFlowTestIds.BREAKDOWN_CLOSE),
+    );
+    await waitFor(() =>
+      expect(
+        screen.queryByTestId(PredictOrderFlowTestIds.BREAKDOWN),
+      ).not.toBeOnTheScreen(),
+    );
 
     fireEvent.press(screen.getByTestId(PredictOrderFlowTestIds.REVIEW));
     await screen.findByTestId(PredictOrderFlowTestIds.RECEIPT_FILLED);
@@ -1009,9 +1175,21 @@ describe('PredictOrderFlow', () => {
     expect(
       screen.getByTestId(PredictOrderFlowTestIds.REFRESH),
     ).toBeOnTheScreen();
+    fireEvent.press(screen.getByTestId(PredictOrderFlowTestIds.TO_WIN));
+    const details = within(
+      screen.getByTestId(PredictOrderFlowTestIds.BREAKDOWN),
+    );
     expect(
-      screen.getByTestId(PredictOrderFlowTestIds.MAX_COST),
+      details.getByTestId(PredictOrderFlowTestIds.MAX_COST),
     ).toHaveTextContent('—');
+    fireEvent.press(
+      details.getByTestId(PredictOrderFlowTestIds.BREAKDOWN_CLOSE),
+    );
+    await waitFor(() =>
+      expect(
+        screen.queryByTestId(PredictOrderFlowTestIds.BREAKDOWN),
+      ).not.toBeOnTheScreen(),
+    );
     expect(commitCalls()).toHaveLength(0);
 
     fireEvent.press(screen.getByTestId(PredictOrderFlowTestIds.REFRESH));
@@ -1038,6 +1216,7 @@ describe('PredictOrderFlow', () => {
       marketId: 'KXTEST-26-A',
       side: 'yes',
       amount: '20',
+      allowFractionalContracts: false,
       // Phone-generated per quote; the preview stores it as `client_order_id`.
       idempotencyKey: expect.any(String),
     });
@@ -1138,6 +1317,7 @@ describe('PredictOrderFlow', () => {
       marketId: 'KXTEST-26-A',
       side: 'yes',
       amount: '5',
+      allowFractionalContracts: false,
       idempotencyKey: expect.any(String),
     });
   });
@@ -1210,6 +1390,7 @@ describe('PredictOrderFlow', () => {
         marketId: 'KXTEST-26-A',
         side: 'yes',
         amount: '92.34',
+        allowFractionalContracts: false,
         idempotencyKey: expect.any(String),
       });
       expect(
@@ -1233,6 +1414,7 @@ describe('PredictOrderFlow', () => {
         marketId: 'KXTEST-26-A',
         side: 'yes',
         amount: '61.56',
+        allowFractionalContracts: false,
         idempotencyKey: expect.any(String),
       });
     });
@@ -1515,6 +1697,97 @@ describe('PredictOrderFlow', () => {
     ).not.toBeOnTheScreen();
   }, 30000);
 
+  describe('a fractional quote', () => {
+    const FractionalBuyProbe = () => (
+      <BuyOrderProbe
+        market={{ ...orderMarket, fractionalTradingEnabled: true }}
+      />
+    );
+
+    /** The predict-api quote for $20 at 46.51¢ (va-mmcx-predict-api#120):
+     * 41.22 contracts when the preview asks for fractions, else 41. A
+     * `staleContracts` quote ignores the preview's ask. */
+    const buyQuote = async (
+      Component: React.ComponentType,
+      staleContracts?: number,
+    ) => {
+      stubFetch((url, init) => {
+        const ask =
+          url.endsWith('/orders/preview') && typeof init?.body === 'string'
+            ? (JSON.parse(init.body) as { allowFractionalContracts?: boolean })
+            : {};
+        return {
+          body: makePreview({
+            estimatedContracts:
+              staleContracts ??
+              (ask.allowFractionalContracts === true ? 41.22 : 41),
+          }),
+        };
+      });
+      await openSheet(Component);
+      typeAmount('20');
+      await waitFor(() =>
+        expect(
+          screen.getByTestId(PredictOrderFlowTestIds.REVIEW),
+        ).toBeEnabled(),
+      );
+      fireEvent.press(screen.getByTestId(PredictOrderFlowTestIds.REVIEW));
+    };
+
+    it('shows the quoted hundredths of a contract in Price details', async () => {
+      stubFetch(() => ({ body: makePreview({ estimatedContracts: 41.22 }) }));
+      await openSheet(FractionalBuyProbe);
+      typeAmount('20');
+      await waitFor(() =>
+        expect(
+          screen.getByTestId(PredictOrderFlowTestIds.REVIEW),
+        ).toBeEnabled(),
+      );
+
+      fireEvent.press(screen.getByTestId(PredictOrderFlowTestIds.TO_WIN));
+
+      expect(
+        within(screen.getByTestId(PredictOrderFlowTestIds.BREAKDOWN)).getByText(
+          '~41.22 shares at 46.5¢ each. Final amount may vary based on order book availability.',
+        ),
+      ).toBeOnTheScreen();
+    });
+
+    it('asks for fractions and signs the quoted hundredths on a fractional Market', async () => {
+      await buyQuote(FractionalBuyProbe);
+      await screen.findByTestId(PredictOrderFlowTestIds.RECEIPT_FILLED);
+
+      expect(previewCalls()[0]?.body).toMatchObject({
+        allowFractionalContracts: true,
+      });
+      // 2000 cents / (46.51 + 2) cents per contract is 41.228..., so 41.22.
+      expect(commitCalls()[0]?.body).toMatchObject({ count: '41.22' });
+    }, 30000);
+
+    it('asks for whole contracts and signs them on a whole-only Market', async () => {
+      await buyQuote(BuyProbe);
+      await screen.findByTestId(PredictOrderFlowTestIds.RECEIPT_FILLED);
+
+      expect(previewCalls()[0]?.body).toMatchObject({
+        allowFractionalContracts: false,
+      });
+      expect(commitCalls()[0]?.body).toMatchObject({ count: '41.00' });
+    }, 30000);
+
+    it('floors a stale fractional quote on a whole-only Market, which the commit route refuses', async () => {
+      await buyQuote(BuyProbe, 41.5);
+
+      await screen.findByTestId(PredictOrderFlowTestIds.EXPIRED);
+      expect(previewCalls()[0]?.body).toMatchObject({
+        allowFractionalContracts: false,
+      });
+      expect(commitCalls()[0]?.body).toMatchObject({ count: '41.00' });
+      expect(
+        screen.queryByTestId(PredictOrderFlowTestIds.RECEIPT_FILLED),
+      ).toBeNull();
+    }, 30000);
+  });
+
   it('refuses a Buy after the reviewed preview is revoked by the service lifecycle', async () => {
     stubFetch(() => ({ body: makePreview() }));
     await quoteOrder();
@@ -1780,7 +2053,7 @@ describe('PredictOrderFlow', () => {
     ).toHaveTextContent('$43.00');
     expect(
       screen.getByTestId(PredictOrderFlowTestIds.POSITION_CONTEXT),
-    ).toHaveTextContent('You now own 43 Buffalo Bills contracts');
+    ).toHaveTextContent('You now own 43 Buffalo Bills shares');
 
     fireEvent.press(screen.getByTestId(PredictOrderFlowTestIds.DONE));
     await waitFor(() =>
@@ -1830,7 +2103,7 @@ describe('PredictOrderFlow', () => {
     );
     expect(
       screen.getByTestId(PredictOrderFlowTestIds.REMAINDER),
-    ).toHaveTextContent(/12 of 43 contracts filled/);
+    ).toHaveTextContent(/12 of 43 shares filled/);
     expect(screen.getByText(/remaining 31 were canceled/)).toBeOnTheScreen();
     expect(
       screen.getByTestId(PredictOrderFlowTestIds.ACTUAL_SPEND),
@@ -1838,6 +2111,33 @@ describe('PredictOrderFlow', () => {
     expect(
       screen.getByTestId(PredictOrderFlowTestIds.PAYOUT_EXPOSURE),
     ).toHaveTextContent('$12.00');
+  }, 30000);
+
+  it('renders a fractional partial Fill with an exact remainder', async () => {
+    // 12.5 - 7.29 in floating point is 5.209999999999999.
+    stubFetch(() => ({ body: makePreview() }), {
+      commit: () => ({
+        body: makeReceipt({
+          status: 'partially_filled',
+          quotedContracts: 12.5,
+          filledContracts: '7.29',
+          actualSpend: '3.54',
+          averageFillPrice: '0.4855',
+          fee: '0.15',
+          payoutExposure: '7.29',
+        }),
+      }),
+    });
+
+    await buyOrder();
+
+    expect(
+      await screen.findByTestId(PredictOrderFlowTestIds.REMAINDER),
+    ).toHaveTextContent(/7\.29 of 12\.5 shares filled/);
+    expect(screen.getByText(/remaining 5\.21 were canceled/)).toBeOnTheScreen();
+    expect(
+      screen.getByTestId(PredictOrderFlowTestIds.FILLED_CONTRACTS),
+    ).toHaveTextContent('7.29');
   }, 30000);
 
   it('renders a zero Fill with the Order-not-filled treatment and a re-quote', async () => {
@@ -2329,7 +2629,7 @@ describe('PredictOrderFlow', () => {
       expect(within(outcomeLabel).getByText('· 53¢')).toBeOnTheScreen();
       expect(
         screen.getByTestId(PredictOrderFlowTestIds.HELD_CONTRACTS),
-      ).toHaveTextContent('You hold 75 contracts');
+      ).toHaveTextContent('You hold 75 shares');
       expect(
         screen.getByTestId(PredictOrderFlowTestIds.NET_PROCEEDS_LINE),
       ).toHaveTextContent('Net proceeds $0.00');
@@ -2426,7 +2726,7 @@ describe('PredictOrderFlow', () => {
       ).toHaveTextContent('Price details');
       expect(
         details.getByText(
-          '~70 contracts at 48¢ each. Final amount may vary based on order book availability.',
+          '~70 shares at 48¢ each. Final amount may vary based on order book availability.',
         ),
       ).toBeOnTheScreen();
       expect(
@@ -2592,13 +2892,13 @@ describe('PredictOrderFlow', () => {
       );
       expect(
         screen.getByTestId(PredictOrderFlowTestIds.REMAINDER),
-      ).toHaveTextContent(/2.5 of 6 contracts sold/);
+      ).toHaveTextContent(/2.5 of 6 shares sold/);
       expect(
         screen.getByText(/other 3.5 remain in your position/),
       ).toBeOnTheScreen();
       expect(
         screen.getByTestId(PredictOrderFlowTestIds.POSITION_CONTEXT),
-      ).toHaveTextContent('You sold 2.5 Buffalo Bills contracts');
+      ).toHaveTextContent('You sold 2.5 Buffalo Bills shares');
       expect(
         screen.getByTestId(PredictOrderFlowTestIds.FILLED_CONTRACTS),
       ).toHaveTextContent('2.5');
@@ -2614,7 +2914,7 @@ describe('PredictOrderFlow', () => {
         await screen.findByTestId(
           PredictOrderFlowTestIds.CONTRACTS_INPUT_ERROR,
         ),
-      ).toHaveTextContent('You can sell up to 75 contracts.');
+      ).toHaveTextContent('You can sell up to 75 shares.');
       expect(screen.getByTestId(PredictOrderFlowTestIds.REVIEW)).toBeDisabled();
       expect(previewCalls()).toHaveLength(0);
 
@@ -2638,7 +2938,7 @@ describe('PredictOrderFlow', () => {
         await screen.findByTestId(
           PredictOrderFlowTestIds.CONTRACTS_INPUT_ERROR,
         ),
-      ).toHaveTextContent('Enter at least 1 contract.');
+      ).toHaveTextContent('Enter at least 1 share.');
       expect(screen.getByTestId(PredictOrderFlowTestIds.REVIEW)).toBeDisabled();
       expect(previewCalls()).toHaveLength(0);
     });
@@ -2648,7 +2948,7 @@ describe('PredictOrderFlow', () => {
         status: 422,
         body: {
           code: 'insufficient_position',
-          message: 'Not enough contracts in this position.',
+          message: 'Not enough shares in this position.',
         },
       }));
 
@@ -2659,7 +2959,7 @@ describe('PredictOrderFlow', () => {
         await screen.findByTestId(PredictOrderFlowTestIds.ERROR),
       ).toBeOnTheScreen();
       expect(
-        screen.getByText('Not enough contracts in this position.'),
+        screen.getByText('Not enough shares in this position.'),
       ).toBeOnTheScreen();
       expect(
         screen.getByTestId(PredictOrderFlowTestIds.REFRESH),
@@ -2731,7 +3031,7 @@ describe('PredictOrderFlow', () => {
       );
       expect(
         screen.getByTestId(PredictOrderFlowTestIds.POSITION_CONTEXT),
-      ).toHaveTextContent('You sold 70 Buffalo Bills contracts');
+      ).toHaveTextContent('You sold 70 Buffalo Bills shares');
       expect(
         screen.getByTestId(PredictOrderFlowTestIds.FILLED_CONTRACTS),
       ).toHaveTextContent('70');
@@ -2810,13 +3110,13 @@ describe('PredictOrderFlow', () => {
       );
       expect(
         screen.getByTestId(PredictOrderFlowTestIds.REMAINDER),
-      ).toHaveTextContent(/1 of 10 contracts sold/);
+      ).toHaveTextContent(/1 of 10 shares sold/);
       expect(
         screen.getByText(/other 9 remain in your position/),
       ).toBeOnTheScreen();
       expect(
         screen.getByTestId(PredictOrderFlowTestIds.POSITION_CONTEXT),
-      ).toHaveTextContent('You sold 1 Buffalo Bills contracts');
+      ).toHaveTextContent('You sold 1 Buffalo Bills shares');
       expect(
         screen.getByTestId(PredictOrderFlowTestIds.NET_PROCEEDS),
       ).toHaveTextContent('$0.59');
@@ -2937,5 +3237,43 @@ describe('PredictOrderFlow', () => {
         'This prediction venue is unavailable.',
       );
     }, 30000);
+
+    it('falls back to Position catalog context and floors fractional shares when opened without a live Event', async () => {
+      stubEchoingSellPreview();
+      const contextPosition = makePredictNextPosition({
+        venueId: KALSHI_VENUE_ID,
+        marketId: 'KXTEST-26-A',
+        side: 'yes',
+        shares: '12.90',
+        context: {
+          eventId: 'event-1',
+          eventTitle: 'Catalog Event Title',
+          marketQuestion: 'Rhamondre Stevenson: 60+',
+          outcomeLabel: 'Yes',
+          marketLabels: ['Rhamondre Stevenson', '60+'],
+        },
+      });
+      const PortfolioCashOutProbe = () => {
+        const { openCashOut } = usePredictOrderFlow();
+        return (
+          <Button
+            testID={PROBE_BUTTON}
+            onPress={() => openCashOut(contextPosition)}
+          >
+            <Text>Open order flow</Text>
+          </Button>
+        );
+      };
+
+      await openSheet(PortfolioCashOutProbe);
+
+      expect(screen.getByText('Catalog Event Title')).toBeOnTheScreen();
+      expect(
+        screen.getByTestId(PredictOrderFlowTestIds.OUTCOME_LABEL),
+      ).toHaveTextContent('Yes · Rhamondre Stevenson · 60+', { exact: true });
+      expect(
+        screen.getByTestId(PredictOrderFlowTestIds.HELD_CONTRACTS),
+      ).toHaveTextContent('You hold 12 shares');
+    });
   });
 });
