@@ -1104,7 +1104,18 @@ jobs:
         if: ${{ env.RESOLVED_RUNNER_PROVIDER != 'namespace' }}
       - name: Download actionlint
         id: download-actionlint
-        run: bash <(curl https://raw.githubusercontent.com/rhysd/actionlint/62dc61a45fc95efe8c800af7a557ab0b9165d63b/scripts/download-actionlint.bash) 1.7.1
+        # The GitHub releases download intermittently returns an error body
+        # instead of the tarball, so retry the whole download.
+        run: |
+          for attempt in 1 2 3; do
+            if curl -fsSL -o "$RUNNER_TEMP/download-actionlint.bash" https://raw.githubusercontent.com/rhysd/actionlint/62dc61a45fc95efe8c800af7a557ab0b9165d63b/scripts/download-actionlint.bash &&
+              bash "$RUNNER_TEMP/download-actionlint.bash" 1.7.1; then
+              exit 0
+            fi
+            echo "actionlint download failed (attempt $attempt/3)"
+            sleep 10
+          done
+          exit 1
         shell: bash
       - name: Check workflow files
         # actionlint 1.7.1 predates the `cache-mode` workflow key and the
