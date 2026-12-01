@@ -26,6 +26,7 @@ export const PredictHomeTestIds = {
   ACTIONS: 'predict-next-home-portfolio-actions',
   DIVIDER: 'predict-next-home-divider',
   POSITIONS: 'predict-next-home-positions',
+  POSITIONS_BADGE: 'predict-next-home-positions-badge',
   ADD_FUNDS: 'predict-next-home-add-funds',
   WITHDRAW: 'predict-next-home-withdraw',
   HOME_TRENDING: 'predict-next-home-trending',

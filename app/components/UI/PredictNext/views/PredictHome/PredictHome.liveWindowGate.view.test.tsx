@@ -70,6 +70,9 @@ const configureFeeds = (events: Record<string, readonly PredictEvent[]>) => {
       if (catalogResponse) {
         return catalogResponse;
       }
+      if (action === 'PredictPortfolioService:getPositions') {
+        return { venueId, positions: [] };
+      }
       if (action !== 'PredictMarketDataService:getFeed') {
         return undefined;
       }

@@ -71,6 +71,7 @@ import { HomeSectionsStatus } from './internal/HomeSectionsStatus';
 import { HomeSportsSection } from './internal/HomeSportsSection';
 import { HomeTrendingSection } from './internal/HomeTrendingSection';
 import { PortfolioActions } from './internal/PortfolioActions';
+import { useOpenPositionCount } from './internal/useOpenPositionCount';
 import { useVisibleSections } from './internal/useVisibleSections';
 import { PredictHomeTestIds } from './PredictHome.testIds';
 import { strings } from '../../../../../../locales/i18n';
@@ -131,6 +132,7 @@ const PredictHomeView = ({
     onScrollSettled,
   } = useVisibleSections({ keys: sectionKeys, scrollY });
   const balanceQuery = useBalance(venueId);
+  const openPositionCount = useOpenPositionCount(venueId);
   const canBuy = canPerformVenueAction(capabilities, 'buy');
   const { failedGamesReads } = home;
   const retryFailedGamesReads = useCallback(
@@ -446,7 +448,9 @@ const PredictHomeView = ({
             }
           />
           <PortfolioActions
+            variant={isGlassHeader ? 'glass' : 'standard'}
             onPositionsPress={openPortfolio}
+            openPositionCount={openPositionCount}
             onAddFundsPress={canDeposit ? openDeposit : undefined}
             onWithdrawPress={
               withdrawResolution.status === 'ready' ? openWithdraw : undefined

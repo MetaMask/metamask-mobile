@@ -1,0 +1,218 @@
+import '../../../../../../tests/component-view/mocks';
+import { act, fireEvent, waitFor, within } from '@testing-library/react-native';
+import { renderPredictNext } from '../../../../../../tests/component-view/renderers/predictNext';
+import { createComponentViewQueryClient } from '../../../../../../tests/component-view/render';
+import {
+  configurePredictNextFeeds,
+  makePredictNextPosition,
+  messengerCall,
+} from '../../../../../../tests/component-view/fixtures/predictNext';
+import { strings } from '../../../../../../locales/i18n';
+import { PredictPortfolioScreenTestIds } from '../PredictPortfolio/PredictPortfolioScreen.testIds';
+import { PredictHomeTestIds } from './PredictHome.testIds';
+
+const positionsFamily = ['PredictPortfolioService:getPositions', 'kalshi'];
+
+/** `count` distinct open Positions, one per Market. */
+const openPositions = (count: number, offset = 0) =>
+  Array.from({ length: count }, (_, index) =>
+    makePredictNextPosition({ marketId: `KXMARKET-${offset + index}` }),
+  );
+
+const positionsReads = () =>
+  messengerCall.mock.calls.filter(
+    ([action]) => action === 'PredictPortfolioService:getPositions',
+  );
+
+const positionsTile = (view: ReturnType<typeof renderPredictNext>) =>
+  view.getByTestId(PredictHomeTestIds.POSITIONS);
+
+describe('PredictHome portfolio block', () => {
+  beforeEach(() => {
+    messengerCall.mockClear();
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it('shows the balance above the actions, with the Positions badge counting open Positions', async () => {
+    configurePredictNextFeeds({
+      positions: [
+        ...openPositions(3),
+        makePredictNextPosition({ marketId: 'KXCLAIM', status: 'claimable' }),
+      ],
+    });
+    const view = renderPredictNext();
+
+    const badge = await view.findByTestId(PredictHomeTestIds.POSITIONS_BADGE);
+
+    expect(badge).toHaveTextContent('3');
+    expect(
+      within(positionsTile(view)).getByTestId(
+        PredictHomeTestIds.POSITIONS_BADGE,
+      ),
+    ).toBe(badge);
+    expect(positionsTile(view)).toHaveAccessibilityValue({ text: '3' });
+    expect(
+      view.getByRole('button', {
+        name: strings('predict_next.portfolio.positions'),
+      }),
+    ).toBe(positionsTile(view));
+    expect(
+      view.getByTestId(PredictHomeTestIds.BALANCE_AMOUNT),
+    ).toHaveTextContent('$123.13');
+    expect(positionsReads()[0][2]).toEqual({ status: ['open'], limit: 50 });
+  });
+
+  it('hides the badge while Positions load, then shows the count', async () => {
+    let resolvePositions: (page: unknown) => void = () => undefined;
+    configurePredictNextFeeds();
+    const callFixture = messengerCall.getMockImplementation();
+    messengerCall.mockImplementation((action: string, ...params: unknown[]) =>
+      action === 'PredictPortfolioService:getPositions'
+        ? new Promise((resolve) => {
+            resolvePositions = resolve;
+          })
+        : callFixture?.(action, ...params),
+    );
+    const view = renderPredictNext();
+    await view.findByTestId(PredictHomeTestIds.BALANCE_AMOUNT);
+    await waitFor(() => expect(positionsReads()).toHaveLength(1));
+
+    expect(
+      view.queryByTestId(PredictHomeTestIds.POSITIONS_BADGE),
+    ).not.toBeOnTheScreen();
+
+    await act(async () => {
+      resolvePositions({ venueId: 'kalshi', positions: openPositions(2) });
+    });
+
+    expect(
+      await view.findByTestId(PredictHomeTestIds.POSITIONS_BADGE),
+    ).toHaveTextContent('2');
+  });
+
+  it('hides the badge when the user holds no open Positions', async () => {
+    configurePredictNextFeeds({ positions: [] });
+    const view = renderPredictNext();
+    await view.findByTestId(PredictHomeTestIds.BALANCE_AMOUNT);
+    await waitFor(() => expect(positionsReads()).toHaveLength(1));
+
+    await act(async () => undefined);
+
+    expect(
+      view.queryByTestId(PredictHomeTestIds.POSITIONS_BADGE),
+    ).not.toBeOnTheScreen();
+    expect(positionsTile(view)).toHaveAccessibilityValue({});
+  });
+
+  it('moves the count once when a Position closes, and hides it at zero', async () => {
+    configurePredictNextFeeds({ positions: openPositions(2) });
+    const queryClient = createComponentViewQueryClient();
+    const view = renderPredictNext(false, { queryClient });
+    expect(
+      await view.findByTestId(PredictHomeTestIds.POSITIONS_BADGE),
+    ).toHaveTextContent('2');
+
+    configurePredictNextFeeds({ positions: openPositions(1) });
+    let refresh: Promise<void> = Promise.resolve();
+    await act(async () => {
+      refresh = queryClient.invalidateQueries({ queryKey: positionsFamily });
+    });
+    expect(
+      view.getByTestId(PredictHomeTestIds.POSITIONS_BADGE),
+    ).toHaveTextContent(/^[12]$/);
+    await act(async () => {
+      await refresh;
+    });
+
+    expect(
+      await view.findByTestId(PredictHomeTestIds.POSITIONS_BADGE),
+    ).toHaveTextContent('1');
+
+    configurePredictNextFeeds({ positions: [] });
+    await act(async () => {
+      await queryClient.invalidateQueries({ queryKey: positionsFamily });
+    });
+
+    await waitFor(() =>
+      expect(
+        view.queryByTestId(PredictHomeTestIds.POSITIONS_BADGE),
+      ).not.toBeOnTheScreen(),
+    );
+  });
+
+  it('hides the cached count when a refresh of Positions fails', async () => {
+    configurePredictNextFeeds({ positions: openPositions(2) });
+    const queryClient = createComponentViewQueryClient();
+    const view = renderPredictNext(false, { queryClient });
+    await view.findByTestId(PredictHomeTestIds.POSITIONS_BADGE);
+
+    configurePredictNextFeeds({ positions: new Error('Positions failed') });
+    await act(async () => {
+      await queryClient.invalidateQueries({ queryKey: positionsFamily });
+    });
+
+    await waitFor(() =>
+      expect(
+        view.queryByTestId(PredictHomeTestIds.POSITIONS_BADGE),
+      ).not.toBeOnTheScreen(),
+    );
+    expect(positionsTile(view)).toBeOnTheScreen();
+  });
+
+  it('counts open Positions across pages', async () => {
+    configurePredictNextFeeds({
+      positionPages: [
+        { positions: openPositions(50), nextCursor: 'page-2' },
+        { cursor: 'page-2', positions: openPositions(10, 50) },
+      ],
+    });
+    const view = renderPredictNext();
+
+    expect(
+      await view.findByTestId(PredictHomeTestIds.POSITIONS_BADGE),
+    ).toHaveTextContent('60');
+    expect(positionsReads()).toHaveLength(2);
+  });
+
+  it('caps the badge at 99+ and stops reading pages there', async () => {
+    configurePredictNextFeeds({
+      positionPages: [
+        { positions: openPositions(50), nextCursor: 'page-2' },
+        {
+          cursor: 'page-2',
+          positions: openPositions(50, 50),
+          nextCursor: 'page-3',
+        },
+        { cursor: 'page-3', positions: openPositions(5, 100) },
+      ],
+    });
+    const view = renderPredictNext();
+
+    expect(
+      await view.findByTestId(PredictHomeTestIds.POSITIONS_BADGE),
+    ).toHaveTextContent('99+');
+    expect(positionsReads()).toHaveLength(2);
+  });
+
+  it('keeps the badge and the Positions action on glass tiles under the brand refresh', async () => {
+    configurePredictNextFeeds({ positions: openPositions(4) });
+    const view = renderPredictNext(false, {
+      remoteFeatureFlags: {
+        predictBrandRefresh: { enabled: true, minimumVersion: '0.0.0' },
+      },
+    });
+
+    expect(
+      await view.findByTestId(PredictHomeTestIds.POSITIONS_BADGE),
+    ).toHaveTextContent('4');
+
+    fireEvent.press(positionsTile(view));
+
+    expect(
+      await view.findByTestId(PredictPortfolioScreenTestIds.CONTAINER),
+    ).toBeOnTheScreen();
+  });
+});

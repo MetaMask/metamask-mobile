@@ -13,6 +13,7 @@ import {
   TextColor,
   TextVariant,
 } from '@metamask/design-system-react-native';
+import { typography } from '@metamask/design-tokens';
 import { strings } from '../../../../../../../locales/i18n';
 import { selectPrivacyMode } from '../../../../../../selectors/preferencesController';
 import { PredictError, PredictErrorCode } from '../../../errors';
@@ -39,9 +40,17 @@ export const BalanceSummary = ({
 
   if (isLoading) {
     return (
-      <Box gap={2} testID={PredictHomeTestIds.BALANCE_LOADING}>
-        <Skeleton height={40} width={160} />
-        <Skeleton height={20} width={120} />
+      <Box gap={1} testID={PredictHomeTestIds.BALANCE_LOADING}>
+        <Skeleton
+          height={typography.sAmountDisplayLg.lineHeight}
+          width={156}
+          className="rounded-md"
+        />
+        <Skeleton
+          height={typography.sBodySM.lineHeight}
+          width={212}
+          className="rounded-md"
+        />
       </Box>
     );
   }
@@ -94,7 +103,7 @@ export const BalanceSummary = ({
         variant={TextVariant.AmountDisplayLg}
         fontFamily={FontFamily.Hero}
         isHidden={privacyMode}
-        length={SensitiveTextLength.Medium}
+        length={SensitiveTextLength.Long}
         testID={PredictHomeTestIds.BALANCE_AMOUNT}
       >
         {formatUsd(balance.available)}
