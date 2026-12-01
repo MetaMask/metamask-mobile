@@ -147,13 +147,14 @@ const PerpsProOrderBookColumn = ({
 
   const handleSelectPrice = useCallback(
     (price: string, size?: string) => {
-      // Book prices come from the venue already on a valid tick, so they only
-      // change when the asset's precision is known; `canonicalizeOrderPrice`
-      // returns the price unchanged while it is not.
-      const selectedPrice = canonicalizeOrderPrice(
-        price,
-        marketData?.szDecimals,
-      );
+      // Book prices come from the venue already on a valid tick, so canonicalize
+      // only once the asset's precision is known. `canonicalizeOrderPrice` falls
+      // back to a default `szDecimals` when it is not, which can round a valid
+      // price onto an invalid tick and then commit it.
+      const selectedPrice =
+        marketData?.szDecimals === undefined
+          ? price
+          : canonicalizeOrderPrice(price, marketData.szDecimals);
 
       // The last focused field wins over the type-based default below.
       // Falls through when nothing is focused or the field has no handler.

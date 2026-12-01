@@ -40,19 +40,6 @@ jest.mock('react-native-gesture-handler', () => {
   });
   return {
     GestureHandlerRootView: RN.View,
-    RectButton: ({
-      children,
-      enabled,
-      ...props
-    }: {
-      children?: React.ReactNode;
-      enabled?: boolean;
-    }) =>
-      ReactActual.createElement(
-        RN.TouchableOpacity,
-        { ...props, disabled: enabled === false },
-        children,
-      ),
     GestureDetector: ({ children }: { children: React.ReactNode }) => children,
     Gesture: {
       Pan: jest.fn(mockGesture),
@@ -84,17 +71,17 @@ jest.mock('../../../../app/util/haptics', () => {
   return {
     ...actual,
     fireSwitchHaptic: jest.fn(),
-    playSuccessNotification: jest.fn().mockResolvedValue(undefined),
-    playErrorNotification: jest.fn().mockResolvedValue(undefined),
-    playWarningNotification: jest.fn().mockResolvedValue(undefined),
-    playNotification: jest.fn().mockResolvedValue(undefined),
-    playImpact: jest.fn().mockResolvedValue(undefined),
-    playSelection: jest.fn().mockResolvedValue(undefined),
+    playSuccessNotification: jest.fn(),
+    playErrorNotification: jest.fn(),
+    playWarningNotification: jest.fn(),
+    playNotification: jest.fn(),
+    playImpact: jest.fn(),
+    playSelection: jest.fn(),
     useHaptics: () => ({
       play: jest.fn(),
-      playImpact: jest.fn().mockResolvedValue(undefined),
-      playNotification: jest.fn().mockResolvedValue(undefined),
-      playSelection: jest.fn().mockResolvedValue(undefined),
+      playImpact: jest.fn(),
+      playNotification: jest.fn(),
+      playSelection: jest.fn(),
     }),
   };
 });

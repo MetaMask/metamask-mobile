@@ -47,8 +47,7 @@ When a harness is added or its public boundary changes, update this section. Fol
 - **Mocked:** `HyperLiquidClientService`, `HyperLiquidWalletService`, `HyperLiquidSubscriptionService`, `TradingReadinessCache`, injected `streamManager` platform dependency, `hyperLiquidValidation` utility module
 - **SDK boundary:** Operation-local exchange clients await the supplied dispatch guard before mocked writes. SDK signing remains mocked. Order-status reads default to `unknownOid`; receipt tests must supply authoritative coin, client order ID and venue order ID.
 - **Factory:** `buildPerpsIntegrationHarness({ isTestnet?, assetMapping?, cachedPrices? })`
-- **Returns:** `{ provider, setCachedPrice, setupTradingReady, useRealOrderParamValidation, mocks: { client, wallet, subscription } }`
-- **Param validation:** `validateOrderParams` is stubbed as always valid. Call `useRealOrderParamValidation()` to run the real function in a test that must prove the provider accepts an order; it returns a restore function.
+- **Returns:** `{ provider, setCachedPrice, mocks: { client, wallet, subscription } }`
 - **Use cases:** see [`perps-use-cases.md`](perps-use-cases.md) for the full enumeration
 
 ### Perps Fee Resolution — [`perps.ts`](perps.ts)

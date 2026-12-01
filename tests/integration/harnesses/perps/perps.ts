@@ -307,13 +307,6 @@ export interface PerpsIntegrationHarness {
    * Act phase of any test that exercises trading.
    */
   setupTradingReady: () => void;
-  /**
-   * The harness stubs the provider's param-level validation
-   * (`validateOrderParams`) as always valid. Call this to run the real
-   * implementation instead, so the provider can reject a malformed order.
-   * Returns a function that restores the always-valid stub.
-   */
-  useRealOrderParamValidation: () => () => void;
   /** Mocked dependencies; override behaviour per-test as needed. */
   mocks: {
     client: jest.Mocked<HyperLiquidClientService>;
@@ -543,27 +536,10 @@ export function buildPerpsIntegrationHarness(
     });
   };
 
-  const useRealOrderParamValidation = () => {
-    const validationModule = jest.requireMock(
-      '@metamask/perps-controller/utils/hyperLiquidValidation',
-    );
-    validationModule.validateOrderParams.mockImplementation(
-      jest.requireActual(
-        '@metamask/perps-controller/utils/hyperLiquidValidation',
-      ).validateOrderParams,
-    );
-    return () => {
-      validationModule.validateOrderParams
-        .mockReset()
-        .mockReturnValue({ isValid: true });
-    };
-  };
-
   return {
     provider,
     setCachedPrice,
     setupTradingReady,
-    useRealOrderParamValidation,
     mocks: {
       client,
       wallet,

@@ -2900,7 +2900,7 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
       direction: orderForm.direction,
       limitPrice: orderForm.limitPrice,
       midPrice: assetData.price,
-      szDecimals: szDecimals ?? undefined,
+      szDecimals: szDecimals ?? DECIMAL_PRECISION_CONFIG.FallbackSizeDecimals,
     });
     const rawPercentChange = Number.parseFloat(
       currentPrice?.percentChange24h ?? '',
