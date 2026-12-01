@@ -138,23 +138,7 @@ See detailed setup documentation:
 
 ### AI Tooling — Developer Usage Collection
 
-Tool/skill usage is automatically recorded to a local CSV log at `~/.tool-usage-collection/metamask-mobile-events.log` across three collection paths: Yarn scripts, Claude Code skills, and Cursor skills. This is developer-only, stored locally, and never sent anywhere.
-
-To opt out, set `TOOL_USAGE_COLLECTION_OPT_IN=false` in your shell profile. Collection is also automatically disabled in CI (`CI` env var set).
-
-| Path              | Mechanism                                                            | Tokens |
-| ----------------- | -------------------------------------------------------------------- | ------ |
-| `yarn <script>`   | Yarn Berry plugin (`wrapScriptExecution`) → CSV log append           | 0      |
-| Claude Code skill | `PreToolUse` hook in `.claude/settings.json` → pure-shell dispatcher | 0      |
-| Cursor skill      | `preToolUse` hook in `.cursor/hooks.json` → pure-shell dispatcher    | 0      |
-
-Inspect your local activity:
-
-```bash
-tail -20 ~/.tool-usage-collection/metamask-mobile-events.log
-```
-
-See [`scripts/tooling/README.md`](./scripts/tooling/README.md) for full implementation details.
+See [`@metamask/tooling-insight`](https://github.com/MetaMask/tooling-insight#readme).
 
 ## Key Patterns
 
@@ -204,6 +188,25 @@ If the user asks to implement a ticket directly from Jira:
 3. Run setup: `yarn setup` → `yarn watch:clean` → `yarn start:{ios|android}`
 4. Implement the ticket as prompted
 5. Use screenshots for feedback if needed
+
+### Committing and Pushing
+
+Git hooks (Husky) are opt-in, so the pre-commit hook may not be installed in your clone, worktree, or sandbox. Do not rely on it. Run the same checks yourself:
+
+1. **Before every commit**: stage your changes, run `yarn lint-staged`, then re-stage anything it modified (`git add -u`) before committing. `lint-staged` only sees staged files, so running it after the commit checks nothing.
+2. **Before the first push on a branch**: lint every changed file against the base branch, to catch commits that skipped the commit-time check:
+
+   ```bash
+   FILES=$(git diff --name-only --diff-filter=d origin/main...HEAD -- '*.js' '*.jsx' '*.ts' '*.tsx')
+   if [ -n "$FILES" ]; then
+     yarn prettier --check $FILES && yarn oxlint $FILES && yarn eslint $FILES
+   fi
+   ```
+
+   Fix any failures yourself (`prettier --write`, `eslint --fix`) and commit the fixes.
+
+3. **Don't skip the checks by default.** If a check fails, fix the cause first. Bypassing (`git commit --no-verify` / `-n`, `HUSKY=0`) is allowed when the user asks for it, or when the checks cannot run for an environmental reason (missing `node_modules`, out of memory) and cannot be fixed. Never bypass just to get past lint errors. When you do bypass, say so in your reply and give the reason, so the user knows the commit was not verified locally.
+4. **Do not change git config.** Do not run `yarn git:hooks:install` or set `core.hooksPath` unless the user asks.
 
 ## Documentation References
 

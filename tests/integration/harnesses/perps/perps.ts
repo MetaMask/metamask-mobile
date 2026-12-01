@@ -436,6 +436,25 @@ export function buildPerpsIntegrationHarness(
     subscribeToOrderBook: jest.fn().mockReturnValue(jest.fn()),
     subscribeToTwapOrders: jest.fn().mockReturnValue(jest.fn()),
     subscribeToOICaps: jest.fn().mockReturnValue(jest.fn()),
+    // The order form waits on this stream before it enables place order.
+    // Both sides match the harness account's $10,000 spendable balance.
+    subscribeToActiveAssetData: jest.fn(
+      (
+        params: Parameters<
+          HyperLiquidSubscriptionService['subscribeToActiveAssetData']
+        >[0],
+      ) => {
+        params.callback({
+          user: DEFAULT_USER_ADDRESS,
+          coin: params.symbol,
+          leverage: { type: 'cross', value: 5 },
+          maxTradeSzs: ['0', '10000'] as [string, string],
+          availableToTrade: ['10000', '10000'] as [string, string],
+          markPx: '50000',
+        });
+        return jest.fn();
+      },
+    ),
     clearAll: jest.fn(),
     restoreSubscriptions: jest.fn().mockResolvedValue(undefined),
     updateFeatureFlags: jest.fn().mockResolvedValue(undefined),
@@ -448,6 +467,11 @@ export function buildPerpsIntegrationHarness(
     getFreshPositionsForAllDexs: jest.fn(() => getCachedPositions()),
     isOrdersCacheInitialized: jest.fn().mockReturnValue(false),
     getCachedOrders: jest.fn().mockReturnValue([]),
+    // `null` means no live stream for the wallet, so reads fall back to REST.
+    getCachedOpenOrdersForDex: jest.fn().mockReturnValue(null),
+    getCachedActiveTwapOrders: jest.fn().mockReturnValue(null),
+    getCachedActiveAssetLeverage: jest.fn().mockReturnValue(null),
+    getFreshCrossMarginContext: jest.fn().mockReturnValue(null),
     getOrdersCacheIfInitialized: jest.fn().mockReturnValue(null),
     // `null` is the uninitialized-cache signal, not an empty result.
     getFillsCacheIfInitialized: jest.fn().mockReturnValue(null),

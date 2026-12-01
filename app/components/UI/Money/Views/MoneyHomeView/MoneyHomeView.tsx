@@ -61,6 +61,11 @@ import {
   useVbaHomeCard,
   useVbaHomeCardRefresh,
 } from '../../../Ramp/Views/VirtualBankAccount/hooks/useVbaHomeCard';
+import {
+  MoneyMfaSetupCard,
+  MoneyMfaStatusBanner,
+} from '../../components/MoneyMfa';
+import { useMoneyMfa } from '../../hooks/useMoneyMfa';
 import { useVbaEligibility } from '../../../Ramp/Views/VirtualBankAccount/hooks/useVbaEligibility';
 import { selectUsableVbaAutoramp } from '../../../../../selectors/rampsController';
 import { openVbaEntry } from '../../../Ramp/Views/VirtualBankAccount/hooks/useVbaOnboardingRouting';
@@ -80,6 +85,7 @@ import styleSheet from './MoneyHomeView.styles';
 import { useMoneyDepositTokens } from '../../hooks/useMoneyDepositTokens';
 import { useMoneyActivityItems } from '../../hooks/useMoneyActivityItems';
 import { useVbaTransactionRefresh } from '../../hooks/useVbaTransactionRefresh';
+import { useVbaDetailsNewDot } from '../../hooks/useVbaDetailsNewDot';
 import { MoneyActivityFilter } from '../../constants/moneyActivity';
 import {
   deriveMoneyCardSetupPollIntervalMs,
@@ -157,7 +163,7 @@ import {
 import { TransactionMeta } from '@metamask/transaction-controller';
 import useRefreshMusdFiatRate from '../../hooks/useRefreshMusdFiatRate';
 import useMoneyAccountInterest from '../../hooks/useMoneyAccountInterest';
-const Divider = () => <Box twClassName="h-px bg-border-muted my-5" />;
+const Divider = () => <Box className="my-5 h-px bg-border-muted" />;
 
 /** Row is Add + Send + Card, plus Details once the VBA account is ready. */
 const ACTION_BUTTON_ROW_BASE_COUNT = 3;
@@ -168,6 +174,10 @@ const ACTION_BUTTON_ROW_BASE_COUNT = 3;
  * second hydrate.
  */
 const DETAILS_REENTRY_WINDOW_MS = 1000;
+
+// The shield pulses once the success toast has left the header.
+const MFA_BADGE_PULSE_DELAY_MS = 3200;
+const MFA_BADGE_PULSE_MS = 3000;
 
 const MoneyHomeView = () => {
   const navigation = useNavigation<AppNavigationProp>();
@@ -260,6 +270,8 @@ const MoneyHomeView = () => {
   // screen hydrates and forwards to the first incomplete module.
   const usableVbaAutoramp = useSelector(selectUsableVbaAutoramp);
   const hasPendingDetailsOpenRef = useRef(false);
+  const { showNewDot: showDetailsNewDot, markSeen: markDetailsNewDotSeen } =
+    useVbaDetailsNewDot();
   const showVbaDetailsButton = isVbaEligible || Boolean(usableVbaAutoramp);
   const actionButtonRowCount = showVbaDetailsButton
     ? ACTION_BUTTON_ROW_BASE_COUNT + 1
@@ -333,6 +345,88 @@ const MoneyHomeView = () => {
   );
   const isMoneyAccountVisible = useSelector(selectIsMoneyAccountVisible);
   const {
+    status: mfaStatus,
+    retry: retryMfaSetup,
+    isSettingUpBannerDismissed: isMfaBannerDismissed,
+    dismissSettingUpBanner: dismissMfaBanner,
+    refreshCredentials: refreshMfaCredentials,
+    hasUnseenEnabledConfirmation,
+    showEnabledConfirmation,
+  } = useMoneyMfa();
+
+  useFocusEffect(refreshMfaCredentials);
+
+  const [isMfaBadgePulsePending, setIsMfaBadgePulsePending] = useState(false);
+  const [isMfaBadgeHighlighted, setIsMfaBadgeHighlighted] = useState(false);
+  useFocusEffect(
+    useCallback(() => {
+      if (hasUnseenEnabledConfirmation && showEnabledConfirmation()) {
+        setIsMfaBadgePulsePending(true);
+      }
+    }, [hasUnseenEnabledConfirmation, showEnabledConfirmation]),
+  );
+  useEffect(() => {
+    if (!isMfaBadgePulsePending) {
+      return;
+    }
+    const timeout = setTimeout(() => {
+      setIsMfaBadgePulsePending(false);
+      setIsMfaBadgeHighlighted(true);
+    }, MFA_BADGE_PULSE_DELAY_MS);
+    return () => clearTimeout(timeout);
+  }, [isMfaBadgePulsePending]);
+  useEffect(() => {
+    if (!isMfaBadgeHighlighted) {
+      return;
+    }
+    const timeout = setTimeout(
+      () => setIsMfaBadgeHighlighted(false),
+      MFA_BADGE_PULSE_MS,
+    );
+    return () => clearTimeout(timeout);
+  }, [isMfaBadgeHighlighted]);
+
+  const handleMfaSetUpPress = useCallback(() => {
+    trackButtonClicked({
+      button_type: MONEY_BUTTON_TYPES.TEXT,
+      button_intent: MONEY_BUTTON_INTENTS.ENABLE_MFA,
+      label_key: 'money.mfa.card_cta',
+      component_name: COMPONENT_NAMES.MONEY_MFA_SETUP_CARD,
+    });
+    navigation.navigate(Routes.MONEY.MFA_INTRO);
+  }, [navigation, trackButtonClicked]);
+
+  const handleMfaRetry = useCallback(() => {
+    trackButtonClicked({
+      button_type: MONEY_BUTTON_TYPES.TEXT,
+      button_intent: MONEY_BUTTON_INTENTS.RETRY_MFA_SETUP,
+      label_key: 'money.mfa.failed_retry',
+      component_name: COMPONENT_NAMES.MONEY_MFA_STATUS_BANNER,
+    });
+    void retryMfaSetup();
+  }, [retryMfaSetup, trackButtonClicked]);
+
+  const handleMfaBannerDismiss = useCallback(() => {
+    trackButtonClicked({
+      button_type: MONEY_BUTTON_TYPES.ICON,
+      button_intent: MONEY_BUTTON_INTENTS.DISMISS,
+      component_name: COMPONENT_NAMES.MONEY_MFA_STATUS_BANNER,
+    });
+    dismissMfaBanner();
+  }, [dismissMfaBanner, trackButtonClicked]);
+
+  const handleMfaBadgePress = useCallback(() => {
+    trackButtonClicked({
+      button_type: MONEY_BUTTON_TYPES.ICON,
+      button_intent: MONEY_BUTTON_INTENTS.VIEW_MFA_STATUS,
+      component_name: COMPONENT_NAMES.MONEY_MFA_HEADER_BADGE,
+      redirect_target: BOTTOM_SHEET_NAMES.MONEY_MFA_ENABLED_SHEET,
+    });
+    navigation.navigate(Routes.MONEY.MODALS.ROOT, {
+      screen: Routes.MONEY.MODALS.MFA_ENABLED_SHEET,
+    });
+  }, [navigation, trackButtonClicked]);
+  const {
     getLinkFlowRedirectTarget,
     startLinkFlow,
     isCardAuthenticated,
@@ -358,6 +452,8 @@ const MoneyHomeView = () => {
     enableCard,
     provisioningView,
     setupStep,
+    needsKycReverify,
+    continueVerification,
     isEnableCardPending,
     markCardFlowOpened,
   } = useCardEnableCard(cardHomeData, {
@@ -371,6 +467,7 @@ const MoneyHomeView = () => {
     ),
     provisioningView,
     setupStep,
+    needsKycReverify,
   });
 
   const isMoneyAccountFunded = Boolean(
@@ -600,6 +697,9 @@ const MoneyHomeView = () => {
     onMenuPress: handleMenuPress,
     onBack: isPushed ? handleBackPress : undefined,
     isEnabled: isBrandRefresh,
+    isMfaEnabled: mfaStatus === 'enabled',
+    onMfaBadgePress: handleMfaBadgePress,
+    isMfaBadgeHighlighted,
   });
 
   const { scrollY, scrollDistance, onScroll } =
@@ -621,12 +721,17 @@ const MoneyHomeView = () => {
   const headerProps: MoneyHeaderProps = isPushed
     ? {
         onMenuPress: handleMenuPress,
+        isMfaEnabled: mfaStatus === 'enabled',
+        onMfaBadgePress: handleMfaBadgePress,
         onBack: handleBackPress,
         scrollY,
         titleSectionHeight: titleSectionHeightSv,
       }
     : {
         onMenuPress: handleMenuPress,
+        isMfaEnabled: mfaStatus === 'enabled',
+        onMfaBadgePress: handleMfaBadgePress,
+        isMfaBadgeHighlighted,
         scrollY,
       };
 
@@ -667,20 +772,25 @@ const MoneyHomeView = () => {
   );
 
   const handleTransferPress = useCallback(() => {
+    const isMfaSettingUp = mfaStatus === 'setting_up';
     trackButtonClicked({
       button_type: MONEY_BUTTON_TYPES.TEXT,
       button_intent: MONEY_BUTTON_INTENTS.TRANSFER_MONEY,
       label_key: 'money.action.move',
-      redirect_target: BOTTOM_SHEET_NAMES.MONEY_TRANSFER_MONEY_SHEET,
+      redirect_target: isMfaSettingUp
+        ? BOTTOM_SHEET_NAMES.MONEY_MFA_SETTING_UP_SHEET
+        : BOTTOM_SHEET_NAMES.MONEY_TRANSFER_MONEY_SHEET,
       component_name: COMPONENT_NAMES.MONEY_ACTION_BUTTON_ROW,
       button_position: 2,
       button_row_button_count: actionButtonRowCount,
     });
 
     navigation.navigate(Routes.MONEY.MODALS.ROOT, {
-      screen: Routes.MONEY.MODALS.TRANSFER_MONEY_SHEET,
+      screen: isMfaSettingUp
+        ? Routes.MONEY.MODALS.MFA_SETTING_UP_SHEET
+        : Routes.MONEY.MODALS.TRANSFER_MONEY_SHEET,
     });
-  }, [navigation, trackButtonClicked, actionButtonRowCount]);
+  }, [navigation, trackButtonClicked, actionButtonRowCount, mfaStatus]);
 
   const navigateToCardHome = useCallback(() => {
     markCardFlowOpened();
@@ -749,6 +859,8 @@ const MoneyHomeView = () => {
       return;
     }
     startVbaCufJourney(VBA_CUF_ENTRY_SURFACE.MONEY_ACTION_ROW);
+    // The #39029 discovery dot clears on first engagement.
+    markDetailsNewDotSeen();
     hasPendingDetailsOpenRef.current = true;
     // Self-clears so the button recovers if no navigator presents the route.
     setTimeout(() => {
@@ -770,7 +882,12 @@ const MoneyHomeView = () => {
     openVbaEntry(navigation, {
       source: 'vba-action-row-details',
     });
-  }, [navigation, trackButtonClicked, actionButtonRowCount]);
+  }, [
+    navigation,
+    trackButtonClicked,
+    actionButtonRowCount,
+    markDetailsNewDotSeen,
+  ]);
 
   const getPressRedirectTargetByMode = useCallback(
     (mode: MoneyMetaMaskCardMode) => {
@@ -1099,7 +1216,9 @@ const MoneyHomeView = () => {
             onManagePress={navigateToCardHome}
             onSignInPress={navigateToCardLogin}
             setupView={cardSetupView ?? undefined}
-            onSetupContinuePress={enableCard ?? navigateToCardHome}
+            onSetupContinuePress={
+              continueVerification ?? enableCard ?? navigateToCardHome
+            }
             isSetupContinueLoading={isEnableCardPending}
             showMetalCard={hasMetalCard}
             isLinkDisabled={isLinking}
@@ -1242,7 +1361,7 @@ const MoneyHomeView = () => {
   return (
     <Box
       style={[styles.safeArea, { paddingTop: topInset }]}
-      twClassName="flex-1 bg-default"
+      className="flex-1 bg-default"
       testID={MoneyHomeViewTestIds.CONTAINER}
     >
       {/* Mounted before the content so assistive tech reads the header first. */}
@@ -1285,8 +1404,14 @@ const MoneyHomeView = () => {
           testID={MoneyHomeViewTestIds.TITLE_SECTION}
           onLayout={isPushed ? handleTitleSectionLayout : undefined}
         >
+          <MoneyMfaStatusBanner
+            status={mfaStatus}
+            isSettingUpDismissed={isMfaBannerDismissed}
+            onDismissSettingUp={handleMfaBannerDismiss}
+            onRetry={handleMfaRetry}
+          />
           {showBalanceUnavailableBanner && (
-            <Box twClassName="px-4 pt-2 pb-2">
+            <Box className="px-4 py-2">
               <BannerAlert
                 severity={BannerAlertSeverity.Warning}
                 title={strings('money.balance_unavailable')}
@@ -1336,10 +1461,14 @@ const MoneyHomeView = () => {
             showVbaDetailsButton
               ? {
                   onPress: handleActionButtonDetailsPress,
+                  showNewDot: showDetailsNewDot,
                 }
               : undefined
           }
         />
+        {mfaStatus === 'not_set_up' ? (
+          <MoneyMfaSetupCard onSetUp={handleMfaSetUpPress} />
+        ) : null}
         {moneyHomeCard.type === 'vba' && (
           <MoneyVbaHomeCard
             key={devOverride?.id ?? moneyHomeCard.variant}

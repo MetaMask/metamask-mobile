@@ -117,13 +117,13 @@ const TradeRow: React.FC<TradeRowProps> = ({
       <Box
         flexDirection={BoxFlexDirection.Row}
         alignItems={BoxAlignItems.Center}
-        twClassName="px-4 py-3"
+        className="px-4 py-3"
       >
         <Box
           flexDirection={BoxFlexDirection.Row}
           alignItems={BoxAlignItems.Center}
           gap={4}
-          twClassName="flex-1 min-w-0 mr-3"
+          className="mr-3 min-w-0 flex-1"
         >
           {showValueAvatar ? (
             <AvatarIcon
@@ -142,7 +142,7 @@ const TradeRow: React.FC<TradeRowProps> = ({
               size={AVATAR_SIZE}
             />
           )}
-          <Box twClassName="flex-1 min-w-0">
+          <Box className="min-w-0 flex-1">
             <Box
               flexDirection={BoxFlexDirection.Row}
               alignItems={BoxAlignItems.Center}
@@ -153,7 +153,7 @@ const TradeRow: React.FC<TradeRowProps> = ({
                 fontWeight={FontWeight.Medium}
                 color={TextColor.TextDefault}
                 numberOfLines={1}
-                twClassName="shrink"
+                className="shrink"
               >
                 {actionLabel}
               </Text>
@@ -172,9 +172,7 @@ const TradeRow: React.FC<TradeRowProps> = ({
           <Text
             variant={TextVariant.BodyMd}
             fontWeight={FontWeight.Medium}
-            twClassName={
-              isEntry ? 'text-success-default' : 'text-error-default'
-            }
+            className={isEntry ? 'text-success-default' : 'text-error-default'}
           >
             {formatUsd(
               isEntry ? Math.abs(trade.usdCost) : -Math.abs(trade.usdCost),

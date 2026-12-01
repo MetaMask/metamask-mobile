@@ -52,7 +52,7 @@ const StatItem: React.FC<StatItemProps> = ({
   <Box
     flexDirection={BoxFlexDirection.Row}
     alignItems={BoxAlignItems.Center}
-    twClassName="gap-2"
+    className="gap-2"
     testID={testID}
   >
     <Text
@@ -99,6 +99,7 @@ const formatLivePrice = (rawPrice: string | undefined): string => {
  */
 const PerpsProMarketStatsBar: React.FC<PerpsProMarketStatsBarProps> = ({
   symbol,
+  providerId,
   nextFundingTime,
   fundingIntervalHours,
   testID = PerpsProMarketViewSelectorsIDs.STATS_BAR,
@@ -130,6 +131,7 @@ const PerpsProMarketStatsBar: React.FC<PerpsProMarketStatsBarProps> = ({
 
   // Live funding + mark/oracle, throttled to match PerpsMarketStatisticsCard.
   const livePrices = usePerpsLivePrices({
+    providerId,
     symbols: symbol ? [symbol] : [],
     throttleMs: 2000,
   });
@@ -196,15 +198,14 @@ const PerpsProMarketStatsBar: React.FC<PerpsProMarketStatsBarProps> = ({
   }, [liveFunding, marketStats.fundingRate]);
 
   // Mark and oracle are two distinct values and must come from two distinct
-  // fields (TAT-4024). In PriceUpdate, `price` is the live mark (the
-  // activeAssetCtx midPx/markPx that live PnL and position value track), while
-  // `markPrice` is populated by the controller from the exchange's oraclePx —
-  // the same field Lite's statistics card renders as "Oracle price".
-  const markPriceDisplay = formatLivePrice(livePriceUpdate?.price);
-  const oraclePriceDisplay = formatLivePrice(livePriceUpdate?.markPrice);
+  // fields (TAT-4024). In PriceUpdate, `price` is the live mid, `markPrice` is
+  // the venue mark (HyperLiquid markPx) and `oraclePrice` is the exchange
+  // oracle. Neither row falls back to the mid.
+  const markPriceDisplay = formatLivePrice(livePriceUpdate?.markPrice);
+  const oraclePriceDisplay = formatLivePrice(livePriceUpdate?.oraclePrice);
 
   return (
-    <Box testID={testID} twClassName="border-b border-border-muted">
+    <Box testID={testID} className="border-b border-border-muted">
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
@@ -216,7 +217,7 @@ const PerpsProMarketStatsBar: React.FC<PerpsProMarketStatsBarProps> = ({
         <Box
           flexDirection={BoxFlexDirection.Row}
           alignItems={BoxAlignItems.Center}
-          twClassName="px-4 py-2 gap-4"
+          className="gap-4 px-4 py-2"
         >
           <StatItem
             label={strings('perps.market.funding')}

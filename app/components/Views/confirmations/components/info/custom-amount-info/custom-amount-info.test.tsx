@@ -455,7 +455,10 @@ describe('CustomAmountInfo', () => {
   const useTransactionPayPostQuoteMock = jest.mocked(
     useTransactionPayPostQuote,
   );
-  type CustomAmountMock = ReturnType<typeof useTransactionCustomAmount>;
+  type CustomAmountMock = ReturnType<typeof useTransactionCustomAmount> & {
+    isClampCommitPending?: boolean;
+    isClampCommitFailed?: boolean;
+  };
   const createCustomAmountMock = (
     overrides: Partial<CustomAmountMock> = {},
   ): CustomAmountMock => ({
@@ -472,6 +475,8 @@ describe('CustomAmountInfo', () => {
     updatePendingAmount: noop,
     updatePendingAmountPercentage: () => false,
     updateTokenAmount: jest.fn(),
+    isClampCommitPending: false,
+    isClampCommitFailed: false,
     ...overrides,
   });
 
@@ -919,6 +924,82 @@ describe('CustomAmountInfo', () => {
     expect(getByText('Test Help Text')).toBeDefined();
   });
 
+  async function openEnabledReview(
+    view: ReturnType<typeof render>,
+  ): Promise<void> {
+    await act(async () => {
+      fireEvent.press(view.getByTestId('deposit-keyboard-done-button'));
+    });
+
+    useTransactionPayQuotesMock.mockReturnValue([{}] as never);
+    useTransactionPayQuotesLastUpdatedMock.mockReturnValue(1);
+    view.rerender(createCustomAmountInfo());
+  }
+
+  it('blocks Continue when clamp commit is pending', async () => {
+    useTransactionCustomAmountMock.mockReturnValue(
+      createCustomAmountMock({ amountFiat: '900' }),
+    );
+
+    const view = render();
+    await openEnabledReview(view);
+
+    expect(
+      view.getByTestId(ConfirmationFooterSelectorIDs.CONFIRM_BUTTON),
+    ).not.toBeDisabled();
+
+    useTransactionCustomAmountMock.mockReturnValue(
+      createCustomAmountMock({
+        amountFiat: '900',
+        isClampCommitPending: true,
+      }),
+    );
+    useTransactionCustomAmountAlertsMock.mockReturnValue({
+      alertMessage: 'Updating transaction amount',
+    });
+    useAlertsMock.mockReturnValue({
+      alerts: [],
+      fieldAlerts: [],
+      generalAlerts: [],
+      hasBlockingAlerts: true,
+    } as unknown as AlertsContextParams);
+    view.rerender(createCustomAmountInfo());
+
+    expect(
+      view.getByTestId(ConfirmationFooterSelectorIDs.CONFIRM_BUTTON),
+    ).toBeDisabled();
+  });
+
+  it('blocks Continue when clamp commit has failed', async () => {
+    useTransactionCustomAmountMock.mockReturnValue(
+      createCustomAmountMock({ amountFiat: '900' }),
+    );
+
+    const view = render();
+    await openEnabledReview(view);
+
+    useTransactionCustomAmountMock.mockReturnValue(
+      createCustomAmountMock({
+        amountFiat: '900',
+        isClampCommitFailed: true,
+      }),
+    );
+    useTransactionCustomAmountAlertsMock.mockReturnValue({
+      alertMessage: 'Failed to update transaction amount',
+    });
+    useAlertsMock.mockReturnValue({
+      alerts: [],
+      fieldAlerts: [],
+      generalAlerts: [],
+      hasBlockingAlerts: true,
+    } as unknown as AlertsContextParams);
+    view.rerender(createCustomAmountInfo());
+
+    expect(
+      view.getByTestId(ConfirmationFooterSelectorIDs.CONFIRM_BUTTON),
+    ).toBeDisabled();
+  });
+
   it('renders keyboard instead of the loading review while an empty perps deposit is loading', () => {
     useTransactionCustomAmountMock.mockReturnValue(
       createCustomAmountMock({
@@ -1033,7 +1114,7 @@ describe('CustomAmountInfo', () => {
   );
 
   it.each([TransactionType.perpsDeposit, TransactionType.predictDeposit])(
-    'renders "Send" confirm label for %s from Money Account',
+    'renders "Move" confirm label for %s from Money Account',
     async (transactionType) => {
       useRouteMock.mockReturnValue({
         key: 'mock-route',
@@ -1054,7 +1135,7 @@ describe('CustomAmountInfo', () => {
 
       expect(
         await findByText(
-          strings('confirm.deposit_edit_amount_money_account_send'),
+          strings('confirm.deposit_edit_amount_money_account_move'),
         ),
       ).toBeOnTheScreen();
     },
@@ -2727,24 +2808,22 @@ describe('CustomAmountInfo', () => {
       return render({ transactionType });
     };
 
-    it('offers Buy crypto for a Predict deposit', () => {
-      const { getByText } = renderWithSkippedPrefill(
-        TransactionType.predictDeposit,
-      );
+    it.each([
+      [TransactionType.perpsDeposit, 'confirm.custom_amount.buy_perps'],
+      [TransactionType.predictDeposit, 'confirm.custom_amount.buy_predict'],
+    ] as const)('offers Buy crypto for %s', (transactionType, messageKey) => {
+      const { getByText } = renderWithSkippedPrefill(transactionType);
 
       expect(
         getByText(strings('confirm.custom_amount.buy_button')),
       ).toBeOnTheScreen();
-      expect(
-        getByText(strings('confirm.custom_amount.buy_predict')),
-      ).toBeOnTheScreen();
+      expect(getByText(strings(messageKey))).toBeOnTheScreen();
     });
 
-    it.each([
-      TransactionType.perpsDeposit,
-      TransactionType.moneyAccountDeposit,
-    ])('keeps Buy crypto hidden for %s', (transactionType) => {
-      const { queryByText } = renderWithSkippedPrefill(transactionType);
+    it('keeps Buy crypto hidden for a Money account deposit', () => {
+      const { queryByText } = renderWithSkippedPrefill(
+        TransactionType.moneyAccountDeposit,
+      );
 
       expect(
         queryByText(strings('confirm.custom_amount.buy_button')),
@@ -2752,47 +2831,53 @@ describe('CustomAmountInfo', () => {
     });
   });
 
-  it('keeps the keypad and hides Buy crypto for a Predict deposit with a skipped prefill and a payment option', () => {
-    useTransactionMetadataRequestMock.mockReturnValue({
-      type: TransactionType.predictDeposit,
-      txParams: { from: '0x123' },
-    } as never);
-    useTransactionCustomAmountMock.mockReturnValue(
-      createCustomAmountMock({
-        amountFiat: '0',
-        depositPrefillStatus: DepositPrefillStatus.Skipped,
-      }),
-    );
+  it.each([TransactionType.perpsDeposit, TransactionType.predictDeposit])(
+    'keeps the keypad and hides Buy crypto for a %s with a skipped prefill and a payment option',
+    (transactionType) => {
+      useTransactionMetadataRequestMock.mockReturnValue({
+        type: transactionType,
+        txParams: { from: '0x123' },
+      } as never);
+      useTransactionCustomAmountMock.mockReturnValue(
+        createCustomAmountMock({
+          amountFiat: '0',
+          depositPrefillStatus: DepositPrefillStatus.Skipped,
+        }),
+      );
 
-    const { getByTestId, queryByText } = render({
-      transactionType: TransactionType.predictDeposit,
-    });
+      const { getByTestId, queryByText } = render({ transactionType });
 
-    expect(getByTestId('deposit-keyboard')).toBeOnTheScreen();
-    expect(queryByText(strings('confirm.custom_amount.buy_button'))).toBeNull();
-  });
+      expect(getByTestId('deposit-keyboard')).toBeOnTheScreen();
+      expect(
+        queryByText(strings('confirm.custom_amount.buy_button')),
+      ).toBeNull();
+    },
+  );
 
-  it('keeps Buy crypto hidden for a Predict deposit while its prefill loads', () => {
-    useTransactionMetadataRequestMock.mockReturnValue({
-      type: TransactionType.predictDeposit,
-      txParams: { from: '0x123' },
-    } as never);
-    useTransactionPayAvailableTokensMock.mockReturnValue({
-      availableTokens: [],
-      hasTokens: false,
-    });
-    useTransactionCustomAmountMock.mockReturnValue(
-      createCustomAmountMock({
-        depositPrefillStatus: DepositPrefillStatus.Loading,
-      }),
-    );
+  it.each([TransactionType.perpsDeposit, TransactionType.predictDeposit])(
+    'keeps Buy crypto hidden for a %s while its prefill loads',
+    (transactionType) => {
+      useTransactionMetadataRequestMock.mockReturnValue({
+        type: transactionType,
+        txParams: { from: '0x123' },
+      } as never);
+      useTransactionPayAvailableTokensMock.mockReturnValue({
+        availableTokens: [],
+        hasTokens: false,
+      });
+      useTransactionCustomAmountMock.mockReturnValue(
+        createCustomAmountMock({
+          depositPrefillStatus: DepositPrefillStatus.Loading,
+        }),
+      );
 
-    const { queryByText } = render({
-      transactionType: TransactionType.predictDeposit,
-    });
+      const { queryByText } = render({ transactionType });
 
-    expect(queryByText(strings('confirm.custom_amount.buy_button'))).toBeNull();
-  });
+      expect(
+        queryByText(strings('confirm.custom_amount.buy_button')),
+      ).toBeNull();
+    },
+  );
 
   it('renders headless buy error when no alert message is present', () => {
     const headlessBuyError = 'Unable to complete purchase';
