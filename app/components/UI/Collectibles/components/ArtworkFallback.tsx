@@ -9,13 +9,18 @@ import { View } from '../../primitives/View';
 
 interface Props {
   className?: string;
+  showBackground?: boolean;
   testID?: string;
 }
 
-export function ArtworkFallback({ className = '', testID }: Props) {
+export function ArtworkFallback({
+  className = '',
+  showBackground = true,
+  testID,
+}: Props) {
   return (
     <View
-      className={`items-center justify-center bg-muted ${className}`}
+      className={`items-center justify-center ${showBackground ? 'bg-muted' : ''} ${className}`}
       testID={testID}
     >
       <Icon

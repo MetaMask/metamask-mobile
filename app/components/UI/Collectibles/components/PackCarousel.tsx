@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { useWindowDimensions } from 'react-native';
+import { Linking, useWindowDimensions } from 'react-native';
 import {
   Carousel,
   type CarouselAnimation,
@@ -12,6 +12,10 @@ import { Image } from '../../primitives/Image';
 import {
   Button,
   ButtonVariant,
+  Icon,
+  IconColor,
+  IconName,
+  IconSize,
   Text,
   TextColor,
   TextVariant,
@@ -54,18 +58,19 @@ function PackCarouselItem({
       onPress={onPress}
       testID={collectiblesTestIds.packCarouselPack(pack.code)}
     >
-      <View className="h-[300px] w-[180px] overflow-hidden rounded-xl bg-muted p-3">
+      <View className="h-[420px] w-[250px]">
         {imageUrl && failedImageUrl !== imageUrl ? (
           <Image
             source={{ uri: imageUrl }}
             contentFit="contain"
-            className="flex-1 rounded-lg"
+            className="flex-1"
             onError={() => setFailedImageUrl(imageUrl)}
             testID={collectiblesTestIds.packCarouselPackArt(pack.code)}
           />
         ) : (
           <ArtworkFallback
-            className="flex-1 rounded-lg"
+            className="flex-1"
+            showBackground={false}
             testID={collectiblesTestIds.packCarouselPackArtFallback(pack.code)}
           />
         )}
@@ -81,8 +86,8 @@ function configurePanGesture(gesture: CarouselPanGesture) {
 export function PackCarouselSkeleton() {
   return (
     <View testID={collectiblesTestIds.packCarouselSkeleton}>
-      <View className="h-[340px] items-center justify-center">
-        <Skeleton className="h-[300px] w-[180px] rounded-xl" />
+      <View className="h-[440px] items-center justify-center">
+        <Skeleton className="h-[420px] w-[250px]" />
       </View>
       <View className="items-center gap-1 px-4 pt-2">
         <Skeleton className="h-8 w-48" />
@@ -164,7 +169,7 @@ function PackCarouselContent({ packs }: Props) {
         animation={springAnimation}
         onSnapToItem={setIndex}
         onConfigurePanGesture={configurePanGesture}
-        style={tw.style('h-[340px] w-full')}
+        style={tw.style('h-[440px] w-full')}
         testID={collectiblesTestIds.packCarouselCarousel}
       />
       <View className="items-center px-4 pt-2">
@@ -193,9 +198,37 @@ function PackCarouselContent({ packs }: Props) {
           testID={collectiblesTestIds.packCarouselOpenButton}
         >
           {strings('collectibles.packs.open_price', {
-            price: formatCurrency(pack.priceUsd, 'USD'),
+            price: formatCurrency(pack.priceUsd, 'USD', {
+              minimumFractionDigits: 0,
+              maximumFractionDigits: 0,
+            }),
           })}
         </Button>
+      </View>
+      <View className="flex-row items-center justify-center gap-1 pt-4">
+        <Text variant={TextVariant.BodyXs} color={TextColor.TextAlternative}>
+          {strings('collectibles.carousel.powered_by')}
+        </Text>
+        <Pressable
+          accessibilityRole="link"
+          accessibilityLabel={strings('collectibles.carousel.provider')}
+          className="flex-row items-center gap-1"
+          onPress={() => Linking.openURL('https://collectorcrypt.com/')}
+        >
+          <Icon
+            name={IconName.Category}
+            size={IconSize.Sm}
+            color={IconColor.IconAlternative}
+          />
+          <Text variant={TextVariant.BodyXs} color={TextColor.TextAlternative}>
+            {strings('collectibles.carousel.provider')}
+          </Text>
+          <Icon
+            name={IconName.Arrow2UpRight}
+            size={IconSize.Xs}
+            color={IconColor.IconAlternative}
+          />
+        </Pressable>
       </View>
     </View>
   );

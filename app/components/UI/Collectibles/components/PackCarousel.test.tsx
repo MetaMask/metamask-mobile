@@ -63,7 +63,10 @@ describe('PackCarousel', () => {
     expect(
       screen.getByText(
         strings('collectibles.packs.open_price', {
-          price: getFormatters().formatCurrency(first.priceUsd, 'USD'),
+          price: getFormatters().formatCurrency(first.priceUsd, 'USD', {
+            minimumFractionDigits: 0,
+            maximumFractionDigits: 0,
+          }),
         }),
       ),
     ).toBeOnTheScreen();
