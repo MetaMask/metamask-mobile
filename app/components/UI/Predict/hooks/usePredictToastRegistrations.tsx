@@ -1,26 +1,15 @@
-import {
-  IconColor as ReactNativeDsIconColor,
-  IconSize as ReactNativeDsIconSize,
-  Spinner,
-  toast,
-  ToastSeverity,
-} from '@metamask/design-system-react-native';
+import { toast, ToastSeverity } from '@metamask/design-system-react-native';
 import { useNavigation } from '@react-navigation/native';
 import { toEvmCaipChainId } from '@metamask/multichain-network-controller';
 import type { AppNavigationProp } from '../../../../core/NavigationService/types';
 import { useQueryClient } from '@tanstack/react-query';
-import React, { useCallback, useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
 import { useSelector } from 'react-redux';
 import { strings } from '../../../../../locales/i18n';
-import { IconName } from '../../../../component-library/components/Icons/Icon';
-import { ToastVariants } from '../../../../component-library/components/Toast';
-import { ButtonVariants } from '../../../../component-library/components/Buttons/Button';
-import type { ToastRef } from '../../../../component-library/components/Toast/Toast.types';
 import { navigateToTransactionDetails } from '../../../../util/navigation/navigateToTransactionDetails';
 // eslint-disable-next-line import-x/no-restricted-paths -- TODO(ADR-0020): shared activity type-filter; route-isolation backlog
 import { ActivityTypeFilter } from '../../../Views/ActivityScreen/types';
 import type { ToastRegistration } from '../../../Nav/App/ControllerEventToastBridge';
-import { useAppThemeFromContext } from '../../../../util/theme';
 import { PredictEventValues } from '../constants/eventNames';
 import type { PredictTransactionStatusChangedPayload } from '../controllers/PredictController';
 import { getEvmAccountFromSelectedAccountGroup } from '../utils/accounts';
@@ -45,105 +34,6 @@ import {
   PREDICT_INFO_TOAST_ACCESSORY,
   PREDICT_PENDING_TOAST_ACCESSORY,
 } from '../utils/predictToasts';
-
-const showLegacyPendingToast = ({
-  showToast,
-  title,
-  description,
-  trackLabel,
-  onTrack,
-}: {
-  showToast: ToastRef['showToast'];
-  title: string;
-  description: string;
-  trackLabel?: string;
-  onTrack?: () => void;
-}) =>
-  showToast({
-    variant: ToastVariants.Icon,
-    labelOptions: [
-      { label: title, isBold: true },
-      { label: '\n', isBold: false },
-      { label: description, isBold: false },
-    ],
-    iconName: IconName.Loading,
-    hasNoTimeout: false,
-    startAccessory: (
-      <Spinner
-        color={ReactNativeDsIconColor.IconDefault}
-        spinnerIconProps={{ size: ReactNativeDsIconSize.Lg }}
-      />
-    ),
-    ...(trackLabel && onTrack
-      ? {
-          closeButtonOptions: {
-            label: trackLabel,
-            onPress: onTrack,
-            variant: ButtonVariants.Link,
-          },
-        }
-      : {}),
-  });
-
-const showLegacySuccessToast = ({
-  showToast,
-  title,
-  description,
-  iconColor,
-  iconName = IconName.Confirmation,
-}: {
-  showToast: ToastRef['showToast'];
-  title: string;
-  description: string;
-  iconColor: string;
-  iconName?: IconName;
-}) =>
-  showToast({
-    variant: ToastVariants.Icon,
-    labelOptions: [
-      { label: title, isBold: true },
-      { label: '\n', isBold: false },
-      { label: description, isBold: false },
-    ],
-    iconName,
-    iconColor,
-    hasNoTimeout: false,
-  });
-
-const showLegacyErrorToast = ({
-  showToast,
-  title,
-  description,
-  retryLabel,
-  onRetry,
-  iconColor,
-}: {
-  showToast: ToastRef['showToast'];
-  title: string;
-  description: string;
-  retryLabel?: string;
-  onRetry?: () => void;
-  iconColor: string;
-}) =>
-  showToast({
-    variant: ToastVariants.Icon,
-    labelOptions: [
-      { label: title, isBold: true },
-      { label: '\n', isBold: false },
-      { label: description, isBold: false },
-    ],
-    iconName: IconName.Error,
-    iconColor,
-    hasNoTimeout: false,
-    ...(retryLabel && onRetry
-      ? {
-          linkButtonOptions: {
-            label: retryLabel,
-            onPress: onRetry,
-          },
-        }
-      : {}),
-  });
 
 const showPendingToast = ({
   title,
@@ -228,7 +118,6 @@ export const usePredictToastRegistrations = (): ToastRegistration[] => {
   const { claim } = usePredictClaim();
   const { withdraw, withdrawTransaction } = usePredictWithdraw();
   const navigation = useNavigation<AppNavigationProp>();
-  const theme = useAppThemeFromContext();
 
   // Subscribe to account group changes so the hook re-renders when the user switches accounts
   useSelector(selectSelectedAccountGroupId);
@@ -236,7 +125,7 @@ export const usePredictToastRegistrations = (): ToastRegistration[] => {
   const selectedAddress = getEvmAccountFromSelectedAccountGroup()?.address;
   const normalizedSelectedAddress = selectedAddress?.toLowerCase() ?? '';
   const handleTransactionStatusChanged = useCallback(
-    (payload: unknown, showToast: ToastRef['showToast']): void => {
+    (payload: unknown): void => {
       const {
         type,
         status,
@@ -386,8 +275,7 @@ export const usePredictToastRegistrations = (): ToastRegistration[] => {
 
       if (type === 'withdraw') {
         if (status === 'approved') {
-          showLegacyPendingToast({
-            showToast,
+          showPendingToast({
             title: strings('predict.withdraw.withdrawing'),
             description: strings('predict.withdraw.withdrawing_subtitle'),
           });
@@ -408,18 +296,15 @@ export const usePredictToastRegistrations = (): ToastRegistration[] => {
             fallbackAmount,
           );
 
-          showLegacySuccessToast({
-            showToast,
+          showSuccessToast({
             title,
             description,
-            iconColor: theme.colors.success.default,
           });
           return;
         }
 
         if (status === 'failed') {
-          showLegacyErrorToast({
-            showToast,
+          showErrorToast({
             title: strings('predict.withdraw.error_title'),
             description: strings('predict.withdraw.error_description'),
             ...(canRetry
@@ -430,7 +315,6 @@ export const usePredictToastRegistrations = (): ToastRegistration[] => {
                   },
                 }
               : {}),
-            iconColor: theme.colors.error.default,
           });
           return;
         }
@@ -442,8 +326,7 @@ export const usePredictToastRegistrations = (): ToastRegistration[] => {
             queryKey: predictQueries.positions.keys.all(),
           });
 
-          showLegacyPendingToast({
-            showToast,
+          showPendingToast({
             title: strings('predict.order.prediction_in_progress'),
             description: strings(
               'predict.order.prediction_in_progress_description',
@@ -453,17 +336,11 @@ export const usePredictToastRegistrations = (): ToastRegistration[] => {
         }
 
         if (status === 'confirmed') {
-          showToast({
-            variant: ToastVariants.Icon,
-            iconName: IconName.Confirmation,
-            iconColor: theme.colors.success.default,
-            labelOptions: [
-              {
-                label: strings('predict.order.prediction_placed'),
-                isBold: true,
-              },
-            ],
+          toast({
+            title: strings('predict.order.prediction_placed'),
+            severity: ToastSeverity.Success,
             hasNoTimeout: false,
+            showCloseButton: false,
           });
           return;
         }
@@ -480,18 +357,10 @@ export const usePredictToastRegistrations = (): ToastRegistration[] => {
                   })
                 : strings('predict.order.post_deposit_order_failed_fallback');
 
-            showToast({
-              variant: ToastVariants.Icon,
-              labelOptions: [
-                {
-                  label: strings('predict.order.prediction_not_placed'),
-                  isBold: true,
-                },
-                { label: '\n', isBold: false },
-                { label: description, isBold: false },
-              ],
-              iconName: IconName.Error,
-              iconColor: theme.colors.error.default,
+            toast({
+              title: strings('predict.order.prediction_not_placed'),
+              description,
+              severity: ToastSeverity.Danger,
               hasNoTimeout: true,
             });
             return;
@@ -504,11 +373,9 @@ export const usePredictToastRegistrations = (): ToastRegistration[] => {
           if (bottomSheetEnabled && shouldSuppressLegacyOrderFailureToast()) {
             return;
           }
-          showLegacyErrorToast({
-            showToast,
+          showErrorToast({
             title: strings('predict.order.prediction_failed'),
             description: strings('predict.order.order_failed_generic'),
-            iconColor: theme.colors.error.default,
           });
           return;
         }
@@ -521,8 +388,6 @@ export const usePredictToastRegistrations = (): ToastRegistration[] => {
       navigation,
       normalizedSelectedAddress,
       queryClient,
-      theme.colors.error.default,
-      theme.colors.success.default,
       withdraw,
       withdrawTransaction?.amount,
     ],
