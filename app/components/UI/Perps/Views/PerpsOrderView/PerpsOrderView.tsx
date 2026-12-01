@@ -36,6 +36,7 @@ import {
   KeyValueRow,
   KeyValueRowVariant,
   toast,
+  BannerBaseActionButtonLayout,
 } from '@metamask/design-system-react-native';
 import { CHAIN_IDS } from '@metamask/transaction-controller';
 import { PaymentOverride } from '@metamask/transaction-pay-controller';
@@ -1462,6 +1463,7 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
                   actionButtonLabel: strings(
                     'social_leaderboard.post_trade_share.post_to_feed',
                   ),
+                  actionButtonLayout: BannerBaseActionButtonLayout.End,
                   actionButtonOnPress: () => {
                     const shareId = `share:${orderId}`;
                     toast.dismiss();

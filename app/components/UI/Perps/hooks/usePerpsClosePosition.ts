@@ -1,6 +1,9 @@
 import { useCallback, useState, useSyncExternalStore } from 'react';
 import { useSelector } from 'react-redux';
-import { toast } from '@metamask/design-system-react-native';
+import {
+  BannerBaseActionButtonLayout,
+  toast,
+} from '@metamask/design-system-react-native';
 import { strings } from '../../../../../locales/i18n';
 import { DevLogger } from '../../../../core/SDKConnect/utils/DevLogger';
 import Logger from '../../../../util/Logger';
@@ -491,6 +494,7 @@ export const usePerpsClosePosition = (
                       actionButtonLabel: strings(
                         'social_leaderboard.post_trade_share.post_to_feed',
                       ),
+                      actionButtonLayout: BannerBaseActionButtonLayout.End,
                       actionButtonOnPress: () => {
                         toast.dismiss();
                         openPostTradeComposer(

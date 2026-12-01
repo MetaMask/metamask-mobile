@@ -1,4 +1,5 @@
 import {
+  BannerBaseActionButtonLayout,
   IconSize as ReactNativeDsIconSize,
   Spinner,
   toast,
@@ -421,15 +422,23 @@ const usePerpsToasts = (): {
       pnlHeroCardShareButton: (
         position: Position,
         marketPrice?: string,
-      ): Pick<ToastOptions, 'actionButtonLabel' | 'actionButtonOnPress'> => ({
+      ): Pick<
+        ToastOptions,
+        'actionButtonLabel' | 'actionButtonOnPress' | 'actionButtonLayout'
+      > => ({
         actionButtonLabel: strings('perps.pnl_hero_card.share_button'),
+        actionButtonLayout: BannerBaseActionButtonLayout.End,
         actionButtonOnPress: () =>
           navigationHandlers.goToPnlHeroCard(position, marketPrice),
       }),
       goToActivityButton: (
         transactionId: string,
-      ): Pick<ToastOptions, 'actionButtonLabel' | 'actionButtonOnPress'> => ({
+      ): Pick<
+        ToastOptions,
+        'actionButtonLabel' | 'actionButtonOnPress' | 'actionButtonLayout'
+      > => ({
         actionButtonLabel: strings('perps.deposit.track'),
+        actionButtonLayout: BannerBaseActionButtonLayout.End,
         actionButtonOnPress: () =>
           navigationHandlers.goToActivity(
             transactionId,
@@ -1096,6 +1105,7 @@ const usePerpsToasts = (): {
                 }),
               ),
               actionButtonLabel: strings('perps.order.error.go_back'),
+              actionButtonLayout: BannerBaseActionButtonLayout.End,
               actionButtonOnPress: () => {
                 navigationHandlers.goToPerpsTab();
               },
