@@ -78,24 +78,3 @@ export const withdrawAmountIssue = (
  */
 export const normalizeWithdrawAmount = (amount: string): string =>
   amount.endsWith('.') ? amount.slice(0, -1) : amount;
-
-/**
- * Keeps the field to a withdrawable shape while it is typed: digits, one
- * decimal point, at most two decimals, no leading zeros. A trailing dot is
- * kept so the next digit types a decimal.
- */
-export const sanitizeWithdrawAmount = (next: string): string => {
-  const cleaned = next.replace(/[^0-9.]/gu, '');
-  const dotIndex = cleaned.indexOf('.');
-  const whole = (dotIndex === -1 ? cleaned : cleaned.slice(0, dotIndex))
-    .slice(0, 9)
-    .replace(/^0+(?=\d)/u, '');
-  if (dotIndex === -1) {
-    return whole;
-  }
-  const decimals = cleaned
-    .slice(dotIndex + 1)
-    .replace(/\./gu, '')
-    .slice(0, 2);
-  return `${whole.length > 0 ? whole : '0'}.${decimals}`;
-};
