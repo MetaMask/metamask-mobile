@@ -316,6 +316,24 @@ describe('MfaRecoveryService', () => {
       expect(controller.resume).toHaveBeenCalledTimes(1);
     });
 
+    it('resumes with the SIWE identifier so an interrupted register can read the secret back', async () => {
+      const controller = createController({ phase: 'writing' });
+      const { service } = createService({ controller });
+
+      await service.prepareRun();
+
+      expect(controller.resume).toHaveBeenCalledWith(SIWE);
+    });
+
+    it('does not resume when no operation is pending', async () => {
+      const controller = createController({ phase: 'idle' });
+      const { service } = createService({ controller });
+
+      await service.prepareRun();
+
+      expect(controller.resume).not.toHaveBeenCalled();
+    });
+
     it('falls back to the SRP signing key identifier when Auth approves no SIWE identifier', async () => {
       const { service } = createService();
 
@@ -666,6 +684,15 @@ describe('MfaRecoveryService', () => {
       await service.setUp({ approvalOperation: OPERATION });
 
       expect(controller.resume).toHaveBeenCalledTimes(1);
+    });
+
+    it('resumes with the SIWE identifier so an interrupted register can read the secret back', async () => {
+      const controller = createController({ epoch: 0, phase: 'writing' });
+      const { service } = createSetUpService({ controller });
+
+      await service.setUp({ approvalOperation: OPERATION });
+
+      expect(controller.resume).toHaveBeenCalledWith(SIWE);
     });
 
     it('continues when resume clears an unapplied pending operation with MutationRejectedError', async () => {

@@ -31,6 +31,7 @@ import type {
 } from '@metamask/seedless-onboarding-controller';
 import { bytesToHex } from '@metamask/utils';
 import Logger from '../../../util/Logger';
+import { createSiweIdentifier } from '../../Engine/controllers/mfa-recovery-controller/auth/identifier-auth-provider';
 import {
   createSrpSiweSignerFromMessenger,
   type SiweSigner,
@@ -196,7 +197,7 @@ export class MfaRecoveryService {
    */
   async prepareRun(): Promise<MfaRecoveryRunIdentifiers> {
     const address = await this.getSiweAddress();
-    await this.#resumePendingOperation();
+    await this.#resumePendingOperation(createSiweIdentifier(address));
     const { authIdentifiers } = await this.#messenger.call(
       'MfaRecoveryController:getIdentifiers',
     );
@@ -370,7 +371,7 @@ export class MfaRecoveryService {
         return 'already_enabled';
       }
 
-      await this.#resumePendingOperation();
+      await this.#resumePendingOperation(createSiweIdentifier(address));
 
       const loaded = await this.#messenger.call(
         'MfaRecoveryController:getIdentifiers',
@@ -494,12 +495,22 @@ export class MfaRecoveryService {
       .map(({ identifier }) => identifier);
   }
 
-  async #resumePendingOperation(): Promise<void> {
+  /**
+   * Finishes a pending escrow operation.
+   *
+   * @param readIdentifier - Enrolled identifier the controller reads a pending
+   * `register`'s Recovery Secret back with after a restart. Without it, resume
+   * throws `identifier_required` once more than one escrow is configured.
+   */
+  async #resumePendingOperation(readIdentifier?: Identifier): Promise<void> {
     if (
       (await this.#messenger.call('MfaRecoveryController:getPhase')) !== 'idle'
     ) {
       try {
-        await this.#messenger.call('MfaRecoveryController:resume');
+        await this.#messenger.call(
+          'MfaRecoveryController:resume',
+          readIdentifier,
+        );
       } catch (error) {
         if (error instanceof MutationRejectedError) {
           Logger.log('MfaRecovery cleared unapplied pending operation', {
