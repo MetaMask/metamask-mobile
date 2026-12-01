@@ -410,10 +410,19 @@ describe('loginWithNonceAndSeedlessAuthViaHandlers', () => {
       });
     });
 
-    it('uses native sign-in when it succeeds', async () => {
-      mockLoginHandler({ clientId: 'android-google-client' });
+    it('uses native sign-in when it succeeds, taking the provider token from the login result', async () => {
+      // Native sign-in returns only the ID token, so the auth server response
+      // has no provider_id_token.
+      const providerIdToken = tokenFor('0xabc');
+      mockLoginHandler({
+        providerIdToken,
+        clientId: 'android-google-client',
+        authResponse: authServerResponse(undefined),
+      });
 
-      await loginViaHandlers();
+      const result = await loginViaHandlers();
+
+      expect(result.providerIdToken).toBe(providerIdToken);
 
       expect(mockCreateLoginHandler).toHaveBeenCalledTimes(1);
       expect(mockCreateLoginHandler).toHaveBeenCalledWith(
