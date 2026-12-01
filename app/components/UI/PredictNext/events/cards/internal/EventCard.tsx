@@ -366,11 +366,7 @@ const OutcomeRow = ({
     <SharedOutcomeRow.Root>
       <Box className="min-w-0 flex-1 flex-row items-center gap-2">
         {imageUrl ? (
-          <OutcomeRowAvatar
-            key={imageUrl}
-            imageUrl={imageUrl}
-            testID={testID}
-          />
+          <OutcomeRowAvatar imageUrl={imageUrl} testID={testID} />
         ) : null}
         <SharedOutcomeRow.Label
           label={label}

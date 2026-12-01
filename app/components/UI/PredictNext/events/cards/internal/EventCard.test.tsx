@@ -1,6 +1,7 @@
 import React from 'react';
 import { StyleSheet } from 'react-native';
 import { fireEvent, render, screen } from '@testing-library/react-native';
+import { Image as ExpoImage } from 'expo-image';
 import { Theme, ThemeProvider } from '@metamask/design-system-twrnc-preset';
 import { darkTheme, lightTheme } from '@metamask/design-tokens';
 import type {
@@ -331,6 +332,58 @@ describe('EventCard.OutcomeRow', () => {
         HIDDEN,
       ),
     ).toHaveProp('source', 'https://example.com/next.png');
+  });
+
+  it('updates the avatar image in place when imageUrl changes without a prior error', () => {
+    const { value, valueMarket, valueOutcome, rerender } = renderRow({
+      askPrice: '0.42',
+      imageUrl: 'https://example.com/first.png',
+    });
+
+    expect(
+      screen.getByTestId(
+        'predict-next-outcome-event-1-yes-avatar-image',
+        HIDDEN,
+      ),
+    ).toHaveProp('source', 'https://example.com/first.png');
+
+    rerender(
+      <EventCard.OutcomeRow
+        event={value}
+        market={valueMarket}
+        outcome={valueOutcome}
+        imageUrl="https://example.com/second.png"
+        testID="predict-next-outcome-event-1-yes"
+      />,
+    );
+
+    expect(
+      screen.getByTestId(
+        'predict-next-outcome-event-1-yes-avatar-image',
+        HIDDEN,
+      ),
+    ).toHaveProp('source', 'https://example.com/second.png');
+  });
+
+  it('renders the row avatar without testIDs when testID is omitted', () => {
+    const value = event();
+    const valueMarket = value.markets[0];
+    const valueOutcome = outcome('yes', '0.42');
+
+    const view = render(
+      <EventCard.OutcomeRow
+        event={value}
+        market={valueMarket}
+        outcome={valueOutcome}
+        imageUrl="https://example.com/a.png"
+      />,
+    );
+
+    const image = view.UNSAFE_getByType(ExpoImage);
+    expect(image.props.source).toBe('https://example.com/a.png');
+    expect(image.props.testID).toBeUndefined();
+    expect(screen.queryAllByTestId(/avatar/, HIDDEN)).toHaveLength(0);
+    expect(screen.getByLabelText('Election winner, Yes 42%')).toBeOnTheScreen();
   });
 
   it('renders no avatar without an image', () => {
