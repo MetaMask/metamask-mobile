@@ -3198,7 +3198,9 @@ describe('PredictHome', () => {
         Engine.context.TransactionController.state.transactions = [
           {
             id: 'tx-submitted-match',
-            chainId: awaitingTransferDeposit.chainId,
+            // The matcher parses the wallet's hex chainId; the fixture stores
+            // Base Sepolia's decimal (84532).
+            chainId: `0x${awaitingTransferDeposit.next.chainId.toString(16)}`,
             status: TransactionStatus.submitted,
             hash: txHash,
             time: Date.parse(awaitingTransferDeposit.createdAt) - 300_000,
