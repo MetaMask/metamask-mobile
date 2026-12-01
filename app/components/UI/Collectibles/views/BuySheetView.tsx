@@ -120,13 +120,18 @@ export function BuySheetView({ name, priceUsd, onDismiss }: Props) {
         <FilterButtonGroup
           value={selectedOption}
           onChange={selectOption}
-          twClassName="gap-2"
+          className="w-full justify-between"
           accessibilityLabel={strings('collectibles.buy_sheet.quantity')}
         >
           {quantityOptions.map((option) => (
             <FilterButton
               key={option}
               value={option}
+              className={
+                selectedOption === option
+                  ? undefined
+                  : (pressed) => (pressed ? 'bg-muted-pressed' : 'bg-muted')
+              }
               accessibilityState={{ selected: selectedOption === option }}
             >
               {strings('collectibles.buy_sheet.pack_count', {
@@ -136,13 +141,18 @@ export function BuySheetView({ name, priceUsd, onDismiss }: Props) {
           ))}
           <FilterButton
             value={maxOption}
+            className={
+              selectedOption === maxOption
+                ? undefined
+                : (pressed) => (pressed ? 'bg-muted-pressed' : 'bg-muted')
+            }
             accessibilityState={{ selected: selectedOption === maxOption }}
           >
             {strings('collectibles.buy_sheet.max')}
           </FilterButton>
         </FilterButtonGroup>
 
-        <View className="gap-2">
+        <View>
           <BuySheetRow label={strings('collectibles.buy_sheet.auto_buyback')}>
             <Switch
               isOn={isAutoBuyback}
