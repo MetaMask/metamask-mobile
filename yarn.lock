@@ -11685,29 +11685,29 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@metamask/profile-sync-controller@npm:^36.1.2":
-  version: 36.1.2
-  resolution: "@metamask/profile-sync-controller@npm:36.1.2"
+"@metamask/profile-sync-controller@npm:^36.1.3":
+  version: 36.1.3
+  resolution: "@metamask/profile-sync-controller@npm:36.1.3"
   dependencies:
     "@metamask/address-book-controller": "npm:^8.0.0"
     "@metamask/base-controller": "npm:^10.1.0"
     "@metamask/controller-utils": "npm:^13.0.0"
     "@metamask/cryptography": "npm:^1.1.2"
     "@metamask/key-tree": "npm:^11.0.0"
-    "@metamask/keyring-controller": "npm:^28.2.1"
+    "@metamask/keyring-controller": "npm:^28.2.2"
     "@metamask/messenger": "npm:^3.0.0"
-    "@metamask/seedless-onboarding-controller": "npm:^12.0.0"
+    "@metamask/seedless-onboarding-controller": "npm:^13.0.0"
     "@metamask/superstruct": "npm:^3.4.1"
-    "@metamask/utils": "npm:^12.0.2"
+    "@metamask/utils": "npm:^12.1.0"
     "@noble/curves": "npm:^1.9.7"
     "@noble/hashes": "npm:^1.8.0"
     "@signinwithethereum/siwe": "npm:^4.2.1"
-    immer: "npm:^11.1.18"
+    immer: "npm:^11.2.10"
     loglevel: "npm:^1.9.2"
   peerDependencies:
     "@metamask/providers": ^22.0.0
     webextension-polyfill: ^0.10.0 || ^0.11.0 || ^0.12.0
-  checksum: 10/8ab88337bc1efa77e6d2c3b22e72111f621bbe05b5797d1b14e129511b50fa4c90aa08fa71c367523451c2c002a1ed61041827ab40a48b0efdf92677f8ad774f
+  checksum: 10/9c5fbad2a719f2ab9b7350e55df9ecca42da3fcdcfcc8ed1938df433377bb5f573032b50263cac2710371de1439f35b4bf91b80007f12b3410ea2db3f2ddd968
   languageName: node
   linkType: hard
 
@@ -11840,11 +11840,11 @@ __metadata:
 
 "@metamask/react-native-acm@patch:@metamask/react-native-acm@npm%3A1.2.0#~/.yarn/patches/@metamask-react-native-acm-npm-1.2.0-944bf863eb.patch":
   version: 1.2.0
-  resolution: "@metamask/react-native-acm@patch:@metamask/react-native-acm@npm%3A1.2.0#~/.yarn/patches/@metamask-react-native-acm-npm-1.2.0-944bf863eb.patch::version=1.2.0&hash=64ba31"
+  resolution: "@metamask/react-native-acm@patch:@metamask/react-native-acm@npm%3A1.2.0#~/.yarn/patches/@metamask-react-native-acm-npm-1.2.0-944bf863eb.patch::version=1.2.0&hash=f51aff"
   peerDependencies:
     react: "*"
     react-native: "*"
-  checksum: 10/7184538c9a2864b17f8ced8a5ff373763d064fbe197b192c4aba63af6a32eb893ce3236487fa3028eab597a9759a6bb6e31ec3b434f30458fdac34ccb8b5959c
+  checksum: 10/a6954d64d50a2b7e1dcfc3497256668dda63e7fc2adad3e33283a5079e88f05f6476b73b69e80c5e59ec82f9c4798ca59547a466662d8a33bece161c8e991559
   languageName: node
   linkType: hard
 
@@ -38925,7 +38925,7 @@ __metadata:
     "@metamask/preinstalled-example-snap": "npm:^0.8.1"
     "@metamask/profile-controller": "npm:^3.1.0"
     "@metamask/profile-metrics-controller": "npm:^5.3.0"
-    "@metamask/profile-sync-controller": "npm:^36.1.2"
+    "@metamask/profile-sync-controller": "npm:^36.1.3"
     "@metamask/providers": "npm:^18.3.1"
     "@metamask/ramps-controller": "patch:@metamask/ramps-controller@npm%3A30.1.0#~/.yarn/patches/@metamask-ramps-controller-npm-30.1.0-35a790070c.patch"
     "@metamask/react-data-query": "npm:^2.0.0"
@@ -39252,6 +39252,7 @@ __metadata:
     react-native-quick-base64: "npm:3.0.0"
     react-native-quick-crypto: "npm:^1.1.9"
     react-native-reanimated: "npm:4.5.3"
+    react-native-reanimated-carousel: "npm:5.2.2"
     react-native-release-profiler: "npm:^0.4.4"
     react-native-render-html: "npm:^6.3.4"
     react-native-reorderable-list: "npm:^0.18.1"
@@ -45753,6 +45754,21 @@ __metadata:
     expo:
       optional: true
   checksum: 10/3a72178f8fc3f84d41b0434b094041939ee34ab7514848d9846e3ec5fcd2cf633bc206725b292cd5e7004f5aa260c4e45bf17125973ef7f9e5eba8145969964d
+  languageName: node
+  linkType: hard
+
+"react-native-reanimated-carousel@npm:5.2.2":
+  version: 5.2.2
+  resolution: "react-native-reanimated-carousel@npm:5.2.2"
+  peerDependencies:
+    react: ">=18.0.0"
+    react-native: ">=0.80.0"
+    react-native-gesture-handler: ">=2.9.0 <4.0.0"
+    react-native-reanimated: ">=4.1.0"
+    react-native-worklets: ">=0.5.0"
+  bin:
+    rnrc-v5-codemod: scripts/codemods/v5.mjs
+  checksum: 10/1414e122ae71d07b8dbc3ff795fa0d9c99f9c5e8db6af66d217437ec7675bb09ce6cf2d4b8b61b5957165ac910f327762d0473aa6a20f9c9affb0af21d174fba
   languageName: node
   linkType: hard
 
