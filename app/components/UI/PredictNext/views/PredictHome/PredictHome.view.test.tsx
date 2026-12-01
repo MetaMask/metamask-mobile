@@ -38,10 +38,10 @@ import needsReviewDeposit from '../../contracts/v1/fixtures/funding-contract/nee
 import transferReportedDeposit from '../../contracts/v1/fixtures/funding-contract/transfer-reported.json';
 import { makeFailedDeposit } from '../../funding/deposit/testUtils';
 import { encodeUsdcTransfer } from '../../funding/deposit/usdcTransfer';
-import type { TransactionMeta } from '@metamask/transaction-controller';
 import {
   TransactionStatus,
   TransactionType,
+  type TransactionMeta,
 } from '@metamask/transaction-controller';
 import {
   clearAllSessionDepositTransfers,
