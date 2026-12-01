@@ -9649,20 +9649,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@metamask/authenticated-user-storage@npm:^4.1.0, @metamask/authenticated-user-storage@npm:^4.2.0":
-  version: 4.2.0
-  resolution: "@metamask/authenticated-user-storage@npm:4.2.0"
-  dependencies:
-    "@metamask/base-data-service": "npm:^2.1.0"
-    "@metamask/controller-utils": "npm:^13.0.0"
-    "@metamask/messenger": "npm:^3.0.0"
-    "@metamask/superstruct": "npm:^3.4.1"
-    "@metamask/utils": "npm:^12.0.2"
-  checksum: 10/9e4aeb450753af1fda64283c7a66bfe33d22a4f205660435412ac799e0ae24aa037b11a5b2346b2a8e10f30bd88f1dd3d4400ec8c6b57b26c159f3f7e2f64a26
-  languageName: node
-  linkType: hard
-
-"@metamask/authenticated-user-storage@npm:^4.3.0":
+"@metamask/authenticated-user-storage@npm:^4.1.0, @metamask/authenticated-user-storage@npm:^4.2.0, @metamask/authenticated-user-storage@npm:^4.3.0":
   version: 4.3.0
   resolution: "@metamask/authenticated-user-storage@npm:4.3.0"
   dependencies:
@@ -34914,14 +34901,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"immer@npm:^11.1.18, immer@npm:^11.2.10":
-  version: 11.2.10
-  resolution: "immer@npm:11.2.10"
-  checksum: 10/d7f70ead405377e0a2a0e41374ef75ee009b6a566e0ed473f9b0bbd45d686e104f1b9fb3c49f531259d86047be74ecb803d408d4e166b6f70b5dcb16c268655b
-  languageName: node
-  linkType: hard
-
-"immer@npm:^11.2.13":
+"immer@npm:^11.1.18, immer@npm:^11.2.10, immer@npm:^11.2.13":
   version: 11.2.13
   resolution: "immer@npm:11.2.13"
   checksum: 10/fd860750291def3974d996554108708c098b71561edfe7c8f946cd2471191fbb4cc1ad7825f86b40fa9c20e9df235686401cc1524ab657ccc3735aac56177de6
