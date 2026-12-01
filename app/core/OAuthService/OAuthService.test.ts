@@ -7,7 +7,10 @@ import { Web3AuthNetwork } from '@metamask/seedless-onboarding-controller';
 import { TraceName, TraceOperation, TraceContext } from '../../util/trace';
 import { signOut as acmSignOut } from '@metamask/react-native-acm';
 import { SET_SEEDLESS_ONBOARDING } from '../../actions/onboarding';
-import { getSeedlessTokensViaIdentifierLogin } from '../MfaRecovery/seedlessTokensViaIdentifierLogin';
+import {
+  getSeedlessTokensViaIdentifierLogin,
+  type IdentifierLoginTokens,
+} from '../MfaRecovery/seedlessTokensViaIdentifierLogin';
 
 const MOCK_JWT_TOKEN =
   'eyJhbGciOiJFUzI1NiIsInR5cCI6IkpXVCJ9.eyJlbWFpbCI6InN3bmFtOTA5QGdtYWlsLmNvbSIsInN1YiI6InN3bmFtOTA5QGdtYWlsLmNvbSIsImlzcyI6Im1ldGFtYXNrIiwiYXVkIjoibWV0YW1hc2siLCJpYXQiOjE3NDUyMDc1NjYsImVhdCI6MTc0NTIwNzg2NiwiZXhwIjoxNzQ1MjA3ODY2fQ.nXRRLB7fglRll7tMzFFCU0u7Pu6EddqEYf_DMyRgOENQ6tJ8OLtVknNf83_5a67kl_YKHFO-0PEjvJviPID6xg';
@@ -109,7 +112,7 @@ import OAuthLoginService from './OAuthService';
 const mockGetSeedlessTokensViaIdentifierLogin = jest.mocked(
   getSeedlessTokensViaIdentifierLogin,
 );
-const defaultIdentifierLoginTokens = () => ({
+const defaultIdentifierLoginTokens = (): IdentifierLoginTokens => ({
   authResponse: {
     id_token: MOCK_JWT_TOKEN,
     access_token: 'mock-access-token',
@@ -121,6 +124,13 @@ const defaultIdentifierLoginTokens = () => ({
   },
   userId: 'swnam909@gmail.com',
   accountName: 'swnam909@gmail.com',
+  recoverySession: {
+    token: {} as IdentifierLoginTokens['recoverySession']['token'],
+    proofPrivateKey: new Uint8Array(32),
+    requestId: 'request-id',
+    ephemeralPrivateKey: new Uint8Array(32),
+    pkE: new Uint8Array(32),
+  },
 });
 const defaultLoginHandlerResponse = () => ({
   idToken: MOCK_JWT_TOKEN,

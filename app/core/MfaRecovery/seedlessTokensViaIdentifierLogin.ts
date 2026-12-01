@@ -7,6 +7,7 @@ import {
 import { AUTH_CONNECTION_OIDC_ISSUERS } from './identifierAuthProvider';
 import type {
   Identifier,
+  IdentifierSession,
   SeedlessAuthData,
 } from '@metamask/mfa-recovery-controller';
 
@@ -26,6 +27,13 @@ export interface IdentifierLoginTokens {
   authResponse: AuthResponse;
   userId: string;
   accountName?: string;
+  /**
+   * Key-bound session from the same login, without `seedlessAuthData`. Meant
+   * for `MfaRecoveryController.getRecoverySecret` once recovery with MFA
+   * factors is wired; social login does not use it yet. It holds ephemeral
+   * private keys and expires minutes after login, so do not persist it.
+   */
+  recoverySession: Omit<IdentifierSession, 'seedlessAuthData'>;
 }
 
 const getMfaRecoveryController = () => {
@@ -63,9 +71,9 @@ const toAuthResponse = (seedlessAuthData: SeedlessAuthData): AuthResponse => {
 
 /**
  * Runs the social login as a key-bound identifier login
- * (`MfaRecoveryController.authenticateIdentifier`) and returns only the
- * auth-server tokens that {@link OAuthService.handleOAuthLogin} feeds into
- * seedless authenticate. The key-bound session is dropped.
+ * (`MfaRecoveryController.authenticateIdentifier`) and returns the auth-server
+ * tokens that {@link OAuthService.handleOAuthLogin} feeds into seedless
+ * authenticate, plus the key-bound recovery session.
  *
  * Mobile checks that `seedlessAuthData` (including `revokeToken`) is present
  * and, when `expectedSeedlessUserId` is set, that the account matches.
@@ -82,7 +90,7 @@ export async function getSeedlessTokensViaIdentifierLogin({
 }: IdentifierLoginOptions): Promise<IdentifierLoginTokens> {
   const MfaRecoveryController = getMfaRecoveryController();
 
-  const { seedlessAuthData } =
+  const { seedlessAuthData, ...recoverySession } =
     await MfaRecoveryController.authenticateIdentifier(
       buildOidcIdentifier({ authConnection }),
     );
@@ -104,6 +112,7 @@ export async function getSeedlessTokensViaIdentifierLogin({
     authResponse: toAuthResponse(seedlessAuthData),
     userId: seedlessAuthData.userId,
     accountName: seedlessAuthData.socialLoginEmail,
+    recoverySession,
   };
 }
 

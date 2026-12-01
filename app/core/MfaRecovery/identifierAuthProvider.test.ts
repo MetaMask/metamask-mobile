@@ -279,10 +279,11 @@ describe('loginWithNonceAndSeedlessAuthViaHandlers', () => {
 
     const result = await loginViaHandlers();
 
+    expect(mockCreateLoginHandler).toHaveBeenCalledTimes(1);
     expect(mockCreateLoginHandler).toHaveBeenCalledWith(
       Platform.OS,
       AuthConnection.Google,
-      Platform.OS === 'android',
+      false,
       { nonce: '0xabc' },
     );
     expect(getAuthTokens).toHaveBeenCalledWith(
@@ -392,28 +393,91 @@ describe('loginWithNonceAndSeedlessAuthViaHandlers', () => {
     );
   });
 
-  it('forces browser fallback for Android Google nonce logins', async () => {
+  describe('on Android Google', () => {
     const previousOs = Platform.OS;
-    Object.defineProperty(Platform, 'OS', {
-      configurable: true,
-      value: 'android',
-    });
-    mockLoginHandler({
-      clientId: 'android-google-client',
-      userInfo: { userId: 'auth-sub', accountName: 'a@b.com' },
+
+    beforeEach(() => {
+      Object.defineProperty(Platform, 'OS', {
+        configurable: true,
+        value: 'android',
+      });
     });
 
-    await loginViaHandlers();
+    afterEach(() => {
+      Object.defineProperty(Platform, 'OS', {
+        configurable: true,
+        value: previousOs,
+      });
+    });
 
-    expect(mockCreateLoginHandler).toHaveBeenCalledWith(
-      'android',
-      AuthConnection.Google,
-      true,
-      { nonce: '0xabc' },
-    );
-    Object.defineProperty(Platform, 'OS', {
-      configurable: true,
-      value: previousOs,
+    it('uses native sign-in when it succeeds', async () => {
+      mockLoginHandler({ clientId: 'android-google-client' });
+
+      await loginViaHandlers();
+
+      expect(mockCreateLoginHandler).toHaveBeenCalledTimes(1);
+      expect(mockCreateLoginHandler).toHaveBeenCalledWith(
+        'android',
+        AuthConnection.Google,
+        false,
+        { nonce: '0xabc' },
+      );
+    });
+
+    it('retries in the browser with the same nonce when native sign-in cannot be used', async () => {
+      const providerIdToken = tokenFor('0xabc');
+      const { getAuthTokens } = mockLoginHandler({
+        providerIdToken,
+        clientId: 'android-google-client',
+      });
+      const nativeLogin = jest
+        .fn()
+        .mockRejectedValue(
+          new OAuthError(
+            'Credential Manager failed',
+            OAuthErrorType.GoogleLoginOneTapFailure,
+          ),
+        );
+      mockCreateLoginHandler.mockReturnValueOnce({
+        login: nativeLogin,
+        getAuthTokens: jest.fn(),
+        getUserInfo: jest.fn(),
+        options: { clientId: 'android-google-client' },
+      } as never);
+
+      const result = await loginViaHandlers();
+
+      expect(nativeLogin).toHaveBeenCalledTimes(1);
+      expect(mockCreateLoginHandler).toHaveBeenNthCalledWith(
+        1,
+        'android',
+        AuthConnection.Google,
+        false,
+        { nonce: '0xabc' },
+      );
+      expect(mockCreateLoginHandler).toHaveBeenNthCalledWith(
+        2,
+        'android',
+        AuthConnection.Google,
+        true,
+        { nonce: '0xabc' },
+      );
+      expect(getAuthTokens).toHaveBeenCalledTimes(1);
+      expect(result.providerIdToken).toBe(providerIdToken);
+    });
+
+    it('does not retry in the browser when the user cancels', async () => {
+      const cancel = new OAuthError(
+        'user cancelled',
+        OAuthErrorType.UserCancelled,
+      );
+      mockLoginHandler({
+        clientId: 'android-google-client',
+        login: jest.fn().mockRejectedValue(cancel),
+      });
+
+      await expect(loginViaHandlers()).rejects.toBe(cancel);
+      expect(mockCreateLoginHandler).toHaveBeenCalledTimes(1);
     });
   });
 

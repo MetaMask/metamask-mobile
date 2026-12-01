@@ -323,6 +323,8 @@ export class OAuthService {
         });
       },
     );
+    // `tokens.recoverySession` stays unused until recovery with MFA factors
+    // reads it through `MfaRecoveryController.getRecoverySecret`.
     return {
       data: tokens.authResponse,
       clientId: loginHandler.options.clientId,

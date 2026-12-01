@@ -145,6 +145,19 @@ describe('getSeedlessTokensViaIdentifierLogin', () => {
     expect(result.accountName).toBe('a@b.com');
   });
 
+  it('returns the key-bound recovery session without seedlessAuthData', async () => {
+    getMockMfaRecoveryController().authenticateIdentifier.mockResolvedValue(
+      sessionWithSeedless(),
+    );
+
+    const { recoverySession } = await getSeedlessTokensViaIdentifierLogin({
+      authConnection,
+    });
+
+    expect(recoverySession).toEqual(keyBoundSessionFields);
+    expect(recoverySession).not.toHaveProperty('seedlessAuthData');
+  });
+
   it('fails when seedlessAuthData is missing', async () => {
     getMockMfaRecoveryController().authenticateIdentifier.mockResolvedValue({
       ...keyBoundSessionFields,

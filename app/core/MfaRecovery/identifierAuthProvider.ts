@@ -17,6 +17,7 @@ import {
   toBase64UrlSafe,
 } from '../OAuthService/OAuthLoginHandlers/utils';
 import { OAuthError, OAuthErrorType } from '../OAuthService/error';
+import { shouldAttemptAndroidGoogleBrowserFallback } from '../OAuthService/socialLoginAnalytics';
 import { getAuthConnectionIdFromClientId } from '../OAuthService/OAuthService';
 import { fromByteArray } from 'react-native-quick-base64';
 import ReduxService from '../redux';
@@ -155,24 +156,30 @@ const buildSeedlessAuthData = (
  */
 export const loginWithNonceAndSeedlessAuthViaHandlers: LoginWithNonceAndSeedlessAuth =
   async ({ authConnection, nonce }) => {
-    const useBrowserFallback =
-      Platform.OS === 'android' && authConnection === AuthConnection.Google;
-
     const telegramLoginEnabled =
       authConnection === AuthConnection.Telegram
         ? selectTelegramLoginEnabled(ReduxService.store.getState())
         : undefined;
 
-    const handler = createLoginHandler(
-      Platform.OS,
-      authConnection,
-      useBrowserFallback,
-      {
+    const createHandler = (useBrowserFallback: boolean) =>
+      createLoginHandler(Platform.OS, authConnection, useBrowserFallback, {
         nonce,
         ...(telegramLoginEnabled !== undefined ? { telegramLoginEnabled } : {}),
-      },
-    );
-    const result = await handler.login();
+      });
+
+    let handler = createHandler(false);
+    let result;
+    try {
+      result = await handler.login();
+    } catch (error) {
+      // Android Google native sign-in rejects instead of using legacy Google
+      // Sign-In (which drops the nonce); retry in the browser with the same nonce.
+      if (!shouldAttemptAndroidGoogleBrowserFallback(error, authConnection)) {
+        throw error;
+      }
+      handler = createHandler(true);
+      result = await handler.login();
+    }
     if (!result) {
       throw new OAuthError(
         `MFA recovery: ${authConnection} login was cancelled`,
