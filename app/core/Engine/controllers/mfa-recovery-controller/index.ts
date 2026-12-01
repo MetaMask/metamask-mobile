@@ -40,7 +40,7 @@ function withoutLegacyPendingOperation(
 
 /**
  * Initializes the MFA recovery controller with the Cubist escrow, the
- * platform passkey sheet, and nonce-bound social sign-in.
+ * platform passkey sheet, and SIWE signing with the primary SRP.
  */
 export const mfaRecoveryControllerInit: MessengerClientInitFunction<
   MfaRecoveryController,
@@ -107,13 +107,6 @@ export const mfaRecoveryControllerInit: MessengerClientInitFunction<
     identifierAuthProvider: new RecoveryIdentifierRouter({
       getPasskeyAssertion: mobilePasskeyAdapter.get,
       siweSigner: createSrpSiweSignerFromMessenger(initMessenger),
-      getSocialIdToken: async (nonce) => {
-        // Dynamic import: OAuthService imports Engine, which imports this module.
-        const { default: OAuthService } = await import(
-          '../../../OAuthService/OAuthService'
-        );
-        return await OAuthService.getSocialIdTokenForNonce(nonce);
-      },
     }),
     trustedIdentifierStore: new UserStorageTrustedIdentifierStore({
       messenger: getUserStorageTrustedIdentifierStoreMessenger(initMessenger),
