@@ -37,7 +37,12 @@ async function disconnect({
     // The user asked to end the session. Close the socket and drop the origin
     // stamp even when the remote does not ack, so the channel cannot keep its
     // authority for a later reconnect.
-    instance.remote.disconnect();
+    instance.remote.disconnect().catch((error) => {
+      DevLogger.log(
+        `Connection::disconnect() context=${context} id=${instance.channelId} remote disconnect failed`,
+        error,
+      );
+    });
     removeOriginProvenance(instance.channelId);
     return true;
   }

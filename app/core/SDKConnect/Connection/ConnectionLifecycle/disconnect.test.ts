@@ -24,6 +24,7 @@ describe('disconnect', () => {
     jest.clearAllMocks();
 
     mockRemoteSendMessage.mockResolvedValue(true);
+    mockRemoteDisconnect.mockResolvedValue(true);
 
     mockConnection = {
       channelId: 'testChannelId',
@@ -139,6 +140,19 @@ describe('disconnect', () => {
 
       await disconnect({ instance: mockConnection, terminate: true });
 
+      expect(getOriginProvenance('testChannelId')).toBeUndefined();
+    });
+
+    it('drops the provenance when closing the remote rejects', async () => {
+      stampTestProvenance();
+      mockRemoteDisconnect.mockRejectedValue(new Error('close failed'));
+
+      const result = await disconnect({
+        instance: mockConnection,
+        terminate: true,
+      });
+
+      expect(result).toBe(true);
       expect(getOriginProvenance('testChannelId')).toBeUndefined();
     });
 

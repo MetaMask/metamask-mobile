@@ -22070,11 +22070,6 @@
       "count": 3
     }
   },
-  "app/core/SDKConnect/Connection/ConnectionLifecycle/disconnect.ts": {
-    "typescript/no-floating-promises": {
-      "count": 1
-    }
-  },
   "app/core/SDKConnect/Connection/ConnectionLifecycle/pause.ts": {
     "typescript/no-floating-promises": {
       "count": 1
