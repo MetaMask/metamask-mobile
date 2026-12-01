@@ -215,7 +215,10 @@ const NetworkConnectMultiSelector = ({
     () => (
       <SafeAreaView>
         <View style={styles.bottomSheetContainer}>
-          <BottomSheetHeader onBack={onBack}>
+          <BottomSheetHeader
+            onBack={onBack}
+            backButtonProps={{ testID: 'sheet-header-back-button' }}
+          >
             {strings('networks.edit_networks_title')}
           </BottomSheetHeader>
           <View style={styles.bodyContainer}>{renderSelectAllCheckbox()}</View>
