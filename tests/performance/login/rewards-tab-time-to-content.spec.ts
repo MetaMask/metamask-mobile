@@ -1,10 +1,11 @@
 import { test as perfTest } from '../../framework/fixtures/playwright';
 import TimerHelper from '../../framework/TimerHelper';
 import { loginToAppPlaywright } from '../../flows/wallet.flow';
-import { AppiumAssertions } from '../../framework';
+import { Utilities } from '../../framework';
 import TabBarComponent from '../../page-objects/wallet/TabBarComponent';
 import ToastModal from '../../page-objects/wallet/ToastModal';
 import RewardsView from '../../page-objects/Rewards/RewardsView';
+import RewardsMoneyView from '../../page-objects/Rewards/RewardsMoneyView';
 import {
   Performance,
   PerformanceLogin,
@@ -12,30 +13,55 @@ import {
 } from '../../tags.performance.js';
 import { enableHermesAppProfiling } from '../helpers/appProfiling';
 
-const waitForFirstSuccessful = async <T>(promises: Promise<T>[]): Promise<T> =>
-  await new Promise<T>((resolve, reject) => {
-    let rejectedCount = 0;
+const REWARDS_CONTENT_TIMEOUT_MS = 30_000;
+// Per-element probe. Kept short so the loop re-checks both dashboards quickly.
+const REWARDS_PROBE_TIMEOUT_MS = 500;
 
-    promises.forEach((promise) => {
-      promise.then(resolve).catch(() => {
-        rejectedCount += 1;
-        if (rejectedCount === promises.length) {
-          reject(
-            new Error(
-              'Rewards content was not visible: dashboard title and modal were both absent',
-            ),
-          );
-        }
-      });
-    });
-  });
+/**
+ * Resolves with the first Rewards dashboard that paints.
+ *
+ * A WebDriver session runs one command at a time, so the two dashboards are
+ * probed in turn rather than raced. Racing them (the previous approach) queued
+ * commands behind each other and inflated the measured time.
+ */
+const waitForRewardsDashboard = async (): Promise<
+  'dashboard' | 'money_dashboard'
+> => {
+  const deadline = Date.now() + REWARDS_CONTENT_TIMEOUT_MS;
+
+  while (Date.now() < deadline) {
+    if (
+      await Utilities.isElementVisible(
+        RewardsView.title,
+        REWARDS_PROBE_TIMEOUT_MS,
+      )
+    ) {
+      return 'dashboard';
+    }
+    if (
+      await Utilities.isElementVisible(
+        RewardsMoneyView.dashboard,
+        REWARDS_PROBE_TIMEOUT_MS,
+      )
+    ) {
+      return 'money_dashboard';
+    }
+  }
+
+  throw new Error(
+    `Rewards content was not visible within ${REWARDS_CONTENT_TIMEOUT_MS}ms: neither the dashboard title nor the Money dashboard appeared`,
+  );
+};
 
 /*
  * Scenario: Rewards tab time-to-content
  *
- * Measures how long it takes after tapping Rewards until meaningful content is
- * visible for the account state. Opted-in and not-yet-joined accounts both
- * land on the Rewards dashboard shell (`rewards-view-title`).
+ * Measures how long it takes after tapping Rewards until the first dashboard
+ * paints. The Rewards tab opens on one of two homes, depending on the account:
+ * - Points dashboard (`rewards-view-title`), including accounts that have not
+ *   joined.
+ * - Money dashboard (`rewards-money-dashboard`), for referrer and referee
+ *   accounts. It renders only once its loading and pending states have settled.
  *
  * Permanent dashboard body content is still evolving, so this gate intentionally
  * stops at the stable shell rather than season/points UI.
@@ -60,24 +86,7 @@ perfTest.describe(
         await TabBarComponent.tapRewards();
 
         await rewardsContentTimer.measure(async () => {
-          await waitForFirstSuccessful([
-            // Dashboard shell title, including accounts that have not joined.
-            AppiumAssertions.expectElementToBeVisible(RewardsView.title, {
-              description: 'Rewards dashboard title should be visible',
-            }).then(() => 'dashboard' as const),
-
-            // Opted-in with unlinked accounts: "Don't miss out" bottom-sheet modal.
-            // This modal appears on the first visit and blocks iOS accessibility to
-            // the underlying content. Detecting it here ensures the timer stops as
-            // soon as any rewards UI is interactive.
-            AppiumAssertions.expectElementToBeVisible(
-              RewardsView.dontMissOutModalButton,
-              {
-                description:
-                  'Rewards modal confirm button should be visible (Add accounts)',
-              },
-            ).then(() => 'modal' as const),
-          ]);
+          await waitForRewardsDashboard();
         });
 
         performanceTracker.addTimer(rewardsContentTimer);
