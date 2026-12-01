@@ -1,11 +1,14 @@
 import React from 'react';
-import { StyleSheet } from 'react-native';
-import { TextColor } from '@metamask/design-system-react-native';
+import {
+  AvatarToken,
+  AvatarTokenSize,
+  TextColor,
+} from '@metamask/design-system-react-native';
 import renderWithProvider from '../../../../../../../util/test/renderWithProvider';
-import { mockTheme } from '../../../../../../../util/theme';
 import { strings } from '../../../../../../../../locales/i18n';
 import { createVaultCompositionComponent } from '../../../../__fixtures__/moneyVaultComposition';
-import { getVaultCompositionComponentColor } from '../MoneyVaultCompositionChart/MoneyVaultCompositionChart.utils';
+import aaveTokenRound from '../../../../../../../images/aave-token-round.png';
+import morphoLogoRound from '../../../../../../../images/morpho-logo-round.png';
 import MoneyVaultCompositionMarketRow from './MoneyVaultCompositionMarketRow';
 import { MoneyVaultCompositionMarketRowTestIds } from './MoneyVaultCompositionMarketRow.testIds';
 
@@ -64,6 +67,110 @@ describe('MoneyVaultCompositionMarketRow', () => {
         MoneyVaultCompositionMarketRowTestIds.APY(component.component_key),
       ),
     ).toHaveTextContent('5.1%');
+  });
+
+  it('renders the bundled Aave icon for Aave markets', () => {
+    const component = createVaultCompositionComponent({
+      component_key: 'aave_v3_musd',
+      protocol: 'aave_v3',
+    });
+
+    const { UNSAFE_getByType: getByType } = renderWithProvider(
+      <MoneyVaultCompositionMarketRow
+        component={component}
+        networkLabel="Monad"
+      />,
+    );
+
+    expect(getByType(AvatarToken).props).toEqual(
+      expect.objectContaining({
+        name: 'mUSD',
+        size: AvatarTokenSize.Lg,
+        src: aaveTokenRound,
+      }),
+    );
+  });
+
+  it('renders the bundled Morpho icon for Morpho markets', () => {
+    const component = createVaultCompositionComponent({
+      component_key: 'morpho_v2_musd',
+      protocol: 'morpho_v2',
+    });
+
+    const { UNSAFE_getByType: getByType } = renderWithProvider(
+      <MoneyVaultCompositionMarketRow
+        component={component}
+        networkLabel="Monad"
+      />,
+    );
+
+    expect(getByType(AvatarToken).props).toEqual(
+      expect.objectContaining({
+        name: 'mUSD',
+        size: AvatarTokenSize.Lg,
+        src: morphoLogoRound,
+      }),
+    );
+  });
+
+  it('renders the mUSD CDN icon for cash reserves', () => {
+    const component = createVaultCompositionComponent({
+      component_key: 'direct_idle_musd',
+      protocol: 'liquidity_buffer',
+    });
+
+    const { UNSAFE_getByType: getByType } = renderWithProvider(
+      <MoneyVaultCompositionMarketRow
+        component={component}
+        networkLabel="Monad"
+      />,
+    );
+
+    expect(getByType(AvatarToken).props.src).toEqual({
+      uri: 'https://static.cx.metamask.io/api/v2/tokenIcons/assets/eip155/143/erc20/0xaca92e438df0b2401ff60da7e4337b687a2435da.png',
+    });
+  });
+
+  it('renders the USDC CDN icon for cash reserves', () => {
+    const component = createVaultCompositionComponent({
+      component_key: 'direct_idle_usdc',
+      protocol: 'liquidity_buffer',
+      assets: [{ asset_symbol: 'USDC', amount: '1', value_usd: '1' }],
+    });
+
+    const { UNSAFE_getByType: getByType } = renderWithProvider(
+      <MoneyVaultCompositionMarketRow
+        component={component}
+        networkLabel="Monad"
+      />,
+    );
+
+    expect(getByType(AvatarToken).props.src).toEqual({
+      uri: 'https://static.cx.metamask.io/api/v2/tokenIcons/assets/eip155/143/erc20/0x754704bc059f8c67012fed69bc8a327a5aafb603.png',
+    });
+  });
+
+  it('renders the asset symbol fallback when a cash reserve is unmapped', () => {
+    const component = createVaultCompositionComponent({
+      component_key: 'direct_idle_musd',
+      protocol: 'liquidity_buffer',
+      assets: [{ asset_symbol: 'USDT', amount: '1', value_usd: '1' }],
+    });
+
+    const { UNSAFE_getByType: getByType } = renderWithProvider(
+      <MoneyVaultCompositionMarketRow
+        component={component}
+        networkLabel="Monad"
+      />,
+    );
+
+    expect(getByType(AvatarToken).props).toEqual(
+      expect.objectContaining({
+        name: 'USDT',
+        size: AvatarTokenSize.Lg,
+        src: undefined,
+      }),
+    );
   });
 
   it('renders unavailable when estimated APY is null', () => {
@@ -180,34 +287,18 @@ describe('MoneyVaultCompositionMarketRow', () => {
     ).toHaveTextContent('12.4%');
   });
 
-  it('uses the shared chart color and hides the indicator from accessibility', () => {
+  it('marks positive APY as successful text', () => {
     const component = createVaultCompositionComponent({
-      component_key: 'aave_v3_musd',
-      protocol: 'aave_v3',
       estimated_total_annual_rate: '0.051',
     });
 
-    const { getByTestId, UNSAFE_getAllByProps: getAllByProps } =
-      renderWithProvider(
-        <MoneyVaultCompositionMarketRow
-          component={component}
-          networkLabel="Monad"
-        />,
-      );
-    const row = getByTestId(
-      MoneyVaultCompositionMarketRowTestIds.ROW(component.component_key),
+    const { UNSAFE_getAllByProps: getAllByProps } = renderWithProvider(
+      <MoneyVaultCompositionMarketRow
+        component={component}
+        networkLabel="Monad"
+      />,
     );
-    const indicator = getByTestId(
-      MoneyVaultCompositionMarketRowTestIds.INDICATOR(component.component_key),
-    );
-    expect(row.props.accessible).toBe(false);
-    expect(indicator.props.accessible).toBe(false);
-    expect(StyleSheet.flatten(indicator.props.style).backgroundColor).toBe(
-      getVaultCompositionComponentColor(
-        component.component_key,
-        mockTheme.colors,
-      ),
-    );
+
     expect(
       getAllByProps({
         testID: MoneyVaultCompositionMarketRowTestIds.APY(
