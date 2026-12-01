@@ -9,7 +9,7 @@ import {
 import { strings } from '../../../../../../locales/i18n';
 import { useTheme } from '../../../../../util/theme';
 import type { PredictEvent, PredictMarket, PredictOutcome } from '../../types';
-import { formatAskPrice } from '../shared/formatting';
+import { formatAskPricePercent } from '../shared/formatting';
 import { isOutcomeTradeable } from '../shared/tradeable';
 import { OutcomeRow as SharedOutcomeRow } from '../shared/ui';
 import {
@@ -140,11 +140,11 @@ const getTrendingRows = (markets: readonly PredictMarket[]): TrendingRow[] =>
 
 const LiveMarker = ({ eventId }: { eventId: string }) => (
   <Box
-    twClassName="flex-row items-center gap-1"
+    className="flex-row items-center gap-1"
     testID={`predict-next-event-live-${eventId}`}
   >
     <Box
-      twClassName="h-2 w-2 rounded-full bg-success-default"
+      className="size-2 rounded-full bg-success-default"
       testID={`predict-next-event-live-dot-${eventId}`}
     />
     <Text
@@ -176,23 +176,23 @@ const TrendingMarketRow = ({
   onOrder,
 }: TrendingMarketRowProps) => {
   const { colors } = useTheme();
-  const price = formatAskPrice(outcome.askPrice);
+  const price = formatAskPricePercent(outcome.askPrice);
 
   return (
     <SharedOutcomeRow.Root
       testID={`predict-next-outcome-row-${event.id}-${market.id}`}
     >
-      <Box twClassName="min-w-0 flex-1">
+      <Box className="min-w-0 flex-1">
         <Text
-          variant={TextVariant.BodyMd}
-          fontWeight={FontWeight.Bold}
+          variant={TextVariant.BodySm}
+          fontWeight={FontWeight.Medium}
           numberOfLines={1}
         >
           {outcome.label}
         </Text>
         <Text
           variant={TextVariant.BodyXs}
-          fontWeight={FontWeight.Medium}
+          fontWeight={FontWeight.Regular}
           color={TextColor.TextAlternative}
           numberOfLines={1}
         >
@@ -244,7 +244,7 @@ const TrendingStandardCard = ({
           fontWeight={FontWeight.Medium}
           color={TextColor.TextAlternative}
           numberOfLines={1}
-          twClassName="min-w-0 flex-1"
+          className="min-w-0 flex-1"
           testID={`predict-next-event-category-${event.id}`}
         >
           {category}

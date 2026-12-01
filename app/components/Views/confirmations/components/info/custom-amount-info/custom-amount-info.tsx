@@ -12,6 +12,7 @@ import {
   TransactionType,
   hasTransactionType,
 } from '@metamask/transaction-controller';
+import { BUY_FALLBACK_PAY_TYPES } from '../../../constants/confirmations';
 import { AlertMessage } from '../../alerts/alert-message';
 import { PayTokenAmount, PayTokenAmountSkeleton } from '../../pay-token-amount';
 import { BalanceProjection } from '../../../../../UI/Money/components/BalanceProjection';
@@ -499,17 +500,15 @@ export const CustomAmountInfo: React.FC<CustomAmountInfoProps> = memo(
       Boolean(accountOverride) &&
       (hasAccountNoFunds || stage === CustomAmountStage.Loading);
 
-    // A skipped prefill means nothing can fund the deposit, so a Predict
-    // deposit falls back to Buy instead of an empty page (PRED-1533).
-    const isPredictDepositWithoutPrefill =
+    const showBuyForSkippedPrefill =
       skipDepositPrefill &&
-      hasTransactionType(transactionMeta, [TransactionType.predictDeposit]);
+      hasTransactionType(transactionMeta, BUY_FALLBACK_PAY_TYPES);
 
     const showBuyButton =
       (!hasPaymentOption || hasAccountNoFunds) &&
       !hideBuyForNoFunds &&
       !isPayAccountLoading &&
-      (!isDepositPrefillEnabled || isPredictDepositWithoutPrefill);
+      (!isDepositPrefillEnabled || showBuyForSkippedPrefill);
 
     const alertMessage =
       alertMessageBase ??

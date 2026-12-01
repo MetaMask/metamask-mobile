@@ -9,10 +9,23 @@ export const SIGNATURE_APPROVAL_TYPES = [
   ApprovalType.PersonalSign,
 ];
 
+// Buy crypto when a skipped prefill means nothing can fund the deposit.
+// Money account deposit is excluded (CONF-2285, PRED-1533).
+export const BUY_FALLBACK_PAY_TYPES: TransactionType[] = [
+  TransactionType.perpsDeposit,
+  TransactionType.predictDeposit,
+];
+
 export const MONEY_ACCOUNT_DEPOSIT_TYPES = [
   TransactionType.moneyAccountDeposit,
   TransactionType.membershipSubscription,
 ];
+
+/**
+ * Transaction types where Pay cannot resolve the source balance for Max, so
+ * Max is requested as the entered balance net of fees instead of `isMaxAmount`.
+ */
+export const NO_PAY_MAX_BALANCE_TYPES = [TransactionType.perpsLighterWithdraw];
 
 export const CONVERT_DEPOSIT_TYPES = [
   TransactionType.moneyAccountDeposit,

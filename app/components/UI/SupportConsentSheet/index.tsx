@@ -83,7 +83,7 @@ const SupportConsentSheet = () => {
       >
         {strings('support_consent.title')}
       </BottomSheetHeaderGlass>
-      <Text variant={TextVariant.BodyMd} twClassName="px-4 pb-4">
+      <Text variant={TextVariant.BodyMd} className="px-4 pb-4">
         {strings('support_consent.description')}
       </Text>
       <Checkbox
