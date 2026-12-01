@@ -93,6 +93,7 @@ const mockCreateQrSyncWalletClient =
   >;
 
 const VALID_SESSION_ID = '11111111-2222-3333-4444-555555555555';
+const SECOND_SESSION_ID = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';
 const VALID_CHANNEL = 'handshake:aabbccdd-1122-3344-5566-778899aabbcc';
 const VALID_PUBLIC_KEY_B64 = 'AoBDLWxRbJNe8yUv5bmmoVnNo8DCilzbFz/nWD+RKC2V';
 const TEST_RELAY_URL = 'wss://test-relay.example.com';
@@ -307,8 +308,8 @@ const buildController = (
   });
 };
 
-const buildValidScanPayload = (): string =>
-  createMwpDeeplink(encodeBase64Json(createSessionRequest()));
+const buildValidScanPayload = (sessionId: string = VALID_SESSION_ID): string =>
+  createMwpDeeplink(encodeBase64Json(createSessionRequest({ id: sessionId })));
 
 const startSession = async (
   controller: QrSyncController,
@@ -489,7 +490,7 @@ describe('QrSyncController', () => {
           client: firstClient.client,
         })
         .mockResolvedValueOnce({
-          sessionId: VALID_SESSION_ID,
+          sessionId: SECOND_SESSION_ID,
           client: secondClient.client,
         });
 
@@ -504,7 +505,9 @@ describe('QrSyncController', () => {
       );
       controller.cancelSession();
 
-      await controller.handleScannedQrPayload(buildValidScanPayload());
+      await controller.handleScannedQrPayload(
+        buildValidScanPayload(SECOND_SESSION_ID),
+      );
       await flushPromises();
 
       expect(controller.state.phase).toBe(QrSyncPhases.AWAITING_SYNC_READY);
@@ -858,7 +861,7 @@ describe('QrSyncController', () => {
           client: firstClient.client,
         })
         .mockResolvedValueOnce({
-          sessionId: VALID_SESSION_ID,
+          sessionId: SECOND_SESSION_ID,
           client: secondClient.client,
         });
 
@@ -875,7 +878,9 @@ describe('QrSyncController', () => {
 
       expect(controller.state.phase).toBe(QrSyncPhases.FAILED);
 
-      await controller.handleScannedQrPayload(buildValidScanPayload());
+      await controller.handleScannedQrPayload(
+        buildValidScanPayload(SECOND_SESSION_ID),
+      );
       await flushPromises();
 
       expect(secondClient.client.connect).toHaveBeenCalledTimes(1);

@@ -175,10 +175,12 @@ export class QrSyncController extends BaseController<
 
   private client: WalletClient | null = null;
 
+  /**
+   * Active or initializing session id from the scanned SessionRequest.
+   * Claimed at scan start (before the wallet client attaches) so in-flight
+   * teardown can tell a newer scan apart without a separate generation counter.
+   */
   private sessionId: string | null = null;
-
-  /** Bumped when a new scan starts so in-flight teardown cannot wipe it. */
-  private sessionGeneration = 0;
 
   constructor({
     messenger,
@@ -222,7 +224,12 @@ export class QrSyncController extends BaseController<
     // Destroy any existing session before starting a new one.
     await this.destroySession();
     this.clearControllerState();
-    this.sessionGeneration += 1;
+
+    const { sessionRequest } = connectionRequest;
+    // Claim the SessionRequest id before awaiting client creation so a delayed
+    // teardown from the previous session cannot clear this scan's init.
+    this.sessionId = sessionRequest.id;
+
     // Capture sync flow once from local onboarding status at session start.
     this.update((state) => {
       state.syncFlow = this.getIsOnboardingCompleted()
@@ -232,8 +239,6 @@ export class QrSyncController extends BaseController<
     this.transitionTo(QrSyncPhases.INITIALIZING);
 
     try {
-      const { sessionRequest } = connectionRequest;
-
       const { sessionId, client } = await createQrSyncWalletClient({
         sessionId: sessionRequest.id,
         keyManager: this.keyManager,
@@ -755,7 +760,7 @@ export class QrSyncController extends BaseController<
     error?: QrSyncError,
   ): Promise<void> {
     const endingClient = this.client;
-    const endingGeneration = this.sessionGeneration;
+    const endingSessionId = this.sessionId;
     const isErrorTermination =
       wireType === QrSyncActionTypes.SYNC_ERROR && Boolean(error);
 
@@ -773,8 +778,9 @@ export class QrSyncController extends BaseController<
       return;
     }
 
-    // Skip clearing if a newer scan started while peer notification was in flight.
-    if (this.sessionGeneration === endingGeneration && this.client === null) {
+    // Skip clearing if a newer SessionRequest id was claimed while peer
+    // notification was in flight (including the pre-attach INITIALIZING window).
+    if (this.sessionId === null || this.sessionId === endingSessionId) {
       this.clearControllerState();
     }
   }
