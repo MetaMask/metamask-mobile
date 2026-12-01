@@ -149,6 +149,8 @@ app/components/Views/confirmations/hooks/useMaxValueRefresher.test.ts     @MetaM
 # Wallet integrations Team
 app/components/Approvals/WalletConnectApproval/             @MetaMask/wallet-integrations
 app/components/Views/SDK/                                   @MetaMask/wallet-integrations
+# SDKDisconnectModal is owned by Mobile Platform only (must stay below the broader SDK/ rule above; last match wins).
+app/components/Views/SDK/SDKDisconnectModal/                @MetaMask/mobile-platform
 app/components/Views/WalletConnectSessions/                 @MetaMask/wallet-integrations
 
 # Accounts Team
