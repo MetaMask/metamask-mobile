@@ -763,7 +763,7 @@ const TokenDetailsStickyFooter: React.FC<TokenStickyFooterProps> = ({
             <Icon
               name={IconName.FlashFilled}
               size={IconSize.Md}
-              twClassName={successText}
+              className={successText}
             />
           </ButtonAnimated>
         )}

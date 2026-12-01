@@ -511,7 +511,7 @@ export const TokenListItem = React.memo(
         position={BadgeWrapperPosition.BottomRight}
         badge={
           networkBadgeSource && (
-            <BadgeNetwork src={networkBadgeSource} twClassName="h-5 w-5" />
+            <BadgeNetwork src={networkBadgeSource} className="size-5" />
           )
         }
       >
