@@ -10359,6 +10359,8 @@
       "setup": {
         "finish_kyc_title": "Finish verifying your identity",
         "finish_kyc_description": "Pick up where you left off to get your card.",
+        "reverify_kyc_title": "Verify your identity again",
+        "reverify_kyc_description": "Update your verification to keep using your card.",
         "reviewing_title": "Verifying your identity",
         "reviewing_description": "Most applications are reviewed within a few hours.",
         "creating_title": "Creating your card",
@@ -12616,6 +12618,11 @@
             "funding": "Approve funding so you can start spending.",
             "rejected": "Continue to see details or contact support."
           },
+          "confirm_button_label": "Continue"
+        },
+        "kyc_reverify": {
+          "title": "Verify your identity again",
+          "description": "Our card partner needs you to update your identity verification.",
           "confirm_button_label": "Continue"
         }
       },
