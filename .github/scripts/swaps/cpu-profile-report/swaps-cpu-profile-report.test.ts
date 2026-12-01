@@ -305,8 +305,8 @@ describe('buildFullReport', () => {
     expect(markdown({ text: '| Metric | Value |' })).toContain(
       'p90 40ms.\n\n#### AI audit\n\n| Metric | Value |\n',
     );
-    expect(markdown({ error: 'Anthropic API 529: <overloaded>' })).toContain(
-      '#### AI audit\n\nAI audit unavailable: Anthropic API 529: &lt;overloaded&gt;.\n',
+    expect(markdown({ error: 'LiteLLM 529: <overloaded>' })).toContain(
+      '#### AI audit\n\nAI audit unavailable: LiteLLM 529: &lt;overloaded&gt;.\n',
     );
   });
 });

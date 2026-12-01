@@ -39,7 +39,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           OUT_DIR: /tmp/swaps-cpu-profile-report
-          SWAPS_CPU_PROFILE_ANTHROPIC_API_KEY: ${{ secrets.SWAPS_CPU_PROFILE_ANTHROPIC_API_KEY }}
+          LITELLM_API_KEY: ${{ secrets.AI_ANALYZER_LITELLM_KEY }}
         run: node .github/scripts/swaps/cpu-profile-report/run-swaps-cpu-profile-report.mjs
 
       - name: Post to Slack

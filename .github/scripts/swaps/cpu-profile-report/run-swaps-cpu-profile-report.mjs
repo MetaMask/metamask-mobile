@@ -2,7 +2,7 @@
  * GitHub Actions entrypoint for swaps-cpu-profile-report.mjs. Lists the
  * scheduled runs and downloads their artifacts with `gh` (needs GH_TOKEN), and
  * writes the weekly summary and the Slack post to `$OUT_DIR`; the workflow posts it.
- * With SWAPS_CPU_PROFILE_ANTHROPIC_API_KEY set, each flagged scenario also gets
+ * With LITELLM_API_KEY set, each flagged scenario also gets
  * an AI audit; an audit that fails is noted in the full report and never fails the job.
  */
 
@@ -13,6 +13,7 @@ import path from 'node:path';
 import {
   AUDIT_MODEL,
   AUDIT_SKILLS_REF,
+  LITELLM_BASE_URL,
   PERFORMANCE_WORKFLOW,
   SCENARIOS,
   SLACK_CHANNEL_ID,
@@ -145,37 +146,34 @@ function hotSource(segments, commit) {
     .join('\n\n');
 }
 
-async function askClaude(apiKey, system, prompt) {
-  const response = await fetch('https://api.anthropic.com/v1/messages', {
+async function askModel(apiKey, system, prompt) {
+  const response = await fetch(`${LITELLM_BASE_URL}/chat/completions`, {
     method: 'POST',
     headers: {
       'content-type': 'application/json',
-      'x-api-key': apiKey,
-      'anthropic-version': '2023-06-01',
+      authorization: `Bearer ${apiKey}`,
     },
     // Thinking counts toward max_tokens and can't be turned off on this model.
     body: JSON.stringify({
       model: AUDIT_MODEL,
       max_tokens: 16000,
-      output_config: { effort: 'medium' },
-      system,
-      messages: [{ role: 'user', content: prompt }],
+      messages: [
+        { role: 'system', content: system },
+        { role: 'user', content: prompt },
+      ],
     }),
     signal: AbortSignal.timeout(180_000),
   });
   if (!response.ok) {
     throw new Error(
-      `Anthropic API ${response.status}: ${(await response.text()).slice(0, 200)}`,
+      `LiteLLM ${response.status}: ${(await response.text()).slice(0, 200)}`,
     );
   }
-  const { content = [], stop_reason: stopReason } = await response.json();
-  const text = content
-    .filter((block) => block.type === 'text')
-    .map((block) => block.text)
-    .join('\n')
-    .trim();
-  if (!text || stopReason === 'max_tokens') {
-    throw new Error(`no complete audit (stop reason ${stopReason})`);
+  const { choices = [] } = await response.json();
+  const { message, finish_reason: finishReason } = choices[0] || {};
+  const text = message?.content?.trim();
+  if (!text || finishReason === 'length') {
+    throw new Error(`no complete audit (finish reason ${finishReason})`);
   }
   return text;
 }
@@ -201,7 +199,7 @@ async function aiAudit(apiKey, scenario, comparison, report) {
       `## Analyzer output\n\n\`\`\`json\n${JSON.stringify(segments)}\n\`\`\``,
       `## Source\n\n${hotSource(segments, report.meta.headSha)}`,
     ].join('\n\n');
-    return { text: await askClaude(apiKey, system, prompt) };
+    return { text: await askModel(apiKey, system, prompt) };
   } catch (error) {
     console.warn(
       `[audit] ${scenario.label}: ${error.stderr?.trim() || error.message}`,
@@ -295,7 +293,7 @@ async function main() {
     runsFound: runIds.length,
     baseline,
     audits: await auditFlagged(
-      env.SWAPS_CPU_PROFILE_ANTHROPIC_API_KEY,
+      env.LITELLM_API_KEY,
       scenarios,
       baseline,
       reports,
