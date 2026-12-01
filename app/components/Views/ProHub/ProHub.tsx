@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect } from 'react';
-import { AccessibilityInfo, ScrollView } from 'react-native';
+import { AccessibilityInfo, RefreshControl, ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { useSelector } from 'react-redux';
@@ -39,6 +39,7 @@ import { useMembershipBannerModel } from './hooks/useMembershipBannerModel';
 import { useResumeMembership } from './hooks/useResumeMembership';
 import { useOpenMembershipAddFunds } from './hooks/useOpenMembershipAddFunds';
 import { useProHubTotalEarnings } from './hooks/useProHubTotalEarnings';
+import { useProHubRefresh } from './hooks/useProHubRefresh';
 import { useHasProMembership } from '../../../hooks/useHasProMembership';
 import {
   MoneyAccountPlusEntry,
@@ -55,6 +56,7 @@ import UnlockMoreValue from './components/UnlockMoreValue';
 import MemberPricingOnTrades from './components/MemberPricingOnTrades';
 import HeaderBaseGlass from '../../../component-library/components-temp/HeaderBaseGlass';
 import ButtonIconGlass from '../../../component-library/components-temp/ButtonIconGlass';
+import { useTheme } from '../../../util/theme';
 
 const formatPercent = (value: number): string => `${value}%`;
 
@@ -64,6 +66,12 @@ const ProHub = () => {
   const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const { model: membershipBanner, subscription } = useMembershipBannerModel();
   const { openAddFunds, isCheckingBalance } = useOpenMembershipAddFunds();
+  const { refreshing, onRefresh } = useProHubRefresh();
+  const { colors } = useTheme();
+  // The hook logs its own errors, so the promise never rejects.
+  const handleRefresh = useCallback(() => {
+    onRefresh().catch(() => undefined);
+  }, [onRefresh]);
   const {
     resumeMembership,
     isResuming,
@@ -231,21 +239,30 @@ const ProHub = () => {
 
       {showHubContent && (
         <ScrollView
+          testID={ProHubTestIds.SCROLL_VIEW}
           contentContainerStyle={tw.style('px-4 pt-6 pb-2')}
           showsVerticalScrollIndicator={false}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={handleRefresh}
+              tintColor={colors.icon.default}
+              colors={[colors.primary.default]}
+            />
+          }
         >
           <Box className="w-full gap-y-4">
-            <MembershipHero
-              amount={formatSignedEarnings(totalInterest)}
-              onPress={handleOpenMembershipValue}
-            />
-
             <MembershipBanner
               testID={ProHubTestIds.MEMBERSHIP_BANNER}
               model={membershipBanner}
               onAction={handleMembershipAlertAction}
               isActionBusy={isResuming || isCheckingBalance}
               actionErrorMessage={resumeErrorMessage}
+            />
+
+            <MembershipHero
+              amount={formatSignedEarnings(totalInterest)}
+              onPress={handleOpenMembershipValue}
             />
           </Box>
 

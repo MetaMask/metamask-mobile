@@ -3793,11 +3793,6 @@
       "count": 1
     }
   },
-  "app/components/UI/Charts/AdvancedChart/webview/src/features/indicators/__tests__/legend.test.ts": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 60
-    }
-  },
   "app/components/UI/Charts/AdvancedChart/webview/src/features/indicators/index.ts": {
     "typescript/no-floating-promises": {
       "count": 1
@@ -9783,11 +9778,6 @@
   },
   "app/components/UI/PredictNext/views/PredictEvent/internal/RulesBottomSheet.test.tsx": {
     "typescript/promise-function-async": {
-      "count": 1
-    }
-  },
-  "app/components/UI/PredictNext/views/PredictEvent/internal/RulesBottomSheet.tsx": {
-    "typescript/no-unnecessary-boolean-literal-compare": {
       "count": 1
     }
   },
@@ -16136,7 +16126,7 @@
   },
   "app/components/Views/Onboarding/index.test.tsx": {
     "typescript/await-thenable": {
-      "count": 42
+      "count": 34
     },
     "typescript/no-unnecessary-type-assertion": {
       "count": 3
@@ -17392,9 +17382,6 @@
     },
     "typescript/prefer-nullish-coalescing": {
       "count": 1
-    },
-    "typescript/promise-function-async": {
-      "count": 3
     }
   },
   "app/components/Views/SocialLeaderboard/ProfileOnboarding/SocialProfileOnboardingView.view.test.tsx": {
@@ -18151,16 +18138,6 @@
       "count": 2
     }
   },
-  "app/components/Views/Wallet/components/PullToRefresh/PullToRefresh.tsx": {
-    "typescript/promise-function-async": {
-      "count": 1
-    }
-  },
-  "app/components/Views/Wallet/components/PullToRefresh/usePullToRefreshRive.ts": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 2
-    }
-  },
   "app/components/Views/Wallet/components/WalletHeader/WalletHeaderCompact.test.tsx": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 1
@@ -18184,9 +18161,6 @@
   "app/components/Views/Wallet/index.tsx": {
     "typescript/no-floating-promises": {
       "count": 1
-    },
-    "typescript/no-misused-promises": {
-      "count": 4
     },
     "typescript/no-unnecessary-type-assertion": {
       "count": 1
@@ -19527,11 +19501,6 @@
   "app/components/Views/confirmations/hooks/transactions/useTransactionAccountOverride.test.ts": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 2
-    }
-  },
-  "app/components/Views/confirmations/hooks/transactions/useTransactionConfirm.test.ts": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 4
     }
   },
   "app/components/Views/confirmations/hooks/transactions/useTransactionConfirm.ts": {

@@ -2,6 +2,7 @@ export const ProHubTestIds = {
   CONTAINER: 'pro-hub-container',
   BACK_BUTTON: 'pro-hub-back-button',
   HEADER_ROOT: 'pro-hub-header-root',
+  SCROLL_VIEW: 'pro-hub-scroll-view',
   MANAGE_PLANS_BUTTON: 'pro-hub-manage-plans-button',
   MEMBERSHIP_BANNER: 'pro-hub-membership-banner',
   MEMBERSHIP_STATUS_PILL: 'pro-hub-membership-status-pill',

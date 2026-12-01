@@ -16,6 +16,7 @@ import {
 } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../../locales/i18n';
 import { ProHubTestIds } from '../../ProHub.testIds';
+import { hasPositiveEarnings } from '../../ProHub.utils';
 
 interface MembershipHeroProps {
   /** Formatted membership value, such as `+$192.34`. */
@@ -29,7 +30,8 @@ const styles = StyleSheet.create({
 });
 
 /**
- * Title and headline value at the top of Pro Hub.
+ * Title and headline value at the top of Pro Hub. The value is green when
+ * above zero and white at zero, as in the Figma design.
  */
 const MembershipHero = ({ amount, onPress }: MembershipHeroProps) => (
   <Box testID={ProHubTestIds.HERO}>
@@ -44,7 +46,11 @@ const MembershipHero = ({ amount, onPress }: MembershipHeroProps) => (
     <Text
       variant={TextVariant.AmountDisplayLg}
       fontFamily={FontFamily.Hero}
-      color={TextColor.SuccessDefault}
+      color={
+        hasPositiveEarnings(amount)
+          ? TextColor.SuccessDefault
+          : TextColor.TextDefault
+      }
       className="mt-2"
       testID={ProHubTestIds.HERO_VALUE}
     >
