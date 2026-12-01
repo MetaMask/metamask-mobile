@@ -30,29 +30,23 @@ describe('AndroidGoogleLoginHandler', () => {
   });
 
   describe('login', () => {
-    it('sends the caller nonce to Google ACM', async () => {
-      const boundHandler = new AndroidGoogleLoginHandler({
-        clientId: 'test-client-id',
-        authServerUrl: 'https://test-auth-server.com',
-        web3AuthNetwork: Web3AuthNetwork.Mainnet,
-        nonce: '0xbound-nonce',
-      });
+    it('passes the provided nonce to Credential Manager and disables the legacy fallback', async () => {
       mockSignInWithGoogle.mockResolvedValue({
         type: 'google-signin',
         idToken: 'google-id-token',
       });
 
-      await boundHandler.login();
+      await handler.login('caller-nonce');
 
       expect(mockSignInWithGoogle).toHaveBeenCalledWith(
         expect.objectContaining({
-          nonce: '0xbound-nonce',
+          nonce: 'caller-nonce',
           disableLegacyFallback: true,
         }),
       );
     });
 
-    it('keeps the legacy sign-in fallback when the nonce is generated', async () => {
+    it('falls back to the handler nonce and keeps the legacy fallback when none is provided', async () => {
       mockSignInWithGoogle.mockResolvedValue({
         type: 'google-signin',
         idToken: 'google-id-token',
@@ -61,7 +55,10 @@ describe('AndroidGoogleLoginHandler', () => {
       await handler.login();
 
       expect(mockSignInWithGoogle).toHaveBeenCalledWith(
-        expect.objectContaining({ disableLegacyFallback: false }),
+        expect.objectContaining({
+          nonce: handler.nonce,
+          disableLegacyFallback: false,
+        }),
       );
     });
 
@@ -74,7 +71,7 @@ describe('AndroidGoogleLoginHandler', () => {
       );
       mockSignInWithGoogle.mockRejectedValue(nativeError);
 
-      await expect(handler.login()).rejects.toMatchObject({
+      await expect(handler.login('caller-nonce')).rejects.toMatchObject({
         code: OAuthErrorType.GoogleLoginOneTapFailure,
       });
       expect(Logger.error).toHaveBeenCalledWith(

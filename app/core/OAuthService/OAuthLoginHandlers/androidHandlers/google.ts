@@ -198,14 +198,16 @@ export class AndroidGoogleLoginHandler extends BaseLoginHandler {
    *
    * @returns LoginHandlerIdTokenResult
    */
-  async login(): Promise<LoginHandlerIdTokenResult> {
+  async login(nonce?: string): Promise<LoginHandlerIdTokenResult> {
     try {
       const result = await signInWithGoogle({
         serverClientId: this.clientId,
-        nonce: this.nonce,
+        nonce: nonce ?? this.nonce,
         autoSelectEnabled: true,
         filterByAuthorizedAccounts: false,
-        disableLegacyFallback: this.hasCallerNonce,
+        // Legacy Google Sign-In drops the OIDC nonce, so a caller-bound nonce
+        // must fail Credential Manager and let the caller retry in the browser.
+        disableLegacyFallback: nonce !== undefined,
       });
 
       if (result?.type === 'google-signin') {

@@ -246,7 +246,7 @@ describe('loginWithNonceAndSeedlessAuthViaHandlers', () => {
 
   it('returns provider ID token and seedless auth data from one login', async () => {
     const providerIdToken = tokenFor('0xabc');
-    const { getAuthTokens } = mockLoginHandler({ providerIdToken });
+    const { getAuthTokens, login } = mockLoginHandler({ providerIdToken });
 
     const result = await loginViaHandlers();
 
@@ -255,8 +255,9 @@ describe('loginWithNonceAndSeedlessAuthViaHandlers', () => {
       Platform.OS,
       AuthConnection.Google,
       false,
-      { nonce: '0xabc' },
+      {},
     );
+    expect(login).toHaveBeenCalledWith('0xabc');
     expect(getAuthTokens).toHaveBeenCalledWith(
       expect.objectContaining({
         idToken: providerIdToken,
@@ -349,7 +350,7 @@ describe('loginWithNonceAndSeedlessAuthViaHandlers', () => {
 
   it('passes the telegramLoginEnabled remote flag through', async () => {
     mockSelectTelegramLoginEnabled.mockReturnValue(false);
-    mockLoginHandler({
+    const { login } = mockLoginHandler({
       clientId: 'ios-telegram-client',
       userInfo: { userId: 'auth-sub', accountName: '' },
     });
@@ -360,8 +361,9 @@ describe('loginWithNonceAndSeedlessAuthViaHandlers', () => {
       Platform.OS,
       AuthConnection.Telegram,
       false,
-      { nonce: '0xabc', telegramLoginEnabled: false },
+      { telegramLoginEnabled: false },
     );
+    expect(login).toHaveBeenCalledWith('0xabc');
   });
 
   describe('on Android Google', () => {
@@ -385,7 +387,7 @@ describe('loginWithNonceAndSeedlessAuthViaHandlers', () => {
       // Native sign-in returns only the ID token, so the auth server response
       // has no provider_id_token.
       const providerIdToken = tokenFor('0xabc');
-      mockLoginHandler({
+      const { login } = mockLoginHandler({
         providerIdToken,
         clientId: 'android-google-client',
         authResponse: authServerResponse(undefined),
@@ -400,13 +402,14 @@ describe('loginWithNonceAndSeedlessAuthViaHandlers', () => {
         'android',
         AuthConnection.Google,
         false,
-        { nonce: '0xabc' },
+        {},
       );
+      expect(login).toHaveBeenCalledWith('0xabc');
     });
 
     it('retries in the browser with the same nonce when native sign-in cannot be used', async () => {
       const providerIdToken = tokenFor('0xabc');
-      const { getAuthTokens } = mockLoginHandler({
+      const { getAuthTokens, login: browserLogin } = mockLoginHandler({
         providerIdToken,
         clientId: 'android-google-client',
       });
@@ -428,20 +431,22 @@ describe('loginWithNonceAndSeedlessAuthViaHandlers', () => {
       const result = await loginViaHandlers();
 
       expect(nativeLogin).toHaveBeenCalledTimes(1);
+      expect(nativeLogin).toHaveBeenCalledWith('0xabc');
       expect(mockCreateLoginHandler).toHaveBeenNthCalledWith(
         1,
         'android',
         AuthConnection.Google,
         false,
-        { nonce: '0xabc' },
+        {},
       );
       expect(mockCreateLoginHandler).toHaveBeenNthCalledWith(
         2,
         'android',
         AuthConnection.Google,
         true,
-        { nonce: '0xabc' },
+        {},
       );
+      expect(browserLogin).toHaveBeenCalledWith('0xabc');
       expect(getAuthTokens).toHaveBeenCalledTimes(1);
       expect(result.providerIdToken).toBe(providerIdToken);
     });

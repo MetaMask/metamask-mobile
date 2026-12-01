@@ -22,6 +22,10 @@ import { shouldAttemptAndroidGoogleBrowserFallback } from '../../../../OAuthServ
 import { fromByteArray } from 'react-native-quick-base64';
 import ReduxService from '../../../../redux';
 import { keyBoundDigest } from './key-bound-digest';
+import {
+  getSocialAuthConnection,
+  getSocialIdentifierIssuer,
+} from './social-issuers';
 import { selectTelegramLoginEnabled } from '../../../../../selectors/featureFlagController/seedlessTelegramLogin';
 import type {
   Identifier,
@@ -32,21 +36,6 @@ import type {
   SeedlessAuthData,
 } from '@metamask/mfa-recovery-controller';
 
-/** Maps Seedless social login connections to their escrow OIDC issuer URLs. */
-export const SOCIAL_IDENTIFIER_ISSUERS: Record<AuthConnection, string> = {
-  [AuthConnection.Google]: 'https://accounts.google.com',
-  [AuthConnection.Apple]: 'https://appleid.apple.com',
-  [AuthConnection.Telegram]: 'https://oauth.telegram.org',
-};
-
-/** Reverse of {@link SOCIAL_IDENTIFIER_ISSUERS}: issuer URL to connection. */
-const OIDC_ISSUERS = Object.fromEntries(
-  Object.entries(SOCIAL_IDENTIFIER_ISSUERS).map(([authConnection, issuer]) => [
-    issuer,
-    authConnection as AuthConnection,
-  ]),
-) as Record<string, AuthConnection>;
-
 /**
  * Builds the social recovery identifier for a login connection. `value` is
  * empty because the provider subject is only known from the ID token, which
@@ -55,10 +44,16 @@ const OIDC_ISSUERS = Object.fromEntries(
 export function createSocialIdentifier(
   authConnection: AuthConnection,
 ): Identifier {
+  const issuer = getSocialIdentifierIssuer(authConnection);
+  if (!issuer) {
+    throw new Error(
+      `MFA recovery: unsupported auth connection ${authConnection}`,
+    );
+  }
   return {
     // Core registers key-bound OIDC as `social`, not the legacy `oidc`.
     type: 'social',
-    namespace: SOCIAL_IDENTIFIER_ISSUERS[authConnection],
+    namespace: issuer,
     value: '',
     verifier: null,
   };
@@ -164,14 +159,13 @@ export const loginWithNonceAndSeedlessAuthViaHandlers: LoginWithNonceAndSeedless
 
     const createHandler = (useBrowserFallback: boolean) =>
       createLoginHandler(Platform.OS, authConnection, useBrowserFallback, {
-        nonce,
         ...(telegramLoginEnabled !== undefined ? { telegramLoginEnabled } : {}),
       });
 
     let handler = createHandler(false);
     let result;
     try {
-      result = await handler.login();
+      result = await handler.login(nonce);
     } catch (error) {
       // Android Google native sign-in rejects instead of using legacy Google
       // Sign-In (which drops the nonce); retry in the browser with the same nonce.
@@ -179,7 +173,7 @@ export const loginWithNonceAndSeedlessAuthViaHandlers: LoginWithNonceAndSeedless
         throw error;
       }
       handler = createHandler(true);
-      result = await handler.login();
+      result = await handler.login(nonce);
     }
     if (!result) {
       throw new OAuthError(
@@ -234,7 +228,7 @@ const resolveAuthConnection = (identifier: Identifier): AuthConnection => {
     );
   }
   const issuer = trimTrailingSlash(identifier.namespace);
-  const authConnection = OIDC_ISSUERS[issuer];
+  const authConnection = getSocialAuthConnection(issuer);
   if (!authConnection) {
     throw new Error(`MFA recovery: unsupported OIDC issuer ${issuer}`);
   }
@@ -311,7 +305,7 @@ const isMatchingProviderNonce = (
   if (matchesKeyBoundClientNonce(claimNonce, nonce)) {
     return true;
   }
-  if (OIDC_ISSUERS[issuer] !== AuthConnection.Apple) {
+  if (getSocialAuthConnection(issuer) !== AuthConnection.Apple) {
     return false;
   }
   return appleNonceClaimCandidates(nonce).includes(claimNonce);

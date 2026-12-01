@@ -1,56 +1,63 @@
+import { AuthConnection } from '../../OAuthInterface';
+import { Web3AuthNetwork } from '@metamask/seedless-onboarding-controller';
 import { signInAsync } from 'expo-apple-authentication';
 import { IosAppleLoginHandler } from './apple';
 
 jest.mock('expo-apple-authentication', () => ({
   signInAsync: jest.fn(),
-  AppleAuthenticationScope: { FULL_NAME: 0, EMAIL: 1 },
-}));
-
-jest.mock('react-native-quick-crypto', () => ({
-  randomUUID: () => 'random-uuid',
+  AppleAuthenticationScope: {
+    FULL_NAME: 0,
+    EMAIL: 1,
+  },
 }));
 
 jest.mock('../../../../util/Logger', () => ({
-  __esModule: true,
-  default: { log: jest.fn(), error: jest.fn() },
+  log: jest.fn(),
+  error: jest.fn(),
 }));
 
-const mockSignInAsync = jest.mocked(signInAsync);
-
-const baseOptions = {
-  authServerUrl: 'https://auth.example.com',
-  clientId: 'io.metamask.MetaMask',
-  web3AuthNetwork: 'sapphire_devnet',
-};
+const mockSignInAsync = signInAsync as jest.Mock;
 
 describe('IosAppleLoginHandler', () => {
+  let handler: IosAppleLoginHandler;
+
   beforeEach(() => {
     jest.clearAllMocks();
-    mockSignInAsync.mockResolvedValue({
-      identityToken: 'apple-id-token',
-    } as Awaited<ReturnType<typeof signInAsync>>);
+
+    handler = new IosAppleLoginHandler({
+      clientId: 'test-client-id',
+      authServerUrl: 'https://test-auth-server.com',
+      web3AuthNetwork: Web3AuthNetwork.Mainnet,
+    });
   });
 
-  it('sends the caller nonce to Apple', async () => {
-    const handler = new IosAppleLoginHandler({
-      ...baseOptions,
-      nonce: '0xbound-nonce',
+  describe('login', () => {
+    it('passes the provided nonce to Sign in with Apple', async () => {
+      mockSignInAsync.mockResolvedValue({ identityToken: 'apple-id-token' });
+
+      await handler.login('caller-nonce');
+
+      expect(mockSignInAsync).toHaveBeenCalledWith(
+        expect.objectContaining({ nonce: 'caller-nonce' }),
+      );
     });
 
-    await handler.login();
+    it('omits the nonce when none is provided', async () => {
+      mockSignInAsync.mockResolvedValue({ identityToken: 'apple-id-token' });
 
-    expect(mockSignInAsync).toHaveBeenCalledWith(
-      expect.objectContaining({ nonce: '0xbound-nonce' }),
-    );
-  });
+      await handler.login();
 
-  it('keeps the existing request when no nonce is supplied', async () => {
-    const handler = new IosAppleLoginHandler(baseOptions);
+      expect(mockSignInAsync.mock.calls[0][0]).not.toHaveProperty('nonce');
+    });
 
-    await handler.login();
+    it('returns the identity token as the ID token result', async () => {
+      mockSignInAsync.mockResolvedValue({ identityToken: 'apple-id-token' });
 
-    expect(mockSignInAsync).toHaveBeenCalledWith(
-      expect.not.objectContaining({ nonce: expect.anything() }),
-    );
+      await expect(handler.login('caller-nonce')).resolves.toEqual({
+        authConnection: AuthConnection.Apple,
+        idToken: 'apple-id-token',
+        clientId: 'test-client-id',
+      });
+    });
   });
 });

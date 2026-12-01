@@ -64,11 +64,6 @@ export interface BaseHandlerOptions {
   authServerUrl: string;
   clientId: string;
   web3AuthNetwork: string;
-  /**
-   * Caller-supplied OIDC nonce. MFA recovery binds a proof key into the ID
-   * token through this value, so it must reach the provider unchanged.
-   */
-  nonce?: string;
 }
 
 /**
@@ -78,8 +73,6 @@ export abstract class BaseLoginHandler {
   public options: BaseHandlerOptions;
 
   public nonce: string;
-
-  protected readonly hasCallerNonce: boolean;
 
   protected readonly CODE_CHALLENGE_METHOD = 'S256';
 
@@ -93,12 +86,15 @@ export abstract class BaseLoginHandler {
 
   abstract get authServerPath(): string;
 
-  abstract login(): Promise<LoginHandlerResult | undefined>;
+  /**
+   * @param nonce - Optional OIDC nonce to embed in the provider ID token. When
+   * omitted, handlers use their generated nonce.
+   */
+  abstract login(nonce?: string): Promise<LoginHandlerResult | undefined>;
 
   constructor(options: BaseHandlerOptions) {
     this.options = options;
-    this.hasCallerNonce = options.nonce !== undefined;
-    this.nonce = options.nonce ?? this.generateNonce();
+    this.nonce = this.generateNonce();
   }
 
   /**
