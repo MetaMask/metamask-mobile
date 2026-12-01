@@ -1,6 +1,12 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
-import Svg, { Defs, LinearGradient, Path, Stop } from 'react-native-svg';
+import Svg, {
+  ClipPath,
+  Defs,
+  LinearGradient,
+  Path,
+  Stop,
+} from 'react-native-svg';
 import {
   Box,
   BoxAlignItems,
@@ -79,14 +85,38 @@ const CardShape = ({ isFlipped }: { isFlipped: boolean }) => (
           <Stop offset="0.85" stopColor="white" stopOpacity="0" />
           <Stop offset="1" stopColor="white" stopOpacity="0.035" />
         </LinearGradient>
+        {/* The design border is an angular gradient: bright at the top and
+            bottom, faint at the sides. A horizontal gradient on the border
+            gives the same look, because React Native SVG has no angular
+            gradient. */}
+        <LinearGradient
+          id="benefitCardBorder"
+          x1="12"
+          y1="0"
+          x2="184"
+          y2="0"
+          gradientUnits="userSpaceOnUse"
+        >
+          <Stop offset="0" stopColor="white" stopOpacity="0.03" />
+          <Stop offset="0.25" stopColor="white" stopOpacity="0.12" />
+          <Stop offset="0.5" stopColor="white" stopOpacity="0.22" />
+          <Stop offset="0.75" stopColor="white" stopOpacity="0.12" />
+          <Stop offset="1" stopColor="white" stopOpacity="0.03" />
+        </LinearGradient>
+        {/* The design border is 2 wide and clipped to the inside of the card,
+            so 1 shows. */}
+        <ClipPath id="benefitCardClip">
+          <Path d={CARD_PATH} />
+        </ClipPath>
       </Defs>
       <Path d={CARD_PATH} fill="white" fillOpacity={0.125} />
+      <Path d={CARD_PATH} fill="url(#benefitCardSheen)" />
       <Path
         d={CARD_PATH}
-        fill="url(#benefitCardSheen)"
-        stroke="white"
-        strokeOpacity={0.12}
-        strokeWidth={1}
+        fill="none"
+        stroke="url(#benefitCardBorder)"
+        strokeWidth={2}
+        clipPath="url(#benefitCardClip)"
       />
     </Svg>
   </View>
