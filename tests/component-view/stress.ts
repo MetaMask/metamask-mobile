@@ -34,18 +34,20 @@ const EXEMPT_ACTIONS = new Set(['AuthenticationController:getBearerToken']);
 
 const stressEnabled = process.env[STRESS_ENV] === '1';
 
-const maxDelayMs = (() => {
-  const parsed = Number(process.env[MAX_DELAY_ENV] || DEFAULT_MAX_DELAY_MS);
+const maxDelayMs = ((): number => {
+  const parsed = Number(process.env[MAX_DELAY_ENV] ?? DEFAULT_MAX_DELAY_MS);
   return Number.isFinite(parsed) && parsed >= 0 ? parsed : DEFAULT_MAX_DELAY_MS;
 })();
 
 /** Whether this run injects stress delays. */
 export const isStressEnabled = (): boolean => stressEnabled;
 
-const delay = (ms: number): Promise<void> =>
-  new Promise((resolve) => {
+const delay = async (ms: number): Promise<void> => {
+  await new Promise<void>((resolve) => {
+    // eslint-disable-next-line component-view/no-restricted-syntax -- the delay is the stress mechanism itself, not a test sleeping
     setTimeout(resolve, ms);
   });
+};
 
 const isThenable = (value: unknown): value is Promise<unknown> =>
   Boolean(value) && typeof (value as { then?: unknown }).then === 'function';
@@ -67,7 +69,9 @@ const isStressDelayed = (value: unknown): boolean =>
   Boolean(value) &&
   Boolean((value as { [DELAYED_TAG]?: boolean })[DELAYED_TAG]);
 
-const tagWrapped = <F extends (...args: never[]) => unknown>(wrapped: F): F => {
+const tagWrapped = <Wrap extends (...args: never[]) => unknown>(
+  wrapped: Wrap,
+): Wrap => {
   try {
     Object.defineProperty(wrapped, WRAP_TAG, { value: true });
   } catch {
@@ -77,9 +81,11 @@ const tagWrapped = <F extends (...args: never[]) => unknown>(wrapped: F): F => {
   return wrapped;
 };
 
-const tagDelayed = <P extends Promise<unknown>>(promise: P): P => {
+const tagDelayed = <Pending extends Promise<unknown>>(
+  promise: Pending,
+): Pending => {
   try {
-    Object.defineProperty(promise, DELAYED_TAG, { value: true });
+    (promise as { [DELAYED_TAG]?: boolean })[DELAYED_TAG] = true;
   } catch {
     // A frozen promise cannot carry the tag; the worst case is a layered
     // implementation delaying twice.
@@ -95,24 +101,27 @@ const tagDelayed = <P extends Promise<unknown>>(promise: P): P => {
  * is adopted immediately, so a rejection during the delay window is never
  * unhandled.
  */
-export const stressSettleResult = <T>(result: T): T => {
+export const stressSettleResult = <Result>(result: Result): Result => {
   if (!stressEnabled || !isThenable(result) || isStressDelayed(result)) {
     return result;
   }
   const settled = Promise.resolve(result);
   const ms = nextDelay();
   if (ms <= 0) {
-    return tagDelayed(settled) as unknown as T;
+    return tagDelayed(settled) as unknown as Result;
   }
   return tagDelayed(
     settled.then(
-      (value) => delay(ms).then(() => value),
-      (error) =>
-        delay(ms).then(() => {
-          throw error;
-        }),
+      async (value) => {
+        await delay(ms);
+        return value;
+      },
+      async (error) => {
+        await delay(ms);
+        throw error;
+      },
     ),
-  ) as unknown as T;
+  ) as unknown as Result;
 };
 
 /**
@@ -123,13 +132,13 @@ export const stressSettleResult = <T>(result: T): T => {
  * settle immediately (the first argument carries the action for the Engine
  * messenger mock; other mocks' first arguments never match). Idempotent.
  */
-export const stressWrapImplementation = <A extends unknown[], R>(
-  implementation: ((...args: A) => R) | undefined,
-): ((...args: A) => R) | undefined => {
+export const stressWrapImplementation = <Arguments extends unknown[], Result>(
+  implementation: ((...args: Arguments) => Result) | undefined,
+): ((...args: Arguments) => Result) | undefined => {
   if (!stressEnabled || !implementation || isStressWrapped(implementation)) {
     return implementation;
   }
-  const wrapped = (...args: A): R => {
+  const wrapped = (...args: Arguments): Result => {
     const result = implementation(...args);
     if (EXEMPT_ACTIONS.has(args[0] as string)) {
       return result;
@@ -140,7 +149,7 @@ export const stressWrapImplementation = <A extends unknown[], R>(
 };
 
 /** The implementation setters a jest mock exposes, loosely typed. */
-interface ImplementationSettingMock {
+export interface ImplementationSettingMock {
   mockImplementation: (implementation: unknown) => unknown;
   mockImplementationOnce: (implementation: unknown) => unknown;
   mockReturnValue: (value: unknown) => unknown;
@@ -171,7 +180,7 @@ export const stressWrapMockImplementationSetters = (
     mockImplementation: mock.mockImplementation.bind(mock),
     mockImplementationOnce: mock.mockImplementationOnce.bind(mock),
   };
-  const wrapImpl = (value: unknown) =>
+  const wrapImpl = (value: unknown): ((...args: never[]) => unknown) =>
     stressWrapImplementation(value as (...args: never[]) => unknown);
   const patchedMockImplementation = (value: unknown): unknown =>
     original.mockImplementation(wrapImpl(value));
@@ -198,19 +207,21 @@ export const stressWrapMockImplementationSetters = (
     ],
     [
       'mockResolvedValue',
-      (value) => patchedMockImplementation(() => Promise.resolve(value)),
+      async (value) => patchedMockImplementation(async () => value),
     ],
     [
       'mockResolvedValueOnce',
-      (value) => patchedMockImplementationOnce(() => Promise.resolve(value)),
+      async (value) => patchedMockImplementationOnce(async () => value),
     ],
     [
       'mockRejectedValue',
-      (value) => patchedMockImplementation(() => Promise.reject(value)),
+      async (value) =>
+        patchedMockImplementation(async () => Promise.reject(value)),
     ],
     [
       'mockRejectedValueOnce',
-      (value) => patchedMockImplementationOnce(() => Promise.reject(value)),
+      async (value) =>
+        patchedMockImplementationOnce(async () => Promise.reject(value)),
     ],
   ];
   for (const [name, setter] of shorthandReplacements) {

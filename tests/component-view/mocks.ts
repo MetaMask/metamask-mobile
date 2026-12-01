@@ -16,11 +16,12 @@ import {
 // implies a sibling read has settled. Normal runs are untouched.
 if (isStressEnabled()) {
   stressWrapDeepImplementationSetters(Engine.context);
-  stressWrapMockImplementationSetters(
-    Engine.controllerMessenger.call as unknown as Parameters<
-      typeof stressWrapMockImplementationSetters
-    >[0],
-  );
+  // The cast avoids the unbound-method lint on the messenger's method type
+  // and adapts the real messenger's signature to the loose helper interface.
+  const messenger = Engine.controllerMessenger as unknown as {
+    call: Parameters<typeof stressWrapMockImplementationSetters>[0];
+  };
+  stressWrapMockImplementationSetters(messenger.call);
 }
 
 jest.mock('expo-web-browser', () => ({

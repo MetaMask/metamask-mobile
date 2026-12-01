@@ -3,20 +3,12 @@
  * This is harness behavior, not a screen or a device journey.
  */
 
-import {
-  isStressEnabled,
-  stressSettleResult,
-  stressWrapDeepImplementationSetters,
-  stressWrapImplementation,
-  stressWrapMockImplementationSetters,
-} from './stress';
+import type { ImplementationSettingMock } from './stress';
 
 const envBackup: Record<string, string | undefined> = {};
 
-const withStressEnv = (
-  values: Record<string, string | undefined>,
-  run: () => void | Promise<void>,
-): void => {
+/** Set the stress env for one scenario; the module reads it at import time. */
+const withStressEnv = (values: Record<string, string | undefined>): void => {
   for (const [key, value] of Object.entries(values)) {
     envBackup[key] = process.env[key];
     if (value === undefined) {
@@ -25,7 +17,6 @@ const withStressEnv = (
       process.env[key] = value;
     }
   }
-  // The module reads the env once at import; each scenario needs a fresh copy.
   jest.resetModules();
 };
 
@@ -43,11 +34,12 @@ afterEach(() => {
   jest.resetModules();
 });
 
-const loadStressModule = async () => import('./stress');
+const loadStressModule = async (): Promise<typeof import('./stress')> =>
+  import('./stress');
 
 describe('stress helpers (stress disabled)', () => {
   it('passes results and implementations through untouched', async () => {
-    withStressEnv({ CV_FLAKINESS_STRESS: undefined }, () => {});
+    withStressEnv({ CV_FLAKINESS_STRESS: undefined });
     const stress = await loadStressModule();
 
     expect(stress.isStressEnabled()).toBe(false);
@@ -55,7 +47,7 @@ describe('stress helpers (stress disabled)', () => {
     const pending = Promise.resolve('value');
     expect(stress.stressSettleResult(pending)).toBe(pending);
 
-    const implementation = () => Promise.resolve('value');
+    const implementation = async (): Promise<string> => 'value';
     expect(stress.stressWrapImplementation(implementation)).toBe(
       implementation,
     );
@@ -65,10 +57,10 @@ describe('stress helpers (stress disabled)', () => {
 
 describe('stress helpers (stress enabled)', () => {
   it('delays thenable results and keeps synchronous values synchronous', async () => {
-    withStressEnv(
-      { CV_FLAKINESS_STRESS: '1', CV_FLAKINESS_STRESS_MAX_DELAY_MS: '30' },
-      () => {},
-    );
+    withStressEnv({
+      CV_FLAKINESS_STRESS: '1',
+      CV_FLAKINESS_STRESS_MAX_DELAY_MS: '30',
+    });
     const stress = await loadStressModule();
 
     expect(stress.isStressEnabled()).toBe(true);
@@ -86,10 +78,10 @@ describe('stress helpers (stress enabled)', () => {
   });
 
   it('never delays a promise that already carries the stress delay', async () => {
-    withStressEnv(
-      { CV_FLAKINESS_STRESS: '1', CV_FLAKINESS_STRESS_MAX_DELAY_MS: '30' },
-      () => {},
-    );
+    withStressEnv({
+      CV_FLAKINESS_STRESS: '1',
+      CV_FLAKINESS_STRESS_MAX_DELAY_MS: '30',
+    });
     const stress = await loadStressModule();
 
     const once = stress.stressSettleResult(Promise.resolve('inner'));
@@ -100,17 +92,15 @@ describe('stress helpers (stress enabled)', () => {
   });
 
   it('routes later mock implementations through the same delay', async () => {
-    withStressEnv(
-      { CV_FLAKINESS_STRESS: '1', CV_FLAKINESS_STRESS_MAX_DELAY_MS: '30' },
-      () => {},
-    );
+    withStressEnv({
+      CV_FLAKINESS_STRESS: '1',
+      CV_FLAKINESS_STRESS_MAX_DELAY_MS: '30',
+    });
     const stress = await loadStressModule();
 
-    const mock = jest.fn(() => 'base');
+    const mock = jest.fn((): string => 'base');
     stress.stressWrapMockImplementationSetters(
-      mock as unknown as Parameters<
-        typeof stress.stressWrapMockImplementationSetters
-      >[0],
+      mock as unknown as ImplementationSettingMock,
     );
 
     mock.mockResolvedValue('resolved');
@@ -122,18 +112,18 @@ describe('stress helpers (stress enabled)', () => {
   });
 
   it('wraps the jest mocks reachable from a plain object', async () => {
-    withStressEnv(
-      { CV_FLAKINESS_STRESS: '1', CV_FLAKINESS_STRESS_MAX_DELAY_MS: '30' },
-      () => {},
-    );
+    withStressEnv({
+      CV_FLAKINESS_STRESS: '1',
+      CV_FLAKINESS_STRESS_MAX_DELAY_MS: '30',
+    });
     const stress = await loadStressModule();
 
     const service = {
-      read: jest.fn(() => Promise.resolve('service')),
-      sync() {
+      read: jest.fn(async (): Promise<string> => 'service'),
+      sync(): string {
         return 'plain';
       },
-      nested: { deep: jest.fn(() => Promise.resolve('deep')) },
+      nested: { deep: jest.fn(async (): Promise<string> => 'deep') },
     };
     stress.stressWrapDeepImplementationSetters({ context: { service } });
 

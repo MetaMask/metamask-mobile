@@ -671,11 +671,11 @@ const noSyncReadAfterAwait = {
      * @param {import('estree').Node} node
      * @returns {void}
      */
-    const scanFunctionBody = (node) => {
+    function scanFunctionBody(node) {
       if (node.body?.type === 'BlockStatement') {
         scanSequence(node.body.body, { open: false });
       }
-    };
+    }
 
     /**
      * Recurse into one statement's nested blocks and callback bodies. Blocks
@@ -685,7 +685,7 @@ const noSyncReadAfterAwait = {
      * @param {{ open: boolean }} state
      * @returns {void}
      */
-    const scanStatement = (statement, state) => {
+    function scanStatement(statement, state) {
       if (isFunctionLike(statement)) {
         scanFunctionBody(statement);
         return;
@@ -731,7 +731,7 @@ const noSyncReadAfterAwait = {
             isFunctionLike,
           );
       }
-    };
+    }
 
     /**
      * Scan one statement list as a sequence: the await window opens on an
@@ -742,7 +742,7 @@ const noSyncReadAfterAwait = {
      * @param {{ open: boolean }} state
      * @returns {void}
      */
-    const scanSequence = (statements, state) => {
+    function scanSequence(statements, state) {
       for (const statement of statements) {
         const { opensAwait, closesWindow } = classifyStatement(statement);
         if (state.open && !closesWindow) {
@@ -755,7 +755,7 @@ const noSyncReadAfterAwait = {
         }
         scanStatement(statement, state);
       }
-    };
+    }
 
     return {
       'Program:exit'(program) {
