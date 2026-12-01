@@ -232,7 +232,7 @@ const ProHub = () => {
             />
           </Box>
 
-          <SectionDivider marginVertical={5} />
+          <SectionDivider marginVertical={8} />
 
           {showUnlockMoreValue && (
             <>
@@ -242,7 +242,7 @@ const ProHub = () => {
                 cashbackRate={formatPercent(MOCK_PRO_HUB_STATS.musdBackRate)}
               />
 
-              <SectionDivider marginVertical={5} />
+              <SectionDivider marginVertical={8} />
             </>
           )}
 
@@ -281,17 +281,17 @@ const ProHub = () => {
             <MemberPricingOnTrades />
           </Box>
 
-          <SectionDivider marginVertical={5} />
+          <SectionDivider marginVertical={8} />
 
           <Box testID={ProHubTestIds.ALSO_INCLUDED_SECTION}>
-            <Box className="gap-y-6">
+            <Box className="gap-y-4">
               <Text
                 variant={TextVariant.HeadingLg}
                 color={TextColor.TextDefault}
               >
                 {strings('pro_hub.also_included.title')}
               </Text>
-              <Box className="gap-y-6">
+              <Box>
                 {ALSO_INCLUDED_ITEMS.map((item) => (
                   <AlsoIncludedRow
                     key={item.id}
@@ -304,7 +304,7 @@ const ProHub = () => {
             <Text
               variant={TextVariant.BodyXs}
               color={TextColor.TextMuted}
-              className="my-8"
+              className="mb-6 mt-8"
               testID={ProHubTestIds.DISCLAIMER_TEXT}
             >
               {strings('pro_hub.also_included.disclaimer')}

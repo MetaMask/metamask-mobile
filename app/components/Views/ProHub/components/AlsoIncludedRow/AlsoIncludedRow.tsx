@@ -25,12 +25,12 @@ const AlsoIncludedRow = ({ item, testID }: AlsoIncludedRowProps) => (
   <Box
     flexDirection={BoxFlexDirection.Row}
     alignItems={BoxAlignItems.Center}
-    className="gap-x-3"
+    className="gap-x-3 py-4"
     testID={testID ?? AlsoIncludedRowTestIds.ROW(item.id)}
   >
     <Icon
       name={item.iconName}
-      size={IconSize.Md}
+      size={IconSize.Lg}
       color={IconColor.IconDefault}
     />
     <Box className="min-w-0 flex-1">
