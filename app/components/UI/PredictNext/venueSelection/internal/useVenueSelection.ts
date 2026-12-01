@@ -58,7 +58,7 @@ export const useVenueSelection = (): VenueSelection => {
         screen: Routes.PREDICT.MARKET_LIST,
       });
       // The root route remounts on the chosen Venue's home. Order handling
-      // reacts to the resolved Active Venue, not to this call (PRED-1383).
+      // reacts to the resolved Active Venue, not to this call.
       Engine.controllerMessenger.call(
         'PredictVenueController:setVenueSelectionPreference',
         venue,

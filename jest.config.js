@@ -45,6 +45,7 @@ process.env.MM_CARD_BAANX_API_CLIENT_KEY = 'test-api-key';
 const isReassureRun = process.env.REASSURE === 'true';
 
 const DEPENDENCIES_TO_TRANSPILE = [
+  '@metamask/mfa-recovery-controller',
   '@react-native',
   'react-native',
   'redux-persist-filesystem',
@@ -67,6 +68,7 @@ const DEPENDENCIES_TO_TRANSPILE = [
   'd3-transition',
   'internmap',
   'lodash-es',
+  'nanoid',
   // nock 15.x is ESM-only ("type": "module"), and so are its @mswjs/interceptors
   // runtime dependencies; Jest must transpile all of them for require().
   'nock',
@@ -170,6 +172,7 @@ const DEPENDENCIES_TO_TRANSPILE = [
   '@metamask/design-system-twrnc-preset',
   '@metamask/design-system-react-native',
   '@metamask/messenger',
+  '@metamask/mfa-recovery-controller',
   '@metamask/native-utils',
   '@metamask/perps-controller',
   '@metamask/json-rpc-engine',

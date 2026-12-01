@@ -570,6 +570,37 @@ describe('MoneyMetaMaskCard', () => {
     ).toHaveStyle({ opacity: 0.5 });
   });
 
+  it('asks a cardholder to verify again and continues on press', () => {
+    const onSetupContinuePress = jest.fn();
+    render(
+      <MoneyMetaMaskCard
+        mode="setup"
+        setupView={{ kind: 'kyc_reverify' }}
+        onGetNowPress={jest.fn()}
+        onManagePress={jest.fn()}
+        onSetupContinuePress={onSetupContinuePress}
+        {...analyticsProps}
+      />,
+    );
+
+    expect(
+      screen.getByTestId(MoneyMetaMaskCardTestIds.SETUP_TITLE),
+    ).toHaveTextContent(
+      strings('money.metamask_card.setup.reverify_kyc_title'),
+    );
+    expect(
+      screen.getByTestId(MoneyMetaMaskCardTestIds.SETUP_DESCRIPTION),
+    ).toHaveTextContent(
+      strings('money.metamask_card.setup.reverify_kyc_description'),
+    );
+
+    fireEvent.press(
+      screen.getByTestId(MoneyMetaMaskCardTestIds.SETUP_CONTINUE_BUTTON),
+    );
+
+    expect(onSetupContinuePress).toHaveBeenCalledTimes(1);
+  });
+
   it('continues the unfinished identity step and tracks the press', () => {
     const onSetupContinuePress = jest.fn();
     const onManagePress = jest.fn();

@@ -433,7 +433,7 @@ const ActivityRows = ({
     paginationFooter = (
       <Box
         alignItems={BoxAlignItems.Center}
-        twClassName="pt-2 px-4"
+        className="px-4 pt-2"
         testID={TOKEN_DETAILS_ACTIVITY_LOADING_MORE_TEST_ID}
       >
         <ActivityIndicator size="small" />
@@ -441,7 +441,7 @@ const ActivityRows = ({
     );
   } else if (hasMore) {
     paginationFooter = (
-      <Box alignItems={BoxAlignItems.Center} twClassName="pt-2 px-4">
+      <Box alignItems={BoxAlignItems.Center} className="px-4 pt-2">
         <Button
           variant={ButtonVariant.Tertiary}
           onPress={handleShowMore}
@@ -456,7 +456,7 @@ const ActivityRows = ({
   return (
     <Box
       testID={TOKEN_DETAILS_ACTIVITY_SECTION_TEST_ID}
-      twClassName={
+      className={
         showSectionRule ? 'mt-6 border-t border-muted pt-6' : undefined
       }
     >

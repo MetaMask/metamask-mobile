@@ -24,6 +24,7 @@ import { focusManager } from '@tanstack/react-query';
 import NetInfo from '@react-native-community/netinfo';
 import type NetInfoMock from '../../../../../__mocks__/@react-native-community/netinfo';
 import {
+  FlatList,
   processColor,
   StyleSheet,
   type NativeScrollEvent,
@@ -64,6 +65,8 @@ import {
   type PredictLiveDataClientOptions,
 } from '../../adapters/remote/PredictLiveDataClient';
 import { EVENT_LIST_LIVE_MARKET_BUDGET } from './internal/EventMarketList';
+// eslint-disable-next-line import-x/no-namespace -- spy on the named `GameEventHeader` export
+import * as EventHeaders from './internal/EventHeaders';
 import { TOP_CHART_MARKET_LIMIT } from './internal/selectTopChartMarkets';
 
 const venueId = 'kalshi' as PredictVenueId;
@@ -2078,6 +2081,50 @@ describe('PredictEventScreen', () => {
     ).toHaveTextContent('Q4 · 12:22');
   });
 
+  it('gives a long period its own uncapped line and keeps three-digit scores whole', async () => {
+    resolveEvent(
+      createGameEvent({
+        score: { away: '112', home: '98' },
+        period: 'End of 4th Quarter',
+        clock: '0:00',
+      }),
+    );
+    const view = renderPredictEventScreen(routeParams);
+
+    const header = await view.findByTestId(
+      PredictEventScreenTestIds.GAME_HEADER,
+    );
+
+    // The indicator beside the scores is one line and ellipsizes, so a long
+    // word can never run into a score.
+    const status = within(header).getByTestId(
+      PredictEventScreenTestIds.GAME_STATUS,
+    );
+    expect(status).toHaveTextContent('LIVE');
+    expect(status).toHaveProp('numberOfLines', 1);
+
+    // The period and clock sit on their own line under the row, uncapped, so
+    // the reader gets "End of 4th Quarter · 0:00" rather than a truncated guess.
+    const metadata = within(header).getByTestId(
+      PredictEventScreenTestIds.GAME_METADATA,
+    );
+    expect(metadata).toHaveTextContent('End of 4th Quarter · 0:00');
+    expect(metadata.props.numberOfLines).toBeUndefined();
+
+    expect(
+      within(header).getByTestId(
+        PredictEventScreenTestIds.teamScore('away'),
+        HIDDEN,
+      ),
+    ).toHaveTextContent('112');
+    expect(
+      within(header).getByTestId(
+        PredictEventScreenTestIds.teamScore('home'),
+        HIDDEN,
+      ),
+    ).toHaveTextContent('98');
+  });
+
   it('lists the home Team first in the header of a home_first Game', async () => {
     resolveEvent(
       createGameEvent({
@@ -2719,6 +2766,78 @@ describe('PredictEventScreen', () => {
       expect(callsSince(before)).toEqual([]);
     });
 
+    it('skips EventLoadedHeader re-renders and keeps list callbacks stable on unrelated live quote ticks', async () => {
+      const gameHeaderSpy = jest.spyOn(EventHeaders, 'GameEventHeader');
+      try {
+        const { event, view } = await renderFullGame();
+        const total = event.markets.find((market) => market.id === FIRST_TOTAL);
+        if (!total) {
+          throw new Error(`No ${FIRST_TOTAL} in the fixture`);
+        }
+        const [yes, no] = total.outcomes;
+        const listBefore = view.UNSAFE_getByType(FlatList);
+        const renderItemBefore = listBefore.props.renderItem;
+        const separatorBefore = listBefore.props.ItemSeparatorComponent;
+        const headerRendersBefore = gameHeaderSpy.mock.calls.length;
+
+        act(() => {
+          publishPredictNextQuoteUpdate({
+            venueId,
+            marketId: total.id,
+            outcomes: [
+              {
+                id: yes.id,
+                side: yes.side,
+                askPrice: '0.31' as PredictDecimal,
+              },
+              { id: no.id, side: no.side, askPrice: '0.69' as PredictDecimal },
+            ],
+            updatedAt: '2026-09-11T03:00:00.000Z' as PredictTimestamp,
+          });
+        });
+
+        await waitFor(() =>
+          expect(
+            view.getByTestId(
+              MarketGroupCardTestIds.outcomeButton(
+                'nfl-total-points',
+                FIRST_TOTAL,
+                'yes',
+              ),
+            ),
+          ).toHaveTextContent('31¢'),
+        );
+
+        const listAfter = view.UNSAFE_getByType(FlatList);
+        expect(gameHeaderSpy.mock.calls.length).toBe(headerRendersBefore);
+        expect(listAfter.props.renderItem).toBe(renderItemBefore);
+        expect(listAfter.props.ItemSeparatorComponent).toBe(separatorBefore);
+
+        act(() => {
+          publishPredictNextGameLiveUpdate({
+            venueId,
+            eventId: event.id,
+            type: 'football_game',
+            status: 'in_progress',
+            score: { away: '28', home: '24' },
+            period: 'Q4',
+            clock: '01:12',
+            observedAt: '2026-09-11T03:01:00.000Z' as PredictTimestamp,
+          });
+        });
+
+        await waitFor(() =>
+          expect(
+            within(
+              view.getByTestId(PredictEventScreenTestIds.GAME_HEADER),
+            ).getByTestId(PredictEventScreenTestIds.teamScore('away'), HIDDEN),
+          ).toHaveTextContent('28'),
+        );
+      } finally {
+        gameHeaderSpy.mockRestore();
+      }
+    });
+
     it('does not re-scope on scroll while the tab is within the live budget', async () => {
       const { view } = await renderFullGame();
       const before = scopeCalls().length;
@@ -3063,8 +3182,24 @@ describe('PredictEventScreen', () => {
     };
 
     it('renders held Positions for the Event Markets and opens the bounded Cash Out flow', async () => {
+      const event = createEvent();
+      const [market] = event.markets;
+      const [yesOutcome, noOutcome] = market.outcomes;
       configurePredictNextFeeds({
-        details: [createEvent()],
+        details: [
+          {
+            ...event,
+            markets: [
+              {
+                ...market,
+                outcomes: [
+                  { ...yesOutcome, bidPrice: '0.47' as PredictDecimal },
+                  noOutcome,
+                ],
+              },
+            ],
+          },
+        ],
         positions: [
           makePredictNextPosition({
             marketId: 'market-1',
@@ -3105,10 +3240,12 @@ describe('PredictEventScreen', () => {
       // catalog context.
       expect(
         view.getByTestId(PredictOrderFlowTestIds.HELD_CONTRACTS),
-      ).toHaveTextContent('You hold 75 contracts');
-      expect(
-        view.getByTestId(PredictOrderFlowTestIds.OUTCOME_LABEL),
-      ).toHaveTextContent('Yes');
+      ).toHaveTextContent('You hold 75 shares');
+      const outcomeLabel = view.getByTestId(
+        PredictOrderFlowTestIds.OUTCOME_LABEL,
+      );
+      expect(within(outcomeLabel).getByText('Yes')).toBeOnTheScreen();
+      expect(within(outcomeLabel).getByText('· 47¢')).toBeOnTheScreen();
     });
 
     it("titles a threshold Position by its context's Market labels, not its Yes or No label", async () => {
@@ -3387,12 +3524,6 @@ describe('PredictEventScreen', () => {
       await waitFor(() =>
         expect(view.getByTestId(PredictOrderFlowTestIds.REVIEW)).toBeEnabled(),
       );
-      fireEvent.press(view.getByTestId(PredictOrderFlowTestIds.REVIEW));
-      await waitFor(() =>
-        expect(
-          view.getByTestId(PredictOrderFlowTestIds.APPROVAL),
-        ).toBeOnTheScreen(),
-      );
       // Real elapsed time between the pre-trade read and the receipt, so
       // the refreshed snapshot's dataUpdatedAt is strictly newer — the
       // property the UI cache's hydration applies.
@@ -3422,7 +3553,7 @@ describe('PredictEventScreen', () => {
         ],
       };
 
-      fireEvent.press(view.getByTestId(PredictOrderFlowTestIds.APPROVE));
+      fireEvent.press(view.getByTestId(PredictOrderFlowTestIds.REVIEW));
       await view.findByTestId(PredictOrderFlowTestIds.DONE);
       fireEvent.press(view.getByTestId(PredictOrderFlowTestIds.DONE));
 
