@@ -57,7 +57,7 @@ export function useWalletHomeFundingListActions(): UseWalletHomeFundingListActio
     return getAddressListViewedAccountType(accounts);
   }, [selectInternalAccountsByGroup, selectedAccountGroupId]);
   const region = useSelector(getDetectedGeolocation);
-  const { trackEvent, createEventBuilder } = useAnalytics();
+  const analytics = useAnalytics();
   const buttonClickData = useRampsButtonClickData();
   const { goToBuy } = useRampNavigation();
   const { rampIntent } = useWalletHomeOnboardingFundRampIntent();
@@ -65,8 +65,9 @@ export function useWalletHomeFundingListActions(): UseWalletHomeFundingListActio
 
   const trackOptionClicked = useCallback(
     (option: string, position: number) => {
-      trackEvent(
-        createEventBuilder(MetaMetricsEvents.HOME_FUNDING_OPTION_CLICKED)
+      analytics.trackEvent(
+        analytics
+          .createEventBuilder(MetaMetricsEvents.HOME_FUNDING_OPTION_CLICKED)
           .addProperties({
             option,
             position,
@@ -77,7 +78,7 @@ export function useWalletHomeFundingListActions(): UseWalletHomeFundingListActio
           .build(),
       );
     },
-    [accountType, createEventBuilder, trackEvent],
+    [accountType, analytics],
   );
 
   const onReceivePress = useCallback(() => {
@@ -94,9 +95,10 @@ export function useWalletHomeFundingListActions(): UseWalletHomeFundingListActio
       HOME_FUNDING_LIST_OPTION.RECEIVE,
       HOME_FUNDING_LIST_POSITION.RECEIVE,
     );
+    // Wrapped rather than passing analytics methods by reference (unbound-method).
     trackActionButtonClick(
-      (event: AnalyticsTrackingEvent) => trackEvent(event),
-      (event: IMetaMetricsEvent) => createEventBuilder(event),
+      (event: AnalyticsTrackingEvent) => analytics.trackEvent(event),
+      (event: IMetaMetricsEvent) => analytics.createEventBuilder(event),
       {
         action_name: ActionButtonType.RECEIVE,
         action_position: ActionPosition.FIRST_POSITION,
@@ -104,21 +106,16 @@ export function useWalletHomeFundingListActions(): UseWalletHomeFundingListActio
         location: ActionLocation.HOME_FUNDING_SHEET,
       },
     );
-  }, [
-    createEventBuilder,
-    navigation,
-    selectedAccountGroupId,
-    trackEvent,
-    trackOptionClicked,
-  ]);
+  }, [analytics, navigation, selectedAccountGroupId, trackOptionClicked]);
 
   const onBuyPress = useCallback(() => {
     trackOptionClicked(
       HOME_FUNDING_LIST_OPTION.BUY,
       HOME_FUNDING_LIST_POSITION.BUY,
     );
-    trackEvent(
-      createEventBuilder(MetaMetricsEvents.RAMPS_BUTTON_CLICKED)
+    analytics.trackEvent(
+      analytics
+        .createEventBuilder(MetaMetricsEvents.RAMPS_BUTTON_CLICKED)
         .addProperties({
           button_text: strings('wallet.home_funding_list.buy_title'),
           location: HOME_FUNDING_LIST_ENTRY_POINT,
@@ -141,14 +138,13 @@ export function useWalletHomeFundingListActions(): UseWalletHomeFundingListActio
       { surface: RAMPS_BUY_CUF_SURFACE.HOME },
     ).catch(() => undefined);
   }, [
+    analytics,
     buttonClickData.is_authenticated,
     buttonClickData.order_count,
     buttonClickData.preferred_provider,
-    createEventBuilder,
     goToBuy,
     rampIntent,
     region,
-    trackEvent,
     trackOptionClicked,
     userRegion?.country?.defaultAmount,
   ]);

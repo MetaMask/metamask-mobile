@@ -1,7 +1,8 @@
 import { EVENT_NAME } from '../../../core/Analytics/MetaMetrics.events';
-import { ActionLocation } from '../../../util/analytics/actionButtonTracking';
-import { AddressListViewedSource } from '../../../util/analytics/addressListViewedTracking';
 import type { ABTestAnalyticsMapping } from '../../../util/analytics/abTestAnalytics.types';
+
+// String literals (not ActionLocation / AddressListViewedSource) keep this
+// module out of the heavy addressListViewedTracking → networks import graph.
 
 /** LaunchDarkly key: `{team}{TICKET}Abtest{Name}`. */
 export const HOME_FUNDING_LIST_AB_KEY = 'homeTMCU1950AbtestHomeFundingList';
@@ -55,22 +56,13 @@ export const HOME_FUNDING_LIST_AB_TEST_ANALYTICS_MAPPING: ABTestAnalyticsMapping
         interaction_type: 'onboarding_checklist',
       },
       [EVENT_NAME.RAMPS_BUTTON_CLICKED]: {
-        location: [
-          ActionLocation.ONBOARDING_CHECKLIST,
-          HOME_FUNDING_LIST_ENTRY_POINT,
-        ],
+        location: ['onboarding_checklist', HOME_FUNDING_LIST_ENTRY_POINT],
       },
       [EVENT_NAME.ADDRESS_LIST_VIEWED]: {
-        source: [
-          AddressListViewedSource.ONBOARDING_CHECKLIST,
-          AddressListViewedSource.HOME_FUNDING_SHEET,
-        ],
+        source: ['onboarding_checklist', HOME_FUNDING_LIST_ENTRY_POINT],
       },
       [EVENT_NAME.ACTION_BUTTON_CLICKED]: {
-        location: [
-          ActionLocation.ONBOARDING_CHECKLIST,
-          ActionLocation.HOME_FUNDING_SHEET,
-        ],
+        location: ['onboarding_checklist', HOME_FUNDING_LIST_ENTRY_POINT],
       },
     },
   };

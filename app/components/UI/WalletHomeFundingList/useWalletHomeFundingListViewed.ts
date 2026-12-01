@@ -18,7 +18,7 @@ export function useWalletHomeFundingListViewed({
 }): void {
   const isFocused = useIsFocused();
   const { visitId, appSessionId } = useHomepageScrollContext();
-  const { trackEvent, createEventBuilder } = useAnalytics();
+  const analytics = useAnalytics();
   const selectedAccountGroupId = useSelector(selectSelectedAccountGroupId);
   const selectInternalAccountsByGroup = useSelector(
     selectInternalAccountsByGroupId,
@@ -40,8 +40,9 @@ export function useWalletHomeFundingListViewed({
     }
     lastTrackedVisitIdRef.current = visitId;
 
-    trackEvent(
-      createEventBuilder(MetaMetricsEvents.HOME_FUNDING_SHEET_VIEWED)
+    analytics.trackEvent(
+      analytics
+        .createEventBuilder(MetaMetricsEvents.HOME_FUNDING_SHEET_VIEWED)
         .addProperties({
           rows_shown: [
             HOME_FUNDING_LIST_OPTION.RECEIVE,
@@ -57,11 +58,10 @@ export function useWalletHomeFundingListViewed({
     );
   }, [
     accountType,
+    analytics,
     appSessionId,
-    createEventBuilder,
     isAwaitingBalance,
     isFocused,
-    trackEvent,
     visitId,
   ]);
 }
