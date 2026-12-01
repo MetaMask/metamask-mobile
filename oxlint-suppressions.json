@@ -6637,11 +6637,6 @@
       "count": 1
     }
   },
-  "app/components/UI/Perps/components/PerpsBottomSheetTooltip/content/index.ts": {
-    "typescript/consistent-type-exports": {
-      "count": 1
-    }
-  },
   "app/components/UI/Perps/components/PerpsBottomSheetTooltip/index.ts": {
     "typescript/consistent-type-exports": {
       "count": 1
@@ -24222,7 +24217,7 @@
       "count": 1
     },
     "typescript/promise-function-async": {
-      "count": 2
+      "count": 1
     }
   },
   "app/util/sentry/tags/index.test.ts": {

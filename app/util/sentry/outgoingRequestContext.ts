@@ -137,13 +137,13 @@ export function installStandaloneOutgoingFetchSpan(): void {
       // startNewTrace gives each background request its own trace ID. Without
       // it the root span inherits the last screen's trace (e.g. ChoosePassword)
       // and every later request piles into that one trace.
-      return startNewTrace(() =>
+      return startNewTrace(async () =>
         startSpan(
           {
             name: url ? `${method} ${url}` : method,
             op: 'http.request',
           },
-          (span) => {
+          async (span) => {
             annotateOutgoingRequestSpan(span, {
               routeName: readRouteName(),
               connectionType,
