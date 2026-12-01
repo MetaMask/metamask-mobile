@@ -229,92 +229,199 @@ describe('TradeAllowanceRow', () => {
         .style,
     );
 
-  it('shows the full swaps allowance as available at the start', () => {
-    const { getByTestId } = renderTradeAllowanceRow({
-      id: 'swaps',
-      used: 0,
-      allowance: 500,
-      kind: 'currency',
+  const getValue = (
+    getByTestId: ReturnType<typeof renderTradeAllowanceRow>['getByTestId'],
+    id: TradeAllowanceItem['id'] = 'swaps',
+  ) => getByTestId(MemberPricingOnTradesTestIds.VALUE(id));
+
+  describe('before any use', () => {
+    it('shows the swaps allowance as available with an empty bar', () => {
+      const { getByTestId } = renderTradeAllowanceRow({
+        id: 'swaps',
+        used: 0,
+        allowance: 500,
+        kind: 'currency',
+      });
+
+      const value = getValue(getByTestId);
+
+      expect(value).toHaveTextContent('$500 available');
+      expect(getFill(getByTestId)).toEqual(
+        expect.objectContaining({ width: '0%' }),
+      );
     });
 
-    const row = getByTestId(MemberPricingOnTradesTestIds.ROW('swaps'));
+    it('shows the perps allowance with a thousands separator', () => {
+      const { getByTestId } = renderTradeAllowanceRow({
+        id: 'perps',
+        used: 0,
+        allowance: 1000,
+        kind: 'currency',
+      });
 
-    expect(row).toHaveTextContent(toRegex('$500 available'));
-    expect(row).not.toHaveTextContent(toRegex('/'));
-    expect(getFill(getByTestId)).toEqual(
-      expect.objectContaining({ width: '100%' }),
-    );
-  });
-
-  it('shows the full perps allowance with a thousands separator', () => {
-    const { getByTestId } = renderTradeAllowanceRow({
-      id: 'perps',
-      used: 0,
-      allowance: 1000,
-      kind: 'currency',
+      expect(getValue(getByTestId, 'perps')).toHaveTextContent(
+        '$1,000 available',
+      );
     });
 
-    expect(
-      getByTestId(MemberPricingOnTradesTestIds.ROW('perps')),
-    ).toHaveTextContent(toRegex('$1,000 available'));
-  });
+    it('shows one predict trade as available', () => {
+      const { getByTestId } = renderTradeAllowanceRow({
+        id: 'predict',
+        used: 0,
+        allowance: 1,
+        kind: 'count',
+      });
 
-  it('shows one predict trade as available at the start', () => {
-    const { getByTestId } = renderTradeAllowanceRow({
-      id: 'predict',
-      used: 0,
-      allowance: 1,
-      kind: 'count',
+      expect(getValue(getByTestId, 'predict')).toHaveTextContent(
+        '1 trade available',
+      );
     });
 
-    expect(
-      getByTestId(MemberPricingOnTradesTestIds.ROW('predict')),
-    ).toHaveTextContent(toRegex('1 trade available'));
+    it('shows several predict trades with the plural label', () => {
+      const { getByTestId } = renderTradeAllowanceRow({
+        id: 'predict',
+        used: 0,
+        allowance: 3,
+        kind: 'count',
+      });
+
+      expect(getValue(getByTestId, 'predict')).toHaveTextContent(
+        '3 trades available',
+      );
+    });
   });
 
-  it('shows several predict trades with the plural label', () => {
-    const { getByTestId } = renderTradeAllowanceRow({
-      id: 'predict',
-      used: 1,
-      allowance: 3,
-      kind: 'count',
+  describe('after some use', () => {
+    it('shows the used amount with a plus sign and a matching bar', () => {
+      const { getByTestId } = renderTradeAllowanceRow({
+        id: 'swaps',
+        used: 310,
+        allowance: 500,
+        kind: 'currency',
+      });
+
+      expect(getValue(getByTestId)).toHaveTextContent('+$310');
+      expect(getValue(getByTestId)).not.toHaveTextContent(/available/);
+      expect(getFill(getByTestId)).toEqual(
+        expect.objectContaining({ width: '62%' }),
+      );
     });
 
-    expect(
-      getByTestId(MemberPricingOnTradesTestIds.ROW('predict')),
-    ).toHaveTextContent(toRegex('2 trades available'));
-  });
+    it('keeps cents on a used amount that is not whole', () => {
+      const { getByTestId } = renderTradeAllowanceRow({
+        id: 'swaps',
+        used: 64.34,
+        allowance: 500,
+        kind: 'currency',
+      });
 
-  it('shows the remaining amount and a matching bar after some spend', () => {
-    const { getByTestId } = renderTradeAllowanceRow({
-      id: 'swaps',
-      used: 310,
-      allowance: 500,
-      kind: 'currency',
+      expect(getValue(getByTestId)).toHaveTextContent('+$64.34');
     });
 
-    expect(
-      getByTestId(MemberPricingOnTradesTestIds.ROW('swaps')),
-    ).toHaveTextContent(toRegex('$190 available'));
-    expect(getFill(getByTestId)).toEqual(
-      expect.objectContaining({ width: '38%' }),
-    );
-  });
+    it('shows used predict trades with the singular label', () => {
+      const { getByTestId } = renderTradeAllowanceRow({
+        id: 'predict',
+        used: 1,
+        allowance: 1,
+        kind: 'count',
+      });
 
-  it('keeps cents when the remaining amount is not a whole number', () => {
-    const { getByTestId } = renderTradeAllowanceRow({
-      id: 'swaps',
-      used: 0.4,
-      allowance: 1000,
-      kind: 'currency',
+      expect(getValue(getByTestId, 'predict')).toHaveTextContent('+1 trade');
     });
 
-    expect(
-      getByTestId(MemberPricingOnTradesTestIds.ROW('swaps')),
-    ).toHaveTextContent(toRegex('$999.60 available'));
+    it('shows used predict trades with the plural label', () => {
+      const { getByTestId } = renderTradeAllowanceRow({
+        id: 'predict',
+        used: 2,
+        allowance: 3,
+        kind: 'count',
+      });
+
+      expect(getValue(getByTestId, 'predict')).toHaveTextContent('+2 trades');
+    });
+
+    it('rounds fractional progress fill width to a whole percent', () => {
+      const { getByTestId } = renderTradeAllowanceRow({
+        id: 'swaps',
+        used: 2,
+        allowance: 3,
+        kind: 'currency',
+      });
+
+      expect(getFill(getByTestId)).toEqual(
+        expect.objectContaining({ width: '67%' }),
+      );
+    });
+
+    it('shows a 1% bar when usage is below 1%', () => {
+      const { getByTestId } = renderTradeAllowanceRow({
+        id: 'swaps',
+        used: 4.99,
+        allowance: 500,
+        kind: 'currency',
+      });
+
+      expect(getFill(getByTestId)).toEqual(
+        expect.objectContaining({ width: '1%' }),
+      );
+    });
+
+    it('keeps a near-cap meter short of a full bar until it is exhausted', () => {
+      const { getByTestId } = renderTradeAllowanceRow({
+        id: 'swaps',
+        used: 999.6,
+        allowance: 1000,
+        kind: 'currency',
+        exhausted: false,
+      });
+
+      expect(getFill(getByTestId)).toEqual(
+        expect.objectContaining({ width: '99%' }),
+      );
+    });
   });
 
-  it('exposes progressbar accessibility props with the remaining amount', () => {
+  describe('at the allowance', () => {
+    it('fills the bar and caps the used label at the allowance', () => {
+      const { getByTestId } = renderTradeAllowanceRow({
+        id: 'swaps',
+        used: 600,
+        allowance: 500,
+        kind: 'currency',
+      });
+
+      const progress = getByTestId(
+        MemberPricingOnTradesTestIds.PROGRESS('swaps'),
+      );
+
+      expect(getValue(getByTestId)).toHaveTextContent('+$500');
+      expect(getFill(getByTestId)).toEqual(
+        expect.objectContaining({ width: '100%' }),
+      );
+      expect(progress.props.accessibilityValue).toEqual({
+        min: 0,
+        max: 500,
+        now: 500,
+      });
+    });
+
+    it('fills the bar when the meter is exhausted with zero used', () => {
+      const { getByTestId } = renderTradeAllowanceRow({
+        id: 'swaps',
+        used: 0,
+        allowance: 500,
+        kind: 'currency',
+        exhausted: true,
+      });
+
+      expect(getValue(getByTestId)).toHaveTextContent('+$500');
+      expect(getFill(getByTestId)).toEqual(
+        expect.objectContaining({ width: '100%' }),
+      );
+    });
+  });
+
+  it('exposes progressbar accessibility props with the used amount', () => {
     const { getByTestId } = renderTradeAllowanceRow({
       id: 'swaps',
       used: 310,
@@ -333,76 +440,8 @@ describe('TradeAllowanceRow', () => {
     expect(progress.props.accessibilityValue).toEqual({
       min: 0,
       max: 500,
-      now: 190,
+      now: 310,
     });
-  });
-
-  it('keeps a bar visible when only a little allowance is left', () => {
-    const { getByTestId } = renderTradeAllowanceRow({
-      id: 'swaps',
-      used: 497,
-      allowance: 500,
-      kind: 'currency',
-    });
-
-    expect(getFill(getByTestId)).toEqual(
-      expect.objectContaining({ width: '1%' }),
-    );
-  });
-
-  it('keeps a bar short of full after a small spend', () => {
-    const { getByTestId } = renderTradeAllowanceRow({
-      id: 'swaps',
-      used: 0.4,
-      allowance: 1000,
-      kind: 'currency',
-    });
-
-    expect(getFill(getByTestId)).toEqual(
-      expect.objectContaining({ width: '99%' }),
-    );
-  });
-
-  it('empties the bar when used has reached the allowance', () => {
-    const { getByTestId } = renderTradeAllowanceRow({
-      id: 'swaps',
-      used: 600,
-      allowance: 500,
-      kind: 'currency',
-    });
-
-    const progress = getByTestId(
-      MemberPricingOnTradesTestIds.PROGRESS('swaps'),
-    );
-
-    expect(
-      getByTestId(MemberPricingOnTradesTestIds.ROW('swaps')),
-    ).toHaveTextContent(toRegex('$0 available'));
-    expect(getFill(getByTestId)).toEqual(
-      expect.objectContaining({ width: '0%' }),
-    );
-    expect(progress.props.accessibilityValue).toEqual({
-      min: 0,
-      max: 500,
-      now: 0,
-    });
-  });
-
-  it('empties the bar when the meter is exhausted with zero used', () => {
-    const { getByTestId } = renderTradeAllowanceRow({
-      id: 'swaps',
-      used: 0,
-      allowance: 500,
-      kind: 'currency',
-      exhausted: true,
-    });
-
-    expect(
-      getByTestId(MemberPricingOnTradesTestIds.ROW('swaps')),
-    ).toHaveTextContent(toRegex('$0 available'));
-    expect(getFill(getByTestId)).toEqual(
-      expect.objectContaining({ width: '0%' }),
-    );
   });
 
   it('does not render footnote text under the bar', () => {

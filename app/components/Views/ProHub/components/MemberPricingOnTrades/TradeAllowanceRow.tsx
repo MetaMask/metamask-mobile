@@ -33,59 +33,77 @@ const formatCurrencyAmount = (amount: number): string =>
     }),
   });
 
-/** Amount the member can still use in this period. It is never below zero. */
-const getRemaining = (item: TradeAllowanceItem): number =>
-  item.exhausted ? 0 : Math.max(0, item.allowance - item.used);
+/** Amount spent this period. An exhausted meter counts as fully spent. */
+const getUsed = (item: TradeAllowanceItem): number =>
+  item.exhausted ? Math.max(item.used, item.allowance) : item.used;
 
-const formatAvailableValue = (item: TradeAllowanceItem): string => {
-  const remaining = getRemaining(item);
+/** Count shown in the used label. It never goes above the allowance. */
+const getShownUsed = (item: TradeAllowanceItem): number =>
+  Math.min(getUsed(item), item.allowance);
+
+const formatUsedValue = (item: TradeAllowanceItem): string => {
+  const used = getShownUsed(item);
 
   if (item.kind === TRADE_ALLOWANCE_KINDS.CURRENCY) {
-    return strings('pro_hub.member_pricing.available_currency', {
-      amount: formatCurrencyAmount(remaining),
+    return strings('pro_hub.member_pricing.used_currency', {
+      amount: formatCurrencyAmount(used),
     });
   }
 
   const countKey =
-    remaining === 1
+    used === 1
+      ? 'pro_hub.member_pricing.used_count_one'
+      : 'pro_hub.member_pricing.used_count_other';
+
+  return strings(countKey, { count: used });
+};
+
+const formatAvailableValue = (item: TradeAllowanceItem): string => {
+  if (item.kind === TRADE_ALLOWANCE_KINDS.CURRENCY) {
+    return strings('pro_hub.member_pricing.available_currency', {
+      amount: formatCurrencyAmount(item.allowance),
+    });
+  }
+
+  const countKey =
+    item.allowance === 1
       ? 'pro_hub.member_pricing.available_count_one'
       : 'pro_hub.member_pricing.available_count_other';
 
-  return strings(countKey, { count: remaining });
+  return strings(countKey, { count: item.allowance });
 };
 
 /**
- * Fill percent for the allowance bar. A full bar means the whole allowance is
- * still available.
+ * Fill percent for the allowance bar. An empty bar means nothing is used.
  *
- * A spent or exhausted allowance empties the bar. Some spend keeps the bar
- * under 100, so cents of spend cannot draw a full bar. Some allowance left
- * keeps the bar at 1 or more, so it stays visible.
+ * A full or exhausted amount fills the bar, matching the text. Spend below
+ * the allowance rounds to the nearest percent, then stops at 99 so cents
+ * just under the cap cannot draw a full bar. Rounding keeps a bar under 1%
+ * visible.
  */
 const calculateProgressPercent = (item: TradeAllowanceItem): number => {
   if (item.allowance <= 0) {
     return 0;
   }
 
-  const remaining = getRemaining(item);
+  const used = getUsed(item);
 
-  if (remaining <= 0) {
+  if (used >= item.allowance) {
+    return 100;
+  }
+
+  if (used <= 0) {
     return 0;
   }
 
-  const percent = Math.round((remaining / item.allowance) * 100);
-
-  if (item.used > 0) {
-    return Math.min(99, Math.max(1, percent));
-  }
-
-  return Math.max(1, percent);
+  return Math.min(99, Math.max(1, Math.round((used / item.allowance) * 100)));
 };
 
 const TradeAllowanceRow = ({ item }: TradeAllowanceRowProps) => {
   const progressPercent = useMemo(() => calculateProgressPercent(item), [item]);
   const labelKey = `pro_hub.member_pricing.${item.id}.label`;
   const label = strings(labelKey);
+  const hasUsage = getUsed(item) > 0;
 
   return (
     <Box className="gap-y-4" testID={MemberPricingOnTradesTestIds.ROW(item.id)}>
@@ -111,9 +129,10 @@ const TradeAllowanceRow = ({ item }: TradeAllowanceRowProps) => {
         <Text
           variant={TextVariant.BodyMd}
           fontWeight={FontWeight.Medium}
-          color={TextColor.SuccessDefault}
+          color={hasUsage ? TextColor.SuccessDefault : TextColor.TextDefault}
+          testID={MemberPricingOnTradesTestIds.VALUE(item.id)}
         >
-          {formatAvailableValue(item)}
+          {hasUsage ? formatUsedValue(item) : formatAvailableValue(item)}
         </Text>
       </Box>
 
@@ -126,7 +145,7 @@ const TradeAllowanceRow = ({ item }: TradeAllowanceRowProps) => {
         accessibilityValue={{
           min: 0,
           max: item.allowance,
-          now: getRemaining(item),
+          now: getShownUsed(item),
         }}
       >
         <Box

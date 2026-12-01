@@ -14207,6 +14207,9 @@
     "member_pricing": {
       "title": "Member pricing on trades",
       "allowance_currency": "${{amount}}",
+      "used_currency": "+{{amount}}",
+      "used_count_one": "+{{count}} trade",
+      "used_count_other": "+{{count}} trades",
       "available_currency": "{{amount}} available",
       "available_count_one": "{{count}} trade available",
       "available_count_other": "{{count}} trades available",
