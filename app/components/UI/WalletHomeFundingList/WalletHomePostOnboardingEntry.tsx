@@ -11,10 +11,11 @@ import {
   HOME_FUNDING_LIST_VARIANTS,
 } from './abTestConfig';
 
-export type WalletHomePostOnboardingEntryProps = WalletHomeOnboardingStepsProps & {
-  /** Balance amount above the treatment list; ignored by control. */
-  balanceHeader?: ReactNode;
-};
+export type WalletHomePostOnboardingEntryProps =
+  WalletHomeOnboardingStepsProps & {
+    /** Balance amount above the treatment list; ignored by control. */
+    balanceHeader?: ReactNode;
+  };
 
 /** TMCU-1950 entry: control checklist vs treatment Receive/Buy list. */
 const WalletHomePostOnboardingEntry = ({

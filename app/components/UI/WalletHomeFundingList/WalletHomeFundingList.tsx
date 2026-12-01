@@ -87,7 +87,7 @@ const FundingRow = ({
         alignItems={BoxAlignItems.Center}
         justifyContent={BoxJustifyContent.Center}
         backgroundColor={BoxBackgroundColor.BackgroundMuted}
-        className="w-10 h-10 rounded-full"
+        className="size-10 rounded-full"
       >
         <Icon name={icon} size={IconSize.Md} color={IconColor.Default} />
       </Box>
@@ -103,7 +103,7 @@ const FundingRow = ({
           {badge ? (
             <Box
               backgroundColor={BoxBackgroundColor.BackgroundMuted}
-              className="px-2 py-0.5 rounded-md"
+              className="rounded-md px-2 py-0.5"
             >
               <Text variant={TextVariant.BodyXs} fontWeight={FontWeight.Medium}>
                 {badge}
@@ -196,8 +196,7 @@ const WalletHomeFundingList = ({
     );
   }
 
-  const hasApy =
-    !isBaseApyLoading && isPositiveNumberOrZero(apyPercent);
+  const hasApy = !isBaseApyLoading && isPositiveNumberOrZero(apyPercent);
 
   return (
     <Box
