@@ -14,6 +14,7 @@ export const PredictEventScreenTestIds = {
   GAME_METADATA: 'predict-next-event-game-metadata',
   LIVE_DOT: 'predict-next-event-game-live-dot',
   EVENT_RULES_BUTTON: 'predict-next-event-rules-button',
+  SHARE_BUTTON: 'predict-next-event-share-button',
   team: (selection: 'away' | 'home') => `predict-next-event-team-${selection}`,
   teamLogo: (selection: 'away' | 'home') =>
     `predict-next-event-team-${selection}-logo`,

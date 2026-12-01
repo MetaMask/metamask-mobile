@@ -39,27 +39,42 @@ export const EventLoadingHeader = () => (
   </Box>
 );
 
-const eventRulesButtonProps = (
-  onRulesPress?: () => void,
-): ButtonIconProps[] | undefined =>
-  onRulesPress
-    ? [
-        {
-          iconName: IconName.Question,
-          onPress: onRulesPress,
-          testID: PredictEventScreenTestIds.EVENT_RULES_BUTTON,
-          accessibilityLabel: strings(
-            'predict.rules.event_accessibility_label',
-          ),
-          accessibilityRole: 'button',
-        },
-      ]
-    : undefined;
+const eventHeaderEndButtons = ({
+  onRulesPress,
+  onSharePress,
+}: {
+  onRulesPress?: () => void;
+  onSharePress?: () => void;
+}): ButtonIconProps[] | undefined => {
+  const buttons: ButtonIconProps[] = [];
+  // First icon sits rightmost in both MMDS headers and HeaderGlass.
+  if (onSharePress) {
+    buttons.push({
+      iconName: IconName.Share,
+      onPress: onSharePress,
+      testID: PredictEventScreenTestIds.SHARE_BUTTON,
+      accessibilityLabel: strings('predict.buttons.share'),
+      accessibilityRole: 'button',
+    });
+  }
+  if (onRulesPress) {
+    buttons.push({
+      iconName: IconName.Question,
+      onPress: onRulesPress,
+      testID: PredictEventScreenTestIds.EVENT_RULES_BUTTON,
+      accessibilityLabel: strings('predict.rules.event_accessibility_label'),
+      accessibilityRole: 'button',
+    });
+  }
+  return buttons.length > 0 ? buttons : undefined;
+};
 
 interface EventTopBarProps {
   onBack: () => void;
   /** Shows the Event rules button when set. */
   onRulesPress?: () => void;
+  /** Shows the Event share button when set. */
+  onSharePress?: () => void;
 }
 
 /**
@@ -70,6 +85,7 @@ export const EventTitleHeader = ({
   title,
   onBack,
   onRulesPress,
+  onSharePress,
 }: EventTopBarProps & { title?: string }) => {
   const isGlass = useSelector(selectPredictBrandRefreshEnabled) === true;
   return (
@@ -85,7 +101,7 @@ export const EventTitleHeader = ({
       }}
       onBack={onBack}
       backButtonProps={{ testID: PredictEventScreenTestIds.BACK }}
-      endButtonIconProps={eventRulesButtonProps(onRulesPress)}
+      endButtonIconProps={eventHeaderEndButtons({ onRulesPress, onSharePress })}
     />
   );
 };
@@ -114,13 +130,14 @@ const EventAvatar = ({ imageUrl }: { imageUrl: string }) => {
 
 /**
  * The top bar of a standard Event: back, the Event image, the full title over
- * its category, and the Event rules button. The title never truncates; the
- * bar grows to fit it.
+ * its category, and the Event share and rules buttons. The title never
+ * truncates; the bar grows to fit it.
  */
 export const StandardEventHeader = ({
   event,
   onBack,
   onRulesPress,
+  onSharePress,
 }: EventTopBarProps & { event: PredictEvent }) => {
   const isGlass = useSelector(selectPredictBrandRefreshEnabled) === true;
   return (
@@ -132,7 +149,7 @@ export const StandardEventHeader = ({
       twClassName="min-h-14 h-auto bg-default justify-center"
       onBack={onBack}
       backButtonProps={{ testID: PredictEventScreenTestIds.BACK }}
-      endButtonIconProps={eventRulesButtonProps(onRulesPress)}
+      endButtonIconProps={eventHeaderEndButtons({ onRulesPress, onSharePress })}
       avatar={
         event.imageUrl ? (
           <EventAvatar key={event.imageUrl} imageUrl={event.imageUrl} />
