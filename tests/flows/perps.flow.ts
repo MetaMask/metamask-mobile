@@ -1,6 +1,7 @@
 import { Assertions, Gestures, Matchers, Utilities } from '../framework';
 import { computeProLimitPriceForPercentPreset } from '../helpers/perps/perps-smoke-helpers';
 import { PerpsOrderViewSelectorsIDs } from '../../app/components/UI/Perps/Perps.testIds';
+import { PostTradeShareBottomSheetSelectorsIDs } from '../../app/components/Views/SocialLeaderboard/PostTradeShareBottomSheet/PostTradeShareBottomSheet.testIds';
 import PerpsHomeView from '../page-objects/Perps/PerpsHomeView';
 import PerpsMarketDetailsView from '../page-objects/Perps/PerpsMarketDetailsView';
 import PerpsMarketListView from '../page-objects/Perps/PerpsMarketListView';
@@ -126,6 +127,31 @@ export const dismissPerpsNotificationTooltipIfPresent =
       // Tooltip shown but dismiss failed — leave for caller / next attempt.
     }
   };
+
+/**
+ * Social V1 opens the post-trade share sheet ("Order complete") over market
+ * details after a market order fills. Close it so the test continues on
+ * market details.
+ */
+export const dismissPostTradeShareSheetIfPresent = async (): Promise<void> => {
+  // Probe the close button: a probe on the sheet container did not find the
+  // open sheet on the Android emulator.
+  const closeButton = Matchers.getElementByID(
+    PostTradeShareBottomSheetSelectorsIDs.CLOSE_BUTTON,
+  );
+  if (
+    !(await Utilities.isElementVisible(closeButton, PERPS_OPTIONAL_UI_PROBE_MS))
+  ) {
+    return;
+  }
+  await Gestures.waitAndTap(closeButton, {
+    elemDescription: 'Post-trade share sheet close button',
+  });
+  await Assertions.expectElementToNotBeVisible(
+    Matchers.getElementByID(PostTradeShareBottomSheetSelectorsIDs.CLOSE_BUTTON),
+    { description: 'Post-trade share sheet should close' },
+  );
+};
 
 /**
  * Checks if the position is open by checking if the close button is visible.
@@ -308,6 +334,9 @@ export const openPosition = async (
   await waitForOrderScreenVisible();
   await PerpsOrderView.waitForFeesReady();
   await PerpsOrderView.tapPlaceOrderButton();
+  // The share sheet sits over the notification tooltip; a tooltip tap while
+  // the sheet is open can land on the sheet and open Activity instead.
+  await dismissPostTradeShareSheetIfPresent();
   await dismissPerpsNotificationTooltipIfPresent();
   await PerpsMarketDetailsView.waitForScreenReady();
   await PerpsMarketDetailsView.expectClosePositionButtonVisible();

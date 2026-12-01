@@ -13,8 +13,8 @@ class ActivityDetails {
   }
 
   async verifyStatus(status: string, timeout = 20000): Promise<void> {
-    await Assertions.expectTextDisplayed(status, {
-      description: `Status pill should be ${status}`,
+    await Assertions.expectElementToHaveText(this.statusPill, status, {
+      description: `Activity details status pill should be ${status}`,
       timeout,
     });
   }
