@@ -32,10 +32,15 @@ import { getMultichainTransactionsControllerMessenger } from './multichain-trans
 import { getSnapAccountServiceMessenger } from './snap-account-service-messenger/snap-account-service-messenger';
 import { getNotificationServicesControllerMessenger } from './notifications/notification-services-controller-messenger';
 import { getNotificationServicesPushControllerMessenger } from './notifications/notification-services-push-controller-messenger';
-import { getSignatureControllerMessenger } from './signature-controller-messenger';
 import type { SamplePetnamesControllerMessenger } from '@metamask/sample-controllers';
 import { getPerpsControllerMessenger } from './perps-controller-messenger';
 import { getPredictControllerMessenger } from './predict-controller-messenger';
+import {
+  getPackPartnerDataServiceMessenger,
+  getCollectiblesApiDataServiceMessenger,
+  getCollectiblesSocialApiDataServiceMessenger,
+} from './collectibles-data-services-messenger';
+import { getCollectiblesControllerMessenger } from './collectibles-controller-messenger';
 import {
   getPredictMarketDataServiceMessenger,
   getPredictMarketDataServiceInitMessenger,
@@ -156,6 +161,7 @@ import {
 } from './chomp-api-service-messenger';
 import { getMoneyAccountUpgradeControllerMessenger } from './money-account-upgrade-controller-messenger';
 import { getMoneyAccountLifecycleControllerMessenger } from './money-account-lifecycle-controller-messenger';
+import { getMfaRecoveryControllerMessenger } from './mfa-recovery-controller-messenger';
 
 /**
  * The messenger factories for the messenger clients that have been modularized.
@@ -211,10 +217,6 @@ export const MESSENGER_FACTORIES = {
   },
   PreferencesController: {
     getMessenger: getPreferencesControllerMessenger,
-    getInitMessenger: noop,
-  },
-  SignatureController: {
-    getMessenger: getSignatureControllerMessenger,
     getInitMessenger: noop,
   },
   DeFiPositionsController: {
@@ -305,6 +307,22 @@ export const MESSENGER_FACTORIES = {
   },
   PredictController: {
     getMessenger: getPredictControllerMessenger,
+    getInitMessenger: noop,
+  },
+  PackPartnerDataService: {
+    getMessenger: getPackPartnerDataServiceMessenger,
+    getInitMessenger: noop,
+  },
+  CollectiblesApiDataService: {
+    getMessenger: getCollectiblesApiDataServiceMessenger,
+    getInitMessenger: noop,
+  },
+  CollectiblesSocialApiDataService: {
+    getMessenger: getCollectiblesSocialApiDataServiceMessenger,
+    getInitMessenger: noop,
+  },
+  CollectiblesController: {
+    getMessenger: getCollectiblesControllerMessenger,
     getInitMessenger: noop,
   },
   PredictMarketDataService: {
@@ -509,6 +527,10 @@ export const MESSENGER_FACTORIES = {
   },
   MoneyAccountLifecycleController: {
     getMessenger: getMoneyAccountLifecycleControllerMessenger,
+    getInitMessenger: noop,
+  },
+  MfaRecoveryController: {
+    getMessenger: getMfaRecoveryControllerMessenger,
     getInitMessenger: noop,
   },
 } as const;

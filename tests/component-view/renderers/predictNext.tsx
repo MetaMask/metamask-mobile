@@ -43,8 +43,6 @@ import { PredictFeedScreen } from '../../../app/components/UI/PredictNext/views/
 import { PredictPortfolioScreen } from '../../../app/components/UI/PredictNext/views/PredictPortfolio/PredictPortfolioScreen';
 import { PredictSearchScreen } from '../../../app/components/UI/PredictNext/views/PredictSearch/PredictSearchScreen';
 import { PredictDepositScreen } from '../../../app/components/UI/PredictNext/views/PredictDeposit/PredictDepositScreen';
-import { DepositEnvironmentOverride } from '../../../app/components/UI/PredictNext/views/PredictDeposit/internal/DepositEnvironment';
-import type { PredictDepositEnvironment } from '../../../app/components/UI/PredictNext/config/depositEnvironment';
 import { PredictNextRoutes } from '../../../app/components/UI/PredictNext/navigation/routes';
 import { PredictOrderFlowProvider } from '../../../app/components/UI/PredictNext/views/PredictOrderFlow';
 import { PredictWithdrawScreen } from '../../../app/components/UI/PredictNext/views/PredictWithdrawFlow';
@@ -116,7 +114,14 @@ const PredictRootParamsProbe = () => {
  */
 export const renderPredictOrderFlow = (
   Component: React.ComponentType,
-  { remoteFeatureFlags }: { remoteFeatureFlags?: Record<string, unknown> } = {},
+  {
+    remoteFeatureFlags,
+    queryClient,
+  }: {
+    remoteFeatureFlags?: Record<string, unknown>;
+    /** A caller-owned client, for tests that seed or watch the cache. */
+    queryClient?: QueryClient;
+  } = {},
 ) =>
   renderScreenWithRoutes(
     withOrderFlow(Component),
@@ -128,6 +133,8 @@ export const renderPredictOrderFlow = (
         : initialStatePredictNext()
       ).build(),
     },
+    undefined,
+    queryClient,
   );
 
 export const renderPredictNext = (
@@ -181,12 +188,23 @@ export const renderPredictSearchScreen = (
 
 export const renderPredictEventScreen = (
   initialParams: PredictNextEventParams,
+  {
+    remoteFeatureFlags = {},
+    privacyMode = false,
+  }: {
+    remoteFeatureFlags?: Record<string, unknown>;
+    privacyMode?: boolean;
+  } = {},
 ) =>
   renderScreenWithRoutes(
     EventScreen,
     { name: PredictNextRoutes.EVENT },
     [{ name: PredictNextRoutes.HOME, Component: HomeScreen }],
-    { state: initialStatePredictNext().build() },
+    {
+      state: initialStatePredictNext(privacyMode)
+        .withRemoteFeatureFlags(remoteFeatureFlags)
+        .build(),
+    },
     { ...initialParams },
   );
 
@@ -248,7 +266,12 @@ export const renderPredictPortfolioScreen = (
     queryClient,
   );
 
-export const renderPredictFeedScreen = (initialParams: PredictNextFeedParams) =>
+export const renderPredictFeedScreen = (
+  initialParams: PredictNextFeedParams,
+  {
+    remoteFeatureFlags = {},
+  }: { remoteFeatureFlags?: Record<string, unknown> } = {},
+) =>
   renderScreenWithRoutes(
     FeedScreen,
     { name: PredictNextRoutes.FEED },
@@ -256,7 +279,11 @@ export const renderPredictFeedScreen = (initialParams: PredictNextFeedParams) =>
       { name: PredictNextRoutes.HOME, Component: HomeScreen },
       { name: PredictNextRoutes.EVENT, Component: EventScreen },
     ],
-    { state: initialStatePredictNext().build() },
+    {
+      state: initialStatePredictNext()
+        .withRemoteFeatureFlags(remoteFeatureFlags)
+        .build(),
+    },
     { ...initialParams },
   );
 
@@ -276,13 +303,16 @@ const ConfirmationSheetProbe = () => {
 
 /**
  * The Kalshi deposit screen, opened from a Home probe as Home opens it, so
- * leaving the screen lands back on that probe. `environment` replaces the
- * build's deposit environment (a test build reads as the dev API: Base
- * Sepolia, simulated transfer), so a test can drive the wallet transfer.
+ * leaving the screen lands back on that probe. Feed its Venue catalog through
+ * {@link configurePredictNextCatalog}.
  */
 export const renderPredictDepositScreen = (
   params: PredictNextDepositParams,
-  { environment }: { environment?: PredictDepositEnvironment } = {},
+  {
+    queryClient,
+  }: {
+    queryClient?: QueryClient;
+  } = {},
 ) => {
   const HomeProbe = () => {
     const navigation =
@@ -292,22 +322,19 @@ export const renderPredictDepositScreen = (
     }, [navigation]);
     return <Text testID={getRouteProbeTestId(PredictNextRoutes.HOME)} />;
   };
-  const DepositScreen = () => (
-    <DepositEnvironmentOverride value={environment}>
-      <PredictDepositScreen />
-    </DepositEnvironmentOverride>
-  );
   return renderScreenWithRoutes(
     HomeProbe,
     { name: PredictNextRoutes.HOME },
     [
-      { name: PredictNextRoutes.DEPOSIT, Component: DepositScreen },
+      { name: PredictNextRoutes.DEPOSIT, Component: PredictDepositScreen },
       {
         name: Routes.CONFIRMATION_REQUEST_MODAL,
         Component: ConfirmationSheetProbe,
       },
     ],
     { state: initialStatePredictNext().build() },
+    undefined,
+    queryClient,
   );
 };
 

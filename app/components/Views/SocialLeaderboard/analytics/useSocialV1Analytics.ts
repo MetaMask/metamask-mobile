@@ -6,8 +6,15 @@ import { selectIsSocialV1Enabled } from '../../../../selectors/featureFlagContro
 import { SOCIAL_TERMS_VERSION } from '../terms/socialTermsAcceptance';
 import { withSocialAppBuild } from './socialAppBuild';
 import {
+  getSocialInteractionMilestones,
+  getSocialScreenViewedMilestones,
+  type SocialMilestoneEmission,
+} from './socialMilestoneEvents';
+import {
   getSocialReactionType,
   SocialEvent,
+  type SocialBlockedAction,
+  type SocialBlockedHandler,
   type SocialBlockedReason,
   type SocialCopyTradeAnalyticsProperties,
   type SocialPositionAnalyticsProperties,
@@ -37,7 +44,11 @@ interface UseSocialScreenViewedOptions {
 type SocialScreenContextProperties = SocialPositionAnalyticsProperties &
   Pick<
     SocialScreenViewedProperties,
-    'composer_entry' | 'share_id' | 'order_id' | 'transaction_hash'
+    | 'composer_entry'
+    | 'share_id'
+    | 'order_id'
+    | 'transaction_hash'
+    | 'onboarding_trigger'
   >;
 type SocialInteractionContext = Partial<
   Pick<SocialUIInteractionProperties, 'source' | 'tab_name' | 'step'>
@@ -52,29 +63,52 @@ type SocialInteractionOutcome = NonNullable<
 export const useSocialAnalytics = () => {
   const isSocialV1Enabled = useSelector(selectIsSocialV1Enabled);
   const { track } = useSocialLeaderboardAnalytics();
+  const trackMilestone = useCallback(
+    (emission: SocialMilestoneEmission) => {
+      if (isSocialV1Enabled) {
+        track(emission.event, withSocialAppBuild(emission.properties));
+      }
+    },
+    [isSocialV1Enabled, track],
+  );
   const trackInteraction = useCallback(
     (properties: SocialUIInteractionProperties) => {
       if (isSocialV1Enabled) {
+        // TODO(TSA-1860): remove this legacy `Social UI Interaction` emit once
+        // the milestone events below are the only ones dashboards read.
         track(
           MetaMetricsEvents.SOCIAL_UI_INTERACTION,
           withSocialAppBuild(properties),
         );
+        getSocialInteractionMilestones(properties).forEach((emission) =>
+          trackMilestone(emission),
+        );
       }
     },
-    [isSocialV1Enabled, track],
+    [isSocialV1Enabled, track, trackMilestone],
   );
   const trackScreenViewed = useCallback(
     (properties: SocialScreenViewedProperties) => {
       if (isSocialV1Enabled) {
+        // TODO(TSA-1860): remove this legacy `Social Screen Viewed` emit once
+        // the milestone events below are the only ones dashboards read.
         track(
           MetaMetricsEvents.SOCIAL_SCREEN_VIEWED,
           withSocialAppBuild(properties),
         );
+        getSocialScreenViewedMilestones(properties).forEach((emission) =>
+          trackMilestone(emission),
+        );
       }
     },
-    [isSocialV1Enabled, track],
+    [isSocialV1Enabled, track, trackMilestone],
   );
-  return { isSocialV1Enabled, trackInteraction, trackScreenViewed };
+  return {
+    isSocialV1Enabled,
+    trackInteraction,
+    trackScreenViewed,
+    trackMilestone,
+  };
 };
 type Tracker = ReturnType<typeof useSocialAnalytics>['trackInteraction'];
 const useBoundSocialInteraction = (
@@ -134,6 +168,28 @@ export const useSocialInteraction = (
   const { trackInteraction: emit } = useSocialAnalytics();
   return useBoundSocialInteraction(emit, screenName, context, enabled);
 };
+/**
+ * Reports `action_blocked` for the surface that owns a gated tap. Hand the
+ * result to `useRequireSocialProfileOnboarding` and `useSocialTermsGate` as
+ * `onBlocked`. Pass `undefined` for a surface that must stay silent.
+ */
+export const useTrackSocialActionBlocked = (
+  screenName: SocialScreenName | undefined,
+): SocialBlockedHandler | undefined => {
+  const track = useSocialInteraction(
+    screenName ?? SocialEvent.Screen.TRENDING,
+    undefined,
+    screenName !== undefined,
+  );
+  return useMemo(
+    () =>
+      screenName === undefined
+        ? undefined
+        : (blocked: SocialBlockedAction) =>
+            track(Interaction.ACTION_BLOCKED, blocked),
+    [screenName, track],
+  );
+};
 export const useSocialFeedInteractions = (
   screenName: SocialScreenName,
   context?: SocialInteractionContext,
@@ -149,6 +205,8 @@ export const useSocialFeedInteractions = (
         blocked_reason: SocialBlockedReason,
       ) =>
         track(Interaction.COPY_TRADE_BLOCKED, { ...position, blocked_reason }),
+      onActionBlocked: (blocked: SocialBlockedAction) =>
+        track(Interaction.ACTION_BLOCKED, blocked),
       onPositionTap: (position: SocialPositionAnalyticsProperties) =>
         track(Interaction.TAP, position),
       onReactionInteraction: (

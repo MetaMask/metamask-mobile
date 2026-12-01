@@ -1,5 +1,10 @@
 import React from 'react';
-import { render, fireEvent, screen } from '@testing-library/react-native';
+import {
+  render,
+  fireEvent,
+  screen,
+  within,
+} from '@testing-library/react-native';
 import type { SharedValue } from 'react-native-reanimated';
 import PredictHeaderStacked from './PredictHeaderStacked';
 import CapsuleGlass from '../../../../../component-library/components-temp/CapsuleGlass';
@@ -170,16 +175,16 @@ describe('PredictHeaderStacked', () => {
     );
   });
 
-  it('renders the glass venue picker in the glass header', () => {
+  it('renders the grouped venue picker in the glass header', () => {
     renderHeader({ isGlass: true });
 
     expect(screen.getByTestId('venue-selector-stub')).toHaveTextContent(
-      'glass',
+      'glass-group',
     );
   });
 
   describe('capsules', () => {
-    it('seats back and search in capsules and keeps them pressable', () => {
+    it('seats back in its own capsule and the venue picker and search in one shared capsule', () => {
       const onBack = jest.fn();
       const onSearchPress = jest.fn();
       const { UNSAFE_getAllByType } = renderHeader({
@@ -189,6 +194,17 @@ describe('PredictHeaderStacked', () => {
       });
 
       expect(UNSAFE_getAllByType(CapsuleGlass)).toHaveLength(2);
+      const actions = within(
+        screen.getByTestId(PREDICT_HEADER_STACKED_TEST_IDS.ACTIONS),
+      );
+      expect(
+        actions
+          .getAllByTestId(/venue-selector-stub|predict-search-button/)
+          .map((icon) => icon.props.testID),
+      ).toStrictEqual([
+        'venue-selector-stub',
+        PredictSearchSelectorsIDs.SEARCH_BUTTON,
+      ]);
 
       fireEvent.press(
         screen.getByTestId(PredictMarketListSelectorsIDs.BACK_BUTTON),

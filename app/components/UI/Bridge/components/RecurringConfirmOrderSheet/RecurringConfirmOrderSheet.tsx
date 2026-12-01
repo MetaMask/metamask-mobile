@@ -30,7 +30,7 @@ import {
   selectDestToken,
   selectRecurringPriceRange,
   selectRecurringRepeatCount,
-  selectSlippage,
+  selectRecurringPriceTolerance,
   selectSourceAmount,
   selectSourceToken,
 } from '../../../../../core/redux/slices/bridge';
@@ -51,7 +51,6 @@ import {
 } from '../../utils/priceRange';
 import { parsePositiveInteger } from '../../utils/recurringSchedule';
 import { getNativeSourceToken } from '../../utils/tokenUtils';
-import { getSlippageDisplayValue } from '../SlippageModal/utils';
 import MembershipVipBadge from '../../../shared/MembershipVipBadge';
 import { RewardsDiscountBadge } from '../../../Rewards/components/RewardsDiscountBadge';
 import { RecurringConfirmOrderSheetSelectorsIDs } from './RecurringConfirmOrderSheet.testIds';
@@ -59,6 +58,7 @@ import type { RecurringConfirmOrderSheetProps } from './RecurringConfirmOrderShe
 import { useBridgeSession } from '../../hooks/useBridgeSession';
 import BottomSheetHeaderGlass from '../../../../../component-library/components-temp/BottomSheetHeaderGlass';
 import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagController/glassHeaders';
+import { selectBridgeRecurringBuyDefaultPriceTolerance } from '../../../../../selectors/bridge/featureFlags';
 
 const QUOTE_VALUE_SKELETON_WIDTH = 72;
 const QUOTE_VALUE_SKELETON_HEIGHT = 20;
@@ -89,7 +89,7 @@ function TokenAvatar({
       position={BadgeWrapperPosition.BottomRight}
       badge={
         <Box
-          twClassName="overflow-hidden border-2 border-background-default bg-default rounded-[2px]"
+          className="overflow-hidden rounded-[2px] border-2 border-background-default bg-default"
           style={{
             width: NETWORK_BADGE_SIZE,
             height: NETWORK_BADGE_SIZE,
@@ -146,7 +146,7 @@ function ConfirmOrderRow({
         flexDirection={BoxFlexDirection.Row}
         alignItems={BoxAlignItems.Center}
         gap={2}
-        twClassName="shrink"
+        className="shrink"
       >
         <Text variant={TextVariant.BodyMd} color={TextColor.TextAlternative}>
           {label}
@@ -157,7 +157,7 @@ function ConfirmOrderRow({
         flexDirection={BoxFlexDirection.Row}
         alignItems={BoxAlignItems.Center}
         gap={2}
-        twClassName="shrink"
+        className="shrink"
       >
         {isLoading ? (
           <Skeleton
@@ -169,7 +169,7 @@ function ConfirmOrderRow({
           <Text
             variant={TextVariant.BodyMd}
             color={TextColor.TextDefault}
-            twClassName="text-right"
+            className="text-right"
           >
             {value}
           </Text>
@@ -198,7 +198,7 @@ const RecurringConfirmOrderSheet = ({
   isPriceRangeConversionReady,
   isSubmitting,
   onConfirm,
-  onEditSlippagePress,
+  onEditPriceTolerancePress,
   onDelegationFeeInfoPress,
   goBack,
 }: RecurringConfirmOrderSheetProps) => {
@@ -209,7 +209,10 @@ const RecurringConfirmOrderSheet = ({
   const destToken = useSelector(selectDestToken);
   const priceRange = useSelector(selectRecurringPriceRange);
   const repeatCount = useSelector(selectRecurringRepeatCount);
-  const slippage = useSelector(selectSlippage);
+  const recurringPriceTolerance = useSelector(selectRecurringPriceTolerance);
+  const defaultPriceTolerance = useSelector(
+    selectBridgeRecurringBuyDefaultPriceTolerance,
+  );
   const { activeQuote, destTokenAmount, formattedQuoteData, isLoading } =
     useBridgeQuoteDataContext();
   const { latestSourceBalance } = useBridgeSession();
@@ -388,7 +391,7 @@ const RecurringConfirmOrderSheet = ({
             ) : undefined
           }
         />
-        <Box twClassName="mx-4 my-2 h-px bg-muted" />
+        <Box className="mx-4 my-2 h-px bg-muted" />
         <ConfirmOrderRow
           label={strings('bridge.recurring.est_receiving_per_order')}
           value={
@@ -441,17 +444,19 @@ const RecurringConfirmOrderSheet = ({
             ) : undefined
           }
         />
-        <Box twClassName="mx-4 my-2 h-px bg-muted" />
+        <Box className="mx-4 my-2 h-px bg-muted" />
         <ConfirmOrderRow
-          label={strings('bridge.recurring.slippage_all_orders')}
-          value={getSlippageDisplayValue(slippage)}
-          testID={RecurringConfirmOrderSheetSelectorsIDs.SLIPPAGE}
+          label={strings('bridge.cost_tolerance')}
+          value={`${recurringPriceTolerance ?? defaultPriceTolerance}%`}
+          testID={RecurringConfirmOrderSheetSelectorsIDs.PRICE_TOLERANCE}
           trailing={
             <ButtonIcon
               iconName={IconName.Edit}
               size={ButtonIconSize.Sm}
-              onPress={onEditSlippagePress}
-              testID={RecurringConfirmOrderSheetSelectorsIDs.SLIPPAGE_EDIT}
+              onPress={onEditPriceTolerancePress}
+              testID={
+                RecurringConfirmOrderSheetSelectorsIDs.PRICE_TOLERANCE_EDIT
+              }
             />
           }
         />
@@ -471,7 +476,7 @@ const RecurringConfirmOrderSheet = ({
         />
         {showDelegationFee ? (
           <>
-            <Box twClassName="mx-4 my-2 h-px bg-muted" />
+            <Box className="mx-4 my-2 h-px bg-muted" />
             <ConfirmOrderRow
               label={strings('bridge.recurring.account_upgrade_fee')}
               value={
@@ -530,7 +535,7 @@ const RecurringConfirmOrderSheet = ({
           gap={2}
           paddingHorizontal={4}
           paddingBottom={4}
-          twClassName="flex-wrap"
+          className="flex-wrap"
           testID={RecurringConfirmOrderSheetSelectorsIDs.FEE_DISCLAIMER}
         >
           {discountBadge ? (
@@ -548,7 +553,7 @@ const RecurringConfirmOrderSheet = ({
             <Text
               variant={TextVariant.BodyXs}
               color={TextColor.TextAlternative}
-              twClassName="text-center"
+              className="text-center"
             >
               {infoText}
             </Text>
@@ -557,7 +562,7 @@ const RecurringConfirmOrderSheet = ({
             <Text
               variant={TextVariant.BodyXs}
               color={TextColor.TextAlternative}
-              twClassName="line-through"
+              className="line-through"
             >
               {baseFeePercentage}
             </Text>
