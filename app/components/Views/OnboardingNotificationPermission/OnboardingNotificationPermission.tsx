@@ -243,6 +243,11 @@ const OnboardingNotificationPermission = (): React.ReactElement => {
           trackOsPromptShown,
           trackOsPromptResponse,
         });
+        // Remember the grant so a retry after failed setup skips the OS prompt
+        // and its analytics instead of reporting them a second time.
+        if (permissionEnabled) {
+          setNativeOsPermissionEnabled(true);
+        }
       }
       await identifyPushNotificationsEnabled(permissionEnabled);
       if (permissionEnabled) {
@@ -297,15 +302,17 @@ const OnboardingNotificationPermission = (): React.ReactElement => {
     setIsSubmitting(true);
     setSetupFailed(false);
     try {
-      await setPushPrePromptAnswered();
-      trackPrePromptButtonClicked('push_permission', 'not_now');
+      try {
+        await setPushPrePromptAnswered();
+        trackPrePromptButtonClicked('push_permission', 'not_now');
+      } catch (error) {
+        // Skip does not change consent, so a failed write must not block the user.
+        Logger.error(
+          ensureError(error),
+          'Failed to record onboarding notification answer',
+        );
+      }
       navigateForward();
-    } catch (error) {
-      setSetupFailed(true);
-      Logger.error(
-        ensureError(error),
-        'Failed to record onboarding notification answer',
-      );
     } finally {
       submittingRef.current = false;
       setIsSubmitting(false);
