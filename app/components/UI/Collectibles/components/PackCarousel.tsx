@@ -8,6 +8,7 @@ import {
   type CarouselRenderItemInfo,
 } from 'react-native-reanimated-carousel';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
+import { Image } from '../../primitives/Image';
 import {
   Button,
   ButtonVariant,
@@ -34,6 +35,44 @@ const springAnimation: CarouselAnimation = {
 };
 
 const keyExtractor = (pack: AvailablePopularPack) => pack.code;
+
+function PackCarouselItem({
+  pack,
+  onPress,
+}: {
+  pack: AvailablePopularPack;
+  onPress: () => void;
+}) {
+  const [failedImageUrl, setFailedImageUrl] = useState<string>();
+  const imageUrl = pack.imageUrl;
+
+  return (
+    <Pressable
+      className="flex-1 items-center justify-center"
+      accessibilityRole="button"
+      accessibilityLabel={pack.name}
+      onPress={onPress}
+      testID={collectiblesTestIds.packCarouselPack(pack.code)}
+    >
+      <View className="h-[300px] w-[180px] overflow-hidden rounded-xl bg-muted p-3">
+        {imageUrl && failedImageUrl !== imageUrl ? (
+          <Image
+            source={{ uri: imageUrl }}
+            contentFit="contain"
+            className="flex-1 rounded-lg"
+            onError={() => setFailedImageUrl(imageUrl)}
+            testID={collectiblesTestIds.packCarouselPackArt(pack.code)}
+          />
+        ) : (
+          <ArtworkFallback
+            className="flex-1 rounded-lg"
+            testID={collectiblesTestIds.packCarouselPackArtFallback(pack.code)}
+          />
+        )}
+      </View>
+    </Pressable>
+  );
+}
 
 function configurePanGesture(gesture: CarouselPanGesture) {
   gesture.activeOffsetX([-10, 10]).failOffsetY([-12, 12]);
@@ -109,20 +148,7 @@ function PackCarouselContent({ packs }: Props) {
     item,
     index: itemIndex,
   }: CarouselRenderItemInfo<AvailablePopularPack>) => (
-    <Pressable
-      className="flex-1 items-center justify-center"
-      accessibilityRole="button"
-      accessibilityLabel={item.name}
-      onPress={() => focusPack(itemIndex)}
-      testID={collectiblesTestIds.packCarouselPack(item.code)}
-    >
-      <View className="h-[300px] w-[180px] overflow-hidden rounded-xl bg-muted p-3">
-        <ArtworkFallback
-          className="flex-1 rounded-lg"
-          testID={collectiblesTestIds.packCarouselPackArtFallback(item.code)}
-        />
-      </View>
-    </Pressable>
+    <PackCarouselItem pack={item} onPress={() => focusPack(itemIndex)} />
   );
 
   return (

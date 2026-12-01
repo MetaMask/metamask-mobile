@@ -13,6 +13,7 @@ export interface PopularPack {
   name: string;
   category: string;
   tier: number;
+  imageUrl?: string;
   priceUsd?: number;
   isMachineOpen: boolean;
 }

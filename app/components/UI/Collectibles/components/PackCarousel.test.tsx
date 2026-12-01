@@ -46,11 +46,15 @@ describe('PackCarousel', () => {
 
     renderWithProvider(<PackCarousel />);
 
-    expect(screen.getByTestId(collectiblesTestIds.packCarousel)).toBeOnTheScreen();
-    expect(screen.getByTestId(collectiblesTestIds.packCarouselName)).toHaveTextContent(
-      first.name,
-    );
-    expect(screen.getByTestId(collectiblesTestIds.packCarouselMeta)).toHaveTextContent(
+    expect(
+      screen.getByTestId(collectiblesTestIds.packCarousel),
+    ).toBeOnTheScreen();
+    expect(
+      screen.getByTestId(collectiblesTestIds.packCarouselName),
+    ).toHaveTextContent(first.name);
+    expect(
+      screen.getByTestId(collectiblesTestIds.packCarouselMeta),
+    ).toHaveTextContent(
       strings('collectibles.carousel.category_tier', {
         category: first.category,
         tier: first.tier,
@@ -66,17 +70,24 @@ describe('PackCarousel', () => {
     expect(
       screen.getByTestId(collectiblesTestIds.packCarouselPack(first.code)),
     ).toBeOnTheScreen();
+    expect(
+      screen.getByTestId(collectiblesTestIds.packCarouselPackArt(first.code)),
+    ).toBeOnTheScreen();
   });
 
   it('shows the artwork fallback for a pack without art', () => {
-    const packs = selectPopularPacks(mockPopularPacks);
-    const [first] = packs;
-    mockQuery = { data: packs };
+    const pack = mockPopularPacks.find(({ code }) => code === 'lorem-12');
+    if (!pack) {
+      throw new Error('Expected a popular pack without artwork');
+    }
+    mockQuery = { data: [pack] };
 
     renderWithProvider(<PackCarousel />);
 
     expect(
-      screen.getByTestId(collectiblesTestIds.packCarouselPackArtFallback(first.code)),
+      screen.getByTestId(
+        collectiblesTestIds.packCarouselPackArtFallback(pack.code),
+      ),
     ).toBeOnTheScreen();
   });
 });

@@ -19,6 +19,8 @@ export const collectiblesTestIds = {
   packCarouselMeta: 'collectibles-pack-carousel-meta',
   packCarouselOpenButton: 'collectibles-pack-carousel-open',
   packCarouselPack: (code: string) => `collectibles-pack-carousel-pack-${code}`,
+  packCarouselPackArt: (code: string) =>
+    `collectibles-pack-carousel-art-${code}`,
   packCarouselPackArtFallback: (code: string) =>
     `collectibles-pack-carousel-pack-art-fallback-${code}`,
   packsView: 'collectibles-packs-view',

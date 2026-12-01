@@ -5565,7 +5565,7 @@
       "tile_label": "{{name}}, {{opens}}",
       "empty": "No packs available right now"
     },
-    "packCarousel": {
+    "carousel": {
       "category_tier": "{{category}} · Tier {{tier}}",
       "open": "Open"
     },
