@@ -88,18 +88,20 @@ jest.mock('@metamask/design-system-react-native', () => {
       children,
       testID,
       accessibilityRole,
+      className,
       twClassName,
       style,
     }: {
       children?: React.ReactNode;
       testID?: string;
       accessibilityRole?: string;
+      className?: string;
       twClassName?: string;
       style?: unknown;
     }) =>
       ReactActual.createElement(
         Text,
-        { testID, accessibilityRole, twClassName, style },
+        { testID, accessibilityRole, className, twClassName, style },
         children,
       ),
     Button: ({
@@ -196,7 +198,7 @@ describe('MarketingMoment', () => {
     });
 
     expect(getByTestId('custom-title')).toHaveTextContent('Perps are here');
-    expect(getByTestId('custom-title').props.twClassName).toBe(
+    expect(getByTestId('custom-title').props.className).toBe(
       'w-full text-center',
     );
     expect(getByTestId('custom-title').props.style).toEqual([

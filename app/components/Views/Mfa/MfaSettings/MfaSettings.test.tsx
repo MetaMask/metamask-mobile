@@ -335,6 +335,9 @@ describe('MfaSettings', () => {
       { id: 'totp', type: 'totp', status: 'active' },
     ]);
 
+    expect(getByTestId(MfaSettingsSelectorsIDs.TOTP_ROW)).toHaveTextContent(
+      /Authenticator app.*On/,
+    );
     expect(getByTestId(MfaSettingsSelectorsIDs.TOTP_ROW)).not.toHaveTextContent(
       /Add/,
     );

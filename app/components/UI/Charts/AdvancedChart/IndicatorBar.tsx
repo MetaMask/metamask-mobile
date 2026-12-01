@@ -14,6 +14,10 @@ import {
 } from '@metamask/design-system-react-native';
 
 import BoxGlass from '../../../../component-library/components-temp/BoxGlass';
+import {
+  TOKEN_DETAILS_TOGGLE_INDICATORS,
+  type ToggleIndicatorOption,
+} from './indicatorRegistry';
 
 interface IndicatorBarProps {
   /** Label for the MA button (e.g. "MA", "MA5", "MA x2"). */
@@ -26,14 +30,9 @@ interface IndicatorBarProps {
   onIndicatorToggle?: (name: string) => void;
   /** Draws the bar as a brand refresh glass pill. */
   isGlass?: boolean;
+  /** Toggle buttons rendered after the MA picker. Defaults to the Token Details set. */
+  toggleIndicators?: readonly ToggleIndicatorOption[];
 }
-
-const TOGGLE_INDICATORS: { name: string; showDividerAfter?: boolean }[] = [
-  { name: 'BOL', showDividerAfter: true },
-  { name: 'RSI' },
-  { name: 'Volume' },
-  { name: 'MACD' },
-];
 
 const IndicatorBar: React.FC<IndicatorBarProps> = ({
   maLabel = 'MA',
@@ -41,6 +40,7 @@ const IndicatorBar: React.FC<IndicatorBarProps> = ({
   activeIndicators,
   onIndicatorToggle,
   isGlass = false,
+  toggleIndicators = TOKEN_DETAILS_TOGGLE_INDICATORS,
 }) => {
   const tw = useTailwind();
 
@@ -63,18 +63,18 @@ const IndicatorBar: React.FC<IndicatorBarProps> = ({
         <Text
           variant={TextVariant.BodyXs}
           fontWeight={FontWeight.Medium}
-          twClassName="text-text-alternative"
+          className="text-text-alternative"
         >
           {maLabel}
         </Text>
         <Icon
           name={IconName.ArrowDown}
           size={IconSize.Xs}
-          twClassName="text-icon-alternative"
+          className="text-icon-alternative"
         />
       </Pressable>
 
-      {TOGGLE_INDICATORS.map(({ name, showDividerAfter }) => {
+      {toggleIndicators.map(({ name, showDividerAfter }) => {
         const active = isActive(name);
         return (
           <React.Fragment key={name}>
@@ -87,7 +87,7 @@ const IndicatorBar: React.FC<IndicatorBarProps> = ({
               <Text
                 variant={TextVariant.BodyXs}
                 fontWeight={active ? FontWeight.Bold : FontWeight.Medium}
-                twClassName={
+                className={
                   active ? 'text-text-default' : 'text-text-alternative'
                 }
               >
@@ -95,7 +95,7 @@ const IndicatorBar: React.FC<IndicatorBarProps> = ({
               </Text>
             </Pressable>
             {showDividerAfter ? (
-              <Box twClassName="h-4 w-px bg-border-muted" />
+              <Box className="h-4 w-px bg-border-muted" />
             ) : null}
           </React.Fragment>
         );
@@ -119,7 +119,7 @@ const IndicatorBar: React.FC<IndicatorBarProps> = ({
     <Box
       flexDirection={BoxFlexDirection.Row}
       alignItems={BoxAlignItems.Center}
-      twClassName="w-full border-t border-b border-border-muted px-4 py-2"
+      className="w-full border-y border-border-muted px-4 py-2"
     >
       {items}
     </Box>
