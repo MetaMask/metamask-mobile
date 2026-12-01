@@ -1078,8 +1078,7 @@ export type MessengerClients = {
   ChompApiService: ChompApiService;
   MoneyAccountUpgradeController: MoneyAccountUpgradeController;
   MoneyAccountLifecycleController: MoneyAccountLifecycleController;
-  // Optional: omitted when mfa-recovery-controller init fails so Engine starts.
-  MfaRecoveryController?: MfaRecoveryController;
+  MfaRecoveryController: MfaRecoveryController;
 };
 
 /**
@@ -1166,8 +1165,7 @@ export type EngineState = {
   KycController: KycControllerState;
   MoneyAccountUpgradeController: MoneyAccountUpgradeControllerState;
   MoneyAccountLifecycleController: MoneyAccountLifecycleControllerState;
-  // Optional: omitted when mfa-recovery-controller init fails so Engine starts.
-  MfaRecoveryController?: MfaRecoveryControllerState;
+  MfaRecoveryController: MfaRecoveryControllerState;
 };
 
 /** Messenger client names */

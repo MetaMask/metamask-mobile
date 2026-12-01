@@ -1,6 +1,35 @@
 import { bytesToString } from '@metamask/utils';
 import { toByteArray } from 'react-native-quick-base64';
+import Device from '../../../util/device';
 import { OAuthError } from '../error';
+import type { AuthConnection } from '../OAuthInterface';
+import { GoogleWebGID, SupportedPlatforms } from './constants';
+
+interface AuthConnectionIds {
+  authConnectionId: string;
+  groupedAuthConnectionId?: string;
+}
+
+/**
+ * Maps an OAuth client id to the Seedless auth-connection ids used at wallet
+ * creation. Modern iOS Google (`GoogleWebGID`) must resolve to the Android
+ * connection ids so refresh stays compatible with existing vaults.
+ */
+export const getAuthConnectionIdFromClientId = (params: {
+  clientId: string;
+  authConnection: AuthConnection;
+  authConnectionConfig: Record<
+    SupportedPlatforms,
+    Record<AuthConnection, AuthConnectionIds>
+  >;
+}): AuthConnectionIds => {
+  const { clientId, authConnection, authConnectionConfig } = params;
+
+  if (Device.isAndroid() || clientId === GoogleWebGID) {
+    return authConnectionConfig[SupportedPlatforms.Android][authConnection];
+  }
+  return authConnectionConfig[SupportedPlatforms.IOS][authConnection];
+};
 
 export function toBase64UrlSafe(base64String: string): string {
   return base64String

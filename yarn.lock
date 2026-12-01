@@ -11840,11 +11840,11 @@ __metadata:
 
 "@metamask/react-native-acm@patch:@metamask/react-native-acm@npm%3A1.2.0#~/.yarn/patches/@metamask-react-native-acm-npm-1.2.0-944bf863eb.patch":
   version: 1.2.0
-  resolution: "@metamask/react-native-acm@patch:@metamask/react-native-acm@npm%3A1.2.0#~/.yarn/patches/@metamask-react-native-acm-npm-1.2.0-944bf863eb.patch::version=1.2.0&hash=64ba31"
+  resolution: "@metamask/react-native-acm@patch:@metamask/react-native-acm@npm%3A1.2.0#~/.yarn/patches/@metamask-react-native-acm-npm-1.2.0-944bf863eb.patch::version=1.2.0&hash=f51aff"
   peerDependencies:
     react: "*"
     react-native: "*"
-  checksum: 10/7184538c9a2864b17f8ced8a5ff373763d064fbe197b192c4aba63af6a32eb893ce3236487fa3028eab597a9759a6bb6e31ec3b434f30458fdac34ccb8b5959c
+  checksum: 10/a6954d64d50a2b7e1dcfc3497256668dda63e7fc2adad3e33283a5079e88f05f6476b73b69e80c5e59ec82f9c4798ca59547a466662d8a33bece161c8e991559
   languageName: node
   linkType: hard
 

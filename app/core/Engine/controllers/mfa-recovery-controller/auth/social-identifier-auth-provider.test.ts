@@ -1,24 +1,24 @@
 import { Platform } from 'react-native';
 import { bytesToHex, stringToBytes } from '@metamask/utils';
 import { sha256 } from '@noble/hashes/sha2';
-import { AuthConnection } from '../OAuthService/OAuthInterface';
-import { OAuthError, OAuthErrorType } from '../OAuthService/error';
-import { createLoginHandler } from '../OAuthService/OAuthLoginHandlers';
+import { AuthConnection } from '../../../../OAuthService/OAuthInterface';
+import { OAuthError, OAuthErrorType } from '../../../../OAuthService/error';
+import { createLoginHandler } from '../../../../OAuthService/OAuthLoginHandlers';
 import {
   appleNonceClaimCandidates,
-  computeKeyBoundNonce,
-  createOidcIdentifierAuthProvider,
+  createSocialIdentifier,
   loginWithNonceAndSeedlessAuthViaHandlers,
   matchesKeyBoundClientNonce,
+  SocialIdentifierAuthProvider,
   type LoginWithNonceAndSeedlessAuth,
-} from './identifierAuthProvider';
+} from './social-identifier-auth-provider';
 import type { Identifier } from '@metamask/mfa-recovery-controller';
 
-jest.mock('../OAuthService/OAuthLoginHandlers', () => ({
+jest.mock('../../../../OAuthService/OAuthLoginHandlers', () => ({
   createLoginHandler: jest.fn(),
 }));
 
-jest.mock('../OAuthService/OAuthLoginHandlers/constants', () => ({
+jest.mock('../../../../OAuthService/OAuthLoginHandlers/constants', () => ({
   AuthServerUrl: 'https://auth.example',
   web3AuthNetwork: 'sapphire_devnet',
   GoogleWebGID: 'mock-google-web-gid',
@@ -55,34 +55,11 @@ jest.mock('../OAuthService/OAuthLoginHandlers/constants', () => ({
   },
 }));
 
-jest.mock('../OAuthService/OAuthService', () => ({
-  getAuthConnectionIdFromClientId: jest.fn(
-    ({
-      clientId,
-      authConnection,
-      authConnectionConfig,
-    }: {
-      clientId: string;
-      authConnection: string;
-      authConnectionConfig: Record<
-        string,
-        Record<
-          string,
-          { authConnectionId: string; groupedAuthConnectionId?: string }
-        >
-      >;
-    }) => {
-      const platform = clientId === 'mock-google-web-gid' ? 'android' : 'ios';
-      return authConnectionConfig[platform][authConnection];
-    },
-  ),
-}));
-
 const mockSelectTelegramLoginEnabled = jest.fn(
   (_state?: unknown): boolean => true,
 );
 jest.mock(
-  '../../selectors/featureFlagController/seedlessTelegramLogin',
+  '../../../../../selectors/featureFlagController/seedlessTelegramLogin',
   () => ({
     // Wrapper keeps the outer mock usable under jest.mock hoisting.
     selectTelegramLoginEnabled: (state: unknown): boolean =>
@@ -90,7 +67,7 @@ jest.mock(
   }),
 );
 
-jest.mock('../redux', () => ({
+jest.mock('../../../../redux', () => ({
   __esModule: true,
   default: {
     store: {
@@ -99,7 +76,7 @@ jest.mock('../redux', () => ({
   },
 }));
 
-jest.mock('../../util/device', () => ({
+jest.mock('../../../../../util/device', () => ({
   __esModule: true,
   default: {
     isAndroid: jest.fn(() => false),
@@ -205,24 +182,18 @@ const authServerResponse = (
   ...overrides,
 });
 
-describe('computeKeyBoundNonce', () => {
-  it('hashes the canonical [proofPublicKeyHex, requestHash, notAfter] array', () => {
-    const expected = bytesToHex(
-      sha256(
-        stringToBytes(
-          JSON.stringify([PROOF_PUBLIC_KEY_HEX, REQUEST_HASH, NOT_AFTER]),
-        ),
-      ),
-    );
-
-    const nonce = computeKeyBoundNonce(
-      PROOF_PUBLIC_KEY_HEX,
-      REQUEST_HASH,
-      NOT_AFTER,
-    );
-
-    expect(nonce).toBe(expected);
-    expect(nonce).toMatch(/^0x[0-9a-f]{64}$/u);
+describe('createSocialIdentifier', () => {
+  it.each([
+    [AuthConnection.Google, 'https://accounts.google.com'],
+    [AuthConnection.Apple, 'https://appleid.apple.com'],
+    [AuthConnection.Telegram, 'https://oauth.telegram.org'],
+  ])('maps %s to its OIDC issuer namespace', (authConnection, namespace) => {
+    expect(createSocialIdentifier(authConnection)).toStrictEqual({
+      type: 'social',
+      namespace,
+      value: '',
+      verifier: null,
+    });
   });
 });
 
@@ -279,6 +250,7 @@ describe('loginWithNonceAndSeedlessAuthViaHandlers', () => {
 
     const result = await loginViaHandlers();
 
+    expect(mockCreateLoginHandler).toHaveBeenCalledTimes(1);
     expect(mockCreateLoginHandler).toHaveBeenCalledWith(
       Platform.OS,
       AuthConnection.Google,
@@ -392,34 +364,100 @@ describe('loginWithNonceAndSeedlessAuthViaHandlers', () => {
     );
   });
 
-  it('uses One Tap (no browser fallback) for Android Google nonce logins', async () => {
+  describe('on Android Google', () => {
     const previousOs = Platform.OS;
-    Object.defineProperty(Platform, 'OS', {
-      configurable: true,
-      value: 'android',
-    });
-    // One Tap returns only the ID token, so the auth server response omits
-    // provider_id_token and the login result's idToken is the provider token.
-    const providerIdToken = tokenFor('0xabc');
-    mockLoginHandler({
-      providerIdToken,
-      authResponse: authServerResponse(undefined),
-      clientId: 'android-google-client',
-      userInfo: { userId: 'auth-sub', accountName: 'a@b.com' },
+
+    beforeEach(() => {
+      Object.defineProperty(Platform, 'OS', {
+        configurable: true,
+        value: 'android',
+      });
     });
 
-    const result = await loginViaHandlers();
+    afterEach(() => {
+      Object.defineProperty(Platform, 'OS', {
+        configurable: true,
+        value: previousOs,
+      });
+    });
 
-    expect(mockCreateLoginHandler).toHaveBeenCalledWith(
-      'android',
-      AuthConnection.Google,
-      false,
-      { nonce: '0xabc' },
-    );
-    expect(result.providerIdToken).toBe(providerIdToken);
-    Object.defineProperty(Platform, 'OS', {
-      configurable: true,
-      value: previousOs,
+    it('uses native sign-in when it succeeds, taking the provider token from the login result', async () => {
+      // Native sign-in returns only the ID token, so the auth server response
+      // has no provider_id_token.
+      const providerIdToken = tokenFor('0xabc');
+      mockLoginHandler({
+        providerIdToken,
+        clientId: 'android-google-client',
+        authResponse: authServerResponse(undefined),
+      });
+
+      const result = await loginViaHandlers();
+
+      expect(result.providerIdToken).toBe(providerIdToken);
+
+      expect(mockCreateLoginHandler).toHaveBeenCalledTimes(1);
+      expect(mockCreateLoginHandler).toHaveBeenCalledWith(
+        'android',
+        AuthConnection.Google,
+        false,
+        { nonce: '0xabc' },
+      );
+    });
+
+    it('retries in the browser with the same nonce when native sign-in cannot be used', async () => {
+      const providerIdToken = tokenFor('0xabc');
+      const { getAuthTokens } = mockLoginHandler({
+        providerIdToken,
+        clientId: 'android-google-client',
+      });
+      const nativeLogin = jest
+        .fn()
+        .mockRejectedValue(
+          new OAuthError(
+            'Credential Manager failed',
+            OAuthErrorType.GoogleLoginOneTapFailure,
+          ),
+        );
+      mockCreateLoginHandler.mockReturnValueOnce({
+        login: nativeLogin,
+        getAuthTokens: jest.fn(),
+        getUserInfo: jest.fn(),
+        options: { clientId: 'android-google-client' },
+      } as never);
+
+      const result = await loginViaHandlers();
+
+      expect(nativeLogin).toHaveBeenCalledTimes(1);
+      expect(mockCreateLoginHandler).toHaveBeenNthCalledWith(
+        1,
+        'android',
+        AuthConnection.Google,
+        false,
+        { nonce: '0xabc' },
+      );
+      expect(mockCreateLoginHandler).toHaveBeenNthCalledWith(
+        2,
+        'android',
+        AuthConnection.Google,
+        true,
+        { nonce: '0xabc' },
+      );
+      expect(getAuthTokens).toHaveBeenCalledTimes(1);
+      expect(result.providerIdToken).toBe(providerIdToken);
+    });
+
+    it('does not retry in the browser when the user cancels', async () => {
+      const cancel = new OAuthError(
+        'user cancelled',
+        OAuthErrorType.UserCancelled,
+      );
+      mockLoginHandler({
+        clientId: 'android-google-client',
+        login: jest.fn().mockRejectedValue(cancel),
+      });
+
+      await expect(loginViaHandlers()).rejects.toBe(cancel);
+      expect(mockCreateLoginHandler).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -513,11 +551,14 @@ describe('loginWithNonceAndSeedlessAuthViaHandlers', () => {
   });
 });
 
-describe('createOidcIdentifierAuthProvider', () => {
-  const expectedNonce = computeKeyBoundNonce(
-    PROOF_PUBLIC_KEY_HEX,
-    REQUEST_HASH,
-    NOT_AFTER,
+describe('SocialIdentifierAuthProvider', () => {
+  // The escrow's key-bound nonce: SHA-256 of [proofPublicKey, requestHash, notAfter].
+  const expectedNonce = bytesToHex(
+    sha256(
+      stringToBytes(
+        JSON.stringify([PROOF_PUBLIC_KEY_HEX, REQUEST_HASH, NOT_AFTER]),
+      ),
+    ),
   );
 
   const mockSeedlessLogin = (
@@ -546,10 +587,8 @@ describe('createOidcIdentifierAuthProvider', () => {
   const requestKeyBoundLogin = async (
     identifier: Identifier,
     loginWithNonceAndSeedlessAuth: LoginWithNonceAndSeedlessAuth = jest.fn(),
-    isEnabled: () => boolean = () => true,
   ) =>
-    createOidcIdentifierAuthProvider({
-      isEnabled,
+    new SocialIdentifierAuthProvider({
       loginWithNonceAndSeedlessAuth,
     }).getKeyBoundIdentifierLogin({
       identifier,
@@ -566,9 +605,7 @@ describe('createOidcIdentifierAuthProvider', () => {
   });
 
   it('exposes only getKeyBoundIdentifierLogin', () => {
-    const provider = createOidcIdentifierAuthProvider({
-      isEnabled: () => true,
-    });
+    const provider = new SocialIdentifierAuthProvider();
 
     expect(provider.getKeyBoundIdentifierLogin).toEqual(expect.any(Function));
     expect(provider).not.toHaveProperty('getKeyBoundIdentifierToken');
@@ -726,12 +763,6 @@ describe('createOidcIdentifierAuthProvider', () => {
         ),
       ),
     ).rejects.toThrow(nonceMismatchError);
-  });
-
-  it('rejects when MFA recovery is disabled', async () => {
-    await expect(
-      requestKeyBoundLogin(googleIdentifier, jest.fn(), () => false),
-    ).rejects.toThrow('MFA recovery is disabled');
   });
 
   it('rejects when the ID token nonce does not match', async () => {

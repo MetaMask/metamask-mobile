@@ -161,10 +161,7 @@ import {
 } from './chomp-api-service-messenger';
 import { getMoneyAccountUpgradeControllerMessenger } from './money-account-upgrade-controller-messenger';
 import { getMoneyAccountLifecycleControllerMessenger } from './money-account-lifecycle-controller-messenger';
-import {
-  getMfaRecoveryControllerMessenger,
-  getMfaRecoveryControllerInitMessenger,
-} from './mfa-recovery-controller-messenger';
+import { getMfaRecoveryControllerMessenger } from './mfa-recovery-controller-messenger';
 
 /**
  * The messenger factories for the messenger clients that have been modularized.
@@ -534,6 +531,6 @@ export const MESSENGER_FACTORIES = {
   },
   MfaRecoveryController: {
     getMessenger: getMfaRecoveryControllerMessenger,
-    getInitMessenger: getMfaRecoveryControllerInitMessenger,
+    getInitMessenger: noop,
   },
 } as const;
