@@ -4138,12 +4138,12 @@
     },
     "order_preview": {
       "amount": "USD amount",
-      "contracts": "Contract count",
+      "contracts": "Share count",
       "minimum_amount": "Enter at least ${{amount}}.",
-      "minimum_contracts": "Enter at least 1 contract.",
-      "over_sell": "You can sell up to {{contracts}} contracts.",
-      "held_contracts": "You hold {{contracts}} contracts",
-      "estimated_contracts": "Est. contracts",
+      "minimum_contracts": "Enter at least 1 share.",
+      "over_sell": "You can sell up to {{contracts}} shares.",
+      "held_contracts": "You hold {{contracts}} shares",
+      "estimated_contracts": "Est. shares",
       "average_price": "Avg. price",
       "limit_price": "Limit price",
       "proceeds": "Proceeds",
@@ -4158,15 +4158,15 @@
       "total_debit": "Total debit",
       "max_cost": "Maximum cost (signed)",
       "proceeds_if_fully_filled": "Proceeds if fully filled (signed)",
-      "partial_fill_proceeds_description": "This amount assumes all contracts fill. A partial fill can result in lower proceeds. If no contracts fill, you receive no proceeds and nothing is sold.",
+      "partial_fill_proceeds_description": "This amount assumes all shares fill. A partial fill can result in lower proceeds. If no shares fill, you receive no proceeds and nothing is sold.",
       "to_win": "To win {{amount}}",
       "outcome_at_odds": "{{outcome}} at {{odds}}",
       "pay_with": "Pay with",
       "predictions_balance": "Predictions balance",
       "odds": "Odds",
-      "contracts_row": "Contracts",
+      "contracts_row": "Shares",
       "fees": "Fees",
-      "prediction_order_description": "~{{count}} contracts at {{price}} each. Final amount may vary based on order book availability.",
+      "prediction_order_description": "~{{count}} shares at {{price}} each. Final amount may vary based on order book availability.",
       "you_will_receive": "You'll receive",
       "you_will_receive_value": "{{amount}} ({{price}} avg)",
       "estimated_payout": "Est. payout",
@@ -4192,12 +4192,12 @@
     "order_receipt": {
       "filled_title": "Order filled",
       "partial_title": "Order partially filled",
-      "partial_description": "{{filled}} of {{quoted}} contracts filled. The remaining {{remainder}} were canceled and won't be placed.",
-      "position_context": "You now own {{contracts}} {{outcome}} contracts",
+      "partial_description": "{{filled}} of {{quoted}} shares filled. The remaining {{remainder}} were canceled and won't be placed.",
+      "position_context": "You now own {{contracts}} {{outcome}} shares",
       "sell_filled_title": "Cash Out complete",
       "sell_partial_title": "Cash Out partially filled",
-      "sell_partial_description": "{{filled}} of {{quoted}} contracts sold. The other {{remainder}} remain in your position.",
-      "sold_context": "You sold {{contracts}} {{outcome}} contracts",
+      "sell_partial_description": "{{filled}} of {{quoted}} shares sold. The other {{remainder}} remain in your position.",
+      "sold_context": "You sold {{contracts}} {{outcome}} shares",
       "filled_contracts": "Filled",
       "average_fill_price": "Avg. fill price",
       "actual_spend": "Spent",
@@ -10874,7 +10874,9 @@
   "common": {
     "please_wait": "Please wait",
     "disconnect_you_from": "This will disconnect you from {{dappUrl}}",
-    "disconnect": "Disconnect"
+    "disconnect": "Disconnect",
+    "refreshing": "Refreshing",
+    "updated": "Updated"
   },
   "tooltip_modal": {
     "reward_rate": {
@@ -14433,8 +14435,8 @@
       "try_again": "Try again"
     },
     "success": {
-      "title": "You just leveled up",
-      "description": "Time to start earning.",
+      "title": "[insert header]",
+      "description": "[insert subheader]",
       "cta": "Continue",
       "continue_error": "We couldn't confirm your membership. Try again."
     }

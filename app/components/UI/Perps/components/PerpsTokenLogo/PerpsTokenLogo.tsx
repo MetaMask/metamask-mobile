@@ -145,10 +145,10 @@ const PerpsTokenLogo: React.FC<PerpsTokenLogoProps> = ({
   // background ring, overlapping the bottom-right corner. It names the
   // exchange the trade goes to.
   return (
-    <Box twClassName="relative" testID={testID ? `${testID}-venue` : undefined}>
+    <Box className="relative" testID={testID ? `${testID}-venue` : undefined}>
       {avatar}
       <Box
-        twClassName="absolute -bottom-1 -right-1"
+        className="absolute -bottom-1 -right-1"
         accessible
         accessibilityRole="image"
         accessibilityLabel={PROVIDER_DISPLAY_INFO[providerId].name}
