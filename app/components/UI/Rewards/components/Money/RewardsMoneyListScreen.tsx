@@ -1,7 +1,7 @@
 import React from 'react';
 import { useNavigation } from '@react-navigation/native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { View } from 'react-native';
 import { useSelector } from 'react-redux';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
 import ErrorBoundary from '../../../../Views/ErrorBoundary';
@@ -17,9 +17,11 @@ interface RewardsMoneyListScreenProps {
 }
 
 /**
- * Page chrome shared by the Money full-page screens: error boundary, safe
- * area, and a header with a back button. The body is the caller's, usually a
- * `TradingActivityListView` that owns the only scroller.
+ * Page chrome shared by the Money full-page screens: error boundary and a
+ * header with a back button. The body is the caller's, usually a
+ * `TradingActivityListView` that owns the only scroller. The bottom safe-area
+ * inset is not applied here: the scroller adds it to its content so rows can
+ * scroll behind the home indicator.
  */
 const RewardsMoneyListScreen: React.FC<RewardsMoneyListScreenProps> = ({
   view,
@@ -33,11 +35,7 @@ const RewardsMoneyListScreen: React.FC<RewardsMoneyListScreenProps> = ({
 
   return (
     <ErrorBoundary navigation={navigation} view={view}>
-      <SafeAreaView
-        edges={{ bottom: 'additive' }}
-        style={tw.style('flex-1 bg-default')}
-        testID={testID}
-      >
+      <View style={tw.style('flex-1 bg-default')} testID={testID}>
         <HeaderStandardGlass
           isGlass={isGlassHeader}
           isFloating={false}
@@ -47,7 +45,7 @@ const RewardsMoneyListScreen: React.FC<RewardsMoneyListScreenProps> = ({
           includesTopInset
         />
         {children}
-      </SafeAreaView>
+      </View>
     </ErrorBoundary>
   );
 };
