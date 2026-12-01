@@ -846,7 +846,10 @@ function resolveDecision(
         key: 'will-retry',
         label: `♻️ Will retry automatically (default retry budget: attempt ${budget.attemptNumber} of ${DEFAULT_RETRY_MAX_ATTEMPT})`,
       };
-    if (budget.automaticRetryLimitReached)
+    // Only release pushes get an automatic retry. Other contexts (main,
+    // stable) never had one, so "budget ended" would be misleading there and
+    // they fall through to the observation-only label below.
+    if (retryContext === 'release-push' && budget.automaticRetryLimitReached)
       return {
         key: 'retryable-no-pr',
         label: `⏸️ Retryable, but the automatic retry budget ended at attempt ${budget.automaticRetryLimit}`,
