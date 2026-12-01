@@ -12,7 +12,7 @@ import MoneyVaultCompositionMarketRow from '../MoneyVaultCompositionMarketRow';
 import type { MoneyVaultCompositionMarketsTableProps } from './MoneyVaultCompositionMarketsTable.types';
 import { MoneyVaultCompositionMarketsTableTestIds } from './MoneyVaultCompositionMarketsTable.testIds';
 
-const LOADING_ROW_KEYS = ['loading-1', 'loading-2', 'loading-3'];
+const LOADING_ROW_KEYS = ['loading-1', 'loading-2', 'loading-3', 'loading-4'];
 
 /**
  * Renders the positive vault components in the same deterministic order as the
