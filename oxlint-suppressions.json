@@ -8630,7 +8630,7 @@
   },
   "app/components/UI/Predict/hooks/usePredictClaim.test.ts": {
     "typescript/no-unnecessary-type-assertion": {
-      "count": 3
+      "count": 2
     }
   },
   "app/components/UI/Predict/hooks/usePredictClaim.ts": {

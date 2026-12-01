@@ -1,14 +1,11 @@
+import { toast, ToastSeverity } from '@metamask/design-system-react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../core/NavigationService/types';
-import { useCallback, useContext } from 'react';
+import { useCallback } from 'react';
 import { useSelector } from 'react-redux';
 import { strings } from '../../../../../locales/i18n';
-import { IconName } from '../../../../component-library/components/Icons/Icon';
-import { ToastVariants } from '../../../../component-library/components/Toast';
-import { ToastContext } from '../../../../component-library/components/Toast/Toast.context';
 import Engine from '../../../../core/Engine';
 import Logger from '../../../../util/Logger';
-import { useAppThemeFromContext } from '../../../../util/theme';
 import { selectSelectedAccountGroupId } from '../../../../selectors/multichainAccounts/accountTreeController';
 import { useConfirmNavigation } from '../../../Views/confirmations/hooks/useConfirmNavigation';
 import {
@@ -21,6 +18,7 @@ import type { PredictTradeAnalyticsProperties } from '../types';
 import { getEvmAccountFromSelectedAccountGroup } from '../utils/accounts';
 import { mapClaimFailureReason } from '../utils/analytics';
 import { ensureError } from '../utils/predictErrorHandler';
+import { PREDICT_INFO_TOAST_ACCESSORY } from '../utils/predictToasts';
 import { usePredictTrading } from './usePredictTrading';
 import { ConfirmationLoader } from '../../../Views/confirmations/components/confirm/confirm-component';
 import Routes from '../../../../constants/navigation/Routes';
@@ -29,8 +27,6 @@ import { RootState } from '../../../../reducers';
 export const usePredictClaim = () => {
   const { navigateToConfirmation } = useConfirmNavigation();
   const { claim: claimWinnings } = usePredictTrading();
-  const theme = useAppThemeFromContext();
-  const { toastRef } = useContext(ToastContext);
   const navigation = useNavigation<AppNavigationProp>();
 
   useSelector(selectSelectedAccountGroupId);
@@ -50,17 +46,11 @@ export const usePredictClaim = () => {
       };
 
       if (isClaimPending) {
-        toastRef?.current?.showToast({
-          variant: ToastVariants.Icon,
-          labelOptions: [
-            {
-              label: strings('predict.claim.toasts.in_progress.title'),
-              isBold: true,
-            },
-          ],
-          iconName: IconName.Info,
-          iconColor: theme.colors.primary.default,
+        toast({
+          title: strings('predict.claim.toasts.in_progress.title'),
+          startAccessory: PREDICT_INFO_TOAST_ACCESSORY,
           hasNoTimeout: false,
+          showCloseButton: false,
         });
         return;
       }
@@ -117,42 +107,20 @@ export const usePredictClaim = () => {
           return;
         }
 
-        toastRef?.current?.showToast({
-          variant: ToastVariants.Icon,
-          labelOptions: [
-            {
-              label: strings('predict.claim.toasts.error.title'),
-              isBold: true,
-            },
-            { label: '\n', isBold: false },
-            {
-              label: strings('predict.claim.toasts.error.description'),
-              isBold: false,
-            },
-          ],
-          iconName: IconName.Error,
-          iconColor: theme.colors.error.default,
-          backgroundColor: theme.colors.accent04.normal,
+        toast({
+          title: strings('predict.claim.toasts.error.title'),
+          description: strings('predict.claim.toasts.error.description'),
+          severity: ToastSeverity.Danger,
           hasNoTimeout: false,
-          linkButtonOptions: {
-            label: strings('predict.claim.toasts.error.try_again'),
-            onPress: () => {
-              claim(analyticsContext);
-            },
+          showCloseButton: false,
+          actionButtonLabel: strings('predict.claim.toasts.error.try_again'),
+          actionButtonOnPress: () => {
+            claim(analyticsContext);
           },
         });
       }
     },
-    [
-      isClaimPending,
-      toastRef,
-      theme.colors.primary.default,
-      theme.colors.error.default,
-      theme.colors.accent04.normal,
-      navigateToConfirmation,
-      claimWinnings,
-      navigation,
-    ],
+    [isClaimPending, navigateToConfirmation, claimWinnings, navigation],
   );
 
   return {

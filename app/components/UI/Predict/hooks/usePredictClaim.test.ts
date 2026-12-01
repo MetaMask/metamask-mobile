@@ -1,14 +1,10 @@
 import { NavigationProp } from '@react-navigation/native';
 import { act, renderHook } from '@testing-library/react-hooks';
-import React from 'react';
+import { toast, ToastSeverity } from '@metamask/design-system-react-native';
 import { useSelector } from 'react-redux';
 import { strings } from '../../../../../locales/i18n';
-import { IconName } from '../../../../component-library/components/Icons/Icon';
-import { ToastVariants } from '../../../../component-library/components/Toast';
-import { ToastContext } from '../../../../component-library/components/Toast/Toast.context';
 import { selectSelectedAccountGroupId } from '../../../../selectors/multichainAccounts/accountTreeController';
 import Logger from '../../../../util/Logger';
-import { mockTheme } from '../../../../util/theme';
 import { useConfirmNavigation } from '../../../Views/confirmations/hooks/useConfirmNavigation';
 import { selectPredictPendingClaimByAddress } from '../selectors/predictController';
 import { getEvmAccountFromSelectedAccountGroup } from '../utils/accounts';
@@ -23,10 +19,11 @@ const mockNavigate = jest.fn();
 const mockGoBack = jest.fn();
 const mockNavigateToConfirmation = jest.fn();
 const mockClaimWinnings = jest.fn();
-const mockShowToast = jest.fn();
 const mockTrackPredictOrderEvent = jest.fn();
 
 // Mock dependencies
+const mockShowToast = jest.mocked(toast);
+
 jest.mock('../../../../util/Logger', () => ({
   __esModule: true,
   default: {
@@ -121,14 +118,6 @@ const mockNavigation = {
   goBack: mockGoBack,
 } as unknown as NavigationProp<Record<string, object | undefined>>;
 
-const mockCloseToast = jest.fn();
-const mockToastRef = {
-  current: {
-    showToast: mockShowToast,
-    closeToast: mockCloseToast,
-  },
-};
-
 let pendingClaimValue: string | undefined;
 
 const setUseSelectorState = ({
@@ -188,24 +177,10 @@ describe('usePredictClaim', () => {
     jest.clearAllMocks();
   });
 
-  const wrapper = ({ children }: { children: React.ReactNode }) =>
-    React.createElement(
-      ToastContext.Provider,
-      {
-        value: {
-          toastRef: mockToastRef as React.RefObject<{
-            showToast: jest.Mock;
-            closeToast: jest.Mock;
-          }>,
-        },
-      },
-      children,
-    );
-
   describe('initialization', () => {
     it('returns claim function', () => {
       // Arrange & Act
-      const { result } = renderHook(() => usePredictClaim(), { wrapper });
+      const { result } = renderHook(() => usePredictClaim());
 
       // Assert
       expect(result.current.claim).toBeInstanceOf(Function);
@@ -218,7 +193,7 @@ describe('usePredictClaim', () => {
       // Arrange
       mockClaimWinnings.mockResolvedValue(undefined);
 
-      const { result } = renderHook(() => usePredictClaim(), { wrapper });
+      const { result } = renderHook(() => usePredictClaim());
 
       // Act
       await act(async () => {
@@ -241,7 +216,7 @@ describe('usePredictClaim', () => {
       // Arrange
       mockClaimWinnings.mockResolvedValue(undefined);
 
-      const { result } = renderHook(() => usePredictClaim(), { wrapper });
+      const { result } = renderHook(() => usePredictClaim());
 
       // Act
       await act(async () => {
@@ -258,7 +233,7 @@ describe('usePredictClaim', () => {
       // Arrange
       mockClaimWinnings.mockResolvedValue(undefined);
 
-      const { result } = renderHook(() => usePredictClaim(), { wrapper });
+      const { result } = renderHook(() => usePredictClaim());
 
       // Act
       await act(async () => {
@@ -280,7 +255,7 @@ describe('usePredictClaim', () => {
       // Arrange
       mockClaimWinnings.mockResolvedValue(undefined);
 
-      const { result } = renderHook(() => usePredictClaim(), { wrapper });
+      const { result } = renderHook(() => usePredictClaim());
 
       // Act
       await act(async () => {
@@ -304,7 +279,7 @@ describe('usePredictClaim', () => {
       // Arrange
       setUseSelectorState({ pendingClaim: 'claim-batch-id' });
 
-      const { result } = renderHook(() => usePredictClaim(), { wrapper });
+      const { result } = renderHook(() => usePredictClaim());
 
       // Assert
       expect(result.current.isClaimPending).toBe(true);
@@ -314,7 +289,7 @@ describe('usePredictClaim', () => {
       // Arrange
       setUseSelectorState({ pendingClaim: 'claim-batch-id' });
 
-      const { result } = renderHook(() => usePredictClaim(), { wrapper });
+      const { result } = renderHook(() => usePredictClaim());
 
       // Act
       act(() => {
@@ -332,7 +307,7 @@ describe('usePredictClaim', () => {
 
     it('passes selected EVM address to pending claim selector', () => {
       // Arrange
-      renderHook(() => usePredictClaim(), { wrapper });
+      renderHook(() => usePredictClaim());
 
       // Assert
       expect(mockSelectPredictPendingClaimByAddress).toHaveBeenCalledWith(
@@ -345,7 +320,7 @@ describe('usePredictClaim', () => {
       // Arrange
       mockGetEvmAccountFromSelectedAccountGroup.mockReturnValue(null);
 
-      renderHook(() => usePredictClaim(), { wrapper });
+      renderHook(() => usePredictClaim());
 
       // Assert
       expect(mockSelectPredictPendingClaimByAddress).toHaveBeenCalledWith(
@@ -361,7 +336,7 @@ describe('usePredictClaim', () => {
       const mockError = new Error('Claim failed');
       mockClaimWinnings.mockRejectedValue(mockError);
 
-      const { result } = renderHook(() => usePredictClaim(), { wrapper });
+      const { result } = renderHook(() => usePredictClaim());
 
       // Act
       await act(async () => {
@@ -388,23 +363,13 @@ describe('usePredictClaim', () => {
         }),
       );
       expect(mockShowToast).toHaveBeenCalledWith({
-        variant: ToastVariants.Icon,
-        labelOptions: [
-          { label: strings('predict.claim.toasts.error.title'), isBold: true },
-          { label: '\n', isBold: false },
-          {
-            label: strings('predict.claim.toasts.error.description'),
-            isBold: false,
-          },
-        ],
-        iconName: IconName.Error,
-        iconColor: mockTheme.colors.error.default,
-        backgroundColor: mockTheme.colors.accent04.normal,
+        title: strings('predict.claim.toasts.error.title'),
+        description: strings('predict.claim.toasts.error.description'),
+        severity: ToastSeverity.Danger,
         hasNoTimeout: false,
-        linkButtonOptions: {
-          label: strings('predict.claim.toasts.error.try_again'),
-          onPress: expect.any(Function),
-        },
+        showCloseButton: false,
+        actionButtonLabel: strings('predict.claim.toasts.error.try_again'),
+        actionButtonOnPress: expect.any(Function),
       });
     });
 
@@ -413,7 +378,7 @@ describe('usePredictClaim', () => {
         new Error(PREDICT_ERROR_CODES.MARKET_UNAVAILABLE),
       );
 
-      const { result } = renderHook(() => usePredictClaim(), { wrapper });
+      const { result } = renderHook(() => usePredictClaim());
 
       await act(async () => {
         await result.current.claim();
@@ -430,7 +395,7 @@ describe('usePredictClaim', () => {
       const blockedError = new Error(PREDICT_ERROR_CODES.MARKET_UNAVAILABLE);
       mockClaimWinnings.mockRejectedValue(blockedError);
 
-      const { result } = renderHook(() => usePredictClaim(), { wrapper });
+      const { result } = renderHook(() => usePredictClaim());
 
       await act(async () => {
         await result.current.claim();
@@ -451,7 +416,7 @@ describe('usePredictClaim', () => {
     it('does not open the Market unavailable sheet for other claim errors', async () => {
       mockClaimWinnings.mockRejectedValue(new Error('Claim failed'));
 
-      const { result } = renderHook(() => usePredictClaim(), { wrapper });
+      const { result } = renderHook(() => usePredictClaim());
 
       await act(async () => {
         await result.current.claim();
@@ -471,7 +436,7 @@ describe('usePredictClaim', () => {
         .mockRejectedValueOnce(mockError)
         .mockResolvedValueOnce(undefined);
 
-      const { result } = renderHook(() => usePredictClaim(), { wrapper });
+      const { result } = renderHook(() => usePredictClaim());
 
       // Act - first claim attempt fails
       await act(async () => {
@@ -500,7 +465,7 @@ describe('usePredictClaim', () => {
 
       // Get the onPress function from the toast call
       const toastCall = mockShowToast.mock.calls[0][0];
-      const retryFunction = toastCall.linkButtonOptions.onPress;
+      const retryFunction = toastCall.actionButtonOnPress;
 
       // Clear mocks to track second attempt
       mockShowToast.mockClear();
@@ -511,7 +476,7 @@ describe('usePredictClaim', () => {
 
       // Act - retry claim
       await act(async () => {
-        await retryFunction();
+        retryFunction?.({} as never);
       });
 
       // Assert - second attempt should succeed
@@ -534,7 +499,7 @@ describe('usePredictClaim', () => {
         new Error('No claimable positions found'),
       );
 
-      const { result } = renderHook(() => usePredictClaim(), { wrapper });
+      const { result } = renderHook(() => usePredictClaim());
 
       // Act
       await act(async () => {
@@ -557,7 +522,7 @@ describe('usePredictClaim', () => {
       const mockError = new Error('Network error');
       mockClaimWinnings.mockRejectedValue(mockError);
 
-      const { result } = renderHook(() => usePredictClaim(), { wrapper });
+      const { result } = renderHook(() => usePredictClaim());
 
       // Act
       await act(async () => {
@@ -590,7 +555,7 @@ describe('usePredictClaim', () => {
       const mockErrorString = 'String error message';
       mockClaimWinnings.mockRejectedValue(mockErrorString);
 
-      const { result } = renderHook(() => usePredictClaim(), { wrapper });
+      const { result } = renderHook(() => usePredictClaim());
 
       // Act
       await act(async () => {
@@ -624,7 +589,7 @@ describe('usePredictClaim', () => {
       const mockErrorObject = { code: 'NETWORK_ERROR', message: 'Failed' };
       mockClaimWinnings.mockRejectedValue(mockErrorObject);
 
-      const { result } = renderHook(() => usePredictClaim(), { wrapper });
+      const { result } = renderHook(() => usePredictClaim());
 
       // Act
       await act(async () => {
@@ -650,55 +615,6 @@ describe('usePredictClaim', () => {
           },
         },
       );
-    });
-  });
-
-  describe('toast context handling', () => {
-    it('does not show toast when toastRef is null and claim fails', async () => {
-      // Arrange
-      const mockError = new Error('Claim failed');
-      mockClaimWinnings.mockRejectedValue(mockError);
-
-      const noToastWrapper = ({ children }: { children: React.ReactNode }) =>
-        React.createElement(
-          ToastContext.Provider,
-          {
-            value: {
-              toastRef: undefined,
-            },
-          },
-          children,
-        );
-
-      const { result } = renderHook(() => usePredictClaim(), {
-        wrapper: noToastWrapper,
-      });
-
-      // Act
-      await act(async () => {
-        await result.current.claim();
-      });
-
-      // Assert - captures exception and goes back even without toastRef
-      expect(mockGoBack).toHaveBeenCalled();
-      expect(mockLoggerError).toHaveBeenCalledWith(
-        mockError,
-        expect.objectContaining({
-          tags: {
-            component: 'usePredictClaim',
-            feature: 'Predict',
-          },
-          context: {
-            name: 'usePredictClaim',
-            data: {
-              action: 'claim_winnings',
-              method: 'claim',
-              operation: 'position_management',
-            },
-          },
-        }),
-      );
-      expect(mockShowToast).not.toHaveBeenCalled();
     });
   });
 });
