@@ -38,6 +38,9 @@ import {
 import MicaKycFormLayout from './MicaKycFormLayout';
 import styleSheet from './MicaConsent.styles';
 
+/** Legal entity name that is emphasized in the MiCA description copy. */
+const MICA_ENTITY_NAME = 'Transak GmbH';
+
 /**
  * Generates an ISO 8601 timestamp with timezone offset (e.g. 2024-01-15T10:30:00+01:00)
  */
@@ -246,24 +249,31 @@ const MicaConsent = (): React.JSX.Element => {
       ]
     : [];
 
-  const descriptionParts = strings('deposit.mica.description').split(
-    'Transak GmbH',
-  );
+  // Bold the legal entity name when the localized copy contains it. Only the
+  // first occurrence is bolded so text is never dropped; a translation without
+  // the phrase renders as plain text.
+  const [descriptionBefore, ...descriptionRest] = strings(
+    'deposit.mica.description',
+  ).split(MICA_ENTITY_NAME);
+  const hasEntityName = descriptionRest.length > 0;
+  const descriptionAfter = descriptionRest.join(MICA_ENTITY_NAME);
 
   return (
     <MicaKycFormLayout
       headerTitle={strings('deposit.source_of_income.header_title')}
       title={strings('deposit.mica.continueWithTransak')}
       subtitle={
-        <>
-          <Text variant={TextVariant.BodyMd} style={styles.description}>
-            {descriptionParts[0]}
-            <Text variant={TextVariant.BodyMd} fontWeight={FontWeight.Bold}>
-              Transak GmbH
-            </Text>
-            {descriptionParts[1]}
-          </Text>
-        </>
+        <Text variant={TextVariant.BodyMd} style={styles.description}>
+          {descriptionBefore}
+          {hasEntityName && (
+            <>
+              <Text variant={TextVariant.BodyMd} fontWeight={FontWeight.Bold}>
+                {MICA_ENTITY_NAME}
+              </Text>
+              {descriptionAfter}
+            </>
+          )}
+        </Text>
       }
       error={error}
       errorRetry={

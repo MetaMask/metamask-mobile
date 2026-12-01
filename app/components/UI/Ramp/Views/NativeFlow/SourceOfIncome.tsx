@@ -2,7 +2,7 @@
  * Collects source of funds and monthly volume for MiCA SOURCE_OF_INCOME form.
  */
 
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { useParams } from '../../../../../util/navigation/navUtils';
 import { strings } from '../../../../../../locales/i18n';
 import type {
@@ -27,21 +27,21 @@ export interface SourceOfIncomeParams {
   headlessSessionId?: string;
 }
 
-const MONTHLY_VOLUME_RANGES: { name: string; value: string }[] = [
+const MONTHLY_VOLUME_RANGES: { labelKey: string; value: string }[] = [
   {
-    name: strings('deposit.source_of_income.monthly_volume_under_1000'),
+    labelKey: 'deposit.source_of_income.monthly_volume_under_1000',
     value: '1000',
   },
   {
-    name: strings('deposit.source_of_income.monthly_volume_1000_5000'),
+    labelKey: 'deposit.source_of_income.monthly_volume_1000_5000',
     value: '5000',
   },
   {
-    name: strings('deposit.source_of_income.monthly_volume_5000_10000'),
+    labelKey: 'deposit.source_of_income.monthly_volume_5000_10000',
     value: '10000',
   },
   {
-    name: strings('deposit.source_of_income.monthly_volume_over_10000'),
+    labelKey: 'deposit.source_of_income.monthly_volume_over_10000',
     value: '10001',
   },
 ];
@@ -67,6 +67,15 @@ const SourceOfIncome = (): React.JSX.Element => {
 
   const [monthlyVolumeRange, setMonthlyVolumeRange] = useState('');
   const [sourceOfFundsType, setSourceOfFundsType] = useState('');
+
+  const monthlyVolumeOptions = useMemo(
+    () =>
+      MONTHLY_VOLUME_RANGES.map(({ labelKey, value }) => ({
+        name: strings(labelKey),
+        value,
+      })),
+    [],
+  );
 
   const sourceOfFundsOptions: { name: string; value: string }[] =
     metadata.sourceOfFundsTypeOptions ?? [];
@@ -137,7 +146,7 @@ const SourceOfIncome = (): React.JSX.Element => {
         placeholder={strings(
           'deposit.source_of_income.monthly_volume_placeholder',
         )}
-        options={MONTHLY_VOLUME_RANGES}
+        options={monthlyVolumeOptions}
         selectedValue={monthlyVolumeRange}
         onValueChange={setMonthlyVolumeRange}
         testID="source-of-income-monthly-volume-select"

@@ -20,8 +20,10 @@ jest.mock('@react-navigation/native', () => ({
   }),
 }));
 
+const mockStrings = jest.fn((key: string) => key);
+
 jest.mock('../../../../../../locales/i18n', () => ({
-  strings: (key: string) => key,
+  strings: (key: string) => mockStrings(key),
   I18nEvents: { addListener: jest.fn() },
 }));
 
@@ -86,6 +88,10 @@ jest.mock('../../../../../util/navigation/navUtils', () =>
 );
 
 describe('SourceOfIncome', () => {
+  afterEach(() => {
+    mockStrings.mockImplementation((key: string) => key);
+  });
+
   beforeEach(() => {
     jest.clearAllMocks();
     mockUseParamsReturn.metadata = mockMetadata;
@@ -164,6 +170,35 @@ describe('SourceOfIncome', () => {
         ],
       }),
     );
+  });
+
+  it('resolves the monthly volume labels with strings() at render time', () => {
+    mockStrings.mockImplementation((key: string) => `localized:${key}`);
+
+    const { getByTestId } = renderScreen();
+    fireEvent.press(getByTestId('source-of-income-monthly-volume-select'));
+
+    const params = mockNavigate.mock.lastCall?.[1] as {
+      options: { name: string; value: string }[];
+    };
+    expect(params.options).toEqual([
+      {
+        name: 'localized:deposit.source_of_income.monthly_volume_under_1000',
+        value: '1000',
+      },
+      {
+        name: 'localized:deposit.source_of_income.monthly_volume_1000_5000',
+        value: '5000',
+      },
+      {
+        name: 'localized:deposit.source_of_income.monthly_volume_5000_10000',
+        value: '10000',
+      },
+      {
+        name: 'localized:deposit.source_of_income.monthly_volume_over_10000',
+        value: '10001',
+      },
+    ]);
   });
 
   it('opens the option selector sheet with the source of funds options', async () => {

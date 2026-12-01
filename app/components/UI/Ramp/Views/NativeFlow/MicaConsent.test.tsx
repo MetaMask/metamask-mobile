@@ -24,8 +24,10 @@ jest.mock('@react-navigation/native', () => ({
   }),
 }));
 
+const mockStrings = jest.fn((key: string) => key);
+
 jest.mock('../../../../../../locales/i18n', () => ({
-  strings: (key: string) => key,
+  strings: (key: string) => mockStrings(key),
   I18nEvents: { addListener: jest.fn() },
 }));
 
@@ -97,6 +99,10 @@ jest.mock('../../../../../util/navigation/navUtils', () =>
 );
 
 describe('MicaConsent', () => {
+  afterEach(() => {
+    mockStrings.mockImplementation((key: string) => key);
+  });
+
   beforeEach(() => {
     jest.clearAllMocks();
     mockUseParamsReturn.headlessSessionId = undefined;
@@ -130,6 +136,68 @@ describe('MicaConsent', () => {
 
     await waitFor(() => {
       expect(getByText('deposit.mica.continueWithTransak')).toBeOnTheScreen();
+    });
+  });
+
+  describe('description entity emphasis', () => {
+    const mockDescription = (description: string): void => {
+      mockStrings.mockImplementation((key: string) =>
+        key === 'deposit.mica.description' ? description : key,
+      );
+    };
+
+    const renderSettled = async (): Promise<
+      ReturnType<typeof renderScreen>
+    > => {
+      const utils = renderScreen();
+      await act(async () => {
+        await Promise.resolve();
+      });
+      return utils;
+    };
+
+    it('bolds the entity name once with the text before and after it', async () => {
+      mockDescription(
+        'Services are provided by Transak GmbH, an Austrian firm.',
+      );
+
+      const utils = await renderSettled();
+
+      const bold = utils.getAllByText('Transak GmbH');
+      expect(bold).toHaveLength(1);
+      expect(StyleSheet.flatten(bold[0].props.style)).toEqual(
+        expect.objectContaining({ fontFamily: expect.stringMatching(/bold/i) }),
+      );
+      expect(
+        utils.getByText(/Services are provided by .*, an Austrian firm\./),
+      ).toBeOnTheScreen();
+    });
+
+    it('renders plain text without a stray entity name when the phrase is absent', async () => {
+      mockDescription(
+        'Les services sont fournis par notre entité autrichienne.',
+      );
+
+      const utils = await renderSettled();
+
+      expect(
+        utils.getByText(
+          'Les services sont fournis par notre entité autrichienne.',
+        ),
+      ).toBeOnTheScreen();
+      expect(utils.queryByText('Transak GmbH')).not.toBeOnTheScreen();
+      expect(utils.queryByText(/Transak GmbH/)).not.toBeOnTheScreen();
+    });
+
+    it('keeps all text when the entity name appears more than once', async () => {
+      mockDescription('A Transak GmbH B Transak GmbH C');
+
+      const utils = await renderSettled();
+
+      expect(
+        utils.getByText('A Transak GmbH B Transak GmbH C'),
+      ).toBeOnTheScreen();
+      expect(utils.getAllByText('Transak GmbH')).toHaveLength(1);
     });
   });
 
