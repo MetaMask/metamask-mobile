@@ -31,10 +31,6 @@ const KycPendingViewSelectorsIDs = {
   OPEN_PENDING: 'kyc-pending-open-from-previous-screen',
 } as const;
 
-// The redirect resumes the KYC session, hydrates, runs the funnel, and resets
-// the stack, so allow more than the 1 s default.
-const REDIRECT_TIMEOUT_MS = 5000;
-
 const OnboardingStack = createNativeStackNavigator();
 const RampStack = createNativeStackNavigator();
 const LeaveStack = createNativeStackNavigator();
@@ -47,7 +43,6 @@ const RouteProbe =
 
 const vendorTermsProbe = RouteProbe(VbaOnboardingRoutes.VENDOR_TERMS);
 const rejectedProbe = RouteProbe(VbaOnboardingRoutes.KYC_REJECTED);
-const identityProbe = RouteProbe(VbaOnboardingRoutes.IDENTITY_VERIFICATION);
 const provisioningProbe = RouteProbe(
   VbaOnboardingRoutes.ACCOUNT_PROVISIONING_ERROR,
 );
@@ -92,10 +87,6 @@ const OnboardingNavigator = () => (
     <OnboardingStack.Screen
       name={VbaOnboardingRoutes.KYC_REJECTED}
       component={rejectedProbe}
-    />
-    <OnboardingStack.Screen
-      name={VbaOnboardingRoutes.IDENTITY_VERIFICATION}
-      component={identityProbe}
     />
     <OnboardingStack.Screen
       name={VbaOnboardingRoutes.ACCOUNT_PROVISIONING_ERROR}
@@ -311,7 +302,7 @@ describeForPlatforms('KycPending', () => {
   >([
     ['approved', 'ready', Routes.RAMP.VBA_DETAILS],
     ['rejected', 'not_ready', VbaOnboardingRoutes.KYC_REJECTED],
-    ['retry', 'not_ready', VbaOnboardingRoutes.IDENTITY_VERIFICATION],
+    ['retry', 'not_ready', VbaOnboardingRoutes.KYC_REJECTED],
   ])(
     'opens the next screen when KYC is %s and the account is %s',
     async (kycStatus, autorampStatus, route) => {
@@ -323,13 +314,7 @@ describeForPlatforms('KycPending', () => {
         kycStatus,
       });
 
-      expect(
-        await findByTestId(
-          getRouteProbeTestId(route),
-          {},
-          { timeout: REDIRECT_TIMEOUT_MS },
-        ),
-      ).toBeOnTheScreen();
+      expect(await findByTestId(getRouteProbeTestId(route))).toBeOnTheScreen();
     },
   );
 
@@ -343,11 +328,7 @@ describeForPlatforms('KycPending', () => {
     });
 
     expect(
-      await findByTestId(
-        KycIdentityVerifiedSelectorsIDs.CONTAINER,
-        {},
-        { timeout: REDIRECT_TIMEOUT_MS },
-      ),
+      await findByTestId(KycIdentityVerifiedSelectorsIDs.CONTAINER),
     ).toBeOnTheScreen();
     expect(
       queryByTestId(getRouteProbeTestId(Routes.RAMP.VBA_DETAILS)),

@@ -166,7 +166,7 @@ describe('Predict API canonical Positions parser', () => {
     ['second page', multiPageHoldings.secondPage],
     ['top Positions by value', multiPageHoldings.topByValue],
     ['missing-quote page', missingQuote.positions],
-  ])('parses the C1 %s fixture unchanged', (_name, input) => {
+  ])('parses the %s fixture unchanged', (_name, input) => {
     expect(parsePredictPositionsPage(input)).toEqual(input);
   });
 
@@ -309,7 +309,7 @@ describe('Predict API canonical Portfolio Summary parser', () => {
   it.each([
     ['complete', multiPageHoldings.summary],
     ['missing-quote', missingQuote.summary],
-  ])('parses the C1 %s Summary fixture unchanged', (_name, input) => {
+  ])('parses the %s Summary fixture unchanged', (_name, input) => {
     expect(parsePredictPortfolioSummary(input)).toEqual(input);
   });
 
@@ -351,7 +351,7 @@ describe('Predict API canonical Portfolio Summary parser', () => {
 });
 
 describe('Predict API canonical Activity parser', () => {
-  it('parses the C1 sell, buy, and Settlement fixture unchanged', () => {
+  it('parses the sell, buy, and Settlement fixture unchanged', () => {
     const input = sellBuyAndSettlement.activity;
 
     expect(parsePredictActivityPage(input)).toEqual(input);
@@ -379,6 +379,33 @@ describe('Predict API canonical Activity parser', () => {
 
     expect(parsePredictActivityPage(input)).toEqual(input);
   });
+
+  it('keeps empty scan pages nonterminal when an opaque cursor is present', () => {
+    const input = pageOf([], {
+      nextCursor: 'opaque-v2-scan-continuation',
+      settlementsCompleteFrom: '2026-08-27T00:00:00.000Z',
+    });
+
+    expect(parsePredictActivityPage(input)).toEqual(input);
+  });
+
+  it('preserves an explicit demo settlements permission degradation', () => {
+    const input = pageOf([createTrade()], {
+      settlementsDegradedReason: 'venue_permission_denied',
+      settlementsCompleteFrom: '2026-08-27T00:00:00.000Z',
+    });
+
+    expect(parsePredictActivityPage(input)).toEqual(input);
+  });
+
+  it.each(['upstream_failure', '', null, 403])(
+    'rejects an unsupported settlements degradation reason: %s',
+    (settlementsDegradedReason) => {
+      expect(() =>
+        parsePredictActivityPage(pageOf([], { settlementsDegradedReason })),
+      ).toThrow(INVALID_RESPONSE);
+    },
+  );
 
   it('accepts a trade before a Settlement at the same timestamp', () => {
     const timestamp = '2026-09-01T00:00:00.000Z';

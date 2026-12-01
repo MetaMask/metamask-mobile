@@ -13,7 +13,7 @@ import {
   TextVariant,
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
-import { useNavigation } from '@react-navigation/native';
+import { useIsFocused, useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
 import React, { useCallback, useMemo } from 'react';
 import { TouchableOpacity } from 'react-native';
@@ -239,8 +239,12 @@ const PredictMarketSportCard: React.FC<PredictMarketSportCardProps> = ({
     () => buttonItems.map((item) => item.token.id),
     [buttonItems],
   );
+  // Pause the live quotes while another screen covers this one (PRED-1535).
+  // The last live quote stays on the card meanwhile, since it is newer than
+  // the market snapshot, and is replaced by the first update on return.
+  const isScreenFocused = useIsFocused();
   const { getPrice } = useLiveMarketPrices(tokenIds, {
-    enabled: showBuyButtons && livePricesEnabled,
+    enabled: isScreenFocused && showBuyButtons && livePricesEnabled,
   });
 
   const getDisplayPrice = useCallback(
@@ -284,7 +288,7 @@ const PredictMarketSportCard: React.FC<PredictMarketSportCardProps> = ({
         twClassName={`bg-muted rounded-[12px] overflow-hidden ${isCompact ? 'h-full' : ''}`}
       >
         {onDismiss && (
-          <Box twClassName="absolute top-3 right-3 z-10">
+          <Box className="absolute right-3 top-3 z-10">
             <ButtonIcon
               iconName={IconName.Close}
               size={ButtonIconSize.Md}
@@ -296,18 +300,18 @@ const PredictMarketSportCard: React.FC<PredictMarketSportCardProps> = ({
           </Box>
         )}
 
-        <Box twClassName={isCompact ? 'flex-1 p-4' : 'p-4 gap-4'}>
+        <Box className={isCompact ? 'flex-1 p-4' : 'gap-4 p-4'}>
           <Text
             variant={TextVariant.HeadingSm}
             color={TextColor.TextDefault}
             fontWeight={FontWeight.Medium}
-            twClassName="text-center"
+            className="text-center"
             numberOfLines={isCompact ? 1 : 2}
           >
             {market.title}
           </Text>
 
-          <Box twClassName={isCompact ? 'flex-1 mt-3 justify-center' : ''}>
+          <Box className={isCompact ? 'mt-3 flex-1 justify-center' : ''}>
             <PredictSportScoreboard
               game={game}
               compact={isCompact}
@@ -321,11 +325,11 @@ const PredictMarketSportCard: React.FC<PredictMarketSportCardProps> = ({
               twClassName={`w-full gap-2 ${isCompact ? 'mt-1' : ''}`}
             >
               {buttonItems.map((item) => (
-                <Box key={item.key} twClassName="flex-1">
+                <Box key={item.key} className="flex-1">
                   <Button
                     onPress={() => handleBuy(item)}
                     style={{ backgroundColor: getButtonBackgroundColor(item) }}
-                    twClassName={isCompact ? 'p-0' : 'px-1'}
+                    className={isCompact ? 'p-0' : 'px-1'}
                     contentWrapperProps={{ twClassName: 'w-full' }}
                     isFullWidth
                     size={isCompact ? ButtonBaseSize.Md : ButtonBaseSize.Lg}

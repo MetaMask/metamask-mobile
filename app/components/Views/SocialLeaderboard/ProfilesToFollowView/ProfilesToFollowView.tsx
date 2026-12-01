@@ -40,6 +40,7 @@ const ProfilesToFollowView: React.FC = () => {
   const navigation = useNavigation<NavigationProp<RootStackParamList>>();
   const tw = useTailwind();
   const { followWithSetup } = useFollowWithNotificationSetup({
+    screenName: SocialEvent.Screen.PROFILES_TO_FOLLOW,
     requireSocialTerms: true,
     requireSocialProfile: true,
   });
@@ -103,6 +104,7 @@ const ProfilesToFollowView: React.FC = () => {
         subtitle={formatFollowerCountLabel(item.followerCount)}
         address={item.address}
         avatarUri={item.avatarUri}
+        isVerified={item.verified}
         isFollowing={item.isFollowing}
         followVariant={ButtonVariant.Secondary}
         onFollowPress={() => {

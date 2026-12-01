@@ -1,4 +1,6 @@
 import { useCallback } from 'react';
+import { SocialEvent, useTrackSocialActionBlocked } from '../analytics';
+import type { SocialScreenName } from '../analytics/socialEvents';
 import { useSocialTermsGate } from '../terms/useSocialTermsGate';
 import { useOpenTradingSignalsSetup } from './useOpenTradingSignalsSetup';
 import { useRequireSocialProfileOnboarding } from './useRequireSocialProfileOnboarding';
@@ -6,13 +8,27 @@ import { useRequireSocialProfileOnboarding } from './useRequireSocialProfileOnbo
 /** The follow or unfollow write. A follow runs before notification setup. */
 type PerformFollow = () => void | Promise<void>;
 
+const FOLLOW_GATE = { trigger: SocialEvent.OnboardingTrigger.FOLLOW } as const;
+
 export interface UseFollowWithNotificationSetupOptions {
+  /**
+   * The Social screen that hosts the Follow button. A redirected Follow is
+   * reported as `action_blocked` on it. Leave it out only on hosts that turn
+   * both gates off.
+   */
+  screenName?: SocialScreenName;
   requireSocialTerms?: boolean;
   /**
    * Gates Follow behind a linked social wallet. Social V1 hosts pass this;
    * Social V0 and other embeds leave it off.
    */
   requireSocialProfile?: boolean;
+  /**
+   * Runs a gate's onboarding navigation. A bottom sheet passes one that closes
+   * the sheet first, so onboarding opens full screen. Defaults to navigating
+   * immediately.
+   */
+  runNavigation?: (navigate: () => void) => void;
 }
 
 export interface UseFollowWithNotificationSetupResult {
@@ -46,19 +62,37 @@ export interface UseFollowWithNotificationSetupResult {
  * all wrap their own `toggleFollow` call in this same prompt.
  */
 export const useFollowWithNotificationSetup = ({
+  screenName,
   requireSocialTerms = false,
   requireSocialProfile = false,
+  runNavigation,
 }: UseFollowWithNotificationSetupOptions = {}): UseFollowWithNotificationSetupResult => {
   const { openSetupIfNeeded } = useOpenTradingSignalsSetup();
-  const { ensureSocialTermsAccepted } = useSocialTermsGate();
-  const { ensureSocialProfileOnboarding } = useRequireSocialProfileOnboarding();
+  const onBlocked = useTrackSocialActionBlocked(screenName);
+  const { ensureSocialTermsAccepted } = useSocialTermsGate({
+    runNavigation,
+    onBlocked,
+  });
+  const { ensureSocialProfileOnboarding } = useRequireSocialProfileOnboarding({
+    runNavigation,
+    onBlocked,
+  });
 
   const followWithSetup = useCallback(
-    async (isFollowing: boolean, performFollow: PerformFollow) => {
-      if (requireSocialTerms && !ensureSocialTermsAccepted()) {
+    async function follow(
+      isFollowing: boolean,
+      performFollow: PerformFollow,
+    ): Promise<void> {
+      // The gate blocked the toggle, so replaying it after Accept runs it once.
+      if (
+        requireSocialTerms &&
+        !ensureSocialTermsAccepted(FOLLOW_GATE, () => {
+          follow(isFollowing, performFollow).catch(() => undefined);
+        })
+      ) {
         return;
       }
-      if (requireSocialProfile && !ensureSocialProfileOnboarding()) {
+      if (requireSocialProfile && !ensureSocialProfileOnboarding(FOLLOW_GATE)) {
         return;
       }
       await performFollow();

@@ -22,7 +22,10 @@ interface TradeAllowanceRowProps {
 
 const formatCurrencyAmount = (amount: number): string =>
   strings('pro_hub.member_pricing.allowance_currency', {
-    amount: amount.toLocaleString('en-US'),
+    amount: amount.toLocaleString('en-US', {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    }),
   });
 
 const formatAllowanceValue = (item: TradeAllowanceItem): string => {
@@ -46,33 +49,35 @@ const formatUsedValue = (item: TradeAllowanceItem): string => {
   return String(item.used);
 };
 
-const calculateProgress = (item: TradeAllowanceItem): number => {
-  if (item.exhausted) {
-    return 1;
-  }
-
+/**
+ * Fill percent for the allowance bar.
+ *
+ * A full or exhausted amount fills the bar, matching the text. Spend below
+ * the allowance rounds to the nearest percent, then stops at 99 so cents
+ * just under the cap cannot draw a full bar. Rounding keeps a bar under 1%
+ * visible.
+ */
+const calculateProgressPercent = (item: TradeAllowanceItem): number => {
   if (item.allowance <= 0) {
     return 0;
   }
 
-  return Math.min(item.used / item.allowance, 1);
+  if (item.exhausted || item.used >= item.allowance) {
+    return 100;
+  }
+
+  return Math.min(99, Math.round((item.used / item.allowance) * 100));
 };
 
 const TradeAllowanceRow = ({ item }: TradeAllowanceRowProps) => {
-  const progressPercent = useMemo(
-    () => Math.round(calculateProgress(item) * 100),
-    [item],
-  );
+  const progressPercent = useMemo(() => calculateProgressPercent(item), [item]);
   const labelKey = `pro_hub.member_pricing.${item.id}.label`;
   const footnoteKey = `pro_hub.member_pricing.${item.id}.footnote`;
   const label = strings(labelKey);
 
   return (
-    <Box
-      twClassName="gap-y-3"
-      testID={MemberPricingOnTradesTestIds.ROW(item.id)}
-    >
-      <Box twClassName="gap-y-2">
+    <Box className="gap-y-3" testID={MemberPricingOnTradesTestIds.ROW(item.id)}>
+      <Box className="gap-y-2">
         <Box
           flexDirection={BoxFlexDirection.Row}
           alignItems={BoxAlignItems.Center}
@@ -104,7 +109,7 @@ const TradeAllowanceRow = ({ item }: TradeAllowanceRowProps) => {
         </Box>
 
         <Box
-          twClassName="h-2 rounded-full bg-muted overflow-hidden"
+          className="h-2 overflow-hidden rounded-full bg-muted"
           testID={MemberPricingOnTradesTestIds.PROGRESS(item.id)}
           accessible
           accessibilityRole="progressbar"
@@ -116,7 +121,7 @@ const TradeAllowanceRow = ({ item }: TradeAllowanceRowProps) => {
           }}
         >
           <Box
-            twClassName="h-full rounded-full bg-icon-default"
+            className="h-full rounded-full bg-icon-default"
             style={{ width: `${progressPercent}%` }}
             testID={MemberPricingOnTradesTestIds.PROGRESS_FILL(item.id)}
           />

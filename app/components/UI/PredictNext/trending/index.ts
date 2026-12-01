@@ -1,3 +1,4 @@
+export { PredictCryptoCarousel } from './PredictCryptoCarousel';
 export {
   PredictTrendingCarousel,
   type PredictTrendingCarouselProps,
