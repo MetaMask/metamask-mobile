@@ -99,13 +99,9 @@ jest.mock(
     openPostTradeComposer: jest.fn(),
   }),
 );
-jest.mock('../../../../core/ToastService', () => ({
-  __esModule: true,
-  default: { toastRef: { current: { closeToast: jest.fn() } } },
-}));
-
 // Create stable mock references for usePerpsToasts
 const mockShowToast = jest.fn();
+const mockCloseToast = jest.fn();
 const mockPerpsToastOptions = {
   positionManagement: {
     closePosition: {
@@ -139,11 +135,12 @@ const mockPerpsToastOptions = {
 
 jest.mock('./usePerpsToasts', () => ({
   __esModule: true,
-  default: (): { showToast: typeof mockShowToast } & Record<
-    'PerpsToastOptions',
-    typeof mockPerpsToastOptions
-  > => ({
+  default: (): {
+    showToast: typeof mockShowToast;
+    closeToast: typeof mockCloseToast;
+  } & Record<'PerpsToastOptions', typeof mockPerpsToastOptions> => ({
     showToast: mockShowToast,
+    closeToast: mockCloseToast,
     PerpsToastOptions: mockPerpsToastOptions,
   }),
 }));
@@ -1940,6 +1937,7 @@ describe('usePerpsClosePosition', () => {
 
       successToast.closeButtonOptions.onPress();
 
+      expect(mockCloseToast).toHaveBeenCalledTimes(1);
       expect(openPostTradeComposer).toHaveBeenCalledWith(
         expect.objectContaining({
           tradeInFlight: expect.objectContaining({

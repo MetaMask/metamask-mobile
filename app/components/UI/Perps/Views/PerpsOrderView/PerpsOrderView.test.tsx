@@ -14,7 +14,6 @@ import { SafeAreaProvider, Metrics } from 'react-native-safe-area-context';
 import type { ReactTestInstance } from 'react-test-renderer';
 import { ButtonVariants } from '../../../../../component-library/components/Buttons/Button';
 import Engine from '../../../../../core/Engine';
-import ToastService from '../../../../../core/ToastService';
 import {
   clearPostTradeShareSession,
   getPostTradeShareSession,
@@ -293,6 +292,7 @@ const mockDefaultUsePerpsRewards = () => ({
 
 const mockDefaultUsePerpsToasts = () => ({
   showToast: jest.fn(),
+  closeToast: jest.fn(),
   PerpsToastOptions: {
     formValidation: {
       orderForm: {
@@ -2565,18 +2565,11 @@ describe('PerpsOrderView', () => {
     const flushAsync = () =>
       new Promise<void>((resolve) => setTimeout(resolve, 0));
 
-    // The deposit tracker and the order view share the ToastService ref.
-    const closeToast = jest.fn();
     beforeEach(() => {
-      closeToast.mockClear();
       clearPostTradeShareSession();
-      ToastService.toastRef = {
-        current: { closeToast },
-      } as unknown as typeof ToastService.toastRef;
     });
     afterEach(() => {
       clearPostTradeShareSession();
-      ToastService.resetForTesting();
     });
 
     const arrangeDepositFlow = (options?: {
@@ -2894,7 +2887,7 @@ describe('PerpsOrderView', () => {
 
       expect(placeOrder).toHaveBeenCalledTimes(1);
       expect(getPostTradeShareSession()?.product).toBe('perps');
-      expect(closeToast).toHaveBeenCalledTimes(1);
+      expect(toasts.closeToast).toHaveBeenCalledTimes(1);
       expect(
         toasts.PerpsToastOptions.orderManagement.market.submitted,
       ).not.toHaveBeenCalled();
@@ -2914,7 +2907,7 @@ describe('PerpsOrderView', () => {
       expect(
         toasts.PerpsToastOptions.orderManagement.market.submitted,
       ).toHaveBeenCalledTimes(1);
-      expect(closeToast).not.toHaveBeenCalled();
+      expect(toasts.closeToast).not.toHaveBeenCalled();
     });
 
     // Confirming deletes the approval request, which unmounts this view while
@@ -7844,7 +7837,6 @@ describe('PerpsOrderView', () => {
 
     afterEach(() => {
       clearPostTradeShareSession();
-      ToastService.resetForTesting();
       mockCanShareCopyTrade.mockReturnValue(true);
       applyDefaultHookMocks();
     });
@@ -7923,10 +7915,8 @@ describe('PerpsOrderView', () => {
     });
 
     it('does not close any toast when a copied market order opens the share sheet outside a deposit', async () => {
-      const closeToast = jest.fn();
-      ToastService.toastRef = {
-        current: { closeToast },
-      } as unknown as typeof ToastService.toastRef;
+      const toasts = mockDefaultUsePerpsToasts();
+      (usePerpsToasts as jest.Mock).mockReturnValue(toasts);
       (usePerpsOrderExecution as jest.Mock).mockReturnValue({
         placeOrder: jest.fn().mockResolvedValue({ success: true }),
         isPlacing: false,
@@ -7942,7 +7932,7 @@ describe('PerpsOrderView', () => {
       });
 
       expect(getPostTradeShareSession()?.status).toBe('pending');
-      expect(closeToast).not.toHaveBeenCalled();
+      expect(toasts.closeToast).not.toHaveBeenCalled();
     });
 
     it('keeps the normal toasts for a copied market order below $10 position size', async () => {

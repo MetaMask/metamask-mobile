@@ -319,6 +319,7 @@ const PERPS_TOASTS_DEFAULT_OPTIONS: Partial<PerpsToastOptions> = {
 
 const usePerpsToasts = (): {
   showToast: (config: PerpsToastOptions) => void;
+  closeToast: () => void;
   PerpsToastOptions: PerpsToastOptionsConfig;
 } => {
   const { toastRef } = useContext(ToastContext);
@@ -453,6 +454,11 @@ const usePerpsToasts = (): {
     },
     [toastRef],
   );
+
+  const closeToast = useCallback(() => {
+    toastRef?.current?.closeToast();
+  }, [toastRef]);
+
   // Centralized toast options for Perp
   const PerpsToastOptions: PerpsToastOptionsConfig = useMemo(
     () => ({
@@ -1346,7 +1352,7 @@ const usePerpsToasts = (): {
     ],
   );
 
-  return { showToast, PerpsToastOptions };
+  return { showToast, closeToast, PerpsToastOptions };
 };
 
 export default usePerpsToasts;

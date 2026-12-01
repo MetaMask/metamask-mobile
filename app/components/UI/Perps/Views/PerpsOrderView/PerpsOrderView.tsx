@@ -281,7 +281,6 @@ import {
   incrementShareSheetCount,
   markClaimSheetSeen,
 } from '../../../../../util/social/postTradePromptStorage';
-import ToastService from '../../../../../core/ToastService';
 import { decodePaymentTokenAssetId } from '../../../../../util/transactions/payment-token';
 
 // Navigation params interface
@@ -767,7 +766,7 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
   // Markets data for navigation
   const { markets } = usePerpsMarkets();
 
-  const { showToast, PerpsToastOptions } = usePerpsToasts();
+  const { showToast, closeToast, PerpsToastOptions } = usePerpsToasts();
 
   // Find formatted market data for navigation
   const navigationMarketData = useMemo(
@@ -1468,7 +1467,7 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
                     ),
                     onPress: () => {
                       const shareId = `share:${orderId}`;
-                      ToastService.toastRef?.current?.closeToast();
+                      closeToast();
                       trackPostToFeedToast({
                         composerEntry:
                           SocialEvent.ComposerEntry.POST_TRADE_PERPS,
@@ -2380,7 +2379,7 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
           // The deposit progress toast never times out and is normally replaced
           // by the submitted toast, which the share sheet suppresses. Close it
           // so it does not stay on screen next to the share sheet (TSA-1768).
-          ToastService.toastRef?.current?.closeToast();
+          closeToast();
         }
 
         // Check if TP/SL should be handled separately (for new positions or position flips)
@@ -2475,6 +2474,7 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
       currentMarketPosition,
       executeOrder,
       showToast,
+      closeToast,
       updateOrderForm,
       setLimitPrice,
       PerpsToastOptions.formValidation.orderForm,

@@ -43,7 +43,6 @@ import {
 } from '../constants/perpsCufTags';
 import usePerpsToasts from './usePerpsToasts';
 import { usePerpsTrading } from './usePerpsTrading';
-import ToastService from '../../../../core/ToastService';
 import { ButtonVariants } from '../../../../component-library/components/Buttons/Button';
 import {
   incrementShareSheetCount,
@@ -200,7 +199,7 @@ export const usePerpsClosePosition = (
   const stream = usePerpsStream();
   const [isClosing, setIsClosing] = useState(false);
   const [error, setError] = useState<Error | null>(null);
-  const { showToast, PerpsToastOptions } = usePerpsToasts();
+  const { showToast, closeToast, PerpsToastOptions } = usePerpsToasts();
 
   const handleClosePosition = useCallback(
     async (params: ClosePositionParams) => {
@@ -504,7 +503,7 @@ export const usePerpsClosePosition = (
                           'social_leaderboard.post_trade_share.post_to_feed',
                         ),
                         onPress: () => {
-                          ToastService.toastRef?.current?.closeToast();
+                          closeToast();
                           openPostTradeComposer(
                             buildPerpsPostTradeComposerParams({
                               orderId,
@@ -657,6 +656,7 @@ export const usePerpsClosePosition = (
       PerpsToastOptions.positionManagement,
       accountAddress,
       closePosition,
+      closeToast,
       network,
       options,
       provider,
