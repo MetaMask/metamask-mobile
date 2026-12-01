@@ -246,9 +246,38 @@ describe('OutcomeRow', () => {
       expect(onPress).toHaveBeenCalledTimes(1);
     });
 
-    it.each(['success', 'error'] as const)(
-      'shows a neutral read-only pill without a button when onPress is absent for tone %s',
-      (tone) => {
+    it('shows a neutral read-only pill without a button when onPress and tone are absent', () => {
+      render(
+        <OutcomeRow.Quote
+          price="47%"
+          accessibilityLabel="Arizona Cardinals, 47%"
+          testID="quote"
+        />,
+      );
+
+      const quote = screen.getByTestId('quote');
+      expect(quote).toHaveTextContent('47%');
+      expect(quote).not.toHaveProp('accessibilityRole', 'button');
+      expect(quote).toHaveProp('accessibilityLabel', 'Arizona Cardinals, 47%');
+      expect(quote).toHaveStyle({
+        borderColor: lightTheme.colors.border.muted,
+        backgroundColor: 'transparent',
+      });
+      expect(within(quote).getByText('47%')).toHaveStyle({
+        color: lightTheme.colors.text.alternative,
+      });
+    });
+
+    it.each([
+      [
+        'success',
+        lightTheme.colors.success.muted,
+        lightTheme.colors.success.default,
+      ],
+      ['error', lightTheme.colors.error.muted, lightTheme.colors.error.default],
+    ] as const)(
+      'keeps the %s tone on a read-only pill without a button when tone is passed',
+      (tone, borderColor, textColor) => {
         render(
           <OutcomeRow.Quote
             price="47%"
@@ -266,11 +295,11 @@ describe('OutcomeRow', () => {
           'Arizona Cardinals, 47%',
         );
         expect(quote).toHaveStyle({
-          borderColor: lightTheme.colors.border.muted,
+          borderColor,
           backgroundColor: 'transparent',
         });
         expect(within(quote).getByText('47%')).toHaveStyle({
-          color: lightTheme.colors.text.alternative,
+          color: textColor,
         });
       },
     );
