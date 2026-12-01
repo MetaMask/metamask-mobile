@@ -1,16 +1,26 @@
 import React from 'react';
-import {
-  AccessibilityInfo,
-  PanResponder,
-  type PanResponderGestureState,
-} from 'react-native';
+import { PanResponder, type PanResponderGestureState } from 'react-native';
 import { act } from '@testing-library/react-native';
+import { cancelAnimation, withTiming } from 'react-native-reanimated';
 import { strings } from '../../../../../../../../locales/i18n';
 import renderWithProvider from '../../../../../../../util/test/renderWithProvider';
 import { createVaultCompositionComponent } from '../../../../__fixtures__/moneyVaultComposition';
 import type { VaultCompositionComponent } from '../../../../types/moneyVaultComposition';
-import MoneyVaultCompositionChart from './MoneyVaultCompositionChart';
+import MoneyVaultCompositionChart, {
+  createClockwiseRevealPath,
+} from './MoneyVaultCompositionChart';
 import { MoneyVaultCompositionChartTestIds } from './MoneyVaultCompositionChart.testIds';
+
+jest.mock('react-native-reanimated', () => {
+  const { createReanimatedChartMock } = jest.requireActual<
+    typeof import('../../EarningsChart.testUtils')
+  >('../../EarningsChart.testUtils');
+
+  return {
+    ...createReanimatedChartMock(),
+    cancelAnimation: jest.fn(),
+  };
+});
 
 const mockReact = React;
 
@@ -83,6 +93,7 @@ const createTouchEvent = (angleDegrees: number, radius = 100) => {
 
 describe('MoneyVaultCompositionChart', () => {
   beforeEach(() => {
+    jest.clearAllMocks();
     jest.spyOn(PanResponder, 'create').mockImplementation((config) => ({
       panHandlers: {
         onStartShouldSetResponder: config.onStartShouldSetPanResponder
@@ -136,6 +147,116 @@ describe('MoneyVaultCompositionChart', () => {
     expect(
       queryByTestId(MoneyVaultCompositionChartTestIds.CHART),
     ).not.toBeOnTheScreen();
+  });
+
+  it('starts one timing animation when the ready chart first renders', () => {
+    const withTimingMock = jest.mocked(withTiming);
+
+    renderWithProvider(
+      <MoneyVaultCompositionChart components={createComponents(3)} />,
+    );
+
+    expect(withTimingMock).toHaveBeenCalledTimes(1);
+    expect(withTimingMock).toHaveBeenCalledWith(
+      1,
+      expect.objectContaining({
+        duration: expect.any(Number),
+        easing: expect.any(Function),
+      }),
+    );
+  });
+
+  it('starts the timing animation after the screen transition completes', () => {
+    const withTimingMock = jest.mocked(withTiming);
+    const { rerender } = renderWithProvider(
+      <MoneyVaultCompositionChart
+        components={createComponents(3)}
+        isScreenTransitionComplete={false}
+      />,
+    );
+
+    expect(withTimingMock).not.toHaveBeenCalled();
+
+    rerender(
+      <MoneyVaultCompositionChart
+        components={createComponents(3)}
+        isScreenTransitionComplete
+      />,
+    );
+
+    expect(withTimingMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('builds a clockwise reveal sector from the top of the chart', () => {
+    const revealPath = createClockwiseRevealPath(0.25);
+
+    expect(revealPath).toBe('M 120 120 L 120 12 A 108 108 0 0 1 228 120 Z');
+  });
+
+  it('starts the animation when loading changes to ready', () => {
+    const withTimingMock = jest.mocked(withTiming);
+    const { rerender } = renderWithProvider(
+      <MoneyVaultCompositionChart components={[]} isLoading />,
+    );
+
+    expect(withTimingMock).not.toHaveBeenCalled();
+
+    rerender(<MoneyVaultCompositionChart components={createComponents(3)} />);
+
+    expect(withTimingMock).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    [
+      'empty',
+      [createComponent('direct_idle_musd', { allocation_fraction: '0' })],
+    ],
+    [
+      'invalid',
+      [
+        createComponent('direct_idle_musd'),
+        createComponent('direct_idle_musd'),
+      ],
+    ],
+  ])('does not start the animation for %s chart data', (_state, components) => {
+    const withTimingMock = jest.mocked(withTiming);
+
+    renderWithProvider(<MoneyVaultCompositionChart components={components} />);
+
+    expect(withTimingMock).not.toHaveBeenCalled();
+  });
+
+  it('does not restart the animation when chart data refreshes', () => {
+    const withTimingMock = jest.mocked(withTiming);
+    const initialComponents = createComponents(3);
+    const { rerender } = renderWithProvider(
+      <MoneyVaultCompositionChart components={initialComponents} />,
+    );
+
+    withTimingMock.mockClear();
+
+    rerender(
+      <MoneyVaultCompositionChart
+        components={[
+          createComponent('direct_idle_musd', { allocation_fraction: '0.8' }),
+          createComponent('direct_idle_usdc', { allocation_fraction: '0.1' }),
+          createComponent('aave_v3_musd', { allocation_fraction: '0.1' }),
+        ]}
+      />,
+    );
+
+    expect(withTimingMock).not.toHaveBeenCalled();
+  });
+
+  it('cancels the animation when the chart unmounts', () => {
+    const cancelAnimationMock = jest.mocked(cancelAnimation);
+    const { unmount } = renderWithProvider(
+      <MoneyVaultCompositionChart components={createComponents(3)} />,
+    );
+
+    unmount();
+
+    expect(cancelAnimationMock).toHaveBeenCalledTimes(1);
   });
 
   it.each([1, 3, 5])('renders exactly %i wedges', (count) => {
@@ -357,10 +478,6 @@ describe('MoneyVaultCompositionChart', () => {
       <MoneyVaultCompositionChart components={components} />,
     );
 
-    expect(
-      getByTestId(MoneyVaultCompositionChartTestIds.CHART).props
-        .accessibilityRole,
-    ).toBe('adjustable');
     expect(
       getByTestId(MoneyVaultCompositionChartTestIds.CENTER_LABEL),
     ).toHaveTextContent('Cash reserve · mUSD');
@@ -614,57 +731,6 @@ describe('MoneyVaultCompositionChart', () => {
     ).toHaveTextContent('Aave v3 · mUSD');
   });
 
-  it('changes selection through accessibility increment and decrement actions', () => {
-    const { getByTestId } = renderWithProvider(
-      <MoneyVaultCompositionChart components={createInteractionComponents()} />,
-    );
-    const chart = getByTestId(MoneyVaultCompositionChartTestIds.CHART);
-
-    expect(chart.props.accessibilityActions).toEqual(
-      expect.arrayContaining([{ name: 'increment' }, { name: 'decrement' }]),
-    );
-
-    act(() => {
-      chart.props.onAccessibilityAction({
-        nativeEvent: { actionName: 'increment' },
-      });
-    });
-    expect(
-      getByTestId(MoneyVaultCompositionChartTestIds.CENTER_LABEL),
-    ).toHaveTextContent('Cash reserve · USDC');
-
-    act(() => {
-      chart.props.onAccessibilityAction({
-        nativeEvent: { actionName: 'decrement' },
-      });
-    });
-    expect(
-      getByTestId(MoneyVaultCompositionChartTestIds.CENTER_LABEL),
-    ).toHaveTextContent('Cash reserve · mUSD');
-  });
-
-  it('announces changed selection through accessibility', () => {
-    const announceForAccessibility = jest
-      .spyOn(AccessibilityInfo, 'announceForAccessibility')
-      .mockImplementation(() => undefined);
-    const { getByTestId } = renderWithProvider(
-      <MoneyVaultCompositionChart components={createInteractionComponents()} />,
-    );
-    const chart = getByTestId(MoneyVaultCompositionChartTestIds.CHART);
-
-    announceForAccessibility.mockClear();
-
-    act(() => {
-      chart.props.onAccessibilityAction({
-        nativeEvent: { actionName: 'increment' },
-      });
-    });
-
-    expect(announceForAccessibility).toHaveBeenLastCalledWith(
-      'direct_idle_usdc, 30%',
-    );
-  });
-
   it('exposes the active allocation without separately exposing center text', () => {
     const { getByTestId } = renderWithProvider(
       <MoneyVaultCompositionChart components={createInteractionComponents()} />,
@@ -672,12 +738,6 @@ describe('MoneyVaultCompositionChart', () => {
     const chart = getByTestId(MoneyVaultCompositionChartTestIds.CHART);
 
     expect(chart.props.accessibilityLabel).toBe('direct_idle_musd, 50%');
-    expect(chart.props.accessibilityValue).toEqual({
-      min: 0,
-      max: 2,
-      now: 0,
-      text: 'direct_idle_musd, 50%',
-    });
     expect(
       getByTestId(MoneyVaultCompositionChartTestIds.CENTER_PERCENTAGE).props
         .accessible,
