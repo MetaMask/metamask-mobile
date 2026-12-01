@@ -5,6 +5,10 @@ import {
   BoxFlexDirection,
   BoxJustifyContent,
   FontWeight,
+  Icon,
+  IconColor,
+  IconName,
+  IconSize,
   Text,
   TextColor,
   TextVariant,
@@ -83,18 +87,25 @@ const TradeAllowanceRow = ({ item }: TradeAllowanceRowProps) => {
           alignItems={BoxAlignItems.Center}
           justifyContent={BoxJustifyContent.Between}
         >
-          <Text
-            variant={TextVariant.BodyMd}
-            fontWeight={FontWeight.Medium}
-            color={TextColor.TextDefault}
+          <Box
+            flexDirection={BoxFlexDirection.Row}
+            alignItems={BoxAlignItems.Center}
+            className="gap-x-1"
           >
-            {label}
-          </Text>
+            <Text variant={TextVariant.HeadingMd} color={TextColor.TextDefault}>
+              {label}
+            </Text>
+            <Icon
+              name={IconName.ArrowRight}
+              size={IconSize.Md}
+              color={IconColor.IconAlternative}
+            />
+          </Box>
           <Box flexDirection={BoxFlexDirection.Row}>
             <Text
               variant={TextVariant.BodyMd}
               fontWeight={FontWeight.Medium}
-              color={TextColor.TextDefault}
+              color={TextColor.SuccessDefault}
             >
               {formatUsedValue(item)}
             </Text>
@@ -129,7 +140,7 @@ const TradeAllowanceRow = ({ item }: TradeAllowanceRowProps) => {
       </Box>
 
       <Text
-        variant={TextVariant.BodySm}
+        variant={TextVariant.BodyXs}
         fontWeight={FontWeight.Medium}
         color={TextColor.TextAlternative}
       >

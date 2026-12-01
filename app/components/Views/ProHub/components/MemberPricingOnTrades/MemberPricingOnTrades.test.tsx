@@ -55,14 +55,6 @@ describe('MemberPricingOnTrades', () => {
     });
   });
 
-  it('renders the section title from i18n', () => {
-    const { getByTestId } = renderMemberPricingOnTrades();
-
-    const title = getByTestId(MemberPricingOnTradesTestIds.TITLE);
-
-    expect(title).toHaveTextContent(strings('pro_hub.member_pricing.title'));
-  });
-
   it('renders a row and progress bar for each trade allowance', () => {
     const { getByTestId } = renderMemberPricingOnTrades();
 
@@ -107,7 +99,7 @@ describe('MemberPricingOnTrades', () => {
     expect(
       queryByTestId(MemberPricingOnTradesTestIds.ROW('swaps')),
     ).not.toBeOnTheScreen();
-    expect(getByTestId(MemberPricingOnTradesTestIds.TITLE)).toBeOnTheScreen();
+    expect(getByTestId(MemberPricingOnTradesTestIds.SECTION)).toBeOnTheScreen();
   });
 
   it('renders an error with retry when benefits cannot be loaded', () => {
@@ -148,7 +140,7 @@ describe('MemberPricingOnTrades', () => {
     expect(getByTestId(MemberPricingOnTradesTestIds.PENDING)).toHaveTextContent(
       toRegex(strings('pro_hub.member_pricing.pending_confirmation')),
     );
-    expect(getByTestId(MemberPricingOnTradesTestIds.TITLE)).toBeOnTheScreen();
+    expect(getByTestId(MemberPricingOnTradesTestIds.SECTION)).toBeOnTheScreen();
     expect(
       queryByTestId(MemberPricingOnTradesTestIds.RETRY_BUTTON),
     ).not.toBeOnTheScreen();
@@ -190,7 +182,7 @@ describe('MemberPricingOnTrades', () => {
     expect(
       getByTestId(MemberPricingOnTradesTestIds.UNAVAILABLE),
     ).toHaveTextContent(toRegex(strings('pro_hub.member_pricing.unavailable')));
-    expect(getByTestId(MemberPricingOnTradesTestIds.TITLE)).toBeOnTheScreen();
+    expect(getByTestId(MemberPricingOnTradesTestIds.SECTION)).toBeOnTheScreen();
     expect(
       queryByTestId(MemberPricingOnTradesTestIds.RETRY_BUTTON),
     ).not.toBeOnTheScreen();
@@ -228,9 +220,6 @@ describe('MemberPricingOnTrades', () => {
 
     expect(
       queryByTestId(MemberPricingOnTradesTestIds.SECTION),
-    ).not.toBeOnTheScreen();
-    expect(
-      queryByTestId(MemberPricingOnTradesTestIds.TITLE),
     ).not.toBeOnTheScreen();
   });
 });

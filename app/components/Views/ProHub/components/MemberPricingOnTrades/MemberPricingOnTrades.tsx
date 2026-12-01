@@ -79,14 +79,6 @@ const MemberPricingOnTrades = () => {
 
   return (
     <Box className="gap-y-6" testID={MemberPricingOnTradesTestIds.SECTION}>
-      <Text
-        variant={TextVariant.SectionHeading}
-        color={TextColor.TextDefault}
-        testID={MemberPricingOnTradesTestIds.TITLE}
-      >
-        {strings('pro_hub.member_pricing.title')}
-      </Text>
-
       {showLoading ? <LoadingSkeletons /> : null}
 
       {showError ? (
@@ -136,7 +128,7 @@ const MemberPricingOnTrades = () => {
       ) : null}
 
       {showRows ? (
-        <Box className="gap-y-3">
+        <Box className="gap-y-6">
           {items.map((item) => (
             <TradeAllowanceRow key={item.id} item={item} />
           ))}

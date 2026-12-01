@@ -2,7 +2,6 @@ import type { TradeAllowanceItem } from '../../ProHub.constants';
 
 export const MemberPricingOnTradesTestIds = {
   SECTION: 'pro-hub-member-pricing-section',
-  TITLE: 'pro-hub-member-pricing-title',
   LOADING_SKELETON: 'pro-hub-member-pricing-loading-skeleton',
   ERROR: 'pro-hub-member-pricing-error',
   PENDING: 'pro-hub-member-pricing-pending',

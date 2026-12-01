@@ -836,14 +836,12 @@ describe('ProHub', () => {
       expect(queryByTestId(ProHubTestIds.UNLOCK_MORE_VALUE)).toBeNull();
     });
 
-    it('renders the member pricing section title', () => {
+    it('renders the member pricing rows', () => {
       const { getByTestId } = renderProHub();
 
       const section = getByTestId(MemberPricingOnTradesTestIds.SECTION);
-      const title = getByTestId(MemberPricingOnTradesTestIds.TITLE);
 
       expect(section).toBeOnTheScreen();
-      expect(title).toHaveTextContent(strings('pro_hub.member_pricing.title'));
 
       TRADE_ALLOWANCE_ID_LIST.forEach((id) => {
         const row = getByTestId(MemberPricingOnTradesTestIds.ROW(id));
