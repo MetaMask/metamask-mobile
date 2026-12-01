@@ -140,6 +140,8 @@ export const BalanceSummary = ({
     return null;
   }
 
+  const totalValue = formatUsdAmount(summary.totalValue);
+
   return (
     <Box gap={1} testID={PredictHomeTestIds.BALANCE}>
       <SensitiveText
@@ -147,9 +149,16 @@ export const BalanceSummary = ({
         fontFamily={FontFamily.Hero}
         isHidden={privacyMode}
         length={SensitiveTextLength.Long}
+        accessibilityLabel={
+          privacyMode
+            ? strings('predict_next.portfolio.value_hidden_accessibility')
+            : strings('predict_next.portfolio.value_accessibility', {
+                value: totalValue,
+              })
+        }
         testID={PredictHomeTestIds.BALANCE_AMOUNT}
       >
-        {formatUsdAmount(summary.totalValue)}
+        {totalValue}
       </SensitiveText>
       {hasOpenPositions ? (
         <PnlLine summary={summary} isHidden={privacyMode} />

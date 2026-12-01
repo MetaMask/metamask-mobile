@@ -4157,6 +4157,8 @@
       },
       "pnl_with_percent": "{{amount}} ({{percent}})",
       "available_amount": "{{amount}} available",
+      "value_accessibility": "Portfolio value, {{value}}",
+      "value_hidden_accessibility": "Portfolio value hidden",
       "settlements_complete_from": "Settlements are complete from {{date}}. Earlier ones may be missing."
     },
     "amount_entry": {

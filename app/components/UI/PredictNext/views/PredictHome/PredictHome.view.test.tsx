@@ -184,6 +184,13 @@ describe('PredictHome', () => {
       await view.findByTestId(PredictHomeTestIds.BALANCE_AMOUNT),
     ).toHaveTextContent('$168.13');
     expect(
+      view.getByLabelText(
+        strings('predict_next.portfolio.value_accessibility', {
+          value: '$168.13',
+        }),
+      ),
+    ).toBe(view.getByTestId(PredictHomeTestIds.BALANCE_AMOUNT));
+    expect(
       view.queryByTestId(PredictHomeTestIds.BALANCE_PNL),
     ).not.toBeOnTheScreen();
     expect(
@@ -597,6 +604,11 @@ describe('PredictHome', () => {
 
     const pnlLine = await view.findByTestId(PredictHomeTestIds.BALANCE_PNL);
     expect(view.queryByText('$168.13')).not.toBeOnTheScreen();
+    expect(
+      view.getByTestId(PredictHomeTestIds.BALANCE_AMOUNT),
+    ).toHaveAccessibleName(
+      strings('predict_next.portfolio.value_hidden_accessibility'),
+    );
     expect(within(pnlLine).queryByText(/\$3\.75/)).not.toBeOnTheScreen();
     expect(
       within(pnlLine).queryByText(/\$123\.13 available/),
