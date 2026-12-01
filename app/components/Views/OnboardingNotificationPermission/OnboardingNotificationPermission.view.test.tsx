@@ -5,6 +5,11 @@ import Engine from '../../../core/Engine';
 import { PUSH_PRE_PROMPT_SHOWN, TRUE } from '../../../constants/storage';
 import storageWrapper from '../../../store/storage-wrapper';
 import { mockNotifeeAuthorization } from '../../../../tests/component-view/presets/notifications';
+import { createEngineStateHarness } from '../../../../tests/component-view/helpers/createEngineStateHarness';
+import { getRouteProbeTestId } from '../../../../tests/component-view/render';
+import { analytics } from '../../../util/analytics/analytics';
+import { MetaMetricsEvents } from '../../../core/Analytics';
+import Routes from '../../../constants/navigation/Routes';
 import { renderOnboardingNotificationPermission } from '../../../../tests/component-view/renderers/onboardingNotificationPermission';
 import { describeForPlatforms } from '../../../../tests/component-view/platform';
 import { OnboardingNotificationPermissionTestIds as IDs } from './OnboardingNotificationPermission.testIds';
@@ -80,6 +85,7 @@ describeForPlatforms('onboarding notification consent', () => {
   it('waits for an unlocked wallet before allowing Enable', async () => {
     const view = renderOnboardingNotificationPermission({ isUnlocked: false });
     const enable = await view.findByTestId(IDs.ENABLE_BUTTON);
+    expect(enable).toBeDisabled();
 
     await act(async () => {
       fireEvent.press(enable);
@@ -92,6 +98,31 @@ describeForPlatforms('onboarding notification consent', () => {
     expect(view.store.getState().security.dataCollectionForMarketing).toBe(
       false,
     );
+
+    const keyring = createEngineStateHarness(view.store, 'KeyringController');
+    try {
+      await act(async () => {
+        keyring.publish({
+          ...view.store.getState().engine.backgroundState.KeyringController,
+          isUnlocked: true,
+        });
+      });
+      await waitFor(() =>
+        expect(view.getByTestId(IDs.ENABLE_BUTTON)).toBeEnabled(),
+      );
+
+      await act(async () => {
+        fireEvent.press(view.getByTestId(IDs.ENABLE_BUTTON));
+      });
+
+      expect(view.onComplete).toHaveBeenCalledTimes(1);
+      expect(
+        Engine.context.NotificationServicesController
+          .enableMetamaskNotifications,
+      ).toHaveBeenCalledTimes(1);
+    } finally {
+      keyring.cleanup();
+    }
   });
 
   it('leaves notifications and marketing unchanged after native denial', async () => {
@@ -144,6 +175,70 @@ describeForPlatforms('onboarding notification consent', () => {
       true,
     );
   });
+
+  it('reports the OS prompt once when setup is retried after permission is granted', async () => {
+    mockNotifeeAuthorization(AuthorizationStatus.NOT_DETERMINED);
+    mockNotifeeAuthorization(
+      AuthorizationStatus.AUTHORIZED,
+      'requestPermission',
+    );
+    jest
+      .mocked(
+        Engine.context.NotificationServicesController
+          .enableMetamaskNotifications,
+      )
+      .mockRejectedValueOnce(new Error('setup failed'));
+    const trackEvent = jest.spyOn(analytics, 'trackEvent');
+    try {
+      const view = renderOnboardingNotificationPermission();
+      const enable = await view.findByTestId(IDs.ENABLE_BUTTON);
+
+      await act(async () => {
+        fireEvent.press(enable);
+      });
+      expect(await view.findByTestId(IDs.ERROR)).toBeOnTheScreen();
+
+      await act(async () => {
+        fireEvent.press(view.getByTestId(IDs.ENABLE_BUTTON));
+      });
+
+      expect(view.onComplete).toHaveBeenCalledTimes(1);
+      expect(notifee.requestPermission).toHaveBeenCalledTimes(1);
+      expect(
+        trackEvent.mock.calls.filter(
+          ([event]) =>
+            event.name ===
+            MetaMetricsEvents.OS_PUSH_NOTIFICATION_BUTTON_CLICKED.category,
+        ),
+      ).toHaveLength(1);
+    } finally {
+      trackEvent.mockRestore();
+    }
+  });
+
+  it.each([
+    { label: 'Enable', buttonId: IDs.ENABLE_BUTTON },
+    { label: 'Skip', buttonId: IDs.SKIP_BUTTON },
+  ])(
+    'continues to the interest questionnaire after $label',
+    async ({ buttonId }) => {
+      const view = renderOnboardingNotificationPermission({
+        shouldShowQuestionnaire: true,
+      });
+      const button = await view.findByTestId(buttonId);
+
+      await act(async () => {
+        fireEvent.press(button);
+      });
+
+      expect(
+        await view.findByTestId(
+          getRouteProbeTestId(Routes.ONBOARDING.INTEREST_QUESTIONNAIRE),
+        ),
+      ).toBeOnTheScreen();
+      expect(view.onComplete).not.toHaveBeenCalled();
+    },
+  );
 
   it('finishes sign-in after explicit Enable before enabling services', async () => {
     Engine.context.AuthenticationController.state.isSignedIn = false;
