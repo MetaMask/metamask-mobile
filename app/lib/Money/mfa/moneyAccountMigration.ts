@@ -148,6 +148,11 @@ export const moneyAccountMigration = {
       if (startedIn !== generation) {
         throw new Error('Money account migration was cancelled');
       }
+      if (!hasMigratedMoneyAccount()) {
+        throw new Error(
+          'Money account migration finished without an MFA account',
+        );
+      }
     } catch (error) {
       if (startedIn === generation) {
         const upgradeFailure = getMoneyUpgradeStepFailure(error);

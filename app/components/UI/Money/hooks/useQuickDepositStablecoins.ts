@@ -8,15 +8,24 @@ import {
   buildQuickDepositStablecoinOption,
   type QuickDepositStablecoinOption,
 } from '../utils/quickDepositStablecoins';
+import { isMusdTokenOnChain } from '../../Earn/constants/musd';
 
-export const useQuickDepositStablecoins = ():
-  | QuickDepositStablecoinOption
-  | undefined => {
+export const useQuickDepositStablecoins = ({
+  musdOnly = false,
+}: { musdOnly?: boolean } = {}): QuickDepositStablecoinOption | undefined => {
   const assets = useSelector(selectMoneyDepositAssetsMeetingMinimumBalance);
   const supportedTokens = useSelector(selectMoneyDepositPayTokens);
 
   return useMemo(
-    () => buildQuickDepositStablecoinOption({ assets, supportedTokens }),
-    [assets, supportedTokens],
+    () =>
+      buildQuickDepositStablecoinOption({
+        assets: musdOnly
+          ? assets.filter((asset) =>
+              isMusdTokenOnChain(asset.address, asset.chainId),
+            )
+          : assets,
+        supportedTokens,
+      }),
+    [assets, supportedTokens, musdOnly],
   );
 };

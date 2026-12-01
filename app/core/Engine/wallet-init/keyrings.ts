@@ -62,16 +62,6 @@ export const qrKeyringBridge = new QrKeyringDeferredPromiseBridge({
   },
 });
 
-/**
- * Build the list of keyring builders.
- *
- * @param messenger - Needed by some builders that interact with the shared bus.
- * TODO: Remove this parameter when we remove the DMK feature flag.
- * @param useDmk - Whether to use the DMK Ledger bridge for Ledger keyrings.
- * Seeded in `initializeWallet`; adapter creation reads the same value via
- * `getLedgerDmkMode`.
- * @returns The keyring builders to register with the `KeyringController`.
- */
 // Restore follows turning on 2FA, so it reuses a verification this recent.
 const MONEY_MPC_RESTORE_MAX_SESSION_AGE_MS = 2 * 60_000;
 
@@ -113,6 +103,16 @@ async function verifyMoneyMpc(
   return token.accessToken;
 }
 
+/**
+ * Build the list of keyring builders.
+ *
+ * @param messenger - Needed by some builders that interact with the shared bus.
+ * TODO: Remove this parameter when we remove the DMK feature flag.
+ * @param useDmk - Whether to use the DMK Ledger bridge for Ledger keyrings.
+ * Seeded in `initializeWallet`; adapter creation reads the same value via
+ * `getLedgerDmkMode`.
+ * @returns The keyring builders to register with the `KeyringController`.
+ */
 export function getKeyringBuilders(
   messenger: RootMessenger,
   useDmk: boolean,

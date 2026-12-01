@@ -373,6 +373,9 @@ const MoneyHomeView = () => {
     }
   }, [isOnboardingRedirectNeeded]);
   const mfaSignInPrompt = useRef({ isOpen: false, closedAt: 0 });
+  // A ref, so a credentials refresh doesn't count as a new visit.
+  const signInToMoneyMfaRef = useRef(signInToMoneyMfa);
+  signInToMoneyMfaRef.current = signInToMoneyMfa;
   // Prompts on every focus until verified, after the intro carousel (flagged) and its close fade.
   useFocusEffect(
     useCallback(() => {
@@ -389,7 +392,8 @@ const MoneyHomeView = () => {
       const timeout = setTimeout(
         () => {
           prompt.isOpen = true;
-          signInToMoneyMfa()
+          signInToMoneyMfaRef
+            .current()
             .catch(() => undefined)
             .finally(() => {
               prompt.isOpen = false;
@@ -399,7 +403,7 @@ const MoneyHomeView = () => {
         wasOnboardingShown.current ? MONEY_ONBOARDING_CLOSE_FADE_MS : 0,
       );
       return () => clearTimeout(timeout);
-    }, [isMfaSignInRequired, isOnboardingRedirectNeeded, signInToMoneyMfa]),
+    }, [isMfaSignInRequired, isOnboardingRedirectNeeded]),
   );
 
   const isMfaEnabled = mfaStatus === 'enabled';
