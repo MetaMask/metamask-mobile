@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useState } from 'react';
 import {
   Pressable as NativePressable,
   type PressableProps,
@@ -298,13 +298,11 @@ interface OutcomeRowAvatarProps {
 const OutcomeRowAvatar = ({ imageUrl, testID }: OutcomeRowAvatarProps) => {
   const tw = useTailwind();
   const [hasError, setHasError] = useState(false);
-  const previousUrlRef = useRef(imageUrl);
+  const [previousUrl, setPreviousUrl] = useState(imageUrl);
 
-  if (previousUrlRef.current !== imageUrl) {
-    previousUrlRef.current = imageUrl;
-    if (hasError) {
-      setHasError(false);
-    }
+  if (previousUrl !== imageUrl) {
+    setPreviousUrl(imageUrl);
+    setHasError(false);
   }
 
   if (hasError) {

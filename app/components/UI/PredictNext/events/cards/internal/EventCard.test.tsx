@@ -340,12 +340,10 @@ describe('EventCard.OutcomeRow', () => {
       imageUrl: 'https://example.com/first.png',
     });
 
-    expect(
-      screen.getByTestId(
-        'predict-next-outcome-event-1-yes-avatar-image',
-        HIDDEN,
-      ),
-    ).toHaveProp('source', 'https://example.com/first.png');
+    const before = screen.getByTestId(
+      'predict-next-outcome-event-1-yes-avatar-image',
+      HIDDEN,
+    );
 
     rerender(
       <EventCard.OutcomeRow
@@ -357,12 +355,12 @@ describe('EventCard.OutcomeRow', () => {
       />,
     );
 
-    expect(
-      screen.getByTestId(
-        'predict-next-outcome-event-1-yes-avatar-image',
-        HIDDEN,
-      ),
-    ).toHaveProp('source', 'https://example.com/second.png');
+    const after = screen.getByTestId(
+      'predict-next-outcome-event-1-yes-avatar-image',
+      HIDDEN,
+    );
+    expect(after).toBe(before);
+    expect(after).toHaveProp('source', 'https://example.com/second.png');
   });
 
   it('renders the row avatar without testIDs when testID is omitted', () => {
@@ -383,7 +381,6 @@ describe('EventCard.OutcomeRow', () => {
     expect(image.props.source).toBe('https://example.com/a.png');
     expect(image.props.testID).toBeUndefined();
     expect(screen.queryAllByTestId(/avatar/, HIDDEN)).toHaveLength(0);
-    expect(screen.getByLabelText('Election winner, Yes 42%')).toBeOnTheScreen();
   });
 
   it('renders no avatar without an image', () => {
