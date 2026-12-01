@@ -105,7 +105,6 @@ interface RetryConfig {
   blockerPatterns: string[];
   transientErrorPatterns: string[];
   deterministicErrorPatterns: string[];
-  defaults: { unmatchedCategory: Category };
 }
 
 // ---------------------------------------------------------------------------
@@ -357,6 +356,12 @@ function getJobLogs(jobId: number): string {
 // Classification logic
 // ---------------------------------------------------------------------------
 
+// Category reported for a job that matches no pattern. classifyJob marks every
+// unmatched job non-retryable regardless of this value. It must not be
+// 'optional': optional jobs are excluded from the retry decision, so an
+// unmatched failure would be silently dropped instead of blocking the retry.
+const UNMATCHED_CATEGORY: Category = 'retryableOnTransientError';
+
 function matchCategory(jobName: string): {
   category: Category;
   unmatched: boolean;
@@ -366,7 +371,7 @@ function matchCategory(jobName: string): {
       if (re.test(jobName)) return { category: cat, unmatched: false };
     }
   }
-  return { category: config.defaults.unmatchedCategory, unmatched: true };
+  return { category: UNMATCHED_CATEGORY, unmatched: true };
 }
 
 function findTransientError(text: string): string | undefined {

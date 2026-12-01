@@ -3,13 +3,6 @@
 //
 // Patterns adapted from Extension's retry-config.jsonc plus Mobile job names.
 {
-  "defaults": {
-    // Any job that still matches nothing is non-retryable in
-    // classify-failures.mts. This value is not used for that decision.
-    // It remains so a report can name the old default.
-    "unmatchedCategory": "retryableOnTransientError",
-  },
-
   // Blockers (blockerPatterns) control cascade logic — if one fails
   // non-transiently, all downstream jobs are marked jobRetryable=false. Each blocker
   // must also appear in a jobClassification category (usually
