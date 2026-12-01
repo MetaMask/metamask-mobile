@@ -62,7 +62,7 @@ export const HomeCategoriesSection = ({
   );
 
   return (
-    <Box testID={PredictHomeTestIds.CATEGORIES} twClassName="-mx-4">
+    <Box testID={PredictHomeTestIds.CATEGORIES} className="-mx-4">
       <ScrollView
         testID={PredictHomeTestIds.CATEGORIES_LIST}
         horizontal
@@ -73,7 +73,7 @@ export const HomeCategoriesSection = ({
           <Box
             key={rowIndex}
             testID={PredictHomeTestIds.categoryRow(rowIndex)}
-            twClassName="flex-row gap-2"
+            className="flex-row gap-2"
           >
             {row.map(({ id, label, icon }) => (
               <Pressable

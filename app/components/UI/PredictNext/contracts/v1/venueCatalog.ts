@@ -169,8 +169,8 @@ const parseOptionalField = <Field extends string, Value>(
  * The Categories whose entry is a Feed key in the parsed `feeds`, in catalog
  * order, without repeats. Anything else is dropped and logged, never thrown:
  * a non-string entry, a key that is not in `feeds`, a repeat, or a
- * `categories` that is not an array. A missing field is a catalog from before
- * PRED-1485 and means no Categories.
+ * `categories` that is not an array. A missing field is an older catalog
+ * and means no Categories.
  */
 const parseCategories = (
   value: unknown,
@@ -199,7 +199,7 @@ const parseCategories = (
 };
 
 /**
- * Feed ID by Feed key. The Predict API owns the vocabulary (PRED-1522), so
+ * Feed ID by Feed key. The Predict API owns the vocabulary, so
  * any kebab-case key is kept. A key that is not kebab-case, or has no Feed
  * ID, is dropped and logged, never thrown: one bad entry must not take every
  * Predict surface down with the catalog.
@@ -246,12 +246,12 @@ const parseFeedScreenTabs = (
 };
 
 /**
- * The Feed Screens, in catalog order (PRED-1525). A malformed or repeated
+ * The Feed Screens, in catalog order. A malformed or repeated
  * screen, a malformed tab, a tab on a Feed key missing from `feeds`, and a
  * screen left without tabs are dropped and logged, never thrown. A
  * `subtitle` or `icon` that is not a non-empty string is dropped and logged,
- * and its screen kept. A missing field is a catalog from before PRED-1525 and
- * means no screens.
+ * and its screen kept. A missing field is an older catalog and means no
+ * screens.
  */
 const parseFeedScreens = (
   value: unknown,
@@ -437,7 +437,7 @@ const fitHomeFeedReads = (
 };
 
 /**
- * PredictNext Home's sections in catalog order (PRED-1527). The API adds
+ * PredictNext Home's sections in catalog order. The API adds
  * section kinds and fields after a build ships, so nothing here rejects the
  * catalog. A section is dropped and logged when it is malformed, of an
  * unknown kind, reads a Feed key missing from `feeds`, repeats an earlier
@@ -447,9 +447,9 @@ const fitHomeFeedReads = (
  * `feeds`, or repeated, is dropped and logged and the section kept. A `screen` is kept even when
  * `screens` lacks it: the header looks it up and opens nothing without it.
  * Trending's `title` must be a non-empty string, and a Trending or preview
- * `limit` an integer, clamped into 1 to 10 (PRED-1606); an unusable one is
+ * `limit` an integer, clamped into 1 to 10; an unusable one is
  * dropped and logged, and its section kept.
- * A missing field is a catalog from before PRED-1527 and means no Home
+ * A missing field is an older catalog and means no Home
  * sections; so does a `home` that is not an object with a `sections` array,
  * which is logged.
  */
