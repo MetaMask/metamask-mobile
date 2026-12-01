@@ -447,6 +447,11 @@ export default [
       'component-view/no-restricted-syntax': ['error', ...cvFlakeSelectors],
       'component-view/no-bare-query-timeout': 'error',
       'component-view/no-clear-all-mocks-without-reset': 'error',
+      // Warn, not error: existing sites are baselined only when the rule can
+      // say why a read is racy, and these two count reads this repo still
+      // writes on purpose. Flip to 'error' once the counts are 0.
+      'component-view/no-expect-await-find': 'warn',
+      'component-view/no-sync-read-after-await': 'warn',
     },
   },
   // Existing violations are baselined in eslint-suppressions.json. After
