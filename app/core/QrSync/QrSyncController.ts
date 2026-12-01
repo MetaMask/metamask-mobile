@@ -175,6 +175,11 @@ export class QrSyncController extends BaseController<
 
   private client: WalletClient | null = null;
 
+  /**
+   * Active or initializing session id from the scanned SessionRequest.
+   * Claimed at scan start (before the wallet client attaches) so in-flight
+   * teardown can tell a newer scan apart without a separate generation counter.
+   */
   private sessionId: string | null = null;
 
   constructor({
@@ -219,6 +224,12 @@ export class QrSyncController extends BaseController<
     // Destroy any existing session before starting a new one.
     await this.destroySession();
     this.clearControllerState();
+
+    const { sessionRequest } = connectionRequest;
+    // Claim the SessionRequest id before awaiting client creation so a delayed
+    // teardown from the previous session cannot clear this scan's init.
+    this.sessionId = sessionRequest.id;
+
     // Capture sync flow once from local onboarding status at session start.
     this.update((state) => {
       state.syncFlow = this.getIsOnboardingCompleted()
@@ -228,8 +239,6 @@ export class QrSyncController extends BaseController<
     this.transitionTo(QrSyncPhases.INITIALIZING);
 
     try {
-      const { sessionRequest } = connectionRequest;
-
       const { sessionId, client } = await createQrSyncWalletClient({
         sessionId: sessionRequest.id,
         keyManager: this.keyManager,
@@ -566,7 +575,9 @@ export class QrSyncController extends BaseController<
     });
   };
 
-  private readonly handleSessionServiceEvent = (event: QrSyncServiceEvent) => {
+  private readonly handleSessionServiceEvent = (
+    event: QrSyncServiceEvent,
+  ): void => {
     switch (event.type) {
       case QrSyncActionTypes.OTP_DISPLAY_GRANT:
         this.transitionTo(QrSyncPhases.DISPLAYING_OTP, {
@@ -676,53 +687,102 @@ export class QrSyncController extends BaseController<
     );
   }
 
+  private markSessionFailed(error: QrSyncError): void {
+    reportQrSyncFailure(new Error(error.message), {
+      surface: QrSyncSurfaces.SESSION,
+      operation: QrSyncOperations.TERMINATE_WITH_ERROR,
+      errorCode: error.code,
+      phase: this.state.phase,
+      source: QrSyncTelemetrySources.CONTROLLER,
+      ...(this.state.syncFlow ? { syncFlow: this.state.syncFlow } : {}),
+    });
+    this.transitionTo(QrSyncPhases.FAILED, {
+      errorCode: error.code,
+      patch: (state) => {
+        state.error = error;
+      },
+    });
+  }
+
+  /**
+   * Detach before any await so a rescan can attach a new client, and so this
+   * teardown cannot disconnect a replacement session.
+   */
+  private detachEndingClient(endingClient: WalletClient): void {
+    if (this.client !== endingClient) {
+      return;
+    }
+    this.unbindClientListeners();
+    this.client = null;
+    this.sessionId = null;
+  }
+
+  private async sendPeerEndNotification(
+    endingClient: WalletClient,
+    wireType:
+      | typeof QrSyncActionTypes.SYNC_CANCEL
+      | typeof QrSyncActionTypes.SYNC_ERROR,
+    error?: QrSyncError,
+  ): Promise<void> {
+    const message: QrSyncWireMessage =
+      wireType === QrSyncActionTypes.SYNC_ERROR && error
+        ? {
+            type: QrSyncActionTypes.SYNC_ERROR,
+            version: QrSyncMessageVersion.V1,
+            data: error,
+          }
+        : {
+            type: QrSyncActionTypes.SYNC_CANCEL,
+            version: QrSyncMessageVersion.V1,
+          };
+
+    try {
+      await endingClient.sendResponse(message);
+    } catch {
+      // Best-effort peer notification; still terminate locally.
+    }
+  }
+
+  private async disconnectClientQuietly(
+    endingClient: WalletClient,
+  ): Promise<void> {
+    try {
+      await endingClient.disconnect();
+    } catch {
+      // Best-effort teardown.
+    }
+  }
+
   private async notifyPeerAndEndSession(
     wireType:
       | typeof QrSyncActionTypes.SYNC_CANCEL
       | typeof QrSyncActionTypes.SYNC_ERROR,
     error?: QrSyncError,
   ): Promise<void> {
-    if (this.client) {
-      try {
-        if (wireType === QrSyncActionTypes.SYNC_ERROR && error) {
-          await this.sendMessage({
-            type: QrSyncActionTypes.SYNC_ERROR,
-            version: QrSyncMessageVersion.V1,
-            data: error,
-          });
-        } else {
-          await this.sendMessage({
-            type: QrSyncActionTypes.SYNC_CANCEL,
-            version: QrSyncMessageVersion.V1,
-          });
-        }
-      } catch {
-        // Best-effort peer notification; still terminate locally.
-      }
+    const endingClient = this.client;
+    const endingSessionId = this.sessionId;
+    const isErrorTermination =
+      wireType === QrSyncActionTypes.SYNC_ERROR && Boolean(error);
+
+    if (isErrorTermination && error) {
+      this.markSessionFailed(error);
     }
 
-    await this.destroySession();
+    if (endingClient) {
+      this.detachEndingClient(endingClient);
+      await this.sendPeerEndNotification(endingClient, wireType, error);
+      await this.disconnectClientQuietly(endingClient);
+    }
 
-    if (wireType === QrSyncActionTypes.SYNC_ERROR && error) {
-      const phaseFrom = this.state.phase;
-      reportQrSyncFailure(new Error(error.message), {
-        surface: QrSyncSurfaces.SESSION,
-        operation: QrSyncOperations.TERMINATE_WITH_ERROR,
-        errorCode: error.code,
-        phase: phaseFrom,
-        source: QrSyncTelemetrySources.CONTROLLER,
-        ...(this.state.syncFlow ? { syncFlow: this.state.syncFlow } : {}),
-      });
-      this.transitionTo(QrSyncPhases.FAILED, {
-        errorCode: error.code,
-        patch: (state) => {
-          state.error = error;
-        },
-      });
+    if (isErrorTermination) {
       return;
     }
 
-    this.clearControllerState();
+    // Skip clearing if a newer SessionRequest id was claimed while peer
+    // notification was in flight (including the pre-attach INITIALIZING window).
+    if (this.sessionId === null || this.sessionId === endingSessionId) {
+      this.clearControllerState();
+    }
   }
 
   private async destroySession(): Promise<void> {
