@@ -615,7 +615,7 @@ export interface TraceRequest {
    * The parent context of the trace.
    * If provided, the trace will be nested under the parent trace.
    */
-  parentContext?: TraceContext;
+  parentContext?: Span;
 
   /**
    * Name of the parent trace, used to re-attach this trace when it is
