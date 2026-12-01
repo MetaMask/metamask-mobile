@@ -3151,7 +3151,10 @@ describe('PredictHome', () => {
         );
         fireEvent.press(statusLine);
 
-        const continueButton = await view.findByTestId(
+        expect(await view.findByTestId(statusTestId)).toHaveTextContent(
+          expectedCopy,
+        );
+        const continueButton = view.getByTestId(
           PredictDepositScreenTestIds.IN_PROGRESS_CONTINUE,
         );
         const cancelButton = view.getByTestId(
@@ -3159,7 +3162,6 @@ describe('PredictHome', () => {
         );
         expect(continueButton).toBeDisabled();
         expect(cancelButton).toBeEnabled();
-        expect(view.getByTestId(statusTestId)).toHaveTextContent(expectedCopy);
 
         await act(async () => {
           fireEvent.press(cancelButton);

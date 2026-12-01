@@ -1722,17 +1722,11 @@ describe('PredictPortfolioScreen', () => {
         );
         fireEvent.press(statusLine);
 
-        const continueButton = await view.findByTestId(
-          PredictDepositScreenTestIds.IN_PROGRESS_CONTINUE,
-        );
-        const cancelButton = view.getByTestId(
-          PredictDepositScreenTestIds.IN_PROGRESS_CANCEL,
-        );
-        expect(continueButton).toBeDisabled();
-        expect(cancelButton).toBeEnabled();
         if (label === 'loading') {
           expect(
-            view.getByTestId(PredictDepositScreenTestIds.IN_PROGRESS_LOADING),
+            await view.findByTestId(
+              PredictDepositScreenTestIds.IN_PROGRESS_LOADING,
+            ),
           ).toHaveTextContent(
             strings('predict_next.deposit.in_progress.checking_availability'),
           );
@@ -1741,7 +1735,9 @@ describe('PredictPortfolioScreen', () => {
           ).not.toBeOnTheScreen();
         } else if (label === 'unavailable') {
           expect(
-            view.getByTestId(PredictDepositScreenTestIds.IN_PROGRESS_ALERT),
+            await view.findByTestId(
+              PredictDepositScreenTestIds.IN_PROGRESS_ALERT,
+            ),
           ).toHaveTextContent(
             strings('predict_next.deposit.unavailable_error'),
           );
@@ -1750,12 +1746,23 @@ describe('PredictPortfolioScreen', () => {
           ).toBeOnTheScreen();
         } else {
           expect(
-            view.getByTestId(PredictDepositScreenTestIds.IN_PROGRESS_ALERT),
+            await view.findByTestId(
+              PredictDepositScreenTestIds.IN_PROGRESS_ALERT,
+            ),
           ).toHaveTextContent(strings('predict_next.deposit.unavailable'));
           expect(
             view.queryByTestId(PredictDepositScreenTestIds.IN_PROGRESS_RETRY),
           ).not.toBeOnTheScreen();
         }
+
+        const continueButton = view.getByTestId(
+          PredictDepositScreenTestIds.IN_PROGRESS_CONTINUE,
+        );
+        const cancelButton = view.getByTestId(
+          PredictDepositScreenTestIds.IN_PROGRESS_CANCEL,
+        );
+        expect(continueButton).toBeDisabled();
+        expect(cancelButton).toBeEnabled();
 
         await act(async () => {
           fireEvent.press(cancelButton);
