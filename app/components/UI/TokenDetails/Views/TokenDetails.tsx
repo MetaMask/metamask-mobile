@@ -875,7 +875,7 @@ const TokenDetails: React.FC<{
               testID={TokenDetailsIds.tabPage('feed')}
             >
               {isOffline ? (
-                <Text variant={TextVariant.BodyMd} twClassName="p-4">
+                <Text variant={TextVariant.BodyMd} className="p-4">
                   {strings('offline_mode.title')}
                 </Text>
               ) : (

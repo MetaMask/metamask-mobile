@@ -32,11 +32,11 @@ import { PredictOrderFlowTestIds } from '../views/PredictOrderFlow/internal/Pred
 import { usePredictOrderToastRegistrations } from '.';
 
 /**
- * Notification continuity across Active Venue changes (PRED-1383,
- * PRED-1390). The toast bridge and both Predict registrations are mounted
- * the way App.tsx mounts them: outside the Predict navigator, whatever the
- * Active Venue. The Order sheet is mounted under the real implementation
- * switch, so a Venue change unmounts it the way it does in production.
+ * Notification continuity across Active Venue changes. The toast bridge and
+ * both Predict registrations are mounted the way App.tsx mounts them: outside
+ * the Predict navigator, whatever the Active Venue. The Order sheet is
+ * mounted under the real implementation switch, so a Venue change unmounts it
+ * the way it does in production.
  */
 
 const PROBE_BUTTON = 'order-notification-probe-open';

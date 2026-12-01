@@ -227,7 +227,7 @@ const OnboardingInterestQuestionnaire = () => {
         includesTopInset
       />
 
-      <Box twClassName="px-4 pb-6">
+      <Box className="px-4 pb-6">
         <TitleStandard
           title={strings('onboarding_interest_questionnaire.title')}
           bottomLabel={strings('onboarding_interest_questionnaire.description')}
@@ -285,7 +285,7 @@ const OnboardingInterestQuestionnaire = () => {
                     testID={OnboardingInterestQuestionnaireTestIds.OTHER_TEXT}
                     numberOfLines={1}
                     ellipsizeMode="tail"
-                    twClassName="flex-shrink"
+                    className="flex-shrink"
                   >
                     {otherText}
                   </Text>
