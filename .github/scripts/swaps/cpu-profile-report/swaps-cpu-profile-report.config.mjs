@@ -16,3 +16,7 @@ export const SCENARIOS = [
       'Cross-chain swap flow - ETH to SOL - 50+ accounts, SRP 1 + SRP 2 + SRP 3',
   },
 ];
+
+/** A flagged scenario is audited by this model with the swaps-cpu-profile-audit skill, pinned to this MetaMask/skills commit. */
+export const AUDIT_MODEL = 'claude-sonnet-5-5';
+export const AUDIT_SKILLS_REF = '0c314a349890f42c6c0d16428fb47e391971164c';

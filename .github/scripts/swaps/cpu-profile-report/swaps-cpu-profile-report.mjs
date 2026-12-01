@@ -85,6 +85,34 @@ export function scenarioSample(report, failed, { testName }) {
     : { status: 'unsymbolicated' };
 }
 
+/** A scenario's parser output per Hermes segment in one run's `report.json`; the AI audit reads it instead of the profile. */
+export function scenarioAudits(report, { testName }) {
+  const entry = (report.scenarios || []).find(
+    (scenario) => scenario.scenario === scenarioKey(testName),
+  );
+  return (entry?.profiles || [])
+    .map((profile) => profile.skillAudit)
+    .filter(Boolean);
+}
+
+/** The used run whose widest span is closest to this week's median; the AI audit reads it. */
+export function medianRunId({ runs, widestSpanMs }) {
+  const distance = (run) => Math.abs(run.widestSpanMs - widestSpanMs.median);
+  return runs.reduce((a, b) => (distance(b) < distance(a) ? b : a)).runId;
+}
+
+/** The skill's one-line outcome, e.g. "Found 2 issue(s) costing ~90ms, of which 1 are swaps-owned.", or null. */
+export function auditOutcome(text) {
+  return (
+    (text || '')
+      .split('\n')
+      .map((line) => line.trim())
+      .find((line) =>
+        /^(Found \d+ issue|No meaningful performance issue)/.test(line),
+      ) ?? null
+  );
+}
+
 /** The swaps function behind a segment's widest span; the analyzer only lists functions with time of their own, so it can be missing. */
 function widestFunction(audit, commit) {
   const frame = (audit.topSwapsFrames || []).find(
@@ -203,7 +231,7 @@ const REPO_URL = 'https://github.com/MetaMask/metamask-mobile';
 const NOT_NAMED = "the analysis doesn't name the function";
 
 /** This week's widest-span median against the median of every run's widest span in the earlier weeks, `{ [label]: number[] }` each. */
-function compareWithBaseline(summary, label, weeks = []) {
+export function compareWithBaseline(summary, label, weeks = []) {
   if (summary.runs.length < MIN_WEEK_RUNS) {
     return { flagged: false, text: 'too few runs this week to compare' };
   }
@@ -262,9 +290,9 @@ function footer(scenarios, { runsRead, runsFound, devices }, escape) {
   ];
 }
 
-/** The weekly post; `options.baseline` is the previous weeks' widest spans, newest first. */
+/** The weekly post; `options.baseline` is the previous weeks' widest spans, newest first, and `options.audits` the AI audits by label. */
 export function buildSlackMessage(scenarios, options) {
-  const { window, runUrl, baseline } = options;
+  const { window, runUrl, baseline, audits = {} } = options;
   const lines = [`:bar_chart: *Swaps CPU profile report, ${window.label}*`];
   for (const { label, summary } of scenarios) {
     if (!summary.widestSpanMs) {
@@ -277,6 +305,10 @@ export function buildSlackMessage(scenarios, options) {
     lines.push(
       `${flagged ? `:red_circle: *${label}*` : `*${label}*`}: widest span median ${formatMs(median)}, ${text}${flagged ? `, over the ${FLAG_ABOVE * 100}% limit` : ''}; p90 ${formatMs(p90)}${fn ? `, from ${fn}` : `; ${NOT_NAMED}`}.`,
     );
+    const outcome = auditOutcome(audits[label]?.text);
+    if (outcome) {
+      lines.push(`AI audit: ${escapeSlack(outcome)}`);
+    }
   }
   lines.push('', ...footer(scenarios, options, escapeSlack));
   if (runUrl) {
@@ -316,6 +348,15 @@ export function buildFullReport(scenarios, options) {
       `- Widest span: median ${formatMs(widest.median)}, ${text}; p90 ${formatMs(widest.p90)}; at p90, ${markdownFunction(summary.widestFunction)}.`,
       `- Swaps own time: median ${formatMs(own.median)}, p90 ${formatMs(own.p90)}.`,
     );
+    const audit = options.audits?.[label];
+    if (audit) {
+      lines.push(
+        '',
+        '#### AI audit',
+        '',
+        audit.text ?? `AI audit unavailable: ${escapeMd(audit.error)}.`,
+      );
+    }
     for (const [field, title] of AREA_GROUPS) {
       lines.push(
         '',
