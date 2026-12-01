@@ -1,4 +1,34 @@
 /**
+ * Runs `run` once per key: concurrent callers share the same promise until it
+ * settles.
+ *
+ * @param inFlight - Promises in flight, by key.
+ * @param key - Deduplication key.
+ * @param run - Work to start when nothing is in flight for the key.
+ * @returns The shared promise.
+ */
+// An async wrapper would replace the promise shared by concurrent callers.
+// oxlint-disable-next-line typescript/promise-function-async
+export const dedupe = <Result>(
+  inFlight: Map<string, Promise<Result>>,
+  key: string,
+  run: () => Promise<Result>,
+): Promise<Result> => {
+  const existing = inFlight.get(key);
+  if (existing) {
+    return existing;
+  }
+  const promise = run().finally(() => {
+    // A wallet reset may have replaced this run with a newer one for the key.
+    if (inFlight.get(key) === promise) {
+      inFlight.delete(key);
+    }
+  });
+  inFlight.set(key, promise);
+  return promise;
+};
+
+/**
  * Limits how many calls run at once: extra calls wait in order for a slot.
  *
  * @param concurrency - Max concurrent calls (at least 1).

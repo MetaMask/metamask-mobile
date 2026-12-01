@@ -8,13 +8,18 @@ import type { PackPartnerInventoryCard } from '../types/inventory';
 import {
   toRarity,
   type BuybackAvailability,
+  type OpenPackResult,
+  type PackStatus,
 } from '../../../services/clients/PackPartnerApiClient';
 import type {
   PackPartnerBuyback,
   PackPartnerCard,
   PackPartnerNftStandard,
+  PackPartnerPackOperation,
 } from '../types/packPartner';
-import { parseInsuredValue, parseTimestamp } from './format';
+import { parseBaseUnits, parseInsuredValue, parseTimestamp } from './format';
+
+type AwardedOpenPackResult = Extract<OpenPackResult, { status: 'awarded' }>;
 
 /** Card fields that come from metadata (as opposed to local bookkeeping). */
 type CardDetails = Partial<
@@ -41,6 +46,7 @@ type CardDetails = Partial<
 type AttributeReader = (traitType: string) => string | undefined;
 
 const UNKNOWN_BUYBACK: PackPartnerBuyback = { status: 'unknown' };
+const BASE_UNITS_PATTERN = /^\d+$/u;
 
 /**
  * Drops keys whose value is undefined, so state stays JSON-clean.
@@ -168,6 +174,71 @@ const getNftWonImages = (
   };
 };
 
+/**
+ * Buyback offer included in the `openPack` response, when valid.
+ *
+ * @param amount - Offer in base units.
+ * @returns The offer, unknown when absent.
+ */
+const buybackFromAmount = (amount: string | undefined): PackPartnerBuyback =>
+  amount && BASE_UNITS_PATTERN.test(amount) && BigInt(amount) > 0n
+    ? { status: 'available', amount }
+    : UNKNOWN_BUYBACK;
+
+/**
+ * Card built from an awarded `openPack` response.
+ *
+ * @param result - Awarded result.
+ * @param operation - Pack operation that produced it.
+ * @param now - Epoch ms.
+ * @returns The card.
+ */
+export const cardFromOpenPack = (
+  result: AwardedOpenPackResult,
+  operation: PackPartnerPackOperation,
+  now: number,
+): PackPartnerCard => {
+  const { metadata } = result.nft.content;
+  const read = createAttributeReader(
+    (metadata.attributes ?? []).map(
+      (attribute) => [attribute.trait_type, attribute.value] as const,
+    ),
+  );
+  const details = detailsFromAttributes(read);
+  return compact({
+    ...details,
+    ...getNftWonImages(result.nft),
+    mint: result.mint,
+    nftStandard: normalizeNftStandard(result.nft.nft_standard),
+    name:
+      toText(metadata.json_name) ??
+      toText(metadata.name) ??
+      read('Card Name') ??
+      operation.packName,
+    insuredValue:
+      details.insuredValue ?? parseInsuredValue(metadata.insuredValue),
+    rarity: result.rarity,
+    memo: operation.memo,
+    packCode: operation.packCode,
+    ...(operation.batchId ? { batchId: operation.batchId } : {}),
+    acquiredAt: now,
+    buyback: result.automaticSale
+      ? { status: 'unavailable' as const }
+      : buybackFromAmount(result.buybackAmount),
+    ...(result.automaticSale && result.buybackAmount
+      ? {
+          sale: {
+            status: 'completed' as const,
+            automatic: true,
+            amount: result.buybackAmount,
+            signature: result.transactionSignature,
+            updatedAt: now,
+          },
+        }
+      : {}),
+  });
+};
+
 /** Maps a public pool item without granting ownership or a sell action. */
 export const inventoryCardFromNft = (
   nft: PpInventoryNft,
@@ -195,6 +266,52 @@ export const inventoryCardFromNft = (
     rarity: toRarity(nft.rarity),
   });
 };
+
+/**
+ * Card built from a delivered `pack/status` when `openPack` cannot return the
+ * award. Owned cards read from PackPartner carry the full metadata.
+ *
+ * @param params - Inputs.
+ * @param params.mint - Delivered mint.
+ * @param params.status - Pack status.
+ * @param params.operation - Pack operation that produced it.
+ * @param params.now - Epoch ms.
+ * @returns The card.
+ */
+export const cardFromPackStatus = ({
+  mint,
+  status,
+  operation,
+  now,
+}: {
+  mint: string;
+  status: PackStatus;
+  operation: PackPartnerPackOperation;
+  now: number;
+}): PackPartnerCard =>
+  compact({
+    mint,
+    name: operation.packName,
+    insuredValue: status.insuredValue,
+    rarity: status.rarity,
+    memo: operation.memo,
+    packCode: operation.packCode,
+    ...(operation.batchId ? { batchId: operation.batchId } : {}),
+    acquiredAt: now,
+    buyback: status.automaticSale
+      ? { status: 'unavailable' as const }
+      : UNKNOWN_BUYBACK,
+    ...(status.automaticSale && status.buybackAmount
+      ? {
+          sale: {
+            status: 'completed' as const,
+            automatic: true,
+            amount: status.buybackAmount,
+            updatedAt: now,
+          },
+        }
+      : {}),
+  });
 
 /**
  * Reads a full-size wallet photograph before any medium-size fallback.
@@ -303,6 +420,23 @@ export const isInBuybackWindow = (
 ): boolean =>
   card.acquiredAt <= 0 ||
   now - card.acquiredAt < PACK_PARTNER_TIMINGS.BUYBACK_WINDOW;
+
+/**
+ * Whether a buyback amount is below what the user confirmed, or either one is
+ * non-positive or malformed.
+ *
+ * @param amount - Offered refund, base units.
+ * @param expectedAmount - Refund the user confirmed, base units.
+ * @returns True when the sale must not proceed at this amount.
+ */
+export const isBuybackBelow = (
+  amount: string | undefined,
+  expectedAmount: string,
+): boolean => {
+  const offered = parseBaseUnits(amount);
+  const expected = parseBaseUnits(expectedAmount);
+  return offered <= 0n || expected <= 0n || offered < expected;
+};
 
 /**
  * Owned cards, newest first.

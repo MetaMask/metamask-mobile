@@ -193,3 +193,20 @@ precedence. Report commands and results actually obtained on the reviewed code;
 component-view runs for Android are not Android device tests. State unperformed
 or non-applicable performance checks explicitly, and provide screenshots for
 visible changes from the branch under review, not from the full POC.
+
+## Transaction provider
+
+The provider owns purchases and buybacks, not read caches. Its caller must inject
+a durable checkpoint, a memo-validating transaction decoder, scoped state and Snap
+signing. Before submission it waits for the memo, submission marker and available
+signature to reach disk; signed bytes stay in memory. A failed checkpoint stops
+sending. Recovery reads the original memo and optional Solana signature without
+resigning or resubmitting. A paid pack has no delivery timeout. Memo-to-mint links
+survive reveal dismissal and receipt expiry while buyback remains possible; Turbo
+payouts and refunds create no NFT link. Reset fences in-flight operations.
+
+The unused scaffold provider instance is removed from the empty controller until
+the next change supplies these mandatory dependencies. No signing is activated.
+Provider tests cover the write before submission, interrupted operations, account
+isolation, terminal outcomes and reset. Controller tests cover journal migration
+when persistence is wired in the next change.
