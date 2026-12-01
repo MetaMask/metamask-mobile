@@ -107,9 +107,6 @@ import {
   startOAuthLifecycleTracking,
 } from '../../../core/OAuthService/oauthLifecycleTracking';
 import { AuthConnection } from '../../../core/OAuthService/OAuthInterface';
-import { buildMfaIdentifierLogin } from '../../../core/MfaRecovery/mfaIdentifierLogin';
-import Engine from '../../../core/Engine';
-import { selectMoneyEnableMfaFlag } from '../../UI/Money/selectors/featureFlags';
 import { selectWalletSetupCompletedAttributionAnalyticsProps } from '../../../selectors/attribution';
 import { useAnalytics } from '../../hooks/useAnalytics/useAnalytics';
 import { isSentryEnabled, setupSentry } from '../../../util/sentry/utils';
@@ -267,7 +264,6 @@ const Onboarding = () => {
     selectGoogleLoginIosUnsupportedBlockingEnabled,
   );
   const isTelegramLoginEnabled = useSelector(selectTelegramLoginEnabled);
-  const isMfaEnabled = useSelector(selectMoneyEnableMfaFlag);
   const walletSetupAttributionAnalyticsProps = useSelector(
     selectWalletSetupCompletedAttributionAnalyticsProps,
   );
@@ -1134,7 +1130,7 @@ const Onboarding = () => {
         beginSocialLoginLoading(provider);
         const loginHandlerOptions =
           provider === AuthConnection.Telegram
-            ? { telegramLoginEnabled: isTelegramLoginEnabled }
+            ? { telegramLoginEnabled: true }
             : undefined;
         try {
           const loginHandler = createLoginHandler(
@@ -1164,24 +1160,6 @@ const Onboarding = () => {
             is_rehydration: (!createWallet).toString(),
           });
 
-          // Single social login start. With the MFA flag on, handleOAuthLogin
-          // runs one authenticateIdentifier call for both wallet creation and
-          // an existing-user login, then the shared seedless authenticate.
-          // Otherwise mfaLogin is undefined and it runs the legacy provider
-          // login.
-          const seedlessState =
-            Engine.context.SeedlessOnboardingController?.state;
-          const mfaLogin = buildMfaIdentifierLogin({
-            isMfaEnabled,
-            hasMfaRecoveryController: Boolean(
-              Engine.context.MfaRecoveryController,
-            ),
-            createWallet,
-            provider,
-            seedlessUserId: seedlessState?.userId,
-            seedlessAuthConnection: seedlessState?.authConnection,
-          });
-
           try {
             const result = await OAuthLoginService.handleOAuthLogin(
               loginHandler,
@@ -1189,7 +1167,6 @@ const Onboarding = () => {
               // Nest provider-login / get-auth-tokens / seedless-authenticate spans under
               // the social-login attempt so backend + web3auth time shows in the journey.
               socialLoginTraceCtx.current,
-              mfaLogin,
             );
             handlePostSocialLogin(
               result as OAuthLoginResult,
@@ -1258,7 +1235,6 @@ const Onboarding = () => {
       handleExistingUser,
       isGoogleLoginIosUnsupportedBlockingEnabled,
       isTelegramLoginEnabled,
-      isMfaEnabled,
     ],
   );
 
@@ -1691,7 +1667,7 @@ const Onboarding = () => {
           inside the sheet instead of the Create and Import buttons behind it.
         */}
         <Box
-          twClassName="flex-1"
+          className="flex-1"
           testID={OnboardingSelectorIDs.LANDING_CONTENT_ID}
           accessibilityElementsHidden={isOnboardingSheetOpen}
           importantForAccessibility={
@@ -1712,7 +1688,7 @@ const Onboarding = () => {
               <Box
                 alignItems={BoxAlignItems.Center}
                 justifyContent={BoxJustifyContent.Center}
-                twClassName="flex-1 py-4"
+                className="flex-1 py-4"
               >
                 {renderContent()}
               </Box>

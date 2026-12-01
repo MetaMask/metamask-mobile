@@ -15,7 +15,6 @@ import {
   AuthConnection,
   AuthResponse,
   OAuthLoginResultType,
-  LoginHandlerResult,
 } from './OAuthInterface';
 import { getSocialAccountType } from '../../constants/onboarding';
 import {
@@ -28,8 +27,8 @@ import {
   web3AuthNetwork as currentWeb3AuthNetwork,
   SupportedPlatforms,
   AUTH_SERVER_MARKETING_OPT_IN_PATH,
-  GoogleWebGID,
 } from './OAuthLoginHandlers/constants';
+import { getAuthConnectionIdFromClientId } from './OAuthLoginHandlers/utils';
 import { QAMockOAuthService } from './QAMockOAuthService';
 import {
   OAuthError,
@@ -48,9 +47,8 @@ import { AnalyticsEventBuilder } from '../../util/analytics/AnalyticsEventBuilde
 import { MetaMetricsEvents } from '../Analytics/MetaMetrics.events';
 import {
   shouldAttemptAndroidGoogleBrowserFallback,
-  getMfaIdentifierLoginErrorCategory,
+  getIdentifierLoginErrorCategory,
   trackSocialLoginFailed,
-  type SocialLoginFailureErrorCategory,
 } from './socialLoginAnalytics';
 import {
   getOAuthBackgroundAnalyticsProperties,
@@ -58,10 +56,20 @@ import {
 } from './oauthLifecycleTracking';
 import ReduxService from '../redux';
 import { setSeedlessOnboarding } from '../../actions/onboarding';
-import Device from '../../util/device';
-import type { MfaIdentifierLoginOptions } from '../MfaRecovery/mfaIdentifierLogin';
 
-/** Token step output shared by the provider login and MFA login paths. */
+/**
+ * Normalizes anything thrown during social login to an {@link OAuthError}.
+ * Plain errors become `LoginError`; existing `OAuthError`s are returned as is.
+ */
+const toLoginOAuthError = (error: unknown): OAuthError =>
+  error instanceof OAuthError
+    ? error
+    : new OAuthError(
+        error instanceof Error ? error : 'Unknown error',
+        OAuthErrorType.LoginError,
+      );
+
+/** Auth-server tokens and user info from the social login token step. */
 interface SocialLoginTokens {
   data: AuthResponse;
   clientId: string;
@@ -89,24 +97,6 @@ export interface OAuthServiceConfig {
   web3AuthNetwork: Web3AuthNetwork;
   authServerUrl: string;
 }
-
-/**
- * Maps an OAuth client id to the Seedless auth-connection ids used at wallet
- * creation. Modern iOS Google (`GoogleWebGID`) must resolve to the Android
- * connection ids so refresh stays compatible with existing vaults.
- */
-export const getAuthConnectionIdFromClientId = (params: {
-  clientId: string;
-  authConnection: AuthConnection;
-  authConnectionConfig: OAuthServiceConfig['authConnectionConfig'];
-}): { authConnectionId: string; groupedAuthConnectionId?: string } => {
-  const { clientId, authConnection, authConnectionConfig } = params;
-
-  if (Device.isAndroid() || clientId === GoogleWebGID) {
-    return authConnectionConfig[SupportedPlatforms.Android][authConnection];
-  }
-  return authConnectionConfig[SupportedPlatforms.IOS][authConnection];
-};
 
 interface OAuthServiceLocalState {
   userId?: string;
@@ -300,109 +290,67 @@ export class OAuthService {
   };
 
   /**
-   * The single token step of social login. With `mfaLogin` (MFA flag on) one
-   * `authenticateIdentifier` call returns the auth-server tokens; otherwise it
-   * is the legacy provider login followed by the auth-token exchange.
+   * The token step of social login: a key-bound identifier login.
+   * `authenticateIdentifier` runs the provider login and the auth-token
+   * exchange itself (on a nonce-bound handler, see
+   * `loginWithNonceAndSeedlessAuthViaHandlers`), so the whole call runs in the
+   * provider-login span and failures are classified by error code.
    */
   async #getSocialLoginTokens(
     loginHandler: BaseLoginHandler,
-    web3AuthNetwork: Web3AuthNetwork,
-    parentTraceContext?: TraceContext,
-    mfaLogin?: MfaIdentifierLoginOptions,
+    parentTraceContext: TraceContext | undefined,
   ): Promise<SocialLoginTokens> {
-    if (mfaLogin) {
-      const mfaResult = await this.#executeProviderLogin(
-        loginHandler,
-        parentTraceContext,
-        async () => {
-          // Lazy import avoids an OAuthService <-> MfaRecovery module cycle.
-          const { authenticateViaMfaIdentifier } = await import(
-            '../MfaRecovery/mfaIdentifierLogin'
-          );
-          return authenticateViaMfaIdentifier(mfaLogin);
-        },
-        getMfaIdentifierLoginErrorCategory,
-      );
-      return {
-        data: mfaResult.authResponse,
-        clientId: loginHandler.options.clientId,
-        userId: mfaResult.userId,
-        accountName: mfaResult.accountName,
-      };
-    }
-
-    const authConnection = loginHandler.authConnection;
-    const result = await this.#executeProviderLogin(
+    const { authConnection } = loginHandler;
+    const tokens = await this.#executeProviderLogin(
       loginHandler,
       parentTraceContext,
       async () => {
-        const loginResult = await loginHandler.login();
-        if (!loginResult) {
-          throw new OAuthError(
-            'Login handler return empty result',
-            OAuthErrorType.LoginError,
-          );
-        }
-        return loginResult;
+        // Lazy import keeps Engine, which the identifier login reads, out of
+        // OAuthService's load-time imports.
+        const { getSeedlessTokensViaIdentifierLogin } = await import(
+          './seedlessTokensViaIdentifierLogin'
+        );
+        return getSeedlessTokensViaIdentifierLogin({
+          authConnection,
+          expectedSeedlessUserId:
+            this.#getExpectedSeedlessUserId(authConnection),
+          parentTraceContext,
+        });
       },
     );
+    // `tokens.recoverySession` stays unused until recovery with MFA factors
+    // reads it through `MfaRecoveryController.getRecoverySecret`.
+    return {
+      data: tokens.authResponse,
+      clientId: loginHandler.options.clientId,
+      userId: tokens.userId,
+      accountName: tokens.accountName,
+    };
+  }
 
-    Logger.log('handleOAuthLogin: before getAuthToken');
-
-    let getAuthTokensSuccess = false;
-    let data: AuthResponse;
-    try {
-      trace({
-        name: TraceName.OnboardingOAuthBYOAServerGetAuthTokens,
-        op: TraceOperation.OnboardingSecurityOp,
-        parentContext: parentTraceContext,
-      });
-      data = await loginHandler.getAuthTokens(
-        { ...result, web3AuthNetwork },
-        this.config.authServerUrl,
-      );
-      if (!data.id_token) {
-        throw new OAuthError('No token found', OAuthErrorType.LoginError);
-      }
-      getAuthTokensSuccess = true;
-    } catch (error) {
-      const errorMessage =
-        error instanceof Error ? error.message : 'Unknown error';
-
-      trace({
-        name: TraceName.OnboardingOAuthBYOAServerGetAuthTokensError,
-        op: TraceOperation.OnboardingError,
-        tags: { errorMessage },
-        parentContext: parentTraceContext,
-      });
-      endTrace({
-        name: TraceName.OnboardingOAuthBYOAServerGetAuthTokensError,
-      });
-
-      trackSocialLoginFailed({
-        authConnection,
-        isRehydration: this.localState.userClickedRehydration,
-        errorCategory: 'get_auth_tokens',
-        error,
-      });
-
-      throw error;
-    } finally {
-      endTrace({
-        name: TraceName.OnboardingOAuthBYOAServerGetAuthTokens,
-        data: { success: getAuthTokensSuccess },
-      });
+  /**
+   * The seedless account a rehydration must log back into: set only when the
+   * user is rehydrating with the provider this device's seedless state was
+   * created with. Wallet creation and provider switches skip the check.
+   */
+  #getExpectedSeedlessUserId(
+    authConnection: AuthConnection,
+  ): string | undefined {
+    if (!this.localState.userClickedRehydration) {
+      return undefined;
     }
-
-    const { userId, accountName } = loginHandler.getUserInfo(data);
-    return { data, clientId: result.clientId, userId, accountName };
+    const { userId, authConnection: seedlessAuthConnection } =
+      Engine.context.SeedlessOnboardingController.state;
+    return userId &&
+      seedlessAuthConnection ===
+        (authConnection as unknown as SeedlessAuthConnection)
+      ? userId
+      : undefined;
   }
 
   #handleOAuthLoginProductionPath = async (
     loginHandler: BaseLoginHandler,
-    web3AuthNetwork: Web3AuthNetwork,
     parentTraceContext?: TraceContext,
-    mfaLogin?: MfaIdentifierLoginOptions,
   ): Promise<HandleOAuthLoginResult> => {
     try {
       let handleCodeFlowResult: HandleOAuthLoginResult;
@@ -423,12 +371,7 @@ export class OAuthService {
       const authConnection = loginHandler.authConnection;
 
       const { data, clientId, userId, accountName } =
-        await this.#getSocialLoginTokens(
-          loginHandler,
-          web3AuthNetwork,
-          parentTraceContext,
-          mfaLogin,
-        );
+        await this.#getSocialLoginTokens(loginHandler, parentTraceContext);
 
       this.updateLocalState({
         userId,
@@ -500,13 +443,7 @@ export class OAuthService {
         existingUser: false,
         error: error instanceof Error ? error.message : 'Unknown error',
       });
-      if (error instanceof OAuthError) {
-        throw error;
-      }
-      throw new OAuthError(
-        error instanceof Error ? error : 'Unknown error',
-        OAuthErrorType.LoginError,
-      );
+      throw toLoginOAuthError(error);
     }
   };
 
@@ -539,9 +476,6 @@ export class OAuthService {
     loginHandler: BaseLoginHandler,
     parentTraceContext: TraceContext | undefined,
     step: () => Promise<StepResult>,
-    getErrorCategory: (
-      error: unknown,
-    ) => SocialLoginFailureErrorCategory = () => 'provider_login',
   ): Promise<StepResult> => {
     let providerLoginSuccess = false;
     const providerLoginStartedAt = Date.now();
@@ -590,8 +524,8 @@ export class OAuthService {
         trackSocialLoginFailed({
           authConnection: loginHandler.authConnection,
           isRehydration: this.localState.userClickedRehydration,
-          errorCategory: getErrorCategory(error),
-          error,
+          errorCategory: getIdentifierLoginErrorCategory(error),
+          error: toLoginOAuthError(error),
         });
       }
 
@@ -617,17 +551,11 @@ export class OAuthService {
     loginHandler: BaseLoginHandler,
     userClickedRehydration: boolean,
     // Optional onboarding trace context supplied by the UI. When present, the
-    // provider-login / get-auth-tokens / seedless-authenticate spans nest under
+    // provider-login / seedless-authenticate spans nest under
     // it (the social-login attempt) instead of surfacing as disconnected root
     // transactions in Sentry. Omitted by callers outside onboarding.
     parentTraceContext?: TraceContext,
-    // Set when the MFA flag is on: the token step uses one
-    // `authenticateIdentifier` login instead of the provider login. Omitted
-    // when the flag is off.
-    mfaLogin?: MfaIdentifierLoginOptions,
   ): Promise<HandleOAuthLoginResult> => {
-    const web3AuthNetwork = this.config.web3AuthNetwork;
-
     if (this.localState.loginInProgress) {
       throw new OAuthError(
         'Login already in progress',
@@ -643,9 +571,7 @@ export class OAuthService {
 
     return await this.#handleOAuthLoginProductionPath(
       loginHandler,
-      web3AuthNetwork,
       parentTraceContext,
-      mfaLogin,
     );
   };
 

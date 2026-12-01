@@ -180,27 +180,24 @@ export class TelegramLoginHandler extends BaseLoginHandler {
    * 4. Backend 302s to app_redirect_uri?code_challenge=<challenge>
    * 5. App intercepts deep link — promptAsync resolves with success
    *
-   * When a caller nonce is set (MFA recovery), it is sent only as `nonce` so the
-   * Telegram ID token is bound to the recovery proof key. CSRF `state` stays
-   * a fresh random value and must not reuse the derivable caller nonce.
+   * When a nonce is passed (MFA recovery), it is sent as the OIDC `nonce` so the
+   * Telegram ID token is bound to the recovery proof key. CSRF `state` is always
+   * the handler's random nonce.
    *
+   * @param nonce - Optional OIDC nonce to bind into the Telegram ID token.
    * @returns LoginHandlerCodeResult with codeVerifier for the verify step
    */
-  async login(): Promise<LoginHandlerCodeResult> {
+  async login(nonce?: string): Promise<LoginHandlerCodeResult> {
     const { codeVerifier, challenge } = this.generateCodeVerifierChallenge();
     const initiateUrl = new URL(
       `${this.#getAuthenticationServerUrl()}${TELEGRAM_AUTH_SERVER_INITIATE_PATH}`,
     );
 
-    // CSRF `state` must stay random. When MFA recovery supplies a bound nonce,
-    // `this.nonce` is derivable from (proofPublicKey, requestHash) — never reuse
-    // it as `state`. Send the caller nonce only as OIDC `nonce`.
-    const csrfState = this.hasCallerNonce ? this.generateNonce() : this.nonce;
-    initiateUrl.searchParams.set('state', csrfState);
+    initiateUrl.searchParams.set('state', this.nonce);
     initiateUrl.searchParams.set('app_redirect_uri', this.redirectUri);
     initiateUrl.searchParams.set('code_challenge', challenge);
-    if (this.hasCallerNonce) {
-      initiateUrl.searchParams.set('nonce', this.nonce);
+    if (nonce) {
+      initiateUrl.searchParams.set('nonce', nonce);
     }
 
     await this.loginWithAuthSession(initiateUrl.toString());
@@ -420,8 +417,9 @@ export class TelegramLoginHandler extends BaseLoginHandler {
       : 'Telegram account';
     // Auth-server `token` is the Hydra assertion — not Telegram's ID token.
     // MFA recovery needs verify's separate Telegram `id_token`.
-    if (verifyData.id_token?.trim()) {
-      mintResponse.provider_id_token = verifyData.id_token;
+    const providerIdToken = verifyData.id_token?.trim();
+    if (providerIdToken) {
+      mintResponse.provider_id_token = providerIdToken;
     }
 
     return mintResponse;

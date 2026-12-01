@@ -1377,7 +1377,6 @@ describe('Onboarding', () => {
         false,
         // Social-login attempt trace context forwarded so auth spans nest under it.
         expect.anything(),
-        undefined,
       );
       expect(annotateTrace).toHaveBeenCalledWith(
         expect.anything(),
@@ -1435,7 +1434,6 @@ describe('Onboarding', () => {
         'mockGoogleHandler',
         false,
         expect.anything(),
-        undefined,
       );
       expect(mockNavigate).toHaveBeenCalledWith(
         Routes.ONBOARDING.CHOOSE_PASSWORD,
@@ -1488,7 +1486,6 @@ describe('Onboarding', () => {
         'mockAppleHandler',
         false,
         expect.anything(),
-        undefined,
       );
       expect(mockNavigate).toHaveBeenCalledWith(
         Routes.ONBOARDING.CHOOSE_PASSWORD,
@@ -1805,7 +1802,6 @@ describe('Onboarding', () => {
         'mockAppleHandler',
         true,
         expect.anything(),
-        undefined,
       );
       expect(mockNavigate).toHaveBeenCalledWith(
         Routes.ONBOARDING.ONBOARDING_OAUTH_REHYDRATE,
@@ -2017,7 +2013,6 @@ describe('Onboarding', () => {
         'mockGoogleHandler',
         false,
         expect.anything(),
-        undefined,
       );
     });
 
@@ -2096,7 +2091,6 @@ describe('Onboarding', () => {
         'mockGoogleHandler',
         true,
         expect.anything(),
-        undefined,
       );
     });
 
@@ -3159,7 +3153,6 @@ describe('Onboarding', () => {
         'mockTelegramHandler',
         false,
         expect.anything(),
-        undefined,
       );
     });
   });

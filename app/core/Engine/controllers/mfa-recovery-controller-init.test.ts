@@ -1,14 +1,9 @@
 import { MfaRecoveryController } from '@metamask/mfa-recovery-controller';
 import { MOCK_ANY_NAMESPACE, MockAnyNamespace } from '@metamask/messenger';
-import Logger from '../../../util/Logger';
 import { ExtendedMessenger } from '../../ExtendedMessenger';
-import {
-  getMfaRecoveryControllerMessenger,
-  type MfaRecoveryControllerInitMessenger,
-} from '../messengers/mfa-recovery-controller-messenger';
+import { getMfaRecoveryControllerMessenger } from '../messengers/mfa-recovery-controller-messenger';
 import type { MessengerClientInitRequest } from '../types';
 import { buildMessengerClientInitRequestMock } from '../utils/test-utils';
-import { isMoneyMfaEnabled } from '../../../lib/Money/feature-flags';
 import { mfaRecoveryControllerInit } from './mfa-recovery-controller-init';
 
 jest.mock('@metamask/mfa-recovery-controller', () => {
@@ -19,42 +14,24 @@ jest.mock('@metamask/mfa-recovery-controller', () => {
   };
 });
 
-jest.mock('../../MfaRecovery/identifierAuthProvider', () => ({
-  createOidcIdentifierAuthProvider: jest.fn(() => ({
+jest.mock('./mfa-recovery-controller/auth/identifier-auth-provider', () => ({
+  RecoveryIdentifierRouter: jest.fn().mockImplementation(() => ({
     getKeyBoundIdentifierLogin: jest.fn(),
   })),
 }));
 
-jest.mock('../../../lib/Money/feature-flags', () => ({
-  isMoneyMfaEnabled: jest.fn(),
-}));
-
-jest.mock('../../../util/Logger', () => ({
-  __esModule: true,
-  default: {
-    error: jest.fn(),
-    log: jest.fn(),
-  },
-}));
-
 function getInitRequestMock(): jest.Mocked<
   MessengerClientInitRequest<
-    ReturnType<typeof getMfaRecoveryControllerMessenger>,
-    MfaRecoveryControllerInitMessenger
+    ReturnType<typeof getMfaRecoveryControllerMessenger>
   >
 > {
   const baseMessenger = new ExtendedMessenger<MockAnyNamespace, never, never>({
     namespace: MOCK_ANY_NAMESPACE,
   });
 
-  const initMessenger = {
-    call: jest.fn().mockReturnValue({ remoteFeatureFlags: {} }),
-  } as unknown as MfaRecoveryControllerInitMessenger;
-
   return {
     ...buildMessengerClientInitRequestMock(baseMessenger),
     controllerMessenger: getMfaRecoveryControllerMessenger(baseMessenger),
-    initMessenger,
     persistedState: {},
   };
 }
@@ -69,7 +46,7 @@ describe('mfaRecoveryControllerInit', () => {
     );
   });
 
-  it('initializes MfaRecoveryController with unwired stubs and MFA identifier provider', () => {
+  it('initializes MfaRecoveryController with unwired stubs and the OIDC identifier provider', () => {
     const request = getInitRequestMock();
     const { controller } = mfaRecoveryControllerInit(request);
 
@@ -124,22 +101,13 @@ describe('mfaRecoveryControllerInit', () => {
     );
   });
 
-  it('logs and skips registering when controller construction fails', () => {
+  it('throws when controller construction fails', () => {
     controllerMock.mockImplementation(() => {
       throw new Error('construct failed');
     });
 
-    const result = mfaRecoveryControllerInit(getInitRequestMock());
-
-    expect(result.controller).toBeUndefined();
-    expect(Logger.error).toHaveBeenCalledWith(
-      expect.any(Error),
-      expect.objectContaining({
-        tags: expect.objectContaining({
-          feature: 'mfa',
-          operation: 'mfa_recovery_controller_init',
-        }),
-      }),
+    expect(() => mfaRecoveryControllerInit(getInitRequestMock())).toThrow(
+      'construct failed',
     );
   });
 
@@ -192,22 +160,16 @@ describe('mfaRecoveryControllerInit', () => {
     ).rejects.toThrow('escrow.verifyReceipt is not wired');
   });
 
-  it('gates the identifier auth provider on the MFA flag read via the init messenger', () => {
-    const { createOidcIdentifierAuthProvider } = jest.requireMock<{
-      createOidcIdentifierAuthProvider: jest.Mock;
-    }>('../../MfaRecovery/identifierAuthProvider');
-    const request = getInitRequestMock();
-    jest.mocked(isMoneyMfaEnabled).mockReturnValue(true);
+  it('uses the recovery identifier router as the identifier auth provider', () => {
+    const { RecoveryIdentifierRouter } = jest.requireMock<{
+      RecoveryIdentifierRouter: jest.Mock;
+    }>('./mfa-recovery-controller/auth/identifier-auth-provider');
 
-    mfaRecoveryControllerInit(request);
+    mfaRecoveryControllerInit(getInitRequestMock());
 
-    const { isEnabled } = createOidcIdentifierAuthProvider.mock.calls[0][0] as {
-      isEnabled: () => boolean;
-    };
-    expect(isEnabled()).toBe(true);
-    expect(request.initMessenger.call).toHaveBeenCalledWith(
-      'RemoteFeatureFlagController:getState',
+    expect(RecoveryIdentifierRouter).toHaveBeenCalledTimes(1);
+    expect(controllerMock.mock.calls[0][0].identifierAuthProvider).toBe(
+      RecoveryIdentifierRouter.mock.results[0].value,
     );
-    expect(isMoneyMfaEnabled).toHaveBeenCalledWith({});
   });
 });

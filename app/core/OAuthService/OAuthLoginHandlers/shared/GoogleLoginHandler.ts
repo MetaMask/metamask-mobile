@@ -61,7 +61,6 @@ export abstract class BaseGoogleLoginHandler extends BaseLoginHandler {
       authServerUrl: params.authServerUrl,
       clientId: params.clientId,
       web3AuthNetwork: params.web3AuthNetwork,
-      nonce: params.nonce,
     });
     this.clientId = params.clientId;
     this.redirectUri = params.redirectUri;
@@ -73,7 +72,7 @@ export abstract class BaseGoogleLoginHandler extends BaseLoginHandler {
    *
    * @returns LoginHandlerCodeResult
    */
-  async login(): Promise<LoginHandlerCodeResult> {
+  async login(nonce?: string): Promise<LoginHandlerCodeResult> {
     const state = JSON.stringify({
       nonce: this.nonce,
     });
@@ -87,7 +86,7 @@ export abstract class BaseGoogleLoginHandler extends BaseLoginHandler {
       usePKCE: true,
       state,
       prompt: [Prompt.SelectAccount],
-      ...(this.hasCallerNonce ? { extraParams: { nonce: this.nonce } } : {}),
+      ...(nonce ? { extraParams: { nonce } } : {}),
     });
 
     const result = await authRequest.promptAsync(

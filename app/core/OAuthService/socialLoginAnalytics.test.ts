@@ -4,8 +4,9 @@ import { MetaMetricsEvents } from '../Analytics/MetaMetrics.events';
 import { AuthConnection } from './OAuthInterface';
 import { OAuthError, OAuthErrorType } from './error';
 import {
-  getMfaIdentifierLoginErrorCategory,
+  getIdentifierLoginErrorCategory,
   isPreOAuthSocialLoginFailure,
+  markIdentifierLoginErrorCategory,
   shouldAttemptAndroidGoogleBrowserFallback,
   trackSocialLoginFailed,
 } from './socialLoginAnalytics';
@@ -23,15 +24,15 @@ describe('socialLoginAnalytics', () => {
     jest.clearAllMocks();
   });
 
-  describe('getMfaIdentifierLoginErrorCategory', () => {
+  describe('getIdentifierLoginErrorCategory', () => {
     it('classifies provider cancel and login errors as provider_login', () => {
       expect(
-        getMfaIdentifierLoginErrorCategory(
+        getIdentifierLoginErrorCategory(
           new OAuthError('cancelled', OAuthErrorType.UserCancelled),
         ),
       ).toBe('provider_login');
       expect(
-        getMfaIdentifierLoginErrorCategory(
+        getIdentifierLoginErrorCategory(
           new OAuthError('telegram', OAuthErrorType.TelegramLoginError),
         ),
       ).toBe('provider_login');
@@ -39,21 +40,70 @@ describe('socialLoginAnalytics', () => {
 
     it('classifies auth-server token errors as get_auth_tokens', () => {
       expect(
-        getMfaIdentifierLoginErrorCategory(
+        getIdentifierLoginErrorCategory(
           new OAuthError('auth server', OAuthErrorType.AuthServerError),
         ),
       ).toBe('get_auth_tokens');
     });
 
     it('classifies other failures as provider_login', () => {
+      expect(getIdentifierLoginErrorCategory(new Error('login failed'))).toBe(
+        'provider_login',
+      );
       expect(
-        getMfaIdentifierLoginErrorCategory(new Error('login failed')),
-      ).toBe('provider_login');
-      expect(
-        getMfaIdentifierLoginErrorCategory(
+        getIdentifierLoginErrorCategory(
           new OAuthError('login', OAuthErrorType.LoginError),
         ),
       ).toBe('provider_login');
+    });
+
+    it('classifies an error marked as get_auth_tokens whatever its code', () => {
+      expect(
+        getIdentifierLoginErrorCategory(
+          markIdentifierLoginErrorCategory(
+            new OAuthError('no token', OAuthErrorType.LoginError),
+            'get_auth_tokens',
+          ),
+        ),
+      ).toBe('get_auth_tokens');
+      expect(
+        getIdentifierLoginErrorCategory(
+          markIdentifierLoginErrorCategory(
+            new Error('network'),
+            'get_auth_tokens',
+          ),
+        ),
+      ).toBe('get_auth_tokens');
+    });
+
+    it('prefers the marked step over the error code', () => {
+      expect(
+        getIdentifierLoginErrorCategory(
+          markIdentifierLoginErrorCategory(
+            new OAuthError('auth server', OAuthErrorType.AuthServerError),
+            'provider_login',
+          ),
+        ),
+      ).toBe('provider_login');
+    });
+  });
+
+  describe('markIdentifierLoginErrorCategory', () => {
+    it('returns the same error so it can be rethrown inline', () => {
+      const error = new OAuthError('no token', OAuthErrorType.LoginError);
+
+      const marked = markIdentifierLoginErrorCategory(error, 'get_auth_tokens');
+
+      expect(marked).toBe(error);
+      expect(marked).toBeInstanceOf(OAuthError);
+      expect(marked.code).toBe(OAuthErrorType.LoginError);
+    });
+
+    it('passes non-Error values through without marking them', () => {
+      expect(markIdentifierLoginErrorCategory('boom', 'get_auth_tokens')).toBe(
+        'boom',
+      );
+      expect(getIdentifierLoginErrorCategory('boom')).toBe('provider_login');
     });
   });
 
