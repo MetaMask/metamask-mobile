@@ -1,7 +1,6 @@
 import Engine from '../../../core/Engine';
 import StorageWrapper from '../../../store/storage-wrapper';
 import Logger from '../../../util/Logger';
-import { describeError } from '../../../util/describeError';
 import {
   endTrace,
   trace,
@@ -41,7 +40,6 @@ const readPersisted = (): MoneyAccountMigrationStatus => {
 };
 
 let status: MoneyAccountMigrationStatus = readPersisted();
-let lastError: string | undefined;
 // Failed runs since the last success, so each run reports its attempt number.
 let failedAttempts = 0;
 // Bumped by reset and clear so a migration already running can't write its result.
@@ -106,7 +104,6 @@ const setStatus = (next: MoneyAccountMigrationStatus) => {
 
 export const moneyAccountMigration = {
   getStatus: (): MoneyAccountMigrationStatus => status,
-  getLastError: (): string | undefined => lastError,
   subscribe: (listener: () => void) => {
     listeners.add(listener);
     return () => {
@@ -159,7 +156,6 @@ export const moneyAccountMigration = {
         const isTerminal = upgradeFailure?.isTerminal ?? false;
         const durationMs = Date.now() - startedAt;
         failedAttempts += 1;
-        lastError = describeError(error);
         Logger.error(error as Error, {
           tags: {
             feature: 'money-mfa',
