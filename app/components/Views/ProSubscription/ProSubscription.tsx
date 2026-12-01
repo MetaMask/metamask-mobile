@@ -229,7 +229,7 @@ const ProSubscription = () => {
     >
       {/* Close button sits above Benefits. Success has no close button, so
           the header keeps its height and the content stays aligned. */}
-      <Box className="px-4 pt-4 pb-8 flex-row items-center justify-end">
+      <Box className="flex-row items-center justify-end px-4 pb-8 pt-4">
         {currentScreen === ProSubscriptionScreen.Benefits ? (
           <ButtonIcon
             iconName={IconName.Close}
