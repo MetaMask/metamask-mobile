@@ -441,14 +441,20 @@ jobs:
   # about two minutes and no longer need Namespace 8x16 capacity. Keep this
   # job off the runner_provider switch so a Namespace default does not pull
   # it back onto paid Namespace profiles.
+  #
+  # Reuses the ci-js-deps artifact from prepare-ci-js-deps. When that job did
+  # not upload one (it failed, or NAMESPACE_RUNNER_JEST is `namespace`), each
+  # shard installs from scratch.
   lint-shards:
     name: Run lint (${{ matrix.shard }})
     permissions:
       contents: read
+    cache-mode: none
     runs-on: ubuntu-latest
-    if: ${{ needs.get_requirements.outputs.skip_everything != 'true' }}
+    if: ${{ !cancelled() && needs.get_requirements.result == 'success' && needs.get_requirements.outputs.skip_everything != 'true' }}
     needs:
       - get_requirements
+      - prepare-ci-js-deps
     strategy:
       fail-fast: ${{ github.event_name == 'merge_group' }}
       matrix:
@@ -457,19 +463,9 @@ jobs:
       - uses: actions/checkout@v6
         with:
           fetch-depth: 2
-      - uses: actions/setup-node@v6
+      - uses: ./.github/actions/setup-ci-js-deps
         with:
-          node-version-file: '.nvmrc'
-          cache: yarn
-      - name: Install Yarn dependencies with retry
-        uses: nick-fields/retry@ad984534de44a9489a53aefd81eb77f87c70dc60 #v4
-        with:
-          timeout_minutes: 10
-          max_attempts: 3
-          retry_wait_seconds: 30
-          command: yarn install --immutable
-      - name: Clean state and following up dependencies installation
-        run: yarn setup:github-ci --node
+          restore-artifact: ${{ needs.prepare-ci-js-deps.outputs.artifact-uploaded }}
       # The "4" in this command is the total number of shards. It must be kept
       # in sync with the length of matrix.shard.
       # messenger-action-types:check runs only on shard 1. That leg is required,
@@ -518,32 +514,24 @@ jobs:
           echo "lint shards passed"
 
   # Runs knip:check on a plain GitHub-hosted runner so it is never pulled onto a
-  # paid Namespace profile.
+  # paid Namespace profile. Reuses the ci-js-deps artifact like lint-shards.
   knip-check:
     name: Run `knip:check`
     permissions:
       contents: read
+    cache-mode: none
     runs-on: ubuntu-latest
-    if: ${{ needs.get_requirements.outputs.skip_everything != 'true' }}
+    if: ${{ !cancelled() && needs.get_requirements.result == 'success' && needs.get_requirements.outputs.skip_everything != 'true' }}
     needs:
       - get_requirements
+      - prepare-ci-js-deps
     steps:
       - uses: actions/checkout@v6
         with:
           fetch-depth: 2
-      - uses: actions/setup-node@v6
+      - uses: ./.github/actions/setup-ci-js-deps
         with:
-          node-version-file: '.nvmrc'
-          package-manager-cache: false
-      - name: Install Yarn dependencies with retry
-        uses: nick-fields/retry@ad984534de44a9489a53aefd81eb77f87c70dc60 #v4
-        with:
-          timeout_minutes: 10
-          max_attempts: 3
-          retry_wait_seconds: 30
-          command: yarn install --immutable
-      - name: Clean state and following up dependencies installation
-        run: yarn setup:github-ci --node
+          restore-artifact: ${{ needs.prepare-ci-js-deps.outputs.artifact-uploaded }}
       - run: yarn knip:check
       - name: Require clean working directory
         shell: bash
@@ -1124,15 +1112,26 @@ jobs:
       id-token: write
     uses: ./.github/workflows/deploy-platform-api-docs.yml
 
-  # Warms the Namespace cache volume before test shards run. On non-Namespace
-  # runners uploads a ci-js-deps artifact so consumers can skip their own install.
+  # Jest cohort: prepare-ci-js-deps, unit, component view, integration, the
+  # coverage merge and SonarCloud. It follows NAMESPACE_RUNNER_JEST instead of
+  # NAMESPACE_RUNNER_LINUX and runs on GitHub-hosted runners unless that
+  # variable is `namespace` (see "Runner provider switch" in
+  # .github/CONTRIBUTING.md). The cohort moves as one because on Namespace the
+  # coverage shards are only complete in the Namespace artifact store.
+  #
+  # Installs once per run with no cross-run cache: a cache restored from the
+  # base branch scope is a cache-poisoning path into every job that runs this
+  # code. On GitHub-hosted runners the result is uploaded as the ci-js-deps
+  # artifact, which the Jest cohort, the lint shards and knip-check extract
+  # instead of installing again. On Namespace it warms the cache volume.
   prepare-ci-js-deps:
     name: Prepare CI JS dependencies
     permissions:
       contents: read
+    cache-mode: none
     runs-on: >-
       ${{
-        (inputs.runner_provider != '' && inputs.runner_provider != 'inherit' && inputs.runner_provider || vars.NAMESPACE_RUNNER_LINUX || vars.NAMESPACE_RUNNER_PROVIDER || 'current') == 'namespace' &&
+        (inputs.runner_provider != '' && inputs.runner_provider != 'inherit' && inputs.runner_provider || vars.NAMESPACE_RUNNER_JEST || 'current') == 'namespace' &&
         'namespace-profile-metamask-ci-linux-small' || 'ubuntu-latest'
       }}
     env:
@@ -1140,38 +1139,41 @@ jobs:
       # directly, or a provider set through the repo variables would be ignored.
       RESOLVED_RUNNER_PROVIDER: >-
         ${{
-          (inputs.runner_provider != '' && inputs.runner_provider != 'inherit' && inputs.runner_provider || vars.NAMESPACE_RUNNER_LINUX || vars.NAMESPACE_RUNNER_PROVIDER || 'current')
+          (inputs.runner_provider != '' && inputs.runner_provider != 'inherit' && inputs.runner_provider || vars.NAMESPACE_RUNNER_JEST || 'current')
         }}
     if: ${{ needs.get_requirements.outputs.skip_everything != 'true' }}
     needs:
       - get_requirements
+    outputs:
+      artifact-uploaded: ${{ steps.upload.outcome == 'success' }}
     steps:
-      - name: Skip on docs-only changes
-        if: ${{ needs.get_requirements.outputs.skip_jest_tests == 'true' }}
-        run: echo "Docs-only pull request; skipping this job's work and reporting success."
       # Last job in the Linux cohort still cloning from github.com on Namespace;
       # everything else uses the in-region git mirror. Namespace scales network
       # bandwidth with machine shape, so an internet clone costs roughly twice
       # the wall-clock on the 4x8 profile as it did on 8x16.
       - uses: namespacelabs/nscloud-checkout-action@938f5d2d403d6224d9a0c0dc559b1dae09c2ede4 # v8.1.1
-        if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' && env.RESOLVED_RUNNER_PROVIDER == 'namespace' }}
+        if: ${{ env.RESOLVED_RUNNER_PROVIDER == 'namespace' }}
       - uses: actions/checkout@v6
-        if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' && env.RESOLVED_RUNNER_PROVIDER != 'namespace' }}
+        if: ${{ env.RESOLVED_RUNNER_PROVIDER != 'namespace' }}
       - uses: ./.github/actions/setup-ci-js-deps
-        if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' }}
         with:
           runner_provider: ${{ env.RESOLVED_RUNNER_PROVIDER }}
-      # TEMP: artifact fallback for non-Namespace runners.
-      # Remove these two steps once Namespace passes the trial and becomes the default.
+      # tar keeps the node_modules/.bin symlinks that the artifact zip would drop.
       - name: Pack CI JS deps
-        if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' && env.RESOLVED_RUNNER_PROVIDER != 'namespace' }}
-        run: tar -czf ci-js-deps.tar.gz node_modules app/util/termsOfUse/termsOfUseContent.ts
+        if: ${{ env.RESOLVED_RUNNER_PROVIDER != 'namespace' }}
+        run: |
+          tar --use-compress-program 'zstd -6 -T0' \
+            -cf "${RUNNER_TEMP}/ci-js-deps.tar.zst" \
+            node_modules \
+            app/util/termsOfUse/termsOfUseContent.ts
+          du -h "${RUNNER_TEMP}/ci-js-deps.tar.zst"
       - name: Upload CI JS deps artifact
-        if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' && env.RESOLVED_RUNNER_PROVIDER != 'namespace' }}
+        id: upload
+        if: ${{ env.RESOLVED_RUNNER_PROVIDER != 'namespace' }}
         uses: actions/upload-artifact@v7
         with:
           name: ci-js-deps
-          path: ci-js-deps.tar.gz
+          path: ${{ runner.temp }}/ci-js-deps.tar.zst
           retention-days: 1
           compression-level: 0
           if-no-files-found: error
@@ -1180,9 +1182,10 @@ jobs:
     name: Unit tests (${{ matrix.shard }})
     permissions:
       contents: read
+    cache-mode: none
     runs-on: >-
       ${{
-        (inputs.runner_provider != '' && inputs.runner_provider != 'inherit' && inputs.runner_provider || vars.NAMESPACE_RUNNER_LINUX || vars.NAMESPACE_RUNNER_PROVIDER || 'current') == 'namespace' &&
+        (inputs.runner_provider != '' && inputs.runner_provider != 'inherit' && inputs.runner_provider || vars.NAMESPACE_RUNNER_JEST || 'current') == 'namespace' &&
         'namespace-profile-metamask-ci-linux' || 'ubuntu-latest'
       }}
     env:
@@ -1190,12 +1193,15 @@ jobs:
       # directly, or a provider set through the repo variables would be ignored.
       RESOLVED_RUNNER_PROVIDER: >-
         ${{
-          (inputs.runner_provider != '' && inputs.runner_provider != 'inherit' && inputs.runner_provider || vars.NAMESPACE_RUNNER_LINUX || vars.NAMESPACE_RUNNER_PROVIDER || 'current')
+          (inputs.runner_provider != '' && inputs.runner_provider != 'inherit' && inputs.runner_provider || vars.NAMESPACE_RUNNER_JEST || 'current')
         }}
     if: ${{ !cancelled() && needs.get_requirements.result == 'success' && needs.get_requirements.outputs.skip_everything != 'true' }}
     needs:
       - get_requirements
       - prepare-ci-js-deps
+    # Shards finish in under 20 minutes. The 360-minute default would let a hung
+    # shard hold the PR for six hours.
+    timeout-minutes: 40
     strategy:
       fail-fast: ${{ github.event_name == 'merge_group' }}
       matrix:
@@ -1208,29 +1214,18 @@ jobs:
         if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' && env.RESOLVED_RUNNER_PROVIDER == 'namespace' }}
       - uses: actions/checkout@v6
         if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' && env.RESOLVED_RUNNER_PROVIDER != 'namespace' }}
-      # TEMP: artifact fallback for non-Namespace runners.
-      # Remove these two steps once Namespace passes the trial and becomes the default.
-      - name: Download CI JS deps artifact
-        id: download-ci-js-deps
-        if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' && env.RESOLVED_RUNNER_PROVIDER != 'namespace' && needs.prepare-ci-js-deps.result == 'success' }}
-        continue-on-error: true
-        uses: actions/download-artifact@v7
-        with:
-          name: ci-js-deps
-          path: .
-      - name: Extract CI JS deps
-        if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' && env.RESOLVED_RUNNER_PROVIDER != 'namespace' && needs.prepare-ci-js-deps.result == 'success' && steps.download-ci-js-deps.outcome == 'success' }}
-        run: tar -xzf ci-js-deps.tar.gz && rm ci-js-deps.tar.gz
       - uses: ./.github/actions/setup-ci-js-deps
         if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' }}
         with:
           runner_provider: ${{ env.RESOLVED_RUNNER_PROVIDER }}
+          restore-artifact: ${{ needs.prepare-ci-js-deps.outputs.artifact-uploaded }}
       - name: Prepare results directory
         if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' }}
         run: mkdir -p tests/results
       # The "10" in this command is the total number of shards. It must be kept
       # in sync with the length of matrix.shard
       # Namespace Linux: --maxWorkers=33% (~3 workers on 8 vCPU) + 12GiB heap.
+      # GitHub-hosted (4 vCPU, 16 GB): jest.config.js's CI default of 50% (2 workers).
       - if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' }}
         run: yarn test:unit --shard=${{ matrix.shard }}/10${{ env.RESOLVED_RUNNER_PROVIDER == 'namespace' && ' --maxWorkers=33%' || '' }} --workerIdleMemoryLimit=2GB --forceExit --silent --coverageReporters=json --json --outputFile=tests/results/unit-test-results-${{ matrix.shard }}.json
         env:
@@ -1271,9 +1266,10 @@ jobs:
   merge-unit-and-component-view-tests:
     permissions:
       contents: read
+    cache-mode: none
     runs-on: >-
       ${{
-        (inputs.runner_provider != '' && inputs.runner_provider != 'inherit' && inputs.runner_provider || vars.NAMESPACE_RUNNER_LINUX || vars.NAMESPACE_RUNNER_PROVIDER || 'current') == 'namespace' &&
+        (inputs.runner_provider != '' && inputs.runner_provider != 'inherit' && inputs.runner_provider || vars.NAMESPACE_RUNNER_JEST || 'current') == 'namespace' &&
         'namespace-profile-metamask-ci-linux-small' || 'ubuntu-latest'
       }}
     env:
@@ -1281,7 +1277,7 @@ jobs:
       # directly, or a provider set through the repo variables would be ignored.
       RESOLVED_RUNNER_PROVIDER: >-
         ${{
-          (inputs.runner_provider != '' && inputs.runner_provider != 'inherit' && inputs.runner_provider || vars.NAMESPACE_RUNNER_LINUX || vars.NAMESPACE_RUNNER_PROVIDER || 'current')
+          (inputs.runner_provider != '' && inputs.runner_provider != 'inherit' && inputs.runner_provider || vars.NAMESPACE_RUNNER_JEST || 'current')
         }}
     needs:
       - get_requirements
@@ -1297,22 +1293,10 @@ jobs:
         if: ${{ env.RESOLVED_RUNNER_PROVIDER == 'namespace' }}
       - uses: actions/checkout@v6
         if: ${{ env.RESOLVED_RUNNER_PROVIDER != 'namespace' }}
-      # TEMP: artifact fallback for non-Namespace runners.
-      # Remove these two steps once Namespace passes the trial and becomes the default.
-      - name: Download CI JS deps artifact
-        id: download-ci-js-deps
-        if: ${{ env.RESOLVED_RUNNER_PROVIDER != 'namespace' && needs.prepare-ci-js-deps.result == 'success' }}
-        continue-on-error: true
-        uses: actions/download-artifact@v7
-        with:
-          name: ci-js-deps
-          path: .
-      - name: Extract CI JS deps
-        if: ${{ env.RESOLVED_RUNNER_PROVIDER != 'namespace' && needs.prepare-ci-js-deps.result == 'success' && steps.download-ci-js-deps.outcome == 'success' }}
-        run: tar -xzf ci-js-deps.tar.gz && rm ci-js-deps.tar.gz
       - uses: ./.github/actions/setup-ci-js-deps
         with:
           runner_provider: ${{ env.RESOLVED_RUNNER_PROVIDER }}
+          restore-artifact: ${{ needs.prepare-ci-js-deps.outputs.artifact-uploaded }}
       - name: Download coverage shards (Namespace)
         if: ${{ env.RESOLVED_RUNNER_PROVIDER == 'namespace' }}
         uses: namespace-actions/download-artifact@7cbad919e4b0e09f17e9d6311a444ff002992b5b # v2.0.1
@@ -1490,9 +1474,10 @@ jobs:
     name: Component view tests (${{ matrix.shard }})
     permissions:
       contents: read
+    cache-mode: none
     runs-on: >-
       ${{
-        (inputs.runner_provider != '' && inputs.runner_provider != 'inherit' && inputs.runner_provider || vars.NAMESPACE_RUNNER_LINUX || vars.NAMESPACE_RUNNER_PROVIDER || 'current') == 'namespace' &&
+        (inputs.runner_provider != '' && inputs.runner_provider != 'inherit' && inputs.runner_provider || vars.NAMESPACE_RUNNER_JEST || 'current') == 'namespace' &&
         'namespace-profile-metamask-ci-linux' || 'ubuntu-latest'
       }}
     env:
@@ -1500,12 +1485,15 @@ jobs:
       # directly, or a provider set through the repo variables would be ignored.
       RESOLVED_RUNNER_PROVIDER: >-
         ${{
-          (inputs.runner_provider != '' && inputs.runner_provider != 'inherit' && inputs.runner_provider || vars.NAMESPACE_RUNNER_LINUX || vars.NAMESPACE_RUNNER_PROVIDER || 'current')
+          (inputs.runner_provider != '' && inputs.runner_provider != 'inherit' && inputs.runner_provider || vars.NAMESPACE_RUNNER_JEST || 'current')
         }}
     if: ${{ !cancelled() && needs.get_requirements.result == 'success' && needs.get_requirements.outputs.skip_everything != 'true' }}
     needs:
       - get_requirements
       - prepare-ci-js-deps
+    # Shards finish in under 25 minutes. The 360-minute default would let a hung
+    # shard hold the PR for six hours.
+    timeout-minutes: 45
     strategy:
       fail-fast: ${{ github.event_name == 'merge_group' }}
       matrix:
@@ -1520,23 +1508,11 @@ jobs:
         if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' && env.RESOLVED_RUNNER_PROVIDER == 'namespace' }}
       - uses: actions/checkout@v6
         if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' && env.RESOLVED_RUNNER_PROVIDER != 'namespace' }}
-      # TEMP: artifact fallback for non-Namespace runners.
-      # Remove these two steps once Namespace passes the trial and becomes the default.
-      - name: Download CI JS deps artifact
-        id: download-ci-js-deps
-        if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' && env.RESOLVED_RUNNER_PROVIDER != 'namespace' && needs.prepare-ci-js-deps.result == 'success' }}
-        continue-on-error: true
-        uses: actions/download-artifact@v7
-        with:
-          name: ci-js-deps
-          path: .
-      - name: Extract CI JS deps
-        if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' && env.RESOLVED_RUNNER_PROVIDER != 'namespace' && needs.prepare-ci-js-deps.result == 'success' && steps.download-ci-js-deps.outcome == 'success' }}
-        run: tar -xzf ci-js-deps.tar.gz && rm ci-js-deps.tar.gz
       - uses: ./.github/actions/setup-ci-js-deps
         if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' }}
         with:
           runner_provider: ${{ env.RESOLVED_RUNNER_PROVIDER }}
+          restore-artifact: ${{ needs.prepare-ci-js-deps.outputs.artifact-uploaded }}
       - name: Prepare results directory
         if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' }}
         run: mkdir -p tests/results
@@ -1547,7 +1523,9 @@ jobs:
             --json \
             --outputFile=tests/results/cv-test-results-${{ matrix.shard }}.json
         env:
-          NODE_OPTIONS: ${{ env.RESOLVED_RUNNER_PROVIDER == 'namespace' && '--max-old-space-size=12288' || '--max-old-space-size=20480' }}
+          # Both runner shapes have 16 GB of RAM. A heap ceiling above physical
+          # RAM turns a heap-limit error into an exit-137 kill.
+          NODE_OPTIONS: --max-old-space-size=12288
       - name: Rename coverage report and extract test count for this shard
         if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' }}
         shell: bash
@@ -1578,9 +1556,10 @@ jobs:
       contents: read
       # PR label check for skip-cv-flakiness-detection.
       pull-requests: read
+    cache-mode: none
     runs-on: >-
       ${{
-        (inputs.runner_provider != '' && inputs.runner_provider != 'inherit' && inputs.runner_provider || vars.NAMESPACE_RUNNER_LINUX || vars.NAMESPACE_RUNNER_PROVIDER || 'current') == 'namespace' &&
+        (inputs.runner_provider != '' && inputs.runner_provider != 'inherit' && inputs.runner_provider || vars.NAMESPACE_RUNNER_JEST || 'current') == 'namespace' &&
         'namespace-profile-metamask-ci-linux' || 'ubuntu-latest'
       }}
     env:
@@ -1588,7 +1567,7 @@ jobs:
       # directly, or a provider set through the repo variables would be ignored.
       RESOLVED_RUNNER_PROVIDER: >-
         ${{
-          (inputs.runner_provider != '' && inputs.runner_provider != 'inherit' && inputs.runner_provider || vars.NAMESPACE_RUNNER_LINUX || vars.NAMESPACE_RUNNER_PROVIDER || 'current')
+          (inputs.runner_provider != '' && inputs.runner_provider != 'inherit' && inputs.runner_provider || vars.NAMESPACE_RUNNER_JEST || 'current')
         }}
     if: >-
       ${{
@@ -1610,22 +1589,10 @@ jobs:
         if: ${{ env.RESOLVED_RUNNER_PROVIDER == 'namespace' }}
       - uses: actions/checkout@v6
         if: ${{ env.RESOLVED_RUNNER_PROVIDER != 'namespace' }}
-      # TEMP: artifact fallback for non-Namespace runners.
-      # Remove these two steps once Namespace passes the trial and becomes the default.
-      - name: Download CI JS deps artifact
-        id: download-ci-js-deps
-        if: ${{ env.RESOLVED_RUNNER_PROVIDER != 'namespace' && needs.prepare-ci-js-deps.result == 'success' }}
-        continue-on-error: true
-        uses: actions/download-artifact@v7
-        with:
-          name: ci-js-deps
-          path: .
-      - name: Extract CI JS deps
-        if: ${{ env.RESOLVED_RUNNER_PROVIDER != 'namespace' && needs.prepare-ci-js-deps.result == 'success' && steps.download-ci-js-deps.outcome == 'success' }}
-        run: tar -xzf ci-js-deps.tar.gz && rm ci-js-deps.tar.gz
       - uses: ./.github/actions/setup-ci-js-deps
         with:
           runner_provider: ${{ env.RESOLVED_RUNNER_PROVIDER }}
+          restore-artifact: ${{ needs.prepare-ci-js-deps.outputs.artifact-uploaded }}
       - name: Repeat changed component view tests
         run: node .github/scripts/qa-automation/cv-flakiness/cv-flakiness-detection.mjs
         env:
@@ -1659,9 +1626,10 @@ jobs:
     # *every* matrix value, so adding `profile` below would otherwise rename these
     # checks to `Integration tests (1, namespace-profile-...)` (MCWP-813).
     name: Integration tests (${{ matrix.shard }})
+    cache-mode: none
     runs-on: >-
       ${{
-        (inputs.runner_provider != '' && inputs.runner_provider != 'inherit' && inputs.runner_provider || vars.NAMESPACE_RUNNER_LINUX || vars.NAMESPACE_RUNNER_PROVIDER || 'current') == 'namespace' &&
+        (inputs.runner_provider != '' && inputs.runner_provider != 'inherit' && inputs.runner_provider || vars.NAMESPACE_RUNNER_JEST || 'current') == 'namespace' &&
         matrix.profile || 'ubuntu-latest'
       }}
     env:
@@ -1669,12 +1637,15 @@ jobs:
       # directly, or a provider set through the repo variables would be ignored.
       RESOLVED_RUNNER_PROVIDER: >-
         ${{
-          (inputs.runner_provider != '' && inputs.runner_provider != 'inherit' && inputs.runner_provider || vars.NAMESPACE_RUNNER_LINUX || vars.NAMESPACE_RUNNER_PROVIDER || 'current')
+          (inputs.runner_provider != '' && inputs.runner_provider != 'inherit' && inputs.runner_provider || vars.NAMESPACE_RUNNER_JEST || 'current')
         }}
     if: ${{ !cancelled() && needs.get_requirements.result == 'success' && needs.get_requirements.outputs.skip_everything != 'true' }}
     needs:
       - get_requirements
       - prepare-ci-js-deps
+    # Shards finish in under 10 minutes. The 360-minute default would let a hung
+    # shard hold the PR for six hours.
+    timeout-minutes: 30
     strategy:
       fail-fast: ${{ github.event_name == 'merge_group' }}
       matrix:
@@ -1698,23 +1669,11 @@ jobs:
         if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' && env.RESOLVED_RUNNER_PROVIDER == 'namespace' }}
       - uses: actions/checkout@v6
         if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' && env.RESOLVED_RUNNER_PROVIDER != 'namespace' }}
-      # TEMP: artifact fallback for non-Namespace runners.
-      # Remove these two steps once Namespace passes the trial and becomes the default.
-      - name: Download CI JS deps artifact
-        id: download-ci-js-deps
-        if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' && env.RESOLVED_RUNNER_PROVIDER != 'namespace' && needs.prepare-ci-js-deps.result == 'success' }}
-        continue-on-error: true
-        uses: actions/download-artifact@v7
-        with:
-          name: ci-js-deps
-          path: .
-      - name: Extract CI JS deps
-        if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' && env.RESOLVED_RUNNER_PROVIDER != 'namespace' && needs.prepare-ci-js-deps.result == 'success' && steps.download-ci-js-deps.outcome == 'success' }}
-        run: tar -xzf ci-js-deps.tar.gz && rm ci-js-deps.tar.gz
       - uses: ./.github/actions/setup-ci-js-deps
         if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' }}
         with:
           runner_provider: ${{ env.RESOLVED_RUNNER_PROVIDER }}
+          restore-artifact: ${{ needs.prepare-ci-js-deps.outputs.artifact-uploaded }}
       - name: Prepare results directory
         if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' }}
         run: mkdir -p tests/results
@@ -1725,7 +1684,8 @@ jobs:
             --json \
             --outputFile=tests/results/integration-test-results-${{ matrix.shard }}.json
         env:
-          NODE_OPTIONS: ${{ env.RESOLVED_RUNNER_PROVIDER == 'namespace' && format('--max-old-space-size={0}', matrix.heap_mb) || '--max-old-space-size=20480' }}
+          # GitHub-hosted runners have 16 GB of RAM, like the 8x16 profile.
+          NODE_OPTIONS: ${{ env.RESOLVED_RUNNER_PROVIDER == 'namespace' && format('--max-old-space-size={0}', matrix.heap_mb) || '--max-old-space-size=12288' }}
       - name: Rename coverage report and extract test count for this shard
         if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' }}
         shell: bash
@@ -2074,13 +2034,15 @@ jobs:
       changed_spec_files: ${{ needs.get_requirements.outputs.changed_spec_files }}
     secrets: inherit
 
+  # On the Jest cohort switch: lcov.info is only in the artifact store of the
+  # merge job's runner provider.
   sonar-cloud:
     name: SonarCloud analysis
     permissions:
       contents: read
     runs-on: >-
       ${{
-        (inputs.runner_provider != '' && inputs.runner_provider != 'inherit' && inputs.runner_provider || vars.NAMESPACE_RUNNER_LINUX || vars.NAMESPACE_RUNNER_PROVIDER || 'current') == 'namespace' &&
+        (inputs.runner_provider != '' && inputs.runner_provider != 'inherit' && inputs.runner_provider || vars.NAMESPACE_RUNNER_JEST || 'current') == 'namespace' &&
         'namespace-profile-metamask-ci-linux' || 'ubuntu-latest'
       }}
     env:
@@ -2088,7 +2050,7 @@ jobs:
       # directly, or a provider set through the repo variables would be ignored.
       RESOLVED_RUNNER_PROVIDER: >-
         ${{
-          (inputs.runner_provider != '' && inputs.runner_provider != 'inherit' && inputs.runner_provider || vars.NAMESPACE_RUNNER_LINUX || vars.NAMESPACE_RUNNER_PROVIDER || 'current')
+          (inputs.runner_provider != '' && inputs.runner_provider != 'inherit' && inputs.runner_provider || vars.NAMESPACE_RUNNER_JEST || 'current')
         }}
     needs: merge-unit-and-component-view-tests
     # Run when merged coverage is ready even if optional integration shards failed upstream.
@@ -2253,19 +2215,21 @@ jobs:
           echo "Could not determine Quality Gate status after $MAX_ATTEMPTS attempts."
           exit 1
 
-  # TEMP: delete the ci-js-deps artifact once all consumers have finished so it
-  # does not sit in GitHub artifact storage for the full retention-days: 1
-  # window. Every push re-creates this artifact from scratch, so there is never
-  # a reason to keep it after the run's consumers are done.
-  # Remove this job together with the upload/download steps once Namespace
-  # becomes the default runner.
+  # Delete the ci-js-deps artifact once all consumers have finished so it does
+  # not sit in GitHub artifact storage for the full retention-days: 1 window.
+  # Every push re-creates this artifact from scratch, so there is never a reason
+  # to keep it after the run's consumers are done. Every job that passes
+  # restore-artifact to setup-ci-js-deps must be listed in needs.
   cleanup-ci-js-deps:
     name: Delete CI JS deps artifact
     runs-on: ubuntu-latest
     if: ${{ always() }}
     needs:
+      - lint-shards
+      - knip-check
       - unit-tests
       - component-view-tests
+      - component-view-flakiness-detection
       - integration-tests
       - merge-unit-and-component-view-tests
     permissions:

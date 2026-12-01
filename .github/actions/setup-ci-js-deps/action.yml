@@ -3,14 +3,22 @@ description: >
   Sets up node_modules and project build outputs for CI jobs.
   On Namespace runners, mounts the shared cache volume then runs
   yarn install --immutable to sync with the current yarn.lock.
-  On non-Namespace runners, skips install when node_modules is
-  already present from a same-run artifact; otherwise installs from scratch.
+  On GitHub-hosted runners, restores the same-run ci-js-deps artifact when
+  asked to; otherwise, or when the artifact is unavailable, installs from
+  scratch. GitHub-hosted runs never restore a cross-run cache.
 
 inputs:
   runner_provider:
     description: 'Runner provider (`namespace` or any GitHub-hosted value).'
     required: false
     default: 'current'
+  restore-artifact:
+    description: >-
+      When `true` on a GitHub-hosted runner, extract the ci-js-deps artifact
+      uploaded by the prepare-ci-js-deps job of this run. A missing or failed
+      download falls back to a full install.
+    required: false
+    default: 'false'
 
 runs:
   using: 'composite'
@@ -25,10 +33,25 @@ runs:
           node_modules
           .yarn/cache
 
-    # Run before setup-node so yarn cache is only enabled when this job installs deps.
-    # When node_modules comes from the ci-js-deps artifact, skipping cache avoids a
-    # post-job "Path Validation Error" from actions/setup-node trying to save a
-    # cache path that was never populated.
+    # A same-run artifact is written by a job of this run from this run's
+    # checkout, so it carries no more trust than the code under test. A
+    # cross-run cache can be written by any run in the base branch scope.
+    - name: Download CI JS deps artifact
+      id: download
+      if: ${{ inputs.runner_provider != 'namespace' && inputs.restore-artifact == 'true' }}
+      continue-on-error: true
+      uses: actions/download-artifact@v7
+      with:
+        name: ci-js-deps
+        path: ${{ runner.temp }}/ci-js-deps
+
+    - name: Extract CI JS deps
+      if: ${{ steps.download.outcome == 'success' }}
+      shell: bash
+      run: |
+        tar --zstd -xf "${RUNNER_TEMP}/ci-js-deps/ci-js-deps.tar.zst"
+        rm -rf "${RUNNER_TEMP}/ci-js-deps"
+
     - name: Determine if install is needed
       id: check-deps
       shell: bash
@@ -46,11 +69,11 @@ runs:
     - uses: actions/setup-node@v6
       with:
         node-version-file: '.nvmrc'
-        cache: ${{ inputs.runner_provider != 'namespace' && steps.check-deps.outputs.needs-install == 'true' && 'yarn' || '' }}
+        package-manager-cache: false
 
     # Namespace: always run install so the shared volume stays in sync with yarn.lock.
-    # Non-Namespace: skip install when node_modules was extracted from a same-run
-    # artifact; run install when starting from a clean workspace.
+    # GitHub-hosted: skip install when node_modules was extracted from the
+    # same-run artifact; run install when starting from a clean workspace.
     - name: Install Yarn dependencies with retry
       if: ${{ steps.check-deps.outputs.needs-install == 'true' }}
       uses: nick-fields/retry@ad984534de44a9489a53aefd81eb77f87c70dc60 #v4
