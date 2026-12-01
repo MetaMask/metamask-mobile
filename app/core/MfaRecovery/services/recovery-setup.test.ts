@@ -62,14 +62,12 @@ describe('findSocialIdentifier', () => {
     ).toBeUndefined();
   });
 
-  it('matches the issuer namespace with a trailing slash', () => {
+  it('does not match the issuer namespace with a trailing slash', () => {
     const trailingSlash = {
       ...AUTH_SOCIAL_IDENTIFIER,
       namespace: `${AUTH_SOCIAL_IDENTIFIER.namespace}/`,
     };
-    expect(findSocialIdentifier([trailingSlash], GOOGLE_LOGIN)).toBe(
-      trailingSlash,
-    );
+    expect(findSocialIdentifier([trailingSlash], GOOGLE_LOGIN)).toBeUndefined();
   });
 
   it("returns Auth's Telegram identifier for a Telegram login", () => {
@@ -124,6 +122,24 @@ describe('getRegistrationIdentifiers', () => {
       AUTH_SOCIAL_IDENTIFIER,
       AUTH_PASSKEY_IDENTIFIER,
     ]);
+  });
+
+  it('throws social_identifier_not_approved when only a trailing-slash issuer is approved', () => {
+    expect(() =>
+      getRegistrationIdentifiers(
+        [
+          {
+            ...AUTH_SOCIAL_IDENTIFIER,
+            namespace: `${AUTH_SOCIAL_IDENTIFIER.namespace}/`,
+          },
+        ],
+        SIWE_IDENTIFIER,
+        [],
+        GOOGLE_LOGIN,
+      ),
+    ).toThrow(
+      expect.objectContaining({ code: 'social_identifier_not_approved' }),
+    );
   });
 
   it('throws social_identifier_not_approved when Auth approved no social identifier for the login', () => {

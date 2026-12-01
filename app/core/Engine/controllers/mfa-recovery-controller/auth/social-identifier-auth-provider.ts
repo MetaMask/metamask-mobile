@@ -96,11 +96,12 @@ const resolveSocialAuthConnection = (
     );
   }
 
-  const issuer = identifier.namespace.replace(/\/$/u, '');
-  const authConnection = getSocialAuthConnection(issuer);
+  const authConnection = getSocialAuthConnection(identifier.namespace);
 
   if (!authConnection) {
-    throw new Error(`MFA recovery: unsupported OIDC issuer ${issuer}`);
+    throw new Error(
+      `MFA recovery: unsupported OIDC issuer ${identifier.namespace}`,
+    );
   }
 
   return authConnection;

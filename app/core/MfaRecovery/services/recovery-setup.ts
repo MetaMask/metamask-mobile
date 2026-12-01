@@ -27,17 +27,10 @@ export function getMfaRecoveryStatus(
   return state.envelope === undefined ? 'NotEnabled' : 'Enabled';
 }
 
-function trimTrailingSlash(namespace: string): string {
-  let end = namespace.length;
-  while (end > 0 && namespace[end - 1] === '/') {
-    end -= 1;
-  }
-  return namespace.slice(0, end);
-}
-
 /**
- * Picks Auth's social identifier for the seedless social login, matched by
- * the login's OIDC issuer.
+ * Picks Auth's social identifier for the seedless social login. The namespace
+ * must equal the login's OIDC issuer exactly, because the library validates
+ * seedless auth data with an exact lookup. A trailing slash never matches.
  */
 export function findSocialIdentifier(
   authIdentifiers: readonly Identifier[],
@@ -48,8 +41,7 @@ export function findSocialIdentifier(
     : undefined;
   return authIdentifiers.find(
     (identifier) =>
-      identifier.type === 'social' &&
-      trimTrailingSlash(identifier.namespace) === namespace,
+      identifier.type === 'social' && identifier.namespace === namespace,
   );
 }
 

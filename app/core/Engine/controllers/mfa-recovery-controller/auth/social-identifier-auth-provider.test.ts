@@ -228,6 +228,22 @@ describe('SocialIdentifierAuthProvider', () => {
     expect(mockCreateLoginHandler).not.toHaveBeenCalled();
   });
 
+  it('rejects an issuer with a trailing slash instead of trimming it', async () => {
+    const provider = new SocialIdentifierAuthProvider();
+
+    await expect(
+      provider.getKeyBoundIdentifierLogin({
+        identifier: { ...SOCIAL, namespace: 'https://accounts.google.com/' },
+        proofPublicKey: PROOF_PUBLIC_KEY,
+        requestHash: REQUEST_HASH,
+        notAfter: NOT_AFTER,
+      }),
+    ).rejects.toThrow(
+      'MFA recovery: unsupported OIDC issuer https://accounts.google.com/',
+    );
+    expect(mockCreateLoginHandler).not.toHaveBeenCalled();
+  });
+
   it('rejects issuers that are not supported social providers', async () => {
     const provider = new SocialIdentifierAuthProvider();
 
