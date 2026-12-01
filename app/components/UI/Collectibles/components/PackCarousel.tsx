@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Linking, useWindowDimensions } from 'react-native';
+import { useLinkProps } from '@react-navigation/native';
 import Animated, {
   Easing,
   cancelAnimation,
@@ -30,10 +31,13 @@ import {
 } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../locales/i18n';
 import { useFormatters } from '../../../hooks/useFormatters';
+import { useNetworkTier } from '../../../../hooks/useNetworkTier';
+import { getHardwareTier } from '../../../../util/deviceCapability';
 import { View } from '../../primitives/View';
 import { Pressable } from '../../primitives/Pressable';
 import { usePopularPacks } from '../hooks/usePopularPacks';
 import type { AvailablePopularPack } from '../types/packs';
+import { collectiblesRoutes, type CollectiblesParamList } from '../routeNames';
 import { collectiblesTestIds } from '../Collectibles.testIds';
 
 const slotRatio = 0.62;
@@ -50,10 +54,14 @@ function PackCarouselItem({
   pack,
   onPress,
   isFocused,
+  shouldRenderArtwork,
+  isLowHardware,
 }: {
   pack: AvailablePopularPack;
   onPress: () => void;
   isFocused: boolean;
+  shouldRenderArtwork: boolean;
+  isLowHardware: boolean;
 }) {
   const imageUrl = pack.imageUrl;
   const translateY = useSharedValue(0);
@@ -64,7 +72,7 @@ function PackCarouselItem({
   useEffect(() => {
     cancelAnimation(translateY);
 
-    if (isFocused) {
+    if (isFocused && shouldRenderArtwork && !isLowHardware) {
       translateY.value = -3;
       translateY.value = withRepeat(
         withTiming(3, {
@@ -78,7 +86,7 @@ function PackCarouselItem({
     }
 
     translateY.value = withTiming(0, { duration: 250 });
-  }, [isFocused, translateY]);
+  }, [isFocused, isLowHardware, shouldRenderArtwork, translateY]);
 
   return (
     <Pressable
@@ -89,7 +97,7 @@ function PackCarouselItem({
       onPress={onPress}
       testID={collectiblesTestIds.packCarouselPack(pack.code)}
     >
-      {imageUrl && (
+      {imageUrl && shouldRenderArtwork && (
         <Animated.View style={bobStyle}>
           <View className="h-[420px] w-[250px]">
             <Image
@@ -117,9 +125,20 @@ function PackCarouselContent({ packs }: Props) {
   const tw = useTailwind();
   const { width } = useWindowDimensions();
   const { formatCurrency } = useFormatters();
+  const [hardwareTier] = useState(() => getHardwareTier());
+  const networkTier = useNetworkTier();
+  const isLowHardware = hardwareTier === 'LOW';
   const carouselRef = useRef<CarouselRef>(null);
   const [index, setIndex] = useState(0);
   const pack = packs[index] ?? packs[0];
+  const buySheetLink = useLinkProps<CollectiblesParamList>({
+    screen: collectiblesRoutes.buySheet,
+    params: {
+      packCode: pack.code,
+      name: pack.name,
+      priceUsd: pack.priceUsd,
+    },
+  });
   const slot = width * slotRatio;
   const centerOffset = (width - slot) / 2;
 
@@ -127,12 +146,16 @@ function PackCarouselContent({ packs }: Props) {
     'worklet';
     const distance = Math.abs(relativeProgress);
     const tilt = Math.max(-1, Math.min(1, relativeProgress));
+    const motionScale = isLowHardware ? 0.35 : 1;
     return {
       transform: [
         { perspective: 800 },
         { translateX: centerOffset + relativeProgress * slot },
-        { rotateY: `${-28 * tilt}deg` },
-        { scale: 1.03 - 0.07 * Math.min(distance, 1) },
+        { rotateY: `${-28 * motionScale * tilt}deg` },
+        {
+          scale:
+            1 + 0.03 * motionScale - 0.07 * motionScale * Math.min(distance, 1),
+        },
       ],
       opacity: Math.max(0, 1 - 0.08 * distance - (distance > 1.6 ? 1 : 0)),
       zIndex: 10 - Math.round(distance * 2),
@@ -159,6 +182,11 @@ function PackCarouselContent({ packs }: Props) {
       pack={item}
       onPress={() => focusPack(itemIndex)}
       isFocused={itemIndex === index}
+      isLowHardware={isLowHardware}
+      shouldRenderArtwork={
+        networkTier !== 'NONE' &&
+        (networkTier !== 'SLOW_CELLULAR' || itemIndex === index)
+      }
     />
   );
 
@@ -208,6 +236,7 @@ function PackCarouselContent({ packs }: Props) {
       </View>
       <View className="px-4 pt-6">
         <Button
+          {...buySheetLink}
           variant={ButtonVariant.Primary}
           isFullWidth
           testID={collectiblesTestIds.packCarouselOpenButton}
