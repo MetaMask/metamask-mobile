@@ -14195,6 +14195,24 @@
       "unavailable": "Unavailable"
     },
     "membership_value": "Membership value",
+    "details": {
+      "total_earned": "Total earned",
+      "member_since": "Member since {{date}}",
+      "maximize_title": "Maximize your earnings with MetaMask Orange",
+      "values_note": "Values based on entire membership period.",
+      "money_earnings": "Money earnings",
+      "card_earnings": "Card earnings",
+      "swaps_earnings": "Swaps earnings",
+      "predict_earnings": "Predict earnings",
+      "perps_earnings": "Perps earnings",
+      "go_to_money": "Go to Money",
+      "go_to_card": "Go to Card",
+      "go_to_swaps": "Go to Swaps",
+      "go_to_predict": "Go to Predict",
+      "go_to_perps": "Go to Perps",
+      "contact_support": "Contact support",
+      "learn_more": "Learn more"
+    },
     "your_benefits": {
       "title": "Your benefits",
       "money": "Money",

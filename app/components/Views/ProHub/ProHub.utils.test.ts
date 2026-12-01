@@ -10,6 +10,7 @@ import {
 import I18n from '../../../../locales/i18n';
 import {
   canResumeMembership,
+  formatMemberSince,
   formatSignedEarnings,
   hasPositiveEarnings,
   formatSubscriptionPeriodEnd,
@@ -402,5 +403,54 @@ describe('isCancelBlocked', () => {
 
   it('is false when there is no subscription', () => {
     expect(isCancelBlocked(undefined)).toBe(false);
+  });
+});
+
+describe('formatMemberSince', () => {
+  const originalLocale = I18n.locale;
+
+  beforeEach(() => {
+    I18n.locale = 'en';
+  });
+
+  afterEach(() => {
+    I18n.locale = originalLocale;
+  });
+
+  it('formats the month and year of the current period start', () => {
+    const subscription = createSubscription({
+      currentPeriodStart: '2027-01-15T10:00:00.000Z',
+    });
+
+    expect(formatMemberSince(subscription)).toBe('January 2027');
+  });
+
+  it('prefers the trial start over the current period start', () => {
+    const subscription = createSubscription({
+      trialStart: '2026-11-30T12:00:00.000Z',
+      currentPeriodStart: '2027-01-15T10:00:00.000Z',
+    });
+
+    expect(formatMemberSince(subscription)).toBe('November 2026');
+  });
+
+  it('uses UTC so a month start does not slip to the month before', () => {
+    const subscription = createSubscription({
+      currentPeriodStart: '2027-02-01T00:00:00.000Z',
+    });
+
+    expect(formatMemberSince(subscription)).toBe('February 2027');
+  });
+
+  it('returns undefined without a subscription', () => {
+    expect(formatMemberSince(undefined)).toBeUndefined();
+  });
+
+  it('returns undefined for an unparseable date', () => {
+    const subscription = createSubscription({
+      currentPeriodStart: 'not-a-date',
+    });
+
+    expect(formatMemberSince(subscription)).toBeUndefined();
   });
 });

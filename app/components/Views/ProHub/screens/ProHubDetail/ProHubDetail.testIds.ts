@@ -1,0 +1,18 @@
+export const ProHubDetailTestIds = {
+  MEMBERSHIP_VALUE: 'pro-hub-membership-value',
+  MONEY_EARNINGS: 'pro-hub-money-earnings',
+  CARD_EARNINGS: 'pro-hub-card-earnings',
+  SWAPS_EARNINGS: 'pro-hub-swaps-earnings',
+  PREDICT_EARNINGS: 'pro-hub-predict-earnings',
+  PERPS_EARNINGS: 'pro-hub-perps-earnings',
+  PRIORITY_SUPPORT: 'pro-hub-priority-support',
+  TRANSACTION_PROTECTION: 'pro-hub-transaction-protection',
+  BACK_BUTTON: (screenTestId: string) => `${screenTestId}-back-button`,
+  PLACEHOLDER: (screenTestId: string) => `${screenTestId}-placeholder`,
+  CTA_BUTTON: (screenTestId: string) => `${screenTestId}-cta-button`,
+  TOTAL_LABEL: 'pro-hub-membership-value-total-label',
+  TOTAL_VALUE: 'pro-hub-membership-value-total',
+  MEMBER_SINCE: 'pro-hub-membership-value-member-since',
+  MAXIMIZE_TITLE: 'pro-hub-membership-value-maximize-title',
+  VALUES_NOTE: 'pro-hub-membership-value-values-note',
+} as const;
