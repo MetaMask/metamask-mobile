@@ -8,7 +8,7 @@ import NavigationService from '../../../../core/NavigationService';
 import Routes from '../../../../constants/navigation/Routes';
 import { selectLocalActivityItemsByIdentifier } from '../../../../selectors/activity';
 import decodeTransaction from '../../TransactionElement/utils';
-import BaseNotification from '../../../../component-library/components-temp/BaseNotification';
+import useNotificationToast from '../useNotificationToast';
 import { collectibleContractsSelector } from '../../../../reducers/collectibles';
 import {
   selectChainId,
@@ -47,6 +47,8 @@ function TransactionNotification(props) {
   const store = useStore();
   const [transactionElement, setTransactionElement] = useState(undefined);
   const [tx, setTx] = useState({});
+  const [resolvedNotificationKey, setResolvedNotificationKey] =
+    useState(undefined);
 
   const onPressNotification = useCallback(() => {
     onDismissComplete?.();
@@ -88,6 +90,8 @@ function TransactionNotification(props) {
     transactions,
   ]);
 
+  const currentNotificationKey = `${currentNotification.transaction.id}:${currentNotification.status}`;
+
   const onCloseNotification = useCallback(() => {
     setTimeout(() => onClose(), 1000);
   }, [onClose]);
@@ -98,7 +102,10 @@ function TransactionNotification(props) {
         ({ id }) => id === currentNotification.transaction.id,
       );
 
-      if (!tx) return;
+      if (!tx) {
+        setResolvedNotificationKey(currentNotificationKey);
+        return;
+      }
 
       const {
         selectedAddress,
@@ -131,12 +138,14 @@ function TransactionNotification(props) {
       });
       setTx(tx);
       setTransactionElement(transactionElement);
+      setResolvedNotificationKey(currentNotificationKey);
     }
     getTransactionInfo();
   }, [
     transactions,
     smartTransactions,
     currentNotification.transaction.id,
+    currentNotificationKey,
     props,
   ]);
 
@@ -154,24 +163,26 @@ function TransactionNotification(props) {
 
   // Don't show submitted notification for STX b/c we only know when it's confirmed,
   // o/w a submitted notification will show up after it's confirmed, then a confirmed notification will show up immediately after
-  if (shouldSkipSubmittedSmartTransaction) {
-    return null;
-  }
+  //
+  // The toast waits for the transaction to be decoded so it opens with its final
+  // title instead of being replaced a moment later.
+  useNotificationToast({
+    id: currentNotification.id,
+    status: currentNotification.status,
+    data: {
+      ...tx?.txParams,
+      ...currentNotification.transaction,
+      title: transactionElement?.notificationKey,
+    },
+    dismissDuration,
+    enabled:
+      !shouldSkipSubmittedSmartTransaction &&
+      resolvedNotificationKey === currentNotificationKey,
+    onPress: onPressNotification,
+    onDismissComplete,
+  });
 
-  return (
-    <BaseNotification
-      status={currentNotification.status}
-      data={{
-        ...tx?.txParams,
-        ...currentNotification.transaction,
-        title: transactionElement?.notificationKey,
-      }}
-      onPress={onPressNotification}
-      onHide={onCloseNotification}
-      onDismissComplete={onDismissComplete}
-      dismissDuration={dismissDuration}
-    />
-  );
+  return null;
 }
 
 TransactionNotification.propTypes = {
