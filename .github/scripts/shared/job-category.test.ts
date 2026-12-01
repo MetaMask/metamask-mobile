@@ -35,6 +35,26 @@ function categoryFor(jobName: string): Category | undefined {
 
 describe('job classification patterns', () => {
   it.each([
+    [
+      'Appium Smoke Tests (Android) / appium-android-smoke (SmokePredictions, predictions, 1, 1) / appium-predictions-android-smoke-1',
+      'alwaysRetryable',
+    ],
+    [
+      'Appium Smoke Tests (iOS) / appium-ios-smoke (SmokePerps, perps, 1, 4) / appium-perps-ios-smoke-1',
+      'alwaysRetryable',
+    ],
+    [
+      'Appium Smoke Tests (Android) / Compute shard matrix',
+      'retryableOnTransientError',
+    ],
+    [
+      'Appium Smoke Tests (iOS) / Compute shard matrix',
+      'retryableOnTransientError',
+    ],
+    [
+      'Appium Smoke Tests (Android) / prime-android-emulator-snapshot / Prime Android golden emulator snapshot',
+      'retryableOnTransientError',
+    ],
     ['Report Fixture Validation', 'retryableOnTransientError'],
     ['Ship JS bundle size check', 'retryableOnTransientError'],
     ['Run Performance Tests (PR)', 'retryableOnTransientError'],
@@ -47,5 +67,11 @@ describe('job classification patterns', () => {
 
   it('leaves a job with no pattern unmatched', () => {
     expect(categoryFor('Totally New CI Job')).toBeUndefined();
+  });
+
+  it('leaves a new Appium setup job unmatched until it is listed', () => {
+    expect(
+      categoryFor('Appium Smoke Tests (Android) / A new setup job'),
+    ).toBeUndefined();
   });
 });

@@ -26,7 +26,10 @@
     // and are typically flaky (element visibility timeouts, etc.)
     "alwaysRetryable": {
       "patterns": [
-        "^Appium Smoke Tests",
+        // Only the shard jobs, e.g. "Appium Smoke Tests (Android) / appium-android-smoke (...) / appium-<slug>-android-smoke-N".
+        // The setup jobs in the same workflow (Compute shard matrix, Prime
+        // Android golden emulator snapshot) are in retryableOnTransientError.
+        "^Appium Smoke Tests.* / appium-.*-smoke",
         "appium-.*-smoke",
         "^E2E",
         "^e2e-",
@@ -39,6 +42,11 @@
     // transient pattern from the global transientErrorPatterns list.
     "retryableOnTransientError": {
       "patterns": [
+        // Appium setup jobs. A deterministic bug in shard computation or
+        // emulator priming should not be retried as flaky E2E, so these are
+        // transient-only, unlike the shard jobs in alwaysRetryable.
+        "^Appium Smoke Tests \\((Android|iOS)\\) / Compute shard matrix",
+        "^Appium Smoke Tests \\(Android\\) / prime-android-emulator-snapshot",
         "^Build Android",
         "^Build iOS",
         "^Build.*APK",
