@@ -189,6 +189,25 @@ If the user asks to implement a ticket directly from Jira:
 4. Implement the ticket as prompted
 5. Use screenshots for feedback if needed
 
+### Committing and Pushing
+
+Git hooks (Husky) are opt-in, so the pre-commit hook may not be installed in your clone, worktree, or sandbox. Do not rely on it. Run the same checks yourself:
+
+1. **Before every commit**: stage your changes, run `yarn lint-staged`, then re-stage anything it modified (`git add -u`) before committing. `lint-staged` only sees staged files, so running it after the commit checks nothing.
+2. **Before the first push on a branch**: lint every changed file against the base branch, to catch commits that skipped the commit-time check:
+
+   ```bash
+   FILES=$(git diff --name-only --diff-filter=d origin/main...HEAD -- '*.js' '*.jsx' '*.ts' '*.tsx')
+   if [ -n "$FILES" ]; then
+     yarn prettier --check $FILES && yarn oxlint $FILES && yarn eslint $FILES
+   fi
+   ```
+
+   Fix any failures yourself (`prettier --write`, `eslint --fix`) and commit the fixes.
+
+3. **Don't skip the checks by default.** If a check fails, fix the cause first. Bypassing (`git commit --no-verify` / `-n`, `HUSKY=0`) is allowed when the user asks for it, or when the checks cannot run for an environmental reason (missing `node_modules`, out of memory) and cannot be fixed. Never bypass just to get past lint errors. When you do bypass, say so in your reply and give the reason, so the user knows the commit was not verified locally.
+4. **Do not change git config.** Do not run `yarn git:hooks:install` or set `core.hooksPath` unless the user asks.
+
 ## Documentation References
 
 | Documentation             | Path                                         |

@@ -115,7 +115,7 @@ export function Carousel<T>({
               width: isLastItem ? cardWidth : slotWidth,
               ...(isLastItem ? {} : { paddingRight: gap }),
             })}
-            twClassName="rounded-[20px] overflow-hidden"
+            className="overflow-hidden rounded-[20px]"
             testID={`${idPrefix}-card-${index}`}
           >
             {isLoading ? (

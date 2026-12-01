@@ -70,7 +70,7 @@ const Header = ({
 }: {
   children: React.ReactNode;
   twClassName?: string;
-}) => <Box twClassName={twClassName}>{children}</Box>;
+}) => <Box className={twClassName}>{children}</Box>;
 
 const Title = ({
   children,
@@ -116,24 +116,24 @@ const Body = ({
 }: {
   children: React.ReactNode;
   twClassName?: string;
-}) => <Box twClassName={twClassName}>{children}</Box>;
+}) => <Box className={twClassName}>{children}</Box>;
 
 const Actions = ({ children }: { children: React.ReactNode }) => (
-  <Box twClassName="flex-row gap-2 pt-2">{children}</Box>
+  <Box className="flex-row gap-2 pt-2">{children}</Box>
 );
 
 const Action = ({ children }: { children: React.ReactNode }) => (
-  <Box twClassName="min-w-0 flex-1">{children}</Box>
+  <Box className="min-w-0 flex-1">{children}</Box>
 );
 
 const Footer = ({ children, testID }: RootProps) => (
-  <Box twClassName="flex-row items-center justify-between" testID={testID}>
+  <Box className="flex-row items-center justify-between" testID={testID}>
     {children}
   </Box>
 );
 
 const FooterLeading = ({ children }: { children: React.ReactNode }) => (
-  <Box twClassName="flex-1 flex-row items-center gap-3">{children}</Box>
+  <Box className="flex-1 flex-row items-center gap-3">{children}</Box>
 );
 
 const MetadataTag = ({
@@ -185,7 +185,7 @@ const MoreMarkets = ({
       onPress={onPress}
       testID={testID}
     >
-      <Box twClassName="flex-row items-center">
+      <Box className="flex-row items-center">
         <Text
           variant={TextVariant.BodyXs}
           fontWeight={FontWeight.Medium}
@@ -216,17 +216,17 @@ const HeaderRowRoot = ({
   children: React.ReactNode;
   testID?: string;
 }) => (
-  <Box twClassName="gap-3" testID={testID}>
+  <Box className="gap-3" testID={testID}>
     <Box
-      twClassName="flex-row items-center justify-between gap-3 px-4"
+      className="flex-row items-center justify-between gap-3 px-4"
       testID={testID ? `${testID}-row` : undefined}
     >
       {children}
     </Box>
     {/* iOS draws a one-sided dashed border solid, so clip a dashed box to its top edge. */}
-    <Box twClassName="h-px overflow-hidden">
+    <Box className="h-px overflow-hidden">
       <Box
-        twClassName="h-1 border border-dashed border-muted"
+        className="h-1 border border-dashed border-muted"
         testID={testID ? `${testID}-divider` : undefined}
       />
     </Box>
@@ -318,7 +318,7 @@ const OutcomeRow = ({
 
   return (
     <SharedOutcomeRow.Root>
-      <Box twClassName="min-w-0 flex-1 flex-row items-center gap-2">
+      <Box className="min-w-0 flex-1 flex-row items-center gap-2">
         {imageUrl ? (
           <AvatarBase
             size={AvatarBaseSize.Lg}
