@@ -42,10 +42,13 @@ const CARD_FRONT_ASSET_NAME = 'DigitalCard-NewBrand';
  * never modified). The RiveView is scaled so the artboard's 851-wide card
  * face spans the static card's width (Fit.Contain) — see the layout below.
  */
-const ARTBOARD_WIDTH = 1192;
-/** The card's size inside the artboard (centred, measured from the file). */
+const ARTBOARD_WIDTH = 981;
+const ARTBOARD_HEIGHT = 1209;
+/** The card's size and top-left position inside the artboard. */
 const CARD_IN_ARTBOARD_WIDTH = 851;
-const ARTBOARD_HEIGHT = 754;
+const CARD_IN_ARTBOARD_HEIGHT = 540;
+const CARD_IN_ARTBOARD_X = 65;
+const CARD_IN_ARTBOARD_Y = 334;
 
 const styles = StyleSheet.create({
   hidden: {
@@ -53,6 +56,11 @@ const styles = StyleSheet.create({
   },
   absolute: {
     position: 'absolute',
+  },
+  topLeft: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
   },
   overflowVisible: {
     overflow: 'visible',
@@ -94,10 +102,10 @@ export interface CardFreezeUnfreezeAnimationProps {
  * `freeze` trigger when the card is frozen and `unfreeze` when it is
  * unfrozen, via the "Card" view model's trigger properties.
  *
- * The RiveView scales the whole artboard (1192×754, the .riv file is
+ * The RiveView scales the whole artboard (981×1209, the .riv file is
  * untouched) so its 851-wide card face spans the card art's width — the
- * view is rendered at width × 1192/851 with Fit.Contain, centred on the
- * card art's position. `pointerEvents="none"` on the overlay lets touches
+ * view is rendered at width × 981/851 with Fit.Contain, offset so the
+ * artboard's card lands on the card art's position. `pointerEvents="none"` on the overlay lets touches
  * pass through to the tiles below.
  *
  * The static card art stays visible until the Rive view is ready, and it is
@@ -213,10 +221,11 @@ const CardFreezeUnfreezeAnimation = ({
 
   // -- Layout ---------------------------------------------------------------
   // The static card's dimensions (for the fallback image).
-  const cardHeight = width / (851 / 540);
+  const scale = width / CARD_IN_ARTBOARD_WIDTH;
+  const cardHeight = CARD_IN_ARTBOARD_HEIGHT * scale;
   // Size the whole artboard so its card lands exactly on the static card.
-  const riveWidth = (width * ARTBOARD_WIDTH) / CARD_IN_ARTBOARD_WIDTH;
-  const riveHeight = (riveWidth * ARTBOARD_HEIGHT) / ARTBOARD_WIDTH;
+  const riveWidth = ARTBOARD_WIDTH * scale;
+  const riveHeight = ARTBOARD_HEIGHT * scale;
   // Keep the Rive view hidden (static card showing) until the native view
   // says it is ready and has drawn at its final size; its first frames can be
   // drawn before the view is sized, which reads as a brief blow-up. The flag
@@ -255,8 +264,15 @@ const CardFreezeUnfreezeAnimation = ({
       {(!needsRive || !isRiveReady || !hasLaidOut) && (
         <Image
           source={animate ? cardFrontFullRes : fallbackSource}
-          // The static art has no ice, so dim a frozen card like CardImage.
-          style={[StyleSheet.absoluteFill, isFrozen && styles.frozenFallback]}
+          // Explicit size: iOS gives a bundled image its intrinsic size
+          // (851×540pt here) when the style sets none, overriding insets.
+          // Without Rive the static art has no ice, so a frozen card is
+          // dimmed like CardImage; with Rive the ice starts from the clean card.
+          style={[
+            styles.topLeft,
+            { width, height: cardHeight },
+            isFrozen && !animate && styles.frozenFallback,
+          ]}
           resizeMode="contain"
           accessible={false}
         />
@@ -272,8 +288,8 @@ const CardFreezeUnfreezeAnimation = ({
             {
               width: riveWidth,
               height: riveHeight,
-              left: (width - riveWidth) / 2,
-              top: (cardHeight - riveHeight) / 2,
+              left: -CARD_IN_ARTBOARD_X * scale,
+              top: -CARD_IN_ARTBOARD_Y * scale,
             },
             !hasLaidOut && styles.hidden,
           ]}
