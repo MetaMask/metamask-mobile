@@ -504,53 +504,49 @@ describe('ProHub', () => {
       expect(managePlansButton).toBeOnTheScreen();
     });
 
-    it('renders the stat rows and no banner for a membership without an alert', () => {
+    it('renders the benefit cards and no banner for a membership without an alert', () => {
       const { getByTestId, queryByTestId } = renderProHub();
 
-      const lifetimeEarningsSection = getByTestId(
-        ProHubTestIds.LIFETIME_EARNINGS_SECTION,
-      );
-      const moneyBalanceRow = getByTestId(ProHubTestIds.MONEY_BALANCE_ROW);
-      const musdBackRow = getByTestId(ProHubTestIds.MUSD_BACK_ROW);
+      const moneyCard = ProHubTestIds.BENEFIT_CARD('money');
+      const cardCard = ProHubTestIds.BENEFIT_CARD('card');
 
       expect(queryByTestId(ProHubTestIds.MEMBERSHIP_BANNER)).toBeNull();
-      expect(
-        within(lifetimeEarningsSection).getAllByText('$12.50'),
-      ).toHaveLength(1);
-      expect(lifetimeEarningsSection).not.toHaveTextContent(toRegex('$86.42'));
-      expect(moneyBalanceRow).toHaveTextContent(
-        toRegex(
-          strings('pro_hub.money_balance', {
-            apy: '4.1%',
-          }),
-        ),
+      expect(getByTestId(ProHubTestIds.YOUR_BENEFITS_TITLE)).toHaveTextContent(
+        strings('pro_hub.your_benefits.title'),
       );
-      expect(moneyBalanceRow).toHaveTextContent(toRegex('$12.50'));
-      expect(musdBackRow).toHaveTextContent(
-        toRegex(
-          strings('pro_hub.musd_back', {
-            rate: `${MOCK_PRO_HUB_STATS.musdBackRate}%`,
-          }),
-        ),
+      expect(getByTestId(`${moneyCard}-title`)).toHaveTextContent(
+        strings('pro_hub.your_benefits.money'),
       );
-      expect(musdBackRow).toHaveTextContent(
-        toRegex(MOCK_PRO_HUB_STATS.musdBack),
+      expect(getByTestId(`${moneyCard}-rate`)).toHaveTextContent(
+        strings('pro_hub.your_benefits.apy', { apy: '4.1%' }),
       );
-      expect(queryByTestId(`${ProHubTestIds.MUSD_BACK_ROW}-lock`)).toBeNull();
+      expect(getByTestId(`${moneyCard}-earnings`)).toHaveTextContent('+$12.50');
+      expect(getByTestId(`${cardCard}-title`)).toHaveTextContent(
+        strings('pro_hub.your_benefits.card'),
+      );
+      expect(getByTestId(`${cardCard}-rate`)).toHaveTextContent(
+        strings('pro_hub.your_benefits.back', {
+          rate: `${MOCK_PRO_HUB_STATS.musdBackRate}%`,
+        }),
+      );
+      expect(getByTestId(`${cardCard}-earnings`)).toHaveTextContent(
+        MOCK_PRO_HUB_STATS.musdBack,
+      );
+      expect(queryByTestId(`${cardCard}-lock`)).toBeNull();
     });
 
-    it('shows a lock instead of the mUSD back amount while a provisional free trial is still funding', () => {
-      const { getByTestId, queryByText } = renderProHub({
+    it('shows a lock instead of the card earnings while a provisional free trial is still funding', () => {
+      const { getByTestId, queryByTestId } = renderProHub({
         status: SUBSCRIPTION_STATUSES.provisional,
         trialPeriodDays: 14,
       });
 
-      const musdBackRow = getByTestId(ProHubTestIds.MUSD_BACK_ROW);
-      const lock = getByTestId(`${ProHubTestIds.MUSD_BACK_ROW}-lock`);
+      const cardCard = ProHubTestIds.BENEFIT_CARD('card');
+      const lock = getByTestId(`${cardCard}-lock`);
 
       expect(lock).toBeOnTheScreen();
-      expect(musdBackRow).toContainElement(lock);
-      expect(queryByText(MOCK_PRO_HUB_STATS.musdBack)).toBeNull();
+      expect(getByTestId(cardCard)).toContainElement(lock);
+      expect(queryByTestId(`${cardCard}-earnings`)).toBeNull();
       expect(
         getByTestId(ProHubTestIds.UNLOCK_MORE_VALUE_DESCRIPTION),
       ).toHaveTextContent(
@@ -558,15 +554,18 @@ describe('ProHub', () => {
       );
     });
 
-    it('shows a lock instead of the mUSD back amount during a free trial', () => {
-      const { getByTestId, queryByText } = renderProHub({ isTrialing: true });
+    it('shows a lock instead of the card earnings during a free trial', () => {
+      const { getByTestId, queryByTestId } = renderProHub({ isTrialing: true });
 
-      const musdBackRow = getByTestId(ProHubTestIds.MUSD_BACK_ROW);
-      const lock = getByTestId(`${ProHubTestIds.MUSD_BACK_ROW}-lock`);
+      const cardCard = ProHubTestIds.BENEFIT_CARD('card');
+      const lock = getByTestId(`${cardCard}-lock`);
 
       expect(lock).toBeOnTheScreen();
-      expect(musdBackRow).toContainElement(lock);
-      expect(queryByText(MOCK_PRO_HUB_STATS.musdBack)).toBeNull();
+      expect(lock).toHaveProp(
+        'accessibilityLabel',
+        strings('pro_hub.musd_back_locked'),
+      );
+      expect(queryByTestId(`${cardCard}-earnings`)).toBeNull();
     });
 
     it('shows placeholders while premium interest and vault rate are unavailable', () => {
@@ -582,39 +581,33 @@ describe('ProHub', () => {
       } as ReturnType<typeof useMoneyPremiumVaultRate>);
 
       const { getByTestId } = renderProHub();
-      const lifetimeEarningsSection = getByTestId(
-        ProHubTestIds.LIFETIME_EARNINGS_SECTION,
-      );
-      const moneyBalanceRow = getByTestId(ProHubTestIds.MONEY_BALANCE_ROW);
+      const moneyCard = ProHubTestIds.BENEFIT_CARD('money');
 
-      expect(moneyBalanceRow).toHaveTextContent(
-        toRegex(strings('pro_hub.money_balance', { apy: '—' })),
+      expect(getByTestId(`${moneyCard}-rate`)).toHaveTextContent(
+        strings('pro_hub.your_benefits.apy', { apy: '—' }),
       );
-      expect(moneyBalanceRow).toHaveTextContent(toRegex('$0.00'));
-      // Money balance row and the still-mocked mUSD back amount.
-      expect(
-        within(lifetimeEarningsSection).getAllByText('$0.00'),
-      ).toHaveLength(2);
-      // The hero shows a zero amount without a plus sign.
+      // A zero amount shows without a plus sign.
+      expect(getByTestId(`${moneyCard}-earnings`)).toHaveTextContent(
+        /^\$0\.00$/,
+      );
       expect(getByTestId(ProHubTestIds.HERO_VALUE)).toHaveTextContent(
         /^\$0\.00$/,
       );
     });
 
-    it('shows premium plus base interest on the headline and the money balance row', () => {
+    it('shows premium plus base interest on the hero and the money card', () => {
       mockUseMoneyAccountSinceInceptionInterest.mockReturnValue({
         data: { interest_earned_usd: '2.5' },
         isError: false,
       } as ReturnType<typeof useMoneyAccountSinceInceptionInterest>);
 
       const { getByTestId } = renderProHub();
-      const moneyBalanceRow = getByTestId(ProHubTestIds.MONEY_BALANCE_ROW);
+      const moneyCard = ProHubTestIds.BENEFIT_CARD('money');
 
       expect(getByTestId(ProHubTestIds.HERO_VALUE)).toHaveTextContent(
         '+$15.00',
       );
-      expect(moneyBalanceRow).toHaveTextContent(toRegex('$15.00'));
-      expect(moneyBalanceRow).not.toHaveTextContent(toRegex('$12.50'));
+      expect(getByTestId(`${moneyCard}-earnings`)).toHaveTextContent('+$15.00');
     });
 
     it('shows an em dash for interest when base-vault interest failed', () => {
@@ -624,15 +617,10 @@ describe('ProHub', () => {
       } as ReturnType<typeof useMoneyAccountSinceInceptionInterest>);
 
       const { getByTestId } = renderProHub();
-      const lifetimeEarningsSection = getByTestId(
-        ProHubTestIds.LIFETIME_EARNINGS_SECTION,
-      );
-      const moneyBalanceRow = getByTestId(ProHubTestIds.MONEY_BALANCE_ROW);
+      const moneyCard = ProHubTestIds.BENEFIT_CARD('money');
 
       expect(getByTestId(ProHubTestIds.HERO_VALUE)).toHaveTextContent('—');
-      expect(within(lifetimeEarningsSection).getAllByText('—')).toHaveLength(1);
-      expect(moneyBalanceRow).toHaveTextContent(toRegex('—'));
-      expect(moneyBalanceRow).not.toHaveTextContent(toRegex('$12.50'));
+      expect(getByTestId(`${moneyCard}-earnings`)).toHaveTextContent('—');
     });
 
     it('renders an active plan without a membership alert', () => {

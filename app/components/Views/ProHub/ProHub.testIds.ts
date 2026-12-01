@@ -17,9 +17,9 @@ export const ProHubTestIds = {
   MEMBERSHIP_ALERT_ACTION: (kind: string) =>
     `pro-hub-membership-alert-action-${kind}`,
   MEMBERSHIP_RESUME_ERROR: 'pro-hub-membership-resume-error',
-  LIFETIME_EARNINGS_SECTION: 'pro-hub-lifetime-earnings-section',
-  MONEY_BALANCE_ROW: 'pro-hub-money-balance-row',
-  MUSD_BACK_ROW: 'pro-hub-musd-back-row',
+  YOUR_BENEFITS_SECTION: 'pro-hub-your-benefits-section',
+  YOUR_BENEFITS_TITLE: 'pro-hub-your-benefits-title',
+  BENEFIT_CARD: (id: string) => `pro-hub-benefit-card-${id}`,
   UNLOCK_MORE_VALUE: 'pro-hub-unlock-more-value',
   UNLOCK_MORE_VALUE_TITLE: 'pro-hub-unlock-more-value-title',
   UNLOCK_MORE_VALUE_DESCRIPTION: 'pro-hub-unlock-more-value-description',

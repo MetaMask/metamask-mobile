@@ -8,16 +8,11 @@ import {
   Box,
   BoxAlignItems,
   BoxFlexDirection,
-  BoxJustifyContent,
   Button,
   ButtonSize,
   ButtonVariant,
-  FontFamily,
   FontWeight,
-  Icon,
-  IconColor,
   IconName,
-  IconSize,
   SectionDivider,
   Text,
   TextColor,
@@ -30,6 +25,7 @@ import { ProHubTestIds } from './ProHub.testIds';
 import { ALSO_INCLUDED_ITEMS, MOCK_PRO_HUB_STATS } from './ProHub.constants';
 import AlsoIncludedRow from './components/AlsoIncludedRow';
 import MembershipBanner from './components/MembershipBanner';
+import BenefitCard from './components/BenefitCard';
 import MembershipHero from './components/MembershipHero';
 import MembershipStatusPill from './components/MembershipStatusPill';
 import { formatSignedEarnings } from './ProHub.utils';
@@ -58,68 +54,6 @@ import HeaderBaseGlass from '../../../component-library/components-temp/HeaderBa
 import ButtonIconGlass from '../../../component-library/components-temp/ButtonIconGlass';
 
 const formatPercent = (value: number): string => `${value}%`;
-
-interface StatRowProps {
-  iconName: IconName;
-  label: string;
-  value?: string;
-  isLocked?: boolean;
-  testID: string;
-}
-
-const StatRow = ({
-  iconName,
-  label,
-  value,
-  isLocked = false,
-  testID,
-}: StatRowProps) => (
-  <Box
-    flexDirection={BoxFlexDirection.Row}
-    alignItems={BoxAlignItems.Center}
-    justifyContent={BoxJustifyContent.Between}
-    testID={testID}
-    className="py-1"
-  >
-    <Box
-      flexDirection={BoxFlexDirection.Row}
-      alignItems={BoxAlignItems.Center}
-      className="gap-x-2"
-    >
-      <Box className="size-8 items-center justify-center rounded-full bg-background-section">
-        <Icon
-          name={iconName}
-          size={IconSize.Sm}
-          color={IconColor.IconAlternative}
-        />
-      </Box>
-      <Text
-        variant={TextVariant.BodyMd}
-        fontWeight={FontWeight.Medium}
-        color={TextColor.TextAlternative}
-      >
-        {label}
-      </Text>
-    </Box>
-    {isLocked ? (
-      <Icon
-        name={IconName.Lock}
-        size={IconSize.Md}
-        color={IconColor.IconDefault}
-        accessibilityLabel={strings('pro_hub.musd_back_locked')}
-        testID={`${testID}-lock`}
-      />
-    ) : (
-      <Text
-        variant={TextVariant.BodyMd}
-        fontWeight={FontWeight.Medium}
-        color={TextColor.TextDefault}
-      >
-        {value}
-      </Text>
-    )}
-  </Box>
-);
 
 const ProHub = () => {
   const navigation = useNavigation<AppNavigationProp>();
@@ -314,29 +248,42 @@ const ProHub = () => {
           )}
 
           <Box
-            className="mb-4 mt-2 gap-y-4"
-            testID={ProHubTestIds.LIFETIME_EARNINGS_SECTION}
+            className="mb-4 mt-2 gap-y-8"
+            testID={ProHubTestIds.YOUR_BENEFITS_SECTION}
           >
-            <StatRow
-              iconName={IconName.TrendUp}
-              label={strings('pro_hub.money_balance', {
-                apy: moneyBalanceApy,
-              })}
-              value={totalInterest}
-              testID={ProHubTestIds.MONEY_BALANCE_ROW}
-            />
-            <StatRow
-              iconName={IconName.Card}
-              label={strings('pro_hub.musd_back', {
-                rate: formatPercent(MOCK_PRO_HUB_STATS.musdBackRate),
-              })}
-              value={isTrialing ? undefined : MOCK_PRO_HUB_STATS.musdBack}
-              isLocked={isTrialing}
-              testID={ProHubTestIds.MUSD_BACK_ROW}
-            />
-          </Box>
+            <Box className="gap-y-6">
+              <Text
+                variant={TextVariant.HeadingLg}
+                color={TextColor.TextDefault}
+                testID={ProHubTestIds.YOUR_BENEFITS_TITLE}
+              >
+                {strings('pro_hub.your_benefits.title')}
+              </Text>
+              <Box flexDirection={BoxFlexDirection.Row} className="gap-x-4">
+                <BenefitCard
+                  title={strings('pro_hub.your_benefits.money')}
+                  rate={strings('pro_hub.your_benefits.apy', {
+                    apy: moneyBalanceApy,
+                  })}
+                  earnings={formatSignedEarnings(totalInterest)}
+                  testID={ProHubTestIds.BENEFIT_CARD('money')}
+                />
+                <BenefitCard
+                  title={strings('pro_hub.your_benefits.card')}
+                  rate={strings('pro_hub.your_benefits.back', {
+                    rate: formatPercent(MOCK_PRO_HUB_STATS.musdBackRate),
+                  })}
+                  earnings={formatSignedEarnings(MOCK_PRO_HUB_STATS.musdBack)}
+                  isLocked={isTrialing}
+                  isFlipped
+                  lockLabel={strings('pro_hub.musd_back_locked')}
+                  testID={ProHubTestIds.BENEFIT_CARD('card')}
+                />
+              </Box>
+            </Box>
 
-          <MemberPricingOnTrades />
+            <MemberPricingOnTrades />
+          </Box>
 
           <SectionDivider marginVertical={5} />
 
