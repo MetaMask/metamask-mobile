@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { strings } from '../../../../../../../locales/i18n';
 import Engine from '../../../../../../core/Engine';
-import { KALSHI_KYC_VENDOR } from '../../../vendors/kalshi';
 import KalshiStepInput from '../../components/KalshiStepInput';
 import KalshiStepLayout from '../../components/KalshiStepLayout';
 import { useKalshiAction } from '../../hooks/useKalshiAction';
@@ -48,9 +47,7 @@ const PhoneLinkStep = ({ onBack }: PhoneLinkStepProps) => {
     <KalshiStepLayout
       onBack={onBack}
       title={strings('kyc.kalshi_onboarding.phone_code_title')}
-      body={strings('kyc.kalshi_onboarding.phone_code_body', {
-        code: KALSHI_KYC_VENDOR.demoValues.code,
-      })}
+      body={strings('kyc.kalshi_onboarding.phone_code_body')}
       error={error}
       busy={busy}
       primary={{
@@ -74,9 +71,7 @@ const PhoneLinkStep = ({ onBack }: PhoneLinkStepProps) => {
     <KalshiStepLayout
       onBack={onBack}
       title={strings('kyc.kalshi_onboarding.phone_title')}
-      body={strings('kyc.kalshi_onboarding.phone_body', {
-        phone: KALSHI_KYC_VENDOR.demoValues.phone,
-      })}
+      body={strings('kyc.kalshi_onboarding.phone_body')}
       error={error}
       busy={busy}
       primary={{

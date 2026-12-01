@@ -7,9 +7,4 @@
 export const KALSHI_KYC_VENDOR = {
   id: 'kalshi',
   loggerFeature: 'kalshi-kyc',
-  /** Kalshi demo test values (spec Appendix A.4), shown as hints. */
-  demoValues: {
-    phone: '+18888888888',
-    code: '888888',
-  },
 } as const;
