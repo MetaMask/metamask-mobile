@@ -138,7 +138,7 @@ const LedgerSelectAccount = () => {
   );
 
   useEffect(() => {
-    keyringController.getAccounts().then((value: string[]) => {
+    void keyringController.getAccounts().then((value: string[]) => {
       setExistingAccounts(value.map(toFormattedAddress));
     });
   }, [keyringController]);
@@ -494,7 +494,7 @@ const LedgerSelectAccount = () => {
           prevPage={prevPage}
           onUnlock={(accountIndex: number[]) => {
             setErrorMsg(null);
-            onUnlock(accountIndex);
+            void onUnlock(accountIndex);
           }}
           onForget={() => {
             setErrorMsg(null);
