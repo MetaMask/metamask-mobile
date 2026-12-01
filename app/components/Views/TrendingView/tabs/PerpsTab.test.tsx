@@ -48,6 +48,7 @@ jest.mock('../../../UI/Perps/components/PerpsMarketList', () => {
       onMarketPress,
       contentContainerStyle,
       refreshControl,
+      scrollProps,
       emptyComponent,
     }: {
       testID?: string;
@@ -57,6 +58,7 @@ jest.mock('../../../UI/Perps/components/PerpsMarketList', () => {
       onMarketPress: (market: { symbol: string }) => void;
       contentContainerStyle?: unknown;
       refreshControl?: React.ReactElement;
+      scrollProps?: Record<string, unknown>;
       emptyComponent?: React.ReactElement;
     }) =>
       MockReact.createElement(
@@ -65,6 +67,8 @@ jest.mock('../../../UI/Perps/components/PerpsMarketList', () => {
           testID,
           accessibilityLabel: `market-count-${m.length}`,
           style: contentContainerStyle,
+          ...scrollProps,
+          refreshControl,
         },
         refreshControl,
         ListHeaderComponent,
@@ -475,14 +479,24 @@ describe('PerpsTab', () => {
     expect(getByTestId('perps-tab-filters')).toBeOnTheScreen();
   });
 
-  it('signals the shared refresh when pulled', () => {
+  it('signals the shared refresh when pulled', async () => {
     const onRefresh = jest.fn();
-    const { UNSAFE_getByType } = renderPerpsTab({
+    const { getByTestId } = renderPerpsTab({
       ...defaultTabProps,
       onRefresh,
     });
 
-    UNSAFE_getByType(RefreshControl).props.onRefresh();
+    const list = getByTestId('perps-tab-market-list');
+    await act(async () => {
+      if (list.props.refreshControl) {
+        list.props.refreshControl.props.onRefresh();
+      } else {
+        list.props.onAccessibilityAction({
+          nativeEvent: { actionName: 'activate' },
+        });
+      }
+      await Promise.resolve();
+    });
 
     expect(onRefresh).toHaveBeenCalledTimes(1);
   });

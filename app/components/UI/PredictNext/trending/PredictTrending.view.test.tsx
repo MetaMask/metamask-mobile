@@ -224,11 +224,13 @@ const openKalshiSports = async (view: ReturnType<typeof renderExplore>) => {
   return view.findByTestId(PredictHomeTestIds.event('kalshi', NFL_1.id));
 };
 
-const pullToRefreshSports = (
+// The shared PullToRefresh fallback defers `onRefresh` by a microtask, so
+// flush it inside an async act before the test moves on.
+const pullToRefreshSports = async (
   view: ReturnType<typeof renderExplore>,
   sportKey: string,
 ) =>
-  act(() => {
+  act(async () => {
     view
       .getByTestId(TrendingViewSelectorsIDs.exploreSportsList(sportKey))
       .props.refreshControl.props.onRefresh();
@@ -582,7 +584,7 @@ describeForPlatforms('Explore prediction sections', () => {
       );
 
       kalshiFeed = nflEvents;
-      pullToRefreshSports(view, '');
+      await pullToRefreshSports(view, '');
 
       expect(
         await view.findByTestId(PredictHomeTestIds.event('kalshi', NFL_1.id)),
@@ -595,7 +597,7 @@ describeForPlatforms('Explore prediction sections', () => {
       const view = renderKalshiExplore();
       await openKalshiSports(view);
 
-      pullToRefreshSports(view, '');
+      await pullToRefreshSports(view, '');
 
       await waitFor(() => expect(callsTo(GET_FEED)).toHaveLength(2));
       expect(callsTo(INVALIDATE)).toEqual([
@@ -623,7 +625,7 @@ describeForPlatforms('Explore prediction sections', () => {
       expect(
         view.queryByTestId(PredictHomeTestIds.event('kalshi', NFL_1.id)),
       ).not.toBeOnTheScreen();
-      pullToRefreshSports(view, 'soccer');
+      await pullToRefreshSports(view, 'soccer');
       const kalshiReads = callsTo(GET_FEED).length;
 
       selectVenue(view, 'kalshi');

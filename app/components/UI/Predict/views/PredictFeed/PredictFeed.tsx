@@ -6,12 +6,8 @@ import React, {
   useRef,
 } from 'react';
 import { useSelector } from 'react-redux';
-import {
-  View,
-  RefreshControl,
-  Platform,
-  LayoutChangeEvent,
-} from 'react-native';
+import { View, Platform, LayoutChangeEvent } from 'react-native';
+import { PullToRefresh } from '../../../../../component-library/components-temp/PullToRefresh';
 import PagerView from 'react-native-pager-view';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
@@ -29,6 +25,8 @@ import {
 import Animated, {
   useAnimatedStyle,
   useAnimatedScrollHandler,
+  useComposedEventHandler,
+  useSharedValue,
   SharedValue,
   interpolate,
   Extrapolation,
@@ -341,6 +339,20 @@ const PredictTabContent: React.FC<PredictTabContentProps> = ({
 
   const contentInsetTop = headerHeight + tabBarHeight;
   const currentPaddingTop = headerHidden ? tabBarHeight : contentInsetTop;
+  const topScrollOffset = Platform.OS === 'ios' ? -contentInsetTop : 0;
+  const scrollY = useSharedValue(topScrollOffset);
+  const scrollYHandler = useAnimatedScrollHandler(
+    {
+      onScroll: (event) => {
+        scrollY.value = event.contentOffset.y;
+      },
+    },
+    [scrollY],
+  );
+  const composedScrollHandler = useComposedEventHandler([
+    isActive ? scrollHandler : null,
+    scrollYHandler,
+  ]);
 
   const hasFlashListMounted = useRef(false);
   const getContentOffset = () => {
@@ -456,31 +468,39 @@ const PredictTabContent: React.FC<PredictTabContentProps> = ({
   }
 
   return (
-    <AnimatedFlashList
-      ref={listRef}
-      testID={getPredictFeedSelector.marketList(category)}
-      data={marketData}
-      renderItem={renderItem}
-      keyExtractor={keyExtractor}
-      onEndReached={handleEndReached}
-      onEndReachedThreshold={0.7}
-      ListFooterComponent={renderFooter}
-      scrollEventThrottle={50}
-      onScroll={isActive ? (scrollHandler as never) : undefined}
-      contentInset={Platform.select({ ios: { top: contentInsetTop } })}
-      contentOffset={getContentOffset()}
-      refreshControl={
-        <RefreshControl
-          refreshing={isRefreshing}
-          onRefresh={handleRefresh}
-          progressViewOffset={headerHidden ? tabBarHeight : contentInsetTop}
+    <PullToRefresh
+      refreshing={isRefreshing}
+      onRefresh={handleRefresh}
+      isActive={isActive}
+      scrollY={scrollY}
+      topScrollOffset={topScrollOffset}
+      indicatorTopInset={currentPaddingTop}
+      refreshControlTopInset={currentPaddingTop}
+    >
+      {({ scrollProps, refreshControl, renderScrollComponent }) => (
+        <AnimatedFlashList
+          ref={listRef}
+          testID={getPredictFeedSelector.marketList(category)}
+          data={marketData}
+          renderItem={renderItem}
+          keyExtractor={keyExtractor}
+          onEndReached={handleEndReached}
+          onEndReachedThreshold={0.7}
+          ListFooterComponent={renderFooter}
+          scrollEventThrottle={50}
+          {...scrollProps}
+          renderScrollComponent={renderScrollComponent}
+          onScroll={composedScrollHandler as never}
+          contentInset={Platform.select({ ios: { top: contentInsetTop } })}
+          contentOffset={getContentOffset()}
+          refreshControl={refreshControl}
+          contentContainerStyle={contentContainerStyle}
+          showsVerticalScrollIndicator={false}
+          removeClippedSubviews
+          getItemType={() => 'market'}
         />
-      }
-      contentContainerStyle={contentContainerStyle}
-      showsVerticalScrollIndicator={false}
-      removeClippedSubviews
-      getItemType={() => 'market'}
-    />
+      )}
+    </PullToRefresh>
   );
 };
 

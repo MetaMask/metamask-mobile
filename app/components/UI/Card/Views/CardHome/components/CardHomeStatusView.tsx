@@ -1,5 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { ScrollView, type ScrollViewProps } from 'react-native';
+import {
+  PullToRefreshScrollView,
+  type RefreshHandler,
+} from '../../../../../../component-library/components-temp/PullToRefresh';
 import Animated, {
   Easing,
   useAnimatedStyle,
@@ -94,6 +98,9 @@ export interface CardHomeStatusViewProps {
   primaryButton: CardHomeStatusViewButton;
   /** Optional pull-to-refresh, e.g. to re-check a pending card. */
   refreshControl?: ScrollViewProps['refreshControl'];
+  refreshing?: boolean;
+  onRefresh?: RefreshHandler;
+  isActive?: boolean;
   testID?: string;
 }
 
@@ -111,6 +118,9 @@ const CardHomeStatusView = ({
   description,
   primaryButton,
   refreshControl,
+  refreshing = false,
+  onRefresh,
+  isActive = true,
   testID = CardHomeStatusViewSelectors.CONTAINER,
 }: CardHomeStatusViewProps) => {
   const tw = useTailwind();
@@ -155,58 +165,80 @@ const CardHomeStatusView = ({
     return () => clearTimeout(timeout);
   }, [cascadeState]);
 
+  const scrollContent = (
+    <>
+      <TitleStandard
+        title={
+          <Animated.View style={[tw.style('w-full'), titleStyle]}>
+            <MarketingMomentTitle
+              twClassName="w-full text-center"
+              testID={CardHomeStatusViewSelectors.TITLE}
+            >
+              {title}
+            </MarketingMomentTitle>
+          </Animated.View>
+        }
+        bottomLabel={
+          <Animated.View style={[tw.style('w-full'), descriptionStyle]}>
+            <Text
+              variant={TextVariant.BodyMd}
+              fontWeight={FontWeight.Medium}
+              color={TextColor.TextAlternative}
+              twClassName="text-center"
+              testID={CardHomeStatusViewSelectors.DESCRIPTION}
+            >
+              {description}
+            </Text>
+          </Animated.View>
+        }
+        titleWrapperProps={{ justifyContent: BoxJustifyContent.Center }}
+        bottomLabelWrapperProps={{
+          justifyContent: BoxJustifyContent.Center,
+        }}
+      />
+      {/* The card art fills the space between the copy and the footer, so
+      it sits centred in the middle of the screen below the copy. */}
+      <Box
+        twClassName="flex-1"
+        alignItems={BoxAlignItems.Center}
+        justifyContent={BoxJustifyContent.Center}
+        testID={CardHomeStatusViewSelectors.ASSET}
+      >
+        <Animated.View style={[tw.style('w-full'), assetStyle]}>
+          {asset}
+        </Animated.View>
+      </Box>
+    </>
+  );
+
   return (
     <Box twClassName="flex-1" testID={testID}>
-      <ScrollView
-        testID={CardHomeStatusViewSelectors.SCROLL_VIEW}
-        contentContainerStyle={tw.style('flex-grow px-4 pb-6')}
-        showsVerticalScrollIndicator={false}
-        // Bounce is needed for pull-to-refresh to be reachable.
-        alwaysBounceVertical={Boolean(refreshControl)}
-        refreshControl={refreshControl}
-      >
-        <TitleStandard
-          title={
-            <Animated.View style={[tw.style('w-full'), titleStyle]}>
-              <MarketingMomentTitle
-                twClassName="w-full text-center"
-                testID={CardHomeStatusViewSelectors.TITLE}
-              >
-                {title}
-              </MarketingMomentTitle>
-            </Animated.View>
-          }
-          bottomLabel={
-            <Animated.View style={[tw.style('w-full'), descriptionStyle]}>
-              <Text
-                variant={TextVariant.BodyMd}
-                fontWeight={FontWeight.Medium}
-                color={TextColor.TextAlternative}
-                twClassName="text-center"
-                testID={CardHomeStatusViewSelectors.DESCRIPTION}
-              >
-                {description}
-              </Text>
-            </Animated.View>
-          }
-          titleWrapperProps={{ justifyContent: BoxJustifyContent.Center }}
-          bottomLabelWrapperProps={{
-            justifyContent: BoxJustifyContent.Center,
+      {onRefresh ? (
+        <PullToRefreshScrollView
+          refreshing={refreshing}
+          onRefresh={onRefresh}
+          isActive={isActive}
+          scrollViewProps={{
+            testID: CardHomeStatusViewSelectors.SCROLL_VIEW,
+            contentContainerStyle: tw.style('flex-grow px-4 pb-6'),
+            showsVerticalScrollIndicator: false,
+            alwaysBounceVertical: true,
           }}
-        />
-        {/* The card art fills the space between the copy and the footer, so
-        it sits centred in the middle of the screen below the copy. */}
-        <Box
-          twClassName="flex-1"
-          alignItems={BoxAlignItems.Center}
-          justifyContent={BoxJustifyContent.Center}
-          testID={CardHomeStatusViewSelectors.ASSET}
         >
-          <Animated.View style={[tw.style('w-full'), assetStyle]}>
-            {asset}
-          </Animated.View>
-        </Box>
-      </ScrollView>
+          {scrollContent}
+        </PullToRefreshScrollView>
+      ) : (
+        <ScrollView
+          testID={CardHomeStatusViewSelectors.SCROLL_VIEW}
+          contentContainerStyle={tw.style('flex-grow px-4 pb-6')}
+          showsVerticalScrollIndicator={false}
+          // Bounce is needed for pull-to-refresh to be reachable.
+          alwaysBounceVertical={Boolean(refreshControl)}
+          refreshControl={refreshControl}
+        >
+          {scrollContent}
+        </ScrollView>
+      )}
       <Animated.View
         style={buttonStyle}
         pointerEvents={isButtonInteractive ? 'auto' : 'none'}

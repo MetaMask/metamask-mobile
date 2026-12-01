@@ -1150,17 +1150,23 @@ describe('PredictMarketDetails', () => {
   });
 
   describe('Pull to Refresh', () => {
-    it('attaches a themed RefreshControl to the scroll view', () => {
+    it('attaches pull-to-refresh to the scroll view', () => {
       setupPredictMarketDetailsTest();
 
-      const refreshControl = screen.UNSAFE_getByType(RefreshControl);
+      const scrollView = screen.getByTestId(
+        PredictMarketDetailsSelectorsIDs.SCROLLABLE_TAB_VIEW,
+      );
 
-      expect(refreshControl).toBeTruthy();
-      expect(refreshControl.props.tintColor).toBeTruthy();
-      expect(refreshControl.props.colors).toEqual([
-        refreshControl.props.tintColor,
-      ]);
-      expect(refreshControl.props.refreshing).toBe(false);
+      if (scrollView.props.refreshControl) {
+        expect(scrollView.props.refreshControl.props.refreshing).toBe(false);
+      } else {
+        expect(scrollView.props.accessibilityActions).toEqual(
+          expect.arrayContaining([{ name: 'activate' }]),
+        );
+        expect(scrollView.props.accessibilityState).toEqual(
+          expect.objectContaining({ busy: false }),
+        );
+      }
     });
   });
 

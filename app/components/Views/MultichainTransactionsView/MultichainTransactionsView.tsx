@@ -1,17 +1,12 @@
 import React, { useMemo } from 'react';
-import {
-  View,
-  RefreshControl,
-  NativeSyntheticEvent,
-  NativeScrollEvent,
-} from 'react-native';
+import { View, NativeSyntheticEvent, NativeScrollEvent } from 'react-native';
 import { useSelector } from 'react-redux';
 import { useNavigation } from '@react-navigation/native';
 import { FlashList } from '@shopify/flash-list';
 import type { AppNavigationProp } from '../../../core/NavigationService/types';
 import { CaipChainId, Transaction } from '@metamask/keyring-api';
 import type { TransactionMeta } from '@metamask/transaction-controller';
-import { useTheme } from '../../../util/theme';
+import { PullToRefresh } from '../../../component-library/components-temp/PullToRefresh';
 import { strings } from '../../../../locales/i18n';
 import { baseStyles } from '../../../styles/common';
 import { getAddressUrl } from '../../../core/Multichain/utils';
@@ -138,7 +133,6 @@ const MultichainTransactionsView = ({
   contentBottomInset,
   refreshControlOffset,
 }: MultichainTransactionsViewProps) => {
-  const { colors } = useTheme();
   const style = styles();
   const defaultNavigation = useNavigation<AppNavigationProp>();
   const nav = navigation ?? defaultNavigation;
@@ -383,43 +377,72 @@ const MultichainTransactionsView = ({
     <PriceChartProvider>
       <View style={style.wrapper}>
         <PriceChartContext.Consumer>
-          {({ isChartBeingTouched }) => (
-            <FlashList
-              data={activityListData}
-              renderItem={renderGroupedActivityItem}
-              keyExtractor={getGroupedActivityListItemKey}
-              getItemType={(item) =>
-                getMultichainTransactionItemType(
-                  item,
-                  bridgeHistoryItemsBySrcTxHash,
-                )
-              }
-              ListHeaderComponent={header}
-              ListEmptyComponent={renderEmptyList}
-              ListFooterComponent={footer}
-              style={baseStyles.flexGrow}
-              contentContainerStyle={[
-                style.listContentContainer,
-                contentBottomInset !== undefined && {
-                  paddingBottom: contentBottomInset,
-                },
-              ]}
-              refreshControl={
-                enableRefresh ? (
-                  <RefreshControl
-                    refreshing={refreshing}
-                    onRefresh={onRefresh}
-                    progressViewOffset={refreshControlOffset}
-                    colors={[colors.primary.default]}
-                    tintColor={colors.icon.default}
+          {({ isChartBeingTouched }) => {
+            const listContentStyle = [
+              style.listContentContainer,
+              contentBottomInset !== undefined && {
+                paddingBottom: contentBottomInset,
+              },
+            ];
+
+            if (!enableRefresh) {
+              return (
+                <FlashList
+                  data={activityListData}
+                  renderItem={renderGroupedActivityItem}
+                  keyExtractor={getGroupedActivityListItemKey}
+                  getItemType={(item) =>
+                    getMultichainTransactionItemType(
+                      item,
+                      bridgeHistoryItemsBySrcTxHash,
+                    )
+                  }
+                  ListHeaderComponent={header}
+                  ListEmptyComponent={renderEmptyList}
+                  ListFooterComponent={footer}
+                  style={baseStyles.flexGrow}
+                  contentContainerStyle={listContentStyle}
+                  onScroll={onScroll}
+                  scrollEnabled={!isChartBeingTouched}
+                  showsVerticalScrollIndicator={false}
+                />
+              );
+            }
+
+            return (
+              <PullToRefresh
+                refreshing={refreshing}
+                onRefresh={onRefresh}
+                indicatorTopInset={refreshControlOffset}
+                refreshControlTopInset={refreshControlOffset}
+                onScroll={onScroll}
+              >
+                {({ scrollProps, refreshControl, renderScrollComponent }) => (
+                  <FlashList
+                    data={activityListData}
+                    renderItem={renderGroupedActivityItem}
+                    keyExtractor={getGroupedActivityListItemKey}
+                    getItemType={(item) =>
+                      getMultichainTransactionItemType(
+                        item,
+                        bridgeHistoryItemsBySrcTxHash,
+                      )
+                    }
+                    ListHeaderComponent={header}
+                    ListEmptyComponent={renderEmptyList}
+                    ListFooterComponent={footer}
+                    style={baseStyles.flexGrow}
+                    contentContainerStyle={listContentStyle}
+                    {...scrollProps}
+                    renderScrollComponent={renderScrollComponent}
+                    refreshControl={refreshControl}
+                    scrollEnabled={!isChartBeingTouched}
+                    showsVerticalScrollIndicator={false}
                   />
-                ) : undefined
-              }
-              onScroll={onScroll}
-              scrollEnabled={!isChartBeingTouched}
-              showsVerticalScrollIndicator={false}
-            />
-          )}
+                )}
+              </PullToRefresh>
+            );
+          }}
         </PriceChartContext.Consumer>
       </View>
     </PriceChartProvider>
