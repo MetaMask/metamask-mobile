@@ -60,15 +60,7 @@ export async function syncRecoveryAfterEnroll(
   }
 
   await verifyMfa();
-  // Each addIdentifier acquires the recovery lock and advances the Cubist
-  // epoch, so passkeys must be added sequentially rather than with Promise.all.
-  await unenrolledPasskeys.reduce<Promise<void>>(
-    async (previous, passkey): Promise<void> => {
-      await previous;
-      await service.addIdentifier(passkey);
-    },
-    Promise.resolve(),
-  );
+  await service.addIdentifiers(unenrolledPasskeys);
 }
 
 /**
