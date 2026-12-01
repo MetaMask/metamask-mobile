@@ -9,6 +9,7 @@ import {
   AccessibilityInfo,
   FlatList,
   Platform,
+  ScrollView,
   StyleSheet,
   View,
 } from 'react-native';
@@ -225,6 +226,7 @@ describe('PullToRefresh', () => {
     expect(flatList.props.refreshControl).toBeUndefined();
     expect(flatList.props.bounces).toBe(false);
     expect(flatList.props.overScrollMode).toBe('never');
+    expect(flatList.props.scrollEventThrottle).toBe(16);
 
     const stateManager = createStateManager();
     await act(async () => {
@@ -1027,6 +1029,7 @@ describe('PullToRefresh', () => {
 
     try {
       const renderers: unknown[] = [];
+      const scrollRef = React.createRef<ScrollView>();
 
       const { getByTestId, rerender } = render(
         <PullToRefresh refreshing={false} onRefresh={jest.fn()}>
@@ -1035,6 +1038,7 @@ describe('PullToRefresh', () => {
             return (
               renderScrollComponent?.({
                 ...scrollProps,
+                ref: scrollRef,
                 testID: 'custom-scroll-component',
               }) ?? null
             );
@@ -1049,6 +1053,7 @@ describe('PullToRefresh', () => {
             return (
               renderScrollComponent?.({
                 ...scrollProps,
+                ref: scrollRef,
                 testID: 'custom-scroll-component',
               }) ?? null
             );
@@ -1057,6 +1062,7 @@ describe('PullToRefresh', () => {
       );
 
       expect(getByTestId('custom-scroll-component')).toBeTruthy();
+      expect(scrollRef.current).not.toBeNull();
       expect(typeof renderers[0]).toBe('function');
       expect(renderers[0]).toBe(renderers[1]);
       expect(
@@ -1070,7 +1076,7 @@ describe('PullToRefresh', () => {
     }
   });
 
-  it('omits renderScrollComponent and outer Gesture.Native on Android', () => {
+  it('provides renderScrollComponent while omitting outer Gesture.Native on Android', () => {
     const originalOS = Platform.OS;
     Object.defineProperty(Platform, 'OS', {
       configurable: true,
@@ -1091,7 +1097,7 @@ describe('PullToRefresh', () => {
         </PullToRefresh>,
       );
 
-      expect(receivedRenderer).toBeUndefined();
+      expect(typeof receivedRenderer).toBe('function');
       expect(Gesture.Simultaneous).not.toHaveBeenCalled();
     } finally {
       Object.defineProperty(Platform, 'OS', {

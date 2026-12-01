@@ -65,7 +65,7 @@ describe('ExploreScroll', () => {
 
     const scrollView = UNSAFE_getByType(ScrollView);
 
-    expect(scrollView.props.scrollEventThrottle).toBe(50);
+    expect(scrollView.props.scrollEventThrottle).toBe(16);
     expect(scrollView.props.onScroll).toEqual(expect.any(Function));
     expect(scrollView.props.onLayout).toEqual(expect.any(Function));
   });

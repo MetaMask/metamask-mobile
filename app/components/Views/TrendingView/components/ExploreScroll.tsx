@@ -83,6 +83,9 @@ const ExploreScroll: React.FC<ExploreScrollProps> = ({
   );
 
   const notifyScrollSubscribers = useCallback(() => {
+    if (scrollSubscribersRef.current.size === 0) {
+      return;
+    }
     measureViewport((viewportBounds) => {
       scrollSubscribersRef.current.forEach((callback) =>
         callback(viewportBounds),
@@ -122,7 +125,7 @@ const ExploreScroll: React.FC<ExploreScrollProps> = ({
           style: tw.style('flex-1 pt-3'),
           contentContainerStyle: tw.style(`pb-[${16 + floatingTabBarInset}px]`),
           showsVerticalScrollIndicator: false,
-          scrollEventThrottle: 50,
+          scrollEventThrottle: 16,
           onLayout: handleLayout,
           onScroll: handleScroll,
         }}
