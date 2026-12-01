@@ -2561,7 +2561,7 @@ describe('PredictEventScreen', () => {
       expect(shareSpy).toHaveBeenCalledWith(
         {
           url: expectedUrl,
-          message: `Check out this prediction market on MetaMask:\n\n${expectedUrl}`,
+          message: 'Check out this prediction market on MetaMask:',
         },
         {},
       );
@@ -2607,7 +2607,7 @@ describe('PredictEventScreen', () => {
       expect(shareSpy).toHaveBeenCalledWith(
         {
           url: expectedUrl,
-          message: `Check out this prediction market on MetaMask:\n\n${expectedUrl}`,
+          message: 'Check out this prediction market on MetaMask:',
         },
         {},
       );
@@ -2652,7 +2652,7 @@ describe('PredictEventScreen', () => {
       expect(shareSpy).toHaveBeenCalledWith(
         {
           url: expectedUrl,
-          message: `Check out this prediction market on MetaMask:\n\n${expectedUrl}`,
+          message: 'Check out this prediction market on MetaMask:',
         },
         {},
       );

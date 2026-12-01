@@ -1,5 +1,5 @@
 import React from 'react';
-import { Share } from 'react-native';
+import { Platform, Share, type ShareContent } from 'react-native';
 import { act, renderHook } from '@testing-library/react-native';
 import { IconName } from '../../../../../../component-library/components/Icons/Icon';
 import {
@@ -105,7 +105,20 @@ describe('buildEventShareCopiedToastOptions', () => {
   });
 });
 
+const countUrlOccurrences = (payload: ShareContent, url: string): number =>
+  [payload.url, payload.message]
+    .filter((value): value is string => typeof value === 'string')
+    .reduce((count, value) => count + (value.split(url).length - 1), 0);
+
+const setPlatformOS = (os: typeof Platform.OS): void => {
+  Object.defineProperty(Platform, 'OS', {
+    value: os,
+    configurable: true,
+  });
+};
+
 describe('usePredictNextEventShare', () => {
+  const originalPlatformOS = Platform.OS;
   let shareSpy: jest.SpyInstance;
 
   beforeEach(() => {
@@ -114,9 +127,11 @@ describe('usePredictNextEventShare', () => {
 
   afterEach(() => {
     shareSpy.mockRestore();
+    setPlatformOS(originalPlatformOS);
   });
 
-  it('calls Share.share with the Event deep link and share message', async () => {
+  it('passes url and message without url to Share.share on iOS so the URL appears once', async () => {
+    setPlatformOS('ios');
     shareSpy.mockResolvedValue({ action: Share.dismissedAction });
     const showToast = jest.fn();
     const toastRef = {
@@ -130,13 +145,45 @@ describe('usePredictNextEventShare', () => {
       await Promise.resolve();
     });
 
+    expect(shareSpy).toHaveBeenCalledTimes(1);
     expect(shareSpy).toHaveBeenCalledWith(
       {
         url: expectedUrl,
+        message: 'Check out this prediction market on MetaMask:',
+      },
+      {},
+    );
+    const [payload] = shareSpy.mock.calls[0] as [ShareContent];
+    expect(payload.message).not.toContain(expectedUrl);
+    expect(countUrlOccurrences(payload, expectedUrl)).toBe(1);
+    expect(showToast).not.toHaveBeenCalled();
+  });
+
+  it('passes message with url and omits url field on Android so the URL appears once', async () => {
+    setPlatformOS('android');
+    shareSpy.mockResolvedValue({ action: Share.sharedAction });
+    const showToast = jest.fn();
+    const toastRef = {
+      current: { showToast, closeToast: jest.fn() },
+    };
+    const { result } = renderShareHook({ toastRef });
+    const expectedUrl = buildPredictEventShareUrl(VENUE_ID, EVENT_ID);
+
+    await act(async () => {
+      result.current.handleSharePress();
+      await Promise.resolve();
+    });
+
+    expect(shareSpy).toHaveBeenCalledTimes(1);
+    expect(shareSpy).toHaveBeenCalledWith(
+      {
         message: `Check out this prediction market on MetaMask:\n\n${expectedUrl}`,
       },
       {},
     );
+    const [payload] = shareSpy.mock.calls[0] as [ShareContent];
+    expect(payload).not.toHaveProperty('url');
+    expect(countUrlOccurrences(payload, expectedUrl)).toBe(1);
     expect(showToast).not.toHaveBeenCalled();
   });
 
