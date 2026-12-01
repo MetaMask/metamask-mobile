@@ -1164,7 +1164,6 @@
       "errorTitle": "Error",
       "userDetailsError": "Unable to load your details. Please try again.",
       "consentSubmitError": "Unable to submit consent. Please try again.",
-      "monthlyVolumeInvalid": "Enter a valid monthly volume",
       "monthlyVolumeRequired": "Monthly volume range is required",
       "sourceOfFundsRequired": "Source of funds is required",
       "employmentStatusRequired": "Employment status is required",

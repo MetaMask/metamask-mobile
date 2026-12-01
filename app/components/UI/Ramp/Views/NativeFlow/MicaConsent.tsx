@@ -13,6 +13,7 @@ import {
   FontWeight,
   TextButton,
   Icon,
+  IconColor,
   IconName,
   IconSize,
 } from '@metamask/design-system-react-native';
@@ -292,7 +293,7 @@ const MicaConsent = (): React.JSX.Element => {
         >
           <View style={styles.collapsibleRowContent}>
             <View style={styles.collapsibleRowText}>
-              <Text variant={TextVariant.BodyMdMedium}>
+              <Text variant={TextVariant.BodyMd} fontWeight={FontWeight.Medium}>
                 {strings('deposit.mica.reviewDetailsTitle')}
               </Text>
               <Text
@@ -303,11 +304,9 @@ const MicaConsent = (): React.JSX.Element => {
               </Text>
             </View>
             <Icon
-              name={
-                isDetailsExpanded ? IconName.ArrowUp : IconName.ArrowDown
-              }
+              name={isDetailsExpanded ? IconName.ArrowUp : IconName.ArrowDown}
               size={IconSize.Md}
-              style={styles.collapsibleRowIcon}
+              color={IconColor.IconDefault}
             />
           </View>
         </TouchableOpacity>

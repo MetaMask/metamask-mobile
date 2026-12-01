@@ -138,7 +138,9 @@ describe('MicaConsent', () => {
 
     await waitFor(() => {
       expect(mockGetUserDetails).toHaveBeenCalled();
-      expect(getByTestId('mica-consent-review-details-toggle')).toBeOnTheScreen();
+      expect(
+        getByTestId('mica-consent-review-details-toggle'),
+      ).toBeOnTheScreen();
     });
 
     fireEvent.press(getByTestId('mica-consent-review-details-toggle'));
@@ -207,7 +209,9 @@ describe('MicaConsent', () => {
   it('renders the user data labels in a bold weight and the values in regular when expanded', async () => {
     const { getByText, getByTestId } = renderScreen();
     await waitFor(() => {
-      expect(getByTestId('mica-consent-review-details-toggle')).toBeOnTheScreen();
+      expect(
+        getByTestId('mica-consent-review-details-toggle'),
+      ).toBeOnTheScreen();
     });
 
     fireEvent.press(getByTestId('mica-consent-review-details-toggle'));
@@ -343,6 +347,9 @@ describe('MicaConsent', () => {
     mockUseParamsReturn.headlessSessionId = 'headless-1';
 
     const utils = renderScreen();
+    fireEvent.press(
+      await utils.findByTestId('mica-consent-review-details-toggle'),
+    );
     await waitFor(() => {
       expect(utils.getByText(/John Doe/)).toBeOnTheScreen();
     });
@@ -357,6 +364,9 @@ describe('MicaConsent', () => {
 
   it('does not override the base route outside headless flows', async () => {
     const utils = renderScreen();
+    fireEvent.press(
+      await utils.findByTestId('mica-consent-review-details-toggle'),
+    );
     await waitFor(() => {
       expect(utils.getByText(/John Doe/)).toBeOnTheScreen();
     });
@@ -821,7 +831,9 @@ describe('MicaConsent', () => {
     const { queryByText, getByTestId } = renderScreen();
 
     await waitFor(() => {
-      expect(getByTestId('mica-consent-review-details-toggle')).toBeOnTheScreen();
+      expect(
+        getByTestId('mica-consent-review-details-toggle'),
+      ).toBeOnTheScreen();
     });
 
     expect(queryByText('John Doe', { exact: false })).not.toBeOnTheScreen();
@@ -832,7 +844,9 @@ describe('MicaConsent', () => {
     const { getByText, queryByText, getByTestId } = renderScreen();
 
     await waitFor(() => {
-      expect(getByTestId('mica-consent-review-details-toggle')).toBeOnTheScreen();
+      expect(
+        getByTestId('mica-consent-review-details-toggle'),
+      ).toBeOnTheScreen();
     });
 
     expect(queryByText('John Doe', { exact: false })).not.toBeOnTheScreen();

@@ -46,7 +46,7 @@ export interface MicaKycFormErrorRetry {
 interface MicaKycFormLayoutProps {
   headerTitle: string;
   title: string;
-  subtitle: string;
+  subtitle: React.ReactNode;
   /** Omit to hide the KYC progress bar. */
   step?: KycStep;
   error: string | null;

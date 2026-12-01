@@ -31,9 +31,6 @@ const styleSheet = (params: { theme: Theme }) => {
       color: colors.text.alternative,
       marginTop: 4,
     },
-    collapsibleRowIcon: {
-      color: colors.icon.default,
-    },
     userDataBox: {
       backgroundColor: colors.background.alternative,
       padding: 12,

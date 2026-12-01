@@ -25,7 +25,6 @@ jest.mock('../../../../../../locales/i18n', () => ({
   I18nEvents: { addListener: jest.fn() },
 }));
 
-
 const mockMetadata = buildMicaMetadata({
   sourceOfFundsTypeOptions: [
     { name: 'Salary payments', value: 'salary_payment' },
@@ -370,7 +369,6 @@ describe('SourceOfIncome', () => {
     ).toBeOnTheScreen();
   });
 
-
   describe('input validation', () => {
     const selectSourceOfFunds = (
       utils: ReturnType<typeof renderScreen>,
@@ -378,7 +376,7 @@ describe('SourceOfIncome', () => {
       fireEvent.press(
         utils.getByTestId('source-of-income-source-of-funds-select'),
       );
-      const params = mockNavigate.mock.calls[0][1] as {
+      const params = mockNavigate.mock.lastCall?.[1] as {
         onSelect: (value: string) => void;
       };
       act(() => {
@@ -393,7 +391,7 @@ describe('SourceOfIncome', () => {
       fireEvent.press(
         utils.getByTestId('source-of-income-monthly-volume-select'),
       );
-      const params = mockNavigate.mock.calls[0][1] as {
+      const params = mockNavigate.mock.lastCall?.[1] as {
         onSelect: (value: string) => void;
       };
       act(() => {
