@@ -1,5 +1,6 @@
 import '../../../../tests/component-view/mocks';
 import { act, fireEvent, waitFor, within } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 import NetInfo from '@react-native-community/netinfo';
 import type NetInfoMock from '../../../__mocks__/@react-native-community/netinfo';
 
@@ -107,6 +108,15 @@ const ACTIVITY_DETAILS_TOTAL_ROW = 'activity-details-total-row';
 const ACTIVITY_LIST_LOADING_INDICATOR = 'activity-list-loading';
 const ACTIVITY_LIST_CONTAINER = 'activity-list';
 const AGGREGATED_CHECKBOX_CHECK_ICON = `${ActivityScreenSelectorsIDs.AGGREGATED_CHECKBOX}-check-icon`;
+
+// Activity rows hydrate through a chain of adapter and template reads that
+// starts once the transactions land, so waiting for the loading indicator to
+// clear or a specific row to appear regularly outlasts the 5s default on a
+// loaded CV shard.
+const ACTIVITY_LOAD_TIMEOUT_MS = 10000;
+// Same chain, but for the first list hydration after a full screen mount,
+// which also pays the fixture + render cost.
+const ACTIVITY_FIRST_LOAD_TIMEOUT_MS = 15000;
 
 const monToBaseBridgeState = (
   transaction: ReturnType<typeof buildPendingLocalBridgeMonToBaseTransaction>,
@@ -265,7 +275,7 @@ describeForPlatforms('ActivityScreen', () => {
       () => {
         expect(queryByTestId(ACTIVITY_LIST_LOADING_INDICATOR)).toBeNull();
       },
-      { timeout: 10000 },
+      { timeout: ACTIVITY_LOAD_TIMEOUT_MS },
     );
   };
 
@@ -278,7 +288,7 @@ describeForPlatforms('ActivityScreen', () => {
       () => {
         expect(queryByTestId(ACTIVITY_LIST_LOADING_INDICATOR)).toBeNull();
       },
-      { timeout: 15000 },
+      { timeout: ACTIVITY_FIRST_LOAD_TIMEOUT_MS },
     );
     expect(
       await findByTestId(activityListRowTitleTestId(transactionHash)),
@@ -653,7 +663,7 @@ describeForPlatforms('ActivityScreen — empty state', () => {
       () => {
         expect(queryByTestId(ACTIVITY_LIST_LOADING_INDICATOR)).toBeNull();
       },
-      { timeout: 10000 },
+      { timeout: ACTIVITY_LOAD_TIMEOUT_MS },
     );
 
     // Empty-state copy is the stable signal after the list fetch settles.
@@ -701,7 +711,7 @@ describeForPlatforms('ActivityScreen — empty state', () => {
         expect(queryByTestId(ACTIVITY_LIST_LOADING_INDICATOR)).toBeNull();
         expect(queryByText(fundedDescription)).toBeOnTheScreen();
       },
-      { timeout: 10000 },
+      { timeout: ACTIVITY_LOAD_TIMEOUT_MS },
     );
 
     expect(
@@ -794,7 +804,7 @@ describeForPlatforms('ActivityScreen — empty state', () => {
       () => {
         expect(queryByTestId(ACTIVITY_LIST_LOADING_INDICATOR)).toBeNull();
       },
-      { timeout: 10000 },
+      { timeout: ACTIVITY_LOAD_TIMEOUT_MS },
     );
 
     await waitFor(
@@ -804,7 +814,7 @@ describeForPlatforms('ActivityScreen — empty state', () => {
         expect(scope.getByText(predictionsDescription)).toBeOnTheScreen();
         expect(scope.getByText(makePredictionLabel)).toBeOnTheScreen();
       },
-      { timeout: 10000 },
+      { timeout: ACTIVITY_LOAD_TIMEOUT_MS },
     );
   });
 
@@ -1045,7 +1055,7 @@ describeForPlatforms('ActivityScreen — transaction rows', () => {
 
     const sendEthTitle = await waitFor(
       () => findByTestId(activityListRowTitleTestId(sendEthHash)),
-      { timeout: 10000 },
+      { timeout: ACTIVITY_LOAD_TIMEOUT_MS },
     );
     expect(sendEthTitle).toHaveTextContent('Sent ETH');
     expect(
@@ -1283,7 +1293,7 @@ describeForPlatforms('ActivityScreen — transaction rows', () => {
 
     const title = await waitFor(
       () => findByTestId(activityListRowTitleTestId(swapHash)),
-      { timeout: 10000 },
+      { timeout: ACTIVITY_LOAD_TIMEOUT_MS },
     );
 
     expect(getAllByTestId(activityListRowTitleTestId(swapHash))).toHaveLength(
@@ -1396,7 +1406,7 @@ describeForPlatforms('ActivityScreen — prediction rows', () => {
 
     const claimTitle = await waitFor(
       () => findByTestId(activityListRowTitleTestId(claim.id)),
-      { timeout: 10000 },
+      { timeout: ACTIVITY_LOAD_TIMEOUT_MS },
     );
     expect(claimTitle).toHaveTextContent(
       strings('predict.transactions.claim_title'),
@@ -1940,7 +1950,7 @@ describeForPlatforms('ActivityScreen — perps funds', () => {
         findByTestId(
           activityListRowTitleTestId(ACTIVITY_CV_PERPS_DEPOSIT_HASH),
         ),
-      { timeout: 10000 },
+      { timeout: ACTIVITY_LOAD_TIMEOUT_MS },
     );
     expect(depositTitle).toHaveTextContent(
       strings('transactions.activity_perps_account_funded'),
@@ -2022,7 +2032,7 @@ describeForPlatforms('ActivityScreen — perps trades', () => {
 
     const openLongTitle = await waitFor(
       () => findByTestId(activityListRowTitleTestIdPattern(openLongHash)),
-      { timeout: 10000 },
+      { timeout: ACTIVITY_LOAD_TIMEOUT_MS },
     );
     expect(openLongTitle).toHaveTextContent(
       strings('transactions.activity_perps_open_long'),
@@ -2101,7 +2111,7 @@ describeForPlatforms('ActivityScreen — perps orders', () => {
 
     const title = await waitFor(
       () => findByTestId(activityListRowTitleTestId(orderHash)),
-      { timeout: 10000 },
+      { timeout: ACTIVITY_LOAD_TIMEOUT_MS },
     );
     expect(title).toHaveTextContent(
       strings('transactions.activity_trigger_order_close', {
@@ -2149,7 +2159,7 @@ describeForPlatforms('ActivityScreen — perps funding', () => {
 
     const paidTitle = await waitFor(
       () => findByTestId(activityListRowTitleTestId(paidHash)),
-      { timeout: 10000 },
+      { timeout: ACTIVITY_LOAD_TIMEOUT_MS },
     );
     expect(paidTitle).toHaveTextContent(
       strings('transactions.activity_perps_paid_funding_fees'),
@@ -2345,6 +2355,96 @@ describe('ActivityScreen — glass header', () => {
       expect(
         await findByTestId(ActivityScreenSelectorsIDs.TYPE_FILTER_SHEET),
       ).toBeOnTheScreen();
+    },
+  );
+
+  itForPlatforms('keeps both glass filter bars at the list inset', async () => {
+    const { getByTestId } = renderWithGlassHeaders(true);
+
+    const inList = getByTestId(ActivityScreenSelectorsIDs.FILTER_BAR_IN_LIST, {
+      includeHiddenElements: true,
+    });
+    const pinned = getByTestId(ActivityScreenSelectorsIDs.FILTER_BAR_PINNED, {
+      includeHiddenElements: true,
+    });
+
+    const inListPadding = StyleSheet.flatten(
+      inList.props.contentContainerStyle,
+    );
+    const pinnedPadding = StyleSheet.flatten(
+      pinned.props.contentContainerStyle,
+    );
+
+    expect(inListPadding?.paddingLeft).toBe(16);
+    expect(inListPadding?.paddingRight).toBe(16);
+    expect(pinnedPadding?.paddingLeft).toBe(16);
+    expect(pinnedPadding?.paddingRight).toBe(16);
+  });
+
+  itForPlatforms(
+    'pads only the pinned glass filter bar to clear the back button',
+    async () => {
+      const { getByTestId } = renderWithGlassHeaders(true);
+
+      const inList = getByTestId(
+        ActivityScreenSelectorsIDs.FILTER_BAR_IN_LIST,
+        {
+          includeHiddenElements: true,
+        },
+      );
+      const pinned = getByTestId(ActivityScreenSelectorsIDs.FILTER_BAR_PINNED, {
+        includeHiddenElements: true,
+      });
+
+      const inListPadding = StyleSheet.flatten(
+        inList.props.contentContainerStyle,
+      );
+      const pinnedPadding = StyleSheet.flatten(
+        pinned.props.contentContainerStyle,
+      );
+
+      expect(inListPadding?.paddingTop ?? 0).toBe(0);
+      expect(pinnedPadding?.paddingTop).toBe(4);
+    },
+  );
+
+  itForPlatforms(
+    'keeps 24px between the filter pills and the list below',
+    async () => {
+      const { getByTestId } = renderWithGlassHeaders(true);
+
+      const inList = getByTestId(
+        ActivityScreenSelectorsIDs.FILTER_BAR_IN_LIST,
+        {
+          includeHiddenElements: true,
+        },
+      );
+
+      // 8px under the pills + 16px above the date header.
+      expect(
+        StyleSheet.flatten(inList.props.contentContainerStyle)?.paddingBottom,
+      ).toBe(8);
+    },
+  );
+
+  itForPlatforms(
+    'keeps the solid filter bar at the list inset when glass headers are off',
+    async () => {
+      const { getByTestId } = renderWithGlassHeaders(false);
+
+      const inList = getByTestId(
+        ActivityScreenSelectorsIDs.FILTER_BAR_IN_LIST,
+        {
+          includeHiddenElements: true,
+        },
+      );
+
+      const solidPadding = StyleSheet.flatten(
+        inList.props.contentContainerStyle,
+      );
+
+      expect(solidPadding?.paddingLeft).toBe(16);
+      expect(solidPadding?.paddingRight).toBe(16);
     },
   );
 });

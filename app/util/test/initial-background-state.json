@@ -474,6 +474,11 @@
   },
   "PerpsController": {
     "activeProvider": "hyperliquid",
+    "defaultProvider": "hyperliquid",
+    "effectiveProvider": null,
+    "hasExplicitDefaultProviderSelection": false,
+    "hasExplicitProviderSelection": false,
+    "hasMigratedToMultiProvider": false,
     "isTestnet": false,
     "initializationState": "uninitialized",
     "initializationError": null,
@@ -765,15 +770,14 @@
     "cardHomeDataError": null,
     "cardHomeDataFetchedThisSession": false,
     "isAuthenticated": false,
-    "cardholderAccounts": [],
     "providerData": {},
     "moneyAccountCardLinkInProgress": false,
     "lastUnauthenticatedReason": null,
     "redeemWithdrawal": null,
+    "cashbackClaim": null,
     "signInLink": null,
     "cardLinks": null,
     "cardLinksFetchedAt": null,
-    "cardLinksSeeded": false,
     "cardLinkApiBlocked": false,
     "accountLookupCache": {}
   },
@@ -950,6 +954,7 @@
     "selectedPaymentToken": null,
     "accountMeta": {}
   },
+  "CollectiblesController": {},
   "QrSyncController": {
     "phase": "idle",
     "connectionStatus": "disconnected",
@@ -968,6 +973,7 @@
     "vbaAutorampListFetchedAt": null,
     "vbaCustomerAbilities": null,
     "userRegion": null,
+    "userSelectedProviderId": null,
     "countries": {
       "data": [],
       "selected": null,
@@ -975,6 +981,7 @@
       "error": null
     },
     "providerAutoSelected": false,
+    "userSelectedProviderId": null,
     "providers": {
       "data": [],
       "selected": null,
@@ -1027,11 +1034,19 @@
     },
     "orders": []
   },
+  "MfaRecoveryController": {
+    "lockId": null,
+    "pendingOperation": null
+  },
   "MoneyAccountController": {
     "moneyAccounts": {},
     "defaultMoneyAccountId": null
   },
   "MoneyAccountUpgradeController": {
     "upgradedAccounts": {}
+  },
+  "MoneyAccountLifecycleController": {
+    "moneyAccounts": {},
+    "addressRegistrations": {}
   }
 }

@@ -102,6 +102,21 @@ export interface CardRedeemWithdrawal {
   error: CardRedeemWithdrawalError | null;
 }
 
+export type CardCashbackClaimStatus = 'pending' | 'failed';
+
+/**
+ * Last cashback withdrawal that may not have reached Money activity yet.
+ * Not persisted. Cleared when the Accounts API reports the settlement or the
+ * claim expires.
+ */
+export interface CardCashbackClaim {
+  status: CardCashbackClaimStatus;
+  amount: string;
+  moneyAddress: string;
+  submittedAt: number;
+  txHash: string | null;
+}
+
 export interface FetchCardHomeDataOptions {
   force?: boolean;
 }
@@ -152,8 +167,6 @@ export type CardControllerState = {
   providerUserId: string | null;
   /** Last reason the active provider session became unauthenticated. */
   lastUnauthenticatedReason: CardUnauthenticatedReason | null;
-  /** CAIP-10 account IDs that are card holders. */
-  cardholderAccounts: string[];
   /**
    * Per-provider persistent data keyed by provider ID.
    * Values are JSON-serializable objects (e.g. `{ location: 'us' }`).
@@ -184,12 +197,13 @@ export type CardControllerState = {
    * Typed as Record<string, Json> for StateConstraint; cast at read sites.
    */
   redeemWithdrawal: Record<string, Json> | null;
+  /** Typed as Record<string, Json> for StateConstraint; cast at read sites. */
+  cashbackClaim: Record<string, Json> | null;
   signInLink: Record<string, Json> | null;
   accountLookupCache: Record<string, Json>;
   /** `null` until fetched; `[]` means never linked. */
   cardLinks: CardLink[] | null;
   cardLinksFetchedAt: number | null;
-  cardLinksSeeded: boolean;
   /** Card API refused this client version (403); treated as the flag being off. */
   cardLinkApiBlocked: boolean;
 };
@@ -222,6 +236,7 @@ type CardControllerAllowedEvents =
   | AccountTreeControllerStateChangeEvent
   | RemoteFeatureFlagControllerStateChangeEvent
   | KeyringControllerUnlockEvent
+  | AuthenticationController.AuthenticationControllerStateChangeEvent
   | AuthenticationController.AuthenticationControllerProfileSignInEvent
   | TransactionControllerTransactionConfirmedEvent
   | TransactionControllerTransactionFailedEvent;

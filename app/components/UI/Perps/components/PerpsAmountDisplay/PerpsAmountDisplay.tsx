@@ -177,7 +177,7 @@ const PerpsAmountDisplay: React.FC<PerpsAmountDisplayProps> = ({
         alignItems={BoxAlignItems.Center}
         gap={2}
         testID={PerpsAmountDisplaySelectorsIDs.CONTAINER}
-        twClassName={twClassName}
+        className={twClassName}
       >
         {onPress ? (
           <TouchableOpacity
@@ -202,7 +202,7 @@ const PerpsAmountDisplay: React.FC<PerpsAmountDisplayProps> = ({
           >
             {/* Mirrors the toggle's width so the value stays optically centered. */}
             {onDisplayToggle ? (
-              <Box accessible={false} twClassName="h-6 w-6" />
+              <Box accessible={false} className="size-6" />
             ) : null}
             <Text
               variant={TextVariant.BodySm}
@@ -269,6 +269,10 @@ const PerpsAmountDisplay: React.FC<PerpsAmountDisplayProps> = ({
         </Text>
       )}
       <AnimatedAmountDisplay
+        // When wrapped in TouchableOpacity (`onPress`), keep this row out of
+        // the coalesced a11y tree so `AMOUNT_LABEL` stays queryable on iOS
+        // Appium — same shape as the tradeSheet variant.
+        accessible={!onPress}
         amountTestID={PerpsAmountDisplaySelectorsIDs.AMOUNT_LABEL}
         color={hasError ? TextColor.ErrorDefault : TextColor.TextDefault}
         containerStyle={styles.amountRow}

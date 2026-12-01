@@ -287,6 +287,23 @@ describe('MfaMethodDetails', () => {
     expect(getByText('Passkey #2 - 1Password')).toBeOnTheScreen();
   });
 
+  it('shows when the passkey was created and last used', () => {
+    const { getByTestId } = renderDetails({ method: 'passkey', index: 0 }, [
+      {
+        ...passkey,
+        enrolledAt: new Date(2026, 9, 10).getTime(),
+        lastUsedAt: new Date(2026, 9, 12).getTime(),
+      },
+    ]);
+
+    expect(getByTestId(MfaMethodDetailsSelectorsIDs.CREATED)).toHaveTextContent(
+      'CreatedOct 10, 2026',
+    );
+    expect(
+      getByTestId(MfaMethodDetailsSelectorsIDs.LAST_USED),
+    ).toHaveTextContent('Last usedOct 12, 2026');
+  });
+
   it('renders nothing once the method is gone', () => {
     const { queryByTestId } = renderDetails(
       { method: 'passkey', index: 0 },
@@ -330,6 +347,21 @@ describe('MfaMethodDetails', () => {
       ),
     ).toBeOnTheScreen();
     expect(mockStartMfaFlow).not.toHaveBeenCalled();
+  });
+
+  it('explains that removing a passkey does not delete it from the password manager', () => {
+    const { getByTestId, getByText } = renderDetails(
+      { method: 'passkey', index: 0 },
+      [passkey, email],
+    );
+
+    fireEvent.press(getByTestId(MfaMethodDetailsSelectorsIDs.REMOVE_BUTTON));
+
+    expect(
+      getByText(
+        "You won't be able to use this passkey in MetaMask. To delete it completely, remove it from your password manager.",
+      ),
+    ).toBeOnTheScreen();
   });
 
   it('closes the confirmation on cancel', () => {

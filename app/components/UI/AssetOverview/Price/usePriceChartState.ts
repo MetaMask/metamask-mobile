@@ -25,6 +25,7 @@ import {
   type ChartInteractedPayload,
   type CrosshairData,
   type IndicatorType,
+  type LegendMode,
 } from '../../Charts/AdvancedChart/AdvancedChart.types';
 import {
   TIME_RANGE_CONFIGS,
@@ -33,13 +34,15 @@ import {
 import { useOHLCVChart } from '../../Charts/AdvancedChart/useOHLCVChart';
 import { useOHLCVRealtime } from '../../Charts/AdvancedChart/useOHLCVRealtime';
 import { createMAPickerNavDetails } from '../../Charts/AdvancedChart/MAPickerSheet';
-import { getTokenDetailsLegendOverlay } from '../../Charts/AdvancedChart/indicatorColors';
+import {
+  getMALabel,
+  isMovingAverage,
+} from '../../Charts/AdvancedChart/indicatorRegistry';
 import { useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../core/NavigationService/types';
 import { navigateWithDetails } from '../../../../util/navigation/navUtils';
 import { TextColor } from '@metamask/design-system-react-native';
 import { useTheme, LIGHT_MODE_SUCCESS_GREEN } from '../../../../util/theme';
-import { AMBIENT_NEGATIVE_COLOR } from '../../TokenDetails/components/abTestConfig';
 import { AppThemeKey } from '../../../../util/theme/models';
 import { MetaMetricsEvents } from '../../../../core/Analytics';
 import { useAnalytics } from '../../../hooks/useAnalytics/useAnalytics';
@@ -129,7 +132,6 @@ export interface UsePriceChartStateParams {
   timePeriod?: TimePeriod;
   setTimePeriod?: (period: TimePeriod) => void;
   onPriceDirectionChange?: (isPositive: boolean) => void;
-  useAmbientColor?: boolean;
   hasInsufficientCoverage?: boolean;
 }
 
@@ -148,7 +150,6 @@ export const usePriceChartState = ({
   prices = [],
   setTimePeriod,
   onPriceDirectionChange,
-  useAmbientColor = false,
   hasInsufficientCoverage = false,
 }: UsePriceChartStateParams) => {
   const navigation = useNavigation<AppNavigationProp>();
@@ -248,19 +249,11 @@ export const usePriceChartState = ({
     setIndicators([...activeIndicators]);
   }, [activeIndicators, setIndicators]);
 
-  const isMAIndicator = useCallback((name: string) => /^MA\d+$/.test(name), []);
-
+  // Every chart study (MAs included). Volume is drawn via `showVolume`.
   const indicatorsArray = useMemo(
     () =>
-      ([...activeIndicators] as IndicatorType[]).filter(
-        (i) => i !== 'Volume' && !isMAIndicator(i),
-      ),
-    [activeIndicators, isMAIndicator],
-  );
-
-  const selectedMAs = useMemo(
-    () => [...activeIndicators].filter((name) => isMAIndicator(name)),
-    [activeIndicators, isMAIndicator],
+      ([...activeIndicators] as IndicatorType[]).filter((i) => i !== 'Volume'),
+    [activeIndicators],
   );
 
   const handleChartTypeSelect = useCallback(
@@ -431,7 +424,7 @@ export const usePriceChartState = ({
 
   const completeVisibilityTrace = useCallback(() => {
     const open = activeVisibilityTraceRef.current;
-    if (!open || open.seriesKey !== visibilityTraceStartedRef.current) {
+    if (open?.seriesKey !== visibilityTraceStartedRef.current) {
       return;
     }
     endTrace({
@@ -525,11 +518,10 @@ export const usePriceChartState = ({
     vsCurrency: currentCurrency,
   });
 
-  const maLabel = useMemo(() => {
-    if (selectedMAs.length === 0) return 'MA';
-    if (selectedMAs.length === 1) return selectedMAs[0];
-    return `MA x${selectedMAs.length}`;
-  }, [selectedMAs]);
+  const maLabel = useMemo(
+    () => getMALabel(activeIndicators),
+    [activeIndicators],
+  );
 
   const handleMAPress = useCallback(() => {
     trackEvent(
@@ -546,11 +538,11 @@ export const usePriceChartState = ({
     navigateWithDetails(
       navigation,
       createMAPickerNavDetails({
-        selectedMAs,
+        selectedMAs: [...activeIndicators].filter(isMovingAverage),
         onDone: (selected: string[]) => {
           setActiveIndicators((prev) => {
-            const next = new Set([...prev].filter((i) => !/^MA\d+$/.test(i)));
-            const previousMAs = [...prev].filter((i) => /^MA\d+$/.test(i));
+            const next = new Set([...prev].filter((i) => !isMovingAverage(i)));
+            const previousMAs = [...prev].filter(isMovingAverage);
             const selectedSet = new Set(selected);
 
             selected.forEach((ma) => next.add(ma));
@@ -586,14 +578,7 @@ export const usePriceChartState = ({
         },
       }),
     );
-  }, [
-    navigation,
-    selectedMAs,
-    trackEvent,
-    createEventBuilder,
-    chartType,
-    activeIndicators,
-  ]);
+  }, [navigation, trackEvent, createEventBuilder, chartType, activeIndicators]);
 
   const chartHeight = BASE_CHART_HEIGHT;
 
@@ -834,7 +819,7 @@ export const usePriceChartState = ({
   if (realtimeHold.tracked !== realtimeClose) {
     setRealtimeHold({
       tracked: realtimeClose,
-      last: realtimeClose !== undefined ? realtimeClose : realtimeHold.last,
+      last: realtimeClose ?? realtimeHold.last,
     });
   }
   const stablePrice = realtimeClose ?? realtimeHold.last;
@@ -900,26 +885,22 @@ export const usePriceChartState = ({
     realtimeClose,
   ]);
 
-  const initialAmbientColor = useMemo(() => {
-    if (!useAmbientColor) return undefined;
-    if (initialPriceDiff === null) return undefined;
-    return initialPriceDiff >= 0 ? ambientSuccessGreen : AMBIENT_NEGATIVE_COLOR;
-  }, [useAmbientColor, initialPriceDiff, ambientSuccessGreen]);
+  const ambientErrorRed = theme.colors.error.default;
 
-  const tokenDetailsLegendOverlay = useMemo(
-    () =>
-      isTechnicalIndicatorsEnabled
-        ? getTokenDetailsLegendOverlay(themeAppearance)
-        : undefined,
-    [isTechnicalIndicatorsEnabled, themeAppearance],
-  );
+  const initialAmbientColor = useMemo(() => {
+    if (initialPriceDiff === null) return undefined;
+    return initialPriceDiff >= 0 ? ambientSuccessGreen : ambientErrorRed;
+  }, [initialPriceDiff, ambientSuccessGreen, ambientErrorRed]);
+
+  const legendMode: LegendMode = isTechnicalIndicatorsEnabled
+    ? 'overlay'
+    : 'none';
 
   // Dynamic ambient color for price diff text only - changes during crosshair hover
   const ambientColor = useMemo(() => {
-    if (!useAmbientColor) return undefined;
     if (displayDiff === null) return ambientSuccessGreen;
-    return displayDiff >= 0 ? ambientSuccessGreen : AMBIENT_NEGATIVE_COLOR;
-  }, [useAmbientColor, displayDiff, ambientSuccessGreen]);
+    return displayDiff >= 0 ? ambientSuccessGreen : ambientErrorRed;
+  }, [displayDiff, ambientSuccessGreen, ambientErrorRed]);
 
   /**
    * True when in candlestick mode and the advanced chart cannot display data.
@@ -963,19 +944,14 @@ export const usePriceChartState = ({
       : strings(TIME_RANGE_LABELS[timeRange]);
 
   const lineAmbientColor = useMemo(() => {
-    if (!useAmbientColor || !isLineMode) return undefined;
-    return lineTitleDiff >= 0 ? ambientSuccessGreen : AMBIENT_NEGATIVE_COLOR;
-  }, [useAmbientColor, isLineMode, lineTitleDiff, ambientSuccessGreen]);
+    if (!isLineMode) return undefined;
+    return lineTitleDiff >= 0 ? ambientSuccessGreen : ambientErrorRed;
+  }, [isLineMode, lineTitleDiff, ambientSuccessGreen, ambientErrorRed]);
 
-  const getLinePriceDiffStyle = useCallback(() => {
-    if (lineAmbientColor) {
-      return { color: lineAmbientColor };
-    }
-    if (isLightMode && lineTitleDiff > 0) {
-      return { color: LIGHT_MODE_SUCCESS_GREEN };
-    }
-    return undefined;
-  }, [lineAmbientColor, isLightMode, lineTitleDiff]);
+  const getLinePriceDiffStyle = useCallback(
+    () => (lineAmbientColor ? { color: lineAmbientColor } : undefined),
+    [lineAmbientColor],
+  );
 
   useLayoutEffect(() => {
     if (initialPriceDiff !== null && !showCandleEmptyState) {
@@ -987,15 +963,7 @@ export const usePriceChartState = ({
     ? toDateFormat(crosshairData.time)
     : dateLabel;
 
-  const getPriceDiffStyle = () => {
-    if (ambientColor) {
-      return { color: ambientColor };
-    }
-    if (isLightMode && displayDiff !== null && displayDiff > 0) {
-      return { color: LIGHT_MODE_SUCCESS_GREEN };
-    }
-    return undefined;
-  };
+  const getPriceDiffStyle = () => ({ color: ambientColor });
 
   const showCandleEmptyStateRef = useRef(showCandleEmptyState);
   useEffect(() => {
@@ -1119,7 +1087,6 @@ export const usePriceChartState = ({
     hasChartBeenRevealed,
     indicatorsArray,
     maLabel,
-    selectedMAs,
     timeRange,
 
     // Derived booleans
@@ -1143,9 +1110,10 @@ export const usePriceChartState = ({
 
     // Ambient colours
     ambientColor,
+    ambientErrorRed,
     initialAmbientColor,
     lineAmbientColor,
-    tokenDetailsLegendOverlay,
+    legendMode,
     getLinePriceDiffStyle,
     getPriceDiffStyle,
 

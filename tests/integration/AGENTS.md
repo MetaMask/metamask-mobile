@@ -30,10 +30,12 @@ Agent index for **integration tests** (`app/**/*.integration.test.ts`). Jest tes
 
 ## Domains
 
-| Domain             | Folder                                       | Strategy (harness inventory + rollout)                             | Use-case matrix                                                                      |
-| ------------------ | -------------------------------------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------ |
-| Perps              | [`harnesses/perps/`](harnesses/perps/)       | [`harnesses/perps/STRATEGY.md`](harnesses/perps/STRATEGY.md)       | [`harnesses/perps/perps-use-cases.md`](harnesses/perps/perps-use-cases.md)           |
-| Networks / Core UX | [`harnesses/networks/`](harnesses/networks/) | [`harnesses/networks/STRATEGY.md`](harnesses/networks/STRATEGY.md) | [`harnesses/networks/core-ux-use-cases.md`](harnesses/networks/core-ux-use-cases.md) |
+| Domain             | Folder                                                         | Strategy (harness inventory + rollout)                                               | Use-case matrix                                                                                                            |
+| ------------------ | -------------------------------------------------------------- | ------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------- |
+| Perps              | [`harnesses/perps/`](harnesses/perps/)                         | [`harnesses/perps/STRATEGY.md`](harnesses/perps/STRATEGY.md)                         | [`harnesses/perps/perps-use-cases.md`](harnesses/perps/perps-use-cases.md)                                                 |
+| Networks / Core UX | [`harnesses/networks/`](harnesses/networks/)                   | [`harnesses/networks/STRATEGY.md`](harnesses/networks/STRATEGY.md)                   | [`harnesses/networks/core-ux-use-cases.md`](harnesses/networks/core-ux-use-cases.md)                                       |
+| Notifications      | [`harnesses/notifications/`](harnesses/notifications/)         | [`harnesses/notifications/STRATEGY.md`](harnesses/notifications/STRATEGY.md)         | [`harnesses/notifications/notifications-use-cases.md`](harnesses/notifications/notifications-use-cases.md)                 |
+| Marketing consent  | [`harnesses/marketing-consent/`](harnesses/marketing-consent/) | [`harnesses/marketing-consent/STRATEGY.md`](harnesses/marketing-consent/STRATEGY.md) | [`harnesses/marketing-consent/marketing-consent-use-cases.md`](harnesses/marketing-consent/marketing-consent-use-cases.md) |
 
 ### PredictNext — [`harnesses/predict-next.ts`](harnesses/predict-next.ts)
 
@@ -43,6 +45,14 @@ Agent index for **integration tests** (`app/**/*.integration.test.ts`). Jest tes
 - **Returns:** `{ messenger, marketDataService, portfolioService, fetchMock, getBearerTokenMock, destroy }`
 - **Active Venue factory:** `buildPredictVenueIntegrationHarness({ persisted, geolocationWaitMs })`. Real `GeolocationApiService`, `GeolocationController` with its Engine-start init, and `PredictVenueController`; the geolocation HTTP fetch is mocked and stays pending until answered.
 - **Returns:** `{ venueController, geolocationController, geolocationFetchMock, respondWithCountry, failGeolocation, persistedVenueState, destroy }`
+
+### Rewards Money builder fee — [`harnesses/rewards-money-builder-fee.ts`](harnesses/rewards-money-builder-fee.ts)
+
+- **Real:** `createMobileClientConfig` (the app's Perps client configuration, including the Hyperliquid mainnet builder address) and `RewardsController`'s trading-fee-grant matcher, including `getHyperliquidMainnetBuilderAddress`
+- **Mocked:** the `RewardsControllerMessenger` stub (the `RewardsDataService:*` network boundary, injected — no module mock) and the app-shell glue the mobile infrastructure adapter imports (Engine, analytics, Sentry, trace, storage, stream manager, WebView signer bridge, formatters)
+- **Factory:** `buildRewardsMoneyBuilderFeeHarness({ mainnetBuilderAddressOverride? })` — saves/restores the env it changes; builds a fresh controller per call, so tests construct it per test
+- **Returns:** `{ clientConfig, configuredBuilderAddress, rewardsController, messenger, restoreEnvironment }`, plus `tradingFeeGrantResponse(builderCode)` and `TERMINAL_BUILDER_ADDRESS`
+- **Use when:** asserting the RWDS-1675 seam — that the address the Perps client sends and the address the Rewards grant matcher accepts stay one configured source
 
 ---
 

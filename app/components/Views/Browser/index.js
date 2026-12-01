@@ -1,7 +1,6 @@
 import PropTypes from 'prop-types';
 import React, {
   useCallback,
-  useContext,
   useEffect,
   useRef,
   useState,
@@ -24,9 +23,11 @@ import {
 } from '../../../actions/browser';
 import { selectAvatarAccountType } from '../../../selectors/settings';
 import {
-  ToastContext,
-  ToastVariants,
-} from '../../../component-library/components/Toast';
+  AvatarAccount,
+  AvatarAccountSize,
+  toast,
+} from '@metamask/design-system-react-native';
+import { getAvatarAccountVariant } from '../../../component-library/components-temp/MultichainAccounts/avatarAccountVariant';
 import { useAccounts } from '../../hooks/useAccounts';
 import { MetaMetricsEvents } from '../../../core/Analytics';
 import AppConstants from '../../../core/AppConstants';
@@ -73,7 +74,6 @@ export const BrowserPure = (props) => {
   const { top: topInset } = useSafeAreaInsets();
   const { styles } = useStyles(styleSheet, { topInset });
   const { trackEvent, createEventBuilder } = useAnalytics();
-  const { toastRef } = useContext(ToastContext);
   const browserUrl = props.route?.params?.url;
   const linkType = props.route?.params?.linkType;
   const prevSiteHostname = useRef(browserUrl);
@@ -244,17 +244,16 @@ export const BrowserPure = (props) => {
       });
 
       // Show active account toast
-      toastRef?.current?.showToast({
-        variant: ToastVariants.Account,
-        labelOptions: [
-          {
-            label: `${accountName} `,
-            isBold: true,
-          },
-          { label: strings('toast.now_active') },
-        ],
-        accountAddress: address,
-        accountAvatarType,
+      toast({
+        title: `${accountName} ${strings('toast.now_active')}`,
+        startAccessory: (
+          <AvatarAccount
+            address={address}
+            size={AvatarAccountSize.Md}
+            variant={getAvatarAccountVariant(accountAvatarType)}
+          />
+        ),
+        showCloseButton: false,
       });
     };
 
@@ -275,7 +274,6 @@ export const BrowserPure = (props) => {
     permittedAccountsList,
     ensByAccountAddress,
     accountAvatarType,
-    toastRef,
   ]);
 
   // componentDidMount
@@ -289,7 +287,7 @@ export const BrowserPure = (props) => {
         const activeTab = tabs.find((tab) => tab.id === activeTabId);
         if (activeTab) {
           // Resume where last left off.
-          switchToTab(activeTab);
+          void switchToTab(activeTab);
           // If showTabsView param is passed and tabs exist, show the tabs view directly
           if (shouldShowTabsView && tabs.length) {
             setShouldShowTabs(true);
@@ -298,7 +296,7 @@ export const BrowserPure = (props) => {
           /* eslint-disable-next-line */
           if (tabs.length) {
             // Tabs exists but no active set. Show first tab.
-            switchToTab(tabs[0]);
+            void switchToTab(tabs[0]);
             // If showTabsView param is passed, show the tabs view directly
             if (shouldShowTabsView) {
               setShouldShowTabs(true);
@@ -322,7 +320,7 @@ export const BrowserPure = (props) => {
       if (previousTabs.current && tabs.length > previousTabs.current.length) {
         // New tab was added.
         const tabToSwitch = tabs[tabs.length - 1];
-        switchToTab(tabToSwitch);
+        void switchToTab(tabToSwitch);
       }
       previousTabs.current = tabs;
     },
@@ -347,7 +345,7 @@ export const BrowserPure = (props) => {
       } else if (existingTabId) {
         const existingTab = tabs.find((tab) => tab.id === existingTabId);
         if (existingTab) {
-          switchToTab(existingTab);
+          void switchToTab(existingTab);
         }
       } else if (shouldShowTabsView && tabs.length) {
         // Show tabs view directly when showTabsView param is passed
@@ -479,6 +477,7 @@ export const BrowserPure = (props) => {
               fromExploreSearch={route.params?.fromExploreSearch}
               fromPerps={route.params?.fromPerps}
               fromBenefit={route.params?.fromBenefit}
+              fromRewards={route.params?.fromRewards}
               fromCard={route.params?.fromCard}
               fromWhatsHappening={route.params?.fromWhatsHappening}
               fromMarketInsights={route.params?.fromMarketInsights}
@@ -509,6 +508,7 @@ export const BrowserPure = (props) => {
       route.params?.fromExploreSearch,
       route.params?.fromPerps,
       route.params?.fromBenefit,
+      route.params?.fromRewards,
       route.params?.fromCard,
       route.params?.fromWhatsHappening,
       route.params?.fromMarketInsights,
