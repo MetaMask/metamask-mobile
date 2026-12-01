@@ -60,7 +60,7 @@ const RulesBottomSheet = ({
         contentContainerStyle={tw.style('pb-8')}
         testID={RulesBottomSheetTestIds.CONTENT}
       >
-        <Box twClassName="gap-4">
+        <Box className="gap-4">
           {sources.length > 0 ? (
             <Text
               testID={RulesBottomSheetTestIds.SOURCES}
@@ -100,10 +100,7 @@ const RulesBottomSheet = ({
             </Text>
           ) : null}
           {eventRules ? (
-            <Box
-              testID={RulesBottomSheetTestIds.EVENT_RULES}
-              twClassName="gap-2"
-            >
+            <Box testID={RulesBottomSheetTestIds.EVENT_RULES} className="gap-2">
               <Text
                 variant={TextVariant.HeadingSm}
                 fontWeight={FontWeight.Bold}
@@ -118,7 +115,7 @@ const RulesBottomSheet = ({
           {shouldShowMarketRules && market ? (
             <Box
               testID={RulesBottomSheetTestIds.MARKET_RULES}
-              twClassName="gap-2"
+              className="gap-2"
             >
               <Text
                 variant={TextVariant.HeadingSm}

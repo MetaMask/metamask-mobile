@@ -65,7 +65,7 @@ export const UpDownCountdown = ({
   if (mode === 'upcoming') {
     return (
       <Box
-        twClassName="flex-row items-center gap-2 self-start rounded-full border border-muted bg-muted px-3 py-2"
+        className="flex-row items-center gap-2 self-start rounded-full border border-muted bg-muted px-3 py-2"
         accessible
         accessibilityLabel={strings(
           'predict_next.up_down.status_upcoming_accessibility_label',
@@ -92,7 +92,7 @@ export const UpDownCountdown = ({
   const isFinal = remainingMs <= UP_DOWN_FINAL_SECONDS_MS;
   return (
     <Box
-      twClassName={`flex-row items-center gap-2 self-start rounded-full border px-3 py-2 ${
+      className={`flex-row items-center gap-2 self-start rounded-full border px-3 py-2 ${
         isFinal
           ? 'border-error-default bg-error-muted'
           : 'border-success-default bg-success-muted'
@@ -107,7 +107,7 @@ export const UpDownCountdown = ({
       testID={UpDownEventBodyTestIds.COUNTDOWN}
     >
       <Box
-        twClassName={`h-2 w-2 rounded-full ${
+        className={`size-2 rounded-full ${
           isFinal ? 'bg-error-default' : 'bg-success-default'
         }`}
       />

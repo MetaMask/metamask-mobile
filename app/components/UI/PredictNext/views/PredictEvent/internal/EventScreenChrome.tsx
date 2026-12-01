@@ -10,7 +10,7 @@ export const EventScreenChrome = ({
   children: React.ReactNode;
   header: React.ReactNode;
 }): React.ReactElement => (
-  <Box testID={PredictEventScreenTestIds.VIEW} twClassName="flex-1 bg-default">
+  <Box testID={PredictEventScreenTestIds.VIEW} className="flex-1 bg-default">
     {header}
     {children}
   </Box>

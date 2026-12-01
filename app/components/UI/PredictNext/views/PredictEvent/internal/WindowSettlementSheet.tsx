@@ -40,7 +40,7 @@ const WindowSettlementSheet = ({
     closeButtonTestID={WindowSettlementSheetTestIds.CLOSE_BUTTON}
     onClose={onClose}
   >
-    <Box twClassName="gap-3 px-4 pb-8">
+    <Box className="gap-3 px-4 pb-8">
       <Text
         testID={WindowSettlementSheetTestIds.DESCRIPTION}
         variant={TextVariant.BodyMd}

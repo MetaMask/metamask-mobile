@@ -208,7 +208,7 @@ export const UpDownEventBody = ({
   );
 
   return (
-    <Box twClassName="flex-1" testID={UpDownEventBodyTestIds.ROOT}>
+    <Box className="flex-1" testID={UpDownEventBodyTestIds.ROOT}>
       <ScrollView
         testID={UpDownEventBodyTestIds.SCROLL_VIEW}
         style={tw.style('flex-1')}
@@ -249,7 +249,7 @@ export const UpDownEventBody = ({
           />
         ) : null}
         {positions.length > 0 ? (
-          <Box twClassName="gap-3" testID={UpDownEventBodyTestIds.POSITIONS}>
+          <Box className="gap-3" testID={UpDownEventBodyTestIds.POSITIONS}>
             <Text variant={TextVariant.HeadingSm} fontWeight={FontWeight.Bold}>
               {strings('predict_next.event.your_positions')}
             </Text>

@@ -189,11 +189,11 @@ export const PositionCardFrame = ({
 }: PositionCardFrameProps) => {
   const tw = useTailwind();
   return (
-    <Box testID={testID} twClassName="gap-4 rounded-2xl bg-section p-4">
-      <Box twClassName="flex-row items-center gap-3">
+    <Box testID={testID} className="gap-4 rounded-2xl bg-section p-4">
+      <Box className="flex-row items-center gap-3">
         <PositionImage team={team} imageUrl={imageUrl} />
         <Box
-          twClassName="min-w-0 flex-1"
+          className="min-w-0 flex-1"
           accessible
           accessibilityLabel={accessibilityLabel}
         >
@@ -236,7 +236,7 @@ export const PositionOpenValue = ({
   const tw = useTailwind();
   const { currentValue, unrealizedPnl, unrealizedPnlPercent } = position;
   return (
-    <Box twClassName="items-end">
+    <Box className="items-end">
       <SensitiveText
         variant={TextVariant.BodyMd}
         fontWeight={FontWeight.Medium}
@@ -263,10 +263,12 @@ export const PositionOpenValue = ({
 
 /**
  * "Buy 64¢" and, when `onCashOut` is given, "Cash out". Buy is disabled
- * without `onBuy`.
+ * without `onBuy`, and `closedLabel` replaces it on a Market that no longer
+ * trades.
  */
 export const PositionActions = ({
   price,
+  closedLabel,
   onBuy,
   onCashOut,
   buyTestID,
@@ -274,6 +276,8 @@ export const PositionActions = ({
 }: {
   /** The held Outcome's ask, already formatted (`64¢`). */
   price?: string;
+  /** Shown on a disabled Buy instead of a price ("Trading closed"). */
+  closedLabel?: string;
   onBuy?: () => void;
   onCashOut?: () => void;
   buyTestID: string;
@@ -282,14 +286,14 @@ export const PositionActions = ({
   const tw = useTailwind();
   const canBuy = onBuy !== undefined;
   return (
-    <Box twClassName="flex-row gap-2">
+    <Box className="flex-row gap-2">
       <Button
         variant={ButtonVariant.Secondary}
         size={ButtonSize.Lg}
         style={tw.style('h-12 min-w-0 flex-1 rounded-full bg-muted')}
         isDisabled={!canBuy}
         accessibilityLabel={
-          price === undefined
+          closedLabel === undefined && price === undefined
             ? strings('predict_next.event.position.buy_price_unavailable')
             : undefined
         }
@@ -297,9 +301,10 @@ export const PositionActions = ({
         onPress={onBuy}
         testID={buyTestID}
       >
-        {strings('predict_next.event.position.buy', {
-          price: price ?? NO_VALUE,
-        })}
+        {closedLabel ??
+          strings('predict_next.event.position.buy', {
+            price: price ?? NO_VALUE,
+          })}
       </Button>
       {onCashOut === undefined ? null : (
         <Button

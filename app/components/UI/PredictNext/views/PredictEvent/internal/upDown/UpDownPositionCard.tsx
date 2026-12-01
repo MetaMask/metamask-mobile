@@ -195,6 +195,11 @@ const UpDownPositionCardComponent = ({
       actions={
         <PositionActions
           price={formatAskPrice(heldOutcome?.askPrice)}
+          closedLabel={
+            isWindowOver
+              ? strings('predict_next.event.position.trading_closed')
+              : undefined
+          }
           onBuy={
             canBuy && market && heldOutcome
               ? () => onOrder(market, heldOutcome)

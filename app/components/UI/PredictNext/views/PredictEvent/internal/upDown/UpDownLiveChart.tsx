@@ -118,13 +118,13 @@ export const UpDownLiveChart = React.memo(
       return (
         <Box
           style={{ height }}
-          twClassName="items-center justify-center px-8"
+          className="items-center justify-center px-8"
           testID={UpDownEventBodyTestIds.CHART_PAUSED}
         >
           <Text
             variant={TextVariant.BodyMd}
             color={TextColor.TextAlternative}
-            twClassName="text-center"
+            className="text-center"
           >
             {strings('predict_next.up_down.chart_paused')}
           </Text>
@@ -140,7 +140,7 @@ export const UpDownLiveChart = React.memo(
       return (
         <Box
           style={{ height }}
-          twClassName="items-center justify-center gap-2 px-8"
+          className="items-center justify-center gap-2 px-8"
           testID={UpDownEventBodyTestIds.CHART_DISCONNECTED}
         >
           <Icon
@@ -151,7 +151,7 @@ export const UpDownLiveChart = React.memo(
           <Text
             variant={TextVariant.BodyMd}
             color={TextColor.TextAlternative}
-            twClassName="text-center"
+            className="text-center"
           >
             {strings('predict_next.up_down.chart_disconnected')}
           </Text>
@@ -180,7 +180,8 @@ export const UpDownLiveChart = React.memo(
             testID={UpDownEventBodyTestIds.CHART_STATIC}
           />
         ) : chartProps ? (
-          <Box testID={UpDownEventBodyTestIds.CHART_LIVE}>
+          // The chart's WebView would take the swipe: let the page scroll.
+          <Box testID={UpDownEventBodyTestIds.CHART_LIVE} pointerEvents="none">
             <LivelineChart height={height} {...chartProps} />
           </Box>
         ) : null}

@@ -288,8 +288,8 @@ describe('getUpDownChartHeight', () => {
   });
 
   it('is smaller when Positions follow', () => {
-    expect(getUpDownChartHeight(800, true)).toBe(352);
-    expect(getUpDownChartHeight(500, true)).toBe(280);
-    expect(getUpDownChartHeight(1400, true)).toBe(430);
+    expect(getUpDownChartHeight(874, true)).toBe(262);
+    expect(getUpDownChartHeight(500, true)).toBe(200);
+    expect(getUpDownChartHeight(1400, true)).toBe(300);
   });
 });

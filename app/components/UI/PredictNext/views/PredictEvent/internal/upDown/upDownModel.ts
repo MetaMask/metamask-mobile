@@ -235,6 +235,8 @@ export const getUpDownLivelineProps = ({
   lineWidth: 2,
   grid: true,
   hideControls: true,
+  // The page scrolls over the chart, so it takes no touches.
+  scrub: false,
   badge: false,
   momentum: false,
   paused: isPaused,
@@ -275,11 +277,13 @@ const DEFAULT_ACCENT_COLOR = 'rgb(245, 158, 11)';
 export const getCoinAccentColor = (coin: string): string =>
   COIN_ACCENT_COLOR[coin.toUpperCase()] ?? DEFAULT_ACCENT_COLOR;
 
-const CHART_HEIGHT_MIN_WITH_POSITIONS = 280;
-const CHART_HEIGHT_MAX_WITH_POSITIONS = 430;
+// With Positions the chart leaves room for the first Position card and its
+// buttons above the Up and Down bar on a 6.1" screen.
+const CHART_HEIGHT_MIN_WITH_POSITIONS = 200;
+const CHART_HEIGHT_MAX_WITH_POSITIONS = 300;
 const CHART_HEIGHT_MIN_NO_POSITIONS = 420;
 const CHART_HEIGHT_MAX_NO_POSITIONS = 560;
-const CHART_HEIGHT_RATIO_WITH_POSITIONS = 0.44;
+const CHART_HEIGHT_RATIO_WITH_POSITIONS = 0.3;
 const CHART_HEIGHT_RATIO_NO_POSITIONS = 0.55;
 
 /**

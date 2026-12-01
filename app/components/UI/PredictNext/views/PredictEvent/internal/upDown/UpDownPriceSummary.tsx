@@ -114,9 +114,9 @@ export const UpDownPriceSummary = React.memo(
     const formattedPrice = formatWindowPrice(price, priceDecimals);
 
     return (
-      <Box twClassName="flex-row gap-4">
+      <Box className="flex-row gap-4">
         <Box
-          twClassName="flex-1"
+          className="flex-1"
           testID={PredictEventScreenTestIds.PRICE_TO_BEAT}
         >
           <Text variant={TextVariant.BodySm} color={TextColor.TextAlternative}>
@@ -128,8 +128,8 @@ export const UpDownPriceSummary = React.memo(
             testID={PredictEventScreenTestIds.PRICE_TO_BEAT_VALUE}
           />
         </Box>
-        <Box twClassName="flex-1" testID={UpDownEventBodyTestIds.CURRENT_PRICE}>
-          <Box twClassName="flex-row flex-wrap items-center gap-x-1">
+        <Box className="flex-1" testID={UpDownEventBodyTestIds.CURRENT_PRICE}>
+          <Box className="flex-row flex-wrap items-center gap-x-1">
             <Text
               variant={TextVariant.BodySm}
               fontWeight={FontWeight.Medium}

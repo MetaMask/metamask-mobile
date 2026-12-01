@@ -38,7 +38,7 @@ export const UpDownResult = ({
 
   return (
     <Box
-      twClassName="items-center gap-1 rounded-xl bg-muted px-4 py-3"
+      className="items-center gap-1 rounded-xl bg-muted px-4 py-3"
       testID={UpDownEventBodyTestIds.RESULT}
     >
       <Text
@@ -61,7 +61,7 @@ export const UpDownResult = ({
         <Text
           variant={TextVariant.BodySm}
           color={TextColor.TextAlternative}
-          twClassName="text-center"
+          className="text-center"
           testID={UpDownEventBodyTestIds.RESULT_HINT}
         >
           {strings('predict_next.up_down.result_slow')}

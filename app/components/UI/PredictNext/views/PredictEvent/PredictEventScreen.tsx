@@ -129,7 +129,7 @@ const EventScreenLayout = ({
       header={<EventTitleHeader title={title} onBack={onBack} />}
     >
       <ScrollView contentContainerStyle={tw.style('flex-grow')}>
-        <Box twClassName="flex-1 px-4 pb-8">{children}</Box>
+        <Box className="flex-1 px-4 pb-8">{children}</Box>
       </ScrollView>
     </EventScreenChrome>
   );
@@ -212,7 +212,7 @@ const EventLoadedHeader = React.memo(
       <Box>
         {game ? <GameEventHeader event={event} /> : null}
         {marketHistory ? (
-          <Box twClassName="mt-4 mb-6">{marketHistory}</Box>
+          <Box className="mb-6 mt-4">{marketHistory}</Box>
         ) : null}
       </Box>
     );
@@ -463,10 +463,10 @@ export const PredictEventScreen = (): React.ReactElement => {
   if (query.isError || hasBlockingError) {
     return (
       <EventScreenLayout title={titleSnapshot} onBack={handleBack}>
-        <Box twClassName="gap-6">
+        <Box className="gap-6">
           <Box
             testID={PredictEventScreenTestIds.ERROR}
-            twClassName="items-start gap-3 py-4"
+            className="items-start gap-3 py-4"
           >
             <Text
               testID={PredictEventScreenTestIds.ERROR_MESSAGE}

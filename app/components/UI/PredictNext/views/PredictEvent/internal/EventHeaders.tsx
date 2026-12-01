@@ -1,15 +1,14 @@
 import React, { useState } from 'react';
-import { Pressable } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { useSelector } from 'react-redux';
 import {
   Box,
+  ButtonIcon,
+  ButtonIconSize,
   FontWeight,
-  Icon,
   IconColor,
   IconName,
-  IconSize,
   Text,
   TextColor,
   TextVariant,
@@ -129,7 +128,7 @@ const WindowEndDescription = ({
   endText: string;
   onInfoPress: () => void;
 }) => (
-  <Box twClassName="flex-row items-center gap-1">
+  <Box className="flex-row items-center gap-1">
     <Text
       testID={PredictEventScreenTestIds.WINDOW_END}
       variant={TextVariant.BodySm}
@@ -138,21 +137,17 @@ const WindowEndDescription = ({
     >
       {endText}
     </Text>
-    <Pressable
-      accessibilityRole="button"
+    <ButtonIcon
+      iconName={IconName.Info}
+      size={ButtonIconSize.Xs}
+      iconProps={{ color: IconColor.IconAlternative }}
       accessibilityLabel={strings(
         'predict_next.up_down.settlement_info_accessibility_label',
       )}
       hitSlop={16}
       onPress={onInfoPress}
       testID={PredictEventScreenTestIds.WINDOW_INFO_BUTTON}
-    >
-      <Icon
-        name={IconName.Info}
-        size={IconSize.Sm}
-        color={IconColor.IconAlternative}
-      />
-    </Pressable>
+    />
   </Box>
 );
 

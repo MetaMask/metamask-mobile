@@ -975,7 +975,7 @@ describe('PredictEventScreen for an Up/Down window', () => {
       ).toHaveTextContent(/^Up · 6:00–6:15 PM ET64% to win/u);
     });
 
-    it('hides Cash Out and disables Buy more once the Market stopped trading', async () => {
+    it('hides Cash Out and shows Buy more as closed once the Market stopped trading', async () => {
       const closed = withMarket(liveEvent, { status: 'closed' });
       serveEvent(closed, [upPosition(closed)]);
       const view = renderEvent(closed, UP_DOWN_ENABLED);
@@ -985,6 +985,7 @@ describe('PredictEventScreen for an Up/Down window', () => {
         EventMarketListTestIds.positionBuy(id, 'yes'),
       );
 
+      expect(buy).toHaveTextContent('Trading closed');
       expect(buy.props.accessibilityState).toEqual(
         expect.objectContaining({ disabled: true }),
       );
@@ -993,7 +994,7 @@ describe('PredictEventScreen for an Up/Down window', () => {
       ).not.toBeOnTheScreen();
     });
 
-    it('hides Cash Out and disables Buy more once the window closes by clock', async () => {
+    it('hides Cash Out and shows Buy more as closed once the window closes by clock', async () => {
       const endedByClock = closingIn(fixtureLiveEvent, -5000);
       serveEvent(endedByClock, [upPosition(endedByClock)]);
       const view = renderEvent(endedByClock, UP_DOWN_ENABLED);
@@ -1003,6 +1004,7 @@ describe('PredictEventScreen for an Up/Down window', () => {
         EventMarketListTestIds.positionBuy(id, 'yes'),
       );
 
+      expect(buy).toHaveTextContent('Trading closed');
       expect(buy.props.accessibilityState).toEqual(
         expect.objectContaining({ disabled: true }),
       );

@@ -71,7 +71,7 @@ export const UpDownActions = ({
   if (!isLive) {
     return onNextRound ? (
       <Box
-        twClassName="border-t border-muted bg-default px-4 pt-4 pb-8"
+        className="border-t border-muted bg-default px-4 pb-8 pt-4"
         testID={UpDownEventBodyTestIds.ACTIONS}
       >
         <Button
@@ -89,7 +89,7 @@ export const UpDownActions = ({
 
   return (
     <Box
-      twClassName="flex-row gap-3 border-t border-muted bg-default px-4 pt-4 pb-8"
+      className="flex-row gap-3 border-t border-muted bg-default px-4 pb-8 pt-4"
       testID={UpDownEventBodyTestIds.ACTIONS}
     >
       {SIDES.map(({ side, testID, className, color }) => {
@@ -104,7 +104,7 @@ export const UpDownActions = ({
           <ButtonBase
             key={side}
             testID={testID}
-            twClassName={className}
+            className={className}
             isDisabled={!isEnabled}
             accessibilityState={{ disabled: !isEnabled }}
             accessibilityLabel={strings(
