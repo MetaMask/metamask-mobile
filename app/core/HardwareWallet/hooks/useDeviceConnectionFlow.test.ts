@@ -958,7 +958,7 @@ describe('useDeviceConnectionFlow', () => {
 
       const { result } = renderHook(() => useDeviceConnectionFlow(options));
 
-      const { readyPromise } = await capturePendingReadiness(() =>
+      const { readyPromise } = await capturePendingReadiness(async () =>
         result.current.ensureDeviceReady('device-123'),
       );
       expect(options.flowActiveRef.current).toBe(true);
@@ -971,7 +971,7 @@ describe('useDeviceConnectionFlow', () => {
       expect(options.setters.setDeviceId).not.toHaveBeenCalled();
       expect(options.handleError).toHaveBeenCalledTimes(1);
 
-      const surfacedError = (options.handleError as jest.Mock).mock.calls[0][0];
+      const surfacedError = options.handleError.mock.calls[0][0];
       expect(surfacedError).toBeInstanceOf(HardwareWalletError);
       expect(surfacedError).toMatchObject({
         code: ErrorCode.DeviceMultipleConnected,
@@ -995,7 +995,7 @@ describe('useDeviceConnectionFlow', () => {
 
       const { result } = renderHook(() => useDeviceConnectionFlow(options));
 
-      const { readyPromise } = await capturePendingReadiness(() =>
+      const { readyPromise } = await capturePendingReadiness(async () =>
         result.current.ensureDeviceReady('device-123'),
       );
 
@@ -1024,7 +1024,7 @@ describe('useDeviceConnectionFlow', () => {
 
         const { result } = renderHook(() => useDeviceConnectionFlow(options));
 
-        const { readyPromise } = await capturePendingReadiness(() =>
+        const { readyPromise } = await capturePendingReadiness(async () =>
           result.current.ensureDeviceReady('device-123'),
         );
 
@@ -1057,7 +1057,7 @@ describe('useDeviceConnectionFlow', () => {
 
       const { result } = renderHook(() => useDeviceConnectionFlow(options));
 
-      const { readyPromise } = await capturePendingReadiness(() =>
+      const { readyPromise } = await capturePendingReadiness(async () =>
         result.current.ensureDeviceReady('device-123'),
       );
 
@@ -1084,7 +1084,7 @@ describe('useDeviceConnectionFlow', () => {
 
       const { result } = renderHook(() => useDeviceConnectionFlow(options));
 
-      const { readyPromise } = await capturePendingReadiness(() =>
+      const { readyPromise } = await capturePendingReadiness(async () =>
         result.current.ensureDeviceReady('device-123'),
       );
 
