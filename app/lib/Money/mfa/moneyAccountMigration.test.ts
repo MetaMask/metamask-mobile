@@ -257,6 +257,16 @@ describe('moneyAccountMigration', () => {
     jest.useRealTimers();
   });
 
+  it('fails when the migration stops without an MFA Money account', async () => {
+    setMoneyAccountType('standard');
+
+    await expect(moneyAccountMigration.start()).rejects.toThrow(
+      'Money account migration finished without an MFA account',
+    );
+
+    expect(moneyAccountMigration.getStatus()).toBe('failed');
+  });
+
   describe('tracking', () => {
     it('tracks started and completed with the trigger and attempt', async () => {
       await moneyAccountMigration.start('retry');
