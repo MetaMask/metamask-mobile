@@ -187,7 +187,7 @@
       "count": 1
     },
     "typescript/prefer-nullish-coalescing": {
-      "count": 2
+      "count": 1
     }
   },
   "app/component-library/components-temp/Tabs/TabsList/TabsList.test.tsx": {
