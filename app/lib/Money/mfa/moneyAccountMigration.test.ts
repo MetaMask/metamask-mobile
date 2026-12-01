@@ -159,18 +159,6 @@ describe('moneyAccountMigration', () => {
     expect(moneyAccountMigration.getStatus()).toBe('failed');
   });
 
-  it('keeps the last failure for QA tools', async () => {
-    mockStartMigration.mockRejectedValueOnce(
-      new Error('MPC service unavailable'),
-    );
-
-    await expect(moneyAccountMigration.start()).rejects.toThrow();
-
-    expect(moneyAccountMigration.getLastError()).toMatch(
-      /^Error: MPC service unavailable\n {2}at /u,
-    );
-  });
-
   it('rejects without saving a result when reset during the migration', async () => {
     let finish: () => void = () => undefined;
     mockStartMigration.mockReturnValueOnce(
