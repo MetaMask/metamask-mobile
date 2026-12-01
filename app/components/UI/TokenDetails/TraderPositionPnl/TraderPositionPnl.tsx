@@ -71,12 +71,12 @@ const TraderPositionPnl: React.FC<TraderPositionPnlProps> = ({
   }
 
   const positionRows = (
-    <Box twClassName="gap-0.5">
+    <Box className="gap-0.5">
       <Box
         flexDirection={BoxFlexDirection.Row}
         alignItems={BoxAlignItems.Center}
         justifyContent={BoxJustifyContent.Between}
-        twClassName="min-h-6"
+        className="min-h-6"
       >
         <Text
           variant={TextVariant.BodyMd}
@@ -137,7 +137,7 @@ const TraderPositionPnl: React.FC<TraderPositionPnlProps> = ({
       testID={testID}
       flexDirection={BoxFlexDirection.Row}
       alignItems={BoxAlignItems.Center}
-      twClassName="gap-2"
+      className="gap-2"
       style={hasBottomMargin ? positionBlockMarginStyle : undefined}
     >
       {isExpandable ? (
@@ -150,7 +150,7 @@ const TraderPositionPnl: React.FC<TraderPositionPnlProps> = ({
           {positionRows}
         </Pressable>
       ) : (
-        <Box twClassName="flex-1">{positionRows}</Box>
+        <Box className="flex-1">{positionRows}</Box>
       )}
       {isExpandable && (
         <ButtonIcon
