@@ -56,7 +56,11 @@ import { safeToChecksumAddress } from '../../../../../util/address';
 import { useAccountGroupName } from '../../../../hooks/multichainAccounts/useAccountGroupName';
 import { createAccountSelectorNavDetails } from '../../../../Views/AccountSelector';
 import { navigateWithDetails } from '../../../../../util/navigation/navUtils';
-import { getCardProviderErrorMessage } from '../../util/getCardProviderErrorMessage';
+import {
+  getCardProviderErrorMessage,
+  getCardSignInErrorReason,
+  isUnexpectedCardSignInError,
+} from '../../util/getCardProviderErrorMessage';
 import useRegions from '../../hooks/useRegions';
 import { selectGeolocationLocation } from '../../../../../selectors/geolocationController';
 import { mapCountryToLocation } from '../../util/mapCountryToLocation';
@@ -437,14 +441,68 @@ const CardAuthentication = () => {
     [submit, stepAction],
   );
 
+  const reportSignInFailure = useCallback(
+    (
+      err: unknown,
+      details: {
+        method: 'email_password' | 'email_code' | 'siwe';
+        step: 'initiate' | 'submit' | 'request_code' | 'otp';
+        providerId: string | null | undefined;
+      },
+    ) => {
+      const reason = getCardSignInErrorReason(err);
+      trackEvent(
+        createEventBuilder(MetaMetricsEvents.CARD_SIGN_IN_FAILED)
+          .addProperties(
+            withCardProvider(details.providerId, {
+              method: details.method,
+              step: details.step,
+              ...reason,
+            }),
+          )
+          .build(),
+      );
+      if (!isUnexpectedCardSignInError(err)) {
+        return;
+      }
+      const reportedError =
+        err instanceof Error ? err : new Error('Card sign-in failed');
+      Logger.error(reportedError, {
+        tags: { feature: 'card', operation: 'signIn' },
+        context: {
+          name: 'CardAuthentication',
+          data: {
+            method: details.method,
+            step: details.step,
+            ...reason,
+          },
+        },
+      });
+    },
+    [createEventBuilder, trackEvent],
+  );
+
   useEffect(() => {
     if (!isOtpStep || otpMode === 'TOTP') return;
     triggerStepAction(undefined, {
       onSuccess: () => setResendCooldown(60),
-      onError: (err) =>
-        Logger.log('CardAuthentication::Send OTP login failed', err),
+      onError: (err) => {
+        reportSignInFailure(err, {
+          method: isBaanxPasswordless ? 'email_code' : 'email_password',
+          step: 'otp',
+          providerId: emailOption?.providerId,
+        });
+        Logger.log('CardAuthentication::Send OTP login failed', err);
+      },
     });
-  }, [isOtpStep, otpMode, triggerStepAction]);
+  }, [
+    emailOption?.providerId,
+    isBaanxPasswordless,
+    isOtpStep,
+    otpMode,
+    reportSignInFailure,
+    triggerStepAction,
+  ]);
 
   useEffect(() => {
     if (resendCooldown > 0) {
@@ -510,6 +568,9 @@ const CardAuthentication = () => {
       );
 
       let emailCodeLoginSettled = false;
+      let failureStep: 'initiate' | 'submit' | 'otp' = isOtpStep
+        ? 'otp'
+        : 'initiate';
       try {
         if (isBaanxPasswordless) {
           clearAuthFailure();
@@ -519,6 +580,7 @@ const CardAuthentication = () => {
           const location = mapCountryToLocation(countryKey);
           await initiate.mutateAsync(location);
         }
+        failureStep = isOtpStep ? 'otp' : 'submit';
         const result = await submit.mutateAsync(
           isBaanxPasswordless
             ? {
@@ -597,6 +659,11 @@ const CardAuthentication = () => {
           routes: [{ name: Routes.CARD.HOME }],
         });
       } catch (err) {
+        reportSignInFailure(err, {
+          method: isBaanxPasswordless ? 'email_code' : 'email_password',
+          step: failureStep,
+          providerId: emailOption.providerId,
+        });
         Logger.log('CardAuthentication::Login failed', err);
         if (
           err instanceof CardProviderError &&
@@ -631,6 +698,7 @@ const CardAuthentication = () => {
       createEventBuilder,
       postAuthRedirect,
       clearAuthFailure,
+      reportSignInFailure,
     ],
   );
 
@@ -719,6 +787,11 @@ const CardAuthentication = () => {
         country: countryKey,
       });
     } catch (err) {
+      reportSignInFailure(err, {
+        method: 'siwe',
+        step: 'submit',
+        providerId: walletOption.providerId,
+      });
       if (
         err instanceof CardProviderError &&
         err.code === CardProviderErrorCode.NotFound
@@ -740,6 +813,7 @@ const CardAuthentication = () => {
     signInWithWallet,
     trackEvent,
     createEventBuilder,
+    reportSignInFailure,
   ]);
 
   const handleSignUpPress = useCallback(() => {
@@ -823,10 +897,23 @@ const CardAuthentication = () => {
     if (resendCooldown > 0 || otpLoading) return;
     triggerStepAction(undefined, {
       onSuccess: () => setResendCooldown(60),
-      onError: (err) =>
-        Logger.log('CardAuthentication::Resend OTP failed', err),
+      onError: (err) => {
+        reportSignInFailure(err, {
+          method: isBaanxPasswordless ? 'email_code' : 'email_password',
+          step: 'otp',
+          providerId: emailOption?.providerId,
+        });
+        Logger.log('CardAuthentication::Resend OTP failed', err);
+      },
     });
-  }, [resendCooldown, triggerStepAction, otpLoading]);
+  }, [
+    emailOption?.providerId,
+    isBaanxPasswordless,
+    otpLoading,
+    reportSignInFailure,
+    resendCooldown,
+    triggerStepAction,
+  ]);
 
   const handleBackToLogin = useCallback(() => {
     setConfirmCode('');
@@ -852,8 +939,10 @@ const CardAuthentication = () => {
     emailAuthLock.current = true;
     selectOption(emailOption, countryKey);
     clearAuthFailure();
+    let failureStep: 'initiate' | 'request_code' = 'initiate';
     try {
       await initiate.mutateAsync(mapCountryToLocation(countryKey));
+      failureStep = 'request_code';
       await requestEmailCode.mutateAsync(requestedEmail);
       if (requestId !== emailCodeRequestId.current) return;
       setEmailCode('');
@@ -866,6 +955,11 @@ const CardAuthentication = () => {
         requestEmailCode.reset();
         return;
       }
+      reportSignInFailure(err, {
+        method: 'email_code',
+        step: failureStep,
+        providerId: emailOption.providerId,
+      });
       Logger.log('CardAuthentication::Request email code failed', err);
     } finally {
       emailAuthLock.current = false;
@@ -880,6 +974,7 @@ const CardAuthentication = () => {
     requestEmailCode,
     selectOption,
     clearAuthFailure,
+    reportSignInFailure,
   ]);
 
   const handleResendEmailCode = useCallback(() => {

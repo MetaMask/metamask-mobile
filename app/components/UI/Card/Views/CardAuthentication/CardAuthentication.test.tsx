@@ -2,6 +2,11 @@ import React from 'react';
 import { AccessibilityInfo, TextInput } from 'react-native';
 import { fireEvent, screen, waitFor, act } from '@testing-library/react-native';
 import { renderScreen } from '../../../../../util/test/renderWithProvider';
+import { MetaMetricsEvents } from '../../../../../core/Analytics';
+import { useAnalytics } from '../../../../hooks/useAnalytics/useAnalytics';
+import { createMockUseAnalyticsHook } from '../../../../../util/test/analyticsMock';
+import { AnalyticsEventBuilder } from '../../../../../util/analytics/AnalyticsEventBuilder';
+import Logger from '../../../../../util/Logger';
 import { setAvatarAccountType } from '../../../../../actions/settings';
 import CardAuthentication from './CardAuthentication';
 import Routes from '../../../../../constants/navigation/Routes';
@@ -79,6 +84,11 @@ jest.mock('@react-navigation/native', () => ({
 
 jest.mock('../../hooks/useCardAuth');
 jest.mock('../../hooks/useCardSignIn');
+
+const mockTrackEvent = jest.fn();
+jest.mock('../../../../hooks/useAnalytics/useAnalytics', () => ({
+  useAnalytics: jest.fn(),
+}));
 
 let mockIsMoneyAccountCountry = false;
 jest.mock('../../hooks/useImmersveFundingChannel', () => {
@@ -358,9 +368,28 @@ jest
   .spyOn(AccessibilityInfo, 'announceForAccessibility')
   .mockReturnValue(undefined);
 
+function signInFailures(): { properties: Record<string, unknown> }[] {
+  return mockTrackEvent.mock.calls
+    .map(
+      (call) =>
+        call[0] as { name?: string; properties?: Record<string, unknown> },
+    )
+    .filter(
+      (event) => event?.name === MetaMetricsEvents.CARD_SIGN_IN_FAILED.category,
+    )
+    .map((event) => ({ properties: event.properties ?? {} }));
+}
+
 describe('CardAuthentication', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    jest.spyOn(Logger, 'error').mockImplementation(() => undefined);
+    jest.mocked(useAnalytics).mockReturnValue(
+      createMockUseAnalyticsHook({
+        trackEvent: mockTrackEvent,
+        createEventBuilder: AnalyticsEventBuilder.createEventBuilder,
+      }),
+    );
     mockPasswordlessFlag.enabled = false;
     mockGeoLocation = 'GB';
     mockOnRegionChange = null;
@@ -2193,5 +2222,292 @@ describe('CardAuthentication', () => {
         );
       },
     );
+  });
+
+  describe('sign-in failure reporting', () => {
+    async function submitEmailLogin() {
+      fireEvent.changeText(
+        screen.getByTestId(CardAuthenticationSelectors.EMAIL_FIELD),
+        'a@b.com',
+      );
+      fireEvent.changeText(
+        screen.getByTestId(CardAuthenticationSelectors.PASSWORD_FIELD),
+        'password123',
+      );
+      await act(async () => {
+        fireEvent.press(
+          screen.getByTestId(CardAuthenticationSelectors.VERIFY_ACCOUNT_BUTTON),
+        );
+      });
+    }
+
+    it('tracks a rejected password and keeps the raw error out of Sentry', async () => {
+      const invalidCredentials = new CardProviderError(
+        CardProviderErrorCode.InvalidCredentials,
+        'Invalid login details',
+        401,
+      );
+      mockSubmitMutateAsync.mockRejectedValue(invalidCredentials);
+      setResolution({ kind: 'email', option: emailOption });
+      render();
+
+      await submitEmailLogin();
+
+      await waitFor(() => {
+        expect(signInFailures()).toEqual([
+          {
+            properties: expect.objectContaining({
+              provider: CardProviderIds.Baanx,
+              method: 'email_password',
+              step: 'submit',
+              error_code: CardProviderErrorCode.InvalidCredentials,
+              provider_error_code: null,
+              status_code: 401,
+            }),
+          },
+        ]);
+      });
+      expect(JSON.stringify(signInFailures())).not.toContain(
+        'Invalid login details',
+      );
+      expect(Logger.error).not.toHaveBeenCalled();
+    });
+
+    it('tracks and reports an unexpected password failure', async () => {
+      const serverError = new CardProviderError(
+        CardProviderErrorCode.ServerError,
+        'upstream exploded',
+        500,
+        'INTERNAL',
+      );
+      mockSubmitMutateAsync.mockRejectedValue(serverError);
+      setResolution({ kind: 'email', option: emailOption });
+      render();
+
+      await submitEmailLogin();
+
+      await waitFor(() => {
+        expect(signInFailures()[0]?.properties).toEqual(
+          expect.objectContaining({
+            method: 'email_password',
+            step: 'submit',
+            error_code: CardProviderErrorCode.ServerError,
+            provider_error_code: 'INTERNAL',
+            status_code: 500,
+          }),
+        );
+      });
+      expect(JSON.stringify(signInFailures())).not.toContain(
+        'upstream exploded',
+      );
+      expect(Logger.error).toHaveBeenCalledWith(
+        serverError,
+        expect.objectContaining({
+          tags: { feature: 'card', operation: 'signIn' },
+          context: {
+            name: 'CardAuthentication',
+            data: expect.objectContaining({
+              method: 'email_password',
+              step: 'submit',
+              error_code: CardProviderErrorCode.ServerError,
+            }),
+          },
+        }),
+      );
+    });
+
+    it('records the initiate step when starting sign-in fails', async () => {
+      mockInitiateMutateAsync.mockRejectedValue(
+        new CardProviderError(CardProviderErrorCode.Network, 'offline', 0),
+      );
+      setResolution({ kind: 'email', option: emailOption });
+      render();
+
+      await submitEmailLogin();
+
+      await waitFor(() => {
+        expect(signInFailures()[0]?.properties).toEqual(
+          expect.objectContaining({
+            method: 'email_password',
+            step: 'initiate',
+            error_code: CardProviderErrorCode.Network,
+          }),
+        );
+      });
+      expect(Logger.error).not.toHaveBeenCalled();
+    });
+
+    it('tracks a missing card without reporting it', async () => {
+      mockVerifyAccount.mockResolvedValue('found');
+      mockSignInWithWallet.mockRejectedValue(
+        new CardProviderError(
+          CardProviderErrorCode.NotFound,
+          'Account does not exist for 0xabc',
+          404,
+        ),
+      );
+      setResolution({
+        kind: 'unresolved',
+        options: [walletOption, emailOption],
+        reason: 'no_match',
+      });
+      render();
+      fireEvent.press(
+        screen.getByTestId(CardAuthenticationSelectors.FORK_WALLET),
+      );
+
+      await act(async () => {
+        fireEvent.press(
+          screen.getByTestId(CardAuthenticationSelectors.VERIFY_ACCOUNT_BUTTON),
+        );
+      });
+
+      await waitFor(() => {
+        expect(signInFailures()[0]?.properties).toEqual(
+          expect.objectContaining({
+            provider: CardProviderIds.Immersve,
+            method: 'siwe',
+            step: 'submit',
+            error_code: CardProviderErrorCode.NotFound,
+          }),
+        );
+      });
+      expect(JSON.stringify(signInFailures())).not.toContain('0xabc');
+      expect(Logger.error).not.toHaveBeenCalled();
+    });
+
+    it('reports an unexpected wallet sign-in failure', async () => {
+      const serverError = new CardProviderError(
+        CardProviderErrorCode.ServerError,
+        'wallet upstream exploded',
+        500,
+      );
+      mockVerifyAccount.mockResolvedValue('found');
+      mockSignInWithWallet.mockRejectedValue(serverError);
+      setResolution({
+        kind: 'unresolved',
+        options: [walletOption, emailOption],
+        reason: 'no_match',
+      });
+      render();
+      fireEvent.press(
+        screen.getByTestId(CardAuthenticationSelectors.FORK_WALLET),
+      );
+
+      await act(async () => {
+        fireEvent.press(
+          screen.getByTestId(CardAuthenticationSelectors.VERIFY_ACCOUNT_BUTTON),
+        );
+      });
+
+      await waitFor(() => {
+        expect(Logger.error).toHaveBeenCalledWith(
+          serverError,
+          expect.objectContaining({
+            context: {
+              name: 'CardAuthentication',
+              data: expect.objectContaining({
+                method: 'siwe',
+                step: 'submit',
+              }),
+            },
+          }),
+        );
+      });
+    });
+
+    it('tracks a failed email-code request without reporting it', async () => {
+      mockPasswordlessFlag.enabled = true;
+      mockRequestEmailCode.mockRejectedValue(
+        new CardProviderError(CardProviderErrorCode.Timeout, 'timed out', 408),
+      );
+      setResolution({ kind: 'email', option: emailOption });
+      render();
+      fireEvent.changeText(
+        screen.getByTestId(CardAuthenticationSelectors.EMAIL_FIELD),
+        'a@b.com',
+      );
+
+      await act(async () => {
+        fireEvent.press(
+          screen.getByTestId(CardAuthenticationSelectors.VERIFY_ACCOUNT_BUTTON),
+        );
+      });
+
+      await waitFor(() => {
+        expect(signInFailures()[0]?.properties).toEqual(
+          expect.objectContaining({
+            method: 'email_code',
+            step: 'request_code',
+            error_code: CardProviderErrorCode.Timeout,
+          }),
+        );
+      });
+      expect(JSON.stringify(signInFailures())).not.toContain('a@b.com');
+      expect(Logger.error).not.toHaveBeenCalled();
+    });
+
+    it('reports a failed one-time code send', async () => {
+      const serverError = new CardProviderError(
+        CardProviderErrorCode.Unknown,
+        'otp send exploded',
+        500,
+      );
+      mockStepActionMutate.mockImplementation((_variables, options) => {
+        options.onError(serverError);
+      });
+      mockUseCardAuth.mockReturnValue({
+        ...makeAuthReturn(),
+        currentStep: { type: 'otp' as const, destination: '+1555****90' },
+      });
+      setResolution({ kind: 'email', option: emailOption });
+      render();
+
+      await waitFor(() => {
+        expect(signInFailures()[0]?.properties).toEqual(
+          expect.objectContaining({
+            method: 'email_password',
+            step: 'otp',
+            error_code: CardProviderErrorCode.Unknown,
+          }),
+        );
+      });
+      expect(Logger.error).toHaveBeenCalledWith(serverError, expect.anything());
+    });
+
+    it('reports a failed one-time code resend', async () => {
+      const serverError = new CardProviderError(
+        CardProviderErrorCode.Conflict,
+        'resend exploded',
+        409,
+      );
+      mockStepActionMutate.mockImplementation((_variables, options) => {
+        if (mockStepActionMutate.mock.calls.length === 1) {
+          options.onSuccess();
+          return;
+        }
+        options.onError(serverError);
+      });
+      mockUseCardAuth.mockReturnValue({
+        ...makeAuthReturn(),
+        currentStep: { type: 'otp' as const, destination: '+1555****90' },
+      });
+      setResolution({ kind: 'email', option: emailOption });
+      render();
+
+      for (let second = 0; second < 60; second += 1) {
+        await act(async () => {
+          await jest.advanceTimersByTimeAsync(1000);
+        });
+      }
+      fireEvent.press(screen.getByText('Resend it'));
+
+      await waitFor(() => {
+        expect(signInFailures().map((event) => event.properties.step)).toEqual(
+          expect.arrayContaining(['otp']),
+        );
+      });
+      expect(Logger.error).toHaveBeenCalledWith(serverError, expect.anything());
+    });
   });
 });

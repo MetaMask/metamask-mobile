@@ -51,6 +51,7 @@ import {
   selectCardUserLocation,
   selectCardHomeDataStatus,
   selectCardRedemptionDestinationIsMoneyAccount,
+  selectIsCardResidencyBlocked,
   selectMoneyAccountVedaTokenConfig,
   selectCardActiveProviderId,
   selectCardSelectedCountry,
@@ -385,6 +386,7 @@ const CardHome = () => {
   const redeemsToMoneyAccount = useSelector(
     selectCardRedemptionDestinationIsMoneyAccount,
   );
+  const isResidencyBlocked = useSelector(selectIsCardResidencyBlocked);
   const isCardAnalyticsReady =
     cardHomeDataStatus === 'success' || cardHomeDataStatus === 'error';
   const handleLinkMoneyAccountCard = useCallback(
@@ -1385,6 +1387,7 @@ const CardHome = () => {
 
             {isAuthenticated &&
               credit.hasCredit &&
+              !isResidencyBlocked &&
               !hasSetupActions &&
               !hasAlertOnlyState &&
               !isUkMigrationForced && (
