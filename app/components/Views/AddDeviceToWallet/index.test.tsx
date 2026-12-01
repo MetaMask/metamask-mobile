@@ -134,11 +134,14 @@ describe('AddDeviceToWallet', () => {
     });
 
     it('renders the instruction titles and descriptions', () => {
-      const { getByText, queryByText } = renderComponent();
+      const { getByText } = renderComponent();
 
       expect(
-        queryByText(strings('app_settings.add_device.points.one_title')),
-      ).not.toBeOnTheScreen();
+        getByText(strings('app_settings.add_device.points.one_title')),
+      ).toBeOnTheScreen();
+      expect(
+        getByText(strings('app_settings.add_device.points.one_description')),
+      ).toBeOnTheScreen();
       expect(
         getByText(strings('app_settings.add_device.points.two_title')),
       ).toBeOnTheScreen();
@@ -306,7 +309,7 @@ describe('AddDeviceToWallet', () => {
         phase: QrSyncPhases.AWAITING_SYNC_READY,
       });
 
-      expect(getByTestId('extension-handoff-animation')).toBeOnTheScreen();
+      expect(getByTestId('device-added-loader')).toBeOnTheScreen();
       expect(
         getByText(strings('app_settings.add_device.waiting_for_extension')),
       ).toBeOnTheScreen();

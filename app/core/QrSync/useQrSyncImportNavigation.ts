@@ -128,60 +128,55 @@ export const useQrSyncImportNavigation = ({
     // double navigate(pop) / nested setState → "Maximum update depth exceeded".
     hasHandledImportNavigationRef.current = true;
 
+    const runImportNavigation = async () => {
+      if (!completedOnboarding) {
+        navigateToQrSyncImport(navigation);
+        return;
+      }
+
+      let hasPendingSecretImports: boolean;
+      try {
+        // Live controller check — Redux can lag/strip ephemeral secrets.
+        hasPendingSecretImports = await messenger.call(
+          'QrSyncController:hasPendingSecretImports',
+        );
+      } catch (error: unknown) {
+        hasHandledImportNavigationRef.current = false;
+        reportQrSyncFailure(error, {
+          surface: QrSyncSurfaces.IMPORT,
+          operation: QrSyncOperations.EXISTING_USER_IMPORT_NAVIGATION,
+          source: QrSyncTelemetrySources.USE_QR_SYNC_IMPORT_NAVIGATION,
+          syncFlow: QrSyncSyncFlows.EXISTING_USER,
+        });
+        return;
+      }
+
+      if (!hasPendingSecretImports) {
+        Logger.log(
+          'QR sync existing-user import: no pending secrets in sync data',
+        );
+        await messenger.call('QrSyncController:resetState');
+        navigation.navigate(Routes.WALLET.HOME);
+        return;
+      }
+
+      try {
+        await finishExistingUserSyncWithoutMnemonic(navigation, messenger);
+      } catch (error: unknown) {
+        hasHandledImportNavigationRef.current = false;
+        await messenger.call('QrSyncController:resetState');
+        reportQrSyncFailure(error, {
+          surface: QrSyncSurfaces.IMPORT,
+          operation: QrSyncOperations.EXISTING_USER_IMPORT_NAVIGATION,
+          source: QrSyncTelemetrySources.USE_QR_SYNC_IMPORT_NAVIGATION,
+          syncFlow: QrSyncSyncFlows.EXISTING_USER,
+        });
+      }
+    };
+
     inFlightImportNavigation = new Promise<void>((resolve) => {
       setTimeout(() => {
-        void (async () => {
-          try {
-            if (completedOnboarding) {
-              let hasPendingSecretImports: boolean;
-              try {
-                // Live controller check — Redux can lag/strip ephemeral secrets.
-                hasPendingSecretImports = await messenger.call(
-                  'QrSyncController:hasPendingSecretImports',
-                );
-              } catch (error: unknown) {
-                hasHandledImportNavigationRef.current = false;
-                reportQrSyncFailure(error, {
-                  surface: QrSyncSurfaces.IMPORT,
-                  operation: QrSyncOperations.EXISTING_USER_IMPORT_NAVIGATION,
-                  source: QrSyncTelemetrySources.USE_QR_SYNC_IMPORT_NAVIGATION,
-                  syncFlow: QrSyncSyncFlows.EXISTING_USER,
-                });
-                return;
-              }
-
-              if (!hasPendingSecretImports) {
-                Logger.log(
-                  'QR sync existing-user import: no pending secrets in sync data',
-                );
-                await messenger.call('QrSyncController:resetState');
-                navigation.navigate(Routes.WALLET.HOME);
-                return;
-              }
-
-              try {
-                await finishExistingUserSyncWithoutMnemonic(
-                  navigation,
-                  messenger,
-                );
-              } catch (error: unknown) {
-                hasHandledImportNavigationRef.current = false;
-                await messenger.call('QrSyncController:resetState');
-                reportQrSyncFailure(error, {
-                  surface: QrSyncSurfaces.IMPORT,
-                  operation: QrSyncOperations.EXISTING_USER_IMPORT_NAVIGATION,
-                  source: QrSyncTelemetrySources.USE_QR_SYNC_IMPORT_NAVIGATION,
-                  syncFlow: QrSyncSyncFlows.EXISTING_USER,
-                });
-              }
-              return;
-            }
-
-            navigateToQrSyncImport(navigation);
-          } finally {
-            resolve();
-          }
-        })();
+        void runImportNavigation().finally(resolve);
       }, 0);
     }).finally(() => {
       inFlightImportNavigation = null;

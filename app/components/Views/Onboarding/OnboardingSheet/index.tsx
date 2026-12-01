@@ -144,88 +144,160 @@ const OnboardingSheet = ({
     isAddDeviceSyncEnabled &&
     onPressImportFromExtension !== undefined;
 
-  return (
-    <BottomSheet goBack={onDismiss} ref={sheetRef}>
-      {showImportOptions ? (
-        <>
-          <BottomSheetHeader>
-            <Text variant={TextVariant.HeadingSm} accessibilityRole="header">
-              {strings('onboarding.import_wallet_options_title')}
-            </Text>
-          </BottomSheetHeader>
-          <Box
-            flexDirection={BoxFlexDirection.Column}
-            alignItems={BoxAlignItems.Center}
-            className="pb-4"
-          >
-            <ListItem
-              isInteractive
-              variant={ListItemVariant.OneLine}
-              onPress={onPressImportFromExtension}
-              testID={OnboardingSheetSelectorIDs.IMPORT_FROM_EXTENSION_BUTTON}
-              avatar={
-                <AvatarIcon
-                  iconName={IconName.Monitor}
-                  severity={AvatarIconSeverity.Neutral}
-                  size={AvatarIconSize.Lg}
-                />
-              }
-              title={strings('onboarding.metamask_extension')}
-              endAccessory={
-                <Icon
-                  name={IconName.ArrowRight}
-                  color={IconColor.IconAlternative}
-                />
-              }
-            />
-            <ListItem
-              isInteractive
-              variant={ListItemVariant.OneLine}
-              onPress={onPressImportAction}
-              testID={OnboardingSheetSelectorIDs.IMPORT_SEED_BUTTON}
-              avatar={
-                <AvatarIcon
-                  iconName={IconName.Key}
-                  severity={AvatarIconSeverity.Neutral}
-                  size={AvatarIconSize.Lg}
-                />
-              }
-              title={strings('onboarding.using_secret_recovery_phrase')}
-              endAccessory={
-                <Icon
-                  name={IconName.ArrowRight}
-                  color={IconColor.IconAlternative}
-                />
-              }
-            />
-          </Box>
-        </>
-      ) : (
+  // Early return keeps the primary sheet body at main's indentation so the
+  // import-options UI does not re-indent the entire social/SRP block.
+  if (showImportOptions) {
+    return (
+      <BottomSheet goBack={onDismiss} ref={sheetRef}>
+        <BottomSheetHeader>
+          <Text variant={TextVariant.HeadingSm} accessibilityRole="header">
+            {strings('onboarding.import_wallet_options_title')}
+          </Text>
+        </BottomSheetHeader>
         <Box
           flexDirection={BoxFlexDirection.Column}
           alignItems={BoxAlignItems.Center}
-          justifyContent={BoxJustifyContent.Center}
-          className="gap-y-4 p-4"
-          testID={OnboardingSheetSelectorIDs.CONTAINER_ID}
+          className="pb-4"
         >
-          <Button
-            variant={ButtonVariant.Secondary}
-            onPress={onPressContinueWithGoogleAction}
-            testID={OnboardingSheetSelectorIDs.GOOGLE_LOGIN_BUTTON}
-            startAccessory={
-              <GoogleIcon
+          <ListItem
+            isInteractive
+            variant={ListItemVariant.OneLine}
+            onPress={onPressImportFromExtension}
+            testID={OnboardingSheetSelectorIDs.IMPORT_FROM_EXTENSION_BUTTON}
+            avatar={
+              <AvatarIcon
+                iconName={IconName.Monitor}
+                severity={AvatarIconSeverity.Neutral}
+                size={AvatarIconSize.Lg}
+              />
+            }
+            title={strings('onboarding.metamask_extension')}
+            endAccessory={
+              <Icon
+                name={IconName.ArrowRight}
+                color={IconColor.IconAlternative}
+              />
+            }
+          />
+          <ListItem
+            isInteractive
+            variant={ListItemVariant.OneLine}
+            onPress={onPressImportAction}
+            testID={OnboardingSheetSelectorIDs.IMPORT_SEED_BUTTON}
+            avatar={
+              <AvatarIcon
+                iconName={IconName.Key}
+                severity={AvatarIconSeverity.Neutral}
+                size={AvatarIconSize.Lg}
+              />
+            }
+            title={strings('onboarding.using_secret_recovery_phrase')}
+            endAccessory={
+              <Icon
+                name={IconName.ArrowRight}
+                color={IconColor.IconAlternative}
+              />
+            }
+          />
+        </Box>
+      </BottomSheet>
+    );
+  }
+
+  return (
+    <BottomSheet goBack={onDismiss} ref={sheetRef}>
+      <Box
+        flexDirection={BoxFlexDirection.Column}
+        alignItems={BoxAlignItems.Center}
+        justifyContent={BoxJustifyContent.Center}
+        className="gap-y-4 p-4"
+        testID={OnboardingSheetSelectorIDs.CONTAINER_ID}
+      >
+        <Button
+          variant={ButtonVariant.Secondary}
+          onPress={onPressContinueWithGoogleAction}
+          testID={OnboardingSheetSelectorIDs.GOOGLE_LOGIN_BUTTON}
+          startAccessory={
+            <GoogleIcon
+              fill="currentColor"
+              width={24}
+              height={24}
+              name={'google'}
+            />
+          }
+          isFullWidth
+          size={ButtonSize.Lg}
+          isLoading={loadingProvider === AuthConnection.Google}
+          spinnerProps={socialButtonSpinnerProps}
+          isDisabled={
+            isSocialLoading && loadingProvider !== AuthConnection.Google
+          }
+          contentWrapperProps={{ twClassName: 'gap-3' }}
+          style={tw.style('border border-muted', {
+            backgroundColor: colors.text.default,
+          })}
+          textProps={{ style: { color: colors.background.default } }}
+        >
+          {createWallet
+            ? strings('onboarding.continue_with_google')
+            : strings('onboarding.sign_in_with_google')}
+        </Button>
+        <Button
+          variant={ButtonVariant.Secondary}
+          onPress={onPressContinueWithAppleAction}
+          testID={OnboardingSheetSelectorIDs.APPLE_LOGIN_BUTTON}
+          startAccessory={
+            isDark ? (
+              <AppleIcon
                 fill="currentColor"
                 width={24}
                 height={24}
-                name={'google'}
+                name={'apple'}
+              />
+            ) : (
+              <AppleWhiteIcon
+                fill="currentColor"
+                width={24}
+                height={24}
+                name={'apple-white'}
+              />
+            )
+          }
+          isFullWidth
+          size={ButtonSize.Lg}
+          isLoading={loadingProvider === AuthConnection.Apple}
+          spinnerProps={socialButtonSpinnerProps}
+          isDisabled={
+            isSocialLoading && loadingProvider !== AuthConnection.Apple
+          }
+          contentWrapperProps={{ twClassName: 'gap-3' }}
+          style={tw.style('border border-muted', {
+            backgroundColor: colors.text.default,
+          })}
+          textProps={{ style: { color: colors.background.default } }}
+        >
+          {createWallet
+            ? strings('onboarding.continue_with_apple')
+            : strings('onboarding.sign_in_with_apple')}
+        </Button>
+        {onPressContinueWithTelegram ? (
+          <Button
+            variant={ButtonVariant.Secondary}
+            onPress={onPressContinueWithTelegramAction}
+            testID={OnboardingSheetSelectorIDs.TELEGRAM_LOGIN_BUTTON}
+            startAccessory={
+              <Icon
+                name={IconName.Telegram}
+                size={IconSize.Lg}
+                style={tw.style({ color: commonColors.telegramBlue })}
               />
             }
             isFullWidth
             size={ButtonSize.Lg}
-            isLoading={loadingProvider === AuthConnection.Google}
+            isLoading={loadingProvider === AuthConnection.Telegram}
             spinnerProps={socialButtonSpinnerProps}
             isDisabled={
-              isSocialLoading && loadingProvider !== AuthConnection.Google
+              isSocialLoading && loadingProvider !== AuthConnection.Telegram
             }
             contentWrapperProps={{ twClassName: 'gap-3' }}
             style={tw.style('border border-muted', {
@@ -234,147 +306,79 @@ const OnboardingSheet = ({
             textProps={{ style: { color: colors.background.default } }}
           >
             {createWallet
-              ? strings('onboarding.continue_with_google')
-              : strings('onboarding.sign_in_with_google')}
+              ? strings('onboarding.continue_with_telegram')
+              : strings('onboarding.sign_in_with_telegram')}
           </Button>
-          <Button
-            variant={ButtonVariant.Secondary}
-            onPress={onPressContinueWithAppleAction}
-            testID={OnboardingSheetSelectorIDs.APPLE_LOGIN_BUTTON}
-            startAccessory={
-              isDark ? (
-                <AppleIcon
-                  fill="currentColor"
-                  width={24}
-                  height={24}
-                  name={'apple'}
-                />
-              ) : (
-                <AppleWhiteIcon
-                  fill="currentColor"
-                  width={24}
-                  height={24}
-                  name={'apple-white'}
-                />
-              )
-            }
-            isFullWidth
-            size={ButtonSize.Lg}
-            isLoading={loadingProvider === AuthConnection.Apple}
-            spinnerProps={socialButtonSpinnerProps}
-            isDisabled={
-              isSocialLoading && loadingProvider !== AuthConnection.Apple
-            }
-            contentWrapperProps={{ twClassName: 'gap-3' }}
-            style={tw.style('border border-muted', {
-              backgroundColor: colors.text.default,
-            })}
-            textProps={{ style: { color: colors.background.default } }}
-          >
-            {createWallet
-              ? strings('onboarding.continue_with_apple')
-              : strings('onboarding.sign_in_with_apple')}
-          </Button>
-          {onPressContinueWithTelegram ? (
-            <Button
-              variant={ButtonVariant.Secondary}
-              onPress={onPressContinueWithTelegramAction}
-              testID={OnboardingSheetSelectorIDs.TELEGRAM_LOGIN_BUTTON}
-              startAccessory={
-                <Icon
-                  name={IconName.Telegram}
-                  size={IconSize.Lg}
-                  style={tw.style({ color: commonColors.telegramBlue })}
-                />
-              }
-              isFullWidth
-              size={ButtonSize.Lg}
-              isLoading={loadingProvider === AuthConnection.Telegram}
-              spinnerProps={socialButtonSpinnerProps}
-              isDisabled={
-                isSocialLoading && loadingProvider !== AuthConnection.Telegram
-              }
-              contentWrapperProps={{ twClassName: 'gap-3' }}
-              style={tw.style('border border-muted', {
-                backgroundColor: colors.text.default,
-              })}
-              textProps={{ style: { color: colors.background.default } }}
-            >
-              {createWallet
-                ? strings('onboarding.continue_with_telegram')
-                : strings('onboarding.sign_in_with_telegram')}
-            </Button>
-          ) : null}
-          <Box
-            flexDirection={BoxFlexDirection.Row}
-            alignItems={BoxAlignItems.Center}
-            justifyContent={BoxJustifyContent.Center}
-            className="gap-2.5"
-          >
-            <Box className="h-px flex-1 bg-border-muted" />
-            <Text
-              variant={TextVariant.BodyLg}
-              fontWeight={FontWeight.Medium}
-              color={TextColor.TextMuted}
-              style={tw.style({ fontSize: 20 })}
-            >
-              {strings('onboarding.or')}
-            </Text>
-            <Box className="h-px flex-1 bg-border-muted" />
-          </Box>
-          <ButtonGlass
-            isGlass={false}
-            variant={ButtonVariant.Secondary}
-            onPress={
-              createWallet
-                ? onPressCreateAction
-                : hasMultipleImportMethods
-                  ? () => setShowImportOptions(true)
-                  : onPressImportAction
-            }
-            testID={
-              hasMultipleImportMethods
-                ? OnboardingSheetSelectorIDs.IMPORT_OPTIONS_BUTTON
-                : OnboardingSheetSelectorIDs.IMPORT_SEED_BUTTON
-            }
-            isFullWidth
-            size={ButtonSize.Lg}
-            containerStyle={tw.style('self-stretch')}
-            isDisabled={isSocialLoading}
-          >
-            {createWallet
-              ? strings('onboarding.continue_with_srp')
-              : hasMultipleImportMethods
-                ? strings('onboarding.import_existing_wallet')
-                : strings('onboarding.import_srp')}
-          </ButtonGlass>
+        ) : null}
+        <Box
+          flexDirection={BoxFlexDirection.Row}
+          alignItems={BoxAlignItems.Center}
+          justifyContent={BoxJustifyContent.Center}
+          className="gap-2.5"
+        >
+          <Box className="h-px flex-1 bg-border-muted" />
           <Text
+            variant={TextVariant.BodyLg}
+            fontWeight={FontWeight.Medium}
+            color={TextColor.TextMuted}
+            style={tw.style({ fontSize: 20 })}
+          >
+            {strings('onboarding.or')}
+          </Text>
+          <Box className="h-px flex-1 bg-border-muted" />
+        </Box>
+        <ButtonGlass
+          isGlass={false}
+          variant={ButtonVariant.Secondary}
+          onPress={
+            createWallet
+              ? onPressCreateAction
+              : hasMultipleImportMethods
+                ? () => setShowImportOptions(true)
+                : onPressImportAction
+          }
+          testID={
+            hasMultipleImportMethods
+              ? OnboardingSheetSelectorIDs.IMPORT_OPTIONS_BUTTON
+              : OnboardingSheetSelectorIDs.IMPORT_SEED_BUTTON
+          }
+          isFullWidth
+          size={ButtonSize.Lg}
+          containerStyle={tw.style('self-stretch')}
+          isDisabled={isSocialLoading}
+        >
+          {createWallet
+            ? strings('onboarding.continue_with_srp')
+            : hasMultipleImportMethods
+              ? strings('onboarding.import_existing_wallet')
+              : strings('onboarding.import_srp')}
+        </ButtonGlass>
+        <Text
+          variant={TextVariant.BodyXs}
+          fontWeight={FontWeight.Medium}
+          color={TextColor.TextAlternative}
+          className="mt-6 text-center"
+        >
+          {strings('onboarding.by_continuing')}{' '}
+          <TextButton
             variant={TextVariant.BodyXs}
             fontWeight={FontWeight.Medium}
-            color={TextColor.TextAlternative}
-            className="mt-6 text-center"
+            onPress={onPressTermsOfUse}
+            testID="terms-of-use-link"
           >
-            {strings('onboarding.by_continuing')}{' '}
-            <TextButton
-              variant={TextVariant.BodyXs}
-              fontWeight={FontWeight.Medium}
-              onPress={onPressTermsOfUse}
-              testID="terms-of-use-link"
-            >
-              {noWrap(strings('onboarding.terms_of_use'))}
-            </TextButton>{' '}
-            {strings('onboarding.and')}{' '}
-            <TextButton
-              variant={TextVariant.BodyXs}
-              fontWeight={FontWeight.Medium}
-              onPress={onPressPrivacyNotice}
-              testID="privacy-notice-link"
-            >
-              {noWrap(strings('onboarding.privacy_notice'))}
-            </TextButton>
-          </Text>
-        </Box>
-      )}
+            {noWrap(strings('onboarding.terms_of_use'))}
+          </TextButton>{' '}
+          {strings('onboarding.and')}{' '}
+          <TextButton
+            variant={TextVariant.BodyXs}
+            fontWeight={FontWeight.Medium}
+            onPress={onPressPrivacyNotice}
+            testID="privacy-notice-link"
+          >
+            {noWrap(strings('onboarding.privacy_notice'))}
+          </TextButton>
+        </Text>
+      </Box>
     </BottomSheet>
   );
 };
