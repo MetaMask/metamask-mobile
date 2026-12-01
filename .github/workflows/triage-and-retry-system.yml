@@ -43,7 +43,10 @@ jobs:
     # Gate: only spin up a runner for events worth classifying.
     #
     # Pseudocode:
-    #   if run.conclusion not in ['failure','cancelled'] → skip
+    #   if run.conclusion == 'failure'        → continue
+    #   if run.conclusion == 'cancelled'
+    #     and run.run_attempt > 1             → continue (retry cancelled)
+    #   else                                  → skip (incl. cancelled attempt 1)
     #   if run.repo != run.head_repo          → skip (cross-repo — no permissions)
     #   if run.event == 'pull_request'        → run  (label-gated retry)
     #   if run.event == 'push'
@@ -51,16 +54,22 @@ jobs:
     #     and starts with 'release/'          → run  (automatic retry once)
     #   else                                  → skip (workflow_dispatch, merge_group, etc.)
     #
-    # Cancelled runs are included so that preempted retries (attempt > 1,
-    # cancelled before completion) can emit a lightweight Sentry event.
-    # The classifier handles cancelled runs with an early exit.
+    # Cancelled runs are included only when run_attempt > 1, so a cancelled
+    # retry can emit a lightweight Sentry event. A cancelled attempt 1 has
+    # nothing to classify or count, and ci concurrency cancels many of them,
+    # so skipping them here avoids starting a runner for each one.
+    # The classifier handles cancelled retries with an early exit.
     #
     # NOTE: merge_group is excluded because Mobile lacks the commit-status
     # deferral infrastructure that Extension uses to hold the queue open
     # during retries. Add it later with a Mobile equivalent of #41177.
     if: >-
       ${{
-        contains(fromJson('["failure","cancelled"]'), github.event.workflow_run.conclusion) &&
+        (
+          github.event.workflow_run.conclusion == 'failure'
+          || (github.event.workflow_run.conclusion == 'cancelled'
+              && github.event.workflow_run.run_attempt > 1)
+        ) &&
         github.event.workflow_run.head_repository.full_name == github.event.workflow_run.repository.full_name &&
         (
           github.event.workflow_run.event == 'pull_request'

@@ -608,9 +608,11 @@ function writeNoRetryOutput(): void {
 // ---------------------------------------------------------------------------
 // Cancelled-run early exit
 // ---------------------------------------------------------------------------
-// When a retried run is cancelled before completing (e.g. preempted by a new
-// merge-queue entry), emit a lightweight Sentry event so the retry success
-// rate widget can count it as "did not resolve". No classification is needed.
+// When a retried run is cancelled before completing (for example by a newer
+// push through ci concurrency, or by rerun-ci-on-skipped-e2e-labels.yml),
+// emit a lightweight Sentry event so the retry success rate widget can count
+// it as "did not resolve". No classification is needed. Mobile does not retry
+// merge-group runs, so there is no merge-queue case here.
 if (WORKFLOW_CONCLUSION === 'cancelled' && Number(ATTEMPT) > 1) {
   console.log(
     `Run ${MAIN_RUN_ID} was cancelled on attempt ${ATTEMPT} — emitting cancelled event.`,
