@@ -78,10 +78,16 @@ const wait = async (ms: number) =>
   new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 const waitForMigrationToFinish = async (startedIn: number) => {
-  const deadline = Date.now() + MIGRATION_POLL_TIMEOUT_MS;
+  let deadline = Date.now() + MIGRATION_POLL_TIMEOUT_MS;
   for (;;) {
     if (startedIn !== generation) {
       return;
+    }
+    // Refresh does nothing while locked, so pause the poll and its timeout until unlock.
+    if (!Engine.context.KeyringController.isUnlocked()) {
+      await wait(MIGRATION_POLL_INTERVAL_MS);
+      deadline += MIGRATION_POLL_INTERVAL_MS;
+      continue;
     }
     await Engine.context.MoneyAccountLifecycleController.refresh();
     if (!isAnyMoneyAccountMigrating()) {

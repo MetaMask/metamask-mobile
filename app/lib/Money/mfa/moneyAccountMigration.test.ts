@@ -23,6 +23,7 @@ jest.mock('../../../core/Engine', () => ({
   __esModule: true,
   default: {
     context: {
+      KeyringController: { isUnlocked: jest.fn() },
       MoneyAccountLifecycleController: {
         startMigration: jest.fn(),
         refresh: jest.fn(),
@@ -70,6 +71,9 @@ const mockStartMigration = jest.mocked(
 const mockRefresh = jest.mocked(
   Engine.context.MoneyAccountLifecycleController.refresh,
 );
+const mockIsUnlocked = jest.mocked(
+  Engine.context.KeyringController.isUnlocked,
+);
 const lifecycleState = Engine.context.MoneyAccountLifecycleController.state as {
   moneyAccounts: Record<string, { type: string }>;
 };
@@ -81,6 +85,7 @@ describe('moneyAccountMigration', () => {
   beforeEach(() => {
     mockStartMigration.mockResolvedValue(undefined);
     mockRefresh.mockResolvedValue(undefined);
+    mockIsUnlocked.mockReturnValue(true);
     setMoneyAccountType('mfa');
   });
 
@@ -254,6 +259,30 @@ describe('moneyAccountMigration', () => {
     );
 
     expect(moneyAccountMigration.getStatus()).toBe('failed');
+    jest.useRealTimers();
+  });
+
+  it('pauses polling and the timeout while the wallet is locked', async () => {
+    jest.useFakeTimers();
+    setMoneyAccountType('migrating');
+    mockIsUnlocked.mockReturnValue(false);
+
+    const run = moneyAccountMigration.start();
+    await jest.advanceTimersByTimeAsync(
+      MIGRATION_POLL_TIMEOUT_MS + MIGRATION_POLL_INTERVAL_MS,
+    );
+
+    expect(mockRefresh).not.toHaveBeenCalled();
+    expect(moneyAccountMigration.getStatus()).toBe('migrating');
+
+    mockIsUnlocked.mockReturnValue(true);
+    mockRefresh.mockImplementationOnce(async () => {
+      setMoneyAccountType('mfa');
+    });
+    await jest.advanceTimersByTimeAsync(MIGRATION_POLL_INTERVAL_MS);
+    await run;
+
+    expect(moneyAccountMigration.getStatus()).toBe('done');
     jest.useRealTimers();
   });
 

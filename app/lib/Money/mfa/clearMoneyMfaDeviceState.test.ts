@@ -27,6 +27,7 @@ jest.mock('../../../core/Engine', () => ({
   __esModule: true,
   default: {
     context: {
+      KeyringController: { isUnlocked: () => true },
       MoneyAccountLifecycleController: {
         startMigration: jest.fn(async () => Promise.resolve()),
         refresh: jest.fn(async () => Promise.resolve()),
