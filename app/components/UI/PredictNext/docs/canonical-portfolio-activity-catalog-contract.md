@@ -1,13 +1,12 @@
 # Canonical portfolio, Activity, and Venue catalog contract
 
-- **Status:** Proposed by PRED-1402. Rules marked _Proposed, needs product sign-off_ are recommended defaults, not agreements.
+- **Status:** Adopted in mobile (`types/`, `contracts/v1/portfolio.ts`, `PredictPortfolioService`, `portfolioQueries`, `usePortfolioSummary`, `contracts/v1/fixtures/portfolio-contract/`, and the Portfolio screen) and in the Kalshi Predict API. Rules marked _Proposed, needs product sign-off_ remain recommended defaults until product signs off.
 - **Scope:** Account-scoped Position, Portfolio Summary, and Activity reads, and the public Venue catalog.
-- **Venues:** Kalshi implements it in the Predict API now (PRED-1378, PRED-1380, PRED-1403). Polymarket implements the same contract in the Predict API under PRED-1356.
-- **Adoption:** PRED-1404 adopted it in mobile: `types/`, `contracts/v1/portfolio.ts`, `PredictPortfolioService` (including `getPortfolioSummary`), `portfolioQueries`, `usePortfolioSummary`, the fixtures in `contracts/v1/fixtures/portfolio-contract/`, and the Portfolio screen.
+- **Venues:** Kalshi implements this contract in the Predict API today. Polymarket implements the same contract in the Predict API under `PRED-1356`.
 
 ## Why
 
-The implemented portfolio types follow Kalshi's native model. `PredictFill` has no buy or sell direction. `PredictPosition` has `marketExposure` but no current value, cost basis, or unrealized PnL. Home position rows, the Home PnL row, BalanceBreakdown, the Portfolio screen, and Activity cannot reach parity with production Polymarket from those types.
+Prior to this contract, portfolio types followed Kalshi's native model with directionless fills and `marketExposure` instead of current value, cost basis, or unrealized PnL. Home position rows, the Home PnL row, BalanceBreakdown, the Portfolio screen, and Activity could not reach parity with production Polymarket from those types.
 
 This contract is shaped by those surfaces. Both Venues supply it from the Predict API. The backend absorbs each Venue's native model. Mobile never adopts a Venue's native semantics, and it never computes valuations or totals.
 
@@ -30,7 +29,7 @@ Legacy Polymarket is the parity target. PredictNext surfaces are listed where th
 | Home PnL row                           | `Predict/homeSection/PredictionsSection.tsx`, `utils/getPredictHomepageUnrealizedPnlRowState.ts`                                                                    | Unrealized PnL amount and percent over all open Positions                                                                                                    |
 | BalanceBreakdown slice                 | `Views/Homepage/BalanceBreakdown/hooks/slices/usePredictSlice.ts` via `UI/Predict/hooks/usePredictPortfolio.ts`                                                     | Portfolio value: available Balance + open Positions value + claimable value                                                                                  |
 | Legacy positions header and rows       | `UI/Predict/components/PredictPositionsViewHeader/`, `PredictPosition/`, `PredictPositionResolved/`, `PredictCryptoUpDownPositions/PredictCryptoUpDownPosition.tsx` | Available Balance, unrealized PnL amount and percent, open and resolved rows (current value, cost basis, PnL percent, won or lost), average price, Claim CTA |
-| PredictNext Portfolio screen           | `PredictNext/views/PredictPortfolio/internal/PortfolioSummaryCard.tsx`, `PortfolioPositionRow.tsx`, `PortfolioActivityRow.tsx`                                      | Balance, Position rows with Cash Out, Activity rows                                                                                                          |
+| PredictNext Portfolio screen           | `PredictNext/views/PredictPortfolio/internal/PortfolioSummaryCard.tsx`, `PortfolioPositionRow.tsx`, `PortfolioActivityRow.tsx`                                      | Available balance, Unrealized PnL, Position rows (tapping opens Event screen), Activity rows                                                                 |
 | Activity list rows                     | `PredictNext/activity/internal/legacy/usePredictActivityItems.ts`, `mapPredictActivity.ts`                                                                          | Shared kind, timestamp, USD amount and direction, Event title, image, stable identity                                                                        |
 | Activity details                       | `PredictNext/activity/internal/legacy/details/PredictProviderActivityDetails.tsx`                                                                                   | Title, outcome, image, amount, shares, price per share, net PnL on sells, payout and PnL on Settlements                                                      |
 | Rewards campaign rows                  | `UI/Rewards/components/Campaigns/PredictThePitchPositionRows.tsx`                                                                                                   | Data comes from the Rewards backend (`PredictThePitchPositionDto`). Only navigation to an Event couples to Predict.                                          |
@@ -233,11 +232,12 @@ interface PredictVenueCatalog {
   environment?: PredictVenueEnvironment;
   actions: readonly PredictVenueAction[];
   feeds: Readonly<Record<PredictFeedKey, PredictFeedId>>;
+  /** Optional on the wire; parsed to [] when absent. */
   categories: readonly PredictFeedKey[];
   searchSupported: boolean;
-  /** Optional on the wire (PRED-1525); parsed to [] when absent. */
+  /** Optional on the wire; parsed to [] when absent. */
   screens: readonly PredictVenueFeedScreen[];
-  /** Optional (PRED-1527); undefined when absent or unusable. */
+  /** Optional on the wire; undefined when absent or unusable. */
   home?: { sections: readonly PredictHomeSection[] };
 }
 
@@ -393,7 +393,7 @@ Balance, Positions, Activity, Summary, and catalog fail independently on the bac
 
 ## OpenAPI diff
 
-Against the served dev contract (`https://predict-api.dev-api.cx.metamask.io/docs-json`, `v0.0.0`), which matches the backend source at `va-mmcx-predict-api@594bba7`. The patterns for `PredictAmount`, `PredictSignedAmount`, and `PredictDecimal` are unchanged. `PredictSignedPercent` reuses the signed-amount pattern.
+Summary of the OpenAPI changes relative to the pre-contract Predict API schema. `PredictAmount`, `PredictSignedAmount`, and `PredictDecimal` patterns are unchanged, and `PredictSignedPercent` reuses the signed-amount pattern.
 
 ```diff
  paths:
@@ -491,7 +491,7 @@ The backend's own records are the Venue Account's order ledger. A MetaMask ISV s
 ### Activity (PRED-1380)
 
 | Field                    | Derivation                                                                                                                                                                                                                                                       |
-| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Trade source             | `OrderOperation` rows for the Venue Account with `filledContracts` > 0 (`filled`, `partially_filled`). Kalshi Fills (`GET /portfolio/fills`) only reconcile: a Fill whose `order_id` matches no operation is excluded and alerted on.                            |
 | `id`                     | `OrderOperation.id`.                                                                                                                                                                                                                                             |
 | `action`, `side`         | `OrderOperation.action` and `.side`, bound at preview and commit. Never `outcome_side` or the deprecated Fill `action` and `side`.                                                                                                                               |
@@ -499,7 +499,7 @@ The backend's own records are the Venue Account's order ledger. A MetaMask ISV s
 | `amount`                 | Buy: `actualSpend`. Sell: `netProceeds`.                                                                                                                                                                                                                         |
 | `realizedPnl` (sell)     | `netProceeds` − the average cost of the sold contracts from the same ledger as Positions. Always present, because the ledger covers every execution.                                                                                                             |
 | `timestamp`              | Time of the Order's last Fill. Needs a new persisted execution time, because `resolvedAt` is the backend's observation time.                                                                                                                                     |
-| Settlement source        | `GET /portfolio/settlements`. One entry per Market, for the net held side: `                                                                                                                                                                                     | yes_count_fp − no_count_fp | ` contracts, attributed to the side the counts favour. Both counts are lifetime acquisitions. Flat settlements are excluded. |
+| Settlement source        | `GET /portfolio/settlements`. One entry per Market, for the net held side: `abs(yes_count_fp - no_count_fp)` contracts, attributed to the side the counts favour. Both counts are lifetime acquisitions. Flat settlements are excluded.                          |
 | Settlement `id`          | Deterministic from `ticker`, side, and `settled_time`.                                                                                                                                                                                                           |
 | `result`, `proceeds`     | `market_result`. `revenue` in cents → dollars, attributed to the result side.                                                                                                                                                                                    |
 | Settlement `realizedPnl` | `proceeds` − the ledger cost basis of the settled contracts. `fee_cost` is the market's **trading** fees, already inside that cost basis, and is never subtracted again. Always present. `yes_total_cost_dollars` and `no_total_cost_dollars` are a cross-check. |
@@ -566,7 +566,7 @@ Each default is _Proposed, needs product sign-off_. Implementation proceeds on t
 
 ## Examples
 
-These payloads are synthetic. PRED-1404 turns them into contract fixtures. Mobile parsers must accept them, and backend tests must produce them.
+These payloads are synthetic. Contract tests verify them through the fixtures in `contracts/v1/fixtures/portfolio-contract/`, and backend tests must produce matching shapes.
 
 ### Multi-page holdings with a complete Summary
 
@@ -835,6 +835,7 @@ The Kalshi V1 catalog is served by the Predict API (PRED-1403), including the Po
 ```json
 {
   "venueId": "kalshi",
+  "environment": "production",
   "actions": ["buy", "sell", "deposit"],
   "feeds": {
     "sports": "sports-football-nfl-games",
