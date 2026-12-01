@@ -153,6 +153,7 @@ const mockGoBack = jest.fn();
 const mockSetNavigationOptions = jest.fn();
 const mockNavigationDispatch = jest.fn();
 let mockIsFocused = true;
+let mockRouteParams: Record<string, unknown> = {};
 let mockCardNavigationParent:
   | {
       getState: () => { routes: { params?: Record<string, unknown> }[] };
@@ -181,7 +182,7 @@ jest.mock('@react-navigation/native', () => {
       getParent: () => mockCardNavigationParent,
     }),
     useRoute: () => ({
-      params: {},
+      params: mockRouteParams,
     }),
     StackActions: {
       replace: jest.fn((routeName: string) => ({
@@ -1560,6 +1561,8 @@ describe('CardHome Component', () => {
     mockSetSelectedAccount.mockClear();
     mockIsSolanaChainId.mockReturnValue(false);
 
+    mockRouteParams = {};
+
     // Reset freeze hook mock
     mockFreezeMutate.mockClear();
     mockUnfreezeMutate.mockClear();
@@ -1757,6 +1760,50 @@ describe('CardHome Component', () => {
     );
     expect(mockClearLastUnauthenticatedReason).toHaveBeenCalledTimes(1);
   });
+
+  it('shows a warning toast once when opened from the already-enabled deeplink', () => {
+    mockRouteParams = { showDeeplinkToast: true };
+    setupMockSelectors({ isAuthenticated: true });
+
+    render();
+
+    expect(toast).toHaveBeenCalledTimes(1);
+    expect(toast).toHaveBeenCalledWith({
+      title: strings('card.card_button_already_enabled_toast'),
+      severity: 'warning',
+      hasNoTimeout: false,
+      showCloseButton: false,
+    });
+  });
+
+  it.each(['freeze', 'unfreeze'] as const)(
+    'shows a warning toast when %s fails',
+    (action) => {
+      const idle = {
+        isError: false,
+        isPending: false,
+        isSuccess: false,
+        mutate: jest.fn(),
+        data: undefined,
+        error: null,
+      };
+      mockUseCardFreeze.mockReturnValue({
+        freeze: idle,
+        unfreeze: idle,
+        [action]: { ...idle, isError: true, error: new Error('failed') },
+      });
+      setupMockSelectors({ isAuthenticated: true });
+
+      render();
+
+      expect(toast).toHaveBeenCalledWith({
+        title: strings('card.card_home.manage_card_options.freeze_error'),
+        severity: 'warning',
+        hasNoTimeout: false,
+        showCloseButton: false,
+      });
+    },
+  );
 
   it('replaces with authentication when the user logs out while Card Home is focused', () => {
     mockIsFocused = true;
