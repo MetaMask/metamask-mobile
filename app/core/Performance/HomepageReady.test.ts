@@ -421,6 +421,7 @@ describe('HomepageReady', () => {
 
     expect(mockEndTrace).toHaveBeenCalledWith({
       name: TraceName.HomepageReady,
+      status: 'cancelled',
       data: {
         success: false,
         reason: 'metrics_opt_in',
