@@ -44,6 +44,7 @@ import { isNotificationsFeatureEnabled } from '../../../util/notifications/const
 import { selectBasicFunctionalityEnabled } from '../../../selectors/settings';
 import { setPushPrePromptAnswered } from '../../../util/notifications/constants/notification-storage-keys';
 import { resolveNativePushPermissionStatus } from '../../../util/notifications/utils/push-notification-status';
+import { requestPushPermissionWithAnalytics } from '../../../util/notifications/utils/request-push-permission-with-analytics';
 import { usePushPermissionNotificationSetup } from '../../../util/notifications/hooks/usePushPermissionNotificationSetup';
 import { useEnableMarketingConsent } from '../../../util/notifications/hooks/useEnableMarketingConsent';
 import { usePushPrePromptAnalytics } from '../../../util/notifications/hooks/usePushPrePromptAnalytics';
@@ -237,12 +238,11 @@ const OnboardingNotificationPermission = (): React.ReactElement => {
       trackPrePromptButtonClicked('push_permission', 'yes');
       let permissionEnabled = nativeOsPermissionEnabled;
       if (!permissionEnabled) {
-        trackOsPromptShown('push_permission');
-        permissionEnabled = await requestPushPermission();
-        trackOsPromptResponse(
-          'push_permission',
-          permissionEnabled ? 'allowed' : 'denied',
-        );
+        permissionEnabled = await requestPushPermissionWithAnalytics({
+          requestPushPermission,
+          trackOsPromptShown,
+          trackOsPromptResponse,
+        });
       }
       await identifyPushNotificationsEnabled(permissionEnabled);
       if (permissionEnabled) {

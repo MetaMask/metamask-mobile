@@ -2,46 +2,12 @@ import '../../../../tests/component-view/mocks';
 import { act, fireEvent, waitFor } from '@testing-library/react-native';
 import notifee, { AuthorizationStatus } from '@notifee/react-native';
 import Engine from '../../../core/Engine';
-import Routes from '../../../constants/navigation/Routes';
 import { PUSH_PRE_PROMPT_SHOWN, TRUE } from '../../../constants/storage';
 import storageWrapper from '../../../store/storage-wrapper';
-import { createStateFixture } from '../../../../tests/component-view/stateFixture';
-import {
-  buildNotificationsState,
-  mockNotifeeAuthorization,
-} from '../../../../tests/component-view/presets/notifications';
-import { renderComponentViewScreen } from '../../../../tests/component-view/render';
+import { mockNotifeeAuthorization } from '../../../../tests/component-view/presets/notifications';
+import { renderOnboardingNotificationPermission } from '../../../../tests/component-view/renderers/onboardingNotificationPermission';
 import { describeForPlatforms } from '../../../../tests/component-view/platform';
-import OnboardingNotificationPermission from './OnboardingNotificationPermission';
 import { OnboardingNotificationPermissionTestIds as IDs } from './OnboardingNotificationPermission.testIds';
-
-const renderOnboarding = ({ isUnlocked = true, isSignedIn = true } = {}) => {
-  const onComplete = jest.fn();
-  const state = createStateFixture()
-    .withMinimalAccounts()
-    .withMinimalAnalyticsController()
-    .withOverrides(buildNotificationsState({ notificationsEnabled: false }))
-    .withRemoteFeatureFlags({ assetsNotificationsEnabled: true })
-    .withOverrides({
-      security: { dataCollectionForMarketing: false },
-      engine: {
-        backgroundState: {
-          KeyringController: { isUnlocked },
-          AuthenticationController: { isSignedIn },
-        },
-      },
-    })
-    .build();
-  return {
-    ...renderComponentViewScreen(
-      OnboardingNotificationPermission,
-      { name: Routes.ONBOARDING.NOTIFICATION_PERMISSION },
-      { state },
-      { onComplete, shouldShowQuestionnaire: false },
-    ),
-    onComplete,
-  };
-};
 
 describeForPlatforms('onboarding notification consent', () => {
   beforeEach(async () => {
@@ -67,7 +33,7 @@ describeForPlatforms('onboarding notification consent', () => {
   });
 
   it('enables existing OS permission only after explicit consent', async () => {
-    const view = renderOnboarding();
+    const view = renderOnboardingNotificationPermission();
     const enable = await view.findByTestId(IDs.ENABLE_BUTTON);
     expect(
       Engine.context.NotificationServicesController.enableMetamaskNotifications,
@@ -93,7 +59,7 @@ describeForPlatforms('onboarding notification consent', () => {
   });
 
   it('records Skip without enabling services or marketing', async () => {
-    const view = renderOnboarding();
+    const view = renderOnboardingNotificationPermission();
     const skip = await view.findByTestId(IDs.SKIP_BUTTON);
 
     await act(async () => {
@@ -111,7 +77,7 @@ describeForPlatforms('onboarding notification consent', () => {
   });
 
   it('waits for an unlocked wallet before allowing Enable', async () => {
-    const view = renderOnboarding({ isUnlocked: false });
+    const view = renderOnboardingNotificationPermission({ isUnlocked: false });
     const enable = await view.findByTestId(IDs.ENABLE_BUTTON);
 
     await act(async () => {
@@ -129,7 +95,7 @@ describeForPlatforms('onboarding notification consent', () => {
   it('leaves notifications and marketing unchanged after native denial', async () => {
     mockNotifeeAuthorization(AuthorizationStatus.NOT_DETERMINED);
     mockNotifeeAuthorization(AuthorizationStatus.DENIED, 'requestPermission');
-    const view = renderOnboarding();
+    const view = renderOnboardingNotificationPermission();
     const enable = await view.findByTestId(IDs.ENABLE_BUTTON);
 
     await act(async () => {
@@ -154,7 +120,7 @@ describeForPlatforms('onboarding notification consent', () => {
           .enableMetamaskNotifications,
       )
       .mockRejectedValueOnce(new Error('setup failed'));
-    const view = renderOnboarding();
+    const view = renderOnboardingNotificationPermission();
     const enable = await view.findByTestId(IDs.ENABLE_BUTTON);
 
     await act(async () => {
@@ -184,7 +150,7 @@ describeForPlatforms('onboarding notification consent', () => {
     Object.assign(Engine.context.AuthenticationController, {
       performSignIn: signIn,
     });
-    const view = renderOnboarding({ isSignedIn: false });
+    const view = renderOnboardingNotificationPermission({ isSignedIn: false });
     const enable = await view.findByTestId(IDs.ENABLE_BUTTON);
 
     await act(async () => {

@@ -15,6 +15,7 @@ import NotificationService, {
   canOsPromptForPushPermission,
   isPushPermissionPromptable,
 } from '../../../../util/notifications/services/NotificationService';
+import { requestPushPermissionWithAnalytics } from '../../../../util/notifications/utils/request-push-permission-with-analytics';
 import Logger from '../../../../util/Logger';
 import ExistingUserSheet from './ExistingUserSheet';
 import NewUserSheet from './NewUserSheet';
@@ -200,12 +201,11 @@ const PushNotificationOnboarding = ({
           didRouteToSystemSettings = true;
           await NotificationService.requestPushNotificationsPermission();
         } else if (isPromptable) {
-          trackOsPromptShown('push_permission');
-          nativePermissionEnabled = await requestPushPermission();
-          trackOsPromptResponse(
-            'push_permission',
-            nativePermissionEnabled ? 'allowed' : 'denied',
-          );
+          nativePermissionEnabled = await requestPushPermissionWithAnalytics({
+            requestPushPermission,
+            trackOsPromptShown,
+            trackOsPromptResponse,
+          });
         }
       }
       identifyPushNotificationsEnabled(nativePermissionEnabled).catch(
