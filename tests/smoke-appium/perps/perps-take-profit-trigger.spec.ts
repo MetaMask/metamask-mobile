@@ -4,6 +4,7 @@ import { withFixtures } from '../../framework/fixtures/FixtureHelper.js';
 import {
   navigateToPerpsOrderEntry,
   navigateToPerpsProEntry,
+  dismissPostTradeShareSheetIfPresent,
 } from '../../flows/perps.flow.js';
 import PerpsOrderView from '../../page-objects/Perps/PerpsOrderView.js';
 import PerpsMarketDetailsView from '../../page-objects/Perps/PerpsMarketDetailsView.js';
@@ -42,6 +43,7 @@ appiumTest.describe(SmokePerps('Perps - Take profit trigger'), () => {
           await PerpsOrderView.tapTakeProfitButton();
           await PerpsOrderView.enterCustomTakeProfitTriggerPrice('2800');
           await PerpsOrderView.tapPlaceOrderButton();
+          await dismissPostTradeShareSheetIfPresent();
 
           await PerpsMarketDetailsView.waitForScreenReady();
           await PerpsMarketDetailsView.expectClosePositionButtonVisible();
