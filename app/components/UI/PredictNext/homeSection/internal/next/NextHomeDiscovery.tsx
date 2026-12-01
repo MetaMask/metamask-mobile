@@ -222,7 +222,7 @@ const DiscoveryCarousel = ({
         ) : (
           <>
             {liveEvents.map((event) => (
-              <Box key={event.id} twClassName={CARD_WIDTH_CLASS}>
+              <Box key={event.id} className={CARD_WIDTH_CLASS}>
                 <PredictEventCard
                   event={event}
                   onPress={() => openEvent(event)}

@@ -1,4 +1,11 @@
-import React, { useCallback, useMemo, useRef, useState } from 'react';
+import React, {
+  useCallback,
+  useDeferredValue,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -49,6 +56,14 @@ import { selectPredictBrandRefreshEnabled } from '../../../../../selectors/featu
 
 const FEED_PAGE_LIMIT = 20;
 const FEED_PARAMS = { limit: FEED_PAGE_LIMIT };
+/**
+ * Featured cards mounted per batch: about one screenful. A cached tab mounts
+ * synchronously, so a full page (20 cards) would hold the frame for half a
+ * second on a mid-range phone.
+ */
+export const FEED_RENDER_BATCH = 4;
+
+const NO_EVENT_IDS: readonly PredictEntityId[] = [];
 
 const getEventKey = (event: PredictEvent) => `${event.venueId}-${event.id}`;
 
@@ -90,7 +105,7 @@ interface FeedEventRowProps {
   onOpenEvent: (event: PredictEvent) => void;
 }
 
-const EventSeparator = () => <Box twClassName="h-3" />;
+const EventSeparator = () => <Box className="h-3" />;
 
 const FeedEventRow = React.memo(({ event, onOpenEvent }: FeedEventRowProps) => {
   const { openBuyOrder } = usePredictOrderFlow();
@@ -106,16 +121,16 @@ const FeedEventRow = React.memo(({ event, onOpenEvent }: FeedEventRowProps) => {
 });
 
 const FeedLoading = () => (
-  <Box testID={PredictFeedScreenTestIds.LOADING} twClassName="gap-3 px-3 pt-2">
-    <Box twClassName="h-40 rounded-2xl bg-muted" />
-    <Box twClassName="h-40 rounded-2xl bg-muted" />
+  <Box testID={PredictFeedScreenTestIds.LOADING} className="gap-3 px-3 pt-2">
+    <Box className="h-40 rounded-2xl bg-muted" />
+    <Box className="h-40 rounded-2xl bg-muted" />
   </Box>
 );
 
 const FeedError = ({ onRetry }: { onRetry: () => void }) => (
   <Box
     testID={PredictFeedScreenTestIds.ERROR}
-    twClassName="items-start gap-2 px-4 py-6"
+    className="items-start gap-2 px-4 py-6"
   >
     <Text>Events couldn’t be loaded.</Text>
     <Button
@@ -140,7 +155,7 @@ const FeedScreenFrame = ({
 }) => {
   const isGlassHeader = useSelector(selectPredictBrandRefreshEnabled) === true;
   return (
-    <Box testID={PredictFeedScreenTestIds.VIEW} twClassName="flex-1 bg-default">
+    <Box testID={PredictFeedScreenTestIds.VIEW} className="flex-1 bg-default">
       <HeaderStandardGlass
         isGlass={isGlassHeader}
         isFloating={false}
@@ -150,8 +165,8 @@ const FeedScreenFrame = ({
         testID={PredictFeedScreenTestIds.HEADER}
         backButtonProps={{ testID: PredictFeedScreenTestIds.BACK }}
       />
-      <Box twClassName="flex-1">
-        <Box twClassName="px-4 pb-3 pt-4">
+      <Box className="flex-1">
+        <Box className="px-4 pb-3 pt-4">
           {definition.selectionLabel ? (
             <Text variant={TextVariant.HeadingMd}>
               {definition.selectionLabel}
@@ -167,7 +182,7 @@ const FeedScreenFrame = ({
 const FeedUnavailable = ({ onBack }: { onBack: () => void }) => (
   <Box
     testID={PredictFeedScreenTestIds.UNAVAILABLE}
-    twClassName="flex-1 gap-6 p-4 pt-12"
+    className="flex-1 gap-6 p-4 pt-12"
   >
     <Button
       testID={PredictFeedScreenTestIds.BACK}
@@ -190,10 +205,16 @@ const PredictFeedContent = ({
 }: PredictFeedContentProps) => {
   const tw = useTailwind();
   const isFocused = useIsFocused();
-  const listRef = useRef<FlatList<PredictEvent>>(null);
   const listContentContainerStyle = useMemo(() => tw.style('px-3 pb-6'), [tw]);
-  const [activeTabId, setActiveTabId] = useState(initialTab.id);
+  const listSwitchingStyle = useMemo(() => tw.style('opacity-50'), [tw]);
+  const [selectedTabId, setSelectedTabId] = useState(initialTab.id);
+  // The tabs follow the press at once; the Feed below follows in a
+  // non-blocking render, so mounting a cached tab's cards never holds the
+  // highlight back.
+  const activeTabId = useDeferredValue(selectedTabId);
+  const selectedTab = getFeedScreenTab(tabs, selectedTabId) ?? initialTab;
   const activeTab = getFeedScreenTab(tabs, activeTabId) ?? initialTab;
+  const isSwitchingTab = selectedTab.id !== activeTab.id;
   const {
     data,
     fetchNextPage,
@@ -207,11 +228,21 @@ const PredictFeedContent = ({
     () => data?.pages.flatMap((page) => page.events) ?? [],
     [data],
   );
-  const [viewableEventIds, setViewableEventIds] = useState<
-    readonly PredictEntityId[]
-  >([]);
+  // Viewable rows belong to the tab whose list reported them, so a switch
+  // starts from the first-page fallback without resetting state on the press.
+  const [viewable, setViewable] = useState<{
+    tabId: string;
+    eventIds: readonly PredictEntityId[];
+  }>({ tabId: initialTab.id, eventIds: NO_EVENT_IDS });
+  const viewableEventIds =
+    viewable.tabId === activeTab.id ? viewable.eventIds : NO_EVENT_IDS;
+  const activeTabIdRef = useRef(activeTab.id);
   const feedEventIdsRef = useRef<ReadonlySet<PredictEntityId>>(new Set());
-  feedEventIdsRef.current = new Set(feedEvents.map((event) => event.id));
+  // A deferred render can be discarded, so the refs only take what committed.
+  useLayoutEffect(() => {
+    activeTabIdRef.current = activeTab.id;
+    feedEventIdsRef.current = new Set(feedEvents.map((event) => event.id));
+  }, [activeTab.id, feedEvents]);
   const viewabilityConfig = useRef({
     itemVisiblePercentThreshold: 10,
   }).current;
@@ -231,7 +262,10 @@ const PredictFeedContent = ({
         return;
       }
 
-      setViewableEventIds(nextViewableEventIds);
+      setViewable({
+        tabId: activeTabIdRef.current,
+        eventIds: nextViewableEventIds,
+      });
     },
   ).current;
   const visibleEventIds = useMemo(
@@ -269,15 +303,11 @@ const PredictFeedContent = ({
 
   const handleTabSelect = useCallback(
     (tabId: string) => {
-      if (tabId === activeTabId) {
-        return;
+      if (tabId !== selectedTabId) {
+        setSelectedTabId(tabId);
       }
-
-      listRef.current?.scrollToOffset({ offset: 0, animated: false });
-      setViewableEventIds([]);
-      setActiveTabId(tabId);
     },
-    [activeTabId],
+    [selectedTabId],
   );
 
   const renderItem = useCallback(
@@ -291,7 +321,7 @@ const PredictFeedContent = ({
     () => (
       <Box
         testID={PredictFeedScreenTestIds.EMPTY}
-        twClassName="items-center px-4 py-8"
+        className="items-center px-4 py-8"
       >
         <Text>No events available.</Text>
       </Box>
@@ -304,7 +334,7 @@ const PredictFeedContent = ({
       return (
         <Box
           testID={PredictFeedScreenTestIds.NEXT_PAGE_LOADING}
-          twClassName="items-center py-4"
+          className="items-center py-4"
         >
           <ActivityIndicator />
         </Box>
@@ -322,10 +352,17 @@ const PredictFeedContent = ({
   } else {
     feedContent = (
       <FlatList
-        ref={listRef}
+        // One list per tab: a reused list keeps the previous tab's render
+        // window and scroll offset, so every cached card would mount at once.
+        key={activeTab.id}
         testID={PredictFeedScreenTestIds.LIST}
+        // Until the selected tab's Feed renders, the previous tab's cards stay
+        // on screen: dimmed, and a press can't open the wrong tab's Event.
+        style={isSwitchingTab ? listSwitchingStyle : undefined}
+        pointerEvents={isSwitchingTab ? 'none' : 'auto'}
         data={events}
-        extraData={activeTab.id}
+        initialNumToRender={FEED_RENDER_BATCH}
+        maxToRenderPerBatch={FEED_RENDER_BATCH}
         renderItem={renderItem}
         keyExtractor={getEventKey}
         ItemSeparatorComponent={EventSeparator}
@@ -345,7 +382,7 @@ const PredictFeedContent = ({
     <FeedScreenFrame definition={definition} onBack={onBack}>
       <FeedScreenTabs
         tabs={tabs}
-        selectedTabId={activeTab.id}
+        selectedTabId={selectedTab.id}
         onTabSelect={handleTabSelect}
       />
       {feedContent}

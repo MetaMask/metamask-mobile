@@ -1716,7 +1716,7 @@ const Onboarding = () => {
           inside the sheet instead of the Create and Import buttons behind it.
         */}
         <Box
-          twClassName="flex-1"
+          className="flex-1"
           testID={OnboardingSelectorIDs.LANDING_CONTENT_ID}
           accessibilityElementsHidden={isOnboardingSheetOpen}
           importantForAccessibility={
@@ -1737,7 +1737,7 @@ const Onboarding = () => {
               <Box
                 alignItems={BoxAlignItems.Center}
                 justifyContent={BoxJustifyContent.Center}
-                twClassName="flex-1 py-4"
+                className="flex-1 py-4"
               >
                 {renderContent()}
               </Box>

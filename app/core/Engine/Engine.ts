@@ -115,6 +115,11 @@ import { WebSocketServiceInit } from './controllers/snaps/websocket-service-init
 import { scanCompleted, scanRequested } from '../redux/slices/qrKeyringScanner';
 import { perpsControllerInit } from './controllers/perps-controller';
 import { predictControllerInit } from './controllers/predict-controller';
+import {
+  packPartnerDataServiceInit,
+  collectiblesApiDataServiceInit,
+  collectiblesSocialApiDataServiceInit,
+} from '../../components/UI/Collectibles/services/data/collectibles-data-services-init';
 import { collectiblesControllerInit } from './controllers/collectibles-controller';
 import {
   predictLiveDataServiceInit,
@@ -358,6 +363,9 @@ export class Engine {
         AssetsController: assetsControllerInit,
         PhishingController: phishingControllerInit,
         PredictController: predictControllerInit,
+        PackPartnerDataService: packPartnerDataServiceInit,
+        CollectiblesApiDataService: collectiblesApiDataServiceInit,
+        CollectiblesSocialApiDataService: collectiblesSocialApiDataServiceInit,
         CollectiblesController: collectiblesControllerInit,
         PredictMarketDataService: predictMarketDataServiceInit,
         PredictLiveDataService: predictLiveDataServiceInit,
@@ -646,6 +654,11 @@ export class Engine {
       NetworkEnablementController: networkEnablementController,
       PerpsController: perpsController,
       PredictController: predictController,
+      PackPartnerDataService: messengerClientsByName.PackPartnerDataService,
+      CollectiblesApiDataService:
+        messengerClientsByName.CollectiblesApiDataService,
+      CollectiblesSocialApiDataService:
+        messengerClientsByName.CollectiblesSocialApiDataService,
       CollectiblesController: collectiblesController,
       PredictMarketDataService: messengerClientsByName.PredictMarketDataService,
       PredictLiveDataService: messengerClientsByName.PredictLiveDataService,
