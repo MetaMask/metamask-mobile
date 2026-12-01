@@ -116,9 +116,7 @@ export const useMoneyMfa = () => {
       primaryMoneyAccount?.address ?? '',
     );
   // An account restored on this device was migrated elsewhere, so it never ran here.
-  const isMigrated =
-    migrationStatus === 'done' ||
-    Boolean(mfaLifecycle && hasRestoredMpcAccount);
+  const isMigrated = migrationStatus === 'done' || hasRestoredMpcAccount;
 
   const activeMethods = useMemo(
     () =>

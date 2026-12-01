@@ -738,16 +738,12 @@ describe('MoneyAddMoneySheet', () => {
       expect(mockInitiateDeposit).not.toHaveBeenCalled();
     });
 
-    it('hides the stablecoin row when the account holds another stablecoin', () => {
-      (useQuickDepositStablecoins as jest.Mock).mockReturnValue(
-        stablecoin('USDC'),
-      );
+    it('asks for the mUSD row only', () => {
+      renderWithProvider(<MoneyAddMoneySheet />);
 
-      const { queryByTestId } = renderWithProvider(<MoneyAddMoneySheet />);
-
-      expect(
-        queryByTestId(MoneyAddMoneySheetTestIds.MOVE_STABLECOIN_OPTION),
-      ).toBeNull();
+      expect(useQuickDepositStablecoins).toHaveBeenCalledWith({
+        musdOnly: true,
+      });
     });
   });
 

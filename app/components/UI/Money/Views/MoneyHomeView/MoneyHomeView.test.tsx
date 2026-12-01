@@ -2970,6 +2970,33 @@ describe('MoneyHomeView', () => {
         expectSignInStarted(true);
       });
 
+      it('does not start sign-in again when the 2-step verification methods refresh', async () => {
+        mockMfaStatus('sign_in_required');
+        const { rerender } = renderWithProvider(<MoneyHomeView />);
+        await act(async () => {
+          jest.advanceTimersByTime(0);
+        });
+        mockMfaSignIn.mockClear();
+        act(() => {
+          jest.advanceTimersByTime(1000);
+        });
+
+        const refreshedSignIn = jest.fn().mockResolvedValue(undefined);
+        jest.mocked(useMoneyMfa).mockReturnValue(
+          createMockUseMoneyMfa({
+            status: 'sign_in_required',
+            signIn: refreshedSignIn,
+          }),
+        );
+        rerender(<MoneyHomeView />);
+        act(() => {
+          jest.advanceTimersByTime(ONBOARDING_CLOSE_FADE_MS);
+        });
+
+        expect(refreshedSignIn).not.toHaveBeenCalled();
+        expectSignInStarted(false);
+      });
+
       it('does not start sign-in on the focus that closing the prompt causes', async () => {
         mockMfaStatus('sign_in_required');
         const { store } = renderWithProvider(<MoneyHomeView />);

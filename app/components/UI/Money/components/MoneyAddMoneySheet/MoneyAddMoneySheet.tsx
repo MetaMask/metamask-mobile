@@ -73,14 +73,17 @@ const MoneyAddMoneySheetContent: React.FC = () => {
   const { launchedFrom } = useParams<MoneyAddMoneySheetParams>();
   const { styles } = useStyles(styleSheet, {});
 
-  const quickDepositStablecoin = useQuickDepositStablecoins();
+  const mfaAddressPendingRestore = useSelector(selectMfaAddressPendingRestore);
+  // Before restore only plain mUSD can go to the MFA account.
+  const quickDepositStablecoin = useQuickDepositStablecoins({
+    musdOnly: Boolean(mfaAddressPendingRestore),
+  });
   const { initiateDeposit } = useMoneyAccountDeposit();
   const { enabledTransactionTypes } = useMMPayFiatConfig();
   const hasEligibleCryptoBalance = useSelector(
     selectHasMoneyDepositAssetsMeetingMinimumBalance,
   );
   const hasPendingTransaction = useSelector(selectHasUnapprovedTransactions);
-  const mfaAddressPendingRestore = useSelector(selectMfaAddressPendingRestore);
   const ownedAssets = useSelector(selectAssetsBySelectedAccountGroup);
   // Flag, min version, supported IP geolocation, and the dev bypass.
   const vbaEligibility = useVbaEligibility();
@@ -294,24 +297,21 @@ const MoneyAddMoneySheetContent: React.FC = () => {
       : []),
   ];
 
-  // Before restore only plain mUSD can go to the MFA account.
-  const stablecoinOptions: MoneySheetOption[] =
-    quickDepositStablecoin &&
-    (!mfaAddressPendingRestore || quickDepositStablecoin.symbol === 'mUSD')
-      ? [
-          {
-            label: {
-              maskedText: moneyFormatUsd(
-                new BigNumber(quickDepositStablecoin.aggregatedBalance),
-              ),
-              suffix: quickDepositStablecoin.symbol,
-            },
-            icon: IconName.Add,
-            onPress: () => depositHeldStablecoin(quickDepositStablecoin),
-            testID: MoneyAddMoneySheetTestIds.MOVE_STABLECOIN_OPTION,
+  const stablecoinOptions: MoneySheetOption[] = quickDepositStablecoin
+    ? [
+        {
+          label: {
+            maskedText: moneyFormatUsd(
+              new BigNumber(quickDepositStablecoin.aggregatedBalance),
+            ),
+            suffix: quickDepositStablecoin.symbol,
           },
-        ]
-      : [];
+          icon: IconName.Add,
+          onPress: () => depositHeldStablecoin(quickDepositStablecoin),
+          testID: MoneyAddMoneySheetTestIds.MOVE_STABLECOIN_OPTION,
+        },
+      ]
+    : [];
 
   const options: MoneySheetOption[] = [
     ...(mfaAddressPendingRestore ? [] : baseOptions),
