@@ -1,5 +1,6 @@
 import Engine from '../Engine';
 import { getMfaRecoveryServiceMessenger } from '../Engine/messengers/mfa-recovery-controller-messenger';
+import type { RootMessenger } from '../Engine/types';
 import {
   MfaRecoveryService,
   type MfaRecoveryServiceMessenger,
@@ -10,17 +11,15 @@ import {
  * per Engine messenger instead of once per run.
  */
 let serviceMessenger:
-  | { root: unknown; messenger: MfaRecoveryServiceMessenger }
+  | { root: RootMessenger; messenger: MfaRecoveryServiceMessenger }
   | undefined;
 
 function getServiceMessenger(): MfaRecoveryServiceMessenger {
-  const root = Engine.controllerMessenger;
+  const root: RootMessenger = Engine.controllerMessenger;
   if (serviceMessenger?.root !== root) {
     serviceMessenger = {
       root,
-      messenger: getMfaRecoveryServiceMessenger(
-        root as unknown as Parameters<typeof getMfaRecoveryServiceMessenger>[0],
-      ),
+      messenger: getMfaRecoveryServiceMessenger(root),
     };
   }
   return serviceMessenger.messenger;
