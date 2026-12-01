@@ -81,6 +81,9 @@ import {
 import {
   AVATAR_SIZE,
   BADGE_SIZE,
+  COUNT_BADGE_FONT_FAMILY,
+  COUNT_BADGE_FONT_SIZE,
+  COUNT_BADGE_FONT_WEIGHT,
   COUNT_BADGE_SIZE,
   LIVE_ANCHOR_SNAP_PX,
   MARKER_GAP_PX,
@@ -416,12 +419,19 @@ function buildCountBadge(label: string, theme: ChartTheme): HTMLDivElement {
     // it (it sits over the lower half of the bunch); only faces are tap targets.
     `position:absolute;left:50%;top:100%;transform:translate(-50%,-10px);` +
     `pointer-events:none;` +
+    // 24px circle (MMDS AvatarBase Sm) on background-default (white in light
+    // theme) with a border-muted ring so it separates from the chart behind it;
+    // widens into a pill for multi-digit labels like "99+".
     `min-width:${COUNT_BADGE_SIZE}px;height:${COUNT_BADGE_SIZE}px;padding:0 4px;` +
-    `border-radius:${COUNT_BADGE_SIZE}px;box-sizing:border-box;` +
-    `background:${theme.backgroundColor};color:${theme.textColor};` +
-    `border:1px solid ${theme.borderColor};box-shadow:0 1px 3px rgba(0,0,0,0.25);` +
-    `font-size:${Math.round(COUNT_BADGE_SIZE * 0.5)}px;font-weight:700;` +
-    `line-height:1;display:flex;align-items:center;justify-content:center;`;
+    `border-radius:${COUNT_BADGE_SIZE / 2}px;box-sizing:border-box;` +
+    `background:${theme.backgroundColor};color:${theme.textDefaultColor};` +
+    `border:1px solid ${theme.borderColor};` +
+    // Text mirrors MMDS BodyXsMedium (12px / 500, Inter) with leading-0 like
+    // BadgeCount so the digit centers in the 24px disc.
+    `font-family:${COUNT_BADGE_FONT_FAMILY};` +
+    `font-size:${COUNT_BADGE_FONT_SIZE}px;font-weight:${COUNT_BADGE_FONT_WEIGHT};` +
+    `line-height:${COUNT_BADGE_FONT_SIZE}px;` +
+    `display:flex;align-items:center;justify-content:center;`;
   return badge;
 }
 

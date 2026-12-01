@@ -29,11 +29,15 @@ export const OVERLAY_ID = 'avatar-marker-overlay';
 /** Buy(+)/sell(−) badge diameter (px), shown on every marker. */
 export const BADGE_SIZE = 14;
 /**
- * Group-count disc diameter (px). Rendered as a standalone circle centered at
- * the bottom of an overlapping bunch, slightly smaller than a face so it reads
- * as a distinct counter beneath the group.
+ * Group-count disc diameter (px) — MMDS AvatarBase Sm (24px). Rendered as a
+ * standalone circle centered at the bottom of an overlapping bunch.
  */
-export const COUNT_BADGE_SIZE = AVATAR_SIZE - 4;
+export const COUNT_BADGE_SIZE = 24;
+/** Count label typography — MMDS BodyXsMedium (fontSize2 / medium, Inter). */
+export const COUNT_BADGE_FONT_SIZE = 12;
+export const COUNT_BADGE_FONT_WEIGHT = 500;
+export const COUNT_BADGE_FONT_FAMILY =
+  "Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif";
 
 // ---------------------------------------------------------------------------
 // Vertical placement
