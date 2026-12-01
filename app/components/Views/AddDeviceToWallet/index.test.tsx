@@ -304,7 +304,7 @@ describe('AddDeviceToWallet', () => {
         phase: QrSyncPhases.AWAITING_SYNC_READY,
       });
 
-      expect(getByTestId('device-added-loader')).toBeOnTheScreen();
+      expect(getByTestId('extension-handoff-animation')).toBeOnTheScreen();
       expect(
         getByText(strings('app_settings.add_device.waiting_for_extension')),
       ).toBeOnTheScreen();
