@@ -14,6 +14,7 @@ import { useConfirmationContext } from '../../context/confirmation-context';
 import { Severity } from '../../types/alerts';
 import { useTransactionMetadataRequest } from '../transactions/useTransactionMetadataRequest';
 import {
+  usePredictDepositAccountAlert,
   usePredictDepositMinimumAlert,
   usePredictDepositPlanExpiringAlert,
 } from './usePredictDepositAlerts';
@@ -26,6 +27,7 @@ jest.mock('../../../../UI/PredictNext', () => ({
 
 const PREDICT_DEPOSIT: PredictDepositConfirmation = {
   isPredictDeposit: true,
+  isAccountSupported: true,
   minimumAmountUsd: 1,
   submit: 'not_ready',
 };
@@ -45,6 +47,53 @@ describe('usePredictDepositAlerts', () => {
       pendingFiatAmount: undefined,
     } as unknown as ReturnType<typeof useConfirmationContext>);
     usePredictDepositConfirmationMock.mockReturnValue(PREDICT_DEPOSIT);
+  });
+
+  describe('usePredictDepositAccountAlert', () => {
+    it('blocks Continue when the Funding Wallet is not supported', () => {
+      usePredictDepositConfirmationMock.mockReturnValue({
+        ...PREDICT_DEPOSIT,
+        isAccountSupported: false,
+      });
+
+      const { result } = renderHookWithProvider(() =>
+        usePredictDepositAccountAlert(),
+      );
+
+      expect(result.current).toEqual([
+        {
+          key: AlertKeys.PredictDepositAccountUnsupported,
+          title: strings(
+            'alert_system.predict_deposit_account_unsupported.title',
+          ),
+          message: strings(
+            'alert_system.predict_deposit_account_unsupported.message',
+          ),
+          severity: Severity.Danger,
+          isBlocking: true,
+        },
+      ]);
+    });
+
+    it('raises no alert for a supported Funding Wallet', () => {
+      const { result } = renderHookWithProvider(() =>
+        usePredictDepositAccountAlert(),
+      );
+
+      expect(result.current).toEqual([]);
+    });
+
+    it('ignores any confirmation that is not a PredictNext deposit', () => {
+      usePredictDepositConfirmationMock.mockReturnValue({
+        isPredictDeposit: false,
+      });
+
+      const { result } = renderHookWithProvider(() =>
+        usePredictDepositAccountAlert(),
+      );
+
+      expect(result.current).toEqual([]);
+    });
   });
 
   describe('usePredictDepositMinimumAlert', () => {

@@ -104,6 +104,10 @@
     "perps_deposit_minimum": {
       "message": "Minimum $10"
     },
+    "predict_deposit_account_unsupported": {
+      "title": "Account not supported",
+      "message": "You can't add funds from this account yet.\nSwitch to another account to continue."
+    },
     "predict_deposit_plan_expiring": {
       "message": "This deposit offer is about to expire. Tap the amount, then Continue to get a new one."
     },
@@ -4273,6 +4277,7 @@
         "completed_description": "{{amount}} is ready to trade."
       },
       "pay_errors": {
+        "account_unsupported": "You can't add funds from this account yet. Switch to another account and try again.",
         "minimum": "The minimum deposit is $1.",
         "in_progress": "Another deposit is still in progress. Finish or cancel it on the Predictions home screen, then try again.",
         "amount_rejected": "This amount wasn't accepted. Try a different amount.",

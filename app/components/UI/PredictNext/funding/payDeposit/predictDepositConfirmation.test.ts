@@ -1,10 +1,14 @@
-import { act, renderHook } from '@testing-library/react-native';
+import { act } from '@testing-library/react-native';
 import {
   TransactionStatus,
   TransactionType,
   type TransactionMeta,
 } from '@metamask/transaction-controller';
+import ExtendedKeyringTypes from '../../../../../constants/keyringTypes';
 import Engine from '../../../../../core/Engine';
+import ReduxService from '../../../../../core/redux';
+import type { RootState } from '../../../../../reducers';
+import { renderHookWithProvider } from '../../../../../util/test/renderWithProvider';
 import { strings } from '../../../../../../locales/i18n';
 import { BASE_DEPOSIT_NETWORK } from '../../config/depositEnvironment';
 import { PredictError, PredictErrorCode } from '../../errors';
@@ -91,6 +95,24 @@ const deposit = {
   },
 } as PredictDepositOperation;
 
+const stateWithKeyrings = (
+  keyrings: { type: string; accounts: string[] }[],
+): RootState =>
+  ({
+    engine: {
+      backgroundState: {
+        KeyringController: { isUnlocked: true, keyrings },
+      },
+    },
+  }) as unknown as RootState;
+
+const HD_FUNDING_WALLET = stateWithKeyrings([
+  { type: ExtendedKeyringTypes.hd, accounts: [FROM] },
+]);
+const MFA_FUNDING_WALLET = stateWithKeyrings([
+  { type: ExtendedKeyringTypes.mpcMoney, accounts: [FROM] },
+]);
+
 const addSession = () =>
   addPayDepositSession({
     transactionId: TRANSACTION_ID,
@@ -137,8 +159,23 @@ describe('preparePredictDepositTransfer', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    jest.mocked(ReduxService.store.getState).mockReturnValue(HD_FUNDING_WALLET);
     clearPayDepositSessions();
     addSession();
+  });
+
+  it('throws the unsupported account copy before signing for an MFA Funding Wallet', async () => {
+    jest
+      .mocked(ReduxService.store.getState)
+      .mockReturnValue(MFA_FUNDING_WALLET);
+
+    await expect(
+      preparePredictDepositTransfer(transaction, '25.50'),
+    ).rejects.toThrow(
+      strings('predict_next.deposit.pay_errors.account_unsupported'),
+    );
+
+    expect(callMock).not.toHaveBeenCalled();
   });
 
   it('throws the minimum copy for an amount under $1', async () => {
@@ -180,8 +217,9 @@ describe('usePredictDepositConfirmation', () => {
   });
 
   it('answers that a transfer without a session is no Predict deposit', () => {
-    const { result } = renderHook(() =>
-      usePredictDepositConfirmation(transaction),
+    const { result } = renderHookWithProvider(
+      () => usePredictDepositConfirmation(transaction),
+      { state: HD_FUNDING_WALLET },
     );
 
     expect(result.current).toStrictEqual({ isPredictDeposit: false });
@@ -189,11 +227,13 @@ describe('usePredictDepositConfirmation', () => {
 
   it('keeps Add funds blocked until Continue prepares a plan', () => {
     addSession();
-    const { result } = renderHook(() =>
-      usePredictDepositConfirmation(transaction),
+    const { result } = renderHookWithProvider(
+      () => usePredictDepositConfirmation(transaction),
+      { state: HD_FUNDING_WALLET },
     );
     expect(result.current).toStrictEqual({
       isPredictDeposit: true,
+      isAccountSupported: true,
       minimumAmountUsd: 1,
       submit: 'not_ready',
     });
@@ -208,8 +248,9 @@ describe('usePredictDepositConfirmation', () => {
   it('blocks Add funds once two minutes or less remain on the plan', () => {
     addSession();
     preparePlan();
-    const { result } = renderHook(() =>
-      usePredictDepositConfirmation(transaction),
+    const { result } = renderHookWithProvider(
+      () => usePredictDepositConfirmation(transaction),
+      { state: HD_FUNDING_WALLET },
     );
     expect(result.current).toMatchObject({ submit: 'ready' });
 
@@ -218,5 +259,19 @@ describe('usePredictDepositConfirmation', () => {
     });
 
     expect(result.current).toMatchObject({ submit: 'expiring' });
+  });
+
+  it('marks a Funding Wallet whose signing requires MFA as unsupported', () => {
+    addSession();
+
+    const { result } = renderHookWithProvider(
+      () => usePredictDepositConfirmation(transaction),
+      { state: MFA_FUNDING_WALLET },
+    );
+
+    expect(result.current).toMatchObject({
+      isPredictDeposit: true,
+      isAccountSupported: false,
+    });
   });
 });

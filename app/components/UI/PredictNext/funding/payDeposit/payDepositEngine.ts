@@ -3,6 +3,7 @@ import { v4 as uuidv4 } from 'uuid';
 import Engine from '../../../../../core/Engine';
 import ReduxService from '../../../../../core/redux';
 import { selectInternalAccounts } from '../../../../../selectors/accountsController';
+import { selectIsMfaKeyringAddress } from '../../../../../selectors/keyringController';
 import { isUserRejectedError } from '../../../../../util/errorHandling/isUserRejectedError';
 import { ensureError } from '../../../../../util/errorUtils';
 import Logger from '../../../../../util/Logger';
@@ -167,6 +168,8 @@ export const createPayDepositContinueDeps = (
 ): PayDepositContinueDeps => ({
   funding: createEngineDepositFunding(venueId),
   walletAddresses: readWalletAddresses(),
+  requiresMfa: (address) =>
+    selectIsMfaKeyringAddress(ReduxService.store.getState(), address),
   now: Date.now,
   wait,
   addressPoll: ADDRESS_POLL,

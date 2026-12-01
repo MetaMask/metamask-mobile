@@ -30,6 +30,7 @@ import { useMMPayHardwareAccountAlert } from './useMMPayHardwareAccountAlert';
 import { useSuggestedGasFeeHighAlert } from './useSuggestedGasFeeHighAlert';
 import { useLighterAccountLookupAlert } from './useLighterAccountLookupAlert';
 import {
+  usePredictDepositAccountAlert,
   usePredictDepositMinimumAlert,
   usePredictDepositPlanExpiringAlert,
 } from './usePredictDepositAlerts';
@@ -59,6 +60,7 @@ function useTransactionAlerts(): Alert[] {
   const lighterDepositMinimumAlert = useLighterDepositMinimumAlert();
   const lighterWithdrawMinimumAlert = useLighterWithdrawMinimumAlert();
   const lighterReceiveMinimumAlert = useLighterReceiveMinimumAlert();
+  const predictDepositAccountAlert = usePredictDepositAccountAlert();
   const predictDepositMinimumAlert = usePredictDepositMinimumAlert();
   const predictDepositPlanExpiringAlert = usePredictDepositPlanExpiringAlert();
   const burnAddressAlert = useBurnAddressAlert();
@@ -89,6 +91,7 @@ function useTransactionAlerts(): Alert[] {
       ...lighterDepositMinimumAlert,
       ...lighterWithdrawMinimumAlert,
       ...lighterReceiveMinimumAlert,
+      ...predictDepositAccountAlert,
       ...predictDepositMinimumAlert,
       ...predictDepositPlanExpiringAlert,
       ...burnAddressAlert,
@@ -117,6 +120,7 @@ function useTransactionAlerts(): Alert[] {
       lighterDepositMinimumAlert,
       lighterWithdrawMinimumAlert,
       lighterReceiveMinimumAlert,
+      predictDepositAccountAlert,
       predictDepositMinimumAlert,
       predictDepositPlanExpiringAlert,
       burnAddressAlert,

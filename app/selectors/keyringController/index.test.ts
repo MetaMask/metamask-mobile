@@ -1,8 +1,10 @@
 import {
   selectKeyrings,
   selectFlattenedKeyringAccounts,
+  selectIsMfaKeyringAddress,
   selectIsMoneyKeyringAddress,
   selectIsUnlocked,
+  selectMfaKeyringAddresses,
   selectMoneyKeyringAddresses,
   selectPrimaryHDKeyring,
 } from './index';
@@ -178,6 +180,64 @@ describe('KeyringController Selectors', () => {
         expect(
           selectIsMoneyKeyringAddress(buildState(moneyKeyrings()), undefined),
         ).toBe(false);
+      });
+    });
+
+    describe('selectMfaKeyringAddresses', () => {
+      it('returns lowercased addresses from MPC money keyrings only', () => {
+        const state = buildState(moneyKeyrings());
+
+        const result = selectMfaKeyringAddresses(state);
+
+        expect(result).toEqual([MPC_MONEY_ADDRESS.toLowerCase()]);
+      });
+
+      it('returns an empty array when no MPC money keyring exists', () => {
+        const state = buildState(MOCK_KEYRINGS);
+
+        const result = selectMfaKeyringAddresses(state);
+
+        expect(result).toEqual([]);
+      });
+    });
+
+    describe('selectIsMfaKeyringAddress', () => {
+      it('returns true for an address held by an MPC money keyring', () => {
+        const state = buildState(moneyKeyrings());
+
+        const result = selectIsMfaKeyringAddress(state, MPC_MONEY_ADDRESS);
+
+        expect(result).toBe(true);
+      });
+
+      it('matches addresses case-insensitively', () => {
+        const state = buildState(moneyKeyrings());
+
+        const result = selectIsMfaKeyringAddress(
+          state,
+          MPC_MONEY_ADDRESS.toLowerCase(),
+        );
+
+        expect(result).toBe(true);
+      });
+
+      it.each([
+        ['an SRP money', MONEY_ADDRESS],
+        ['an HD', MOCK_HD_ACCOUNTS[0]],
+      ])('returns false for an address held by %s keyring', (_, address) => {
+        const state = buildState(moneyKeyrings());
+
+        const result = selectIsMfaKeyringAddress(state, address);
+
+        expect(result).toBe(false);
+      });
+
+      it('returns false when no address is given', () => {
+        const state = buildState(moneyKeyrings());
+
+        const result = selectIsMfaKeyringAddress(state, undefined);
+
+        expect(result).toBe(false);
       });
     });
   });

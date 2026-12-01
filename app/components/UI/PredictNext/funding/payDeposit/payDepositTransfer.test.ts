@@ -111,6 +111,7 @@ const setup = ({
   const deps: PayDepositContinueDeps = {
     funding,
     walletAddresses: [FROM],
+    requiresMfa: jest.fn(() => false),
     now: () => NOW,
     wait: jest.fn(async () => undefined),
     addressPoll: { intervalMs: 2000, attempts: 3 },
@@ -203,6 +204,20 @@ describe('preparePayDepositTransfer', () => {
       depositAddress: DEPOSIT_ADDRESS,
       planExpiresAt: '2026-11-30T12:15:00.000Z',
     });
+  });
+
+  it('refuses a Funding Wallet whose signing requires MFA before creating the deposit', async () => {
+    const { deps, funding } = setup();
+    jest.mocked(deps.requiresMfa).mockReturnValue(true);
+
+    await expectFailure(
+      preparePayDepositTransfer(TRANSACTION_ID, '25.50', deps),
+      'account_unsupported',
+    );
+
+    expect(deps.requiresMfa).toHaveBeenCalledWith(FROM);
+    expect(funding.prepareDeposit).not.toHaveBeenCalled();
+    expect(deps.writeTransfer).not.toHaveBeenCalled();
   });
 
   it('reads the deposit again until the venue prepares its address', async () => {

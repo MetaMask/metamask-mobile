@@ -32,6 +32,9 @@ import type {
  * Why Continue could not put a Funding Plan into the transfer. The screen
  * shows each with its own copy and reopens the keypad.
  *
+ * - `account_unsupported`: signing with the Funding Wallet requires MFA.
+ * MetaMask Pay quotes these accounts only non-atomic, and an exact output
+ * needs an atomic quote, so the deposit is never created.
  * - `minimum`: the amount is under 1 USD or has more than two decimals.
  * - `in_progress`: another deposit is open.
  * - `amount_rejected`: the venue refused the amount.
@@ -46,6 +49,7 @@ import type {
  * - `failed`: anything else. No funds moved.
  */
 export type PayDepositFailure =
+  | 'account_unsupported'
   | 'minimum'
   | 'in_progress'
   | 'amount_rejected'
@@ -75,6 +79,8 @@ export interface PayDepositContinueDeps {
   >;
   /** Every account address in the user's wallet. */
   walletAddresses: readonly string[];
+  /** Whether signing with the address requires MFA. */
+  requiresMfa: (address: PredictHex) => boolean;
   now: () => number;
   wait: (ms: number) => Promise<void>;
   addressPoll: { intervalMs: number; attempts: number };
@@ -185,6 +191,9 @@ export const preparePayDepositTransfer = async (
   const session = deps.getSession(transactionId);
   if (!session) {
     throw new PayDepositContinueError('dismissed');
+  }
+  if (deps.requiresMfa(session.from)) {
+    throw new PayDepositContinueError('account_unsupported');
   }
   const amount = toPayDepositAmount(amountHuman);
   if (!amount || !meetsMinimum(amount)) {

@@ -3502,6 +3502,7 @@ describe('CustomAmountInfo', () => {
       );
       usePredictDepositConfirmationMock.mockReturnValue({
         isPredictDeposit: true,
+        isAccountSupported: true,
         minimumAmountUsd: 1,
         submit: 'not_ready',
       });
@@ -3524,6 +3525,7 @@ describe('CustomAmountInfo', () => {
 
       usePredictDepositConfirmationMock.mockReturnValue({
         isPredictDeposit: true,
+        isAccountSupported: true,
         minimumAmountUsd: 1,
         submit: 'ready',
       });
@@ -3532,6 +3534,31 @@ describe('CustomAmountInfo', () => {
       expect(
         view.getByTestId(ConfirmationFooterSelectorIDs.CONFIRM_BUTTON),
       ).not.toBeDisabled();
+    });
+
+    it('keeps Continue disabled and commits no amount while the Funding Wallet is not supported', async () => {
+      const updateTokenAmount = jest.fn().mockResolvedValue(undefined);
+      useTransactionCustomAmountMock.mockReturnValue(
+        createCustomAmountMock({ amountFiat: '25.50', updateTokenAmount }),
+      );
+      useTransactionCustomAmountAlertsMock.mockReturnValue({
+        alertMessage: strings(
+          'alert_system.predict_deposit_account_unsupported.message',
+        ),
+      });
+      const view = renderPredictNextDeposit();
+
+      await act(async () => {
+        fireEvent.press(view.getByTestId('deposit-keyboard-done-button'));
+      });
+
+      expect(view.getByTestId('deposit-keyboard-done-button')).toBeDisabled();
+      expect(
+        view.getByText(
+          strings('alert_system.predict_deposit_account_unsupported.message'),
+        ),
+      ).toBeOnTheScreen();
+      expect(updateTokenAmount).not.toHaveBeenCalled();
     });
 
     it('offers the 10%, 25%, 50% and 90% keys and no Max key', () => {

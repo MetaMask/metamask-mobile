@@ -1,6 +1,9 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useSelector } from 'react-redux';
 import type { TransactionMeta } from '@metamask/transaction-controller';
 import { strings } from '../../../../../../locales/i18n';
+import type { RootState } from '../../../../../reducers';
+import { selectIsMfaKeyringAddress } from '../../../../../selectors/keyringController';
 import { MINIMUM_DEPOSIT_USD } from '../deposit/checkDepositPlan';
 import { createPayDepositContinueDeps } from './payDepositEngine';
 import {
@@ -17,6 +20,7 @@ import {
 } from './payDepositTransfer';
 
 const FAILURE_COPY: Record<PayDepositFailure, string> = {
+  account_unsupported: 'predict_next.deposit.pay_errors.account_unsupported',
   minimum: 'predict_next.deposit.pay_errors.minimum',
   in_progress: 'predict_next.deposit.pay_errors.in_progress',
   amount_rejected: 'predict_next.deposit.pay_errors.amount_rejected',
@@ -68,6 +72,9 @@ export type PredictDepositConfirmation =
   | { isPredictDeposit: false }
   | {
       isPredictDeposit: true;
+      /** False when the Funding Wallet cannot deposit with MetaMask Pay: its
+       * signing requires MFA. Continue then refuses to create the deposit. */
+      isAccountSupported: boolean;
       /** The smallest deposit, in USD. */
       minimumAmountUsd: number;
       /** Whether Add funds may submit the transfer now. */
@@ -75,9 +82,10 @@ export type PredictDepositConfirmation =
     };
 
 /**
- * What the deposit screen needs from the deposit: the minimum amount, and
- * whether the transfer pays a Funding Plan with more than two minutes left.
- * Updates when Continue prepares a plan and when the plan passes that cutoff.
+ * What the deposit screen needs from the deposit: whether the Funding Wallet
+ * may deposit, the minimum amount, and whether the transfer pays a Funding
+ * Plan with more than two minutes left. Updates when Continue prepares a
+ * plan and when the plan passes that cutoff.
  */
 export const usePredictDepositConfirmation = (
   transactionMeta: TransactionMeta | undefined,
@@ -85,6 +93,9 @@ export const usePredictDepositConfirmation = (
   const transactionId = transactionMeta?.id;
   const session = useSyncExternalStore(subscribePayDepositSessions, () =>
     getPayDepositSession(transactionId),
+  );
+  const requiresMfa = useSelector((state: RootState) =>
+    selectIsMfaKeyringAddress(state, session?.from),
   );
   const cutoff = payDepositPlanCutoff(session);
   const [now, setNow] = useState(Date.now);
@@ -103,6 +114,7 @@ export const usePredictDepositConfirmation = (
   }
   return {
     isPredictDeposit: true,
+    isAccountSupported: !requiresMfa,
     minimumAmountUsd: MINIMUM_DEPOSIT_USD,
     submit: checkPayDepositSubmit(session, transactionMeta, now),
   };

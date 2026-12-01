@@ -61,6 +61,40 @@ export function usePredictDepositMinimumAlert({
 }
 
 /**
+ * Blocks Continue on the PredictNext deposit when the Funding Wallet's
+ * signing requires MFA. MetaMask Pay quotes these accounts only non-atomic,
+ * and the exact output a Kalshi deposit needs has no non-atomic quote. The
+ * user can only fix it by switching accounts.
+ *
+ * @returns A blocking alert while the Funding Wallet is not supported.
+ */
+export function usePredictDepositAccountAlert(): Alert[] {
+  const transactionMeta = useTransactionMetadataRequest();
+  const deposit = usePredictDepositConfirmation(transactionMeta);
+  const isUnsupported = deposit.isPredictDeposit && !deposit.isAccountSupported;
+
+  return useMemo(() => {
+    if (!isUnsupported) {
+      return NO_ALERTS;
+    }
+
+    return [
+      {
+        key: AlertKeys.PredictDepositAccountUnsupported,
+        title: strings(
+          'alert_system.predict_deposit_account_unsupported.title',
+        ),
+        message: strings(
+          'alert_system.predict_deposit_account_unsupported.message',
+        ),
+        severity: Severity.Danger,
+        isBlocking: true,
+      },
+    ];
+  }, [isUnsupported]);
+}
+
+/**
  * Blocks Add funds on the PredictNext deposit when two minutes or less remain
  * on its Funding Plan: the transfer might land after the venue stops
  * watching the address. Continue again gets a new plan.
