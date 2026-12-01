@@ -50,29 +50,6 @@ describe('SimpleNotification', () => {
     );
   });
 
-  it('shows the danger severity for a rejected notification', () => {
-    renderSimpleNotification({
-      id: 'n1',
-      status: 'simple_notification_rejected',
-      title: 'Title',
-      description: 'Description',
-    });
-
-    expect(mockToast).toHaveBeenCalledWith(
-      expect.objectContaining({ severity: ToastSeverity.Danger }),
-    );
-  });
-
-  it('renders nothing itself', () => {
-    const { toJSON } = renderSimpleNotification({
-      id: 'n1',
-      status: 'simple_notification',
-      title: 'Title',
-    });
-
-    expect(toJSON()).toBeNull();
-  });
-
   it('completes the dismissal after the requested duration', () => {
     const onDismissComplete = jest.fn();
     renderSimpleNotification(

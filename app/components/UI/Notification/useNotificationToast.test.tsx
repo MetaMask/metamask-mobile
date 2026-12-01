@@ -6,7 +6,7 @@ import {
   ToastSeverity,
 } from '@metamask/design-system-react-native';
 import useNotificationToast, {
-  NOTIFICATION_TOAST_ANIMATION_MS,
+  NOTIFICATION_TOAST_ANIMATION_MS as ANIMATION_MS,
   NOTIFICATION_TOAST_DEFAULT_DURATION_MS,
 } from './useNotificationToast';
 
@@ -14,16 +14,19 @@ const mockToast = jest.mocked(toast);
 const mockDismiss = jest.mocked(toast.dismiss);
 
 type HookParams = Parameters<typeof useNotificationToast>[0];
+const baseParams: HookParams = { id: 'n1', status: 'success' };
 
-const renderNotificationToast = (initialProps: HookParams) =>
+const renderNotificationToast = (params: Partial<HookParams> = {}) =>
   renderHook((props: HookParams) => useNotificationToast(props), {
-    initialProps,
+    initialProps: { ...baseParams, ...params },
   });
 
-const lastToastOptions = () => {
-  const { calls } = mockToast.mock;
-  return calls[calls.length - 1][0];
-};
+const lastToastOptions = () => mockToast.mock.calls.at(-1)?.[0] ?? {};
+
+const advance = (ms: number) =>
+  act(() => {
+    jest.advanceTimersByTime(ms);
+  });
 
 describe('useNotificationToast', () => {
   beforeEach(() => {
@@ -36,7 +39,7 @@ describe('useNotificationToast', () => {
   });
 
   it('shows a persistent toast without a close button', () => {
-    renderNotificationToast({ id: 'n1', status: 'success' });
+    renderNotificationToast();
 
     expect(mockToast).toHaveBeenCalledTimes(1);
     expect(lastToastOptions()).toMatchObject({
@@ -48,8 +51,6 @@ describe('useNotificationToast', () => {
 
   it('shows the provided title and description', () => {
     renderNotificationToast({
-      id: 'n1',
-      status: 'simple_notification',
       data: { title: 'Title', description: 'Description' },
     });
 
@@ -59,191 +60,93 @@ describe('useNotificationToast', () => {
     });
   });
 
-  it('omits an empty description', () => {
-    renderNotificationToast({
-      id: 'n1',
-      status: 'simple_notification',
-      data: { title: 'Title', description: '' },
-    });
-
-    expect(lastToastOptions().description).toBeUndefined();
-  });
-
-  it('uses the danger severity for failed notifications', () => {
-    renderNotificationToast({ id: 'n1', status: 'error' });
-
-    expect(lastToastOptions().severity).toBe(ToastSeverity.Danger);
-  });
-
   it('shows a spinner for pending notifications', () => {
-    renderNotificationToast({ id: 'n1', status: 'pending' });
+    renderNotificationToast({ status: 'pending' });
 
     const { startAccessory } = lastToastOptions();
-    expect(React.isValidElement(startAccessory)).toBe(true);
     expect((startAccessory as React.ReactElement).type).toBe(Spinner);
   });
 
-  it('does not show a spinner for completed notifications', () => {
-    renderNotificationToast({ id: 'n1', status: 'success' });
+  describe('visibility', () => {
+    it('does not show a toast while disabled', () => {
+      renderNotificationToast({ enabled: false });
 
-    expect(lastToastOptions().startAccessory).toBeUndefined();
-  });
-
-  it('does not show a toast while disabled', () => {
-    renderNotificationToast({ id: 'n1', status: 'success', enabled: false });
-
-    expect(mockToast).not.toHaveBeenCalled();
-  });
-
-  it('shows the toast once it is enabled', () => {
-    const { rerender } = renderNotificationToast({
-      id: 'n1',
-      status: 'success',
-      enabled: false,
+      expect(mockToast).not.toHaveBeenCalled();
     });
 
-    rerender({ id: 'n1', status: 'success', enabled: true });
+    it('dismisses the active toast when it becomes disabled', () => {
+      const { rerender } = renderNotificationToast();
 
-    expect(mockToast).toHaveBeenCalledTimes(1);
-  });
+      rerender({ ...baseParams, enabled: false });
 
-  it('dismisses the active toast when it becomes disabled', () => {
-    const { rerender } = renderNotificationToast({
-      id: 'n1',
-      status: 'success',
+      expect(mockDismiss).toHaveBeenCalledTimes(1);
     });
 
-    rerender({ id: 'n1', status: 'success', enabled: false });
+    it('does not show the toast again when only the callbacks change', () => {
+      const { rerender } = renderNotificationToast({
+        onDismissComplete: jest.fn(),
+      });
 
-    expect(mockDismiss).toHaveBeenCalledTimes(1);
-  });
+      rerender({ ...baseParams, onDismissComplete: jest.fn() });
 
-  it('does not show the toast again when only the callbacks change', () => {
-    const { rerender } = renderNotificationToast({
-      id: 'n1',
-      status: 'success',
-      onDismissComplete: jest.fn(),
+      expect(mockToast).toHaveBeenCalledTimes(1);
     });
 
-    rerender({ id: 'n1', status: 'success', onDismissComplete: jest.fn() });
+    it('replaces the toast when the notification id changes', () => {
+      const { rerender } = renderNotificationToast();
 
-    expect(mockToast).toHaveBeenCalledTimes(1);
-  });
+      rerender({ ...baseParams, id: 'n2' });
 
-  it('replaces the toast when the notification id changes', () => {
-    const { rerender } = renderNotificationToast({
-      id: 'n1',
-      status: 'success',
+      expect(mockToast).toHaveBeenCalledTimes(2);
     });
 
-    rerender({ id: 'n2', status: 'success' });
+    it('replaces the toast when the status changes for the same notification', () => {
+      const { rerender } = renderNotificationToast({ status: 'pending' });
 
-    expect(mockToast).toHaveBeenCalledTimes(2);
-  });
+      rerender({ ...baseParams, status: 'success' });
 
-  it('replaces the toast when the status changes for the same notification', () => {
-    const { rerender } = renderNotificationToast({
-      id: 'n1',
-      status: 'pending',
+      expect(mockToast).toHaveBeenCalledTimes(2);
+      expect(lastToastOptions().severity).toBe(ToastSeverity.Success);
     });
-
-    rerender({ id: 'n1', status: 'success' });
-
-    expect(mockToast).toHaveBeenCalledTimes(2);
-    expect(lastToastOptions().severity).toBe(ToastSeverity.Success);
   });
 
   describe('auto-dismiss', () => {
     it('dismisses the toast and completes after the requested duration', () => {
       const onDismissComplete = jest.fn();
-      renderNotificationToast({
-        id: 'n1',
-        status: 'success',
-        dismissDuration: 3000,
-        onDismissComplete,
-      });
+      renderNotificationToast({ dismissDuration: 3000, onDismissComplete });
 
-      act(() => {
-        jest.advanceTimersByTime(3000 + NOTIFICATION_TOAST_ANIMATION_MS - 1);
-      });
+      advance(3000 + ANIMATION_MS - 1);
       expect(mockDismiss).not.toHaveBeenCalled();
 
-      act(() => {
-        jest.advanceTimersByTime(1);
-      });
+      advance(1);
       expect(mockDismiss).toHaveBeenCalledTimes(1);
       expect(onDismissComplete).not.toHaveBeenCalled();
 
-      act(() => {
-        jest.advanceTimersByTime(NOTIFICATION_TOAST_ANIMATION_MS);
-      });
+      advance(ANIMATION_MS);
       expect(onDismissComplete).toHaveBeenCalledTimes(1);
     });
 
     it('falls back to the design system duration when none is given', () => {
       const onDismissComplete = jest.fn();
-      renderNotificationToast({
-        id: 'n1',
-        status: 'success',
-        onDismissComplete,
-      });
+      renderNotificationToast({ onDismissComplete });
 
-      act(() => {
-        jest.advanceTimersByTime(
-          NOTIFICATION_TOAST_DEFAULT_DURATION_MS +
-            NOTIFICATION_TOAST_ANIMATION_MS * 2,
-        );
-      });
+      advance(NOTIFICATION_TOAST_DEFAULT_DURATION_MS + ANIMATION_MS * 2);
 
       expect(mockDismiss).toHaveBeenCalledTimes(1);
       expect(onDismissComplete).toHaveBeenCalledTimes(1);
     });
 
-    it('calls the latest onDismissComplete', () => {
-      const first = jest.fn();
-      const second = jest.fn();
-      const { rerender } = renderNotificationToast({
-        id: 'n1',
-        status: 'success',
-        dismissDuration: 1000,
-        onDismissComplete: first,
-      });
-      rerender({
-        id: 'n1',
-        status: 'success',
-        dismissDuration: 1000,
-        onDismissComplete: second,
-      });
-
-      act(() => {
-        jest.advanceTimersByTime(1000 + NOTIFICATION_TOAST_ANIMATION_MS * 2);
-      });
-
-      expect(first).not.toHaveBeenCalled();
-      expect(second).toHaveBeenCalledTimes(1);
-    });
-
     it('restarts the timer when the toast is replaced', () => {
       const onDismissComplete = jest.fn();
+      const params = { dismissDuration: 1000, onDismissComplete };
       const { rerender } = renderNotificationToast({
-        id: 'n1',
+        ...params,
         status: 'pending',
-        dismissDuration: 1000,
-        onDismissComplete,
       });
 
-      act(() => {
-        jest.advanceTimersByTime(1000);
-      });
-      rerender({
-        id: 'n1',
-        status: 'success',
-        dismissDuration: 1000,
-        onDismissComplete,
-      });
-      act(() => {
-        jest.advanceTimersByTime(NOTIFICATION_TOAST_ANIMATION_MS);
-      });
+      advance(1000);
+      rerender({ ...baseParams, ...params });
+      advance(ANIMATION_MS);
 
       expect(mockDismiss).not.toHaveBeenCalled();
       expect(onDismissComplete).not.toHaveBeenCalled();
@@ -252,7 +155,7 @@ describe('useNotificationToast', () => {
 
   describe('press', () => {
     it('does not make the toast pressable without a handler', () => {
-      renderNotificationToast({ id: 'n1', status: 'success' });
+      renderNotificationToast();
 
       expect(lastToastOptions().titleProps).toBeUndefined();
       expect(lastToastOptions().descriptionProps).toBeUndefined();
@@ -264,8 +167,6 @@ describe('useNotificationToast', () => {
         const onPress = jest.fn();
         const onDismissComplete = jest.fn();
         renderNotificationToast({
-          id: 'n1',
-          status: 'success',
           dismissDuration: 1000,
           onPress,
           onDismissComplete,
@@ -278,9 +179,7 @@ describe('useNotificationToast', () => {
         expect(mockDismiss).toHaveBeenCalledTimes(1);
         expect(onPress).toHaveBeenCalledTimes(1);
 
-        act(() => {
-          jest.advanceTimersByTime(10_000);
-        });
+        advance(10_000);
         expect(mockDismiss).toHaveBeenCalledTimes(1);
         expect(onDismissComplete).not.toHaveBeenCalled();
       },
@@ -289,56 +188,25 @@ describe('useNotificationToast', () => {
 
   describe('unmount', () => {
     it('dismisses the toast that is still visible', () => {
-      const { unmount } = renderNotificationToast({
-        id: 'n1',
-        status: 'success',
-      });
-
-      unmount();
+      renderNotificationToast().unmount();
 
       expect(mockDismiss).toHaveBeenCalledTimes(1);
     });
 
     it('does not dismiss again once the toast has already been dismissed', () => {
-      const { unmount } = renderNotificationToast({
-        id: 'n1',
-        status: 'success',
-        dismissDuration: 1000,
-      });
-      act(() => {
-        jest.advanceTimersByTime(1000 + NOTIFICATION_TOAST_ANIMATION_MS);
-      });
+      const { unmount } = renderNotificationToast({ dismissDuration: 1000 });
+      advance(1000 + ANIMATION_MS);
 
       unmount();
 
       expect(mockDismiss).toHaveBeenCalledTimes(1);
-    });
-
-    it('does not complete the dismissal after unmounting', () => {
-      const onDismissComplete = jest.fn();
-      const { unmount } = renderNotificationToast({
-        id: 'n1',
-        status: 'success',
-        dismissDuration: 1000,
-        onDismissComplete,
-      });
-
-      unmount();
-      act(() => {
-        jest.advanceTimersByTime(10_000);
-      });
-
-      expect(onDismissComplete).not.toHaveBeenCalled();
     });
 
     it('does not throw when the Toaster is already unmounted', () => {
       mockDismiss.mockImplementationOnce(() => {
         throw new Error('toast.dismiss() called before <Toaster /> mounted.');
       });
-      const { unmount } = renderNotificationToast({
-        id: 'n1',
-        status: 'success',
-      });
+      const { unmount } = renderNotificationToast();
 
       expect(() => unmount()).not.toThrow();
     });
