@@ -244,7 +244,7 @@ const QRTabSwitcher = () => {
     ? handleAddDeviceScanSuccess
     : onScanSuccess;
 
-  const goBack = () => {
+  const goBack = useCallback(() => {
     if (isAddDeviceOrigin && isSessionActive) {
       Promise.resolve(messenger.call('QrSyncController:resetState')).catch(
         () => undefined,
@@ -264,7 +264,7 @@ const QRTabSwitcher = () => {
         console.warn('An unknown error occurred');
       }
     }
-  };
+  }, [isAddDeviceOrigin, isSessionActive, messenger, navigation, onScanError]);
 
   if (showDeviceAddedLoader) {
     return <DeviceAdded onCancel={goBack} />;

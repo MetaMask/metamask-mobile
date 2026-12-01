@@ -10,7 +10,6 @@ import {
   Fit,
   type RiveError,
   RiveView,
-  useRive,
   useRiveFile,
 } from '@rive-app/react-native';
 import { Box } from '@metamask/design-system-react-native';
@@ -40,45 +39,6 @@ const ExtensionHandoffAnimation = (): ReactElement => {
   const { riveFile, error: riveFileError } = useRiveFile(
     LoadingMetaMaskFoxRive,
   );
-  const { riveViewRef, setHybridRef } = useRive();
-
-  useEffect(() => {
-    if (
-      !canPlayRive ||
-      !riveViewRef ||
-      typeof riveViewRef.awaitViewReady !== 'function' ||
-      typeof riveViewRef.play !== 'function'
-    ) {
-      return;
-    }
-
-    let isMounted = true;
-
-    const startPlayback = async (): Promise<void> => {
-      try {
-        const isReady = await riveViewRef.awaitViewReady();
-        if (isMounted && isReady) {
-          await riveViewRef.play();
-        }
-      } catch (error) {
-        Logger.error(
-          error as Error,
-          'ExtensionHandoffAnimation: Failed to start Rive playback',
-        );
-      }
-    };
-
-    startPlayback().catch((error: Error) => {
-      Logger.error(
-        error,
-        'ExtensionHandoffAnimation: Failed to start Rive playback',
-      );
-    });
-
-    return () => {
-      isMounted = false;
-    };
-  }, [canPlayRive, riveViewRef]);
 
   useEffect(() => {
     if (riveFileError) {
@@ -106,7 +66,6 @@ const ExtensionHandoffAnimation = (): ReactElement => {
     >
       {canPlayRive && riveFile ? (
         <RiveView
-          hybridRef={setHybridRef}
           file={riveFile}
           artboardName="Loading"
           stateMachineName="State Machine 1"

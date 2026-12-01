@@ -166,8 +166,24 @@ export const useQrSyncImportNavigation = ({
       return;
     }
 
+    // New-user path must share the module lock too: AddDevice and QRTabSwitcher
+    // both mount this hook during the waiting screen. Without it, both call
+    // navigate (with pop) in the same Redux → effect cascade and React throws
+    // "Maximum update depth exceeded".
     hasHandledImportNavigationRef.current = true;
-    navigateToQrSyncImport(navigation);
+    inFlightImportNavigation = new Promise<void>((resolve) => {
+      // Defer off the SYNC_READY Redux commit so nested setState/navigation
+      // updates from Import SRP mount do not share that nested-update budget.
+      setTimeout(() => {
+        try {
+          navigateToQrSyncImport(navigation);
+        } finally {
+          resolve();
+        }
+      }, 0);
+    }).finally(() => {
+      inFlightImportNavigation = null;
+    });
   }, [
     completedOnboarding,
     enabled,
