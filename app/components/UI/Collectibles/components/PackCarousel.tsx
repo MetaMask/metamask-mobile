@@ -130,7 +130,7 @@ function PackCarouselContent({ packs }: Props) {
         { perspective: 800 },
         { translateX: centerOffset + relativeProgress * slot },
         { rotateY: `${-28 * tilt}deg` },
-        { scale: 1 - 0.12 * Math.min(distance, 1) },
+        { scale: 1.03 - 0.07 * Math.min(distance, 1) },
       ],
       opacity: Math.max(0, 1 - 0.08 * distance - (distance > 1.6 ? 1 : 0)),
       zIndex: 10 - Math.round(distance * 2),
@@ -157,7 +157,21 @@ function PackCarouselContent({ packs }: Props) {
   );
 
   return (
-    <View testID={collectiblesTestIds.packCarousel}>
+    <View className="relative" testID={collectiblesTestIds.packCarousel}>
+      {pack.imageUrl && (
+        <View
+          pointerEvents="none"
+          className="absolute top-5 h-[340px] opacity-40"
+          style={{ left: width * 0.1, width: width * 0.8 }}
+        >
+          <Image
+            source={{ uri: pack.imageUrl }}
+            contentFit="cover"
+            blurRadius={64}
+            className="flex-1"
+          />
+        </View>
+      )}
       <Carousel
         ref={carouselRef}
         data={packs}
