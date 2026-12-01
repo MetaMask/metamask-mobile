@@ -33,7 +33,7 @@ import { useFormatters } from '../../../../hooks/useFormatters';
 import usePrevious from '../../../../hooks/usePrevious';
 import AccountGroupBalanceChange from '../../components/BalanceChange/AccountGroupBalanceChange';
 import BalanceEmptyState from '../../../BalanceEmptyState';
-import WalletHomeOnboardingSteps from '../../../WalletHomeOnboardingSteps';
+import WalletHomePostOnboardingEntry from '../../../WalletHomeFundingList/WalletHomePostOnboardingEntry';
 import { useRampNavigation } from '../../../Ramp/hooks/useRampNavigation';
 import { useWalletHomeOnboardingChecklistFundPress } from '../../../WalletHomeOnboardingSteps/useWalletHomeOnboardingChecklistFundPress';
 import { useWalletHomeOnboardingChecklistReceivePress } from '../../../WalletHomeOnboardingSteps/useWalletHomeOnboardingChecklistReceivePress';
@@ -180,57 +180,67 @@ const AccountGroupBalance = ({
       walletHomeOnboardingSkipInitialBalanceWait,
   });
 
+  /**
+   * Amount row only (never BalanceEmptyState).
+   * `showChange` is false for the treatment funding list (Figma: $0.00 only).
+   */
+  const renderBalanceAmount = ({
+    showChange = true,
+  }: { showChange?: boolean } = {}) => (
+    <TouchableOpacity
+      onPress={() => togglePrivacy(!privacyMode)}
+      testID="balance-container"
+      style={styles.balanceContainer}
+    >
+      {privacyMode ? (
+        <SensitiveText
+          fontFamily={FontFamily.Hero}
+          isHidden
+          length={SensitiveTextLength.Long}
+          testID={WalletViewSelectorsIDs.TOTAL_BALANCE_TEXT}
+          variant={TextVariant.AmountDisplayLg}
+        >
+          {displayBalance}
+        </SensitiveText>
+      ) : (
+        <AnimatedBalanceText
+          accessible={false}
+          key={groupBalance?.groupId ?? 'loading'}
+          isLoading={isLoading}
+          loadingValue={zeroBalance}
+          testID={WalletViewSelectorsIDs.TOTAL_BALANCE_TEXT}
+          value={displayBalance}
+          animated={!skipBalanceAnimation}
+        />
+      )}
+
+      {showChange && balanceChange1d ? (
+        <Skeleton hideChildren={isLoading}>
+          <AccountGroupBalanceChange
+            amountChangeInUserCurrency={
+              balanceChange1d.amountChangeInUserCurrency
+            }
+            percentChange={balanceChange1d.percentChange}
+            userCurrency={balanceChange1d.userCurrency}
+          />
+        </Skeleton>
+      ) : null}
+    </TouchableOpacity>
+  );
+
   const renderBalanceOrEmpty = () =>
     !isLoading && shouldShowEmptyState ? (
       <BalanceEmptyState
         testID={WalletViewSelectorsIDs.BALANCE_EMPTY_STATE_CONTAINER}
       />
     ) : (
-      <TouchableOpacity
-        onPress={() => togglePrivacy(!privacyMode)}
-        testID="balance-container"
-        style={styles.balanceContainer}
-      >
-        {privacyMode ? (
-          <SensitiveText
-            fontFamily={FontFamily.Hero}
-            isHidden
-            length={SensitiveTextLength.Long}
-            testID={WalletViewSelectorsIDs.TOTAL_BALANCE_TEXT}
-            variant={TextVariant.AmountDisplayLg}
-          >
-            {displayBalance}
-          </SensitiveText>
-        ) : (
-          <AnimatedBalanceText
-            accessible={false}
-            key={groupBalance?.groupId ?? 'loading'}
-            isLoading={isLoading}
-            loadingValue={zeroBalance}
-            testID={WalletViewSelectorsIDs.TOTAL_BALANCE_TEXT}
-            value={displayBalance}
-            animated={!skipBalanceAnimation}
-          />
-        )}
-
-        {balanceChange1d && (
-          <Skeleton hideChildren={isLoading}>
-            <AccountGroupBalanceChange
-              amountChangeInUserCurrency={
-                balanceChange1d.amountChangeInUserCurrency
-              }
-              percentChange={balanceChange1d.percentChange}
-              userCurrency={balanceChange1d.userCurrency}
-            />
-          </Skeleton>
-        )}
-      </TouchableOpacity>
+      renderBalanceAmount()
     );
 
   return (
     <View style={styles.accountGroupBalance}>
       {showWalletHomeOnboardingStepsTile ? (
-        <WalletHomeOnboardingSteps
+        <WalletHomePostOnboardingEntry
           isAwaitingBalance={awaitBalanceForPostOnboardingSteps}
           onCoordinatedFlowExit={onCoordinatedFlowExit}
           suspendRiveForCurtain={suspendRiveForCurtain}
@@ -240,6 +250,7 @@ const AccountGroupBalance = ({
           onTradePrimaryPress={onTradePrimaryPress}
           onNotificationsPrimaryPress={onNotificationsPrimaryPress}
           testID={WalletViewSelectorsIDs.BALANCE_EMPTY_STATE_CONTAINER}
+          balanceHeader={renderBalanceAmount({ showChange: false })}
         />
       ) : (
         renderBalanceOrEmpty()
