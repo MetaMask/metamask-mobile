@@ -9837,7 +9837,7 @@
   },
   "app/components/UI/PredictNext/views/PredictOrderFlow/internal/PredictOrderFlowSheet.tsx": {
     "typescript/no-misused-promises": {
-      "count": 2
+      "count": 1
     },
     "typescript/prefer-string-starts-ends-with": {
       "count": 1
@@ -16126,7 +16126,7 @@
   },
   "app/components/Views/Onboarding/index.test.tsx": {
     "typescript/await-thenable": {
-      "count": 42
+      "count": 34
     },
     "typescript/no-unnecessary-type-assertion": {
       "count": 3
