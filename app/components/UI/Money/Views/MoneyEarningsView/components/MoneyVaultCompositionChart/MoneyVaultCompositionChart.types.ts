@@ -6,6 +6,7 @@ export type ComponentKey = VaultComponent['component_key'];
 export interface MoneyVaultCompositionChartProps {
   components: VaultCompositionResponse['components'];
   isLoading?: boolean;
+  isScreenTransitionComplete?: boolean;
   setScrollEnabled?: (enabled: boolean) => void;
 }
 

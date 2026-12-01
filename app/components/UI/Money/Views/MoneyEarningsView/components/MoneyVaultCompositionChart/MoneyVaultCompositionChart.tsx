@@ -1,5 +1,18 @@
-import React, { useCallback, useMemo, useRef, useState } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import type { LayoutChangeEvent, View } from 'react-native';
+import Animated, {
+  cancelAnimation,
+  Easing,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
 import {
   Box,
   Skeleton,
@@ -20,10 +33,14 @@ import { MoneyVaultCompositionChartTestIds } from './MoneyVaultCompositionChart.
 import useMoneyVaultCompositionChartInteraction from './useMoneyVaultCompositionChartInteraction';
 import MoneyVaultCompositionHero from '../MoneyVaultCompositionHero';
 
+const COMPOSITION_BAR_REVEAL_DURATION = 800;
+const AnimatedBox = Animated.createAnimatedComponent(Box);
+
 const MoneyVaultCompositionChart = ({
   components,
   isLoading = false,
   setScrollEnabled,
+  isScreenTransitionComplete = true,
 }: MoneyVaultCompositionChartProps): React.ReactElement => {
   const { colors } = useTheme();
   const tw = useTailwind();
@@ -39,6 +56,11 @@ const MoneyVaultCompositionChart = ({
     [compositionModel, width],
   );
   const segments = barModel.status === 'ready' ? barModel.segments : [];
+  const barRevealWidth = useSharedValue(0);
+  const hasBarRevealStartedRef = useRef(false);
+  const barRevealStyle = useAnimatedStyle(() => ({
+    width: barRevealWidth.value,
+  }));
   const { activeKey, isInteracting, panHandlers } =
     useMoneyVaultCompositionChartInteraction({
       segments,
@@ -58,6 +80,40 @@ const MoneyVaultCompositionChart = ({
       setBarX(Number.isFinite(x) ? x : null);
     });
   }, []);
+
+  const barWidth = barModel.status === 'ready' ? barModel.width : null;
+
+  useEffect(() => {
+    if (
+      isLoading ||
+      !isScreenTransitionComplete ||
+      compositionModel.status !== 'ready' ||
+      barWidth === null ||
+      barWidth <= 0
+    ) {
+      return;
+    }
+
+    if (hasBarRevealStartedRef.current) {
+      cancelAnimation(barRevealWidth);
+      barRevealWidth.value = barWidth;
+      return;
+    }
+
+    hasBarRevealStartedRef.current = true;
+    barRevealWidth.value = withTiming(barWidth, {
+      duration: COMPOSITION_BAR_REVEAL_DURATION,
+      easing: Easing.out(Easing.cubic),
+    });
+  }, [
+    barRevealWidth,
+    barWidth,
+    compositionModel.status,
+    isLoading,
+    isScreenTransitionComplete,
+  ]);
+
+  useEffect(() => () => cancelAnimation(barRevealWidth), [barRevealWidth]);
 
   if (isLoading) {
     return (
@@ -130,31 +186,36 @@ const MoneyVaultCompositionChart = ({
         style={{ height: COMPOSITION_BAR_HEIGHT }}
         onLayout={handleLayout}
       >
-        {segments.map((segment) => {
-          const isActive = segment.componentKey === activeKey;
-          const backgroundColor =
-            isInteracting && !isActive
-              ? colors.border.muted
-              : colors.icon.default;
+        <AnimatedBox
+          testID={MoneyVaultCompositionChartTestIds.BAR_REVEAL}
+          style={[barRevealStyle, tw.style('h-full flex-row overflow-hidden')]}
+        >
+          {segments.map((segment) => {
+            const isActive = segment.componentKey === activeKey;
+            const backgroundColor =
+              isInteracting && !isActive
+                ? colors.border.muted
+                : colors.icon.default;
 
-          return (
-            <Box
-              key={segment.componentKey}
-              testID={MoneyVaultCompositionChartTestIds.SEGMENT(
-                segment.componentKey,
-              )}
-              accessible={false}
-              style={tw.style('h-full', {
-                width: segment.width,
-                marginRight:
-                  segment === segments[segments.length - 1]
-                    ? 0
-                    : COMPOSITION_BAR_GAP,
-                backgroundColor,
-              })}
-            />
-          );
-        })}
+            return (
+              <Box
+                key={segment.componentKey}
+                testID={MoneyVaultCompositionChartTestIds.SEGMENT(
+                  segment.componentKey,
+                )}
+                accessible={false}
+                style={tw.style('h-full', {
+                  width: segment.width,
+                  marginRight:
+                    segment === segments[segments.length - 1]
+                      ? 0
+                      : COMPOSITION_BAR_GAP,
+                  backgroundColor,
+                })}
+              />
+            );
+          })}
+        </AnimatedBox>
       </Box>
     </Box>
   );

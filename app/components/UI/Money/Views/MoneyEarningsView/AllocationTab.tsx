@@ -25,7 +25,13 @@ export const setAllocationScrollEnabled = (
   scrollView?.setNativeProps({ scrollEnabled: enabled });
 };
 
-const AllocationTab = (): React.ReactElement => {
+interface AllocationTabProps {
+  isScreenTransitionComplete?: boolean;
+}
+
+const AllocationTab = ({
+  isScreenTransitionComplete = true,
+}: AllocationTabProps): React.ReactElement => {
   const tw = useTailwind();
 
   const {
@@ -105,6 +111,7 @@ const AllocationTab = (): React.ReactElement => {
           <MoneyVaultCompositionChart
             components={data?.components ?? []}
             isLoading={isCompositionLoading}
+            isScreenTransitionComplete={isScreenTransitionComplete}
             setScrollEnabled={setScrollEnabled}
           />
         </Box>

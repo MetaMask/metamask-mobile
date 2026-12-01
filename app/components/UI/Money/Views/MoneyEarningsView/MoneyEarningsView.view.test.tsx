@@ -904,13 +904,20 @@ describe('MoneyEarningsView', () => {
     });
 
     it('opens the Allocation tab from the allocation route parameter', async () => {
-      const { findByTestId, queryByTestId } = renderMoneyEarningsView({
-        initialParams: { activeTab: 'allocation' },
-      });
+      const { findByTestId, getByTestId, queryByTestId } =
+        renderMoneyEarningsView({
+          initialParams: { activeTab: 'allocation' },
+        });
 
+      expect(
+        getByTestId(MoneyVaultCompositionChartTestIds.LOADING),
+      ).toBeOnTheScreen();
       expect(
         await findByTestId(MoneyVaultCompositionChartTestIds.CHART),
       ).toBeOnTheScreen();
+      expect(
+        await findByTestId(MoneyVaultCompositionHeroTestIds.VALUE),
+      ).toHaveTextContent('100%');
       expect(
         queryByTestId(MoneyEarningsViewTestIds.EARNINGS_PANEL),
       ).not.toBeOnTheScreen();

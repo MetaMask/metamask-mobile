@@ -4,6 +4,7 @@ import {
   View,
   type PanResponderGestureState,
 } from 'react-native';
+import { withTiming } from 'react-native-reanimated';
 import { act } from '@testing-library/react-native';
 import renderWithProvider from '../../../../../../../util/test/renderWithProvider';
 import { createVaultCompositionComponent } from '../../../../__fixtures__/moneyVaultComposition';
@@ -11,6 +12,17 @@ import type { VaultCompositionComponent } from '../../../../types/moneyVaultComp
 import MoneyVaultCompositionChart from './MoneyVaultCompositionChart';
 import { MoneyVaultCompositionChartTestIds } from './MoneyVaultCompositionChart.testIds';
 import { MoneyVaultCompositionHeroTestIds } from '../MoneyVaultCompositionHero/MoneyVaultCompositionHero.testIds';
+
+jest.mock('react-native-reanimated', () => {
+  const mockReanimated = jest.requireActual('react-native-reanimated/mock');
+
+  return {
+    ...mockReanimated,
+    useAnimatedStyle: jest.fn((updater) => updater()),
+    useSharedValue: jest.fn((value) => ({ value })),
+    withTiming: jest.fn((value) => value),
+  };
+});
 
 const createComponent = (
   componentKey: VaultCompositionComponent['component_key'],
@@ -43,6 +55,10 @@ const createInteractionComponents = (): VaultCompositionComponent[] => [
   createComponent('direct_idle_usdc', { allocation_fraction: '0.3' }),
   createComponent('aave_v3_musd', { allocation_fraction: '0.2' }),
 ];
+
+const BAR_LAYOUT_EVENT = {
+  nativeEvent: { layout: { width: 300, height: 198 } },
+};
 
 /*
 describe('MoneyVaultCompositionChart legacy donut coverage', () => {
@@ -706,6 +722,7 @@ describe('MoneyVaultCompositionChart legacy donut coverage', () => {
 
 describe('MoneyVaultCompositionChart segmented bar', () => {
   beforeEach(() => {
+    jest.clearAllMocks();
     jest
       .spyOn(View.prototype, 'measureInWindow')
       .mockImplementation((callback) => {
@@ -746,13 +763,85 @@ describe('MoneyVaultCompositionChart segmented bar', () => {
     const chart = result.getByTestId(MoneyVaultCompositionChartTestIds.BAR);
 
     act(() => {
-      chart.props.onLayout({
-        nativeEvent: { layout: { width: 300, height: 198 } },
-      });
+      chart.props.onLayout(BAR_LAYOUT_EVENT);
     });
 
     return { ...result, chart };
   };
+
+  it('starts the bar reveal after the loaded bar is measured', () => {
+    const withTimingMock = jest.mocked(withTiming);
+    const { getByTestId } = renderWithProvider(
+      <MoneyVaultCompositionChart components={createInteractionComponents()} />,
+    );
+    const chart = getByTestId(MoneyVaultCompositionChartTestIds.BAR);
+
+    act(() => {
+      chart.props.onLayout(BAR_LAYOUT_EVENT);
+    });
+
+    expect(withTimingMock).toHaveBeenCalledWith(
+      300,
+      expect.objectContaining({
+        duration: expect.any(Number),
+        easing: expect.any(Function),
+      }),
+    );
+  });
+
+  it('clips segments to the animated reveal width', () => {
+    const { getByTestId } = renderReadyChart();
+
+    expect(
+      getByTestId(MoneyVaultCompositionChartTestIds.BAR_REVEAL),
+    ).toHaveStyle({ overflow: 'hidden' });
+  });
+
+  it('waits for the screen transition before starting the bar reveal', () => {
+    const withTimingMock = jest.mocked(withTiming);
+    const { getByTestId, rerender } = renderWithProvider(
+      <MoneyVaultCompositionChart
+        components={createInteractionComponents()}
+        isScreenTransitionComplete={false}
+      />,
+    );
+    const chart = getByTestId(MoneyVaultCompositionChartTestIds.BAR);
+
+    act(() => {
+      chart.props.onLayout(BAR_LAYOUT_EVENT);
+    });
+
+    expect(withTimingMock).not.toHaveBeenCalled();
+
+    rerender(
+      <MoneyVaultCompositionChart
+        components={createInteractionComponents()}
+        isScreenTransitionComplete
+      />,
+    );
+
+    expect(withTimingMock).toHaveBeenCalled();
+  });
+
+  it('starts the bar reveal when loading changes to ready', () => {
+    const withTimingMock = jest.mocked(withTiming);
+    const { rerender, getByTestId } = renderWithProvider(
+      <MoneyVaultCompositionChart components={[]} isLoading />,
+    );
+
+    expect(withTimingMock).not.toHaveBeenCalled();
+
+    rerender(
+      <MoneyVaultCompositionChart components={createInteractionComponents()} />,
+    );
+    const chart = getByTestId(MoneyVaultCompositionChartTestIds.BAR);
+
+    act(() => {
+      chart.props.onLayout(BAR_LAYOUT_EVENT);
+    });
+
+    expect(withTimingMock).toHaveBeenCalled();
+  });
 
   it('renders default hero and segments after positive layout measurement', () => {
     const { getByTestId, getByText } = renderReadyChart();
@@ -837,9 +926,7 @@ describe('MoneyVaultCompositionChart segmented bar', () => {
     const chart = result.getByTestId(MoneyVaultCompositionChartTestIds.BAR);
 
     act(() => {
-      chart.props.onLayout({
-        nativeEvent: { layout: { width: 300, height: 198 } },
-      });
+      chart.props.onLayout(BAR_LAYOUT_EVENT);
       chart.props.onResponderGrant(
         { nativeEvent: { locationX: 100, locationY: 20 } },
         {},
