@@ -285,30 +285,20 @@ const HeaderRow = Object.assign(HeaderRowRoot, {
 });
 
 interface OutcomeRowAvatarProps {
-  imageUrl?: string;
-  fallbackImageUrl?: string;
+  imageUrl: string;
   testID?: string;
 }
 
 /**
- * Decorative row avatar. Falls back to `fallbackImageUrl` if `imageUrl` fails
- * to load, and renders nothing if every candidate fails so the row never shows
- * an empty circle.
+ * Decorative row avatar. Renders `AvatarBase` and `ExpoImage` only while the
+ * image loads cleanly, and unmounts on `onError` so the row never shows an
+ * empty circle.
  */
-const OutcomeRowAvatar = ({
-  imageUrl,
-  fallbackImageUrl,
-  testID,
-}: OutcomeRowAvatarProps) => {
+const OutcomeRowAvatar = ({ imageUrl, testID }: OutcomeRowAvatarProps) => {
   const tw = useTailwind();
-  const candidates = [imageUrl, fallbackImageUrl].filter(
-    (url, index, list): url is string =>
-      Boolean(url) && list.indexOf(url) === index,
-  );
-  const [candidateIndex, setCandidateIndex] = useState(0);
-  const activeImageUrl = candidates[candidateIndex];
+  const [hasError, setHasError] = useState(false);
 
-  if (!activeImageUrl) {
+  if (hasError) {
     return null;
   }
 
@@ -320,12 +310,12 @@ const OutcomeRowAvatar = ({
       testID={testID ? `${testID}-avatar` : undefined}
     >
       <ExpoImage
-        source={activeImageUrl}
+        source={imageUrl}
         style={tw.style('h-full w-full')}
         contentFit="cover"
-        recyclingKey={activeImageUrl}
+        recyclingKey={imageUrl}
         accessible={false}
-        onError={() => setCandidateIndex(candidateIndex + 1)}
+        onError={() => setHasError(true)}
         testID={testID ? `${testID}-avatar-image` : undefined}
       />
     </AvatarBase>
@@ -337,10 +327,8 @@ interface OutcomeRowProps {
   market: PredictMarket;
   outcome: PredictOutcome;
   label?: string;
-  /** Avatar image; the row has no avatar when absent. */
+  /** Avatar image; the row has no avatar when absent or on load error. */
   imageUrl?: string;
-  /** Fallback avatar image shown when `imageUrl` fails to load. */
-  fallbackImageUrl?: string;
   onOrder?: (
     event: PredictEvent,
     market: PredictMarket,
@@ -350,8 +338,8 @@ interface OutcomeRowProps {
 }
 
 /**
- * One Outcome on a feed card: an avatar when there is an image, the label over
- * a neutral quote bar, and a muted price pill that opens an Order.
+ * One Outcome on a feed card: an avatar when an image loads, the label over a
+ * neutral quote bar, and a muted price pill that opens an Order.
  */
 const OutcomeRow = ({
   event,
@@ -359,7 +347,6 @@ const OutcomeRow = ({
   outcome,
   label = outcome.label,
   imageUrl,
-  fallbackImageUrl,
   onOrder,
   testID,
 }: OutcomeRowProps) => {
@@ -369,11 +356,10 @@ const OutcomeRow = ({
   return (
     <SharedOutcomeRow.Root>
       <Box className="min-w-0 flex-1 flex-row items-center gap-2">
-        {imageUrl || fallbackImageUrl ? (
+        {imageUrl ? (
           <OutcomeRowAvatar
-            key={`${imageUrl ?? ''}\0${fallbackImageUrl ?? ''}`}
+            key={imageUrl}
             imageUrl={imageUrl}
-            fallbackImageUrl={fallbackImageUrl}
             testID={testID}
           />
         ) : null}

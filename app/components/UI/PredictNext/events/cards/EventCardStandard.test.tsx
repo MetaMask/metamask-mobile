@@ -329,7 +329,7 @@ describe('EventCardStandard', () => {
       });
     });
 
-    it('shows the Event image for a Market without an image', () => {
+    it('renders no avatar for a Market without an image even when the Event has an image', () => {
       render(
         <EventCardStandard
           event={event([
@@ -347,14 +347,14 @@ describe('EventCardStandard', () => {
         ).props.source,
       ).toBe(MARKET_IMAGE_URL('1'));
       expect(
-        screen.getByTestId(
-          'predict-next-outcome-event-1-market-2-yes-avatar-image',
+        screen.queryByTestId(
+          'predict-next-outcome-event-1-market-2-yes-avatar',
           HIDDEN,
-        ).props.source,
-      ).toBe(IMAGE_URL);
+        ),
+      ).not.toBeOnTheScreen();
     });
 
-    it('falls back to the Event image when a Market image fails to load', () => {
+    it('removes the avatar when a Market image fails to load', () => {
       render(
         <EventCardStandard
           event={event([
@@ -374,11 +374,11 @@ describe('EventCardStandard', () => {
       );
 
       expect(
-        screen.getByTestId(
-          'predict-next-outcome-event-1-market-1-yes-avatar-image',
+        screen.queryByTestId(
+          'predict-next-outcome-event-1-market-1-yes-avatar',
           HIDDEN,
-        ).props.source,
-      ).toBe(IMAGE_URL);
+        ),
+      ).not.toBeOnTheScreen();
       expect(
         screen.getByTestId(
           'predict-next-outcome-event-1-market-2-yes-avatar-image',
@@ -520,9 +520,14 @@ describe('EventCardStandard variants', () => {
   it.each([undefined, 'default'] as const)(
     'renders the default card for the %s variant',
     (variant) => {
+      const [first, ...rest] = threeMarkets();
+
       render(
         <EventCardStandard
-          event={event(threeMarkets())}
+          event={event([
+            { ...first, imageUrl: MARKET_IMAGE_URL('1') },
+            ...rest,
+          ])}
           variant={variant}
           onPress={jest.fn()}
         />,

@@ -180,13 +180,11 @@ describe('EventCard.OutcomeRow', () => {
   const renderRow = ({
     askPrice,
     imageUrl,
-    fallbackImageUrl,
     onOrder,
     status = 'active',
   }: {
     askPrice?: string;
     imageUrl?: string;
-    fallbackImageUrl?: string;
     onOrder?: () => void;
     status?: PredictMarket['status'];
   } = {}) => {
@@ -200,7 +198,6 @@ describe('EventCard.OutcomeRow', () => {
         market={valueMarket}
         outcome={valueOutcome}
         imageUrl={imageUrl}
-        fallbackImageUrl={fallbackImageUrl}
         onOrder={onOrder}
         testID="predict-next-outcome-event-1-yes"
       />,
@@ -282,61 +279,12 @@ describe('EventCard.OutcomeRow', () => {
     ).not.toBeOnTheScreen();
   });
 
-  it('falls back to fallbackImageUrl when imageUrl fails to load', () => {
-    renderRow({
-      askPrice: '0.42',
-      imageUrl: 'https://example.com/market.png',
-      fallbackImageUrl: 'https://example.com/event.png',
-    });
-
-    fireEvent(
-      screen.getByTestId(
-        'predict-next-outcome-event-1-yes-avatar-image',
-        HIDDEN,
-      ),
-      'error',
-    );
-
-    const image = screen.getByTestId(
-      'predict-next-outcome-event-1-yes-avatar-image',
-      HIDDEN,
-    );
-    expect(image).toHaveProp('source', 'https://example.com/event.png');
-  });
-
-  it('removes the avatar when imageUrl fails and no fallback exists', () => {
+  it('removes the avatar when imageUrl fails to load', () => {
     renderRow({
       askPrice: '0.42',
       imageUrl: 'https://example.com/market.png',
     });
 
-    fireEvent(
-      screen.getByTestId(
-        'predict-next-outcome-event-1-yes-avatar-image',
-        HIDDEN,
-      ),
-      'error',
-    );
-
-    expect(
-      screen.queryByTestId('predict-next-outcome-event-1-yes-avatar', HIDDEN),
-    ).not.toBeOnTheScreen();
-  });
-
-  it('removes the avatar when both imageUrl and fallbackImageUrl fail to load', () => {
-    renderRow({
-      askPrice: '0.42',
-      imageUrl: 'https://example.com/market.png',
-      fallbackImageUrl: 'https://example.com/event.png',
-    });
-
-    fireEvent(
-      screen.getByTestId(
-        'predict-next-outcome-event-1-yes-avatar-image',
-        HIDDEN,
-      ),
-      'error',
-    );
     fireEvent(
       screen.getByTestId(
         'predict-next-outcome-event-1-yes-avatar-image',

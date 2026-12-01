@@ -1107,7 +1107,7 @@ describe('PredictFeedScreen', () => {
     ).not.toBeOnTheScreen();
   });
 
-  it("shows each Market's image on a multi-Market default card, and the Event image without one", async () => {
+  it("shows each Market's image on a multi-Market default card, and no avatar without one", async () => {
     const worldSeries: PredictEvent = {
       ...makePredictNextMultiMarketEvent(),
       imageUrl: 'https://example.com/world-series.png',
@@ -1123,6 +1123,11 @@ describe('PredictFeedScreen', () => {
     const card = await view.findByTestId(
       PredictHomeTestIds.event(KALSHI_VENUE_ID, worldSeries.id),
     );
+    const avatar = (marketId: string) =>
+      within(card).queryByTestId(
+        `${PredictHomeTestIds.marketOutcome(worldSeries.id, marketId)}-avatar`,
+        { includeHiddenElements: true },
+      );
     const avatarImage = (marketId: string) =>
       within(card).queryByTestId(
         `${PredictHomeTestIds.marketOutcome(worldSeries.id, marketId)}-avatar-image`,
@@ -1130,7 +1135,40 @@ describe('PredictFeedScreen', () => {
       );
     expect(avatarImage(dodgers.id)?.props.source).toBe(dodgers.imageUrl);
     expect(avatarImage(yankees.id)?.props.source).toBe(yankees.imageUrl);
-    expect(avatarImage(field.id)?.props.source).toBe(worldSeries.imageUrl);
+    expect(avatar(field.id)).not.toBeOnTheScreen();
+  });
+
+  it('removes a multi-Market row avatar when its image fails to load', async () => {
+    const worldSeries: PredictEvent = {
+      ...makePredictNextMultiMarketEvent(),
+      imageUrl: 'https://example.com/world-series.png',
+    };
+    const [dodgers, yankees] = worldSeries.markets;
+    configureFeeds({ [NFL_GAMES_FEED_ID]: [worldSeries] });
+
+    const view = renderPredictFeedScreen({
+      venueId: KALSHI_VENUE_ID,
+      feedScreenId: NFL_FEED_SCREEN_ID,
+    });
+
+    const card = await view.findByTestId(
+      PredictHomeTestIds.event(KALSHI_VENUE_ID, worldSeries.id),
+    );
+    const avatar = (marketId: string) =>
+      within(card).queryByTestId(
+        `${PredictHomeTestIds.marketOutcome(worldSeries.id, marketId)}-avatar`,
+        { includeHiddenElements: true },
+      );
+    const avatarImage = (marketId: string) =>
+      within(card).getByTestId(
+        `${PredictHomeTestIds.marketOutcome(worldSeries.id, marketId)}-avatar-image`,
+        { includeHiddenElements: true },
+      );
+
+    fireEvent(avatarImage(dodgers.id), 'error');
+
+    expect(avatar(dodgers.id)).not.toBeOnTheScreen();
+    expect(avatarImage(yankees.id).props.source).toBe(yankees.imageUrl);
   });
 
   it('renders no avatar on a multi-Market row when neither the Market nor the Event has an image', async () => {
