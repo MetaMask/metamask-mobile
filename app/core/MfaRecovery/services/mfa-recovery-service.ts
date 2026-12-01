@@ -31,11 +31,6 @@ import type {
 } from '@metamask/seedless-onboarding-controller';
 import { bytesToHex } from '@metamask/utils';
 import Logger from '../../../util/Logger';
-import { createSiweIdentifier } from '../../Engine/controllers/mfa-recovery-controller/auth/identifier-auth-provider';
-import {
-  isProvablePasskeyIdentifier,
-  withPasskeyVerifier,
-} from '../../Engine/controllers/mfa-recovery-controller/auth/passkey-identifier-auth-provider';
 import {
   createSrpSiweSignerFromMessenger,
   type SiweSigner,
@@ -46,9 +41,11 @@ import {
 } from '../../Engine/controllers/mfa-recovery-controller/config';
 import { MfaRecoveryControllerError } from '../../Engine/controllers/mfa-recovery-controller/errors';
 import {
+  findProvablePasskey,
   getMfaRecoveryStatus,
   getRegistrationIdentifiers,
   isSameIdentifier,
+  resolveSiweIdentifier,
   type CubistIdentifierChangeResult,
   type MfaRecoverySetupResult,
   type MfaRecoveryStatus,
@@ -216,16 +213,9 @@ export class MfaRecoveryService {
     );
     const trustedAuth = await this.#filterTrusted(authIdentifiers);
     return {
-      // Auth only approves non-SIWE identifiers; SIWE is proven by the wallet
-      // signature, so fall back to the SRP signing key's identifier.
-      siweIdentifier:
-        trustedAuth.find((identifier) => identifier.type === 'siwe') ??
-        createSiweIdentifier(address),
+      siweIdentifier: resolveSiweIdentifier(trustedAuth, address),
       get passkeyIdentifier(): Identifier {
-        const passkey = trustedAuth
-          .filter((identifier) => identifier.type === 'passkey')
-          .map(withPasskeyVerifier)
-          .find(isProvablePasskeyIdentifier);
+        const passkey = findProvablePasskey(trustedAuth);
         if (passkey === undefined) {
           throw new IdentifierNotApprovedError('passkey');
         }
@@ -359,10 +349,7 @@ export class MfaRecoveryService {
     });
 
     if (identifierType === 'passkey') {
-      return (
-        approved.map(withPasskeyVerifier).find(isProvablePasskeyIdentifier) ??
-        null
-      );
+      return findProvablePasskey(approved) ?? null;
     }
     if (!canProveSocialIdentifier) {
       return null;
@@ -409,11 +396,7 @@ export class MfaRecoveryService {
         throw new IdentifierNotApprovedError('passkey');
       }
 
-      // Auth only approves non-SIWE identifiers; SIWE is proven by the wallet
-      // signature, so fall back to the SRP signing key's identifier.
-      const siweIdentifier =
-        trustedAuth.find((identifier) => identifier.type === 'siwe') ??
-        createSiweIdentifier(address);
+      const siweIdentifier = resolveSiweIdentifier(trustedAuth, address);
       const passkeys = trustedAuth.filter(
         (identifier) => identifier.type === 'passkey',
       );
