@@ -2315,6 +2315,32 @@ describe('PredictEventScreen', () => {
     ).toHaveTextContent('Politics');
   });
 
+  it('translates canonical category IDs in the standard Event header', async () => {
+    resolveEvent(createEvent({ category: 'science-and-technology' }));
+    const view = renderPredictEventScreen(routeParams);
+
+    const header = await view.findByTestId(
+      PredictEventScreenTestIds.STANDARD_HEADER,
+    );
+
+    expect(
+      within(header).getByTestId(PredictEventScreenTestIds.CATEGORY),
+    ).toHaveTextContent('Science and technology');
+  });
+
+  it('formats unknown kebab-case category IDs in the standard Event header', async () => {
+    resolveEvent(createEvent({ category: 'climate-and-weather' }));
+    const view = renderPredictEventScreen(routeParams);
+
+    const header = await view.findByTestId(
+      PredictEventScreenTestIds.STANDARD_HEADER,
+    );
+
+    expect(
+      within(header).getByTestId(PredictEventScreenTestIds.CATEGORY),
+    ).toHaveTextContent('Climate and weather');
+  });
+
   it('hides the category line when the standard Event has none', async () => {
     resolveEvent(createEvent({ category: undefined }));
     const view = renderPredictEventScreen(routeParams);
@@ -2334,16 +2360,19 @@ describe('PredictEventScreen', () => {
     ).toBeOnTheScreen();
   });
 
-  it('hides the category line when the standard Event category is empty', async () => {
-    resolveEvent(createEvent({ category: '' }));
-    const view = renderPredictEventScreen(routeParams);
+  it.each(['', '   '])(
+    'hides the category line when the standard Event category is blank (%p)',
+    async (category) => {
+      resolveEvent(createEvent({ category }));
+      const view = renderPredictEventScreen(routeParams);
 
-    await view.findByTestId(PredictEventScreenTestIds.STANDARD_HEADER);
+      await view.findByTestId(PredictEventScreenTestIds.STANDARD_HEADER);
 
-    expect(
-      view.queryByTestId(PredictEventScreenTestIds.CATEGORY),
-    ).not.toBeOnTheScreen();
-  });
+      expect(
+        view.queryByTestId(PredictEventScreenTestIds.CATEGORY),
+      ).not.toBeOnTheScreen();
+    },
+  );
 
   it('omits a standard Event image after it fails to load', async () => {
     resolveEvent();

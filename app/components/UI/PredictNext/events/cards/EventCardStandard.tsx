@@ -9,7 +9,10 @@ import {
 import { strings } from '../../../../../../locales/i18n';
 import { useTheme } from '../../../../../util/theme';
 import type { PredictEvent, PredictMarket, PredictOutcome } from '../../types';
-import { formatAskPricePercent } from '../shared/formatting';
+import {
+  formatAskPricePercent,
+  formatEventCategory,
+} from '../shared/formatting';
 import { isOutcomeTradeable } from '../shared/tradeable';
 import { OutcomeRow as SharedOutcomeRow } from '../shared/ui';
 import {
@@ -229,7 +232,9 @@ const TrendingStandardCard = ({
   onPress,
   onOrder,
 }: StandardCompositionProps) => {
-  const category = (event.category ?? event.title).toUpperCase();
+  const category = (
+    formatEventCategory(event.category) ?? event.title
+  ).toUpperCase();
   const subtitle = event.subtitle ?? formatEventCardSubtitle(event);
   const rows = getTrendingRows(event.markets);
 

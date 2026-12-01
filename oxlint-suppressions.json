@@ -9753,9 +9753,6 @@
   "app/components/UI/PredictNext/views/PredictEvent/internal/EventHeaders.tsx": {
     "typescript/no-unnecessary-boolean-literal-compare": {
       "count": 2
-    },
-    "typescript/prefer-nullish-coalescing": {
-      "count": 1
     }
   },
   "app/components/UI/PredictNext/views/PredictEvent/internal/EventMarketList.view.test.tsx": {

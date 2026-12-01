@@ -532,6 +532,16 @@ describe('EventCardStandard trending', () => {
       ).toHaveTextContent('CULTURE');
     });
 
+    it('translates a canonical category ID in caps', () => {
+      renderCard({
+        event: albumOfTheYear({ category: 'science-and-technology' }),
+      });
+
+      expect(
+        screen.getByTestId(`predict-next-event-category-${EVENT_ID}`),
+      ).toHaveTextContent('SCIENCE AND TECHNOLOGY');
+    });
+
     it('draws the dashed divider below the header', () => {
       renderCard();
 
@@ -540,13 +550,16 @@ describe('EventCardStandard trending', () => {
       ).toHaveStyle({ borderStyle: 'dashed' });
     });
 
-    it('falls back to the title in caps without a Category', () => {
-      renderCard({ event: albumOfTheYear({ category: undefined }) });
+    it.each([undefined, '', '   '])(
+      'falls back to the title in caps when Category is %p',
+      (category) => {
+        renderCard({ event: albumOfTheYear({ category }) });
 
-      expect(
-        screen.getByTestId(`predict-next-event-category-${EVENT_ID}`),
-      ).toHaveTextContent('ALBUM OF THE YEAR');
-    });
+        expect(
+          screen.getByTestId(`predict-next-event-category-${EVENT_ID}`),
+        ).toHaveTextContent('ALBUM OF THE YEAR');
+      },
+    );
 
     it('shows a LIVE marker in the success color while the Event is live', () => {
       mockIsEventLive.mockReturnValue(true);

@@ -25,6 +25,7 @@ import {
   type GameStatusLine,
 } from '../../../events/game';
 import { TeamLogo } from '../../../events/shared/ui';
+import { formatEventCategory } from '../../../events/shared/formatting';
 import type { PredictEvent, PredictTeam } from '../../../types';
 import { PredictEventScreenTestIds } from '../PredictEventScreen.testIds';
 
@@ -144,7 +145,7 @@ export const StandardEventHeader = ({
         testID: PredictEventScreenTestIds.TITLE,
         accessibilityRole: 'header',
       }}
-      description={event.category || undefined}
+      description={formatEventCategory(event.category)}
       descriptionProps={{ testID: PredictEventScreenTestIds.CATEGORY }}
     />
   );
