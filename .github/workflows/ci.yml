@@ -1745,6 +1745,33 @@ jobs:
           retention-days: 7
           runner-provider: ${{ env.RESOLVED_RUNNER_PROVIDER }}
 
+  # Non-blocking shadow of the Jest jobs above. Lists the suites `--findRelatedTests`
+  # selects for the changed files and runs no tests. Not in `check-all-jobs-pass`.
+  related-tests-shadow:
+    name: Related tests shadow
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    permissions:
+      contents: read
+    if: ${{ !cancelled() && (github.event_name == 'pull_request' || github.event_name == 'merge_group') && needs.get_requirements.result == 'success' && needs.get_requirements.outputs.skip_everything != 'true' && needs.get_requirements.outputs.skip_jest_tests != 'true' }}
+    needs:
+      - get_requirements
+    steps:
+      # Depth 2 keeps the first parent of the pull request merge commit.
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 2
+      - uses: ./.github/actions/setup-ci-js-deps
+      - run: node .github/scripts/related-tests-shadow.mjs
+        env:
+          MERGE_GROUP_BASE_SHA: ${{ github.event.merge_group.base_sha }}
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: related-tests-shadow
+          path: related-tests-shadow/
+          retention-days: 30
+
   smart-e2e-selection:
     name: 'Smart E2E Selection'
     runs-on: >-
