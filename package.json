@@ -355,6 +355,7 @@
     "@expensify/react-native-wallet": "patch:@expensify/react-native-wallet@npm%3A0.1.41#~/.yarn/patches/@expensify-react-native-wallet-npm-0.1.41-50938886af.patch",
     "@expo/fingerprint": "~0.20.13",
     "@expo/repack-app": "^0.2.9",
+    "@formatjs/intl-numberformat": "^10.0.4",
     "@keystonehq/bc-ur-registry-eth": "^0.21.0",
     "@keystonehq/ur-decoder": "^0.12.2",
     "@lavamoat/react-native-lockdown": "^0.0.2",

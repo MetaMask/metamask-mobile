@@ -68,6 +68,8 @@ const DEPENDENCIES_TO_TRANSPILE = [
   'internmap',
   'lodash-es',
   'nanoid',
+  // ESM-only ("type": "module").
+  '@formatjs',
   // nock 15.x is ESM-only ("type": "module"), and so are its @mswjs/interceptors
   // runtime dependencies; Jest must transpile all of them for require().
   'nock',

@@ -1,6 +1,9 @@
 // Shim is used to ensure API compatibility for React Native and provides polyfills for globals
 import './shim.js';
 
+// Must run before anything creates a number formatter. Hermes' Intl.NumberFormat has gaps.
+import './app/core/IntlNumberFormatSetup';
+
 // Native C++ networking (nitro-fetch + nitro-websockets). Must run after shim.
 import './app/core/NitroFetchSetup';
 import './app/core/NitroWebSocketSetup';
