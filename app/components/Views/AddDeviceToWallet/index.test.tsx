@@ -62,6 +62,7 @@ import { createMockRouteMessenger } from '../../../util/test/mock-route-messenge
 
 const mockHandleScannedQrPayload = jest.fn();
 const mockResetState = jest.fn();
+const mockCancelSession = jest.fn();
 
 const renderComponent = (
   qrSyncState: Partial<typeof defaultQrSyncControllerState> = {},
@@ -70,6 +71,7 @@ const renderComponent = (
   renderWithProvider(<AddDeviceToWallet />, {
     routeMessenger: createMockRouteMessenger({
       'QrSyncController:resetState': mockResetState,
+      'QrSyncController:cancelSession': mockCancelSession,
       'QrSyncController:handleScannedQrPayload': mockHandleScannedQrPayload,
       'QrSyncController:importRemainingSecrets': jest.fn(),
       'QrSyncController:hasPendingSecretImports': jest
@@ -196,7 +198,7 @@ describe('AddDeviceToWallet', () => {
       });
     });
 
-    it('resets QR sync state when back is pressed during an active session', async () => {
+    it('cancels QR sync session when back is pressed during an active session', async () => {
       const { getByTestId } = renderComponent({
         phase: QrSyncPhases.DISPLAYING_OTP,
       });
@@ -204,7 +206,7 @@ describe('AddDeviceToWallet', () => {
       fireEvent.press(getByTestId('button-icon'));
 
       await waitFor(() => {
-        expect(mockResetState).toHaveBeenCalledTimes(1);
+        expect(mockCancelSession).toHaveBeenCalledTimes(1);
         expect(mockGoBack).toHaveBeenCalled();
       });
     });
@@ -310,7 +312,7 @@ describe('AddDeviceToWallet', () => {
       ).toBeOnTheScreen();
     });
 
-    it('resets QR sync when back is pressed on the waiting screen', async () => {
+    it('cancels QR sync when back is pressed on the waiting screen', async () => {
       const { getByTestId } = renderComponent({
         phase: QrSyncPhases.AWAITING_SYNC_READY,
       });
@@ -318,7 +320,7 @@ describe('AddDeviceToWallet', () => {
       fireEvent.press(getByTestId('button-icon'));
 
       await waitFor(() => {
-        expect(mockResetState).toHaveBeenCalledTimes(1);
+        expect(mockCancelSession).toHaveBeenCalledTimes(1);
       });
       expect(mockGoBack).not.toHaveBeenCalled();
     });

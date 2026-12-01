@@ -37,7 +37,6 @@ interface ActionConfig {
   analyticsEvent?: IMetaMetricsEvent;
   description: string;
   iconName: IconName;
-  isDisabled?: boolean;
   onPress?: () => void;
   routeName?: string;
   testID: string;
@@ -109,9 +108,6 @@ const AddWallet = () => {
 
   const handleActionPress = useCallback(
     (config: ActionConfig) => {
-      if (config.isDisabled) {
-        return;
-      }
       if (config.onPress) {
         config.onPress();
         return;
@@ -170,14 +166,10 @@ const AddWallet = () => {
         {actionConfigs.map((config) => (
           <ListItem
             key={config.testID}
-            isInteractive={!config.isDisabled}
+            isInteractive
             variant={ListItemVariant.TwoLines}
-            onPress={
-              config.isDisabled ? undefined : () => handleActionPress(config)
-            }
+            onPress={() => handleActionPress(config)}
             testID={config.testID}
-            style={config.isDisabled ? tw.style('opacity-50') : undefined}
-            accessibilityState={{ disabled: config.isDisabled }}
             avatar={
               <AvatarIcon
                 iconName={config.iconName}
@@ -188,16 +180,14 @@ const AddWallet = () => {
             title={config.title}
             description={config.description}
             endAccessory={
-              config.isDisabled ? undefined : (
-                <Icon
-                  name={IconName.ArrowRight}
-                  size={IconSize.Md}
-                  color={IconColor.IconAlternative}
-                  accessible={false}
-                  importantForAccessibility="no"
-                  testID={AddWalletTestIds.ROW_ARROW}
-                />
-              )
+              <Icon
+                name={IconName.ArrowRight}
+                size={IconSize.Md}
+                color={IconColor.IconAlternative}
+                accessible={false}
+                importantForAccessibility="no"
+                testID={AddWalletTestIds.ROW_ARROW}
+              />
             }
           />
         ))}

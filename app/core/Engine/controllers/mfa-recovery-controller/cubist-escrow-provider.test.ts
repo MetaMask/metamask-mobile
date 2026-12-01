@@ -150,21 +150,12 @@ describe('createCubistClientGetter', () => {
   const mockCreateOidcSession = jest.mocked(CubeSignerClient.createOidcSession);
   const mockCreate = jest.mocked(CubeSignerClient.create);
   const client = { id: 'client' } as unknown as CubeSignerClient;
-  type OidcSessionResult = Awaited<
-    ReturnType<typeof CubeSignerClient.createOidcSession>
-  >;
-  const mockOidcSession = (data: Record<string, unknown>): OidcSessionResult =>
-    // tsc needs the cast for incomplete SessionData fixtures; oxlint disagrees.
-    // oxlint-disable-next-line typescript/no-unnecessary-type-assertion
-    ({
-      data: () => data,
-    }) as unknown as OidcSessionResult;
 
   beforeEach(() => {
     jest.clearAllMocks();
-    mockCreateOidcSession.mockResolvedValue(
-      mockOidcSession({ session: 'data' }),
-    );
+    mockCreateOidcSession.mockResolvedValue({
+      data: () => ({ session: 'data' }),
+    } as never);
     mockCreate.mockResolvedValue(client);
   });
 
@@ -360,15 +351,15 @@ describe('createCubistClientGetter', () => {
       }),
     );
     mockCreateOidcSession
-      .mockResolvedValueOnce(
-        mockOidcSession({
+      .mockResolvedValueOnce({
+        data: () => ({
           session_exp: nowSeconds + 180,
           session_info: { auth_token_exp: nowSeconds + 120 },
         }),
-      )
-      .mockResolvedValueOnce(
-        mockOidcSession({ session_exp: nowSeconds + 3_600 }),
-      );
+      } as never)
+      .mockResolvedValueOnce({
+        data: () => ({ session_exp: nowSeconds + 3_600 }),
+      } as never);
     const refreshedClient = {
       id: 'client-refreshed',
     } as unknown as CubeSignerClient;
@@ -429,11 +420,11 @@ describe('createCubistClientGetter', () => {
       .mockResolvedValue(
         createJsonResponse({ idToken: 'oidc-token', expiresAt: FUTURE_EXPIRY }),
       );
-    let releaseSession: (value: OidcSessionResult) => void = () => undefined;
+    let releaseSession: (value: unknown) => void = () => undefined;
     mockCreateOidcSession.mockReturnValueOnce(
-      new Promise<OidcSessionResult>((resolve) => {
+      new Promise((resolve) => {
         releaseSession = resolve;
-      }),
+      }) as never,
     );
     const getClient = createCubistClientGetter({
       tokenProvider: {
@@ -451,7 +442,7 @@ describe('createCubistClientGetter', () => {
       code: 'session_in_progress',
     });
 
-    releaseSession(mockOidcSession({ session: 'data' }));
+    releaseSession({ data: () => ({ session: 'data' }) });
     expect(await first).toBe(client);
     expect(mockCreateOidcSession).toHaveBeenCalledTimes(1);
     expect(mockCreate).toHaveBeenCalledTimes(1);
@@ -465,7 +456,7 @@ describe('createCubistClientGetter', () => {
       );
     mockCreateOidcSession
       .mockRejectedValueOnce(new Error('network down'))
-      .mockResolvedValueOnce(mockOidcSession({ session: 'data' }));
+      .mockResolvedValueOnce({ data: () => ({ session: 'data' }) } as never);
     const getClient = createCubistClientGetter({
       tokenProvider: {
         getAccessToken: jest.fn().mockResolvedValue('access-token'),
@@ -488,12 +479,11 @@ describe('createCubistClientGetter', () => {
         createJsonResponse({ idToken: 'oidc-token', expiresAt: FUTURE_EXPIRY }),
       );
     const secondClient = { id: 'client-2' } as unknown as CubeSignerClient;
-    let releaseFirstSession: (value: OidcSessionResult) => void = () =>
-      undefined;
+    let releaseFirstSession: (value: unknown) => void = () => undefined;
     mockCreateOidcSession.mockReturnValueOnce(
-      new Promise<OidcSessionResult>((resolve) => {
+      new Promise((resolve) => {
         releaseFirstSession = resolve;
-      }),
+      }) as never,
     );
     mockCreate
       .mockResolvedValueOnce(client)
@@ -511,7 +501,7 @@ describe('createCubistClientGetter', () => {
     const inFlight = getClient();
     await new Promise((resolve) => setImmediate(resolve));
     getClient.clear();
-    releaseFirstSession(mockOidcSession({ session: 'data' }));
+    releaseFirstSession({ data: () => ({ session: 'data' }) });
 
     expect(await inFlight).toBe(client);
     expect(await getClient()).toBe(secondClient);

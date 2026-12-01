@@ -243,11 +243,11 @@ const QRTabSwitcher = () => {
     : onScanSuccess;
 
   const goBack = useCallback(() => {
-    // Always reset for add-device — COMPLETED is not "session active", but the
-    // waiting UI is still device-linked. Skipping reset + goBack only pops the
+    // Always cancel for add-device — COMPLETED is not "session active", but the
+    // waiting UI is still device-linked. Skipping cancel + goBack only pops the
     // scanner and AddDevice remounts the same waiting screen.
     if (isAddDeviceOrigin) {
-      Promise.resolve(messenger.call('QrSyncController:resetState')).catch(
+      Promise.resolve(messenger.call('QrSyncController:cancelSession')).catch(
         () => undefined,
       );
     }

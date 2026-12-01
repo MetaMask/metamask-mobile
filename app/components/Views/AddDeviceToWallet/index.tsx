@@ -105,17 +105,19 @@ const AddDeviceToWallet = () => {
   const shouldKeepQrSyncState = shouldNavigateToImport || needsProvisioning;
 
   const handleBack = useCallback(() => {
-    // Waiting screen: clear sync so we leave device-linked UI. Otherwise back
-    // only pops and the same waiting screen remounts (or beforeRemove is
-    // skipped while secrets/provisioning are kept for the success path).
-    if (presentation === 'device-linked') {
-      Promise.resolve(messenger.call('QrSyncController:resetState')).catch(
+    // Cancel notifies the extension when a peer is attached; always clear
+    // local state. Waiting (device-linked) must not goBack — that only pops
+    // and remounts the same waiting screen.
+    if (presentation === 'device-linked' || isSessionActive) {
+      Promise.resolve(messenger.call('QrSyncController:cancelSession')).catch(
         () => undefined,
       );
-      return;
+      if (presentation === 'device-linked') {
+        return;
+      }
     }
     navigation.goBack();
-  }, [messenger, navigation, presentation]);
+  }, [isSessionActive, messenger, navigation, presentation]);
 
   useEffect(() => {
     const unsubscribe = navigation.addListener('beforeRemove', () => {
