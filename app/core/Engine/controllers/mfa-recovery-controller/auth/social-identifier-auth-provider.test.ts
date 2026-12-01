@@ -6,6 +6,7 @@ import { OAuthError, OAuthErrorType } from '../../../../OAuthService/error';
 import { createLoginHandler } from '../../../../OAuthService/OAuthLoginHandlers';
 import {
   appleNonceClaimCandidates,
+  createSocialIdentifier,
   loginWithNonceAndSeedlessAuthViaHandlers,
   matchesKeyBoundClientNonce,
   SocialIdentifierAuthProvider,
@@ -179,6 +180,21 @@ const authServerResponse = (
   indexes: [],
   endpoints: {},
   ...overrides,
+});
+
+describe('createSocialIdentifier', () => {
+  it.each([
+    [AuthConnection.Google, 'https://accounts.google.com'],
+    [AuthConnection.Apple, 'https://appleid.apple.com'],
+    [AuthConnection.Telegram, 'https://oauth.telegram.org'],
+  ])('maps %s to its OIDC issuer namespace', (authConnection, namespace) => {
+    expect(createSocialIdentifier(authConnection)).toStrictEqual({
+      type: 'social',
+      namespace,
+      value: '',
+      verifier: null,
+    });
+  });
 });
 
 describe('loginWithNonceAndSeedlessAuthViaHandlers', () => {

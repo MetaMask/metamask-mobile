@@ -1,9 +1,7 @@
-import type { Json } from '@metamask/utils';
 import Engine from '../Engine';
 import { AuthConnection, type AuthResponse } from './OAuthInterface';
-import { SOCIAL_IDENTIFIER_ISSUERS } from '../Engine/controllers/mfa-recovery-controller/auth/social-identifier-auth-provider';
+import { createSocialIdentifier } from '../Engine/controllers/mfa-recovery-controller/auth/identifier-auth-provider';
 import type {
-  Identifier,
   IdentifierSession,
   SeedlessAuthData,
 } from '@metamask/mfa-recovery-controller';
@@ -32,16 +30,6 @@ export interface IdentifierLoginTokens {
    */
   recoverySession: Omit<IdentifierSession, 'seedlessAuthData'>;
 }
-
-const getMfaRecoveryController = () => {
-  const controller = Engine.context.MfaRecoveryController;
-  if (!controller) {
-    throw new Error(
-      'MfaRecoveryController is not on Engine.context (init may have failed).',
-    );
-  }
-  return controller;
-};
 
 const toAuthResponse = (seedlessAuthData: SeedlessAuthData): AuthResponse => {
   const idToken = seedlessAuthData.idTokens[0];
@@ -78,18 +66,14 @@ const toAuthResponse = (seedlessAuthData: SeedlessAuthData): AuthResponse => {
  * Does not authenticate with seedless or touch `oauthLoginSuccess` /
  * `setSeedlessOnboarding`; `OAuthService` owns that lifecycle so success is
  * only marked after authenticate completes.
- *
- * Requires `Engine.context.MfaRecoveryController` (`@metamask/mfa-recovery-controller`).
  */
 export async function getSeedlessTokensViaIdentifierLogin({
   authConnection,
   expectedSeedlessUserId,
 }: IdentifierLoginOptions): Promise<IdentifierLoginTokens> {
-  const MfaRecoveryController = getMfaRecoveryController();
-
   const { seedlessAuthData, ...recoverySession } =
-    await MfaRecoveryController.authenticateIdentifier(
-      buildOidcIdentifier({ authConnection }),
+    await Engine.context.MfaRecoveryController.authenticateIdentifier(
+      createSocialIdentifier(authConnection),
     );
 
   if (!seedlessAuthData) {
@@ -110,28 +94,5 @@ export async function getSeedlessTokensViaIdentifierLogin({
     userId: seedlessAuthData.userId,
     accountName: seedlessAuthData.socialLoginEmail,
     recoverySession,
-  };
-}
-
-/**
- * Builds an OIDC recovery identifier. `providerSubject` must be the provider ID
- * token `sub` (Google / Apple / Telegram), not the auth-server / seedless
- * `userId`, unless those values are known to match.
- *
- * Pass an empty `providerSubject` when only the seedless auth-server subject is
- * known (or for wallet creation); the identifier auth provider discovers the
- * real provider `sub` from the ID token after login.
- */
-export function buildOidcIdentifier(params: {
-  authConnection: AuthConnection;
-  providerSubject?: string;
-  verifier?: Json;
-}): Identifier {
-  return {
-    // Core registry uses `social` (not legacy `oidc`) for key-bound OIDC.
-    type: 'social',
-    namespace: SOCIAL_IDENTIFIER_ISSUERS[params.authConnection],
-    value: params.providerSubject ?? '',
-    verifier: params.verifier ?? null,
   };
 }

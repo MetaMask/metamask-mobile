@@ -47,6 +47,23 @@ const OIDC_ISSUERS = Object.fromEntries(
   ]),
 ) as Record<string, AuthConnection>;
 
+/**
+ * Builds the social recovery identifier for a login connection. `value` is
+ * empty because the provider subject is only known from the ID token, which
+ * {@link SocialIdentifierAuthProvider} reads after login.
+ */
+export function createSocialIdentifier(
+  authConnection: AuthConnection,
+): Identifier {
+  return {
+    // Core registers key-bound OIDC as `social`, not the legacy `oidc`.
+    type: 'social',
+    namespace: SOCIAL_IDENTIFIER_ISSUERS[authConnection],
+    value: '',
+    verifier: null,
+  };
+}
+
 export type LoginWithNonceAndSeedlessAuth = (params: {
   authConnection: AuthConnection;
   nonce: string;

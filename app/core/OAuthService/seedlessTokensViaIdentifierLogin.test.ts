@@ -1,9 +1,6 @@
 import { AuthConnection } from './OAuthInterface';
 import Engine from '../Engine';
-import {
-  buildOidcIdentifier,
-  getSeedlessTokensViaIdentifierLogin,
-} from './seedlessTokensViaIdentifierLogin';
+import { getSeedlessTokensViaIdentifierLogin } from './seedlessTokensViaIdentifierLogin';
 
 jest.mock('../Engine', () => ({
   context: {
@@ -57,50 +54,6 @@ const sessionWithSeedless = (
 ) => ({
   ...keyBoundSessionFields,
   seedlessAuthData: data,
-});
-
-describe('buildOidcIdentifier', () => {
-  it('maps auth connection to OIDC issuer namespace', () => {
-    expect(
-      buildOidcIdentifier({
-        authConnection: AuthConnection.Google,
-        providerSubject: 'google-sub-1',
-      }),
-    ).toEqual({
-      type: 'social',
-      namespace: 'https://accounts.google.com',
-      value: 'google-sub-1',
-      verifier: null,
-    });
-  });
-
-  it('allows empty provider subject for rehydration discovery', () => {
-    expect(
-      buildOidcIdentifier({
-        authConnection: AuthConnection.Google,
-      }),
-    ).toEqual({
-      type: 'social',
-      namespace: 'https://accounts.google.com',
-      value: '',
-      verifier: null,
-    });
-  });
-
-  it('preserves an explicit verifier', () => {
-    expect(
-      buildOidcIdentifier({
-        authConnection: AuthConnection.Telegram,
-        providerSubject: 'tg-1',
-        verifier: { auds: ['bot'] },
-      }),
-    ).toEqual({
-      type: 'social',
-      namespace: 'https://oauth.telegram.org',
-      value: 'tg-1',
-      verifier: { auds: ['bot'] },
-    });
-  });
 });
 
 describe('getSeedlessTokensViaIdentifierLogin', () => {
@@ -194,29 +147,6 @@ describe('getSeedlessTokensViaIdentifierLogin', () => {
     await expect(
       getSeedlessTokensViaIdentifierLogin({ authConnection }),
     ).resolves.toMatchObject({ userId: 'auth-sub' });
-  });
-
-  it('throws when MfaRecoveryController is missing from Engine', async () => {
-    const previous = (
-      Engine.context as unknown as {
-        MfaRecoveryController?: unknown;
-      }
-    ).MfaRecoveryController;
-    (
-      Engine.context as unknown as {
-        MfaRecoveryController?: unknown;
-      }
-    ).MfaRecoveryController = undefined;
-
-    await expect(
-      getSeedlessTokensViaIdentifierLogin({ authConnection }),
-    ).rejects.toThrow('MfaRecoveryController is not on Engine.context');
-
-    (
-      Engine.context as unknown as {
-        MfaRecoveryController?: unknown;
-      }
-    ).MfaRecoveryController = previous;
   });
 
   it('throws when seedlessAuthData is missing idTokens', async () => {

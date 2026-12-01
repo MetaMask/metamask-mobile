@@ -8,6 +8,7 @@ import { SocialIdentifierAuthProvider } from './social-identifier-auth-provider'
 
 export { keyBoundDigest } from './key-bound-digest';
 export {
+  createSocialIdentifier,
   SOCIAL_IDENTIFIER_ISSUERS,
   SocialIdentifierAuthProvider,
 } from './social-identifier-auth-provider';

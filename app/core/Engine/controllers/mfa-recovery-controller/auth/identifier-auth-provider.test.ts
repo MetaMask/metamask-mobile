@@ -12,6 +12,7 @@ import {
 import { MfaRecoveryControllerError } from '../errors';
 
 jest.mock('./social-identifier-auth-provider', () => ({
+  createSocialIdentifier: jest.fn(),
   SOCIAL_IDENTIFIER_ISSUERS: {},
   SocialIdentifierAuthProvider: jest.fn().mockImplementation(() => ({
     getKeyBoundIdentifierLogin: jest.fn(async (params) => ({

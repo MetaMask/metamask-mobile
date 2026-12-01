@@ -5,19 +5,7 @@ import {
   type RecoveryTrustedIdentifierStore,
 } from '@metamask/mfa-recovery-controller';
 import { RecoveryIdentifierRouter } from './mfa-recovery-controller/auth/identifier-auth-provider';
-import Logger from '../../../util/Logger';
 import type { MessengerClientInitFunctionsByMessengerClientName } from '../types';
-
-const getMfaRecoveryPackageVersion = (): string => {
-  try {
-    // Surfaces which published MFA recovery package is loaded (Sentry tags).
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    return require('@metamask/mfa-recovery-controller/package.json')
-      .version as string;
-  } catch {
-    return 'unknown';
-  }
-};
 
 // Stub surface for a method this social-login-only wiring never calls.
 const unwired =
@@ -34,36 +22,19 @@ const unwired =
  *
  * Constructor still requires lockProvider / trustedIdentifierStore / escrows;
  * those are stubs. Cubist and Auth API AAL2 approvals are out of scope.
- *
- * Same pattern as SamplePetnames: controller may be omitted when init fails so
- * Engine still starts (`MessengerClients.MfaRecoveryController` is optional).
  */
 export const mfaRecoveryControllerInit: MessengerClientInitFunctionsByMessengerClientName['MfaRecoveryController'] =
   ({ controllerMessenger, persistedState }) => {
-    const packageVersion = getMfaRecoveryPackageVersion();
-    try {
-      const controller = new MfaRecoveryController({
-        messenger: controllerMessenger,
-        state: persistedState.MfaRecoveryController,
-        lockProvider: createUnwiredLockProviderStub(),
-        trustedIdentifierStore: createUnwiredTrustedIdentifierStoreStub(),
-        identifierAuthProvider: new RecoveryIdentifierRouter(),
-        escrows: [createUnwiredEscrowStub()],
-      });
+    const controller = new MfaRecoveryController({
+      messenger: controllerMessenger,
+      state: persistedState.MfaRecoveryController,
+      lockProvider: createUnwiredLockProviderStub(),
+      trustedIdentifierStore: createUnwiredTrustedIdentifierStoreStub(),
+      identifierAuthProvider: new RecoveryIdentifierRouter(),
+      escrows: [createUnwiredEscrowStub()],
+    });
 
-      return { controller };
-    } catch (error) {
-      // Do not abort Engine startup for the rest of the wallet. Social login
-      // requires this controller and fails until init succeeds.
-      Logger.error(error instanceof Error ? error : new Error(String(error)), {
-        tags: {
-          feature: 'mfa',
-          operation: 'mfa_recovery_controller_init',
-          packageVersion,
-        },
-      });
-      return { controller: undefined };
-    }
+    return { controller };
   };
 
 // Only read and written by register / updateIdentifiers; social login calls

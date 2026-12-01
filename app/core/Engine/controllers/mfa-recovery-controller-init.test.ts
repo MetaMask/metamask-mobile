@@ -1,6 +1,5 @@
 import { MfaRecoveryController } from '@metamask/mfa-recovery-controller';
 import { MOCK_ANY_NAMESPACE, MockAnyNamespace } from '@metamask/messenger';
-import Logger from '../../../util/Logger';
 import { ExtendedMessenger } from '../../ExtendedMessenger';
 import { getMfaRecoveryControllerMessenger } from '../messengers/mfa-recovery-controller-messenger';
 import type { MessengerClientInitRequest } from '../types';
@@ -19,14 +18,6 @@ jest.mock('./mfa-recovery-controller/auth/identifier-auth-provider', () => ({
   RecoveryIdentifierRouter: jest.fn().mockImplementation(() => ({
     getKeyBoundIdentifierLogin: jest.fn(),
   })),
-}));
-
-jest.mock('../../../util/Logger', () => ({
-  __esModule: true,
-  default: {
-    error: jest.fn(),
-    log: jest.fn(),
-  },
 }));
 
 function getInitRequestMock(): jest.Mocked<
@@ -110,22 +101,13 @@ describe('mfaRecoveryControllerInit', () => {
     );
   });
 
-  it('logs and skips registering when controller construction fails', () => {
+  it('throws when controller construction fails', () => {
     controllerMock.mockImplementation(() => {
       throw new Error('construct failed');
     });
 
-    const result = mfaRecoveryControllerInit(getInitRequestMock());
-
-    expect(result.controller).toBeUndefined();
-    expect(Logger.error).toHaveBeenCalledWith(
-      expect.any(Error),
-      expect.objectContaining({
-        tags: expect.objectContaining({
-          feature: 'mfa',
-          operation: 'mfa_recovery_controller_init',
-        }),
-      }),
+    expect(() => mfaRecoveryControllerInit(getInitRequestMock())).toThrow(
+      'construct failed',
     );
   });
 

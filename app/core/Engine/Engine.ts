@@ -689,11 +689,7 @@ export class Engine {
       MoneyAccountUpgradeController: moneyAccountUpgradeController,
       MoneyAccountLifecycleController:
         messengerClientsByName.MoneyAccountLifecycleController,
-      // Omitted when init fails so Engine still starts; social login then
-      // fails because it requires this controller.
-      ...(messengerClientsByName.MfaRecoveryController && {
-        MfaRecoveryController: messengerClientsByName.MfaRecoveryController,
-      }),
+      MfaRecoveryController: messengerClientsByName.MfaRecoveryController,
     };
 
     const childControllers = Object.assign({}, this.context);
@@ -1755,9 +1751,7 @@ export default {
       MoneyAccountController: MoneyAccountController.state,
       MoneyAccountUpgradeController: MoneyAccountUpgradeController.state,
       MoneyAccountLifecycleController: MoneyAccountLifecycleController.state,
-      ...(MfaRecoveryController && {
-        MfaRecoveryController: MfaRecoveryController.state,
-      }),
+      MfaRecoveryController: MfaRecoveryController.state,
       QrSyncController: QrSyncController.state,
     };
   },
