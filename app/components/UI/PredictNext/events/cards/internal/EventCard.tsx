@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   Pressable as NativePressable,
   type PressableProps,
@@ -292,11 +292,20 @@ interface OutcomeRowAvatarProps {
 /**
  * Decorative row avatar. Renders `AvatarBase` and `ExpoImage` only while the
  * image loads cleanly, and unmounts on `onError` so the row never shows an
- * empty circle.
+ * empty circle. Error state clears when `imageUrl` changes so a recycled card
+ * retries the new URL even after a transient failure.
  */
 const OutcomeRowAvatar = ({ imageUrl, testID }: OutcomeRowAvatarProps) => {
   const tw = useTailwind();
   const [hasError, setHasError] = useState(false);
+  const previousUrlRef = useRef(imageUrl);
+
+  if (previousUrlRef.current !== imageUrl) {
+    previousUrlRef.current = imageUrl;
+    if (hasError) {
+      setHasError(false);
+    }
+  }
 
   if (hasError) {
     return null;
