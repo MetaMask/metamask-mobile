@@ -36,15 +36,10 @@ export const USDC_DECIMALS = 6;
 export const PACK_PARTNER_TIMINGS = {
   /** HTTP request timeout. */
   REQUEST_TIMEOUT: 15_000,
-  /** Local freshness limit for unsigned packs, not proof of chain expiry. */
-  GENERATED_TTL: 60_000,
   /** `openPack` polling while the payment webhook is pending. */
   OPEN_POLL_INTERVAL: 1_500,
   OPEN_POLL_ATTEMPTS: 30,
-  /**
-   * Partner opening window for abandoned checkouts. Elapsed time alone cannot
-   * settle an attempted payment or expire a paid pack awaiting delivery.
-   */
+  /** Opening deadline. Passing it cannot establish non-payment. */
   OPEN_WINDOW: 2 * 60 * 60_000,
   /** PackPartner buys a card back only within 72h of its award. */
   BUYBACK_WINDOW: 72 * 60 * 60_000,

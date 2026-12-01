@@ -12,35 +12,36 @@ import {
   type CollectiblesSocialApiDataServiceMessenger,
 } from './CollectiblesSocialApiDataService';
 import type { MessengerClientInitFunction } from '../../../../../core/Engine/types';
-import { CollectiblesApiClient } from '../clients/CollectiblesApiClient';
-import { CollectiblesSocialApiClient } from '../clients/CollectiblesSocialApiClient';
+import { MockCollectiblesApiClient } from '../clients/MockCollectiblesApiClient';
+import { MockCollectiblesSocialApiClient } from '../clients/MockCollectiblesSocialApiClient';
 
 export const packPartnerDataServiceInit: MessengerClientInitFunction<
   PackPartnerDataService,
   PackPartnerDataServiceMessenger
-> = ({ controllerMessenger }) => ({
-  controller: new PackPartnerDataService(
-    controllerMessenger,
-    createPackPartnerApi(),
-  ),
+> = (request) => ({
+  controller: new PackPartnerDataService({
+    messenger: request.controllerMessenger,
+    api: createPackPartnerApi(),
+    storage: request.getMessengerClient('StorageService'),
+  }),
 });
 
 export const collectiblesApiDataServiceInit: MessengerClientInitFunction<
   CollectiblesApiDataService,
   CollectiblesApiDataServiceMessenger
 > = ({ controllerMessenger }) => ({
-  controller: new CollectiblesApiDataService(
-    controllerMessenger,
-    new CollectiblesApiClient(),
-  ),
+  controller: new CollectiblesApiDataService({
+    messenger: controllerMessenger,
+    client: new MockCollectiblesApiClient(),
+  }),
 });
 
 export const collectiblesSocialApiDataServiceInit: MessengerClientInitFunction<
   CollectiblesSocialApiDataService,
   CollectiblesSocialApiDataServiceMessenger
 > = ({ controllerMessenger }) => ({
-  controller: new CollectiblesSocialApiDataService(
-    controllerMessenger,
-    new CollectiblesSocialApiClient(),
-  ),
+  controller: new CollectiblesSocialApiDataService({
+    messenger: controllerMessenger,
+    client: new MockCollectiblesSocialApiClient(),
+  }),
 });
