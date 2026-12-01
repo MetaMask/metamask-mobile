@@ -113,7 +113,14 @@ const PredictRootParamsProbe = () => {
  */
 export const renderPredictOrderFlow = (
   Component: React.ComponentType,
-  { remoteFeatureFlags }: { remoteFeatureFlags?: Record<string, unknown> } = {},
+  {
+    remoteFeatureFlags,
+    queryClient,
+  }: {
+    remoteFeatureFlags?: Record<string, unknown>;
+    /** A caller-owned client, for tests that seed or watch the cache. */
+    queryClient?: QueryClient;
+  } = {},
 ) =>
   renderScreenWithRoutes(
     withOrderFlow(Component),
@@ -125,6 +132,8 @@ export const renderPredictOrderFlow = (
         : initialStatePredictNext()
       ).build(),
     },
+    undefined,
+    queryClient,
   );
 
 export const renderPredictNext = (
@@ -178,12 +187,23 @@ export const renderPredictSearchScreen = (
 
 export const renderPredictEventScreen = (
   initialParams: PredictNextEventParams,
+  {
+    remoteFeatureFlags = {},
+    privacyMode = false,
+  }: {
+    remoteFeatureFlags?: Record<string, unknown>;
+    privacyMode?: boolean;
+  } = {},
 ) =>
   renderScreenWithRoutes(
     EventScreen,
     { name: PredictNextRoutes.EVENT },
     [{ name: PredictNextRoutes.HOME, Component: HomeScreen }],
-    { state: initialStatePredictNext().build() },
+    {
+      state: initialStatePredictNext(privacyMode)
+        .withRemoteFeatureFlags(remoteFeatureFlags)
+        .build(),
+    },
     { ...initialParams },
   );
 
@@ -245,7 +265,12 @@ export const renderPredictPortfolioScreen = (
     queryClient,
   );
 
-export const renderPredictFeedScreen = (initialParams: PredictNextFeedParams) =>
+export const renderPredictFeedScreen = (
+  initialParams: PredictNextFeedParams,
+  {
+    remoteFeatureFlags = {},
+  }: { remoteFeatureFlags?: Record<string, unknown> } = {},
+) =>
   renderScreenWithRoutes(
     FeedScreen,
     { name: PredictNextRoutes.FEED },
@@ -253,7 +278,11 @@ export const renderPredictFeedScreen = (initialParams: PredictNextFeedParams) =>
       { name: PredictNextRoutes.HOME, Component: HomeScreen },
       { name: PredictNextRoutes.EVENT, Component: EventScreen },
     ],
-    { state: initialStatePredictNext().build() },
+    {
+      state: initialStatePredictNext()
+        .withRemoteFeatureFlags(remoteFeatureFlags)
+        .build(),
+    },
     { ...initialParams },
   );
 

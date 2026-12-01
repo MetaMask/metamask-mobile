@@ -1,4 +1,4 @@
-import { renderHook } from '@testing-library/react-hooks';
+import { act, renderHook } from '@testing-library/react-hooks';
 import { useSelector } from 'react-redux';
 import { ChartType } from '../../Charts/AdvancedChart/AdvancedChart.types';
 import { selectTokenDetailsOhlcvWsEnabled } from '../../../../selectors/featureFlagController/tokenDetailsOhlcvWsIntegration';
@@ -70,11 +70,20 @@ jest.mock('@react-navigation/native', () => ({
 
 jest.mock('../../../hooks/useAnalytics/useAnalytics');
 
+const mockNavigateWithDetails = jest.fn();
+jest.mock('../../../../util/navigation/navUtils', () => ({
+  ...jest.requireActual('../../../../util/navigation/navUtils'),
+  navigateWithDetails: (...args: unknown[]) => mockNavigateWithDetails(...args),
+}));
+
+const persisted = { indicators: [] as string[] };
+
 const ASSET_A = 'eip155:1/erc20:0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48';
 const ASSET_B = 'eip155:1/erc20:0xdac17f958d2ee523a2206206994597c13d831ec7';
 
 const flags = {
   wsEnabled: false,
+  technicalIndicatorsEnabled: false,
 };
 
 const bars = (closes: number[]) => {
@@ -133,14 +142,16 @@ describe('usePriceChartState', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     flags.wsEnabled = false;
+    flags.technicalIndicatorsEnabled = false;
+    persisted.indicators = [];
     jest.mocked(useSelector).mockImplementation((selector: unknown) => {
       if (selector === selectTokenDetailsOhlcvWsEnabled) return flags.wsEnabled;
       if (selector === selectTokenDetailsTechnicalIndicatorsEnabled) {
-        return false;
+        return flags.technicalIndicatorsEnabled;
       }
       if (selector === selectTokenOverviewChartType) return ChartType.Candles;
       if (selector === selectTokenOverviewChartInterval) return '15m';
-      if (selector === selectTokenIndicators) return [];
+      if (selector === selectTokenIndicators) return persisted.indicators;
       if (typeof selector === 'function') {
         return selector({ user: { appTheme: 'light' } });
       }
@@ -243,5 +254,90 @@ describe('usePriceChartState', () => {
         },
       }),
     );
+  });
+
+  describe('MA picker (S12 open item: removing an MA)', () => {
+    const openPickerAndGetOnDone = (result: {
+      current: ReturnType<typeof usePriceChartState>;
+    }): ((selected: string[]) => void) => {
+      act(() => {
+        result.current.handleMAPress();
+      });
+      const [, details] = mockNavigateWithDetails.mock.calls.at(-1) as [
+        unknown,
+        [string, { params: { onDone: (selected: string[]) => void } }],
+      ];
+      return details[1].params.onDone;
+    };
+
+    it('removes MA200 from the chart indicators when it is unticked', () => {
+      persisted.indicators = ['MA200', 'MA50', 'RSI'];
+      const { result } = renderHook(() =>
+        usePriceChartState(paramsFor('usd', ASSET_A)),
+      );
+      expect(result.current.indicatorsArray).toEqual(['MA200', 'MA50', 'RSI']);
+
+      const onDone = openPickerAndGetOnDone(result);
+      act(() => onDone(['MA50']));
+
+      expect(result.current.indicatorsArray).toEqual(['RSI', 'MA50']);
+    });
+
+    it('passes the currently active MAs to the picker', () => {
+      persisted.indicators = ['MA200', 'RSI', 'MA5'];
+      const { result } = renderHook(() =>
+        usePriceChartState(paramsFor('usd', ASSET_A)),
+      );
+
+      act(() => {
+        result.current.handleMAPress();
+      });
+      const [, details] = mockNavigateWithDetails.mock.calls.at(-1) as [
+        unknown,
+        [string, { params: { selectedMAs: string[] } }],
+      ];
+
+      expect(details[1].params.selectedMAs).toEqual(['MA200', 'MA5']);
+    });
+
+    it('removes the last MA (empty selection) and keeps non-MA indicators', () => {
+      persisted.indicators = ['MA200', 'RSI'];
+      const { result } = renderHook(() =>
+        usePriceChartState(paramsFor('usd', ASSET_A)),
+      );
+
+      const onDone = openPickerAndGetOnDone(result);
+      act(() => onDone([]));
+
+      expect(result.current.indicatorsArray).toEqual(['RSI']);
+    });
+  });
+
+  describe('indicators and legend mode', () => {
+    it('excludes Volume from indicatorsArray (drawn via showVolume)', () => {
+      persisted.indicators = ['Volume', 'MA20', 'MACD'];
+      const { result } = renderHook(() =>
+        usePriceChartState(paramsFor('usd', ASSET_A)),
+      );
+
+      expect(result.current.indicatorsArray).toEqual(['MA20', 'MACD']);
+    });
+
+    it('returns legendMode none when technical indicators are disabled', () => {
+      const { result } = renderHook(() =>
+        usePriceChartState(paramsFor('usd', ASSET_A)),
+      );
+
+      expect(result.current.legendMode).toBe('none');
+    });
+
+    it('returns legendMode overlay when technical indicators are enabled', () => {
+      flags.technicalIndicatorsEnabled = true;
+      const { result } = renderHook(() =>
+        usePriceChartState(paramsFor('usd', ASSET_A)),
+      );
+
+      expect(result.current.legendMode).toBe('overlay');
+    });
   });
 });

@@ -47,13 +47,13 @@ export const FeedScreenTabs = ({
               accessibilityState={{ selected: isSelected }}
               onPress={() => onTabSelect(tab.id)}
               style={tw.style(
-                'h-10 justify-center rounded-xl px-3.5',
+                'justify-center rounded-full px-4 py-2',
                 isSelected ? 'bg-icon-default' : 'bg-muted',
               )}
             >
               <Text
                 variant={TextVariant.BodySm}
-                fontWeight={isSelected ? FontWeight.Bold : FontWeight.Medium}
+                fontWeight={FontWeight.Medium}
                 color={
                   isSelected ? TextColor.InfoInverse : TextColor.TextDefault
                 }
