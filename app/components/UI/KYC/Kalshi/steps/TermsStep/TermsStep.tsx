@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import Engine from '../../../../../../core/Engine';
 import type { KycCatalogDisclaimerLink } from '../../../hooks/useKycSessionDisclaimers';
 import { resolveGeoCountry } from '../../../utils/resolveGeoCountry';
@@ -54,24 +54,32 @@ const TermsStep = ({ onBack }: TermsStepProps) => {
 
   // Kalshi's own agreements load while the user reads the shared pages. The
   // country catalog needs no session, so this can load before one exists.
+  const loadVendorTerms = useCallback(
+    () =>
+      run(async () => {
+        // Same country as the shared pages, since one submitTerms sends both.
+        const country = await resolveGeoCountry();
+        const documents = await getKycService().fetchVendorDisclaimers({
+          vendor: KALSHI_VENDOR,
+          country,
+        });
+        setVendorTerms({
+          documents: documents.map(
+            ({ id, display_name: displayName, url }) => ({
+              key: id,
+              title: displayName,
+              url,
+            }),
+          ),
+          disclaimerIds: documents.map(({ id }) => id),
+        });
+      }),
+    [run],
+  );
+
   useEffect(() => {
-    run(async () => {
-      // Same country as the shared pages, since one submitTerms sends both.
-      const country = await resolveGeoCountry();
-      const documents = await getKycService().fetchVendorDisclaimers({
-        vendor: KALSHI_VENDOR,
-        country,
-      });
-      setVendorTerms({
-        documents: documents.map(({ id, display_name: displayName, url }) => ({
-          key: id,
-          title: displayName,
-          url,
-        })),
-        disclaimerIds: documents.map(({ id }) => id),
-      });
-    });
-  }, [run]);
+    loadVendorTerms();
+  }, [loadVendorTerms]);
 
   const submit = (
     terms: KalshiVendorTerms,
@@ -127,6 +135,7 @@ const TermsStep = ({ onBack }: TermsStepProps) => {
           submit(vendorTerms, partnerDisclaimers);
         }
       }}
+      onRetry={loadVendorTerms}
       onPrevious={() => setPage(TERMS_PAGE.partners)}
       onBack={onBack}
     />

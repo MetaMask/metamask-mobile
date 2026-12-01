@@ -22,6 +22,8 @@ interface KalshiTermsPageProps {
   busy: boolean;
   error?: string;
   onAccept: () => void;
+  /** Loads Kalshi's documents again after they failed to load. */
+  onRetry: () => void;
   /** Back to the partner terms. */
   onPrevious: () => void;
   /** Leaves the flow from the header. */
@@ -36,6 +38,7 @@ const KalshiTermsPage = ({
   busy,
   error,
   onAccept,
+  onRetry,
   onPrevious,
   onBack,
 }: KalshiTermsPageProps) => (
@@ -56,7 +59,10 @@ const KalshiTermsPage = ({
             label: strings('kyc.kalshi_onboarding.accept_and_submit'),
             onPress: onAccept,
           }
-        : undefined
+        : {
+            label: strings('kyc.kalshi_onboarding.try_again'),
+            onPress: onRetry,
+          }
     }
     secondary={{
       label: strings('kyc.kalshi_onboarding.back'),

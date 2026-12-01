@@ -164,6 +164,26 @@ describe('TermsStep', () => {
     expect(screen.queryByTestId(KalshiOnboardingTestIds.LOADER)).toBeNull();
   });
 
+  it('offers a retry when the Kalshi terms fail to load', async () => {
+    service.fetchVendorDisclaimers
+      .mockRejectedValueOnce(new Error('network down'))
+      .mockResolvedValueOnce(KALSHI_TERMS);
+    const screen = render();
+    await agreeToMetaMaskTerms(screen);
+    await agreeToPartnerTerms(screen);
+
+    expect(
+      await screen.findByTestId(KalshiOnboardingTestIds.ERROR),
+    ).toBeOnTheScreen();
+    expect(flow.submitTerms).not.toHaveBeenCalled();
+
+    fireEvent.press(screen.getByText('Try again'));
+
+    expect(await screen.findByText('Terms')).toBeOnTheScreen();
+    expect(screen.queryByTestId(KalshiOnboardingTestIds.ERROR)).toBeNull();
+    expect(service.fetchVendorDisclaimers).toHaveBeenCalledTimes(2);
+  });
+
   it('loads the Kalshi terms for the country stored on the KYC controller', async () => {
     kycController.state = { geoCountry: 'CAN' };
     const screen = render();

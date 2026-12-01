@@ -1393,6 +1393,7 @@
     "kalshi_onboarding": {
       "back": "Back",
       "check_again": "Check again",
+      "try_again": "Try again",
       "generic_error": "Something went wrong.",
       "error_title": "Can’t finish setup",
       "error_body": "Something went wrong with this step. Try again in a moment.",
