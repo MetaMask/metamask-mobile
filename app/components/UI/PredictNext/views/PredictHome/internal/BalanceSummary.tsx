@@ -1,5 +1,4 @@
 import React from 'react';
-import BigNumber from 'bignumber.js';
 import { useSelector } from 'react-redux';
 import {
   Box,
@@ -17,23 +16,67 @@ import { typography } from '@metamask/design-tokens';
 import { strings } from '../../../../../../../locales/i18n';
 import { selectPrivacyMode } from '../../../../../../selectors/preferencesController';
 import { PredictError, PredictErrorCode } from '../../../errors';
-import type { PredictBalance } from '../../../types';
+import type { PredictPortfolioSummary } from '../../../types';
+import {
+  formatUnrealizedPnl,
+  formatUsdAmount,
+  pnlToneClassName,
+} from '../../../utils/portfolioFormatting';
 import { PredictHomeTestIds } from '../PredictHome.testIds';
 
-const formatUsd = (value: string): string =>
-  `$${new BigNumber(value).toFixed(2, BigNumber.ROUND_HALF_UP)}`;
+/** The PnL and the available balance, on one line, while Positions are open. */
+const PnlLine = ({
+  summary,
+  isHidden,
+}: {
+  summary: PredictPortfolioSummary;
+  isHidden: boolean;
+}) => (
+  <Box
+    className="flex-row items-center"
+    testID={PredictHomeTestIds.BALANCE_PNL}
+  >
+    <SensitiveText
+      variant={TextVariant.BodySm}
+      className={pnlToneClassName(summary.unrealizedPnl)}
+      isHidden={isHidden}
+      length={SensitiveTextLength.Long}
+    >
+      {formatUnrealizedPnl(summary)}
+    </SensitiveText>
+    <Text variant={TextVariant.BodySm} color={TextColor.TextAlternative}>
+      {' · '}
+    </Text>
+    <SensitiveText
+      variant={TextVariant.BodySm}
+      color={TextColor.TextAlternative}
+      isHidden={isHidden}
+      length={SensitiveTextLength.Medium}
+    >
+      {strings('predict_next.portfolio.available_amount', {
+        amount: formatUsdAmount(summary.availableBalance),
+      })}
+    </SensitiveText>
+  </Box>
+);
 
+/**
+ * The portfolio's total value, and while Positions are open a line with
+ * their unrealized PnL and the available balance.
+ */
 export const BalanceSummary = ({
-  balance,
+  summary,
   isLoading,
   error,
   onRetry,
+  hasOpenPositions,
   depositStatus,
 }: {
-  balance?: PredictBalance;
+  summary?: PredictPortfolioSummary;
   isLoading: boolean;
   error: Error | null;
   onRetry: () => void;
+  hasOpenPositions: boolean;
   depositStatus?: React.ReactNode;
 }) => {
   const privacyMode = useSelector(selectPrivacyMode);
@@ -57,7 +100,7 @@ export const BalanceSummary = ({
 
   // Retrying cannot lift a regional block, so it gets no retry button.
   if (
-    !balance &&
+    !summary &&
     error instanceof PredictError &&
     error.code === PredictErrorCode.GEO_BLOCKED
   ) {
@@ -71,7 +114,7 @@ export const BalanceSummary = ({
     );
   }
 
-  if (!balance && error) {
+  if (!summary && error) {
     return (
       <Box gap={2} testID={PredictHomeTestIds.BALANCE_ERROR}>
         <Text variant={TextVariant.BodyMd}>
@@ -93,7 +136,7 @@ export const BalanceSummary = ({
     );
   }
 
-  if (!balance) {
+  if (!summary) {
     return null;
   }
 
@@ -106,11 +149,11 @@ export const BalanceSummary = ({
         length={SensitiveTextLength.Long}
         testID={PredictHomeTestIds.BALANCE_AMOUNT}
       >
-        {formatUsd(balance.available)}
+        {formatUsdAmount(summary.totalValue)}
       </SensitiveText>
-      <Text variant={TextVariant.BodySm} color={TextColor.TextAlternative}>
-        {strings('predict_next.available_balance')}
-      </Text>
+      {hasOpenPositions ? (
+        <PnlLine summary={summary} isHidden={privacyMode} />
+      ) : null}
       {depositStatus}
     </Box>
   );

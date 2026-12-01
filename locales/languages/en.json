@@ -4156,6 +4156,7 @@
         "settled": "Settled"
       },
       "pnl_with_percent": "{{amount}} ({{percent}})",
+      "available_amount": "{{amount}} available",
       "settlements_complete_from": "Settlements are complete from {{date}}. Earlier ones may be missing."
     },
     "amount_entry": {

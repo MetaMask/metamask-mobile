@@ -61,11 +61,18 @@ describe('PredictHome portfolio block', () => {
     ).toBe(positionsTile(view));
     expect(
       view.getByTestId(PredictHomeTestIds.BALANCE_AMOUNT),
-    ).toHaveTextContent('$123.13');
+    ).toHaveTextContent('$168.13');
+    expect(view.getByTestId(PredictHomeTestIds.BALANCE_PNL)).toHaveTextContent(
+      '+$3.75 (+9.09%) · $123.13 available',
+    );
+    expect(view.getByTestId(PredictHomeTestIds.TITLE_SECTION)).toHaveStyle({
+      paddingTop: 20,
+      paddingBottom: 4,
+    });
     expect(positionsReads()[0][2]).toEqual({ status: ['open'], limit: 50 });
   });
 
-  it('hides the badge while Positions load, then shows the count', async () => {
+  it('holds the summary skeleton and hides the badge while Positions load, then shows both', async () => {
     let resolvePositions: (page: unknown) => void = () => undefined;
     configurePredictNextFeeds();
     const callFixture = messengerCall.getMockImplementation();
@@ -77,9 +84,19 @@ describe('PredictHome portfolio block', () => {
         : callFixture?.(action, ...params),
     );
     const view = renderPredictNext();
-    await view.findByTestId(PredictHomeTestIds.BALANCE_AMOUNT);
     await waitFor(() => expect(positionsReads()).toHaveLength(1));
+    await waitFor(() =>
+      expect(
+        messengerCall.mock.calls.some(
+          ([action]) =>
+            action === 'PredictPortfolioService:getPortfolioSummary',
+        ),
+      ).toBe(true),
+    );
 
+    expect(
+      view.getByTestId(PredictHomeTestIds.BALANCE_LOADING),
+    ).toBeOnTheScreen();
     expect(
       view.queryByTestId(PredictHomeTestIds.POSITIONS_BADGE),
     ).not.toBeOnTheScreen();
@@ -91,6 +108,7 @@ describe('PredictHome portfolio block', () => {
     expect(
       await view.findByTestId(PredictHomeTestIds.POSITIONS_BADGE),
     ).toHaveTextContent('2');
+    expect(view.getByTestId(PredictHomeTestIds.BALANCE_PNL)).toBeOnTheScreen();
   });
 
   it('hides the badge when the user holds no open Positions', async () => {

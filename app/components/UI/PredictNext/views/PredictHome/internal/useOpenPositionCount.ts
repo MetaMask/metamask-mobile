@@ -19,16 +19,25 @@ const OPEN_POSITIONS_PARAMS: PositionsPageParams = {
   limit: OPEN_POSITIONS_PAGE_LIMIT,
 };
 
+export type OpenPositionCountState =
+  | { status: 'loading' }
+  | { status: 'error' }
+  | { status: 'ready'; count: number };
+
+const LOADING: OpenPositionCountState = { status: 'loading' };
+const ERROR: OpenPositionCountState = { status: 'error' };
+
 /**
- * How many open Positions the user holds on the Venue, for the Positions
- * badge. `undefined` until the count is known: while the first pages load,
- * and after a failed read or refresh, whose cached count may be stale. A
- * refresh keeps the previous count until its pages land, so the badge moves
- * once per change. Past {@link MAX_PAGES} pages it reports one above the max.
+ * How many open Positions the user holds on the Venue. `loading` until the
+ * count is known, including while further pages load. A failed read or
+ * refresh is an `error`: the count cached from before it may be stale. A
+ * refresh keeps the previous count until its pages land, so the count moves
+ * once per change. Past {@link MAX_PAGES} pages it is one above the badge's
+ * max.
  */
 export const useOpenPositionCount = (
   venueId: PredictVenueId,
-): number | undefined => {
+): OpenPositionCountState => {
   const { data, isError, hasNextPage, isFetchingNextPage, fetchNextPage } =
     usePositions(venueId, OPEN_POSITIONS_PARAMS);
 
@@ -55,10 +64,15 @@ export const useOpenPositionCount = (
     }
   }, [needsNextPage, isFetchingNextPage, isError, fetchNextPage]);
 
-  if (isError || loadedCount === undefined || needsNextPage) {
-    return undefined;
-  }
-  return hasNextPage && loadedCount <= POSITIONS_BADGE_MAX
-    ? POSITIONS_BADGE_MAX + 1
-    : loadedCount;
+  return useMemo(() => {
+    if (isError) return ERROR;
+    if (loadedCount === undefined || needsNextPage) return LOADING;
+    return {
+      status: 'ready',
+      count:
+        hasNextPage && loadedCount <= POSITIONS_BADGE_MAX
+          ? POSITIONS_BADGE_MAX + 1
+          : loadedCount,
+    };
+  }, [isError, loadedCount, needsNextPage, hasNextPage]);
 };

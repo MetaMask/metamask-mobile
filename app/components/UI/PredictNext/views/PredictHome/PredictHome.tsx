@@ -18,7 +18,7 @@ import { selectPredictBrandRefreshEnabled } from '../../../../../selectors/featu
 import { useNetworkTier } from '../../../../../hooks/useNetworkTier';
 import { usePredictNextMeasurement } from '../../hooks/usePredictNextMeasurement';
 import { useEventsWithLiveData } from '../../hooks/useEventsWithLiveData';
-import { useBalance } from '../../hooks/useBalance';
+import { usePortfolioSummary } from '../../hooks/usePortfolioSummary';
 import { getFeedScreen, type FeedScreenId } from '../../navigation/feedScreens';
 import {
   canPerformVenueAction,
@@ -131,8 +131,8 @@ const PredictHomeView = ({
     onSectionLayout,
     onScrollSettled,
   } = useVisibleSections({ keys: sectionKeys, scrollY });
-  const balanceQuery = useBalance(venueId);
-  const openPositionCount = useOpenPositionCount(venueId);
+  const summaryQuery = usePortfolioSummary(venueId);
+  const openPositions = useOpenPositionCount(venueId);
   const canBuy = canPerformVenueAction(capabilities, 'buy');
   const { failedGamesReads } = home;
   const retryFailedGamesReads = useCallback(
@@ -428,34 +428,49 @@ const PredictHomeView = ({
         scrollEventThrottle={16}
       >
         <Box className="gap-6 px-4 pb-8" onLayout={onContentLayout}>
-          <Text
-            variant={TextVariant.HeadingLg}
-            testID={PredictHomeTestIds.TITLE_SECTION}
-            onLayout={handleTitleLayout}
-          >
-            {homeTitle}
-          </Text>
-          <BalanceSummary
-            balance={balanceQuery.data}
-            isLoading={balanceQuery.isPending}
-            error={balanceQuery.error}
-            onRetry={() => balanceQuery.refetch()}
-            depositStatus={
-              <DepositStatusLine
-                venueId={venueId}
-                testID={PredictHomeTestIds.DEPOSIT_STATUS}
+          <Box>
+            <Box
+              className="pb-1 pt-5"
+              testID={PredictHomeTestIds.TITLE_SECTION}
+              onLayout={handleTitleLayout}
+            >
+              <Text variant={TextVariant.HeadingMd}>{homeTitle}</Text>
+            </Box>
+            <Box className="gap-6">
+              <BalanceSummary
+                summary={summaryQuery.data}
+                isLoading={
+                  summaryQuery.isPending || openPositions.status === 'loading'
+                }
+                error={summaryQuery.error}
+                onRetry={() => summaryQuery.refetch()}
+                hasOpenPositions={
+                  openPositions.status === 'ready' && openPositions.count > 0
+                }
+                depositStatus={
+                  <DepositStatusLine
+                    venueId={venueId}
+                    testID={PredictHomeTestIds.DEPOSIT_STATUS}
+                  />
+                }
               />
-            }
-          />
-          <PortfolioActions
-            variant={isGlassHeader ? 'glass' : 'standard'}
-            onPositionsPress={openPortfolio}
-            openPositionCount={openPositionCount}
-            onAddFundsPress={canDeposit ? openDeposit : undefined}
-            onWithdrawPress={
-              withdrawResolution.status === 'ready' ? openWithdraw : undefined
-            }
-          />
+              <PortfolioActions
+                variant={isGlassHeader ? 'glass' : 'standard'}
+                onPositionsPress={openPortfolio}
+                openPositionCount={
+                  openPositions.status === 'ready'
+                    ? openPositions.count
+                    : undefined
+                }
+                onAddFundsPress={canDeposit ? openDeposit : undefined}
+                onWithdrawPress={
+                  withdrawResolution.status === 'ready'
+                    ? openWithdraw
+                    : undefined
+                }
+              />
+            </Box>
+          </Box>
           {visibleItems.length > 0 ? (
             <SectionDivider
               marginVertical={0}

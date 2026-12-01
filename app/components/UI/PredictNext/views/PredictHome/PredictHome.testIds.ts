@@ -18,6 +18,8 @@ export const PredictHomeTestIds = {
   SCROLL: 'predict-next-home-scroll',
   BALANCE: 'predict-next-home-balance',
   BALANCE_AMOUNT: 'predict-next-home-balance-amount',
+  /** The PnL and available-balance line, shown while Positions are open. */
+  BALANCE_PNL: 'predict-next-home-balance-pnl',
   BALANCE_LOADING: 'predict-next-home-balance-loading',
   BALANCE_ERROR: 'predict-next-home-balance-error',
   BALANCE_RETRY: 'predict-next-home-balance-retry',
