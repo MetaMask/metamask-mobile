@@ -136,7 +136,7 @@ export interface MfaRecoveryRunIdentifiers {
 
 /**
  * Runs MFA recovery flows against the escrow and the TOPRF nodes. Methods that
- * need the user verified (`prepareRun`, `setUp`, `addIdentifier`,
+ * need the user verified (`prepareRun`, `setUp`, `addIdentifiers`,
  * `removeIdentifier`, `openRecoverySession`, `mintAal2Token`) require the
  * caller to have verified the user first.
  */
