@@ -171,14 +171,14 @@ const EventPositionCardComponent = ({
   }
 
   return (
-    <Box testID={testIds.root} twClassName="gap-4 rounded-2xl bg-section p-4">
-      <Box twClassName="flex-row items-center gap-3">
+    <Box testID={testIds.root} className="gap-4 rounded-2xl bg-section p-4">
+      <Box className="flex-row items-center gap-3">
         <PositionImage
           team={getMarketTeam(market, game)}
           imageUrl={position.context?.imageUrl}
         />
         <Box
-          twClassName="min-w-0 flex-1"
+          className="min-w-0 flex-1"
           accessible
           accessibilityLabel={[title, chanceText, holding]
             .filter(Boolean)
@@ -201,7 +201,7 @@ const EventPositionCardComponent = ({
             </Text>
           )}
         </Box>
-        <Box twClassName="items-end">
+        <Box className="items-end">
           <SensitiveText
             variant={TextVariant.BodyMd}
             fontWeight={FontWeight.Medium}
@@ -226,7 +226,7 @@ const EventPositionCardComponent = ({
           )}
         </Box>
       </Box>
-      <Box twClassName="flex-row gap-2">
+      <Box className="flex-row gap-2">
         <Button
           variant={ButtonVariant.Secondary}
           size={ButtonSize.Lg}

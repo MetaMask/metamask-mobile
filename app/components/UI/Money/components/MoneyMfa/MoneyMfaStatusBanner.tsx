@@ -49,7 +49,7 @@ const MoneyMfaStatusBanner = ({
       <BannerBase
         accessibilityLiveRegion="polite"
         backgroundColor={BoxBackgroundColor.BackgroundMuted}
-        twClassName="mx-4 mt-2"
+        className="mx-4 mt-2"
         startAccessory={<PendingSpinner size={IconSize.Md} />}
         title={title}
         description={strings('money.mfa.setting_up_description')}
@@ -68,7 +68,7 @@ const MoneyMfaStatusBanner = ({
     <BannerAlert
       accessibilityLiveRegion="polite"
       severity={BannerAlertSeverity.Danger}
-      twClassName="mx-4 mt-2"
+      className="mx-4 mt-2"
       title={title}
       description={strings('money.mfa.failed_description')}
       actionButtonLabel={strings('money.mfa.failed_retry')}
