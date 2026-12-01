@@ -6,7 +6,6 @@ import {
   type WebSocketCloseEvent as NitroCloseEvent,
 } from 'react-native-nitro-websockets';
 import { hasTestOverrides } from '../util/test/utils';
-import Logger from '../util/Logger';
 
 type BinaryType = 'arraybuffer' | 'blob';
 
@@ -230,9 +229,6 @@ class NitroWebSocketAdapter {
           listener(event);
         } catch (e) {
           // Non-fatal: report but continue dispatching to remaining listeners.
-          Logger.log(
-            `[TAT-4865] BUG_MARKER: listener threw on a plain ${event.type} event (instanceof Event: ${String(event instanceof Event)})`,
-          );
           console.error('[NitroWS] Uncaught error in event listener:', e);
         }
       }
