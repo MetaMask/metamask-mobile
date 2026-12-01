@@ -289,7 +289,7 @@ describe('PredictHome', () => {
       ).toBeOnTheScreen();
     });
 
-    it('groups the venue selector, Search and debug in one capsule, in that order', async () => {
+    it('groups the venue selector and Search in one capsule, in that order', async () => {
       const view = renderPredictNext(false, {
         remoteFeatureFlags: { ...BRAND_REFRESH, ...BOTH_VENUES },
       });
@@ -302,7 +302,6 @@ describe('PredictHome', () => {
       ).toEqual([
         PredictVenueSelectorTestIds.BUTTON,
         PredictHomeTestIds.SEARCH,
-        KalshiDebugTestIds.OPEN,
       ]);
       expect(
         headerActions(view).getByLabelText(
@@ -364,13 +363,13 @@ describe('PredictHome', () => {
         headerActions(view)
           .getAllByRole('button')
           .map((button) => button.props.testID),
-      ).toEqual([PredictVenueSelectorTestIds.BUTTON, KalshiDebugTestIds.OPEN]);
+      ).toEqual([PredictVenueSelectorTestIds.BUTTON]);
       expect(
         view.queryByTestId(PredictHomeTestIds.SEARCH),
       ).not.toBeOnTheScreen();
     });
 
-    it('seats the debug trigger in its own capsule when nothing else is grouped', async () => {
+    it('renders no capsule when it has no icon to hold', async () => {
       configurePredictNextCatalog({
         ...KALSHI_STATIC_VENUE_CATALOG,
         searchSupported: false,
@@ -383,7 +382,23 @@ describe('PredictHome', () => {
       expect(
         view.queryByTestId(PredictHomeTestIds.HEADER_ACTIONS),
       ).not.toBeOnTheScreen();
-      expect(view.getByTestId(KalshiDebugTestIds.OPEN)).toBeOnTheScreen();
+    });
+
+    it('keeps the debug control out of the header on a development build', async () => {
+      const view = renderPredictNext(false, {
+        remoteFeatureFlags: { ...BRAND_REFRESH, ...BOTH_VENUES },
+      });
+
+      const debugControl = await view.findByTestId(KalshiDebugTestIds.OPEN);
+
+      expect(
+        headerActions(view).queryByTestId(KalshiDebugTestIds.OPEN),
+      ).not.toBeOnTheScreen();
+      expect(
+        within(view.getByTestId(PredictHomeTestIds.SCROLL)).getByTestId(
+          KalshiDebugTestIds.OPEN,
+        ),
+      ).toBe(debugControl);
     });
 
     it('keeps the plain header while the device is offline', async () => {

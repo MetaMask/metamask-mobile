@@ -43,6 +43,7 @@ import type {
 } from '../../types';
 import { TraceName } from '../../../../../util/trace';
 import { DepositStatusLine } from '../../components/DepositStatusLine';
+import { KalshiDebugPanel } from '../../onboarding/KalshiDebugPanel';
 import { BalanceSummary } from './internal/BalanceSummary';
 import { FeedPreviewSection } from './internal/FeedPreviewSection';
 import { HomeCategoriesSection } from './internal/HomeCategoriesSection';
@@ -379,7 +380,7 @@ const PredictHomeView = ({
   });
 
   return (
-    <Box twClassName="flex-1 bg-default" testID={PredictHomeTestIds.HOME}>
+    <Box className="flex-1 bg-default" testID={PredictHomeTestIds.HOME}>
       <HeaderStandardAnimatedGlass
         isGlass={isGlassHeader}
         onLayout={handleHeaderLayout}
@@ -415,7 +416,7 @@ const PredictHomeView = ({
         onMomentumScrollEnd={onScrollSettled}
         scrollEventThrottle={16}
       >
-        <Box twClassName="gap-6 px-4 pb-8" onLayout={onContentLayout}>
+        <Box className="gap-6 px-4 pb-8" onLayout={onContentLayout}>
           <Text
             variant={TextVariant.HeadingLg}
             testID={PredictHomeTestIds.TITLE_SECTION}
@@ -445,7 +446,7 @@ const PredictHomeView = ({
           {visibleItems.length > 0 ? (
             <SectionDivider
               marginVertical={0}
-              twClassName="-mx-4"
+              className="-mx-4"
               testID={PredictHomeTestIds.DIVIDER}
             />
           ) : null}
@@ -458,13 +459,14 @@ const PredictHomeView = ({
               {index > 0 && visibleItems[index - 1].kind !== 'categories' ? (
                 <SectionDivider
                   marginVertical={0}
-                  twClassName="-mx-4"
+                  className="-mx-4"
                   testID={PredictHomeTestIds.DIVIDER}
                 />
               ) : null}
               {item.node}
             </React.Fragment>
           ))}
+          <KalshiDebugPanel />
         </Box>
       </Reanimated.ScrollView>
     </Box>

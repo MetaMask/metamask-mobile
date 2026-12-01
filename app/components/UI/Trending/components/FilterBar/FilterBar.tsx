@@ -33,7 +33,7 @@ export const FilterButton: React.FC<FilterButtonProps> = ({
     isDisabled={disabled}
     variant={SelectButtonVariant.Primary}
     startIconName={iconName}
-    twClassName={twClassName ? `shrink-0 ${twClassName}` : 'shrink-0'}
+    className={twClassName ? `shrink-0 ${twClassName}` : 'shrink-0'}
   />
 );
 
