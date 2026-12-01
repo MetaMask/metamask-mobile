@@ -9,7 +9,10 @@ import React, {
 import {
   ActivityIndicator,
   FlatList,
+  type LayoutChangeEvent,
   type ListRenderItemInfo,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
   type ViewToken,
 } from 'react-native';
 import {
@@ -42,6 +45,8 @@ import { useVenueCapabilities } from '../../capabilities';
 import { PredictNextRoutes } from '../../navigation/routes';
 import type { PredictNextStackParamList } from '../../navigation/types';
 import { PredictEventCard } from '../../events/cards';
+import { LiveWindowVisibilityProvider } from '../../events/window/liveWindowVisibility';
+import { useLiveWindowCardEvents } from '../../hooks/useLiveWindowCardEvents';
 import type {
   PredictEntityId,
   PredictEvent,
@@ -224,10 +229,64 @@ const PredictFeedContent = ({
     isLoading,
     refetch,
   } = useFeed(venueId, activeTab.feedId, FEED_PARAMS);
-  const feedEvents = useMemo(
-    () => data?.pages.flatMap((page) => page.events) ?? [],
-    [data],
+  const activeTabIdRef = useRef(activeTab.id);
+  // The live block is the list's header, so it stays mounted when it
+  // scrolls out of view. Its cards release their live odds, index watch and
+  // Feed reads while no part of it is on screen. Like the viewable rows, the
+  // visibility belongs to the tab whose list reported it: each tab's list
+  // opens at the top, so its live block starts visible.
+  const [liveBlock, setLiveBlock] = useState({
+    tabId: initialTab.id,
+    isVisible: true,
+  });
+  const isLiveBlockVisible =
+    liveBlock.tabId === activeTab.id ? liveBlock.isVisible : true;
+  const liveBlockScrollRef = useRef({ height: 0, offsetY: 0 });
+  const updateLiveBlockVisibility = useCallback(() => {
+    const scroll = liveBlockScrollRef.current;
+    const tabId = activeTabIdRef.current;
+    const isVisible = scroll.offsetY < scroll.height;
+    // Same value most of the time: returning the same state skips the render.
+    setLiveBlock((current) =>
+      current.tabId === tabId && current.isVisible === isVisible
+        ? current
+        : { tabId, isVisible },
+    );
+  }, []);
+  const handleLiveBlockLayout = useCallback(
+    (event: LayoutChangeEvent) => {
+      liveBlockScrollRef.current.height = event.nativeEvent.layout.height;
+      updateLiveBlockVisibility();
+    },
+    [updateLiveBlockVisibility],
   );
+  const handleListScroll = useCallback(
+    (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+      liveBlockScrollRef.current.offsetY = event.nativeEvent.contentOffset.y;
+      updateLiveBlockVisibility();
+    },
+    [updateLiveBlockVisibility],
+  );
+  // Live Up/Down cards above the list, when the active tab has them (flag on
+  // and the Venue catalog serves their Feed key).
+  const liveWindowEvents = useLiveWindowCardEvents(
+    venueId,
+    activeTab.liveFeedId,
+    { isBlockVisible: isLiveBlockVisible },
+  );
+  // The standard Crypto Feed can list the windows the live block shows. An
+  // Event shows once: in the live block, with its one pair of watches.
+  // Keyed on the ids, not the array: a live quote makes a new array several
+  // times a second, and the standard list must not rebuild each time.
+  const liveWindowIds = liveWindowEvents.map((event) => event.id).join('|');
+  const feedEvents = useMemo(() => {
+    const liveIds = new Set(liveWindowIds ? liveWindowIds.split('|') : []);
+    return (
+      data?.pages
+        .flatMap((page) => page.events)
+        .filter((event) => !liveIds.has(event.id)) ?? []
+    );
+  }, [data, liveWindowIds]);
   // Viewable rows belong to the tab whose list reported them, so a switch
   // starts from the first-page fallback without resetting state on the press.
   const [viewable, setViewable] = useState<{
@@ -236,13 +295,16 @@ const PredictFeedContent = ({
   }>({ tabId: initialTab.id, eventIds: NO_EVENT_IDS });
   const viewableEventIds =
     viewable.tabId === activeTab.id ? viewable.eventIds : NO_EVENT_IDS;
-  const activeTabIdRef = useRef(activeTab.id);
   const feedEventIdsRef = useRef<ReadonlySet<PredictEntityId>>(new Set());
   // A deferred render can be discarded, so the refs only take what committed.
   useLayoutEffect(() => {
     activeTabIdRef.current = activeTab.id;
     feedEventIdsRef.current = new Set(feedEvents.map((event) => event.id));
   }, [activeTab.id, feedEvents]);
+  // The committed tab's list is a new one, scrolled to the top.
+  useLayoutEffect(() => {
+    liveBlockScrollRef.current.offsetY = 0;
+  }, [activeTab.id]);
   const viewabilityConfig = useRef({
     itemVisiblePercentThreshold: 10,
   }).current;
@@ -317,6 +379,31 @@ const PredictFeedContent = ({
     [onOpenEvent],
   );
 
+  // An element, not a render function: FlatList mounts a function as a
+  // component type, so a new function on each live quote would remount the
+  // cards (their chart, timers and `index` watch). An element keeps them.
+  const liveWindowsHeader = useMemo(
+    () =>
+      liveWindowEvents.length > 0 ? (
+        <LiveWindowVisibilityProvider isVisible={isLiveBlockVisible}>
+          <Box
+            testID={PredictFeedScreenTestIds.LIVE_WINDOWS}
+            className="gap-3 pb-3"
+            onLayout={handleLiveBlockLayout}
+          >
+            {liveWindowEvents.map((event) => (
+              <FeedEventRow
+                key={getEventKey(event)}
+                event={event}
+                onOpenEvent={onOpenEvent}
+              />
+            ))}
+          </Box>
+        </LiveWindowVisibilityProvider>
+      ) : null,
+    [handleLiveBlockLayout, isLiveBlockVisible, liveWindowEvents, onOpenEvent],
+  );
+
   const renderEmpty = useCallback(
     () => (
       <Box
@@ -344,13 +431,22 @@ const PredictFeedContent = ({
     return null;
   }, [isFetchingNextPage]);
 
-  let feedContent: React.ReactNode;
+  // Loading and error show in the list, under the live block, so a slow or
+  // failed standard Feed never hides the live cards. With no live cards the
+  // loader and the error fill the screen, as they did.
+  const hasLiveWindows = liveWindowEvents.length > 0;
+  let listEmpty: React.ReactElement | null = hasLiveWindows
+    ? null
+    : renderEmpty();
   if (isLoading) {
-    feedContent = <FeedLoading />;
+    listEmpty = <FeedLoading />;
   } else if (hasInitialError) {
-    feedContent = <FeedError onRetry={handleRetry} />;
-  } else {
-    feedContent = (
+    listEmpty = <FeedError onRetry={handleRetry} />;
+  }
+  const feedContent =
+    (isLoading || hasInitialError) && !hasLiveWindows ? (
+      listEmpty
+    ) : (
       <FlatList
         // One list per tab: a reused list keeps the previous tab's render
         // window and scroll offset, so every cached card would mount at once.
@@ -366,17 +462,19 @@ const PredictFeedContent = ({
         renderItem={renderItem}
         keyExtractor={getEventKey}
         ItemSeparatorComponent={EventSeparator}
-        ListEmptyComponent={renderEmpty}
+        ListHeaderComponent={liveWindowsHeader}
+        ListEmptyComponent={listEmpty}
         ListFooterComponent={renderFooter}
         contentContainerStyle={listContentContainerStyle}
         onEndReached={handleEndReached}
         onEndReachedThreshold={0.6}
         onViewableItemsChanged={onViewableItemsChanged}
         viewabilityConfig={viewabilityConfig}
+        onScroll={handleListScroll}
+        scrollEventThrottle={100}
         showsVerticalScrollIndicator={false}
       />
     );
-  }
 
   return (
     <FeedScreenFrame definition={definition} onBack={onBack}>
