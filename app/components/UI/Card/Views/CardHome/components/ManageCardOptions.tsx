@@ -160,9 +160,7 @@ const FundingTokenAvatar = ({ token }: { token: FundingTokenDisplayInput }) => {
         token.caipChainId ? (
           <BadgeNetwork
             src={getNetworkImageSource({
-              chainId: safeFormatChainIdToHex(
-                token.caipChainId,
-              ) as `0x${string}`,
+              chainId: safeFormatChainIdToHex(token.caipChainId),
             })}
           />
         ) : null
@@ -486,7 +484,7 @@ const ManageCardOptions = ({
                 'card.card_home.manage_card_options.view_card_details_description',
               )}
               onPress={onViewCardDetails}
-              startAccessory={
+              avatar={
                 <RowIcon
                   name={cardDetailsVisible ? IconName.EyeSlash : IconName.Eye}
                 />
