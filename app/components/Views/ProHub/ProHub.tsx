@@ -52,7 +52,7 @@ import { useMoneyAccountSinceInceptionInterest } from '../../UI/Money/hooks/useM
 import useMoneyPremiumAccountInterest from '../../UI/Money/hooks/useMoneyPremiumAccountInterest';
 import useMoneyPremiumVaultRate from '../../UI/Money/hooks/useMoneyPremiumVaultRate';
 import { formatCombinedSinceInceptionInterest } from '../../UI/Money/utils/formatCombinedSinceInceptionInterest';
-import PhysicalCardBanner from './components/PhysicalCardBanner';
+import UnlockMoreValue from './components/UnlockMoreValue';
 import MemberPricingOnTrades from './components/MemberPricingOnTrades';
 import HeaderBaseGlass from '../../../component-library/components-temp/HeaderBaseGlass';
 import ButtonIconGlass from '../../../component-library/components-temp/ButtonIconGlass';
@@ -299,6 +299,20 @@ const ProHub = () => {
 
           <SectionDivider marginVertical={5} />
 
+          {isAnnual && (
+            <>
+              <Box className="mt-2">
+                <UnlockMoreValue
+                  onPress={handleGetCard}
+                  isSubscriptionTrialing={isTrialing}
+                  cashbackRate={formatPercent(MOCK_PRO_HUB_STATS.musdBackRate)}
+                />
+              </Box>
+
+              <SectionDivider marginVertical={5} />
+            </>
+          )}
+
           <Box
             className="mb-4 mt-2 gap-y-4"
             testID={ProHubTestIds.LIFETIME_EARNINGS_SECTION}
@@ -321,18 +335,6 @@ const ProHub = () => {
               testID={ProHubTestIds.MUSD_BACK_ROW}
             />
           </Box>
-
-          {isAnnual && (
-            <>
-              <PhysicalCardBanner
-                onPress={isTrialing ? undefined : handleGetCard}
-                isSubscriptionTrialing={isTrialing}
-                cashbackRate={formatPercent(MOCK_PRO_HUB_STATS.musdBackRate)}
-              />
-
-              <SectionDivider marginVertical={5} />
-            </>
-          )}
 
           <MemberPricingOnTrades />
 

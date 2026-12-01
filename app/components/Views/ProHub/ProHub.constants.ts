@@ -27,7 +27,7 @@ export const MOCK_PRO_HUB_STATS: ProHubStats = {
   moneyBalance: '+$48.92',
   moneyBalanceApy: 7,
   musdBack: '$0.00',
-  musdBackRate: 3,
+  musdBackRate: 4,
 };
 
 export const ALSO_INCLUDED_ITEMS: AlsoIncludedItem[] = [

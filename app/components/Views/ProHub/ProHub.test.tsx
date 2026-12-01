@@ -551,14 +551,11 @@ describe('ProHub', () => {
       expect(lock).toBeOnTheScreen();
       expect(musdBackRow).toContainElement(lock);
       expect(queryByText(MOCK_PRO_HUB_STATS.musdBack)).toBeNull();
-      expect(getByTestId(ProHubTestIds.PHYSICAL_CARD_TITLE)).toHaveTextContent(
-        strings('pro_hub.physical_card.trial_title', {
-          rate: `${MOCK_PRO_HUB_STATS.musdBackRate}%`,
-        }),
-      );
       expect(
-        getByTestId(ProHubTestIds.PHYSICAL_CARD_DESCRIPTION),
-      ).toHaveTextContent(strings('pro_hub.physical_card.trial_description'));
+        getByTestId(ProHubTestIds.UNLOCK_MORE_VALUE_DESCRIPTION),
+      ).toHaveTextContent(
+        strings('pro_hub.unlock_more_value.trial_description'),
+      );
     });
 
     it('shows a lock instead of the mUSD back amount during a free trial', () => {
@@ -802,25 +799,27 @@ describe('ProHub', () => {
       ).toHaveTextContent(strings('pro_hub.membership.resume_failed'));
     });
 
-    it('renders the physical card banner with title and description', () => {
+    it('renders the unlock more value section with copy and action', () => {
       const { getByTestId } = renderProHub();
 
-      const banner = getByTestId(ProHubTestIds.PHYSICAL_CARD_BANNER);
-      const title = getByTestId(ProHubTestIds.PHYSICAL_CARD_TITLE);
-      const description = getByTestId(ProHubTestIds.PHYSICAL_CARD_DESCRIPTION);
+      const section = getByTestId(ProHubTestIds.UNLOCK_MORE_VALUE);
+      const rate = `${MOCK_PRO_HUB_STATS.musdBackRate}%`;
 
-      expect(banner).toBeOnTheScreen();
-      expect(title).toHaveTextContent(strings('pro_hub.physical_card.title'));
-      expect(description).toHaveTextContent(
-        strings('pro_hub.physical_card.description'),
+      expect(section).toBeOnTheScreen();
+      expect(
+        getByTestId(ProHubTestIds.UNLOCK_MORE_VALUE_TITLE),
+      ).toHaveTextContent(strings('pro_hub.unlock_more_value.title'));
+      expect(
+        getByTestId(ProHubTestIds.UNLOCK_MORE_VALUE_DESCRIPTION),
+      ).toHaveTextContent(
+        strings('pro_hub.unlock_more_value.description', { rate }),
       );
-      expect(banner).toHaveProp(
-        'accessibilityLabel',
-        `${strings('pro_hub.physical_card.title')}. ${strings('pro_hub.physical_card.description')}`,
+      expect(getByTestId(ProHubTestIds.GET_CARD_BUTTON)).toHaveTextContent(
+        strings('pro_hub.unlock_more_value.cta', { rate }),
       );
     });
 
-    it('hides the physical card banner for a monthly plan', () => {
+    it('hides the unlock more value section for a monthly plan', () => {
       const { queryByTestId } = renderProHub({
         subscriptions: [
           createPlusSubscription(
@@ -831,11 +830,11 @@ describe('ProHub', () => {
         ],
       });
 
-      expect(queryByTestId(ProHubTestIds.PHYSICAL_CARD_BANNER)).toBeNull();
-      expect(queryByTestId(ProHubTestIds.PHYSICAL_CARD_TITLE)).toBeNull();
+      expect(queryByTestId(ProHubTestIds.UNLOCK_MORE_VALUE)).toBeNull();
+      expect(queryByTestId(ProHubTestIds.UNLOCK_MORE_VALUE_TITLE)).toBeNull();
     });
 
-    it('hides the physical card banner for a monthly free trial', () => {
+    it('hides the unlock more value section for a monthly free trial', () => {
       const { queryByTestId } = renderProHub({
         subscriptions: [
           createPlusSubscription(
@@ -846,7 +845,7 @@ describe('ProHub', () => {
         ],
       });
 
-      expect(queryByTestId(ProHubTestIds.PHYSICAL_CARD_BANNER)).toBeNull();
+      expect(queryByTestId(ProHubTestIds.UNLOCK_MORE_VALUE)).toBeNull();
     });
 
     it('renders the member pricing section title', () => {
@@ -935,38 +934,31 @@ describe('ProHub', () => {
       expect(mockNavigate).toHaveBeenCalledWith(Routes.PRO_HUB.MEMBERSHIP);
     });
 
-    it('navigates to Card when physical card banner is pressed', () => {
+    it('navigates to Card when the get card button is pressed', () => {
       const { getByTestId } = renderProHub();
 
-      fireEvent.press(getByTestId(ProHubTestIds.PHYSICAL_CARD_BANNER));
+      fireEvent.press(getByTestId(ProHubTestIds.GET_CARD_BUTTON));
 
       expect(mockNavigate).toHaveBeenCalledWith(Routes.ONBOARDING.HOME_NAV, {
         screen: Routes.CARD.ROOT,
       });
     });
 
-    it('shows unlock copy and does not navigate when the banner is pressed during a free trial', () => {
+    it('shows unlock copy and does not navigate when the button is pressed during a free trial', () => {
       const { getByTestId } = renderProHub({ isTrialing: true });
 
-      const banner = getByTestId(ProHubTestIds.PHYSICAL_CARD_BANNER);
+      const button = getByTestId(ProHubTestIds.GET_CARD_BUTTON);
 
-      expect(getByTestId(ProHubTestIds.PHYSICAL_CARD_TITLE)).toHaveTextContent(
-        strings('pro_hub.physical_card.trial_title', {
-          rate: `${MOCK_PRO_HUB_STATS.musdBackRate}%`,
-        }),
-      );
       expect(
-        getByTestId(ProHubTestIds.PHYSICAL_CARD_DESCRIPTION),
-      ).toHaveTextContent(strings('pro_hub.physical_card.trial_description'));
-      expect(banner).toHaveProp(
-        'accessibilityLabel',
-        `${strings('pro_hub.physical_card.trial_title', {
-          rate: `${MOCK_PRO_HUB_STATS.musdBackRate}%`,
-        })}. ${strings('pro_hub.physical_card.trial_description')}`,
+        getByTestId(ProHubTestIds.UNLOCK_MORE_VALUE_DESCRIPTION),
+      ).toHaveTextContent(
+        strings('pro_hub.unlock_more_value.trial_description'),
       );
-      expect(banner).not.toHaveProp('onPress');
+      expect(button.props.accessibilityState).toEqual(
+        expect.objectContaining({ disabled: true }),
+      );
 
-      fireEvent.press(banner);
+      fireEvent.press(button);
 
       expect(mockNavigate).not.toHaveBeenCalled();
     });
