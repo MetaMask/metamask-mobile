@@ -27,9 +27,17 @@ export interface SourceOfIncomeParams {
   headlessSessionId?: string;
 }
 
+/**
+ * Submitted value for the open-ended top bucket (50K+). This is NOT the
+ * "upper bound + 1" convention the previous top bucket used ('10001'): it was
+ * explicitly specified as 50.1K, so it is submitted as '50100'.
+ */
+const MONTHLY_VOLUME_TOP_BUCKET_VALUE = '50100';
+
+// Each bounded bucket submits its upper bound as a string.
 const MONTHLY_VOLUME_RANGES: { labelKey: string; value: string }[] = [
   {
-    labelKey: 'deposit.source_of_income.monthly_volume_under_1000',
+    labelKey: 'deposit.source_of_income.monthly_volume_0_1000',
     value: '1000',
   },
   {
@@ -41,8 +49,16 @@ const MONTHLY_VOLUME_RANGES: { labelKey: string; value: string }[] = [
     value: '10000',
   },
   {
-    labelKey: 'deposit.source_of_income.monthly_volume_over_10000',
-    value: '10001',
+    labelKey: 'deposit.source_of_income.monthly_volume_10000_25000',
+    value: '25000',
+  },
+  {
+    labelKey: 'deposit.source_of_income.monthly_volume_25000_50000',
+    value: '50000',
+  },
+  {
+    labelKey: 'deposit.source_of_income.monthly_volume_over_50000',
+    value: MONTHLY_VOLUME_TOP_BUCKET_VALUE,
   },
 ];
 

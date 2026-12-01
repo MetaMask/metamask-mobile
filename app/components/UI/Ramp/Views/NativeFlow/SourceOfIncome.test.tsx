@@ -152,7 +152,7 @@ describe('SourceOfIncome', () => {
         title: 'deposit.source_of_income.monthly_volume_label',
         options: [
           {
-            name: 'deposit.source_of_income.monthly_volume_under_1000',
+            name: 'deposit.source_of_income.monthly_volume_0_1000',
             value: '1000',
           },
           {
@@ -164,8 +164,16 @@ describe('SourceOfIncome', () => {
             value: '10000',
           },
           {
-            name: 'deposit.source_of_income.monthly_volume_over_10000',
-            value: '10001',
+            name: 'deposit.source_of_income.monthly_volume_10000_25000',
+            value: '25000',
+          },
+          {
+            name: 'deposit.source_of_income.monthly_volume_25000_50000',
+            value: '50000',
+          },
+          {
+            name: 'deposit.source_of_income.monthly_volume_over_50000',
+            value: '50100',
           },
         ],
       }),
@@ -183,7 +191,7 @@ describe('SourceOfIncome', () => {
     };
     expect(params.options).toEqual([
       {
-        name: 'localized:deposit.source_of_income.monthly_volume_under_1000',
+        name: 'localized:deposit.source_of_income.monthly_volume_0_1000',
         value: '1000',
       },
       {
@@ -195,8 +203,16 @@ describe('SourceOfIncome', () => {
         value: '10000',
       },
       {
-        name: 'localized:deposit.source_of_income.monthly_volume_over_10000',
-        value: '10001',
+        name: 'localized:deposit.source_of_income.monthly_volume_10000_25000',
+        value: '25000',
+      },
+      {
+        name: 'localized:deposit.source_of_income.monthly_volume_25000_50000',
+        value: '50000',
+      },
+      {
+        name: 'localized:deposit.source_of_income.monthly_volume_over_50000',
+        value: '50100',
       },
     ]);
   });
@@ -490,52 +506,23 @@ describe('SourceOfIncome', () => {
       expect(mockSubmitSourceOfIncome).toHaveBeenCalledWith('1000', 'savings');
     });
 
-    it('submits with "1000" for under €1,000 range', async () => {
+    it.each([
+      ['1000', '€0 – €1K'],
+      ['5000', '€1K – €5K'],
+      ['10000', '€5K – €10K'],
+      ['25000', '€10K – €25K'],
+      ['50000', '€25K – €50K'],
+      ['50100', '€50K+'],
+    ])('submits with "%s" for the %s range', async (value) => {
       const utils = renderScreen();
-      selectMonthlyVolume(utils, '1000');
+      selectMonthlyVolume(utils, value);
       selectSourceOfFunds(utils);
       await act(async () => {
         fireEvent.press(
           utils.getByText('deposit.source_of_income.continue_button'),
         );
       });
-      expect(mockSubmitSourceOfIncome).toHaveBeenCalledWith('1000', 'savings');
-    });
-
-    it('submits with "5000" for €1,000 – €5,000 range', async () => {
-      const utils = renderScreen();
-      selectMonthlyVolume(utils, '5000');
-      selectSourceOfFunds(utils);
-      await act(async () => {
-        fireEvent.press(
-          utils.getByText('deposit.source_of_income.continue_button'),
-        );
-      });
-      expect(mockSubmitSourceOfIncome).toHaveBeenCalledWith('5000', 'savings');
-    });
-
-    it('submits with "10000" for €5,000 – €10,000 range', async () => {
-      const utils = renderScreen();
-      selectMonthlyVolume(utils, '10000');
-      selectSourceOfFunds(utils);
-      await act(async () => {
-        fireEvent.press(
-          utils.getByText('deposit.source_of_income.continue_button'),
-        );
-      });
-      expect(mockSubmitSourceOfIncome).toHaveBeenCalledWith('10000', 'savings');
-    });
-
-    it('submits with "10001" for over €10,000 range', async () => {
-      const utils = renderScreen();
-      selectMonthlyVolume(utils, '10001');
-      selectSourceOfFunds(utils);
-      await act(async () => {
-        fireEvent.press(
-          utils.getByText('deposit.source_of_income.continue_button'),
-        );
-      });
-      expect(mockSubmitSourceOfIncome).toHaveBeenCalledWith('10001', 'savings');
+      expect(mockSubmitSourceOfIncome).toHaveBeenCalledWith(value, 'savings');
     });
   });
 });
