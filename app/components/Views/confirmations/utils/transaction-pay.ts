@@ -347,6 +347,9 @@ export function applyMoneyAccountOverride(
     TransactionType.predictWithdraw,
   ]);
   const isWithdraw = isTransactionPayWithdraw(transactionMeta);
+  const isMoneyAccountDeposit = hasTransactionType(transactionMeta, [
+    TransactionType.moneyAccountDeposit,
+  ]);
 
   Engine.context.TransactionPayController.setTransactionConfig(
     transactionId,
@@ -357,6 +360,9 @@ export function applyMoneyAccountOverride(
       }
       if (!isWithdraw && moneyAccountAddress) {
         config.refundTo = moneyAccountAddress as Hex;
+      }
+      if (!isWithdraw && !isMoneyAccountDeposit && config.isMaxAmount) {
+        config.isMaxAmount = false;
       }
     },
   );

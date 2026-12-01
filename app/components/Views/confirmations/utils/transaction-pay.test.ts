@@ -1074,6 +1074,43 @@ describe('Transaction Pay Utils', () => {
 
       expect(fp.selectedPaymentMethodId).toBeUndefined();
     });
+
+    it.each([
+      TransactionType.predictDeposit,
+      TransactionType.perpsDeposit,
+    ] as const)(
+      'clears stale isMaxAmount synchronously for %s',
+      (transactionType) => {
+        applyMoneyAccountOverride(
+          TRANSACTION_ID,
+          MONEY_ADDRESS,
+          buildTransactionMeta(transactionType),
+        );
+
+        const config: Record<string, unknown> = { isMaxAmount: true };
+        setTransactionConfigMock.mock.calls[0][1](config);
+
+        expect(config.paymentOverride).toBe(PaymentOverride.MoneyAccount);
+        expect(config.isMaxAmount).toBe(false);
+      },
+    );
+
+    it.each([
+      TransactionType.predictWithdraw,
+      TransactionType.moneyAccountDeposit,
+    ] as const)('preserves isMaxAmount for %s', (transactionType) => {
+      applyMoneyAccountOverride(
+        TRANSACTION_ID,
+        MONEY_ADDRESS,
+        buildTransactionMeta(transactionType),
+      );
+
+      const config: Record<string, unknown> = { isMaxAmount: true };
+      setTransactionConfigMock.mock.calls[0][1](config);
+
+      expect(config.paymentOverride).toBe(PaymentOverride.MoneyAccount);
+      expect(config.isMaxAmount).toBe(true);
+    });
   });
 
   describe('formatAmountForDisplay', () => {

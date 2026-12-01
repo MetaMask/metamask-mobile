@@ -11,6 +11,7 @@ import {
   selectPaymentOverrideByTransactionId,
   selectTransactionPayIsMaxAmountByTransactionId,
 } from '../../../../../../selectors/transactionPayController';
+import { isTransactionPayWithdraw } from '../../../utils/transaction';
 import { useTransactionMetadataRequest } from '../../transactions/useTransactionMetadataRequest';
 
 /**
@@ -35,6 +36,7 @@ export function useClearPaymentOverride() {
   const isMoneyAccountDeposit = hasTransactionType(transactionMeta, [
     TransactionType.moneyAccountDeposit,
   ]);
+  const isWithdraw = isTransactionPayWithdraw(transactionMeta);
 
   return useCallback(() => {
     if (transactionId && paymentOverride) {
@@ -45,8 +47,17 @@ export function useClearPaymentOverride() {
           config.refundTo = undefined;
           config.atomic =
             isMoneyAccountDeposit && isMaxAmount ? false : undefined;
+          if (isMaxAmount && !isWithdraw && !isMoneyAccountDeposit) {
+            config.isMaxAmount = false;
+          }
         },
       );
     }
-  }, [isMaxAmount, isMoneyAccountDeposit, paymentOverride, transactionId]);
+  }, [
+    isMaxAmount,
+    isMoneyAccountDeposit,
+    isWithdraw,
+    paymentOverride,
+    transactionId,
+  ]);
 }
