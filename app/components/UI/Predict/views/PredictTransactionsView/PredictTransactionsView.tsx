@@ -19,6 +19,7 @@ import {
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { Image } from 'expo-image';
 import { useNavigation } from '@react-navigation/native';
+import { PullToRefresh } from '../../../../../component-library/components-temp/PullToRefresh';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
 import PredictActivity from '../../components/PredictActivity/PredictActivity';
 import {
@@ -588,26 +589,33 @@ const PredictTransactionsView: React.FC<PredictTransactionsViewProps> = ({
       </Box>
     ))
   ) : (
-    <SectionList<HistoryItem, ActivitySection>
-      sections={sections}
-      keyExtractor={keyExtractor}
-      renderItem={renderItem}
-      renderSectionHeader={renderSectionHeader}
-      contentContainerStyle={tw.style('p-2', containerStyle)}
-      showsVerticalScrollIndicator={false}
-      style={tw.style('flex-1')}
-      stickySectionHeadersEnabled
+    <PullToRefresh
       refreshing={isRefetching}
-      onRefresh={() => {
-        void handleRefresh();
-      }}
-      onEndReached={handleEndReached}
-      onEndReachedThreshold={0.5}
-      ListFooterComponent={renderFooter}
-      maxToRenderPerBatch={20}
-      initialNumToRender={20}
-      windowSize={12}
-    />
+      onRefresh={handleRefresh}
+      isActive={isVisible ?? true}
+    >
+      {({ scrollProps, refreshControl, renderScrollComponent }) => (
+        <SectionList<HistoryItem, ActivitySection>
+          sections={sections}
+          keyExtractor={keyExtractor}
+          renderItem={renderItem}
+          renderSectionHeader={renderSectionHeader}
+          contentContainerStyle={tw.style('p-2', containerStyle)}
+          showsVerticalScrollIndicator={false}
+          style={tw.style('flex-1')}
+          stickySectionHeadersEnabled
+          {...scrollProps}
+          renderScrollComponent={renderScrollComponent}
+          refreshControl={refreshControl}
+          onEndReached={handleEndReached}
+          onEndReachedThreshold={0.5}
+          ListFooterComponent={renderFooter}
+          maxToRenderPerBatch={20}
+          initialNumToRender={20}
+          windowSize={12}
+        />
+      )}
+    </PullToRefresh>
   );
 
   return <Box className="flex-1">{renderContent}</Box>;

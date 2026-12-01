@@ -1,6 +1,11 @@
 import React, { useCallback, useContext, useMemo, useState } from 'react';
-import { Modal, RefreshControl, View } from 'react-native';
-import { useNavigation, NavigationProp } from '@react-navigation/native';
+import { Modal, View } from 'react-native';
+import { PullToRefresh } from '../../../../component-library/components-temp/PullToRefresh';
+import {
+  useIsFocused,
+  useNavigation,
+  NavigationProp,
+} from '@react-navigation/native';
 import { useSelector } from 'react-redux';
 import {
   Box,
@@ -44,7 +49,6 @@ import PerpsSectionProvider from '../feeds/perps/PerpsSectionProvider';
 import TopTradersSection from '../../Homepage/Sections/TopTraders/TopTradersSection';
 import { PERP_CHAINS } from '../../shared/top-traders-constants';
 import ModalSafeAreaProvider from '../../../../component-library/components-temp/ModalSafeAreaProvider';
-import { useTheme } from '../../../../util/theme';
 import type { TabProps } from '../hooks/useExploreRefresh';
 import { PerpsTabSelectorsIDs } from '../../../UI/Perps/Perps.testIds';
 import { getHardwareTier } from '../../../../util/deviceCapability';
@@ -87,7 +91,7 @@ const PerpsTabListHeader: React.FC<{
 export const PerpsTabContent: React.FC<
   Pick<TabProps, 'refreshing' | 'onRefresh'>
 > = ({ refreshing, onRefresh }) => {
-  const { colors } = useTheme();
+  const isFocused = useIsFocused();
   const perpsNavigation =
     useNavigation<NavigationProp<PerpsNavigationParamList>>();
   const isPerpsEnabled = useSelector(selectPerpsEnabledFlag);
@@ -282,18 +286,6 @@ export const PerpsTabContent: React.FC<
     sortBy,
   ]);
 
-  const refreshControl = useMemo(
-    () => (
-      <RefreshControl
-        refreshing={refreshing}
-        onRefresh={onRefresh}
-        tintColor={colors.icon.default}
-        colors={[colors.primary.default]}
-      />
-    ),
-    [refreshing, onRefresh, colors],
-  );
-
   const stickyHeader = useMemo(
     () => (
       // The top padding gives the pinned bar the same gap below the Explore
@@ -333,23 +325,35 @@ export const PerpsTabContent: React.FC<
 
   return (
     <>
-      <PerpsMarketList
-        contentContainerStyle={tw.style(
-          `pt-3 pb-[${16 + floatingTabBarInset}px]`,
+      <PullToRefresh
+        refreshing={refreshing}
+        onRefresh={onRefresh}
+        isActive={isFocused}
+      >
+        {({ scrollProps, refreshControl, renderScrollComponent }) => (
+          <View collapsable={false} style={tw.style('flex-1')}>
+            <PerpsMarketList
+              contentContainerStyle={tw.style(
+                `pt-3 pb-[${16 + floatingTabBarInset}px]`,
+              )}
+              markets={showFavoritesOnly || isLoading ? [] : markets}
+              keepHeaderHiddenOnReset
+              emptyComponent={emptyComponent}
+              onMarketPress={handleMarketPress}
+              ListHeaderComponent={listHeader}
+              // No filter bar until there are markets to count.
+              stickyHeader={isLoading ? null : stickyHeader}
+              sortBy={sortBy}
+              showBadge={false}
+              filterKey={`${marketTypeFilter}|${showFavoritesOnly}`}
+              scrollProps={scrollProps}
+              renderScrollComponent={renderScrollComponent}
+              refreshControl={refreshControl}
+              testID={PerpsTabSelectorsIDs.MARKET_LIST}
+            />
+          </View>
         )}
-        markets={showFavoritesOnly || isLoading ? [] : markets}
-        keepHeaderHiddenOnReset
-        emptyComponent={emptyComponent}
-        onMarketPress={handleMarketPress}
-        ListHeaderComponent={listHeader}
-        // No filter bar until there are markets to count.
-        stickyHeader={isLoading ? null : stickyHeader}
-        sortBy={sortBy}
-        showBadge={false}
-        filterKey={`${marketTypeFilter}|${showFavoritesOnly}`}
-        refreshControl={refreshControl}
-        testID={PerpsTabSelectorsIDs.MARKET_LIST}
-      />
+      </PullToRefresh>
       {isSortSheetVisible && (
         // Rendered in a Modal so the sheet and backdrop cover the whole screen
         // (above the floating tab bar) instead of being clipped to the tab.

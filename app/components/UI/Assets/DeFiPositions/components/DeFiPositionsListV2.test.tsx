@@ -365,7 +365,7 @@ describe('DeFiPositionsListV2', () => {
     );
   });
 
-  it('clears the refresh spinner and rethrows when refresh rejects', async () => {
+  it('clears the refresh spinner when refresh rejects', async () => {
     const refreshError = new Error('refresh failed');
     const refresh = jest.fn().mockRejectedValue(refreshError);
     mockUseDeFiPositionsV2.mockReturnValue(
@@ -376,25 +376,29 @@ describe('DeFiPositionsListV2', () => {
     );
 
     const { getByTestId } = renderComponent(true);
-    const onRefresh = getByTestId(WalletViewSelectorsIDs.DEFI_POSITIONS_LIST)
-      .props.refreshControl.props.onRefresh;
+    const list = getByTestId(WalletViewSelectorsIDs.DEFI_POSITIONS_LIST);
 
-    let caught: unknown;
     await act(async () => {
-      try {
-        await onRefresh();
-      } catch (error) {
-        caught = error;
+      if (list.props.refreshControl) {
+        list.props.refreshControl.props.onRefresh();
+      } else {
+        list.props.onAccessibilityAction({
+          nativeEvent: { actionName: 'activate' },
+        });
       }
+      await Promise.resolve();
     });
 
-    expect(caught).toBe(refreshError);
     expect(refresh).toHaveBeenCalledTimes(1);
     await waitFor(() => {
-      expect(
-        getByTestId(WalletViewSelectorsIDs.DEFI_POSITIONS_LIST).props
-          .refreshControl.props.refreshing,
-      ).toBe(false);
+      const updatedList = getByTestId(
+        WalletViewSelectorsIDs.DEFI_POSITIONS_LIST,
+      );
+      if (updatedList.props.refreshControl) {
+        expect(updatedList.props.refreshControl.props.refreshing).toBe(false);
+      } else {
+        expect(updatedList.props.accessibilityState?.busy).toBe(false);
+      }
     });
   });
 

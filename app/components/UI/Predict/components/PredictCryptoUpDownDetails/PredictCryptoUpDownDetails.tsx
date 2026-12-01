@@ -5,12 +5,8 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import {
-  Pressable,
-  RefreshControl,
-  ScrollView,
-  useWindowDimensions,
-} from 'react-native';
+import { Pressable, useWindowDimensions } from 'react-native';
+import { PullToRefreshScrollView } from '../../../../../component-library/components-temp/PullToRefresh';
 import { Image } from 'expo-image';
 import { useSelector } from 'react-redux';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -29,7 +25,6 @@ import {
   TextVariant,
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
-import { useTheme } from '../../../../../util/theme';
 import HeaderCompactStandard from '../../../../../component-library/components-temp/HeaderCompactStandard';
 import HeaderStandardGlass from '../../../../../component-library/components-temp/HeaderStandardGlass';
 import { selectPredictBrandRefreshEnabled } from '../../../../../selectors/featureFlagController/predictBrandRefresh';
@@ -143,7 +138,6 @@ const PredictCryptoUpDownDetails: React.FC<PredictCryptoUpDownDetailsProps> = ({
   isClaimPending = false,
 }) => {
   const tw = useTailwind();
-  const { colors } = useTheme();
   const isBrandRefresh = useSelector(selectPredictBrandRefreshEnabled) === true;
   const { height: windowHeight } = useWindowDimensions();
   const [selectedMarket, setSelectedMarket] =
@@ -618,19 +612,15 @@ const PredictCryptoUpDownDetails: React.FC<PredictCryptoUpDownDetailsProps> = ({
         <HeaderCompactStandard {...headerProps} />
       )}
 
-      <ScrollView
-        testID={PredictCryptoUpDownDetailsSelectorsIDs.SCROLL_VIEW}
-        style={tw.style('flex-1')}
-        contentContainerStyle={tw.style('pb-4')}
-        showsVerticalScrollIndicator={false}
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={onRefresh}
-            tintColor={colors.primary.default}
-            colors={[colors.primary.default]}
-          />
-        }
+      <PullToRefreshScrollView
+        refreshing={refreshing}
+        onRefresh={onRefresh ?? NOOP}
+        scrollViewProps={{
+          testID: PredictCryptoUpDownDetailsSelectorsIDs.SCROLL_VIEW,
+          style: tw.style('flex-1'),
+          contentContainerStyle: tw.style('pb-4'),
+          showsVerticalScrollIndicator: false,
+        }}
       >
         <Box testID={PredictCryptoUpDownDetailsSelectorsIDs.TITLE_SECTION}>
           <TitleSubpage
@@ -798,7 +788,7 @@ const PredictCryptoUpDownDetails: React.FC<PredictCryptoUpDownDetailsProps> = ({
             <PredictCryptoUpDownPositions rows={seriesPositionRows} />
           </Box>
         )}
-      </ScrollView>
+      </PullToRefreshScrollView>
 
       {shouldRenderActions && (
         <Box className="px-4 pb-8">

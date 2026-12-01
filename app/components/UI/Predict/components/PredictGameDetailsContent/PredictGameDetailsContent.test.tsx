@@ -511,7 +511,7 @@ describe('PredictGameDetailsContent', () => {
       expect(scrollView.props.refreshControl.props.refreshing).toBe(true);
     });
 
-    it('passes onRefresh callback to RefreshControl', () => {
+    it('passes onRefresh callback to RefreshControl', async () => {
       const market = createMockMarket();
 
       const { UNSAFE_getByType } = render(
@@ -527,9 +527,18 @@ describe('PredictGameDetailsContent', () => {
       const { ScrollView } = jest.requireActual('react-native');
       const scrollView = UNSAFE_getByType(ScrollView);
 
-      expect(scrollView.props.refreshControl.props.onRefresh).toBe(
-        mockOnRefresh,
-      );
+      await act(async () => {
+        if (scrollView.props.refreshControl) {
+          scrollView.props.refreshControl.props.onRefresh();
+        } else {
+          scrollView.props.onAccessibilityAction({
+            nativeEvent: { actionName: 'activate' },
+          });
+        }
+        await Promise.resolve();
+      });
+
+      expect(mockOnRefresh).toHaveBeenCalledTimes(1);
     });
   });
 
