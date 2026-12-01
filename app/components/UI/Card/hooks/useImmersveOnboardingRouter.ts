@@ -21,7 +21,10 @@ import { MetaMetricsEvents } from '../../../../core/Analytics';
 import Engine from '../../../../core/Engine';
 import { CardProviderIds } from '../../../../core/Engine/controllers/card-controller/provider-types';
 import { useAnalytics } from '../../../hooks/useAnalytics/useAnalytics';
-import type { ImmersveNextAction } from '../util/immersvePrerequisites';
+import {
+  autoOpensKycWebview,
+  type ImmersveNextAction,
+} from '../util/immersvePrerequisites';
 import { CardActions, withCardProvider } from '../util/metrics';
 
 interface RouteContext {
@@ -56,11 +59,15 @@ function isMoneyAccountFundingCountry(
 function destinationForAction(
   action: ImmersveNextAction,
   skipFundingApproval?: boolean,
+  hasExistingCard?: boolean,
 ): string {
   switch (action.type) {
     case 'contact':
       return Routes.CARD.ONBOARDING.SIGN_UP;
     case 'kyc':
+      return hasExistingCard
+        ? Routes.CARD.HOME
+        : Routes.CARD.ONBOARDING.KYC_PROCESSING;
     case 'pending':
     case 'expected_spend':
       return Routes.CARD.ONBOARDING.KYC_PROCESSING;
@@ -124,7 +131,11 @@ export const useImmersveOnboardingRouter = () => {
             withCardProvider(CardProviderIds.Immersve, {
               action: CardActions.IMMERSVE_ONBOARDING_ROUTED,
               next_action: action.type,
-              destination: destinationForAction(action, skipFundingApproval),
+              destination: destinationForAction(
+                action,
+                skipFundingApproval,
+                hasExistingCard,
+              ),
             }),
           )
           .build(),
@@ -181,10 +192,18 @@ export const useImmersveOnboardingRouter = () => {
         case 'kyc':
         case 'pending':
         case 'expected_spend':
+          // Card Home shows the re-verification banner for an existing card.
+          if (action.type === 'kyc' && hasExistingCard) {
+            goToCardHome();
+            break;
+          }
           Engine.context.CardController.setSignInLinkStage('identity');
           goToOnboarding(Routes.CARD.ONBOARDING.KYC_PROCESSING, {
             countryKey,
-            kycUrl: action.type === 'kyc' ? action.url : undefined,
+            kycUrl:
+              action.type === 'kyc' && autoOpensKycWebview(action.ctaHint)
+                ? action.url
+                : undefined,
           });
           break;
         case 'funding':

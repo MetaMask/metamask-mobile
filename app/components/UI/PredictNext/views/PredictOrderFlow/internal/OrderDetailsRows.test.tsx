@@ -182,24 +182,66 @@ describe('OrderDetailsRows', () => {
     expect(view.queryByTestId(PredictOrderFlowTestIds.DETAILS_FEES)).toBeNull();
   });
 
-  it('renders a Cash Out with gross Proceeds as the order and Net Proceeds as the Total', () => {
-    const sellPreview = {
-      action: 'sell',
-      requestedContracts: 75,
-      estimatedContracts: 70,
-      averagePrice: '0.4800',
-      limitPrice: '0.4000',
-      fee: '0.34',
-      feeBreakdown: [
-        { source: 'venue', amount: '0.17' },
-        { source: 'metamask', amount: '0.17' },
-      ],
-      estimatedProceeds: '33.60',
-      estimatedNetProceeds: '33.26',
-    } as unknown as PredictSellOrderPreview;
+  const sellPreview = {
+    action: 'sell',
+    requestedContracts: 75,
+    estimatedContracts: 70,
+    averagePrice: '0.4800',
+    limitPrice: '0.4000',
+    fee: '0.34',
+    feeBreakdown: [
+      { source: 'venue', amount: '0.17' },
+      { source: 'metamask', amount: '0.17' },
+    ],
+    estimatedProceeds: '33.60',
+    estimatedNetProceeds: '33.26',
+  } as unknown as PredictSellOrderPreview;
 
+  it('shows the signed full-fill proceeds of a Cash Out, which the Cash out tap approves', () => {
     const view = render(
-      <OrderDetailsRows preview={sellPreview} maxCost="19.89" />,
+      <OrderDetailsRows preview={sellPreview} proceedsIfFullyFilled="28.50" />,
+    );
+
+    expect(
+      view.getByText(
+        strings('predict_next.order_preview.proceeds_if_fully_filled'),
+      ),
+    ).toBeOnTheScreen();
+    expect(textOf(view, PredictOrderFlowTestIds.SIGNED_PROCEEDS)).toBe(
+      '$28.50',
+    );
+    expect(
+      view.queryByText(strings('predict_next.order_preview.max_cost')),
+    ).toBeNull();
+  });
+
+  it('shows a dash for the signed proceeds until the phone has checked the quote', () => {
+    const view = render(<OrderDetailsRows preview={sellPreview} />);
+
+    expect(textOf(view, PredictOrderFlowTestIds.SIGNED_PROCEEDS)).toBe('—');
+  });
+
+  it('keeps the signed proceeds off a buy', () => {
+    const view = render(
+      <OrderDetailsRows
+        preview={basePreview}
+        maxCost="19.89"
+        proceedsIfFullyFilled="28.50"
+      />,
+    );
+
+    expect(
+      view.queryByTestId(PredictOrderFlowTestIds.SIGNED_PROCEEDS),
+    ).toBeNull();
+  });
+
+  it('renders a Cash Out with gross Proceeds as the order and Net Proceeds as the Total', () => {
+    const view = render(
+      <OrderDetailsRows
+        preview={sellPreview}
+        maxCost="19.89"
+        proceedsIfFullyFilled="28.50"
+      />,
     );
 
     expect(
