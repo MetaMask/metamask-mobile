@@ -188,12 +188,23 @@ export const renderPredictSearchScreen = (
 
 export const renderPredictEventScreen = (
   initialParams: PredictNextEventParams,
+  {
+    remoteFeatureFlags = {},
+    privacyMode = false,
+  }: {
+    remoteFeatureFlags?: Record<string, unknown>;
+    privacyMode?: boolean;
+  } = {},
 ) =>
   renderScreenWithRoutes(
     EventScreen,
     { name: PredictNextRoutes.EVENT },
     [{ name: PredictNextRoutes.HOME, Component: HomeScreen }],
-    { state: initialStatePredictNext().build() },
+    {
+      state: initialStatePredictNext(privacyMode)
+        .withRemoteFeatureFlags(remoteFeatureFlags)
+        .build(),
+    },
     { ...initialParams },
   );
 
