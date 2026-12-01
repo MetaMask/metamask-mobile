@@ -4041,6 +4041,9 @@
       "time_left_minutes": "{{minutes}} minutes left",
       "time_left_one_minute": "1 minute left",
       "time_left_under_one_minute": "less than 1 minute left",
+      "time_minutes": "{{minutes}} minutes",
+      "time_one_minute": "1 minute",
+      "time_under_one_minute": "less than 1 minute",
       "side_up": "Up",
       "side_down": "Down",
       "chart_accessibility_label": "Price {{price}}, {{delta}}",
@@ -4057,6 +4060,8 @@
       "settlement_description": "This market settles on the average {{coin}} price over the last {{seconds}} seconds before it closes, as reported by the {{index}} index. It doesn’t settle on the price at the exact moment it closes.",
       "settlement_disclaimer": "This information may be incomplete. Kalshi sets the market rules and decides the final result.",
       "live": "Live",
+      "opens_in": "Opens in",
+      "status_upcoming_accessibility_label": "Opens in {{time}}",
       "current_price": "Current price",
       "final_price": "Final price",
       "chart_target": "Target",
@@ -4064,6 +4069,8 @@
       "chart_stale": "The live price is delayed.",
       "awaiting_result": "Waiting for the result",
       "result_won": "{{outcome}} won",
+      "result_disputed": "Result disputed",
+      "result_slow": "This is taking longer than usual. Pull down to check again.",
       "next_round": "Go to the next round"
     },
     "event": {

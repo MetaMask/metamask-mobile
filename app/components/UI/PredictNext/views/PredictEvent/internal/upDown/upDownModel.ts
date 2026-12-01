@@ -2,26 +2,27 @@ import type {
   LivelineChartProps,
   LivelinePoint,
 } from '../../../../../Charts/LivelineChart/LivelineChart.types';
-import type {
-  LiveIndexSeries,
-  LiveIndexSeriesStatus,
-} from '../../../../events/window';
 import type { PredictIndexPoint } from '../../../../contracts/v1/liveData';
+import {
+  WINDOW_FINAL_STRETCH_MS,
+  type LiveIndexSeriesStatus,
+} from '../../../../events/window';
 import type { PredictMarket } from '../../../../types';
 
 /** The last stretch of a window: the countdown turns red, as on the card. */
-export const UP_DOWN_FINAL_SECONDS_MS = 60_000;
+export const UP_DOWN_FINAL_SECONDS_MS = WINDOW_FINAL_STRETCH_MS;
 
 /**
  * The page states of an Up/Down window.
  *
+ * - `upcoming`: the window has not opened yet (a link to the next round, or to one further ahead).
  * - `live`: the window is open and trades.
  * - `closed`: the window is over (or its Market stopped trading) and the result is not known yet.
  * - `resolved`: the Market has a `result`.
  *
  * The last 60 seconds are still `live`: only the countdown shows them.
  */
-export type UpDownPagePhase = 'live' | 'closed' | 'resolved';
+export type UpDownPagePhase = 'upcoming' | 'live' | 'closed' | 'resolved';
 
 const ENDED_MARKET_STATUSES: ReadonlySet<PredictMarket['status']> = new Set([
   'closed',
@@ -34,6 +35,7 @@ const ENDED_MARKET_STATUSES: ReadonlySet<PredictMarket['status']> = new Set([
 export const getUpDownPagePhase = (
   market: PredictMarket,
   isWindowOver: boolean,
+  hasOpened = true,
 ): UpDownPagePhase => {
   if (market.result !== undefined) {
     return 'resolved';
@@ -41,7 +43,7 @@ export const getUpDownPagePhase = (
   if (isWindowOver || ENDED_MARKET_STATUSES.has(market.status)) {
     return 'closed';
   }
-  return 'live';
+  return hasOpened ? 'live' : 'upcoming';
 };
 
 /**
@@ -261,23 +263,6 @@ export const parseWindowNumber = (
   }
   const parsed = Number(value);
   return Number.isFinite(parsed) ? parsed : undefined;
-};
-
-/**
- * The price that settled the window: the backend's `settledPrice`, else the
- * final settlement average of the live series, else `undefined`.
- */
-export const getSettledPrice = (
-  settledPrice: string | null | undefined,
-  latest: LiveIndexSeries['latest'],
-): string | undefined => {
-  if (settledPrice) {
-    return settledPrice;
-  }
-  if (latest?.settlementAverage?.final) {
-    return latest.settlementAverage.value ?? latest.average60s;
-  }
-  return undefined;
 };
 
 /** Chart line colour per coin, as on the Polymarket Up/Down page. */

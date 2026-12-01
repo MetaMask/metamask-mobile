@@ -180,4 +180,55 @@ describe('useWindowResultRefresh', () => {
     ).not.toThrow();
     expect(refetch).toHaveBeenCalledTimes(1);
   });
+
+  it('reports that it stopped after the most reads', () => {
+    const refetch = jest.fn(async () => undefined);
+    const { result } = renderHook(() => useWindowResultRefresh(true, refetch));
+
+    expect(result.current.isExhausted).toBe(false);
+    act(() => {
+      jest.advanceTimersByTime(
+        WINDOW_RESULT_REFRESH_MS * WINDOW_RESULT_MAX_ATTEMPTS,
+      );
+    });
+
+    expect(result.current.isExhausted).toBe(true);
+  });
+
+  it('reads again with a new count after restart', () => {
+    const refetch = jest.fn(async () => undefined);
+    const { result } = renderHook(() => useWindowResultRefresh(true, refetch));
+    act(() => {
+      jest.advanceTimersByTime(
+        WINDOW_RESULT_REFRESH_MS * (WINDOW_RESULT_MAX_ATTEMPTS + 2),
+      );
+    });
+
+    act(() => {
+      result.current.restart();
+    });
+    expect(result.current.isExhausted).toBe(false);
+    act(() => {
+      jest.advanceTimersByTime(WINDOW_RESULT_REFRESH_MS);
+    });
+
+    expect(refetch).toHaveBeenCalledTimes(WINDOW_RESULT_MAX_ATTEMPTS + 1);
+  });
+
+  it('is not exhausted once nothing is awaited', () => {
+    const refetch = jest.fn(async () => undefined);
+    const { result, rerender } = renderHook(
+      ({ isAwaiting }) => useWindowResultRefresh(isAwaiting, refetch),
+      { initialProps: { isAwaiting: true } },
+    );
+    act(() => {
+      jest.advanceTimersByTime(
+        WINDOW_RESULT_REFRESH_MS * WINDOW_RESULT_MAX_ATTEMPTS,
+      );
+    });
+
+    rerender({ isAwaiting: false });
+
+    expect(result.current.isExhausted).toBe(false);
+  });
 });

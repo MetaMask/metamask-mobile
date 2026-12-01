@@ -29,7 +29,6 @@ import type {
   PredictPosition,
 } from '../../../../types';
 import { EventMarketListTestIds } from '../EventMarketList.testIds';
-import { EventPositionCard } from '../EventPositionCard';
 import { useEventPositions } from '../useEventPositions';
 import {
   getUpDownChartHeight,
@@ -41,11 +40,18 @@ import { UpDownActions } from './UpDownActions';
 import { UpDownCountdown } from './UpDownCountdown';
 import { UpDownEventBodyTestIds } from './UpDownEventBody.testIds';
 import { UpDownLiveSection } from './UpDownLiveSection';
+import {
+  UpDownPositionCard,
+  type UpDownPositionCardTestIds,
+} from './UpDownPositionCard';
 import { UpDownResult } from './UpDownResult';
 import { useIsWindowOver } from './useIsWindowOver';
 import { useWindowResultRefresh } from './useWindowResultRefresh';
 
-const positionTestIds = ({ marketId, side }: PredictPosition) => ({
+const positionTestIds = ({
+  marketId,
+  side,
+}: PredictPosition): UpDownPositionCardTestIds => ({
   root: EventMarketListTestIds.positionRow(marketId, side),
   value: EventMarketListTestIds.positionValue(marketId, side),
   pnl: EventMarketListTestIds.positionPnl(marketId, side),
@@ -95,25 +101,24 @@ export const UpDownEventBody = ({
   const [hardwareTier] = useState(getHardwareTier);
   const isStaticChart = hardwareTier === 'LOW' && networkTier !== null;
 
-  const isWindowOver = useIsWindowOver(endsAt);
-  const phase = getUpDownPagePhase(market, isWindowOver);
+  // The close (and the open) come from a timer and from the countdown, which
+  // reads the shared clock: whichever sees the time pass first.
+  const [hasCountdownClosed, setHasCountdownClosed] = useState(false);
+  const [hasCountdownOpened, setHasCountdownOpened] = useState(false);
+  const markClosed = useCallback(() => setHasCountdownClosed(true), []);
+  const markOpened = useCallback(() => setHasCountdownOpened(true), []);
+  const isWindowOver = useIsWindowOver(endsAt) || hasCountdownClosed;
+  const hasOpenTimePassed = useIsWindowOver(startsAt);
+  const hasOpened =
+    !Number.isFinite(Date.parse(startsAt)) ||
+    hasOpenTimePassed ||
+    hasCountdownOpened;
+  const phase = getUpDownPagePhase(market, isWindowOver, hasOpened);
+  const isOver = phase === 'closed' || phase === 'resolved';
+  const isResolved = phase === 'resolved';
   // A window opened after its close has no live series to show: the server
   // released it. Do not hold a watch that can only fail.
-  const [isEndedOnOpen] = useState(() => phase !== 'live');
-
-  useWindowResultRefresh(
-    shouldRefreshOpenWindow(phase, windowInfo.priceToBeat, market.status),
-    onRefresh,
-  );
-  // Kalshi can determine the result before the backend stores the settled
-  // price, so a resolved window keeps reading until the Final price arrives.
-  useWindowResultRefresh(
-    shouldRefreshWindowResult(phase, windowInfo.settledPrice),
-    onRefresh,
-  );
-
-  const isOver = phase !== 'live';
-  const isResolved = phase === 'resolved';
+  const [isEndedOnOpen] = useState(() => isOver);
 
   const queryClient = useQueryClient();
   const positions = useEventPositions(event, true);
@@ -160,33 +165,46 @@ export const UpDownEventBody = ({
     refreshPositions,
   ]);
 
+  // One bounded read policy for the window: a new window's price to beat, the
+  // result, then the settled price. After the close, each read also refreshes
+  // Positions the portfolio has not settled yet.
+  const isAwaitingResult = shouldRefreshWindowResult(
+    phase,
+    windowInfo.settledPrice,
+  );
+  const shouldRefreshPositionsRef = useRef(false);
+  shouldRefreshPositionsRef.current = isOver && hasOpenPosition;
+  const refreshWindow = useCallback(
+    async () =>
+      Promise.all([
+        onRefresh(),
+        shouldRefreshPositionsRef.current ? refreshPositions() : undefined,
+      ]),
+    [onRefresh, refreshPositions],
+  );
+  const windowRefresh = useWindowResultRefresh(
+    shouldRefreshOpenWindow(phase, windowInfo.priceToBeat, market.status) ||
+      isAwaitingResult,
+    refreshWindow,
+  );
+  const { restart: restartWindowRefresh } = windowRefresh;
+
   const [isRefreshing, setIsRefreshing] = useState(false);
   const handleRefresh = useCallback(() => {
     setIsRefreshing(true);
+    restartWindowRefresh();
     Promise.all([onRefresh(), refreshPositions()])
       .catch(() => undefined)
       .finally(() => setIsRefreshing(false));
-  }, [onRefresh, refreshPositions]);
+  }, [onRefresh, refreshPositions, restartWindowRefresh]);
 
+  // The API gives the next round's id and open time, not its close, so the
+  // page does not guess whether that round is over too: the next round's own
+  // page shows its state.
   const nextEventId = windowInfo.next?.eventId;
-  const nextOpensAt = windowInfo.next?.opensAt;
-  // An old window links to the window right after it, which may be over too.
-  // Offer no walk through old rounds, and drop the button if that round also
-  // closes while this screen stays open.
-  const nextEndsAt = useMemo(() => {
-    const length = Date.parse(endsAt) - Date.parse(startsAt);
-    const nextEndMs = Date.parse(nextOpensAt ?? '') + length;
-    return length > 0 && Number.isFinite(nextEndMs)
-      ? new Date(nextEndMs).toISOString()
-      : '';
-  }, [endsAt, startsAt, nextOpensAt]);
-  const isNextRoundOver = useIsWindowOver(nextEndsAt);
   const handleNextRound = useMemo(
-    () =>
-      nextEventId && !isNextRoundOver
-        ? () => onNextRound(nextEventId)
-        : undefined,
-    [nextEventId, isNextRoundOver, onNextRound],
+    () => (isOver && nextEventId ? () => onNextRound(nextEventId) : undefined),
+    [isOver, nextEventId, onNextRound],
   );
 
   return (
@@ -205,7 +223,16 @@ export const UpDownEventBody = ({
           />
         }
       >
-        {phase === 'live' ? <UpDownCountdown endsAt={endsAt} /> : null}
+        {phase === 'live' ? (
+          <UpDownCountdown mode="live" until={endsAt} onEnd={markClosed} />
+        ) : null}
+        {phase === 'upcoming' ? (
+          <UpDownCountdown
+            mode="upcoming"
+            until={startsAt}
+            onEnd={markOpened}
+          />
+        ) : null}
         <UpDownLiveSection
           event={event}
           liveWindow={liveWindow}
@@ -215,21 +242,25 @@ export const UpDownEventBody = ({
           chartHeight={chartHeight}
           isStaticChart={isStaticChart}
         />
-        {isOver ? <UpDownResult market={market} /> : null}
+        {isOver ? (
+          <UpDownResult
+            market={market}
+            isRefreshExhausted={isAwaitingResult && windowRefresh.isExhausted}
+          />
+        ) : null}
         {positions.length > 0 ? (
           <Box twClassName="gap-3" testID={UpDownEventBodyTestIds.POSITIONS}>
             <Text variant={TextVariant.HeadingSm} fontWeight={FontWeight.Bold}>
               {strings('predict_next.event.your_positions')}
             </Text>
             {positionRows.map(({ position, testIds }) => (
-              <EventPositionCard
+              <UpDownPositionCard
                 key={`${position.marketId}:${position.side}`}
                 position={position}
                 market={event.markets.find(
                   (candidate) => candidate.id === position.marketId,
                 )}
                 isPrivacyMode={isPrivacyMode}
-                isUpDown
                 isWindowOver={isOver}
                 onOrder={onOrder}
                 onCashOut={onCashOut}

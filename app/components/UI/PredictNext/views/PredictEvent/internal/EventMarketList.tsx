@@ -107,7 +107,6 @@ const positionCardTestIds = ({
   value: string;
   pnl: string;
   chance: string;
-  result: string;
   buy: string;
   cashOut: string;
 } => ({
@@ -115,7 +114,6 @@ const positionCardTestIds = ({
   value: EventMarketListTestIds.positionValue(marketId, side),
   pnl: EventMarketListTestIds.positionPnl(marketId, side),
   chance: EventMarketListTestIds.positionChance(marketId, side),
-  result: EventMarketListTestIds.positionResult(marketId, side),
   buy: EventMarketListTestIds.positionBuy(marketId, side),
   cashOut: EventMarketListTestIds.positionCashOut(marketId, side),
 });

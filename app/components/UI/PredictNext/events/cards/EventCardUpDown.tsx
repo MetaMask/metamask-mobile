@@ -19,6 +19,7 @@ import type { PredictEvent, PredictMarket, PredictOutcome } from '../../types';
 import { formatVolume, getAskPricePercent } from '../shared/formatting';
 import { isOutcomeTradeable } from '../shared/tradeable';
 import {
+  WINDOW_FINAL_STRETCH_MS,
   formatSpokenTimeLeft,
   formatWindowPrice,
   formatWindowTimer,
@@ -63,7 +64,7 @@ export const formatUpDownOdds = (
 };
 
 /** The last stretch of a window: the dot and the timer turn red. */
-export const UP_DOWN_FINAL_SECONDS_MS = 60_000;
+export const UP_DOWN_FINAL_SECONDS_MS = WINDOW_FINAL_STRETCH_MS;
 
 const MS_PER_MINUTE = 60_000;
 

@@ -1,4 +1,8 @@
-import { formatSpokenTimeLeft, formatWindowTimer } from './windowTimer';
+import {
+  formatSpokenTimeLeft,
+  formatSpokenTimeUntil,
+  formatWindowTimer,
+} from './windowTimer';
 
 describe('formatWindowTimer', () => {
   it.each([
@@ -28,5 +32,15 @@ describe('formatSpokenTimeLeft', () => {
     [1, 'less than 1 minute left'],
   ])('says %d ms as "%s"', (remainingMs, expected) => {
     expect(formatSpokenTimeLeft(remainingMs)).toBe(expected);
+  });
+});
+
+describe('formatSpokenTimeUntil', () => {
+  it.each([
+    [4 * 60_000 + 30_000, '4 minutes'],
+    [60_001, '1 minute'],
+    [60_000, 'less than 1 minute'],
+  ])('says %d ms as "%s"', (remainingMs, expected) => {
+    expect(formatSpokenTimeUntil(remainingMs)).toBe(expected);
   });
 });

@@ -29,7 +29,7 @@ import {
   type GameStatusLine,
 } from '../../../events/game';
 import { TeamLogo } from '../../../events/shared/ui';
-import { formatWindowEnd } from '../../../events/window';
+import { formatWindowEnd } from './windowEndDate';
 import type { PredictEvent, PredictTeam } from '../../../types';
 import { PredictEventScreenTestIds } from '../PredictEventScreen.testIds';
 

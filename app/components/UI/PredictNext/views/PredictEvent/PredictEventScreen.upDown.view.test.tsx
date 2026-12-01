@@ -410,6 +410,28 @@ describe('PredictEventScreen for an Up/Down window', () => {
     });
   });
 
+  describe('window that has not opened', () => {
+    it('counts to the open with no Up or Down buttons', async () => {
+      const upcoming = closingIn(fixtureLiveEvent, 20 * MINUTE_MS);
+      serveEvent(upcoming);
+      const view = renderEvent(upcoming, UP_DOWN_ENABLED);
+
+      const countdown = await view.findByTestId(
+        UpDownEventBodyTestIds.COUNTDOWN,
+      );
+      expect(countdown).toHaveTextContent(/^Opens in0[45]:\d\d$/u);
+      expect(countdown.props.accessibilityLabel).toMatch(
+        /^Opens in [45] minutes$/u,
+      );
+      expect(
+        view.queryByTestId(UpDownEventBodyTestIds.UP_BUTTON),
+      ).not.toBeOnTheScreen();
+      expect(
+        view.queryByTestId(UpDownEventBodyTestIds.NEXT_ROUND_BUTTON),
+      ).not.toBeOnTheScreen();
+    });
+  });
+
   describe('live window', () => {
     it('shows the countdown, the live price with its gap and the live chart', async () => {
       serveEvent(liveEvent);
@@ -769,6 +791,95 @@ describe('PredictEventScreen for an Up/Down window', () => {
       ).toBe(true);
     });
 
+    it('says the result is disputed instead of naming a winner or a loss', async () => {
+      const disputed = withMarket(settledEvent, { status: 'disputed' });
+      const position = upPosition(disputed, {
+        status: 'settled',
+        costBasis: '12.80',
+        currentValue: undefined,
+        unrealizedPnl: undefined,
+        unrealizedPnlPercent: undefined,
+      });
+      serveEvent(disputed, [position]);
+      const view = renderEvent(disputed, UP_DOWN_ENABLED);
+
+      expect(
+        await view.findByTestId(UpDownEventBodyTestIds.RESULT_TITLE),
+      ).toHaveTextContent('Result disputed');
+      expect(
+        await view.findByTestId(
+          EventMarketListTestIds.positionResult(marketId(disputed), 'yes'),
+        ),
+      ).toHaveTextContent('Result disputed');
+    });
+
+    it("shows only Kalshi's settled price as the Final price, not the series' final average", async () => {
+      let currentEvent = liveEvent;
+      mockPredictNextMessenger(async (action: string) => {
+        if (action === 'PredictMarketDataService:getEvent') {
+          return Promise.resolve(currentEvent);
+        }
+        if (action === 'PredictPortfolioService:getPositions') {
+          return Promise.resolve({ venueId, positions: [] });
+        }
+        return Promise.resolve(undefined);
+      });
+
+      const view = renderEvent(liveEvent, UP_DOWN_ENABLED);
+      await waitForIndexWatch();
+      emitIndex('indexSnapshotUpdated', indexSnapshot(liveEvent, '60500.12'));
+      emitIndex('indexUpdated', {
+        venueId,
+        eventId: liveEvent.id,
+        coin: 'BTC',
+        average60s: '60520.00',
+        observedAt: new Date().toISOString(),
+        settlementAverage: { value: '60510.00', samples: 60, final: true },
+      });
+
+      currentEvent = withMarket(liveEvent, {
+        status: 'determined',
+        result: 'no',
+      });
+      const scrollView = view.getByTestId(UpDownEventBodyTestIds.SCROLL_VIEW);
+      await act(async () => {
+        await scrollView.props.refreshControl.props.onRefresh();
+      });
+
+      expect(
+        await view.findByTestId(UpDownEventBodyTestIds.RESULT_TITLE),
+      ).toHaveTextContent('Down won');
+      expect(
+        view.getByTestId(UpDownEventBodyTestIds.CURRENT_PRICE_LABEL),
+      ).toHaveTextContent('Final price');
+      expect(
+        view.getByTestId(UpDownEventBodyTestIds.CURRENT_PRICE_VALUE),
+      ).toHaveTextContent('--');
+      expect(
+        view.queryByTestId(UpDownEventBodyTestIds.CURRENT_PRICE_DELTA),
+      ).not.toBeOnTheScreen();
+      expect(
+        view.getByTestId(UpDownEventBodyTestIds.CHART_LIVE),
+      ).toBeOnTheScreen();
+
+      currentEvent = {
+        ...currentEvent,
+        window: currentEvent.window && {
+          ...currentEvent.window,
+          settledPrice: '60461.27',
+        },
+      };
+      await act(async () => {
+        await scrollView.props.refreshControl.props.onRefresh();
+      });
+
+      await waitFor(() =>
+        expect(
+          view.getByTestId(UpDownEventBodyTestIds.CURRENT_PRICE_VALUE),
+        ).toHaveTextContent('$60,461.27'),
+      );
+    });
+
     it('opens the next window from the next round button', async () => {
       // The next window is the one that is trading now.
       const justClosed: PredictEvent = {
@@ -799,16 +910,17 @@ describe('PredictEventScreen for an Up/Down window', () => {
       );
     });
 
-    it('offers no next round when the next window is over too', async () => {
-      // The fixture is from the past: its next window closed long ago.
+    it('offers the next round of an old window without guessing when it closes', async () => {
+      // The fixture is from the past. The API names the next round's open,
+      // not its close, so its own page says whether it is over.
       serveEvent(settledEvent);
       const view = renderEvent(settledEvent, UP_DOWN_ENABLED);
 
       await view.findByTestId(UpDownEventBodyTestIds.RESULT_TITLE);
 
       expect(
-        view.queryByTestId(UpDownEventBodyTestIds.NEXT_ROUND_BUTTON),
-      ).not.toBeOnTheScreen();
+        view.getByTestId(UpDownEventBodyTestIds.NEXT_ROUND_BUTTON),
+      ).toBeOnTheScreen();
     });
 
     it('offers no next round when the backend names none', async () => {
@@ -1008,7 +1120,7 @@ describe('PredictEventScreen for an Up/Down window', () => {
         );
       });
 
-      it('shows "Lost" with the cost when the Position has a cost but no value', async () => {
+      it('names the winner, not a loss, when the Position has a cost but no confirmed payout', async () => {
         const loser = upPosition(settledEvent, {
           status: 'settled',
           costBasis: '12.80',
@@ -1018,7 +1130,7 @@ describe('PredictEventScreen for an Up/Down window', () => {
         });
 
         expect(await resultText(settledEvent, loser, 'yes')).toHaveTextContent(
-          'Lost $12.80',
+          'Down won',
         );
       });
 

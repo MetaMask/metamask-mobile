@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { type ReactNode } from 'react';
 import { Image as ExpoImage } from 'expo-image';
 import {
   Box,
@@ -9,7 +9,6 @@ import {
   SensitiveText,
   SensitiveTextLength,
   Text,
-  TextColor,
   TextVariant,
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
@@ -40,8 +39,6 @@ const NO_VALUE = '–';
 
 export interface EventPositionCardTestIds {
   root: string;
-  /** The "Won $X" or "Lost $X" line of a resolved Position. */
-  result: string;
   value: string;
   pnl: string;
   chance: string;
@@ -55,14 +52,6 @@ interface EventPositionCardProps {
   market?: PredictMarket;
   game?: PredictGame;
   isPrivacyMode: boolean;
-  /**
-   * The Event is an Up/Down window: the title is the Outcome alone ("Up"), and
-   * Cash Out is hidden once the Market is no longer active, as on the
-   * Polymarket Up/Down page.
-   */
-  isUpDown?: boolean;
-  /** The Up/Down window is over (by clock or status), before Market status refreshes. */
-  isWindowOver?: boolean;
   onOrder: (market: PredictMarket, outcome: PredictOutcome) => void;
   onCashOut: (position: PredictPosition) => void;
   testIds: EventPositionCardTestIds;
@@ -92,7 +81,6 @@ const getTitle = (
   position: PredictPosition,
   heldOutcome?: PredictOutcome,
   market?: PredictMarket,
-  isUpDown = false,
 ): string => {
   if (position.context?.marketLabels) {
     return getOutcomeName(position.side, position.context);
@@ -100,10 +88,6 @@ const getTitle = (
   const outcome =
     position.context?.outcomeLabel ??
     (heldOutcome?.label || getOutcomeName(position.side));
-  // "Yes · Up" would read as two answers: an Up/Down side is its own label.
-  if (isUpDown) {
-    return outcome;
-  }
   const label =
     market?.group?.groupType === 'choice' ? market.group.label : undefined;
   const name = label ? `${label} ${outcome}` : outcome;
@@ -113,109 +97,35 @@ const getTitle = (
   });
 };
 
-interface ResolvedResult {
-  text: string;
-  tone: 'won' | 'lost' | 'neutral';
-  /** The text carries an amount, so privacy mode hides it. */
-  isSensitive: boolean;
-}
+/** "64% chance to win" from the held Outcome's ask, or `undefined`. */
+export const getPositionChanceText = (
+  heldOutcome?: PredictOutcome,
+): string | undefined => {
+  const chance = getAskPricePercent(heldOutcome?.askPrice);
+  return chance === undefined
+    ? undefined
+    : strings('predict_next.event.position.chance_to_win', {
+        percent: Math.round(chance),
+      });
+};
 
-/**
- * Whether a resolved Position won. The Market's `result` decides, because the
- * Position's PnL includes the entry fees: a winner can show a PnL of zero or
- * below. Without a result, a payout above zero means it won; the PnL sign is
- * the last resort. `undefined` when none of them says.
- */
-const didPositionWin = (
+/** "12 shares at 64¢" for screen readers, or `undefined` in privacy mode. */
+export const getPositionHoldingText = (
   position: PredictPosition,
-  market?: PredictMarket,
-): boolean | undefined => {
-  const { currentValue, unrealizedPnl } = position;
-  if (market?.result !== undefined) {
-    return market.result === position.side;
+  isPrivacyMode: boolean,
+): string | undefined => {
+  if (isPrivacyMode) {
+    return undefined;
   }
-  if (currentValue !== undefined) {
-    return Number(currentValue) > 0;
-  }
-  if (unrealizedPnl !== undefined && Number(unrealizedPnl) !== 0) {
-    return Number(unrealizedPnl) > 0;
-  }
-  return undefined;
+  const shares = formatSharesAmount(position.shares);
+  const averagePriceText = formatAskPrice(position.averagePrice);
+  return averagePriceText === undefined
+    ? strings('predict_next.event.position.holding_shares', { shares })
+    : strings('predict_next.event.position.holding', {
+        shares,
+        price: averagePriceText,
+      });
 };
-
-/**
- * How a resolved Position ended, as the Polymarket Up/Down page writes it:
- * "Won $X" (what it paid) or "Lost $X" (what it cost). Which one comes from
- * {@link didPositionWin}; the amount is the Position's own value (a win) or
- * cost (a loss). When that amount is missing, the line names the winning side
- * from the Market's `result` ("Down won"). Neither: no line.
- */
-const getResolvedResult = (
-  position: PredictPosition,
-  market?: PredictMarket,
-): ResolvedResult | undefined => {
-  const { costBasis, currentValue } = position;
-  const didWin = didPositionWin(position, market);
-  if (didWin === true && currentValue !== undefined) {
-    return {
-      text: strings('predict_next.event.position.won', {
-        amount: formatUsdAmount(currentValue),
-      }),
-      tone: 'won',
-      isSensitive: true,
-    };
-  }
-  if (didWin === false && costBasis !== undefined) {
-    return {
-      text: strings('predict_next.event.position.lost', {
-        amount: formatUsdAmount(costBasis),
-      }),
-      tone: 'lost',
-      isSensitive: true,
-    };
-  }
-  const winner = market?.outcomes.find(
-    (outcome) => outcome.side === market.result,
-  );
-  return winner
-    ? {
-        text: strings('predict_next.event.position.side_won', {
-          outcome: winner.label,
-        }),
-        tone: 'neutral',
-        isSensitive: false,
-      }
-    : undefined;
-};
-
-const RESULT_COLOR: Record<ResolvedResult['tone'], TextColor> = {
-  won: TextColor.SuccessDefault,
-  lost: TextColor.ErrorDefault,
-  neutral: TextColor.TextAlternative,
-};
-
-/** The right-hand side of a resolved Position: how it ended. */
-const ResolvedValue = ({
-  result,
-  isPrivacyMode,
-  testID,
-}: {
-  result?: ResolvedResult;
-  isPrivacyMode: boolean;
-  testID: string;
-}) =>
-  result === undefined ? null : (
-    <SensitiveText
-      variant={TextVariant.BodyMd}
-      fontWeight={FontWeight.Medium}
-      color={RESULT_COLOR[result.tone]}
-      isHidden={isPrivacyMode && result.isSensitive}
-      length={SensitiveTextLength.Short}
-      testID={testID}
-    >
-      {result.text}
-    </SensitiveText>
-  );
 
 const PositionImage = ({
   team,
@@ -245,77 +155,47 @@ const PositionImage = ({
   ) : null;
 };
 
-/**
- * One Position on the Event screen: what it is, its chance to win, its value
- * and PnL, and Buy more and Cash Out. A resolved Position (an Up/Down window
- * keeps them) shows how it ended instead, with no buttons. Amounts follow
- * privacy mode.
- */
-const EventPositionCardComponent = ({
-  position,
-  market,
-  game,
-  isPrivacyMode,
-  isUpDown = false,
-  isWindowOver = false,
-  onOrder,
-  onCashOut,
-  testIds,
-}: EventPositionCardProps) => {
-  const tw = useTailwind();
-  const heldOutcome = market?.outcomes.find(
-    (outcome) => outcome.side === position.side,
-  );
-  const title = getTitle(position, heldOutcome, market, isUpDown);
-  const isResolved = position.status !== 'open';
-  // A resolved Market's last price is not a chance to win.
-  const chance = isResolved
-    ? undefined
-    : getAskPricePercent(heldOutcome?.askPrice);
-  const chanceText =
-    chance === undefined
-      ? undefined
-      : strings('predict_next.event.position.chance_to_win', {
-          percent: Math.round(chance),
-        });
-  const price = formatAskPrice(heldOutcome?.askPrice);
-  const isTradingOpen = !isWindowOver;
-  const canBuy =
-    isTradingOpen &&
-    market !== undefined &&
-    heldOutcome !== undefined &&
-    isOutcomeTradeable(market, heldOutcome);
-  // An Up/Down window that stopped trading has nothing to sell into.
-  const canCashOut =
-    !isUpDown || (isTradingOpen && market?.status === 'active');
-  const { averagePrice, currentValue, unrealizedPnl, unrealizedPnlPercent } =
-    position;
-  const shares = formatSharesAmount(position.shares);
-  const averagePriceText = formatAskPrice(averagePrice);
-  let holding: string | undefined;
-  if (!isPrivacyMode) {
-    holding =
-      averagePriceText === undefined
-        ? strings('predict_next.event.position.holding_shares', { shares })
-        : strings('predict_next.event.position.holding', {
-            shares,
-            price: averagePriceText,
-          });
-  }
+export interface PositionCardFrameProps {
+  testID: string;
+  team?: PredictTeam;
+  imageUrl?: string;
+  title: string;
+  /** The line under the title, such as the chance to win. */
+  detail?: string;
+  detailTestID?: string;
+  /** What a screen reader says for the title block. */
+  accessibilityLabel: string;
+  /** The right-hand side: the value, or how the Position ended. */
+  value: ReactNode;
+  /** The row of buttons under the card, if any. */
+  actions?: ReactNode;
+}
 
+/**
+ * The frame every Position card on the Event screen shares: the image, the
+ * title over its detail line, a value on the right, and an optional row of
+ * actions. Each caller composes its own value and actions.
+ */
+export const PositionCardFrame = ({
+  testID,
+  team,
+  imageUrl,
+  title,
+  detail,
+  detailTestID,
+  accessibilityLabel,
+  value,
+  actions,
+}: PositionCardFrameProps) => {
+  const tw = useTailwind();
   return (
-    <Box testID={testIds.root} twClassName="gap-4 rounded-2xl bg-section p-4">
+    <Box testID={testID} twClassName="gap-4 rounded-2xl bg-section p-4">
       <Box twClassName="flex-row items-center gap-3">
-        <PositionImage
-          team={getMarketTeam(market, game)}
-          imageUrl={position.context?.imageUrl}
-        />
+        <PositionImage team={team} imageUrl={imageUrl} />
         <Box
           twClassName="min-w-0 flex-1"
           accessible
-          accessibilityLabel={[title, chanceText, holding]
-            .filter(Boolean)
-            .join(', ')}
+          accessibilityLabel={accessibilityLabel}
         >
           <Text
             variant={TextVariant.BodyMd}
@@ -324,87 +204,175 @@ const EventPositionCardComponent = ({
           >
             {title}
           </Text>
-          {chanceText === undefined ? null : (
+          {detail === undefined ? null : (
             <Text
               variant={TextVariant.BodySm}
               style={tw.style('text-alternative')}
-              testID={testIds.chance}
+              testID={detailTestID}
             >
-              {chanceText}
+              {detail}
             </Text>
           )}
         </Box>
-        {isResolved ? (
-          <ResolvedValue
-            result={getResolvedResult(position, market)}
-            isPrivacyMode={isPrivacyMode}
-            testID={testIds.result}
-          />
-        ) : (
-          <Box twClassName="items-end">
-            <SensitiveText
-              variant={TextVariant.BodyMd}
-              fontWeight={FontWeight.Medium}
-              isHidden={isPrivacyMode}
-              length={SensitiveTextLength.Short}
-              testID={testIds.value}
-            >
-              {currentValue === undefined
-                ? NO_VALUE
-                : formatUsdAmount(currentValue)}
-            </SensitiveText>
-            {unrealizedPnl === undefined ? null : (
-              <SensitiveText
-                variant={TextVariant.BodySm}
-                style={tw.style(pnlToneClassName(unrealizedPnl))}
-                isHidden={isPrivacyMode}
-                length={SensitiveTextLength.Short}
-                testID={testIds.pnl}
-              >
-                {formatPositionPnl(unrealizedPnl, unrealizedPnlPercent)}
-              </SensitiveText>
-            )}
-          </Box>
-        )}
+        {value}
       </Box>
-      {isResolved ? null : (
-        <Box twClassName="flex-row gap-2">
-          <Button
-            variant={ButtonVariant.Secondary}
-            size={ButtonSize.Lg}
-            style={tw.style('h-12 min-w-0 flex-1 rounded-full bg-muted')}
-            isDisabled={!canBuy}
-            accessibilityLabel={
-              price === undefined
-                ? strings('predict_next.event.position.buy_price_unavailable')
-                : undefined
-            }
-            accessibilityState={{ disabled: !canBuy }}
-            onPress={
-              canBuy && market && heldOutcome
-                ? () => onOrder(market, heldOutcome)
-                : undefined
-            }
-            testID={testIds.buy}
-          >
-            {strings('predict_next.event.position.buy', {
-              price: price ?? NO_VALUE,
-            })}
-          </Button>
-          {canCashOut ? (
-            <Button
-              variant={ButtonVariant.Secondary}
-              size={ButtonSize.Lg}
-              style={tw.style('h-12 min-w-0 flex-1 rounded-full bg-muted')}
-              onPress={() => onCashOut(position)}
-              testID={testIds.cashOut}
-            >
-              {strings('predict_next.portfolio.cash_out')}
-            </Button>
-          ) : null}
-        </Box>
+      {actions ?? null}
+    </Box>
+  );
+};
+
+/** An open Position's value and PnL. Both follow privacy mode. */
+export const PositionOpenValue = ({
+  position,
+  isPrivacyMode,
+  valueTestID,
+  pnlTestID,
+}: {
+  position: PredictPosition;
+  isPrivacyMode: boolean;
+  valueTestID: string;
+  pnlTestID: string;
+}) => {
+  const tw = useTailwind();
+  const { currentValue, unrealizedPnl, unrealizedPnlPercent } = position;
+  return (
+    <Box twClassName="items-end">
+      <SensitiveText
+        variant={TextVariant.BodyMd}
+        fontWeight={FontWeight.Medium}
+        isHidden={isPrivacyMode}
+        length={SensitiveTextLength.Short}
+        testID={valueTestID}
+      >
+        {currentValue === undefined ? NO_VALUE : formatUsdAmount(currentValue)}
+      </SensitiveText>
+      {unrealizedPnl === undefined ? null : (
+        <SensitiveText
+          variant={TextVariant.BodySm}
+          style={tw.style(pnlToneClassName(unrealizedPnl))}
+          isHidden={isPrivacyMode}
+          length={SensitiveTextLength.Short}
+          testID={pnlTestID}
+        >
+          {formatPositionPnl(unrealizedPnl, unrealizedPnlPercent)}
+        </SensitiveText>
       )}
     </Box>
+  );
+};
+
+/**
+ * "Buy 64¢" and, when `onCashOut` is given, "Cash out". Buy is disabled
+ * without `onBuy`.
+ */
+export const PositionActions = ({
+  price,
+  onBuy,
+  onCashOut,
+  buyTestID,
+  cashOutTestID,
+}: {
+  /** The held Outcome's ask, already formatted (`64¢`). */
+  price?: string;
+  onBuy?: () => void;
+  onCashOut?: () => void;
+  buyTestID: string;
+  cashOutTestID: string;
+}) => {
+  const tw = useTailwind();
+  const canBuy = onBuy !== undefined;
+  return (
+    <Box twClassName="flex-row gap-2">
+      <Button
+        variant={ButtonVariant.Secondary}
+        size={ButtonSize.Lg}
+        style={tw.style('h-12 min-w-0 flex-1 rounded-full bg-muted')}
+        isDisabled={!canBuy}
+        accessibilityLabel={
+          price === undefined
+            ? strings('predict_next.event.position.buy_price_unavailable')
+            : undefined
+        }
+        accessibilityState={{ disabled: !canBuy }}
+        onPress={onBuy}
+        testID={buyTestID}
+      >
+        {strings('predict_next.event.position.buy', {
+          price: price ?? NO_VALUE,
+        })}
+      </Button>
+      {onCashOut === undefined ? null : (
+        <Button
+          variant={ButtonVariant.Secondary}
+          size={ButtonSize.Lg}
+          style={tw.style('h-12 min-w-0 flex-1 rounded-full bg-muted')}
+          onPress={onCashOut}
+          testID={cashOutTestID}
+        >
+          {strings('predict_next.portfolio.cash_out')}
+        </Button>
+      )}
+    </Box>
+  );
+};
+
+/**
+ * One open Position on the Event screen: what it is, its chance to win, its
+ * value and PnL, and Buy more and Cash Out. Amounts follow privacy mode.
+ */
+const EventPositionCardComponent = ({
+  position,
+  market,
+  game,
+  isPrivacyMode,
+  onOrder,
+  onCashOut,
+  testIds,
+}: EventPositionCardProps) => {
+  const heldOutcome = market?.outcomes.find(
+    (outcome) => outcome.side === position.side,
+  );
+  const title = getTitle(position, heldOutcome, market);
+  const chanceText = getPositionChanceText(heldOutcome);
+  const holding = getPositionHoldingText(position, isPrivacyMode);
+  const canBuy =
+    market !== undefined &&
+    heldOutcome !== undefined &&
+    isOutcomeTradeable(market, heldOutcome);
+
+  return (
+    <PositionCardFrame
+      testID={testIds.root}
+      team={getMarketTeam(market, game)}
+      imageUrl={position.context?.imageUrl}
+      title={title}
+      detail={chanceText}
+      detailTestID={testIds.chance}
+      accessibilityLabel={[title, chanceText, holding]
+        .filter(Boolean)
+        .join(', ')}
+      value={
+        <PositionOpenValue
+          position={position}
+          isPrivacyMode={isPrivacyMode}
+          valueTestID={testIds.value}
+          pnlTestID={testIds.pnl}
+        />
+      }
+      actions={
+        <PositionActions
+          price={formatAskPrice(heldOutcome?.askPrice)}
+          onBuy={
+            canBuy && market && heldOutcome
+              ? () => onOrder(market, heldOutcome)
+              : undefined
+          }
+          onCashOut={() => onCashOut(position)}
+          buyTestID={testIds.buy}
+          cashOutTestID={testIds.cashOut}
+        />
+      }
+    />
   );
 };
 

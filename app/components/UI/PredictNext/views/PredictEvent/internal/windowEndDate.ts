@@ -1,5 +1,5 @@
-import I18n from '../../../../../../locales/i18n';
-import { getIntlDateTimeFormatter } from '../../../../../util/intl';
+import I18n from '../../../../../../../locales/i18n';
+import { getIntlDateTimeFormatter } from '../../../../../../util/intl';
 
 /**
  * The close of a window for the Event header, in the device's time zone: the

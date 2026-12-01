@@ -1,10 +1,8 @@
-import type { PredictIndexLive } from '../../../../contracts/v1/liveData';
 import type { PredictMarket } from '../../../../types';
 import {
   UP_DOWN_FORMAT_TIME,
   UP_DOWN_FORMAT_VALUE,
   getCoinAccentColor,
-  getSettledPrice,
   getUpDownChartHeight,
   getUpDownChartState,
   getUpDownChartWindowSecs,
@@ -35,6 +33,19 @@ describe('getUpDownPagePhase', () => {
 
   it('is closed once the window is over with no result', () => {
     expect(getUpDownPagePhase(market(), true)).toBe('closed');
+  });
+
+  it('is upcoming before the open', () => {
+    expect(getUpDownPagePhase(market(), false, false)).toBe('upcoming');
+  });
+
+  it('is never upcoming once the Market has a result or has ended', () => {
+    expect(getUpDownPagePhase(market({ result: 'no' }), false, false)).toBe(
+      'resolved',
+    );
+    expect(getUpDownPagePhase(market({ status: 'closed' }), false, false)).toBe(
+      'closed',
+    );
   });
 
   it.each(['closed', 'determined', 'finalized'] as const)(
@@ -258,48 +269,6 @@ describe('parseWindowNumber', () => {
     ['abc', undefined],
   ])('%p is %p', (value, expected) => {
     expect(parseWindowNumber(value)).toBe(expected);
-  });
-});
-
-describe('getSettledPrice', () => {
-  const tick = {
-    venueId: 'kalshi',
-    eventId: 'e1',
-    coin: 'BTC',
-    average60s: '60400.00',
-    observedAt: '2026-11-26T23:15:00.000Z',
-  } as unknown as PredictIndexLive;
-
-  it("prefers the backend's settled price", () => {
-    expect(getSettledPrice('60461.27', tick)).toBe('60461.27');
-  });
-
-  it('uses the final settlement average of the live series next', () => {
-    expect(
-      getSettledPrice(null, {
-        ...tick,
-        settlementAverage: { value: '60410.00', samples: 60, final: true },
-      }),
-    ).toBe('60410.00');
-  });
-
-  it('uses the last average when the final tick has no value', () => {
-    expect(
-      getSettledPrice(undefined, {
-        ...tick,
-        settlementAverage: { samples: 59, final: true },
-      }),
-    ).toBe('60400.00');
-  });
-
-  it('is unknown before the final tick', () => {
-    expect(
-      getSettledPrice(null, {
-        ...tick,
-        settlementAverage: { value: '60410.00', samples: 30, final: false },
-      }),
-    ).toBeUndefined();
-    expect(getSettledPrice(null, undefined)).toBeUndefined();
   });
 });
 
