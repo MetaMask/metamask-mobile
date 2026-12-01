@@ -79,7 +79,7 @@ export interface OAuthServiceConfig {
   authServerUrl: string;
 }
 
-const getAuthConnectionIdFromClientId = (params: {
+export const getAuthConnectionIdFromClientId = (params: {
   clientId: string;
   authConnection: AuthConnection;
   authConnectionConfig: OAuthServiceConfig['authConnectionConfig'];

@@ -4,7 +4,10 @@ import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { useSelector } from 'react-redux';
 import {
   Box,
+  ButtonIcon,
+  ButtonIconSize,
   FontWeight,
+  IconColor,
   IconName,
   Text,
   TextColor,
@@ -25,6 +28,7 @@ import {
   type GameStatusLine,
 } from '../../../events/game';
 import { TeamLogo } from '../../../events/shared/ui';
+import { formatWindowEnd } from './windowEndDate';
 import type { PredictEvent, PredictTeam } from '../../../types';
 import { PredictEventScreenTestIds } from '../PredictEventScreen.testIds';
 
@@ -113,16 +117,68 @@ const EventAvatar = ({ imageUrl }: { imageUrl: string }) => {
 };
 
 /**
+ * An Up/Down window's end time in place of the category, with the (i) button
+ * that opens "How this market settles". The text keeps the description's own
+ * style.
+ */
+const WindowEndDescription = ({
+  endText,
+  onInfoPress,
+}: {
+  endText: string;
+  onInfoPress: () => void;
+}) => (
+  <Box className="flex-row items-center gap-1">
+    <Text
+      testID={PredictEventScreenTestIds.WINDOW_END}
+      variant={TextVariant.BodySm}
+      fontWeight={FontWeight.Medium}
+      color={TextColor.TextAlternative}
+    >
+      {endText}
+    </Text>
+    <ButtonIcon
+      iconName={IconName.Info}
+      size={ButtonIconSize.Xs}
+      iconProps={{ color: IconColor.IconAlternative }}
+      accessibilityLabel={strings(
+        'predict_next.up_down.settlement_info_accessibility_label',
+      )}
+      hitSlop={16}
+      onPress={onInfoPress}
+      testID={PredictEventScreenTestIds.WINDOW_INFO_BUTTON}
+    />
+  </Box>
+);
+
+/** The window an Up/Down Event's header shows in place of its category. */
+export interface StandardEventHeaderWindow {
+  /** The close of the window, as the backend sent it. */
+  endsAt: string;
+  /** Opens "How this market settles". */
+  onInfoPress: () => void;
+}
+
+/**
  * The top bar of a standard Event: back, the Event image, the full title over
  * its category, and the Event rules button. The title never truncates; the
- * bar grows to fit it.
+ * bar grows to fit it. An Up/Down window shows its end time (and the settlement
+ * info button) where the category would be.
  */
 export const StandardEventHeader = ({
   event,
+  window: windowHeader,
   onBack,
   onRulesPress,
-}: EventTopBarProps & { event: PredictEvent }) => {
+}: EventTopBarProps & {
+  event: PredictEvent;
+  window?: StandardEventHeaderWindow;
+}) => {
   const isGlass = useSelector(selectPredictBrandRefreshEnabled) === true;
+  // A close time that does not read as a date leaves the category in place.
+  const windowEnd = windowHeader
+    ? formatWindowEnd(windowHeader.endsAt)
+    : undefined;
   return (
     <HeaderSubpageGlass
       testID={PredictEventScreenTestIds.STANDARD_HEADER}
@@ -144,7 +200,16 @@ export const StandardEventHeader = ({
         testID: PredictEventScreenTestIds.TITLE,
         accessibilityRole: 'header',
       }}
-      description={event.category || undefined}
+      description={
+        windowHeader && windowEnd ? (
+          <WindowEndDescription
+            endText={windowEnd}
+            onInfoPress={windowHeader.onInfoPress}
+          />
+        ) : (
+          event.category || undefined
+        )
+      }
       descriptionProps={{ testID: PredictEventScreenTestIds.CATEGORY }}
     />
   );
