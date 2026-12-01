@@ -32,15 +32,18 @@ const DEFAULT_MAX_DELAY_MS = 150;
 // immediately under stress.
 const EXEMPT_ACTIONS = new Set(['AuthenticationController:getBearerToken']);
 
-const stressEnabled = process.env[STRESS_ENV] === '1';
+// Read per call rather than at import: the env is fixed for the whole Jest
+// run either way, and a per-call read keeps the helpers testable without
+// re-importing the module.
+const stressEnabled = (): boolean => process.env[STRESS_ENV] === '1';
 
-const maxDelayMs = ((): number => {
+const maxDelayMs = (): number => {
   const parsed = Number(process.env[MAX_DELAY_ENV] ?? DEFAULT_MAX_DELAY_MS);
   return Number.isFinite(parsed) && parsed >= 0 ? parsed : DEFAULT_MAX_DELAY_MS;
-})();
+};
 
 /** Whether this run injects stress delays. */
-export const isStressEnabled = (): boolean => stressEnabled;
+export const isStressEnabled = stressEnabled;
 
 const delay = async (ms: number): Promise<void> => {
   await new Promise<void>((resolve) => {
@@ -52,7 +55,7 @@ const delay = async (ms: number): Promise<void> => {
 const isThenable = (value: unknown): value is Promise<unknown> =>
   Boolean(value) && typeof (value as { then?: unknown }).then === 'function';
 
-const nextDelay = (): number => Math.random() * maxDelayMs;
+const nextDelay = (): number => Math.random() * maxDelayMs();
 
 /** Marker so an implementation is never wrapped twice (double delays). */
 const WRAP_TAG = '__componentViewStressWrapped';
@@ -102,7 +105,7 @@ const tagDelayed = <Pending extends Promise<unknown>>(
  * unhandled.
  */
 export const stressSettleResult = <Result>(result: Result): Result => {
-  if (!stressEnabled || !isThenable(result) || isStressDelayed(result)) {
+  if (!stressEnabled() || !isThenable(result) || isStressDelayed(result)) {
     return result;
   }
   const settled = Promise.resolve(result);
@@ -135,7 +138,7 @@ export const stressSettleResult = <Result>(result: Result): Result => {
 export const stressWrapImplementation = <Arguments extends unknown[], Result>(
   implementation: ((...args: Arguments) => Result) | undefined,
 ): ((...args: Arguments) => Result) | undefined => {
-  if (!stressEnabled || !implementation || isStressWrapped(implementation)) {
+  if (!stressEnabled() || !implementation || isStressWrapped(implementation)) {
     return implementation;
   }
   const wrapped = (...args: Arguments): Result => {
@@ -173,14 +176,16 @@ export interface ImplementationSettingMock {
 export const stressWrapMockImplementationSetters = (
   mock: ImplementationSettingMock,
 ): void => {
-  if (!stressEnabled) {
+  if (!stressEnabled()) {
     return;
   }
   const original = {
     mockImplementation: mock.mockImplementation.bind(mock),
     mockImplementationOnce: mock.mockImplementationOnce.bind(mock),
   };
-  const wrapImpl = (value: unknown): ((...args: never[]) => unknown) =>
+  const wrapImpl = (
+    value: unknown,
+  ): ((...args: never[]) => unknown) | undefined =>
     stressWrapImplementation(value as (...args: never[]) => unknown);
   const patchedMockImplementation = (value: unknown): unknown =>
     original.mockImplementation(wrapImpl(value));
@@ -250,7 +255,7 @@ const isJestMock = (value: unknown): value is ImplementationSettingMock =>
  * are not jest mocks (real services, plain functions) pass through.
  */
 export const stressWrapDeepImplementationSetters = (root: unknown): void => {
-  if (!stressEnabled) {
+  if (!stressEnabled()) {
     return;
   }
   const visited = new Set<unknown>();
