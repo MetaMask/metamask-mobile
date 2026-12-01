@@ -20,6 +20,8 @@ import Routes from '../../../constants/navigation/Routes';
 import { QuickBuySheetSelectorsIDs } from './QuickBuySheet.testIds';
 import { useQuickBuyContext } from './useQuickBuyContext';
 import { getNetworkFeeAsset } from '../Bridge/utils/getNetworkFeeAsset';
+import { getNetworkFeeTooltipData } from '../Bridge/utils/getNetworkFeeTooltipData';
+import { getNativeSourceToken } from '../Bridge/utils/tokenUtils';
 import { DiscountType } from '@metamask/bridge-controller';
 import MembershipVipBadge from '../shared/MembershipVipBadge';
 import { RewardsDiscountBadge } from '../Rewards/components/RewardsDiscountBadge';
@@ -82,6 +84,15 @@ const QuickBuyQuoteDetailsScreen: React.FC = () => {
       ? activeQuote?.quote?.feeData?.txFee
       : activeQuote?.quote?.feeData?.network,
   );
+  const nativeTokenName = sourceToken?.chainId
+    ? (getNativeSourceToken(sourceToken.chainId)?.symbol ?? sourceToken.symbol)
+    : undefined;
+  const { isHighFee, tooltipContent: networkFeeTooltipContent } =
+    getNetworkFeeTooltipData(
+      activeQuote?.quote,
+      networkFeeAsset?.symbol,
+      nativeTokenName,
+    );
 
   return (
     <>
@@ -147,7 +158,7 @@ const QuickBuyQuoteDetailsScreen: React.FC = () => {
           <QuickBuyQuoteDetailRow
             label={strings('social_leaderboard.quick_buy.network_fee')}
             tooltipTitle={strings('bridge.network_fee_info_title')}
-            tooltipContent={strings('bridge.network_fee_info_content')}
+            tooltipContent={networkFeeTooltipContent}
             value={
               <Box
                 flexDirection={BoxFlexDirection.Row}
@@ -156,7 +167,9 @@ const QuickBuyQuoteDetailsScreen: React.FC = () => {
               >
                 <Text
                   variant={TextVariant.BodyMd}
-                  color={TextColor.TextDefault}
+                  color={
+                    isHighFee ? TextColor.WarningDefault : TextColor.TextDefault
+                  }
                 >
                   {formattedNetworkFee}
                 </Text>

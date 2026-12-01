@@ -73,7 +73,7 @@ describe('OrderDetailsRows', () => {
     ).toBeOnTheScreen();
     expect(
       view.getByText(
-        '~41 contracts at 46.5¢ each. Final amount may vary based on order book availability.',
+        '~41 shares at 46.5¢ each. Final amount may vary based on order book availability.',
       ),
     ).toBeOnTheScreen();
     expect(textOf(view, PredictOrderFlowTestIds.DETAILS_ORDER_AMOUNT)).toBe(
@@ -135,7 +135,7 @@ describe('OrderDetailsRows', () => {
 
     expect(
       view.getByText(
-        '~12.5 contracts at 46.5¢ each. Final amount may vary based on order book availability.',
+        '~12.5 shares at 46.5¢ each. Final amount may vary based on order book availability.',
       ),
     ).toBeOnTheScreen();
   });
@@ -204,7 +204,7 @@ describe('OrderDetailsRows', () => {
 
     expect(
       view.getByText(
-        '~70 contracts at 48¢ each. Final amount may vary based on order book availability.',
+        '~70 shares at 48¢ each. Final amount may vary based on order book availability.',
       ),
     ).toBeOnTheScreen();
     expect(

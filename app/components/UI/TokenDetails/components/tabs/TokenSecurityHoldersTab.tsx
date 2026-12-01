@@ -45,8 +45,8 @@ const TokenSecurityHoldersTab: React.FC<TokenSecurityHoldersTabProps> = ({
   const topTenLabel = strings(SECURITY_STAT_LABEL_KEYS[TokenStatKey.Top10]);
 
   return (
-    <Box twClassName="px-4 py-4">
-      <Box twClassName="flex-row gap-6 border-b border-border-muted pb-4">
+    <Box className="p-4">
+      <Box className="flex-row gap-6 border-b border-border-muted pb-4">
         <Box>
           <Text variant={TextVariant.BodySm} color={TextColor.TextAlternative}>
             {holderLabel}
@@ -98,14 +98,14 @@ const TokenSecurityHoldersTab: React.FC<TokenSecurityHoldersTabProps> = ({
                 toBlockExplorer(address);
               }}
             >
-              <Box twClassName="flex-row items-center gap-3 border-b border-border-muted py-3">
+              <Box className="flex-row items-center gap-3 border-b border-border-muted py-3">
                 <Text
                   variant={TextVariant.BodySm}
                   color={TextColor.TextAlternative}
                 >
                   {rank}
                 </Text>
-                <Box twClassName="flex-1">
+                <Box className="flex-1">
                   <Text variant={TextVariant.BodyMd} numberOfLines={1}>
                     {title}
                   </Text>
