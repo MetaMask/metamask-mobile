@@ -30,6 +30,32 @@ describe('AndroidGoogleLoginHandler', () => {
   });
 
   describe('login', () => {
+    it('passes the provided nonce to Credential Manager', async () => {
+      mockSignInWithGoogle.mockResolvedValue({
+        type: 'google-signin',
+        idToken: 'google-id-token',
+      });
+
+      await handler.login('caller-nonce');
+
+      expect(mockSignInWithGoogle).toHaveBeenCalledWith(
+        expect.objectContaining({ nonce: 'caller-nonce' }),
+      );
+    });
+
+    it('falls back to the handler nonce when none is provided', async () => {
+      mockSignInWithGoogle.mockResolvedValue({
+        type: 'google-signin',
+        idToken: 'google-id-token',
+      });
+
+      await handler.login();
+
+      expect(mockSignInWithGoogle).toHaveBeenCalledWith(
+        expect.objectContaining({ nonce: handler.nonce }),
+      );
+    });
+
     it('throws UserCancelled when user explicitly cancels', async () => {
       mockSignInWithGoogle.mockRejectedValue(new Error('User cancelled'));
 

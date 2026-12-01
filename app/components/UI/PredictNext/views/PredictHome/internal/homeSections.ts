@@ -15,30 +15,51 @@ import type {
 import type { HardwareTier } from '../../../../../../util/deviceCapability/types';
 import type { NetworkTier } from '../../../../../../hooks/useNetworkTier';
 
-/** Most cards the Trending carousel shows. */
+/** Most cards the Trending carousel shows when its section sets no `limit`. */
 const TRENDING_LIMIT = 5;
 /** Most Trending cards one read fills before the rest fill the carousel. */
 const TRENDING_PER_READ = 2;
 /** Most cards a games row shows. */
 const GAMES_ROW_LIMIT = 6;
-
-type FeedReadingKind = Exclude<PredictHomeSection['kind'], 'categories'>;
+/** How many Events a preview shows when its section serves no `limit`. */
+const DEFAULT_PREVIEW_LIMIT = 2;
+/**
+ * How many more Events a preview reads than it shows, so that it still fills
+ * when sections above it show some of its Events: the cards a Trending
+ * carousel shows by default, since Live now Games are often among the Events a Trending
+ * Feed ranks first. It is the same on every device, so a constrained device,
+ * whose carousel reads fewer Games per source, reads a few more than it needs.
+ */
+const PREVIEW_READ_MARGIN = TRENDING_LIMIT;
 
 /**
- * How many Events one read asks for, by the kind of section that reads it.
- * A games row reads more than it may show because Trending above it can take
- * some of its Games; Trending reads up to two cards per source and a few more
- * to fill the carousel; a preview shows what it reads. Constrained devices
- * get shorter lists (device-capability UX matrix).
+ * How many Events a games row's read asks for. A games row reads more than it
+ * may show because Trending above it can take some of its Games. Constrained
+ * devices get shorter lists (device-capability UX matrix).
  */
-const READ_SIZES: Record<
-  FeedReadingKind,
-  { standard: number; constrained: number }
-> = {
-  trending: { standard: 4, constrained: 2 },
-  'games-row': { standard: 6, constrained: 4 },
-  'feed-preview': { standard: 2, constrained: 1 },
+const GAMES_ROW_READ_SIZE = { standard: 6, constrained: 4 };
+
+/**
+ * How many Events a preview shows: its section's `limit`, or two. A
+ * constrained device shows half, rounded up (device-capability UX matrix:
+ * a short list on low-end hardware, fewer previews on a slow link), so a
+ * preview of two shows one and Trending's five shows three.
+ */
+const getPreviewLimit = (
+  section: Extract<PredictHomeSection, { kind: 'feed-preview' }>,
+  isConstrained: boolean,
+): number => {
+  const limit = section.limit ?? DEFAULT_PREVIEW_LIMIT;
+  return isConstrained ? Math.ceil(limit / 2) : limit;
 };
+
+/**
+ * How many Events Trending reads from each source for a carousel of
+ * `limit` cards: the whole carousel, since one source can fill it. On a
+ * constrained device each source reads two.
+ */
+const getTrendingReadSize = (limit: number, isConstrained: boolean): number =>
+  isConstrained ? Math.min(limit, TRENDING_PER_READ) : limit;
 
 /**
  * Whether Home reads short lists on this device: low-end hardware or a slow
@@ -74,8 +95,17 @@ export const planHomeFeedReads = (
     if (section.kind === 'categories') {
       continue;
     }
-    const sizes = READ_SIZES[section.kind];
-    const limit = isConstrained ? sizes.constrained : sizes.standard;
+    let limit: number;
+    if (section.kind === 'feed-preview') {
+      limit = getPreviewLimit(section, isConstrained) + PREVIEW_READ_MARGIN;
+    } else if (section.kind === 'trending') {
+      limit = getTrendingReadSize(
+        section.limit ?? TRENDING_LIMIT,
+        isConstrained,
+      );
+    } else {
+      limit = GAMES_ROW_READ_SIZE[isConstrained ? 'constrained' : 'standard'];
+    }
     for (const feedKey of getHomeSectionFeedKeys(section)) {
       const planned = plan.find((read) => read.feedKey === feedKey);
       if (planned) {
@@ -105,6 +135,8 @@ export type HomeSectionView<TRead extends HomeFeedReadEvents> =
   | {
       kind: 'trending';
       key: string;
+      /** The server's title; without it the carousel reads "Trending". */
+      title?: string;
       screen?: string;
       events: PredictEvent[];
       isLoading: boolean;
@@ -125,6 +157,8 @@ export type HomeSectionView<TRead extends HomeFeedReadEvents> =
       id: string;
       title: string;
       screen: string;
+      /** How many Events the preview shows, and skeletons while it loads. */
+      limit: number;
       events: PredictEvent[];
       /** The preview's own read. */
       read: TRead | undefined;
@@ -145,17 +179,19 @@ const isLiveGame = (event: PredictEvent): boolean =>
  * Trending takes game Events only, from its source reads. Live Games rank
  * first, then read order: read by read, each in backend order. Each read
  * fills at most two cards, then the best of the rest fill the carousel to
- * five, so one league cannot take every card while another has Games. The
+ * `limit`, so one league cannot take every card while another has Games. The
  * carousel shows its Events in rank order.
  *
  * The ranking is a snapshot of the reads: it uses each Game's status as the
- * Feed returned it. A Game that goes live through streamed data keeps its
- * place, and shows its live status, until the next Feed read ranks it again.
- * Home neither re-ranks on live updates nor refetches to pick them up.
+ * Feed returned it. A Game that goes live or ends through streamed data keeps
+ * its place, and shows its live status, until the next Feed read ranks it
+ * again. Home does not re-rank on live updates; it reads Trending's sources
+ * again on a period while it is focused (see `useLiveNowPollInterval`).
  */
 const selectTrendingEvents = (
   reads: readonly (readonly PredictEvent[])[],
   isShown: (event: PredictEvent) => boolean,
+  limit: number,
 ): PredictEvent[] => {
   const seen = new Set<PredictEntityId>();
   const games: { event: PredictEvent; readIndex: number }[] = [];
@@ -177,13 +213,13 @@ const selectTrendingEvents = (
   const pickedPerRead = new Map<number, number>();
   for (const { event, readIndex } of ranked) {
     const count = pickedPerRead.get(readIndex) ?? 0;
-    if (picked.size < TRENDING_LIMIT && count < TRENDING_PER_READ) {
+    if (picked.size < limit && count < TRENDING_PER_READ) {
       picked.add(event);
       pickedPerRead.set(readIndex, count + 1);
     }
   }
   for (const { event } of ranked) {
-    if (picked.size < TRENDING_LIMIT) {
+    if (picked.size < limit) {
       picked.add(event);
     }
   }
@@ -198,20 +234,25 @@ const sectionKey = (section: PredictHomeSection): string =>
  * Chooses each Home section's Events from the Feed reads, in catalog order.
  * Trending ranks its sources' Games (see {@link selectTrendingEvents}); a
  * games row shows its Feed's Games, up to six; a preview shows its Feed's
- * Events. No Event shows twice: each section drops the Events a section
- * above it shows.
+ * first Events, up to its limit (see {@link getPreviewLimit}). No Event shows
+ * twice: each section drops the Events a section above it shows, and a
+ * preview reads more than it shows to fill its limit after that.
  *
  * Trending and the games rows wait for their own reads and for those of every
  * games section above them, so a row never paints Games a row above it is
  * about to take; until then they show skeletons and claim no Events. A
  * preview waits for its own read only, so a slow games read never holds it.
- * The trade-off: a preview below a games row whose Feed overlaps the row's
- * (a broad sports Feed under `nfl-games`) can paint Games the row takes once
- * it loads, and then reflows. Kalshi's layout has no such overlap.
+ * The trade-off: a preview below a games section whose Feed overlaps its own
+ * can paint Games that section takes once it loads, and then reflows. Kalshi's
+ * V1 layout has this overlap: when the Trending Feed answers before
+ * `live-games`, the Trending preview shows the live Games until Live now
+ * takes them, then fills from the rest of its read. It happens on a first
+ * load only, and settles once both reads land.
  */
 export const selectHomeSections = <TRead extends HomeFeedReadEvents>(
   sections: readonly PredictHomeSection[],
   reads: readonly TRead[],
+  isConstrained: boolean,
 ): HomeSections<TRead> => {
   const readOf = (feedKey: PredictFeedKey): TRead | undefined =>
     reads.find((read) => read.feedKey === feedKey);
@@ -235,8 +276,10 @@ export const selectHomeSections = <TRead extends HomeFeedReadEvents>(
     });
     if (section.kind === 'feed-preview') {
       const read = sectionReads[0];
-      const events = read?.events.filter((event) => !isShown(event)) ?? [];
-      return { ...section, key, events: show(events), read };
+      const limit = getPreviewLimit(section, isConstrained);
+      const events =
+        read?.events.filter((event) => !isShown(event)).slice(0, limit) ?? [];
+      return { ...section, key, limit, events: show(events), read };
     }
     gamesReads.push(...sectionReads);
     const isLoading =
@@ -248,10 +291,12 @@ export const selectHomeSections = <TRead extends HomeFeedReadEvents>(
         : selectTrendingEvents(
             sectionReads.map((read) => read.events),
             isShown,
+            section.limit ?? TRENDING_LIMIT,
           );
       return {
         kind: 'trending',
         key,
+        ...(section.title ? { title: section.title } : {}),
         ...(section.screen ? { screen: section.screen } : {}),
         events: show(events),
         isLoading,
@@ -282,6 +327,7 @@ const KNOWN_SECTION_TITLES: Readonly<
   Record<string, { key: string; english: string }>
 > = {
   sports: { key: 'predict_next.home_feed.sports', english: 'Sports' },
+  trending: { key: 'predict_next.home_feed.trending', english: 'Trending' },
   politics: {
     key: 'predict_next.home_categories.politics',
     english: 'Politics',

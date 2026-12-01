@@ -49,6 +49,7 @@ import { POPULAR_TODAY_FILTER_PARAMS } from './components/PredictPopularTodaySec
 import { usePredictFilterOptions } from '../../hooks/usePredictFilterOptions';
 import { useHeaderGlassInset } from '../../../../../component-library/components-temp/HeaderGlass';
 import { useIsGlassSurfaceEnabled } from '../../../../hooks/useIsGlassSurfaceEnabled';
+import { useNetworkTier } from '../../../../../hooks/useNetworkTier';
 import { selectPredictBrandRefreshEnabled } from '../../../../../selectors/featureFlagController/predictBrandRefresh';
 
 /**
@@ -80,9 +81,14 @@ const PredictHome: React.FC = () => {
     usePredictStackedHeader();
   const isBrandRefresh = useSelector(selectPredictBrandRefreshEnabled) === true;
   const isGlass = useIsGlassSurfaceEnabled(selectPredictBrandRefreshEnabled);
+  // Offline is local-only UI on every hardware tier, so the header drops its
+  // glass; LOW hardware already gets an opaque capsule from the glass
+  // material. An unknown network keeps the glass.
+  const isOffline = useNetworkTier() === 'NONE';
+  const isGlassHeader = isBrandRefresh && !isOffline;
   const safeAreaInsets = useSafeAreaInsets();
   const { inset: floatingHeaderInset, onLayout: handleFloatingHeaderLayout } =
-    useHeaderGlassInset(isBrandRefresh, safeAreaInsets.top);
+    useHeaderGlassInset(isGlassHeader, safeAreaInsets.top);
 
   const handleSectionViewed = useCallback(
     (sectionId: string) => {
@@ -185,7 +191,7 @@ const PredictHome: React.FC = () => {
     >
       <Box
         testID={PredictHomeSelectorsIDs.CONTAINER}
-        twClassName="flex-1"
+        className="flex-1"
         style={{ backgroundColor: colors.background.default }}
       >
         {/* Mounted before the content so assistive tech reads the header first. */}
@@ -194,12 +200,12 @@ const PredictHome: React.FC = () => {
           titleSectionHeight={titleSectionHeight}
           onBack={handleBackPress}
           onSearchPress={handleShowSearch}
-          isGlass={isBrandRefresh}
-          onLayout={isBrandRefresh ? handleFloatingHeaderLayout : undefined}
+          isGlass={isGlassHeader}
+          onLayout={isGlassHeader ? handleFloatingHeaderLayout : undefined}
         />
 
         {showHomeError ? (
-          <Box twClassName="flex-1" style={{ paddingTop: floatingHeaderInset }}>
+          <Box className="flex-1" style={{ paddingTop: floatingHeaderInset }}>
             <PredictOffline onRetry={retryHome} />
           </Box>
         ) : (
@@ -218,7 +224,7 @@ const PredictHome: React.FC = () => {
             <Box
               testID={PredictHomeSelectorsIDs.TITLE_SECTION}
               onLayout={handleTitleLayout}
-              twClassName="pt-5 pb-1"
+              className="pb-1 pt-5"
             >
               <Text
                 testID={PredictHomeSelectorsIDs.TITLE}
@@ -232,7 +238,7 @@ const PredictHome: React.FC = () => {
               <PredictFeedBanner
                 position={PredictFeedBannerPosition.BeforePortfolio}
               />
-              <Box twClassName="pb-3">
+              <Box className="pb-3">
                 <PredictPortfolioModule
                   isGlass={isGlass}
                   onDepositWalletWithdrawPress={
@@ -243,7 +249,7 @@ const PredictHome: React.FC = () => {
               <PredictFeedBanner
                 position={PredictFeedBannerPosition.AfterPortfolio}
               />
-              <Box twClassName="-mx-4">
+              <Box className="-mx-4">
                 <SectionDivider />
               </Box>
               {!isLiveNowEmpty && (
@@ -252,7 +258,7 @@ const PredictHome: React.FC = () => {
                   onLayout={registerSection(
                     PredictEventValues.SECTION_ID.LIVE_NOW,
                   )}
-                  twClassName="pt-3 pb-3"
+                  className="py-3"
                 >
                   <PredictLiveNowSection />
                 </Box>
@@ -260,7 +266,7 @@ const PredictHome: React.FC = () => {
               <PredictFeedBanner
                 position={PredictFeedBannerPosition.AfterLiveNow}
               />
-              <Box twClassName="-mx-4">
+              <Box className="-mx-4">
                 <SectionDivider />
               </Box>
               <Box
@@ -268,14 +274,14 @@ const PredictHome: React.FC = () => {
                 onLayout={registerSection(
                   PredictEventValues.SECTION_ID.CATEGORIES,
                 )}
-                twClassName="pt-3 pb-3"
+                className="py-3"
               >
                 <PredictCategoriesSection />
               </Box>
               <PredictFeedBanner
                 position={PredictFeedBannerPosition.AfterCategories}
               />
-              <Box twClassName="-mx-4">
+              <Box className="-mx-4">
                 <SectionDivider />
               </Box>
               {!isPopularTodayEmpty && (
@@ -284,7 +290,7 @@ const PredictHome: React.FC = () => {
                   onLayout={registerSection(
                     PredictEventValues.SECTION_ID.POPULAR_TODAY,
                   )}
-                  twClassName="pt-3 pb-3"
+                  className="py-3"
                 >
                   <PredictPopularTodaySection />
                 </Box>
@@ -292,7 +298,7 @@ const PredictHome: React.FC = () => {
               <PredictFeedBanner
                 position={PredictFeedBannerPosition.AfterPopularToday}
               />
-              <Box twClassName="-mx-4">
+              <Box className="-mx-4">
                 <SectionDivider />
               </Box>
               <Box
@@ -300,7 +306,7 @@ const PredictHome: React.FC = () => {
                 onLayout={registerSection(
                   PredictEventValues.SECTION_ID.TRENDING,
                 )}
-                twClassName="pt-3"
+                className="pt-3"
               >
                 <PredictTrendingSection />
               </Box>
@@ -320,7 +326,7 @@ const PredictHome: React.FC = () => {
           entryPoint={entryPoint}
         />
       </Box>
-      <Box pointerEvents="box-none" twClassName="absolute inset-0 z-50">
+      <Box pointerEvents="box-none" className="absolute inset-0 z-50">
         <PredictWithdrawUnavailableSheet ref={withdrawUnavailableSheetRef} />
       </Box>
     </SafeAreaView>
