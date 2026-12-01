@@ -7,9 +7,12 @@ import { v4 as uuidv4 } from 'uuid';
 // Engine init injects this signer, so it imports the signing modules
 // directly. The PredictNext entry point loads the Predict UI.
 import {
+  buildEnrollmentIntentRequest,
   buildOnboardingRelayRequest,
+  buildUserLinkRequest,
+  buildUserLinkVerifyRequest,
   signOnboardingRequest,
-  type OnboardingSignedRequest,
+  toOnboardingSigningContext,
 } from '../../PredictNext/adapters/remote/kalshiOnboardingSigner';
 import { createP256DeviceKey } from '../../PredictNext/auth/p256DeviceKey';
 import { KALSHI_AUTHENTICATION_PROFILE } from '../../PredictNext/auth/venueAuthProfiles';
@@ -21,14 +24,11 @@ import { KALSHI_AUTHENTICATION_PROFILE } from '../../PredictNext/auth/venueAuthP
 // eslint-disable-next-line @typescript-eslint/no-require-imports, @typescript-eslint/no-var-requires
 const getEngine = () => require('../../../../core/Engine').default;
 
-const INTENT_PATH = '/trade-api/v2/isv/enrollment/intents';
-const LINK_PATH = '/trade-api/v2/isv/users/link';
-const VERIFY_PATH = '/trade-api/v2/isv/users/link/verify';
-
 /**
- * The Kalshi request the phone signs. The relay refuses any body other than
- * `""` for the intent, `{"email":...}` for the link and `{"code":...}` for
- * the verify, so each is built here and passed on as it is.
+ * The Kalshi request the phone signs. The bytes come from
+ * `kalshiOnboardingSigner`, which `KalshiOnboardingClient` signs too. This
+ * trims the email and the code before that, and refuses a call that has
+ * neither.
  *
  * @param request - The call core asked to sign.
  * @param idempotencyKey - A new key for this call.
@@ -37,28 +37,16 @@ const VERIFY_PATH = '/trade-api/v2/isv/users/link/verify';
 const toUpstreamRequest = (
   request: { operation: string; email?: string; code?: string },
   idempotencyKey: string,
-): OnboardingSignedRequest & { idempotencyKey: string } => {
+) => {
   switch (request.operation) {
     case 'enrollment/intents':
-      return {
-        method: 'POST',
-        path: INTENT_PATH,
-        query: '',
-        body: '',
-        idempotencyKey,
-      };
+      return buildEnrollmentIntentRequest(idempotencyKey);
     case 'users/link': {
       const email = request.email?.trim();
       if (!email) {
         throw new Error('Kalshi request signer: users/link needs an email.');
       }
-      return {
-        method: 'POST',
-        path: LINK_PATH,
-        query: '',
-        body: JSON.stringify({ email }),
-        idempotencyKey,
-      };
+      return buildUserLinkRequest(email, idempotencyKey);
     }
     case 'users/link/verify': {
       const code = request.code?.trim();
@@ -67,13 +55,7 @@ const toUpstreamRequest = (
           'Kalshi request signer: users/link/verify needs a code.',
         );
       }
-      return {
-        method: 'POST',
-        path: VERIFY_PATH,
-        query: '',
-        body: JSON.stringify({ code }),
-        idempotencyKey,
-      };
+      return buildUserLinkVerifyRequest(code, idempotencyKey);
     }
     default:
       throw new Error(
@@ -156,10 +138,13 @@ export const createKalshiVendorRequestSigner =
         'PredictDeviceAuthService:ensureDeviceKey',
       ),
     ]);
-    if (typeof a2t !== 'string' || a2t.trim().length === 0 || !key) {
+    const context =
+      typeof a2t === 'string'
+        ? toOnboardingSigningContext(a2t, key)
+        : undefined;
+    if (!context) {
       throw new Error('Kalshi request signer: device signing is unavailable.');
     }
-    const context = { a2t, deviceKey: key.publicKey, salt: key.salt };
     const sign = async (message: Uint8Array) =>
       createP256DeviceKey(KALSHI_AUTHENTICATION_PROFILE.deviceKey).sign(
         message,
