@@ -371,6 +371,17 @@ describe('CardFreezeUnfreezeAnimation', () => {
     ).toBeUndefined();
   });
 
+  it('shows the vector card until the static card image loads', async () => {
+    const { getByTestId, queryByTestId } = render(animationElement(false));
+
+    expect(getByTestId('freeze-animation-placeholder')).toBeOnTheScreen();
+
+    const staticImage = getByTestId('freeze-animation').findAllByType(Image)[0];
+    await act(async () => staticImage.props.onLoad());
+
+    expect(queryByTestId('freeze-animation-placeholder')).toBeNull();
+  });
+
   it('does not play the melt when the Rive view recovers on an unfrozen card', () => {
     const { rerender } = render(animationElement(false));
 

@@ -20,6 +20,8 @@ import {
   type RiveViewRef,
 } from '@rive-app/react-native';
 import Logger from '../../../../../util/Logger';
+import CardImage from '../CardImage';
+import { CardStatus, CardType } from '../../types';
 import { useReduceMotion } from '../../../Money/hooks/useReduceMotion';
 import cardFreezeUnfreezeRiv from '../../../../../animations/card_freeze_unfreeze.riv';
 import cardArtFallback from '../../../../../images/mm_card_regular.png';
@@ -126,6 +128,7 @@ const CardFreezeUnfreezeAnimation = ({
 }: CardFreezeUnfreezeAnimationProps) => {
   const reduceMotion = useReduceMotion();
   const [hasRiveError, setHasRiveError] = useState(false);
+  const [isStaticArtLoaded, setIsStaticArtLoaded] = useState(false);
   const { riveFile } = useRiveFile(cardFreezeUnfreezeRiv, RIVE_FILE_OPTIONS);
   const { riveViewRef, setHybridRef } = useRive();
   const isFrozenRef = useRef(isFrozen);
@@ -261,8 +264,24 @@ const CardFreezeUnfreezeAnimation = ({
       style={[{ width, height: cardHeight }, styles.overflowVisible]}
       testID={testID}
     >
+      {(!needsRive || !isRiveReady || !hasLaidOut) && !isStaticArtLoaded && (
+        // A bundled image still loads asynchronously (seconds on a dev build),
+        // which left the card area blank; the vector card draws at once.
+        <View
+          style={[styles.topLeft, { width, height: cardHeight }]}
+          testID={testID ? `${testID}-placeholder` : undefined}
+        >
+          <CardImage
+            type={CardType.VIRTUAL}
+            status={
+              isFrozen && !animate ? CardStatus.FROZEN : CardStatus.ACTIVE
+            }
+          />
+        </View>
+      )}
       {(!needsRive || !isRiveReady || !hasLaidOut) && (
         <Image
+          onLoad={(): void => setIsStaticArtLoaded(true)}
           source={animate ? cardFrontFullRes : fallbackSource}
           // Explicit size: iOS gives a bundled image its intrinsic size
           // (851×540pt here) when the style sets none, overriding insets.
