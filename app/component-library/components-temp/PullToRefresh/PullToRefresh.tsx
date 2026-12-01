@@ -1,5 +1,8 @@
 import React, {
+  createContext,
+  forwardRef,
   useCallback,
+  useContext,
   useEffect,
   useMemo,
   useRef,
@@ -8,11 +11,12 @@ import React, {
 import {
   AccessibilityInfo,
   RefreshControl,
+  ScrollView,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
   type ScrollViewProps,
 } from 'react-native';
-import { GestureDetector } from 'react-native-gesture-handler';
+import { type Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   useAnimatedStyle,
   useReducedMotion,
@@ -44,6 +48,34 @@ import {
   usePullToRefreshGesture,
 } from './usePullToRefreshGesture';
 import { usePullToRefreshRive } from './usePullToRefreshRive';
+
+const PullToRefreshScrollGestureContext = createContext<ReturnType<
+  typeof Gesture.Native
+> | null>(null);
+
+const PullToRefreshScrollComponent = forwardRef<ScrollView, ScrollViewProps>(
+  (props, ref) => {
+    const scrollViewNativeGesture = useContext(
+      PullToRefreshScrollGestureContext,
+    );
+
+    if (!scrollViewNativeGesture) {
+      return <ScrollView ref={ref} {...props} />;
+    }
+
+    return (
+      <GestureDetector gesture={scrollViewNativeGesture}>
+        <ScrollView ref={ref} {...props} />
+      </GestureDetector>
+    );
+  },
+);
+
+PullToRefreshScrollComponent.displayName = 'PullToRefreshScrollComponent';
+
+const renderPullToRefreshScrollComponent = (
+  props: ScrollViewProps & { ref?: React.Ref<ScrollView> },
+) => <PullToRefreshScrollComponent {...props} />;
 
 /**
  * Container-agnostic pull-to-refresh primitive that drives the Fox Rive
@@ -351,7 +383,7 @@ const PullToRefresh = ({
     topScrollOffset: topScrollOffsetShared,
   };
 
-  const combinedGesture = usePullToRefreshGesture({
+  const { combinedGesture, scrollViewNativeGesture } = usePullToRefreshGesture({
     state: gestureState,
     onCancel: cancelPull,
     onCommit: commitRefresh,
@@ -426,7 +458,9 @@ const PullToRefresh = ({
   );
 
   const scrollProps: PullToRefreshScrollProps = {
-    ...(externalScrollY ? {} : { onScroll: handleScroll }),
+    ...(externalScrollY
+      ? {}
+      : { onScroll: handleScroll, scrollEventThrottle: 16 }),
     bounces: useCustomGesture ? false : bounces,
     overScrollMode: useCustomGesture ? 'never' : overScrollMode,
     accessibilityActions,
@@ -435,32 +469,35 @@ const PullToRefresh = ({
   };
 
   return (
-    <Animated.View style={tw.style('flex-1')}>
-      <Animated.View style={[tw.style('flex-1'), contentAnimatedStyle]}>
-        <GestureDetector gesture={combinedGesture}>
-          {children({
-            scrollProps,
-            refreshControl: fallbackRefreshControl,
-            isCustomGestureActive: useCustomGesture,
-          })}
-        </GestureDetector>
+    <PullToRefreshScrollGestureContext.Provider value={scrollViewNativeGesture}>
+      <Animated.View style={tw.style('flex-1')}>
+        <Animated.View style={[tw.style('flex-1'), contentAnimatedStyle]}>
+          <GestureDetector gesture={combinedGesture}>
+            {children({
+              scrollProps,
+              refreshControl: fallbackRefreshControl,
+              isCustomGestureActive: useCustomGesture,
+              renderScrollComponent: renderPullToRefreshScrollComponent,
+            })}
+          </GestureDetector>
+        </Animated.View>
+        {canRenderRive && riveFile && instance ? (
+          <PullToRefreshIndicator
+            riveFile={riveFile}
+            instance={instance}
+            setHybridRef={setHybridRef}
+            onError={handleRiveError}
+            pullDistance={pullDistance}
+            pullProgress={pullProgress}
+            refreshingShared={refreshingShared}
+            indicatorOutroActive={indicatorOutroActive}
+            refreshCommitRequested={refreshCommitRequested}
+            indicatorTopInset={indicatorTopInset}
+            indicatorBottomInset={indicatorBottomInset}
+          />
+        ) : null}
       </Animated.View>
-      {canRenderRive && riveFile && instance ? (
-        <PullToRefreshIndicator
-          riveFile={riveFile}
-          instance={instance}
-          setHybridRef={setHybridRef}
-          onError={handleRiveError}
-          pullDistance={pullDistance}
-          pullProgress={pullProgress}
-          refreshingShared={refreshingShared}
-          indicatorOutroActive={indicatorOutroActive}
-          refreshCommitRequested={refreshCommitRequested}
-          indicatorTopInset={indicatorTopInset}
-          indicatorBottomInset={indicatorBottomInset}
-        />
-      ) : null}
-    </Animated.View>
+    </PullToRefreshScrollGestureContext.Provider>
   );
 };
 

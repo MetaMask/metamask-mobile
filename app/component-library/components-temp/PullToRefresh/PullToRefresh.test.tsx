@@ -5,7 +5,14 @@ import {
   render,
   type RenderAPI,
 } from '@testing-library/react-native';
-import { AccessibilityInfo, FlatList, StyleSheet, View } from 'react-native';
+import {
+  AccessibilityInfo,
+  FlatList,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  View,
+} from 'react-native';
 import { useSharedValue, type SharedValue } from 'react-native-reanimated';
 import { strings } from '../../../../locales/i18n';
 import PullToRefresh, {
@@ -28,6 +35,24 @@ import { getHardwareTier } from '../../../util/deviceCapability';
 import { fireImpact, ImpactMoment } from '../../../util/haptics';
 import { useNetworkTier } from '../../../hooks/useNetworkTier';
 
+jest.mock('@rive-app/react-native', () => {
+  const riveMock = jest.requireActual<
+    typeof import('../../../__mocks__/rive-app-react-native')
+  >('../../../__mocks__/rive-app-react-native');
+
+  return {
+    ...riveMock,
+    useRiveFile: (input?: unknown) =>
+      input === undefined
+        ? {
+            riveFile: null,
+            isLoading: false,
+            error: new Error('No Rive file input provided.'),
+          }
+        : riveMock.useRiveFile(input),
+  };
+});
+
 type GestureCallback = (...args: unknown[]) => void;
 
 interface MockGestureStateManager {
@@ -37,6 +62,7 @@ interface MockGestureStateManager {
 
 interface MockPanGesture {
   manualActivation: jest.Mock;
+  simultaneousWithExternalGesture: jest.Mock;
   onTouchesDown: jest.Mock;
   onTouchesMove: jest.Mock;
   onUpdate: jest.Mock;
@@ -53,6 +79,7 @@ const mockGestureCallbacks: {
 
 const mockPanGesture: MockPanGesture = {
   manualActivation: jest.fn(() => mockPanGesture),
+  simultaneousWithExternalGesture: jest.fn(() => mockPanGesture),
   onTouchesDown: jest.fn((callback: GestureCallback) => {
     mockGestureCallbacks.onTouchesDown = callback;
     return mockPanGesture;
@@ -199,6 +226,7 @@ describe('PullToRefresh', () => {
     expect(flatList.props.refreshControl).toBeUndefined();
     expect(flatList.props.bounces).toBe(false);
     expect(flatList.props.overScrollMode).toBe('never');
+    expect(flatList.props.scrollEventThrottle).toBe(16);
 
     const stateManager = createStateManager();
     await act(async () => {
@@ -373,6 +401,29 @@ describe('PullToRefresh', () => {
     expect(
       getByTestId('pull-refresh-scroll-view').props.refreshControl.props.testID,
     ).toBe(PullToRefreshTestIds.FALLBACK);
+
+    act(() => {
+      rerender(
+        <PullToRefreshScrollView
+          refreshing={false}
+          onRefresh={onRefresh}
+          isActive
+          scrollViewProps={{ testID: 'pull-refresh-scroll-view' }}
+        >
+          <View testID="pull-refresh-content" />
+        </PullToRefreshScrollView>,
+      );
+    });
+
+    expect(getByTestId(PullToRefreshTestIds.RIVE)).toBeOnTheScreen();
+  });
+
+  it('loads Rive after starting with the animation disabled', () => {
+    const onRefresh = jest.fn();
+    const { getByTestId, rerender } = renderPullToRefreshScrollView({
+      onRefresh,
+      isActive: false,
+    });
 
     act(() => {
       rerender(
@@ -967,5 +1018,92 @@ describe('PullToRefresh', () => {
     expect(
       getByTestId('pull-refresh-scroll-view').props.refreshControl.props.testID,
     ).toBe(PullToRefreshTestIds.FALLBACK);
+  });
+
+  it('provides a stable renderScrollComponent linked with the pull gesture on iOS', () => {
+    const originalOS = Platform.OS;
+    Object.defineProperty(Platform, 'OS', {
+      configurable: true,
+      value: 'ios',
+    });
+
+    try {
+      const renderers: unknown[] = [];
+      const scrollRef = React.createRef<ScrollView>();
+
+      const { getByTestId, rerender } = render(
+        <PullToRefresh refreshing={false} onRefresh={jest.fn()}>
+          {({ scrollProps, renderScrollComponent }) => {
+            renderers.push(renderScrollComponent);
+            return (
+              renderScrollComponent?.({
+                ...scrollProps,
+                ref: scrollRef,
+                testID: 'custom-scroll-component',
+              }) ?? null
+            );
+          }}
+        </PullToRefresh>,
+      );
+
+      rerender(
+        <PullToRefresh refreshing onRefresh={jest.fn()}>
+          {({ scrollProps, renderScrollComponent }) => {
+            renderers.push(renderScrollComponent);
+            return (
+              renderScrollComponent?.({
+                ...scrollProps,
+                ref: scrollRef,
+                testID: 'custom-scroll-component',
+              }) ?? null
+            );
+          }}
+        </PullToRefresh>,
+      );
+
+      expect(getByTestId('custom-scroll-component')).toBeTruthy();
+      expect(scrollRef.current).not.toBeNull();
+      expect(typeof renderers[0]).toBe('function');
+      expect(renderers[0]).toBe(renderers[1]);
+      expect(
+        mockPanGesture.simultaneousWithExternalGesture,
+      ).toHaveBeenCalledWith(expect.any(Object));
+    } finally {
+      Object.defineProperty(Platform, 'OS', {
+        configurable: true,
+        value: originalOS,
+      });
+    }
+  });
+
+  it('provides renderScrollComponent while omitting outer Gesture.Native on Android', () => {
+    const originalOS = Platform.OS;
+    Object.defineProperty(Platform, 'OS', {
+      configurable: true,
+      value: 'android',
+    });
+
+    try {
+      const { Gesture } = jest.requireMock('react-native-gesture-handler');
+      Gesture.Simultaneous.mockClear();
+      let receivedRenderer: unknown = 'unset';
+
+      render(
+        <PullToRefresh refreshing={false} onRefresh={jest.fn()}>
+          {({ renderScrollComponent }) => {
+            receivedRenderer = renderScrollComponent;
+            return <View testID="android-list" />;
+          }}
+        </PullToRefresh>,
+      );
+
+      expect(typeof receivedRenderer).toBe('function');
+      expect(Gesture.Simultaneous).not.toHaveBeenCalled();
+    } finally {
+      Object.defineProperty(Platform, 'OS', {
+        configurable: true,
+        value: originalOS,
+      });
+    }
   });
 });
