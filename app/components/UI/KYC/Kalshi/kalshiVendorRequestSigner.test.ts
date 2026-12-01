@@ -14,10 +14,10 @@ jest.mock('../../PredictNext/adapters/remote/kalshiOnboardingSigner', () => ({
     mockSignOnboardingRequest(...args),
 }));
 
-jest.mock('uuid', () => {
-  let count = 0;
-  return { v4: () => `key-${(count += 1)}` };
-});
+let mockKeyCounter = 0;
+jest.mock('uuid', () => ({
+  v4: () => `key-${(mockKeyCounter += 1)}`,
+}));
 
 const mockCall = jest.fn();
 jest.mock('../../../../core/Engine', () => ({
@@ -30,6 +30,7 @@ jest.mock('../../../../core/Engine', () => ({
 describe('createKalshiVendorRequestSigner', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockKeyCounter = 0;
     mockCall.mockImplementation(async (action: string) => {
       if (action === 'PredictDeviceAuthService:getA2t') {
         return 'a2t-token';
@@ -111,7 +112,7 @@ describe('createKalshiVendorRequestSigner', () => {
             "Authorization": "Kalshi-A2T a2t-token",
             "Content-Digest": "sha-256=:kPo2XBATxMc1ERY+FzFbaRYLN5ptMTmUmsqNskVDTRo=:",
             "Content-Type": "application/json",
-            "Idempotency-Key": "key-3",
+            "Idempotency-Key": "key-1",
             "Kalshi-Device-Key": "device-key",
             "Kalshi-Device-Key-Salt": "salt",
             "Kalshi-Device-Request-Id": "req:/trade-api/v2/isv/users/link/verify",
