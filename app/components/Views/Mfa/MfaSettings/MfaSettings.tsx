@@ -120,6 +120,7 @@ const MfaSettings = () => {
       method: 'totp',
       label: getMethodLabel('totp'),
       isSetUp: activeTypes.has('totp'),
+      summary: strings('mfa.settings.on'),
     },
   ];
   const visibleRows = rows.filter(
@@ -151,13 +152,13 @@ const MfaSettings = () => {
         includesTopInset
       />
       <ScrollView contentContainerStyle={tw.style('pb-4')}>
-        <Text variant={TextVariant.HeadingLg} twClassName="px-4 pb-2">
+        <Text variant={TextVariant.HeadingLg} className="px-4 pb-2">
           {strings('mfa.settings.title')}
         </Text>
         <Text
           variant={TextVariant.BodyMd}
           color={TextColor.TextAlternative}
-          twClassName="px-4 pb-2"
+          className="px-4 pb-2"
         >
           {strings(
             isSocialLogin

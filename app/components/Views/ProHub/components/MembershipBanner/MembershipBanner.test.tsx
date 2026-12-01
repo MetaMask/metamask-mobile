@@ -151,6 +151,23 @@ describe('MembershipBanner', () => {
     );
   });
 
+  it('shows only the spinner on the resume button while uncancel is in flight', () => {
+    const model = getMembershipBannerModel(
+      createSubscription({
+        cancelAtPeriodEnd: true,
+        currentPeriodEnd: '2099-01-15T12:00:00.000Z',
+      }),
+    );
+
+    const { queryByText } = render(
+      <MembershipBanner model={model} onAction={jest.fn()} isActionBusy />,
+    );
+
+    expect(
+      queryByText(strings('pro_hub.membership.resume_in_progress')),
+    ).toBeNull();
+  });
+
   it('disables Add funds and shows it as busy while checking the balance', () => {
     const model = getMembershipBannerModel(
       createSubscription({ status: SUBSCRIPTION_STATUSES.pastDue }),

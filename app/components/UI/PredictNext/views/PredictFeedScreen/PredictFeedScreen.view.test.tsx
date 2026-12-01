@@ -31,6 +31,7 @@ import { PredictEventScreenTestIds } from '../PredictEvent/PredictEventScreen.te
 import { PredictHomeTestIds } from '../PredictHome/PredictHome.testIds';
 import { PredictOrderFlowTestIds } from '../PredictOrderFlow/internal/PredictOrderFlow.testIds';
 import { PredictFeedScreenTestIds } from './PredictFeedScreen.testIds';
+import { FEED_RENDER_BATCH } from './PredictFeedScreen';
 import { fullGameMoneylineMetadata } from '../../contracts/v1/fixtures/fullGameMoneyline';
 import { KALSHI_STATIC_VENUE_CATALOG } from '../../contracts/v1/fixtures/kalshiVenueCatalog';
 
@@ -783,6 +784,71 @@ describe('PredictFeedScreen', () => {
       ),
     ).toBeOnTheScreen();
     expect(getFeedCalls()).toHaveLength(3);
+  });
+
+  it('mounts one batch of cards when returning to a cached tab', async () => {
+    const games = Array.from({ length: 12 }, (_, index) =>
+      makeGameEvent(`game-batch-${index}`),
+    );
+    configureFeeds({
+      [NFL_GAMES_FEED_ID]: games,
+      [NFL_WIN_TOTALS_FEED_ID]: [propsEvent],
+    });
+    const view = renderPredictFeedScreen({
+      venueId: KALSHI_VENUE_ID,
+      feedScreenId: NFL_FEED_SCREEN_ID,
+    });
+    const renderedGameCards = () =>
+      games.filter((event) =>
+        view.queryByTestId(PredictHomeTestIds.event(KALSHI_VENUE_ID, event.id)),
+      ).length;
+    await view.findByTestId(
+      PredictHomeTestIds.event(KALSHI_VENUE_ID, games[0].id),
+    );
+    expect(renderedGameCards()).toBe(FEED_RENDER_BATCH);
+
+    fireEvent.press(view.getByTestId(PredictFeedScreenTestIds.tab('props')));
+    await view.findByTestId(
+      PredictHomeTestIds.event(KALSHI_VENUE_ID, propsEvent.id),
+    );
+    fireEvent.press(view.getByTestId(PredictFeedScreenTestIds.tab('games')));
+    await view.findByTestId(
+      PredictHomeTestIds.event(KALSHI_VENUE_ID, games[0].id),
+    );
+
+    expect(
+      view.queryByTestId(PredictFeedScreenTestIds.LOADING),
+    ).not.toBeOnTheScreen();
+    expect(renderedGameCards()).toBe(FEED_RENDER_BATCH);
+    expect(
+      view.getByTestId(PredictFeedScreenTestIds.tab('games')).props
+        .accessibilityState,
+    ).toEqual({ selected: true });
+  });
+
+  it('opens the Event of a card on the tab switched to', async () => {
+    configureFeeds({
+      [NFL_GAMES_FEED_ID]: [gameEvent],
+      [NFL_WIN_TOTALS_FEED_ID]: [propsEvent],
+    });
+    const view = renderPredictFeedScreen({
+      venueId: KALSHI_VENUE_ID,
+      feedScreenId: NFL_FEED_SCREEN_ID,
+    });
+    await view.findByTestId(
+      PredictHomeTestIds.event(KALSHI_VENUE_ID, gameEvent.id),
+    );
+
+    fireEvent.press(view.getByTestId(PredictFeedScreenTestIds.tab('props')));
+    fireEvent.press(
+      await view.findByTestId(
+        PredictHomeTestIds.eventContent(KALSHI_VENUE_ID, propsEvent.id),
+      ),
+    );
+
+    expect(
+      await view.findByTestId(PredictEventScreenTestIds.VIEW),
+    ).toBeOnTheScreen();
   });
 
   it('keeps the loaded Feed when the selected tab is pressed again', async () => {
