@@ -121,7 +121,7 @@ const PositionSheetHeader = ({
           <Text
             variant={TextVariant.HeadingSm}
             numberOfLines={1}
-            twClassName="shrink"
+            className="shrink"
             testID={PositionDetailsSheetSelectorsIDs.TITLE}
           >
             {author.username}

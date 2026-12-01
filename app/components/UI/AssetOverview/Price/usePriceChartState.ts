@@ -428,7 +428,8 @@ export const usePriceChartState = ({
 
   const completeVisibilityTrace = useCallback(() => {
     const open = activeVisibilityTraceRef.current;
-    if (!open || open.seriesKey !== visibilityTraceStartedRef.current) {
+    // `undefined` (no open trace) never equals the started key (string | null).
+    if (open?.seriesKey !== visibilityTraceStartedRef.current) {
       return;
     }
     endTrace({
@@ -831,7 +832,7 @@ export const usePriceChartState = ({
   if (realtimeHold.tracked !== realtimeClose) {
     setRealtimeHold({
       tracked: realtimeClose,
-      last: realtimeClose !== undefined ? realtimeClose : realtimeHold.last,
+      last: realtimeClose ?? realtimeHold.last,
     });
   }
   const stablePrice = realtimeClose ?? realtimeHold.last;

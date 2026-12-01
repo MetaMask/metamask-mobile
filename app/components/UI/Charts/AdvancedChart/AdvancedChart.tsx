@@ -34,22 +34,15 @@ import {
   type RNToWebViewMessage,
 } from './AdvancedChart.types';
 
-const openInAppBrowser = (url: string) => {
-  const fallback = () => {
-    try {
-      Linking.openURL(url);
-    } catch {
-      /* noop */
-    }
-  };
+const openInAppBrowser = async (url: string): Promise<void> => {
   try {
-    InAppBrowser.isAvailable()
-      .then((available) =>
-        available ? InAppBrowser.open(url) : Linking.openURL(url),
-      )
-      .catch(fallback);
+    if (await InAppBrowser.isAvailable()) {
+      await InAppBrowser.open(url);
+      return;
+    }
+    await Linking.openURL(url);
   } catch {
-    fallback();
+    await Linking.openURL(url).catch(() => undefined);
   }
 };
 
@@ -501,7 +494,7 @@ const AdvancedChart = forwardRef<AdvancedChartRef, AdvancedChartProps>(
           return;
         }
         tradingViewOpenInterceptRef.current = now;
-        openInAppBrowser(url);
+        void openInAppBrowser(url);
         onChartTradingViewClicked?.();
       },
       [onChartTradingViewClicked],

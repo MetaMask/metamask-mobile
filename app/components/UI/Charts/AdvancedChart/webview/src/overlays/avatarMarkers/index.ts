@@ -128,7 +128,7 @@ export function resolveLiveBarAnchor(
   high: number,
   pixelDistance: (a: number, b: number) => number | null,
 ): LiveBarAnchor {
-  if (!prev || prev.barTime !== barTime || !Number.isFinite(prev.price)) {
+  if (prev?.barTime !== barTime || !Number.isFinite(prev.price)) {
     return { barTime, price: high };
   }
   if (prev.price === high) return prev;
@@ -565,20 +565,34 @@ function computeMarkerLayouts(
     if (barIdx < 0) continue;
     const x = barIndexToX(ctx.geometry, barIdx, lastIndex, ctx.plotWidth);
     if (!isXWithinPlot(x, ctx.plotWidth, AVATAR_SIZE / 2)) continue;
-    const bar = ctx.data[barIdx];
-    const high = bar ? Number(bar.high) : Number.NaN;
-    let anchorPrice: number | null = null;
-    if (Number.isFinite(high)) {
-      // The live (last) bar's high moves every tick; use the stabilised
-      // anchor so its faces don't jitter (see resolveLiveBarAnchor).
-      anchorPrice =
-        barIdx === lastIndex ? liveAnchorPriceFor(bar.time, high, ctx) : high;
-    } else if (marker.price != null && Number.isFinite(marker.price)) {
-      anchorPrice = marker.price;
-    }
+    const anchorPrice = anchorPriceFor(marker, barIdx, lastIndex, ctx);
     layouts.push({ marker, barIdx, x, anchorPrice });
   }
   return layouts;
+}
+
+/**
+ * Y anchor for a marker: its candle's high (stabilised on the live bar so the
+ * faces don't jitter, see resolveLiveBarAnchor), else the trade price, else
+ * null.
+ */
+function anchorPriceFor(
+  marker: AvatarMarker,
+  barIdx: number,
+  lastIndex: number,
+  ctx: PlacementContext,
+): number | null {
+  const bar = ctx.data[barIdx];
+  const high = bar ? Number(bar.high) : Number.NaN;
+  if (Number.isFinite(high)) {
+    return barIdx === lastIndex
+      ? liveAnchorPriceFor(bar.time, high, ctx)
+      : high;
+  }
+  if (marker.price != null && Number.isFinite(marker.price)) {
+    return marker.price;
+  }
+  return null;
 }
 
 /**
@@ -744,7 +758,8 @@ export function positionAvatarMarkers(): void {
   // The visible range is only a readiness signal here (TV has laid out bars);
   // visibility itself is decided in pixels (computeMarkerLayouts).
   const range = getVisibleTimeRangeSec(chart);
-  if (!range || !(plotWidth > 0) || !geometry || !data.length) {
+  const hasPlot = Number.isFinite(plotWidth) && plotWidth > 0;
+  if (!range || !hasPlot || !geometry || !data.length) {
     hideAllFaces();
     return;
   }

@@ -48,12 +48,11 @@ export const getNextFollowingPositionsPageParam = (
   return next <= cap ? next : undefined;
 };
 
-const positionKeyOf = (item: FollowingPositionItem): string | undefined =>
-  item.actor?.profileId
-    ? `profile:${item.actor.profileId}`
-    : item.positionId
-      ? `position:${item.positionId}`
-      : undefined;
+const positionKeyOf = (item: FollowingPositionItem): string | undefined => {
+  if (item.actor?.profileId) return `profile:${item.actor.profileId}`;
+  if (item.positionId) return `position:${item.positionId}`;
+  return undefined;
+};
 
 /**
  * Concatenates the loaded pages into one response, keeping the first
@@ -78,8 +77,7 @@ export const flattenFollowingPositionsPages = (
   }
   return {
     items,
-    pagination:
-      pages[pages.length - 1]?.pagination ?? NO_MORE_FOLLOWING_POSITIONS_PAGES,
+    pagination: pages.at(-1)?.pagination ?? NO_MORE_FOLLOWING_POSITIONS_PAGES,
   };
 };
 

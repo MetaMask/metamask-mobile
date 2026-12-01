@@ -145,7 +145,10 @@ export function bucketByCandle(
 
 /** Stable group identity: sorted, joined member ids. */
 export function groupKeyOf(group: MarkerGroup): string {
-  return group.members.map(markerIdOf).sort().join('|');
+  return group.members
+    .map(markerIdOf)
+    .sort((a, b) => a.localeCompare(b))
+    .join('|');
 }
 
 /**
@@ -247,31 +250,45 @@ export function mergeOverlappingGroups(
       .sort((a, b) => a.cx - b.cx)
       .map(({ group }) => group);
 
+  const shouldMerge = (left: MarkerGroup, right: MarkerGroup): boolean => {
+    const a = footprint(left);
+    const b = footprint(right);
+    const gap = b.cx - b.half - (a.cx + a.half);
+    const required = gapPx + (wereTogether(left, right) ? hysteresisPx : 0);
+    return gap < required;
+  };
+
   let current = sortByRenderedX(groups.slice());
   let changed = true;
   while (changed && current.length > 1) {
-    changed = false;
-    const next: MarkerGroup[] = [];
-    for (const group of current) {
-      const prev = next[next.length - 1];
-      if (!prev) {
-        next.push(group);
-        continue;
-      }
-      const a = footprint(prev);
-      const b = footprint(group);
-      const gap = b.cx - b.half - (a.cx + a.half);
-      const required = gapPx + (wereTogether(prev, group) ? hysteresisPx : 0);
-      if (gap < required) {
-        next[next.length - 1] = mergeTwo(prev, group, plotWidth);
-        changed = true;
-      } else {
-        next.push(group);
-      }
-    }
-    current = sortByRenderedX(next);
+    const pass = mergeAdjacentPass(current, shouldMerge, plotWidth);
+    changed = pass.changed;
+    current = sortByRenderedX(pass.groups);
   }
   return current;
+}
+
+/**
+ * One left-to-right pass of {@link mergeOverlappingGroups}: folds each group
+ * into its left neighbour when `shouldMerge` says their footprints collide.
+ */
+function mergeAdjacentPass(
+  groups: readonly MarkerGroup[],
+  shouldMerge: (left: MarkerGroup, right: MarkerGroup) => boolean,
+  plotWidth: number | undefined,
+): { groups: MarkerGroup[]; changed: boolean } {
+  const next: MarkerGroup[] = [];
+  let changed = false;
+  for (const group of groups) {
+    const prev = next.at(-1);
+    if (prev && shouldMerge(prev, group)) {
+      next[next.length - 1] = mergeTwo(prev, group, plotWidth);
+      changed = true;
+    } else {
+      next.push(group);
+    }
+  }
+  return { groups: next, changed };
 }
 
 /**
