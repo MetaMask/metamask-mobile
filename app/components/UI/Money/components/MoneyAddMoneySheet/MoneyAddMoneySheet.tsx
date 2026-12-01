@@ -211,9 +211,9 @@ const MoneyAddMoneySheetContent: React.FC = () => {
     [startDeposit, trackTokenSurfaceClicked],
   );
 
-  // Live row (eligible): promoted to the top. Coming-soon row (flag off):
-  // keeps its pre-flag position further down. Hidden (flag on but not
-  // eligible, or region still loading): omitted.
+  // Live (eligible) and coming-soon (flag off) rows both render last so the
+  // sheet leads with converting value the user already holds. Hidden (flag on
+  // but not eligible, or region still loading): omitted.
   const bankAccountBaseOption: Pick<
     MoneySheetOption,
     'label' | 'icon' | 'testID'
@@ -238,7 +238,6 @@ const MoneyAddMoneySheetContent: React.FC = () => {
       : [];
 
   const baseOptions: MoneySheetOption[] = [
-    ...enabledBankAccountOptions,
     {
       label: strings('money.add_money_sheet.convert_crypto'),
       icon: IconName.Refresh,
@@ -281,6 +280,7 @@ const MoneyAddMoneySheetContent: React.FC = () => {
   const options: MoneySheetOption[] = [
     ...baseOptions,
     ...stablecoinOptions,
+    ...enabledBankAccountOptions,
     ...comingSoonBankAccountOptions,
   ];
 

@@ -498,14 +498,14 @@ describe('MoneyAddMoneySheet', () => {
       });
   };
 
-  it('keeps the original order, with Bank account first, when all options are enabled', () => {
+  it('renders Bank transfer last, after Convert crypto and Debit card, when all options are enabled', () => {
     const { UNSAFE_root } = renderWithProvider(<MoneyAddMoneySheet />);
     const order = getOptionOrder(UNSAFE_root);
 
     expect(order).toEqual([
-      MoneyAddMoneySheetTestIds.BANK_ACCOUNT_ROW,
       MoneyAddMoneySheetTestIds.CONVERT_CRYPTO_OPTION,
       MoneyAddMoneySheetTestIds.DEPOSIT_FUNDS_OPTION,
+      MoneyAddMoneySheetTestIds.BANK_ACCOUNT_ROW,
     ]);
   });
 
@@ -518,8 +518,8 @@ describe('MoneyAddMoneySheet', () => {
     const order = getOptionOrder(UNSAFE_root);
 
     expect(order).toEqual([
-      MoneyAddMoneySheetTestIds.BANK_ACCOUNT_ROW,
       MoneyAddMoneySheetTestIds.DEPOSIT_FUNDS_OPTION,
+      MoneyAddMoneySheetTestIds.BANK_ACCOUNT_ROW,
       MoneyAddMoneySheetTestIds.CONVERT_CRYPTO_OPTION,
     ]);
   });
@@ -618,7 +618,7 @@ describe('MoneyAddMoneySheet', () => {
       expect(queryByText('Add mUSD')).toBeNull();
     });
 
-    it('renders after the other enabled options', () => {
+    it('renders after Convert crypto and Debit card, before Bank transfer', () => {
       (useQuickDepositStablecoins as jest.Mock).mockReturnValue(
         option('USDC', 'addUsdc'),
       );
@@ -632,10 +632,30 @@ describe('MoneyAddMoneySheet', () => {
       ]);
 
       expect(order).toEqual([
-        MoneyAddMoneySheetTestIds.BANK_ACCOUNT_ROW,
         MoneyAddMoneySheetTestIds.CONVERT_CRYPTO_OPTION,
         MoneyAddMoneySheetTestIds.DEPOSIT_FUNDS_OPTION,
         MoneyAddMoneySheetTestIds.MOVE_STABLECOIN_OPTION,
+        MoneyAddMoneySheetTestIds.BANK_ACCOUNT_ROW,
+      ]);
+    });
+
+    it('keeps Convert crypto, the stablecoin row and Bank transfer in order when Debit card is hidden', () => {
+      (useQuickDepositStablecoins as jest.Mock).mockReturnValue(
+        option('USDC', 'addUsdc'),
+      );
+      (useRegionHasFiatProvider as jest.Mock).mockReturnValue(false);
+
+      const { UNSAFE_root } = renderWithProvider(<MoneyAddMoneySheet />);
+      const order = getOptionOrder(UNSAFE_root, [
+        MoneyAddMoneySheetTestIds.BANK_ACCOUNT_ROW,
+        MoneyAddMoneySheetTestIds.CONVERT_CRYPTO_OPTION,
+        MoneyAddMoneySheetTestIds.MOVE_STABLECOIN_OPTION,
+      ]);
+
+      expect(order).toEqual([
+        MoneyAddMoneySheetTestIds.CONVERT_CRYPTO_OPTION,
+        MoneyAddMoneySheetTestIds.MOVE_STABLECOIN_OPTION,
+        MoneyAddMoneySheetTestIds.BANK_ACCOUNT_ROW,
       ]);
     });
   });
