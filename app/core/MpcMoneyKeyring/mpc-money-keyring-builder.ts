@@ -89,6 +89,20 @@ export const setMpcTwoFactorTokenProvider = (
 };
 
 // Without a 2FA token provider, 2FA calls use the bearer token; the dev MPC service accepts it.
+/**
+ * Build the V1 keyring builder for the real Money MPC keyring, backed by the
+ * DKLS23/CL24 libraries from `@metamask/mpc-react-native` and the MPC service.
+ *
+ * Calls that need 2FA use `getTwoFactorApproval` (with a signature hash) or
+ * `getTwoFactorToken` (without one); otherwise they use the bearer token.
+ *
+ * @param options - Builder options.
+ * @param options.getBearerToken - Returns the profile access token.
+ * @param options.getPrimaryMnemonic - Returns the primary mnemonic as UTF-8 bytes.
+ * @param options.getTwoFactorApproval - Returns a 2FA approval for a hash.
+ * @param options.getTwoFactorToken - Returns a 2FA-verified profile token.
+ * @returns The real Money MPC keyring builder.
+ */
 export function buildRealMpcMoneyKeyringBuilder({
   getBearerToken,
   getPrimaryMnemonic,
