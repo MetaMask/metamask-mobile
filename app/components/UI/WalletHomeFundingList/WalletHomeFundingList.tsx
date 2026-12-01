@@ -8,16 +8,15 @@ import {
   BoxFlexDirection,
   BoxJustifyContent,
   FontWeight,
+  Icon,
+  IconColor,
+  IconName,
+  IconSize,
   Text,
   TextColor,
   TextVariant,
 } from '@metamask/design-system-react-native';
 import { strings } from '../../../../locales/i18n';
-import Icon, {
-  IconColor,
-  IconName,
-  IconSize,
-} from '../../../component-library/components/Icons/Icon';
 import { Skeleton } from '../../../component-library/components-temp/Skeleton';
 import { suppressWalletHomeOnboardingSteps } from '../../../actions/onboarding';
 import { selectAccountGroupBalanceForEmptyState } from '../../../selectors/assets/balances';
@@ -89,7 +88,7 @@ const FundingRow = ({
         backgroundColor={BoxBackgroundColor.BackgroundMuted}
         className="size-10 rounded-full"
       >
-        <Icon name={icon} size={IconSize.Md} color={IconColor.Default} />
+        <Icon name={icon} size={IconSize.Md} color={IconColor.IconDefault} />
       </Box>
       <Box flexDirection={BoxFlexDirection.Column} gap={1} className="flex-1">
         <Box
@@ -122,7 +121,7 @@ const FundingRow = ({
       <Icon
         name={IconName.ArrowRight}
         size={IconSize.Sm}
-        color={IconColor.Alternative}
+        color={IconColor.IconAlternative}
       />
     </Box>
   </Pressable>
