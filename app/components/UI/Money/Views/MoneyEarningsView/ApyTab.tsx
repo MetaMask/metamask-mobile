@@ -22,6 +22,7 @@ import type {
 } from '../../types/moneyHistoricalVaultApys';
 import EarningsApyHero from './EarningsApyHero';
 import MoneyVaultApysChart, {
+  MoneyVaultApysChartEmptyState,
   MoneyVaultApysChartSkeleton,
 } from './MoneyVaultApysChart';
 import MoneyVaultApysChartRangeSelector from './MoneyVaultApysChartRangeSelector';
@@ -273,6 +274,10 @@ const ApyTab = ({
           />
         </>
       );
+    }
+
+    if (!isError) {
+      return <MoneyVaultApysChartEmptyState />;
     }
 
     return null;

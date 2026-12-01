@@ -10304,6 +10304,7 @@
       "apy_current_accessibility": "Current APY, {{percentage}}% APY",
       "apy_chart_accessibility": "APY history chart",
       "apy_range_selector_accessibility": "APY history range",
+      "apy_empty": "No APY data is available for this period.",
       "apy_error": "We couldn't load APY data. Try again.",
       "apy_retry": "Try again",
       "monad": "Monad",

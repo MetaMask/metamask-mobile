@@ -691,6 +691,55 @@ describe('MoneyEarningsView', () => {
       );
     });
 
+    it('shows an empty state for ranges without APY points and restores the chart when data is available', async () => {
+      const historicalApyResponse = {
+        ...moneyHistoricalVaultApysResponse,
+        vaults: moneyHistoricalVaultApysResponse.vaults.map((vault) => ({
+          ...vault,
+          daily_apy: vault.daily_apy.map((point, index) => ({
+            ...point,
+            apy: index < 3 ? point.apy : '0',
+          })),
+        })),
+      };
+      setupMoneyAllocationApiMock({ historicalApyResponse });
+
+      const { findByTestId, getByTestId, getByText, queryByTestId } =
+        renderMoneyEarningsView({
+          initialParams: { activeTab: 'apy' },
+        });
+
+      expect(
+        await findByTestId(MoneyEarningsViewTestIds.APY_CHART),
+      ).toBeOnTheScreen();
+
+      fireEvent.press(
+        getByTestId(MoneyEarningsViewTestIds.APY_RANGE_OPTION('1W')),
+      );
+
+      expect(
+        await findByTestId(MoneyEarningsViewTestIds.APY_EMPTY),
+      ).toBeOnTheScreen();
+      expect(getByText(strings('money.earnings.apy_empty'))).toBeOnTheScreen();
+      expect(
+        getByTestId(MoneyEarningsViewTestIds.APY_RANGE_SELECTOR),
+      ).toBeOnTheScreen();
+      expect(
+        queryByTestId(MoneyEarningsViewTestIds.APY_CHART),
+      ).not.toBeOnTheScreen();
+
+      fireEvent.press(
+        getByTestId(MoneyEarningsViewTestIds.APY_RANGE_OPTION('1M')),
+      );
+
+      expect(
+        await findByTestId(MoneyEarningsViewTestIds.APY_CHART),
+      ).toBeOnTheScreen();
+      expect(
+        queryByTestId(MoneyEarningsViewTestIds.APY_EMPTY),
+      ).not.toBeOnTheScreen();
+    });
+
     it('shows a past APY point while scrubbing and restores the current APY on release', async () => {
       const { findByTestId, getByTestId, getByText, queryByTestId } =
         renderMoneyEarningsView({

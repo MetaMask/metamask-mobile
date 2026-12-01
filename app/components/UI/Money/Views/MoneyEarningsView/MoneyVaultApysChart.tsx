@@ -89,6 +89,23 @@ export const MoneyVaultApysChartSkeleton = (): React.ReactElement => (
   </Box>
 );
 
+export const MoneyVaultApysChartEmptyState = (): React.ReactElement => (
+  <Box
+    testID={MoneyEarningsViewTestIds.APY_EMPTY}
+    accessibilityRole="text"
+    style={{ height: APY_CHART_CONTAINER_HEIGHT }}
+    className="items-center justify-center px-4"
+  >
+    <Text
+      variant={TextVariant.BodyMd}
+      color={TextColor.TextAlternative}
+      className="text-center"
+    >
+      {strings('money.earnings.apy_empty')}
+    </Text>
+  </Box>
+);
+
 interface MoneyVaultApysChartProps {
   model: MoneyVaultApysChartModel;
   onActiveIndexChange?: (index: number | null) => void;
