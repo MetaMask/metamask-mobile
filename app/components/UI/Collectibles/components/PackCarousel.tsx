@@ -237,6 +237,9 @@ function PackCarouselContent({ packs }: Props) {
       <View className="px-4 pt-6">
         <Button
           {...buySheetLink}
+          onPress={() => {
+            void buySheetLink.onPress();
+          }}
           variant={ButtonVariant.Primary}
           isFullWidth
           testID={collectiblesTestIds.packCarouselOpenButton}
