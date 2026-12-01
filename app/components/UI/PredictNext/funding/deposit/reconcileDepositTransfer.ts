@@ -565,7 +565,9 @@ export const waitForPendingDepositTransaction = ({
       inspect(state.transactions?.find((tx) => tx.id === txId));
     };
 
-    const onSubmitted: TransactionPayloadHandler = ({ transactionMeta }) => {
+    const onTransactionEvent: TransactionConfirmedHandler = (
+      transactionMeta,
+    ) => {
       if (transactionMeta.id !== txId) {
         return;
       }
@@ -581,21 +583,8 @@ export const waitForPendingDepositTransaction = ({
       inspect(transactionMeta);
     };
 
-    const onConfirmed: TransactionConfirmedHandler = (transactionMeta) => {
-      if (transactionMeta.id !== txId) {
-        return;
-      }
-      if (isValidTxHash(transactionMeta.hash)) {
-        finishResolve({
-          txHash: transactionMeta.hash,
-          chainId: readChainId(transactionMeta.chainId) ?? fallbackChainId,
-          to: transactionMeta.txParams?.to,
-          data: transactionMeta.txParams?.data,
-        });
-        return;
-      }
-      inspect(transactionMeta);
-    };
+    const onSubmitted: TransactionPayloadHandler = ({ transactionMeta }) =>
+      onTransactionEvent(transactionMeta);
 
     const onRejected: TransactionPayloadHandler = ({ transactionMeta }) => {
       if (transactionMeta.id === txId) {
@@ -623,7 +612,7 @@ export const waitForPendingDepositTransaction = ({
       );
       messenger.unsubscribe(
         'TransactionController:transactionConfirmed',
-        onConfirmed,
+        onTransactionEvent,
       );
       messenger.unsubscribe(
         'TransactionController:transactionRejected',
@@ -646,7 +635,7 @@ export const waitForPendingDepositTransaction = ({
     );
     messenger.subscribe(
       'TransactionController:transactionConfirmed',
-      onConfirmed,
+      onTransactionEvent,
     );
     messenger.subscribe(
       'TransactionController:transactionRejected',

@@ -41,6 +41,11 @@ export interface PositionSheetHeaderProps {
   isSharing?: boolean;
   /** Shows a leading back button. No back button when absent. */
   onBack?: () => void;
+  /**
+   * Runs Follow's onboarding navigation, so the sheet can close first and
+   * onboarding opens full screen.
+   */
+  runNavigation?: (navigate: () => void) => void;
 }
 
 const PositionSheetHeader = ({
@@ -50,12 +55,14 @@ const PositionSheetHeader = ({
   onShare,
   isSharing = false,
   onBack,
+  runNavigation,
 }: PositionSheetHeaderProps) => {
   const tw = useTailwind();
   const { isFollowing, toggleFollow } = useFollowToggle(author.id);
   const { followWithSetup } = useFollowWithNotificationSetup({
     requireSocialTerms: true,
     requireSocialProfile: true,
+    runNavigation,
   });
 
   const handleFollowPress = useCallback(

@@ -14,6 +14,9 @@ import { useInsufficientPayTokenBalanceAlert } from './useInsufficientPayTokenBa
 import { useNoPayTokenQuotesAlert } from './useNoPayTokenQuotesAlert';
 import { useFiatBuyLimitAlert } from './useFiatBuyLimitAlert';
 import { useTransactionDepositLimitAlert } from './useTransactionDepositLimitAlert';
+import { useLighterDepositMinimumAlert } from './useLighterDepositMinimumAlert';
+import { useLighterWithdrawMinimumAlert } from './useLighterWithdrawMinimumAlert';
+import { useLighterReceiveMinimumAlert } from './useLighterReceiveMinimumAlert';
 import { useBurnAddressAlert } from './useBurnAddressAlert';
 import { useTokenTrustSignalAlerts } from './useTokenTrustSignalAlerts';
 import { useAddressTrustSignalAlerts } from './useAddressTrustSignalAlerts';
@@ -49,6 +52,9 @@ function useTransactionAlerts(): Alert[] {
   // deposit cap is captured in alert metrics even when the user backs out
   // without ever committing the over-cap amount.
   const depositLimitAlert = useTransactionDepositLimitAlert();
+  const lighterDepositMinimumAlert = useLighterDepositMinimumAlert();
+  const lighterWithdrawMinimumAlert = useLighterWithdrawMinimumAlert();
+  const lighterReceiveMinimumAlert = useLighterReceiveMinimumAlert();
   const burnAddressAlert = useBurnAddressAlert();
   const headlessBuyErrorAlert = useHeadlessBuyErrorAlert();
   const tokenTrustSignalAlerts = useTokenTrustSignalAlerts();
@@ -74,6 +80,9 @@ function useTransactionAlerts(): Alert[] {
       ...noPayTokenQuotesAlert,
       ...fiatBuyLimitAlert,
       ...depositLimitAlert,
+      ...lighterDepositMinimumAlert,
+      ...lighterWithdrawMinimumAlert,
+      ...lighterReceiveMinimumAlert,
       ...burnAddressAlert,
       ...headlessBuyErrorAlert,
       ...tokenTrustSignalAlerts,
@@ -97,6 +106,9 @@ function useTransactionAlerts(): Alert[] {
       noPayTokenQuotesAlert,
       fiatBuyLimitAlert,
       depositLimitAlert,
+      lighterDepositMinimumAlert,
+      lighterWithdrawMinimumAlert,
+      lighterReceiveMinimumAlert,
       burnAddressAlert,
       headlessBuyErrorAlert,
       tokenTrustSignalAlerts,

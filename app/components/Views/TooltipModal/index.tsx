@@ -55,7 +55,7 @@ const TooltipModal = () => {
         testID="tooltip-modal-header"
         closeButtonProps={{ testID: 'tooltip-modal-close' }}
       />
-      <Box twClassName="px-4">
+      <Box className="px-4">
         {isValidElement(tooltip) ? (
           tooltip
         ) : (

@@ -40,7 +40,7 @@ const IntervalBarRow = () => {
   return (
     <View style={styles.intervalBarContainer}>
       <View style={styles.timeRangeSelectorWrap}>
-        <Box twClassName="w-full">
+        <Box className="w-full">
           <IntervalBar
             intervals={isLineMode ? LINE_CHART_TIME_RANGES : undefined}
             selectedInterval={isLineMode ? timeRange : displayInterval}
@@ -95,7 +95,7 @@ const BottomChrome = ({
     isTechnicalIndicatorsEnabled &&
     (isLineMode || showCandleEmptyState)
   ) {
-    return <Box twClassName="pb-4" />;
+    return <Box className="pb-4" />;
   }
 
   if (isLineMode) {
@@ -104,7 +104,7 @@ const BottomChrome = ({
       return (
         <Box
           testID={PRICE_CHART_INDICATOR_BAR_SPACER_TEST_ID}
-          twClassName="w-full mt-4 mb-6"
+          className="mb-6 mt-4 w-full"
           style={styles.indicatorBarSpacer}
         />
       );
@@ -129,7 +129,7 @@ const BottomChrome = ({
     return (
       <Box
         testID={PRICE_CHART_INDICATOR_BAR_SPACER_TEST_ID}
-        twClassName="w-full mt-4 mb-6"
+        className="mb-6 mt-4 w-full"
         style={styles.indicatorBarSpacer}
       />
     );
@@ -165,7 +165,7 @@ const BottomChrome = ({
     );
   }
 
-  return <Box twClassName="pb-4" />;
+  return <Box className="pb-4" />;
 };
 
 /**
