@@ -777,11 +777,6 @@
       "count": 1
     }
   },
-  "app/components/UI/SrpInputGrid/index.tsx": {
-    "design-system/spacing-grid": {
-      "count": 1
-    }
-  },
   "app/components/UI/Stake/components/StakeButton/StakeButton.styles.ts": {
     "design-system/spacing-grid": {
       "count": 1

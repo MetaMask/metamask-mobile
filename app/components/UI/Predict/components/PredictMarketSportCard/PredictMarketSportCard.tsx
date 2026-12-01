@@ -289,7 +289,7 @@ const PredictMarketSportCard: React.FC<PredictMarketSportCardProps> = ({
         twClassName={`bg-muted overflow-hidden ${isCompact ? 'h-full rounded-2xl' : 'rounded-[12px]'} border border-muted`}
       >
         {onDismiss && (
-          <Box twClassName="absolute top-3 right-3 z-10">
+          <Box className="absolute right-3 top-3 z-10">
             <ButtonIcon
               iconName={IconName.Close}
               size={ButtonIconSize.Md}
@@ -301,18 +301,18 @@ const PredictMarketSportCard: React.FC<PredictMarketSportCardProps> = ({
           </Box>
         )}
 
-        <Box twClassName={isCompact ? 'flex-1 p-4' : 'p-4 gap-4'}>
+        <Box className={isCompact ? 'flex-1 p-4' : 'gap-4 p-4'}>
           <Text
             variant={TextVariant.HeadingSm}
             color={TextColor.TextDefault}
             fontWeight={FontWeight.Medium}
-            twClassName="text-center"
+            className="text-center"
             numberOfLines={isCompact ? 1 : 2}
           >
             {market.title}
           </Text>
 
-          <Box twClassName={isCompact ? 'flex-1 mt-3 justify-center' : ''}>
+          <Box className={isCompact ? 'mt-3 flex-1 justify-center' : ''}>
             <PredictSportScoreboard
               game={game}
               compact={isCompact}
@@ -326,11 +326,11 @@ const PredictMarketSportCard: React.FC<PredictMarketSportCardProps> = ({
               twClassName={`w-full gap-2 ${isCompact ? 'mt-1' : ''}`}
             >
               {buttonItems.map((item) => (
-                <Box key={item.key} twClassName="flex-1">
+                <Box key={item.key} className="flex-1">
                   <Button
                     onPress={() => handleBuy(item)}
                     style={{ backgroundColor: getButtonBackgroundColor(item) }}
-                    twClassName={`border border-muted ${isCompact ? 'p-0' : 'px-1'}`}
+                    className={`border border-muted ${isCompact ? 'p-0' : 'px-1'}`}
                     contentWrapperProps={{ twClassName: 'w-full' }}
                     isFullWidth
                     size={isCompact ? ButtonBaseSize.Md : ButtonBaseSize.Lg}

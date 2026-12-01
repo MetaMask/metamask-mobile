@@ -4026,6 +4026,53 @@
       "title": "Get started in a few steps",
       "body": "Verify your identity and sign in with Kalshi to trade prediction markets."
     },
+    "up_down": {
+      "section_title": "Crypto",
+      "card_title": "{{coin}} Up/Down - {{minutes}} min",
+      "delta_above_target": "+{{amount}} above target",
+      "delta_below_target": "-{{amount}} below target",
+      "delta_at_target": "At target",
+      "status_live_accessibility_label": "Live, {{time}}",
+      "status_stale_accessibility_label": "Price delayed, {{time}}",
+      "status_closing_accessibility_label": "Closing, {{time}}",
+      "status_closing_stale_accessibility_label": "Closing, price delayed, {{time}}",
+      "status_paused_accessibility_label": "Paused, {{time}}",
+      "status_closed": "Round ended",
+      "time_left_minutes": "{{minutes}} minutes left",
+      "time_left_one_minute": "1 minute left",
+      "time_left_under_one_minute": "less than 1 minute left",
+      "time_minutes": "{{minutes}} minutes",
+      "time_one_minute": "1 minute",
+      "time_under_one_minute": "less than 1 minute",
+      "side_up": "Up",
+      "side_down": "Down",
+      "chart_accessibility_label": "Price {{price}}, {{delta}}",
+      "chart_price_accessibility_label": "Price {{price}}",
+      "chart_loading_accessibility_label": "Loading price",
+      "chart_waiting": "Waiting for price",
+      "chart_setting_target": "Setting target price…",
+      "chart_paused": "Live price paused",
+      "chart_delayed": "Price delayed",
+      "price_to_beat": "Price to beat",
+      "settlement_info_accessibility_label": "Learn how this market settles",
+      "settlement_close_accessibility_label": "Close",
+      "settlement_title": "How this market settles",
+      "settlement_description": "This market settles on the average {{coin}} price over the last {{seconds}} seconds before it closes, as reported by the {{index}} index. It doesn’t settle on the price at the exact moment it closes.",
+      "settlement_disclaimer": "This information may be incomplete. Kalshi sets the market rules and decides the final result.",
+      "live": "Live",
+      "opens_in": "Opens in",
+      "status_upcoming_accessibility_label": "Opens in {{time}}",
+      "current_price": "Current price",
+      "final_price": "Final price",
+      "chart_target": "Target",
+      "chart_disconnected": "There’s an issue connecting. Try again later.",
+      "chart_stale": "The live price is delayed.",
+      "awaiting_result": "Waiting for the result",
+      "result_won": "{{outcome}} won",
+      "result_disputed": "Result disputed",
+      "result_slow": "This is taking longer than usual. Pull down to check again.",
+      "next_round": "Go to the next round"
+    },
     "event": {
       "your_positions": "Your positions",
       "game_lines": "Game Lines",
@@ -4058,8 +4105,12 @@
         "chance_to_win": "{{percent}}% to win",
         "buy": "Buy {{price}}",
         "buy_price_unavailable": "Buy, price unavailable",
+        "trading_closed": "Trading closed",
         "holding": "{{shares}} shares at {{price}}",
-        "holding_shares": "{{shares}} shares"
+        "holding_shares": "{{shares}} shares",
+        "won": "Won {{amount}}",
+        "lost": "Lost {{amount}}",
+        "side_won": "{{outcome}} won"
       },
       "game_quote_price": "· {{price}}",
       "game_quote_buy_accessibility_label": "{{team}}, {{price}}, buy",
@@ -4392,9 +4443,7 @@
     "prediction_markets": "Prediction markets",
     "market_list": "Market list",
     "market": {
-      "volume": "{{value}} Vol.",
-      "draw": "Draw",
-      "footer_price_unavailable": "price unavailable"
+      "volume": "{{value}} Vol."
     },
     "market_groups": {
       "total_points": "Total points",
@@ -5564,6 +5613,11 @@
       "open_pack_price": "Open {{name}}, {{price}}",
       "tile_label": "{{name}}, {{opens}}",
       "empty": "No packs available right now"
+    },
+    "carousel": {
+      "category_tier": "{{category}} · Tier {{tier}}",
+      "powered_by": "Powered by",
+      "provider": "Collector Crypt"
     },
     "epic_hunt": {
       "info": "About Epic Hunt",
@@ -9245,7 +9299,7 @@
       "title": "Set up 2-step verification",
       "description": "We’ll set up a few ways to confirm it’s you. If you lose access to one method, you can use another.",
       "passkey_description": "Confirm with your device or password manager",
-      "passkey_done": "Saved to this device",
+      "passkey_done": "Saved to your password manager.",
       "email_description": "Get a 6-digit code sent to your inbox",
       "totp_description": "Get a 6-digit code from an app like Google Authenticator",
       "totp_done": "Set up in your authenticator app",
@@ -9339,6 +9393,7 @@
       "notice": "These methods add protection to Money account transactions. They can’t recover your wallet.",
       "notice_social_login": "These methods add protection to Money account transactions and to recovering your wallet.",
       "add": "Add",
+      "on": "On",
       "passkeys": "Passkeys",
       "passkey_count": {
         "one": "{{count}} passkey",
@@ -9356,7 +9411,7 @@
       "used_for_money": "Verifying Money transactions",
       "used_for_wallet_recovery": "Wallet recovery",
       "remove_passkey": "Remove passkey",
-      "remove_passkey_description": "This passkey will be removed from all your devices. Make sure you have another way to sign in before deleting.",
+      "remove_passkey_description": "You won't be able to use this passkey in MetaMask. To delete it completely, remove it from your password manager.",
       "remove_email": "Remove email",
       "remove_email_description": "You’ll no longer be able to log in or verify transactions by receiving a code via email.",
       "remove_totp": "Remove authenticator app",
@@ -10874,7 +10929,9 @@
   "common": {
     "please_wait": "Please wait",
     "disconnect_you_from": "This will disconnect you from {{dappUrl}}",
-    "disconnect": "Disconnect"
+    "disconnect": "Disconnect",
+    "refreshing": "Refreshing",
+    "updated": "Updated"
   },
   "tooltip_modal": {
     "reward_rate": {
@@ -14433,8 +14490,8 @@
       "try_again": "Try again"
     },
     "success": {
-      "title": "You just leveled up",
-      "description": "Time to start earning.",
+      "title": "[insert header]",
+      "description": "[insert subheader]",
       "cta": "Continue",
       "continue_error": "We couldn't confirm your membership. Try again."
     }
