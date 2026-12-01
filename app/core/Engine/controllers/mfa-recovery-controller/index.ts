@@ -1,6 +1,5 @@
 import {
   CubistEscrowProvider,
-  MfaRecoveryController,
   type MfaRecoveryControllerMessenger,
   type MfaRecoveryControllerState,
   RecoveryRegistrationLockProvider,
@@ -15,6 +14,7 @@ import {
   type MfaRecoveryControllerInitMessenger,
 } from '../../messengers/mfa-recovery-controller-messenger';
 import { RecoveryIdentifierRouter } from './auth/identifier-auth-provider';
+import { MobileMfaRecoveryController } from './mobile-mfa-recovery-controller';
 import { createCubistSessionTokenProvider } from './auth/session-token-provider';
 import { createSrpSiweSignerFromMessenger } from './auth/srp-siwe-signer';
 import {
@@ -43,7 +43,7 @@ function withoutLegacyPendingOperation(
  * platform passkey sheet, and SIWE signing with the primary SRP.
  */
 export const mfaRecoveryControllerInit: MessengerClientInitFunction<
-  MfaRecoveryController,
+  MobileMfaRecoveryController,
   MfaRecoveryControllerMessenger,
   MfaRecoveryControllerInitMessenger
 > = ({ controllerMessenger, initMessenger, persistedState }) => {
@@ -96,7 +96,7 @@ export const mfaRecoveryControllerInit: MessengerClientInitFunction<
     ...tryGetCubistEscrowConfig(),
   });
 
-  const controller = new MfaRecoveryController({
+  const controller = new MobileMfaRecoveryController({
     messenger: controllerMessenger,
     state: withoutLegacyPendingOperation(persistedState.MfaRecoveryController),
     lockProvider: new RecoveryRegistrationLockProvider({
