@@ -31,7 +31,7 @@ const MoneyMfaSetupCard = ({ onSetUp }: MoneyMfaSetupCardProps) => {
       twClassName="mx-4 mt-2 mb-2 flex-row items-center gap-4 bg-muted"
       testID={MoneyMfaTestIds.SETUP_CARD}
     >
-      <Box twClassName="flex-1 items-start gap-1">
+      <Box className="flex-1 items-start gap-1">
         <Text variant={TextVariant.BodyMd} fontWeight={FontWeight.Medium}>
           {strings('money.mfa.card_title')}
         </Text>
@@ -44,7 +44,7 @@ const MoneyMfaSetupCard = ({ onSetUp }: MoneyMfaSetupCardProps) => {
           onPress={onSetUp}
           isLoading={isStarting}
           isDisabled={isStarting}
-          twClassName="mt-2"
+          className="mt-2"
           testID={MoneyMfaTestIds.SETUP_CARD_BUTTON}
         >
           {strings('money.mfa.card_cta')}

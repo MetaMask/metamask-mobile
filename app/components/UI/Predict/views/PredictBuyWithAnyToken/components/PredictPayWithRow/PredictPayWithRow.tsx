@@ -124,7 +124,7 @@ export function PredictPayWithRow({
           flexDirection={BoxFlexDirection.Row}
           alignItems={BoxAlignItems.Center}
           justifyContent={BoxJustifyContent.Between}
-          twClassName="pt-4"
+          className="pt-4"
         >
           <Text
             variant={TextVariant.BodyMd}
