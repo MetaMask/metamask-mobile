@@ -3,6 +3,26 @@
  * - ONLY Engine (business) and minimal native mocks.
  */
 
+import Engine from '../../app/core/Engine';
+import {
+  isStressEnabled,
+  stressWrapDeepImplementationSetters,
+  stressWrapMockImplementationSetters,
+} from './stress';
+
+// Under `CV_FLAKINESS_STRESS=1` (the flakiness detection job's load mode),
+// the Engine messenger and controller service mocks settle their thenable
+// answers after a small random delay, so awaiting one element no longer
+// implies a sibling read has settled. Normal runs are untouched.
+if (isStressEnabled()) {
+  stressWrapDeepImplementationSetters(Engine.context);
+  stressWrapMockImplementationSetters(
+    Engine.controllerMessenger.call as unknown as Parameters<
+      typeof stressWrapMockImplementationSetters
+    >[0],
+  );
+}
+
 jest.mock('expo-web-browser', () => ({
   openAuthSessionAsync: jest.fn().mockResolvedValue({
     type: 'success',
