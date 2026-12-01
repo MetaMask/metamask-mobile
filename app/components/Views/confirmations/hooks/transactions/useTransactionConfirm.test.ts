@@ -36,6 +36,7 @@ import {
   PayWithOption,
 } from '../../components/confirm/confirm-component';
 import { useFiatConfirm } from '../pay/useFiatConfirm';
+import { useIsMoneyAccountPaymentOverride } from '../pay/useIsMoneyAccountPaymentOverride';
 import { useHandleHwSend } from '../../../../UI/HardwareWallet/Swaps/useHandleHwSend';
 import { StackActions } from '@react-navigation/native';
 
@@ -56,6 +57,7 @@ jest.mock('../gas/useIsGaslessSupported');
 jest.mock('../gas/useGaslessSupportedSmartTransactions');
 jest.mock('../../../../../util/address');
 jest.mock('../pay/useFiatConfirm');
+jest.mock('../pay/useIsMoneyAccountPaymentOverride');
 jest.mock('../../../../../util/navigation/navUtils', () => ({
   ...jest.requireActual('../../../../../util/navigation/navUtils'),
   useParams: jest.fn(),
@@ -93,17 +95,15 @@ const useTransactionMetadataRequestMock = jest.mocked(
 );
 const isHardwareAccountMock = jest.mocked(isHardwareAccount);
 const isMpcMoneyAccountMock = jest.mocked(isMpcMoneyAccount);
-const mockWaitForMfaFlowSuccess = jest.fn();
+const useIsMoneyAccountPaymentOverrideMock = jest.mocked(
+  useIsMoneyAccountPaymentOverride,
+);
 const MPC_MONEY_ADDRESS = '0x3be95e6b8af3c8bb3bb24177a4721de27ef479c6';
 jest.mock('../../../../../selectors/moneyAccountController', () => ({
   ...jest.requireActual('../../../../../selectors/moneyAccountController'),
   selectPrimaryMoneyAccount: () => ({
     address: '0x3be95e6b8af3c8bb3bb24177a4721de27ef479c6',
   }),
-}));
-jest.mock('../../../../../util/identity/mfa/engine/activeFlow', () => ({
-  waitForMfaFlowSuccess: (...args: unknown[]) =>
-    mockWaitForMfaFlowSuccess(...args),
 }));
 const useHandleHwSendMock = jest.mocked(useHandleHwSend);
 const onFiatConfirmMock = jest.fn();
@@ -303,18 +303,17 @@ describe('useTransactionConfirm', () => {
     );
   });
 
-  describe('Money MPC account signer', () => {
+  describe('Money MPC account', () => {
     beforeEach(() => {
-      useSelectedGasFeeTokenMock.mockReturnValue(undefined);
-      isMpcMoneyAccountMock.mockReturnValue(true);
+      useGaslessSupportedSmartTransactionsMock.mockReturnValue({
+        isSupported: true,
+        isSmartTransaction: true,
+        pending: false,
+      });
     });
 
-    it('navigates once signing verification succeeds', async () => {
-      onApprovalConfirm.mockReturnValue(new Promise(() => undefined));
-      mockWaitForMfaFlowSuccess.mockReturnValue({
-        promise: Promise.resolve(),
-        stop: jest.fn(),
-      });
+    it('waits for the result when an MPC account signs', async () => {
+      isMpcMoneyAccountMock.mockReturnValue(true);
       const { result } = renderHook();
 
       await act(async () => {
@@ -325,51 +324,38 @@ describe('useTransactionConfirm', () => {
         expect.objectContaining({ waitForResult: true }),
         expect.anything(),
       );
-      expect(mockWaitForMfaFlowSuccess).toHaveBeenCalledWith('money.mpcSign');
-      expect(mockNavigate).toHaveBeenCalledWith(Routes.TRANSACTIONS_VIEW);
     });
 
-    it('waits for verification when the Money account pays', async () => {
+    it('waits for the result when the MPC Money account pays', async () => {
       isMpcMoneyAccountMock.mockImplementation(
         (address: string) => address === MPC_MONEY_ADDRESS,
       );
-      useParamsMock.mockReturnValue({
-        payWithOption: PayWithOption.MoneyAccount,
-      });
-      onApprovalConfirm.mockReturnValue(new Promise(() => undefined));
-      mockWaitForMfaFlowSuccess.mockReturnValue({
-        promise: new Promise(() => undefined),
-        stop: jest.fn(),
-      });
+      useIsMoneyAccountPaymentOverrideMock.mockReturnValue(true);
       const { result } = renderHook();
 
-      act(() => {
-        void result.current.onConfirm();
-      });
       await act(async () => {
-        await Promise.resolve();
+        await result.current.onConfirm();
       });
 
-      expect(mockWaitForMfaFlowSuccess).toHaveBeenCalledWith('money.mpcSign');
-      expect(mockNavigate).not.toHaveBeenCalled();
+      expect(onApprovalConfirm).toHaveBeenCalledWith(
+        expect.objectContaining({ waitForResult: true }),
+        expect.anything(),
+      );
     });
 
-    it('stays until verification succeeds', async () => {
-      onApprovalConfirm.mockReturnValue(new Promise(() => undefined));
-      mockWaitForMfaFlowSuccess.mockReturnValue({
-        promise: new Promise(() => undefined),
-        stop: jest.fn(),
-      });
+    it('does not wait for the result when the Money account is not MPC', async () => {
+      isMpcMoneyAccountMock.mockReturnValue(false);
+      useIsMoneyAccountPaymentOverrideMock.mockReturnValue(true);
       const { result } = renderHook();
 
-      act(() => {
-        void result.current.onConfirm();
-      });
       await act(async () => {
-        await Promise.resolve();
+        await result.current.onConfirm();
       });
 
-      expect(mockNavigate).not.toHaveBeenCalled();
+      expect(onApprovalConfirm).toHaveBeenCalledWith(
+        expect.objectContaining({ waitForResult: false }),
+        expect.anything(),
+      );
     });
   });
 

@@ -1,5 +1,6 @@
 import Engine from '../../../core/Engine';
 import Logger from '../../../util/Logger';
+import { areAddressesEqual } from '../../../util/address';
 import { markMpcBackupRekeyed } from './rekeyMpcBackup';
 
 /** Restores the MPC Money account from its key-share backup after 2-step verification. */
@@ -11,7 +12,7 @@ export const restoreMpcMoneyAccount = async (
   const account = await MoneyAccountController.createMoneyAccount({
     type: 'mpc',
   });
-  if (account.address.toLowerCase() !== expectedAddress.toLowerCase()) {
+  if (!areAddressesEqual(account.address, expectedAddress)) {
     throw new Error(
       `Restored MPC Money account ${account.address} does not match ${expectedAddress}`,
     );

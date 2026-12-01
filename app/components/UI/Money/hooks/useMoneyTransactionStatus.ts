@@ -3,7 +3,6 @@ import {
   TransactionStatus,
   TransactionType,
 } from '@metamask/transaction-controller';
-import { KeyringTypes } from '@metamask/keyring-controller';
 import BigNumber from 'bignumber.js';
 import { ethers } from 'ethers';
 import { useEffect, useRef } from 'react';
@@ -21,7 +20,7 @@ import { selectAccountToGroupMap } from '../../../../selectors/multichainAccount
 import { selectTransactionMetadataById } from '../../../../selectors/transactionController';
 import { selectPrimaryMoneyAccount } from '../../../../selectors/moneyAccountController';
 import {
-  areAddressesEqual,
+  isMpcMoneyAccount,
   renderShortAddress,
 } from '../../../../util/address';
 import {
@@ -146,23 +145,12 @@ function isAwaitingHardwareSignature(
 }
 
 // MPC signs only after 2-step verification, so the toast waits for it.
-function isMpcMoneyAccountAddress(address: string | undefined): boolean {
-  return Boolean(
-    address &&
-      Engine.context.KeyringController.state.keyrings.some(
-        ({ type, accounts }) =>
-          type === KeyringTypes.mpcMoney &&
-          accounts.some((account) => areAddressesEqual(account, address)),
-      ),
-  );
-}
-
 function isFromMpcMoneyAccount(transactionMeta: TransactionMeta): boolean {
   return (
-    isMpcMoneyAccountAddress(transactionMeta.txParams?.from) ||
+    isMpcMoneyAccount(transactionMeta.txParams?.from ?? '') ||
     (isPerpsPredictMoneyDeposit(transactionMeta) &&
-      isMpcMoneyAccountAddress(
-        selectPrimaryMoneyAccount(store.getState())?.address,
+      isMpcMoneyAccount(
+        selectPrimaryMoneyAccount(store.getState())?.address ?? '',
       ))
   );
 }

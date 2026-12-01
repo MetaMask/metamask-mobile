@@ -23,6 +23,7 @@ import { useTheme } from '../../../../util/theme';
 import { selectMoneyEnableMfaFlag } from '../selectors/featureFlags';
 import { selectIsMoneyAccountVisible } from '../selectors/visibility';
 import { isMpcMoneyKeyringBuildEnabled } from '../../../../constants/featureFlags';
+import { areAddressesEqual } from '../../../../util/address';
 import { selectMfaUiKitEnabled } from '../../../../selectors/featureFlagController/mfaUiKit';
 import { moneyMfaStore } from '../../../../lib/Money/mfa/moneyMfaStore';
 import { moneyAccountMigration } from '../../../../lib/Money/mfa/moneyAccountMigration';
@@ -109,8 +110,11 @@ export const useMoneyMfa = () => {
   const mfaLifecycle = useSelector(selectMfaMoneyAccountLifecycle);
   const primaryMoneyAccount = useSelector(selectPrimaryMoneyAccount);
   const hasRestoredMpcAccount =
-    mfaLifecycle?.identity.currentAddress.toLowerCase() ===
-    primaryMoneyAccount?.address.toLowerCase();
+    Boolean(mfaLifecycle && primaryMoneyAccount) &&
+    areAddressesEqual(
+      mfaLifecycle?.identity.currentAddress ?? '',
+      primaryMoneyAccount?.address ?? '',
+    );
   // An account restored on this device was migrated elsewhere, so it never ran here.
   const isMigrated =
     migrationStatus === 'done' ||
