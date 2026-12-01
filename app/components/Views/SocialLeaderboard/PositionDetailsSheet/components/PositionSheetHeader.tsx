@@ -56,7 +56,7 @@ const PositionSheetHeader = ({
   isSharing = false,
   runNavigation,
   onBack,
-}: PositionSheetHeaderProps) => {
+}: PositionSheetHeaderProps): React.JSX.Element => {
   const tw = useTailwind();
   const { isFollowing, toggleFollow } = useFollowToggle(author.id);
   const { followWithSetup } = useFollowWithNotificationSetup({

@@ -231,11 +231,15 @@ export const PriceChartSection = ({
 
   // Follower avatar markers for the candlestick chart (ASSETS-4102).
   // Flag-gated inside the hook; returns [] when disabled / logged out / empty.
+  // Only fetched while the candle chart is the selected chart type — line mode
+  // never draws them.
   const {
     markers: candleAvatarMarkers,
     avatars: candleAvatarImages,
     byId: avatarMarkerLookup,
-  } = useFollowingTokenCandleAvatarMarkers(assetId);
+  } = useFollowingTokenCandleAvatarMarkers(assetId, {
+    enabled: chartType === ChartType.Candles,
+  });
 
   // Tapping a lone avatar (one id) or a cluster (all member ids) opens the
   // markers sheet route listing those trades. The hook only yields markers

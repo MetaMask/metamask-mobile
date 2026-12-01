@@ -29,27 +29,29 @@ class MockFileReader {
   }
 }
 
-const okResponse = (url: string): unknown => ({
-  ok: true,
-  blob: async () => ({ url }),
-});
+/** Minimal `Response` stand-in: only what `fetchAsDataUri` reads. */
+const requestUrl = (input: Parameters<typeof fetch>[0]): string => {
+  if (typeof input === 'string') return input;
+  return input instanceof URL ? input.href : input.url;
+};
+
+const okResponse = (url: string): Response =>
+  ({ ok: true, blob: async () => ({ url }) }) as unknown as Response;
 
 describe('useResolvedAvatarMarkers', () => {
-  const originalFetch = global.fetch;
   const originalFileReader = global.FileReader;
-  let fetchMock: jest.Mock;
+  let fetchMock: jest.SpyInstance<Promise<Response>, Parameters<typeof fetch>>;
 
   beforeEach(() => {
     clearAvatarDataUris();
-    fetchMock = jest.fn(
-      async (url: string): Promise<unknown> => okResponse(url),
-    );
-    global.fetch = fetchMock;
+    fetchMock = jest
+      .spyOn(global, 'fetch')
+      .mockImplementation(async (input) => okResponse(requestUrl(input)));
     global.FileReader = MockFileReader as unknown as typeof FileReader;
   });
 
   afterEach(() => {
-    global.fetch = originalFetch;
+    fetchMock.mockRestore();
     global.FileReader = originalFileReader;
   });
 
@@ -91,9 +93,9 @@ describe('useResolvedAvatarMarkers', () => {
     const gate = new Promise<void>((resolve) => {
       release = resolve;
     });
-    fetchMock.mockImplementation(async (url: string): Promise<unknown> => {
+    fetchMock.mockImplementation(async (input) => {
       await gate;
-      return okResponse(url);
+      return okResponse(requestUrl(input));
     });
     const markers = makeMarkers();
     const first = renderHook(() => useResolvedAvatarMarkers(markers));
@@ -112,9 +114,41 @@ describe('useResolvedAvatarMarkers', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
+  it('resolves only the newest maxImages distinct avatars', async () => {
+    const markers = makeMarkers();
+
+    const { result } = renderHook(() =>
+      useResolvedAvatarMarkers(markers, { maxImages: 1 }),
+    );
+
+    // Marker 3 (URL_B) is the newest trade with an http avatar.
+    await waitFor(() =>
+      expect(result.current.avatars).toEqual({ [URL_B]: dataUriFor(URL_B) }),
+    );
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('downloads nothing when downloads are not allowed but still serves cached images', async () => {
+    ensureAvatarDataUris([URL_A]);
+    await waitFor(() =>
+      expect(getAvatarDataUrisSnapshot()[URL_A]).toBe(dataUriFor(URL_A)),
+    );
+    fetchMock.mockClear();
+
+    const { result } = renderHook(() =>
+      useResolvedAvatarMarkers(makeMarkers(), { allowDownloads: false }),
+    );
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(result.current.avatars).toEqual({ [URL_A]: dataUriFor(URL_A) });
+  });
+
   it('does not cache failed downloads and retries them later', async () => {
     fetchMock.mockImplementationOnce(
-      async (): Promise<unknown> => ({ ok: false }),
+      async () => ({ ok: false }) as unknown as Response,
     );
 
     ensureAvatarDataUris([URL_A]);

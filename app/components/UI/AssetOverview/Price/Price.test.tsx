@@ -90,6 +90,14 @@ jest.mock('../PriceChart/PriceChart', () => {
   };
 });
 
+jest.mock('../../Charts/socialMarkers', () => ({
+  useFollowingTokenCandleAvatarMarkers: () => ({
+    markers: [],
+    avatars: {},
+    byId: {},
+  }),
+}));
+
 jest.mock('../NoDataOverlay/NoDataOverlay', () => {
   const { View, Text } = jest.requireActual('react-native');
   return {

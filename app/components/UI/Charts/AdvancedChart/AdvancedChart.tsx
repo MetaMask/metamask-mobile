@@ -259,6 +259,8 @@ const AdvancedChart = forwardRef<AdvancedChartRef, AdvancedChartProps>(
       setLegendRendered(false);
       prevPositionLinesRef.current = undefined;
       prevTradeMarkersRef.current = undefined;
+      prevAvatarMarkersRef.current = undefined;
+      prevAvatarImagesRef.current = undefined;
       prevPositionLineColorsRef.current = undefined;
       prevChartTypeRef.current = undefined;
       prevOhlcvDataRef.current = [];
@@ -367,6 +369,8 @@ const AdvancedChart = forwardRef<AdvancedChartRef, AdvancedChartProps>(
       // Trade markers belong to the WebView session; clear so the fresh instance
       // re-posts them from scratch once it loads.
       prevTradeMarkersRef.current = undefined;
+      prevAvatarMarkersRef.current = undefined;
+      prevAvatarImagesRef.current = undefined;
     }, [useIntervalHotReload, ohlcvSeriesKey, resetWebViewSessionState]);
 
     // Technical-indicators path: remount only when `webViewInstanceKey` changes.
@@ -531,6 +535,8 @@ const AdvancedChart = forwardRef<AdvancedChartRef, AdvancedChartProps>(
             setLegendRendered(false);
             prevPositionLinesRef.current = undefined;
             prevTradeMarkersRef.current = undefined;
+            prevAvatarMarkersRef.current = undefined;
+            prevAvatarImagesRef.current = undefined;
             prevPositionLineColorsRef.current = undefined;
             prevChartTypeRef.current = undefined;
             clearLayoutSettleTimeout();
@@ -710,6 +716,8 @@ const AdvancedChart = forwardRef<AdvancedChartRef, AdvancedChartProps>(
           activeIndicatorsRef.current.clear();
           prevPositionLinesRef.current = undefined;
           prevTradeMarkersRef.current = undefined;
+          prevAvatarMarkersRef.current = undefined;
+          prevAvatarImagesRef.current = undefined;
           prevPositionLineColorsRef.current = undefined;
           prevChartTypeRef.current = undefined;
           prevOhlcvDataRef.current = [];

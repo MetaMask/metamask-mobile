@@ -10,8 +10,10 @@ import {
   type AdvancedChartRef,
   type PositionLines,
   type TradeMarker,
+  type AvatarMarker,
   type PositionLineColors,
 } from '../AdvancedChart.types';
+import type { ReactTestInstance } from 'react-test-renderer';
 import { mockTheme } from '../../../../../util/theme';
 
 const mockInAppBrowserOpen = jest.fn();
@@ -1402,6 +1404,134 @@ describe('AdvancedChart', () => {
         payload: { markers: null },
       }),
     );
+  });
+
+  describe('avatar markers', () => {
+    const avatarMarkers: AvatarMarker[] = [
+      {
+        id: 'p1:t1',
+        time: 1000000,
+        intent: 'enter',
+        price: 11,
+        avatarUrl: 'https://cdn.example/a.png',
+        traderName: 'Alice',
+      },
+    ];
+    const avatarImages = {
+      'https://cdn.example/a.png': 'data:image/png;base64,AAAA',
+    };
+    const expectedMessage = JSON.stringify({
+      type: 'SET_AVATAR_MARKERS',
+      payload: { markers: avatarMarkers, avatars: avatarImages },
+    });
+    const getWebView = (
+      getByTestId: (id: string) => ReactTestInstance,
+    ): ReactTestInstance => getByTestId('mock-webview');
+    const sendChartReady = (webView: ReactTestInstance): void => {
+      act(() => {
+        webView.props.onMessage({
+          nativeEvent: {
+            data: JSON.stringify({ type: 'CHART_READY', payload: {} }),
+          },
+        });
+      });
+    };
+
+    it('posts SET_AVATAR_MARKERS once the chart is ready', () => {
+      const { getByTestId } = render(
+        <AdvancedChart
+          ohlcvData={MOCK_BARS}
+          avatarMarkers={avatarMarkers}
+          avatarImages={avatarImages}
+        />,
+      );
+
+      sendChartReady(getWebView(getByTestId));
+
+      expect(mockPostMessage).toHaveBeenCalledWith(expectedMessage);
+    });
+
+    it('does not re-post when markers and images keep the same reference', () => {
+      const { getByTestId, rerender } = render(
+        <AdvancedChart
+          ohlcvData={MOCK_BARS}
+          avatarMarkers={avatarMarkers}
+          avatarImages={avatarImages}
+        />,
+      );
+      sendChartReady(getWebView(getByTestId));
+      mockPostMessage.mockClear();
+
+      rerender(
+        <AdvancedChart
+          ohlcvData={MOCK_BARS}
+          avatarMarkers={avatarMarkers}
+          avatarImages={avatarImages}
+        />,
+      );
+
+      expect(mockPostMessage).not.toHaveBeenCalledWith(expectedMessage);
+    });
+
+    it('re-posts SET_AVATAR_MARKERS after the WebView becomes ready again', () => {
+      const { getByTestId } = render(
+        <AdvancedChart
+          ohlcvData={MOCK_BARS}
+          avatarMarkers={avatarMarkers}
+          avatarImages={avatarImages}
+        />,
+      );
+      const webView = getWebView(getByTestId);
+      sendChartReady(webView);
+      mockPostMessage.mockClear();
+
+      // Simulates a WebView reload: the fresh instance reports ready again.
+      sendChartReady(webView);
+
+      expect(mockPostMessage).toHaveBeenCalledWith(expectedMessage);
+    });
+
+    it('re-posts when only the avatar image table changes', () => {
+      const { getByTestId, rerender } = render(
+        <AdvancedChart ohlcvData={MOCK_BARS} avatarMarkers={avatarMarkers} />,
+      );
+      sendChartReady(getWebView(getByTestId));
+      mockPostMessage.mockClear();
+
+      rerender(
+        <AdvancedChart
+          ohlcvData={MOCK_BARS}
+          avatarMarkers={avatarMarkers}
+          avatarImages={avatarImages}
+        />,
+      );
+
+      expect(mockPostMessage).toHaveBeenCalledWith(expectedMessage);
+    });
+
+    it('calls onAvatarMarkerPress with the tapped ids', () => {
+      const onAvatarMarkerPress = jest.fn();
+      const { getByTestId } = render(
+        <AdvancedChart
+          ohlcvData={MOCK_BARS}
+          avatarMarkers={avatarMarkers}
+          onAvatarMarkerPress={onAvatarMarkerPress}
+        />,
+      );
+
+      act(() => {
+        getWebView(getByTestId).props.onMessage({
+          nativeEvent: {
+            data: JSON.stringify({
+              type: 'AVATAR_MARKER_PRESSED',
+              payload: { ids: ['p1:t1', 'p2:t1'] },
+            }),
+          },
+        });
+      });
+
+      expect(onAvatarMarkerPress).toHaveBeenCalledWith(['p1:t1', 'p2:t1']);
+    });
   });
 
   it('sends REALTIME_UPDATE when realtimeBar changes', () => {

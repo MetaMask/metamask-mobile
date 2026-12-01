@@ -1,4 +1,9 @@
 import { useSyncExternalStore } from 'react';
+import {
+  AVATAR_DATA_URI_EMIT_INTERVAL_MS,
+  EMPTY_AVATAR_DATA_URI_SNAPSHOT,
+  MAX_CACHED_AVATAR_DATA_URIS,
+} from './constants';
 /**
  * Session-wide store of follower avatar images resolved to `data:` URIs
  * (ASSETS-4102).
@@ -11,27 +16,81 @@ import { useSyncExternalStore } from 'react';
  * mount reads the cache on its first render, and a download that finishes
  * after its screen unmounted still publishes for whoever is mounted next.
  *
- * Each write publishes a new immutable snapshot so React (and React Compiler)
- * see a changed reference. Failed downloads are not cached, so a later
+ * Each publish swaps in a new immutable snapshot so React (and React Compiler)
+ * see a changed reference. Resolved downloads are batched: they collect in a
+ * pending buffer and are published together at most once per
+ * {@link AVATAR_DATA_URI_EMIT_INTERVAL_MS}, so paging in hundreds of traders
+ * re-renders (and re-posts the chart's avatar table) a handful of times
+ * instead of once per image. Failed downloads are not cached, so a later
  * `ensureAvatarDataUris` call retries them.
+ *
+ * The cache is bounded to {@link MAX_CACHED_AVATAR_DATA_URIS} entries
+ * (least-recently requested evicted first) so browsing many tokens in one
+ * session doesn't grow memory without limit. Requesting a cached URL marks it
+ * as recently used without publishing a new snapshot.
  */
 
 /** Remote URL → resolved `data:` URI. */
 export type AvatarDataUriSnapshot = Readonly<Record<string, string>>;
 
-const EMPTY_SNAPSHOT: AvatarDataUriSnapshot = Object.freeze({});
-
-let snapshot: AvatarDataUriSnapshot = EMPTY_SNAPSHOT;
+let snapshot: AvatarDataUriSnapshot = EMPTY_AVATAR_DATA_URI_SNAPSHOT;
 /** URLs with a download in progress, so concurrent mounts don't refetch. */
 const inflight = new Set<string>();
 const listeners = new Set<() => void>();
 /** Bumped by `clearAvatarDataUris` so stale in-flight results are dropped. */
 let generation = 0;
 
+/** Cached URLs, least-recently requested first (Map keeps insertion order). */
+const recency = new Map<string, true>();
+
+const touch = (url: string): void => {
+  recency.delete(url);
+  recency.set(url, true);
+};
+
+/** Resolved but not yet published (URL → data URI). */
+let pending: Record<string, string> = {};
+let flushTimer: ReturnType<typeof setTimeout> | null = null;
+
 const emit = (): void => {
   listeners.forEach((listener) => {
     listener();
   });
+};
+
+const cancelScheduledFlush = (): void => {
+  if (flushTimer === null) return;
+  clearTimeout(flushTimer);
+  flushTimer = null;
+};
+
+/**
+ * Publishes every pending avatar in one snapshot + one emit. Safe to call at
+ * any time (no-op when nothing is pending); also cancels the scheduled flush.
+ */
+export const flushAvatarDataUris = (): void => {
+  cancelScheduledFlush();
+  const entries = pending;
+  pending = {};
+  if (Object.keys(entries).length === 0) return;
+  const next: Record<string, string> = { ...snapshot, ...entries };
+  for (const url of Object.keys(entries)) touch(url);
+  // Evict least-recently requested entries past the cap.
+  for (const url of recency.keys()) {
+    if (recency.size <= MAX_CACHED_AVATAR_DATA_URIS) break;
+    recency.delete(url);
+    delete next[url];
+  }
+  snapshot = next;
+  emit();
+};
+
+const scheduleFlush = (): void => {
+  if (flushTimer !== null) return;
+  flushTimer = setTimeout(
+    flushAvatarDataUris,
+    AVATAR_DATA_URI_EMIT_INTERVAL_MS,
+  );
 };
 
 export const subscribeAvatarDataUris = (
@@ -40,6 +99,9 @@ export const subscribeAvatarDataUris = (
   listeners.add(onStoreChange);
   return () => {
     listeners.delete(onStoreChange);
+    // Last subscriber gone (chart unmounted): commit the pending batch now so
+    // the next mount reads it on its first render and no timer lingers.
+    if (listeners.size === 0) flushAvatarDataUris();
   };
 };
 
@@ -75,18 +137,23 @@ const resolveOne = async (url: string): Promise<void> => {
   if (startedIn !== generation) return; // store was cleared meanwhile
   inflight.delete(url);
   if (!dataUri) return;
-  snapshot = { ...snapshot, [url]: dataUri };
-  emit();
+  pending[url] = dataUri;
+  scheduleFlush();
 };
 
 export const ensureAvatarDataUris = (urls: readonly string[]): void => {
   for (const url of urls) {
-    if (snapshot[url] || inflight.has(url)) continue;
+    if (snapshot[url]) {
+      touch(url);
+      continue;
+    }
+    if (pending[url] || inflight.has(url)) continue;
+    // Never rejects (fetchAsDataUri swallows failures); catch for lint.
     resolveOne(url).catch(() => undefined);
   }
 };
 
-/** Re-renders whenever a new avatar resolves; returns the full snapshot. */
+/** Re-renders when a batch of avatars resolves; returns the full snapshot. */
 export const useAvatarDataUris = (): AvatarDataUriSnapshot =>
   useSyncExternalStore(
     subscribeAvatarDataUris,
@@ -94,11 +161,17 @@ export const useAvatarDataUris = (): AvatarDataUriSnapshot =>
     getAvatarDataUrisSnapshot,
   );
 
-/** Resets the store. Unit tests call this so cases don't leak. */
+/**
+ * Resets the store (drops pending results and cancels the batch timer, so no
+ * timer outlives it). Unit tests call this so cases don't leak.
+ */
 export const clearAvatarDataUris = (): void => {
   generation += 1;
   inflight.clear();
-  if (snapshot === EMPTY_SNAPSHOT) return;
-  snapshot = EMPTY_SNAPSHOT;
+  cancelScheduledFlush();
+  pending = {};
+  recency.clear();
+  if (snapshot === EMPTY_AVATAR_DATA_URI_SNAPSHOT) return;
+  snapshot = EMPTY_AVATAR_DATA_URI_SNAPSHOT;
   emit();
 };

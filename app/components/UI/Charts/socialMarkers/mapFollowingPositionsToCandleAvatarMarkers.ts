@@ -6,6 +6,7 @@ import type {
   FollowingPositionItem,
   FollowingTokenPositionsResponse,
 } from './types';
+import { EMPTY_CANDLE_AVATAR_MARKERS } from './constants';
 
 /**
  * The trade behind one {@link AvatarMarker}, kept so a marker tap can render the
@@ -56,7 +57,7 @@ export function mapFollowingPositionsToCandleAvatarMarkers(
 export function mapFollowingPositionsToCandleAvatarMarkersWithLookup(
   response: FollowingTokenPositionsResponse | undefined | null,
 ): CandleAvatarMarkersResult {
-  if (!response?.items?.length) return { markers: [], byId: {} };
+  if (!response?.items?.length) return EMPTY_CANDLE_AVATAR_MARKERS;
 
   const markers: AvatarMarker[] = [];
   const byId: CandleAvatarMarkerLookup = {};

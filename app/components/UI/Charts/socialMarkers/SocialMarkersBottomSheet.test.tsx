@@ -99,7 +99,7 @@ describe('SocialMarkersBottomSheet', () => {
     expect(screen.getByText('Buy')).toBeOnTheScreen();
     expect(screen.getByText('Sell')).toBeOnTheScreen();
     expect(
-      screen.getAllByText(/Alice|Bob/).map((n) => n.props.children),
+      screen.getAllByText(/^(Alice|Bob)$/).map((n) => n.props.children),
     ).toEqual(['Alice', 'Bob']);
   });
 
@@ -110,6 +110,9 @@ describe('SocialMarkersBottomSheet', () => {
 
     expect(screen.queryByText('Alice')).toBeNull();
     expect(screen.getByText('Bob')).toBeOnTheScreen();
+    expect(
+      screen.getAllByTestId(SocialMarkersBottomSheetTestIds.ROW),
+    ).toHaveLength(1);
     expect(playSelection).toHaveBeenCalledTimes(1);
   });
 
@@ -143,7 +146,11 @@ describe('SocialMarkersBottomSheet', () => {
       expect.objectContaining({
         positionId: 'pos-Bob',
         position: bob.position,
-        author: expect.objectContaining({ id: 'id-Bob', username: 'Bob' }),
+        author: expect.objectContaining({
+          id: 'id-Bob',
+          username: 'Bob',
+          winRatePercent: null,
+        }),
         isClosed: false,
         isSnapshotLive: false,
         analyticsSource: SocialEvent.Source.TOKEN_DETAILS_CHART,
