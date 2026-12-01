@@ -332,6 +332,19 @@ describe('ProHub', () => {
       expect(queryByTestId(ProHubTestIds.HERO)).toBeNull();
     });
 
+    it('hides the status pill in the header while the hub is pending', () => {
+      mockUseMoneyAccountPlusAccess.mockReturnValue(
+        MoneyAccountPlusAccess.Unknown,
+      );
+
+      const { getByTestId, queryByTestId } = renderProHub({
+        subscriptions: [],
+      });
+
+      expect(getByTestId(ProHubTestIds.HEADER_ROOT)).toBeOnTheScreen();
+      expect(queryByTestId(ProHubTestIds.MEMBERSHIP_STATUS_PILL)).toBeNull();
+    });
+
     it.each([
       SUBSCRIPTION_STATUSES.pastDue,
       SUBSCRIPTION_STATUSES.awaitingFunds,

@@ -200,10 +200,14 @@ const ProHub = () => {
             alignItems={BoxAlignItems.Center}
             className="gap-x-2"
           >
-            <MembershipStatusPill
-              model={membershipBanner}
-              isGlass={isGlassHeader}
-            />
+            {/* Show the status only with the hub body. Before the fetch settles,
+                the banner model is Unavailable and would show a false status. */}
+            {showHubContent ? (
+              <MembershipStatusPill
+                model={membershipBanner}
+                isGlass={isGlassHeader}
+              />
+            ) : null}
             <ButtonIconGlass
               isCapsule={isGlassHeader}
               iconName={IconName.Setting}
