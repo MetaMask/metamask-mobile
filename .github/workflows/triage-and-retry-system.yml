@@ -86,7 +86,6 @@ jobs:
       cancel-in-progress: false
     permissions:
       actions: write
-      checks: write
       contents: read
       pull-requests: write
     env:

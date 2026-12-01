@@ -30,7 +30,6 @@
  *   WORKFLOW_EVENT           — Triggering event type (pull_request or push)
  *   WORKFLOW_CONCLUSION      — Conclusion of the triggering run (e.g. failure,
  *                               cancelled); used for cancelled-run early exit
- *   CI                       — Enables Check Run creation when 'true'
  *   SENTRY_DSN_PERFORMANCE   — Sentry DSN; enables structured log delivery
  *   GITHUB_RUN_ID            — Run ID of the triage workflow (for Sentry link)
  *
@@ -43,7 +42,6 @@
  *   pr-number=<N>|""           — originating PR number (empty for push)
  *
  * Also writes a markdown report to $GITHUB_STEP_SUMMARY and optionally:
- *   - Creates a "Triage and Retry System" Check Run (when CI=true)
  *   - Sends a structured log to Sentry (when SENTRY_DSN_PERFORMANCE is set)
  */
 
@@ -966,49 +964,6 @@ if (GITHUB_STEP_SUMMARY) {
 
 // Also print to console for non-GHA usage
 console.log('\n' + report);
-
-// ---------------------------------------------------------------------------
-// Create Check Run on the triggering commit
-//
-// This creates a "Triage and Retry System" check on the PR's Checks tab:
-//   - conclusion=neutral  → appears under "N neutral check(s)", visible
-//     separately from the 190+ successful checks.
-//   - conclusion=failure  → appears in the red "N failed check(s)" section
-//     at the top of the page.
-//
-// The check is attributed to "CLA Signature Bot" in the PR Checks tab
-// because GitHub groups check runs by app/check-suite, and the CLA bot's
-// suite appears to claim this check. Using a dedicated GitHub App token
-// instead of github.token might fix the attribution, but it's not worth
-// the extra workflow step just for cosmetics.
-// ---------------------------------------------------------------------------
-
-if (process.env.CI === 'true' && REPO === 'MetaMask/metamask-mobile') {
-  try {
-    const headSha = getRunHeadSha();
-    const checkTitle = isRetryable
-      ? 'All failures are retryable'
-      : 'Non-retryable failures detected';
-
-    ghApi(`${repoApi}/check-runs`, {
-      method: 'POST',
-      body: {
-        name: 'Triage and Retry System',
-        head_sha: headSha,
-        status: 'completed',
-        conclusion: isRetryable ? 'neutral' : 'failure',
-        output: {
-          title: checkTitle,
-          summary: report,
-        },
-      },
-    });
-    console.log(`Created 'Triage and Retry System' check on ${headSha}`);
-  } catch (err) {
-    // Non-fatal: the check is informational. Log and continue.
-    console.warn('Failed to create check run annotation:', err);
-  }
-}
 
 // ---------------------------------------------------------------------------
 // Send structured log to Sentry
