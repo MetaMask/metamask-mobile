@@ -1,6 +1,9 @@
 import React, { useMemo } from 'react';
 import {
   Box,
+  FontFamily,
+  FontWeight,
+  Skeleton,
   Text,
   TextColor,
   TextVariant,
@@ -61,6 +64,7 @@ const MoneyVaultCompositionHero = ({
   components,
   activeComponentKey = null,
   positionCount,
+  isLoading = false,
 }: MoneyVaultCompositionHeroProps): React.ReactElement => {
   const compositionModel = useMemo(
     () => buildVaultCompositionChartModel(components),
@@ -76,6 +80,36 @@ const MoneyVaultCompositionHero = ({
           ),
     [activeComponentKey, components],
   );
+
+  if (isLoading) {
+    return (
+      <Box testID={MoneyVaultCompositionHeroTestIds.HERO} className="gap-1">
+        <Text variant={TextVariant.BodySm} color={TextColor.TextAlternative}>
+          {strings('money.earnings.vault_composition')}
+        </Text>
+        <Skeleton
+          testID={MoneyVaultCompositionHeroTestIds.VALUE_SKELETON}
+          hideChildren
+          twClassName="self-start rounded-md"
+        >
+          <Text
+            variant={TextVariant.AmountDisplayLg}
+            fontFamily={FontFamily.Hero}
+            fontWeight={FontWeight.Bold}
+          >
+            100%
+          </Text>
+        </Skeleton>
+        <Skeleton
+          testID={MoneyVaultCompositionHeroTestIds.SUPPORTING_TEXT_SKELETON}
+          hideChildren
+          twClassName="self-start rounded-md"
+        >
+          <Text variant={TextVariant.BodyMd}>2 positions</Text>
+        </Skeleton>
+      </Box>
+    );
+  }
 
   if (
     compositionModel.status === 'invalid' ||

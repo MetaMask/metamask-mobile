@@ -1,5 +1,6 @@
 import React from 'react';
 import { StyleSheet } from 'react-native';
+import { strings } from '../../../../../../../../locales/i18n';
 import renderWithProvider from '../../../../../../../util/test/renderWithProvider';
 import { mockTheme } from '../../../../../../../util/theme';
 import { createVaultCompositionComponent } from '../../../../__fixtures__/moneyVaultComposition';
@@ -19,6 +20,25 @@ const createComponent = (
   });
 
 describe('MoneyVaultCompositionHero', () => {
+  it('renders static content and skeletons while loading', () => {
+    const { getByTestId, getByText, queryByTestId } = renderWithProvider(
+      <MoneyVaultCompositionHero components={[]} isLoading positionCount={0} />,
+    );
+
+    expect(
+      getByText(strings('money.earnings.vault_composition')),
+    ).toBeOnTheScreen();
+    expect(
+      getByTestId(MoneyVaultCompositionHeroTestIds.VALUE_SKELETON),
+    ).toBeOnTheScreen();
+    expect(
+      getByTestId(MoneyVaultCompositionHeroTestIds.SUPPORTING_TEXT_SKELETON),
+    ).toBeOnTheScreen();
+    expect(
+      queryByTestId(MoneyVaultCompositionHeroTestIds.VALUE),
+    ).not.toBeOnTheScreen();
+  });
+
   it('renders the default vault total and singular position count', () => {
     const { getByTestId, getByText } = renderWithProvider(
       <MoneyVaultCompositionHero

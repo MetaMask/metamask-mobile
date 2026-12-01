@@ -5,4 +5,5 @@ export interface MoneyVaultCompositionHeroProps {
   components: VaultCompositionComponent[];
   activeComponentKey?: ComponentKey | null;
   positionCount: number;
+  isLoading?: boolean;
 }

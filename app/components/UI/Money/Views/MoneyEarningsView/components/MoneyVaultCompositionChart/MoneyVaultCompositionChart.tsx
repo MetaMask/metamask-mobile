@@ -54,15 +54,22 @@ const MoneyVaultCompositionChart = ({
 
   if (isLoading) {
     return (
-      <Skeleton
-        testID={MoneyVaultCompositionChartTestIds.LOADING}
-        height={COMPOSITION_BAR_HEIGHT}
-        width="100%"
-        accessible
-        accessibilityRole="progressbar"
-        accessibilityLabel={strings('money.earnings.allocation_loading')}
-        twClassName="rounded-md"
-      />
+      <Box className="w-full gap-6">
+        <MoneyVaultCompositionHero
+          components={components}
+          isLoading
+          positionCount={0}
+        />
+        <Skeleton
+          testID={MoneyVaultCompositionChartTestIds.LOADING}
+          height={COMPOSITION_BAR_HEIGHT}
+          width="100%"
+          accessible
+          accessibilityRole="progressbar"
+          accessibilityLabel={strings('money.earnings.allocation_loading')}
+          twClassName="rounded-md"
+        />
+      </Box>
     );
   }
 

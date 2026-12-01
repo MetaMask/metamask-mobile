@@ -924,6 +924,9 @@ describe('MoneyEarningsView', () => {
         getByTestId(MoneyVaultCompositionChartTestIds.LOADING),
       ).toBeOnTheScreen();
       expect(
+        getByTestId(MoneyVaultCompositionHeroTestIds.VALUE_SKELETON),
+      ).toBeOnTheScreen();
+      expect(
         getAllByTestId(MoneyVaultCompositionMarketRowTestIds.LOADING),
       ).toHaveLength(4);
       expect(

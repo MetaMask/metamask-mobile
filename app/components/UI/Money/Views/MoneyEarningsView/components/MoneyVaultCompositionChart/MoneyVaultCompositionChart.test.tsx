@@ -869,4 +869,17 @@ describe('MoneyVaultCompositionChart segmented bar', () => {
       ),
     ).toBeOnTheScreen();
   });
+
+  it('renders the hero skeleton with the chart loading skeleton', () => {
+    const { getByTestId } = renderWithProvider(
+      <MoneyVaultCompositionChart components={[]} isLoading />,
+    );
+
+    expect(
+      getByTestId(MoneyVaultCompositionHeroTestIds.VALUE_SKELETON),
+    ).toBeOnTheScreen();
+    expect(
+      getByTestId(MoneyVaultCompositionChartTestIds.LOADING),
+    ).toBeOnTheScreen();
+  });
 });
