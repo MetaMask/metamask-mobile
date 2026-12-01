@@ -143,6 +143,73 @@ describe('useImmersveOnboardingRouter', () => {
     );
   });
 
+  it.each([
+    'KYC_NOT_COMPLETED',
+    'KYC_INFORMATION_NEEDED',
+    'KYC_EXPIRING',
+  ] as const)(
+    'drops the kyc url for %s so KYC_PROCESSING prompts instead of opening the webview',
+    (ctaHint) => {
+      getRoute()(
+        { type: 'kyc', url: 'https://verify.immersve.com/abc', ctaHint },
+        { countryKey: 'GB' },
+      );
+
+      expect(mockNavigate).toHaveBeenCalledWith(
+        Routes.CARD.ONBOARDING.KYC_PROCESSING,
+        { countryKey: 'GB', kycUrl: undefined },
+      );
+    },
+  );
+
+  it('keeps the kyc url for KYC_NOT_STARTED', () => {
+    getRoute()(
+      {
+        type: 'kyc',
+        url: 'https://verify.immersve.com/abc',
+        ctaHint: 'KYC_NOT_STARTED',
+      },
+      { countryKey: 'GB' },
+    );
+
+    expect(mockNavigate).toHaveBeenCalledWith(
+      Routes.CARD.ONBOARDING.KYC_PROCESSING,
+      { countryKey: 'GB', kycUrl: 'https://verify.immersve.com/abc' },
+    );
+  });
+
+  it('resets to Card Home for kyc when the user already has a card', () => {
+    getRoute()(
+      { type: 'kyc', url: 'https://verify.immersve.com/abc' },
+      { countryKey: 'GB', hasExistingCard: true },
+    );
+
+    expect(mockReset).toHaveBeenCalledWith({
+      index: 0,
+      routes: [{ name: Routes.CARD.HOME }],
+    });
+    expect(mockNavigate).not.toHaveBeenCalled();
+    expect(mockSetSignInLinkStage).not.toHaveBeenCalled();
+    expect(mockAddProperties).toHaveBeenCalledWith(
+      expect.objectContaining({
+        next_action: 'kyc',
+        destination: Routes.CARD.HOME,
+      }),
+    );
+  });
+
+  it('still routes pending to KYC_PROCESSING when the user already has a card', () => {
+    getRoute()(
+      { type: 'pending' },
+      { countryKey: 'GB', hasExistingCard: true },
+    );
+
+    expect(mockNavigate).toHaveBeenCalledWith(
+      Routes.CARD.ONBOARDING.KYC_PROCESSING,
+      { countryKey: 'GB', kycUrl: undefined },
+    );
+  });
+
   it('routes funding to FUNDING_APPROVAL with countryKey', () => {
     getRoute()(
       {
