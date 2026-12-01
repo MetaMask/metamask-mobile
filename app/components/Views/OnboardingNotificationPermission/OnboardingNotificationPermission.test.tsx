@@ -2,6 +2,7 @@ import React from 'react';
 import { BackHandler } from 'react-native';
 import HeaderStandardGlass from '../../../component-library/components-temp/HeaderStandardGlass';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
+import { toast, ToastSeverity } from '@metamask/design-system-react-native';
 import OnboardingNotificationPermission from './OnboardingNotificationPermission';
 import { OnboardingNotificationPermissionTestIds } from './OnboardingNotificationPermission.testIds';
 
@@ -9,10 +10,15 @@ import DarkBackground from '../../../images/notification-onboarding-background.p
 import LightBackground from '../../../images/notification-onboarding-background-light.png';
 
 import { resolveNativePushPermissionStatus } from '../../../util/notifications/utils/push-notification-status';
+import { strings } from '../../../../locales/i18n';
 import Logger from '../../../util/Logger';
 import { selectIsUpdatingMetamaskNotifications as mockSelectIsUpdatingMetamaskNotifications } from '../../../selectors/notifications';
 
 jest.mock('../../../util/Logger', () => ({ error: jest.fn() }));
+jest.mock('@metamask/design-system-react-native', () => ({
+  ...jest.requireActual('@metamask/design-system-react-native'),
+  toast: jest.fn(),
+}));
 let mockFeatureEnabled = true;
 let mockShowQuestionnaire = true;
 
@@ -234,19 +240,46 @@ describe('OnboardingNotificationPermission', () => {
     const error = new Error('storage failed');
     mockMarkAnswered.mockRejectedValueOnce(error);
 
-    const { queryByTestId } = await renderAndPress(
-      OnboardingNotificationPermissionTestIds.SKIP_BUTTON,
-    );
+    await renderAndPress(OnboardingNotificationPermissionTestIds.SKIP_BUTTON);
 
     expect(Logger.error).toHaveBeenCalledWith(
       error,
       'Failed to record onboarding notification answer',
     );
     expect(mockNavigate).toHaveBeenCalledTimes(1);
-    expect(
-      queryByTestId(OnboardingNotificationPermissionTestIds.ERROR),
-    ).toBeNull();
+    expect(toast).not.toHaveBeenCalled();
   });
+
+  it.each([
+    [
+      'setup reports failure',
+      () => mockEnableNotificationsInBackground.mockResolvedValueOnce(false),
+    ],
+    [
+      'setup throws',
+      () =>
+        mockEnableNotificationsInBackground.mockRejectedValueOnce(
+          new Error('setup failed'),
+        ),
+    ],
+  ])(
+    'shows an error toast and stays on the screen when %s',
+    async (_label, arrangeFailure) => {
+      arrangeFailure();
+
+      await renderAndPress(
+        OnboardingNotificationPermissionTestIds.ENABLE_BUTTON,
+      );
+
+      expect(toast).toHaveBeenCalledWith({
+        title: strings('notifications.push_onboarding.onboarding.setup_error'),
+        severity: ToastSeverity.Danger,
+        hasNoTimeout: false,
+      });
+      expect(mockOnComplete).not.toHaveBeenCalled();
+      expect(mockNavigate).not.toHaveBeenCalled();
+    },
+  );
 
   it('records no answer merely from displaying the screen', async () => {
     const { findByTestId } = render(<OnboardingNotificationPermission />);

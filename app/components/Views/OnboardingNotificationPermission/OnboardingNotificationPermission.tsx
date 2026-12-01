@@ -27,6 +27,8 @@ import {
   TextColor,
   TextVariant,
   TitleStandard,
+  ToastSeverity,
+  toast,
 } from '@metamask/design-system-react-native';
 import HeaderStandardGlass from '../../../component-library/components-temp/HeaderStandardGlass';
 import FooterGlass from '../../../component-library/components-temp/FooterGlass';
@@ -139,7 +141,6 @@ const OnboardingNotificationPermission = (): React.ReactElement => {
   const { accountType, onComplete, shouldShowQuestionnaire } = route.params;
   const [isResolving, setIsResolving] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [setupFailed, setSetupFailed] = useState(false);
   const submittingRef = useRef(false);
   const isUnlocked = useSelector(selectIsUnlocked);
   const isUpdating = useSelector(selectIsUpdatingMetamaskNotifications);
@@ -225,13 +226,20 @@ const OnboardingNotificationPermission = (): React.ReactElement => {
     };
   }, [isBasicFunctionalityEnabled, navigateForward, trackPrePromptViewed]);
 
+  const showSetupErrorToast = useCallback(() => {
+    toast({
+      title: strings('notifications.push_onboarding.onboarding.setup_error'),
+      severity: ToastSeverity.Danger,
+      hasNoTimeout: false,
+    });
+  }, []);
+
   const handleEnableNotifications = useCallback(async (): Promise<void> => {
     if (submittingRef.current || !isReady) {
       return;
     }
     submittingRef.current = true;
     setIsSubmitting(true);
-    setSetupFailed(false);
     try {
       // Record the answer before leaving onboarding or opening the native dialog.
       await setPushPrePromptAnswered();
@@ -254,7 +262,7 @@ const OnboardingNotificationPermission = (): React.ReactElement => {
         const enabled = await enableNotificationsInBackground(true);
         // Stay on the screen so setup can be retried if readiness changed or setup failed.
         if (!enabled) {
-          setSetupFailed(true);
+          showSetupErrorToast();
           return;
         }
         await enableMarketingConsent();
@@ -262,7 +270,7 @@ const OnboardingNotificationPermission = (): React.ReactElement => {
       // Denial is not consent to in-app notifications or marketing.
       navigateForward();
     } catch (error) {
-      setSetupFailed(true);
+      showSetupErrorToast();
       Logger.error(
         ensureError(error),
         'Failed to complete onboarding notification setup',
@@ -279,6 +287,7 @@ const OnboardingNotificationPermission = (): React.ReactElement => {
     nativeOsPermissionEnabled,
     navigateForward,
     requestPushPermission,
+    showSetupErrorToast,
     trackOsPromptResponse,
     trackOsPromptShown,
     trackPrePromptButtonClicked,
@@ -300,7 +309,6 @@ const OnboardingNotificationPermission = (): React.ReactElement => {
     }
     submittingRef.current = true;
     setIsSubmitting(true);
-    setSetupFailed(false);
     try {
       try {
         await setPushPrePromptAnswered();
@@ -421,16 +429,6 @@ const OnboardingNotificationPermission = (): React.ReactElement => {
         </Box>
       </Box>
 
-      {setupFailed && (
-        <Text
-          variant={TextVariant.BodySm}
-          color={TextColor.ErrorDefault}
-          twClassName="px-4"
-          testID={OnboardingNotificationPermissionTestIds.ERROR}
-        >
-          {strings('notifications.push_onboarding.onboarding.setup_error')}
-        </Text>
-      )}
       <FooterGlass
         twClassName="py-2"
         primaryButtonProps={{

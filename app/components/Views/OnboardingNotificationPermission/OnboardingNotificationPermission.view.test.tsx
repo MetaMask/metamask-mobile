@@ -1,6 +1,8 @@
 import '../../../../tests/component-view/mocks';
 import { act, fireEvent, waitFor } from '@testing-library/react-native';
 import notifee, { AuthorizationStatus } from '@notifee/react-native';
+import { toast, ToastSeverity } from '@metamask/design-system-react-native';
+import { strings } from '../../../../locales/i18n';
 import Engine from '../../../core/Engine';
 import { PUSH_PRE_PROMPT_SHOWN, TRUE } from '../../../constants/storage';
 import storageWrapper from '../../../store/storage-wrapper';
@@ -14,8 +16,15 @@ import { renderOnboardingNotificationPermission } from '../../../../tests/compon
 import { describeForPlatforms } from '../../../../tests/component-view/platform';
 import { OnboardingNotificationPermissionTestIds as IDs } from './OnboardingNotificationPermission.testIds';
 
+const setupErrorToast = {
+  title: strings('notifications.push_onboarding.onboarding.setup_error'),
+  severity: ToastSeverity.Danger,
+  hasNoTimeout: false,
+};
+
 describeForPlatforms('onboarding notification consent', () => {
   beforeEach(async () => {
+    jest.mocked(toast).mockClear();
     jest
       .mocked(
         Engine.context.NotificationServicesController
@@ -160,7 +169,7 @@ describeForPlatforms('onboarding notification consent', () => {
       fireEvent.press(enable);
     });
 
-    expect(await view.findByTestId(IDs.ERROR)).toBeOnTheScreen();
+    await waitFor(() => expect(toast).toHaveBeenCalledWith(setupErrorToast));
     expect(view.onComplete).not.toHaveBeenCalled();
     expect(view.store.getState().security.dataCollectionForMarketing).toBe(
       false,
@@ -196,7 +205,7 @@ describeForPlatforms('onboarding notification consent', () => {
       await act(async () => {
         fireEvent.press(enable);
       });
-      expect(await view.findByTestId(IDs.ERROR)).toBeOnTheScreen();
+      await waitFor(() => expect(toast).toHaveBeenCalledWith(setupErrorToast));
 
       await act(async () => {
         fireEvent.press(view.getByTestId(IDs.ENABLE_BUTTON));
