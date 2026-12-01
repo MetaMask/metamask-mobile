@@ -223,7 +223,6 @@ const config = {
   preset: '@react-native/jest-preset',
   setupFilesAfterEnv: ['<rootDir>/app/util/test/testSetup.js'],
   testEnvironment: 'jest-environment-node',
-  testTimeout: process.env.CI ? 10000 : 5000,
   transformIgnorePatterns: [
     `node_modules/(?!(${DEPENDENCIES_TO_TRANSPILE.join('|')}))`,
   ],
@@ -272,7 +271,6 @@ const config = {
   coverageDirectory: '<rootDir>/tests/coverage',
   maxWorkers: process.env.CI ? '50%' : '20%',
   moduleNameMapper: {
-    '^\\.\\./\\.\\./\\.\\./\\.\\./store$': '<rootDir>/app/store',
     '\\.(svg)$': '<rootDir>/app/__mocks__/svgMock.js',
     '\\.(png)$': '<rootDir>/app/__mocks__/pngMock.js',
     '\\.(mp4)$': '<rootDir>/app/__mocks__/mp4Mock.js',

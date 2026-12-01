@@ -22,16 +22,10 @@ const eagerPackages = [
   '@keystonehq/ur-decoder',
 ];
 
-// Any module named `usePredictOrderPreview`, whatever path it is imported
-// from, must also load eagerly.
-const eagerHook = 'usePredictOrderPreview';
-
 const isEagerImport = (specifier) =>
   eagerPackages.some(
     (name) => specifier === name || specifier.startsWith(`${name}/`),
-  ) ||
-  specifier.endsWith(eagerHook) ||
-  specifier.includes(`${eagerHook}/`);
+  );
 
 // Directories that must be imported eagerly from any test file.
 const eagerPathSegments = [
