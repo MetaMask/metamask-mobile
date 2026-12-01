@@ -1,4 +1,5 @@
 import { Assertions, Utilities } from '../framework';
+import { withImplicitWait } from '../framework/AppiumUtilities';
 import TransactionPayConfirmation from '../page-objects/Confirmation/TransactionPayConfirmation';
 import FooterActions from '../page-objects/Browser/Confirmations/FooterActions';
 import PredictHome from '../page-objects/Predict/PredictHome';
@@ -61,41 +62,44 @@ export const confirmLegacyPredictWithdraw = async (
   await TransactionPayConfirmation.enterAmountAndContinue(amount);
 
   await Utilities.executeWithRetry(
-    async () => {
-      const keyboardStillOpen = await (
-        await TransactionPayConfirmation.keyboardContinueButton
-      )
-        .unwrap()
-        .isExisting();
-      if (keyboardStillOpen) {
-        await TransactionPayConfirmation.tapKeyboardContinueButton();
-      }
+    async () =>
+      withImplicitWait(300, async () => {
+        const keyboardStillOpen = await (
+          await TransactionPayConfirmation.keyboardContinueButton
+        )
+          .unwrap()
+          .isExisting();
+        if (keyboardStillOpen) {
+          await TransactionPayConfirmation.tapKeyboardContinueButton({
+            timeout: 5_000,
+          });
+        }
 
-      const totalExists = await (await TransactionPayConfirmation.total)
-        .unwrap()
-        .isExisting();
-      if (totalExists) {
-        return;
-      }
+        const totalExists = await (await TransactionPayConfirmation.total)
+          .unwrap()
+          .isExisting();
+        if (totalExists) {
+          return;
+        }
 
-      const receiveExists = await (await TransactionPayConfirmation.receive)
-        .unwrap()
-        .isExisting();
-      if (receiveExists) {
-        return;
-      }
+        const receiveExists = await (await TransactionPayConfirmation.receive)
+          .unwrap()
+          .isExisting();
+        if (receiveExists) {
+          return;
+        }
 
-      const confirmExists = await (await FooterActions.confirmButton)
-        .unwrap()
-        .isExisting();
-      if (confirmExists) {
-        return;
-      }
+        const confirmExists = await (await FooterActions.confirmButton)
+          .unwrap()
+          .isExisting();
+        if (confirmExists) {
+          return;
+        }
 
-      throw new Error(
-        'Predict withdraw review not ready after amount commit (no total/receive/confirm-button)',
-      );
-    },
+        throw new Error(
+          'Predict withdraw review not ready after amount commit (no total/receive/confirm-button)',
+        );
+      }),
     {
       timeout: confirmTimeoutMs,
       interval: 1000,
