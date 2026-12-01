@@ -100,7 +100,7 @@ export const HomeTrendingSection = ({
   const renderFooter = useCallback(
     ({ activePage, totalPages }: CarouselPagination) =>
       isLoading || totalPages <= 1 ? null : (
-        <Box twClassName="pt-3">
+        <Box className="pt-3">
           <CarouselPaginationDots
             totalPages={totalPages}
             activePage={activePage}
@@ -118,13 +118,13 @@ export const HomeTrendingSection = ({
   return (
     <Box
       testID={PredictHomeTestIds.HOME_TRENDING}
-      twClassName="-mx-4 gap-4"
+      className="-mx-4 gap-4"
       onLayout={onLayout}
     >
       <SectionHeader
         testID={PredictHomeTestIds.HOME_TRENDING_HEADER}
         title={getCarouselTitle(title)}
-        twClassName="py-0"
+        className="py-0"
         {...(onOpen
           ? {
               isInteractive: true,
