@@ -3553,12 +3553,6 @@ describe('PredictEventScreen', () => {
       await waitFor(() =>
         expect(view.getByTestId(PredictOrderFlowTestIds.REVIEW)).toBeEnabled(),
       );
-      fireEvent.press(view.getByTestId(PredictOrderFlowTestIds.REVIEW));
-      await waitFor(() =>
-        expect(
-          view.getByTestId(PredictOrderFlowTestIds.APPROVAL),
-        ).toBeOnTheScreen(),
-      );
       // Real elapsed time between the pre-trade read and the receipt, so
       // the refreshed snapshot's dataUpdatedAt is strictly newer — the
       // property the UI cache's hydration applies.
@@ -3588,7 +3582,7 @@ describe('PredictEventScreen', () => {
         ],
       };
 
-      fireEvent.press(view.getByTestId(PredictOrderFlowTestIds.APPROVE));
+      fireEvent.press(view.getByTestId(PredictOrderFlowTestIds.REVIEW));
       await view.findByTestId(PredictOrderFlowTestIds.DONE);
       fireEvent.press(view.getByTestId(PredictOrderFlowTestIds.DONE));
 
