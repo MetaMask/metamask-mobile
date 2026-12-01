@@ -497,7 +497,7 @@ const CardHome = () => {
       hasShownDeeplinkToast.current = true;
       toast({
         title: strings('card.card_button_already_enabled_toast'),
-        severity: ToastSeverity.Default,
+        severity: ToastSeverity.Warning,
         hasNoTimeout: false,
         showCloseButton: false,
       });
