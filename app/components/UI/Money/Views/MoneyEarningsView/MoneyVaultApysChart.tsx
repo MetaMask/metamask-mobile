@@ -73,16 +73,16 @@ export const MoneyVaultApysChartSkeleton = (): React.ReactElement => (
   >
     <Skeleton
       height={APY_CHART_RENDER_HEIGHT}
-      twClassName="absolute left-0 right-12 top-0 rounded-md"
+      className="absolute left-0 right-12 top-0 rounded-md"
       accessible={false}
     />
     <Box twClassName="absolute right-0 top-3 h-40 w-12" accessible={false}>
       <Skeleton
-        twClassName="absolute right-0 top-0 h-4 w-10 rounded-md"
+        className="absolute right-0 top-0 h-4 w-10 rounded-md"
         accessible={false}
       />
       <Skeleton
-        twClassName="absolute bottom-0 right-0 h-4 w-10 rounded-md"
+        className="absolute bottom-0 right-0 h-4 w-10 rounded-md"
         accessible={false}
       />
     </Box>

@@ -159,7 +159,7 @@ const MoneyVaultCompositionChart = ({
         accessible
         accessibilityRole="progressbar"
         accessibilityLabel={strings('money.earnings.allocation_loading')}
-        twClassName="rounded-full"
+        className="rounded-full"
       />
     );
   }

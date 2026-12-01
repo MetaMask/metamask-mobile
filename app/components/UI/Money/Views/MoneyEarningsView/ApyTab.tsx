@@ -115,7 +115,7 @@ const AverageApySection = ({
                   key,
                 )}
                 hideChildren
-                twClassName="rounded-md"
+                className="rounded-md"
               >
                 <Text variant={TextVariant.BodySm}>
                   {APY_CHANGE_PLACEHOLDER}
@@ -161,7 +161,7 @@ const AverageApySection = ({
                     key,
                   )}
                   hideChildren
-                  twClassName="rounded-md"
+                  className="rounded-md"
                 >
                   <Text variant={TextVariant.BodyMd}>
                     {APY_VALUE_PLACEHOLDER}

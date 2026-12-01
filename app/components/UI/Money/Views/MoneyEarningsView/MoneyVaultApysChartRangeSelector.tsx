@@ -38,7 +38,7 @@ const MoneyVaultApysChartRangeSelector = ({
     value={selectedRange}
     onChange={(range) => onRangeChange(range as MoneyVaultApysChartRange)}
     variant={FilterButtonVariant.Secondary}
-    twClassName="w-full justify-between"
+    className="w-full justify-between"
     testID={MoneyEarningsViewTestIds.APY_RANGE_SELECTOR}
     accessibilityLabel={strings(
       'money.earnings.apy_range_selector_accessibility',

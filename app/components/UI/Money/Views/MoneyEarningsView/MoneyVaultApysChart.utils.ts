@@ -120,6 +120,11 @@ export const buildApyChartModel = (
     return undefined;
   }
 
+  const lastPoint = points.at(-1);
+  if (!lastPoint) {
+    return undefined;
+  }
+
   const apyValues = points.map(({ apyPercent }) => apyPercent);
   const currentPeriod = vault.periods?.['7d'];
   const selectedRangePeriod = vault.periods?.[APY_RANGE_PERIODS[range]];
@@ -149,7 +154,7 @@ export const buildApyChartModel = (
     selectedRangeApyChangeDirection,
     selectedRangeApyDateRange: {
       start: points[0].timestamp,
-      end: points[points.length - 1].timestamp,
+      end: lastPoint.timestamp,
     },
   };
 };
