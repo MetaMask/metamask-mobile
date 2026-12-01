@@ -2081,6 +2081,50 @@ describe('PredictEventScreen', () => {
     ).toHaveTextContent('Q4 · 12:22');
   });
 
+  it('gives a long period its own uncapped line and keeps three-digit scores whole', async () => {
+    resolveEvent(
+      createGameEvent({
+        score: { away: '112', home: '98' },
+        period: 'End of 4th Quarter',
+        clock: '0:00',
+      }),
+    );
+    const view = renderPredictEventScreen(routeParams);
+
+    const header = await view.findByTestId(
+      PredictEventScreenTestIds.GAME_HEADER,
+    );
+
+    // The indicator beside the scores is one line and ellipsizes, so a long
+    // word can never run into a score.
+    const status = within(header).getByTestId(
+      PredictEventScreenTestIds.GAME_STATUS,
+    );
+    expect(status).toHaveTextContent('LIVE');
+    expect(status).toHaveProp('numberOfLines', 1);
+
+    // The period and clock sit on their own line under the row, uncapped, so
+    // the reader gets "End of 4th Quarter · 0:00" rather than a truncated guess.
+    const metadata = within(header).getByTestId(
+      PredictEventScreenTestIds.GAME_METADATA,
+    );
+    expect(metadata).toHaveTextContent('End of 4th Quarter · 0:00');
+    expect(metadata.props.numberOfLines).toBeUndefined();
+
+    expect(
+      within(header).getByTestId(
+        PredictEventScreenTestIds.teamScore('away'),
+        HIDDEN,
+      ),
+    ).toHaveTextContent('112');
+    expect(
+      within(header).getByTestId(
+        PredictEventScreenTestIds.teamScore('home'),
+        HIDDEN,
+      ),
+    ).toHaveTextContent('98');
+  });
+
   it('lists the home Team first in the header of a home_first Game', async () => {
     resolveEvent(
       createGameEvent({

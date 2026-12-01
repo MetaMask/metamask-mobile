@@ -84,7 +84,7 @@ const EarnPageHeader: React.FC<EarnPageHeaderProps> = ({
       />
       <SectionHeader
         title={localizedText.history}
-        twClassName="pt-0 pb-4"
+        className="pb-4 pt-0"
         testID={EARN_PAGE_HEADER_TEST_IDS.HISTORY_HEADER}
       />
       <RewardsEarningsBanners

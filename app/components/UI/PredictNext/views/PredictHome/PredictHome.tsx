@@ -26,6 +26,9 @@ import {
   useVenueCapabilities,
   type PredictVenueCapabilities,
 } from '../../capabilities';
+import { useLiveWindowAllowed } from '../../events/window/useLiveWindowAllowed';
+import { isUpDownCardEvent } from '../../events/window/useLiveWindowEvents';
+import { useUpDownEnabled } from '../../events/window/useUpDownEnabled';
 import { useNextVenueId } from '../../implementation';
 import { getHomeSectionFeedKeys } from '../../contracts/v1/venueCatalog';
 import {
@@ -48,9 +51,9 @@ import { FeedPreviewSection } from './internal/FeedPreviewSection';
 import { HomeCategoriesSection } from './internal/HomeCategoriesSection';
 import { resolveHomeCategories } from './internal/homeCategories';
 import {
+  filterHomeSectionsForUpDown,
   getHomeSectionTitle,
   planHomeFeedReads,
-  selectHomeSections,
   type HomeFeedReadPlan,
   type HomeSectionView,
 } from './internal/homeSections';
@@ -60,6 +63,7 @@ import {
   type HomeFeedRead,
 } from './internal/HomeFeedReads';
 import { useHomeReadSize } from './internal/useHomeReadSize';
+import { useHomeSections } from './internal/useHomeSections';
 import { useLiveNowPollInterval } from './internal/useLiveNowPollInterval';
 import { HomeGamesError } from './internal/HomeGamesError';
 import { HomeHeaderActions } from './internal/HomeHeaderActions';
@@ -75,6 +79,8 @@ const NO_SECTIONS: readonly PredictHomeSection[] = [];
 
 interface PredictHomeViewProps {
   venueId: PredictVenueId;
+  /** The Up/Down flag: Live now also takes the live Up/Down windows. */
+  isUpDownEnabled: boolean;
   capabilities: PredictVenueCapabilities;
   /** The catalog's Home sections, in display order. */
   sections: readonly PredictHomeSection[];
@@ -86,6 +92,7 @@ interface PredictHomeViewProps {
 
 const PredictHomeView = ({
   venueId,
+  isUpDownEnabled,
   capabilities,
   sections,
   reads,
@@ -107,12 +114,11 @@ const PredictHomeView = ({
     useHeaderGlassInset(isGlassHeader, topInset);
   // Rows are chosen once per Feed read, so their order is the reads'
   // snapshot: a Game that goes live through streamed data keeps its place
-  // until the next Feed read (see selectHomeSections). Rows still loading
-  // show skeletons, so their partial picks are neither shown nor watched.
-  const home = useMemo(
-    () => selectHomeSections(sections, reads, isConstrained),
-    [sections, reads, isConstrained],
-  );
+  // until the next Feed read. Rows still loading show skeletons, so their
+  // partial picks are neither shown nor watched. Up/Down windows are judged
+  // again at each window boundary, so a closed window leaves even when a
+  // refetch returns the same data (see useHomeSections).
+  const home = useHomeSections(sections, reads, isConstrained, isUpDownEnabled);
   const sectionKeys = useMemo(
     () => home.sections.map((section) => section.key),
     [home],
@@ -142,14 +148,21 @@ const PredictHomeView = ({
   );
   // Section-level visibility: every Event of a section that overlaps the
   // viewport is watched; a section scrolled fully out releases its Events.
+  // Up/Down cards take live odds only where the device allows their index
+  // watch too (`useLiveWindowAllowed`).
+  const isLiveWindowAllowed = useLiveWindowAllowed();
   const visibleEventIds = useMemo(
     () =>
       home.sections.flatMap((section) =>
         'events' in section && visibleKeys.includes(section.key)
-          ? section.events.map((event) => event.id)
+          ? section.events
+              .filter(
+                (event) => isLiveWindowAllowed || !isUpDownCardEvent(event),
+              )
+              .map((event) => event.id)
           : [],
       ),
-    [visibleKeys, home],
+    [visibleKeys, home, isLiveWindowAllowed],
   );
   const liveEvents = useEventsWithLiveData(venueId, shownEvents, {
     visibleEventIds,
@@ -479,10 +492,17 @@ export const PredictHome = () => {
   const venueId = useNextVenueId();
   const capabilities = useVenueCapabilities(venueId);
   const isConstrained = useHomeReadSize(capabilities.status === 'ready');
-  const sections =
+  const isUpDownEnabled = useUpDownEnabled(venueId);
+  const catalogSections =
     capabilities.status === 'ready'
       ? (capabilities.descriptor.home?.sections ?? NO_SECTIONS)
       : NO_SECTIONS;
+  // The live Up/Down Feed needs the flag: with it off, Home never reads it,
+  // and Live now keeps its other sources.
+  const sections = useMemo(
+    () => filterHomeSectionsForUpDown(catalogSections, isUpDownEnabled),
+    [catalogSections, isUpDownEnabled],
+  );
   const plan = useMemo<readonly HomeFeedReadPlan[]>(
     () => planHomeFeedReads(sections, capabilities, isConstrained ?? false),
     [sections, capabilities, isConstrained],
@@ -519,6 +539,7 @@ export const PredictHome = () => {
       {(reads) => (
         <PredictHomeView
           venueId={venueId}
+          isUpDownEnabled={isUpDownEnabled}
           capabilities={capabilities}
           sections={sections}
           reads={reads}
