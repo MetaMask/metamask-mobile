@@ -8413,7 +8413,7 @@
   },
   "app/components/UI/Predict/components/PredictShareButton/PredictShareButton.test.tsx": {
     "typescript/await-thenable": {
-      "count": 16
+      "count": 15
     }
   },
   "app/components/UI/Predict/components/PredictShareButton/PredictShareButton.tsx": {
