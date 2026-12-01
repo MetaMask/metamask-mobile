@@ -26,7 +26,7 @@
  *   PR_NUMBER_FROM_EVENT      — PR number (from workflow_run.pull_requests[0];
  *                               empty for push events)
  *   RUN_ATTEMPT              — Attempt number of the triggering run
- *   VERSION                  — App version (from package.json via curl)
+ *   VERSION                  — App version, validated in the workflow step (empty if unavailable)
  *   WORKFLOW_EVENT           — Triggering event type (pull_request or push)
  *   WORKFLOW_CONCLUSION      — Conclusion of the triggering run (e.g. failure,
  *                               cancelled); used for cancelled-run early exit
