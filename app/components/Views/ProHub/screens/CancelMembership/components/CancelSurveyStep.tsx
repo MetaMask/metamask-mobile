@@ -96,7 +96,7 @@ const CancelSurveyStep = ({
     isSubmitting={isSubmitting}
     errorMessage={errorMessage}
   >
-    <Box twClassName="gap-y-3" testID={CancelMembershipTestIds.REASONS_LIST}>
+    <Box className="gap-y-3" testID={CancelMembershipTestIds.REASONS_LIST}>
       {reasons.map((reason) => (
         <ReasonItem
           key={reason.id}
