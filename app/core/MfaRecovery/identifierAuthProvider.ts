@@ -156,23 +156,15 @@ const buildSeedlessAuthData = (
  */
 export const loginWithNonceAndSeedlessAuthViaHandlers: LoginWithNonceAndSeedlessAuth =
   async ({ authConnection, nonce }) => {
-    const useBrowserFallback =
-      Platform.OS === 'android' && authConnection === AuthConnection.Google;
-
     const telegramLoginEnabled =
       authConnection === AuthConnection.Telegram
         ? selectTelegramLoginEnabled(ReduxService.store.getState())
         : undefined;
 
-    const handler = createLoginHandler(
-      Platform.OS,
-      authConnection,
-      useBrowserFallback,
-      {
-        nonce,
-        ...(telegramLoginEnabled !== undefined ? { telegramLoginEnabled } : {}),
-      },
-    );
+    const handler = createLoginHandler(Platform.OS, authConnection, false, {
+      nonce,
+      ...(telegramLoginEnabled !== undefined ? { telegramLoginEnabled } : {}),
+    });
     const result = await handler.login();
     if (!result) {
       throw new OAuthError(

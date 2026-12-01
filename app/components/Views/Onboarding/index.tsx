@@ -90,7 +90,10 @@ import { JsonMap } from '@segment/analytics-react-native';
 import { SEEDLESS_ONBOARDING_ENABLED } from '../../../core/OAuthService/OAuthLoginHandlers/constants';
 import OAuthLoginService from '../../../core/OAuthService/OAuthService';
 import { OAuthError, OAuthErrorType } from '../../../core/OAuthService/error';
-import { createLoginHandler } from '../../../core/OAuthService/OAuthLoginHandlers';
+import {
+  createLoginHandler,
+  type CreateLoginHandlerOptions,
+} from '../../../core/OAuthService/OAuthLoginHandlers';
 import {
   isPreOAuthSocialLoginFailure,
   shouldAttemptAndroidGoogleBrowserFallback,
@@ -107,9 +110,12 @@ import {
   startOAuthLifecycleTracking,
 } from '../../../core/OAuthService/oauthLifecycleTracking';
 import { AuthConnection } from '../../../core/OAuthService/OAuthInterface';
-import { buildMfaIdentifierLogin } from '../../../core/MfaRecovery/mfaIdentifierLogin';
+import {
+  buildMfaIdentifierLogin,
+  type MfaIdentifierLoginOptions,
+} from '../../../core/MfaRecovery/mfaIdentifierLogin';
 import Engine from '../../../core/Engine';
-import { selectMoneyEnableMfaFlag } from '../../UI/Money/selectors/featureFlags';
+import { selectMfaRecoveryEnabled } from '../../../selectors/featureFlagController/mfaRecovery';
 import {
   selectSeedlessOnboardingAuthConnection,
   selectSeedlessOnboardingUserId,
@@ -271,7 +277,7 @@ const Onboarding = () => {
     selectGoogleLoginIosUnsupportedBlockingEnabled,
   );
   const isTelegramLoginEnabled = useSelector(selectTelegramLoginEnabled);
-  const isMfaEnabled = useSelector(selectMoneyEnableMfaFlag);
+  const isMfaEnabled = useSelector(selectMfaRecoveryEnabled);
   const seedlessUserId = useSelector(selectSeedlessOnboardingUserId);
   const seedlessAuthConnection = useSelector(
     selectSeedlessOnboardingAuthConnection,
@@ -759,6 +765,7 @@ const Onboarding = () => {
       error: Error,
       socialConnectionType: string,
       createWallet: boolean,
+      mfaLogin?: MfaIdentifierLoginOptions,
     ): Promise<void> => {
       const isRehydration = !createWallet;
 
@@ -821,7 +828,9 @@ const Onboarding = () => {
                 Platform.OS,
                 AuthConnection.Google,
                 true, // Use browser fallback
-                undefined,
+                // Keep the MFA token step and account check on the retry; without
+                // it the retry would fall back to the legacy provider login.
+                mfaLogin ? { mfaLogin } : undefined,
               );
               const result = await OAuthLoginService.handleOAuthLogin(
                 fallbackHandler,
@@ -1140,11 +1149,31 @@ const Onboarding = () => {
           existingWallet: !createWallet,
         }));
         beginSocialLoginLoading(provider);
-        const loginHandlerOptions =
-          provider === AuthConnection.Telegram
-            ? { telegramLoginEnabled: isTelegramLoginEnabled }
-            : undefined;
         try {
+          // With the MFA flag on, the handler runs the whole social login
+          // (provider sign-in and auth-server tokens) through one
+          // authenticateIdentifier call, for both wallet creation and an
+          // existing-user login; the seedless authenticate step is shared.
+          // Otherwise mfaLogin is undefined and the provider's own login runs.
+          const mfaLogin = buildMfaIdentifierLogin({
+            isMfaEnabled,
+            hasMfaRecoveryController: Boolean(
+              Engine.context.MfaRecoveryController,
+            ),
+            createWallet,
+            provider,
+            seedlessUserId,
+            seedlessAuthConnection,
+          });
+          const loginHandlerOptions: CreateLoginHandlerOptions | undefined =
+            provider === AuthConnection.Telegram || mfaLogin
+              ? {
+                  ...(provider === AuthConnection.Telegram
+                    ? { telegramLoginEnabled: isTelegramLoginEnabled }
+                    : {}),
+                  ...(mfaLogin ? { mfaLogin } : {}),
+                }
+              : undefined;
           const loginHandler = createLoginHandler(
             Platform.OS,
             provider,
@@ -1172,22 +1201,6 @@ const Onboarding = () => {
             is_rehydration: (!createWallet).toString(),
           });
 
-          // Single social login start. With the MFA flag on, handleOAuthLogin
-          // runs one authenticateIdentifier call for both wallet creation and
-          // an existing-user login, then the shared seedless authenticate.
-          // Otherwise mfaLogin is undefined and it runs the legacy provider
-          // login.
-          const mfaLogin = buildMfaIdentifierLogin({
-            isMfaEnabled,
-            hasMfaRecoveryController: Boolean(
-              Engine.context.MfaRecoveryController,
-            ),
-            createWallet,
-            provider,
-            seedlessUserId,
-            seedlessAuthConnection,
-          });
-
           try {
             const result = await OAuthLoginService.handleOAuthLogin(
               loginHandler,
@@ -1195,7 +1208,6 @@ const Onboarding = () => {
               // Nest provider-login / get-auth-tokens / seedless-authenticate spans under
               // the social-login attempt so backend + web3auth time shows in the journey.
               socialLoginTraceCtx.current,
-              mfaLogin,
             );
             handlePostSocialLogin(
               result as OAuthLoginResult,
@@ -1227,7 +1239,12 @@ const Onboarding = () => {
                 );
               });
             }
-            await handleLoginError(error as Error, provider, createWallet);
+            await handleLoginError(
+              error as Error,
+              provider,
+              createWallet,
+              mfaLogin,
+            );
           }
         } catch (error) {
           endSocialLoginLoading();

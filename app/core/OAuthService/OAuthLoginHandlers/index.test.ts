@@ -7,6 +7,7 @@ import {
 import { createLoginHandler, type CreateLoginHandlerOptions } from './index';
 import { OAuthError, OAuthErrorType } from '../error';
 import { Web3AuthNetwork } from '@metamask/seedless-onboarding-controller';
+import { MfaLoginHandler } from './shared/MfaLoginHandler';
 
 /**
  * Most suite cases expect Telegram login to be allowed; the factory no longer reads Redux,
@@ -898,6 +899,86 @@ describe('OAuth login handlers', () => {
       );
 
       expect(handler.nonce).toBe(recoveryNonce);
+    });
+  });
+
+  describe('MFA login wrapping', () => {
+    const mfaLogin = {
+      identifier: {
+        type: 'social' as const,
+        namespace: 'https://accounts.google.com',
+        value: '',
+        verifier: null,
+      },
+      expectedSeedlessUserId: 'seedless-user-id',
+    };
+
+    it('returns the plain provider handler when mfaLogin is omitted', () => {
+      const handler = createLoginHandler('android', AuthConnection.Google);
+
+      expect(handler).not.toBeInstanceOf(MfaLoginHandler);
+    });
+
+    it('wraps the provider handler in an MfaLoginHandler when mfaLogin is set', () => {
+      const providerHandler = createLoginHandler(
+        'android',
+        AuthConnection.Google,
+      );
+
+      const handler = createLoginHandler(
+        'android',
+        AuthConnection.Google,
+        false,
+        {
+          mfaLogin,
+        },
+      );
+
+      expect(handler).toBeInstanceOf(MfaLoginHandler);
+      expect(handler.authConnection).toBe(AuthConnection.Google);
+      expect(handler.authServerPath).toBe(providerHandler.authServerPath);
+      expect(handler.options.clientId).toBe(providerHandler.options.clientId);
+    });
+
+    it('wraps the browser fallback handler too', () => {
+      const providerHandler = createLoginHandler(
+        'android',
+        AuthConnection.Google,
+        true,
+      );
+
+      const handler = createLoginHandler(
+        'android',
+        AuthConnection.Google,
+        true,
+        {
+          mfaLogin,
+        },
+      );
+
+      expect(handler).toBeInstanceOf(MfaLoginHandler);
+      expect(handler.authConnection).toBe(AuthConnection.Google);
+      expect(handler.authServerPath).toBe(providerHandler.authServerPath);
+    });
+
+    it('does not wrap a handler built for a recovery nonce', () => {
+      const handler = createLoginHandler(
+        'android',
+        AuthConnection.Google,
+        false,
+        {
+          nonce: '0xabc',
+        },
+      );
+
+      expect(handler).not.toBeInstanceOf(MfaLoginHandler);
+      expect(handler.nonce).toBe('0xabc');
+    });
+
+    it('still rejects Telegram when it is not enabled', () => {
+      expect(() =>
+        createLoginHandler('ios', AuthConnection.Telegram, false, { mfaLogin }),
+      ).toThrow(OAuthError);
     });
   });
 

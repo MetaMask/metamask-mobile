@@ -89,6 +89,7 @@ import { ONBOARDING, PREVIOUS_SCREEN } from '../../../constants/navigation';
 import { strings } from '../../../../locales/i18n';
 import { OAuthError, OAuthErrorType } from '../../../core/OAuthService/error';
 import { AuthConnection } from '../../../core/OAuthService/OAuthInterface';
+import { AUTH_CONNECTION_OIDC_ISSUERS } from '../../../core/MfaRecovery/identifierAuthProvider';
 import { BottomSheet } from '@metamask/design-system-react-native';
 import {
   getOAuthBackgroundAnalyticsProperties,
@@ -1377,7 +1378,6 @@ describe('Onboarding', () => {
         false,
         // Social-login attempt trace context forwarded so auth spans nest under it.
         expect.anything(),
-        undefined,
       );
       expect(annotateTrace).toHaveBeenCalledWith(
         expect.anything(),
@@ -1435,7 +1435,6 @@ describe('Onboarding', () => {
         'mockGoogleHandler',
         false,
         expect.anything(),
-        undefined,
       );
       expect(mockNavigate).toHaveBeenCalledWith(
         Routes.ONBOARDING.CHOOSE_PASSWORD,
@@ -1488,7 +1487,6 @@ describe('Onboarding', () => {
         'mockAppleHandler',
         false,
         expect.anything(),
-        undefined,
       );
       expect(mockNavigate).toHaveBeenCalledWith(
         Routes.ONBOARDING.CHOOSE_PASSWORD,
@@ -1805,7 +1803,6 @@ describe('Onboarding', () => {
         'mockAppleHandler',
         true,
         expect.anything(),
-        undefined,
       );
       expect(mockNavigate).toHaveBeenCalledWith(
         Routes.ONBOARDING.ONBOARDING_OAUTH_REHYDRATE,
@@ -2017,7 +2014,6 @@ describe('Onboarding', () => {
         'mockGoogleHandler',
         false,
         expect.anything(),
-        undefined,
       );
     });
 
@@ -2096,7 +2092,6 @@ describe('Onboarding', () => {
         'mockGoogleHandler',
         true,
         expect.anything(),
-        undefined,
       );
     });
 
@@ -2505,6 +2500,245 @@ describe('Onboarding', () => {
       );
 
       Platform.OS = 'ios';
+    });
+
+    describe('with the mfaRecovery flag on', () => {
+      const SEEDLESS_USER_ID = 'seedless-user-id';
+      const mockEngine = jest.requireMock('../../../core/Engine').default;
+
+      const googleIdentifier = {
+        type: 'social',
+        namespace: AUTH_CONNECTION_OIDC_ISSUERS[AuthConnection.Google],
+        value: '',
+        verifier: null,
+      };
+
+      const buildStateWithMfaRecovery = (
+        seedless: { userId?: string; authConnection?: AuthConnection } = {},
+      ) => ({
+        ...mockInitialState,
+        engine: {
+          backgroundState: {
+            ...mockInitialState.engine.backgroundState,
+            RemoteFeatureFlagController: {
+              ...mockInitialState.engine.backgroundState
+                .RemoteFeatureFlagController,
+              remoteFeatureFlags: {
+                ...mockInitialState.engine.backgroundState
+                  .RemoteFeatureFlagController?.remoteFeatureFlags,
+                [FeatureFlagNames.mfaRecovery]: {
+                  enabled: true,
+                  minimumVersion: '1.0.0',
+                },
+              },
+            },
+            SeedlessOnboardingController: {
+              ...mockInitialState.engine.backgroundState
+                .SeedlessOnboardingController,
+              ...seedless,
+            },
+          },
+        },
+      });
+
+      const pressGoogleLogin = async (
+        state: ReturnType<typeof buildStateWithMfaRecovery>,
+        walletButtonId: string,
+      ) => {
+        const { getByTestId } = renderScreen(
+          Onboarding,
+          { name: 'Onboarding' },
+          { state },
+        );
+        await act(async () => {
+          fireEvent.press(getByTestId(walletButtonId));
+        });
+        await act(async () => {
+          fireEvent.press(
+            getByTestId(OnboardingSheetSelectorIDs.GOOGLE_LOGIN_BUTTON),
+          );
+        });
+      };
+
+      beforeEach(() => {
+        mockEngine.context.MfaRecoveryController = {};
+      });
+
+      afterEach(() => {
+        delete mockEngine.context.MfaRecoveryController;
+        Platform.OS = 'ios';
+      });
+
+      it('passes the identifier and the expected seedless user id to the handler when rehydrating the same provider', async () => {
+        mockCreateLoginHandler.mockReturnValue('mockGoogleHandler');
+        mockOAuthService.handleOAuthLogin.mockResolvedValue({
+          type: 'success',
+          existingUser: true,
+          accountName: 'test@example.com',
+        });
+
+        await pressGoogleLogin(
+          buildStateWithMfaRecovery({
+            userId: SEEDLESS_USER_ID,
+            authConnection: AuthConnection.Google,
+          }),
+          OnboardingSelectorIDs.EXISTING_WALLET_BUTTON,
+        );
+
+        expect(mockCreateLoginHandler).toHaveBeenCalledWith(
+          'ios',
+          AuthConnection.Google,
+          false,
+          {
+            mfaLogin: {
+              identifier: googleIdentifier,
+              expectedSeedlessUserId: SEEDLESS_USER_ID,
+            },
+          },
+        );
+        // The MFA login rides on the handler, not on handleOAuthLogin.
+        expect(mockOAuthService.handleOAuthLogin).toHaveBeenCalledWith(
+          'mockGoogleHandler',
+          true,
+          expect.anything(),
+        );
+      });
+
+      it('omits the expected seedless user id when creating a wallet', async () => {
+        mockCreateLoginHandler.mockReturnValue('mockGoogleHandler');
+        mockOAuthService.handleOAuthLogin.mockResolvedValue({
+          type: 'success',
+          existingUser: false,
+          accountName: 'test@example.com',
+        });
+
+        await pressGoogleLogin(
+          buildStateWithMfaRecovery({
+            userId: SEEDLESS_USER_ID,
+            authConnection: AuthConnection.Google,
+          }),
+          OnboardingSelectorIDs.NEW_WALLET_BUTTON,
+        );
+
+        expect(mockCreateLoginHandler).toHaveBeenCalledWith(
+          'ios',
+          AuthConnection.Google,
+          false,
+          {
+            mfaLogin: {
+              identifier: googleIdentifier,
+              expectedSeedlessUserId: undefined,
+            },
+          },
+        );
+      });
+
+      it('omits the expected seedless user id when the stored account is from another provider', async () => {
+        mockCreateLoginHandler.mockReturnValue('mockGoogleHandler');
+        mockOAuthService.handleOAuthLogin.mockResolvedValue({
+          type: 'success',
+          existingUser: true,
+          accountName: 'test@example.com',
+        });
+
+        await pressGoogleLogin(
+          buildStateWithMfaRecovery({
+            userId: SEEDLESS_USER_ID,
+            authConnection: AuthConnection.Apple,
+          }),
+          OnboardingSelectorIDs.EXISTING_WALLET_BUTTON,
+        );
+
+        expect(mockCreateLoginHandler).toHaveBeenCalledWith(
+          'ios',
+          AuthConnection.Google,
+          false,
+          {
+            mfaLogin: {
+              identifier: googleIdentifier,
+              expectedSeedlessUserId: undefined,
+            },
+          },
+        );
+      });
+
+      it('keeps the MFA login on both Android Google handlers (One Tap and browser fallback retry)', async () => {
+        Platform.OS = 'android';
+        const mfaLogin = {
+          identifier: googleIdentifier,
+          expectedSeedlessUserId: SEEDLESS_USER_ID,
+        };
+        mockCreateLoginHandler
+          .mockReturnValueOnce('mockGoogleHandler')
+          .mockReturnValueOnce('mockGoogleFallbackHandler');
+        mockOAuthService.handleOAuthLogin
+          .mockRejectedValueOnce(
+            new OAuthError('', OAuthErrorType.GoogleLoginNoCredential),
+          )
+          .mockResolvedValueOnce({
+            type: 'success',
+            existingUser: true,
+            accountName: 'test@example.com',
+          });
+
+        await pressGoogleLogin(
+          buildStateWithMfaRecovery({
+            userId: SEEDLESS_USER_ID,
+            authConnection: AuthConnection.Google,
+          }),
+          OnboardingSelectorIDs.EXISTING_WALLET_BUTTON,
+        );
+
+        expect(mockCreateLoginHandler).toHaveBeenNthCalledWith(
+          1,
+          'android',
+          AuthConnection.Google,
+          false,
+          { mfaLogin },
+        );
+        expect(mockCreateLoginHandler).toHaveBeenNthCalledWith(
+          2,
+          'android',
+          AuthConnection.Google,
+          true,
+          { mfaLogin },
+        );
+        expect(mockOAuthService.handleOAuthLogin).toHaveBeenCalledTimes(2);
+        expect(mockOAuthService.handleOAuthLogin).toHaveBeenNthCalledWith(
+          1,
+          'mockGoogleHandler',
+          true,
+          expect.anything(),
+        );
+        expect(mockOAuthService.handleOAuthLogin).toHaveBeenNthCalledWith(
+          2,
+          'mockGoogleFallbackHandler',
+          true,
+          expect.anything(),
+        );
+      });
+
+      it('creates the plain provider handler when the controller is missing', async () => {
+        delete mockEngine.context.MfaRecoveryController;
+        mockCreateLoginHandler.mockReturnValue('mockGoogleHandler');
+        mockOAuthService.handleOAuthLogin.mockResolvedValue({
+          type: 'success',
+          existingUser: false,
+          accountName: 'test@example.com',
+        });
+
+        await pressGoogleLogin(
+          buildStateWithMfaRecovery(),
+          OnboardingSelectorIDs.NEW_WALLET_BUTTON,
+        );
+
+        expect(mockCreateLoginHandler).toHaveBeenCalledWith(
+          'ios',
+          AuthConnection.Google,
+          false,
+          undefined,
+        );
+      });
     });
 
     it('attempts browser fallback when no matching credential in Android', async () => {
@@ -3159,7 +3393,6 @@ describe('Onboarding', () => {
         'mockTelegramHandler',
         false,
         expect.anything(),
-        undefined,
       );
     });
   });

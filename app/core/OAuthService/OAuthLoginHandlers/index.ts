@@ -6,6 +6,7 @@ import { AndroidGoogleLoginHandler } from './androidHandlers/google';
 import { AndroidGoogleFallbackLoginHandler } from './androidHandlers/googleFallback';
 import { AndroidAppleLoginHandler } from './androidHandlers/apple';
 import { TelegramLoginHandler } from './shared/TelegramLoginHandler';
+import { MfaLoginHandler } from './shared/MfaLoginHandler';
 import {
   w3aAuthServerUrl,
   profileSyncEnv,
@@ -21,6 +22,7 @@ import {
 } from './constants';
 import { OAuthErrorType, OAuthError } from '../error';
 import { BaseLoginHandler } from './baseHandler';
+import type { MfaIdentifierLoginOptions } from '../../MfaRecovery/mfaIdentifierLogin';
 
 export interface CreateLoginHandlerOptions {
   /**
@@ -36,6 +38,14 @@ export interface CreateLoginHandlerOptions {
    * MFA recovery.
    */
   nonce?: string;
+  /**
+   * Set by the UI when the MFA recovery flag is on. The returned handler then
+   * runs the whole social login through one
+   * `MfaRecoveryController.authenticateIdentifier` call (see
+   * {@link MfaLoginHandler}) instead of the provider's own login. Omitted for
+   * the legacy provider login. Must not be set together with `nonce`.
+   */
+  mfaLogin?: MfaIdentifierLoginOptions;
 }
 
 const getTelegramClientId = (platform: SupportedPlatforms) => {
@@ -56,12 +66,34 @@ const getTelegramClientId = (platform: SupportedPlatforms) => {
  * @param provider - The provider of the login (Google, Apple)
  * @param fallback - Whether to use browser fallback for Google login on Android (default: false)
  * @param options - Optional behavior overrides for internal callers
- * @returns The login handler
+ * @returns The login handler. When `options.mfaLogin` is set, the provider
+ * handler is wrapped in an {@link MfaLoginHandler}.
  */
 export function createLoginHandler(
   platformOS: Platform['OS'],
   provider: AuthConnection,
   fallback = false,
+  options?: CreateLoginHandlerOptions,
+): BaseLoginHandler {
+  const providerHandler = createProviderLoginHandler(
+    platformOS,
+    provider,
+    fallback,
+    options,
+  );
+
+  return options?.mfaLogin
+    ? new MfaLoginHandler(providerHandler, options.mfaLogin)
+    : providerHandler;
+}
+
+/**
+ * Builds the handler of the given provider for the platform.
+ */
+function createProviderLoginHandler(
+  platformOS: Platform['OS'],
+  provider: AuthConnection,
+  fallback: boolean,
   options?: CreateLoginHandlerOptions,
 ): BaseLoginHandler {
   if (

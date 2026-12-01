@@ -5,7 +5,7 @@ import {
   type RecoveryTrustedIdentifierStore,
 } from '@metamask/mfa-recovery-controller';
 import { createOidcIdentifierAuthProvider } from '../../MfaRecovery/identifierAuthProvider';
-import { isMoneyMfaEnabled } from '../../../lib/Money/feature-flags';
+import { isMfaRecoveryEnabled } from '../../../selectors/featureFlagController/mfaRecovery';
 import Logger from '../../../util/Logger';
 import type { MessengerClientInitFunctionsByMessengerClientName } from '../types';
 
@@ -51,7 +51,7 @@ export const mfaRecoveryControllerInit: MessengerClientInitFunctionsByMessengerC
         // Flag is re-read on each login so remote flips apply without rebuilding.
         identifierAuthProvider: createOidcIdentifierAuthProvider({
           isEnabled: () =>
-            isMoneyMfaEnabled(
+            isMfaRecoveryEnabled(
               initMessenger.call('RemoteFeatureFlagController:getState')
                 .remoteFeatureFlags,
             ),

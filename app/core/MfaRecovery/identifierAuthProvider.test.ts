@@ -282,7 +282,7 @@ describe('loginWithNonceAndSeedlessAuthViaHandlers', () => {
     expect(mockCreateLoginHandler).toHaveBeenCalledWith(
       Platform.OS,
       AuthConnection.Google,
-      Platform.OS === 'android',
+      false,
       { nonce: '0xabc' },
     );
     expect(getAuthTokens).toHaveBeenCalledWith(
@@ -392,25 +392,31 @@ describe('loginWithNonceAndSeedlessAuthViaHandlers', () => {
     );
   });
 
-  it('forces browser fallback for Android Google nonce logins', async () => {
+  it('uses One Tap (no browser fallback) for Android Google nonce logins', async () => {
     const previousOs = Platform.OS;
     Object.defineProperty(Platform, 'OS', {
       configurable: true,
       value: 'android',
     });
+    // One Tap returns only the ID token, so the auth server response omits
+    // provider_id_token and the login result's idToken is the provider token.
+    const providerIdToken = tokenFor('0xabc');
     mockLoginHandler({
+      providerIdToken,
+      authResponse: authServerResponse(undefined),
       clientId: 'android-google-client',
       userInfo: { userId: 'auth-sub', accountName: 'a@b.com' },
     });
 
-    await loginViaHandlers();
+    const result = await loginViaHandlers();
 
     expect(mockCreateLoginHandler).toHaveBeenCalledWith(
       'android',
       AuthConnection.Google,
-      true,
+      false,
       { nonce: '0xabc' },
     );
+    expect(result.providerIdToken).toBe(providerIdToken);
     Object.defineProperty(Platform, 'OS', {
       configurable: true,
       value: previousOs,
