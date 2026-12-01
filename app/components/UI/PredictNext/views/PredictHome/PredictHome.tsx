@@ -428,7 +428,7 @@ const PredictHomeView = ({
         scrollEventThrottle={16}
       >
         <Box className="gap-6 px-4 pb-8" onLayout={onContentLayout}>
-          <Box>
+          <Box className="pb-2">
             <Box
               className="pb-1 pt-5"
               testID={PredictHomeTestIds.TITLE_SECTION}

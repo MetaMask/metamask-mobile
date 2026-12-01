@@ -48,6 +48,7 @@ describe('PredictHome portfolio block', () => {
     const badge = await view.findByTestId(PredictHomeTestIds.POSITIONS_BADGE);
 
     expect(badge).toHaveTextContent('3');
+    expect(within(badge).getByText('3')).toHaveStyle({ lineHeight: 12 });
     expect(
       within(positionsTile(view)).getByTestId(
         PredictHomeTestIds.POSITIONS_BADGE,

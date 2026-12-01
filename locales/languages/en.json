@@ -4125,7 +4125,7 @@
       "load_failed_retry": "Try again",
       "outcome_shares": "{{outcome}} · {{shares}} shares",
       "cash_out": "Cash Out",
-      "add_funds": "Add Funds",
+      "add_funds": "Add funds",
       "withdraw": "Withdraw",
       "empty": {
         "title": "No positions yet",

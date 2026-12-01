@@ -17,12 +17,18 @@ import {
   TextVariant,
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
+import { typography } from '@metamask/design-tokens';
 import BoxGlass from '../../../../../../component-library/components-temp/BoxGlass';
 import { strings } from '../../../../../../../locales/i18n';
 import { PredictHomeTestIds } from '../PredictHome.testIds';
 import { POSITIONS_BADGE_MAX } from './useOpenPositionCount';
 
 type PortfolioActionsVariant = 'glass' | 'standard';
+
+/** The badge's default zero line height clips its number on Android. */
+const BADGE_TEXT_PROPS = {
+  style: { lineHeight: typography.sBodyXS.fontSize },
+};
 
 interface PortfolioActionProps {
   variant: PortfolioActionsVariant;
@@ -70,6 +76,7 @@ const PortfolioAction = ({
               count={badgeCount}
               max={POSITIONS_BADGE_MAX}
               size={BadgeCountSize.Md}
+              textProps={BADGE_TEXT_PROPS}
               testID={PredictHomeTestIds.POSITIONS_BADGE}
             />
           ) : null
