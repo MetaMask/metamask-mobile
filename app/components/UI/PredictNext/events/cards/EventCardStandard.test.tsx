@@ -359,7 +359,7 @@ describe('EventCardStandard', () => {
   });
 
   describe('actions', () => {
-    it('keeps card navigation independent from an Outcome action', () => {
+    it('keeps card navigation independent from Outcome actions', () => {
       const onPress = jest.fn();
       const onOrder = jest.fn();
       const value = event([market('market-1')]);
@@ -370,18 +370,26 @@ describe('EventCardStandard', () => {
       fireEvent.press(
         screen.getByTestId('predict-next-event-content-kalshi-event-1'),
       );
+      fireEvent.press(screen.getByTestId('predict-next-outcome-event-1-yes'));
       fireEvent.press(screen.getByTestId('predict-next-outcome-event-1-no'));
 
       expect(onPress).toHaveBeenCalledTimes(1);
-      expect(onOrder).toHaveBeenCalledTimes(1);
-      expect(onOrder).toHaveBeenCalledWith(
+      expect(onOrder).toHaveBeenCalledTimes(2);
+      expect(onOrder).toHaveBeenNthCalledWith(
+        1,
+        value,
+        value.markets[0],
+        value.markets[0].outcomes[0],
+      );
+      expect(onOrder).toHaveBeenNthCalledWith(
+        2,
         value,
         value.markets[0],
         value.markets[0].outcomes[1],
       );
     });
 
-    it('orders the Yes Outcome of the tapped Market', () => {
+    it('orders the Yes Outcome of each tapped Market', () => {
       const onOrder = jest.fn();
       const value = event(threeMarkets());
 
@@ -393,17 +401,28 @@ describe('EventCardStandard', () => {
         />,
       );
       fireEvent.press(
+        screen.getByTestId('predict-next-outcome-event-1-market-1-yes'),
+      );
+      fireEvent.press(
         screen.getByTestId('predict-next-outcome-event-1-market-2-yes'),
       );
 
-      expect(onOrder).toHaveBeenCalledWith(
+      expect(onOrder).toHaveBeenCalledTimes(2);
+      expect(onOrder).toHaveBeenNthCalledWith(
+        1,
+        value,
+        value.markets[0],
+        value.markets[0].outcomes[0],
+      );
+      expect(onOrder).toHaveBeenNthCalledWith(
+        2,
         value,
         value.markets[1],
         value.markets[1].outcomes[0],
       );
     });
 
-    it('shows a non-pressable pill for an Outcome that is not tradeable', () => {
+    it('shows a non-pressable neutral pill for an Outcome that is not tradeable', () => {
       const onOrder = jest.fn();
 
       render(
@@ -425,6 +444,13 @@ describe('EventCardStandard', () => {
       );
       expect(closedPill).toHaveTextContent('31%');
       expect(closedPill).not.toHaveProp('accessibilityRole', 'button');
+      expect(closedPill).toHaveStyle({
+        borderColor: lightTheme.colors.border.muted,
+        backgroundColor: 'transparent',
+      });
+      expect(within(closedPill).getByText('31%')).toHaveStyle({
+        color: lightTheme.colors.text.alternative,
+      });
       fireEvent.press(closedPill);
       expect(onOrder).not.toHaveBeenCalled();
 
@@ -432,7 +458,7 @@ describe('EventCardStandard', () => {
       expect(activePill).toHaveProp('accessibilityRole', 'button');
     });
 
-    it('shows non-pressable pills without an order handler', () => {
+    it('shows non-pressable neutral pills without an order handler', () => {
       render(
         <EventCardStandard
           event={event([market('market-1')])}
@@ -443,38 +469,58 @@ describe('EventCardStandard', () => {
       const yesPill = screen.getByTestId('predict-next-outcome-event-1-yes');
       expect(yesPill).toHaveTextContent('42%');
       expect(yesPill).not.toHaveProp('accessibilityRole', 'button');
+      expect(yesPill).toHaveStyle({
+        borderColor: lightTheme.colors.border.muted,
+        backgroundColor: 'transparent',
+      });
+      expect(within(yesPill).getByText('42%')).toHaveStyle({
+        color: lightTheme.colors.text.alternative,
+      });
       expect(
         screen.queryByRole('button', { name: /Election winner/ }),
       ).not.toBeOnTheScreen();
     });
 
-    it('shows a disabled "-" pill when Ask Price is missing', () => {
-      const onOrder = jest.fn();
-      const onPress = jest.fn();
+    it.each([undefined, '0'])(
+      'shows a disabled neutral "-" pill when Ask Price is %p',
+      (askPrice) => {
+        const onOrder = jest.fn();
+        const onPress = jest.fn();
 
-      render(
-        <EventCardStandard
-          event={event([
-            market('market-1', '0.42', {
-              outcomes: [outcome('yes'), outcome('no', '0.58')],
-            }),
-          ])}
-          onPress={onPress}
-          onOrder={onOrder}
-        />,
-      );
+        render(
+          <EventCardStandard
+            event={event([
+              market('market-1', '0.42', {
+                outcomes: [outcome('yes', askPrice), outcome('no', '0.58')],
+              }),
+            ])}
+            onPress={onPress}
+            onOrder={onOrder}
+          />,
+        );
 
-      const yesPill = screen.getByTestId('predict-next-outcome-event-1-yes');
-      expect(yesPill).toHaveTextContent(/^-$/);
-      expect(yesPill).toBeDisabled();
-      expect(
-        screen.getByLabelText('Election winner, Yes price unavailable'),
-      ).toBeOnTheScreen();
+        const yesPill = screen.getByTestId('predict-next-outcome-event-1-yes');
+        expect(yesPill).toHaveTextContent(/^-$/);
+        expect(yesPill).toBeDisabled();
+        expect(yesPill).toHaveStyle({
+          borderColor: lightTheme.colors.border.muted,
+          backgroundColor: 'transparent',
+        });
+        expect(within(yesPill).getByText('-')).toHaveStyle({
+          color: lightTheme.colors.text.alternative,
+        });
+        expect(
+          screen.getByLabelText('Election winner, Yes price unavailable'),
+        ).toBeOnTheScreen();
+        expect(
+          screen.queryByTestId('predict-next-outcome-event-1-yes-bar'),
+        ).not.toBeOnTheScreen();
 
-      fireEvent.press(yesPill);
-      expect(onOrder).not.toHaveBeenCalled();
-      expect(onPress).not.toHaveBeenCalled();
-    });
+        fireEvent.press(yesPill);
+        expect(onOrder).not.toHaveBeenCalled();
+        expect(onPress).not.toHaveBeenCalled();
+      },
+    );
   });
 });
 
@@ -741,36 +787,53 @@ describe('EventCardStandard trending', () => {
       ).not.toBeOnTheScreen();
     });
 
-    it('shows a disabled "-" pill and price unavailable label when Ask Price is missing', () => {
-      const album = albumOfTheYear();
-      const [swift, ...others] = album.markets;
+    it.each([undefined, '0'])(
+      'shows a disabled neutral "-" pill and price unavailable label when Ask Price is %p',
+      (askPrice) => {
+        const album = albumOfTheYear();
+        const [swift, ...others] = album.markets;
+        const onOrder = jest.fn();
 
-      renderCard({
-        event: {
-          ...album,
-          markets: [
-            {
-              ...swift,
-              outcomes: [
-                { ...swift.outcomes[0], askPrice: undefined },
-                swift.outcomes[1],
-              ],
-            },
-            ...others,
-          ],
-        },
-        onOrder: jest.fn(),
-      });
+        renderCard({
+          event: {
+            ...album,
+            markets: [
+              {
+                ...swift,
+                outcomes: [
+                  {
+                    ...swift.outcomes[0],
+                    askPrice: askPrice as PredictDecimal | undefined,
+                  },
+                  swift.outcomes[1],
+                ],
+              },
+              ...others,
+            ],
+          },
+          onOrder,
+        });
 
-      const pill = screen.getByTestId(priceTestId(SWIFT));
-      expect(pill).toHaveTextContent(/^-$/);
-      expect(pill).toBeDisabled();
-      expect(
-        screen.getByLabelText(
-          'Album of the Year, Taylor Swift price unavailable',
-        ),
-      ).toBeOnTheScreen();
-    });
+        const pill = screen.getByTestId(priceTestId(SWIFT));
+        expect(pill).toHaveTextContent(/^-$/);
+        expect(pill).toBeDisabled();
+        expect(pill).toHaveStyle({
+          borderColor: lightTheme.colors.border.muted,
+          backgroundColor: 'transparent',
+        });
+        expect(within(pill).getByText('-')).toHaveStyle({
+          color: lightTheme.colors.text.alternative,
+        });
+        expect(
+          screen.getByLabelText(
+            'Album of the Year, Taylor Swift price unavailable',
+          ),
+        ).toBeOnTheScreen();
+
+        fireEvent.press(pill);
+        expect(onOrder).not.toHaveBeenCalled();
+      },
+    );
 
     it('labels rows by position, not by price', () => {
       const album = albumOfTheYear();
@@ -834,15 +897,23 @@ describe('EventCardStandard trending', () => {
   });
 
   describe('actions', () => {
-    it('orders the yes Outcome of the tapped row', () => {
+    it('orders the yes Outcome of each tapped row', () => {
       const onOrder = jest.fn();
       const album = albumOfTheYear();
 
       renderCard({ event: album, onOrder });
+      fireEvent.press(screen.getByTestId(priceTestId(SWIFT)));
       fireEvent.press(screen.getByTestId(priceTestId(EILISH)));
 
-      expect(onOrder).toHaveBeenCalledTimes(1);
-      expect(onOrder).toHaveBeenCalledWith(
+      expect(onOrder).toHaveBeenCalledTimes(2);
+      expect(onOrder).toHaveBeenNthCalledWith(
+        1,
+        album,
+        album.markets[0],
+        album.markets[0].outcomes[0],
+      );
+      expect(onOrder).toHaveBeenNthCalledWith(
+        2,
         album,
         album.markets[1],
         album.markets[1].outcomes[0],
@@ -862,7 +933,7 @@ describe('EventCardStandard trending', () => {
       expect(onOrder).not.toHaveBeenCalled();
     });
 
-    it('shows a non-pressable pill for a Market that is not tradeable', () => {
+    it('shows a non-pressable neutral pill for a Market that is not tradeable', () => {
       const album = albumOfTheYear();
       const [swift, ...others] = album.markets;
       const onOrder = jest.fn();
@@ -878,6 +949,13 @@ describe('EventCardStandard trending', () => {
       const closedPill = screen.getByTestId(priceTestId(SWIFT));
       expect(closedPill).toHaveTextContent('34%');
       expect(closedPill).not.toHaveProp('accessibilityRole', 'button');
+      expect(closedPill).toHaveStyle({
+        borderColor: lightTheme.colors.border.muted,
+        backgroundColor: 'transparent',
+      });
+      expect(within(closedPill).getByText('34%')).toHaveStyle({
+        color: lightTheme.colors.text.alternative,
+      });
       fireEvent.press(closedPill);
       expect(onOrder).not.toHaveBeenCalled();
 

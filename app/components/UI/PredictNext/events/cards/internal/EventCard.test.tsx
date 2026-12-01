@@ -265,17 +265,17 @@ describe('EventCard.OutcomeRow', () => {
     expect(onOrder).toHaveBeenCalledWith(value, valueMarket, valueOutcome);
   });
 
-  it('shows a non-pressable red pill for a no outcome without an order handler', () => {
+  it('shows a non-pressable neutral pill for a no outcome without an order handler', () => {
     renderRow({ side: 'no', askPrice: '0.58' });
 
     const pill = screen.getByTestId('predict-next-outcome-event-1-no');
     expect(pill).toHaveTextContent('58%');
     expect(pill).toHaveStyle({
-      borderColor: lightTheme.colors.error.muted,
+      borderColor: lightTheme.colors.border.muted,
       backgroundColor: 'transparent',
     });
     expect(within(pill).getByText('58%')).toHaveStyle({
-      color: lightTheme.colors.error.default,
+      color: lightTheme.colors.text.alternative,
     });
     expect(pill).not.toHaveProp('accessibilityRole', 'button');
   });
@@ -286,16 +286,33 @@ describe('EventCard.OutcomeRow', () => {
     expect(screen.getByLabelText('Election winner, Yes 42%')).toBeOnTheScreen();
   });
 
-  it('shows a disabled "-" pill and price unavailable label when Ask Price is missing', () => {
-    renderRow();
+  it.each([undefined, '0', '-0.1'])(
+    'shows a disabled neutral "-" pill and price unavailable label when Ask Price is %p',
+    (askPrice) => {
+      const onOrder = jest.fn();
+      renderRow({ askPrice, onOrder });
 
-    const pill = screen.getByTestId('predict-next-outcome-event-1-yes');
-    expect(pill).toHaveTextContent(/^-$/);
-    expect(pill).toBeDisabled();
-    expect(
-      screen.getByLabelText('Election winner, Yes price unavailable'),
-    ).toBeOnTheScreen();
-  });
+      const pill = screen.getByTestId('predict-next-outcome-event-1-yes');
+      expect(pill).toHaveTextContent(/^-$/);
+      expect(pill).toBeDisabled();
+      expect(pill).toHaveStyle({
+        borderColor: lightTheme.colors.border.muted,
+        backgroundColor: 'transparent',
+      });
+      expect(within(pill).getByText('-')).toHaveStyle({
+        color: lightTheme.colors.text.alternative,
+      });
+      expect(
+        screen.getByLabelText('Election winner, Yes price unavailable'),
+      ).toBeOnTheScreen();
+      expect(
+        screen.queryByTestId('predict-next-outcome-event-1-yes-bar'),
+      ).toBeNull();
+
+      fireEvent.press(pill);
+      expect(onOrder).not.toHaveBeenCalled();
+    },
+  );
 
   it('shows the avatar image when one is given', () => {
     renderRow({ askPrice: '0.42', imageUrl: 'https://example.com/a.png' });
@@ -349,13 +366,17 @@ describe('EventCard.OutcomeRow', () => {
     expect(onOrder).toHaveBeenCalledWith(value, valueMarket, valueOutcome);
   });
 
-  it('shows a non-pressable green pill without an order handler', () => {
+  it('shows a non-pressable neutral pill without an order handler', () => {
     renderRow({ askPrice: '0.42' });
 
     const pill = screen.getByTestId('predict-next-outcome-event-1-yes');
     expect(pill).toHaveTextContent('42%');
+    expect(pill).toHaveStyle({
+      borderColor: lightTheme.colors.border.muted,
+      backgroundColor: 'transparent',
+    });
     expect(within(pill).getByText('42%')).toHaveStyle({
-      color: lightTheme.colors.success.default,
+      color: lightTheme.colors.text.alternative,
     });
     expect(pill).not.toHaveProp('accessibilityRole', 'button');
     expect(screen.getByLabelText('Election winner, Yes 42%')).toBeOnTheScreen();
@@ -364,12 +385,19 @@ describe('EventCard.OutcomeRow', () => {
     ).not.toBeOnTheScreen();
   });
 
-  it('shows a non-pressable green pill when the Market is not active', () => {
+  it('shows a non-pressable neutral pill when the Market is not active', () => {
     const onOrder = jest.fn();
     renderRow({ askPrice: '0.42', onOrder, status: 'closed' });
 
     const pill = screen.getByTestId('predict-next-outcome-event-1-yes');
     expect(pill).toHaveTextContent('42%');
+    expect(pill).toHaveStyle({
+      borderColor: lightTheme.colors.border.muted,
+      backgroundColor: 'transparent',
+    });
+    expect(within(pill).getByText('42%')).toHaveStyle({
+      color: lightTheme.colors.text.alternative,
+    });
     expect(pill).not.toHaveProp('accessibilityRole', 'button');
 
     fireEvent.press(pill);

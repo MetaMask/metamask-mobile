@@ -195,6 +195,7 @@ describe('OutcomeRow', () => {
       const quote = screen.getByTestId('quote');
       expect(quote).toBeEnabled();
       expect(quote).toHaveProp('accessibilityRole', 'button');
+      expect(quote).toHaveProp('hitSlop', { top: 4, bottom: 4 });
       expect(quote).toHaveProp(
         'accessibilityLabel',
         'Arizona Cardinals, 47%, buy',
@@ -223,6 +224,7 @@ describe('OutcomeRow', () => {
       const quote = screen.getByTestId('quote');
       expect(quote).toBeEnabled();
       expect(quote).toHaveProp('accessibilityRole', 'button');
+      expect(quote).toHaveProp('hitSlop', { top: 4, bottom: 4 });
       expect(quote).toHaveStyle({
         borderColor: lightTheme.colors.error.muted,
         backgroundColor: 'transparent',
@@ -244,56 +246,47 @@ describe('OutcomeRow', () => {
       expect(onPress).toHaveBeenCalledTimes(1);
     });
 
-    it('shows the price in green without a button when onPress is absent', () => {
-      render(
-        <OutcomeRow.Quote
-          price="47%"
-          accessibilityLabel="Arizona Cardinals, 47%"
-          testID="quote"
-        />,
-      );
+    it.each(['success', 'error'] as const)(
+      'shows a neutral read-only pill without a button when onPress is absent for tone %s',
+      (tone) => {
+        render(
+          <OutcomeRow.Quote
+            price="47%"
+            tone={tone}
+            accessibilityLabel="Arizona Cardinals, 47%"
+            testID="quote"
+          />,
+        );
 
-      const quote = screen.getByTestId('quote');
-      expect(quote).toHaveTextContent('47%');
-      expect(quote).not.toHaveProp('accessibilityRole', 'button');
-      expect(quote).toHaveProp('accessibilityLabel', 'Arizona Cardinals, 47%');
-      expect(quote).toHaveStyle({
-        borderColor: lightTheme.colors.success.muted,
-        backgroundColor: 'transparent',
-      });
-      expect(within(quote).getByText('47%')).toHaveStyle({
-        color: lightTheme.colors.success.default,
-      });
-    });
+        const quote = screen.getByTestId('quote');
+        expect(quote).toHaveTextContent('47%');
+        expect(quote).not.toHaveProp('accessibilityRole', 'button');
+        expect(quote).toHaveProp(
+          'accessibilityLabel',
+          'Arizona Cardinals, 47%',
+        );
+        expect(quote).toHaveStyle({
+          borderColor: lightTheme.colors.border.muted,
+          backgroundColor: 'transparent',
+        });
+        expect(within(quote).getByText('47%')).toHaveStyle({
+          color: lightTheme.colors.text.alternative,
+        });
+      },
+    );
 
-    it('shows the price in red without a button when tone is error and onPress is absent', () => {
-      render(
-        <OutcomeRow.Quote
-          price="58%"
-          tone="error"
-          accessibilityLabel="Election winner, No 58%"
-          testID="quote"
-        />,
-      );
-
-      const quote = screen.getByTestId('quote');
-      expect(quote).toHaveTextContent('58%');
-      expect(quote).not.toHaveProp('accessibilityRole', 'button');
-      expect(quote).toHaveStyle({
-        borderColor: lightTheme.colors.error.muted,
-        backgroundColor: 'transparent',
-      });
-      expect(within(quote).getByText('58%')).toHaveStyle({
-        color: lightTheme.colors.error.default,
-      });
-    });
-
-    it.each([undefined, ''])(
-      'shows a disabled muted "-" with a green border when the price is %p',
-      (missingPrice) => {
+    it.each([
+      ['success', undefined],
+      ['success', ''],
+      ['error', undefined],
+      ['error', ''],
+    ] as const)(
+      'shows a disabled neutral "-" pill for tone %s when the price is %p',
+      (tone, missingPrice) => {
         render(
           <OutcomeRow.Quote
             price={missingPrice}
+            tone={tone}
             onPress={jest.fn()}
             accessibilityLabel="Arizona Cardinals, price unavailable"
             testID="quote"
@@ -308,33 +301,7 @@ describe('OutcomeRow', () => {
           'Arizona Cardinals, price unavailable',
         );
         expect(quote).toHaveStyle({
-          borderColor: lightTheme.colors.success.muted,
-          backgroundColor: 'transparent',
-        });
-        expect(within(quote).getByText('-')).toHaveStyle({
-          color: lightTheme.colors.text.alternative,
-        });
-      },
-    );
-
-    it.each([undefined, ''])(
-      'shows a disabled muted "-" with a red border when tone is error and the price is %p',
-      (missingPrice) => {
-        render(
-          <OutcomeRow.Quote
-            price={missingPrice}
-            tone="error"
-            onPress={jest.fn()}
-            accessibilityLabel="Election winner, No price unavailable"
-            testID="quote"
-          />,
-        );
-
-        const quote = screen.getByTestId('quote');
-        expect(quote).toHaveTextContent(/^-$/);
-        expect(quote).toBeDisabled();
-        expect(quote).toHaveStyle({
-          borderColor: lightTheme.colors.error.muted,
+          borderColor: lightTheme.colors.border.muted,
           backgroundColor: 'transparent',
         });
         expect(within(quote).getByText('-')).toHaveStyle({

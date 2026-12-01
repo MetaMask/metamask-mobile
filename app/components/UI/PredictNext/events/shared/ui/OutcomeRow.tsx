@@ -102,35 +102,36 @@ const Price = ({
 
 type QuoteTone = 'success' | 'error';
 
+const QUOTE_BUTTON_HIT_SLOP = { top: 4, bottom: 4 };
+const QUOTE_UNAVAILABLE_CLASS_NAME =
+  'min-w-[64px] h-[40px] rounded-full border border-muted bg-transparent px-3';
+const QUOTE_READ_ONLY_CLASS_NAME =
+  'min-w-[64px] h-[40px] items-center justify-center rounded-full border border-muted bg-transparent px-3';
+
 const QUOTE_TONE_STYLES: Record<
   QuoteTone,
   {
     buttonClassName: string;
-    readOnlyClassName: string;
     textColor: TextColor;
   }
 > = {
   success: {
     buttonClassName:
       'min-w-[64px] h-[40px] rounded-full border border-success-muted bg-transparent px-3',
-    readOnlyClassName:
-      'min-w-[64px] h-[40px] items-center justify-center rounded-full border border-success-muted bg-transparent px-3',
     textColor: TextColor.SuccessDefault,
   },
   error: {
     buttonClassName:
       'min-w-[64px] h-[40px] rounded-full border border-error-muted bg-transparent px-3',
-    readOnlyClassName:
-      'min-w-[64px] h-[40px] items-center justify-center rounded-full border border-error-muted bg-transparent px-3',
     textColor: TextColor.ErrorDefault,
   },
 };
 
 /**
- * An event card's quote: a 64x40 transparent pill with a muted border matching
- * its tone (`success` by default, or `error`). With a price and `onPress` it is
- * a buy button, with only a price it shows the price without a button, and
- * without a price it is a disabled "-".
+ * An event card's quote: a 64x40 transparent pill. With a price and `onPress`
+ * it is a buy button tinted by its tone (`success` by default, or `error`).
+ * With only a price it renders as a neutral read-only pill, and without a price
+ * it is a disabled neutral "-".
  */
 const Quote = ({
   price,
@@ -147,8 +148,7 @@ const Quote = ({
   accessibilityLabel?: string;
   testID?: string;
 }) => {
-  const { buttonClassName, readOnlyClassName, textColor } =
-    QUOTE_TONE_STYLES[tone];
+  const { buttonClassName, textColor } = QUOTE_TONE_STYLES[tone];
 
   if (!price) {
     return (
@@ -157,7 +157,7 @@ const Quote = ({
         variant={ButtonVariant.Secondary}
         size={ButtonSize.Md}
         accessibilityLabel={accessibilityLabel}
-        className={buttonClassName}
+        className={QUOTE_UNAVAILABLE_CLASS_NAME}
         isDisabled
       >
         <Text
@@ -176,14 +176,14 @@ const Quote = ({
     return (
       <Box
         testID={testID}
-        className={readOnlyClassName}
+        className={QUOTE_READ_ONLY_CLASS_NAME}
         accessible
         accessibilityLabel={accessibilityLabel}
       >
         <Text
           variant={TextVariant.BodyMd}
           fontWeight={FontWeight.Medium}
-          color={textColor}
+          color={TextColor.TextAlternative}
           numberOfLines={1}
         >
           {price}
@@ -198,6 +198,7 @@ const Quote = ({
       variant={ButtonVariant.Secondary}
       size={ButtonSize.Md}
       onPress={onPress}
+      hitSlop={QUOTE_BUTTON_HIT_SLOP}
       accessibilityLabel={accessibilityLabel}
       className={buttonClassName}
     >

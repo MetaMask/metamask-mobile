@@ -14,6 +14,7 @@ import { OutcomeRow as SharedOutcomeRow } from '../shared/ui';
 import {
   EVENT_CARD_VISIBLE_MARKET_COUNT,
   EventCard,
+  hasPositiveAskPrice,
 } from './internal/EventCard';
 import { formatEventCardSubtitle } from './internal/formatEventCardSubtitle';
 import { isEventLive } from './internal/isEventLive';
@@ -172,7 +173,8 @@ const TrendingMarketRow = ({
   rank,
   onOrder,
 }: TrendingMarketRowProps) => {
-  const price = formatAskPricePercent(outcome.askPrice);
+  const hasQuote = hasPositiveAskPrice(outcome.askPrice);
+  const price = hasQuote ? formatAskPricePercent(outcome.askPrice) : undefined;
 
   return (
     <SharedOutcomeRow.Root
@@ -198,7 +200,7 @@ const TrendingMarketRow = ({
       <SharedOutcomeRow.Quote
         price={price}
         onPress={
-          onOrder && isOutcomeTradeable(market, outcome)
+          onOrder && hasQuote && isOutcomeTradeable(market, outcome)
             ? () => onOrder(event, market, outcome)
             : undefined
         }
