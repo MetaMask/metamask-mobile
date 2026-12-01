@@ -3196,7 +3196,7 @@ describe('PredictEventScreen', () => {
       // catalog context.
       expect(
         view.getByTestId(PredictOrderFlowTestIds.HELD_CONTRACTS),
-      ).toHaveTextContent('You hold 75 contracts');
+      ).toHaveTextContent('You hold 75 shares');
       const outcomeLabel = view.getByTestId(
         PredictOrderFlowTestIds.OUTCOME_LABEL,
       );
