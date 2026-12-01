@@ -17,6 +17,7 @@ import {
   MoneyAccountPlusBenefitsStatus,
   useMoneyAccountPlusBenefits,
 } from '../../hooks/useMoneyAccountPlusBenefits';
+import type { TradeAllowanceId } from '../../ProHub.constants';
 import { MemberPricingOnTradesTestIds } from './MemberPricingOnTrades.testIds';
 import TradeAllowanceRow from './TradeAllowanceRow';
 
@@ -56,7 +57,12 @@ const LoadingSkeletons = () => {
   );
 };
 
-const MemberPricingOnTrades = () => {
+interface MemberPricingOnTradesProps {
+  /** Opens the savings screen for the tapped allowance. */
+  onItemPress?: (id: TradeAllowanceId) => void;
+}
+
+const MemberPricingOnTrades = ({ onItemPress }: MemberPricingOnTradesProps) => {
   const {
     status,
     items,
@@ -129,7 +135,11 @@ const MemberPricingOnTrades = () => {
       {showRows ? (
         <Box className="gap-y-8">
           {items.map((item) => (
-            <TradeAllowanceRow key={item.id} item={item} />
+            <TradeAllowanceRow
+              key={item.id}
+              item={item}
+              onPress={onItemPress}
+            />
           ))}
         </Box>
       ) : null}

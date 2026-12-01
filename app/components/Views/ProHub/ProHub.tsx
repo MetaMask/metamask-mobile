@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo } from 'react';
+import React, { useCallback, useEffect } from 'react';
 import { AccessibilityInfo, ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
@@ -21,7 +21,13 @@ import Routes from '../../../constants/navigation/Routes';
 import { strings } from '../../../../locales/i18n';
 import type { AppNavigationProp } from '../../../core/NavigationService/types';
 import { ProHubTestIds } from './ProHub.testIds';
-import { ALSO_INCLUDED_ITEMS, MOCK_PRO_HUB_STATS } from './ProHub.constants';
+import {
+  ALSO_INCLUDED_ITEMS,
+  MOCK_PRO_HUB_STATS,
+  TRADE_ALLOWANCE_ROUTES,
+  type ProHubDetailRoute,
+  type TradeAllowanceId,
+} from './ProHub.constants';
 import AlsoIncludedRow from './components/AlsoIncludedRow';
 import MembershipBanner from './components/MembershipBanner';
 import BenefitCard from './components/BenefitCard';
@@ -32,6 +38,7 @@ import { MembershipAlertAction } from './components/MembershipBanner/MembershipB
 import { useMembershipBannerModel } from './hooks/useMembershipBannerModel';
 import { useResumeMembership } from './hooks/useResumeMembership';
 import { useOpenMembershipAddFunds } from './hooks/useOpenMembershipAddFunds';
+import { useProHubTotalEarnings } from './hooks/useProHubTotalEarnings';
 import { useHasProMembership } from '../../../hooks/useHasProMembership';
 import {
   MoneyAccountPlusEntry,
@@ -43,10 +50,7 @@ import {
   selectIsMoneyAccountPlusTrialing,
 } from '../../../selectors/subscriptionController';
 import { selectGlassHeadersEnabled } from '../../../selectors/featureFlagController/glassHeaders';
-import { useMoneyAccountSinceInceptionInterest } from '../../UI/Money/hooks/useMoneyAccountInterest';
-import useMoneyPremiumAccountInterest from '../../UI/Money/hooks/useMoneyPremiumAccountInterest';
 import useMoneyPremiumVaultRate from '../../UI/Money/hooks/useMoneyPremiumVaultRate';
-import { formatCombinedSinceInceptionInterest } from '../../UI/Money/utils/formatCombinedSinceInceptionInterest';
 import UnlockMoreValue from './components/UnlockMoreValue';
 import MemberPricingOnTrades from './components/MemberPricingOnTrades';
 import HeaderBaseGlass from '../../../component-library/components-temp/HeaderBaseGlass';
@@ -72,29 +76,8 @@ const ProHub = () => {
   const isAnnual = useSelector(selectIsMoneyAccountPlusAnnual);
   // Dev builds always show the card section so any account can test it.
   const showUnlockMoreValue = isAnnual || __DEV__;
-  const { sinceInceptionQuery: premiumSinceInceptionQuery } =
-    useMoneyPremiumAccountInterest();
-  const baseSinceInceptionQuery = useMoneyAccountSinceInceptionInterest();
+  const totalInterest = useProHubTotalEarnings();
   const { ratePercentFormatted } = useMoneyPremiumVaultRate();
-  const totalInterest = useMemo(
-    () =>
-      formatCombinedSinceInceptionInterest({
-        premium: {
-          usd: premiumSinceInceptionQuery.data?.interest_earned_usd,
-          failed: premiumSinceInceptionQuery.isError,
-        },
-        base: {
-          usd: baseSinceInceptionQuery.data?.interest_earned_usd,
-          failed: baseSinceInceptionQuery.isError,
-        },
-      }),
-    [
-      baseSinceInceptionQuery.data?.interest_earned_usd,
-      baseSinceInceptionQuery.isError,
-      premiumSinceInceptionQuery.data?.interest_earned_usd,
-      premiumSinceInceptionQuery.isError,
-    ],
-  );
   const moneyBalanceApy = ratePercentFormatted ?? '—';
   // Same settled flag as the Orange row. Access can already be Subscriber
   // from a leftover entitlement while the subscriptions refetch is in flight.
@@ -124,6 +107,33 @@ const ProHub = () => {
     }
     navigation.goBack();
   }, [entry, navigation]);
+
+  const handleOpenDetail = useCallback(
+    (route: ProHubDetailRoute) => {
+      navigation.navigate(route);
+    },
+    [navigation],
+  );
+
+  const handleOpenMembershipValue = useCallback(
+    () => handleOpenDetail(Routes.PRO_HUB.MEMBERSHIP_VALUE),
+    [handleOpenDetail],
+  );
+
+  const handleOpenMoneyEarnings = useCallback(
+    () => handleOpenDetail(Routes.PRO_HUB.MONEY_EARNINGS),
+    [handleOpenDetail],
+  );
+
+  const handleOpenCardEarnings = useCallback(
+    () => handleOpenDetail(Routes.PRO_HUB.CARD_EARNINGS),
+    [handleOpenDetail],
+  );
+
+  const handleOpenTradeAllowance = useCallback(
+    (id: TradeAllowanceId) => handleOpenDetail(TRADE_ALLOWANCE_ROUTES[id]),
+    [handleOpenDetail],
+  );
 
   const handleManageMembership = useCallback(() => {
     navigation.navigate(Routes.PRO_HUB.MEMBERSHIP);
@@ -225,7 +235,10 @@ const ProHub = () => {
           showsVerticalScrollIndicator={false}
         >
           <Box className="w-full gap-y-4">
-            <MembershipHero amount={formatSignedEarnings(totalInterest)} />
+            <MembershipHero
+              amount={formatSignedEarnings(totalInterest)}
+              onPress={handleOpenMembershipValue}
+            />
 
             <MembershipBanner
               testID={ProHubTestIds.MEMBERSHIP_BANNER}
@@ -272,6 +285,7 @@ const ProHub = () => {
                   })}
                   earnings={formatSignedEarnings(totalInterest)}
                   hasEarnings={hasPositiveEarnings(totalInterest)}
+                  onPress={handleOpenMoneyEarnings}
                   testID={ProHubTestIds.BENEFIT_CARD('money')}
                 />
                 <BenefitCard
@@ -284,12 +298,13 @@ const ProHub = () => {
                   isLocked={isTrialing}
                   isFlipped
                   lockLabel={strings('pro_hub.musd_back_locked')}
+                  onPress={handleOpenCardEarnings}
                   testID={ProHubTestIds.BENEFIT_CARD('card')}
                 />
               </Box>
             </Box>
 
-            <MemberPricingOnTrades />
+            <MemberPricingOnTrades onItemPress={handleOpenTradeAllowance} />
           </Box>
 
           <Box className="mb-8 mt-11">
@@ -310,6 +325,7 @@ const ProHub = () => {
                   <AlsoIncludedRow
                     key={item.id}
                     item={item}
+                    onPress={() => handleOpenDetail(item.route)}
                     testID={ProHubTestIds.ALSO_INCLUDED_ROW(item.id)}
                   />
                 ))}

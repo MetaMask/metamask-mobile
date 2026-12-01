@@ -1,5 +1,5 @@
 import React from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import Svg, {
   ClipPath,
   Defs,
@@ -38,6 +38,8 @@ interface BenefitCardProps {
   isFlipped?: boolean;
   /** Accessibility label for the lock icon. */
   lockLabel?: string;
+  /** Opens the earnings screen for this benefit. */
+  onPress?: () => void;
   testID: string;
 }
 
@@ -74,6 +76,10 @@ const SHAPE_COLORS = {
 } as const;
 
 const styles = StyleSheet.create({
+  card: {
+    height: 156,
+    flex: 1,
+  },
   shape: {
     position: 'absolute',
     top: 0,
@@ -205,6 +211,7 @@ const BenefitCard = ({
   isLocked = false,
   isFlipped = false,
   lockLabel,
+  onPress,
   testID,
 }: BenefitCardProps) => {
   const { themeAppearance } = useTheme();
@@ -222,10 +229,13 @@ const BenefitCard = ({
     .join(', ');
 
   return (
-    <Box
-      className="h-[156px] flex-1"
+    <Pressable
+      style={styles.card}
+      onPress={onPress}
+      disabled={!onPress}
       testID={testID}
       accessible
+      accessibilityRole={onPress ? 'button' : undefined}
       accessibilityLabel={accessibilityLabel}
     >
       <CardShape isFlipped={isFlipped} isDark={isDark} />
@@ -291,7 +301,7 @@ const BenefitCard = ({
           </Text>
         )}
       </Box>
-    </Box>
+    </Pressable>
   );
 };
 

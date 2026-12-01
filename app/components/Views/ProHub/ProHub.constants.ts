@@ -1,4 +1,5 @@
 import { IconName } from '@metamask/design-system-react-native';
+import Routes from '../../../constants/navigation/Routes';
 
 export interface ProHubStats {
   /** Formatted currency string for lifetime Pro earnings. */
@@ -13,10 +14,22 @@ export interface ProHubStats {
   musdBackRate: number;
 }
 
+/** Pro Hub detail screens that a row or an arrow opens. */
+export type ProHubDetailRoute =
+  | typeof Routes.PRO_HUB.MEMBERSHIP_VALUE
+  | typeof Routes.PRO_HUB.MONEY_EARNINGS
+  | typeof Routes.PRO_HUB.CARD_EARNINGS
+  | typeof Routes.PRO_HUB.SWAPS_EARNINGS
+  | typeof Routes.PRO_HUB.PREDICT_EARNINGS
+  | typeof Routes.PRO_HUB.PERPS_EARNINGS
+  | typeof Routes.PRO_HUB.PRIORITY_SUPPORT
+  | typeof Routes.PRO_HUB.TRANSACTION_PROTECTION;
+
 export interface AlsoIncludedItem {
   id: string;
   iconName: IconName;
   titleKey: string;
+  route: ProHubDetailRoute;
 }
 
 // TODO: replace with real API data once the membership endpoint is available.
@@ -33,11 +46,13 @@ export const ALSO_INCLUDED_ITEMS: AlsoIncludedItem[] = [
     id: 'transaction_protection',
     iconName: IconName.SecurityTick,
     titleKey: 'pro_hub.also_included.transaction_protection.title',
+    route: Routes.PRO_HUB.TRANSACTION_PROTECTION,
   },
   {
     id: 'priority_support',
     iconName: IconName.Messages,
     titleKey: 'pro_hub.also_included.priority_support.title',
+    route: Routes.PRO_HUB.PRIORITY_SUPPORT,
   },
 ];
 
@@ -49,6 +64,15 @@ export const TRADE_ALLOWANCE_IDS = {
 
 export type TradeAllowanceId =
   (typeof TRADE_ALLOWANCE_IDS)[keyof typeof TRADE_ALLOWANCE_IDS];
+
+export const TRADE_ALLOWANCE_ROUTES: Record<
+  TradeAllowanceId,
+  ProHubDetailRoute
+> = {
+  [TRADE_ALLOWANCE_IDS.SWAPS]: Routes.PRO_HUB.SWAPS_EARNINGS,
+  [TRADE_ALLOWANCE_IDS.PERPS]: Routes.PRO_HUB.PERPS_EARNINGS,
+  [TRADE_ALLOWANCE_IDS.PREDICT]: Routes.PRO_HUB.PREDICT_EARNINGS,
+};
 
 export const TRADE_ALLOWANCE_KINDS = {
   CURRENCY: 'currency',

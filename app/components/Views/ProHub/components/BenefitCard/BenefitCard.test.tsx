@@ -1,6 +1,6 @@
 import React from 'react';
 import { StyleSheet } from 'react-native';
-import { render } from '@testing-library/react-native';
+import { fireEvent, render } from '@testing-library/react-native';
 import { Path } from 'react-native-svg';
 import BenefitCard from './BenefitCard';
 import { strings } from '../../../../../../locales/i18n';
@@ -99,6 +99,50 @@ describe('BenefitCard', () => {
     ).toBe(
       StyleSheet.flatten(getByTestId(`${TEST_ID}-rate`).props.style)?.color,
     );
+  });
+});
+
+describe('BenefitCard press', () => {
+  it('calls onPress when the card is pressed', () => {
+    const onPress = jest.fn();
+    const { getByTestId } = render(
+      <BenefitCard
+        title="Money"
+        rate="7% APY"
+        earnings="+$1.00"
+        onPress={onPress}
+        testID={TEST_ID}
+      />,
+    );
+
+    fireEvent.press(getByTestId(TEST_ID));
+
+    expect(onPress).toHaveBeenCalledTimes(1);
+  });
+
+  it('is a button only when onPress is passed', () => {
+    const { getByTestId, rerender } = render(
+      <BenefitCard
+        title="Money"
+        rate="7% APY"
+        earnings="+$1.00"
+        testID={TEST_ID}
+      />,
+    );
+
+    expect(getByTestId(TEST_ID).props.accessibilityRole).toBeUndefined();
+
+    rerender(
+      <BenefitCard
+        title="Money"
+        rate="7% APY"
+        earnings="+$1.00"
+        onPress={jest.fn()}
+        testID={TEST_ID}
+      />,
+    );
+
+    expect(getByTestId(TEST_ID).props.accessibilityRole).toBe('button');
   });
 });
 

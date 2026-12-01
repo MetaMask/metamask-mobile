@@ -1,4 +1,5 @@
-import React, { useMemo } from 'react';
+import React, { useCallback, useMemo } from 'react';
+import { Pressable } from 'react-native';
 import {
   Box,
   BoxAlignItems,
@@ -21,6 +22,8 @@ import { MemberPricingOnTradesTestIds } from './MemberPricingOnTrades.testIds';
 
 interface TradeAllowanceRowProps {
   item: TradeAllowanceItem;
+  /** Opens the savings screen for this allowance. */
+  onPress?: (id: TradeAllowanceItem['id']) => void;
 }
 
 /** Whole amounts show without cents, such as `$500`. Others keep two decimals. */
@@ -98,41 +101,49 @@ const calculateProgressPercent = (item: TradeAllowanceItem): number => {
   return Math.min(99, Math.max(1, Math.round((used / item.allowance) * 100)));
 };
 
-const TradeAllowanceRow = ({ item }: TradeAllowanceRowProps) => {
+const TradeAllowanceRow = ({ item, onPress }: TradeAllowanceRowProps) => {
   const progressPercent = useMemo(() => calculateProgressPercent(item), [item]);
   const labelKey = `pro_hub.member_pricing.${item.id}.label`;
   const label = strings(labelKey);
   const hasUsage = getUsed(item) > 0;
+  const handlePress = useCallback(() => onPress?.(item.id), [item.id, onPress]);
 
   return (
     <Box className="gap-y-4" testID={MemberPricingOnTradesTestIds.ROW(item.id)}>
-      <Box
-        flexDirection={BoxFlexDirection.Row}
-        alignItems={BoxAlignItems.Center}
-        justifyContent={BoxJustifyContent.Between}
+      <Pressable
+        onPress={handlePress}
+        disabled={!onPress}
+        accessibilityRole={onPress ? 'button' : undefined}
+        testID={MemberPricingOnTradesTestIds.ROW_LINK(item.id)}
       >
         <Box
           flexDirection={BoxFlexDirection.Row}
           alignItems={BoxAlignItems.Center}
-          className="gap-x-1"
+          justifyContent={BoxJustifyContent.Between}
         >
-          <Text variant={TextVariant.HeadingMd} color={TextColor.TextDefault}>
-            {label}
+          <Box
+            flexDirection={BoxFlexDirection.Row}
+            alignItems={BoxAlignItems.Center}
+            className="gap-x-1"
+          >
+            <Text variant={TextVariant.HeadingMd} color={TextColor.TextDefault}>
+              {label}
+            </Text>
+            <Icon
+              name={IconName.ArrowRight}
+              size={IconSize.Lg}
+              color={IconColor.IconAlternative}
+            />
+          </Box>
+          <Text
+            variant={TextVariant.HeadingSm}
+            color={hasUsage ? TextColor.SuccessDefault : TextColor.TextDefault}
+            testID={MemberPricingOnTradesTestIds.VALUE(item.id)}
+          >
+            {hasUsage ? formatUsedValue(item) : formatAvailableValue(item)}
           </Text>
-          <Icon
-            name={IconName.ArrowRight}
-            size={IconSize.Lg}
-            color={IconColor.IconAlternative}
-          />
         </Box>
-        <Text
-          variant={TextVariant.HeadingSm}
-          color={hasUsage ? TextColor.SuccessDefault : TextColor.TextDefault}
-          testID={MemberPricingOnTradesTestIds.VALUE(item.id)}
-        >
-          {hasUsage ? formatUsedValue(item) : formatAvailableValue(item)}
-        </Text>
-      </Box>
+      </Pressable>
 
       <Box
         className="h-3 overflow-hidden bg-muted"
