@@ -21,14 +21,20 @@ import {
   PlaceOrderParams,
   Side,
   type OrderPreview,
+  type PredictPosition,
   type PredictRetryOrderState,
   type Result,
 } from '../types';
+import { getEvmAccountFromSelectedAccountGroup } from '../utils/accounts';
 import { formatPrice } from '../utils/format';
 import {
   getPredictBuyAllInCost,
   getPredictSellNetProceeds,
 } from '../utils/orders';
+import {
+  hasOrderFillAmounts,
+  startPositionsSettling,
+} from '../utils/positionsSettling';
 import { checkPlaceOrderError } from '../utils/predictErrorHandler';
 import { usePredictBalance } from './usePredictBalance';
 import { usePredictDeposit } from './usePredictDeposit';
@@ -282,6 +288,13 @@ export function usePredictPlaceOrder(
         return { status: 'deposit_required' };
       }
 
+      const address = getEvmAccountFromSelectedAccountGroup()?.address;
+      const positionsBeforeOrder = address
+        ? queryClient.getQueryData<PredictPosition[]>(
+            predictQueries.positions.keys.byAddress(address),
+          )
+        : undefined;
+
       try {
         const orderResult = await withPendingTransactionActiveAbTests(
           transactionActiveAbTests,
@@ -295,6 +308,19 @@ export function usePredictPlaceOrder(
         onComplete?.(orderResult);
 
         setResult(orderResult);
+
+        if (
+          address &&
+          (side === Side.SELL || !hasOrderFillAmounts(orderResult.response))
+        ) {
+          startPositionsSettling({
+            queryClient,
+            address,
+            side,
+            outcomeTokenId: orderParams.preview.outcomeTokenId,
+            positionsBeforeOrder,
+          });
+        }
 
         invalidateOrderQueries();
 
@@ -337,6 +363,7 @@ export function usePredictPlaceOrder(
       showCashedOutToast,
       onError,
       transactionActiveAbTests,
+      queryClient,
     ],
   );
 

@@ -5,6 +5,7 @@ import type { PredictPosition } from '../types';
 import { usePredictNetworkManagement } from './usePredictNetworkManagement';
 import { usePredictLivePositions } from './usePredictLivePositions';
 import { getEvmAccountFromSelectedAccountGroup } from '../utils/accounts';
+import { isPositionsSettling } from '../utils/positionsSettling';
 import { predictQueries } from '../queries';
 import { selectSelectedAccountGroupId } from '../../../../selectors/multichainAccounts/accountTreeController';
 
@@ -90,9 +91,12 @@ export function usePredictPositions(options: UsePredictPositionsOptions = {}) {
   const query = useQuery({
     ...queryOpts,
     enabled: enabled && Boolean(address),
-    refetchInterval: hasOptimistic
-      ? OPTIMISTIC_POLL_INTERVAL
-      : (refetchInterval ?? false),
+    refetchInterval: (positionsQuery) =>
+      hasOptimistic ||
+      (address !== undefined &&
+        isPositionsSettling(address, positionsQuery.state.data))
+        ? OPTIMISTIC_POLL_INTERVAL
+        : (refetchInterval ?? false),
     select: buildSelect(claimable, marketId, childMarketIds, marketIds),
   });
 
