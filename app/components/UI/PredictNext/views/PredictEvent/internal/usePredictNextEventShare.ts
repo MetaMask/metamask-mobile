@@ -13,8 +13,7 @@ import type { PredictEntityId, PredictVenueId } from '../../../types';
 export const COPY_TO_PASTEBOARD_ACTIVITY =
   'com.apple.UIKit.activity.CopyToPasteboard';
 
-export const PREDICT_EVENT_SHARE_MESSAGE =
-  'Check out this prediction market on MetaMask:';
+const EVENT_SHARE_MESSAGE = 'Check out this prediction market on MetaMask';
 
 /**
  * Builds the Event deep link shared from PredictNext, matching the V1 link
@@ -32,17 +31,14 @@ export const buildPredictEventShareUrl = (
  * items, so `message` omits the URL; Android ignores `url`, so the URL is
  * appended inside `message`.
  */
-export const buildPredictEventShareContent = (
-  url: string,
-  platformOS: typeof Platform.OS = Platform.OS,
-): ShareContent =>
-  platformOS === 'ios'
+const buildPredictEventShareContent = (url: string): ShareContent =>
+  Platform.OS === 'ios'
     ? {
         url,
-        message: PREDICT_EVENT_SHARE_MESSAGE,
+        message: EVENT_SHARE_MESSAGE,
       }
     : {
-        message: `${PREDICT_EVENT_SHARE_MESSAGE}\n\n${url}`,
+        message: `${EVENT_SHARE_MESSAGE}:\n\n${url}`,
       };
 
 /** Builds the ToastOptions payload for the "copied to clipboard" share feedback. */

@@ -310,7 +310,7 @@ describe('PredictEventScreen for an Up/Down window', () => {
         expect(shareSpy).toHaveBeenCalledWith(
           {
             url: expectedUrl,
-            message: 'Check out this prediction market on MetaMask:',
+            message: 'Check out this prediction market on MetaMask',
           },
           {},
         );

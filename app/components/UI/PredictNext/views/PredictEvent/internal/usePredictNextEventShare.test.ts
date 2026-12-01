@@ -130,7 +130,7 @@ describe('usePredictNextEventShare', () => {
     setPlatformOS(originalPlatformOS);
   });
 
-  it('passes url and message without url to Share.share on iOS so the URL appears once', async () => {
+  it('sends the URL as a separate item from the message on iOS', async () => {
     setPlatformOS('ios');
     shareSpy.mockResolvedValue({ action: Share.dismissedAction });
     const showToast = jest.fn();
@@ -149,7 +149,7 @@ describe('usePredictNextEventShare', () => {
     expect(shareSpy).toHaveBeenCalledWith(
       {
         url: expectedUrl,
-        message: 'Check out this prediction market on MetaMask:',
+        message: 'Check out this prediction market on MetaMask',
       },
       {},
     );
