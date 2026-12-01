@@ -49,9 +49,6 @@ export type {
 
 import type { SigningProfile } from './signing/profileSchema';
 
-/** The payload kinds the DSL renders. Only `http-rfc9421` renders today. */
-export type RenderedPayloadKind = 'http-rfc9421';
-
 /** How often the registry is consulted while PredictNext is used. */
 export const VENUE_PROFILE_REFRESH_MS = 15 * 60 * 1000;
 
@@ -1075,11 +1072,6 @@ export const refreshVenueProfileAfterRefusal = async (): Promise<boolean> =>
 export const confirmVenueProfileVersion = async (
   version: number,
 ): Promise<void> => getResolver().confirmVenueProfileVersion(version);
-
-/** Test seam: forget the memoized snapshot. */
-export const resetVenueProfile = (): void => {
-  getResolver().reset();
-};
 
 /** Test seam: replace the app-wide resolver. */
 export const setVenueProfileResolverForTesting = (
