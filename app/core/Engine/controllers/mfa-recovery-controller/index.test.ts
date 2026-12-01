@@ -14,9 +14,9 @@ import { RecoveryIdentifierRouter } from './auth/identifier-auth-provider';
 import { createCubistSessionTokenProvider } from './auth/session-token-provider';
 import { createSrpSiweSigner } from './auth/srp-siwe-signer';
 import {
-  getRegistrationUrl,
   isMfaRecoveryConfigured,
   tryGetCubistEscrowConfig,
+  tryGetRegistrationUrl,
 } from './config';
 import { createCubistClientGetter } from './cubist-escrow-provider';
 import { mfaRecoveryControllerInit } from './index';
@@ -35,9 +35,9 @@ jest.mock('../../../../selectors/featureFlagController/mfaRecovery', () => ({
 }));
 
 jest.mock('./config', () => ({
-  getRegistrationUrl: jest.fn(),
   isMfaRecoveryConfigured: jest.fn(),
   tryGetCubistEscrowConfig: jest.fn(),
+  tryGetRegistrationUrl: jest.fn(),
 }));
 
 jest.mock('./auth/session-token-provider', () => ({
@@ -109,7 +109,7 @@ describe('mfaRecoveryControllerInit', () => {
       trustedIdentifierStoreMessenger as never,
     );
     jest
-      .mocked(getRegistrationUrl)
+      .mocked(tryGetRegistrationUrl)
       .mockReturnValue('https://registration.example');
     jest.mocked(tryGetCubistEscrowConfig).mockReturnValue({
       wrapPublicKey: new Uint8Array([1]),

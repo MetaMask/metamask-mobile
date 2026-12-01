@@ -36,7 +36,9 @@ export class PlatformPasskeyIdentifierAuthProvider
   async getKeyBoundIdentifierLogin(
     params: KeyBoundIdentifierTokenRequest,
   ): Promise<KeyBoundIdentifierLogin> {
-    const { rpId, credentialId } = readPasskeyVerifier(params.identifier);
+    const { rpId, credentialId } = readPasskeyVerifier(
+      withPasskeyVerifier(params.identifier),
+    );
     const challenge = base64Url(await getEscrowPasskeyChallenge(params));
     const assertion = await this.#get({
       challenge,

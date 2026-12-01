@@ -23,7 +23,7 @@ const mockRunCubistRecover = jest.fn();
 const mockRunFullRetrieval = jest.fn();
 const mockRunResetPassword = jest.fn();
 const mockFindSocialIdentifier = jest.fn();
-const mockCreateService = jest.fn();
+const mockGetService = jest.fn();
 
 jest.mock('../../../../../core/Engine', () => ({
   __esModule: true,
@@ -47,7 +47,7 @@ jest.mock(
 );
 
 jest.mock('../../../../../core/MfaRecovery/engineBindings', () => ({
-  createMfaRecoveryService: () => mockCreateService(),
+  getMfaRecoveryService: () => mockGetService(),
 }));
 
 jest.mock('../../../../../core/MfaRecovery/services/recovery-setup', () => ({
@@ -114,7 +114,7 @@ describe('MfaRecoveryDeveloperOptionsSection', () => {
     globalWithDev.__DEV__ = true;
     jest.clearAllMocks();
     jest.mocked(isMfaRecoveryConfigured).mockReturnValue(true);
-    mockCreateService.mockReturnValue(mockService);
+    mockGetService.mockReturnValue(mockService);
     mockVerifyOrEnroll.mockResolvedValue(undefined);
     mockGetIdentifiers.mockResolvedValue({
       identifiers: [{ type: 'siwe' }, { type: 'passkey' }, { type: 'social' }],
@@ -236,7 +236,7 @@ describe('MfaRecoveryDeveloperOptionsSection', () => {
     fireEvent.press(getByTestId(`${RECOVER_OPTION_TEST_ID_PREFIX}-siwe`));
     await findByText(/Recovery succeeded/u);
 
-    expect(mockCreateService).toHaveBeenCalledWith();
+    expect(mockGetService).toHaveBeenCalledWith();
     expect(mockVerifyOrEnroll).toHaveBeenCalledTimes(1);
     expect(mockVerifyOrEnroll).toHaveBeenCalledWith({
       methods: ['passkey'],
@@ -259,7 +259,7 @@ describe('MfaRecoveryDeveloperOptionsSection', () => {
     await submitPassword(getByTestId, 'local-password');
     await findByText(/Full retrieval finished/u);
 
-    expect(mockCreateService).toHaveBeenCalledWith();
+    expect(mockGetService).toHaveBeenCalledWith();
     expect(mockVerifyOrEnroll).toHaveBeenCalledTimes(1);
     expect(mockVerifyOrEnroll.mock.invocationCallOrder[0]).toBeLessThan(
       mockRunFullRetrieval.mock.invocationCallOrder[0],

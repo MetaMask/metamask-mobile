@@ -1,6 +1,11 @@
 import type { Identifier } from '@metamask/mfa-recovery-controller';
 import type { SeedlessOnboardingControllerState } from '@metamask/seedless-onboarding-controller';
-import { SOCIAL_IDENTIFIER_ISSUERS } from '../../Engine/controllers/mfa-recovery-controller/auth/identifier-auth-provider';
+import { createSiweIdentifier } from '../../Engine/controllers/mfa-recovery-controller/auth/identifier-auth-provider';
+import {
+  isProvablePasskeyIdentifier,
+  withPasskeyVerifier,
+} from '../../Engine/controllers/mfa-recovery-controller/auth/passkey-identifier-auth-provider';
+import { getSocialIdentifierIssuer } from '../../Engine/controllers/mfa-recovery-controller/auth/social-issuers';
 import { MfaRecoveryControllerError } from '../../Engine/controllers/mfa-recovery-controller/errors';
 
 /** Recovery is set up once the vault is envelope-managed. */
@@ -27,29 +32,44 @@ export function getMfaRecoveryStatus(
   return state.envelope === undefined ? 'NotEnabled' : 'Enabled';
 }
 
-function trimTrailingSlash(namespace: string): string {
-  let end = namespace.length;
-  while (end > 0 && namespace[end - 1] === '/') {
-    end -= 1;
-  }
-  return namespace.slice(0, end);
+/**
+ * Auth only approves non-SIWE identifiers; SIWE is proven by the wallet
+ * signature, so fall back to the SRP signing key's identifier.
+ */
+export function resolveSiweIdentifier(
+  trustedAuthIdentifiers: readonly Identifier[],
+  address: string,
+): Identifier {
+  return (
+    trustedAuthIdentifiers.find((identifier) => identifier.type === 'siwe') ??
+    createSiweIdentifier(address)
+  );
+}
+
+export function findProvablePasskey(
+  identifiers: readonly Identifier[],
+): Identifier | undefined {
+  return identifiers
+    .filter((identifier) => identifier.type === 'passkey')
+    .map(withPasskeyVerifier)
+    .find(isProvablePasskeyIdentifier);
 }
 
 /**
- * Picks Auth's social identifier for the seedless social login, matched by
- * the login's OIDC issuer.
+ * Picks Auth's social identifier for the seedless social login. The namespace
+ * must equal the login's OIDC issuer exactly, because the library validates
+ * seedless auth data with an exact lookup. A trailing slash never matches.
  */
 export function findSocialIdentifier(
   authIdentifiers: readonly Identifier[],
   seedlessState: { authConnection?: string },
 ): Identifier | undefined {
   const namespace = seedlessState.authConnection
-    ? SOCIAL_IDENTIFIER_ISSUERS[seedlessState.authConnection]
+    ? getSocialIdentifierIssuer(seedlessState.authConnection)
     : undefined;
   return authIdentifiers.find(
     (identifier) =>
-      identifier.type === 'social' &&
-      trimTrailingSlash(identifier.namespace) === namespace,
+      identifier.type === 'social' && identifier.namespace === namespace,
   );
 }
 

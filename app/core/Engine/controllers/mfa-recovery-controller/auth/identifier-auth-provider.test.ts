@@ -10,7 +10,6 @@ import {
   keyBoundDigest,
   RecoveryIdentifierRouter,
   SiweIdentifierAuthProvider,
-  SocialIdentifierAuthProvider,
 } from './identifier-auth-provider';
 import { MfaRecoveryControllerError } from '../errors';
 import type { SiweSigner } from './srp-siwe-signer';
@@ -26,6 +25,17 @@ jest.mock('./passkey-identifier-auth-provider', () => ({
         },
       })),
     })),
+}));
+
+jest.mock('./social-identifier-auth-provider', () => ({
+  SocialIdentifierAuthProvider: jest.fn().mockImplementation(() => ({
+    getKeyBoundIdentifierLogin: jest.fn(async (params) => ({
+      token: {
+        ...params,
+        providerAssertion: 'social-id-token',
+      },
+    })),
+  })),
 }));
 
 const PASSKEY: Identifier = {
@@ -104,37 +114,6 @@ describe('keyBoundDigest', () => {
   });
 });
 
-describe('SocialIdentifierAuthProvider', () => {
-  it('returns a key-bound social ID token for the request', async () => {
-    const getIdToken = jest.fn().mockResolvedValue('social-id-token');
-    const provider = new SocialIdentifierAuthProvider({ getIdToken });
-    const proofPublicKey = new Uint8Array([1, 2, 3]);
-    const requestHash = '0xdead';
-    const notAfter = 1_700_000_300;
-    const expectedNonce = bytesToHex(
-      await keyBoundDigest(proofPublicKey, requestHash, notAfter),
-    );
-
-    const result = await provider.getKeyBoundIdentifierLogin({
-      identifier: SOCIAL,
-      proofPublicKey,
-      requestHash,
-      notAfter,
-    });
-
-    expect(getIdToken).toHaveBeenCalledWith(expectedNonce);
-    expect(result).toEqual({
-      token: {
-        identifier: SOCIAL,
-        proofPublicKey,
-        requestHash,
-        notAfter,
-        providerAssertion: 'social-id-token',
-      },
-    });
-  });
-});
-
 describe('RecoveryIdentifierRouter', () => {
   const proofPublicKey = new Uint8Array([1, 2, 3]);
   const requestHash = '0xabc';
@@ -147,7 +126,6 @@ describe('RecoveryIdentifierRouter', () => {
     });
     const router = new RecoveryIdentifierRouter({
       getPasskeyAssertion,
-      getSocialIdToken: jest.fn(),
       siweSigner: createSiweSigner(),
     });
 
@@ -166,15 +144,10 @@ describe('RecoveryIdentifierRouter', () => {
   });
 
   it('routes social identifiers to the social provider', async () => {
-    const getSocialIdToken = jest.fn().mockResolvedValue('social-id-token');
     const router = new RecoveryIdentifierRouter({
       getPasskeyAssertion: jest.fn(),
-      getSocialIdToken,
       siweSigner: createSiweSigner(),
     });
-    const expectedNonce = bytesToHex(
-      await keyBoundDigest(proofPublicKey, requestHash, notAfter),
-    );
 
     const result = await router.getKeyBoundIdentifierLogin({
       identifier: SOCIAL,
@@ -183,14 +156,12 @@ describe('RecoveryIdentifierRouter', () => {
       notAfter,
     });
 
-    expect(getSocialIdToken).toHaveBeenCalledWith(expectedNonce);
     expect(result.token.providerAssertion).toBe('social-id-token');
   });
 
   it('rejects unsupported identifier types', async () => {
     const router = new RecoveryIdentifierRouter({
       getPasskeyAssertion: jest.fn(),
-      getSocialIdToken: jest.fn(),
       siweSigner: createSiweSigner(),
     });
 
@@ -217,7 +188,6 @@ describe('RecoveryIdentifierRouter', () => {
     const siweSigner = createSiweSigner();
     const router = new RecoveryIdentifierRouter({
       getPasskeyAssertion: jest.fn(),
-      getSocialIdToken: jest.fn(),
       siweSigner,
     });
 

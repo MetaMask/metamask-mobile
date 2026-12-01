@@ -1,8 +1,11 @@
 import type { Identifier } from '@metamask/mfa-recovery-controller';
+import { createSiweIdentifier } from '../../Engine/controllers/mfa-recovery-controller/auth/identifier-auth-provider';
 import {
+  findProvablePasskey,
   findSocialIdentifier,
   getMfaRecoveryStatus,
   getRegistrationIdentifiers,
+  resolveSiweIdentifier,
 } from './recovery-setup';
 
 const SIWE_IDENTIFIER: Identifier = {
@@ -62,14 +65,34 @@ describe('findSocialIdentifier', () => {
     ).toBeUndefined();
   });
 
-  it('matches the issuer namespace with a trailing slash', () => {
+  it('does not match the issuer namespace with a trailing slash', () => {
     const trailingSlash = {
       ...AUTH_SOCIAL_IDENTIFIER,
       namespace: `${AUTH_SOCIAL_IDENTIFIER.namespace}/`,
     };
-    expect(findSocialIdentifier([trailingSlash], GOOGLE_LOGIN)).toBe(
-      trailingSlash,
-    );
+    expect(findSocialIdentifier([trailingSlash], GOOGLE_LOGIN)).toBeUndefined();
+  });
+
+  it("returns Auth's Telegram identifier for a Telegram login", () => {
+    const telegram: Identifier = {
+      type: 'social',
+      namespace: 'https://oauth.telegram.org',
+      value: 'auth-telegram',
+    };
+
+    expect(
+      findSocialIdentifier([AUTH_SOCIAL_IDENTIFIER, telegram], {
+        authConnection: 'telegram',
+      }),
+    ).toBe(telegram);
+  });
+
+  it('returns undefined for a login connection that only exists on Object.prototype', () => {
+    expect(
+      findSocialIdentifier([AUTH_SOCIAL_IDENTIFIER], {
+        authConnection: 'constructor',
+      }),
+    ).toBeUndefined();
   });
 
   it('returns undefined without a social login', () => {
@@ -104,6 +127,24 @@ describe('getRegistrationIdentifiers', () => {
     ]);
   });
 
+  it('throws social_identifier_not_approved when only a trailing-slash issuer is approved', () => {
+    expect(() =>
+      getRegistrationIdentifiers(
+        [
+          {
+            ...AUTH_SOCIAL_IDENTIFIER,
+            namespace: `${AUTH_SOCIAL_IDENTIFIER.namespace}/`,
+          },
+        ],
+        SIWE_IDENTIFIER,
+        [],
+        GOOGLE_LOGIN,
+      ),
+    ).toThrow(
+      expect.objectContaining({ code: 'social_identifier_not_approved' }),
+    );
+  });
+
   it('throws social_identifier_not_approved when Auth approved no social identifier for the login', () => {
     expect(() =>
       getRegistrationIdentifiers(
@@ -120,5 +161,42 @@ describe('getRegistrationIdentifiers', () => {
         ),
       }),
     );
+  });
+});
+
+describe('resolveSiweIdentifier', () => {
+  it("returns Auth's SIWE identifier when Auth approved one", () => {
+    expect(
+      resolveSiweIdentifier(
+        [AUTH_PASSKEY_IDENTIFIER, AUTH_SIWE_IDENTIFIER],
+        '0xAbC',
+      ),
+    ).toBe(AUTH_SIWE_IDENTIFIER);
+  });
+
+  it("falls back to the SRP signing key's identifier", () => {
+    expect(
+      resolveSiweIdentifier([AUTH_PASSKEY_IDENTIFIER], '0xAbC'),
+    ).toStrictEqual(createSiweIdentifier('0xAbC'));
+  });
+});
+
+describe('findProvablePasskey', () => {
+  it('returns the passkey with the verifier the platform sheet needs', () => {
+    expect(
+      findProvablePasskey([AUTH_SOCIAL_IDENTIFIER, AUTH_PASSKEY_IDENTIFIER]),
+    ).toStrictEqual({
+      ...AUTH_PASSKEY_IDENTIFIER,
+      verifier: { rpId: 'auth.example', credentialId: 'auth-cred' },
+    });
+  });
+
+  it('returns undefined when no passkey can be proven', () => {
+    expect(
+      findProvablePasskey([
+        AUTH_SOCIAL_IDENTIFIER,
+        { type: 'passkey', namespace: '', value: '' },
+      ]),
+    ).toBeUndefined();
   });
 });

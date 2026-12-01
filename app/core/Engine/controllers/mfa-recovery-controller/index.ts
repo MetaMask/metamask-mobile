@@ -18,9 +18,9 @@ import { RecoveryIdentifierRouter } from './auth/identifier-auth-provider';
 import { createCubistSessionTokenProvider } from './auth/session-token-provider';
 import { createSrpSiweSignerFromMessenger } from './auth/srp-siwe-signer';
 import {
-  getRegistrationUrl,
   isMfaRecoveryConfigured,
   tryGetCubistEscrowConfig,
+  tryGetRegistrationUrl,
 } from './config';
 import { createCubistClientGetter } from './cubist-escrow-provider';
 
@@ -40,7 +40,7 @@ function withoutLegacyPendingOperation(
 
 /**
  * Initializes the MFA recovery controller with the Cubist escrow, the
- * platform passkey sheet, and nonce-bound social sign-in.
+ * platform passkey sheet, and SIWE signing with the primary SRP.
  */
 export const mfaRecoveryControllerInit: MessengerClientInitFunction<
   MfaRecoveryController,
@@ -100,20 +100,13 @@ export const mfaRecoveryControllerInit: MessengerClientInitFunction<
     messenger: controllerMessenger,
     state: withoutLegacyPendingOperation(persistedState.MfaRecoveryController),
     lockProvider: new RecoveryRegistrationLockProvider({
-      baseUrl: getRegistrationUrl(),
+      baseUrl: tryGetRegistrationUrl(),
       messenger: getRecoveryRegistrationLockProviderMessenger(initMessenger),
       fetch: globalThis.fetch.bind(globalThis),
     }),
     identifierAuthProvider: new RecoveryIdentifierRouter({
       getPasskeyAssertion: mobilePasskeyAdapter.get,
       siweSigner: createSrpSiweSignerFromMessenger(initMessenger),
-      getSocialIdToken: async (nonce) => {
-        // Dynamic import: OAuthService imports Engine, which imports this module.
-        const { default: OAuthService } = await import(
-          '../../../OAuthService/OAuthService'
-        );
-        return await OAuthService.getSocialIdTokenForNonce(nonce);
-      },
     }),
     trustedIdentifierStore: new UserStorageTrustedIdentifierStore({
       messenger: getUserStorageTrustedIdentifierStoreMessenger(initMessenger),

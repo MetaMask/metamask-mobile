@@ -3,6 +3,7 @@ import {
   signInAsync,
 } from 'expo-apple-authentication';
 import { Web3AuthNetwork } from '@metamask/seedless-onboarding-controller';
+import { AuthConnection } from '../../OAuthInterface';
 import { OAuthErrorType } from '../../error';
 import { IosAppleLoginHandler } from './apple';
 
@@ -73,6 +74,42 @@ describe('IosAppleLoginHandler', () => {
 
       await expect(handler.getProviderIdToken()).rejects.toMatchObject({
         code: OAuthErrorType.AppleLoginError,
+      });
+    });
+  });
+
+  describe('login', () => {
+    it('passes the provided nonce to Sign in with Apple', async () => {
+      mockSignInAsync.mockResolvedValue({
+        identityToken: 'apple-id-token',
+      } as never);
+
+      await handler.login('caller-nonce');
+
+      expect(mockSignInAsync).toHaveBeenCalledWith(
+        expect.objectContaining({ nonce: 'caller-nonce' }),
+      );
+    });
+
+    it('omits the nonce when none is provided', async () => {
+      mockSignInAsync.mockResolvedValue({
+        identityToken: 'apple-id-token',
+      } as never);
+
+      await handler.login();
+
+      expect(mockSignInAsync.mock.calls[0][0]).not.toHaveProperty('nonce');
+    });
+
+    it('returns the identity token as the ID token result', async () => {
+      mockSignInAsync.mockResolvedValue({
+        identityToken: 'apple-id-token',
+      } as never);
+
+      await expect(handler.login('caller-nonce')).resolves.toEqual({
+        authConnection: AuthConnection.Apple,
+        idToken: 'apple-id-token',
+        clientId: 'com.metamask.ios',
       });
     });
   });

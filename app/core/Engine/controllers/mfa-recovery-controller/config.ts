@@ -63,13 +63,14 @@ export const MFA_CONFIG: Record<MfaConfigKey, MfaConfig> = {
   prod: EMPTY_MFA_CONFIG,
 };
 
-/** Default recovery registration service endpoint. */
-export const DEFAULT_REGISTRATION_URL = MFA_CONFIG.dev.registrationUrl;
-
-/** Resolves the MFA configuration set from the MetaMask build environment. */
+/**
+ * Resolves the MFA configuration set from the MetaMask build environment.
+ * Returns `undefined` for an unset or unrecognized environment, so an unknown
+ * value never falls back to another environment's endpoints or keys.
+ */
 export function resolveMfaConfigKey(
   environment = process.env.METAMASK_ENVIRONMENT,
-): MfaConfigKey {
+): MfaConfigKey | undefined {
   switch (environment) {
     case 'e2e':
     case 'exp':
@@ -82,14 +83,19 @@ export function resolveMfaConfigKey(
     case 'dev':
     case 'local':
     case 'test':
-    default:
       return 'dev';
+    default:
+      return undefined;
   }
 }
 
-/** Returns the MFA configuration set for the current MetaMask environment. */
+/**
+ * Returns the MFA configuration set for the current MetaMask environment. An
+ * unset or unrecognized environment gets the empty set, which disables recovery.
+ */
 export function getMfaConfig(environment?: string): MfaConfig {
-  return MFA_CONFIG[resolveMfaConfigKey(environment)];
+  const key = resolveMfaConfigKey(environment);
+  return key === undefined ? EMPTY_MFA_CONFIG : MFA_CONFIG[key];
 }
 
 export interface CubistConfig {
@@ -171,11 +177,32 @@ export type CubistEscrowConfig = Pick<
   'wrapPublicKey' | 'receiptPublicKey' | 'authAudience'
 >;
 
-/** Returns the recovery registration service origin. */
+/**
+ * Returns the recovery registration service origin. Throws when it is not
+ * configured, so a missing URL never falls back to another environment.
+ */
 export function getRegistrationUrl(
   mfaConfig: MfaConfig = getMfaConfig(),
 ): string {
-  return mfaConfig.registrationUrl.trim() || DEFAULT_REGISTRATION_URL;
+  return getRequiredMfaConfig(
+    mfaConfig.registrationUrl,
+    'MFA_CONFIG.registrationUrl',
+  );
+}
+
+/**
+ * Returns the recovery registration service origin, or an empty string when it
+ * is not configured. The empty value is never requested: recovery is disabled
+ * whenever {@link isMfaRecoveryConfigured} is false.
+ */
+export function tryGetRegistrationUrl(
+  mfaConfig: MfaConfig = getMfaConfig(),
+): string {
+  try {
+    return getRegistrationUrl(mfaConfig);
+  } catch {
+    return '';
+  }
 }
 
 /**

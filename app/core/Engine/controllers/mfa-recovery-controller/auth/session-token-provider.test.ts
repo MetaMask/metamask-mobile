@@ -115,4 +115,81 @@ describe('createCubistSessionTokenProvider', () => {
     expect(await provider.getAccessToken()).toBe('after-clear');
     expect(exchangeSocialAccessToken).toHaveBeenCalledTimes(2);
   });
+
+  it('rejects a concurrent social exchange while one is in flight', async () => {
+    let releaseExchange: (value: SocialProfileSession) => void = () =>
+      undefined;
+    const exchangeSocialAccessToken = jest
+      .fn<Promise<SocialProfileSession>, []>()
+      .mockReturnValueOnce(
+        new Promise((resolve) => {
+          releaseExchange = resolve;
+        }),
+      );
+    const provider = createCubistSessionTokenProvider({
+      isUnlocked: () => false,
+      getCanonicalProfileId: jest.fn(),
+      getBearerToken: jest.fn(),
+      exchangeSocialAccessToken,
+      now: () => 1_000,
+    });
+
+    const first = provider.getAccessToken();
+    await expect(provider.getAuthenticatedProfileId()).rejects.toMatchObject({
+      code: 'session_in_progress',
+    });
+
+    releaseExchange(SESSION);
+    expect(await first).toBe('social-access');
+    expect(exchangeSocialAccessToken).toHaveBeenCalledTimes(1);
+  });
+
+  it('retries the social exchange after a failure instead of caching it', async () => {
+    const exchangeSocialAccessToken = jest
+      .fn<Promise<SocialProfileSession>, []>()
+      .mockRejectedValueOnce(new Error('exchange failed'))
+      .mockResolvedValueOnce(SESSION);
+    const provider = createCubistSessionTokenProvider({
+      isUnlocked: () => false,
+      getCanonicalProfileId: jest.fn(),
+      getBearerToken: jest.fn(),
+      exchangeSocialAccessToken,
+      now: () => 1_000,
+    });
+
+    await expect(provider.getAccessToken()).rejects.toThrow('exchange failed');
+    expect(await provider.getAccessToken()).toBe('social-access');
+    expect(exchangeSocialAccessToken).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not cache an exchange that was in flight when clear() was called', async () => {
+    let releaseFirstExchange: (value: SocialProfileSession) => void = () =>
+      undefined;
+    const exchangeSocialAccessToken = jest
+      .fn<Promise<SocialProfileSession>, []>()
+      .mockReturnValueOnce(
+        new Promise((resolve) => {
+          releaseFirstExchange = resolve;
+        }),
+      )
+      .mockResolvedValueOnce({
+        ...SESSION,
+        token: { ...SESSION.token, accessToken: 'after-clear' },
+      });
+    const provider = createCubistSessionTokenProvider({
+      isUnlocked: () => false,
+      getCanonicalProfileId: jest.fn(),
+      getBearerToken: jest.fn(),
+      exchangeSocialAccessToken,
+      now: () => 1_000,
+    });
+
+    const inFlight = provider.getAccessToken();
+    provider.clear();
+    releaseFirstExchange(SESSION);
+
+    expect(await inFlight).toBe('social-access');
+    expect(await provider.getAccessToken()).toBe('after-clear');
+    expect(exchangeSocialAccessToken).toHaveBeenCalledTimes(2);
+  });
 });

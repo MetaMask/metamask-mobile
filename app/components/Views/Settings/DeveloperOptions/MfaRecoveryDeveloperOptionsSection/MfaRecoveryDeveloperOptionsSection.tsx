@@ -15,7 +15,7 @@ import { useStyles } from '../../../../../component-library/hooks';
 import { useTheme } from '../../../../../util/theme';
 import styleSheet from '../DeveloperOptions.styles';
 import { isMfaRecoveryConfigured } from '../../../../../core/Engine/controllers/mfa-recovery-controller/config';
-import { createMfaRecoveryService } from '../../../../../core/MfaRecovery/engineBindings';
+import { getMfaRecoveryService } from '../../../../../core/MfaRecovery/engineBindings';
 import { redactForDisplay } from '../../../../../core/MfaRecovery/redactForDisplay';
 import type { MfaRecoveryService } from '../../../../../core/MfaRecovery/services/mfa-recovery-service';
 import { findSocialIdentifier } from '../../../../../core/MfaRecovery/services/recovery-setup';
@@ -226,7 +226,7 @@ const MfaRecoveryDeveloperOptionsSection = () => {
       setError(null);
 
       try {
-        const runResult = await runner(createMfaRecoveryService(), setStep);
+        const runResult = await runner(getMfaRecoveryService(), setStep);
         setResult(formatResult(runResult));
         return true;
       } catch (runError) {

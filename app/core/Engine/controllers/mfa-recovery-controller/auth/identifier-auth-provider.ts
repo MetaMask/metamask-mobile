@@ -1,5 +1,5 @@
 import { toChecksumHexAddress } from '@metamask/controller-utils';
-import { bytesToHex, sha256, stringToBytes } from '@metamask/utils';
+import { bytesToHex } from '@metamask/utils';
 import type {
   Identifier,
   KeyBoundIdentifierLogin,
@@ -13,12 +13,11 @@ import {
   type PasskeyAssertionGetter,
 } from './passkey-identifier-auth-provider';
 import type { SiweSigner } from './srp-siwe-signer';
+import { keyBoundDigest } from './key-bound-digest';
+import { SocialIdentifierAuthProvider } from './social-identifier-auth-provider';
 
-/** Maps Seedless social login connections to their escrow OIDC issuer URLs. */
-export const SOCIAL_IDENTIFIER_ISSUERS: Record<string, string> = {
-  google: 'https://accounts.google.com',
-  apple: 'https://appleid.apple.com',
-};
+export { keyBoundDigest } from './key-bound-digest';
+export { SocialIdentifierAuthProvider } from './social-identifier-auth-provider';
 
 /** Builds a SIWE recovery identifier for an Ethereum address. */
 export function createSiweIdentifier(address: string): Identifier {
@@ -28,58 +27,6 @@ export function createSiweIdentifier(address: string): Identifier {
     value: address.toLowerCase(),
     verifier: { domain: SIWE_DOMAIN, chainId: SIWE_CHAIN_ID },
   };
-}
-
-/**
- * Computes the SHA-256 digest binding a recovery request's proof public key,
- * request hash, and expiry, as the escrow verifies in SIWE and social nonces.
- */
-export async function keyBoundDigest(
-  proofPublicKey: Uint8Array,
-  requestHash: string,
-  notAfter: number,
-): Promise<Uint8Array> {
-  return await sha256(
-    stringToBytes(
-      JSON.stringify([bytesToHex(proofPublicKey), requestHash, notAfter]),
-    ),
-  );
-}
-
-/** Issues an OIDC ID token for the wallet's social login bound to `nonce`. */
-export type SocialIdTokenProvider = (nonce: string) => Promise<string>;
-
-/** Proves social identifiers with a key-bound OIDC ID token. */
-export class SocialIdentifierAuthProvider
-  implements RecoveryIdentifierAuthProvider
-{
-  readonly #getIdToken: SocialIdTokenProvider;
-
-  constructor({ getIdToken }: { getIdToken: SocialIdTokenProvider }) {
-    this.#getIdToken = getIdToken;
-  }
-
-  async getKeyBoundIdentifierLogin(
-    params: KeyBoundIdentifierTokenRequest,
-  ): Promise<KeyBoundIdentifierLogin> {
-    const nonce = bytesToHex(
-      await keyBoundDigest(
-        params.proofPublicKey,
-        params.requestHash,
-        params.notAfter,
-      ),
-    );
-    const idToken = await this.#getIdToken(nonce);
-    return {
-      token: {
-        identifier: params.identifier,
-        proofPublicKey: params.proofPublicKey,
-        requestHash: params.requestHash,
-        notAfter: params.notAfter,
-        providerAssertion: idToken,
-      },
-    };
-  }
 }
 
 /**
@@ -137,8 +84,6 @@ export interface RecoveryIdentifierRouterOptions {
   siweSigner: SiweSigner;
   /** Runs the platform passkey assertion ceremony. */
   getPasskeyAssertion: PasskeyAssertionGetter;
-  /** Issues social ID tokens bound to a nonce. */
-  getSocialIdToken: SocialIdTokenProvider;
 }
 
 /**
@@ -153,7 +98,6 @@ export class RecoveryIdentifierRouter
 
   constructor({
     getPasskeyAssertion,
-    getSocialIdToken,
     siweSigner,
   }: RecoveryIdentifierRouterOptions) {
     this.#providers = new Map<string, RecoveryIdentifierAuthProvider>([
@@ -161,10 +105,7 @@ export class RecoveryIdentifierRouter
         'passkey',
         new PlatformPasskeyIdentifierAuthProvider({ get: getPasskeyAssertion }),
       ],
-      [
-        'social',
-        new SocialIdentifierAuthProvider({ getIdToken: getSocialIdToken }),
-      ],
+      ['social', new SocialIdentifierAuthProvider()],
       ['siwe', new SiweIdentifierAuthProvider({ signer: siweSigner })],
     ]);
   }

@@ -9,6 +9,14 @@ import { MfaRecoveryControllerError } from './errors';
 /** Refresh the cached CubeSigner client this many seconds before expiry. */
 const EXPIRY_SKEW_SECONDS = 60;
 
+/** Upper bound on the registration service OIDC token request. */
+const REGISTRATION_TIMEOUT_MS = 15_000;
+
+interface SessionResult {
+  client: CubeSignerClient;
+  expiresAt: number;
+}
+
 /** Source of the registration-service access token used to open a session. */
 export interface CubistSessionTokenProvider {
   getAccessToken: () => Promise<string>;
@@ -46,11 +54,33 @@ export function createCubistClientGetter({
   let client: CubeSignerClient | undefined;
   let clientProfileId: string | undefined;
   let expiresAt = 0;
+  // The session being created. Concurrent callers are rejected while it runs.
+  let inFlight: Promise<SessionResult> | undefined;
 
   const clear = (): void => {
     client = undefined;
     clientProfileId = undefined;
     expiresAt = 0;
+    inFlight = undefined;
+  };
+
+  const createClient = async (config: CubistConfig): Promise<SessionResult> => {
+    const oidcToken = await requestOidcToken(
+      config,
+      await tokenProvider.getAccessToken(),
+      fetchFn,
+    );
+    const sessionResponse = await CubeSignerClient.createOidcSession(
+      envs[config.environment],
+      config.orgId,
+      oidcToken.idToken,
+      config.scopes,
+    );
+    const sessionData = sessionResponse.data();
+    return {
+      client: await CubeSignerClient.create(sessionData),
+      expiresAt: resolveSessionExpiry(sessionData, oidcToken.expiresAt),
+    };
   };
 
   const getClient = async (): Promise<CubeSignerClient> => {
@@ -71,22 +101,30 @@ export function createCubistClientGetter({
       return client;
     }
 
-    const oidcToken = await requestOidcToken(
-      config,
-      await tokenProvider.getAccessToken(),
-      fetchFn,
-    );
-    const sessionResponse = await CubeSignerClient.createOidcSession(
-      envs[config.environment],
-      config.orgId,
-      oidcToken.idToken,
-      config.scopes,
-    );
-    const sessionData = sessionResponse.data();
-    client = await CubeSignerClient.create(sessionData);
-    clientProfileId = profileId;
-    expiresAt = resolveSessionExpiry(sessionData, oidcToken.expiresAt);
-    return client;
+    if (inFlight) {
+      throw new MfaRecoveryControllerError(
+        'MFA recovery session is already being created',
+        'session_in_progress',
+      );
+    }
+
+    const promise = createClient(config);
+    inFlight = promise;
+    try {
+      const session = await promise;
+      // Skip caching if clear() ran while the session was being created.
+      if (inFlight === promise) {
+        client = session.client;
+        clientProfileId = profileId;
+        expiresAt = session.expiresAt;
+      }
+      return session.client;
+    } finally {
+      // Failures are not cached, so the next call retries.
+      if (inFlight === promise) {
+        inFlight = undefined;
+      }
+    }
   };
 
   getClient.clear = clear;
@@ -110,27 +148,50 @@ function resolveSessionExpiry(
     : fallbackExpiresAt;
 }
 
-/** Requests an OIDC token authorized by the recovery registration service. */
+/**
+ * Requests an OIDC token authorized by the recovery registration service. The
+ * request is aborted after `timeoutMs`, including while the body is read.
+ */
 export async function requestOidcToken(
   config: Pick<CubistConfig, 'registrationUrl'>,
   accessToken: string,
   fetchFn: typeof fetch = fetch,
+  timeoutMs: number = REGISTRATION_TIMEOUT_MS,
 ): Promise<OidcTokenResponse> {
-  const response = await fetchFn(
-    new URL(
-      '/v1/recovery/registration/oidc-token',
-      `${config.registrationUrl}/`,
-    ).toString(),
-    { method: 'POST', headers: { Authorization: `Bearer ${accessToken}` } },
-  );
-  if (!response.ok) {
-    throw new MfaRecoveryControllerError(
-      `Recovery registration failed with HTTP ${response.status}`,
-      'registration_request_failed',
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  let body: unknown;
+  try {
+    // Relative path, so a path prefix in `registrationUrl` is kept.
+    const response = await fetchFn(
+      new URL(
+        'v1/recovery/registration/oidc-token',
+        `${config.registrationUrl}/`,
+      ).toString(),
+      {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${accessToken}` },
+        signal: controller.signal,
+      },
     );
+    if (!response.ok) {
+      throw new MfaRecoveryControllerError(
+        `Recovery registration failed with HTTP ${response.status}`,
+        'registration_request_failed',
+      );
+    }
+    body = await response.json();
+  } catch (error) {
+    if (controller.signal.aborted) {
+      throw new MfaRecoveryControllerError(
+        'Recovery registration timed out',
+        'registration_timeout',
+      );
+    }
+    throw error;
+  } finally {
+    clearTimeout(timer);
   }
-
-  const body: unknown = await response.json();
   if (
     !isRecord(body) ||
     typeof body.idToken !== 'string' ||

@@ -73,7 +73,7 @@ export abstract class BaseGoogleLoginHandler extends BaseLoginHandler {
    *
    * @returns LoginHandlerCodeResult
    */
-  async login(): Promise<LoginHandlerCodeResult> {
+  async login(nonce?: string): Promise<LoginHandlerCodeResult> {
     const state = JSON.stringify({
       nonce: this.nonce,
     });
@@ -87,6 +87,7 @@ export abstract class BaseGoogleLoginHandler extends BaseLoginHandler {
       usePKCE: true,
       state,
       prompt: [Prompt.SelectAccount],
+      ...(nonce ? { extraParams: { nonce } } : {}),
     });
 
     const result = await authRequest.promptAsync(

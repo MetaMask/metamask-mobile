@@ -38,8 +38,8 @@ interface FeeRowProps {
 
 const FeeRow = ({ title, description, amount, testID }: FeeRowProps) => (
   <>
-    <Box twClassName="flex-row items-start py-4">
-      <Box twClassName="flex-1 pr-4 gap-1">
+    <Box className="flex-row items-start py-4">
+      <Box className="flex-1 gap-1 pr-4">
         <Text color={TextColor.TextDefault} variant={TextVariant.BodyMd}>
           {title}
         </Text>
@@ -57,7 +57,7 @@ const FeeRow = ({ title, description, amount, testID }: FeeRowProps) => (
         {amount}
       </Text>
     </Box>
-    <Box twClassName="border-t border-muted" />
+    <Box className="border-t border-muted" />
   </>
 );
 
@@ -141,7 +141,7 @@ export const OrderDetailsRows = ({
         />
       )}
 
-      <Box twClassName="flex-row justify-between items-center pt-4">
+      <Box className="flex-row items-center justify-between pt-4">
         <Text
           color={TextColor.TextDefault}
           variant={TextVariant.BodyMd}
