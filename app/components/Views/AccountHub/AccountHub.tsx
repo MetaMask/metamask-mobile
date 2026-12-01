@@ -178,7 +178,7 @@ const AccountHub = () => {
         <Box
           alignItems={BoxAlignItems.Center}
           justifyContent={BoxJustifyContent.Center}
-          twClassName="px-4 pt-8 pb-6 gap-3"
+          className="gap-3 px-4 pb-6 pt-8"
         >
           {selectedInternalAccount ? (
             <AvatarAccount
@@ -199,7 +199,7 @@ const AccountHub = () => {
 
         <Box
           flexDirection={BoxFlexDirection.Row}
-          twClassName="px-4 pb-4 gap-2 justify-between"
+          className="justify-between gap-2 px-4 pb-4"
         >
           <MainActionButton
             twClassName="flex-1"
@@ -248,7 +248,7 @@ const AccountHub = () => {
         onBack={handleBack}
         backButtonProps={{ testID: AccountHubSelectorsIDs.BACK_BUTTON }}
         endAccessory={
-          <Box flexDirection={BoxFlexDirection.Row} twClassName="gap-2">
+          <Box flexDirection={BoxFlexDirection.Row} className="gap-2">
             {isNotificationsFeatureEnabled() && (
               <BadgeWrapper
                 position={BadgeWrapperPosition.TopRight}
