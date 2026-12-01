@@ -22,7 +22,8 @@ const getMfaRecoveryPackageVersion = (): string => {
 
 // Stub surface for a method this social-login-only wiring never calls.
 const unwired =
-  (surface: string, method: string) => async (): Promise<never> => {
+  (surface: string, method: string) =>
+  async (): Promise<never> /* NOSONAR: async keeps the provider Promise contract */ => {
     throw new Error(
       `MfaRecoveryController ${surface}.${method} is not wired for social login`,
     );
@@ -95,7 +96,7 @@ function createUnwiredEscrowStub(): RecoveryEscrowProvider {
     id: 'unwired-stub',
     authAudience: 'unwired-stub',
     wrapPublicKey: new Uint8Array(32),
-    isAvailable: async () => false,
+    isAvailable: async () => false, // NOSONAR: async keeps the provider Promise contract
     generateChallenge: unwired('escrow', 'generateChallenge'),
     getIdentifiers: unwired('escrow', 'getIdentifiers'),
     getMutationReceipt: unwired('escrow', 'getMutationReceipt'),

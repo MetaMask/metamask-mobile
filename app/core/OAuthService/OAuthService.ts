@@ -15,7 +15,6 @@ import {
   AuthConnection,
   AuthResponse,
   OAuthLoginResultType,
-  LoginHandlerResult,
 } from './OAuthInterface';
 import { getSocialAccountType } from '../../constants/onboarding';
 import {
