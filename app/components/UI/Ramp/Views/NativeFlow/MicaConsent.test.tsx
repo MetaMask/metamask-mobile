@@ -117,7 +117,9 @@ describe('MicaConsent', () => {
     utils: ReturnType<typeof renderScreen>,
   ): Promise<void> => {
     await waitFor(() => {
-      expect(utils.getByText(/John Doe/)).toBeOnTheScreen();
+      expect(
+        utils.getByTestId('mica-consent-review-details-toggle'),
+      ).toBeOnTheScreen();
     });
     fireEvent.press(utils.getByTestId('mica-consent-data-processing-checkbox'));
     fireEvent.press(utils.getByTestId('mica-consent-terms-checkbox'));
@@ -131,11 +133,17 @@ describe('MicaConsent', () => {
     });
   });
 
-  it('fetches and displays user details', async () => {
-    const { getByText } = renderScreen();
+  it('fetches and displays user details when expanded', async () => {
+    const { getByText, getByTestId } = renderScreen();
 
     await waitFor(() => {
       expect(mockGetUserDetails).toHaveBeenCalled();
+      expect(getByTestId('mica-consent-review-details-toggle')).toBeOnTheScreen();
+    });
+
+    fireEvent.press(getByTestId('mica-consent-review-details-toggle'));
+
+    await waitFor(() => {
       expect(getByText('John Doe', { exact: false })).toBeOnTheScreen();
       expect(getByText('1 Jan 1990', { exact: false })).toBeOnTheScreen();
       expect(getByText(/123 Main St/)).toBeOnTheScreen();
@@ -196,8 +204,14 @@ describe('MicaConsent', () => {
     expect(button().props.accessibilityState?.disabled).toBe(false);
   });
 
-  it('renders the user data labels in a bold weight and the values in regular', async () => {
-    const { getByText } = renderScreen();
+  it('renders the user data labels in a bold weight and the values in regular when expanded', async () => {
+    const { getByText, getByTestId } = renderScreen();
+    await waitFor(() => {
+      expect(getByTestId('mica-consent-review-details-toggle')).toBeOnTheScreen();
+    });
+
+    fireEvent.press(getByTestId('mica-consent-review-details-toggle'));
+
     await waitFor(() => {
       expect(getByText(/John Doe/)).toBeOnTheScreen();
     });
@@ -367,8 +381,17 @@ describe('MicaConsent', () => {
       });
 
       await waitFor(() => {
+        expect(
+          utils.getByTestId('mica-consent-review-details-toggle'),
+        ).toBeOnTheScreen();
+      });
+
+      fireEvent.press(utils.getByTestId('mica-consent-review-details-toggle'));
+
+      await waitFor(() => {
         expect(utils.getByText(/John Doe/)).toBeOnTheScreen();
       });
+
       expect(mockGetUserDetails).toHaveBeenCalledTimes(2);
       expect(
         utils.queryByText('deposit.mica.errorTitle'),
@@ -462,7 +485,9 @@ describe('MicaConsent', () => {
     it('renders the support notice as a single sentence ending after the link', async () => {
       const utils = renderScreen();
       await waitFor(() => {
-        expect(utils.getByText(/John Doe/)).toBeOnTheScreen();
+        expect(
+          utils.getByTestId('mica-consent-review-details-toggle'),
+        ).toBeOnTheScreen();
       });
 
       expect(
@@ -475,7 +500,9 @@ describe('MicaConsent', () => {
     it('opens the Transak MiCA support page from the support notice', async () => {
       const utils = renderScreen();
       await waitFor(() => {
-        expect(utils.getByText(/John Doe/)).toBeOnTheScreen();
+        expect(
+          utils.getByTestId('mica-consent-review-details-toggle'),
+        ).toBeOnTheScreen();
       });
 
       fireEvent.press(
@@ -490,7 +517,9 @@ describe('MicaConsent', () => {
     it('opens the Transak terms of service from the consent label', async () => {
       const utils = renderScreen();
       await waitFor(() => {
-        expect(utils.getByText(/John Doe/)).toBeOnTheScreen();
+        expect(
+          utils.getByTestId('mica-consent-review-details-toggle'),
+        ).toBeOnTheScreen();
       });
 
       fireEvent.press(utils.getByText('deposit.mica_consent.terms_link_text'));
@@ -503,7 +532,9 @@ describe('MicaConsent', () => {
     it('does not toggle the terms consent when a consent link is pressed', async () => {
       const utils = renderScreen();
       await waitFor(() => {
-        expect(utils.getByText(/John Doe/)).toBeOnTheScreen();
+        expect(
+          utils.getByTestId('mica-consent-review-details-toggle'),
+        ).toBeOnTheScreen();
       });
       const checkbox = utils.getByTestId('mica-consent-terms-checkbox');
       expect(checkbox.props.accessibilityState.checked).toBe(false);
@@ -522,7 +553,9 @@ describe('MicaConsent', () => {
     it('opens the Transak privacy policy from the consent label', async () => {
       const utils = renderScreen();
       await waitFor(() => {
-        expect(utils.getByText(/John Doe/)).toBeOnTheScreen();
+        expect(
+          utils.getByTestId('mica-consent-review-details-toggle'),
+        ).toBeOnTheScreen();
       });
 
       fireEvent.press(
@@ -546,7 +579,9 @@ describe('MicaConsent', () => {
   it('navigates back from the header buttons', async () => {
     const utils = renderScreen();
     await waitFor(() => {
-      expect(utils.getByText(/John Doe/)).toBeOnTheScreen();
+      expect(
+        utils.getByTestId('mica-consent-review-details-toggle'),
+      ).toBeOnTheScreen();
     });
 
     fireEvent.press(utils.getByTestId('deposit-back-navbar-button'));
@@ -577,12 +612,20 @@ describe('MicaConsent', () => {
     ).toBe('Friedrichstrasse 10');
   });
 
-  it('shows "not provided" for missing date of birth, address and mobile number', async () => {
+  it('shows "not provided" for missing date of birth, address and mobile number when expanded', async () => {
     mockGetUserDetails.mockResolvedValue({
       firstName: 'Jane',
       lastName: 'Roe',
     });
     const utils = renderScreen();
+
+    await waitFor(() => {
+      expect(
+        utils.getByTestId('mica-consent-review-details-toggle'),
+      ).toBeOnTheScreen();
+    });
+
+    fireEvent.press(utils.getByTestId('mica-consent-review-details-toggle'));
 
     await waitFor(() => {
       expect(utils.getByText(/Jane Roe/)).toBeOnTheScreen();
@@ -666,7 +709,9 @@ describe('MicaConsent', () => {
       openURL.mockRejectedValue(openError);
       const utils = renderScreen();
       await waitFor(() => {
-        expect(utils.getByText(/John Doe/)).toBeOnTheScreen();
+        expect(
+          utils.getByTestId('mica-consent-review-details-toggle'),
+        ).toBeOnTheScreen();
       });
 
       await act(async () => {
@@ -758,7 +803,9 @@ describe('MicaConsent', () => {
   it('does not submit when the handler runs before both consents are given', async () => {
     const utils = renderScreen();
     await waitFor(() => {
-      expect(utils.getByText(/John Doe/)).toBeOnTheScreen();
+      expect(
+        utils.getByTestId('mica-consent-review-details-toggle'),
+      ).toBeOnTheScreen();
     });
     fireEvent.press(utils.getByTestId('mica-consent-data-processing-checkbox'));
 
@@ -768,5 +815,38 @@ describe('MicaConsent', () => {
 
     expect(mockSubmitMicaConsent).not.toHaveBeenCalled();
     expect(mockRouteAfterAuthentication).not.toHaveBeenCalled();
+  });
+
+  it('renders collapsed personal details by default', async () => {
+    const { queryByText, getByTestId } = renderScreen();
+
+    await waitFor(() => {
+      expect(getByTestId('mica-consent-review-details-toggle')).toBeOnTheScreen();
+    });
+
+    expect(queryByText('John Doe', { exact: false })).not.toBeOnTheScreen();
+    expect(queryByText(/123 Main St/)).not.toBeOnTheScreen();
+  });
+
+  it('expands and collapses personal details when toggle is pressed', async () => {
+    const { getByText, queryByText, getByTestId } = renderScreen();
+
+    await waitFor(() => {
+      expect(getByTestId('mica-consent-review-details-toggle')).toBeOnTheScreen();
+    });
+
+    expect(queryByText('John Doe', { exact: false })).not.toBeOnTheScreen();
+
+    fireEvent.press(getByTestId('mica-consent-review-details-toggle'));
+
+    await waitFor(() => {
+      expect(getByText('John Doe', { exact: false })).toBeOnTheScreen();
+    });
+
+    fireEvent.press(getByTestId('mica-consent-review-details-toggle'));
+
+    await waitFor(() => {
+      expect(queryByText('John Doe', { exact: false })).not.toBeOnTheScreen();
+    });
   });
 });

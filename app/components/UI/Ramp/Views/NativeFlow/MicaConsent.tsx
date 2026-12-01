@@ -4,7 +4,7 @@
  */
 
 import React, { useCallback, useRef, useState } from 'react';
-import { View, Linking } from 'react-native';
+import { View, Linking, TouchableOpacity } from 'react-native';
 import {
   Text,
   TextVariant,
@@ -12,6 +12,9 @@ import {
   Checkbox,
   FontWeight,
   TextButton,
+  Icon,
+  IconName,
+  IconSize,
 } from '@metamask/design-system-react-native';
 import { useStyles } from '../../../../hooks/useStyles';
 import { useParams } from '../../../../../util/navigation/navUtils';
@@ -137,6 +140,7 @@ const MicaConsent = (): React.JSX.Element => {
   );
 
   const [userDetailsFailed, setUserDetailsFailed] = useState(false);
+  const [isDetailsExpanded, setIsDetailsExpanded] = useState(false);
   const isMountedRef = useRef(true);
 
   const loadUserDetails = useCallback(async () => {
@@ -239,11 +243,25 @@ const MicaConsent = (): React.JSX.Element => {
       ]
     : [];
 
+  const descriptionParts = strings('deposit.mica.description').split(
+    'Transak GmbH',
+  );
+
   return (
     <MicaKycFormLayout
       headerTitle={strings('deposit.source_of_income.header_title')}
       title={strings('deposit.mica.continueWithTransak')}
-      subtitle={strings('deposit.mica.description')}
+      subtitle={
+        <>
+          <Text variant={TextVariant.BodyMd} style={styles.description}>
+            {descriptionParts[0]}
+            <Text variant={TextVariant.BodyMd} fontWeight={FontWeight.Bold}>
+              Transak GmbH
+            </Text>
+            {descriptionParts[1]}
+          </Text>
+        </>
+      }
       error={error}
       errorRetry={
         bannerRetryHandler
@@ -261,30 +279,67 @@ const MicaConsent = (): React.JSX.Element => {
     >
       <View>
         <Text variant={TextVariant.HeadingSm} style={styles.sectionTitle}>
-          {strings('deposit.mica.reviewYourInformation')}
+          {strings('deposit.mica.detailsChangedQuestion')}
         </Text>
-        <Box style={styles.userDataBox} twClassName="rounded-lg">
-          {userDetails ? (
-            userDataRows.map(({ label, value }) => (
-              <Text
-                key={label}
-                variant={TextVariant.BodyMd}
-                style={styles.userDataRow}
-              >
-                <Text variant={TextVariant.BodyMd} fontWeight={FontWeight.Bold}>
-                  {label}:{' '}
-                </Text>
-                {value}
+
+        <TouchableOpacity
+          style={styles.collapsibleRow}
+          onPress={() => setIsDetailsExpanded(!isDetailsExpanded)}
+          testID="mica-consent-review-details-toggle"
+          accessibilityRole="button"
+          accessibilityState={{ expanded: isDetailsExpanded }}
+          accessibilityLabel={strings('deposit.mica.reviewDetailsTitle')}
+        >
+          <View style={styles.collapsibleRowContent}>
+            <View style={styles.collapsibleRowText}>
+              <Text variant={TextVariant.BodyMdMedium}>
+                {strings('deposit.mica.reviewDetailsTitle')}
               </Text>
-            ))
-          ) : (
-            <Text variant={TextVariant.BodyMd}>
-              {userDetailsFailed
-                ? strings('deposit.mica.userDetailsError')
-                : strings('deposit.mica.loadingDetails')}
-            </Text>
-          )}
-        </Box>
+              <Text
+                variant={TextVariant.BodySm}
+                style={styles.collapsibleRowSubtitle}
+              >
+                {strings('deposit.mica.reviewDetailsSubtitle')}
+              </Text>
+            </View>
+            <Icon
+              name={
+                isDetailsExpanded ? IconName.ArrowUp : IconName.ArrowDown
+              }
+              size={IconSize.Md}
+              style={styles.collapsibleRowIcon}
+            />
+          </View>
+        </TouchableOpacity>
+
+        {isDetailsExpanded && (
+          <Box style={styles.userDataBox} twClassName="rounded-lg">
+            {userDetails ? (
+              userDataRows.map(({ label, value }) => (
+                <Text
+                  key={label}
+                  variant={TextVariant.BodyMd}
+                  style={styles.userDataRow}
+                >
+                  <Text
+                    variant={TextVariant.BodyMd}
+                    fontWeight={FontWeight.Bold}
+                  >
+                    {label}:{' '}
+                  </Text>
+                  {value}
+                </Text>
+              ))
+            ) : (
+              <Text variant={TextVariant.BodyMd}>
+                {userDetailsFailed
+                  ? strings('deposit.mica.userDetailsError')
+                  : strings('deposit.mica.loadingDetails')}
+              </Text>
+            )}
+          </Box>
+        )}
+
         <Text variant={TextVariant.BodySm} style={styles.supportNotice}>
           {strings('deposit.mica_consent.support_notice_prefix')}{' '}
           <Text

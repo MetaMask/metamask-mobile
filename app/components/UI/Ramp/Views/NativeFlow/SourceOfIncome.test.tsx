@@ -25,12 +25,6 @@ jest.mock('../../../../../../locales/i18n', () => ({
   I18nEvents: { addListener: jest.fn() },
 }));
 
-jest.mock('../../../../hooks/useFormatters', () => ({
-  useFormatters: () => ({
-    formatCurrency: (_amount: number, currency: string) =>
-      currency === 'EUR' ? '€0.00' : `${currency}0.00`,
-  }),
-}));
 
 const mockMetadata = buildMicaMetadata({
   sourceOfFundsTypeOptions: [
@@ -123,15 +117,15 @@ describe('SourceOfIncome', () => {
     });
   });
 
-  it('renders monthly volume and source of funds only', async () => {
-    const { getByText, queryByText } = renderScreen();
+  it('renders monthly volume dropdown and source of funds only', async () => {
+    const { getByTestId, queryByText } = renderScreen();
 
     await waitFor(() => {
       expect(
-        getByText('deposit.source_of_income.monthly_volume_label'),
+        getByTestId('source-of-income-monthly-volume-select'),
       ).toBeOnTheScreen();
       expect(
-        getByText('deposit.source_of_income.source_of_funds_label'),
+        getByTestId('source-of-income-source-of-funds-select'),
       ).toBeOnTheScreen();
       expect(
         queryByText('deposit.source_of_income.employment_status_label'),
@@ -142,24 +136,35 @@ describe('SourceOfIncome', () => {
     });
   });
 
-  it('shows the fiat currency symbol inside the monthly volume field', async () => {
-    const { getByText } = renderScreen();
+  it('opens the option selector sheet with the monthly volume ranges', async () => {
+    const { getByTestId } = renderScreen();
 
-    await waitFor(() => {
-      expect(getByText('€')).toBeOnTheScreen();
-    });
-  });
+    fireEvent.press(getByTestId('source-of-income-monthly-volume-select'));
 
-  it('uses the estimate hint as the monthly volume placeholder', async () => {
-    const { getByPlaceholderText } = renderScreen();
-
-    await waitFor(() => {
-      expect(
-        getByPlaceholderText(
-          'deposit.source_of_income.monthly_volume_placeholder',
-        ),
-      ).toBeOnTheScreen();
-    });
+    expect(mockNavigate).toHaveBeenCalledWith(
+      'MockRoute',
+      expect.objectContaining({
+        title: 'deposit.source_of_income.monthly_volume_label',
+        options: [
+          {
+            name: 'deposit.source_of_income.monthly_volume_under_1000',
+            value: '1000',
+          },
+          {
+            name: 'deposit.source_of_income.monthly_volume_1000_5000',
+            value: '5000',
+          },
+          {
+            name: 'deposit.source_of_income.monthly_volume_5000_10000',
+            value: '10000',
+          },
+          {
+            name: 'deposit.source_of_income.monthly_volume_over_10000',
+            value: '10001',
+          },
+        ],
+      }),
+    );
   });
 
   it('opens the option selector sheet with the source of funds options', async () => {
@@ -282,14 +287,20 @@ describe('SourceOfIncome', () => {
   const fillAndSubmit = async (
     utils: ReturnType<typeof renderScreen>,
   ): Promise<void> => {
-    fireEvent.changeText(
-      utils.getByTestId('source-of-income-monthly-volume-input'),
-      '1000',
+    fireEvent.press(
+      utils.getByTestId('source-of-income-monthly-volume-select'),
     );
+    let params = mockNavigate.mock.calls[0][1] as {
+      onSelect: (value: string) => void;
+    };
+    act(() => {
+      params.onSelect('5000');
+    });
+
     fireEvent.press(
       utils.getByTestId('source-of-income-source-of-funds-select'),
     );
-    const params = mockNavigate.mock.calls[0][1] as {
+    params = mockNavigate.mock.calls[1][1] as {
       onSelect: (value: string) => void;
     };
     act(() => {
@@ -307,7 +318,7 @@ describe('SourceOfIncome', () => {
 
     await fillAndSubmit(utils);
 
-    expect(mockSubmitSourceOfIncome).toHaveBeenCalledWith('1000', 'savings');
+    expect(mockSubmitSourceOfIncome).toHaveBeenCalledWith('5000', 'savings');
     expect(mockGetKycRequirement).toHaveBeenCalledWith('test-quote-id');
     expect(mockRouteAfterAuthentication).toHaveBeenCalledWith(
       mockUseParamsReturn.quote,
@@ -359,13 +370,6 @@ describe('SourceOfIncome', () => {
     ).toBeOnTheScreen();
   });
 
-  it('does not render a currency symbol when the quote has no fiat currency', () => {
-    mockUseParamsReturn.quote = { quoteId: 'test-quote-id', fiatAmount: 100 };
-
-    const { queryByText } = renderScreen();
-
-    expect(queryByText('€')).not.toBeOnTheScreen();
-  });
 
   describe('input validation', () => {
     const selectSourceOfFunds = (
@@ -382,60 +386,22 @@ describe('SourceOfIncome', () => {
       });
     };
 
-    it.each([['0'], ['-25'], ['abc']])(
-      'rejects a monthly volume of "%s" without submitting',
-      async (volume) => {
-        const utils = renderScreen();
-        fireEvent.changeText(
-          utils.getByTestId('source-of-income-monthly-volume-input'),
-          volume,
-        );
-        selectSourceOfFunds(utils);
-
-        await act(async () => {
-          fireEvent.press(
-            utils.getByText('deposit.source_of_income.continue_button'),
-          );
-        });
-
-        expect(
-          utils.getByText('deposit.mica.monthlyVolumeInvalid'),
-        ).toBeOnTheScreen();
-        expect(mockSubmitSourceOfIncome).not.toHaveBeenCalled();
-        expect(mockRouteAfterAuthentication).not.toHaveBeenCalled();
-      },
-    );
-
-    it('clears a previous validation error when the form is submitted again', async () => {
-      const utils = renderScreen();
-      const volumeInput = utils.getByTestId(
-        'source-of-income-monthly-volume-input',
+    const selectMonthlyVolume = (
+      utils: ReturnType<typeof renderScreen>,
+      value: string,
+    ): void => {
+      fireEvent.press(
+        utils.getByTestId('source-of-income-monthly-volume-select'),
       );
-      fireEvent.changeText(volumeInput, '0');
-      selectSourceOfFunds(utils);
-      await act(async () => {
-        fireEvent.press(
-          utils.getByText('deposit.source_of_income.continue_button'),
-        );
+      const params = mockNavigate.mock.calls[0][1] as {
+        onSelect: (value: string) => void;
+      };
+      act(() => {
+        params.onSelect(value);
       });
-      expect(
-        utils.getByText('deposit.mica.monthlyVolumeInvalid'),
-      ).toBeOnTheScreen();
+    };
 
-      fireEvent.changeText(volumeInput, '500');
-      await act(async () => {
-        fireEvent.press(
-          utils.getByText('deposit.source_of_income.continue_button'),
-        );
-      });
-
-      expect(
-        utils.queryByText('deposit.mica.monthlyVolumeInvalid'),
-      ).not.toBeOnTheScreen();
-      expect(mockSubmitSourceOfIncome).toHaveBeenCalledWith('500', 'savings');
-    });
-
-    it('requires a monthly volume when the handler runs with an empty field', async () => {
+    it('requires a monthly volume when the handler runs without one selected', async () => {
       const utils = renderScreen();
 
       await act(async () => {
@@ -443,17 +409,14 @@ describe('SourceOfIncome', () => {
       });
 
       expect(
-        utils.getByText('deposit.mica.monthlyVolumeInvalid'),
+        utils.getByText('deposit.mica.monthlyVolumeRequired'),
       ).toBeOnTheScreen();
       expect(mockSubmitSourceOfIncome).not.toHaveBeenCalled();
     });
 
     it('requires a source of funds when the handler runs without one selected', async () => {
       const utils = renderScreen();
-      fireEvent.changeText(
-        utils.getByTestId('source-of-income-monthly-volume-input'),
-        '1000',
-      );
+      selectMonthlyVolume(utils, '5000');
 
       await act(async () => {
         await mockLayoutProps.mock.lastCall?.[0].onSubmit();
@@ -464,6 +427,82 @@ describe('SourceOfIncome', () => {
       ).toBeOnTheScreen();
       expect(mockSubmitSourceOfIncome).not.toHaveBeenCalled();
       expect(mockRouteAfterAuthentication).not.toHaveBeenCalled();
+    });
+
+    it('clears a previous validation error when the form is submitted again', async () => {
+      const utils = renderScreen();
+      await act(async () => {
+        await mockLayoutProps.mock.lastCall?.[0].onSubmit();
+      });
+
+      await waitFor(() => {
+        expect(
+          utils.getByText('deposit.mica.monthlyVolumeRequired'),
+        ).toBeOnTheScreen();
+      });
+
+      selectMonthlyVolume(utils, '1000');
+      selectSourceOfFunds(utils);
+      await act(async () => {
+        fireEvent.press(
+          utils.getByText('deposit.source_of_income.continue_button'),
+        );
+      });
+
+      await waitFor(() => {
+        expect(
+          utils.queryByText('deposit.mica.monthlyVolumeRequired'),
+        ).not.toBeOnTheScreen();
+      });
+      expect(mockSubmitSourceOfIncome).toHaveBeenCalledWith('1000', 'savings');
+    });
+
+    it('submits with "1000" for under €1,000 range', async () => {
+      const utils = renderScreen();
+      selectMonthlyVolume(utils, '1000');
+      selectSourceOfFunds(utils);
+      await act(async () => {
+        fireEvent.press(
+          utils.getByText('deposit.source_of_income.continue_button'),
+        );
+      });
+      expect(mockSubmitSourceOfIncome).toHaveBeenCalledWith('1000', 'savings');
+    });
+
+    it('submits with "5000" for €1,000 – €5,000 range', async () => {
+      const utils = renderScreen();
+      selectMonthlyVolume(utils, '5000');
+      selectSourceOfFunds(utils);
+      await act(async () => {
+        fireEvent.press(
+          utils.getByText('deposit.source_of_income.continue_button'),
+        );
+      });
+      expect(mockSubmitSourceOfIncome).toHaveBeenCalledWith('5000', 'savings');
+    });
+
+    it('submits with "10000" for €5,000 – €10,000 range', async () => {
+      const utils = renderScreen();
+      selectMonthlyVolume(utils, '10000');
+      selectSourceOfFunds(utils);
+      await act(async () => {
+        fireEvent.press(
+          utils.getByText('deposit.source_of_income.continue_button'),
+        );
+      });
+      expect(mockSubmitSourceOfIncome).toHaveBeenCalledWith('10000', 'savings');
+    });
+
+    it('submits with "10001" for over €10,000 range', async () => {
+      const utils = renderScreen();
+      selectMonthlyVolume(utils, '10001');
+      selectSourceOfFunds(utils);
+      await act(async () => {
+        fireEvent.press(
+          utils.getByText('deposit.source_of_income.continue_button'),
+        );
+      });
+      expect(mockSubmitSourceOfIncome).toHaveBeenCalledWith('10001', 'savings');
     });
   });
 });

@@ -2,18 +2,9 @@
  * Collects source of funds and monthly volume for MiCA SOURCE_OF_INCOME form.
  */
 
-import React, { useCallback, useMemo, useState } from 'react';
-import { View } from 'react-native';
-import {
-  Text,
-  TextVariant,
-  Label,
-  TextField,
-} from '@metamask/design-system-react-native';
-import { useStyles } from '../../../../hooks/useStyles';
+import React, { useCallback, useState } from 'react';
 import { useParams } from '../../../../../util/navigation/navUtils';
 import { strings } from '../../../../../../locales/i18n';
-import { useFormatters } from '../../../../hooks/useFormatters';
 import type {
   TransakAdditionalRequirement,
   TransakBuyQuote,
@@ -22,7 +13,6 @@ import { useTransakController } from '../../hooks/useTransakController';
 import { useMicaFormRetry } from '../../hooks/useMicaFormRetry';
 import { useMicaSubmit } from '../../hooks/useMicaSubmit';
 import OptionSelectField from './components/OptionSelectField';
-import styleSheet from './SourceOfIncome.styles';
 import { KYC_STEP } from '../../utils/kycProgress';
 import MicaKycFormLayout from './MicaKycFormLayout';
 
@@ -37,8 +27,26 @@ export interface SourceOfIncomeParams {
   headlessSessionId?: string;
 }
 
+const MONTHLY_VOLUME_RANGES: { name: string; value: string }[] = [
+  {
+    name: strings('deposit.source_of_income.monthly_volume_under_1000'),
+    value: '1000',
+  },
+  {
+    name: strings('deposit.source_of_income.monthly_volume_1000_5000'),
+    value: '5000',
+  },
+  {
+    name: strings('deposit.source_of_income.monthly_volume_5000_10000'),
+    value: '10000',
+  },
+  {
+    name: strings('deposit.source_of_income.monthly_volume_over_10000'),
+    value: '10001',
+  },
+];
+
 const SourceOfIncome = (): React.JSX.Element => {
-  const { styles, theme } = useStyles(styleSheet, {});
   const { quote, quoteId, metadata, headlessSessionId } =
     useParams<SourceOfIncomeParams>();
   const {
@@ -56,17 +64,8 @@ const SourceOfIncome = (): React.JSX.Element => {
     submitError: strings('deposit.mica.sourceOfIncomeSubmitError'),
     logContext: 'SourceOfIncome',
   });
-  const { formatCurrency } = useFormatters();
 
-  const currencySymbol = useMemo(() => {
-    if (!quote?.fiatCurrency) return '';
-    // Format a zero amount and keep only the symbol (e.g. "€0.00" -> "€").
-    return formatCurrency(0, quote.fiatCurrency, {
-      currencyDisplay: 'narrowSymbol',
-    }).replace(/[0-9.,\s\u00A0]/g, '');
-  }, [formatCurrency, quote?.fiatCurrency]);
-
-  const [monthlyVolume, setMonthlyVolume] = useState('');
+  const [monthlyVolumeRange, setMonthlyVolumeRange] = useState('');
   const [sourceOfFundsType, setSourceOfFundsType] = useState('');
 
   const sourceOfFundsOptions: { name: string; value: string }[] =
@@ -87,12 +86,8 @@ const SourceOfIncome = (): React.JSX.Element => {
   const handleSubmit = useCallback(async () => {
     setError(null);
 
-    if (
-      !monthlyVolume ||
-      Number.isNaN(Number(monthlyVolume)) ||
-      Number(monthlyVolume) <= 0
-    ) {
-      setError(strings('deposit.mica.monthlyVolumeInvalid'));
+    if (!monthlyVolumeRange) {
+      setError(strings('deposit.mica.monthlyVolumeRequired'));
       return;
     }
     if (!sourceOfFundsType) {
@@ -101,17 +96,17 @@ const SourceOfIncome = (): React.JSX.Element => {
     }
 
     await submit(async () =>
-      submitSourceOfIncomeController(monthlyVolume, sourceOfFundsType),
+      submitSourceOfIncomeController(monthlyVolumeRange, sourceOfFundsType),
     );
   }, [
-    monthlyVolume,
+    monthlyVolumeRange,
     sourceOfFundsType,
     setError,
     submit,
     submitSourceOfIncomeController,
   ]);
 
-  const isFormValid = monthlyVolume && sourceOfFundsType;
+  const isFormValid = monthlyVolumeRange && sourceOfFundsType;
 
   return (
     <MicaKycFormLayout
@@ -137,32 +132,16 @@ const SourceOfIncome = (): React.JSX.Element => {
       isSubmitDisabled={!isFormValid}
       onSubmit={handleSubmit}
     >
-      <View>
-        <Label style={styles.fieldLabel}>
-          {strings('deposit.source_of_income.monthly_volume_label')}
-        </Label>
-        <TextField
-          testID="source-of-income-monthly-volume-input"
-          value={monthlyVolume}
-          onChangeText={setMonthlyVolume}
-          placeholder={strings(
-            'deposit.source_of_income.monthly_volume_placeholder',
-          )}
-          startAccessory={
-            currencySymbol ? (
-              <Text variant={TextVariant.BodyMd}>{currencySymbol}</Text>
-            ) : undefined
-          }
-          inputProps={{
-            keyboardType: 'numeric',
-            autoCapitalize: 'none',
-            keyboardAppearance: theme.themeAppearance,
-            accessibilityLabel: strings(
-              'deposit.source_of_income.monthly_volume_label',
-            ),
-          }}
-        />
-      </View>
+      <OptionSelectField
+        label={strings('deposit.source_of_income.monthly_volume_label')}
+        placeholder={strings(
+          'deposit.source_of_income.monthly_volume_placeholder',
+        )}
+        options={MONTHLY_VOLUME_RANGES}
+        selectedValue={monthlyVolumeRange}
+        onValueChange={setMonthlyVolumeRange}
+        testID="source-of-income-monthly-volume-select"
+      />
 
       <OptionSelectField
         label={strings('deposit.source_of_income.source_of_funds_label')}
