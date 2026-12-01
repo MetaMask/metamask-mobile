@@ -31,6 +31,7 @@ function mockImmersveState(
     isReconciling: false,
     isKycUnderReview: false,
     hasPendingAction: false,
+    needsKycReverify: false,
     provisioningView: 'hidden',
     setupStep: null,
     isEnableCardPending: false,
@@ -87,6 +88,17 @@ describe('useCardEnableCard', () => {
     const { result } = renderHook(() => useCardEnableCard(PROVISIONING_DATA));
 
     expect(result.current.enableCard).toBeNull();
+  });
+
+  it('exposes the Immersve handler for re-verification without an Enable card button', () => {
+    mockActiveProvider(CardProviderIds.Immersve);
+    mockImmersveState({ canEnableCard: false, needsKycReverify: true });
+
+    const { result } = renderHook(() => useCardEnableCard(PROVISIONING_DATA));
+
+    expect(result.current.canEnableCard).toBe(false);
+    expect(result.current.needsKycReverify).toBe(true);
+    expect(result.current.enableCard).toBe(mockEnableCard);
   });
 
   it('keeps the default provisioning banner for a non-Immersve provider', () => {

@@ -996,7 +996,11 @@ const CardHome = () => {
       ),
   );
   const hasAlertSectionBanners = dashboardAlerts.some((a) => {
-    if (a.type === 'close_to_spending_limit' || a.type === 'kyc_pending') {
+    if (
+      a.type === 'close_to_spending_limit' ||
+      a.type === 'kyc_pending' ||
+      a.type === 'kyc_action_required'
+    ) {
       return true;
     }
     if (a.type === 'card_provisioning') {
@@ -1135,6 +1139,7 @@ const CardHome = () => {
                     onDismissSpendingLimitWarning={() =>
                       setIsSpendingLimitWarningDismissed(true)
                     }
+                    onContinueVerification={enableCard ?? undefined}
                     provisioningView={provisioningView}
                   />
                 ) : null}

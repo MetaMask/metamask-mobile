@@ -16,6 +16,8 @@ export interface CardEnableCardState {
   enableCard: (() => void) | null;
   provisioningView: CardProvisioningView;
   setupStep: CardSetupStep | null;
+  /** The cardholder has a card, but the provider asks them to verify again. */
+  needsKycReverify: boolean;
   /** True while a Money account funding approval is running in the background. */
   isEnableCardPending: boolean;
   /**
@@ -43,6 +45,7 @@ const DEFAULT_STATE: CardEnableCardState = {
   enableCard: null,
   provisioningView: 'provisioning',
   setupStep: null,
+  needsKycReverify: false,
   isEnableCardPending: false,
   isProvisioningPollActive: false,
   recheck: noop,
@@ -70,9 +73,13 @@ export function useCardEnableCard(
     }
     return {
       canEnableCard: immersve.canEnableCard,
-      enableCard: immersve.canEnableCard ? immersve.enableCard : null,
+      enableCard:
+        immersve.canEnableCard || immersve.needsKycReverify
+          ? immersve.enableCard
+          : null,
       provisioningView: immersve.provisioningView,
       setupStep: immersve.setupStep,
+      needsKycReverify: immersve.needsKycReverify,
       isEnableCardPending: immersve.isEnableCardPending,
       isProvisioningPollActive: immersve.isProvisioningPollActive,
       recheck: immersve.recheck,
@@ -84,6 +91,7 @@ export function useCardEnableCard(
     immersve.enableCard,
     immersve.provisioningView,
     immersve.setupStep,
+    immersve.needsKycReverify,
     immersve.isEnableCardPending,
     immersve.isProvisioningPollActive,
     immersve.recheck,

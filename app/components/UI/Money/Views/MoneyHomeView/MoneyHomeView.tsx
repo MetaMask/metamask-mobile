@@ -452,6 +452,7 @@ const MoneyHomeView = () => {
     enableCard,
     provisioningView,
     setupStep,
+    needsKycReverify,
     isEnableCardPending,
     markCardFlowOpened,
   } = useCardEnableCard(cardHomeData, {
@@ -465,6 +466,7 @@ const MoneyHomeView = () => {
     ),
     provisioningView,
     setupStep,
+    needsKycReverify,
   });
 
   const isMoneyAccountFunded = Boolean(
