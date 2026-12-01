@@ -19,7 +19,6 @@
  *   - Shape A/B I/O boundary mocks (SDK, wallet, subscriptions, readiness)
  *   - React Native runtime modules that do not affect perps logic
  *   - MMDS `toast()` implementation, captured for assertions
- *   - ToastContext ref (legacy CL toasts, if any remain)
  */
 
 jest.mock('react-native-reanimated', () => {
@@ -128,7 +127,6 @@ import renderWithProvider, {
   type DeepPartial,
 } from '../../../../app/util/test/renderWithProvider';
 import type { RootState } from '../../../../app/reducers';
-import { ToastContext } from '../../../../app/component-library/components/Toast';
 import {
   PerpsConnectionContext,
   type PerpsConnectionContextValue,
@@ -137,7 +135,6 @@ import {
   PerpsStreamProvider,
   type PerpsStreamManager,
 } from '../../../../app/components/UI/Perps/providers/PerpsStreamManager';
-import type { ToastRef } from '../../../../app/component-library/components/Toast/Toast.types';
 import { AccessRestrictedProvider } from '../../../../app/components/UI/Compliance';
 import Routes from '../../../../app/constants/navigation/Routes';
 import { initialStatePerps } from '../../../component-view/presets/perpsStatePreset';
@@ -358,12 +355,6 @@ export function buildPerpsComponentHarness(
     [ToastOptionsForHarness]
   >;
   const closeToast = toast.dismiss as unknown as jest.Mock<void, []>;
-  const toastRef: React.RefObject<ToastRef | null> = {
-    current: {
-      showToast: showToast as unknown as ToastRef['showToast'],
-      closeToast,
-    },
-  };
 
   const renderWithFlow = (
     component: React.ReactElement,
@@ -387,15 +378,13 @@ export function buildPerpsComponentHarness(
       >
         <QueryClientBoundary>
           <HardwareWalletContext.Provider value={testHardwareWalletValue}>
-            <ToastContext.Provider value={{ toastRef }}>
-              <AccessRestrictedProvider>
-                <PerpsConnectionContext.Provider value={testConnectionValue}>
-                  <PerpsStreamProvider testStreamManager={streamManager}>
-                    {component}
-                  </PerpsStreamProvider>
-                </PerpsConnectionContext.Provider>
-              </AccessRestrictedProvider>
-            </ToastContext.Provider>
+            <AccessRestrictedProvider>
+              <PerpsConnectionContext.Provider value={testConnectionValue}>
+                <PerpsStreamProvider testStreamManager={streamManager}>
+                  {component}
+                </PerpsStreamProvider>
+              </PerpsConnectionContext.Provider>
+            </AccessRestrictedProvider>
           </HardwareWalletContext.Provider>
         </QueryClientBoundary>
       </SafeAreaProvider>
