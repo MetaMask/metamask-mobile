@@ -70,7 +70,7 @@ const IndicatorBar: React.FC<IndicatorBarProps> = ({
         <Icon
           name={IconName.ArrowDown}
           size={IconSize.Xs}
-          twClassName="text-icon-alternative"
+          className="text-icon-alternative"
         />
       </Pressable>
 

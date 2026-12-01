@@ -28,7 +28,8 @@ export function getIndicatorDefinition(
   name: string,
 ): IndicatorDefinitionCfg | undefined {
   if (!definitions) return undefined;
-  return Object.prototype.hasOwnProperty.call(definitions, name)
+  // Object.hasOwn is ES2022; older Android System WebViews (minSdk 24) lack it.
+  return Object.keys(definitions).includes(name)
     ? definitions[name]
     : undefined;
 }
