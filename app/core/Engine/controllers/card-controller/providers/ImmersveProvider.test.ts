@@ -1264,6 +1264,83 @@ describe('ImmersveProvider', () => {
       expect(result.cardId).toBe('card-1');
     });
 
+    it('createCard sends one POST when called concurrently', async () => {
+      const { provider, service } = createProvider();
+      service.get.mockResolvedValue({ items: [] });
+      service.post.mockResolvedValue({ cardId: 'card-1' });
+
+      const [first, second] = await Promise.all([
+        provider.createCard('fs-1', TOKENS),
+        provider.createCard('fs-1', TOKENS),
+      ]);
+
+      expect(service.post).toHaveBeenCalledTimes(1);
+      expect(first.cardId).toBe('card-1');
+      expect(second.cardId).toBe('card-1');
+    });
+
+    it('createCard returns the card it just created while the card list lags', async () => {
+      const { provider, service } = createProvider();
+      service.get.mockResolvedValue({ items: [] });
+      service.post.mockResolvedValue({ cardId: 'card-1' });
+
+      await provider.createCard('fs-1', TOKENS);
+      const result = await provider.createCard('fs-1', TOKENS);
+
+      expect(service.post).toHaveBeenCalledTimes(1);
+      expect(result.cardId).toBe('card-1');
+    });
+
+    it('createCard posts a replacement when the just-created card was cancelled', async () => {
+      const { provider, service } = createProvider();
+      service.get.mockResolvedValueOnce({ items: [] }).mockResolvedValueOnce({
+        items: [{ ...activeCard, id: 'card-1', status: 'cancelled' }],
+      });
+      service.post
+        .mockResolvedValueOnce({ cardId: 'card-1' })
+        .mockResolvedValueOnce({ cardId: 'card-2' });
+
+      await provider.createCard('fs-1', TOKENS);
+      const result = await provider.createCard('fs-1', TOKENS);
+
+      expect(service.post).toHaveBeenCalledTimes(2);
+      expect(result.cardId).toBe('card-2');
+    });
+
+    it('createCard posts again once the created card window has passed', async () => {
+      jest.useFakeTimers();
+      try {
+        const { provider, service } = createProvider();
+        service.get.mockResolvedValue({ items: [] });
+        service.post
+          .mockResolvedValueOnce({ cardId: 'card-1' })
+          .mockResolvedValueOnce({ cardId: 'card-2' });
+
+        await provider.createCard('fs-1', TOKENS);
+        jest.advanceTimersByTime(5 * 60 * 1000 + 1);
+        const result = await provider.createCard('fs-1', TOKENS);
+
+        expect(service.post).toHaveBeenCalledTimes(2);
+        expect(result.cardId).toBe('card-2');
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it('createCard posts again after a failed create', async () => {
+      const { provider, service } = createProvider();
+      service.get.mockResolvedValue({ items: [] });
+      service.post
+        .mockRejectedValueOnce(new Error('boom'))
+        .mockResolvedValueOnce({ cardId: 'card-1' });
+
+      await expect(provider.createCard('fs-1', TOKENS)).rejects.toThrow();
+      const result = await provider.createCard('fs-1', TOKENS);
+
+      expect(service.post).toHaveBeenCalledTimes(2);
+      expect(result.cardId).toBe('card-1');
+    });
+
     it('createCard reuses the existing card instead of issuing a duplicate', async () => {
       const { provider, service } = createProvider();
       service.get.mockResolvedValue({ items: [activeCard] });
@@ -1423,8 +1500,14 @@ describe('ImmersveProvider', () => {
       cardDetail?: unknown;
       fundingSource?: unknown;
       fundingSources?: unknown;
+      kycProfile?: unknown | Error;
     }) =>
     (path: string) => {
+      if (path.endsWith('/kyc-profile')) {
+        return responses.kycProfile instanceof Error
+          ? Promise.reject(responses.kycProfile)
+          : Promise.resolve(responses.kycProfile ?? {});
+      }
       if (path.includes('/cards?')) return Promise.resolve(responses.cards);
       if (path.includes('/funding-source/'))
         return Promise.resolve(responses.fundingSource);
@@ -1459,6 +1542,85 @@ describe('ImmersveProvider', () => {
       expect(data.alerts).toStrictEqual([
         { type: 'card_provisioning', dismissable: false },
       ]);
+    });
+
+    it('maps the KYC profile region to supportRegion without setting account', async () => {
+      const { provider, service } = createProvider();
+      service.get.mockImplementation(
+        routeGet({
+          cards: { items: [activeCard] },
+          cardDetail: activeCardDetail,
+          fundingSource: fundingSourceDetail,
+          kycProfile: { id: 'kyc-1', accountId: 'cardholder-1', region: 'gb' },
+        }),
+      );
+
+      const data = await provider.getCardHomeData('0xabc', TOKENS);
+
+      expect(service.get).toHaveBeenCalledWith(
+        '/api/accounts/cardholder-1/kyc-profile',
+        TOKENS,
+      );
+      expect(data.supportRegion).toBe('GB');
+      expect(data.account).toBeNull();
+    });
+
+    it('returns the region for users still onboarding without a card', async () => {
+      const { provider, service } = createProvider();
+      service.get.mockImplementation(
+        routeGet({
+          cards: { items: [] },
+          kycProfile: { region: 'NZ' },
+        }),
+      );
+
+      const data = await provider.getCardHomeData('0xabc', TOKENS);
+
+      expect(data.supportRegion).toBe('NZ');
+      expect(data.account).toBeNull();
+      expect(data.alerts).toStrictEqual([
+        { type: 'card_provisioning', dismissable: false },
+      ]);
+    });
+
+    it('falls back to the card regionCode when the KYC profile call fails', async () => {
+      const { provider, service } = createProvider();
+      service.get.mockImplementation(
+        routeGet({
+          cards: { items: [{ ...activeCard, regionCode: 'gb' }] },
+          cardDetail: activeCardDetail,
+          fundingSource: fundingSourceDetail,
+          kycProfile: new CardApiError(
+            403,
+            '/api/accounts/cardholder-1/kyc-profile',
+            'forbidden',
+          ),
+        }),
+      );
+
+      const data = await provider.getCardHomeData('0xabc', TOKENS);
+
+      expect(data.card).not.toBeNull();
+      expect(data.supportRegion).toBe('GB');
+      expect(data.account).toBeNull();
+    });
+
+    it('leaves supportRegion null when neither the KYC profile nor the card has a region', async () => {
+      const { provider, service } = createProvider();
+      service.get.mockImplementation(
+        routeGet({
+          cards: { items: [activeCard] },
+          cardDetail: activeCardDetail,
+          fundingSource: fundingSourceDetail,
+          kycProfile: new Error('network down'),
+        }),
+      );
+
+      const data = await provider.getCardHomeData('0xabc', TOKENS);
+
+      expect(data.card).not.toBeNull();
+      expect(data.supportRegion).toBeNull();
+      expect(data.account).toBeNull();
     });
 
     it('shares one card list request between concurrent callers', async () => {
