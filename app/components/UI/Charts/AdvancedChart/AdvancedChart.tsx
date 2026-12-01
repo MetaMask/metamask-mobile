@@ -34,22 +34,15 @@ import {
   type RNToWebViewMessage,
 } from './AdvancedChart.types';
 
-const openInAppBrowser = (url: string) => {
-  const fallback = () => {
-    try {
-      Linking.openURL(url);
-    } catch {
-      /* noop */
-    }
-  };
+const openInAppBrowser = async (url: string): Promise<void> => {
   try {
-    InAppBrowser.isAvailable()
-      .then((available) =>
-        available ? InAppBrowser.open(url) : Linking.openURL(url),
-      )
-      .catch(fallback);
+    if (await InAppBrowser.isAvailable()) {
+      await InAppBrowser.open(url);
+      return;
+    }
+    await Linking.openURL(url);
   } catch {
-    fallback();
+    await Linking.openURL(url).catch(() => undefined);
   }
 };
 
@@ -89,6 +82,8 @@ const AdvancedChart = forwardRef<AdvancedChartRef, AdvancedChartProps>(
       selectedMAs = [],
       positionLines,
       tradeMarkers,
+      avatarMarkers,
+      avatarImages,
       positionLineColors,
       chartType,
       showVolume = false,
@@ -104,6 +99,7 @@ const AdvancedChart = forwardRef<AdvancedChartRef, AdvancedChartProps>(
       onInitFailed,
       onCrosshairMove,
       onTradeMarkerPress,
+      onAvatarMarkerPress,
       onChartInteracted,
       onVisibleCandleCountChange,
       onChartTradingViewClicked,
@@ -158,6 +154,8 @@ const AdvancedChart = forwardRef<AdvancedChartRef, AdvancedChartProps>(
     const webViewLoadedRef = useRef(false);
     const prevPositionLinesRef = useRef(positionLines);
     const prevTradeMarkersRef = useRef(tradeMarkers);
+    const prevAvatarMarkersRef = useRef(avatarMarkers);
+    const prevAvatarImagesRef = useRef(avatarImages);
     const prevPositionLineColorsRef = useRef(positionLineColors);
     const prevChartTypeRef = useRef(chartType);
     const prevOhlcvDataRef = useRef<OHLCVBar[]>([]);
@@ -254,6 +252,8 @@ const AdvancedChart = forwardRef<AdvancedChartRef, AdvancedChartProps>(
       setLegendRendered(false);
       prevPositionLinesRef.current = undefined;
       prevTradeMarkersRef.current = undefined;
+      prevAvatarMarkersRef.current = undefined;
+      prevAvatarImagesRef.current = undefined;
       prevPositionLineColorsRef.current = undefined;
       prevChartTypeRef.current = undefined;
       prevOhlcvDataRef.current = [];
@@ -362,6 +362,8 @@ const AdvancedChart = forwardRef<AdvancedChartRef, AdvancedChartProps>(
       // Trade markers belong to the WebView session; clear so the fresh instance
       // re-posts them from scratch once it loads.
       prevTradeMarkersRef.current = undefined;
+      prevAvatarMarkersRef.current = undefined;
+      prevAvatarImagesRef.current = undefined;
     }, [useIntervalHotReload, ohlcvSeriesKey, resetWebViewSessionState]);
 
     // Technical-indicators path: remount only when `webViewInstanceKey` changes.
@@ -492,7 +494,7 @@ const AdvancedChart = forwardRef<AdvancedChartRef, AdvancedChartProps>(
           return;
         }
         tradingViewOpenInterceptRef.current = now;
-        openInAppBrowser(url);
+        void openInAppBrowser(url);
         onChartTradingViewClicked?.();
       },
       [onChartTradingViewClicked],
@@ -526,6 +528,8 @@ const AdvancedChart = forwardRef<AdvancedChartRef, AdvancedChartProps>(
             setLegendRendered(false);
             prevPositionLinesRef.current = undefined;
             prevTradeMarkersRef.current = undefined;
+            prevAvatarMarkersRef.current = undefined;
+            prevAvatarImagesRef.current = undefined;
             prevPositionLineColorsRef.current = undefined;
             prevChartTypeRef.current = undefined;
             clearLayoutSettleTimeout();
@@ -564,6 +568,10 @@ const AdvancedChart = forwardRef<AdvancedChartRef, AdvancedChartProps>(
 
           case 'TRADE_MARKER_PRESSED':
             onTradeMarkerPress?.(message.payload.id);
+            break;
+
+          case 'AVATAR_MARKER_PRESSED':
+            onAvatarMarkerPress?.(message.payload.ids);
             break;
 
           case 'CHART_INTERACTED':
@@ -642,6 +650,7 @@ const AdvancedChart = forwardRef<AdvancedChartRef, AdvancedChartProps>(
         onInitFailed,
         onCrosshairMove,
         onTradeMarkerPress,
+        onAvatarMarkerPress,
         onChartInteracted,
         onVisibleCandleCountChange,
         handleTradingViewOpen,
@@ -700,6 +709,8 @@ const AdvancedChart = forwardRef<AdvancedChartRef, AdvancedChartProps>(
           activeIndicatorsRef.current.clear();
           prevPositionLinesRef.current = undefined;
           prevTradeMarkersRef.current = undefined;
+          prevAvatarMarkersRef.current = undefined;
+          prevAvatarImagesRef.current = undefined;
           prevPositionLineColorsRef.current = undefined;
           prevChartTypeRef.current = undefined;
           prevOhlcvDataRef.current = [];
@@ -983,6 +994,28 @@ const AdvancedChart = forwardRef<AdvancedChartRef, AdvancedChartProps>(
         payload: { markers: tradeMarkers ?? null },
       });
     }, [tradeMarkers, chartReadyCount, postMessage]);
+
+    // Sync avatarMarkers prop (follower avatars, ASSETS-4102). Reference-
+    // compared like tradeMarkers, so parents should memoize the array.
+    useEffect(() => {
+      if (chartReadyCount === 0) return;
+      if (
+        avatarMarkers === prevAvatarMarkersRef.current &&
+        avatarImages === prevAvatarImagesRef.current
+      ) {
+        return;
+      }
+      prevAvatarMarkersRef.current = avatarMarkers;
+      prevAvatarImagesRef.current = avatarImages;
+
+      postMessage({
+        type: 'SET_AVATAR_MARKERS',
+        payload: {
+          markers: avatarMarkers ?? null,
+          avatars: avatarImages ?? null,
+        },
+      });
+    }, [avatarMarkers, avatarImages, chartReadyCount, postMessage]);
 
     // Sync chartType prop
     useEffect(() => {

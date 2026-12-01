@@ -40,6 +40,8 @@ export interface PositionSheetHeaderProps {
   onShare?: () => void;
   /** Shows a spinner in place of the share button while the link is made. */
   isSharing?: boolean;
+  /** Shows a leading back button. No back button when absent. */
+  onBack?: () => void;
   /**
    * Runs Follow's onboarding navigation, so the sheet can close first and
    * onboarding opens full screen.
@@ -53,8 +55,9 @@ const PositionSheetHeader = ({
   onPressTrader,
   onShare,
   isSharing = false,
+  onBack,
   runNavigation,
-}: PositionSheetHeaderProps) => {
+}: PositionSheetHeaderProps): React.JSX.Element => {
   const tw = useTailwind();
   const { isFollowing, toggleFollow } = useFollowToggle(author.id);
   const { followWithSetup } = useFollowWithNotificationSetup({
@@ -84,6 +87,17 @@ const PositionSheetHeader = ({
       twClassName="justify-between px-4 py-2 border-b border-muted"
       testID={PositionDetailsSheetSelectorsIDs.HEADER}
     >
+      {onBack ? (
+        <ButtonIcon
+          iconName={IconName.ArrowLeft}
+          size={ButtonIconSize.Md}
+          iconProps={{ color: IconColor.IconDefault }}
+          onPress={onBack}
+          accessibilityLabel={strings('navigation.back')}
+          testID={PositionDetailsSheetSelectorsIDs.BACK_BUTTON}
+          className="-ml-1 mr-2"
+        />
+      ) : null}
       <Pressable
         onPress={onPressTrader}
         accessibilityRole="button"
@@ -107,7 +121,7 @@ const PositionSheetHeader = ({
           <Text
             variant={TextVariant.HeadingSm}
             numberOfLines={1}
-            twClassName="shrink"
+            className="shrink"
             testID={PositionDetailsSheetSelectorsIDs.TITLE}
           >
             {author.username}
