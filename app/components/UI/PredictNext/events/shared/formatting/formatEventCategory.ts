@@ -9,10 +9,6 @@ const KNOWN_CATEGORY_KEYS: ReadonlyMap<string, string> = new Map(
     'science-and-technology':
       'predict_next.event.categories.science_and_technology',
     crypto: 'predict_next.event.categories.crypto',
-    culture: 'predict_next.event.categories.culture',
-    finance: 'predict_next.event.categories.finance',
-    tech: 'predict_next.event.categories.tech',
-    economics: 'predict_next.event.categories.economics',
   }),
 );
 
@@ -39,6 +35,7 @@ export const formatEventCategory = (category?: string): string | undefined => {
     return undefined;
   }
 
-  const key = KNOWN_CATEGORY_KEYS.get(trimmed.toLowerCase());
+  const normalized = trimmed.toLowerCase().replace(/[\s_]+/g, '-');
+  const key = KNOWN_CATEGORY_KEYS.get(normalized);
   return key === undefined ? formatFallbackCategory(trimmed) : strings(key);
 };

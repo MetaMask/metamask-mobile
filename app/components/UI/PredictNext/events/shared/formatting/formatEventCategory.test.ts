@@ -1,7 +1,15 @@
 import { strings } from '../../../../../../../locales/i18n';
 import { formatEventCategory } from './formatEventCategory';
 
+jest.mock('../../../../../../../locales/i18n', () => ({
+  strings: jest.fn((key: string) => `[translated:${key}]`),
+}));
+
 describe('formatEventCategory', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
   it.each([
     ['sports', 'predict_next.event.categories.sports'],
     ['politics', 'predict_next.event.categories.politics'],
@@ -12,14 +20,11 @@ describe('formatEventCategory', () => {
       'predict_next.event.categories.science_and_technology',
     ],
     ['crypto', 'predict_next.event.categories.crypto'],
-    ['culture', 'predict_next.event.categories.culture'],
-    ['finance', 'predict_next.event.categories.finance'],
-    ['tech', 'predict_next.event.categories.tech'],
-    ['economics', 'predict_next.event.categories.economics'],
   ])('translates the known category ID %s', (categoryId, translationKey) => {
     const result = formatEventCategory(categoryId);
 
-    expect(result).toBe(strings(translationKey));
+    expect(strings).toHaveBeenCalledWith(translationKey);
+    expect(result).toBe(`[translated:${translationKey}]`);
   });
 
   it.each([
@@ -28,12 +33,21 @@ describe('formatEventCategory', () => {
       '  SCIENCE-AND-TECHNOLOGY  ',
       'predict_next.event.categories.science_and_technology',
     ],
+    [
+      'Science and Technology',
+      'predict_next.event.categories.science_and_technology',
+    ],
+    [
+      'science_and_technology',
+      'predict_next.event.categories.science_and_technology',
+    ],
   ])(
-    'normalizes casing and whitespace for known category %p',
+    'normalizes casing, whitespace, and separators for known category %p',
     (input, translationKey) => {
       const result = formatEventCategory(input);
 
-      expect(result).toBe(strings(translationKey));
+      expect(strings).toHaveBeenCalledWith(translationKey);
+      expect(result).toBe(`[translated:${translationKey}]`);
     },
   );
 
@@ -48,6 +62,7 @@ describe('formatEventCategory', () => {
     (input, expected) => {
       const result = formatEventCategory(input);
 
+      expect(strings).not.toHaveBeenCalled();
       expect(result).toBe(expected);
     },
   );
@@ -55,6 +70,7 @@ describe('formatEventCategory', () => {
   it('does not treat inherited object keys as known', () => {
     const result = formatEventCategory('constructor');
 
+    expect(strings).not.toHaveBeenCalled();
     expect(result).toBe('Constructor');
   });
 
