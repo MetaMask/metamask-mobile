@@ -156,6 +156,25 @@ describe('recurring order validators', () => {
     },
   );
 
+  it('accepts the API price tolerance skip reason unchanged', () => {
+    const apiSwap = {
+      ...MOCK_RECURRING_OPEN_ORDER_SWAPS[0],
+      status: RecurringSwapStatus.Skipped,
+      skipReason: 'price_tolerance_exceeded',
+    };
+
+    const result = parseListRecurringSwapsResponse({
+      swaps: [apiSwap],
+      hasNextPage: false,
+      total: 1,
+    });
+
+    expect(result.swaps[0]).toMatchObject({
+      status: RecurringSwapStatus.Skipped,
+      skipReason: 'price_tolerance_exceeded',
+    });
+  });
+
   it('rejects undocumented swap statuses', () => {
     expect(() =>
       parseListRecurringSwapsResponse({

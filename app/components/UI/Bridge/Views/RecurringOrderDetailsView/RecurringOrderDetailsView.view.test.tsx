@@ -398,6 +398,11 @@ describeForPlatforms('RecurringOrderDetailsView', () => {
         skipReason: strings('bridge.recurring.needs_smart_account'),
         ...skippedRow,
       },
+      {
+        swap: MOCK_RECURRING_OPEN_ORDER_SWAPS[6],
+        skipReason: strings('bridge.recurring.price_tolerance_exceeded'),
+        ...skippedRow,
+      },
     ];
 
     for (const {
