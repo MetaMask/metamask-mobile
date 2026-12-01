@@ -49,9 +49,9 @@ const PredictNewButton: React.FC<PredictNewButtonProps> = () => {
         flexDirection={BoxFlexDirection.Row}
         alignItems={BoxAlignItems.Center}
         justifyContent={BoxJustifyContent.Center}
-        twClassName="gap-4"
+        className="gap-4"
       >
-        <Box twClassName="w-10 h-10 rounded-full bg-primary-muted items-center justify-center">
+        <Box className="size-10 items-center justify-center rounded-full bg-primary-muted">
           <Icon
             name={IconName.Add}
             size={IconSize.Md}

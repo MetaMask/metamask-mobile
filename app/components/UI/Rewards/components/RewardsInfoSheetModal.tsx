@@ -68,7 +68,7 @@ const RewardsInfoSheetModal: React.FC<RewardsInfoSheetModalProps> = ({
       >
         {title}
       </BottomSheetHeaderGlass>
-      <Box twClassName="px-4">
+      <Box className="px-4">
         <Text
           variant={TextVariant.BodyMd}
           color={TextColor.TextAlternative}
