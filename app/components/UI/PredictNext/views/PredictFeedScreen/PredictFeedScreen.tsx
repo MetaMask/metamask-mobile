@@ -23,6 +23,7 @@ import {
   Box,
   Button,
   ButtonVariant,
+  FontWeight,
   Text,
   TextVariant,
 } from '@metamask/design-system-react-native';
@@ -166,13 +167,13 @@ const FeedScreenFrame = ({
         backButtonProps={{ testID: PredictFeedScreenTestIds.BACK }}
       />
       <Box className="flex-1">
-        <Box className="px-4 pb-3 pt-4">
-          {definition.selectionLabel ? (
-            <Text variant={TextVariant.HeadingMd}>
+        {definition.selectionLabel ? (
+          <Box className="px-4 pb-5 pt-1">
+            <Text variant={TextVariant.BodyMd} fontWeight={FontWeight.Bold}>
               {definition.selectionLabel}
             </Text>
-          ) : null}
-        </Box>
+          </Box>
+        ) : null}
         {children}
       </Box>
     </Box>
