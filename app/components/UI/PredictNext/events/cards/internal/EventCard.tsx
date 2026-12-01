@@ -300,8 +300,8 @@ interface OutcomeRowProps {
 }
 
 /**
- * One Outcome on a feed card: an avatar, the label over a neutral quote bar,
- * and a quote pill that opens an Order.
+ * One Outcome on a feed card: an avatar, the label over a side-coloured quote
+ * bar, and a matching quote pill that opens an Order.
  */
 const OutcomeRow = ({
   event,
@@ -315,6 +315,7 @@ const OutcomeRow = ({
   const tw = useTailwind();
   const { colors } = useTheme();
   const price = formatAskPricePercent(outcome.askPrice);
+  const isYesOutcome = outcome.side === 'yes';
 
   return (
     <SharedOutcomeRow.Root>
@@ -336,13 +337,14 @@ const OutcomeRow = ({
         <SharedOutcomeRow.Label
           label={label}
           percent={getAskPricePercent(outcome.askPrice)}
-          color={colors.icon.alternative}
+          color={isYesOutcome ? colors.success.default : colors.error.default}
           lineTestID={testID ? `${testID}-bar` : undefined}
           variant={TextVariant.BodySm}
         />
       </Box>
       <SharedOutcomeRow.Quote
         price={price}
+        tone={isYesOutcome ? 'success' : 'error'}
         onPress={
           onOrder && isOutcomeTradeable(market, outcome)
             ? () => onOrder(event, market, outcome)

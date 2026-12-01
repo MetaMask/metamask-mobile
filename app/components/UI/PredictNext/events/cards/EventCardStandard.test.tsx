@@ -175,11 +175,12 @@ describe('EventCardStandard', () => {
       ).toBeOnTheScreen();
     });
 
-    it('draws neutral quote bars sized to each price', () => {
+    it('draws green yes and red no quote bars and pills sized to each price', () => {
       render(
         <EventCardStandard
           event={event([market('market-1')])}
           onPress={jest.fn()}
+          onOrder={jest.fn()}
         />,
       );
 
@@ -187,13 +188,39 @@ describe('EventCardStandard', () => {
         screen.getByTestId('predict-next-outcome-event-1-yes-bar'),
       ).toHaveStyle({
         width: '42%',
-        backgroundColor: lightTheme.colors.icon.alternative,
+        backgroundColor: lightTheme.colors.success.default,
       });
       expect(
         screen.getByTestId('predict-next-outcome-event-1-no-bar'),
       ).toHaveStyle({
         width: '58%',
-        backgroundColor: lightTheme.colors.icon.alternative,
+        backgroundColor: lightTheme.colors.error.default,
+      });
+
+      const yesPill = screen.getByTestId('predict-next-outcome-event-1-yes');
+      expect(yesPill).toHaveStyle({
+        minWidth: 64,
+        height: 40,
+        borderRadius: 9999,
+        borderWidth: 1,
+        borderColor: lightTheme.colors.success.muted,
+        backgroundColor: 'transparent',
+      });
+      expect(within(yesPill).getByText('42%')).toHaveStyle({
+        color: lightTheme.colors.success.default,
+      });
+
+      const noPill = screen.getByTestId('predict-next-outcome-event-1-no');
+      expect(noPill).toHaveStyle({
+        minWidth: 64,
+        height: 40,
+        borderRadius: 9999,
+        borderWidth: 1,
+        borderColor: lightTheme.colors.error.muted,
+        backgroundColor: 'transparent',
+      });
+      expect(within(noPill).getByText('58%')).toHaveStyle({
+        color: lightTheme.colors.error.default,
       });
     });
 
@@ -244,15 +271,26 @@ describe('EventCardStandard', () => {
       ).not.toBeOnTheScreen();
     });
 
-    it('uses the same neutral bar on every row', () => {
+    it('uses a green bar and green quote pill on every Yes row', () => {
       render(
-        <EventCardStandard event={event(threeMarkets())} onPress={jest.fn()} />,
+        <EventCardStandard
+          event={event(threeMarkets())}
+          onPress={jest.fn()}
+          onOrder={jest.fn()}
+        />,
       );
 
       ['market-1', 'market-2', 'market-3'].forEach((id) => {
         expect(
           screen.getByTestId(`predict-next-outcome-event-1-${id}-yes-bar`),
-        ).toHaveStyle({ backgroundColor: lightTheme.colors.icon.alternative });
+        ).toHaveStyle({ backgroundColor: lightTheme.colors.success.default });
+        const pill = screen.getByTestId(
+          `predict-next-outcome-event-1-${id}-yes`,
+        );
+        expect(pill).toHaveStyle({
+          borderColor: lightTheme.colors.success.muted,
+          backgroundColor: 'transparent',
+        });
       });
     });
 

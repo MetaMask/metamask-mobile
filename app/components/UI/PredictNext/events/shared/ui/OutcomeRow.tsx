@@ -100,26 +100,56 @@ const Price = ({
   </Button>
 );
 
-const QUOTE_CLASS_NAME =
-  'min-w-[64px] h-[40px] rounded-full border border-success-muted bg-transparent px-3';
+type QuoteTone = 'success' | 'error';
+
+const QUOTE_TONE_STYLES: Record<
+  QuoteTone,
+  {
+    buttonClassName: string;
+    readOnlyClassName: string;
+    textColor: TextColor;
+  }
+> = {
+  success: {
+    buttonClassName:
+      'min-w-[64px] h-[40px] rounded-full border border-success-muted bg-transparent px-3',
+    readOnlyClassName:
+      'min-w-[64px] h-[40px] items-center justify-center rounded-full border border-success-muted bg-transparent px-3',
+    textColor: TextColor.SuccessDefault,
+  },
+  error: {
+    buttonClassName:
+      'min-w-[64px] h-[40px] rounded-full border border-error-muted bg-transparent px-3',
+    readOnlyClassName:
+      'min-w-[64px] h-[40px] items-center justify-center rounded-full border border-error-muted bg-transparent px-3',
+    textColor: TextColor.ErrorDefault,
+  },
+};
 
 /**
- * An event card's quote: a 64x40 transparent pill with a muted green border.
- * With a price and `onPress` it is a buy button, with only a price it shows
- * the price without a button, and without a price it is a disabled "-".
+ * An event card's quote: a 64x40 transparent pill with a muted border matching
+ * its tone (`success` by default, or `error`). With a price and `onPress` it is
+ * a buy button, with only a price it shows the price without a button, and
+ * without a price it is a disabled "-".
  */
 const Quote = ({
   price,
+  tone = 'success',
   onPress,
   accessibilityLabel,
   testID,
 }: {
   /** Formatted quote, such as `47%`; a "-" when absent. */
   price?: string;
+  /** Pill colour: `'success'` (green, default) or `'error'` (red). */
+  tone?: QuoteTone;
   onPress?: () => void;
   accessibilityLabel?: string;
   testID?: string;
 }) => {
+  const { buttonClassName, readOnlyClassName, textColor } =
+    QUOTE_TONE_STYLES[tone];
+
   if (!price) {
     return (
       <Button
@@ -127,7 +157,7 @@ const Quote = ({
         variant={ButtonVariant.Secondary}
         size={ButtonSize.Md}
         accessibilityLabel={accessibilityLabel}
-        className={QUOTE_CLASS_NAME}
+        className={buttonClassName}
         isDisabled
       >
         <Text
@@ -146,14 +176,14 @@ const Quote = ({
     return (
       <Box
         testID={testID}
-        className={`${QUOTE_CLASS_NAME} items-center justify-center`}
+        className={readOnlyClassName}
         accessible
         accessibilityLabel={accessibilityLabel}
       >
         <Text
           variant={TextVariant.BodyMd}
           fontWeight={FontWeight.Medium}
-          color={TextColor.SuccessDefault}
+          color={textColor}
           numberOfLines={1}
         >
           {price}
@@ -169,12 +199,12 @@ const Quote = ({
       size={ButtonSize.Md}
       onPress={onPress}
       accessibilityLabel={accessibilityLabel}
-      className={QUOTE_CLASS_NAME}
+      className={buttonClassName}
     >
       <Text
         variant={TextVariant.BodyMd}
         fontWeight={FontWeight.Medium}
-        color={TextColor.SuccessDefault}
+        color={textColor}
         numberOfLines={1}
       >
         {price}
@@ -186,7 +216,7 @@ const Quote = ({
 /**
  * One Outcome of an Event or Market card: an optional leading avatar, the
  * label with its chance line, an optional trailing value, and the pill that
- * opens an Order. Event cards use the green `Quote`; Event screen Market
- * cards use `Price`.
+ * opens an Order. Event cards use `Quote`; Event screen Market cards use
+ * `Price`.
  */
 export const OutcomeRow = { Root, Label, Value, Price, Quote };

@@ -182,7 +182,7 @@ describe('OutcomeRow', () => {
       expect(screen.getByTestId('row')).toHaveTextContent('Yes47%');
     });
 
-    it('renders a green buy button when given a price and onPress', () => {
+    it('renders a green buy button by default when given a price and onPress', () => {
       render(
         <OutcomeRow.Quote
           price="47%"
@@ -199,9 +199,40 @@ describe('OutcomeRow', () => {
         'accessibilityLabel',
         'Arizona Cardinals, 47%, buy',
       );
+      expect(quote).toHaveStyle({
+        borderColor: lightTheme.colors.success.muted,
+        backgroundColor: 'transparent',
+      });
       expect(within(quote).getByText('47%')).toHaveStyle({
         color: lightTheme.colors.success.default,
       });
+    });
+
+    it('renders a red buy button when tone is error', () => {
+      const onPress = jest.fn();
+      render(
+        <OutcomeRow.Quote
+          price="58%"
+          tone="error"
+          onPress={onPress}
+          accessibilityLabel="Election winner, No 58%"
+          testID="quote"
+        />,
+      );
+
+      const quote = screen.getByTestId('quote');
+      expect(quote).toBeEnabled();
+      expect(quote).toHaveProp('accessibilityRole', 'button');
+      expect(quote).toHaveStyle({
+        borderColor: lightTheme.colors.error.muted,
+        backgroundColor: 'transparent',
+      });
+      expect(within(quote).getByText('58%')).toHaveStyle({
+        color: lightTheme.colors.error.default,
+      });
+
+      fireEvent.press(quote);
+      expect(onPress).toHaveBeenCalledTimes(1);
     });
 
     it('emits a press from the buy button', () => {
@@ -226,13 +257,39 @@ describe('OutcomeRow', () => {
       expect(quote).toHaveTextContent('47%');
       expect(quote).not.toHaveProp('accessibilityRole', 'button');
       expect(quote).toHaveProp('accessibilityLabel', 'Arizona Cardinals, 47%');
+      expect(quote).toHaveStyle({
+        borderColor: lightTheme.colors.success.muted,
+        backgroundColor: 'transparent',
+      });
       expect(within(quote).getByText('47%')).toHaveStyle({
         color: lightTheme.colors.success.default,
       });
     });
 
+    it('shows the price in red without a button when tone is error and onPress is absent', () => {
+      render(
+        <OutcomeRow.Quote
+          price="58%"
+          tone="error"
+          accessibilityLabel="Election winner, No 58%"
+          testID="quote"
+        />,
+      );
+
+      const quote = screen.getByTestId('quote');
+      expect(quote).toHaveTextContent('58%');
+      expect(quote).not.toHaveProp('accessibilityRole', 'button');
+      expect(quote).toHaveStyle({
+        borderColor: lightTheme.colors.error.muted,
+        backgroundColor: 'transparent',
+      });
+      expect(within(quote).getByText('58%')).toHaveStyle({
+        color: lightTheme.colors.error.default,
+      });
+    });
+
     it.each([undefined, ''])(
-      'shows a disabled muted "-" when the price is %p',
+      'shows a disabled muted "-" with a green border when the price is %p',
       (missingPrice) => {
         render(
           <OutcomeRow.Quote
@@ -250,6 +307,36 @@ describe('OutcomeRow', () => {
           'accessibilityLabel',
           'Arizona Cardinals, price unavailable',
         );
+        expect(quote).toHaveStyle({
+          borderColor: lightTheme.colors.success.muted,
+          backgroundColor: 'transparent',
+        });
+        expect(within(quote).getByText('-')).toHaveStyle({
+          color: lightTheme.colors.text.alternative,
+        });
+      },
+    );
+
+    it.each([undefined, ''])(
+      'shows a disabled muted "-" with a red border when tone is error and the price is %p',
+      (missingPrice) => {
+        render(
+          <OutcomeRow.Quote
+            price={missingPrice}
+            tone="error"
+            onPress={jest.fn()}
+            accessibilityLabel="Election winner, No price unavailable"
+            testID="quote"
+          />,
+        );
+
+        const quote = screen.getByTestId('quote');
+        expect(quote).toHaveTextContent(/^-$/);
+        expect(quote).toBeDisabled();
+        expect(quote).toHaveStyle({
+          borderColor: lightTheme.colors.error.muted,
+          backgroundColor: 'transparent',
+        });
         expect(within(quote).getByText('-')).toHaveStyle({
           color: lightTheme.colors.text.alternative,
         });
