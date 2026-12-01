@@ -14,7 +14,6 @@ export const collectiblesTestIds = {
   popularView: 'collectibles-popular-view',
   packCarousel: 'collectibles-pack-carousel',
   packCarouselCarousel: 'collectibles-pack-carousel-carousel',
-  packCarouselSkeleton: 'collectibles-pack-carousel-skeleton',
   packCarouselName: 'collectibles-pack-carousel-name',
   packCarouselMeta: 'collectibles-pack-carousel-meta',
   packCarouselOpenButton: 'collectibles-pack-carousel-open',

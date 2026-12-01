@@ -32,7 +32,6 @@ import { strings } from '../../../../../locales/i18n';
 import { useFormatters } from '../../../hooks/useFormatters';
 import { View } from '../../primitives/View';
 import { Pressable } from '../../primitives/Pressable';
-import { Skeleton } from '../../primitives/Skeleton';
 import { usePopularPacks } from '../hooks/usePopularPacks';
 import type { AvailablePopularPack } from '../types/packs';
 import { collectiblesTestIds } from '../Collectibles.testIds';
@@ -108,30 +107,6 @@ function PackCarouselItem({
 
 function configurePanGesture(gesture: CarouselPanGesture) {
   gesture.activeOffsetX([-10, 10]).failOffsetY([-12, 12]);
-}
-
-export function PackCarouselSkeleton() {
-  return (
-    <View testID={collectiblesTestIds.packCarouselSkeleton}>
-      <View className="h-[440px] items-center justify-center">
-        <Skeleton className="h-[420px] w-[250px]" />
-      </View>
-      <View className="items-center gap-1 px-4 pt-2">
-        <Skeleton className="h-8 w-48" />
-        <Skeleton className="h-4 w-24" />
-      </View>
-      <View className="px-4 pt-6">
-        <Button
-          variant={ButtonVariant.Primary}
-          isFullWidth
-          isDisabled
-          testID={collectiblesTestIds.packCarouselOpenButton}
-        >
-          {strings('collectibles.carousel.open')}
-        </Button>
-      </View>
-    </View>
-  );
 }
 
 interface Props {
@@ -278,7 +253,7 @@ export function PackCarousel() {
   const { data: packs } = usePopularPacks();
 
   if (!packs?.length) {
-    return <PackCarouselSkeleton />;
+    return null;
   }
 
   return <PackCarouselContent packs={packs} />;

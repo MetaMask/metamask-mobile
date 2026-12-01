@@ -5567,7 +5567,6 @@
     },
     "carousel": {
       "category_tier": "{{category}} · Tier {{tier}}",
-      "open": "Open",
       "powered_by": "Powered by",
       "provider": "Collector Crypt"
     },

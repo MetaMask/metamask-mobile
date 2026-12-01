@@ -15,28 +15,20 @@ jest.mock('#app/components/UI/Collectibles/hooks/usePopularPacks', () => ({
 }));
 
 describe('PackCarousel', () => {
-  it('shows the skeleton and a disabled open button while loading', () => {
+  it('renders nothing while loading', () => {
     mockQuery = { data: undefined };
 
     renderWithProvider(<PackCarousel />);
 
-    expect(
-      screen.getByTestId(collectiblesTestIds.packCarouselSkeleton),
-    ).toBeOnTheScreen();
-    expect(
-      screen.getByTestId(collectiblesTestIds.packCarouselOpenButton),
-    ).toBeDisabled();
     expect(screen.queryByTestId(collectiblesTestIds.packCarousel)).toBeNull();
   });
 
-  it('shows the skeleton when no pack is available', () => {
+  it('renders nothing when no pack is available', () => {
     mockQuery = { data: [] };
 
     renderWithProvider(<PackCarousel />);
 
-    expect(
-      screen.getByTestId(collectiblesTestIds.packCarouselSkeleton),
-    ).toBeOnTheScreen();
+    expect(screen.queryByTestId(collectiblesTestIds.packCarousel)).toBeNull();
   });
 
   it('focuses the first pack with its category, tier and price', () => {
