@@ -30,7 +30,6 @@ import type {
 import type { PayWithModalParams } from '../../components/Views/confirmations/components/modals/pay-with-modal/pay-with-modal';
 import type {
   AssetStackParamList,
-  BrowserTabHomeParamList,
   HomeTabsParamList,
   RewardsHomeParamList,
   ImportPrivateKeyStackParamList,
@@ -38,7 +37,6 @@ import type {
   SocialLeaderboardTabParams,
   SettingsStackParamList,
   SetPasswordFlowParamList,
-  WalletTabHomeParamList,
   WalletTabStackParamList,
   WebviewStackParamList,
 } from '../../components/Nav/Main/types/navigation';
@@ -103,7 +101,7 @@ import type {
 import type {
   CardModalsNavigationParamList,
   CardOnboardingStackParamList,
-  CardRootParamList,
+  CardRootEntryParams,
   CardScreensStackParamList,
 } from '../../components/UI/Card/types/navigation';
 import type { TrendingTokensFullViewParams } from '../../components/UI/Trending/Views/TrendingTokensFullView/TrendingTokensFullView';
@@ -334,7 +332,6 @@ interface ImportFromSecretRecoveryPhraseParams {
 /** Confirm-add-asset screen params (includes callback for token list refresh). */
 interface ConfirmAddAssetParams {
   selectedAsset: ImportAsset[];
-  networkName: string;
   addTokenList: () => Promise<void>;
 }
 
@@ -503,7 +500,7 @@ export type RootStackParamList = {
   // Top-level routes
   ReviewModal: undefined;
   WalletView: undefined;
-  BrowserTabHome: NavigatorScreenParams<BrowserTabHomeParamList> | undefined;
+  BrowserTabHome: HomeTabsParamList['BrowserTabHome'];
   BrowserView: BrowserParams | undefined;
   AddBookmarkView: AddBookmarkParams;
   SettingsView: NavigatorScreenParams<SettingsStackParamList> | undefined;
@@ -647,8 +644,6 @@ export type RootStackParamList = {
   SitesFullView: { mode?: 'favorites' } | undefined;
   MarketInsightsView: MarketInsightsRouteParams;
   ExploreSearch: ExploreSearchRouteParams | undefined;
-  RewardsOnboardingFlow: undefined;
-  RewardsOnboardingIntro: undefined;
   BenefitFullView: BenefitFullViewRouteParams;
   BenefitsFullView: undefined;
 
@@ -700,9 +695,6 @@ export type RootStackParamList = {
   MultichainAccountsIntroModal: undefined;
   MultichainAccountsLearnMoreBottomSheet: undefined;
   Pna25BottomSheet: undefined;
-  RewardsBottomSheetModal:
-    | RewardsNavigationParamList['RewardsBottomSheetModal']
-    | undefined;
   RewardsInfoSheetModal:
     | RewardsNavigationParamList['RewardsInfoSheetModal']
     | undefined;
@@ -722,9 +714,6 @@ export type RootStackParamList = {
     | undefined;
   RewardsMoneyInviteSheet:
     | RewardsNavigationParamList['RewardsMoneyInviteSheet']
-    | undefined;
-  RewardsMoneyTermsSheet:
-    | RewardsNavigationParamList['RewardsMoneyTermsSheet']
     | undefined;
   RewardsTaxQuestionSheet: RewardsNavigationParamList['RewardsTaxQuestionSheet'];
   RewardsTaxOpenFormSheet: RewardsNavigationParamList['RewardsTaxOpenFormSheet'];
@@ -893,7 +882,7 @@ export type RootStackParamList = {
   SimpleWebview: WebviewStackParamList['SimpleWebview'];
 
   // Wallet routes
-  WalletTabHome: NavigatorScreenParams<WalletTabHomeParamList> | undefined;
+  WalletTabHome: HomeTabsParamList['WalletTabHome'];
   WalletTabStackFlow:
     | NavigatorScreenParams<WalletTabStackParamList>
     | undefined;
@@ -916,18 +905,22 @@ export type RootStackParamList = {
   MoneyHome: MoneyNavigationParamList['MoneyHome'];
   MoneyActivity: MoneyNavigationParamList['MoneyActivity'];
   MoneyHowItWorks: MoneyNavigationParamList['MoneyHowItWorks'];
-  MoneyOnboarding: MoneyNavigationParamList['MoneyOnboarding'];
+  MoneySplash: MoneyNavigationParamList['MoneySplash'];
   MoneyFirstTimeDeposit: MoneyNavigationParamList['MoneyFirstTimeDeposit'];
+  MoneyEarnings: MoneyNavigationParamList['MoneyEarnings'];
+  MoneyMfaIntro: MoneyNavigationParamList['MoneyMfaIntro'];
   MoneyPotentialEarnings: MoneyNavigationParamList['MoneyPotentialEarnings'];
   MoneyTransactionDetails: MoneyNavigationParamList['MoneyTransactionDetails'];
   MoneyCardTransactionDetails: MoneyNavigationParamList['MoneyCardTransactionDetails'];
   MoneyDepositDeeplink: MoneyNavigationParamList['MoneyDepositDeeplink'];
+  MoneyAccountStatus: MoneyNavigationParamList['MoneyAccountStatus'];
   MoneyAddMoneySheet: MoneyNavigationParamList['MoneyAddMoneySheet'];
   MoneyMoreSheet: MoneyNavigationParamList['MoneyMoreSheet'];
   MoneyTransferSheet: MoneyNavigationParamList['MoneyTransferSheet'];
   MoneyMusdRescueSend: MoneyNavigationParamList['MoneyMusdRescueSend'];
   MoneyMusdRescueRecipient: MoneyNavigationParamList['MoneyMusdRescueRecipient'];
   MoneyApyInfoSheet: MoneyNavigationParamList['MoneyApyInfoSheet'];
+  MoneyEstimatedBalanceSheet: MoneyNavigationParamList['MoneyEstimatedBalanceSheet'];
   MoneyEarningsInfoSheet: MoneyNavigationParamList['MoneyEarningsInfoSheet'];
   MoneyBalanceInfoSheet: MoneyNavigationParamList['MoneyBalanceInfoSheet'];
   MoneyLinkCardSheet: MoneyNavigationParamList['MoneyLinkCardSheet'];
@@ -982,6 +975,9 @@ export type RootStackParamList = {
   BatchSellNetworkFeeInfoModal: BridgeModalsNavigationParamList['BatchSellNetworkFeeInfoModal'];
   BatchSellMinimumReceivedInfoModal: BridgeModalsNavigationParamList['BatchSellMinimumReceivedInfoModal'];
   SwapsLimitOrderExpirationModal: BridgeModalsNavigationParamList['SwapsLimitOrderExpirationModal'];
+  RecurringDefaultPriceToleranceModal: BridgeModalsNavigationParamList['RecurringDefaultPriceToleranceModal'];
+  RecurringCustomPriceToleranceModal: BridgeModalsNavigationParamList['RecurringCustomPriceToleranceModal'];
+  RecurringConfirmOrderModal: BridgeModalsNavigationParamList['RecurringConfirmOrderModal'];
   BridgeTransactionDetails:
     | BridgeTransactionDetailsParams
     | BridgeModalsNavigationParamList['TransactionDetailsBlockExplorer'];
@@ -1109,6 +1105,7 @@ export type RootStackParamList = {
   SocialPositionDetailsSheet: PositionDetailsSheetParams;
   SocialLeaderboardOnboarding: { returnToTab?: boolean } | undefined;
   TradingSignalsSetupBottomSheet: TradingSignalsSetupParams | undefined;
+  SocialTraderPreviewSheet: { traderId: string; positionId?: string };
 
   // Misc routes
   MoreTokenActionsMenu: MoreTokenActionsMenuParams;
@@ -1172,7 +1169,7 @@ export type RootStackParamList = {
   // Full screen confirmation routes
   // FullScreenConfirmationParams covers confirmation entry points; Partial<PerpsOrderRouteParams>
   // covers Perps deposit+order navigation that reuses the same root route key.
-  RedesignedConfirmations:
+  Confirmations:
     | FullScreenConfirmationParams
     | Partial<PerpsOrderRouteParams>
     | undefined;
@@ -1208,7 +1205,7 @@ export type RootStackParamList = {
   SampleFeature: undefined;
 
   // Card routes
-  CardScreens: NavigatorScreenParams<CardRootParamList> | undefined;
+  CardScreens: CardRootEntryParams | undefined;
   CardHome: CardScreensStackParamList['CardHome'];
   CardApplePaySplash: CardScreensStackParamList['CardApplePaySplash'];
   CardApplePayConfirmation: CardScreensStackParamList['CardApplePayConfirmation'];
@@ -1239,7 +1236,6 @@ export type RootStackParamList = {
   CardOnboardingPhysicalAddress: CardOnboardingStackParamList['CardOnboardingPhysicalAddress'];
   CardOnboardingComplete: CardOnboardingStackParamList['CardOnboardingComplete'];
   CardOnboardingKYCFailed: CardOnboardingStackParamList['CardOnboardingKYCFailed'];
-  CardOnboardingKYCPending: CardOnboardingStackParamList['CardOnboardingKYCPending'];
   CardOnboardingImmersveKYC: CardOnboardingStackParamList['CardOnboardingImmersveKYC'];
   CardOnboardingKYCProcessing: CardScreensStackParamList['CardOnboardingKYCProcessing'];
   CardOnboardingFundingApproval: CardScreensStackParamList['CardOnboardingFundingApproval'];
@@ -1269,6 +1265,8 @@ export type RootStackParamList = {
 
   // Add asset routes
   AddAsset: AddAssetParams | undefined;
+  AddCustomToken: undefined;
+  HiddenTokens: undefined;
   ConfirmAddAsset: ConfirmAddAssetParams | undefined;
 
   // Asset detail stack routes (siblings of `Asset` inside `AssetStackFlow`)

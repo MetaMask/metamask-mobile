@@ -1,10 +1,17 @@
 import { Box, Text, TextVariant } from '@metamask/design-system-react-native';
 import { useNavigation } from '@react-navigation/native';
+import {
+  FlashList,
+  type FlashListProps,
+  type FlashListRef,
+  type ListRenderItemInfo,
+} from '@shopify/flash-list';
 import React, {
   useCallback,
   useEffect,
   useImperativeHandle,
   useMemo,
+  useRef,
 } from 'react';
 import { useWindowDimensions } from 'react-native';
 import Animated, { Easing, LinearTransition } from 'react-native-reanimated';
@@ -14,6 +21,7 @@ import { MetaMetricsEvents } from '../../../../core/Analytics';
 import type { AppNavigationProp } from '../../../../core/NavigationService/types';
 import { useNetworkTier } from '../../../../hooks/useNetworkTier';
 import { selectSocialLeaderboardEnabled } from '../../../../selectors/featureFlagController/socialLeaderboard';
+import { selectHasSocialV1Access } from '../../../../selectors/featureFlagController/socialV1';
 import { getHardwareTier } from '../../../../util/deviceCapability';
 import type { TopTrader } from '../../../Views/Homepage/Sections/TopTraders/types';
 import {
@@ -71,13 +79,47 @@ const rowLayoutTransition = LinearTransition.duration(
 /** Extra placeholders past the fold so the shimmer continues while scrolling. */
 const SKELETON_OVERSCAN = 2;
 
+/** FlashList overscan is smaller on low-memory devices. */
+const LIST_DRAW_DISTANCE = {
+  default: 400,
+  low: 200,
+} as const;
+
+/** Match the previous ScrollView behavior when live ranking updates reorder rows. */
+const MAINTAIN_VISIBLE_CONTENT_POSITION = { disabled: true } as const;
+
 /** Stable empty chain list so an unready source does not change the hook deps. */
 const NO_LEADERBOARD_CHAINS: readonly string[] = [];
 
 /** Lets a host that owns the scroll view drive pull-to-refresh. */
 export interface SocialLeaderboardHandle {
   refresh: () => Promise<void>;
+  scrollToOffset: (offset: number, animated?: boolean) => void;
 }
+
+export type SocialLeaderboardVirtualizedListProps = Pick<
+  FlashListProps<RankedTrader>,
+  | 'contentContainerStyle'
+  | 'onScroll'
+  | 'refreshControl'
+  | 'scrollEventThrottle'
+  | 'showsVerticalScrollIndicator'
+  | 'style'
+  | 'testID'
+> & {
+  /** Header content rendered above the pinned viewer row. */
+  listHeaderComponent?: React.ReactElement | null;
+};
+
+type SocialLeaderboardFlashListProps = FlashListProps<RankedTrader> & {
+  ref?: React.Ref<FlashListRef<RankedTrader>>;
+};
+
+const AnimatedFlashList = Animated.createAnimatedComponent(
+  FlashList as unknown as React.ComponentType<SocialLeaderboardFlashListProps>,
+) as unknown as React.ComponentType<SocialLeaderboardFlashListProps>;
+
+const getTraderKey = (trader: RankedTrader): string => trader.id;
 
 export interface SocialLeaderboardProps {
   /** Which ranking to load. The component fetches it; the host does not. */
@@ -103,8 +145,16 @@ export interface SocialLeaderboardProps {
   onOutcomeChange?: (outcome: 'content' | 'empty' | 'error' | null) => void;
   /** Enables treatment-only Social V1 fetch and first-content tracing. */
   performance?: SocialPerformanceContext;
-  /** Gates Follow behind a linked social wallet on Social V1 hosts. */
+  /**
+   * Gates Follow behind a linked social wallet. Defaults to Social V1 access,
+   * so embeds outside the Social tab (such as Perps) are gated too.
+   */
   requireSocialProfile?: boolean;
+  /**
+   * Makes the leaderboard own the vertical scroll with FlashList. Omit when
+   * embedding this content in another scroll host.
+   */
+  virtualizedListProps?: SocialLeaderboardVirtualizedListProps;
   ref?: React.Ref<SocialLeaderboardHandle>;
 }
 
@@ -128,20 +178,23 @@ const SocialLeaderboard: React.FC<SocialLeaderboardProps> = ({
   onOutcomeChange,
   performance,
   requireSocialProfile,
+  virtualizedListProps,
   ref,
 }) => {
   const navigation = useNavigation<AppNavigationProp>();
   const { height: windowHeight } = useWindowDimensions();
   const isEnabled = useSelector(selectSocialLeaderboardEnabled);
+  const hasSocialV1Access = useSelector(selectHasSocialV1Access);
   const { track } = useSocialLeaderboardAnalytics();
   const { followWithSetup } = useFollowWithNotificationSetup({
     requireSocialTerms: true,
-    requireSocialProfile,
+    requireSocialProfile: requireSocialProfile ?? hasSocialV1Access,
   });
   const networkTier = useNetworkTier();
   // Low-RAM devices skip the reveal and the reorder slide.
   const canAnimate = getHardwareTier() !== 'LOW';
   const isOffline = networkTier === 'NONE';
+  const listRef = useRef<FlashListRef<RankedTrader>>(null);
 
   const { timeframe, ranking, cohort } = filters;
   const sort = toLeaderboardSort(ranking);
@@ -206,7 +259,16 @@ const SocialLeaderboard: React.FC<SocialLeaderboardProps> = ({
     await Promise.all([refresh(), refreshViewerProfile()]);
   }, [refresh, refreshViewerProfile]);
 
-  useImperativeHandle(ref, () => ({ refresh: refreshAll }), [refreshAll]);
+  useImperativeHandle(
+    ref,
+    () => ({
+      refresh: refreshAll,
+      scrollToOffset: (offset: number, animated = false): void => {
+        listRef.current?.scrollToOffset({ offset, animated });
+      },
+    }),
+    [refreshAll],
+  );
 
   const rows = useMemo(
     () =>
@@ -279,6 +341,49 @@ const SocialLeaderboard: React.FC<SocialLeaderboardProps> = ({
     refreshAll().catch(() => undefined);
   }, [refreshAll]);
 
+  const renderTraderRow = useCallback(
+    (trader: RankedTrader, key?: string) => (
+      <Animated.View
+        key={key}
+        layout={canAnimate ? rowLayoutTransition : undefined}
+      >
+        <SocialV1TraderRow
+          trader={trader}
+          metric={trader.displayMetric}
+          secondaryMetric={trader.secondaryMetric}
+          nameTag={trader.nameTag}
+          onFollowPress={handleFollowPress}
+          onTraderPress={handleTraderPress}
+          showLeaderboardDetails
+          showRankColumn={showRank}
+        />
+      </Animated.View>
+    ),
+    [canAnimate, handleFollowPress, handleTraderPress, showRank],
+  );
+
+  const renderListItem = useCallback(
+    ({ item }: ListRenderItemInfo<RankedTrader>) =>
+      renderTraderRow(item, item.id),
+    [renderTraderRow],
+  );
+
+  const renderViewerRow = (): React.ReactElement | null =>
+    viewerRow ? (
+      <SocialV1TraderRow
+        trader={viewerRow.trader}
+        metric={viewerRow.trader.displayMetric}
+        onFollowPress={handleFollowPress}
+        onTraderPress={handleViewerPress}
+        highlighted
+        hideRank={viewerRow.hideRank}
+        showRankColumn={showRank}
+        showLeaderboardDetails
+        omitPercentage={viewerRow.omitPercentage}
+        testID={SocialLeaderboardSelectorsIDs.VIEWER_CARD}
+      />
+    ) : null;
+
   const firstContentState =
     !isEnabled || resolution.status === 'hidden'
       ? null
@@ -313,7 +418,7 @@ const SocialLeaderboard: React.FC<SocialLeaderboardProps> = ({
     return null;
   }
 
-  const renderBody = () => {
+  const renderEmptyBody = (): React.ReactElement | null => {
     if (resolution.status === 'unavailable') {
       return (
         <SocialLeaderboardMessage
@@ -335,31 +440,7 @@ const SocialLeaderboard: React.FC<SocialLeaderboardProps> = ({
         </Box>
       );
     }
-    if (rows.length > 0) {
-      return (
-        <Box testID={SocialLeaderboardSelectorsIDs.ROWS}>
-          {rows.map((trader) => (
-            // Stable keys let a reorder read as movement: the view for a
-            // trader survives the sort, so there is an old offset to slide from.
-            <Animated.View
-              key={trader.id}
-              layout={canAnimate ? rowLayoutTransition : undefined}
-            >
-              <SocialV1TraderRow
-                trader={trader}
-                metric={trader.displayMetric}
-                secondaryMetric={trader.secondaryMetric}
-                nameTag={trader.nameTag}
-                onFollowPress={handleFollowPress}
-                onTraderPress={handleTraderPress}
-                showLeaderboardDetails
-                showRankColumn={showRank}
-              />
-            </Animated.View>
-          ))}
-        </Box>
-      );
-    }
+    if (rows.length > 0) return null;
     if (error || (isOffline && !hasFetched)) {
       return (
         <SocialLeaderboardMessage
@@ -392,30 +473,66 @@ const SocialLeaderboard: React.FC<SocialLeaderboardProps> = ({
     return null;
   };
 
+  const titleNode = title ? (
+    <Text variant={TextVariant.HeadingSm} twClassName="px-4">
+      {title}
+    </Text>
+  ) : null;
+
+  if (virtualizedListProps) {
+    const { listHeaderComponent, ...listProps } = virtualizedListProps;
+    const drawDistance = canAnimate
+      ? LIST_DRAW_DISTANCE.default
+      : LIST_DRAW_DISTANCE.low;
+
+    return (
+      <SocialFeedSurfaceProvider location={location}>
+        <Box
+          twClassName="flex-1"
+          testID={SocialLeaderboardSelectorsIDs.CONTAINER}
+        >
+          <Box
+            twClassName="flex-1"
+            testID={
+              rows.length > 0 ? SocialLeaderboardSelectorsIDs.ROWS : undefined
+            }
+          >
+            <AnimatedFlashList
+              {...listProps}
+              ref={listRef}
+              data={rows}
+              renderItem={renderListItem}
+              keyExtractor={getTraderKey}
+              drawDistance={drawDistance}
+              maintainVisibleContentPosition={MAINTAIN_VISIBLE_CONTENT_POSITION}
+              ListHeaderComponent={
+                <>
+                  {listHeaderComponent}
+                  {titleNode}
+                  {renderViewerRow()}
+                </>
+              }
+              ListEmptyComponent={renderEmptyBody()}
+            />
+          </Box>
+        </Box>
+      </SocialFeedSurfaceProvider>
+    );
+  }
+
   return (
     <SocialFeedSurfaceProvider location={location}>
       <Box twClassName="gap-2" testID={SocialLeaderboardSelectorsIDs.CONTAINER}>
-        {title ? (
-          <Text variant={TextVariant.HeadingSm} twClassName="px-4">
-            {title}
-          </Text>
-        ) : null}
+        {titleNode}
         <Box>
-          {viewerRow ? (
-            <SocialV1TraderRow
-              trader={viewerRow.trader}
-              metric={viewerRow.trader.displayMetric}
-              onFollowPress={handleFollowPress}
-              onTraderPress={handleViewerPress}
-              highlighted
-              hideRank={viewerRow.hideRank}
-              showRankColumn={showRank}
-              showLeaderboardDetails
-              omitPercentage={viewerRow.omitPercentage}
-              testID={SocialLeaderboardSelectorsIDs.VIEWER_CARD}
-            />
-          ) : null}
-          {renderBody()}
+          {renderViewerRow()}
+          {rows.length > 0 ? (
+            <Box testID={SocialLeaderboardSelectorsIDs.ROWS}>
+              {rows.map((trader) => renderTraderRow(trader, trader.id))}
+            </Box>
+          ) : (
+            renderEmptyBody()
+          )}
         </Box>
       </Box>
     </SocialFeedSurfaceProvider>

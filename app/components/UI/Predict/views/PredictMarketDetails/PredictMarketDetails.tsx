@@ -55,10 +55,30 @@ import { useOpenOutcomes } from './hooks/useOpenOutcomes';
 import { useSelector } from 'react-redux';
 import { usePredictPreviewSheet } from '../../contexts';
 import PredictOffline from '../../components/PredictOffline';
+import { useScreenTransitionComplete } from '../../../../hooks/useScreenTransitionComplete';
 
 // Use theme tokens instead of hex values for multi-series charts
 
 interface PredictMarketDetailsProps {}
+
+type TabContentState = 'hidden' | 'skeleton' | 'content';
+
+const getTabContentState = ({
+  isLoading,
+  isUnavailable,
+  hasMarket,
+  isReady,
+}: {
+  isLoading: boolean;
+  isUnavailable: boolean;
+  hasMarket: boolean;
+  isReady: boolean;
+}): TabContentState => {
+  if (isLoading || isUnavailable || !hasMarket) {
+    return 'hidden';
+  }
+  return isReady ? 'content' : 'skeleton';
+};
 
 const PredictMarketDetails: React.FC<PredictMarketDetailsProps> = () => {
   const navigation = useNavigation<AppNavigationProp>();
@@ -72,6 +92,8 @@ const PredictMarketDetails: React.FC<PredictMarketDetailsProps> = () => {
   const [userSelectedTab, setUserSelectedTab] = useState<boolean>(false);
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
   const [isResolvedExpanded, setIsResolvedExpanded] = useState<boolean>(false);
+  // Hold the tab content (outcome rows) out of the opening transition.
+  const isDeferredReady = useScreenTransitionComplete();
 
   const upDownEnabled = useSelector(selectPredictUpDownEnabledFlag);
   const nonRegTimeSportsMarketTypes = useSelector(
@@ -506,6 +528,13 @@ const PredictMarketDetails: React.FC<PredictMarketDetailsProps> = () => {
     );
   }
 
+  const tabContentState = getTabContentState({
+    isLoading: isResolvedMarketLoading,
+    isUnavailable: isMarketUnavailable,
+    hasMarket: Boolean(market),
+    isReady: isDeferredReady,
+  });
+
   return (
     <SafeAreaView
       style={tw.style('flex-1 bg-default', isFeeExemption ? 'pb-6' : '')}
@@ -535,7 +564,7 @@ const PredictMarketDetails: React.FC<PredictMarketDetailsProps> = () => {
         }
       >
         {/* Header content - scrollable */}
-        <Box twClassName="px-3 gap-4">
+        <Box className="gap-4 px-3">
           <PredictMarketDetailsStatus
             winningOutcomeToken={winningOutcomeToken}
             multipleOpenOutcomesPartiallyResolved={
@@ -558,18 +587,18 @@ const PredictMarketDetails: React.FC<PredictMarketDetailsProps> = () => {
 
         {/* Show content skeleton while initial market data is fetching */}
         {isResolvedMarketLoading ? (
-          <Box twClassName="px-3">
+          <Box className="px-3">
             <PredictDetailsContentSkeleton />
           </Box>
         ) : isMarketUnavailable ? (
           <Box
             testID={PredictMarketDetailsSelectorsIDs.MARKET_UNAVAILABLE}
-            twClassName="px-3 py-8 items-center justify-center gap-2"
+            className="items-center justify-center gap-2 px-3 py-8"
           >
             <Text
               variant={TextVariant.HeadingMd}
               color={TextColor.TextDefault}
-              twClassName="font-medium"
+              className="font-medium"
             >
               {strings('predict.market_details.market_unavailable')}
             </Text>
@@ -583,8 +612,7 @@ const PredictMarketDetails: React.FC<PredictMarketDetailsProps> = () => {
           />
         )}
 
-        {/* Tab content - only show when market is loaded */}
-        {!isResolvedMarketLoading && !isMarketUnavailable && market && (
+        {tabContentState === 'content' && (
           <PredictMarketDetailsTabContent
             activeTab={activeTab}
             tabsReady={tabsReady}
@@ -609,6 +637,11 @@ const PredictMarketDetails: React.FC<PredictMarketDetailsProps> = () => {
             onResolvedExpandedToggle={setIsResolvedExpanded}
           />
         )}
+        {tabContentState === 'skeleton' && (
+          <Box className="px-3">
+            <PredictDetailsContentSkeleton />
+          </Box>
+        )}
       </ScrollView>
 
       {!isMarketUnavailable && (
@@ -630,7 +663,7 @@ const PredictMarketDetails: React.FC<PredictMarketDetailsProps> = () => {
           flexDirection={BoxFlexDirection.Row}
           alignItems={BoxAlignItems.Center}
           justifyContent={BoxJustifyContent.Center}
-          twClassName="gap-1 absolute inset-x-0 bottom-4 pb-3"
+          className="absolute inset-x-0 bottom-4 gap-1 pb-3"
         >
           <Text variant={TextVariant.BodyXs} color={TextColor.TextAlternative}>
             {strings('predict.market_details.fee_exemption')}

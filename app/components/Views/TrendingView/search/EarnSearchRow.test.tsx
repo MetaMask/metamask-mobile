@@ -8,7 +8,7 @@ import EarnSearchAssetRow from '../feeds/earn/EarnSearchAssetRow';
 import useEarnOpportunityNavigation, {
   getEarnAssetSelectionRedirectTarget,
 } from '../../../UI/Earn/hooks/useEarnOpportunityNavigation';
-import { useMoneyHomeNavigation } from '../../../UI/Money/hooks/useMoneyHomeNavigation';
+import { useMoneyDepositNavigation } from '../../../UI/Money/hooks/useMoneyDepositNavigation';
 import { useMoneyAnalytics } from '../../../UI/Money/hooks/useMoneyAnalytics';
 import { useEarnAnalytics } from '../../../UI/Earn/hooks/useEarnAnalytics';
 import { selectMoneyEntryContext } from '../../../UI/Money/selectors/entry';
@@ -26,8 +26,8 @@ import { TokenDetailsSource } from '../../../UI/TokenDetails/constants/constants
 jest.mock('react-redux', () => ({
   useSelector: jest.fn(() => false),
 }));
-jest.mock('../../../UI/Money/hooks/useMoneyHomeNavigation', () => ({
-  useMoneyHomeNavigation: jest.fn(),
+jest.mock('../../../UI/Money/hooks/useMoneyDepositNavigation', () => ({
+  useMoneyDepositNavigation: jest.fn(),
 }));
 jest.mock('../../../UI/Money/hooks/useMoneyAnalytics', () => ({
   useMoneyAnalytics: jest.fn(),
@@ -74,10 +74,10 @@ jest.mock('../feeds/earn/EarnSearchAssetRow', () => ({
   ),
 }));
 
-const mockNavigateToMoneyHome = jest.fn();
+const mockNavigateToMoneyDeposit = jest.fn();
 let mockMoneyEntryContext: MoneyEntryContext = {
   accessBlockReason: undefined,
-  isOnboardingRedirectNeeded: false,
+  isSplashRedirectNeeded: false,
 };
 const mockNavigateFromEarnAsset = jest.fn();
 const mockTrackMoneySurfaceClicked = jest.fn();
@@ -136,26 +136,26 @@ describe('EarnSearchRow', () => {
     jest.clearAllMocks();
     mockMoneyEntryContext = {
       accessBlockReason: undefined,
-      isOnboardingRedirectNeeded: false,
+      isSplashRedirectNeeded: false,
     };
     jest
       .mocked(useSelector)
       .mockImplementation((selector) =>
         selector === selectMoneyEntryContext ? mockMoneyEntryContext : false,
       );
-    mockNavigateToMoneyHome.mockImplementation(({ track } = {}) => {
+    mockNavigateToMoneyDeposit.mockImplementation(async ({ track } = {}) => {
       track?.({
-        redirect_target: mockMoneyEntryContext.isOnboardingRedirectNeeded
-          ? 'money_onboarding'
-          : 'money_home',
-        button_intent: mockMoneyEntryContext.isOnboardingRedirectNeeded
-          ? 'go_to_money_onboarding'
-          : 'go_to_money_home',
+        redirect_target: mockMoneyEntryContext.isSplashRedirectNeeded
+          ? 'money_splash'
+          : 'money_deposit',
+        button_intent: mockMoneyEntryContext.isSplashRedirectNeeded
+          ? 'go_to_money_splash'
+          : 'add_money',
       });
     });
-    jest.mocked(useMoneyHomeNavigation).mockReturnValue({
-      navigateToMoneyHome: mockNavigateToMoneyHome,
-    } as unknown as ReturnType<typeof useMoneyHomeNavigation>);
+    jest.mocked(useMoneyDepositNavigation).mockReturnValue({
+      navigateToMoneyDeposit: mockNavigateToMoneyDeposit,
+    } as unknown as ReturnType<typeof useMoneyDepositNavigation>);
     jest.mocked(useEarnOpportunityNavigation).mockReturnValue({
       navigateFromEarnAsset: mockNavigateFromEarnAsset,
       navigateToDepositForExperience: jest.fn(),
@@ -172,7 +172,7 @@ describe('EarnSearchRow', () => {
     );
   });
 
-  it('tracks Money surface ownership and onboarding target', () => {
+  it('tracks Money surface ownership and deposit target', () => {
     const item = {
       kind: 'money-account',
       id: 'money-account',
@@ -188,15 +188,14 @@ describe('EarnSearchRow', () => {
     fireEvent.press(getByTestId('money-row'));
 
     expect(mockTrackMoneySurfaceClicked).toHaveBeenCalledWith({
-      redirect_target: 'money_home',
+      redirect_target: 'money_deposit',
     });
     expect(mockUseEarnAnalytics).toHaveBeenCalledWith({
       component_name: EARN_MODULE_COMPONENT_NAMES.EARN_SEARCH_ROW,
       screen_name: 'explore_search',
       entry_point: EARN_MODULE_ENTRY_POINTS.EXPLORE_SEARCH,
     });
-    expect(mockNavigateToMoneyHome).toHaveBeenCalledWith({
-      pop: false,
+    expect(mockNavigateToMoneyDeposit).toHaveBeenCalledWith({
       track: expect.any(Function),
     });
   });
@@ -280,10 +279,10 @@ describe('EarnSearchRow', () => {
     },
   );
 
-  it('tracks Money onboarding as destination for new users', () => {
+  it('tracks the splash as destination for unseen first-time users', () => {
     mockMoneyEntryContext = {
       accessBlockReason: undefined,
-      isOnboardingRedirectNeeded: true,
+      isSplashRedirectNeeded: true,
     };
 
     const item = {
@@ -301,7 +300,10 @@ describe('EarnSearchRow', () => {
     fireEvent.press(getByTestId('money-row'));
 
     expect(mockTrackMoneySurfaceClicked).toHaveBeenCalledWith({
-      redirect_target: 'money_onboarding',
+      redirect_target: 'money_splash',
+    });
+    expect(mockNavigateToMoneyDeposit).toHaveBeenCalledWith({
+      track: expect.any(Function),
     });
   });
 

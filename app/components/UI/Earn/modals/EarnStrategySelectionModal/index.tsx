@@ -7,7 +7,6 @@ import React, {
 } from 'react';
 import {
   BottomSheet,
-  BottomSheetHeader,
   BottomSheetRef,
   Box,
   Button,
@@ -62,6 +61,8 @@ import {
 import { getEarnModuleAssetProperties } from '../../utils/earnModuleAnalytics';
 import type { EarnModuleNavigationContext } from '../../types/earnModuleEvents.types';
 import { EarnStrategySelectionModalTestIds } from './EarnStrategySelectionModal.testIds';
+import BottomSheetHeaderGlass from '../../../../../component-library/components-temp/BottomSheetHeaderGlass';
+import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagController/glassHeaders';
 
 export interface EarnStrategySelectionModalRouteParams {
   earnAsset: EarnAsset;
@@ -174,6 +175,7 @@ const renderNonMoneyStrategyCard = (
 };
 
 const EarnStrategySelectionModal = () => {
+  const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const sheetRef = useRef<BottomSheetRef>(null);
   const isNavigatingToDepositRef = useRef(false);
   // Preserve resolved route while bottom sheet closes before navigation runs.
@@ -279,7 +281,8 @@ const EarnStrategySelectionModal = () => {
 
   const handleGetStartedPress = useCallback(() => {
     if (!selectedStrategy || !earnAsset) {
-      handleGetStartedAfterClose();
+      // eslint-disable-next-line no-void -- The handler catches its own navigation errors.
+      void handleGetStartedAfterClose();
       return;
     }
 
@@ -349,7 +352,7 @@ const EarnStrategySelectionModal = () => {
   }, []);
 
   const strategyContent = (
-    <Box gap={4} twClassName="mt-1">
+    <Box gap={4} className="mt-1">
       {strategies.map((strategy) => {
         if (isMoneyAccountDepositExperience(strategy)) {
           return renderMoneyStrategyCard(strategy, {
@@ -380,7 +383,8 @@ const EarnStrategySelectionModal = () => {
       testID={EarnStrategySelectionModalTestIds.MODAL}
       twClassName="flex-1"
     >
-      <BottomSheetHeader
+      <BottomSheetHeaderGlass
+        isGlass={isGlassHeader}
         onClose={handleClose}
         closeButtonProps={{
           testID: EarnStrategySelectionModalTestIds.CLOSE_BUTTON,
@@ -388,7 +392,7 @@ const EarnStrategySelectionModal = () => {
         testID={EarnStrategySelectionModalTestIds.MODAL_HEADER}
       >
         {strings('earn.strategy_selection.title')}
-      </BottomSheetHeader>
+      </BottomSheetHeaderGlass>
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={tw.style('px-4 pb-6')}
@@ -396,7 +400,7 @@ const EarnStrategySelectionModal = () => {
         {strategyContent}
       </ScrollView>
 
-      <Box twClassName="px-4 pt-3 pb-3">
+      <Box className="px-4 py-3">
         <Button
           variant={ButtonVariant.Primary}
           size={ButtonSize.Lg}

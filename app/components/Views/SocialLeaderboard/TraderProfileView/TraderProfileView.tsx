@@ -3,24 +3,19 @@ import {
   Box,
   BoxAlignItems,
   BoxFlexDirection,
-  BoxJustifyContent,
   Button,
   ButtonIcon,
   ButtonIconSize,
-  ButtonSize,
   ButtonVariant,
-  FontWeight,
   HeaderStandardAnimated,
   IconColor,
   IconName,
-  Text,
-  TextColor,
-  TextVariant,
   useHeaderStandardAnimated,
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import type { Position } from '@metamask/social-controllers';
 import {
+  useIsFocused,
   useNavigation,
   useRoute,
   type NavigationProp,
@@ -33,12 +28,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import {
-  ActivityIndicator,
-  RefreshControl,
-  type NativeScrollEvent,
-  type NativeSyntheticEvent,
-} from 'react-native';
+import { RefreshControl } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useSelector } from 'react-redux';
@@ -66,7 +56,7 @@ import {
 
 import { selectSocialLeaderboardPerpsEnabled } from '../../../../selectors/featureFlagController/socialLeaderboard';
 import { buildSocialProfileOgImageRequest } from '../navigation/socialOgImageCards';
-import { selectIsSocialV1Enabled } from '../../../../selectors/featureFlagController/socialV1';
+import { selectHasSocialV1Access } from '../../../../selectors/featureFlagController/socialV1';
 import ErrorState from '../../Homepage/components/ErrorState/ErrorState';
 import TraderHeaderIdentity from '../components/TraderHeaderIdentity';
 import TraderMuteChip, {
@@ -84,14 +74,14 @@ import { shareSocialProfile } from '../navigation/socialTraderDeeplink';
 import { useSocialShareInProgress } from '../navigation/useSocialShareInProgress';
 import ShareButtonSpinner from '../components/ShareButtonSpinner';
 import ProfilePostsEmptyState from '../MyProfileView/components/ProfilePostsEmptyState';
-import { useMyProfilePosts } from '../MyProfileView/hooks/useMyProfilePosts';
-import ProfilePostsLoadingState from '../shared/ProfilePostsLoadingState';
-import SocialFeedPostShell from '../../../UI/SocialFeed/components/SocialFeedPostShell';
-import SocialV1FeedPostList from '../../../UI/SocialFeed/components/SocialV1FeedPostList';
+import SocialFeed, {
+  type SocialFeedRefreshHandle,
+} from '../../../UI/SocialFeed/components/SocialFeed';
 import {
   HYPERLIQUID_CHAIN_NAME,
   isPerpPosition,
 } from '../../../UI/SocialFeed/utils/perp';
+import { isProfileVerified } from '../../../UI/SocialFeed/utils/profileVerified';
 import { TraderProfileViewSelectorsIDs } from './TraderProfileView.testIds';
 import PositionRow from './components/PositionRow';
 import ProfileHeader from './components/ProfileHeader';
@@ -102,7 +92,6 @@ import {
 } from './components/Skeletons';
 import SortButton from './components/SortButton';
 import StatsRow from './components/StatsRow';
-import TraderProfileCompactStats from './components/TraderProfileCompactStats';
 import TraderStatsSheet from './components/TraderStatsSheet';
 import type { TraderProfileWithSheetStats } from './types/traderProfileStatsSheet';
 import { useTraderPositions, useTraderProfile } from './hooks';
@@ -139,7 +128,6 @@ const getPositionListKey = (position: Position): string =>
   position.positionId ?? `${position.tokenAddress}-${position.chain}`;
 
 const PROFILE_TABS = ['open', 'closed', 'posts'] as const;
-const END_REACHED_THRESHOLD_PX = 600;
 
 type TraderProfileTab = (typeof PROFILE_TABS)[number];
 
@@ -163,7 +151,8 @@ const TraderProfileView = () => {
   const { track } = useSocialLeaderboardAnalytics();
   const { trackInteraction: trackSocialPost } = useSocialAnalytics();
   const isPerpsEnabled = useSelector(selectSocialLeaderboardPerpsEnabled);
-  const isSocialV1Enabled = useSelector(selectIsSocialV1Enabled);
+  const hasSocialV1Access = useSelector(selectHasSocialV1Access);
+  const isFocused = useIsFocused();
 
   const {
     profile,
@@ -172,24 +161,20 @@ const TraderProfileView = () => {
     isFollowing,
     toggleFollow,
     refresh,
-  } = useTraderProfile(traderId, { refetchInterval: 30_000 });
+  } = useTraderProfile(traderId, {
+    refetchInterval: isFocused ? 30_000 : undefined,
+  });
   const {
     openPositions,
     closedPositions,
     isLoadingOpen,
     isLoadingClosed,
     refetch: refetchPositions,
-  } = useTraderPositions(traderId, { refetchInterval: 30_000 });
+  } = useTraderPositions(traderId, {
+    refetchInterval: isFocused ? 30_000 : undefined,
+  });
   const [activeTab, setActiveTab] = useState<TraderProfileTab>('open');
-  const {
-    posts,
-    isLoading: isPostsLoading,
-    isFetchingNextPage,
-    hasNextPage,
-    loadMore,
-    error: postsError,
-    refresh: refreshPosts,
-  } = useMyProfilePosts(traderId, { isActive: activeTab === 'posts' });
+  const postsFeedRef = useRef<SocialFeedRefreshHandle>(null);
 
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [isStatsSheetOpen, setIsStatsSheetOpen] = useState(false);
@@ -235,7 +220,8 @@ const TraderProfileView = () => {
 
   const { isChipMuted, showMuteChip, onMutePress } = useTraderMuteActions();
   const { followWithSetup } = useFollowWithNotificationSetup({
-    requireSocialProfile: isSocialV1Enabled,
+    requireSocialTerms: hasSocialV1Access,
+    requireSocialProfile: hasSocialV1Access,
   });
   const handleMutePress = useCallback(
     () => onMutePress(traderId),
@@ -283,7 +269,7 @@ const TraderProfileView = () => {
           });
         },
         buildSocialProfileOpenGraph(traderLabel),
-        async () =>
+        async ({ promoCode }) =>
           buildSocialProfileOgImageRequest({
             traderId,
             username: profile?.profile.name || traderName,
@@ -291,6 +277,7 @@ const TraderProfileView = () => {
             profile,
             closedPositions,
             nowMs: Date.now(),
+            promoCode,
           }),
       ),
     );
@@ -307,14 +294,19 @@ const TraderProfileView = () => {
     setIsRefreshing(true);
     playImpact(ImpactMoment.PullToRefresh);
     try {
+      const postsRefresh = postsFeedRef.current?.refresh();
       // Both hooks rethrow after logging; allSettled keeps one failure from
       // taking down the other refetch and prevents an unhandled rejection
       // from surfacing in the UI.
-      await Promise.allSettled([refresh(), refetchPositions(), refreshPosts()]);
+      await Promise.allSettled([
+        refresh(),
+        refetchPositions(),
+        ...(postsRefresh ? [postsRefresh] : []),
+      ]);
     } finally {
       setIsRefreshing(false);
     }
-  }, [refresh, refetchPositions, refreshPosts]);
+  }, [refresh, refetchPositions]);
 
   const handleFollowPress = useCallback(
     async () =>
@@ -412,9 +404,6 @@ const TraderProfileView = () => {
         : sortPositions(positions, currentSortKey, activeTab),
     [activeTab, positions, currentSortKey],
   );
-  const showPostsEmptyState =
-    !isPostsLoading && posts.length === 0 && !postsError;
-
   const handleSortPress = useCallback(() => {
     // Fire-and-forget haptic; ignore rejection (unsupported platforms).
     playSelection().catch(() => undefined);
@@ -438,22 +427,6 @@ const TraderProfileView = () => {
     titleSectionHeightSv,
   } = useHeaderStandardAnimated();
 
-  const handlePostsScrollSettled = useCallback(
-    (event: NativeSyntheticEvent<NativeScrollEvent>) => {
-      if (activeTab !== 'posts' || !hasNextPage) {
-        return;
-      }
-      const { contentOffset, contentSize, layoutMeasurement } =
-        event.nativeEvent;
-      const distanceFromEnd =
-        contentSize.height - (contentOffset.y + layoutMeasurement.height);
-      if (distanceFromEnd <= END_REACHED_THRESHOLD_PX) {
-        loadMore();
-      }
-    },
-    [activeTab, hasNextPage, loadMore],
-  );
-
   const headerTitle = profile?.profile.name;
 
   return (
@@ -476,14 +449,10 @@ const TraderProfileView = () => {
               traderImageUrl={profile.profile.imageUrl}
               traderAddress={profile.profile.address}
               traderProfileId={profile.profile.profileId}
+              isVerified={isProfileVerified(profile.profile)}
               variant="compact"
               testID={TraderProfileViewSelectorsIDs.HEADER_COMPACT_IDENTITY}
             />
-          ) : undefined
-        }
-        subtitle={
-          headlineStats ? (
-            <TraderProfileCompactStats stats={headlineStats} />
           ) : undefined
         }
         onBack={handleBack}
@@ -518,8 +487,6 @@ const TraderProfileView = () => {
           showsVerticalScrollIndicator={false}
           contentContainerStyle={tw.style('pb-6')}
           onScroll={onScroll}
-          onMomentumScrollEnd={handlePostsScrollSettled}
-          onScrollEndDrag={handlePostsScrollSettled}
           scrollEventThrottle={16}
           testID={TraderProfileViewSelectorsIDs.SCROLL}
           refreshControl={
@@ -636,54 +603,17 @@ const TraderProfileView = () => {
                   </Box>
 
                   {activeTab === 'posts' ? (
-                    isPostsLoading && posts.length === 0 ? (
-                      <ProfilePostsLoadingState />
-                    ) : showPostsEmptyState ? (
-                      <ProfilePostsEmptyState />
-                    ) : postsError && posts.length === 0 ? (
-                      <Box
-                        alignItems={BoxAlignItems.Center}
-                        justifyContent={BoxJustifyContent.Center}
-                        twClassName="w-full px-4 py-16 gap-3"
-                      >
-                        <Text
-                          variant={TextVariant.BodyMd}
-                          fontWeight={FontWeight.Medium}
-                          color={TextColor.TextDefault}
-                          twClassName="text-center"
-                        >
-                          {strings('social_leaderboard.feed.error.title')}
-                        </Text>
-                        <Button
-                          variant={ButtonVariant.Secondary}
-                          size={ButtonSize.Sm}
-                          onPress={() => {
-                            refreshPosts().catch(() => undefined);
-                          }}
-                          twClassName="self-center"
-                        >
-                          {strings('social_leaderboard.feed.error.retry')}
-                        </Button>
-                      </Box>
-                    ) : (
-                      <Box paddingTop={4}>
-                        <SocialV1FeedPostList
-                          posts={posts}
-                          dividerKeyPrefix="trader-profile"
-                          renderPost={(post) => (
-                            <SocialFeedPostShell post={post} />
-                          )}
-                        />
-                        {isFetchingNextPage ? (
-                          <Box
-                            alignItems={BoxAlignItems.Center}
-                            twClassName="px-4"
-                          >
-                            <ActivityIndicator size="small" />
-                          </Box>
-                        ) : null}
-                      </Box>
-                    )
+                    <Box paddingTop={4}>
+                      <SocialFeed
+                        scope="all"
+                        profileId={profile.profile.profileId}
+                        commentedOnly
+                        location="trader_profile"
+                        realtime
+                        refreshRef={postsFeedRef}
+                        emptyState={<ProfilePostsEmptyState />}
+                      />
+                    </Box>
                   ) : isLoadingPositions && positions.length === 0 ? (
                     POSITION_SKELETON_KEYS.map((key) => (
                       <PositionRowSkeleton key={key} />

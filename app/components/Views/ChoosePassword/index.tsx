@@ -7,10 +7,7 @@ import React, {
   useMemo,
 } from 'react';
 import { AccessibilityInfo, Platform, Keyboard, TextInput } from 'react-native';
-import {
-  SafeAreaView,
-  useSafeAreaInsets,
-} from 'react-native-safe-area-context';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { captureException } from '@sentry/react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
@@ -31,7 +28,6 @@ import {
 } from '@metamask/design-system-react-native';
 import HeaderStandardGlass from '../../../component-library/components-temp/HeaderStandardGlass';
 import FooterGlass from '../../../component-library/components-temp/FooterGlass';
-import { useHeaderGlassInset } from '../../../component-library/components-temp/HeaderGlass';
 import StorageWrapper from '../../../store/storage-wrapper';
 import { useDispatch, useSelector } from 'react-redux';
 import { saveOnboardingEvent as saveEvent } from '../../../actions/onboarding';
@@ -44,11 +40,11 @@ import { setLockTime as setLockTimeAction } from '../../../actions/settings';
 import Engine from '../../../core/Engine';
 import { useMessenger } from '../../../hooks/useMessenger';
 import { RouteMessengerInstance } from './messenger';
-import OAuthLoginService from '../../../core/OAuthService/OAuthService';
 import { passcodeType } from '../../../util/authentication';
 import { strings } from '../../../../locales/i18n';
 import AppConstants from '../../../core/AppConstants';
 import Logger from '../../../util/Logger';
+import OAuthLoginService from '../../../core/OAuthService/OAuthService';
 import { ONBOARDING, PREVIOUS_SCREEN } from '../../../constants/navigation';
 import {
   SEED_PHRASE_HINTS,
@@ -235,11 +231,7 @@ async function reimportPrivateKeyAccounts(
 const ChoosePassword = () => {
   const { themeAppearance } = useContext(ThemeContext);
   const tw = useTailwind();
-  const { top: safeAreaTop } = useSafeAreaInsets();
-  const { inset: headerInset, onLayout: onHeaderLayout } = useHeaderGlassInset(
-    true,
-    safeAreaTop,
-  );
+  const [headerInset, setHeaderInset] = useState(0);
 
   const navigation = useNavigation<AppNavigationProp>();
   const route =
@@ -936,8 +928,9 @@ const ChoosePassword = () => {
         style={tw.style('flex-1 bg-background-default')}
       >
         <HeaderStandardGlass
-          backdrop="static"
-          onLayout={onHeaderLayout}
+          isFloating={false}
+          isNativeHeaderEnabled
+          onNativeHeaderInset={setHeaderInset}
           includesTopInset
           onBack={() => navigation.goBack()}
           backButtonProps={{
@@ -945,15 +938,17 @@ const ChoosePassword = () => {
           }}
         />
         <KeyboardAwareScrollView
-          style={{ marginTop: headerInset }}
-          contentContainerStyle={tw.style('flex-1 px-4')}
+          contentContainerStyle={[
+            tw.style('flex-1 px-4'),
+            { paddingTop: headerInset },
+          ]}
           keyboardShouldPersistTaps="handled"
           // Pre-1.21 reflow behavior so the mt-auto CTA lifts with the keyboard
           mode="layout"
         >
           <Box
             flexDirection={BoxFlexDirection.Column}
-            twClassName="flex-1 pt-3"
+            className="flex-1 pt-3"
             gap={4}
             testID={ChoosePasswordSelectorsIDs.CONTAINER_ID}
           >
@@ -976,7 +971,7 @@ const ChoosePassword = () => {
 
             <Box
               flexDirection={BoxFlexDirection.Column}
-              twClassName="relative"
+              className="relative"
               gap={2}
             >
               <TextField
@@ -1036,7 +1031,7 @@ const ChoosePassword = () => {
 
             <Box
               flexDirection={BoxFlexDirection.Column}
-              twClassName="relative"
+              className="relative"
               gap={2}
             >
               <TextField
@@ -1102,7 +1097,7 @@ const ChoosePassword = () => {
                 testID={ChoosePasswordSelectorsIDs.I_UNDERSTAND_CHECKBOX_ID}
                 accessibilityRole="checkbox"
                 accessibilityState={{ checked: marketingOptInChecked }}
-                twClassName="mt-2 border border-muted rounded-xl"
+                className="mt-2 rounded-xl border border-muted"
                 titleProps={{
                   variant: TextVariant.BodySm,
                   testID: ChoosePasswordSelectorsIDs.CHECKBOX_TEXT_ID,

@@ -4,10 +4,6 @@ import {
   BoxFlexDirection,
   BoxJustifyContent,
   FontWeight,
-  Icon,
-  IconColor,
-  IconName,
-  IconSize,
   Text,
   TextColor,
   TextVariant,
@@ -16,6 +12,7 @@ import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import React from 'react';
 import { TouchableOpacity } from 'react-native';
 import { strings } from '../../../../../../../../locales/i18n';
+import DottedUnderline from '../../../../../../UI/DottedUnderline';
 import KeyValueRow from '../../../../../../../component-library/components-temp/KeyValueRow';
 import { IconName as IconNameLegacy } from '../../../../../../../component-library/components/Icons/Icon';
 import Skeleton from '../../../../../../../component-library/components-temp/Skeleton/Skeleton';
@@ -23,6 +20,7 @@ import {
   TextColor as LegacyTextColor,
   TextVariant as LegacyTextVariant,
 } from '../../../../../../../component-library/components/Texts/Text/Text.types';
+import { useTheme } from '../../../../../../../util/theme';
 import AddRewardsAccount from '../../../../../Rewards/components/AddRewardsAccount/AddRewardsAccount';
 import RewardsAnimations, {
   RewardAnimationState,
@@ -53,6 +51,7 @@ const PredictFeeSummary: React.FC<PredictFeeSummaryProps> = ({
   rewardsLoadingOverride = false,
 }) => {
   const tw = useTailwind();
+  const { colors } = useTheme();
   const {
     shouldShowRewardsRow,
     accountOptedIn,
@@ -73,22 +72,15 @@ const PredictFeeSummary: React.FC<PredictFeeSummaryProps> = ({
 
   if (loading) {
     return (
-      <Box twClassName="pt-4 pb-6 flex-col gap-4">
-        <Box twClassName="py-1">
-          <Box twClassName="flex-row justify-between items-center">
-            <Box twClassName="flex-row items-center gap-1">
-              <Skeleton width={52} height={16} style={tw.style('my-1')} />
-              <Skeleton
-                width={16}
-                height={16}
-                style={tw.style('rounded-full')}
-              />
-            </Box>
+      <Box className="flex-col gap-4 pb-6 pt-4">
+        <Box className="py-1">
+          <Box className="flex-row items-center justify-between">
+            <Skeleton width={52} height={16} style={tw.style('my-1')} />
             <Skeleton width={60} height={16} style={tw.style('my-1')} />
           </Box>
         </Box>
         {shouldRenderRewardsRow && (
-          <Box twClassName={rowClassName}>
+          <Box className={rowClassName}>
             <Skeleton width={120} height={16} style={tw.style('my-1')} />
             <Skeleton width={92} height={16} style={tw.style('my-1')} />
           </Box>
@@ -99,14 +91,14 @@ const PredictFeeSummary: React.FC<PredictFeeSummaryProps> = ({
 
   return (
     <>
-      <Box twClassName="pt-4 pb-6 flex-col gap-4">
+      <Box className="flex-col gap-4 pb-6 pt-4">
         <TouchableOpacity
           onPress={handleFeesInfoPress}
           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
           style={tw.style('py-1')}
         >
-          <Box twClassName="flex-row justify-between items-center">
-            <Box twClassName="flex-row items-center gap-1">
+          <Box className="flex-row items-center justify-between">
+            <DottedUnderline color={colors.text.alternative}>
               <Text
                 variant={TextVariant.BodyMd}
                 fontWeight={FontWeight.Medium}
@@ -114,12 +106,7 @@ const PredictFeeSummary: React.FC<PredictFeeSummaryProps> = ({
               >
                 {strings('predict.fee_summary.total')}
               </Text>
-              <Icon
-                name={IconName.Info}
-                size={IconSize.Sm}
-                color={IconColor.IconAlternative}
-              />
-            </Box>
+            </DottedUnderline>
             <PredictFeeTotal
               total={total}
               originalTotal={originalTotal}

@@ -49,7 +49,7 @@ const TokensFullView = () => {
   return (
     <>
       <AssetPollingProvider />
-      <Box twClassName="flex-1 bg-default">
+      <Box className="flex-1 bg-default">
         <HeaderStandardGlass
           isGlass={isGlassHeader}
           isFloating={false}
@@ -59,7 +59,7 @@ const TokensFullView = () => {
           onBack={handleBackPress}
           endButtonIconProps={[
             {
-              iconName: IconName.Add,
+              iconName: IconName.Customize,
               onPress: goToAddToken,
               // Same ID the control bar's add button used, so existing E2E selectors keep working.
               testID: 'import-token-button',

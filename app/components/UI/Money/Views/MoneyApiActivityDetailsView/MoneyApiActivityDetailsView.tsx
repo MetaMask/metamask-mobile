@@ -58,6 +58,7 @@ import {
   selectMoneyVbaPendingActivityEnabled,
 } from '../../selectors/featureFlags';
 import { useNeobankAutorampActivity } from '../../hooks/useNeobankAutorampActivity';
+import { useMoneyAccountApiActivity } from '../../hooks/useMoneyAccountApiActivity';
 import { useMoneyAccountTransactions } from '../../hooks/useMoneyAccountTransactions';
 import MoneyIcon from '../../../../../images/money.png';
 import { getMerchantCategoryLabel } from '../../../Card/utils/merchantCategoryLabel';
@@ -79,6 +80,7 @@ import { MONEY_ACCOUNT_DISPLAY_SYMBOL } from '../../../Card/util/vedaToken';
 import type { MoneyTransactionDisplayInfo } from '../../hooks/useMoneyTransactionDisplayInfo';
 import HeaderStandardGlass from '../../../../../component-library/components-temp/HeaderStandardGlass';
 import { selectMoneyBrandRefreshEnabled } from '../../../../../selectors/featureFlagController/moneyBrandRefresh';
+import { MoneyApiActivityDetailsViewTestIds } from './MoneyApiActivityDetailsView.testIds';
 
 /** Hero asset for Money Activity card details — always the Money Account token. */
 const MONEY_ACCOUNT_HERO_TOKEN = {
@@ -106,10 +108,24 @@ type ActivityDetailsRoute = RouteProp<
   'params'
 >;
 
-export function MoneyApiActivityDetailsView() {
+export function MoneyApiActivityDetailsView(): React.JSX.Element | null {
   const navigation = useNavigation<AppNavigationProp>();
   const params = useRoute<ActivityDetailsRoute>().params;
-  const activity = params?.activity;
+  const routeActivity = params?.activity;
+  const { activity: liveActivities } = useMoneyAccountApiActivity({
+    enabled: Boolean(routeActivity),
+  });
+  // The route snapshot can predate a valuation that resolves while this screen is open.
+  const activity =
+    routeActivity &&
+    liveActivities.find(
+      (candidate) =>
+        candidate.kind === routeActivity.kind &&
+        candidate.hash.toLowerCase() === routeActivity.hash.toLowerCase() &&
+        candidate.token.address.toLowerCase() ===
+          routeActivity.token.address.toLowerCase(),
+    );
+  const resolvedActivity = activity ?? routeActivity;
   const enrichment = params?.enrichment;
   const cardTransaction = params?.cardTransaction;
   const routeNeobankActivity = params?.neobankActivity;
@@ -136,11 +152,11 @@ export function MoneyApiActivityDetailsView() {
       navigation.goBack();
       return;
     }
-    if (!activity && !cardTransaction && !neobankActivity) {
+    if (!resolvedActivity && !cardTransaction && !neobankActivity) {
       navigation.goBack();
     }
   }, [
-    activity,
+    resolvedActivity,
     cardTransaction,
     neobankActivity,
     navigation,
@@ -156,20 +172,20 @@ export function MoneyApiActivityDetailsView() {
     return <NeobankBankTransferDetailsContent activity={neobankActivity} />;
   }
 
-  if (!activity) {
+  if (!resolvedActivity) {
     return null;
   }
 
-  if (activity.kind === 'card') {
+  if (resolvedActivity.kind === 'card') {
     return (
       <MoneySettledCardDetailsContent
-        activity={activity}
+        activity={resolvedActivity}
         enrichment={enrichment}
       />
     );
   }
 
-  return <MoneyApiActivityDetailsContent activity={activity} />;
+  return <MoneyApiActivityDetailsContent activity={resolvedActivity} />;
 }
 
 function formatActivityDate(timestamp: number): string {
@@ -227,7 +243,7 @@ function BankTransferActivitySteps({
   readonly convertedSeverity?: BankTransferStepSeverity;
   readonly moneyDepositSeverity?: BankTransferStepSeverity;
   readonly failed?: boolean;
-}) {
+}): React.JSX.Element {
   const subtitle = formatStepSubtitle(timestamp);
   const severities = failed
     ? [bankTransferSeverity]
@@ -237,7 +253,7 @@ function BankTransferActivitySteps({
   ).length;
 
   return (
-    <Box twClassName="gap-3" testID="money-bank-transfer-steps">
+    <Box className="gap-3" testID="money-bank-transfer-steps">
       <Text color={TextColor.TextAlternative}>
         {strings('transaction_details.label.steps_completed', {
           count: completedCount,
@@ -277,7 +293,7 @@ function BankTransferActivitySteps({
   );
 }
 
-function PaidByMetaMaskValue() {
+function PaidByMetaMaskValue(): React.JSX.Element {
   return (
     <Text color={TextColor.SuccessDefault}>
       {strings('money.api_activity_details.paid_by_metamask')}
@@ -369,7 +385,7 @@ function MoneyCardDetailsContent({
   amountColor,
   explorerChainId,
   explorerTxHash,
-}: MoneyCardDetailsContentProps) {
+}: MoneyCardDetailsContentProps): React.JSX.Element {
   const handleBack = useGoBack();
   const onViewOnExplorer = useOpenTxOnExplorer(explorerChainId, explorerTxHash);
 
@@ -399,7 +415,7 @@ function MoneyCardDetailsContent({
       transactionId={transactionId}
       networkFeeLabel={networkFeeLabel}
       heroToken={MONEY_ACCOUNT_HERO_TOKEN}
-      heroIconTestID="money-account-hero-icon"
+      heroIconTestID={MoneyApiActivityDetailsViewTestIds.ASSET_ICON}
       onBack={handleBack}
       onViewOnExplorer={onViewOnExplorer}
     />
@@ -412,7 +428,7 @@ interface MoneyDeclinedCardDetailsContentProps {
 
 function MoneyDeclinedCardDetailsContent({
   transaction,
-}: MoneyDeclinedCardDetailsContentProps) {
+}: MoneyDeclinedCardDetailsContentProps): React.JSX.Element {
   const display = useMemo(
     () => cardTransactionDisplayInfo(transaction),
     [transaction],
@@ -449,7 +465,7 @@ interface MoneySettledCardDetailsContentProps {
 function MoneySettledCardDetailsContent({
   activity,
   enrichment,
-}: MoneySettledCardDetailsContentProps) {
+}: MoneySettledCardDetailsContentProps): React.JSX.Element {
   const display = useMemo(
     () => accountsApiActivityDisplayInfo(activity, enrichment),
     [activity, enrichment],
@@ -504,7 +520,7 @@ interface MoneyApiActivityDetailsContentProps {
 
 function MoneyApiActivityDetailsContent({
   activity,
-}: MoneyApiActivityDetailsContentProps) {
+}: MoneyApiActivityDetailsContentProps): React.JSX.Element {
   const isGlassHeader = useSelector(selectMoneyBrandRefreshEnabled) === true;
   const tw = useTailwind();
   const { networkName, networkImage } = useNetworkInfo(activity.chainId);
@@ -532,28 +548,33 @@ function MoneyApiActivityDetailsContent({
   const formattedUsdAmount = moneyFormatUsd(usdAmount);
 
   return (
-    <Box twClassName="flex-1 bg-background-default">
+    <Box
+      className="flex-1 bg-background-default"
+      testID={MoneyApiActivityDetailsViewTestIds.CONTAINER}
+    >
       <HeaderStandardGlass
         isGlass={isGlassHeader}
         isFloating={false}
         title={display.label}
         onBack={handleBack}
-        backButtonProps={{ testID: 'card-transaction-details-back-button' }}
+        backButtonProps={{
+          testID: MoneyApiActivityDetailsViewTestIds.BACK_BUTTON,
+        }}
         includesTopInset
       />
       <ScrollView>
-        <Box twClassName="gap-3 px-4">
-          <Box twClassName="gap-1">
+        <Box className="gap-3 px-4">
+          <Box className="gap-1">
             {isBankTransfer ? null : (
               <Text color={TextColor.TextAlternative}>
                 {strings(HERO_COPY_KEY[activity.kind])}
               </Text>
             )}
-            <Box twClassName="flex-row items-center gap-3">
+            <Box className="flex-row items-center gap-3">
               <Image
                 source={MoneyIcon}
                 style={tw.style('w-8 h-8 rounded-full')}
-                testID="money-account-hero-icon"
+                testID={MoneyApiActivityDetailsViewTestIds.ASSET_ICON}
               />
               <Text
                 variant={TextVariant.DisplayMd}
@@ -596,7 +617,7 @@ function MoneyApiActivityDetailsContent({
             <TransactionDetailsRow
               label={strings('transaction_details.label.network')}
             >
-              <Box twClassName="flex-row items-center gap-1.5">
+              <Box className="flex-row items-center gap-1.5">
                 <AvatarNetwork
                   name={networkName}
                   src={networkImage}
@@ -650,7 +671,7 @@ function MoneyApiActivityDetailsContent({
               isFullWidth
               onPress={handleViewOnExplorer}
               startIconName={IconName.ArrowSquareOut}
-              testID="card-transaction-details-explorer-button"
+              testID={MoneyApiActivityDetailsViewTestIds.EXPLORER_BUTTON}
             >
               {strings('transaction_details.view_on_block_explorer')}
             </Button>
@@ -667,7 +688,7 @@ interface NeobankBankTransferDetailsContentProps {
 
 function NeobankBankTransferDetailsContent({
   activity,
-}: NeobankBankTransferDetailsContentProps) {
+}: NeobankBankTransferDetailsContentProps): React.JSX.Element {
   const isGlassHeader = useSelector(selectMoneyBrandRefreshEnabled) === true;
   const tw = useTailwind();
   const handleBack = useGoBack();
@@ -718,28 +739,33 @@ function NeobankBankTransferDetailsContent({
   }, [activity.destinationAmount, failed]);
 
   return (
-    <Box twClassName="flex-1 bg-background-default">
+    <Box
+      className="flex-1 bg-background-default"
+      testID={MoneyApiActivityDetailsViewTestIds.CONTAINER}
+    >
       <HeaderStandardGlass
         isGlass={isGlassHeader}
         isFloating={false}
         title={display.label}
         onBack={handleBack}
-        backButtonProps={{ testID: 'card-transaction-details-back-button' }}
+        backButtonProps={{
+          testID: MoneyApiActivityDetailsViewTestIds.BACK_BUTTON,
+        }}
         includesTopInset
       />
       <ScrollView>
-        <Box twClassName="gap-3 px-4">
-          <Box twClassName="gap-1">
+        <Box className="gap-3 px-4">
+          <Box className="gap-1">
             {failed ? null : (
               <Text color={TextColor.TextAlternative}>
                 {strings('money.transaction.depositing')}
               </Text>
             )}
-            <Box twClassName="flex-row items-center gap-3">
+            <Box className="flex-row items-center gap-3">
               <Image
                 source={MoneyIcon}
                 style={tw.style('w-8 h-8 rounded-full')}
-                testID="money-account-hero-icon"
+                testID={MoneyApiActivityDetailsViewTestIds.ASSET_ICON}
               />
               {failed ? (
                 <Text

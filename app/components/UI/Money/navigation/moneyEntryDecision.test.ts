@@ -13,7 +13,7 @@ const createContext = (
   overrides: Partial<MoneyEntryContext> = {},
 ): MoneyEntryContext => ({
   accessBlockReason: undefined,
-  isOnboardingRedirectNeeded: false,
+  isSplashRedirectNeeded: false,
   ...overrides,
 });
 
@@ -60,12 +60,12 @@ describe('getMoneyEntryDecision', () => {
     });
   });
 
-  it('prioritizes access blocking over onboarding', () => {
+  it('prioritizes access blocking over the splash', () => {
     const result = getMoneyEntryDecision(
       'deposit',
       createContext({
         accessBlockReason: 'geo_blocked',
-        isOnboardingRedirectNeeded: true,
+        isSplashRedirectNeeded: true,
       }),
     );
 
@@ -75,16 +75,16 @@ describe('getMoneyEntryDecision', () => {
     );
   });
 
-  it('routes an accessible unseen entry to onboarding', () => {
+  it('routes an unseen entry to the splash', () => {
     const result = getMoneyEntryDecision(
       'deposit',
-      createContext({ isOnboardingRedirectNeeded: true }),
+      createContext({ isSplashRedirectNeeded: true }),
     );
 
     expect(result).toStrictEqual({
-      destination: 'onboarding',
-      redirect_target: SCREEN_NAMES.MONEY_ONBOARDING,
-      button_intent: MONEY_BUTTON_INTENTS.GO_TO_MONEY_ONBOARDING,
+      destination: 'splash',
+      redirect_target: SCREEN_NAMES.MONEY_SPLASH,
+      button_intent: MONEY_BUTTON_INTENTS.GO_TO_MONEY_SPLASH,
     });
   });
 

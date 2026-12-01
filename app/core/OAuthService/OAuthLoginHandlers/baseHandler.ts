@@ -87,7 +87,11 @@ export abstract class BaseLoginHandler {
 
   abstract get authServerPath(): string;
 
-  abstract login(): Promise<LoginHandlerResult | undefined>;
+  /**
+   * @param nonce - Optional OIDC nonce to embed in the provider ID token. When
+   * omitted, handlers use their generated nonce.
+   */
+  abstract login(nonce?: string): Promise<LoginHandlerResult | undefined>;
 
   constructor(options: BaseHandlerOptions) {
     this.options = options;

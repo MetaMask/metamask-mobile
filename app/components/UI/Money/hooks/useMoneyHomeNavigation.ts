@@ -5,7 +5,10 @@ import NavigationService from '../../../../core/NavigationService';
 import type { NavigationAnalyticsContext } from '../../../../util/analytics/navigationAnalyticsAttribution';
 import { strings } from '../../../../../locales/i18n';
 import { selectMoneyEntryContext } from '../selectors/entry';
-import { getMoneyEntryDecision } from '../navigation/moneyEntryDecision';
+import {
+  getMoneyEntryDecision,
+  type MoneyEntryDecision,
+} from '../navigation/moneyEntryDecision';
 import { navigateToMoneyHomeRoute } from '../navigation/navigateToMoneyHome';
 import type { TrackMoneyEntry } from './useMoneyNavigation.types';
 
@@ -17,17 +20,21 @@ interface NavigateToMoneyHomeOptions {
    * navigation into Money Home. Defaults to true.
    */
   pop?: boolean;
+  /**
+   * Skips the splash redirect for callers that already showed it.
+   */
+  skipFtueRedirect?: boolean;
   track?: TrackMoneyEntry;
 }
 
 export const useMoneyHomeNavigation = () => {
   const entryContext = useSelector(selectMoneyEntryContext);
 
-  const navigateToMoneyHome = useCallback(
-    (options?: NavigateToMoneyHomeOptions) => {
-      const { analyticsContext, pop = true, track } = options ?? {};
-      const decision = getMoneyEntryDecision('home', entryContext);
-
+  const navigateHome = useCallback(
+    (
+      { analyticsContext, pop = true, track }: NavigateToMoneyHomeOptions,
+      decision: MoneyEntryDecision,
+    ) => {
       track?.({
         redirect_target: decision.redirect_target,
         button_intent: decision.button_intent,
@@ -53,20 +60,36 @@ export const useMoneyHomeNavigation = () => {
         return;
       }
 
-      if (decision.destination === 'onboarding') {
+      if (decision.destination === 'splash') {
         if (analyticsContext) {
-          NavigationService.navigation.navigate(Routes.MONEY.ONBOARDING, {
+          NavigationService.navigation.navigate(Routes.MONEY.SPLASH, {
             analyticsContext,
           });
         } else {
-          NavigationService.navigation.navigate(Routes.MONEY.ONBOARDING);
+          NavigationService.navigation.navigate(Routes.MONEY.SPLASH);
         }
         return;
       }
 
       navigateToMoneyHomeRoute({ analyticsContext, pop });
     },
-    [entryContext],
+    [],
+  );
+
+  const navigateToMoneyHome = useCallback(
+    ({
+      skipFtueRedirect = false,
+      ...options
+    }: NavigateToMoneyHomeOptions = {}) =>
+      navigateHome(
+        options,
+        getMoneyEntryDecision('home', {
+          ...entryContext,
+          isSplashRedirectNeeded:
+            !skipFtueRedirect && entryContext.isSplashRedirectNeeded,
+        }),
+      ),
+    [entryContext, navigateHome],
   );
 
   return { navigateToMoneyHome };

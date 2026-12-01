@@ -1,3 +1,4 @@
+import BigNumber from 'bignumber.js';
 import React from 'react';
 import {
   Box,
@@ -15,14 +16,11 @@ import {
 import { strings } from '../../../../../../../locales/i18n';
 import type { PredictOrderReceipt } from '../../../types';
 import { formatCents } from '../../../utils/formatCents';
+import { formatContractCount } from '../../../utils/formatShares';
 import { formatUsd } from '../../../utils/formatUsd';
 
 import { OrderDataRow } from './OrderDataRow';
 import { PredictOrderFlowTestIds } from './PredictOrderFlow.testIds';
-
-/** Canonical decimal amounts like '43.00' display as bare contract counts:
- * '43.00' → '43', '12.50' → '12.5'. */
-const formatContracts = (amount: string): string => String(Number(amount));
 
 interface StatusIconProps {
   iconName: IconName;
@@ -47,7 +45,7 @@ const FillRows = ({ receipt }: { receipt: PredictOrderReceipt }) => (
     {receipt.filledContracts !== null && (
       <OrderDataRow
         label={strings('predict_next.order_receipt.filled_contracts')}
-        value={formatContracts(receipt.filledContracts)}
+        value={formatContractCount(receipt.filledContracts)}
         testID={PredictOrderFlowTestIds.FILLED_CONTRACTS}
       />
     )}
@@ -134,8 +132,7 @@ interface OrderReceiptOutcomeProps {
  * re-quote affordance. `rejected` states that the venue refused the Order
  * and nothing changed, with a re-quote affordance. `pending`, `submitted`,
  * and `reconciliation_required` mean the backend is still resolving the
- * true outcome; the keep-checking affordance re-POSTs the idempotent Commit
- * to observe it.
+ * true outcome; the keep-checking affordance reads the existing operation.
  *
  * A sell never renders a profit or loss figure: canonical Positions carry
  * no cost basis.
@@ -157,12 +154,14 @@ export const OrderReceiptOutcome = ({
       const isPartial = receipt.status === 'partially_filled';
       // Fill fields are fixed-point decimal strings for either action;
       // '7.00' renders as the bare count 7.
-      const filled = Number(receipt.filledContracts ?? '0');
-      const filledLabel = formatContracts(receipt.filledContracts ?? '0');
-      const remainder = Math.max(receipt.quotedContracts - filled, 0);
+      const filled = new BigNumber(receipt.filledContracts ?? '0');
+      const filledLabel = formatContractCount(filled);
+      const remainder = formatContractCount(
+        BigNumber.max(new BigNumber(receipt.quotedContracts).minus(filled), 0),
+      );
       return (
         <Box
-          twClassName="items-center gap-3 py-6"
+          className="items-center gap-3 py-6"
           testID={
             isPartial
               ? PredictOrderFlowTestIds.RECEIPT_PARTIALLY_FILLED
@@ -189,7 +188,7 @@ export const OrderReceiptOutcome = ({
             <Text
               variant={TextVariant.BodyMd}
               color={TextColor.TextAlternative}
-              twClassName="text-center"
+              className="text-center"
               testID={PredictOrderFlowTestIds.REMAINDER}
             >
               {strings(
@@ -198,7 +197,7 @@ export const OrderReceiptOutcome = ({
                   : 'predict_next.order_receipt.partial_description',
                 {
                   filled: filledLabel,
-                  quoted: receipt.quotedContracts,
+                  quoted: formatContractCount(receipt.quotedContracts),
                   remainder,
                 },
               )}
@@ -218,7 +217,7 @@ export const OrderReceiptOutcome = ({
               },
             )}
           </Text>
-          <Box twClassName="w-full gap-2">
+          <Box className="w-full gap-2">
             <FillRows receipt={receipt} />
           </Box>
           <Button
@@ -236,7 +235,7 @@ export const OrderReceiptOutcome = ({
     case 'not_filled':
       return (
         <Box
-          twClassName="items-center gap-3 py-6"
+          className="items-center gap-3 py-6"
           testID={PredictOrderFlowTestIds.RECEIPT_NOT_FILLED}
         >
           <StatusIcon
@@ -250,7 +249,7 @@ export const OrderReceiptOutcome = ({
           <Text
             variant={TextVariant.BodyMd}
             color={TextColor.TextAlternative}
-            twClassName="text-center"
+            className="text-center"
           >
             {strings(
               isSell
@@ -274,7 +273,7 @@ export const OrderReceiptOutcome = ({
     case 'rejected':
       return (
         <Box
-          twClassName="items-center gap-3 py-6"
+          className="items-center gap-3 py-6"
           testID={PredictOrderFlowTestIds.RECEIPT_REJECTED}
         >
           <StatusIcon
@@ -288,7 +287,7 @@ export const OrderReceiptOutcome = ({
           <Text
             variant={TextVariant.BodyMd}
             color={TextColor.TextAlternative}
-            twClassName="text-center"
+            className="text-center"
           >
             {strings(
               isSell
@@ -308,12 +307,51 @@ export const OrderReceiptOutcome = ({
           </Button>
         </Box>
       );
+    case 'needs_manual_review':
+      // Unresolved financial outcome: automatic scans have stopped. Do not
+      // invite a new order or imply the original order was not filled.
+      return (
+        <Box
+          className="items-center gap-3 py-6"
+          testID={PredictOrderFlowTestIds.RECEIPT_NEEDS_REVIEW}
+        >
+          <StatusIcon
+            iconName={IconName.ClockFilled}
+            color={IconColor.WarningDefault}
+            background="bg-warning-muted"
+          />
+          <Text
+            variant={TextVariant.HeadingSm}
+            accessibilityRole="header"
+            testID={PredictOrderFlowTestIds.RECEIPT_NEEDS_REVIEW_TITLE}
+          >
+            {strings('predict_next.order_receipt.needs_review_title')}
+          </Text>
+          <Text
+            variant={TextVariant.BodyMd}
+            color={TextColor.TextAlternative}
+            className="text-center"
+          >
+            {strings('predict_next.order_receipt.needs_review_description')}
+          </Text>
+          <Button
+            variant={ButtonVariant.Primary}
+            size={ButtonSize.Lg}
+            isFullWidth
+            onPress={onDone}
+            isDisabled={areActionsDisabled}
+            testID={PredictOrderFlowTestIds.DONE}
+          >
+            {strings('predict_next.order_receipt.done')}
+          </Button>
+        </Box>
+      );
     case 'pending':
     case 'submitted':
     case 'reconciliation_required':
       return (
         <Box
-          twClassName="items-center gap-3 py-6"
+          className="items-center gap-3 py-6"
           testID={PredictOrderFlowTestIds.RECEIPT_RECONCILING}
         >
           <StatusIcon
@@ -327,7 +365,7 @@ export const OrderReceiptOutcome = ({
           <Text
             variant={TextVariant.BodyMd}
             color={TextColor.TextAlternative}
-            twClassName="text-center"
+            className="text-center"
           >
             {strings('predict_next.order_receipt.reconciling_description')}
           </Text>
@@ -345,4 +383,6 @@ export const OrderReceiptOutcome = ({
         </Box>
       );
   }
+  const unhandledStatus: never = receipt.status;
+  throw new Error(`Unhandled Predict order receipt status: ${unhandledStatus}`);
 };

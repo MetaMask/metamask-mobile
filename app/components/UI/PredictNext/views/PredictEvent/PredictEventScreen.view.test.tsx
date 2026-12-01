@@ -24,11 +24,14 @@ import { focusManager } from '@tanstack/react-query';
 import NetInfo from '@react-native-community/netinfo';
 import type NetInfoMock from '../../../../../__mocks__/@react-native-community/netinfo';
 import {
+  FlatList,
   processColor,
   StyleSheet,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
 } from 'react-native';
+import { fullGameMoneylineMetadata } from '../../contracts/v1/fixtures/fullGameMoneyline';
+import { MoneylineMarketGroupCardTestIds } from '../../events/markets/MoneylineMarketGroupCard.testIds';
 import { MarketStandardCardTestIds } from '../../events/markets/MarketStandardCard.testIds';
 import { MarketGroupCardTestIds } from '../../events/markets/MarketGroupCard.testIds';
 import type {
@@ -37,6 +40,7 @@ import type {
   PredictHttpsUrl,
   PredictEvent,
   PredictHexColor,
+  PredictMarket,
   PredictTimestamp,
   PredictVenueId,
 } from '../../types';
@@ -46,7 +50,24 @@ import { PredictMarketHistoryTestIds } from './internal/PredictMarketHistory.tes
 import { PredictEventScreenTestIds } from './PredictEventScreen.testIds';
 import { RulesBottomSheetTestIds } from './internal/RulesBottomSheet.testIds';
 import { EventMarketListTestIds } from './internal/EventMarketList.testIds';
-import { strings } from '../../../../../../locales/i18n';
+import { EventMarketLayoutSectionTestIds } from './internal/EventMarketLayoutSection.testIds';
+import { EventMarketPeriodChipsTestIds } from './internal/EventMarketPeriodChips.testIds';
+import { EventMarketSectionTestIds } from './internal/EventMarketSection.testIds';
+import { Messenger } from '@metamask/messenger';
+import {
+  PREDICT_LIVE_DATA_SERVICE_NAME,
+  PredictLiveDataService,
+  type PredictLiveDataServiceMessenger,
+} from '../../services/PredictLiveDataService';
+import {
+  PREDICT_LIVE_DATA_DEFAULT_MARKET_MAX_PER_CONNECTION,
+  PredictLiveDataClient,
+  type PredictLiveDataClientOptions,
+} from '../../adapters/remote/PredictLiveDataClient';
+import { EVENT_LIST_LIVE_MARKET_BUDGET } from './internal/EventMarketList';
+// eslint-disable-next-line import-x/no-namespace -- spy on the named `GameEventHeader` export
+import * as EventHeaders from './internal/EventHeaders';
+import { TOP_CHART_MARKET_LIMIT } from './internal/selectTopChartMarkets';
 
 const venueId = 'kalshi' as PredictVenueId;
 const eventId = 'event-1' as PredictEntityId;
@@ -144,9 +165,14 @@ const createGameEvent = (
     },
   });
 
+const GAME_MONEYLINE_KEY = 'moneyline';
+
 const createGameEventWithTeamMarkets = () => {
   const gameEvent = createGameEvent();
-  const baseMarket = gameEvent.markets[0];
+  const baseMarket = {
+    ...gameEvent.markets[0],
+    ...fullGameMoneylineMetadata(GAME_MONEYLINE_KEY),
+  };
   const awayMarket = {
     ...baseMarket,
     id: 'away-market' as PredictEntityId,
@@ -303,6 +329,9 @@ const resolveEventForRoute = (event: PredictEvent): void => {
 };
 
 const HIDDEN = { includeHiddenElements: true };
+
+// The Event headers mount only after the Event query settles, which can take a
+// moment on a loaded CV shard.
 
 describe('PredictEventScreen', () => {
   beforeEach(() => {
@@ -1056,8 +1085,9 @@ describe('PredictEventScreen', () => {
 
   it('lists winner and non-winner Markets under Game lines', async () => {
     const { event, awayMarket, homeMarket } = createGameEventWithTeamMarkets();
+    const { group, layout, ...standardMarket } = awayMarket;
     const totalMarket = {
-      ...awayMarket,
+      ...standardMarket,
       id: 'total-market' as PredictEntityId,
       outcomes: [
         {
@@ -1081,15 +1111,13 @@ describe('PredictEventScreen', () => {
     const view = renderPredictEventScreen(routeParams);
 
     expect(
-      within(
-        await view.findByTestId(EventMarketListTestIds.MARKETS_TAB),
-      ).getAllByText(strings('predict_next.event.game_lines'))[0],
+      await view.findByTestId(
+        MoneylineMarketGroupCardTestIds.card(GAME_MONEYLINE_KEY),
+      ),
     ).toBeOnTheScreen();
-    for (const marketId of ['away-market', 'home-market', 'total-market']) {
-      expect(
-        view.getByTestId(MarketStandardCardTestIds.card(marketId)),
-      ).toBeOnTheScreen();
-    }
+    expect(
+      view.getByTestId(MarketStandardCardTestIds.card(totalMarket.id)),
+    ).toBeOnTheScreen();
     expect(view.getByText('Over')).toBeOnTheScreen();
   });
 
@@ -1106,17 +1134,24 @@ describe('PredictEventScreen', () => {
     );
 
     fireEvent.press(
-      view.getByTestId(MarketStandardCardTestIds.yesButton('away-market')),
+      view.getByTestId(
+        MoneylineMarketGroupCardTestIds.price(
+          GAME_MONEYLINE_KEY,
+          awayMarket.id,
+        ),
+      ),
     );
 
     expect(
       await view.findByTestId(PredictOrderFlowTestIds.SHEET),
     ).toBeOnTheScreen();
     expect(
-      within(view.getByTestId(PredictOrderFlowTestIds.SHEET)).getByText(
-        awayMarket.outcomes[0].label,
+      within(view.getByTestId(PredictOrderFlowTestIds.SHEET)).getByTestId(
+        PredictOrderFlowTestIds.OUTCOME_LABEL,
       ),
-    ).toBeOnTheScreen();
+    ).toHaveTextContent(`${awayMarket.outcomes[0].label} at 47%`, {
+      exact: true,
+    });
 
     // The chart never rotates to the selected Team; both team lines stay.
     expect(
@@ -1133,8 +1168,9 @@ describe('PredictEventScreen', () => {
 
   it('lists winner Markets beside grouped spreads that also carry Game Selection', async () => {
     const { event, awayMarket, homeMarket } = createGameEventWithTeamMarkets();
+    const { layout, ...marketWithoutLayout } = awayMarket;
     const spreadMarket = {
-      ...awayMarket,
+      ...marketWithoutLayout,
       id: 'spread-away' as PredictEntityId,
       group: {
         key: 'spread-1',
@@ -1159,10 +1195,9 @@ describe('PredictEventScreen', () => {
     const view = renderPredictEventScreen(routeParams);
 
     expect(
-      await view.findByTestId(MarketStandardCardTestIds.card('away-market')),
-    ).toBeOnTheScreen();
-    expect(
-      view.getByTestId(MarketStandardCardTestIds.card('home-market')),
+      await view.findByTestId(
+        MoneylineMarketGroupCardTestIds.card(GAME_MONEYLINE_KEY),
+      ),
     ).toBeOnTheScreen();
     expect(
       view.getByTestId(MarketGroupCardTestIds.card('spread-1')),
@@ -1277,7 +1312,7 @@ describe('PredictEventScreen', () => {
     expect(fieldCard.getByText('No')).toBeOnTheScreen();
   });
 
-  it('lists winner, total, and spread cards in one Game Event', async () => {
+  it('lists ungrouped team Markets as standard cards beside totals and spreads', async () => {
     resolveEventForRoute(makePredictNextCompositeGameEvent());
     const view = renderPredictEventScreen(routeParams);
 
@@ -1300,46 +1335,6 @@ describe('PredictEventScreen', () => {
     expect(
       view.getByTestId(MarketGroupCardTestIds.card('nfl-spreads')),
     ).toBeOnTheScreen();
-  });
-
-  it('loads ungrouped winner history when grouped Markets come first', async () => {
-    const event = makePredictNextCompositeGameEvent();
-    const groupedMarkets = event.markets.filter(
-      (market) => market.group !== undefined,
-    );
-    const winnerMarkets = event.markets.filter(
-      (market) => market.group === undefined,
-    );
-    resolveEventForRoute({
-      ...event,
-      markets: [...groupedMarkets, ...winnerMarkets],
-    });
-
-    const view = renderPredictEventScreen(routeParams);
-    await view.findByTestId(PredictMarketHistoryTestIds.CHART);
-
-    expect(messengerCall.mock.calls).toEqual(
-      expect.arrayContaining([
-        [
-          'PredictMarketDataService:getMarketHistory',
-          venueId,
-          'nfl-composite-away-market',
-          'ALL',
-        ],
-        [
-          'PredictMarketDataService:getMarketHistory',
-          venueId,
-          'nfl-composite-home-market',
-          'ALL',
-        ],
-      ]),
-    );
-    expect(messengerCall).not.toHaveBeenCalledWith(
-      'PredictMarketDataService:getMarketHistory',
-      venueId,
-      'nfl-spread-new-england-2-5',
-      'ALL',
-    );
   });
 
   it('loads Game history from the full-game choice group when period moneylines come first', async () => {
@@ -1374,7 +1369,7 @@ describe('PredictEventScreen', () => {
   });
 
   it('keeps winner Market history when a grouped Game line is selected', async () => {
-    resolveEventForRoute(makePredictNextCompositeGameEvent());
+    resolveEventForRoute(makePredictNextLaidOutGameEvent());
     const view = renderPredictEventScreen(routeParams);
 
     await view.findByTestId(PredictMarketHistoryTestIds.CHART);
@@ -2257,20 +2252,48 @@ describe('PredictEventScreen', () => {
     ]);
   });
 
-  it('renders a completed Game as final with its observed metadata', async () => {
-    resolveEvent(createGameEvent({ status: 'completed' }));
-    const view = renderPredictEventScreen(routeParams);
+  it('renders a finalized Game fetched by id without a moneyline group', async () => {
+    const { awayMarket, homeMarket } = createGameEventWithTeamMarkets();
+    const event = createGameEvent({ status: 'completed' });
+    const markets = [awayMarket, homeMarket].map(
+      ({ group, layout, ...market }): PredictMarket => ({
+        ...market,
+        status: 'finalized',
+      }),
+    );
+    mockPredictNextMessenger(async (action, _venueId, id, range) => {
+      if (action === 'PredictMarketDataService:getEvent') {
+        return { ...event, markets };
+      }
+      if (action === 'PredictMarketDataService:getMarketHistory') {
+        return createHistory(id, range, 0);
+      }
+      return undefined;
+    });
 
+    const view = renderPredictEventScreen(routeParams);
     const header = await view.findByTestId(
       PredictEventScreenTestIds.GAME_HEADER,
     );
 
+    expectMessengerCalledWith(
+      'PredictMarketDataService:getEvent',
+      venueId,
+      eventId,
+    );
     expect(
       within(header).getByTestId(PredictEventScreenTestIds.GAME_STATUS),
     ).toHaveTextContent('FINAL');
     expect(
       within(header).getByTestId(PredictEventScreenTestIds.GAME_METADATA),
     ).toHaveTextContent('Q4 · 12:22');
+    expect(
+      await view.findByTestId(PredictMarketHistoryTestIds.EMPTY),
+    ).toBeOnTheScreen();
+    expect(getHistoryCalls(homeMarket.id)).toHaveLength(0);
+    expect(
+      view.getByTestId(MarketStandardCardTestIds.yesButton(awayMarket.id)),
+    ).toBeDisabled();
   });
 
   it('lays out the standard Event header without an image', async () => {
@@ -2437,6 +2460,550 @@ describe('PredictEventScreen', () => {
     );
   });
 
+  describe('live market scope', () => {
+    const WATCH_EVENTS = 'PredictLiveDataService:watchEvents';
+    const UNWATCH_EVENTS = 'PredictLiveDataService:unwatchEvents';
+    const AWAY_WINNER = 'nfl-composite-away-market';
+    const HOME_WINNER = 'nfl-composite-home-market';
+    const FIRST_SPREAD = 'nfl-spread-new-england-2-5';
+    const FIRST_TOTAL = 'nfl-total-218-5';
+    const OTHER_TOTAL = 'nfl-total-220-5';
+    const FIRST_HALF_MONEYLINE = [
+      'nfl-composite-1h-away',
+      'nfl-composite-1h-tie',
+      'nfl-composite-1h-home',
+    ];
+    const PROP_SECTIONS = 25;
+    const PROP_LINES = 10;
+
+    /**
+     * The laid-out Game plus a player-props tab of 250 threshold lines, so
+     * the whole Event is past the 250-Market connection cap.
+     */
+    const createFullGame = (): PredictEvent => {
+      const event = makePredictNextLaidOutGameEvent();
+      const [template] = makePredictNextCompositeGameEvent().markets;
+      const props = Array.from({ length: PROP_SECTIONS }, (_, section) =>
+        Array.from({ length: PROP_LINES }, (__, line): PredictMarket => {
+          const id = `prop-${section}-${line}`;
+          return {
+            ...template,
+            id: id as PredictEntityId,
+            question: `Player ${section}: ${line * 10}+`,
+            outcomes: [
+              {
+                ...template.outcomes[0],
+                id: `${id}-yes` as PredictEntityId,
+                label: 'Yes',
+              },
+              {
+                ...template.outcomes[1],
+                id: `${id}-no` as PredictEntityId,
+                label: 'No',
+              },
+            ],
+            group: {
+              key: `props:${section}`,
+              groupType: 'marketSelector',
+              marketType: 'threshold',
+              option: { type: 'number', value: line * 10 },
+              displayOrder: line,
+              label: `Player ${section}`,
+            },
+            layout: {
+              tab: { key: 'player_props', order: 1 },
+              section: { key: `prop_section_${section}`, order: section },
+            },
+          };
+        }),
+      ).flat();
+      return {
+        ...event,
+        venueId,
+        id: eventId,
+        markets: [...event.markets, ...props],
+      };
+    };
+
+    /** `[watch | unwatch, visible Market ids]` for every live-data call. */
+    const scopeCalls = (): [string, readonly string[]][] =>
+      messengerCall.mock.calls
+        .filter(
+          ([action]) => action === WATCH_EVENTS || action === UNWATCH_EVENTS,
+        )
+        .map(([action, , , options]) => [
+          action === WATCH_EVENTS ? 'watch' : 'unwatch',
+          options.marketScope.marketIds,
+        ]);
+    const watchedMarketIds = () =>
+      scopeCalls()
+        .filter(([action]) => action === 'watch')
+        .map(([, ids]) => ids)
+        .at(-1);
+    const sorted = (ids: readonly string[]) => [...ids].sort();
+    const sectionOf = (
+      view: ReturnType<typeof renderPredictEventScreen>,
+      key: string,
+    ) => within(view.getByTestId(EventMarketLayoutSectionTestIds.section(key)));
+
+    const renderFullGame = async () => {
+      const event = createFullGame();
+      resolveEvent(event);
+      const view = renderPredictEventScreen(routeParams);
+      await view.findByTestId(MarketGroupCardTestIds.card('nfl-spreads'));
+      await waitFor(() =>
+        expect(watchedMarketIds()).toEqual(
+          sorted([AWAY_WINNER, HOME_WINNER, FIRST_SPREAD, FIRST_TOTAL]),
+        ),
+      );
+      return { event, view };
+    };
+
+    /** The calls made since `from`, i.e. the last state change's re-scope. */
+    const callsSince = (from: number) => scopeCalls().slice(from);
+
+    it('watches the chart and the open sections, not the whole Game', async () => {
+      const { event } = await renderFullGame();
+
+      expect(event.markets.length).toBeGreaterThan(250);
+      // Every watch the screen made named its Markets; none asked for all.
+      scopeCalls().forEach(([, ids]) => {
+        expect(ids.length).toBeLessThanOrEqual(4);
+      });
+      expect(
+        messengerCall.mock.calls.filter(
+          ([action, , , options]) =>
+            action === WATCH_EVENTS && options?.marketScope === 'all',
+        ),
+      ).toEqual([]);
+    });
+
+    it('drops a closed section and restores it when it opens again', async () => {
+      const { view } = await renderFullGame();
+      const before = scopeCalls().length;
+
+      fireEvent.press(
+        sectionOf(view, 'spread').getByTestId(EventMarketSectionTestIds.HEADER),
+      );
+      await waitFor(() =>
+        expect(callsSince(before)).toEqual([
+          ['watch', sorted([AWAY_WINNER, HOME_WINNER, FIRST_TOTAL])],
+          [
+            'unwatch',
+            sorted([AWAY_WINNER, HOME_WINNER, FIRST_SPREAD, FIRST_TOTAL]),
+          ],
+        ]),
+      );
+
+      const closed = scopeCalls().length;
+      fireEvent.press(
+        sectionOf(view, 'spread').getByTestId(EventMarketSectionTestIds.HEADER),
+      );
+      await waitFor(() =>
+        expect(callsSince(closed)).toEqual([
+          [
+            'watch',
+            sorted([AWAY_WINNER, HOME_WINNER, FIRST_SPREAD, FIRST_TOTAL]),
+          ],
+          ['unwatch', sorted([AWAY_WINNER, HOME_WINNER, FIRST_TOTAL])],
+        ]),
+      );
+    });
+
+    it('swaps the moneyline Markets for the selected period chip', async () => {
+      const { view } = await renderFullGame();
+      const before = scopeCalls().length;
+
+      fireEvent.press(
+        view.getByTestId(EventMarketPeriodChipsTestIds.CHIP('first_half')),
+      );
+
+      // The chart keeps the full-game winners live; the list now shows only
+      // the first-half moneyline.
+      await waitFor(() =>
+        expect(callsSince(before)).toEqual([
+          [
+            'watch',
+            sorted([
+              AWAY_WINNER,
+              HOME_WINNER,
+              ...FIRST_HALF_MONEYLINE,
+              FIRST_SPREAD,
+              FIRST_TOTAL,
+            ]),
+          ],
+          [
+            'unwatch',
+            sorted([AWAY_WINNER, HOME_WINNER, FIRST_SPREAD, FIRST_TOTAL]),
+          ],
+        ]),
+      );
+    });
+
+    it('follows the selected line of a line picker', async () => {
+      const { view } = await renderFullGame();
+      const before = scopeCalls().length;
+
+      fireEvent.press(
+        view.getByTestId(
+          MarketGroupCardTestIds.option('nfl-total-points', OTHER_TOTAL),
+        ),
+      );
+
+      await waitFor(() =>
+        expect(callsSince(before)).toEqual([
+          [
+            'watch',
+            sorted([AWAY_WINNER, HOME_WINNER, FIRST_SPREAD, OTHER_TOTAL]),
+          ],
+          [
+            'unwatch',
+            sorted([AWAY_WINNER, HOME_WINNER, FIRST_SPREAD, FIRST_TOTAL]),
+          ],
+        ]),
+      );
+    });
+
+    it('watches the selected tab only', async () => {
+      const { view } = await renderFullGame();
+      const before = scopeCalls().length;
+
+      fireEvent.press(
+        view.getByTestId(EventMarketListTestIds.layoutTab('player_props')),
+      );
+
+      // Three open prop sections, each pricing its first line.
+      await waitFor(() =>
+        expect(callsSince(before)[0]).toEqual([
+          'watch',
+          sorted([
+            AWAY_WINNER,
+            HOME_WINNER,
+            'prop-0-0',
+            'prop-1-0',
+            'prop-2-0',
+          ]),
+        ]),
+      );
+    });
+
+    it('does not re-scope when a live price re-renders the screen', async () => {
+      const { event, view } = await renderFullGame();
+      const before = scopeCalls().length;
+      const total = event.markets.find((market) => market.id === FIRST_TOTAL);
+      if (!total) {
+        throw new Error(`No ${FIRST_TOTAL} in the fixture`);
+      }
+      const [yes, no] = total.outcomes;
+
+      act(() => {
+        publishPredictNextQuoteUpdate({
+          venueId,
+          marketId: total.id,
+          outcomes: [
+            { id: yes.id, side: yes.side, askPrice: '0.31' as PredictDecimal },
+            { id: no.id, side: no.side, askPrice: '0.69' as PredictDecimal },
+          ],
+          updatedAt: '2026-09-11T03:00:00.000Z' as PredictTimestamp,
+        });
+      });
+
+      await waitFor(() =>
+        expect(
+          view.getByTestId(
+            MarketGroupCardTestIds.outcomeButton(
+              'nfl-total-points',
+              FIRST_TOTAL,
+              'yes',
+            ),
+          ),
+        ).toHaveTextContent('31¢'),
+      );
+      expect(callsSince(before)).toEqual([]);
+    });
+
+    it('skips EventLoadedHeader re-renders and keeps list callbacks stable on unrelated live quote ticks', async () => {
+      const gameHeaderSpy = jest.spyOn(EventHeaders, 'GameEventHeader');
+      try {
+        const { event, view } = await renderFullGame();
+        const total = event.markets.find((market) => market.id === FIRST_TOTAL);
+        if (!total) {
+          throw new Error(`No ${FIRST_TOTAL} in the fixture`);
+        }
+        const [yes, no] = total.outcomes;
+        const listBefore = view.UNSAFE_getByType(FlatList);
+        const renderItemBefore = listBefore.props.renderItem;
+        const separatorBefore = listBefore.props.ItemSeparatorComponent;
+        const headerRendersBefore = gameHeaderSpy.mock.calls.length;
+
+        act(() => {
+          publishPredictNextQuoteUpdate({
+            venueId,
+            marketId: total.id,
+            outcomes: [
+              {
+                id: yes.id,
+                side: yes.side,
+                askPrice: '0.31' as PredictDecimal,
+              },
+              { id: no.id, side: no.side, askPrice: '0.69' as PredictDecimal },
+            ],
+            updatedAt: '2026-09-11T03:00:00.000Z' as PredictTimestamp,
+          });
+        });
+
+        await waitFor(() =>
+          expect(
+            view.getByTestId(
+              MarketGroupCardTestIds.outcomeButton(
+                'nfl-total-points',
+                FIRST_TOTAL,
+                'yes',
+              ),
+            ),
+          ).toHaveTextContent('31¢'),
+        );
+
+        const listAfter = view.UNSAFE_getByType(FlatList);
+        expect(gameHeaderSpy.mock.calls.length).toBe(headerRendersBefore);
+        expect(listAfter.props.renderItem).toBe(renderItemBefore);
+        expect(listAfter.props.ItemSeparatorComponent).toBe(separatorBefore);
+
+        act(() => {
+          publishPredictNextGameLiveUpdate({
+            venueId,
+            eventId: event.id,
+            type: 'football_game',
+            status: 'in_progress',
+            score: { away: '28', home: '24' },
+            period: 'Q4',
+            clock: '01:12',
+            observedAt: '2026-09-11T03:01:00.000Z' as PredictTimestamp,
+          });
+        });
+
+        await waitFor(() =>
+          expect(
+            within(
+              view.getByTestId(PredictEventScreenTestIds.GAME_HEADER),
+            ).getByTestId(PredictEventScreenTestIds.teamScore('away'), HIDDEN),
+          ).toHaveTextContent('28'),
+        );
+      } finally {
+        gameHeaderSpy.mockRestore();
+      }
+    });
+
+    it('does not re-scope on scroll while the tab is within the live budget', async () => {
+      const { view } = await renderFullGame();
+      const before = scopeCalls().length;
+
+      await act(async () => {
+        fireEvent(
+          view.getByTestId(EventMarketListTestIds.ROOT),
+          'onViewableItemsChanged',
+          { viewableItems: [] },
+        );
+        fireEvent(
+          view.getByTestId(EventMarketListTestIds.ROOT),
+          'onViewableItemsChanged',
+          {
+            viewableItems: [
+              {
+                item: {
+                  type: 'sectionHeader',
+                  stateKey: 'unknown',
+                },
+              },
+            ],
+          },
+        );
+      });
+
+      expect(callsSince(before)).toEqual([]);
+    });
+  });
+
+  describe('live market scope past the connection cap', () => {
+    const MARKET_COUNT = 260;
+    const marketId = (index: number) => `market-${index}`;
+    /** A flat Event of standard Markets, more than one connection holds. */
+    const createLargeFlatEvent = (): PredictEvent =>
+      createEvent({
+        markets: Array.from({ length: MARKET_COUNT }, (_, index) => ({
+          id: marketId(index) as PredictEntityId,
+          question: `Market ${index}?`,
+          status: 'active' as const,
+          outcomes: [
+            {
+              id: `${marketId(index)}-yes` as PredictEntityId,
+              side: 'yes' as const,
+              label: 'Yes',
+              // The chart charts the three highest asks: Markets 0 to 2.
+              askPrice: (index < 3 ? '0.9' : '0.1') as PredictDecimal,
+            },
+            {
+              id: `${marketId(index)}-no` as PredictEntityId,
+              side: 'no' as const,
+              label: 'No',
+            },
+          ],
+        })),
+      });
+    const CHART_MARKETS = [0, 1, 2].map(marketId);
+
+    /** The gateway side of the live-data socket: records subscribe frames. */
+    class FakeGatewaySocket {
+      static instances: FakeGatewaySocket[] = [];
+      readyState = 0;
+      onmessage: ((event: { data: string }) => void) | null = null;
+      onclose: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      readonly sent: {
+        type: 'subscribe' | 'unsubscribe';
+        topic: string;
+        markets?: string[];
+      }[] = [];
+      readonly url: string;
+      constructor(url: string) {
+        this.url = url;
+        FakeGatewaySocket.instances.push(this);
+      }
+      send = (data: string) => {
+        this.sent.push(JSON.parse(data));
+      };
+      close = () => {
+        this.readyState = 3;
+        this.onclose?.();
+      };
+      openAndWelcome() {
+        this.readyState = 1;
+        this.onmessage?.({
+          data: JSON.stringify({ type: 'welcome', protocol: 1 }),
+        });
+      }
+      /** Market ids the gateway holds, replaying every frame in order. */
+      subscribedMarketIds(): string[] {
+        const held = new Set<string>();
+        this.sent
+          .filter((frame) => frame.topic === 'market')
+          .forEach((frame) =>
+            frame.markets?.forEach((id) =>
+              frame.type === 'subscribe' ? held.add(id) : held.delete(id),
+            ),
+          );
+        return [...held].sort();
+      }
+    }
+
+    const restores: (() => void)[] = [];
+    afterEach(() => {
+      restores.splice(0).forEach((restore) => restore());
+      FakeGatewaySocket.instances = [];
+    });
+
+    /**
+     * Routes the screen's live-data watches to a real PredictLiveDataService
+     * and PredictLiveDataClient over a fake gateway socket, so the test reads
+     * what reaches the wire rather than what the hook asked for.
+     */
+    const routeLiveDataToRealService = (event: PredictEvent) => {
+      const messenger: PredictLiveDataServiceMessenger = new Messenger({
+        namespace: PREDICT_LIVE_DATA_SERVICE_NAME,
+      });
+      const service = new PredictLiveDataService({
+        messenger,
+        venueId,
+        resolveEvent: async () => event,
+        createClient: ({ onGameUpdate, onQuoteUpdate }) =>
+          new PredictLiveDataClient({
+            baseUrl: 'https://predict.example/',
+            getBearerToken: async () => 'test-bearer-token',
+            WebSocket: FakeGatewaySocket as unknown as typeof WebSocket,
+            AppState: {
+              addEventListener: () => ({ remove: () => undefined }),
+            } as unknown as PredictLiveDataClientOptions['AppState'],
+            onGameUpdate,
+            onQuoteUpdate,
+          }),
+      });
+      const controllerMessenger = Engine.controllerMessenger as unknown as {
+        call: (action: string, ...params: unknown[]) => unknown;
+      };
+      const originalCall = controllerMessenger.call;
+      restores.push(() => {
+        controllerMessenger.call = originalCall;
+        service.destroy();
+      });
+      controllerMessenger.call = (action: string, ...params: unknown[]) =>
+        action.startsWith(`${PREDICT_LIVE_DATA_SERVICE_NAME}:`)
+          ? (
+              messenger.call as unknown as (
+                action: string,
+                ...params: unknown[]
+              ) => unknown
+            )(action, ...params)
+          : originalCall(action, ...params);
+    };
+
+    const range = (from: number, to: number) =>
+      Array.from({ length: to - from + 1 }, (_, index) =>
+        marketId(from + index),
+      );
+    const sorted = (ids: readonly string[]) => [...new Set(ids)].sort();
+
+    it('keeps the list and chart within the default connection cap', () => {
+      expect(EVENT_LIST_LIVE_MARKET_BUDGET + TOP_CHART_MARKET_LIMIT).toBe(
+        PREDICT_LIVE_DATA_DEFAULT_MARKET_MAX_PER_CONNECTION,
+      );
+    });
+
+    it('moves the live set to a Market past the cap when it scrolls into view', async () => {
+      const event = createLargeFlatEvent();
+      resolveEventForRoute(event);
+      routeLiveDataToRealService(event);
+      const view = renderPredictEventScreen(routeParams);
+      await view.findByTestId(EventMarketListTestIds.ROOT);
+      await waitFor(() => expect(FakeGatewaySocket.instances).toHaveLength(1));
+      const [socket] = FakeGatewaySocket.instances;
+      act(() => socket.openAndWelcome());
+
+      // Before any viewability report, the first rendered rows (10) and the
+      // buffer below them (10) stand in, plus the chart.
+      await waitFor(() =>
+        expect(socket.subscribedMarketIds()).toEqual(
+          sorted([...CHART_MARKETS, ...range(0, 19)]),
+        ),
+      );
+      expect(socket.subscribedMarketIds()).not.toContain(marketId(255));
+
+      // Scroll to Markets 255 to 258, past the 250th Market of the Event.
+      await act(async () => {
+        fireEvent(
+          view.getByTestId(EventMarketListTestIds.ROOT),
+          'onViewableItemsChanged',
+          {
+            viewableItems: [255, 256, 257, 258].map((index) => ({
+              item: { type: 'standard', market: event.markets[index] },
+            })),
+          },
+        );
+      });
+
+      // The viewable rows and ten rows above them (none remain below) are
+      // live; the rows scrolled past have left the gateway.
+      await waitFor(() =>
+        expect(socket.subscribedMarketIds()).toEqual(
+          sorted([...CHART_MARKETS, ...range(245, 259)]),
+        ),
+      );
+      expect(socket.subscribedMarketIds()).not.toContain(marketId(19));
+      expect(socket.subscribedMarketIds().length).toBeLessThanOrEqual(
+        PREDICT_LIVE_DATA_DEFAULT_MARKET_MAX_PER_CONNECTION,
+      );
+    });
+  });
+
   describe('Positions tab', () => {
     const fetchMock = jest.fn<Promise<Response>, [string, RequestInit?]>();
     /** Composed real services to destroy after each test. */
@@ -2445,6 +3012,46 @@ describe('PredictEventScreen', () => {
     >[] = [];
     /** Engine boundary restorations registered by a test. */
     const testRestores: (() => void)[] = [];
+
+    /** Cursors of the Positions pages walked after the initial read. */
+    const walkedPositionCursors = (): unknown[] =>
+      messengerCall.mock.calls
+        .filter(
+          ([action, , , cursor]) =>
+            action === 'PredictPortfolioService:getPositions' &&
+            cursor !== undefined,
+        )
+        .map(([, , , cursor]) => cursor);
+
+    /** The promise for one walked Positions page. It settles when that page
+     * has landed or failed, which is when the follow-up walk effect can run. */
+    const settledPositionPage = (cursor: string): Promise<void> => {
+      let callIndex = -1;
+      for (
+        let index = messengerCall.mock.calls.length - 1;
+        index >= 0;
+        index -= 1
+      ) {
+        const [action, , , walkedCursor] = messengerCall.mock.calls[index];
+        if (
+          action === 'PredictPortfolioService:getPositions' &&
+          walkedCursor === cursor
+        ) {
+          callIndex = index;
+          break;
+        }
+      }
+      const returned = messengerCall.mock.results[callIndex];
+      if (callIndex < 0 || returned?.type !== 'return') {
+        return Promise.reject(
+          new Error(`Positions page ${cursor} was not requested`),
+        );
+      }
+      return Promise.resolve(returned.value).then(
+        () => undefined,
+        () => undefined,
+      );
+    };
 
     beforeEach(() => {
       // Positions discovery is skipped while the device reports offline.
@@ -2531,8 +3138,24 @@ describe('PredictEventScreen', () => {
     };
 
     it('renders held Positions for the Event Markets and opens the bounded Cash Out flow', async () => {
+      const event = createEvent();
+      const [market] = event.markets;
+      const [yesOutcome, noOutcome] = market.outcomes;
       configurePredictNextFeeds({
-        details: [createEvent()],
+        details: [
+          {
+            ...event,
+            markets: [
+              {
+                ...market,
+                outcomes: [
+                  { ...yesOutcome, bidPrice: '0.47' as PredictDecimal },
+                  noOutcome,
+                ],
+              },
+            ],
+          },
+        ],
         positions: [
           makePredictNextPosition({
             marketId: 'market-1',
@@ -2573,10 +3196,12 @@ describe('PredictEventScreen', () => {
       // catalog context.
       expect(
         view.getByTestId(PredictOrderFlowTestIds.HELD_CONTRACTS),
-      ).toHaveTextContent('You hold 75 contracts');
-      expect(
-        view.getByTestId(PredictOrderFlowTestIds.OUTCOME_LABEL),
-      ).toHaveTextContent('Yes');
+      ).toHaveTextContent('You hold 75 shares');
+      const outcomeLabel = view.getByTestId(
+        PredictOrderFlowTestIds.OUTCOME_LABEL,
+      );
+      expect(within(outcomeLabel).getByText('Yes')).toBeOnTheScreen();
+      expect(within(outcomeLabel).getByText('· 47¢')).toBeOnTheScreen();
     });
 
     it("titles a threshold Position by its context's Market labels, not its Yes or No label", async () => {
@@ -2677,28 +3302,25 @@ describe('PredictEventScreen', () => {
       // list item mount. findBy's default 1000ms budget expired on CI
       // after that wait was added, so wait until the walked page is
       // requested and both the row and its Cash Out control are on screen.
-      await waitFor(
-        () => {
-          expect(
-            messengerCall.mock.calls.some(
-              ([action, , , cursor]) =>
-                action === 'PredictPortfolioService:getPositions' &&
-                cursor === 'cursor-page-2',
-            ),
-          ).toBe(true);
-          expect(
-            view.getByTestId(
-              EventMarketListTestIds.positionRow('market-1', 'yes'),
-            ),
-          ).toBeOnTheScreen();
-          expect(
-            view.getByTestId(
-              EventMarketListTestIds.positionCashOut('market-1', 'yes'),
-            ),
-          ).toBeOnTheScreen();
-        },
-        { timeout: 5000 },
-      );
+      await waitFor(() => {
+        expect(
+          messengerCall.mock.calls.some(
+            ([action, , , cursor]) =>
+              action === 'PredictPortfolioService:getPositions' &&
+              cursor === 'cursor-page-2',
+          ),
+        ).toBe(true);
+        expect(
+          view.getByTestId(
+            EventMarketListTestIds.positionRow('market-1', 'yes'),
+          ),
+        ).toBeOnTheScreen();
+        expect(
+          view.getByTestId(
+            EventMarketListTestIds.positionCashOut('market-1', 'yes'),
+          ),
+        ).toBeOnTheScreen();
+      });
     });
 
     it('stops walking venue-wide Positions pages at the screen bound', async () => {
@@ -2715,19 +3337,26 @@ describe('PredictEventScreen', () => {
 
       const view = renderPredictEventScreen(routeParams);
       await view.findByTestId(PredictEventScreenTestIds.STANDARD_HEADER);
+      const boundedCursors = [
+        'cursor-page-2',
+        'cursor-page-3',
+        'cursor-page-4',
+        'cursor-page-5',
+      ];
+      // Each walk starts only after the previous page lands and re-renders.
+      await waitFor(() =>
+        expect(walkedPositionCursors()).toEqual(boundedCursors),
+      );
+      // waitFor returns when the last page is requested, not when it lands.
+      // Awaiting that page lets the effect that would request the next one run.
       await act(async () => {
-        await new Promise((resolve) => setTimeout(resolve, 50));
+        await settledPositionPage('cursor-page-5');
       });
 
       // Five pages in total (the initial read plus four walks) even though
       // the fixture keeps serving cursors: the walk must not exceed its
       // bound, so the sixth page's cursor is never requested.
-      const walkedCalls = messengerCall.mock.calls.filter(
-        ([action, , , cursor]) =>
-          action === 'PredictPortfolioService:getPositions' &&
-          cursor !== undefined,
-      );
-      expect(walkedCalls).toHaveLength(4);
+      expect(walkedPositionCursors()).toEqual(boundedCursors);
       expect(
         view.queryByTestId(EventMarketListTestIds.POSITIONS_TAB),
       ).not.toBeOnTheScreen();
@@ -2747,17 +3376,18 @@ describe('PredictEventScreen', () => {
 
       const view = renderPredictEventScreen(routeParams);
       await view.findByTestId(PredictEventScreenTestIds.STANDARD_HEADER);
+      // The second page is requested only after the first page lands.
+      await waitFor(() =>
+        expect(walkedPositionCursors()).toEqual(['cursor-page-2']),
+      );
+      // The failed page has to settle before the effect can choose not to
+      // retry.
       await act(async () => {
-        await new Promise((resolve) => setTimeout(resolve, 50));
+        await settledPositionPage('cursor-page-2');
       });
 
       // Exactly one walk attempt: the failed page is never retried mid-visit.
-      const walkedCalls = messengerCall.mock.calls.filter(
-        ([action, , , cursor]) =>
-          action === 'PredictPortfolioService:getPositions' &&
-          cursor !== undefined,
-      );
-      expect(walkedCalls).toHaveLength(1);
+      expect(walkedPositionCursors()).toEqual(['cursor-page-2']);
       expect(
         view.queryByTestId(EventMarketListTestIds.POSITIONS_TAB),
       ).not.toBeOnTheScreen();
@@ -2785,7 +3415,7 @@ describe('PredictEventScreen', () => {
         ],
       };
       fetchMock.mockImplementation(async (url, init) => {
-        if (String(url).endsWith('/orders/commit')) {
+        if (/\/orders\/[^/]+\/commit$/u.test(String(url))) {
           return {
             ok: true,
             status: 200,
@@ -2841,8 +3471,6 @@ describe('PredictEventScreen', () => {
       fireEvent.press(
         await view.findByTestId(
           EventMarketListTestIds.positionCashOut('market-1', 'yes'),
-          {},
-          { timeout: 5000 },
         ),
       );
       await view.findByTestId(PredictOrderFlowTestIds.SHEET);

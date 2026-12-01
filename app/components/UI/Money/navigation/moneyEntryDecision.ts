@@ -20,11 +20,11 @@ export type MoneyEntry = keyof typeof MONEY_ENTRIES;
 
 export interface MoneyEntryContext {
   accessBlockReason: MoneyAccountAccessBlockReason | undefined;
-  isOnboardingRedirectNeeded: boolean;
+  isSplashRedirectNeeded: boolean;
 }
 
 export interface MoneyEntryDecision {
-  destination: MoneyEntry | 'featureDisabled' | 'geoBlockSheet' | 'onboarding';
+  destination: MoneyEntry | 'featureDisabled' | 'geoBlockSheet' | 'splash';
   redirect_target:
     | (typeof SCREEN_NAMES)[keyof typeof SCREEN_NAMES]
     | (typeof BOTTOM_SHEET_NAMES)[keyof typeof BOTTOM_SHEET_NAMES];
@@ -34,12 +34,12 @@ export interface MoneyEntryDecision {
 /**
  * Resolves the first destination for a Money entry and its matching analytics.
  *
- * Access policy is evaluated before onboarding so blocked users never enter
- * onboarding or a Money transaction flow.
+ * Access policy is evaluated before the splash so blocked users never enter
+ * the splash or a Money transaction flow.
  */
 export const getMoneyEntryDecision = (
   entry: MoneyEntry,
-  { accessBlockReason, isOnboardingRedirectNeeded }: MoneyEntryContext,
+  { accessBlockReason, isSplashRedirectNeeded }: MoneyEntryContext,
 ): MoneyEntryDecision => {
   if (accessBlockReason === 'feature_disabled') {
     return {
@@ -57,11 +57,11 @@ export const getMoneyEntryDecision = (
     };
   }
 
-  if (isOnboardingRedirectNeeded) {
+  if (isSplashRedirectNeeded) {
     return {
-      destination: 'onboarding',
-      redirect_target: SCREEN_NAMES.MONEY_ONBOARDING,
-      button_intent: MONEY_BUTTON_INTENTS.GO_TO_MONEY_ONBOARDING,
+      destination: 'splash',
+      redirect_target: SCREEN_NAMES.MONEY_SPLASH,
+      button_intent: MONEY_BUTTON_INTENTS.GO_TO_MONEY_SPLASH,
     };
   }
 

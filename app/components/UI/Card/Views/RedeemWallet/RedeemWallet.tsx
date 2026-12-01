@@ -242,6 +242,9 @@ const RedeemWallet: React.FC<RedeemWalletProps> = ({ mode }) => {
     if (isSuccess) {
       toast({
         title: strings(config.strings.withdrawalSuccess),
+        description: config.strings.withdrawalSuccessDescription
+          ? strings(config.strings.withdrawalSuccessDescription)
+          : undefined,
         severity: ToastSeverity.Success,
         hasNoTimeout: false,
         showCloseButton: false,
@@ -291,7 +294,14 @@ const RedeemWallet: React.FC<RedeemWalletProps> = ({ mode }) => {
       // Estimation failure surfaces via estimationError / button state; still
       // allow withdraw — controller re-fetches estimation at submit time.
     }
-    withdraw(balance);
+    if (destination.isMoneyAccountDestination && destination.receivingAddress) {
+      withdraw({
+        amount: balance,
+        moneyAccountAddress: destination.receivingAddress,
+      });
+    } else {
+      withdraw(balance);
+    }
   }, [
     balance,
     withdraw,
@@ -301,6 +311,8 @@ const RedeemWallet: React.FC<RedeemWalletProps> = ({ mode }) => {
     isFundingStatusUnavailable,
     isWithdrawing,
     monitoringStatus,
+    destination.isMoneyAccountDestination,
+    destination.receivingAddress,
   ]);
 
   const handleNavigateToSpendingLimit = useCallback(() => {

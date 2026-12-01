@@ -1,6 +1,7 @@
 import React from 'react';
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import type { FeedItem } from '@metamask/social-controllers';
+import { Text } from 'react-native';
 import { mockPerpFeedItem } from '../../SocialFeed/mocks/coreFeed.mock';
 import { formatAbbreviatedUsd } from '../../SocialFeed/utils/formatters';
 import renderWithProvider from '../../../../util/test/renderWithProvider';
@@ -45,15 +46,25 @@ jest.mock('../../../Views/SocialLeaderboard/MyProfileView/hooks', () => ({
   useMyProfile: () => ({ profile: mockProfile }),
 }));
 
+const mockFollowSetupOptions = jest.fn();
 jest.mock(
   '../../../Views/SocialLeaderboard/hooks/useFollowWithNotificationSetup',
   () => ({
-    useFollowWithNotificationSetup: () => ({
-      followWithSetup: (_isFollowing: boolean, toggle: () => Promise<void>) =>
-        toggle(),
-    }),
+    useFollowWithNotificationSetup: (options: unknown) => {
+      mockFollowSetupOptions(options);
+      return {
+        followWithSetup: (_isFollowing: boolean, toggle: () => Promise<void>) =>
+          toggle(),
+      };
+    },
   }),
 );
+
+let mockHasSocialV1Access = false;
+jest.mock('../../../../selectors/featureFlagController/socialV1', () => ({
+  ...jest.requireActual('../../../../selectors/featureFlagController/socialV1'),
+  selectHasSocialV1Access: () => mockHasSocialV1Access,
+}));
 
 jest.mock('../../../Views/SocialLeaderboard/analytics', () => ({
   ...jest.requireActual('../../../Views/SocialLeaderboard/analytics'),
@@ -210,6 +221,7 @@ describe('SocialLeaderboard', () => {
     mockNetworkTier = 'WIFI';
     mockIsUnlocked = true;
     mockProfile = null;
+    mockHasSocialV1Access = false;
     mockQueryResult();
     mockHoldersResult();
     mockRefetchViewerProfile.mockReset();
@@ -219,6 +231,39 @@ describe('SocialLeaderboard', () => {
       error: null,
       isLoading: false,
       refetch: mockRefetchViewerProfile,
+    });
+  });
+
+  describe('follow gates', () => {
+    it('requires a social profile to follow with Social V1 access', () => {
+      mockHasSocialV1Access = true;
+
+      renderLeaderboard();
+
+      expect(mockFollowSetupOptions).toHaveBeenLastCalledWith({
+        requireSocialTerms: true,
+        requireSocialProfile: true,
+      });
+    });
+
+    it('requires only the Social terms to follow outside Social V1', () => {
+      renderLeaderboard();
+
+      expect(mockFollowSetupOptions).toHaveBeenLastCalledWith({
+        requireSocialTerms: true,
+        requireSocialProfile: false,
+      });
+    });
+
+    it('keeps the profile gate the host passes', () => {
+      mockHasSocialV1Access = true;
+
+      renderLeaderboard({ requireSocialProfile: false });
+
+      expect(mockFollowSetupOptions).toHaveBeenLastCalledWith({
+        requireSocialTerms: true,
+        requireSocialProfile: false,
+      });
     });
   });
 
@@ -234,6 +279,25 @@ describe('SocialLeaderboard', () => {
         enabled: true,
       }),
     );
+    expect(rowIds()).toEqual([
+      'trader-row-high',
+      'trader-row-mid',
+      'trader-row-low',
+    ]);
+  });
+
+  it('renders the Social V1 rows through FlashList when it owns scrolling', () => {
+    renderLeaderboard({
+      virtualizedListProps: {
+        testID: 'social-leaderboard-flash-list',
+        listHeaderComponent: <Text>Leaderboard filters</Text>,
+      },
+    });
+
+    expect(
+      screen.getByTestId('social-leaderboard-flash-list'),
+    ).toBeOnTheScreen();
+    expect(screen.getByText('Leaderboard filters')).toBeOnTheScreen();
     expect(rowIds()).toEqual([
       'trader-row-high',
       'trader-row-mid',
@@ -527,7 +591,7 @@ describe('SocialLeaderboard', () => {
     ).toBeOnTheScreen();
     expect(screen.getByText('Me')).toBeOnTheScreen();
     expect(screen.getByText('+$12.00')).toBeOnTheScreen();
-    expect(screen.queryByText('-')).toBeNull();
+    expect(screen.getByText('-')).toBeOnTheScreen();
     expect(rowIds()).toHaveLength(3);
     expect(mockUseQuery).toHaveBeenCalledWith(
       expect.objectContaining({

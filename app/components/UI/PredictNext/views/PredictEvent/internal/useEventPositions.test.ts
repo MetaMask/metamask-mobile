@@ -7,6 +7,7 @@ import {
 import type { usePositions } from '../../../hooks/usePositions';
 import { PORTFOLIO_PAGE_LIMIT } from '../../../queries/portfolioQueries';
 import type {
+  PredictDecimal,
   PredictEvent,
   PredictPosition,
   PredictVenueId,
@@ -252,6 +253,31 @@ describe('useEventPositions', () => {
     expect(holdings).toEqual([position]);
 
     rerender({ event: { ...event, title: 'Updated Event title' } });
+
+    expect(result.current).toBe(holdings);
+  });
+
+  it('preserves the holdings reference across live quote updates when Event Market IDs are unchanged', () => {
+    const event = makePredictNextMultiMarketEvent();
+    const position = makePredictNextPosition({ marketId: event.markets[0].id });
+    const query = makePositionsQuery(event, [[position]]);
+    mockUsePositions.mockImplementation(() => ({ ...query }));
+    const { result, rerender } = renderEventPositions(event);
+    const holdings = result.current;
+    expect(holdings).toEqual([position]);
+
+    const quotedMarkets = event.markets.map((market, index) =>
+      index === 0
+        ? {
+            ...market,
+            outcomes: [
+              { ...market.outcomes[0], askPrice: '0.73' as PredictDecimal },
+              market.outcomes[1],
+            ] as const,
+          }
+        : market,
+    );
+    rerender({ event: { ...event, markets: quotedMarkets } });
 
     expect(result.current).toBe(holdings);
   });

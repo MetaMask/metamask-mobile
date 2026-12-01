@@ -15,6 +15,7 @@ import {
   ButtonSize,
   ButtonVariant,
   HelpText,
+  IconName,
   Spinner,
   Text,
   TextVariant,
@@ -72,7 +73,7 @@ const CodeStep = ({ step, state, onAction }: StepProps<'otp'>) => {
     setValue: setCode,
   });
   const secondsLeft = useSecondsUntil(state.resendAvailableAt);
-  const { busy, error, codeResent, resendAvailableAt } = state;
+  const { busy, error, codeResent } = state;
   const { codeSent } = step;
   // Authenticator app codes are on the user's app, so nothing is sent or
   // resent.
@@ -109,19 +110,6 @@ const CodeStep = ({ step, state, onAction }: StepProps<'otp'>) => {
       focusInput();
     }
   }, [error, codeResent, focusInput]);
-
-  // The first email code of a flow can hit the cooldown left by the previous
-  // one.
-  useEffect(() => {
-    if (
-      !isTotp &&
-      !codeSent &&
-      resendAvailableAt !== undefined &&
-      secondsLeft === 0
-    ) {
-      onAction({ type: 'resend', trigger: 'auto' });
-    }
-  }, [isTotp, codeSent, resendAvailableAt, secondsLeft, onAction]);
 
   // Submits a complete code once it was sent, so digits typed or pasted while
   // it was still sending are not left on screen.
@@ -192,13 +180,25 @@ const CodeStep = ({ step, state, onAction }: StepProps<'otp'>) => {
         seconds: secondsLeft,
       });
     }
-    return strings(busy && !codeSent ? 'mfa.otp.sending' : 'mfa.otp.resend');
+    if (busy && !codeSent) {
+      return strings('mfa.otp.sending');
+    }
+    // A first code that hit the resend limit is sent when the user asks.
+    return strings(codeSent ? 'mfa.otp.resend' : 'mfa.otp.send');
   };
   const canResend = !isCoolingDown && !busy;
 
   const getDescription = () => {
     if (isTotp) {
       return strings('mfa.otp.description_totp');
+    }
+    // A first code that hit the resend limit isn't sent until the user asks.
+    if (!codeSent) {
+      return step.email
+        ? strings('mfa.otp.description_unsent_with_email', {
+            email: maskEmail(step.email),
+          })
+        : strings('mfa.otp.description_unsent');
     }
     return step.email
       ? strings('mfa.otp.description_with_email', {
@@ -256,8 +256,8 @@ const CodeStep = ({ step, state, onAction }: StepProps<'otp'>) => {
     >
       {/* Keep this container and the code field at the screen's available
           width so entering digits cannot change the row's measurements. */}
-      <Box twClassName="w-full gap-2">
-        <Box twClassName="w-full">
+      <Box className="w-full gap-2">
+        <Box className="w-full">
           <CodeField
             ref={inputRef as React.RefObject<TextInput>}
             {...cellProps}
@@ -267,7 +267,8 @@ const CodeStep = ({ step, state, onAction }: StepProps<'otp'>) => {
             value={code}
             onChangeText={handleChange}
             cellCount={CELL_COUNT}
-            rootStyle={tw.style('w-full gap-2')}
+            // Cells space themselves: a `gap` here also spaced the hidden input.
+            rootStyle={tw.style('w-full')}
             keyboardType="number-pad"
             textContentType="oneTimeCode"
             // Lets Android offer the code from a message, as iOS does above.
@@ -279,9 +280,10 @@ const CodeStep = ({ step, state, onAction }: StepProps<'otp'>) => {
                 onLayout={getCellOnLayoutHandler(index)}
                 alignItems={BoxAlignItems.Center}
                 justifyContent={BoxJustifyContent.Center}
-                twClassName={`h-14 flex-1 rounded-xl border bg-muted ${getCellBorder(
-                  isFocused,
-                )}`}
+                twClassName={`h-14 flex-1 rounded-xl border bg-muted ${
+                  index > 0 ? 'ml-2' : ''
+                } ${getCellBorder(isFocused)}`}
+                testID={`${MfaFlowSelectorsIDs.CODE_CELL}-${index}`}
               >
                 <Text variant={TextVariant.HeadingLg}>
                   {symbol ||
@@ -301,7 +303,7 @@ const CodeStep = ({ step, state, onAction }: StepProps<'otp'>) => {
         </Box>
         {isVerifying ? (
           <Box
-            twClassName="flex-row items-center justify-center gap-2 pt-2"
+            className="flex-row items-center justify-center gap-2 pt-2"
             accessibilityRole="progressbar"
             accessibilityLabel={strings('mfa.otp.verifying')}
             testID={MfaFlowSelectorsIDs.VERIFYING_INDICATOR}
@@ -317,6 +319,24 @@ const CodeStep = ({ step, state, onAction }: StepProps<'otp'>) => {
         ) : null}
         {codeResent && !error ? (
           <HelpText>{strings('mfa.otp.resent')}</HelpText>
+        ) : null}
+        {/* Authenticator app codes are copied from another app; email codes
+            come from the keyboard's suggestion or a long press. */}
+        {isTotp && codeSent && !isVerifying ? (
+          <Button
+            variant={ButtonVariant.Tertiary}
+            size={ButtonSize.Md}
+            startIconName={IconName.Clipboard}
+            isDisabled={busy}
+            onPress={() => {
+              // An unreadable clipboard leaves the boxes as they are.
+              paste().catch(() => undefined);
+            }}
+            className="self-end"
+            testID={MfaFlowSelectorsIDs.PASTE_BUTTON}
+          >
+            {strings('mfa.otp.paste')}
+          </Button>
         ) : null}
       </Box>
     </StepLayout>

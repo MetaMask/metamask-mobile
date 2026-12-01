@@ -4,7 +4,6 @@ import { Hex } from '@metamask/utils';
 import { formatChainIdToCaip } from '@metamask/bridge-controller';
 import {
   BottomSheet,
-  BottomSheetHeader,
   type BottomSheetRef,
   Text,
   TextVariant,
@@ -37,6 +36,8 @@ import {
 } from '../../../hooks/useNetworksByNamespace/useNetworksByNamespace';
 import { useNetworkSelection } from '../../../hooks/useNetworkSelection/useNetworkSelection';
 import { POPULAR_NETWORK_CHAIN_IDS } from '../../../../constants/popular-networks';
+import BottomSheetHeaderGlass from '../../../../component-library/components-temp/BottomSheetHeaderGlass';
+import { selectGlassHeadersEnabled } from '../../../../selectors/featureFlagController/glassHeaders';
 
 interface RpcSelectionModalProps {
   showMultiRpcSelectModal: {
@@ -64,6 +65,7 @@ const RpcSelectionModal: FC<RpcSelectionModalProps> = ({
   networkConfigurations,
   styles,
 }) => {
+  const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const isAllNetwork = useSelector(selectIsAllNetworks);
   const { networks } = useNetworksByNamespace({
     networkType: NetworkType.Popular,
@@ -98,12 +100,9 @@ const RpcSelectionModal: FC<RpcSelectionModalProps> = ({
       });
 
       // Set the active network
-      MultichainNetworkController.setActiveNetwork(clientId);
+      void MultichainNetworkController.setActiveNetwork(clientId);
       // Redirect to wallet page
-      navigate(Routes.WALLET.HOME, {
-        screen: Routes.WALLET.TAB_STACK_FLOW,
-        params: { screen: Routes.WALLET_VIEW },
-      });
+      navigate(Routes.WALLET.HOME);
     },
     [networkConfigurations, navigate],
   );
@@ -138,7 +137,7 @@ const RpcSelectionModal: FC<RpcSelectionModalProps> = ({
 
   const handleRpcSelect = useCallback(
     (networkClientId: string, chainIdArg: `0x${string}`) => {
-      onRpcSelect(networkClientId, chainIdArg);
+      void onRpcSelect(networkClientId, chainIdArg);
       setTokenNetworkFilter(chainIdArg);
       selectNetwork(chainIdArg);
       closeRpcModal();
@@ -154,7 +153,7 @@ const RpcSelectionModal: FC<RpcSelectionModalProps> = ({
 
   return (
     <BottomSheet ref={rpcMenuSheetRef} onClose={closeRpcModal}>
-      <BottomSheetHeader style={styles.baseHeader}>
+      <BottomSheetHeaderGlass isGlass={isGlassHeader} style={styles.baseHeader}>
         <Text variant={TextVariant.HeadingMd}>
           {strings('app_settings.select_rpc_url')}{' '}
         </Text>
@@ -174,7 +173,7 @@ const RpcSelectionModal: FC<RpcSelectionModalProps> = ({
             {showMultiRpcSelectModal.networkName}
           </Text>
         </Cell>
-      </BottomSheetHeader>
+      </BottomSheetHeaderGlass>
       <View style={styles.rpcMenu}>
         {rpcEndpoints.map(
           ({
