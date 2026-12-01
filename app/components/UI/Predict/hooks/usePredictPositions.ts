@@ -1,5 +1,5 @@
-import { useEffect, useRef } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { useSelector } from 'react-redux';
 import Engine from '../../../../core/Engine';
 import type { PredictPosition } from '../types';
@@ -75,7 +75,6 @@ export function usePredictPositions(options: UsePredictPositionsOptions = {}) {
   useSelector(selectSelectedAccountGroupId);
   const evmAccount = getEvmAccountFromSelectedAccountGroup();
   const address = evmAccount?.address;
-  const queryClient = useQueryClient();
 
   useEffect(() => {
     if (!enabled) return;
@@ -96,25 +95,6 @@ export function usePredictPositions(options: UsePredictPositionsOptions = {}) {
         : (refetchInterval ?? false),
     select: buildSelect(claimable, marketId, childMarketIds, marketIds),
   });
-
-  // The provider ends settling inside a positions read (or on timeout), so
-  // depending on `dataUpdatedAt` re-renders and re-reads it after every fetch.
-  const settling = isPositionsSettling(address);
-  const lastSettlingRef = useRef({ address, settling });
-
-  useEffect(() => {
-    const previous = lastSettlingRef.current;
-    lastSettlingRef.current = { address, settling };
-    if (previous.address !== address || !previous.settling || settling) {
-      return;
-    }
-    queryClient
-      .invalidateQueries({ queryKey: predictQueries.positions.keys.all() })
-      .catch(() => undefined);
-    queryClient
-      .invalidateQueries({ queryKey: predictQueries.balance.keys.all() })
-      .catch(() => undefined);
-  }, [address, settling, query.dataUpdatedAt, queryClient]);
 
   usePredictLivePositions(query.data ?? EMPTY_POSITIONS, {
     enabled: enabled && livePriceUpdates && Boolean(address),

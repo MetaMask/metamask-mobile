@@ -2237,6 +2237,7 @@ export class PolymarketProvider implements PredictProvider {
     const addressMap = this.#getOptimisticUpdates(address);
     if (addressMap) {
       addressMap.delete(outcomeTokenId);
+      this.#deleteOptimisticUpdatesIfEmpty(address);
     }
   }
 
