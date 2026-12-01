@@ -111,7 +111,7 @@ import type { TokenI } from '../../../Tokens/types';
 import { useCardHomeData } from '../../hooks/useCardHomeData';
 import { useOpenSwaps } from '../../hooks/useOpenSwaps';
 import { useAnalytics } from '../../../../hooks/useAnalytics/useAnalytics';
-import { ToastContext } from '../../../../../component-library/components/Toast';
+import { toast } from '@metamask/design-system-react-native';
 import { MetaMetricsEvents } from '../../../../../core/Analytics';
 import { TOKEN_RATE_UNDEFINED } from '../../../Tokens/constants';
 import { selectPrivacyMode } from '../../../../../selectors/preferencesController';
@@ -635,7 +635,11 @@ jest.mock('@metamask/design-system-react-native', () => {
       return ReactActual.createElement(View, { ...rest }, children);
     },
   );
-  return { ...actual, BottomSheet: MockBottomSheet };
+  return {
+    ...actual,
+    BottomSheet: MockBottomSheet,
+    toast: Object.assign(jest.fn(), { dismiss: jest.fn() }),
+  };
 });
 
 // Mock react-native-device-info
@@ -820,15 +824,6 @@ const BAANX_CAPABILITIES = {
 const mockIsSolanaChainId = isSolanaChainId as jest.MockedFunction<
   typeof isSolanaChainId
 >;
-const mockShowToast = jest.fn();
-const mockCloseToast = jest.fn();
-const mockToastRef = {
-  current: {
-    showToast: mockShowToast,
-    closeToast: mockCloseToast,
-  },
-};
-
 jest.mock('../../../../../../locales/i18n', () => ({
   // MarketingMomentTitle (rendered by the waiting view) subscribes to locale
   // changes; provide a no-op emitter so the mock stays inert.
@@ -1419,11 +1414,7 @@ function overrideCardHomeDataBalance(
   }
 }
 
-const CardHomeWithToast = () => (
-  <ToastContext.Provider value={{ toastRef: mockToastRef }}>
-    <CardHome />
-  </ToastContext.Provider>
-);
+const CardHomeWithToast = () => <CardHome />;
 
 // Helper: Render component with proper wrapper
 // Terms and Contact support live in the header's More sheet.
@@ -1479,11 +1470,7 @@ const CardHomeAuthTransitionProbe = () => {
       authTransitionListeners.delete(listener);
     };
   }, []);
-  return (
-    <ToastContext.Provider value={{ toastRef: mockToastRef }}>
-      <CardHome />
-    </ToastContext.Provider>
-  );
+  return <CardHome />;
 };
 
 function renderAuthTransition() {
@@ -1760,13 +1747,12 @@ describe('CardHome Component', () => {
         routes: [{ name: Routes.CARD.AUTHENTICATION }],
       },
     });
-    expect(mockShowToast).toHaveBeenCalledWith(
+    expect(toast).toHaveBeenCalledWith(
       expect.objectContaining({
-        labelOptions: [
-          {
-            label: strings('card.card_home.onboarding_token_revoked'),
-          },
-        ],
+        title: strings('card.card_home.onboarding_token_revoked'),
+        severity: 'warning',
+        hasNoTimeout: false,
+        showCloseButton: false,
       }),
     );
     expect(mockClearLastUnauthenticatedReason).toHaveBeenCalledTimes(1);
