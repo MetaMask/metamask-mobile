@@ -907,6 +907,33 @@ describe('useTransakRouting', () => {
       );
     });
 
+    it.each([
+      ['kycUrl', { workFlowRunId: 'wf-123' }],
+      ['workFlowRunId', { kycUrl: 'https://kyc.example.com' }],
+    ])(
+      'throws without navigating when IDPROOF metadata has no %s',
+      async (_missingField, metadata) => {
+        mockGetUserDetails.mockResolvedValue({
+          firstName: 'John',
+          address: {},
+        });
+        mockGetKycRequirement.mockResolvedValue({
+          status: 'ADDITIONAL_FORMS_REQUIRED',
+          kycType: 'STANDARD',
+        });
+        mockGetAdditionalRequirements.mockResolvedValue({
+          formsRequired: [{ type: 'IDPROOF', metadata }],
+        });
+
+        const { result } = renderHook(() => useTransakRouting());
+
+        await expect(
+          result.current.routeAfterAuthentication(mockQuote as never, 25),
+        ).rejects.toThrow('Missing ID proof metadata');
+        expect(mockReset).not.toHaveBeenCalled();
+      },
+    );
+
     it('emits HEADLESS RAMPS_KYC_STARTED with ramp_surface for the IDPROOF path when headless', async () => {
       const mockGetSession = jest.requireMock('../headless/sessionRegistry')
         .getSession as jest.Mock;
