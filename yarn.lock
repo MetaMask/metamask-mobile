@@ -9649,19 +9649,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@metamask/authenticated-user-storage@npm:@metamask-previews/authenticated-user-storage@4.2.0-preview-6f89cf588":
-  version: 4.2.0-preview-6f89cf588
-  resolution: "@metamask-previews/authenticated-user-storage@npm:4.2.0-preview-6f89cf588"
-  dependencies:
-    "@metamask/base-data-service": "npm:^2.1.0"
-    "@metamask/controller-utils": "npm:^13.0.0"
-    "@metamask/messenger": "npm:^3.0.0"
-    "@metamask/superstruct": "npm:^3.4.1"
-    "@metamask/utils": "npm:^12.0.2"
-  checksum: 10/a3c99914fed798210fcb9e196e2ad2c9ee64ffbfc8fb6bab6af1f9356b4be13175185708ec35861ee17c66d7b576d07ca844240019a80eb61a3b04ec2fc707f7
-  languageName: node
-  linkType: hard
-
 "@metamask/authenticated-user-storage@npm:^4.1.0, @metamask/authenticated-user-storage@npm:^4.2.0":
   version: 4.2.0
   resolution: "@metamask/authenticated-user-storage@npm:4.2.0"
@@ -9672,6 +9659,19 @@ __metadata:
     "@metamask/superstruct": "npm:^3.4.1"
     "@metamask/utils": "npm:^12.0.2"
   checksum: 10/9e4aeb450753af1fda64283c7a66bfe33d22a4f205660435412ac799e0ae24aa037b11a5b2346b2a8e10f30bd88f1dd3d4400ec8c6b57b26c159f3f7e2f64a26
+  languageName: node
+  linkType: hard
+
+"@metamask/authenticated-user-storage@npm:^4.3.0":
+  version: 4.3.0
+  resolution: "@metamask/authenticated-user-storage@npm:4.3.0"
+  dependencies:
+    "@metamask/base-data-service": "npm:^2.1.0"
+    "@metamask/controller-utils": "npm:^13.0.0"
+    "@metamask/messenger": "npm:^3.0.0"
+    "@metamask/superstruct": "npm:^3.4.1"
+    "@metamask/utils": "npm:^12.1.0"
+  checksum: 10/832ac0f31ffb884953220304824a988692c328f9c94ef5b4035221fac5cf3c3c9c46122944fa2ed61d794c346638f35a098f9f49eea2bf28d7d1066035c3c624
   languageName: node
   linkType: hard
 
@@ -10916,24 +10916,24 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@metamask/kyc-controller@npm:@metamask-previews/kyc-controller@1.0.0-preview-331adba67":
-  version: 1.0.0-preview-331adba67
-  resolution: "@metamask-previews/kyc-controller@npm:1.0.0-preview-331adba67"
+"@metamask/kyc-controller@npm:^1.1.0":
+  version: 1.1.0
+  resolution: "@metamask/kyc-controller@npm:1.1.0"
   dependencies:
-    "@metamask/authenticated-user-storage": "npm:^4.2.0"
+    "@metamask/authenticated-user-storage": "npm:^4.3.0"
     "@metamask/base-controller": "npm:^10.1.0"
     "@metamask/base-data-service": "npm:^2.1.0"
     "@metamask/controller-utils": "npm:^13.0.0"
     "@metamask/cryptography": "npm:^1.1.2"
     "@metamask/geolocation-controller": "npm:^2.0.0"
     "@metamask/messenger": "npm:^3.0.0"
-    "@metamask/profile-sync-controller": "npm:^36.1.3"
+    "@metamask/profile-sync-controller": "npm:^36.2.0"
     "@metamask/superstruct": "npm:^3.4.1"
     "@metamask/utils": "npm:^12.1.0"
     "@noble/ciphers": "npm:^1.3.0"
     "@scure/base": "npm:^2.4.0"
-    "@tanstack/query-core": "npm:^5.107.1"
-  checksum: 10/e9414dbc216dc6aa3c747f59e93b36602e45c9d48bff2fa747c2324d41dd2be21046d91f411797242cacfd0f490213f597c3e1d5c9ae05631997da05da850ca4
+    "@tanstack/query-core": "npm:^5.108.4"
+  checksum: 10/5f6dee58282cc6911b09e16172df104b3ef47a33a3da23de01424982331af872d7b17e61a7574939deffaf58ef56473db204eacd34b088f23ed108e90d2e127d
   languageName: node
   linkType: hard
 
@@ -11673,9 +11673,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@metamask/profile-sync-controller@npm:^36.1.3":
-  version: 36.1.3
-  resolution: "@metamask/profile-sync-controller@npm:36.1.3"
+"@metamask/profile-sync-controller@npm:^36.2.0":
+  version: 36.2.0
+  resolution: "@metamask/profile-sync-controller@npm:36.2.0"
   dependencies:
     "@metamask/address-book-controller": "npm:^8.0.0"
     "@metamask/base-controller": "npm:^10.1.0"
@@ -11690,12 +11690,12 @@ __metadata:
     "@noble/curves": "npm:^1.9.7"
     "@noble/hashes": "npm:^1.8.0"
     "@signinwithethereum/siwe": "npm:^4.2.1"
-    immer: "npm:^11.2.10"
+    immer: "npm:^11.2.13"
     loglevel: "npm:^1.9.2"
   peerDependencies:
     "@metamask/providers": ^22.0.0
     webextension-polyfill: ^0.10.0 || ^0.11.0 || ^0.12.0
-  checksum: 10/9c5fbad2a719f2ab9b7350e55df9ecca42da3fcdcfcc8ed1938df433377bb5f573032b50263cac2710371de1439f35b4bf91b80007f12b3410ea2db3f2ddd968
+  checksum: 10/bbe9bd5ba2896c1ebe5fd7d81701050d93b8a99ff770359486acf549f1e2d40a07b6f8c4ad23a457f00ceb699480f684adfb8e948a003bc7f2c2e6066190e50c
   languageName: node
   linkType: hard
 
@@ -34921,6 +34921,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"immer@npm:^11.2.13":
+  version: 11.2.13
+  resolution: "immer@npm:11.2.13"
+  checksum: 10/fd860750291def3974d996554108708c098b71561edfe7c8f946cd2471191fbb4cc1ad7825f86b40fa9c20e9df235686401cc1524ab657ccc3735aac56177de6
+  languageName: node
+  linkType: hard
+
 "immer@npm:^9.0.21, immer@npm:^9.0.6":
   version: 9.0.21
   resolution: "immer@npm:9.0.21"
@@ -38820,7 +38827,7 @@ __metadata:
     "@metamask/approval-controller": "npm:^10.0.0"
     "@metamask/assets-controller": "npm:^21.0.0"
     "@metamask/assets-controllers": "npm:^113.3.2"
-    "@metamask/authenticated-user-storage": "npm:@metamask-previews/authenticated-user-storage@4.2.0-preview-6f89cf588"
+    "@metamask/authenticated-user-storage": "npm:^4.3.0"
     "@metamask/auto-changelog": "npm:^6.2.0"
     "@metamask/base-controller": "npm:^10.1.0"
     "@metamask/base-data-service": "npm:^2.1.0"
@@ -38883,7 +38890,7 @@ __metadata:
     "@metamask/keyring-internal-api": "npm:^12.1.2"
     "@metamask/keyring-sdk": "npm:^4.3.0"
     "@metamask/keyring-utils": "npm:^5.0.0"
-    "@metamask/kyc-controller": "npm:@metamask-previews/kyc-controller@1.0.0-preview-331adba67"
+    "@metamask/kyc-controller": "npm:^1.1.0"
     "@metamask/logging-controller": "npm:^10.0.0"
     "@metamask/message-signing-snap": "npm:^1.1.2"
     "@metamask/messenger": "npm:^3.0.0"
@@ -38920,7 +38927,7 @@ __metadata:
     "@metamask/preinstalled-example-snap": "npm:^0.8.1"
     "@metamask/profile-controller": "npm:^3.1.0"
     "@metamask/profile-metrics-controller": "npm:^5.3.0"
-    "@metamask/profile-sync-controller": "npm:^36.1.3"
+    "@metamask/profile-sync-controller": "npm:^36.2.0"
     "@metamask/providers": "npm:^18.3.1"
     "@metamask/ramps-controller": "patch:@metamask/ramps-controller@npm%3A30.1.0#~/.yarn/patches/@metamask-ramps-controller-npm-30.1.0-35a790070c.patch"
     "@metamask/react-data-query": "npm:^2.0.0"
