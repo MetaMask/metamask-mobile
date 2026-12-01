@@ -1227,7 +1227,7 @@ describe('PredictNext Order Preview request', () => {
       ).toHaveLength(0);
     });
   });
-  describe('commit outcome from the API (PRED-1524)', () => {
+  describe('commit outcome from the API', () => {
     // REAL: PredictApiReadClient (body parsing), KalshiRemoteAdapter,
     // PredictOrderService and its recovery journal. MOCKED: fetch, the
     // bearer token, the journal's storage.
@@ -1313,7 +1313,7 @@ describe('PredictNext Order Preview request', () => {
     });
 
     it.each([
-      // Before PRED-1524 the phone read this code as "refused before relay".
+      // The phone once read this code as "refused before relay".
       ['a refusal code but no outcome', { code: 'insufficient_balance' }],
       ['no outcome', { code: 'venue_unavailable' }],
       ['an unknown outcome', { code: 'venue_unavailable', outcome: 'later' }],

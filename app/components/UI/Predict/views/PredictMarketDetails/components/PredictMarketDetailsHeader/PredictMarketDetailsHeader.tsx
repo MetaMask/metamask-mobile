@@ -69,7 +69,7 @@ const PredictMarketDetailsHeader = memo(
           />
         }
         avatar={
-          <Box twClassName="w-10 h-10 rounded-lg bg-muted overflow-hidden">
+          <Box className="size-10 overflow-hidden rounded-lg bg-muted">
             {imageUri ? (
               <Image
                 source={{ uri: imageUri }}
@@ -77,7 +77,7 @@ const PredictMarketDetailsHeader = memo(
                 contentFit="cover"
               />
             ) : (
-              <Box twClassName="w-full h-full bg-muted" />
+              <Box className="size-full bg-muted" />
             )}
           </Box>
         }

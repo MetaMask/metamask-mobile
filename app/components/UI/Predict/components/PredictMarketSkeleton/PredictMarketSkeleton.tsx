@@ -41,7 +41,7 @@ const PredictMarketSkeleton: React.FC<PredictMarketSkeletonProps> = ({
         />
 
         {/* Title Bar - takes remaining space */}
-        <Box twClassName="flex-1">
+        <Box className="flex-1">
           <Skeleton
             width="100%"
             height={isCarousel ? 18 : 20}

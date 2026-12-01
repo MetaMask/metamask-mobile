@@ -4,7 +4,10 @@ import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { useSelector } from 'react-redux';
 import {
   Box,
+  ButtonIcon,
+  ButtonIconSize,
   FontWeight,
+  IconColor,
   IconName,
   Text,
   TextColor,
@@ -25,6 +28,7 @@ import {
   type GameStatusLine,
 } from '../../../events/game';
 import { TeamLogo } from '../../../events/shared/ui';
+import { formatWindowEnd } from './windowEndDate';
 import type { PredictEvent, PredictTeam } from '../../../types';
 import { PredictEventScreenTestIds } from '../PredictEventScreen.testIds';
 
@@ -32,10 +36,10 @@ export const EventLoadingHeader = () => (
   <Box
     testID={PredictEventScreenTestIds.LOADING}
     accessibilityLabel={strings('predict.event.loading_accessibility_label')}
-    twClassName="gap-3"
+    className="gap-3"
   >
-    <Box twClassName="h-24 rounded-xl bg-muted" />
-    <Box twClassName="h-4 w-2/3 rounded bg-muted" />
+    <Box className="h-24 rounded-xl bg-muted" />
+    <Box className="h-4 w-2/3 rounded bg-muted" />
   </Box>
 );
 
@@ -113,16 +117,68 @@ const EventAvatar = ({ imageUrl }: { imageUrl: string }) => {
 };
 
 /**
+ * An Up/Down window's end time in place of the category, with the (i) button
+ * that opens "How this market settles". The text keeps the description's own
+ * style.
+ */
+const WindowEndDescription = ({
+  endText,
+  onInfoPress,
+}: {
+  endText: string;
+  onInfoPress: () => void;
+}) => (
+  <Box className="flex-row items-center gap-1">
+    <Text
+      testID={PredictEventScreenTestIds.WINDOW_END}
+      variant={TextVariant.BodySm}
+      fontWeight={FontWeight.Medium}
+      color={TextColor.TextAlternative}
+    >
+      {endText}
+    </Text>
+    <ButtonIcon
+      iconName={IconName.Info}
+      size={ButtonIconSize.Xs}
+      iconProps={{ color: IconColor.IconAlternative }}
+      accessibilityLabel={strings(
+        'predict_next.up_down.settlement_info_accessibility_label',
+      )}
+      hitSlop={16}
+      onPress={onInfoPress}
+      testID={PredictEventScreenTestIds.WINDOW_INFO_BUTTON}
+    />
+  </Box>
+);
+
+/** The window an Up/Down Event's header shows in place of its category. */
+export interface StandardEventHeaderWindow {
+  /** The close of the window, as the backend sent it. */
+  endsAt: string;
+  /** Opens "How this market settles". */
+  onInfoPress: () => void;
+}
+
+/**
  * The top bar of a standard Event: back, the Event image, the full title over
  * its category, and the Event rules button. The title never truncates; the
- * bar grows to fit it.
+ * bar grows to fit it. An Up/Down window shows its end time (and the settlement
+ * info button) where the category would be.
  */
 export const StandardEventHeader = ({
   event,
+  window: windowHeader,
   onBack,
   onRulesPress,
-}: EventTopBarProps & { event: PredictEvent }) => {
+}: EventTopBarProps & {
+  event: PredictEvent;
+  window?: StandardEventHeaderWindow;
+}) => {
   const isGlass = useSelector(selectPredictBrandRefreshEnabled) === true;
+  // A close time that does not read as a date leaves the category in place.
+  const windowEnd = windowHeader
+    ? formatWindowEnd(windowHeader.endsAt)
+    : undefined;
   return (
     <HeaderSubpageGlass
       testID={PredictEventScreenTestIds.STANDARD_HEADER}
@@ -144,7 +200,16 @@ export const StandardEventHeader = ({
         testID: PredictEventScreenTestIds.TITLE,
         accessibilityRole: 'header',
       }}
-      description={event.category || undefined}
+      description={
+        windowHeader && windowEnd ? (
+          <WindowEndDescription
+            endText={windowEnd}
+            onInfoPress={windowHeader.onInfoPress}
+          />
+        ) : (
+          event.category || undefined
+        )
+      }
       descriptionProps={{ testID: PredictEventScreenTestIds.CATEGORY }}
     />
   );
@@ -172,7 +237,7 @@ const GameTeam = ({
     accessibilityLabel={
       score === undefined ? team.name : `${team.name}, ${score}`
     }
-    twClassName="w-14 items-center gap-2"
+    className="w-14 items-center gap-2"
   >
     <TeamLogo
       team={team}
@@ -207,7 +272,7 @@ const GameScore = ({
       testID={PredictEventScreenTestIds.teamScore(selection)}
       variant={TextVariant.DisplayMd}
       fontWeight={FontWeight.Bold}
-      twClassName="shrink-0"
+      className="shrink-0"
       accessibilityElementsHidden
       importantForAccessibility="no"
     >
@@ -224,12 +289,12 @@ const GameStatus = ({
 }) => (
   // Takes the width the Teams and scores leave, and wraps inside it, so the
   // row never pushes the right Team past the screen padding.
-  <Box twClassName="min-w-0 flex-1 items-center">
-    <Box twClassName="max-w-full flex-row items-center gap-2">
+  <Box className="min-w-0 flex-1 items-center">
+    <Box className="max-w-full flex-row items-center gap-2">
       {isLive ? (
         <Box
           testID={PredictEventScreenTestIds.LIVE_DOT}
-          twClassName="h-2.5 w-2.5 rounded-full bg-success-default"
+          className="size-2.5 rounded-full bg-success-default"
         />
       ) : null}
       <Text
@@ -237,7 +302,7 @@ const GameStatus = ({
         variant={TextVariant.BodyXs}
         fontWeight={FontWeight.Bold}
         color={isLive ? TextColor.SuccessDefault : TextColor.TextAlternative}
-        twClassName="shrink text-center"
+        className="shrink text-center"
       >
         {line.label}
       </Text>
@@ -248,7 +313,7 @@ const GameStatus = ({
         variant={TextVariant.BodyXs}
         fontWeight={FontWeight.Bold}
         color={TextColor.TextAlternative}
-        twClassName="text-center"
+        className="text-center"
       >
         {line.metadata}
       </Text>
@@ -280,7 +345,7 @@ export const GameEventHeader = ({ event }: { event: PredictEvent }) => {
   return (
     <Box
       testID={PredictEventScreenTestIds.GAME_HEADER}
-      twClassName="flex-row items-center justify-between gap-6 px-4 py-4"
+      className="flex-row items-center justify-between gap-6 p-4"
     >
       <GameTeam {...teamProps(order[0])} />
       <GameScore score={game.score?.[order[0]]} selection={order[0]} />
