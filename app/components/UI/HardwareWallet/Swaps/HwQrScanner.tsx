@@ -1,10 +1,4 @@
-import React, {
-  useCallback,
-  useContext,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { useDispatch } from 'react-redux';
 import { Image, Linking, StyleSheet, View } from 'react-native';
 import {
@@ -33,7 +27,6 @@ import {
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { strings } from '../../../../../locales/i18n';
 import Engine from '../../../../core/Engine';
-import { ToastContext } from '../../../../component-library/components/Toast';
 import { completeHwSwapSuccess } from './hwSwapSuccess';
 import { ETHSignature } from '@keystonehq/bc-ur-registry-eth';
 import { UR } from '@ngraveio/bc-ur';
@@ -81,13 +74,13 @@ function ScannerRecovery({
       flexDirection={BoxFlexDirection.Column}
       alignItems={BoxAlignItems.Center}
       justifyContent={BoxJustifyContent.Center}
-      twClassName="flex-1 px-4"
+      className="flex-1 px-4"
     >
       {title ? (
         <Text
           variant={TextVariant.HeadingSm}
           color={TextColor.ErrorDefault}
-          twClassName="text-center"
+          className="text-center"
         >
           {title}
         </Text>
@@ -96,12 +89,12 @@ function ScannerRecovery({
         <Text
           variant={TextVariant.BodyMd}
           color={TextColor.TextDefault}
-          twClassName={title ? 'mt-2 text-center' : 'text-center'}
+          className={title ? 'mt-2 text-center' : 'text-center'}
         >
           {message}
         </Text>
       ) : null}
-      <Box gap={3} twClassName="mt-8 w-full">
+      <Box gap={3} className="mt-8 w-full">
         <Button
           variant={ButtonVariant.Secondary}
           size={ButtonBaseSize.Lg}
@@ -179,7 +172,6 @@ export function HwQrScanner() {
   const navigation = useNavigation<AppNavigationProp>();
   const route = useRoute();
   const isFocused = useIsFocused();
-  const toastRef = useContext(ToastContext)?.toastRef;
   const hasCompletedOnSuccessRef = useRef(false);
   const { qr } = useHardwareWallet();
   const {
@@ -215,7 +207,7 @@ export function HwQrScanner() {
           if (isLastStep && completeOnScan) {
             if (!hasCompletedOnSuccessRef.current) {
               hasCompletedOnSuccessRef.current = true;
-              completeHwSwapSuccess({ dispatch, navigation, toastRef });
+              completeHwSwapSuccess({ dispatch, navigation });
             }
           } else {
             // Bridge returns to its lifecycle, which waits for submit settlement
@@ -248,7 +240,6 @@ export function HwQrScanner() {
       completeOnScan,
       dispatch,
       navigation,
-      toastRef,
     ],
   );
 
@@ -347,16 +338,16 @@ export function HwQrScanner() {
           flexDirection={BoxFlexDirection.Column}
           alignItems={BoxAlignItems.Center}
           justifyContent={BoxJustifyContent.Center}
-          twClassName="flex-1 px-6"
+          className="flex-1 px-6"
         >
           <Text
             variant={TextVariant.BodyMd}
             color={TextColor.TextDefault}
-            twClassName="text-center"
+            className="text-center"
           >
             {strings('transaction.no_camera_permission')}
           </Text>
-          <Box twClassName="mt-6 w-full">
+          <Box className="mt-6 w-full">
             <Button
               variant={ButtonVariant.Secondary}
               size={ButtonBaseSize.Lg}
@@ -411,12 +402,12 @@ export function HwQrScanner() {
           size={ButtonIconSize.Md}
           onPress={handleGoBack}
         />
-        <Box twClassName="h-10 w-10" />
+        <Box className="size-10" />
       </Box>
 
-      <Box twClassName="flex-1 px-4">
+      <Box className="flex-1 px-4">
         <Box
-          twClassName="w-full overflow-hidden rounded-lg bg-muted"
+          className="w-full overflow-hidden rounded-lg bg-muted"
           style={styles.cameraPreview}
         >
           {renderCameraContent()}
@@ -426,7 +417,7 @@ export function HwQrScanner() {
           testID={HwQrScannerSelectorsIDs.STEP_TEXT}
           variant={TextVariant.HeadingLg}
           color={TextColor.TextDefault}
-          twClassName="mt-8"
+          className="mt-8"
         >
           {stepText}
         </Text>

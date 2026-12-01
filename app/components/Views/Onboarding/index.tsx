@@ -662,6 +662,8 @@ const Onboarding = () => {
       // Each destination below ends it via useNavigationPerformance.
       startOnboardingCtaNavigation(getSocialCtaId(provider));
 
+      // Create + existing always shows AccountAlreadyExists. Unlock wallet there
+      // navigates to OAuth rehydration, where highest enrolled MFA may start.
       if (createWallet) {
         if (result.existingUser) {
           navigation.navigate('AccountAlreadyExists', {
@@ -1665,7 +1667,7 @@ const Onboarding = () => {
           inside the sheet instead of the Create and Import buttons behind it.
         */}
         <Box
-          twClassName="flex-1"
+          className="flex-1"
           testID={OnboardingSelectorIDs.LANDING_CONTENT_ID}
           accessibilityElementsHidden={isOnboardingSheetOpen}
           importantForAccessibility={
@@ -1686,7 +1688,7 @@ const Onboarding = () => {
               <Box
                 alignItems={BoxAlignItems.Center}
                 justifyContent={BoxJustifyContent.Center}
-                twClassName="flex-1 py-4"
+                className="flex-1 py-4"
               >
                 {renderContent()}
               </Box>

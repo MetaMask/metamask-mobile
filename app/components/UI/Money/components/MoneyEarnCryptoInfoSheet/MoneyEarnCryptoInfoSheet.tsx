@@ -4,7 +4,6 @@ import { useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
 import {
   BottomSheet,
-  BottomSheetHeader,
   Button,
   ButtonSize,
   ButtonVariant,
@@ -27,23 +26,24 @@ import {
   BOTTOM_SHEET_NAMES,
   MONEY_BUTTON_TYPES,
 } from '../../constants/moneyEvents';
-import { useMoneyNavigation } from '../../hooks/useMoneyNavigation';
-
-type MoneyEarnCryptoInfoSheetVariant = 'default' | 'deposit';
+import { useMoneyHomeNavigation } from '../../hooks/useMoneyHomeNavigation';
+import BottomSheetHeaderGlass from '../../../../../component-library/components-temp/BottomSheetHeaderGlass';
+import { useSelector } from 'react-redux';
+import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagController/glassHeaders';
 
 interface MoneyEarnCryptoInfoSheetParams {
   showMoneyHomeCta?: boolean;
-  variant?: MoneyEarnCryptoInfoSheetVariant;
 }
 
 const MoneyEarnCryptoInfoSheet = () => {
+  const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const sheetRef = useRef<BottomSheetRef>(null);
   const navigation = useNavigation<AppNavigationProp>();
   const { styles } = useStyles(styleSheet, {});
-  const { showMoneyHomeCta = false, variant = 'default' } =
+  const { showMoneyHomeCta = false } =
     useParams<MoneyEarnCryptoInfoSheetParams>();
   const { apyPercent } = useMoneyVaultApy();
-  const { navigateToMoneyHome } = useMoneyNavigation();
+  const { navigateToMoneyHome } = useMoneyHomeNavigation();
 
   const { trackBottomSheetViewed, trackButtonClicked } = useMoneyAnalytics({
     bottom_sheet_name: BOTTOM_SHEET_NAMES.MONEY_EARN_CRYPTO_INFO_SHEET,
@@ -72,10 +72,7 @@ const MoneyEarnCryptoInfoSheet = () => {
     });
   }, [navigateToMoneyHome, trackButtonClicked]);
 
-  const title =
-    variant === 'deposit'
-      ? strings('money.earn_crypto_info_sheet.deposit_title')
-      : strings('money.earn_crypto_info_sheet.title');
+  const title = strings('money.earn_crypto_info_sheet.title');
 
   return (
     <BottomSheet
@@ -84,7 +81,7 @@ const MoneyEarnCryptoInfoSheet = () => {
       testID={MoneyEarnCryptoInfoSheetTestIds.CONTAINER}
       keyboardAvoidingViewEnabled={false}
     >
-      <BottomSheetHeader onClose={handleClose}>
+      <BottomSheetHeaderGlass isGlass={isGlassHeader} onClose={handleClose}>
         <Text
           variant={TextVariant.HeadingSm}
           fontWeight={FontWeight.Bold}
@@ -92,7 +89,7 @@ const MoneyEarnCryptoInfoSheet = () => {
         >
           {title}
         </Text>
-      </BottomSheetHeader>
+      </BottomSheetHeaderGlass>
       <View style={styles.content}>
         <Text
           variant={TextVariant.BodyMd}
@@ -110,7 +107,7 @@ const MoneyEarnCryptoInfoSheet = () => {
             size={ButtonSize.Lg}
             testID={MoneyEarnCryptoInfoSheetTestIds.MONEY_HOME_BUTTON}
             variant={ButtonVariant.Secondary}
-            twClassName="mt-4"
+            className="mt-4"
           >
             {strings('money.earn_crypto_info_sheet.go_to_money_account')}
           </Button>

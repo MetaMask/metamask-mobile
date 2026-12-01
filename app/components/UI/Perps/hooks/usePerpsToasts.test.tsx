@@ -1,3 +1,4 @@
+import { PERPS_ERROR_CODES } from '@metamask/perps-controller';
 import { renderHook, act } from '@testing-library/react-hooks';
 import { useNavigation } from '@react-navigation/native';
 import type { GestureResponderEvent } from 'react-native';
@@ -52,7 +53,7 @@ jest.mock('../utils/translatePerpsError', () => ({
   }: {
     error?: string;
     fallbackMessage: string;
-  }) => error || fallbackMessage,
+  }): string => error || fallbackMessage,
 }));
 
 const pressEvent = {} as GestureResponderEvent;
@@ -488,8 +489,7 @@ describe('usePerpsToasts', () => {
 
       describe('post-only edit failures', () => {
         it('says the order was cancelled when the rejection reports a cancelled original', () => {
-          const error =
-            'Error placing new order during modify: Post only order would have immediately matched, bbo was 2347@2347.1.';
+          const error = PERPS_ERROR_CODES.ORDER_POST_ONLY_WOULD_CROSS;
           const { result } = renderHook(() => usePerpsToasts());
           const config =
             result.current.PerpsToastOptions.orderManagement.limit.editFailed({
@@ -502,9 +502,9 @@ describe('usePerpsToasts', () => {
           expect(config.description).toBe(
             strings('perps.order.order_update_post_only_would_cross'),
           );
-          expect(`${config.title} ${config.description}`).not.toMatch(
-            /bbo|2347|still open|\[missing/i,
-          );
+          expect(
+            JSON.stringify([config.title, config.description]),
+          ).not.toMatch(/bbo|2347|still open|\[missing/i);
         });
 
         it('keeps the previous-order fallback for edit failures that are not post-only', () => {

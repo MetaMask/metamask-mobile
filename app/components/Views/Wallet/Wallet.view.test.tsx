@@ -45,10 +45,35 @@ import {
 import { createMockRouteMessenger } from '../../../util/test/mock-route-messenger';
 import { strings } from '../../../../locales/i18n';
 import Wallet from './index';
+import StorageWrapper from '../../../store/storage-wrapper';
+import { PERPS_GTM_MODAL_SHOWN } from '../../../constants/storage';
+import { setBasicFunctionality } from '../../../actions/settings';
+import Engine from '../../../core/Engine';
+import type { DeepPartial } from '../../../util/test/renderWithProvider';
+import type { RootState } from '../../../reducers';
+import { MoneyModalStack } from '../../UI/Money/routes';
+import { MoneyMfaTestIds } from '../../UI/Money/components/MoneyMfa/MoneyMfa.testIds';
+import { moneyMfaStore } from '../../../lib/Money/mfa/moneyMfaStore';
+import { moneyMfaHomePromptSession } from '../../../lib/Money/mfa/moneyMfaHomePromptSession';
+import {
+  MONEY_ENABLE_MONEY_ACCOUNT_FLAG_NAME,
+  IS_MONEY_MFA_ENABLED_FLAG_NAME,
+} from '../../../lib/Money/feature-flags';
+import { FeatureFlagNames } from '../../../constants/featureFlags';
 
 const PASTED_ADDRESS = '0x1111111111111111111111111111111111111111';
 // Kept local so this Wallet view test does not import the Trending route module.
 const HOMEPAGE_SEARCH_AB_KEY = 'homeTMCU1384AbtestHomepageSearch';
+const RootModalStack = createNativeStackNavigator();
+
+const RootModalFlowStack = () => (
+  <RootModalStack.Navigator>
+    <RootModalStack.Screen
+      name={Routes.SHEET.EXPERIENCE_ENHANCER}
+      component={createRouteParamsProbe(Routes.SHEET.EXPERIENCE_ENHANCER)}
+    />
+  </RootModalStack.Navigator>
+);
 
 const walletHomeOverrides = (variant?: 'control' | 'treatment') => ({
   overrides: {
@@ -199,6 +224,69 @@ describeForPlatforms('Wallet', () => {
 
     expect(
       await findByTestId(`route-${Routes.SETTINGS_VIEW}`),
+    ).toBeOnTheScreen();
+  });
+
+  it('prompts social-login users for marketing consent when no choice is saved', async () => {
+    const { findByTestId } = renderWalletViewWithRoutes({
+      extraRoutes: [
+        {
+          name: Routes.MODAL.ROOT_MODAL_FLOW,
+          Component: RootModalFlowStack,
+        },
+      ],
+      overrides: {
+        security: {
+          dataCollectionForMarketing: null,
+          isNFTAutoDetectionModalViewed: true,
+        },
+        engine: {
+          backgroundState: {
+            AnalyticsController: {
+              optedIn: true,
+            },
+            SeedlessOnboardingController: {
+              vault: 'restored-social-login-vault',
+            },
+          },
+        },
+      },
+    });
+
+    expect(
+      await findByTestId(
+        getRouteParamsProbeTestId(Routes.SHEET.EXPERIENCE_ENHANCER),
+      ),
+    ).toBeOnTheScreen();
+  });
+
+  it('prompts for marketing consent when no choice is saved, even with MetaMetrics off', async () => {
+    const { findByTestId } = renderWalletViewWithRoutes({
+      extraRoutes: [
+        {
+          name: Routes.MODAL.ROOT_MODAL_FLOW,
+          Component: RootModalFlowStack,
+        },
+      ],
+      overrides: {
+        security: {
+          dataCollectionForMarketing: null,
+          isNFTAutoDetectionModalViewed: true,
+        },
+        engine: {
+          backgroundState: {
+            AnalyticsController: {
+              optedIn: false,
+            },
+          },
+        },
+      },
+    });
+
+    expect(
+      await findByTestId(
+        getRouteParamsProbeTestId(Routes.SHEET.EXPERIENCE_ENHANCER),
+      ),
     ).toBeOnTheScreen();
   });
 
@@ -615,17 +703,11 @@ describeForPlatforms('Wallet', () => {
       });
 
       fireEvent.press(
-        await findByTestId(
-          homepageSectionTitleTestId(HomeSectionNames.PERPS),
-          {},
-          { timeout: 10000 },
-        ),
+        await findByTestId(homepageSectionTitleTestId(HomeSectionNames.PERPS)),
       );
 
       const probe = await findByTestId(
         getRouteParamsProbeTestId(Routes.PERPS.MARKET_LIST),
-        {},
-        { timeout: 10000 },
       );
 
       expect(JSON.parse(String(probe.props.children))).toEqual(
@@ -635,5 +717,194 @@ describeForPlatforms('Wallet', () => {
         }),
       );
     });
+  });
+
+  describe('Perps onboarding entry', () => {
+    const PerpsModalsStack = () => (
+      <RootModalStack.Navigator>
+        <RootModalStack.Screen
+          name={Routes.PERPS.MODALS.GTM_MODAL}
+          component={createRouteParamsProbe(Routes.PERPS.MODALS.GTM_MODAL)}
+        />
+      </RootModalStack.Navigator>
+    );
+    const gtmProbeTestId = getRouteParamsProbeTestId(
+      Routes.PERPS.MODALS.GTM_MODAL,
+    );
+    const originalPerpsEnabled = process.env.MM_PERPS_ENABLED;
+    const originalGtmModalEnabled = process.env.MM_PERPS_GTM_MODAL_ENABLED;
+
+    const renderForNewPerpsUser = (basicFunctionalityEnabled: boolean) =>
+      renderWalletViewWithRoutes({
+        extraRoutes: [
+          { name: Routes.PERPS.MODALS.ROOT, Component: PerpsModalsStack },
+        ],
+        overrides: {
+          settings: { basicFunctionalityEnabled },
+          engine: {
+            backgroundState: {
+              RemoteFeatureFlagController: {
+                remoteFeatureFlags: {
+                  perpsPerpTradingEnabled: {
+                    enabled: true,
+                    minimumVersion: '0.0.0',
+                  },
+                  perpsPerpGtmOnboardingModalEnabled: {
+                    enabled: true,
+                    minimumVersion: '0.0.0',
+                  },
+                },
+              },
+            },
+          },
+        },
+      });
+
+    beforeEach(async () => {
+      // With basic functionality off, remote flags are ignored and the Perps
+      // flags fall back to these build-time values.
+      process.env.MM_PERPS_ENABLED = 'true';
+      process.env.MM_PERPS_GTM_MODAL_ENABLED = 'true';
+      await StorageWrapper.removeItem(PERPS_GTM_MODAL_SHOWN);
+    });
+
+    afterEach(() => {
+      const restore = (key: string, value: string | undefined) => {
+        if (value === undefined) delete process.env[key];
+        else process.env[key] = value;
+      };
+      restore('MM_PERPS_ENABLED', originalPerpsEnabled);
+      restore('MM_PERPS_GTM_MODAL_ENABLED', originalGtmModalEnabled);
+    });
+
+    it('opens Perps onboarding for a new user when basic functionality is on', async () => {
+      const { findByTestId } = renderForNewPerpsUser(true);
+
+      expect(await findByTestId(gtmProbeTestId)).toBeOnTheScreen();
+    });
+
+    it('keeps the wallet free of Perps onboarding while basic functionality is off, then opens it once turned back on', async () => {
+      const getItemSpy = jest.spyOn(StorageWrapper, 'getItem');
+      const { findByTestId, queryByTestId, store } =
+        renderForNewPerpsUser(false);
+
+      expect(
+        await findByTestId(WalletViewSelectorsIDs.WALLET_CONTAINER),
+      ).toBeOnTheScreen();
+      expect(getItemSpy).not.toHaveBeenCalledWith(PERPS_GTM_MODAL_SHOWN);
+      expect(queryByTestId(gtmProbeTestId)).toBeNull();
+      getItemSpy.mockRestore();
+
+      act(() => {
+        store.dispatch(setBasicFunctionality(true));
+      });
+
+      expect(await findByTestId(gtmProbeTestId)).toBeOnTheScreen();
+    });
+  });
+});
+
+describeForPlatforms('Wallet Money 2-step verification prompt', () => {
+  const ENABLED_FLAG = { enabled: true, minimumVersion: '0.0.0' };
+  const refreshEnrolledCredentials = jest.mocked(
+    Engine.context.AuthenticationController.refreshEnrolledCredentials,
+  );
+
+  const promptOverrides = ({
+    isSocialLogin,
+  }: {
+    isSocialLogin: boolean;
+  }): DeepPartial<RootState> =>
+    ({
+      engine: {
+        backgroundState: {
+          RemoteFeatureFlagController: {
+            remoteFeatureFlags: {
+              [MONEY_ENABLE_MONEY_ACCOUNT_FLAG_NAME]: ENABLED_FLAG,
+              [IS_MONEY_MFA_ENABLED_FLAG_NAME]: ENABLED_FLAG,
+              [FeatureFlagNames.mfaUiKit]: ENABLED_FLAG,
+            },
+          },
+          SeedlessOnboardingController: {
+            vault: isSocialLogin ? 'encrypted-vault' : undefined,
+          },
+          GeolocationController: { location: 'US' },
+          AccountTrackerController: {
+            accountsByChainId: {
+              '0x1': {
+                '0x0000000000000000000000000000000000000001': {
+                  address: '0x0000000000000000000000000000000000000001',
+                  balance: '0xde0b6b3a7640000',
+                },
+              },
+            },
+          },
+          AssetsController: {
+            assetsBalance: {
+              'acc-1': { 'eip155:1/slip44:60': { amount: '1' } },
+            },
+          },
+        },
+      },
+    }) as unknown as DeepPartial<RootState>;
+
+  const renderWalletForPrompt = (isSocialLogin: boolean) =>
+    renderWalletViewWithRoutes({
+      deterministicFiat: true,
+      overrides: promptOverrides({ isSocialLogin }),
+      extraRoutes: [
+        {
+          name: Routes.MONEY.MODALS.ROOT,
+          Component: MoneyModalStack as React.ComponentType<unknown>,
+        },
+      ],
+    });
+
+  beforeEach(() => {
+    moneyMfaStore.reset();
+    moneyMfaHomePromptSession.reset();
+    refreshEnrolledCredentials.mockResolvedValue([]);
+  });
+
+  afterEach(() => {
+    moneyMfaStore.reset();
+    moneyMfaHomePromptSession.reset();
+    refreshEnrolledCredentials.mockResolvedValue([]);
+  });
+
+  it('opens the passkey prompt for a funded social login wallet without a passkey', async () => {
+    const { findByTestId } = renderWalletForPrompt(true);
+
+    expect(await findByTestId(MoneyMfaTestIds.PROMPT_SHEET)).toBeOnTheScreen();
+  });
+
+  it('skips the prompt when the wallet already has a passkey', async () => {
+    refreshEnrolledCredentials.mockResolvedValue([
+      { type: 'passkey', status: 'active' },
+    ] as never);
+    const { findByTestId, queryByTestId } = renderWalletForPrompt(true);
+
+    expect(
+      await findByTestId(WalletViewSelectorsIDs.WALLET_CONTAINER),
+    ).toBeOnTheScreen();
+    await waitFor(() =>
+      expect(moneyMfaHomePromptSession.hasPrompted()).toBe(true),
+    );
+    expect(queryByTestId(MoneyMfaTestIds.PROMPT_SHEET)).toBeNull();
+  });
+
+  it('skips the prompt for a secret recovery phrase wallet', async () => {
+    const { findByTestId, queryByTestId } = renderWalletForPrompt(false);
+
+    expect(
+      await findByTestId(WalletViewSelectorsIDs.WALLET_CONTAINER),
+    ).toBeOnTheScreen();
+    await act(async () => {
+      await Promise.allSettled(
+        refreshEnrolledCredentials.mock.results.map(({ value }) => value),
+      );
+    });
+    expect(moneyMfaHomePromptSession.hasPrompted()).toBe(false);
+    expect(queryByTestId(MoneyMfaTestIds.PROMPT_SHEET)).toBeNull();
   });
 });

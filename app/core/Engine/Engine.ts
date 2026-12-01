@@ -108,7 +108,6 @@ import { bridgeStatusControllerInit } from './controllers/bridge-status-controll
 import { multichainNetworkControllerInit } from './controllers/multichain-network-controller/multichain-network-controller-init';
 import { defiPositionsControllerInit } from './controllers/defi-positions-controller/defi-positions-controller-init';
 import { defiPositionsControllerV2Init } from './controllers/defi-positions-controller-v2/defi-positions-controller-v2-init';
-import { SignatureControllerInit } from './controllers/signature-controller';
 import { appMetadataControllerInit } from './controllers/app-metadata-controller';
 import { InternalAccount } from '@metamask/keyring-internal-api';
 import { toFormattedAddress } from '../../util/address';
@@ -117,9 +116,16 @@ import { scanCompleted, scanRequested } from '../redux/slices/qrKeyringScanner';
 import { perpsControllerInit } from './controllers/perps-controller';
 import { predictControllerInit } from './controllers/predict-controller';
 import {
+  packPartnerDataServiceInit,
+  collectiblesApiDataServiceInit,
+  collectiblesSocialApiDataServiceInit,
+} from '../../components/UI/Collectibles/services/data/collectibles-data-services-init';
+import { collectiblesControllerInit } from './controllers/collectibles-controller';
+import {
   predictLiveDataServiceInit,
   predictMarketDataServiceInit,
   predictOrderServiceInit,
+  predictFundingServiceInit,
   predictPortfolioServiceInit,
 } from './controllers/predict-service-init';
 import { predictDeviceAuthServiceInit } from './controllers/predict-device-auth-service-init';
@@ -179,6 +185,7 @@ import { kycServiceInit } from './controllers/kyc/kyc-service-init';
 import { kycControllerInit } from './controllers/kyc/kyc-controller-init';
 import { chompApiServiceInit } from './controllers/chomp-api-service-init';
 import { moneyAccountUpgradeControllerInit } from './controllers/money-account-upgrade-controller-init';
+import { moneyAccountLifecycleControllerInit } from './controllers/money-account-lifecycle-controller-init';
 import { initializeWallet } from './wallet-init/initialization';
 import { qrKeyringBridge } from './wallet-init/keyrings';
 import { Wallet } from '@metamask/wallet';
@@ -268,9 +275,11 @@ export class Engine {
   #wallet: Wallet;
 
   /**
-   * Creates a CoreController instance
+   * Wires the wallet, Mobile controllers and their subscriptions. Keeping this
+   * private makes callers use {@link Engine.getOrCreate}, so a new Engine always
+   * runs its startup sequence after the controller messengers are registered.
    */
-  constructor(
+  private constructor(
     analyticsId: string,
     initialState: Partial<EngineState> = {},
     initialKeyringState?: KeyringControllerState,
@@ -313,7 +322,6 @@ export class Engine {
         GatorPermissionsController: GatorPermissionsControllerInit,
         SmartTransactionsController: smartTransactionsControllerInit,
         TransactionPayController: TransactionPayControllerInit,
-        SignatureController: SignatureControllerInit,
         EarnController: earnControllerInit,
         MoneyAccountController: moneyAccountControllerInit,
         MoneyAccountBalanceService: moneyAccountBalanceServiceInit,
@@ -353,10 +361,15 @@ export class Engine {
         AssetsController: assetsControllerInit,
         PhishingController: phishingControllerInit,
         PredictController: predictControllerInit,
+        PackPartnerDataService: packPartnerDataServiceInit,
+        CollectiblesApiDataService: collectiblesApiDataServiceInit,
+        CollectiblesSocialApiDataService: collectiblesSocialApiDataServiceInit,
+        CollectiblesController: collectiblesControllerInit,
         PredictMarketDataService: predictMarketDataServiceInit,
         PredictLiveDataService: predictLiveDataServiceInit,
         PredictPortfolioService: predictPortfolioServiceInit,
         PredictOrderService: predictOrderServiceInit,
+        PredictFundingService: predictFundingServiceInit,
         PredictDeviceAuthService: predictDeviceAuthServiceInit,
         RecurringOrdersDataService: recurringOrdersDataServiceInit,
         LimitOrdersDataService: limitOrdersDataServiceInit,
@@ -392,6 +405,7 @@ export class Engine {
         KycController: kycControllerInit,
         ChompApiService: chompApiServiceInit,
         MoneyAccountUpgradeController: moneyAccountUpgradeControllerInit,
+        MoneyAccountLifecycleController: moneyAccountLifecycleControllerInit,
       },
       persistedState: initialState as EngineState,
       baseControllerMessenger: this.controllerMessenger,
@@ -409,7 +423,7 @@ export class Engine {
     const assetsContractController =
       messengerClientsByName.AssetsContractController;
     const gasFeeController = this.#wallet.getInstance('GasFeeController');
-    const signatureController = messengerClientsByName.SignatureController;
+    const signatureController = this.#wallet.getInstance('SignatureController');
     const smartTransactionsController =
       messengerClientsByName.SmartTransactionsController;
     const transactionController = this.#wallet.getInstance(
@@ -424,6 +438,8 @@ export class Engine {
     const perpsController = messengerClientsByName.PerpsController;
     const phishingController = messengerClientsByName.PhishingController;
     const predictController = messengerClientsByName.PredictController;
+    const collectiblesController =
+      messengerClientsByName.CollectiblesController;
     const rewardsController = messengerClientsByName.RewardsController;
     const rewardsMoneyController =
       messengerClientsByName.RewardsMoneyController;
@@ -545,11 +561,6 @@ export class Engine {
     const networkEnablementController = this.#wallet.getInstance(
       'NetworkEnablementController',
     );
-    // Re-run now that MultichainNetworkController is registered; the call
-    // made by `wallet.init()` cannot read it yet.
-    networkEnablementController.init().catch((error) => {
-      captureException(error);
-    });
 
     const moneyAccountUpgradeController =
       messengerClientsByName.MoneyAccountUpgradeController;
@@ -563,17 +574,6 @@ export class Engine {
         accountsController.state.internalAccounts.accounts,
       ).length,
     });
-
-    // Initialize RPC domain validation cache for analytics
-    // This runs asynchronously and doesn't block Engine initialization
-    initializeRpcProviderDomains().catch((error) => {
-      captureException(error);
-    });
-
-    snapController.init();
-    cronjobController.init();
-    // Notification Setup
-    notificationServicesController.init();
 
     this.context = {
       AnalyticsController: analyticsController,
@@ -652,10 +652,17 @@ export class Engine {
       NetworkEnablementController: networkEnablementController,
       PerpsController: perpsController,
       PredictController: predictController,
+      PackPartnerDataService: messengerClientsByName.PackPartnerDataService,
+      CollectiblesApiDataService:
+        messengerClientsByName.CollectiblesApiDataService,
+      CollectiblesSocialApiDataService:
+        messengerClientsByName.CollectiblesSocialApiDataService,
+      CollectiblesController: collectiblesController,
       PredictMarketDataService: messengerClientsByName.PredictMarketDataService,
       PredictLiveDataService: messengerClientsByName.PredictLiveDataService,
       PredictPortfolioService: messengerClientsByName.PredictPortfolioService,
       PredictOrderService: messengerClientsByName.PredictOrderService,
+      PredictFundingService: messengerClientsByName.PredictFundingService,
       PredictDeviceAuthService: messengerClientsByName.PredictDeviceAuthService,
       PredictVenueController: messengerClientsByName.PredictVenueController,
       RecurringOrdersDataService:
@@ -691,6 +698,8 @@ export class Engine {
       KycController: kycController,
       ChompApiService: messengerClientsByName.ChompApiService,
       MoneyAccountUpgradeController: moneyAccountUpgradeController,
+      MoneyAccountLifecycleController:
+        messengerClientsByName.MoneyAccountLifecycleController,
     };
 
     const childControllers = Object.assign({}, this.context);
@@ -949,8 +958,45 @@ export class Engine {
         store.dispatch(setHasLinkedSocialLoginProfile(true));
       }
     });
+  }
 
-    Engine.instance = this;
+  /**
+   * Returns the shared Engine. Start Mobile controllers here once their
+   * dependencies are registered. Network enablement, the RPC domain cache and
+   * Snaps initialize asynchronously. Callers receive the Engine without waiting
+   * for them, so onboarding can proceed even when Snaps depend on its completion.
+   *
+   * @param analyticsId - The wallet's analytics ID.
+   * @param initialState - Persisted controller state to restore on creation.
+   * @param initialKeyringState - Keyring state to restore on creation, if provided.
+   * @returns The shared Engine.
+   */
+  static getOrCreate(
+    analyticsId: string,
+    initialState: Partial<EngineState>,
+    initialKeyringState?: KeyringControllerState,
+  ): Engine {
+    if (Engine.instance) {
+      return Engine.instance;
+    }
+
+    const engine = new Engine(analyticsId, initialState, initialKeyringState);
+    // Wallet.init() runs network enablement before Mobile registers
+    // MultichainNetworkController. Re-read its state now that it is available.
+    engine.context.NetworkEnablementController.init().catch((error) => {
+      captureException(error);
+    });
+    initializeRpcProviderDomains().catch((error) => {
+      captureException(error);
+    });
+    engine.context.SnapController.init().catch((error) => {
+      captureException(error);
+    });
+    engine.context.CronjobController.init();
+    engine.context.NotificationServicesController.init();
+
+    Engine.instance = engine;
+    return engine;
   }
 
   handleVaultBackup() {
@@ -1330,15 +1376,25 @@ export class Engine {
       SnapController,
       LoggingController,
       MoneyAccountController,
+      MoneyAccountLifecycleController,
       SubscriptionController,
       ShieldController,
       ClaimsController,
       KycController,
+      ProfileMetricsController,
+      ProfileMetricsService,
       PredictOrderService,
+      PredictFundingService,
       PredictPortfolioService,
       PredictDeviceAuthService,
       PredictVenueController,
+      CollectiblesController,
     } = this.context;
+
+    // Wait for any in-flight profile metrics poll before clearing its state
+    // and resetting the circuit breakers for the next wallet.
+    await ProfileMetricsController.clearState();
+    ProfileMetricsService.resetCircuitBreakers();
 
     // Remove all permissions.
     PermissionController?.clearState?.();
@@ -1360,13 +1416,13 @@ export class Engine {
       batchTransactionCounts: {},
       lastFetchedBlockNumbers: {},
       submitHistory: [],
-      swapsTransactions: {},
     }));
 
     LoggingController.clear();
 
     // Accounts:
     MoneyAccountController.clearState();
+    MoneyAccountLifecycleController.clearState();
 
     // Subscriptions:
     SubscriptionController.stopAllPolling();
@@ -1382,12 +1438,26 @@ export class Engine {
     KycController.clearState();
 
     // PredictNext account state. A wallet reset replaces the Predict User
-    // within one process, so the previous person's account reads and their
-    // Order observation must not outlive it. Commits are abandoned before the
-    // reads are dropped, so no receipt can refill the cache afterwards. The
-    // Venue-scoped market-data and live-data caches carry public data and stay.
+    // within one process, so the previous person's account reads, their
+    // Order and Withdrawal observations and the deposits the funding service
+    // remembers must not outlive it. Commits are abandoned before the reads
+    // are dropped, so no receipt can refill the cache afterwards. The reset
+    // then clears the durable dispatch journal, so the previous person's
+    // unresolved references cannot be rediscovered by a later session. The
+    // Venue-scoped market-data and live-data caches carry public data and
+    // stay.
     try {
-      PredictOrderService.abandonCommits();
+      await PredictOrderService.reset();
+    } catch (error) {
+      // reset() fences observation before it rethrows, so a journal that cannot
+      // be cleared must never skip dropping the account reads below.
+      Logger.error(
+        ensureError(error, 'Engine.resetState'),
+        'Engine: failed to clear the PredictNext order dispatch journal',
+      );
+    }
+    try {
+      PredictFundingService.clearState();
       await PredictPortfolioService.clearAccountData();
     } catch (error) {
       // Housekeeping a replaced person must never break the reset itself.
@@ -1401,6 +1471,9 @@ export class Engine {
     // The Venue Selection Preference and the last Active Venue are device
     // Venue history, not the next person's choice.
     PredictVenueController.clearState();
+
+    // Collectibles:
+    CollectiblesController.clearState();
   };
 
   removeAllListeners() {
@@ -1568,6 +1641,7 @@ export default {
       PerpsController,
       PhishingController,
       PredictController,
+      CollectiblesController,
       PreferencesController,
       RemoteFeatureFlagController,
       RewardsController,
@@ -1603,6 +1677,7 @@ export default {
       ProfileMetricsController,
       MoneyAccountController,
       MoneyAccountUpgradeController,
+      MoneyAccountLifecycleController,
       QrSyncController,
     } = instance.context;
 
@@ -1643,6 +1718,7 @@ export default {
       PerpsController: PerpsController.state,
       PhishingController: PhishingController.state,
       PredictController: PredictController.state,
+      CollectiblesController: CollectiblesController.state,
       PreferencesController: PreferencesController.state,
       RemoteFeatureFlagController: RemoteFeatureFlagController.state,
       RewardsController: RewardsController.state,
@@ -1683,6 +1759,7 @@ export default {
       ProfileMetricsController: ProfileMetricsController.state,
       MoneyAccountController: MoneyAccountController.state,
       MoneyAccountUpgradeController: MoneyAccountUpgradeController.state,
+      MoneyAccountLifecycleController: MoneyAccountLifecycleController.state,
       QrSyncController: QrSyncController.state,
     };
   },
@@ -1712,7 +1789,7 @@ export default {
     state: Partial<EngineState> | undefined = {},
     keyringState?: KeyringControllerState,
   ) {
-    instance = Engine.instance || new Engine(analyticsId, state, keyringState);
+    instance = Engine.getOrCreate(analyticsId, state, keyringState);
     Object.freeze(instance);
     return instance;
   },

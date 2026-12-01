@@ -30,6 +30,7 @@ import { getRouteParamsProbeTestId } from '../../../../../tests/component-view/r
 import {
   expectPredictNextGameCard,
   makePredictNextGameEvent,
+  makePredictNextMultiMarketEvent,
   messengerCall,
   mockPredictNextMessenger,
   nflEvents,
@@ -38,7 +39,7 @@ import {
   configurePredictNextCatalog,
   resetPredictNextCatalog,
 } from '../../../../../tests/component-view/fixtures/predictNext';
-import { KALSHI_STATIC_VENUE_CATALOG } from '../config/venueCatalogs';
+import { KALSHI_STATIC_VENUE_CATALOG } from '../contracts/v1/fixtures/kalshiVenueCatalog';
 import type { PredictConfig } from '../config/predictConfig';
 import type { PredictVenueControllerState } from '../implementation/PredictVenueController';
 import { PredictNextRoutes } from '../navigation/routes';
@@ -327,8 +328,8 @@ describeForPlatforms('Explore prediction sections', () => {
           home: 'Steelers',
           awayScore: '17',
           homeScore: '21',
-          awayQuote: /^Packers\s*· 41¢$/,
-          homeQuote: /^Steelers\s*· 59¢$/,
+          awayQuote: '41%',
+          homeQuote: '59%',
         },
       );
       expect(
@@ -442,6 +443,50 @@ describeForPlatforms('Explore prediction sections', () => {
       ]);
     });
 
+    it('shows a non-game Event as the featured standard card, and orders from its rows', async () => {
+      const worldSeries = makePredictNextMultiMarketEvent();
+      const [, yankees] = worldSeries.markets;
+      kalshiFeed = [NFL_1, worldSeries];
+      const view = renderKalshiExplore();
+      await openKalshiSports(view);
+
+      const card = await view.findByTestId(
+        PredictHomeTestIds.event('kalshi', worldSeries.id),
+      );
+
+      expect(
+        within(card).getByTestId(PredictHomeTestIds.category(worldSeries.id)),
+      ).toHaveTextContent('SPORTS');
+      expect(
+        within(card).queryByTestId(`predict-next-event-live-${worldSeries.id}`),
+      ).not.toBeOnTheScreen();
+      expect(within(card).getByText(worldSeries.title)).toBeOnTheScreen();
+      const rows = within(card).getAllByTestId(/^predict-next-outcome-row-/);
+      expect(rows).toHaveLength(2);
+      expect(within(rows[0]).getByText('Dodgers')).toBeOnTheScreen();
+      expect(within(rows[0]).getByText('Leads')).toBeOnTheScreen();
+      expect(within(rows[0]).getByText('38%')).toBeOnTheScreen();
+      expect(within(rows[1]).getByText('Yankees')).toBeOnTheScreen();
+      expect(within(rows[1]).getByText('Second')).toBeOnTheScreen();
+      expect(within(rows[1]).getByText('24%')).toBeOnTheScreen();
+      expect(within(card).queryByText('Field')).not.toBeOnTheScreen();
+      expect(
+        within(card).queryAllByTestId(/avatar/, {
+          includeHiddenElements: true,
+        }),
+      ).toHaveLength(0);
+
+      fireEvent.press(
+        within(card).getByTestId(
+          PredictHomeTestIds.marketOutcome(worldSeries.id, yankees.id),
+        ),
+      );
+
+      expect(
+        await view.findByTestId(PredictOrderFlowTestIds.SHEET),
+      ).toBeOnTheScreen();
+    });
+
     it('watches the six carousel games with one listener per topic and one watch, and patches each card', async () => {
       const games = Array.from({ length: 6 }, (_, index) =>
         makePredictNextGameEvent(
@@ -491,7 +536,7 @@ describeForPlatforms('Explore prediction sections', () => {
         view.getByTestId(PredictHomeTestIds.event('kalshi', games[0].id)),
       );
       expect(card.getByText('28')).toBeOnTheScreen();
-      expect(card.getByText('Q4 · 01:12')).toBeOnTheScreen();
+      expect(card.getByText('Q4 01:12')).toBeOnTheScreen();
     });
 
     it('holds no live watches while the device is offline', async () => {

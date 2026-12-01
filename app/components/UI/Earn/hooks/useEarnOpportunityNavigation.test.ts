@@ -9,7 +9,7 @@ import { TokenDetailsSource } from '../../TokenDetails/constants/constants';
 import Routes from '../../../../constants/navigation/Routes';
 import { EARN_EXPERIENCES } from '../constants/experiences';
 import type { EarnAsset, EarnExperience } from '../types/earnAssets';
-import { useMoneyDepositNavigation } from '../../Money/hooks/useMoneyNavigation';
+import { useMoneyDepositNavigation } from '../../Money/hooks/useMoneyDepositNavigation';
 import { selectMoneyEntryContext } from '../../Money/selectors/entry';
 import type { MoneyEntryContext } from '../../Money/navigation/moneyEntryDecision';
 import useStakingChain from '../../Stake/hooks/useStakingChain';
@@ -47,7 +47,7 @@ const mockNavigateToEarnAssetAcquisitionRoute = jest.fn<
 >();
 const allowedMoneyEntryContext: MoneyEntryContext = {
   accessBlockReason: undefined,
-  isOnboardingRedirectNeeded: false,
+  isSplashRedirectNeeded: false,
 };
 let mockMoneyEntryContext = allowedMoneyEntryContext;
 
@@ -77,7 +77,7 @@ jest.mock('../../Stake/hooks/useStakingChain', () => ({
   __esModule: true,
   default: jest.fn(),
 }));
-jest.mock('../../Money/hooks/useMoneyNavigation', () => ({
+jest.mock('../../Money/hooks/useMoneyDepositNavigation', () => ({
   __esModule: true,
   useMoneyDepositNavigation: jest.fn(),
 }));
@@ -292,12 +292,12 @@ describe('useEarnOpportunityNavigation', () => {
     mockNavigateToMoneyDeposit.mockImplementation(
       async ({ track, ...options } = {}) => {
         track?.({
-          redirect_target: mockMoneyEntryContext.isOnboardingRedirectNeeded
-            ? 'money_onboarding'
+          redirect_target: mockMoneyEntryContext.isSplashRedirectNeeded
+            ? 'money_splash'
             : 'money_deposit',
           button_intent: 'add_money',
         });
-        if (mockMoneyEntryContext.isOnboardingRedirectNeeded) {
+        if (mockMoneyEntryContext.isSplashRedirectNeeded) {
           return;
         }
         await mockInitiateDeposit(options);
@@ -352,9 +352,9 @@ describe('useEarnOpportunityNavigation', () => {
     expect(
       getEarnAssetSelectionRedirectTarget(earnAsset, {
         ...allowedMoneyEntryContext,
-        isOnboardingRedirectNeeded: true,
+        isSplashRedirectNeeded: true,
       }),
-    ).toBe(EARN_MODULE_REDIRECT_TARGETS.MONEY_ONBOARDING);
+    ).toBe(EARN_MODULE_REDIRECT_TARGETS.MONEY_SPLASH);
     expect(
       getEarnAssetSelectionRedirectTarget(earnAsset, allowedMoneyEntryContext),
     ).toBe(EARN_MODULE_REDIRECT_TARGETS.MONEY_DEPOSIT);
@@ -701,13 +701,13 @@ describe('useEarnOpportunityNavigation', () => {
     });
   });
 
-  it('redirects a tracked Money deposit to onboarding', async () => {
+  it('redirects a tracked Money deposit to the splash', async () => {
     const earnAsset = createEarnAsset(1, [
       createExperience('MONEY_ACCOUNT_DEPOSIT'),
     ]);
     mockMoneyEntryContext = {
       ...allowedMoneyEntryContext,
-      isOnboardingRedirectNeeded: true,
+      isSplashRedirectNeeded: true,
     };
     const { result } = renderHook(() => useEarnOpportunityNavigation());
 
@@ -754,10 +754,10 @@ describe('useEarnOpportunityNavigation', () => {
     });
   });
 
-  it('redirects an untracked Money experience to onboarding before fiat deposit', async () => {
+  it('redirects an untracked Money experience to the splash before fiat deposit', async () => {
     mockMoneyEntryContext = {
       ...allowedMoneyEntryContext,
-      isOnboardingRedirectNeeded: true,
+      isSplashRedirectNeeded: true,
     };
     const earnAsset = createUntrackedEarnAsset();
     const experience = {
@@ -786,13 +786,13 @@ describe('useEarnOpportunityNavigation', () => {
 
   it.each([
     [false, EARN_MODULE_REDIRECT_TARGETS.MONEY_DEPOSIT],
-    [true, EARN_MODULE_REDIRECT_TARGETS.MONEY_ONBOARDING],
+    [true, EARN_MODULE_REDIRECT_TARGETS.MONEY_SPLASH],
   ])(
     'tracks the %s redirect target for an untracked Money experience',
-    (isOnboardingNeeded, expectedRedirectTarget) => {
+    (isSplashNeeded, expectedRedirectTarget) => {
       mockMoneyEntryContext = {
         ...allowedMoneyEntryContext,
-        isOnboardingRedirectNeeded: isOnboardingNeeded,
+        isSplashRedirectNeeded: isSplashNeeded,
       };
       const earnAsset = createUntrackedEarnAsset();
       const experience = {
@@ -812,6 +812,29 @@ describe('useEarnOpportunityNavigation', () => {
       });
     },
   );
+
+  it('tracks the splash redirect target for an unseen Money CTA', () => {
+    mockMoneyEntryContext = {
+      ...allowedMoneyEntryContext,
+      isSplashRedirectNeeded: true,
+    };
+    const earnAsset = createUntrackedEarnAsset();
+    const experience = {
+      ...createExperience('MONEY_ACCOUNT_DEPOSIT'),
+      depositReadiness: {
+        status: 'not_ready' as const,
+        reason: 'asset_not_tracked' as const,
+      },
+    };
+    const { result } = renderHook(() => useEarnOpportunityNavigation());
+
+    expect(
+      result.current.resolveEarnDepositNavigationRoute(earnAsset, experience),
+    ).toEqual({
+      type: 'money-fiat',
+      redirectTarget: EARN_MODULE_REDIRECT_TARGETS.MONEY_SPLASH,
+    });
+  });
 
   it('does not show an Earn navigation error when an untracked Money deposit is rejected', async () => {
     mockInitiateDeposit.mockRejectedValue(

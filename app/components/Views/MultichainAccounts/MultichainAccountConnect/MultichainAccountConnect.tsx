@@ -641,11 +641,8 @@ const MultichainAccountConnect = (props: AccountConnectProps) => {
 
       if (url !== null) {
         navigation.navigate(Routes.BROWSER.HOME, {
-          screen: Routes.BROWSER.VIEW,
-          params: {
-            newTabUrl: url,
-            timestamp: Date.now(),
-          },
+          newTabUrl: url,
+          timestamp: Date.now(),
         });
       }
     },
@@ -736,6 +733,7 @@ const MultichainAccountConnect = (props: AccountConnectProps) => {
           <AvatarFavicon src={faviconSource} size={AvatarFaviconSize.Sm} />
         ),
         hasNoTimeout: false,
+        showCloseButton: false,
       });
     } catch (e) {
       if (e instanceof Error) {

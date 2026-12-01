@@ -37,10 +37,8 @@ import useMoneyAccountInfo from '../../hooks/useMoneyAccountInfo';
 import BoxGlass from '../../../../../component-library/components-temp/BoxGlass';
 import ButtonGlass from '../../../../../component-library/components-temp/ButtonGlass';
 import { MoneyBalanceCardTestIds } from './MoneyBalanceCard.testIds';
-import {
-  useMoneyNavigation,
-  useMoneyDepositNavigation,
-} from '../../hooks/useMoneyNavigation';
+import { useMoneyHomeNavigation } from '../../hooks/useMoneyHomeNavigation';
+import { useMoneyDepositNavigation } from '../../hooks/useMoneyDepositNavigation';
 import {
   MONEY_BUTTON_TYPES,
   SCREEN_NAMES,
@@ -69,7 +67,7 @@ const MoneyBalanceCard = ({ isGlass = false }: MoneyBalanceCardProps) => {
   } = useMoneyAccountBalance();
   const { apyPercent, vaultApyQuery } = useMoneyVaultApy();
   const { hasMoneyAccount } = useMoneyAccountInfo();
-  const { navigateToMoneyHome } = useMoneyNavigation();
+  const { navigateToMoneyHome } = useMoneyHomeNavigation();
   const hasOtherPrimaryCtaOnHome = useSelector(
     selectHasWalletFundingPrimaryCta,
   );
@@ -208,7 +206,7 @@ const MoneyBalanceCard = ({ isGlass = false }: MoneyBalanceCardProps) => {
         <Box
           flexDirection={BoxFlexDirection.Row}
           alignItems={BoxAlignItems.Center}
-          twClassName="gap-1"
+          className="gap-1"
           testID={MoneyBalanceCardTestIds.BALANCE_ERROR}
         >
           <Text
@@ -249,7 +247,7 @@ const MoneyBalanceCard = ({ isGlass = false }: MoneyBalanceCardProps) => {
         isHidden={privacyMode}
         length={SensitiveTextLength.Medium}
         numberOfLines={1}
-        twClassName="shrink"
+        className="shrink"
         testID={MoneyBalanceCardTestIds.BALANCE}
       >
         {balanceText}
@@ -259,18 +257,18 @@ const MoneyBalanceCard = ({ isGlass = false }: MoneyBalanceCardProps) => {
 
   const content = (
     <>
-      <Box twClassName="w-0 min-w-0 flex-1 gap-1 pr-3">
+      <Box className="w-0 min-w-0 flex-1 gap-1 pr-3">
         <Box
           flexDirection={BoxFlexDirection.Row}
           alignItems={BoxAlignItems.Center}
           flexWrap={BoxFlexWrap.Wrap}
-          twClassName="w-full min-w-0"
+          className="w-full min-w-0"
         >
           <Text
             variant={TextVariant.BodySm}
             fontWeight={FontWeight.Medium}
             color={TextColor.TextDefault}
-            twClassName="max-w-full"
+            className="max-w-full"
             testID={MoneyBalanceCardTestIds.LABEL}
           >
             {strings('money.balance_card.label')}
@@ -278,7 +276,7 @@ const MoneyBalanceCard = ({ isGlass = false }: MoneyBalanceCardProps) => {
           <Box
             flexDirection={BoxFlexDirection.Row}
             alignItems={BoxAlignItems.Center}
-            twClassName="shrink-0"
+            className="shrink-0"
           >
             <Text
               variant={TextVariant.BodySm}
@@ -306,7 +304,7 @@ const MoneyBalanceCard = ({ isGlass = false }: MoneyBalanceCardProps) => {
         <Box
           flexDirection={BoxFlexDirection.Row}
           alignItems={BoxAlignItems.End}
-          twClassName="gap-2"
+          className="gap-2"
         >
           {renderBalanceSlot()}
           {vaultApyQuery.isLoading ? (
@@ -321,7 +319,7 @@ const MoneyBalanceCard = ({ isGlass = false }: MoneyBalanceCardProps) => {
               variant={TextVariant.BodySm}
               fontWeight={FontWeight.Medium}
               color={TextColor.SuccessDefault}
-              twClassName="shrink-0"
+              className="shrink-0"
               testID={MoneyBalanceCardTestIds.APY_TAG}
             >
               {strings('money.apy_label', { percentage: apyPercent ?? 0 })}
@@ -333,7 +331,7 @@ const MoneyBalanceCard = ({ isGlass = false }: MoneyBalanceCardProps) => {
         flexDirection={BoxFlexDirection.Row}
         alignItems={BoxAlignItems.Center}
         justifyContent={BoxJustifyContent.End}
-        twClassName="shrink-0"
+        className="shrink-0"
       >
         {buttonVariant === ButtonVariant.Secondary ? (
           <ButtonGlass

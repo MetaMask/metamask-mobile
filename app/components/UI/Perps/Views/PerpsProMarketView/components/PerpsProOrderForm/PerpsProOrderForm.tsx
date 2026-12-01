@@ -17,6 +17,7 @@ import {
   IconSize,
   KeyValueRow,
   SegmentedControl,
+  Tag,
   Text,
   TextColor,
   TextVariant,
@@ -29,6 +30,7 @@ import {
 import React, { useCallback, useRef } from 'react';
 import {
   Pressable,
+  StyleSheet,
   type KeyboardTypeOptions,
   type TextInput,
   type View,
@@ -63,6 +65,9 @@ import type {
 } from './PerpsProOrderForm.types';
 
 const ids = PerpsProOrderFormSelectorsIDs;
+const styles = StyleSheet.create({
+  marginModeButtonWithTag: { flexGrow: 2 },
+});
 const formatScalePrice = (price: string) =>
   formatPerpsFiat(price, { ranges: PRICE_RANGES_UNIVERSAL });
 
@@ -105,7 +110,7 @@ const TPSLRow = ({ label, onPress, testID }: TPSLRowProps) => {
       testID={testID}
     >
       <Box
-        twClassName={`h-12 flex-row items-center justify-between rounded-xl bg-muted px-3${
+        className={`h-12 flex-row items-center justify-between rounded-xl bg-muted px-3${
           isDisabled ? ' opacity-50' : ''
         }`}
       >
@@ -162,21 +167,17 @@ const PriceField = ({
     isHidden={isHidden}
     placeholder="0.00"
     startAccessory={
-      <Text
-        variant={TextVariant.BodySm}
-        twClassName="mr-1"
-        testID={prefixTestID}
-      >
+      <Text variant={TextVariant.BodySm} className="mr-1" testID={prefixTestID}>
         $
       </Text>
     }
     endAccessory={
       onUseMidPress ? (
-        <Box twClassName="h-full shrink-0 justify-center">
+        <Box className="h-full shrink-0 justify-center">
           <ButtonBase
             size={ButtonBaseSize.Sm}
             onPress={onUseMidPress}
-            twClassName="h-[26px] shrink-0 rounded-md bg-subsection px-2 py-0.5"
+            className="h-[26px] shrink-0 rounded-md bg-subsection px-2 py-0.5"
             contentWrapperProps={{ twClassName: 'justify-end' }}
             textProps={{
               variant: TextVariant.BodyXs,
@@ -194,7 +195,7 @@ const PriceField = ({
 
 const Notices = ({ notices }: { notices: PerpsProOrderNotice[] }) =>
   notices.length > 0 ? (
-    <Box twClassName="gap-2">
+    <Box className="gap-2">
       {notices.map((notice) =>
         notice.variant === 'banner' ? (
           <BannerAlert
@@ -247,7 +248,7 @@ const OrderSummary = ({
   takerFeeRate,
   makerFeeRate,
 }: PerpsProOrderSummaryProps) => (
-  <Box twClassName="w-full gap-1" testID={ids.SUMMARY}>
+  <Box className="w-full gap-1" testID={ids.SUMMARY}>
     {twapSummary ? (
       <>
         <KeyValueRow
@@ -382,7 +383,7 @@ const ScaleFields = ({
     pointerEvents={isHidden ? 'none' : undefined}
     accessibilityElementsHidden={isHidden}
     importantForAccessibility={isHidden ? 'no-hide-descendants' : undefined}
-    twClassName={isHidden ? 'h-0 overflow-hidden opacity-0' : undefined}
+    className={isHidden ? 'h-0 overflow-hidden opacity-0' : undefined}
   >
     {inputs.map((input) => (
       <PerpsProCompactInput
@@ -418,7 +419,7 @@ const ScalePreview = ({
   const first = model.rungs[0];
   const last = model.rungs[model.rungs.length - 1];
   return (
-    <Box twClassName="gap-1" testID={ids.SCALE_PREVIEW}>
+    <Box className="gap-1" testID={ids.SCALE_PREVIEW}>
       <KeyValueRow
         keyLabel={strings('perps.pro_order_form.scale.start')}
         value={
@@ -497,6 +498,7 @@ const PerpsProOrderForm = ({
   isOrderBookCollapsed = false,
   onExpandOrderBook,
   marginModeLabel,
+  marginModeTag,
   onMarginModePress,
   leverageLabel,
   onLeveragePress,
@@ -716,12 +718,12 @@ const PerpsProOrderForm = ({
 
   return (
     <>
-      <Box twClassName="gap-4" testID={ids.CONTAINER}>
+      <Box className="gap-4" testID={ids.CONTAINER}>
         {/* Screen-edge inset comes from PerpsProMarketLayout's outer padding
             (wraps form + divider + book), not this Box. Summary rows use
             KeyValueRow which ships with px-4 by default — override to px-0 so
             margin/liquidation/slippage/fees align with the form above. */}
-        <Box twClassName="gap-3">
+        <Box className="gap-3">
           <Box
             flexDirection={BoxFlexDirection.Row}
             alignItems={BoxAlignItems.Center}
@@ -731,7 +733,7 @@ const PerpsProOrderForm = ({
               value={direction}
               onChange={handleDirectionChange}
               isFullWidth
-              twClassName="flex-1"
+              className="flex-1"
               size={ButtonBaseSize.Sm}
               testID={ids.DIRECTION_CONTROL}
             >
@@ -746,7 +748,7 @@ const PerpsProOrderForm = ({
               <FilterButton
                 value="long"
                 disabled={isScaleFormLocked}
-                twClassName={`px-1 ${isLong ? 'bg-success-muted' : ''}`}
+                className={`px-1 ${isLong ? 'bg-success-muted' : ''}`}
                 testID={ids.DIRECTION_LONG}
                 textProps={{
                   twClassName: isLong
@@ -760,7 +762,7 @@ const PerpsProOrderForm = ({
               <FilterButton
                 value="short"
                 disabled={isScaleFormLocked}
-                twClassName={`px-1 ${!isLong ? 'bg-error-muted' : ''}`}
+                className={`px-1 ${!isLong ? 'bg-error-muted' : ''}`}
                 testID={ids.DIRECTION_SHORT}
                 textProps={{
                   twClassName: isLong
@@ -783,15 +785,46 @@ const PerpsProOrderForm = ({
             ) : null}
           </Box>
           <Box
-            twClassName="flex-row items-center gap-2"
+            className="flex-row items-center gap-2"
             testID={ids.MARGIN_SETTINGS_ROW}
           >
             <ButtonBase
               size={ButtonBaseSize.Md}
               onPress={handleMarginModePress}
               isDisabled={isScaleFormLocked || !onMarginModePress}
-              twClassName="flex-1 rounded-xl bg-muted"
+              // The ratio tag is not shrinkable, so with it present the button
+              // takes a larger share of the row (and tighter padding) instead of
+              // letting the tag cover the "Cross" label.
+              className={
+                marginModeTag
+                  ? 'flex-1 rounded-xl bg-muted pl-3 pr-2'
+                  : 'flex-1 rounded-xl bg-muted'
+              }
+              style={marginModeTag ? styles.marginModeButtonWithTag : undefined}
               textProps={{ variant: TextVariant.BodySm }}
+              endAccessory={
+                <Box
+                  flexDirection={BoxFlexDirection.Row}
+                  alignItems={BoxAlignItems.Center}
+                  gap={1}
+                  accessible={false}
+                >
+                  {marginModeTag ? (
+                    <Tag
+                      severity={marginModeTag.severity}
+                      testID={ids.MARGIN_MODE_TAG}
+                    >
+                      {marginModeTag.label}
+                    </Tag>
+                  ) : null}
+                  <Icon
+                    name={IconName.ArrowDown}
+                    size={IconSize.Sm}
+                    color={IconColor.IconDefault}
+                    testID={`${ids.MARGIN_MODE_BUTTON}-chevron`}
+                  />
+                </Box>
+              }
               testID={ids.MARGIN_MODE_BUTTON}
             >
               {marginModeLabel}
@@ -800,8 +833,14 @@ const PerpsProOrderForm = ({
               size={ButtonBaseSize.Md}
               onPress={handleLeveragePress}
               isDisabled={isScaleFormLocked || !onLeveragePress}
-              twClassName="flex-1 rounded-xl bg-muted px-2"
+              className="flex-1 rounded-xl bg-muted px-2"
               textProps={{ variant: TextVariant.BodySm }}
+              endIconName={IconName.ArrowDown}
+              endIconProps={{
+                size: IconSize.Sm,
+                color: IconColor.IconDefault,
+                testID: `${ids.LEVERAGE_BUTTON}-chevron`,
+              }}
               testID={ids.LEVERAGE_BUTTON}
             >
               {leverageLabel}
@@ -809,13 +848,13 @@ const PerpsProOrderForm = ({
           </Box>
           <Box
             ref={orderTypeCardRef}
-            twClassName="overflow-hidden rounded-xl bg-muted"
+            className="overflow-hidden rounded-xl bg-muted"
             testID={ids.ORDER_TYPE_CARD}
           >
             <ButtonBase
               onPress={handleOrderTypeButtonPress}
               isDisabled={isScaleFormLocked}
-              twClassName="h-[48px] w-full bg-transparent px-3"
+              className="h-[48px] w-full bg-transparent px-3"
               contentWrapperProps={{ twClassName: 'w-full justify-between' }}
               textProps={{ variant: TextVariant.BodySm }}
               endIconName={IconName.ArrowDown}
@@ -848,7 +887,7 @@ const PerpsProOrderForm = ({
             >
               {isChase ? (
                 <Box
-                  twClassName="min-w-0 flex-1 flex-row items-center justify-between pr-2"
+                  className="min-w-0 flex-1 flex-row items-center justify-between pr-2"
                   testID={`${ids.ORDER_TYPE_BUTTON}-label-row`}
                 >
                   <Text
@@ -996,7 +1035,7 @@ const PerpsProOrderForm = ({
           />
           <Box
             testID={ids.REDUCE_ONLY_CONTAINER}
-            twClassName="h-12 justify-center rounded-xl bg-muted px-3"
+            className="h-12 justify-center rounded-xl bg-muted px-3"
           >
             <Checkbox
               label={strings('perps.order.reduce_only')}

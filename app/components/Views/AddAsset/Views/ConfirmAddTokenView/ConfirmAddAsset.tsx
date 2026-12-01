@@ -28,21 +28,17 @@ import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagC
 
 interface ConfirmAddAssetRowProps {
   asset: ImportAsset;
-  networkName: string;
 }
 
 const getAssetRowKey = (asset: ImportAsset) =>
   `${asset.chainId}-${asset.address.toLowerCase()}`;
 
-function ConfirmAddAssetRowComponent({
-  asset,
-  networkName,
-}: ConfirmAddAssetRowProps) {
+function ConfirmAddAssetRowComponent({ asset }: ConfirmAddAssetRowProps) {
   const tw = useTailwind();
 
   return (
     <ListItem gap={20} style={tw.style('p-0')}>
-      <AddAssetTokenRow asset={asset} networkName={networkName} />
+      <AddAssetTokenRow asset={asset} />
     </ListItem>
   );
 }
@@ -51,9 +47,8 @@ const ConfirmAddAssetRow = React.memo(ConfirmAddAssetRowComponent);
 
 const ConfirmAddAsset = () => {
   const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
-  const { selectedAsset, networkName, addTokenList } = useParams<{
+  const { selectedAsset, addTokenList } = useParams<{
     selectedAsset: ImportAsset[];
-    networkName: string;
     addTokenList: () => Promise<void>;
   }>();
 
@@ -105,8 +100,8 @@ const ConfirmAddAsset = () => {
   ]);
 
   const renderItem = useCallback<ListRenderItem<ImportAsset>>(
-    ({ item }) => <ConfirmAddAssetRow asset={item} networkName={networkName} />,
-    [networkName],
+    ({ item }) => <ConfirmAddAssetRow asset={item} />,
+    [],
   );
 
   return (
@@ -123,7 +118,7 @@ const ConfirmAddAsset = () => {
         includesTopInset
       />
 
-      <Box twClassName="flex-1 pt-2">
+      <Box className="flex-1 pt-2">
         <Text variant={TextVariant.BodyMd} style={tw.style('text-center px-4')}>
           {selectedAsset.length > 1
             ? strings('wallet.import_tokens')

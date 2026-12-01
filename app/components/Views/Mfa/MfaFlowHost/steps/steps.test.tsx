@@ -128,6 +128,34 @@ describe('IntroStep', () => {
       getByText(/We’ll set up a few ways to confirm it’s you/),
     ).toBeOnTheScreen();
   });
+
+  it('aligns method icons and ticks to the title and first description line', () => {
+    const { getByTestId } = render(
+      <IntroStep
+        {...buildState({
+          name: 'intro',
+          methods: ['passkey', 'totp'],
+          missing: ['totp'],
+        })}
+        reason={reason}
+        onAction={jest.fn()}
+      />,
+    );
+
+    const firstLinesAlignment = {
+      alignSelf: 'flex-start' as const,
+      marginTop: 3,
+    };
+    expect(
+      getByTestId(`${MfaFlowSelectorsIDs.INTRO_METHOD_ICON}-passkey`),
+    ).toHaveStyle(firstLinesAlignment);
+    expect(
+      getByTestId(`${MfaFlowSelectorsIDs.INTRO_METHOD_ICON}-totp`),
+    ).toHaveStyle(firstLinesAlignment);
+    expect(
+      getByTestId(`${MfaFlowSelectorsIDs.INTRO_METHOD_CHECK}-passkey`),
+    ).toHaveStyle({ ...firstLinesAlignment, height: 40 });
+  });
 });
 
 describe('PickerStep', () => {
@@ -216,6 +244,32 @@ describe('PickerStep', () => {
       );
 
       expect(queryByText('To send $20.00') !== null).toBe(isShown);
+    },
+  );
+
+  it.each(['passkey_ceremony_cancelled', 'invalid_assertion'] as const)(
+    'offers to try again or use another method when the passkey fails (%s)',
+    (error) => {
+      const { getByText } = render(
+        <PickerStep
+          {...buildState(
+            {
+              name: 'picker',
+              purpose: 'verify',
+              options: ['passkey', 'totp'],
+            },
+            { error },
+          )}
+          reason={reason}
+          onAction={jest.fn()}
+        />,
+      );
+
+      expect(
+        getByText(
+          "Couldn't use your passkey. Try again or use another method.",
+        ),
+      ).toBeOnTheScreen();
     },
   );
 
@@ -545,9 +599,7 @@ describe('CodeStep', () => {
     });
 
     expect(
-      getByText(
-        "Too many incorrect codes. Get a new code when it's available.",
-      ),
+      getByText('Too many incorrect codes. Get a new code.'),
     ).toBeOnTheScreen();
     expect(getByText('Get new code in 30s')).toBeOnTheScreen();
     fireEvent.press(getByTestId(MfaFlowSelectorsIDs.RESEND_BUTTON));
@@ -597,6 +649,26 @@ describe('CodeStep', () => {
     );
   });
 
+  it('pastes an authenticator app code with the Paste button and submits it', async () => {
+    jest.spyOn(Clipboard, 'getString').mockResolvedValue('123 456');
+    const { onAction, getByTestId } = renderCode(totpCode);
+
+    fireEvent.press(getByTestId(MfaFlowSelectorsIDs.PASTE_BUTTON));
+
+    await waitFor(() =>
+      expect(onAction).toHaveBeenCalledWith({
+        type: 'submitCode',
+        code: '123456',
+      }),
+    );
+  });
+
+  it('shows no Paste button for email codes', () => {
+    const { queryByTestId } = renderCode(otp(true));
+
+    expect(queryByTestId(MfaFlowSelectorsIDs.PASTE_BUTTON)).toBeNull();
+  });
+
   it('offers a new code once the one on screen expired', () => {
     const { onAction, getByText } = renderCode(otp(true), {
       error: 'flow_expired',
@@ -609,18 +681,20 @@ describe('CodeStep', () => {
     expect(onAction).toHaveBeenCalledWith({ type: 'resend' });
   });
 
-  it('sends the first code by itself once the cooldown ends', () => {
+  it('lets the user send the first code once the cooldown ends, never by itself', () => {
     const { onAction, getByText } = renderCode(otp(false), {
       error: 'otp_resend_cooldown',
       resendAvailableAt: Date.now() + 2_000,
     });
 
-    expect(getByText('Sending a new code in 2s')).toBeOnTheScreen();
-    expect(onAction).not.toHaveBeenCalled();
+    expect(getByText('Send code in 2s')).toBeOnTheScreen();
+    expect(getByText(/^We'll send a 6-digit code to /)).toBeOnTheScreen();
     act(() => {
       jest.advanceTimersByTime(2_000);
     });
-    expect(onAction).toHaveBeenCalledWith({ type: 'resend', trigger: 'auto' });
+    expect(onAction).not.toHaveBeenCalled();
+    fireEvent.press(getByText('Send code'));
+    expect(onAction).toHaveBeenCalledWith({ type: 'resend' });
   });
 
   it('waits out a new cooldown before sending again', () => {
@@ -651,6 +725,22 @@ describe('CodeStep', () => {
     const { getByText } = renderCode(otp(true), { codeResent: true });
 
     expect(getByText('We sent you a new code.')).toBeOnTheScreen();
+  });
+
+  it.each([
+    ['email', otp(true)],
+    ['authenticator app', totpCode],
+  ])('spaces the %s code boxes 8 apart', (_case, step) => {
+    const { getByTestId } = renderCode(step);
+
+    const cells = Array.from({ length: 6 }, (_, index) =>
+      getByTestId(`${MfaFlowSelectorsIDs.CODE_CELL}-${index}`),
+    );
+
+    expect(cells[0]).not.toHaveStyle({ marginLeft: 8 });
+    cells.slice(1).forEach((cell) => {
+      expect(cell).toHaveStyle({ marginLeft: 8 });
+    });
   });
 
   it('asks for the code from the authenticator app, with nothing to resend', () => {
@@ -787,6 +877,30 @@ describe('FailureStep', () => {
     expect(getByText('Something went wrong')).toBeOnTheScreen();
     expect(queryByText('Something went wrong. Try again.')).toBeNull();
     expect(queryByTestId(MfaFlowSelectorsIDs.SECONDARY_BUTTON)).toBeNull();
+    fireEvent.press(getByTestId(MfaFlowSelectorsIDs.PRIMARY_BUTTON));
+    expect(onAction).toHaveBeenCalledWith({ type: 'retry' });
+  });
+
+  it('explains a passkey already in the password manager and offers to try again', () => {
+    const onAction = jest.fn();
+    const { getByTestId, getByText } = render(
+      <FailureStep
+        {...buildState({
+          name: 'failure',
+          code: 'passkey_already_exists',
+          canRetry: true,
+        })}
+        reason={reason}
+        onAction={onAction}
+      />,
+    );
+
+    expect(getByText("Can't create passkey")).toBeOnTheScreen();
+    expect(
+      getByText(
+        'A passkey already exists on this device. Try using a different password manager.',
+      ),
+    ).toBeOnTheScreen();
     fireEvent.press(getByTestId(MfaFlowSelectorsIDs.PRIMARY_BUTTON));
     expect(onAction).toHaveBeenCalledWith({ type: 'retry' });
   });

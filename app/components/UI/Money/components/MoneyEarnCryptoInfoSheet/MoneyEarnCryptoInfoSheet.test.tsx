@@ -12,7 +12,7 @@ import {
   MONEY_BUTTON_INTENTS,
   SCREEN_NAMES,
 } from '../../constants/moneyEvents';
-import { useMoneyNavigation } from '../../hooks/useMoneyNavigation';
+import { useMoneyHomeNavigation } from '../../hooks/useMoneyHomeNavigation';
 
 const mockTrackBottomSheetViewed = jest.fn();
 const mockTrackButtonClicked = jest.fn();
@@ -22,8 +22,8 @@ jest.mock('../../hooks/useMoneyAnalytics', () => ({
   useMoneyAnalytics: jest.fn(),
 }));
 
-jest.mock('../../hooks/useMoneyNavigation', () => ({
-  useMoneyNavigation: jest.fn(),
+jest.mock('../../hooks/useMoneyHomeNavigation', () => ({
+  useMoneyHomeNavigation: jest.fn(),
 }));
 
 const mockOnCloseBottomSheet = jest.fn((cb?: () => void) => cb?.());
@@ -118,7 +118,7 @@ describe('MoneyEarnCryptoInfoSheet', () => {
       trackBottomSheetViewed: mockTrackBottomSheetViewed,
       trackButtonClicked: mockTrackButtonClicked,
     });
-    jest.mocked(useMoneyNavigation).mockReturnValue({
+    jest.mocked(useMoneyHomeNavigation).mockReturnValue({
       navigateToMoneyHome: mockNavigateToMoneyHome,
     });
     mockNavigateToMoneyHome.mockImplementation(({ track } = {}) => {
@@ -196,46 +196,6 @@ describe('MoneyEarnCryptoInfoSheet', () => {
     fireEvent.press(getByTestId('bottom-sheet-go-back-trigger'));
 
     expect(mockGoBack).toHaveBeenCalledTimes(1);
-  });
-
-  it('does not render the deposit title without a variant', () => {
-    const { queryByText } = renderWithProvider(<MoneyEarnCryptoInfoSheet />);
-
-    expect(
-      queryByText(strings('money.earn_crypto_info_sheet.deposit_title')),
-    ).toBeNull();
-  });
-
-  describe('when variant is deposit', () => {
-    beforeEach(() => {
-      mockUseParams.mockReturnValue({ variant: 'deposit' });
-    });
-
-    it('renders the deposit title', () => {
-      const { getByText } = renderWithProvider(<MoneyEarnCryptoInfoSheet />);
-
-      expect(
-        getByText(strings('money.earn_crypto_info_sheet.deposit_title')),
-      ).toBeOnTheScreen();
-    });
-
-    it('does not render the default title', () => {
-      const { queryByText } = renderWithProvider(<MoneyEarnCryptoInfoSheet />);
-
-      expect(
-        queryByText(strings('money.earn_crypto_info_sheet.title')),
-      ).toBeNull();
-    });
-
-    it('renders the body paragraph', () => {
-      const { getByText } = renderWithProvider(<MoneyEarnCryptoInfoSheet />);
-
-      expect(
-        getByText(
-          strings('money.earn_crypto_info_sheet.body', { percentage: 4 }),
-        ),
-      ).toBeOnTheScreen();
-    });
   });
 
   it('renders the body when APY is unavailable', () => {

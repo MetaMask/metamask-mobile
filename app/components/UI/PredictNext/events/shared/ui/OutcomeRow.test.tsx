@@ -1,5 +1,6 @@
 import React from 'react';
 import { Text } from 'react-native';
+import { TextVariant } from '@metamask/design-system-react-native';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { OutcomeRow } from './OutcomeRow';
 
@@ -52,6 +53,30 @@ describe('OutcomeRow', () => {
 
       expect(screen.queryByTestId('line')).toBeNull();
     });
+
+    it('uses BodyMd by default and accepts BodySm when specified', () => {
+      const { rerender } = render(
+        <OutcomeRow.Label label="Over" color={TEAM_COLOR} />,
+      );
+
+      expect(screen.getByText('Over')).toHaveStyle({
+        fontSize: 16,
+        lineHeight: 24,
+      });
+
+      rerender(
+        <OutcomeRow.Label
+          label="Over"
+          color={TEAM_COLOR}
+          variant={TextVariant.BodySm}
+        />,
+      );
+
+      expect(screen.getByText('Over')).toHaveStyle({
+        fontSize: 14,
+        lineHeight: 22,
+      });
+    });
   });
 
   describe('Price', () => {
@@ -87,6 +112,24 @@ describe('OutcomeRow', () => {
       expect(screen.getByTestId('price')).toHaveStyle({
         borderRadius: 9999,
         height: 48,
+        minWidth: 64,
+      });
+    });
+
+    it('sizes the pill from the class names it is given', () => {
+      render(
+        <OutcomeRow.Price
+          price="34¢"
+          color={TEAM_COLOR}
+          isDisabled={false}
+          onPress={jest.fn()}
+          testID="price"
+          twClassName="min-w-[64px] h-[37px] px-3"
+        />,
+      );
+
+      expect(screen.getByTestId('price')).toHaveStyle({
+        height: 37,
         minWidth: 64,
       });
     });

@@ -160,7 +160,7 @@ export const InputSection = forwardRef<InputSectionRef, InputSectionProps>(
     const amountLineHeight = Math.round(fontSize * 1.25);
     const amountTopInset = Math.round(fontSize * AMOUNT_TOP_INSET_RATIO);
     const amountBottomInset = Math.round(fontSize * AMOUNT_BOTTOM_INSET_RATIO);
-    const amountTextStyle = tw.style({
+    const amountTextStyle = tw.style('font-default-medium', {
       fontSize,
       lineHeight: amountLineHeight,
       height: amountLineHeight,
@@ -169,6 +169,10 @@ export const InputSection = forwardRef<InputSectionRef, InputSectionProps>(
       paddingVertical: 0,
       includeFontPadding: false,
       textAlignVertical: 'center',
+    });
+    // 4px gap between the secondary value and its toggle icon.
+    const amountTypeToggleIconStyle = tw.style('ml-1', {
+      transform: [{ translateY: 2 }],
     });
     // Matches the height the amount row takes once its insets are pulled in,
     // so swapping the skeleton for the input does not shift the card.
@@ -206,7 +210,7 @@ export const InputSection = forwardRef<InputSectionRef, InputSectionProps>(
           alignItems={BoxAlignItems.Center}
           gap={1}
           marginBottom={3}
-          twClassName="flex-wrap"
+          className="flex-wrap"
         >
           <Text
             variant={TextVariant.BodySm}
@@ -261,7 +265,7 @@ export const InputSection = forwardRef<InputSectionRef, InputSectionProps>(
           </Text>
         </Box>
         <Box
-          twClassName="w-full min-w-0"
+          className="w-full min-w-0"
           marginBottom={shouldShowSecondaryRow ? 2 : 3}
           onLayout={onContainerLayout}
         >
@@ -276,7 +280,7 @@ export const InputSection = forwardRef<InputSectionRef, InputSectionProps>(
             <Box
               flexDirection={BoxFlexDirection.Row}
               alignItems={BoxAlignItems.Center}
-              twClassName="min-w-0"
+              className="min-w-0"
               pointerEvents={isInputPressDisabled ? 'none' : 'auto'}
               testID={LimitOrderPriceAdjustInputSectionSelectorsIDs.INPUT_ROW}
             >
@@ -285,7 +289,8 @@ export const InputSection = forwardRef<InputSectionRef, InputSectionProps>(
                   variant={TextVariant.BodyMd}
                   color={TextColor.TextDefault}
                   style={amountTextStyle}
-                  twClassName="p-0 leading-none"
+                  // eslint-disable-next-line tailwindcss/no-custom-classname
+                  className="leading-none p-0"
                 >
                   {inputPrefix}
                 </Text>
@@ -314,9 +319,9 @@ export const InputSection = forwardRef<InputSectionRef, InputSectionProps>(
           // A single paragraph of nested spans, so a label that doesn't fit
           // wraps back to the start of the row instead of under itself.
           <Text
-            variant={TextVariant.BodyMd}
+            variant={TextVariant.BodySm}
             color={TextColor.TextAlternative}
-            twClassName="mb-3 leading-[16px]"
+            className="mb-4"
           >
             {shouldShowAmountTypeToggle ? (
               <Text
@@ -325,18 +330,16 @@ export const InputSection = forwardRef<InputSectionRef, InputSectionProps>(
                 }
                 onPress={handleAmountTypeTogglePress}
                 suppressHighlighting
-                variant={TextVariant.BodyMd}
+                variant={TextVariant.BodySm}
                 color={TextColor.TextAlternative}
-                twClassName="leading-[16px]"
               >
                 {secondaryValue ? (
                   <Text
                     testID={
                       LimitOrderPriceAdjustInputSectionSelectorsIDs.SECONDARY_VALUE
                     }
-                    variant={TextVariant.BodyMd}
+                    variant={TextVariant.BodySm}
                     color={TextColor.TextAlternative}
-                    twClassName="leading-[16px]"
                   >
                     ≈ {secondaryValue}
                   </Text>
@@ -348,7 +351,7 @@ export const InputSection = forwardRef<InputSectionRef, InputSectionProps>(
                     }
                     onPress={handleAmountTypeTogglePress}
                     hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
-                    style={{ transform: [{ translateY: 2 }] }}
+                    style={amountTypeToggleIconStyle}
                   >
                     <Icon
                       name={IconName.SwapVertical}
@@ -368,7 +371,6 @@ export const InputSection = forwardRef<InputSectionRef, InputSectionProps>(
                 variant={TextVariant.BodySm}
                 color={marketComparisonColor}
                 fontWeight={FontWeight.Medium}
-                twClassName="leading-[16px]"
               >
                 {marketComparison.label}
               </Text>

@@ -42,7 +42,7 @@ import useEarnOpportunityNavigation, {
   getEarnAssetSelectionRedirectTarget,
 } from '../../hooks/useEarnOpportunityNavigation';
 import useMoneyAccountBalance from '../../../Money/hooks/useMoneyAccountBalance';
-import { useMoneyNavigation } from '../../../Money/hooks/useMoneyNavigation';
+import { useMoneyDepositNavigation } from '../../../Money/hooks/useMoneyDepositNavigation';
 import { selectIsMoneyAccountVisible } from '../../../Money/selectors/visibility';
 import { selectMoneyEntryContext } from '../../../Money/selectors/entry';
 import { getMoneyEntryDecision } from '../../../Money/navigation/moneyEntryDecision';
@@ -81,7 +81,7 @@ export interface EarnSectionProps {
 const renderAssetCardSkeleton = (key: string) => (
   <EarnSectionCard key={key} testID={key}>
     <Skeleton height={40} width={40} twClassName="rounded-full" />
-    <Box twClassName="gap-2">
+    <Box className="gap-2">
       <Skeleton height={16} width={64} />
       <Skeleton height={20} width={112} />
       <Skeleton height={20} width={88} />
@@ -177,11 +177,13 @@ const EarnSection = ({
     enabled: enabled && isMoneyAccountVisible,
   });
 
-  const { navigateToMoneyHome } = useMoneyNavigation();
+  const { navigateToMoneyDeposit } = useMoneyDepositNavigation();
   const moneyEntryContext = useSelector(selectMoneyEntryContext);
-  const isMoneyOnboardingRedirectNeeded =
-    getMoneyEntryDecision('home', moneyEntryContext).destination ===
-    'onboarding';
+  const { destination: moneyDepositDestination } = getMoneyEntryDecision(
+    'deposit',
+    moneyEntryContext,
+  );
+  const isMoneyFtueRedirectNeeded = moneyDepositDestination === 'splash';
   const {
     screen_name: earnScreenName,
     entry_point: earnEntryPoint,
@@ -332,11 +334,11 @@ const EarnSection = ({
   );
 
   const moneyAccountCardSecondaryText = useMemo(() => {
-    if (isMoneyOnboardingRedirectNeeded && moneyAccountBalanceRaw === '0') {
+    if (isMoneyFtueRedirectNeeded && moneyAccountBalanceRaw === '0') {
       return strings('earn_module.get_started');
     }
 
-    if (!isMoneyOnboardingRedirectNeeded && moneyAccountBalanceRaw === '0') {
+    if (!isMoneyFtueRedirectNeeded && moneyAccountBalanceRaw === '0') {
       return strings('money.asset_overview.cta.start_earning');
     }
 
@@ -355,22 +357,27 @@ const EarnSection = ({
       </SensitiveText>
     );
   }, [
-    isMoneyOnboardingRedirectNeeded,
+    isMoneyFtueRedirectNeeded,
     moneyAccountBalanceFiat,
     moneyAccountBalanceRaw,
     privacyMode,
   ]);
 
   const handleMoneyAccountCardPress = useCallback(() => {
-    navigateToMoneyHome({
+    navigateToMoneyDeposit({
       track: ({ redirect_target }) => {
         trackMoneySurfaceClicked({
           component_name: MONEY_COMPONENT_NAMES.EARN_SECTION_MONEY_CARD,
           redirect_target,
         });
       },
+    }).catch((error) => {
+      Logger.error(
+        error as Error,
+        '[EarnSection] Failed to initiate Money deposit',
+      );
     });
-  }, [navigateToMoneyHome, trackMoneySurfaceClicked]);
+  }, [navigateToMoneyDeposit, trackMoneySurfaceClicked]);
 
   const handleRetry = useCallback(async () => {
     if (isRetryingRef.current) {
@@ -452,7 +459,7 @@ const EarnSection = ({
               testID: EarnSectionTestIds.ERROR_RETRY_BUTTON,
             }}
             testID={EarnSectionTestIds.ERROR}
-            twClassName="mx-4 mt-3"
+            className="mx-4 mt-3"
           />
         )}
         <ScrollView
@@ -509,7 +516,7 @@ const EarnSection = ({
               <Box
                 alignItems={BoxAlignItems.Center}
                 justifyContent={BoxJustifyContent.Center}
-                twClassName="w-full flex-1 gap-2"
+                className="w-full flex-1 gap-2"
               >
                 <Icon name={IconName.ArrowRight} size={IconSize.Md} />
                 <Text

@@ -53,6 +53,12 @@ import {
 } from '../../../app/components/UI/PredictNext/services/PredictDeviceAuthService';
 import { KALSHI_AUTHENTICATION_PROFILE } from '../../../app/components/UI/PredictNext/auth/venueAuthProfiles';
 import {
+  loadVenueProfile,
+  setVenueProfileResolverForTesting,
+  VENUE_AUTHORIZATION_HEADER,
+} from '../../../app/components/UI/PredictNext/auth/venueSigningProfiles';
+import { renderRequest } from '../../../app/components/UI/PredictNext/auth/signing/profileTemplates';
+import {
   getPredictLiveDataServiceInitMessenger,
   getPredictLiveDataServiceMessenger,
 } from '../../../app/core/Engine/messengers/predict-live-data-service-messenger';
@@ -66,6 +72,7 @@ import {
 import { fetchInitialGeolocation } from '../../../app/core/Engine/wallet-init/listeners/geolocation-controller';
 import { getPredictDeviceAuthServiceMessenger } from '../../../app/core/Engine/messengers/predict-device-auth-service-messenger';
 import { getPredictVenueControllerMessenger } from '../../../app/core/Engine/messengers/predict-venue-controller-messenger';
+import { installVenueProfileFixture } from '../../helpers/predict/venueProfile';
 
 /**
  * PredictNext integration-test harnesses. `buildPredictDeviceAuthIntegrationHarness`
@@ -219,12 +226,14 @@ const jsonResponse = ({ status = 200, body }: PredictFetchResult): Response =>
   ({
     ok: status >= 200 && status < 300,
     status,
+    clone: () => jsonResponse({ status, body }),
     json: async () => body,
   }) as Response;
 
 export const buildPredictNextIntegrationHarness = (
   responder: PredictFetchResponder,
 ): PredictNextIntegrationHarness => {
+  installVenueProfileFixture();
   const messenger: PredictNextRootMessenger = new Messenger({
     namespace: 'Root',
   });
@@ -263,7 +272,78 @@ export const buildPredictNextIntegrationHarness = (
       clientVersion: '1.0.0',
       fetch: fetchMock,
       getBearerToken: getBearerTokenMock,
+      signRead: async ({ method, path, query }) => ({
+        name: VENUE_AUTHORIZATION_HEADER,
+        value: JSON.stringify({ method, path, query }),
+      }),
+      signOperation: async (operation, input) => {
+        const profile = await loadVenueProfile();
+        const payloadName = profile?.intents.find(
+          (intent) => intent.id === operation,
+        )?.payloads[0];
+        const payload = payloadName && profile?.payloads[payloadName];
+        if (!payloadName || !payload || payload.kind !== 'http-rfc9421') {
+          throw new Error(`Missing harness signing payload for ${operation}`);
+        }
+        const rendered = renderRequest(
+          payloadName,
+          {
+            class: 'mutation',
+            method: payload.method,
+            path: payload.path,
+            body: payload.body,
+            idempotencyKey: payload.idempotencyKey,
+            invariants: payload.invariants,
+          },
+          {
+            inputs: input?.inputs ?? {},
+            values: input?.values ?? {},
+            nowMs: Date.now(),
+          },
+        );
+        return {
+          header: { name: VENUE_AUTHORIZATION_HEADER, value: operation },
+          body: rendered.body,
+          idempotencyKey: rendered.idempotencyKey,
+          profile: { version: profile?.version ?? 1, sha256: 'test-profile' },
+        };
+      },
+      invalidateSigningSession: () => undefined,
     }),
+    {
+      getApprovalGeneration: () => 0,
+      previewOperation: async (operation, input) => {
+        const profile = await loadVenueProfile();
+        const payloadName = profile?.intents.find(({ id }) => id === operation)
+          ?.payloads[0];
+        const payload = payloadName && profile?.payloads[payloadName];
+        if (!payloadName || !payload || payload.kind !== 'http-rfc9421') {
+          throw new Error(`Missing harness review payload for ${operation}`);
+        }
+        const display = renderRequest(
+          payloadName,
+          {
+            class: 'mutation',
+            method: payload.method,
+            path: payload.path,
+            body: payload.body,
+            idempotencyKey: payload.idempotencyKey,
+            invariants: payload.invariants,
+          },
+          {
+            inputs: input.inputs ?? {},
+            values: input.values ?? {},
+            nowMs: Date.now(),
+          },
+        ).display;
+        return display
+          ? {
+              display,
+              profile: { version: profile.version, sha256: 'test-profile' },
+            }
+          : undefined;
+      },
+    },
   );
   const policyOptions = {
     backoff: new ConstantBackoff(0),
@@ -334,6 +414,7 @@ export const buildPredictNextIntegrationHarness = (
       liveDataService.destroy();
       marketDataService.destroy();
       portfolioService.destroy();
+      setVenueProfileResolverForTesting(undefined);
     },
   };
 };
@@ -391,6 +472,7 @@ interface PredictDeviceAuthIntegrationHarnessOptions {
 export const buildPredictDeviceAuthIntegrationHarness = (
   options: PredictDeviceAuthIntegrationHarnessOptions = {},
 ): PredictDeviceAuthIntegrationHarness => {
+  installVenueProfileFixture();
   const messenger: PredictDeviceAuthRootMessenger = new Messenger({
     namespace: MOCK_ANY_NAMESPACE,
   });
@@ -439,8 +521,6 @@ export const buildPredictDeviceAuthIntegrationHarness = (
       return 'access-token';
     },
     getCanonicalProfileId: () => canonicalProfileId,
-    getSrpIdentifier: async () => '0xabc',
-    signSrpMessage: async () => 'srp-signature',
     isEnabled: () => {
       const config = featureFlagState.remoteFeatureFlags.predictConfig;
       return config.enabled && config.venues.kalshi.enabled;

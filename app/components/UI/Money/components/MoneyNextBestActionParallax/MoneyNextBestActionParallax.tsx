@@ -35,9 +35,8 @@ import { MoneyNextBestActionParallaxTestIds } from './MoneyNextBestActionParalla
 
 const log = createProjectLogger('money-parallax');
 
-// Artboard names inside next_best_action_module_v1.riv, one per onboarding step.
+// Artboard name inside next_best_action_module_v1.riv for the fund step.
 export const PARALLAX_ARTBOARD_FUND = 'Parallax Block 1';
-export const PARALLAX_ARTBOARD_CARD = 'Parallax Block 2';
 
 // The Rive artboard is transparent — the card's gradient background (sampled
 // from the design) is rendered behind it.
@@ -213,10 +212,10 @@ const MoneyNextBestActionParallax = ({
   return (
     <Box
       style={[style, isRivePending ? styles.hidden : undefined]}
-      twClassName={
+      className={
         animate
-          ? 'w-full aspect-video overflow-hidden rounded-2xl'
-          : 'w-full aspect-video'
+          ? 'aspect-video w-full overflow-hidden rounded-2xl'
+          : 'aspect-video w-full'
       }
       testID={testID ?? MoneyNextBestActionParallaxTestIds.CONTAINER}
     >

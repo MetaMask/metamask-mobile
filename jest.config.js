@@ -5,6 +5,17 @@ process.env.METAMASK_ENVIRONMENT ??= 'test';
 
 process.env.MM_INFURA_PROJECT_ID = 'fake-infura-project-id';
 
+// Tests must never inherit the developer's private partner endpoints.
+process.env.PACK_PARTNER_DEVNET_API_KEY = '';
+for (const network of ['MAINNET', 'DEVNET']) {
+  process.env[`MM_PACK_PARTNER_${network}_API_URL`] =
+    'https://gacha.pack-partner.invalid/api';
+  process.env[`MM_PACK_PARTNER_${network}_CARDS_API_URL`] =
+    'https://api.pack-partner.invalid';
+  process.env[`MM_PACK_PARTNER_${network}_WEBSITE_URL`] =
+    'https://pack-partner.invalid';
+}
+
 process.env.SEGMENT_DELETE_API_SOURCE_ID = 'testSourceId';
 process.env.SEGMENT_REGULATIONS_ENDPOINT = 'TestRegulationsEndpoint';
 
@@ -34,6 +45,7 @@ process.env.MM_CARD_BAANX_API_CLIENT_KEY = 'test-api-key';
 const isReassureRun = process.env.REASSURE === 'true';
 
 const DEPENDENCIES_TO_TRANSPILE = [
+  '@metamask/mfa-recovery-controller',
   '@react-native',
   'react-native',
   'redux-persist-filesystem',
@@ -56,6 +68,13 @@ const DEPENDENCIES_TO_TRANSPILE = [
   'd3-transition',
   'internmap',
   'lodash-es',
+  'nanoid',
+  // nock 15.x is ESM-only ("type": "module"), and so are its @mswjs/interceptors
+  // runtime dependencies; Jest must transpile all of them for require().
+  'nock',
+  '@mswjs/interceptors',
+  '@open-draft/until',
+  'rettime',
   'react-native-wagmi-charts',
   'react-native-nitro-modules',
   '@notifee',
@@ -94,9 +113,11 @@ const DEPENDENCIES_TO_TRANSPILE = [
   '@metamask/controller-utils',
   '@metamask/core-backend',
   '@metamask/cryptography',
+  '@metamask/money-account-mfa-whitelist',
   '@metamask/eth-block-tracker',
   '@metamask/eth-json-rpc-middleware',
   '@metamask/eth-json-rpc-provider',
+  '@metamask/eth-sig-util',
   '@metamask/delegation-controller',
   '@metamask/delegation-core',
   '@metamask/delegation-deployments',
@@ -110,11 +131,18 @@ const DEPENDENCIES_TO_TRANSPILE = [
   // 6.x ships ESM-only under dist/*.js.
   '@metamask/gator-permissions-controller',
   '@metamask/keyring-controller',
+  '@metamask/key-tree',
   '@metamask/kyc-controller',
   '@metamask/logging-controller',
   '@metamask/money-account-balance-service',
+  '@metamask/mfa-wallet-cl24',
+  '@metamask/mfa-wallet-dkls23',
+  '@metamask/mfa-wallet-interface',
+  '@metamask/mfa-wallet-network',
+  '@metamask/mpc-interface',
   // 5.x ships ESM-only under dist/*.js (3.x used a CJS build).
   '@metamask/money-account-upgrade-controller',
+  '@metamask/money-account-lifecycle-controller',
   // 2.x ships ESM-only under dist/*.js (1.x used a CJS build).
   '@metamask/money-account-controller',
   '@metamask/money-account-api-data-service',
@@ -174,6 +202,18 @@ const DEPENDENCIES_TO_TRANSPILE = [
   // We need to transpile it to avoid errors when running the tests.
   '@metamask/passkey-controller',
   '@metamask/accounts-controller',
+  '@metamask/sample-controllers',
+  '@metamask/multichain-api-middleware',
+  '@open-rpc/.*',
+  '@metamask/json-rpc-engine',
+  '@metamask/json-rpc-middleware-stream',
+  '@metamask/eip1193-permission-middleware',
+  '@metamask/ai-controllers',
+  '@metamask/app-metadata-controller',
+  '@metamask/compliance-controller',
+  '@metamask/earn-controller',
+  '@metamask/multichain-transactions-controller',
+  '@metamask/react-data-query',
 ];
 
 const config = {

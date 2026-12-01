@@ -40,8 +40,28 @@ const mockRefetchPositions = jest.fn();
 const mockPlayImpact = jest.fn().mockResolvedValue(undefined);
 const mockPlaySelection = jest.fn().mockResolvedValue(undefined);
 const mockPlayErrorNotification = jest.fn().mockResolvedValue(undefined);
+const mockSocialFeedProps = jest.fn();
 
 jest.mock('../terms/socialTermsAcceptance');
+
+let mockHasSocialV1Access = false;
+jest.mock('../../../../selectors/featureFlagController/socialV1', () => ({
+  ...jest.requireActual('../../../../selectors/featureFlagController/socialV1'),
+  selectHasSocialV1Access: () => mockHasSocialV1Access,
+}));
+
+const mockFollowSetupOptions = jest.fn();
+jest.mock('../hooks/useFollowWithNotificationSetup', () => {
+  const actual = jest.requireActual('../hooks/useFollowWithNotificationSetup');
+  return {
+    ...actual,
+    useFollowWithNotificationSetup: (options: unknown) => {
+      mockFollowSetupOptions(options);
+      return actual.useFollowWithNotificationSetup(options);
+    },
+  };
+});
+
 jest.mock('../../../../util/haptics', () => ({
   ...jest.requireActual('../../../../util/haptics'),
   playImpact: (...args: unknown[]) => mockPlayImpact(...args),
@@ -421,19 +441,33 @@ let mockPostsResult = {
   refresh: mockRefreshPosts,
 };
 
-jest.mock('../MyProfileView/hooks/useMyProfilePosts', () => ({
-  useMyProfilePosts: () => mockPostsResult,
-}));
-
-jest.mock('../../../UI/SocialFeed/components/SocialFeedPostShell', () => {
+jest.mock('../../../UI/SocialFeed/components/SocialFeed', () => {
+  const ReactActual = jest.requireActual('react');
   const { View, Text } = jest.requireActual('react-native');
+  const MockSocialFeed = (props: {
+    emptyState?: React.ReactNode;
+    refreshRef?: React.Ref<{ refresh: () => Promise<void> }>;
+  }) => {
+    mockSocialFeedProps(props);
+    ReactActual.useImperativeHandle(props.refreshRef, () => ({
+      refresh: mockPostsResult.refresh,
+    }));
+    return (
+      <View>
+        {mockPostsResult.posts.length > 0
+          ? mockPostsResult.posts.map((post) => (
+              <View key={post.id} testID={`trader-profile-post-${post.id}`}>
+                <Text>{post.id}</Text>
+              </View>
+            ))
+          : props.emptyState}
+      </View>
+    );
+  };
+
   return {
     __esModule: true,
-    default: ({ post }: { post: { id: string } }) => (
-      <View testID={`trader-profile-post-${post.id}`}>
-        <Text>{post.id}</Text>
-      </View>
-    ),
+    default: MockSocialFeed,
   };
 });
 
@@ -444,6 +478,10 @@ const channelsDisabledPreferences: SocialAIPreference = {
   mutedTraderProfileIds: [
     ...DEFAULT_SOCIAL_AI_PREFERENCES.mutedTraderProfileIds,
   ],
+};
+
+const openPositionsTab = () => {
+  fireEvent.press(screen.getByTestId(TraderProfileViewSelectorsIDs.TAB_OPEN));
 };
 
 describe('TraderProfileView', () => {
@@ -481,6 +519,7 @@ describe('TraderProfileView', () => {
     mockRefreshPosts.mockResolvedValue(undefined);
     mockRefetchPositions.mockResolvedValue(undefined);
     mockToggleFollow.mockResolvedValue(undefined);
+    mockHasSocialV1Access = false;
     mockNotificationPreferences = {
       ...DEFAULT_SOCIAL_AI_PREFERENCES,
       mutedTraderProfileIds: [
@@ -517,8 +556,6 @@ describe('TraderProfileView', () => {
 
     await waitFor(() => {
       expect(Share.open).toHaveBeenCalledWith({
-        message:
-          'https://link.metamask.io/social/profile?traderId=trader-1&share=1',
         url: 'https://link.metamask.io/social/profile?traderId=trader-1&share=1',
         failOnCancel: false,
       });
@@ -598,21 +635,21 @@ describe('TraderProfileView', () => {
     ).toBeOnTheScreen();
   });
 
-  it('displays compact win rate and 7D PnL in the nav header', () => {
+  it('omits win rate and PnL from the compact nav header', () => {
     renderWithProvider(<TraderProfileView />);
 
     const header = screen.getByTestId(TraderProfileViewSelectorsIDs.HEADER);
 
     expect(
-      within(header).getByTestId(
+      within(header).queryByTestId(
         TraderProfileViewSelectorsIDs.HEADER_COMPACT_WIN_RATE,
       ),
-    ).toHaveTextContent('92%');
+    ).toBeNull();
     expect(
-      within(header).getByTestId(
+      within(header).queryByTestId(
         TraderProfileViewSelectorsIDs.HEADER_COMPACT_PNL,
       ),
-    ).toHaveTextContent('+$20,610');
+    ).toBeNull();
   });
 
   it('calls goBack when the back button is pressed', () => {
@@ -646,6 +683,26 @@ describe('TraderProfileView', () => {
     mockProfileResult.isFollowing = true;
     renderWithProvider(<TraderProfileView />);
     expect(screen.getByText('Following')).toBeOnTheScreen();
+  });
+
+  it('asks for the Social terms and a social profile before following in Social V1', () => {
+    mockHasSocialV1Access = true;
+
+    renderWithProvider(<TraderProfileView />);
+
+    expect(mockFollowSetupOptions).toHaveBeenLastCalledWith({
+      requireSocialTerms: true,
+      requireSocialProfile: true,
+    });
+  });
+
+  it('follows without the Social gates outside Social V1', () => {
+    renderWithProvider(<TraderProfileView />);
+
+    expect(mockFollowSetupOptions).toHaveBeenLastCalledWith({
+      requireSocialTerms: false,
+      requireSocialProfile: false,
+    });
   });
 
   it('calls toggleFollow when the follow button is pressed', async () => {
@@ -831,6 +888,8 @@ describe('TraderProfileView', () => {
 
   it('renders open positions', () => {
     renderWithProvider(<TraderProfileView />);
+    openPositionsTab();
+
     expect(screen.getByText('STARKBOT')).toBeOnTheScreen();
     expect(screen.getByText('$2,259.96')).toBeOnTheScreen();
   });
@@ -843,6 +902,7 @@ describe('TraderProfileView', () => {
     ];
 
     renderWithProvider(<TraderProfileView />);
+    openPositionsTab();
 
     expect(screen.getByText('STARKBOT')).toBeOnTheScreen();
     expect(screen.queryByText('BTC')).not.toBeOnTheScreen();
@@ -856,6 +916,7 @@ describe('TraderProfileView', () => {
     mockPositionsResult.openPositions = [flaggedPosition];
 
     renderWithProvider(<TraderProfileView />);
+    openPositionsTab();
 
     fireEvent.press(screen.getByTestId('position-row-STARKBOT'));
 
@@ -870,6 +931,7 @@ describe('TraderProfileView', () => {
 
   it('navigates to the trader position view when a position is pressed', () => {
     renderWithProvider(<TraderProfileView />);
+    openPositionsTab();
 
     fireEvent.press(screen.getByTestId('position-row-STARKBOT'));
 
@@ -893,6 +955,7 @@ describe('TraderProfileView', () => {
     ];
 
     renderWithProvider(<TraderProfileView />);
+    openPositionsTab();
 
     fireEvent.press(screen.getByTestId('position-row-BTC'));
 
@@ -911,6 +974,8 @@ describe('TraderProfileView', () => {
   it('shows empty state when no positions', () => {
     mockPositionsResult.openPositions = [];
     renderWithProvider(<TraderProfileView />);
+    openPositionsTab();
+
     expect(screen.getByText('No open positions')).toBeOnTheScreen();
   });
 
@@ -920,49 +985,38 @@ describe('TraderProfileView', () => {
     expect(screen.getByText('No closed positions')).toBeOnTheScreen();
   });
 
-  it('shows the same posts empty state as my profile', () => {
+  it('defaults to Open and shows the same posts empty state as my profile', () => {
     renderWithProvider(<TraderProfileView />);
+
+    expect(screen.getByTestId('position-row-STARKBOT')).toBeOnTheScreen();
+    expect(screen.queryByText('No posts yet')).not.toBeOnTheScreen();
+
     fireEvent.press(
       screen.getByTestId(TraderProfileViewSelectorsIDs.TAB_POSTS),
     );
+
     expect(screen.getByText('No posts yet')).toBeOnTheScreen();
-    expect(screen.queryByText('No open positions')).not.toBeOnTheScreen();
+    expect(mockSocialFeedProps).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        scope: 'all',
+        profileId: 'trader-1',
+        commentedOnly: true,
+        location: 'trader_profile',
+        realtime: true,
+      }),
+    );
+    expect(mockSocialFeedProps.mock.lastCall?.[0].filterPost).toBeUndefined();
   });
 
-  it('renders a trader posts when the posts tab has them', () => {
+  it('renders trader posts on the Posts tab', () => {
     mockPostsResult.posts = [{ id: 'post-1' }];
     renderWithProvider(<TraderProfileView />);
     fireEvent.press(
       screen.getByTestId(TraderProfileViewSelectorsIDs.TAB_POSTS),
     );
+
     expect(screen.getByText('post-1')).toBeOnTheScreen();
     expect(screen.queryByText('No posts yet')).not.toBeOnTheScreen();
-  });
-
-  it('requests the next posts page when a scroll settles near the end', () => {
-    const loadMore = jest.fn();
-    mockPostsResult = {
-      ...mockPostsResult,
-      posts: [{ id: 'post-1' }],
-      hasNextPage: true,
-      loadMore,
-    };
-    renderWithProvider(<TraderProfileView />);
-    fireEvent.press(
-      screen.getByTestId(TraderProfileViewSelectorsIDs.TAB_POSTS),
-    );
-    fireEvent(
-      screen.getByTestId(TraderProfileViewSelectorsIDs.SCROLL),
-      'momentumScrollEnd',
-      {
-        nativeEvent: {
-          contentOffset: { y: 400, x: 0 },
-          contentSize: { height: 500, width: 400 },
-          layoutMeasurement: { height: 400, width: 400 },
-        },
-      },
-    );
-    expect(loadMore).toHaveBeenCalledTimes(1);
   });
 
   it('renders skeleton placeholders when profile is loading', () => {
@@ -984,12 +1038,16 @@ describe('TraderProfileView', () => {
     mockPositionsResult.openPositions = [];
     mockPositionsResult.isLoadingOpen = true;
     renderWithProvider(<TraderProfileView />);
+    openPositionsTab();
+
     expect(screen.queryByText('STARKBOT')).not.toBeOnTheScreen();
   });
 
   it('keeps cached positions visible during background refetch', () => {
     mockPositionsResult.isLoadingOpen = true;
     renderWithProvider(<TraderProfileView />);
+    openPositionsTab();
+
     expect(screen.getByText('STARKBOT')).toBeOnTheScreen();
     expect(
       screen.getByTestId(TraderProfileViewSelectorsIDs.SORT_BUTTON),
@@ -1020,9 +1078,18 @@ describe('TraderProfileView', () => {
 
       expect(mockRefresh).toHaveBeenCalledTimes(1);
       expect(mockRefetchPositions).toHaveBeenCalledTimes(1);
-      expect(mockRefreshPosts).toHaveBeenCalledTimes(1);
+      expect(mockRefreshPosts).not.toHaveBeenCalled();
       expect(mockPlayImpact).toHaveBeenCalledTimes(1);
       expect(mockPlayImpact).toHaveBeenCalledWith(ImpactMoment.PullToRefresh);
+
+      fireEvent.press(
+        screen.getByTestId(TraderProfileViewSelectorsIDs.TAB_POSTS),
+      );
+      await act(async () => {
+        await refreshControl.props.onRefresh();
+      });
+
+      expect(mockRefreshPosts).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -1209,6 +1276,7 @@ describe('TraderProfileView', () => {
   describe('sort button', () => {
     it('renders with default Value label on the Open tab', () => {
       renderWithProvider(<TraderProfileView />);
+      openPositionsTab();
 
       expect(
         screen.getByTestId(TraderProfileViewSelectorsIDs.SORT_BUTTON),
@@ -1218,6 +1286,7 @@ describe('TraderProfileView', () => {
 
     it('cycles Open tab sort Value -> P&L % -> Recent -> Value on consecutive taps', () => {
       renderWithProvider(<TraderProfileView />);
+      openPositionsTab();
 
       fireEvent.press(
         screen.getByTestId(TraderProfileViewSelectorsIDs.SORT_BUTTON),
@@ -1263,6 +1332,8 @@ describe('TraderProfileView', () => {
     it('preserves independent sort state when switching between tabs', () => {
       mockPositionsResult.closedPositions = fixtureClosedPositions;
       renderWithProvider(<TraderProfileView />);
+      openPositionsTab();
+      mockPlaySelection.mockClear();
 
       fireEvent.press(
         screen.getByTestId(TraderProfileViewSelectorsIDs.SORT_BUTTON),
@@ -1293,6 +1364,8 @@ describe('TraderProfileView', () => {
 
     it('triggers a haptic on each sort tap', () => {
       renderWithProvider(<TraderProfileView />);
+      openPositionsTab();
+      mockPlaySelection.mockClear();
 
       fireEvent.press(
         screen.getByTestId(TraderProfileViewSelectorsIDs.SORT_BUTTON),
@@ -1307,6 +1380,7 @@ describe('TraderProfileView', () => {
     it('hides the sort button when positions list is empty', () => {
       mockPositionsResult.openPositions = [];
       renderWithProvider(<TraderProfileView />);
+      openPositionsTab();
 
       expect(
         screen.queryByTestId(TraderProfileViewSelectorsIDs.SORT_BUTTON),
@@ -1317,6 +1391,7 @@ describe('TraderProfileView', () => {
       mockPositionsResult.openPositions = [];
       mockPositionsResult.isLoadingOpen = true;
       renderWithProvider(<TraderProfileView />);
+      openPositionsTab();
 
       expect(
         screen.queryByTestId(TraderProfileViewSelectorsIDs.SORT_BUTTON),

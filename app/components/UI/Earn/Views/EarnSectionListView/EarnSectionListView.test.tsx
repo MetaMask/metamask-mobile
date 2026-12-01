@@ -45,14 +45,13 @@ import {
 } from '../../../Money/constants/moneyEvents';
 import { EARN_SECTION_LIST_TEST_IDS } from './EarnSectionListView.testIds';
 import EarnSectionListView from './EarnSectionListView';
-import { useMoneyDepositNavigation } from '../../../Money/hooks/useMoneyNavigation';
+import { useMoneyDepositNavigation } from '../../../Money/hooks/useMoneyDepositNavigation';
 
 const mockGoBack = jest.fn();
 const mockNavigate = jest.fn();
-const mockNavigateToMoneyHome = jest.fn();
 let mockMoneyEntryContext: MoneyEntryContext = {
   accessBlockReason: undefined,
-  isOnboardingRedirectNeeded: false,
+  isSplashRedirectNeeded: false,
 };
 const mockNavigateToMoneyDeposit = jest.fn();
 const mockLoggerError = jest.fn();
@@ -158,12 +157,7 @@ jest.mock('../../hooks/useEarnOpportunityNavigation', () => ({
   ),
 }));
 
-jest.mock('../../../Money/hooks/useMoneyNavigation', () => ({
-  useMoneyNavigation: jest.fn(() => ({
-    navigateToMoneyHome: (
-      ...args: Parameters<typeof mockNavigateToMoneyHome>
-    ) => mockNavigateToMoneyHome(...args),
-  })),
+jest.mock('../../../Money/hooks/useMoneyDepositNavigation', () => ({
   useMoneyDepositNavigation: jest.fn(),
 }));
 
@@ -394,7 +388,7 @@ describe('EarnSectionListView', () => {
     privacyMode = false;
     mockMoneyEntryContext = {
       accessBlockReason: undefined,
-      isOnboardingRedirectNeeded: false,
+      isSplashRedirectNeeded: false,
     };
     mockUseSelector.mockImplementation((selector) => {
       if (selector === selectIsMoneyAccountVisible) {
@@ -418,20 +412,14 @@ describe('EarnSectionListView', () => {
     mockUseEarnAssetCatalogue.mockReturnValue(createCatalogueResult());
     mockUseMoneyAccountBalance.mockReturnValue(createBalanceResult());
     mockUseProjectedEarnings.mockReturnValue(createProjectionResult());
-    mockNavigateToMoneyHome.mockImplementation(({ track } = {}) => {
-      track?.({
-        redirect_target: 'money_home',
-        button_intent: 'go_to_money_home',
-      });
-    });
     mockNavigateToMoneyDeposit.mockImplementation(
       async ({ track, ...options } = {}) => {
         track?.({
-          redirect_target: mockMoneyEntryContext.isOnboardingRedirectNeeded
-            ? 'money_onboarding'
+          redirect_target: mockMoneyEntryContext.isSplashRedirectNeeded
+            ? 'money_splash'
             : 'money_deposit',
-          button_intent: mockMoneyEntryContext.isOnboardingRedirectNeeded
-            ? 'go_to_money_onboarding'
+          button_intent: mockMoneyEntryContext.isSplashRedirectNeeded
+            ? 'go_to_money_splash'
             : 'add_money',
         });
         return options;
@@ -777,7 +765,7 @@ describe('EarnSectionListView', () => {
     ).not.toBeOnTheScreen();
   });
 
-  it('navigates back and to Money', () => {
+  it('navigates back and to Add funds', () => {
     const moneyAssets = createMoneyAssets(6);
     mockUseEarnAssetCatalogue.mockReturnValue(
       createCatalogueResult({ assets: moneyAssets }),
@@ -791,13 +779,32 @@ describe('EarnSectionListView', () => {
     fireEvent.press(screen.getByTestId('mock-earn-money-account-row'));
 
     expect(mockGoBack).toHaveBeenCalledTimes(1);
-    expect(mockNavigateToMoneyHome).toHaveBeenCalledWith({
-      pop: false,
+    expect(mockNavigateToMoneyDeposit).toHaveBeenCalledWith({
       track: expect.any(Function),
     });
     expect(mockTrackMoneySurfaceClicked).toHaveBeenCalledWith(
       expect.objectContaining({
-        redirect_target: 'money_home',
+        redirect_target: 'money_deposit',
+      }),
+    );
+  });
+
+  it('routes the Money account row to the splash for unseen first-time users', () => {
+    mockMoneyEntryContext = {
+      accessBlockReason: undefined,
+      isSplashRedirectNeeded: true,
+    };
+
+    render(<EarnSectionListView />);
+
+    fireEvent.press(screen.getByTestId('mock-earn-money-account-row'));
+
+    expect(mockNavigateToMoneyDeposit).toHaveBeenCalledWith({
+      track: expect.any(Function),
+    });
+    expect(mockTrackMoneySurfaceClicked).toHaveBeenCalledWith(
+      expect.objectContaining({
+        redirect_target: 'money_splash',
       }),
     );
   });
@@ -854,14 +861,14 @@ describe('EarnSectionListView', () => {
     );
   });
 
-  it('redirects to Money onboarding without initiating a deposit', async () => {
+  it('redirects to Money splash without initiating a deposit', async () => {
     const [moneyAsset] = createMoneyAssets(1);
     mockUseEarnAssetCatalogue.mockReturnValue(
       createCatalogueResult({ assets: [moneyAsset] }),
     );
     mockMoneyEntryContext = {
       accessBlockReason: undefined,
-      isOnboardingRedirectNeeded: true,
+      isSplashRedirectNeeded: true,
     };
 
     render(<EarnSectionListView />);
@@ -881,7 +888,7 @@ describe('EarnSectionListView', () => {
       track: expect.any(Function),
     });
     expect(mockTrackTokenButtonClicked).toHaveBeenCalledWith(
-      expect.objectContaining({ redirect_target: 'money_onboarding' }),
+      expect.objectContaining({ redirect_target: 'money_splash' }),
     );
   });
 
