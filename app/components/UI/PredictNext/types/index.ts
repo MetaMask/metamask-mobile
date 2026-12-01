@@ -159,6 +159,8 @@ export interface PredictMarket {
   rules?: string;
   outcomes: readonly [PredictOutcome, PredictOutcome];
   status: PredictMarketStatus;
+  /** The side that won. Present once the Market is determined. */
+  result?: PredictOutcomeSide;
   group?: PredictMarketGroup;
   layout?: PredictMarketLayout;
   /** The Venue fills buys in hundredths of a contract. Absent means whole
