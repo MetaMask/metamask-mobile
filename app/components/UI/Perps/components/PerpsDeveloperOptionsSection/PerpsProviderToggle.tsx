@@ -53,6 +53,7 @@ const PerpsProviderToggleContent = () => {
         title: strings('perps.errors.failed_to_switch_provider'),
         severity: ToastSeverity.Danger,
         hasNoTimeout: false,
+        showCloseButton: false,
       });
     } finally {
       setIsLoading(false);

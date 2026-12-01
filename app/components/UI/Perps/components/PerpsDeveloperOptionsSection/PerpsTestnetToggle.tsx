@@ -49,6 +49,7 @@ export const PerpsTestnetToggle = () => {
       title: strings('perps.errors.failed_to_toggle_network'),
       severity: ToastSeverity.Danger,
       hasNoTimeout: false,
+      showCloseButton: false,
     });
   };
 

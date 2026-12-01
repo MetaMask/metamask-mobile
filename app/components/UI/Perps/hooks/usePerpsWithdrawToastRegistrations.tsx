@@ -60,6 +60,7 @@ export const usePerpsWithdrawToastRegistrations = (): ToastRegistration[] => {
           title: strings('perps.withdrawal.toast_pending_title'),
           description: strings('perps.withdrawal.toast_pending_subtitle'),
           hasNoTimeout: false,
+          showCloseButton: false,
           startAccessory: (
             <Spinner spinnerIconProps={{ size: ReactNativeDsIconSize.Lg }} />
           ),
@@ -77,6 +78,7 @@ export const usePerpsWithdrawToastRegistrations = (): ToastRegistration[] => {
           description: getWithdrawConfirmedDescription(id),
           severity: ToastSeverity.Success,
           hasNoTimeout: false,
+          showCloseButton: false,
         });
         return;
       }
@@ -87,6 +89,7 @@ export const usePerpsWithdrawToastRegistrations = (): ToastRegistration[] => {
           description: strings('perps.withdrawal.toast_error_description'),
           severity: ToastSeverity.Danger,
           hasNoTimeout: false,
+          showCloseButton: false,
         });
       }
     },

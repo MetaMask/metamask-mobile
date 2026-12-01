@@ -339,6 +339,7 @@ const getTwapPlacementSubtitle = (
 
 const PERPS_TOASTS_DEFAULT_OPTIONS: Partial<PerpsToastOptions> = {
   hasNoTimeout: false,
+  showCloseButton: false,
 };
 
 const usePerpsToasts = (): {
@@ -796,14 +797,14 @@ const usePerpsToasts = (): {
       positionManagement: {
         closePosition: {
           positionAlreadyClosed: {
-            ...perpsBaseToastOptions.info,
+            ...perpsBaseToastOptions.warning,
             ...getPerpsToastLabels(
               strings('perps.close_position.already_closed'),
               strings('perps.close_position.already_closed_subtitle'),
             ),
           },
           closeAlreadyInProgress: {
-            ...perpsBaseToastOptions.info,
+            ...perpsBaseToastOptions.warning,
             ...getPerpsToastLabels(
               strings('perps.close_position.already_in_progress'),
               strings('perps.close_position.already_in_progress_subtitle'),
@@ -980,7 +981,7 @@ const usePerpsToasts = (): {
                 ),
               },
               switchToMarketOrderMissingLimitPrice: {
-                ...perpsBaseToastOptions.info,
+                ...perpsBaseToastOptions.warning,
                 ...getPerpsToastLabels(
                   strings(
                     'perps.close_position.order_type_reverted_to_market_order',
@@ -1126,7 +1127,7 @@ const usePerpsToasts = (): {
           ),
         }),
         removed: (symbol: string) => ({
-          ...perpsBaseToastOptions.info,
+          ...perpsBaseToastOptions.warning,
           ...getPerpsToastLabels(
             strings('perps.watchlist.removed', {
               symbol: getPerpsDisplaySymbol(symbol),
@@ -1142,7 +1143,7 @@ const usePerpsToasts = (): {
           ...getPerpsToastLabels(strings('perps.watchlist.remove_error')),
         },
         limitReached: {
-          ...perpsBaseToastOptions.info,
+          ...perpsBaseToastOptions.warning,
           ...getPerpsToastLabels(
             strings('perps.watchlist.limit_reached', { limit: 100 }),
           ),

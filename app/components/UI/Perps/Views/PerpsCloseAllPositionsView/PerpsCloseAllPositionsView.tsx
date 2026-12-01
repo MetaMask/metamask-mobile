@@ -120,6 +120,7 @@ const PerpsCloseAllPositionsView: React.FC<PerpsCloseAllPositionsViewProps> = ({
         severity: ToastSeverity.Success,
         hapticsType: NotificationMoment.Success,
         hasNoTimeout: false,
+        showCloseButton: false,
         title,
         description: message,
       };
@@ -135,6 +136,7 @@ const PerpsCloseAllPositionsView: React.FC<PerpsCloseAllPositionsViewProps> = ({
         severity: ToastSeverity.Danger,
         hapticsType: NotificationMoment.Error,
         hasNoTimeout: false,
+        showCloseButton: false,
         title,
         description: message,
       };

@@ -128,6 +128,7 @@ describe('PerpsTestnetToggle', () => {
         title: 'Failed to toggle network',
         severity: ToastSeverity.Danger,
         hasNoTimeout: false,
+        showCloseButton: false,
       }),
     );
   });

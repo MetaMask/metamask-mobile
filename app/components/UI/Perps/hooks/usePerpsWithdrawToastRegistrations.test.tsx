@@ -73,6 +73,7 @@ describe('usePerpsWithdrawToastRegistrations', () => {
       expect.objectContaining({
         title: strings('perps.withdrawal.toast_pending_title'),
         hasNoTimeout: false,
+        showCloseButton: false,
       }),
     );
   });
@@ -111,6 +112,7 @@ describe('usePerpsWithdrawToastRegistrations', () => {
       expect.objectContaining({
         severity: ToastSeverity.Success,
         title: strings('perps.withdrawal.toast_completed_title'),
+        showCloseButton: false,
       }),
     );
   });
@@ -130,6 +132,7 @@ describe('usePerpsWithdrawToastRegistrations', () => {
       expect.objectContaining({
         severity: ToastSeverity.Danger,
         title: strings('perps.withdrawal.toast_error_title'),
+        showCloseButton: false,
       }),
     );
   });
