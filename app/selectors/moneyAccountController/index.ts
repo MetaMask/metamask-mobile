@@ -2,7 +2,10 @@ import { createSelector } from 'reselect';
 import type { MoneyAccountControllerState } from '@metamask/money-account-controller';
 import { RootState } from '../../reducers';
 import { selectPrimaryHDKeyring } from '../keyringController';
-import { isMnemonicMoneyAccount } from '../../lib/Money/money-accounts';
+import {
+  isMnemonicMoneyAccount,
+  isMpcMoneyAccount,
+} from '../../lib/Money/money-accounts';
 import { isMpcMoneyKeyringBuildEnabled } from '../../constants/featureFlags';
 
 /**
@@ -46,7 +49,8 @@ export const selectPrimaryMoneyAccount = createSelector(
       : undefined;
     if (
       isMpcMoneyKeyringBuildEnabled() &&
-      defaultAccount?.options?.entropy?.type === 'mpc'
+      defaultAccount &&
+      isMpcMoneyAccount(defaultAccount)
     ) {
       return defaultAccount;
     }
