@@ -93,7 +93,7 @@ const SDKDisconnectModal = () => {
     try {
       if (isGlobalDisconnect) {
         // Disconnect all V1 sessions before wiping the list.
-        v1Revoked = (await SDKConnect.getInstance().removeAll()) === true;
+        v1Revoked = await SDKConnect.getInstance().removeAll();
         v1Finished = true;
         if (v1Revoked) {
           const v2ConnectionIds = Object.keys(v2Connections || {});
@@ -105,11 +105,10 @@ const SDKDisconnectModal = () => {
         if (isV2) {
           await SDKConnectV2.disconnect(channelId as string);
         } else {
-          v1Revoked =
-            (await SDKConnect.getInstance().removeChannel({
-              channelId: channelId as string,
-              sendTerminate: true,
-            })) === true;
+          v1Revoked = await SDKConnect.getInstance().removeChannel({
+            channelId: channelId as string,
+            sendTerminate: true,
+          });
         }
       } else if (isAccountDisconnect) {
         // This is a pure permission management action.
@@ -119,11 +118,10 @@ const SDKDisconnectModal = () => {
           if (isV2) {
             await SDKConnectV2.disconnect(channelId as string);
           } else {
-            v1Revoked =
-              (await SDKConnect.getInstance().removeChannel({
-                channelId: channelId as string,
-                sendTerminate: true,
-              })) === true;
+            v1Revoked = await SDKConnect.getInstance().removeChannel({
+              channelId: channelId as string,
+              sendTerminate: true,
+            });
           }
         }
       }

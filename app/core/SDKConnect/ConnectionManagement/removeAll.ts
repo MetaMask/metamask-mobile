@@ -19,7 +19,7 @@ async function removeAll(instance: SDKConnect): Promise<boolean> {
           }),
         ),
       );
-      return results.every((revoked) => revoked === true);
+      return results.every(Boolean);
     } catch (error) {
       console.error('Error removing channels:', error);
       return false;
