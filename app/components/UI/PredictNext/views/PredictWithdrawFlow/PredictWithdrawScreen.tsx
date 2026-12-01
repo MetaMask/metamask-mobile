@@ -68,9 +68,9 @@ import { useWithdrawAnnouncement } from './internal/useWithdrawAnnouncement';
 import { withdrawAnnouncement } from './internal/withdrawAnnouncement';
 import {
   normalizeWithdrawAmount,
-  sanitizeWithdrawAmount,
   withdrawAmountIssue,
 } from './internal/withdrawAmount';
+import { sanitizeUsdInput } from '../../utils/sanitizeUsdInput';
 
 /** The amount the person is entering, carried through every phase so a failed
  * Commit still knows what was being withdrawn: the same confirmation for a
@@ -420,7 +420,7 @@ export const PredictWithdrawScreen = () => {
       }
       dispatch({
         type: 'editAmount',
-        amount: sanitizeWithdrawAmount(`${input.amount}${key}`),
+        amount: sanitizeUsdInput(`${input.amount}${key}`),
       });
     },
     [input.amount, isKeypadLocked],
@@ -432,7 +432,7 @@ export const PredictWithdrawScreen = () => {
     }
     dispatch({
       type: 'editAmount',
-      amount: sanitizeWithdrawAmount(input.amount.slice(0, -1)),
+      amount: sanitizeUsdInput(input.amount.slice(0, -1)),
     });
   }, [input.amount, isKeypadLocked]);
 

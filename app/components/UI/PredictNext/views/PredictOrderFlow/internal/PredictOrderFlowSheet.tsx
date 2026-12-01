@@ -57,6 +57,7 @@ import type {
 } from '../../../types';
 import { formatCents } from '../../../utils/formatCents';
 import { formatUsd } from '../../../utils/formatUsd';
+import { sanitizeUsdInput } from '../../../utils/sanitizeUsdInput';
 import {
   isPreviewExpired,
   type PredictOrderResolution,
@@ -289,22 +290,6 @@ export const PredictOrderFlowSheet = ({
     setIsBreakdownVisible(false);
     setPhase('input');
   }, [hasCommitted, isStale]);
-
-  const sanitizeAmount = useCallback((next: string) => {
-    const cleaned = next.replace(/[^0-9.]/gu, '');
-    const dotIndex = cleaned.indexOf('.');
-    const whole = (dotIndex === -1 ? cleaned : cleaned.slice(0, dotIndex))
-      .slice(0, 9)
-      .replace(/^0+(?=\d)/u, '');
-    if (dotIndex === -1) {
-      return whole;
-    }
-    const decimals = cleaned
-      .slice(dotIndex + 1)
-      .replace(/\./gu, '')
-      .slice(0, 2);
-    return `${whole.length > 0 ? whole : '0'}.${decimals}`;
-  }, []);
 
   /** Integer-only contract entry: digits, no leading zeros, bounded length. */
   const sanitizeContracts = useCallback(
@@ -657,18 +642,12 @@ export const PredictOrderFlowSheet = ({
       }
       leaveCommit();
       setAmount((current) => {
-        const next = sanitizeAmount(`${current}${key}`);
+        const next = sanitizeUsdInput(`${current}${key}`);
         const digitCount = next.match(/\d/gu)?.length ?? 0;
         return digitCount > 9 ? current : next;
       });
     },
-    [
-      intent.action,
-      isAmountEditable,
-      leaveCommit,
-      sanitizeAmount,
-      sanitizeContracts,
-    ],
+    [intent.action, isAmountEditable, leaveCommit, sanitizeContracts],
   );
   const handleDelete = useCallback(() => {
     if (!isAmountEditable) {
@@ -679,8 +658,8 @@ export const PredictOrderFlowSheet = ({
       return;
     }
     leaveCommit();
-    setAmount((current) => sanitizeAmount(current.slice(0, -1)));
-  }, [intent.action, isAmountEditable, leaveCommit, sanitizeAmount]);
+    setAmount((current) => sanitizeUsdInput(current.slice(0, -1)));
+  }, [intent.action, isAmountEditable, leaveCommit]);
   /** Sets a quick-amount chip's fraction of the balance, in whole cents. */
   const handleSetAmount = useCallback(
     (next: BigNumber) => {
@@ -688,9 +667,9 @@ export const PredictOrderFlowSheet = ({
         return;
       }
       leaveCommit();
-      setAmount(sanitizeAmount(toAmountInput(next)));
+      setAmount(sanitizeUsdInput(toAmountInput(next)));
     },
-    [isAmountEditable, leaveCommit, sanitizeAmount],
+    [isAmountEditable, leaveCommit],
   );
   /** Sets the whole available balance, floored to cents. The amount is the
    * maximum spend fees included, so the backend quotes a debit within it.
@@ -704,8 +683,8 @@ export const PredictOrderFlowSheet = ({
       BigNumber.ROUND_DOWN,
     );
     leaveCommit();
-    setAmount(sanitizeAmount(toAmountInput(balance)));
-  }, [availableBalance, isAmountEditable, leaveCommit, sanitizeAmount]);
+    setAmount(sanitizeUsdInput(toAmountInput(balance)));
+  }, [availableBalance, isAmountEditable, leaveCommit]);
   /** Sets a quick-contract chip's whole-contract count. */
   const handleSetContracts = useCallback(
     (next: number) => {
