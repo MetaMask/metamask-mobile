@@ -5,23 +5,24 @@ import type { Web3AuthNetwork } from '@metamask/seedless-onboarding-controller';
 import {
   AuthConnection,
   type AuthResponse,
-} from '../OAuthService/OAuthInterface';
-import { createLoginHandler } from '../OAuthService/OAuthLoginHandlers';
+} from '../../../../OAuthService/OAuthInterface';
+import { createLoginHandler } from '../../../../OAuthService/OAuthLoginHandlers';
 import {
   AuthConnectionConfig,
   AuthServerUrl,
   web3AuthNetwork,
-} from '../OAuthService/OAuthLoginHandlers/constants';
+} from '../../../../OAuthService/OAuthLoginHandlers/constants';
 import {
   decodeJwtPayload,
+  getAuthConnectionIdFromClientId,
   toBase64UrlSafe,
-} from '../OAuthService/OAuthLoginHandlers/utils';
-import { OAuthError, OAuthErrorType } from '../OAuthService/error';
-import { shouldAttemptAndroidGoogleBrowserFallback } from '../OAuthService/socialLoginAnalytics';
-import { getAuthConnectionIdFromClientId } from '../OAuthService/OAuthService';
+} from '../../../../OAuthService/OAuthLoginHandlers/utils';
+import { OAuthError, OAuthErrorType } from '../../../../OAuthService/error';
+import { shouldAttemptAndroidGoogleBrowserFallback } from '../../../../OAuthService/socialLoginAnalytics';
 import { fromByteArray } from 'react-native-quick-base64';
-import ReduxService from '../redux';
-import { selectTelegramLoginEnabled } from '../../selectors/featureFlagController/seedlessTelegramLogin';
+import ReduxService from '../../../../redux';
+import { keyBoundDigest } from './key-bound-digest';
+import { selectTelegramLoginEnabled } from '../../../../../selectors/featureFlagController/seedlessTelegramLogin';
 import type {
   Identifier,
   KeyBoundIdentifierLogin,
@@ -31,17 +32,19 @@ import type {
   SeedlessAuthData,
 } from '@metamask/mfa-recovery-controller';
 
-export const AUTH_CONNECTION_OIDC_ISSUERS: Record<AuthConnection, string> = {
+/** Maps Seedless social login connections to their escrow OIDC issuer URLs. */
+export const SOCIAL_IDENTIFIER_ISSUERS: Record<AuthConnection, string> = {
   [AuthConnection.Google]: 'https://accounts.google.com',
   [AuthConnection.Apple]: 'https://appleid.apple.com',
   [AuthConnection.Telegram]: 'https://oauth.telegram.org',
 };
 
-/** Reverse of {@link AUTH_CONNECTION_OIDC_ISSUERS}: issuer URL to connection. */
-export const OIDC_ISSUERS = Object.fromEntries(
-  Object.entries(AUTH_CONNECTION_OIDC_ISSUERS).map(
-    ([authConnection, issuer]) => [issuer, authConnection as AuthConnection],
-  ),
+/** Reverse of {@link SOCIAL_IDENTIFIER_ISSUERS}: issuer URL to connection. */
+const OIDC_ISSUERS = Object.fromEntries(
+  Object.entries(SOCIAL_IDENTIFIER_ISSUERS).map(([authConnection, issuer]) => [
+    issuer,
+    authConnection as AuthConnection,
+  ]),
 ) as Record<string, AuthConnection>;
 
 export type LoginWithNonceAndSeedlessAuth = (params: {
@@ -52,32 +55,13 @@ export type LoginWithNonceAndSeedlessAuth = (params: {
   seedlessAuthData: SeedlessAuthData;
 }>;
 
-export interface OidcIdentifierAuthProviderOptions {
+export interface SocialIdentifierAuthProviderOptions {
   /**
    * Override for tests. Production uses
    * {@link loginWithNonceAndSeedlessAuthViaHandlers}.
    */
   loginWithNonceAndSeedlessAuth?: LoginWithNonceAndSeedlessAuth;
 }
-
-/**
- * Same value the escrow checks against the ID token `nonce` claim:
- * SHA-256 of the canonical JSON `[proofPublicKey, requestHash, notAfter]`,
- * 0x-hex. `notAfter` (Unix seconds) is part of the nonce since
- * `@metamask/mfa-recovery-controller` 0.2.0, so escrows reject replays.
- *
- * `proofPublicKey` is the 0x-hex of the raw 32-byte Ed25519 public key.
- */
-export const computeKeyBoundNonce = (
-  proofPublicKeyHex: string,
-  requestHash: string,
-  notAfter: number,
-): string =>
-  bytesToHex(
-    sha256(
-      stringToBytes(JSON.stringify([proofPublicKeyHex, requestHash, notAfter])),
-    ),
-  );
 
 const parseJwtClaims = (jwt: string): Record<string, unknown> => {
   if (!jwt.split('.')[1]) {
@@ -363,16 +347,22 @@ const buildKeyBoundToken = (
 });
 
 /**
- * Builds the `identifierAuthProvider` the MFA recovery controller calls when it
- * needs a key-bound Google, Apple, or Telegram assertion for a specific request.
- *
- * Implements Core’s single provider method
- * {@link RecoveryIdentifierAuthProvider.getKeyBoundIdentifierLogin}: one social
- * login returns the key-bound token plus optional seedless auth-server data.
+ * Proves Google, Apple, and Telegram identifiers with a provider ID token whose
+ * `nonce` claim is the key-bound digest. One social login returns the key-bound
+ * token plus the seedless auth-server data, so social login and recovery share
+ * this provider.
  */
-export const createOidcIdentifierAuthProvider = ({
-  loginWithNonceAndSeedlessAuth = loginWithNonceAndSeedlessAuthViaHandlers,
-}: OidcIdentifierAuthProviderOptions = {}): RecoveryIdentifierAuthProvider => ({
+export class SocialIdentifierAuthProvider
+  implements RecoveryIdentifierAuthProvider
+{
+  readonly #loginWithNonceAndSeedlessAuth: LoginWithNonceAndSeedlessAuth;
+
+  constructor({
+    loginWithNonceAndSeedlessAuth = loginWithNonceAndSeedlessAuthViaHandlers,
+  }: SocialIdentifierAuthProviderOptions = {}) {
+    this.#loginWithNonceAndSeedlessAuth = loginWithNonceAndSeedlessAuth;
+  }
+
   async getKeyBoundIdentifierLogin({
     identifier,
     proofPublicKey,
@@ -380,15 +370,12 @@ export const createOidcIdentifierAuthProvider = ({
     notAfter,
   }: KeyBoundIdentifierTokenRequest): Promise<KeyBoundIdentifierLogin> {
     const authConnection = resolveAuthConnection(identifier);
-    const proofPublicKeyHex = bytesToHex(proofPublicKey);
-    const nonce = computeKeyBoundNonce(
-      proofPublicKeyHex,
-      requestHash,
-      notAfter,
+    const nonce = bytesToHex(
+      await keyBoundDigest(proofPublicKey, requestHash, notAfter),
     );
 
     const { providerIdToken, seedlessAuthData } =
-      await loginWithNonceAndSeedlessAuth({ authConnection, nonce });
+      await this.#loginWithNonceAndSeedlessAuth({ authConnection, nonce });
 
     const providerSubject = validateProviderIdToken(
       providerIdToken,
@@ -407,5 +394,5 @@ export const createOidcIdentifierAuthProvider = ({
       ),
       seedlessAuthData,
     };
-  },
-});
+  }
+}

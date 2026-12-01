@@ -4,7 +4,7 @@ import {
   type RecoveryLockProvider,
   type RecoveryTrustedIdentifierStore,
 } from '@metamask/mfa-recovery-controller';
-import { createOidcIdentifierAuthProvider } from '../../MfaRecovery/identifierAuthProvider';
+import { RecoveryIdentifierRouter } from './mfa-recovery-controller/auth/identifier-auth-provider';
 import Logger from '../../../util/Logger';
 import type { MessengerClientInitFunctionsByMessengerClientName } from '../types';
 
@@ -47,7 +47,7 @@ export const mfaRecoveryControllerInit: MessengerClientInitFunctionsByMessengerC
         state: persistedState.MfaRecoveryController,
         lockProvider: createUnwiredLockProviderStub(),
         trustedIdentifierStore: createUnwiredTrustedIdentifierStoreStub(),
-        identifierAuthProvider: createOidcIdentifierAuthProvider(),
+        identifierAuthProvider: new RecoveryIdentifierRouter(),
         escrows: [createUnwiredEscrowStub()],
       });
 

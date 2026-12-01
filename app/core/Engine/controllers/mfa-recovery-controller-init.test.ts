@@ -15,8 +15,8 @@ jest.mock('@metamask/mfa-recovery-controller', () => {
   };
 });
 
-jest.mock('../../MfaRecovery/identifierAuthProvider', () => ({
-  createOidcIdentifierAuthProvider: jest.fn(() => ({
+jest.mock('./mfa-recovery-controller/auth/identifier-auth-provider', () => ({
+  RecoveryIdentifierRouter: jest.fn().mockImplementation(() => ({
     getKeyBoundIdentifierLogin: jest.fn(),
   })),
 }));
@@ -178,14 +178,16 @@ describe('mfaRecoveryControllerInit', () => {
     ).rejects.toThrow('escrow.verifyReceipt is not wired');
   });
 
-  it('creates the identifier auth provider without a feature-flag gate', () => {
-    const { createOidcIdentifierAuthProvider } = jest.requireMock<{
-      createOidcIdentifierAuthProvider: jest.Mock;
-    }>('../../MfaRecovery/identifierAuthProvider');
+  it('uses the recovery identifier router as the identifier auth provider', () => {
+    const { RecoveryIdentifierRouter } = jest.requireMock<{
+      RecoveryIdentifierRouter: jest.Mock;
+    }>('./mfa-recovery-controller/auth/identifier-auth-provider');
 
     mfaRecoveryControllerInit(getInitRequestMock());
 
-    expect(createOidcIdentifierAuthProvider).toHaveBeenCalledTimes(1);
-    expect(createOidcIdentifierAuthProvider).toHaveBeenCalledWith();
+    expect(RecoveryIdentifierRouter).toHaveBeenCalledTimes(1);
+    expect(controllerMock.mock.calls[0][0].identifierAuthProvider).toBe(
+      RecoveryIdentifierRouter.mock.results[0].value,
+    );
   });
 });

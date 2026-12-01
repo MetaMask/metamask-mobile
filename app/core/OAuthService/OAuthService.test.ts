@@ -10,7 +10,7 @@ import { SET_SEEDLESS_ONBOARDING } from '../../actions/onboarding';
 import {
   getSeedlessTokensViaIdentifierLogin,
   type IdentifierLoginTokens,
-} from '../MfaRecovery/seedlessTokensViaIdentifierLogin';
+} from './seedlessTokensViaIdentifierLogin';
 
 const MOCK_JWT_TOKEN =
   'eyJhbGciOiJFUzI1NiIsInR5cCI6IkpXVCJ9.eyJlbWFpbCI6InN3bmFtOTA5QGdtYWlsLmNvbSIsInN1YiI6InN3bmFtOTA5QGdtYWlsLmNvbSIsImlzcyI6Im1ldGFtYXNrIiwiYXVkIjoibWV0YW1hc2siLCJpYXQiOjE3NDUyMDc1NjYsImVhdCI6MTc0NTIwNzg2NiwiZXhwIjoxNzQ1MjA3ODY2fQ.nXRRLB7fglRll7tMzFFCU0u7Pu6EddqEYf_DMyRgOENQ6tJ8OLtVknNf83_5a67kl_YKHFO-0PEjvJviPID6xg';
@@ -101,7 +101,7 @@ jest.mock('../../util/environment', () => ({
   getE2EByoaAuthSecret: () => mockGetE2EByoaAuthSecret(),
 }));
 
-jest.mock('../MfaRecovery/seedlessTokensViaIdentifierLogin', () => ({
+jest.mock('./seedlessTokensViaIdentifierLogin', () => ({
   getSeedlessTokensViaIdentifierLogin: jest.fn(),
 }));
 

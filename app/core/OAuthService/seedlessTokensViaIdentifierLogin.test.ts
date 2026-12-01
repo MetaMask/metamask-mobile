@@ -1,4 +1,4 @@
-import { AuthConnection } from '../OAuthService/OAuthInterface';
+import { AuthConnection } from './OAuthInterface';
 import Engine from '../Engine';
 import {
   buildOidcIdentifier,

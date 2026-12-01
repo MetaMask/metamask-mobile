@@ -1,10 +1,7 @@
 import type { Json } from '@metamask/utils';
 import Engine from '../Engine';
-import {
-  AuthConnection,
-  type AuthResponse,
-} from '../OAuthService/OAuthInterface';
-import { AUTH_CONNECTION_OIDC_ISSUERS } from './identifierAuthProvider';
+import { AuthConnection, type AuthResponse } from './OAuthInterface';
+import { SOCIAL_IDENTIFIER_ISSUERS } from '../Engine/controllers/mfa-recovery-controller/auth/social-identifier-auth-provider';
 import type {
   Identifier,
   IdentifierSession,
@@ -133,7 +130,7 @@ export function buildOidcIdentifier(params: {
   return {
     // Core registry uses `social` (not legacy `oidc`) for key-bound OIDC.
     type: 'social',
-    namespace: AUTH_CONNECTION_OIDC_ISSUERS[params.authConnection],
+    namespace: SOCIAL_IDENTIFIER_ISSUERS[params.authConnection],
     value: params.providerSubject ?? '',
     verifier: params.verifier ?? null,
   };

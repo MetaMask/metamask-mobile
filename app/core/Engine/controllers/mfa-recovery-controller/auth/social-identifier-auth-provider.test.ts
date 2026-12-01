@@ -1,24 +1,23 @@
 import { Platform } from 'react-native';
 import { bytesToHex, stringToBytes } from '@metamask/utils';
 import { sha256 } from '@noble/hashes/sha2';
-import { AuthConnection } from '../OAuthService/OAuthInterface';
-import { OAuthError, OAuthErrorType } from '../OAuthService/error';
-import { createLoginHandler } from '../OAuthService/OAuthLoginHandlers';
+import { AuthConnection } from '../../../../OAuthService/OAuthInterface';
+import { OAuthError, OAuthErrorType } from '../../../../OAuthService/error';
+import { createLoginHandler } from '../../../../OAuthService/OAuthLoginHandlers';
 import {
   appleNonceClaimCandidates,
-  computeKeyBoundNonce,
-  createOidcIdentifierAuthProvider,
   loginWithNonceAndSeedlessAuthViaHandlers,
   matchesKeyBoundClientNonce,
+  SocialIdentifierAuthProvider,
   type LoginWithNonceAndSeedlessAuth,
-} from './identifierAuthProvider';
+} from './social-identifier-auth-provider';
 import type { Identifier } from '@metamask/mfa-recovery-controller';
 
-jest.mock('../OAuthService/OAuthLoginHandlers', () => ({
+jest.mock('../../../../OAuthService/OAuthLoginHandlers', () => ({
   createLoginHandler: jest.fn(),
 }));
 
-jest.mock('../OAuthService/OAuthLoginHandlers/constants', () => ({
+jest.mock('../../../../OAuthService/OAuthLoginHandlers/constants', () => ({
   AuthServerUrl: 'https://auth.example',
   web3AuthNetwork: 'sapphire_devnet',
   GoogleWebGID: 'mock-google-web-gid',
@@ -55,34 +54,11 @@ jest.mock('../OAuthService/OAuthLoginHandlers/constants', () => ({
   },
 }));
 
-jest.mock('../OAuthService/OAuthService', () => ({
-  getAuthConnectionIdFromClientId: jest.fn(
-    ({
-      clientId,
-      authConnection,
-      authConnectionConfig,
-    }: {
-      clientId: string;
-      authConnection: string;
-      authConnectionConfig: Record<
-        string,
-        Record<
-          string,
-          { authConnectionId: string; groupedAuthConnectionId?: string }
-        >
-      >;
-    }) => {
-      const platform = clientId === 'mock-google-web-gid' ? 'android' : 'ios';
-      return authConnectionConfig[platform][authConnection];
-    },
-  ),
-}));
-
 const mockSelectTelegramLoginEnabled = jest.fn(
   (_state?: unknown): boolean => true,
 );
 jest.mock(
-  '../../selectors/featureFlagController/seedlessTelegramLogin',
+  '../../../../../selectors/featureFlagController/seedlessTelegramLogin',
   () => ({
     // Wrapper keeps the outer mock usable under jest.mock hoisting.
     selectTelegramLoginEnabled: (state: unknown): boolean =>
@@ -90,7 +66,7 @@ jest.mock(
   }),
 );
 
-jest.mock('../redux', () => ({
+jest.mock('../../../../redux', () => ({
   __esModule: true,
   default: {
     store: {
@@ -99,7 +75,7 @@ jest.mock('../redux', () => ({
   },
 }));
 
-jest.mock('../../util/device', () => ({
+jest.mock('../../../../../util/device', () => ({
   __esModule: true,
   default: {
     isAndroid: jest.fn(() => false),
@@ -203,27 +179,6 @@ const authServerResponse = (
   indexes: [],
   endpoints: {},
   ...overrides,
-});
-
-describe('computeKeyBoundNonce', () => {
-  it('hashes the canonical [proofPublicKeyHex, requestHash, notAfter] array', () => {
-    const expected = bytesToHex(
-      sha256(
-        stringToBytes(
-          JSON.stringify([PROOF_PUBLIC_KEY_HEX, REQUEST_HASH, NOT_AFTER]),
-        ),
-      ),
-    );
-
-    const nonce = computeKeyBoundNonce(
-      PROOF_PUBLIC_KEY_HEX,
-      REQUEST_HASH,
-      NOT_AFTER,
-    );
-
-    expect(nonce).toBe(expected);
-    expect(nonce).toMatch(/^0x[0-9a-f]{64}$/u);
-  });
 });
 
 describe('loginWithNonceAndSeedlessAuthViaHandlers', () => {
@@ -580,11 +535,14 @@ describe('loginWithNonceAndSeedlessAuthViaHandlers', () => {
   });
 });
 
-describe('createOidcIdentifierAuthProvider', () => {
-  const expectedNonce = computeKeyBoundNonce(
-    PROOF_PUBLIC_KEY_HEX,
-    REQUEST_HASH,
-    NOT_AFTER,
+describe('SocialIdentifierAuthProvider', () => {
+  // The escrow's key-bound nonce: SHA-256 of [proofPublicKey, requestHash, notAfter].
+  const expectedNonce = bytesToHex(
+    sha256(
+      stringToBytes(
+        JSON.stringify([PROOF_PUBLIC_KEY_HEX, REQUEST_HASH, NOT_AFTER]),
+      ),
+    ),
   );
 
   const mockSeedlessLogin = (
@@ -614,7 +572,7 @@ describe('createOidcIdentifierAuthProvider', () => {
     identifier: Identifier,
     loginWithNonceAndSeedlessAuth: LoginWithNonceAndSeedlessAuth = jest.fn(),
   ) =>
-    createOidcIdentifierAuthProvider({
+    new SocialIdentifierAuthProvider({
       loginWithNonceAndSeedlessAuth,
     }).getKeyBoundIdentifierLogin({
       identifier,
@@ -631,7 +589,7 @@ describe('createOidcIdentifierAuthProvider', () => {
   });
 
   it('exposes only getKeyBoundIdentifierLogin', () => {
-    const provider = createOidcIdentifierAuthProvider();
+    const provider = new SocialIdentifierAuthProvider();
 
     expect(provider.getKeyBoundIdentifierLogin).toEqual(expect.any(Function));
     expect(provider).not.toHaveProperty('getKeyBoundIdentifierToken');

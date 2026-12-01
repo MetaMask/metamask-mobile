@@ -27,8 +27,8 @@ import {
   web3AuthNetwork as currentWeb3AuthNetwork,
   SupportedPlatforms,
   AUTH_SERVER_MARKETING_OPT_IN_PATH,
-  GoogleWebGID,
 } from './OAuthLoginHandlers/constants';
+import { getAuthConnectionIdFromClientId } from './OAuthLoginHandlers/utils';
 import { QAMockOAuthService } from './QAMockOAuthService';
 import {
   OAuthError,
@@ -56,7 +56,6 @@ import {
 } from './oauthLifecycleTracking';
 import ReduxService from '../redux';
 import { setSeedlessOnboarding } from '../../actions/onboarding';
-import Device from '../../util/device';
 
 /** Auth-server tokens and user info from the social login token step. */
 interface SocialLoginTokens {
@@ -86,24 +85,6 @@ export interface OAuthServiceConfig {
   web3AuthNetwork: Web3AuthNetwork;
   authServerUrl: string;
 }
-
-/**
- * Maps an OAuth client id to the Seedless auth-connection ids used at wallet
- * creation. Modern iOS Google (`GoogleWebGID`) must resolve to the Android
- * connection ids so refresh stays compatible with existing vaults.
- */
-export const getAuthConnectionIdFromClientId = (params: {
-  clientId: string;
-  authConnection: AuthConnection;
-  authConnectionConfig: OAuthServiceConfig['authConnectionConfig'];
-}): { authConnectionId: string; groupedAuthConnectionId?: string } => {
-  const { clientId, authConnection, authConnectionConfig } = params;
-
-  if (Device.isAndroid() || clientId === GoogleWebGID) {
-    return authConnectionConfig[SupportedPlatforms.Android][authConnection];
-  }
-  return authConnectionConfig[SupportedPlatforms.IOS][authConnection];
-};
 
 interface OAuthServiceLocalState {
   userId?: string;
@@ -312,9 +293,10 @@ export class OAuthService {
       loginHandler,
       parentTraceContext,
       async () => {
-        // Lazy import avoids an OAuthService <-> MfaRecovery module cycle.
+        // Lazy import keeps Engine, which the identifier login reads, out of
+        // OAuthService's load-time imports.
         const { getSeedlessTokensViaIdentifierLogin } = await import(
-          '../MfaRecovery/seedlessTokensViaIdentifierLogin'
+          './seedlessTokensViaIdentifierLogin'
         );
         return getSeedlessTokensViaIdentifierLogin({
           authConnection,
