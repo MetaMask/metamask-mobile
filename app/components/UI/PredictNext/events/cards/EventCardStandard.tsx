@@ -137,11 +137,11 @@ const getTrendingRows = (markets: readonly PredictMarket[]): TrendingRow[] =>
 
 const LiveMarker = ({ eventId }: { eventId: string }) => (
   <Box
-    twClassName="flex-row items-center gap-1"
+    className="flex-row items-center gap-1"
     testID={`predict-next-event-live-${eventId}`}
   >
     <Box
-      twClassName="h-2 w-2 rounded-full bg-success-default"
+      className="size-2 rounded-full bg-success-default"
       testID={`predict-next-event-live-dot-${eventId}`}
     />
     <Text

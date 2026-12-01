@@ -93,7 +93,7 @@ export const MpcMoneyDeveloperOptionsSection = () => {
 
   return (
     <Box
-      twClassName="gap-2"
+      className="gap-2"
       testID={MpcMoneyDeveloperOptionsSelectorsIDs.SECTION}
     >
       <Text variant={TextVariant.HeadingLg} style={styles.heading}>
