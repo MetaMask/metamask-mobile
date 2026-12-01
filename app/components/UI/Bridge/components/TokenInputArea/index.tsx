@@ -84,6 +84,20 @@ const createStyles = ({
       flexDirection: 'row',
       justifyContent: 'space-between',
       alignItems: 'center',
+      padding: 0,
+    },
+    columnLeft: {
+      flexDirection: 'column',
+      justifyContent: 'space-between',
+      gap: 8,
+      flex: 1,
+      minWidth: 0,
+    },
+    columnRight: {
+      flexDirection: 'column',
+      justifyContent: 'space-between',
+      alignItems: 'flex-end',
+      gap: 8,
     },
     amountContainer: {
       flex: 1,
@@ -414,8 +428,8 @@ export const TokenInputArea = forwardRef<
 
     return (
       <Box style={style}>
-        <Box style={styles.content} gap={2}>
-          <Box style={styles.row}>
+        <Box style={styles.row}>
+          <Box style={styles.columnLeft}>
             <Box
               style={styles.amountContainer}
               onLayout={hideAmount ? undefined : onContainerLayout}
@@ -476,58 +490,60 @@ export const TokenInputArea = forwardRef<
                 </Box>
               )}
             </Box>
-            {token ? (
-              <TokenButton
-                symbol={token?.symbol}
-                iconUrl={token?.image}
-                networkImageSource={networkImageSource}
-                networkName={networkName}
-                testID={testID}
-                onPress={handleTokenButtonPress}
-                securityBadgeAssetId={tokenSecurityBadgeAssetId}
-                isMoneyToken={token?.isMoneyToken}
-              />
+            {hideAmount ? null : isLoading ? (
+              <Skeleton width={80} height={24} />
             ) : (
-              <Button
-                variant={ButtonVariant.Primary}
-                onPress={handleTokenButtonPress}
-                testID={testID}
-              >
-                {strings(tokenButtonText)}
-              </Button>
+              <Box style={styles.currencyContainer}>
+                <TouchableOpacity
+                  style={styles.secondaryValueContainer}
+                  onPress={onAmountTypeTogglePress}
+                  disabled={!onAmountTypeTogglePress}
+                  testID={
+                    onAmountTypeTogglePress ? amountTypeToggleTestID : undefined
+                  }
+                >
+                  {shouldShowSecondaryAmount ? (
+                    <Text color={TextColor.Alternative}>
+                      {secondaryAmountDisplayValue}
+                    </Text>
+                  ) : null}
+                  {onAmountTypeTogglePress ? (
+                    <Icon
+                      name={IconName.SwapVertical}
+                      size={IconSize.Sm}
+                      color={IconColor.Alternative}
+                    />
+                  ) : null}
+                </TouchableOpacity>
+              </Box>
             )}
           </Box>
           {hideAmount ? null : (
-            <Box style={styles.row}>
+            <Box style={styles.columnRight}>
               {isLoading ? (
                 <Skeleton width={80} height={24} />
               ) : (
                 <>
-                  <Box style={styles.currencyContainer}>
-                    <TouchableOpacity
-                      style={styles.secondaryValueContainer}
-                      onPress={onAmountTypeTogglePress}
-                      disabled={!onAmountTypeTogglePress}
-                      testID={
-                        onAmountTypeTogglePress
-                          ? amountTypeToggleTestID
-                          : undefined
-                      }
+                  {token ? (
+                    <TokenButton
+                      symbol={token?.symbol}
+                      iconUrl={token?.image}
+                      networkImageSource={networkImageSource}
+                      networkName={networkName}
+                      testID={testID}
+                      onPress={handleTokenButtonPress}
+                      securityBadgeAssetId={tokenSecurityBadgeAssetId}
+                      isMoneyToken={token?.isMoneyToken}
+                    />
+                  ) : (
+                    <Button
+                      variant={ButtonVariant.Primary}
+                      onPress={handleTokenButtonPress}
+                      testID={testID}
                     >
-                      {shouldShowSecondaryAmount ? (
-                        <Text color={TextColor.Alternative}>
-                          {secondaryAmountDisplayValue}
-                        </Text>
-                      ) : null}
-                      {onAmountTypeTogglePress ? (
-                        <Icon
-                          name={IconName.SwapVertical}
-                          size={IconSize.Sm}
-                          color={IconColor.Alternative}
-                        />
-                      ) : null}
-                    </TouchableOpacity>
-                  </Box>
+                      {strings(tokenButtonText)}
+                    </Button>
+                  )}
                   <Box
                     flexDirection={
                       tokenType === TokenInputAreaType.Source &&
