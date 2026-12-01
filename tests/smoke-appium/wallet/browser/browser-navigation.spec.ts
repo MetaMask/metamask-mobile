@@ -19,6 +19,8 @@ import { Utilities } from '../../../framework/index.js';
 import { PlatformDetector } from '../../../framework/PlatformLocator.js';
 import { TestSpecificMock } from '../../../framework/types.js';
 import { setupMockRequest } from '../../../api-mocking/helpers/mockHelpers.js';
+import { setupRemoteFeatureFlagsMock } from '../../../api-mocking/helpers/remoteFeatureFlagsHelper.js';
+import { remoteFeatureFlagSocialV1 } from '../../../api-mocking/mock-responses/feature-flags-mocks.js';
 import {
   ENS_IPFS_CID_V0,
   ensResolutionMock,
@@ -27,10 +29,22 @@ import {
 const INVALID_URL = 'https://quackquakc.easq';
 
 /**
+ * Keeps the legacy wallet home: the Social V1 home slows wallet-home UI calls
+ * ~10x on CI and is not under test here.
+ */
+const socialV1OffMock: TestSpecificMock = async (mockServer) => {
+  await setupRemoteFeatureFlagsMock(
+    mockServer,
+    remoteFeatureFlagSocialV1('control'),
+  );
+};
+
+/**
  * Mocks the invalid URL request so it doesn't trigger the unmocked-request guard.
  * Also provides a catch-all for background HyperLiquid API calls not covered by defaults.
  */
 const invalidUrlMock: TestSpecificMock = async (mockServer) => {
+  await socialV1OffMock(mockServer);
   await setupMockRequest(mockServer, {
     requestMethod: 'GET',
     url: INVALID_URL,
@@ -102,6 +116,7 @@ appiumTest.describe(SmokeBrowser('Browser Navigation'), () => {
     'resolves and displays ENS website (vitalik.eth)',
     async ({ driver: _driver, currentDeviceDetails }) => {
       const ensTestMock: TestSpecificMock = async (mockServer) => {
+        await socialV1OffMock(mockServer);
         await ensResolutionMock(mockServer);
         await setupMockRequest(mockServer, {
           requestMethod: 'POST',
@@ -165,6 +180,7 @@ appiumTest.describe(SmokeBrowser('Browser Navigation'), () => {
           fixture: new FixtureBuilder().build(),
           restartDevice: true,
           currentDeviceDetails,
+          testSpecificMock: socialV1OffMock,
         },
         async () => {
           await loginToAppPlaywright({ scenarioType: 'e2e' });

@@ -276,6 +276,9 @@ class TabBarComponent {
     }
     await Gestures.waitAndTap(WalletView.hamburgerMenuButton, {
       elemDescription: 'Hamburger Menu Button',
+      // Just probed visible; re-reading displayed/enabled on wallet home costs ~35s on CI.
+      checkForDisplayed: !isWalletHeaderVisible,
+      checkEnabled: !isWalletHeaderVisible,
     });
     await AccountMenu.tapActivity();
   }

@@ -11,6 +11,8 @@ import { getDappUrl } from '../../../framework/fixtures/FixtureUtils.js';
 import { DappVariants } from '../../../framework/Constants.js';
 import { TestSpecificMock } from '../../../framework/types.js';
 import { setupMockRequest } from '../../../api-mocking/helpers/mockHelpers.js';
+import { setupRemoteFeatureFlagsMock } from '../../../api-mocking/helpers/remoteFeatureFlagsHelper.js';
+import { remoteFeatureFlagSocialV1 } from '../../../api-mocking/mock-responses/feature-flags-mocks.js';
 import Browser from '../../../page-objects/Browser/BrowserView.js';
 import { Assertions } from '../../../framework/index.js';
 
@@ -27,6 +29,13 @@ const PHISHING_FIXTURES_PATH = path.resolve(
  */
 function createPhishingMock(domain: string): TestSpecificMock {
   return async (mockServer: Mockttp) => {
+    // Keep the legacy wallet home: the Social V1 home slows wallet-home UI
+    // calls ~10x on CI and is not under test here.
+    await setupRemoteFeatureFlagsMock(
+      mockServer,
+      remoteFeatureFlagSocialV1('control'),
+    );
+
     // Mock the dapp-scanning API to return BLOCK for the domain
     await setupMockRequest(mockServer, {
       requestMethod: 'GET',

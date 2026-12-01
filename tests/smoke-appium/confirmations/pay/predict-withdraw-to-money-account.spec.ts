@@ -24,6 +24,7 @@ import FooterActions from '../../../page-objects/Browser/Confirmations/FooterAct
 import ActivitiesView from '../../../page-objects/Transactions/ActivitiesView.js';
 import ActivityDetails from '../../../page-objects/Transactions/ActivityDetails.js';
 import { setupRemoteFeatureFlagsMock } from '../../../api-mocking/helpers/remoteFeatureFlagsHelper.js';
+import { remoteFeatureFlagSocialV1 } from '../../../api-mocking/mock-responses/feature-flags-mocks.js';
 import { predictWithdrawToMoneyAccountFlags } from '../../../api-mocking/mock-responses/pay/feature-flag-mocks.js';
 import { PREDICT_WITHDRAW_TO_MONEY_ACCOUNT_MOCKS } from '../../../api-mocking/mock-responses/pay/predict-withdraw-mocks.js';
 import { applyTokenHoldingsMocks } from '../../../api-mocking/mock-responses/pay/holdings-mocks.js';
@@ -68,10 +69,11 @@ appiumTest.describe(
             restartDevice: true,
             disableLocalNodes: true,
             testSpecificMock: async (mockServer: Mockttp) => {
-              await setupRemoteFeatureFlagsMock(
-                mockServer,
-                predictWithdrawToMoneyAccountFlags(),
-              );
+              // Social V1 home slows wallet-home UI calls ~10x on CI; not under test here.
+              await setupRemoteFeatureFlagsMock(mockServer, {
+                ...predictWithdrawToMoneyAccountFlags(),
+                ...remoteFeatureFlagSocialV1('control'),
+              });
               await applyTokenHoldingsMocks(mockServer, PREDICT_MONEY_HOLDINGS);
               await PREDICT_WITHDRAW_TO_MONEY_ACCOUNT_MOCKS(mockServer);
             },
