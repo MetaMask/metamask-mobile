@@ -7,7 +7,7 @@ import {
 } from '@metamask/design-system-react-native';
 import useNotificationToast, {
   NOTIFICATION_TOAST_ANIMATION_MS as ANIMATION_MS,
-  NOTIFICATION_TOAST_DEFAULT_DURATION_MS,
+  NOTIFICATION_TOAST_VISIBILITY_DURATION_MS,
 } from './useNotificationToast';
 
 const mockToast = jest.mocked(toast);
@@ -22,6 +22,9 @@ const renderNotificationToast = (params: Partial<HookParams> = {}) =>
   });
 
 const lastToastOptions = () => mockToast.mock.calls.at(-1)?.[0] ?? {};
+
+const QUEUE_ADVANCE_MS =
+  NOTIFICATION_TOAST_VISIBILITY_DURATION_MS + ANIMATION_MS * 2;
 
 const advance = (ms: number) =>
   act(() => {
@@ -38,15 +41,22 @@ describe('useNotificationToast', () => {
     jest.useRealTimers();
   });
 
-  it('shows a persistent toast without a close button', () => {
+  it('shows a completed notification as a timed toast without a close button', () => {
     renderNotificationToast();
 
     expect(mockToast).toHaveBeenCalledTimes(1);
     expect(lastToastOptions()).toMatchObject({
-      hasNoTimeout: true,
+      hasNoTimeout: false,
       showCloseButton: false,
       severity: ToastSeverity.Success,
     });
+    expect(lastToastOptions()).not.toHaveProperty('timeoutMs');
+  });
+
+  it('shows a pending notification without a timeout', () => {
+    renderNotificationToast({ status: 'pending' });
+
+    expect(lastToastOptions()).toMatchObject({ hasNoTimeout: true });
   });
 
   it('shows the provided title and description', () => {
@@ -110,45 +120,59 @@ describe('useNotificationToast', () => {
     });
   });
 
-  describe('auto-dismiss', () => {
-    it('dismisses the toast and completes after the requested duration', () => {
-      const onDismissComplete = jest.fn();
-      renderNotificationToast({ dismissDuration: 3000, onDismissComplete });
-
-      advance(3000 + ANIMATION_MS - 1);
-      expect(mockDismiss).not.toHaveBeenCalled();
-
-      advance(1);
-      expect(mockDismiss).toHaveBeenCalledTimes(1);
-      expect(onDismissComplete).not.toHaveBeenCalled();
-
-      advance(ANIMATION_MS);
-      expect(onDismissComplete).toHaveBeenCalledTimes(1);
-    });
-
-    it('falls back to the design system duration when none is given', () => {
+  describe('queue advance', () => {
+    it('advances the queue after the fixed display time without dismissing the toast', () => {
       const onDismissComplete = jest.fn();
       renderNotificationToast({ onDismissComplete });
 
-      advance(NOTIFICATION_TOAST_DEFAULT_DURATION_MS + ANIMATION_MS * 2);
+      advance(QUEUE_ADVANCE_MS - 1);
+      expect(onDismissComplete).not.toHaveBeenCalled();
 
-      expect(mockDismiss).toHaveBeenCalledTimes(1);
+      advance(1);
+      expect(onDismissComplete).toHaveBeenCalledTimes(1);
+      expect(mockDismiss).not.toHaveBeenCalled();
+    });
+
+    it('does not advance the queue for a pending toast', () => {
+      const onDismissComplete = jest.fn();
+      renderNotificationToast({ status: 'pending', onDismissComplete });
+
+      advance(60_000);
+
+      expect(onDismissComplete).not.toHaveBeenCalled();
+      expect(mockDismiss).not.toHaveBeenCalled();
+    });
+
+    it('turns a pending toast into the final toast and restarts the queue timer', () => {
+      const onDismissComplete = jest.fn();
+      const { rerender } = renderNotificationToast({
+        status: 'pending',
+        onDismissComplete,
+      });
+
+      advance(10_000);
+      rerender({ ...baseParams, status: 'success', onDismissComplete });
+
+      expect(mockToast).toHaveBeenCalledTimes(2);
+      expect(lastToastOptions()).toMatchObject({
+        hasNoTimeout: false,
+        severity: ToastSeverity.Success,
+        startAccessory: undefined,
+      });
+      expect(mockDismiss).not.toHaveBeenCalled();
+
+      advance(QUEUE_ADVANCE_MS);
       expect(onDismissComplete).toHaveBeenCalledTimes(1);
     });
 
-    it('restarts the timer when the toast is replaced', () => {
+    it('restarts the queue timer when a timed toast is replaced', () => {
       const onDismissComplete = jest.fn();
-      const params = { dismissDuration: 1000, onDismissComplete };
-      const { rerender } = renderNotificationToast({
-        ...params,
-        status: 'pending',
-      });
+      const { rerender } = renderNotificationToast({ onDismissComplete });
 
-      advance(1000);
-      rerender({ ...baseParams, ...params });
-      advance(ANIMATION_MS);
+      advance(QUEUE_ADVANCE_MS - 1);
+      rerender({ ...baseParams, id: 'n2', onDismissComplete });
+      advance(1);
 
-      expect(mockDismiss).not.toHaveBeenCalled();
       expect(onDismissComplete).not.toHaveBeenCalled();
     });
   });
@@ -166,11 +190,7 @@ describe('useNotificationToast', () => {
       (propsKey) => {
         const onPress = jest.fn();
         const onDismissComplete = jest.fn();
-        renderNotificationToast({
-          dismissDuration: 1000,
-          onPress,
-          onDismissComplete,
-        });
+        renderNotificationToast({ onPress, onDismissComplete });
 
         act(() => {
           lastToastOptions()[propsKey]?.onPress?.({} as never);
@@ -179,7 +199,7 @@ describe('useNotificationToast', () => {
         expect(mockDismiss).toHaveBeenCalledTimes(1);
         expect(onPress).toHaveBeenCalledTimes(1);
 
-        advance(10_000);
+        advance(QUEUE_ADVANCE_MS);
         expect(mockDismiss).toHaveBeenCalledTimes(1);
         expect(onDismissComplete).not.toHaveBeenCalled();
       },
@@ -193,11 +213,17 @@ describe('useNotificationToast', () => {
       expect(mockDismiss).toHaveBeenCalledTimes(1);
     });
 
-    it('does not dismiss again once the toast has already been dismissed', () => {
-      const { unmount } = renderNotificationToast({ dismissDuration: 1000 });
-      advance(1000 + ANIMATION_MS);
+    it('does not dismiss once the toast has left the screen on its own', () => {
+      const { unmount } = renderNotificationToast();
+      advance(QUEUE_ADVANCE_MS);
 
       unmount();
+
+      expect(mockDismiss).not.toHaveBeenCalled();
+    });
+
+    it('dismisses a pending toast that never resolved', () => {
+      renderNotificationToast({ status: 'pending' }).unmount();
 
       expect(mockDismiss).toHaveBeenCalledTimes(1);
     });

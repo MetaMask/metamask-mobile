@@ -8,17 +8,14 @@ const mockToast = jest.mocked(toast);
 const renderSimpleNotification = (
   currentNotification: Record<string, unknown>,
   {
-    dismissDuration,
     onDismissComplete = jest.fn(),
   }: {
-    dismissDuration?: number;
     onDismissComplete?: () => void;
   } = {},
 ) =>
   render(
     <SimpleNotification
       currentNotification={currentNotification}
-      dismissDuration={dismissDuration}
       onDismissComplete={onDismissComplete}
     />,
   );
@@ -50,16 +47,16 @@ describe('SimpleNotification', () => {
     );
   });
 
-  it('completes the dismissal after the requested duration', () => {
+  it('advances the queue without dismissing the toast itself', () => {
     const onDismissComplete = jest.fn();
     renderSimpleNotification(
       { id: 'n1', status: 'simple_notification', title: 'Title' },
-      { dismissDuration: 1000, onDismissComplete },
+      { onDismissComplete },
     );
 
-    jest.advanceTimersByTime(2000);
+    jest.advanceTimersByTime(10_000);
 
-    expect(toast.dismiss).toHaveBeenCalledTimes(1);
     expect(onDismissComplete).toHaveBeenCalledTimes(1);
+    expect(toast.dismiss).not.toHaveBeenCalled();
   });
 });

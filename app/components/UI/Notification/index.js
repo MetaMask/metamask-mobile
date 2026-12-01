@@ -63,8 +63,9 @@ function Notification({
     // The notification toast normally dequeues via onDismissComplete once it
     // has been dismissed. Keep this fallback so the Redux queue still advances
     // if that callback never fires (for example, a toast replaced by another
-    // feature's toast or an unmount edge case). The extra second gives the
-    // exit animation time to finish first.
+    // feature's toast or an unmount edge case). It also bounds how long a
+    // pending toast, which has no timeout of its own, can stay on screen. The
+    // extra second gives the exit animation time to finish first.
     const timeoutId = setTimeout(() => {
       handleDismissComplete();
     }, dismissDuration + 1000);
@@ -82,7 +83,6 @@ function Notification({
       <TransactionNotification
         onClose={hideCurrentNotification}
         onDismissComplete={handleDismissComplete}
-        dismissDuration={currentNotification.autodismiss}
         currentNotification={currentNotification}
       />
     );
@@ -90,7 +90,6 @@ function Notification({
     return (
       <SimpleNotification
         onDismissComplete={handleDismissComplete}
-        dismissDuration={currentNotification.autodismiss}
         currentNotification={currentNotification}
       />
     );

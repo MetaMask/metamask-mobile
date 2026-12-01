@@ -73,7 +73,6 @@ const renderTransactionNotification = (
       }}
       onClose={jest.fn()}
       onDismissComplete={onDismissComplete}
-      dismissDuration={5000}
     />,
     {
       state: {
@@ -132,7 +131,7 @@ describe('TransactionNotification', () => {
 
     await waitFor(() => expect(mockToast).toHaveBeenCalledTimes(1));
     expect(lastToastOptions()).toMatchObject({
-      hasNoTimeout: true,
+      hasNoTimeout: false,
       severity: ToastSeverity.Success,
     });
   });

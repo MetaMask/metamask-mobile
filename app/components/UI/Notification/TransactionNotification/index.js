@@ -38,7 +38,6 @@ function TransactionNotification(props) {
     currentNotification,
     onClose,
     onDismissComplete,
-    dismissDuration,
     transactions,
     smartTransactions,
   } = props;
@@ -173,7 +172,6 @@ function TransactionNotification(props) {
       ...currentNotification.transaction,
       title: transactionElement?.notificationKey,
     },
-    dismissDuration,
     enabled:
       !shouldSkipSubmittedSmartTransaction &&
       resolvedNotificationKey === currentNotificationKey,
@@ -187,7 +185,6 @@ function TransactionNotification(props) {
 TransactionNotification.propTypes = {
   onClose: PropTypes.func,
   onDismissComplete: PropTypes.func,
-  dismissDuration: PropTypes.number,
   currentNotification: PropTypes.object,
   swapsTransactions: PropTypes.object,
   /**

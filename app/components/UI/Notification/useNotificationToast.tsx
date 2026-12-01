@@ -12,10 +12,12 @@ import {
 } from './getNotificationToastContent';
 
 /**
- * Time the design system `Toast` stays on screen when a notification does not
- * ask for a specific duration. Matches the design system default.
+ * Time a timed design system toast stays on screen. The `Toaster` does not
+ * accept a custom duration; this mirrors its fixed `TOAST_VISIBILITY_DURATION`
+ * (2750ms in `@metamask/design-system-shared`, which this app does not import
+ * directly and the react-native package does not re-export).
  */
-export const NOTIFICATION_TOAST_DEFAULT_DURATION_MS = 2750;
+export const NOTIFICATION_TOAST_VISIBILITY_DURATION_MS = 2750;
 
 /**
  * Entrance and exit spring duration of the design system `Toaster`. The
@@ -29,13 +31,14 @@ interface UseNotificationToastParams {
   id?: string;
   status?: NotificationToastStatus;
   data?: NotificationToastData;
-  /** How long the toast stays visible, in ms. */
-  dismissDuration?: number;
   /** When false the toast is not shown, and an active one is dismissed. */
   enabled?: boolean;
   /** Called when the toast is pressed. The toast is dismissed first. */
   onPress?: () => void;
-  /** Called once the toast has finished leaving the screen on its own. */
+  /**
+   * Called once a timed toast has finished leaving the screen on its own. It
+   * is not called for pending toasts, which stay until their status changes.
+   */
   onDismissComplete?: () => void;
 }
 
@@ -55,16 +58,16 @@ const dismissToast = (): void => {
  * Presents a notification from the legacy Redux notification queue through the
  * design system `toast()` API.
  *
- * The `Toaster` only auto-dismisses after its own fixed duration and reports
- * nothing when it hides, so the toast is shown without a timeout and the hook
- * owns the dismiss timer. That keeps per-notification durations and lets the
- * queue advance through `onDismissComplete`.
+ * Completed notifications use the `Toaster`'s own fixed auto-dismiss. Pending
+ * notifications (spinner) have no timeout and stay until the status changes and
+ * replaces them. The `Toaster` reports nothing when it hides, so a timer that
+ * never dismisses anything advances the queue through `onDismissComplete` once
+ * the toast has left the screen.
  */
 const useNotificationToast = ({
   id,
   status,
   data,
-  dismissDuration,
   enabled = true,
   onPress,
   onDismissComplete,
@@ -73,8 +76,7 @@ const useNotificationToast = ({
     getNotificationToastContent(status, data);
 
   const isShownRef = useRef(false);
-  const dismissTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const completeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const queueTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const onPressRef = useRef(onPress);
   onPressRef.current = onPress;
   const onDismissCompleteRef = useRef(onDismissComplete);
@@ -82,13 +84,9 @@ const useNotificationToast = ({
   const hasOnPress = Boolean(onPress);
 
   const clearTimers = useCallback((): void => {
-    if (dismissTimerRef.current !== null) {
-      clearTimeout(dismissTimerRef.current);
-      dismissTimerRef.current = null;
-    }
-    if (completeTimerRef.current !== null) {
-      clearTimeout(completeTimerRef.current);
-      completeTimerRef.current = null;
+    if (queueTimerRef.current !== null) {
+      clearTimeout(queueTimerRef.current);
+      queueTimerRef.current = null;
     }
   }, []);
 
@@ -119,32 +117,29 @@ const useNotificationToast = ({
           spinnerIconProps={{ size: IconSize.Lg }}
         />
       ) : undefined,
-      hasNoTimeout: true,
+      hasNoTimeout: isPending,
       showCloseButton: false,
       titleProps: pressProps,
       descriptionProps: pressProps,
     });
     isShownRef.current = true;
 
-    dismissTimerRef.current = setTimeout(
-      () => {
-        dismissTimerRef.current = null;
-        isShownRef.current = false;
-        dismissToast();
-        completeTimerRef.current = setTimeout(() => {
-          completeTimerRef.current = null;
+    if (!isPending) {
+      queueTimerRef.current = setTimeout(
+        () => {
+          queueTimerRef.current = null;
+          isShownRef.current = false;
           onDismissCompleteRef.current?.();
-        }, NOTIFICATION_TOAST_ANIMATION_MS);
-      },
-      (dismissDuration ?? NOTIFICATION_TOAST_DEFAULT_DURATION_MS) +
-        NOTIFICATION_TOAST_ANIMATION_MS,
-    );
+        },
+        NOTIFICATION_TOAST_ANIMATION_MS * 2 +
+          NOTIFICATION_TOAST_VISIBILITY_DURATION_MS,
+      );
+    }
 
     return clearTimers;
   }, [
     clearTimers,
     description,
-    dismissDuration,
     enabled,
     hasOnPress,
     id,
