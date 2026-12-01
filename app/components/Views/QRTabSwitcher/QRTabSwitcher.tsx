@@ -296,6 +296,7 @@ const QRTabSwitcher = () => {
             iconName: IconName.Close,
             size: ButtonIconSize.Md,
             onPress: goBack,
+            testID: 'qr-scanner-back-button',
           },
         ]}
       />
