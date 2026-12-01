@@ -1,9 +1,6 @@
-import React from 'react';
 import { renderHook, act } from '@testing-library/react-hooks';
+import { toast, ToastSeverity } from '@metamask/design-system-react-native';
 import Routes from '../../../../constants/navigation/Routes';
-import { ToastContext } from '../../../../component-library/components/Toast/Toast.context';
-import { ToastVariants } from '../../../../component-library/components/Toast';
-import { IconName } from '../../../../component-library/components/Icons/Icon';
 import Engine from '../../../../core/Engine';
 import { usePredictActionGuard } from './usePredictActionGuard';
 
@@ -26,15 +23,6 @@ jest.mock('../../../../core/Engine', () => ({
   },
 }));
 
-jest.mock('../../../../util/theme', () => ({
-  useAppThemeFromContext: () => ({
-    colors: {
-      error: { default: 'error-default' },
-      accent04: { normal: 'accent04-normal' },
-    },
-  }),
-}));
-
 jest.mock('../../../../../locales/i18n', () => ({
   strings: (key: string) => key,
 }));
@@ -42,21 +30,8 @@ jest.mock('../../../../../locales/i18n', () => ({
 const mockTrackGeoBlockTriggered = Engine.context.PredictController
   .trackGeoBlockTriggered as jest.Mock;
 
-const mockShowToast = jest.fn();
-const mockCloseToast = jest.fn();
-const mockToastRef = {
-  current: {
-    showToast: mockShowToast,
-    closeToast: mockCloseToast,
-  },
-};
-
-const wrapper = ({ children }: { children: React.ReactNode }) =>
-  React.createElement(
-    ToastContext.Provider,
-    { value: { toastRef: mockToastRef } },
-    children,
-  );
+const mockShowToast = jest.mocked(toast);
+const mockCloseToast = jest.mocked(toast.dismiss);
 
 const eligibleEligibility = {
   status: 'eligible' as const,
@@ -87,8 +62,8 @@ const checkingEligibility = {
 };
 
 const getRetryHandler = () => {
-  const toast = mockShowToast.mock.calls[0][0];
-  return toast.linkButtonOptions.onPress as () => Promise<void>;
+  const options = mockShowToast.mock.calls[0][0];
+  return options.actionButtonOnPress as () => Promise<void>;
 };
 
 describe('usePredictActionGuard', () => {
@@ -111,9 +86,8 @@ describe('usePredictActionGuard', () => {
 
   describe('when user is eligible', () => {
     it('executes action without navigation', async () => {
-      const { result } = renderHook(
-        () => usePredictActionGuard({ navigation: mockNavigation }),
-        { wrapper },
+      const { result } = renderHook(() =>
+        usePredictActionGuard({ navigation: mockNavigation }),
       );
       const mockAction = jest.fn();
 
@@ -126,18 +100,16 @@ describe('usePredictActionGuard', () => {
     });
 
     it('returns correct eligibility state', () => {
-      const { result } = renderHook(
-        () => usePredictActionGuard({ navigation: mockNavigation }),
-        { wrapper },
+      const { result } = renderHook(() =>
+        usePredictActionGuard({ navigation: mockNavigation }),
       );
 
       expect(result.current.isEligible).toBe(true);
     });
 
     it('executes async action and returns promise', async () => {
-      const { result } = renderHook(
-        () => usePredictActionGuard({ navigation: mockNavigation }),
-        { wrapper },
+      const { result } = renderHook(() =>
+        usePredictActionGuard({ navigation: mockNavigation }),
       );
       const mockAsyncAction = jest.fn().mockResolvedValue('success');
 
@@ -158,9 +130,8 @@ describe('usePredictActionGuard', () => {
     });
 
     it('navigates to unavailable modal and does not execute action', async () => {
-      const { result } = renderHook(
-        () => usePredictActionGuard({ navigation: mockNavigation }),
-        { wrapper },
+      const { result } = renderHook(() =>
+        usePredictActionGuard({ navigation: mockNavigation }),
       );
       const mockAction = jest.fn();
 
@@ -175,9 +146,8 @@ describe('usePredictActionGuard', () => {
     });
 
     it('tracks geo-block analytics when an attempted action is provided', async () => {
-      const { result } = renderHook(
-        () => usePredictActionGuard({ navigation: mockNavigation }),
-        { wrapper },
+      const { result } = renderHook(() =>
+        usePredictActionGuard({ navigation: mockNavigation }),
       );
 
       await act(async () => {
@@ -192,9 +162,8 @@ describe('usePredictActionGuard', () => {
     });
 
     it('returns correct eligibility state', () => {
-      const { result } = renderHook(
-        () => usePredictActionGuard({ navigation: mockNavigation }),
-        { wrapper },
+      const { result } = renderHook(() =>
+        usePredictActionGuard({ navigation: mockNavigation }),
       );
 
       expect(result.current.isEligible).toBe(false);
@@ -210,9 +179,8 @@ describe('usePredictActionGuard', () => {
       async (_status, eligibility) => {
         mockUsePredictEligibility.mockReturnValue(eligibility);
 
-        const { result } = renderHook(
-          () => usePredictActionGuard({ navigation: mockNavigation }),
-          { wrapper },
+        const { result } = renderHook(() =>
+          usePredictActionGuard({ navigation: mockNavigation }),
         );
         const mockAction = jest.fn();
 
@@ -227,11 +195,9 @@ describe('usePredictActionGuard', () => {
         expect(mockTrackGeoBlockTriggered).not.toHaveBeenCalled();
         expect(mockShowToast).toHaveBeenCalledWith(
           expect.objectContaining({
-            variant: ToastVariants.Icon,
-            iconName: IconName.Error,
-            linkButtonOptions: expect.objectContaining({
-              label: 'predict.error.retry',
-            }),
+            severity: ToastSeverity.Danger,
+            hasNoTimeout: true,
+            actionButtonLabel: 'predict.error.retry',
           }),
         );
       },
@@ -244,9 +210,8 @@ describe('usePredictActionGuard', () => {
       });
       mockUsePredictEligibility.mockReturnValue(unavailableEligibility);
 
-      const { result } = renderHook(
-        () => usePredictActionGuard({ navigation: mockNavigation }),
-        { wrapper },
+      const { result } = renderHook(() =>
+        usePredictActionGuard({ navigation: mockNavigation }),
       );
       const mockAction = jest.fn();
 
@@ -281,9 +246,8 @@ describe('usePredictActionGuard', () => {
       });
       mockUsePredictEligibility.mockReturnValue(unavailableEligibility);
 
-      const { result } = renderHook(
-        () => usePredictActionGuard({ navigation: mockNavigation }),
-        { wrapper },
+      const { result } = renderHook(() =>
+        usePredictActionGuard({ navigation: mockNavigation }),
       );
       const mockAction = jest.fn();
 
@@ -315,9 +279,8 @@ describe('usePredictActionGuard', () => {
     it('shows the connection toast again when retry stays unavailable', async () => {
       mockUsePredictEligibility.mockReturnValue(unavailableEligibility);
 
-      const { result } = renderHook(
-        () => usePredictActionGuard({ navigation: mockNavigation }),
-        { wrapper },
+      const { result } = renderHook(() =>
+        usePredictActionGuard({ navigation: mockNavigation }),
       );
       const mockAction = jest.fn();
 
@@ -349,9 +312,8 @@ describe('usePredictActionGuard', () => {
       );
       mockUsePredictEligibility.mockReturnValue(unavailableEligibility);
 
-      const { result } = renderHook(
-        () => usePredictActionGuard({ navigation: mockNavigation }),
-        { wrapper },
+      const { result } = renderHook(() =>
+        usePredictActionGuard({ navigation: mockNavigation }),
       );
 
       await act(async () => {
@@ -379,9 +341,8 @@ describe('usePredictActionGuard', () => {
 
   describe('hook options', () => {
     it('works with navigation option', () => {
-      const { result } = renderHook(
-        () => usePredictActionGuard({ navigation: mockNavigation }),
-        { wrapper },
+      const { result } = renderHook(() =>
+        usePredictActionGuard({ navigation: mockNavigation }),
       );
 
       expect(result.current.executeGuardedAction).toBeDefined();

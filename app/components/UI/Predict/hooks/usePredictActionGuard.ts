@@ -1,12 +1,9 @@
-import { useCallback, useContext, useRef } from 'react';
+import { toast, ToastSeverity } from '@metamask/design-system-react-native';
+import { useCallback, useRef } from 'react';
 import { strings } from '../../../../../locales/i18n';
-import { IconName } from '../../../../component-library/components/Icons/Icon';
-import { ToastVariants } from '../../../../component-library/components/Toast';
-import { ToastContext } from '../../../../component-library/components/Toast/Toast.context';
 import Routes from '../../../../constants/navigation/Routes';
 import Engine from '../../../../core/Engine';
 import type { AppNavigationProp } from '../../../../core/NavigationService/types';
-import { useAppThemeFromContext } from '../../../../util/theme';
 import type { PredictEligibility } from '../types';
 import { usePredictEligibility } from './usePredictEligibility';
 
@@ -31,8 +28,6 @@ export const usePredictActionGuard = ({
 }: UsePredictActionGuardOptions): UsePredictActionGuardResult => {
   const { isEligible, isIneligible, refreshEligibility } =
     usePredictEligibility();
-  const { toastRef } = useContext(ToastContext);
-  const theme = useAppThemeFromContext();
   const retryInFlightRef = useRef(false);
   const retryGuardedActionRef = useRef<
     (
@@ -58,32 +53,18 @@ export const usePredictActionGuard = ({
 
   const showConnectionErrorToast = useCallback(
     (action: () => void | Promise<void>, attemptedAction?: string) => {
-      toastRef?.current?.showToast({
-        variant: ToastVariants.Icon,
-        labelOptions: [
-          {
-            label: strings('predict.error.title'),
-            isBold: true,
-          },
-          { label: '\n', isBold: false },
-          {
-            label: strings('predict.error.description'),
-            isBold: false,
-          },
-        ],
-        iconName: IconName.Error,
-        iconColor: theme.colors.error.default,
-        backgroundColor: theme.colors.accent04.normal,
+      toast({
+        title: strings('predict.error.title'),
+        description: strings('predict.error.description'),
+        severity: ToastSeverity.Danger,
         hasNoTimeout: true,
-        linkButtonOptions: {
-          label: strings('predict.error.retry'),
-          onPress: () => {
-            retryGuardedActionRef.current(action, attemptedAction);
-          },
+        actionButtonLabel: strings('predict.error.retry'),
+        actionButtonOnPress: () => {
+          retryGuardedActionRef.current(action, attemptedAction);
         },
       });
     },
-    [theme.colors.accent04.normal, theme.colors.error.default, toastRef],
+    [],
   );
 
   const applyEligibilityResult = useCallback(
@@ -96,18 +77,18 @@ export const usePredictActionGuard = ({
       // retry result must dismiss it before the action runs or the regional
       // sheet opens. An unavailable result re-shows it instead.
       if (result.status === 'eligible') {
-        toastRef?.current?.closeToast();
+        toast.dismiss();
         await action();
         return;
       }
       if (result.status === 'ineligible') {
-        toastRef?.current?.closeToast();
+        toast.dismiss();
         handleIneligible(attemptedAction);
         return;
       }
       showConnectionErrorToast(action, attemptedAction);
     },
-    [handleIneligible, showConnectionErrorToast, toastRef],
+    [handleIneligible, showConnectionErrorToast],
   );
 
   const retryGuardedAction = useCallback(
