@@ -417,8 +417,9 @@ export class TelegramLoginHandler extends BaseLoginHandler {
       : 'Telegram account';
     // Auth-server `token` is the Hydra assertion — not Telegram's ID token.
     // MFA recovery needs verify's separate Telegram `id_token`.
-    if (verifyData.id_token?.trim()) {
-      mintResponse.provider_id_token = verifyData.id_token;
+    const providerIdToken = verifyData.id_token?.trim();
+    if (providerIdToken) {
+      mintResponse.provider_id_token = providerIdToken;
     }
 
     return mintResponse;

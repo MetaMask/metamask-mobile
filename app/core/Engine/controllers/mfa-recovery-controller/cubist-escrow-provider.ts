@@ -9,6 +9,9 @@ import { MfaRecoveryControllerError } from './errors';
 /** Refresh the cached CubeSigner client this many seconds before expiry. */
 const EXPIRY_SKEW_SECONDS = 60;
 
+/** Upper bound on the registration service OIDC token request. */
+const REGISTRATION_TIMEOUT_MS = 15_000;
+
 interface SessionResult {
   client: CubeSignerClient;
   expiresAt: number;
@@ -145,27 +148,50 @@ function resolveSessionExpiry(
     : fallbackExpiresAt;
 }
 
-/** Requests an OIDC token authorized by the recovery registration service. */
+/**
+ * Requests an OIDC token authorized by the recovery registration service. The
+ * request is aborted after `timeoutMs`, including while the body is read.
+ */
 export async function requestOidcToken(
   config: Pick<CubistConfig, 'registrationUrl'>,
   accessToken: string,
   fetchFn: typeof fetch = fetch,
+  timeoutMs: number = REGISTRATION_TIMEOUT_MS,
 ): Promise<OidcTokenResponse> {
-  const response = await fetchFn(
-    new URL(
-      '/v1/recovery/registration/oidc-token',
-      `${config.registrationUrl}/`,
-    ).toString(),
-    { method: 'POST', headers: { Authorization: `Bearer ${accessToken}` } },
-  );
-  if (!response.ok) {
-    throw new MfaRecoveryControllerError(
-      `Recovery registration failed with HTTP ${response.status}`,
-      'registration_request_failed',
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  let body: unknown;
+  try {
+    // Relative path, so a path prefix in `registrationUrl` is kept.
+    const response = await fetchFn(
+      new URL(
+        'v1/recovery/registration/oidc-token',
+        `${config.registrationUrl}/`,
+      ).toString(),
+      {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${accessToken}` },
+        signal: controller.signal,
+      },
     );
+    if (!response.ok) {
+      throw new MfaRecoveryControllerError(
+        `Recovery registration failed with HTTP ${response.status}`,
+        'registration_request_failed',
+      );
+    }
+    body = await response.json();
+  } catch (error) {
+    if (controller.signal.aborted) {
+      throw new MfaRecoveryControllerError(
+        'Recovery registration timed out',
+        'registration_timeout',
+      );
+    }
+    throw error;
+  } finally {
+    clearTimeout(timer);
   }
-
-  const body: unknown = await response.json();
   if (
     !isRecord(body) ||
     typeof body.idToken !== 'string' ||

@@ -45,15 +45,50 @@ describe('requestOidcToken', () => {
 
     expect(fetchFn).toHaveBeenCalledWith(
       'https://recovery.example/v1/recovery/registration/oidc-token',
-      {
+      expect.objectContaining({
         method: 'POST',
         headers: { Authorization: 'Bearer access-token' },
-      },
+        signal: expect.any(AbortSignal),
+      }),
     );
     expect(result).toEqual({
       idToken: 'oidc-token',
       expiresAt: FUTURE_EXPIRY,
     });
+  });
+
+  it('keeps a path prefix in the registration URL', async () => {
+    const fetchFn = jest
+      .fn()
+      .mockResolvedValue(
+        createJsonResponse({ idToken: 'oidc-token', expiresAt: FUTURE_EXPIRY }),
+      );
+
+    await requestOidcToken(
+      { registrationUrl: 'https://host.example/prefix' },
+      'access-token',
+      fetchFn,
+    );
+
+    expect(fetchFn).toHaveBeenCalledWith(
+      'https://host.example/prefix/v1/recovery/registration/oidc-token',
+      expect.anything(),
+    );
+  });
+
+  it('aborts and throws registration_timeout when the request does not finish in time', async () => {
+    const fetchFn = jest.fn(
+      async (_url: string, init: { signal: AbortSignal }) =>
+        await new Promise((_resolve, reject) => {
+          init.signal.addEventListener('abort', () =>
+            reject(new Error('aborted')),
+          );
+        }),
+    );
+
+    await expect(
+      requestOidcToken(CONFIG, 'access-token', fetchFn as never, 10),
+    ).rejects.toMatchObject({ code: 'registration_timeout' });
   });
 
   it('throws when registration returns a non-OK status', async () => {
