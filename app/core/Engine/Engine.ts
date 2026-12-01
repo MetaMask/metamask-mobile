@@ -1364,6 +1364,26 @@ export class Engine {
   };
 
   resetState = async () => {
+    // Fence old-wallet transactions and reads immediately. Wait for every cleanup
+    // even if an independent write fails.
+    const resets = [
+      async () => this.context.CollectiblesController.clearState(),
+      async () => this.context.PackPartnerDataService.clearCache(),
+      () => this.context.CollectiblesApiDataService.clearCache(),
+      () => this.context.CollectiblesSocialApiDataService.clearCache(),
+      async () => this.#resetWalletControllers(),
+    ];
+    const results = await Promise.allSettled(
+      resets.map(async (reset) => reset()),
+    );
+    for (const cleanup of results) {
+      if (cleanup.status === 'rejected') {
+        throw ensureError(cleanup.reason, 'Engine.resetState');
+      }
+    }
+  };
+
+  async #resetWalletControllers(): Promise<void> {
     // Whenever we are gonna start a new wallet
     // either imported or created, we need to
     // get rid of the old data from state
@@ -1388,7 +1408,6 @@ export class Engine {
       PredictPortfolioService,
       PredictDeviceAuthService,
       PredictVenueController,
-      CollectiblesController,
     } = this.context;
 
     // Wait for any in-flight profile metrics poll before clearing its state
@@ -1471,10 +1490,7 @@ export class Engine {
     // The Venue Selection Preference and the last Active Venue are device
     // Venue history, not the next person's choice.
     PredictVenueController.clearState();
-
-    // Collectibles:
-    CollectiblesController.clearState();
-  };
+  }
 
   removeAllListeners() {
     this.controllerMessenger.clearSubscriptions();
@@ -1495,9 +1511,11 @@ export class Engine {
     });
     this.tokenListService.destroy();
     this.removeAllListeners();
-    await this.resetState();
-
-    Engine.instance = null;
+    try {
+      await this.resetState();
+    } finally {
+      Engine.instance = null;
+    }
   }
 
   rejectPendingApproval(
@@ -1780,8 +1798,11 @@ export default {
   },
 
   destroyEngine: async () => {
-    await instance?.destroyEngineInstance();
-    instance = null;
+    try {
+      await instance?.destroyEngineInstance();
+    } finally {
+      instance = null;
+    }
   },
 
   init(

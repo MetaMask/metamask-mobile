@@ -1,3 +1,7 @@
+import { StorageService } from '@metamask/storage-service';
+import type { PackStatus } from '../../components/UI/Collectibles/services/clients/PackPartnerApiClient';
+import type { CollectiblesPackOperation } from '../../components/UI/Collectibles/types/collectibles';
+import { PACK_PARTNER_ENVIRONMENT } from '../../components/UI/Collectibles/providers/pack-partner/constants/environment';
 import Engine, { Engine as EngineClass } from './Engine';
 import { EngineState } from './types';
 import { ExtendedMessenger } from '../ExtendedMessenger';
@@ -6,6 +10,7 @@ import {
   createMockAccountsControllerState,
   createMockInternalAccount,
   MOCK_ADDRESS_1,
+  MOCK_SOLANA_ACCOUNT,
 } from '../../util/test/accountsControllerTestUtils';
 import { mockNetworkState } from '../../util/test/network';
 import type { AssetsControllerState } from '@metamask/assets-controller';
@@ -530,6 +535,113 @@ describe('Engine', () => {
     await engine.destroyEngineInstance();
     const newEngine = Engine.init(TEST_ANALYTICS_ID, {});
     expect(engine).not.toStrictEqual(newEngine);
+  });
+
+  it('resumes a submitted purchase by its persisted memo when KeyringController unlocks', async () => {
+    const packPartnerClient = jest.requireActual<
+      typeof import('../../components/UI/Collectibles/services/clients/PackPartnerApiClient')
+    >('../../components/UI/Collectibles/services/clients/PackPartnerApiClient');
+    const api = packPartnerClient.createPackPartnerApi();
+    const status = createDeferredPromise<PackStatus>();
+    const read = jest
+      .spyOn(api, 'getPackStatus')
+      .mockReturnValue(status.promise);
+    const submit = jest.spyOn(api, 'submitTransaction');
+    jest.spyOn(packPartnerClient, 'createPackPartnerApi').mockReturnValue(api);
+    const { address } = MOCK_SOLANA_ACCOUNT;
+    const operation: CollectiblesPackOperation = {
+      memo: 'memo-1',
+      status: 'submitted',
+      packCode: 'pokemon_50',
+      packName: 'Elite Pokemon Pack',
+      price: 50,
+      priceAmount: '50000000',
+      createdAt: 1_000,
+      updatedAt: 1_000,
+    };
+    const engine = Engine.init(TEST_ANALYTICS_ID, {
+      CollectiblesController: {
+        packPartnerEnvironment: PACK_PARTNER_ENVIRONMENT,
+        packPartner: {
+          operations: { [address]: { [operation.memo]: operation } },
+          sales: {},
+        },
+      },
+    });
+    expect(read).not.toHaveBeenCalled();
+
+    // @ts-expect-error The keyring's own messenger is protected. Publish its real unlock event.
+    engine.keyringController.messenger.publish('KeyringController:unlock');
+    await waitFor(() =>
+      expect(read).toHaveBeenCalledWith({ memo: operation.memo }),
+    );
+    const recovery = engine.context.CollectiblesController.recoverOperations({
+      address,
+    });
+    status.resolve({
+      memo: operation.memo,
+      isPaid: false,
+      isDelivered: false,
+      isRefunded: false,
+    });
+    await recovery;
+
+    expect(submit).not.toHaveBeenCalled();
+    expect(
+      engine.context.CollectiblesController.state.packPartner?.operations[
+        address
+      ][operation.memo].status,
+    ).toBe('submitted');
+  });
+
+  it('waits for the owned-card snapshot to be cleared after its service is destroyed', async () => {
+    const engine = Engine.init(TEST_ANALYTICS_ID, {});
+    const cleanup = createDeferredPromise<void>();
+    const clear = jest
+      .spyOn(StorageService.prototype, 'clear')
+      .mockReturnValueOnce(cleanup.promise);
+    const destroy = jest.spyOn(
+      engine.context.PackPartnerDataService,
+      'destroy',
+    );
+
+    const destroying = Engine.destroyEngine();
+    try {
+      await waitFor(() =>
+        expect(clear).toHaveBeenCalledWith('PackPartnerDataService'),
+      );
+      expect(destroy).toHaveBeenCalledTimes(1);
+      expect(EngineClass.instance).toBe(engine);
+    } finally {
+      cleanup.resolve();
+      await destroying;
+    }
+
+    expect(EngineClass.instance).toBeNull();
+  });
+
+  it('finishes clearing wallet data and destroys services when collection storage fails', async () => {
+    const engine = Engine.init(TEST_ANALYTICS_ID, {});
+    const failure = new Error('Collection storage unavailable');
+    const service = engine.context.PackPartnerDataService;
+    jest.spyOn(service, 'clearCache').mockRejectedValueOnce(failure);
+    const clearCollectibles = jest.spyOn(
+      engine.context.CollectiblesController,
+      'clearState',
+    );
+    const clearTokens = jest.spyOn(
+      engine.context.TokensController,
+      'resetState',
+    );
+    const destroy = jest.spyOn(service, 'destroy');
+
+    const destroying = Engine.destroyEngine();
+
+    await expect(destroying).rejects.toThrow(failure.message);
+    expect(clearCollectibles).toHaveBeenCalledTimes(1);
+    expect(clearTokens).toHaveBeenCalledTimes(1);
+    expect(destroy).toHaveBeenCalledTimes(1);
+    expect(EngineClass.instance).toBeNull();
   });
 
   // Use this to keep the unit test initial background state fixture up-to-date
@@ -1424,6 +1536,37 @@ describe('Engine', () => {
       await reset;
 
       expect(resetCircuitBreakersSpy).toHaveBeenCalledTimes(1);
+    });
+
+    // The CV and domain integration harnesses replace Engine. Exercise the
+    // real Engine reset ordering here, isolating the asynchronous Snap cleanup.
+    it('fences Collectibles while the earlier profile reset is still pending', async () => {
+      const engine = Engine.init(TEST_ANALYTICS_ID, backgroundState);
+      const profileReset = createDeferredPromise<void>();
+      jest
+        .spyOn(engine.context.ProfileMetricsController, 'clearState')
+        .mockReturnValue(profileReset.promise);
+      const clearJournal = jest.spyOn(
+        engine.context.CollectiblesController,
+        'clearState',
+      );
+      const clearReads = [
+        engine.context.PackPartnerDataService,
+        engine.context.CollectiblesApiDataService,
+        engine.context.CollectiblesSocialApiDataService,
+      ].map((service) => jest.spyOn(service, 'clearCache'));
+
+      const reset = engine.resetState();
+
+      try {
+        expect(clearJournal).toHaveBeenCalledTimes(1);
+        for (const clearCache of clearReads) {
+          expect(clearCache).toHaveBeenCalledTimes(1);
+        }
+      } finally {
+        profileReset.resolve();
+        await reset;
+      }
     });
 
     it('calls MoneyAccountController.clearState', async () => {
