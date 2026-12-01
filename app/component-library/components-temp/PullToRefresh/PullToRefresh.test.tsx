@@ -1070,7 +1070,7 @@ describe('PullToRefresh', () => {
     }
   });
 
-  it('omits renderScrollComponent on Android so FlashList uses its default scroll view', () => {
+  it('omits renderScrollComponent and outer Gesture.Native on Android', () => {
     const originalOS = Platform.OS;
     Object.defineProperty(Platform, 'OS', {
       configurable: true,
@@ -1078,6 +1078,8 @@ describe('PullToRefresh', () => {
     });
 
     try {
+      const { Gesture } = jest.requireMock('react-native-gesture-handler');
+      Gesture.Simultaneous.mockClear();
       let receivedRenderer: unknown = 'unset';
 
       render(
@@ -1090,6 +1092,7 @@ describe('PullToRefresh', () => {
       );
 
       expect(receivedRenderer).toBeUndefined();
+      expect(Gesture.Simultaneous).not.toHaveBeenCalled();
     } finally {
       Object.defineProperty(Platform, 'OS', {
         configurable: true,

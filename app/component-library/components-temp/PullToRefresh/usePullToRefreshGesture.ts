@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { Platform } from 'react-native';
 import { Gesture } from 'react-native-gesture-handler';
 import { type SharedValue, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
@@ -37,7 +38,9 @@ export interface PullToRefreshGestureState {
 }
 
 export interface UsePullToRefreshGestureResult {
-  combinedGesture: ReturnType<typeof Gesture.Simultaneous>;
+  combinedGesture:
+    | ReturnType<typeof Gesture.Simultaneous>
+    | ReturnType<typeof Gesture.Pan>;
   scrollViewNativeGesture: ReturnType<typeof Gesture.Native>;
 }
 
@@ -232,8 +235,17 @@ export const usePullToRefreshGesture = ({
     });
 
   const nativeGesture = useMemo(() => Gesture.Native(), []);
+  // On Android, attaching Gesture.Native() to a wrapper ReactViewGroup (such as
+  // FlashList v2's CompatView) causes ReactViewGroupHook.onCancel() to call
+  // view.dispatchTouchEvent(ACTION_CANCEL) when the inner ReactScrollView calls
+  // requestDisallowInterceptTouchEvent(true), aborting every scroll drag.
+  // PanGestureHandler alone does not dispatch ACTION_CANCEL on cancel, so
+  // scrolling and pull-to-refresh both work cleanly on Android.
   const combinedGesture = useMemo(
-    () => Gesture.Simultaneous(pullGesture, nativeGesture),
+    () =>
+      Platform.OS === 'ios'
+        ? Gesture.Simultaneous(pullGesture, nativeGesture)
+        : pullGesture,
     [nativeGesture, pullGesture],
   );
 
