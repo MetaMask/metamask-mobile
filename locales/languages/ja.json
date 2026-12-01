@@ -733,7 +733,7 @@
     "rewards": "報酬",
     "trending": "閲覧",
     "money": "マネー",
-    "social": "社会"
+    "social": "交流"
   },
   "drawer": {
     "send_button": "送信",
@@ -3509,7 +3509,7 @@
       "gainers": "上昇銘柄",
       "losers": "下落銘柄",
       "recently_added": "最近追加された市場",
-      "social_feed": "社会",
+      "social_feed": "交流",
       "live_trades": "ライブトレード",
       "live_trades_subtitle": "Top traders latest moves",
       "win_rate": "勝率",
@@ -13713,7 +13713,7 @@
       "macro": "マクロ",
       "regulatory": "規制",
       "technical": "技術",
-      "social": "社会",
+      "social": "交流",
       "other": "その他"
     }
   },
