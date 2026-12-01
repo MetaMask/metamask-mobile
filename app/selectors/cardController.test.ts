@@ -28,10 +28,12 @@ import {
   selectCardDelegationSettings,
   selectIsMoneyAccountDelegatedForCard,
   selectCardCountryOfResidence,
+  selectCardSupportRegion,
   selectCardResidencyRegion,
   selectIsCardResidencyBlocked,
   selectCardRedemptionDestinationIsMoneyAccount,
   selectCardRedeemWithdrawal,
+  selectCardCashbackClaim,
 } from './cardController';
 import { selectPrimaryMoneyAccount } from './moneyAccountController';
 import type { CardControllerState } from '../core/Engine/controllers/card-controller/types';
@@ -183,6 +185,32 @@ describe('CardController selectors', () => {
       };
       const state = createMockRootState({ redeemWithdrawal });
       expect(selectCardRedeemWithdrawal(state)).toEqual(redeemWithdrawal);
+    });
+  });
+
+  describe('selectCardCashbackClaim', () => {
+    it('returns null when CardController state is undefined', () => {
+      const state = {
+        engine: { backgroundState: {} },
+      } as unknown as RootState;
+      expect(selectCardCashbackClaim(state)).toBeNull();
+    });
+
+    it('returns null when cashbackClaim is null', () => {
+      const state = createMockRootState({ cashbackClaim: null });
+      expect(selectCardCashbackClaim(state)).toBeNull();
+    });
+
+    it('returns the cashbackClaim state', () => {
+      const cashbackClaim = {
+        status: 'pending' as const,
+        amount: '10.00',
+        moneyAddress: '0xabc',
+        submittedAt: 1,
+        txHash: '0xdef',
+      };
+      const state = createMockRootState({ cashbackClaim });
+      expect(selectCardCashbackClaim(state)).toEqual(cashbackClaim);
     });
   });
 
@@ -1855,6 +1883,43 @@ describe('selectCardCountryOfResidence', () => {
       } as unknown as CardControllerState['cardHomeData'],
     });
     expect(selectCardCountryOfResidence(state)).toBe('GB');
+  });
+});
+
+describe('selectCardSupportRegion', () => {
+  it('returns the account countryOfResidence when present', () => {
+    const state = createMockRootState({
+      cardHomeData: {
+        ...mockCardHomeData,
+        account: {
+          verificationStatus: 'VERIFIED',
+          holderName: 'Test User',
+          shippingAddress: null,
+          countryOfResidence: 'GB',
+          usState: null,
+        },
+        supportRegion: 'NZ',
+      } as unknown as CardControllerState['cardHomeData'],
+    });
+    expect(selectCardSupportRegion(state)).toBe('GB');
+  });
+
+  it('falls back to supportRegion when account is null', () => {
+    const state = createMockRootState({
+      cardHomeData: {
+        ...mockCardHomeData,
+        supportRegion: 'GB',
+      } as unknown as CardControllerState['cardHomeData'],
+    });
+    expect(selectCardSupportRegion(state)).toBe('GB');
+  });
+
+  it('returns null when neither is known', () => {
+    const state = createMockRootState({
+      cardHomeData:
+        mockCardHomeData as unknown as CardControllerState['cardHomeData'],
+    });
+    expect(selectCardSupportRegion(state)).toBeNull();
   });
 });
 

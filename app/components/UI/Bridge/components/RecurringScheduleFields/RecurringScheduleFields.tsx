@@ -83,7 +83,7 @@ function RecurringNumberCard({
       testID={testID}
       gap={2}
       padding={3}
-      twClassName="min-w-px flex-1 rounded-2xl bg-muted"
+      className="min-w-px flex-1 rounded-2xl bg-muted"
     >
       <Box
         flexDirection={BoxFlexDirection.Row}
@@ -168,6 +168,11 @@ const RecurringScheduleFields = forwardRef<
       scheduleErrors.includes(RecurringScheduleErrorCode.RepeatInvalid) ||
       hasDurationMax;
     const every = parsePositiveInteger(everyValue);
+    const everyUnitLabel = strings(
+      every !== undefined && every > 1
+        ? `bridge.recurring.unit_plural.${everyUnit}`
+        : `bridge.recurring.unit.${everyUnit}`,
+    );
     const everyErrorMessage = hasEveryUnitMax
       ? strings('bridge.recurring.max_is', {
           max: RECURRING_EVERY_MAX_BY_UNIT[everyUnit],
@@ -215,7 +220,7 @@ const RecurringScheduleFields = forwardRef<
                   `bridge.recurring.unit_option.${everyUnit}`,
                 )}
               >
-                {strings(`bridge.recurring.unit.${everyUnit}`)}
+                {everyUnitLabel}
               </ButtonBase>
             }
           />

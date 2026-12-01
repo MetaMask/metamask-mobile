@@ -62,6 +62,8 @@ import {
 } from '../../hooks/useSwapBridgeNavigation';
 import HeaderStandardGlass from '../../../../../component-library/components-temp/HeaderStandardGlass';
 import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagController/glassHeaders';
+import { useRampNavigation } from '../../../Ramp/hooks/useRampNavigation';
+import { RAMPS_BUY_CUF_SURFACE } from '../../../Ramp/constants/rampsBuyCufTags';
 
 interface RecurringSwapStatusDisplay {
   status: Status;
@@ -237,16 +239,11 @@ export function RecurringSwapAgainButton({
   );
 }
 
-function handleAddFunds() {
-  // TODO: Replace this log with Add funds navigation once the destination is defined.
-  // eslint-disable-next-line no-console
-  console.log('[RecurringSwapDetails:AddFunds] Add funds pressed');
-}
-
 function RecurringSwapDetailsView() {
   const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const tw = useTailwind();
   const navigation = useNavigation<AppNavigationProp>();
+  const { goToBuy } = useRampNavigation();
   const {
     order,
     swap,
@@ -292,13 +289,22 @@ function RecurringSwapDetailsView() {
     navigation.goBack();
   }, [navigation]);
 
+  const handleAddFunds = useCallback(() => {
+    goToBuy(
+      { assetId: sourceAssetId },
+      { surface: RAMPS_BUY_CUF_SURFACE.RECURRING_SWAPS },
+    ).catch(() => {
+      showGenericErrorToast();
+    });
+  }, [goToBuy, sourceAssetId]);
+
   return (
     <SafeAreaView
       edges={{ bottom: 'additive' }}
       style={tw.style('flex-1 bg-default')}
       testID={RecurringSwapDetailsViewSelectorsIDs.SCREEN}
     >
-      <Box twClassName="flex-1 bg-default">
+      <Box className="flex-1 bg-default">
         <HeaderStandardGlass
           isGlass={isGlassHeader}
           isFloating={false}

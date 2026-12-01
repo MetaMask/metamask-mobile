@@ -342,6 +342,27 @@ import {
   PredictControllerEvents,
 } from '../../components/UI/Predict/controllers/PredictController';
 import { CardController } from './controllers/card-controller/CardController';
+import {
+  CollectiblesController,
+  type CollectiblesControllerActions,
+  type CollectiblesControllerEvents,
+  type CollectiblesControllerState,
+} from '../../components/UI/Collectibles/controllers/CollectiblesController';
+import type {
+  PackPartnerDataService,
+  PackPartnerDataServiceActions,
+  PackPartnerDataServiceEvents,
+} from '../../components/UI/Collectibles/services/data/PackPartnerDataService';
+import type {
+  CollectiblesApiDataService,
+  CollectiblesApiDataServiceActions,
+  CollectiblesApiDataServiceEvents,
+} from '../../components/UI/Collectibles/services/data/CollectiblesApiDataService';
+import type {
+  CollectiblesSocialApiDataService,
+  CollectiblesSocialApiDataServiceActions,
+  CollectiblesSocialApiDataServiceEvents,
+} from '../../components/UI/Collectibles/services/data/CollectiblesSocialApiDataService';
 import { UiSlotsController } from './controllers/ui-slots-controller/UiSlotsController';
 import type {
   UiSlotsControllerActions,
@@ -728,6 +749,10 @@ export type GlobalActions =
   | GeolocationApiServiceActions
   | PerpsControllerActions
   | PredictControllerActions
+  | CollectiblesControllerActions
+  | PackPartnerDataServiceActions
+  | CollectiblesApiDataServiceActions
+  | CollectiblesSocialApiDataServiceActions
   | PredictMarketDataServiceActions
   | PredictLiveDataServiceActions
   | PredictPortfolioServiceActions
@@ -846,6 +871,10 @@ export type GlobalEvents =
   | GeolocationControllerEvents
   | PerpsControllerEvents
   | PredictControllerEvents
+  | CollectiblesControllerEvents
+  | PackPartnerDataServiceEvents
+  | CollectiblesApiDataServiceEvents
+  | CollectiblesSocialApiDataServiceEvents
   | PredictMarketDataServiceEvents
   | PredictLiveDataServiceEvents
   | PredictPortfolioServiceEvents
@@ -911,12 +940,6 @@ export type RootMessenger<
   AllowedActions extends GlobalActions = GlobalActions,
   AllowedEvents extends GlobalEvents = GlobalEvents,
 > = Messenger<'Root', AllowedActions, AllowedEvents>;
-
-export const getRootMessenger = (): RootMessenger =>
-  new Messenger<'Root', GlobalActions, GlobalEvents>({
-    namespace: 'Root',
-    captureException,
-  });
 
 /**
  * All mobile controllers, keyed by name
@@ -1001,6 +1024,10 @@ export type MessengerClients = {
   GeolocationApiService: GeolocationApiService;
   PerpsController: PerpsController;
   PredictController: PredictController;
+  CollectiblesController: CollectiblesController;
+  PackPartnerDataService: PackPartnerDataService;
+  CollectiblesApiDataService: CollectiblesApiDataService;
+  CollectiblesSocialApiDataService: CollectiblesSocialApiDataService;
   PredictMarketDataService: PredictMarketDataService;
   PredictLiveDataService: PredictLiveDataService;
   PredictPortfolioService: PredictPortfolioService;
@@ -1109,6 +1136,7 @@ export type EngineState = {
   PerpsController: PerpsControllerState;
   PredictController: PredictControllerState;
   PredictVenueController: PredictVenueControllerState;
+  CollectiblesController: CollectiblesControllerState;
   CardController: CardControllerState;
   UiSlotsController: UiSlotsControllerState;
   QrSyncController: QrSyncControllerState;
@@ -1191,12 +1219,15 @@ export type MessengerClientsToInitialize =
   | 'TokensController'
   | 'NftDetectionController'
   | 'PhishingController'
-  | 'SignatureController'
   | 'SmartTransactionsController'
   | 'TokenSearchDiscoveryDataController'
   | 'TransactionPayController'
   | 'PerpsController'
   | 'PredictController'
+  | 'CollectiblesController'
+  | 'PackPartnerDataService'
+  | 'CollectiblesApiDataService'
+  | 'CollectiblesSocialApiDataService'
   | 'PredictMarketDataService'
   | 'PredictLiveDataService'
   | 'PredictPortfolioService'
@@ -1259,11 +1290,6 @@ type MessengerClientPersistedState = Partial<{
     (typeof STATELESS_NON_CONTROLLER_NAMES)[number]
   >]: Partial<NonNullable<MessengerClientsByName[Name]>['state']>;
 }>;
-
-/**
- * Map of messenger client messengers by name.
- */
-export type MessengerClientMessengersByName = typeof MESSENGER_FACTORIES;
 
 /**
  * Request to initialize and return a messenger client instance.
