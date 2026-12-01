@@ -153,6 +153,15 @@ jest.mock('./hooks/useResumeMembership', () => ({
   }),
 }));
 
+const mockOnRefresh = jest.fn().mockResolvedValue(undefined);
+
+jest.mock('./hooks/useProHubRefresh', () => ({
+  useProHubRefresh: () => ({
+    refreshing: false,
+    onRefresh: mockOnRefresh,
+  }),
+}));
+
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
 const createPlusSubscription = (
@@ -914,6 +923,20 @@ describe('ProHub', () => {
       expect(getByTestId(ProHubTestIds.MANAGE_BUTTON)).toHaveTextContent(
         strings('pro_hub.manage_membership'),
       );
+    });
+  });
+
+  // ── Pull to refresh ───────────────────────────────────────────────────────
+
+  describe('pull to refresh', () => {
+    it('reloads the hub data when the user pulls the content down', () => {
+      const { getByTestId } = renderProHub();
+
+      getByTestId(
+        ProHubTestIds.SCROLL_VIEW,
+      ).props.refreshControl.props.onRefresh();
+
+      expect(mockOnRefresh).toHaveBeenCalledTimes(1);
     });
   });
 
