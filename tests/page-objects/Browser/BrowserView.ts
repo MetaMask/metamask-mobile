@@ -700,11 +700,10 @@ class Browser {
 
   async navigateToTestDApp(): Promise<void> {
     await this.tapUrlInputBox();
-    // Cancel dismiss resets the bar to the fixture tab URL (…/health-check) if
-    // navigation has not committed yet — skip until the dapp page has loaded.
-    await this.navigateToURL(getDappUrl(0), {
-      skipUrlEditorDismissal: true,
-    });
+    // Keep URL-bar dismissal: `skipUrlEditorDismissal` now also skips the
+    // post-submit dismiss in `navigateToUrlViaUrlBarAppium`, which would leave
+    // the editor open and hide `navbar-account-button`.
+    await this.navigateToURL(getDappUrl(0));
   }
 
   async navigateToSecondTestDApp(): Promise<void> {
