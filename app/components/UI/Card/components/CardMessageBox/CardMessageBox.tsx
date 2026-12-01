@@ -187,6 +187,16 @@ const CardMessageBox = ({
           'card.card_home.messages.setup_incomplete.confirm_button_label',
         ),
       },
+      [CardMessageBoxType.KycReverify]: {
+        variant: CardMessageBoxVariant.Warning,
+        title: strings('card.card_home.messages.kyc_reverify.title'),
+        description: strings(
+          'card.card_home.messages.kyc_reverify.description',
+        ),
+        confirmButtonLabel: strings(
+          'card.card_home.messages.kyc_reverify.confirm_button_label',
+        ),
+      },
     }),
     [values],
   );
