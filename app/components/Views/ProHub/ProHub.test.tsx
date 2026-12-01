@@ -807,33 +807,47 @@ describe('ProHub', () => {
       );
     });
 
-    it('hides the unlock more value section for a monthly plan', () => {
-      const { queryByTestId } = renderProHub({
-        subscriptions: [
-          createPlusSubscription(
-            SUBSCRIPTION_STATUSES.active,
-            undefined,
-            RECURRING_INTERVALS.month,
-          ),
-        ],
+    describe('on a monthly plan', () => {
+      const globalWithDev = global as typeof global & { __DEV__: boolean };
+      const originalDev = globalWithDev.__DEV__;
+      const monthlySubscription = (status: Subscription['status']) => [
+        createPlusSubscription(status, undefined, RECURRING_INTERVALS.month),
+      ];
+
+      afterEach(() => {
+        globalWithDev.__DEV__ = originalDev;
       });
 
-      expect(queryByTestId(ProHubTestIds.UNLOCK_MORE_VALUE)).toBeNull();
-      expect(queryByTestId(ProHubTestIds.UNLOCK_MORE_VALUE_TITLE)).toBeNull();
-    });
+      it('hides the unlock more value section in a production build', () => {
+        globalWithDev.__DEV__ = false;
 
-    it('hides the unlock more value section for a monthly free trial', () => {
-      const { queryByTestId } = renderProHub({
-        subscriptions: [
-          createPlusSubscription(
-            SUBSCRIPTION_STATUSES.trialing,
-            undefined,
-            RECURRING_INTERVALS.month,
-          ),
-        ],
+        const { queryByTestId } = renderProHub({
+          subscriptions: monthlySubscription(SUBSCRIPTION_STATUSES.active),
+        });
+
+        expect(queryByTestId(ProHubTestIds.UNLOCK_MORE_VALUE)).toBeNull();
+        expect(queryByTestId(ProHubTestIds.UNLOCK_MORE_VALUE_TITLE)).toBeNull();
       });
 
-      expect(queryByTestId(ProHubTestIds.UNLOCK_MORE_VALUE)).toBeNull();
+      it('hides the unlock more value section for a free trial in a production build', () => {
+        globalWithDev.__DEV__ = false;
+
+        const { queryByTestId } = renderProHub({
+          subscriptions: monthlySubscription(SUBSCRIPTION_STATUSES.trialing),
+        });
+
+        expect(queryByTestId(ProHubTestIds.UNLOCK_MORE_VALUE)).toBeNull();
+      });
+
+      it('shows the unlock more value section in a dev build', () => {
+        globalWithDev.__DEV__ = true;
+
+        const { getByTestId } = renderProHub({
+          subscriptions: monthlySubscription(SUBSCRIPTION_STATUSES.active),
+        });
+
+        expect(getByTestId(ProHubTestIds.UNLOCK_MORE_VALUE)).toBeOnTheScreen();
+      });
     });
 
     it('renders the member pricing rows', () => {

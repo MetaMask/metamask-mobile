@@ -70,6 +70,8 @@ const ProHub = () => {
   const hasMembership = useHasProMembership();
   const isTrialing = useSelector(selectIsMoneyAccountPlusTrialing);
   const isAnnual = useSelector(selectIsMoneyAccountPlusAnnual);
+  // Dev builds always show the card section so any account can test it.
+  const showUnlockMoreValue = isAnnual || __DEV__;
   const { sinceInceptionQuery: premiumSinceInceptionQuery } =
     useMoneyPremiumAccountInterest();
   const baseSinceInceptionQuery = useMoneyAccountSinceInceptionInterest();
@@ -232,7 +234,7 @@ const ProHub = () => {
 
           <SectionDivider marginVertical={5} />
 
-          {isAnnual && (
+          {showUnlockMoreValue && (
             <>
               <Box className="mt-2">
                 <UnlockMoreValue
