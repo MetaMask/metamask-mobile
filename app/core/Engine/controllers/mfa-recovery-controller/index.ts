@@ -18,9 +18,9 @@ import { RecoveryIdentifierRouter } from './auth/identifier-auth-provider';
 import { createCubistSessionTokenProvider } from './auth/session-token-provider';
 import { createSrpSiweSignerFromMessenger } from './auth/srp-siwe-signer';
 import {
-  getRegistrationUrl,
   isMfaRecoveryConfigured,
   tryGetCubistEscrowConfig,
+  tryGetRegistrationUrl,
 } from './config';
 import { createCubistClientGetter } from './cubist-escrow-provider';
 
@@ -100,7 +100,7 @@ export const mfaRecoveryControllerInit: MessengerClientInitFunction<
     messenger: controllerMessenger,
     state: withoutLegacyPendingOperation(persistedState.MfaRecoveryController),
     lockProvider: new RecoveryRegistrationLockProvider({
-      baseUrl: getRegistrationUrl(),
+      baseUrl: tryGetRegistrationUrl(),
       messenger: getRecoveryRegistrationLockProviderMessenger(initMessenger),
       fetch: globalThis.fetch.bind(globalThis),
     }),
