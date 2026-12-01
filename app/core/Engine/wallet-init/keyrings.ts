@@ -1,4 +1,5 @@
 import { RootMessenger } from '../types';
+import { providerErrors } from '@metamask/rpc-errors';
 import { encodeMnemonic } from '@metamask/keyring-sdk';
 import {
   KeyringBuilder,
@@ -44,6 +45,9 @@ import {
   isMpcMoneyKeyringBuildEnabled,
   isRealMpcMoneyKeyringBuildEnabled,
 } from '../../../constants/featureFlags';
+import { createMpcTwoFactorApproval } from '../../MpcMoneyKeyring/mpc-two-factor-approval';
+import { MONEY_MPC_SIGN_OPERATION } from '../../MpcMoneyKeyring/constants';
+import { MfaFlowError } from '../../../util/identity/mfa/engine/errors';
 
 // This is initialized globally as it is used in lots of UI contexts.
 export const qrKeyringBridge = new QrKeyringDeferredPromiseBridge({
@@ -68,6 +72,47 @@ export const qrKeyringBridge = new QrKeyringDeferredPromiseBridge({
  * `getLedgerDmkMode`.
  * @returns The keyring builders to register with the `KeyringController`.
  */
+// Restore follows turning on 2FA, so it reuses a verification this recent.
+const MONEY_MPC_RESTORE_MAX_SESSION_AGE_MS = 2 * 60_000;
+
+/**
+ * Prompts for 2-step verification before a Money MPC call that needs it.
+ *
+ * @param operation - The operation shown in the verification reason.
+ * @param maxSessionAgeMs - How old a reused verification may be; 0 always prompts.
+ * @returns The 2FA-verified profile token.
+ */
+async function verifyMoneyMpc(
+  operation: string,
+  maxSessionAgeMs: number,
+): Promise<string> {
+  // Loaded lazily: the MFA flow pulls in UI and store modules that import the Engine.
+  /* eslint-disable @typescript-eslint/no-require-imports */
+  const { verifyMoneyMfa } = require('../../../lib/Money/mfa/verifyMoneyMfa');
+  const {
+    MONEY_MFA_METHODS,
+  } = require('../../../components/UI/Money/hooks/useMoneyMfa');
+  const { selectEnrolledCredentials } = require('../../../selectors/identity');
+  /* eslint-enable @typescript-eslint/no-require-imports */
+  let token: { accessToken: string } | undefined;
+  try {
+    ({ token } = await verifyMoneyMfa(
+      { methods: MONEY_MFA_METHODS, maxSessionAgeMs, reason: { operation } },
+      selectEnrolledCredentials(store.getState()),
+    ));
+  } catch (error) {
+    // Closing the prompt declines the request, like rejecting a confirmation.
+    if (error instanceof MfaFlowError && error.mfaCode === 'flow_cancelled') {
+      throw providerErrors.userRejectedRequest();
+    }
+    throw error;
+  }
+  if (!token) {
+    throw new Error('Money MPC needs 2-step verification');
+  }
+  return token.accessToken;
+}
+
 export function getKeyringBuilders(
   messenger: RootMessenger,
   useDmk: boolean,
@@ -78,7 +123,7 @@ export function getKeyringBuilders(
     const keyring = new QrKeyring({ bridge: qrKeyringBridge });
     // To fix the bug in #9560, forgetDevice will reset all keyring properties
     // to default.
-    keyring.forgetDevice();
+    void keyring.forgetDevice();
     return keyring;
   };
 
@@ -168,6 +213,22 @@ export function getKeyringBuilders(
                   return encodeMnemonic(hdKeyring.mnemonic);
                 },
               ) as Promise<number[]>),
+            getTwoFactorApproval: createMpcTwoFactorApproval({
+              requestMfaApproval: async (request) =>
+                messenger.call(
+                  'AuthenticationController:requestMfaApproval',
+                  request,
+                ),
+              verify: async () => {
+                // Every transfer needs its own verification.
+                await verifyMoneyMpc(MONEY_MPC_SIGN_OPERATION, 0);
+              },
+            }),
+            getTwoFactorToken: async () =>
+              verifyMoneyMpc(
+                'money.mpcRestore',
+                MONEY_MPC_RESTORE_MAX_SESSION_AGE_MS,
+              ),
           })
         : buildMpcMoneyKeyringBuilder(),
     );
