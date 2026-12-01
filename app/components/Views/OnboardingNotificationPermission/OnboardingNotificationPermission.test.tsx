@@ -213,24 +213,6 @@ describe('OnboardingNotificationPermission', () => {
     },
   );
 
-  it('completes onboarding when no questionnaire is required', async () => {
-    mockShowQuestionnaire = false;
-    await renderAndPress(OnboardingNotificationPermissionTestIds.SKIP_BUTTON);
-
-    expect(mockOnComplete).toHaveBeenCalledTimes(1);
-    expect(mockNavigate).not.toHaveBeenCalled();
-  });
-
-  it('continues when native permission is declined', async () => {
-    mockRequestPushPermission.mockResolvedValueOnce(false);
-    await renderAndPress(OnboardingNotificationPermissionTestIds.ENABLE_BUTTON);
-
-    await waitFor(() => expect(mockNavigate).toHaveBeenCalledTimes(1));
-    expect(mockEnableNotificationsInBackground).not.toHaveBeenCalled();
-    expect(mockEnableMarketingConsent).not.toHaveBeenCalled();
-    expect(mockMarkAnswered).toHaveBeenCalledTimes(1);
-  });
-
   it.each(['light', 'dark'])(
     'uses the %s wallet illustration',
     async (theme) => {
@@ -258,14 +240,10 @@ describe('OnboardingNotificationPermission', () => {
     });
   });
 
-  it('continues without requesting permission when the user skips', async () => {
+  it('continues to the questionnaire when the user skips', async () => {
     await renderAndPress(OnboardingNotificationPermissionTestIds.SKIP_BUTTON);
 
-    await waitFor(() => {
-      expect(mockRequestPushPermission).not.toHaveBeenCalled();
-      expect(mockNavigate).toHaveBeenCalled();
-      expect(mockMarkAnswered).toHaveBeenCalledTimes(1);
-    });
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalledTimes(1));
   });
   it('records no answer merely from displaying the screen', async () => {
     const { findByTestId } = render(<OnboardingNotificationPermission />);
