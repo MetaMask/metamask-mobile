@@ -15,6 +15,7 @@ export function useEpicHuntPacks() {
       name: pack.name,
       openedCount: pack.openedCount,
       imageUrl: pack.imageUrl,
+      imageContentFit: 'cover',
       priceUsd: pack.priceUsd,
       subtitle: strings('collectibles.epic_hunt.pulls_line', {
         count: pack.pullsSinceEpic,
