@@ -4026,6 +4026,53 @@
       "title": "Get started in a few steps",
       "body": "Verify your identity and sign in with Kalshi to trade prediction markets."
     },
+    "up_down": {
+      "section_title": "Crypto",
+      "card_title": "{{coin}} Up/Down - {{minutes}} min",
+      "delta_above_target": "+{{amount}} above target",
+      "delta_below_target": "-{{amount}} below target",
+      "delta_at_target": "At target",
+      "status_live_accessibility_label": "Live, {{time}}",
+      "status_stale_accessibility_label": "Price delayed, {{time}}",
+      "status_closing_accessibility_label": "Closing, {{time}}",
+      "status_closing_stale_accessibility_label": "Closing, price delayed, {{time}}",
+      "status_paused_accessibility_label": "Paused, {{time}}",
+      "status_closed": "Round ended",
+      "time_left_minutes": "{{minutes}} minutes left",
+      "time_left_one_minute": "1 minute left",
+      "time_left_under_one_minute": "less than 1 minute left",
+      "time_minutes": "{{minutes}} minutes",
+      "time_one_minute": "1 minute",
+      "time_under_one_minute": "less than 1 minute",
+      "side_up": "Up",
+      "side_down": "Down",
+      "chart_accessibility_label": "Price {{price}}, {{delta}}",
+      "chart_price_accessibility_label": "Price {{price}}",
+      "chart_loading_accessibility_label": "Loading price",
+      "chart_waiting": "Waiting for price",
+      "chart_setting_target": "Setting target price…",
+      "chart_paused": "Live price paused",
+      "chart_delayed": "Price delayed",
+      "price_to_beat": "Price to beat",
+      "settlement_info_accessibility_label": "Learn how this market settles",
+      "settlement_close_accessibility_label": "Close",
+      "settlement_title": "How this market settles",
+      "settlement_description": "This market settles on the average {{coin}} price over the last {{seconds}} seconds before it closes, as reported by the {{index}} index. It doesn’t settle on the price at the exact moment it closes.",
+      "settlement_disclaimer": "This information may be incomplete. Kalshi sets the market rules and decides the final result.",
+      "live": "Live",
+      "opens_in": "Opens in",
+      "status_upcoming_accessibility_label": "Opens in {{time}}",
+      "current_price": "Current price",
+      "final_price": "Final price",
+      "chart_target": "Target",
+      "chart_disconnected": "There’s an issue connecting. Try again later.",
+      "chart_stale": "The live price is delayed.",
+      "awaiting_result": "Waiting for the result",
+      "result_won": "{{outcome}} won",
+      "result_disputed": "Result disputed",
+      "result_slow": "This is taking longer than usual. Pull down to check again.",
+      "next_round": "Go to the next round"
+    },
     "event": {
       "your_positions": "Your positions",
       "game_lines": "Game Lines",
@@ -4058,8 +4105,12 @@
         "chance_to_win": "{{percent}}% to win",
         "buy": "Buy {{price}}",
         "buy_price_unavailable": "Buy, price unavailable",
+        "trading_closed": "Trading closed",
         "holding": "{{shares}} shares at {{price}}",
-        "holding_shares": "{{shares}} shares"
+        "holding_shares": "{{shares}} shares",
+        "won": "Won {{amount}}",
+        "lost": "Lost {{amount}}",
+        "side_won": "{{outcome}} won"
       },
       "game_quote_price": "· {{price}}",
       "game_quote_buy_accessibility_label": "{{team}}, {{price}}, buy",
@@ -4138,12 +4189,12 @@
     },
     "order_preview": {
       "amount": "USD amount",
-      "contracts": "Contract count",
+      "contracts": "Share count",
       "minimum_amount": "Enter at least ${{amount}}.",
-      "minimum_contracts": "Enter at least 1 contract.",
-      "over_sell": "You can sell up to {{contracts}} contracts.",
-      "held_contracts": "You hold {{contracts}} contracts",
-      "estimated_contracts": "Est. contracts",
+      "minimum_contracts": "Enter at least 1 share.",
+      "over_sell": "You can sell up to {{contracts}} shares.",
+      "held_contracts": "You hold {{contracts}} shares",
+      "estimated_contracts": "Est. shares",
       "average_price": "Avg. price",
       "limit_price": "Limit price",
       "proceeds": "Proceeds",
@@ -4158,15 +4209,15 @@
       "total_debit": "Total debit",
       "max_cost": "Maximum cost (signed)",
       "proceeds_if_fully_filled": "Proceeds if fully filled (signed)",
-      "partial_fill_proceeds_description": "This amount assumes all contracts fill. A partial fill can result in lower proceeds. If no contracts fill, you receive no proceeds and nothing is sold.",
+      "partial_fill_proceeds_description": "This amount assumes all shares fill. A partial fill can result in lower proceeds. If no shares fill, you receive no proceeds and nothing is sold.",
       "to_win": "To win {{amount}}",
       "outcome_at_odds": "{{outcome}} at {{odds}}",
       "pay_with": "Pay with",
       "predictions_balance": "Predictions balance",
       "odds": "Odds",
-      "contracts_row": "Contracts",
+      "contracts_row": "Shares",
       "fees": "Fees",
-      "prediction_order_description": "~{{count}} contracts at {{price}} each. Final amount may vary based on order book availability.",
+      "prediction_order_description": "~{{count}} shares at {{price}} each. Final amount may vary based on order book availability.",
       "you_will_receive": "You'll receive",
       "you_will_receive_value": "{{amount}} ({{price}} avg)",
       "estimated_payout": "Est. payout",
@@ -4192,12 +4243,12 @@
     "order_receipt": {
       "filled_title": "Order filled",
       "partial_title": "Order partially filled",
-      "partial_description": "{{filled}} of {{quoted}} contracts filled. The remaining {{remainder}} were canceled and won't be placed.",
-      "position_context": "You now own {{contracts}} {{outcome}} contracts",
+      "partial_description": "{{filled}} of {{quoted}} shares filled. The remaining {{remainder}} were canceled and won't be placed.",
+      "position_context": "You now own {{contracts}} {{outcome}} shares",
       "sell_filled_title": "Cash Out complete",
       "sell_partial_title": "Cash Out partially filled",
-      "sell_partial_description": "{{filled}} of {{quoted}} contracts sold. The other {{remainder}} remain in your position.",
-      "sold_context": "You sold {{contracts}} {{outcome}} contracts",
+      "sell_partial_description": "{{filled}} of {{quoted}} shares sold. The other {{remainder}} remain in your position.",
+      "sold_context": "You sold {{contracts}} {{outcome}} shares",
       "filled_contracts": "Filled",
       "average_fill_price": "Avg. fill price",
       "actual_spend": "Spent",
@@ -4392,9 +4443,7 @@
     "prediction_markets": "Prediction markets",
     "market_list": "Market list",
     "market": {
-      "volume": "{{value}} Vol.",
-      "draw": "Draw",
-      "footer_price_unavailable": "price unavailable"
+      "volume": "{{value}} Vol."
     },
     "market_groups": {
       "total_points": "Total points",
@@ -5564,6 +5613,11 @@
       "open_pack_price": "Open {{name}}, {{price}}",
       "tile_label": "{{name}}, {{opens}}",
       "empty": "No packs available right now"
+    },
+    "carousel": {
+      "category_tier": "{{category}} · Tier {{tier}}",
+      "powered_by": "Powered by",
+      "provider": "Collector Crypt"
     },
     "epic_hunt": {
       "info": "About Epic Hunt",
@@ -9245,7 +9299,7 @@
       "title": "Set up 2-step verification",
       "description": "We’ll set up a few ways to confirm it’s you. If you lose access to one method, you can use another.",
       "passkey_description": "Confirm with your device or password manager",
-      "passkey_done": "Saved to this device",
+      "passkey_done": "Saved to your password manager.",
       "email_description": "Get a 6-digit code sent to your inbox",
       "totp_description": "Get a 6-digit code from an app like Google Authenticator",
       "totp_done": "Set up in your authenticator app",
@@ -9256,7 +9310,8 @@
       "passkey": "Verify with Passkey",
       "email_otp": "Get a verification code",
       "totp": "Use authenticator app",
-      "or": "or"
+      "or": "or",
+      "passkey_failed": "Couldn't use your passkey. Try again or use another method."
     },
     "email_entry": {
       "title": "Verify your email",
@@ -9338,6 +9393,7 @@
       "notice": "These methods add protection to Money account transactions. They can’t recover your wallet.",
       "notice_social_login": "These methods add protection to Money account transactions and to recovering your wallet.",
       "add": "Add",
+      "on": "On",
       "passkeys": "Passkeys",
       "passkey_count": {
         "one": "{{count}} passkey",
@@ -9355,7 +9411,7 @@
       "used_for_money": "Verifying Money transactions",
       "used_for_wallet_recovery": "Wallet recovery",
       "remove_passkey": "Remove passkey",
-      "remove_passkey_description": "This passkey will be removed from all your devices. Make sure you have another way to sign in before deleting.",
+      "remove_passkey_description": "You won't be able to use this passkey in MetaMask. To delete it completely, remove it from your password manager.",
       "remove_email": "Remove email",
       "remove_email_description": "You’ll no longer be able to log in or verify transactions by receiving a code via email.",
       "remove_totp": "Remove authenticator app",
@@ -10873,7 +10929,9 @@
   "common": {
     "please_wait": "Please wait",
     "disconnect_you_from": "This will disconnect you from {{dappUrl}}",
-    "disconnect": "Disconnect"
+    "disconnect": "Disconnect",
+    "refreshing": "Refreshing",
+    "updated": "Updated"
   },
   "tooltip_modal": {
     "reward_rate": {
@@ -11493,7 +11551,9 @@
     "quote_info_title": "Rate",
     "network_fee_info_title": "Network fee",
     "network_fee_info_content": "Network fees depend on how busy the network is and how complex your transaction is.",
-    "network_fee_info_content_gasless": "When you don’t have enough native tokens, you’ll pay this fee using tokens in your swap.",
+    "network_fee_info_content_high_fee": "Network fees depend on how busy the network is and how complex your transaction is. This fee is {{percent}}% of what you'll receive. Swapping a larger amount lowers that share.",
+    "network_fee_info_content_gasless": "This fee is paid in {{feeToken}} and taken from your swap, so you can swap without {{networkToken}}. Network fees depend on how busy the network is and how complex your transaction is.",
+    "network_fee_info_content_gasless_high_fee": "This fee is paid in {{feeToken}} and taken from your swap, so you can swap without {{networkToken}}. It's {{percent}}% of what you'll receive. Swapping a larger amount lowers that share.",
     "batch_sell_network_fee_info_content": "Network fees depend on how busy the network is and how complex your transaction is. If you don't have enough to cover the fee, we'll take it from the token you're converting to.",
     "network_fee_info_content_sponsored": "This network fee is paid by MetaMask, so you can transact without {{nativeToken}} in your account.",
     "points": "Est. points",
@@ -14430,8 +14490,8 @@
       "try_again": "Try again"
     },
     "success": {
-      "title": "You just leveled up",
-      "description": "Time to start earning.",
+      "title": "[insert header]",
+      "description": "[insert subheader]",
       "cta": "Continue",
       "continue_error": "We couldn't confirm your membership. Try again."
     }

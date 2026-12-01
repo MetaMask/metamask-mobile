@@ -99,9 +99,9 @@ describe('parsePredictOrderPreview', () => {
     ).toThrow();
   });
 
-  it('parses the deployed PRED-1194 buy shape: absent action with limitPrice', () => {
-    // The deployed backend has included limitPrice on buy Previews since
-    // PRED-1194 (worst ask). It is a shared field — the quote walked it on
+  it('parses the deployed buy shape: absent action with limitPrice', () => {
+    // The deployed backend includes limitPrice (the worst ask) on buy
+    // Previews. It is a shared field — the quote walked it on
     // the buy leg too — so the parsed buy variant carries it: the commit
     // signs its yes-leg form.
     const { action: _action, ...withoutAction } = validPreview;

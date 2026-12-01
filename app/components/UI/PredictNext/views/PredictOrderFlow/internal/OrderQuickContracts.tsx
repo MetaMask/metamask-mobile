@@ -40,7 +40,7 @@ export const OrderQuickContracts = ({
   onSetContracts,
   isDisabled = false,
 }: OrderQuickContractsProps) => (
-  <Box twClassName="flex-row gap-2">
+  <Box className="flex-row gap-2">
     {QUICK_CONTRACT_FRACTIONS.map(({ key, label, fraction }) => (
       <Button
         key={key}
