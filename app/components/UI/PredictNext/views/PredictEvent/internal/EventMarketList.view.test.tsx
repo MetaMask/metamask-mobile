@@ -2341,8 +2341,7 @@ describe('EventMarketList', () => {
     });
 
     // A `choice` card whose outcomes each name a line, titled with its
-    // label (or not). Player prop thresholds are now `threshold` lines;
-    // titling their Positions is PRED-1471.
+    // label (or not). Player prop thresholds are now `threshold` lines.
     const makeChoiceCardEvent = (label?: string): PredictEvent => {
       const event = makePredictNextPlayerPropsEvent();
       return {

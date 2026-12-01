@@ -57,6 +57,7 @@ import type {
 } from '../../../types';
 import { formatCents } from '../../../utils/formatCents';
 import { formatUsd } from '../../../utils/formatUsd';
+import { sanitizeUsdInput } from '../../../utils/sanitizeUsdInput';
 import {
   isPreviewExpired,
   type PredictOrderResolution,
@@ -289,22 +290,6 @@ export const PredictOrderFlowSheet = ({
     setIsBreakdownVisible(false);
     setPhase('input');
   }, [hasCommitted, isStale]);
-
-  const sanitizeAmount = useCallback((next: string) => {
-    const cleaned = next.replace(/[^0-9.]/gu, '');
-    const dotIndex = cleaned.indexOf('.');
-    const whole = (dotIndex === -1 ? cleaned : cleaned.slice(0, dotIndex))
-      .slice(0, 9)
-      .replace(/^0+(?=\d)/u, '');
-    if (dotIndex === -1) {
-      return whole;
-    }
-    const decimals = cleaned
-      .slice(dotIndex + 1)
-      .replace(/\./gu, '')
-      .slice(0, 2);
-    return `${whole.length > 0 ? whole : '0'}.${decimals}`;
-  }, []);
 
   /** Integer-only contract entry: digits, no leading zeros, bounded length. */
   const sanitizeContracts = useCallback(
@@ -657,18 +642,12 @@ export const PredictOrderFlowSheet = ({
       }
       leaveCommit();
       setAmount((current) => {
-        const next = sanitizeAmount(`${current}${key}`);
+        const next = sanitizeUsdInput(`${current}${key}`);
         const digitCount = next.match(/\d/gu)?.length ?? 0;
         return digitCount > 9 ? current : next;
       });
     },
-    [
-      intent.action,
-      isAmountEditable,
-      leaveCommit,
-      sanitizeAmount,
-      sanitizeContracts,
-    ],
+    [intent.action, isAmountEditable, leaveCommit, sanitizeContracts],
   );
   const handleDelete = useCallback(() => {
     if (!isAmountEditable) {
@@ -679,8 +658,8 @@ export const PredictOrderFlowSheet = ({
       return;
     }
     leaveCommit();
-    setAmount((current) => sanitizeAmount(current.slice(0, -1)));
-  }, [intent.action, isAmountEditable, leaveCommit, sanitizeAmount]);
+    setAmount((current) => sanitizeUsdInput(current.slice(0, -1)));
+  }, [intent.action, isAmountEditable, leaveCommit]);
   /** Sets a quick-amount chip's fraction of the balance, in whole cents. */
   const handleSetAmount = useCallback(
     (next: BigNumber) => {
@@ -688,9 +667,9 @@ export const PredictOrderFlowSheet = ({
         return;
       }
       leaveCommit();
-      setAmount(sanitizeAmount(toAmountInput(next)));
+      setAmount(sanitizeUsdInput(toAmountInput(next)));
     },
-    [isAmountEditable, leaveCommit, sanitizeAmount],
+    [isAmountEditable, leaveCommit],
   );
   /** Sets the whole available balance, floored to cents. The amount is the
    * maximum spend fees included, so the backend quotes a debit within it.
@@ -704,8 +683,8 @@ export const PredictOrderFlowSheet = ({
       BigNumber.ROUND_DOWN,
     );
     leaveCommit();
-    setAmount(sanitizeAmount(toAmountInput(balance)));
-  }, [availableBalance, isAmountEditable, leaveCommit, sanitizeAmount]);
+    setAmount(sanitizeUsdInput(toAmountInput(balance)));
+  }, [availableBalance, isAmountEditable, leaveCommit]);
   /** Sets a quick-contract chip's whole-contract count. */
   const handleSetContracts = useCallback(
     (next: number) => {
@@ -824,7 +803,7 @@ export const PredictOrderFlowSheet = ({
       );
       return onAddFunds &&
         quoteError.code === PredictErrorCode.INSUFFICIENT_BALANCE ? (
-        <Box twClassName="items-center">
+        <Box className="items-center">
           {message}
           <Button
             variant={ButtonVariant.Tertiary}
@@ -874,7 +853,7 @@ export const PredictOrderFlowSheet = ({
     if (phase === 'submitting') {
       return (
         <Box
-          twClassName="h-12 flex-row items-center justify-center gap-2"
+          className="h-12 flex-row items-center justify-center gap-2"
           testID={PredictOrderFlowTestIds.SUBMITTING}
         >
           <ActivityIndicator size="small" />
@@ -948,7 +927,7 @@ export const PredictOrderFlowSheet = ({
         onClose={onClose}
         testID={PredictOrderFlowTestIds.SHEET}
       >
-        <Box twClassName="flex-row items-center gap-3 px-4 pb-3 pt-1">
+        <Box className="flex-row items-center gap-3 px-4 pb-3 pt-1">
           {/* The event mark is unboxed, as the Kalshi x Predict design
            * does with team logos. */}
           {intent.eventImageUrl ? (
@@ -958,9 +937,9 @@ export const PredictOrderFlowSheet = ({
               resizeMode="contain"
             />
           ) : (
-            <Box twClassName="h-10 w-10 rounded-full bg-muted" />
+            <Box className="size-10 rounded-full bg-muted" />
           )}
-          <Box twClassName="min-w-0 flex-1">
+          <Box className="min-w-0 flex-1">
             <Text
               variant={TextVariant.BodyMd}
               color={TextColor.TextAlternative}
@@ -1019,7 +998,7 @@ export const PredictOrderFlowSheet = ({
             accessibilityLabel={strings('predict_next.order_preview.close')}
           />
         </Box>
-        <Box twClassName="px-4">
+        <Box className="px-4">
           {phase === 'receipt' && receipt ? (
             <>
               {isStale ? statusMessage : null}
@@ -1035,7 +1014,7 @@ export const PredictOrderFlowSheet = ({
               />
             </>
           ) : phase === 'approval' && preview ? (
-            <Box twClassName="gap-2 py-3">
+            <Box className="gap-2 py-3">
               {commitError ? (
                 <Text
                   variant={TextVariant.BodySm}
@@ -1061,7 +1040,7 @@ export const PredictOrderFlowSheet = ({
             </Box>
           ) : (
             <>
-              <Box twClassName="items-center justify-center gap-2 py-6">
+              <Box className="items-center justify-center gap-2 py-6">
                 <PredictAmountDisplay
                   amount={intent.action === 'sell' ? contracts : amount}
                   isActive={isKeypadOpen}
@@ -1092,7 +1071,7 @@ export const PredictOrderFlowSheet = ({
                         : PredictOrderFlowTestIds.TO_WIN
                     }
                   >
-                    <Box twClassName="flex-row items-center gap-1">
+                    <Box className="flex-row items-center gap-1">
                       <Text
                         variant={TextVariant.BodyMd}
                         fontWeight={FontWeight.Bold}
@@ -1148,12 +1127,12 @@ export const PredictOrderFlowSheet = ({
                   isDisabled={!isAmountEditable}
                 />
               )}
-              <Box twClassName="py-3">
+              <Box className="py-3">
                 {intent.action === 'sell' ? null : (
                   <OrderSummaryRows balance={balanceLabel} />
                 )}
               </Box>
-              <Box twClassName="gap-2">
+              <Box className="gap-2">
                 {intent.action === 'buy' && commitError ? (
                   <Text
                     variant={TextVariant.BodySm}
@@ -1167,7 +1146,7 @@ export const PredictOrderFlowSheet = ({
                 ) : null}
                 {statusMessage}
                 {renderCta()}
-                <Box twClassName="flex-row flex-wrap justify-center gap-1">
+                <Box className="flex-row flex-wrap justify-center gap-1">
                   <Text
                     variant={TextVariant.BodyXs}
                     color={TextColor.TextAlternative}

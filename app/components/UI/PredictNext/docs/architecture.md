@@ -84,9 +84,9 @@ A Venue adapter is the translation boundary for one Venue. Capabilities are grou
 
 Public market data is Venue-scoped. Account capabilities are bound to authenticated account context without exposing credentials or sessions to product modules.
 
-Adapters call a Venue or the MetaMask Predict backend, validate and map responses, and prepare protocol-specific artifacts. They do not own UI state, product workflows, cache policy, analytics, or blind write retry.
+Adapters call a Venue or the MetaMask Predict backend, validate and map responses, and prepare protocol-specific artifacts. They do not own UI state, product workflows, cache policy, analytics, or blind write retry. The backend is not a Venue, so canonical entities keep `venueId: 'kalshi'` rather than `'metamask'`.
 
-See [`venue-adapters.md`](./venue-adapters.md).
+Mobile owns user intent and confirmation, Funding Wallet selection, wallet transaction signing, the device signature over each Kalshi request, canonical rendering, and runtime validation of backend responses. The backend owns MetaMask identity validation, Predict User and Venue Account resolution, Kalshi credential custody, byte-exact relay to Kalshi, durable operation records, DTO normalization, and protocol reconciliation.
 
 ### 2. Product services
 
@@ -124,7 +124,7 @@ Imperative hooks wrap service-owned workflows but do not recreate state machines
 
 UI uses the MetaMask design system first and may reuse existing venue-neutral presentation. It consumes canonical models and user-meaningful states, not Venue DTOs, credentials, transport errors, or protocol steps.
 
-Product UI is organized by owning feature or domain. Reusable primitives and views are extracted when real callers prove reuse; do not introduce a generic `widgets` tier. Cross-module consumers use deliberate module-root public APIs, while private composition stays under its owner's `internal/` directory. The architecture does not require a complete UI scaffold before implementation. See [`module-structure.md`](./module-structure.md).
+Product UI is organized by owning feature or domain. Reusable primitives and views are extracted when real callers prove reuse; do not introduce a generic `widgets` tier. Cross-module consumers use deliberate module-root public APIs, while private composition stays under its owner's `internal/` directory. The architecture does not require a complete UI scaffold before implementation.
 
 ## Data flows
 
@@ -185,6 +185,8 @@ Rules:
 - ambiguous results remain observable and reconcile or block safely,
 - durable remote operation state lives on the backend; mobile persists only safe references needed to resume observation.
 
+Commit failure outcomes come from the API error body or from the local transport, never from guessing an error code. Every commit route can include `outcome: "not_placed"` in its error body to guarantee that the call created and sent nothing. `PredictApiReadClient` reads that field into `PredictHttpError.outcome`, and `isUnsentCommitFailure` in `errors/commitOutcome.ts` checks both `outcome: "not_placed"` and a local `requestSent: false` refusal. Any other failure, timeout, or missing body stays `unknown` and goes to reconciliation. Reads carry no `outcome`, so a read failure never resolves a submission.
+
 Order recovery pauses on lock, offline, or background transitions without
 aborting a dispatched Commit. The caller receives an unknown outcome; only
 identity replacement or wallet reset abandons process-local operations.
@@ -232,10 +234,11 @@ Credentials, bearer tokens, OTPs, raw Venue sessions, PII/KYC values, and transf
 Each vertical slice leaves the smallest meaningful coverage at its deep interfaces:
 
 - runtime parser tests against synthetic canonical values,
-- adapter transformation tests against sanitized Venue payloads,
+- adapter transformation and transport tests against sanitized Venue payloads, verifying one uncached, non-retried network attempt per call,
 - service tests for retry, state transitions, and reconciliation,
 - component-view tests for user-visible behavior,
-- explicit authorization, redaction, duplicate, lost-response, and restart tests for sensitive/write flows.
+- cross-user authorization, secret/PII redaction, duplicate-request, lost-response, and restart tests for account and write flows,
+- failure isolation tests proving a Kalshi outage or kill switch does not affect Polymarket.
 
 Follow the repository's canonical unit, component-view, and E2E testing guides. Add Predict-specific test documentation only when a repeated local convention emerges.
 
@@ -243,4 +246,4 @@ Follow the repository's canonical unit, component-view, and E2E testing guides. 
 
 Meaningful feature and domain modules export only stable product-facing views, selected reusable UI, hooks, selectors, domain types, and errors through deliberate module-root `index.ts` files. Services, concrete adapters, backend DTOs, sessions, query descriptors, private UI parts, and future compatibility code remain internal to their owners.
 
-Do not add barrels at every directory level or a catch-all PredictNext root barrel. Code outside PredictNext imports only the curated entry point `app/components/UI/PredictNext/index.ts`, apart from named composition wiring. External consumers and proposed public APIs are mapped in [the public API contract](./public-api-contract.md); each export is added by the ticket that migrates its first caller. Code and tests define the implemented public surface; [`module-structure.md`](./module-structure.md) records placement and import conventions as owners emerge.
+Do not add barrels at every directory level or a catch-all PredictNext root barrel. Code outside PredictNext imports only the curated entry point `app/components/UI/PredictNext/index.ts`, apart from named composition wiring. External consumers and proposed public APIs are mapped in [the public API contract](./public-api-contract.md); each export is added by the ticket that migrates its first caller. Code and tests define the implemented public API.

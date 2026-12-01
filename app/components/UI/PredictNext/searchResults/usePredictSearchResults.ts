@@ -20,7 +20,7 @@ const DEBOUNCING_NO_RESULTS: PredictSearchResults = {
  * Predict's results for a search query, for Browser URL autocomplete. The
  * query is debounced, and the results stay loading while it debounces.
  *
- * The legacy branch is the Polymarket search Browser used before PRED-1386,
+ * The legacy branch is the Polymarket search Browser used before PredictNext,
  * with the same ranking and query key, so it shares Explore's cache. A next
  * Venue searches with `useSearchEvents` when its descriptor supports search,
  * keyed by the Venue, so a Venue change drops the old Venue's results on the
