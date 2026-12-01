@@ -1,5 +1,5 @@
 import React from 'react';
-import { Image } from 'react-native';
+import { Image, View } from 'react-native';
 import {
   Box,
   Button,
@@ -22,8 +22,18 @@ interface UnlockMoreValueProps {
   cashbackRate: string;
 }
 
-// The banner asset is 722 x 370 px, drawn at 361 x 185 pt.
-const BANNER_STYLE = { width: '100%', aspectRatio: 722 / 370 } as const;
+// The banner asset is 722 x 370 px. The frame sets the size from the card
+// width. The image fills the frame, so it can never grow past the screen.
+const BANNER_FRAME_STYLE = { width: '100%', aspectRatio: 722 / 370 } as const;
+const BANNER_IMAGE_STYLE = {
+  position: 'absolute',
+  top: 0,
+  left: 0,
+  right: 0,
+  bottom: 0,
+  width: '100%',
+  height: '100%',
+} as const;
 
 /**
  * Card upsell for annual members: banner art, a line of copy, and one action.
@@ -43,12 +53,14 @@ const UnlockMoreValue = ({
       {strings('pro_hub.unlock_more_value.title')}
     </Text>
 
-    <Image
-      source={orangeBanner}
-      style={BANNER_STYLE}
-      resizeMode="contain"
-      accessible={false}
-    />
+    <View style={BANNER_FRAME_STYLE}>
+      <Image
+        source={orangeBanner}
+        style={BANNER_IMAGE_STYLE}
+        resizeMode="contain"
+        accessible={false}
+      />
+    </View>
 
     <Text
       variant={TextVariant.BodyMd}

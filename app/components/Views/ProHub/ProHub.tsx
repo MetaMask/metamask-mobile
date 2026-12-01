@@ -220,7 +220,7 @@ const ProHub = () => {
           contentContainerStyle={tw.style('px-4 pt-6 pb-10')}
           showsVerticalScrollIndicator={false}
         >
-          <Box className="w-full gap-y-4 pb-4">
+          <Box className="w-full gap-y-4">
             <MembershipHero amount={formatSignedEarnings(totalInterest)} />
 
             <MembershipBanner
@@ -236,22 +236,17 @@ const ProHub = () => {
 
           {showUnlockMoreValue && (
             <>
-              <Box className="mt-2">
-                <UnlockMoreValue
-                  onPress={handleGetCard}
-                  isSubscriptionTrialing={isTrialing}
-                  cashbackRate={formatPercent(MOCK_PRO_HUB_STATS.musdBackRate)}
-                />
-              </Box>
+              <UnlockMoreValue
+                onPress={handleGetCard}
+                isSubscriptionTrialing={isTrialing}
+                cashbackRate={formatPercent(MOCK_PRO_HUB_STATS.musdBackRate)}
+              />
 
               <SectionDivider marginVertical={5} />
             </>
           )}
 
-          <Box
-            className="mb-4 mt-2 gap-y-8"
-            testID={ProHubTestIds.YOUR_BENEFITS_SECTION}
-          >
+          <Box className="gap-y-8" testID={ProHubTestIds.YOUR_BENEFITS_SECTION}>
             <Box className="gap-y-6">
               <Text
                 variant={TextVariant.HeadingLg}
