@@ -17,6 +17,8 @@ export enum MoneyPostOnboardingRedirectType {
   DEPOSIT = 'deposit',
   /** Return to Card after the Money account exists. */
   CARD = 'card',
+  /** Return to the screen that opened the splash, such as the MM Pay confirmation. */
+  BACK = 'back',
 }
 
 /** Card screen to open after the Money splash when the redirect type is CARD. */
@@ -47,6 +49,9 @@ export type MoneyPostOnboardingRedirect =
   | {
       type: MoneyPostOnboardingRedirectType.CARD;
       cardScreen: MoneyCardReturnScreen;
+    }
+  | {
+      type: MoneyPostOnboardingRedirectType.BACK;
     };
 
 export interface MoneySplashParams extends NavigationAnalyticsRouteParams {

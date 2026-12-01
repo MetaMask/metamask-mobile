@@ -73,7 +73,7 @@ PredictNext has four conceptual layers:
 3. **Product services** own caching, workflow state, retry/reconciliation policy, and coordination.
 4. **Venue adapters** translate canonical operations to a Venue or the MetaMask Predict backend.
 
-These are boundaries, not a requirement to create every possible directory or module up front. Product UI uses feature/domain-first ownership, while cross-feature architectural layers keep their established boundaries. See [docs/architecture.md](./docs/architecture.md) and [docs/module-structure.md](./docs/module-structure.md).
+These are boundaries, not a requirement to create every possible directory or module up front. Product UI uses feature/domain-first ownership, while cross-feature architectural layers keep their established boundaries. See [docs/architecture.md](./docs/architecture.md).
 
 ## Documentation
 
@@ -81,16 +81,14 @@ These are boundaries, not a requirement to create every possible directory or mo
 - [`CONTEXT.md`](./CONTEXT.md) — canonical product language.
 - [`docs/architecture.md`](./docs/architecture.md) — stable architecture boundaries and data flows.
 - [`docs/canonical-read-model-and-api.md`](./docs/canonical-read-model-and-api.md) — agreed working direction for public read types, relationships, and REST routes.
-- [`docs/ui-components.md`](./docs/ui-components.md) — composition rules for complex PredictNext UI components.
-- [`docs/module-structure.md`](./docs/module-structure.md) — directory ownership, public module APIs, and internal boundaries.
+- [`docs/canonical-portfolio-activity-catalog-contract.md`](./docs/canonical-portfolio-activity-catalog-contract.md) — account-scoped Position, Portfolio Summary, Activity, and Venue catalog contract.
 - [`docs/public-api-contract.md`](./docs/public-api-contract.md) — external consumer migration, the pass-through legacy branch, and PRED-1356 inputs.
+- [`docs/composition-allowlist.md`](./docs/composition-allowlist.md) — ESLint boundary allowlist and legacy deletion checklist.
 - [`docs/active-venue.md`](./docs/active-venue.md) — Active Venue resolution, its persisted inputs, availability, and the transition semantics of `predictConfig` and `predictTradingEnabled`.
-- [`docs/adr/0002-permanent-public-api-private-legacy.md`](./docs/adr/0002-permanent-public-api-private-legacy.md) — permanent public API with pass-through legacy Polymarket.
-- [`docs/venue-adapters.md`](./docs/venue-adapters.md) — capability adapter rules.
-- [`docs/remote-adapters.md`](./docs/remote-adapters.md) — remote trust and transport rules.
+- [`docs/v1-deep-links.md`](./docs/v1-deep-links.md) — V1 `/predict` deep link resolution and attribution.
 - [`docs/live-data-subscriptions.md`](./docs/live-data-subscriptions.md) — viewport-driven live-data subscriptions, per-surface granularity, live-game gating, and cap degradation.
-- [`docs/agents/issue-tracker.md`](./docs/agents/issue-tracker.md) — Predict Jira conventions.
 - [`docs/kalshi-device-key.md`](./docs/kalshi-device-key.md) — Kalshi P-256 device key in SecureKeychain, and the native keystore work that replaces it.
+- [`docs/adr/`](./docs/adr/) — accepted PredictNext Architecture Decision Records (`0001` through `0005`).
 
 ## Development rule
 

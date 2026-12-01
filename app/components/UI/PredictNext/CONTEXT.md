@@ -92,6 +92,10 @@ _Avoid_: Simplified browse status, Event status
 A Predict User's holdings in a specific Outcome, measured in shares.
 _Avoid_: Bet, wager, stake
 
+**Share**:
+One unit of a binary Market Position, priced between $0 and $1 and paying $1 if its Outcome wins. User-facing copy always says shares, never contracts. Code, API fields, and backend schemas may keep `contracts` where they map to the wire contract.
+_Avoid_: Contract (in user-facing copy)
+
 **Order**:
 A request to buy or sell Outcome shares at a specified price.
 _Avoid_: Trade, transaction
@@ -115,7 +119,7 @@ An accepted Order that can remain open on the Venue order book until filled, can
 _Avoid_: Active Order; the latter describes the app workflow, not Venue order-book state
 
 **Order Preview**:
-A short-lived, venue-bound price quote of an Order's estimated execution values before it is placed: for a buy, estimated cost, fees, and potential return; for a sell, contracts offered, estimated Proceeds, and estimated Net Proceeds. It has an expiry and cannot be trusted after it expires.
+A short-lived, venue-bound price quote of an Order's estimated execution values before it is placed: for a buy, estimated cost, fees, and potential return; for a sell, shares offered, estimated Proceeds, and estimated Net Proceeds. It has an expiry and cannot be trusted after it expires.
 _Avoid_: Unbound estimate, mutable order payload
 
 **Total Debit**:
@@ -123,7 +127,7 @@ The total settlement-currency amount expected to be charged to a Venue Account f
 _Avoid_: Order total, total cost, spend
 
 **Proceeds**:
-The gross settlement-currency amount a sell Order receives for the contracts it sells, before fees. An Order Preview estimates Proceeds from current Bid liquidity; the Order Receipt reports actual Proceeds.
+The gross settlement-currency amount a sell Order receives for the shares it sells, before fees. An Order Preview estimates Proceeds from current Bid liquidity; the Order Receipt reports actual Proceeds.
 _Avoid_: Payout, total credit, spend
 
 **Net Proceeds**:
@@ -213,11 +217,11 @@ The highest currently available per-share price to sell an Outcome, expressed in
 _Avoid_: Price, sell price, Yes bid
 
 **Volume**:
-Total number of contracts (shares) traded on a Market or Event across all users. This is the backend's share volume, sourced from Kalshi `volume_fp`; REST and streamed quotes report the same unit. Settlement-currency value traded is Dollar Volume, a separate backend field not yet served to mobile.
+Total number of shares traded on a Market or Event across all users. This is the backend's share volume, sourced from Kalshi `volume_fp`; REST and streamed quotes report the same unit. Settlement-currency value traded is Dollar Volume, a separate backend field not yet served to mobile.
 _Avoid_: Liquidity, Dollar Volume
 
 **24-Hour Volume**:
-Number of contracts traded on a Market or Event during the trailing 24-hour window at the backend observation time.
+Number of shares traded on a Market or Event during the trailing 24-hour window at the backend observation time.
 _Avoid_: Daily Volume, total Volume
 
 **Liquidity**:
@@ -309,7 +313,7 @@ _Avoid_: New Venue, backend provider, opaque proxy
 - Each Position is tied to exactly one Outcome.
 - Each Order targets exactly one Outcome and may produce zero or more Fills.
 - An Order has one Action — buy or sell — chosen when its Preview is requested and bound to its Commit.
-- A sell Order may not sell more contracts than the Position it reduces; the backend validates against authoritative Venue evidence.
+- A sell Order may not sell more shares than the Position it reduces; the backend validates against authoritative Venue evidence.
 - An Immediate Order does not remain open; a Resting Order may later be cancelled or amended when the Venue supports those capabilities.
 - Each submitted Order may produce one Order Receipt.
 - A Funding Plan is prepared before confirmation and references a durable Venue Operation.
@@ -335,6 +339,7 @@ _Avoid_: New Venue, backend provider, opaque proxy
 
 - "user" can mean a person or a wallet address. Use Predict User for the person and Funding Wallet for the selected wallet account.
 - "account" is ambiguous. Use Venue Account for venue-side holdings, Funding Wallet for wallet-side execution, Account Readiness for the ability to trade, and Proxy Wallet for a venue-created smart contract wallet.
+- "contract" is Kalshi's word for a Market and the code's word for a position unit (`contracts` fields). Users read Share; never show "contract" for a position unit.
 - "market" was used in the old codebase to mean what is now an Event. In PredictNext, Market means one binary question within an Event.
 - "outcome" was used in the old codebase to mean what is now a Market. In PredictNext, Outcome means one side of a Market.
 - "cash out" can mean Withdraw or selling a Position. Use Withdraw for funds leaving a Venue Account and Cash Out for selling a Position.
