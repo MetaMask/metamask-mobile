@@ -14,15 +14,13 @@ jest.mock('#app/components/UI/Collectibles/hooks/useEpicHuntPacks', () => ({
 }));
 
 describe('PopularView', () => {
-  it('shows the carousel and Epic Hunt section without empty section headings', () => {
+  it('omits the carousel while packs load and shows Epic Hunt without empty headings', () => {
     renderWithProvider(<PopularView />);
 
     expect(
       screen.getByTestId(collectiblesTestIds.landingHero),
     ).toBeOnTheScreen();
-    expect(
-      screen.getByTestId(collectiblesTestIds.packCarouselSkeleton),
-    ).toBeOnTheScreen();
+    expect(screen.queryByTestId(collectiblesTestIds.packCarousel)).toBeNull();
     expect(
       screen.getByTestId(collectiblesTestIds.landingSection('epic-hunt')),
     ).toBeOnTheScreen();
