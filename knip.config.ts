@@ -3,7 +3,7 @@ import type { KnipConfig } from 'knip';
 /**
  * Knip configuration for MetaMask Mobile.
  *
- * Phase 1 scope: the check fails CI only on unused `files` and unused
+ * Phase 1 scope: the check fails only on unused `files` and unused
  * `dependencies`, plus `unlisted` dependencies (imports of packages that are
  * not declared in package.json — accurate once the intentional transitive and
  * Metro-only usages listed below are accounted for). Everything else (unused
@@ -11,8 +11,9 @@ import type { KnipConfig } from 'knip';
  * binaries, cycles, ...) is `off` for now: those reports are far too noisy in
  * a React Native codebase to gate on and can be enabled incrementally later.
  *
- * Findings never fail CI directly. `yarn knip:check` compares the knip report
- * against the committed baseline in `knip-baseline.json`
+ * The check does not run on every PR CI run. It runs on a scheduled cleanup
+ * automation and manually via `yarn knip:check`, which compares the knip
+ * report against the committed baseline in `knip-baseline.json`
  * (scripts/knip-baseline.ts). The baseline is the work queue: new findings
  * fail, already-known findings are listed there and get cleaned up by the
  * owning teams over time.

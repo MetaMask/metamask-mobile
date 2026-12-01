@@ -3,10 +3,13 @@
  * Knip baseline driver for the dead-code check.
  *
  * `knip` reports unused files, dependencies and unlisted imports, but gating
- * CI on a greenfield knip report would fail every branch. Instead of gating on
+ * on a greenfield knip report would fail every run. Instead of gating on
  * knip directly, this script gates on the DIFF between the current knip report
  * and the committed baseline in `knip-baseline.json` (same pattern as the
  * Extension's development/circular-deps.ts + circular-deps.jsonc).
+ *
+ * The check runs on a scheduled cleanup automation and manually via
+ * `yarn knip:check`; it does not run on every PR CI run.
  *
  * `yarn knip:check` runs `knip --reporter json`, compares against the baseline
  * and fails on NEW findings (as GitHub annotations when running in CI). It
