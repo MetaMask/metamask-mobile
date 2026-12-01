@@ -157,12 +157,13 @@ async function askModel(apiKey, system, prompt) {
     body: JSON.stringify({
       model: AUDIT_MODEL,
       max_tokens: 16000,
+      reasoning_effort: 'medium',
       messages: [
         { role: 'system', content: system },
         { role: 'user', content: prompt },
       ],
     }),
-    signal: AbortSignal.timeout(180_000),
+    signal: AbortSignal.timeout(300_000),
   });
   if (!response.ok) {
     throw new Error(
