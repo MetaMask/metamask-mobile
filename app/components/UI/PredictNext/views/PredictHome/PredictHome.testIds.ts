@@ -11,6 +11,8 @@ export const PredictHomeTestIds = {
   HOME: 'predict-next-home',
   BACK: 'predict-next-home-back',
   SEARCH: 'predict-next-home-search',
+  /** The glass capsule grouping the end header icons. */
+  HEADER_ACTIONS: 'predict-next-home-header-actions',
   HEADER_TITLE: 'predict-next-home-header-title',
   TITLE_SECTION: 'predict-next-home-title-section',
   SCROLL: 'predict-next-home-scroll',
@@ -52,6 +54,9 @@ export const PredictHomeTestIds = {
   SECTIONS_UNAVAILABLE: 'predict-next-home-sections-unavailable',
   CATEGORIES: 'predict-next-home-categories',
   CATEGORIES_LIST: 'predict-next-home-categories-list',
+  /** A row of Category chips, by its zero-based index. */
+  categoryRow: (rowIndex: number) =>
+    `predict-next-home-categories-row-${rowIndex}`,
   categoryChip: (categoryId: string) =>
     `predict-next-home-category-${categoryId}`,
   categoryChipIcon: (categoryId: string) =>
@@ -62,6 +67,9 @@ export const PredictHomeTestIds = {
     `predict-next-home-section-header-${sectionId}`,
   sectionLoading: (sectionId: string) =>
     `predict-next-home-section-loading-${sectionId}`,
+  /** One card skeleton of a loading Feed preview section. */
+  sectionSkeleton: (sectionId: string) =>
+    `predict-next-home-section-skeleton-${sectionId}`,
   sectionError: (sectionId: string) =>
     `predict-next-home-section-error-${sectionId}`,
   sectionEmpty: (sectionId: string) =>
