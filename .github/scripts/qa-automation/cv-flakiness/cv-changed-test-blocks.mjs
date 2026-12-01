@@ -1,15 +1,10 @@
 /**
  * Changed `it` / `test` block extraction for the component view flakiness
- * detection job.
- *
- * The job repeats changed `*.view.test.tsx` files. For a MODIFIED file it can
- * repeat only the `it` blocks the PR touched — the Jest `-t` /
- * `--testNamePattern` regex is built from the block names the TypeScript AST
- * reports, matched against the added line numbers of the PR's unified diff.
- * Repeating a handful of tests is what makes 15-20 repetitions affordable;
- * whole-file repetitions stay the fallback whenever the blocks cannot be
- * determined (added file, missing patch, unparseable source, no `it` block
- * among the added lines, more changed blocks than the cap).
+ * detection job: the TypeScript AST supplies the block names and ranges of a
+ * modified `*.view.test.tsx` file, the PR's unified diff supplies the added
+ * line numbers, and the two meet in a Jest `--testNamePattern`. Repeating a
+ * handful of tests is what makes 15-20 repetitions affordable; whole-file
+ * repetitions stay the fallback whenever the blocks cannot be determined.
  */
 
 import fs from 'node:fs';
@@ -26,12 +21,7 @@ const EACH_PLACEHOLDER_PATTERNS = [
   [/%[spjo]/gu, '.*'],
 ];
 
-/**
- * Added new-file line numbers from one unified diff patch.
- *
- * @param {string} patch Unified diff of one file.
- * @returns {number[]} Sorted 1-based line numbers of the patch's added lines.
- */
+/** Added new-file line numbers (sorted, 1-based) from one unified diff patch. */
 export function parsePatchAddedLines(patch) {
   const addedLines = [];
   let newLine = 0;
@@ -41,31 +31,22 @@ export function parsePatchAddedLines(patch) {
       newLine = Number(hunkHeader[1]);
       continue;
     }
-    // Everything before the first hunk header (diff --git, index, --- +++) is
-    // not part of any hunk.
+    // Everything before the first hunk header is not part of any hunk.
     if (!newLine || line.startsWith('\\')) {
       continue;
     }
     if (line.startsWith('+')) {
       addedLines.push(newLine);
       newLine += 1;
-    } else if (line.startsWith('-')) {
-      // Removed lines do not advance the new-file line counter.
-    } else {
-      // A context line (leading space, or empty).
+    } else if (!line.startsWith('-')) {
+      // A context line (leading space, or empty) advances the new file.
       newLine += 1;
     }
   }
   return addedLines.sort((a, b) => a - b);
 }
 
-/**
- * The name argument of an `it` / `test` call, or null when it is not a
- * static string (a computed title cannot become a stable name pattern).
- *
- * @param {import('typescript').CallExpression} call
- * @returns {string | null}
- */
+/** The static title of an `it` / `test` call, or null when it is computed. */
 function staticName(call) {
   const argument = call.arguments[0];
   if (!argument) {
@@ -77,36 +58,14 @@ function staticName(call) {
   return null;
 }
 
-/**
- * The `it` / `test` modifier of one call's callee expression, covering the
- * single-call modifier form (`it.skip(...)`, `test.failing(...)`), the
- * double-call `it.each(...)(...)` form, and the tagged-template
- * `it.each\`table\`(...)` form.
- *
- * @param {import('typescript').CallExpression['expression']} calleeExpression
- * @returns {string | null}
- */
+/** The `it` / `test` modifier of a call's callee expression, or null. */
 function itModifierOf(calleeExpression) {
-  if (ts.isPropertyAccessExpression(calleeExpression)) {
-    return itModifierName(calleeExpression);
-  }
-  if (ts.isCallExpression(calleeExpression)) {
-    return itModifierName(calleeExpression.expression);
-  }
-  if (ts.isTaggedTemplateExpression(calleeExpression)) {
-    return itModifierName(calleeExpression.tag);
-  }
-  return null;
-}
-
-/**
- * The modifier of an `it` / `test` property access, or null.
- *
- * @param {import('typescript').Node} member
- * @returns {string | null}
- */
-function itModifierName(member) {
+  const member =
+    (ts.isCallExpression(calleeExpression) && calleeExpression.expression) ||
+    (ts.isPropertyAccessExpression(calleeExpression) && calleeExpression) ||
+    null;
   if (
+    member &&
     ts.isPropertyAccessExpression(member) &&
     !member.questionDotToken &&
     ts.isIdentifier(member.expression) &&
@@ -119,19 +78,13 @@ function itModifierName(member) {
 }
 
 /**
- * One `it` / `test` block: the name and the source range whose modification
- * marks the block changed (the whole call, callback included).
- *
- * @typedef {{ startLine: number, endLine: number, name: string | null }} TestBlock
- */
-
-/**
- * Every runnable `it` / `test` block of one source file, including `it.each`
- * tables (name read from the outer call) and modifier forms. `it.skip` /
- * `it.todo` never run and are left out.
+ * Every runnable `it` / `test` block of one source file: `it.each` tables
+ * (name read from the outer call) and modifier forms included, `it.skip` /
+ * `it.todo` left out. A block's range covers its whole call, callback
+ * included, so a body edit marks the block changed.
  *
  * @param {string} sourceText Full test file source.
- * @returns {{ blocks: TestBlock[], parseFailed: boolean }}
+ * @returns {{ blocks: { startLine: number, endLine: number, name: string | null }[], parseFailed: boolean }}
  */
 export function extractTestBlocks(sourceText) {
   let sourceFile;
@@ -149,7 +102,6 @@ export function extractTestBlocks(sourceText) {
   if (!sourceFile) {
     return { blocks: [], parseFailed: true };
   }
-  /** @type {TestBlock[]} */
   const blocks = [];
   const lineOf = (position) =>
     sourceFile.getLineAndCharacterOfPosition(position).line + 1;
@@ -165,36 +117,30 @@ export function extractTestBlocks(sourceText) {
     }
     if (ts.isCallExpression(node)) {
       const calleeExpression = node.expression;
-      if (
+      const isDirect =
         ts.isIdentifier(calleeExpression) &&
-        (calleeExpression.text === 'it' || calleeExpression.text === 'test')
+        (calleeExpression.text === 'it' || calleeExpression.text === 'test');
+      const modifier = isDirect ? null : itModifierOf(calleeExpression);
+      // The `it.each(table)` inner call of a double call is not itself a
+      // test; the outer call that invokes it carries the title.
+      const isInnerEachCall =
+        ts.isPropertyAccessExpression(calleeExpression) && modifier === 'each';
+      if (
+        (isDirect || (modifier && !isInnerEachCall)) &&
+        !NON_RUNNING_MODIFIERS.has(modifier ?? '')
       ) {
         blocks.push({
           startLine: lineOf(node.getStart(sourceFile)),
           endLine: lineOf(node.getEnd()),
           name: staticName(node),
         });
-      } else {
-        const modifier = itModifierOf(calleeExpression);
-        // The `it.each(table)` inner call of a double call is not itself a
-        // test; the outer call that invokes it carries the title.
-        const isInnerEachCall =
-          ts.isPropertyAccessExpression(calleeExpression) && modifier === 'each';
-        if (modifier && !isInnerEachCall && !NON_RUNNING_MODIFIERS.has(modifier)) {
-          blocks.push({
-            startLine: lineOf(node.getStart(sourceFile)),
-            endLine: lineOf(node.getEnd()),
-            name: staticName(node),
-          });
-        }
       }
     }
     node.forEachChild(visit);
   };
   sourceFile.forEachChild(visit);
   // ts.createSourceFile never throws; a file that does not parse yields
-  // parse diagnostics and a best-effort tree whose blocks cannot be trusted
-  // for targeting.
+  // parse diagnostics and a best-effort tree whose blocks cannot be trusted.
   const parseFailed = Boolean(
     /** @type {{ parseDiagnostics?: unknown[] }} */ (sourceFile).parseDiagnostics?.length,
   );
@@ -202,40 +148,8 @@ export function extractTestBlocks(sourceText) {
 }
 
 /**
- * Names of the `it` / `test` blocks a PR's added lines touch.
- *
- * @param {string} sourceText Full test file source.
- * @param {number[]} addedLines Added new-file line numbers (see parsePatchAddedLines).
- * @returns {{ names: string[], hasUndeterminable: boolean, parseFailed: boolean }}
- *   `names` holds the static titles of the changed runnable blocks;
- *   `hasUndeterminable` marks changed blocks whose title is not a static
- *   string, which cannot join the pattern.
- */
-export function changedTestBlockNames(sourceText, addedLines) {
-  const { blocks, parseFailed } = extractTestBlocks(sourceText);
-  if (parseFailed) {
-    return { names: [], hasUndeterminable: false, parseFailed };
-  }
-  const added = new Set(addedLines);
-  const names = [];
-  let hasUndeterminable = false;
-  for (const block of blocks) {
-    const touched = [...added].some((line) => line >= block.startLine && line <= block.endLine);
-    if (!touched) {
-      continue;
-    }
-    if (block.name === null) {
-      hasUndeterminable = true;
-    } else {
-      names.push(block.name);
-    }
-  }
-  return { names: [...new Set(names)], hasUndeterminable, parseFailed };
-}
-
-/**
- * One Jest `--testNamePattern` regex source matching every name. `it.each`
- * placeholders become wildcards; everything else is escaped. Returns null
+ * One Jest `--testNamePattern` regex source matching every name: `it.each`
+ * placeholders become wildcards, everything else is escaped. Returns null
  * when no name keeps enough static text to target (a bare `%s` would match
  * every test in the file, which is not a targeted repetition).
  *
@@ -245,8 +159,7 @@ export function changedTestBlockNames(sourceText, addedLines) {
 export function buildTestNamePattern(names) {
   const parts = [];
   for (const name of names) {
-    const escaped = name.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
-    let pattern = escaped;
+    let pattern = name.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
     for (const [placeholder, replacement] of EACH_PLACEHOLDER_PATTERNS) {
       pattern = pattern.replaceAll(placeholder, replacement);
     }
@@ -264,17 +177,16 @@ export function buildTestNamePattern(names) {
 }
 
 /**
- * Decide, for one changed component view test file, whether its repetitions
- * can target the PR's changed `it` blocks.
+ * Decide whether one changed file's repetitions can target the PR's changed
+ * `it` blocks. `pattern` is null when the file must be repeated whole
+ * instead; `reason` names why (empty when the file is simply new, the
+ * expected whole-file case).
  *
  * @param {{ status?: string, patch?: string } | null} prFile The PR files
- *   API entry for the file, or null when the PR files are unavailable.
+ *   API entry, or null when the PR files are unavailable.
  * @param {string} absolutePath Path of the file on the checkout (PR head).
  * @param {{ maxChangedBlocksPerFile: number }} options
  * @returns {{ pattern: string | null, names: string[], reason: string }}
- *   `pattern` is null when the file must be repeated whole instead; `reason`
- *   names why (empty when the file is simply new, which is the expected
- *   whole-file case).
  */
 export function planChangedBlocks(prFile, absolutePath, { maxChangedBlocksPerFile }) {
   if (!prFile) {
@@ -283,8 +195,7 @@ export function planChangedBlocks(prFile, absolutePath, { maxChangedBlocksPerFil
   if (prFile.status === 'added' || prFile.status === 'removed') {
     return { pattern: null, names: [], reason: '' };
   }
-  const { patch } = prFile;
-  if (!patch) {
+  if (!prFile.patch) {
     return { pattern: null, names: [], reason: 'the PR diff is too large to read' };
   }
   let sourceText;
@@ -293,33 +204,46 @@ export function planChangedBlocks(prFile, absolutePath, { maxChangedBlocksPerFil
   } catch {
     return { pattern: null, names: [], reason: 'not readable on the checkout' };
   }
-  const { names, hasUndeterminable, parseFailed } = changedTestBlockNames(
-    sourceText,
-    parsePatchAddedLines(patch),
-  );
-  if (parseFailed) {
-    return { pattern: null, names: [], reason: 'the source does not parse' };
+  const { blocks, parseFailed } = extractTestBlocks(sourceText);
+  const addedLines = parsePatchAddedLines(prFile.patch);
+  const names = [];
+  let hasUndeterminable = false;
+  if (!parseFailed) {
+    for (const block of blocks) {
+      if (!addedLines.some((line) => line >= block.startLine && line <= block.endLine)) {
+        continue;
+      }
+      if (block.name === null) {
+        hasUndeterminable = true;
+      } else {
+        names.push(block.name);
+      }
+    }
   }
-  if (names.length === 0) {
+  if (parseFailed || hasUndeterminable || names.length === 0) {
+    // Some changed blocks cannot be targeted; repeating only the others would
+    // under-cover the file, so repeat it whole.
     return {
       pattern: null,
       names: [],
-      reason: hasUndeterminable
-        ? 'a changed it block has no static title'
-        : 'no it block among the added lines',
+      reason: parseFailed
+        ? 'the source does not parse'
+        : hasUndeterminable
+          ? 'a changed it block has no static title'
+          : 'no it block among the added lines',
     };
   }
-  if (names.length > maxChangedBlocksPerFile) {
-    return { pattern: null, names: [], reason: `more than ${maxChangedBlocksPerFile} changed it blocks` };
+  const unique = [...new Set(names)];
+  if (unique.length > maxChangedBlocksPerFile) {
+    return {
+      pattern: null,
+      names: [],
+      reason: `more than ${maxChangedBlocksPerFile} changed it blocks`,
+    };
   }
-  if (hasUndeterminable) {
-    // Some changed blocks cannot be targeted; repeating only the others would
-    // under-cover the file, so repeat it whole.
-    return { pattern: null, names: [], reason: 'a changed it block has no static title' };
-  }
-  const pattern = buildTestNamePattern(names);
+  const pattern = buildTestNamePattern(unique);
   if (!pattern) {
     return { pattern: null, names: [], reason: 'the changed titles are too generic to target' };
   }
-  return { pattern, names, reason: '' };
+  return { pattern, names: unique, reason: '' };
 }

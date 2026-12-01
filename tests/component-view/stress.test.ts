@@ -8,18 +8,16 @@ import {
   type ImplementationSettingMock,
   isStressEnabled,
   stressSettleResult,
-  stressWrapDeepImplementationSetters,
   stressWrapImplementation,
   stressWrapMockImplementationSetters,
 } from './stress';
 
-const STRESS_VARS = ['CV_FLAKINESS_STRESS', 'CV_FLAKINESS_STRESS_MAX_DELAY_MS'];
 const envBackup: Record<string, string | undefined> = {};
 
 const setStressEnv = (values: Record<string, string | undefined>): void => {
-  for (const key of STRESS_VARS) {
-    envBackup[key] = process.env[key];
-  }
+  envBackup.CV_FLAKINESS_STRESS = process.env.CV_FLAKINESS_STRESS;
+  envBackup.CV_FLAKINESS_STRESS_MAX_DELAY_MS =
+    process.env.CV_FLAKINESS_STRESS_MAX_DELAY_MS;
   for (const [key, value] of Object.entries(values)) {
     if (value === undefined) {
       delete process.env[key];
@@ -42,8 +40,8 @@ afterEach(() => {
   }
 });
 
-describe('stress helpers (stress disabled)', () => {
-  it('passes results and implementations through untouched', () => {
+describe('stress helpers', () => {
+  it('passes results and implementations through untouched when disabled', () => {
     setStressEnv({ CV_FLAKINESS_STRESS: undefined });
 
     expect(isStressEnabled()).toBe(false);
@@ -53,11 +51,8 @@ describe('stress helpers (stress disabled)', () => {
 
     const implementation = async (): Promise<string> => 'value';
     expect(stressWrapImplementation(implementation)).toBe(implementation);
-    expect(stressWrapImplementation(undefined)).toBeUndefined();
   });
-});
 
-describe('stress helpers (stress enabled)', () => {
   beforeEach(() => {
     setStressEnv({
       CV_FLAKINESS_STRESS: '1',
@@ -100,23 +95,5 @@ describe('stress helpers (stress enabled)', () => {
 
     mock.mockReset();
     expect(mock.mock.calls).toHaveLength(0);
-  });
-
-  it('wraps the jest mocks reachable from a plain object', async () => {
-    const service = {
-      read: jest.fn(async (): Promise<string> => 'service'),
-      sync(): string {
-        return 'plain';
-      },
-      nested: { deep: jest.fn(async (): Promise<string> => 'deep') },
-    };
-    stressWrapDeepImplementationSetters({ context: { service } });
-
-    service.read.mockResolvedValue('later');
-    await expect(service.read()).resolves.toBe('later');
-    // Depth 2 is the wrap limit: nested jest mocks stay native.
-    (service.nested.deep as jest.Mock).mockResolvedValue('nested');
-    await expect(service.nested.deep()).resolves.toBe('nested');
-    expect(service.sync()).toBe('plain');
   });
 });

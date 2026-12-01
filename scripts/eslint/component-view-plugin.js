@@ -415,11 +415,9 @@ const noClearAllMocksWithoutReset = {
     };
   },
 };
+const GET_QUERY_NAME = /^(?:get|getAll)By[A-Z]/u;
 
-/**
- * @param {import('estree').Node} node
- * @returns {boolean}
- */
+/** Whether a subtree contains a findBy* call (any query object shape). */
 function containsFindQueryCall(node) {
   let found = false;
   walk(node, (child) => {
@@ -430,41 +428,6 @@ function containsFindQueryCall(node) {
   return found;
 }
 
-const noExpectAwaitFind = {
-  meta: {
-    type: 'problem',
-    docs: {
-      description:
-        'Disallow expect(await findBy*(...)) — the awaited node can detach before the matcher runs',
-      url: SKILL_URL,
-    },
-    schema: [],
-    messages: {
-      awaitFind: EXPECT_AWAIT_FIND_MESSAGE,
-    },
-  },
-  create(context) {
-    return {
-      CallExpression(node) {
-        if (calleeName(node.callee) !== 'expect') {
-          return;
-        }
-        for (const argument of node.arguments) {
-          walk(argument, (child) => {
-            if (
-              child.type === 'AwaitExpression' &&
-              containsFindQueryCall(child.argument)
-            ) {
-              context.report({ node: child, messageId: 'awaitFind' });
-            }
-          });
-        }
-      },
-    };
-  },
-};
-
-const GET_QUERY_NAME = /^(?:get|getAll)By[A-Z]/u;
 const CONTENT_MATCHER_NAME = /^toHave(?:TextContent|DisplayValue|Prop|Style)$/u;
 const WINDOW_CLOSER_NAMES = new Set([
   'act',
@@ -476,14 +439,8 @@ const WINDOW_CLOSER_NAMES = new Set([
   'fireEvent',
   'userEvent',
 ]);
-// `fireEvent.press(...)` and `userEvent.type(...)` are member calls; their
-// object names close the window too.
-const WINDOW_CLOSER_OBJECTS = new Set(['fireEvent', 'userEvent']);
 
-/**
- * @param {import('estree').Node} node
- * @returns {boolean}
- */
+/** @param {import('estree').Node} node @returns {boolean} */
 function isFunctionLike(node) {
   return (
     node.type === 'ArrowFunctionExpression' ||
@@ -526,13 +483,7 @@ function walkPruned(node, visit, prune) {
   }
 }
 
-/**
- * Whether a subtree contains a `within(...)` call, which scopes the sync
- * reads inside it to an element the test already held.
- *
- * @param {import('estree').Node} node
- * @returns {boolean}
- */
+/** @param {import('estree').Node} node @returns {boolean} */
 function containsWithinCall(node) {
   let found = false;
   walk(node, (child) => {
@@ -544,9 +495,9 @@ function containsWithinCall(node) {
 }
 
 /**
- * Whether a sync `query.getBy*(...)` reads through a variable that was
- * initialized from `within(...)`, like `const row = within(await findBy*())`
- * — those reads are already scoped to an element the test awaited.
+ * Whether a sync `query.getBy*(...)` reads through a variable initialized
+ * from `within(...)`, like `const row = within(await findBy*())` — those
+ * reads are already scoped to an element the test awaited.
  *
  * @param {import('eslint').SourceCode} sourceCode
  * @param {import('estree').CallExpression} call
@@ -583,16 +534,8 @@ function classifyStatement(statement) {
   walkPruned(
     statement,
     (node) => {
-      if (node.type === 'CallExpression') {
-        const name = calleeName(node.callee);
-        const objectName =
-          node.callee.type === 'MemberExpression' &&
-          node.callee.object.type === 'Identifier'
-            ? node.callee.object.name
-            : '';
-        if (WINDOW_CLOSER_NAMES.has(name ?? '') || WINDOW_CLOSER_OBJECTS.has(objectName)) {
-          closesWindow = true;
-        }
+      if (node.type === 'CallExpression' && WINDOW_CLOSER_NAMES.has(calleeName(node.callee) ?? '')) {
+        closesWindow = true;
       }
       if (node.type === 'AwaitExpression' && containsFindQueryCall(node.argument)) {
         opensAwait = true;
@@ -602,6 +545,35 @@ function classifyStatement(statement) {
   );
   return { opensAwait, closesWindow };
 }
+
+const noExpectAwaitFind = {
+  meta: {
+    type: 'problem',
+    docs: {
+      description:
+        'Disallow expect(await findBy*(...)) — the awaited node can detach before the matcher runs',
+      url: SKILL_URL,
+    },
+    schema: [],
+    messages: { awaitFind: EXPECT_AWAIT_FIND_MESSAGE },
+  },
+  create(context) {
+    return {
+      CallExpression(node) {
+        if (calleeName(node.callee) !== 'expect') {
+          return;
+        }
+        for (const argument of node.arguments) {
+          walk(argument, (child) => {
+            if (child.type === 'AwaitExpression' && containsFindQueryCall(child.argument)) {
+              context.report({ node: child, messageId: 'awaitFind' });
+            }
+          });
+        }
+      },
+    };
+  },
+};
 
 const noSyncReadAfterAwait = {
   meta: {
@@ -616,6 +588,7 @@ const noSyncReadAfterAwait = {
   },
   create(context) {
     const sourceCode = context.sourceCode ?? context.getSourceCode();
+
     /**
      * Flag sync getBy* content assertions in one statement while the await
      * window is open. Nested callback bodies are pruned: they run at their
@@ -624,7 +597,7 @@ const noSyncReadAfterAwait = {
      * @param {import('estree').Node} statement
      * @returns {void}
      */
-    const reportStatement = (statement) => {
+    function reportStatement(statement) {
       walkPruned(
         statement,
         (node) => {
@@ -650,10 +623,7 @@ const noSyncReadAfterAwait = {
               ) {
                 return;
               }
-              if (
-                containsWithinCall(argument) ||
-                isWithinBoundQuery(sourceCode, child)
-              ) {
+              if (containsWithinCall(argument) || isWithinBoundQuery(sourceCode, child)) {
                 return;
               }
               context.report({ node: child, messageId: 'syncReadAfterAwait' });
@@ -662,29 +632,16 @@ const noSyncReadAfterAwait = {
         },
         isFunctionLike,
       );
-    };
+    }
 
-    /**
-     * Scan one function-like node's body with a fresh window: a callback runs
-     * at its own time and never inherits the enclosing window.
-     *
-     * @param {import('estree').Node} node
-     * @returns {void}
-     */
+    /** Scan one callback body with a fresh window: it runs at its own time. */
     function scanFunctionBody(node) {
       if (node.body?.type === 'BlockStatement') {
         scanSequence(node.body.body, { open: false });
       }
     }
 
-    /**
-     * Recurse into one statement's nested blocks and callback bodies. Blocks
-     * share the window; callbacks start fresh.
-     *
-     * @param {import('estree').Node} statement
-     * @param {{ open: boolean }} state
-     * @returns {void}
-     */
+    /** Recurse into one statement's nested blocks; callbacks start fresh. */
     function scanStatement(statement, state) {
       if (isFunctionLike(statement)) {
         scanFunctionBody(statement);
@@ -719,8 +676,6 @@ const noSyncReadAfterAwait = {
           scanStatement(statement.body, state);
           return;
         default:
-          // Function bodies nested in the statement's expressions (a
-          // `beforeEach(() => {...})`, a callback argument) run on their own.
           walkPruned(
             statement,
             (child) => {
@@ -737,10 +692,6 @@ const noSyncReadAfterAwait = {
      * Scan one statement list as a sequence: the await window opens on an
      * awaited findBy or waitFor and closes on an interaction or explicit
      * wait.
-     *
-     * @param {import('estree').Node[]} statements
-     * @param {{ open: boolean }} state
-     * @returns {void}
      */
     function scanSequence(statements, state) {
       for (const statement of statements) {

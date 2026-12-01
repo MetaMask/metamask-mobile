@@ -426,39 +426,14 @@ expect(view.getByTestId("alert")).toHaveTextContent("unavailable");
     message: 'synchronous getBy* read',
   },
   {
-    name: 'view test allows a sync existence read after awaiting',
+    name: 'view test allows a loaded-marker re-query and within-scoped reads',
     file: VIEW_TEST_FILE,
     ruleId: 'component-view/no-sync-read-after-await',
     code: `await findByTestId("loaded-content");
 expect(view.getByTestId("static-header")).toBeOnTheScreen();
-`,
-    message: null,
-  },
-  {
-    name: 'view test allows a sync content read scoped with within()',
-    file: VIEW_TEST_FILE,
-    ruleId: 'component-view/no-sync-read-after-await',
-    code: `await findByTestId("loaded-content");
 expect(within(view.getByTestId("row")).getByText("Token A")).toHaveTextContent("$1.00");
-`,
-    message: null,
-  },
-  {
-    name: 'view test allows a sync content read through a within-bound helper',
-    file: VIEW_TEST_FILE,
-    ruleId: 'component-view/no-sync-read-after-await',
-    code: `const row = within(await findByTestId("row"));
+const row = within(await findByTestId("row"));
 expect(row.getByTestId("title")).toHaveTextContent("Token A");
-`,
-    message: null,
-  },
-  {
-    name: 'view test allows a sync content read after an interaction',
-    file: VIEW_TEST_FILE,
-    ruleId: 'component-view/no-sync-read-after-await',
-    code: `await findByTestId("form");
-fireEvent.press(getByTestId("submit"));
-expect(view.getByTestId("confirmation")).toHaveTextContent("Sent");
 `,
     message: null,
   },

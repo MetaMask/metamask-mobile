@@ -436,9 +436,9 @@ export default [
   { linterOptions: { reportUnusedDisableDirectives: 'off' } },
   // Counts on this tree: nested findBy 13, fixed sleep 18, bare timeout 446,
   // clearAllMocks without a reset 43. Sleep and timeout moved with main;
-  // nested findBy is the same 13 sites. The two newer checks: 1795
-  // expect(await findBy*) sites in 153 files, and 234 sync content reads
-  // after an await in 36 files — both warn until those counts reach 0.
+  // nested findBy is the same 13 sites. The two newer checks: 1801
+  // expect(await findBy*) sites in 153 files, and 260 sync content reads
+  // after an await in 40 files — both warn until those counts reach 0.
   {
     files: [
       '**/*.view.test.{js,ts,tsx,jsx}',

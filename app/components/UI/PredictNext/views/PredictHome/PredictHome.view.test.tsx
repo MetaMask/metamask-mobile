@@ -295,8 +295,7 @@ describe('PredictHome', () => {
         remoteFeatureFlags: { ...BRAND_REFRESH, ...BOTH_VENUES },
       });
       await view.findByTestId(PredictHomeTestIds.BALANCE_AMOUNT);
-      // Search is gated on the Venue catalog read; await it instead of
-      // trusting Balance's arrival.
+      // Search is gated on the Venue catalog read.
       await view.findByTestId(PredictHomeTestIds.SEARCH);
 
       expect(
@@ -431,7 +430,6 @@ describe('PredictHome', () => {
         remoteFeatureFlags: BRAND_REFRESH,
       });
       await view.findByTestId(PredictHomeTestIds.BALANCE_AMOUNT);
-      // The header actions mount with the Venue capabilities, not with Balance.
       await view.findByTestId(PredictHomeTestIds.HEADER_ACTIONS);
 
       expect(view.getByTestId(FLOATING_HEADER_FADE_TEST_ID)).toBeOnTheScreen();
@@ -445,11 +443,8 @@ describe('PredictHome', () => {
         remoteFeatureFlags: BOTH_VENUES,
       });
       await view.findByTestId(PredictHomeTestIds.BALANCE_AMOUNT);
-      // Search is gated on the Venue catalog read; await it instead of
-      // trusting Balance's arrival.
-      expect(
-        await view.findByTestId(PredictHomeTestIds.SEARCH),
-      ).toBeOnTheScreen();
+      // Search is gated on the Venue catalog read.
+      expect(await view.findByTestId(PredictHomeTestIds.SEARCH)).toBeOnTheScreen();
 
       expect(view.queryByTestId(FLOATING_HEADER_FADE_TEST_ID)).toBeNull();
       expect(
@@ -584,7 +579,6 @@ describe('PredictHome', () => {
     const view = renderPredictNext();
     await view.findByTestId(PredictHomeTestIds.BALANCE_AMOUNT);
 
-    // Withdraw is gated on the Venue catalog read; press it once it renders.
     fireEvent.press(await view.findByTestId(PredictHomeTestIds.WITHDRAW));
 
     expect(
@@ -599,11 +593,8 @@ describe('PredictHome', () => {
     });
     const view = renderPredictNext();
     await view.findByTestId(PredictHomeTestIds.BALANCE_AMOUNT);
-    // Add funds is gated on the Venue catalog read; await it before the
-    // action-order assert.
-    expect(
-      await view.findByTestId(PredictHomeTestIds.ADD_FUNDS),
-    ).toBeOnTheScreen();
+    // Add funds is gated on the Venue catalog read.
+    expect(await view.findByTestId(PredictHomeTestIds.ADD_FUNDS)).toBeOnTheScreen();
     expect(portfolioActionOrder(view)).toEqual([
       PredictHomeTestIds.POSITIONS,
       PredictHomeTestIds.ADD_FUNDS,
@@ -1193,8 +1184,7 @@ describe('PredictHome', () => {
 
       await view.findByTestId(PredictHomeTestIds.event('kalshi', 'politics-1'));
 
-      // The rows keep their skeletons until their own reads settle; wait for
-      // the skeletons to leave before asserting the rows are gone.
+      // The rows keep their skeletons until their own reads settle.
       await waitFor(() =>
         expect(
           view.queryByTestId(PredictHomeTestIds.HOME_TRENDING),
@@ -1623,8 +1613,7 @@ describe('PredictHome', () => {
       expect(
         view.getAllByTestId(PredictHomeTestIds.HOME_GAMES_RETRY),
       ).toHaveLength(1);
-      // The failed reads leave their skeletons one render after the error row
-      // appears; wait for the skeletons to leave before asserting the rows.
+      // The failed reads leave their skeletons one render after the error row.
       await waitFor(() =>
         expect(
           view.queryByTestId(PredictHomeTestIds.HOME_TRENDING),
@@ -3006,8 +2995,7 @@ describe('PredictHome', () => {
         await view.findByTestId(
           PredictDepositScreenTestIds.IN_PROGRESS_CONTINUE,
         );
-        // Continue stays disabled until the live deposit recheck settles;
-        // pressing earlier would be a no-op.
+        // Continue stays disabled until the live deposit recheck settles.
         await waitFor(() =>
           expect(
             view.getByTestId(PredictDepositScreenTestIds.IN_PROGRESS_CONTINUE),
@@ -3115,8 +3103,7 @@ describe('PredictHome', () => {
         fireEvent.press(statusLine);
 
         // The availability copy has its own async source (the Venue catalog
-        // read); await it instead of assuming Continue's sheet-open proves it
-        // rendered, then query the buttons synchronously.
+        // read); await it, then query the buttons synchronously.
         expect(await view.findByTestId(statusTestId)).toHaveTextContent(
           expectedCopy,
         );
@@ -3139,10 +3126,8 @@ describe('PredictHome', () => {
           awaitingTransferDeposit.operationId,
         );
         // The cancel's resolution clears the shared in-session transfer
-        // record for this operation; wait for the sheet host to unmount so
-        // the pipeline cannot outlive this test and wipe the next test's
-        // record. Hidden elements still count while the host is mounted,
-        // hence includeHiddenElements.
+        // record; wait for the sheet host to unmount so the pipeline cannot
+        // outlive this test and wipe the next test's record.
         await waitFor(() =>
           expect(
             view.queryByTestId(
@@ -3222,8 +3207,7 @@ describe('PredictHome', () => {
         await view.findByTestId(
           PredictDepositScreenTestIds.IN_PROGRESS_CONTINUE,
         );
-        // Continue stays disabled while the Venue catalog read settles; wait
-        // for the enabled state before asserting or pressing.
+        // Continue stays disabled while the Venue catalog read settles.
         await waitFor(() =>
           expect(
             view.getByTestId(PredictDepositScreenTestIds.IN_PROGRESS_CONTINUE),

@@ -568,9 +568,7 @@ async function listPullRequestFiles() {
         },
       );
       if (!response.ok) {
-        console.error(
-          `❌ GitHub API call failed: ${response.status} ${response.statusText}`,
-        );
+        console.error(`❌ GitHub API call failed: ${response.status} ${response.statusText}`);
         return null;
       }
       const batch = await response.json();
@@ -639,24 +637,50 @@ export function planRepetitions(files, prFiles) {
 
 /** Merge two runRepetitions results; failure kinds and iteration rows concatenate. */
 function mergeResults(first, second) {
-  const perFileRuns = new Map([...first.perFileRuns, ...second.perFileRuns]);
   return {
     iterations: [...first.iterations, ...second.iterations],
     failures: [...first.failures, ...second.failures],
-    perFileRuns,
+    perFileRuns: new Map([...first.perFileRuns, ...second.perFileRuns]),
     completedIterations: first.completedIterations + second.completedIterations,
     budgetExhausted: first.budgetExhausted || second.budgetExhausted,
   };
+}
+
+/**
+ * Run one repetition phase; its rows land in the summary table labelled by
+ * `rowLabel` (the targeted rows read `T1`, `T2`, ...; the whole-file rows
+ * keep main's plain numbering).
+ *
+ * @param {string[]} files Files for this phase.
+ * @param {{ repeatCount: number, deadlineMs: number, testNamePattern?: string,
+ *           outputFilePrefix: string, rowLabel: (iteration: number) => string,
+ *           summaryLines: string[] }} options
+ * @returns {ReturnType<typeof runRepetitions>}
+ */
+function runPhase(files, { repeatCount, deadlineMs, testNamePattern, outputFilePrefix, rowLabel, summaryLines }) {
+  if (files.length === 0) {
+    return { iterations: [], failures: [], perFileRuns: new Map(), completedIterations: 0, budgetExhausted: false };
+  }
+  const results = runRepetitions(files, {
+    repeatCount,
+    deadlineMs,
+    testNamePattern,
+    outputFilePrefix,
+    onIteration: reportCiIteration,
+  });
+  for (const row of results.iterations) {
+    summaryLines.push(
+      `| ${rowLabel(row.iteration)} | ${row.seed} | ${row.fileCount} | ${ITERATION_VERDICT_LABELS[row.verdict]} | ${row.durationSeconds}s |`,
+    );
+  }
+  return results;
 }
 
 async function main() {
   if (!Number.isInteger(env.REPEAT_COUNT) || env.REPEAT_COUNT < 1) {
     throw new Error(`Invalid REPEAT_COUNT: ${process.env.REPEAT_COUNT}`);
   }
-  if (
-    !Number.isInteger(env.TARGETED_REPEAT_COUNT) ||
-    env.TARGETED_REPEAT_COUNT < 0
-  ) {
+  if (!Number.isInteger(env.TARGETED_REPEAT_COUNT) || env.TARGETED_REPEAT_COUNT < 0) {
     throw new Error(`Invalid TARGETED_REPEAT_COUNT: ${process.env.TARGETED_REPEAT_COUNT}`);
   }
   if (!Number.isInteger(env.MAX_FILES) || env.MAX_FILES < 1) {
@@ -697,8 +721,7 @@ async function main() {
   }
 
   const deadlineMs = resolveDeadline(env.TIME_BUDGET_MINUTES);
-  const prFiles = await listPullRequestFiles();
-  const plan = planRepetitions(kept, prFiles);
+  const plan = planRepetitions(kept, await listPullRequestFiles());
   for (const [file, reason] of plan.fallbackReasons) {
     console.log(`ℹ️  Repeating whole (${reason}): ${displayPath(file)}`);
   }
@@ -709,8 +732,13 @@ async function main() {
     `Detected **${kept.length}** changed component view test file(s); repeating **${env.REPEAT_COUNT}×** each (cap ${env.MAX_FILES}), \`${env.TEST_OS}\` like the component view gate.`,
     '',
     ...kept.map((file) => `- \`${displayPath(file)}\``),
+    '',
+    '| Iteration | Seed | Files | Result | Duration |',
+    '| --- | --- | --- | --- | --- |',
   ];
 
+  // Targeted repetitions first: the changed it blocks are where a new flake
+  // lives, and each repetition runs a handful of tests instead of a file.
   let results = {
     iterations: [],
     failures: [],
@@ -718,30 +746,26 @@ async function main() {
     completedIterations: 0,
     budgetExhausted: false,
   };
-
-  // Targeted repetitions first: the changed it blocks are where a new flake
-  // lives, and each repetition runs a handful of tests instead of a file.
   if (plan.targeted.length > 0) {
-    const testNamePattern = plan.targeted.map((entry) => entry.pattern).join('|');
     console.log(
       `\n🎯 Targeting ${plan.targeted.length} file(s)' changed it blocks at ${env.TARGETED_REPEAT_COUNT} repetitions.`,
     );
-    const targetedResults = runRepetitions(
+    const targetedResults = runPhase(
       plan.targeted.map((entry) => entry.file),
       {
         repeatCount: env.TARGETED_REPEAT_COUNT,
         deadlineMs,
-        testNamePattern,
+        testNamePattern: plan.targeted.map((entry) => entry.pattern).join('|'),
         outputFilePrefix: 'targeted-iteration',
-        onIteration: reportCiIteration,
+        rowLabel: (iteration) => `T${iteration}`,
+        summaryLines,
       },
     );
     // A pattern that matches nothing turns every repetition into a vacuous
     // pass; that is a broken extraction, not confidence.
     if (targetedResults.completedIterations > 0) {
       for (const entry of plan.targeted) {
-        const stat = targetedResults.perFileRuns.get(entry.file);
-        if (stat && stat.ran === 0) {
+        if (targetedResults.perFileRuns.get(entry.file)?.ran === 0) {
           targetedResults.failures.push({
             kind: 'no-matching-tests',
             file: entry.file,
@@ -754,49 +778,28 @@ async function main() {
       }
     }
     results = mergeResults(results, targetedResults);
-    if (targetedResults.iterations.length > 0) {
-      summaryLines.push(
-        '',
-        `**Targeted repetitions (changed it blocks) at ${env.TARGETED_REPEAT_COUNT}×:**`,
-        '',
-        ...plan.targeted.flatMap((entry) => [
-          `- \`${displayPath(entry.file)}\` — ${entry.names.length} block(s):`,
-          ...entry.names.map((name) => `  - \`${name}\``),
-        ]),
-        '',
-        '| Iteration | Seed | Files | Result | Duration |',
-        '| --- | --- | --- | --- | --- |',
-      );
-      for (const row of targetedResults.iterations) {
-        summaryLines.push(
-          `| ${row.iteration} | ${row.seed} | ${row.fileCount} | ${ITERATION_VERDICT_LABELS[row.verdict]} | ${row.durationSeconds}s |`,
-        );
-      }
-    }
+    summaryLines.push(
+      '',
+      `**Targeted it blocks (${plan.targeted.length} file(s), ${env.TARGETED_REPEAT_COUNT}×, rows T1+):**`,
+      '',
+      ...plan.targeted.map(
+        (entry) => `- \`${displayPath(entry.file)}\` — ${entry.names.join('; ')}`,
+      ),
+    );
   }
 
   if (plan.whole.length > 0) {
     console.log(`\n🔁 Repeating ${plan.whole.length} file(s) whole at ${env.REPEAT_COUNT} repetitions.`);
-    const wholeResults = runRepetitions(plan.whole, {
-      repeatCount: env.REPEAT_COUNT,
-      deadlineMs,
-      onIteration: reportCiIteration,
-    });
-    results = mergeResults(results, wholeResults);
-    if (wholeResults.iterations.length > 0) {
-      summaryLines.push(
-        '',
-        `**Whole-file repetitions at ${env.REPEAT_COUNT}×:**`,
-        '',
-        '| Iteration | Seed | Files | Result | Duration |',
-        '| --- | --- | --- | --- | --- |',
-      );
-      for (const row of wholeResults.iterations) {
-        summaryLines.push(
-          `| ${row.iteration} | ${row.seed} | ${row.fileCount} | ${ITERATION_VERDICT_LABELS[row.verdict]} | ${row.durationSeconds}s |`,
-        );
-      }
-    }
+    results = mergeResults(
+      results,
+      runPhase(plan.whole, {
+        repeatCount: env.REPEAT_COUNT,
+        deadlineMs,
+        outputFilePrefix: 'iteration',
+        rowLabel: (iteration) => String(iteration),
+        summaryLines,
+      }),
+    );
   }
 
   appendGithubOutput('completed_iterations', String(results.completedIterations));
@@ -809,14 +812,12 @@ async function main() {
     '',
     `**Total: ${results.completedIterations} iterations in ${Math.round((Date.now() - startedAt) / 1000)}s.**`,
     '',
-    '| File | Runs | Failing runs | Mode |',
-    '| --- | --- | --- | --- |',
-    ...[...results.perFileRuns.entries()].map(([file, stat]) => {
-      const mode = plan.targeted.some((entry) => entry.file === file)
-        ? 'targeted (changed it blocks)'
-        : 'whole file';
-      return `| \`${displayPath(file)}\` | ${stat.passed + stat.failed} | ${stat.failed} | ${mode} |`;
-    }),
+    '| File | Runs | Failing runs |',
+    '| --- | --- | --- |',
+    ...[...results.perFileRuns.entries()].map(
+      ([file, stat]) =>
+        `| \`${displayPath(file)}\` | ${stat.passed + stat.failed} | ${stat.failed} |`,
+    ),
   );
 
   const notRepeated = [

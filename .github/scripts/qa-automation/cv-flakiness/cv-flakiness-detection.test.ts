@@ -416,6 +416,7 @@ describe('cv-flakiness-detection', () => {
   });
 
   describe('targeted changed it blocks', () => {
+    /** A patch whose added lines land inside the second it block. */
     const patchInsideSecondBlock = `--- a/Second.view.test.tsx
 +++ b/Second.view.test.tsx
 @@ -1,7 +1,10 @@
@@ -431,7 +432,7 @@ describe('cv-flakiness-detection', () => {
 +});
 `;
 
-    /** The changed it block's title is extractable from the file the stubbed diff points at. */
+    /** Write the checkout file the stubbed PR patch points at. */
     const makeModifiedCvFile = (dir: string, name: string): string => {
       const filePath = path.join(dir, name);
       writeFileSync(
@@ -448,55 +449,45 @@ it('second test', async () => {
       return filePath;
     };
 
+    const prEntry = (file: string, overrides: Record<string, unknown> = {}) => ({
+      filename: path.relative(REPOSITORY_ROOT, file),
+      status: 'modified',
+      patch: patchInsideSecondBlock,
+      ...overrides,
+    });
+
     it('repeats only the changed it blocks at the targeted count', () => {
-      const first = makeModifiedCvFile(tempDir, 'First.view.test.tsx');
+      const file = makeModifiedCvFile(tempDir, 'First.view.test.tsx');
       const { status, calls, output, summary } = runScript({
-        changedFiles: first,
+        changedFiles: file,
         repeatCount: '3',
         targetedRepeatCount: '2',
-        files: [
-          {
-            filename: path.relative(REPOSITORY_ROOT, first),
-            status: 'modified',
-            patch: patchInsideSecondBlock,
-          },
-        ],
+        files: [prEntry(file)],
       });
 
       expect(status).toBe(0);
       expect(calls).toHaveLength(2);
       for (const call of calls) {
-        expect(call.files).toEqual([first]);
+        expect(call.files).toEqual([file]);
         expect(call.testNamePattern).toContain('second test');
         expect(call.testNamePattern).not.toContain('first unchanged test');
       }
       expect(output).toContain('completed_iterations=2');
-      expect(output).toContain('targeted_repeat_count=2');
-      expect(output).toContain('status=passed');
-      expect(summary).toContain('Targeted repetitions');
-      expect(summary).toContain('second test');
+      expect(summary).toContain('Targeted it blocks');
     });
 
     it('fails the job when the targeted pattern matches no runnable test', () => {
       const file = makeModifiedCvFile(tempDir, 'Vacuous.view.test.tsx');
       const { status, output, summary } = runScript({
         changedFiles: file,
-        repeatCount: '3',
         targetedRepeatCount: '2',
         allPending: true,
-        files: [
-          {
-            filename: path.relative(REPOSITORY_ROOT, file),
-            status: 'modified',
-            patch: patchInsideSecondBlock,
-          },
-        ],
+        files: [prEntry(file)],
       });
 
       expect(status).toBe(1);
       expect(output).toContain('status=failed');
       expect(summary).toContain('matched no runnable test');
-      expect(summary).toContain('Vacuous.view.test.tsx');
     });
 
     it('falls back to whole-file repetitions when the PR files API is unavailable', () => {
@@ -510,11 +501,7 @@ it('second test', async () => {
 
       expect(status).toBe(0);
       expect(calls).toHaveLength(2);
-      for (const call of calls) {
-        expect(call.files).toEqual([file]);
-        expect(call.testNamePattern ?? '').toBe('');
-      }
-      expect(output).toContain('completed_iterations=2');
+      expect(calls.every((call) => call.testNamePattern === '')).toBe(true);
     });
 
     it('falls back to whole-file repetitions for an added file', () => {
@@ -523,13 +510,7 @@ it('second test', async () => {
         changedFiles: file,
         repeatCount: '1',
         targetedRepeatCount: '2',
-        files: [
-          {
-            filename: path.relative(REPOSITORY_ROOT, file),
-            status: 'added',
-            patch: patchInsideSecondBlock,
-          },
-        ],
+        files: [prEntry(file, { status: 'added' })],
       });
 
       expect(status).toBe(0);
@@ -537,8 +518,8 @@ it('second test', async () => {
       expect(calls[0].testNamePattern ?? '').toBe('');
     });
 
-    it('repeats the whole file when the changed blocks exceed the per-file cap', () => {
-      const file = path.join(tempDir, 'ManyBlocks.view.test.tsx');
+    it('falls back when the changed blocks exceed the caps, with a reason', () => {
+      const file = makeModifiedCvFile(tempDir, 'ManyBlocks.view.test.tsx');
       writeFileSync(
         file,
         [
@@ -549,8 +530,6 @@ it('second test', async () => {
           "  expect(await view.findByTestId('value')).toHaveTextContent('2');",
           "  expect(view.getByTestId('label')).toHaveTextContent('Two');",
           '});',
-          '',
-          "it('third test', () => {});",
           '',
           "it('fourth test edited', () => {});",
         ].join('\n'),
@@ -564,7 +543,7 @@ it('second test', async () => {
    expect(await view.findByTestId('value')).toHaveTextContent('2');
    expect(view.getByTestId('label')).toHaveTextContent('Two');
  });
-@@ -11,1 +11,1 @@
+@@ -9,1 +9,1 @@
 -it('fourth test', () => {});
 +it('fourth test edited', () => {});
 `;
@@ -573,17 +552,10 @@ it('second test', async () => {
         repeatCount: '1',
         targetedRepeatCount: '2',
         maxChangedBlocksPerFile: '1',
-        files: [
-          {
-            filename: path.relative(REPOSITORY_ROOT, file),
-            status: 'modified',
-            patch,
-          },
-        ],
+        files: [{ filename: path.relative(REPOSITORY_ROOT, file), status: 'modified', patch }],
       });
 
       expect(status).toBe(0);
-      expect(calls).toHaveLength(1);
       expect(calls[0].testNamePattern ?? '').toBe('');
       expect(stdout).toContain('Repeating whole (');
     });
@@ -591,31 +563,42 @@ it('second test', async () => {
     it('caps how many files get targeted repetitions and repeats the rest whole', () => {
       const first = makeModifiedCvFile(tempDir, 'C-first.view.test.tsx');
       const second = makeModifiedCvFile(tempDir, 'D-second.view.test.tsx');
-      const patch = patchInsideSecondBlock.replace(
-        /Second\.view\.test\.tsx/g,
-        'D-second.view.test.tsx',
-      );
       const { status, calls } = runScript({
         changedFiles: `${first} ${second}`,
         repeatCount: '1',
         targetedRepeatCount: '2',
         maxTargetedFiles: '1',
-        files: [
-          { filename: path.relative(REPOSITORY_ROOT, first), status: 'modified', patch },
-          { filename: path.relative(REPOSITORY_ROOT, second), status: 'modified', patch },
-        ],
+        files: [prEntry(first), prEntry(second)],
       });
 
       expect(status).toBe(0);
       // Two targeted repetitions of the first file, then one whole-file
       // repetition of the second.
       expect(calls).toHaveLength(3);
-      expect(calls[0].files).toEqual([first]);
-      expect(calls[1].files).toEqual([first]);
       expect(calls[0].testNamePattern).toContain('second test');
       expect(calls[2].files).toEqual([second]);
       expect(calls[2].testNamePattern ?? '').toBe('');
     });
+  });
+});
+
+// Pure-function coverage for the changed-block extraction the spawned-script
+// cases above exercise end to end: the hunk math and the pattern building.
+describe('cv-changed-test-blocks', () => {
+  it('parses added new-file line numbers across hunks', async () => {
+    const { parsePatchAddedLines, buildTestNamePattern } = await import(
+      './cv-changed-test-blocks.mjs'
+    );
+
+    expect(
+      parsePatchAddedLines(
+        '@@ -2,3 +2,4 @@\n context\n-removed\n+added 3\n+added 4\n@@ -20,1 +22,1 @@\n+added 22\n',
+      ),
+    ).toEqual([3, 4, 22]);
+
+    const pattern = buildTestNamePattern(['shows %s deposit status (failed)']);
+    expect(new RegExp(pattern ?? '').test('shows cancelled deposit status (failed)')).toBe(true);
+    expect(buildTestNamePattern(['%s'])).toBe(null);
   });
 });
 

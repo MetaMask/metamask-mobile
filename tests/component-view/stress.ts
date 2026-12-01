@@ -4,22 +4,23 @@
  * On an idle runner the Engine messenger and fetch mocks settle so fast that
  * a test can pass while it reads async content with a synchronous `getBy*`
  * right after awaiting a sibling element; the same test fails on a loaded CI
- * shard, where that read settles milliseconds later. Setting
- * `CV_FLAKINESS_STRESS=1` reproduces that load in isolation: every thenable
- * answer the Engine mocks (messenger and controller services) and the
- * component-view fetch stub hand out settles after a random 0..max delay, so
- * awaiting one element no longer implies a sibling's read has settled.
+ * shard. `CV_FLAKINESS_STRESS=1` reproduces that load in isolation: every
+ * thenable answer the Engine messenger mock and the component-view fetch
+ * stub hand out settles after a random 0..max delay, so awaiting one element
+ * no longer implies a sibling's read has settled.
  *
  * The delay applies to the RESULT of a mock call, never to the call itself:
- * call recording, synchronous return values, and call-order assertions are
- * unchanged, and non-thenable returns stay synchronous so tests keep their
- * exact semantics. Rejections stay rejections — the wrapper attaches to the
- * promise immediately, so a delayed rejection is never reported as unhandled.
+ * call recording, synchronous returns, and call-order assertions are
+ * unchanged, and non-thenable returns stay synchronous. Rejections stay
+ * rejections — the wrapper adopts the promise immediately, so a delayed
+ * rejection is never unhandled. An already-delayed promise passes through,
+ * so a layered `mockImplementation` (a test capturing `getMockImplementation()`
+ * and wrapping it) delays once, not once per layer.
  *
  * Everything here is inert unless `CV_FLAKINESS_STRESS=1`: normal component
- * view runs, the component view gate, and unit tests are untouched. The
- * flakiness detection job opts in through its workflow environment, and a
- * local `CV_FLAKINESS_STRESS=1 yarn test:view:repeat` runs the same load.
+ * view runs are untouched. The flakiness detection job opts in through its
+ * workflow environment, and a local `CV_FLAKINESS_STRESS=1 yarn
+ * test:view:repeat` runs the same load.
  */
 
 const STRESS_ENV = 'CV_FLAKINESS_STRESS';
@@ -60,9 +61,7 @@ const nextDelay = (): number => Math.random() * maxDelayMs();
 /** Marker so an implementation is never wrapped twice (double delays). */
 const WRAP_TAG = '__componentViewStressWrapped';
 
-/** Marker on a promise that already carries this run's stress delay, so a
- * layered implementation (a test capturing `getMockImplementation()` and
- * wrapping it) delays a call once, not once per layer. */
+/** Marker on a promise that already carries this run's stress delay. */
 const DELAYED_TAG = '__componentViewStressDelayed';
 
 const isStressWrapped = (value: unknown): boolean =>
@@ -79,7 +78,7 @@ const tagWrapped = <Wrap extends (...args: never[]) => unknown>(
     Object.defineProperty(wrapped, WRAP_TAG, { value: true });
   } catch {
     // A frozen implementation cannot carry the tag; it stays single-wrapped
-    // because wrapImpl returns the input whenever the tag is present.
+    // because stressWrapImplementation returns the input when tagged.
   }
   return wrapped;
 };
@@ -99,10 +98,7 @@ const tagDelayed = <Pending extends Promise<unknown>>(
 /**
  * Settle a mock call's result under the stress delay. Thenable results are
  * delayed; anything else (including `undefined` and synchronous values) is
- * returned as-is. A promise that already carries this run's delay (a layered
- * implementation calling a wrapped one) passes through undelayed. The promise
- * is adopted immediately, so a rejection during the delay window is never
- * unhandled.
+ * returned as-is. An already-delayed promise passes through undelayed.
  */
 export const stressSettleResult = <Result>(result: Result): Result => {
   if (!stressEnabled() || !isThenable(result) || isStressDelayed(result)) {
@@ -133,7 +129,7 @@ export const stressSettleResult = <Result>(result: Result): Result => {
  * unchanged; `undefined` implementations pass through so
  * `mockImplementation(undefined)` keeps clearing. Actions in EXEMPT_ACTIONS
  * settle immediately (the first argument carries the action for the Engine
- * messenger mock; other mocks' first arguments never match). Idempotent.
+ * messenger mock). Idempotent.
  */
 export const stressWrapImplementation = <Arguments extends unknown[], Result>(
   implementation: ((...args: Arguments) => Result) | undefined,
@@ -201,10 +197,10 @@ export const stressWrapMockImplementationSetters = (
     writable: true,
     configurable: true,
   });
-  // jest sets the value/resolve/reject shorthands in terms of implementations;
+  // jest sets the resolve/reject shorthands in terms of implementations;
   // routing them through the patched mockImplementation keeps one wrapping
-  // path. Each setter returns the mock, keeping chaining.
-  const shorthandReplacements: [string, (value: unknown) => unknown][] = [
+  // path, and each setter still returns the mock for chaining.
+  const shorthands: [string, (value: unknown) => unknown][] = [
     ['mockReturnValue', (value) => patchedMockImplementation(() => value)],
     [
       'mockReturnValueOnce',
@@ -229,7 +225,7 @@ export const stressWrapMockImplementationSetters = (
         patchedMockImplementationOnce(async () => Promise.reject(value)),
     ],
   ];
-  for (const [name, setter] of shorthandReplacements) {
+  for (const [name, setter] of shorthands) {
     Object.defineProperty(mock, name, {
       value: setter,
       writable: true,
@@ -242,40 +238,4 @@ export const stressWrapMockImplementationSetters = (
   if (current) {
     patchedMockImplementation(current);
   }
-};
-
-const isJestMock = (value: unknown): value is ImplementationSettingMock =>
-  Boolean(value) &&
-  Boolean((value as { _isMockFunction?: boolean })._isMockFunction);
-
-/**
- * Wrap the implementation setters of every jest mock reachable from `root`
- * (one level of nesting is enough for `Engine.context`), so controller
- * service mocks added later settle under the stress delay too. Values that
- * are not jest mocks (real services, plain functions) pass through.
- */
-export const stressWrapDeepImplementationSetters = (root: unknown): void => {
-  if (!stressEnabled()) {
-    return;
-  }
-  const visited = new Set<unknown>();
-  const walk = (value: unknown, depth: number): void => {
-    if (
-      !value ||
-      typeof value !== 'object' ||
-      visited.has(value) ||
-      depth > 2
-    ) {
-      return;
-    }
-    visited.add(value);
-    if (isJestMock(value)) {
-      stressWrapMockImplementationSetters(value);
-      return;
-    }
-    for (const child of Object.values(value as Record<string, unknown>)) {
-      walk(child, depth + 1);
-    }
-  };
-  walk(root, 0);
 };
