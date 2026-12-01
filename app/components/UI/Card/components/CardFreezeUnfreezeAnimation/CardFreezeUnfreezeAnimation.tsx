@@ -18,12 +18,10 @@ import {
   useRiveTrigger,
   useViewModelInstance,
   type RiveError,
-  type RiveViewRef,
 } from '@rive-app/react-native';
 import Logger from '../../../../../util/Logger';
 import { useReduceMotionState } from '../../../Money/hooks/useReduceMotion';
 import cardFreezeUnfreezeRiv from '../../../../../animations/card_freeze_unfreeze.riv';
-import cardArtFallback from '../../../../../images/mm_card_regular.png';
 import cardFrontFullRes from '../../../../../images/card_freeze_card_front.png';
 
 /** Runtime-facing names; MUST match the names authored in the .riv file. */

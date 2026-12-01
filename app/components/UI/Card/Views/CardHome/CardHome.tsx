@@ -1055,7 +1055,7 @@ const CardHome = () => {
           isGlass={isGlassHeader}
           isFloating={false}
           includesTopInset
-          twClassName="bg-background-default"
+          className="bg-background-default"
           {...headerHandlers}
         />
         <Box className="flex-1 items-center justify-center gap-2">
@@ -1147,7 +1147,7 @@ const CardHome = () => {
           isGlass={isGlassHeader}
           isFloating={false}
           includesTopInset
-          twClassName="bg-background-default"
+          className="bg-background-default"
           {...headerHandlers}
           title={strings('card.card_home.title')}
           endButtonIconProps={[moreButtonProps]}
@@ -1199,6 +1199,78 @@ const CardHome = () => {
     );
   }
 
+  let cardFace: React.ReactNode;
+  if (showFreezeCardArt) {
+    // Every wrapper stays overflow-visible: Android clips by default, which
+    // would cut the drips off at the card edge.
+    cardFace = (
+      <Box className="relative overflow-visible">
+        <Box
+          className={
+            isRevealingCardDetails
+              ? 'overflow-visible opacity-0'
+              : 'overflow-visible'
+          }
+          testID={CardHomeSelectors.CARD_FREEZE_RIVE_WRAPPER}
+        >
+          <CardFreezeUnfreezeAnimation
+            isFrozen={isFrozen && isAuthenticated}
+            fallbackSource={cardArtFallbackPng}
+            width={windowWidth - 32}
+            testID={CardHomeSelectors.CARD_FREEZE_RIVE}
+          />
+        </Box>
+        {isRevealingCardDetails && (
+          <Box className="absolute inset-0">
+            <CardImageSection
+              isLoading={isLoading || isSetupReconciling}
+              isCardDetailsLoading={
+                actions.isCardDetailsLoading ||
+                actions.isSensitiveDetailsLoading
+              }
+              cardDetailsImageUrl={actions.cardDetailsImageUrl}
+              isCardDetailsImageLoading={actions.isCardDetailsImageLoading}
+              onImageLoad={actions.onCardDetailsImageLoad}
+              onImageError={actions.onCardDetailsImageError}
+              cardSensitiveDetails={actions.cardSensitiveDetails}
+              onCopyDetail={actions.copyCardDetail}
+              cardType={data?.card?.type}
+              cardStatus={data?.card?.status}
+            />
+          </Box>
+        )}
+      </Box>
+    );
+  } else if (arrival.usesRiveCard && allowCardRive) {
+    cardFace = (
+      <MoneyCardTiltAnimation
+        key={arrival.revealKey}
+        isMetalCard={hasMetalCard}
+        fillWidth
+        playRevealOnMount={arrival.playReveal}
+        revealDelayMs={arrival.revealDelayMs}
+        testID={CardHomeSelectors.CARD_ARRIVAL_RIVE}
+      />
+    );
+  } else {
+    cardFace = (
+      <CardImageSection
+        isLoading={isLoading || isSetupReconciling}
+        isCardDetailsLoading={
+          actions.isCardDetailsLoading || actions.isSensitiveDetailsLoading
+        }
+        cardDetailsImageUrl={actions.cardDetailsImageUrl}
+        isCardDetailsImageLoading={actions.isCardDetailsImageLoading}
+        onImageLoad={actions.onCardDetailsImageLoad}
+        onImageError={actions.onCardDetailsImageError}
+        cardSensitiveDetails={actions.cardSensitiveDetails}
+        onCopyDetail={actions.copyCardDetail}
+        cardType={data?.card?.type}
+        cardStatus={data?.card?.status}
+      />
+    );
+  }
+
   // --- Main render ---
   return (
     <Box className="flex-1 bg-background-default">
@@ -1206,7 +1278,7 @@ const CardHome = () => {
         isGlass={isGlassHeader}
         isFloating={false}
         includesTopInset
-        twClassName="bg-background-default"
+        className="bg-background-default"
         {...headerHandlers}
         // Shown whenever the old footer links showed (every non-loading state).
         endButtonIconProps={isLoading ? undefined : [moreButtonProps]}
@@ -1327,75 +1399,7 @@ const CardHome = () => {
                       face. While the card details are revealed it is only
                       hidden, and the details render on top at the card face's
                       exact bounds. */}
-                  {showFreezeCardArt ? (
-                    // Every wrapper stays overflow-visible: Android clips by
-                    // default, which would cut the drips off at the card edge.
-                    <Box className="relative overflow-visible">
-                      <Box
-                        className={
-                          isRevealingCardDetails
-                            ? 'overflow-visible opacity-0'
-                            : 'overflow-visible'
-                        }
-                        testID={CardHomeSelectors.CARD_FREEZE_RIVE_WRAPPER}
-                      >
-                        <CardFreezeUnfreezeAnimation
-                          isFrozen={isFrozen && isAuthenticated}
-                          fallbackSource={cardArtFallbackPng}
-                          width={windowWidth - 32}
-                          testID={CardHomeSelectors.CARD_FREEZE_RIVE}
-                        />
-                      </Box>
-                      {isRevealingCardDetails && (
-                        <Box className="absolute inset-0">
-                          <CardImageSection
-                            isLoading={isLoading || isSetupReconciling}
-                            isCardDetailsLoading={
-                              actions.isCardDetailsLoading ||
-                              actions.isSensitiveDetailsLoading
-                            }
-                            cardDetailsImageUrl={actions.cardDetailsImageUrl}
-                            isCardDetailsImageLoading={
-                              actions.isCardDetailsImageLoading
-                            }
-                            onImageLoad={actions.onCardDetailsImageLoad}
-                            onImageError={actions.onCardDetailsImageError}
-                            cardSensitiveDetails={actions.cardSensitiveDetails}
-                            onCopyDetail={actions.copyCardDetail}
-                            cardType={data?.card?.type}
-                            cardStatus={data?.card?.status}
-                          />
-                        </Box>
-                      )}
-                    </Box>
-                  ) : arrival.usesRiveCard && allowCardRive ? (
-                    <MoneyCardTiltAnimation
-                      key={arrival.revealKey}
-                      isMetalCard={hasMetalCard}
-                      fillWidth
-                      playRevealOnMount={arrival.playReveal}
-                      revealDelayMs={arrival.revealDelayMs}
-                      testID={CardHomeSelectors.CARD_ARRIVAL_RIVE}
-                    />
-                  ) : (
-                    <CardImageSection
-                      isLoading={isLoading || isSetupReconciling}
-                      isCardDetailsLoading={
-                        actions.isCardDetailsLoading ||
-                        actions.isSensitiveDetailsLoading
-                      }
-                      cardDetailsImageUrl={actions.cardDetailsImageUrl}
-                      isCardDetailsImageLoading={
-                        actions.isCardDetailsImageLoading
-                      }
-                      onImageLoad={actions.onCardDetailsImageLoad}
-                      onImageError={actions.onCardDetailsImageError}
-                      cardSensitiveDetails={actions.cardSensitiveDetails}
-                      onCopyDetail={actions.copyCardDetail}
-                      cardType={data?.card?.type}
-                      cardStatus={data?.card?.status}
-                    />
-                  )}
+                  {cardFace}
                 </Box>
               </Animated.View>
 
