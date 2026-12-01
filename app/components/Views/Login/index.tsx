@@ -18,10 +18,11 @@ import {
   BoxFlexDirection,
   TextField,
   ButtonSize,
+  HelpText,
+  HelpTextSeverity,
 } from '@metamask/design-system-react-native';
 import FooterGlass from '../../../component-library/components-temp/FooterGlass';
 import { ThemeContext } from '../../../util/theme';
-import { TextVariant as DSTextVariant } from '../../../component-library/components/Texts/Text';
 import {
   KeyboardController,
   AndroidSoftInputModes,
@@ -55,9 +56,6 @@ import {
   TraceOperation,
   endTrace,
 } from '../../../util/trace';
-import HelpText, {
-  HelpTextSeverity,
-} from '../../../component-library/components/Form/HelpText';
 import {
   JSON_PARSE_ERROR_UNEXPECTED_TOKEN,
   VAULT_ERROR,
@@ -672,8 +670,7 @@ const Login: React.FC<LoginProps> = ({ saveOnboardingEvent }) => {
           />
           {!!error && (
             <HelpText
-              severity={HelpTextSeverity.Error}
-              variant={DSTextVariant.BodyMD}
+              severity={HelpTextSeverity.Danger}
               testID={LoginViewSelectors.PASSWORD_ERROR}
             >
               {error}
