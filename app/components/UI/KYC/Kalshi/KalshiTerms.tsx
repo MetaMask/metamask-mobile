@@ -1,12 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import {
-  AccessibilityInfo,
-  Linking,
-  ScrollView,
-  type LayoutChangeEvent,
-  type NativeScrollEvent,
-  type NativeSyntheticEvent,
-} from 'react-native';
+import { AccessibilityInfo, Linking, ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useSelector } from 'react-redux';
 import {
@@ -38,6 +31,7 @@ import {
   SOCURE_TERMS_OF_USE_URL,
 } from '../constants';
 import SentenceWithLinks from '../components/SentenceWithLinks';
+import { useConsentScrollGate } from '../hooks/useConsentScrollGate';
 import CrossfadeButton from '../Views/SumSub/CrossfadeButton';
 import { KalshiTermsSelectorsIDs } from './KalshiTerms.testIds';
 
@@ -46,9 +40,6 @@ const PAGE_NUMBER = 3;
 
 /** MetaMask, partners, then Kalshi. */
 const DEFAULT_TOTAL_PAGES = 3;
-
-/** Height of the consent row that must be visible to count as seen. */
-const CHECKBOX_VISIBLE_HEIGHT = 24;
 
 export interface KalshiTermsDocument {
   key: string;
@@ -137,9 +128,8 @@ const KalshiTerms = ({
   const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const [hasSocureConsent, setHasSocureConsent] = useState(false);
   const checkboxRef = useRef<{ toggle: () => void }>(null);
-  const [consentRowY, setConsentRowY] = useState<number>();
-  const [viewportHeight, setViewportHeight] = useState(0);
-  const [scrollOffset, setScrollOffset] = useState(0);
+  const { ctaLabel, scrollViewProps, consentRowProps } =
+    useConsentScrollGate(hasSocureConsent);
 
   const privacyPolicyUrl =
     documents.find(isPrivacyPolicyDocument)?.url ?? KALSHI_PRIVACY_POLICY_URL;
@@ -161,33 +151,6 @@ const KalshiTerms = ({
     fireImpact(ImpactMoment.PrimaryCTA);
     return onAccept();
   }, [onAccept]);
-
-  const handleViewportLayout = useCallback(
-    (event: LayoutChangeEvent) =>
-      setViewportHeight(event.nativeEvent.layout.height),
-    [],
-  );
-  const handleConsentRowLayout = useCallback(
-    (event: LayoutChangeEvent) => setConsentRowY(event.nativeEvent.layout.y),
-    [],
-  );
-  const handleScroll = useCallback(
-    (event: NativeSyntheticEvent<NativeScrollEvent>) =>
-      setScrollOffset(event.nativeEvent.contentOffset.y),
-    [],
-  );
-
-  const isConsentRowInView =
-    consentRowY !== undefined &&
-    viewportHeight > 0 &&
-    consentRowY + CHECKBOX_VISIBLE_HEIGHT <= scrollOffset + viewportHeight;
-
-  let ctaLabel = strings('kyc.partner_terms.scroll_to_continue_button');
-  if (hasSocureConsent) {
-    ctaLabel = strings('kyc.partner_terms.button');
-  } else if (isConsentRowInView) {
-    ctaLabel = strings('kyc.partner_terms.agree_to_consent_above_button');
-  }
 
   const stepIndicator = (
     <Text
@@ -226,9 +189,7 @@ const KalshiTerms = ({
         />
         <ScrollView
           contentContainerStyle={tw.style('flex-grow pb-4')}
-          scrollEventThrottle={16}
-          onScroll={handleScroll}
-          onLayout={handleViewportLayout}
+          {...scrollViewProps}
           testID={KalshiTermsSelectorsIDs.CONTAINER}
         >
           <TitleStandard
@@ -276,7 +237,7 @@ const KalshiTerms = ({
             flexDirection={BoxFlexDirection.Row}
             alignItems={BoxAlignItems.Start}
             twClassName="mx-4 mt-4 gap-3"
-            onLayout={handleConsentRowLayout}
+            {...consentRowProps}
             testID={KalshiTermsSelectorsIDs.SOCURE_CONSENT_ROW}
           >
             <Checkbox
