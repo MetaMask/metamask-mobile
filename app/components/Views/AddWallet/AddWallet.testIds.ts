@@ -7,4 +7,5 @@ export const AddWalletTestIds = {
   IMPORT_FROM_SRP_BUTTON: 'add-wallet-import-from-srp-button',
   IMPORT_ACCOUNT_BUTTON: 'add-account-import-account',
   CONNECT_HARDWARE_BUTTON: 'add-wallet-connect-hardware-button',
+  ROW_ARROW: 'add-wallet-row-arrow',
 } as const;

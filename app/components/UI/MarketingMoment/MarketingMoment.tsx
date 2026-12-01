@@ -86,7 +86,7 @@ const MarketingMomentContent = ({
       }`}
     >
       {background ? (
-        <Box pointerEvents="none" twClassName="absolute inset-0">
+        <Box pointerEvents="none" className="absolute inset-0">
           {background}
         </Box>
       ) : null}
@@ -128,7 +128,7 @@ const MarketingMomentContent = ({
                 <Text
                   variant={TextVariant.BodyMd}
                   color={TextColor.TextAlternative}
-                  twClassName="text-center"
+                  className="text-center"
                   {...descriptionProps}
                 >
                   {description}
@@ -167,7 +167,7 @@ const MarketingMomentContent = ({
             </Box>
           </Animated.View>
         ) : (
-          <Box twClassName="flex-1" />
+          <Box className="flex-1" />
         )}
 
         {primaryAction || secondaryAction ? (
@@ -176,7 +176,7 @@ const MarketingMomentContent = ({
               flexDirection={BoxFlexDirection.Column}
               gap={2}
               paddingHorizontal={4}
-              twClassName="shrink-0"
+              className="shrink-0"
             >
               {primaryAction ? (
                 <Button
