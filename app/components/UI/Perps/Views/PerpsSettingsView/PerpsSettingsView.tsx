@@ -1,18 +1,19 @@
 import React, { useCallback, useMemo, useState } from 'react';
-import { ScrollView } from 'react-native';
+import { Pressable, ScrollView } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useSelector } from 'react-redux';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   Box,
-  Button,
-  ButtonSize,
-  ButtonVariant,
+  FontWeight,
   Icon,
   IconName,
-  ListItem,
-  ListItemVariant,
+  IconSize,
+  KeyValueRow,
   SectionHeader,
+  TextColor,
+  TextVariant,
+  type TextProps,
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import {
@@ -52,6 +53,12 @@ import {
   selectPerpsDefaultProvider,
   selectPerpsHasExplicitDefaultProviderSelection,
 } from '../../selectors/perpsController';
+
+const SETTINGS_SECTION_TITLE_PROPS: Omit<Partial<TextProps>, 'children'> = {
+  variant: TextVariant.BodySm,
+  fontWeight: FontWeight.Medium,
+  color: TextColor.TextAlternative,
+};
 
 /**
  * Venue shown on the settings row. An automatic persistence of Hyperliquid
@@ -205,45 +212,66 @@ const PerpsSettingsView = (): React.JSX.Element => {
         backButtonProps={{
           testID: PerpsSettingsViewSelectorsIDs.BACK,
         }}
-        endAccessory={
-          <Button
-            variant={ButtonVariant.Tertiary}
-            size={ButtonSize.Sm}
-            onPress={navigation.goBack}
-            testID={PerpsSettingsViewSelectorsIDs.SAVE}
-          >
-            {strings('perps.settings.save')}
-          </Button>
-        }
       />
       <ScrollView>
         {isLighterEnabled ? (
           <>
-            <SectionHeader title={strings('perps.settings.preferences')} />
-            <ListItem
-              isInteractive
-              variant={ListItemVariant.TwoLines}
-              title={strings('perps.settings.default_exchange')}
-              description={PROVIDER_DISPLAY_INFO[displayedProvider].name}
-              startAccessory={
-                <PerpsProviderLogos
-                  providerIds={[displayedProvider]}
-                  size={32}
-                />
-              }
-              endAccessory={<Icon name={IconName.ArrowRight} />}
-              onPress={() => setIsSheetOpen(true)}
-              testID={PerpsSettingsViewSelectorsIDs.DEFAULT_EXCHANGE}
+            <SectionHeader
+              title={strings('perps.settings.preferences')}
+              titleProps={SETTINGS_SECTION_TITLE_PROPS}
             />
+            <Box twClassName="px-4">
+              <Pressable
+                onPress={() => setIsSheetOpen(true)}
+                accessibilityRole="button"
+                testID={PerpsSettingsViewSelectorsIDs.DEFAULT_EXCHANGE}
+                style={({ pressed }) =>
+                  tw.style(
+                    'rounded-2xl p-4',
+                    pressed ? 'bg-muted-pressed' : 'bg-muted',
+                  )
+                }
+              >
+                <KeyValueRow
+                  twClassName="h-6 px-0"
+                  keyLabel={strings('perps.settings.default_exchange')}
+                  keyTextProps={{
+                    variant: TextVariant.BodySm,
+                    color: TextColor.TextAlternative,
+                  }}
+                  valueStartAccessory={
+                    <PerpsProviderLogos
+                      providerIds={[displayedProvider]}
+                      size={16}
+                    />
+                  }
+                  value={PROVIDER_DISPLAY_INFO[displayedProvider].name}
+                  valueTextProps={{ variant: TextVariant.BodyMd }}
+                  valueEndAccessory={
+                    <Icon
+                      name={IconName.ArrowDown}
+                      size={IconSize.Sm}
+                      testID={
+                        PerpsSettingsViewSelectorsIDs.DEFAULT_EXCHANGE_CHEVRON
+                      }
+                    />
+                  }
+                />
+              </Pressable>
+            </Box>
           </>
         ) : null}
-        <PerpsMoreSection items={moreItems} />
+        <PerpsMoreSection
+          items={moreItems}
+          titleProps={SETTINGS_SECTION_TITLE_PROPS}
+        />
       </ScrollView>
       {isSheetOpen ? (
         <PerpsDefaultExchangeSheet
           selectedProviderId={displayedProvider}
           onClose={() => setIsSheetOpen(false)}
           onSave={setDefaultExchange}
+          saveOnSelect
         />
       ) : null}
     </Box>

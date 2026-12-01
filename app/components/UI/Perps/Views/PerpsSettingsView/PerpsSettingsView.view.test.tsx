@@ -13,6 +13,7 @@ import {
 import Engine from '../../../../../core/Engine';
 import type { DeepPartial } from '../../../../../util/test/renderWithProvider';
 import type { RootState } from '../../../../../reducers';
+import { strings } from '../../../../../../locales/i18n';
 import { renderPerpsSettingsView } from '../../../../../../tests/component-view/renderers/perpsViewRenderer';
 import {
   PerpsDefaultExchangeSheetSelectorsIDs,
@@ -52,6 +53,17 @@ type MockablePerpsController = Partial<
   Pick<typeof Engine.context.PerpsController, 'setDefaultProvider'>
 >;
 
+const mockSetDefaultProvider = (): jest.Mock => {
+  const setDefaultProvider = jest.fn().mockReturnValue({
+    success: true,
+    defaultProvider: 'lighter',
+  });
+  (
+    Engine.context.PerpsController as MockablePerpsController
+  ).setDefaultProvider = setDefaultProvider;
+  return setDefaultProvider;
+};
+
 describe('PerpsSettingsView', () => {
   afterEach(() => {
     delete (Engine.context.PerpsController as MockablePerpsController)
@@ -59,15 +71,18 @@ describe('PerpsSettingsView', () => {
     cleanup();
   });
 
-  it('shows Hyperliquid until the user saves a default exchange', async () => {
+  it('shows Hyperliquid in the default exchange row with no header Save', async () => {
     renderPerpsSettingsView({ overrides: settingsState(true) });
 
     expect(
       await screen.findByTestId(PerpsSettingsViewSelectorsIDs.DEFAULT_EXCHANGE),
     ).toHaveTextContent(/HyperLiquid/);
     expect(
-      screen.getByTestId(PerpsSettingsViewSelectorsIDs.SAVE),
+      screen.getByTestId(
+        PerpsSettingsViewSelectorsIDs.DEFAULT_EXCHANGE_CHEVRON,
+      ),
     ).toBeOnTheScreen();
+    expect(screen.queryByText(strings('perps.settings.save'))).toBeNull();
   });
 
   it('shows the saved default exchange', async () => {
@@ -94,29 +109,40 @@ describe('PerpsSettingsView', () => {
     ).toBeNull();
   });
 
-  it('saves the chosen default exchange from the sheet', async () => {
-    const setDefaultProvider = jest.fn().mockReturnValue({
-      success: true,
-      defaultProvider: 'lighter',
-    });
-    const perpsController = Engine.context
-      .PerpsController as MockablePerpsController;
-    perpsController.setDefaultProvider = setDefaultProvider;
-
+  it('opens the comparison table without a Save button', async () => {
     renderPerpsSettingsView({ overrides: settingsState(true) });
 
-    expect(
-      await screen.findByTestId(PerpsSettingsViewSelectorsIDs.DEFAULT_EXCHANGE),
-    ).toBeOnTheScreen();
     fireEvent.press(
-      screen.getByTestId(PerpsSettingsViewSelectorsIDs.DEFAULT_EXCHANGE),
+      await screen.findByTestId(PerpsSettingsViewSelectorsIDs.DEFAULT_EXCHANGE),
     );
 
-    const lighterOptionId = `${PerpsDefaultExchangeSheetSelectorsIDs.OPTION}-lighter`;
-    expect(await screen.findByTestId(lighterOptionId)).toBeOnTheScreen();
-    fireEvent.press(screen.getByTestId(lighterOptionId));
+    expect(
+      await screen.findByTestId(PerpsDefaultExchangeSheetSelectorsIDs.TABLE),
+    ).toBeOnTheScreen();
+    expect(
+      screen.getByText(strings('perps.settings.your_default')),
+    ).toBeOnTheScreen();
+    expect(
+      screen.queryByTestId(PerpsDefaultExchangeSheetSelectorsIDs.SAVE),
+    ).toBeNull();
+    expect(
+      screen.getByTestId(
+        `${PerpsDefaultExchangeSheetSelectorsIDs.STAT}-lighter-markets`,
+      ),
+    ).toHaveTextContent('—');
+  });
+
+  it('saves and closes the sheet when an exchange is picked', async () => {
+    const setDefaultProvider = mockSetDefaultProvider();
+    renderPerpsSettingsView({ overrides: settingsState(true) });
+
     fireEvent.press(
-      screen.getByTestId(PerpsDefaultExchangeSheetSelectorsIDs.SAVE),
+      await screen.findByTestId(PerpsSettingsViewSelectorsIDs.DEFAULT_EXCHANGE),
+    );
+    fireEvent.press(
+      await screen.findByTestId(
+        `${PerpsDefaultExchangeSheetSelectorsIDs.COLUMN}-lighter`,
+      ),
     );
 
     expect(setDefaultProvider).toHaveBeenCalledWith('lighter');
@@ -125,5 +151,49 @@ describe('PerpsSettingsView', () => {
         screen.queryByTestId(PerpsDefaultExchangeSheetSelectorsIDs.SHEET),
       ).toBeNull();
     });
+    expect(
+      screen.getByTestId(PerpsSettingsViewSelectorsIDs.CONTAINER),
+    ).toBeOnTheScreen();
+  });
+
+  it('keeps the sheet open on the saved exchange when saving fails', async () => {
+    const setDefaultProvider = mockSetDefaultProvider();
+    setDefaultProvider.mockReturnValue({ success: false });
+    renderPerpsSettingsView({ overrides: settingsState(true) });
+
+    fireEvent.press(
+      await screen.findByTestId(PerpsSettingsViewSelectorsIDs.DEFAULT_EXCHANGE),
+    );
+    fireEvent.press(
+      await screen.findByTestId(
+        `${PerpsDefaultExchangeSheetSelectorsIDs.COLUMN}-lighter`,
+      ),
+    );
+
+    expect(setDefaultProvider).toHaveBeenCalledWith('lighter');
+    expect(
+      screen.getByTestId(PerpsDefaultExchangeSheetSelectorsIDs.TABLE),
+    ).toBeOnTheScreen();
+    expect(
+      screen.getByTestId(
+        `${PerpsDefaultExchangeSheetSelectorsIDs.COLUMN}-lighter`,
+      ),
+    ).toHaveProp('accessibilityState', { selected: false });
+  });
+
+  it('saves when the exchange radio is pressed', async () => {
+    const setDefaultProvider = mockSetDefaultProvider();
+    renderPerpsSettingsView({ overrides: settingsState(true) });
+
+    fireEvent.press(
+      await screen.findByTestId(PerpsSettingsViewSelectorsIDs.DEFAULT_EXCHANGE),
+    );
+    fireEvent.press(
+      await screen.findByTestId(
+        `${PerpsDefaultExchangeSheetSelectorsIDs.RADIO}-lighter`,
+      ),
+    );
+
+    expect(setDefaultProvider).toHaveBeenCalledWith('lighter');
   });
 });

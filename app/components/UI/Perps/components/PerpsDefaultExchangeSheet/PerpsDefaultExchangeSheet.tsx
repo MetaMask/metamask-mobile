@@ -5,21 +5,26 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { ScrollView } from 'react-native';
+import { Pressable, ScrollView } from 'react-native';
 import { useSelector } from 'react-redux';
 import {
   BottomSheet,
   BottomSheetRef,
   Box,
+  BoxAlignItems,
   BoxFlexDirection,
+  BoxJustifyContent,
   Button,
   ButtonSize,
   ButtonVariant,
-  ListItemSelect,
+  FontWeight,
+  RadioButton,
+  SectionDivider,
   Text,
   TextColor,
   TextVariant,
 } from '@metamask/design-system-react-native';
+import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import type { PerpsProviderType } from '@metamask/perps-controller';
 import { strings } from '../../../../../../locales/i18n';
 import BottomSheetHeaderGlass from '../../../../../component-library/components-temp/BottomSheetHeaderGlass';
@@ -35,6 +40,7 @@ import {
   PERPS_EXCHANGE_FEE_SYMBOL,
   PERPS_EXCHANGE_STAT_MISSING,
   summarizeExchangeMarkets,
+  type PerpsExchangeStats,
 } from '../../utils/defaultExchangeStats';
 
 const EXCHANGES: PerpsProviderType[] = [
@@ -47,40 +53,82 @@ interface FeeQuote {
   taker?: number;
 }
 
+interface StatRow {
+  key: string;
+  labelKey: string;
+  /** The fee wraps to two lines, so its row is taller than the others. */
+  heightClassName: 'h-5' | 'h-10';
+  read: (stats: PerpsExchangeStats, fee: string) => string;
+}
+
+const STAT_ROWS: StatRow[] = [
+  {
+    key: 'markets',
+    labelKey: 'perps.settings.markets',
+    heightClassName: 'h-5',
+    read: (stats) =>
+      stats.marketCount > 0
+        ? String(stats.marketCount)
+        : PERPS_EXCHANGE_STAT_MISSING,
+  },
+  {
+    key: 'fee',
+    labelKey: 'perps.settings.fee',
+    heightClassName: 'h-10',
+    read: (_stats, fee) => fee,
+  },
+  {
+    key: 'max-leverage',
+    labelKey: 'perps.settings.max_leverage',
+    heightClassName: 'h-5',
+    read: (stats) => stats.maxLeverage,
+  },
+  {
+    key: 'open-interest',
+    labelKey: 'perps.settings.open_interest',
+    heightClassName: 'h-5',
+    read: (stats) => stats.openInterest,
+  },
+  {
+    key: 'volume',
+    labelKey: 'perps.settings.volume_24h',
+    heightClassName: 'h-5',
+    read: (stats) => stats.volume24h,
+  },
+];
+
+const formatFee = (quote: FeeQuote | undefined): string => {
+  if (quote?.maker === undefined && quote?.taker === undefined) {
+    return PERPS_EXCHANGE_STAT_MISSING;
+  }
+  return strings('perps.settings.maker_taker', {
+    maker: formatExchangeFeeRate(quote.maker),
+    taker: formatExchangeFeeRate(quote.taker),
+  });
+};
+
 export interface PerpsDefaultExchangeSheetProps {
   selectedProviderId: PerpsProviderType;
   onClose: () => void;
   onSave: (providerId: PerpsProviderType) => boolean;
+  /**
+   * Picking an exchange saves it and closes the sheet, with no Save button.
+   * Settings uses this; the welcome page keeps the Save button.
+   */
+  saveOnSelect?: boolean;
 }
 
-const Stat = ({
-  label,
-  value,
-  testID,
-}: {
-  label: string;
-  value: string;
-  testID: string;
-}): React.JSX.Element => (
-  <Box twClassName="min-w-[30%] flex-1">
-    <Text variant={TextVariant.BodySm} color={TextColor.TextAlternative}>
-      {label}
-    </Text>
-    <Text variant={TextVariant.BodyMd} testID={testID}>
-      {value}
-    </Text>
-  </Box>
-);
-
 /**
- * Default-exchange picker. Stats and fees come from the live providers.
+ * Default-exchange comparison. Stats and fees come from the live providers.
  * Saving reports the chosen venue; the caller persists it.
  */
 const PerpsDefaultExchangeSheet: React.FC<PerpsDefaultExchangeSheetProps> = ({
   selectedProviderId,
   onClose,
   onSave,
+  saveOnSelect = false,
 }) => {
+  const tw = useTailwind();
   const isGlassHeader = useSelector(selectGlassHeadersEnabled);
   const bottomSheetRef = useRef<BottomSheetRef>(null);
   const [pendingProviderId, setPendingProviderId] =
@@ -140,10 +188,7 @@ const PerpsDefaultExchangeSheet: React.FC<PerpsDefaultExchangeSheetProps> = ({
           providerId,
           summarizeExchangeMarkets(markets, providerId),
         ]),
-      ) as Record<
-        PerpsProviderType,
-        ReturnType<typeof summarizeExchangeMarkets>
-      >,
+      ) as Record<PerpsProviderType, PerpsExchangeStats>,
     [markets],
   );
 
@@ -156,6 +201,20 @@ const PerpsDefaultExchangeSheet: React.FC<PerpsDefaultExchangeSheetProps> = ({
       handleClose();
     }
   }, [handleClose, onSave, pendingProviderId]);
+
+  const handleSelect = useCallback(
+    (providerId: PerpsProviderType) => {
+      if (!saveOnSelect) {
+        setPendingProviderId(providerId);
+        return;
+      }
+      if (onSave(providerId)) {
+        setPendingProviderId(providerId);
+        handleClose();
+      }
+    },
+    [handleClose, onSave, saveOnSelect],
+  );
 
   return (
     <BottomSheet
@@ -173,84 +232,144 @@ const PerpsDefaultExchangeSheet: React.FC<PerpsDefaultExchangeSheetProps> = ({
         {strings('perps.settings.default_exchange')}
       </BottomSheetHeaderGlass>
       <ScrollView>
-        <Box twClassName="px-4 pb-3">
-          <Text variant={TextVariant.BodyMd} color={TextColor.TextAlternative}>
+        <Box twClassName="gap-4 px-4 pb-3">
+          <Text
+            variant={TextVariant.BodyMd}
+            color={TextColor.TextAlternative}
+            className="text-center"
+          >
             {strings('perps.settings.default_exchange_description')}
           </Text>
-          <Text
-            variant={TextVariant.BodySm}
-            color={TextColor.TextAlternative}
-            className="pt-3"
+          <Box
+            flexDirection={BoxFlexDirection.Row}
+            twClassName="overflow-hidden rounded-2xl bg-muted"
+            testID={PerpsDefaultExchangeSheetSelectorsIDs.TABLE}
           >
-            {strings('perps.settings.your_default')}
-          </Text>
-        </Box>
-        {EXCHANGES.map((providerId) => {
-          const stats = statsByProvider[providerId];
-          const quote = fees[providerId];
-          const feeLabel = strings('perps.settings.maker_taker', {
-            maker: formatExchangeFeeRate(quote?.maker),
-            taker: formatExchangeFeeRate(quote?.taker),
-          });
-          const isSelected = pendingProviderId === providerId;
-          return (
-            <Box key={providerId}>
-              <ListItemSelect
-                title={PROVIDER_DISPLAY_INFO[providerId].name}
-                startAccessory={
-                  <PerpsProviderLogos providerIds={[providerId]} size={32} />
-                }
-                isSelected={isSelected}
-                showSelectedIcon
-                onPress={() => setPendingProviderId(providerId)}
-                testID={`${PerpsDefaultExchangeSheetSelectorsIDs.OPTION}-${providerId}`}
-                accessibilityRole="radio"
-                accessibilityState={{ selected: isSelected }}
-              />
+            <Box twClassName="w-[104px] gap-2 border-r border-muted py-4">
+              <Box twClassName="h-[22px]" />
+              <SectionDivider marginVertical={1} />
+              <Box twClassName="gap-4 px-3 py-2">
+                {STAT_ROWS.map((row) => (
+                  <Box
+                    key={row.key}
+                    justifyContent={BoxJustifyContent.Center}
+                    twClassName={row.heightClassName}
+                  >
+                    <Text
+                      variant={TextVariant.BodyXs}
+                      fontWeight={FontWeight.Medium}
+                      color={TextColor.TextAlternative}
+                      numberOfLines={1}
+                    >
+                      {strings(row.labelKey)}
+                    </Text>
+                  </Box>
+                ))}
+              </Box>
+              <SectionDivider marginVertical={1} />
               <Box
-                flexDirection={BoxFlexDirection.Row}
-                twClassName="flex-wrap gap-3 px-4 pb-4"
+                justifyContent={BoxJustifyContent.Center}
+                twClassName="h-5 px-3"
               >
-                <Stat
-                  label={strings('perps.settings.markets')}
-                  value={String(stats.marketCount)}
-                  testID={`${PerpsDefaultExchangeSheetSelectorsIDs.STAT}-${providerId}-markets`}
-                />
-                <Stat
-                  label={strings('perps.settings.fee')}
-                  value={quote ? feeLabel : PERPS_EXCHANGE_STAT_MISSING}
-                  testID={`${PerpsDefaultExchangeSheetSelectorsIDs.STAT}-${providerId}-fee`}
-                />
-                <Stat
-                  label={strings('perps.settings.max_leverage')}
-                  value={stats.maxLeverage}
-                  testID={`${PerpsDefaultExchangeSheetSelectorsIDs.STAT}-${providerId}-max-leverage`}
-                />
-                <Stat
-                  label={strings('perps.settings.open_interest')}
-                  value={stats.openInterest}
-                  testID={`${PerpsDefaultExchangeSheetSelectorsIDs.STAT}-${providerId}-open-interest`}
-                />
-                <Stat
-                  label={strings('perps.settings.volume_24h')}
-                  value={stats.volume24h}
-                  testID={`${PerpsDefaultExchangeSheetSelectorsIDs.STAT}-${providerId}-volume`}
-                />
+                <Text
+                  variant={TextVariant.BodyXs}
+                  fontWeight={FontWeight.Medium}
+                  color={TextColor.TextAlternative}
+                >
+                  {strings('perps.settings.your_default')}
+                </Text>
               </Box>
             </Box>
-          );
-        })}
+            {EXCHANGES.map((providerId) => {
+              const stats = statsByProvider[providerId];
+              const fee = formatFee(fees[providerId]);
+              const isSelected = pendingProviderId === providerId;
+              return (
+                <Pressable
+                  key={providerId}
+                  onPress={() => handleSelect(providerId)}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected: isSelected }}
+                  accessibilityLabel={PROVIDER_DISPLAY_INFO[providerId].name}
+                  testID={`${PerpsDefaultExchangeSheetSelectorsIDs.COLUMN}-${providerId}`}
+                  style={tw.style('flex-1')}
+                >
+                  <Box
+                    alignItems={BoxAlignItems.Center}
+                    twClassName={`flex-1 gap-2 py-4 ${isSelected ? 'bg-muted' : ''}`}
+                  >
+                    <Box
+                      flexDirection={BoxFlexDirection.Row}
+                      alignItems={BoxAlignItems.Center}
+                      gap={1}
+                    >
+                      <PerpsProviderLogos
+                        providerIds={[providerId]}
+                        size={16}
+                      />
+                      <Text
+                        variant={TextVariant.BodySm}
+                        fontWeight={FontWeight.Medium}
+                        color={TextColor.TextAlternative}
+                        numberOfLines={1}
+                      >
+                        {PROVIDER_DISPLAY_INFO[providerId].name}
+                      </Text>
+                    </Box>
+                    <SectionDivider marginVertical={1} />
+                    <Box twClassName="w-full gap-4 px-3 py-2">
+                      {STAT_ROWS.map((row) => (
+                        <Box
+                          key={row.key}
+                          justifyContent={BoxJustifyContent.Center}
+                          twClassName={row.heightClassName}
+                        >
+                          <Text
+                            variant={TextVariant.BodyXs}
+                            fontWeight={FontWeight.Medium}
+                            className="text-center"
+                            numberOfLines={
+                              row.heightClassName === 'h-10' ? 2 : 1
+                            }
+                            testID={`${PerpsDefaultExchangeSheetSelectorsIDs.STAT}-${providerId}-${row.key}`}
+                          >
+                            {row.read(stats, fee)}
+                          </Text>
+                        </Box>
+                      ))}
+                    </Box>
+                    <SectionDivider marginVertical={1} />
+                    <Box
+                      alignItems={BoxAlignItems.Center}
+                      justifyContent={BoxJustifyContent.Center}
+                      twClassName="h-5"
+                    >
+                      <RadioButton
+                        isChecked={isSelected}
+                        onPress={() => handleSelect(providerId)}
+                        testID={`${PerpsDefaultExchangeSheetSelectorsIDs.RADIO}-${providerId}`}
+                      />
+                    </Box>
+                  </Box>
+                </Pressable>
+              );
+            })}
+          </Box>
+        </Box>
       </ScrollView>
-      <Box twClassName="px-4 pb-6">
-        <Button
-          variant={ButtonVariant.Primary}
-          size={ButtonSize.Lg}
-          onPress={handleSave}
-          testID={PerpsDefaultExchangeSheetSelectorsIDs.SAVE}
-        >
-          {strings('perps.settings.save')}
-        </Button>
-      </Box>
+      {saveOnSelect ? null : (
+        <Box twClassName="px-4 pb-6 pt-2">
+          <Button
+            variant={ButtonVariant.Primary}
+            size={ButtonSize.Lg}
+            isFullWidth
+            onPress={handleSave}
+            testID={PerpsDefaultExchangeSheetSelectorsIDs.SAVE}
+          >
+            {strings('perps.settings.save')}
+          </Button>
+        </Box>
+      )}
     </BottomSheet>
   );
 };

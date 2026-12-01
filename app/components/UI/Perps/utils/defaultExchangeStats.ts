@@ -2,8 +2,8 @@ import type {
   PerpsMarketData,
   PerpsProviderType,
 } from '@metamask/perps-controller';
-import { getIntlNumberFormatter } from '../../../../util/intl';
 import { PROVIDER_CONFIG } from '../constants/perpsConfig';
+import { formatVolume } from './formatUtils';
 
 /** Shown when a venue omits a stat. */
 export const PERPS_EXCHANGE_STAT_MISSING = '—';
@@ -17,13 +17,6 @@ export interface PerpsExchangeStats {
   openInterest: string;
   volume24h: string;
 }
-
-const compactUsd = getIntlNumberFormatter('en-US', {
-  style: 'currency',
-  currency: 'USD',
-  notation: 'compact',
-  maximumFractionDigits: 2,
-});
 
 /**
  * Formats a fee rate decimal (`0.00045`) as a percent. Missing rates stay blank
@@ -63,7 +56,7 @@ function sumReported(
     reported = true;
     total += value;
   });
-  return reported ? compactUsd.format(total) : PERPS_EXCHANGE_STAT_MISSING;
+  return reported ? formatVolume(total) : PERPS_EXCHANGE_STAT_MISSING;
 }
 
 /**

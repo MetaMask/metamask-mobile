@@ -6,6 +6,7 @@ import {
   ListItem,
   ListItemVariant,
   SectionHeader,
+  type SectionHeaderProps,
 } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../../locales/i18n';
 
@@ -19,14 +20,19 @@ export interface PerpsMoreItem {
 interface PerpsMoreSectionProps {
   items: PerpsMoreItem[];
   testID?: string;
+  titleProps?: SectionHeaderProps['titleProps'];
 }
 
 const PerpsMoreSection = ({
   items,
   testID = 'perps-more-section',
+  titleProps,
 }: PerpsMoreSectionProps) => (
   <View testID={testID}>
-    <SectionHeader title={strings('homepage.sections.more.title')} />
+    <SectionHeader
+      title={strings('homepage.sections.more.title')}
+      titleProps={titleProps}
+    />
     {items.map((item) => (
       <ListItem
         key={item.testID}

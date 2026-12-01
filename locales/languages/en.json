@@ -2097,11 +2097,13 @@
       "select_default_exchange": "Select default exchange",
       "markets": "Markets",
       "fee": "Fee",
-      "maker_taker": "{{maker}} / {{taker}}",
+      "maker_taker": "{{maker}} maker / {{taker}} taker",
       "max_leverage": "Max leverage",
       "open_interest": "Open interest",
       "volume_24h": "24h volume",
-      "your_default": "Your default"
+      "your_default": "Your default",
+      "not_now": "Not now",
+      "not_now_default_hint": "‘Not now’ will default to Hyperliquid"
     },
     "recovery": {
       "review_expired": "Your position review needs refreshing. Go back and review your positions and orders before trying again."

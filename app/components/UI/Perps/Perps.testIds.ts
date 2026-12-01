@@ -1070,6 +1070,7 @@ export const PerpsTutorialSelectorsIDs = {
   SKIP_BUTTON: 'perps-tutorial-skip-button',
   LEARN_MORE_BUTTON: 'perps-tutorial-learn-more-button',
   SELECT_DEFAULT_EXCHANGE: 'perps-tutorial-select-default-exchange',
+  NOT_NOW: 'perps-tutorial-not-now',
   CAROUSEL: 'perps-tutorial-carousel',
   CHARACTER_IMAGE: 'perps-tutorial-character-image',
   TUTORIAL_CARD: 'perps-tutorial-card',
@@ -1631,8 +1632,8 @@ export const PerpsTradeOnSelectorsIDs = {
 export const PerpsSettingsViewSelectorsIDs = {
   CONTAINER: 'perps-settings',
   BACK: 'perps-settings-back',
-  SAVE: 'perps-settings-save',
   DEFAULT_EXCHANGE: 'perps-settings-default-exchange',
+  DEFAULT_EXCHANGE_CHEVRON: 'perps-settings-default-exchange-chevron',
   SUPPORT_BUTTON: 'perps-settings-support-button',
   FEEDBACK_BUTTON: 'perps-settings-feedback-button',
   LEARN_MORE_BUTTON: 'perps-settings-learn-more-button',
@@ -1641,7 +1642,9 @@ export const PerpsSettingsViewSelectorsIDs = {
 export const PerpsDefaultExchangeSheetSelectorsIDs = {
   SHEET: 'perps-default-exchange-sheet',
   CLOSE: 'perps-default-exchange-close',
-  OPTION: 'perps-default-exchange-option',
+  TABLE: 'perps-default-exchange-table',
+  COLUMN: 'perps-default-exchange-column',
+  RADIO: 'perps-default-exchange-radio',
   STAT: 'perps-default-exchange-stat',
   SAVE: 'perps-default-exchange-save',
 } as const;
