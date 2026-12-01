@@ -24217,7 +24217,7 @@
       "count": 1
     },
     "typescript/promise-function-async": {
-      "count": 1
+      "count": 2
     }
   },
   "app/util/sentry/tags/index.test.ts": {

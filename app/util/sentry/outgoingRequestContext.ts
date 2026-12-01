@@ -137,13 +137,18 @@ export function installStandaloneOutgoingFetchSpan(): void {
       // startNewTrace gives each background request its own trace ID. Without
       // it the root span inherits the last screen's trace (e.g. ChoosePassword)
       // and every later request piles into that one trace.
-      return startNewTrace(async () =>
-        startSpan(
+      //
+      // The callback returns an object rather than the fetch promise. An async
+      // callback would hand back a new promise, and a synchronous failure to
+      // start the span would become a rejection instead of reaching the catch
+      // below, so the request would fail rather than fall back to plain fetch.
+      return startNewTrace(() => ({
+        response: startSpan(
           {
             name: url ? `${method} ${url}` : method,
             op: 'http.request',
           },
-          async (span) => {
+          (span) => {
             annotateOutgoingRequestSpan(span, {
               routeName: readRouteName(),
               connectionType,
@@ -151,7 +156,7 @@ export function installStandaloneOutgoingFetchSpan(): void {
             return wrappedFetch(input, init);
           },
         ),
-      );
+      })).response;
     } catch {
       return wrappedFetch(input, init);
     }
