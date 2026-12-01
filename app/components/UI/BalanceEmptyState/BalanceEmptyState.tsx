@@ -104,7 +104,7 @@ const BalanceEmptyState: React.FC<BalanceEmptyStateProps> = ({
           variant={TextVariant.BodyMd}
           color={TextColor.TextAlternative}
           fontWeight={FontWeight.Medium}
-          twClassName="text-center"
+          className="text-center"
           testID={`${testID}-subtitle`}
         >
           {strings('wallet.get_ready_for_web3')}

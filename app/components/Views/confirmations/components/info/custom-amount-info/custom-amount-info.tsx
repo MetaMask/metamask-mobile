@@ -12,6 +12,7 @@ import {
   TransactionType,
   hasTransactionType,
 } from '@metamask/transaction-controller';
+import { BUY_FALLBACK_PAY_TYPES } from '../../../constants/confirmations';
 import { AlertMessage } from '../../alerts/alert-message';
 import { PayTokenAmount, PayTokenAmountSkeleton } from '../../pay-token-amount';
 import { BalanceProjection } from '../../../../../UI/Money/components/BalanceProjection';
@@ -76,7 +77,10 @@ import {
 import { PredictAccountPickerRow } from '../../rows/predict-account-picker-row';
 import { useTransactionAccountOverride } from '../../../hooks/transactions/useTransactionAccountOverride';
 import { useSyncPerpsLighterTransactionType } from '../../../hooks/transactions/useSyncPerpsLighterTransactionType';
-import { perpsProviderSelectionForType } from '../../../utils/perps-lighter-transaction-type';
+import {
+  getPerpsWithdrawType,
+  perpsProviderSelectionForType,
+} from '../../../utils/perps-lighter-transaction-type';
 import { CustomAmountInfoTestIds } from './custom-amount-info.testIds';
 import {
   MM_PAY_AMOUNT_INPUT_TYPE_MANUAL_SNAPPED_MAX,
@@ -84,7 +88,10 @@ import {
 } from '../../../hooks/custom-amount/useSnapAmountToMax';
 import { useConfirmationContext } from '../../../context/confirmation-context';
 import { useFiatFunnelMetricsAdapter } from '../../../../../UI/Ramp/hooks/useFiatFunnelMetricsAdapter';
-import { getMoneyAccountDepositIntent } from '../../../../../UI/Money/hooks/useMoneyAccount';
+import {
+  getMoneyAccountDepositIntent,
+  isFullBalanceDepositIntent,
+} from '../../../../../UI/Money/hooks/useMoneyAccount';
 import { Skeleton } from '../../../../../../component-library/components-temp/Skeleton';
 import {
   CustomAmountBuy,
@@ -151,9 +158,11 @@ export const CustomAmountInfo: React.FC<CustomAmountInfoProps> = memo(
     const isMoneyAccountDeposit = hasTransactionType(transactionMeta, [
       TransactionType.moneyAccountDeposit,
     ]);
-    const isAddMusdIntent =
+    const isFullBalanceMoneyDeposit =
       isMoneyAccountDeposit &&
-      getMoneyAccountDepositIntent(transactionMeta?.batchId) === 'addMusd';
+      isFullBalanceDepositIntent(
+        getMoneyAccountDepositIntent(transactionMeta?.batchId),
+      );
 
     useClearConfirmationOnBackSwipe();
 
@@ -215,7 +224,7 @@ export const CustomAmountInfo: React.FC<CustomAmountInfoProps> = memo(
       disablePay,
       hasAccountNoFunds,
       hasPrefetchedQuote,
-      isAddMusdIntent,
+      isFullBalanceMoneyDeposit,
       isDepositPrefillEnabled,
       isDepositPrefillLoading,
       skipDepositPrefill,
@@ -227,7 +236,9 @@ export const CustomAmountInfo: React.FC<CustomAmountInfoProps> = memo(
         ? CustomAmountStage.NoQuote
         : amountStage;
 
-    const perpsProvider = perpsProviderSelectionForType(transactionMeta?.type);
+    const perpsProvider = perpsProviderSelectionForType(
+      getPerpsWithdrawType(transactionMeta) ?? transactionMeta?.type,
+    );
     const [perpsReceiveDestination, setPerpsReceiveDestination] =
       useState<PerpsReceiveDestination>(perpsProvider);
     const [perpsWithdrawSource, setPerpsWithdrawSource] =
@@ -489,17 +500,15 @@ export const CustomAmountInfo: React.FC<CustomAmountInfoProps> = memo(
       Boolean(accountOverride) &&
       (hasAccountNoFunds || stage === CustomAmountStage.Loading);
 
-    // A skipped prefill means nothing can fund the deposit, so a Predict
-    // deposit falls back to Buy instead of an empty page (PRED-1533).
-    const isPredictDepositWithoutPrefill =
+    const showBuyForSkippedPrefill =
       skipDepositPrefill &&
-      hasTransactionType(transactionMeta, [TransactionType.predictDeposit]);
+      hasTransactionType(transactionMeta, BUY_FALLBACK_PAY_TYPES);
 
     const showBuyButton =
       (!hasPaymentOption || hasAccountNoFunds) &&
       !hideBuyForNoFunds &&
       !isPayAccountLoading &&
-      (!isDepositPrefillEnabled || isPredictDepositWithoutPrefill);
+      (!isDepositPrefillEnabled || showBuyForSkippedPrefill);
 
     const alertMessage =
       alertMessageBase ??
@@ -579,37 +588,38 @@ export const CustomAmountInfo: React.FC<CustomAmountInfoProps> = memo(
               // does not cover From or Pay with.
               <MembershipInfo amountFiat={amountFiat} />
             )}
-          {stage === CustomAmountStage.AmountInput && !isAddMusdIntent && (
-            <>
-              {supportAccountSelection &&
-                !selectedFiatPaymentMethodId &&
-                !shouldHideAccountSelector && (
-                  <PayAccountSelector style={styles.separator} />
-                )}
-              <PerpsAccountPickerRow />
-              <PredictAccountPickerRow />
-              <PerpsWithdrawFromRow
-                source={perpsWithdrawSource}
-                onSourceChange={setPerpsWithdrawSource}
-              />
-              {disablePay !== true &&
-                (isPayAccountLoading ? (
-                  <PayWithRowSkeleton />
-                ) : (
-                  (hasPaymentOption || hasAccountNoFunds) && (
-                    <>
-                      <PayWithRow />
-                      <DepositToRow />
-                    </>
-                  )
-                ))}
-              <MoneyDepositToRow />
-              <PerpsReceiveToRow
-                destination={perpsReceiveDestination}
-                onDestinationChange={setPerpsReceiveDestination}
-              />
-            </>
-          )}
+          {stage === CustomAmountStage.AmountInput &&
+            !isFullBalanceMoneyDeposit && (
+              <>
+                {supportAccountSelection &&
+                  !selectedFiatPaymentMethodId &&
+                  !shouldHideAccountSelector && (
+                    <PayAccountSelector style={styles.separator} />
+                  )}
+                <PerpsAccountPickerRow />
+                <PredictAccountPickerRow />
+                <PerpsWithdrawFromRow
+                  source={perpsWithdrawSource}
+                  onSourceChange={setPerpsWithdrawSource}
+                />
+                {disablePay !== true &&
+                  (isPayAccountLoading ? (
+                    <PayWithRowSkeleton />
+                  ) : (
+                    (hasPaymentOption || hasAccountNoFunds) && (
+                      <>
+                        <PayWithRow />
+                        <DepositToRow />
+                      </>
+                    )
+                  ))}
+                <MoneyDepositToRow />
+                <PerpsReceiveToRow
+                  destination={perpsReceiveDestination}
+                  onDestinationChange={setPerpsReceiveDestination}
+                />
+              </>
+            )}
           {stage !== CustomAmountStage.AmountInput && (
             <View
               pointerEvents={shouldBlockReviewRows ? 'none' : 'auto'}

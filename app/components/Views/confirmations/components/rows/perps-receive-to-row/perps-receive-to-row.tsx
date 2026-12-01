@@ -30,10 +30,7 @@ import images from '../../../../../../images/image-icons';
 import LighterLogo from 'images/lighter.svg';
 import type { SvgProps } from 'react-native-svg';
 import { selectPerpsLighterProviderEnabledFlag } from '../../../../../UI/Perps/selectors/featureFlags';
-import {
-  isLighterProviderEnabled,
-  isPerpsLighterConfirmationEnabled,
-} from '../../../../../UI/Perps/utils/lighterFeatureFlags';
+import { isLighterProviderEnabled } from '../../../../../UI/Perps/utils/lighterFeatureFlags';
 import { PerpsReceiveToSelectorsIDs } from '../../../ConfirmationView.testIds';
 import { useTransactionMetadataRequest } from '../../../hooks/transactions/useTransactionMetadataRequest';
 import { usePerpsProviderBalance } from '../usePerpsProviderBalance';
@@ -121,12 +118,12 @@ const PerpsReceiveToSelect: React.FC<PerpsReceiveToRowProps> = ({
 
   return (
     <>
-      <Box twClassName="-mx-2">
+      <Box className="-mx-2">
         <KeyValueSelect
           accessibilityLabel={`${rowLabel}, ${selectedLabel}, ${selectedBalance}`}
           keyLabel={rowLabel}
           onPress={() => setIsSheetVisible(true)}
-          selectButtonProps={{ placeholder: selectedLabel }}
+          selectButtonProps={{}}
           testID={PerpsReceiveToSelectorsIDs.ROW}
           value={selectedLabel}
           valueStartAccessory={
@@ -139,7 +136,7 @@ const PerpsReceiveToSelect: React.FC<PerpsReceiveToRowProps> = ({
         <Text
           variant={TextVariant.BodyMd}
           color={TextColor.TextAlternative}
-          twClassName="self-end pr-4"
+          className="self-end pr-4"
           accessible={false}
           accessibilityElementsHidden
           importantForAccessibility="no"
@@ -155,7 +152,7 @@ const PerpsReceiveToSelect: React.FC<PerpsReceiveToRowProps> = ({
           presentationStyle="overFullScreen"
           onRequestClose={closeSheet}
         >
-          <Box twClassName="flex-1">
+          <Box className="flex-1">
             <BottomSheet
               ref={sheetRef}
               testID={PerpsReceiveToSelectorsIDs.SHEET}
@@ -164,16 +161,16 @@ const PerpsReceiveToSelect: React.FC<PerpsReceiveToRowProps> = ({
               <BottomSheetHeader onClose={closeSheet}>
                 {rowLabel}
               </BottomSheetHeader>
-              <Box twClassName="px-4 pt-3 pb-2">
+              <Box className="px-4 pb-2 pt-3">
                 <Text
                   variant={TextVariant.BodySm}
                   color={TextColor.TextAlternative}
-                  twClassName="uppercase"
+                  className="uppercase"
                 >
                   {strings('confirm.perps_receive_to.section')}
                 </Text>
               </Box>
-              <Box twClassName="px-4 pb-4" gap={2}>
+              <Box className="px-4 pb-4" gap={2}>
                 {DESTINATIONS.map((option) => {
                   const isSelected = option === destination;
                   return (
@@ -210,7 +207,7 @@ const PerpsReceiveToSelect: React.FC<PerpsReceiveToRowProps> = ({
                       }
                       isSelected={isSelected}
                       onPress={() => handleSelect(option)}
-                      twClassName={`rounded-xl border bg-muted ${
+                      className={`rounded-xl border bg-muted ${
                         isSelected ? 'border-default' : 'border-transparent'
                       }`}
                       testID={`${PerpsReceiveToSelectorsIDs.OPTION}-${option}`}
@@ -238,7 +235,6 @@ export const PerpsReceiveToRow: React.FC<PerpsReceiveToRowProps> = ({
   );
 
   const isVisible =
-    isPerpsLighterConfirmationEnabled() &&
     isLighterProviderEnabled() &&
     providerFlagEnabled &&
     hasTransactionType(transactionMeta, [
