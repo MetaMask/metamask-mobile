@@ -8,8 +8,8 @@
  * and the committed baseline in `knip-baseline.json` (same pattern as the
  * Extension's development/circular-deps.ts + circular-deps.jsonc).
  *
- * The check runs on a scheduled cleanup automation and manually via
- * `yarn knip:check`; it does not run on every PR CI run.
+ * The check does not run automatically for now: run `yarn knip:check`
+ * manually; a scheduled cleanup automation can be set up later.
  *
  * `yarn knip:check` runs `knip --reporter json`, compares against the baseline
  * and fails on NEW findings (as GitHub annotations when running in CI). It
