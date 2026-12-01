@@ -1,8 +1,22 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo } from 'react';
 import { useSelector } from 'react-redux';
+import { useInfiniteQuery, type InfiniteData } from '@tanstack/react-query';
 import { selectIsUnlocked } from '../../../../selectors/keyringController';
 import { fetchFollowingTokenPositions } from './fetchFollowingTokenPositions';
-import type { FollowingTokenPositionsResponse } from './types';
+import { buildFollowingTokenPositionsQueryKey } from './followingTokenPositionsQueries';
+import type {
+  FollowingPositionItem,
+  FollowingTokenPositionsResponse,
+} from './types';
+
+/** Positions only move when followed traders trade; avoid refetch churn. */
+const FOLLOWING_TOKEN_POSITIONS_STALE_TIME_MS = 60_000;
+
+/**
+ * Server cap on `?page` for `followed-by-me` (20 items/page → 500 positions).
+ * The auto-pager never asks past it, even if the API still reports `hasMore`.
+ */
+export const MAX_FOLLOWING_POSITIONS_PAGES = 25;
 
 export interface UseFollowingTokenPositionsOptions {
   /** Master gate (feature flag). When false the query stays disabled. */
@@ -15,55 +29,130 @@ export interface UseFollowingTokenPositionsResult {
   error: unknown;
 }
 
+/** Next 1-based page, or undefined once the API (or our cap) says stop. */
+export const getNextFollowingPositionsPageParam = (
+  lastPage: FollowingTokenPositionsResponse,
+  allPages: FollowingTokenPositionsResponse[],
+): number | undefined => {
+  if (!lastPage.pagination?.hasMore) return undefined;
+  if (allPages.length >= MAX_FOLLOWING_POSITIONS_PAGES) return undefined;
+  const next = lastPage.pagination.nextPage ?? allPages.length + 1;
+  return next <= MAX_FOLLOWING_POSITIONS_PAGES ? next : undefined;
+};
+
+const positionKeyOf = (item: FollowingPositionItem): string | undefined =>
+  item.actor?.profileId
+    ? `profile:${item.actor.profileId}`
+    : item.positionId
+      ? `position:${item.positionId}`
+      : undefined;
+
 /**
- * Fetches the first page of followed traders holding `assetId` and their open
- * positions (Social API PR #398). Gated on unlock + the caller's `enabled` flag.
+ * Concatenates the loaded pages into one response, keeping the first
+ * occurrence of each trader (pages are ordered largest-first and can shift
+ * between requests, so a trader may reappear on a later page). `pagination`
+ * mirrors the last loaded page.
+ */
+export const flattenFollowingPositionsPages = (
+  pages: readonly FollowingTokenPositionsResponse[],
+): FollowingTokenPositionsResponse => {
+  const seen = new Set<string>();
+  const items: FollowingPositionItem[] = [];
+  for (const page of pages) {
+    for (const item of page.items) {
+      const key = positionKeyOf(item);
+      if (key) {
+        if (seen.has(key)) continue;
+        seen.add(key);
+      }
+      items.push(item);
+    }
+  }
+  return {
+    items,
+    pagination: pages[pages.length - 1]?.pagination ?? { hasMore: false },
+  };
+};
+
+/**
+ * Fetches followed traders' open positions in `assetId`
+ * (`GET /api/v1/positions/{assetId}/followed-by-me`), paging through every
+ * page in the background (up to {@link MAX_FOLLOWING_POSITIONS_PAGES}).
+ * `data` is available as soon as page 1 lands and grows as later pages
+ * arrive, so the chart is never blocked on the full set.
  *
- * TEMPORARY (ASSETS-4102 spike): this calls the raw endpoint directly via
- * `fetchFollowingTokenPositions` instead of a `SocialService` messenger action +
- * `@metamask/react-data-query` `useQuery`, because the package does not expose
- * the action yet. Restore the `useQuery` + `buildFollowingTokenPositionsQueryKey`
- * path (see git history) once the action ships.
+ * Gated on unlock + the caller's `enabled` flag. A page-1 failure leaves
+ * `data` undefined (no markers); a later-page failure keeps the pages already
+ * loaded and stops paging.
  */
 export const useFollowingTokenPositions = (
   assetId: string,
   { enabled = true }: UseFollowingTokenPositionsOptions = {},
 ): UseFollowingTokenPositionsResult => {
   const isUnlocked = useSelector(selectIsUnlocked);
-  const [data, setData] = useState<FollowingTokenPositionsResponse | undefined>(
-    undefined,
-  );
-  const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState<unknown>(null);
+  const isQueryEnabled = enabled && isUnlocked && Boolean(assetId);
 
+  const {
+    data,
+    isLoading,
+    error,
+    hasNextPage,
+    isFetching,
+    isFetchNextPageError,
+    fetchNextPage,
+  } = useInfiniteQuery<
+    FollowingTokenPositionsResponse,
+    Error,
+    InfiniteData<FollowingTokenPositionsResponse, number>,
+    ReturnType<typeof buildFollowingTokenPositionsQueryKey>,
+    number
+  >({
+    queryKey: buildFollowingTokenPositionsQueryKey(assetId),
+    queryFn: async ({ pageParam, signal }) =>
+      fetchFollowingTokenPositions(assetId, signal, pageParam),
+    initialPageParam: 1,
+    getNextPageParam: getNextFollowingPositionsPageParam,
+    enabled: isQueryEnabled,
+    staleTime: FOLLOWING_TOKEN_POSITIONS_STALE_TIME_MS,
+    // Markers are decorative: don't hammer the API on failure, and don't
+    // refetch on focus/reconnect, which can fire after auto-lock before
+    // `enabled: false` commits (and would re-walk every loaded page).
+    retry: false,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+  });
+
+  // Background auto-pager: one page at a time, only while idle, and never
+  // after a next-page failure (keeps the pages already loaded). Reuse an
+  // in-flight fetch rather than cancelling it. `loadedPageCount` is a dep
+  // because a fast page can start and finish inside one batched notify, so
+  // `isFetching` may never be observed as true between two renders.
+  const loadedPageCount = data?.pages.length ?? 0;
   useEffect(() => {
-    if (!assetId || !isUnlocked || !enabled) {
-      setData(undefined);
-      return undefined;
+    if (!isQueryEnabled || !hasNextPage || isFetching || isFetchNextPageError) {
+      return;
     }
+    fetchNextPage({ cancelRefetch: false }).catch(() => undefined);
+  }, [
+    isQueryEnabled,
+    hasNextPage,
+    isFetching,
+    isFetchNextPageError,
+    fetchNextPage,
+    loadedPageCount,
+  ]);
 
-    const controller = new AbortController();
-    setIsLoading(true);
+  const pages = data?.pages;
+  const flattened = useMemo(
+    () => (pages ? flattenFollowingPositionsPages(pages) : undefined),
+    [pages],
+  );
 
-    fetchFollowingTokenPositions(assetId, controller.signal)
-      .then((response) => {
-        if (controller.signal.aborted) return;
-        setData(response);
-        setError(null);
-      })
-      .catch((err) => {
-        if (controller.signal.aborted) return;
-        setError(err);
-        setData(undefined);
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setIsLoading(false);
-      });
-
-    return () => controller.abort();
-  }, [assetId, isUnlocked, enabled]);
-
-  return { data, isLoading, error };
+  return {
+    data: isQueryEnabled ? flattened : undefined,
+    isLoading: isQueryEnabled && isLoading,
+    error: error ?? null,
+  };
 };
 
 export default useFollowingTokenPositions;

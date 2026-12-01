@@ -1,66 +1,90 @@
+import AppConstants from '../../../../core/AppConstants';
 import Engine from '../../../../core/Engine';
 import type { FollowingTokenPositionsResponse } from './types';
-import { buildMockFollowingTokenPositions } from './mockFollowingTokenPositions';
+
+/** What an empty / unavailable response maps to: no positions, no more pages. */
+export const EMPTY_FOLLOWING_TOKEN_POSITIONS: FollowingTokenPositionsResponse =
+  {
+    items: [],
+    pagination: { hasMore: false },
+  };
 
 /**
- * TEMPORARY (ASSETS-4102 spike): when true, short-circuit the network request
- * and return {@link buildMockFollowingTokenPositions} so chart avatar markers
- * can be tested on any token without a following account. SET TO false / REMOVE
- * (with the mock file) before merge.
- */
-const SPIKE_USE_MOCK = true;
-
-/**
- * TEMPORARY (ASSETS-4102 spike): raw client for
- * `GET /api/v1/positions/{assetId}/followed-by-me`.
+ * URL for `GET /api/v1/positions/{assetId}/followed-by-me` on the build's
+ * Social API (`AppConstants.SOCIAL_API_URL`, env `SOCIAL_API_URL`).
  *
- * Returns the largest open positions in a token among traders the user follows
- * (page-based, 20 per page). This bypasses `@metamask/social-controllers`,
- * which does not yet expose a matching `SocialService` action. Replace with the
- * messenger action + `useQuery` (reading `AppConstants.SOCIAL_API_URL`) once the
- * package ships it. Auth is the same bearer token SocialService sends.
- *
- * The host is hardcoded to DEV so it matches the dev build's auth token.
- * REVERT to `AppConstants.SOCIAL_API_URL` before merge.
+ * The CAIP-19 asset id is percent-encoded: it carries a `/`, which the route
+ * would otherwise read as another path segment (404).
  */
-const SPIKE_DEV_SOCIAL_API_URL = 'https://social.dev-api.cx.metamask.io';
-
 export const followingTokenPositionsUrl = (
   assetId: string,
   page?: number,
 ): string => {
-  const base = `${SPIKE_DEV_SOCIAL_API_URL}/api/v1/positions/${encodeURIComponent(
+  const base = AppConstants.SOCIAL_API_URL.replace(/\/$/, '');
+  const query = page && page > 1 ? `?page=${page}` : '';
+  return `${base}/api/v1/positions/${encodeURIComponent(
     assetId,
-  )}/followed-by-me`;
-  return page && page > 1 ? `${base}?page=${page}` : base;
+  )}/followed-by-me${query}`;
 };
 
+/**
+ * The viewer's bearer token, obtained the same way `SocialService` does.
+ * The route is follow-scoped, so without a token there is nothing to ask for.
+ */
+const getBearerToken = async (): Promise<string | undefined> => {
+  try {
+    const token = await Engine.controllerMessenger.call(
+      'AuthenticationController:getBearerToken',
+    );
+    return token || undefined;
+  } catch {
+    return undefined;
+  }
+};
+
+/**
+ * Fetches one page (20) of the largest open positions in a token among the
+ * traders the signed-in user follows.
+ *
+ * Called directly rather than through the messenger because
+ * `@metamask/social-controllers` exposes no `SocialService` action for this
+ * route yet (same reason as `tokenHoldersQueries`). Swap for the action once
+ * it ships.
+ *
+ * No bearer token (signed out) or a 404 (route not served by this cluster)
+ * resolves to {@link EMPTY_FOLLOWING_TOKEN_POSITIONS} so the chart shows no
+ * markers instead of an error. Other non-2xx responses throw with the status
+ * only (the body is never surfaced). A malformed body is normalised to an
+ * empty `items` list.
+ */
 export const fetchFollowingTokenPositions = async (
   assetId: string,
   signal?: AbortSignal,
   page?: number,
 ): Promise<FollowingTokenPositionsResponse> => {
-  // TEMPORARY (ASSETS-4102 spike): serve a local mock so markers render on any
-  // token without an authenticated following account. REMOVE before merge.
-  if (SPIKE_USE_MOCK) {
-    return buildMockFollowingTokenPositions(assetId);
+  const token = await getBearerToken();
+  if (!token) {
+    return EMPTY_FOLLOWING_TOKEN_POSITIONS;
   }
-
-  const token = await Engine.controllerMessenger.call(
-    'AuthenticationController:getBearerToken',
-  );
 
   const response = await fetch(followingTokenPositionsUrl(assetId, page), {
     headers: { Authorization: `Bearer ${token}` },
     signal,
   });
 
+  if (response.status === 404) {
+    return EMPTY_FOLLOWING_TOKEN_POSITIONS;
+  }
   if (!response.ok) {
-    const body = await response.text().catch(() => '');
     throw new Error(
-      `followed-by-me request failed: ${response.status} ${body}`,
+      `Following token positions request failed with status ${response.status}`,
     );
   }
 
-  return (await response.json()) as FollowingTokenPositionsResponse;
+  const body =
+    (await response.json()) as Partial<FollowingTokenPositionsResponse> | null;
+  return {
+    items: Array.isArray(body?.items) ? body.items : [],
+    pagination: body?.pagination ?? { hasMore: false },
+  };
 };

@@ -154,6 +154,8 @@ export interface TVSubscription<TArgs extends unknown[] = []> {
 export interface TVTimeScale {
   setRightOffset(offset: number): void;
   barSpacingChanged(): TVSubscription;
+  /** Fires when the chart is scrolled left/right (ITimeScaleApi, v30). */
+  rightOffsetChanged?(): TVSubscription<[number]>;
   width?(): number;
   /** Pixels per bar (continuous, unlike the bar-quantized visible range). */
   barSpacing?(): number;

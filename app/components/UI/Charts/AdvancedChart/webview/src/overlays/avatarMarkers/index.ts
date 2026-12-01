@@ -118,6 +118,8 @@ let activeUntilMs = 0;
 let lastSignature = '';
 /** Group keys rendered last frame — drives merge hysteresis (no flicker). */
 let prevGroupKeys: Set<string> = new Set();
+/** Theme the cached faces were built with (inline styles bake its colors). */
+let builtWithTheme: ChartTheme | null = null;
 
 function initialOf(name: string | undefined): string {
   const ch = name?.trim()?.[0];
@@ -172,11 +174,90 @@ function ensureOverlayElement(): HTMLDivElement | null {
   return div;
 }
 
+/**
+ * A cached avatar circle plus what it currently shows, so a later
+ * SET_AVATAR_MARKERS can patch it in place (swap `img.src`, initials <-> image)
+ * instead of rebuilding it.
+ */
+interface CachedCircle {
+  el: HTMLDivElement;
+  theme: ChartTheme;
+  img: HTMLImageElement | null;
+  initialsEl: HTMLSpanElement | null;
+  /** The src currently assigned to `img` (null while showing initials). */
+  src: string | null;
+  /** Last src that failed to load; not retried until the table changes it. */
+  failedSrc: string | null;
+  initial: string;
+}
+
+function showInitials(entry: CachedCircle): void {
+  if (entry.img) {
+    entry.img.remove();
+    entry.img = null;
+  }
+  entry.src = null;
+  if (!entry.initialsEl) {
+    const initials = document.createElement('span');
+    initials.style.cssText =
+      `color:${entry.theme.textColor};` +
+      `font-size:${Math.round(AVATAR_SIZE / 2)}px;` +
+      `font-weight:600;line-height:1;`;
+    entry.el.appendChild(initials);
+    entry.initialsEl = initials;
+  }
+  if (entry.initialsEl.textContent !== entry.initial) {
+    entry.initialsEl.textContent = entry.initial;
+  }
+}
+
+function showImage(entry: CachedCircle, src: string): void {
+  if (entry.initialsEl) {
+    entry.initialsEl.remove();
+    entry.initialsEl = null;
+  }
+  if (!entry.img) {
+    const img = document.createElement('img');
+    img.referrerPolicy = 'no-referrer';
+    img.style.cssText = 'width:100%;height:100%;object-fit:cover;';
+    // Degrade to initials if the avatar fails to load (dead URL, CSP, offline)
+    // so markers never show a broken-image glyph. Ignore errors from an <img>
+    // this circle no longer shows.
+    img.onerror = (): void => {
+      if (entry.img !== img) return;
+      entry.failedSrc = entry.src;
+      showInitials(entry);
+    };
+    entry.el.appendChild(img);
+    entry.img = img;
+  }
+  if (entry.src !== src) {
+    entry.img.src = src;
+    entry.src = src;
+  }
+}
+
+/**
+ * Makes a circle show what `marker` + the current avatar table resolve to,
+ * touching the DOM only for what changed. The resolved src is looked up from
+ * the table on every call (never cached by url), so an updated or newly
+ * resolved data URI always replaces the old image.
+ */
+function syncCircleContent(entry: CachedCircle, marker: AvatarMarker): void {
+  entry.initial = initialOf(marker.traderName);
+  const src = resolveAvatarSrc(marker.avatarUrl);
+  if (src && src !== entry.failedSrc) {
+    showImage(entry, src);
+  } else {
+    showInitials(entry);
+  }
+}
+
 /** Builds the circular avatar (image or initials fallback) for a marker. */
 function buildAvatarCircle(
   marker: AvatarMarker,
   theme: ChartTheme,
-): HTMLDivElement {
+): CachedCircle {
   const avatar = document.createElement('div');
   avatar.style.cssText =
     `width:${AVATAR_SIZE}px;height:${AVATAR_SIZE}px;border-radius:50%;` +
@@ -185,43 +266,39 @@ function buildAvatarCircle(
     `background:${theme.primaryColor};position:relative;` +
     `display:flex;align-items:center;justify-content:center;`;
 
-  const appendInitials = (): void => {
-    const initials = document.createElement('span');
-    initials.textContent = initialOf(marker.traderName);
-    initials.style.cssText =
-      `color:${theme.textColor};font-size:${Math.round(AVATAR_SIZE / 2)}px;` +
-      `font-weight:600;line-height:1;`;
-    avatar.appendChild(initials);
+  const entry: CachedCircle = {
+    el: avatar,
+    theme,
+    img: null,
+    initialsEl: null,
+    src: null,
+    failedSrc: null,
+    initial: '?',
   };
-
-  const src = resolveAvatarSrc(marker.avatarUrl);
-  if (src) {
-    const img = document.createElement('img');
-    img.src = src;
-    img.referrerPolicy = 'no-referrer';
-    img.style.cssText = 'width:100%;height:100%;object-fit:cover;';
-    // Degrade to initials if the avatar fails to load (dead URL, CSP, offline)
-    // so markers never show a broken-image glyph.
-    img.onerror = (): void => {
-      img.remove();
-      appendInitials();
-    };
-    avatar.appendChild(img);
-  } else {
-    appendInitials();
-  }
-
-  return avatar;
+  syncCircleContent(entry, marker);
+  return entry;
 }
 
 /**
- * Cache of built avatar-circle nodes, keyed by marker id. Reused across DOM
+ * Cache of built avatar circles, keyed by marker id. Reused across DOM
  * rebuilds (e.g. when a cluster splits/merges on zoom) by re-parenting the same
  * node, so the `<img>` is never recreated and never re-decodes — which is what
  * caused clustered avatars to flash during zoom. A marker appears in at most one
  * rendered element per frame, so a node is never needed in two places at once.
+ * SET_AVATAR_MARKERS patches entries in place (reconcileCircleCache).
  */
-const circleCache = new Map<string, HTMLDivElement>();
+const circleCache = new Map<string, CachedCircle>();
+
+/**
+ * Face wrapper -> identity of the marker it was built for (`id|intent`). A face
+ * key can stay the same while the marker behind it changes (same group, new
+ * data), so syncElements rebuilds a wrapper when this no longer matches.
+ */
+const faceMarkerSignature = new WeakMap<HTMLDivElement, string>();
+
+function faceSignatureOf(marker: AvatarMarker): string {
+  return `${String(marker.id)}|${marker.intent}`;
+}
 
 /**
  * markerId -> ids of every marker in its current group (all n members, not just
@@ -249,7 +326,26 @@ function getOrBuildAvatarCircle(
     circle = buildAvatarCircle(marker, theme);
     circleCache.set(id, circle);
   }
-  return circle;
+  return circle.el;
+}
+
+/**
+ * Brings the circle cache in line with a new marker set: drops circles for
+ * markers that left, and patches the rest in place (image src / initials) so
+ * a changed `avatars` table never rebuilds or flashes a face.
+ */
+function reconcileCircleCache(markers: readonly AvatarMarker[]): void {
+  const byId = new Map<string, AvatarMarker>();
+  for (const marker of markers) byId.set(String(marker.id), marker);
+  for (const [id, entry] of circleCache) {
+    const marker = byId.get(id);
+    if (!marker) {
+      entry.el.remove();
+      circleCache.delete(id);
+      continue;
+    }
+    syncCircleContent(entry, marker);
+  }
 }
 
 /**
@@ -318,6 +414,7 @@ function buildIndividualElement(
   // Badge is a sibling of the circle so the circle's overflow:hidden (which
   // clips the image to a disc) doesn't clip the badge.
   wrapper.appendChild(buildIntentBadge(marker.intent, theme));
+  faceMarkerSignature.set(wrapper, faceSignatureOf(marker));
   return wrapper;
 }
 
@@ -410,7 +507,13 @@ function computeMarkerLayouts(
   return layouts;
 }
 
-/** Create/remove face elements so they match the current face key set. */
+/**
+ * Keyed diff of face elements against the current face set: removes faces
+ * that left, rebuilds a face whose key survived but now draws a different
+ * marker (or intent), and appends new faces. Untouched faces keep their DOM
+ * node, so incremental marker updates (e.g. another page of positions) never
+ * flash the faces already on screen.
+ */
 function syncElements(
   faces: readonly AvatarCluster[],
   theme: ChartTheme,
@@ -418,10 +521,13 @@ function syncElements(
   const overlay = ensureOverlayElement();
   if (!overlay) return;
   const elements = getAvatarElements();
-  const wanted = new Set(faces.map((c) => c.key));
+  const wantedSignature = new Map(
+    faces.map((c) => [c.key, faceSignatureOf(c.marker)]),
+  );
 
   for (const [key, el] of elements) {
-    if (!wanted.has(key)) {
+    const signature = wantedSignature.get(key);
+    if (signature === undefined || faceMarkerSignature.get(el) !== signature) {
       el.remove();
       elements.delete(key);
       // The count disc (if any) was a child of `el`, so it's already detached.
@@ -542,6 +648,12 @@ export function positionAvatarMarkers(): void {
   if (!theme) return;
   const widget = getWidget();
   if (!widget || !isChartReady()) return;
+  // Faces bake theme colors into inline styles and are otherwise reused
+  // across updates; on a theme change rebuild them once (rare).
+  if (theme !== builtWithTheme) {
+    clearAvatarMarkers();
+    builtWithTheme = theme;
+  }
   let chart: TVActiveChart;
   try {
     chart = widget.activeChart();
@@ -616,9 +728,13 @@ export function handleSetAvatarMarkers(payload: SetAvatarMarkersPayload): void {
     setReservedTopPx(0);
     return;
   }
-  // RN posts rarely (e.g. once avatar URLs resolve to data URIs); force a clean
-  // rebuild so changed avatars/markers take effect. Zoom frames keep the cache.
-  clearAvatarMarkers();
+  // RN re-posts as positions pages arrive and avatar batches resolve. Update
+  // incrementally: patch cached circles in place (img src / initials), drop
+  // circles for markers that left, then force the keyed face diff (the face
+  // key set can be unchanged while the markers behind it changed). Existing
+  // faces keep their DOM nodes, so nothing already on screen flickers.
+  reconcileCircleCache(getAvatarMarkers() ?? []);
+  lastSignature = '';
   renderAvatarMarkers();
 }
 
@@ -742,4 +858,5 @@ export function __resetAvatarMarkerRefreshForTests(): void {
   activeUntilMs = 0;
   lastSignature = '';
   prevGroupKeys = new Set();
+  builtWithTheme = null;
 }

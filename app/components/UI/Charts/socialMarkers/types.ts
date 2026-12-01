@@ -47,14 +47,12 @@ export interface FollowingTokenPositionsResponse {
 }
 
 /**
- * Args for the (future) SocialService action. A `type` alias (not an
+ * Query-key args (mirrors a future SocialService action). A `type` alias (not an
  * `interface`) so it stays assignable to the Json-shaped query-key tuple that
  * `@metamask/react-data-query` expects.
  */
 // eslint-disable-next-line @typescript-eslint/consistent-type-definitions
 export type FetchFollowingTokenPositionsOptions = {
-  /** CAIP-19 asset id (the SocialService client percent-encodes it). */
+  /** CAIP-19 asset id (percent-encoded in the request path). */
   assetId: string;
-  /** 1-based page. Omitted => first page. */
-  page?: number;
 };
