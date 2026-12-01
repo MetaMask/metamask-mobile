@@ -504,6 +504,10 @@ describe('NitroWebSocketSetup', () => {
       ws = new global.WebSocket('wss://example.com');
     });
 
+    afterEach(() => {
+      jest.restoreAllMocks();
+    });
+
     it.each([
       {
         type: 'open',
@@ -582,7 +586,6 @@ describe('NitroWebSocketSetup', () => {
       );
       expect(settle).toHaveBeenCalledTimes(1);
       expect(consoleErrorSpy).not.toHaveBeenCalled();
-      consoleErrorSpy.mockRestore();
     });
   });
 
