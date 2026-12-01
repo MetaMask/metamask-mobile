@@ -25,7 +25,6 @@ import {
   getMatchupSlot,
   shouldMirrorTeamLogo,
   type GameSelection,
-  type GameStatusLine,
 } from '../../../events/game';
 import { TeamLogo } from '../../../events/shared/ui';
 import { formatWindowEnd } from './windowEndDate';
@@ -280,46 +279,52 @@ const GameScore = ({
     </Text>
   );
 
-const GameStatus = ({
-  line,
-  isLive,
-}: {
-  line: GameStatusLine;
-  isLive: boolean;
-}) => (
-  // Takes the width the Teams and scores leave, and wraps inside it, so the
-  // row never pushes the right Team past the screen padding.
-  <Box className="min-w-0 flex-1 items-center">
-    <Box className="max-w-full flex-row items-center gap-2">
-      {isLive ? (
-        <Box
-          testID={PredictEventScreenTestIds.LIVE_DOT}
-          className="size-2.5 rounded-full bg-success-default"
-        />
-      ) : null}
-      <Text
-        testID={PredictEventScreenTestIds.GAME_STATUS}
-        variant={TextVariant.BodyXs}
-        fontWeight={FontWeight.Bold}
-        color={isLive ? TextColor.SuccessDefault : TextColor.TextAlternative}
-        className="shrink text-center"
-      >
-        {line.label}
-      </Text>
-    </Box>
-    {line.metadata ? (
-      <Text
-        testID={PredictEventScreenTestIds.GAME_METADATA}
-        variant={TextVariant.BodyXs}
-        fontWeight={FontWeight.Bold}
-        color={TextColor.TextAlternative}
-        className="text-center"
-      >
-        {line.metadata}
-      </Text>
+/**
+ * The short status indicator between the scores: LIVE, SCHEDULED, FINAL. Its
+ * one line is all it is given, so a long word shrinks to fit the narrowest
+ * supported width and ellipsizes past that instead of spilling over a score;
+ * the period and clock are {@link GameStatusDetail}, on their own line under
+ * the row.
+ */
+const GameStatus = ({ label, isLive }: { label: string; isLive: boolean }) => (
+  <Box className="min-w-0 flex-1 flex-row items-center justify-center gap-1">
+    {isLive ? (
+      <Box
+        testID={PredictEventScreenTestIds.LIVE_DOT}
+        className="size-2.5 shrink-0 rounded-full bg-success-default"
+      />
     ) : null}
+    <Text
+      testID={PredictEventScreenTestIds.GAME_STATUS}
+      variant={TextVariant.BodyXs}
+      fontWeight={FontWeight.Bold}
+      color={isLive ? TextColor.SuccessDefault : TextColor.TextAlternative}
+      numberOfLines={1}
+      adjustsFontSizeToFit
+      minimumFontScale={0.8}
+    >
+      {label}
+    </Text>
   </Box>
 );
+
+/**
+ * The period and clock, or a scheduled Game's start, under the row. It gets
+ * the header's whole width, so "End of 4th Quarter · 0:00" stays on one line
+ * instead of wrapping between the two scores.
+ */
+const GameStatusDetail = ({ metadata }: { metadata: string }) =>
+  metadata ? (
+    <Text
+      testID={PredictEventScreenTestIds.GAME_METADATA}
+      variant={TextVariant.BodyXs}
+      fontWeight={FontWeight.Bold}
+      color={TextColor.TextAlternative}
+      className="text-center"
+    >
+      {metadata}
+    </Text>
+  ) : null;
 
 export const GameEventHeader = ({ event }: { event: PredictEvent }) => {
   const game = getEventGame(event);
@@ -341,20 +346,22 @@ export const GameEventHeader = ({ event }: { event: PredictEvent }) => {
   };
 
   // With the screen's 16px padding, the 56px Team columns put each 40px
-  // helmet 40px from the screen edge.
+  // helmet 40px from the screen edge. An 8px gap keeps the two Teams, their
+  // scores and the status inside the narrowest supported width; the period
+  // and clock take the line below rather than the space between the scores.
   return (
-    <Box
-      testID={PredictEventScreenTestIds.GAME_HEADER}
-      className="flex-row items-center justify-between gap-6 p-4"
-    >
-      <GameTeam {...teamProps(order[0])} />
-      <GameScore score={game.score?.[order[0]]} selection={order[0]} />
-      <GameStatus
-        line={presentation.status.detail}
-        isLive={game.status === 'in_progress'}
-      />
-      <GameScore score={game.score?.[order[1]]} selection={order[1]} />
-      <GameTeam {...teamProps(order[1])} />
+    <Box testID={PredictEventScreenTestIds.GAME_HEADER} className="gap-1 p-4">
+      <Box className="flex-row items-center justify-between gap-2">
+        <GameTeam {...teamProps(order[0])} />
+        <GameScore score={game.score?.[order[0]]} selection={order[0]} />
+        <GameStatus
+          label={presentation.status.detail.label}
+          isLive={game.status === 'in_progress'}
+        />
+        <GameScore score={game.score?.[order[1]]} selection={order[1]} />
+        <GameTeam {...teamProps(order[1])} />
+      </Box>
+      <GameStatusDetail metadata={presentation.status.detail.metadata} />
     </Box>
   );
 };
