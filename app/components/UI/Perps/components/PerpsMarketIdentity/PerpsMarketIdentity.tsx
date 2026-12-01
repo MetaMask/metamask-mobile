@@ -13,7 +13,10 @@ import {
   TextColor,
   TextVariant,
 } from '@metamask/design-system-react-native';
-import { getPerpsDisplaySymbol } from '@metamask/perps-controller';
+import {
+  getPerpsDisplaySymbol,
+  type PerpsProviderType,
+} from '@metamask/perps-controller';
 import { strings } from '../../../../../../locales/i18n';
 import { PERPS_COLLATERAL_SYMBOL } from '../../constants/perpsConfig';
 import PerpsLeverage from '../PerpsLeverage/PerpsLeverage';
@@ -48,6 +51,11 @@ export interface PerpsMarketIdentityProps {
    * subtitle row entirely (e.g. Pro's scroll-linked live price crossfade).
    */
   subtitleContent?: React.ReactNode;
+  /**
+   * Venue whose mark overlays the token logo. Callers gate this
+   * on the multi-provider flag.
+   */
+  providerId?: PerpsProviderType;
 }
 
 /**
@@ -66,6 +74,7 @@ const PerpsMarketIdentity = ({
   onPress,
   testIDs,
   subtitleContent,
+  providerId,
 }: PerpsMarketIdentityProps) => {
   const displaySymbol = getPerpsDisplaySymbol(symbol);
   const displayTitle = getPerpsDisplaySymbol(name || symbol);
@@ -79,15 +88,20 @@ const PerpsMarketIdentity = ({
       flexDirection={BoxFlexDirection.Row}
       alignItems={BoxAlignItems.Center}
       gap={gap}
-      twClassName={`rounded-lg p-1 ${pressed ? 'bg-pressed' : ''}`}
+      className={`rounded-lg p-1 ${pressed ? 'bg-pressed' : ''}`}
     >
-      <PerpsTokenLogo symbol={symbol} size={size} testID={testIDs?.assetIcon} />
-      <Box flexDirection={BoxFlexDirection.Column} twClassName="flex-1 min-w-0">
+      <PerpsTokenLogo
+        symbol={symbol}
+        size={size}
+        testID={testIDs?.assetIcon}
+        providerId={providerId}
+      />
+      <Box flexDirection={BoxFlexDirection.Column} className="min-w-0 flex-1">
         <Box
           flexDirection={BoxFlexDirection.Row}
           alignItems={BoxAlignItems.Center}
           gap={1}
-          twClassName="min-w-0"
+          className="min-w-0"
         >
           <Text
             variant={TextVariant.BodyMd}

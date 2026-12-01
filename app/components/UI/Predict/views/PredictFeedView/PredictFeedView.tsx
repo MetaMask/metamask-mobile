@@ -43,7 +43,11 @@ import {
   PredictMarketListSelectorsIDs,
   PredictSearchSelectorsIDs,
 } from '../../Predict.testIds';
-import { resolvePredictFilterLabel } from '../../utils/feed';
+import { selectPredictUpDownEnabledFlag } from '../../selectors/featureFlags';
+import {
+  deduplicateSeriesMarkets,
+  resolvePredictFilterLabel,
+} from '../../utils/feed';
 import type { PredictNavigationParamList } from '../../types/navigation';
 import type { PredictMarket as PredictMarketType } from '../../types';
 
@@ -62,6 +66,7 @@ const PredictFeedView: React.FC = () => {
   const tw = useTailwind();
   const navigation = useNavigation<AppNavigationProp>();
   const isBrandRefresh = useSelector(selectPredictBrandRefreshEnabled) === true;
+  const upDownEnabled = useSelector(selectPredictUpDownEnabledFlag);
   const route =
     useRoute<RouteProp<PredictNavigationParamList, 'PredictFeed'>>();
   const { feedId, initialTabId, initialFilterId, entryPoint } =
@@ -84,6 +89,18 @@ const PredictFeedView: React.FC = () => {
     setActiveFilterId,
     activeFilter,
   } = usePredictFeedConfig(feedId, { initialTabId, initialFilterId });
+
+  const seriesOrder = activeFilter?.params?.series;
+  const refine = useMemo(() => {
+    if (!upDownEnabled) {
+      return undefined;
+    }
+    if (!seriesOrder?.length) {
+      return deduplicateSeriesMarkets;
+    }
+    return (marketsToRefine: PredictMarketType[]) =>
+      deduplicateSeriesMarkets(marketsToRefine, seriesOrder);
+  }, [seriesOrder, upDownEnabled]);
 
   const isReady = status === 'ready';
   const title =
@@ -128,6 +145,7 @@ const PredictFeedView: React.FC = () => {
     autoAdvanceEmptyPages: feedId === 'sports',
     filterStaleGameMarkets: feedId === 'sports',
     filterByVolume: activeFilter?.filterByVolume,
+    refine,
   });
 
   // Keep the latest tab/filter selection in a ref so the focus effect can read
@@ -308,7 +326,7 @@ const PredictFeedView: React.FC = () => {
       return null;
     }
     return (
-      <Box twClassName="py-2">
+      <Box className="py-2">
         <PredictMarketSkeleton
           testID={getPredictFeedViewSelector.skeletonFooter(1)}
         />
@@ -337,7 +355,7 @@ const PredictFeedView: React.FC = () => {
     if (error && markets.length === 0) {
       return (
         <Box
-          twClassName="flex-1"
+          className="flex-1"
           testID={PredictFeedViewSelectorsIDs.ERROR_STATE}
         >
           <PredictOffline onRetry={refetch} />
@@ -348,7 +366,7 @@ const PredictFeedView: React.FC = () => {
     if (markets.length === 0) {
       return (
         <Box
-          twClassName="flex-1 justify-center items-center p-8"
+          className="flex-1 items-center justify-center p-8"
           testID={PredictFeedViewSelectorsIDs.EMPTY_STATE}
         >
           <Text
@@ -366,7 +384,7 @@ const PredictFeedView: React.FC = () => {
     return (
       // flex-1 wrapper so FlashList gets a bounded height in this column layout;
       // without it the list can collapse to zero height and break scroll/pagination.
-      <Box twClassName="flex-1">
+      <Box className="flex-1">
         <FlashList
           testID={PredictFeedViewSelectorsIDs.MARKET_LIST}
           data={markets}
@@ -418,7 +436,7 @@ const PredictFeedView: React.FC = () => {
         testID={PredictFeedViewSelectorsIDs.HEADER}
       />
 
-      <Box twClassName="flex-1">
+      <Box className="flex-1">
         {showTabBar && (
           <TabsBar
             tabs={tabItems}

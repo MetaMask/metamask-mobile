@@ -154,6 +154,7 @@
           "providerData": {},
           "providerUserId": null,
           "redeemWithdrawal": null,
+          "cashbackClaim": null,
           "selectedCountry": null,
           "signInLink": null
         },
@@ -227,6 +228,10 @@
             "iron": null,
             "moonpay": null
           }
+        },
+        "MfaRecoveryController": {
+          "lockId": null,
+          "pendingOperation": null
         },
         "MoneyAccountController": {
           "defaultMoneyAccountId": null,
@@ -1041,7 +1046,6 @@
       "loadingMsg": "",
       "loadingSet": false,
       "moneyEarnBannerDismissedTokens": {},
-      "moneyOnboardingSeen": false,
       "moneySplashSeen": false,
       "multichainAccountsIntroModalSeen": true,
       "musdConversionAssetDetailCtasSeen": {},
