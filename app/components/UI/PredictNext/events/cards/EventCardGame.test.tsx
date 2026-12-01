@@ -579,6 +579,27 @@ describe('EventCardGame', () => {
       expect(onOrder).not.toHaveBeenCalled();
     });
 
+    it('shows read-only pill with green tone on inactive market', () => {
+      const event = createEvent({
+        markets: [
+          createMarket('away', 'away', '0.47', 'inactive'),
+          createMarket('home', 'home', '0.53'),
+        ],
+      });
+
+      renderCard(event, { ...variantProps, onOrder: jest.fn() });
+
+      const awayPill = screen.getByTestId(
+        'predict-next-game-quote-game-event-away',
+      );
+      expect(awayPill).toHaveStyle({
+        borderColor: lightTheme.colors.success.muted,
+      });
+      expect(within(awayPill).getByText('47%')).toHaveStyle({
+        color: lightTheme.colors.success.default,
+      });
+    });
+
     it('shows non-interactive percentage pills when no order handler is provided', () => {
       const event = createEvent({
         markets: [

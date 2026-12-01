@@ -224,6 +224,72 @@ describe('EventCardStandard', () => {
       });
     });
 
+    it('ties Yes label to green and No label to red', () => {
+      render(
+        <EventCardStandard
+          event={event([market('market-1')])}
+          onPress={jest.fn()}
+          onOrder={jest.fn()}
+        />,
+      );
+
+      expect(screen.getByText('Yes')).toBeOnTheScreen();
+      expect(
+        screen.getByTestId('predict-next-outcome-event-1-yes-bar'),
+      ).toHaveStyle({
+        backgroundColor: lightTheme.colors.success.default,
+      });
+      const yesPill = screen.getByTestId('predict-next-outcome-event-1-yes');
+      expect(yesPill).toHaveStyle({
+        borderColor: lightTheme.colors.success.muted,
+      });
+      expect(within(yesPill).getByText('42%')).toHaveStyle({
+        color: lightTheme.colors.success.default,
+      });
+
+      expect(screen.getByText('No')).toBeOnTheScreen();
+      expect(
+        screen.getByTestId('predict-next-outcome-event-1-no-bar'),
+      ).toHaveStyle({
+        backgroundColor: lightTheme.colors.error.default,
+      });
+      const noPill = screen.getByTestId('predict-next-outcome-event-1-no');
+      expect(noPill).toHaveStyle({
+        borderColor: lightTheme.colors.error.muted,
+      });
+      expect(within(noPill).getByText('58%')).toHaveStyle({
+        color: lightTheme.colors.error.default,
+      });
+    });
+
+    it('renders Yes as lime and No as pink pills in dark mode', () => {
+      render(
+        <ThemeProvider theme={Theme.Dark}>
+          <EventCardStandard
+            event={event([market('market-1')])}
+            onPress={jest.fn()}
+            onOrder={jest.fn()}
+          />
+        </ThemeProvider>,
+      );
+
+      const yesPill = screen.getByTestId('predict-next-outcome-event-1-yes');
+      expect(yesPill).toHaveStyle({
+        borderColor: darkTheme.colors.success.muted,
+      });
+      expect(within(yesPill).getByText('42%')).toHaveStyle({
+        color: darkTheme.colors.success.default,
+      });
+
+      const noPill = screen.getByTestId('predict-next-outcome-event-1-no');
+      expect(noPill).toHaveStyle({
+        borderColor: darkTheme.colors.error.muted,
+      });
+      expect(within(noPill).getByText('58%')).toHaveStyle({
+        color: darkTheme.colors.error.default,
+      });
+    });
+
     it('has no image beside the title, no footer and no multiplier', () => {
       render(
         <EventCardStandard

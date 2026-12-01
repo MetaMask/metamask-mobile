@@ -203,6 +203,7 @@ const OutcomePill = ({
       <SharedOutcomeRow.Quote
         testID={testID}
         price={percentLabel}
+        tone="success"
         accessibilityLabel={strings(
           'predict_next.event.game_quote_price_accessibility_label',
           { team: name, price: percentLabel },
@@ -215,6 +216,7 @@ const OutcomePill = ({
     <SharedOutcomeRow.Quote
       testID={testID}
       price={percentLabel}
+      tone="success"
       onPress={() => order(event, quote.market, quote.outcome)}
       accessibilityLabel={strings(
         'predict_next.event.game_quote_buy_accessibility_label',

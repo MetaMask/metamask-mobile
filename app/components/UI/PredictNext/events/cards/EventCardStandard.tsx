@@ -8,13 +8,15 @@ import {
 } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../../locales/i18n';
 import type { PredictEvent, PredictMarket, PredictOutcome } from '../../types';
-import { formatAskPricePercent } from '../shared/formatting';
+import {
+  formatAskPricePercent,
+  parsePredictDecimal,
+} from '../shared/formatting';
 import { isOutcomeTradeable } from '../shared/tradeable';
 import { OutcomeRow as SharedOutcomeRow } from '../shared/ui';
 import {
   EVENT_CARD_VISIBLE_MARKET_COUNT,
   EventCard,
-  hasPositiveAskPrice,
 } from './internal/EventCard';
 import { formatEventCardSubtitle } from './internal/formatEventCardSubtitle';
 import { isEventLive } from './internal/isEventLive';
@@ -173,8 +175,12 @@ const TrendingMarketRow = ({
   rank,
   onOrder,
 }: TrendingMarketRowProps) => {
-  const hasQuote = hasPositiveAskPrice(outcome.askPrice);
-  const price = hasQuote ? formatAskPricePercent(outcome.askPrice) : undefined;
+  const isTradeable = isOutcomeTradeable(market, outcome);
+  const canOrder = onOrder && isTradeable;
+  const hasPrice = Boolean(
+    outcome.askPrice && parsePredictDecimal(outcome.askPrice)?.gt(0),
+  );
+  const price = hasPrice ? formatAskPricePercent(outcome.askPrice) : undefined;
 
   return (
     <SharedOutcomeRow.Root
@@ -199,11 +205,10 @@ const TrendingMarketRow = ({
       </Box>
       <SharedOutcomeRow.Quote
         price={price}
-        onPress={
-          onOrder && hasQuote && isOutcomeTradeable(market, outcome)
-            ? () => onOrder(event, market, outcome)
-            : undefined
+        tone={
+          canOrder ? (outcome.side === 'yes' ? 'success' : 'error') : undefined
         }
+        onPress={canOrder ? () => onOrder(event, market, outcome) : undefined}
         accessibilityLabel={strings(
           'predict_next.event.standard_outcome_accessibility_label',
           {

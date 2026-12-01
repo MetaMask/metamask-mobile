@@ -105,8 +105,6 @@ type QuoteTone = 'success' | 'error';
 const QUOTE_BUTTON_HIT_SLOP = { top: 4, bottom: 4 };
 const QUOTE_UNAVAILABLE_CLASS_NAME =
   'min-w-[64px] h-[40px] rounded-full border border-muted bg-transparent px-3';
-const QUOTE_READ_ONLY_CLASS_NAME =
-  'min-w-[64px] h-[40px] items-center justify-center rounded-full border border-muted bg-transparent px-3';
 
 const QUOTE_TONE_STYLES: Record<
   QuoteTone,
@@ -129,26 +127,31 @@ const QUOTE_TONE_STYLES: Record<
 
 /**
  * An event card's quote: a 64x40 transparent pill. With a price and `onPress`
- * it is a buy button tinted by its tone (`success` by default, or `error`).
- * With only a price it renders as a neutral read-only pill, and without a price
- * it is a disabled neutral "-".
+ * it is a buy button tinted by its tone. With only a price it renders as a
+ * read-only pill with the tone (if provided) or neutral styling, and without
+ * a price it is a disabled neutral "-".
  */
 const Quote = ({
   price,
-  tone = 'success',
+  tone,
   onPress,
   accessibilityLabel,
   testID,
 }: {
   /** Formatted quote, such as `47%`; a "-" when absent. */
   price?: string;
-  /** Pill colour: `'success'` (green, default) or `'error'` (red). */
+  /** Pill colour: `'success'` (green) or `'error'` (red); neutral when undefined or omitted. */
   tone?: QuoteTone;
   onPress?: () => void;
   accessibilityLabel?: string;
   testID?: string;
 }) => {
-  const { buttonClassName, textColor } = QUOTE_TONE_STYLES[tone];
+  const toneStyles = tone ? QUOTE_TONE_STYLES[tone] : undefined;
+  const { buttonClassName, textColor } = toneStyles ?? {
+    buttonClassName:
+      'min-w-[64px] h-[40px] rounded-full border border-muted bg-transparent px-3',
+    textColor: TextColor.TextAlternative,
+  };
 
   if (!price) {
     return (
@@ -173,17 +176,23 @@ const Quote = ({
   }
 
   if (!onPress) {
+    const borderClass = tone
+      ? tone === 'success'
+        ? 'border-success-muted'
+        : 'border-error-muted'
+      : 'border-muted';
+
     return (
       <Box
         testID={testID}
-        className={QUOTE_READ_ONLY_CLASS_NAME}
+        className={`h-[40px] min-w-[64px] items-center justify-center rounded-full border ${borderClass} bg-transparent px-3`}
         accessible
         accessibilityLabel={accessibilityLabel}
       >
         <Text
           variant={TextVariant.BodyMd}
           fontWeight={FontWeight.Medium}
-          color={TextColor.TextAlternative}
+          color={textColor}
           numberOfLines={1}
         >
           {price}

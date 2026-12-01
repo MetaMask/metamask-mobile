@@ -23,7 +23,6 @@ import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { strings } from '../../../../../../../locales/i18n';
 import { useTheme } from '../../../../../../util/theme';
 import type {
-  PredictDecimal,
   PredictEvent,
   PredictMarket,
   PredictOutcome,
@@ -38,9 +37,6 @@ import { isOutcomeTradeable } from '../../shared/tradeable';
 import { OutcomeRow as SharedOutcomeRow } from '../../shared/ui';
 
 export const EVENT_CARD_VISIBLE_MARKET_COUNT = 3;
-
-export const hasPositiveAskPrice = (askPrice?: PredictDecimal): boolean =>
-  Boolean(parsePredictDecimal(askPrice)?.gt(0));
 
 interface RootProps {
   children: React.ReactNode;
@@ -319,8 +315,12 @@ const OutcomeRow = ({
 }: OutcomeRowProps) => {
   const tw = useTailwind();
   const { colors } = useTheme();
-  const hasQuote = hasPositiveAskPrice(outcome.askPrice);
-  const price = hasQuote ? formatAskPricePercent(outcome.askPrice) : undefined;
+  const isTradeable = isOutcomeTradeable(market, outcome);
+  const canOrder = onOrder && isTradeable;
+  const hasPrice = Boolean(
+    outcome.askPrice && parsePredictDecimal(outcome.askPrice)?.gt(0),
+  );
+  const price = hasPrice ? formatAskPricePercent(outcome.askPrice) : undefined;
   const isYesOutcome = outcome.side === 'yes';
 
   return (
@@ -342,7 +342,7 @@ const OutcomeRow = ({
         </AvatarBase>
         <SharedOutcomeRow.Label
           label={label}
-          percent={hasQuote ? getAskPricePercent(outcome.askPrice) : undefined}
+          percent={hasPrice ? getAskPricePercent(outcome.askPrice) : undefined}
           color={isYesOutcome ? colors.success.default : colors.error.default}
           lineTestID={testID ? `${testID}-bar` : undefined}
           variant={TextVariant.BodySm}
@@ -350,12 +350,8 @@ const OutcomeRow = ({
       </Box>
       <SharedOutcomeRow.Quote
         price={price}
-        tone={isYesOutcome ? 'success' : 'error'}
-        onPress={
-          onOrder && hasQuote && isOutcomeTradeable(market, outcome)
-            ? () => onOrder(event, market, outcome)
-            : undefined
-        }
+        tone={canOrder ? (isYesOutcome ? 'success' : 'error') : undefined}
+        onPress={canOrder ? () => onOrder(event, market, outcome) : undefined}
         accessibilityLabel={strings(
           'predict_next.event.standard_outcome_accessibility_label',
           {
