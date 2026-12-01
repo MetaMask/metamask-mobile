@@ -8,7 +8,7 @@ import {
   buildQuickDepositStablecoinOption,
   type QuickDepositStablecoinOption,
 } from '../utils/quickDepositStablecoins';
-import { isMusdTokenOnChain } from '../../Earn/constants/musd';
+import { isMusdOnMoneyAccountChain } from '../../Earn/constants/musd';
 
 export const useQuickDepositStablecoins = ({
   musdOnly = false,
@@ -21,7 +21,7 @@ export const useQuickDepositStablecoins = ({
       buildQuickDepositStablecoinOption({
         assets: musdOnly
           ? assets.filter((asset) =>
-              isMusdTokenOnChain(asset.address, asset.chainId),
+              isMusdOnMoneyAccountChain(asset.address, asset.chainId),
             )
           : assets,
         supportedTokens,
