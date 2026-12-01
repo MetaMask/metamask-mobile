@@ -123,9 +123,9 @@ export const useQrSyncImportNavigation = ({
       return;
     }
 
-    // AddDevice and QRTabSwitcher both mount this hook on the waiting screen.
-    // Share one module lock and defer off the SYNC_READY Redux commit so
-    // nested setState/navigation updates do not hit "Maximum update depth".
+    // AddDevice and QRTabSwitcher both mount this hook during waiting.
+    // One module lock + defer off the SYNC_READY Redux commit prevents
+    // double navigate(pop) / nested setState → "Maximum update depth exceeded".
     hasHandledImportNavigationRef.current = true;
 
     inFlightImportNavigation = new Promise<void>((resolve) => {

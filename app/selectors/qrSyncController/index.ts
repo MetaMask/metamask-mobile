@@ -164,8 +164,8 @@ export const selectQrSyncPresentation = createSelector(
         return 'device-linked';
       case QrSyncPhases.COMPLETED:
         // Keep waiting UI through existing-user Phase B/C. Flipping to
-        // instructions when secrets clear remounts the native header mid-Redux
-        // cascade and can throw "Maximum update depth exceeded" on iOS 26.
+        // instructions when secrets clear remounts Add Device (native header)
+        // mid-Redux cascade → "Maximum update depth exceeded".
         return hasPendingSecrets || needsProvisioning
           ? 'device-linked'
           : 'instructions';

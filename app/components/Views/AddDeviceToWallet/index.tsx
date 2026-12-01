@@ -140,8 +140,11 @@ const AddDeviceToWallet = () => {
     showVerificationSheet();
   }, [shouldShowOtpSheet, isScannerOpen, showVerificationSheet]);
 
+  // When QRTabSwitcher is open (scan or waiting overlay), that screen owns
+  // import navigation. Enabling both hooks caused double navigate(pop) on
+  // SYNC_READY and "Maximum update depth exceeded".
   useQrSyncImportNavigation({
-    enabled: true,
+    enabled: !isScannerOpen,
     deferWhileScannerOpen: true,
     isScannerOpen,
   });
