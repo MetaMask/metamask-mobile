@@ -85,7 +85,7 @@ const WaitlistFormModal: React.FC = () => {
             severity: ToastSeverity.Success,
             hasNoTimeout: true,
           });
-          navigation.navigate(Routes.WALLET.HOME as never);
+          navigation.navigate(Routes.WALLET.HOME);
         }
       } catch {
         // ignore non-JSON messages
@@ -115,7 +115,7 @@ const WaitlistFormModal: React.FC = () => {
         >
           <Text
             variant={TextVariant.BodyMd}
-            twClassName="text-error-default text-center"
+            className="text-center text-error-default"
             testID="waitlist-form-error-text"
           >
             {strings('card.card_onboarding.waitlist_form.load_error')}

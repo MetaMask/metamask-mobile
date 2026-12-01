@@ -172,7 +172,7 @@ const CardReportTransaction = () => {
         isFloating={false}
         title=""
         includesTopInset
-        twClassName="bg-background-default"
+        className="bg-background-default"
         {...headerHandlers}
       />
       <Box twClassName="flex-1 gap-4 px-4 pt-2">

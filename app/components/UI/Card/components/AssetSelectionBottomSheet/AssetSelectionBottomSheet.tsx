@@ -333,7 +333,7 @@ const AssetSelectionBottomSheet: React.FC = () => {
           <Text
             variant={TextVariant.BodySm}
             color={TextColor.TextAlternative}
-            twClassName="text-center"
+            className="text-center"
           >
             {strings('card.no_tokens_available')}
           </Text>

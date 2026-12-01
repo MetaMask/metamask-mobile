@@ -144,7 +144,7 @@ const RedeemWallet: React.FC<RedeemWalletProps> = ({ mode }) => {
             variant={TextVariant.BodyMd}
             color={TextColor.TextAlternative}
             numberOfLines={1}
-            twClassName="shrink"
+            className="shrink"
           >
             {strings('card.card_spending_limit.money_account_label')}
           </Text>
@@ -165,7 +165,7 @@ const RedeemWallet: React.FC<RedeemWalletProps> = ({ mode }) => {
           variant={TextVariant.BodyMd}
           color={TextColor.TextAlternative}
           numberOfLines={1}
-          twClassName="shrink"
+          className="shrink"
         >
           {receivingAccount?.metadata?.name ||
             formatAddress(receivingAddress, 'short')}
@@ -405,12 +405,12 @@ const RedeemWallet: React.FC<RedeemWalletProps> = ({ mode }) => {
         isGlass={isGlassHeader}
         isFloating={false}
         includesTopInset
-        twClassName="bg-background-default"
+        className="bg-background-default"
         {...headerHandlers}
       />
       <Box twClassName="flex-1 px-4">
         {config.screenTitle ? (
-          <Text variant={TextVariant.HeadingLg} twClassName="pt-2 pb-2">
+          <Text variant={TextVariant.HeadingLg} className="py-2">
             {strings(config.screenTitle)}
           </Text>
         ) : null}
@@ -466,7 +466,7 @@ const RedeemWallet: React.FC<RedeemWalletProps> = ({ mode }) => {
             <Box twClassName="gap-3">
               <KeyValueRow
                 variant={KeyValueRowVariant.Summary}
-                twClassName="px-0 h-auto"
+                className="h-auto px-0"
                 keyLabel={strings(config.strings.networkFee)}
                 value={
                   isLoading || isEstimating ? (
@@ -482,7 +482,7 @@ const RedeemWallet: React.FC<RedeemWalletProps> = ({ mode }) => {
               />
               <KeyValueRow
                 variant={KeyValueRowVariant.Summary}
-                twClassName="px-0 h-auto"
+                className="h-auto px-0"
                 keyLabel={strings(config.strings.expectedToReceive)}
                 value={
                   isLoading || isEstimating ? (
@@ -500,7 +500,7 @@ const RedeemWallet: React.FC<RedeemWalletProps> = ({ mode }) => {
                 <Box testID={testIds.TO_ROW}>
                   <KeyValueRow
                     variant={KeyValueRowVariant.Summary}
-                    twClassName="px-0 h-auto"
+                    className="h-auto px-0"
                     keyLabel={strings(config.strings.to)}
                     value={
                       isLoading || isEstimating ? (

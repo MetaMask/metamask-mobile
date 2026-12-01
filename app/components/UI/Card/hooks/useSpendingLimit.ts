@@ -689,7 +689,7 @@ const useSpendingLimit = ({
       return;
     }
 
-    const tokenToUse = selectedToken || priorityToken;
+    const tokenToUse = selectedToken ?? priorityToken;
     if (!tokenToUse) {
       showErrorToast();
       return;

@@ -931,10 +931,10 @@ const CardHome = () => {
           isGlass={isGlassHeader}
           isFloating={false}
           includesTopInset
-          twClassName="bg-background-default"
+          className="bg-background-default"
           {...headerHandlers}
         />
-        <Box twClassName="flex-1 items-center justify-center gap-2">
+        <Box className="flex-1 items-center justify-center gap-2">
           <Icon
             name={IconName.Forest}
             size={IconSize.Xl}
@@ -942,13 +942,13 @@ const CardHome = () => {
           />
           <Text
             variant={TextVariant.HeadingSm}
-            twClassName="text-text-alternative"
+            className="text-text-alternative"
           >
             {strings('card.card_home.error_title')}
           </Text>
           <Text
             variant={TextVariant.BodyMd}
-            twClassName="text-text-alternative text-center px-12"
+            className="px-12 text-center text-text-alternative"
           >
             {strings('card.card_home.error_description')}
           </Text>
@@ -1019,7 +1019,7 @@ const CardHome = () => {
           isGlass={isGlassHeader}
           isFloating={false}
           includesTopInset
-          twClassName="bg-background-default"
+          className="bg-background-default"
           {...headerHandlers}
           title={strings('card.card_home.title')}
           endButtonIconProps={[moreButtonProps]}
@@ -1078,7 +1078,7 @@ const CardHome = () => {
         isGlass={isGlassHeader}
         isFloating={false}
         includesTopInset
-        twClassName="bg-background-default"
+        className="bg-background-default"
         {...headerHandlers}
         // Shown whenever the old footer links showed (every non-loading state).
         endButtonIconProps={isLoading ? undefined : [moreButtonProps]}
