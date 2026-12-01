@@ -217,7 +217,7 @@ const ProHub = () => {
 
       {showHubContent && (
         <ScrollView
-          contentContainerStyle={tw.style('px-4 pt-6 pb-10')}
+          contentContainerStyle={tw.style('px-4 pt-6 pb-2')}
           showsVerticalScrollIndicator={false}
         >
           <Box className="w-full gap-y-4">
@@ -232,7 +232,9 @@ const ProHub = () => {
             />
           </Box>
 
-          <SectionDivider marginVertical={8} />
+          <Box className="mb-7 mt-9">
+            <SectionDivider marginVertical={0} />
+          </Box>
 
           {showUnlockMoreValue && (
             <>
@@ -242,7 +244,9 @@ const ProHub = () => {
                 cashbackRate={formatPercent(MOCK_PRO_HUB_STATS.musdBackRate)}
               />
 
-              <SectionDivider marginVertical={8} />
+              <Box className="mb-7 mt-8">
+                <SectionDivider marginVertical={0} />
+              </Box>
             </>
           )}
 
@@ -281,7 +285,9 @@ const ProHub = () => {
             <MemberPricingOnTrades />
           </Box>
 
-          <SectionDivider marginVertical={8} />
+          <Box className="mb-8 mt-11">
+            <SectionDivider marginVertical={0} />
+          </Box>
 
           <Box testID={ProHubTestIds.ALSO_INCLUDED_SECTION}>
             <Box className="gap-y-4">
