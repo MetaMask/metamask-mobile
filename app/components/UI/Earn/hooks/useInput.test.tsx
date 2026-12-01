@@ -10,6 +10,7 @@ import {
 } from '../../../../util/test/renderWithProvider';
 import useInputHandler, { InputHandlerParams } from './useInput';
 import { selectStablecoinLendingEnabledFlag } from '../selectors/featureFlags';
+import { selectCurrentCurrency } from '../../../../selectors/currencyRateController';
 
 jest.mock('../selectors/featureFlags', () => ({
   selectStablecoinLendingEnabledFlag: jest.fn(),
@@ -148,6 +149,14 @@ describe('useInputHandler', () => {
     expect(result.current.amountTokenMinimalUnit).toEqual(
       new BN4('500000000000000000'),
     );
+  });
+
+  it('shows a crypto display currency code in uppercase on the toggle', () => {
+    jest.mocked(selectCurrentCurrency).mockReturnValueOnce('btc');
+
+    const { result } = renderHook();
+
+    expect(result.current.currencyToggleValue).toBe('0 BTC');
   });
 
   it('should handle currency switch', () => {

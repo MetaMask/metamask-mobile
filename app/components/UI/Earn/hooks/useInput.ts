@@ -185,7 +185,7 @@ const useInputHandler = ({
   const currencyToggleValue = useMemo(() => {
     const amountTokenText = `${amountToken} ${ticker}`;
     const amountFiatText = isCryptoDisplayCurrency(currentCurrency)
-      ? addCurrencySymbol(amountFiatNumber, currentCurrency)
+      ? addCurrencySymbol(amountFiatNumber, currentCurrency.toUpperCase())
       : formatCurrency(
           parseFloat(amountFiatNumber) || 0,
           currentCurrency.toUpperCase(),

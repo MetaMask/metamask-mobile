@@ -842,7 +842,7 @@ const EarnLendingDepositConfirmationView = () => {
             isCryptoDisplayCurrency(currentCurrency)
               ? addCurrencySymbol(amountFiat, currentCurrency)
               : formatCurrency(
-                  Number(amountFiat),
+                  parseFloat(amountFiat) || 0,
                   currentCurrency.toUpperCase(),
                 )
           }
