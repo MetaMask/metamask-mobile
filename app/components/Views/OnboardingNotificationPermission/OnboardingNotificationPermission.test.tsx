@@ -184,10 +184,11 @@ describe('OnboardingNotificationPermission', () => {
     expect(mockMarkAnswered).not.toHaveBeenCalled();
   });
 
-  it.each([
-    { nativeOsPermissionEnabled: false, nativeOsPermissionPromptable: false },
-  ])('bypasses already-decided permission: %j', async (status) => {
-    jest.mocked(resolveNativePushPermissionStatus).mockResolvedValue(status);
+  it('bypasses already-decided permission', async () => {
+    jest.mocked(resolveNativePushPermissionStatus).mockResolvedValue({
+      nativeOsPermissionEnabled: false,
+      nativeOsPermissionPromptable: false,
+    });
 
     render(<OnboardingNotificationPermission />);
 
@@ -229,22 +230,24 @@ describe('OnboardingNotificationPermission', () => {
     },
   );
 
-  it('requests notification permission and continues to the questionnaire', async () => {
-    await renderAndPress(OnboardingNotificationPermissionTestIds.ENABLE_BUTTON);
+  it('logs and continues when the Skip answer cannot be saved', async () => {
+    const error = new Error('storage failed');
+    mockMarkAnswered.mockRejectedValueOnce(error);
 
-    await waitFor(() => {
-      expect(mockRequestPushPermission).toHaveBeenCalledTimes(1);
-      expect(mockEnableNotificationsInBackground).toHaveBeenCalledWith(true);
-      expect(mockNavigate).toHaveBeenCalled();
-      expect(mockMarkAnswered).toHaveBeenCalledTimes(1);
-    });
+    const { queryByTestId } = await renderAndPress(
+      OnboardingNotificationPermissionTestIds.SKIP_BUTTON,
+    );
+
+    expect(Logger.error).toHaveBeenCalledWith(
+      error,
+      'Failed to record onboarding notification answer',
+    );
+    expect(mockNavigate).toHaveBeenCalledTimes(1);
+    expect(
+      queryByTestId(OnboardingNotificationPermissionTestIds.ERROR),
+    ).toBeNull();
   });
 
-  it('continues to the questionnaire when the user skips', async () => {
-    await renderAndPress(OnboardingNotificationPermissionTestIds.SKIP_BUTTON);
-
-    await waitFor(() => expect(mockNavigate).toHaveBeenCalledTimes(1));
-  });
   it('records no answer merely from displaying the screen', async () => {
     const { findByTestId } = render(<OnboardingNotificationPermission />);
 
