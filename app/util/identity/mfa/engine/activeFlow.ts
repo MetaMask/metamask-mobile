@@ -52,37 +52,3 @@ export const subscribeToActiveMfaFlow = (listener: () => void) => {
     listeners.delete(listener);
   };
 };
-
-/**
- * Waits for a flow for `operation`, started after this call, to succeed.
- * Failed flows are skipped, so a retry can still succeed.
- *
- * @param operation - The verification reason to wait for.
- * @returns A promise that resolves on success and rejects on `stop`.
- */
-export const waitForMfaFlowSuccess = (operation: string) => {
-  let stop: () => void = () => undefined;
-  const promise = new Promise<void>((resolve, reject) => {
-    const watched = new Set<MfaFlow>(activeFlow ? [activeFlow] : []);
-    let unsubscribe: () => void = () => undefined;
-    const settle = (outcome: () => void) => {
-      unsubscribe();
-      outcome();
-    };
-    const watch = () => {
-      const flow = activeFlow;
-      if (!flow || watched.has(flow) || flow.reason.operation !== operation) {
-        return;
-      }
-      watched.add(flow);
-      flow.result.then(
-        () => settle(resolve),
-        () => undefined,
-      );
-    };
-    unsubscribe = subscribeToActiveMfaFlow(watch);
-    stop = () =>
-      settle(() => reject(new Error('Stopped waiting for MFA verification')));
-  });
-  return { promise, stop };
-};
