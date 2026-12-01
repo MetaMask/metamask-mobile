@@ -2155,6 +2155,36 @@ describe('PolymarketProvider', () => {
     );
   });
 
+  it('normalizes empty-string makingAmount and takingAmount to 0 in placeOrder result', async () => {
+    const provider = createProvider();
+    const preview = await previewWithWarmVersionCache(provider, v1MarketEvent);
+
+    mockSubmitProtocolClobOrder.mockResolvedValueOnce({
+      success: true,
+      response: {
+        success: true,
+        orderID: 'order-empty-amounts',
+        makingAmount: '',
+        takingAmount: '',
+      },
+    });
+
+    const result = await provider.placeOrder({
+      signer,
+      preview,
+    });
+
+    expect(result).toEqual({
+      success: true,
+      response: {
+        id: 'order-empty-amounts',
+        spentAmount: '0',
+        receivedAmount: '0',
+        txHashes: undefined,
+      },
+    });
+  });
+
   it('includes the membership builder code in the signed CLOB order', async () => {
     const membershipBuilderCode =
       '0x4444444444444444444444444444444444444444444444444444444444444444';

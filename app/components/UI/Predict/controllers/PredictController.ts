@@ -2364,10 +2364,12 @@ export class PredictController extends BaseController<
 
       const cachedBalanceEntry = this.state.balances[signer.address];
       const cachedBalance = cachedBalanceEntry?.balance ?? 0;
-      // Without a known baseline, an optimistic delta would produce a bogus
-      // (possibly negative) balance — leave the cache empty so the next read
-      // fetches the real value from chain instead.
-      const hasBalanceBaseline = cachedBalanceEntry !== undefined;
+      // Without a known finite baseline, an optimistic delta would produce a
+      // bogus (possibly negative or NaN) balance — leave the cache untouched
+      // so the next read fetches the real value from chain instead.
+      const hasBalanceBaseline =
+        cachedBalanceEntry !== undefined &&
+        Number.isFinite(cachedBalanceEntry.balance);
       let realAmountUsd = amountUsd;
       let realSharePrice = sharePrice;
       try {
@@ -2376,7 +2378,11 @@ export class PredictController extends BaseController<
           realAmountUsd = parseFloat(spentAmount);
           realSharePrice = parseFloat(spentAmount) / parseFloat(receivedAmount);
 
-          if (hasBalanceBaseline) {
+          if (
+            hasBalanceBaseline &&
+            Number.isFinite(realAmountUsd) &&
+            realAmountUsd > 0
+          ) {
             // Optimistically update balance. Held until a confirmed
             // transaction event clears it, capped so it can't outlive
             // on-chain settlement.
@@ -2400,7 +2406,11 @@ export class PredictController extends BaseController<
             realAmountUsd - serviceFee - marketFee,
           );
 
-          if (hasBalanceBaseline) {
+          if (
+            hasBalanceBaseline &&
+            Number.isFinite(realAmountUsd) &&
+            realAmountUsd > 0
+          ) {
             // Optimistically update balance. Held until a confirmed
             // transaction event clears it, capped so it can't outlive
             // on-chain settlement.
@@ -4675,7 +4685,11 @@ export class PredictController extends BaseController<
       },
       async () => {
         const cachedBalance = this.state.balances[address];
-        if (cachedBalance && cachedBalance.validUntil > Date.now()) {
+        if (
+          cachedBalance &&
+          cachedBalance.validUntil > Date.now() &&
+          Number.isFinite(cachedBalance.balance)
+        ) {
           wasCached = true;
           return cachedBalance.balance;
         }

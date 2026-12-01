@@ -2771,8 +2771,12 @@ export class PolymarketProvider implements PredictProvider {
         success: true,
         response: {
           id: orderResponse.orderID ?? '',
-          spentAmount: orderResponse.makingAmount ?? '0',
-          receivedAmount: orderResponse.takingAmount ?? '0',
+          spentAmount: orderResponse.makingAmount?.length
+            ? orderResponse.makingAmount
+            : '0',
+          receivedAmount: orderResponse.takingAmount?.length
+            ? orderResponse.takingAmount
+            : '0',
           txHashes: orderResponse.transactionsHashes,
         },
       } as OrderResult;
