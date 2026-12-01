@@ -103,6 +103,9 @@ const DefaultStandardCard = ({
                   market={market}
                   outcome={getOutcome(market, 'yes')}
                   imageUrl={market.imageUrl ?? event.imageUrl}
+                  fallbackImageUrl={
+                    market.imageUrl ? event.imageUrl : undefined
+                  }
                   onOrder={onOrder}
                   testID={`predict-next-outcome-${event.id}-${market.id}-yes`}
                 />

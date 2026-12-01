@@ -35,6 +35,8 @@ const { isEventLive: actualIsEventLive } = jest.requireActual<
 const IMAGE_URL = 'https://example.com/event.png';
 const MARKET_IMAGE_URL = (id: string): PredictHttpsUrl =>
   `https://example.com/market-${id}.png` as PredictHttpsUrl;
+// Row avatars are decorative and hidden from assistive technology.
+const HIDDEN = { includeHiddenElements: true };
 
 const outcome = (
   side: 'yes' | 'no',
@@ -171,10 +173,16 @@ describe('EventCardStandard', () => {
       );
 
       expect(
-        screen.getByTestId('predict-next-outcome-event-1-yes-avatar-image'),
+        screen.getByTestId(
+          'predict-next-outcome-event-1-yes-avatar-image',
+          HIDDEN,
+        ),
       ).toBeOnTheScreen();
       expect(
-        screen.getByTestId('predict-next-outcome-event-1-no-avatar-image'),
+        screen.getByTestId(
+          'predict-next-outcome-event-1-no-avatar-image',
+          HIDDEN,
+        ),
       ).toBeOnTheScreen();
     });
 
@@ -192,6 +200,7 @@ describe('EventCardStandard', () => {
         expect(
           screen.getByTestId(
             `predict-next-outcome-event-1-${side}-avatar-image`,
+            HIDDEN,
           ).props.source,
         ).toBe(IMAGE_URL);
       });
@@ -200,14 +209,20 @@ describe('EventCardStandard', () => {
     it('renders no row avatars when the Event has no image', () => {
       render(
         <EventCardStandard
-          event={event([market('market-1')], { imageUrl: undefined })}
+          event={event(
+            [market('market-1', '0.42', { imageUrl: MARKET_IMAGE_URL('1') })],
+            { imageUrl: undefined },
+          )}
           onPress={jest.fn()}
         />,
       );
 
       (['yes', 'no'] as const).forEach((side) => {
         expect(
-          screen.queryByTestId(`predict-next-outcome-event-1-${side}-avatar`),
+          screen.queryByTestId(
+            `predict-next-outcome-event-1-${side}-avatar`,
+            HIDDEN,
+          ),
         ).not.toBeOnTheScreen();
       });
     });
@@ -308,6 +323,7 @@ describe('EventCardStandard', () => {
         expect(
           screen.getByTestId(
             `predict-next-outcome-event-1-market-${id}-yes-avatar-image`,
+            HIDDEN,
           ).props.source,
         ).toBe(MARKET_IMAGE_URL(id));
       });
@@ -327,13 +343,48 @@ describe('EventCardStandard', () => {
       expect(
         screen.getByTestId(
           'predict-next-outcome-event-1-market-1-yes-avatar-image',
+          HIDDEN,
         ).props.source,
       ).toBe(MARKET_IMAGE_URL('1'));
       expect(
         screen.getByTestId(
           'predict-next-outcome-event-1-market-2-yes-avatar-image',
+          HIDDEN,
         ).props.source,
       ).toBe(IMAGE_URL);
+    });
+
+    it('falls back to the Event image when a Market image fails to load', () => {
+      render(
+        <EventCardStandard
+          event={event([
+            market('market-1', '0.31', { imageUrl: MARKET_IMAGE_URL('1') }),
+            market('market-2', '0.24', { imageUrl: MARKET_IMAGE_URL('2') }),
+          ])}
+          onPress={jest.fn()}
+        />,
+      );
+
+      fireEvent(
+        screen.getByTestId(
+          'predict-next-outcome-event-1-market-1-yes-avatar-image',
+          HIDDEN,
+        ),
+        'error',
+      );
+
+      expect(
+        screen.getByTestId(
+          'predict-next-outcome-event-1-market-1-yes-avatar-image',
+          HIDDEN,
+        ).props.source,
+      ).toBe(IMAGE_URL);
+      expect(
+        screen.getByTestId(
+          'predict-next-outcome-event-1-market-2-yes-avatar-image',
+          HIDDEN,
+        ).props.source,
+      ).toBe(MARKET_IMAGE_URL('2'));
     });
 
     it('renders no avatar on a Market row without any image', () => {
@@ -353,11 +404,13 @@ describe('EventCardStandard', () => {
       expect(
         screen.getByTestId(
           'predict-next-outcome-event-1-market-1-yes-avatar-image',
+          HIDDEN,
         ).props.source,
       ).toBe(MARKET_IMAGE_URL('1'));
       expect(
         screen.queryByTestId(
           'predict-next-outcome-event-1-market-2-yes-avatar',
+          HIDDEN,
         ),
       ).not.toBeOnTheScreen();
     });
@@ -476,7 +529,10 @@ describe('EventCardStandard variants', () => {
       );
 
       expect(
-        screen.getByTestId('predict-next-outcome-event-1-market-1-yes-avatar'),
+        screen.getByTestId(
+          'predict-next-outcome-event-1-market-1-yes-avatar',
+          HIDDEN,
+        ),
       ).toBeOnTheScreen();
       expect(
         screen.getByTestId('predict-next-outcome-event-1-market-3-yes'),

@@ -520,7 +520,7 @@ describe('Predict API canonical response parsers', () => {
 
     const result = parsePredictEvent(input);
 
-    expect(result.markets[0]).not.toHaveProperty('imageUrl');
+    expect(result.markets[0].imageUrl).toBeUndefined();
   });
 
   it.each([
@@ -528,11 +528,48 @@ describe('Predict API canonical response parsers', () => {
     'http://example.com/candidate.png',
     'data:image/png;base64,encoded-image',
     'https:example.com/candidate.png',
-  ])('rejects Market image URL %s', (imageUrl) => {
-    const input = createEvent({ markets: [createMarket({ imageUrl })] });
+    '',
+    '   ',
+    null,
+    123,
+  ])('drops malformed Market image URL %j and keeps the Market', (imageUrl) => {
+    const input = createEvent({
+      imageUrl: 'https://example.com/event.png',
+      markets: [createMarket({ imageUrl })],
+    });
 
-    expect(() => parsePredictEvent(input)).toThrow(
-      'Invalid Predict API response.',
+    const result = parsePredictEvent(input);
+
+    expect(result.imageUrl).toBe('https://example.com/event.png');
+    expect(result.markets[0].id).toBe('market-1');
+    expect(result.markets[0].imageUrl).toBeUndefined();
+  });
+
+  it('keeps the rest of a Feed when one Market has a malformed image URL', () => {
+    const input = {
+      venueId,
+      id: 'politics',
+      title: 'Politics',
+      events: [
+        createEvent({
+          id: 'event-1',
+          imageUrl: 'https://example.com/event-1.png',
+          markets: [
+            createMarket({ id: 'market-bad', imageUrl: 'http://insecure.png' }),
+            createMarket({
+              id: 'market-good',
+              imageUrl: 'https://example.com/candidate.png',
+            }),
+          ],
+        }),
+      ],
+    };
+
+    const result = parsePredictFeed(input);
+
+    expect(result.events[0].markets[0].imageUrl).toBeUndefined();
+    expect(result.events[0].markets[1].imageUrl).toBe(
+      'https://example.com/candidate.png',
     );
   });
 

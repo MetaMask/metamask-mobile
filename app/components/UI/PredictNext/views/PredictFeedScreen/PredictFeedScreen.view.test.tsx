@@ -1126,6 +1126,7 @@ describe('PredictFeedScreen', () => {
     const avatarImage = (marketId: string) =>
       within(card).queryByTestId(
         `${PredictHomeTestIds.marketOutcome(worldSeries.id, marketId)}-avatar-image`,
+        { includeHiddenElements: true },
       );
     expect(avatarImage(dodgers.id)?.props.source).toBe(dodgers.imageUrl);
     expect(avatarImage(yankees.id)?.props.source).toBe(yankees.imageUrl);
@@ -1148,6 +1149,7 @@ describe('PredictFeedScreen', () => {
     const avatar = (marketId: string) =>
       within(card).queryByTestId(
         `${PredictHomeTestIds.marketOutcome(worldSeries.id, marketId)}-avatar`,
+        { includeHiddenElements: true },
       );
     expect(avatar(dodgers.id)).toBeOnTheScreen();
     expect(avatar(field.id)).not.toBeOnTheScreen();

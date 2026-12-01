@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   Pressable as NativePressable,
   type PressableProps,
@@ -284,6 +284,54 @@ const HeaderRow = Object.assign(HeaderRowRoot, {
   Meta: HeaderRowMeta,
 });
 
+interface OutcomeRowAvatarProps {
+  imageUrl?: string;
+  fallbackImageUrl?: string;
+  testID?: string;
+}
+
+/**
+ * Decorative row avatar. Falls back to `fallbackImageUrl` if `imageUrl` fails
+ * to load, and renders nothing if every candidate fails so the row never shows
+ * an empty circle.
+ */
+const OutcomeRowAvatar = ({
+  imageUrl,
+  fallbackImageUrl,
+  testID,
+}: OutcomeRowAvatarProps) => {
+  const tw = useTailwind();
+  const candidates = [imageUrl, fallbackImageUrl].filter(
+    (url, index, list): url is string =>
+      Boolean(url) && list.indexOf(url) === index,
+  );
+  const [candidateIndex, setCandidateIndex] = useState(0);
+  const activeImageUrl = candidates[candidateIndex];
+
+  if (!activeImageUrl) {
+    return null;
+  }
+
+  return (
+    <AvatarBase
+      size={AvatarBaseSize.Lg}
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      testID={testID ? `${testID}-avatar` : undefined}
+    >
+      <ExpoImage
+        source={activeImageUrl}
+        style={tw.style('h-full w-full')}
+        contentFit="cover"
+        recyclingKey={activeImageUrl}
+        accessible={false}
+        onError={() => setCandidateIndex(candidateIndex + 1)}
+        testID={testID ? `${testID}-avatar-image` : undefined}
+      />
+    </AvatarBase>
+  );
+};
+
 interface OutcomeRowProps {
   event: PredictEvent;
   market: PredictMarket;
@@ -291,6 +339,8 @@ interface OutcomeRowProps {
   label?: string;
   /** Avatar image; the row has no avatar when absent. */
   imageUrl?: string;
+  /** Fallback avatar image shown when `imageUrl` fails to load. */
+  fallbackImageUrl?: string;
   onOrder?: (
     event: PredictEvent,
     market: PredictMarket,
@@ -309,29 +359,23 @@ const OutcomeRow = ({
   outcome,
   label = outcome.label,
   imageUrl,
+  fallbackImageUrl,
   onOrder,
   testID,
 }: OutcomeRowProps) => {
-  const tw = useTailwind();
   const { colors } = useTheme();
   const price = formatAskPricePercent(outcome.askPrice);
 
   return (
     <SharedOutcomeRow.Root>
       <Box className="min-w-0 flex-1 flex-row items-center gap-2">
-        {imageUrl ? (
-          <AvatarBase
-            size={AvatarBaseSize.Lg}
-            testID={testID ? `${testID}-avatar` : undefined}
-          >
-            <ExpoImage
-              source={imageUrl}
-              style={tw.style('h-full w-full')}
-              contentFit="cover"
-              recyclingKey={imageUrl}
-              testID={testID ? `${testID}-avatar-image` : undefined}
-            />
-          </AvatarBase>
+        {imageUrl || fallbackImageUrl ? (
+          <OutcomeRowAvatar
+            key={`${imageUrl ?? ''}\0${fallbackImageUrl ?? ''}`}
+            imageUrl={imageUrl}
+            fallbackImageUrl={fallbackImageUrl}
+            testID={testID}
+          />
         ) : null}
         <SharedOutcomeRow.Label
           label={label}
