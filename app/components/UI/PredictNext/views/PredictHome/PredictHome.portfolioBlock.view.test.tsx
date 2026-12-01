@@ -112,6 +112,36 @@ describe('PredictHome portfolio block', () => {
     expect(view.getByTestId(PredictHomeTestIds.BALANCE_PNL)).toBeOnTheScreen();
   });
 
+  it('shows a Summary failure while Positions are still loading', async () => {
+    configurePredictNextFeeds({ summary: new Error('Summary failed') });
+    const callFixture = messengerCall.getMockImplementation();
+    messengerCall.mockImplementation((action: string, ...params: unknown[]) =>
+      action === 'PredictPortfolioService:getPositions'
+        ? new Promise(() => undefined)
+        : callFixture?.(action, ...params),
+    );
+    const view = renderPredictNext();
+
+    expect(
+      await view.findByTestId(PredictHomeTestIds.BALANCE_RETRY),
+    ).toBeOnTheScreen();
+    expect(
+      view.queryByTestId(PredictHomeTestIds.BALANCE_LOADING),
+    ).not.toBeOnTheScreen();
+  });
+
+  it('keeps the PnL line from the Summary and hides the badge when Positions fail', async () => {
+    configurePredictNextFeeds({ positions: new Error('Positions failed') });
+    const view = renderPredictNext();
+
+    expect(
+      await view.findByTestId(PredictHomeTestIds.BALANCE_PNL),
+    ).toHaveTextContent('+$3.75 (+9.09%) · $123.13 available');
+    expect(
+      view.queryByTestId(PredictHomeTestIds.POSITIONS_BADGE),
+    ).not.toBeOnTheScreen();
+  });
+
   it('hides the badge when the user holds no open Positions', async () => {
     configurePredictNextFeeds({ positions: [] });
     const view = renderPredictNext();

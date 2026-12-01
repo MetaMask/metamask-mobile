@@ -23,6 +23,7 @@ import {
   pnlToneClassName,
 } from '../../../utils/portfolioFormatting';
 import { PredictHomeTestIds } from '../PredictHome.testIds';
+import type { OpenPositionCountState } from './useOpenPositionCount';
 
 /** The PnL and the available balance, on one line, while Positions are open. */
 const PnlLine = ({
@@ -60,42 +61,58 @@ const PnlLine = ({
   </Box>
 );
 
+const SummarySkeleton = () => (
+  <Box gap={1} testID={PredictHomeTestIds.BALANCE_LOADING}>
+    <Skeleton
+      height={typography.sAmountDisplayLg.lineHeight}
+      width={156}
+      className="rounded-md"
+    />
+    <Skeleton
+      height={typography.sBodySM.lineHeight}
+      width={212}
+      className="rounded-md"
+    />
+  </Box>
+);
+
+/**
+ * Whether the PnL line shows: with open Positions. Without a count, a
+ * Summary that has a PnL percent has open Positions with a cost basis.
+ */
+const hasOpenPositions = (
+  openPositions: OpenPositionCountState,
+  summary: PredictPortfolioSummary,
+): boolean =>
+  openPositions.status === 'ready'
+    ? openPositions.count > 0
+    : summary.unrealizedPnlPercent !== undefined;
+
 /**
  * The portfolio's total value, and while Positions are open a line with
- * their unrealized PnL and the available balance.
+ * their unrealized PnL and the available balance. A Summary failure shows at
+ * once; a loaded Summary waits for the open Positions count, so the line
+ * never appears late and moves the actions.
  */
 export const BalanceSummary = ({
   summary,
   isLoading,
   error,
   onRetry,
-  hasOpenPositions,
+  openPositions,
   depositStatus,
 }: {
   summary?: PredictPortfolioSummary;
   isLoading: boolean;
   error: Error | null;
   onRetry: () => void;
-  hasOpenPositions: boolean;
+  openPositions: OpenPositionCountState;
   depositStatus?: React.ReactNode;
 }) => {
   const privacyMode = useSelector(selectPrivacyMode);
 
-  if (isLoading) {
-    return (
-      <Box gap={1} testID={PredictHomeTestIds.BALANCE_LOADING}>
-        <Skeleton
-          height={typography.sAmountDisplayLg.lineHeight}
-          width={156}
-          className="rounded-md"
-        />
-        <Skeleton
-          height={typography.sBodySM.lineHeight}
-          width={212}
-          className="rounded-md"
-        />
-      </Box>
-    );
+  if (isLoading || openPositions.status === 'loading') {
+    return <SummarySkeleton />;
   }
 
   // Retrying cannot lift a regional block, so it gets no retry button.
@@ -140,6 +157,10 @@ export const BalanceSummary = ({
     return null;
   }
 
+  if (openPositions.status === 'loading') {
+    return <SummarySkeleton />;
+  }
+
   const totalValue = formatUsdAmount(summary.totalValue);
 
   return (
@@ -160,7 +181,7 @@ export const BalanceSummary = ({
       >
         {totalValue}
       </SensitiveText>
-      {hasOpenPositions ? (
+      {hasOpenPositions(openPositions, summary) ? (
         <PnlLine summary={summary} isHidden={privacyMode} />
       ) : null}
       {depositStatus}

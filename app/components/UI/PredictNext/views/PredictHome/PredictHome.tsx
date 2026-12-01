@@ -439,14 +439,10 @@ const PredictHomeView = ({
             <Box className="gap-6">
               <BalanceSummary
                 summary={summaryQuery.data}
-                isLoading={
-                  summaryQuery.isPending || openPositions.status === 'loading'
-                }
+                isLoading={summaryQuery.isPending}
                 error={summaryQuery.error}
                 onRetry={() => summaryQuery.refetch()}
-                hasOpenPositions={
-                  openPositions.status === 'ready' && openPositions.count > 0
-                }
+                openPositions={openPositions}
                 depositStatus={
                   <DepositStatusLine
                     venueId={venueId}
