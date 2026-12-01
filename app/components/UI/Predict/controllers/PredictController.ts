@@ -1555,6 +1555,21 @@ export class PredictController extends BaseController<
     return attempt;
   }
 
+  /**
+   * Whether an order is still waiting for the positions API to reflect it.
+   * Position readers poll while this is true.
+   *
+   * @param address - Account to check; defaults to the selected EVM account.
+   * @returns True while an order's position change hasn't shown up yet.
+   */
+  public isPositionsSettling(address?: string): boolean {
+    const targetAddress = address ?? this.getEvmAccountAddress();
+    if (!targetAddress) {
+      return false;
+    }
+    return this.provider.isPositionsSettling(targetAddress);
+  }
+
   public getRetryablePredictBuyAttempt(): PredictBuyAttempt | undefined {
     const address = this.getEvmAccountAddress()?.toLowerCase();
     if (!address) {

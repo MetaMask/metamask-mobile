@@ -17,7 +17,7 @@ import {
   DEFAULT_WIMBLEDON_TAB_FLAG,
 } from '../../constants/flags';
 import { PREDICT_ERROR_CODES } from '../../constants/errors';
-import type { OrderPreview } from '../types';
+import type { GetPositionsParams, OrderPreview } from '../types';
 import {
   PredictPositionStatus,
   PredictPriceHistoryInterval,
@@ -5090,6 +5090,281 @@ describe('PolymarketProvider', () => {
       await expect(
         createProvider().getUnrealizedPnL({ address: signer.address }),
       ).rejects.toThrow('Invalid unrealized P&L response');
+    });
+  });
+
+  describe('positions settling', () => {
+    const emptyPositionsPage = JSON.stringify({
+      data: [],
+      pagination: { next_cursor: null },
+    });
+
+    const createOpenPosition = (overrides: Partial<PredictPosition> = {}) =>
+      createClaimPosition({
+        outcomeTokenId: basePreview.outcomeTokenId,
+        claimable: false,
+        size: 10,
+        ...overrides,
+      });
+
+    const respondWithoutFills = (amount: string) =>
+      mockSubmitProtocolClobOrder.mockResolvedValueOnce({
+        success: true,
+        response: {
+          success: true,
+          orderID: 'order-1',
+          makingAmount: amount,
+          takingAmount: amount,
+        },
+      } as never);
+
+    const readPositions = async (
+      provider: PolymarketProvider,
+      params: Partial<GetPositionsParams> = {},
+    ): Promise<PredictPosition[]> =>
+      provider.getPositions({ address: signer.address, ...params });
+
+    beforeEach(() => {
+      jest.useFakeTimers();
+      // Parsed rows come from mockParsePolymarketPositions; the page body
+      // only has to be a valid envelope.
+      global.fetch = jest.fn().mockResolvedValue({
+        ok: true,
+        json: jest.fn().mockResolvedValue({ data: [{}] }),
+        text: jest.fn().mockResolvedValue(emptyPositionsPage),
+      });
+    });
+
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    describe('buy without fill amounts', () => {
+      it.each([
+        ['empty', ''],
+        ['zero', '0'],
+        ['not a number', 'abc'],
+      ])(
+        'adds no optimistic row and settles once the API reports the position (%s amounts)',
+        async (_label, amount) => {
+          const provider = createProvider();
+          const preview = await previewWithWarmVersionCache(
+            provider,
+            v1MarketEvent,
+          );
+          respondWithoutFills(amount);
+
+          const result = await provider.placeOrder({ signer, preview });
+
+          expect(result.success).toBe(true);
+          expect(provider.isPositionsSettling(signer.address)).toBe(true);
+          expect(await readPositions(provider)).toEqual([]);
+          expect(provider.isPositionsSettling(signer.address)).toBe(true);
+
+          const filled = createOpenPosition();
+          mockParsePolymarketPositions.mockResolvedValue([filled]);
+
+          expect(await readPositions(provider)).toEqual([filled]);
+          expect(provider.isPositionsSettling(signer.address)).toBe(false);
+        },
+      );
+
+      it('keeps settling until an existing position grows', async () => {
+        const provider = createProvider();
+        const preview = await previewWithWarmVersionCache(
+          provider,
+          v1MarketEvent,
+        );
+        const existing = createOpenPosition({ size: 10 });
+        mockParsePolymarketPositions.mockResolvedValue([existing]);
+        respondWithoutFills('');
+
+        await provider.placeOrder({ signer, preview });
+
+        expect(await readPositions(provider)).toEqual([existing]);
+        expect(provider.isPositionsSettling(signer.address)).toBe(true);
+
+        mockParsePolymarketPositions.mockResolvedValue([
+          createOpenPosition({ size: 25 }),
+        ]);
+        await readPositions(provider);
+
+        expect(provider.isPositionsSettling(signer.address)).toBe(false);
+      });
+
+      it('measures growth from the API size when a preview row was shown during deposit', async () => {
+        const provider = createProvider();
+        jest
+          .spyOn(provider, 'getMarketDetails')
+          .mockRejectedValue(new Error('Gamma down'));
+        const preview = await previewWithWarmVersionCache(
+          provider,
+          v1MarketEvent,
+        );
+        await provider.createOptimisticPositionFromPreview({
+          address: signer.address,
+          preview,
+        });
+        respondWithoutFills('');
+
+        await provider.placeOrder({ signer, preview });
+
+        expect(await readPositions(provider)).toEqual([]);
+        expect(provider.isPositionsSettling(signer.address)).toBe(true);
+
+        mockParsePolymarketPositions.mockResolvedValue([
+          createOpenPosition({ size: preview.minAmountReceived }),
+        ]);
+        await readPositions(provider);
+
+        expect(provider.isPositionsSettling(signer.address)).toBe(false);
+      });
+
+      it('stops settling after 60 seconds when the API never reports the fill', async () => {
+        const provider = createProvider();
+        const preview = await previewWithWarmVersionCache(
+          provider,
+          v1MarketEvent,
+        );
+        respondWithoutFills('');
+        await provider.placeOrder({ signer, preview });
+
+        jest.advanceTimersByTime(59_000);
+        expect(provider.isPositionsSettling(signer.address)).toBe(true);
+
+        jest.advanceTimersByTime(1_001);
+        expect(provider.isPositionsSettling(signer.address)).toBe(false);
+      });
+    });
+
+    it('shows an optimistic row and does not settle when the buy reports fill amounts', async () => {
+      const provider = createProvider();
+      jest
+        .spyOn(provider, 'getMarketDetails')
+        .mockRejectedValue(new Error('Gamma down'));
+      const preview = await previewWithWarmVersionCache(
+        provider,
+        v1MarketEvent,
+      );
+
+      await provider.placeOrder({ signer, preview });
+
+      expect(provider.isPositionsSettling(signer.address)).toBe(false);
+      expect(await readPositions(provider)).toEqual([
+        expect.objectContaining({
+          outcomeTokenId: preview.outcomeTokenId,
+          optimistic: true,
+          size: 19,
+        }),
+      ]);
+    });
+
+    describe('cash out', () => {
+      const sell = async (
+        provider: PolymarketProvider,
+        { positionId }: { positionId?: string } = {},
+        orderSigner = signer,
+      ) => {
+        const preview = await previewWithWarmVersionCache(
+          provider,
+          v1MarketEvent,
+        );
+        return provider.placeOrder({
+          signer: orderSigner,
+          preview: { ...preview, side: Side.SELL, positionId },
+        });
+      };
+
+      it('hides the sold position and settles once an unfiltered read no longer lists it', async () => {
+        const provider = createProvider();
+        const position = createOpenPosition();
+        mockParsePolymarketPositions.mockResolvedValue([position]);
+
+        await sell(provider, { positionId: position.id });
+
+        expect(provider.isPositionsSettling(signer.address)).toBe(true);
+        expect(await readPositions(provider)).toEqual([]);
+        expect(provider.isPositionsSettling(signer.address)).toBe(true);
+
+        mockParsePolymarketPositions.mockResolvedValue([]);
+        await readPositions(provider, { marketId: position.marketId });
+        await readPositions(provider, { claimable: true });
+        expect(provider.isPositionsSettling(signer.address)).toBe(true);
+
+        await readPositions(provider);
+        expect(provider.isPositionsSettling(signer.address)).toBe(false);
+      });
+
+      it('shows the position again and stops settling after 60 seconds when the API keeps listing it', async () => {
+        const provider = createProvider();
+        const position = createOpenPosition();
+        mockParsePolymarketPositions.mockResolvedValue([position]);
+        await sell(provider, { positionId: position.id });
+
+        jest.advanceTimersByTime(60_001);
+
+        expect(await readPositions(provider)).toEqual([position]);
+        expect(provider.isPositionsSettling(signer.address)).toBe(false);
+      });
+
+      it('settles a sell without a position id once the position shrinks', async () => {
+        const provider = createProvider();
+        const position = createOpenPosition({ size: 10 });
+        mockParsePolymarketPositions.mockResolvedValue([position]);
+
+        await sell(provider);
+
+        expect(await readPositions(provider)).toEqual([position]);
+        expect(provider.isPositionsSettling(signer.address)).toBe(true);
+
+        mockParsePolymarketPositions.mockResolvedValue([
+          createOpenPosition({ size: 4 }),
+        ]);
+        await readPositions(provider);
+
+        expect(provider.isPositionsSettling(signer.address)).toBe(false);
+      });
+
+      it('does not settle a sell without a position id when there is no position', async () => {
+        const provider = createProvider();
+
+        await sell(provider);
+
+        expect(provider.isPositionsSettling(signer.address)).toBe(false);
+      });
+
+      it('matches addresses regardless of casing', async () => {
+        const checksummedSigner = {
+          ...signer,
+          address: '0xabCDeF0123456789AbcdEf0123456789aBCDEF01',
+        };
+        const lowercaseAddress = checksummedSigner.address.toLowerCase();
+        const provider = createProvider();
+        const position = createOpenPosition();
+        mockParsePolymarketPositions.mockResolvedValue([position]);
+
+        await sell(provider, { positionId: position.id }, checksummedSigner);
+
+        expect(provider.isPositionsSettling(lowercaseAddress)).toBe(true);
+        expect(
+          await provider.getPositions({ address: lowercaseAddress }),
+        ).toEqual([]);
+
+        mockParsePolymarketPositions.mockResolvedValue([]);
+        await provider.getPositions({ address: lowercaseAddress });
+
+        expect(provider.isPositionsSettling(checksummedSigner.address)).toBe(
+          false,
+        );
+      });
+    });
+
+    it('does not treat a confirmed claim as settling', () => {
+      const provider = createProvider();
+
+      provider.confirmClaim({ positions: [createClaimPosition()], signer });
+
+      expect(provider.isPositionsSettling(signer.address)).toBe(false);
     });
   });
 });

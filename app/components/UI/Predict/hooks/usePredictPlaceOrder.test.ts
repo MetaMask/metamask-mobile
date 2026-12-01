@@ -29,24 +29,10 @@ jest.mock('../../../../util/theme', () => {
 jest.mock('./usePredictTrading');
 jest.mock('./usePredictBalance');
 jest.mock('./usePredictDeposit');
-const mockQueryClient = {
-  invalidateQueries: jest.fn(),
-  getQueryData: jest.fn(),
-};
+const mockQueryClient = { invalidateQueries: jest.fn() };
 jest.mock('@tanstack/react-query', () => ({
   ...jest.requireActual('@tanstack/react-query'),
   useQueryClient: () => mockQueryClient,
-}));
-const mockGetEvmAccountFromSelectedAccountGroup = jest.fn();
-jest.mock('../utils/accounts', () => ({
-  getEvmAccountFromSelectedAccountGroup: () =>
-    mockGetEvmAccountFromSelectedAccountGroup(),
-}));
-const mockStartPositionsSettling = jest.fn();
-jest.mock('../utils/positionsSettling', () => ({
-  ...jest.requireActual('../utils/positionsSettling'),
-  startPositionsSettling: (...args: unknown[]) =>
-    mockStartPositionsSettling(...args),
 }));
 jest.mock('../../../../../locales/i18n', () => ({
   strings: (key: string, options?: Record<string, unknown>) => {
@@ -160,7 +146,6 @@ describe('usePredictPlaceOrder', () => {
       isDepositPending: false,
     });
     mockUseContext.mockReturnValue({ toastRef: mockToastRef });
-    mockGetEvmAccountFromSelectedAccountGroup.mockReturnValue(null);
   });
 
   afterEach(() => {
@@ -400,99 +385,6 @@ describe('usePredictPlaceOrder', () => {
       });
 
       expect(result.current.isLoading).toBe(false);
-    });
-  });
-
-  describe('positions settling', () => {
-    const ADDRESS = '0x1234567890123456789012345678901234567890';
-    const positionsBeforeOrder = [{ id: 'position-1' }];
-    const emptyFillResult = {
-      success: true,
-      response: { id: 'order-1', spentAmount: '', receivedAmount: '' },
-    };
-    const filledResult = {
-      success: true,
-      response: { id: 'order-1', spentAmount: '10', receivedAmount: '20' },
-    };
-
-    beforeEach(() => {
-      mockGetEvmAccountFromSelectedAccountGroup.mockReturnValue({
-        address: ADDRESS,
-        type: 'eip155:eoa',
-      });
-      mockQueryClient.getQueryData.mockReturnValue(positionsBeforeOrder);
-    });
-
-    it('starts settling after a buy without fill amounts', async () => {
-      mockPlaceOrder.mockResolvedValue(emptyFillResult);
-      const { result } = renderHook(() => usePredictPlaceOrder());
-
-      await act(async () => {
-        await result.current.placeOrder(mockOrderParams);
-      });
-
-      expect(mockQueryClient.getQueryData).toHaveBeenCalledWith([
-        'predict',
-        'positions',
-        ADDRESS,
-      ]);
-      expect(mockStartPositionsSettling).toHaveBeenCalledWith({
-        queryClient: mockQueryClient,
-        address: ADDRESS,
-        side: Side.BUY,
-        outcomeTokenId: 'token-456',
-        positionsBeforeOrder,
-      });
-    });
-
-    it('does not start settling after a buy with fill amounts', async () => {
-      mockPlaceOrder.mockResolvedValue(filledResult);
-      const { result } = renderHook(() => usePredictPlaceOrder());
-
-      await act(async () => {
-        await result.current.placeOrder(mockOrderParams);
-      });
-
-      expect(mockStartPositionsSettling).not.toHaveBeenCalled();
-    });
-
-    it('starts settling after a cash out', async () => {
-      mockPlaceOrder.mockResolvedValue(filledResult);
-      const { result } = renderHook(() => usePredictPlaceOrder());
-
-      await act(async () => {
-        await result.current.placeOrder({
-          ...mockOrderParams,
-          preview: createMockOrderPreview({ side: Side.SELL }),
-        });
-      });
-
-      expect(mockStartPositionsSettling).toHaveBeenCalledWith(
-        expect.objectContaining({ address: ADDRESS, side: Side.SELL }),
-      );
-    });
-
-    it('does not start settling without an EVM account', async () => {
-      mockGetEvmAccountFromSelectedAccountGroup.mockReturnValue(null);
-      mockPlaceOrder.mockResolvedValue(emptyFillResult);
-      const { result } = renderHook(() => usePredictPlaceOrder());
-
-      await act(async () => {
-        await result.current.placeOrder(mockOrderParams);
-      });
-
-      expect(mockStartPositionsSettling).not.toHaveBeenCalled();
-    });
-
-    it('does not start settling when the order fails', async () => {
-      mockPlaceOrder.mockRejectedValue(new Error('Order placement failed'));
-      const { result } = renderHook(() => usePredictPlaceOrder());
-
-      await act(async () => {
-        await result.current.placeOrder(mockOrderParams);
-      });
-
-      expect(mockStartPositionsSettling).not.toHaveBeenCalled();
     });
   });
 

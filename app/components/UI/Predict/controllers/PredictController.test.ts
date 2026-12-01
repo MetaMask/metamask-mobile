@@ -394,6 +394,7 @@ describe('PredictController', () => {
       getWithdrawSimulation: jest.fn(),
       createOptimisticPositionFromPreview: jest.fn(),
       clearOptimisticPosition: jest.fn(),
+      isPositionsSettling: jest.fn(),
       getCryptoTargetPrice: jest.fn(),
       invalidateAccountState: jest.fn(),
       beforePublishDepositWalletDeposit: jest.fn(),
@@ -1079,6 +1080,46 @@ describe('PredictController', () => {
           expect(controller.state.lastError).toBeNull();
         });
       });
+    });
+  });
+
+  describe('isPositionsSettling', () => {
+    it('asks the provider about the given address', () => {
+      withController(({ controller }) => {
+        mockPolymarketProvider.isPositionsSettling.mockReturnValue(true);
+
+        expect(controller.isPositionsSettling('0xabc')).toBe(true);
+        expect(mockPolymarketProvider.isPositionsSettling).toHaveBeenCalledWith(
+          '0xabc',
+        );
+      });
+    });
+
+    it('defaults to the selected EVM account', () => {
+      withController(({ controller }) => {
+        mockPolymarketProvider.isPositionsSettling.mockReturnValue(false);
+
+        expect(controller.isPositionsSettling()).toBe(false);
+        expect(mockPolymarketProvider.isPositionsSettling).toHaveBeenCalledWith(
+          MOCK_ADDRESS,
+        );
+      });
+    });
+
+    it('returns false without asking the provider when no EVM account is selected', () => {
+      withController(
+        ({ controller }) => {
+          expect(controller.isPositionsSettling()).toBe(false);
+          expect(
+            mockPolymarketProvider.isPositionsSettling,
+          ).not.toHaveBeenCalled();
+        },
+        {
+          mocks: {
+            getAccountsFromSelectedAccountGroup: jest.fn().mockReturnValue([]),
+          },
+        },
+      );
     });
   });
 
