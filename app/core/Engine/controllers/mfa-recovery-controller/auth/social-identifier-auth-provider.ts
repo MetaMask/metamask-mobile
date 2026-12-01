@@ -23,19 +23,7 @@ import {
 import { OAuthError, OAuthErrorType } from '../../../../OAuthService/error';
 import { getAuthConnectionIdFromClientId } from '../../../../OAuthService/OAuthService';
 import { keyBoundDigest } from './key-bound-digest';
-
-/**
- * Maps a social identifier's OIDC issuer URL to its auth connection. A Map
- * keeps lookups to own entries only, so keys like `constructor` never match.
- */
-const OIDC_ISSUER_CONNECTIONS: ReadonlyMap<string, AuthConnection> = new Map([
-  ['https://accounts.google.com', AuthConnection.Google],
-  ['https://appleid.apple.com', AuthConnection.Apple],
-  ['https://oauth.telegram.org', AuthConnection.Telegram],
-]);
-
-const isAuthConnection = (value: unknown): value is AuthConnection =>
-  (Object.values(AuthConnection) as unknown[]).includes(value);
+import { getSocialAuthConnection } from './social-issuers';
 
 const requireAuthServerField = (
   value: string | undefined,
@@ -109,9 +97,9 @@ const resolveSocialAuthConnection = (
   }
 
   const issuer = identifier.namespace.replace(/\/$/u, '');
-  const authConnection = OIDC_ISSUER_CONNECTIONS.get(issuer);
+  const authConnection = getSocialAuthConnection(issuer);
 
-  if (!isAuthConnection(authConnection)) {
+  if (!authConnection) {
     throw new Error(`MFA recovery: unsupported OIDC issuer ${issuer}`);
   }
 

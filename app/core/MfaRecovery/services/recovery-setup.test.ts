@@ -72,6 +72,28 @@ describe('findSocialIdentifier', () => {
     );
   });
 
+  it("returns Auth's Telegram identifier for a Telegram login", () => {
+    const telegram: Identifier = {
+      type: 'social',
+      namespace: 'https://oauth.telegram.org',
+      value: 'auth-telegram',
+    };
+
+    expect(
+      findSocialIdentifier([AUTH_SOCIAL_IDENTIFIER, telegram], {
+        authConnection: 'telegram',
+      }),
+    ).toBe(telegram);
+  });
+
+  it('returns undefined for a login connection that only exists on Object.prototype', () => {
+    expect(
+      findSocialIdentifier([AUTH_SOCIAL_IDENTIFIER], {
+        authConnection: 'constructor',
+      }),
+    ).toBeUndefined();
+  });
+
   it('returns undefined without a social login', () => {
     expect(findSocialIdentifier([AUTH_SOCIAL_IDENTIFIER], {})).toBeUndefined();
   });

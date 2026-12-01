@@ -1,6 +1,6 @@
 import type { Identifier } from '@metamask/mfa-recovery-controller';
 import type { SeedlessOnboardingControllerState } from '@metamask/seedless-onboarding-controller';
-import { SOCIAL_IDENTIFIER_ISSUERS } from '../../Engine/controllers/mfa-recovery-controller/auth/identifier-auth-provider';
+import { getSocialIdentifierIssuer } from '../../Engine/controllers/mfa-recovery-controller/auth/social-issuers';
 import { MfaRecoveryControllerError } from '../../Engine/controllers/mfa-recovery-controller/errors';
 
 /** Recovery is set up once the vault is envelope-managed. */
@@ -44,7 +44,7 @@ export function findSocialIdentifier(
   seedlessState: { authConnection?: string },
 ): Identifier | undefined {
   const namespace = seedlessState.authConnection
-    ? SOCIAL_IDENTIFIER_ISSUERS[seedlessState.authConnection]
+    ? getSocialIdentifierIssuer(seedlessState.authConnection)
     : undefined;
   return authIdentifiers.find(
     (identifier) =>

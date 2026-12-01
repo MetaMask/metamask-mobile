@@ -19,12 +19,6 @@ import { SocialIdentifierAuthProvider } from './social-identifier-auth-provider'
 export { keyBoundDigest } from './key-bound-digest';
 export { SocialIdentifierAuthProvider } from './social-identifier-auth-provider';
 
-/** Maps Seedless social login connections to their escrow OIDC issuer URLs. */
-export const SOCIAL_IDENTIFIER_ISSUERS: Record<string, string> = {
-  google: 'https://accounts.google.com',
-  apple: 'https://appleid.apple.com',
-};
-
 /** Builds a SIWE recovery identifier for an Ethereum address. */
 export function createSiweIdentifier(address: string): Identifier {
   return {
