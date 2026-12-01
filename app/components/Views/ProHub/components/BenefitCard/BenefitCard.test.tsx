@@ -1,7 +1,10 @@
 import React from 'react';
 import { StyleSheet } from 'react-native';
 import { render } from '@testing-library/react-native';
+import { Path } from 'react-native-svg';
 import BenefitCard from './BenefitCard';
+import { ThemeContext, mockTheme } from '../../../../../util/theme';
+import { AppThemeKey } from '../../../../../util/theme/models';
 
 const TEST_ID = 'benefit-card';
 
@@ -95,5 +98,43 @@ describe('BenefitCard', () => {
     ).toBe(
       StyleSheet.flatten(getByTestId(`${TEST_ID}-rate`).props.style)?.color,
     );
+  });
+});
+
+describe('BenefitCard shape colors', () => {
+  const renderWithTheme = (themeAppearance: AppThemeKey) =>
+    render(
+      <ThemeContext.Provider value={{ ...mockTheme, themeAppearance }}>
+        <BenefitCard
+          title="Money"
+          rate="7% APY"
+          earnings="$0.00"
+          testID={TEST_ID}
+        />
+      </ThemeContext.Provider>,
+    );
+
+  it('fills the card with a light tint in the light theme', () => {
+    const shapePaths = renderWithTheme(AppThemeKey.light).UNSAFE_getAllByType(
+      Path,
+    );
+    const fillPath = shapePaths.find(
+      (path) => path.props.fillOpacity !== undefined,
+    );
+
+    expect(fillPath?.props.fill).toBe('black');
+    expect(fillPath?.props.fillOpacity).toBe(0.04);
+  });
+
+  it('keeps the Figma white fill in the dark theme', () => {
+    const shapePaths = renderWithTheme(AppThemeKey.dark).UNSAFE_getAllByType(
+      Path,
+    );
+    const fillPath = shapePaths.find(
+      (path) => path.props.fillOpacity !== undefined,
+    );
+
+    expect(fillPath?.props.fill).toBe('white');
+    expect(fillPath?.props.fillOpacity).toBe(0.125);
   });
 });
