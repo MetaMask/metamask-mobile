@@ -436,7 +436,9 @@ export default [
   { linterOptions: { reportUnusedDisableDirectives: 'off' } },
   // Counts on this tree: nested findBy 13, fixed sleep 18, bare timeout 446,
   // clearAllMocks without a reset 43. Sleep and timeout moved with main;
-  // nested findBy is the same 13 sites.
+  // nested findBy is the same 13 sites. The two newer checks: 1795
+  // expect(await findBy*) sites in 153 files, and 234 sync content reads
+  // after an await in 36 files — both warn until those counts reach 0.
   {
     files: [
       '**/*.view.test.{js,ts,tsx,jsx}',
@@ -447,9 +449,10 @@ export default [
       'component-view/no-restricted-syntax': ['error', ...cvFlakeSelectors],
       'component-view/no-bare-query-timeout': 'error',
       'component-view/no-clear-all-mocks-without-reset': 'error',
-      // Warn, not error: existing sites are baselined only when the rule can
-      // say why a read is racy, and these two count reads this repo still
-      // writes on purpose. Flip to 'error' once the counts are 0.
+      // Warn, not error: the existing sites are not baselined in
+      // eslint-suppressions.json (that would be ~2000 entries across every
+      // feature team). The warnings ride along on changed files until the
+      // counts burn down, then flip to 'error'.
       'component-view/no-expect-await-find': 'warn',
       'component-view/no-sync-read-after-await': 'warn',
     },

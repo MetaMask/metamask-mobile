@@ -26,6 +26,12 @@ const STRESS_ENV = 'CV_FLAKINESS_STRESS';
 const MAX_DELAY_ENV = 'CV_FLAKINESS_STRESS_MAX_DELAY_MS';
 const DEFAULT_MAX_DELAY_MS = 150;
 
+// Reads that gate app plumbing rather than asserted UI content. Delaying
+// them only pushes the requests that depend on them past the test boundary
+// (a fetch dispatched after nock teardown reads as unmocked), so they settle
+// immediately under stress.
+const EXEMPT_ACTIONS = new Set(['AuthenticationController:getBearerToken']);
+
 const stressEnabled = process.env[STRESS_ENV] === '1';
 
 const maxDelayMs = (() => {
@@ -49,8 +55,17 @@ const nextDelay = (): number => Math.random() * maxDelayMs;
 /** Marker so an implementation is never wrapped twice (double delays). */
 const WRAP_TAG = '__componentViewStressWrapped';
 
+/** Marker on a promise that already carries this run's stress delay, so a
+ * layered implementation (a test capturing `getMockImplementation()` and
+ * wrapping it) delays a call once, not once per layer. */
+const DELAYED_TAG = '__componentViewStressDelayed';
+
 const isStressWrapped = (value: unknown): boolean =>
   Boolean(value) && Boolean((value as { [WRAP_TAG]?: boolean })[WRAP_TAG]);
+
+const isStressDelayed = (value: unknown): boolean =>
+  Boolean(value) &&
+  Boolean((value as { [DELAYED_TAG]?: boolean })[DELAYED_TAG]);
 
 const tagWrapped = <F extends (...args: never[]) => unknown>(wrapped: F): F => {
   try {
@@ -62,27 +77,41 @@ const tagWrapped = <F extends (...args: never[]) => unknown>(wrapped: F): F => {
   return wrapped;
 };
 
+const tagDelayed = <P extends Promise<unknown>>(promise: P): P => {
+  try {
+    Object.defineProperty(promise, DELAYED_TAG, { value: true });
+  } catch {
+    // A frozen promise cannot carry the tag; the worst case is a layered
+    // implementation delaying twice.
+  }
+  return promise;
+};
+
 /**
  * Settle a mock call's result under the stress delay. Thenable results are
  * delayed; anything else (including `undefined` and synchronous values) is
- * returned as-is. The promise is adopted immediately, so a rejection during
- * the delay window is never unhandled.
+ * returned as-is. A promise that already carries this run's delay (a layered
+ * implementation calling a wrapped one) passes through undelayed. The promise
+ * is adopted immediately, so a rejection during the delay window is never
+ * unhandled.
  */
 export const stressSettleResult = <T>(result: T): T => {
-  if (!stressEnabled || !isThenable(result)) {
+  if (!stressEnabled || !isThenable(result) || isStressDelayed(result)) {
     return result;
   }
   const settled = Promise.resolve(result);
   const ms = nextDelay();
   if (ms <= 0) {
-    return result;
+    return tagDelayed(settled) as unknown as T;
   }
-  return settled.then(
-    (value) => delay(ms).then(() => value),
-    (error) =>
-      delay(ms).then(() => {
-        throw error;
-      }),
+  return tagDelayed(
+    settled.then(
+      (value) => delay(ms).then(() => value),
+      (error) =>
+        delay(ms).then(() => {
+          throw error;
+        }),
+    ),
   ) as unknown as T;
 };
 
@@ -90,7 +119,9 @@ export const stressSettleResult = <T>(result: T): T => {
  * Wrap a mock implementation so its thenable results settle under the stress
  * delay. The call itself (arguments, recording, synchronous returns) is
  * unchanged; `undefined` implementations pass through so
- * `mockImplementation(undefined)` keeps clearing. Idempotent.
+ * `mockImplementation(undefined)` keeps clearing. Actions in EXEMPT_ACTIONS
+ * settle immediately (the first argument carries the action for the Engine
+ * messenger mock; other mocks' first arguments never match). Idempotent.
  */
 export const stressWrapImplementation = <A extends unknown[], R>(
   implementation: ((...args: A) => R) | undefined,
@@ -98,8 +129,13 @@ export const stressWrapImplementation = <A extends unknown[], R>(
   if (!stressEnabled || !implementation || isStressWrapped(implementation)) {
     return implementation;
   }
-  const wrapped = (...args: A): R =>
-    stressSettleResult(implementation(...args));
+  const wrapped = (...args: A): R => {
+    const result = implementation(...args);
+    if (EXEMPT_ACTIONS.has(args[0] as string)) {
+      return result;
+    }
+    return stressSettleResult(result);
+  };
   return tagWrapped(wrapped);
 };
 
@@ -137,37 +173,49 @@ export const stressWrapMockImplementationSetters = (
   };
   const wrapImpl = (value: unknown) =>
     stressWrapImplementation(value as (...args: never[]) => unknown);
-  // jest sets the value/resolve/reject shorthands in terms of implementations,
-  // so routing every setter through the wrapped implementations keeps one
-  // wrapping path. Each original setter returns the mock, keeping chaining.
-  const replacements: [string, (implementation: unknown) => unknown][] = [
-    ['mockImplementation', original.mockImplementation],
-    ['mockImplementationOnce', original.mockImplementationOnce],
-    ['mockReturnValue', (value) => original.mockImplementation(() => value)],
+  const patchedMockImplementation = (value: unknown): unknown =>
+    original.mockImplementation(wrapImpl(value));
+  const patchedMockImplementationOnce = (value: unknown): unknown =>
+    original.mockImplementationOnce(wrapImpl(value));
+  Object.defineProperty(mock, 'mockImplementation', {
+    value: patchedMockImplementation,
+    writable: true,
+    configurable: true,
+  });
+  Object.defineProperty(mock, 'mockImplementationOnce', {
+    value: patchedMockImplementationOnce,
+    writable: true,
+    configurable: true,
+  });
+  // jest sets the value/resolve/reject shorthands in terms of implementations;
+  // routing them through the patched mockImplementation keeps one wrapping
+  // path. Each setter returns the mock, keeping chaining.
+  const shorthandReplacements: [string, (value: unknown) => unknown][] = [
+    ['mockReturnValue', (value) => patchedMockImplementation(() => value)],
     [
       'mockReturnValueOnce',
-      (value) => original.mockImplementationOnce(() => value),
+      (value) => patchedMockImplementationOnce(() => value),
     ],
     [
       'mockResolvedValue',
-      (value) => original.mockImplementation(() => Promise.resolve(value)),
+      (value) => patchedMockImplementation(() => Promise.resolve(value)),
     ],
     [
       'mockResolvedValueOnce',
-      (value) => original.mockImplementationOnce(() => Promise.resolve(value)),
+      (value) => patchedMockImplementationOnce(() => Promise.resolve(value)),
     ],
     [
       'mockRejectedValue',
-      (value) => original.mockImplementation(() => Promise.reject(value)),
+      (value) => patchedMockImplementation(() => Promise.reject(value)),
     ],
     [
       'mockRejectedValueOnce',
-      (value) => original.mockImplementationOnce(() => Promise.reject(value)),
+      (value) => patchedMockImplementationOnce(() => Promise.reject(value)),
     ],
   ];
-  for (const [name, setter] of replacements) {
+  for (const [name, setter] of shorthandReplacements) {
     Object.defineProperty(mock, name, {
-      value: (value: unknown) => setter(wrapImpl(value)),
+      value: setter,
       writable: true,
       configurable: true,
     });
@@ -176,7 +224,7 @@ export const stressWrapMockImplementationSetters = (
   // path; the wrap tag keeps an already-wrapped one single-wrapped.
   const current = mock.getMockImplementation();
   if (current) {
-    original.mockImplementation(wrapImpl(current));
+    patchedMockImplementation(current);
   }
 };
 
