@@ -1,6 +1,6 @@
 import React from 'react';
 import { Platform } from 'react-native';
-import { fireEvent } from '@testing-library/react-native';
+import { fireEvent, within } from '@testing-library/react-native';
 import { TransactionType, CHAIN_IDS } from '@metamask/transaction-controller';
 import renderWithProvider from '../../../../../util/test/renderWithProvider';
 import Routes from '../../../../../constants/navigation/Routes';
@@ -560,6 +560,20 @@ describe('MoneyAddMoneySheet', () => {
       ).toBeOnTheScreen();
       expect(getByText('$65.00')).toBeOnTheScreen();
       expect(getByText(symbol)).toBeOnTheScreen();
+    });
+
+    it('shows the "No fees" tag on the stablecoin row', () => {
+      (useQuickDepositStablecoins as jest.Mock).mockReturnValue(
+        option('mUSD', 'addMusd'),
+      );
+
+      const { getByTestId } = renderWithProvider(<MoneyAddMoneySheet />);
+
+      expect(
+        within(
+          getByTestId(MoneyAddMoneySheetTestIds.MOVE_STABLECOIN_OPTION),
+        ).getAllByText(strings('money.add_money_sheet.no_fees')),
+      ).toHaveLength(1);
     });
 
     it.each(symbols)(

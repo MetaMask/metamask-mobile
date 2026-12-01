@@ -273,6 +273,7 @@ const MoneyAddMoneySheetContent: React.FC = () => {
           icon: IconName.Add,
           onPress: () => depositHeldStablecoin(quickDepositStablecoin),
           testID: MoneyAddMoneySheetTestIds.MOVE_STABLECOIN_OPTION,
+          newBadge: true,
         },
       ]
     : [];

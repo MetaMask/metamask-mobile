@@ -173,6 +173,63 @@ describe('MoneySheetOptionsList', () => {
     ]);
   });
 
+  it('renders the "No fees" tag next to a plain label when newBadge is set', () => {
+    const options = [
+      createOption({
+        label: 'Bank transfer',
+        icon: IconName.Bank,
+        testID: 'money-sheet-option-bank-account',
+        newBadge: true,
+      }),
+    ];
+
+    const { getByTestId, getByText } = renderWithProvider(
+      <MoneySheetOptionsList options={options} />,
+    );
+
+    expect(getByTestId('money-sheet-option-bank-account')).toBeOnTheScreen();
+    expect(
+      getByText(strings('money.add_money_sheet.no_fees')),
+    ).toBeOnTheScreen();
+  });
+
+  it('renders the "No fees" tag next to a privacy-mask label when newBadge is set', () => {
+    const options = [
+      createOption({
+        label: { maskedText: '$14.78', suffix: 'mUSD' },
+        testID: 'money-sheet-option-move-stablecoin',
+        newBadge: true,
+      }),
+    ];
+
+    const { getByTestId, getByText } = renderWithProvider(
+      <MoneySheetOptionsList options={options} />,
+    );
+
+    expect(getByTestId('money-sheet-option-move-stablecoin')).toBeOnTheScreen();
+    expect(getByText('$14.78')).toBeOnTheScreen();
+    expect(getByText('mUSD')).toBeOnTheScreen();
+    expect(
+      getByText(strings('money.add_money_sheet.no_fees')),
+    ).toBeOnTheScreen();
+  });
+
+  it('does not render the "No fees" tag for options without the newBadge flag', () => {
+    const options = [
+      createOption({
+        label: { maskedText: '$14.78', suffix: 'mUSD' },
+        testID: 'money-sheet-option-move-stablecoin',
+      }),
+    ];
+
+    const { getByTestId, queryByText } = renderWithProvider(
+      <MoneySheetOptionsList options={options} />,
+    );
+
+    expect(getByTestId('money-sheet-option-move-stablecoin')).toBeOnTheScreen();
+    expect(queryByText(strings('money.add_money_sheet.no_fees'))).toBeNull();
+  });
+
   describe('privacy-masked label', () => {
     beforeEach(() => {
       jest.mocked(selectPrivacyMode).mockReturnValue(false);

@@ -48,7 +48,7 @@ export interface MoneySheetOption {
   testID: string;
   disabled?: boolean;
   comingSoon?: boolean;
-  /** Renders a "✦ New" tag after the label to highlight a new option. */
+  /** Renders the "No fees" tag after the label. */
   newBadge?: boolean;
 }
 
@@ -71,59 +71,91 @@ const MoneySheetOptionsList = ({ options }: MoneySheetOptionsListProps) => {
 
   return (
     <>
-      {orderedOptions.map((item) => (
-        <TouchableOpacity
-          key={item.testID}
-          disabled={item.disabled}
-          onPress={item.disabled ? undefined : item.onPress}
-          style={styles.row}
-          testID={item.testID}
-        >
-          <Icon
-            name={item.icon}
-            size={IconSize.Lg}
-            color={item.disabled ? IconColor.IconMuted : IconColor.IconDefault}
-            style={item.iconProps?.style}
-          />
-          {item.comingSoon ? (
-            <View style={styles.disabledRowContent}>
-              <Text
-                variant={TextVariant.BodyMd}
-                fontWeight={FontWeight.Medium}
-                color={TextColor.TextAlternative}
-              >
-                {isPrivacyMaskLabel(item.label)
-                  ? [item.label.maskedText, item.label.suffix]
-                      .filter(Boolean)
-                      .join(' ')
-                  : item.label}
-              </Text>
-              <Tag>{strings('money.add_money_sheet.coming_soon')}</Tag>
-            </View>
-          ) : (
-            <View style={styles.rowLabelContainer}>
-              {isPrivacyMaskLabel(item.label) ? (
-                <Box
-                  flexDirection={BoxFlexDirection.Row}
-                  alignItems={BoxAlignItems.Center}
-                  gap={1}
+      {orderedOptions.map((item) => {
+        const noFeesTag = item.newBadge ? (
+          <Tag
+            severity={TagSeverity.Neutral}
+            // Optically center the tag against the label — mathematical
+            // centering leaves it looking slightly high next to the text.
+            twClassName="mt-[1.25px]"
+          >
+            {strings('money.add_money_sheet.no_fees')}
+          </Tag>
+        ) : null;
+
+        return (
+          <TouchableOpacity
+            key={item.testID}
+            disabled={item.disabled}
+            onPress={item.disabled ? undefined : item.onPress}
+            style={styles.row}
+            testID={item.testID}
+          >
+            <Icon
+              name={item.icon}
+              size={IconSize.Lg}
+              color={
+                item.disabled ? IconColor.IconMuted : IconColor.IconDefault
+              }
+              style={item.iconProps?.style}
+            />
+            {item.comingSoon ? (
+              <View style={styles.disabledRowContent}>
+                <Text
+                  variant={TextVariant.BodyMd}
+                  fontWeight={FontWeight.Medium}
+                  color={TextColor.TextAlternative}
                 >
-                  <SensitiveText
-                    variant={TextVariant.BodyMd}
-                    fontWeight={FontWeight.Medium}
-                    color={
-                      item.disabled ? TextColor.TextAlternative : undefined
-                    }
-                    isHidden={privacyMode}
-                    length={
-                      item.label.suffix
-                        ? SensitiveTextLength.Short
-                        : SensitiveTextLength.Medium
-                    }
+                  {isPrivacyMaskLabel(item.label)
+                    ? [item.label.maskedText, item.label.suffix]
+                        .filter(Boolean)
+                        .join(' ')
+                    : item.label}
+                </Text>
+                <Tag>{strings('money.add_money_sheet.coming_soon')}</Tag>
+              </View>
+            ) : (
+              <View style={styles.rowLabelContainer}>
+                {isPrivacyMaskLabel(item.label) ? (
+                  <Box
+                    flexDirection={BoxFlexDirection.Row}
+                    alignItems={BoxAlignItems.Center}
+                    gap={1}
                   >
-                    {item.label.maskedText}
-                  </SensitiveText>
-                  {item.label.suffix ? (
+                    <SensitiveText
+                      variant={TextVariant.BodyMd}
+                      fontWeight={FontWeight.Medium}
+                      color={
+                        item.disabled ? TextColor.TextAlternative : undefined
+                      }
+                      isHidden={privacyMode}
+                      length={
+                        item.label.suffix
+                          ? SensitiveTextLength.Short
+                          : SensitiveTextLength.Medium
+                      }
+                    >
+                      {item.label.maskedText}
+                    </SensitiveText>
+                    {item.label.suffix ? (
+                      <Text
+                        variant={TextVariant.BodyMd}
+                        fontWeight={FontWeight.Medium}
+                        color={
+                          item.disabled ? TextColor.TextAlternative : undefined
+                        }
+                      >
+                        {item.label.suffix}
+                      </Text>
+                    ) : null}
+                    {noFeesTag}
+                  </Box>
+                ) : (
+                  <Box
+                    flexDirection={BoxFlexDirection.Row}
+                    alignItems={BoxAlignItems.Center}
+                    gap={2}
+                  >
                     <Text
                       variant={TextVariant.BodyMd}
                       fontWeight={FontWeight.Medium}
@@ -131,41 +163,16 @@ const MoneySheetOptionsList = ({ options }: MoneySheetOptionsListProps) => {
                         item.disabled ? TextColor.TextAlternative : undefined
                       }
                     >
-                      {item.label.suffix}
+                      {item.label}
                     </Text>
-                  ) : null}
-                </Box>
-              ) : (
-                <Box
-                  flexDirection={BoxFlexDirection.Row}
-                  alignItems={BoxAlignItems.Center}
-                  gap={2}
-                >
-                  <Text
-                    variant={TextVariant.BodyMd}
-                    fontWeight={FontWeight.Medium}
-                    color={
-                      item.disabled ? TextColor.TextAlternative : undefined
-                    }
-                  >
-                    {item.label}
-                  </Text>
-                  {item.newBadge ? (
-                    <Tag
-                      severity={TagSeverity.Neutral}
-                      // Optically center the tag against the label — mathematical
-                      // centering leaves it looking slightly high next to the text.
-                      twClassName="mt-[1.25px]"
-                    >
-                      {strings('money.add_money_sheet.no_fees')}
-                    </Tag>
-                  ) : null}
-                </Box>
-              )}
-            </View>
-          )}
-        </TouchableOpacity>
-      ))}
+                    {noFeesTag}
+                  </Box>
+                )}
+              </View>
+            )}
+          </TouchableOpacity>
+        );
+      })}
     </>
   );
 };
