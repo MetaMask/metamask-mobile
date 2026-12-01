@@ -1,12 +1,9 @@
-import {
-  createMfaVersionGatedFlagSelector,
-  isMfaVersionGatedFlagEnabled,
-} from './createMfaVersionGatedFlagSelector';
+import { createMfaVersionGatedFlagSelector } from './createMfaVersionGatedFlagSelector';
 import { FeatureFlagNames } from '../../../constants/featureFlags';
 import { isMfaDevBuild } from '../../../util/identity/mfa/isMfaDevBuild';
 import { hasMinimumRequiredVersion } from '../../../util/remoteFeatureFlag';
 import { selectMfaUiKitEnabled } from '../mfaUiKit';
-import { isMfaRecoveryEnabled, selectMfaRecoveryEnabled } from '../mfaRecovery';
+import { selectMfaRecoveryEnabled } from '../mfaRecovery';
 
 jest.mock('react-native-device-info', () => ({
   getVersion: jest.fn().mockReturnValue('1.0.0'),
@@ -92,70 +89,5 @@ describe('createMfaVersionGatedFlagSelector', () => {
         },
       }),
     ).toBe(true);
-  });
-});
-
-describe('isMfaVersionGatedFlagEnabled', () => {
-  beforeEach(() => {
-    jest.clearAllMocks();
-    jest.mocked(hasMinimumRequiredVersion).mockReturnValue(true);
-    jest.mocked(isMfaDevBuild).mockReturnValue(false);
-  });
-
-  it('follows a valid remote flag', () => {
-    expect(
-      isMfaVersionGatedFlagEnabled(
-        {
-          [FeatureFlagNames.mfaRecovery]: {
-            enabled: true,
-            minimumVersion: '1.0.0',
-          },
-        },
-        FeatureFlagNames.mfaRecovery,
-      ),
-    ).toBe(true);
-  });
-
-  it('falls back to the build check when the flags are undefined', () => {
-    jest.mocked(isMfaDevBuild).mockReturnValue(true);
-
-    expect(
-      isMfaVersionGatedFlagEnabled(undefined, FeatureFlagNames.mfaRecovery),
-    ).toBe(true);
-  });
-});
-
-describe('isMfaRecoveryEnabled', () => {
-  beforeEach(() => {
-    jest.clearAllMocks();
-    jest.mocked(hasMinimumRequiredVersion).mockReturnValue(true);
-    jest.mocked(isMfaDevBuild).mockReturnValue(false);
-  });
-
-  it('reads the mfaRecovery remote flag', () => {
-    expect(
-      isMfaRecoveryEnabled({
-        [FeatureFlagNames.mfaRecovery]: {
-          enabled: true,
-          minimumVersion: '1.0.0',
-        },
-      }),
-    ).toBe(true);
-    expect(
-      isMfaRecoveryEnabled({
-        [FeatureFlagNames.mfaRecovery]: {
-          enabled: false,
-          minimumVersion: '1.0.0',
-        },
-      }),
-    ).toBe(false);
-  });
-
-  it('ignores the mfaUiKit flag', () => {
-    expect(
-      isMfaRecoveryEnabled({
-        [FeatureFlagNames.mfaUiKit]: { enabled: true, minimumVersion: '1.0.0' },
-      }),
-    ).toBe(false);
   });
 });

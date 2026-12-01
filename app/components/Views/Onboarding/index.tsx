@@ -1130,7 +1130,7 @@ const Onboarding = () => {
         beginSocialLoginLoading(provider);
         const loginHandlerOptions =
           provider === AuthConnection.Telegram
-            ? { telegramLoginEnabled: isTelegramLoginEnabled }
+            ? { telegramLoginEnabled: true }
             : undefined;
         try {
           const loginHandler = createLoginHandler(

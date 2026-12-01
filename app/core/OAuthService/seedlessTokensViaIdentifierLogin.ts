@@ -6,7 +6,7 @@ import type {
   SeedlessAuthData,
 } from '@metamask/mfa-recovery-controller';
 
-export interface IdentifierLoginOptions {
+interface IdentifierLoginOptions {
   authConnection: AuthConnection;
   /**
    * Auth-server subject stored on SeedlessOnboardingController. Checked against

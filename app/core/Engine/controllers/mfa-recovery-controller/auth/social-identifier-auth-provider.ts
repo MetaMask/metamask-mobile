@@ -67,7 +67,7 @@ export type LoginWithNonceAndSeedlessAuth = (params: {
   seedlessAuthData: SeedlessAuthData;
 }>;
 
-export interface SocialIdentifierAuthProviderOptions {
+interface SocialIdentifierAuthProviderOptions {
   /**
    * Override for tests. Production uses
    * {@link loginWithNonceAndSeedlessAuthViaHandlers}.
