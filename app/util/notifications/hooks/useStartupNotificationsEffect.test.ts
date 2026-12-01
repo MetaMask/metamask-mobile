@@ -1,4 +1,4 @@
-import { waitFor } from '@testing-library/react-native';
+import { act, waitFor } from '@testing-library/react-native';
 // eslint-disable-next-line import-x/no-namespace
 import * as ReactRedux from 'react-redux';
 
@@ -442,8 +442,11 @@ describe('useEnableNotificationsByDefaultEffect', () => {
 
     try {
       renderHookWithProvider(() => useEnableNotificationsByDefaultEffect(), {});
-      await waitFor(() => expect(answered).toHaveBeenCalled());
+      await act(async () => {
+        await jest.runAllTimersAsync();
+      });
 
+      expect(answered).toHaveBeenCalled();
       expect(mocks.hooks.enableNotifications).not.toHaveBeenCalled();
     } finally {
       answered.mockRestore();
