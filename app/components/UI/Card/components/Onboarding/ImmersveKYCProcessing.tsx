@@ -57,7 +57,10 @@ import {
 import { CardProviderIds } from '../../../../../core/Engine/controllers/card-controller/provider-types';
 import { IMMERSVE_SUPPORT_EMAIL, KYC_REDIRECT_URL } from '../../constants';
 import { useCardIntercomSupport } from '../../Views/CardHome/hooks/useCardIntercomSupport';
-import type { ImmersveNextAction } from '../../util/immersvePrerequisites';
+import {
+  autoOpensKycWebview,
+  type ImmersveNextAction,
+} from '../../util/immersvePrerequisites';
 import {
   setImmersveKycOnClose,
   clearImmersveKycOnClose,
@@ -626,17 +629,10 @@ const ImmersveKYCProcessing = () => {
     if (webviewPhase !== 'none' || kycUrl) {
       return;
     }
-    if (nextAction?.type === 'kyc' && !promptHint && !isExpiring) {
+    if (nextAction?.type === 'kyc' && autoOpensKycWebview(ctaHint)) {
       openKycWebview(nextAction.url ?? '');
     }
-  }, [
-    webviewPhase,
-    kycUrl,
-    nextAction,
-    promptHint,
-    isExpiring,
-    openKycWebview,
-  ]);
+  }, [webviewPhase, kycUrl, nextAction, ctaHint, openKycWebview]);
 
   // Re-poll when the webview closes back onto this screen. Exit to the wallet
   // tears this screen down before focus returns, so useFocusEffect cannot be
