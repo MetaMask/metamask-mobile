@@ -733,7 +733,7 @@
     "rewards": "奖励",
     "trending": "探索",
     "money": "Money",
-    "social": "社会"
+    "social": "社交"
   },
   "drawer": {
     "send_button": "发送",
@@ -3509,7 +3509,7 @@
       "gainers": "涨幅榜",
       "losers": "跌幅榜",
       "recently_added": "最近添加",
-      "social_feed": "社会",
+      "social_feed": "社交",
       "live_trades": "实时交易",
       "live_trades_subtitle": "Top traders latest moves",
       "win_rate": "胜率",
@@ -13713,7 +13713,7 @@
       "macro": "宏观",
       "regulatory": "监管",
       "technical": "技术",
-      "social": "社会",
+      "social": "社交",
       "other": "其他"
     }
   },
