@@ -2,7 +2,7 @@ import { selectMfaRecoveryEnabled } from '../../selectors/featureFlagController/
 import { selectSeedlessOnboardingLoginFlow } from '../../selectors/seedlessOnboardingController';
 import type { MfaMethod } from '../../util/identity/mfa/engine/types';
 import ReduxService from '../redux';
-import { createMfaRecoveryService } from './engineBindings';
+import { getMfaRecoveryService } from './engineBindings';
 
 /** Operation named on the Auth approvals recovery setup and updates request. */
 export const PASSWORDLESS_RECOVERY_SETUP_OPERATION =
@@ -40,7 +40,7 @@ export async function syncRecoveryAfterEnroll(
   }
 
   const { verifyMfa } = options;
-  const service = createMfaRecoveryService();
+  const service = getMfaRecoveryService();
 
   if (service.getStatus() === 'NotEnabled') {
     await verifyMfa();
@@ -76,7 +76,7 @@ export async function removePasskeyFromRecovery(
   credentialId: string,
   { verifyMfa }: RemovePasskeyFromRecoveryOptions,
 ): Promise<void> {
-  const service = createMfaRecoveryService();
+  const service = getMfaRecoveryService();
 
   if (service.getStatus() === 'NotEnabled') {
     return;
