@@ -4,10 +4,8 @@ import {
 } from '@metamask/mfa-recovery-controller';
 import { createSiweIdentifier } from '../../Engine/controllers/mfa-recovery-controller/auth/identifier-auth-provider';
 import { createSrpSiweSigner } from '../../Engine/controllers/mfa-recovery-controller/auth/srp-siwe-signer';
-import {
-  IdentifierNotApprovedError,
-  MfaRecoveryService,
-} from './mfa-recovery-service';
+import { MfaRecoveryService } from './mfa-recovery-service';
+import { IdentifierNotApprovedError } from '../../Engine/controllers/mfa-recovery-controller/errors';
 import {
   createMfaRecoveryServiceTestMessenger,
   createTestKeyringController,

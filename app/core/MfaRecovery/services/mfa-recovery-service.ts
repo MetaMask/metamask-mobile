@@ -39,7 +39,10 @@ import {
   getToprfRecoveryConfig,
   RECOVERY_SECRET_LENGTH,
 } from '../../Engine/controllers/mfa-recovery-controller/config';
-import { MfaRecoveryControllerError } from '../../Engine/controllers/mfa-recovery-controller/errors';
+import {
+  IdentifierNotApprovedError,
+  MfaRecoveryControllerError,
+} from '../../Engine/controllers/mfa-recovery-controller/errors';
 import {
   findProvablePasskey,
   getMfaRecoveryStatus,
@@ -129,20 +132,6 @@ export interface MfaRecoveryRunIdentifiers {
    * @throws {IdentifierNotApprovedError} When Auth approved no provable passkey.
    */
   readonly passkeyIdentifier: Identifier;
-}
-
-/** Auth approved no identifier of the requested type for this profile. */
-export class IdentifierNotApprovedError extends MfaRecoveryControllerError {
-  readonly identifierType: Identifier['type'];
-
-  constructor(identifierType: Identifier['type']) {
-    super(
-      `Auth has no approved ${identifierType} identifier for this profile`,
-      'identifier_not_approved',
-    );
-    this.name = 'IdentifierNotApprovedError';
-    this.identifierType = identifierType;
-  }
 }
 
 /**

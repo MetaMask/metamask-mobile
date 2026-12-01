@@ -73,6 +73,8 @@ const DEPENDENCIES_TO_TRANSPILE = [
   // runtime dependencies; Jest must transpile all of them for require().
   'nock',
   '@mswjs/interceptors',
+  // @cubist-labs/cubesigner-sdk is ESM-only ("type": "module"); Jest must transpile it for require().
+  '@cubist-labs',
   '@open-draft/until',
   'rettime',
   'react-native-wagmi-charts',
