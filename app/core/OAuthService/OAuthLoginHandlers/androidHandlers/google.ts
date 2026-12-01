@@ -179,11 +179,11 @@ export class AndroidGoogleLoginHandler extends BaseLoginHandler {
    *
    * @returns LoginHandlerIdTokenResult
    */
-  async login(): Promise<LoginHandlerIdTokenResult> {
+  async login(nonce?: string): Promise<LoginHandlerIdTokenResult> {
     try {
       const result = await signInWithGoogle({
         serverClientId: this.clientId,
-        nonce: this.nonce,
+        nonce: nonce ?? this.nonce,
         autoSelectEnabled: true,
         filterByAuthorizedAccounts: false,
       });
