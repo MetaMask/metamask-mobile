@@ -228,6 +228,26 @@ jest.mock('../../../store/storage-wrapper', () => ({
   removeItem: jest.fn(),
 }));
 
+const mockRecoverLockedVault = jest.fn();
+jest.mock('../../../core/MfaRecovery/engineBindings', () => ({
+  getMfaRecoveryService: (): {
+    recoverLockedVault: (...args: unknown[]) => unknown;
+  } => ({
+    recoverLockedVault: (...args: unknown[]): unknown =>
+      mockRecoverLockedVault(...args),
+  }),
+}));
+
+const mockStorePassword = jest.fn();
+const mockResetPassword = jest.fn();
+jest.mock('../../../core/Authentication', () => ({
+  __esModule: true,
+  default: {
+    storePassword: (...args: unknown[]): unknown => mockStorePassword(...args),
+    resetPassword: (...args: unknown[]): unknown => mockResetPassword(...args),
+  },
+}));
+
 const mockTrackOnboarding = trackOnboarding as jest.Mock;
 const mockUseNetInfo = useNetInfo as jest.Mock;
 const mockCaptureException = captureException as jest.Mock;
@@ -329,6 +349,14 @@ describe('OAuthRehydration', () => {
     mockListActiveSocialLoginMethods.mockReset();
     mockListActiveSocialLoginMethods.mockResolvedValue([]);
     mockVerifyForSocialLogin.mockResolvedValue({});
+    // Locked recovery defaults to "not recovered", so existing post-MFA tests
+    // keep the password step.
+    mockRecoverLockedVault.mockReset();
+    mockRecoverLockedVault.mockResolvedValue(null);
+    mockStorePassword.mockReset();
+    mockStorePassword.mockResolvedValue(undefined);
+    mockResetPassword.mockReset();
+    mockResetPassword.mockResolvedValue(undefined);
     mockTraceDefault();
     (getTraceContextMock as jest.Mock).mockReturnValue(undefined);
   });
@@ -2684,6 +2712,134 @@ describe('OAuthRehydration', () => {
             }),
           }),
         );
+      });
+    });
+
+    it('recovers the locked vault under a generated password and unlocks with biometrics', async () => {
+      await withPlatform('android', async () => {
+        enableMfaFlags();
+        offerDeviceBiometrics(AUTHENTICATION_TYPE.PASSWORD);
+        jest.mocked(authenticateAsync).mockResolvedValue({ success: true });
+        mockVerifyForSocialLogin.mockResolvedValue({
+          verifiedMethod: 'totp',
+          token: { accessToken: 'verification-token' },
+        });
+        const recoveredSecrets = [
+          { type: 'mnemonic', data: new Uint8Array([1]) },
+        ];
+        mockRecoverLockedVault.mockResolvedValueOnce(recoveredSecrets);
+
+        const { queryByTestId } = renderWithProvider(<OAuthRehydration />, {
+          state: mfaState,
+        });
+
+        await finishBiometricDelay();
+
+        const generatedPassword = mockStorePassword.mock.calls[0]?.[0];
+        expect(generatedPassword).toMatch(/^[0-9a-f]{64}$/);
+        expect(mockStorePassword).toHaveBeenCalledWith(
+          generatedPassword,
+          // oxlint-disable-next-line typescript/no-deprecated -- stored legacy auth type, still read from keychain
+          AUTHENTICATION_TYPE.BIOMETRIC,
+        );
+        expect(mockRecoverLockedVault).toHaveBeenCalledWith({
+          password: generatedPassword,
+          verificationAccessToken: 'verification-token',
+        });
+        expect(mockUnlockWallet).toHaveBeenCalledWith(
+          expect.objectContaining({
+            password: generatedPassword,
+            authPreference: expect.objectContaining({
+              // oxlint-disable-next-line typescript/no-deprecated -- stored legacy auth type, still read from keychain
+              currentAuthType: AUTHENTICATION_TYPE.BIOMETRIC,
+            }),
+            recoveredSecrets,
+          }),
+        );
+        expect(mockResetPassword).not.toHaveBeenCalled();
+        expect(
+          queryByTestId(WalletRecoverySelectorsIDs.PASSWORD_SCREEN),
+        ).toBeNull();
+      });
+    });
+
+    it('clears the stored password and shows the password step when locked recovery fails', async () => {
+      await withPlatform('android', async () => {
+        enableMfaFlags();
+        offerDeviceBiometrics(AUTHENTICATION_TYPE.PASSWORD);
+        jest.mocked(authenticateAsync).mockResolvedValue({ success: true });
+        mockVerifyForSocialLogin.mockResolvedValue({
+          verifiedMethod: 'totp',
+          token: { accessToken: 'verification-token' },
+        });
+        mockRecoverLockedVault.mockRejectedValueOnce(new Error('escrow down'));
+
+        const { getByTestId } = renderWithProvider(<OAuthRehydration />, {
+          state: mfaState,
+        });
+
+        await finishBiometricDelay();
+
+        expect(mockStorePassword).toHaveBeenCalledWith(
+          expect.any(String),
+          // oxlint-disable-next-line typescript/no-deprecated -- stored legacy auth type, still read from keychain
+          AUTHENTICATION_TYPE.BIOMETRIC,
+        );
+        expect(mockResetPassword).toHaveBeenCalledTimes(1);
+        expect(mockUnlockWallet).not.toHaveBeenCalled();
+        expect(
+          getByTestId(WalletRecoverySelectorsIDs.PASSWORD_SCREEN),
+        ).toBeOnTheScreen();
+      });
+    });
+
+    it('skips locked recovery when the biometric prompt is declined', async () => {
+      await withPlatform('android', async () => {
+        enableMfaFlags();
+        offerDeviceBiometrics(AUTHENTICATION_TYPE.PASSWORD);
+        jest.mocked(authenticateAsync).mockResolvedValue({
+          success: false,
+          error: 'user_cancel',
+        });
+        mockVerifyForSocialLogin.mockResolvedValue({
+          verifiedMethod: 'totp',
+        });
+
+        const { getByTestId } = renderWithProvider(<OAuthRehydration />, {
+          state: mfaState,
+        });
+
+        await finishBiometricDelay();
+
+        expect(mockStorePassword).not.toHaveBeenCalled();
+        expect(mockRecoverLockedVault).not.toHaveBeenCalled();
+        expect(mockResetPassword).not.toHaveBeenCalled();
+        expect(
+          getByTestId(WalletRecoverySelectorsIDs.PASSWORD_SCREEN),
+        ).toBeOnTheScreen();
+      });
+    });
+
+    it('skips locked recovery without touching the keychain when the MFA flow returns no verification token', async () => {
+      await withPlatform('android', async () => {
+        enableMfaFlags();
+        offerDeviceBiometrics(AUTHENTICATION_TYPE.PASSWORD);
+        jest.mocked(authenticateAsync).mockResolvedValue({ success: true });
+        mockVerifyForSocialLogin.mockResolvedValue({
+          verifiedMethod: 'totp',
+        });
+
+        const { getByTestId } = renderWithProvider(<OAuthRehydration />, {
+          state: mfaState,
+        });
+
+        await finishBiometricDelay();
+
+        expect(mockStorePassword).not.toHaveBeenCalled();
+        expect(mockRecoverLockedVault).not.toHaveBeenCalled();
+        expect(
+          getByTestId(WalletRecoverySelectorsIDs.PASSWORD_SCREEN),
+        ).toBeOnTheScreen();
       });
     });
 

@@ -57,6 +57,11 @@ import {
 } from './oauthLifecycleTracking';
 import ReduxService from '../redux';
 import { setSeedlessOnboarding } from '../../actions/onboarding';
+import {
+  clearCachedIdentifierSession,
+  setCachedIdentifierSession,
+} from '../MfaRecovery/identifierSessionCache';
+import type { IdentifierLoginTokens } from './seedlessTokensViaIdentifierLogin';
 
 /**
  * Normalizes anything thrown during social login to an {@link OAuthError}.
@@ -76,6 +81,8 @@ interface SocialLoginTokens {
   clientId: string;
   userId: string;
   accountName?: string;
+  /** Key-bound session from the same login, for recovery reads. */
+  recoverySession: IdentifierLoginTokens['recoverySession'];
 }
 
 export interface MarketingOptInRequest {
@@ -319,13 +326,12 @@ export class OAuthService {
         });
       },
     );
-    // `tokens.recoverySession` stays unused until recovery with MFA factors
-    // reads it through `MfaRecoveryController.getRecoverySecret`.
     return {
       data: tokens.authResponse,
       clientId: loginHandler.options.clientId,
       userId: tokens.userId,
       accountName: tokens.accountName,
+      recoverySession: tokens.recoverySession,
     };
   }
 
@@ -371,7 +377,7 @@ export class OAuthService {
 
       const authConnection = loginHandler.authConnection;
 
-      const { data, clientId, userId, accountName } =
+      const { data, clientId, userId, accountName, recoverySession } =
         await this.#getSocialLoginTokens(loginHandler, parentTraceContext);
 
       this.updateLocalState({
@@ -396,6 +402,8 @@ export class OAuthService {
           clientId,
         );
         seedlessAuthSuccess = true;
+        // Cache only once seedless authenticate has confirmed the account.
+        setCachedIdentifierSession(recoverySession);
       } catch (error) {
         const errorMessage =
           error instanceof Error ? error.message : 'Unknown error';
@@ -563,6 +571,8 @@ export class OAuthService {
         OAuthErrorType.LoginInProgress,
       );
     }
+    // A new login replaces any session cached by an earlier one.
+    clearCachedIdentifierSession();
     this.updateLocalState({ userClickedRehydration });
     this.#dispatchLogin();
 

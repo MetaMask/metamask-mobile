@@ -23,6 +23,8 @@ import {
   tryGetRegistrationUrl,
 } from './config';
 import { createCubistClientGetter } from './cubist-escrow-provider';
+import { clearCachedIdentifierSession } from '../../../MfaRecovery/identifierSessionCache';
+import { withLockedApprovalFallback } from '../../../MfaRecovery/lockedApprovalMessenger';
 
 /**
  * Earlier preview builds persisted `pendingOperation` as an encrypted JSON
@@ -83,6 +85,7 @@ export const mfaRecoveryControllerInit: MessengerClientInitFunction<
   const clearCaches = (): void => {
     tokenProvider.clear();
     getClient.clear();
+    clearCachedIdentifierSession();
   };
   initMessenger.subscribe('KeyringController:lock', clearCaches);
   initMessenger.subscribe('AuthenticationController:stateChange', (state) => {
@@ -97,7 +100,7 @@ export const mfaRecoveryControllerInit: MessengerClientInitFunction<
   });
 
   const controller = new MfaRecoveryController({
-    messenger: controllerMessenger,
+    messenger: withLockedApprovalFallback(controllerMessenger),
     state: withoutLegacyPendingOperation(persistedState.MfaRecoveryController),
     lockProvider: new RecoveryRegistrationLockProvider({
       baseUrl: tryGetRegistrationUrl(),

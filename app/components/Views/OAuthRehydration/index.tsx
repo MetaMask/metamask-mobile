@@ -120,6 +120,9 @@ import {
 } from './WalletRecovery';
 import type { WalletRecoveryMethod } from './WalletRecovery/WalletRecoveryVerify';
 import { promptPostMfaDeviceBiometrics } from './promptPostMfaDeviceBiometrics';
+import { runLockedRecoveryAfterMfa } from './lockedRecoveryAfterMfa';
+import Authentication from '../../../core/Authentication';
+import { getMfaRecoveryService } from '../../../core/MfaRecovery/engineBindings';
 
 /**
  * Best-effort social identifier pairing before locked MFA verify.
@@ -623,6 +626,10 @@ const OAuthRehydration: React.FC<OAuthRehydrationProps> = ({
   const continueAfterVerifiedInFlightRef = useRef(false);
   /** Arrival verify (OS sheet) is in flight. Hardware back must not leave it. */
   const lockedVerifyInFlightRef = useRef(false);
+  /** Locked recovery unlocked the vault; keep the loader instead of the password step. */
+  const lockedRecoveryUnlockedRef = useRef(false);
+  /** Verification token from the last locked social MFA verify; the recovery's approval bearer. */
+  const lockedVerificationAccessTokenRef = useRef<string | null>(null);
   const { listActiveSocialLoginMethods, verifyForSocialLogin } = useMfa();
 
   const lockedMfaReason = useMemo(
@@ -656,13 +663,55 @@ const OAuthRehydration: React.FC<OAuthRehydrationProps> = ({
     // 2) This prompt = enable device unlock biometrics
     //    Accept or reject → existing password unlock (wallet needs a password today)
     try {
-      postMfaAuthPreferenceRef.current = await promptPostMfaDeviceBiometrics(
+      const authPreference = await promptPostMfaDeviceBiometrics(
         {
           componentAuthenticationType,
           requestBiometricsAccessControlForIOS,
         },
         lastVerifiedMfaMethodRef.current === 'passkey',
       );
+      postMfaAuthPreferenceRef.current = authPreference;
+
+      // Locked recovery: recover the vault with the cached social session and
+      // a generated password kept in the biometric keychain. Any failure falls
+      // through to the password step below.
+      const outcome = await runLockedRecoveryAfterMfa(
+        {
+          recoverLockedVault: async (params) =>
+            getMfaRecoveryService().recoverLockedVault(params),
+          storePassword: async (generatedPassword) => {
+            await Authentication.storePassword(
+              generatedPassword,
+              // oxlint-disable-next-line typescript/no-deprecated -- stored legacy auth type, still read from keychain
+              AUTHENTICATION_TYPE.BIOMETRIC,
+            );
+          },
+          resetPassword: async () => {
+            await Authentication.resetPassword();
+          },
+          unlock: async (unlockParams) => {
+            await unlockWallet({
+              password: unlockParams.password,
+              authPreference: unlockParams.authPreference,
+              recoveredSecrets: unlockParams.recoveredSecrets,
+              onBeforeNavigate: async () => {
+                endTrace({ name: TraceName.OnboardingExistingSocialLogin });
+                endTrace({ name: TraceName.OnboardingJourneyOverall });
+              },
+            });
+          },
+        },
+        {
+          authPreference,
+          verificationAccessToken: lockedVerificationAccessTokenRef.current,
+        },
+      );
+      // 'failed' keeps the chosen biometric preference for the password unlock
+      // below; the keychain entry was already cleared by the helper.
+      if (outcome === 'unlocked') {
+        lockedRecoveryUnlockedRef.current = true;
+        return;
+      }
     } finally {
       continueAfterVerifiedInFlightRef.current = false;
     }
@@ -670,7 +719,11 @@ const OAuthRehydration: React.FC<OAuthRehydrationProps> = ({
     // Existing MetaMask password unlock.
     // Ideal Figma end state is Wallet; password is still required to unlock today.
     setWalletRecoveryStep('password');
-  }, [componentAuthenticationType, requestBiometricsAccessControlForIOS]);
+  }, [
+    componentAuthenticationType,
+    requestBiometricsAccessControlForIOS,
+    unlockWallet,
+  ]);
 
   /**
    * Pre-password locked social MFA via `useMfa`.
@@ -721,10 +774,12 @@ const OAuthRehydration: React.FC<OAuthRehydrationProps> = ({
 
       const highestMethod = allowedMethods[0];
       await exchangeSocialTokenForLockedMfa();
-      await verifyForSocialLogin({
+      const verified = await verifyForSocialLogin({
         reason: lockedMfaReason,
         method: highestMethod,
       });
+      lockedVerificationAccessTokenRef.current =
+        verified.token?.accessToken ?? null;
       Logger.log('OAuthRehydration: locked social MFA', {
         status: 'verified',
         method: highestMethod,
@@ -760,7 +815,11 @@ const OAuthRehydration: React.FC<OAuthRehydrationProps> = ({
     } finally {
       lockedVerifyInFlightRef.current = false;
       setIsListingSocialMfaFactors(false);
-      setWalletRecoveryStep((step) => (step === 'loading' ? 'password' : step));
+      setWalletRecoveryStep((step) =>
+        step === 'loading' && !lockedRecoveryUnlockedRef.current
+          ? 'password'
+          : step,
+      );
     }
   }, [
     canAttemptSocialMfaVerify,
@@ -793,10 +852,12 @@ const OAuthRehydration: React.FC<OAuthRehydrationProps> = ({
       setError(null);
       try {
         await exchangeSocialTokenForLockedMfa();
-        await verifyForSocialLogin({
+        const verified = await verifyForSocialLogin({
           reason: lockedMfaReason,
           method: mfaMethod,
         });
+        lockedVerificationAccessTokenRef.current =
+          verified.token?.accessToken ?? null;
         Logger.log('OAuthRehydration: locked social MFA', {
           status: 'verified',
           method: mfaMethod,

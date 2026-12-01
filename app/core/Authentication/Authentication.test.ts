@@ -8,6 +8,7 @@ import {
 } from '../../constants/storage';
 import {
   SecretType,
+  type SecretMetadata,
   SeedlessOnboardingController,
   SeedlessOnboardingControllerErrorMessage,
   EncAccountDataType,
@@ -5912,6 +5913,40 @@ describe('Authentication', () => {
           passwordToUse,
           undefined,
         );
+      });
+
+      it('rebuilds the wallet from recovered secrets instead of rehydrating', async () => {
+        const recoveredSecrets = [
+          {
+            type: SecretType.Mnemonic,
+            data: new Uint8Array([1]),
+            timestamp: 1,
+            version: 'v1',
+          },
+        ] as unknown as SecretMetadata[];
+        const rehydrateSeedPhraseSpy = jest.spyOn(
+          Authentication,
+          'rehydrateSeedPhrase',
+        );
+        const restoreSpy = jest
+          .spyOn(Authentication, 'restoreWalletFromSeedlessSecrets')
+          .mockResolvedValueOnce();
+
+        await Authentication.unlockWallet({
+          password: passwordToUse,
+          authPreference: {
+            // oxlint-disable-next-line typescript/no-deprecated -- stored legacy auth type, still read from keychain
+            currentAuthType: AUTHENTICATION_TYPE.BIOMETRIC,
+            oauth2Login: true,
+          },
+          recoveredSecrets,
+        });
+
+        expect(restoreSpy).toHaveBeenCalledWith(
+          passwordToUse,
+          recoveredSecrets,
+        );
+        expect(rehydrateSeedPhraseSpy).not.toHaveBeenCalled();
       });
 
       it('syncs password and unlocks wallet when seedless password is outdated', async () => {

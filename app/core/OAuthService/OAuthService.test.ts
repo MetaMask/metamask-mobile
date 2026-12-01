@@ -12,6 +12,10 @@ import {
   getSeedlessTokensViaIdentifierLogin,
   type IdentifierLoginTokens,
 } from './seedlessTokensViaIdentifierLogin';
+import {
+  clearCachedIdentifierSession,
+  getCachedIdentifierSession,
+} from '../MfaRecovery/identifierSessionCache';
 
 const MOCK_JWT_TOKEN =
   'eyJhbGciOiJFUzI1NiIsInR5cCI6IkpXVCJ9.eyJlbWFpbCI6InN3bmFtOTA5QGdtYWlsLmNvbSIsInN1YiI6InN3bmFtOTA5QGdtYWlsLmNvbSIsImlzcyI6Im1ldGFtYXNrIiwiYXVkIjoibWV0YW1hc2siLCJpYXQiOjE3NDUyMDc1NjYsImVhdCI6MTc0NTIwNzg2NiwiZXhwIjoxNzQ1MjA3ODY2fQ.nXRRLB7fglRll7tMzFFCU0u7Pu6EddqEYf_DMyRgOENQ6tJ8OLtVknNf83_5a67kl_YKHFO-0PEjvJviPID6xg';
@@ -487,6 +491,69 @@ describe('OAuth login service', () => {
         });
       },
     );
+  });
+
+  describe('identifier session cache', () => {
+    const cachedIdentifier = {
+      type: 'social' as const,
+      namespace: 'https://accounts.google.com',
+      value: '',
+    };
+    const recoverySessionFor =
+      (): IdentifierLoginTokens['recoverySession'] => ({
+        ...defaultIdentifierLoginTokens().recoverySession,
+        token: {
+          identifier: { ...cachedIdentifier, value: 'provider-subject' },
+          proofPublicKey: new Uint8Array(32),
+          requestHash: 'request-hash',
+          notAfter: Math.floor(Date.now() / 1000) + 300,
+          providerAssertion: MOCK_JWT_TOKEN,
+        },
+      });
+
+    beforeEach(() => {
+      clearCachedIdentifierSession();
+    });
+
+    it('caches the recovery session once seedless authenticate succeeds', async () => {
+      const recoverySession = recoverySessionFor();
+      mockGetSeedlessTokensViaIdentifierLogin.mockResolvedValue({
+        ...defaultIdentifierLoginTokens(),
+        recoverySession,
+      });
+
+      await OAuthLoginService.handleOAuthLogin(mockCreateLoginHandler(), false);
+
+      expect(getCachedIdentifierSession(cachedIdentifier)).toBe(
+        recoverySession,
+      );
+    });
+
+    it('does not cache the recovery session when seedless authenticate fails', async () => {
+      mockAuthenticate.mockRejectedValueOnce(new Error('authenticate failed'));
+
+      await expect(
+        OAuthLoginService.handleOAuthLogin(mockCreateLoginHandler(), false),
+      ).rejects.toThrow('authenticate failed');
+
+      expect(getCachedIdentifierSession(cachedIdentifier)).toBeUndefined();
+    });
+
+    it('clears the cached session when a new login starts', async () => {
+      mockGetSeedlessTokensViaIdentifierLogin.mockResolvedValueOnce({
+        ...defaultIdentifierLoginTokens(),
+        recoverySession: recoverySessionFor(),
+      });
+      await OAuthLoginService.handleOAuthLogin(mockCreateLoginHandler(), false);
+      expect(getCachedIdentifierSession(cachedIdentifier)).toBeDefined();
+      rejectIdentifierLogin(new Error('identifier login failed'));
+
+      await expect(
+        OAuthLoginService.handleOAuthLogin(mockCreateLoginHandler(), false),
+      ).rejects.toThrow();
+
+      expect(getCachedIdentifierSession(cachedIdentifier)).toBeUndefined();
+    });
   });
 
   it('rejects when a login is already in progress', async () => {
