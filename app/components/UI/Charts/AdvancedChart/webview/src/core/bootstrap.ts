@@ -59,6 +59,10 @@ import {
 import { registerTradeMarkerOverlay } from '../overlays/tradeMarkers';
 import { registerTradeMarkerPulseHandler } from '../overlays/tradeMarkers/animation';
 import { attachMarkerHitTest } from '../overlays/tradeMarkers/markerHitTest';
+import {
+  attachNativeMarksSpike,
+  registerNativeMarksSpike,
+} from '../spike/nativeMarksSpike'; // SPIKE(P0) native bar marks
 import { registerFocusTimeOverlay } from '../overlays/focusTime';
 import { registerPositionLinesOverlay } from '../overlays/positionLines';
 import { slbScheduleInitialCentering } from '../overlays/socialLeaderboard';
@@ -145,6 +149,7 @@ export function bootstrap(): ChartConfig {
   });
 
   registerTradeMarkerOverlay();
+  registerNativeMarksSpike();
   registerTradeMarkerPulseHandler();
   registerFocusTimeOverlay();
   registerPositionLinesOverlay();
@@ -190,6 +195,7 @@ export function bootstrap(): ChartConfig {
               attachCrosshairListener(chart);
               attachTapDismiss(widget);
               attachMarkerHitTest(widget, chart);
+              attachNativeMarksSpike(widget, chart);
               attachVisibleRangeListeners(chart);
               chart
                 .selection()

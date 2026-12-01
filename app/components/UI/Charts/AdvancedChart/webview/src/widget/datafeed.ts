@@ -31,6 +31,7 @@ import { fetchOlderBarsFromPriceApi } from '../pagination/priceApi';
 import { requestOlderBarsFromRN } from '../pagination/rnBacked';
 import { slbHandleGetBars } from '../overlays/socialLeaderboard';
 import { getConfiguredPriceDecimals } from './priceFormatter';
+import { spikeGetMarks } from '../spike/nativeMarksSpike'; // SPIKE(P0)
 
 const SUPPORTED_RESOLUTIONS: TVResolution[] = [
   '1',
@@ -129,7 +130,7 @@ export const customDatafeed: TVDatafeed = {
     setTimeout(() => {
       callback({
         supported_resolutions: SUPPORTED_RESOLUTIONS,
-        supports_marks: false,
+        supports_marks: true, // SPIKE(P0) native bar marks
         supports_timescale_marks: false,
         supports_time: true,
       });
@@ -238,6 +239,11 @@ export const customDatafeed: TVDatafeed = {
 
   unsubscribeBars(listenerGuid: string) {
     unregisterRealtimeListener(listenerGuid);
+  },
+
+  // SPIKE(P0) TV only calls getMarks when supports_marks is true (above).
+  getMarks(...args: Parameters<typeof spikeGetMarks>) {
+    spikeGetMarks(...args);
   },
 };
 

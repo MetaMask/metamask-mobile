@@ -313,6 +313,56 @@ describe('findTradeMarkerIdNearPoint — edge cases', () => {
   });
 });
 
+describe('findTradeMarkerIdNearPoint — pixel-X visibility', () => {
+  // 3 bars, last index 2. With barSpacing 100 + width 300:
+  // x(bar) = 300 - (rightOffset + (2 - barIdx) + 0.5) * 100.
+  function makeGeometryChart(rightOffset: number): TVActiveChart {
+    return {
+      // Stale, bar-quantized range that still claims every bar is visible —
+      // the pixel-X rule must win.
+      getVisibleBarsRange: () => ({ from: 1, to: 3 }),
+      getTimeScale: () => ({
+        width: () => 300,
+        barSpacing: () => 100,
+        rightOffset: () => rightOffset,
+      }),
+    } as unknown as TVActiveChart;
+  }
+
+  beforeEach(() => {
+    __resetStateForTests();
+    __resetTradeMarkerStateForTests();
+    __resetMarkerHitTestForTests();
+    setOhlcvData(sampleBars);
+    setMarkers([{ id: 'a', time: 1_000, intent: 'enter' }]);
+    getShapesByMarkerId().set('a', { fill: 'f', ring: 'r' });
+  });
+
+  it('ignores a marker whose candle has scrolled off the left edge', () => {
+    // rightOffset 1 → bar 0 at x = 300 - (1 + 2 + 0.5) * 100 = -50.
+    setWidget(makeWidget(makeGeometryChart(1)));
+    setChartReady(true);
+
+    expect(findTradeMarkerIdNearPoint(1, undefined)).toBeNull();
+  });
+
+  it('ignores a marker whose candle is off the right edge', () => {
+    // rightOffset -3 → bar 0 at x = 300 - (-3 + 2 + 0.5) * 100 = 350.
+    setWidget(makeWidget(makeGeometryChart(-3)));
+    setChartReady(true);
+
+    expect(findTradeMarkerIdNearPoint(1, undefined)).toBeNull();
+  });
+
+  it('still hits a marker whose candle is on-plot near the edge', () => {
+    // rightOffset 0 → bar 0 at x = 300 - 2.5 * 100 = 50.
+    setWidget(makeWidget(makeGeometryChart(0)));
+    setChartReady(true);
+
+    expect(findTradeMarkerIdNearPoint(1, undefined)).toBe('a');
+  });
+});
+
 describe('attachMarkerHitTest', () => {
   beforeEach(() => {
     __resetStateForTests();
