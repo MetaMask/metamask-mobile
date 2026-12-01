@@ -246,6 +246,24 @@ describe('BrowserTab', () => {
       );
     });
 
+    it('goes back when close button is pressed and opened from rewards', async () => {
+      renderWithProvider(<BrowserTab {...mockProps} fromRewards />, {
+        state: mockInitialState,
+      });
+
+      await waitFor(() =>
+        expect(screen.getByTestId('browser-webview')).toBeVisible(),
+      );
+
+      fireEvent.press(screen.getByTestId('browser-tab-close-button'));
+
+      expect(mockNavigation.goBack).toHaveBeenCalledTimes(1);
+      expect(mockNavigation.navigate).not.toHaveBeenCalledWith(
+        Routes.TRENDING_VIEW,
+        expect.anything(),
+      );
+    });
+
     it('goes back when close button is pressed and opened from market insights', async () => {
       renderWithProvider(<BrowserTab {...mockProps} fromMarketInsights />, {
         state: mockInitialState,

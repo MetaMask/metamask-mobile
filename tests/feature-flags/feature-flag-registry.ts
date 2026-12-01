@@ -213,6 +213,17 @@ export const FEATURE_FLAG_REGISTRY: Record<string, FeatureFlagRegistryEntry> = {
     status: FeatureFlagStatus.Active,
   },
 
+  aiSocialPostAppealEnabled: {
+    name: 'aiSocialPostAppealEnabled',
+    type: FeatureFlagType.Remote,
+    inProd: true,
+    productionDefault: {
+      enabled: false,
+      minimumVersion: '8.23.0',
+    },
+    status: FeatureFlagStatus.Active,
+  },
+
   perpsAbtestButtonColor: {
     name: 'perpsAbtestButtonColor',
     type: FeatureFlagType.Remote,
@@ -9728,17 +9739,6 @@ export const FEATURE_FLAG_REGISTRY: Record<string, FeatureFlagRegistryEntry> = {
     inProd: true,
     productionDefault: {
       enabled: false,
-    },
-    status: FeatureFlagStatus.Active,
-  },
-
-  aiSocialPostAppealEnabled: {
-    name: 'aiSocialPostAppealEnabled',
-    type: FeatureFlagType.Remote,
-    inProd: true,
-    productionDefault: {
-      enabled: false,
-      minimumVersion: '8.23.0',
     },
     status: FeatureFlagStatus.Active,
   },
