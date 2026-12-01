@@ -309,7 +309,7 @@ const ProHub = () => {
             </Box>
             <Text
               variant={TextVariant.BodyXs}
-              color={TextColor.TextMuted}
+              color={TextColor.TextAlternative}
               className="mb-6 mt-8"
               testID={ProHubTestIds.DISCLAIMER_TEXT}
             >
