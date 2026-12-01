@@ -203,6 +203,42 @@ describe('RecoveryIdentifierRouter', () => {
       expect.objectContaining({ signature: '0xsig' }),
     );
   });
+
+  describe('without passkey or SIWE dependencies', () => {
+    it('routes social identifiers to the social provider', async () => {
+      const router = new RecoveryIdentifierRouter();
+
+      const result = await router.getKeyBoundIdentifierLogin({
+        identifier: SOCIAL,
+        proofPublicKey,
+        requestHash,
+        notAfter,
+      });
+
+      expect(result.token.providerAssertion).toBe('social-id-token');
+    });
+
+    it.each([
+      ['passkey', PASSKEY],
+      ['siwe', createSiweIdentifier(ADDRESS)],
+    ])('rejects %s identifiers as unsupported', async (type, identifier) => {
+      const router = new RecoveryIdentifierRouter();
+
+      await expect(
+        router.getKeyBoundIdentifierLogin({
+          identifier,
+          proofPublicKey,
+          requestHash,
+          notAfter,
+        }),
+      ).rejects.toEqual(
+        new MfaRecoveryControllerError(
+          `Unsupported recovery identifier type: ${type}`,
+          'unsupported_identifier_type',
+        ),
+      );
+    });
+  });
 });
 
 describe('SiweIdentifierAuthProvider', () => {
