@@ -38,8 +38,14 @@ import needsReviewDeposit from '../../contracts/v1/fixtures/funding-contract/nee
 import transferReportedDeposit from '../../contracts/v1/fixtures/funding-contract/transfer-reported.json';
 import { makeFailedDeposit } from '../../funding/deposit/testUtils';
 import { encodeUsdcTransfer } from '../../funding/deposit/usdcTransfer';
+import type { TransactionMeta } from '@metamask/transaction-controller';
+import {
+  TransactionStatus,
+  TransactionType,
+} from '@metamask/transaction-controller';
 import {
   clearAllSessionDepositTransfers,
+  depositTransferRequestId,
   recordSessionDepositTransfer,
 } from '../../funding';
 import { strings } from '../../../../../../locales/i18n';
@@ -444,7 +450,9 @@ describe('PredictHome', () => {
       });
       await view.findByTestId(PredictHomeTestIds.BALANCE_AMOUNT);
       // Search is gated on the Venue catalog read.
-      expect(await view.findByTestId(PredictHomeTestIds.SEARCH)).toBeOnTheScreen();
+      expect(
+        await view.findByTestId(PredictHomeTestIds.SEARCH),
+      ).toBeOnTheScreen();
 
       expect(view.queryByTestId(FLOATING_HEADER_FADE_TEST_ID)).toBeNull();
       expect(
@@ -594,7 +602,9 @@ describe('PredictHome', () => {
     const view = renderPredictNext();
     await view.findByTestId(PredictHomeTestIds.BALANCE_AMOUNT);
     // Add funds is gated on the Venue catalog read.
-    expect(await view.findByTestId(PredictHomeTestIds.ADD_FUNDS)).toBeOnTheScreen();
+    expect(
+      await view.findByTestId(PredictHomeTestIds.ADD_FUNDS),
+    ).toBeOnTheScreen();
     expect(portfolioActionOrder(view)).toEqual([
       PredictHomeTestIds.POSITIONS,
       PredictHomeTestIds.ADD_FUNDS,
@@ -3181,6 +3191,32 @@ describe('PredictHome', () => {
         );
         configurePredictNextFeeds({ depositStatus: awaitingTransferDeposit });
         configurePredictNextCatalog(catalogState);
+        // The resume path reads the submitted transfer from the wallet's
+        // transactions, not only from the in-session record; seed it so the
+        // enable state and the report cannot be undone by a stray clear of
+        // the session record left by another test's pipeline.
+        Engine.context.TransactionController.state.transactions = [
+          {
+            id: 'tx-submitted-match',
+            chainId: awaitingTransferDeposit.chainId,
+            status: TransactionStatus.submitted,
+            hash: txHash,
+            time: Date.parse(awaitingTransferDeposit.createdAt) - 300_000,
+            type: TransactionType.tokenMethodTransfer,
+            requestId: depositTransferRequestId(
+              awaitingTransferDeposit.operationId,
+            ),
+            txParams: {
+              from: '0x0000000000000000000000000000000000000001',
+              to: awaitingTransferDeposit.next.tokenContract,
+              data: encodeUsdcTransfer(
+                awaitingTransferDeposit.next.depositAddress,
+                awaitingTransferDeposit.next.amount as PredictAmount,
+              ),
+              value: '0x0',
+            },
+          } as unknown as TransactionMeta,
+        ];
         const addTxSpy = jest.spyOn(
           Engine.context.TransactionController,
           'addTransaction',
