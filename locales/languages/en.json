@@ -1323,6 +1323,7 @@
       "benefit_delete_title": "Delete anytime",
       "benefit_delete_description": "Delete your verification anytime in Settings.",
       "agreement": "By continuing, I agree to the MetaMask {{termsOfUse}}, acknowledge the MetaMask {{privacyNotice}} and consent to MetaMask storing and transferring my information to idOS.",
+      "agreement_kalshi": "By continuing, I agree to the MetaMask {{termsOfUse}}, acknowledge the MetaMask {{privacyNotice}} and consent to MetaMask storing and transferring my information to idOS and Kalshi.",
       "agreement_terms_of_use": "Terms of Use",
       "agreement_privacy_notice": "Privacy Notice",
       "disclaimers_error": "Couldn't load the terms and conditions.",
@@ -1388,6 +1389,51 @@
       "details_description": "Make sure your information matches your documents",
       "button": "Contact support",
       "retry_button": "Try again"
+    },
+    "kalshi_onboarding": {
+      "back": "Back",
+      "check_again": "Check again",
+      "generic_error": "Something went wrong.",
+      "error_title": "Can’t finish setup",
+      "error_body": "Something went wrong with this step. Try again in a moment.",
+      "continue": "Continue",
+      "confirm_with_metamask": "Confirm with MetaMask",
+      "confirm_body": "MetaMask confirms it’s you. Then you choose the email for Kalshi.",
+      "confirm_done_body": "MetaMask confirmed you. Continue to the terms.",
+      "mfa_email_unconfirmed": "MetaMask couldn’t confirm your email.",
+      "mfa_step_stuck": "MetaMask confirmed you, but setup didn’t move on. Try again.",
+      "kalshi_terms_title": "Kalshi terms",
+      "kalshi_terms_body": "Review Kalshi’s agreements to open a Kalshi account.",
+      "accept_and_submit": "Accept and submit",
+      "email_title": "Your email",
+      "email_body": "Kalshi creates your account with this email and sends you a code. It can differ from your MetaMask email.",
+      "email_code_title": "Check your email",
+      "email_code_body": "Enter the code Kalshi sent to your email.",
+      "verify_email": "Verify email",
+      "send_new_code": "Send a new code",
+      "use_another_email": "Use another email",
+      "phone_title": "Your phone",
+      "phone_body": "Kalshi texts a code to this number. Demo: {{phone}}.",
+      "phone_code_title": "Check your phone",
+      "phone_code_body": "Enter the code Kalshi texted you. Demo: {{code}}.",
+      "send_code": "Send code",
+      "verify_phone": "Verify phone",
+      "use_another_number": "Use another number",
+      "sumsub_title": "Verify your identity",
+      "sumsub_body": "Scan an ID and take a selfie with SumSub. idOS shares the result with Kalshi.",
+      "start_verification": "Start verification",
+      "sumsub_failed": "SumSub could not finish.",
+      "errors": {
+        "invalid_or_expired_code": "That code is wrong or has expired. Check it and try again, or send a new code.",
+        "signed_request_rejected": "Kalshi couldn’t confirm this request. Try again.",
+        "signed_request_sub_mismatch": "This Kalshi sign-in doesn’t match your MetaMask account. Sign out of MetaMask, sign back in, and try again.",
+        "signed_request_email_mismatch": "Kalshi has to be linked to the email you confirmed with MetaMask. Enter that address and try again.",
+        "signed_request_a2t_invalid": "MetaMask couldn’t prove your Kalshi sign-in. Try again.",
+        "account_exists": "This phone number already has a Kalshi account. Linking an existing account isn’t supported yet.",
+        "relay_unavailable": "The verification service is unavailable. Try again in a moment.",
+        "not_found": "Kalshi couldn’t find this sign-up. Try again, and contact support if it keeps happening. (not_found)",
+        "unknown_code": "MetaMask couldn’t send this request to Kalshi. Try again. ({{code}})"
+      }
     }
   },
   "social": {
@@ -4140,8 +4186,34 @@
       "open_section": "View {{title}}"
     },
     "get_started_banner": {
-      "title": "Get started in a few steps",
-      "body": "Verify your identity and sign in with Kalshi to trade prediction markets."
+      "get_started": {
+        "title": "Get started in a few steps",
+        "description": "Verify your identity and sign in with Kalshi to trade prediction markets.",
+        "action": "Get started"
+      },
+      "need_more_info": {
+        "title": "Finish verifying your identity",
+        "description": "Pick up where you left off. Kalshi still needs a few details from you.",
+        "action": "Continue"
+      },
+      "step_up": {
+        "title": "Verify ID to keep trading",
+        "description": "Kalshi needs to confirm your identity before you can continue. It takes a few minutes.",
+        "action": "Continue"
+      },
+      "verifying": {
+        "title": "Verifying your identity",
+        "description": "We’re reviewing your details. We’ll let you know when the check is complete."
+      },
+      "cant_verify": {
+        "title": "We can’t verify your identity",
+        "description": "Prediction markets aren’t available to you right now.",
+        "action": "Learn more"
+      },
+      "verified": {
+        "title": "Identity verified",
+        "description": "You’re all set. Start predicting what happens next."
+      }
     },
     "up_down": {
       "section_title": "Crypto",
