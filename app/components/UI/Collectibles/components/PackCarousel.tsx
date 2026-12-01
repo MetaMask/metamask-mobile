@@ -1,5 +1,13 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Linking, useWindowDimensions } from 'react-native';
+import Animated, {
+  Easing,
+  cancelAnimation,
+  useAnimatedStyle,
+  useSharedValue,
+  withRepeat,
+  withTiming,
+} from 'react-native-reanimated';
 import {
   Carousel,
   type CarouselAnimation,
@@ -42,11 +50,36 @@ const keyExtractor = (pack: AvailablePopularPack) => pack.code;
 function PackCarouselItem({
   pack,
   onPress,
+  isFocused,
 }: {
   pack: AvailablePopularPack;
   onPress: () => void;
+  isFocused: boolean;
 }) {
   const imageUrl = pack.imageUrl;
+  const translateY = useSharedValue(0);
+  const bobStyle = useAnimatedStyle(() => ({
+    transform: [{ translateY: translateY.value }],
+  }));
+
+  useEffect(() => {
+    cancelAnimation(translateY);
+
+    if (isFocused) {
+      translateY.value = -3;
+      translateY.value = withRepeat(
+        withTiming(3, {
+          duration: 1800,
+          easing: Easing.inOut(Easing.sin),
+        }),
+        -1,
+        true,
+      );
+      return;
+    }
+
+    translateY.value = withTiming(0, { duration: 250 });
+  }, [isFocused, translateY]);
 
   return (
     <Pressable
@@ -57,14 +90,16 @@ function PackCarouselItem({
       testID={collectiblesTestIds.packCarouselPack(pack.code)}
     >
       {imageUrl && (
-        <View className="h-[420px] w-[250px]">
-          <Image
-            source={{ uri: imageUrl }}
-            contentFit="contain"
-            className="flex-1"
-            testID={collectiblesTestIds.packCarouselPackArt(pack.code)}
-          />
-        </View>
+        <Animated.View style={bobStyle}>
+          <View className="h-[420px] w-[250px]">
+            <Image
+              source={{ uri: imageUrl }}
+              contentFit="contain"
+              className="flex-1"
+              testID={collectiblesTestIds.packCarouselPackArt(pack.code)}
+            />
+          </View>
+        </Animated.View>
       )}
     </Pressable>
   );
@@ -144,7 +179,11 @@ function PackCarouselContent({ packs }: Props) {
     item,
     index: itemIndex,
   }: CarouselRenderItemInfo<AvailablePopularPack>) => (
-    <PackCarouselItem pack={item} onPress={() => focusPack(itemIndex)} />
+    <PackCarouselItem
+      pack={item}
+      onPress={() => focusPack(itemIndex)}
+      isFocused={itemIndex === index}
+    />
   );
 
   return (
