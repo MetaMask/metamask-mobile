@@ -17,8 +17,6 @@ export interface AlsoIncludedItem {
   id: string;
   iconName: IconName;
   titleKey: string;
-  subtitleKey: string;
-  badgeKey?: string;
 }
 
 // TODO: replace with real API data once the membership endpoint is available.
@@ -35,14 +33,11 @@ export const ALSO_INCLUDED_ITEMS: AlsoIncludedItem[] = [
     id: 'transaction_protection',
     iconName: IconName.SecurityTick,
     titleKey: 'pro_hub.also_included.transaction_protection.title',
-    subtitleKey: 'pro_hub.also_included.transaction_protection.subtitle',
-    badgeKey: 'pro_hub.also_included.transaction_protection.badge',
   },
   {
     id: 'priority_support',
-    iconName: IconName.Call,
+    iconName: IconName.Messages,
     titleKey: 'pro_hub.also_included.priority_support.title',
-    subtitleKey: 'pro_hub.also_included.priority_support.subtitle',
   },
 ];
 

@@ -867,11 +867,6 @@ describe('ProHub', () => {
 
         expect(row).toBeOnTheScreen();
         expect(row).toHaveTextContent(toRegex(strings(item.titleKey)));
-        expect(row).toHaveTextContent(toRegex(strings(item.subtitleKey)));
-
-        if (item.badgeKey) {
-          expect(row).toHaveTextContent(toRegex(strings(item.badgeKey)));
-        }
       });
 
       expect(getByTestId(ProHubTestIds.DISCLAIMER_TEXT)).toHaveTextContent(

@@ -11,7 +11,6 @@ import {
   Button,
   ButtonSize,
   ButtonVariant,
-  FontWeight,
   IconName,
   SectionDivider,
   Text,
@@ -290,13 +289,12 @@ const ProHub = () => {
           <Box testID={ProHubTestIds.ALSO_INCLUDED_SECTION}>
             <Box className="gap-y-6">
               <Text
-                variant={TextVariant.HeadingMd}
-                fontWeight={FontWeight.Bold}
+                variant={TextVariant.HeadingLg}
                 color={TextColor.TextDefault}
               >
                 {strings('pro_hub.also_included.title')}
               </Text>
-              <Box className="gap-y-3">
+              <Box className="gap-y-6">
                 {ALSO_INCLUDED_ITEMS.map((item) => (
                   <AlsoIncludedRow
                     key={item.id}
@@ -306,24 +304,23 @@ const ProHub = () => {
                 ))}
               </Box>
             </Box>
-            <SectionDivider className="mb-8" />
+            <Text
+              variant={TextVariant.BodyXs}
+              color={TextColor.TextMuted}
+              className="my-8"
+              testID={ProHubTestIds.DISCLAIMER_TEXT}
+            >
+              {strings('pro_hub.also_included.disclaimer')}
+            </Text>
             <Button
               variant={ButtonVariant.Secondary}
               size={ButtonSize.Lg}
               onPress={handleManageMembership}
               isFullWidth
               testID={ProHubTestIds.MANAGE_BUTTON}
-              className="mb-8"
             >
               {strings('pro_hub.manage_membership')}
             </Button>
-            <Text
-              variant={TextVariant.BodyXs}
-              color={TextColor.TextMuted}
-              testID={ProHubTestIds.DISCLAIMER_TEXT}
-            >
-              {strings('pro_hub.also_included.disclaimer')}
-            </Text>
           </Box>
         </ScrollView>
       )}
