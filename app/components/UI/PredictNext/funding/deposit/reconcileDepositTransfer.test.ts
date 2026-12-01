@@ -423,6 +423,108 @@ describe('waitForPendingDepositTransaction', () => {
     expect(listenerCount()).toBe(0);
   });
 
+  it('resolves when the confirmed event carries the hash', async () => {
+    const { messenger, emit, listenerCount } = createMessenger();
+    const currentTx = makeTx({
+      id: 'tx-1',
+      status: TransactionStatus.signed,
+      hash: undefined,
+    });
+
+    const promise = waitForPendingDepositTransaction({
+      txId: 'tx-1',
+      fallbackChainId: 8453,
+      shouldPresentConfirmation: false,
+      presentConfirmation: jest.fn(),
+      getTransaction: () => currentTx,
+      messenger,
+    });
+
+    emit(
+      'TransactionController:transactionConfirmed',
+      makeTx({ id: 'tx-1', status: TransactionStatus.confirmed, hash: HASH_1 }),
+    );
+
+    await expect(promise).resolves.toStrictEqual({
+      txHash: HASH_1,
+      chainId: 8453,
+      to: USDC,
+      data: DATA,
+    });
+    expect(listenerCount()).toBe(0);
+  });
+
+  it.each([
+    'TransactionController:transactionSubmitted',
+    'TransactionController:transactionConfirmed',
+  ] as const)(
+    'ignores %s for another transaction and keeps waiting',
+    async (event) => {
+      const { messenger, emit, listenerCount } = createMessenger();
+      const currentTx = makeTx({
+        id: 'tx-1',
+        status: TransactionStatus.signed,
+        hash: undefined,
+      });
+      const other = makeTx({
+        id: 'tx-2',
+        status: TransactionStatus.submitted,
+        hash: HASH_1,
+      });
+
+      const promise = waitForPendingDepositTransaction({
+        txId: 'tx-1',
+        fallbackChainId: 8453,
+        shouldPresentConfirmation: false,
+        presentConfirmation: jest.fn(),
+        getTransaction: () => currentTx,
+        messenger,
+      });
+
+      emit(
+        event,
+        event === 'TransactionController:transactionConfirmed'
+          ? other
+          : { transactionMeta: other },
+      );
+
+      expect(listenerCount()).toBeGreaterThan(0);
+      emit('TransactionController:transactionRejected', {
+        transactionMeta: makeTx({
+          id: 'tx-1',
+          status: TransactionStatus.rejected,
+          hash: undefined,
+        }),
+      });
+      await expect(promise).rejects.toMatchObject({ code: 4001 });
+    },
+  );
+
+  it('re-reads a confirmed transaction that arrives without a hash', async () => {
+    const { messenger, emit } = createMessenger();
+    const currentTx = makeTx({
+      id: 'tx-1',
+      status: TransactionStatus.signed,
+      hash: undefined,
+    });
+
+    const promise = waitForPendingDepositTransaction({
+      txId: 'tx-1',
+      fallbackChainId: 8453,
+      shouldPresentConfirmation: false,
+      presentConfirmation: jest.fn(),
+      getTransaction: () => currentTx,
+      messenger,
+    });
+
+    emit(
+      'TransactionController:transactionConfirmed',
+      makeTx({ id: 'tx-1', status: TransactionStatus.failed, hash: undefined }),
+    );
+
+    await expect(promise).rejects.toThrow('Deposit transaction failed');
+  });
+
   it('rejects with a user-rejection code when the pending transaction is rejected', async () => {
     const { messenger, emit, listenerCount } = createMessenger();
     const currentTx = makeTx({
