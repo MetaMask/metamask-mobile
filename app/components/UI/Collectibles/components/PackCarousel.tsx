@@ -212,6 +212,14 @@ function PackCarouselContent({ packs }: Props) {
         itemAnimation={animateItem}
         animation={springAnimation}
         onSnapToItem={setIndex}
+        onProgressChange={(progress) => {
+          const nextIndex =
+            ((Math.round(progress) % packs.length) + packs.length) %
+            packs.length;
+          setIndex((currentIndex) =>
+            currentIndex === nextIndex ? currentIndex : nextIndex,
+          );
+        }}
         onConfigurePanGesture={configurePanGesture}
         style={tw.style('h-[440px] w-full')}
         testID={collectiblesTestIds.packCarouselCarousel}
