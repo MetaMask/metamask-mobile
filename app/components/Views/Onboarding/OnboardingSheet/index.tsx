@@ -149,7 +149,7 @@ const OnboardingSheet = ({
       {showImportOptions ? (
         <>
           <BottomSheetHeader>
-            <Text variant={TextVariant.HeadingSm}>
+            <Text variant={TextVariant.HeadingSm} accessibilityRole="header">
               {strings('onboarding.import_wallet_options_title')}
             </Text>
           </BottomSheetHeader>

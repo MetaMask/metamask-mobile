@@ -7,6 +7,8 @@ import {
   AvatarIcon,
   AvatarIconSeverity,
   AvatarIconSize,
+  BottomSheet,
+  BottomSheetHeader,
   Box,
   Icon,
   IconColor,
@@ -17,6 +19,7 @@ import {
   Text,
   TextVariant,
   TitleStandard,
+  type BottomSheetRef,
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 
@@ -28,10 +31,6 @@ import { IMetaMetricsEvent } from '../../../core/Analytics/MetaMetrics.types';
 import { useAnalytics } from '../../../components/hooks/useAnalytics/useAnalytics';
 import { selectAddDeviceSyncEnabled } from '../../../selectors/featureFlagController/addDeviceSync';
 import HeaderStandardGlass from '../../../component-library/components-temp/HeaderStandardGlass';
-import BottomSheet, {
-  BottomSheetRef,
-} from '../../../component-library/components/BottomSheets/BottomSheet';
-import BottomSheetHeader from '../../../component-library/components/BottomSheets/BottomSheetHeader';
 import { AddWalletTestIds } from './AddWallet.testIds';
 
 interface ActionConfig {
@@ -206,12 +205,11 @@ const AddWallet = () => {
       {hasMultipleImportMethods && showImportOptions ? (
         <BottomSheet
           ref={importOptionsSheetRef}
-          shouldNavigateBack={false}
-          onClose={() => setShowImportOptions(false)}
+          goBack={() => setShowImportOptions(false)}
           testID={AddWalletTestIds.IMPORT_OPTIONS_SHEET}
         >
           <BottomSheetHeader>
-            <Text variant={TextVariant.HeadingSm}>
+            <Text variant={TextVariant.HeadingSm} accessibilityRole="header">
               {strings('onboarding.import_wallet_options_title')}
             </Text>
           </BottomSheetHeader>
