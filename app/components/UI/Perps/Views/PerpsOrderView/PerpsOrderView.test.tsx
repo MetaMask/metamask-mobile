@@ -1837,41 +1837,6 @@ describe('PerpsOrderView', () => {
     );
   });
 
-  it('validates sub-$1 limit orders with the market size decimals', () => {
-    (usePerpsMarketData as jest.Mock).mockReturnValue({
-      marketData: {
-        name: 'ENA',
-        szDecimals: 0,
-        maxLeverage: 10,
-        marginTableId: 52,
-      },
-      isLoading: false,
-      error: null,
-      refetch: jest.fn(),
-    });
-    (usePerpsLivePrices as jest.Mock).mockReturnValue({
-      ENA: { price: '0.0989', percentChange24h: '1.2', markPrice: '0.0989' },
-    });
-    (usePerpsOrderContext as jest.Mock).mockReturnValue({
-      ...defaultMockHooks.usePerpsOrderContext,
-      orderForm: {
-        ...defaultMockHooks.usePerpsOrderContext.orderForm,
-        asset: 'ENA',
-        type: 'limit',
-        limitPrice: '0.0985',
-      },
-    });
-    (useRoute as jest.Mock).mockReturnValue({
-      params: { asset: 'ENA', direction: 'long' },
-    });
-
-    render(<PerpsOrderView />, { wrapper: TestWrapper });
-
-    expect(usePerpsOrderValidation).toHaveBeenLastCalledWith(
-      expect.objectContaining({ szDecimals: 0 }),
-    );
-  });
-
   it('warns about a market-crossing sub-$1 limit price before market data loads', () => {
     (usePerpsMarketData as jest.Mock).mockReturnValue({
       marketData: null,

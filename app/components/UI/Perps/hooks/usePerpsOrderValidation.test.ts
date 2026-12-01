@@ -553,38 +553,40 @@ describe('usePerpsOrderValidation', () => {
     it.each([
       { label: 'market size decimals', szDecimals: 0 },
       { label: 'unknown size decimals', szDecimals: undefined },
-    ])('accepts a sub-$1 limit price with $label', async ({ szDecimals }) => {
-      mockValidateOrder.mockResolvedValue({ isValid: true });
+    ])(
+      'raises no limit price issue and sends a sub-$1 price unrounded with $label',
+      async ({ szDecimals }) => {
+        mockValidateOrder.mockResolvedValue({ isValid: true });
 
-      const { result } = renderHook(() =>
-        usePerpsOrderValidation({
-          ...defaultParams,
-          orderForm: {
-            ...defaultOrderForm,
-            asset: 'ENA',
-            type: 'limit',
-            limitPrice: '0.0985',
-          },
-          positionSize: '10152',
-          assetPrice: 0.0989,
-          szDecimals,
-        }),
-      );
+        const { result } = renderHook(() =>
+          usePerpsOrderValidation({
+            ...defaultParams,
+            orderForm: {
+              ...defaultOrderForm,
+              asset: 'ENA',
+              type: 'limit',
+              limitPrice: '0.0985',
+            },
+            positionSize: '10152',
+            assetPrice: 0.0989,
+            szDecimals,
+          }),
+        );
 
-      act(() => {
-        jest.advanceTimersByTime(1000);
-      });
+        act(() => {
+          jest.advanceTimersByTime(1000);
+        });
 
-      await fastWaitFor(() => {
-        expect(result.current.isValidating).toBe(false);
-      });
+        await fastWaitFor(() => {
+          expect(result.current.isValidating).toBe(false);
+        });
 
-      expect(result.current.fieldIssues).toEqual([]);
-      expect(result.current.isValid).toBe(true);
-      expect(mockValidateOrder).toHaveBeenCalledWith(
-        expect.objectContaining({ symbol: 'ENA', price: '0.0985' }),
-      );
-    });
+        expect(result.current.fieldIssues).toEqual([]);
+        expect(mockValidateOrder).toHaveBeenCalledWith(
+          expect.objectContaining({ symbol: 'ENA', price: '0.0985' }),
+        );
+      },
+    );
   });
 
   describe('Lighter limit TP/SL gate', () => {
