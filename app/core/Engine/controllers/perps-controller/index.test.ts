@@ -117,6 +117,7 @@ describe('perps controller init', () => {
     // Extension behavior (closed, left).
     expect(perpsControllerState).toEqual({
       ...defaultPerpsControllerState,
+      activeProvider: 'aggregated',
       proLayoutPreferences: {
         ...defaultPerpsControllerState.proLayoutPreferences,
         orderBookExpanded: true,
@@ -201,7 +202,31 @@ describe('perps controller init', () => {
     const perpsControllerState =
       perpsControllerClassMock.mock.calls[0][0].state;
 
-    expect(perpsControllerState).toStrictEqual(initialPerpsControllerState);
+    expect(perpsControllerState).toStrictEqual({
+      ...initialPerpsControllerState,
+      activeProvider: 'aggregated',
+    });
+  });
+
+  it('overrides a persisted single-provider selection with aggregated mode', () => {
+    const defaultPerpsControllerState = jest
+      .requireActual('@metamask/perps-controller/PerpsController')
+      .getDefaultPerpsControllerState();
+    initRequestMock.persistedState = {
+      ...initRequestMock.persistedState,
+      PerpsController: {
+        ...defaultPerpsControllerState,
+        activeProvider: 'lighter',
+        hasExplicitProviderSelection: true,
+      },
+    };
+
+    perpsControllerInit(initRequestMock);
+
+    const perpsControllerState =
+      perpsControllerClassMock.mock.calls[0][0].state;
+    expect(perpsControllerState?.activeProvider).toBe('aggregated');
+    expect(perpsControllerState?.hasExplicitProviderSelection).toBe(false);
   });
 });
 

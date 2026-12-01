@@ -38,7 +38,6 @@ export type PerpsModalsNavigationParamList = {
   PerpsCloseAllPositions: undefined;
   PerpsCancelAllOrders: undefined;
   PerpsCrossMarginWarning: undefined;
-  PerpsSelectProvider: undefined;
   PerpsModeSelection: undefined;
   PerpsOutreachDetails: undefined;
   PerpsSharePosition: PerpsStackParamList['PerpsPnlHeroCard'] & {
@@ -471,7 +470,6 @@ export type PerpsStackParamList = {
   PerpsCancelAllOrders: undefined;
   PerpsTooltip: undefined;
   PerpsCrossMarginWarning: undefined;
-  PerpsSelectProvider: undefined;
   ConfirmationPayWithModal: undefined;
   ConfirmationPayWithBottomSheet: undefined;
 
