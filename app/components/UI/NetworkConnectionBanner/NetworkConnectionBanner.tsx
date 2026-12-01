@@ -296,7 +296,7 @@ export const NetworkConnectionBannerContent = ({
       <BannerBase
         testID={SLOW_NETWORK_BANNER_TEST_ID}
         backgroundColor={BoxBackgroundColor.BackgroundSection}
-        twClassName="rounded-2xl"
+        className="rounded-2xl"
         startAccessory={
           <Icon
             name={IconName.Wifi}
@@ -337,7 +337,7 @@ export const NetworkConnectionBannerContent = ({
   return (
     <BannerBase
       backgroundColor={backgroundColor}
-      twClassName="rounded-2xl"
+      className="rounded-2xl"
       startAccessory={
         <icon.component
           name={icon.name}

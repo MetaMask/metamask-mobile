@@ -132,6 +132,9 @@ const Header = () => {
                   fontWeight={FontWeight.Regular}
                   color={TextColor.ErrorDefault}
                   numberOfLines={1}
+                  // The period keeps its width; the Competition beside it is the
+                  // text that gives way, so "End of 4th Quarter" is never cut.
+                  className="shrink-0"
                 >
                   {liveText}
                 </Text>
@@ -326,7 +329,9 @@ const TeamOutcomeRow = ({
             fontWeight={FontWeight.Medium}
             color={TextColor.TextDefault}
             numberOfLines={1}
-            className="min-w-[24px] shrink-0 text-right"
+            // 32px holds three tabular digits, so a three-digit score never
+            // spills into the Team label or the pill beside it.
+            className="min-w-[32px] shrink-0 text-right tabular-nums"
             testID={`predict-next-game-score-${event.id}-${selection}`}
           >
             {score}
@@ -404,7 +409,7 @@ const DrawOutcomeRow = ({
         </Box>
         {hasScore ? (
           <Box
-            className="min-w-[24px] shrink-0"
+            className="min-w-[32px] shrink-0"
             accessibilityElementsHidden
             importantForAccessibility="no-hide-descendants"
             testID={`predict-next-game-score-spacer-${event.id}-draw`}

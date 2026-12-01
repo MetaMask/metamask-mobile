@@ -45,6 +45,7 @@ process.env.MM_CARD_BAANX_API_CLIENT_KEY = 'test-api-key';
 const isReassureRun = process.env.REASSURE === 'true';
 
 const DEPENDENCIES_TO_TRANSPILE = [
+  '@metamask/mfa-recovery-controller',
   '@react-native',
   'react-native',
   'redux-persist-filesystem',
@@ -171,6 +172,7 @@ const DEPENDENCIES_TO_TRANSPILE = [
   '@metamask/design-system-twrnc-preset',
   '@metamask/design-system-react-native',
   '@metamask/messenger',
+  '@metamask/mfa-recovery-controller',
   '@metamask/native-utils',
   '@metamask/perps-controller',
   '@metamask/json-rpc-engine',
