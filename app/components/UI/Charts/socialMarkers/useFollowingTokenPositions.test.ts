@@ -3,10 +3,8 @@ import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useSelector } from 'react-redux';
 import { fetchFollowingTokenPositions } from './fetchFollowingTokenPositions';
-import {
-  MAX_FOLLOWING_POSITIONS_PAGES,
-  useFollowingTokenPositions,
-} from './useFollowingTokenPositions';
+import { useFollowingTokenPositions } from './useFollowingTokenPositions';
+import { MAX_FOLLOWING_POSITIONS_PAGES } from './constants';
 import type {
   FollowingPositionItem,
   FollowingTokenPositionsResponse,

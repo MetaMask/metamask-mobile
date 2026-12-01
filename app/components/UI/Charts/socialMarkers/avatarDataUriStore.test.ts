@@ -1,12 +1,14 @@
 import {
-  AVATAR_DATA_URI_EMIT_INTERVAL_MS,
   clearAvatarDataUris,
   ensureAvatarDataUris,
   flushAvatarDataUris,
   getAvatarDataUrisSnapshot,
-  MAX_CACHED_AVATAR_DATA_URIS,
   subscribeAvatarDataUris,
 } from './avatarDataUriStore';
+import {
+  AVATAR_DATA_URI_EMIT_INTERVAL_MS,
+  MAX_CACHED_AVATAR_DATA_URIS,
+} from './constants';
 
 const dataUriFor = (url: string): string => `data:image/png;base64,${url}`;
 

@@ -72,45 +72,26 @@ import {
   type AvatarCluster,
 } from './state';
 import {
-  AVATAR_SIZE,
   bucketByCandle,
   fanStepPx,
   mergeOverlappingGroups,
   planGroupRender,
   type MarkerLayout,
 } from './grouping';
-
-const OVERLAY_ID = 'avatar-marker-overlay';
-/** Buy(+)/sell(−) badge diameter (px), shown on every marker. */
-const BADGE_SIZE = 14;
-/** Group-count disc diameter (px). Rendered as a standalone circle centered at
- * the bottom of an overlapping bunch, slightly smaller than a face so it reads
- * as a distinct counter beneath the group. */
-const COUNT_BADGE_SIZE = AVATAR_SIZE - 4;
-/** Debounce for re-positioning after a settled pan/zoom/pagination. */
-const REFRESH_DEBOUNCE_MS = 120;
-/** Gap (px) between the candle's high and the bottom edge of the avatar. */
-const MARKER_GAP_PX = 10;
-/** Breathing room (px) kept between a face's top edge and the pane top. */
-const TOP_EDGE_PAD_PX = 2;
-/**
- * Pixels the overlay needs above the highest visible price: gap + one face +
- * edge padding. Reserved through TradingView's auto-scale top margin (see
- * widget/paneMargins.ts) so the highest candle's avatars are never clipped.
- * The count disc hangs BELOW the faces, so it needs no headroom.
- */
-const RESERVED_TOP_PX = MARKER_GAP_PX + AVATAR_SIZE + TOP_EDGE_PAD_PX;
-/** Smallest allowed face center Y — keeps the whole face inside the pane. */
-const MIN_FACE_CENTER_Y = AVATAR_SIZE / 2 + TOP_EDGE_PAD_PX;
-/**
- * How long (ms) to keep the per-frame reposition loop alive after the last
- * pan/zoom signal. Pinch-zoom and inertial pan don't reliably bracket with
- * mouse_down/mouse_up on touch, so we tick a little past the last range change
- * before going idle.
- */
-const SETTLE_MS = 300;
-/** Max finger travel (px) between touchstart and touchend that still counts as a tap. */
-const TAP_MOVE_TOLERANCE_PX = 10;
+import {
+  AVATAR_SIZE,
+  BADGE_SIZE,
+  COUNT_BADGE_SIZE,
+  LIVE_ANCHOR_SNAP_PX,
+  MARKER_GAP_PX,
+  MIN_FACE_CENTER_Y,
+  OVERLAY_ID,
+  REFRESH_DEBOUNCE_MS,
+  RESERVED_TOP_PX,
+  SETTLE_MS,
+  TAP_DEBOUNCE_MS,
+  TAP_MOVE_TOLERANCE_PX,
+} from './constants';
 
 /*
  * Y-anchor stabilisation for avatar markers on the live (forming) candle.
@@ -123,9 +104,6 @@ const TAP_MOVE_TOLERANCE_PX = 10;
  * (`MARKER_GAP_PX`), so the face never overlaps the wick while it stays put.
  * A new live bar (different open time) always starts a fresh anchor.
  */
-
-/** Pixel drift of the live bar's high needed before the anchor moves. */
-export const LIVE_ANCHOR_SNAP_PX = 6;
 
 export interface LiveBarAnchor {
   /** Open time (ms) of the bar the anchor belongs to. */
@@ -498,7 +476,7 @@ function attachClusterTap(el: HTMLDivElement, markerId: string): void {
     // Keep the tap from reaching the chart underneath (pan/crosshair).
     event.stopPropagation();
     const now = Date.now();
-    if (now - lastFireMs < 400) return;
+    if (now - lastFireMs < TAP_DEBOUNCE_MS) return;
     lastFireMs = now;
     const ids = tapGroupByMarkerId.get(markerId) ?? [markerId];
     postToRN('AVATAR_MARKER_PRESSED', { ids });

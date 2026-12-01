@@ -1,13 +1,10 @@
 import AppConstants from '../../../../core/AppConstants';
 import Engine from '../../../../core/Engine';
+import {
+  EMPTY_FOLLOWING_TOKEN_POSITIONS,
+  NO_MORE_FOLLOWING_POSITIONS_PAGES,
+} from './constants';
 import type { FollowingTokenPositionsResponse } from './types';
-
-/** What an empty / unavailable response maps to: no positions, no more pages. */
-export const EMPTY_FOLLOWING_TOKEN_POSITIONS: FollowingTokenPositionsResponse =
-  {
-    items: [],
-    pagination: { hasMore: false },
-  };
 
 /**
  * URL for `GET /api/v1/positions/{assetId}/followed-by-me` on the build's
@@ -87,6 +84,6 @@ export const fetchFollowingTokenPositions = async (
     (await response.json()) as Partial<FollowingTokenPositionsResponse> | null;
   return {
     items: Array.isArray(body?.items) ? body.items : [],
-    pagination: body?.pagination ?? { hasMore: false },
+    pagination: body?.pagination ?? NO_MORE_FOLLOWING_POSITIONS_PAGES,
   };
 };

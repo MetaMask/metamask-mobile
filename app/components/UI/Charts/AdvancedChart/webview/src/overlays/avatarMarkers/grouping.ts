@@ -29,19 +29,14 @@
 
 import type { AvatarMarker } from '../../messages/contract';
 import type { AvatarCluster } from './state';
-
-/** Avatar circle diameter (px). */
-export const AVATAR_SIZE = 28;
-/** Horizontal step (px) between overlapping faces in a group (~40% overlap). */
-export const AVATAR_FAN_PX = Math.round(AVATAR_SIZE * 0.6);
-/** Max faces drawn per group; the rest are represented by the count badge. */
-export const MAX_FACES = 3;
-/** Minimum gap (px) kept between two drawn groups before they merge. */
-export const GROUP_GAP_PX = 4;
-/** Extra gap (px) a previously-merged pair needs before it is allowed to split. */
-export const HYSTERESIS_PX = 4;
-/** Tightest fan step (px) that still reads as separate faces. */
-export const MIN_FAN_PX = 6;
+import {
+  AVATAR_FAN_PX,
+  AVATAR_SIZE,
+  GROUP_GAP_PX,
+  HYSTERESIS_PX,
+  MAX_FACES,
+  MIN_FAN_PX,
+} from './constants';
 
 /**
  * Fan step (px) for the current bar spacing.

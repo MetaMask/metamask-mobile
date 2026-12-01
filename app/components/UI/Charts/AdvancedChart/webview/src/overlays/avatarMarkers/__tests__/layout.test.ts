@@ -8,7 +8,7 @@ import {
   positionAvatarMarkers,
 } from '../index';
 import { __resetAvatarMarkerStateForTests } from '../state';
-import { AVATAR_SIZE } from '../grouping';
+import { AVATAR_SIZE, OVERLAY_ID } from '../constants';
 import { __resetPaneMarginsForTests } from '../../../widget/paneMargins';
 import {
   __resetStateForTests,
@@ -112,7 +112,7 @@ function marker(id: string, barIdx: number, trader = id): AvatarMarker {
 }
 
 function overlay(): HTMLElement | null {
-  return document.getElementById('avatar-marker-overlay');
+  return document.getElementById(OVERLAY_ID);
 }
 
 function faces(): HTMLElement[] {

@@ -1,4 +1,9 @@
 import { useSyncExternalStore } from 'react';
+import {
+  AVATAR_DATA_URI_EMIT_INTERVAL_MS,
+  EMPTY_AVATAR_DATA_URI_SNAPSHOT,
+  MAX_CACHED_AVATAR_DATA_URIS,
+} from './constants';
 /**
  * Session-wide store of follower avatar images resolved to `data:` URIs
  * (ASSETS-4102).
@@ -28,21 +33,12 @@ import { useSyncExternalStore } from 'react';
 /** Remote URL → resolved `data:` URI. */
 export type AvatarDataUriSnapshot = Readonly<Record<string, string>>;
 
-const EMPTY_SNAPSHOT: AvatarDataUriSnapshot = Object.freeze({});
-
-let snapshot: AvatarDataUriSnapshot = EMPTY_SNAPSHOT;
+let snapshot: AvatarDataUriSnapshot = EMPTY_AVATAR_DATA_URI_SNAPSHOT;
 /** URLs with a download in progress, so concurrent mounts don't refetch. */
 const inflight = new Set<string>();
 const listeners = new Set<() => void>();
 /** Bumped by `clearAvatarDataUris` so stale in-flight results are dropped. */
 let generation = 0;
-
-/**
- * Max avatars kept in memory. Above the per-chart download cap
- * (`DEFAULT_MAX_AVATAR_IMAGES`) so the chart on screen never evicts its own
- * faces.
- */
-export const MAX_CACHED_AVATAR_DATA_URIS = 200;
 
 /** Cached URLs, least-recently requested first (Map keeps insertion order). */
 const recency = new Map<string, true>();
@@ -51,9 +47,6 @@ const touch = (url: string): void => {
   recency.delete(url);
   recency.set(url, true);
 };
-
-/** Batching window for publishing resolved avatars to subscribers. */
-export const AVATAR_DATA_URI_EMIT_INTERVAL_MS = 100;
 
 /** Resolved but not yet published (URL → data URI). */
 let pending: Record<string, string> = {};
@@ -178,7 +171,7 @@ export const clearAvatarDataUris = (): void => {
   cancelScheduledFlush();
   pending = {};
   recency.clear();
-  if (snapshot === EMPTY_SNAPSHOT) return;
-  snapshot = EMPTY_SNAPSHOT;
+  if (snapshot === EMPTY_AVATAR_DATA_URI_SNAPSHOT) return;
+  snapshot = EMPTY_AVATAR_DATA_URI_SNAPSHOT;
   emit();
 };

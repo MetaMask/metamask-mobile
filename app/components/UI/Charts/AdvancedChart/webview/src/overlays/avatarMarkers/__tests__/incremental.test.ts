@@ -7,6 +7,7 @@ import {
   handleSetAvatarMarkers,
 } from '../index';
 import { __resetAvatarMarkerStateForTests } from '../state';
+import { OVERLAY_ID } from '../constants';
 import { __resetPaneMarginsForTests } from '../../../widget/paneMargins';
 import {
   __resetStateForTests,
@@ -107,7 +108,7 @@ function marker(id: string, barIdx: number, avatarUrl?: string): AvatarMarker {
 
 function faces(): HTMLElement[] {
   return Array.from(
-    document.getElementById('avatar-marker-overlay')?.children ?? [],
+    document.getElementById(OVERLAY_ID)?.children ?? [],
   ) as HTMLElement[];
 }
 
@@ -213,9 +214,7 @@ describe('avatar marker incremental updates', () => {
 
     // 3 faces drawn for the merged candle group + a "4" count disc.
     expect(faces()).toHaveLength(3);
-    expect(
-      document.getElementById('avatar-marker-overlay')?.textContent,
-    ).toContain('4');
+    expect(document.getElementById(OVERLAY_ID)?.textContent).toContain('4');
   });
 
   it('clears everything when markers go empty', () => {

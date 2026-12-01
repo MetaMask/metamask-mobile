@@ -1,10 +1,10 @@
 import AppConstants from '../../../../core/AppConstants';
 import Engine from '../../../../core/Engine';
 import {
-  EMPTY_FOLLOWING_TOKEN_POSITIONS,
   fetchFollowingTokenPositions,
   followingTokenPositionsUrl,
 } from './fetchFollowingTokenPositions';
+import { EMPTY_FOLLOWING_TOKEN_POSITIONS } from './constants';
 import type { FollowingTokenPositionsResponse } from './types';
 
 jest.mock('../../../../core/Engine', () => ({

@@ -18,6 +18,7 @@ import {
 } from './mapFollowingPositionsToCandleAvatarMarkers';
 import { useResolvedAvatarMarkers } from './useResolvedAvatarMarkers';
 import { getSocialMarkersDevicePolicy } from './socialMarkersDevicePolicy';
+import { EMPTY_CANDLE_AVATAR_MARKERS } from './constants';
 
 /** Avatar markers for the chart overlay, their image table, and the id→trade
  * lookup the bottom sheet renders from when a marker/cluster is tapped. */
@@ -35,8 +36,6 @@ export interface UseFollowingTokenCandleAvatarMarkersOptions {
    */
   enabled?: boolean;
 }
-
-const EMPTY_RESULT = { markers: [], byId: {} };
 
 /**
  * Candlestick-chart entry point: resolves the followed-traders avatar markers
@@ -83,7 +82,7 @@ export const useFollowingTokenCandleAvatarMarkers = (
   });
 
   const { markers, byId } = useMemo(() => {
-    if (!isEnabled) return EMPTY_RESULT;
+    if (!isEnabled) return EMPTY_CANDLE_AVATAR_MARKERS;
     return mapFollowingPositionsToCandleAvatarMarkersWithLookup(data);
   }, [isEnabled, data]);
 

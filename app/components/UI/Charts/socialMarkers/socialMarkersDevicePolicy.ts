@@ -1,5 +1,12 @@
 import type { HardwareTier } from '../../../../util/deviceCapability';
 import type { NetworkTier } from '../../../../hooks/useNetworkTier';
+import {
+  DEFAULT_MAX_AVATAR_IMAGES,
+  LOW_HARDWARE_MAX_AVATAR_IMAGES,
+  LOW_HARDWARE_MAX_PAGES,
+  MAX_FOLLOWING_POSITIONS_PAGES,
+  SLOW_CELLULAR_MAX_PAGES,
+} from './constants';
 
 /**
  * How much work the chart social markers may do on this device + connection
@@ -17,15 +24,6 @@ export interface SocialMarkersDevicePolicy {
   /** Max distinct avatar images resolved per chart (newest trades first). */
   maxAvatarImages: number;
 }
-
-/** Server cap on `?page` (20 items/page → 500 positions). */
-export const DEFAULT_MAX_PAGES = 25;
-/** Default distinct avatar downloads per chart (newest trades first). */
-export const DEFAULT_MAX_AVATAR_IMAGES = 100;
-/** LOW hardware: fewer pages to map/group and fewer images to decode. */
-export const LOW_HARDWARE_MAX_PAGES = 5;
-export const LOW_HARDWARE_MAX_AVATAR_IMAGES = 30;
-
 /**
  * Maps the hardware + network tiers to the markers' fetch policy.
  *
@@ -42,8 +40,10 @@ export const getSocialMarkersDevicePolicy = (
   const isLowHardware = hardwareTier === 'LOW';
   const isOffline = networkTier === 'NONE';
   const isSlowCellular = networkTier === 'SLOW_CELLULAR';
-  let maxPages = isLowHardware ? LOW_HARDWARE_MAX_PAGES : DEFAULT_MAX_PAGES;
-  if (isSlowCellular) maxPages = 1;
+  let maxPages = isLowHardware
+    ? LOW_HARDWARE_MAX_PAGES
+    : MAX_FOLLOWING_POSITIONS_PAGES;
+  if (isSlowCellular) maxPages = SLOW_CELLULAR_MAX_PAGES;
 
   return {
     canFetch: !isOffline,

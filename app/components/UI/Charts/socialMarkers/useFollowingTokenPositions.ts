@@ -4,20 +4,15 @@ import { useInfiniteQuery, type InfiniteData } from '@tanstack/react-query';
 import { selectIsUnlocked } from '../../../../selectors/keyringController';
 import { fetchFollowingTokenPositions } from './fetchFollowingTokenPositions';
 import { buildFollowingTokenPositionsQueryKey } from './followingTokenPositionsQueries';
-import { DEFAULT_MAX_PAGES } from './socialMarkersDevicePolicy';
+import {
+  FOLLOWING_TOKEN_POSITIONS_STALE_TIME_MS,
+  MAX_FOLLOWING_POSITIONS_PAGES,
+  NO_MORE_FOLLOWING_POSITIONS_PAGES,
+} from './constants';
 import type {
   FollowingPositionItem,
   FollowingTokenPositionsResponse,
 } from './types';
-
-/** Positions only move when followed traders trade; avoid refetch churn. */
-const FOLLOWING_TOKEN_POSITIONS_STALE_TIME_MS = 60_000;
-
-/**
- * Server cap on `?page` for `followed-by-me` (20 items/page → 500 positions).
- * The auto-pager never asks past it, even if the API still reports `hasMore`.
- */
-export const MAX_FOLLOWING_POSITIONS_PAGES = DEFAULT_MAX_PAGES;
 
 export interface UseFollowingTokenPositionsOptions {
   /** Master gate (feature flag). When false the query stays disabled. */
@@ -83,7 +78,8 @@ export const flattenFollowingPositionsPages = (
   }
   return {
     items,
-    pagination: pages[pages.length - 1]?.pagination ?? { hasMore: false },
+    pagination:
+      pages[pages.length - 1]?.pagination ?? NO_MORE_FOLLOWING_POSITIONS_PAGES,
   };
 };
 

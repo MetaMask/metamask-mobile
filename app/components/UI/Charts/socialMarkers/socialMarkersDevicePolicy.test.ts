@@ -1,17 +1,19 @@
 import type { HardwareTier } from '../../../../util/deviceCapability';
 import type { NetworkTier } from '../../../../hooks/useNetworkTier';
 import {
-  DEFAULT_MAX_AVATAR_IMAGES,
-  DEFAULT_MAX_PAGES,
   getSocialMarkersDevicePolicy,
-  LOW_HARDWARE_MAX_AVATAR_IMAGES,
-  LOW_HARDWARE_MAX_PAGES,
   type SocialMarkersDevicePolicy,
 } from './socialMarkersDevicePolicy';
+import {
+  DEFAULT_MAX_AVATAR_IMAGES,
+  LOW_HARDWARE_MAX_AVATAR_IMAGES,
+  LOW_HARDWARE_MAX_PAGES,
+  MAX_FOLLOWING_POSITIONS_PAGES,
+} from './constants';
 
 const DEFAULT_POLICY: SocialMarkersDevicePolicy = {
   canFetch: true,
-  maxPages: DEFAULT_MAX_PAGES,
+  maxPages: MAX_FOLLOWING_POSITIONS_PAGES,
   canDownloadAvatars: true,
   maxAvatarImages: DEFAULT_MAX_AVATAR_IMAGES,
 };

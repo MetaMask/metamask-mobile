@@ -12,10 +12,10 @@ import { useResolvedAvatarMarkers } from './useResolvedAvatarMarkers';
 import { useFollowingTokenCandleAvatarMarkers } from './useFollowingTokenCandleAvatarMarkers';
 import {
   DEFAULT_MAX_AVATAR_IMAGES,
-  DEFAULT_MAX_PAGES,
   LOW_HARDWARE_MAX_AVATAR_IMAGES,
   LOW_HARDWARE_MAX_PAGES,
-} from './socialMarkersDevicePolicy';
+  MAX_FOLLOWING_POSITIONS_PAGES,
+} from './constants';
 import type {
   FollowingPositionItem,
   FollowingTokenPositionsResponse,
@@ -128,7 +128,7 @@ describe('useFollowingTokenCandleAvatarMarkers', () => {
     expect(mockUseFollowingTokenPositions).toHaveBeenCalledWith(ETH_ASSET, {
       enabled: true,
       canFetch: true,
-      maxPages: DEFAULT_MAX_PAGES,
+      maxPages: MAX_FOLLOWING_POSITIONS_PAGES,
     });
     expect(mockUseResolvedAvatarMarkers).toHaveBeenCalledWith(
       expect.any(Array),

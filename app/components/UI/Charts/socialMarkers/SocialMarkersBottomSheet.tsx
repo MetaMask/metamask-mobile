@@ -39,12 +39,11 @@ import {
   formatTradeUnitPrice,
 } from '../../SocialFeed/utils/formatters';
 import type { CandleAvatarMarkerEntry } from './mapFollowingPositionsToCandleAvatarMarkers';
-import type { SocialMarkersBottomSheetParams } from './SocialMarkersBottomSheet.types';
-
-/** Avatar diameter for a row. */
-const ROW_AVATAR_SIZE = 36;
-
-type TradeFilter = 'all' | 'buy' | 'sell';
+import type {
+  SocialMarkersBottomSheetParams,
+  TradeFilter,
+} from './SocialMarkersBottomSheet.types';
+import { FILTER_OPTIONS, ROW_AVATAR_SIZE } from './constants';
 
 export const SocialMarkersBottomSheetTestIds = {
   CONTAINER: 'social-markers-sheet',
@@ -150,21 +149,6 @@ const TradeRow = ({
     />
   );
 };
-
-const FILTER_OPTIONS: { value: TradeFilter; labelKey: string }[] = [
-  {
-    value: 'all',
-    labelKey: 'social_leaderboard.chart_markers_sheet.filter_all',
-  },
-  {
-    value: 'buy',
-    labelKey: 'social_leaderboard.chart_markers_sheet.filter_buys',
-  },
-  {
-    value: 'sell',
-    labelKey: 'social_leaderboard.chart_markers_sheet.filter_sells',
-  },
-];
 
 const isTradeFilter = (value: string): value is TradeFilter =>
   FILTER_OPTIONS.some((option) => option.value === value);

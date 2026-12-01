@@ -5,11 +5,11 @@ import {
   __resetAvatarMarkerRefreshForTests,
   clearAvatarMarkers,
   handleSetAvatarMarkers,
-  LIVE_ANCHOR_SNAP_PX,
   positionAvatarMarkers,
   resolveLiveBarAnchor,
 } from '../index';
 import { __resetAvatarMarkerStateForTests } from '../state';
+import { LIVE_ANCHOR_SNAP_PX, OVERLAY_ID } from '../constants';
 import { __resetPaneMarginsForTests } from '../../../widget/paneMargins';
 import {
   __resetStateForTests,
@@ -98,7 +98,7 @@ function marker(id: string, barIdx: number): AvatarMarker {
 }
 
 function firstFace(): HTMLElement {
-  const face = document.getElementById('avatar-marker-overlay')
+  const face = document.getElementById(OVERLAY_ID)
     ?.firstElementChild as HTMLElement | null;
   if (!face) throw new Error('no face rendered');
   return face;

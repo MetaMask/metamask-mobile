@@ -1,11 +1,5 @@
 import type { AvatarMarker } from '../../../messages/contract';
 import {
-  AVATAR_FAN_PX,
-  AVATAR_SIZE,
-  GROUP_GAP_PX,
-  HYSTERESIS_PX,
-  MAX_FACES,
-  MIN_FAN_PX,
   bucketByCandle,
   clampGroupX,
   countBadgeLabel,
@@ -17,6 +11,14 @@ import {
   planGroupRender,
   type MarkerLayout,
 } from '../grouping';
+import {
+  AVATAR_FAN_PX,
+  AVATAR_SIZE,
+  GROUP_GAP_PX,
+  HYSTERESIS_PX,
+  MAX_FACES,
+  MIN_FAN_PX,
+} from '../constants';
 
 const MAX_WIDTH = AVATAR_SIZE + (MAX_FACES - 1) * AVATAR_FAN_PX;
 

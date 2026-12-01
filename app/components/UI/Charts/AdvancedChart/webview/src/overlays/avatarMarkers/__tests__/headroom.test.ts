@@ -7,7 +7,13 @@ import {
   handleSetAvatarMarkers,
 } from '../index';
 import { __resetAvatarMarkerStateForTests } from '../state';
-import { AVATAR_SIZE } from '../grouping';
+import {
+  AVATAR_SIZE,
+  MARKER_GAP_PX,
+  MIN_FACE_CENTER_Y,
+  OVERLAY_ID,
+  RESERVED_TOP_PX,
+} from '../constants';
 import {
   BASE_PANE_TOP_MARGIN,
   __resetPaneMarginsForTests,
@@ -51,9 +57,6 @@ const bars: OHLCVBar[] = [
   { time: 180_000, open: 1, high: 60, low: 1, close: 50 },
 ];
 
-/** Reserved px = gap(10) + face + edge pad(2). */
-const RESERVED_TOP_PX = 10 + AVATAR_SIZE + 2;
-
 function makeChart(priceRange: { from: number; to: number }): TVActiveChart {
   return {
     getVisibleBarsRange: () => ({ from: 60, to: 180 }),
@@ -92,7 +95,7 @@ function setup(priceRange: { from: number; to: number }): jest.Mock {
 }
 
 function faceCenterY(): number {
-  const overlay = document.getElementById('avatar-marker-overlay');
+  const overlay = document.getElementById(OVERLAY_ID);
   const face = overlay?.firstElementChild as HTMLElement | null;
   const match = /calc\(([-\d.]+)px - 50%\)\)$/.exec(
     face?.style.transform ?? '',
@@ -147,7 +150,7 @@ describe('avatar marker headroom', () => {
     handleSetAvatarMarkers({ markers: [marker] });
 
     const highY = ((200 - 100) / 200) * PANE_HEIGHT;
-    expect(faceCenterY()).toBeCloseTo(highY - 10 - AVATAR_SIZE / 2);
+    expect(faceCenterY()).toBeCloseTo(highY - MARKER_GAP_PX - AVATAR_SIZE / 2);
   });
 
   it('keeps the face inside the pane when the high is at the top edge', () => {
@@ -156,6 +159,6 @@ describe('avatar marker headroom', () => {
 
     handleSetAvatarMarkers({ markers: [marker] });
 
-    expect(faceCenterY()).toBe(AVATAR_SIZE / 2 + 2);
+    expect(faceCenterY()).toBe(MIN_FACE_CENTER_Y);
   });
 });
