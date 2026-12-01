@@ -44,6 +44,7 @@ import { useVenueStatus } from '../../../hooks/useVenueStatus';
 import { usePredictImplementation } from '../../../implementation';
 import { getVenueCapabilitySource } from '../../../capabilities/venueCapabilities';
 import { PredictError, PredictErrorCode } from '../../../errors';
+import { useRefreshOnClosedMarket } from './useRefreshOnClosedMarket';
 import type {
   PredictAmount,
   PredictDecimal,
@@ -470,6 +471,15 @@ export const PredictOrderFlowSheet = ({
     !isStale &&
     !isObserving &&
     (isExpired || Boolean(quoteError) || isSigningRefusal);
+
+  // A Market that stopped trading (an Up/Down window that just closed) is
+  // refused with the message below. Reading its Feeds again, once per Event,
+  // moves the surface behind the sheet on to the next window.
+  useRefreshOnClosedMarket(
+    intent.venueId,
+    intent.eventId,
+    (commitError ?? quoteError)?.code,
+  );
 
   /** Leaves the Commit the amount entry shows after a buy that did not
    * settle: the sheet stops presenting it, so the amount quotes again. */
