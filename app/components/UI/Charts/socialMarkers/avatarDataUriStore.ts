@@ -18,6 +18,11 @@ import { useSyncExternalStore } from 'react';
  * re-renders (and re-posts the chart's avatar table) a handful of times
  * instead of once per image. Failed downloads are not cached, so a later
  * `ensureAvatarDataUris` call retries them.
+ *
+ * The cache is bounded to {@link MAX_CACHED_AVATAR_DATA_URIS} entries
+ * (least-recently requested evicted first) so browsing many tokens in one
+ * session doesn't grow memory without limit. Requesting a cached URL marks it
+ * as recently used without publishing a new snapshot.
  */
 
 /** Remote URL → resolved `data:` URI. */
@@ -31,6 +36,21 @@ const inflight = new Set<string>();
 const listeners = new Set<() => void>();
 /** Bumped by `clearAvatarDataUris` so stale in-flight results are dropped. */
 let generation = 0;
+
+/**
+ * Max avatars kept in memory. Above the per-chart download cap
+ * (`DEFAULT_MAX_AVATAR_IMAGES`) so the chart on screen never evicts its own
+ * faces.
+ */
+export const MAX_CACHED_AVATAR_DATA_URIS = 200;
+
+/** Cached URLs, least-recently requested first (Map keeps insertion order). */
+const recency = new Map<string, true>();
+
+const touch = (url: string): void => {
+  recency.delete(url);
+  recency.set(url, true);
+};
 
 /** Batching window for publishing resolved avatars to subscribers. */
 export const AVATAR_DATA_URI_EMIT_INTERVAL_MS = 100;
@@ -60,7 +80,15 @@ export const flushAvatarDataUris = (): void => {
   const entries = pending;
   pending = {};
   if (Object.keys(entries).length === 0) return;
-  snapshot = { ...snapshot, ...entries };
+  const next: Record<string, string> = { ...snapshot, ...entries };
+  for (const url of Object.keys(entries)) touch(url);
+  // Evict least-recently requested entries past the cap.
+  for (const url of recency.keys()) {
+    if (recency.size <= MAX_CACHED_AVATAR_DATA_URIS) break;
+    recency.delete(url);
+    delete next[url];
+  }
+  snapshot = next;
   emit();
 };
 
@@ -122,7 +150,11 @@ const resolveOne = async (url: string): Promise<void> => {
 
 export const ensureAvatarDataUris = (urls: readonly string[]): void => {
   for (const url of urls) {
-    if (snapshot[url] || pending[url] || inflight.has(url)) continue;
+    if (snapshot[url]) {
+      touch(url);
+      continue;
+    }
+    if (pending[url] || inflight.has(url)) continue;
     // Never rejects (fetchAsDataUri swallows failures); catch for lint.
     resolveOne(url).catch(() => undefined);
   }
@@ -145,6 +177,7 @@ export const clearAvatarDataUris = (): void => {
   inflight.clear();
   cancelScheduledFlush();
   pending = {};
+  recency.clear();
   if (snapshot === EMPTY_SNAPSHOT) return;
   snapshot = EMPTY_SNAPSHOT;
   emit();

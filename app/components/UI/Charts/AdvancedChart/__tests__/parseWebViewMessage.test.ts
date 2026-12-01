@@ -48,6 +48,32 @@ describe('parseWebViewMessage', () => {
     });
   });
 
+  describe('AVATAR_MARKER_PRESSED', () => {
+    it('parses a non-empty list of string ids', () => {
+      expect(
+        parseWebViewMessage({
+          type: 'AVATAR_MARKER_PRESSED',
+          payload: { ids: ['p1:t1', 'p2:t1'] },
+        }),
+      ).toEqual({
+        type: 'AVATAR_MARKER_PRESSED',
+        payload: { ids: ['p1:t1', 'p2:t1'] },
+      });
+    });
+
+    it.each([
+      ['missing ids', {}],
+      ['empty ids', { ids: [] }],
+      ['non-array ids', { ids: 'p1:t1' }],
+      ['a non-string id', { ids: ['p1:t1', 42] }],
+      ['an empty-string id', { ids: [''] }],
+    ])('returns null for %s', (_label, payload) => {
+      expect(
+        parseWebViewMessage({ type: 'AVATAR_MARKER_PRESSED', payload }),
+      ).toBeNull();
+    });
+  });
+
   describe('FETCH_OLDER_BARS_REQUEST', () => {
     const validPayload = {
       requestId: 'req-1',

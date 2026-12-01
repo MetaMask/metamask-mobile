@@ -21,6 +21,29 @@ import { ensureAvatarDataUris, useAvatarDataUris } from './avatarDataUriStore';
 const isHttpUrl = (url: string | undefined): url is string =>
   typeof url === 'string' && /^https?:\/\//i.test(url);
 
+/**
+ * Distinct remote avatar URLs to download, newest trade first, capped at
+ * `maxImages`. Markers are chronological and the chart opens on the newest
+ * candles, so the cap keeps the faces drawn on first paint while older,
+ * off-screen traders fall back to initials. `maxImages <= 0` downloads none.
+ */
+export const selectAvatarUrlsToResolve = (
+  markers: readonly AvatarMarker[],
+  maxImages: number,
+): string[] => {
+  const urls: string[] = [];
+  if (maxImages <= 0) return urls;
+  const seen = new Set<string>();
+  for (let i = markers.length - 1; i >= 0; i--) {
+    const url = markers[i].avatarUrl;
+    if (!isHttpUrl(url) || seen.has(url)) continue;
+    seen.add(url);
+    urls.push(url);
+    if (urls.length >= maxImages) break;
+  }
+  return urls;
+};
+
 /** Markers (avatarUrl kept as a lookup key) + the url -> data URI table. */
 export interface ResolvedAvatarMarkers {
   markers: AvatarMarker[];
@@ -28,20 +51,36 @@ export interface ResolvedAvatarMarkers {
   avatars: Record<string, string>;
 }
 
+export interface UseResolvedAvatarMarkersOptions {
+  /**
+   * Max distinct avatar images to resolve / send, newest trades first (device
+   * policy). Defaults to no cap.
+   */
+  maxImages?: number;
+  /**
+   * Whether missing images may be downloaded (false offline / on slow
+   * cellular). Images already in the session cache are still sent.
+   */
+  allowDownloads?: boolean;
+}
+
 export const useResolvedAvatarMarkers = (
   markers: AvatarMarker[],
+  {
+    maxImages = Number.POSITIVE_INFINITY,
+    allowDownloads = true,
+  }: UseResolvedAvatarMarkersOptions = {},
 ): ResolvedAvatarMarkers => {
   const remoteUrls = useMemo(
-    () =>
-      Array.from(new Set(markers.map((m) => m.avatarUrl).filter(isHttpUrl))),
-    [markers],
+    () => selectAvatarUrlsToResolve(markers, maxImages),
+    [markers, maxImages],
   );
 
   const cache = useAvatarDataUris();
 
   useEffect(() => {
-    ensureAvatarDataUris(remoteUrls);
-  }, [remoteUrls]);
+    if (allowDownloads) ensureAvatarDataUris(remoteUrls);
+  }, [remoteUrls, allowDownloads]);
 
   // Only URLs referenced by the current markers are sent to the WebView.
   const avatars = useMemo(() => {

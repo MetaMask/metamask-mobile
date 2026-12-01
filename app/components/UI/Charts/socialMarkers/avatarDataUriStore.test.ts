@@ -4,6 +4,7 @@ import {
   ensureAvatarDataUris,
   flushAvatarDataUris,
   getAvatarDataUrisSnapshot,
+  MAX_CACHED_AVATAR_DATA_URIS,
   subscribeAvatarDataUris,
 } from './avatarDataUriStore';
 
@@ -121,6 +122,28 @@ describe('avatarDataUriStore', () => {
 
     expect(Object.keys(getAvatarDataUrisSnapshot())).toHaveLength(3);
     expect(jest.getTimerCount()).toBe(0);
+  });
+
+  it('evicts the least-recently requested avatars past the cache cap', async () => {
+    const urls = Array.from(
+      { length: MAX_CACHED_AVATAR_DATA_URIS },
+      (_, i) => `https://cdn.example/${i}.png`,
+    );
+    ensureAvatarDataUris(urls);
+    await settleDownloads();
+    flushAvatarDataUris();
+    // Re-request the oldest so it becomes the most recently used.
+    ensureAvatarDataUris([urls[0]]);
+
+    ensureAvatarDataUris(['https://cdn.example/new.png']);
+    await settleDownloads();
+    flushAvatarDataUris();
+
+    const snapshot = getAvatarDataUrisSnapshot();
+    expect(Object.keys(snapshot)).toHaveLength(MAX_CACHED_AVATAR_DATA_URIS);
+    expect(snapshot[urls[0]]).toBeDefined();
+    expect(snapshot[urls[1]]).toBeUndefined();
+    expect(snapshot['https://cdn.example/new.png']).toBeDefined();
   });
 
   it('drops the pending batch and its timer on clear', async () => {

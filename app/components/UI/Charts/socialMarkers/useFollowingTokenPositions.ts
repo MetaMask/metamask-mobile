@@ -4,6 +4,7 @@ import { useInfiniteQuery, type InfiniteData } from '@tanstack/react-query';
 import { selectIsUnlocked } from '../../../../selectors/keyringController';
 import { fetchFollowingTokenPositions } from './fetchFollowingTokenPositions';
 import { buildFollowingTokenPositionsQueryKey } from './followingTokenPositionsQueries';
+import { DEFAULT_MAX_PAGES } from './socialMarkersDevicePolicy';
 import type {
   FollowingPositionItem,
   FollowingTokenPositionsResponse,
@@ -16,11 +17,21 @@ const FOLLOWING_TOKEN_POSITIONS_STALE_TIME_MS = 60_000;
  * Server cap on `?page` for `followed-by-me` (20 items/page → 500 positions).
  * The auto-pager never asks past it, even if the API still reports `hasMore`.
  */
-export const MAX_FOLLOWING_POSITIONS_PAGES = 25;
+export const MAX_FOLLOWING_POSITIONS_PAGES = DEFAULT_MAX_PAGES;
 
 export interface UseFollowingTokenPositionsOptions {
   /** Master gate (feature flag). When false the query stays disabled. */
   enabled?: boolean;
+  /**
+   * Whether new requests may be sent (e.g. false while offline). Unlike
+   * `enabled`, already-cached pages keep rendering when this is false.
+   */
+  canFetch?: boolean;
+  /**
+   * Page cap for the background pager (device policy), clamped to
+   * {@link MAX_FOLLOWING_POSITIONS_PAGES}.
+   */
+  maxPages?: number;
 }
 
 export interface UseFollowingTokenPositionsResult {
@@ -33,11 +44,13 @@ export interface UseFollowingTokenPositionsResult {
 export const getNextFollowingPositionsPageParam = (
   lastPage: FollowingTokenPositionsResponse,
   allPages: FollowingTokenPositionsResponse[],
+  maxPages: number = MAX_FOLLOWING_POSITIONS_PAGES,
 ): number | undefined => {
+  const cap = Math.min(Math.max(1, maxPages), MAX_FOLLOWING_POSITIONS_PAGES);
   if (!lastPage.pagination?.hasMore) return undefined;
-  if (allPages.length >= MAX_FOLLOWING_POSITIONS_PAGES) return undefined;
+  if (allPages.length >= cap) return undefined;
   const next = lastPage.pagination.nextPage ?? allPages.length + 1;
-  return next <= MAX_FOLLOWING_POSITIONS_PAGES ? next : undefined;
+  return next <= cap ? next : undefined;
 };
 
 const positionKeyOf = (item: FollowingPositionItem): string | undefined =>
@@ -81,16 +94,25 @@ export const flattenFollowingPositionsPages = (
  * `data` is available as soon as page 1 lands and grows as later pages
  * arrive, so the chart is never blocked on the full set.
  *
- * Gated on unlock + the caller's `enabled` flag. A page-1 failure leaves
+ * Gated on unlock + the caller's `enabled` flag; `canFetch: false` (offline)
+ * stops new requests but keeps serving cached pages, and `maxPages` lowers the
+ * pager's cap (device policy). A page-1 failure leaves
  * `data` undefined (no markers); a later-page failure keeps the pages already
  * loaded and stops paging.
  */
 export const useFollowingTokenPositions = (
   assetId: string,
-  { enabled = true }: UseFollowingTokenPositionsOptions = {},
+  {
+    enabled = true,
+    canFetch = true,
+    maxPages = MAX_FOLLOWING_POSITIONS_PAGES,
+  }: UseFollowingTokenPositionsOptions = {},
 ): UseFollowingTokenPositionsResult => {
   const isUnlocked = useSelector(selectIsUnlocked);
-  const isQueryEnabled = enabled && isUnlocked && Boolean(assetId);
+  /** Whether the markers are wanted at all (cached data may render). */
+  const isActive = enabled && isUnlocked && Boolean(assetId);
+  /** Whether new requests may go out. */
+  const isQueryEnabled = isActive && canFetch;
 
   const {
     data,
@@ -111,7 +133,8 @@ export const useFollowingTokenPositions = (
     queryFn: async ({ pageParam, signal }) =>
       fetchFollowingTokenPositions(assetId, signal, pageParam),
     initialPageParam: 1,
-    getNextPageParam: getNextFollowingPositionsPageParam,
+    getNextPageParam: (lastPage, allPages) =>
+      getNextFollowingPositionsPageParam(lastPage, allPages, maxPages),
     enabled: isQueryEnabled,
     staleTime: FOLLOWING_TOKEN_POSITIONS_STALE_TIME_MS,
     // Markers are decorative: don't hammer the API on failure, and don't
@@ -149,7 +172,7 @@ export const useFollowingTokenPositions = (
   );
 
   return {
-    data: isQueryEnabled ? flattened : undefined,
+    data: isActive ? flattened : undefined,
     isLoading: isQueryEnabled && isLoading,
     error: error ?? null,
   };

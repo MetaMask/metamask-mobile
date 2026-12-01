@@ -4,15 +4,14 @@ import type { FollowingTokenPositionsResponse } from './types';
 
 const BASE_TS = 1_700_000_000_000;
 
-const makeTrade = (i: number): Trade =>
-  ({
-    intent: i % 2 ? 'exit' : 'enter',
-    direction: 'buy',
-    tokenAmount: 1,
-    usdCost: 100,
-    timestamp: BASE_TS + i * 60_000,
-    transactionHash: `0x${i}`,
-  }) as Trade;
+const makeTrade = (i: number): Trade => ({
+  intent: i % 2 ? 'exit' : 'enter',
+  direction: 'buy',
+  tokenAmount: 1,
+  usdCost: 100,
+  timestamp: BASE_TS + i * 60_000,
+  transactionHash: `0x${i}`,
+});
 
 const makeResponse = (tradeCount: number): FollowingTokenPositionsResponse => ({
   items: [

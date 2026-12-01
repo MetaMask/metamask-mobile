@@ -56,7 +56,7 @@ const PositionSheetHeader = ({
   isSharing = false,
   onBack,
   runNavigation,
-}: PositionSheetHeaderProps) => {
+}: PositionSheetHeaderProps): React.JSX.Element => {
   const tw = useTailwind();
   const { isFollowing, toggleFollow } = useFollowToggle(author.id);
   const { followWithSetup } = useFollowWithNotificationSetup({
@@ -93,7 +93,7 @@ const PositionSheetHeader = ({
           onPress={onBack}
           accessibilityLabel={strings('navigation.back')}
           testID={PositionDetailsSheetSelectorsIDs.BACK_BUTTON}
-          twClassName="mr-2 -ml-1"
+          className="-ml-1 mr-2"
         />
       ) : null}
       <Pressable

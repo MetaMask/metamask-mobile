@@ -109,6 +109,57 @@ const MIN_FACE_CENTER_Y = AVATAR_SIZE / 2 + TOP_EDGE_PAD_PX;
  * before going idle.
  */
 const SETTLE_MS = 300;
+/** Max finger travel (px) between touchstart and touchend that still counts as a tap. */
+const TAP_MOVE_TOLERANCE_PX = 10;
+
+/*
+ * Y-anchor stabilisation for avatar markers on the live (forming) candle.
+ *
+ * Markers sit above their candle's `high`. On the last bar that value moves
+ * on every price tick, so anchoring straight to it makes the face jitter. We
+ * keep one cached anchor price for the live bar and only move it when the
+ * live `high` drifts at least {@link LIVE_ANCHOR_SNAP_PX} pixels away from it.
+ * That threshold is smaller than the marker's gap above the high
+ * (`MARKER_GAP_PX`), so the face never overlaps the wick while it stays put.
+ * A new live bar (different open time) always starts a fresh anchor.
+ */
+
+/** Pixel drift of the live bar's high needed before the anchor moves. */
+export const LIVE_ANCHOR_SNAP_PX = 6;
+
+export interface LiveBarAnchor {
+  /** Open time (ms) of the bar the anchor belongs to. */
+  barTime: number;
+  /** Cached anchor price (the bar's high when last snapped). */
+  price: number;
+}
+
+/**
+ * Returns the anchor to use for the live bar this frame.
+ *
+ * @param prev - Anchor cached on an earlier frame, or null.
+ * @param barTime - Open time (ms) of the current live bar.
+ * @param high - The live bar's current high.
+ * @param pixelDistance - Pixel distance between two prices on the current
+ * price scale, or null when the scale isn't usable (then the anchor follows
+ * the high, matching the non-live behaviour).
+ */
+export function resolveLiveBarAnchor(
+  prev: LiveBarAnchor | null,
+  barTime: number,
+  high: number,
+  pixelDistance: (a: number, b: number) => number | null,
+): LiveBarAnchor {
+  if (!prev || prev.barTime !== barTime || !Number.isFinite(prev.price)) {
+    return { barTime, price: high };
+  }
+  if (prev.price === high) return prev;
+  const distance = pixelDistance(prev.price, high);
+  if (distance === null || distance >= LIVE_ANCHOR_SNAP_PX) {
+    return { barTime, price: high };
+  }
+  return prev;
+}
 
 let refreshDebounce: ReturnType<typeof setTimeout> | null = null;
 let rafId: number | null = null;
@@ -120,6 +171,8 @@ let lastSignature = '';
 let prevGroupKeys: Set<string> = new Set();
 /** Theme the cached faces were built with (inline styles bake its colors). */
 let builtWithTheme: ChartTheme | null = null;
+/** Stabilised Y anchor for markers on the live (last) bar. */
+let liveBarAnchor: LiveBarAnchor | null = null;
 
 function initialOf(name: string | undefined): string {
   const ch = name?.trim()?.[0];
@@ -432,9 +485,15 @@ function buildIndividualElement(
  * The posted ids are read live from `tapGroupByMarkerId` (not baked in), so a
  * tap always reports the marker's CURRENT overlapping group even after the
  * grouping changed on zoom without the element being rebuilt.
+ *
+ * A pan that merely STARTS on a face must not open the sheet: the touchstart
+ * point is recorded and `touchend` is ignored when the finger travelled more
+ * than TAP_MOVE_TOLERANCE_PX, or when the touch was cancelled (TradingView
+ * took over the gesture). Touchstart is not stopped, so the chart still pans.
  */
 function attachClusterTap(el: HTMLDivElement, markerId: string): void {
   let lastFireMs = 0;
+  let touchStart: { x: number; y: number } | null = null;
   const fire = (event: Event): void => {
     // Keep the tap from reaching the chart underneath (pan/crosshair).
     event.stopPropagation();
@@ -444,7 +503,27 @@ function attachClusterTap(el: HTMLDivElement, markerId: string): void {
     const ids = tapGroupByMarkerId.get(markerId) ?? [markerId];
     postToRN('AVATAR_MARKER_PRESSED', { ids });
   };
-  el.addEventListener('touchend', fire);
+  el.addEventListener('touchstart', (event: TouchEvent) => {
+    const touch = event.touches[0];
+    touchStart = touch ? { x: touch.clientX, y: touch.clientY } : null;
+  });
+  el.addEventListener('touchcancel', () => {
+    touchStart = null;
+  });
+  el.addEventListener('touchend', (event: TouchEvent) => {
+    const start = touchStart;
+    touchStart = null;
+    if (!start) return;
+    const touch = event.changedTouches[0];
+    if (
+      touch &&
+      Math.hypot(touch.clientX - start.x, touch.clientY - start.y) >
+        TAP_MOVE_TOLERANCE_PX
+    ) {
+      return;
+    }
+    fire(event);
+  });
   el.addEventListener('click', fire);
 }
 
@@ -455,12 +534,32 @@ export function clearAvatarMarkers(): void {
   countBadgeByFaceKey.clear();
   lastSignature = '';
   prevGroupKeys = new Set();
+  liveBarAnchor = null;
 }
 
 interface PlacementContext {
+  chart: TVActiveChart;
   geometry: TimeScaleGeometry;
   plotWidth: number;
   data: readonly OHLCVBar[];
+}
+
+/**
+ * Stabilised anchor price for the live bar: follows its `high` only once it
+ * drifts LIVE_ANCHOR_SNAP_PX away on screen, so per-tick updates don't move
+ * the faces. Shared by every marker on that bar.
+ */
+function liveAnchorPriceFor(
+  barTime: number,
+  high: number,
+  ctx: PlacementContext,
+): number {
+  liveBarAnchor = resolveLiveBarAnchor(liveBarAnchor, barTime, high, (a, b) => {
+    const ya = priceToY(ctx.chart, a);
+    const yb = priceToY(ctx.chart, b);
+    return ya == null || yb == null ? null : Math.abs(ya - yb);
+  });
+  return liveBarAnchor.price;
 }
 
 /**
@@ -489,19 +588,16 @@ function computeMarkerLayouts(
     const x = barIndexToX(ctx.geometry, barIdx, lastIndex, ctx.plotWidth);
     if (!isXWithinPlot(x, ctx.plotWidth, AVATAR_SIZE / 2)) continue;
     const bar = ctx.data[barIdx];
-    // TODO(ASSETS-4102): MUST FIX before launch — a marker on the live/forming
-    // last candle jiggles and flashes, because that bar's `high` updates on
-    // every price tick (and the bar repaints), so this anchor re-computes each
-    // frame. The mock currently side-steps it by keeping trades off the live
-    // candle, but real trades CAN land there. Options: for barIdx ===
-    // data.length - 1 (the live bar) freeze the Y anchor, or anchor to the
-    // bar's `close`/a cached high instead of the continuously-updating high.
-    const anchorPrice =
-      bar && Number.isFinite(Number(bar.high))
-        ? Number(bar.high)
-        : marker.price != null && Number.isFinite(marker.price)
-          ? marker.price
-          : null;
+    const high = bar ? Number(bar.high) : Number.NaN;
+    let anchorPrice: number | null = null;
+    if (Number.isFinite(high)) {
+      // The live (last) bar's high moves every tick; use the stabilised
+      // anchor so its faces don't jitter (see resolveLiveBarAnchor).
+      anchorPrice =
+        barIdx === lastIndex ? liveAnchorPriceFor(bar.time, high, ctx) : high;
+    } else if (marker.price != null && Number.isFinite(marker.price)) {
+      anchorPrice = marker.price;
+    }
     layouts.push({ marker, barIdx, x, anchorPrice });
   }
   return layouts;
@@ -676,7 +772,7 @@ export function positionAvatarMarkers(): void {
   }
   clipOverlayToPlot(plotWidth);
 
-  const ctx: PlacementContext = { geometry, plotWidth, data };
+  const ctx: PlacementContext = { chart, geometry, plotWidth, data };
   const layouts = computeMarkerLayouts(markers, ctx);
   // One group per candle, then merge groups whose drawn footprints (at the
   // same edge-clamped X planGroupRender uses) would overlap; hysteresis against
@@ -859,4 +955,5 @@ export function __resetAvatarMarkerRefreshForTests(): void {
   lastSignature = '';
   prevGroupKeys = new Set();
   builtWithTheme = null;
+  liveBarAnchor = null;
 }

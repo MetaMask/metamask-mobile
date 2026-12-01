@@ -51,9 +51,11 @@ const getBearerToken = async (): Promise<string | undefined> => {
  * route yet (same reason as `tokenHoldersQueries`). Swap for the action once
  * it ships.
  *
- * No bearer token (signed out) or a 404 (route not served by this cluster)
- * resolves to {@link EMPTY_FOLLOWING_TOKEN_POSITIONS} so the chart shows no
- * markers instead of an error. Other non-2xx responses throw with the status
+ * No bearer token (signed out), a 404 (route not served by this cluster) or a
+ * 400 (asset/chain the server doesn't serve — callers gate on supported
+ * chains, but the server's rules can change ahead of the client) resolves to
+ * {@link EMPTY_FOLLOWING_TOKEN_POSITIONS} so the chart shows no markers
+ * instead of an error. Other non-2xx responses throw with the status
  * only (the body is never surfaced). A malformed body is normalised to an
  * empty `items` list.
  */
@@ -72,7 +74,7 @@ export const fetchFollowingTokenPositions = async (
     signal,
   });
 
-  if (response.status === 404) {
+  if (response.status === 404 || response.status === 400) {
     return EMPTY_FOLLOWING_TOKEN_POSITIONS;
   }
   if (!response.ok) {

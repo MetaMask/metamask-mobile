@@ -1,5 +1,6 @@
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { useNavigation } from '@react-navigation/native';
+import { useTailwind } from '@metamask/design-system-twrnc-preset';
 // Gesture-handler ScrollView cooperates with the sheet's drag-to-dismiss pan.
 import { ScrollView } from 'react-native-gesture-handler';
 import {
@@ -13,6 +14,7 @@ import {
   FilterButtonGroup,
   FilterButtonSize,
   FilterButtonVariant,
+  FontWeight,
   IconName,
   ListItem,
   SectionDivider,
@@ -41,8 +43,6 @@ import type { SocialMarkersBottomSheetParams } from './SocialMarkersBottomSheet.
 
 /** Avatar diameter for a row. */
 const ROW_AVATAR_SIZE = 36;
-/** Cap the scroll area so a large cluster doesn't swallow the screen. */
-const MAX_LIST_HEIGHT = 360;
 
 type TradeFilter = 'all' | 'buy' | 'sell';
 
@@ -52,7 +52,7 @@ export const SocialMarkersBottomSheetTestIds = {
   ROW: 'social-markers-sheet-row',
 } as const;
 
-const getEntryKey = ({ actor, trade }: CandleAvatarMarkerEntry) =>
+const getEntryKey = ({ actor, trade }: CandleAvatarMarkerEntry): string =>
   `${actor.profileId}-${trade.transactionHash}-${trade.timestamp}`;
 
 /** Trader avatar with a buy(+)/sell(-) intent badge. */
@@ -62,13 +62,13 @@ const AvatarWithIntent = ({
 }: {
   entry: CandleAvatarMarkerEntry;
   isBuy: boolean;
-}) => (
+}): React.JSX.Element => (
   <BadgeWrapper
     position={BadgeWrapperPosition.BottomRight}
     badge={
       <BadgeIcon
         iconName={isBuy ? IconName.Add : IconName.Minus}
-        twClassName={`border-2 border-background-default ${
+        className={`border-2 border-background-default ${
           isBuy ? 'bg-success-default' : 'bg-error-default'
         }`}
       />
@@ -93,7 +93,7 @@ const TradeRow = ({
 }: {
   entry: CandleAvatarMarkerEntry;
   onPress: (entry: CandleAvatarMarkerEntry) => void;
-}) => {
+}): React.JSX.Element => {
   const { actor, trade, position } = entry;
   const isBuy = trade.direction === 'buy';
   const amount = `${formatTokenAmount(trade.tokenAmount)} ${position.tokenSymbol}`;
@@ -116,8 +116,9 @@ const TradeRow = ({
         <Text
           variant={TextVariant.BodySm}
           color={TextColor.TextDefault}
+          fontWeight={FontWeight.Medium}
           numberOfLines={1}
-          twClassName="shrink min-w-0 font-medium"
+          className="min-w-0 shrink"
         >
           {actor.name}
         </Text>
@@ -125,7 +126,7 @@ const TradeRow = ({
       titleEndAccessory={
         <Tag
           severity={isBuy ? TagSeverity.Success : TagSeverity.Danger}
-          twClassName="shrink-0"
+          className="shrink-0"
         >
           {strings(
             isBuy
@@ -139,7 +140,7 @@ const TradeRow = ({
         <Text
           variant={TextVariant.BodySm}
           color={TextColor.TextDefault}
-          twClassName="font-medium"
+          fontWeight={FontWeight.Medium}
         >
           {formatAbbreviatedUsd(trade.usdCost)}
         </Text>
@@ -176,7 +177,8 @@ const isTradeFilter = (value: string): value is TradeFilter =>
  * A row pushes the position sheet on top of this one; its back button pops
  * back here (this sheet stays mounted underneath in the native stack).
  */
-const SocialMarkersBottomSheet = () => {
+const SocialMarkersBottomSheet = (): React.JSX.Element => {
+  const tw = useTailwind();
   const navigation = useNavigation<AppNavigationProp>();
   const { entries: unsortedEntries } =
     useParams<SocialMarkersBottomSheetParams>();
@@ -264,12 +266,12 @@ const SocialMarkersBottomSheet = () => {
       </BottomSheetHeader>
 
       {filterOptions.length > 0 && (
-        <Box twClassName="px-4 pb-2">
+        <Box className="px-4 pb-2">
           <FilterButtonGroup
             value={filter}
             onChange={handleFilterChange}
             variant={FilterButtonVariant.Secondary}
-            twClassName="gap-2"
+            className="gap-2"
           >
             {filterOptions.map((option) => (
               <FilterButton
@@ -285,11 +287,12 @@ const SocialMarkersBottomSheet = () => {
         </Box>
       )}
 
-      <ScrollView style={{ maxHeight: MAX_LIST_HEIGHT }}>
+      {/* Cap the scroll area so a large cluster doesn't swallow the screen. */}
+      <ScrollView style={tw.style('max-h-[360px]')}>
         {visibleEntries.map((entry, index) => (
           <React.Fragment key={getEntryKey(entry)}>
             {index > 0 && (
-              <SectionDivider marginVertical={0} twClassName="mx-4" />
+              <SectionDivider marginVertical={0} className="mx-4" />
             )}
             <TradeRow entry={entry} onPress={handleRowPress} />
           </React.Fragment>

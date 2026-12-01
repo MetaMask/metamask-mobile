@@ -234,6 +234,32 @@ describe('useFollowingTokenPositions', () => {
     expect(result.current.data).toBeUndefined();
   });
 
+  it('stops at the caller-supplied maxPages', async () => {
+    mockFetch.mockImplementation(async (_id, _signal, pageParam = 1) =>
+      page([`p${pageParam}`], true, pageParam + 1),
+    );
+
+    const { result } = renderHook(
+      () => useFollowingTokenPositions(assetId, { maxPages: 1 }),
+      { wrapper: createWrapper() },
+    );
+
+    await waitFor(() => expect(result.current.data?.items).toHaveLength(1));
+    await settle();
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('sends no request when canFetch is false (offline)', async () => {
+    const { result } = renderHook(
+      () => useFollowingTokenPositions(assetId, { canFetch: false }),
+      { wrapper: createWrapper() },
+    );
+    await settle();
+
+    expect(mockFetch).not.toHaveBeenCalled();
+    expect(result.current.isLoading).toBe(false);
+  });
+
   it('does not fetch when disabled by the caller', () => {
     const { result } = renderUseFollowingTokenPositions(assetId, false);
 

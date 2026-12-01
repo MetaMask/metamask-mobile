@@ -128,8 +128,11 @@ describe('fetchFollowingTokenPositions', () => {
     expect(result).toEqual(EMPTY_FOLLOWING_TOKEN_POSITIONS);
   });
 
-  it('returns empty when the route is not served (404)', async () => {
-    fetchSpy.mockResolvedValue(mockResponse(404));
+  it.each([
+    ['the route is not served', 404],
+    ['the asset chain is not supported', 400],
+  ])('returns empty when %s (%i)', async (_label, status) => {
+    fetchSpy.mockResolvedValue(mockResponse(status));
 
     const result = await fetchFollowingTokenPositions(assetId);
 

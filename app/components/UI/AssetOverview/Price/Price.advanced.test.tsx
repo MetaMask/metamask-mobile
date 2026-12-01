@@ -234,12 +234,18 @@ jest.mock('../../Charts/AdvancedChart/IntervalBar', () => {
 });
 
 const mockAvatarMarkerLookup: Record<string, unknown> = {};
-jest.mock('../../Charts/socialMarkers', () => ({
-  useFollowingTokenCandleAvatarMarkers: () => ({
+const mockUseFollowingTokenCandleAvatarMarkers = jest.fn(
+  (_assetId: string | undefined, _options?: { enabled?: boolean }) => ({
     markers: [],
     avatars: {},
     byId: mockAvatarMarkerLookup,
   }),
+);
+jest.mock('../../Charts/socialMarkers', () => ({
+  useFollowingTokenCandleAvatarMarkers: (
+    assetId: string | undefined,
+    options?: { enabled?: boolean },
+  ) => mockUseFollowingTokenCandleAvatarMarkers(assetId, options),
 }));
 
 jest.mock('../../../../util/haptics', () => ({
@@ -412,6 +418,34 @@ describe('PriceAdvanced', () => {
       expect(mockNavigate).toHaveBeenCalledWith(
         Routes.SOCIAL.CHART_MARKERS_SHEET,
         { entries: [entryA, entryB] },
+      );
+    });
+
+    it('enables the markers query while the candle chart is shown', () => {
+      render(<PriceAdvanced {...baseProps} />);
+
+      expect(mockUseFollowingTokenCandleAvatarMarkers).toHaveBeenLastCalledWith(
+        expect.any(String),
+        { enabled: true },
+      );
+    });
+
+    it('disables the markers query in line mode', () => {
+      mockUseSelector.mockImplementation((selector: unknown) => {
+        if (selector === selectTokenIndicatorsActual) return [];
+        if (selector === selectTokenOverviewChartIntervalActual) return '15m';
+        if (selector === selectTokenOverviewChartType) return ChartType.Line;
+        if (selector === selectTokenDetailsTechnicalIndicatorsEnabled) {
+          return mockSelectTechnicalIndicatorsEnabled();
+        }
+        return ChartType.Line;
+      });
+
+      render(<PriceAdvanced {...baseProps} />);
+
+      expect(mockUseFollowingTokenCandleAvatarMarkers).toHaveBeenLastCalledWith(
+        expect.any(String),
+        { enabled: false },
       );
     });
 
