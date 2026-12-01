@@ -739,6 +739,8 @@ async function main() {
 
   // Targeted repetitions first: the changed it blocks are where a new flake
   // lives, and each repetition runs a handful of tests instead of a file.
+  /** @type {string[]} */
+  let targetedNote = [];
   let results = {
     iterations: [],
     failures: [],
@@ -778,14 +780,13 @@ async function main() {
       }
     }
     results = mergeResults(results, targetedResults);
-    summaryLines.push(
-      '',
+    targetedNote = [
       `**Targeted it blocks (${plan.targeted.length} file(s), ${env.TARGETED_REPEAT_COUNT}×, rows T1+):**`,
       '',
       ...plan.targeted.map(
         (entry) => `- \`${displayPath(entry.file)}\` — ${entry.names.join('; ')}`,
       ),
-    );
+    ];
   }
 
   if (plan.whole.length > 0) {
@@ -807,6 +808,10 @@ async function main() {
   const status =
     results.failures.length > 0 ? 'failed' : results.budgetExhausted ? 'budget-limited' : 'passed';
   appendGithubOutput('status', status);
+
+  if (targetedNote.length > 0) {
+    summaryLines.push('', ...targetedNote);
+  }
 
   summaryLines.push(
     '',
