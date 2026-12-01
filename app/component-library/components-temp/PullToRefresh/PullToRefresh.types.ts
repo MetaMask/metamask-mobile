@@ -34,13 +34,17 @@ export interface PullToRefreshRenderProps {
   /** Whether the custom Rive pull-to-refresh gesture is currently active. */
   isCustomGestureActive: boolean;
   /**
-   * Referentially stable `renderScrollComponent` callback that renders a
+   * Referentially stable `renderScrollComponent` callback on iOS that renders a
    * `ScrollView` wrapped in a `Gesture.Native()` detector linked simultaneously
-   * with the pull pan gesture.
+   * with the pull pan gesture, or `undefined` on Android where `FlashList` uses
+   * its default scroll component to avoid nested `NativeViewGestureHandler`
+   * cancellation cascading `ACTION_CANCEL` into `ReactScrollView`.
    * Pass as `renderScrollComponent` on `FlashList` / `FlatList` / `SectionList`
    * so iOS `UIScrollView` does not block the pull-to-refresh pan gesture.
    */
-  renderScrollComponent: (props: ScrollViewProps) => React.ReactElement;
+  renderScrollComponent:
+    | ((props: ScrollViewProps) => React.ReactElement)
+    | undefined;
 }
 
 export interface PullToRefreshProps {

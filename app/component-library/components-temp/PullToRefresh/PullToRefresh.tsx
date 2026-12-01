@@ -10,6 +10,7 @@ import React, {
 } from 'react';
 import {
   AccessibilityInfo,
+  Platform,
   RefreshControl,
   ScrollView,
   type NativeScrollEvent,
@@ -467,7 +468,9 @@ const PullToRefresh = ({
   };
 
   return (
-    <PullToRefreshScrollGestureContext.Provider value={scrollViewNativeGesture}>
+    <PullToRefreshScrollGestureContext.Provider
+      value={Platform.OS === 'ios' ? scrollViewNativeGesture : null}
+    >
       <Animated.View style={tw.style('flex-1')}>
         <Animated.View style={[tw.style('flex-1'), contentAnimatedStyle]}>
           <GestureDetector gesture={combinedGesture}>
@@ -475,7 +478,10 @@ const PullToRefresh = ({
               scrollProps,
               refreshControl: fallbackRefreshControl,
               isCustomGestureActive: useCustomGesture,
-              renderScrollComponent: renderPullToRefreshScrollComponent,
+              renderScrollComponent:
+                Platform.OS === 'ios'
+                  ? renderPullToRefreshScrollComponent
+                  : undefined,
             })}
           </GestureDetector>
         </Animated.View>

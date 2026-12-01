@@ -5,7 +5,13 @@ import {
   render,
   type RenderAPI,
 } from '@testing-library/react-native';
-import { AccessibilityInfo, FlatList, StyleSheet, View } from 'react-native';
+import {
+  AccessibilityInfo,
+  FlatList,
+  Platform,
+  StyleSheet,
+  View,
+} from 'react-native';
 import { useSharedValue, type SharedValue } from 'react-native-reanimated';
 import { strings } from '../../../../locales/i18n';
 import PullToRefresh, {
@@ -1012,37 +1018,83 @@ describe('PullToRefresh', () => {
     ).toBe(PullToRefreshTestIds.FALLBACK);
   });
 
-  it('provides a stable renderScrollComponent linked with the pull gesture', () => {
-    const renderers: unknown[] = [];
+  it('provides a stable renderScrollComponent linked with the pull gesture on iOS', () => {
+    const originalOS = Platform.OS;
+    Object.defineProperty(Platform, 'OS', {
+      configurable: true,
+      value: 'ios',
+    });
 
-    const { getByTestId, rerender } = render(
-      <PullToRefresh refreshing={false} onRefresh={jest.fn()}>
-        {({ scrollProps, renderScrollComponent }) => {
-          renderers.push(renderScrollComponent);
-          return renderScrollComponent({
-            ...scrollProps,
-            testID: 'custom-scroll-component',
-          });
-        }}
-      </PullToRefresh>,
-    );
+    try {
+      const renderers: unknown[] = [];
 
-    rerender(
-      <PullToRefresh refreshing onRefresh={jest.fn()}>
-        {({ scrollProps, renderScrollComponent }) => {
-          renderers.push(renderScrollComponent);
-          return renderScrollComponent({
-            ...scrollProps,
-            testID: 'custom-scroll-component',
-          });
-        }}
-      </PullToRefresh>,
-    );
+      const { getByTestId, rerender } = render(
+        <PullToRefresh refreshing={false} onRefresh={jest.fn()}>
+          {({ scrollProps, renderScrollComponent }) => {
+            renderers.push(renderScrollComponent);
+            return (
+              renderScrollComponent?.({
+                ...scrollProps,
+                testID: 'custom-scroll-component',
+              }) ?? null
+            );
+          }}
+        </PullToRefresh>,
+      );
 
-    expect(getByTestId('custom-scroll-component')).toBeTruthy();
-    expect(renderers[0]).toBe(renderers[1]);
-    expect(mockPanGesture.simultaneousWithExternalGesture).toHaveBeenCalledWith(
-      expect.any(Object),
-    );
+      rerender(
+        <PullToRefresh refreshing onRefresh={jest.fn()}>
+          {({ scrollProps, renderScrollComponent }) => {
+            renderers.push(renderScrollComponent);
+            return (
+              renderScrollComponent?.({
+                ...scrollProps,
+                testID: 'custom-scroll-component',
+              }) ?? null
+            );
+          }}
+        </PullToRefresh>,
+      );
+
+      expect(getByTestId('custom-scroll-component')).toBeTruthy();
+      expect(typeof renderers[0]).toBe('function');
+      expect(renderers[0]).toBe(renderers[1]);
+      expect(
+        mockPanGesture.simultaneousWithExternalGesture,
+      ).toHaveBeenCalledWith(expect.any(Object));
+    } finally {
+      Object.defineProperty(Platform, 'OS', {
+        configurable: true,
+        value: originalOS,
+      });
+    }
+  });
+
+  it('omits renderScrollComponent on Android so FlashList uses its default scroll view', () => {
+    const originalOS = Platform.OS;
+    Object.defineProperty(Platform, 'OS', {
+      configurable: true,
+      value: 'android',
+    });
+
+    try {
+      let receivedRenderer: unknown = 'unset';
+
+      render(
+        <PullToRefresh refreshing={false} onRefresh={jest.fn()}>
+          {({ renderScrollComponent }) => {
+            receivedRenderer = renderScrollComponent;
+            return <View testID="android-list" />;
+          }}
+        </PullToRefresh>,
+      );
+
+      expect(receivedRenderer).toBeUndefined();
+    } finally {
+      Object.defineProperty(Platform, 'OS', {
+        configurable: true,
+        value: originalOS,
+      });
+    }
   });
 });
