@@ -74,6 +74,7 @@ import {
 } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../core/NavigationService/types';
 import ReduxService from '../../../core/redux';
+import Engine from '../../../core/Engine';
 import trackOnboarding from '../../../util/metrics/TrackOnboarding/trackOnboarding';
 import type { AnalyticsTrackingEvent } from '../../../util/analytics/AnalyticsEventBuilder';
 import { useOnboardingLoadingStallTracker } from '../../../util/onboarding/hooks/useOnboardingLoadingStallTracker';
@@ -175,6 +176,9 @@ const Login: React.FC<LoginProps> = ({ saveOnboardingEvent }) => {
   const loginPerformanceTags = useRef(getLoginPerformanceTags(isLocked));
 
   const dismissResumeOverlay = useCallback(() => {
+    if (!Engine.context.KeyringController.isUnlocked()) {
+      return;
+    }
     navigation.goBack();
     ReduxService.store.dispatch(checkForDeeplink());
   }, [navigation]);
@@ -370,7 +374,7 @@ const Login: React.FC<LoginProps> = ({ saveOnboardingEvent }) => {
   );
 
   const unlockWithPassword = useCallback(async () => {
-    if (loading) return;
+    if (loading || password.length === 0) return;
 
     lastSubmittedPasswordRef.current = password;
     fieldRef.current?.clear();
@@ -400,12 +404,12 @@ const Login: React.FC<LoginProps> = ({ saveOnboardingEvent }) => {
               skipCache: false,
               captureSentryError: true,
             });
-          await unlockWallet(
+          const unlockOutcome = await unlockWallet(
             resumeOverlay
               ? { password, navigationBehavior: 'preserve' }
               : { password },
           );
-          if (resumeOverlay) {
+          if (resumeOverlay && unlockOutcome !== 'no_credentials') {
             dismissResumeOverlay();
           }
           lastSubmittedPasswordRef.current = '';
@@ -477,10 +481,10 @@ const Login: React.FC<LoginProps> = ({ saveOnboardingEvent }) => {
           tags: loginPerformanceTags.current,
         },
         async () => {
-          await unlockWallet(
+          const unlockOutcome = await unlockWallet(
             resumeOverlay ? { navigationBehavior: 'preserve' } : undefined,
           );
-          if (resumeOverlay) {
+          if (resumeOverlay && unlockOutcome !== 'no_credentials') {
             dismissResumeOverlay();
           }
         },

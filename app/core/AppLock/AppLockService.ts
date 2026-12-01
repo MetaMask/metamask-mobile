@@ -399,10 +399,13 @@ export class AppLockService {
         return;
       }
       let authenticationError: Error | undefined;
+      let unlockOutcome: Awaited<
+        ReturnType<typeof Authentication.tryBiometricUnlock>
+      > | null = null;
       try {
         // Preserve the route under the privacy cover. Cold start uses the
         // default navigation instead.
-        await Authentication.tryBiometricUnlock({
+        unlockOutcome = await Authentication.tryBiometricUnlock({
           navigationBehavior: 'preserve',
         });
       } catch (error) {
@@ -425,6 +428,15 @@ export class AppLockService {
             'Lockscreen: Authentication failed',
             authenticationError.message,
           ).catch(() => undefined);
+        } else if (unlockOutcome === 'no_credentials') {
+          if (
+            NavigationService.getCurrentRoute()?.name !==
+            Routes.ONBOARDING.LOGIN
+          ) {
+            NavigationService.navigation?.navigate(Routes.ONBOARDING.LOGIN, {
+              resumeOverlay: true,
+            });
+          }
         } else {
           this.#clearPendingApprovals();
         }

@@ -447,6 +447,38 @@ describe('AppLockService', () => {
       expect(mockDispatch).toHaveBeenCalledWith(checkForDeeplink());
     });
 
+    it('presents Login over the current screen without clearing approvals or tracking an error when no keychain credentials exist', async () => {
+      mockTryBiometricUnlock.mockResolvedValue('no_credentials');
+      emitAppState('background');
+      await settle();
+
+      emitAppState('active');
+      await settle();
+
+      expect(mockNavigate).toHaveBeenCalledWith(Routes.ONBOARDING.LOGIN, {
+        resumeOverlay: true,
+      });
+      expect(mockReset).not.toHaveBeenCalled();
+      expect(mockClearRequests).not.toHaveBeenCalled();
+      expect(trackErrorAsAnalytics).not.toHaveBeenCalled();
+      expectPrivacyCoverDismissed();
+    });
+
+    it('skips duplicate Login navigation when no keychain credentials exist and Login is already showing', async () => {
+      mockGetCurrentRoute.mockReturnValue({ name: Routes.ONBOARDING.LOGIN });
+      mockTryBiometricUnlock.mockResolvedValue('no_credentials');
+      emitAppState('background');
+      await settle();
+
+      emitAppState('active');
+      await settle();
+
+      expect(mockNavigate).not.toHaveBeenCalled();
+      expect(mockReset).not.toHaveBeenCalled();
+      expect(mockClearRequests).not.toHaveBeenCalled();
+      expectPrivacyCoverDismissed();
+    });
+
     it('presents Login over the current screen when biometric unlock fails', async () => {
       mockTryBiometricUnlock.mockRejectedValue(new Error('user cancelled'));
       emitAppState('background');

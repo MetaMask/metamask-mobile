@@ -5530,6 +5530,33 @@ describe('Authentication', () => {
       expect(mockReset).not.toHaveBeenCalled();
     });
 
+    it('leaves the current route in place and returns no_credentials when keychain has no password and navigationBehavior is preserve', async () => {
+      jest
+        .spyOn(SecureKeychain, 'getGenericPassword')
+        .mockResolvedValueOnce(null);
+
+      const outcome = await Authentication.unlockWallet({
+        navigationBehavior: 'preserve',
+      });
+
+      expect(outcome).toBe('no_credentials');
+      expect(mockReset).not.toHaveBeenCalled();
+      expect(mockNavigateToPostUnlockHome).not.toHaveBeenCalled();
+    });
+
+    it('resets to Login and returns no_credentials when keychain has no password on default navigation', async () => {
+      jest
+        .spyOn(SecureKeychain, 'getGenericPassword')
+        .mockResolvedValueOnce(null);
+
+      const outcome = await Authentication.unlockWallet();
+
+      expect(outcome).toBe('no_credentials');
+      expect(mockReset).toHaveBeenCalledWith({
+        routes: [{ name: Routes.ONBOARDING.LOGIN }],
+      });
+    });
+
     it('navigates to the post-unlock home destination when a password is provided', async () => {
       // Call unlockWallet with a password.
       await Authentication.unlockWallet({ password: passwordToUse });
@@ -6512,13 +6539,16 @@ describe('Authentication', () => {
     });
 
     it('preserves the current route when resume asks it to', async () => {
-      await Authentication.tryBiometricUnlock({
+      unlockWalletSpy.mockResolvedValueOnce('no_credentials');
+
+      const outcome = await Authentication.tryBiometricUnlock({
         navigationBehavior: 'preserve',
       });
 
       expect(unlockWalletSpy).toHaveBeenCalledWith({
         navigationBehavior: 'preserve',
       });
+      expect(outcome).toBe('no_credentials');
     });
 
     it('resets to the rehydrate screen without unlocking when the seedless password is outdated', async () => {
