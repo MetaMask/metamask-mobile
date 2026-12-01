@@ -36,6 +36,7 @@ import {
   PayWithOption,
 } from '../../components/confirm/confirm-component';
 import { useFiatConfirm } from '../pay/useFiatConfirm';
+import { useIsMoneyAccountPaymentOverride } from '../pay/useIsMoneyAccountPaymentOverride';
 import { useHandleHwSend } from '../../../../UI/HardwareWallet/Swaps/useHandleHwSend';
 import { StackActions } from '@react-navigation/native';
 
@@ -56,6 +57,7 @@ jest.mock('../gas/useIsGaslessSupported');
 jest.mock('../gas/useGaslessSupportedSmartTransactions');
 jest.mock('../../../../../util/address');
 jest.mock('../pay/useFiatConfirm');
+jest.mock('../pay/useIsMoneyAccountPaymentOverride');
 jest.mock('../../../../../util/navigation/navUtils', () => ({
   ...jest.requireActual('../../../../../util/navigation/navUtils'),
   useParams: jest.fn(),
@@ -93,6 +95,9 @@ const useTransactionMetadataRequestMock = jest.mocked(
 );
 const isHardwareAccountMock = jest.mocked(isHardwareAccount);
 const isMpcMoneyAccountMock = jest.mocked(isMpcMoneyAccount);
+const useIsMoneyAccountPaymentOverrideMock = jest.mocked(
+  useIsMoneyAccountPaymentOverride,
+);
 const mockWaitForMfaFlowSuccess = jest.fn();
 const MPC_MONEY_ADDRESS = '0x3be95e6b8af3c8bb3bb24177a4721de27ef479c6';
 jest.mock('../../../../../selectors/moneyAccountController', () => ({
@@ -333,9 +338,7 @@ describe('useTransactionConfirm', () => {
       isMpcMoneyAccountMock.mockImplementation(
         (address: string) => address === MPC_MONEY_ADDRESS,
       );
-      useParamsMock.mockReturnValue({
-        payWithOption: PayWithOption.MoneyAccount,
-      });
+      useIsMoneyAccountPaymentOverrideMock.mockReturnValue(true);
       onApprovalConfirm.mockReturnValue(new Promise(() => undefined));
       mockWaitForMfaFlowSuccess.mockReturnValue({
         promise: new Promise(() => undefined),

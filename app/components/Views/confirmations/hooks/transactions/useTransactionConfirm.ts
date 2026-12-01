@@ -37,6 +37,7 @@ import { cloneDeep } from 'lodash';
 import { useTransactionPayQuotes } from '../pay/useTransactionPayData';
 import { navigateToActivityAfterConfirmation } from '../../../../../util/navigation/navigateToActivityAfterConfirmation';
 import { useFiatConfirm } from '../pay/useFiatConfirm';
+import { useIsMoneyAccountPaymentOverride } from '../pay/useIsMoneyAccountPaymentOverride';
 import { selectPrimaryMoneyAccount } from '../../../../../selectors/moneyAccountController';
 import { waitForMfaFlowSuccess } from '../../../../../util/identity/mfa/engine/activeFlow';
 import { MONEY_MPC_SIGN_OPERATION } from '../../../../../core/MpcMoneyKeyring/constants';
@@ -97,9 +98,10 @@ export function useTransactionConfirm() {
 
   // MPC signs only after 2-step verification, so the confirmation waits for it.
   const primaryMoneyAccount = useSelector(selectPrimaryMoneyAccount);
+  const isMoneyAccountPayment = useIsMoneyAccountPaymentOverride();
   const isMpcMoneyAccountTransaction =
     isMpcMoneyAccount(transactionMetadata?.txParams?.from ?? '') ||
-    (payWithOption === PayWithOption.MoneyAccount &&
+    (isMoneyAccountPayment &&
       isMpcMoneyAccount(primaryMoneyAccount?.address ?? ''));
 
   const waitForResult =
