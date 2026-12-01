@@ -190,7 +190,11 @@ export const renderPredictEventScreen = (
   initialParams: PredictNextEventParams,
   {
     remoteFeatureFlags = {},
-  }: { remoteFeatureFlags?: Record<string, unknown> } = {},
+    privacyMode = false,
+  }: {
+    remoteFeatureFlags?: Record<string, unknown>;
+    privacyMode?: boolean;
+  } = {},
 ) => {
   const showToast = jest.fn();
   const toastRef = {
@@ -202,7 +206,7 @@ export const renderPredictEventScreen = (
     { name: PredictNextRoutes.EVENT },
     [{ name: PredictNextRoutes.HOME, Component: HomeScreen }],
     {
-      state: initialStatePredictNext()
+      state: initialStatePredictNext(privacyMode)
         .withRemoteFeatureFlags(remoteFeatureFlags)
         .build(),
     },

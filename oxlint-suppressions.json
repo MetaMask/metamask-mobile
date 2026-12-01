@@ -9781,11 +9781,6 @@
       "count": 1
     }
   },
-  "app/components/UI/PredictNext/views/PredictEvent/internal/RulesBottomSheet.tsx": {
-    "typescript/no-unnecessary-boolean-literal-compare": {
-      "count": 1
-    }
-  },
   "app/components/UI/PredictNext/views/PredictEvent/internal/liveQuoteTrail.test.ts": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 1
@@ -16131,7 +16126,7 @@
   },
   "app/components/Views/Onboarding/index.test.tsx": {
     "typescript/await-thenable": {
-      "count": 42
+      "count": 34
     },
     "typescript/no-unnecessary-type-assertion": {
       "count": 3
@@ -19511,11 +19506,6 @@
   "app/components/Views/confirmations/hooks/transactions/useTransactionAccountOverride.test.ts": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 2
-    }
-  },
-  "app/components/Views/confirmations/hooks/transactions/useTransactionConfirm.test.ts": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 4
     }
   },
   "app/components/Views/confirmations/hooks/transactions/useTransactionConfirm.ts": {
