@@ -33,7 +33,9 @@ const DeviceAdded = ({ onCancel }: DeviceAddedProps): React.ReactElement => {
     >
       <HeaderStandardGlass
         isFloating={false}
-        isNativeHeaderEnabled
+        // Waiting screen remounts across SYNC_READY / Phase B updates; the iOS 26
+        // native bar's setOptions path nests updates and can hit max depth here.
+        isNativeHeaderEnabled={false}
         includesTopInset
         onBack={onCancel}
         backButtonProps={{
