@@ -31,6 +31,13 @@ const NATIVE_TAB_BAR_MIN_IOS_VERSION = 26;
 
 const INTERACTIVE_TAP_TIMEOUT_MS = 15_000;
 
+/**
+ * Trade button of the floating tab bar (Social V1 / interim nav bar). Mirrors
+ * TAB_BAR_FLOATING_TEST_IDS.TRADE_BUTTON; that constants file pulls in the
+ * React Native design system, so it is not imported into Node page objects.
+ */
+const FLOATING_TRADE_BUTTON_ID = 'tab-bar-floating-trade-button';
+
 class TabBarComponent {
   private tabItem(
     testId: string,
@@ -56,6 +63,10 @@ class TabBarComponent {
 
   get tabBarActionButton(): Promise<AppiumElement> {
     return Matchers.getElementByID(TabBarSelectorIDs.ACTIONS);
+  }
+
+  get tabBarFloatingTradeButton(): Promise<AppiumElement> {
+    return Matchers.getElementByID(FLOATING_TRADE_BUTTON_ID);
   }
 
   get tabBarTradeButton(): Promise<AppiumElement> {
@@ -159,10 +170,21 @@ class TabBarComponent {
         // TradeTabBarItem measures buttonLayout async; tap before layout is ready
         // opens TradeWalletActions with invalid params and the sheet dismisses.
         await sleep(500);
-        await Gestures.waitAndTap(this.tabBarActionButton, {
-          elemDescription: 'Tab Bar - Actions Button',
-          timeout: 5000,
-        });
+        // The floating tab bar replaces the trade tab item with its own button;
+        // both open TradeWalletActions.
+        const isFloatingTabBar = await Utilities.isElementVisible(
+          this.tabBarFloatingTradeButton,
+          500,
+        );
+        await Gestures.waitAndTap(
+          isFloatingTabBar
+            ? this.tabBarFloatingTradeButton
+            : this.tabBarActionButton,
+          {
+            elemDescription: 'Tab Bar - Actions Button',
+            timeout: 5000,
+          },
+        );
         // TradeWalletActions (not legacy WalletActionsBottomSheet) exposes swap/perps/predict — not send.
         await Assertions.expectElementToBeVisible(
           WalletActionsBottomSheet.swapButton,
@@ -254,6 +276,22 @@ class TabBarComponent {
    */
   // waitUntilInteractive needs 3 consecutive reads (~2.8s each on CI).
   private async openActivityFromWalletHeader(): Promise<void> {
+    // Layouts with a Social tab (Social V1) have no header Activity button;
+    // Activity is in the accounts menu there.
+    const isSocialTabVisible = await Utilities.isElementVisible(
+      this.tabBarSocialButton,
+      500,
+    );
+    if (isSocialTabVisible) {
+      await Gestures.waitAndTap(this.tabBarWalletButton, {
+        elemDescription: 'Tab Bar - Wallet Button',
+      });
+      await Gestures.waitAndTap(WalletView.hamburgerMenuButton, {
+        elemDescription: 'Hamburger Menu Button',
+      });
+      await AccountMenu.tapActivity();
+      return;
+    }
     const isWalletActivityButtonVisible = await Utilities.isElementVisible(
       WalletView.activityButton,
       500,

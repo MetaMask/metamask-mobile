@@ -321,6 +321,7 @@ export class WalletHomeSections {
         if (
           await WalletHomeScroll.tapIfAlreadyVisible(target, description, {
             tapTimeout: tapTimeoutMs,
+            clearTabBar: true,
           })
         ) {
           await assertMarketDetailsOpened();
@@ -336,6 +337,7 @@ export class WalletHomeSections {
         if (
           await WalletHomeScroll.tapIfAlreadyVisible(target, description, {
             tapTimeout: tapTimeoutMs,
+            clearTabBar: true,
           })
         ) {
           await assertMarketDetailsOpened();
