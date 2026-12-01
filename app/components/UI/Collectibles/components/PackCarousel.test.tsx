@@ -6,7 +6,7 @@ import { collectiblesTestIds } from '#app/components/UI/Collectibles/Collectible
 import { mockPopularPacks } from '#app/components/UI/Collectibles/mocks/popularPacks';
 import { selectPopularPacks } from '#app/components/UI/Collectibles/queries/popularPacks';
 import { getFormatters } from '#app/components/hooks/useFormatters';
-import { PackWheel } from '#app/components/UI/Collectibles/components/PackWheel';
+import { PackCarousel } from '#app/components/UI/Collectibles/components/PackCarousel';
 
 let mockQuery: { data?: unknown };
 
@@ -14,28 +14,28 @@ jest.mock('#app/components/UI/Collectibles/hooks/usePopularPacks', () => ({
   usePopularPacks: () => mockQuery,
 }));
 
-describe('PackWheel', () => {
+describe('PackCarousel', () => {
   it('shows the skeleton and a disabled open button while loading', () => {
     mockQuery = { data: undefined };
 
-    renderWithProvider(<PackWheel />);
+    renderWithProvider(<PackCarousel />);
 
     expect(
-      screen.getByTestId(collectiblesTestIds.wheelSkeleton),
+      screen.getByTestId(collectiblesTestIds.packCarouselSkeleton),
     ).toBeOnTheScreen();
     expect(
-      screen.getByTestId(collectiblesTestIds.wheelOpenButton),
+      screen.getByTestId(collectiblesTestIds.packCarouselOpenButton),
     ).toBeDisabled();
-    expect(screen.queryByTestId(collectiblesTestIds.wheel)).toBeNull();
+    expect(screen.queryByTestId(collectiblesTestIds.packCarousel)).toBeNull();
   });
 
   it('shows the skeleton when no pack is available', () => {
     mockQuery = { data: [] };
 
-    renderWithProvider(<PackWheel />);
+    renderWithProvider(<PackCarousel />);
 
     expect(
-      screen.getByTestId(collectiblesTestIds.wheelSkeleton),
+      screen.getByTestId(collectiblesTestIds.packCarouselSkeleton),
     ).toBeOnTheScreen();
   });
 
@@ -44,14 +44,14 @@ describe('PackWheel', () => {
     const [first] = packs;
     mockQuery = { data: packs };
 
-    renderWithProvider(<PackWheel />);
+    renderWithProvider(<PackCarousel />);
 
-    expect(screen.getByTestId(collectiblesTestIds.wheel)).toBeOnTheScreen();
-    expect(screen.getByTestId(collectiblesTestIds.wheelName)).toHaveTextContent(
+    expect(screen.getByTestId(collectiblesTestIds.packCarousel)).toBeOnTheScreen();
+    expect(screen.getByTestId(collectiblesTestIds.packCarouselName)).toHaveTextContent(
       first.name,
     );
-    expect(screen.getByTestId(collectiblesTestIds.wheelMeta)).toHaveTextContent(
-      strings('collectibles.wheel.category_tier', {
+    expect(screen.getByTestId(collectiblesTestIds.packCarouselMeta)).toHaveTextContent(
+      strings('collectibles.carousel.category_tier', {
         category: first.category,
         tier: first.tier,
       }),
@@ -64,7 +64,7 @@ describe('PackWheel', () => {
       ),
     ).toBeOnTheScreen();
     expect(
-      screen.getByTestId(collectiblesTestIds.wheelPack(first.code)),
+      screen.getByTestId(collectiblesTestIds.packCarouselPack(first.code)),
     ).toBeOnTheScreen();
   });
 
@@ -73,10 +73,10 @@ describe('PackWheel', () => {
     const [first] = packs;
     mockQuery = { data: packs };
 
-    renderWithProvider(<PackWheel />);
+    renderWithProvider(<PackCarousel />);
 
     expect(
-      screen.getByTestId(collectiblesTestIds.wheelPackArtFallback(first.code)),
+      screen.getByTestId(collectiblesTestIds.packCarouselPackArtFallback(first.code)),
     ).toBeOnTheScreen();
   });
 });

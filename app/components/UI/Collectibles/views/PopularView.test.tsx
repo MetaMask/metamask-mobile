@@ -21,7 +21,7 @@ describe('PopularView', () => {
       screen.getByTestId(collectiblesTestIds.landingHero),
     ).toBeOnTheScreen();
     expect(
-      screen.getByTestId(collectiblesTestIds.wheelSkeleton),
+      screen.getByTestId(collectiblesTestIds.packCarouselSkeleton),
     ).toBeOnTheScreen();
     for (const name of ['just-opened', 'epic-hunt', 'greatest-hits']) {
       expect(

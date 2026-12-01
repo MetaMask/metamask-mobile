@@ -39,9 +39,9 @@ function configurePanGesture(gesture: CarouselPanGesture) {
   gesture.activeOffsetX([-10, 10]).failOffsetY([-12, 12]);
 }
 
-export function PackWheelSkeleton() {
+export function PackCarouselSkeleton() {
   return (
-    <View testID={collectiblesTestIds.wheelSkeleton}>
+    <View testID={collectiblesTestIds.packCarouselSkeleton}>
       <View className="h-[340px] items-center justify-center">
         <Skeleton className="h-[300px] w-[180px] rounded-xl" />
       </View>
@@ -54,9 +54,9 @@ export function PackWheelSkeleton() {
           variant={ButtonVariant.Primary}
           isFullWidth
           isDisabled
-          testID={collectiblesTestIds.wheelOpenButton}
+          testID={collectiblesTestIds.packCarouselOpenButton}
         >
-          {strings('collectibles.wheel.open')}
+          {strings('collectibles.carousel.open')}
         </Button>
       </View>
     </View>
@@ -67,7 +67,7 @@ interface Props {
   packs: AvailablePopularPack[];
 }
 
-function PackWheelCarousel({ packs }: Props) {
+function PackCarouselContent({ packs }: Props) {
   const tw = useTailwind();
   const { width } = useWindowDimensions();
   const { formatCurrency } = useFormatters();
@@ -114,19 +114,19 @@ function PackWheelCarousel({ packs }: Props) {
       accessibilityRole="button"
       accessibilityLabel={item.name}
       onPress={() => focusPack(itemIndex)}
-      testID={collectiblesTestIds.wheelPack(item.code)}
+      testID={collectiblesTestIds.packCarouselPack(item.code)}
     >
       <View className="h-[300px] w-[180px] overflow-hidden rounded-xl bg-muted p-3">
         <ArtworkFallback
           className="flex-1 rounded-lg"
-          testID={collectiblesTestIds.wheelPackArtFallback(item.code)}
+          testID={collectiblesTestIds.packCarouselPackArtFallback(item.code)}
         />
       </View>
     </Pressable>
   );
 
   return (
-    <View testID={collectiblesTestIds.wheel}>
+    <View testID={collectiblesTestIds.packCarousel}>
       <Carousel
         ref={carouselRef}
         data={packs}
@@ -139,22 +139,22 @@ function PackWheelCarousel({ packs }: Props) {
         onSnapToItem={setIndex}
         onConfigurePanGesture={configurePanGesture}
         style={tw.style('h-[340px] w-full')}
-        testID={collectiblesTestIds.wheelCarousel}
+        testID={collectiblesTestIds.packCarouselCarousel}
       />
       <View className="items-center px-4 pt-2">
         <Text
           variant={TextVariant.HeadingLg}
           numberOfLines={1}
-          testID={collectiblesTestIds.wheelName}
+          testID={collectiblesTestIds.packCarouselName}
         >
           {pack.name}
         </Text>
         <Text
           variant={TextVariant.BodyXs}
           color={TextColor.TextAlternative}
-          testID={collectiblesTestIds.wheelMeta}
+          testID={collectiblesTestIds.packCarouselMeta}
         >
-          {strings('collectibles.wheel.category_tier', {
+          {strings('collectibles.carousel.category_tier', {
             category: pack.category,
             tier: pack.tier,
           })}
@@ -164,7 +164,7 @@ function PackWheelCarousel({ packs }: Props) {
         <Button
           variant={ButtonVariant.Primary}
           isFullWidth
-          testID={collectiblesTestIds.wheelOpenButton}
+          testID={collectiblesTestIds.packCarouselOpenButton}
         >
           {strings('collectibles.packs.open_price', {
             price: formatCurrency(pack.priceUsd, 'USD'),
@@ -175,12 +175,12 @@ function PackWheelCarousel({ packs }: Props) {
   );
 }
 
-export function PackWheel() {
+export function PackCarousel() {
   const { data: packs } = usePopularPacks();
 
   if (!packs?.length) {
-    return <PackWheelSkeleton />;
+    return <PackCarouselSkeleton />;
   }
 
-  return <PackWheelCarousel packs={packs} />;
+  return <PackCarouselContent packs={packs} />;
 }
