@@ -1,4 +1,5 @@
 import type { CubistSessionTokenProvider } from '../cubist-escrow-provider';
+import { MfaRecoveryControllerError } from '../errors';
 
 /** The parts of an Auth social login exchange the Cubist session needs. */
 export interface SocialProfileSession {
@@ -36,9 +37,12 @@ export function createCubistSessionTokenProvider({
   clear: () => void;
 } {
   let cached: SocialProfileSession | undefined;
+  // The exchange in progress. Concurrent callers are rejected while it runs.
+  let inFlight: Promise<SocialProfileSession> | undefined;
 
   const clear = (): void => {
     cached = undefined;
+    inFlight = undefined;
   };
 
   const getSocialSession = async (): Promise<SocialProfileSession> => {
@@ -49,8 +53,28 @@ export function createCubistSessionTokenProvider({
     ) {
       return cached;
     }
-    cached = await exchangeSocialAccessToken();
-    return cached;
+    if (inFlight) {
+      throw new MfaRecoveryControllerError(
+        'Social session exchange is already in progress',
+        'session_in_progress',
+      );
+    }
+
+    const request = exchangeSocialAccessToken();
+    inFlight = request;
+    try {
+      const session = await request;
+      // Skip caching if clear() ran while the exchange was in flight.
+      if (inFlight === request) {
+        cached = session;
+      }
+      return session;
+    } finally {
+      // Failures are not cached, so the next call retries.
+      if (inFlight === request) {
+        inFlight = undefined;
+      }
+    }
   };
 
   return {

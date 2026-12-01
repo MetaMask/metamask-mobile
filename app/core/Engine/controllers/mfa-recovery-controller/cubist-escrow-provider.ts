@@ -9,6 +9,11 @@ import { MfaRecoveryControllerError } from './errors';
 /** Refresh the cached CubeSigner client this many seconds before expiry. */
 const EXPIRY_SKEW_SECONDS = 60;
 
+interface SessionResult {
+  client: CubeSignerClient;
+  expiresAt: number;
+}
+
 /** Source of the registration-service access token used to open a session. */
 export interface CubistSessionTokenProvider {
   getAccessToken: () => Promise<string>;
@@ -46,11 +51,33 @@ export function createCubistClientGetter({
   let client: CubeSignerClient | undefined;
   let clientProfileId: string | undefined;
   let expiresAt = 0;
+  // The session being created. Concurrent callers are rejected while it runs.
+  let inFlight: Promise<SessionResult> | undefined;
 
   const clear = (): void => {
     client = undefined;
     clientProfileId = undefined;
     expiresAt = 0;
+    inFlight = undefined;
+  };
+
+  const createClient = async (config: CubistConfig): Promise<SessionResult> => {
+    const oidcToken = await requestOidcToken(
+      config,
+      await tokenProvider.getAccessToken(),
+      fetchFn,
+    );
+    const sessionResponse = await CubeSignerClient.createOidcSession(
+      envs[config.environment],
+      config.orgId,
+      oidcToken.idToken,
+      config.scopes,
+    );
+    const sessionData = sessionResponse.data();
+    return {
+      client: await CubeSignerClient.create(sessionData),
+      expiresAt: resolveSessionExpiry(sessionData, oidcToken.expiresAt),
+    };
   };
 
   const getClient = async (): Promise<CubeSignerClient> => {
@@ -71,22 +98,30 @@ export function createCubistClientGetter({
       return client;
     }
 
-    const oidcToken = await requestOidcToken(
-      config,
-      await tokenProvider.getAccessToken(),
-      fetchFn,
-    );
-    const sessionResponse = await CubeSignerClient.createOidcSession(
-      envs[config.environment],
-      config.orgId,
-      oidcToken.idToken,
-      config.scopes,
-    );
-    const sessionData = sessionResponse.data();
-    client = await CubeSignerClient.create(sessionData);
-    clientProfileId = profileId;
-    expiresAt = resolveSessionExpiry(sessionData, oidcToken.expiresAt);
-    return client;
+    if (inFlight) {
+      throw new MfaRecoveryControllerError(
+        'MFA recovery session is already being created',
+        'session_in_progress',
+      );
+    }
+
+    const promise = createClient(config);
+    inFlight = promise;
+    try {
+      const session = await promise;
+      // Skip caching if clear() ran while the session was being created.
+      if (inFlight === promise) {
+        client = session.client;
+        clientProfileId = profileId;
+        expiresAt = session.expiresAt;
+      }
+      return session.client;
+    } finally {
+      // Failures are not cached, so the next call retries.
+      if (inFlight === promise) {
+        inFlight = undefined;
+      }
+    }
   };
 
   getClient.clear = clear;

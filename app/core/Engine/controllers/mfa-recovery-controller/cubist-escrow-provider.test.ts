@@ -378,4 +378,98 @@ describe('createCubistClientGetter', () => {
     expect(await getClient()).toBe(secondClient);
     expect(fetchFn).toHaveBeenCalledTimes(2);
   });
+
+  it('rejects a concurrent call while a session is being created', async () => {
+    const fetchFn = jest
+      .fn()
+      .mockResolvedValue(
+        createJsonResponse({ idToken: 'oidc-token', expiresAt: FUTURE_EXPIRY }),
+      );
+    let releaseSession: (value: unknown) => void = () => undefined;
+    mockCreateOidcSession.mockReturnValueOnce(
+      new Promise((resolve) => {
+        releaseSession = resolve;
+      }) as never,
+    );
+    const getClient = createCubistClientGetter({
+      tokenProvider: {
+        getAccessToken: jest.fn().mockResolvedValue('access-token'),
+        getAuthenticatedProfileId: jest.fn().mockResolvedValue('profile-1'),
+      },
+      isEnabled: () => true,
+      getConfig: () => CONFIG as CubistConfig,
+      fetchFn,
+    });
+
+    const first = getClient();
+    await new Promise((resolve) => setImmediate(resolve));
+    await expect(getClient()).rejects.toMatchObject({
+      code: 'session_in_progress',
+    });
+
+    releaseSession({ data: () => ({ session: 'data' }) });
+    expect(await first).toBe(client);
+    expect(mockCreateOidcSession).toHaveBeenCalledTimes(1);
+    expect(mockCreate).toHaveBeenCalledTimes(1);
+  });
+
+  it('retries after a failed session creation instead of caching the failure', async () => {
+    const fetchFn = jest
+      .fn()
+      .mockResolvedValue(
+        createJsonResponse({ idToken: 'oidc-token', expiresAt: FUTURE_EXPIRY }),
+      );
+    mockCreateOidcSession
+      .mockRejectedValueOnce(new Error('network down'))
+      .mockResolvedValueOnce({ data: () => ({ session: 'data' }) } as never);
+    const getClient = createCubistClientGetter({
+      tokenProvider: {
+        getAccessToken: jest.fn().mockResolvedValue('access-token'),
+        getAuthenticatedProfileId: jest.fn().mockResolvedValue('profile-1'),
+      },
+      isEnabled: () => true,
+      getConfig: () => CONFIG as CubistConfig,
+      fetchFn,
+    });
+
+    await expect(getClient()).rejects.toThrow('network down');
+    expect(await getClient()).toBe(client);
+    expect(fetchFn).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not cache a session that was in flight when clear() was called', async () => {
+    const fetchFn = jest
+      .fn()
+      .mockResolvedValue(
+        createJsonResponse({ idToken: 'oidc-token', expiresAt: FUTURE_EXPIRY }),
+      );
+    const secondClient = { id: 'client-2' } as unknown as CubeSignerClient;
+    let releaseFirstSession: (value: unknown) => void = () => undefined;
+    mockCreateOidcSession.mockReturnValueOnce(
+      new Promise((resolve) => {
+        releaseFirstSession = resolve;
+      }) as never,
+    );
+    mockCreate
+      .mockResolvedValueOnce(client)
+      .mockResolvedValueOnce(secondClient);
+    const getClient = createCubistClientGetter({
+      tokenProvider: {
+        getAccessToken: jest.fn().mockResolvedValue('access-token'),
+        getAuthenticatedProfileId: jest.fn().mockResolvedValue('profile-1'),
+      },
+      isEnabled: () => true,
+      getConfig: () => CONFIG as CubistConfig,
+      fetchFn,
+    });
+
+    const inFlight = getClient();
+    await new Promise((resolve) => setImmediate(resolve));
+    getClient.clear();
+    releaseFirstSession({ data: () => ({ session: 'data' }) });
+
+    expect(await inFlight).toBe(client);
+    expect(await getClient()).toBe(secondClient);
+    expect(mockCreateOidcSession).toHaveBeenCalledTimes(2);
+  });
 });
