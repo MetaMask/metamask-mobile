@@ -925,23 +925,21 @@ describe('MfaRecoveryService', () => {
     });
   });
 
-  describe('addIdentifier', () => {
+  describe('addIdentifiers', () => {
     it('adds the identifier, authorizing with SIWE', async () => {
       const controller = createController({ identifiers: [SIWE, SOCIAL] });
       const { service } = createService({ controller });
 
-      const result = await service.addIdentifier(AUTH_PASSKEY);
+      const result = await service.addIdentifiers([AUTH_PASSKEY]);
 
       expect(controller.updateIdentifiers).toHaveBeenCalledWith(
         SIWE,
         [SIWE, SOCIAL, AUTH_PASSKEY],
         3,
       );
-      expect(result).toStrictEqual({
-        identifierType: 'passkey',
-        change: 'added',
-        epoch: 4,
-      });
+      expect(result).toStrictEqual([
+        { identifierType: 'passkey', change: 'added', epoch: 4 },
+      ]);
     });
 
     it('resumes a pending operation first', async () => {
@@ -951,7 +949,7 @@ describe('MfaRecoveryService', () => {
       });
       const { service } = createService({ controller });
 
-      await service.addIdentifier(AUTH_PASSKEY);
+      await service.addIdentifiers([AUTH_PASSKEY]);
 
       expect(controller.resume).toHaveBeenCalled();
     });
@@ -961,7 +959,7 @@ describe('MfaRecoveryService', () => {
       const { service } = createService({ controller });
       const otherPasskey = { ...AUTH_PASSKEY, value: 'other-credential' };
 
-      await service.addIdentifier(otherPasskey);
+      await service.addIdentifiers([otherPasskey]);
 
       expect(controller.updateIdentifiers).toHaveBeenCalledWith(
         SIWE,
@@ -974,7 +972,9 @@ describe('MfaRecoveryService', () => {
       const controller = createController({ identifiers: [SIWE, PASSKEY] });
       const { service } = createService({ controller });
 
-      await expect(service.addIdentifier(AUTH_PASSKEY)).rejects.toMatchObject({
+      await expect(
+        service.addIdentifiers([AUTH_PASSKEY]),
+      ).rejects.toMatchObject({
         code: 'identifier_already_enrolled',
       });
       expect(controller.updateIdentifiers).not.toHaveBeenCalled();
@@ -985,9 +985,51 @@ describe('MfaRecoveryService', () => {
       const { service } = createService({ controller });
 
       await expect(
-        service.addIdentifier({ ...SOCIAL, value: 'other-user' }),
+        service.addIdentifiers([{ ...SOCIAL, value: 'other-user' }]),
       ).rejects.toMatchObject({ code: 'identifier_already_enrolled' });
       expect(controller.updateIdentifiers).not.toHaveBeenCalled();
+    });
+
+    it('adds several identifiers under one lock and one update', async () => {
+      const controller = createController({ identifiers: [SIWE, SOCIAL] });
+      const { service } = createService({ controller });
+      const otherPasskey = { ...AUTH_PASSKEY, value: 'other-credential' };
+
+      const results = await service.addIdentifiers([
+        AUTH_PASSKEY,
+        otherPasskey,
+      ]);
+
+      expect(controller.acquireLock).toHaveBeenCalledTimes(1);
+      expect(controller.updateIdentifiers).toHaveBeenCalledTimes(1);
+      expect(controller.updateIdentifiers).toHaveBeenCalledWith(
+        SIWE,
+        [SIWE, SOCIAL, AUTH_PASSKEY, otherPasskey],
+        3,
+      );
+      expect(results).toStrictEqual([
+        { identifierType: 'passkey', change: 'added', epoch: 4 },
+        { identifierType: 'passkey', change: 'added', epoch: 4 },
+      ]);
+    });
+
+    it('rejects a batch that repeats a passkey without writing', async () => {
+      const controller = createController({ identifiers: [SIWE, SOCIAL] });
+      const { service } = createService({ controller });
+
+      await expect(
+        service.addIdentifiers([AUTH_PASSKEY, AUTH_PASSKEY]),
+      ).rejects.toMatchObject({ code: 'identifier_already_enrolled' });
+      expect(controller.updateIdentifiers).not.toHaveBeenCalled();
+      expect(controller.releaseLock).toHaveBeenCalledTimes(1);
+    });
+
+    it('does nothing for an empty batch', async () => {
+      const controller = createController({ identifiers: [SIWE, SOCIAL] });
+      const { service } = createService({ controller });
+
+      await expect(service.addIdentifiers([])).resolves.toStrictEqual([]);
+      expect(controller.acquireLock).not.toHaveBeenCalled();
     });
   });
 
@@ -1110,13 +1152,13 @@ describe('MfaRecoveryService', () => {
       expect(controller.releaseLock).not.toHaveBeenCalled();
     });
 
-    it('acquires and releases the lock around addIdentifier and removeIdentifier', async () => {
+    it('acquires and releases the lock around addIdentifiers and removeIdentifier', async () => {
       const controller = createController({
         identifiers: [SIWE, SOCIAL],
       });
       const { service } = createService({ controller });
 
-      await service.addIdentifier(AUTH_PASSKEY);
+      await service.addIdentifiers([AUTH_PASSKEY]);
       expect(controller.acquireLock).toHaveBeenCalledTimes(1);
       expect(controller.releaseLock).toHaveBeenCalledTimes(1);
 

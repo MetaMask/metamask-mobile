@@ -4,7 +4,6 @@ import type {
 } from '@metamask/keyring-controller';
 import type { Messenger } from '@metamask/messenger';
 import {
-  MIN_IDENTIFIERS,
   MutationRejectedError,
   type Identifier,
   type MfaRecoveryControllerAcquireLockAction,
@@ -54,6 +53,13 @@ import {
   type MfaRecoverySetupResult,
   type MfaRecoveryStatus,
 } from './recovery-setup';
+import {
+  findMissingIdentifiers,
+  pickAuthorizingIdentifier,
+  withAuthCopies,
+  withIdentifierRemoved,
+  withIdentifiersAdded,
+} from './identifier-set';
 
 const SERVICE_NAME = 'MfaRecoveryService';
 
@@ -85,6 +91,8 @@ type AllowedActions =
   | SeedlessOnboardingControllerRecoverWithRecoverySecretAction
   | SeedlessOnboardingControllerResetPasswordWithVaultKeysAction
   | SeedlessOnboardingControllerRunMigrationsAction;
+
+type IdentifierChange = (current: Identifier[]) => Identifier[];
 
 /** The controller actions the recovery flows call. */
 export type MfaRecoveryServiceMessenger = Messenger<
@@ -388,8 +396,10 @@ export class MfaRecoveryService {
 
       await this.#resumePendingOperation();
 
-      const { epoch, identifiers, authIdentifiers } =
-        await this.#messenger.call('MfaRecoveryController:getIdentifiers');
+      const loaded = await this.#messenger.call(
+        'MfaRecoveryController:getIdentifiers',
+      );
+      const { epoch, authIdentifiers } = loaded;
       const trustedAuth = await this.#filterTrusted(authIdentifiers);
 
       if (
@@ -422,12 +432,16 @@ export class MfaRecoveryService {
           // identifiers (such as a passkey enrolled since that attempt) before
           // sealing the vault.
           Logger.log('MfaRecovery setUp: reading existing secret', { epoch });
-          await this.#syncMissingIdentifiers(
-            identifiers,
-            authIdentifiers,
+          const missing = findMissingIdentifiers(
+            loaded.identifiers,
             registrationIdentifiers,
-            epoch,
           );
+          if (missing.length > 0) {
+            await this.#writeIdentifiers(loaded, (current) => [
+              ...current,
+              ...missing,
+            ]);
+          }
           ({ recoverySecret } = await this.readRecoverySecret(siweIdentifier));
         } else {
           recoverySecret = this.createRecoverySecret();
@@ -456,36 +470,26 @@ export class MfaRecoveryService {
   }
 
   /**
-   * Adds an identifier to Cubist. Cubist may hold several passkeys but one
-   * identifier of each other type. Rejects with `identifier_already_enrolled`
-   * when the passkey is already enrolled, or for other types when one of the
-   * type is. The caller must verify the user first.
+   * Adds identifiers to Cubist in one update and returns one result per
+   * addition. Cubist may hold several passkeys but one identifier of each
+   * other type. The caller must verify the user first.
    */
-  async addIdentifier(
-    identifier: Identifier,
-  ): Promise<CubistIdentifierChangeResult> {
-    return await this.#withRecoveryLock(async () => {
-      const { identifiers, epoch, authIdentifiers } =
-        await this.#loadForMutation();
-      if (isIdentifierEnrolled(identifiers, identifier)) {
-        throw new MfaRecoveryControllerError(
-          `The ${identifier.type} identifier is already enrolled in Cubist`,
-          'identifier_already_enrolled',
-        );
-      }
-
-      const current = withAuthCopies(identifiers, authIdentifiers);
-      const newEpoch = await this.#writeIdentifiers(
-        pickAuthorizingIdentifier(current),
-        [...current, identifier],
-        epoch,
-      );
-      return {
+  async addIdentifiers(
+    additions: readonly Identifier[],
+  ): Promise<CubistIdentifierChangeResult[]> {
+    if (additions.length === 0) {
+      return [];
+    }
+    const epoch = await this.#changeIdentifiers((current) =>
+      withIdentifiersAdded(current, additions),
+    );
+    return additions.map(
+      (identifier): CubistIdentifierChangeResult => ({
         identifierType: identifier.type,
         change: 'added',
-        epoch: newEpoch,
-      };
-    });
+        epoch,
+      }),
+    );
   }
 
   /**
@@ -495,58 +499,10 @@ export class MfaRecoveryService {
   async removeIdentifier(
     target: Identifier,
   ): Promise<CubistIdentifierChangeResult> {
-    return await this.#withRecoveryLock(async () => {
-      const { identifiers, epoch, authIdentifiers } =
-        await this.#loadForMutation();
-      const current = withAuthCopies(identifiers, authIdentifiers);
-      const remaining = current.filter(
-        (identifier) => !isSameIdentifier(identifier, target),
-      );
-      if (remaining.length === current.length) {
-        throw new MfaRecoveryControllerError(
-          `The ${target.type} identifier is not enrolled in Cubist`,
-          'identifier_not_enrolled',
-        );
-      }
-      if (remaining.length < MIN_IDENTIFIERS) {
-        throw new MfaRecoveryControllerError(
-          `Cubist needs at least ${MIN_IDENTIFIERS} identifiers`,
-          'too_few_identifiers',
-        );
-      }
-
-      const newEpoch = await this.#writeIdentifiers(
-        pickAuthorizingIdentifier(remaining),
-        remaining,
-        epoch,
-      );
-      return {
-        identifierType: target.type,
-        change: 'removed',
-        epoch: newEpoch,
-      };
-    });
-  }
-
-  async #syncMissingIdentifiers(
-    enrolledIdentifiers: readonly Identifier[],
-    authIdentifiers: readonly Identifier[],
-    desiredIdentifiers: readonly Identifier[],
-    epoch: number,
-  ): Promise<void> {
-    const missing = desiredIdentifiers.filter(
-      (candidate) => !isIdentifierEnrolled(enrolledIdentifiers, candidate),
+    const epoch = await this.#changeIdentifiers((current) =>
+      withIdentifierRemoved(current, target),
     );
-    if (missing.length === 0) {
-      return;
-    }
-    const current = withAuthCopies(enrolledIdentifiers, authIdentifiers);
-    await this.#messenger.call(
-      'MfaRecoveryController:updateIdentifiers',
-      pickAuthorizingIdentifier(current),
-      [...current, ...missing],
-      epoch,
-    );
+    return { identifierType: target.type, change: 'removed', epoch };
   }
 
   async #filterTrusted(
@@ -601,27 +557,34 @@ export class MfaRecoveryService {
     }
   }
 
-  async #loadForMutation(): Promise<RecoveryIdentifiers> {
-    await this.#resumePendingOperation();
-    return await this.#messenger.call('MfaRecoveryController:getIdentifiers');
+  /** Applies `change` to the enrolled set under the recovery lock and returns the new epoch. */
+  async #changeIdentifiers(change: IdentifierChange): Promise<number> {
+    return await this.#withRecoveryLock(async () => {
+      await this.#resumePendingOperation();
+      await this.#writeIdentifiers(
+        await this.#messenger.call('MfaRecoveryController:getIdentifiers'),
+        change,
+      );
+      const { epoch } = await this.#messenger.call(
+        'MfaRecoveryController:getIdentifiers',
+      );
+      return epoch;
+    });
   }
 
-  /** Writes the identifier list and returns the epoch it is stored at. */
+  /** Writes `change` applied to `loaded`; the caller holds the recovery lock. */
   async #writeIdentifiers(
-    authorizing: Identifier,
-    next: Identifier[],
-    epoch: number,
-  ): Promise<number> {
+    { identifiers, authIdentifiers, epoch }: RecoveryIdentifiers,
+    change: IdentifierChange,
+  ): Promise<void> {
+    const current = withAuthCopies(identifiers, authIdentifiers);
+    const next = change(current);
     await this.#messenger.call(
       'MfaRecoveryController:updateIdentifiers',
-      authorizing,
+      pickAuthorizingIdentifier(current, next),
       next,
       epoch,
     );
-    const { epoch: newEpoch } = await this.#messenger.call(
-      'MfaRecoveryController:getIdentifiers',
-    );
-    return newEpoch;
   }
 
   #seedlessState() {
@@ -631,44 +594,4 @@ export class MfaRecoveryService {
 
 function randomBytes(length: number): Uint8Array {
   return globalThis.crypto.getRandomValues(new Uint8Array(length));
-}
-
-function isIdentifierEnrolled(
-  enrolledIdentifiers: readonly Identifier[],
-  candidate: Identifier,
-): boolean {
-  return enrolledIdentifiers.some((enrolled) =>
-    candidate.type === 'passkey'
-      ? isSameIdentifier(enrolled, candidate)
-      : enrolled.type === candidate.type,
-  );
-}
-
-/** Reuses Auth's copy of an enrolled identifier, which keeps its verifier. */
-function withAuthCopies(
-  identifiers: readonly Identifier[],
-  authIdentifiers: readonly Identifier[],
-): Identifier[] {
-  return identifiers.map(
-    (identifier) =>
-      authIdentifiers.find((authIdentifier) =>
-        isSameIdentifier(authIdentifier, identifier),
-      ) ?? identifier,
-  );
-}
-
-/** SIWE authorizes without a platform sheet, so it is preferred. */
-function pickAuthorizingIdentifier(
-  identifiers: readonly Identifier[],
-): Identifier {
-  const authorizing =
-    identifiers.find((identifier) => identifier.type === 'siwe') ??
-    identifiers[0];
-  if (authorizing === undefined) {
-    throw new MfaRecoveryControllerError(
-      'Cubist has no enrolled identifier to authorize with',
-      'no_enrolled_identifier',
-    );
-  }
-  return authorizing;
 }
