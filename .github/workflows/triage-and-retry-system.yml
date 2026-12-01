@@ -154,10 +154,10 @@ jobs:
       - name: Retry (if retry budget available)
         id: retry
         if: ${{ steps.classify.outputs.will-retry == 'true' }}
+        env:
+          PR: ${{ steps.classify.outputs.pr-number }}
+          CONSUME_RETRY_LABEL: ${{ steps.classify.outputs.consume-retry-label }}
         run: |
-          PR="${{ steps.classify.outputs.pr-number }}"
-          CONSUME_RETRY_LABEL="${{ steps.classify.outputs.consume-retry-label }}"
-
           # Every retry path first confirms the run we classified is still the
           # completed failure for this attempt and SHA. Another rerun, such as
           # rerun-ci-on-skipped-e2e-labels.yml, can start or finish a new attempt
