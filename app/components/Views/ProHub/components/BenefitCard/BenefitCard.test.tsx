@@ -3,6 +3,7 @@ import { StyleSheet } from 'react-native';
 import { render } from '@testing-library/react-native';
 import { Path } from 'react-native-svg';
 import BenefitCard from './BenefitCard';
+import { strings } from '../../../../../../locales/i18n';
 import { ThemeContext, mockTheme } from '../../../../../util/theme';
 import { AppThemeKey } from '../../../../../util/theme/models';
 
@@ -136,5 +137,42 @@ describe('BenefitCard shape colors', () => {
 
     expect(fillPath?.props.fill).toBe('white');
     expect(fillPath?.props.fillOpacity).toBe(0.125);
+  });
+});
+
+describe('BenefitCard screen reader label', () => {
+  it('groups the card into one stop with the earnings', () => {
+    const { getByTestId } = render(
+      <BenefitCard
+        title="Money"
+        rate="7% APY"
+        earnings="+$4.20"
+        testID={TEST_ID}
+      />,
+    );
+
+    const card = getByTestId(TEST_ID);
+
+    expect(card.props.accessible).toBe(true);
+    expect(card.props.accessibilityLabel).toBe(
+      `Money, 7% APY, ${strings('pro_hub.your_benefits.earnings')} +$4.20`,
+    );
+  });
+
+  it('reads the lock label instead of the earnings while locked', () => {
+    const { getByTestId } = render(
+      <BenefitCard
+        title="Card"
+        rate="4% Back"
+        earnings="$0.00"
+        isLocked
+        lockLabel="Locked during free trial"
+        testID={TEST_ID}
+      />,
+    );
+
+    expect(getByTestId(TEST_ID).props.accessibilityLabel).toBe(
+      'Card, 4% Back, Locked during free trial',
+    );
   });
 });

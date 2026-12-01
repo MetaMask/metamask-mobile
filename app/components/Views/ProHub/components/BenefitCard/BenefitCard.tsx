@@ -209,9 +209,25 @@ const BenefitCard = ({
 }: BenefitCardProps) => {
   const { themeAppearance } = useTheme();
   const isDark = themeAppearance === AppThemeKey.dark;
+  // One screen reader stop for the whole card, such as
+  // "Money, 7% APY, Earnings +$4.20". A locked card reads its lock label.
+  const accessibilityLabel = [
+    title,
+    rate,
+    isLocked
+      ? lockLabel
+      : `${strings('pro_hub.your_benefits.earnings')} ${earnings}`,
+  ]
+    .filter(Boolean)
+    .join(', ');
 
   return (
-    <Box className="h-[156px] flex-1" testID={testID}>
+    <Box
+      className="h-[156px] flex-1"
+      testID={testID}
+      accessible
+      accessibilityLabel={accessibilityLabel}
+    >
       <CardShape isFlipped={isFlipped} isDark={isDark} />
 
       <Box className="p-4">

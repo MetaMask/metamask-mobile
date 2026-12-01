@@ -48,6 +48,7 @@ const UnlockMoreValue = ({
     <Text
       variant={TextVariant.HeadingLg}
       color={TextColor.TextDefault}
+      accessibilityRole="header"
       testID={ProHubTestIds.UNLOCK_MORE_VALUE_TITLE}
     >
       {strings('pro_hub.unlock_more_value.title')}

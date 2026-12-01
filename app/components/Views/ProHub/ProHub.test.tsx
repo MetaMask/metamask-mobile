@@ -469,6 +469,18 @@ describe('ProHub', () => {
       expect(heroTitle).toHaveTextContent(strings('pro_hub.title'));
     });
 
+    it('marks the section titles as headings for screen readers', () => {
+      const { getByTestId } = renderProHub();
+
+      [
+        ProHubTestIds.HERO_TITLE,
+        ProHubTestIds.UNLOCK_MORE_VALUE_TITLE,
+        ProHubTestIds.YOUR_BENEFITS_TITLE,
+      ].forEach((testID) => {
+        expect(getByTestId(testID).props.accessibilityRole).toBe('header');
+      });
+    });
+
     it('renders the membership status pill in the header', () => {
       const { getByTestId } = renderProHub();
 

@@ -29,6 +29,7 @@ const MembershipHero = ({ amount }: MembershipHeroProps) => (
     <Text
       variant={TextVariant.HeadingLg}
       color={TextColor.TextDefault}
+      accessibilityRole="header"
       testID={ProHubTestIds.HERO_TITLE}
     >
       {strings('pro_hub.title')}

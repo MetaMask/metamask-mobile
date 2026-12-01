@@ -187,7 +187,7 @@ const ProHub = () => {
         isGlass={isGlassHeader}
         isFloating={false}
         testID={ProHubTestIds.HEADER_ROOT}
-        twClassName="px-4"
+        className="px-4"
         startButtonIconProps={{
           iconName: IconName.ArrowLeft,
           onPress: handleBack,
@@ -259,6 +259,7 @@ const ProHub = () => {
               <Text
                 variant={TextVariant.HeadingLg}
                 color={TextColor.TextDefault}
+                accessibilityRole="header"
                 testID={ProHubTestIds.YOUR_BENEFITS_TITLE}
               >
                 {strings('pro_hub.your_benefits.title')}
@@ -300,6 +301,7 @@ const ProHub = () => {
               <Text
                 variant={TextVariant.HeadingLg}
                 color={TextColor.TextDefault}
+                accessibilityRole="header"
               >
                 {strings('pro_hub.also_included.title')}
               </Text>
