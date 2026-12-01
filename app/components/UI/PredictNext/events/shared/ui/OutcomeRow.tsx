@@ -16,7 +16,7 @@ const Root = ({
   children: React.ReactNode;
   testID?: string;
 }) => (
-  <Box twClassName="flex-row items-center gap-3" testID={testID}>
+  <Box className="flex-row items-center gap-3" testID={testID}>
     {children}
   </Box>
 );
@@ -36,14 +36,14 @@ const Label = ({
   lineTestID?: string;
   variant?: TextVariant;
 }) => (
-  <Box twClassName="min-w-0 flex-1 gap-2">
+  <Box className="min-w-0 flex-1 gap-2">
     <Text variant={variant} numberOfLines={1}>
       {label}
     </Text>
     {percent === undefined ? null : (
       <Box
         testID={lineTestID}
-        twClassName="h-0.5 rounded-full"
+        className="h-0.5 rounded-full"
         style={{ width: `${percent}%`, backgroundColor: color }}
       />
     )}
