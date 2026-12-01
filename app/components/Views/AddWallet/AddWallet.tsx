@@ -57,15 +57,31 @@ const AddWallet = () => {
     setShowImportOptions(true);
   }, []);
 
+  const hasMultipleImportMethods = isAddDeviceSyncEnabled;
+
   const actionConfigs = useMemo<ActionConfig[]>(
     () => [
-      {
-        description: strings('multichain_accounts.import_wallet_description'),
-        iconName: IconName.Wallet,
-        onPress: openImportOptions,
-        testID: AddWalletTestIds.IMPORT_WALLET_BUTTON,
-        title: strings('account_actions.import_wallet'),
-      },
+      hasMultipleImportMethods
+        ? {
+            description: strings(
+              'multichain_accounts.import_wallet_description',
+            ),
+            iconName: IconName.Wallet,
+            onPress: openImportOptions,
+            testID: AddWalletTestIds.IMPORT_WALLET_BUTTON,
+            title: strings('account_actions.import_wallet'),
+          }
+        : {
+            analyticsEvent:
+              MetaMetricsEvents.IMPORT_SECRET_RECOVERY_PHRASE_CLICKED,
+            description: strings(
+              'multichain_accounts.add_wallet_srp_description',
+            ),
+            iconName: IconName.Wallet,
+            routeName: Routes.MULTI_SRP.IMPORT,
+            testID: AddWalletTestIds.IMPORT_WALLET_BUTTON,
+            title: strings('account_actions.import_wallet'),
+          },
       {
         analyticsEvent: MetaMetricsEvents.ACCOUNTS_IMPORTED_NEW_ACCOUNT,
         description: strings(
@@ -87,7 +103,7 @@ const AddWallet = () => {
         title: strings('connect_hardware.title_select_hardware'),
       },
     ],
-    [openImportOptions],
+    [hasMultipleImportMethods, openImportOptions],
   );
 
   const handleBack = useCallback(() => navigation.goBack(), [navigation]);
@@ -187,7 +203,7 @@ const AddWallet = () => {
           />
         ))}
       </Box>
-      {showImportOptions ? (
+      {hasMultipleImportMethods && showImportOptions ? (
         <BottomSheet
           ref={importOptionsSheetRef}
           shouldNavigateBack={false}
@@ -199,33 +215,31 @@ const AddWallet = () => {
               {strings('onboarding.import_wallet_options_title')}
             </Text>
           </BottomSheetHeader>
-          {isAddDeviceSyncEnabled ? (
-            <ListItem
-              isInteractive
-              variant={ListItemVariant.OneLine}
-              onPress={() =>
-                handleImportOptionPress(Routes.ONBOARDING.ADD_DEVICE_TO_WALLET)
-              }
-              testID={AddWalletTestIds.IMPORT_FROM_EXTENSION_BUTTON}
-              avatar={
-                <AvatarIcon
-                  iconName={IconName.Monitor}
-                  severity={AvatarIconSeverity.Neutral}
-                  size={AvatarIconSize.Lg}
-                />
-              }
-              title={strings('onboarding.metamask_extension')}
-              endAccessory={
-                <Icon
-                  name={IconName.ArrowRight}
-                  size={IconSize.Md}
-                  color={IconColor.IconAlternative}
-                  accessible={false}
-                  importantForAccessibility="no"
-                />
-              }
-            />
-          ) : null}
+          <ListItem
+            isInteractive
+            variant={ListItemVariant.OneLine}
+            onPress={() =>
+              handleImportOptionPress(Routes.ONBOARDING.ADD_DEVICE_TO_WALLET)
+            }
+            testID={AddWalletTestIds.IMPORT_FROM_EXTENSION_BUTTON}
+            avatar={
+              <AvatarIcon
+                iconName={IconName.Monitor}
+                severity={AvatarIconSeverity.Neutral}
+                size={AvatarIconSize.Lg}
+              />
+            }
+            title={strings('onboarding.metamask_extension')}
+            endAccessory={
+              <Icon
+                name={IconName.ArrowRight}
+                size={IconSize.Md}
+                color={IconColor.IconAlternative}
+                accessible={false}
+                importantForAccessibility="no"
+              />
+            }
+          />
           <ListItem
             isInteractive
             variant={ListItemVariant.OneLine}

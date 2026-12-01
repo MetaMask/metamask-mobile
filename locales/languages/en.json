@@ -367,7 +367,7 @@
     "continue_with_google": "Continue with Google",
     "continue_with_apple": "Continue with Apple",
     "or": "or",
-    "import_existing_wallet": "Use Secret Recovery Phrase",
+    "import_existing_wallet": "Import a wallet",
     "bottom_sheet_title": "Choose an option to continue",
     "continue_with_srp": "Use Secret Recovery Phrase",
     "import_srp": "Import using Secret Recovery Phrase",

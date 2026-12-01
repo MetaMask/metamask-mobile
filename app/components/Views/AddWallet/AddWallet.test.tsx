@@ -30,8 +30,10 @@ jest.mock('../../../components/hooks/useAnalytics/useAnalytics', () => ({
   }),
 }));
 
+const mockSelectAddDeviceSyncEnabled = jest.fn(() => true);
+
 jest.mock('../../../selectors/featureFlagController/addDeviceSync', () => ({
-  selectAddDeviceSyncEnabled: () => true,
+  selectAddDeviceSyncEnabled: () => mockSelectAddDeviceSyncEnabled(),
 }));
 
 jest.mock(
@@ -67,6 +69,7 @@ const mockUseNavigation = useNavigation as jest.MockedFunction<
 describe('AddWallet', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockSelectAddDeviceSyncEnabled.mockReturnValue(true);
 
     mockUseNavigation.mockReturnValue({
       navigate: mockedNavigate,
@@ -108,6 +111,30 @@ describe('AddWallet', () => {
         strings('multichain_accounts.add_wallet_hardware_description'),
       ),
     ).toBeOnTheScreen();
+  });
+
+  it('imports SRP directly when add-device sync is disabled', () => {
+    mockSelectAddDeviceSyncEnabled.mockReturnValue(false);
+
+    renderScreen(() => <AddWallet />, {
+      name: 'AddWallet',
+    });
+
+    expect(
+      screen.getByText(
+        strings('multichain_accounts.add_wallet_srp_description'),
+      ),
+    ).toBeOnTheScreen();
+
+    fireEvent.press(screen.getByTestId(AddWalletTestIds.IMPORT_WALLET_BUTTON));
+
+    expect(
+      screen.queryByTestId(AddWalletTestIds.IMPORT_OPTIONS_SHEET),
+    ).not.toBeOnTheScreen();
+    expect(mockedNavigate).toHaveBeenCalledWith(Routes.MULTI_SRP.IMPORT);
+    expect(mockCreateEventBuilder).toHaveBeenCalledWith(
+      MetaMetricsEvents.IMPORT_SECRET_RECOVERY_PHRASE_CLICKED,
+    );
   });
 
   it('goes back when the back button is pressed', () => {
