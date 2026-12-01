@@ -345,12 +345,22 @@ const binaryOutcomes = refine(
   (outcomes) => new Set(outcomes.map((outcome) => outcome.side)).size === 2,
 );
 
+/**
+ * The side that won, once the Market is determined. Presentation only, so a
+ * value other than `yes` or `no` (a venue adding a result) reads as no result
+ * rather than rejecting the Event.
+ */
+const marketResultSchema = coerce(optional(side), unknown(), (value) =>
+  value === 'yes' || value === 'no' ? value : undefined,
+);
+
 const marketSchema = object({
   id: entityId,
   question: string(),
   rules: optional(string()),
   outcomes: binaryOutcomes,
   status,
+  result: marketResultSchema,
   group: marketGroupSchema,
   layout: marketLayoutSchema,
   fractionalTradingEnabled: optional(boolean()),
