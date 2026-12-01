@@ -33,6 +33,7 @@ jest.mock('../../../util/theme', () => ({
 
 const mockEnableMarketingConsent = jest.fn().mockResolvedValue(undefined);
 const mockTrackDismissed = jest.fn();
+const mockTrackPrePromptButtonClicked = jest.fn();
 const mockGoBack = jest.fn();
 const mockNavigate = jest.fn();
 const mockOnComplete = jest.fn();
@@ -116,7 +117,7 @@ jest.mock(
       identifyPushNotificationsEnabled: jest.fn().mockResolvedValue(undefined),
       trackOsPromptResponse: jest.fn(),
       trackOsPromptShown: jest.fn(),
-      trackPrePromptButtonClicked: jest.fn(),
+      trackPrePromptButtonClicked: mockTrackPrePromptButtonClicked,
       trackPrePromptViewed: jest.fn(),
       trackPrePromptDismissed: mockTrackDismissed,
     }),
@@ -245,6 +246,10 @@ describe('OnboardingNotificationPermission', () => {
     expect(Logger.error).toHaveBeenCalledWith(
       error,
       'Failed to record onboarding notification answer',
+    );
+    expect(mockTrackPrePromptButtonClicked).toHaveBeenCalledWith(
+      'push_permission',
+      'not_now',
     );
     expect(mockNavigate).toHaveBeenCalledTimes(1);
     expect(toast).not.toHaveBeenCalled();

@@ -310,9 +310,9 @@ const OnboardingNotificationPermission = (): React.ReactElement => {
     submittingRef.current = true;
     setIsSubmitting(true);
     try {
+      trackPrePromptButtonClicked('push_permission', 'not_now');
       try {
         await setPushPrePromptAnswered();
-        trackPrePromptButtonClicked('push_permission', 'not_now');
       } catch (error) {
         // Skip does not change consent, so a failed write must not block the user.
         Logger.error(
