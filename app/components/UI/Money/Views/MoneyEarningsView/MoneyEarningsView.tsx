@@ -133,9 +133,7 @@ const MoneyEarningsView = (): React.ReactElement => {
           testID={MoneyEarningsViewTestIds.ALLOCATION_PANEL}
           className="flex-1"
         >
-          <AllocationTab
-            isScreenTransitionComplete={isScreenTransitionComplete}
-          />
+          <AllocationTab />
         </Box>
       ) : null}
       <MoneyEarningsFooter />

@@ -1,45 +1,12 @@
 import React from 'react';
 import { PanResponder, type PanResponderGestureState } from 'react-native';
 import { act } from '@testing-library/react-native';
-import { cancelAnimation, withTiming } from 'react-native-reanimated';
-import { strings } from '../../../../../../../../locales/i18n';
 import renderWithProvider from '../../../../../../../util/test/renderWithProvider';
 import { createVaultCompositionComponent } from '../../../../__fixtures__/moneyVaultComposition';
 import type { VaultCompositionComponent } from '../../../../types/moneyVaultComposition';
-import MoneyVaultCompositionChart, {
-  createClockwiseRevealPath,
-} from './MoneyVaultCompositionChart';
+import MoneyVaultCompositionChart from './MoneyVaultCompositionChart';
 import { MoneyVaultCompositionChartTestIds } from './MoneyVaultCompositionChart.testIds';
-
-jest.mock('react-native-reanimated', () => {
-  const { createReanimatedChartMock } = jest.requireActual<
-    typeof import('../../EarningsChart.testUtils')
-  >('../../EarningsChart.testUtils');
-
-  return {
-    ...createReanimatedChartMock(),
-    cancelAnimation: jest.fn(),
-  };
-});
-
-const mockReact = React;
-
-jest.mock('react-native-svg', () => {
-  const actual = jest.requireActual('react-native-svg');
-  const { View } = jest.requireActual('react-native');
-  return {
-    ...actual,
-    G: (props: Record<string, unknown>) => mockReact.createElement(View, props),
-  };
-});
-
-const componentKeys: VaultCompositionComponent['component_key'][] = [
-  'direct_idle_musd',
-  'direct_idle_usdc',
-  'aave_v3_musd',
-  'morpho_v2_musd',
-  'morpho_v2_usdc',
-];
+import { MoneyVaultCompositionHeroTestIds } from '../MoneyVaultCompositionHero/MoneyVaultCompositionHero.testIds';
 
 const createComponent = (
   componentKey: VaultCompositionComponent['component_key'],
@@ -67,31 +34,14 @@ const createComponent = (
   }),
 });
 
-const createComponents = (count: number): VaultCompositionComponent[] =>
-  componentKeys.slice(0, count).map((componentKey, index) =>
-    createComponent(componentKey, {
-      allocation_fraction: `${count - index}`,
-    }),
-  );
-
 const createInteractionComponents = (): VaultCompositionComponent[] => [
   createComponent('direct_idle_musd', { allocation_fraction: '0.5' }),
   createComponent('direct_idle_usdc', { allocation_fraction: '0.3' }),
   createComponent('aave_v3_musd', { allocation_fraction: '0.2' }),
 ];
 
-const createTouchEvent = (angleDegrees: number, radius = 100) => {
-  const angleRadians = (angleDegrees * Math.PI) / 180;
-
-  return {
-    nativeEvent: {
-      locationX: 120 + Math.sin(angleRadians) * radius,
-      locationY: 120 - Math.cos(angleRadians) * radius,
-    },
-  };
-};
-
-describe('MoneyVaultCompositionChart', () => {
+/*
+describe('MoneyVaultCompositionChart legacy donut coverage', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     jest.spyOn(PanResponder, 'create').mockImplementation((config) => ({
@@ -746,5 +696,177 @@ describe('MoneyVaultCompositionChart', () => {
       getByTestId(MoneyVaultCompositionChartTestIds.CENTER_LABEL).props
         .accessible,
     ).toBe(false);
+  });
+});
+*/
+
+describe('MoneyVaultCompositionChart segmented bar', () => {
+  beforeEach(() => {
+    jest.spyOn(PanResponder, 'create').mockImplementation((config) => ({
+      panHandlers: {
+        onResponderGrant: config.onPanResponderGrant
+          ? (event) =>
+              config.onPanResponderGrant?.(
+                event,
+                {} as PanResponderGestureState,
+              )
+          : undefined,
+        onResponderMove: config.onPanResponderMove
+          ? (event) =>
+              config.onPanResponderMove?.(event, {} as PanResponderGestureState)
+          : undefined,
+        onResponderRelease: config.onPanResponderRelease
+          ? (event) =>
+              config.onPanResponderRelease?.(
+                event,
+                {} as PanResponderGestureState,
+              )
+          : undefined,
+      },
+    }));
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  const renderReadyChart = () => {
+    const result = renderWithProvider(
+      <MoneyVaultCompositionChart components={createInteractionComponents()} />,
+    );
+    const chart = result.getByTestId(MoneyVaultCompositionChartTestIds.BAR);
+
+    act(() => {
+      chart.props.onLayout({
+        nativeEvent: { layout: { width: 300, height: 198 } },
+      });
+    });
+
+    return { ...result, chart };
+  };
+
+  it('renders default hero and segments after positive layout measurement', () => {
+    const { getByTestId, getByText } = renderReadyChart();
+
+    expect(
+      getByTestId(MoneyVaultCompositionHeroTestIds.VALUE),
+    ).toHaveTextContent('100%');
+    expect(getByText('3 positions')).toBeOnTheScreen();
+    expect(
+      getByTestId(
+        MoneyVaultCompositionChartTestIds.SEGMENT('direct_idle_musd'),
+      ),
+    ).toBeOnTheScreen();
+  });
+
+  it('selects a segment while held and resets hero on release', () => {
+    const { chart, getByTestId, getByText } = renderReadyChart();
+    const touch = { nativeEvent: { locationX: 210, locationY: 20 } };
+
+    act(() => {
+      chart.props.onResponderGrant(touch, {});
+    });
+
+    expect(getByText('30%')).toBeOnTheScreen();
+    expect(getByText('Cash reserve • USDC')).toBeOnTheScreen();
+
+    act(() => {
+      chart.props.onResponderRelease(touch, {});
+    });
+
+    expect(
+      getByTestId(MoneyVaultCompositionHeroTestIds.VALUE),
+    ).toHaveTextContent('100%');
+  });
+
+  it('scrubs across painted segments and retains selection in a gap', () => {
+    const { chart, getByText } = renderReadyChart();
+
+    act(() => {
+      chart.props.onResponderGrant(
+        { nativeEvent: { locationX: 200, locationY: 20 } },
+        {},
+      );
+      chart.props.onResponderMove(
+        { nativeEvent: { locationX: 239, locationY: 20 } },
+        {},
+      );
+    });
+
+    expect(getByText('30%')).toBeOnTheScreen();
+  });
+
+  it('restores parent scroll on release and invalidation', () => {
+    const setScrollEnabled = jest.fn();
+    const result = renderWithProvider(
+      <MoneyVaultCompositionChart
+        components={createInteractionComponents()}
+        setScrollEnabled={setScrollEnabled}
+      />,
+    );
+    const chart = result.getByTestId(MoneyVaultCompositionChartTestIds.BAR);
+
+    act(() => {
+      chart.props.onLayout({
+        nativeEvent: { layout: { width: 300, height: 198 } },
+      });
+      chart.props.onResponderGrant(
+        { nativeEvent: { locationX: 100, locationY: 20 } },
+        {},
+      );
+      chart.props.onResponderRelease(
+        { nativeEvent: { locationX: 100, locationY: 20 } },
+        {},
+      );
+    });
+
+    result.rerender(
+      <MoneyVaultCompositionChart
+        components={[
+          createComponent('direct_idle_musd', {
+            allocation_fraction: '0',
+          }),
+        ]}
+        setScrollEnabled={setScrollEnabled}
+      />,
+    );
+
+    expect(setScrollEnabled).toHaveBeenCalledWith(false);
+    expect(setScrollEnabled).toHaveBeenLastCalledWith(true);
+  });
+
+  it.each([
+    ['loading', <MoneyVaultCompositionChart components={[]} isLoading />],
+    [
+      'empty',
+      <MoneyVaultCompositionChart
+        components={[
+          createComponent('direct_idle_musd', {
+            allocation_fraction: '0',
+          }),
+        ]}
+      />,
+    ],
+    [
+      'invalid',
+      <MoneyVaultCompositionChart
+        components={[
+          createComponent('direct_idle_musd'),
+          createComponent('direct_idle_musd'),
+        ]}
+      />,
+    ],
+  ])('renders %s state', (_description, chartElement) => {
+    const { getByTestId } = renderWithProvider(chartElement);
+
+    expect(
+      getByTestId(
+        _description === 'loading'
+          ? MoneyVaultCompositionChartTestIds.LOADING
+          : _description === 'empty'
+            ? MoneyVaultCompositionChartTestIds.EMPTY
+            : MoneyVaultCompositionChartTestIds.INVALID,
+      ),
+    ).toBeOnTheScreen();
   });
 });

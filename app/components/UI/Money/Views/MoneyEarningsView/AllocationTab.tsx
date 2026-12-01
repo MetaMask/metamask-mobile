@@ -25,13 +25,7 @@ export const setAllocationScrollEnabled = (
   scrollView?.setNativeProps({ scrollEnabled: enabled });
 };
 
-interface AllocationTabProps {
-  isScreenTransitionComplete?: boolean;
-}
-
-const AllocationTab = ({
-  isScreenTransitionComplete = true,
-}: AllocationTabProps): React.ReactElement => {
+const AllocationTab = (): React.ReactElement => {
   const tw = useTailwind();
 
   const {
@@ -112,7 +106,6 @@ const AllocationTab = ({
             components={data?.components ?? []}
             isLoading={isCompositionLoading}
             setScrollEnabled={setScrollEnabled}
-            isScreenTransitionComplete={isScreenTransitionComplete}
           />
         </Box>
         <Box className="w-full gap-2">

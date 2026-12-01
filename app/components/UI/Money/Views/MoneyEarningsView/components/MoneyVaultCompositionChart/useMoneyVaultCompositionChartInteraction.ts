@@ -4,18 +4,15 @@ import {
   type PanResponderGestureState,
 } from 'react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  getVaultCompositionComponentKeyAtPoint,
-  CHART_CENTER,
-} from './MoneyVaultCompositionChart.utils';
+import { getVaultCompositionComponentKeyAtPoint } from './MoneyVaultCompositionChart.utils';
 import type {
   ComponentKey,
-  VaultCompositionWedge,
+  VaultCompositionSegment,
 } from './MoneyVaultCompositionChart.types';
 
 interface UseMoneyVaultCompositionChartInteractionOptions {
-  wedges: VaultCompositionWedge[];
-  defaultActiveKey: ComponentKey | null;
+  segments: VaultCompositionSegment[];
+  width: number | null;
   setScrollEnabled?: (enabled: boolean) => void;
 }
 
@@ -26,50 +23,37 @@ interface UseMoneyVaultCompositionChartInteractionResult {
 }
 
 const getPointFromEvent = (
-  event: GestureResponderEvent,
-  gestureState?: PanResponderGestureState,
+  event?: GestureResponderEvent,
+  _gestureState?: PanResponderGestureState,
 ): { x: number; y: number } | null => {
+  if (!event) {
+    return null;
+  }
+
   const { locationX, locationY } = event.nativeEvent;
 
   if (Number.isFinite(locationX) && Number.isFinite(locationY)) {
     return { x: locationX, y: locationY };
   }
 
-  if (
-    gestureState &&
-    Number.isFinite(gestureState.moveX) &&
-    Number.isFinite(gestureState.moveY)
-  ) {
-    return {
-      x: gestureState.moveX - CHART_CENTER,
-      y: gestureState.moveY - CHART_CENTER,
-    };
-  }
-
   return null;
 };
 
 const useMoneyVaultCompositionChartInteraction = ({
-  wedges,
-  defaultActiveKey,
+  segments,
+  width,
   setScrollEnabled,
 }: UseMoneyVaultCompositionChartInteractionOptions): UseMoneyVaultCompositionChartInteractionResult => {
-  const [activeKey, setActiveKey] = useState<ComponentKey | null>(
-    defaultActiveKey,
-  );
+  const [activeKey, setActiveKey] = useState<ComponentKey | null>(null);
   const [isInteracting, setIsInteracting] = useState(false);
-  const activeKeyRef = useRef<ComponentKey | null>(defaultActiveKey);
+  const activeKeyRef = useRef<ComponentKey | null>(null);
   const isInteractingRef = useRef(false);
-  const wedgeKeys = useMemo(
-    () => wedges.map(({ componentKey }) => componentKey),
-    [wedges],
+  const segmentKeys = useMemo(
+    () => segments.map(({ componentKey }) => componentKey),
+    [segments],
   );
 
   const selectKey = useCallback((nextKey: ComponentKey | null) => {
-    if (nextKey === null) {
-      return;
-    }
-
     activeKeyRef.current = nextKey;
     setActiveKey((currentKey) =>
       currentKey === nextKey ? currentKey : nextKey,
@@ -77,7 +61,7 @@ const useMoneyVaultCompositionChartInteraction = ({
   }, []);
 
   useEffect(() => {
-    if (wedgeKeys.length === 0) {
+    if (segmentKeys.length === 0 || width === null || width <= 0) {
       activeKeyRef.current = null;
       setActiveKey(null);
       isInteractingRef.current = false;
@@ -87,14 +71,11 @@ const useMoneyVaultCompositionChartInteraction = ({
     }
 
     const currentKey = activeKeyRef.current;
-    const nextKey =
-      currentKey !== null && wedgeKeys.includes(currentKey)
-        ? currentKey
-        : defaultActiveKey;
-
-    activeKeyRef.current = nextKey;
-    setActiveKey(nextKey);
-  }, [defaultActiveKey, setScrollEnabled, wedgeKeys]);
+    if (currentKey !== null && !segmentKeys.includes(currentKey)) {
+      activeKeyRef.current = null;
+      setActiveKey(null);
+    }
+  }, [segmentKeys, setScrollEnabled, width]);
 
   useEffect(
     () => () => {
@@ -113,28 +94,35 @@ const useMoneyVaultCompositionChartInteraction = ({
 
       return point === null
         ? null
-        : getVaultCompositionComponentKeyAtPoint(point.x, point.y, wedges);
+        : getVaultCompositionComponentKeyAtPoint(point.x, segments);
     },
-    [wedges],
+    [segments],
   );
 
   const finishInteraction = useCallback(() => {
     isInteractingRef.current = false;
     setIsInteracting(false);
+    activeKeyRef.current = null;
+    setActiveKey(null);
     setScrollEnabled?.(true);
   }, [setScrollEnabled]);
 
   const panResponder = useMemo(
     () =>
       PanResponder.create({
-        onStartShouldSetPanResponder: (event) => getKeyAtEvent(event) !== null,
+        onStartShouldSetPanResponder: (event) => {
+          const point = getPointFromEvent(event);
+          return (
+            point !== null &&
+            width !== null &&
+            Number.isFinite(width) &&
+            point.x >= 0 &&
+            point.x <= width
+          );
+        },
         onMoveShouldSetPanResponder: () => false,
         onPanResponderGrant: (event, gestureState) => {
           const nextKey = getKeyAtEvent(event, gestureState);
-
-          if (nextKey === null) {
-            return;
-          }
 
           isInteractingRef.current = true;
           setIsInteracting(true);
@@ -155,7 +143,7 @@ const useMoneyVaultCompositionChartInteraction = ({
         onPanResponderTerminate: finishInteraction,
         onPanResponderTerminationRequest: () => true,
       }),
-    [finishInteraction, getKeyAtEvent, selectKey, setScrollEnabled],
+    [finishInteraction, getKeyAtEvent, selectKey, setScrollEnabled, width],
   );
 
   return {

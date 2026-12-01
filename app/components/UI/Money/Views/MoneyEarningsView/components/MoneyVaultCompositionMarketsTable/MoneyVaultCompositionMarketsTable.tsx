@@ -15,7 +15,8 @@ import { MoneyVaultCompositionMarketsTableTestIds } from './MoneyVaultCompositio
 const LOADING_ROW_KEYS = ['loading-1', 'loading-2', 'loading-3'];
 
 /**
- * Renders the positive vault components in the same order as the composition chart.
+ * Renders the positive vault components in the same deterministic order as the
+ * composition chart.
  *
  * @param props - Component data and localized table labels.
  * @returns A vault composition markets table.

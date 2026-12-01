@@ -30,6 +30,7 @@ import {
 import { getRouteProbeTestId } from '../../../../../../tests/component-view/render';
 import { MoneyEarningsViewTestIds } from './MoneyEarningsView.testIds';
 import { MoneyVaultCompositionChartTestIds } from './components/MoneyVaultCompositionChart/MoneyVaultCompositionChart.testIds';
+import { MoneyVaultCompositionHeroTestIds } from './components/MoneyVaultCompositionHero/MoneyVaultCompositionHero.testIds';
 import { MoneyVaultCompositionMarketRowTestIds } from './components/MoneyVaultCompositionMarketRow/MoneyVaultCompositionMarketRow.testIds';
 import { MoneyVaultCompositionMarketsTableTestIds } from './components/MoneyVaultCompositionMarketsTable/MoneyVaultCompositionMarketsTable.testIds';
 import { AllocationDetailsTestIds } from './components/AllocationDetails/AllocationDetails.testIds';
@@ -811,15 +812,21 @@ describe('MoneyEarningsView', () => {
         getByTestId(MoneyEarningsViewTestIds.ALLOCATION_PANEL),
       ).toBeOnTheScreen();
       expect(
-        getByTestId(MoneyVaultCompositionChartTestIds.CENTER_PERCENTAGE),
-      ).toHaveTextContent('60%');
+        getByTestId(MoneyVaultCompositionHeroTestIds.VALUE),
+      ).toHaveTextContent('100%');
+      expect(getByText('2 positions')).toBeOnTheScreen();
+      act(() => {
+        getByTestId(MoneyVaultCompositionChartTestIds.BAR).props.onLayout({
+          nativeEvent: { layout: { width: 342, height: 198 } },
+        });
+      });
       expect(
         getByTestId(
-          MoneyVaultCompositionChartTestIds.WEDGE('direct_idle_usdc'),
+          MoneyVaultCompositionChartTestIds.SEGMENT('direct_idle_usdc'),
         ),
       ).toBeOnTheScreen();
       expect(
-        getByTestId(MoneyVaultCompositionChartTestIds.WEDGE('aave_v3_musd')),
+        getByTestId(MoneyVaultCompositionChartTestIds.SEGMENT('aave_v3_musd')),
       ).toBeOnTheScreen();
 
       expect(
