@@ -4,8 +4,8 @@
  * missing-fields banners, and the privacy + continue footer.
  */
 
-import React, { useCallback } from 'react';
-import { View } from 'react-native';
+import React, { useCallback, useEffect } from 'react';
+import { AccessibilityInfo, View } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
 import { useNavigation } from '@react-navigation/native';
 import { useSelector } from 'react-redux';
@@ -84,6 +84,14 @@ const MicaKycFormLayout = ({
   const handleGoBack = useCallback(() => {
     navigation.goBack();
   }, [navigation]);
+
+  // BannerAlert has no live region and VoiceOver ignores
+  // accessibilityLiveRegion, so announce the error explicitly when it appears.
+  useEffect(() => {
+    if (error) {
+      AccessibilityInfo.announceForAccessibility(error);
+    }
+  }, [error]);
 
   return (
     <ScreenLayout>
