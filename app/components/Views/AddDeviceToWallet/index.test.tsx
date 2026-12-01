@@ -310,6 +310,19 @@ describe('AddDeviceToWallet', () => {
       ).toBeOnTheScreen();
     });
 
+    it('resets QR sync when back is pressed on the waiting screen', async () => {
+      const { getByTestId } = renderComponent({
+        phase: QrSyncPhases.AWAITING_SYNC_READY,
+      });
+
+      fireEvent.press(getByTestId('button-icon'));
+
+      await waitFor(() => {
+        expect(mockResetState).toHaveBeenCalledTimes(1);
+      });
+      expect(mockGoBack).not.toHaveBeenCalled();
+    });
+
     it('does not show sync error message on the instructions screen', () => {
       const { queryByText, getByText } = renderComponent({
         phase: QrSyncPhases.FAILED,

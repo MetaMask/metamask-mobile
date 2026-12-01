@@ -27,7 +27,6 @@ import type { AppNavigationProp } from '../../../core/NavigationService/types';
 import { RouteMessengerInstance } from './messenger';
 import {
   selectQrSyncError,
-  selectQrSyncIsSessionActive,
   selectQrSyncPhase,
   selectQrSyncPresentation,
   selectQrSyncShouldShowOtpSheet,
@@ -95,7 +94,6 @@ const QRTabSwitcher = () => {
 
   const isAddDeviceOrigin = origin === Routes.ONBOARDING.ADD_DEVICE_TO_WALLET;
   const phase = useSelector(selectQrSyncPhase);
-  const isSessionActive = useSelector(selectQrSyncIsSessionActive);
   const presentation = useSelector(selectQrSyncPresentation);
   const shouldShowOtpSheet = useSelector(selectQrSyncShouldShowOtpSheet);
   const qrSyncError = useSelector(selectQrSyncError);
@@ -245,7 +243,10 @@ const QRTabSwitcher = () => {
     : onScanSuccess;
 
   const goBack = useCallback(() => {
-    if (isAddDeviceOrigin && isSessionActive) {
+    // Always reset for add-device — COMPLETED is not "session active", but the
+    // waiting UI is still device-linked. Skipping reset + goBack only pops the
+    // scanner and AddDevice remounts the same waiting screen.
+    if (isAddDeviceOrigin) {
       Promise.resolve(messenger.call('QrSyncController:resetState')).catch(
         () => undefined,
       );
@@ -264,7 +265,7 @@ const QRTabSwitcher = () => {
         console.warn('An unknown error occurred');
       }
     }
-  }, [isAddDeviceOrigin, isSessionActive, messenger, navigation, onScanError]);
+  }, [isAddDeviceOrigin, messenger, navigation, onScanError]);
 
   if (showDeviceAddedLoader) {
     return <DeviceAdded onCancel={goBack} />;

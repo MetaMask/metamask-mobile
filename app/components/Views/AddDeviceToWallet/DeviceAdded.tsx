@@ -40,6 +40,7 @@ const DeviceAdded = ({ onCancel }: DeviceAddedProps): React.ReactElement => {
         onBack={onCancel}
         backButtonProps={{
           accessibilityLabel: strings('navigation.back'),
+          onPress: onCancel,
         }}
       />
       <Box

@@ -105,8 +105,17 @@ const AddDeviceToWallet = () => {
   const shouldKeepQrSyncState = shouldNavigateToImport || needsProvisioning;
 
   const handleBack = useCallback(() => {
+    // Waiting screen: clear sync so we leave device-linked UI. Otherwise back
+    // only pops and the same waiting screen remounts (or beforeRemove is
+    // skipped while secrets/provisioning are kept for the success path).
+    if (presentation === 'device-linked') {
+      Promise.resolve(messenger.call('QrSyncController:resetState')).catch(
+        () => undefined,
+      );
+      return;
+    }
     navigation.goBack();
-  }, [navigation]);
+  }, [messenger, navigation, presentation]);
 
   useEffect(() => {
     const unsubscribe = navigation.addListener('beforeRemove', () => {
