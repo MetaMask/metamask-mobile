@@ -3,10 +3,20 @@ import { Web3AuthNetwork } from '@metamask/seedless-onboarding-controller';
 import type { EncryptionKey } from '../../../Encryptor/types';
 import AuthTokenHandler from '../../../OAuthService/AuthTokenHandler';
 import { web3AuthNetwork } from '../../../OAuthService/OAuthLoginHandlers/constants';
+import { store } from '../../../../store';
+import { selectMfaRecoveryEnabled } from '../../../../selectors/featureFlagController/mfaRecovery';
 import {
   getSeedlessOnboardingControllerInstanceOptions,
   seedlessOnboardingEncryptorAdapter,
 } from './seedless-onboarding-controller';
+
+jest.mock('../../../../store', () => ({
+  store: { getState: jest.fn(() => ({ mockRootState: true })) },
+}));
+
+jest.mock('../../../../selectors/featureFlagController/mfaRecovery', () => ({
+  selectMfaRecoveryEnabled: jest.fn(),
+}));
 
 const mockEncryptResult = {
   cipher: 'encrypted-cipher-data',
@@ -102,7 +112,27 @@ describe('getSeedlessOnboardingControllerInstanceOptions', () => {
       refreshJWTToken: AuthTokenHandler.refreshJWTToken,
       renewRefreshToken: AuthTokenHandler.renewRefreshToken,
       revokeRefreshToken: AuthTokenHandler.revokeRefreshToken,
+      mfaFlag: expect.any(Function),
     });
+  });
+
+  it('mfaFlag reads the mfaRecovery flag from the current store state', () => {
+    const mockSelect = jest.mocked(selectMfaRecoveryEnabled);
+    mockSelect.mockReturnValue(true);
+
+    const options = getSeedlessOnboardingControllerInstanceOptions();
+
+    expect(options.mfaFlag?.()).toBe(true);
+    expect(mockSelect).toHaveBeenCalledWith({ mockRootState: true });
+    expect(store.getState).toHaveBeenCalled();
+  });
+
+  it('mfaFlag returns false when the mfaRecovery flag is disabled', () => {
+    jest.mocked(selectMfaRecoveryEnabled).mockReturnValue(false);
+
+    const options = getSeedlessOnboardingControllerInstanceOptions();
+
+    expect(options.mfaFlag?.()).toBe(false);
   });
 
   it('throws when WEB3AUTH_NETWORK is missing', () => {
