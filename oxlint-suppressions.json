@@ -14489,7 +14489,7 @@
   },
   "app/components/Views/ActivityDetails/hooks/useActivityDetailsItem.test.ts": {
     "typescript/no-unnecessary-type-assertion": {
-      "count": 10
+      "count": 4
     }
   },
   "app/components/Views/ActivityDetails/templates/Earn/useActivityDetailsLendAgain.test.ts": {
@@ -14571,12 +14571,7 @@
   },
   "app/components/Views/ActivityList/helpers/transformations.test.ts": {
     "typescript/no-unnecessary-type-assertion": {
-      "count": 3
-    }
-  },
-  "app/components/Views/ActivityList/hooks/activity/useApiTransaction.test.ts": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 1
+      "count": 2
     }
   },
   "app/components/Views/ActivityList/hooks/activity/useCachedEvmTransaction.test.ts": {
@@ -18161,16 +18156,6 @@
       "count": 2
     }
   },
-  "app/components/Views/Wallet/components/PullToRefresh/PullToRefresh.tsx": {
-    "typescript/promise-function-async": {
-      "count": 1
-    }
-  },
-  "app/components/Views/Wallet/components/PullToRefresh/usePullToRefreshRive.ts": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 2
-    }
-  },
   "app/components/Views/Wallet/components/WalletHeader/WalletHeaderCompact.test.tsx": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 1
@@ -18194,9 +18179,6 @@
   "app/components/Views/Wallet/index.tsx": {
     "typescript/no-floating-promises": {
       "count": 1
-    },
-    "typescript/no-misused-promises": {
-      "count": 4
     },
     "typescript/no-unnecessary-type-assertion": {
       "count": 1
