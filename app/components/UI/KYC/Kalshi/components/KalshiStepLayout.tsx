@@ -1,5 +1,5 @@
-import React, { type ReactNode } from 'react';
-import { ScrollView } from 'react-native';
+import React, { type ReactNode, useEffect } from 'react';
+import { AccessibilityInfo, ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   Box,
@@ -60,6 +60,14 @@ const KalshiStepLayout = ({
 }: KalshiStepLayoutProps) => {
   const tw = useTailwind();
 
+  // The error text is rendered in place, so screen readers are told when it
+  // appears or changes.
+  useEffect(() => {
+    if (error) {
+      AccessibilityInfo.announceForAccessibility(error);
+    }
+  }, [error]);
+
   return (
     <SafeAreaView
       style={tw.style('flex-1 bg-default')}
@@ -101,7 +109,11 @@ const KalshiStepLayout = ({
               </Text>
             ) : null}
             {title ? (
-              <Text variant={TextVariant.HeadingLg} twClassName="mt-2">
+              <Text
+                variant={TextVariant.HeadingLg}
+                twClassName="mt-2"
+                accessibilityRole="header"
+              >
                 {title}
               </Text>
             ) : null}
@@ -123,6 +135,7 @@ const KalshiStepLayout = ({
             variant={TextVariant.BodySm}
             color={TextColor.ErrorDefault}
             twClassName="mt-4"
+            accessibilityRole="alert"
             testID={KalshiOnboardingTestIds.ERROR}
           >
             {error}
