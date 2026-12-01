@@ -23,6 +23,7 @@ import {
   ButtonSize,
   FontWeight,
   IconName,
+  IconSize,
   Skeleton,
   Text,
   TextColor,
@@ -38,6 +39,7 @@ import { getHardwareTier } from '../../../../util/deviceCapability';
 import { clearPendingReferralCode } from '../../../../reducers/rewardsMoney';
 import { useParams } from '../../../../util/navigation/navUtils';
 import giftImage from '../../../../images/socialV1/gift.png';
+import ProfileVerifiedBadge from '../../../UI/SocialFeed/components/ProfileVerifiedBadge';
 import TraderAvatar from '../../../UI/SocialFeed/components/TraderAvatar';
 import { PositionCardBody } from '../../../UI/SocialFeed/components/SocialFeedPositionCard';
 import { SocialFeedSurfaceProvider } from '../../../UI/SocialFeed/SocialFeedSurface';
@@ -51,7 +53,10 @@ import { InviteTermsLink } from '../../../UI/Rewards/components/InviteTermsLink'
 import type { InviteTermsLink as InviteTermsLinkValue } from '../../../UI/Rewards/utils/inviteTermsLink';
 import { useTraderProfile } from '../TraderProfileView/hooks/useTraderProfile';
 import { traderProfileResponseToMySocialProfile } from '../MyProfileView/utils/traderProfileResponseToMySocialProfile';
-import { ensureSocialTermsAccepted } from '../terms/socialTermsAcceptance';
+import { useSocialTermsGate } from '../terms/useSocialTermsGate';
+import { useRequireSocialProfileOnboarding } from '../hooks/useRequireSocialProfileOnboarding';
+import { SocialEvent, useTrackSocialActionBlocked } from '../analytics';
+import type { SocialGate } from '../analytics/socialEvents';
 import {
   getPendingSocialPreviewTarget,
   setPendingSocialPreviewTarget,
@@ -297,6 +302,10 @@ const ReferralCodeRow = ({
     </Skeleton>
   );
 
+const JOIN_GATE: SocialGate = {
+  trigger: SocialEvent.OnboardingTrigger.TRADER_PREVIEW_JOIN,
+};
+
 /**
  * Opened over Home when someone who has not joined Social opens a trader
  * profile or position link. Shows the trader's public profile: followers and
@@ -307,6 +316,13 @@ const ReferralCodeRow = ({
  */
 const TraderPreviewSheet = () => {
   const navigation = useNavigation<AppNavigationProp>();
+  const onBlocked = useTrackSocialActionBlocked(
+    SocialEvent.Screen.TRADER_PREVIEW_SHEET,
+  );
+  const { ensureSocialProfileOnboarding } = useRequireSocialProfileOnboarding({
+    onBlocked,
+  });
+  const { ensureSocialTermsAccepted } = useSocialTermsGate({ onBlocked });
   const dispatch = useDispatch();
   const { trackEvent, createEventBuilder } = useAnalytics();
   const tw = useTailwind();
@@ -418,11 +434,14 @@ const TraderPreviewSheet = () => {
     }
     sheetRef.current?.onCloseBottomSheet(() => {
       // Opens onboarding, or the terms alone for an existing profile.
-      ensureSocialTermsAccepted(navigation.navigate);
+      if (ensureSocialTermsAccepted(JOIN_GATE)) {
+        ensureSocialProfileOnboarding(JOIN_GATE);
+      }
     });
   }, [
     dispatch,
-    navigation,
+    ensureSocialProfileOnboarding,
+    ensureSocialTermsAccepted,
     offeredReferralCode,
     referralOffer.pendingReferralCode,
   ]);
@@ -488,15 +507,28 @@ const TraderPreviewSheet = () => {
 
           <Box alignItems={BoxAlignItems.Center} gap={1} twClassName="w-full">
             {profile ? (
-              <Text
-                variant={TextVariant.HeadingLg}
-                twClassName="text-center"
-                numberOfLines={1}
-                accessibilityRole="header"
-                testID={TraderPreviewSheetSelectorsIDs.HANDLE}
+              <Box
+                flexDirection={BoxFlexDirection.Row}
+                alignItems={BoxAlignItems.Center}
+                gap={1}
+                twClassName="max-w-full"
               >
-                @{profile.handle}
-              </Text>
+                <Text
+                  variant={TextVariant.HeadingLg}
+                  twClassName="text-center shrink"
+                  numberOfLines={1}
+                  accessibilityRole="header"
+                  testID={TraderPreviewSheetSelectorsIDs.HANDLE}
+                >
+                  @{profile.handle}
+                </Text>
+                {profile.verified ? (
+                  <ProfileVerifiedBadge
+                    size={IconSize.Md}
+                    testID={TraderPreviewSheetSelectorsIDs.VERIFIED_BADGE}
+                  />
+                ) : null}
+              </Box>
             ) : (
               <Skeleton
                 hideChildren

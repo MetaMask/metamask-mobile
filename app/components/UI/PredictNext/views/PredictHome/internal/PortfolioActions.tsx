@@ -43,7 +43,7 @@ const PortfolioAction = ({
       }
       testID={testID}
     >
-      <Box twClassName="items-center gap-[2px]">
+      <Box className="items-center gap-[2px]">
         <ButtonIcon
           accessible={false}
           iconName={iconName}
@@ -57,7 +57,7 @@ const PortfolioAction = ({
         />
         <Text
           fontWeight={FontWeight.Medium}
-          twClassName="text-default"
+          className="text-default"
           variant={TextVariant.BodySm}
         >
           {label}
@@ -77,7 +77,8 @@ interface PortfolioActionsProps {
 }
 
 /**
- * Home's portfolio entry points. Only working actions appear: Add funds
+ * Home's portfolio entry points, in the order Positions, Add funds, Withdraw:
+ * the user's own positions come first. Only working actions appear: Add funds
  * shows when deposits are ready for the Venue, and Withdraw shows when the
  * Active Venue's descriptor lists it and this client implements the flow, so
  * a Venue without one shows nothing extra.
@@ -87,7 +88,13 @@ export const PortfolioActions = ({
   onAddFundsPress,
   onWithdrawPress,
 }: PortfolioActionsProps) => (
-  <Box twClassName="flex-row gap-3" testID={PredictHomeTestIds.ACTIONS}>
+  <Box className="flex-row gap-3" testID={PredictHomeTestIds.ACTIONS}>
+    <PortfolioAction
+      iconName={IconName.Book}
+      label={strings('predict_next.portfolio.positions')}
+      onPress={onPositionsPress}
+      testID={PredictHomeTestIds.POSITIONS}
+    />
     {onAddFundsPress ? (
       <PortfolioAction
         iconName={IconName.Add}
@@ -96,12 +103,6 @@ export const PortfolioActions = ({
         testID={PredictHomeTestIds.ADD_FUNDS}
       />
     ) : null}
-    <PortfolioAction
-      iconName={IconName.Book}
-      label={strings('predict_next.portfolio.positions')}
-      onPress={onPositionsPress}
-      testID={PredictHomeTestIds.POSITIONS}
-    />
     {onWithdrawPress ? (
       <PortfolioAction
         iconName={IconName.Bank}

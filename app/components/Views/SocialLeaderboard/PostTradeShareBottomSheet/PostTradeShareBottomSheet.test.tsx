@@ -76,7 +76,9 @@ describe('PostTradeShareBottomSheet', () => {
 
     expect(
       screen.getByTestId(PostTradeShareBottomSheetSelectorsIDs.TITLE),
-    ).toHaveTextContent('social_leaderboard.post_trade_share.swap_in_progress');
+    ).toHaveTextContent(
+      'social_leaderboard.post_trade_share.trade_in_progress',
+    );
     expect(
       screen.getByTestId(PostTradeShareBottomSheetSelectorsIDs.CARD_TITLE),
     ).toHaveTextContent(
@@ -243,7 +245,9 @@ describe('PostTradeShareBottomSheet', () => {
         screen.getByTestId(PostTradeShareBottomSheetSelectorsIDs.SHARE_BUTTON),
       );
 
-      expect(mockNavigate).toHaveBeenCalledWith('SocialProfileOnboardingView');
+      expect(mockNavigate).toHaveBeenCalledWith('SocialProfileOnboardingView', {
+        trigger: 'post_composer',
+      });
       expect(getPostTradeShareSession()).toBeNull();
     });
   });

@@ -8,11 +8,11 @@ import {
   TextVariant,
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
-import type { FeedScreenDefinition } from '../../../navigation/feedScreens';
+import type { FeedScreenTab } from '../../../navigation/feedScreens';
 import { PredictFeedScreenTestIds } from '../PredictFeedScreen.testIds';
 
 interface FeedScreenTabsProps {
-  tabs: FeedScreenDefinition['tabs'];
+  tabs: readonly Pick<FeedScreenTab, 'id' | 'label'>[];
   selectedTabId: string;
   onTabSelect: (tabId: string) => void;
 }
@@ -29,7 +29,7 @@ export const FeedScreenTabs = ({
   }
 
   return (
-    <Box testID={PredictFeedScreenTestIds.TABS} twClassName="pb-4">
+    <Box testID={PredictFeedScreenTestIds.TABS} className="pb-4">
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
@@ -47,13 +47,13 @@ export const FeedScreenTabs = ({
               accessibilityState={{ selected: isSelected }}
               onPress={() => onTabSelect(tab.id)}
               style={tw.style(
-                'h-10 justify-center rounded-xl px-3.5',
+                'justify-center rounded-full px-4 py-2',
                 isSelected ? 'bg-icon-default' : 'bg-muted',
               )}
             >
               <Text
                 variant={TextVariant.BodySm}
-                fontWeight={isSelected ? FontWeight.Bold : FontWeight.Medium}
+                fontWeight={FontWeight.Medium}
                 color={
                   isSelected ? TextColor.InfoInverse : TextColor.TextDefault
                 }
