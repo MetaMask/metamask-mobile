@@ -5,9 +5,16 @@ import type {
   IdentifierSession,
   SeedlessAuthData,
 } from '@metamask/mfa-recovery-controller';
+import type { TraceContext } from '../../util/trace';
+import { withIdentifierLoginParentTraceContext } from './identifierLoginTraceContext';
 
 interface IdentifierLoginOptions {
   authConnection: AuthConnection;
+  /**
+   * Parent of the spans the identifier auth provider emits during login (the
+   * auth-token exchange), so they nest under the social-login attempt.
+   */
+  parentTraceContext?: TraceContext;
   /**
    * Auth-server subject stored on SeedlessOnboardingController. Checked against
    * `seedlessAuthData.userId` after login so rehydration cannot continue as a
@@ -70,10 +77,15 @@ const toAuthResponse = (seedlessAuthData: SeedlessAuthData): AuthResponse => {
 export async function getSeedlessTokensViaIdentifierLogin({
   authConnection,
   expectedSeedlessUserId,
+  parentTraceContext,
 }: IdentifierLoginOptions): Promise<IdentifierLoginTokens> {
   const { seedlessAuthData, ...recoverySession } =
-    await Engine.context.MfaRecoveryController.authenticateIdentifier(
-      createSocialIdentifier(authConnection),
+    await withIdentifierLoginParentTraceContext(
+      parentTraceContext,
+      async () =>
+        await Engine.context.MfaRecoveryController.authenticateIdentifier(
+          createSocialIdentifier(authConnection),
+        ),
     );
 
   if (!seedlessAuthData) {

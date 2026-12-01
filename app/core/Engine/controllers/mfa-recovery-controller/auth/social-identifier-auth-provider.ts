@@ -18,7 +18,17 @@ import {
   toBase64UrlSafe,
 } from '../../../../OAuthService/OAuthLoginHandlers/utils';
 import { OAuthError, OAuthErrorType } from '../../../../OAuthService/error';
-import { shouldAttemptAndroidGoogleBrowserFallback } from '../../../../OAuthService/socialLoginAnalytics';
+import { getIdentifierLoginParentTraceContext } from '../../../../OAuthService/identifierLoginTraceContext';
+import {
+  endTrace,
+  trace,
+  TraceName,
+  TraceOperation,
+} from '../../../../../util/trace';
+import {
+  markIdentifierLoginErrorCategory,
+  shouldAttemptAndroidGoogleBrowserFallback,
+} from '../../../../OAuthService/socialLoginAnalytics';
 import { fromByteArray } from 'react-native-quick-base64';
 import ReduxService from '../../../../redux';
 import { keyBoundDigest } from './key-bound-digest';
@@ -182,42 +192,73 @@ export const loginWithNonceAndSeedlessAuthViaHandlers: LoginWithNonceAndSeedless
       );
     }
 
-    let authResponse: AuthResponse;
+    // From here on the provider login is done: every failure belongs to the
+    // auth-token exchange or its response, whatever its error code. The span
+    // covers the exchange and the checks on its response, and failures are
+    // marked so analytics reports `get_auth_tokens` instead of guessing from
+    // the code.
+    const parentContext = getIdentifierLoginParentTraceContext();
+    let getAuthTokensSuccess = false;
     try {
-      authResponse = await handler.getAuthTokens(
+      trace({
+        name: TraceName.OnboardingOAuthBYOAServerGetAuthTokens,
+        op: TraceOperation.OnboardingSecurityOp,
+        parentContext,
+      });
+      const authResponse = await handler.getAuthTokens(
         { ...result, web3AuthNetwork: web3AuthNetwork as Web3AuthNetwork },
         AuthServerUrl,
       );
-    } catch (error) {
-      if (error instanceof OAuthError) {
-        throw error;
+
+      const providerIdToken =
+        authResponse.provider_id_token ??
+        ('idToken' in result ? result.idToken : undefined);
+      if (!providerIdToken) {
+        throw new OAuthError(
+          `MFA recovery: auth server did not return the ${authConnection} ID token`,
+          OAuthErrorType.LoginError,
+        );
       }
-      throw new OAuthError(
-        error instanceof Error ? error : 'Unknown error',
-        OAuthErrorType.LoginError,
+
+      const { userId, accountName } = handler.getUserInfo(authResponse);
+      const seedlessAuthData = buildSeedlessAuthData(
+        authConnection,
+        authResponse,
+        userId,
+        handler.options.clientId,
+        accountName || undefined,
       );
-    }
 
-    const providerIdToken =
-      authResponse.provider_id_token ??
-      ('idToken' in result ? result.idToken : undefined);
-    if (!providerIdToken) {
-      throw new OAuthError(
-        `MFA recovery: auth server did not return the ${authConnection} ID token`,
-        OAuthErrorType.LoginError,
+      getAuthTokensSuccess = true;
+      return { providerIdToken, seedlessAuthData };
+    } catch (error) {
+      trace({
+        name: TraceName.OnboardingOAuthBYOAServerGetAuthTokensError,
+        op: TraceOperation.OnboardingError,
+        tags: {
+          errorMessage:
+            error instanceof Error ? error.message : 'Unknown error',
+        },
+        parentContext,
+      });
+      endTrace({
+        name: TraceName.OnboardingOAuthBYOAServerGetAuthTokensError,
+      });
+      throw markIdentifierLoginErrorCategory(
+        error instanceof OAuthError
+          ? error
+          : new OAuthError(
+              error instanceof Error ? error : 'Unknown error',
+              OAuthErrorType.LoginError,
+            ),
+        'get_auth_tokens',
       );
+    } finally {
+      endTrace({
+        name: TraceName.OnboardingOAuthBYOAServerGetAuthTokens,
+        data: { success: getAuthTokensSuccess },
+      });
     }
-
-    const { userId, accountName } = handler.getUserInfo(authResponse);
-    const seedlessAuthData = buildSeedlessAuthData(
-      authConnection,
-      authResponse,
-      userId,
-      handler.options.clientId,
-      accountName || undefined,
-    );
-
-    return { providerIdToken, seedlessAuthData };
   };
 
 const resolveAuthConnection = (identifier: Identifier): AuthConnection => {

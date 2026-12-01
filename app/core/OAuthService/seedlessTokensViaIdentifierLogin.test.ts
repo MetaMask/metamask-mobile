@@ -1,6 +1,8 @@
 import { AuthConnection } from './OAuthInterface';
 import Engine from '../Engine';
 import { getSeedlessTokensViaIdentifierLogin } from './seedlessTokensViaIdentifierLogin';
+import { getIdentifierLoginParentTraceContext } from './identifierLoginTraceContext';
+import type { TraceContext } from '../../util/trace';
 
 jest.mock('../Engine', () => ({
   context: {
@@ -96,6 +98,45 @@ describe('getSeedlessTokensViaIdentifierLogin', () => {
     });
     expect(result.userId).toBe('auth-sub');
     expect(result.accountName).toBe('a@b.com');
+  });
+
+  describe('parent trace context', () => {
+    const parentTraceContext = {
+      _name: 'Onboarding - Social Login Attempt',
+    } as unknown as TraceContext;
+
+    it('exposes the parent trace context to the identifier auth provider during login', async () => {
+      let contextDuringLogin: TraceContext | undefined;
+      getMockMfaRecoveryController().authenticateIdentifier.mockImplementation(
+        async () => {
+          contextDuringLogin = getIdentifierLoginParentTraceContext();
+          return await Promise.resolve(sessionWithSeedless());
+        },
+      );
+
+      await getSeedlessTokensViaIdentifierLogin({
+        authConnection,
+        parentTraceContext,
+      });
+
+      expect(contextDuringLogin).toBe(parentTraceContext);
+      expect(getIdentifierLoginParentTraceContext()).toBeUndefined();
+    });
+
+    it('clears the parent trace context when the login fails', async () => {
+      getMockMfaRecoveryController().authenticateIdentifier.mockRejectedValue(
+        new Error('provider failed'),
+      );
+
+      await expect(
+        getSeedlessTokensViaIdentifierLogin({
+          authConnection,
+          parentTraceContext,
+        }),
+      ).rejects.toThrow('provider failed');
+
+      expect(getIdentifierLoginParentTraceContext()).toBeUndefined();
+    });
   });
 
   it('returns the key-bound recovery session without seedlessAuthData', async () => {

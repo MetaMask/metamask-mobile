@@ -57,6 +57,18 @@ import {
 import ReduxService from '../redux';
 import { setSeedlessOnboarding } from '../../actions/onboarding';
 
+/**
+ * Normalizes anything thrown during social login to an {@link OAuthError}.
+ * Plain errors become `LoginError`; existing `OAuthError`s are returned as is.
+ */
+const toLoginOAuthError = (error: unknown): OAuthError =>
+  error instanceof OAuthError
+    ? error
+    : new OAuthError(
+        error instanceof Error ? error : 'Unknown error',
+        OAuthErrorType.LoginError,
+      );
+
 /** Auth-server tokens and user info from the social login token step. */
 interface SocialLoginTokens {
   data: AuthResponse;
@@ -302,6 +314,7 @@ export class OAuthService {
           authConnection,
           expectedSeedlessUserId:
             this.#getExpectedSeedlessUserId(authConnection),
+          parentTraceContext,
         });
       },
     );
@@ -430,13 +443,7 @@ export class OAuthService {
         existingUser: false,
         error: error instanceof Error ? error.message : 'Unknown error',
       });
-      if (error instanceof OAuthError) {
-        throw error;
-      }
-      throw new OAuthError(
-        error instanceof Error ? error : 'Unknown error',
-        OAuthErrorType.LoginError,
-      );
+      throw toLoginOAuthError(error);
     }
   };
 
@@ -518,7 +525,7 @@ export class OAuthService {
           authConnection: loginHandler.authConnection,
           isRehydration: this.localState.userClickedRehydration,
           errorCategory: getIdentifierLoginErrorCategory(error),
-          error,
+          error: toLoginOAuthError(error),
         });
       }
 

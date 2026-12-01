@@ -4,6 +4,13 @@ import { sha256 } from '@noble/hashes/sha2';
 import { AuthConnection } from '../../../../OAuthService/OAuthInterface';
 import { OAuthError, OAuthErrorType } from '../../../../OAuthService/error';
 import { createLoginHandler } from '../../../../OAuthService/OAuthLoginHandlers';
+import { withIdentifierLoginParentTraceContext } from '../../../../OAuthService/identifierLoginTraceContext';
+import { getIdentifierLoginErrorCategory } from '../../../../OAuthService/socialLoginAnalytics';
+import {
+  TraceName,
+  TraceOperation,
+  type TraceContext,
+} from '../../../../../util/trace';
 import {
   appleNonceClaimCandidates,
   createSocialIdentifier,
@@ -16,6 +23,15 @@ import type { Identifier } from '@metamask/mfa-recovery-controller';
 
 jest.mock('../../../../OAuthService/OAuthLoginHandlers', () => ({
   createLoginHandler: jest.fn(),
+}));
+
+const mockTrace = jest.fn();
+const mockEndTrace = jest.fn();
+
+jest.mock('../../../../../util/trace', () => ({
+  ...jest.requireActual('../../../../../util/trace'),
+  trace: (...args: unknown[]) => mockTrace(...args),
+  endTrace: (...args: unknown[]) => mockEndTrace(...args),
 }));
 
 jest.mock('../../../../OAuthService/OAuthLoginHandlers/constants', () => ({
@@ -552,6 +568,216 @@ describe('loginWithNonceAndSeedlessAuthViaHandlers', () => {
       message: expect.stringContaining(
         'MFA recovery: auth server response missing user id',
       ),
+    });
+  });
+
+  describe('get-auth-tokens trace span', () => {
+    const parentTraceContext = {
+      _name: 'Onboarding - Social Login Attempt',
+    } as unknown as TraceContext;
+
+    it('wraps only the auth-server exchange, nested under the parent trace context', async () => {
+      const { getAuthTokens } = mockLoginHandler({
+        clientId: 'ios-apple-client',
+      });
+
+      await withIdentifierLoginParentTraceContext(
+        parentTraceContext,
+        async () => await loginViaHandlers(AuthConnection.Apple),
+      );
+
+      expect(mockTrace).toHaveBeenCalledTimes(1);
+      expect(mockTrace).toHaveBeenCalledWith({
+        name: TraceName.OnboardingOAuthBYOAServerGetAuthTokens,
+        op: TraceOperation.OnboardingSecurityOp,
+        parentContext: parentTraceContext,
+      });
+      expect(mockEndTrace).toHaveBeenCalledTimes(1);
+      expect(mockEndTrace).toHaveBeenCalledWith({
+        name: TraceName.OnboardingOAuthBYOAServerGetAuthTokens,
+        data: { success: true },
+      });
+      expect(mockTrace.mock.invocationCallOrder[0]).toBeLessThan(
+        getAuthTokens.mock.invocationCallOrder[0],
+      );
+      expect(mockEndTrace.mock.invocationCallOrder[0]).toBeGreaterThan(
+        getAuthTokens.mock.invocationCallOrder[0],
+      );
+    });
+
+    it('starts the span without a parent when no trace context is set', async () => {
+      mockLoginHandler({ clientId: 'ios-apple-client' });
+
+      await loginViaHandlers(AuthConnection.Apple);
+
+      expect(mockTrace).toHaveBeenCalledWith(
+        expect.objectContaining({
+          name: TraceName.OnboardingOAuthBYOAServerGetAuthTokens,
+          parentContext: undefined,
+        }),
+      );
+    });
+
+    it('records an error span and ends the span unsuccessfully when the exchange fails', async () => {
+      mockLoginHandler({
+        clientId: 'ios-apple-client',
+        getAuthTokens: jest.fn().mockRejectedValue(new Error('network')),
+        getUserInfo: jest.fn(),
+      });
+
+      await expect(
+        withIdentifierLoginParentTraceContext(
+          parentTraceContext,
+          async () => await loginViaHandlers(AuthConnection.Apple),
+        ),
+      ).rejects.toMatchObject({ code: OAuthErrorType.LoginError });
+
+      expect(mockTrace).toHaveBeenCalledWith({
+        name: TraceName.OnboardingOAuthBYOAServerGetAuthTokensError,
+        op: TraceOperation.OnboardingError,
+        tags: { errorMessage: 'network' },
+        parentContext: parentTraceContext,
+      });
+      expect(mockEndTrace).toHaveBeenCalledWith({
+        name: TraceName.OnboardingOAuthBYOAServerGetAuthTokensError,
+      });
+      expect(mockEndTrace).toHaveBeenCalledWith({
+        name: TraceName.OnboardingOAuthBYOAServerGetAuthTokens,
+        data: { success: false },
+      });
+    });
+
+    it('ends the span unsuccessfully when the exchange returns an unusable response', async () => {
+      const providerIdToken = tokenFor('0xabc');
+      mockLoginHandler({
+        providerIdToken,
+        clientId: 'ios-apple-client',
+        authResponse: authServerResponse(providerIdToken, {
+          refresh_token: undefined,
+        }),
+      });
+
+      await expect(
+        loginViaHandlers(AuthConnection.Apple),
+      ).rejects.toMatchObject({ code: OAuthErrorType.LoginError });
+
+      expect(mockTrace).toHaveBeenCalledWith(
+        expect.objectContaining({
+          name: TraceName.OnboardingOAuthBYOAServerGetAuthTokensError,
+        }),
+      );
+      expect(mockEndTrace).toHaveBeenCalledWith({
+        name: TraceName.OnboardingOAuthBYOAServerGetAuthTokens,
+        data: { success: false },
+      });
+    });
+
+    it('does not start the span when the provider login fails first', async () => {
+      mockLoginHandler({
+        clientId: 'ios-apple-client',
+        login: jest
+          .fn()
+          .mockRejectedValue(
+            new OAuthError('apple failed', OAuthErrorType.AppleLoginError),
+          ),
+      });
+
+      await expect(
+        loginViaHandlers(AuthConnection.Apple),
+      ).rejects.toMatchObject({ code: OAuthErrorType.AppleLoginError });
+
+      expect(mockTrace).not.toHaveBeenCalled();
+      expect(mockEndTrace).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('failure category for analytics', () => {
+    const getFailureCategory = async (
+      authConnection = AuthConnection.Apple,
+    ) => {
+      const error: unknown = await loginViaHandlers(authConnection).catch(
+        (caught: unknown) => caught,
+      );
+      return getIdentifierLoginErrorCategory(error);
+    };
+
+    it.each([
+      [
+        'an OAuthError with a non-auth-server code',
+        () => new OAuthError('no token', OAuthErrorType.LoginError),
+      ],
+      ['a plain Error', () => new Error('network')],
+    ])(
+      'reports getAuthTokens failing with %s as get_auth_tokens',
+      async (_label, createError) => {
+        mockLoginHandler({
+          providerIdToken: 'raw',
+          clientId: 'ios-apple-client',
+          getAuthTokens: jest.fn().mockRejectedValue(createError()),
+          getUserInfo: jest.fn(),
+        });
+
+        await expect(getFailureCategory()).resolves.toBe('get_auth_tokens');
+      },
+    );
+
+    it('reports an auth-server response missing seedless tokens as get_auth_tokens', async () => {
+      const providerIdToken = tokenFor('0xabc');
+      mockLoginHandler({
+        providerIdToken,
+        clientId: 'ios-apple-client',
+        userInfo: anonymousUser,
+        authResponse: authServerResponse(providerIdToken, {
+          refresh_token: undefined,
+        }),
+      });
+
+      await expect(getFailureCategory()).resolves.toBe('get_auth_tokens');
+    });
+
+    it('reports a missing provider ID token as get_auth_tokens', async () => {
+      mockLoginHandler({
+        clientId: 'ios-apple-client',
+        login: jest.fn().mockResolvedValue({
+          code: 'auth-code',
+          clientId: 'ios-apple-client',
+          authConnection: AuthConnection.Apple,
+        }),
+        authResponse: authServerResponse(undefined),
+      });
+
+      await expect(getFailureCategory()).resolves.toBe('get_auth_tokens');
+    });
+
+    it('reports a missing auth-server user id as get_auth_tokens', async () => {
+      mockLoginHandler({
+        clientId: 'ios-apple-client',
+        userInfo: { userId: '', accountName: '' },
+      });
+
+      await expect(getFailureCategory()).resolves.toBe('get_auth_tokens');
+    });
+
+    it('reports provider login failures as provider_login', async () => {
+      mockLoginHandler({
+        clientId: 'ios-apple-client',
+        login: jest
+          .fn()
+          .mockRejectedValue(
+            new OAuthError('apple failed', OAuthErrorType.AppleLoginError),
+          ),
+      });
+
+      await expect(getFailureCategory()).resolves.toBe('provider_login');
+    });
+
+    it('reports an empty login result (cancel) as provider_login', async () => {
+      mockLoginHandler({
+        clientId: 'ios-apple-client',
+        login: jest.fn().mockResolvedValue(undefined),
+      });
+
+      await expect(getFailureCategory()).resolves.toBe('provider_login');
     });
   });
 });

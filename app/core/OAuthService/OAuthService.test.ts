@@ -3,6 +3,7 @@ import { AuthConnection, OAuthLoginResultType } from './OAuthInterface';
 import ReduxService, { ReduxStore } from '../redux';
 import Engine from '../Engine';
 import { OAuthError, OAuthErrorType } from './error';
+import { markIdentifierLoginErrorCategory } from './socialLoginAnalytics';
 import { Web3AuthNetwork } from '@metamask/seedless-onboarding-controller';
 import { TraceName, TraceOperation, TraceContext } from '../../util/trace';
 import { signOut as acmSignOut } from '@metamask/react-native-acm';
@@ -391,6 +392,22 @@ describe('OAuth login service', () => {
     );
   });
 
+  it('passes the parent trace context to the identifier login for its token-exchange span', async () => {
+    const parentTraceContext = {
+      _name: 'Onboarding - Social Login Attempt',
+    } as unknown as TraceContext;
+
+    await OAuthLoginService.handleOAuthLogin(
+      mockCreateLoginHandler(),
+      false,
+      parentTraceContext,
+    );
+
+    expect(mockGetSeedlessTokensViaIdentifierLogin).toHaveBeenCalledWith(
+      expect.objectContaining({ parentTraceContext }),
+    );
+  });
+
   it('return a type success, existing user', async () => {
     const loginHandler = mockCreateLoginHandler();
     mockAuthenticate.mockImplementation(() => ({
@@ -642,6 +659,51 @@ describe('OAuth login service', () => {
     await expectOAuthError(
       OAuthLoginService.handleOAuthLogin(mockCreateLoginHandler(), false),
       OAuthErrorType.LoginError,
+    );
+  });
+
+  it('tracks plain identifier login errors with the LoginError oauth_error_code', async () => {
+    rejectIdentifierLogin(new Error('identifier login failed'));
+
+    await expectOAuthError(
+      OAuthLoginService.handleOAuthLogin(mockCreateLoginHandler(), false),
+      OAuthErrorType.LoginError,
+    );
+
+    expect(analytics.trackEvent).toHaveBeenCalledTimes(1);
+    expect(analytics.trackEvent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: 'Social Login Failed',
+        properties: expect.objectContaining({
+          failure_type: 'error',
+          error_category: 'provider_login',
+          oauth_error_code: String(OAuthErrorType.LoginError),
+        }),
+      }),
+    );
+  });
+
+  it('tracks an identifier login error marked as get_auth_tokens with that category', async () => {
+    rejectIdentifierLogin(
+      markIdentifierLoginErrorCategory(
+        new OAuthError('No token found', OAuthErrorType.LoginError),
+        'get_auth_tokens',
+      ),
+    );
+
+    await expectOAuthError(
+      OAuthLoginService.handleOAuthLogin(mockCreateLoginHandler(), false),
+      OAuthErrorType.LoginError,
+    );
+
+    expect(analytics.trackEvent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: 'Social Login Failed',
+        properties: expect.objectContaining({
+          error_category: 'get_auth_tokens',
+          oauth_error_code: String(OAuthErrorType.LoginError),
+        }),
+      }),
     );
   });
 

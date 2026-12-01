@@ -6,6 +6,7 @@ import { OAuthError, OAuthErrorType } from './error';
 import {
   getIdentifierLoginErrorCategory,
   isPreOAuthSocialLoginFailure,
+  markIdentifierLoginErrorCategory,
   shouldAttemptAndroidGoogleBrowserFallback,
   trackSocialLoginFailed,
 } from './socialLoginAnalytics';
@@ -54,6 +55,55 @@ describe('socialLoginAnalytics', () => {
           new OAuthError('login', OAuthErrorType.LoginError),
         ),
       ).toBe('provider_login');
+    });
+
+    it('classifies an error marked as get_auth_tokens whatever its code', () => {
+      expect(
+        getIdentifierLoginErrorCategory(
+          markIdentifierLoginErrorCategory(
+            new OAuthError('no token', OAuthErrorType.LoginError),
+            'get_auth_tokens',
+          ),
+        ),
+      ).toBe('get_auth_tokens');
+      expect(
+        getIdentifierLoginErrorCategory(
+          markIdentifierLoginErrorCategory(
+            new Error('network'),
+            'get_auth_tokens',
+          ),
+        ),
+      ).toBe('get_auth_tokens');
+    });
+
+    it('prefers the marked step over the error code', () => {
+      expect(
+        getIdentifierLoginErrorCategory(
+          markIdentifierLoginErrorCategory(
+            new OAuthError('auth server', OAuthErrorType.AuthServerError),
+            'provider_login',
+          ),
+        ),
+      ).toBe('provider_login');
+    });
+  });
+
+  describe('markIdentifierLoginErrorCategory', () => {
+    it('returns the same error so it can be rethrown inline', () => {
+      const error = new OAuthError('no token', OAuthErrorType.LoginError);
+
+      const marked = markIdentifierLoginErrorCategory(error, 'get_auth_tokens');
+
+      expect(marked).toBe(error);
+      expect(marked).toBeInstanceOf(OAuthError);
+      expect(marked.code).toBe(OAuthErrorType.LoginError);
+    });
+
+    it('passes non-Error values through without marking them', () => {
+      expect(markIdentifierLoginErrorCategory('boom', 'get_auth_tokens')).toBe(
+        'boom',
+      );
+      expect(getIdentifierLoginErrorCategory('boom')).toBe('provider_login');
     });
   });
 
