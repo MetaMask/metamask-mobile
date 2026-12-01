@@ -442,10 +442,10 @@ const mockUseCardRecentTransactions = jest.fn(
   }),
 );
 
-let mockReduceMotion = false;
+let mockReduceMotion: boolean | null = false;
 jest.mock('../../../Money/hooks/useReduceMotion', () => ({
   ...jest.requireActual('../../../Money/hooks/useReduceMotion'),
-  useReduceMotion: () => mockReduceMotion,
+  useReduceMotionState: () => mockReduceMotion,
 }));
 
 jest.mock('./hooks/useCardArrivalAnimation', () => {
@@ -4451,6 +4451,18 @@ describe('CardHome Component', () => {
 
       // The freeze animation renders in place of the static card art
       // (the CARD_ART wrapper stays, wrapping the animation).
+      expect(
+        screen.getByTestId(CardHomeSelectors.CARD_FREEZE_RIVE),
+      ).toBeOnTheScreen();
+    });
+
+    it('shows the freeze card art while the reduce motion setting is unresolved', () => {
+      mockReduceMotion = null;
+      setupMockSelectors({ isAuthenticated: true });
+      setupLoadCardDataMock({ isAuthenticated: true });
+
+      render();
+
       expect(
         screen.getByTestId(CardHomeSelectors.CARD_FREEZE_RIVE),
       ).toBeOnTheScreen();
