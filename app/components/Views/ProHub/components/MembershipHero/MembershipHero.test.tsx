@@ -1,4 +1,5 @@
 import React from 'react';
+import { StyleSheet } from 'react-native';
 import { render } from '@testing-library/react-native';
 import { strings } from '../../../../../../locales/i18n';
 import { ProHubTestIds } from '../../ProHub.testIds';
@@ -16,5 +17,33 @@ describe('MembershipHero', () => {
       strings('pro_hub.membership_value'),
       { exact: false },
     );
+  });
+
+  const getValueColor = (amount: string) => {
+    const { getByTestId, unmount } = render(<MembershipHero amount={amount} />);
+    const color = StyleSheet.flatten(
+      getByTestId(ProHubTestIds.HERO_VALUE).props.style,
+    )?.color;
+    unmount();
+    return color;
+  };
+
+  it('shows a zero value in the default text color', () => {
+    const zeroColor = getValueColor('$0.00');
+    const positiveColor = getValueColor('+$192.34');
+
+    expect(zeroColor).toBeDefined();
+    expect(positiveColor).toBeDefined();
+    expect(zeroColor).not.toBe(positiveColor);
+  });
+
+  it('shows a value above zero in the success color', () => {
+    const { getByTestId } = render(<MembershipHero amount="+$192.34" />);
+    const valueColor = StyleSheet.flatten(
+      getByTestId(ProHubTestIds.HERO_VALUE).props.style,
+    )?.color;
+    const successColor = getValueColor('+$1.00');
+
+    expect(valueColor).toBe(successColor);
   });
 });
