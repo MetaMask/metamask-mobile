@@ -470,6 +470,7 @@ const SocialV1ViewContent: React.FC = () => {
     openComposer({
       composerEntry: SocialEvent.ComposerEntry.SOCIAL_FEED,
       analyticsSource,
+      postTrigger: SocialEvent.PostTrigger.FEED_POST_BUTTON,
     });
   }, [analyticsSource, openComposer]);
 

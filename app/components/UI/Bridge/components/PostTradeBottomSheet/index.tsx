@@ -84,6 +84,7 @@ import {
   buildSpotPostTradeComposerParams,
   openPostTradeComposer,
 } from '../../../../Views/SocialLeaderboard/PostTradeShareBottomSheet/postTradeComposerParams';
+import { SocialEvent } from '../../../../Views/SocialLeaderboard/analytics/socialEvents';
 
 export const getTradeSubtitle = ({
   sourceAmount,
@@ -455,6 +456,7 @@ export const PostTradeBottomSheet = () => {
           transactionHash: socialShareTxHash,
           chain: socialPostTrade.tradeInFlightChain,
           preview: socialPostTrade.preview,
+          postTrigger: SocialEvent.PostTrigger.SWAPS_RESULT_SHEET,
         }),
       );
     });

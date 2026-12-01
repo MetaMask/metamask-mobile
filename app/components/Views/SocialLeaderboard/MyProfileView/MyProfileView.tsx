@@ -586,6 +586,7 @@ const MyProfileView: React.FC = () => {
     openComposer({
       composerEntry: SocialEvent.ComposerEntry.MY_PROFILE,
       analyticsSource: SocialEvent.Source.MY_PROFILE,
+      postTrigger: SocialEvent.PostTrigger.PROFILE_POST_BUTTON,
     });
   }, [openComposer]);
 
