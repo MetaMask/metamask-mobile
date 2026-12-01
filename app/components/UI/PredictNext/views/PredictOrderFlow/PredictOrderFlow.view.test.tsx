@@ -3010,7 +3010,12 @@ describe('PredictOrderFlow', () => {
         strings('predict_next.order_preview.partial_fill_proceeds_description'),
       );
 
-      await quoteSellOrder();
+      typeContracts('75');
+      await waitFor(() =>
+        expect(
+          screen.getByTestId(PredictOrderFlowTestIds.REVIEW),
+        ).toBeEnabled(),
+      );
       fireEvent.press(
         screen.getByTestId(PredictOrderFlowTestIds.NET_PROCEEDS_LINE),
       );
@@ -3358,6 +3363,24 @@ describe('PredictOrderFlow', () => {
         ).toBeEnabled(),
       );
       expect(commitCalls()).toHaveLength(2);
+
+      // A quick-contract chip releases the refused Commit the same way.
+      fireEvent.press(screen.getByTestId(PredictOrderFlowTestIds.REVIEW));
+      expect(
+        await screen.findByTestId(PredictOrderFlowTestIds.ERROR),
+      ).toBeOnTheScreen();
+      expect(commitCalls()).toHaveLength(3);
+      pressQuickContract('half');
+
+      expect(screen.queryByTestId(PredictOrderFlowTestIds.ERROR)).toBeNull();
+      await waitFor(() => expect(previewCalls()).toHaveLength(3));
+      expect(previewCalls()[2]?.body).toMatchObject({ contracts: '37' });
+      await waitFor(() =>
+        expect(
+          screen.getByTestId(PredictOrderFlowTestIds.REVIEW),
+        ).toBeEnabled(),
+      );
+      expect(commitCalls()).toHaveLength(3);
     }, 30000);
 
     it('renders a full sell receipt with the sold contracts and net proceeds', async () => {
