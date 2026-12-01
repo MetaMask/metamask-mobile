@@ -343,6 +343,7 @@
     "playwright@npm:1.58.2": "patch:playwright@npm%3A1.58.2#~/.yarn/patches/playwright-npm-1.58.2-0c12daad27.patch",
     "launch-editor@npm:^2.14.1": "2.14.2",
     "http-proxy@npm:^1.18.1/follow-redirects": "1.16.3",
+    "@reown/appkit-wallet@npm:1.7.2/zod": "4.6.7",
     "@open-rpc/server-js@npm:1.9.3/body-parser": "1.20.9",
     "express@npm:4.22.2/body-parser": "1.20.9",
     "mockttp@npm:3.15.2/body-parser": "1.20.9"
@@ -871,7 +872,7 @@
     "react-native-svg-transformer": "^1.5.3",
     "react-native-tcp-socket": "^6.3.0",
     "react-test-renderer": "19.2.3",
-    "reassure": "^1.4.0",
+    "reassure": "^1.6.1",
     "redux-devtools-expo-dev-plugin": "^1.0.0",
     "redux-saga-test-plan": "^4.0.6",
     "regenerator-runtime": "0.13.9",
