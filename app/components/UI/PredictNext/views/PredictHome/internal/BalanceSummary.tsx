@@ -111,7 +111,7 @@ export const BalanceSummary = ({
 }) => {
   const privacyMode = useSelector(selectPrivacyMode);
 
-  if (isLoading || openPositions.status === 'loading') {
+  if (isLoading) {
     return <SummarySkeleton />;
   }
 
