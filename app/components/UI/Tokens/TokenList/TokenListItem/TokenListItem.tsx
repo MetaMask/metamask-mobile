@@ -6,6 +6,7 @@ import React, { useCallback, useMemo } from 'react';
 import { StyleSheet, TouchableOpacity, View } from 'react-native';
 import { useSelector } from 'react-redux';
 import { RootState } from '../../../../../reducers';
+import { fireImpact, ImpactMoment } from '../../../../../util/haptics';
 import { isTestNet } from '../../../../../util/networks';
 import { useTheme } from '../../../../../util/theme';
 import { TraceName, trace } from '../../../../../util/trace';
@@ -178,9 +179,7 @@ export const TokenListItem = React.memo(
     const tokenMarketData = useSelector(selectTokenMarketData);
     const currencyRates = useSelector(selectCurrencyRates);
 
-    ///: BEGIN:ONLY_INCLUDE_IF(keyring-snaps)
     const multichainAssetsRates = useSelector(selectMultichainAssetsRates);
-    ///: END:ONLY_INCLUDE_IF
 
     const asset = useSelector((state: RootState) =>
       selectAsset(state, {
@@ -272,14 +271,12 @@ export const TokenListItem = React.memo(
         return undefined;
       }
 
-      ///: BEGIN:ONLY_INCLUDE_IF(keyring-snaps)
       // Non-EVM: use MultichainAssetsRatesController (rate is already in fiat)
       const multichainRate =
         multichainAssetsRates?.[asset.address as CaipAssetType]?.rate;
       if (multichainRate !== undefined) {
         return multichainRate;
       }
-      ///: END:ONLY_INCLUDE_IF
 
       // EVM: convert token price from native currency to fiat
       if (!nativeCurrency) {
@@ -322,9 +319,7 @@ export const TokenListItem = React.memo(
       currencyRates,
       nativeCurrency,
       showFiatOnTestnets,
-      ///: BEGIN:ONLY_INCLUDE_IF(keyring-snaps)
       multichainAssetsRates,
-      ///: END:ONLY_INCLUDE_IF
     ]);
 
     const handleTokenListItemCtaPress = useCallback(async () => {
@@ -491,7 +486,7 @@ export const TokenListItem = React.memo(
         variant={TextVariant.BodySm}
         fontWeight={FontWeight.Medium}
         color={TextColor.TextAlternative}
-        twClassName="uppercase"
+        className="uppercase"
       >
         {'-'}
       </Text>
@@ -538,7 +533,7 @@ export const TokenListItem = React.memo(
             flexDirection={BoxFlexDirection.Row}
             alignItems={BoxAlignItems.Center}
             justifyContent={BoxJustifyContent.Between}
-            twClassName="flex-1 ml-5 gap-2.5"
+            className="ml-5 flex-1 gap-2.5"
           >
             <Text
               variant={TextVariant.BodyMd}
@@ -548,7 +543,7 @@ export const TokenListItem = React.memo(
             >
               {asset.name || asset.symbol}
             </Text>
-            <Box twClassName="items-end">
+            <Box className="items-end">
               <SensitiveText
                 variant={TextVariant.BodyMd}
                 fontWeight={FontWeight.Medium}
@@ -583,7 +578,10 @@ export const TokenListItem = React.memo(
         onLongPress={() => {
           const onLongPress =
             asset.isNative || isMusdAsset ? null : showRemoveMenu;
-          onLongPress?.(asset);
+          if (onLongPress) {
+            fireImpact(ImpactMoment.SecondaryCTA);
+            onLongPress(asset);
+          }
         }}
         activeOpacity={0.7}
         style={styles.itemWrapper}
@@ -593,12 +591,12 @@ export const TokenListItem = React.memo(
         {assetLogoWithNetworkBadge}
 
         {/* Column 2*/}
-        <Box twClassName="flex-1 ml-5">
+        <Box className="ml-5 flex-1">
           {/* Row: 1 - Token name, label, earn CTA, stock badge */}
           <Box
             flexDirection={BoxFlexDirection.Row}
             justifyContent={BoxJustifyContent.Between}
-            twClassName="gap-2.5"
+            className="gap-2.5"
           >
             {/*
              * Token name and label
@@ -670,7 +668,7 @@ export const TokenListItem = React.memo(
           <Box
             flexDirection={BoxFlexDirection.Row}
             justifyContent={BoxJustifyContent.Between}
-            twClassName="gap-2.5"
+            className="gap-2.5"
           >
             {/* Token price and percentage change */}
             <View style={styles.percentageChange}>
@@ -678,7 +676,7 @@ export const TokenListItem = React.memo(
                 variant={TextVariant.BodySm}
                 fontWeight={FontWeight.Medium}
                 color={TextColor.TextAlternative}
-                twClassName="uppercase"
+                className="uppercase"
               >
                 {tokenPriceInFiat && !hideFiatForScamWarning
                   ? formatPriceWithSubscriptNotation(
@@ -693,7 +691,7 @@ export const TokenListItem = React.memo(
             </View>
 
             {/* Token balance */}
-            <Box twClassName="shrink">
+            <Box className="shrink">
               <SensitiveText
                 variant={TextVariant.BodySm}
                 fontWeight={FontWeight.Medium}

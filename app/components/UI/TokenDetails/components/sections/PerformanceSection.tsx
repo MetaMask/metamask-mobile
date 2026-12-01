@@ -10,9 +10,7 @@ import {
 import { strings } from '../../../../../../locales/i18n';
 import { getIntlNumberFormatter } from '../../../../../util/intl';
 import type { TokenPerformance } from '../../hooks/useTokenPerformance';
-
-export const OVERVIEW_TAB_PERFORMANCE_TEST_ID =
-  'token-details-overview-tab-performance';
+import { TokenDetailsIds } from '../../testIds';
 
 const MISSING_VALUE_LABEL = '—';
 
@@ -112,18 +110,18 @@ const PerformanceSection = memo(({ performance }: PerformanceSectionProps) => {
   ];
 
   return (
-    <Box testID={OVERVIEW_TAB_PERFORMANCE_TEST_ID}>
+    <Box testID={TokenDetailsIds.overview.performance}>
       <Text
         variant={TextVariant.HeadingMd}
         fontWeight={FontWeight.Bold}
         color={TextColor.TextDefault}
-        twClassName="mb-3"
+        className="mb-3"
       >
         {strings('token_details_v1.performance.title')}
       </Text>
       <Box
         flexDirection={BoxFlexDirection.Row}
-        twClassName="rounded-2xl border border-muted"
+        className="rounded-2xl border border-muted"
       >
         {cells.map((cell) => (
           <PerformanceCell key={cell.label} {...cell} />

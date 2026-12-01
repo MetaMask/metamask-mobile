@@ -154,6 +154,25 @@ const DEFAULT_NETWORK_CLIENT = {
   },
 };
 
+// Byte-exact error.message from Sentry event 21edcb35 (NSURLErrorCannotConnectToHost).
+const NSURL_CANNOT_CONNECT_ERROR_MESSAGE = `Error Domain=NSURLErrorDomain Code=-1004 "Could not connect to the server." UserInfo={_kCFStreamErrorCodeKey=61, NSUnderlyingError=0x11e72e040 {Error Domain=kCFErrorDomainCFNetwork Code=-1004 "(null)" UserInfo={_NSURLErrorNWPathKey=satisfied (Path is satisfied), interface: en0[802.11], ipv4, dns, uses wifi, LQM: good, _kCFStreamErrorCodeKey=61, _kCFStreamErrorDomainKey=1}}, _NSURLErrorFailingURLSessionTaskErrorKey=LocalDataTask <23A04505-0604-4F83-ACC2-2F19E3D09182>.<445>, _NSURLErrorRelatedURLSessionTaskErrorKey=(
+    "LocalDataTask <23A04505-0604-4F83-ACC2-2F19E3D09182>.<445>"
+), NSLocalizedDescription=Could not connect to the server., NSErrorFailingURLStringKey=**, NSErrorFailingURLKey=**, _kCFStreamErrorDomainKey=1}
+`;
+
+const NSURL_ERROR_TIMED_OUT = -1001;
+const NSURL_ERROR_SECURE_CONNECTION_FAILED = -1200;
+const TIMED_OUT_DESCRIPTION = 'The request timed out.';
+const SECURE_CONNECTION_FAILED_DESCRIPTION =
+  'An SSL error has occurred and a secure connection to the server cannot be made.';
+
+function nsurlErrorMessage(code: number, description: string): string {
+  return NSURL_CANNOT_CONNECT_ERROR_MESSAGE.replaceAll(
+    'Code=-1004',
+    `Code=${code}`,
+  ).replaceAll('Could not connect to the server.', description);
+}
+
 // Mock react-native-device-info for version gating
 jest.mock('react-native-device-info', () => ({
   getVersion: jest.fn().mockReturnValue('99.0.0'),
@@ -181,6 +200,7 @@ jest.mock('@metamask/controller-utils', () => {
 jest.mock('../../../../util/analytics/analytics', () => ({
   analytics: {
     trackEvent: jest.fn(),
+    isEnabled: jest.fn(() => true),
   },
 }));
 
@@ -371,6 +391,7 @@ describe('PredictController', () => {
       previewMaxBuyOrder: jest.fn(),
       prepareWithdraw: jest.fn(),
       prepareWithdrawConfirmation: jest.fn(),
+      getWithdrawSimulation: jest.fn(),
       createOptimisticPositionFromPreview: jest.fn(),
       clearOptimisticPosition: jest.fn(),
       getCryptoTargetPrice: jest.fn(),
@@ -379,6 +400,7 @@ describe('PredictController', () => {
       beforeSignClaim: jest.fn(),
       publishClaim: jest.fn(),
       syncDepositWalletBalanceAllowanceForDepositTransaction: jest.fn(),
+      refreshCryptoPriceFeedCredentials: jest.fn(),
     } as unknown as jest.Mocked<PolymarketProvider>;
 
     mockPolymarketProvider.getAccountState.mockResolvedValue({
@@ -462,6 +484,7 @@ describe('PredictController', () => {
         getBenefits?: jest.MockedFunction<
           () => Promise<SubscriptionBenefitsResponse>
         >;
+        getGasFeeTokens?: jest.Mock;
       };
     } = {},
   ): ReturnValue {
@@ -539,10 +562,24 @@ describe('PredictController', () => {
         jest.fn().mockReturnValue(DEFAULT_REMOTE_FEATURE_FLAG_STATE),
     );
 
+    rootMessenger.registerInitialEventPayload({
+      eventType: 'RemoteFeatureFlagController:stateChange',
+      getPayload: () => [
+        (mocks.getRemoteFeatureFlagState?.() ??
+          DEFAULT_REMOTE_FEATURE_FLAG_STATE) as never,
+        [],
+      ],
+    });
+
     rootMessenger.registerActionHandler(
       'SubscriptionController:getBenefits',
       mocks.getBenefits ??
         jest.fn().mockRejectedValue(new Error('Benefits unavailable')),
+    );
+
+    rootMessenger.registerActionHandler(
+      'TransactionController:getGasFeeTokens',
+      mocks.getGasFeeTokens ?? jest.fn().mockResolvedValue([]),
     );
 
     const messenger = new Messenger<
@@ -563,6 +600,7 @@ describe('PredictController', () => {
         'NetworkController:findNetworkClientIdByChainId',
         'NetworkController:getNetworkClientById',
         'TransactionController:estimateGas',
+        'TransactionController:getGasFeeTokens',
         'KeyringController:signTypedMessage',
         'KeyringController:signPersonalMessage',
         'RemoteFeatureFlagController:getState',
@@ -633,6 +671,16 @@ describe('PredictController', () => {
       });
     });
 
+    it('gives the provider the selected EVM account address', () => {
+      withController(() => {
+        const [{ getSelectedAddress }] = (
+          PolymarketProvider as unknown as jest.Mock
+        ).mock.calls.at(-1) as [{ getSelectedAddress: () => string }];
+
+        expect(getSelectedAddress()).toBe(MOCK_ADDRESS);
+      });
+    });
+
     it('initializes with custom state', () => {
       const customState: Partial<PredictControllerState> = {
         lastError: 'custom-error',
@@ -678,6 +726,81 @@ describe('PredictController', () => {
 
       expect(typeof constructorArgs.getFeatureFlags).toBe('function');
       expect(() => constructorArgs.getFeatureFlags?.()).not.toThrow();
+    });
+
+    it('hands the crypto price feed a new Chainlink key only when predictCryptoPriceFeed changes', () => {
+      withController(({ messenger }) => {
+        expect(
+          mockPolymarketProvider.refreshCryptoPriceFeedCredentials,
+        ).not.toHaveBeenCalled();
+
+        messenger.publish(
+          'RemoteFeatureFlagController:stateChange',
+          {
+            ...DEFAULT_REMOTE_FEATURE_FLAG_STATE,
+            remoteFeatureFlags: {
+              ...DEFAULT_REMOTE_FEATURE_FLAG_STATE.remoteFeatureFlags,
+              predictLiveSports: {
+                enabled: true,
+                leagues: [],
+              },
+            },
+            cacheTimestamp: 1,
+          } as never,
+          [],
+        );
+
+        expect(
+          mockPolymarketProvider.refreshCryptoPriceFeedCredentials,
+        ).not.toHaveBeenCalled();
+
+        const updatedFlags = {
+          ...DEFAULT_REMOTE_FEATURE_FLAG_STATE.remoteFeatureFlags,
+          predictLiveSports: {
+            enabled: true,
+            leagues: [],
+          },
+          predictCryptoPriceFeed: {
+            enabled: true,
+            minimumVersion: '0.0.0',
+            chainlinkApiKey: 'test-chainlink-key',
+          },
+        };
+
+        messenger.publish(
+          'RemoteFeatureFlagController:stateChange',
+          {
+            ...DEFAULT_REMOTE_FEATURE_FLAG_STATE,
+            remoteFeatureFlags: updatedFlags,
+            cacheTimestamp: 2,
+          } as never,
+          [],
+        );
+
+        expect(
+          mockPolymarketProvider.refreshCryptoPriceFeedCredentials,
+        ).toHaveBeenCalledTimes(1);
+
+        messenger.publish(
+          'RemoteFeatureFlagController:stateChange',
+          {
+            ...DEFAULT_REMOTE_FEATURE_FLAG_STATE,
+            remoteFeatureFlags: {
+              ...updatedFlags,
+              predictWithAnyToken: {
+                enabled: true,
+                minimumVersion: '0.0.0',
+              },
+            },
+            cacheTimestamp: 3,
+          } as never,
+          [],
+        );
+
+        expect(
+          mockPolymarketProvider.refreshCryptoPriceFeedCredentials,
+        ).toHaveBeenCalledTimes(1);
+      });
     });
 
     it('subscribes to transaction events in constructor', () => {
@@ -3661,6 +3784,50 @@ describe('PredictController', () => {
         });
       } finally {
         logSpy.mockRestore();
+        errorSpy.mockRestore();
+      }
+    });
+
+    it('reports an iOS secure-connection failure to Sentry', async () => {
+      const networkError = new Error(
+        nsurlErrorMessage(
+          NSURL_ERROR_SECURE_CONNECTION_FAILED,
+          SECURE_CONNECTION_FAILED_DESCRIPTION,
+        ),
+      );
+      mockPolymarketProvider.isEligible.mockRejectedValue(networkError);
+      const errorSpy = jest
+        .spyOn(Logger, 'error')
+        .mockImplementation(() => undefined);
+
+      try {
+        await withController(async ({ controller }) => {
+          const result = await controller.refreshEligibility();
+
+          expect(result).toEqual({ status: 'unavailable', eligible: false });
+          expect(errorSpy).toHaveBeenCalled();
+        });
+      } finally {
+        errorSpy.mockRestore();
+      }
+    });
+
+    it('reports a geoblock HTTP 500 to Sentry', async () => {
+      mockPolymarketProvider.isEligible.mockRejectedValue(
+        new Error('Polymarket geoblock check failed with status 500'),
+      );
+      const errorSpy = jest
+        .spyOn(Logger, 'error')
+        .mockImplementation(() => undefined);
+
+      try {
+        await withController(async ({ controller }) => {
+          const result = await controller.refreshEligibility();
+
+          expect(result).toEqual({ status: 'unavailable', eligible: false });
+          expect(errorSpy).toHaveBeenCalled();
+        });
+      } finally {
         errorSpy.mockRestore();
       }
     });
@@ -7702,6 +7869,166 @@ describe('PredictController', () => {
     });
   });
 
+  describe('enterPayWithAnyToken', () => {
+    it('moves PREVIEW to PAY_WITH_ANY_TOKEN while keeping selectedPaymentToken null', () => {
+      withController(({ controller }) => {
+        setActiveOrderForTest(controller, {
+          state: ActiveOrderState.PREVIEW,
+        });
+
+        controller.enterPayWithAnyToken();
+
+        expect(controller.state.activeBuyOrders[MOCK_ADDRESS]?.state).toBe(
+          ActiveOrderState.PAY_WITH_ANY_TOKEN,
+        );
+        expect(controller.state.selectedPaymentToken).toBeNull();
+      });
+    });
+
+    it('clears a stale ERC-20 selectedPaymentToken and keeps PAY_WITH_ANY_TOKEN', () => {
+      withController(({ controller }) => {
+        controller.setSelectedPaymentToken({
+          address: '0x2791Bca1f2de4661ED88A30C99A7a9449Aa84174',
+          chainId: '0x89',
+          symbol: 'USDC',
+        });
+        setActiveOrderForTest(controller, {
+          state: ActiveOrderState.PAY_WITH_ANY_TOKEN,
+        });
+
+        controller.enterPayWithAnyToken();
+
+        expect(controller.state.selectedPaymentToken).toBeNull();
+        expect(controller.state.activeBuyOrders[MOCK_ADDRESS]?.state).toBe(
+          ActiveOrderState.PAY_WITH_ANY_TOKEN,
+        );
+      });
+    });
+
+    it('clears active order error by default and preserves it when clearError is false', () => {
+      withController(({ controller }) => {
+        setActiveOrderForTest(controller, {
+          state: ActiveOrderState.PREVIEW,
+          error: 'Order failed',
+          errorStage: 'order',
+        });
+
+        controller.enterPayWithAnyToken({ clearError: false });
+
+        expect(controller.state.activeBuyOrders[MOCK_ADDRESS]?.state).toBe(
+          ActiveOrderState.PAY_WITH_ANY_TOKEN,
+        );
+        expect(controller.state.activeBuyOrders[MOCK_ADDRESS]?.error).toBe(
+          'Order failed',
+        );
+
+        setActiveOrderForTest(controller, {
+          state: ActiveOrderState.PREVIEW,
+          error: 'Order failed',
+          errorStage: 'order',
+        });
+
+        controller.enterPayWithAnyToken();
+
+        expect(controller.state.activeBuyOrders[MOCK_ADDRESS]?.state).toBe(
+          ActiveOrderState.PAY_WITH_ANY_TOKEN,
+        );
+        expect(
+          controller.state.activeBuyOrders[MOCK_ADDRESS]?.error,
+        ).toBeUndefined();
+      });
+    });
+
+    it('does not overwrite in-flight DEPOSITING, PLACING_ORDER, or SUCCESS states', () => {
+      withController(({ controller }) => {
+        for (const state of [
+          ActiveOrderState.DEPOSITING,
+          ActiveOrderState.PLACING_ORDER,
+          ActiveOrderState.SUCCESS,
+        ]) {
+          setActiveOrderForTest(controller, { state });
+
+          controller.enterPayWithAnyToken();
+
+          expect(controller.state.activeBuyOrders[MOCK_ADDRESS]?.state).toBe(
+            state,
+          );
+        }
+      });
+    });
+
+    it('does not clear payment failure error when already in PAY_WITH_ANY_TOKEN with no ERC-20 token', () => {
+      withController(({ controller }) => {
+        setActiveOrderForTest(controller, {
+          state: ActiveOrderState.PAY_WITH_ANY_TOKEN,
+          error: 'Swap failed',
+          errorStage: 'payment',
+        });
+
+        controller.enterPayWithAnyToken();
+
+        expect(controller.state.activeBuyOrders[MOCK_ADDRESS]?.error).toBe(
+          'Swap failed',
+        );
+        expect(controller.state.activeBuyOrders[MOCK_ADDRESS]?.errorStage).toBe(
+          'payment',
+        );
+      });
+    });
+
+    it('causes placeOrder to enter DEPOSITING instead of submitting an unfunded CLOB order', async () => {
+      await withController(
+        async ({ controller }) => {
+          setActiveOrderForTest(controller, {
+            state: ActiveOrderState.PREVIEW,
+          });
+
+          controller.enterPayWithAnyToken();
+
+          const preview = createMockOrderPreview({ side: Side.BUY });
+          const analyticsProperties = {
+            marketId: 'market-1',
+            transactionType: 'mm_predict_buy' as const,
+          };
+          const attempt = controller.startPredictBuyAttempt({
+            amountUsd: 3,
+            paymentMethod: 'money_account',
+            analyticsProperties,
+          });
+
+          const result = await controller.placeOrder({
+            preview,
+            analyticsProperties,
+            attempt,
+            transactionId: 'tx-money-account-1',
+          });
+
+          expect(result).toEqual({
+            success: false,
+            response: { status: 'deposit_in_progress' },
+          });
+          expect(controller.state.activeBuyOrders[MOCK_ADDRESS]?.state).toBe(
+            ActiveOrderState.DEPOSITING,
+          );
+          expect(
+            controller.state.activeBuyOrders[MOCK_ADDRESS]?.paymentTokenAddress,
+          ).toBeUndefined();
+          expect(
+            controller.state.activeBuyOrders[MOCK_ADDRESS]?.paymentTokenSymbol,
+          ).toBeUndefined();
+          expect(mockPolymarketProvider.placeOrder).not.toHaveBeenCalled();
+        },
+        {
+          mocks: {
+            getRemoteFeatureFlagState: jest
+              .fn()
+              .mockReturnValue(REMOTE_FEATURE_FLAG_STATE_WITH_PAY_ANY_TOKEN),
+          },
+        },
+      );
+    });
+  });
+
   describe('clearOrderError', () => {
     it('clears error from activeOrder', () => {
       withController(({ controller }) => {
@@ -10633,6 +10960,85 @@ describe('PredictController', () => {
     });
   });
 
+  describe('isWithdrawGasFeeTokenAvailable', () => {
+    const ownerAddress = '0x1234567890123456789012345678901234567890';
+    const simulation = {
+      chainId: '0x89' as `0x${string}`,
+      from: ownerAddress as `0x${string}`,
+      to: '0x9999999999999999999999999999999999999999' as `0x${string}`,
+      data: '0xpreValidatedWithdraw' as `0x${string}`,
+    };
+
+    it('returns true when pUSD is a gas fee token for the Safe withdraw call', async () => {
+      mockPolymarketProvider.getWithdrawSimulation?.mockResolvedValue(
+        simulation,
+      );
+      const getGasFeeTokens = jest
+        .fn()
+        .mockResolvedValue([
+          { tokenAddress: MATIC_CONTRACTS_V2.collateral.toUpperCase() },
+        ]);
+
+      await withController(
+        async ({ controller }) => {
+          const result = await controller.isWithdrawGasFeeTokenAvailable({
+            address: ownerAddress,
+            amountRaw: '50000',
+          });
+
+          expect(result).toBe(true);
+          expect(
+            mockPolymarketProvider.getWithdrawSimulation,
+          ).toHaveBeenCalledWith({
+            amountRaw: 50000n,
+            signer: expect.objectContaining({ address: ownerAddress }),
+          });
+          expect(getGasFeeTokens).toHaveBeenCalledWith(simulation);
+        },
+        { mocks: { getGasFeeTokens } },
+      );
+    });
+
+    it('returns false when pUSD is not a gas fee token for the Safe withdraw call', async () => {
+      mockPolymarketProvider.getWithdrawSimulation?.mockResolvedValue(
+        simulation,
+      );
+      const getGasFeeTokens = jest.fn().mockResolvedValue([]);
+
+      await withController(
+        async ({ controller }) => {
+          const result = await controller.isWithdrawGasFeeTokenAvailable({
+            address: ownerAddress,
+            amountRaw: '1000',
+          });
+
+          expect(result).toBe(false);
+        },
+        { mocks: { getGasFeeTokens } },
+      );
+    });
+
+    it('returns true without quoting gas fee tokens when the withdraw needs no owner gas', async () => {
+      mockPolymarketProvider.getWithdrawSimulation?.mockResolvedValue(
+        undefined,
+      );
+      const getGasFeeTokens = jest.fn();
+
+      await withController(
+        async ({ controller }) => {
+          const result = await controller.isWithdrawGasFeeTokenAvailable({
+            address: ownerAddress,
+            amountRaw: '50000',
+          });
+
+          expect(result).toBe(true);
+          expect(getGasFeeTokens).not.toHaveBeenCalled();
+        },
+        { mocks: { getGasFeeTokens } },
+      );
+    });
+  });
+
   describe('prepareWithdraw', () => {
     const mockWithdrawResponse = {
       chainId: '0x89' as `0x${string}`,
@@ -11507,7 +11913,7 @@ describe('PredictController', () => {
       });
     });
 
-    it('sets withdraw transaction status to error when gas estimation fails', async () => {
+    it('fails the withdraw before signing when gas estimation fails', async () => {
       mockPolymarketProvider.signWithdraw?.mockResolvedValue({
         callData: '0xnewdata' as `0x${string}`,
         amount: 100,
@@ -11526,12 +11932,11 @@ describe('PredictController', () => {
               amount: 0,
             };
           });
-
-          const result = await controller.beforeSign({
-            transactionMeta: mockTransactionMeta as any,
-          });
-
-          expect(result).toBeUndefined();
+          await expect(
+            controller.beforeSign({
+              transactionMeta: mockTransactionMeta as any,
+            }),
+          ).rejects.toThrow('Gas estimation failed');
           expect(controller.state.withdrawTransaction?.status).toBe(
             PredictWithdrawStatus.ERROR,
           );
@@ -12186,6 +12591,48 @@ describe('PredictController', () => {
           error: `Block tracker update timed out after ${PREDICT_BLOCK_TRACKER_TIMEOUT_MS}ms`,
         }),
       );
+    });
+
+    it('does not report an iOS timeout to Sentry when cache invalidation fails', async () => {
+      const networkError = new Error(
+        nsurlErrorMessage(NSURL_ERROR_TIMED_OUT, TIMED_OUT_DESCRIPTION),
+      );
+      const mockCheckForLatestBlock = jest.fn().mockRejectedValue(networkError);
+      const mockGetNetworkClientById = jest.fn().mockReturnValue({
+        blockTracker: {
+          checkForLatestBlock: mockCheckForLatestBlock,
+        },
+      });
+      const errorSpy = jest
+        .spyOn(Logger, 'error')
+        .mockImplementation(() => undefined);
+
+      try {
+        await withController(
+          async ({ controller }) => {
+            await Promise.resolve();
+            errorSpy.mockClear();
+
+            await (
+              controller as unknown as {
+                invalidateQueryCache: (chainId: number) => Promise<void>;
+              }
+            ).invalidateQueryCache(137);
+
+            expect(errorSpy).not.toHaveBeenCalled();
+          },
+          {
+            mocks: {
+              findNetworkClientIdByChainId: jest
+                .fn()
+                .mockReturnValue('polygon-mainnet'),
+              getNetworkClientById: mockGetNetworkClientById,
+            },
+          },
+        );
+      } finally {
+        errorSpy.mockRestore();
+      }
     });
   });
 

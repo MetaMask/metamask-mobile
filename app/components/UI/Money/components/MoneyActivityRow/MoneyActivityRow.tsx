@@ -5,6 +5,8 @@ import type { MoneyActivityItem } from '../../types/moneyActivity';
 import MoneyActivityItemView from '../MoneyActivityItem/MoneyActivityItem';
 import AccountsApiActivityItem from '../AccountsApiActivityItem/AccountsApiActivityItem';
 import NeobankActivityItem from '../NeobankActivityItem/NeobankActivityItem';
+import MicrodepositActivityItem from '../MicrodepositActivityItem/MicrodepositActivityItem';
+import CashbackClaimActivityItem from '../CashbackClaimActivityItem/CashbackClaimActivityItem';
 import CardTransactionRow from '../../../Card/components/CardTransactionRow/CardTransactionRow';
 import { TransactionMeta } from '@metamask/transaction-controller';
 import type { CardTransaction } from '../../../../../core/Engine/controllers/card-controller/provider-types';
@@ -48,6 +50,7 @@ function CardProviderActivityRow({
     <CardTransactionRow
       transaction={transaction}
       privacyMode={privacyMode}
+      usdBillingOnly
       onPress={activityDetailsEnabled ? handlePress : undefined}
     />
   );
@@ -87,6 +90,22 @@ const MoneyActivityRow = ({
 
   if (item.kind === 'neobank') {
     return <NeobankActivityItem activity={item.tx} privacyMode={privacyMode} />;
+  }
+
+  if (item.kind === 'microdeposit') {
+    return (
+      <MicrodepositActivityItem activity={item.tx} privacyMode={privacyMode} />
+    );
+  }
+
+  if (item.kind === 'cashbackClaim') {
+    return (
+      <CashbackClaimActivityItem
+        id={item.id}
+        claim={item.claim}
+        privacyMode={privacyMode}
+      />
+    );
   }
 
   return (

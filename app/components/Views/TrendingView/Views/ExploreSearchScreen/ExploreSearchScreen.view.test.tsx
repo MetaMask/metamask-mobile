@@ -1,11 +1,15 @@
 import '../../../../../../tests/component-view/mocks';
 import { describeForPlatforms } from '../../../../../../tests/component-view/platform';
 import {
+  BROWSER_HOME_PROBE_BACK_BUTTON,
   HeaderNavBarVariant,
   renderExploreSearchScreenWithBackStack,
   renderExploreSearchScreenWithRoutes,
 } from '../../../../../../tests/component-view/renderers/trending';
-import { getRouteProbeTestId } from '../../../../../../tests/component-view/render';
+import {
+  findRouteParams,
+  getRouteProbeTestId,
+} from '../../../../../../tests/component-view/render';
 import Routes from '../../../../../constants/navigation/Routes';
 import {
   setupTrendingApiFetchMock,
@@ -25,6 +29,10 @@ import { ExploreSearchScreenSelectorsIDs } from './ExploreSearchScreen.testIds';
 import { TrendingViewSelectorsIDs } from '../../TrendingView.testIds';
 import { analytics } from '../../../../../util/analytics/analytics';
 import { MetaMetricsEvents } from '../../../../../core/Analytics';
+
+// The search results render after the request round-trips through the
+// Trending API; the 5s default is not enough on a loaded CV shard.
+const EXPLORE_SEARCH_RESULTS_TIMEOUT_MS = 10000;
 
 const mockAppleSearchResult = {
   assetId: 'eip155:1/erc20:0xa11e000000000000000000000000000000000000',
@@ -99,7 +107,13 @@ describeForPlatforms('ExploreSearchScreen - Component Tests', () => {
 
     await findByTestId(ExploreSearchScreenSelectorsIDs.SEARCH_RESULTS_LIST);
     expect(
-      await findByText('Apple Token', {}, { timeout: 10000 }),
+      // The results render after the search request round-trips through the
+      // Trending API; the 5s default is not enough on a loaded CV shard.
+      await findByText(
+        'Apple Token',
+        {},
+        { timeout: EXPLORE_SEARCH_RESULTS_TIMEOUT_MS },
+      ),
     ).toBeOnTheScreen();
   });
 
@@ -125,7 +139,13 @@ describeForPlatforms('ExploreSearchScreen - Component Tests', () => {
     });
 
     expect(
-      await findByText('Apple Token', {}, { timeout: 10000 }),
+      // The deeplink-entry search round-trips through the Trending API before
+      // the results render; the 5s default is not enough on a loaded CV shard.
+      await findByText(
+        'Apple Token',
+        {},
+        { timeout: EXPLORE_SEARCH_RESULTS_TIMEOUT_MS },
+      ),
     ).toBeOnTheScreen();
     expect(await findByText('APPLE · $76B cap')).toBeOnTheScreen();
     expect(queryByText('$974.2M vol')).toBeNull();
@@ -155,6 +175,11 @@ describeForPlatforms('ExploreSearchScreen - Component Tests', () => {
           }),
         );
       });
+
+      const openedEvents = trackEventSpy.mock.calls.filter(
+        ([event]) => event.properties?.interaction_type === 'opened',
+      );
+      expect(openedEvents).toHaveLength(1);
 
       expect(trackEventSpy).not.toHaveBeenCalledWith(
         expect.objectContaining({
@@ -444,12 +469,9 @@ describeForPlatforms('ExploreSearchScreen - Component Tests', () => {
       feedName: strings('trending.search_tabs.predictions'),
       query: 'zzz_no_match',
     });
-    await waitFor(
-      () => {
-        expect(queryByText(expectedMessage)).toBeOnTheScreen();
-      },
-      { timeout: 5000 },
-    );
+    await waitFor(() => {
+      expect(queryByText(expectedMessage)).toBeOnTheScreen();
+    });
   });
 
   it('holds back the keyboard and the results subtree until the screen transition settles', async () => {
@@ -562,6 +584,12 @@ describeForPlatforms('ExploreSearchScreen - Component Tests', () => {
     expect(
       await findByTestId(getRouteProbeTestId(Routes.BROWSER.HOME)),
     ).toBeOnTheScreen();
+    expect(await findRouteParams(findByTestId, Routes.BROWSER.HOME)).toEqual(
+      expect.objectContaining({
+        showTabsView: true,
+        fromExploreSearch: true,
+      }),
+    );
   });
 
   it('hides the open-tabs button on the control arm even with tabs open', async () => {
@@ -672,6 +700,58 @@ describeForPlatforms('ExploreSearchScreen - Component Tests', () => {
           }),
         }),
       );
+    } finally {
+      trackEventSpy.mockRestore();
+    }
+  });
+
+  it('starts a new search session and re-reports the query after returning from browser tabs', async () => {
+    const trackEventSpy = jest.spyOn(analytics, 'trackEvent');
+    const sessionIdsFor = (interactionType: string) =>
+      trackEventSpy.mock.calls
+        .filter(
+          ([event]) => event.properties?.interaction_type === interactionType,
+        )
+        .map(([event]) => event.properties?.search_session_id);
+
+    try {
+      const { findByTestId, getByTestId } = renderExploreSearchScreenWithRoutes(
+        {
+          headerNavBarVariant: HeaderNavBarVariant.SearchFocused,
+          initialParams: { entryPoint: 'deeplink' },
+          overrides: {
+            browser: {
+              tabs: [{ id: 1, url: 'https://app.uniswap.org' }],
+            },
+          },
+        },
+      );
+
+      await waitForExploreSearchTransitionSettled(findByTestId);
+      await userEvent.type(
+        getByTestId(TrendingViewSelectorsIDs.EXPLORE_VIEW_SEARCH_TEXT_INPUT),
+        'eth',
+      );
+      await waitFor(() => {
+        expect(sessionIdsFor('searched')).toHaveLength(1);
+      });
+
+      await actButtonPress(
+        await findByTestId(ExploreSearchScreenSelectorsIDs.BROWSER_TABS_BUTTON),
+      );
+      await actButtonPress(await findByTestId(BROWSER_HOME_PROBE_BACK_BUTTON));
+
+      await waitFor(() => {
+        expect(sessionIdsFor('searched')).toHaveLength(2);
+      });
+      const [openedSessionId] = sessionIdsFor('opened');
+      const [firstSearchSessionId, returnSearchSessionId] =
+        sessionIdsFor('searched');
+      expect(openedSessionId).toEqual(expect.any(String));
+      expect(firstSearchSessionId).toBe(openedSessionId);
+      expect(sessionIdsFor('abandoned')).toEqual([openedSessionId]);
+      expect(returnSearchSessionId).toEqual(expect.any(String));
+      expect(returnSearchSessionId).not.toBe(openedSessionId);
     } finally {
       trackEventSpy.mockRestore();
     }

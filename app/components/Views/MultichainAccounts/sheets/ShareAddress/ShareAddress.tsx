@@ -34,6 +34,7 @@ import {
   trackQrCodeViewed,
 } from '../../../../../util/analytics/qrCodeViewedTracking';
 import { trackBlockExplorerLinkClicked } from '../../../../../util/analytics/externalLinkTracking';
+import Routes from '../../../../../constants/navigation/Routes';
 
 interface RootNavigationParamList extends ParamListBase {
   ShareAddress: {
@@ -83,12 +84,13 @@ export const ShareAddress = () => {
         text: explorerButtonText,
         url: blockExplorer.url,
       });
-      navigation.navigate('Webview', {
-        screen: 'SimpleWebview',
-        params: {
+      // Sheet `goBack` pops this route before the callback, so the explorer
+      // pushes onto the screen under the sheet.
+      sheetRef.current?.onCloseBottomSheet(() => {
+        navigation.navigate(Routes.MULTICHAIN_ACCOUNTS.EXPLORER_WEBVIEW, {
           url: blockExplorer.url,
           title: blockExplorer.title,
-        },
+        });
       });
     }
   }, [
@@ -111,9 +113,9 @@ export const ShareAddress = () => {
       <Box
         flexDirection={BoxFlexDirection.Column}
         alignItems={BoxAlignItems.Center}
-        twClassName="px-4 py-6"
+        className="px-4 py-6"
       >
-        <Box twClassName="p-6 border border-muted rounded-2xl">
+        <Box className="rounded-2xl border border-muted p-6">
           <QRCode
             value={formattedAddress}
             size={200}
@@ -122,7 +124,7 @@ export const ShareAddress = () => {
             logoBorderRadius={8}
           />
         </Box>
-        <Box twClassName="mt-6 mb-4">
+        <Box className="mb-4 mt-6">
           <QRAccountDisplay
             accountAddress={formattedAddress}
             analyticsLocation="share-address"
@@ -130,7 +132,7 @@ export const ShareAddress = () => {
           />
         </Box>
       </Box>
-      <Box twClassName="px-4 pb-4">
+      <Box className="px-4 pb-4">
         <Button
           variant={ButtonVariant.Secondary}
           size={ButtonSize.Lg}

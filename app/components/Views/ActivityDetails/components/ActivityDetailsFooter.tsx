@@ -11,10 +11,7 @@ import {
 import { strings } from '../../../../../locales/i18n';
 import Routes from '../../../../constants/navigation/Routes';
 import { ActivityDetailFooter } from './ActivityDetailsLayout';
-import {
-  useActivityBlockExplorer,
-  type ActivityExplorerLink,
-} from '../hooks/useActivityBlockExplorer';
+import { useActivityBlockExplorer } from '../hooks/useActivityBlockExplorer';
 import { ActivityDetailsSelectorsIDs } from '../ActivityDetails.testIds';
 
 function useOpenWebview() {
@@ -52,7 +49,7 @@ export function ActivityDetailsWebviewButton({
     <Button
       variant={ButtonVariant.Secondary}
       size={ButtonSize.Lg}
-      twClassName="w-full"
+      className="w-full"
       onPress={() => openWebview({ title, url })}
       testID={testID}
     >
@@ -80,7 +77,7 @@ export function ActivityDetailsBlockExplorerButton({
     <Button
       variant={ButtonVariant.Secondary}
       size={ButtonSize.Lg}
-      twClassName="w-full"
+      className="w-full"
       onPress={() => openWebview(link)}
       testID={ActivityDetailsSelectorsIDs.BLOCK_EXPLORER_BUTTON}
     >
@@ -136,7 +133,7 @@ export function ActivityDetailsBridgeExplorerButtons({
       <Button
         variant={ButtonVariant.Secondary}
         size={ButtonSize.Lg}
-        twClassName="w-full"
+        className="w-full"
         onPress={openExplorerSheet}
         testID={ActivityDetailsSelectorsIDs.BLOCK_EXPLORER_BUTTON}
       >
@@ -151,7 +148,7 @@ export function ActivityDetailsBridgeExplorerButtons({
       <Button
         variant={ButtonVariant.Secondary}
         size={ButtonSize.Lg}
-        twClassName="w-full"
+        className="w-full"
         onPress={() => openWebview(link)}
         testID={ActivityDetailsSelectorsIDs.BLOCK_EXPLORER_BUTTON}
       >
@@ -166,7 +163,7 @@ export function ActivityDetailsBridgeExplorerButtons({
         <Button
           variant={ButtonVariant.Secondary}
           size={ButtonSize.Lg}
-          twClassName="w-full"
+          className="w-full"
           onPress={() => openWebview(sourceLink)}
           testID={`${ActivityDetailsSelectorsIDs.BLOCK_EXPLORER_BUTTON}-source`}
         >
@@ -177,7 +174,7 @@ export function ActivityDetailsBridgeExplorerButtons({
         <Button
           variant={ButtonVariant.Secondary}
           size={ButtonSize.Lg}
-          twClassName="w-full"
+          className="w-full"
           onPress={() => openWebview(destLink)}
           testID={`${ActivityDetailsSelectorsIDs.BLOCK_EXPLORER_BUTTON}-dest`}
         >
@@ -205,7 +202,7 @@ export function ActivityDetailsDoItAgainButton({
     <Button
       variant={ButtonVariant.Primary}
       size={ButtonSize.Lg}
-      twClassName="w-full"
+      className="w-full"
       onPress={onPress}
       testID={ActivityDetailsSelectorsIDs.DO_IT_AGAIN_BUTTON}
     >

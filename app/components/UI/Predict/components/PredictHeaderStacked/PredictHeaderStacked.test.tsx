@@ -1,5 +1,10 @@
 import React from 'react';
-import { render, fireEvent, screen } from '@testing-library/react-native';
+import {
+  render,
+  fireEvent,
+  screen,
+  within,
+} from '@testing-library/react-native';
 import type { SharedValue } from 'react-native-reanimated';
 import PredictHeaderStacked from './PredictHeaderStacked';
 import CapsuleGlass from '../../../../../component-library/components-temp/CapsuleGlass';
@@ -17,6 +22,11 @@ jest.mock('@metamask/design-system-react-native', () => {
   return {
     IconName: { Search: 'Search', ArrowLeft: 'ArrowLeft' },
     ButtonIconSize: { Xs: 'xs', Sm: 'sm', Md: 'md', Lg: 'lg' },
+    BoxFlexDirection: { Row: 'row' },
+    BoxAlignItems: { Center: 'center' },
+    Box: ({ children }: { children?: React.ReactNode }) => (
+      <ReactNative.View>{children}</ReactNative.View>
+    ),
     ButtonIcon: ({
       iconName,
       onPress,
@@ -79,6 +89,19 @@ jest.mock('@metamask/design-system-react-native', () => {
   };
 });
 
+// The venue picker is a PredictNext module with its own view tests; here it
+// only has to sit in the header with the right variant.
+jest.mock('../../../PredictNext/venueSelection', () => {
+  const ReactNative = jest.requireActual('react-native');
+  return {
+    PredictVenueSelectorButton: ({ variant }: { variant: string }) => (
+      <ReactNative.Text testID="venue-selector-stub">
+        {variant}
+      </ReactNative.Text>
+    ),
+  };
+});
+
 const sharedValue = (value: number): SharedValue<number> =>
   ({ value }) as unknown as SharedValue<number>;
 
@@ -137,8 +160,31 @@ describe('PredictHeaderStacked', () => {
     expect(onSearchPress).toHaveBeenCalledTimes(1);
   });
 
+  it('places the venue picker before the search icon', () => {
+    renderHeader();
+
+    const icons = screen.getAllByTestId(
+      /venue-selector-stub|predict-search-button/,
+    );
+    expect(icons.map((icon) => icon.props.testID)).toStrictEqual([
+      'venue-selector-stub',
+      PredictSearchSelectorsIDs.SEARCH_BUTTON,
+    ]);
+    expect(screen.getByTestId('venue-selector-stub')).toHaveTextContent(
+      'standard',
+    );
+  });
+
+  it('renders the grouped venue picker in the glass header', () => {
+    renderHeader({ isGlass: true });
+
+    expect(screen.getByTestId('venue-selector-stub')).toHaveTextContent(
+      'glass-group',
+    );
+  });
+
   describe('capsules', () => {
-    it('seats back and search in capsules and keeps them pressable', () => {
+    it('seats back in its own capsule and the venue picker and search in one shared capsule', () => {
       const onBack = jest.fn();
       const onSearchPress = jest.fn();
       const { UNSAFE_getAllByType } = renderHeader({
@@ -148,6 +194,17 @@ describe('PredictHeaderStacked', () => {
       });
 
       expect(UNSAFE_getAllByType(CapsuleGlass)).toHaveLength(2);
+      const actions = within(
+        screen.getByTestId(PREDICT_HEADER_STACKED_TEST_IDS.ACTIONS),
+      );
+      expect(
+        actions
+          .getAllByTestId(/venue-selector-stub|predict-search-button/)
+          .map((icon) => icon.props.testID),
+      ).toStrictEqual([
+        'venue-selector-stub',
+        PredictSearchSelectorsIDs.SEARCH_BUTTON,
+      ]);
 
       fireEvent.press(
         screen.getByTestId(PredictMarketListSelectorsIDs.BACK_BUTTON),

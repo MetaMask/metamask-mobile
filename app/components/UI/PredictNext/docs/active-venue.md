@@ -1,0 +1,97 @@
+# Active Venue and availability
+
+One resolver, `selectActiveVenue`, decides the Active Venue. Every public API, the root `Predict` route, the legacy market-list route, and `selectPredictAvailability` read it so data, visibility, and navigation agree. The resolver picks a Venue, and `implementation/venueImplementations.ts` maps that Venue to its implementation (`polymarket` to `legacy`, `kalshi` to `next` until the Polymarket backend migration in `PRED-1356`). The `next` branch receives its Venue through `useNextVenueId` and never branches on a Venue ID.
+
+## Resolution order
+
+`resolveActiveVenue` (pure) applies these steps in order:
+
+1. **Rollout.** Only Venues enabled in `predictConfig` are candidates. With `predictConfig.enabled: false`, or no Venue enabled, the legacy lane serves Predict (`source: 'legacyLane'`). If one Venue is a candidate, it wins (`'rollout'`) and nothing waits for geolocation.
+2. **Venue Selection Preference.** A stored preference wins (`'preference'`) while it names a candidate and `predictConfig.venueSelection.enabled` is true. If either check fails, the preference is ignored, kept as stored, and reported as `ignoredPreference` (`venueNotEnabled` or `venueSelectionDisabled`). `PredictVenueController` logs it once per distinct case.
+3. **Known geolocation.** A US location defaults to Kalshi. Any other known location defaults to Polymarket (`'geolocation'`).
+4. **Geolocation loading.** The result is `{ status: 'resolving' }` for at most `ACTIVE_VENUE_GEOLOCATION_WAIT_MS` (3 seconds, inside the Home skeleton budget).
+5. **Geolocation failed, unknown, or timed out.** The Active Venue the previous session ended on applies (`'lastActiveVenue'`), or Polymarket if none was recorded (`'fallback'`).
+
+Steps 3 to 5 decide the **session default**. `PredictVenueController` latches it once per app session from `GeolocationController` state. The controller reads the state that the Engine-start fetch produces and never fetches a location itself. A location that arrives after fallback takes effect in the next session. Within a session, the Active Venue changes only when the preference or rollout config changes.
+
+## Persistence
+
+`PredictVenueController` (Engine, device scope) persists only Venue IDs:
+
+| Field                      | Persisted | Meaning                                                 |
+| -------------------------- | --------- | ------------------------------------------------------- |
+| `venueSelectionPreference` | yes       | The Predict User's explicit choice; `null` is automatic |
+| `lastActiveVenue`          | yes       | The Active Venue most recently resolved on this device  |
+| `sessionDefault`           | no        | This session's latched default and its source           |
+
+The controller stores no location or other PII. On hydration it drops Venue IDs this build does not know. Its init subscribes to the Redux store and records every Active Venue `selectActiveVenue` resolves, whether or not a Predict screen is open. `Engine.resetState` calls `clearState()`, clearing the preference and history. A session default from geolocation stays as device context; one taken from cleared history becomes the no-history fallback.
+
+## Flag semantics during the transition
+
+| Flag                                         | Meaning                                                                                                                                                              |
+| -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `predictConfig.enabled`                      | Chooses between lanes. `false` means the legacy Polymarket lane. It is not a kill switch; Predict stays available under `predictTradingEnabled`. Production default. |
+| `predictConfig.venues.<venue>.enabled`       | Per-Venue rollout and kill switch. Turning a Venue off removes it from candidates so users resolve to another Venue rather than disappearing.                        |
+| `predictConfig.venueSelection.enabled`       | Whether a Venue Selection Preference is honored and whether the venue picker shows. Turning it off ignores stored preferences without deleting them.                 |
+| `predictTradingEnabled`                      | Availability of the legacy lane. Version-gated, defaults to `true` when absent or invalid. Does not gate a `next` Venue.                                             |
+| `selectPredictEnabledFlag` (legacy selector) | Reads `predictTradingEnabled`. Legacy code keeps using it. External gates use `selectPredictAvailability`.                                                           |
+
+`selectPredictAvailability` and `usePredictAvailability()` live in `availability/` and are venue-aware:
+
+- While Polymarket (legacy) is active, availability equals `selectPredictEnabledFlag`. A test pins this invariant.
+- While a `next` Venue is active, it is available because its rollout flag already made it a candidate.
+- While the Active Venue is `resolving`, availability is true only if every candidate is available, so an entry point never appears and disappears.
+
+To hide Predict for every user, turn off `predictTradingEnabled` and also either set `predictConfig.enabled: false` or disable every `next` Venue.
+
+Account Readiness, Venue Status (`useVenueStatus`), and Venue Capabilities (`useVenueCapabilities`) stay separate and are never folded into `selectPredictAvailability`.
+
+## Consumers
+
+- `selectActiveVenue` and `useActiveVenue()` return `{ status: 'resolving' }` or `{ status: 'ready', venue, source, ignoredPreference? }`.
+- `selectVenueSelectionPreference` returns the stored preference, honored or not.
+- `selectSelectableVenues` returns the Venues a preference may name, empty unless venue selection is enabled and more than one Venue is rolled out.
+- `PredictVenueController:setVenueSelectionPreference(venue | null)` stores a choice (`null` returns to automatic).
+- `PredictVenueController:stateChanged` publishes preference and history changes.
+
+While the Active Venue is `resolving`, the root route and the legacy market-list route render nothing. Venue changes remount the active branch (`PredictImplementationSwitch`).
+
+## Venue picker
+
+`PredictVenueSelectorButton` (`venueSelection/`) sits next to the search icon on the PredictNext home and on both legacy Polymarket homes (`PredictFeed` and the redesigned `PredictHome`, through `PredictHeaderStacked`). It renders nothing unless `selectSelectableVenues` offers a choice, so the picker is absent rather than disabled while `predictConfig.venueSelection.enabled` is off or fewer than two Venues are rolled out.
+
+Its bottom sheet lists selectable Venues and marks the Active Venue. Choosing one does two things in order:
+
+1. Navigates to the root `Predict` route at its home, without legacy market-list parameters.
+2. Calls `PredictVenueController:setVenueSelectionPreference`, remounting the root route on the chosen Venue's home.
+
+The picker only writes the preference. Availability, Account Readiness, eligibility, rollout, and kill switches apply unchanged. Order handling reacts to the resolved Active Venue rather than the picker, so rollout changes and kill switches follow the same path as a manual selection.
+
+The module imports nothing from legacy `Predict/`. Legacy headers import it from `PredictNext/venueSelection`, not from `PredictNext/index.ts`, because the entry point exports `PredictRoot`, which imports the legacy stack and would close a dependency cycle.
+
+A venue selection currently fires the generic `SETTINGS_UPDATED` analytics event (`settings_group: 'predict'`, `settings_type: 'venue_selection'`, `old_value`, `new_value`) until dedicated venue-selection analytics events are defined.
+
+## Order operations across a Venue change
+
+Changing the Active Venue never redirects, loses, or duplicates a money operation for either Venue.
+
+**The submission boundary.** A Kalshi Order Preview crosses the boundary when `PredictOrderService.commitPreview` hands its Commit to the transport. That happens synchronously with approval, before the bearer token resolves, so once the client may have sent the request the operation counts as submitted or ambiguous. An ambiguous POST is never resubmitted. After dispatch, observation reads the operation's receipt (`GET /v1/venues/{venueId}/orders/{previewId}`) until it resolves (see [ADR-0004](./adr/0004-signed-venue-profiles.md)).
+
+| Moment of the change               | What happens                                                                                                                                                                                                                                                                                                 |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Before the quote returns           | The quote request aborts, and any late answer is refused. Its Preview never becomes approvable.                                                                                                                                                                                                              |
+| After the Preview, before approval | The Preview is cancelled. Its Commit is refused locally without a request, even after switching back.                                                                                                                                                                                                        |
+| During the Commit                  | Nothing cancels. The operation keeps its Venue, Predict User, Preview, and destination, and is observed by reading its receipt via GET until it resolves.                                                                                                                                                    |
+| After a lost response              | The operation stays ambiguous and is never cancelled or re-POSTed. Observation reads its receipt via GET. A missing-operation GET started after Preview expiry plus the 30-second grace resolves `not_placed`. A 401 or a Receipt already seen never resolves `not_placed`. A stale sheet cannot re-approve. |
+
+An explicit unsent Commit refusal (`outcome: "not_placed"` or local `requestSent: false`) proves no operation exists. A Preview with no ambiguous history returns before the boundary, so an open sheet can approve it again and a later Venue change cancels it.
+
+**Who notices the change.** `predictOrderServiceInit` subscribes to the Redux store through `subscribeToActiveVenueChanges` and calls `cancelUncommittedPreviews()` whenever `selectActiveVenue` resolves a different Venue, whether caused by the picker, a rollout change, or a kill switch. It runs whether or not a Predict screen is mounted. The Order sheet also compares its Venue with the Active Venue. A stale sheet drops its quote and uncommitted approval and disables every action except closing.
+
+**Observation and notification.** Unresolved operations are observed in bounded 5-minute, 12-call sessions, whichever Venue is active and whether or not the sheet is open. Later eligible lifecycle events resume paused work. A newly resolved operation publishes `PredictOrderService:orderResolved` with operation references and canonical Receipt only, and presenters suppress duplicate toasts. Persisted terminal cleanup prevents launch-time replay while manual-review references stay visible. The Funding Wallet takes no part in a person-scoped Kalshi Order, so wallet account switches do not redefine recovery identity.
+
+**Identity replacement.** Recovery uses the authenticated canonical Predict User, never the selected wallet account. Lock, sign-out, and background transitions cancel and generation-fence in-flight observations without deleting unknown outcomes. Wallet reset calls `PredictOrderService.reset()` to synchronously abandon work and clear durable safe references. Another identity cannot see or observe those references.
+
+**Relaunch.** A safe dispatch journal writes before mutation dispatch, closing the gap before the server creates its operation row. Startup, foreground, and reconnect merge owner-scoped paginated unresolved discovery with that journal, then observe via GET only in bounded fair sessions. No approval or executable body is persisted and recovery never POSTs. Budget pauses and observation 404s preserve unknown references. The Portfolio panel shows checking and manual-review state with an observe-only refresh button.
+
+**Legacy Polymarket.** Unchanged. Its toast registration and observation of submitted operations stay mounted regardless of Active Venue, and the Polymarket withdraw source balance (`get-balance-callback.ts`) never reads the Active Venue. A component-view test pins toast registration across a switch to Kalshi.

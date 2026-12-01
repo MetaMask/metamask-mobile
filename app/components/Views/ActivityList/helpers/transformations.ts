@@ -4,12 +4,12 @@
  * Local EVM transactions are handled separately by useLocalActivityItems.
  */
 import {
-  mapApiTransaction,
   mapKeyringTransaction,
+  mapV5ApiTransaction,
 } from '@metamask/client-utils';
 import {
-  type V1TransactionByHashResponse,
-  type V4MultiAccountTransactionsResponse,
+  type V5MultiAccountTransactionsResponse,
+  type V5TransactionRecord,
 } from '@metamask/core-backend';
 import { isCrossChain } from '@metamask/bridge-controller';
 import type { BridgeHistoryItem } from '@metamask/bridge-status-controller';
@@ -45,99 +45,40 @@ export const isBridgeHistoryForEvmTransaction = (
     );
   });
 
-function isIncomingTokenTransfer(
-  address: string,
-  transaction: V1TransactionByHashResponse,
+// Ported from Extension
+export function isZeroValueSelfSend(
+  transaction: V5TransactionRecord,
+  subjectAddress: string,
 ) {
-  const normalizedAddress = address.toLowerCase();
+  const { tx, valueTransfers } = transaction;
 
   return (
-    (transaction.valueTransfers?.some(
-      (transfer) =>
-        Boolean(transfer.contractAddress) &&
-        transfer.to?.toLowerCase() === normalizedAddress &&
-        transfer.from?.toLowerCase() !== normalizedAddress,
-    ) ??
-      false) &&
-    transaction.from?.toLowerCase() !== normalizedAddress
+    equalsIgnoreCase(tx.from, subjectAddress) &&
+    equalsIgnoreCase(tx.to ?? '', subjectAddress) &&
+    tx.value === '0' &&
+    !valueTransfers.length &&
+    (!tx.methodId || tx.methodId === '0x')
   );
 }
 
-/**
- * Participation gate shared by the activity list and the Activity details
- * by-hash lookup: excluded hashes, transactions the subject does not take part
- * in at the top level, and no-op self transfers.
- *
- * `address` must already be lowercased.
- */
-export function shouldSkipUnrelatedTransaction(
-  address: string,
-  transaction: V1TransactionByHashResponse,
-  excludedTxHashes?: Set<string>,
+// Ported from Extension
+export function isExcludedTransactionHash(
+  transaction: V5TransactionRecord,
+  txHashes?: Set<string>,
 ) {
-  const rawFrom = transaction.from?.toLowerCase();
-  const rawTo = transaction.to?.toLowerCase();
-  const hash = transaction.hash?.toLowerCase();
-  const hasTopLevelAddressMatch = rawFrom === address || rawTo === address;
-
-  if (hash && excludedTxHashes?.has(hash)) {
-    return true;
-  }
-
-  if (!hasTopLevelAddressMatch) {
-    return true;
-  }
-
-  return (
-    rawFrom === address &&
-    rawTo === address &&
-    transaction.value === '0' &&
-    !transaction.valueTransfers?.length &&
-    (!transaction.methodId || transaction.methodId === '0x')
+  return Boolean(
+    transaction.tx.id && txHashes?.has(transaction.tx.id.toLowerCase()),
   );
 }
 
-/**
- * List gate. On top of {@link shouldSkipUnrelatedTransaction} it drops rows
- * whose only relevance to the subject is an inbound value transfer, which the
- * list surfaces from other sources.
- *
- * Details must not reuse this gate: the by-hash request always asks for
- * `includeValueTransfers`, so a plain receive the user explicitly opened would
- * be filtered out and render as not-found.
- */
-export function shouldSkipTransaction(
-  address: string,
-  transaction: V1TransactionByHashResponse,
-  excludedTxHashes?: Set<string>,
-) {
-  if (shouldSkipUnrelatedTransaction(address, transaction, excludedTxHashes)) {
-    return true;
-  }
+export function mapV5ActivityItem(transaction: V5TransactionRecord) {
+  const activity = mapV5ApiTransaction({ transaction }) as ActivityListItem;
+  const { chainId, to, methodId } = transaction.tx;
 
-  return isIncomingTokenTransfer(address, transaction);
-}
-
-function transformApiTransactions(
-  address: string,
-  transactions: V1TransactionByHashResponse[],
-  excludedTxHashes?: Set<string>,
-): ActivityListItem[] {
-  const items: ActivityListItem[] = [];
-  const subjectAddress = address.toLowerCase();
-
-  for (const tx of transactions) {
-    if (shouldSkipTransaction(subjectAddress, tx, excludedTxHashes)) {
-      continue;
-    }
-    const activity = mapApiTransaction({
-      subjectAddress,
-      transaction: tx,
-    }) as ActivityListItem;
-    items.push(classifyPooledStakingActivity(tx, activity));
-  }
-
-  return items;
+  return classifyPooledStakingActivity(
+    { chainId: Number(chainId.split(':')[1]), to, methodId },
+    activity,
+  );
 }
 
 export function selectApiEvmTransactions({
@@ -147,11 +88,17 @@ export function selectApiEvmTransactions({
   address: string;
   excludedTxHashes?: Set<string>;
 }) {
-  return (data: InfiniteData<V4MultiAccountTransactionsResponse>) => ({
+  return (data: InfiniteData<V5MultiAccountTransactionsResponse>) => ({
     ...data,
     pages: data.pages.map((page) => ({
       ...page,
-      data: transformApiTransactions(address, page.data, excludedTxHashes),
+      data: page.data
+        .filter(
+          (transaction) =>
+            !isZeroValueSelfSend(transaction, address) &&
+            !isExcludedTransactionHash(transaction, excludedTxHashes),
+        )
+        .map(mapV5ActivityItem),
     })),
   });
 }

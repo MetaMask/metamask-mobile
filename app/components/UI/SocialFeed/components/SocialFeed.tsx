@@ -6,9 +6,9 @@ import SocialFeedContent from './SocialFeedContent';
 import SocialFeedVirtualized from './SocialFeedVirtualized';
 
 export type {
-  SocialFeedHeaderProps,
+  SocialFeedInlineRow,
   SocialFeedProps,
-  SocialFeedScrollMode,
+  SocialFeedRefreshHandle,
 } from './SocialFeed.types';
 export {
   SOCIAL_FEED_NEXT_PAGE_TEST_ID,

@@ -13,22 +13,36 @@ import Routes from '../../../../constants/navigation/Routes';
 import { selectInternalAccounts } from '../../../../selectors/accountsController';
 import { selectSelectedAccountGroupInternalAccounts } from '../../../../selectors/multichainAccounts/accountTreeController';
 import { useTheme } from '../../../../util/theme';
+import {
+  SocialEvent,
+  useTrackSocialActionBlocked,
+  type SocialEventSource,
+} from '../analytics';
 import { useMyProfile } from '../MyProfileView/hooks';
 import { resolveSocialPostComposerWallet } from '../navigation/resolveSocialPostComposerWallet';
-import type { SocialPostComposerEntryPoint } from '../SocialPostComposerView/SocialPostComposerView.types';
+import type {
+  SocialPostComposerBlankEntry,
+  SocialPostComposerEntryPoint,
+} from '../SocialPostComposerView/SocialPostComposerView.types';
 
-/** Optional share context when a host screen opens the composer. */
-export interface OpenComposerOptions {
+/** Share context when a host screen opens the composer with a position. */
+export interface OpenComposerPositionOptions {
   /** Pre-attach this position instead of opening the position picker. */
   position: Position;
   /** Where the share was started from. */
   entryPoint: SocialPostComposerEntryPoint;
-  /**
-   * On success, replace the composer with Social V1 instead of landing on the
-   * viewer's Posts tab. Used by the Perps share screen.
-   */
-  openFeedAfterPost?: boolean;
 }
+
+/** A blank composer opened from a post button. */
+export interface OpenComposerBlankOptions {
+  composerEntry: SocialPostComposerBlankEntry;
+  /** Surface that opened the composer, sent as the `source` of its screen view. */
+  analyticsSource?: SocialEventSource;
+}
+
+export type OpenComposerOptions =
+  | OpenComposerPositionOptions
+  | OpenComposerBlankOptions;
 
 export interface UseOpenSocialPostComposerResult {
   openComposer: (options?: OpenComposerOptions) => void;
@@ -41,6 +55,9 @@ export interface UseOpenSocialPostComposerResult {
 export const useOpenSocialPostComposer =
   (): UseOpenSocialPostComposerResult => {
     const navigation = useNavigation<AppNavigationProp>();
+    const onBlocked = useTrackSocialActionBlocked(
+      SocialEvent.Screen.POST_COMPOSER,
+    );
     const { profile } = useMyProfile();
     const { toastRef } = useContext(ToastContext);
     const { colors } = useTheme();
@@ -68,7 +85,16 @@ export const useOpenSocialPostComposer =
       });
 
       if (result.action === 'onboarding') {
-        navigation.navigate(Routes.SOCIAL.PROFILE_ONBOARDING);
+        onBlocked?.({
+          blocked_action: SocialEvent.OnboardingTrigger.POST_COMPOSER,
+          blocked_reason: SocialEvent.BlockedReason.PROFILE_ONBOARDING,
+          ...(options && 'composerEntry' in options
+            ? { composer_entry: options.composerEntry }
+            : {}),
+        });
+        navigation.navigate(Routes.SOCIAL.PROFILE_ONBOARDING, {
+          trigger: SocialEvent.OnboardingTrigger.POST_COMPOSER,
+        });
         return;
       }
 
@@ -116,6 +142,7 @@ export const useOpenSocialPostComposer =
       colors.primary.default,
       internalAccounts,
       navigation,
+      onBlocked,
       profile?.linkedAccountAddress,
       profile?.linkedAccountId,
       selectedGroupAccounts,

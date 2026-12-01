@@ -3,7 +3,6 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { darkTheme } from '@metamask/design-tokens';
 import Routes from '../../../constants/navigation/Routes';
 import { slideFromRightNativeOptions } from '../../../constants/navigation/clearStackNavigatorOptions';
-import OnboardingNavigator from './OnboardingNavigator';
 import RewardsDashboard from './Views/RewardsDashboard';
 import RewardsSettingsView from './Views/RewardsSettingsView';
 import RewardsVipSplashView from './Views/RewardsVipSplashView';
@@ -13,7 +12,8 @@ import RewardsVipRefereeView from './Views/RewardsVipRefereeView';
 import RewardsVipTiersView from './Views/RewardsVipTiersView';
 import RewardsVipTransactionsView from './Views/RewardsVipTransactionsView';
 import CampaignsView from './Views/CampaignsView';
-import RewardsTradingCommissionsView from './Views/RewardsTradingCommissionsView';
+import RewardsMoneyReferralsView from './Views/RewardsMoneyReferralsView';
+import RewardsCopyTradingView from './Views/RewardsCopyTradingView';
 import RewardsTradingRebatesView from './Views/RewardsTradingRebatesView';
 import RewardsEarningsHistoryView from './Views/RewardsEarningsHistoryView';
 import OndoCampaignDetailsView from './Views/OndoCampaignDetailsView';
@@ -37,6 +37,7 @@ import MoneyAccountSweepstakesCampaignDetailsView from './Views/MoneyAccountSwee
 import MoneyAccountSweepstakesCampaignWinningView from './Views/MoneyAccountSweepstakesCampaignWinningView';
 import { useSelector } from 'react-redux';
 import { selectRewardsSubscriptionId } from '../../../selectors/rewards';
+import { selectSettingsReferralAvailable } from '../../../reducers/rewardsMoney/selectors';
 import { selectIsRewardsVersionBlocked } from '../../../reducers/rewards/selectors';
 import {
   useNavigation,
@@ -64,6 +65,9 @@ const Stack = createNativeStackNavigator<RewardsStackParamList>();
 const RewardsNavigator: React.FC = () => {
   const subscriptionId = useSelector(selectRewardsSubscriptionId);
   const isVersionBlocked = useSelector(selectIsRewardsVersionBlocked);
+  const settingsReferralAvailable = useSelector(
+    selectSettingsReferralAvailable,
+  );
   const navigation = useNavigation<AppNavigationProp>();
   const route = useRoute();
 
@@ -77,21 +81,25 @@ const RewardsNavigator: React.FC = () => {
   const focusedMoneyScreen = isRewardsMoneyFlowScreen(focusedScreen)
     ? focusedScreen
     : undefined;
-  // Points screens are omitted without a subscription. A money ledger screen
-  // stays: it reads the profile, and the stack still has a registered route.
-  // Any other focused route is dismissed so an opt-out cannot leave a points
-  // screen registered in navigation state.
+  // Points screens are omitted without a subscription. A money ledger stays.
+  // Settings stays only while the referral section has a cached payload to
+  // show. Any other focused route is dismissed so an opt-out cannot leave a
+  // points screen registered in navigation state.
+  const unsubscribedScreenAllowed =
+    focusedMoneyScreen !== undefined &&
+    (focusedMoneyScreen !== Routes.REWARDS_SETTINGS_VIEW ||
+      settingsReferralAvailable);
   const closeFlow =
-    !isVersionBlocked && !subscriptionId && focusedMoneyScreen === undefined;
+    !isVersionBlocked && !subscriptionId && !unsubscribedScreenAllowed;
 
   useRewardsVersionGuard({ refreshKey: activeRewardsRoute });
 
-  // The tab-level data hooks (useCandidateSubscriptionId, useGeoRewardsMetadata)
-  // intentionally live on RewardsDashboard, not here.
-  // RewardsDashboard is the Rewards tab entry and stays mounted while this pushed
-  // REWARDS_FLOW stack is open, so it already populates Redux for these sub-pages
-  // and keeps event-driven refetches running. Re-declaring those hooks here would
-  // duplicate the focus-driven fetches on every entry into the flow.
+  // The tab-level data hook (useReferralDetails) intentionally lives on
+  // RewardsDashboard, not here. RewardsDashboard is the Rewards tab entry and
+  // stays mounted while this pushed REWARDS_FLOW stack is open, so it already
+  // populates Redux for these sub-pages and keeps event-driven refetches
+  // running. Re-declaring that hook here would duplicate the focus-driven
+  // fetches on every entry into the flow.
 
   const { showToast, RewardsToastOptions } = useRewardsToast();
 
@@ -171,7 +179,7 @@ const RewardsNavigator: React.FC = () => {
   // subscription disappears while a points screen is still mounted (account
   // switch or opt-out), dropping every screen would throw, and leaving those
   // routes registered would keep a blank flow. Dismiss it. A money ledger
-  // screen does not use the subscription, so it stays mounted instead.
+  // stays. Settings stays only while the referral section has a payload.
   useEffect(() => {
     if (!closeFlow) {
       return;
@@ -208,8 +216,16 @@ const RewardsNavigator: React.FC = () => {
         screenOptions={{ headerShown: false }}
       >
         <Stack.Screen
-          name={Routes.REWARDS_TRADING_COMMISSIONS_VIEW}
-          component={RewardsTradingCommissionsView}
+          name={Routes.REWARDS_SETTINGS_VIEW}
+          component={RewardsSettingsView}
+        />
+        <Stack.Screen
+          name={Routes.REWARDS_MONEY_REFERRALS_VIEW}
+          component={RewardsMoneyReferralsView}
+        />
+        <Stack.Screen
+          name={Routes.REWARDS_COPY_TRADING_VIEW}
+          component={RewardsCopyTradingView}
         />
         <Stack.Screen
           name={Routes.REWARDS_TRADING_REBATES_VIEW}
@@ -264,8 +280,12 @@ const RewardsNavigator: React.FC = () => {
         component={CampaignsView}
       />
       <Stack.Screen
-        name={Routes.REWARDS_TRADING_COMMISSIONS_VIEW}
-        component={RewardsTradingCommissionsView}
+        name={Routes.REWARDS_MONEY_REFERRALS_VIEW}
+        component={RewardsMoneyReferralsView}
+      />
+      <Stack.Screen
+        name={Routes.REWARDS_COPY_TRADING_VIEW}
+        component={RewardsCopyTradingView}
       />
       <Stack.Screen
         name={Routes.REWARDS_TRADING_REBATES_VIEW}

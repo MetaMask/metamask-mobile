@@ -1,9 +1,8 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
-import { useDispatch } from 'react-redux';
+import { useDispatch, useSelector } from 'react-redux';
 import {
-  HeaderStandard,
   Button,
   ButtonVariant,
   ButtonSize,
@@ -77,6 +76,8 @@ import {
   SwapBridgeNavigationLocation,
   useSwapBridgeNavigation,
 } from '../../hooks/useSwapBridgeNavigation';
+import HeaderStandardGlass from '../../../../../component-library/components-temp/HeaderStandardGlass';
+import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagController/glassHeaders';
 
 const styles = StyleSheet.create({
   detailRow: {
@@ -122,6 +123,7 @@ const PaidByMetaMask = () => (
 export const BridgeTransactionDetails = (
   props: BridgeTransactionDetailsProps,
 ) => {
+  const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const navigation = useNavigation<AppNavigationProp>();
   const dispatch = useDispatch();
   const tw = useTailwind();
@@ -172,7 +174,9 @@ export const BridgeTransactionDetails = (
   }, [navigation]);
 
   const bridgeTransactionDetailsHeader = (
-    <HeaderStandard
+    <HeaderStandardGlass
+      isGlass={isGlassHeader}
+      isFloating={false}
       title={headerTitle}
       onBack={handleHeaderBack}
       backButtonProps={{ testID: 'bridge-transaction-details-back-button' }}
@@ -386,8 +390,10 @@ export const BridgeTransactionDetails = (
       edges={{ bottom: 'additive' }}
       style={tw.style('flex-1 bg-default')}
     >
-      <Box twClassName="flex-1 bg-default">
-        <HeaderStandard
+      <Box className="flex-1 bg-default">
+        <HeaderStandardGlass
+          isGlass={isGlassHeader}
+          isFloating={false}
           title={redesignTitle}
           onBack={handleHeaderBack}
           backButtonProps={{
@@ -494,7 +500,7 @@ export const BridgeTransactionDetails = (
                   <Button
                     variant={ButtonVariant.Secondary}
                     size={ButtonSize.Lg}
-                    twClassName="w-full"
+                    className="w-full"
                     onPress={handleViewBlockExplorer}
                     testID="bridge-transaction-details-view-block-explorer"
                   >

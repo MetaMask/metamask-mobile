@@ -19,7 +19,6 @@ import {
   Text,
   TextVariant,
   FontWeight,
-  HeaderStandard,
   Button,
   ButtonVariant,
   ButtonSize,
@@ -68,6 +67,9 @@ import type {
   NetworkFormState,
   UrlSheetPersistOptions,
 } from './NetworkDetailsView.types';
+import HeaderStandardGlass from '../../../../component-library/components-temp/HeaderStandardGlass';
+import ButtonIconGlass from '../../../../component-library/components-temp/ButtonIconGlass';
+import { selectGlassHeadersEnabled } from '../../../../selectors/featureFlagController/glassHeaders';
 
 type NetworkDetailsRouteParams = RouteProp<
   { AddNetworkForm: NetworkDetailsViewParams },
@@ -75,6 +77,7 @@ type NetworkDetailsRouteParams = RouteProp<
 >;
 
 const NetworkDetailsView = () => {
+  const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const route = useRoute<NetworkDetailsRouteParams>();
   const navigation = useNavigation<AppNavigationProp>();
   const params = route.params;
@@ -264,27 +267,38 @@ const NetworkDetailsView = () => {
       edges={['top', 'bottom']}
       testID={NetworkDetailsViewSelectorsIDs.CONTAINER}
     >
-      <HeaderStandard
+      <HeaderStandardGlass
+        isGlass={isGlassHeader}
+        isFloating={false}
         onBack={handleBack}
         endAccessory={
           !formHook.form.addMode &&
           canDeleteNetwork(formHook.form.chainId ?? '') ? (
-            <Pressable
-              onPress={handleDelete}
-              testID={NetworkDetailsViewSelectorsIDs.REMOVE_NETWORK_BUTTON}
-              style={({ pressed }) =>
-                tw.style(
-                  'w-9 h-9 mr-2 items-center justify-center',
-                  pressed && 'opacity-70',
-                )
-              }
-            >
-              <Icon
-                name={IconName.Trash}
-                size={IconSize.Md}
-                color={IconColor.Default}
+            isGlassHeader ? (
+              <ButtonIconGlass
+                isCapsule
+                iconName={IconName.Trash}
+                onPress={handleDelete}
+                testID={NetworkDetailsViewSelectorsIDs.REMOVE_NETWORK_BUTTON}
               />
-            </Pressable>
+            ) : (
+              <Pressable
+                onPress={handleDelete}
+                testID={NetworkDetailsViewSelectorsIDs.REMOVE_NETWORK_BUTTON}
+                style={({ pressed }) =>
+                  tw.style(
+                    'w-9 h-9 mr-2 items-center justify-center',
+                    pressed && 'opacity-70',
+                  )
+                }
+              >
+                <Icon
+                  name={IconName.Trash}
+                  size={IconSize.Md}
+                  color={IconColor.Default}
+                />
+              </Pressable>
+            )
           ) : undefined
         }
       >
@@ -308,7 +322,7 @@ const NetworkDetailsView = () => {
             {headerTitle}
           </Text>
         </Box>
-      </HeaderStandard>
+      </HeaderStandardGlass>
       <KeyboardAwareScrollView
         contentContainerStyle={tw.style('flex-grow px-4')}
         showsVerticalScrollIndicator={false}
@@ -316,7 +330,7 @@ const NetworkDetailsView = () => {
         bottomOffset={Platform.OS === 'android' ? 120 : 20}
         disableScrollOnKeyboardHide
       >
-        <Box twClassName="flex-1 gap-4 pt-4 mb-6">
+        <Box className="mb-6 flex-1 gap-4 pt-4">
           {/* Network Name */}
           <NetworkNameField
             formHook={formHook}
@@ -359,7 +373,7 @@ const NetworkDetailsView = () => {
       </KeyboardAwareScrollView>
 
       {/* Save / Add button — sticky footer */}
-      <Box twClassName="px-4 pt-2 pb-4">
+      <Box className="px-4 pb-4 pt-2">
         <Button
           variant={ButtonVariant.Primary}
           onPress={handleSave}
@@ -411,10 +425,7 @@ const NetworkDetailsView = () => {
               <Text variant={TextVariant.BodyMd}>
                 {strings('networks.network_warning_desc')}
               </Text>{' '}
-              <Text
-                variant={TextVariant.BodyMd}
-                twClassName="text-info-default"
-              >
+              <Text variant={TextVariant.BodyMd} className="text-info-default">
                 {strings('networks.learn_more')}
               </Text>
             </Text>

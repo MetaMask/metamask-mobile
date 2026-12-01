@@ -2,11 +2,7 @@ import React, { useEffect } from 'react';
 import { ScrollView } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../core/NavigationService/types';
-import {
-  Box,
-  HeaderStandard,
-  Skeleton,
-} from '@metamask/design-system-react-native';
+import { Box, Skeleton } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useSelector } from 'react-redux';
@@ -23,6 +19,8 @@ import { useVipDashboard } from '../hooks/useVipDashboard';
 import RewardsErrorBanner from '../components/RewardsErrorBanner';
 import ForcedDarkThemeProvider from '../components/ForcedDarkThemeProvider/ForcedDarkThemeProvider';
 import VipTierRow from '../components/Vip/VipTierRow';
+import HeaderStandardGlass from '../../../../component-library/components-temp/HeaderStandardGlass';
+import { selectGlassHeadersEnabled } from '../../../../selectors/featureFlagController/glassHeaders';
 
 export const REWARDS_VIP_TIERS_VIEW_TEST_IDS = {
   ROOT: 'rewards-vip-tiers-view',
@@ -32,6 +30,7 @@ export const REWARDS_VIP_TIERS_VIEW_TEST_IDS = {
 } as const;
 
 const RewardsVipTiersViewContent: React.FC = () => {
+  const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const tw = useTailwind();
   const navigation = useNavigation<AppNavigationProp>();
   const subscriptionId = useSelector(selectRewardsSubscriptionId);
@@ -76,7 +75,9 @@ const RewardsVipTiersViewContent: React.FC = () => {
         style={tw.style('flex-1 bg-default')}
         testID={REWARDS_VIP_TIERS_VIEW_TEST_IDS.ROOT}
       >
-        <HeaderStandard
+        <HeaderStandardGlass
+          isGlass={isGlassHeader}
+          isFloating={false}
           title={strings('rewards.vip.tiers_title')}
           onBack={() => navigation.goBack()}
           backButtonProps={{ testID: 'header-back-button' }}
@@ -84,7 +85,7 @@ const RewardsVipTiersViewContent: React.FC = () => {
         <ScrollView contentContainerStyle={tw.style('py-4 gap-2 pb-8')}>
           {showSkeleton ? (
             <Box
-              twClassName="gap-2 px-4"
+              className="gap-2 px-4"
               testID={REWARDS_VIP_TIERS_VIEW_TEST_IDS.SKELETON}
             >
               {[0, 1, 2, 3, 4].map((i) => (
@@ -92,7 +93,7 @@ const RewardsVipTiersViewContent: React.FC = () => {
               ))}
             </Box>
           ) : showError ? (
-            <Box twClassName="px-4">
+            <Box className="px-4">
               <RewardsErrorBanner
                 title={strings('rewards.vip.error_title')}
                 description={strings('rewards.vip.error_description')}
@@ -103,7 +104,7 @@ const RewardsVipTiersViewContent: React.FC = () => {
             </Box>
           ) : dashboard ? (
             <Box
-              twClassName="mx-4 rounded-2xl overflow-hidden bg-section"
+              className="mx-4 overflow-hidden rounded-2xl bg-section"
               testID={REWARDS_VIP_TIERS_VIEW_TEST_IDS.LIST}
             >
               {tiers.map((tier) => (

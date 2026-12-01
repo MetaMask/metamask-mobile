@@ -10,12 +10,12 @@ import type { VenueMarketDataAdapter } from '../adapters/types';
 import { PREDICT_NEXT_FEATURE_NAME } from '../constants';
 import { PredictError, PredictErrorCode } from '../errors';
 import {
-  KALSHI_VENUE_ID,
   type PredictEntityId,
   type PredictFeedId,
   type PredictTimestamp,
   type PredictVenueId,
 } from '../types';
+import { KALSHI_VENUE_ID } from '../adapters/remote/KalshiRemoteAdapter';
 import {
   PredictMarketDataService,
   type PredictMarketDataServiceMessenger,
@@ -95,9 +95,12 @@ describe('PredictMarketDataService', () => {
   it('serves the Venue catalog from cache for five minutes', async () => {
     const catalog = {
       venueId: KALSHI_VENUE_ID,
+      environment: 'production' as const,
       actions: ['buy' as const],
       feeds: { 'nfl-games': feedId },
+      categories: [],
       searchSupported: true,
+      screens: [],
     };
     const marketData = createMarketData();
     marketData.fetchVenueCatalog.mockResolvedValue(catalog);

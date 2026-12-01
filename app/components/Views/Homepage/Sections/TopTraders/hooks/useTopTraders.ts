@@ -18,8 +18,12 @@ import {
   useLogSocialQueryError,
 } from '../../../../../../util/social/socialServiceTelemetry';
 import Engine from '../../../../../../core/Engine';
+import { useSocialBlockLists } from '../../../../../UI/SocialFeed/hooks/useSocialBlockLists';
+import { readXHandle } from '../../../../../UI/SocialFeed/utils/xHandle';
+import { isProfileVerified } from '../../../../../UI/SocialFeed/utils/profileVerified';
 import {
   measureSocialDataFetch,
+  type SocialCacheState,
   type SocialDataFetchTab,
 } from '../../../../../../util/social/socialPerformance';
 
@@ -28,6 +32,7 @@ export interface UseTopTradersResult {
   isLoading: boolean;
   isFetching: boolean;
   hasFetched: boolean;
+  cacheState: SocialCacheState;
   error: string | null;
   refresh: () => Promise<void>;
   toggleFollow: (
@@ -68,19 +73,46 @@ export const useTopTraders = (
   const hasChains = options?.chains !== undefined;
   const hasSort = options?.sort !== undefined;
   const timeframe = options?.timeframe ?? '7d';
-  const fetchOptions: FetchLeaderboardOptions | null =
-    hasLimit || hasChains || hasSort
-      ? {
-          ...(hasLimit && { limit: options?.limit }),
-          ...(hasChains && { chains: options?.chains }),
-          ...(hasSort && { sort: options?.sort }),
-        }
-      : null;
+  const fetchOptions = useMemo<FetchLeaderboardOptions | null>(
+    () =>
+      hasLimit || hasChains || hasSort
+        ? {
+            ...(hasLimit && { limit: options?.limit }),
+            ...(hasChains && { chains: options?.chains }),
+            ...(hasSort && { sort: options?.sort }),
+          }
+        : null,
+    [
+      hasChains,
+      hasLimit,
+      hasSort,
+      options?.chains,
+      options?.limit,
+      options?.sort,
+    ],
+  );
 
-  const queryKey: [string, FetchLeaderboardOptions | null] = [
-    'SocialService:fetchLeaderboard',
-    fetchOptions,
-  ];
+  const queryKey = useMemo<[string, FetchLeaderboardOptions | null]>(
+    () => ['SocialService:fetchLeaderboard', fetchOptions],
+    [fetchOptions],
+  );
+  const isQueryEnabled = (options?.enabled ?? true) && isUnlocked;
+  const resolveCacheState = (): SocialCacheState =>
+    queryClient.getQueryData<LeaderboardResponse>(queryKey) === undefined
+      ? 'cold'
+      : 'warm';
+  const cacheStateRef = useRef<SocialCacheState>('cold');
+  const cacheStateQueryKeyRef = useRef<typeof queryKey | undefined>(undefined);
+  const wasQueryEnabledRef = useRef(isQueryEnabled);
+  const shouldResolveCacheState =
+    isQueryEnabled &&
+    (cacheStateQueryKeyRef.current !== queryKey || !wasQueryEnabledRef.current);
+  if (shouldResolveCacheState) {
+    cacheStateRef.current = resolveCacheState();
+    cacheStateQueryKeyRef.current = queryKey;
+  }
+  wasQueryEnabledRef.current = isQueryEnabled;
+  const cacheState = cacheStateRef.current;
   const performance = options?.performance;
   const tracedQueryFn =
     performance && fetchOptions
@@ -118,7 +150,7 @@ export const useTopTraders = (
     useQuery<LeaderboardResponse>({
       queryKey,
       ...(tracedQueryFn ? { queryFn: tracedQueryFn } : {}),
-      enabled: (options?.enabled ?? true) && isUnlocked,
+      enabled: isQueryEnabled,
       refetchOnWindowFocus: false,
       refetchOnReconnect: false,
       placeholderData: options?.keepPreviousRanking
@@ -156,6 +188,7 @@ export const useTopTraders = (
   });
 
   const { isFollowing, toggleFollow } = useFollowToggleMany();
+  const { blockedProfileIds } = useSocialBlockLists();
 
   const traders: TopTrader[] = useMemo(() => {
     if (!data?.traders) {
@@ -166,26 +199,33 @@ export const useTopTraders = (
     const toWholePercent = (fraction: number | null | undefined) =>
       fraction == null ? null : fraction * 100;
 
-    return data.traders.map((entry) => ({
-      id: entry.profileId,
-      address: entry.addresses?.[0] ?? '',
-      rank: entry.rank,
-      overallRank: entry.rank,
-      username: entry.name,
-      avatarUri: entry.imageUrl ?? undefined,
-      // `roiPercent*` is already a whole-percent value from the API
-      // (e.g. 20.98 → "20.98%"); do not multiply by 100.
-      percentageChange: (is30d ? entry.roiPercent30d : entry.roiPercent7d) ?? 0,
-      pnlValue: (is30d ? entry.pnl30d : entry.pnl7d) ?? 0,
-      pnl30d: entry.pnl30d ?? null,
-      winRatePercent: toWholePercent(
-        is30d ? entry.winRate30d : entry.winRate7d,
-      ),
-      pnlPerChain: entry.pnlPerChain ?? {},
-      followerCount: entry.followerCount ?? 0,
-      isFollowing: isFollowing(entry.profileId),
-    }));
-  }, [data, isFollowing, timeframe]);
+    // Traders the viewer blocked leave every leaderboard; ranks keep their
+    // server values, so the list can skip a number.
+    return data.traders
+      .filter((entry) => !blockedProfileIds.has(entry.profileId))
+      .map((entry) => ({
+        id: entry.profileId,
+        address: entry.addresses?.[0] ?? '',
+        rank: entry.rank,
+        overallRank: entry.rank,
+        username: entry.name,
+        avatarUri: entry.imageUrl ?? undefined,
+        // `roiPercent*` is already a whole-percent value from the API
+        // (e.g. 20.98 → "20.98%"); do not multiply by 100.
+        percentageChange:
+          (is30d ? entry.roiPercent30d : entry.roiPercent7d) ?? 0,
+        pnlValue: (is30d ? entry.pnl30d : entry.pnl7d) ?? 0,
+        pnl30d: entry.pnl30d ?? null,
+        winRatePercent: toWholePercent(
+          is30d ? entry.winRate30d : entry.winRate7d,
+        ),
+        pnlPerChain: entry.pnlPerChain ?? {},
+        followerCount: entry.followerCount ?? 0,
+        isFollowing: isFollowing(entry.profileId),
+        xHandle: readXHandle(entry.socialHandles),
+        verified: isProfileVerified(entry),
+      }));
+  }, [blockedProfileIds, data, isFollowing, timeframe]);
 
   const refresh = useCallback(async () => {
     try {
@@ -213,11 +253,21 @@ export const useTopTraders = (
       isLoading,
       isFetching,
       hasFetched: isFetched,
+      cacheState,
       error: formatSocialQueryErrorMessage(error),
       refresh,
       toggleFollow,
     }),
-    [traders, isLoading, isFetching, isFetched, error, refresh, toggleFollow],
+    [
+      cacheState,
+      traders,
+      isLoading,
+      isFetching,
+      isFetched,
+      error,
+      refresh,
+      toggleFollow,
+    ],
   );
 };
 

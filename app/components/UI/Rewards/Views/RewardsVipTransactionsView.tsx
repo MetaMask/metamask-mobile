@@ -16,7 +16,6 @@ import {
   BoxFlexDirection,
   BoxJustifyContent,
   FontWeight,
-  HeaderStandard,
   Icon,
   IconColor,
   IconName,
@@ -42,6 +41,9 @@ import type {
   VipTransactionDto,
   VipTransactionType,
 } from '../../../../core/Engine/controllers/rewards-controller/types';
+import { useSelector } from 'react-redux';
+import HeaderStandardGlass from '../../../../component-library/components-temp/HeaderStandardGlass';
+import { selectGlassHeadersEnabled } from '../../../../selectors/featureFlagController/glassHeaders';
 
 type TransactionListItem =
   | { kind: 'date-header'; dateKey: string; label: string }
@@ -62,10 +64,10 @@ const VipTransactionRowSkeleton: React.FC = () => {
     <Box
       flexDirection={BoxFlexDirection.Row}
       alignItems={BoxAlignItems.Center}
-      twClassName="w-full py-3 gap-3"
+      className="w-full gap-3 py-3"
     >
       <Skeleton style={tw.style('h-10 w-10 rounded-full')} />
-      <Box twClassName="flex-1 gap-2">
+      <Box className="flex-1 gap-2">
         <Box
           flexDirection={BoxFlexDirection.Row}
           justifyContent={BoxJustifyContent.Between}
@@ -86,6 +88,7 @@ const VipTransactionRowSkeleton: React.FC = () => {
 };
 
 const RewardsVipTransactionsView: React.FC = () => {
+  const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const tw = useTailwind();
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
   const [selectedType, setSelectedType] = useState<VipTransactionType>('PERPS');
@@ -160,7 +163,7 @@ const RewardsVipTransactionsView: React.FC = () => {
   const renderItem = useCallback(({ item }: { item: TransactionListItem }) => {
     if (item.kind === 'date-header') {
       return (
-        <Box twClassName="px-4 pt-4 pb-1">
+        <Box className="px-4 pb-1 pt-4">
           <Text variant={TextVariant.BodySm} color={TextColor.TextAlternative}>
             {item.label}
           </Text>
@@ -169,7 +172,7 @@ const RewardsVipTransactionsView: React.FC = () => {
     }
 
     return (
-      <Box twClassName="px-4">
+      <Box className="px-4">
         {item.transaction.type === 'SWAP' ? (
           <VipSwapTransactionRow
             transaction={item.transaction}
@@ -211,7 +214,7 @@ const RewardsVipTransactionsView: React.FC = () => {
       return null;
     }
     return (
-      <Box twClassName="py-4 items-center">
+      <Box className="items-center py-4">
         <ActivityIndicator />
       </Box>
     );
@@ -222,7 +225,7 @@ const RewardsVipTransactionsView: React.FC = () => {
   const renderEmpty = useCallback(() => {
     if (error) {
       return (
-        <Box twClassName="px-4 pt-2">
+        <Box className="px-4 pt-2">
           <RewardsErrorBanner
             title={strings('rewards.vip_transactions.error_title')}
             description={strings('rewards.vip_transactions.error_description')}
@@ -239,10 +242,10 @@ const RewardsVipTransactionsView: React.FC = () => {
     if (isInitialLoadPending) {
       return (
         <Box
-          twClassName="px-4 pb-2"
+          className="px-4 pb-2"
           testID={REWARDS_VIP_TRANSACTIONS_VIEW_TEST_IDS.SKELETON}
         >
-          <Box twClassName="pt-4 pb-1">
+          <Box className="pb-1 pt-4">
             <Skeleton style={tw.style('h-3 w-24 rounded-lg')} />
           </Box>
           {Array.from({ length: 5 }).map((_, i) => (
@@ -254,11 +257,11 @@ const RewardsVipTransactionsView: React.FC = () => {
 
     // Settled empty list only.
     return (
-      <Box twClassName="p-4 items-center">
+      <Box className="items-center p-4">
         <Text
           variant={TextVariant.BodyMd}
           color={TextColor.TextAlternative}
-          twClassName="text-center"
+          className="text-center"
           testID={REWARDS_VIP_TRANSACTIONS_VIEW_TEST_IDS.EMPTY}
         >
           {strings('rewards.vip_transactions.empty_title')}
@@ -273,11 +276,11 @@ const RewardsVipTransactionsView: React.FC = () => {
         onPress={openTypeSelector}
         testID={REWARDS_VIP_TRANSACTIONS_VIEW_TEST_IDS.TYPE_SELECTOR}
       >
-        <Box twClassName="px-4 py-3">
+        <Box className="px-4 py-3">
           <Box
             flexDirection={BoxFlexDirection.Row}
             alignItems={BoxAlignItems.Center}
-            twClassName="self-start border border-border-default rounded-full px-3 py-1 gap-1"
+            className="gap-1 self-start rounded-full border border-border-default px-3 py-1"
           >
             <Text variant={TextVariant.BodySm} fontWeight={FontWeight.Medium}>
               {selectedTypeLabel}
@@ -301,7 +304,9 @@ const RewardsVipTransactionsView: React.FC = () => {
         style={tw.style('flex-1 bg-default')}
         testID={REWARDS_VIP_TRANSACTIONS_VIEW_TEST_IDS.CONTAINER}
       >
-        <HeaderStandard
+        <HeaderStandardGlass
+          isGlass={isGlassHeader}
+          isFloating={false}
           title={headerTitle}
           titleProps={{ variant: TextVariant.HeadingSm }}
           onBack={() => navigation.goBack()}

@@ -65,6 +65,14 @@ const renderSettings = (
     },
   );
 
+const mockAllMethods = ['passkey', 'totp', 'email_otp'];
+const mockEmailOnly = ['email_otp'];
+const mockMethods = jest.fn();
+jest.mock('../../../../selectors/featureFlagController/mfaUiKit', () => ({
+  selectMfaUiKitMethods: () => mockMethods(),
+}));
+beforeEach(() => mockMethods.mockReturnValue(mockAllMethods));
+
 describe('MfaSettings', () => {
   beforeEach(() => {
     jest.clearAllMocks();
@@ -88,6 +96,19 @@ describe('MfaSettings', () => {
 
     expect(queryByTestId(MfaSettingsSelectorsIDs.EMAIL_ROW)).toBeNull();
     expect(getByTestId(MfaSettingsSelectorsIDs.TOTP_ROW)).toBeOnTheScreen();
+  });
+
+  it('says what the methods protect for each kind of wallet', () => {
+    expect(
+      renderSettings([]).getByText(
+        'These methods add protection to Money account transactions. They can’t recover your wallet.',
+      ),
+    ).toBeOnTheScreen();
+    expect(
+      renderSettings([], 'vault').getByText(
+        'These methods add protection to Money account transactions and to recovering your wallet.',
+      ),
+    ).toBeOnTheScreen();
   });
 
   it('refreshes the methods and offers to add email', async () => {
@@ -278,6 +299,15 @@ describe('MfaSettings', () => {
     expect(mockNavigate).toHaveBeenCalledWith(Routes.MFA.PASSKEYS);
   });
 
+  it('only offers to add the methods the flag allows', () => {
+    mockMethods.mockReturnValue(mockEmailOnly);
+    const { queryByTestId } = renderSettings();
+
+    expect(queryByTestId(MfaSettingsSelectorsIDs.EMAIL_ROW)).toBeOnTheScreen();
+    expect(queryByTestId(MfaSettingsSelectorsIDs.TOTP_ROW)).toBeNull();
+    expect(queryByTestId(MfaSettingsSelectorsIDs.PASSKEY_ROW)).toBeNull();
+  });
+
   it('offers to add an authenticator app', async () => {
     const { getByTestId } = renderSettings();
 
@@ -305,6 +335,9 @@ describe('MfaSettings', () => {
       { id: 'totp', type: 'totp', status: 'active' },
     ]);
 
+    expect(getByTestId(MfaSettingsSelectorsIDs.TOTP_ROW)).toHaveTextContent(
+      /Authenticator app.*On/,
+    );
     expect(getByTestId(MfaSettingsSelectorsIDs.TOTP_ROW)).not.toHaveTextContent(
       /Add/,
     );

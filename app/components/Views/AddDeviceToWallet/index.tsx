@@ -1,13 +1,11 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useSelector } from 'react-redux';
-import {
-  SafeAreaView,
-  useSafeAreaInsets,
-} from 'react-native-safe-area-context';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import {
   AvatarIcon,
   AvatarIconSeverity,
+  AvatarIconSize,
   Box,
   BoxBackgroundColor,
   Button,
@@ -23,7 +21,6 @@ import {
 } from '@metamask/design-system-react-native';
 import HeaderStandardGlass from '../../../component-library/components-temp/HeaderStandardGlass';
 import FooterGlass from '../../../component-library/components-temp/FooterGlass';
-import { useHeaderGlassInset } from '../../../component-library/components-temp/HeaderGlass';
 import { useNavigation } from '@react-navigation/native';
 import { strings } from '../../../../locales/i18n';
 import Routes from '../../../constants/navigation/Routes';
@@ -48,7 +45,9 @@ import type { AppNavigationProp } from '../../../core/NavigationService/types';
 import {
   selectQrSyncIsBusy,
   selectQrSyncIsSessionActive,
+  selectQrSyncNeedsProvisioning,
   selectQrSyncPresentation,
+  selectQrSyncShouldNavigateToImport,
   selectQrSyncShouldShowOtpSheet,
 } from '../../../selectors/qrSyncController';
 import { AddDeviceToWalletTestIds } from './AddDeviceToWallet.testIds';
@@ -98,11 +97,6 @@ const INSTRUCTIONS: {
 
 const AddDeviceToWallet = () => {
   const tw = useTailwind();
-  const { top: safeAreaTop } = useSafeAreaInsets();
-  const { inset: headerInset, onLayout: onHeaderLayout } = useHeaderGlassInset(
-    true,
-    safeAreaTop,
-  );
   const navigation = useNavigation<AppNavigationProp>();
   const messenger = useMessenger<RouteMessengerInstance>();
   const [manualQrPayload, setManualQrPayload] = useState('');
@@ -112,13 +106,31 @@ const AddDeviceToWallet = () => {
   const shouldShowOtpSheet = useSelector(selectQrSyncShouldShowOtpSheet);
   const isBusy = useSelector(selectQrSyncIsBusy);
   const isSessionActive = useSelector(selectQrSyncIsSessionActive);
+  const shouldNavigateToImport = useSelector(
+    selectQrSyncShouldNavigateToImport,
+  );
+  const needsProvisioning = useSelector(selectQrSyncNeedsProvisioning);
+  // Import and existing-user Phase C pop this screen while they still read
+  // pending secrets and provisioning metadata.
+  const shouldKeepQrSyncState = shouldNavigateToImport || needsProvisioning;
 
   const handleBack = useCallback(() => {
-    Promise.resolve(messenger.call('QrSyncController:resetState')).catch(
-      () => undefined,
-    );
     navigation.goBack();
-  }, [messenger, navigation]);
+  }, [navigation]);
+
+  useEffect(() => {
+    const unsubscribe = navigation.addListener('beforeRemove', () => {
+      if (shouldKeepQrSyncState) {
+        return;
+      }
+
+      Promise.resolve(messenger.call('QrSyncController:resetState')).catch(
+        () => undefined,
+      );
+    });
+
+    return unsubscribe;
+  }, [messenger, navigation, shouldKeepQrSyncState]);
 
   const showVerificationSheet = useCallback(() => {
     showAddDeviceVerificationSheet(navigation);
@@ -194,14 +206,14 @@ const AddDeviceToWallet = () => {
       testID={AddDeviceToWalletTestIds.SCREEN}
     >
       <HeaderStandardGlass
-        backdrop="static"
-        onLayout={onHeaderLayout}
+        isFloating={false}
+        isNativeHeaderEnabled
         includesTopInset
         onBack={handleBack}
       />
-      <Box twClassName="flex-1" style={{ marginTop: headerInset }}>
+      <Box className="flex-1 pt-3">
         <TitleStandard
-          twClassName="mb-6 px-4"
+          twClassName="mb-2 px-4"
           title={strings('app_settings.add_device.add_device_to_wallet')}
         />
 
@@ -213,6 +225,7 @@ const AddDeviceToWallet = () => {
               <AvatarIcon
                 iconName={instruction.iconName}
                 severity={AvatarIconSeverity.Neutral}
+                size={AvatarIconSize.Lg}
               />
             }
             title={strings(instruction.titleKey)}
@@ -229,21 +242,23 @@ const AddDeviceToWallet = () => {
         {__DEV__ ? (
           <Box
             backgroundColor={BoxBackgroundColor.BackgroundSection}
-            twClassName="mx-4 mt-4 rounded-xl p-4 gap-3"
+            className="mx-4 mt-4 gap-3 rounded-xl p-4"
           >
-            <Text
-              variant={TextVariant.BodyMd}
-              color={TextColor.TextDefault}
-              fontWeight={FontWeight.Bold}
-            >
-              Enter QR data manually
-            </Text>
-            <Text
-              variant={TextVariant.BodySm}
-              color={TextColor.TextAlternative}
-            >
-              Paste the QR code payload here when testing on an emulator.
-            </Text>
+            <Box gap={1}>
+              <Text
+                variant={TextVariant.BodyMd}
+                color={TextColor.TextDefault}
+                fontWeight={FontWeight.Bold}
+              >
+                Enter QR data manually
+              </Text>
+              <Text
+                variant={TextVariant.BodySm}
+                color={TextColor.TextAlternative}
+              >
+                Paste the QR code payload here when testing on an emulator.
+              </Text>
+            </Box>
             <TextField
               value={manualQrPayload}
               onChangeText={setManualQrPayload}
@@ -257,7 +272,7 @@ const AddDeviceToWallet = () => {
               }}
             />
             <Button
-              twClassName="w-full"
+              className="w-full"
               onPress={triggerManualQrSubmit}
               isDisabled={!manualQrPayload.trim() || isBusy}
               isLoading={isBusy}
@@ -268,7 +283,7 @@ const AddDeviceToWallet = () => {
         ) : null}
 
         <FooterGlass
-          twClassName="mt-auto py-4"
+          twClassName="mt-auto py-2"
           primaryButtonProps={{
             children: strings('app_settings.add_device.scan_qr_code_button'),
             onPress: openQRScanner,

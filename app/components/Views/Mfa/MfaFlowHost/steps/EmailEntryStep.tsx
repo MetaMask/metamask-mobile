@@ -34,6 +34,7 @@ const EmailEntryStep = ({ step, state, onAction }: StepProps<'emailEntry'>) => {
 
   return (
     <StepLayout
+      onAction={onAction}
       title={strings('mfa.email_entry.title')}
       description={strings('mfa.email_entry.description')}
       error={state.error}
@@ -51,7 +52,7 @@ const EmailEntryStep = ({ step, state, onAction }: StepProps<'emailEntry'>) => {
         </Button>
       }
     >
-      <Box twClassName="pt-4 gap-2">
+      <Box className="gap-2 pt-4">
         <TextField
           value={email}
           startAccessory={

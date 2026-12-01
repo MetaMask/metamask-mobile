@@ -35,10 +35,8 @@ enum EVENT_NAME {
   ERROR = 'Error occurred',
   ERROR_SCREEN_VIEWED = 'Error Screen Viewed',
 
-  ///: BEGIN:ONLY_INCLUDE_IF(sample-feature)
   // Sample feature
   SETTINGS_SAMPLE_FEATURE = 'Settings Sample Feature',
-  ///: END:ONLY_INCLUDE_IF
 
   // Approval
   APPROVAL_STARTED = 'Approval Started',
@@ -67,9 +65,16 @@ enum EVENT_NAME {
   CONNECT_REQUEST_OTPFAILURE = 'Connect Request OTP Failure',
   CONNECT_REQUEST_CANCELLED = 'Connect Request Cancelled',
 
-  // Remote connection events (SDK v1 socket relay, MWP, and WalletConnect)
+  // Remote connection events (SDK v1 socket relay, MWP, and WalletConnect).
+  // RECEIVED is the funnel entry point; exactly one of ESTABLISHED / REJECTED /
+  // FAILED is the terminal outcome, which is what makes connection success rate
+  // computable per `transport_type`. REJECTED (user declined) is kept separate
+  // from FAILED (wallet/transport error) so user intent is not counted as a
+  // reliability failure.
   REMOTE_CONNECTION_REQUEST_RECEIVED = 'Remote Connection Request Received',
   REMOTE_CONNECTION_REQUEST_FAILED = 'Remote Connection Request Failed',
+  REMOTE_CONNECTION_REQUEST_REJECTED = 'Remote Connection Request Rejected',
+  REMOTE_CONNECTION_ESTABLISHED = 'Remote Connection Established',
 
   // SDK v1 legacy RPC events (socket relay + deeplink protocol only)
   SDK_LEGACY_RPC_REQUEST_RECEIVED = 'SDK Legacy RPC Request Received',
@@ -95,6 +100,8 @@ enum EVENT_NAME {
   WATCHLIST_TOKEN_ADDED = 'Token Watchlist Token Added',
   WATCHLIST_TOKEN_REMOVED = 'Token Watchlist Token Removed',
   WATCHLIST_PAGE_VIEWED = 'Token Watchlist Page Viewed',
+  UNIFIED_WATCHLIST_PAGE_VIEWED = 'Unified Watchlist Page Viewed',
+  UNIFIED_WATCHLIST_FILTER_SELECTED = 'Unified Watchlist Filter Selected',
   TOKEN_DETAILS_CTA_CLICKED = 'Token Details CTA Clicked',
   TOKEN_DETAILS_TAB_VIEWED = 'Token Details Tab Viewed',
   TOKEN_DETAILS_SECURITY_PILL_CLICKED = 'Token Details Security Pill Clicked',
@@ -300,6 +307,7 @@ enum EVENT_NAME {
   TOKEN_IMPORT_CLICKED = 'Token Import Clicked',
   TOKEN_IMPORT_CANCELED = 'Token Import Canceled',
   TOKENS_HIDDEN = 'Tokens Hidden',
+  TOKEN_LIST_FILTERING_INTERACTED = 'Token List Filtering Interacted',
   EXTERNAL_LINK_CLICKED = 'External Link Clicked',
 
   // On Ramp
@@ -643,6 +651,7 @@ enum EVENT_NAME {
 
   // NETWORK CONNECTION BANNER
   NETWORK_CONNECTION_BANNER_SHOWN = 'Network Connection Banner Shown',
+  NETWORK_CONNECTION_BANNER_HIDDEN = 'Network Connection Banner Hidden',
   NETWORK_CONNECTION_BANNER_UPDATE_RPC_CLICKED = 'Network Connection Banner Update RPC Clicked',
   NETWORK_CONNECTION_BANNER_SWITCH_TO_METAMASK_DEFAULT_RPC_CLICKED = 'Network Connection Banner Switch To MetaMask Default RPC Clicked',
   NetworkConnectionBannerRpcUpdated = 'Network Connection Banner RPC Updated',
@@ -714,6 +723,7 @@ enum EVENT_NAME {
   CARD_REDEEM_PROCESS_COMPLETED = 'Card Redeem Process Completed',
   CARD_REDEEM_PROCESS_FAILED = 'Card Redeem Process Failed',
   CARD_LINK_SEEDED = 'Card Link Seeded',
+  CARD_LINK_MISSED_AT_LOGIN = 'Card Link Missed At Login',
   // Rewards
   REWARDS_ACCOUNT_LINKING_STARTED = 'Rewards Account Linking Started',
   REWARDS_ACCOUNT_LINKING_COMPLETED = 'Rewards Account Linking Completed',
@@ -722,8 +732,6 @@ enum EVENT_NAME {
   REWARDS_BENEFIT_BUTTON_CLICKED = 'Rewards Benefit Button Clicked',
   REWARDS_BENEFIT_DETAIL_VIEWED = 'Rewards Benefit Detail Viewed',
   REWARDS_DASHBOARD_VIEWED = 'Rewards Dashboard Viewed',
-  REWARDS_ONBOARDING_STARTED = 'Rewards Onboarding Started',
-  REWARDS_ONBOARDING_COMPLETED = 'Rewards Onboarding Completed',
   REWARDS_OPT_IN_STARTED = 'Rewards Opt In Started',
   REWARDS_OPT_IN_COMPLETED = 'Rewards Opt In Completed',
   REWARDS_OPT_IN_FAILED = 'Rewards Opt In Failed',
@@ -820,6 +828,28 @@ enum EVENT_NAME {
   MONEY_ACCOUNT_CAMPAIGN_TRIGGERED = 'Money Account Campaign Triggered',
   MONEY_ONBOARDING_EVENT = 'Money Onboarding Event',
   MONEY_TOOLTIP_CLICKED = 'Money Tooltip Clicked',
+  MONEY_MFA_SETUP_STATUS_UPDATED = 'Money MFA Setup Status Updated',
+  MONEY_VBA_TRANSACTION_UPDATED = 'Money VBA Transaction Updated',
+
+  // KYC (virtual bank account onboarding)
+  KYC_VERIFICATION_UPDATED = 'KYC Verification Updated',
+  KYC_STATUS_UPDATED = 'KYC Status Updated',
+
+  // MFA kit
+  MFA_FLOW_STATUS_UPDATED = 'MFA Flow Status Updated',
+  MFA_STEP_VIEWED = 'MFA Step Viewed',
+  MFA_ERROR_VIEWED = 'MFA Error Viewed',
+  MFA_ERROR_CTA_CLICKED = 'MFA Error CTA Clicked',
+  MFA_METHOD_SELECTED = 'MFA Method Selected',
+  MFA_CODE_RESENT = 'MFA Code Resent',
+
+  // Money VBA and KYC onboarding
+  MONEY_VBA_VENDOR_TERMS_UPDATED = 'Money VBA Vendor Terms Updated',
+  MONEY_VBA_AUTORAMP_CREATE_UPDATED = 'Money VBA Autoramp Create Updated',
+  MONEY_VBA_ERROR_VIEWED = 'Money VBA Error Viewed',
+  MONEY_VBA_DETAILS_VIEWED = 'Money VBA Details Viewed',
+  KYC_IDENTITY_TERMS_UPDATED = 'KYC Identity Terms Updated',
+  KYC_RESULT_VIEWED = 'KYC Result Viewed',
 
   // Assets
   ASSETS_FIRST_INIT_FETCH_COMPLETED = 'Assets First Init Fetch Completed',
@@ -856,6 +886,25 @@ enum EVENT_NAME {
   SOCIAL_TRADER_FEED_ITEM_TRADE_CLICKED = 'Trader Feed Item Trade Clicked',
   SOCIAL_UI_INTERACTION = 'Social UI Interaction',
   SOCIAL_SCREEN_VIEWED = 'Social Screen Viewed',
+  // Social V1 milestone events (TSA-1860). Emitted alongside the legacy
+  // generic events above. TODO(TSA-1860): remove the legacy events once
+  // dashboards and funnels read these.
+  SOCIAL_ONBOARDING_VIEWED = 'Social Onboarding Viewed',
+  SOCIAL_ONBOARDING_STEP_VIEWED = 'Social Onboarding Step Viewed',
+  SOCIAL_ONBOARDING_DISMISSED = 'Social Onboarding Dismissed',
+  SOCIAL_TERMS_ACCEPTED = 'Social Terms Accepted',
+  SOCIAL_X_SIGN_IN_STARTED = 'Social X Sign In Started',
+  SOCIAL_X_SIGN_IN_COMPLETED = 'Social X Sign In Completed',
+  SOCIAL_X_SIGN_IN_CANCELLED = 'Social X Sign In Cancelled',
+  SOCIAL_X_SIGN_IN_FAILED = 'Social X Sign In Failed',
+  SOCIAL_PROFILE_CREATED = 'Social Profile Created',
+  SOCIAL_PROFILE_CREATION_FAILED = 'Social Profile Creation Failed',
+  SOCIAL_POST_SUBMITTED = 'Social Post Submitted',
+  SOCIAL_COPY_TRADE_TAPPED = 'Social Copy Trade Tapped',
+  SOCIAL_COPY_TRADE_SUBMITTED = 'Social Copy Trade Submitted',
+  SOCIAL_TRADER_FOLLOWED = 'Social Trader Followed',
+  SOCIAL_TRADER_UNFOLLOWED = 'Social Trader Unfollowed',
+  SOCIAL_ERROR_OCCURRED = 'Social Error Occurred',
   // Activity
   ACTIVITY_CLICKED = 'Activity Clicked',
 }
@@ -935,10 +984,8 @@ const events = {
   APP_UNLOCKED_FAILED: generateOpt(EVENT_NAME.APP_UNLOCKED_FAILED),
   ERROR_SCREEN_VIEWED: generateOpt(EVENT_NAME.ERROR_SCREEN_VIEWED),
 
-  ///: BEGIN:ONLY_INCLUDE_IF(sample-feature)
   // Sample feature
   SETTINGS_SAMPLE_FEATURE: generateOpt(EVENT_NAME.SETTINGS_SAMPLE_FEATURE),
-  ///: END:ONLY_INCLUDE_IF
 
   // Approval
   APPROVAL_STARTED: generateOpt(EVENT_NAME.APPROVAL_STARTED),
@@ -976,6 +1023,12 @@ const events = {
   ),
   REMOTE_CONNECTION_REQUEST_FAILED: generateOpt(
     EVENT_NAME.REMOTE_CONNECTION_REQUEST_FAILED,
+  ),
+  REMOTE_CONNECTION_REQUEST_REJECTED: generateOpt(
+    EVENT_NAME.REMOTE_CONNECTION_REQUEST_REJECTED,
+  ),
+  REMOTE_CONNECTION_ESTABLISHED: generateOpt(
+    EVENT_NAME.REMOTE_CONNECTION_ESTABLISHED,
   ),
 
   // SDK v1 legacy RPC events (socket relay + deeplink protocol only)
@@ -1265,6 +1318,9 @@ const events = {
   TOKEN_IMPORT_CLICKED: generateOpt(EVENT_NAME.TOKEN_IMPORT_CLICKED),
   TOKEN_IMPORT_CANCELED: generateOpt(EVENT_NAME.TOKEN_IMPORT_CANCELED),
   TOKENS_HIDDEN: generateOpt(EVENT_NAME.TOKENS_HIDDEN),
+  TOKEN_LIST_FILTERING_INTERACTED: generateOpt(
+    EVENT_NAME.TOKEN_LIST_FILTERING_INTERACTED,
+  ),
 
   // ONRAMP
   RAMP_REGION_SELECTED: generateOpt(EVENT_NAME.RAMP_REGION_SELECTED),
@@ -1815,6 +1871,12 @@ const events = {
   WATCHLIST_TOKEN_ADDED: generateOpt(EVENT_NAME.WATCHLIST_TOKEN_ADDED),
   WATCHLIST_TOKEN_REMOVED: generateOpt(EVENT_NAME.WATCHLIST_TOKEN_REMOVED),
   WATCHLIST_PAGE_VIEWED: generateOpt(EVENT_NAME.WATCHLIST_PAGE_VIEWED),
+  UNIFIED_WATCHLIST_PAGE_VIEWED: generateOpt(
+    EVENT_NAME.UNIFIED_WATCHLIST_PAGE_VIEWED,
+  ),
+  UNIFIED_WATCHLIST_FILTER_SELECTED: generateOpt(
+    EVENT_NAME.UNIFIED_WATCHLIST_FILTER_SELECTED,
+  ),
   TOKEN_DETAILS_CTA_CLICKED: generateOpt(EVENT_NAME.TOKEN_DETAILS_CTA_CLICKED),
   TOKEN_DETAILS_TAB_VIEWED: generateOpt(EVENT_NAME.TOKEN_DETAILS_TAB_VIEWED),
   TOKEN_DETAILS_SECURITY_PILL_CLICKED: generateOpt(
@@ -1875,6 +1937,9 @@ const events = {
   // NETWORK CONNECTION BANNER
   NETWORK_CONNECTION_BANNER_SHOWN: generateOpt(
     EVENT_NAME.NETWORK_CONNECTION_BANNER_SHOWN,
+  ),
+  NETWORK_CONNECTION_BANNER_HIDDEN: generateOpt(
+    EVENT_NAME.NETWORK_CONNECTION_BANNER_HIDDEN,
   ),
   NETWORK_CONNECTION_BANNER_UPDATE_RPC_CLICKED: generateOpt(
     EVENT_NAME.NETWORK_CONNECTION_BANNER_UPDATE_RPC_CLICKED,
@@ -2062,6 +2127,7 @@ const events = {
     EVENT_NAME.CARD_REDEEM_PROCESS_FAILED,
   ),
   CARD_LINK_SEEDED: generateOpt(EVENT_NAME.CARD_LINK_SEEDED),
+  CARD_LINK_MISSED_AT_LOGIN: generateOpt(EVENT_NAME.CARD_LINK_MISSED_AT_LOGIN),
   // Rewards
   REWARDS_ACCOUNT_LINKING_STARTED: generateOpt(
     EVENT_NAME.REWARDS_ACCOUNT_LINKING_STARTED,
@@ -2082,12 +2148,6 @@ const events = {
     EVENT_NAME.REWARDS_BENEFIT_DETAIL_VIEWED,
   ),
   REWARDS_DASHBOARD_VIEWED: generateOpt(EVENT_NAME.REWARDS_DASHBOARD_VIEWED),
-  REWARDS_ONBOARDING_STARTED: generateOpt(
-    EVENT_NAME.REWARDS_ONBOARDING_STARTED,
-  ),
-  REWARDS_ONBOARDING_COMPLETED: generateOpt(
-    EVENT_NAME.REWARDS_ONBOARDING_COMPLETED,
-  ),
   REWARDS_OPT_IN_STARTED: generateOpt(EVENT_NAME.REWARDS_OPT_IN_STARTED),
   REWARDS_OPT_IN_COMPLETED: generateOpt(EVENT_NAME.REWARDS_OPT_IN_COMPLETED),
   REWARDS_OPT_IN_FAILED: generateOpt(EVENT_NAME.REWARDS_OPT_IN_FAILED),
@@ -2223,6 +2283,38 @@ const events = {
   ),
   MONEY_ONBOARDING_EVENT: generateOpt(EVENT_NAME.MONEY_ONBOARDING_EVENT),
   MONEY_TOOLTIP_CLICKED: generateOpt(EVENT_NAME.MONEY_TOOLTIP_CLICKED),
+  MONEY_MFA_SETUP_STATUS_UPDATED: generateOpt(
+    EVENT_NAME.MONEY_MFA_SETUP_STATUS_UPDATED,
+  ),
+  MONEY_VBA_TRANSACTION_UPDATED: generateOpt(
+    EVENT_NAME.MONEY_VBA_TRANSACTION_UPDATED,
+  ),
+
+  // KYC (virtual bank account onboarding)
+  KYC_VERIFICATION_UPDATED: generateOpt(EVENT_NAME.KYC_VERIFICATION_UPDATED),
+  KYC_STATUS_UPDATED: generateOpt(EVENT_NAME.KYC_STATUS_UPDATED),
+
+  // MFA kit
+  MFA_FLOW_STATUS_UPDATED: generateOpt(EVENT_NAME.MFA_FLOW_STATUS_UPDATED),
+  MFA_STEP_VIEWED: generateOpt(EVENT_NAME.MFA_STEP_VIEWED),
+  MFA_ERROR_VIEWED: generateOpt(EVENT_NAME.MFA_ERROR_VIEWED),
+  MFA_ERROR_CTA_CLICKED: generateOpt(EVENT_NAME.MFA_ERROR_CTA_CLICKED),
+  MFA_METHOD_SELECTED: generateOpt(EVENT_NAME.MFA_METHOD_SELECTED),
+  MFA_CODE_RESENT: generateOpt(EVENT_NAME.MFA_CODE_RESENT),
+
+  // Money VBA and KYC onboarding
+  MONEY_VBA_VENDOR_TERMS_UPDATED: generateOpt(
+    EVENT_NAME.MONEY_VBA_VENDOR_TERMS_UPDATED,
+  ),
+  MONEY_VBA_AUTORAMP_CREATE_UPDATED: generateOpt(
+    EVENT_NAME.MONEY_VBA_AUTORAMP_CREATE_UPDATED,
+  ),
+  MONEY_VBA_ERROR_VIEWED: generateOpt(EVENT_NAME.MONEY_VBA_ERROR_VIEWED),
+  MONEY_VBA_DETAILS_VIEWED: generateOpt(EVENT_NAME.MONEY_VBA_DETAILS_VIEWED),
+  KYC_IDENTITY_TERMS_UPDATED: generateOpt(
+    EVENT_NAME.KYC_IDENTITY_TERMS_UPDATED,
+  ),
+  KYC_RESULT_VIEWED: generateOpt(EVENT_NAME.KYC_RESULT_VIEWED),
 
   // Social Leaderboard (follow trading)
   SOCIAL_TRADER_LEADERBOARD_SCREEN_VIEWED: generateOpt(
@@ -2315,6 +2407,35 @@ const events = {
   ),
   SOCIAL_UI_INTERACTION: generateOpt(EVENT_NAME.SOCIAL_UI_INTERACTION),
   SOCIAL_SCREEN_VIEWED: generateOpt(EVENT_NAME.SOCIAL_SCREEN_VIEWED),
+  // Social V1 milestone events (TSA-1860)
+  SOCIAL_ONBOARDING_VIEWED: generateOpt(EVENT_NAME.SOCIAL_ONBOARDING_VIEWED),
+  SOCIAL_ONBOARDING_STEP_VIEWED: generateOpt(
+    EVENT_NAME.SOCIAL_ONBOARDING_STEP_VIEWED,
+  ),
+  SOCIAL_ONBOARDING_DISMISSED: generateOpt(
+    EVENT_NAME.SOCIAL_ONBOARDING_DISMISSED,
+  ),
+  SOCIAL_TERMS_ACCEPTED: generateOpt(EVENT_NAME.SOCIAL_TERMS_ACCEPTED),
+  SOCIAL_X_SIGN_IN_STARTED: generateOpt(EVENT_NAME.SOCIAL_X_SIGN_IN_STARTED),
+  SOCIAL_X_SIGN_IN_COMPLETED: generateOpt(
+    EVENT_NAME.SOCIAL_X_SIGN_IN_COMPLETED,
+  ),
+  SOCIAL_X_SIGN_IN_CANCELLED: generateOpt(
+    EVENT_NAME.SOCIAL_X_SIGN_IN_CANCELLED,
+  ),
+  SOCIAL_X_SIGN_IN_FAILED: generateOpt(EVENT_NAME.SOCIAL_X_SIGN_IN_FAILED),
+  SOCIAL_PROFILE_CREATED: generateOpt(EVENT_NAME.SOCIAL_PROFILE_CREATED),
+  SOCIAL_PROFILE_CREATION_FAILED: generateOpt(
+    EVENT_NAME.SOCIAL_PROFILE_CREATION_FAILED,
+  ),
+  SOCIAL_POST_SUBMITTED: generateOpt(EVENT_NAME.SOCIAL_POST_SUBMITTED),
+  SOCIAL_COPY_TRADE_TAPPED: generateOpt(EVENT_NAME.SOCIAL_COPY_TRADE_TAPPED),
+  SOCIAL_COPY_TRADE_SUBMITTED: generateOpt(
+    EVENT_NAME.SOCIAL_COPY_TRADE_SUBMITTED,
+  ),
+  SOCIAL_TRADER_FOLLOWED: generateOpt(EVENT_NAME.SOCIAL_TRADER_FOLLOWED),
+  SOCIAL_TRADER_UNFOLLOWED: generateOpt(EVENT_NAME.SOCIAL_TRADER_UNFOLLOWED),
+  SOCIAL_ERROR_OCCURRED: generateOpt(EVENT_NAME.SOCIAL_ERROR_OCCURRED),
   ACTIVITY_CLICKED: generateOpt(EVENT_NAME.ACTIVITY_CLICKED),
 };
 

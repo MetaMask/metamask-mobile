@@ -4,19 +4,24 @@ import {
   type CaipAssetType,
   type CaipChainId,
 } from '@metamask/utils';
-import type {
-  FetchFeedOptions,
-  FetchTokenFeedOptions,
-  FetchTraderFeedOptions,
-  SocialFeedRealtimeScope,
-  TokenFeedChain,
+import {
+  SOCIAL_FEED_CHANNELS,
+  type FeedItem as CoreFeedItem,
+  type FeedScope,
+  type FetchFeedOptions,
+  type FetchTokenFeedOptions,
+  type FetchTraderFeedOptions,
+  type SocialFeedRealtimeScope,
+  type TokenFeedChain,
 } from '@metamask/social-controllers';
-import { FEED_CAIP2_CHAINS } from './feed-constants';
+import {
+  FEED_CAIP2_CHAINS,
+  HYPERLIQUID_CAIP2_CHAIN_ID,
+} from './feed-constants';
 import { chainNameToId } from '../utils/chainMapping';
 import { HYPERLIQUID_CHAIN_NAME } from '../utils/perp';
 
-/** The feed `SocialService:fetchFeed` serves: `following`, `leaderboard`, `all`, or `trending`. */
-export type FeedScope = NonNullable<FetchFeedOptions['scope']>;
+export type { FeedScope };
 
 /**
  * A slice of the social feed, as `SocialService:fetchFeed` filters it. Plain
@@ -70,8 +75,10 @@ type Paged = 'limit' | 'olderThan' | 'newerThan';
 export type SocialFeedRequest =
   | {
       action: 'SocialService:fetchFeed';
-      options: Required<Pick<FetchFeedOptions, 'scope'>> &
-        Pick<FetchFeedOptions, 'profileId' | 'commentedOnly'> & {
+      options: { scope: FeedScope } & Pick<
+        FetchFeedOptions,
+        'profileId' | 'commentedOnly'
+      > & {
           chains: readonly CaipChainId[];
           assetIds?: readonly CaipAssetType[];
         };
@@ -268,11 +275,16 @@ export const toSocialFeedRequest = (
 const coversEveryFeedChain = (chains: readonly CaipChainId[]): boolean =>
   FEED_CAIP2_CHAINS.every((chain) => chains.includes(chain));
 
+const hasRealtimeChannel = (
+  scope: FeedScope,
+): scope is FeedScope & SocialFeedRealtimeScope =>
+  Object.prototype.hasOwnProperty.call(SOCIAL_FEED_CHANNELS, scope);
+
 /**
- * The socket channel that streams a request, or `null` when none does. Only
- * an unnarrowed `all` or `trending` feed qualifies: socket events are not
- * filtered by chain, asset or trader, so a narrowed feed would receive rows
- * it should not show. There is no channel for `following` or `leaderboard`.
+ * The socket channel that streams a request, or `null` when none does. A feed
+ * streams its scope's channel whenever the realtime service has one, whatever
+ * it narrows by; {@link toSocialFeedItemMatcher} keeps the channel's posts to
+ * the request's slice.
  */
 export const toSocialFeedRealtimeScope = (
   request: SocialFeedRequest | null,
@@ -280,16 +292,8 @@ export const toSocialFeedRealtimeScope = (
   if (request?.action !== 'SocialService:fetchFeed') {
     return null;
   }
-  const { scope, chains, assetIds, profileId, commentedOnly } = request.options;
-  if (
-    assetIds !== undefined ||
-    profileId !== undefined ||
-    commentedOnly === true ||
-    !coversEveryFeedChain(chains)
-  ) {
-    return null;
-  }
-  return scope === 'all' || scope === 'trending' ? scope : null;
+  const { scope } = request.options;
+  return hasRealtimeChannel(scope) ? scope : null;
 };
 
 /** The asset fields a feed row carries, as the social API names them. */
@@ -301,33 +305,120 @@ export interface SocialFeedAssetRef {
   tokenSymbol?: string;
 }
 
+const PERP_ASSET_NAMESPACE = 'perp';
+
+const isHyperliquidAsset = (chainName: string): boolean =>
+  chainName.trim().toLowerCase() === HYPERLIQUID_CHAIN_NAME;
+
+/**
+ * The market id of a Hyperliquid row. Global-feed perp rows can arrive with an
+ * empty `tokenAddress`, so the symbol wins.
+ */
+const perpMarketOf = ({ tokenAddress, tokenSymbol }: SocialFeedAssetRef) =>
+  tokenSymbol?.trim() || tokenAddress.trim();
+
+/**
+ * The CAIP-19 asset type a feed row is about, as the feed's `assetIds` filter
+ * expects it, or `null` when the row's chain or asset has none.
+ *
+ * - EVM: `eip155:<id>/erc20:<lowercased address>`
+ * - Solana: `solana:<ref>/token:<mint>`
+ * - Hyperliquid: `eip155:999/perp:<market>`
+ *
+ * CAIP-19 references cannot hold a colon, so a HIP-3 market such as
+ * `xyz:NVDA` becomes `xyz.NVDA`.
+ */
+export const toFeedAssetId = (
+  assetRef: SocialFeedAssetRef,
+): CaipAssetType | null => {
+  const chain = assetRef.chain.trim().toLowerCase();
+  const address = assetRef.tokenAddress.trim();
+  let assetId: string;
+  if (isHyperliquidAsset(chain)) {
+    const market = perpMarketOf(assetRef);
+    if (!market) {
+      return null;
+    }
+    assetId = `${HYPERLIQUID_CAIP2_CHAIN_ID}/${PERP_ASSET_NAMESPACE}:${market.replace(/:/gu, '.')}`;
+  } else {
+    const caip2 = chain && address ? chainNameToId(chain) : undefined;
+    if (!caip2) {
+      return null;
+    }
+    const chainNamespace = caip2.split(':')[0];
+    const assetNamespace = TOKEN_ASSET_NAMESPACE[chainNamespace];
+    if (!assetNamespace) {
+      return null;
+    }
+    assetId = `${caip2}/${assetNamespace}:${normaliseContractAddress(
+      chainNamespace,
+      address,
+    )}`;
+  }
+  return isCaipAssetType(assetId) ? assetId : null;
+};
+
 /**
  * Builds the source for the asset a feed row is about. Hyperliquid rows become
  * perp sources keyed by their market symbol, because global-feed perp rows can
  * arrive with an empty `tokenAddress`.
  */
-export const socialFeedSourceFromAsset = ({
-  chain: chainName,
-  tokenAddress,
-  tokenSymbol,
-}: SocialFeedAssetRef): SocialFeedSource | null => {
-  const chain = chainName.trim().toLowerCase();
-  const address = tokenAddress.trim();
-  if (chain === HYPERLIQUID_CHAIN_NAME) {
-    const symbol = tokenSymbol?.trim() || address;
+export const socialFeedSourceFromAsset = (
+  assetRef: SocialFeedAssetRef,
+): SocialFeedSource | null => {
+  if (isHyperliquidAsset(assetRef.chain)) {
+    const symbol = perpMarketOf(assetRef);
     return symbol ? { kind: 'perp', symbol } : null;
   }
-  if (!chain || !address) {
+  const assetId = toFeedAssetId(assetRef);
+  return assetId ? { kind: 'token', assetId } : null;
+};
+
+/** The CAIP-2 chain of a social chain name, as a query's `chains` lists it. */
+const toFeedChainId = (chainName: string): CaipChainId | undefined =>
+  isHyperliquidAsset(chainName)
+    ? HYPERLIQUID_CAIP2_CHAIN_ID
+    : chainNameToId(chainName.trim());
+
+/**
+ * Whether a feed item falls in a `fetchFeed` request's slice: its chains,
+ * assets, trader and commented-only narrowing, matched the way the server
+ * applies them. Scope is not checked; the socket channel already is the scope.
+ * `null` when the request does not narrow, so every item matches.
+ */
+export const toSocialFeedItemMatcher = (
+  request: SocialFeedRequest | null,
+): ((item: CoreFeedItem) => boolean) | null => {
+  if (request?.action !== 'SocialService:fetchFeed') {
     return null;
   }
-  const caip2 = chainNameToId(chain);
-  if (!caip2) {
+  const { chains, assetIds, profileId, commentedOnly } = request.options;
+  const chainSet = coversEveryFeedChain(chains)
+    ? null
+    : new Set<string>(chains);
+  const assetSet = assetIds ? new Set<string>(assetIds) : null;
+  if (!chainSet && !assetSet && profileId === undefined && !commentedOnly) {
     return null;
   }
-  const assetNamespace = TOKEN_ASSET_NAMESPACE[caip2.split(':')[0]];
-  if (!assetNamespace) {
-    return null;
-  }
-  const assetId = `${caip2}/${assetNamespace}:${address}`;
-  return isCaipAssetType(assetId) ? { kind: 'token', assetId } : null;
+  return (item) => {
+    if (profileId !== undefined && item.actor.profileId !== profileId) {
+      return false;
+    }
+    if (commentedOnly && !item.authorComment) {
+      return false;
+    }
+    if (chainSet) {
+      const chain = toFeedChainId(item.chain);
+      if (!chain || !chainSet.has(chain)) {
+        return false;
+      }
+    }
+    if (assetSet) {
+      const assetId = toFeedAssetId(item);
+      if (!assetId || !assetSet.has(assetId)) {
+        return false;
+      }
+    }
+    return true;
+  };
 };

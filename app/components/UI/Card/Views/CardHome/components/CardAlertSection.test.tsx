@@ -48,6 +48,26 @@ describe('CardAlertSection', () => {
     jest.clearAllMocks();
   });
 
+  it('renders the re-verification banner with Continue wired to onContinueVerification', () => {
+    const onContinueVerification = jest.fn();
+    const { getByTestId } = render(
+      <CardAlertSection
+        alerts={[{ type: 'kyc_action_required', dismissable: false }]}
+        onNavigateToSpendingLimit={mockOnNavigateToSpendingLimit}
+        onContinueVerification={onContinueVerification}
+      />,
+    );
+
+    const box = getByTestId(
+      `card-message-box-${CardMessageBoxType.KycReverify}`,
+    );
+    expect(JSON.parse(box.props.accessibilityLabel)).toEqual({
+      messageType: CardMessageBoxType.KycReverify,
+      hasOnConfirm: true,
+      hasOnDismiss: false,
+    });
+  });
+
   it('renders CloseSpendingLimit CardMessageBox with onConfirm and onDismiss', () => {
     const { getByTestId } = renderComponent([
       {
@@ -128,13 +148,14 @@ describe('CardAlertSection', () => {
     ).not.toBeOnTheScreen();
   });
 
-  it('renders a skeleton while provisioning status is being reconciled', () => {
-    const { getByTestId, queryByTestId } = renderComponent(
+  it('renders nothing while provisioning status is being reconciled', () => {
+    const { toJSON, queryByTestId } = renderComponent(
       [{ type: 'card_provisioning', dismissable: false }],
       'reconciling',
     );
 
-    expect(getByTestId('card-provisioning-alert-skeleton')).toBeOnTheScreen();
+    expect(toJSON()).toBeNull();
+    expect(queryByTestId('card-provisioning-alert-skeleton')).toBeNull();
     expect(
       queryByTestId(`card-message-box-${CardMessageBoxType.CardProvisioning}`),
     ).not.toBeOnTheScreen();

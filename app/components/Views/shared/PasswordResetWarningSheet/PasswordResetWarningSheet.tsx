@@ -61,15 +61,15 @@ const PasswordResetWarningSheet = ({
       onClose={onDismiss}
       testID={PasswordResetWarningSheetSelectorsIDs.SHEET}
     >
-      <Box gap={4} twClassName="px-4">
+      <Box gap={4} className="px-4">
         <TitleAlert
-          severity={IconAlertSeverity.Danger}
+          severity={IconAlertSeverity.Info}
           title={strings('choose_password.password_warning_title')}
           titleProps={{
             variant: TextVariant.HeadingMd,
             testID: PasswordResetWarningSheetSelectorsIDs.TITLE,
           }}
-          twClassName="pt-6"
+          className="pt-6"
         />
         <Text
           variant={TextVariant.BodyMd}

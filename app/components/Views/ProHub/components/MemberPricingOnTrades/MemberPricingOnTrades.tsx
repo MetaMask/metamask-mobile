@@ -9,7 +9,10 @@ import {
   TextColor,
   TextVariant,
 } from '@metamask/design-system-react-native';
+import { useReducedMotion } from 'react-native-reanimated';
+import { useNetworkTier } from '../../../../../hooks/useNetworkTier';
 import { strings } from '../../../../../../locales/i18n';
+import { getHardwareTier } from '../../../../../util/deviceCapability';
 import {
   MoneyAccountPlusBenefitsStatus,
   useMoneyAccountPlusBenefits,
@@ -17,19 +20,50 @@ import {
 import { MemberPricingOnTradesTestIds } from './MemberPricingOnTrades.testIds';
 import TradeAllowanceRow from './TradeAllowanceRow';
 
-const LoadingSkeletons = () => (
-  <Box
-    twClassName="gap-y-3"
-    testID={MemberPricingOnTradesTestIds.LOADING_SKELETON}
-  >
-    <Skeleton height={72} twClassName="w-full rounded-xl" />
-    <Skeleton height={72} twClassName="w-full rounded-xl" />
-    <Skeleton height={72} twClassName="w-full rounded-xl" />
-  </Box>
-);
+const LoadingSkeletons = () => {
+  const hardwareTier = getHardwareTier();
+  const networkTier = useNetworkTier();
+  const prefersReducedMotion = useReducedMotion();
+  // LOW memory, a known offline network, or the system Reduce Motion
+  // setting gets a static bar. Unknown hardware or network keeps the
+  // animated skeleton.
+  const pauseSkeleton =
+    hardwareTier === 'LOW' ||
+    networkTier === 'NONE' ||
+    prefersReducedMotion === true;
+
+  return (
+    <Box
+      className="gap-y-3"
+      testID={MemberPricingOnTradesTestIds.LOADING_SKELETON}
+    >
+      <Skeleton
+        height={72}
+        twClassName="w-full rounded-xl"
+        {...(pauseSkeleton ? { autoPlay: false } : {})}
+      />
+      <Skeleton
+        height={72}
+        twClassName="w-full rounded-xl"
+        {...(pauseSkeleton ? { autoPlay: false } : {})}
+      />
+      <Skeleton
+        height={72}
+        twClassName="w-full rounded-xl"
+        {...(pauseSkeleton ? { autoPlay: false } : {})}
+      />
+    </Box>
+  );
+};
 
 const MemberPricingOnTrades = () => {
-  const { status, items, resetsOn, retry } = useMoneyAccountPlusBenefits();
+  const {
+    status,
+    items,
+    resetsOn,
+    retry,
+    benefitsPaused = false,
+  } = useMoneyAccountPlusBenefits();
 
   const showError = status === MoneyAccountPlusBenefitsStatus.Failed;
   const showPending = status === MoneyAccountPlusBenefitsStatus.Pending;
@@ -44,7 +78,7 @@ const MemberPricingOnTrades = () => {
   }
 
   return (
-    <Box twClassName="gap-y-6" testID={MemberPricingOnTradesTestIds.SECTION}>
+    <Box className="gap-y-6" testID={MemberPricingOnTradesTestIds.SECTION}>
       <Text
         variant={TextVariant.SectionHeading}
         color={TextColor.TextDefault}
@@ -56,7 +90,7 @@ const MemberPricingOnTrades = () => {
       {showLoading ? <LoadingSkeletons /> : null}
 
       {showError ? (
-        <Box twClassName="gap-y-4" testID={MemberPricingOnTradesTestIds.ERROR}>
+        <Box className="gap-y-4" testID={MemberPricingOnTradesTestIds.ERROR}>
           <Text variant={TextVariant.BodyMd} color={TextColor.TextAlternative}>
             {strings('pro_hub.member_pricing.load_error')}
           </Text>
@@ -91,8 +125,18 @@ const MemberPricingOnTrades = () => {
         </Text>
       ) : null}
 
+      {benefitsPaused ? (
+        <Text
+          variant={TextVariant.BodyMd}
+          color={TextColor.TextAlternative}
+          testID={MemberPricingOnTradesTestIds.PAUSED}
+        >
+          {strings('pro_hub.member_pricing.paused')}
+        </Text>
+      ) : null}
+
       {showRows ? (
-        <Box twClassName="gap-y-3">
+        <Box className="gap-y-3">
           {items.map((item) => (
             <TradeAllowanceRow key={item.id} item={item} />
           ))}

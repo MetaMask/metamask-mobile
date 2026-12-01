@@ -1,7 +1,12 @@
 import React from 'react';
+import { AccessibilityInfo } from 'react-native';
 import { act, fireEvent, screen } from '@testing-library/react-native';
+import { merge } from 'lodash';
 import { SellOrder } from '@consensys/on-ramp-sdk/dist/API';
-import { FiatOrder } from '../../../../../../reducers/fiatOrders';
+import {
+  FiatOrder,
+  updateFiatOrder,
+} from '../../../../../../reducers/fiatOrders';
 import Routes from '../../../../../../constants/navigation/Routes';
 import {
   renderScreen,
@@ -10,11 +15,24 @@ import {
 import { backgroundState } from '../../../../../../util/test/initial-root-state';
 
 import { addTransaction } from '../../../../../../util/transaction-controller';
-import { sendMultichainTransactionForReview } from '../../../../../Views/confirmations/utils/multichain-snaps';
+import useRampNetworkClientId from '../../hooks/useRampNetworkClientId';
+import {
+  bigIntToHex,
+  toTokenMinimalUnit,
+} from '../../../../../../util/number/bigint';
+import { safeToChecksumAddress } from '../../../../../../util/address';
+import { generateTransferData } from '../../../../../../util/transactions';
+import {
+  sendMultichainTransactionForReview,
+  validateAmountMultichain,
+} from '../../../../../Views/confirmations/utils/multichain-snaps';
 import { getMemoizedInternalAccountByAddress } from '../../../../../../selectors/accountsController';
 import SendTransaction from './SendTransaction';
 import APP_CONSTANTS from '../../../../../../core/AppConstants';
 const { ACH_LIGHT, ACH_DARK } = APP_CONSTANTS.URLS.ICONS;
+
+const ORDER_WALLET_ADDRESS = '0x2990079bcdee240329a520d2444386fc119da21a';
+const DEPOSIT_WALLET_ADDRESS = '0x1111111111111111111111111111111111111111';
 
 const mockOrder = {
   id: 'test-id-1',
@@ -111,10 +129,10 @@ const mockOrder = {
     network: '1',
     status: 'CREATED',
     orderType: 'SELL',
-    walletAddress: '0x1234',
+    walletAddress: ORDER_WALLET_ADDRESS,
     txHash: undefined,
     excludeFromPurchases: false,
-    depositWallet: '0x34256',
+    depositWallet: DEPOSIT_WALLET_ADDRESS,
   } as DeepPartial<SellOrder>,
 } as FiatOrder;
 
@@ -213,10 +231,10 @@ const mockOrder2 = {
     network: '1',
     status: 'CREATED',
     orderType: 'SELL',
-    walletAddress: '0x1234',
+    walletAddress: ORDER_WALLET_ADDRESS,
     txHash: undefined,
     excludeFromPurchases: false,
-    depositWallet: '0x34256',
+    depositWallet: DEPOSIT_WALLET_ADDRESS,
   } as DeepPartial<SellOrder>,
 } as FiatOrder;
 
@@ -346,6 +364,30 @@ const mockTronOrder = {
   } as DeepPartial<SellOrder>,
 } as FiatOrder;
 
+const TRON_USDT_ASSET_REFERENCE = 'trc20:TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t';
+
+const mockTronUsdtOrder = {
+  ...mockTronOrder,
+  id: 'test-id-tron-usdt',
+  cryptocurrency: 'USDT',
+  cryptoAmount: '100',
+  data: {
+    ...mockTronOrder.data,
+    id: 'test-id-tron-usdt',
+    providerOrderId: 'test-id-tron-usdt',
+    cryptoAmount: '100',
+    cryptoCurrency: {
+      ...(mockTronOrder.data as SellOrder).cryptoCurrency,
+      id: '/currencies/crypto/tron/usdt',
+      logo: 'https://token.api.cx.metamask.io/assets/nativeCurrencyLogos/usdt.svg',
+      address: 'TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t',
+      symbol: 'USDT',
+      name: 'Tether USD',
+      assetId: TRON_USDT_ASSET_REFERENCE,
+    },
+  } as DeepPartial<SellOrder>,
+} as FiatOrder;
+
 const STELLAR_WALLET_ADDRESS =
   'GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF';
 
@@ -396,10 +438,15 @@ const mockedOrders = [
   mockOrder3,
   mockSolanaOrder,
   mockTronOrder,
+  mockTronUsdtOrder,
   mockStellarOrder,
 ];
 
-function render(Component: React.ComponentType, orders = mockedOrders) {
+function render(
+  Component: React.ComponentType,
+  orders = mockedOrders,
+  engineOverrides: Record<string, unknown> = {},
+) {
   return renderScreen(
     Component,
     {
@@ -408,7 +455,7 @@ function render(Component: React.ComponentType, orders = mockedOrders) {
     {
       state: {
         engine: {
-          backgroundState,
+          backgroundState: merge({}, backgroundState, engineOverrides),
         },
         fiatOrders: {
           orders,
@@ -424,6 +471,7 @@ const mockReset = jest.fn();
 const mockPop = jest.fn();
 const mockTrackEvent = jest.fn();
 const mockAddTransaction = addTransaction as jest.Mock;
+const mockOrderWallet = safeToChecksumAddress(ORDER_WALLET_ADDRESS) as string;
 
 jest.mock('@react-navigation/native', () => {
   const actualReactNavigation = jest.requireActual('@react-navigation/native');
@@ -457,8 +505,11 @@ jest.mock('../../../../../../util/transaction-controller', () => ({
   addTransaction: jest.fn(),
 }));
 
+jest.mock('../../hooks/useRampNetworkClientId', () => jest.fn(() => 'mainnet'));
+
 jest.mock('../../../../../Views/confirmations/utils/multichain-snaps', () => ({
   sendMultichainTransactionForReview: jest.fn(),
+  validateAmountMultichain: jest.fn(),
 }));
 
 jest.mock('../../../../../../selectors/accountsController', () => ({
@@ -469,6 +520,7 @@ jest.mock('../../../../../../selectors/accountsController', () => ({
 
 const mockSendMultichainTransactionForReview =
   sendMultichainTransactionForReview as jest.Mock;
+const mockValidateSnapTransferAmount = validateAmountMultichain as jest.Mock;
 const mockGetInternalAccountByAddress =
   getMemoizedInternalAccountByAddress as unknown as jest.Mock;
 
@@ -491,6 +543,7 @@ describe('SendTransaction View', () => {
     mockTrackEvent.mockClear();
     mockAddTransaction.mockClear();
     mockSendMultichainTransactionForReview.mockClear();
+    mockValidateSnapTransferAmount.mockReset();
     mockGetInternalAccountByAddress.mockReset();
   });
 
@@ -498,8 +551,13 @@ describe('SendTransaction View', () => {
     mockUseParamsValues = {
       orderId: 'test-id-1',
     };
+    mockValidateSnapTransferAmount.mockResolvedValue({
+      valid: true,
+      errors: [],
+    });
     // Default: no resolvable non-EVM account (EVM tests don't read it).
     mockGetInternalAccountByAddress.mockReturnValue(undefined);
+    jest.mocked(useRampNetworkClientId).mockReturnValue('mainnet');
   });
 
   it('shows header with back navigation when order data has no cryptoCurrency', async () => {
@@ -581,8 +639,8 @@ describe('SendTransaction View', () => {
         [
           {
             "chainId": "0x1",
-            "from": "0x1234",
-            "to": "0x34256",
+            "from": "0x2990079bcdEe240329a520d2444386FC119da21a",
+            "to": "0x1111111111111111111111111111111111111111",
             "value": "0x2bea80d2171600",
           },
           {
@@ -627,8 +685,9 @@ describe('SendTransaction View', () => {
       [
         [
           {
-            "data": "0xa9059cbb0000000000000000000000000000000000000000000000000000000000034256000000000000000000000000000000000000000000000000002bea80d2171600",
-            "from": "0x1234",
+            "chainId": "0x1",
+            "data": "0xa9059cbb0000000000000000000000001111111111111111111111111111111111111111000000000000000000000000000000000000000000000000002bea80d2171600",
+            "from": "0x2990079bcdEe240329a520d2444386FC119da21a",
             "to": "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48",
             "value": "0x0",
           },
@@ -775,6 +834,216 @@ describe('SendTransaction View', () => {
     });
   });
 
+  describe('order transaction', () => {
+    const nativeOrderAmount = toTokenMinimalUnit('0.012361263', 18);
+    const insufficientFeeCopy =
+      "You don't have enough ETH to send this amount and pay the network fee.";
+    const feeUnavailableCopy =
+      "We couldn't estimate the network fee. You'll review it before you send.";
+
+    it('submits the order transaction on the order network client', async () => {
+      mockAddTransaction.mockImplementationOnce(() => ({
+        result: Promise.resolve('0xhash'),
+      }));
+      render(SendTransaction);
+
+      await act(async () => {
+        fireEvent.press(screen.getByRole('button', { name: 'Next' }));
+      });
+
+      expect(mockAddTransaction).toHaveBeenCalledWith(
+        {
+          from: mockOrderWallet,
+          to: safeToChecksumAddress(DEPOSIT_WALLET_ADDRESS),
+          value: bigIntToHex(nativeOrderAmount),
+          chainId: '0x1',
+        },
+        expect.objectContaining({ networkClientId: 'mainnet' }),
+      );
+    });
+
+    it('submits the refreshed depositWallet', async () => {
+      mockAddTransaction.mockImplementationOnce(() => ({
+        result: Promise.resolve('0xhash'),
+      }));
+      const { store } = render(SendTransaction);
+
+      act(() => {
+        store.dispatch(
+          updateFiatOrder({
+            ...mockOrder,
+            data: {
+              ...mockOrder.data,
+              depositWallet: '0x5555555555555555555555555555555555555555',
+            },
+          } as unknown as FiatOrder),
+        );
+      });
+
+      await act(async () => {
+        fireEvent.press(screen.getByRole('button', { name: 'Next' }));
+      });
+
+      expect(mockAddTransaction).toHaveBeenCalledWith(
+        expect.objectContaining({
+          to: safeToChecksumAddress(
+            '0x5555555555555555555555555555555555555555',
+          ),
+        }),
+        expect.objectContaining({ networkClientId: 'mainnet' }),
+      );
+    });
+
+    it('passes no EVM params for non-EVM orders', async () => {
+      mockUseParamsValues = { orderId: 'test-id-solana' };
+      mockGetInternalAccountByAddress.mockReturnValue(mockSolanaAccount);
+      mockSendMultichainTransactionForReview.mockResolvedValueOnce({
+        transactionId: '0x-solana-tx',
+      });
+
+      render(SendTransaction);
+
+      await act(async () => {
+        fireEvent.press(screen.getByRole('button', { name: 'Next' }));
+      });
+
+      expect(mockAddTransaction).not.toHaveBeenCalled();
+      expect(mockSendMultichainTransactionForReview).toHaveBeenCalledWith(
+        mockSolanaAccount,
+        expect.objectContaining({
+          toAddress: SOLANA_DEPOSIT_ADDRESS,
+          amount: '1.5',
+        }),
+      );
+    });
+
+    it('tracks a rejection when the order transaction cannot be built', async () => {
+      const brokenOrder = {
+        ...mockOrder,
+        id: 'test-id-broken',
+        data: {
+          ...mockOrder.data,
+          id: 'test-id-broken',
+          providerOrderId: 'test-id-broken',
+          depositWallet: undefined,
+        },
+      } as unknown as FiatOrder;
+      mockUseParamsValues = { orderId: 'test-id-broken' };
+      render(SendTransaction, [brokenOrder]);
+
+      await act(async () => {
+        fireEvent.press(screen.getByRole('button', { name: 'Next' }));
+      });
+
+      expect(mockAddTransaction).not.toHaveBeenCalled();
+      expect(mockTrackEvent).toHaveBeenCalledWith(
+        'OFFRAMP_SEND_TRANSACTION_REJECTED',
+        expect.anything(),
+      );
+      expect(mockTrackEvent).not.toHaveBeenCalledWith(
+        'OFFRAMP_SEND_TRANSACTION_INVOKED',
+        expect.anything(),
+      );
+    });
+
+    it('does not crash on a malformed deposit wallet and tracks the rejection', async () => {
+      const malformedOrder = {
+        ...mockOrder,
+        id: 'test-id-malformed',
+        data: {
+          ...mockOrder.data,
+          id: 'test-id-malformed',
+          providerOrderId: 'test-id-malformed',
+          depositWallet: 'not-an-address',
+        },
+      } as unknown as FiatOrder;
+      mockUseParamsValues = { orderId: 'test-id-malformed' };
+      render(SendTransaction, [malformedOrder]);
+
+      expect(screen.getByRole('button', { name: 'Next' })).toBeEnabled();
+
+      await act(async () => {
+        fireEvent.press(screen.getByRole('button', { name: 'Next' }));
+      });
+
+      expect(mockAddTransaction).not.toHaveBeenCalled();
+      expect(mockTrackEvent).toHaveBeenCalledWith(
+        'OFFRAMP_SEND_TRANSACTION_REJECTED',
+        expect.anything(),
+      );
+      expect(mockTrackEvent).not.toHaveBeenCalledWith(
+        'OFFRAMP_SEND_TRANSACTION_INVOKED',
+        expect.anything(),
+      );
+    });
+
+    it('does not gate Next on network fee or balance', () => {
+      render(SendTransaction, mockedOrders, {
+        AccountTrackerController: {
+          accountsByChainId: {
+            '0x1': {
+              [mockOrderWallet]: { balance: '0x0' },
+            },
+          },
+        },
+      });
+
+      expect(screen.getByRole('button', { name: 'Next' })).toBeEnabled();
+      expect(screen.queryByText(insufficientFeeCopy)).not.toBeOnTheScreen();
+      expect(screen.queryByText(feeUnavailableCopy)).not.toBeOnTheScreen();
+    });
+
+    it('submits exact transfer calldata for a 6-decimal token', async () => {
+      mockAddTransaction.mockImplementationOnce(() => ({
+        result: Promise.resolve('0xhash'),
+      }));
+      const depositWallet = DEPOSIT_WALLET_ADDRESS;
+      const tokenAddress = safeToChecksumAddress(
+        '0xdac17f958d2ee523a2206206994597c13d831ec7',
+      ) as string;
+      const usdtOrder = {
+        ...mockOrder2,
+        id: 'test-id-usdt',
+        cryptoAmount: '12.345678',
+        data: {
+          ...mockOrder2.data,
+          id: 'test-id-usdt',
+          providerOrderId: 'test-id-usdt',
+          cryptoAmount: '12.345678',
+          cryptoCurrency: {
+            ...(mockOrder2.data as SellOrder).cryptoCurrency,
+            address: tokenAddress,
+            decimals: 6,
+            symbol: 'USDT',
+            name: 'Tether USD',
+          },
+          depositWallet,
+        } as DeepPartial<SellOrder>,
+      } as FiatOrder;
+
+      mockUseParamsValues = { orderId: 'test-id-usdt' };
+      render(SendTransaction, [usdtOrder]);
+
+      await act(async () => {
+        fireEvent.press(screen.getByRole('button', { name: 'Next' }));
+      });
+
+      expect(mockAddTransaction).toHaveBeenCalledWith(
+        {
+          from: mockOrderWallet,
+          to: tokenAddress,
+          value: '0x0',
+          data: generateTransferData('transfer', {
+            toAddress: safeToChecksumAddress(depositWallet),
+            amount: bigIntToHex(12_345_678n),
+          }),
+          chainId: '0x1',
+        },
+        expect.objectContaining({ networkClientId: 'mainnet' }),
+      );
+    });
+  });
+
   describe('Non-EVM (Solana) send', () => {
     beforeEach(() => {
       mockUseParamsValues = { orderId: 'test-id-solana' };
@@ -864,6 +1133,15 @@ describe('SendTransaction View', () => {
       await act(async () => fireEvent.press(nextButton));
 
       expect(mockAddTransaction).not.toHaveBeenCalled();
+      expect(mockValidateSnapTransferAmount).toHaveBeenCalledWith(
+        mockTronAccount,
+        {
+          accountId: mockTronAccount.id,
+          assetId: 'tron:728126428/slip44:195',
+          value: '42',
+          toAddress: TRON_DEPOSIT_ADDRESS,
+        },
+      );
       expect(mockSendMultichainTransactionForReview).toHaveBeenCalledWith(
         mockTronAccount,
         {
@@ -886,6 +1164,352 @@ describe('SendTransaction View', () => {
           ],
         ]
       `);
+    });
+
+    it('blocks a Tron transfer when the account lacks TRX or network resources', async () => {
+      mockUseParamsValues = { orderId: 'test-id-tron' };
+      mockGetInternalAccountByAddress.mockReturnValue(mockTronAccount);
+      mockValidateSnapTransferAmount.mockResolvedValueOnce({
+        valid: false,
+        errors: [{ code: 'InsufficientBalanceToCoverFee' }],
+      });
+
+      render(SendTransaction);
+      const nextButton = screen.getByRole('button', { name: 'Next' });
+      await act(async () => fireEvent.press(nextButton));
+
+      expect(mockValidateSnapTransferAmount).toHaveBeenCalledWith(
+        mockTronAccount,
+        {
+          accountId: mockTronAccount.id,
+          assetId: 'tron:728126428/slip44:195',
+          value: '42',
+          toAddress: TRON_DEPOSIT_ADDRESS,
+        },
+      );
+      expect(mockSendMultichainTransactionForReview).not.toHaveBeenCalled();
+      expect(
+        screen.getByTestId('send-transaction-validation-error'),
+      ).toHaveTextContent(
+        'This account needs more TRX or network resources to complete the transaction.',
+      );
+      expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled();
+      expect(mockGoBack).not.toHaveBeenCalled();
+      expect(mockTrackEvent.mock.lastCall?.[0]).toBe(
+        'OFFRAMP_SEND_TRANSACTION_REJECTED',
+      );
+    });
+
+    it('validates and sends Tron USDT through the Snap', async () => {
+      mockUseParamsValues = { orderId: 'test-id-tron-usdt' };
+      mockGetInternalAccountByAddress.mockReturnValue(mockTronAccount);
+      mockSendMultichainTransactionForReview.mockResolvedValueOnce({
+        transactionId: 'tron-usdt-tx-hash-789',
+      });
+
+      render(SendTransaction);
+      const nextButton = screen.getByRole('button', { name: 'Next' });
+      await act(async () => fireEvent.press(nextButton));
+
+      const assetId = `tron:728126428/${TRON_USDT_ASSET_REFERENCE}`;
+      expect(mockValidateSnapTransferAmount).toHaveBeenCalledWith(
+        mockTronAccount,
+        {
+          accountId: mockTronAccount.id,
+          assetId,
+          value: '100',
+          toAddress: TRON_DEPOSIT_ADDRESS,
+        },
+      );
+      expect(mockSendMultichainTransactionForReview).toHaveBeenCalledWith(
+        mockTronAccount,
+        {
+          fromAccountId: mockTronAccount.id,
+          toAddress: TRON_DEPOSIT_ADDRESS,
+          assetId,
+          amount: '100',
+        },
+      );
+      expect(mockDispatch).toHaveBeenCalledWith(
+        expect.objectContaining({
+          payload: {
+            orderId: 'test-id-tron-usdt',
+            txHash: 'tron-usdt-tx-hash-789',
+          },
+        }),
+      );
+    });
+
+    it('blocks Tron USDT when the account lacks TRX or network resources', async () => {
+      mockUseParamsValues = { orderId: 'test-id-tron-usdt' };
+      mockGetInternalAccountByAddress.mockReturnValue(mockTronAccount);
+      mockValidateSnapTransferAmount.mockResolvedValueOnce({
+        valid: false,
+        errors: [{ code: 'InsufficientBalanceToCoverFee' }],
+      });
+
+      render(SendTransaction);
+      const nextButton = screen.getByRole('button', { name: 'Next' });
+      await act(async () => fireEvent.press(nextButton));
+
+      expect(mockValidateSnapTransferAmount).toHaveBeenCalledWith(
+        mockTronAccount,
+        {
+          accountId: mockTronAccount.id,
+          assetId: `tron:728126428/${TRON_USDT_ASSET_REFERENCE}`,
+          value: '100',
+          toAddress: TRON_DEPOSIT_ADDRESS,
+        },
+      );
+      expect(mockSendMultichainTransactionForReview).not.toHaveBeenCalled();
+      expect(
+        screen.getByTestId('send-transaction-validation-error'),
+      ).toHaveTextContent(
+        'This account needs more TRX or network resources to complete the transaction.',
+      );
+      expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled();
+    });
+
+    it('shows insufficient funds when the Tron Snap reports InsufficientBalance', async () => {
+      mockUseParamsValues = { orderId: 'test-id-tron' };
+      mockGetInternalAccountByAddress.mockReturnValue(mockTronAccount);
+      mockValidateSnapTransferAmount.mockResolvedValueOnce({
+        valid: false,
+        errors: [{ code: 'InsufficientBalance' }],
+      });
+
+      render(SendTransaction);
+      await act(async () =>
+        fireEvent.press(screen.getByRole('button', { name: 'Next' })),
+      );
+
+      expect(mockSendMultichainTransactionForReview).not.toHaveBeenCalled();
+      expect(
+        screen.getByTestId('send-transaction-validation-error'),
+      ).toHaveTextContent('Insufficient funds');
+      expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled();
+    });
+
+    it('fails closed with a retryable error when Tron validation throws', async () => {
+      mockUseParamsValues = { orderId: 'test-id-tron' };
+      mockGetInternalAccountByAddress.mockReturnValue(mockTronAccount);
+      mockValidateSnapTransferAmount.mockRejectedValueOnce(
+        new Error('Snap unavailable'),
+      );
+
+      render(SendTransaction);
+      await act(async () =>
+        fireEvent.press(screen.getByRole('button', { name: 'Next' })),
+      );
+
+      expect(mockSendMultichainTransactionForReview).not.toHaveBeenCalled();
+      expect(
+        screen.getByTestId('send-transaction-validation-error'),
+      ).toHaveTextContent(
+        "We couldn't verify this transfer. Please try again.",
+      );
+      expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled();
+      expect(
+        screen.getByTestId('send-transaction-retry-validation'),
+      ).toBeOnTheScreen();
+      expect(mockTrackEvent.mock.lastCall?.[0]).toBe(
+        'OFFRAMP_SEND_TRANSACTION_REJECTED',
+      );
+    });
+
+    it('fails closed when the Tron Snap returns no validation result', async () => {
+      mockUseParamsValues = { orderId: 'test-id-tron' };
+      mockGetInternalAccountByAddress.mockReturnValue(mockTronAccount);
+      mockValidateSnapTransferAmount.mockResolvedValueOnce(undefined);
+
+      render(SendTransaction);
+      await act(async () =>
+        fireEvent.press(screen.getByRole('button', { name: 'Next' })),
+      );
+
+      expect(mockSendMultichainTransactionForReview).not.toHaveBeenCalled();
+      expect(
+        screen.getByTestId('send-transaction-validation-error'),
+      ).toHaveTextContent(
+        "We couldn't verify this transfer. Please try again.",
+      );
+      expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled();
+    });
+
+    it('keeps Next disabled when a Tron retry still lacks resources', async () => {
+      mockUseParamsValues = { orderId: 'test-id-tron' };
+      mockGetInternalAccountByAddress.mockReturnValue(mockTronAccount);
+      mockValidateSnapTransferAmount.mockResolvedValue({
+        valid: false,
+        errors: [{ code: 'InsufficientBalanceToCoverFee' }],
+      });
+
+      render(SendTransaction);
+      await act(async () =>
+        fireEvent.press(screen.getByRole('button', { name: 'Next' })),
+      );
+      await act(async () =>
+        fireEvent.press(
+          screen.getByTestId('send-transaction-retry-validation'),
+        ),
+      );
+
+      expect(mockValidateSnapTransferAmount).toHaveBeenCalledTimes(2);
+      expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled();
+      expect(
+        screen.getByTestId('send-transaction-validation-error'),
+      ).toBeOnTheScreen();
+      expect(mockSendMultichainTransactionForReview).not.toHaveBeenCalled();
+    });
+
+    it('re-enables Next after a successful Tron retry without sending, then sends on Next', async () => {
+      mockUseParamsValues = { orderId: 'test-id-tron' };
+      mockGetInternalAccountByAddress.mockReturnValue(mockTronAccount);
+      mockValidateSnapTransferAmount
+        .mockResolvedValueOnce({
+          valid: false,
+          errors: [{ code: 'InsufficientBalanceToCoverFee' }],
+        })
+        .mockResolvedValue({ valid: true, errors: [] });
+      mockSendMultichainTransactionForReview.mockResolvedValueOnce({
+        transactionId: 'tron-retry-tx-hash',
+      });
+
+      render(SendTransaction);
+      await act(async () =>
+        fireEvent.press(screen.getByRole('button', { name: 'Next' })),
+      );
+      expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled();
+
+      await act(async () =>
+        fireEvent.press(
+          screen.getByTestId('send-transaction-retry-validation'),
+        ),
+      );
+
+      expect(
+        screen.queryByTestId('send-transaction-validation-error'),
+      ).not.toBeOnTheScreen();
+      expect(
+        screen.queryByTestId('send-transaction-retry-validation'),
+      ).not.toBeOnTheScreen();
+      expect(screen.getByRole('button', { name: 'Next' })).not.toBeDisabled();
+      // Retry only re-checks; it never opens the Snap confirmation itself.
+      expect(mockSendMultichainTransactionForReview).not.toHaveBeenCalled();
+
+      await act(async () =>
+        fireEvent.press(screen.getByRole('button', { name: 'Next' })),
+      );
+
+      // Next validates again right before sending.
+      expect(mockValidateSnapTransferAmount).toHaveBeenCalledTimes(3);
+      expect(mockSendMultichainTransactionForReview).toHaveBeenCalledTimes(1);
+      expect(mockGoBack).toHaveBeenCalled();
+    });
+
+    describe('Tron validation accessibility', () => {
+      const TRON_RESOURCES_ERROR =
+        'This account needs more TRX or network resources to complete the transaction.';
+      let announceSpy: jest.SpyInstance;
+
+      beforeEach(() => {
+        announceSpy = jest
+          .spyOn(AccessibilityInfo, 'announceForAccessibility')
+          .mockImplementation(() => undefined);
+        // The react-native jest preset already mocks this function, so clear
+        // calls made by earlier tests in this file.
+        announceSpy.mockClear();
+      });
+
+      afterEach(() => {
+        announceSpy.mockRestore();
+      });
+
+      it('announces the validation error and exposes it as an alert', async () => {
+        mockUseParamsValues = { orderId: 'test-id-tron' };
+        mockGetInternalAccountByAddress.mockReturnValue(mockTronAccount);
+        mockValidateSnapTransferAmount.mockResolvedValueOnce({
+          valid: false,
+          errors: [{ code: 'InsufficientBalanceToCoverFee' }],
+        });
+
+        render(SendTransaction);
+        await act(async () =>
+          fireEvent.press(screen.getByRole('button', { name: 'Next' })),
+        );
+
+        expect(announceSpy).toHaveBeenCalledTimes(1);
+        expect(announceSpy).toHaveBeenCalledWith(TRON_RESOURCES_ERROR);
+        expect(
+          screen.getByTestId('send-transaction-validation-error'),
+        ).toHaveProp('accessibilityRole', 'alert');
+      });
+
+      it('announces again when a retry fails with the same error', async () => {
+        mockUseParamsValues = { orderId: 'test-id-tron' };
+        mockGetInternalAccountByAddress.mockReturnValue(mockTronAccount);
+        mockValidateSnapTransferAmount.mockResolvedValue({
+          valid: false,
+          errors: [{ code: 'InsufficientBalanceToCoverFee' }],
+        });
+
+        render(SendTransaction);
+        await act(async () =>
+          fireEvent.press(screen.getByRole('button', { name: 'Next' })),
+        );
+        await act(async () =>
+          fireEvent.press(
+            screen.getByTestId('send-transaction-retry-validation'),
+          ),
+        );
+
+        expect(announceSpy).toHaveBeenCalledTimes(2);
+        expect(announceSpy).toHaveBeenNthCalledWith(2, TRON_RESOURCES_ERROR);
+      });
+
+      it('marks Try again as busy while validation is running', async () => {
+        mockUseParamsValues = { orderId: 'test-id-tron' };
+        mockGetInternalAccountByAddress.mockReturnValue(mockTronAccount);
+        let resolveRetry: (value: unknown) => void = () => undefined;
+        mockValidateSnapTransferAmount
+          .mockResolvedValueOnce({
+            valid: false,
+            errors: [{ code: 'InsufficientBalanceToCoverFee' }],
+          })
+          .mockImplementationOnce(
+            () =>
+              new Promise((resolve) => {
+                resolveRetry = resolve;
+              }),
+          );
+
+        render(SendTransaction);
+        await act(async () =>
+          fireEvent.press(screen.getByRole('button', { name: 'Next' })),
+        );
+        expect(
+          screen.getByTestId('send-transaction-retry-validation'),
+        ).toHaveProp('accessibilityState', { busy: false, disabled: false });
+
+        await act(async () => {
+          fireEvent.press(
+            screen.getByTestId('send-transaction-retry-validation'),
+          );
+        });
+        expect(
+          screen.getByTestId('send-transaction-retry-validation'),
+        ).toHaveProp('accessibilityState', { busy: true, disabled: true });
+
+        await act(async () => {
+          resolveRetry({
+            valid: false,
+            errors: [{ code: 'InsufficientBalanceToCoverFee' }],
+          });
+        });
+        expect(
+          screen.getByTestId('send-transaction-retry-validation'),
+        ).toHaveProp('accessibilityState', { busy: false, disabled: false });
+      });
     });
 
     it('blocks Stellar sends until provider memo support is wired', async () => {

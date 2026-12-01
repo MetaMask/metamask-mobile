@@ -30,7 +30,7 @@ import {
 } from '../../../../../selectors/geolocationController';
 import {
   selectIsCardAuthenticated,
-  selectIsCardholder,
+  selectHasCard,
 } from '../../../../../selectors/cardController';
 import { handleDeeplink } from '../../../../../core/DeeplinkManager';
 import useMoneyVaultApy from '../../../Money/hooks/useMoneyVaultApy';
@@ -103,9 +103,9 @@ const EarnCard: React.FC<EarnCardProps> = ({
           resizeMode="cover"
         />
       </Box>
-      <Box twClassName="flex-1">
+      <Box className="flex-1">
         {title}
-        <Text variant={TextVariant.BodySm} twClassName="text-alternative">
+        <Text variant={TextVariant.BodySm} className="text-alternative">
           {subtitle}
         </Text>
       </Box>
@@ -153,7 +153,7 @@ const EarnRewardsPreview: React.FC = () => {
   const { apyPercent } = useMoneyVaultApy();
 
   // Card check — subtitle varies by cardholder status; card is always rendered
-  const isCardholder = useSelector(selectIsCardholder);
+  const isCardholder = useSelector(selectHasCard);
   const isAuthenticatedCard = useSelector(selectIsCardAuthenticated);
   const cardSubtitle =
     isCardholder || isAuthenticatedCard

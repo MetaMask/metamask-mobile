@@ -12,6 +12,10 @@ import React, {
   useState,
 } from 'react';
 import { useDispatch } from 'react-redux';
+import {
+  formatChainIdToHex,
+  isNonEvmChainId,
+} from '@metamask/bridge-controller';
 import Animated, { useSharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MetaMetricsEvents } from '../../../core/Analytics';
@@ -51,6 +55,7 @@ import { BridgeSessionProvider } from '../Bridge/providers/BridgeSessionProvider
 import { SwapQuotesProvider } from '../Bridge/providers/SwapQuotesProvider';
 import Engine from '../../../core/Engine';
 import { TokenDetailsSource } from '../TokenDetails/constants/constants';
+import { normalizeTokenAddress } from '../Bridge/utils/tokenUtils';
 
 export type { QuickBuyRootProps } from './types';
 
@@ -145,11 +150,20 @@ const QuickBuyRootInner: React.FC<QuickBuyRootInnerProps> = ({
     }
     track(MetaMetricsEvents.SOCIAL_QUICK_BUY_SHEET_VIEWED, {
       [QuickBuyEventProperties.ASSET_NAME]: target.tokenSymbol,
-      ...buildQuickBuySharedAnalyticsProperties(analyticsContext),
+      ...buildQuickBuySharedAnalyticsProperties({
+        ...analyticsContext,
+        copyTradeOrigin,
+      }),
       [QuickBuyEventProperties.TRADE_TYPE]:
         analyticsContext.traderTradeType ?? openingTradeMode,
     });
-  }, [analyticsContext, openingTradeMode, target.tokenSymbol, track]);
+  }, [
+    analyticsContext,
+    copyTradeOrigin,
+    openingTradeMode,
+    target.tokenSymbol,
+    track,
+  ]);
 
   // The sheet animates itself open on first layout; calling onOpenBottomSheet
   // as well restarts the slide-up from the bottom mid-animation.
@@ -192,6 +206,7 @@ const QuickBuyRootInner: React.FC<QuickBuyRootInnerProps> = ({
       onClose={onClose}
       onOpen={handleSheetOpened}
       isFullscreen
+      keyboardAvoidingViewEnabled={false}
     >
       {isContentReady ? (
         <QuickBuyProvider
@@ -208,7 +223,7 @@ const QuickBuyRootInner: React.FC<QuickBuyRootInnerProps> = ({
         >
           <Box
             testID={QuickBuySheetSelectorsIDs.CONTENT_CONTAINER}
-            twClassName="flex-1"
+            className="flex-1"
             style={hasBottomCta ? undefined : { marginBottom: -bottomInset }}
           >
             <Animated.View
@@ -237,7 +252,7 @@ const QuickBuyRootInner: React.FC<QuickBuyRootInnerProps> = ({
  */
 const QuickBuyRoot: React.FC<QuickBuyRootProps> = ({
   isVisible,
-  target,
+  target: rawTarget,
   onClose,
   features = TOP_TRADERS_QUICK_BUY_FEATURES,
   initialTradeMode,
@@ -247,6 +262,22 @@ const QuickBuyRoot: React.FC<QuickBuyRootProps> = ({
   copyTradeOrigin,
   children,
 }) => {
+  // Native assets are expected as the zero address downstream; Polygon's POL
+  // can arrive as its 0x…1010 contract address instead.
+  const target = useMemo(
+    () =>
+      rawTarget && !isNonEvmChainId(rawTarget.chain)
+        ? {
+            ...rawTarget,
+            tokenAddress: normalizeTokenAddress(
+              rawTarget.tokenAddress,
+              formatChainIdToHex(rawTarget.chain),
+            ),
+          }
+        : rawTarget,
+    [rawTarget],
+  );
+
   useEffect(() => {
     if (!isVisible || !target) {
       return;

@@ -1,5 +1,4 @@
 import { useCallback, useContext } from 'react';
-import { Alert } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../../../core/NavigationService/types';
 import { navigateWithDetails } from '../../../../../../util/navigation/navUtils';
@@ -126,7 +125,6 @@ export function useCardHomeActions({
 
   const handleToggleFreeze = useCallback(async () => {
     if (!isAuthenticated) {
-      navigation.navigate(Routes.CARD.AUTHENTICATION, { showAuthPrompt: true });
       return;
     }
 
@@ -234,7 +232,6 @@ export function useCardHomeActions({
 
   const viewPinAction = useCallback(async () => {
     if (!isAuthenticated) {
-      navigation.navigate(Routes.CARD.AUTHENTICATION, { showAuthPrompt: true });
       return;
     }
     if (isPinLoading) return;
@@ -258,7 +255,6 @@ export function useCardHomeActions({
 
   const setPinAction = useCallback(async () => {
     if (!isAuthenticated) {
-      navigation.navigate(Routes.CARD.AUTHENTICATION, { showAuthPrompt: true });
       return;
     }
     const cardId = data?.card?.id;
@@ -367,14 +363,13 @@ export function useCardHomeActions({
         )
         .build(),
     );
-    if (isAuthenticated) {
-      navigateWithDetails(
-        navigation,
-        createAssetSelectionModalNavigationDetails({}),
-      );
-    } else {
-      navigation.navigate(Routes.CARD.AUTHENTICATION, { showAuthPrompt: true });
+    if (!isAuthenticated) {
+      return;
     }
+    navigateWithDetails(
+      navigation,
+      createAssetSelectionModalNavigationDetails({}),
+    );
   }, [
     isAuthenticated,
     navigation,
@@ -408,13 +403,12 @@ export function useCardHomeActions({
         )
         .build(),
     );
-    if (isAuthenticated) {
-      navigation.navigate(Routes.CARD.SPENDING_LIMIT, {
-        flow: 'manage',
-      });
-    } else {
-      navigation.navigate(Routes.CARD.AUTHENTICATION, { showAuthPrompt: true });
+    if (!isAuthenticated) {
+      return;
     }
+    navigation.navigate(Routes.CARD.SPENDING_LIMIT, {
+      flow: 'manage',
+    });
   }, [
     isAuthenticated,
     navigation,
@@ -433,14 +427,10 @@ export function useCardHomeActions({
         )
         .build(),
     );
-    if (isAuthenticated) {
-      navigation.navigate(Routes.CARD.CONTACT_DETAILS);
-    } else {
-      navigation.navigate(Routes.CARD.AUTHENTICATION, {
-        showAuthPrompt: true,
-        postAuthRedirect: { screen: Routes.CARD.CONTACT_DETAILS },
-      });
+    if (!isAuthenticated) {
+      return;
     }
+    navigation.navigate(Routes.CARD.CONTACT_DETAILS);
   }, [
     activeProviderId,
     createEventBuilder,
@@ -452,6 +442,12 @@ export function useCardHomeActions({
   const digitalWalletInstructionsAction = useCallback(() => {
     navigation.navigate(Routes.CARD.MODALS.ID, {
       screen: Routes.CARD.MODALS.DIGITAL_WALLET_INSTRUCTIONS,
+    });
+  }, [navigation]);
+
+  const howToUseApplePayAction = useCallback(() => {
+    navigation.navigate(Routes.CARD.MODALS.ID, {
+      screen: Routes.CARD.MODALS.APPLE_PAY_USAGE,
     });
   }, [navigation]);
 
@@ -495,27 +491,6 @@ export function useCardHomeActions({
     });
   }, [navigation, trackEvent, createEventBuilder, activeProviderId]);
 
-  const logoutAction = useCallback(() => {
-    Alert.alert(
-      strings('card.card_home.logout_confirmation_title'),
-      strings('card.card_home.logout_confirmation_message'),
-      [
-        {
-          text: strings('card.card_home.logout_confirmation_cancel'),
-          style: 'cancel',
-        },
-        {
-          text: strings('card.card_home.logout_confirmation_confirm'),
-          style: 'destructive',
-          onPress: async () => {
-            await Engine.context.CardController.logout();
-            navigation.goBack();
-          },
-        },
-      ],
-    );
-  }, [navigation]);
-
   const orderMetalCardAction = useCallback(() => {
     trackEvent(
       createEventBuilder(MetaMetricsEvents.CARD_BUTTON_CLICKED)
@@ -557,11 +532,10 @@ export function useCardHomeActions({
         )
         .build(),
     );
-    if (isAuthenticated) {
-      navigation.navigate(Routes.CARD.CASHBACK);
-    } else {
-      navigation.navigate(Routes.CARD.AUTHENTICATION, { showAuthPrompt: true });
+    if (!isAuthenticated) {
+      return;
     }
+    navigation.navigate(Routes.CARD.CASHBACK);
   }, [
     isAuthenticated,
     navigation,
@@ -587,21 +561,18 @@ export function useCardHomeActions({
   const transactionHistoryAction = useCallback(
     (destination: 'card' | 'money') => {
       if (destination === 'money') {
-        navigation.navigate(Routes.HOME_TABS, {
-          screen: Routes.MONEY.ROOT,
-          params: { screen: Routes.MONEY.ACTIVITY },
+        // The top-level Money stack, so back returns to Card Home and the
+        // Money tab keeps its own state.
+        navigation.navigate(Routes.MONEY.ROOT, {
+          screen: Routes.MONEY.ACTIVITY,
         });
         return;
       }
 
-      if (isAuthenticated) {
-        navigation.navigate(Routes.CARD.TRANSACTION_HISTORY);
-      } else {
-        navigation.navigate(Routes.CARD.AUTHENTICATION, {
-          showAuthPrompt: true,
-          postAuthRedirect: { screen: Routes.CARD.TRANSACTION_HISTORY },
-        });
+      if (!isAuthenticated) {
+        return;
       }
+      navigation.navigate(Routes.CARD.TRANSACTION_HISTORY);
     },
     [isAuthenticated, navigation],
   );
@@ -629,9 +600,9 @@ export function useCardHomeActions({
     manageSpendingLimitAction,
     contactDetailsAction,
     digitalWalletInstructionsAction,
+    howToUseApplePayAction,
     unlinkMoneyAccountAction,
     revokeAllowanceAction,
-    logoutAction,
     orderMetalCardAction,
     cashbackAction,
     redeemCreditAction,

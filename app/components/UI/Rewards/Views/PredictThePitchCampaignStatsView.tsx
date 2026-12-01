@@ -13,17 +13,15 @@ import {
   TextVariant,
 } from '@metamask/design-system-react-native';
 import { useSelector } from 'react-redux';
-import HeaderCompactStandard from '../../../../component-library/components-temp/HeaderCompactStandard';
 import ErrorBoundary from '../../../Views/ErrorBoundary';
 import RewardsErrorBanner from '../components/RewardsErrorBanner';
+import CampaignViewHeader from '../components/Campaigns/CampaignViewHeader';
 import PredictThePitchStatsHeader from '../components/Campaigns/PredictThePitchStatsHeader';
 import { StatCell } from '../components/Campaigns/OndoCampaignStatsSummary';
 import { useGetPredictThePitchLeaderboardPosition } from '../hooks/useGetPredictThePitchLeaderboardPosition';
 import { useGetCampaignParticipantStatus } from '../hooks/useGetCampaignParticipantStatus';
 import { strings } from '../../../../../locales/i18n';
-import Routes from '../../../../constants/navigation/Routes';
 import { selectCampaignById } from '../../../../reducers/rewards/selectors';
-import { getCampaignMechanicsButtonProps } from '../utils/campaignHeaderUtils';
 import {
   formatPercentChange,
   formatRewardsTimeOnly,
@@ -133,26 +131,18 @@ const PredictThePitchCampaignStatsView: React.FC = () => {
         style={tw.style('flex-1 bg-default')}
         testID={PREDICT_THE_PITCH_CAMPAIGN_STATS_VIEW_TEST_IDS.CONTAINER}
       >
-        <HeaderCompactStandard
+        <CampaignViewHeader
           title={strings('rewards.predict_the_pitch_campaign.stats_title')}
-          titleProps={{ variant: TextVariant.HeadingSm }}
-          onBack={() => navigation.goBack()}
-          backButtonProps={{ testID: 'predict-the-pitch-stats-back-button' }}
-          endButtonIconProps={getCampaignMechanicsButtonProps(
-            campaign != null,
-            () =>
-              navigation.navigate(Routes.REWARDS_CAMPAIGN_MECHANICS, {
-                campaignId,
-              }),
-            'predict-the-pitch-stats-mechanics-button',
-          )}
-          includesTopInset
+          backButtonTestID="predict-the-pitch-stats-back-button"
+          mechanicsButtonTestID="predict-the-pitch-stats-mechanics-button"
+          hasCampaign={campaign != null}
+          campaignId={campaignId}
         />
         <ScrollView
           showsVerticalScrollIndicator={false}
           contentContainerStyle={tw.style('pb-4')}
         >
-          <Box twClassName="p-4">
+          <Box className="p-4">
             <PredictThePitchStatsHeader
               position={position}
               isLoading={isLoading}
@@ -161,8 +151,8 @@ const PredictThePitchCampaignStatsView: React.FC = () => {
               isCampaignComplete={isCampaignComplete}
             />
           </Box>
-          <Box twClassName="my-1 border-b border-border-muted" />
-          <Box twClassName="p-4 gap-3">
+          <Box className="my-1 border-b border-border-muted" />
+          <Box className="gap-3 p-4">
             <Text variant={TextVariant.HeadingMd}>
               {strings('rewards.predict_the_pitch_campaign.performance_title')}
             </Text>
@@ -210,13 +200,13 @@ const PredictThePitchCampaignStatsView: React.FC = () => {
                   }
                 />
               ) : (
-                <Box twClassName="flex-1" />
+                <Box className="flex-1" />
               )}
             </Box>
 
             {showQualifiedCard && (
               <Box
-                twClassName="bg-muted rounded-xl p-4 gap-2"
+                className="gap-2 rounded-xl bg-muted p-4"
                 testID={
                   PREDICT_THE_PITCH_CAMPAIGN_STATS_VIEW_TEST_IDS.QUALIFIED_CARD
                 }
@@ -242,7 +232,7 @@ const PredictThePitchCampaignStatsView: React.FC = () => {
 
             {showQualifyForRankCard && (
               <Box
-                twClassName="bg-muted rounded-xl p-4 gap-2"
+                className="gap-2 rounded-xl bg-muted p-4"
                 testID={
                   PREDICT_THE_PITCH_CAMPAIGN_STATS_VIEW_TEST_IDS.QUALIFY_FOR_RANK_CARD
                 }

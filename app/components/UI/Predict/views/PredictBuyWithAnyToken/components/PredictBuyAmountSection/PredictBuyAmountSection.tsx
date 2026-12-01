@@ -3,6 +3,7 @@ import {
   BoxAlignItems,
   BoxFlexDirection,
   BoxJustifyContent,
+  FontWeight,
   Text,
   TextColor,
   TextVariant,
@@ -69,7 +70,7 @@ const PredictBuyAmountSection = ({
 
   return (
     <>
-      <Box twClassName="text-center leading-[72px]">
+      <Box className="text-center leading-[72px]">
         <PredictAmountDisplay
           amount={currentValueUSDString}
           onPress={() =>
@@ -80,7 +81,7 @@ const PredictBuyAmountSection = ({
         />
       </Box>
       {!hideAvailableBalance && (
-        <Box twClassName="text-center mt-2">
+        <Box className="mt-2 text-center">
           {isBalanceLoading ? (
             <Skeleton width={120} height={20} />
           ) : (
@@ -88,7 +89,7 @@ const PredictBuyAmountSection = ({
               <Text
                 variant={TextVariant.BodyMd}
                 color={TextColor.TextAlternative}
-                twClassName="text-center"
+                className="text-center"
               >
                 {`${strings('predict.order.available')}: `}
                 {availableBalanceDisplay}
@@ -101,11 +102,11 @@ const PredictBuyAmountSection = ({
         flexDirection={BoxFlexDirection.Row}
         alignItems={BoxAlignItems.Center}
         justifyContent={BoxJustifyContent.Center}
-        twClassName="mt-2"
+        className="mt-2"
       >
         <Text
-          variant={TextVariant.BodyLg}
-          twClassName="font-medium"
+          variant={TextVariant.BodyMd}
+          fontWeight={FontWeight.Medium}
           color={TextColor.SuccessDefault}
         >
           {`${strings('predict.order.to_win')} `}
@@ -114,8 +115,8 @@ const PredictBuyAmountSection = ({
           <Skeleton width={80} height={24} style={tw.style('rounded-md')} />
         ) : (
           <Text
-            variant={TextVariant.BodyLg}
-            twClassName="font-medium"
+            variant={TextVariant.BodyMd}
+            fontWeight={FontWeight.Medium}
             color={TextColor.SuccessDefault}
           >
             {formatPrice(toWin, {

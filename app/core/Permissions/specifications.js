@@ -1,9 +1,7 @@
-///: BEGIN:ONLY_INCLUDE_IF(snaps)
 import {
   caveatSpecifications as snapsCaveatsSpecifications,
   endowmentCaveatSpecifications as snapsEndowmentCaveatSpecifications,
 } from '@metamask/snaps-rpc-methods';
-///: END:ONLY_INCLUDE_IF
 import { RestrictedMethods } from './constants';
 import {
   caip25CaveatBuilder,
@@ -68,10 +66,8 @@ export const getCaveatSpecifications = ({
     isNonEvmScopeSupported,
     getNonEvmAccountAddresses,
   }),
-  ///: BEGIN:ONLY_INCLUDE_IF(snaps)
   ...snapsCaveatsSpecifications,
   ...snapsEndowmentCaveatSpecifications,
-  ///: END:ONLY_INCLUDE_IF
 });
 
 /**
@@ -122,7 +118,6 @@ export const unrestrictedMethods = Object.freeze([
   'eth_newPendingTransactionFilter',
   'eth_protocolVersion',
   'eth_sendRawTransaction',
-  'eth_signTypedData_v1',
   'eth_submitHashrate',
   'eth_submitWork',
   'eth_syncing',
@@ -145,13 +140,8 @@ export const unrestrictedMethods = Object.freeze([
   'eth_requestAccounts',
   'eth_coinbase',
   'parity_defaultAccount',
-  'eth_sendTransaction',
-  'personal_sign',
   'personal_ecRecover',
   'parity_checkRequest',
-  'eth_signTypedData',
-  'eth_signTypedData_v3',
-  'eth_signTypedData_v4',
   'web3_clientVersion',
   'wallet_scanQRCode',
   'wallet_watchAsset',
@@ -160,10 +150,8 @@ export const unrestrictedMethods = Object.freeze([
   'metamask_logWeb3ShimUsage',
   'wallet_switchEthereumChain',
   'wallet_addEthereumChain',
-  'wallet_sendCalls',
   'wallet_getCallsStatus',
   'wallet_getCapabilities',
-  ///: BEGIN:ONLY_INCLUDE_IF(snaps)
   'wallet_getAllSnaps',
   'wallet_getSnaps',
   'wallet_requestSnaps',
@@ -192,5 +180,4 @@ export const unrestrictedMethods = Object.freeze([
   'snap_closeWebSocket',
   'snap_getWebSockets',
   'snap_messengerCall',
-  ///: END:ONLY_INCLUDE_IF
 ]);

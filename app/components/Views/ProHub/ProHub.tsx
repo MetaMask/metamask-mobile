@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo } from 'react';
-import { ScrollView } from 'react-native';
+import { AccessibilityInfo, ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { useSelector } from 'react-redux';
@@ -10,12 +10,10 @@ import {
   BoxFlexDirection,
   BoxJustifyContent,
   Button,
-  ButtonIcon,
   ButtonSize,
   ButtonVariant,
   FontFamily,
   FontWeight,
-  HeaderBase,
   Icon,
   IconColor,
   IconName,
@@ -34,17 +32,26 @@ import AlsoIncludedRow from './components/AlsoIncludedRow';
 import MembershipBanner from './components/MembershipBanner';
 import { MembershipAlertAction } from './components/MembershipBanner/MembershipBanner.utils';
 import { useMembershipBannerModel } from './hooks/useMembershipBannerModel';
+import { useResumeMembership } from './hooks/useResumeMembership';
+import { useOpenMembershipAddFunds } from './hooks/useOpenMembershipAddFunds';
+import { useHasProMembership } from '../../../hooks/useHasProMembership';
 import {
-  MoneyAccountPlusAccess,
-  useMoneyAccountPlusAccess,
+  MoneyAccountPlusEntry,
+  resolveMoneyAccountPlusEntry,
+  useMoneyAccountPlusAccessState,
 } from '../../../hooks/useMoneyAccountPlusAccess';
-import { selectIsMoneyAccountPlusTrialing } from '../../../selectors/subscriptionController';
+import {
+  selectIsMoneyAccountPlusAnnual,
+  selectIsMoneyAccountPlusTrialing,
+} from '../../../selectors/subscriptionController';
+import { selectGlassHeadersEnabled } from '../../../selectors/featureFlagController/glassHeaders';
 import { useMoneyAccountSinceInceptionInterest } from '../../UI/Money/hooks/useMoneyAccountInterest';
 import useMoneyPremiumAccountInterest from '../../UI/Money/hooks/useMoneyPremiumAccountInterest';
 import useMoneyPremiumVaultRate from '../../UI/Money/hooks/useMoneyPremiumVaultRate';
 import { formatCombinedSinceInceptionInterest } from '../../UI/Money/utils/formatCombinedSinceInceptionInterest';
 import PhysicalCardBanner from './components/PhysicalCardBanner';
 import MemberPricingOnTrades from './components/MemberPricingOnTrades';
+import HeaderBaseGlass from '../../../component-library/components-temp/HeaderBaseGlass';
 
 const formatPercent = (value: number): string => `${value}%`;
 
@@ -68,14 +75,14 @@ const StatRow = ({
     alignItems={BoxAlignItems.Center}
     justifyContent={BoxJustifyContent.Between}
     testID={testID}
-    twClassName="py-1"
+    className="py-1"
   >
     <Box
       flexDirection={BoxFlexDirection.Row}
       alignItems={BoxAlignItems.Center}
-      twClassName="gap-x-2"
+      className="gap-x-2"
     >
-      <Box twClassName="w-8 h-8 rounded-full bg-background-section items-center justify-center">
+      <Box className="size-8 items-center justify-center rounded-full bg-background-section">
         <Icon
           name={iconName}
           size={IconSize.Sm}
@@ -113,9 +120,19 @@ const StatRow = ({
 const ProHub = () => {
   const navigation = useNavigation<AppNavigationProp>();
   const tw = useTailwind();
-  const { model: membershipBanner } = useMembershipBannerModel();
-  const proAccess = useMoneyAccountPlusAccess();
+  const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
+  const { model: membershipBanner, subscription } = useMembershipBannerModel();
+  const { openAddFunds, isCheckingBalance } = useOpenMembershipAddFunds();
+  const {
+    resumeMembership,
+    isResuming,
+    errorMessage: resumeErrorMessage,
+  } = useResumeMembership();
+  const { access: proAccess, isSubscriptionsSettled } =
+    useMoneyAccountPlusAccessState();
+  const hasMembership = useHasProMembership();
   const isTrialing = useSelector(selectIsMoneyAccountPlusTrialing);
+  const isAnnual = useSelector(selectIsMoneyAccountPlusAnnual);
   const { sinceInceptionQuery: premiumSinceInceptionQuery } =
     useMoneyPremiumAccountInterest();
   const baseSinceInceptionQuery = useMoneyAccountSinceInceptionInterest();
@@ -140,39 +157,77 @@ const ProHub = () => {
     ],
   );
   const moneyBalanceApy = ratePercentFormatted ?? '—';
-  const showHubContent = proAccess === MoneyAccountPlusAccess.Subscriber;
+  // Same settled flag as the Orange row. Access can already be Subscriber
+  // from a leftover entitlement while the subscriptions refetch is in flight.
+  const entry = resolveMoneyAccountPlusEntry({
+    access: proAccess,
+    hasMembership,
+    isSubscriptionsSettled,
+  });
+  // A cached membership is enough to render the hub. Access stays Unknown
+  // for past-due, awaiting-funds, and unpaid plans until the subscriptions
+  // query settles, and a failed refresh would otherwise leave only the header.
+  const showHubContent = entry === MoneyAccountPlusEntry.Hub;
 
   const handleBack = useCallback(() => {
     navigation.goBack();
   }, [navigation]);
 
-  // Subscriber access stays, including a paused plan. Unknown access waits for
-  // the first fetch. A cached last plan does not keep an eligible user here.
+  // Statuses the hub banner can show stay, including in a blocked country,
+  // so a member can still cancel. Unknown access waits for the first fetch.
+  // A canceled, incomplete, or missing plan leaves.
   useEffect(() => {
-    if (proAccess === MoneyAccountPlusAccess.Unknown || showHubContent) {
+    if (
+      entry === MoneyAccountPlusEntry.Hub ||
+      entry === MoneyAccountPlusEntry.Pending
+    ) {
       return;
     }
     navigation.goBack();
-  }, [navigation, proAccess, showHubContent]);
+  }, [entry, navigation]);
 
   const handleManageMembership = useCallback(() => {
     navigation.navigate(Routes.PRO_HUB.MEMBERSHIP);
   }, [navigation]);
 
+  // Card is inside Home. Naming it here keeps the accounts menu, which is
+  // still the Home screen under Pro Hub, from appearing before the card.
   const handleGetCard = useCallback(() => {
-    navigation.navigate(Routes.CARD.ROOT);
+    navigation.navigate(Routes.ONBOARDING.HOME_NAV, {
+      screen: Routes.CARD.ROOT,
+    });
   }, [navigation]);
+
+  // Live regions miss users whose focus stays on the banner action.
+  useEffect(() => {
+    if (!isResuming) {
+      return;
+    }
+    AccessibilityInfo.announceForAccessibility(
+      strings('pro_hub.membership.resume_in_progress'),
+    );
+  }, [isResuming]);
+
+  useEffect(() => {
+    if (!resumeErrorMessage) {
+      return;
+    }
+    AccessibilityInfo.announceForAccessibility(resumeErrorMessage);
+  }, [resumeErrorMessage]);
 
   const handleMembershipAlertAction = useCallback(
     (action: MembershipAlertAction) => {
       switch (action) {
         case MembershipAlertAction.AddFunds:
-          navigation.navigate(Routes.MONEY.MODALS.ROOT, {
-            screen: Routes.MONEY.MODALS.ADD_MONEY_SHEET,
-          });
+          void openAddFunds(subscription);
           return;
         case MembershipAlertAction.Renew:
           navigation.navigate(Routes.PRO_SUBSCRIPTION.ROOT);
+          return;
+        case MembershipAlertAction.Resume:
+          // A period-end cancel is still a membership, so the subscription
+          // screen would send the user straight back. Uncancel here instead.
+          void resumeMembership();
           return;
         default: {
           const unexpectedAction: never = action;
@@ -180,7 +235,7 @@ const ProHub = () => {
         }
       }
     },
-    [navigation],
+    [navigation, openAddFunds, resumeMembership, subscription],
   );
 
   return (
@@ -189,46 +244,48 @@ const ProHub = () => {
       edges={['top', 'bottom']}
       testID={ProHubTestIds.CONTAINER}
     >
-      <HeaderBase
+      <HeaderBaseGlass
+        isGlass={isGlassHeader}
+        isFloating={false}
         testID={ProHubTestIds.HEADER_ROOT}
         twClassName="px-4"
-        startAccessory={
-          <ButtonIcon
-            iconName={IconName.ArrowLeft}
-            onPress={handleBack}
-            accessibilityLabel={strings('navigation.back')}
-            testID={ProHubTestIds.BACK_BUTTON}
-          />
-        }
-        endAccessory={
-          <ButtonIcon
-            iconName={IconName.Setting}
-            onPress={handleManageMembership}
-            accessibilityLabel={strings('pro_hub.manage')}
-            testID={ProHubTestIds.MANAGE_PLANS_BUTTON}
-          />
-        }
+        startButtonIconProps={{
+          iconName: IconName.ArrowLeft,
+          onPress: handleBack,
+          accessibilityLabel: strings('navigation.back'),
+          testID: ProHubTestIds.BACK_BUTTON,
+        }}
+        endButtonIconProps={[
+          {
+            iconName: IconName.Setting,
+            onPress: handleManageMembership,
+            accessibilityLabel: strings('pro_hub.manage'),
+            testID: ProHubTestIds.MANAGE_PLANS_BUTTON,
+          },
+        ]}
       >
         {strings('pro_hub.title')}
-      </HeaderBase>
+      </HeaderBaseGlass>
 
       {showHubContent && (
         <ScrollView
           contentContainerStyle={tw.style('px-4 pt-2 pb-10')}
           showsVerticalScrollIndicator={false}
         >
-          <Box twClassName="w-full mb-4 gap-y-4">
+          <Box className="mb-4 w-full gap-y-4">
             <MembershipBanner
               testID={ProHubTestIds.MEMBERSHIP_BANNER}
               model={membershipBanner}
               onAction={handleMembershipAlertAction}
+              isActionBusy={isResuming || isCheckingBalance}
+              actionErrorMessage={resumeErrorMessage}
             />
 
             <Box
-              twClassName="gap-y-4"
+              className="gap-y-4"
               testID={ProHubTestIds.LIFETIME_EARNINGS_SECTION}
             >
-              <Box twClassName="gap-y-1">
+              <Box className="gap-y-1">
                 <Text
                   variant={TextVariant.BodySm}
                   fontWeight={FontWeight.Medium}
@@ -245,7 +302,7 @@ const ProHub = () => {
                 </Text>
               </Box>
 
-              <Box twClassName="gap-y-4">
+              <Box className="gap-y-4">
                 <StatRow
                   iconName={IconName.TrendUp}
                   label={strings('pro_hub.money_balance', {
@@ -267,20 +324,24 @@ const ProHub = () => {
             </Box>
           </Box>
 
-          <PhysicalCardBanner
-            onPress={isTrialing ? undefined : handleGetCard}
-            isSubscriptionTrialing={isTrialing}
-            cashbackRate={formatPercent(MOCK_PRO_HUB_STATS.musdBackRate)}
-          />
+          {isAnnual && (
+            <>
+              <PhysicalCardBanner
+                onPress={isTrialing ? undefined : handleGetCard}
+                isSubscriptionTrialing={isTrialing}
+                cashbackRate={formatPercent(MOCK_PRO_HUB_STATS.musdBackRate)}
+              />
 
-          <SectionDivider marginVertical={5} />
+              <SectionDivider marginVertical={5} />
+            </>
+          )}
 
           <MemberPricingOnTrades />
 
           <SectionDivider marginVertical={5} />
 
           <Box testID={ProHubTestIds.ALSO_INCLUDED_SECTION}>
-            <Box twClassName="gap-y-6">
+            <Box className="gap-y-6">
               <Text
                 variant={TextVariant.HeadingMd}
                 fontWeight={FontWeight.Bold}
@@ -288,7 +349,7 @@ const ProHub = () => {
               >
                 {strings('pro_hub.also_included.title')}
               </Text>
-              <Box twClassName="gap-y-3">
+              <Box className="gap-y-3">
                 {ALSO_INCLUDED_ITEMS.map((item) => (
                   <AlsoIncludedRow
                     key={item.id}
@@ -298,14 +359,14 @@ const ProHub = () => {
                 ))}
               </Box>
             </Box>
-            <SectionDivider twClassName="mb-8" />
+            <SectionDivider className="mb-8" />
             <Button
               variant={ButtonVariant.Secondary}
               size={ButtonSize.Lg}
               onPress={handleManageMembership}
               isFullWidth
               testID={ProHubTestIds.MANAGE_BUTTON}
-              twClassName="mb-8"
+              className="mb-8"
             >
               {strings('pro_hub.manage_membership')}
             </Button>

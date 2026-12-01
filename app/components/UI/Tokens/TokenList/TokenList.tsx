@@ -61,7 +61,7 @@ interface TokenListProps {
 const wrapEdgeNode = (
   node: React.ReactElement | undefined,
   isFullView: boolean,
-) => (isFullView && node ? <Box twClassName="-mx-4">{node}</Box> : node);
+) => (isFullView && node ? <Box className="-mx-4">{node}</Box> : node);
 
 const TokenListComponent = ({
   tokenKeys,
@@ -114,9 +114,10 @@ const TokenListComponent = ({
       SCROLL_TO_TOKEN_EVENT,
       ({ address, chainId }: { address: string; chainId: string }) => {
         // Find the index of the token in the display list
+        const eventAddress = address?.toLowerCase();
         const tokenIndex = displayTokenKeys.findIndex(
           (item) =>
-            item.address?.toLowerCase() === address?.toLowerCase() &&
+            item.address?.toLowerCase() === eventAddress &&
             item.chainId === chainId,
         );
 
@@ -127,11 +128,13 @@ const TokenListComponent = ({
         // For FlashList mode, use scrollToIndex
         if (isFullView) {
           if (listRef.current) {
-            listRef.current.scrollToIndex({
-              index: tokenIndex,
-              animated: true,
-              viewPosition: 0.5, // Center the item in the viewport
-            });
+            listRef.current
+              .scrollToIndex({
+                index: tokenIndex,
+                animated: true,
+                viewPosition: 0.5, // Center the item in the viewport
+              })
+              .catch(() => undefined);
           }
         } else {
           // For .map() mode, emit event with index for parent ScrollView to handle
@@ -194,7 +197,7 @@ const TokenListComponent = ({
 
   const tokenList = !isFullView ? (
     <Box
-      twClassName={'bg-default'}
+      className={'bg-default'}
       testID={WalletViewSelectorsIDs.TOKENS_CONTAINER_LIST}
       accessible={false}
     >
@@ -215,7 +218,7 @@ const TokenListComponent = ({
         />
       ))}
       {shouldShowViewAllButton && (
-        <Box twClassName="pt-3 pb-9">
+        <Box className="pb-9 pt-3">
           <Button
             variant={ButtonVariant.Secondary}
             onPress={handleViewAllTokens}
@@ -229,13 +232,15 @@ const TokenListComponent = ({
       {listFooterComponent}
     </Box>
   ) : (
-    <Box twClassName={'flex-1 bg-default'}>
+    <Box className={'flex-1 bg-default'}>
       <FlashList
         showsVerticalScrollIndicator={false}
         ref={listRef}
         testID={WalletViewSelectorsIDs.TOKENS_CONTAINER_LIST}
         data={displayTokenKeys}
         removeClippedSubviews={false}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
         renderItem={renderTokenListItem}
         keyExtractor={(item, idx) => `${getTokenKey(item)}-${idx}`}
         refreshControl={
