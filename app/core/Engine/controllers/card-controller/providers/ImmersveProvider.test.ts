@@ -1708,6 +1708,48 @@ describe('ImmersveProvider', () => {
       );
     });
 
+    it('keeps the add_funds action for a frozen card', async () => {
+      const { provider, service } = createProvider();
+      service.get.mockImplementation(
+        routeGet({
+          cards: { items: [activeCard] },
+          cardDetail: {
+            ...activeCardDetail,
+            isBlocked: true,
+            unfreezeAllowed: true,
+          },
+          fundingSource: fundingSourceDetail,
+        }),
+      );
+
+      const data = await provider.getCardHomeData('0xabc', TOKENS);
+
+      expect(data.card?.status).toBe(CardStatus.FROZEN);
+      expect(data.actions).toStrictEqual([
+        { type: 'add_funds', enabled: true },
+      ]);
+    });
+
+    it('omits the add_funds action for a blocked card', async () => {
+      const { provider, service } = createProvider();
+      service.get.mockImplementation(
+        routeGet({
+          cards: { items: [activeCard] },
+          cardDetail: {
+            ...activeCardDetail,
+            isBlocked: true,
+            unfreezeAllowed: false,
+          },
+          fundingSource: fundingSourceDetail,
+        }),
+      );
+
+      const data = await provider.getCardHomeData('0xabc', TOKENS);
+
+      expect(data.card?.status).toBe(CardStatus.BLOCKED);
+      expect(data.actions).toStrictEqual([]);
+    });
+
     it('maps a Money account funding source to vmUSD on Monad', async () => {
       const moneyAccountAddress = '0x000000000000000000000000000000000000dEaD';
       const { provider, service } = createProvider(PROGRAM_CONFIG, {
