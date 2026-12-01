@@ -10,6 +10,7 @@ import {
   ledgerSignTypedMessage,
   openEthereumAppOnLedger,
   setHDPath,
+  unlockLedgerAccountByAddress,
   unlockLedgerWalletAccount,
   checkAccountNameExists,
 } from './Ledger';
@@ -78,6 +79,7 @@ const MockRemoveAccountsFromPermissions = jest.mocked(
 // (e.g. `getAppNameAndVersion`, `openEthApp`), so they need to be jest mocks.
 const mockBridge = {
   getAppNameAndVersion: jest.fn(),
+  getPublicKey: jest.fn(),
   updateTransportMethod: jest.fn(),
   openEthApp: jest.fn(),
   closeApps: jest.fn(),
@@ -482,6 +484,87 @@ describe('Ledger core', () => {
 
       const value = await getDeviceId();
       expect(value).toBe('deviceId');
+    });
+  });
+
+  describe('unlockLedgerAccountByAddress', () => {
+    const accountAddress = '0x1234567890AbCdEf1234567890aBcDeF12345678';
+    const unprefixedAddress = '1234567890abcdef1234567890abcdef12345678';
+    const derivationPath = "m/44'/60'/0'/0/5";
+
+    function mockStoredAccount(address = accountAddress) {
+      return jest.spyOn(ledgerKeyring, 'getAccounts').mockResolvedValue([
+        {
+          address,
+          options: { entropy: { derivationPath } },
+        } as unknown as Awaited<
+          ReturnType<typeof ledgerKeyring.getAccounts>
+        >[number],
+      ]);
+    }
+
+    function mockDerivedAddress(address: string) {
+      mockBridge.getPublicKey.mockResolvedValueOnce({
+        publicKey: 'pub',
+        chainCode: 'chain',
+        address,
+      });
+    }
+
+    it("derives the account's recorded path on the bridge", async () => {
+      mockStoredAccount();
+      mockDerivedAddress(unprefixedAddress);
+
+      await expect(
+        unlockLedgerAccountByAddress(accountAddress.toLowerCase()),
+      ).resolves.toBeUndefined();
+
+      expect(mockBridge.getPublicKey).toHaveBeenCalledTimes(1);
+      expect(mockBridge.getPublicKey).toHaveBeenCalledWith({
+        hdPath: "44'/60'/0'/0/5",
+      });
+    });
+
+    it('calls the bridge only after the withKeyringV2 callback has returned', async () => {
+      mockStoredAccount();
+      mockDerivedAddress(unprefixedAddress);
+      MockEngine.context.KeyringController.withKeyringV2.mockImplementationOnce(
+        async (_selector, operation) => {
+          const result = await operation({
+            keyring: ledgerKeyring,
+            metadata: { id: '1234', name: '' },
+          });
+          expect(mockBridge.getPublicKey).not.toHaveBeenCalled();
+          return result;
+        },
+      );
+
+      await unlockLedgerAccountByAddress(accountAddress);
+
+      expect(mockBridge.getPublicKey).toHaveBeenCalledTimes(1);
+    });
+
+    it('rejects with the seed-mismatch error when the device derives a different address', async () => {
+      mockStoredAccount();
+      mockDerivedAddress('abcdef1234567890abcdef1234567890abcdef12');
+
+      await expect(
+        unlockLedgerAccountByAddress(accountAddress.toLowerCase()),
+      ).rejects.toThrow(
+        'Ledger: Account 0x1234567890abcdef1234567890abcdef12345678 does not belong to the connected device',
+      );
+    });
+
+    it('rejects with the not-found error when no stored account matches', async () => {
+      jest.spyOn(ledgerKeyring, 'getAccounts').mockResolvedValue([]);
+
+      await expect(
+        unlockLedgerAccountByAddress(accountAddress.toLowerCase()),
+      ).rejects.toThrow(
+        "Ledger: Account for address '0x1234567890abcdef1234567890abcdef12345678' not found",
+      );
+
+      expect(mockBridge.getPublicKey).not.toHaveBeenCalled();
     });
   });
 

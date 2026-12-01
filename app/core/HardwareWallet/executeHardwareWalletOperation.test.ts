@@ -2,6 +2,7 @@ import { executeHardwareWalletOperation } from './executeHardwareWalletOperation
 
 const mockGetDeviceIdForAddress = jest.fn();
 const mockIsUserCancellation = jest.fn().mockReturnValue(false);
+const mockVerifyLedgerAccountOwnership = jest.fn().mockResolvedValue(undefined);
 
 jest.mock('./helpers', () => ({
   getDeviceIdForAddress: (...args: unknown[]) =>
@@ -10,6 +11,11 @@ jest.mock('./helpers', () => ({
 
 jest.mock('./errors', () => ({
   isUserCancellation: (...args: unknown[]) => mockIsUserCancellation(...args),
+}));
+
+jest.mock('./verifyLedgerAccountOwnership', () => ({
+  verifyLedgerAccountOwnership: (...args: unknown[]) =>
+    mockVerifyLedgerAccountOwnership(...args),
 }));
 
 describe('executeHardwareWalletOperation', () => {
@@ -38,6 +44,7 @@ describe('executeHardwareWalletOperation', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockGetDeviceIdForAddress.mockResolvedValue('device-123');
+    mockVerifyLedgerAccountOwnership.mockResolvedValue(undefined);
     ensureDeviceReady.mockResolvedValue(true);
     execute.mockResolvedValue(undefined);
     onError.mockResolvedValue(false);
@@ -107,6 +114,48 @@ describe('executeHardwareWalletOperation', () => {
       false,
     );
 
+    expect(showAwaitingConfirmation).not.toHaveBeenCalled();
+    expect(execute).not.toHaveBeenCalled();
+    expect(onRejected).toHaveBeenCalledTimes(1);
+  });
+
+  it('verifies account ownership before the awaiting sheet and execute for a Ledger address', async () => {
+    await expect(executeHardwareWalletOperation(baseOptions)).resolves.toBe(
+      true,
+    );
+
+    expect(mockVerifyLedgerAccountOwnership).toHaveBeenCalledWith('0x123');
+    expect(ensureDeviceReady.mock.invocationCallOrder[0]).toBeLessThan(
+      mockVerifyLedgerAccountOwnership.mock.invocationCallOrder[0],
+    );
+    expect(
+      mockVerifyLedgerAccountOwnership.mock.invocationCallOrder[0],
+    ).toBeLessThan(showAwaitingConfirmation.mock.invocationCallOrder[0]);
+    expect(showAwaitingConfirmation.mock.invocationCallOrder[0]).toBeLessThan(
+      execute.mock.invocationCallOrder[0],
+    );
+  });
+
+  it('skips ownership verification when no device id resolves', async () => {
+    mockGetDeviceIdForAddress.mockResolvedValue(undefined);
+
+    await expect(executeHardwareWalletOperation(baseOptions)).resolves.toBe(
+      true,
+    );
+
+    expect(mockVerifyLedgerAccountOwnership).not.toHaveBeenCalled();
+    expect(execute).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the hardware wallet error, rejects and returns false when ownership verification fails', async () => {
+    const ownershipError = new Error('wrong seed');
+    mockVerifyLedgerAccountOwnership.mockRejectedValueOnce(ownershipError);
+
+    await expect(executeHardwareWalletOperation(baseOptions)).resolves.toBe(
+      false,
+    );
+
+    expect(showHardwareWalletError).toHaveBeenCalledWith(ownershipError);
     expect(showAwaitingConfirmation).not.toHaveBeenCalled();
     expect(execute).not.toHaveBeenCalled();
     expect(onRejected).toHaveBeenCalledTimes(1);

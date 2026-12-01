@@ -1,5 +1,6 @@
 import { getDeviceIdForAddress } from './helpers';
 import { isUserCancellation } from './errors';
+import { verifyLedgerAccountOwnership } from './verifyLedgerAccountOwnership';
 
 /**
  * Operation type accepted by {@link executeHardwareWalletOperation}.
@@ -98,6 +99,11 @@ export async function executeHardwareWalletOperation({
     if (!isReady) {
       await rejectOnce();
       return false;
+    }
+
+    // Only Ledger accounts resolve a device id; QR wallets have nothing to check.
+    if (deviceId) {
+      await verifyLedgerAccountOwnership(address);
     }
 
     if (showConfirmation) {

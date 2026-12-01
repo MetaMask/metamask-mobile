@@ -283,11 +283,15 @@ export const LOCAL_MESSAGE_PATTERNS: {
     // Keyring/dedup path: the derived account for this index belongs to a
     // different device/seed than the one currently connected. Also matches the
     // add-account guard message (hardware_wallet.errors.wrong_device).
+    // The "right address" patterns are the keyring's post-signature checks
+    // (personal sign, typed data, EIP-7702).
     // MUST stay above the generic 'disconnected' entry: the localized
     // wrong-device copy contains "Disconnect it and connect…", which would
     // otherwise shadow this and misroute to DeviceDisconnected.
     patterns: [
       'does not belong to the connected device',
+      'doesnt match the right address',
+      'does not match the right address',
       'not the correct device',
     ],
     code: ErrorCode.DeviceUsedElsewhere,
