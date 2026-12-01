@@ -2197,7 +2197,7 @@
   },
   "app/components/UI/Bridge/hooks/useTokensWithBalance/index.ts": {
     "typescript/no-unnecessary-type-assertion": {
-      "count": 2
+      "count": 1
     },
     "typescript/prefer-nullish-coalescing": {
       "count": 2
@@ -7437,16 +7437,6 @@
       "count": 1
     }
   },
-  "app/components/UI/Perps/hooks/usePerpsMarketForAsset.test.ts": {
-    "typescript/promise-function-async": {
-      "count": 1
-    }
-  },
-  "app/components/UI/Perps/hooks/usePerpsMarketForAsset.ts": {
-    "typescript/no-floating-promises": {
-      "count": 1
-    }
-  },
   "app/components/UI/Perps/hooks/usePerpsMarketHeaderActions.ts": {
     "typescript/prefer-nullish-coalescing": {
       "count": 1
@@ -10651,9 +10641,6 @@
     }
   },
   "app/components/UI/Ramp/Views/NativeFlow/KycProcessing.tsx": {
-    "typescript/no-floating-promises": {
-      "count": 3
-    },
     "typescript/no-misused-promises": {
       "count": 2
     },
@@ -10694,9 +10681,6 @@
     }
   },
   "app/components/UI/Ramp/Views/NativeFlow/OtpCode.tsx": {
-    "typescript/no-floating-promises": {
-      "count": 2
-    },
     "typescript/no-misused-promises": {
       "count": 3
     },
@@ -13693,9 +13677,6 @@
     }
   },
   "app/components/UI/TokenDetails/hooks/useTokenAtomicActions.ts": {
-    "typescript/no-floating-promises": {
-      "count": 1
-    },
     "typescript/no-unnecessary-type-assertion": {
       "count": 2
     },

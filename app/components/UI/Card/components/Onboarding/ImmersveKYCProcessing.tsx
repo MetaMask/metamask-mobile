@@ -297,7 +297,7 @@ const KycIdentityLayout = ({
             <Box
               alignItems={BoxAlignItems.Center}
               justifyContent={BoxJustifyContent.Center}
-              twClassName="mb-5 w-full overflow-hidden"
+              className="mb-5 w-full overflow-hidden"
               testID="immersve-kyc-processing-illustration"
             >
               <ImmersveVerifyingIdentityAnimation />
@@ -308,16 +308,16 @@ const KycIdentityLayout = ({
           <Text
             variant={TextVariant.BodyMd}
             color={TextColor.TextAlternative}
-            twClassName="mt-4 text-center"
+            className="mt-4 text-center"
             testID="immersve-kyc-processing-reason"
           >
             {reasonLines[0]}
           </Text>
         ) : null}
         {reasonLines.length > 1 ? (
-          <Box twClassName="mt-4 gap-2" testID="immersve-kyc-processing-reason">
+          <Box className="mt-4 gap-2" testID="immersve-kyc-processing-reason">
             {reasonLines.map((line) => (
-              <Box key={line} twClassName="flex-row gap-2">
+              <Box key={line} className="flex-row gap-2">
                 <Text
                   variant={TextVariant.BodyMd}
                   color={TextColor.TextAlternative}
@@ -327,7 +327,7 @@ const KycIdentityLayout = ({
                 <Text
                   variant={TextVariant.BodyMd}
                   color={TextColor.TextAlternative}
-                  twClassName="flex-1"
+                  className="flex-1"
                 >
                   {line}
                 </Text>
@@ -337,7 +337,7 @@ const KycIdentityLayout = ({
         ) : null}
       </ScrollView>
       {buttonLabel ? (
-        <Box twClassName="gap-2 px-4 pb-2 pt-4">
+        <Box className="gap-2 px-4 pb-2 pt-4">
           <Button
             variant={ButtonVariant.Primary}
             size={ButtonSize.Lg}

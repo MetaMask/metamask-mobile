@@ -148,7 +148,7 @@ app/components/Views/confirmations/hooks/useMaxValueRefresher.test.ts     @MetaM
 
 # Wallet integrations Team
 app/components/Approvals/WalletConnectApproval/             @MetaMask/wallet-integrations
-app/components/Views/SDK/                                   @MetaMask/wallet-integrations
+app/components/Views/SDK/                                   @MetaMask/mobile-platform
 app/components/Views/WalletConnectSessions/                 @MetaMask/wallet-integrations
 
 # Accounts Team

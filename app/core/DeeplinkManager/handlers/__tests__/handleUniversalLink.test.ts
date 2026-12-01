@@ -1138,7 +1138,7 @@ describe('handleUniversalLink', () => {
       };
       const intent: DeeplinkIntent = {
         target: {
-          type: 'home-tab',
+          type: 'main-stack',
           routeName: 'BrowserTabHome',
         },
       };
