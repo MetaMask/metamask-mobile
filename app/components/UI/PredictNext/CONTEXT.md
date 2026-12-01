@@ -69,6 +69,9 @@ _Avoid:_ Simplified browse status, Event status.
 **Position.** A Predict User's holdings in one Outcome, measured in shares.
 _Avoid:_ Bet, wager, stake.
 
+**Share.** One unit of a binary Market Position, priced between $0 and $1 and paying $1 if its Outcome wins. User-facing copy always says shares, never contracts. Code, API fields, and backend schemas may keep `contracts` where they map to the wire contract.
+_Avoid:_ Contract (in user-facing copy).
+
 **Order.** A request to buy or sell Outcome shares at a specified price.
 _Avoid:_ Trade, transaction.
 
@@ -86,7 +89,7 @@ _Avoid:_ Market order when the Venue receives a priced order.
 **Resting Order.** An accepted Order that can remain open on the Venue order book until filled, cancelled, or expired.
 _Avoid:_ Active Order.
 
-**Order Preview.** A short-lived, venue-bound quote of an Order's estimated execution values before placement, carrying an expiry after which it cannot be trusted. For a buy it estimates cost, fees, and potential return; for a sell it estimates contracts offered, Proceeds, and Net Proceeds.
+**Order Preview.** A short-lived, venue-bound quote of an Order's estimated execution values before placement, carrying an expiry after which it cannot be trusted. For a buy it estimates cost, fees, and potential return; for a sell it estimates shares offered, Proceeds, and Net Proceeds.
 _Avoid:_ Unbound estimate, mutable order payload.
 
 **Total Debit.** The total settlement-currency amount expected to be charged to a Venue Account for a buy Order, equal to the Order amount plus the estimated Fee.
@@ -160,10 +163,10 @@ _Avoid:_ Price, buy price, Yes ask.
 **Bid Price.** The highest available per-share price to sell an Outcome in settlement currency. Missing means no current sell quote, never zero.
 _Avoid:_ Price, sell price, Yes bid.
 
-**Volume.** Total contracts (shares) traded on a Market or Event across all users, sourced from Kalshi `volume_fp` on both REST and streamed quotes. Settlement-currency value traded is Dollar Volume, a separate backend field not served to mobile.
+**Volume.** Total shares traded on a Market or Event across all users, sourced from Kalshi `volume_fp` on both REST and streamed quotes. Settlement-currency value traded is Dollar Volume, a separate backend field not served to mobile.
 _Avoid:_ Liquidity, Dollar Volume.
 
-**24-Hour Volume.** Contracts traded on a Market or Event during the trailing 24 hours at the backend observation time.
+**24-Hour Volume.** Shares traded on a Market or Event during the trailing 24 hours at the backend observation time.
 _Avoid:_ Daily Volume, total Volume.
 
 **Liquidity.** The depth of available orders in a Market order book. Higher liquidity means less price slippage.
@@ -219,6 +222,7 @@ _Avoid:_ New Venue, backend provider, opaque proxy.
 
 - "user" can mean a person or a wallet address. Use Predict User for the person and Funding Wallet for the wallet account.
 - "account" is overloaded. Use Venue Account for venue holdings, Funding Wallet for wallet execution, Account Readiness for trading readiness, and Proxy Wallet for a venue smart contract wallet.
+- "contract" is Kalshi's word for a Market and the code's word for a position unit (`contracts` fields). Users read Share; never show "contract" for a position unit.
 - "market" meant an Event in the legacy codebase. In PredictNext, Market means one binary question inside an Event.
 - "outcome" meant a Market in the legacy codebase. In PredictNext, Outcome means one side of a Market.
 - "cash out" can mean Withdraw or selling a Position. Use Withdraw for funds leaving a Venue Account and Cash Out for selling a Position.
