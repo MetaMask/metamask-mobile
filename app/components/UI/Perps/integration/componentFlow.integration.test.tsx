@@ -13,7 +13,6 @@ import React from 'react';
 
 import { buildPerpsComponentHarness } from '../../../../../tests/integration/harnesses/perps/perps-component';
 import {
-  PerpsAmountDisplaySelectorsIDs,
   PerpsFlipPositionConfirmSheetSelectorsIDs,
   PerpsLimitPriceBottomSheetSelectorsIDs,
   PerpsOrderHeaderSelectorsIDs,
@@ -113,9 +112,11 @@ describe('Perps component flows — integration', () => {
   });
 
   describe('placing a sub-$1 limit order from a rendered order screen', () => {
+    // Provider acceptance only. The screen behaviour (button enabled, limit
+    // price submitted) is owned by PerpsOrderView.view.test.tsx; this proves the
+    // real HyperLiquidProvider validation accepts the sub-$1 limit price.
     // ENA trades near $0.10 with szDecimals 0, so HyperLiquid allows 6 price
-    // decimals. A size-decimals fallback of 6 would leave 0 and round the
-    // price to zero.
+    // decimals.
     const ENA_MID = '0.0988';
     const ENA_ASSET_ID = 2;
     const enaUniverse = [
@@ -134,7 +135,6 @@ describe('Perps component flows — integration', () => {
     };
     const keypadKeys: Record<string, string> = {
       '0': KeypadTestIds.KEY_0,
-      '1': KeypadTestIds.KEY_1,
       '5': KeypadTestIds.KEY_5,
       '8': KeypadTestIds.KEY_8,
       '9': KeypadTestIds.KEY_9,
@@ -146,7 +146,7 @@ describe('Perps component flows — integration', () => {
       { direction: 'long', limitPrice: '0.0985', isBuy: true },
       { direction: 'short', limitPrice: '0.0992', isBuy: false },
     ] as const)(
-      'enables the $direction ENA button and submits the $limitPrice limit price to the venue',
+      'accepts a $direction ENA limit order at $limitPrice through the real provider validation',
       async ({ direction, limitPrice, isBuy }) => {
         // Arrange
         const perps = buildPerpsComponentHarness({
@@ -185,6 +185,7 @@ describe('Perps component flows — integration', () => {
             initialParams: {
               asset: 'ENA',
               direction,
+              amount: '100',
               leverage: 5,
               defaultSzDecimals: 0,
               defaultMaxLeverage: 10,
@@ -201,17 +202,7 @@ describe('Perps component flows — integration', () => {
             },
           });
 
-          // Act — type a $100 amount, then switch to a limit order and type
-          // the limit price.
-          fireEvent.press(
-            await screen.findByTestId(PerpsAmountDisplaySelectorsIDs.TOUCHABLE),
-          );
-          for (const key of '100') {
-            fireEvent.press(await screen.findByTestId(keypadKeys[key]));
-          }
-          fireEvent.press(
-            await screen.findByTestId(PerpsOrderViewSelectorsIDs.KEYPAD_DONE),
-          );
+          // Act — switch to a limit order and type the limit price.
           fireEvent.press(
             await screen.findByTestId(
               PerpsOrderHeaderSelectorsIDs.ORDER_TYPE_BUTTON,
