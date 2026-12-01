@@ -349,6 +349,28 @@ describe('CardFreezeUnfreezeAnimation', () => {
     expect(StyleSheet.flatten(fallbackImage.props.style).opacity).toBe(0.5);
   });
 
+  it('sizes the static card to the card width instead of the image file', () => {
+    const { getByTestId } = render(animationElement(false));
+
+    const fallbackImage =
+      getByTestId('freeze-animation').findAllByType(Image)[0];
+    const style = StyleSheet.flatten(fallbackImage.props.style);
+    expect(style.width).toBe(300);
+    expect(style.height).toBeCloseTo((300 * 540) / 851, 6);
+  });
+
+  it('keeps the static card undimmed while a frozen card waits for Rive', () => {
+    mockViewReady = false;
+
+    const { getByTestId } = render(animationElement(true));
+
+    const fallbackImage =
+      getByTestId('freeze-animation').findAllByType(Image)[0];
+    expect(
+      StyleSheet.flatten(fallbackImage.props.style).opacity,
+    ).toBeUndefined();
+  });
+
   it('does not play the melt when the Rive view recovers on an unfrozen card', () => {
     const { rerender } = render(animationElement(false));
 
@@ -391,28 +413,24 @@ describe('CardFreezeUnfreezeAnimation', () => {
     expect(fallbackImage.props.source).toBe(FALLBACK_SOURCE);
   });
 
-  it('sizes the artboard so its card face spans the card width, centred on it', () => {
+  it('sizes the artboard so its card face lands on the static card', () => {
     const { getByTestId } = render(animationElement(true));
 
     const props = mockLastRiveViewProps.current;
     expect(props).toBeDefined();
-    // The whole 1192×754 artboard is rendered at width × 1192/851 with
-    // Fit.Contain so its 851-wide card face lands exactly on the static card.
-    const riveWidth = (300 * 1192) / 851;
-    expect(props?.style?.width).toBeCloseTo(riveWidth, 6);
-    expect(props?.style?.height).toBeCloseTo((riveWidth * 754) / 1192, 6);
+    // The 981×1209 artboard holds the 851×540 card at (65, 334), so it is
+    // scaled by width / 851 and shifted up-left by the card's offset.
+    const scale = 300 / 851;
+    expect(props?.style?.width).toBeCloseTo(981 * scale, 6);
+    expect(props?.style?.height).toBeCloseTo(1209 * scale, 6);
     expect(props?.fit).toBe(Fit.Contain);
     expect(props?.alignment).toBe(Alignment.Center);
     expect(props?.dataBind).toBe(mockViewModelInstance);
 
-    const cardHeight = (300 * 540) / 851;
     const wrapper = findRiveOverlayWrapper(getByTestId('freeze-animation'));
     const wrapperStyle = StyleSheet.flatten([wrapper?.props.style]);
-    expect(wrapperStyle?.left).toBeCloseTo((300 - riveWidth) / 2, 6);
-    expect(wrapperStyle?.top).toBeCloseTo(
-      (cardHeight - (riveWidth * 754) / 1192) / 2,
-      6,
-    );
+    expect(wrapperStyle?.left).toBeCloseTo(-65 * scale, 6);
+    expect(wrapperStyle?.top).toBeCloseTo(-334 * scale, 6);
   });
 
   it('passes the same Rive file options on every render', () => {
