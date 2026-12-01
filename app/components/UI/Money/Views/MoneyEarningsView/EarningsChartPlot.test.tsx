@@ -9,10 +9,12 @@ import { createEarningsPoint } from './EarningsChart.testUtils';
 import { MoneyEarningsViewTestIds } from './MoneyEarningsView.testIds';
 
 jest.mock('react-native-reanimated', () => {
-  const mockReanimated = jest.requireActual('react-native-reanimated/mock');
+  const { createReanimatedChartMock } = jest.requireActual<
+    typeof import('./EarningsChart.testUtils')
+  >('./EarningsChart.testUtils');
 
   return {
-    ...mockReanimated,
+    ...createReanimatedChartMock(),
     interpolate: jest.fn(
       (
         value: number,
@@ -23,9 +25,6 @@ jest.mock('react-native-reanimated', () => {
           ? outputRange[0]
           : outputRange[outputRange.length - 1],
     ),
-    useAnimatedStyle: jest.fn((updater) => updater()),
-    useSharedValue: jest.fn((value) => ({ value })),
-    withTiming: jest.fn((value) => value),
   };
 });
 

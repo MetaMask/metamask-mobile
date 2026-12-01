@@ -1,5 +1,4 @@
 import React from 'react';
-import { fireEvent } from '@testing-library/react-native';
 import { strings } from '../../../../../../locales/i18n';
 import renderWithProvider from '../../../../../util/test/renderWithProvider';
 import MoneyVaultApysChartRangeSelector, {
@@ -8,7 +7,9 @@ import MoneyVaultApysChartRangeSelector, {
 import { MoneyEarningsViewTestIds } from './MoneyEarningsView.testIds';
 
 describe('MoneyVaultApysChartRangeSelector', () => {
-  it('renders every localized APY range with selected accessibility state', () => {
+  // Selection and press behavior are covered through real state in the
+  // component-view test; this narrow contract exhaustively checks label mapping.
+  it('renders every localized APY range label', () => {
     const { getByTestId } = renderWithProvider(
       <MoneyVaultApysChartRangeSelector
         selectedRange="1M"
@@ -31,25 +32,6 @@ describe('MoneyVaultApysChartRangeSelector', () => {
 
       expect(option).toBeOnTheScreen();
       expect(option).toHaveTextContent(strings(labelKey));
-      expect(option.props.accessibilityState).toEqual(
-        expect.objectContaining({ selected: range === '1M' }),
-      );
     });
-  });
-
-  it('passes a changed range to the callback', () => {
-    const onRangeChange = jest.fn();
-    const { getByTestId } = renderWithProvider(
-      <MoneyVaultApysChartRangeSelector
-        selectedRange="1M"
-        onRangeChange={onRangeChange}
-      />,
-    );
-
-    fireEvent.press(
-      getByTestId(MoneyEarningsViewTestIds.APY_RANGE_OPTION('3M')),
-    );
-
-    expect(onRangeChange).toHaveBeenCalledWith('3M');
   });
 });

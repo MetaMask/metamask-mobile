@@ -151,6 +151,16 @@ export const moneyHistoricalVaultApysResponse: VaultApyHistoryResponse = {
   ],
 };
 
+type HistoricalApyVault = VaultApyHistoryResponse['vaults'][number];
+
+export const withHistoricalApyVaultOverride = (
+  response: VaultApyHistoryResponse,
+  override: (vault: HistoricalApyVault) => HistoricalApyVault,
+): VaultApyHistoryResponse => ({
+  ...response,
+  vaults: response.vaults.map(override),
+});
+
 interface SetupMoneyEarningsApiMockOptions {
   response?: InterestHistoryResponse | Record<string, unknown>;
   status?: number;

@@ -1,37 +1,11 @@
 import { act, renderHook } from '@testing-library/react-native';
-import type { GestureResponderEvent } from 'react-native';
-import type { MoneyVaultApysChartPoint } from './MoneyVaultApysChart.types';
 import useMoneyVaultApysChartInteraction from './useMoneyVaultApysChartInteraction';
+import {
+  createChartGestureEvent,
+  createMoneyVaultApyChartPoints,
+} from './EarningsChart.testUtils';
 
-const points: MoneyVaultApysChartPoint[] = [
-  { timestamp: '2026-11-01T00:00:00.000Z', apyPercent: 5 },
-  { timestamp: '2026-11-02T00:00:00.000Z', apyPercent: 6 },
-  { timestamp: '2026-11-03T00:00:00.000Z', apyPercent: 7 },
-];
-
-const createGestureEvent = (locationX: number): GestureResponderEvent =>
-  ({
-    nativeEvent: { locationX },
-    touchHistory: {
-      indexOfSingleActiveTouch: 0,
-      mostRecentTimeStamp: 1,
-      numberActiveTouches: 1,
-      touchBank: [
-        {
-          touchActive: true,
-          startPageX: locationX,
-          startPageY: 0,
-          startTimeStamp: 1,
-          currentPageX: locationX,
-          currentPageY: 0,
-          currentTimeStamp: 1,
-          previousPageX: locationX,
-          previousPageY: 0,
-          previousTimeStamp: 1,
-        },
-      ],
-    },
-  }) as unknown as GestureResponderEvent;
+const points = createMoneyVaultApyChartPoints();
 
 describe('useMoneyVaultApysChartInteraction', () => {
   it('selects nearest points during scrub and clears on release', () => {
@@ -48,8 +22,8 @@ describe('useMoneyVaultApysChartInteraction', () => {
     setScrollEnabled.mockClear();
 
     act(() => {
-      result.current.panHandlers.onResponderGrant?.(createGestureEvent(0));
-      result.current.panHandlers.onResponderMove?.(createGestureEvent(90));
+      result.current.panHandlers.onResponderGrant?.(createChartGestureEvent(0));
+      result.current.panHandlers.onResponderMove?.(createChartGestureEvent(90));
     });
 
     expect(result.current.activeIndex).toBe(2);
@@ -57,7 +31,9 @@ describe('useMoneyVaultApysChartInteraction', () => {
     expect(setScrollEnabled).toHaveBeenLastCalledWith(false);
 
     act(() => {
-      result.current.panHandlers.onResponderRelease?.(createGestureEvent(90));
+      result.current.panHandlers.onResponderRelease?.(
+        createChartGestureEvent(90),
+      );
     });
 
     expect(result.current.activeIndex).toBeNull();
@@ -75,8 +51,10 @@ describe('useMoneyVaultApysChartInteraction', () => {
     );
 
     act(() => {
-      result.current.panHandlers.onResponderGrant?.(createGestureEvent(50));
-      result.current.panHandlers.onResponderMove?.(createGestureEvent(50));
+      result.current.panHandlers.onResponderGrant?.(
+        createChartGestureEvent(50),
+      );
+      result.current.panHandlers.onResponderMove?.(createChartGestureEvent(50));
     });
 
     expect(onActiveIndexChange).toHaveBeenCalledTimes(1);
@@ -95,8 +73,12 @@ describe('useMoneyVaultApysChartInteraction', () => {
     setScrollEnabled.mockClear();
 
     act(() => {
-      result.current.panHandlers.onResponderGrant?.(createGestureEvent(50));
-      result.current.panHandlers.onResponderTerminate?.(createGestureEvent(50));
+      result.current.panHandlers.onResponderGrant?.(
+        createChartGestureEvent(50),
+      );
+      result.current.panHandlers.onResponderTerminate?.(
+        createChartGestureEvent(50),
+      );
     });
 
     expect(setScrollEnabled).toHaveBeenNthCalledWith(1, false);
@@ -117,7 +99,9 @@ describe('useMoneyVaultApysChartInteraction', () => {
     setScrollEnabled.mockClear();
 
     act(() => {
-      result.current.panHandlers.onResponderGrant?.(createGestureEvent(50));
+      result.current.panHandlers.onResponderGrant?.(
+        createChartGestureEvent(50),
+      );
     });
 
     rerender({

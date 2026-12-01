@@ -1,55 +1,26 @@
 import React from 'react';
-import { act, fireEvent } from '@testing-library/react-native';
+import { fireEvent } from '@testing-library/react-native';
 import { withTiming } from 'react-native-reanimated';
 import renderWithProvider from '../../../../../util/test/renderWithProvider';
 import { strings } from '../../../../../../locales/i18n';
 import MoneyVaultApysChart from './MoneyVaultApysChart';
 import { MoneyEarningsViewTestIds } from './MoneyEarningsView.testIds';
 import type { MoneyVaultApysChartModel } from './MoneyVaultApysChart.types';
+import { createMoneyVaultApyChartPoints } from './EarningsChart.testUtils';
 
 jest.mock('react-native-reanimated', () => {
-  const mockReanimated = jest.requireActual('react-native-reanimated/mock');
+  const { createReanimatedChartMock } = jest.requireActual<
+    typeof import('./EarningsChart.testUtils')
+  >('./EarningsChart.testUtils');
 
-  return {
-    ...mockReanimated,
-    useAnimatedProps: jest.fn((updater) => updater()),
-    useSharedValue: jest.fn((value) => ({ value })),
-    withTiming: jest.fn((value) => value),
-  };
+  return createReanimatedChartMock();
 });
 
 const createModel = (): MoneyVaultApysChartModel => ({
-  points: [
-    { timestamp: '2026-11-01T00:00:00.000Z', apyPercent: 5 },
-    { timestamp: '2026-11-02T00:00:00.000Z', apyPercent: 6 },
-    { timestamp: '2026-11-03T00:00:00.000Z', apyPercent: 7 },
-  ],
+  points: createMoneyVaultApyChartPoints(),
   minApyPercent: 5,
   maxApyPercent: 7,
   currentApyPercent: 7.2,
-});
-
-const createGestureEvent = (locationX: number) => ({
-  nativeEvent: { locationX },
-  touchHistory: {
-    indexOfSingleActiveTouch: 0,
-    mostRecentTimeStamp: 1,
-    numberActiveTouches: 1,
-    touchBank: [
-      {
-        touchActive: true,
-        startPageX: locationX,
-        startPageY: 0,
-        startTimeStamp: 1,
-        currentPageX: locationX,
-        currentPageY: 0,
-        currentTimeStamp: 1,
-        previousPageX: locationX,
-        previousPageY: 0,
-        previousTimeStamp: 1,
-      },
-    ],
-  },
 });
 
 describe('MoneyVaultApysChart', () => {
@@ -123,43 +94,5 @@ describe('MoneyVaultApysChart', () => {
     );
 
     expect(withTimingMock).toHaveBeenCalled();
-  });
-
-  it('shows only the selector line during scrub and restores the latest marker on release', () => {
-    const { getByTestId, queryByTestId } = renderWithProvider(
-      <MoneyVaultApysChart model={createModel()} />,
-    );
-    const plot = getByTestId(MoneyEarningsViewTestIds.APY_CHART_PLOT);
-
-    act(() => {
-      plot.props.onResponderGrant(createGestureEvent(0), {});
-    });
-    expect(
-      queryByTestId(MoneyEarningsViewTestIds.APY_CHART_MARKER),
-    ).not.toBeOnTheScreen();
-    expect(
-      queryByTestId(MoneyEarningsViewTestIds.APY_CHART_MARKER_INNER),
-    ).not.toBeOnTheScreen();
-    expect(
-      getByTestId(MoneyEarningsViewTestIds.APY_CHART_SELECTOR_LINE).props,
-    ).toEqual(
-      expect.objectContaining({
-        x1: 0,
-        x2: 0,
-        y1: 0,
-        y2: 160,
-        strokeWidth: 1,
-      }),
-    );
-
-    act(() => {
-      plot.props.onResponderRelease(createGestureEvent(0), {});
-    });
-    expect(
-      getByTestId(MoneyEarningsViewTestIds.APY_CHART_MARKER).props.cx,
-    ).toBe(304);
-    expect(
-      queryByTestId(MoneyEarningsViewTestIds.APY_CHART_SELECTOR_LINE),
-    ).not.toBeOnTheScreen();
   });
 });

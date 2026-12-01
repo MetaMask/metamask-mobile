@@ -21,6 +21,7 @@ import {
   moneyHistoricalVaultApysResponse,
   setupMoneyAllocationApiMock,
   setupMoneyEarningsApiMock,
+  withHistoricalApyVaultOverride,
 } from '../../../../../../tests/component-view/api-mocking/moneyEarnings';
 import {
   renderMoneyEarningsView,
@@ -32,29 +33,7 @@ import { MoneyVaultCompositionChartTestIds } from './components/MoneyVaultCompos
 import { MoneyVaultCompositionMarketRowTestIds } from './components/MoneyVaultCompositionMarketRow/MoneyVaultCompositionMarketRow.testIds';
 import { MoneyVaultCompositionMarketsTableTestIds } from './components/MoneyVaultCompositionMarketsTable/MoneyVaultCompositionMarketsTable.testIds';
 import { AllocationDetailsTestIds } from './components/AllocationDetails/AllocationDetails.testIds';
-
-const createApyGestureEvent = (locationX: number) => ({
-  nativeEvent: { locationX },
-  touchHistory: {
-    indexOfSingleActiveTouch: 0,
-    mostRecentTimeStamp: 1,
-    numberActiveTouches: 1,
-    touchBank: [
-      {
-        touchActive: true,
-        startPageX: locationX,
-        startPageY: 0,
-        startTimeStamp: 1,
-        currentPageX: locationX,
-        currentPageY: 0,
-        currentTimeStamp: 1,
-        previousPageX: locationX,
-        previousPageY: 0,
-        previousTimeStamp: 1,
-      },
-    ],
-  },
-});
+import { createChartGestureEvent } from './EarningsChart.testUtils';
 
 const renderApyWithFailedLoad = () => {
   let historicalApyRequests = 0;
@@ -415,9 +394,9 @@ describe('MoneyEarningsView', () => {
 
     it('shows APY skeletons without skeletonizing static content while loading', async () => {
       setupMoneyAllocationApiMock({
-        historicalApyResponse: {
-          ...moneyHistoricalVaultApysResponse,
-          vaults: moneyHistoricalVaultApysResponse.vaults.map((vault) => ({
+        historicalApyResponse: withHistoricalApyVaultOverride(
+          moneyHistoricalVaultApysResponse,
+          (vault) => ({
             ...vault,
             daily_apy: [
               {
@@ -433,8 +412,8 @@ describe('MoneyEarningsView', () => {
                 unavailable_reason: null,
               },
             ],
-          })),
-        },
+          }),
+        ),
       });
 
       const { findByTestId, getByTestId, getByText, queryByTestId } =
@@ -591,9 +570,9 @@ describe('MoneyEarningsView', () => {
     });
 
     it('uses decrease formatting and explicit unavailable values', async () => {
-      const historicalApyResponse = {
-        ...moneyHistoricalVaultApysResponse,
-        vaults: moneyHistoricalVaultApysResponse.vaults.map((vault) => ({
+      const historicalApyResponse = withHistoricalApyVaultOverride(
+        moneyHistoricalVaultApysResponse,
+        (vault) => ({
           ...vault,
           periods: {
             ...vault.periods,
@@ -610,8 +589,8 @@ describe('MoneyEarningsView', () => {
               direction: null,
             },
           },
-        })),
-      };
+        }),
+      );
 
       setupMoneyAllocationApiMock({ historicalApyResponse });
 
@@ -692,16 +671,16 @@ describe('MoneyEarningsView', () => {
     });
 
     it('shows an empty state for ranges without APY points and restores the chart when data is available', async () => {
-      const historicalApyResponse = {
-        ...moneyHistoricalVaultApysResponse,
-        vaults: moneyHistoricalVaultApysResponse.vaults.map((vault) => ({
+      const historicalApyResponse = withHistoricalApyVaultOverride(
+        moneyHistoricalVaultApysResponse,
+        (vault) => ({
           ...vault,
           daily_apy: vault.daily_apy.map((point, index) => ({
             ...point,
             apy: index < 3 ? point.apy : '0',
           })),
-        })),
-      };
+        }),
+      );
       setupMoneyAllocationApiMock({ historicalApyResponse });
 
       const { findByTestId, getByTestId, getByText, queryByTestId } =
@@ -750,7 +729,7 @@ describe('MoneyEarningsView', () => {
       const plot = getByTestId(MoneyEarningsViewTestIds.APY_CHART_PLOT);
 
       act(() => {
-        plot.props.onResponderGrant(createApyGestureEvent(0), {});
+        plot.props.onResponderGrant(createChartGestureEvent(0), {});
       });
 
       expect(getByText(strings('money.earnings.apy_past'))).toBeOnTheScreen();
@@ -766,7 +745,7 @@ describe('MoneyEarningsView', () => {
       ).not.toBeOnTheScreen();
 
       act(() => {
-        plot.props.onResponderMove(createApyGestureEvent(304), {});
+        plot.props.onResponderMove(createChartGestureEvent(304), {});
       });
 
       expect(
@@ -775,7 +754,7 @@ describe('MoneyEarningsView', () => {
       expect(getByText('Nov 26')).toBeOnTheScreen();
 
       act(() => {
-        plot.props.onResponderRelease(createApyGestureEvent(0), {});
+        plot.props.onResponderRelease(createChartGestureEvent(0), {});
       });
 
       expect(

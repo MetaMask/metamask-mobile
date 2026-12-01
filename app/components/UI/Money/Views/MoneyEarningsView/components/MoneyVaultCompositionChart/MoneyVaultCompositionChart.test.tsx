@@ -12,15 +12,13 @@ import MoneyVaultCompositionChart, {
 import { MoneyVaultCompositionChartTestIds } from './MoneyVaultCompositionChart.testIds';
 
 jest.mock('react-native-reanimated', () => {
-  const mockReanimated = jest.requireActual('react-native-reanimated/mock');
+  const { createReanimatedChartMock } = jest.requireActual<
+    typeof import('../../EarningsChart.testUtils')
+  >('../../EarningsChart.testUtils');
 
   return {
-    ...mockReanimated,
+    ...createReanimatedChartMock(),
     cancelAnimation: jest.fn(),
-    useAnimatedProps: jest.fn((updater) => updater()),
-    useAnimatedStyle: jest.fn((updater) => updater()),
-    useSharedValue: jest.fn((value) => ({ value })),
-    withTiming: jest.fn((value) => value),
   };
 });
 
