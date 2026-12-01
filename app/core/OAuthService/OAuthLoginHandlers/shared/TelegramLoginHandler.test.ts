@@ -199,6 +199,38 @@ describe('TelegramLoginHandler', () => {
   });
 
   describe('login', () => {
+    it('sends the provided nonce as the OIDC nonce and keeps state random', async () => {
+      (openAuthSessionAsync as jest.Mock).mockResolvedValue({
+        type: 'success',
+        url: 'metamask://oauth-tg?ok=1',
+      });
+
+      await handler.login('caller-nonce');
+
+      const [authorizationUrl] = (openAuthSessionAsync as jest.Mock).mock
+        .calls[0];
+      const parsedAuthorizationUrl = new URL(authorizationUrl);
+      expect(parsedAuthorizationUrl.searchParams.get('nonce')).toBe(
+        'caller-nonce',
+      );
+      expect(parsedAuthorizationUrl.searchParams.get('state')).toBe(
+        'fixed-telegram-nonce',
+      );
+    });
+
+    it('omits the nonce query param when none is provided', async () => {
+      (openAuthSessionAsync as jest.Mock).mockResolvedValue({
+        type: 'success',
+        url: 'metamask://oauth-tg?ok=1',
+      });
+
+      await handler.login();
+
+      const [authorizationUrl] = (openAuthSessionAsync as jest.Mock).mock
+        .calls[0];
+      expect(new URL(authorizationUrl).searchParams.has('nonce')).toBe(false);
+    });
+
     it('returns code challenge and metadata after auth session', async () => {
       (openAuthSessionAsync as jest.Mock).mockResolvedValue({
         type: 'success',
