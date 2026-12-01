@@ -632,6 +632,22 @@ describe('MfaRecoveryService', () => {
       expect(controller.register).not.toHaveBeenCalled();
     });
 
+    it('returns already_enabled when the vault is sealed while waiting for the lock', async () => {
+      const seedless = createSeedless();
+      const { service, controller } = createSetUpService({ seedless });
+      controller.acquireLock.mockImplementationOnce(async () => {
+        seedless.state.envelope = { v: 1, vaultAuthPubKey: 'pk' };
+      });
+
+      await expect(
+        service.setUp({ approvalOperation: OPERATION }),
+      ).resolves.toBe('already_enabled');
+      expect(controller.getIdentifiers).not.toHaveBeenCalled();
+      expect(controller.register).not.toHaveBeenCalled();
+      expect(seedless.migrateToEnvelope).not.toHaveBeenCalled();
+      expect(controller.releaseLock).toHaveBeenCalledTimes(1);
+    });
+
     it('throws primary_account_unavailable when the keyring is locked', async () => {
       const { service } = createSetUpService({
         siweAddress: null,

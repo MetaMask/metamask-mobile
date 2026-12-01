@@ -381,6 +381,11 @@ export class MfaRecoveryService {
     const address = await this.getSiweAddress();
 
     return await this.#withRecoveryLock<MfaRecoverySetupResult>(async () => {
+      // A concurrent setUp may have sealed the vault while this one waited.
+      if (this.#seedlessState().envelope) {
+        return 'already_enabled';
+      }
+
       await this.#resumePendingOperation();
 
       const { epoch, identifiers, authIdentifiers } =
