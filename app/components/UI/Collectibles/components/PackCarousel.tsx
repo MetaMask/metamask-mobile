@@ -187,21 +187,7 @@ function PackCarouselContent({ packs }: Props) {
   );
 
   return (
-    <View className="relative" testID={collectiblesTestIds.packCarousel}>
-      {pack.imageUrl && (
-        <View
-          pointerEvents="none"
-          className="absolute top-5 h-[340px] opacity-40"
-          style={{ left: width * 0.1, width: width * 0.8 }}
-        >
-          <Image
-            source={{ uri: pack.imageUrl }}
-            contentFit="cover"
-            blurRadius={64}
-            className="flex-1"
-          />
-        </View>
-      )}
+    <View testID={collectiblesTestIds.packCarousel}>
       <Carousel
         ref={carouselRef}
         data={packs}
