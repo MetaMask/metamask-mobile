@@ -156,7 +156,7 @@ const TimeSlotPill: React.FC<TimeSlotPillProps> = ({
           <Box
             flexDirection={BoxFlexDirection.Row}
             alignItems={BoxAlignItems.Center}
-            twClassName="gap-1"
+            className="gap-1"
           >
             <Text
               testID={`time-slot-live-label-${market.id}`}
@@ -266,7 +266,7 @@ const TimeSlotPicker: React.FC<TimeSlotPickerProps> = ({
   if (markets.length === 0) return null;
 
   return (
-    <Box twClassName="h-11">
+    <Box className="h-11">
       <ScrollView
         testID="time-slot-picker"
         ref={scrollRef}

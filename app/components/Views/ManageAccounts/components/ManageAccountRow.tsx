@@ -92,7 +92,7 @@ const ManageAccountRow = ({
     <Box
       flexDirection={BoxFlexDirection.Row}
       alignItems={BoxAlignItems.Center}
-      twClassName="px-4"
+      className="px-4"
       testID={getManageAccountRowId(accountGroup.id)}
     >
       <Box

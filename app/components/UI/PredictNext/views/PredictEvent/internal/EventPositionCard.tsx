@@ -129,7 +129,7 @@ const PositionImage = ({
  * One open Position on the Event screen: what it is, its chance to win, its
  * value and PnL, and Buy more and Cash Out. Amounts follow privacy mode.
  */
-export const EventPositionCard = ({
+const EventPositionCardComponent = ({
   position,
   market,
   game,
@@ -138,6 +138,7 @@ export const EventPositionCard = ({
   onCashOut,
   testIds,
 }: EventPositionCardProps) => {
+  const tw = useTailwind();
   const heldOutcome = market?.outcomes.find(
     (outcome) => outcome.side === position.side,
   );
@@ -170,14 +171,14 @@ export const EventPositionCard = ({
   }
 
   return (
-    <Box testID={testIds.root} twClassName="gap-4 rounded-2xl bg-section p-4">
-      <Box twClassName="flex-row items-center gap-3">
+    <Box testID={testIds.root} className="gap-4 rounded-2xl bg-section p-4">
+      <Box className="flex-row items-center gap-3">
         <PositionImage
           team={getMarketTeam(market, game)}
           imageUrl={position.context?.imageUrl}
         />
         <Box
-          twClassName="min-w-0 flex-1"
+          className="min-w-0 flex-1"
           accessible
           accessibilityLabel={[title, chanceText, holding]
             .filter(Boolean)
@@ -193,14 +194,14 @@ export const EventPositionCard = ({
           {chanceText === undefined ? null : (
             <Text
               variant={TextVariant.BodySm}
-              twClassName="text-alternative"
+              style={tw.style('text-alternative')}
               testID={testIds.chance}
             >
               {chanceText}
             </Text>
           )}
         </Box>
-        <Box twClassName="items-end">
+        <Box className="items-end">
           <SensitiveText
             variant={TextVariant.BodyMd}
             fontWeight={FontWeight.Medium}
@@ -215,7 +216,7 @@ export const EventPositionCard = ({
           {unrealizedPnl === undefined ? null : (
             <SensitiveText
               variant={TextVariant.BodySm}
-              twClassName={pnlToneClassName(unrealizedPnl)}
+              style={tw.style(pnlToneClassName(unrealizedPnl))}
               isHidden={isPrivacyMode}
               length={SensitiveTextLength.Short}
               testID={testIds.pnl}
@@ -225,11 +226,11 @@ export const EventPositionCard = ({
           )}
         </Box>
       </Box>
-      <Box twClassName="flex-row gap-2">
+      <Box className="flex-row gap-2">
         <Button
           variant={ButtonVariant.Secondary}
           size={ButtonSize.Lg}
-          twClassName="h-12 min-w-0 flex-1 rounded-full bg-muted"
+          style={tw.style('h-12 min-w-0 flex-1 rounded-full bg-muted')}
           isDisabled={!canBuy}
           accessibilityLabel={
             price === undefined
@@ -251,7 +252,7 @@ export const EventPositionCard = ({
         <Button
           variant={ButtonVariant.Secondary}
           size={ButtonSize.Lg}
-          twClassName="h-12 min-w-0 flex-1 rounded-full bg-muted"
+          style={tw.style('h-12 min-w-0 flex-1 rounded-full bg-muted')}
           onPress={() => onCashOut(position)}
           testID={testIds.cashOut}
         >
@@ -261,3 +262,5 @@ export const EventPositionCard = ({
     </Box>
   );
 };
+
+export const EventPositionCard = React.memo(EventPositionCardComponent);

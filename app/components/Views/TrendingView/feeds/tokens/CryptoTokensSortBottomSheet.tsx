@@ -136,7 +136,7 @@ const CryptoTokensSortBottomSheet: React.FC<
             accessibilityState={{ selected: isSelected }}
             endAccessory={
               isSelected ? (
-                <Box twClassName="flex-row items-center gap-2">
+                <Box className="flex-row items-center gap-2">
                   <Text
                     variant={TextVariant.BodyMd}
                     color={TextColor.TextAlternative}
