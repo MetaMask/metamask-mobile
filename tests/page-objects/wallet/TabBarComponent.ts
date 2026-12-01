@@ -65,8 +65,10 @@ class TabBarComponent {
     return Matchers.getElementByID(TabBarSelectorIDs.ACTIONS);
   }
 
-  get tabBarFloatingTradeButton(): Promise<AppiumElement> {
-    return Matchers.getElementByID(FLOATING_TRADE_BUTTON_ID);
+  get tabBarAnyTradeButton(): Promise<AppiumElement> {
+    return Matchers.getElementByID(
+      new RegExp(`(${FLOATING_TRADE_BUTTON_ID}|${TabBarSelectorIDs.ACTIONS})`),
+    );
   }
 
   get tabBarTradeButton(): Promise<AppiumElement> {
@@ -171,20 +173,12 @@ class TabBarComponent {
         // opens TradeWalletActions with invalid params and the sheet dismisses.
         await sleep(500);
         // The floating tab bar replaces the trade tab item with its own button;
-        // both open TradeWalletActions.
-        const isFloatingTabBar = await Utilities.isElementVisible(
-          this.tabBarFloatingTradeButton,
-          500,
-        );
-        await Gestures.waitAndTap(
-          isFloatingTabBar
-            ? this.tabBarFloatingTradeButton
-            : this.tabBarActionButton,
-          {
-            elemDescription: 'Tab Bar - Actions Button',
-            timeout: 5000,
-          },
-        );
+        // both open TradeWalletActions. Match either in one lookup: each query
+        // on wallet home is slow on CI, so a layout probe first adds ~15s.
+        await Gestures.waitAndTap(this.tabBarAnyTradeButton, {
+          elemDescription: 'Tab Bar - Actions Button',
+          timeout: 5000,
+        });
         // TradeWalletActions (not legacy WalletActionsBottomSheet) exposes swap/perps/predict — not send.
         await Assertions.expectElementToBeVisible(
           WalletActionsBottomSheet.swapButton,
@@ -266,6 +260,27 @@ class TabBarComponent {
   }
 
   /**
+   * Social V1: Activity lives in the accounts menu. Callers are usually on
+   * wallet home already, where a Wallet-tab tap costs a full tap cycle on CI;
+   * only tap it when the wallet header is not showing.
+   */
+  private async openActivityFromAccountsMenu(): Promise<void> {
+    const isWalletHeaderVisible = await Utilities.isElementVisible(
+      WalletView.hamburgerMenuButton,
+      500,
+    );
+    if (!isWalletHeaderVisible) {
+      await Gestures.waitAndTap(this.tabBarWalletButton, {
+        elemDescription: 'Tab Bar - Wallet Button',
+      });
+    }
+    await Gestures.waitAndTap(WalletView.hamburgerMenuButton, {
+      elemDescription: 'Hamburger Menu Button',
+    });
+    await AccountMenu.tapActivity();
+  }
+
+  /**
    * Money builds replace the Activity tab with a header clock button. Re-query
    * that button after wallet chrome is showing so the tap is not a stale node.
    *
@@ -276,22 +291,6 @@ class TabBarComponent {
    */
   // waitUntilInteractive needs 3 consecutive reads (~2.8s each on CI).
   private async openActivityFromWalletHeader(): Promise<void> {
-    // Layouts with a Social tab (Social V1) have no header Activity button;
-    // Activity is in the accounts menu there.
-    const isSocialTabVisible = await Utilities.isElementVisible(
-      this.tabBarSocialButton,
-      500,
-    );
-    if (isSocialTabVisible) {
-      await Gestures.waitAndTap(this.tabBarWalletButton, {
-        elemDescription: 'Tab Bar - Wallet Button',
-      });
-      await Gestures.waitAndTap(WalletView.hamburgerMenuButton, {
-        elemDescription: 'Hamburger Menu Button',
-      });
-      await AccountMenu.tapActivity();
-      return;
-    }
     const isWalletActivityButtonVisible = await Utilities.isElementVisible(
       WalletView.activityButton,
       500,
@@ -325,7 +324,15 @@ class TabBarComponent {
           ActivitiesView.redesignedScreen,
           500,
         );
-        if (!alreadyOnActivity) {
+        // Layouts with a Social tab (Social V1) have no Activity tab or header
+        // Activity button; Activity is in the accounts menu there. Checked
+        // before the Money tab so this path costs one probe on wallet home.
+        const isSocialTabVisible =
+          !alreadyOnActivity &&
+          (await Utilities.isElementVisible(this.tabBarSocialButton, 500));
+        if (isSocialTabVisible) {
+          await this.openActivityFromAccountsMenu();
+        } else if (!alreadyOnActivity) {
           const isMoneyTabVisible = await Utilities.isElementVisible(
             this.tabBarMoneyButton,
             500,
