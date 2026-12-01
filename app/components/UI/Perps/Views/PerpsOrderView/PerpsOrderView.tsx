@@ -35,7 +35,7 @@ import {
   IconColor,
   KeyValueRow,
   KeyValueRowVariant,
-  toast as designSystemToast,
+  toast,
 } from '@metamask/design-system-react-native';
 import { CHAIN_IDS } from '@metamask/transaction-controller';
 import { PaymentOverride } from '@metamask/transaction-pay-controller';
@@ -281,7 +281,6 @@ import {
   incrementShareSheetCount,
   markClaimSheetSeen,
 } from '../../../../../util/social/postTradePromptStorage';
-import ToastService from '../../../../../core/ToastService';
 import { decodePaymentTokenAssetId } from '../../../../../util/transactions/payment-token';
 
 // Navigation params interface
@@ -1465,7 +1464,7 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
                   ),
                   actionButtonOnPress: () => {
                     const shareId = `share:${orderId}`;
-                    designSystemToast.dismiss();
+                    toast.dismiss();
                     trackPostToFeedToast({
                       composerEntry: SocialEvent.ComposerEntry.POST_TRADE_PERPS,
                       source: shareAnalyticsSource,
@@ -2375,7 +2374,7 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
           // The deposit progress toast never times out and is normally replaced
           // by the submitted toast, which the share sheet suppresses. Close it
           // so it does not stay on screen next to the share sheet (TSA-1768).
-          ToastService.toastRef?.current?.closeToast();
+          toast.dismiss();
         }
 
         // Check if TP/SL should be handled separately (for new positions or position flips)

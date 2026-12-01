@@ -1064,7 +1064,7 @@ const usePerpsToasts = (): {
           }),
           marginModeLocked: (reason: MarginModeLockReason) => ({
             ...perpsBaseToastOptions.error,
-            labelOptions: getPerpsToastLabels(
+            ...getPerpsToastLabels(
               strings(
                 reason === 'open_order'
                   ? 'perps.margin_mode.locked_by_open_order'

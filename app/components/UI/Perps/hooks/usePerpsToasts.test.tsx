@@ -1195,6 +1195,23 @@ describe('usePerpsToasts', () => {
         expect(config.title).toBe('Order validation failed');
         expect(config.description).toBe('Insufficient balance');
       });
+
+      it.each([
+        ['open_order', 'perps.margin_mode.locked_by_open_order'],
+        ['position', 'perps.margin_mode.locked_by_position'],
+      ] as const)(
+        'returns a titled margin mode locked toast for %s',
+        (reason, key) => {
+          const { result } = renderHook(() => usePerpsToasts());
+          const config =
+            result.current.PerpsToastOptions.formValidation.orderForm.marginModeLocked(
+              reason,
+            );
+
+          expect(config.title).toBe(strings(key));
+          expect(config).not.toHaveProperty('labelOptions');
+        },
+      );
     });
 
     describe('dataFetching.market', () => {
