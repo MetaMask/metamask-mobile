@@ -321,7 +321,7 @@ const AddDeviceToWallet = () => {
         ) : null}
 
         <FooterGlass
-          className="mt-auto py-2"
+          twClassName="mt-auto py-2"
           primaryButtonProps={{
             children: strings('app_settings.add_device.scan_qr_code_button'),
             onPress: openQRScanner,
