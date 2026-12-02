@@ -2382,8 +2382,9 @@ describe('PerpsOrderView', () => {
   it('shows the price placeholder for an unresolved Perps balance', () => {
     // Arrange
     mockUseIsPerpsBalanceSelected.mockReturnValue(true);
-    const currentOrderContext = (usePerpsOrderContext as jest.Mock).mock
-      .results[0]?.value ?? (usePerpsOrderContext as jest.Mock)();
+    const currentOrderContext =
+      (usePerpsOrderContext as jest.Mock).mock.results[0]?.value ??
+      (usePerpsOrderContext as jest.Mock)();
     (usePerpsOrderContext as jest.Mock).mockReturnValue({
       ...currentOrderContext,
       perpsAvailableToTrade: undefined,

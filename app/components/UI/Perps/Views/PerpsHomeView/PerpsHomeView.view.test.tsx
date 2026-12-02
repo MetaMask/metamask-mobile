@@ -790,9 +790,7 @@ describe('PerpsHomeView', () => {
           marketData: [createEthMarketForViews()],
         },
       });
-      await screen.findByTestId(
-        `${PerpsHomeViewSelectorsIDs.POSITION_CARD}-0`,
-      );
+      await screen.findByTestId(`${PerpsHomeViewSelectorsIDs.POSITION_CARD}-0`);
 
       // Act
       act(() => {

@@ -422,8 +422,7 @@ export function usePerpsOrderForm(
       hasPaymentBalance && isMarketOrder ? effectiveMaxSlippageBps / 10_000 : 0;
     const feeRate = estimatedFeeRate ?? 0;
     const feeAdjustedBalance =
-      balanceForMax /
-      (1 + feeRate * orderForm.leverage + slippageReserveRate);
+      balanceForMax / (1 + feeRate * orderForm.leverage + slippageReserveRate);
     const marketPrice = Number.parseFloat(currentPrice?.price) || 0;
     const sizeDecimals = assetSzDecimals;
     const canonicalLimitPrice = canonicalizeOrderPrice(
