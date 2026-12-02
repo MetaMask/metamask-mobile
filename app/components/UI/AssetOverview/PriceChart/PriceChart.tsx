@@ -30,6 +30,12 @@ import styleSheet from './PriceChart.styles';
 import PriceChartContext from './PriceChart.context';
 import NoDataOverlay from '../NoDataOverlay/NoDataOverlay';
 import ChartLineSkeleton from '../../Charts/ChartLineSkeleton';
+import PriceAxis, {
+  generatePriceTicks,
+  getPriceAxisWidth,
+  type PriceAxisLevel,
+} from '../../Charts/PriceAxis';
+import { formatPriceWithSubscriptNotation } from '../../../../util/number/subscriptNotation';
 
 interface LineProps {
   line: string;
@@ -46,6 +52,29 @@ interface TooltipProps {
 
 /** Design: 16×16 logical px circle (TradingView-style last-point marker). */
 const END_DOT_DIAMETER = 16;
+
+/** Below this, the header formatter switches to subscript (`$0.0₅345`). */
+const SUBSCRIPT_THRESHOLD = 0.0001;
+
+/**
+ * Same format as the header price, with at least enough decimals to tell
+ * neighboring ticks apart (a zoomed stablecoin needs `$0.995`, not `$1.00`),
+ * and no trailing zeros so round levels stay short (`$1,710`, `$0.99`).
+ */
+const formatAxisPrice = (
+  value: number,
+  currency: string,
+  fractionDigits: number,
+): string => {
+  const label = formatPriceWithSubscriptNotation(value, currency, {
+    maximumFractionDigits: Math.max(value >= 1 ? 2 : 4, fractionDigits),
+  });
+  // Subscript labels end in significant digits; trimming would eat the `0.0ₙ`.
+  if (value < SUBSCRIPT_THRESHOLD) return label;
+  return label.replace(/\.(\d*?)0+(?!\d)/, (_, kept: string) =>
+    kept ? `.${kept}` : '',
+  );
+};
 
 /**
  * Binary-search for the data point whose timestamp is closest to `target`.
@@ -134,6 +163,8 @@ interface PriceChartProps {
   priceDiff: number;
   isLoading: boolean;
   onChartIndexChange: (index: number) => void;
+  /** ISO 4217 code the header price uses. The y-axis labels match it. */
+  currentCurrency: string;
   /** Match token overview AdvancedChart height. */
   chartHeight?: number;
   /** Override line color (A/B test). */
@@ -158,6 +189,7 @@ const PriceChart = ({
   priceDiff,
   isLoading,
   onChartIndexChange,
+  currentCurrency,
   chartHeight = TOKEN_OVERVIEW_CHART_HEIGHT,
   chartColorOverride,
   hasInsufficientCoverage = false,
@@ -257,6 +289,33 @@ const PriceChart = ({
     (priceList.length > 0 && priceList.length < CHART_DATA_THRESHOLD) ||
     hasInsufficientCoverage;
 
+  // Ticks follow the chart's y domain, so a stablecoin uses its zoomed range.
+  // Recomputed whenever the live price moves the series.
+  const axisLevels = useMemo((): PriceAxisLevel[] => {
+    if (!chartHasData) return [];
+    let domainMin = Number.POSITIVE_INFINITY;
+    let domainMax = Number.NEGATIVE_INFINITY;
+    for (const price of priceList) {
+      domainMin = Math.min(domainMin, price);
+      domainMax = Math.max(domainMax, price);
+    }
+    if (isStablecoin && yMin !== undefined && yMax !== undefined) {
+      domainMin = yMin;
+      domainMax = yMax;
+    }
+    const { values, fractionDigits } = generatePriceTicks(domainMin, domainMax);
+    return values
+      .filter((value) => value > 0)
+      .map((value) => ({
+        value,
+        label: formatAxisPrice(value, currentCurrency, fractionDigits),
+      }));
+  }, [chartHasData, priceList, isStablecoin, yMin, yMax, currentCurrency]);
+
+  // The plot ends before the label column, so the line, end dot, and scrub
+  // mapping all stop at the same x.
+  const plotInsetRight = endDotInsetRight + getPriceAxisWidth(axisLevels);
+
   useEffect(() => {
     if (chartHasData || isLoading) {
       emptyDisplayTrackedRef.current = false;
@@ -284,15 +343,16 @@ const PriceChart = ({
       const chartWidth =
         chartRowWidth > 0 ? chartRowWidth : Dimensions.get('window').width;
 
+      const plotWidth = chartWidth - plotInsetRight;
+
       if (isTimeBased && chartXMin != null && chartXMax != null) {
-        const rangeMax = chartWidth - endDotInsetRight;
-        const clamped = Math.max(0, Math.min(pixelX, rangeMax));
-        const fraction = rangeMax > 0 ? clamped / rangeMax : 0;
+        const clamped = Math.max(0, Math.min(pixelX, plotWidth));
+        const fraction = plotWidth > 0 ? clamped / plotWidth : 0;
         const targetTs = chartXMin + fraction * (chartXMax - chartXMin);
         reportIndex(findNearestIndex(prices, targetTs));
       } else {
-        const xDistance = chartWidth / priceList.length;
-        const clamped = Math.max(0, Math.min(pixelX, chartWidth));
+        const xDistance = plotWidth / priceList.length;
+        const clamped = Math.max(0, Math.min(pixelX, plotWidth));
         let value = Number((clamped / xDistance).toFixed(0));
         if (value >= priceList.length - 1) {
           value = priceList.length - 1;
@@ -304,7 +364,7 @@ const PriceChart = ({
       chartRowWidth,
       chartXMax,
       chartXMin,
-      endDotInsetRight,
+      plotInsetRight,
       isTimeBased,
       onChartIndexChange,
       priceList,
@@ -403,6 +463,7 @@ const PriceChart = ({
   return (
     <View
       style={styles.chart}
+      testID="price-chart-container"
       onLayout={(e) => {
         const w = e.nativeEvent.layout.width;
         if (w > 0) {
@@ -431,7 +492,7 @@ const PriceChart = ({
             contentInset={{
               top: apx(40),
               bottom: apx(40),
-              right: endDotInsetRight,
+              right: plotInsetRight,
             }}
             svg={!isLoading ? { fill: 'none' } : undefined}
             yMin={isStablecoin ? yMin : undefined}
@@ -439,6 +500,7 @@ const PriceChart = ({
             xMin={isTimeBased ? chartXMin : undefined}
             xMax={isTimeBased ? chartXMax : undefined}
           >
+            {!isLoading && <PriceAxis levels={axisLevels} />}
             {!isLoading && <Line lineStrokeActive />}
             {!isLoading && <Tooltip />}
             {!isLoading && <EndDot />}

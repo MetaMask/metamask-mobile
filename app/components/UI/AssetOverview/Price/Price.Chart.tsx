@@ -190,6 +190,7 @@ export const PriceChartSection = ({
     chartPresets,
     chartType,
     chartWebViewSessionKey,
+    currentCurrency,
     distributedRealtimePrices,
     handleAdvancedChartError,
     handleAdvancedChartInitFailed,
@@ -247,6 +248,7 @@ export const PriceChartSection = ({
             priceDiff={priceDiff}
             isLoading={isLoading}
             onChartIndexChange={handleLineChartInteraction}
+            currentCurrency={currentCurrency}
             chartColorOverride={initialAmbientColor ?? undefined}
             hasInsufficientCoverage={hasInsufficientCoverage}
             timePeriodMs={
