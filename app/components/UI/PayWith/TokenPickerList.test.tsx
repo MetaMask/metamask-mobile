@@ -3,7 +3,7 @@ import { Pressable, Text } from 'react-native';
 import { render, screen, fireEvent } from '@testing-library/react-native';
 import { ListItemSelect } from '@metamask/design-system-react-native';
 import { TokenPickerList } from './TokenPickerList';
-import type { BridgeToken } from '../Bridge/types';
+import type { BridgeToken } from '#app/components/UI/Bridge/types';
 
 jest.mock('react-native-gesture-handler', () => {
   const RN = jest.requireActual('react-native');
@@ -16,27 +16,15 @@ jest.mock('@metamask/design-system-react-native', () => ({
   ListItemSelect: jest.fn(),
 }));
 
-jest
-  .mocked(ListItemSelect)
-  .mockImplementation(
-    ({
-      title,
-      isSelected,
-      onPress,
-    }: {
-      title: string;
-      isSelected: boolean;
-      onPress: () => void;
-    }) => (
-      <Pressable
-        testID={`row-${title}`}
-        onPress={onPress}
-        accessibilityState={{ selected: isSelected }}
-      >
-        <Text>{title}</Text>
-      </Pressable>
-    ),
-  );
+jest.mocked(ListItemSelect).mockImplementation((props) => (
+  <Pressable
+    testID={`row-${props.title as string}`}
+    onPress={props.onPress}
+    accessibilityState={{ selected: props.isSelected ?? false }}
+  >
+    <Text>{props.title as string}</Text>
+  </Pressable>
+));
 
 jest.mock('../QuickBuy/components/QuickBuyTokenIcon', () => ({
   __esModule: true,
