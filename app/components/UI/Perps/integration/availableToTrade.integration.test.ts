@@ -46,6 +46,9 @@ describe('Perps available to trade — integration', () => {
     harness = await buildPerpsStreamHarness();
     harness.selectAccount(ACCOUNT_A);
     subscription = harness.subscription;
+    // This suite drives venue frames explicitly instead of using the harness's
+    // auto-emitting default for order-form flows.
+    subscription.subscribeToActiveAssetData.mockImplementation(() => jest.fn());
     streamManager = new PerpsStreamManager();
   });
 

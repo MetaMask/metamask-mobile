@@ -1,3 +1,4 @@
+import { PERPS_CONSTANTS } from '@metamask/perps-controller';
 import { renderHookWithProvider } from '../../../../../util/test/renderWithProvider';
 import { backgroundState } from '../../../../../util/test/initial-root-state';
 import { useLighterTotalBalance } from '../../temp-lighter/useLighterWithdrawableBalance';
@@ -62,11 +63,11 @@ describe('usePerpsProviderBalance', () => {
     expect(jest.mocked(useLighterTotalBalance).mock.lastCall?.[1]).toBe(true);
   });
 
-  it('shows zero while the fallback balance loads', () => {
+  it('shows the placeholder while the fallback balance loads', () => {
     jest.mocked(useLighterTotalBalance).mockReturnValue(undefined);
 
     const { result } = runHook({});
 
-    expect(result.current.lighter).toBe('$0');
+    expect(result.current.lighter).toBe(PERPS_CONSTANTS.FallbackPriceDisplay);
   });
 });
