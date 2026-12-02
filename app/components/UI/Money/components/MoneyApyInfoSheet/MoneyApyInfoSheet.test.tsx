@@ -56,14 +56,14 @@ jest.mock('../../../../../util/navigation/navUtils', () => ({
 
 jest.mock('@metamask/design-system-react-native', () => {
   const actual = jest.requireActual('@metamask/design-system-react-native');
-  const { forwardRef, useImperativeHandle } = jest.requireActual('react');
+  const actualReact = jest.requireActual<typeof React>('react');
   const { View } = jest.requireActual('react-native');
 
-  const MockBottomSheet = forwardRef<
+  const MockBottomSheet = actualReact.forwardRef<
     BottomSheetRef,
     { children: React.ReactNode; testID?: string }
   >(({ children, testID }, ref) => {
-    useImperativeHandle(ref, () => ({
+    actualReact.useImperativeHandle(ref, () => ({
       onCloseBottomSheet: mockOnCloseBottomSheet,
       onOpenBottomSheet: jest.fn(),
     }));
