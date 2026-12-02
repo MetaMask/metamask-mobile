@@ -80,11 +80,13 @@ jest.mock('@metamask/design-system-react-native', () => {
 
 const loadedResult = (): UsePopularTradersResult => ({
   traders: mockTraders,
+  carouselTraders: mockTraders,
   isLoading: false,
   isFetching: false,
   hasFetched: true,
   cacheState: 'warm',
   error: null,
+  leaderboardFetchedAt: 1,
   refresh: mockRefresh,
   toggleFollow: mockToggleFollow,
 });
