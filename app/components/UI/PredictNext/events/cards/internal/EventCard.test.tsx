@@ -6,6 +6,7 @@ import {
   screen,
   within,
 } from '@testing-library/react-native';
+import { Image as ExpoImage } from 'expo-image';
 import { Theme, ThemeProvider } from '@metamask/design-system-twrnc-preset';
 import { darkTheme, lightTheme } from '@metamask/design-tokens';
 import type {
@@ -179,6 +180,9 @@ describe('EventCard primitives', () => {
 });
 
 describe('EventCard.OutcomeRow', () => {
+  // The row avatar is decorative and hidden from assistive technology.
+  const HIDDEN = { includeHiddenElements: true };
+
   const renderRow = ({
     side = 'yes',
     askPrice,
@@ -196,7 +200,7 @@ describe('EventCard.OutcomeRow', () => {
     const valueMarket = { ...value.markets[0], status };
     const valueOutcome = outcome(side, askPrice);
 
-    render(
+    const view = render(
       <EventCard.OutcomeRow
         event={value}
         market={valueMarket}
@@ -207,7 +211,7 @@ describe('EventCard.OutcomeRow', () => {
       />,
     );
 
-    return { value, valueMarket, valueOutcome };
+    return { value, valueMarket, valueOutcome, rerender: view.rerender };
   };
 
   it('shows the outcome label in BodySm, percentage price, and chance without a multiplier', () => {
@@ -318,19 +322,146 @@ describe('EventCard.OutcomeRow', () => {
     renderRow({ askPrice: '0.42', imageUrl: 'https://example.com/a.png' });
 
     expect(
-      screen.getByTestId('predict-next-outcome-event-1-yes-avatar-image'),
+      screen.getByTestId(
+        'predict-next-outcome-event-1-yes-avatar-image',
+        HIDDEN,
+      ),
     ).toBeOnTheScreen();
   });
 
-  it('keeps an empty avatar placeholder without an image', () => {
+  it('hides the decorative avatar from screen readers', () => {
+    renderRow({ askPrice: '0.42', imageUrl: 'https://example.com/a.png' });
+
+    const avatar = screen.getByTestId(
+      'predict-next-outcome-event-1-yes-avatar',
+      HIDDEN,
+    );
+    const image = screen.getByTestId(
+      'predict-next-outcome-event-1-yes-avatar-image',
+      HIDDEN,
+    );
+
+    expect(avatar).toHaveProp('accessibilityElementsHidden', true);
+    expect(avatar).toHaveProp(
+      'importantForAccessibility',
+      'no-hide-descendants',
+    );
+    expect(image).toHaveProp('accessible', false);
+    expect(
+      screen.queryByTestId('predict-next-outcome-event-1-yes-avatar'),
+    ).not.toBeOnTheScreen();
+  });
+
+  it('removes the avatar when imageUrl fails to load', () => {
+    renderRow({
+      askPrice: '0.42',
+      imageUrl: 'https://example.com/market.png',
+    });
+
+    fireEvent(
+      screen.getByTestId(
+        'predict-next-outcome-event-1-yes-avatar-image',
+        HIDDEN,
+      ),
+      'error',
+    );
+
+    expect(
+      screen.queryByTestId('predict-next-outcome-event-1-yes-avatar', HIDDEN),
+    ).not.toBeOnTheScreen();
+  });
+
+  it('resets avatar error state when recycled with a new imageUrl', () => {
+    const { value, valueMarket, valueOutcome, rerender } = renderRow({
+      askPrice: '0.42',
+      imageUrl: 'https://example.com/broken.png',
+    });
+
+    fireEvent(
+      screen.getByTestId(
+        'predict-next-outcome-event-1-yes-avatar-image',
+        HIDDEN,
+      ),
+      'error',
+    );
+    expect(
+      screen.queryByTestId('predict-next-outcome-event-1-yes-avatar', HIDDEN),
+    ).not.toBeOnTheScreen();
+
+    rerender(
+      <EventCard.OutcomeRow
+        event={value}
+        market={valueMarket}
+        outcome={valueOutcome}
+        imageUrl="https://example.com/next.png"
+        testID="predict-next-outcome-event-1-yes"
+      />,
+    );
+
+    expect(
+      screen.getByTestId(
+        'predict-next-outcome-event-1-yes-avatar-image',
+        HIDDEN,
+      ),
+    ).toHaveProp('source', 'https://example.com/next.png');
+  });
+
+  it('updates the avatar image in place when imageUrl changes without a prior error', () => {
+    const { value, valueMarket, valueOutcome, rerender } = renderRow({
+      askPrice: '0.42',
+      imageUrl: 'https://example.com/first.png',
+    });
+
+    const before = screen.getByTestId(
+      'predict-next-outcome-event-1-yes-avatar-image',
+      HIDDEN,
+    );
+
+    rerender(
+      <EventCard.OutcomeRow
+        event={value}
+        market={valueMarket}
+        outcome={valueOutcome}
+        imageUrl="https://example.com/second.png"
+        testID="predict-next-outcome-event-1-yes"
+      />,
+    );
+
+    const after = screen.getByTestId(
+      'predict-next-outcome-event-1-yes-avatar-image',
+      HIDDEN,
+    );
+    expect(after).toBe(before);
+    expect(after).toHaveProp('source', 'https://example.com/second.png');
+  });
+
+  it('renders the row avatar without testIDs when testID is omitted', () => {
+    const value = event();
+    const valueMarket = value.markets[0];
+    const valueOutcome = outcome('yes', '0.42');
+
+    const view = render(
+      <EventCard.OutcomeRow
+        event={value}
+        market={valueMarket}
+        outcome={valueOutcome}
+        imageUrl="https://example.com/a.png"
+      />,
+    );
+
+    const image = view.UNSAFE_getByType(ExpoImage);
+    expect(image.props.source).toBe('https://example.com/a.png');
+    expect(image.props.testID).toBeUndefined();
+    expect(screen.queryAllByTestId(/avatar/, HIDDEN)).toHaveLength(0);
+  });
+
+  it('renders no avatar without an image', () => {
     renderRow({ askPrice: '0.42' });
 
     expect(
-      screen.getByTestId('predict-next-outcome-event-1-yes-avatar'),
-    ).toBeOnTheScreen();
-    expect(
-      screen.queryByTestId('predict-next-outcome-event-1-yes-avatar-image'),
+      screen.queryByTestId('predict-next-outcome-event-1-yes-avatar', HIDDEN),
     ).not.toBeOnTheScreen();
+    expect(screen.getByText('Yes')).toBeOnTheScreen();
   });
 
   it('omits the chance when Ask Price is missing', () => {

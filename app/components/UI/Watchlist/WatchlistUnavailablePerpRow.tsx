@@ -50,7 +50,7 @@ const WatchlistUnavailablePerpRow = ({
     }}
     titleEndAccessory={
       showTypeTag ? (
-        <Tag severity={TagSeverity.Neutral} twClassName="self-center">
+        <Tag severity={TagSeverity.Neutral} className="self-center">
           {strings('token_watchlist.perp_tag')}
         </Tag>
       ) : undefined

@@ -24,7 +24,7 @@ export const SDKLoading = () => {
 
   return (
     <Box
-      twClassName={`bg-default rounded-t-3xl ${
+      className={`rounded-t-3xl bg-default ${
         Device.isIphoneX() ? 'pb-5' : 'pb-0'
       }`}
     >

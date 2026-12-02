@@ -10,6 +10,7 @@ import { strings } from '../../../../../../locales/i18n';
 import type { PredictEvent, PredictMarket, PredictOutcome } from '../../types';
 import {
   formatAskPricePercent,
+  formatEventCategory,
   parsePredictDecimal,
 } from '../shared/formatting';
 import { isOutcomeTradeable } from '../shared/tradeable';
@@ -52,8 +53,9 @@ const getOutcome = (market: PredictMarket, side: 'yes' | 'no') =>
 /**
  * The default presentation: its title and a close date and volume line, then
  * a Yes and a No row for a binary Event, or the Yes row of up to three
- * Markets otherwise. Rows reuse the Event image as their avatar because the
- * read model has no per-Market image.
+ * Markets otherwise. Yes and No rows show the Event's image, or no avatar when
+ * absent. Market rows show each Market's own image, and render no avatar when
+ * the Market has none.
  */
 const DefaultStandardCard = ({
   event,
@@ -103,7 +105,7 @@ const DefaultStandardCard = ({
                   event={event}
                   market={market}
                   outcome={getOutcome(market, 'yes')}
-                  imageUrl={event.imageUrl}
+                  imageUrl={market.imageUrl}
                   onOrder={onOrder}
                   testID={`predict-next-outcome-${event.id}-${market.id}-yes`}
                 />
@@ -233,7 +235,9 @@ const TrendingStandardCard = ({
   onPress,
   onOrder,
 }: StandardCompositionProps) => {
-  const category = (event.category ?? event.title).toUpperCase();
+  const category = (
+    formatEventCategory(event.category) ?? event.title
+  ).toUpperCase();
   const subtitle = event.subtitle ?? formatEventCardSubtitle(event);
   const rows = getTrendingRows(event.markets);
 

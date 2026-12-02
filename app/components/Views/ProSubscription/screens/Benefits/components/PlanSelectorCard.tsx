@@ -92,13 +92,13 @@ const AnnualTrialBanner = ({
 
   return (
     <Box
-      twClassName={`items-center py-0.5 ${bannerBgClass}`}
+      className={`items-center py-0.5 ${bannerBgClass}`}
       testID={BenefitsTestIds.PLAN_CARD_TRIAL(planId)}
     >
       <Text
         variant={TextVariant.BodyXs}
         fontWeight={FontWeight.Medium}
-        twClassName={`text-center ${bannerTextClass}`}
+        className={`text-center ${bannerTextClass}`}
       >
         {trialLabel}
       </Text>
@@ -121,7 +121,7 @@ const PlanSelectorDetails = ({ plan, copy }: PlanSelectorDetailsProps) => {
           <Tag
             severity={TagSeverity.Info}
             startIconName={IconName.Tag}
-            twClassName="self-center"
+            className="self-center"
             testID={BenefitsTestIds.PLAN_CARD_SAVINGS_BADGE(plan.id)}
           >
             {copy.savingsBadge}
@@ -174,7 +174,7 @@ const PlanSelectorRadio = ({ planId, isSelected }: PlanSelectorRadioProps) => {
 
   return (
     <Box
-      twClassName={`w-8 h-8 shrink-0 rounded-full items-center justify-center ${radioIndicatorBgClass} border-border-muted`}
+      className={`size-8 shrink-0 items-center justify-center rounded-full ${radioIndicatorBgClass} border-border-muted`}
       testID={BenefitsTestIds.PLAN_CARD_RADIO(planId)}
     >
       {isSelected && (
@@ -209,7 +209,7 @@ const PlanSelectorCard = ({
       activeOpacity={1}
     >
       <Box
-        twClassName={`rounded-2xl overflow-hidden bg-background-section border ${isSelected ? 'border-border-default' : 'border-transparent'}`}
+        className={`overflow-hidden rounded-2xl border bg-background-section ${isSelected ? 'border-border-default' : 'border-transparent'}`}
       >
         <AnnualTrialBanner
           planId={plan.id}
