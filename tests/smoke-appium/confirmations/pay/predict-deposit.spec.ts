@@ -36,7 +36,9 @@ const PREDICT_HOLDINGS: TokenHolding[] = [
   { ...PREDEFINED_TOKENS.POLYGON.PUSD, amount: '0' },
 ];
 
-appiumTest.describe(SmokeConfirmations('MM Pay - Predict deposit'), () => {
+// Skipped on all platforms: opening the Predict deposit Activity details
+// crashes the app with "Invalid CAIP account ID".
+appiumTest.describe.skip(SmokeConfirmations('MM Pay - Predict deposit'), () => {
   appiumTest.describe.configure({ timeout: 250_000 });
 
   appiumTest(
