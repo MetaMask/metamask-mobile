@@ -7,15 +7,19 @@ describe('glassHeaderClassName', () => {
     expect(glassHeaderClassName(undefined, undefined)).toBe('px-4');
   });
 
-  it('keeps caller classes and lets px-4 win over horizontal padding', () => {
-    expect(glassHeaderClassName('min-h-14 h-auto px-2 bg-default')).toBe(
-      'min-h-14 h-auto px-2 bg-default px-4',
+  it('puts px-4 first and keeps caller layout classes after it', () => {
+    expect(glassHeaderClassName('min-h-14 h-auto bg-default')).toBe(
+      'px-4 min-h-14 h-auto bg-default',
     );
+  });
+
+  it('lets a caller px-* come after the px-4 default', () => {
+    expect(glassHeaderClassName('px-6')).toBe('px-4 px-6');
   });
 
   it('keeps the merge order of multiple class strings', () => {
     expect(glassHeaderClassName('bg-default', 'bg-muted')).toBe(
-      'bg-default bg-muted px-4',
+      'px-4 bg-default bg-muted',
     );
   });
 });
