@@ -1275,7 +1275,7 @@ const Onboarding = () => {
       <Box
         justifyContent={BoxJustifyContent.Between}
         alignItems={BoxAlignItems.Center}
-        twClassName={`flex-1 w-full px-5 ${Device.isMediumDevice() ? 'gap-y-4' : 'gap-y-6'}`}
+        className={`w-full flex-1 px-5 ${Device.isMediumDevice() ? 'gap-y-4' : 'gap-y-6'}`}
       >
         <OnboardingAnimation
           startOnboardingAnimation={state.startOnboardingAnimation}
