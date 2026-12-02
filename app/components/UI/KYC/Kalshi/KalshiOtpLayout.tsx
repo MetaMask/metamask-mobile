@@ -3,24 +3,24 @@ import { Box, HeaderStandard } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import KalshiLogo from './assets/kalshi-logo.svg';
 
-export const KalshiStepLayoutSelectorsIDs = {
-  CONTAINER: 'kalshi-step-layout',
-  BACK_BUTTON: 'kalshi-step-layout-back-button',
+export const KalshiOtpLayoutSelectorsIDs = {
+  CONTAINER: 'kalshi-otp-layout',
+  BACK_BUTTON: 'kalshi-otp-layout-back-button',
 } as const;
 
-interface KalshiStepLayoutProps {
+interface KalshiOtpLayoutProps {
   onBack: () => void;
   children?: ReactNode;
 }
 
 /** Frame of the Kalshi OTP steps: the logo and back button. */
-const KalshiStepLayout = ({ onBack, children }: KalshiStepLayoutProps) => {
+const KalshiOtpLayout = ({ onBack, children }: KalshiOtpLayoutProps) => {
   const tw = useTailwind();
 
   return (
     <Box
       style={tw.style('flex-1 bg-default')}
-      testID={KalshiStepLayoutSelectorsIDs.CONTAINER}
+      testID={KalshiOtpLayoutSelectorsIDs.CONTAINER}
     >
       <HeaderStandard
         title={
@@ -33,11 +33,11 @@ const KalshiStepLayout = ({ onBack, children }: KalshiStepLayoutProps) => {
         }
         onBack={onBack}
         includesTopInset
-        backButtonProps={{ testID: KalshiStepLayoutSelectorsIDs.BACK_BUTTON }}
+        backButtonProps={{ testID: KalshiOtpLayoutSelectorsIDs.BACK_BUTTON }}
       />
       {children}
     </Box>
   );
 };
 
-export default KalshiStepLayout;
+export default KalshiOtpLayout;

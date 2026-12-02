@@ -1,11 +1,18 @@
 import React, { useEffect, useRef, useState } from 'react';
+import {
+  Box,
+  BoxAlignItems,
+  BoxJustifyContent,
+} from '@metamask/design-system-react-native';
 import { getMfaErrorCode } from '@metamask/profile-sync-controller/sdk';
 import Engine from '../../../../../../core/Engine';
 import KalshiEmailCode, {
   KALSHI_RESEND_COOLDOWN_MS,
 } from '../../KalshiEmailCode';
+import { KalshiOnboardingTestIds } from '../../KalshiOnboarding.testIds';
 import KalshiEmailEntry from '../../KalshiEmailEntry';
-import KalshiStepLayout from '../../components/KalshiStepLayout';
+import KalshiOtpLayout from '../../KalshiOtpLayout';
+import VbaFoxLoader from '../../../../Ramp/Views/VirtualBankAccount/VbaFoxLoader';
 import { sendCodeWithRetryDialog } from '../../codeNotSentAlert';
 import {
   getKalshiEmailCodeSentAt,
@@ -266,13 +273,20 @@ const EmailLinkStep = ({ mfaSession, onBack }: EmailLinkStepProps) => {
     return emailChecked ? (
       <KalshiEmailEntry onSend={sendCodeToOtherEmail} onBack={onBack} />
     ) : (
-      <KalshiStepLayout onBack={onBack} loading />
+      <KalshiOtpLayout onBack={onBack}>
+        <Box
+          alignItems={BoxAlignItems.Center}
+          justifyContent={BoxJustifyContent.Center}
+          twClassName="flex-1"
+        >
+          <VbaFoxLoader testID={KalshiOnboardingTestIds.LOADER} />
+        </Box>
+      </KalshiOtpLayout>
     );
   }
 
   return (
     <KalshiEmailCode
-      // A new address starts the screen over.
       key={codeEmail}
       email={codeEmail}
       isCodeSent={emailSent}

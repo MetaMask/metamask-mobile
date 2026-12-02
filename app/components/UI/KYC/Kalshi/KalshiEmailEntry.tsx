@@ -10,7 +10,7 @@ import {
 } from '@metamask/design-system-react-native';
 import StepLayout from '../../../Views/Mfa/MfaFlowHost/steps/StepLayout';
 import { strings } from '../../../../../locales/i18n';
-import KalshiStepLayout from './KalshiStepLayout';
+import KalshiOtpLayout from './KalshiOtpLayout';
 
 export const KalshiEmailEntrySelectorsIDs = {
   INPUT: 'kalshi-email-entry-input',
@@ -69,7 +69,7 @@ const KalshiEmailEntry = ({
   };
 
   return (
-    <KalshiStepLayout onBack={onBack}>
+    <KalshiOtpLayout onBack={onBack}>
       <StepLayout
         onAction={noAction}
         title={strings('kyc.kalshi_email_entry.title')}
@@ -116,7 +116,7 @@ const KalshiEmailEntry = ({
           ) : null}
         </Box>
       </StepLayout>
-    </KalshiStepLayout>
+    </KalshiOtpLayout>
   );
 };
 

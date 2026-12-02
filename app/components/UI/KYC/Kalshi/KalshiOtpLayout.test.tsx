@@ -2,16 +2,16 @@ import React from 'react';
 import { Text } from 'react-native';
 import { fireEvent } from '@testing-library/react-native';
 import renderWithProvider from '../../../../util/test/renderWithProvider';
-import KalshiStepLayout, {
-  KalshiStepLayoutSelectorsIDs,
-} from './KalshiStepLayout';
+import KalshiOtpLayout, {
+  KalshiOtpLayoutSelectorsIDs,
+} from './KalshiOtpLayout';
 
-describe('KalshiStepLayout', () => {
+describe('KalshiOtpLayout', () => {
   it('shows the Kalshi logo and the step below it', () => {
     const { getByLabelText, getByText } = renderWithProvider(
-      <KalshiStepLayout onBack={jest.fn()}>
+      <KalshiOtpLayout onBack={jest.fn()}>
         <Text>Step content</Text>
-      </KalshiStepLayout>,
+      </KalshiOtpLayout>,
     );
 
     expect(getByLabelText('Kalshi')).toBeOnTheScreen();
@@ -21,10 +21,10 @@ describe('KalshiStepLayout', () => {
   it('goes back from the back button', () => {
     const onBack = jest.fn();
     const { getByTestId } = renderWithProvider(
-      <KalshiStepLayout onBack={onBack} />,
+      <KalshiOtpLayout onBack={onBack} />,
     );
 
-    fireEvent.press(getByTestId(KalshiStepLayoutSelectorsIDs.BACK_BUTTON));
+    fireEvent.press(getByTestId(KalshiOtpLayoutSelectorsIDs.BACK_BUTTON));
 
     expect(onBack).toHaveBeenCalledTimes(1);
   });

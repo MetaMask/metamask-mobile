@@ -4,7 +4,7 @@ import renderWithProvider from '../../../../util/test/renderWithProvider';
 import KalshiEmailEntry, {
   KalshiEmailEntrySelectorsIDs,
 } from './KalshiEmailEntry';
-import { KalshiStepLayoutSelectorsIDs } from './KalshiStepLayout';
+import { KalshiOtpLayoutSelectorsIDs } from './KalshiOtpLayout';
 
 const renderEntry = (onSend = jest.fn().mockResolvedValue(undefined)) => {
   const onBack = jest.fn();
@@ -102,7 +102,7 @@ describe('KalshiEmailEntry', () => {
     const screen = renderEntry();
 
     fireEvent.press(
-      screen.getByTestId(KalshiStepLayoutSelectorsIDs.BACK_BUTTON),
+      screen.getByTestId(KalshiOtpLayoutSelectorsIDs.BACK_BUTTON),
     );
 
     expect(screen.onBack).toHaveBeenCalledTimes(1);

@@ -8,7 +8,7 @@ import type {
   MfaFlowStep,
   MfaReason,
 } from '../../../../util/identity/mfa/engine/types';
-import KalshiStepLayout from './KalshiStepLayout';
+import KalshiOtpLayout from './KalshiOtpLayout';
 
 const REASON: MfaReason = {
   operation: 'ukyc.kalshi.verifyEmail',
@@ -95,7 +95,7 @@ const KalshiEmailCode = ({
   };
 
   return (
-    <KalshiStepLayout onBack={onBack}>
+    <KalshiOtpLayout onBack={onBack}>
       <CodeStep
         // A new code starts the boxes over.
         key={resentCount}
@@ -119,7 +119,7 @@ const KalshiEmailCode = ({
             : undefined,
         }}
       />
-    </KalshiStepLayout>
+    </KalshiOtpLayout>
   );
 };
 

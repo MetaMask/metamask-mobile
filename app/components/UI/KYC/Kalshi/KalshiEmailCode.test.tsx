@@ -3,7 +3,7 @@ import { act, fireEvent, waitFor } from '@testing-library/react-native';
 import renderWithProvider from '../../../../util/test/renderWithProvider';
 import { MfaFlowSelectorsIDs } from '../../../Views/Mfa/Mfa.testIds';
 import KalshiEmailCode, { KALSHI_RESEND_COOLDOWN_MS } from './KalshiEmailCode';
-import { KalshiStepLayoutSelectorsIDs } from './KalshiStepLayout';
+import { KalshiOtpLayoutSelectorsIDs } from './KalshiOtpLayout';
 
 type Props = React.ComponentProps<typeof KalshiEmailCode>;
 
@@ -222,7 +222,7 @@ describe('KalshiEmailCode', () => {
     const screen = renderCode();
 
     fireEvent.press(
-      screen.getByTestId(KalshiStepLayoutSelectorsIDs.BACK_BUTTON),
+      screen.getByTestId(KalshiOtpLayoutSelectorsIDs.BACK_BUTTON),
     );
 
     expect(screen.props.onBack).toHaveBeenCalledTimes(1);
