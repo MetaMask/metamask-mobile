@@ -82,6 +82,7 @@ export const SKIP_NOTIFICATION_TRANSACTION_TYPES = [
   TransactionType.perpsWithdraw,
   TransactionType.predictDeposit,
   TransactionType.predictDepositAndOrder,
+  TransactionType.predictKalshiDeposit,
   TransactionType.predictClaim,
   TransactionType.predictWithdraw,
 ];

@@ -4522,10 +4522,6 @@
         "failed": "Deposit failed",
         "cancelled": "Deposit cancelled"
       },
-      "notification": {
-        "completed_title": "Deposit complete",
-        "completed_description": "{{amount}} is ready to trade."
-      },
       "pay_errors": {
         "account_unsupported": "You can't add funds from this account yet. Switch to another account and try again.",
         "minimum": "The minimum deposit is $1.",
