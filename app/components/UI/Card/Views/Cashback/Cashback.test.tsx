@@ -1,6 +1,4 @@
 const mockGoBack = jest.fn();
-const mockShowToast = jest.fn();
-const mockCloseToast = jest.fn();
 const mockTrackEvent = jest.fn();
 const mockCreateEventBuilder = jest.fn();
 const mockNavigate = jest.fn();
@@ -14,12 +12,11 @@ jest.mock('react-native-device-info', () => ({
   getVersion: jest.fn(() => '99.0.0'),
 }));
 
-jest.mock('../../../../../component-library/components/Toast', () => {
-  const React = jest.requireActual('react');
-  const ToastContext = React.createContext({ toastRef: null });
+jest.mock('@metamask/design-system-react-native', () => {
+  const actual = jest.requireActual('@metamask/design-system-react-native');
   return {
-    ToastContext,
-    ToastVariants: { Icon: 'Icon' },
+    ...actual,
+    toast: Object.assign(jest.fn(), { dismiss: jest.fn() }),
   };
 });
 
@@ -78,8 +75,9 @@ jest.mock('../../../../../../locales/i18n', () => ({
       'card.card_spending_limit.money_account_label': 'Money account',
       'card.cashback_screen.withdraw': 'Withdraw',
       'card.cashback_screen.withdraw_unavailable': 'Withdrawal unavailable',
-      'card.cashback_screen.withdrawal_success':
-        'Withdrawal completed successfully',
+      'card.cashback_screen.withdrawal_success': 'Withdrawal completed',
+      'card.cashback_screen.withdrawal_success_description':
+        'It may take up to a few minutes for these funds to appear in your account.',
       'card.cashback_screen.withdrawal_failed':
         'Withdrawal failed. Please try again.',
       'card.cashback_screen.loading_error':
@@ -194,26 +192,15 @@ jest.mock('../../hooks/useRedeemableWallet', () => ({
 
 import React from 'react';
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { toast } from '@metamask/design-system-react-native';
 import { renderScreen } from '../../../../../util/test/renderWithProvider';
-import { ToastContext } from '../../../../../component-library/components/Toast';
 import Cashback from './Cashback';
 import { CashbackSelectors } from './Cashback.testIds';
 import Routes from '../../../../../constants/navigation/Routes';
 import { backgroundState } from '../../../../../util/test/initial-root-state';
 import { CASHBACK_MONEY_ACCOUNT_ORIGIN } from '../../hooks/useCardPostAuthRedirect';
 
-const mockToastRef = {
-  current: {
-    showToast: mockShowToast,
-    closeToast: mockCloseToast,
-  },
-};
-
-const CashbackWithToast = () => (
-  <ToastContext.Provider value={{ toastRef: mockToastRef }}>
-    <Cashback />
-  </ToastContext.Provider>
-);
+const CashbackWithToast = () => <Cashback />;
 
 interface RenderOverrides {
   cardHomeDataStatus?: string;
@@ -676,7 +663,10 @@ describe('Cashback Component', () => {
       fireEvent.press(screen.getByTestId(CashbackSelectors.WITHDRAW_BUTTON));
 
       await waitFor(() => {
-        expect(mockWithdraw).toHaveBeenCalledWith('10.00');
+        expect(mockWithdraw).toHaveBeenCalledWith({
+          amount: '10.00',
+          moneyAccountAddress: '0x1111111111111111111111111111111111111111',
+        });
       });
     });
   });
@@ -972,7 +962,7 @@ describe('Cashback Component', () => {
 
       render();
 
-      expect(mockShowToast).not.toHaveBeenCalled();
+      expect(toast).not.toHaveBeenCalled();
     });
 
     it('shows success toast when monitoring completes', () => {
@@ -987,11 +977,14 @@ describe('Cashback Component', () => {
 
       render();
 
-      expect(mockShowToast).toHaveBeenCalledWith(
+      expect(toast).toHaveBeenCalledWith(
         expect.objectContaining({
-          variant: 'Icon',
+          title: 'Withdrawal completed',
+          description:
+            'It may take up to a few minutes for these funds to appear in your account.',
+          severity: 'success',
           hasNoTimeout: false,
-          labelOptions: [{ label: 'Withdrawal completed successfully' }],
+          showCloseButton: false,
         }),
       );
     });
@@ -1076,11 +1069,12 @@ describe('Cashback Component', () => {
 
       render();
 
-      expect(mockShowToast).toHaveBeenCalledWith(
+      expect(toast).toHaveBeenCalledWith(
         expect.objectContaining({
-          variant: 'Icon',
+          title: 'Withdrawal failed. Please try again.',
+          severity: 'danger',
           hasNoTimeout: false,
-          labelOptions: [{ label: 'Withdrawal failed. Please try again.' }],
+          showCloseButton: false,
         }),
       );
     });
@@ -1097,9 +1091,11 @@ describe('Cashback Component', () => {
 
       render();
 
-      expect(mockShowToast).toHaveBeenCalledWith(
+      expect(toast).toHaveBeenCalledWith(
         expect.objectContaining({
-          labelOptions: [{ label: 'Withdrawal failed. Please try again.' }],
+          title: 'Withdrawal failed. Please try again.',
+          severity: 'danger',
+          showCloseButton: false,
         }),
       );
     });
@@ -1116,11 +1112,12 @@ describe('Cashback Component', () => {
 
       render();
 
-      expect(mockShowToast).toHaveBeenCalledWith(
+      expect(toast).toHaveBeenCalledWith(
         expect.objectContaining({
-          variant: 'Icon',
+          title: 'Withdrawal failed. Please try again.',
+          severity: 'danger',
           hasNoTimeout: false,
-          labelOptions: [{ label: 'Withdrawal failed. Please try again.' }],
+          showCloseButton: false,
         }),
       );
     });
@@ -1142,7 +1139,7 @@ describe('Cashback Component', () => {
 
       render();
 
-      expect(mockShowToast).not.toHaveBeenCalled();
+      expect(toast).not.toHaveBeenCalled();
     });
 
     it('does not show failure toast when another mode redeem is already in flight', () => {
@@ -1163,7 +1160,7 @@ describe('Cashback Component', () => {
 
       render();
 
-      expect(mockShowToast).not.toHaveBeenCalled();
+      expect(toast).not.toHaveBeenCalled();
     });
   });
 

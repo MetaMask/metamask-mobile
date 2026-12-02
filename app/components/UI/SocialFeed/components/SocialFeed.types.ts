@@ -67,8 +67,6 @@ interface SocialFeedBaseProps extends SocialFeedQuery {
     post: SocialV1FeedPost,
     context?: SocialFeedPositionPressContext,
   ) => void;
-  /** Gates Copy trade behind a linked social wallet on Social V1 hosts. */
-  requireSocialProfile?: boolean;
   testID?: string;
 }
 
@@ -134,6 +132,8 @@ export interface SocialFeedVirtualizedProps extends SocialFeedBaseProps {
   refreshProgressViewOffset?: number;
   /** Top padding for the list content, for hosts with a floating header. */
   contentTopInset?: number;
+  /** Extra top gap between the header and first visible list item (e.g. header `pt-4`) so the Fox indicator centers across the full gap. */
+  indicatorBottomInset?: number;
   /** Top offset for the floating new-posts pill, below a fixed header. */
   pendingPostsTopOffset?: number | SharedValue<number>;
   /** Host scroll handler, composed with the feed's own. */

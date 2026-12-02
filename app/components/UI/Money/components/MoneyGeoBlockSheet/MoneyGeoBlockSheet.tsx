@@ -100,7 +100,7 @@ const MoneyGeoBlockSheet = () => {
           variant={TextVariant.BodyMd}
           color={TextColor.TextAlternative}
           testID={MoneyGeoBlockSheetTestIds.BODY}
-          twClassName="text-center"
+          className="text-center"
         >
           {description}
         </Text>

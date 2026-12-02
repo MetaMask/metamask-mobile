@@ -733,7 +733,7 @@
     "rewards": "奖励",
     "trending": "探索",
     "money": "Money",
-    "social": "社会"
+    "social": "社交"
   },
   "drawer": {
     "send_button": "发送",
@@ -3491,7 +3491,7 @@
       "gainers": "涨幅榜",
       "losers": "跌幅榜",
       "recently_added": "最近添加",
-      "social_feed": "社会",
+      "social_feed": "社交",
       "live_trades": "实时交易",
       "live_trades_subtitle": "Top traders latest moves",
       "win_rate": "胜率",
@@ -3936,7 +3936,6 @@
       "unavailable": "目前没有可用市场。"
     },
     "home_categories": {
-      "title": "类别",
       "politics": "政治",
       "sports": "体育"
     },
@@ -10628,8 +10627,7 @@
       "perps_withdraw": "提取",
       "predict_deposit": "存入预测资金",
       "predict_withdraw": "提取",
-      "money_account_deposit_header": "添加到 MetaMask Money",
-      "money_account_send": "发送"
+      "money_account_deposit_header": "添加到 MetaMask Money"
     },
     "sub_title": {
       "permit": "该网站想获得花费您的代币的许可。",
@@ -10786,7 +10784,6 @@
     "deposit_edit_amount_done": "充值",
     "deposit_edit_amount_convert_token": "兑换 {{symbol}}",
     "deposit_edit_amount_predict_withdraw": "提取",
-    "deposit_edit_amount_money_account_send": "发送",
     "deposit_edit_amount_musd_conversion": "兑换为 mUSD",
     "preparing_order": "正在准备订单"
   },
@@ -13648,7 +13645,7 @@
       "macro": "宏观",
       "regulatory": "监管",
       "technical": "技术",
-      "social": "社会",
+      "social": "社交",
       "other": "其他"
     }
   },
