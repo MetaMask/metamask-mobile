@@ -1,0 +1,58 @@
+import React from 'react';
+import { Modal, Pressable } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import {
+  BottomSheet,
+  BottomSheetHeader,
+  Text,
+  TextVariant,
+  type BottomSheetRef,
+} from '@metamask/design-system-react-native';
+import { useTailwind } from '@metamask/design-system-twrnc-preset';
+import ModalSafeAreaProvider from '../../../component-library/components-temp/ModalSafeAreaProvider';
+import { useBoolean } from '../../hooks/useBoolean';
+
+interface Props {
+  children: string;
+  content: React.ReactNode;
+  title?: string;
+}
+
+export function InlineInfo({ children, content, title }: Props) {
+  const { style } = useTailwind();
+  const sheetRef = React.useRef<BottomSheetRef>(null);
+  const { value: isOpen, setTrue: open, setFalse: close } = useBoolean();
+
+  const closeSheet = () => sheetRef.current?.onCloseBottomSheet();
+
+  return (
+    <>
+      <Pressable onPress={open} accessibilityRole="button">
+        <Text variant={TextVariant.BodyMd} style={style('underline')}>
+          {children}
+        </Text>
+      </Pressable>
+
+      {isOpen && (
+        <Modal transparent statusBarTranslucent onRequestClose={closeSheet}>
+          <ModalSafeAreaProvider>
+            <GestureHandlerRootView style={style('flex-1')}>
+              <BottomSheet
+                ref={sheetRef}
+                goBack={close}
+                keyboardAvoidingViewEnabled={false}
+              >
+                {title && (
+                  <BottomSheetHeader onClose={closeSheet}>
+                    {title}
+                  </BottomSheetHeader>
+                )}
+                {content}
+              </BottomSheet>
+            </GestureHandlerRootView>
+          </ModalSafeAreaProvider>
+        </Modal>
+      )}
+    </>
+  );
+}
