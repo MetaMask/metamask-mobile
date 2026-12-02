@@ -30,6 +30,18 @@ const MFAStep = ({ mfaSession, mfaCompleted, onBack }: MFAStepProps) => {
   mfaCompletedRef.current = mfaCompleted;
   /** The prompt starts once per visit. A retry uses the button. */
   const startedRef = useRef(false);
+  /**
+   * False after this step unmounts. The MetaMask prompt can still be
+   * dismissed after the header back button already left the flow, and that
+   * dismissal must not leave again.
+   */
+  const mountedRef = useRef(true);
+  useEffect(
+    () => () => {
+      mountedRef.current = false;
+    },
+    [],
+  );
 
   /**
    * Asks MetaMask when this visit has no token yet, then tells kyc-api.
@@ -49,14 +61,22 @@ const MFAStep = ({ mfaSession, mfaCompleted, onBack }: MFAStepProps) => {
         }
       } catch (caught) {
         if (getMfaErrorCode(caught) === 'flow_cancelled') {
-          onBack();
+          if (mountedRef.current) {
+            onBack();
+          }
           return;
         }
         throw caught;
       }
+      if (!mountedRef.current) {
+        return;
+      }
       let next = await VendorOnboardingController.recordMfaCompleted({
         vendor: KALSHI_VENDOR,
       });
+      if (!mountedRef.current) {
+        return;
+      }
       if (next === 'mfa') {
         next = await VendorOnboardingController.startSession({
           vendor: KALSHI_VENDOR,

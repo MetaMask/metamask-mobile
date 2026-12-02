@@ -185,4 +185,25 @@ describe('MFAStep', () => {
     expect(screen.queryByTestId(KalshiOnboardingTestIds.ERROR)).toBeNull();
     expect(flow.recordMfaCompleted).not.toHaveBeenCalled();
   });
+
+  it('does not leave again when MFA is cancelled after the step is gone', async () => {
+    let rejectMfa: (error: unknown) => void = () => undefined;
+    mockVerifyOrEnroll.mockReturnValue(
+      new Promise((_resolve, reject) => {
+        rejectMfa = reject;
+      }),
+    );
+    const screen = render();
+
+    await waitFor(() => expect(mockVerifyOrEnroll).toHaveBeenCalled());
+    fireEvent.press(screen.getByTestId(KalshiOnboardingTestIds.BACK));
+    screen.unmount();
+
+    await act(async () => {
+      rejectMfa(new MfaFlowError('flow_cancelled'));
+    });
+
+    expect(screen.onBack).toHaveBeenCalledTimes(1);
+    expect(flow.recordMfaCompleted).not.toHaveBeenCalled();
+  });
 });
