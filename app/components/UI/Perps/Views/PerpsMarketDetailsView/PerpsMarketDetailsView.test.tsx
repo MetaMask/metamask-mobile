@@ -1571,6 +1571,29 @@ describe('PerpsMarketDetailsView', () => {
     ).toBeOnTheScreen();
   });
 
+  it('asks the Advanced Chart to render the indicator bar', () => {
+    const { useSelector } = jest.requireMock('react-redux');
+    const mockSelectPerpsEligibility = jest.requireMock(
+      '../../selectors/perpsController',
+    ).selectPerpsEligibility;
+    useSelector.mockImplementation((selector: unknown) => {
+      if (selector === mockSelectPerpsEligibility) return true;
+      if (selector === selectPerpsAdvancedChartEnabledFlag) return true;
+      return undefined;
+    });
+
+    const { getByTestId } = renderWithProvider(
+      <PerpsConnectionProvider>
+        <PerpsMarketDetailsView />
+      </PerpsConnectionProvider>,
+      { state: initialState },
+    );
+
+    expect(
+      getByTestId('mock-perps-advanced-chart').props.showIndicatorBar,
+    ).toBe(true);
+  });
+
   it('renders related markets rail when flag is enabled and market has category', () => {
     const { useSelector } = jest.requireMock('react-redux');
     const mockSelectPerpsEligibility = jest.requireMock(
@@ -1710,6 +1733,73 @@ describe('PerpsMarketDetailsView', () => {
     expect(getByTestId(PerpsRelatedMarketsSelectorsIDs.RAIL)).toBeOnTheScreen();
     expect(
       getByTestId(getPerpsRelatedMarketsSelector.tile('xyz:MSFT')),
+    ).toBeOnTheScreen();
+  });
+
+  it('enriches a HIP-3 route market without marketType and shows the market hours banner', () => {
+    const { useSelector } = jest.requireMock('react-redux');
+    const mockSelectPerpsEligibility = jest.requireMock(
+      '../../selectors/perpsController',
+    ).selectPerpsEligibility;
+    useSelector.mockImplementation((selector: unknown) => {
+      if (selector === mockSelectPerpsEligibility) {
+        return true;
+      }
+      if (selector === selectPerpsRelatedMarketsEnabledFlag) {
+        return true;
+      }
+      if (selector === selectPerpsAdvancedChartEnabledFlag) {
+        return false;
+      }
+      return undefined;
+    });
+    mockRouteParams.market = {
+      symbol: 'xyz:MSFT',
+      name: 'xyz:MSFT',
+      maxLeverage: '10x',
+      marketSource: 'xyz',
+      price: '',
+      change24h: '',
+      change24hPercent: '',
+      volume: '',
+    };
+    mockUsePerpsMarketsImpl.mockReturnValue({
+      markets: [
+        {
+          symbol: 'xyz:MSFT',
+          name: 'MSFT',
+          price: '$0.50',
+          change24h: '+$0.01',
+          change24hPercent: '+2.00%',
+          volume: '$2M',
+          maxLeverage: '10x',
+          marketSource: 'xyz',
+          marketType: 'stock',
+          isHip3: true,
+          volumeNumber: 2000000,
+        },
+      ],
+      isLoading: false,
+      error: null,
+      refresh: jest.fn(),
+      isRefreshing: false,
+    });
+
+    const { getByTestId } = renderWithProvider(
+      <PerpsConnectionProvider>
+        <PerpsMarketDetailsView />
+      </PerpsConnectionProvider>,
+      {
+        state: initialState,
+      },
+    );
+
+    expect(mockUsePerpsMarketsImpl).toHaveBeenCalledWith({
+      fullCatalog: true,
+      skipInitialFetch: false,
+    });
+    expect(
+      getByTestId(PerpsMarketDetailsViewSelectorsIDs.MARKET_HOURS_BANNER),
     ).toBeOnTheScreen();
   });
 

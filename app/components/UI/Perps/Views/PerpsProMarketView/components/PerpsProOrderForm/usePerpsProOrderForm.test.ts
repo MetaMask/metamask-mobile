@@ -12,11 +12,11 @@ import {
   type PerpsMarketData,
   type OrderResult,
   TRIGGER_ORDER_TYPES,
-  type PerpsAvailableToTrade,
   type PerpsProviderType,
   type TriggerOrderType,
   type PositionModifyPreviewResult,
   type AccountState,
+  type CrossLiquidationEstimate,
 } from '@metamask/perps-controller';
 import { MetaMetricsEvents } from '../../../../../../../core/Analytics';
 import Routes from '../../../../../../../constants/navigation/Routes';
@@ -63,22 +63,12 @@ const mockUpdatePositionTPSL = jest.fn().mockResolvedValue({ success: true });
 const mockExecuteOrder = jest.fn().mockResolvedValue({ success: true });
 const mockClearPendingTradeConfiguration = jest.fn();
 let mockLiquidationPrice = '80000';
-let mockCrossLiquidationPrice: string | undefined;
-let mockIsCoveredByAccount = false;
 const mockUsePerpsLiquidationPrice = jest.fn(
   (
     params: { entryPrice?: number; marginType?: string },
     _options?: { accountKey?: string; priceTick?: number },
   ) => ({
-    isCoveredByAccount:
-      mockIsCoveredByAccount &&
-      params.marginType === 'cross' &&
-      Boolean(params.entryPrice),
-    liquidationPrice: !params.entryPrice
-      ? undefined
-      : params.marginType === 'cross'
-        ? mockCrossLiquidationPrice
-        : mockLiquidationPrice,
+    liquidationPrice: !params.entryPrice ? undefined : mockLiquidationPrice,
     isCalculating: false,
   }),
 );
@@ -185,6 +175,7 @@ const mockContextValue = {
   setMaxPossibleAmountOverride: mockSetMaxPossibleAmountOverride,
   setEstimatedFeeRate: jest.fn(),
   balanceForValidation: 500,
+  isAvailableToTradeLoading: false,
 };
 
 const mockValidation = {
@@ -313,6 +304,7 @@ let mockMarketData: {
   maxLeverage: number;
   onlyIsolated?: true;
   marginMode?: 'strictIsolated' | 'noCross';
+  marginTableId?: number;
 } | null = {
   szDecimals: 3,
   maxLeverage: 40,
@@ -431,13 +423,7 @@ jest.mock('../../../../../Compliance', () => ({
   },
 }));
 
-let mockAvailableToTrade: PerpsAvailableToTrade | undefined;
-const mockUsePerpsLiveAvailableToTrade = jest.fn(
-  (_options: unknown) => mockAvailableToTrade,
-);
 jest.mock('../../../../hooks/stream', () => ({
-  usePerpsLiveAvailableToTrade: (options: unknown) =>
-    mockUsePerpsLiveAvailableToTrade(options),
   usePerpsLivePrices: () => ({
     BTC: {
       price: mockLivePrice,
@@ -521,6 +507,16 @@ jest.mock('../../../../hooks/usePerpsMarginModeLock', () => ({
     isPending: mockMarginModeLockRefreshing || mockMarginModeLock === null,
     refresh: mockRefreshMarginModeLock,
   }),
+}));
+
+let mockCrossLiquidationEstimate: CrossLiquidationEstimate | undefined;
+const mockUsePerpsCrossLiquidationEstimate = jest.fn(() => ({
+  estimate: mockCrossLiquidationEstimate,
+  isCalculating: false,
+}));
+jest.mock('../../../../hooks/usePerpsCrossLiquidationEstimate', () => ({
+  usePerpsCrossLiquidationEstimate: (...args: unknown[]) =>
+    (mockUsePerpsCrossLiquidationEstimate as jest.Mock)(...args),
 }));
 
 jest.mock('../../../../hooks/usePerpsChaseOrders', () => {
@@ -824,8 +820,6 @@ describe('usePerpsProOrderForm', () => {
     mockIsAwaitingPositionModifyPreview = false;
     mockIsPositionModifyPreviewEnabled = true;
     mockLiquidationPrice = '80000';
-    mockCrossLiquidationPrice = undefined;
-    mockIsCoveredByAccount = false;
     mockIsAtCap = false;
     mockUseBottomSheet = false;
     mockEstimatedSlippageBps = 50;
@@ -835,6 +829,7 @@ describe('usePerpsProOrderForm', () => {
     mockMaxSlippageSource = 'default';
     mockLivePrice = '90000';
     mockLiveAccount = null;
+    mockCrossLiquidationEstimate = undefined;
     mockLiveMarkPrice = '90000';
     mockLiveOraclePrice = '90000';
     mockTotalFee = 5;
@@ -849,6 +844,7 @@ describe('usePerpsProOrderForm', () => {
     mockOrderValidationParams = undefined;
     mockValidateCalculatedMargin = false;
     mockContextValue.balanceForValidation = 500;
+    mockContextValue.isAvailableToTradeLoading = false;
     mockIsInitialized = true;
     mockPositionStreamLoading = false;
     mockMarketDataLoading = false;
@@ -884,97 +880,42 @@ describe('usePerpsProOrderForm', () => {
   });
 
   describe('availableBalance', () => {
-    const availableToTradeLabel = (amount: string) =>
-      strings('perps.pro_order_form.available_to_trade', { amount });
-    const unknownLabel = strings(
-      'perps.pro_order_form.available_to_trade_unknown',
-    );
-
-    beforeEach(() => {
-      mockAvailableToTrade = undefined;
-    });
-
-    it('has a translation for both labels', () => {
-      const labels = [availableToTradeLabel('$1'), unknownLabel];
-
-      expect(labels.filter((label) => label.includes('missing'))).toEqual([]);
-    });
-
-    it('shows the placeholder until the market value is known', () => {
+    it('formats available to trade with the available balance copy when connected', () => {
       const { result } = renderProForm();
 
-      expect(result.current.availableBalance).toBe(unknownLabel);
-    });
-
-    it('reads the value for the market and its provider', () => {
-      renderProForm();
-
-      expect(mockUsePerpsLiveAvailableToTrade).toHaveBeenLastCalledWith({
-        symbol: 'BTC',
-        providerId: 'hyperliquid',
-      });
-    });
-
-    it('reads the default route for a market without a providerId', () => {
-      const { result } = renderProForm(
-        true,
-        true,
-        'hyperliquid',
-        false,
-        {},
-        {},
-        { ...market, providerId: undefined },
+      expect(result.current.availableBalance).toBe(
+        strings('perps.pro_order_form.available_balance', { amount: '$500' }),
       );
-
-      expect(mockUsePerpsLiveAvailableToTrade).toHaveBeenLastCalledWith({
-        symbol: 'BTC',
-        providerId: undefined,
-      });
-      expect(result.current.availableBalance).toBe(unknownLabel);
     });
 
-    it('shows the controller value for the long side, not the withdrawable balance', () => {
-      mockAvailableToTrade = {
-        providerId: 'hyperliquid',
-        symbol: 'BTC',
-        long: '8.65',
-        short: '9.65',
-      };
+    it('shows the unavailable placeholder before Perps is initialized', () => {
+      mockIsInitialized = false;
 
       const { result } = renderProForm();
 
       expect(result.current.availableBalance).toBe(
-        availableToTradeLabel('$8.65'),
+        strings('perps.pro_order_form.available_balance_unavailable'),
       );
     });
 
-    it('shows the short side value for a short order', () => {
-      mockContextValue.orderForm = { ...mockOrderForm, direction: 'short' };
-      mockAvailableToTrade = {
-        providerId: 'hyperliquid',
-        symbol: 'BTC',
-        long: '8.65',
-        short: '9.65',
-      };
+    it('shows the unavailable placeholder while available to trade is loading', () => {
+      mockContextValue.isAvailableToTradeLoading = true;
 
       const { result } = renderProForm();
 
       expect(result.current.availableBalance).toBe(
-        availableToTradeLabel('$9.65'),
+        strings('perps.pro_order_form.available_balance_unavailable'),
       );
     });
 
     it('shows a genuine zero as a value, not the placeholder', () => {
-      mockAvailableToTrade = {
-        providerId: 'hyperliquid',
-        symbol: 'BTC',
-        long: '0',
-        short: '0',
-      };
+      mockContextValue.balanceForValidation = 0;
 
       const { result } = renderProForm();
 
-      expect(result.current.availableBalance).toBe(availableToTradeLabel('$0'));
+      expect(result.current.availableBalance).toBe(
+        strings('perps.pro_order_form.available_balance', { amount: '$0' }),
+      );
     });
   });
 
@@ -4233,66 +4174,60 @@ describe('usePerpsProOrderForm', () => {
       );
     });
 
-    it('shows no liquidation estimate for a Cross order', () => {
+    const lastCrossEstimateParams = () =>
+      (mockUsePerpsCrossLiquidationEstimate.mock.calls as unknown[][]).at(
+        -1,
+      )?.[0];
+
+    it('asks the controller to estimate a Cross order', () => {
+      const { result } = renderWithCrossMargin();
+      expect(lastCrossEstimateParams()).toMatchObject({ enabled: false });
+
+      act(() => {
+        result.current.onMarginModeSelect('cross');
+      });
+
+      expect(lastCrossEstimateParams()).toMatchObject({
+        enabled: true,
+        symbol: mockOrderForm.asset,
+        direction: mockOrderForm.direction,
+        leverage: mockOrderForm.leverage,
+        providerId: 'hyperliquid',
+      });
+    });
+
+    it('estimates the exact position size for a Cross max close', () => {
+      mockExistingPosition = {
+        size: '-1',
+        leverage: { type: 'cross', value: 5 },
+      };
+      const { result } = renderWithCrossMargin();
+
+      act(() => {
+        result.current.onMarginModeSelect('cross');
+        result.current.onReduceOnlyChange(true);
+      });
+      act(() => {
+        result.current.sizeSlider.onDragEnd(
+          result.current.sizeSlider.maximumValue,
+        );
+      });
+
+      expect(lastCrossEstimateParams()).toMatchObject({ size: '1' });
+    });
+
+    it('flags a stop loss past the Cross liquidation price', () => {
+      mockOrderForm.stopLossPrice = '70000';
+      mockCrossLiquidationEstimate = { status: 'price', price: '75949.37' };
       const { result } = renderWithCrossMargin();
 
       act(() => {
         result.current.onMarginModeSelect('cross');
       });
 
-      expect(result.current.summary.liquidationPrice).toBe('--');
-    });
-
-    it('uses the controller estimate for a sized Cross opening on the selected venue', () => {
-      mockCrossLiquidationPrice = '75949';
-      const { result } = renderWithCrossMargin();
-
-      act(() => result.current.onMarginModeSelect('cross'));
-
-      expect(mockUsePerpsLiquidationPrice).toHaveBeenLastCalledWith(
-        expect.objectContaining({
-          asset: 'BTC',
-          marginType: 'cross',
-          providerId: 'hyperliquid',
-          positionSize: expect.any(Number),
-        }),
-        expect.anything(),
-      );
-      expect(result.current.summary.liquidationPrice).toBe('$75,949');
-    });
-
-    it('shows N/A for a Cross order its account covers', () => {
-      mockIsCoveredByAccount = true;
-      const { result } = renderWithCrossMargin();
-
-      act(() => result.current.onMarginModeSelect('cross'));
-
-      expect(result.current.summary.liquidationPrice).toBe(
-        strings('perps.cross_position.no_liquidation_price'),
-      );
-    });
-
-    it('requests the Cross estimate again when the streamed account moves', () => {
-      mockLiveAccount = {
-        crossMarginSummary: {
-          accountValue: '1000',
-          maintenanceMargin: '10',
-          marginUsed: '100',
-          notional: '1000',
-        },
-        spotCollateral: '500',
-      };
-      const { result, rerender } = renderWithCrossMargin();
-      act(() => result.current.onMarginModeSelect('cross'));
-      const first = mockUsePerpsLiquidationPrice.mock.lastCall?.[1]?.accountKey;
-
-      mockLiveAccount = { ...mockLiveAccount, spotCollateral: '400' };
-      rerender({});
-
-      expect(first).toEqual(expect.any(String));
       expect(
-        mockUsePerpsLiquidationPrice.mock.lastCall?.[1]?.accountKey,
-      ).not.toBe(first);
+        result.current.notices.find((n) => n.id === 'sl-liq-risk'),
+      ).toBeDefined();
     });
 
     it('previews the position an order on an open Cross position leaves', () => {
@@ -4321,11 +4256,6 @@ describe('usePerpsProOrderForm', () => {
       };
       const { result } = renderWithCrossMargin();
 
-      // The preview owns it; no second estimate runs.
-      expect(mockUsePerpsLiquidationPrice).toHaveBeenLastCalledWith(
-        expect.objectContaining({ entryPrice: 0, marginType: 'cross' }),
-        expect.anything(),
-      );
       expect(result.current.summary.liquidationPrice).toBe(
         strings('perps.pro_order_form.before_after', {
           before: strings('perps.cross_position.no_liquidation_price'),
@@ -4337,7 +4267,7 @@ describe('usePerpsProOrderForm', () => {
     it('keeps the liquidation estimate for an isolated order when Cross is available', () => {
       const { result } = renderWithCrossMargin();
 
-      expect(result.current.summary.liquidationPrice).toMatch(/\$/);
+      expect(result.current.summary.liquidationPrice).toBe('$80,000');
     });
 
     it('does not flag the stop loss against the isolated liquidation estimate for a Cross order', () => {

@@ -1,143 +1,266 @@
 import { act, renderHook } from '@testing-library/react-native';
-import type { PerpsAvailableToTrade } from '@metamask/perps-controller';
 import {
+  readAvailableToTradeUsd,
   usePerpsLiveAvailableToTrade,
-  type UsePerpsLiveAvailableToTradeOptions,
 } from './usePerpsLiveAvailableToTrade';
+import Engine from '../../../../../core/Engine';
+import { type SubscribeAvailableToTradeParams } from '@metamask/perps-controller';
 
-const mockSubscribeToMarket = jest.fn();
-const mockStream = {
-  availableToTrade: { subscribeToMarket: mockSubscribeToMarket },
-};
-jest.mock('../../providers/PerpsStreamManager', () => ({
-  usePerpsStream: () => mockStream,
+jest.mock('../../../../../core/Engine', () => ({
+  context: {
+    PerpsController: {
+      subscribeToAvailableToTrade: jest.fn(),
+    },
+  },
 }));
 
-const btcValue: PerpsAvailableToTrade = {
-  providerId: 'hyperliquid',
-  symbol: 'BTC',
-  long: '8.65',
-  short: '9.65',
-};
+jest.mock('../../../../../core/SDKConnect/utils/DevLogger', () => ({
+  __esModule: true,
+  default: { log: jest.fn() },
+}));
 
-const lastSubscription = () =>
-  mockSubscribeToMarket.mock.calls[
-    mockSubscribeToMarket.mock.calls.length - 1
-  ][0];
+const subscribe = () =>
+  Engine.context.PerpsController.subscribeToAvailableToTrade as jest.Mock;
+
+const latestParams = (): SubscribeAvailableToTradeParams =>
+  subscribe().mock.calls.at(-1)?.[0] as SubscribeAvailableToTradeParams;
+
+describe('readAvailableToTradeUsd', () => {
+  it('reads the venue string for the order side', () => {
+    const availableToTrade = {
+      providerId: 'hyperliquid' as const,
+      symbol: 'BTC',
+      long: '800.5',
+      short: '120',
+    };
+
+    expect(readAvailableToTradeUsd(availableToTrade, 'long')).toBe(800.5);
+    expect(readAvailableToTradeUsd(availableToTrade, 'short')).toBe(120);
+  });
+
+  it('returns undefined when the venue has not reported a number', () => {
+    expect(readAvailableToTradeUsd(null, 'long')).toBeUndefined();
+    expect(
+      readAvailableToTradeUsd(
+        {
+          providerId: 'hyperliquid',
+          symbol: 'BTC',
+          long: 'not-a-number',
+          short: '',
+        },
+        'short',
+      ),
+    ).toBeUndefined();
+  });
+});
 
 describe('usePerpsLiveAvailableToTrade', () => {
-  const unsubscribe = jest.fn();
-
   beforeEach(() => {
     jest.clearAllMocks();
-    mockSubscribeToMarket.mockReturnValue(unsubscribe);
+    subscribe().mockImplementation(() => jest.fn());
   });
 
-  it('subscribes to the shared channel with the market route and order-form throttle', () => {
-    renderHook(() =>
+  it('keeps the value unknown until the venue callback', () => {
+    const { result } = renderHook(() =>
+      usePerpsLiveAvailableToTrade({ symbol: 'ETH' }),
+    );
+
+    expect(result.current.availableToTrade).toBeNull();
+    expect(result.current.isInitialLoading).toBe(true);
+    expect(subscribe()).toHaveBeenCalledWith(
+      expect.objectContaining({ symbol: 'ETH' }),
+    );
+  });
+
+  it('stores the venue long and short strings without deriving them', () => {
+    const { result } = renderHook(() =>
+      usePerpsLiveAvailableToTrade({ symbol: 'ETH' }),
+    );
+
+    act(() => {
+      latestParams().callback({
+        providerId: 'hyperliquid',
+        symbol: 'ETH',
+        long: '800',
+        short: '150',
+      });
+    });
+
+    expect(result.current.availableToTrade).toEqual({
+      providerId: 'hyperliquid',
+      symbol: 'ETH',
+      long: '800',
+      short: '150',
+    });
+    expect(result.current.isInitialLoading).toBe(false);
+  });
+
+  it('clears the value when the stream errors', () => {
+    const { result } = renderHook(() =>
+      usePerpsLiveAvailableToTrade({ symbol: 'ETH' }),
+    );
+    act(() => {
+      latestParams().callback({
+        providerId: 'hyperliquid',
+        symbol: 'ETH',
+        long: '800',
+        short: '800',
+      });
+    });
+
+    act(() => {
+      latestParams().onError?.(new Error('stream closed'));
+    });
+
+    expect(result.current.availableToTrade).toBeNull();
+    expect(result.current.isInitialLoading).toBe(false);
+    expect(result.current.isUnavailable).toBe(true);
+  });
+
+  it('reports the stream as unavailable when it errors before the first value', () => {
+    const { result } = renderHook(() =>
+      usePerpsLiveAvailableToTrade({ symbol: 'ETH' }),
+    );
+    expect(result.current.isUnavailable).toBe(false);
+
+    act(() => {
+      latestParams().onError?.(new Error('stream closed'));
+    });
+
+    expect(result.current.availableToTrade).toBeNull();
+    expect(result.current.isInitialLoading).toBe(false);
+    expect(result.current.isUnavailable).toBe(true);
+  });
+
+  it('reports the stream as unavailable when the subscription cannot be set up', () => {
+    subscribe().mockImplementation(() => {
+      throw new Error('no provider');
+    });
+
+    const { result } = renderHook(() =>
+      usePerpsLiveAvailableToTrade({ symbol: 'ETH' }),
+    );
+
+    expect(result.current.availableToTrade).toBeNull();
+    expect(result.current.isInitialLoading).toBe(false);
+    expect(result.current.isUnavailable).toBe(true);
+  });
+
+  it('clears the unavailable state when the stream reports a value again', () => {
+    const { result } = renderHook(() =>
+      usePerpsLiveAvailableToTrade({ symbol: 'ETH' }),
+    );
+    act(() => {
+      latestParams().onError?.(new Error('stream closed'));
+    });
+    expect(result.current.isUnavailable).toBe(true);
+
+    act(() => {
+      latestParams().callback({
+        providerId: 'hyperliquid',
+        symbol: 'ETH',
+        long: '300',
+        short: '200',
+      });
+    });
+
+    expect(result.current.isUnavailable).toBe(false);
+    expect(result.current.availableToTrade?.long).toBe('300');
+  });
+
+  it('resolves a market whose symbol carries a routing prefix', () => {
+    const { result } = renderHook(() =>
+      usePerpsLiveAvailableToTrade({ symbol: 'xyz:TSLA' }),
+    );
+
+    act(() => {
+      latestParams().callback({
+        providerId: 'hyperliquid',
+        symbol: 'xyz:TSLA',
+        long: '75',
+        short: '60',
+      });
+    });
+
+    expect(subscribe()).toHaveBeenCalledWith(
+      expect.objectContaining({ symbol: 'xyz:TSLA' }),
+    );
+    expect(result.current.availableToTrade?.long).toBe('75');
+    expect(result.current.isInitialLoading).toBe(false);
+  });
+
+  it('forwards providerId and ignores updates from other providers', () => {
+    const { result } = renderHook(() =>
       usePerpsLiveAvailableToTrade({
-        symbol: 'xyz:TSLA',
-        providerId: 'hyperliquid',
+        symbol: 'ETH',
+        providerId: 'lighter',
       }),
     );
 
-    expect(mockSubscribeToMarket).toHaveBeenCalledWith(
-      expect.objectContaining({
-        symbol: 'xyz:TSLA',
+    expect(subscribe()).toHaveBeenCalledWith(
+      expect.objectContaining({ symbol: 'ETH', providerId: 'lighter' }),
+    );
+
+    act(() => {
+      latestParams().callback({
         providerId: 'hyperliquid',
-        throttleMs: 1000,
-      }),
-    );
+        symbol: 'ETH',
+        long: '75',
+        short: '60',
+      });
+    });
+
+    expect(result.current.availableToTrade).toBeNull();
+    expect(result.current.isInitialLoading).toBe(true);
   });
 
-  it('is unknown until the channel delivers a value', async () => {
+  it('ignores an update for another market', () => {
     const { result } = renderHook(() =>
-      usePerpsLiveAvailableToTrade({ symbol: 'BTC' }),
+      usePerpsLiveAvailableToTrade({ symbol: 'xyz:TSLA' }),
     );
-    const initialValue = result.current;
 
-    await act(() => lastSubscription().callback(btcValue));
+    act(() => {
+      latestParams().callback({
+        providerId: 'hyperliquid',
+        symbol: 'TSLA',
+        long: '75',
+        short: '60',
+      });
+    });
 
-    expect(initialValue).toBeUndefined();
-    expect(result.current).toEqual(btcValue);
+    expect(result.current.availableToTrade).toBeNull();
+    expect(result.current.isInitialLoading).toBe(true);
   });
 
-  it('returns to unknown when the channel clears the value', async () => {
-    const { result } = renderHook(() =>
-      usePerpsLiveAvailableToTrade({ symbol: 'BTC' }),
-    );
-    await act(() => lastSubscription().callback(btcValue));
-
-    await act(() => lastSubscription().callback(undefined));
-
-    expect(result.current).toBeUndefined();
-  });
-
-  it('returns to unknown when the stream fails', async () => {
-    const { result } = renderHook(() =>
-      usePerpsLiveAvailableToTrade({ symbol: 'BTC' }),
-    );
-    await act(() => lastSubscription().callback(btcValue));
-
-    await act(() => lastSubscription().onError(new Error('closed')));
-
-    expect(result.current).toBeUndefined();
-  });
-
-  it('does not subscribe without a market', () => {
-    const { result } = renderHook(() => usePerpsLiveAvailableToTrade({}));
-
-    expect(mockSubscribeToMarket).not.toHaveBeenCalled();
-    expect(result.current).toBeUndefined();
-  });
-
-  it('clears the previous market value and resubscribes when the market changes', async () => {
-    const { result, rerender } = renderHook(
-      (props: UsePerpsLiveAvailableToTradeOptions) =>
-        usePerpsLiveAvailableToTrade(props),
-      { initialProps: { symbol: 'BTC' } },
-    );
-    await act(() => lastSubscription().callback(btcValue));
-
-    rerender({ symbol: 'ETH' });
-
-    expect(unsubscribe).toHaveBeenCalledTimes(1);
-    expect(lastSubscription().symbol).toBe('ETH');
-    expect(result.current).toBeUndefined();
-  });
-
-  it('unsubscribes on unmount', () => {
+  it('unsubscribes and ignores a late update', () => {
+    const unsubscribe = jest.fn();
+    subscribe().mockReturnValue(unsubscribe);
     const { unmount } = renderHook(() =>
-      usePerpsLiveAvailableToTrade({ symbol: 'BTC' }),
+      usePerpsLiveAvailableToTrade({ symbol: 'ETH' }),
     );
+    const params = latestParams();
 
     unmount();
+    act(() => {
+      params.callback({
+        providerId: 'hyperliquid',
+        symbol: 'ETH',
+        long: '1',
+        short: '1',
+      });
+    });
 
     expect(unsubscribe).toHaveBeenCalledTimes(1);
   });
 
-  it('withholds the explicit venue quote on the first render of the default route', async () => {
-    const renderQuote = jest.fn<void, [PerpsAvailableToTrade | undefined]>();
-    const initialProps: UsePerpsLiveAvailableToTradeOptions = {
-      symbol: 'BTC',
-      providerId: 'hyperliquid',
-    };
-    const { result, rerender } = renderHook(
-      (options: UsePerpsLiveAvailableToTradeOptions) => {
-        const quote = usePerpsLiveAvailableToTrade(options);
-        renderQuote(quote);
-        return quote;
-      },
-      { initialProps },
+  it('does not subscribe when disabled', () => {
+    const { result } = renderHook(() =>
+      usePerpsLiveAvailableToTrade({ symbol: 'ETH', enabled: false }),
     );
-    await act(() => lastSubscription().callback(btcValue));
-    expect(result.current).toEqual(btcValue);
-    renderQuote.mockClear();
 
-    rerender({ symbol: 'BTC' });
-
-    expect(renderQuote).toHaveBeenNthCalledWith(1, undefined);
-    await act(() => lastSubscription().callback(btcValue));
-    expect(result.current).toEqual(btcValue);
+    expect(subscribe()).not.toHaveBeenCalled();
+    expect(result.current.availableToTrade).toBeNull();
+    expect(result.current.isInitialLoading).toBe(false);
+    expect(result.current.isUnavailable).toBe(false);
   });
 });

@@ -63,6 +63,8 @@ import {
   ARBITRUM_USDC,
   PERPS_CURRENCY,
 } from '../../../../Views/confirmations/constants/perps';
+import { useRampNavigation } from '../../../Ramp/hooks/useRampNavigation';
+import { useComplianceGate } from '../../../Compliance';
 import {
   useIsTransactionPayQuoteLoading,
   useIsTransactionPaySubmitReady,
@@ -158,9 +160,6 @@ import {
   usePerpsLivePrices,
   usePerpsTopOfBook,
 } from '../../hooks/stream';
-import { usePerpsPositionModifyPreview } from '../../hooks/usePerpsPositionModifyPreview';
-import { getCrossAccountKey } from '../../utils/crossMarginSummary';
-import { getCrossPreviewLiquidation } from '../../utils/positionModifyPreview';
 import { usePerpsConnection } from '../../hooks/usePerpsConnection';
 import { usePerpsEstimatedSlippage } from '../../hooks/usePerpsEstimatedSlippage';
 import { usePerpsMaxSlippage } from '../../hooks/usePerpsMaxSlippage';
@@ -168,6 +167,7 @@ import { useIsPerpsBalanceSelected } from '../../hooks/useIsPerpsBalanceSelected
 import { usePerpsEventTracking } from '../../hooks/usePerpsEventTracking';
 import { usePerpsAbandonOrderTracking } from '../../hooks/usePerpsAbandonOrderTracking';
 import { usePerpsMeasurement } from '../../hooks/usePerpsMeasurement';
+import { usePerpsMarginModeLock } from '../../hooks/usePerpsMarginModeLock';
 import {
   MAX_PERPS_INPUT_DIGITS,
   PERPS_MIN_BALANCE_THRESHOLD,
@@ -176,6 +176,11 @@ import {
 } from '../../constants/perpsConfig';
 import { buildPerpsCufStartTags } from '../../utils/perpsCufTrace';
 import { translatePerpsError } from '../../utils/translatePerpsError';
+import { useOrderLiquidationRow } from '../../hooks/useOrderLiquidationRow';
+import {
+  getCrossLiquidationRefreshKey,
+  liquidationPriceForOrderSide,
+} from '../../utils/crossMarginSummary';
 import { PERPS_CUF_TAG, PERPS_CUF_VARIANT } from '../../constants/perpsCufTags';
 import { usePerpsOICap } from '../../hooks/usePerpsOICap';
 import { usePerpsSavePendingConfig } from '../../hooks/usePerpsSavePendingConfig';
@@ -234,6 +239,7 @@ import {
   resetPerpsPaymentTokenSelection,
 } from '../../utils/perpsPaymentTokenSelection';
 import { useNoPayTokenQuotesAlert } from '../../../../Views/confirmations/hooks/alerts/useNoPayTokenQuotesAlert';
+import { AlertKeys } from '../../../../Views/confirmations/constants/alerts';
 import { useInitPerpsPaymentToken } from './useInitPerpsPaymentToken';
 import { useVipTier } from '../../../Rewards/hooks/useVipTier';
 import { isHardwareAccount } from '../../../../../util/address';
@@ -614,6 +620,8 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
     handleMaxAmount,
     maxPossibleAmount,
     balanceForValidation: spendableBalance,
+    perpsAvailableToTrade,
+    isAvailableToTradeLoading,
     // existingPosition is available in context but not used in this component
   } = usePerpsOrderContext();
   // Live slider display value for immediate UI feedback while dragging. The
@@ -731,7 +739,13 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
     isDataReady && (szDecimals === null || maxLeverage === null);
   const isLoadingMarketData = isMarketDataLoading && isMarketDataUnavailable;
 
-  // Check if user has an existing position for this market
+  // The venue the order will go to, so the margin lock and the cross
+  // estimate follow the position it will change. Another venue's position for
+  // this symbol must not set the cross estimate. When neither the order venue
+  // nor the market reports a provider, it stays `undefined`: the margin lock is
+  // not read and the cross estimate is unavailable, rather than guessing a
+  // venue in the client.
+  const liquidationProviderId = orderVenueId ?? marketData?.providerId;
   const {
     existingPosition: currentMarketPosition,
     isLoading: isCurrentPositionLoading,
@@ -742,6 +756,20 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
     providerId: orderVenueId,
     loadOnMount: true,
   });
+  const { lock: marginModeLock } = usePerpsMarginModeLock({
+    symbol: orderForm.asset || '',
+    providerId: liquidationProviderId,
+    enabled:
+      isCrossMarginEnabled &&
+      Boolean(orderForm.asset) &&
+      liquidationProviderId !== undefined,
+    refreshKey: currentMarketPosition?.leverage?.type,
+  });
+  const isCrossOrder =
+    isCrossMarginEnabled &&
+    (currentMarketPosition?.leverage?.type === 'cross' ||
+      (marginModeLock?.status === 'locked' &&
+        marginModeLock.marginMode === 'cross'));
 
   // Check if market is at OI cap (zero network overhead - uses existing webData2 subscription)
   const { isAtCap: isAtOICap } = usePerpsOICap(orderForm.asset, orderVenueId);
@@ -1464,6 +1492,7 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
                         composerEntry:
                           SocialEvent.ComposerEntry.POST_TRADE_PERPS,
                         source: shareAnalyticsSource,
+                        tradeType: SocialEvent.Trade.PERPS,
                         shareId,
                         orderId,
                       });
@@ -1479,6 +1508,7 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
                             filledSize: result?.filledSize,
                           }),
                           analyticsSource: shareAnalyticsSource,
+                          postTrigger: SocialEvent.PostTrigger.FILL_TOAST,
                           shareId,
                         }),
                       );
@@ -1646,7 +1676,8 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
     spendableBalance,
     marginRequired: marginRequired || '0',
     existingPositionLeverage: existingPositionLeverageForValidation,
-    skipValidation: isInputFocused || isLimitPriceFocused,
+    skipValidation:
+      isInputFocused || isLimitPriceFocused || isAvailableToTradeLoading,
     originalUsdAmount: orderForm.amount,
     minimumOrderAmount,
     referencePrice: resolveOracleReferencePrice(
@@ -1655,6 +1686,7 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
     ),
     maxOraclePriceDeviation,
     maxLeverage: maxLeverage ?? undefined,
+    szDecimals: szDecimals ?? undefined,
   });
 
   // Filter out specific validation error(s) from display (similar to ClosePositionView pattern)
@@ -1669,6 +1701,15 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
   const { insufficientBalanceErrors } = orderValidation;
   const hasInsufficientFundsError =
     hasInsufficientPayTokenBalance || insufficientBalanceErrors.length > 0;
+
+  // The "Insufficient funds to cover the trade" banner already states this
+  // condition, so the matching pay-token alert must not repeat it. The alert
+  // still blocks submission through `hasBlockingPayAlerts`.
+  const displayedPayAlertMessage =
+    hasInsufficientFundsError &&
+    blockingPayAlerts[0]?.key === AlertKeys.InsufficientPayTokenBalance
+      ? undefined
+      : blockingPayAlertMessage;
 
   // The banner above already states the insufficient-funds condition, so drop
   // only those messages here — any other blocking error stays visible.
@@ -2646,23 +2687,23 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
   // defaulting, so opt this flow into the shared money-account selection.
   // A funded Perps balance is this view's default funding source and the
   // shared selection only reads the EOA token balance, so hold it back until
-  // the live account proves the Perps balance cannot cover the order.
-  // An unresolved account is not an empty one, so it also holds the selection.
-  const perpsSpendableBalance =
-    account?.spendableBalance == null
-      ? undefined
-      : Number.parseFloat(account.spendableBalance.toString());
+  // the live account proves the Perps balance cannot cover the order. An
+  // unknown Perps balance is not a zero one, so it also holds the selection
+  // back, even when a pay-token balance stops `isAvailableToTradeLoading`.
+  const isPerpsBalanceUnknown = perpsAvailableToTrade === undefined;
   useMoneyAccountDepositAndOrder({
     disable:
       !isOpenComplete ||
       isLoadingAccount ||
-      perpsSpendableBalance === undefined ||
-      perpsSpendableBalance >= PERPS_MIN_BALANCE_THRESHOLD,
+      isAvailableToTradeLoading ||
+      isPerpsBalanceUnknown ||
+      perpsAvailableToTrade >= PERPS_MIN_BALANCE_THRESHOLD,
   });
 
   // Use the same calculation as handleMaxAmount in usePerpsOrderForm to avoid insufficient funds error.
   // An unknown balance or minimum is not below the minimum.
   const isBelowMinimumNotional =
+    !isAvailableToTradeLoading &&
     spendableBalance !== undefined &&
     minimumOrderAmount !== undefined &&
     Math.floor(spendableBalance * orderForm.leverage) < minimumOrderAmount;
@@ -2682,54 +2723,39 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
           asset: getPerpsDisplaySymbol(orderForm.asset),
         });
 
-  // An order against an open cross position liquidates with the whole
-  // account, so its price comes from the controller's projection of that
-  // position. The isolated estimate and the stop-loss check stay off it.
-  const isOnCrossPosition =
-    isCrossMarginEnabled && currentMarketPosition?.leverage?.type === 'cross';
-  const {
-    preview: crossPreview,
-    isAwaitingFirstPreview: isCrossPreviewLoading,
-  } = usePerpsPositionModifyPreview(
-    {
-      position: currentMarketPosition,
-      direction: orderForm.direction,
-      size: positionSize,
-      price: String(effectivePrice),
-      leverage: orderForm.leverage,
-      reduceOnly: false,
-      feeAmountUsd: estimatedFees,
-      providerId: orderProvider ?? undefined,
-      // Without a price the order size is unknown too.
-      enabled: isOnCrossPosition && hasValidAmount && effectivePrice > 0,
-      accountKey: getCrossAccountKey(account),
-      priceTick: currentPrice?.timestamp,
-    },
-    { debounceMs: PERFORMANCE_CONFIG.ValidationDebounceMs },
+  const existingSignedSize = Number.parseFloat(
+    currentMarketPosition?.size ?? '0',
   );
-  const crossLiquidation = getCrossPreviewLiquidation(crossPreview);
-  const orderFormLiquidationPrice = isOnCrossPosition
-    ? undefined
-    : liquidationPrice;
-  const crossLiquidationPrice =
-    crossLiquidation.status === 'price' ? crossLiquidation.price : undefined;
-  const displayedLiquidationPrice = isOnCrossPosition
-    ? crossLiquidationPrice
-    : liquidationPrice;
-  const liquidationUnavailableDisplay =
-    isOnCrossPosition && hasValidAmount && crossLiquidation.status === 'none'
-      ? strings('perps.cross_position.no_liquidation_price')
-      : PERPS_CONSTANTS.FallbackDataDisplay;
-  let liquidationInfoContentKey: PerpsInlineInfoContentKey =
-    'liquidation_price';
-  if (isOnCrossPosition) {
-    const crossContentKeys = {
-      price: 'cross_liquidation_price',
-      none: 'cross_no_liquidation_price',
-      unavailable: 'cross_liquidation_estimate_unavailable',
-    } as const;
-    liquidationInfoContentKey = crossContentKeys[crossLiquidation.status];
-  }
+  // Cross orders liquidate against the account, so the controller estimates
+  // them. The hook also owns the isolated fallback; this view only renders.
+  const orderLiquidation = useOrderLiquidationRow({
+    isCrossOrder,
+    symbol: orderForm.asset,
+    direction: orderForm.direction,
+    entryPrice: effectivePrice,
+    positionSize,
+    leverage: orderForm.leverage,
+    providerId: liquidationProviderId,
+    refreshKey: getCrossLiquidationRefreshKey({
+      account,
+      positionSize: currentMarketPosition?.size,
+    }),
+    hasValidAmount,
+    isolatedPrice: liquidationPrice,
+  });
+  const { contentKey: liquidationInfoContentKey } = orderLiquidation;
+  const orderFormLiquidationPrice = orderLiquidation.rawPrice;
+  // The row can show the remaining position's price. The stop check and the
+  // nested auto-close screen follow the order side, so a reduce that does not
+  // flip must not use that price.
+  const liquidationPriceForTpSl = isCrossOrder
+    ? liquidationPriceForOrderSide({
+        liquidationPrice: orderFormLiquidationPrice,
+        existingSignedSize,
+        orderSize: Number.parseFloat(positionSize),
+        orderIsLong: orderForm.direction === 'long',
+      })
+    : orderFormLiquidationPrice;
 
   const {
     doesStopLossRiskLiquidation,
@@ -2742,7 +2768,7 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
     direction: orderForm.direction,
     takeProfitPrice: orderForm.takeProfitPrice,
     stopLossPrice: orderForm.stopLossPrice,
-    liquidationPrice: orderFormLiquidationPrice,
+    liquidationPrice: liquidationPriceForTpSl,
     marketPrice: assetData.price,
   });
 
@@ -2777,12 +2803,8 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
         ? liveDragAmount
         : orderForm.amount;
       const currentAmount = parseFloat(effectiveAmount || '0');
-      // An unknown balance has no max yet, so it must not zero the amount.
-      const newMaxAmount =
-        spendableBalance === undefined
-          ? undefined
-          : spendableBalance * leverage;
-      if (newMaxAmount !== undefined && currentAmount > newMaxAmount) {
+      const newMaxAmount = spendableBalance * leverage;
+      if (!isAvailableToTradeLoading && currentAmount > newMaxAmount) {
         commitAmount(Math.floor(newMaxAmount).toString());
       } else if (isDraggingSlider) {
         commitAmount(effectiveAmount);
@@ -2815,6 +2837,7 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
     },
     [
       commitAmount,
+      isAvailableToTradeLoading,
       isDraggingSlider,
       liveDragAmount,
       orderForm.amount,
@@ -2847,6 +2870,36 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
     }
     navigation.goBack();
   }, [fromTokenDetails, navigation]);
+
+  // Add funds closes the sheet first: iOS would present Ramp from the bottom
+  // over a modal, so Ramp opens as a normal page once the sheet is gone.
+  const { goToBuy } = useRampNavigation();
+  const { gate: complianceGate } = useComplianceGate(
+    getSelectedAccountByScope('eip155:1')?.address,
+  );
+  const isAddFundsPendingRef = useRef(false);
+  const handleAddFundsPress = useCallback(() => {
+    isAddFundsPendingRef.current = true;
+  }, []);
+  const handleTradeSheetClosed = useCallback(() => {
+    handleTradeSheetClose();
+    if (isAddFundsPendingRef.current) {
+      isAddFundsPendingRef.current = false;
+      // Same compliance check as the other Perps add-funds entry points. The
+      // click is tracked inside the gate so blocked wallets do not emit it.
+      complianceGate(async () => {
+        track(MetaMetricsEvents.PERPS_UI_INTERACTION, {
+          [PERPS_EVENT_PROPERTY.INTERACTION_TYPE]:
+            PERPS_EVENT_VALUE.INTERACTION_TYPE.BUTTON_CLICKED,
+          [PERPS_EVENT_PROPERTY.BUTTON_CLICKED]:
+            PERPS_EVENT_VALUE.BUTTON_CLICKED.DEPOSIT,
+          [PERPS_EVENT_PROPERTY.BUTTON_LOCATION]:
+            PERPS_EVENT_VALUE.BUTTON_LOCATION.SCREEN,
+        });
+        await goToBuy();
+      }).catch(logRejection('addFunds'));
+    }
+  }, [complianceGate, goToBuy, handleTradeSheetClose, track]);
 
   const handleTradeSheetInteractive = useCallback(() => {
     completePerpsTradeSheetInteractiveTrace();
@@ -2882,12 +2935,19 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
     if (isMoneyAccountSelected) {
       payWithName = strings('confirm.pay_with_bottom_sheet.money_account');
     }
-    // The picker and margin checks use spendable balance. totalBalance still
-    // includes margin locked by open positions and orders.
-    const payWithBalance = formatPerpsFiat(
-      isPayTokenPerpsBalance ? account?.spendableBalance : payTokenBalanceUsd,
-      { ranges: PRICE_RANGES_MINIMAL_VIEW },
-    );
+    // Perps balance on the order form is the venue's available to trade for
+    // this market and side. While that figure is unknown, show the
+    // placeholder instead of a zero.
+    // Withdraw surfaces keep the venue withdrawable amount.
+    const payWithBalanceUsd = isPayTokenPerpsBalance
+      ? perpsAvailableToTrade
+      : payTokenBalanceUsd;
+    const payWithBalance =
+      payWithBalanceUsd === undefined
+        ? PERPS_CONSTANTS.FallbackPriceDisplay
+        : formatPerpsFiat(payWithBalanceUsd, {
+            ranges: PRICE_RANGES_MINIMAL_VIEW,
+          });
     const marginDisplay =
       marginRequired !== undefined && marginRequired !== null
         ? formatPerpsFiat(marginRequired, {
@@ -2944,41 +3004,49 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
     const isTradeSheetHeaderLoading = tradeSheetHeaderPrice <= 0;
     // Keep the selected pay token visible while its quote refreshes after form
     // changes. The token and balance are still valid during that refetch.
-    const isTradeSheetPayWithLoading = isLoadingAccount;
+    const isTradeSheetPayWithLoading =
+      isLoadingAccount || (isPayTokenPerpsBalance && isAvailableToTradeLoading);
     const isTradeSheetMarginLoading =
       isLoadingMarketData || (hasValidAmount && marginRequired == null);
-    const parsedLiquidationPrice = Number.parseFloat(
-      displayedLiquidationPrice ?? '',
-    );
+    const parsedLiquidationPrice = Number.parseFloat(liquidationPrice ?? '');
     const hasLiquidationPrice =
+      !isCrossOrder &&
       hasValidAmount &&
       parsedLiquidationPrice !== undefined &&
       Number.isFinite(parsedLiquidationPrice) &&
       parsedLiquidationPrice > 0;
-    // Keep the last valid price visible during a refetch. The liquidation hook
-    // retains it while calculating; only the initial unresolved request needs
-    // a skeleton.
-    const isTradeSheetLiquidationLoading =
-      isLoadingMarketData ||
-      (hasValidAmount &&
-        (isOnCrossPosition
-          ? isCrossPreviewLoading
-          : isCalculatingLiquidationPrice) &&
-        !hasLiquidationPrice);
-    const tradeSheetLiquidationPrice = hasLiquidationPrice
-      ? formatPerpsFiat(displayedLiquidationPrice, {
-          ranges: PRICE_RANGES_UNIVERSAL,
-        })
-      : liquidationUnavailableDisplay;
-    const tradeSheetLiquidationDistance = hasLiquidationPrice
-      ? formatLiquidationDistance(effectivePrice, displayedLiquidationPrice)
-      : undefined;
+    // Keep the last valid price visible during a refetch. The liquidation
+    // hooks retain it while calculating; only the initial unresolved request
+    // needs a skeleton.
+    const isTradeSheetLiquidationLoading = isCrossOrder
+      ? orderLiquidation.isCrossEstimateLoading
+      : isLoadingMarketData ||
+        (hasValidAmount &&
+          isCalculatingLiquidationPrice &&
+          !hasLiquidationPrice);
+    const tradeSheetLiquidationPrice = orderLiquidation.display;
+    const tradeSheetLiquidationDistance =
+      orderLiquidation.distancePrice === undefined
+        ? undefined
+        : formatLiquidationDistance(
+            effectivePrice,
+            orderLiquidation.distancePrice,
+          );
+    // No funds to trade with: the submit button becomes an Add funds CTA.
+    // Wait for the live available-to-trade balance so it can't flash early,
+    // and never swap the button while an order is being placed.
+    const isAddFundsMode =
+      !isLoadingAccount &&
+      !isAvailableToTradeLoading &&
+      !isPlacingOrder &&
+      (spendableBalance === 0 || hasInsufficientFundsError);
     const submitDisabled =
-      isOrderSubmissionBlocked ||
-      isLoadingAccount ||
-      isLoadingMarketData ||
-      isMarketDataUnavailable ||
-      isFeesLoading;
+      !isAddFundsMode &&
+      (isOrderSubmissionBlocked ||
+        isLoadingAccount ||
+        isLoadingMarketData ||
+        isMarketDataUnavailable ||
+        isFeesLoading);
     const bottomSheetErrors = [
       ...(isMarketDataUnavailable && !isMarketDataLoading
         ? [
@@ -3004,13 +3072,13 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
             message: error,
           }))
         : []),
-      ...(hasBlockingPayAlerts && blockingPayAlertMessage
+      ...(hasBlockingPayAlerts && displayedPayAlertMessage
         ? [
             {
               key:
                 blockingPayAlerts[0]?.key ??
-                `pay-alert-${String(blockingPayAlertMessage)}`,
-              message: blockingPayAlertMessage,
+                `pay-alert-${String(displayedPayAlertMessage)}`,
+              message: displayedPayAlertMessage,
             },
           ]
         : []),
@@ -3060,7 +3128,7 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
     return (
       <>
         <PerpsTradeBottomSheet<PerpsTradeSheetScreen>
-          onClose={handleTradeSheetClose}
+          onClose={handleTradeSheetClosed}
           onOpen={handleTradeSheetOpen}
           onInteractive={handleTradeSheetInteractive}
           onCancelBeforeInteractive={handleTradeSheetCancelBeforeInteractive}
@@ -3115,10 +3183,11 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
                   spendableBalance > 0 &&
                   filteredErrors.length > 0
                 }
-                showAmountWarning={!isLoadingAccount && spendableBalance === 0}
-                amountWarningMessage={strings(
-                  'perps.order.validation.insufficient_funds_to_cover_trade',
-                )}
+                showAmountWarning={
+                  !isLoadingAccount &&
+                  !isAvailableToTradeLoading &&
+                  spendableBalance === 0
+                }
                 isInputFocused={isInputFocused}
                 isLimitPriceFocused={isLimitPriceFocused}
                 payWithName={payWithName}
@@ -3133,7 +3202,9 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
                 feeDiscountKind={rewardsState.feeDiscountKind}
                 isSubmitting={isPlacingOrder}
                 isSubmitDisabled={submitDisabled}
-                submitLabel={placeOrderLabel}
+                submitLabel={
+                  isAddFundsMode ? strings('perps.add_funds') : placeOrderLabel
+                }
                 errorMessages={bottomSheetErrors}
                 isAtOICap={isAtOICap}
                 showServiceInterruptionBanner={
@@ -3152,7 +3223,12 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
                 onLimitPricePresetPress={handleTradeSheetLimitPricePreset}
                 onLimitPriceDonePress={handleTradeSheetLimitPriceDone}
                 onPayWithPress={handlePayWithPress}
-                onSubmit={() => handlePlaceOrder()}
+                closesSheetOnSubmit={isAddFundsMode}
+                onSubmit={
+                  isAddFundsMode
+                    ? handleAddFundsPress
+                    : () => handlePlaceOrder()
+                }
               />
             ),
             leverage: (
@@ -3179,9 +3255,7 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
                 initialStopLossPrice={orderForm.stopLossPrice}
                 leverage={orderForm.leverage}
                 limitPrice={orderForm.limitPrice}
-                liquidationPrice={
-                  isOnCrossPosition ? undefined : liquidationPrice
-                }
+                liquidationPrice={liquidationPriceForTpSl || undefined}
                 orderType={tradeSheetOrderType}
                 szDecimals={szDecimals ?? undefined}
                 onSave={handleTradeTPSLSave}
@@ -3227,7 +3301,11 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
         {/* Amount Display */}
         <PerpsAmountDisplay
           amount={displayAmount}
-          showWarning={!isLoadingAccount && spendableBalance === 0}
+          showWarning={
+            !isLoadingAccount &&
+            !isAvailableToTradeLoading &&
+            spendableBalance === 0
+          }
           onPress={handleAmountPress}
           isActive={isInputFocused}
           tokenAmount={livePositionSize}
@@ -3434,14 +3512,7 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
               onPress: () => handleTooltipPress(liquidationInfoContentKey),
               testID: PerpsOrderViewSelectorsIDs.LIQUIDATION_PRICE_INFO_ICON,
             }}
-            value={
-              hasValidAmount &&
-              (!isOnCrossPosition || crossLiquidationPrice !== undefined)
-                ? formatPerpsFiat(displayedLiquidationPrice, {
-                    ranges: PRICE_RANGES_UNIVERSAL,
-                  })
-                : liquidationUnavailableDisplay
-            }
+            value={orderLiquidation.display}
             valueTextProps={{
               testID: PerpsOrderViewSelectorsIDs.LIQUIDATION_PRICE_VALUE,
             }}
@@ -3569,7 +3640,7 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
               variant={ButtonVariant.Secondary}
               size={ButtonSizeRNDesignSystem.Lg}
               onPress={() => handlePercentagePress(0.25)}
-              twClassName="flex-1 min-w-0 h-12 rounded-xl"
+              className="h-12 min-w-0 flex-1 rounded-xl"
             >
               25%
             </Button>
@@ -3578,7 +3649,7 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
               variant={ButtonVariant.Secondary}
               size={ButtonSizeRNDesignSystem.Lg}
               onPress={() => handlePercentagePress(0.5)}
-              twClassName="flex-1 min-w-0 h-12 rounded-xl"
+              className="h-12 min-w-0 flex-1 rounded-xl"
             >
               50%
             </Button>
@@ -3587,7 +3658,7 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
               variant={ButtonVariant.Secondary}
               size={ButtonSizeRNDesignSystem.Lg}
               onPress={handleMaxPress}
-              twClassName="flex-1 min-w-0 h-12 rounded-xl"
+              className="h-12 min-w-0 flex-1 rounded-xl"
             >
               {strings('perps.deposit.max_button')}
             </Button>
@@ -3596,7 +3667,7 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
               variant={ButtonVariant.Secondary}
               size={ButtonSizeRNDesignSystem.Lg}
               onPress={handleDonePress}
-              twClassName="flex-1 min-w-0 h-12 rounded-xl"
+              className="h-12 min-w-0 flex-1 rounded-xl"
             >
               {strings('perps.deposit.done_button')}
             </Button>
@@ -3613,7 +3684,7 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
       )}
       {/* OI Cap Warning - Shows when market is at capacity */}
       {!isInputFocused && isAtOICap && (
-        <Box twClassName="px-4 mb-4">
+        <Box className="mb-4 px-4">
           <PerpsOICapWarning symbol={orderForm.asset} variant="banner" />
         </Box>
       )}
@@ -3629,7 +3700,7 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
             notionalUsd={orderForm.amount}
             twClassName="mb-3"
           />
-          <Box twClassName="-mx-4 mb-3 border-t border-muted" />
+          <Box className="-mx-4 mb-3 border-t border-muted" />
 
           {footerErrors.length > 0 &&
             !isLoadingMarketData &&
@@ -3647,10 +3718,10 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
               </View>
             )}
 
-          {hasBlockingPayAlerts && !!blockingPayAlertMessage && (
+          {hasBlockingPayAlerts && !!displayedPayAlertMessage && (
             <View style={styles.validationContainer}>
               <Text variant={TextVariant.BodySm} color={TextColor.ErrorDefault}>
-                {blockingPayAlertMessage}
+                {displayedPayAlertMessage}
               </Text>
             </View>
           )}
@@ -3695,12 +3766,8 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
 
             // Check if current amount exceeds new maximum value and adjust if needed
             const currentAmount = parseFloat(effectiveAmount || '0');
-            // An unknown balance has no max yet, so it must not zero the amount.
-            const newMaxAmount =
-              spendableBalance === undefined
-                ? undefined
-                : spendableBalance * leverage;
-            if (newMaxAmount !== undefined && currentAmount > newMaxAmount) {
+            const newMaxAmount = spendableBalance * leverage;
+            if (!isAvailableToTradeLoading && currentAmount > newMaxAmount) {
               commitAmount(Math.floor(newMaxAmount).toString());
             } else if (isDraggingSlider) {
               commitAmount(effectiveAmount);

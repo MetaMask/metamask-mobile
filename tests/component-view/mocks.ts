@@ -110,6 +110,7 @@ jest.mock('../../app/core/Engine', () => {
       CardController: {
         state: { activeProviderId: 'baanx' },
         fetchCardHomeData: jest.fn().mockResolvedValue(undefined),
+        listTransactions: jest.fn().mockResolvedValue({ items: [] }),
         getContactDetails: jest.fn().mockResolvedValue({
           email: 'cardholder@example.com',
           phone: '+441234567890',
@@ -117,6 +118,7 @@ jest.mock('../../app/core/Engine', () => {
         patchContactDetails: jest.fn().mockResolvedValue(undefined),
         logout: jest.fn().mockResolvedValue(undefined),
         clearRedeemWithdrawal: jest.fn(),
+        clearCashbackClaim: jest.fn(),
         withdrawRedeemable: jest.fn().mockResolvedValue({ txHash: '0xmock' }),
         getCapabilities: jest.fn().mockReturnValue({
           authMethod: 'otp',
@@ -293,6 +295,9 @@ jest.mock('../../app/core/Engine', () => {
       },
       ProfileService: {
         checkDisplayNameValidity: jest.fn().mockResolvedValue({ valid: true }),
+        searchProfiles: jest
+          .fn()
+          .mockResolvedValue({ results: [], next_cursor: null }),
       },
       GeolocationController: {
         state: {
@@ -329,6 +334,12 @@ jest.mock('../../app/core/Engine', () => {
         launchProviderFlow: jest.fn().mockResolvedValue('abandoned'),
         refreshSessionStatus: jest.fn(),
         deleteEncryptedStorage: jest.fn().mockResolvedValue(undefined),
+      },
+      // Kalshi surfaces ask kyc-api for the step when they appear. The answer
+      // lives in Redux; this call only refreshes it.
+      VendorOnboardingController: {
+        refreshStep: jest.fn().mockResolvedValue(null),
+        reset: jest.fn(),
       },
       SeedlessOnboardingController: {
         state: {
@@ -497,6 +508,11 @@ jest.mock('../../app/core/Engine', () => {
       },
       BridgeStatusController: {
         submitTx: jest.fn().mockResolvedValue({ success: true }),
+        submitIntent: jest.fn().mockResolvedValue({ success: true }),
+        state: { txHistory: {} },
+      },
+      MoneyAccountController: {
+        getMoneyAccount: jest.fn().mockReturnValue(undefined),
       },
       PredictMarketDataService: {},
       PredictLiveDataService: {},
@@ -622,6 +638,25 @@ jest.mock('../../app/core/Engine', () => {
           .fn()
           .mockResolvedValue({ status: 'unavailable', reason: 'provider' }),
         subscribeToPrices: jest.fn(() => () => undefined),
+        subscribeToAvailableToTrade: jest.fn(
+          (params: {
+            symbol: string;
+            callback: (update: {
+              providerId: string;
+              symbol: string;
+              long: string;
+              short: string;
+            }) => void;
+          }) => {
+            params.callback({
+              providerId: 'hyperliquid',
+              symbol: params.symbol,
+              long: '100000',
+              short: '100000',
+            });
+            return () => undefined;
+          },
+        ),
         subscribeToOrderBook: jest.fn(() => () => undefined),
         subscribeToOrderFills: jest.fn(() => () => undefined),
         getOrderFills: jest.fn().mockResolvedValue([]),

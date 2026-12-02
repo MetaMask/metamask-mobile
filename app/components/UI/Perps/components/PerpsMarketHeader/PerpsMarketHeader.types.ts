@@ -4,6 +4,7 @@ import type {
   CrossMarginRatioTone,
   PerpsMarketData,
   PerpsMode,
+  PerpsProviderType,
 } from '@metamask/perps-controller';
 
 /** Fixed header height, in px. */
@@ -57,6 +58,11 @@ export interface PerpsMarketHeaderProps {
    * navigation actions remain silent.
    */
   enableModeHaptics?: boolean;
+  /**
+   * Venue whose mark overlays the header's token logo. Callers
+   * gate this on the multi-provider flag.
+   */
+  providerId?: PerpsProviderType;
   /**
    * Scroll offset from the parent's `Animated.ScrollView`, shared via
    * `useHeaderStandardAnimated()`. Drives the subtitle/price crossfade.

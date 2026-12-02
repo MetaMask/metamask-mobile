@@ -114,7 +114,6 @@ interface PerpsTradeScreenProps {
   areLimitPricePresetsDisabled: boolean;
   hasAmountError: boolean;
   showAmountWarning: boolean;
-  amountWarningMessage?: string;
   isInputFocused: boolean;
   isLimitPriceFocused: boolean;
   payWithName: string;
@@ -168,6 +167,8 @@ interface PerpsTradeScreenProps {
    */
   onPayWithPress: () => void;
   onSubmit: () => void;
+  /** Closes the sheet right after `onSubmit`. */
+  closesSheetOnSubmit?: boolean;
 }
 
 export interface PerpsTradeError {
@@ -229,7 +230,7 @@ const ActionRow: React.FC<ActionRowProps> = ({
       alignItems={BoxAlignItems.Center}
       justifyContent={BoxJustifyContent.Between}
       gap={4}
-      twClassName="min-h-10"
+      className="min-h-10"
     >
       <Box
         accessible={false}
@@ -324,7 +325,6 @@ const PerpsTradeScreen: React.FC<PerpsTradeScreenProps> = ({
   areLimitPricePresetsDisabled,
   hasAmountError,
   showAmountWarning,
-  amountWarningMessage,
   isInputFocused,
   isLimitPriceFocused,
   payWithName,
@@ -357,9 +357,16 @@ const PerpsTradeScreen: React.FC<PerpsTradeScreenProps> = ({
   onLimitPriceDonePress,
   onPayWithPress,
   onSubmit,
+  closesSheetOnSubmit = false,
 }) => {
-  const { navigateTo, title, banner } = usePerpsTradeSheet();
+  const { navigateTo, close, title, banner } = usePerpsTradeSheet();
   const marginModeLabel = getPerpsMarginModeLabel(marginMode);
+  const handleSubmitPress = () => {
+    onSubmit();
+    if (closesSheetOnSubmit) {
+      close();
+    }
+  };
   const { denomination, setDenomination } = usePerpsSizeDenomination();
   // A USD amount typed before the price can project coin must stay in USD
   // until the keypad closes. Flipping to coin on the price tick would reseed
@@ -456,24 +463,24 @@ const PerpsTradeScreen: React.FC<PerpsTradeScreenProps> = ({
         justifyContent={BoxJustifyContent.Between}
         paddingHorizontal={4}
         gap={2}
-        twClassName="min-h-16 py-1"
+        className="min-h-16 py-1"
       >
         <Box
           accessible={false}
           flexDirection={BoxFlexDirection.Row}
           alignItems={BoxAlignItems.Center}
           gap={3}
-          twClassName="min-w-0 flex-1"
+          className="min-w-0 flex-1"
         >
           <PerpsTokenLogo symbol={oiCapSymbol} size={40} />
-          <Box accessible={false} twClassName="min-w-0 flex-1">
+          <Box accessible={false} className="min-w-0 flex-1">
             <Box
               accessible={false}
               flexDirection={BoxFlexDirection.Row}
               alignItems={BoxAlignItems.Center}
               gap={1}
             >
-              <Text variant={TextVariant.HeadingSm} twClassName="shrink">
+              <Text variant={TextVariant.HeadingSm} className="shrink">
                 {directionLabel}
               </Text>
               {maxLeverage !== null ? (
@@ -519,7 +526,24 @@ const PerpsTradeScreen: React.FC<PerpsTradeScreenProps> = ({
       <PerpsTradeSheetTitleBanner title={title} banner={banner} />
 
       <Box accessible={false} paddingVertical={3} gap={4}>
-        <Box accessible={false} paddingHorizontal={4} gap={4}>
+        <Box
+          accessible={false}
+          paddingHorizontal={4}
+          gap={4}
+          // Nothing to size without funds: dim and block the amount input,
+          // leaving the Add funds CTA as the way forward. Hide it from
+          // screen readers too so they do not land on controls that cannot
+          // respond.
+          {...(showAmountWarning
+            ? {
+                twClassName: 'opacity-50',
+                pointerEvents: 'none' as const,
+                accessibilityElementsHidden: true,
+                importantForAccessibility: 'no-hide-descendants' as const,
+                testID: PerpsTradeSheetSelectorsIDs.AMOUNT_SECTION_DISABLED,
+              }
+            : {})}
+        >
           <PerpsAmountDisplay
             amount={amount}
             tokenAmount={
@@ -545,8 +569,6 @@ const PerpsTradeScreen: React.FC<PerpsTradeScreenProps> = ({
             isActive={isInputFocused}
             isLoading={isAmountLoading}
             hasError={hasAmountError}
-            showWarning={showAmountWarning}
-            warningMessage={amountWarningMessage}
           />
           {isInputFocused ? (
             <Box accessible={false} gap={2}>
@@ -559,7 +581,7 @@ const PerpsTradeScreen: React.FC<PerpsTradeScreenProps> = ({
                 <Button
                   variant={ButtonVariant.Secondary}
                   size={ButtonSize.Md}
-                  twClassName="flex-1"
+                  className="flex-1"
                   testID={PerpsTradeSheetSelectorsIDs.KEYPAD_25_PERCENT_BUTTON}
                   onPress={() => onPercentagePress(0.25)}
                 >
@@ -568,7 +590,7 @@ const PerpsTradeScreen: React.FC<PerpsTradeScreenProps> = ({
                 <Button
                   variant={ButtonVariant.Secondary}
                   size={ButtonSize.Md}
-                  twClassName="flex-1"
+                  className="flex-1"
                   testID={PerpsTradeSheetSelectorsIDs.KEYPAD_50_PERCENT_BUTTON}
                   onPress={() => onPercentagePress(0.5)}
                 >
@@ -577,7 +599,7 @@ const PerpsTradeScreen: React.FC<PerpsTradeScreenProps> = ({
                 <Button
                   variant={ButtonVariant.Secondary}
                   size={ButtonSize.Md}
-                  twClassName="flex-1"
+                  className="flex-1"
                   testID={PerpsTradeSheetSelectorsIDs.KEYPAD_MAX_BUTTON}
                   onPress={onMaxPress}
                 >
@@ -586,7 +608,7 @@ const PerpsTradeScreen: React.FC<PerpsTradeScreenProps> = ({
                 <Button
                   variant={ButtonVariant.Secondary}
                   size={ButtonSize.Md}
-                  twClassName="flex-1"
+                  className="flex-1"
                   testID={PerpsTradeSheetSelectorsIDs.AMOUNT_KEYPAD_DONE_BUTTON}
                   onPress={onDonePress}
                 >
@@ -886,7 +908,7 @@ const PerpsTradeScreen: React.FC<PerpsTradeScreenProps> = ({
                   }
                   variant={ButtonVariant.Secondary}
                   size={ButtonSize.Md}
-                  twClassName={LIMIT_PRICE_PRESET_BUTTON_CLASS_NAME}
+                  className={LIMIT_PRICE_PRESET_BUTTON_CLASS_NAME}
                   isDisabled={areLimitPricePresetsDisabled}
                   onPress={() => onLimitPricePresetPress(preset)}
                 >
@@ -897,7 +919,7 @@ const PerpsTradeScreen: React.FC<PerpsTradeScreenProps> = ({
                 testID={PerpsTradeSheetSelectorsIDs.KEYPAD_DONE_BUTTON}
                 variant={ButtonVariant.Secondary}
                 size={ButtonSize.Md}
-                twClassName={LIMIT_PRICE_PRESET_BUTTON_CLASS_NAME}
+                className={LIMIT_PRICE_PRESET_BUTTON_CLASS_NAME}
                 onPress={onLimitPriceDonePress}
               >
                 {strings('perps.deposit.done_button')}
@@ -933,7 +955,7 @@ const PerpsTradeScreen: React.FC<PerpsTradeScreenProps> = ({
           accessible={false}
           paddingHorizontal={4}
           paddingTop={2}
-          twClassName="border-t border-muted"
+          className="border-t border-muted"
         >
           <Box accessible={false} paddingVertical={2} gap={2}>
             {errorMessages.length > 0 ? (
@@ -950,17 +972,31 @@ const PerpsTradeScreen: React.FC<PerpsTradeScreenProps> = ({
                 ))}
               </Box>
             ) : null}
-            <PerpsDirectionButton
-              direction={direction}
-              size={ButtonBaseSize.Lg}
-              isFullWidth
-              isDisabled={isSubmitDisabled}
-              isLoading={isSubmitting}
-              onPress={onSubmit}
-              testID={PerpsTradeSheetSelectorsIDs.PLACE_ORDER_BUTTON}
-            >
-              {submitLabel ?? directionLabel}
-            </PerpsDirectionButton>
+            {closesSheetOnSubmit ? (
+              // Add funds is not a trade, so it skips the Long/Short colors.
+              <Button
+                variant={ButtonVariant.Primary}
+                size={ButtonSize.Lg}
+                isFullWidth
+                isDisabled={isSubmitDisabled}
+                onPress={handleSubmitPress}
+                testID={PerpsTradeSheetSelectorsIDs.PLACE_ORDER_BUTTON}
+              >
+                {submitLabel ?? directionLabel}
+              </Button>
+            ) : (
+              <PerpsDirectionButton
+                direction={direction}
+                size={ButtonBaseSize.Lg}
+                isFullWidth
+                isDisabled={isSubmitDisabled}
+                isLoading={isSubmitting}
+                onPress={handleSubmitPress}
+                testID={PerpsTradeSheetSelectorsIDs.PLACE_ORDER_BUTTON}
+              >
+                {submitLabel ?? directionLabel}
+              </PerpsDirectionButton>
+            )}
             {isFeeLoading ? (
               <Skeleton
                 testID={PerpsTradeSheetSelectorsIDs.FEE_SKELETON}

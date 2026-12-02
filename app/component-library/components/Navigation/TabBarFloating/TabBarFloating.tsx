@@ -142,9 +142,7 @@ const TabBarFloating = ({
         });
         switch (options.rootScreenName) {
           case Routes.WALLET_VIEW:
-            navigation.navigate(Routes.WALLET.HOME, {
-              screen: Routes.WALLET_VIEW,
-            });
+            navigation.navigate(Routes.WALLET.HOME);
             break;
           case Routes.TRENDING_VIEW:
             navigation.navigate(Routes.TRENDING_VIEW);
@@ -241,7 +239,7 @@ const TabBarFloating = ({
               onPress={handleSearchPress}
               testID={TAB_BAR_FLOATING_TEST_IDS.SEARCH_BUTTON}
               accessibilityLabel={strings('wallet.search_accessibility_label')}
-              twClassName="h-full w-full rounded-full bg-transparent"
+              className="size-full rounded-full bg-transparent"
             />
           )}
         </TabBarFloatingSurface>

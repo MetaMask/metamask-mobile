@@ -1,10 +1,15 @@
-import type { AccountState } from '@metamask/perps-controller';
+import { PERPS_CONSTANTS, type AccountState } from '@metamask/perps-controller';
+import { strings } from '../../../../../locales/i18n';
 import {
   calculateCrossMarginAccountSummaryFromAccount,
+  getCrossLiquidationRefreshKey,
   getCrossMarginRatioAlert,
   getCrossMarginRatioAlertLabel,
   getCrossAccountKey,
   getCrossMarginSummaryThrottleMs,
+  liquidationPriceForOrderSide,
+  presentCrossLiquidationEstimate,
+  selectOrderLiquidationRow,
 } from './crossMarginSummary';
 import {
   CROSS_MARGIN_SUMMARY_SLOW_NETWORK_LOW_HARDWARE_THROTTLE_MS,
@@ -143,6 +148,229 @@ describe('crossMarginSummary', () => {
     it('masks the ratio while privacy mode is on', () => {
       expect(getCrossMarginRatioAlertLabel(0.8, true)).toBe('••••••');
       expect(getCrossMarginRatioAlertLabel(0.8, false)).toBe('80%');
+    });
+  });
+
+  describe('getCrossLiquidationRefreshKey', () => {
+    const account = {
+      crossMarginSummary,
+      spotCollateral: '0',
+    } as AccountState;
+
+    it('changes when the cross figures, spot, or open position change', () => {
+      const base = getCrossLiquidationRefreshKey({
+        account,
+        positionSize: '4',
+      });
+
+      expect(
+        getCrossLiquidationRefreshKey({
+          account: {
+            ...account,
+            crossMarginSummary: { ...crossMarginSummary, accountValue: '900' },
+          },
+          positionSize: '4',
+        }),
+      ).not.toBe(base);
+      expect(
+        getCrossLiquidationRefreshKey({
+          account: { ...account, spotCollateral: '50' },
+          positionSize: '4',
+        }),
+      ).not.toBe(base);
+      expect(
+        getCrossLiquidationRefreshKey({ account, positionSize: '5' }),
+      ).not.toBe(base);
+    });
+
+    it('keeps the key when only unrelated fields change', () => {
+      expect(
+        getCrossLiquidationRefreshKey({
+          account: { ...account, totalBalance: '1234' },
+          positionSize: '4',
+        }),
+      ).toBe(getCrossLiquidationRefreshKey({ account, positionSize: '4' }));
+    });
+  });
+
+  describe('selectOrderLiquidationRow', () => {
+    it('renders the cross estimate with its distance price', () => {
+      expect(
+        selectOrderLiquidationRow({
+          isCrossOrder: true,
+          crossEstimate: { status: 'price', price: '25.25' },
+          hasValidAmount: true,
+          isolatedPrice: '80',
+        }),
+      ).toEqual({
+        display: '$25.25',
+        rawPrice: '25.25',
+        contentKey: 'cross_liquidation_price',
+        distancePrice: 25.25,
+      });
+    });
+
+    it('shows the fallback while the cross estimate is unavailable', () => {
+      expect(
+        selectOrderLiquidationRow({
+          isCrossOrder: true,
+          crossEstimate: { status: 'unavailable', reason: 'missing_inputs' },
+          hasValidAmount: true,
+          isolatedPrice: '80',
+        }),
+      ).toEqual({
+        display: PERPS_CONSTANTS.FallbackDataDisplay,
+        rawPrice: '',
+        contentKey: 'cross_liquidation_estimate_unavailable',
+        distancePrice: undefined,
+      });
+    });
+
+    it('keeps the isolated price for an isolated order', () => {
+      expect(
+        selectOrderLiquidationRow({
+          isCrossOrder: false,
+          crossEstimate: undefined,
+          hasValidAmount: true,
+          isolatedPrice: '80',
+        }),
+      ).toEqual({
+        display: '$80',
+        rawPrice: '80',
+        contentKey: 'liquidation_price',
+        distancePrice: 80,
+      });
+    });
+
+    it('shows the fallback when the isolated price is unavailable', () => {
+      expect(
+        selectOrderLiquidationRow({
+          isCrossOrder: false,
+          crossEstimate: undefined,
+          hasValidAmount: true,
+          isolatedPrice: undefined,
+        }),
+      ).toEqual({
+        display: PERPS_CONSTANTS.FallbackDataDisplay,
+        rawPrice: '',
+        contentKey: 'liquidation_price',
+        distancePrice: undefined,
+      });
+    });
+  });
+
+  describe('liquidationPriceForOrderSide', () => {
+    it('keeps the price when the order opens or adds on that side', () => {
+      const price = liquidationPriceForOrderSide({
+        liquidationPrice: '25.25',
+        existingSignedSize: 4,
+        orderSize: 6,
+        orderIsLong: true,
+      });
+
+      expect(price).toBe('25.25');
+    });
+
+    it('keeps the price when the order flips onto the checked side', () => {
+      const price = liquidationPriceForOrderSide({
+        liquidationPrice: '173.26',
+        existingSignedSize: 4,
+        orderSize: 6,
+        orderIsLong: false,
+      });
+
+      expect(price).toBe('173.26');
+    });
+
+    it('drops the price when a reduce leaves the opposite side', () => {
+      const price = liquidationPriceForOrderSide({
+        liquidationPrice: '25.25',
+        existingSignedSize: 4,
+        orderSize: 1,
+        orderIsLong: false,
+      });
+
+      expect(price).toBe('');
+    });
+
+    it('keeps the price when the check uses the remaining side', () => {
+      const price = liquidationPriceForOrderSide({
+        liquidationPrice: '25.25',
+        existingSignedSize: 4,
+        orderSize: 1,
+        orderIsLong: false,
+        checkIsLong: true,
+      });
+
+      expect(price).toBe('25.25');
+    });
+
+    it('drops the price when the order closes the position', () => {
+      const price = liquidationPriceForOrderSide({
+        liquidationPrice: '25.25',
+        existingSignedSize: 4,
+        orderSize: 4,
+        orderIsLong: false,
+      });
+
+      expect(price).toBe('');
+    });
+
+    it('returns an empty price unchanged', () => {
+      const price = liquidationPriceForOrderSide({
+        liquidationPrice: '',
+        existingSignedSize: 4,
+        orderSize: 1,
+        orderIsLong: false,
+      });
+
+      expect(price).toBe('');
+    });
+  });
+
+  describe('presentCrossLiquidationEstimate', () => {
+    it('formats a price, the no-liquidation state, and the fallback dash', () => {
+      expect(
+        presentCrossLiquidationEstimate({
+          estimate: { status: 'price', price: '2183.6007130124776' },
+          hasValidAmount: true,
+        }),
+      ).toEqual({
+        display: '$2,183.6',
+        rawPrice: '2183.6007130124776',
+        contentKey: 'cross_liquidation_price',
+      });
+      expect(
+        presentCrossLiquidationEstimate({
+          estimate: { status: 'none', reason: 'covered_by_account' },
+          hasValidAmount: true,
+        }),
+      ).toEqual({
+        display: strings('perps.cross_position.no_liquidation_price'),
+        rawPrice: '',
+        contentKey: 'cross_no_liquidation_price',
+      });
+      expect(
+        presentCrossLiquidationEstimate({
+          estimate: { status: 'unavailable', reason: 'account_unknown' },
+          hasValidAmount: true,
+        }).display,
+      ).toBe(PERPS_CONSTANTS.FallbackDataDisplay);
+    });
+
+    it('shows the fallback before the first estimate or without an amount', () => {
+      expect(
+        presentCrossLiquidationEstimate({
+          estimate: undefined,
+          hasValidAmount: true,
+        }).contentKey,
+      ).toBe('cross_liquidation_estimate_unavailable');
+      expect(
+        presentCrossLiquidationEstimate({
+          estimate: { status: 'price', price: '25' },
+          hasValidAmount: false,
+        }).display,
+      ).toBe(PERPS_CONSTANTS.FallbackDataDisplay);
     });
   });
 
