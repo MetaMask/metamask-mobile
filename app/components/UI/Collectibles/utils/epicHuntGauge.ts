@@ -1,19 +1,17 @@
-import { TextColor } from '@metamask/design-system-react-native';
-
 export interface EpicHuntGaugeStyle {
-  color: TextColor;
-  iconColor: string;
+  flameCount: 0 | 1 | 2 | 3;
+  color: string;
 }
 
 export function getEpicHuntGaugeStyle(ratio: number): EpicHuntGaugeStyle {
   if (ratio < 1) {
-    return { color: TextColor.SuccessDefault, iconColor: '#b9f302' };
+    return { flameCount: 0, color: '#b9f302' };
   }
   if (ratio < 1.1) {
-    return { color: TextColor.WarningDefault, iconColor: '#f0b034' };
+    return { flameCount: 1, color: '#f0b034' };
   }
   if (ratio < 1.5) {
-    return { color: TextColor.WarningDefault, iconColor: '#f0b034' };
+    return { flameCount: 2, color: '#fa7000' };
   }
-  return { color: TextColor.ErrorDefault, iconColor: '#ff7584' };
+  return { flameCount: 3, color: '#ff7584' };
 }

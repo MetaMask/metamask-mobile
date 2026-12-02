@@ -1,10 +1,6 @@
 import React from 'react';
+import { Text } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
-import {
-  FontWeight,
-  Text,
-  TextVariant,
-} from '@metamask/design-system-react-native';
 import { strings } from '../../../../../locales/i18n';
 import { useFormatters } from '../../../hooks/useFormatters';
 import { collectiblesTestIds } from '../Collectibles.testIds';
@@ -16,11 +12,7 @@ const FIRE_ICON_SIZE = 12;
 
 function FireFill({ color }: { color: string }) {
   return (
-    <Svg
-      viewBox="0 0 256 256"
-      width={FIRE_ICON_SIZE}
-      height={FIRE_ICON_SIZE}
-    >
+    <Svg viewBox="0 0 256 256" width={FIRE_ICON_SIZE} height={FIRE_ICON_SIZE}>
       <Path
         d="M216,144a88,88,0,0,1-176,0c0-27.92,11-56.47,32.66-84.85a8,8,0,0,1,11.93-.89l24.12,23.41,22-60.41a8,8,0,0,1,12.63-3.41C165.21,36,216,84.55,216,144Z"
         fill={color}
@@ -38,7 +30,7 @@ interface Props {
 export function EpicOverdueBadge({ code, value, ratio }: Props) {
   const { formatNumber } = useFormatters();
   const label = formatNumber(value, { signDisplay: 'exceptZero' });
-  const { color, iconColor } = getEpicHuntGaugeStyle(ratio);
+  const { flameCount, color } = getEpicHuntGaugeStyle(ratio);
 
   return (
     <View
@@ -49,14 +41,12 @@ export function EpicOverdueBadge({ code, value, ratio }: Props) {
       testID={collectiblesTestIds.epicHuntGauge(code)}
     >
       <CapsuleGlass className="h-6 flex-row items-center gap-0.5 px-2">
-        <Text
-          variant={TextVariant.BodyXs}
-          fontWeight={FontWeight.Medium}
-          color={color}
-        >
+        <Text style={{ color, fontSize: 12, fontWeight: '500', lineHeight: 20 }}>
           {label}
         </Text>
-        <FireFill color={iconColor} />
+        {Array.from({ length: flameCount }, (_, i) => (
+          <FireFill key={i} color={color} />
+        ))}
       </CapsuleGlass>
     </View>
   );
