@@ -94,7 +94,7 @@ const MoneyDeeplinkModal = ({
           variant={TextVariant.BodyMd}
           color={TextColor.TextAlternative}
           testID={MoneyDeeplinkModalTestIds.DESCRIPTION}
-          twClassName="text-center"
+          className="text-center"
         >
           {description}
         </Text>

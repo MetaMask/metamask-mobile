@@ -19,9 +19,10 @@ export interface PredictLegacyDeposit {
 }
 
 /**
- * The availability and capability gate (D1, A3) for surfaces outside Predict
+ * The availability and capability gate for surfaces outside Predict
  * that start the legacy Polymarket deposit. It gates; it does not run the
- * deposit, which stays legacy execution until PRED-1356.
+ * deposit, which stays legacy execution until Polymarket moves to the
+ * Predict API.
  */
 export const usePredictLegacyDeposit = (): PredictLegacyDeposit => {
   const isAvailable = useSelector(selectPredictLegacyDepositAvailable);

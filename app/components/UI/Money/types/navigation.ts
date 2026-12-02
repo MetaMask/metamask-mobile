@@ -17,6 +17,8 @@ export enum MoneyPostOnboardingRedirectType {
   DEPOSIT = 'deposit',
   /** Return to Card after the Money account exists. */
   CARD = 'card',
+  /** Return to the screen that opened the splash, such as the MM Pay confirmation. */
+  BACK = 'back',
 }
 
 /** Card screen to open after the Money splash when the redirect type is CARD. */
@@ -47,6 +49,9 @@ export type MoneyPostOnboardingRedirect =
   | {
       type: MoneyPostOnboardingRedirectType.CARD;
       cardScreen: MoneyCardReturnScreen;
+    }
+  | {
+      type: MoneyPostOnboardingRedirectType.BACK;
     };
 
 export interface MoneySplashParams extends NavigationAnalyticsRouteParams {
@@ -89,7 +94,7 @@ export type MoneyScreensStackParamList = {
 // ParamListBase requires `type`; `interface` cannot satisfy it.
 // eslint-disable-next-line @typescript-eslint/consistent-type-definitions
 export type MoneyConfirmationsNavigationParamList = {
-  RedesignedConfirmations: ConfirmationParams | undefined;
+  Confirmations: ConfirmationParams | undefined;
 };
 
 export interface MoneyAddMoneySheetParams {
@@ -123,6 +128,10 @@ export type MoneyModalsNavigationParamList = {
   MoneyLinkCardSheet: { entrypoint?: string } | undefined;
   MoneyEarnCryptoInfoSheet: { showMoneyHomeCta?: boolean } | undefined;
   MoneyGeoBlockSheet: undefined;
+  MoneyMfaPromptSheet: undefined;
+  MoneyMfaEnabledSheet: undefined;
+  MoneyMfaSettingUpSheet: undefined;
+  MoneyMfaTurnOffSheet: undefined;
 };
 
 interface MoneyPotentialEarningsParams {
@@ -155,6 +164,7 @@ export type MoneyNavigationParamList = MoneyScreensStackParamList &
     MoneyDepositDeeplink: MoneyDepositDeeplinkParams | undefined;
     MoneyFirstTimeDeposit: undefined;
     MoneyEarnings: MoneyEarningsParams | undefined;
+    MoneyMfaIntro: undefined;
     MoneyPotentialEarnings: MoneyPotentialEarningsParams | undefined;
     MoneyMusdRescueSend: MoneyMusdRescueRecipientSelection | undefined;
     MoneyMusdRescueRecipient: { selectedRecipientId?: string } | undefined;

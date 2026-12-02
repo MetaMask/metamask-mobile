@@ -1,9 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useSelector } from 'react-redux';
-import {
-  SafeAreaView,
-  useSafeAreaInsets,
-} from 'react-native-safe-area-context';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import {
   AvatarIcon,
@@ -24,7 +21,6 @@ import {
 } from '@metamask/design-system-react-native';
 import HeaderStandardGlass from '../../../component-library/components-temp/HeaderStandardGlass';
 import FooterGlass from '../../../component-library/components-temp/FooterGlass';
-import { useHeaderGlassInset } from '../../../component-library/components-temp/HeaderGlass';
 import { useNavigation } from '@react-navigation/native';
 import { strings } from '../../../../locales/i18n';
 import Routes from '../../../constants/navigation/Routes';
@@ -101,11 +97,6 @@ const INSTRUCTIONS: {
 
 const AddDeviceToWallet = () => {
   const tw = useTailwind();
-  const { top: safeAreaTop } = useSafeAreaInsets();
-  const { inset: headerInset, onLayout: onHeaderLayout } = useHeaderGlassInset(
-    true,
-    safeAreaTop,
-  );
   const navigation = useNavigation<AppNavigationProp>();
   const messenger = useMessenger<RouteMessengerInstance>();
   const [manualQrPayload, setManualQrPayload] = useState('');
@@ -124,8 +115,19 @@ const AddDeviceToWallet = () => {
   const shouldKeepQrSyncState = shouldNavigateToImport || needsProvisioning;
 
   const handleBack = useCallback(() => {
+    // Cancel notifies the extension when a peer is attached; always clear
+    // local state. Waiting (device-linked) must not goBack — that only pops
+    // and remounts the same waiting screen.
+    if (presentation === 'device-linked' || isSessionActive) {
+      Promise.resolve(messenger.call('QrSyncController:cancelSession')).catch(
+        () => undefined,
+      );
+      if (presentation === 'device-linked') {
+        return;
+      }
+    }
     navigation.goBack();
-  }, [navigation]);
+  }, [isSessionActive, messenger, navigation, presentation]);
 
   useEffect(() => {
     const unsubscribe = navigation.addListener('beforeRemove', () => {
@@ -159,8 +161,11 @@ const AddDeviceToWallet = () => {
     showVerificationSheet();
   }, [shouldShowOtpSheet, isScannerOpen, showVerificationSheet]);
 
+  // When QRTabSwitcher is open (scan or waiting overlay), that screen owns
+  // import navigation. Enabling both hooks caused double navigate(pop) on
+  // SYNC_READY and "Maximum update depth exceeded".
   useQrSyncImportNavigation({
-    enabled: true,
+    enabled: !isScannerOpen,
     deferWhileScannerOpen: true,
     isScannerOpen,
   });
@@ -205,7 +210,7 @@ const AddDeviceToWallet = () => {
   }, [submitManualQrPayload]);
 
   if (presentation === 'device-linked' && !isScannerOpen) {
-    return <DeviceAdded />;
+    return <DeviceAdded onCancel={handleBack} />;
   }
 
   return (
@@ -215,14 +220,14 @@ const AddDeviceToWallet = () => {
       testID={AddDeviceToWalletTestIds.SCREEN}
     >
       <HeaderStandardGlass
-        backdrop="static"
-        onLayout={onHeaderLayout}
+        isFloating={false}
+        isNativeHeaderEnabled
         includesTopInset
         onBack={handleBack}
       />
-      <Box twClassName="flex-1 pt-3" style={{ marginTop: headerInset }}>
+      <Box className="flex-1 pt-3">
         <TitleStandard
-          twClassName="mb-2 px-4"
+          className="mb-2 px-4"
           title={strings('app_settings.add_device.add_device_to_wallet')}
         />
 
@@ -251,7 +256,7 @@ const AddDeviceToWallet = () => {
         {__DEV__ ? (
           <Box
             backgroundColor={BoxBackgroundColor.BackgroundSection}
-            twClassName="mx-4 mt-4 rounded-xl p-4 gap-3"
+            className="mx-4 mt-4 gap-3 rounded-xl p-4"
           >
             <Box gap={1}>
               <Text
@@ -281,7 +286,7 @@ const AddDeviceToWallet = () => {
               }}
             />
             <Button
-              twClassName="w-full"
+              className="w-full"
               onPress={triggerManualQrSubmit}
               isDisabled={!manualQrPayload.trim() || isBusy}
               isLoading={isBusy}
