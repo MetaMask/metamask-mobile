@@ -3,12 +3,10 @@ import type {
   VaultCompositionResponse,
 } from '../../../../types/moneyVaultComposition';
 import { createVaultCompositionComponent } from '../../../../__fixtures__/moneyVaultComposition';
-import { mockTheme } from '../../../../../../../util/theme';
 import {
   buildVaultCompositionBarModel,
   buildVaultCompositionChartModel,
   getVaultCompositionComponentKeyAtPoint,
-  getVaultCompositionComponentColor,
   getVaultCompositionComponentsInChartOrder,
 } from './MoneyVaultCompositionChart.utils';
 
@@ -362,29 +360,5 @@ describe('getVaultCompositionComponentsInChartOrder', () => {
     );
 
     expect(result).toEqual([]);
-  });
-});
-
-describe('getVaultCompositionComponentColor', () => {
-  it('uses the shared theme color for known component keys', () => {
-    const result = getVaultCompositionComponentColor(
-      'aave_v3_musd',
-      mockTheme.colors,
-    );
-
-    expect(result).toBe(mockTheme.colors.info.default);
-  });
-
-  it('keeps fallback colors stable for unknown component keys', () => {
-    const firstResult = getVaultCompositionComponentColor(
-      'future_component',
-      mockTheme.colors,
-    );
-    const secondResult = getVaultCompositionComponentColor(
-      'future_component',
-      mockTheme.colors,
-    );
-
-    expect(secondResult).toBe(firstResult);
   });
 });

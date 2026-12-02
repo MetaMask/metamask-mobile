@@ -1,6 +1,5 @@
 import BigNumber from 'bignumber.js';
 import type { VaultCompositionResponse } from '../../../../types/moneyVaultComposition';
-import type { Colors } from '../../../../../../../util/theme/models';
 import type {
   ComponentKey,
   VaultCompositionBarModel,
@@ -30,48 +29,6 @@ type ParsedComponentsResult =
         | 'invalid_allocation_fraction'
         | 'invalid_component_data';
     };
-
-/**
- * Resolves a stable theme color for a vault component key.
- *
- * @param componentKey - API component key.
- * @param colors - Theme colors.
- * @returns Theme color for the component.
- */
-export const getVaultCompositionComponentColor = (
-  componentKey: string,
-  colors: Colors,
-): string => {
-  switch (componentKey) {
-    case 'direct_idle_musd':
-      return colors.text.default;
-    case 'direct_idle_usdc':
-      return colors.success.default;
-    case 'aave_v3_musd':
-      return colors.info.default;
-    case 'morpho_v2_musd':
-      return colors.warning.default;
-    case 'morpho_v2_usdc':
-      return colors.error.default;
-  }
-
-  const fallbackColors = [
-    colors.primary.alternative,
-    colors.error.alternative,
-    colors.warning.defaultHover,
-    colors.success.defaultHover,
-    colors.icon.alternative,
-  ];
-  const hash = componentKey
-    .split('')
-    .reduce(
-      (total, character) =>
-        (total * 31 + (character.codePointAt(0) ?? 0)) >>> 0,
-      0,
-    );
-
-  return fallbackColors[hash % fallbackColors.length];
-};
 
 /**
  * Tests whether an x-coordinate lands inside a painted bar segment.

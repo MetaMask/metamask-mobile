@@ -12,6 +12,7 @@ import Routes from '../../../../../constants/navigation/Routes';
 import Logger from '../../../../../util/Logger';
 import {
   moneyHistoricalEarningsResponse,
+  withNeverParticipatedHistory,
   withRangeOverride,
 } from '../../__fixtures__/moneyInterestHistory';
 import { moneyVaultCompositionResponse } from '../../__fixtures__/moneyVaultComposition';
@@ -70,38 +71,6 @@ const retryApyRequest = async (
     fireEvent.press(getByTestId(MoneyEarningsViewTestIds.APY_RETRY));
   });
 };
-
-const createNeverParticipatedResponse = () => ({
-  ...moneyHistoricalEarningsResponse,
-  ranges: moneyHistoricalEarningsResponse.ranges.map((range) => ({
-    ...range,
-    period_status: 'not_applicable' as const,
-    availability: {
-      earnings: 'not_applicable' as const,
-      usd_pricing: 'not_applicable' as const,
-    },
-    unavailable_reasons: ['before_user_earnings_inception' as const],
-    totals: {
-      interest_earned_musd_assets: null,
-      interest_earned_usd: null,
-    },
-    buckets: range.buckets.map((bucket) => ({
-      ...bucket,
-      period_status: 'not_applicable' as const,
-      availability: {
-        earnings: 'not_applicable' as const,
-        usd_pricing: 'not_applicable' as const,
-      },
-      unavailable_reasons: ['before_user_earnings_inception' as const],
-      interest_earned_musd_assets: null,
-      interest_earned_usd: null,
-      musd_price_usd: null,
-      price_as_of: null,
-      price_source: null,
-      by_vault: [],
-    })),
-  })),
-});
 
 describe('MoneyEarningsView', () => {
   beforeEach(() => {
@@ -292,7 +261,7 @@ describe('MoneyEarningsView', () => {
 
   it('shows zero earnings and empty state for users who never participated', async () => {
     setupMoneyEarningsApiMock({
-      response: createNeverParticipatedResponse(),
+      response: withNeverParticipatedHistory(moneyHistoricalEarningsResponse),
     });
 
     const {
@@ -1019,6 +988,47 @@ describe('MoneyEarningsView', () => {
       expect(
         getByText(strings('money.earnings.risks_and_disclosures.title')),
       ).toBeOnTheScreen();
+    });
+
+    it('updates the allocation hero while a segment is held and resets it on release', async () => {
+      const { findByTestId, getByTestId, getByText } =
+        await renderOnAllocationTab();
+      await findByTestId(MoneyVaultCompositionChartTestIds.CHART);
+
+      act(() => {
+        getByTestId(MoneyVaultCompositionChartTestIds.BAR).props.onLayout({
+          nativeEvent: { layout: { width: 342, height: 198 } },
+        });
+      });
+      await waitFor(() =>
+        expect(
+          getByTestId(
+            MoneyVaultCompositionChartTestIds.SEGMENT('direct_idle_usdc'),
+          ),
+        ).toBeOnTheScreen(),
+      );
+      const touch = createChartGestureEvent(250);
+
+      act(() => {
+        getByTestId(
+          MoneyVaultCompositionChartTestIds.BAR,
+        ).props.onResponderGrant(touch, {});
+      });
+
+      expect(
+        getByTestId(MoneyVaultCompositionHeroTestIds.VALUE),
+      ).toHaveTextContent('40%');
+      expect(getByText('Cash reserve • USDC')).toBeOnTheScreen();
+
+      act(() => {
+        getByTestId(
+          MoneyVaultCompositionChartTestIds.BAR,
+        ).props.onResponderRelease(touch, {});
+      });
+
+      expect(
+        getByTestId(MoneyVaultCompositionHeroTestIds.VALUE),
+      ).toHaveTextContent('100%');
     });
 
     it('opens the Allocation tab from the allocation route parameter', async () => {

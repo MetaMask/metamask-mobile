@@ -20,11 +20,9 @@ import EarningsMetricHero, {
 } from '../../EarningsMetricHero';
 import type { VaultCompositionComponent } from '../../../../types/moneyVaultComposition';
 import { buildVaultCompositionChartModel } from '../MoneyVaultCompositionChart/MoneyVaultCompositionChart.utils';
+import { formatMarketAssetSymbol } from '../MoneyVaultCompositionMarketRow/MoneyVaultCompositionMarketRow.utils';
 import type { MoneyVaultCompositionHeroProps } from './MoneyVaultCompositionHero.types';
 import { MoneyVaultCompositionHeroTestIds } from './MoneyVaultCompositionHero.testIds';
-
-const formatMarketAssetSymbol = (assetSymbol: string): string =>
-  assetSymbol === 'mUSD' ? 'MetaMask USD' : assetSymbol;
 
 const formatApy = (estimatedApy: string | null): string => {
   if (estimatedApy === null) {

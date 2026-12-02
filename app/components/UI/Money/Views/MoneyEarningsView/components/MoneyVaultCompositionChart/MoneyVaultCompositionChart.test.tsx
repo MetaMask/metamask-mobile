@@ -11,7 +11,6 @@ import { createVaultCompositionComponent } from '../../../../__fixtures__/moneyV
 import type { VaultCompositionComponent } from '../../../../types/moneyVaultComposition';
 import MoneyVaultCompositionChart from './MoneyVaultCompositionChart';
 import { MoneyVaultCompositionChartTestIds } from './MoneyVaultCompositionChart.testIds';
-import { MoneyVaultCompositionHeroTestIds } from '../MoneyVaultCompositionHero/MoneyVaultCompositionHero.testIds';
 
 jest.mock('react-native-reanimated', () => {
   const { createReanimatedChartMock } = jest.requireActual<
@@ -231,26 +230,6 @@ describe('MoneyVaultCompositionChart segmented bar', () => {
         MoneyVaultCompositionChartTestIds.SEGMENT('direct_idle_musd'),
       ),
     ).toBeOnTheScreen();
-  });
-
-  it('selects a segment while held and resets hero on release', () => {
-    const { chart, getByTestId, getByText } = renderReadyChart();
-    const touch = { nativeEvent: { locationX: 210, locationY: 20 } };
-
-    act(() => {
-      chart.props.onResponderGrant(touch, {});
-    });
-
-    expect(getByText('30%')).toBeOnTheScreen();
-    expect(getByText('Cash reserve • USDC')).toBeOnTheScreen();
-
-    act(() => {
-      chart.props.onResponderRelease(touch, {});
-    });
-
-    expect(
-      getByTestId(MoneyVaultCompositionHeroTestIds.VALUE),
-    ).toHaveTextContent('100%');
   });
 
   it('selects the tapped segment when location is relative to a child segment', () => {

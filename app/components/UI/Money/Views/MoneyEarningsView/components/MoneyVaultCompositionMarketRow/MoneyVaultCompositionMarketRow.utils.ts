@@ -11,6 +11,15 @@ export type VaultCompositionMarketIconSource =
     };
 
 /**
+ * Formats an asset symbol for display in vault composition market content.
+ *
+ * @param assetSymbol - Asset symbol returned by the Money API.
+ * @returns The user-facing asset name.
+ */
+export const formatMarketAssetSymbol = (assetSymbol: string): string =>
+  assetSymbol === 'mUSD' ? 'MetaMask USD' : assetSymbol;
+
+/**
  * Resolves the icon for a vault composition market row.
  *
  * Protocol icons are bundled. Cash reserve icons use the API-provided CAIP-19

@@ -18,10 +18,10 @@ import { parseApy } from '../../../../utils/apy';
 import { formatPercentage } from '../../../../utils/formatPercentage';
 import type { MoneyVaultCompositionMarketRowProps } from './MoneyVaultCompositionMarketRow.types';
 import { MoneyVaultCompositionMarketRowTestIds } from './MoneyVaultCompositionMarketRow.testIds';
-import { getVaultCompositionMarketIconSource } from './MoneyVaultCompositionMarketRow.utils';
-
-const formatMarketAssetSymbol = (assetSymbol: string): string =>
-  assetSymbol === 'mUSD' ? 'MetaMask USD' : assetSymbol;
+import {
+  formatMarketAssetSymbol,
+  getVaultCompositionMarketIconSource,
+} from './MoneyVaultCompositionMarketRow.utils';
 
 const getApyDisplayValue = (
   estimatedApy: string | null,
