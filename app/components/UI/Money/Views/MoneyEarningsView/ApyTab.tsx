@@ -77,11 +77,13 @@ const getApyChangeColor = (
 interface AverageApySectionProps {
   periods?: VaultApyHistoryPeriods;
   isLoading?: boolean;
+  animationsEnabled?: boolean;
 }
 
 const AverageApySection = ({
   periods,
   isLoading = false,
+  animationsEnabled = true,
 }: AverageApySectionProps): React.ReactElement => (
   <Box
     testID={MoneyEarningsViewTestIds.AVERAGE_APY_SECTION}
@@ -116,6 +118,7 @@ const AverageApySection = ({
                 )}
                 hideChildren
                 className="rounded-md"
+                autoPlay={animationsEnabled}
               >
                 <Text variant={TextVariant.BodySm}>
                   {APY_CHANGE_PLACEHOLDER}
@@ -162,6 +165,7 @@ const AverageApySection = ({
                   )}
                   hideChildren
                   className="rounded-md"
+                  autoPlay={animationsEnabled}
                 >
                   <Text variant={TextVariant.BodyMd}>
                     {APY_VALUE_PLACEHOLDER}
@@ -205,6 +209,7 @@ interface ApyTabProps {
 }
 
 const ApyTab = ({
+  animationsEnabled,
   isScreenTransitionComplete = true,
 }: ApyTabProps): React.ReactElement => {
   const tw = useTailwind();
@@ -257,8 +262,8 @@ const ApyTab = ({
     if (isLoading) {
       return (
         <>
-          <EarningsApyHero isLoading />
-          <MoneyVaultApysChartSkeleton />
+          <EarningsApyHero isLoading animationsEnabled={animationsEnabled} />
+          <MoneyVaultApysChartSkeleton animationsEnabled={animationsEnabled} />
         </>
       );
     }
@@ -272,6 +277,7 @@ const ApyTab = ({
             onActiveIndexChange={setSelectedPointIndex}
             setScrollEnabled={setScrollEnabled}
             isScreenTransitionComplete={isScreenTransitionComplete}
+            animationsEnabled={animationsEnabled}
           />
         </>
       );
@@ -332,6 +338,7 @@ const ApyTab = ({
         <AverageApySection
           periods={data?.vaults[0]?.periods}
           isLoading={isLoading}
+          animationsEnabled={animationsEnabled}
         />
       ) : null}
     </ScrollView>

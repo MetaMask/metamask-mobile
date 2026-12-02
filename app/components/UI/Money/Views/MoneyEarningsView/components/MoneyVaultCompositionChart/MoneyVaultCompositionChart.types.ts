@@ -7,6 +7,7 @@ export interface MoneyVaultCompositionChartProps {
   components: VaultCompositionResponse['components'];
   isLoading?: boolean;
   isScreenTransitionComplete?: boolean;
+  animationsEnabled?: boolean;
   setScrollEnabled?: (enabled: boolean) => void;
 }
 

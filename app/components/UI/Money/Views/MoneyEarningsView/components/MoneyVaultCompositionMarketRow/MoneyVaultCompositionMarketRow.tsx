@@ -47,6 +47,7 @@ const getApyDisplayValue = (
 const MoneyVaultCompositionMarketRow = ({
   component,
   isLoading = false,
+  animationsEnabled = true,
   networkLabel,
 }: MoneyVaultCompositionMarketRowProps): React.ReactElement => {
   if (isLoading) {
@@ -60,7 +61,8 @@ const MoneyVaultCompositionMarketRow = ({
           width={40}
           height={40}
           accessible={false}
-          twClassName="rounded-full"
+          className="rounded-full"
+          autoPlay={animationsEnabled}
         />
         <Box accessible={false} className="min-w-0 flex-1 gap-1">
           <Skeleton
@@ -68,12 +70,14 @@ const MoneyVaultCompositionMarketRow = ({
             height={18}
             accessible={false}
             className="rounded-md"
+            autoPlay={animationsEnabled}
           />
           <Skeleton
             width="55%"
             height={16}
             accessible={false}
             className="rounded-md"
+            autoPlay={animationsEnabled}
           />
         </Box>
         <Skeleton
@@ -81,12 +85,14 @@ const MoneyVaultCompositionMarketRow = ({
           height={18}
           accessible={false}
           className="rounded-md"
+          autoPlay={animationsEnabled}
         />
         <Skeleton
           width={64}
           height={18}
           accessible={false}
           className="rounded-md"
+          autoPlay={animationsEnabled}
         />
       </Box>
     );
