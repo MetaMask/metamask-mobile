@@ -5,6 +5,8 @@ import { waitFor } from '@testing-library/react-native';
 import Engine from '../../../../core/Engine';
 import { renderHookWithProvider } from '../../../../util/test/renderWithProvider';
 import {
+  getAppStateForConfirmation,
+  mockTransaction,
   personalSignatureConfirmationState,
   stakingDepositConfirmationState,
 } from '../../../../util/test/confirm-data-helpers';
@@ -280,6 +282,29 @@ describe('useConfirmAction', () => {
     );
   });
 
+  it.each([
+    { description: 'without calldata', data: undefined, expected: false },
+    { description: 'with empty calldata', data: '0x', expected: false },
+    { description: 'with calldata', data: '0x123456', expected: true },
+  ] as const)(
+    'passes requireBlindSigning $expected for simpleSend transactions $description',
+    ({ data, expected }) => {
+      renderHookWithProvider(() => useConfirmActions(), {
+        state: getAppStateForConfirmation({
+          ...mockTransaction,
+          type: TransactionType.simpleSend,
+          txParams: { ...mockTransaction.txParams, data },
+        }),
+      });
+
+      expect(mockUseLedgerConfirm).toHaveBeenCalledWith(
+        expect.objectContaining({
+          ensureDeviceReadyOptions: { requireBlindSigning: expected },
+        }),
+      );
+    },
+  );
+
   it('does not call signature related methods when onConfirm is called if confirmation is not of type signature', async () => {
     const clearSecurityAlertResponseSpy = jest.spyOn(
       PPOMUtil,
@@ -307,30 +332,30 @@ describe('useConfirmAction', () => {
     expect(clearSecurityAlertResponseSpy).toHaveBeenCalledTimes(1);
   });
 
-  it('sets waitForResult to false when approvalType is TransactionBatch', async () => {
-    const transactionBatchState = {
-      engine: {
-        backgroundState: {
-          ...stakingDepositConfirmationState.engine.backgroundState,
-          ApprovalController: {
-            pendingApprovals: {
-              'batch-approval-id': {
-                id: 'batch-approval-id',
-                origin: 'metamask',
-                type: 'transaction_batch',
-                time: 1738825814816,
-                requestData: { batchId: '0x123456789abcdef' },
-                requestState: null,
-                expectsResult: false,
-              },
+  const transactionBatchState = {
+    engine: {
+      backgroundState: {
+        ...stakingDepositConfirmationState.engine.backgroundState,
+        ApprovalController: {
+          pendingApprovals: {
+            'batch-approval-id': {
+              id: 'batch-approval-id',
+              origin: 'metamask',
+              type: 'transaction_batch',
+              time: 1738825814816,
+              requestData: { batchId: '0x123456789abcdef' },
+              requestState: null,
+              expectsResult: false,
             },
-            pendingApprovalCount: 1,
-            approvalFlows: [],
           },
+          pendingApprovalCount: 1,
+          approvalFlows: [],
         },
       },
-    };
+    },
+  };
 
+  it('sets waitForResult to false when approvalType is TransactionBatch', async () => {
     const { result } = renderHookWithProvider(() => useConfirmActions(), {
       state: transactionBatchState,
     });
@@ -344,6 +369,18 @@ describe('useConfirmAction', () => {
       deleteAfterResult: true,
       handleErrors: false,
     });
+  });
+
+  it('passes requireBlindSigning true for transaction batches', () => {
+    renderHookWithProvider(() => useConfirmActions(), {
+      state: transactionBatchState,
+    });
+
+    expect(mockUseLedgerConfirm).toHaveBeenCalledWith(
+      expect.objectContaining({
+        ensureDeviceReadyOptions: { requireBlindSigning: true },
+      }),
+    );
   });
 
   it('sets waitForResult to true when approvalType is not TransactionBatch', async () => {

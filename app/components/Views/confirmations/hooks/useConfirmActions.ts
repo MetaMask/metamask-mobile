@@ -46,13 +46,25 @@ export const useConfirmActions = () => {
   const isQrAccount = useIsConfirmationFromQrAccount();
   const payingAccount = useTransactionPayingAccount();
 
+  // simpleSend is typed by recipient, not calldata, so it can still carry
+  // data; batches have no TransactionMeta and are always contract calls.
   const ensureDeviceReadyOptions = useMemo<EnsureDeviceReadyOptions>(
     () => ({
       requireBlindSigning:
-        Boolean(isTransactionReq) &&
-        transactionMetadata?.type !== TransactionType.simpleSend,
+        approvalType === ApprovalType.TransactionBatch ||
+        (Boolean(isTransactionReq) &&
+          (transactionMetadata?.type !== TransactionType.simpleSend ||
+            Boolean(
+              transactionMetadata?.txParams?.data &&
+                transactionMetadata.txParams.data !== '0x',
+            ))),
     }),
-    [isTransactionReq, transactionMetadata?.type],
+    [
+      approvalType,
+      isTransactionReq,
+      transactionMetadata?.type,
+      transactionMetadata?.txParams?.data,
+    ],
   );
 
   const batchSigningTransactionId =
