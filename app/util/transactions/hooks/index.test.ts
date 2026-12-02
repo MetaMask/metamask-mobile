@@ -574,10 +574,44 @@ describe('getTransactionControllerHooks', () => {
       type: TransactionType.predictWithdraw,
     };
 
-    const PAYMENT_TOKEN = {
+    const REQUIRED_TOKEN = {
       address: '0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48',
       chainId: '0x1',
+      skipIfBalance: false,
     };
+
+    const PAYMENT_TOKEN = {
+      assetId: `eip155:1/erc20:${REQUIRED_TOKEN.address}`,
+    };
+
+    const ARBITRUM_USDC_ASSET_ID =
+      'eip155:42161/erc20:0x4444444444444444444444444444444444444444';
+    const MONAD_CHAIN_ID: Hex = '0x8f';
+    const MONEY_ACCOUNT: Hex = '0x1111111111111111111111111111111111111111';
+    const MUSD_ADDRESS: Hex = '0x3333333333333333333333333333333333333333';
+    const RECIPIENT_ACCOUNT: Hex = '0x2222222222222222222222222222222222222222';
+
+    const buildTransferData = (recipient: Hex): Hex =>
+      `0xa9059cbb${recipient.slice(2).padStart(64, '0')}${'1'.padStart(64, '0')}`;
+
+    const buildMoneyWithdrawTx = (transferRecipient: Hex): TransactionMeta => ({
+      ...MOCK_TRANSACTION_META,
+      chainId: MONAD_CHAIN_ID,
+      nestedTransactions: [
+        {
+          data: '0x16762eed',
+          to: '0x5555555555555555555555555555555555555555',
+          type: TransactionType.moneyAccountWithdraw,
+        },
+        {
+          data: buildTransferData(transferRecipient),
+          to: MUSD_ADDRESS,
+          type: TransactionType.tokenMethodTransfer,
+        },
+      ],
+      txParams: { from: MONEY_ACCOUNT },
+      type: TransactionType.moneyAccountWithdraw,
+    });
 
     beforeEach(() => {
       jest
@@ -615,7 +649,8 @@ describe('getTransactionControllerHooks', () => {
           isPostQuote: true,
           paymentToken: PAYMENT_TOKEN,
           quotes: [],
-          sourceAmounts: [{ targetTokenAddress: PAYMENT_TOKEN.address }],
+          sourceAmounts: [{ targetTokenAddress: REQUIRED_TOKEN.address }],
+          tokens: [REQUIRED_TOKEN],
         }),
       );
 
@@ -631,6 +666,7 @@ describe('getTransactionControllerHooks', () => {
           paymentToken: PAYMENT_TOKEN,
           quotes: [],
           sourceAmounts: [],
+          tokens: [REQUIRED_TOKEN],
         }),
       );
 
@@ -663,11 +699,137 @@ describe('getTransactionControllerHooks', () => {
           isPostQuote: true,
           paymentToken: PAYMENT_TOKEN,
           quotes: [{ strategy: 'relay' }],
-          sourceAmounts: [{ targetTokenAddress: PAYMENT_TOKEN.address }],
+          sourceAmounts: [{ targetTokenAddress: REQUIRED_TOKEN.address }],
+          tokens: [REQUIRED_TOKEN],
         }),
       );
 
       const result = await hooks.publish?.(PREDICT_WITHDRAW_TX);
+
+      expect(result).toStrictEqual({ transactionHash: undefined });
+    });
+
+    it('throws for money account withdraw without quotes when paymentToken differs from required token', async () => {
+      const hooks = getTransactionControllerHooks(
+        buildPayStateRequest({
+          isPostQuote: true,
+          paymentToken: { assetId: ARBITRUM_USDC_ASSET_ID },
+          quotes: [],
+          sourceAmounts: [],
+          tokens: [
+            {
+              address: MUSD_ADDRESS,
+              chainId: MONAD_CHAIN_ID,
+              skipIfBalance: false,
+            },
+          ],
+        }),
+      );
+
+      await expect(
+        hooks.publish?.(buildMoneyWithdrawTx(RECIPIENT_ACCOUNT)),
+      ).rejects.toThrow('MetaMask Pay: Cannot submit without quote');
+    });
+
+    it('throws for money account withdraw without quotes when paymentToken is set but required tokens are empty', async () => {
+      const hooks = getTransactionControllerHooks(
+        buildPayStateRequest({
+          isPostQuote: true,
+          paymentToken: { assetId: ARBITRUM_USDC_ASSET_ID },
+          quotes: [],
+          sourceAmounts: [],
+          tokens: [],
+        }),
+      );
+
+      await expect(
+        hooks.publish?.(buildMoneyWithdrawTx(RECIPIENT_ACCOUNT)),
+      ).rejects.toThrow('MetaMask Pay: Cannot submit without quote');
+    });
+
+    it('throws for post-quote withdraw without quotes when paymentToken is non-EVM', async () => {
+      const hooks = getTransactionControllerHooks(
+        buildPayStateRequest({
+          isPostQuote: true,
+          paymentToken: {
+            assetId: 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp/slip44:501',
+          },
+          quotes: [],
+          sourceAmounts: [],
+          tokens: [REQUIRED_TOKEN],
+        }),
+      );
+
+      await expect(hooks.publish?.(PREDICT_WITHDRAW_TX)).rejects.toThrow(
+        'MetaMask Pay: Cannot submit without quote',
+      );
+    });
+
+    it.each([
+      ['Hyperliquid source', { isHyperliquidSource: true }],
+      ['Polymarket deposit wallet', { isPolymarketDepositWallet: true }],
+    ])(
+      'throws for post-quote withdraw without quotes when %s requires a quote',
+      async (_label, configFlag) => {
+        const hooks = getTransactionControllerHooks(
+          buildPayStateRequest({
+            ...configFlag,
+            isPostQuote: true,
+            paymentToken: PAYMENT_TOKEN,
+            quotes: [],
+            sourceAmounts: [],
+            tokens: [REQUIRED_TOKEN],
+          }),
+        );
+
+        await expect(hooks.publish?.(PREDICT_WITHDRAW_TX)).rejects.toThrow(
+          'MetaMask Pay: Cannot submit without quote',
+        );
+      },
+    );
+
+    it('throws for money account withdraw without quotes when nested transfer is a self-transfer', async () => {
+      const hooks = getTransactionControllerHooks(
+        buildPayStateRequest({
+          isPostQuote: true,
+          paymentToken: undefined,
+          quotes: [],
+          sourceAmounts: [],
+          tokens: [
+            {
+              address: MUSD_ADDRESS,
+              chainId: MONAD_CHAIN_ID,
+              skipIfBalance: false,
+            },
+          ],
+        }),
+      );
+
+      await expect(
+        hooks.publish?.(buildMoneyWithdrawTx(MONEY_ACCOUNT)),
+      ).rejects.toThrow('MetaMask Pay: Cannot submit without quote');
+    });
+
+    it('does not throw for direct same-token money account withdraw to recipient', async () => {
+      const hooks = getTransactionControllerHooks(
+        buildPayStateRequest({
+          isPostQuote: true,
+          paymentToken: { assetId: `eip155:143/erc20:${MUSD_ADDRESS}` },
+          quotes: [{ strategy: 'none' }],
+          sourceAmounts: [],
+          tokens: [
+            {
+              address: MUSD_ADDRESS,
+              chainId: MONAD_CHAIN_ID,
+              skipIfBalance: false,
+            },
+          ],
+        }),
+      );
+
+      const result = await hooks.publish?.(
+        buildMoneyWithdrawTx(RECIPIENT_ACCOUNT),
+      );
 
       expect(result).toStrictEqual({ transactionHash: undefined });
     });

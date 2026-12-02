@@ -24,6 +24,7 @@ import {
 } from '../../../selectors/smartTransactionsController';
 import {
   isNoOpQuote,
+  isPayingWithRequiredToken,
   isPayTokenSubmitReady,
 } from '../../../selectors/transactionPayController';
 import {
@@ -40,6 +41,7 @@ import {
 } from '../../smart-transactions/smart-publish-hook';
 import { getTransactionById } from '..';
 import { accountSupports7702 } from '../account-supports-7702';
+import { decodeErc20Transfer } from '../erc20-transfer';
 import { isSendBundleSupported } from '../sentinel-api';
 import { Delegation7702PublishHook } from './delegation-7702-publish';
 import {
@@ -307,25 +309,40 @@ function validateRequiredQuote(
     throw new Error('MetaMask Pay: Cannot submit without quote');
   }
 
-  // Quotes can be empty for a direct route in the window before the
-  // controller stores the no-op quote. Allow that only when the pay config
-  // is set and no conversion is pending. A destination token is not
-  // required: withdraws with no preferred or last-used token intentionally
-  // leave paymentToken unset and default to a direct, same-token transfer
-  // (see getBestToken in useAutomaticTransactionPayToken), which never
-  // populates sourceAmounts either. A withdraw that lost its quotes or
-  // never initialised isPostQuote still cannot submit without the
-  // conversion.
+  // Allow empty quotes on a post-quote direct route only when pay config is
+  // set, no conversion is pending, paymentToken is unset or matches the
+  // required token, and the batch does not encode a self-transfer.
+  const isDirectPaymentToken =
+    !data?.paymentToken || isPayingWithRequiredToken(data);
+
   const isValidatedDirectRoute =
     !isQuoteRequiredType &&
-    data?.isPostQuote === true &&
-    !data.sourceAmounts?.length;
+    Boolean(data?.isPostQuote) &&
+    !data?.isHyperliquidSource &&
+    !data?.isPolymarketDepositWallet &&
+    !data?.sourceAmounts?.length &&
+    isDirectPaymentToken &&
+    !hasNestedSelfTransfer(transactionMeta);
 
   if (isValidatedDirectRoute) {
     return;
   }
 
   throw new Error('MetaMask Pay: Cannot submit without quote');
+}
+
+function hasNestedSelfTransfer(transactionMeta: TransactionMeta): boolean {
+  const from = transactionMeta.txParams?.from;
+
+  if (!from || !transactionMeta.nestedTransactions?.length) {
+    return false;
+  }
+
+  return transactionMeta.nestedTransactions.some((nested) => {
+    const transfer = decodeErc20Transfer(nested.data, nested.type);
+
+    return transfer?.recipient.toLowerCase() === from.toLowerCase();
+  });
 }
 
 function getSmartTransactionCommonParams(state: RootState, chainId: Hex) {
