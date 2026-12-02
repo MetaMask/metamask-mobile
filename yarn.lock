@@ -7253,6 +7253,39 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@formatjs/bigdecimal@npm:0.2.12":
+  version: 0.2.12
+  resolution: "@formatjs/bigdecimal@npm:0.2.12"
+  checksum: 10/e602ee09b7adfe38cfe3a43fd374bf6f9aeb9aec806886fa1cebfafbd099cb99eb24449b3b75523b55a8a09b172a48599506b3c04cc47202df1a8a70078bfda3
+  languageName: node
+  linkType: hard
+
+"@formatjs/fast-memoize@npm:3.1.8":
+  version: 3.1.8
+  resolution: "@formatjs/fast-memoize@npm:3.1.8"
+  checksum: 10/d23b5e813c4d11733f593753db349779dd735196bb0528eb2139e3135a45aee4dfcdc1564c37aae3e9c830d167356da2af6b545c46762825a68260c3cd8b771d
+  languageName: node
+  linkType: hard
+
+"@formatjs/intl-localematcher@npm:0.10.3":
+  version: 0.10.3
+  resolution: "@formatjs/intl-localematcher@npm:0.10.3"
+  dependencies:
+    "@formatjs/fast-memoize": "npm:3.1.8"
+  checksum: 10/3af161f04e3fe554393929d17bd1f97ed244ce432a97265547da06a7e5752e0c6de423c5e8326f069a28db0e0507b46ab4130315d4739f39991664c22143d582
+  languageName: node
+  linkType: hard
+
+"@formatjs/intl-numberformat@npm:^10.0.4":
+  version: 10.1.2
+  resolution: "@formatjs/intl-numberformat@npm:10.1.2"
+  dependencies:
+    "@formatjs/bigdecimal": "npm:0.2.12"
+    "@formatjs/intl-localematcher": "npm:0.10.3"
+  checksum: 10/c0e48e5a105184a03afe765bf7644a1145d9bd5e00bfa0f06ec0f6d4d722d49467aca99d0dd3859039f6d8e3792057e1210494afe47045fb885684a220fd0241
+  languageName: node
+  linkType: hard
+
 "@fractalwagmi/popup-connection@npm:^1.0.18":
   version: 1.1.1
   resolution: "@fractalwagmi/popup-connection@npm:1.1.1"
@@ -38801,6 +38834,7 @@ __metadata:
     "@expo/fingerprint": "npm:~0.20.13"
     "@expo/metro-config": "npm:~57.0.0"
     "@expo/repack-app": "npm:^0.2.9"
+    "@formatjs/intl-numberformat": "npm:^10.0.4"
     "@google/generative-ai": "npm:^0.24.1"
     "@gorhom/bottom-sheet": "npm:5.2.8"
     "@img/sharp-darwin-arm64": "npm:^0.34.3"

@@ -131,6 +131,7 @@ import { createAccountSelectorNavDetails } from '../AccountSelector';
 
 // eslint-disable-next-line import-x/no-restricted-paths -- TODO(ADR-0020): route-isolation backlog
 import Homepage from '../Homepage';
+import IntlBenchmarkButton from '../../UI/IntlBenchmark/IntlBenchmarkButton';
 import {
   HOMEPAGE_ACTION_BUTTONS_GRID_AB_KEY,
   HOMEPAGE_ACTION_BUTTONS_GRID_AB_TEST_EXPOSURE_OPTIONS,
@@ -1467,6 +1468,7 @@ const Wallet = ({
               onComplete={handleHomepageSearchReturnComplete}
             />
           ) : null}
+          <IntlBenchmarkButton />
         </SafeAreaView>
       </PerpsAlwaysOnProvider>
     </ErrorBoundary>
