@@ -56,6 +56,9 @@ const END_DOT_DIAMETER = 16;
 /** Below this, the header formatter switches to subscript (`$0.0₅345`). */
 const SUBSCRIPT_THRESHOLD = 0.0001;
 
+/** Digits the header keeps after `0.0ₙ` on a sub-cent price. */
+const DEFAULT_SUBSCRIPT_DIGITS = 4;
+
 /**
  * Same format as the header price, with at least enough decimals to tell
  * neighboring ticks apart (a zoomed stablecoin needs `$0.995`, not `$1.00`),
@@ -66,11 +69,22 @@ const formatAxisPrice = (
   currency: string,
   fractionDigits: number,
 ): string => {
+  if (value < SUBSCRIPT_THRESHOLD) {
+    // The subscript path ignores `maximumFractionDigits`, so size its tail
+    // from the tick step instead: digits past the leading zeros.
+    const leadingZeros = -Math.floor(Math.log10(value)) - 1;
+    const label = formatPriceWithSubscriptNotation(value, currency, {
+      maxDigitsAfterSubscript: Math.max(
+        DEFAULT_SUBSCRIPT_DIGITS,
+        fractionDigits - leadingZeros,
+      ),
+    });
+    // Trim zeros after the subscript digits only, never the `0.0ₙ` itself.
+    return label.replace(/([₀-₉]\d*?)0+(?!\d)/, '$1');
+  }
   const label = formatPriceWithSubscriptNotation(value, currency, {
     maximumFractionDigits: Math.max(value >= 1 ? 2 : 4, fractionDigits),
   });
-  // Subscript labels end in significant digits; trimming would eat the `0.0ₙ`.
-  if (value < SUBSCRIPT_THRESHOLD) return label;
   return label.replace(/\.(\d*?)0+(?!\d)/, (_, kept: string) =>
     kept ? `.${kept}` : '',
   );

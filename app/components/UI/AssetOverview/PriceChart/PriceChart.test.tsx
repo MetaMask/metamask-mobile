@@ -486,6 +486,28 @@ describe('PriceChart', () => {
       ]);
     });
 
+    it('labels a tight sub-cent range with distinct prices', () => {
+      const result = render(
+        <PriceChart
+          {...defaultProps}
+          prices={pricesFrom([
+            0.00000345, 0.0000034503, 0.0000034506, 0.0000034508, 0.000003451,
+          ])}
+        />,
+      );
+
+      layoutChart(result);
+
+      expect(axisLabels(result)).toEqual([
+        '$0.0₅345',
+        '$0.0₅34502',
+        '$0.0₅34504',
+        '$0.0₅34506',
+        '$0.0₅34508',
+        '$0.0₅3451',
+      ]);
+    });
+
     it('labels a zoomed stablecoin range with distinct prices', () => {
       const stablecoinPrices = Array.from({ length: 5 }, (_, i) => [
         String(1736761237983 + i * 1000),
