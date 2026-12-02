@@ -169,7 +169,7 @@ describe('useLiveWindowEvents', () => {
     });
   });
 
-  it('asks the Venue and the flag together, never the flag alone', () => {
+  it('checks whether the Venue may show live windows', () => {
     renderHook(() =>
       useLiveWindowEvents('polymarket' as PredictVenueId, FEED, PARAMS, SHOWN),
     );

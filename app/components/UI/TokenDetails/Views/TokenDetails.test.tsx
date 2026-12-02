@@ -452,14 +452,6 @@ const mockBuild = jest.fn();
 const mockCreateEventBuilder = jest.fn();
 jest.mock('../../../hooks/useAnalytics/useAnalytics');
 
-const mockShowToast = jest.fn();
-jest.mock('../../../../core/ToastService/ToastService', () => ({
-  __esModule: true,
-  default: {
-    showToast: (...args: unknown[]) => mockShowToast(...args),
-  },
-}));
-
 const mockIsTokenTradable = jest.fn().mockReturnValue(true);
 jest.mock('../../Bridge/hooks/useRWAToken', () => ({
   useRWAToken: () => ({

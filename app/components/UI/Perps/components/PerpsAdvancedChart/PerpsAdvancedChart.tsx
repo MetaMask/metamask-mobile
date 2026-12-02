@@ -6,6 +6,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
+import { View } from 'react-native';
 import type {
   CandlePeriod,
   CandleData,
@@ -29,6 +30,9 @@ import {
   type TraceValue,
 } from '../../../../../util/trace';
 import { playImpact, ImpactMoment } from '../../../../../util/haptics';
+import IndicatorBar from '../../../Charts/AdvancedChart/IndicatorBar';
+import { MAPicker } from '../../../Charts/AdvancedChart/MAPickerSheet';
+import { usePerpsChartIndicators } from '../../hooks/usePerpsChartIndicators';
 import { usePerpsAdvancedChartAdapter } from '../../hooks/usePerpsAdvancedChartAdapter';
 import TradingViewChart, {
   type OhlcData,
@@ -68,6 +72,12 @@ export interface PerpsAdvancedChartProps {
   fallbackFetchMoreHistory?: () => void;
   /** Duration used for RN-backed older-bar pagination. */
   paginationDuration?: TimeDuration;
+  /** Renders the technical indicator bar under the chart (A/B treatment only). */
+  showIndicatorBar?: boolean;
+  /** Opens the moving-average picker in place instead of navigating (for use inside native modals). */
+  inlineMAPicker?: boolean;
+  /** Reports the indicator bar height so parents can fit the chart. */
+  onIndicatorBarLayout?: (height: number) => void;
 }
 
 /**
@@ -230,7 +240,31 @@ const PerpsAdvancedChart: React.FC<PerpsAdvancedChartProps> = ({
   fallbackDeliveryRevision = 0,
   fallbackFetchMoreHistory,
   paginationDuration,
+  showIndicatorBar = false,
+  inlineMAPicker = false,
+  onIndicatorBarLayout,
 }) => {
+  const {
+    isEnabled: isIndicatorsEnabled,
+    activeIndicators,
+    chartIndicators,
+    showVolume,
+    maLabel,
+    toggleIndicator,
+    openMAPicker,
+    selectedMAs,
+    setMAs,
+    trackMAPickerOpened,
+  } = usePerpsChartIndicators(symbol);
+  const [isMAPickerOpen, setIsMAPickerOpen] = useState(false);
+  const handleMAPress = (): void => {
+    trackMAPickerOpened();
+    if (inlineMAPicker) {
+      setIsMAPickerOpen(true);
+    } else {
+      openMAPicker();
+    }
+  };
   const {
     ohlcvData,
     realtimeBar,
@@ -612,7 +646,7 @@ const PerpsAdvancedChart: React.FC<PerpsAdvancedChartProps> = ({
     );
   }
 
-  return (
+  const chart = (
     <AdvancedChart
       ohlcvData={ohlcvData}
       ohlcvSeriesKey={ohlcvSeriesKey}
@@ -620,7 +654,10 @@ const PerpsAdvancedChart: React.FC<PerpsAdvancedChartProps> = ({
       realtimeBar={realtimeBar}
       height={height}
       chartType={ChartType.Candles}
-      showVolume
+      showVolume={showVolume}
+      indicators={chartIndicators}
+      legendMode={isIndicatorsEnabled ? 'overlay' : 'none'}
+      subPaneHeightRatio={isIndicatorsEnabled ? 0.2 : undefined}
       volumeOverlay={false}
       hidePaneSeparator
       priceDecimals={priceDecimals}
@@ -642,6 +679,35 @@ const PerpsAdvancedChart: React.FC<PerpsAdvancedChartProps> = ({
       volumeSuccessColorOverride={volumeColors.success}
       volumeErrorColorOverride={volumeColors.error}
     />
+  );
+
+  if (!showIndicatorBar || !isIndicatorsEnabled) {
+    return chart;
+  }
+
+  return (
+    <>
+      {chart}
+      <View
+        onLayout={(event) =>
+          onIndicatorBarLayout?.(event.nativeEvent.layout.height)
+        }
+      >
+        <IndicatorBar
+          maLabel={maLabel}
+          onMAPress={handleMAPress}
+          activeIndicators={activeIndicators}
+          onIndicatorToggle={toggleIndicator}
+        />
+      </View>
+      {isMAPickerOpen && (
+        <MAPicker
+          selectedMAs={selectedMAs}
+          onDone={setMAs}
+          onClose={() => setIsMAPickerOpen(false)}
+        />
+      )}
+    </>
   );
 };
 

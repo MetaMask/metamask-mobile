@@ -34,6 +34,7 @@ export type {
   SocialEventSource,
   SocialGate,
   SocialOnboardingTrigger,
+  SocialPostTrigger,
 } from './socialEvents';
 export type {
   FollowTradingTokenSource,
