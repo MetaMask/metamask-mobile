@@ -3,31 +3,26 @@ import { getEpicHuntGaugeStyle } from '#app/components/UI/Collectibles/utils/epi
 
 describe('getEpicHuntGaugeStyle', () => {
   it.each([
-    [0, 0, TextColor.SuccessDefault],
-    [0.32, 0, TextColor.SuccessDefault],
-    [0.99, 0, TextColor.SuccessDefault],
-  ])('ratio %d → 0 flames, green', (ratio, flameCount, color) => {
-    expect(getEpicHuntGaugeStyle(ratio)).toEqual({ flameCount, color });
+    [0, TextColor.SuccessDefault, '#b9f302'],
+    [0.32, TextColor.SuccessDefault, '#b9f302'],
+    [0.99, TextColor.SuccessDefault, '#b9f302'],
+  ])('ratio %d → green', (ratio, color, iconColor) => {
+    expect(getEpicHuntGaugeStyle(ratio)).toEqual({ color, iconColor });
   });
 
   it.each([
-    [1.0, 1, TextColor.WarningDefault],
-    [1.09, 1, TextColor.WarningDefault],
-  ])('ratio %d → 1 flame, warning', (ratio, flameCount, color) => {
-    expect(getEpicHuntGaugeStyle(ratio)).toEqual({ flameCount, color });
+    [1.0, TextColor.WarningDefault, '#f0b034'],
+    [1.09, TextColor.WarningDefault, '#f0b034'],
+    [1.1, TextColor.WarningDefault, '#f0b034'],
+    [1.49, TextColor.WarningDefault, '#f0b034'],
+  ])('ratio %d → warning', (ratio, color, iconColor) => {
+    expect(getEpicHuntGaugeStyle(ratio)).toEqual({ color, iconColor });
   });
 
   it.each([
-    [1.1, 2, TextColor.WarningDefault],
-    [1.49, 2, TextColor.WarningDefault],
-  ])('ratio %d → 2 flames, warning', (ratio, flameCount, color) => {
-    expect(getEpicHuntGaugeStyle(ratio)).toEqual({ flameCount, color });
-  });
-
-  it.each([
-    [1.5, 3, TextColor.ErrorDefault],
-    [2.0, 3, TextColor.ErrorDefault],
-  ])('ratio %d → 3 flames, error', (ratio, flameCount, color) => {
-    expect(getEpicHuntGaugeStyle(ratio)).toEqual({ flameCount, color });
+    [1.5, TextColor.ErrorDefault, '#ff7584'],
+    [2.0, TextColor.ErrorDefault, '#ff7584'],
+  ])('ratio %d → error', (ratio, color, iconColor) => {
+    expect(getEpicHuntGaugeStyle(ratio)).toEqual({ color, iconColor });
   });
 });
