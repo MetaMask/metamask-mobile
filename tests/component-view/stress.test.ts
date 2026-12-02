@@ -13,11 +13,20 @@ import {
 } from './stress';
 
 const envBackup: Record<string, string | undefined> = {};
+// Back each tracked key up once, on the first setStressEnv call: a later
+// call must not overwrite the original with an already-stressed value, or
+// the afterEach restore leaks the stress env into the rest of the worker.
+const TRACKED_KEYS = [
+  'CV_FLAKINESS_STRESS',
+  'CV_FLAKINESS_STRESS_MAX_DELAY_MS',
+];
 
 const setStressEnv = (values: Record<string, string | undefined>): void => {
-  envBackup.CV_FLAKINESS_STRESS = process.env.CV_FLAKINESS_STRESS;
-  envBackup.CV_FLAKINESS_STRESS_MAX_DELAY_MS =
-    process.env.CV_FLAKINESS_STRESS_MAX_DELAY_MS;
+  for (const key of TRACKED_KEYS) {
+    if (!(key in envBackup)) {
+      envBackup[key] = process.env[key];
+    }
+  }
   for (const [key, value] of Object.entries(values)) {
     if (value === undefined) {
       delete process.env[key];
@@ -58,6 +67,20 @@ describe('stress helpers', () => {
       CV_FLAKINESS_STRESS: '1',
       CV_FLAKINESS_STRESS_MAX_DELAY_MS: '30',
     });
+  });
+
+  it('backs each tracked key up once, so a later set cannot poison the restore', () => {
+    // Read and set through computed keys: the babel inline-env transform
+    // replaces static process.env.X reads with build-time constants.
+    const stressKey = 'CV_FLAKINESS_STRESS';
+    const original = envBackup[stressKey];
+
+    setStressEnv({ [stressKey]: 'stress' });
+    expect(envBackup[stressKey]).toBe(original);
+
+    setStressEnv({ [stressKey]: 'more' });
+    expect(envBackup[stressKey]).toBe(original);
+    expect(process.env[stressKey]).toBe('more');
   });
 
   it('delays thenable results and keeps synchronous values synchronous', async () => {
