@@ -274,7 +274,7 @@ describe('parseDeeplink', () => {
     const url = 'dapp://example.com';
     const intent: DeeplinkIntent = {
       target: {
-        type: 'home-tab',
+        type: 'main-stack',
         routeName: 'BrowserTabHome',
       },
     };

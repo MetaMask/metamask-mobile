@@ -103,21 +103,21 @@ const SocialLoginErrorSheet = ({
         resizeMode="contain"
       />
 
-      <Box twClassName="bg-default rounded-t-2xl p-4 pb-10 items-center">
-        <Box twClassName="w-10 h-1 bg-border-muted rounded-full self-center mb-4" />
+      <Box className="items-center rounded-t-2xl bg-default p-4 pb-10">
+        <Box className="mb-4 h-1 w-10 self-center rounded-full bg-border-muted" />
 
         <Icon
           name={IconName.Danger}
           size={IconSize.Xl}
           color={IconColor.ErrorDefault}
-          twClassName="mb-4"
+          className="mb-4"
         />
 
-        <Text variant={TextVariant.HeadingMd} twClassName="text-center mb-2">
+        <Text variant={TextVariant.HeadingMd} className="mb-2 text-center">
           {strings('wallet_creation_error.title')}
         </Text>
 
-        <Text variant={TextVariant.BodyMd} twClassName="text-left mb-6 w-full">
+        <Text variant={TextVariant.BodyMd} className="mb-6 w-full text-left">
           {strings('wallet_creation_error.social_login_description_part1')}{' '}
           <Text
             variant={TextVariant.BodyMd}

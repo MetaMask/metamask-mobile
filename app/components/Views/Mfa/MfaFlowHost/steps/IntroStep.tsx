@@ -77,7 +77,7 @@ const IntroStep = ({ step, state, reason, onAction }: StepProps<'intro'>) => (
       </Button>
     }
   >
-    <Box twClassName="-mx-4">
+    <Box className="-mx-4">
       {step.methods.map((method) => {
         const isDone = !step.missing.includes(method);
         return (
@@ -86,7 +86,7 @@ const IntroStep = ({ step, state, reason, onAction }: StepProps<'intro'>) => (
             variant={ListItemVariant.TwoLines}
             avatar={
               <Box
-                twClassName={`-mr-1 ${ALIGN_TO_FIRST_LINES}`}
+                className={`-mr-1 ${ALIGN_TO_FIRST_LINES}`}
                 testID={`${MfaFlowSelectorsIDs.INTRO_METHOD_ICON}-${method}`}
               >
                 <AvatarIcon
@@ -100,7 +100,7 @@ const IntroStep = ({ step, state, reason, onAction }: StepProps<'intro'>) => (
             endAccessory={
               isDone ? (
                 <Box
-                  twClassName={`h-10 justify-center ${ALIGN_TO_FIRST_LINES}`}
+                  className={`h-10 justify-center ${ALIGN_TO_FIRST_LINES}`}
                   testID={`${MfaFlowSelectorsIDs.INTRO_METHOD_CHECK}-${method}`}
                 >
                   <Icon

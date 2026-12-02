@@ -1,4 +1,4 @@
-import React, { useReducer, useRef, useState, type ReactNode } from 'react';
+import React, { useReducer, useRef, useState } from 'react';
 import {
   AvatarToken,
   AvatarTokenSize,
@@ -9,6 +9,7 @@ import {
   ButtonVariant,
   FilterButton,
   FilterButtonGroup,
+  KeyValueRow,
   Slider,
   SliderMarkColor,
   Switch,
@@ -94,96 +95,115 @@ export function BuySheetView({ name, priceUsd, onDismiss }: Props) {
       >
         {name}
       </BottomSheetHeader>
-      <View className="gap-6 px-4 pb-4">
-        <View className="items-center gap-1">
+
+      <View className="gap-4 px-4">
+        <View className="items-center gap-1 pb-4">
           <Text variant={TextVariant.AmountDisplayLg}>{total}</Text>
           <Text variant={TextVariant.BodyMd} color={TextColor.TextAlternative}>
             {strings('collectibles.buy_sheet.pack_count', { count: quantity })}
           </Text>
         </View>
 
-        <Slider
-          key={sliderKey}
-          value={quantity}
-          onValueChange={setQuantity}
-          minimumValue={minPackQuantity}
-          maximumValue={mockMaxPackQuantity}
-          step={1}
-          marks={sliderMarks}
-          showRangeDots
-          onGrip={playGrip}
-          onMark={playTick}
-          accessible
-          accessibilityLabel={strings('collectibles.buy_sheet.quantity')}
-        />
+        <View className="gap-4">
+          <Slider
+            key={sliderKey}
+            value={quantity}
+            onValueChange={setQuantity}
+            minimumValue={minPackQuantity}
+            maximumValue={mockMaxPackQuantity}
+            step={1}
+            marks={sliderMarks}
+            showRangeDots
+            onGrip={playGrip}
+            onMark={playTick}
+            accessible
+            accessibilityLabel={strings('collectibles.buy_sheet.quantity')}
+          />
 
-        <FilterButtonGroup
-          value={selectedOption}
-          onChange={selectOption}
-          twClassName="gap-2"
-          accessibilityLabel={strings('collectibles.buy_sheet.quantity')}
-        >
-          {quantityOptions.map((option) => (
-            <FilterButton
-              key={option}
-              value={option}
-              accessibilityState={{ selected: selectedOption === option }}
-            >
-              {strings('collectibles.buy_sheet.pack_count', {
-                count: Number(option),
-              })}
-            </FilterButton>
-          ))}
-          <FilterButton
-            value={maxOption}
-            accessibilityState={{ selected: selectedOption === maxOption }}
+          <FilterButtonGroup
+            value={selectedOption}
+            onChange={selectOption}
+            className="w-full justify-between"
+            accessibilityLabel={strings('collectibles.buy_sheet.quantity')}
           >
-            {strings('collectibles.buy_sheet.max')}
-          </FilterButton>
-        </FilterButtonGroup>
+            {quantityOptions.map((option) => (
+              <FilterButton
+                key={option}
+                value={option}
+                className={
+                  selectedOption === option
+                    ? undefined
+                    : (pressed) => (pressed ? 'bg-muted-pressed' : 'bg-muted')
+                }
+                accessibilityState={{ selected: selectedOption === option }}
+              >
+                {strings('collectibles.buy_sheet.pack_count', {
+                  count: Number(option),
+                })}
+              </FilterButton>
+            ))}
+            <FilterButton
+              value={maxOption}
+              className={
+                selectedOption === maxOption
+                  ? undefined
+                  : (pressed) => (pressed ? 'bg-muted-pressed' : 'bg-muted')
+              }
+              accessibilityState={{ selected: selectedOption === maxOption }}
+            >
+              {strings('collectibles.buy_sheet.max')}
+            </FilterButton>
+          </FilterButtonGroup>
+        </View>
 
-        <View className="gap-2">
-          <BuySheetRow label={strings('collectibles.buy_sheet.auto_buyback')}>
-            <Switch
-              isOn={isAutoBuyback}
-              onValueChange={setAutoBuyback}
-              accessibilityLabel={strings(
-                'collectibles.buy_sheet.auto_buyback',
-              )}
-            />
-          </BuySheetRow>
-          <BuySheetRow label={strings('collectibles.buy_sheet.skip_reveals')}>
-            <Switch
-              isOn={isSkipReveals}
-              onValueChange={setSkipReveals}
-              accessibilityLabel={strings(
-                'collectibles.buy_sheet.skip_reveals',
-              )}
-            />
-          </BuySheetRow>
-          <BuySheetRow label={strings('collectibles.buy_sheet.pay_with')}>
-            <View className="flex-row items-center gap-2">
+        <View className="-mx-4">
+          <KeyValueRow
+            keyLabel={strings('collectibles.buy_sheet.auto_buyback')}
+            value={
+              <Switch
+                isOn={isAutoBuyback}
+                onValueChange={setAutoBuyback}
+                accessibilityLabel={strings(
+                  'collectibles.buy_sheet.auto_buyback',
+                )}
+              />
+            }
+          />
+          <KeyValueRow
+            keyLabel={strings('collectibles.buy_sheet.skip_reveals')}
+            value={
+              <Switch
+                isOn={isSkipReveals}
+                onValueChange={setSkipReveals}
+                accessibilityLabel={strings(
+                  'collectibles.buy_sheet.skip_reveals',
+                )}
+              />
+            }
+          />
+          <KeyValueRow
+            keyLabel={strings('collectibles.buy_sheet.pay_with')}
+            valueStartAccessory={
               <AvatarToken
                 name={mockPayToken.symbol}
                 src={payTokenIcon}
                 size={AvatarTokenSize.Xs}
               />
-              <Text variant={TextVariant.BodyMd}>
-                {strings('collectibles.buy_sheet.pay_with_balance', {
-                  symbol: mockPayToken.symbol,
-                  balance: formatCurrency(mockPayToken.balanceUsd, 'USD'),
-                })}
-              </Text>
-            </View>
-          </BuySheetRow>
-          <BuySheetRow label={strings('collectibles.buy_sheet.total')}>
-            <View className="flex-row items-center gap-2">
+            }
+            value={strings('collectibles.buy_sheet.pay_with_balance', {
+              symbol: mockPayToken.symbol,
+              balance: formatCurrency(mockPayToken.balanceUsd, 'USD'),
+            })}
+          />
+          <KeyValueRow
+            keyLabel={strings('collectibles.buy_sheet.total')}
+            valueStartAccessory={
               <Tag severity={TagSeverity.Success}>
                 {strings('collectibles.buy_sheet.no_fees')}
               </Tag>
-              <Text variant={TextVariant.BodyMd}>{total}</Text>
-            </View>
-          </BuySheetRow>
+            }
+            value={total}
+          />
         </View>
 
         <Button
@@ -195,21 +215,5 @@ export function BuySheetView({ name, priceUsd, onDismiss }: Props) {
         </Button>
       </View>
     </BottomSheet>
-  );
-}
-
-interface RowProps {
-  label: string;
-  children: ReactNode;
-}
-
-function BuySheetRow({ label, children }: RowProps) {
-  return (
-    <View className="min-h-11 flex-row items-center justify-between gap-4">
-      <Text variant={TextVariant.BodyMd} color={TextColor.TextAlternative}>
-        {label}
-      </Text>
-      {children}
-    </View>
   );
 }
