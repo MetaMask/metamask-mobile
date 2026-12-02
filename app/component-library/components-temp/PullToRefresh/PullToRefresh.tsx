@@ -489,11 +489,21 @@ const PullToRefresh = ({
       progressViewOffset={refreshControlTopInset}
       refreshing={refreshing}
       onRefresh={() => {
-        Promise.resolve()
-          .then(async () => onRefresh())
-          .then(announceRefreshComplete)
-          .catch(announceRefreshComplete);
         announceRefreshStart();
+        try {
+          const refreshResult = onRefresh();
+          if (refreshResult && typeof refreshResult.then === 'function') {
+            refreshResult
+              .then(announceRefreshComplete)
+              .catch(announceRefreshComplete);
+          }
+        } catch (error) {
+          Logger.error(
+            error as Error,
+            'PullToRefresh: refresh failed to start',
+          );
+          announceRefreshComplete();
+        }
       }}
       tintColor={colors.icon.default}
       colors={[colors.primary.default]}

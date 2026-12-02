@@ -958,6 +958,23 @@ describe('PullToRefresh', () => {
     ).toBeUndefined();
   });
 
+  it('invokes onRefresh synchronously from the native refresh fallback', () => {
+    mockGetHardwareTier.mockReturnValue('LOW');
+    mockUseNetworkTier.mockReturnValue('SLOW_CELLULAR');
+    const onRefresh = jest.fn();
+    const { getByTestId } = renderPullToRefreshScrollView({
+      onRefresh,
+    });
+    const refreshControl = getByTestId('pull-refresh-scroll-view').props
+      .refreshControl;
+
+    act(() => {
+      refreshControl.props.onRefresh();
+    });
+
+    expect(onRefresh).toHaveBeenCalledTimes(1);
+  });
+
   it('catches synchronous errors from the native refresh fallback', async () => {
     mockGetHardwareTier.mockReturnValue('LOW');
     mockUseNetworkTier.mockReturnValue('SLOW_CELLULAR');
