@@ -70,7 +70,7 @@ export function PackTile({
           {...buySheetLink}
           role="button"
           accessibilityRole="button"
-          className="mt-1 self-start rounded-full bg-background-alternative px-3 py-1"
+          className="mt-1 self-center rounded-full bg-background-alternative px-3 py-1"
           pressedClassName="opacity-70"
           accessibilityHint={strings('collectibles.buy_sheet.open_hint', {
             name: pack.name,
