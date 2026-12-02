@@ -15,6 +15,8 @@ import React from 'react';
 export interface TraderSearchMessageProps {
   /** Heading text for the state. */
   title: string;
+  /** Marks the title as an alert, so screen readers announce it when it appears. */
+  isAlert?: boolean;
   description: string;
   /** Label of the retry button. The button shows only when `onRetry` is set. */
   retryLabel?: string;
@@ -29,6 +31,7 @@ export interface TraderSearchMessageProps {
  */
 const TraderSearchMessage: React.FC<TraderSearchMessageProps> = ({
   title,
+  isAlert,
   description,
   retryLabel,
   onRetry,
@@ -45,6 +48,7 @@ const TraderSearchMessage: React.FC<TraderSearchMessageProps> = ({
       fontWeight={FontWeight.Bold}
       color={TextColor.TextDefault}
       className="text-center"
+      accessibilityRole={isAlert ? 'alert' : undefined}
     >
       {title}
     </Text>

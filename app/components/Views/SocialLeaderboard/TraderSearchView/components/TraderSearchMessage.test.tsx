@@ -19,6 +19,22 @@ describe('TraderSearchMessage', () => {
     expect(screen.getByText(DESCRIPTION)).toBeOnTheScreen();
   });
 
+  it('marks the title as an alert when isAlert is set', () => {
+    renderWithProvider(
+      <TraderSearchMessage title={TITLE} description={DESCRIPTION} isAlert />,
+    );
+
+    expect(screen.getByText(TITLE).props.accessibilityRole).toBe('alert');
+  });
+
+  it('does not mark the title as an alert by default', () => {
+    renderWithProvider(
+      <TraderSearchMessage title={TITLE} description={DESCRIPTION} />,
+    );
+
+    expect(screen.getByText(TITLE).props.accessibilityRole).toBeUndefined();
+  });
+
   it('applies the testID to the container', () => {
     renderWithProvider(
       <TraderSearchMessage

@@ -7,7 +7,7 @@ import {
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { useNavigation, type NavigationProp } from '@react-navigation/native';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { FlatList } from 'react-native';
+import { AccessibilityInfo, FlatList } from 'react-native';
 import {
   SafeAreaView,
   useSafeAreaInsets,
@@ -87,6 +87,37 @@ const TraderSearchView: React.FC = () => {
     }
     wasRefreshingRef.current = isRefreshing;
   }, [isRefreshing]);
+
+  // Screen readers get no visual cue when a search settles, so announce the
+  // outcome once per query. Loading pages of the same query are not announced.
+  const announcedKeyRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (status === 'idle' || status === 'loading' || isRefreshing) {
+      return;
+    }
+    let key: string;
+    let message: string;
+    if (status === 'results') {
+      key = `results:${searchQuery}`;
+      message = strings(
+        'social_leaderboard.trader_search.results_announcement',
+        {
+          count: items.length,
+        },
+      );
+    } else if (status === 'empty') {
+      key = `empty:${searchQuery}`;
+      message = strings('social_leaderboard.trader_search.empty_title');
+    } else {
+      key = `error:${searchQuery}`;
+      message = strings('social_leaderboard.feed.error.title');
+    }
+    if (announcedKeyRef.current === key) {
+      return;
+    }
+    announcedKeyRef.current = key;
+    AccessibilityInfo.announceForAccessibility(message);
+  }, [status, items.length, isRefreshing, searchQuery]);
   const { followWithSetup } = useFollowWithNotificationSetup({
     requireSocialTerms: true,
     requireSocialProfile: true,
@@ -181,6 +212,7 @@ const TraderSearchView: React.FC = () => {
       case 'error':
         return (
           <TraderSearchMessage
+            isAlert
             title={strings('social_leaderboard.feed.error.title')}
             description={strings('social_leaderboard.feed.error.description')}
             retryLabel={strings('social_leaderboard.feed.error.retry')}

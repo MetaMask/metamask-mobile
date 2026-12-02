@@ -1894,7 +1894,9 @@
       "open_search": "Search traders",
       "placeholder": "Search traders",
       "empty_title": "No traders found",
-      "empty_description": "Try a different handle or display name."
+      "empty_description": "Try a different handle or display name.",
+      "results_announcement_one": "1 trader found",
+      "results_announcement_other": "{{count}} traders found"
     },
     "win_rate_tag": "{{winRate}} WR",
     "mute": {

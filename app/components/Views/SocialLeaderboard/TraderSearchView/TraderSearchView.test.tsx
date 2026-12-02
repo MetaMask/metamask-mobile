@@ -1,5 +1,5 @@
 import React from 'react';
-import { FlatList } from 'react-native';
+import { AccessibilityInfo, FlatList } from 'react-native';
 import { fireEvent, screen } from '@testing-library/react-native';
 import { strings } from '../../../../../locales/i18n';
 import Routes from '../../../../constants/navigation/Routes';
@@ -250,6 +250,82 @@ describe('TraderSearchView', () => {
       expect(
         screen.queryByTestId(TraderSearchViewSelectorsIDs.RETRY),
       ).not.toBeOnTheScreen();
+    });
+  });
+
+  describe('screen reader announcements', () => {
+    let mockAnnounce: jest.SpyInstance;
+
+    beforeEach(() => {
+      mockAnnounce = jest
+        .spyOn(AccessibilityInfo, 'announceForAccessibility')
+        .mockImplementation(() => undefined);
+    });
+
+    afterEach(() => {
+      mockAnnounce.mockRestore();
+    });
+
+    it('announces how many traders were found once results settle', () => {
+      mockUseTraderSearch.mockReturnValue(
+        searchResult({
+          status: 'results',
+          items: [item(), item({ profileId: 'trader-2', username: 'alpha' })],
+        }),
+      );
+
+      renderWithProvider(<TraderSearchView />);
+
+      expect(mockAnnounce).toHaveBeenCalledWith(
+        strings('social_leaderboard.trader_search.results_announcement', {
+          count: 2,
+        }),
+      );
+    });
+
+    it('announces the empty state', () => {
+      mockUseTraderSearch.mockReturnValue(searchResult({ status: 'empty' }));
+
+      renderWithProvider(<TraderSearchView />);
+
+      expect(mockAnnounce).toHaveBeenCalledWith(
+        strings('social_leaderboard.trader_search.empty_title'),
+      );
+    });
+
+    it('announces the error state', () => {
+      mockUseTraderSearch.mockReturnValue(searchResult({ status: 'error' }));
+
+      renderWithProvider(<TraderSearchView />);
+
+      expect(mockAnnounce).toHaveBeenCalledWith(
+        strings('social_leaderboard.feed.error.title'),
+      );
+    });
+
+    it('does not announce while the search is loading', () => {
+      mockUseTraderSearch.mockReturnValue(searchResult({ status: 'loading' }));
+
+      renderWithProvider(<TraderSearchView />);
+
+      expect(mockAnnounce).not.toHaveBeenCalled();
+    });
+
+    it('does not announce again when more results of the same search load', () => {
+      mockUseTraderSearch.mockReturnValue(
+        searchResult({ status: 'results', items: [item()] }),
+      );
+      const { rerender } = renderWithProvider(<TraderSearchView />);
+
+      mockUseTraderSearch.mockReturnValue(
+        searchResult({
+          status: 'results',
+          items: [item(), item({ profileId: 'trader-2', username: 'alpha' })],
+        }),
+      );
+      rerender(<TraderSearchView />);
+
+      expect(mockAnnounce).toHaveBeenCalledTimes(1);
     });
   });
 
