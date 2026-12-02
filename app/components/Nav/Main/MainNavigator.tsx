@@ -180,6 +180,7 @@ import {
   MoneyModalGateway,
   MoneyTabScreenStack,
 } from '../../UI/Money/routes';
+import MoneyMfaIntroView from '../../UI/Money/Views/MoneyMfaIntroView';
 import MoneySplashView from '../../UI/Money/Views/MoneySplashView';
 import MoneyEarningsView from '../../UI/Money/Views/MoneyEarningsView';
 import MoneyPotentialEarningsView from '../../UI/Money/Views/MoneyPotentialEarningsView';
@@ -219,6 +220,8 @@ import {
   SocialV0View,
   SocialV1View,
   SocialPostComposerView,
+  SocialPostDecisionView,
+  SocialPostAppealView,
   MyProfileView,
   FollowConnectionsView,
   ProfilesToFollowView,
@@ -236,6 +239,7 @@ import {
   TraderPreviewSheet,
 } from '../../Views/SocialLeaderboard';
 import { selectSocialLeaderboardEnabled } from '../../../selectors/featureFlagController/socialLeaderboard';
+import { selectSocialPostAppealEnabled } from '../../../selectors/featureFlagController/socialPostAppeal';
 import PerpsPositionTransactionView from '../../UI/Perps/Views/PerpsTransactionsView/PerpsPositionTransactionView';
 import PerpsOrderTransactionView from '../../UI/Perps/Views/PerpsTransactionsView/PerpsOrderTransactionView';
 import PerpsFundingTransactionView from '../../UI/Perps/Views/PerpsTransactionsView/PerpsFundingTransactionView';
@@ -961,7 +965,7 @@ const HomeTabs = () => {
           <MoneyTabPressTracker onRegister={registerMoneyTabPressTracker} />
         ) : null}
         <FloatingTabBarInsetContext.Provider value={nativeTabBarInset}>
-          <Box twClassName="flex-1">
+          <Box className="flex-1">
             <NativeTab.Navigator
               initialRouteName={Routes.WALLET.HOME}
               screenOptions={{
@@ -1138,6 +1142,7 @@ const MainNavigator = () => {
     selectSocialLeaderboardEnabled,
   );
   const isSocialV1Enabled = useSelector(selectHasSocialV1Access);
+  const isSocialPostAppealEnabled = useSelector(selectSocialPostAppealEnabled);
   const isSocialExperienceEnabled =
     isSocialV1Enabled || isSocialLeaderboardEnabled;
   return (
@@ -1472,6 +1477,11 @@ const MainNavigator = () => {
             />
           </NativeStack.Group>
           <NativeStack.Screen
+            name={Routes.MONEY.MFA_INTRO}
+            component={MoneyMfaIntroView}
+            options={fadeNativeOptions}
+          />
+          <NativeStack.Screen
             name={Routes.MONEY.SPLASH}
             component={MoneySplashView}
             options={{ ...fadeNativeOptions, gestureEnabled: false }}
@@ -1609,6 +1619,18 @@ const MainNavigator = () => {
             name={Routes.SOCIAL.POST_COMPOSER}
             component={SocialPostComposerView}
           />
+          {isSocialPostAppealEnabled && (
+            <NativeStack.Screen
+              name={Routes.SOCIAL.POST_DECISION}
+              component={SocialPostDecisionView}
+            />
+          )}
+          {isSocialPostAppealEnabled && (
+            <NativeStack.Screen
+              name={Routes.SOCIAL.POST_APPEAL}
+              component={SocialPostAppealView}
+            />
+          )}
           <NativeStack.Screen
             name={Routes.SOCIAL.MY_PROFILE}
             component={MyProfileView}

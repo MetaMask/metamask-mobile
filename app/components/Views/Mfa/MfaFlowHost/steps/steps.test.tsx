@@ -69,7 +69,7 @@ describe('IntroStep', () => {
     expect(
       getByText('Confirm with your device or password manager'),
     ).toBeOnTheScreen();
-    expect(queryByText('Saved to this device')).toBeNull();
+    expect(queryByText('Saved to your password manager.')).toBeNull();
     fireEvent.press(getByTestId(MfaFlowSelectorsIDs.PRIMARY_BUTTON));
     expect(onAction).toHaveBeenCalledWith({ type: 'continue' });
   });
@@ -105,7 +105,7 @@ describe('IntroStep', () => {
       />,
     );
 
-    expect(getByText('Saved to this device')).toBeOnTheScreen();
+    expect(getByText('Saved to your password manager.')).toBeOnTheScreen();
     expect(
       getByTestId(`${MfaFlowSelectorsIDs.INTRO_METHOD}-email_otp-done`),
     ).toBeOnTheScreen();
@@ -127,6 +127,34 @@ describe('IntroStep', () => {
     expect(
       getByText(/We’ll set up a few ways to confirm it’s you/),
     ).toBeOnTheScreen();
+  });
+
+  it('aligns method icons and ticks to the title and first description line', () => {
+    const { getByTestId } = render(
+      <IntroStep
+        {...buildState({
+          name: 'intro',
+          methods: ['passkey', 'totp'],
+          missing: ['totp'],
+        })}
+        reason={reason}
+        onAction={jest.fn()}
+      />,
+    );
+
+    const firstLinesAlignment = {
+      alignSelf: 'flex-start' as const,
+      marginTop: 3,
+    };
+    expect(
+      getByTestId(`${MfaFlowSelectorsIDs.INTRO_METHOD_ICON}-passkey`),
+    ).toHaveStyle(firstLinesAlignment);
+    expect(
+      getByTestId(`${MfaFlowSelectorsIDs.INTRO_METHOD_ICON}-totp`),
+    ).toHaveStyle(firstLinesAlignment);
+    expect(
+      getByTestId(`${MfaFlowSelectorsIDs.INTRO_METHOD_CHECK}-passkey`),
+    ).toHaveStyle({ ...firstLinesAlignment, height: 40 });
   });
 });
 
@@ -216,6 +244,32 @@ describe('PickerStep', () => {
       );
 
       expect(queryByText('To send $20.00') !== null).toBe(isShown);
+    },
+  );
+
+  it.each(['passkey_ceremony_cancelled', 'invalid_assertion'] as const)(
+    'offers to try again or use another method when the passkey fails (%s)',
+    (error) => {
+      const { getByText } = render(
+        <PickerStep
+          {...buildState(
+            {
+              name: 'picker',
+              purpose: 'verify',
+              options: ['passkey', 'totp'],
+            },
+            { error },
+          )}
+          reason={reason}
+          onAction={jest.fn()}
+        />,
+      );
+
+      expect(
+        getByText(
+          "Couldn't use your passkey. Try again or use another method.",
+        ),
+      ).toBeOnTheScreen();
     },
   );
 
@@ -671,6 +725,22 @@ describe('CodeStep', () => {
     const { getByText } = renderCode(otp(true), { codeResent: true });
 
     expect(getByText('We sent you a new code.')).toBeOnTheScreen();
+  });
+
+  it.each([
+    ['email', otp(true)],
+    ['authenticator app', totpCode],
+  ])('spaces the %s code boxes 8 apart', (_case, step) => {
+    const { getByTestId } = renderCode(step);
+
+    const cells = Array.from({ length: 6 }, (_, index) =>
+      getByTestId(`${MfaFlowSelectorsIDs.CODE_CELL}-${index}`),
+    );
+
+    expect(cells[0]).not.toHaveStyle({ marginLeft: 8 });
+    cells.slice(1).forEach((cell) => {
+      expect(cell).toHaveStyle({ marginLeft: 8 });
+    });
   });
 
   it('asks for the code from the authenticator app, with nothing to resend', () => {

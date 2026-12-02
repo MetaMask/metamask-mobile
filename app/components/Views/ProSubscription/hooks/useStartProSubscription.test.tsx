@@ -108,26 +108,29 @@ const MEMBERSHIP_DATE_FORMAT: Intl.DateTimeFormatOptions = {
   month: 'short',
   day: 'numeric',
   year: 'numeric',
+  timeZone: 'UTC',
 };
 
 const formatExpectedMembershipDate = (date: Date): string =>
   date.toLocaleDateString(I18n.locale, MEMBERSHIP_DATE_FORMAT);
 
 const addCalendarMonths = (date: Date, months: number): Date => {
-  const monthIndex = date.getMonth() + months;
-  const year = date.getFullYear() + Math.floor(monthIndex / 12);
+  const monthIndex = date.getUTCMonth() + months;
+  const year = date.getUTCFullYear() + Math.floor(monthIndex / 12);
   const month = monthIndex % 12;
-  const lastDayOfMonth = new Date(year, month + 1, 0).getDate();
-  const day = Math.min(date.getDate(), lastDayOfMonth);
+  const lastDayOfMonth = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+  const day = Math.min(date.getUTCDate(), lastDayOfMonth);
 
   return new Date(
-    year,
-    month,
-    day,
-    date.getHours(),
-    date.getMinutes(),
-    date.getSeconds(),
-    date.getMilliseconds(),
+    Date.UTC(
+      year,
+      month,
+      day,
+      date.getUTCHours(),
+      date.getUTCMinutes(),
+      date.getUTCSeconds(),
+      date.getUTCMilliseconds(),
+    ),
   );
 };
 
@@ -139,7 +142,7 @@ const addMonths = (date: Date, months: number): Date =>
 
 const addDays = (date: Date, days: number): Date => {
   const next = new Date(date);
-  next.setDate(next.getDate() + days);
+  next.setUTCDate(next.getUTCDate() + days);
   return next;
 };
 
@@ -954,6 +957,50 @@ describe('buildConfirmMembershipRequestData', () => {
 
     expect(requestData.renewDate).toBe(
       formatExpectedMembershipDate(new Date(2025, 1, 28, 12)),
+    );
+  });
+
+  // Jest runs in America/Toronto (UTC-5). These instants are already the next
+  // UTC day there, so a device-calendar date would be one day early. Your plan
+  // and Pro Hub show the same period end as a UTC day.
+  it('renews on the UTC day when the device calendar is still the day before', () => {
+    const checkoutDate = new Date('2026-11-26T02:00:00.000Z');
+
+    const requestData = buildConfirmMembershipRequestData(
+      MONTHLY_PLAN,
+      false,
+      checkoutDate,
+    );
+
+    expect(requestData.renewDate).toBe('Dec 26, 2026');
+  });
+
+  it('renews an annual plan on the UTC day when the device calendar is still the day before', () => {
+    const checkoutDate = new Date('2026-11-26T02:00:00.000Z');
+
+    const requestData = buildConfirmMembershipRequestData(
+      PLAN,
+      false,
+      checkoutDate,
+    );
+
+    expect(requestData.renewDate).toBe('Nov 26, 2027');
+  });
+
+  it('bills a trial on the UTC day when the device calendar is still the day before', () => {
+    const checkoutDate = new Date('2026-11-26T02:00:00.000Z');
+
+    const requestData = buildConfirmMembershipRequestData(
+      PLAN,
+      true,
+      checkoutDate,
+    );
+
+    expect(requestData).toEqual(
+      expect.objectContaining({
+        billedOn: 'Dec 10, 2026',
+        renewDate: 'Dec 10, 2026',
+      }),
     );
   });
 

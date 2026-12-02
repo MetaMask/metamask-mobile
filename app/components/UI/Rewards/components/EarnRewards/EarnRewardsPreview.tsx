@@ -103,9 +103,9 @@ const EarnCard: React.FC<EarnCardProps> = ({
           resizeMode="cover"
         />
       </Box>
-      <Box twClassName="flex-1">
+      <Box className="flex-1">
         {title}
-        <Text variant={TextVariant.BodySm} twClassName="text-alternative">
+        <Text variant={TextVariant.BodySm} className="text-alternative">
           {subtitle}
         </Text>
       </Box>
