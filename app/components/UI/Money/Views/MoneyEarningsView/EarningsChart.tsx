@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import {
   Box,
   BoxAlignItems,
@@ -38,6 +38,7 @@ interface EarningsChartProps {
   selectedRange: EarningsRange;
   onRangeChange: (range: EarningsRange) => void;
   onActiveIndexChange: (index: number | null) => void;
+  isScreenTransitionComplete: boolean;
   // Allows the chart to pause the parent ScrollView while the user touches the
   // plot area, so a slightly vertical scrub doesn't get hijacked by native
   // scroll gesture recognizers.
@@ -52,9 +53,11 @@ const EarningsChart = ({
   selectedRange,
   onRangeChange,
   onActiveIndexChange,
+  isScreenTransitionComplete,
   setScrollEnabled,
 }: EarningsChartProps): React.ReactElement => {
   const [plotWidth, setPlotWidth] = useState(0);
+  const animatedRangesRef = useRef(new Set<EarningsRange>());
   const locale = I18n.locale;
   const { points, chartAmountsUsd, xAxisLabels, yAxisValuesUsd } =
     useMemo(() => {
@@ -107,6 +110,10 @@ const EarningsChart = ({
     resetSelection();
     onRangeChange(range);
   };
+  const shouldAnimateRange = !animatedRangesRef.current.has(selectedRange);
+  const handleAnimationStart = useCallback(() => {
+    animatedRangesRef.current.add(selectedRange);
+  }, [selectedRange]);
 
   const renderChartContent = (): React.ReactNode => {
     if (isLoading) {
@@ -167,6 +174,7 @@ const EarningsChart = ({
 
     return (
       <EarningsChartPlot
+        key={selectedRange}
         points={points}
         chartAmountsUsd={chartAmountsUsd}
         xAxisLabels={xAxisLabels}
@@ -179,6 +187,9 @@ const EarningsChart = ({
         onPointPressOut={handlePointPressOut}
         onPlotLayout={setPlotWidth}
         setScrollEnabled={setScrollEnabled}
+        isScreenTransitionComplete={isScreenTransitionComplete}
+        shouldAnimateRange={shouldAnimateRange}
+        onAnimationStart={handleAnimationStart}
       />
     );
   };

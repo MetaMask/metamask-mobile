@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   Pressable as NativePressable,
   type PressableProps,
@@ -284,12 +284,57 @@ const HeaderRow = Object.assign(HeaderRowRoot, {
   Meta: HeaderRowMeta,
 });
 
+interface OutcomeRowAvatarProps {
+  imageUrl: string;
+  testID?: string;
+}
+
+/**
+ * Decorative row avatar. Renders `AvatarBase` and `ExpoImage` only while the
+ * image loads cleanly, and unmounts on `onError` so the row never shows an
+ * empty circle. Error state clears when `imageUrl` changes so a recycled card
+ * retries the new URL even after a transient failure.
+ */
+const OutcomeRowAvatar = ({ imageUrl, testID }: OutcomeRowAvatarProps) => {
+  const tw = useTailwind();
+  const [hasError, setHasError] = useState(false);
+  const [previousUrl, setPreviousUrl] = useState(imageUrl);
+
+  if (previousUrl !== imageUrl) {
+    setPreviousUrl(imageUrl);
+    setHasError(false);
+  }
+
+  if (hasError) {
+    return null;
+  }
+
+  return (
+    <AvatarBase
+      size={AvatarBaseSize.Lg}
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      testID={testID ? `${testID}-avatar` : undefined}
+    >
+      <ExpoImage
+        source={imageUrl}
+        style={tw.style('h-full w-full')}
+        contentFit="cover"
+        recyclingKey={imageUrl}
+        accessible={false}
+        onError={() => setHasError(true)}
+        testID={testID ? `${testID}-avatar-image` : undefined}
+      />
+    </AvatarBase>
+  );
+};
+
 interface OutcomeRowProps {
   event: PredictEvent;
   market: PredictMarket;
   outcome: PredictOutcome;
   label?: string;
-  /** Avatar image; a token-coloured placeholder when absent. */
+  /** Avatar image; the row has no avatar when absent or on load error. */
   imageUrl?: string;
   onOrder?: (
     event: PredictEvent,
@@ -300,8 +345,8 @@ interface OutcomeRowProps {
 }
 
 /**
- * One Outcome on a feed card: an avatar, the label over a neutral quote bar,
- * and a muted price pill that opens an Order.
+ * One Outcome on a feed card: an avatar when an image loads, the label over a
+ * neutral quote bar, and a muted price pill that opens an Order.
  */
 const OutcomeRow = ({
   event,
@@ -312,27 +357,15 @@ const OutcomeRow = ({
   onOrder,
   testID,
 }: OutcomeRowProps) => {
-  const tw = useTailwind();
   const { colors } = useTheme();
   const price = formatAskPricePercent(outcome.askPrice);
 
   return (
     <SharedOutcomeRow.Root>
       <Box className="min-w-0 flex-1 flex-row items-center gap-2">
-        <AvatarBase
-          size={AvatarBaseSize.Lg}
-          testID={testID ? `${testID}-avatar` : undefined}
-        >
-          {imageUrl ? (
-            <ExpoImage
-              source={imageUrl}
-              style={tw.style('h-full w-full')}
-              contentFit="cover"
-              recyclingKey={imageUrl}
-              testID={testID ? `${testID}-avatar-image` : undefined}
-            />
-          ) : null}
-        </AvatarBase>
+        {imageUrl ? (
+          <OutcomeRowAvatar imageUrl={imageUrl} testID={testID} />
+        ) : null}
         <SharedOutcomeRow.Label
           label={label}
           percent={getAskPricePercent(outcome.askPrice)}

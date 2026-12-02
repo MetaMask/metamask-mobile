@@ -1573,7 +1573,11 @@ describe('PredictPortfolioScreen', () => {
         await view.findByTestId(PredictPortfolioScreenTestIds.BALANCE_VALUE),
       ).toHaveTextContent('$120.50');
 
-      fireEvent.press(statusLine);
+      // Re-query at press time: the summary card re-renders when the balance
+      // read lands, which can detach the captured status line.
+      fireEvent.press(
+        view.getByTestId(PredictPortfolioScreenTestIds.DEPOSIT_STATUS),
+      );
 
       expect(
         await view.findByTestId(PredictDepositScreenTestIds.IN_PROGRESS),
@@ -1631,7 +1635,10 @@ describe('PredictPortfolioScreen', () => {
       );
       expect(view.queryByText(/retry|try again/iu)).not.toBeOnTheScreen();
 
-      fireEvent.press(statusLine);
+      // Re-query at press time (the summary card re-renders when reads land).
+      fireEvent.press(
+        view.getByTestId(PredictPortfolioScreenTestIds.DEPOSIT_STATUS),
+      );
       // Flush microtasks and the next macrotask turn so an async sheet open would surface.
       await act(async () => {
         await new Promise<void>((resolve) => setTimeout(resolve, 0));
@@ -1739,7 +1746,11 @@ describe('PredictPortfolioScreen', () => {
         const statusLine = await view.findByTestId(
           PredictPortfolioScreenTestIds.DEPOSIT_STATUS,
         );
-        fireEvent.press(statusLine);
+        // Re-query at press time (the summary card re-renders when reads
+        // land under stress, which can detach the captured status line).
+        fireEvent.press(
+          view.getByTestId(PredictPortfolioScreenTestIds.DEPOSIT_STATUS),
+        );
 
         // The sheet opens before the venue catalog read settles, so Continue
         // appearing does not prove the availability copy has rendered yet.
@@ -1883,10 +1894,12 @@ describe('PredictPortfolioScreen', () => {
         );
         const view = renderPredictPortfolioScreen({ venueId: KALSHI_VENUE_ID });
 
-        const statusLine = await view.findByTestId(
-          PredictPortfolioScreenTestIds.DEPOSIT_STATUS,
+        await view.findByTestId(PredictPortfolioScreenTestIds.DEPOSIT_STATUS);
+        // Re-query at press time (the summary card re-renders when reads
+        // land under stress, which can detach the captured status line).
+        fireEvent.press(
+          view.getByTestId(PredictPortfolioScreenTestIds.DEPOSIT_STATUS),
         );
-        fireEvent.press(statusLine);
 
         await view.findByTestId(
           PredictDepositScreenTestIds.IN_PROGRESS_CONTINUE,

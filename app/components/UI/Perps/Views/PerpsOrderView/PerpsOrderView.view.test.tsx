@@ -486,12 +486,6 @@ describe('PerpsOrderView', () => {
       hiddenText: undefined,
     },
     {
-      label: 'a missing error',
-      failure: { success: false as const },
-      messageKey: 'perps.errors.unknownError',
-      hiddenText: undefined,
-    },
-    {
       label: 'a provider-tagged code whose text is unclassified',
       failure: {
         success: false as const,
@@ -609,6 +603,89 @@ describe('PerpsOrderView', () => {
       }
     },
   );
+
+  // Flaky test causing merge queue failures: https://github.com/MetaMask/metamask-mobile/actions/runs/46720318933/job/142905481636
+  it.skip('shows translated TP/SL copy for a missing error after submitting a market order', async () => {
+    const placeOrder = Engine.context.PerpsController.placeOrder as jest.Mock;
+    const updatePositionTPSL = Engine.context.PerpsController
+      .updatePositionTPSL as jest.Mock;
+    updatePositionTPSL.mockResolvedValue({ success: false as const });
+    const { stream } = renderPerpsOrderView({
+      includeToasts: true,
+      overrides: {
+        engine: {
+          backgroundState: {
+            PerpsController: {
+              ...eligibleOverrides.engine.backgroundState.PerpsController,
+              tradeConfigurations: {
+                mainnet: {
+                  hyperliquid: {
+                    ETH: {
+                      pendingConfig: {
+                        takeProfitPrice: '3500',
+                        timestamp: Date.now(),
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+      initialParams: {
+        asset: 'ETH',
+        direction: 'long',
+        amount: '120',
+        leverage: 4,
+        useBottomSheet: true,
+      },
+      streamOverrides: {
+        account,
+        positions: [],
+        orders: [],
+        marketData: [ethMarket],
+      },
+      extraRoutes: [marketDetailsRoute],
+    });
+    await waitForDeferredOrderData();
+    emitEthPrice(stream);
+    await waitForEnabledPlaceOrderButton(
+      PerpsTradeSheetSelectorsIDs.PLACE_ORDER_BUTTON,
+    );
+    await waitFor(() => {
+      expect(
+        screen.getByText(
+          new RegExp(
+            `${strings('perps.order.tp')} (?!${strings('perps.order.off')})`,
+          ),
+        ),
+      ).toBeOnTheScreen();
+    });
+
+    await act(async () => {
+      fireEvent.press(
+        screen.getByTestId(PerpsTradeSheetSelectorsIDs.PLACE_ORDER_BUTTON),
+      );
+    });
+
+    expect(
+      await screen.findByTestId(`route-${Routes.PERPS.MARKET_DETAILS}`),
+    ).toBeOnTheScreen();
+    expect(
+      await screen.findByText(strings('perps.errors.unknownError')),
+    ).toBeOnTheScreen();
+    expect(placeOrder).toHaveBeenCalledTimes(1);
+    expect(updatePositionTPSL).toHaveBeenCalledTimes(1);
+    expect(updatePositionTPSL).toHaveBeenCalledWith({
+      symbol: 'ETH',
+      takeProfitPrice: '3500',
+      stopLossPrice: undefined,
+    });
+    expect(
+      screen.getByText(strings('perps.position.tpsl.update_failed')),
+    ).toBeOnTheScreen();
+  });
 
   it('keeps a long order disabled when take profit is below the current price', async () => {
     const placeOrder = jest.mocked(Engine.context.PerpsController.placeOrder);
