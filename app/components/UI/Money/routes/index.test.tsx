@@ -30,6 +30,10 @@ jest.mock('../selectors/featureFlags', () => ({
   selectMoneyEnableMoneyAccountFlag: jest.fn(),
 }));
 
+let mockRoute: { name: string; params?: { screen?: string } } = {
+  name: Routes.MONEY.MODALS.ROOT,
+};
+
 jest.mock('../../../../core/Engine', () => ({
   context: {
     CardController: {
@@ -109,6 +113,7 @@ jest.mock('@react-navigation/native', () => ({
   useNavigation: () => ({
     goBack: mockGoBack,
   }),
+  useRoute: () => mockRoute,
 }));
 
 jest.mock('../Views/MoneyHomeView', () => () => (
@@ -134,6 +139,9 @@ jest.mock('../components/MoneyTransferSheet', () => () => (
 ));
 jest.mock('../components/MoneyApyInfoSheet', () => () => (
   <MockView testID="mock-money-apy-info-sheet" />
+));
+jest.mock('../components/MoneyEstimatedBalanceSheet', () => () => (
+  <MockView testID="mock-money-estimated-balance-sheet" />
 ));
 jest.mock('../components/MoneyEarningsInfoSheet', () => () => (
   <MockView testID="mock-money-earnings-info-sheet" />
@@ -264,15 +272,13 @@ describe('MoneyConfirmationScreenStack', () => {
     jest.clearAllMocks();
   });
 
-  it('registers the redesigned confirmations screen', () => {
+  it('registers the confirmations screen', () => {
     const { getByTestId } = renderWithProvider(
       <MoneyConfirmationScreenStack />,
       { theme: themeWithCustomBackground },
     );
 
-    expect(
-      getByTestId('money-screen-RedesignedConfirmations'),
-    ).toBeOnTheScreen();
+    expect(getByTestId('money-screen-Confirmations')).toBeOnTheScreen();
   });
 
   it('hides the stack header', () => {
@@ -307,6 +313,37 @@ describe('MoneyConfirmationScreenStack', () => {
 describe('MoneyModalStack', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockRoute = { name: Routes.MONEY.MODALS.ROOT };
+  });
+
+  it('enables the account upgrade when a Money sheet opens', () => {
+    mockRoute = {
+      name: Routes.MONEY.MODALS.ROOT,
+      params: { screen: Routes.MONEY.MODALS.ADD_MONEY_SHEET },
+    };
+
+    renderWithProvider(<MoneyModalStack />, {
+      theme: themeWithCustomBackground,
+    });
+
+    expect(mockUseUpgradeMoneyAccountOnFocus).toHaveBeenCalledWith({
+      enabled: true,
+    });
+  });
+
+  it('skips the account upgrade when the 2-step verification prompt opens', () => {
+    mockRoute = {
+      name: Routes.MONEY.MODALS.ROOT,
+      params: { screen: Routes.MONEY.MODALS.MFA_PROMPT_SHEET },
+    };
+
+    renderWithProvider(<MoneyModalStack />, {
+      theme: themeWithCustomBackground,
+    });
+
+    expect(mockUseUpgradeMoneyAccountOnFocus).toHaveBeenCalledWith({
+      enabled: false,
+    });
   });
 
   it('calls useUpgradeMoneyAccountOnFocus', () => {
@@ -347,6 +384,16 @@ describe('MoneyModalStack', () => {
     });
 
     expect(getByTestId('money-screen-MoneyApyInfoSheet')).toBeOnTheScreen();
+  });
+
+  it('registers the estimated balance sheet as a modal screen', () => {
+    const { getByTestId } = renderWithProvider(<MoneyModalStack />, {
+      theme: themeWithCustomBackground,
+    });
+
+    expect(
+      getByTestId('money-screen-MoneyEstimatedBalanceSheet'),
+    ).toBeOnTheScreen();
   });
 
   it('registers the Earnings info sheet as a modal screen', () => {
@@ -391,6 +438,19 @@ describe('MoneyModalStack', () => {
     });
 
     expect(getByTestId('money-screen-MoneyGeoBlockSheet')).toBeOnTheScreen();
+  });
+
+  it.each([
+    'MoneyMfaPromptSheet',
+    'MoneyMfaEnabledSheet',
+    'MoneyMfaSettingUpSheet',
+    'MoneyMfaTurnOffSheet',
+  ])('registers the %s 2-step verification sheet as a modal screen', (name) => {
+    const { getByTestId } = renderWithProvider(<MoneyModalStack />, {
+      theme: themeWithCustomBackground,
+    });
+
+    expect(getByTestId(`money-screen-${name}`)).toBeOnTheScreen();
   });
 });
 

@@ -14,9 +14,11 @@ import { useTransactionMetadataRequest } from '../transactions/useTransactionMet
 import { useTransactionPayToken } from '../pay/useTransactionPayToken';
 import { useIsMMPayHardwareEnabled } from '../pay/useIsMMPayHardwareEnabled';
 import { isHardwareAccount } from '../../../../../util/address';
+import { decodePaymentTokenAssetId } from '../../../../../util/transactions/payment-token';
+import { MONEY_ACCOUNT_DEPOSIT_TYPES } from '../../constants/confirmations';
 
 export const PAY_TYPES = [
-  TransactionType.moneyAccountDeposit,
+  ...MONEY_ACCOUNT_DEPOSIT_TYPES,
   TransactionType.perpsDeposit,
   TransactionType.predictDeposit,
 ];
@@ -57,12 +59,14 @@ export const useSignedOrSubmittedAlert = () => {
       hasTransactionType(existingTransaction, [payType]),
   );
 
+  const payTokenChainId = decodePaymentTokenAssetId(payToken)?.chainId;
+
   const hasExistingTransactionOnPayChain =
-    payToken &&
-    payToken.chainId !== chainId &&
+    payTokenChainId &&
+    payTokenChainId !== chainId &&
     transactions.some(
       (t) =>
-        t.chainId === payToken.chainId &&
+        t.chainId === payTokenChainId &&
         t.txParams.from.toLowerCase() === from?.toLowerCase() &&
         PENDING_STATUSES.includes(t.status),
     );

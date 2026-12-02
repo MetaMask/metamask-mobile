@@ -398,6 +398,16 @@ describeForPlatforms('RecurringOrderDetailsView', () => {
         skipReason: strings('bridge.recurring.needs_smart_account'),
         ...skippedRow,
       },
+      {
+        swap: MOCK_RECURRING_OPEN_ORDER_SWAPS[6],
+        skipReason: strings('bridge.recurring.price_tolerance_exceeded'),
+        ...skippedRow,
+      },
+      {
+        swap: MOCK_RECURRING_OPEN_ORDER_SWAPS[7],
+        skipReason: strings('bridge.recurring.unknown_skip_reason'),
+        ...skippedRow,
+      },
     ];
 
     for (const {
@@ -423,7 +433,9 @@ describeForPlatforms('RecurringOrderDetailsView', () => {
       });
       if (hasWarningIcon) {
         expect(
-          row.getByTestId(OpenOrderRowSelectorsIDs.TITLE_END_ACCESSORY),
+          within(
+            row.getByTestId(OpenOrderRowSelectorsIDs.TITLE_END_ACCESSORY),
+          ).getByLabelText(strings('bridge.recurring.skipped')),
         ).toBeOnTheScreen();
         expect(row.getByTestId(OpenOrderRowSelectorsIDs.SUBTITLE)).toHaveStyle({
           color: lightTheme.colors.warning.default,
