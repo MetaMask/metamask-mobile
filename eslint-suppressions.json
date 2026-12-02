@@ -179,6 +179,11 @@
       "count": 1
     }
   },
+  "app/components/UI/Charts/AdvancedChart/__tests__/AdvancedChartTemplate.test.ts": {
+    "@metamask/design-tokens/color-no-hex": {
+      "count": 2
+    }
+  },
   "app/components/UI/CollectibleDetectionModal/index.tsx": {
     "design-system/spacing-grid": {
       "count": 1
