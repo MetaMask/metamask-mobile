@@ -169,6 +169,7 @@ export const useDeviceConnectionFlow = ({
         if (resolvePending) {
           pendingReadyResolveRef.current = null;
           connectionSuccessCallbackRef.current = null;
+          activeEnsureDeviceReadyOptionsRef.current = undefined;
           flowActiveRef.current = false;
           resolvePending(true);
         }

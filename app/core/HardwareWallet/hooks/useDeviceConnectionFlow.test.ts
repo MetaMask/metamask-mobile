@@ -1104,6 +1104,16 @@ describe('useDeviceConnectionFlow', () => {
         'device-123',
         ensureDeviceReadyOptions,
       );
+
+      // Flow resolved — a late retry must not re-forward the dead flow's options.
+      mockAdapter.ensureDeviceReady.mockClear();
+      await act(async () => {
+        await result.current.retryEnsureDeviceReady();
+      });
+      expect(mockAdapter.ensureDeviceReady).toHaveBeenCalledWith(
+        'device-123',
+        undefined,
+      );
       await act(async () => {
         result.current.closeFlow();
         await readyPromise;
