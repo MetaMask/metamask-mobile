@@ -26,10 +26,11 @@ import {
   shouldMirrorTeamLogo,
   type GameSelection,
 } from '../../../events/game';
+import { formatEventCategory } from '../../../events/shared/formatting';
 import { TeamLogo } from '../../../events/shared/ui';
-import { formatWindowEnd } from './windowEndDate';
 import type { PredictEvent, PredictTeam } from '../../../types';
 import { PredictEventScreenTestIds } from '../PredictEventScreen.testIds';
+import { formatWindowEnd } from './windowEndDate';
 
 export const EventLoadingHeader = () => (
   <Box
@@ -225,7 +226,7 @@ export const StandardEventHeader = ({
             onInfoPress={windowHeader.onInfoPress}
           />
         ) : (
-          event.category || undefined
+          formatEventCategory(event.category)
         )
       }
       descriptionProps={{ testID: PredictEventScreenTestIds.CATEGORY }}

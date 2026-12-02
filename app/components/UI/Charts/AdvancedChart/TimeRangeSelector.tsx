@@ -139,7 +139,8 @@ const TimeRangeSelector: React.FC<TimeRangeSelectorProps> = ({
               <Icon
                 name={IconName.Diagram}
                 size={IconSize.Lg}
-                twClassName={
+                // eslint-disable-next-line tailwindcss/no-custom-classname
+                className={
                   selectedColor
                     ? `text-[${selectedColor}]`
                     : 'text-icon-alternative'
@@ -149,7 +150,8 @@ const TimeRangeSelector: React.FC<TimeRangeSelectorProps> = ({
               <Icon
                 name={IconName.Candlestick}
                 size={IconSize.Lg}
-                twClassName={
+                // eslint-disable-next-line tailwindcss/no-custom-classname
+                className={
                   selectedColor
                     ? `text-[${selectedColor}]`
                     : 'text-icon-alternative'

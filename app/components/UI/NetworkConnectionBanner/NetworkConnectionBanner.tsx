@@ -77,7 +77,8 @@ const PrimaryMessage = ({
   <Text
     variant={TextVariant.BodyXs}
     fontWeight={FontWeight.Medium}
-    twClassName="inline-block vertical-align-middle pr-1"
+    // eslint-disable-next-line tailwindcss/no-custom-classname
+    className="vertical-align-middle inline-block pr-1"
     numberOfLines={2}
   >
     {strings(primaryMessageKey, {
@@ -90,7 +91,8 @@ const SecondaryMessage = ({ content }: { content: React.ReactNode }) => (
   <Text
     variant={TextVariant.BodyXs}
     fontWeight={FontWeight.Medium}
-    twClassName="inline-block vertical-align-middle"
+    // eslint-disable-next-line tailwindcss/no-custom-classname
+    className="vertical-align-middle inline-block"
   >
     {content}
   </Text>
