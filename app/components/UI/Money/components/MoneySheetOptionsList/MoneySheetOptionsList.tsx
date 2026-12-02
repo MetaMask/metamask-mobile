@@ -106,51 +106,55 @@ const OptionRowLabel = ({ item, privacyMode }: OptionRowProps) => {
     );
   }
 
-  return isPrivacyMaskLabel(item.label) ? (
-    <Box
-      flexDirection={BoxFlexDirection.Row}
-      alignItems={BoxAlignItems.Center}
-      gap={1}
-    >
-      <SensitiveText
-        variant={TextVariant.BodyMd}
-        fontWeight={FontWeight.Medium}
-        color={item.disabled ? TextColor.TextAlternative : undefined}
-        isHidden={privacyMode}
-        length={
-          item.label.suffix
-            ? SensitiveTextLength.Short
-            : SensitiveTextLength.Medium
-        }
-      >
-        {item.label.maskedText}
-      </SensitiveText>
-      {item.label.suffix ? (
-        <Text
-          variant={TextVariant.BodyMd}
-          fontWeight={FontWeight.Medium}
-          color={item.disabled ? TextColor.TextAlternative : undefined}
+  return (
+    <View style={styles.rowLabelContainer}>
+      {isPrivacyMaskLabel(item.label) ? (
+        <Box
+          flexDirection={BoxFlexDirection.Row}
+          alignItems={BoxAlignItems.Center}
+          gap={1}
         >
-          {item.label.suffix}
-        </Text>
-      ) : null}
-      <NoFeesTag show={item.newBadge} />
-    </Box>
-  ) : (
-    <Box
-      flexDirection={BoxFlexDirection.Row}
-      alignItems={BoxAlignItems.Center}
-      gap={2}
-    >
-      <Text
-        variant={TextVariant.BodyMd}
-        fontWeight={FontWeight.Medium}
-        color={item.disabled ? TextColor.TextAlternative : undefined}
-      >
-        {item.label}
-      </Text>
-      <NoFeesTag show={item.newBadge} />
-    </Box>
+          <SensitiveText
+            variant={TextVariant.BodyMd}
+            fontWeight={FontWeight.Medium}
+            color={item.disabled ? TextColor.TextAlternative : undefined}
+            isHidden={privacyMode}
+            length={
+              item.label.suffix
+                ? SensitiveTextLength.Short
+                : SensitiveTextLength.Medium
+            }
+          >
+            {item.label.maskedText}
+          </SensitiveText>
+          {item.label.suffix ? (
+            <Text
+              variant={TextVariant.BodyMd}
+              fontWeight={FontWeight.Medium}
+              color={item.disabled ? TextColor.TextAlternative : undefined}
+            >
+              {item.label.suffix}
+            </Text>
+          ) : null}
+          <NoFeesTag show={item.newBadge} />
+        </Box>
+      ) : (
+        <Box
+          flexDirection={BoxFlexDirection.Row}
+          alignItems={BoxAlignItems.Center}
+          gap={2}
+        >
+          <Text
+            variant={TextVariant.BodyMd}
+            fontWeight={FontWeight.Medium}
+            color={item.disabled ? TextColor.TextAlternative : undefined}
+          >
+            {item.label}
+          </Text>
+          <NoFeesTag show={item.newBadge} />
+        </Box>
+      )}
+    </View>
   );
 };
 
