@@ -10728,7 +10728,8 @@
       "where_it_comes_from_title": "Where it comes from",
       "where_it_comes_from_body": "Your funds go into a DeFi vault that lends across established markets. Veda manages the vault, and Steakhouse Financial oversees its risk.",
       "paragraph_3": "When you link your MetaMask Card, purchases will be deducted from this balance.",
-      "paragraph_4": "Money account is powered by Monad."
+      "paragraph_4": "Money account is powered by Monad.",
+      "learn_more": "Learn more"
     },
     "estimated_balance_sheet": {
       "title": "Your {{depositAmount}} could grow to {{projectedAmount}}",

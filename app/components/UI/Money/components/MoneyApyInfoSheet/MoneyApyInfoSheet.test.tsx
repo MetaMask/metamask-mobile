@@ -1,4 +1,6 @@
 import React from 'react';
+import { fireEvent } from '@testing-library/react-native';
+import { useSelector } from 'react-redux';
 import renderWithProvider from '../../../../../util/test/renderWithProvider';
 import MoneyApyInfoSheet from './MoneyApyInfoSheet';
 import { MoneyApyInfoSheetTestIds } from './MoneyApyInfoSheet.testIds';
@@ -6,9 +8,18 @@ import { strings } from '../../../../../../locales/i18n';
 import { useParams } from '../../../../../util/navigation/navUtils';
 import { useMoneyAnalytics } from '../../hooks/useMoneyAnalytics';
 import useMoneyVaultApy from '../../hooks/useMoneyVaultApy';
-import { BOTTOM_SHEET_NAMES } from '../../constants/moneyEvents';
+import Routes from '../../../../../constants/navigation/Routes';
+import {
+  BOTTOM_SHEET_NAMES,
+  MONEY_BUTTON_INTENTS,
+  MONEY_BUTTON_TYPES,
+  SCREEN_NAMES,
+} from '../../constants/moneyEvents';
+import { MoneyVaultStatus } from '../../utils/moneyVaultState';
+import type { BottomSheetRef } from '@metamask/design-system-react-native';
 
 const mockTrackBottomSheetViewed = jest.fn();
+const mockTrackButtonClicked = jest.fn();
 
 jest.mock('../../hooks/useMoneyAnalytics', () => ({
   useMoneyAnalytics: jest.fn(),
@@ -17,6 +28,16 @@ jest.mock('../../hooks/useMoneyAnalytics', () => ({
 jest.mock('../../hooks/useMoneyVaultApy');
 
 const mockGoBack = jest.fn();
+const mockNavigate = jest.fn();
+const mockOnCloseBottomSheet = jest.fn((callback?: () => void) => callback?.());
+
+jest.mock('react-redux', () => {
+  const actualReactRedux = jest.requireActual('react-redux');
+  return {
+    ...actualReactRedux,
+    useSelector: jest.fn(),
+  };
+});
 
 jest.mock('@react-navigation/native', () => {
   const actualReactNavigation = jest.requireActual('@react-navigation/native');
@@ -24,6 +45,7 @@ jest.mock('@react-navigation/native', () => {
     ...actualReactNavigation,
     useNavigation: () => ({
       goBack: mockGoBack,
+      navigate: mockNavigate,
     }),
   };
 });
@@ -34,15 +56,20 @@ jest.mock('../../../../../util/navigation/navUtils', () => ({
 
 jest.mock('@metamask/design-system-react-native', () => {
   const actual = jest.requireActual('@metamask/design-system-react-native');
+  const { forwardRef, useImperativeHandle } = jest.requireActual('react');
   const { View } = jest.requireActual('react-native');
 
-  const MockBottomSheet = ({
-    children,
-    testID,
-  }: {
-    children: React.ReactNode;
-    testID?: string;
-  }) => <View testID={testID}>{children}</View>;
+  const MockBottomSheet = forwardRef<
+    BottomSheetRef,
+    { children: React.ReactNode; testID?: string }
+  >(({ children, testID }, ref) => {
+    useImperativeHandle(ref, () => ({
+      onCloseBottomSheet: mockOnCloseBottomSheet,
+      onOpenBottomSheet: jest.fn(),
+    }));
+
+    return <View testID={testID}>{children}</View>;
+  });
 
   return {
     ...actual,
@@ -52,6 +79,7 @@ jest.mock('@metamask/design-system-react-native', () => {
 
 const mockUseParams = useParams as jest.MockedFunction<typeof useParams>;
 const mockUseMoneyVaultApy = jest.mocked(useMoneyVaultApy);
+const mockUseSelector = jest.mocked(useSelector);
 
 const DEFAULT_APY = 6.2;
 
@@ -68,8 +96,10 @@ describe('MoneyApyInfoSheet', () => {
     jest.clearAllMocks();
     mockUseParams.mockReturnValue({ apy: DEFAULT_APY });
     mockVaultApy(DEFAULT_APY);
+    mockUseSelector.mockReturnValue(true);
     (useMoneyAnalytics as jest.Mock).mockReturnValue({
       trackBottomSheetViewed: mockTrackBottomSheetViewed,
+      trackButtonClicked: mockTrackButtonClicked,
     });
   });
 
@@ -208,6 +238,63 @@ describe('MoneyApyInfoSheet', () => {
     expect(getByText(strings('money.apy_tooltip.subtitle'))).toBeOnTheScreen();
     expect(getByText(strings('money.apy_tooltip.lead'))).toBeOnTheScreen();
     expect(queryByText(/earns up to/)).toBeNull();
+  });
+
+  it('renders Learn more for the base vault when earnings history is enabled', () => {
+    const { getByTestId, getByText } = renderWithProvider(
+      <MoneyApyInfoSheet />,
+    );
+
+    expect(
+      getByTestId(MoneyApyInfoSheetTestIds.LEARN_MORE_BUTTON),
+    ).toBeOnTheScreen();
+    expect(
+      getByText(strings('money.apy_tooltip.learn_more')),
+    ).toBeOnTheScreen();
+  });
+
+  it.each([
+    MoneyVaultStatus.Premium,
+    MoneyVaultStatus.Upgrading,
+    MoneyVaultStatus.Downgrading,
+  ])('hides Learn more for the %s vault', (vaultStatus) => {
+    mockUseParams.mockReturnValue({
+      apy: DEFAULT_APY,
+      vaultStatus,
+    });
+
+    const { queryByTestId } = renderWithProvider(<MoneyApyInfoSheet />);
+
+    expect(
+      queryByTestId(MoneyApyInfoSheetTestIds.LEARN_MORE_BUTTON),
+    ).toBeNull();
+  });
+
+  it('hides Learn more when earnings history is disabled', () => {
+    mockUseSelector.mockReturnValue(false);
+
+    const { queryByTestId } = renderWithProvider(<MoneyApyInfoSheet />);
+
+    expect(
+      queryByTestId(MoneyApyInfoSheetTestIds.LEARN_MORE_BUTTON),
+    ).toBeNull();
+  });
+
+  it('closes the sheet and opens the APY earnings tab from Learn more', () => {
+    const { getByTestId } = renderWithProvider(<MoneyApyInfoSheet />);
+
+    fireEvent.press(getByTestId(MoneyApyInfoSheetTestIds.LEARN_MORE_BUTTON));
+
+    expect(mockTrackButtonClicked).toHaveBeenCalledWith({
+      button_type: MONEY_BUTTON_TYPES.TEXT,
+      button_intent: MONEY_BUTTON_INTENTS.LEARN_MORE,
+      label_key: 'money.apy_tooltip.learn_more',
+      redirect_target: SCREEN_NAMES.MONEY_EARNINGS,
+    });
+    expect(mockOnCloseBottomSheet).toHaveBeenCalledTimes(1);
+    expect(mockNavigate).toHaveBeenCalledWith(Routes.MONEY.EARNINGS, {
+      activeTab: 'apy',
+    });
   });
 
   describe('analytics', () => {
