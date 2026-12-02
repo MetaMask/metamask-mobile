@@ -23,6 +23,7 @@ import { useTransactionPayingAccount } from './transactions/useTransactionPaying
 import { useIsConfirmationFromQrAccount } from '../../../../core/HardwareWallet/hooks/useIsConfirmationFromQrAccount';
 import { useLedgerConfirm } from './useLedgerConfirm';
 import { useQrConfirm } from '../../../../core/HardwareWallet/hooks/useQrConfirm';
+import { MONEY_ACCOUNT_DEPOSIT_TYPES } from '../constants/confirmations';
 
 export const useConfirmActions = () => {
   const { onConfirm: onRequestConfirm, approvalRequest } = useApprovalRequest();
@@ -46,9 +47,7 @@ export const useConfirmActions = () => {
   const payingAccount = useTransactionPayingAccount();
   const batchSigningTransactionId =
     transactionMetadata &&
-    hasTransactionType(transactionMetadata, [
-      TransactionType.moneyAccountDeposit,
-    ])
+    hasTransactionType(transactionMetadata, MONEY_ACCOUNT_DEPOSIT_TYPES)
       ? transactionMetadata.id
       : undefined;
 

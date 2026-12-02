@@ -39,17 +39,17 @@ const LoadingSkeletons = () => {
     >
       <Skeleton
         height={72}
-        twClassName="w-full rounded-xl"
+        className="w-full rounded-xl"
         {...(pauseSkeleton ? { autoPlay: false } : {})}
       />
       <Skeleton
         height={72}
-        twClassName="w-full rounded-xl"
+        className="w-full rounded-xl"
         {...(pauseSkeleton ? { autoPlay: false } : {})}
       />
       <Skeleton
         height={72}
-        twClassName="w-full rounded-xl"
+        className="w-full rounded-xl"
         {...(pauseSkeleton ? { autoPlay: false } : {})}
       />
     </Box>

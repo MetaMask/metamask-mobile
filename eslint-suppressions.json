@@ -597,11 +597,6 @@
       "count": 1
     }
   },
-  "app/components/UI/PredictNext/views/PredictHome/internal/PortfolioActions.tsx": {
-    "design-system/spacing-grid": {
-      "count": 1
-    }
-  },
   "app/components/UI/PredictNext/views/PredictOrderFlow/PredictOrderFlow.view.test.tsx": {
     "component-view/no-restricted-syntax": {
       "count": 2

@@ -18,6 +18,7 @@ The Perps-local `usePerpsABTest` hook is gone. Perps uses the shared `useABTest`
 | `perpsTAT4267AbtestLiveTrades`            | `control`, `treatment` | Live trades tab first and default in the Social section (TAT-4267)                 | `usePerpsLiveTradesAbTest`          |
 | `perpsTAT4021AbtestPerpsHeaderMarketList` | `control`, `treatment` | Pro entry points open the market list instead of the last-viewed market (TAT-4021) | `usePerpsHeaderEntryNavigation`     |
 | `perpsTAT3597AbtestPerpsSectionPriority`  | `control`, `treatment` | Perps section above Tokens on wallet home for eligible traders (TAT-3597)          | `Homepage`                          |
+| `perpsTAT4876AbtestChartIndicators`       | `control`, `treatment` | Technical indicator bar on the market detail chart (TAT-4876)                      | `usePerpsChartIndicators`           |
 
 The `perpsTAT1937AbtestButtonColor` experiment has concluded and no code reads it.
 
