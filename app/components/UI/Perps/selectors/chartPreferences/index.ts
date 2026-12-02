@@ -38,8 +38,8 @@ export const selectPerpsChartPreferredCandlePeriod = createSelector(
 );
 
 const DEFAULT_PERPS_CHART_INDICATORS: string[] = ['Volume'];
-const SELECTABLE_INDICATORS = TOKEN_DETAILS_TOGGLE_INDICATORS.map(
-  ({ name }) => name,
+const SELECTABLE_INDICATORS = new Set(
+  TOKEN_DETAILS_TOGGLE_INDICATORS.map(({ name }) => name),
 );
 
 const selectSavedIndicators = (state: RootState): unknown =>
@@ -59,7 +59,7 @@ export const selectPerpsChartIndicators = createSelector(
     return saved.filter(
       (name): name is string =>
         typeof name === 'string' &&
-        (SELECTABLE_INDICATORS.includes(name) || isMovingAverage(name)),
+        (SELECTABLE_INDICATORS.has(name) || isMovingAverage(name)),
     );
   },
 );
