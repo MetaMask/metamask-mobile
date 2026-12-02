@@ -982,7 +982,7 @@ jest.mock('../../../../../../locales/i18n', () => ({
       'card.card_home.manage_card_options.unlink_money_account':
         'Unlink Money account',
       'card.card_home.manage_card_options.unlink_money_account_description':
-        'Change your Card funding source',
+        'Stop spending from your Money balance',
       'card.card_home.manage_card_options.unlink_funding_account':
         'Unlink card',
       'card.card_home.manage_card_options.unlink_funding_account_description':
@@ -2076,7 +2076,7 @@ describe('CardHome Component', () => {
       ).not.toBeOnTheScreen();
       expect(screen.getByText('Unlink Money account')).toBeOnTheScreen();
       expect(
-        screen.getByText('Change your Card funding source'),
+        screen.getByText('Stop spending from your Money balance'),
       ).toBeOnTheScreen();
     });
 

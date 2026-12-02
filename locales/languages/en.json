@@ -10460,7 +10460,7 @@
       "metal_card": "Metal card",
       "link_title": "Link card",
       "sign_in_cta": "Log in",
-      "sign_in_prompt": "Log in to view your balance, card, and transaction details.",
+      "sign_in_prompt": "View your balance, transaction history, and card details.",
       "link_subtitle": "Spend your balance while it earns, anywhere Mastercard is accepted.",
       "link_subtitle_no_apy": "Spend your balance while it earns, anywhere Mastercard is accepted.",
       "link_bullet_apy": "Earn up to ~{{apy}}% APY",
@@ -10480,7 +10480,7 @@
       "link_card_sheet_cta": "Link card",
       "unlink_card_sheet_title_no_funding_source": "Unlink Money account?",
       "unlink_card_sheet_title_with_funding_source": "Are you sure?",
-      "unlink_card_sheet_description_no_funding_source": "Your card will no longer spend from your Money balance. Future card spend will be declined until you set a new funding source. Reconnect your Money account anytime.",
+      "unlink_card_sheet_description_no_funding_source": "Your card will no longer spend from your Money balance. Future card spend will be declined. Reconnect your Money account anytime.",
       "unlink_card_sheet_description_with_funding_source": "Your card will no longer spend from your Money balance. Future card spend will be funded by {{fundingSource}}. Reconnect your Money account anytime.",
       "unlink_card_sheet_another_money_account": "another Money account",
       "unlink_card_sheet_keep_linked": "Keep linked",
@@ -12236,8 +12236,8 @@
       "confirm_label": "Confirm PIN",
       "submit": "Set PIN",
       "mismatch_error": "PINs must match.",
-      "invalid_pin_error": "That PIN can't be used. Choose a different one.",
-      "repeating_pin_error": "That PIN can't be used. Choose a different one.",
+      "invalid_pin_error": "That PIN combination can't be used. Choose a different one.",
+      "repeating_pin_error": "Four identical digits can't be used. Choose a different PIN.",
       "forbidden_error": "You can't set a PIN on this card right now.",
       "network_error": "Something went wrong. Try again.",
       "success_title": "Your PIN is set",
@@ -12474,10 +12474,10 @@
       },
       "kyc_reasons": {
         "contact_details_required": "Add your email and phone number to continue.",
-        "expected_spend_required": "Add how much you expect to spend to continue.",
+        "expected_spend_required": "Add your expected monthly spend to continue.",
         "residential_address_required": "Add your home address to continue.",
         "proof_of_address_required": "Upload a recent proof of address to continue.",
-        "idv_not_completed": "Finish verifying your ID and selfie to continue.",
+        "idv_not_completed": "Finish uploading your ID and face scan to continue.",
         "id_document_required": "Upload an ID document to continue.",
         "id_not_verified": "Check that the ID details you entered match your document exactly.",
         "name_not_verified": "Check that your name matches your ID exactly.",
@@ -12489,7 +12489,7 @@
         "id_document_not_accepted": "This type of ID isn't accepted. Use a different ID.",
         "id_document_expired": "Your ID has expired. Use a valid ID.",
         "id_document_missing_dob": "Use an ID that shows your full date of birth.",
-        "id_document_side_missing": "Upload both sides, or all pages, of your ID.",
+        "id_document_side_missing": "Upload every side or page of your ID.",
         "id_document_other": "Try again with a clear photo of a valid ID. If it fails again, contact support.",
         "document_photo_unclear": "Take a clear, well-lit photo where every detail is readable.",
         "document_photo_not_original": "Take a photo of the original document, not a copy or a screen.",
@@ -12498,8 +12498,8 @@
         "proof_of_address_not_accepted": "Use an accepted proof of address, like a utility bill or bank statement.",
         "proof_of_address_incomplete": "Use a proof of address that clearly shows your full name and address.",
         "proof_of_address_other": "Try a different proof of address. If it fails again, contact support.",
-        "biometrics_failed": "Retake your selfie in good light, or use a device with a better camera.",
-        "generic_retry": "Try verifying again with your original ID."
+        "biometrics_failed": "Retake your face scan in good light, or use a device with a better camera.",
+        "generic_retry": "Try verifying again with the same ID."
       },
       "personal_details": {
         "title": "Add your info",
@@ -12709,9 +12709,10 @@
             "kyc": "Verify your identity to continue.",
             "expected_spend": "Tell us how you plan to use your card to continue.",
             "funding": "Approve funding so you can start spending.",
-            "rejected": "Continue to see details or contact support."
+            "rejected": "See details or contact support if you have questions."
           },
-          "confirm_button_label": "Continue"
+          "confirm_button_label": "Continue",
+          "rejected_confirm_button_label": "See details"
         },
         "kyc_reverify": {
           "title": "Verify your identity again",
@@ -12753,7 +12754,7 @@
         "manage_spending_limit_description_remaining": "{{remaining}} {{symbol}} of {{total}} {{symbol}} left",
         "manage_spending_limit_description_full": "Full access is on",
         "unlink_money_account": "Unlink Money account",
-        "unlink_money_account_description": "Change your Card funding source",
+        "unlink_money_account_description": "Stop spending from your Money balance",
         "unlink_funding_account": "Unlink card",
         "unlink_funding_account_description": "Prevent future purchases from {{accountName}}",
         "travel_title": "MetaMask Travel",
