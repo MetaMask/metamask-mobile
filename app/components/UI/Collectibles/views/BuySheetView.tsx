@@ -34,7 +34,7 @@ import { collectiblesTestIds } from '../Collectibles.testIds';
 import type { BridgeToken } from '../../Bridge/types';
 import { usePayWithTokens } from '../../QuickBuy/hooks/usePayWithTokens';
 import QuickBuyTokenIcon from '../../QuickBuy/components/QuickBuyTokenIcon';
-import { PayWithSheet } from './PayWithSheet';
+import { PayWithSheet } from '../../PayWith/PayWithSheet';
 
 const quantityOptions = ['1', '5', '10'];
 const maxOption = 'max';

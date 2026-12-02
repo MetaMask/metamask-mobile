@@ -71,7 +71,7 @@ jest.mock('@metamask/design-system-react-native', () => {
   };
 });
 
-jest.mock('../../../../../locales/i18n', () => ({
+jest.mock('../../../../locales/i18n', () => ({
   strings: (key: string) => key,
 }));
 
