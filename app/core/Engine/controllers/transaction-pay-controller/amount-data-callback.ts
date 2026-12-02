@@ -2,6 +2,10 @@ import {
   TransactionMeta,
   hasTransactionType,
 } from '@metamask/transaction-controller';
+import type {
+  GetAmountDataRequest,
+  GetAmountDataResponse,
+} from '@metamask/transaction-pay-controller';
 import type { Hex } from '@metamask/utils';
 import {
   isPremiumDepositCandidate,
@@ -20,17 +24,6 @@ import { prefixError } from '../../../../util/transactions/error-prefix';
 
 const UPDATE_AMOUNT_DATA_ERROR_PREFIX = 'Update Amount Data: ';
 const MONEY_ACCOUNT_DEPOSIT_ERROR_PREFIX = 'Money Account Deposit: ';
-
-interface GetAmountDataRequest {
-  amount: string;
-  // Only the second leg supplies a settled amount for Sentinel to sign.
-  secondLeg?: boolean;
-  transaction: TransactionMeta;
-}
-
-interface GetAmountDataResponse {
-  updates: { nestedTransactionIndex: number; data: Hex; to?: Hex }[];
-}
 
 function isMoneyAccountDeposit(transaction: TransactionMeta): boolean {
   return hasTransactionType(transaction, MONEY_ACCOUNT_DEPOSIT_TYPES);
