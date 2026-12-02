@@ -5,13 +5,17 @@ import Routes from '../../../../../constants/navigation/Routes';
 import { METAMASK_SUPPORT_URL } from '../../../../../constants/urls';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
 import { useOpenSocialSupport } from '../../../../UI/SocialFeed/hooks/useOpenSocialSupport';
+import { useMembershipBannerModel } from '../../hooks/useMembershipBannerModel';
+import { useProHubBenefitDetails } from '../../hooks/useProHubBenefitDetails';
 import ProHubDetailLayout from './ProHubDetailLayout';
-import ProHubDetailPlaceholder from './ProHubDetailPlaceholder';
+import ProHubDetailBody from './ProHubDetailBody';
 import { ProHubDetailTestIds } from './ProHubDetail.testIds';
 
 export const PrioritySupport = () => {
   // Opens the MetaMask help center after the support consent sheet.
   const openSupport = useOpenSocialSupport();
+  const { subscription } = useMembershipBannerModel();
+  const membershipId = subscription?.id;
 
   return (
     <ProHubDetailLayout
@@ -22,9 +26,18 @@ export const PrioritySupport = () => {
         onPress: openSupport,
       }}
     >
-      <ProHubDetailPlaceholder
+      <ProHubDetailBody
         screenTestId={ProHubDetailTestIds.PRIORITY_SUPPORT}
-        className="mt-0.5"
+        paragraphs={[
+          strings('pro_hub.details.priority_support_body'),
+          ...(membershipId
+            ? [
+                strings('pro_hub.details.priority_support_id', {
+                  id: membershipId,
+                }),
+              ]
+            : []),
+        ]}
       />
     </ProHubDetailLayout>
   );
@@ -32,6 +45,7 @@ export const PrioritySupport = () => {
 
 export const TransactionProtection = () => {
   const navigation = useNavigation<AppNavigationProp>();
+  const { resetPhrase } = useProHubBenefitDetails();
   // TODO: point to the transaction protection article once it exists.
   const handleLearnMore = useCallback(() => {
     navigation.navigate(Routes.WEBVIEW.MAIN, {
@@ -52,9 +66,13 @@ export const TransactionProtection = () => {
         onPress: handleLearnMore,
       }}
     >
-      <ProHubDetailPlaceholder
+      <ProHubDetailBody
         screenTestId={ProHubDetailTestIds.TRANSACTION_PROTECTION}
-        className="mt-0.5"
+        paragraphs={[
+          strings('pro_hub.details.transaction_protection_body', {
+            reset: resetPhrase,
+          }),
+        ]}
       />
     </ProHubDetailLayout>
   );

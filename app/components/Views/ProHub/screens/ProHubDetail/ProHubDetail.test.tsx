@@ -18,27 +18,39 @@ import { strings } from '../../../../../../locales/i18n';
 import Routes from '../../../../../constants/navigation/Routes';
 import { METAMASK_SUPPORT_URL } from '../../../../../constants/urls';
 import configureStore from '../../../../../util/test/configureStore';
+import type { ProHubEarnings } from '../../hooks/useProHubEarnings';
+import type { MoneyAccountPlusBenefits } from '../../hooks/useMoneyAccountPlusBenefits';
 
 // ─── Navigation ───────────────────────────────────────────────────────────────
 
 let mockGoBack: jest.Mock;
 let mockNavigate: jest.Mock;
+const mockDispatch = jest.fn();
 
 jest.mock('@react-navigation/native', () => {
   const actual = jest.requireActual('@react-navigation/native');
   return {
     ...actual,
-    useNavigation: () => ({ goBack: mockGoBack, navigate: mockNavigate }),
+    useNavigation: () => ({
+      goBack: mockGoBack,
+      navigate: mockNavigate,
+      dispatch: mockDispatch,
+    }),
   };
 });
 
 // ─── Data and entry hooks ─────────────────────────────────────────────────────
 
-let mockTotalEarnings = '$192.34';
+let mockEarnings: ProHubEarnings;
 let mockSubscription: Partial<Subscription> | undefined;
+let mockBenefits: Partial<MoneyAccountPlusBenefits>;
 
-jest.mock('../../hooks/useProHubTotalEarnings', () => ({
-  useProHubTotalEarnings: () => mockTotalEarnings,
+jest.mock('../../hooks/useProHubEarnings', () => ({
+  useProHubEarnings: () => mockEarnings,
+}));
+
+jest.mock('../../hooks/useMoneyAccountPlusBenefits', () => ({
+  useMoneyAccountPlusBenefits: () => mockBenefits,
 }));
 
 jest.mock('../../hooks/useMembershipBannerModel', () => ({
@@ -66,6 +78,10 @@ jest.mock('../../../../UI/SocialFeed/hooks/useOpenSocialSupport', () => ({
 }));
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
+
+/** Matches text that holds `text` anywhere. A plain string must match all. */
+const contains = (text: string) =>
+  new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
 
 const renderScreen = (Screen: React.ComponentType) =>
   render(
@@ -134,19 +150,31 @@ describe('ProHubDetail screens', () => {
     jest.clearAllMocks();
     mockGoBack = jest.fn();
     mockNavigate = jest.fn();
-    mockTotalEarnings = '$192.34';
+    mockEarnings = {
+      money: '$192.34',
+      card: '$0.00',
+      swaps: '$26.42',
+      perps: '$12.60',
+      predict: '$8.24',
+    };
+    mockBenefits = {
+      items: [
+        { id: 'swaps', used: 120, allowance: 500, kind: 'currency' },
+        { id: 'perps', used: 600, allowance: 1000, kind: 'currency' },
+        { id: 'predict', used: 0, allowance: 1, kind: 'count' },
+      ],
+      resetsOn: 'Jul 20, 2027',
+    };
     mockSubscription = { currentPeriodStart: '2027-01-15T10:00:00.000Z' };
   });
 
   describe.each(earningsScreens)('$name', ({ Screen, testId, title, cta }) => {
-    it('shows the title, the placeholder, and the bottom button', () => {
+    it('shows the title, the body text, and the bottom button', () => {
       const { getByText, getByTestId } = renderScreen(Screen);
 
       expect(getByTestId(testId)).toBeOnTheScreen();
       expect(getByText(strings(title))).toBeOnTheScreen();
-      expect(
-        getByTestId(ProHubDetailTestIds.PLACEHOLDER(testId)),
-      ).toBeOnTheScreen();
+      expect(getByTestId(ProHubDetailTestIds.BODY(testId))).toBeOnTheScreen();
       expect(
         getByTestId(ProHubDetailTestIds.CTA_BUTTON(testId)),
       ).toHaveTextContent(strings(cta));
@@ -192,24 +220,30 @@ describe('ProHubDetail screens', () => {
     it('opens Swaps from Swaps earnings', () => {
       pressCta(SwapsEarnings, ProHubDetailTestIds.SWAPS_EARNINGS);
 
+      expect(mockDispatch).toHaveBeenCalledTimes(1);
       expect(mockGoToSwaps).toHaveBeenCalledTimes(1);
+      expect(mockGoToSwaps).toHaveBeenCalledWith();
     });
 
     it('opens Predict home from Predict earnings', () => {
       pressCta(PredictEarnings, ProHubDetailTestIds.PREDICT_EARNINGS);
 
-      expect(mockOpenPredict).toHaveBeenCalledWith({
-        type: 'home',
-        entryPoint: 'homescreen_pill',
-      });
+      expect(mockDispatch).toHaveBeenCalledTimes(1);
+      expect(mockOpenPredict).toHaveBeenCalledWith(
+        { type: 'home', entryPoint: 'homescreen_pill' },
+        { pop: true },
+      );
     });
 
     it('opens the Perps market list from Perps earnings', () => {
       pressCta(PerpsEarnings, ProHubDetailTestIds.PERPS_EARNINGS);
 
-      expect(mockNavigate).toHaveBeenCalledWith(Routes.PERPS.ROOT, {
-        screen: Routes.PERPS.MARKET_LIST,
-      });
+      expect(mockDispatch).toHaveBeenCalledTimes(1);
+      expect(mockNavigate).toHaveBeenCalledWith(
+        Routes.PERPS.ROOT,
+        { screen: Routes.PERPS.MARKET_LIST },
+        { pop: true },
+      );
     });
 
     it('opens support from Priority support', () => {
@@ -234,54 +268,292 @@ describe('ProHubDetail screens', () => {
     });
   });
 
+  describe('earnings body text', () => {
+    const bodyOf = (Screen: React.ComponentType, testId: string) =>
+      renderScreen(Screen).getByTestId(ProHubDetailTestIds.BODY(testId));
+
+    it('shows the Money filled copy with the total and the risk note', () => {
+      const body = bodyOf(MoneyEarnings, ProHubDetailTestIds.MONEY_EARNINGS);
+
+      expect(body).toHaveTextContent(
+        contains("you've earned $192.34 in extra interest"),
+      );
+      expect(body).toHaveTextContent(
+        contains(strings('pro_hub.details.money_risk')),
+      );
+    });
+
+    it('shows the Money empty copy when nothing is earned', () => {
+      mockEarnings.money = '$0.00';
+
+      const body = bodyOf(MoneyEarnings, ProHubDetailTestIds.MONEY_EARNINGS);
+
+      expect(body).toHaveTextContent(
+        contains("You haven't earned any extra interest"),
+      );
+    });
+
+    it('shows the Card empty copy when nothing is earned', () => {
+      const body = bodyOf(CardEarnings, ProHubDetailTestIds.CARD_EARNINGS);
+
+      expect(body).toHaveTextContent(
+        contains("You haven't earned any MetaMask USD"),
+      );
+      expect(body).toHaveTextContent(
+        contains(strings('pro_hub.details.card_fees')),
+      );
+    });
+
+    it('shows the Card filled copy with the spend so far', () => {
+      mockEarnings.card = '$206.80';
+
+      const body = bodyOf(CardEarnings, ProHubDetailTestIds.CARD_EARNINGS);
+
+      expect(body).toHaveTextContent(contains("you've earned $206.80"));
+      expect(body).toHaveTextContent(
+        contains('of $12,000 in eligible purchases'),
+      );
+    });
+
+    it('shows the Swaps usage and the reset date', () => {
+      const body = bodyOf(SwapsEarnings, ProHubDetailTestIds.SWAPS_EARNINGS);
+
+      expect(body).toHaveTextContent(contains("you've saved +$26.42"));
+      expect(body).toHaveTextContent(
+        contains("you've swapped $120 of your $500, so you have $380 left"),
+      );
+      expect(body).toHaveTextContent(contains('resets on Jul 20, 2027'));
+    });
+
+    it('shows the Swaps empty copy and a generic reset when there is no date', () => {
+      mockEarnings.swaps = '$0.00';
+      mockBenefits = { items: [], resetsOn: undefined };
+
+      const body = bodyOf(SwapsEarnings, ProHubDetailTestIds.SWAPS_EARNINGS);
+
+      expect(body).toHaveTextContent(contains('your full $500 is available'));
+      expect(body).toHaveTextContent(
+        contains('resets at the start of your next billing period'),
+      );
+    });
+
+    it('shows the Perps usage', () => {
+      const body = bodyOf(PerpsEarnings, ProHubDetailTestIds.PERPS_EARNINGS);
+
+      expect(body).toHaveTextContent(
+        contains("you've traded $600 of your $1,000, so you have $400 left"),
+      );
+    });
+
+    it('shows the Predict copy for an unused and a used trade', () => {
+      expect(
+        bodyOf(PredictEarnings, ProHubDetailTestIds.PREDICT_EARNINGS),
+      ).toHaveTextContent(
+        contains("You haven't used this month's fee-free trade yet"),
+      );
+
+      mockBenefits = {
+        items: [{ id: 'predict', used: 1, allowance: 1, kind: 'count' }],
+        resetsOn: 'Jul 20, 2027',
+      };
+
+      expect(
+        bodyOf(PredictEarnings, ProHubDetailTestIds.PREDICT_EARNINGS),
+      ).toHaveTextContent(contains("You've used this month's fee-free trade"));
+    });
+
+    it('shows the Predict empty copy when nothing is saved', () => {
+      mockEarnings.predict = '$0.00';
+
+      expect(
+        bodyOf(PredictEarnings, ProHubDetailTestIds.PREDICT_EARNINGS),
+      ).toHaveTextContent(contains("You haven't used it yet"));
+    });
+
+    it('shows a grey zero total and a green saved total', () => {
+      const getColor = (swaps: string) => {
+        mockEarnings.swaps = swaps;
+        const { getByTestId, unmount } = renderScreen(SwapsEarnings);
+        const color = StyleSheet.flatten(
+          getByTestId(
+            ProHubDetailTestIds.TOTAL_VALUE(ProHubDetailTestIds.SWAPS_EARNINGS),
+          ).props.style,
+        )?.color;
+        unmount();
+        return color;
+      };
+
+      expect(getColor('$26.42')).not.toBe(getColor('$0.00'));
+    });
+
+    it('uses the saved label for trade screens and the earned label for Money', () => {
+      const labelOf = (Screen: React.ComponentType, testId: string) =>
+        renderScreen(Screen).getByTestId(
+          ProHubDetailTestIds.TOTAL_LABEL(testId),
+        );
+
+      expect(
+        labelOf(SwapsEarnings, ProHubDetailTestIds.SWAPS_EARNINGS),
+      ).toHaveTextContent(strings('pro_hub.details.total_saved'));
+      expect(
+        labelOf(MoneyEarnings, ProHubDetailTestIds.MONEY_EARNINGS),
+      ).toHaveTextContent(strings('pro_hub.details.total_earned'));
+    });
+  });
+
+  describe('included benefit body text', () => {
+    it('shows the membership ID on Priority support', () => {
+      mockSubscription = { id: 'sub_123' };
+
+      const { getByTestId } = renderScreen(PrioritySupport);
+
+      expect(
+        getByTestId(
+          ProHubDetailTestIds.BODY(ProHubDetailTestIds.PRIORITY_SUPPORT),
+        ),
+      ).toHaveTextContent(contains('share sub_123.'));
+    });
+
+    it('hides the membership ID line when there is no subscription', () => {
+      mockSubscription = undefined;
+
+      const { getByTestId } = renderScreen(PrioritySupport);
+
+      expect(
+        getByTestId(
+          ProHubDetailTestIds.BODY(ProHubDetailTestIds.PRIORITY_SUPPORT),
+        ),
+      ).not.toHaveTextContent(contains('membership ID'));
+    });
+
+    it('shows the limit reset date on Transaction protection', () => {
+      const { getByTestId } = renderScreen(TransactionProtection);
+
+      expect(
+        getByTestId(
+          ProHubDetailTestIds.BODY(ProHubDetailTestIds.TRANSACTION_PROTECTION),
+        ),
+      ).toHaveTextContent(contains('Your limit resets on Jul 20, 2027.'));
+    });
+  });
+
   describe('MembershipValue', () => {
+    const totalValueId = ProHubDetailTestIds.TOTAL_VALUE(
+      ProHubDetailTestIds.MEMBERSHIP_VALUE,
+    );
+
     it('shows the title, the total earned, and the join month', () => {
       const { getByText, getByTestId } = renderScreen(MembershipValue);
 
       expect(getByText(strings('pro_hub.membership_value'))).toBeOnTheScreen();
-      expect(getByTestId(ProHubDetailTestIds.TOTAL_LABEL)).toHaveTextContent(
-        strings('pro_hub.details.total_earned'),
-      );
-      expect(getByTestId(ProHubDetailTestIds.TOTAL_VALUE)).toHaveTextContent(
-        '+$192.34',
-      );
+      expect(
+        getByTestId(
+          ProHubDetailTestIds.TOTAL_LABEL(ProHubDetailTestIds.MEMBERSHIP_VALUE),
+        ),
+      ).toHaveTextContent(strings('pro_hub.details.total_earned'));
+      expect(getByTestId(totalValueId)).toHaveTextContent('+$192.34');
       expect(getByTestId(ProHubDetailTestIds.MEMBER_SINCE)).toHaveTextContent(
         strings('pro_hub.details.member_since', { date: 'January 2027' }),
       );
     });
 
-    it('shows the heading, the placeholder, and the note', () => {
+    it('shows earned amounts on rows that have earnings', () => {
       const { getByTestId } = renderScreen(MembershipValue);
 
-      expect(getByTestId(ProHubDetailTestIds.MAXIMIZE_TITLE)).toHaveTextContent(
-        strings('pro_hub.details.maximize_title'),
-      );
       expect(
-        getByTestId(
-          ProHubDetailTestIds.PLACEHOLDER(ProHubDetailTestIds.MEMBERSHIP_VALUE),
-        ),
-      ).toBeOnTheScreen();
+        getByTestId(ProHubDetailTestIds.ROW_VALUE('money')),
+      ).toHaveTextContent('+$192.34');
+      expect(
+        getByTestId(ProHubDetailTestIds.ROW_VALUE('swaps')),
+      ).toHaveTextContent('+$26.42');
+      expect(
+        getByTestId(ProHubDetailTestIds.ROW_VALUE('perps')),
+      ).toHaveTextContent('+$12.60');
+      expect(
+        getByTestId(ProHubDetailTestIds.MEMBERSHIP_TITLE),
+      ).toHaveTextContent(strings('pro_hub.details.membership_so_far_title'));
+    });
+
+    it('asks the user to start on rows with no earnings', () => {
+      mockEarnings = {
+        money: '$0.00',
+        card: '$0.00',
+        swaps: '$0.00',
+        perps: '$0.00',
+        predict: '$0.00',
+      };
+
+      const { getByTestId } = renderScreen(MembershipValue);
+
+      expect(
+        getByTestId(ProHubDetailTestIds.ROW_VALUE('money')),
+      ).toHaveTextContent(strings('pro_hub.details.start_earning'));
+      expect(
+        getByTestId(ProHubDetailTestIds.ROW_VALUE('card')),
+      ).toHaveTextContent(strings('pro_hub.details.get_card'));
+      expect(
+        getByTestId(ProHubDetailTestIds.ROW_VALUE('swaps')),
+      ).toHaveTextContent(strings('pro_hub.details.go_to_swaps'));
+      expect(
+        getByTestId(ProHubDetailTestIds.ROW_VALUE('perps')),
+      ).toHaveTextContent(strings('pro_hub.details.go_to_perps'));
+      expect(
+        getByTestId(ProHubDetailTestIds.ROW_VALUE('predict')),
+      ).toHaveTextContent(strings('pro_hub.details.go_to_predict'));
+      expect(
+        getByTestId(ProHubDetailTestIds.MEMBERSHIP_TITLE),
+      ).toHaveTextContent(strings('pro_hub.details.maximize_title'));
+    });
+
+    it('shows no value on the included benefit rows', () => {
+      const { queryByTestId } = renderScreen(MembershipValue);
+
+      expect(
+        queryByTestId(ProHubDetailTestIds.ROW_VALUE('transaction_protection')),
+      ).toBeNull();
+      expect(
+        queryByTestId(ProHubDetailTestIds.ROW_VALUE('priority_support')),
+      ).toBeNull();
+    });
+
+    it.each([
+      ['money', Routes.PRO_HUB.MONEY_EARNINGS],
+      ['card', Routes.PRO_HUB.CARD_EARNINGS],
+      ['swaps', Routes.PRO_HUB.SWAPS_EARNINGS],
+      ['perps', Routes.PRO_HUB.PERPS_EARNINGS],
+      ['predict', Routes.PRO_HUB.PREDICT_EARNINGS],
+      ['transaction_protection', Routes.PRO_HUB.TRANSACTION_PROTECTION],
+      ['priority_support', Routes.PRO_HUB.PRIORITY_SUPPORT],
+    ])('opens the %s detail screen from its row', (id, route) => {
+      const { getByTestId } = renderScreen(MembershipValue);
+
+      fireEvent.press(getByTestId(ProHubDetailTestIds.ROW(id)));
+
+      expect(mockNavigate).toHaveBeenCalledWith(route);
+    });
+
+    it('shows the values note', () => {
+      const { getByTestId } = renderScreen(MembershipValue);
+
       expect(getByTestId(ProHubDetailTestIds.VALUES_NOTE)).toHaveTextContent(
         strings('pro_hub.details.values_note'),
       );
     });
 
     it('does not show a sign on a zero total', () => {
-      mockTotalEarnings = '$0.00';
+      mockEarnings.money = '$0.00';
 
       const { getByTestId } = renderScreen(MembershipValue);
 
-      expect(getByTestId(ProHubDetailTestIds.TOTAL_VALUE)).toHaveTextContent(
-        '$0.00',
-      );
+      expect(getByTestId(totalValueId)).toHaveTextContent('$0.00');
     });
 
     it('shows a total above zero in a different color than a zero total', () => {
       const getColor = (total: string) => {
-        mockTotalEarnings = total;
+        mockEarnings.money = total;
         const { getByTestId, unmount } = renderScreen(MembershipValue);
         const color = StyleSheet.flatten(
-          getByTestId(ProHubDetailTestIds.TOTAL_VALUE).props.style,
+          getByTestId(totalValueId).props.style,
         )?.color;
         unmount();
         return color;

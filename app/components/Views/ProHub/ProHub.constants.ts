@@ -52,6 +52,23 @@ export const MOCK_MONEY_UPSELL = {
   stablecoinsElsewhere: 15435.48,
 } as const;
 
+// TODO: replace with real data once the membership endpoint reports savings
+// by product. Money comes from the live interest query. Card uses the same
+// mock as the hub row.
+export const MOCK_BENEFIT_EARNINGS = {
+  card: MOCK_PRO_HUB_STATS.musdBack,
+  swaps: '$0.00',
+  perps: '$0.00',
+  predict: '$0.00',
+} as const;
+
+// TODO: replace with real data. Interest earned this month on Money, and card
+// spend so far this year.
+export const MOCK_BENEFIT_DETAILS = {
+  moneyEarnedThisMonth: '$12.40',
+  cardSpendThisYear: '$6,893',
+} as const;
+
 /** Card spend that earns cashback, in USD, by billing interval. */
 export const CARD_SPEND_ALLOWANCE_USD = {
   monthly: 1000,
