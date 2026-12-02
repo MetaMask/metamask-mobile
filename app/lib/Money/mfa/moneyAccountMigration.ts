@@ -89,7 +89,16 @@ const waitForMigrationToFinish = async (startedIn: number) => {
       deadline += MIGRATION_POLL_INTERVAL_MS;
       continue;
     }
-    await Engine.context.MoneyAccountLifecycleController.refresh();
+    try {
+      await Engine.context.MoneyAccountLifecycleController.refresh();
+    } catch (error) {
+      // CHOMP keeps moving funds through a dropped request, so keep polling until the deadline.
+      if (Date.now() >= deadline) {
+        throw error;
+      }
+      await wait(MIGRATION_POLL_INTERVAL_MS);
+      continue;
+    }
     if (!isAnyMoneyAccountMigrating()) {
       return;
     }
@@ -212,6 +221,25 @@ export const moneyAccountMigration = {
     });
     endTrace({ name: TraceName.MoneyMfaSetup, status: 'ok' });
     setStatus('done');
+  },
+  // A timed-out run can still finish on CHOMP; returns whether it did.
+  recheckFailed: async (): Promise<boolean> => {
+    if (status !== 'failed') {
+      return false;
+    }
+    const startedIn = generation;
+    await Engine.context.MoneyAccountLifecycleController.refresh();
+    if (
+      startedIn !== generation ||
+      status !== 'failed' ||
+      isAnyMoneyAccountMigrating() ||
+      !hasMigratedMoneyAccount()
+    ) {
+      return false;
+    }
+    failedAttempts = 0;
+    setStatus('done');
+    return true;
   },
   reset: () => {
     generation += 1;

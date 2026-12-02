@@ -83,6 +83,7 @@ jest.mock('../../../../lib/Money/mfa/moneyAccountMigration', () => {
         return () => listeners.delete(listener);
       },
       start: jest.fn(),
+      recheckFailed: jest.fn(async () => false),
       reset: () => setStatus('not_started'),
       setStatusForTest: setStatus,
     },
@@ -928,6 +929,22 @@ describe('useMoneyMfa', () => {
       result.current.refreshCredentials();
 
       expect(mockRefreshEnrolledCredentials).not.toHaveBeenCalled();
+    });
+
+    it('turns 2-step verification on when a failed setup finished on CHOMP', async () => {
+      jest
+        .mocked(moneyAccountMigration.recheckFailed)
+        .mockResolvedValueOnce(true);
+      const { result } = arrange();
+
+      await act(async () => {
+        result.current.refreshCredentials();
+      });
+
+      expect(moneyMfaStore.getState()).toMatchObject({
+        isMoneyAccountMfaEnabled: true,
+        hasUnseenEnabledConfirmation: true,
+      });
     });
   });
 });
