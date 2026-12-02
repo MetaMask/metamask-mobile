@@ -1057,6 +1057,17 @@ describe('Transactions utils :: getActionKey', () => {
 
     expect(result).toBe(strings('transactions.sent_tokens'));
   });
+
+  it('returns "Funded predictions" for predictKalshiDeposit', async () => {
+    await expect(
+      getActionKey(
+        { type: TransactionType.predictKalshiDeposit },
+        MOCK_ADDRESS1,
+        undefined,
+        MOCK_CHAIN_ID,
+      ),
+    ).resolves.toBe('Funded predictions');
+  });
 });
 
 describe('Transactions utils :: generateTxWithNewTokenAllowance', () => {

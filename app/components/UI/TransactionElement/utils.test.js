@@ -431,7 +431,7 @@ describe('Transaction Element Utils', () => {
         TransactionType.predictDeposit,
         strings('transactions.tx_review_predict_deposit'),
       ],
-      [TransactionType.predictKalshiDeposit, 'Predictions deposit'],
+      [TransactionType.predictKalshiDeposit, 'Funded predictions'],
       [
         TransactionType.predictWithdraw,
         strings('transactions.tx_review_predict_withdraw'),

@@ -1059,7 +1059,6 @@ export default async function decodeTransaction(args) {
       case strings('transactions.tx_review_perps_deposit'):
       case strings('transactions.tx_review_perps_withdraw'):
       case strings('transactions.tx_review_predict_deposit'):
-      case strings('transactions.tx_review_predict_kalshi_deposit'):
       case strings('transactions.tx_review_predict_withdraw'):
       case strings('transactions.money_account_deposit'):
       case strings('transactions.money_account_withdraw'):

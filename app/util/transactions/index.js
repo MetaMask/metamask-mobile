@@ -224,7 +224,7 @@ const actionKeys = {
     'transactions.tx_review_predict_deposit',
   ),
   [TransactionType.predictKalshiDeposit]: strings(
-    'transactions.tx_review_predict_kalshi_deposit',
+    'transactions.tx_review_predict_deposit',
   ),
   [TransactionType.predictClaim]: strings(
     'transactions.tx_review_predict_claim',
