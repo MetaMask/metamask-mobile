@@ -142,6 +142,7 @@ const MoneyVaultCompositionChart = ({
           accessibilityRole="progressbar"
           accessibilityLabel={strings('money.earnings.allocation_loading')}
           className="rounded-md"
+          autoPlay={animationsEnabled}
         />
       </Box>
     );

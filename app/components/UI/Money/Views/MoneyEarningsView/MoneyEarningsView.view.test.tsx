@@ -6,7 +6,8 @@ import {
   within,
   type RenderAPI,
 } from '@testing-library/react-native';
-import { StyleSheet } from 'react-native';
+import { AccessibilityInfo, StyleSheet } from 'react-native';
+import { Skeleton } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../../locales/i18n';
 import Routes from '../../../../../constants/navigation/Routes';
 import Logger from '../../../../../util/Logger';
@@ -861,6 +862,7 @@ describe('MoneyEarningsView', () => {
 
     afterEach(() => {
       clearMoneyAllocationApiMocks();
+      jest.restoreAllMocks();
     });
 
     const renderOnAllocationTab = async () => {
@@ -1054,12 +1056,25 @@ describe('MoneyEarningsView', () => {
     });
 
     it('shows allocation loading state before composition data resolves', async () => {
-      const { findByTestId, getAllByTestId, getByTestId } =
-        await renderOnAllocationTab();
+      const reduceMotionSpy = jest
+        .spyOn(AccessibilityInfo, 'isReduceMotionEnabled')
+        .mockResolvedValue(true);
+      const {
+        findByTestId,
+        getAllByTestId,
+        getByTestId,
+        UNSAFE_getAllByType: getAllByType,
+      } = await renderOnAllocationTab();
+      const loadingBarSkeleton = getAllByType(Skeleton).find(
+        ({ props }) =>
+          props.testID === MoneyVaultCompositionChartTestIds.LOADING,
+      );
 
+      expect(reduceMotionSpy).toHaveBeenCalled();
       expect(
         getByTestId(MoneyVaultCompositionChartTestIds.LOADING),
       ).toBeOnTheScreen();
+      expect(loadingBarSkeleton?.props.autoPlay).toBe(false);
       expect(
         getByTestId(MoneyVaultCompositionHeroTestIds.VALUE_SKELETON),
       ).toBeOnTheScreen();
