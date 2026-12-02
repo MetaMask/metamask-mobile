@@ -286,15 +286,21 @@ jobs:
       # Callers can restrict cache access with `cache-mode`. The node_modules cache handoff
       # needs full access. The Namespace cache is not governed by `cache-mode` and always both
       # restores and commits, so it only runs when the mode is `write`.
+      # Builds with a signer other than dev or UAT never use caches, whoever the caller is.
       - name: Resolve cache mode
         id: cache-mode
         env:
           CACHE_MODE_INPUT: ${{ inputs.cache_mode }}
+          SIGNING_AWS_SECRET: ${{ needs.verify-source.outputs.signing_aws_secret }}
         run: |
           mode="${ACTIONS_CACHE_MODE:-${CACHE_MODE_INPUT:-none}}"
           case "$mode" in
             none|read|write|write-only) ;;
             *) echo "::error::Unknown cache mode '${mode}'"; exit 1 ;;
+          esac
+          case "$SIGNING_AWS_SECRET" in
+            ''|*-dev-signer*|*-uat-signer*) ;;
+            *) mode=none ;;
           esac
           echo "Cache mode: ${mode}"
           echo "mode=${mode}" >> "$GITHUB_OUTPUT"
