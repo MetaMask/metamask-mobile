@@ -39,56 +39,48 @@ describe('EarningsHero', () => {
   });
 
   it('omits the year for a same-year date range', () => {
-    const { getByTestId } = renderHero(
+    const { getByText } = renderHero(
       0,
       '2026-08-25T00:00:00.000Z',
       '2026-11-23T00:00:00.000Z',
     );
 
-    expect(
-      getByTestId(MoneyEarningsViewTestIds.HERO_PERIOD_DATE),
-    ).toHaveTextContent('Aug 25 – Nov 22');
+    expect(getByText('Aug 25 – Nov 22')).toBeOnTheScreen();
   });
 
   it.each(['day', 'week'] as const)(
     'includes the year for a cross-year %s range',
     (granularity) => {
-      const { getByTestId } = renderHero(
+      const { getByText } = renderHero(
         0,
         '2026-12-30T00:00:00.000Z',
         '2027-01-06T00:00:00.000Z',
         granularity,
       );
 
-      expect(
-        getByTestId(MoneyEarningsViewTestIds.HERO_PERIOD_DATE),
-      ).toHaveTextContent('Dec 30, 2026 – Jan 5, 2027');
+      expect(getByText('Dec 30, 2026 – Jan 5, 2027')).toBeOnTheScreen();
     },
   );
 
   it('includes the year for a cross-year monthly range', () => {
-    const { getByTestId } = renderHero(
+    const { getByText } = renderHero(
       0,
       '2026-11-01T00:00:00.000Z',
       '2027-02-01T00:00:00.000Z',
       'month',
     );
 
-    expect(
-      getByTestId(MoneyEarningsViewTestIds.HERO_PERIOD_DATE),
-    ).toHaveTextContent('Nov 2026 – Jan 2027');
+    expect(getByText('Nov 2026 – Jan 2027')).toBeOnTheScreen();
   });
 
   it('omits the year for a same-year monthly range', () => {
-    const { getByTestId } = renderHero(
+    const { getByText } = renderHero(
       0,
       '2026-08-01T00:00:00.000Z',
       '2026-12-01T00:00:00.000Z',
       'month',
     );
 
-    expect(
-      getByTestId(MoneyEarningsViewTestIds.HERO_PERIOD_DATE),
-    ).toHaveTextContent('Aug – Nov');
+    expect(getByText('Aug – Nov')).toBeOnTheScreen();
   });
 });

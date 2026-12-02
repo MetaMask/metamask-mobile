@@ -26,6 +26,7 @@ import type NetInfoMock from '../../../../../__mocks__/@react-native-community/n
 import {
   FlatList,
   processColor,
+  Share,
   StyleSheet,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
@@ -68,6 +69,10 @@ import { EVENT_LIST_LIVE_MARKET_BUDGET } from './internal/EventMarketList';
 // eslint-disable-next-line import-x/no-namespace -- spy on the named `GameEventHeader` export
 import * as EventHeaders from './internal/EventHeaders';
 import { TOP_CHART_MARKET_LIMIT } from './internal/selectTopChartMarkets';
+import {
+  buildPredictEventShareUrl,
+  COPY_TO_PASTEBOARD_ACTIVITY,
+} from './internal/usePredictNextEventShare';
 
 const venueId = 'kalshi' as PredictVenueId;
 const eventId = 'event-1' as PredictEntityId;
@@ -358,6 +363,9 @@ describe('PredictEventScreen', () => {
     );
     expect(
       view.queryByTestId(PredictEventScreenTestIds.STANDARD_HEADER),
+    ).not.toBeOnTheScreen();
+    expect(
+      view.queryByTestId(PredictEventScreenTestIds.SHARE_BUTTON),
     ).not.toBeOnTheScreen();
   });
 
@@ -2359,6 +2367,32 @@ describe('PredictEventScreen', () => {
     ).toHaveTextContent('Politics');
   });
 
+  it('translates canonical category IDs in the standard Event header', async () => {
+    resolveEvent(createEvent({ category: 'science-and-technology' }));
+    const view = renderPredictEventScreen(routeParams);
+
+    const header = await view.findByTestId(
+      PredictEventScreenTestIds.STANDARD_HEADER,
+    );
+
+    expect(
+      within(header).getByTestId(PredictEventScreenTestIds.CATEGORY),
+    ).toHaveTextContent('Science and technology');
+  });
+
+  it('formats unknown kebab-case category IDs in the standard Event header', async () => {
+    resolveEvent(createEvent({ category: 'climate-and-weather' }));
+    const view = renderPredictEventScreen(routeParams);
+
+    const header = await view.findByTestId(
+      PredictEventScreenTestIds.STANDARD_HEADER,
+    );
+
+    expect(
+      within(header).getByTestId(PredictEventScreenTestIds.CATEGORY),
+    ).toHaveTextContent('Climate and weather');
+  });
+
   it('hides the category line when the standard Event has none', async () => {
     resolveEvent(createEvent({ category: undefined }));
     const view = renderPredictEventScreen(routeParams);
@@ -2378,16 +2412,19 @@ describe('PredictEventScreen', () => {
     ).toBeOnTheScreen();
   });
 
-  it('hides the category line when the standard Event category is empty', async () => {
-    resolveEvent(createEvent({ category: '' }));
-    const view = renderPredictEventScreen(routeParams);
+  it.each(['', '   '])(
+    'hides the category line when the standard Event category is blank (%p)',
+    async (category) => {
+      resolveEvent(createEvent({ category }));
+      const view = renderPredictEventScreen(routeParams);
 
-    await view.findByTestId(PredictEventScreenTestIds.STANDARD_HEADER);
+      await view.findByTestId(PredictEventScreenTestIds.STANDARD_HEADER);
 
-    expect(
-      view.queryByTestId(PredictEventScreenTestIds.CATEGORY),
-    ).not.toBeOnTheScreen();
-  });
+      expect(
+        view.queryByTestId(PredictEventScreenTestIds.CATEGORY),
+      ).not.toBeOnTheScreen();
+    },
+  );
 
   it('omits a standard Event image after it fails to load', async () => {
     resolveEvent();
@@ -2450,6 +2487,9 @@ describe('PredictEventScreen', () => {
     expect(
       view.queryByTestId(PredictEventScreenTestIds.LOADING),
     ).not.toBeOnTheScreen();
+    expect(
+      view.queryByTestId(PredictEventScreenTestIds.SHARE_BUTTON),
+    ).not.toBeOnTheScreen();
   });
 
   it('retries only the immutable Event query after a blocking error', async () => {
@@ -2502,6 +2542,168 @@ describe('PredictEventScreen', () => {
     await waitFor(() =>
       expect(view.getByTestId(PredictHomeTestIds.HOME)).toBeOnTheScreen(),
     );
+  });
+
+  describe('header share action', () => {
+    let shareSpy: jest.SpyInstance;
+
+    beforeEach(() => {
+      shareSpy = jest.spyOn(Share, 'share');
+    });
+
+    afterEach(() => {
+      shareSpy.mockRestore();
+    });
+
+    it('shares a standard Event deep link from the header and shows the copied toast on pasteboard copy', async () => {
+      shareSpy.mockResolvedValue({
+        action: Share.sharedAction,
+        activityType: COPY_TO_PASTEBOARD_ACTIVITY,
+      });
+      resolveEvent(createEvent({ rules: 'Event-only rule.' }));
+      const view = renderPredictEventScreen(routeParams);
+      const header = await view.findByTestId(
+        PredictEventScreenTestIds.STANDARD_HEADER,
+      );
+      const headerButtons = within(header)
+        .getAllByTestId(
+          new RegExp(
+            `^(${PredictEventScreenTestIds.EVENT_RULES_BUTTON}|${PredictEventScreenTestIds.SHARE_BUTTON})$`,
+          ),
+        )
+        .map((node) => node.props.testID);
+      const shareButton = within(header).getByTestId(
+        PredictEventScreenTestIds.SHARE_BUTTON,
+      );
+      const expectedUrl = buildPredictEventShareUrl(venueId, eventId);
+
+      expect(headerButtons).toEqual([
+        PredictEventScreenTestIds.EVENT_RULES_BUTTON,
+        PredictEventScreenTestIds.SHARE_BUTTON,
+      ]);
+      expect(shareButton).toHaveProp('accessibilityLabel', 'Share');
+
+      await act(async () => {
+        fireEvent.press(shareButton);
+      });
+
+      expect(shareSpy).toHaveBeenCalledWith(
+        {
+          url: expectedUrl,
+          message: 'Check out this prediction market on MetaMask',
+        },
+        {},
+      );
+      expect(view.showToast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          labelOptions: [{ label: 'Copied to clipboard', isBold: true }],
+          hasNoTimeout: false,
+        }),
+      );
+    });
+
+    it('shares a Game Event deep link from the title header with Share rightmost', async () => {
+      shareSpy.mockResolvedValue({
+        action: Share.sharedAction,
+        activityType: 'com.apple.UIKit.activity.Message',
+      });
+      resolveEvent({
+        ...createGameEvent(),
+        rules: 'Game rule.',
+      });
+      const view = renderPredictEventScreen(routeParams);
+      await view.findByTestId(PredictEventScreenTestIds.GAME_HEADER);
+      const headerButtons = view
+        .getAllByTestId(
+          new RegExp(
+            `^(${PredictEventScreenTestIds.EVENT_RULES_BUTTON}|${PredictEventScreenTestIds.SHARE_BUTTON})$`,
+          ),
+        )
+        .map((node) => node.props.testID);
+      const expectedUrl = buildPredictEventShareUrl(venueId, eventId);
+
+      expect(headerButtons).toEqual([
+        PredictEventScreenTestIds.EVENT_RULES_BUTTON,
+        PredictEventScreenTestIds.SHARE_BUTTON,
+      ]);
+
+      await act(async () => {
+        fireEvent.press(
+          view.getByTestId(PredictEventScreenTestIds.SHARE_BUTTON),
+        );
+      });
+
+      expect(shareSpy).toHaveBeenCalledWith(
+        {
+          url: expectedUrl,
+          message: 'Check out this prediction market on MetaMask',
+        },
+        {},
+      );
+      expect(view.showToast).not.toHaveBeenCalled();
+    });
+
+    it('places Share rightmost in the glass header when brand refresh is enabled', async () => {
+      shareSpy.mockResolvedValue({ action: Share.dismissedAction });
+      resolveEvent(createEvent({ rules: 'Event-only rule.' }));
+      const view = renderPredictEventScreen(routeParams, {
+        remoteFeatureFlags: {
+          predictBrandRefresh: {
+            enabled: true,
+            featureVersion: '1.0.0',
+            minimumVersion: '0.0.1',
+          },
+        },
+      });
+      const header = await view.findByTestId(
+        PredictEventScreenTestIds.STANDARD_HEADER,
+      );
+      const headerButtons = within(header)
+        .getAllByTestId(
+          new RegExp(
+            `^(${PredictEventScreenTestIds.EVENT_RULES_BUTTON}|${PredictEventScreenTestIds.SHARE_BUTTON})$`,
+          ),
+        )
+        .map((node) => node.props.testID);
+      const expectedUrl = buildPredictEventShareUrl(venueId, eventId);
+
+      expect(headerButtons).toEqual([
+        PredictEventScreenTestIds.EVENT_RULES_BUTTON,
+        PredictEventScreenTestIds.SHARE_BUTTON,
+      ]);
+
+      await act(async () => {
+        fireEvent.press(
+          within(header).getByTestId(PredictEventScreenTestIds.SHARE_BUTTON),
+        );
+      });
+
+      expect(shareSpy).toHaveBeenCalledWith(
+        {
+          url: expectedUrl,
+          message: 'Check out this prediction market on MetaMask',
+        },
+        {},
+      );
+    });
+
+    it('ignores a rejected native share sheet without showing a toast', async () => {
+      shareSpy.mockRejectedValue(new Error('Share failed'));
+      resolveEvent(createEvent());
+      const view = renderPredictEventScreen(routeParams);
+      const header = await view.findByTestId(
+        PredictEventScreenTestIds.STANDARD_HEADER,
+      );
+
+      await act(async () => {
+        fireEvent.press(
+          within(header).getByTestId(PredictEventScreenTestIds.SHARE_BUTTON),
+        );
+      });
+
+      expect(shareSpy).toHaveBeenCalledTimes(1);
+      expect(view.showToast).not.toHaveBeenCalled();
+    });
   });
 
   describe('live market scope', () => {

@@ -470,6 +470,7 @@ const SocialV1ViewContent: React.FC = () => {
     openComposer({
       composerEntry: SocialEvent.ComposerEntry.SOCIAL_FEED,
       analyticsSource,
+      postTrigger: SocialEvent.PostTrigger.FEED_POST_BUTTON,
     });
   }, [analyticsSource, openComposer]);
 
@@ -984,7 +985,7 @@ const SocialV1ViewContent: React.FC = () => {
                   'wallet.rewards_accessibility_label',
                 )}
                 testID={SocialV1ViewSelectorsIDs.REWARDS_BUTTON}
-                twClassName="bg-transparent"
+                className="bg-transparent"
               />
               <ButtonIcon
                 iconName={IconName.FeedPost}
@@ -992,7 +993,7 @@ const SocialV1ViewContent: React.FC = () => {
                 size={ButtonIconSize.Md}
                 onPress={handleOpenComposer}
                 testID={SocialV1ViewSelectorsIDs.PLUS_BUTTON}
-                twClassName="bg-transparent"
+                className="bg-transparent"
               />
             </SocialHeaderGlassSurface>
           }
@@ -1001,7 +1002,7 @@ const SocialV1ViewContent: React.FC = () => {
 
         {showNotificationsBanner && (
           <Box style={{ paddingTop: headerInset }}>
-            <Box twClassName="px-4 pt-2">
+            <Box className="px-4 pt-2">
               <BannerAlert
                 severity={BannerAlertSeverity.Info}
                 description={strings(
@@ -1018,7 +1019,7 @@ const SocialV1ViewContent: React.FC = () => {
           </Box>
         )}
 
-        <Box twClassName="flex-1">
+        <Box className="flex-1">
           <TabView
             navigationState={navigationState}
             renderScene={renderScene}

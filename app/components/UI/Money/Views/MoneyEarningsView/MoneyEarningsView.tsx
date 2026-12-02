@@ -8,6 +8,7 @@ import { useSelector } from 'react-redux';
 import { Box } from '@metamask/design-system-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { strings } from '../../../../../../locales/i18n';
+import { useScreenTransitionComplete } from '../../../../hooks/useScreenTransitionComplete';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
 import TabsBar from '../../../../../component-library/components-temp/Tabs/TabsBar';
 import type { TabItem } from '../../../../../component-library/components-temp/Tabs/TabsBar/TabsBar.types';
@@ -19,6 +20,7 @@ import type {
 } from '../../types/navigation';
 import { MoneyEarningsViewTestIds } from './MoneyEarningsView.testIds';
 import EarningsTab from './EarningsTab';
+import ApyTab from './ApyTab';
 import AllocationTab from './AllocationTab';
 import MoneyEarningsFooter from './MoneyEarningsFooter';
 
@@ -29,14 +31,16 @@ type MoneyEarningsTabItem = TabItem & { key: MoneyEarningsTab };
 const getInitialActiveTab = (
   requestedTab: MoneyEarningsTab | undefined,
 ): MoneyEarningsTab =>
-  requestedTab === 'allocation' || requestedTab === 'earnings'
+  requestedTab === 'allocation' ||
+  requestedTab === 'apy' ||
+  requestedTab === 'earnings'
     ? requestedTab
     : 'earnings';
 
 const isEnabledTab = (
   tab: MoneyEarningsTab,
-): tab is Extract<MoneyEarningsTab, 'earnings' | 'allocation'> =>
-  tab === 'earnings' || tab === 'allocation';
+): tab is Extract<MoneyEarningsTab, 'earnings' | 'apy' | 'allocation'> =>
+  tab === 'earnings' || tab === 'apy' || tab === 'allocation';
 
 const MoneyEarningsView = (): React.ReactElement => {
   const navigation = useNavigation<AppNavigationProp>();
@@ -44,6 +48,7 @@ const MoneyEarningsView = (): React.ReactElement => {
   const isGlassHeader = useSelector(selectMoneyBrandRefreshEnabled);
   const { params } = useRoute<MoneyEarningsRoute>();
   const initialActiveTab = getInitialActiveTab(params?.activeTab);
+  const isScreenTransitionComplete = useScreenTransitionComplete();
   const [activeTab, setActiveTab] =
     useState<MoneyEarningsTab>(initialActiveTab);
 
@@ -59,7 +64,6 @@ const MoneyEarningsView = (): React.ReactElement => {
         key: 'apy',
         label: strings('money.earnings.tab_apy'),
         content: null,
-        isDisabled: true,
         testID: MoneyEarningsViewTestIds.TAB_APY,
       },
       {
@@ -114,7 +118,14 @@ const MoneyEarningsView = (): React.ReactElement => {
           testID={MoneyEarningsViewTestIds.EARNINGS_PANEL}
           className="flex-1"
         >
-          <EarningsTab />
+          <EarningsTab
+            isScreenTransitionComplete={isScreenTransitionComplete}
+          />
+        </Box>
+      ) : null}
+      {activeTab === 'apy' ? (
+        <Box testID={MoneyEarningsViewTestIds.APY_PANEL} twClassName="flex-1">
+          <ApyTab isScreenTransitionComplete={isScreenTransitionComplete} />
         </Box>
       ) : null}
       {activeTab === 'allocation' ? (
@@ -122,7 +133,9 @@ const MoneyEarningsView = (): React.ReactElement => {
           testID={MoneyEarningsViewTestIds.ALLOCATION_PANEL}
           className="flex-1"
         >
-          <AllocationTab />
+          <AllocationTab
+            isScreenTransitionComplete={isScreenTransitionComplete}
+          />
         </Box>
       ) : null}
       <MoneyEarningsFooter />

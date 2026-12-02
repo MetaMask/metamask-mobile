@@ -145,13 +145,19 @@ describe('BridgeTimeRow', () => {
     expect(queryByText('1 min')).toBeNull();
   });
 
-  it('renders "Less than 1 min" for moneyAccountDeposit when duration is up to 30 seconds or same-chain', () => {
-    useTransactionPayTotalsMock.mockReturnValue({
-      estimatedDuration: 20,
-    } as TransactionPayTotals);
+  it.each([
+    TransactionType.moneyAccountDeposit,
+    TransactionType.membershipSubscription,
+  ])(
+    'renders "Less than 1 min" for %s when duration is up to 30 seconds or same-chain',
+    (type) => {
+      useTransactionPayTotalsMock.mockReturnValue({
+        estimatedDuration: 20,
+      } as TransactionPayTotals);
 
-    const { getByText } = render({ type: TransactionType.moneyAccountDeposit });
+      const { getByText } = render({ type });
 
-    expect(getByText('Less than 1 min')).toBeOnTheScreen();
-  });
+      expect(getByText('Less than 1 min')).toBeOnTheScreen();
+    },
+  );
 });

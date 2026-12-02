@@ -67,7 +67,7 @@ const CryptoMoversPillItem: React.FC<CryptoMoversPillItemProps> = ({
         <BadgeWrapper
           position={BadgeWrapperPosition.BottomRight}
           badge={
-            <BadgeNetwork src={networkBadgeImageSource} twClassName="h-4 w-4" />
+            <BadgeNetwork src={networkBadgeImageSource} className="size-4" />
           }
         >
           <TrendingTokenLogo

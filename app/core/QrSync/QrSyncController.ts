@@ -345,11 +345,14 @@ export class QrSyncController extends BaseController<
   }
 
   /**
-   * Terminates an in-progress session and notifies the extension.
-   * No-op when the session is already idle, completed, or failed.
+   * Cancels an in-progress sync: notifies the extension when a peer session
+   * is attached, then clears local controller state. When there is no client
+   * (e.g. waiting UI after SYNC_COMPLETED tore the channel down), still clears
+   * local state so the waiting screen can leave device-linked presentation.
    */
   public cancelSession(): void {
     if (this.client === null) {
+      this.clearControllerState();
       return;
     }
 
