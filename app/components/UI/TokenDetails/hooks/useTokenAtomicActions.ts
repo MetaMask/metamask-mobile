@@ -179,7 +179,7 @@ export const useHandleOnBuy = ({
         .build(),
     );
 
-    goToBuy({ assetId }, { buyFlowOrigin: 'tokenInfo' });
+    void goToBuy({ assetId }, { buyFlowOrigin: 'tokenInfo' });
   }, [
     store,
     token,
