@@ -2231,10 +2231,6 @@ describe('App', () => {
       });
     });
 
-    // Mounting the full App (Engine init, every controller, navigation) and
-    // rendering the modal sheet is the heaviest path in this suite; on loaded
-    // CI shards it can exceed the 5s default, so this boundary gets its own
-    // budget.
     it('renders RampsServiceDisruptionModal sheet', async () => {
       const { getByTestId } = renderAppWithModal(
         Routes.SHEET.RAMPS_SERVICE_DISRUPTION_MODAL,
@@ -2245,7 +2241,7 @@ describe('App', () => {
           getByTestId('mock-ramps-service-disruption-modal'),
         ).toBeOnTheScreen();
       });
-    }, 30000);
+    });
 
     it('renders WalletActions modal', async () => {
       const { getByTestId } = renderAppWithModal(Routes.MODAL.WALLET_ACTIONS);
