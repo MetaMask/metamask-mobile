@@ -41,13 +41,22 @@ jest.mock('react-redux', () => ({
 
 const mockReceivePress = jest.fn();
 const mockUseWalletHomeOnboardingChecklistReceivePress = jest.fn(
-  () => mockReceivePress,
+  (_options?: {
+    source?: string;
+    caller?: string;
+    buttonLabel?: string;
+    location?: ActionLocation;
+    onNavigated?: () => void;
+  }) => mockReceivePress,
 );
 jest.mock(
   '../WalletHomeOnboardingSteps/useWalletHomeOnboardingChecklistReceivePress',
   () => ({
-    useWalletHomeOnboardingChecklistReceivePress: (...args: unknown[]) =>
-      mockUseWalletHomeOnboardingChecklistReceivePress(...args),
+    useWalletHomeOnboardingChecklistReceivePress: (
+      options?: Parameters<
+        typeof mockUseWalletHomeOnboardingChecklistReceivePress
+      >[0],
+    ) => mockUseWalletHomeOnboardingChecklistReceivePress(options),
   }),
 );
 
@@ -115,11 +124,12 @@ describe('useWalletHomeFundingListActions', () => {
 
   it('tracks HOME_FUNDING_OPTION_CLICKED receive when onNavigated runs', () => {
     renderHook(() => useWalletHomeFundingListActions());
-    const { onNavigated } =
-      mockUseWalletHomeOnboardingChecklistReceivePress.mock.calls[0][0];
+    const options =
+      mockUseWalletHomeOnboardingChecklistReceivePress.mock.calls[0]?.[0];
+    expect(options?.onNavigated).toEqual(expect.any(Function));
 
     act(() => {
-      onNavigated();
+      options?.onNavigated?.();
     });
 
     expect(mockCreateEventBuilder).toHaveBeenCalledWith(

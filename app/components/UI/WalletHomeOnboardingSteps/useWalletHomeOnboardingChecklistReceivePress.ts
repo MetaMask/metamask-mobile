@@ -16,8 +16,11 @@ import { AddressListViewedSource } from '../../../util/analytics/addressListView
 import { useAnalytics } from '../../hooks/useAnalytics/useAnalytics';
 import { navigateToReceiveAddressList } from '../../Views/MultichainAccounts/AddressList/navigateToReceiveAddressList';
 
+type AddressListViewedSourceValue =
+  (typeof AddressListViewedSource)[keyof typeof AddressListViewedSource];
+
 export interface UseWalletHomeReceivePressOptions {
-  source?: string;
+  source?: AddressListViewedSourceValue;
   caller?: string;
   buttonLabel?: string;
   location?: ActionLocation;
