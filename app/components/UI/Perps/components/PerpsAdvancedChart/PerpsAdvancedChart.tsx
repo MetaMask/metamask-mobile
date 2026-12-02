@@ -624,6 +624,7 @@ const PerpsAdvancedChart: React.FC<PerpsAdvancedChartProps> = ({
       volumeOverlay={false}
       hidePaneSeparator
       priceDecimals={priceDecimals}
+      priceCurrencySymbol="$"
       gridLineColorOverride={colors.border.muted}
       isLoading={isLoading}
       skeletonVariant="candles"

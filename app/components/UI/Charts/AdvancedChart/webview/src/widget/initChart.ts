@@ -40,6 +40,7 @@ import {
   getThemeLineColor,
   getThemeLastPriceLineColor,
 } from './theme';
+import { HIDDEN_GRID_COLOR } from './visualOverrides';
 import { installTradingViewExternalOpenBridge } from './externalLinkBridge';
 
 /**
@@ -118,7 +119,8 @@ function buildWidgetOverrides(
   return {
     'paneProperties.background': theme.backgroundColor,
     'paneProperties.backgroundType': 'solid',
-    'paneProperties.vertGridProperties.color': gridLineColor,
+    // Horizontal price levels only, like the native price axis.
+    'paneProperties.vertGridProperties.color': HIDDEN_GRID_COLOR,
     'paneProperties.horzGridProperties.color': gridLineColor,
     'scalesProperties.lineColor': theme.backgroundColor,
     'scalesProperties.textColor': theme.textColor,

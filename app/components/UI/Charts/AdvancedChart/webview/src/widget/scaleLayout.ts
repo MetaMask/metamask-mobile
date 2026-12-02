@@ -20,6 +20,7 @@ import {
 } from '../core/state';
 import type { ChartType, TVChartingLibraryWidget } from '../core/types';
 import { getThemeLastPriceLineColor } from './theme';
+import { HIDDEN_GRID_COLOR } from './visualOverrides';
 
 const PANE_TOP_MARGIN = 12;
 const PANE_BOTTOM_MARGIN = 8;
@@ -42,7 +43,8 @@ function buildScaleLayoutOverrides(): Record<string, unknown> {
     'scalesProperties.showPriceScaleCrosshairLabel': true,
     'scalesProperties.showTimeScaleCrosshairLabel': true,
     'mainSeriesProperties.showPriceLine': !getHasExplicitCurrentPriceLine(),
-    'paneProperties.vertGridProperties.color': gridLineColor,
+    // Horizontal price levels only, like the native price axis.
+    'paneProperties.vertGridProperties.color': HIDDEN_GRID_COLOR,
     'paneProperties.horzGridProperties.color': gridLineColor,
     'paneProperties.topMargin': PANE_TOP_MARGIN,
     'paneProperties.bottomMargin': PANE_BOTTOM_MARGIN,

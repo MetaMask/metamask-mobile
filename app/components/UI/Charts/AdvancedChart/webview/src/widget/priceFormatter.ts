@@ -80,15 +80,25 @@ export function formatPriceWithConfiguredDecimals(
   }).format(rounded);
 }
 
-/**
- * Formats a price for the TV built-in price scale + crosshair label. Zero-
- * safe. Numbers below 0.0001 use subscript notation; others use Intl decimal.
- */
-export function formatCrosshairPrice(price: unknown): string {
-  if (price === undefined || price === null || Number.isNaN(Number(price))) {
-    return '';
-  }
-  const p = Number(price);
+export function getConfiguredCurrencySymbol(): string | null {
+  const symbol = window.CONFIG?.priceCurrencySymbol;
+  return typeof symbol === 'string' && symbol.length > 0 ? symbol : null;
+}
+
+/** `1,710.00` → `1,710`, `0.9950` → `0.995`. */
+function trimTrailingZeros(label: string): string {
+  return label.replace(/\.(\d*?)0+$/, (_, kept: string) =>
+    kept ? `.${kept}` : '',
+  );
+}
+
+function withCurrencySymbol(label: string, symbol: string): string {
+  return label.startsWith('-')
+    ? `-${symbol}${label.slice(1)}`
+    : `${symbol}${label}`;
+}
+
+function formatPlainPrice(p: number): string {
   if (p === 0) return '0.00';
   const abs = Math.abs(p);
   const sub = formatSubscriptNotation(abs);
@@ -104,6 +114,27 @@ export function formatCrosshairPrice(price: unknown): string {
     minimumFractionDigits: 2,
     maximumFractionDigits: abs >= 1 ? 2 : 4,
   }).format(p);
+}
+
+/**
+ * Formats a price for the TV built-in price scale + crosshair label. Zero-
+ * safe. Numbers below 0.0001 use subscript notation; others use Intl decimal.
+ * With `CONFIG.priceCurrencySymbol`, labels match the native price axis:
+ * symbol first, trailing zeros dropped.
+ */
+export function formatCrosshairPrice(price: unknown): string {
+  if (price === undefined || price === null || Number.isNaN(Number(price))) {
+    return '';
+  }
+  const label = formatPlainPrice(Number(price));
+  const symbol = getConfiguredCurrencySymbol();
+  if (!symbol) return label;
+  // Subscript labels end in significant digits, never padding zeros.
+  const isSubscript = /[₀-₉]/.test(label);
+  return withCurrencySymbol(
+    isSubscript ? label : trimTrailingZeros(label),
+    symbol,
+  );
 }
 
 interface TVSymbolInfo {
@@ -130,7 +161,8 @@ export function advancedChartPriceFormatterFactory(
   if (
     !window.CONFIG ||
     (!window.CONFIG.useSubscriptPriceFormat &&
-      getConfiguredPriceDecimals() === null)
+      getConfiguredPriceDecimals() === null &&
+      getConfiguredCurrencySymbol() === null)
   ) {
     return null;
   }

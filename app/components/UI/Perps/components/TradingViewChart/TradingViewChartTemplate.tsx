@@ -568,15 +568,20 @@ export const createTradingViewChartTemplate = (
                             // This prevents duplicate Y-axis labels when zoomed in while maintaining
                             // consistency with header and pills at normal zoom levels
 
-                            if (price === 0) return '0';
-                            if (isNaN(price)) return '0';
+                            // Dollar sign on every scale label, like the native price axis on
+                            // token details and the Social position sheet ($1,710, $0.995).
+                            const withUsdSymbol = (label) =>
+                                label.charAt(0) === '-' ? '-$' + label.slice(1) : '$' + label;
+
+                            if (price === 0) return '$0';
+                            if (isNaN(price)) return '$0';
 
                             // For the current price line label, use universal formatting to match header
                             // TradingView ignores axisLabelFormatter on price lines, so we detect the
                             // current price value here and apply consistent formatting
                             if (window.currentPriceNumeric !== undefined &&
                                 Math.abs(price - window.currentPriceNumeric) < 0.0000001) {
-                                return window.formatPriceUniversal(price);
+                                return withUsdSymbol(window.formatPriceUniversal(price));
                             }
 
                             const absPrice = Math.abs(price);
@@ -623,7 +628,9 @@ export const createTradingViewChartTemplate = (
                             const formatter = window.getCachedFormatter(finalDecimals);
                             const formatted = formatter.format(formattedValue);
                             // Strip trailing zeros to match header formatting
-                            return formatted.replace(/(\\.[0-9]*?)0+$/, '$1').replace(/\\.$/, '');
+                            return withUsdSymbol(
+                                formatted.replace(/(\\.[0-9]*?)0+$/, '$1').replace(/\\.$/, '')
+                            );
                         },
                         timeFormatter: (time) => {
                             // Format time in user's local timezone for crosshair labels
@@ -631,7 +638,8 @@ export const createTradingViewChartTemplate = (
                         }
                     },
                     grid: {
-                        vertLines: { color: '${theme.colors.border.muted}' },
+                        // Horizontal price levels only, like the native price axis.
+                        vertLines: { visible: false },
                         horzLines: { color: '${theme.colors.border.muted}' },
                     },
                     timeScale: {

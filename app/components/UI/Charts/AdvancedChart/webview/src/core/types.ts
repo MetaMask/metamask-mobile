@@ -114,6 +114,11 @@ export interface ChartConfig {
   indicatorDefinitions?: IndicatorDefinitionsCfg;
   useSubscriptPriceFormat?: boolean;
   priceDecimals?: number | null;
+  /**
+   * When set, price labels read like the native price axis: prefixed with
+   * this symbol and without trailing zeros (`$1,710`, `€0.995`).
+   */
+  priceCurrencySymbol?: string | null;
   visualOverrides?: VisualOverridesConfigInline;
   /** Optional sub-pane height ratio in (0, 1] for RSI/MACD sub-panes. */
   subPaneHeightRatio?: number;

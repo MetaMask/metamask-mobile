@@ -721,6 +721,13 @@ export interface AdvancedChartProps {
    */
   priceDecimals?: number;
 
+  /**
+   * When set, the price scale, last-value pill, and crosshair price read like
+   * the native price axis: prefixed with this symbol and without trailing
+   * zeros (`$1,710`, `€0.995`). Omit to keep unprefixed TradingView labels.
+   */
+  priceCurrencySymbol?: string;
+
   /** Callback when chart is ready */
   onChartReady?: () => void;
   /**

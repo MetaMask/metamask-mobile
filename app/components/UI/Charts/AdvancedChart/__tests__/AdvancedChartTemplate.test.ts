@@ -29,6 +29,29 @@ describe('createAdvancedChartTemplate', () => {
     expect(html).toContain('priceDecimals: 4');
   });
 
+  it('defaults priceCurrencySymbol to null in CONFIG', () => {
+    const html = createAdvancedChartTemplate(mockTheme);
+
+    expect(html).toContain('priceCurrencySymbol: null');
+  });
+
+  it('bakes priceCurrencySymbol as a quoted string when provided', () => {
+    const html = createAdvancedChartTemplate(mockTheme, {
+      priceCurrencySymbol: '€',
+    });
+
+    expect(html).toContain('priceCurrencySymbol: "€"');
+  });
+
+  it('escapes markup in priceCurrencySymbol', () => {
+    const html = createAdvancedChartTemplate(mockTheme, {
+      priceCurrencySymbol: '</script>',
+    });
+
+    expect(html).not.toContain('priceCurrencySymbol: "</script>"');
+    expect(html).toContain('priceCurrencySymbol: "\\u003c/script>"');
+  });
+
   it('uses current-price override for the last-close label background', () => {
     const currentPriceColor = '#ffffff0a';
 
