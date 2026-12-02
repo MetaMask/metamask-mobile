@@ -233,7 +233,7 @@ describe('PredictEventScreen for an Up/Down window', () => {
       expect(
         view.queryByTestId(PredictEventScreenTestIds.CATEGORY),
       ).not.toBeOnTheScreen();
-      expect(view.queryByText('crypto')).not.toBeOnTheScreen();
+      expect(view.queryByText('Crypto')).not.toBeOnTheScreen();
       expect(
         view.getByTestId(PredictEventScreenTestIds.TITLE),
       ).toHaveTextContent('Bitcoin up or down');
@@ -249,7 +249,7 @@ describe('PredictEventScreen for an Up/Down window', () => {
 
       expect(
         await view.findByTestId(PredictEventScreenTestIds.CATEGORY),
-      ).toHaveTextContent('crypto');
+      ).toHaveTextContent('Crypto');
       expect(
         view.queryByTestId(PredictEventScreenTestIds.WINDOW_END),
       ).not.toBeOnTheScreen();
@@ -261,7 +261,7 @@ describe('PredictEventScreen for an Up/Down window', () => {
 
       expect(
         await view.findByTestId(PredictEventScreenTestIds.CATEGORY),
-      ).toHaveTextContent('crypto');
+      ).toHaveTextContent('Crypto');
       expect(
         view.queryByTestId(PredictEventScreenTestIds.WINDOW_END),
       ).not.toBeOnTheScreen();

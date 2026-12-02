@@ -4202,6 +4202,14 @@
       "your_positions": "Your positions",
       "game_lines": "Game Lines",
       "outcomes": "Outcomes",
+      "categories": {
+        "sports": "Sports",
+        "politics": "Politics",
+        "financials": "Financials",
+        "entertainment": "Entertainment",
+        "science_and_technology": "Science and technology",
+        "crypto": "Crypto"
+      },
       "view_all_markets": "View all {{count}} markets",
       "standard_outcome_accessibility_label": "{{title}}, {{outcome}} {{price}}",
       "card_closes": "Closes {{date}}",
