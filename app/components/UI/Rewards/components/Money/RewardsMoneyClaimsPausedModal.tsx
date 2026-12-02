@@ -185,6 +185,7 @@ const RewardsMoneyClaimsPausedModal: React.FC<
       params: {
         newTabUrl: termsUrl,
         timestamp: Date.now(),
+        fromRewards: true,
       },
     });
   }, [navigation, termsUrl]);
