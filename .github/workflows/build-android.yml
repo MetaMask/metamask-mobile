@@ -8,7 +8,7 @@ on:
         required: true
         type: string
       environment:
-        description: 'Build environment / track. Must be one of: exp, beta, rc, prod.'
+        description: 'Build environment / track. Must be one of: exp, beta, rc.'
         required: true
         type: string
       upload_to_sentry:
@@ -45,7 +45,6 @@ on:
         required: true
         type: choice
         options:
-          - prod
           - rc
           - beta
           - exp
@@ -68,8 +67,7 @@ on:
 permissions:
   contents: read
 
-# Builds from this workflow can be signed with the RC or production signer, so they must not
-# restore caches.
+# Builds from this workflow can be signed with the RC signer, so they must not restore caches.
 cache-mode: none
 
 jobs:
@@ -82,8 +80,8 @@ jobs:
           ENVIRONMENT: ${{ inputs.environment }}
         run: |
           case "$ENVIRONMENT" in
-            exp|beta|rc|prod) echo "✅ environment=$ENVIRONMENT is allowed" ;;
-            *) echo "::error::Invalid environment '$ENVIRONMENT'. Must be one of: exp, beta, rc, prod"; exit 1 ;;
+            exp|beta|rc) echo "✅ environment=$ENVIRONMENT is allowed" ;;
+            *) echo "::error::Invalid environment '$ENVIRONMENT'. Must be one of: exp, beta, rc"; exit 1 ;;
           esac
 
   generate-build-version:
