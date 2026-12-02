@@ -703,7 +703,7 @@ describe('usePredictPositions', () => {
       const view = renderHook(() => usePredictPositions(), {
         wrapper: Wrapper,
       });
-      return { ...view, invalidateQueries };
+      return { ...view, invalidateQueries, queryClient };
     };
 
     // The provider ends settling inside the positions read that sees the fill
@@ -802,6 +802,80 @@ describe('usePredictPositions', () => {
 
       expect(mockGetPositions).toHaveBeenCalledTimes(2);
       expectSingleBalanceRefresh(invalidateQueries);
+    });
+
+    it('starts polling an already-mounted idle query when an order invalidates positions, then stops once settled', async () => {
+      const filled = createPosition('filled-after-mount');
+      const { result, invalidateQueries, queryClient } = renderPositions();
+      await advance(0);
+
+      expect(mockGetPositions).toHaveBeenCalledTimes(1);
+      expect(result.current.data).toEqual([]);
+
+      // Stay idle while no order is settling
+      await advance(POLL_INTERVAL * 3);
+      expect(mockGetPositions).toHaveBeenCalledTimes(1);
+
+      // Order completes while query is already mounted -> settling turns on and
+      // invalidateOrderQueries / order-confirmed invalidates positions
+      let settling = true;
+      mockIsPositionsSettling.mockImplementation(() => settling);
+      await act(async () => {
+        await queryClient.invalidateQueries({
+          queryKey: ['predict', 'positions'],
+        });
+      });
+      await advance(0);
+
+      expect(mockGetPositions).toHaveBeenCalledTimes(2);
+      expect(result.current.data).toEqual([]);
+
+      // Polls within one settling interval
+      await advance(POLL_INTERVAL);
+      expect(mockGetPositions).toHaveBeenCalledTimes(3);
+
+      // Next poll sees the fill and stops settling
+      invalidateQueries.mockClear();
+      mockGetPositions.mockImplementationOnce(async () => {
+        settling = false;
+        return [filled];
+      });
+      await advance(POLL_INTERVAL);
+
+      expect(result.current.data).toEqual([filled]);
+      expectSingleBalanceRefresh(invalidateQueries);
+
+      const fetchesAfterSettling = mockGetPositions.mock.calls.length;
+      await advance(POLL_INTERVAL * 5);
+      expect(mockGetPositions).toHaveBeenCalledTimes(fetchesAfterSettling);
+    });
+
+    it('runs one final refetch when settling times out before a re-render so a hidden cash-out is not stranded', async () => {
+      const restored = createPosition('restored-after-timeout');
+      const orderPlacedAt = Date.now();
+      mockIsPositionsSettling.mockImplementation(
+        () => Date.now() - orderPlacedAt <= 60_000,
+      );
+      mockGetPositions.mockImplementation(async () =>
+        Date.now() - orderPlacedAt > 60_000 ? [restored] : [],
+      );
+      const { result, invalidateQueries } = renderPositions();
+      await advance(0);
+      expect(result.current.data).toEqual([]);
+
+      // Advance past the 60s fetch: the post-fetch render crosses the timeout
+      // before the next 2s interval and triggers one final refetch.
+      while (Date.now() - orderPlacedAt < 60_000) {
+        await advance(POLL_INTERVAL);
+      }
+      await advance(0);
+
+      expect(result.current.data).toEqual([restored]);
+      expect(invalidateQueries).not.toHaveBeenCalled();
+
+      const fetchesAfterRestore = mockGetPositions.mock.calls.length;
+      await advance(POLL_INTERVAL * 5);
+      expect(mockGetPositions).toHaveBeenCalledTimes(fetchesAfterRestore);
     });
 
     it('stops polling when settling times out after 60 seconds', async () => {

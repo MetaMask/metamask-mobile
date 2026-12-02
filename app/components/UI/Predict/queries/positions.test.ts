@@ -10,6 +10,7 @@ const mockGetPositions = jest.fn<
   [{ address: string }]
 >();
 const mockIsPositionsSettling = jest.fn<boolean, [string]>();
+const mockInvalidateBalanceCache = jest.fn<void, [string]>();
 jest.mock('../../../../core/Engine', () => ({
   context: {
     PredictController: {
@@ -17,6 +18,8 @@ jest.mock('../../../../core/Engine', () => ({
         mockGetPositions(params),
       isPositionsSettling: (address: string) =>
         mockIsPositionsSettling(address),
+      invalidateBalanceCache: (address: string) =>
+        mockInvalidateBalanceCache(address),
     },
   },
 }));
@@ -56,7 +59,7 @@ describe('predictPositionsOptions', () => {
       mockIsPositionsSettling.mockReturnValue(false);
     });
 
-    it('refreshes the balance once when the read ends settling', async () => {
+    it('clears the cached balance and refreshes it once when the read ends settling', async () => {
       let settling = true;
       mockIsPositionsSettling.mockImplementation(() => settling);
       mockGetPositions.mockImplementation(async () => {
@@ -67,10 +70,15 @@ describe('predictPositionsOptions', () => {
       const { invalidateQueries } = await fetchPositions(MOCK_ADDRESS);
 
       expect(mockGetPositions).toHaveBeenCalledWith({ address: MOCK_ADDRESS });
+      expect(mockInvalidateBalanceCache).toHaveBeenCalledTimes(1);
+      expect(mockInvalidateBalanceCache).toHaveBeenCalledWith(MOCK_ADDRESS);
       expect(invalidateQueries).toHaveBeenCalledTimes(1);
       expect(invalidateQueries).toHaveBeenCalledWith({
         queryKey: predictBalanceKeys.all(),
       });
+      expect(
+        mockInvalidateBalanceCache.mock.invocationCallOrder[0],
+      ).toBeLessThan(invalidateQueries.mock.invocationCallOrder[0]);
     });
 
     it('does not refresh the balance while the order is still settling', async () => {
@@ -79,6 +87,7 @@ describe('predictPositionsOptions', () => {
       const { invalidateQueries } = await fetchPositions(MOCK_ADDRESS);
 
       expect(mockIsPositionsSettling).toHaveBeenCalledTimes(2);
+      expect(mockInvalidateBalanceCache).not.toHaveBeenCalled();
       expect(invalidateQueries).not.toHaveBeenCalled();
     });
 
@@ -86,6 +95,7 @@ describe('predictPositionsOptions', () => {
       const { invalidateQueries } = await fetchPositions(MOCK_ADDRESS);
 
       expect(mockIsPositionsSettling).toHaveBeenCalledWith(MOCK_ADDRESS);
+      expect(mockInvalidateBalanceCache).not.toHaveBeenCalled();
       expect(invalidateQueries).not.toHaveBeenCalled();
     });
 
@@ -94,6 +104,7 @@ describe('predictPositionsOptions', () => {
 
       expect(mockGetPositions).toHaveBeenCalledWith({ address: '' });
       expect(mockIsPositionsSettling).not.toHaveBeenCalled();
+      expect(mockInvalidateBalanceCache).not.toHaveBeenCalled();
       expect(invalidateQueries).not.toHaveBeenCalled();
     });
 

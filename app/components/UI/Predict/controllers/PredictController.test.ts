@@ -1083,6 +1083,79 @@ describe('PredictController', () => {
     });
   });
 
+  describe('invalidateBalanceCache', () => {
+    it('drops the cached optimistic balance case-insensitively so getBalance fetches fresh data', async () => {
+      const now = Date.now();
+      mockPolymarketProvider.getBalance.mockResolvedValue(420);
+
+      await withController(
+        async ({ controller }) => {
+          expect(await controller.getBalance({})).toBe(1500);
+          expect(mockPolymarketProvider.getBalance).not.toHaveBeenCalled();
+
+          controller.invalidateBalanceCache(MOCK_ADDRESS.toLowerCase());
+
+          expect(await controller.getBalance({})).toBe(420);
+          expect(mockPolymarketProvider.getBalance).toHaveBeenCalledTimes(1);
+        },
+        {
+          state: {
+            balances: {
+              [MOCK_ADDRESS]: createMockPredictBalance({
+                balance: 1500,
+                validUntil: now + 30_000,
+              }),
+            },
+          },
+        },
+      );
+    });
+
+    it('defaults to the selected EVM account and is a no-op when empty or uncached', () => {
+      withController(({ controller }) => {
+        controller.invalidateBalanceCache();
+        expect(controller.state.balances).toEqual({});
+      });
+
+      withController(
+        ({ controller }) => {
+          controller.invalidateBalanceCache();
+          expect(controller.state.balances).toEqual({});
+        },
+        {
+          state: {
+            balances: {
+              [MOCK_ADDRESS]: createMockPredictBalance({
+                balance: 900,
+                validUntil: Date.now() + 30_000,
+              }),
+            },
+          },
+        },
+      );
+
+      withController(
+        ({ controller }) => {
+          controller.invalidateBalanceCache();
+          expect(controller.state.balances[MOCK_ADDRESS]?.balance).toBe(900);
+        },
+        {
+          mocks: {
+            getAccountsFromSelectedAccountGroup: jest.fn().mockReturnValue([]),
+          },
+          state: {
+            balances: {
+              [MOCK_ADDRESS]: createMockPredictBalance({
+                balance: 900,
+                validUntil: Date.now() + 30_000,
+              }),
+            },
+          },
+        },
+      );
+    });
+  });
+
   describe('isPositionsSettling', () => {
     it('asks the provider about the given address', () => {
       withController(({ controller }) => {

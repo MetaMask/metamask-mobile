@@ -5192,7 +5192,7 @@ describe('PolymarketProvider', () => {
         expect(provider.isPositionsSettling(signer.address)).toBe(false);
       });
 
-      it('measures growth from the API size when a preview row was shown during deposit', async () => {
+      it('preserves the deposit preview row and measures growth from the API size when the order returns no fills', async () => {
         const provider = createProvider();
         jest
           .spyOn(provider, 'getMarketDetails')
@@ -5209,14 +5209,92 @@ describe('PolymarketProvider', () => {
 
         await provider.placeOrder({ signer, preview });
 
-        expect(await readPositions(provider)).toEqual([]);
+        expect(await readPositions(provider)).toEqual([
+          expect.objectContaining({
+            outcomeTokenId: preview.outcomeTokenId,
+            optimistic: true,
+            size: preview.minAmountReceived,
+          }),
+        ]);
         expect(provider.isPositionsSettling(signer.address)).toBe(true);
 
-        mockParsePolymarketPositions.mockResolvedValue([
-          createOpenPosition({ size: preview.minAmountReceived }),
-        ]);
-        await readPositions(provider);
+        const filled = createOpenPosition({
+          size: preview.minAmountReceived,
+        });
+        mockParsePolymarketPositions.mockResolvedValue([filled]);
+        expect(await readPositions(provider)).toEqual([filled]);
 
+        expect(provider.isPositionsSettling(signer.address)).toBe(false);
+      });
+
+      it('does not settle an existing position early when the pre-order position lookup fails', async () => {
+        const provider = createProvider();
+        const preview = await previewWithWarmVersionCache(
+          provider,
+          v1MarketEvent,
+        );
+        mockParsePolymarketPositions.mockRejectedValueOnce(
+          new Error('Positions lookup failed'),
+        );
+        respondWithoutFills('');
+
+        const result = await provider.placeOrder({ signer, preview });
+
+        expect(result.success).toBe(true);
+        expect(provider.isPositionsSettling(signer.address)).toBe(true);
+
+        const existing = createOpenPosition({ size: 10 });
+        mockParsePolymarketPositions.mockResolvedValue([existing]);
+
+        expect(await readPositions(provider)).toEqual([existing]);
+        expect(provider.isPositionsSettling(signer.address)).toBe(true);
+      });
+
+      it('waits for a second empty-fill order on the same outcome instead of settling on the first order size', async () => {
+        const provider = createProvider();
+        jest
+          .spyOn(provider, 'getMarketDetails')
+          .mockRejectedValue(new Error('Gamma down'));
+        const preview = await previewWithWarmVersionCache(
+          provider,
+          v1MarketEvent,
+        );
+
+        // Order 1 fills with explicit amounts (size 19) while API is still empty
+        await provider.placeOrder({ signer, preview });
+        expect(await readPositions(provider)).toEqual([
+          expect.objectContaining({
+            outcomeTokenId: preview.outcomeTokenId,
+            optimistic: true,
+            size: 19,
+          }),
+        ]);
+
+        // Order 2 on the same outcome returns empty fill amounts
+        jest.advanceTimersByTime(5_001);
+        respondWithoutFills('');
+        const secondOrder = await provider.placeOrder({ signer, preview });
+        expect(secondOrder.success).toBe(true);
+
+        expect(await readPositions(provider)).toEqual([
+          expect.objectContaining({
+            outcomeTokenId: preview.outcomeTokenId,
+            optimistic: true,
+            size: 19,
+          }),
+        ]);
+        expect(provider.isPositionsSettling(signer.address)).toBe(true);
+
+        // API catching up with order 1 alone (19) must not end settling for order 2
+        const afterOrder1 = createOpenPosition({ size: 19 });
+        mockParsePolymarketPositions.mockResolvedValue([afterOrder1]);
+        expect(await readPositions(provider)).toEqual([afterOrder1]);
+        expect(provider.isPositionsSettling(signer.address)).toBe(true);
+
+        // API reporting growth past order 1 (29) settles both
+        const afterOrder2 = createOpenPosition({ size: 29 });
+        mockParsePolymarketPositions.mockResolvedValue([afterOrder2]);
+        expect(await readPositions(provider)).toEqual([afterOrder2]);
         expect(provider.isPositionsSettling(signer.address)).toBe(false);
       });
 
@@ -5275,7 +5353,7 @@ describe('PolymarketProvider', () => {
         });
       };
 
-      it('hides the sold position and settles once an unfiltered read no longer lists it', async () => {
+      it('hides the sold position and settles after two consecutive complete unfiltered reads omit it', async () => {
         const provider = createProvider();
         const position = createOpenPosition();
         mockParsePolymarketPositions.mockResolvedValue([position]);
@@ -5291,7 +5369,124 @@ describe('PolymarketProvider', () => {
         await readPositions(provider, { claimable: true });
         expect(provider.isPositionsSettling(signer.address)).toBe(true);
 
+        // First unfiltered read omitting the position keeps REMOVE active
         await readPositions(provider);
+        expect(provider.isPositionsSettling(signer.address)).toBe(true);
+
+        // Second consecutive unfiltered read releases REMOVE
+        await readPositions(provider);
+        expect(provider.isPositionsSettling(signer.address)).toBe(false);
+      });
+
+      it('resets the two-read release counter if a stale API read re-lists the sold position', async () => {
+        const provider = createProvider();
+        const position = createOpenPosition();
+        mockParsePolymarketPositions.mockResolvedValue([position]);
+
+        await sell(provider, { positionId: position.id });
+
+        // Read 1 omits the sold position
+        mockParsePolymarketPositions.mockResolvedValue([]);
+        expect(await readPositions(provider)).toEqual([]);
+        expect(provider.isPositionsSettling(signer.address)).toBe(true);
+
+        // Read 2 lags and re-lists it -> still hidden, counter resets
+        mockParsePolymarketPositions.mockResolvedValue([position]);
+        expect(await readPositions(provider)).toEqual([]);
+        expect(provider.isPositionsSettling(signer.address)).toBe(true);
+
+        // Needs two fresh consecutive absent reads to release
+        mockParsePolymarketPositions.mockResolvedValue([]);
+        await readPositions(provider);
+        expect(provider.isPositionsSettling(signer.address)).toBe(true);
+
+        await readPositions(provider);
+        expect(provider.isPositionsSettling(signer.address)).toBe(false);
+      });
+
+      it('does not release REMOVE when the positions walk stops at PREDICT_POSITIONS_MAX_PAGES', async () => {
+        const provider = createProvider();
+        const position = createOpenPosition();
+        mockParsePolymarketPositions.mockResolvedValue([position]);
+
+        await sell(provider, { positionId: position.id });
+
+        // Every page returns a non-null next_cursor, hitting the 5-page cap
+        global.fetch = jest.fn().mockResolvedValue({
+          ok: true,
+          json: jest.fn().mockResolvedValue({ data: [{}] }),
+          text: jest.fn().mockResolvedValue(
+            JSON.stringify({
+              data: [],
+              pagination: { next_cursor: 'more-pages' },
+            }),
+          ),
+        });
+        mockParsePolymarketPositions.mockResolvedValue([]);
+
+        await readPositions(provider);
+        await readPositions(provider);
+        expect(provider.isPositionsSettling(signer.address)).toBe(true);
+
+        // Once the walk completes without hitting the page cap, two reads clear it
+        global.fetch = jest.fn().mockResolvedValue({
+          ok: true,
+          json: jest.fn().mockResolvedValue({ data: [{}] }),
+          text: jest.fn().mockResolvedValue(emptyPositionsPage),
+        });
+
+        await readPositions(provider);
+        expect(provider.isPositionsSettling(signer.address)).toBe(true);
+        await readPositions(provider);
+        expect(provider.isPositionsSettling(signer.address)).toBe(false);
+      });
+
+      it('keeps REMOVE active on a concurrent empty-fill buy until the sold position clears', async () => {
+        const provider = createProvider();
+        const position = createOpenPosition({ size: 10 });
+        mockParsePolymarketPositions.mockResolvedValue([position]);
+
+        await sell(provider, { positionId: position.id });
+        expect(await readPositions(provider)).toEqual([]);
+
+        // Concurrent empty-fill BUY on the same outcome while sell REMOVE is active
+        const buyPreview = await previewWithWarmVersionCache(
+          provider,
+          v1MarketEvent,
+        );
+        respondWithoutFills('');
+        await provider.placeOrder({ signer, preview: buyPreview });
+
+        // Pre-sell position must stay hidden and settling must stay active
+        expect(await readPositions(provider)).toEqual([]);
+        expect(provider.isPositionsSettling(signer.address)).toBe(true);
+
+        // Once the sold position drops from two unfiltered reads, settling
+        // continues for the pending buy until the new buy shares appear
+        mockParsePolymarketPositions.mockResolvedValue([]);
+        await readPositions(provider);
+        await readPositions(provider);
+        expect(provider.isPositionsSettling(signer.address)).toBe(true);
+
+        const newBuyPosition = createOpenPosition({ size: 5 });
+        mockParsePolymarketPositions.mockResolvedValue([newBuyPosition]);
+        expect(await readPositions(provider)).toEqual([newBuyPosition]);
+        expect(provider.isPositionsSettling(signer.address)).toBe(false);
+      });
+
+      it('keeps timed-out REMOVE overlays read-only in isPositionsSettling until getPositions restores the row', async () => {
+        const provider = createProvider();
+        const position = createOpenPosition();
+        mockParsePolymarketPositions.mockResolvedValue([position]);
+        await sell(provider, { positionId: position.id });
+
+        jest.advanceTimersByTime(60_001);
+
+        expect(provider.isPositionsSettling(signer.address)).toBe(false);
+        // A second read-only check still reports false without mutating the
+        // map; getPositions cleans up the expired overlay and restores the row.
+        expect(provider.isPositionsSettling(signer.address)).toBe(false);
+        expect(await readPositions(provider)).toEqual([position]);
         expect(provider.isPositionsSettling(signer.address)).toBe(false);
       });
 
@@ -5352,7 +5547,11 @@ describe('PolymarketProvider', () => {
 
         mockParsePolymarketPositions.mockResolvedValue([]);
         await provider.getPositions({ address: lowercaseAddress });
+        expect(provider.isPositionsSettling(checksummedSigner.address)).toBe(
+          true,
+        );
 
+        await provider.getPositions({ address: lowercaseAddress });
         expect(provider.isPositionsSettling(checksummedSigner.address)).toBe(
           false,
         );
