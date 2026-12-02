@@ -36,6 +36,8 @@ export function PackTile({
     params: { packCode: pack.code, name: pack.name, priceUsd: pack.priceUsd },
   });
 
+  const priceLabel = formatCurrency(pack.priceUsd, 'USD');
+
   return (
     <View
       className="gap-2"
@@ -59,15 +61,15 @@ export function PackTile({
           {...buySheetLink}
           role="button"
           accessibilityRole="button"
-          className="self-start"
+          className="mt-1 self-start rounded-full bg-background-alternative px-3 py-1"
           pressedClassName="opacity-70"
           accessibilityHint={strings('collectibles.buy_sheet.open_hint', {
             name: pack.name,
           })}
           hitSlop={11}
         >
-          <Text variant={TextVariant.BodySm} color={TextColor.TextAlternative}>
-            {formatCurrency(pack.priceUsd, 'USD')}
+          <Text variant={TextVariant.BodySm} color={TextColor.TextDefault}>
+            {strings('collectibles.packs.open_price', { price: priceLabel })}
           </Text>
         </Pressable>
         {caption ? (
