@@ -19,7 +19,9 @@ import { RampsButtonClickData } from '../../../Ramp/hooks/useRampsButtonClickDat
 const mockUseParams = jest.fn();
 const mockGoBack = jest.fn();
 const mockNavigate = jest.fn();
-const mockGoToBuy = jest.fn();
+// goToBuy is async. The sheet mock runs the close callback immediately, so this
+// must return a Promise for the production `.catch()` to attach.
+const mockGoToBuy = jest.fn().mockResolvedValue(undefined);
 
 // Mock dependencies
 jest.mock('../../../Ramp/hooks/useRampNavigation');
