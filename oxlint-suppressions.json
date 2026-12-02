@@ -187,7 +187,7 @@
       "count": 1
     },
     "typescript/prefer-nullish-coalescing": {
-      "count": 2
+      "count": 1
     }
   },
   "app/component-library/components-temp/Tabs/TabsList/TabsList.test.tsx": {
@@ -1549,6 +1549,9 @@
     }
   },
   "app/components/UI/Bridge/components/PostTradeBottomSheet/index.tsx": {
+    "typescript/no-floating-promises": {
+      "count": 1
+    },
     "typescript/no-unnecessary-boolean-literal-compare": {
       "count": 1
     },
@@ -2694,6 +2697,9 @@
     }
   },
   "app/components/UI/Card/components/AddFundsBottomSheet/AddFundsBottomSheet.tsx": {
+    "typescript/no-floating-promises": {
+      "count": 1
+    },
     "typescript/unbound-method": {
       "count": 2
     }
@@ -3306,6 +3312,9 @@
     }
   },
   "app/components/UI/Card/hooks/useMoneyAccountCardLinkage.test.tsx": {
+    "typescript/no-unnecessary-type-assertion": {
+      "count": 1
+    },
     "typescript/promise-function-async": {
       "count": 2
     }
@@ -3447,7 +3456,7 @@
       "count": 4
     },
     "typescript/prefer-nullish-coalescing": {
-      "count": 2
+      "count": 3
     },
     "typescript/unbound-method": {
       "count": 2
@@ -3627,7 +3636,7 @@
   },
   "app/components/UI/Card/util/withBiometricAuth.test.ts": {
     "typescript/no-unnecessary-type-assertion": {
-      "count": 5
+      "count": 6
     }
   },
   "app/components/UI/Card/util/withBiometricAuth.ts": {
@@ -6592,6 +6601,11 @@
       "count": 1
     }
   },
+  "app/components/UI/Perps/components/PerpsBottomSheetTooltip/content/index.ts": {
+    "typescript/consistent-type-exports": {
+      "count": 1
+    }
+  },
   "app/components/UI/Perps/components/PerpsBottomSheetTooltip/index.ts": {
     "typescript/consistent-type-exports": {
       "count": 1
@@ -7623,6 +7637,11 @@
     },
     "typescript/promise-function-async": {
       "count": 2
+    }
+  },
+  "app/components/UI/Perps/hooks/usePerpsProPositionsPanelActions.tsx": {
+    "typescript/no-floating-promises": {
+      "count": 1
     }
   },
   "app/components/UI/Perps/hooks/usePerpsProvider.test.ts": {
@@ -9693,6 +9712,9 @@
   "app/components/UI/PredictNext/views/PredictEvent/internal/EventHeaders.tsx": {
     "typescript/no-unnecessary-boolean-literal-compare": {
       "count": 2
+    },
+    "typescript/prefer-nullish-coalescing": {
+      "count": 1
     }
   },
   "app/components/UI/PredictNext/views/PredictEvent/internal/EventMarketList.view.test.tsx": {
@@ -10252,6 +10274,14 @@
       "count": 1
     }
   },
+  "app/components/UI/Ramp/Aggregator/components/RegionAlert.tsx": {
+    "typescript/no-misused-promises": {
+      "count": 1
+    },
+    "typescript/promise-function-async": {
+      "count": 1
+    }
+  },
   "app/components/UI/Ramp/Aggregator/components/RegionSelectorModal/RegionSelectorModal.tsx": {
     "typescript/no-misused-promises": {
       "count": 1
@@ -10312,6 +10342,11 @@
     },
     "typescript/no-unnecessary-type-assertion": {
       "count": 2
+    }
+  },
+  "app/components/UI/Ramp/Aggregator/hooks/useRampNetworksDetail.ts": {
+    "typescript/no-floating-promises": {
+      "count": 1
     }
   },
   "app/components/UI/Ramp/Aggregator/hooks/useSDKMethod.test.ts": {
@@ -12948,7 +12983,7 @@
   },
   "app/components/UI/SocialFeed/components/SocialFeedVirtualized.tsx": {
     "typescript/no-misused-promises": {
-      "count": 2
+      "count": 3
     },
     "typescript/promise-function-async": {
       "count": 2
@@ -13887,6 +13922,9 @@
     }
   },
   "app/components/UI/Trending/Views/TrendingTokensFullView/TrendingTokensFullView.tsx": {
+    "typescript/no-floating-promises": {
+      "count": 1
+    },
     "typescript/no-misused-promises": {
       "count": 2
     },
@@ -17784,6 +17822,11 @@
       "count": 1
     }
   },
+  "app/components/Views/SocialLeaderboard/shell/LeaderboardShellTabPage.tsx": {
+    "typescript/no-misused-promises": {
+      "count": 1
+    }
+  },
   "app/components/Views/SocialLeaderboard/shell/filters/RangeSlider/RangeSlider.test.tsx": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 1
@@ -19091,7 +19134,7 @@
   },
   "app/components/Views/confirmations/hooks/pay/sections/useClearPaymentOverride.test.ts": {
     "typescript/no-unnecessary-type-assertion": {
-      "count": 5
+      "count": 4
     }
   },
   "app/components/Views/confirmations/hooks/pay/sections/usePayWithCryptoSection.test.tsx": {
