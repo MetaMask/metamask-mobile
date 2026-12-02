@@ -24,6 +24,8 @@ import {
 } from '../../../../components/Views/confirmations/constants/confirmations';
 import { selectShouldUseSmartTransaction } from '../../../../selectors/smartTransactionsController';
 import AppConstants from '../../../../core/AppConstants';
+import { INTERNAL_ORIGINS } from '../../../../constants/transaction';
+import { getCaip25Caveat, getPermittedAccounts } from '../../../Permissions';
 import { store } from '../../../../store';
 import { trace } from '../../../../util/trace';
 import { accountSupports7702 } from '../../../../util/transactions/account-supports-7702';
@@ -70,6 +72,12 @@ export function getTransactionControllerInstanceOptions({
 
   return {
     disableSwaps: true,
+    // The controller returns `undefined` from this hook as "no origin
+    // restriction", but its declared type is `string[]`.
+    getPermittedAccounts:
+      getPermittedAccountsForTransactionOrigin as NonNullable<
+        TransactionControllerInstanceOptions['getPermittedAccounts']
+      >,
     hooks: getTransactionControllerHooks({
       getState: store.getState,
       getTransactionController: () => transactionController,
@@ -94,6 +102,39 @@ export function getTransactionControllerInstanceOptions({
     // Expected type mismatch with TransactionControllerOptions['trace']
     trace: trace as unknown as TransactionControllerOptions['trace'],
   };
+}
+
+/**
+ * Resolve the accounts a transaction origin may send from, so the
+ * `TransactionController` can reject an external `addTransaction` whose `from`
+ * is outside the origin's CAIP-25 permission (`validateTransactionOrigin`).
+ *
+ * Returns `undefined` (no restriction) when the origin is internal or has no
+ * CAIP-25 permission, since several internal flows use origin strings that
+ * are not in `INTERNAL_ORIGINS` (e.g. ramps).
+ *
+ * Permissions are keyed by hostname (in-app browser) or `channelId` (remote
+ * transports). Addresses are returned lowercase because the controller
+ * lowercases `from` before comparing.
+ *
+ * @param origin - The origin of the transaction request.
+ * @returns The lowercase permitted addresses, or `undefined` for no restriction.
+ */
+export async function getPermittedAccountsForTransactionOrigin(
+  origin?: string,
+): Promise<string[] | undefined> {
+  if (!origin || INTERNAL_ORIGINS.includes(origin)) {
+    return undefined;
+  }
+
+  if (!getCaip25Caveat(origin)) {
+    return undefined;
+  }
+
+  // `ignoreLock` so a locked wallet cannot turn "permitted" into "none".
+  return getPermittedAccounts(origin, { ignoreLock: true }).map((address) =>
+    address.toLowerCase(),
+  );
 }
 
 /**

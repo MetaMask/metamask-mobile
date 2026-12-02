@@ -39,6 +39,7 @@ import { Minimizer } from '../NativeModules';
 import { getPermittedAccounts, getPermittedCaipChainIds } from '../Permissions';
 import { INTERNAL_ORIGINS } from '../../constants/transaction';
 import getRpcMethodMiddleware, {
+  checkActiveAccountAndChainId,
   getRpcMethodMiddlewareHooks,
 } from '../RPCMethods/RPCMethodMiddleware';
 import DevLogger from '../SDKConnect/utils/DevLogger';
@@ -890,6 +891,18 @@ class WalletConnect2Session {
     try {
       validateTransactionParams(methodParams[0]);
       const networkClientId = getNetworkClientIdForCaipChainId(caip2ChainId);
+
+      // Validate the request account and chain against this session.
+      await checkActiveAccountAndChainId({
+        hostname: this.selfReportedHostname,
+        address: methodParams[0].from,
+        channelId: this.channelId,
+        chainId: parseInt(parseCaipChainId(caip2ChainId).reference, 10),
+        isWalletConnect: true,
+        networkClientId,
+        scope: caip2ChainId,
+      });
+
       const trx = await addTransaction(methodParams[0], {
         deviceConfirmedOn: WalletDevice.MM_MOBILE,
         networkClientId,

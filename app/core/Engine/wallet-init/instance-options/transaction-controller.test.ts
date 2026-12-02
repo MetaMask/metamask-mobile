@@ -21,6 +21,7 @@ import {
   type TransactionControllerInitMessengerActions,
   type TransactionControllerInitMessengerEvents,
 } from '../messengers/transaction-controller-messenger';
+import { getCaip25Caveat, getPermittedAccounts } from '../../../Permissions';
 import {
   getTransactionControllerInstanceOptions,
   setupTransactionControllerListeners,
@@ -37,6 +38,10 @@ import { handleUnapprovedTransactionAddedForMoneyAccount } from '../../controlle
 
 jest.mock('@metamask/transaction-pay-controller', () => ({
   isPayTransactionResumable: jest.fn(),
+}));
+jest.mock('../../../Permissions', () => ({
+  getCaip25Caveat: jest.fn(),
+  getPermittedAccounts: jest.fn(),
 }));
 jest.mock('../../../../util/transactions/sentinel-api');
 jest.mock('../../../../util/transactions/account-supports-7702');
@@ -202,6 +207,57 @@ describe('TransactionController wallet instance options', () => {
       ).toBe(false);
     },
   );
+
+  describe('getPermittedAccounts', () => {
+    const getCaip25CaveatMock = jest.mocked(getCaip25Caveat);
+    const getPermittedAccountsMock = jest.mocked(getPermittedAccounts);
+    const ORIGIN_MOCK = 'example.com';
+    const ADDRESS_MOCK = '0xAbCdEf0000000000000000000000000000000001';
+
+    function getHook() {
+      const hook = testConstructorOption('getPermittedAccounts') as (
+        origin?: string,
+      ) => Promise<string[] | undefined>;
+      return hook;
+    }
+
+    it('returns the lowercase permitted accounts for an origin with a CAIP-25 permission', async () => {
+      getCaip25CaveatMock.mockReturnValue({});
+      getPermittedAccountsMock.mockReturnValue([ADDRESS_MOCK]);
+
+      expect(await getHook()(ORIGIN_MOCK)).toStrictEqual([
+        ADDRESS_MOCK.toLowerCase(),
+      ]);
+      expect(getPermittedAccountsMock).toHaveBeenCalledWith(ORIGIN_MOCK, {
+        ignoreLock: true,
+      });
+    });
+
+    it('returns no accounts for an origin whose permission has no accounts', async () => {
+      getCaip25CaveatMock.mockReturnValue({});
+      getPermittedAccountsMock.mockReturnValue([]);
+
+      expect(await getHook()(ORIGIN_MOCK)).toStrictEqual([]);
+    });
+
+    it('does not restrict an origin without a CAIP-25 permission', async () => {
+      getCaip25CaveatMock.mockReturnValue(undefined);
+
+      expect(await getHook()(ORIGIN_MOCK)).toBeUndefined();
+      expect(getPermittedAccountsMock).not.toHaveBeenCalled();
+    });
+
+    it('does not restrict internal origins', async () => {
+      expect(await getHook()(ORIGIN_METAMASK)).toBeUndefined();
+      expect(getCaip25CaveatMock).not.toHaveBeenCalled();
+      expect(getPermittedAccountsMock).not.toHaveBeenCalled();
+    });
+
+    it('does not restrict a missing origin', async () => {
+      expect(await getHook()(undefined)).toBeUndefined();
+      expect(getPermittedAccountsMock).not.toHaveBeenCalled();
+    });
+  });
 
   describe('isAutomaticGasFeeUpdateEnabled', () => {
     function buildTransactionMeta(
