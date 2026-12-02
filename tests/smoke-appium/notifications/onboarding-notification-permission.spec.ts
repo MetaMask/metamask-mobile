@@ -2,9 +2,6 @@ import { test as appiumTest } from '../../framework/fixtures/playwright/index.js
 import { SmokeWalletPlatform } from '../../tags.js';
 import { withFixtures } from '../../framework/fixtures/FixtureHelper.js';
 import FixtureBuilder from '../../framework/fixtures/FixtureBuilder.js';
-import { ExistingUserSheetSelectorsIDs } from '../../../app/components/Views/Notifications/PushNotificationOnboarding/ExistingUserSheet/ExistingUserSheet.testIds.js';
-import { NewUserSheetSelectorsIDs } from '../../../app/components/Views/Notifications/PushNotificationOnboarding/NewUserSheet/NewUserSheet.testIds.js';
-import Matchers from '../../framework/Matchers.js';
 import { isOptionalElementVisible } from '../../framework/AppiumUtilities.js';
 import { setupRemoteFeatureFlagsMock } from '../../api-mocking/helpers/remoteFeatureFlagsHelper.js';
 import {
@@ -12,6 +9,7 @@ import {
   dismissPostMetricsOnboardingSteps,
   waitForWalletHomePlaywright,
 } from '../../flows/wallet.flow.js';
+import PushNotificationOnboardingView from '../../page-objects/Notifications/PushNotificationOnboardingView.js';
 import OnboardingNotificationPermissionView from '../../page-objects/Onboarding/OnboardingNotificationPermissionView.js';
 import {
   IDENTITY_TEAM_PASSWORD,
@@ -25,16 +23,13 @@ import {
 // The home push sheet is a second ask; onboarding consent must replace it.
 const HOME_SHEET_ABSENT_PROBE_MS = 2_000;
 const expectNoHomePushSheet = async (): Promise<void> => {
-  for (const id of [
-    ExistingUserSheetSelectorsIDs.TITLE,
-    NewUserSheetSelectorsIDs.TITLE,
-  ]) {
-    const visible = await isOptionalElementVisible(
-      async () => Matchers.getElementByID(id),
-      HOME_SHEET_ABSENT_PROBE_MS,
-    );
-    if (visible) {
-      throw new Error(`Home push notification sheet appeared (${id})`);
+  const sheetTitles = {
+    existingUser: async () => PushNotificationOnboardingView.existingUserTitle,
+    newUser: async () => PushNotificationOnboardingView.title,
+  };
+  for (const [sheet, locator] of Object.entries(sheetTitles)) {
+    if (await isOptionalElementVisible(locator, HOME_SHEET_ABSENT_PROBE_MS)) {
+      throw new Error(`Home push notification sheet appeared (${sheet})`);
     }
   }
 };

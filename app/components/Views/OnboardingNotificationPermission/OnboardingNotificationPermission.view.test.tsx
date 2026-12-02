@@ -12,6 +12,7 @@ import { getRouteProbeTestId } from '../../../../tests/component-view/render';
 import { analytics } from '../../../util/analytics/analytics';
 import { MetaMetricsEvents } from '../../../core/Analytics';
 import Routes from '../../../constants/navigation/Routes';
+import { filterTrackedEvents } from '../../../../tests/component-view/helpers/analytics';
 import { renderOnboardingNotificationPermission } from '../../../../tests/component-view/renderers/onboardingNotificationPermission';
 import { describeForPlatforms } from '../../../../tests/component-view/platform';
 import { OnboardingNotificationPermissionTestIds as IDs } from './OnboardingNotificationPermission.testIds';
@@ -214,10 +215,9 @@ describeForPlatforms('onboarding notification consent', () => {
       expect(view.onComplete).toHaveBeenCalledTimes(1);
       expect(notifee.requestPermission).toHaveBeenCalledTimes(1);
       expect(
-        trackEvent.mock.calls.filter(
-          ([event]) =>
-            event.name ===
-            MetaMetricsEvents.OS_PUSH_NOTIFICATION_BUTTON_CLICKED.category,
+        filterTrackedEvents(
+          trackEvent,
+          MetaMetricsEvents.OS_PUSH_NOTIFICATION_BUTTON_CLICKED.category,
         ),
       ).toHaveLength(1);
     } finally {
