@@ -58,7 +58,7 @@ const BodyXsText = ({ text, twClassName }) => (
   <Text
     variant={TextVariant.BodyXs}
     color={TextColor.TextDefault}
-    twClassName={twClassName}
+    className={twClassName}
   >
     {text}
   </Text>
@@ -158,21 +158,21 @@ const AccountBackupStep1B = (props) => {
         style={tw.style('flex-1 bg-default')}
       >
         <Box
-          twClassName="flex-1 px-5 mt-4"
+          className="mt-4 flex-1 px-5"
           testID={ManualBackUpStepsSelectorsIDs.PROTECT_CONTAINER}
         >
           <OnboardingProgress steps={CHOOSE_PASSWORD_STEPS} currentStep={1} />
-          <Box alignItems={BoxAlignItems.Center} twClassName="pb-4">
+          <Box alignItems={BoxAlignItems.Center} className="pb-4">
             <Text variant={TextVariant.DisplayMd}>🔒</Text>
             <Text
               variant={TextVariant.HeadingLg}
               color={TextColor.TextDefault}
               fontWeight={FontWeight.Bold}
-              twClassName="my-4"
+              className="my-4"
             >
               {strings('account_backup_step_1B.title')}
             </Text>
-            <Box twClassName="mb-4 justify-center">
+            <Box className="mb-4 justify-center">
               <Text variant={TextVariant.BodyMd} color={TextColor.TextDefault}>
                 {strings('account_backup_step_1B.subtitle_1')}{' '}
                 <Text
@@ -192,7 +192,7 @@ const AccountBackupStep1B = (props) => {
                 name={IconName.Info}
                 size={IconSize.Sm}
                 color={IconColor.PrimaryDefault}
-                twClassName="mr-1.5"
+                className="mr-1.5"
               />
               <Text
                 variant={TextVariant.BodySm}
@@ -206,13 +206,13 @@ const AccountBackupStep1B = (props) => {
             backgroundColor={BoxBackgroundColor.BackgroundDefault}
             borderWidth={1}
             borderColor={BoxBorderColor.BorderDefault}
-            twClassName="rounded-xl p-4 mb-5"
+            className="mb-5 rounded-xl p-4"
           >
             <Text
               variant={TextVariant.BodyMd}
               color={TextColor.TextDefault}
               fontWeight={FontWeight.Bold}
-              twClassName="mb-2"
+              className="mb-2"
             >
               {strings('account_backup_step_1B.manual_title')}
             </Text>
@@ -224,10 +224,10 @@ const AccountBackupStep1B = (props) => {
               text={strings('account_backup_step_1B.manual_security')}
               twClassName="mb-2"
             />
-            <Box flexDirection={BoxFlexDirection.Row} twClassName="mb-5">
-              <Box twClassName="w-8 h-1.5 bg-primary-default mr-0.5" />
-              <Box twClassName="w-8 h-1.5 bg-primary-default mr-0.5" />
-              <Box twClassName="w-8 h-1.5 bg-primary-default mr-0.5" />
+            <Box flexDirection={BoxFlexDirection.Row} className="mb-5">
+              <Box className="mr-0.5 h-1.5 w-8 bg-primary-default" />
+              <Box className="mr-0.5 h-1.5 w-8 bg-primary-default" />
+              <Box className="mr-0.5 h-1.5 w-8 bg-primary-default" />
             </Box>
             <BodyXsText text={strings('account_backup_step_1B.risks_title')} />
             <BulletText text={strings('account_backup_step_1B.risks_1')} />
@@ -269,19 +269,19 @@ const AccountBackupStep1B = (props) => {
         displayCancelButton={false}
         onRequestClose={hideWhySecureWallet}
       >
-        <Box twClassName="flex-1 p-7">
+        <Box className="flex-1 p-7">
           <Box
             flexDirection={BoxFlexDirection.Row}
             justifyContent={BoxJustifyContent.Center}
             alignItems={BoxAlignItems.Center}
-            twClassName="mb-4"
+            className="mb-4"
           >
-            <Box twClassName="w-7" />
+            <Box className="w-7" />
             <Text
               variant={TextVariant.HeadingMd}
               color={TextColor.TextDefault}
               fontWeight={FontWeight.Bold}
-              twClassName="flex-1 text-center"
+              className="flex-1 text-center"
             >
               {strings('account_backup_step_1B.why_secure_title')}
             </Text>
@@ -303,7 +303,7 @@ const AccountBackupStep1B = (props) => {
             <Text
               variant={TextVariant.BodyMd}
               color={TextColor.TextDefault}
-              twClassName="text-center"
+              className="text-center"
             >
               {strings('account_backup_step_1B.why_secure_1')}
               <Text
@@ -321,7 +321,7 @@ const AccountBackupStep1B = (props) => {
               <Text
                 variant={TextVariant.BodyMd}
                 color={TextColor.PrimaryDefault}
-                twClassName="mt-5 text-center"
+                className="mt-5 text-center"
               >
                 {strings('account_backup_step_1B.learn_more')}
               </Text>

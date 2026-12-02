@@ -154,7 +154,7 @@ const SitesFullView: React.FC = () => {
             onPressCancelButton={handleSearchToggle}
             cancelButtonProps={{
               testID: 'sites-full-view-header-search-close',
-              twClassName: 'self-center',
+              className: 'self-center',
               textProps: {
                 twClassName: 'text-default',
               },

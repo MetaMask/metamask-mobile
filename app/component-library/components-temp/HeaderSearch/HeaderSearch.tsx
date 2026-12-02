@@ -126,7 +126,7 @@ const HeaderSearch: React.FC<HeaderSearchProps> = (props) => {
         variant={ButtonVariant.Tertiary}
         onPress={onPressCancelButton}
         textProps={{
-          twClassName:
+          className:
             `text-default ${cancelButtonProps?.textProps?.twClassName}`.trim(),
         }}
         {...cancelButtonProps}
