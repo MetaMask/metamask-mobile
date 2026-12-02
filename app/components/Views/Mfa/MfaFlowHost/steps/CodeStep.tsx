@@ -15,6 +15,7 @@ import {
   ButtonSize,
   ButtonVariant,
   HelpText,
+  HelpTextSeverity,
   IconName,
   Spinner,
   Text,
@@ -38,6 +39,17 @@ import { MfaFlowSelectorsIDs } from '../../Mfa.testIds';
 import StepLayout, { StepError, type StepProps } from './StepLayout';
 
 const CELL_COUNT = 6;
+
+/** Copy and an extra action for a partner flow reusing this screen. MFA passes none. */
+export interface CodeStepPartnerProps {
+  title?: string;
+  description?: string;
+  /** Replaces the error copy shown under the boxes. */
+  errorMessage?: string;
+  /** A full-width secondary button under the resend button. */
+  secondaryAction?: { label: string; onPress: () => void };
+}
+
 /**
  * Keeps the digits of typed or pasted text, up to a full code.
  *
@@ -64,7 +76,12 @@ const useSecondsUntil = (at?: number) => {
   return at === undefined ? 0 : Math.max(0, Math.ceil((at - now) / 1000));
 };
 
-const CodeStep = ({ step, state, onAction }: StepProps<'otp'>) => {
+const CodeStep = ({
+  step,
+  state,
+  onAction,
+  partner,
+}: StepProps<'otp'> & { partner?: CodeStepPartnerProps }) => {
   const tw = useTailwind();
   const [code, setCode] = useState('');
   const inputRef = useBlurOnFulfill({ value: code, cellCount: CELL_COUNT });
@@ -189,6 +206,9 @@ const CodeStep = ({ step, state, onAction }: StepProps<'otp'>) => {
   const canResend = !isCoolingDown && !busy;
 
   const getDescription = () => {
+    if (partner?.description) {
+      return partner.description;
+    }
     if (isTotp) {
       return strings('mfa.otp.description_totp');
     }
@@ -210,7 +230,7 @@ const CodeStep = ({ step, state, onAction }: StepProps<'otp'>) => {
   return (
     <StepLayout
       onAction={onAction}
-      title={strings('mfa.otp.title')}
+      title={partner?.title ?? strings('mfa.otp.title')}
       description={getDescription()}
       footer={
         isTotp && !codeSent && !busy ? (
@@ -233,24 +253,37 @@ const CodeStep = ({ step, state, onAction }: StepProps<'otp'>) => {
               : strings('mfa.otp.retry')}
           </Button>
         ) : isTotp ? undefined : (
-          <Button
-            variant={
-              canResend ? ButtonVariant.Primary : ButtonVariant.Secondary
-            }
-            size={ButtonSize.Lg}
-            isFullWidth
-            // A complete code submits itself; the line under the boxes shows
-            // it being checked.
-            isDisabled={!canResend}
-            onPress={() => {
-              onAction({ type: 'resend' });
-            }}
-            testID={MfaFlowSelectorsIDs.RESEND_BUTTON}
-          >
-            {needsNewCode && !isCoolingDown
-              ? strings('mfa.otp.get_new_code')
-              : getResendLabel()}
-          </Button>
+          <>
+            <Button
+              variant={
+                canResend ? ButtonVariant.Primary : ButtonVariant.Secondary
+              }
+              size={ButtonSize.Lg}
+              isFullWidth
+              // A complete code submits itself; the line under the boxes shows
+              // it being checked.
+              isDisabled={!canResend}
+              onPress={() => {
+                onAction({ type: 'resend' });
+              }}
+              testID={MfaFlowSelectorsIDs.RESEND_BUTTON}
+            >
+              {needsNewCode && !isCoolingDown
+                ? strings('mfa.otp.get_new_code')
+                : getResendLabel()}
+            </Button>
+            {partner?.secondaryAction ? (
+              <Button
+                variant={ButtonVariant.Secondary}
+                size={ButtonSize.Lg}
+                isFullWidth
+                onPress={partner.secondaryAction.onPress}
+                testID={MfaFlowSelectorsIDs.PARTNER_SECONDARY_ACTION}
+              >
+                {partner.secondaryAction.label}
+              </Button>
+            ) : null}
+          </>
         )
       }
     >
@@ -314,7 +347,15 @@ const CodeStep = ({ step, state, onAction }: StepProps<'otp'>) => {
             </Text>
           </Box>
         ) : null}
-        {showErrorState && error ? (
+        {showErrorState && error && partner?.errorMessage ? (
+          <HelpText
+            severity={HelpTextSeverity.Danger}
+            accessibilityRole="alert"
+            testID={MfaFlowSelectorsIDs.ERROR}
+          >
+            {partner.errorMessage}
+          </HelpText>
+        ) : showErrorState && error ? (
           <StepError code={error} method={step.method} onAction={onAction} />
         ) : null}
         {codeResent && !error ? (

@@ -6,6 +6,7 @@ import KycIdentityVerifiedV2 from '../Views/Status/IdentityVerifiedV2';
 import KalshiStepLayout from './components/KalshiStepLayout';
 import { createKalshiMfaSession } from './hooks/useKalshiMfa';
 import { refreshKalshiStep, selectKalshiFlow } from './kalshiFlow';
+import { clearKalshiEmailCodeSent } from './kalshiEmailCodeSent';
 import { deriveKalshiScreen } from './kalshiScreen';
 import EmailLinkStep from './steps/EmailLinkStep/EmailLinkStep';
 import MFAStep from './steps/MFAStep/MFAStep';
@@ -29,6 +30,15 @@ const KalshiOnboarding = () => {
   useEffect(() => {
     void refreshKalshiStep();
   }, []);
+
+  // The "code sent" flag only matters on the email step. Anywhere else the
+  // email step is over or the flow started again, so the next visit must send
+  // the first code again.
+  useEffect(() => {
+    if (screen !== 'loading' && screen !== 'email') {
+      clearKalshiEmailCodeSent();
+    }
+  }, [screen]);
 
   const exit = useCallback(() => navigation.goBack(), [navigation]);
 
