@@ -1,6 +1,9 @@
 import React from 'react';
 import {
   FontWeight,
+  Icon,
+  IconName,
+  IconSize,
   Text,
   TextVariant,
 } from '@metamask/design-system-react-native';
@@ -11,7 +14,7 @@ import { getEpicHuntGaugeStyle } from '../utils/epicHuntGauge';
 import { CapsuleGlass } from '../../primitives/CapsuleGlass';
 import { View } from '../../primitives/View';
 
-const FLAMES = ['', '🔥', '🔥🔥', '🔥🔥🔥'] as const;
+const FIRE_COLOR = '#fa7000';
 
 interface Props {
   code: string;
@@ -23,7 +26,6 @@ export function EpicOverdueBadge({ code, value, ratio }: Props) {
   const { formatNumber } = useFormatters();
   const label = formatNumber(value, { signDisplay: 'exceptZero' });
   const { flameCount, color } = getEpicHuntGaugeStyle(ratio);
-  const flames = FLAMES[flameCount];
 
   return (
     <View
@@ -33,14 +35,22 @@ export function EpicOverdueBadge({ code, value, ratio }: Props) {
       })}
       testID={collectiblesTestIds.epicHuntGauge(code)}
     >
-      <CapsuleGlass className="h-6 px-2">
+      <CapsuleGlass className="h-6 flex-row items-center gap-0.5 px-2">
         <Text
           variant={TextVariant.BodyXs}
           fontWeight={FontWeight.Medium}
           color={color}
         >
-          {flames ? `${label} ${flames}` : label}
+          {label}
         </Text>
+        {Array.from({ length: flameCount }, (_, i) => (
+          <Icon
+            key={i}
+            name={IconName.Fire}
+            size={IconSize.Xs}
+            color={FIRE_COLOR}
+          />
+        ))}
       </CapsuleGlass>
     </View>
   );

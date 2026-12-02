@@ -57,6 +57,15 @@ export function PackTile({
         <Text variant={TextVariant.BodyMd} numberOfLines={1}>
           {pack.name}
         </Text>
+        {caption ? (
+          <Text
+            variant={TextVariant.BodySm}
+            color={TextColor.TextAlternative}
+            numberOfLines={1}
+          >
+            {caption}
+          </Text>
+        ) : null}
         <Pressable
           {...buySheetLink}
           role="button"
@@ -72,15 +81,6 @@ export function PackTile({
             {strings('collectibles.packs.open_price', { price: priceLabel })}
           </Text>
         </Pressable>
-        {caption ? (
-          <Text
-            variant={TextVariant.BodySm}
-            color={TextColor.TextAlternative}
-            numberOfLines={1}
-          >
-            {caption}
-          </Text>
-        ) : null}
       </View>
     </View>
   );
