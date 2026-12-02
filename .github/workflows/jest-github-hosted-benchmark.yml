@@ -1,8 +1,9 @@
 name: Jest GitHub-hosted benchmark
 
 # Runs the unit, component view and integration Jest suites on GitHub-hosted
-# runners next to the regular ci.yml jobs, so their duration, failures and
-# timeouts can be compared with the Namespace runs for the same commit.
+# runners next to the regular ci.yml jobs, on PRs and in the merge queue, so
+# their duration, failures and timeouts can be compared with the Namespace runs
+# for the same commit. Temporary: remove once the comparison is done.
 #
 # Advisory only:
 #   - Not part of `Check all jobs pass`, and every job name is prefixed with
@@ -12,8 +13,9 @@ name: Jest GitHub-hosted benchmark
 #   - No coverage merge, SonarCloud or flakiness detection.
 #
 # Controlled by repo Actions variables (see .github/CONTRIBUTING.md):
-#   JEST_GITHUB_BENCHMARK         unset or `off`: disabled. `all`: every PR.
-#                                 An integer N: PRs whose number is a multiple of N.
+#   JEST_GITHUB_BENCHMARK         unset or `all`: every PR and merge queue run.
+#                                 `off`: disabled. An integer N: PRs whose
+#                                 number is a multiple of N.
 #   JEST_GITHUB_BENCHMARK_SHARDS  `unit/view` shard counts, default `10/6`.
 on:
   pull_request:
@@ -23,6 +25,7 @@ on:
       - synchronize
     branches-ignore:
       - stable
+  merge_group:
   workflow_dispatch:
     inputs:
       shards:
@@ -58,13 +61,18 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
           MODE: ${{ vars.JEST_GITHUB_BENCHMARK || 'all' }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
+          MERGE_GROUP_REF: ${{ github.event.merge_group.head_ref }}
           SHARDS: ${{ inputs.shards || vars.JEST_GITHUB_BENCHMARK_SHARDS || '10/6' }}
         run: |
           set -euo pipefail
+          # Merge queue refs look like refs/heads/gh-readonly-queue/main/pr-123-<sha>.
+          if [ -z "${PR_NUMBER}" ] && [[ "${MERGE_GROUP_REF}" =~ /pr-([0-9]+)- ]]; then
+            PR_NUMBER="${BASH_REMATCH[1]}"
+          fi
           run=false
           if [ "${EVENT_NAME}" = "workflow_dispatch" ] || [ "${MODE}" = "all" ]; then
             run=true
-          elif [[ "${MODE}" =~ ^[1-9][0-9]*$ ]] && (( PR_NUMBER % MODE == 0 )); then
+          elif [[ "${MODE}" =~ ^[1-9][0-9]*$ ]] && [ -n "${PR_NUMBER}" ] && (( PR_NUMBER % MODE == 0 )); then
             run=true
           fi
           if [[ ! "${SHARDS}" =~ ^([1-9][0-9]?)/([1-9][0-9]?)$ ]]; then
@@ -80,7 +88,7 @@ jobs:
             echo "view_total=${view_total}"
             echo "view_matrix=[$(seq -s, 1 "${view_total}")]"
           } >> "$GITHUB_OUTPUT"
-          echo "Benchmark run: ${run} (mode '${MODE:-off}', shards ${unit_total}/${view_total})" >> "$GITHUB_STEP_SUMMARY"
+          echo "Benchmark run: ${run} (mode '${MODE}', shards ${unit_total}/${view_total})" >> "$GITHUB_STEP_SUMMARY"
 
   get_requirements:
     name: '[benchmark] Get requirements'
@@ -165,7 +173,7 @@ jobs:
         with:
           name: benchmark-unit-results-${{ matrix.shard }}
           path: tests/results/
-          retention-days: 7
+          retention-days: 14
           if-no-files-found: warn
       - name: Report outcome
         if: ${{ always() }}
@@ -221,7 +229,7 @@ jobs:
         with:
           name: benchmark-cv-results-${{ matrix.shard }}
           path: tests/results/
-          retention-days: 7
+          retention-days: 14
           if-no-files-found: warn
       - name: Report outcome
         if: ${{ always() }}
@@ -275,7 +283,7 @@ jobs:
         with:
           name: benchmark-integration-results-${{ matrix.shard }}
           path: tests/results/
-          retention-days: 7
+          retention-days: 14
           if-no-files-found: warn
       - name: Report outcome
         if: ${{ always() }}
