@@ -87,8 +87,10 @@ const ManualBackupStep1 = () => {
   const { themeAppearance } = useTheme();
   const { isEnabled: isMetricsEnabled } = useAnalytics();
 
-  const backupFlow = route?.params?.backupFlow || false;
-  const settingsBackup = route?.params?.settingsBackup || false;
+  const backupFlow = route?.params?.backupFlow ?? false;
+  const settingsBackup = route?.params?.settingsBackup ?? false;
+  const isNewWallet = route?.params?.isNewWallet ?? false;
+  const keyringId = route?.params?.keyringId;
 
   useScreenPerformance({
     screenId: OnboardingScreenIds.MANUAL_BACKUP_STEP1,
@@ -109,12 +111,14 @@ const ManualBackupStep1 = () => {
   const tryExportSeedPhrase = useCallback(
     async (pwd: string): Promise<string[]> => {
       const { KeyringController } = Engine.context;
-      const uint8ArrayMnemonic = await KeyringController.exportSeedPhrase({
-        password: pwd,
-      });
+      // Pass keyringId only when backing up a specific (non-primary) SRP so the
+      // default primary-keyring export path is preserved.
+      const uint8ArrayMnemonic = keyringId
+        ? await KeyringController.exportSeedPhrase({ password: pwd }, keyringId)
+        : await KeyringController.exportSeedPhrase({ password: pwd });
       return uint8ArrayToMnemonic(uint8ArrayMnemonic, wordlist).split(' ');
     },
-    [],
+    [keyringId],
   );
 
   const showWhatIsSeedphrase = useCallback(() => {
@@ -207,10 +211,23 @@ const ManualBackupStep1 = () => {
       steps,
       backupFlow,
       settingsBackup,
+      isNewWallet,
+      keyringId,
     });
   };
 
   const skip = useCallback(async () => {
+    // Post-onboarding create flow: the keyring already exists and is tracked as
+    // not-backed-up, so just return to the wallet instead of running the
+    // onboarding success reset.
+    if (isNewWallet) {
+      track(MetaMetricsEvents.WALLET_SECURITY_SKIP_CONFIRMED, {
+        wallet_setup_type: 'new',
+      });
+      navigation.navigate('WalletView');
+      return;
+    }
+
     await handleSkipBackup({
       navigation,
       routeParams: route.params,
@@ -218,7 +235,7 @@ const ManualBackupStep1 = () => {
       track,
       successFlow: ONBOARDING_SUCCESS_FLOW.NO_BACKED_UP_SRP,
     });
-  }, [navigation, route.params, isMetricsEnabled, track]);
+  }, [isNewWallet, navigation, route.params, isMetricsEnabled, track]);
 
   const showRemindLater = useCallback(async () => {
     if (hasFunds) return;
