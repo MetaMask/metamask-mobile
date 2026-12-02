@@ -24,6 +24,7 @@ patches/react-native-step-indicator+1.0.3.patch             @MetaMask/mobile-pla
 patches/react-native-svg+15.15.5.patch                      @MetaMask/mobile-platform
 patches/unicode-confusables+0.1.1.patch                     @MetaMask/mobile-platform
 .yarn/patches/@metamask-key-tree-npm-10.1.1-0bfab435ac.patch               @MetaMask/mobile-platform
+.yarn/patches/@tommasini-react-native-scrollable-tab-view-npm-1.1.1-153a9df479.patch @MetaMask/mobile-platform
 .yarn/patches/react-native-aes-crypto-forked-https-9ebec3d485.patch        @MetaMask/mobile-platform
 .yarn/patches/react-native-aes-crypto-npm-3.0.3-54851d7260.patch           @MetaMask/mobile-platform
 .yarn/patches/react-native-crypto-npm-2.2.1-2210e7481d.patch               @MetaMask/mobile-platform
@@ -31,8 +32,10 @@ patches/unicode-confusables+0.1.1.patch                     @MetaMask/mobile-pla
 .yarn/patches/react-native-nitro-fetch-npm-1.5.1-a04fdec326.patch          @MetaMask/mobile-platform
 .yarn/patches/react-native-nitro-websockets-npm-1.0.3-fb47e9a867.patch     @MetaMask/mobile-platform
 .yarn/patches/react-native-performance-npm-6.0.0-48a0cbc8fc.patch          @MetaMask/mobile-platform
+.yarn/patches/react-native-reorderable-list-npm-0.18.1.patch               @MetaMask/mobile-platform
 .yarn/patches/react-native-screens-npm-4.27.0-78335f53c6.patch             @MetaMask/mobile-platform
 .yarn/patches/react-native-share-npm-12.3.1-be09b19fc2.patch               @MetaMask/mobile-platform
+.yarn/patches/react-native-svg-charts-npm-5.4.0.patch                      @MetaMask/mobile-platform
 .yarn/patches/reactotron-core-client-npm-2.9.7-a0fd93f2b4.patch            @MetaMask/mobile-platform
 .yarn/patches/redux-persist-filesystem-storage-npm-4.2.0-3a6fff24ab.patch  @MetaMask/mobile-platform
 

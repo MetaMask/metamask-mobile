@@ -664,6 +664,12 @@ jest.mock('react-native/Libraries/Interaction/InteractionManager', () => {
   return { __esModule: true, default: manager, ...manager };
 });
 
+jest.mock('../deferredTaskScheduler', () => ({
+  deferredTaskScheduler: {
+    schedule: jest.fn(() => ({ cancel: jest.fn() })),
+  },
+}));
+
 jest.mock('@react-native-clipboard/clipboard', () => mockClipboard);
 
 jest.mock('../theme', () => ({
