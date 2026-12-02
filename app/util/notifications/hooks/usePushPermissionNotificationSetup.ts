@@ -60,10 +60,7 @@ export function usePushPermissionNotificationSetup({
               requireUnlocked: true,
               requireSignedIn: true,
             });
-            if (
-              blockerAfterSignIn === 'locked' ||
-              blockerAfterSignIn === 'signed-out'
-            ) {
+            if (blockerAfterSignIn) {
               return false;
             }
           }
@@ -73,22 +70,16 @@ export function usePushPermissionNotificationSetup({
           if (hasExistingNotificationPreferences) {
             // Still run the enable flow for auth, trigger refresh, controller
             // state, and push registration; existing AUS prefs are updated separately.
-            await enableNotificationsHelper(
-              {
-                registerPushNotifications,
-              },
-              onboarding,
-            );
+            await enableNotificationsHelper({
+              registerPushNotifications,
+            });
             await setMarketingNotificationPreferencesEnabled(true);
           } else {
-            await enableNotificationsHelper(
-              {
-                hasMarketingConsent: true,
-                productAnnouncementEnabled: true,
-                registerPushNotifications,
-              },
-              onboarding,
-            );
+            await enableNotificationsHelper({
+              hasMarketingConsent: true,
+              productAnnouncementEnabled: true,
+              registerPushNotifications,
+            });
           }
 
           await updateNotificationSubscriptionExpiration();

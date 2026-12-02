@@ -1,16 +1,16 @@
 # Onboarding notification permission
 
-Enable records an answer before asking the OS. Onboarding uses the OS dialog's actual result; it does not use the legacy helper's undecided/test-build authorization shortcut. Only an allowed result (including previously granted permission) proceeds with MetaMask setup and marketing consent. Denial and Skip preserve existing notification and marketing settings. Already-granted permission still presents the screen: OS permission alone is not new consent to MetaMask marketing.
+"Turn on notifications" records an answer before asking the OS. Onboarding uses the OS dialog's actual result; it does not use the legacy helper's undecided/test-build authorization shortcut. Only an allowed result (including previously granted permission) proceeds with MetaMask setup and marketing consent. Denial and Skip preserve existing notification and marketing settings. Already-granted permission still presents the screen: OS permission alone is not new consent to MetaMask marketing.
 
-Enable requires an unlocked wallet. After explicit Enable and OS acceptance, it completes sign-in if needed (automatic sign-in waits for completed onboarding), then the setup hook and shared helper recheck live unlocked/signed-in readiness. The shared enable helper serializes callers and rejects an operation if the controller is already updating outside that queue. Failed setup keeps the screen open, shows a retry message, and does not grant marketing consent. Skip remains available while setup is not ready.
+"Turn on notifications" requires an unlocked wallet. After explicit "Turn on notifications" and OS acceptance, it completes sign-in if needed (automatic sign-in waits for completed onboarding), then the setup hook rechecks live unlocked/signed-in readiness and stops if either is missing. Failed setup keeps the screen open, shows a retry message, and does not grant marketing consent. Skip remains available while setup is not ready.
 
 Both answers persist `setPushPrePromptAnswered`; rendering the screen does not. Home pre-prompt eligibility and the fallback respect that answer, and automatic default-enable is suppressed after an answer (including subsequent launches). Explicit Settings actions and refreshing already-enabled notifications remain available. The onboarding screen replaces the first-session home ask for users who answer it.
 
 ## Test layer placement
 
-- Component-view: real Redux, setup, storage, and marketing hooks; Engine/native boundaries mocked. iOS and Android cases cover existing OS grant → explicit Enable, Skip, wallet locked, OS denial, and setup failure → retry.
-- Unit: shared helper serialization/controller-busy/readiness contracts, setup hook guard, default-enable and fallback suppression, answer timing/double tap, analytics attribution, and existing navigation contracts. Existing narrowly mocked onboarding tests remain for callback timing and OS-result contracts; CV supplies actual setup/consent behavior.
-- Appium: explicit Enable during a built-app SRP import journey, as requested in review. CV and integration cannot validate native module linkage and the built app's onboarding transition. The smoke driver grants/accepts permissions by default, so this is not proof of a real denial. Real system-dialog behavior remains in the manual matrix below.
+- Component-view: real Redux, setup, storage, and marketing hooks; Engine/native boundaries mocked. iOS and Android cases cover existing OS grant → explicit "Turn on notifications", Skip, wallet locked, OS denial, and setup failure → retry.
+- Unit: setup hook readiness guard, default-enable and fallback suppression, answer timing/double tap, analytics attribution, and existing navigation contracts. Existing narrowly mocked onboarding tests remain for callback timing and OS-result contracts; CV supplies actual setup/consent behavior.
+- Appium: explicit "Turn on notifications" during a built-app SRP import journey, as requested in review. CV and integration cannot validate native module linkage and the built app's onboarding transition. The smoke driver grants/accepts permissions by default, so this is not proof of a real denial. Real system-dialog behavior remains in the manual matrix below.
 
 ## Manual QA matrix
 
@@ -54,7 +54,7 @@ Feature: Notification consent during onboarding
   Scenario: Permission already granted
     Given OS notification permission is granted but MetaMask notifications are off
     When I reach the notification consent screen
-    Then MetaMask notifications remain off until I choose Enable
+    Then MetaMask notifications remain off until I choose "Turn on notifications"
     When I tap "Turn on notifications"
     Then setup completes without a new OS dialog
     And marketing consent is enabled
@@ -75,7 +75,7 @@ Feature: Notification consent during onboarding
       | basic functionality is disabled   |
 
   Scenario Outline: Home prompt flag combinations
-    Given I answered Enable or Skip during onboarding
+    Given I answered "Turn on notifications" or Skip during onboarding
     And prePushPromptEnabled is <flag>
     And default notification enable is on
     When I finish onboarding and reach home
@@ -88,7 +88,7 @@ Feature: Notification consent during onboarding
   Scenario: Notification services are not ready
     Given authentication is still completing after vault creation
     When I reach notification consent
-    Then an explicit Enable finishes authentication before notification setup
+    Then an explicit "Turn on notifications" finishes authentication before notification setup
     And a failure shows a retry message without granting marketing consent
     And Skip remains available
 
@@ -100,7 +100,7 @@ Feature: Notification consent during onboarding
 
   Scenario: Setup fails after OS acceptance
     Given notification setup will fail once
-    When I tap Enable and allow OS permission
+    When I tap "Turn on notifications" and allow OS permission
     Then a retry message appears and marketing consent remains unchanged
     When I retry after services recover
     Then setup completes and I advance

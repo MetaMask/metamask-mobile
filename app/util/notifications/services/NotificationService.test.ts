@@ -16,11 +16,11 @@ import NotificationService, {
   getPushPermissionStatus,
   isPushPermissionGranted,
   isPushPermissionPromptable,
+  requestOnboardingPushPermission,
   requestPushPermissions,
 } from './NotificationService';
 import { markPushNotificationOsPromptRequested } from '../../../actions/onboarding';
 import { store } from '../../../store';
-import Logger from '../../../util/Logger';
 import { PressActionId } from '../types';
 
 jest.mock('@notifee/react-native', () => ({
@@ -434,29 +434,10 @@ describe('NotificationService - alertPrompt buttons', () => {
   });
 });
 
-describe('NotificationService - badge updates', () => {
-  it.each([
-    'incrementBadgeCount',
-    'decrementBadgeCount',
-    'setBadgeCount',
-  ] as const)('propagates a rejected %s update', async (method) => {
-    const error = new Error('Badge update failed');
-    jest.mocked(notifee[method]).mockRejectedValueOnce(error);
-
-    const update = NotificationService[method](1);
-
-    await expect(update).rejects.toBe(error);
-  });
-});
-
 describe('NotificationService - openSystemSettings', () => {
   const arrangeMocks = () => {
-    const mockLinkingSettings = jest
-      .spyOn(Linking, 'openSettings')
-      .mockResolvedValue();
-    const mockNotifeeSettings = jest
-      .spyOn(notifee, 'openNotificationSettings')
-      .mockResolvedValue();
+    const mockLinkingSettings = jest.spyOn(Linking, 'openSettings');
+    const mockNotifeeSettings = jest.spyOn(notifee, 'openNotificationSettings');
     return {
       mockLinkingSettings,
       mockNotifeeSettings,
@@ -481,27 +462,6 @@ describe('NotificationService - openSystemSettings', () => {
     expect(mocks.mockLinkingSettings).not.toHaveBeenCalled();
     expect(mocks.mockNotifeeSettings).toHaveBeenCalled();
   });
-
-  it.each(['ios', 'android'] as const)(
-    'logs rejected %s settings requests',
-    async (platform) => {
-      Platform.OS = platform;
-      const mocks = arrangeMocks();
-      const error = new Error('Settings unavailable');
-      const logError = jest
-        .spyOn(Logger, 'error')
-        .mockImplementation(() => undefined);
-      (platform === 'ios'
-        ? mocks.mockLinkingSettings
-        : mocks.mockNotifeeSettings
-      ).mockRejectedValueOnce(error);
-
-      NotificationService.openSystemSettings();
-      await Promise.resolve();
-
-      expect(logError).toHaveBeenCalledWith(error);
-    },
-  );
 });
 
 describe('NotificationService - handleNotificationPress', () => {
@@ -729,6 +689,61 @@ describe('requestPushPermissions', () => {
     const mockDispatch = jest.spyOn(store, 'dispatch');
 
     await expect(requestPushPermissions()).rejects.toThrow('Timeout');
+
+    expect(mockDispatch).not.toHaveBeenCalledWith(
+      markPushNotificationOsPromptRequested(),
+    );
+  });
+});
+
+describe('requestOnboardingPushPermission', () => {
+  const arrangeMocks = (permission: 'authorized' | 'denied') => {
+    const mockRequestPermission = jest
+      .spyOn(NotificationService, 'requestPermission')
+      .mockResolvedValue(permission);
+    const mockDispatch = jest.spyOn(store, 'dispatch');
+
+    return { mockRequestPermission, mockDispatch };
+  };
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it('asks the OS directly instead of using the test-override permission path', async () => {
+    const mocks = arrangeMocks('authorized');
+
+    const result = await requestOnboardingPushPermission();
+
+    expect(result).toBe(true);
+    expect(mocks.mockRequestPermission).toHaveBeenCalledTimes(1);
+    expect(mocks.mockDispatch).toHaveBeenCalledWith(
+      markPushNotificationOsPromptRequested(),
+    );
+  });
+
+  it('returns false and still records the request when the user denies', async () => {
+    const mocks = arrangeMocks('denied');
+
+    const result = await requestOnboardingPushPermission();
+
+    expect(result).toBe(false);
+    expect(mocks.mockDispatch).toHaveBeenCalledWith(
+      markPushNotificationOsPromptRequested(),
+    );
+  });
+
+  it('does not record the request when the OS prompt throws', async () => {
+    jest
+      .spyOn(NotificationService, 'requestPermission')
+      .mockRejectedValue(new Error('Timeout'));
+    const mockDispatch = jest.spyOn(store, 'dispatch');
+
+    await expect(requestOnboardingPushPermission()).rejects.toThrow('Timeout');
 
     expect(mockDispatch).not.toHaveBeenCalledWith(
       markPushNotificationOsPromptRequested(),

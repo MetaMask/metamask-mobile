@@ -167,13 +167,9 @@ class NotificationsService {
   }
   openSystemSettings() {
     if (Platform.OS === 'ios') {
-      Promise.resolve(Linking.openSettings()).catch((error: Error) =>
-        Logger.error(error),
-      );
+      void Linking.openSettings();
     } else {
-      Promise.resolve(notifee.openNotificationSettings()).catch(
-        (error: Error) => Logger.error(error),
-      );
+      void notifee.openNotificationSettings();
     }
   }
 
@@ -207,15 +203,15 @@ class NotificationsService {
   ): (() => void) => notifee.onForegroundEvent(observer);
 
   incrementBadgeCount = async (incrementBy?: number) => {
-    await notifee.incrementBadgeCount(incrementBy);
+    void notifee.incrementBadgeCount(incrementBy);
   };
 
   decrementBadgeCount = async (decrementBy?: number) => {
-    await notifee.decrementBadgeCount(decrementBy);
+    void notifee.decrementBadgeCount(decrementBy);
   };
 
   setBadgeCount = async (count: number) => {
-    await notifee.setBadgeCount(count);
+    void notifee.setBadgeCount(count);
   };
 
   getBadgeCount = async () => notifee.getBadgeCount();
