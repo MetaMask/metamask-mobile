@@ -14,9 +14,12 @@ import { TokenPickerList } from '../../PayWith/TokenPickerList';
 import { collectiblesTestIds } from '../Collectibles.testIds';
 
 // TODO: remove once multi-token support is added
-const SOLANA_MAINNET_CHAIN_ID = 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp';
-const isUsdcSolana = (token: BridgeToken) =>
-  token.symbol === 'USDC' && token.chainId === SOLANA_MAINNET_CHAIN_ID;
+const ALLOWED_PAY_METHODS = [
+  {
+    chainId: 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp',
+    address: 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v',
+  },
+];
 
 interface Props {
   selectedToken: BridgeToken | null;
@@ -63,7 +66,7 @@ export function PayWithSheet({ selectedToken, onSelect, onClose }: Props) {
             <TokenPickerList
               selectedToken={selectedToken}
               onSelect={handleSelect}
-              filter={isUsdcSolana}
+              allowedMethods={ALLOWED_PAY_METHODS}
             />
           </BottomSheet>
         </GestureHandlerRootView>

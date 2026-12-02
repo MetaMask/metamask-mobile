@@ -1,6 +1,7 @@
 import React from 'react';
-import { TouchableOpacity, Text } from 'react-native';
+import { Pressable, Text } from 'react-native';
 import { render, screen, fireEvent } from '@testing-library/react-native';
+import { ListItemSelect } from '@metamask/design-system-react-native';
 import { TokenPickerList } from './TokenPickerList';
 import type { BridgeToken } from '../Bridge/types';
 
@@ -9,13 +10,16 @@ jest.mock('react-native-gesture-handler', () => {
   return { ScrollView: RN.ScrollView };
 });
 
-jest.mock('@metamask/design-system-react-native', () => {
-  const React = jest.requireActual('react');
-  const { TouchableOpacity, Text } = jest.requireActual('react-native');
-  return {
-    AvatarTokenSize: { Md: 'Md' },
-    ContentVariant: { TwoLines: 'TwoLines' },
-    ListItemSelect: ({
+jest.mock('@metamask/design-system-react-native', () => ({
+  AvatarTokenSize: { Md: 'Md' },
+  ContentVariant: { TwoLines: 'TwoLines' },
+  ListItemSelect: jest.fn(),
+}));
+
+jest
+  .mocked(ListItemSelect)
+  .mockImplementation(
+    ({
       title,
       isSelected,
       onPress,
@@ -23,18 +27,16 @@ jest.mock('@metamask/design-system-react-native', () => {
       title: string;
       isSelected: boolean;
       onPress: () => void;
-    }) =>
-      React.createElement(
-        TouchableOpacity,
-        {
-          onPress,
-          accessibilityState: { selected: isSelected },
-          testID: `row-${title}`,
-        },
-        React.createElement(Text, null, title),
-      ),
-  };
-});
+    }) => (
+      <Pressable
+        testID={`row-${title}`}
+        onPress={onPress}
+        accessibilityState={{ selected: isSelected }}
+      >
+        <Text>{title}</Text>
+      </Pressable>
+    ),
+  );
 
 jest.mock('../QuickBuy/components/QuickBuyTokenIcon', () => ({
   __esModule: true,
@@ -95,12 +97,12 @@ describe('TokenPickerList', () => {
     expect(onSelect).toHaveBeenCalledWith(ETH);
   });
 
-  it('applies the filter prop to narrow the list', () => {
+  it('filters to tokens in allowedMethods', () => {
     render(
       <TokenPickerList
         selectedToken={null}
         onSelect={jest.fn()}
-        filter={(t) => t.symbol === 'USDC'}
+        allowedMethods={[{ chainId: '0x1', address: '0xUSDC' }]}
       />,
     );
 

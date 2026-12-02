@@ -10,16 +10,31 @@ import QuickBuyTokenIcon from '../QuickBuy/components/QuickBuyTokenIcon';
 import { useFormatters } from '../../hooks/useFormatters';
 import { usePayWithTokens } from '../QuickBuy/hooks/usePayWithTokens';
 
+interface PayMethod {
+  chainId: string;
+  address: string;
+}
+
 interface Props {
   selectedToken: BridgeToken | null;
   onSelect: (token: BridgeToken) => void;
-  filter?: (token: BridgeToken) => boolean;
+  allowedMethods?: PayMethod[];
 }
 
-export function TokenPickerList({ selectedToken, onSelect, filter }: Props) {
+export function TokenPickerList({
+  selectedToken,
+  onSelect,
+  allowedMethods,
+}: Props) {
   const { options } = usePayWithTokens();
   const { formatCurrency, formatToken } = useFormatters();
-  const displayTokens = filter ? options.filter(filter) : options;
+  const displayTokens = allowedMethods
+    ? options.filter((t) =>
+        allowedMethods.some(
+          (m) => m.chainId === t.chainId && m.address === t.address,
+        ),
+      )
+    : options;
 
   return (
     <ScrollView>
