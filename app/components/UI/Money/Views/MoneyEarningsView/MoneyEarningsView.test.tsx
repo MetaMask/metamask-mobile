@@ -101,10 +101,18 @@ jest.mock('./EarningsTab', () => {
 
   return {
     __esModule: true,
-    default: () =>
-      mockReact.createElement(mockReactNative.Text, {
-        testID: 'earnings-child',
-      }),
+    default: ({
+      isScreenTransitionComplete,
+      animationsEnabled,
+    }: {
+      isScreenTransitionComplete?: boolean;
+      animationsEnabled?: boolean;
+    }) =>
+      mockReact.createElement(
+        mockReactNative.Text,
+        { testID: 'earnings-child' },
+        `${String(isScreenTransitionComplete)}:${String(animationsEnabled)}`,
+      ),
   };
 });
 
@@ -226,16 +234,24 @@ describe('MoneyEarningsView animation policy', () => {
       animationsEnabled: true,
     },
   ])(
-    'passes $animationsEnabled for $name',
+    'passes $animationsEnabled to every tab for $name',
     ({ hardwareTier, reduceMotion, animationsEnabled }) => {
       jest.mocked(getHardwareTier).mockReturnValue(hardwareTier);
       jest.mocked(useReduceMotion).mockReturnValue(reduceMotion);
 
       const { getByTestId } = render(<MoneyEarningsView />);
 
-      fireEvent.press(getByTestId(MoneyEarningsViewTestIds.TAB_APY));
+      expect(getByTestId('earnings-child')).toHaveTextContent(
+        `true:${String(animationsEnabled)}`,
+      );
 
+      fireEvent.press(getByTestId(MoneyEarningsViewTestIds.TAB_APY));
       expect(getByTestId('apy-child')).toHaveTextContent(
+        `true:${String(animationsEnabled)}`,
+      );
+
+      fireEvent.press(getByTestId(MoneyEarningsViewTestIds.TAB_ALLOCATION));
+      expect(getByTestId('allocation-child')).toHaveTextContent(
         `true:${String(animationsEnabled)}`,
       );
     },

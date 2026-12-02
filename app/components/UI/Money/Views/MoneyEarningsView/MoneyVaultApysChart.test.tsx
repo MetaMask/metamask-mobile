@@ -1,9 +1,12 @@
 import React from 'react';
 import { act, fireEvent } from '@testing-library/react-native';
+import { Skeleton } from '@metamask/design-system-react-native';
 import { useAnimatedProps, withTiming } from 'react-native-reanimated';
 import renderWithProvider from '../../../../../util/test/renderWithProvider';
 import { strings } from '../../../../../../locales/i18n';
-import MoneyVaultApysChart from './MoneyVaultApysChart';
+import MoneyVaultApysChart, {
+  MoneyVaultApysChartSkeleton,
+} from './MoneyVaultApysChart';
 import { MoneyEarningsViewTestIds } from './MoneyEarningsView.testIds';
 import type { MoneyVaultApysChartModel } from './MoneyVaultApysChart.types';
 import {
@@ -33,6 +36,18 @@ describe('MoneyVaultApysChart', () => {
 
   afterEach(() => {
     jest.restoreAllMocks();
+  });
+
+  it('disables loading skeleton animations when animations are disabled', () => {
+    const { UNSAFE_getAllByType: getAllByType } = renderWithProvider(
+      <MoneyVaultApysChartSkeleton animationsEnabled={false} />,
+    );
+
+    expect(getAllByType(Skeleton).map(({ props }) => props.autoPlay)).toEqual([
+      false,
+      false,
+      false,
+    ]);
   });
 
   it('renders one line path, two gridlines, axis labels, and latest marker', () => {

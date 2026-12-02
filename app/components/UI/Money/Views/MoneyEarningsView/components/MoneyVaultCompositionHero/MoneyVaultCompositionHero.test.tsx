@@ -1,5 +1,5 @@
 import React from 'react';
-import { TextColor } from '@metamask/design-system-react-native';
+import { Skeleton, TextColor } from '@metamask/design-system-react-native';
 import renderWithProvider from '../../../../../../../util/test/renderWithProvider';
 import { createVaultCompositionComponent } from '../../../../__fixtures__/moneyVaultComposition';
 import type { VaultCompositionComponent } from '../../../../types/moneyVaultComposition';
@@ -18,6 +18,22 @@ const createComponent = (
   });
 
 describe('MoneyVaultCompositionHero', () => {
+  it('disables loading skeleton animations when animations are disabled', () => {
+    const { UNSAFE_getAllByType: getAllByType } = renderWithProvider(
+      <MoneyVaultCompositionHero
+        components={[]}
+        isLoading
+        animationsEnabled={false}
+        positionCount={0}
+      />,
+    );
+
+    expect(getAllByType(Skeleton).map(({ props }) => props.autoPlay)).toEqual([
+      false,
+      false,
+    ]);
+  });
+
   it('renders the default vault total and singular position count', () => {
     const { getByTestId, getByText } = renderWithProvider(
       <MoneyVaultCompositionHero

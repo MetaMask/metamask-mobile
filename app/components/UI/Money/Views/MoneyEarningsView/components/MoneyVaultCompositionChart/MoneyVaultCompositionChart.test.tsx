@@ -6,7 +6,6 @@ import {
   type PanResponderGestureState,
 } from 'react-native';
 import { cancelAnimation, withTiming } from 'react-native-reanimated';
-import { Skeleton } from '@metamask/design-system-react-native';
 import { act } from '@testing-library/react-native';
 import renderWithProvider from '../../../../../../../util/test/renderWithProvider';
 import { createVaultCompositionComponent } from '../../../../__fixtures__/moneyVaultComposition';
@@ -165,21 +164,6 @@ describe('MoneyVaultCompositionChart segmented bar', () => {
         MoneyVaultCompositionChartTestIds.SEGMENT('direct_idle_musd'),
       ),
     ).toBeOnTheScreen();
-  });
-
-  it('disables the loading bar skeleton animation when animations are disabled', () => {
-    const { UNSAFE_getAllByType: getAllByType } = renderWithProvider(
-      <MoneyVaultCompositionChart
-        components={[]}
-        isLoading
-        animationsEnabled={false}
-      />,
-    );
-    const loadingBarSkeleton = getAllByType(Skeleton).find(
-      ({ props }) => props.testID === MoneyVaultCompositionChartTestIds.LOADING,
-    );
-
-    expect(loadingBarSkeleton?.props.autoPlay).toBe(false);
   });
 
   it('waits for the screen transition before starting the bar reveal', () => {

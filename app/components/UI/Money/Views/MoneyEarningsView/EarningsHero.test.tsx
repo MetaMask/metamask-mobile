@@ -1,5 +1,5 @@
 import React from 'react';
-import { TextColor } from '@metamask/design-system-react-native';
+import { Skeleton, TextColor } from '@metamask/design-system-react-native';
 import renderWithProvider from '../../../../../util/test/renderWithProvider';
 import type { InterestHistoryGranularity } from '../../types/moneyInterestHistory';
 import EarningsHero from './EarningsHero';
@@ -23,6 +23,17 @@ const renderHero = (
   );
 
 describe('EarningsHero', () => {
+  it('disables loading skeleton animations when animations are disabled', () => {
+    const { UNSAFE_getAllByType: getAllByType } = renderWithProvider(
+      <EarningsHero isLoading animationsEnabled={false} />,
+    );
+
+    expect(getAllByType(Skeleton).map(({ props }) => props.autoPlay)).toEqual([
+      false,
+      false,
+    ]);
+  });
+
   it('adds a positive prefix to positive earnings', () => {
     const { getByTestId } = renderHero(2);
 
