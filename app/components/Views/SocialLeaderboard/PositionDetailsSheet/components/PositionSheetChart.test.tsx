@@ -16,6 +16,11 @@ import {
   playSelection,
 } from '../../../../../util/haptics';
 import { mockTheme } from '../../../../../util/theme';
+import { PriceAxisSelectorsIDs } from '../../../../UI/Charts/PriceAxis';
+import {
+  formatSheetAxisMarketCap,
+  formatSheetAxisPrice,
+} from '../utils/axisLabels';
 import PositionSheetChart, { SCRUB_LONG_PRESS_MS } from './PositionSheetChart';
 
 jest.mock('../../../../../util/haptics');
@@ -66,7 +71,64 @@ const renderChart = (
   return { onScrub };
 };
 
+/** SVG text lands in a nested TSpan's `content` prop, not in children. */
+const axisLabels = (): string[] =>
+  screen
+    .getByTestId(PriceAxisSelectorsIDs.CONTAINER)
+    .findAll(
+      (node) =>
+        typeof node.type === 'string' && typeof node.props.content === 'string',
+    )
+    .map((node) => node.props.content);
+
+const PRICE_AXIS = { multiplier: 1, formatLabel: formatSheetAxisPrice };
+
 describe('PositionSheetChart', () => {
+  describe('price axis', () => {
+    it('labels the price range in the header format', () => {
+      renderChart({ axis: PRICE_AXIS });
+
+      expect(axisLabels()).toEqual(['$100', '$105', '$110', '$115', '$120']);
+    });
+
+    it('labels round market caps in market-cap mode', () => {
+      renderChart({
+        axis: { multiplier: 10_000, formatLabel: formatSheetAxisMarketCap },
+      });
+
+      expect(axisLabels()).toEqual([
+        '$1M',
+        '$1.05M',
+        '$1.1M',
+        '$1.15M',
+        '$1.2M',
+      ]);
+    });
+
+    it('ends the line before the labels so the last fill clears them', () => {
+      renderChart({
+        axis: PRICE_AXIS,
+        markers: [{ ...MARKER, id: '0xlast', index: PRICES.length - 1 }],
+      });
+
+      const lastMarker = StyleSheet.flatten(
+        screen.getByTestId(
+          `${PositionDetailsSheetSelectorsIDs.CHART_MARKER}-0xlast`,
+        ).props.style,
+      ) as ViewStyle;
+
+      expect(Number(lastMarker.left)).toBeLessThan(300 - 16 * 2 - 8);
+    });
+
+    it('draws no axis without an axis config', () => {
+      renderChart();
+
+      expect(
+        screen.queryByTestId(PriceAxisSelectorsIDs.CONTAINER),
+      ).not.toBeOnTheScreen();
+    });
+  });
+
   it('draws the line and a marker per fill', () => {
     renderChart();
 
