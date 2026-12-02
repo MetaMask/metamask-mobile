@@ -11652,18 +11652,18 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@metamask/profile-controller@npm:^3.1.0":
-  version: 3.1.0
-  resolution: "@metamask/profile-controller@npm:3.1.0"
+"@metamask/profile-controller@npm:^3.2.0":
+  version: 3.2.0
+  resolution: "@metamask/profile-controller@npm:3.2.0"
   dependencies:
     "@metamask/base-controller": "npm:^10.1.0"
     "@metamask/base-data-service": "npm:^2.1.0"
     "@metamask/controller-utils": "npm:^13.0.0"
     "@metamask/messenger": "npm:^3.0.0"
-    "@metamask/profile-sync-controller": "npm:^36.1.1"
+    "@metamask/profile-sync-controller": "npm:^36.2.0"
     "@metamask/superstruct": "npm:^3.4.1"
-    "@metamask/utils": "npm:^12.0.1"
-  checksum: 10/af9062bcc19a8d1ab3141ddc55afe82b9956b6f2a652582c441c89915b130549698591a981869cb9a10389449a11dfb7618e4bbcde30eb5c791678f38a97d1a7
+    "@metamask/utils": "npm:^12.1.0"
+  checksum: 10/f34492a5e5c8d1ca24cd0b320893cbeb7da0d7f0b70db685584ae708ccccbebbf49a238b15d1c8a234d4a732a390470753824c3da870195db298b50848ce52a9
   languageName: node
   linkType: hard
 
@@ -38951,7 +38951,7 @@ __metadata:
     "@metamask/post-message-stream": "npm:^10.0.0"
     "@metamask/preferences-controller": "npm:^24.0.0"
     "@metamask/preinstalled-example-snap": "npm:^0.8.1"
-    "@metamask/profile-controller": "npm:^3.1.0"
+    "@metamask/profile-controller": "npm:^3.2.0"
     "@metamask/profile-metrics-controller": "patch:@metamask/profile-metrics-controller@npm%3A5.3.0#~/.yarn/patches/@metamask-profile-metrics-controller-npm-5.3.0-42d25b62dc.patch"
     "@metamask/profile-sync-controller": "npm:^36.2.0"
     "@metamask/providers": "npm:^18.3.1"

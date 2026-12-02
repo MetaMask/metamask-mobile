@@ -465,7 +465,7 @@
     "@metamask/post-message-stream": "^10.0.0",
     "@metamask/preferences-controller": "^24.0.0",
     "@metamask/preinstalled-example-snap": "^0.8.1",
-    "@metamask/profile-controller": "^3.1.0",
+    "@metamask/profile-controller": "^3.2.0",
     "@metamask/profile-metrics-controller": "patch:@metamask/profile-metrics-controller@npm%3A5.3.0#~/.yarn/patches/@metamask-profile-metrics-controller-npm-5.3.0-42d25b62dc.patch",
     "@metamask/profile-sync-controller": "^36.2.0",
     "@metamask/ramps-controller": "patch:@metamask/ramps-controller@npm%3A31.0.0#~/.yarn/patches/@metamask-ramps-controller-npm-31.0.0-f6724f4eac.patch",
