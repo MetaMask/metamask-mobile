@@ -409,7 +409,7 @@ describe('MoneyBalanceSummary', () => {
     });
 
     it('rolls from the loading placeholder to the balance', () => {
-      const { getByTestId, rerender } = render(
+      const { getByTestId, getByText, queryByText, rerender } = render(
         <MoneyBalanceSummary
           animateBalance
           apy={4}
@@ -428,6 +428,8 @@ describe('MoneyBalanceSummary', () => {
       expect(getByTestId(MoneyBalanceSummaryTestIds.BALANCE)).toHaveTextContent(
         '$123.45',
       );
+      expect(getByText('123.45')).toBeOnTheScreen();
+      expect(queryByText('$123.45')).toBeNull();
     });
 
     it('rolls to a later balance change', () => {

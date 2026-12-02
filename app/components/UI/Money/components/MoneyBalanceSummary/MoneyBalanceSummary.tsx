@@ -47,8 +47,7 @@ interface MoneyBalanceSummaryProps {
    */
   privacyMode?: boolean;
   /**
-   * Money home only: rolls the balance and its loading placeholder with the
-   * wallet home slot animation. Card home leaves this off.
+   * Money home only. Card home keeps the static balance.
    */
   animateBalance?: boolean;
   /**
