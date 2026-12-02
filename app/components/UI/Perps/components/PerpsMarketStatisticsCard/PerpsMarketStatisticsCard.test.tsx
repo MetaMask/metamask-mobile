@@ -40,31 +40,6 @@ jest.mock('../../../../../../locales/i18n', () => ({
   strings: jest.fn((key: string) => key),
 }));
 
-// Mock the useStyles hook
-jest.mock('../../../../hooks/useStyles', () => ({
-  useStyles: jest.fn(() => ({
-    styles: {
-      statisticsGrid: { gap: 12 },
-      statisticsRow: {
-        flexDirection: 'row',
-        gap: 12,
-      },
-      statisticsItem: {
-        flex: 1,
-      },
-      orderBookButton: {
-        marginTop: 12,
-      },
-      fundingRateContainer: {
-        flexDirection: 'row',
-        alignItems: 'baseline',
-        gap: 4,
-      },
-      fundingCountdown: { marginLeft: 2 },
-    },
-  })),
-}));
-
 // Mock the usePerpsLivePrices hook
 const mockUsePerpsLivePrices = jest.fn(() => ({}));
 jest.mock('../../hooks/stream', () => ({
@@ -120,24 +95,30 @@ describe('PerpsMarketStatisticsCard', () => {
     expect(getByText('perps.market.oracle_price')).toBeOnTheScreen();
   });
 
-  it('renders all four stat values with the same BodyMd Regular typography', () => {
+  it('renders stat labels and values with the same BodyMd Regular typography', () => {
     const { UNSAFE_getAllByType } = render(
       <PerpsMarketStatisticsCard {...defaultProps} />,
     );
 
     const allTexts = UNSAFE_getAllByType(Text);
 
-    const valueContents = [
+    const statContents = [
+      // Labels — 24h volume via KeyValueColumn, the rest via TooltipStatLabel.
+      'perps.market.24h_volume',
+      'perps.market.open_interest',
+      'perps.market.funding_rate',
+      'perps.market.oracle_price',
+      // Values
       mockMarketStats.volume24h,
       mockMarketStats.openInterest,
       mockMarketStats.fundingRate,
     ];
-    const valueTexts = valueContents.map((value) => {
+    const statTexts = statContents.map((value) => {
       const textElement = allTexts.find(
         (candidate) => candidate.props.children === value,
       );
       if (!textElement) {
-        throw new Error(`Expected a stat value text for "${value}"`);
+        throw new Error(`Expected a stat text for "${value}"`);
       }
       return textElement;
     });
@@ -150,12 +131,12 @@ describe('PerpsMarketStatisticsCard', () => {
     if (!oraclePriceText) {
       throw new Error('Expected the oracle price stat value text');
     }
-    valueTexts.push(oraclePriceText);
+    statTexts.push(oraclePriceText);
 
-    expect(valueTexts).toHaveLength(4);
-    valueTexts.forEach((valueText) => {
-      expect(valueText.props.variant).toBe(TextVariant.BodyMd);
-      expect(valueText.props.fontWeight).toBe(FontWeight.Regular);
+    expect(statTexts).toHaveLength(8);
+    statTexts.forEach((statText) => {
+      expect(statText.props.variant).toBe(TextVariant.BodyMd);
+      expect(statText.props.fontWeight).toBe(FontWeight.Regular);
     });
   });
 

@@ -21,14 +21,6 @@ jest.mock('../../../../../../locales/i18n', () => ({
   strings: jest.fn((key: string) => key),
 }));
 
-jest.mock('../../../../../component-library/hooks', () => ({
-  useStyles: jest.fn(() => ({
-    styles: {
-      scrollContent: { alignItems: 'center' },
-    },
-  })),
-}));
-
 jest.mock('@metamask/perps-controller', () => ({
   ...jest.requireActual('@metamask/perps-controller'),
   calculateFundingCountdown: jest.fn(() => '39:24'),

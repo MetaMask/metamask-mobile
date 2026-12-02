@@ -17,11 +17,9 @@ import {
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { PERPS_CONSTANTS } from '@metamask/perps-controller';
-import { Pressable, View } from 'react-native';
+import { Pressable } from 'react-native';
 import { strings } from '../../../../../../locales/i18n';
 import { useTheme } from '../../../../../util/theme';
-import { useStyles } from '../../../../hooks/useStyles';
-import styleSheet from './PerpsMarketStatisticsCard.styles';
 import type { PerpsMarketStatisticsCardProps } from './PerpsMarketStatisticsCard.types';
 import {
   PerpsMarketDetailsViewSelectorsIDs,
@@ -71,10 +69,10 @@ const TooltipStatLabel = ({
       }
       testID={testID}
     >
-      <DottedUnderline color={colors.text.alternative}>
+      <DottedUnderline color={colors.text.muted}>
         <Text
           variant={TextVariant.BodyMd}
-          fontWeight={FontWeight.Medium}
+          fontWeight={FontWeight.Regular}
           color={TextColor.TextAlternative}
           numberOfLines={1}
         >
@@ -95,8 +93,6 @@ const PerpsMarketStatisticsCard: React.FC<PerpsMarketStatisticsCardProps> = ({
   dexName,
   onOrderBookPress,
 }) => {
-  const { styles } = useStyles(styleSheet, {});
-
   const livePrices = usePerpsLivePrices({
     providerId,
     symbols: symbol ? [symbol] : [],
@@ -142,7 +138,11 @@ const PerpsMarketStatisticsCard: React.FC<PerpsMarketStatisticsCardProps> = ({
 
   const fundingValueContent = useMemo(
     () => (
-      <View style={styles.fundingRateContainer}>
+      <Box
+        flexDirection={BoxFlexDirection.Row}
+        alignItems={BoxAlignItems.Baseline}
+        className="gap-1.5"
+      >
         <Text
           variant={TextVariant.BodyMd}
           fontWeight={FontWeight.Regular}
@@ -153,22 +153,15 @@ const PerpsMarketStatisticsCard: React.FC<PerpsMarketStatisticsCardProps> = ({
         <FundingCountdown
           variant={TextVariant.BodySm}
           color={TextColor.TextAlternative}
-          style={styles.fundingCountdown}
           nextFundingTime={nextFundingTime}
           fundingIntervalHours={fundingIntervalHours}
           testID={
             PerpsMarketDetailsViewSelectorsIDs.STATISTICS_FUNDING_COUNTDOWN
           }
         />
-      </View>
+      </Box>
     ),
-    [
-      fundingRateData,
-      nextFundingTime,
-      fundingIntervalHours,
-      styles.fundingRateContainer,
-      styles.fundingCountdown,
-    ],
+    [fundingRateData, nextFundingTime, fundingIntervalHours],
   );
 
   const oraclePriceContent = useMemo(
@@ -212,16 +205,17 @@ const PerpsMarketStatisticsCard: React.FC<PerpsMarketStatisticsCardProps> = ({
       <SectionHeader title={statsTitle} />
 
       <Box paddingHorizontal={4}>
-        <View style={styles.statisticsGrid}>
-          <View style={styles.statisticsRow}>
+        <Box gap={3}>
+          <Box flexDirection={BoxFlexDirection.Row} gap={3}>
             <KeyValueColumn
-              style={styles.statisticsItem}
+              className="flex-1"
               keyLabel={strings('perps.market.24h_volume')}
+              keyTextProps={{ fontWeight: FontWeight.Regular }}
               value={marketStats.volume24h}
               valueTextProps={{ fontWeight: FontWeight.Regular }}
             />
             <KeyValueColumn
-              style={styles.statisticsItem}
+              className="flex-1"
               keyLabel={
                 <TooltipStatLabel
                   label={strings('perps.market.open_interest')}
@@ -235,11 +229,11 @@ const PerpsMarketStatisticsCard: React.FC<PerpsMarketStatisticsCardProps> = ({
               value={marketStats.openInterest}
               valueTextProps={{ fontWeight: FontWeight.Regular }}
             />
-          </View>
+          </Box>
 
-          <View style={styles.statisticsRow}>
+          <Box flexDirection={BoxFlexDirection.Row} gap={3}>
             <KeyValueColumn
-              style={styles.statisticsItem}
+              className="flex-1"
               keyLabel={
                 <TooltipStatLabel
                   label={strings('perps.market.funding_rate')}
@@ -253,7 +247,7 @@ const PerpsMarketStatisticsCard: React.FC<PerpsMarketStatisticsCardProps> = ({
               value={fundingValueContent}
             />
             <KeyValueColumn
-              style={styles.statisticsItem}
+              className="flex-1"
               keyLabel={
                 <TooltipStatLabel
                   label={strings('perps.market.oracle_price')}
@@ -264,8 +258,8 @@ const PerpsMarketStatisticsCard: React.FC<PerpsMarketStatisticsCardProps> = ({
               }
               value={oraclePriceContent}
             />
-          </View>
-        </View>
+          </Box>
+        </Box>
 
         {onOrderBookPress ? (
           <Button
@@ -273,7 +267,7 @@ const PerpsMarketStatisticsCard: React.FC<PerpsMarketStatisticsCardProps> = ({
             isFullWidth
             size={ButtonSize.Lg}
             onPress={onOrderBookPress}
-            style={styles.orderBookButton}
+            className="mt-3"
             testID={PerpsOrderBookViewSelectorsIDs.CONTAINER}
           >
             {strings('perps.market.order_book')}

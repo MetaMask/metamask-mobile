@@ -7,6 +7,7 @@ import {
   TextColor,
   TextVariant,
 } from '@metamask/design-system-react-native';
+import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import {
   calculateFundingCountdown,
   PERPS_CONSTANTS,
@@ -14,7 +15,6 @@ import {
 import React, { useEffect, useMemo, useState } from 'react';
 import { ScrollView } from 'react-native';
 import { strings } from '../../../../../../locales/i18n';
-import { useStyles } from '../../../../../component-library/hooks';
 import { PerpsProMarketViewSelectorsIDs } from '../../Perps.testIds';
 import { FUNDING_RATE_CONFIG } from '../../constants/perpsConfig';
 import { usePerpsLivePrices } from '../../hooks/stream';
@@ -24,7 +24,6 @@ import {
   formatPerpsFiat,
   PRICE_RANGES_UNIVERSAL,
 } from '../../utils/formatUtils';
-import { createStyles } from './PerpsProMarketStatsBar.styles';
 import type { PerpsProMarketStatsBarProps } from './PerpsProMarketStatsBar.types';
 
 interface StatItemProps {
@@ -105,7 +104,7 @@ const PerpsProMarketStatsBar: React.FC<PerpsProMarketStatsBarProps> = ({
   testID = PerpsProMarketViewSelectorsIDs.STATS_BAR,
   onResolvedStateChange,
 }) => {
-  const { styles } = useStyles(createStyles, {});
+  const tw = useTailwind();
   const marketStats = usePerpsMarketStats(symbol);
 
   useEffect(() => {
@@ -209,7 +208,7 @@ const PerpsProMarketStatsBar: React.FC<PerpsProMarketStatsBarProps> = ({
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={tw.style('items-center')}
         keyboardShouldPersistTaps="handled"
         testID={PerpsProMarketViewSelectorsIDs.STATS_BAR_SCROLL}
       >

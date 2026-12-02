@@ -494,11 +494,6 @@
       "count": 1
     }
   },
-  "app/components/UI/Perps/components/PerpsMarketStatisticsCard/PerpsMarketStatisticsCard.styles.ts": {
-    "design-system/spacing-grid": {
-      "count": 1
-    }
-  },
   "app/components/UI/Perps/components/PerpsMarketTradesList/PerpsMarketTradesList.styles.ts": {
     "design-system/spacing-grid": {
       "count": 1
