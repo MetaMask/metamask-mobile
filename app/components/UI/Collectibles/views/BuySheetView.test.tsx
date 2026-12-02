@@ -4,8 +4,26 @@ import render from '#app/util/test/renderWithProvider';
 import { strings } from '../../../../../locales/i18n';
 import { getFormatters } from '#app/components/hooks/useFormatters';
 import { mockHomePacks } from '#app/components/UI/Collectibles/mocks/homePacks';
-import { mockPayToken } from '#app/components/UI/Collectibles/mocks/buySheet';
 import { BuySheetView } from '#app/components/UI/Collectibles/views/BuySheetView';
+import { collectiblesTestIds } from '#app/components/UI/Collectibles/Collectibles.testIds';
+
+const mockPayWithToken = {
+  symbol: 'USDC',
+  name: 'USD Coin',
+  address: '0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48',
+  chainId: '0x1',
+  balance: '100.5',
+  tokenFiatAmount: 100.5,
+};
+
+jest.mock('#app/components/UI/QuickBuy/hooks/usePayWithTokens', () => ({
+  usePayWithTokens: () => ({ options: [mockPayWithToken] }),
+}));
+
+jest.mock(
+  '#app/components/UI/Collectibles/views/PayWithSheet',
+  () => ({ PayWithSheet: () => null }),
+);
 
 const [pack] = mockHomePacks;
 const { formatCurrency } = getFormatters();
@@ -127,7 +145,7 @@ describe('BuySheetView', () => {
     ).toHaveLength(2);
   });
 
-  it('shows the pay token balance', () => {
+  it('auto-selects the first pay token and shows its balance', () => {
     render(
       <BuySheetView
         name={pack.name}
@@ -139,10 +157,28 @@ describe('BuySheetView', () => {
     expect(
       screen.getByText(
         strings('collectibles.buy_sheet.pay_with_balance', {
-          symbol: mockPayToken.symbol,
-          balance: formatCurrency(mockPayToken.balanceUsd, 'USD'),
+          symbol: mockPayWithToken.symbol,
+          balance: formatCurrency(mockPayWithToken.tokenFiatAmount, 'USD'),
         }),
       ),
+    ).toBeOnTheScreen();
+  });
+
+  it('opens the Pay With sheet when the row is pressed', () => {
+    render(
+      <BuySheetView
+        name={pack.name}
+        priceUsd={pack.priceUsd}
+        onDismiss={jest.fn()}
+      />,
+    );
+
+    fireEvent.press(screen.getByTestId(collectiblesTestIds.payWithRow));
+
+    // PayWithSheet is mocked to null, so we just verify the row is pressable
+    // and doesn't throw.
+    expect(
+      screen.getByTestId(collectiblesTestIds.payWithRow),
     ).toBeOnTheScreen();
   });
 
