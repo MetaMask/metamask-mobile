@@ -89,9 +89,11 @@ describe('stress helpers', () => {
       mock as unknown as ImplementationSettingMock,
     );
 
-    mock.mockResolvedValue('resolved');
+    // Each shorthand still returns the mock, so calls chain like native Jest.
+    expect(mock.mockResolvedValue('resolved')).toBe(mock);
     await expect(mock()).resolves.toBe('resolved');
     expect(mock.mock.calls).toHaveLength(1);
+    expect(mock.mockRejectedValue(new Error('no'))).toBe(mock);
 
     mock.mockReset();
     expect(mock.mock.calls).toHaveLength(0);

@@ -208,20 +208,19 @@ export const stressWrapMockImplementationSetters = (
     ],
     [
       'mockResolvedValue',
-      async (value) => patchedMockImplementation(async () => value),
+      (value) => patchedMockImplementation(async () => value),
     ],
     [
       'mockResolvedValueOnce',
-      async (value) => patchedMockImplementationOnce(async () => value),
+      (value) => patchedMockImplementationOnce(async () => value),
     ],
     [
       'mockRejectedValue',
-      async (value) =>
-        patchedMockImplementation(async () => Promise.reject(value)),
+      (value) => patchedMockImplementation(async () => Promise.reject(value)),
     ],
     [
       'mockRejectedValueOnce',
-      async (value) =>
+      (value) =>
         patchedMockImplementationOnce(async () => Promise.reject(value)),
     ],
   ];
