@@ -36,7 +36,13 @@ import transferReportedDeposit from '../../contracts/v1/fixtures/funding-contrac
 import { makeFailedDeposit } from '../../funding/deposit/testUtils';
 import { encodeUsdcTransfer } from '../../funding/deposit/usdcTransfer';
 import {
+  TransactionStatus,
+  TransactionType,
+  type TransactionMeta,
+} from '@metamask/transaction-controller';
+import {
   clearAllSessionDepositTransfers,
+  depositTransferRequestId,
   recordSessionDepositTransfer,
 } from '../../funding';
 import type { PredictAmount, PredictHex, PredictTimestamp } from '../../types';
@@ -1819,6 +1825,33 @@ describe('PredictPortfolioScreen', () => {
         );
         configurePredictNextFeeds({ depositStatus: awaitingTransferDeposit });
         configurePredictNextCatalog(catalogState);
+        // The resume path reads the submitted transfer from the wallet's
+        // transactions, not only from the in-session record; seed it with the
+        // plan's chainId as hex (the matcher parses the wallet's hex form) so
+        // the enable state and the report cannot be undone by a stray clear
+        // of the session record left by another test's pipeline.
+        Engine.context.TransactionController.state.transactions = [
+          {
+            id: 'tx-submitted-match',
+            chainId: `0x${awaitingTransferDeposit.next.chainId.toString(16)}`,
+            status: TransactionStatus.submitted,
+            hash: txHash,
+            time: Date.parse(awaitingTransferDeposit.createdAt) - 300_000,
+            type: TransactionType.tokenMethodTransfer,
+            requestId: depositTransferRequestId(
+              awaitingTransferDeposit.operationId,
+            ),
+            txParams: {
+              from: '0x0000000000000000000000000000000000000001',
+              to: awaitingTransferDeposit.next.tokenContract,
+              data: encodeUsdcTransfer(
+                awaitingTransferDeposit.next.depositAddress,
+                awaitingTransferDeposit.next.amount as PredictAmount,
+              ),
+              value: '0x0',
+            },
+          } as unknown as TransactionMeta,
+        ];
         const addTxSpy = jest.spyOn(
           Engine.context.TransactionController,
           'addTransaction',
@@ -1842,10 +1875,16 @@ describe('PredictPortfolioScreen', () => {
         );
         fireEvent.press(statusLine);
 
-        const continueButton = await view.findByTestId(
+        await view.findByTestId(
           PredictDepositScreenTestIds.IN_PROGRESS_CONTINUE,
         );
-        expect(continueButton).toBeEnabled();
+        // Continue stays disabled while the Venue catalog read settles; the
+        // enabled state comes from the seeded wallet transaction.
+        await waitFor(() =>
+          expect(
+            view.getByTestId(PredictDepositScreenTestIds.IN_PROGRESS_CONTINUE),
+          ).toBeEnabled(),
+        );
         expect(
           view.queryByTestId(PredictDepositScreenTestIds.IN_PROGRESS_CANCEL),
         ).not.toBeOnTheScreen();
@@ -1864,7 +1903,9 @@ describe('PredictPortfolioScreen', () => {
         ).toBeOnTheScreen();
 
         await act(async () => {
-          fireEvent.press(continueButton);
+          fireEvent.press(
+            view.getByTestId(PredictDepositScreenTestIds.IN_PROGRESS_CONTINUE),
+          );
         });
 
         await waitFor(() =>
@@ -1883,6 +1924,19 @@ describe('PredictPortfolioScreen', () => {
           'PredictFundingService:cancelDeposit',
           expect.anything(),
           expect.anything(),
+        );
+        // The report's resolution clears the shared in-session transfer
+        // record; wait for the sheet host to unmount (its onClose runs after
+        // the report settles) so the pipeline cannot outlive this test and
+        // wipe the next test's record. Hidden elements still count while the
+        // host is mounted, hence includeHiddenElements.
+        await waitFor(() =>
+          expect(
+            view.queryByTestId(
+              PredictDepositScreenTestIds.IN_PROGRESS_CONTINUE,
+              { includeHiddenElements: true },
+            ),
+          ).not.toBeOnTheScreen(),
         );
       },
     );
