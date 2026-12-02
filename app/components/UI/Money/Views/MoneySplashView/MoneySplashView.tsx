@@ -315,7 +315,7 @@ export const MoneySplashView = () => {
         onPress={handleClose}
         accessibilityLabel={strings('money.splash.close')}
         testID={MoneySplashViewTestIds.CLOSE_BUTTON}
-        twClassName="rounded-full bg-muted"
+        className="rounded-full bg-muted"
         style={[styles.closeButton, { top: insets.top + 4 }]}
       />
     </View>
