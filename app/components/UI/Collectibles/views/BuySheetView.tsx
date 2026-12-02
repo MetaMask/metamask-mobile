@@ -243,50 +243,54 @@ export function BuySheetView({ name, priceUsd, onDismiss }: Props) {
                   ctaLabel={strings('collectibles.buy_sheet.price_details_cta')}
                   content={
                     <>
-                      <View className="flex-row items-start justify-between">
-                        <View className="flex-1 gap-0.5">
-                          <Text>
-                            {strings(
-                              'collectibles.buy_sheet.price_details_packs',
-                            )}
-                          </Text>
-                          <Text
-                            variant={TextVariant.BodySm}
-                            color={TextColor.TextAlternative}
-                          >
-                            {strings(
-                              'collectibles.buy_sheet.price_details_packs_detail',
-                              {
-                                count: quantity,
-                                price: formatCurrency(priceUsd, 'USD'),
-                              },
-                            )}
-                          </Text>
-                        </View>
-                        <Text>{total}</Text>
-                      </View>
-                      <View className="flex-row items-start justify-between">
-                        <View className="flex-1 gap-0.5">
-                          <Text>
-                            {strings(
-                              'collectibles.buy_sheet.price_details_bridge_fee',
-                            )}
-                          </Text>
-                          <Text
-                            variant={TextVariant.BodySm}
-                            color={TextColor.TextAlternative}
-                          >
-                            {strings(
-                              'collectibles.buy_sheet.price_details_bridge_fee_detail',
-                            )}
-                          </Text>
-                        </View>
-                        <Text>{formatCurrency(0, 'USD')}</Text>
-                      </View>
-                      <View className="flex-row items-center justify-between">
-                        <Text>{strings('collectibles.buy_sheet.total')}</Text>
-                        <Text>{total}</Text>
-                      </View>
+                      <KeyValueRow
+                        keyLabel={
+                          <View className="gap-0.5">
+                            <Text>
+                              {strings(
+                                'collectibles.buy_sheet.price_details_packs',
+                              )}
+                            </Text>
+                            <Text
+                              variant={TextVariant.BodySm}
+                              color={TextColor.TextAlternative}
+                            >
+                              {strings(
+                                'collectibles.buy_sheet.price_details_packs_detail',
+                                {
+                                  count: quantity,
+                                  price: formatCurrency(priceUsd, 'USD'),
+                                },
+                              )}
+                            </Text>
+                          </View>
+                        }
+                        value={total}
+                      />
+                      <KeyValueRow
+                        keyLabel={
+                          <View className="gap-0.5">
+                            <Text>
+                              {strings(
+                                'collectibles.buy_sheet.price_details_bridge_fee',
+                              )}
+                            </Text>
+                            <Text
+                              variant={TextVariant.BodySm}
+                              color={TextColor.TextAlternative}
+                            >
+                              {strings(
+                                'collectibles.buy_sheet.price_details_bridge_fee_detail',
+                              )}
+                            </Text>
+                          </View>
+                        }
+                        value={formatCurrency(0, 'USD')}
+                      />
+                      <KeyValueRow
+                        keyLabel={strings('collectibles.buy_sheet.total')}
+                        value={total}
+                      />
                     </>
                   }
                 >
