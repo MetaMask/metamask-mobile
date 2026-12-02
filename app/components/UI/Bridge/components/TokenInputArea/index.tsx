@@ -490,31 +490,46 @@ export const TokenInputArea = forwardRef<
                 </Box>
               )}
             </Box>
-            {hideAmount ? null : isLoading ? (
-              <Skeleton width={80} height={24} />
-            ) : (
-              <Box style={styles.currencyContainer}>
-                <TouchableOpacity
-                  style={styles.secondaryValueContainer}
-                  onPress={onAmountTypeTogglePress}
-                  disabled={!onAmountTypeTogglePress}
-                  testID={
-                    onAmountTypeTogglePress ? amountTypeToggleTestID : undefined
-                  }
+            {!token?.isMoneyToken &&
+              (hideAmount ? null : isLoading ? (
+                <Skeleton width={80} height={24} />
+              ) : (
+                <Box style={styles.currencyContainer}>
+                  <TouchableOpacity
+                    style={styles.secondaryValueContainer}
+                    onPress={onAmountTypeTogglePress}
+                    disabled={!onAmountTypeTogglePress}
+                    testID={
+                      onAmountTypeTogglePress
+                        ? amountTypeToggleTestID
+                        : undefined
+                    }
+                  >
+                    {shouldShowSecondaryAmount && (
+                      <Text color={TextColor.Alternative}>
+                        {secondaryAmountDisplayValue}
+                      </Text>
+                    )}
+                    {onAmountTypeTogglePress ? (
+                      <Icon
+                        name={IconName.SwapVertical}
+                        size={IconSize.Sm}
+                        color={IconColor.Alternative}
+                      />
+                    ) : null}
+                  </TouchableOpacity>
+                </Box>
+              ))}
+            {token?.isMoneyToken && shouldShowSecondaryAmount && (
+              <Box style={styles.secondaryValueContainer}>
+                <DottedUnderline
+                  color={colors.success.default}
+                  testID="subtitle-underline"
                 >
-                  {shouldShowSecondaryAmount ? (
-                    <Text color={TextColor.Alternative}>
-                      {secondaryAmountDisplayValue}
-                    </Text>
-                  ) : null}
-                  {onAmountTypeTogglePress ? (
-                    <Icon
-                      name={IconName.SwapVertical}
-                      size={IconSize.Sm}
-                      color={IconColor.Alternative}
-                    />
-                  ) : null}
-                </TouchableOpacity>
+                  <Text color={colors.success.default}>
+                    {secondaryAmountDisplayValue}
+                  </Text>
+                </DottedUnderline>
               </Box>
             )}
           </Box>
@@ -555,16 +570,7 @@ export const TokenInputArea = forwardRef<
                     gap={4}
                     style={styles.hidden}
                   >
-                    {token?.isMoneyToken && subtitleOverride ? (
-                      <DottedUnderline
-                        color={colors.success.default}
-                        testID="subtitle-underline"
-                      >
-                        <Text color={colors.success.default}>
-                          {subtitleOverride}
-                        </Text>
-                      </DottedUnderline>
-                    ) : (
+                    {token?.isMoneyToken && !subtitleOverride ? null : (
                       <Text
                         color={
                           isInsufficientBalance &&
@@ -573,7 +579,7 @@ export const TokenInputArea = forwardRef<
                             : TextColor.Alternative
                         }
                       >
-                        {subtitle}
+                        {subtitleOverride ?? subtitle}
                       </Text>
                     )}
                     {tokenType === TokenInputAreaType.Source &&
