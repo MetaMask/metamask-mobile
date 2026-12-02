@@ -2,6 +2,8 @@ import { fireEvent, render } from '@testing-library/react-native';
 import MoneyEarningsView from './MoneyEarningsView';
 import { MoneyEarningsViewTestIds } from './MoneyEarningsView.testIds';
 import React from 'react';
+import { getHardwareTier } from '../../../../../util/deviceCapability';
+import { useReduceMotion } from '../../hooks/useReduceMotion';
 
 const mockGoBack = jest.fn();
 let mockTransitionHookMounts = 0;
@@ -17,6 +19,14 @@ jest.mock('react-redux', () => ({
 
 jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ bottom: 0 }),
+}));
+
+jest.mock('../../../../../util/deviceCapability', () => ({
+  getHardwareTier: jest.fn(),
+}));
+
+jest.mock('../../hooks/useReduceMotion', () => ({
+  useReduceMotion: jest.fn(),
 }));
 
 jest.mock('../../../../hooks/useScreenTransitionComplete', () => ({
@@ -107,13 +117,15 @@ jest.mock('./ApyTab', () => {
     __esModule: true,
     default: ({
       isScreenTransitionComplete,
+      animationsEnabled,
     }: {
       isScreenTransitionComplete?: boolean;
+      animationsEnabled?: boolean;
     }) =>
       mockReact.createElement(
         mockReactNative.Text,
         { testID: 'apy-child' },
-        String(isScreenTransitionComplete),
+        `${String(isScreenTransitionComplete)}:${String(animationsEnabled)}`,
       ),
   };
 });
@@ -127,13 +139,15 @@ jest.mock('./AllocationTab', () => {
     __esModule: true,
     default: ({
       isScreenTransitionComplete,
+      animationsEnabled,
     }: {
       isScreenTransitionComplete?: boolean;
+      animationsEnabled?: boolean;
     }) =>
       mockReact.createElement(
         mockReactNative.Text,
         { testID: 'allocation-child' },
-        String(isScreenTransitionComplete),
+        `${String(isScreenTransitionComplete)}:${String(animationsEnabled)}`,
       ),
   };
 });
@@ -156,6 +170,10 @@ jest.mock('./MoneyEarningsFooter', () => {
 describe('MoneyEarningsView transition gating', () => {
   beforeEach(() => {
     mockTransitionHookMounts = 0;
+    jest.mocked(getHardwareTier).mockReset();
+    jest.mocked(getHardwareTier).mockReturnValue('MID');
+    jest.mocked(useReduceMotion).mockReset();
+    jest.mocked(useReduceMotion).mockReturnValue(false);
     jest.clearAllMocks();
   });
 
@@ -170,7 +188,7 @@ describe('MoneyEarningsView transition gating', () => {
 
     fireEvent.press(getByTestId(MoneyEarningsViewTestIds.TAB_APY));
 
-    expect(getByTestId('apy-child')).toHaveTextContent('true');
+    expect(getByTestId('apy-child')).toHaveTextContent('true:true');
   });
 
   it('passes the completed screen transition to the Allocation tab', () => {
@@ -178,6 +196,48 @@ describe('MoneyEarningsView transition gating', () => {
 
     fireEvent.press(getByTestId(MoneyEarningsViewTestIds.TAB_ALLOCATION));
 
-    expect(getByTestId('allocation-child')).toHaveTextContent('true');
+    expect(getByTestId('allocation-child')).toHaveTextContent('true:true');
   });
+});
+
+describe('MoneyEarningsView animation policy', () => {
+  beforeEach(() => {
+    jest.mocked(getHardwareTier).mockReset();
+    jest.mocked(useReduceMotion).mockReset();
+  });
+
+  it.each([
+    {
+      name: 'LOW hardware',
+      hardwareTier: 'LOW' as const,
+      reduceMotion: false,
+      animationsEnabled: false,
+    },
+    {
+      name: 'reduced motion',
+      hardwareTier: 'MID' as const,
+      reduceMotion: true,
+      animationsEnabled: false,
+    },
+    {
+      name: 'unknown hardware',
+      hardwareTier: null,
+      reduceMotion: false,
+      animationsEnabled: true,
+    },
+  ])(
+    'passes $animationsEnabled for $name',
+    ({ hardwareTier, reduceMotion, animationsEnabled }) => {
+      jest.mocked(getHardwareTier).mockReturnValue(hardwareTier);
+      jest.mocked(useReduceMotion).mockReturnValue(reduceMotion);
+
+      const { getByTestId } = render(<MoneyEarningsView />);
+
+      fireEvent.press(getByTestId(MoneyEarningsViewTestIds.TAB_APY));
+
+      expect(getByTestId('apy-child')).toHaveTextContent(
+        `true:${String(animationsEnabled)}`,
+      );
+    },
+  );
 });

@@ -1,6 +1,6 @@
 import React from 'react';
 import { act, fireEvent } from '@testing-library/react-native';
-import { withTiming } from 'react-native-reanimated';
+import { useAnimatedProps, withTiming } from 'react-native-reanimated';
 import renderWithProvider from '../../../../../util/test/renderWithProvider';
 import { strings } from '../../../../../../locales/i18n';
 import MoneyVaultApysChart from './MoneyVaultApysChart';
@@ -98,6 +98,26 @@ describe('MoneyVaultApysChart', () => {
 
     expect(withTimingMock).toHaveBeenCalled();
   });
+
+  it('renders final line and marker values without starting animation when disabled', () => {
+    const useAnimatedPropsMock = jest.mocked(useAnimatedProps);
+    const withTimingMock = jest.mocked(withTiming);
+    const { getByTestId } = renderWithProvider(
+      <MoneyVaultApysChart model={createModel()} animationsEnabled={false} />,
+    );
+
+    expect(withTimingMock).not.toHaveBeenCalled();
+    expect(useAnimatedPropsMock.mock.results[1]?.value).toEqual(
+      expect.objectContaining({ opacity: 0.2 }),
+    );
+    expect(useAnimatedPropsMock.mock.results[2]?.value).toEqual(
+      expect.objectContaining({ opacity: 1 }),
+    );
+    expect(
+      getByTestId(MoneyEarningsViewTestIds.APY_CHART_MARKER),
+    ).toBeOnTheScreen();
+  });
+
   it('shows only the selector line during scrub and restores the latest marker on release', () => {
     const { getByTestId, queryByTestId } = renderWithProvider(
       <MoneyVaultApysChart model={createModel()} />,
