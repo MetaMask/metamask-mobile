@@ -1277,6 +1277,34 @@ describe('PerpsMarketDetailsView', () => {
       ).toBeOnTheScreen();
     });
 
+    it('shows Post to feed when a later mocked social index includes the position', async () => {
+      const netInfoMock = NetInfo as unknown as typeof NetInfoMock;
+      netInfoMock.__setMockNetInfo({
+        type: 'wifi',
+        isInternetReachable: true,
+      });
+      try {
+        setupLeaderboardApiMock({
+          openPositionsByFetch: [[], [indexedEthLong]],
+        });
+        renderPerpsMarketDetailsView({
+          overrides: canPostOverrides,
+        });
+
+        expect(
+          await screen.findByTestId(
+            PerpsPositionCardSelectorsIDs.POST_TO_FEED_BUTTON,
+          ),
+        ).toBeOnTheScreen();
+        const openFetches = getLeaderboardMessengerSpy().mock.calls.filter(
+          ([action]) => action === 'SocialService:fetchOpenPositions',
+        );
+        expect(openFetches.length).toBeGreaterThanOrEqual(2);
+      } finally {
+        netInfoMock.__resetMockNetInfo();
+      }
+    });
+
     it('opens the composer from Post to feed and tracks the Post to MetaMask interaction', async () => {
       setupLeaderboardApiMock({ openPositions: [indexedEthLong] });
       const trackEventSpy = jest.spyOn(analytics, 'trackEvent');

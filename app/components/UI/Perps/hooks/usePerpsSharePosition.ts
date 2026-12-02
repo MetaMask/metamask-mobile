@@ -17,10 +17,12 @@ export interface UsePerpsSharePositionResult {
   findSocialPosition: (position: Position) => SocialPosition | undefined;
 }
 
-export const usePerpsSharePosition = (): UsePerpsSharePositionResult => {
+export const usePerpsSharePosition = (
+  watchPosition?: Position | null,
+): UsePerpsSharePositionResult => {
   const navigation = useNavigation<AppNavigationProp>();
   const { accountAddress, findSocialPosition: findSocialPositionForAccount } =
-    usePerpsCanPostPosition();
+    usePerpsCanPostPosition(watchPosition);
 
   const openShare = useCallback(
     ({

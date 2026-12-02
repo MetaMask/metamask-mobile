@@ -1,5 +1,9 @@
 import { createElement, type ReactNode } from 'react';
-import { renderHook } from '@testing-library/react-native';
+import { renderHook, waitFor } from '@testing-library/react-native';
+import {
+  __resetMockNetInfo,
+  __setMockNetInfo,
+} from '@react-native-community/netinfo';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useSelector } from 'react-redux';
 import { getVersion } from 'react-native-device-info';
@@ -22,6 +26,7 @@ import { PERPS_SHARE_POSITION_INTERACTION_TYPE } from '../Views/PerpsSharePositi
 import {
   findIndexedPerpsSocialPosition,
   getPerpsShareDirection,
+  getUnindexedPositionRefresh,
   postPerpsPositionToFeed,
   usePerpsCanPostPosition,
 } from './usePerpsCanPostPosition';
@@ -37,6 +42,8 @@ const indexedEthLong = {
   chain: 'hyperliquid',
   perpPositionType: 'long',
 } as SocialPosition;
+
+const mockRefetchOpen = jest.fn().mockResolvedValue(undefined);
 
 const mockTraderPositionsState: {
   openPositions: SocialPosition[];
@@ -73,6 +80,7 @@ jest.mock('react-redux', () => ({
 
 jest.mock('react-native-device-info', () => ({
   getVersion: jest.fn(),
+  getTotalMemorySync: () => 0,
 }));
 
 jest.mock(
@@ -89,6 +97,7 @@ jest.mock(
         openError: null,
         closedError: null,
         refetch: jest.fn(),
+        refetchOpen: mockRefetchOpen,
       };
     },
   }),
@@ -100,10 +109,12 @@ const renderCanPost = ({
   perpsSocialEnabled = true,
   hasSocialProfile = true,
   isSignedIn = true,
+  watchPosition,
 }: {
   perpsSocialEnabled?: boolean;
   hasSocialProfile?: boolean;
   isSignedIn?: boolean;
+  watchPosition?: Position | null;
 } = {}) => {
   const state = {
     engine: {
@@ -145,7 +156,7 @@ const renderCanPost = ({
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
-  return renderHook(() => usePerpsCanPostPosition(), {
+  return renderHook(() => usePerpsCanPostPosition(watchPosition), {
     wrapper: ({ children }: { children: ReactNode }) =>
       createElement(QueryClientProvider, { client: queryClient }, children),
   });
@@ -239,6 +250,7 @@ describe('postPerpsPositionToFeed', () => {
 describe('usePerpsCanPostPosition', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    __resetMockNetInfo();
     jest.mocked(getVersion).mockReturnValue('8.17.0');
     mockTraderPositionsState.openPositions = [indexedEthLong];
     mockTraderPositionsState.isLoadingOpen = false;
@@ -284,5 +296,55 @@ describe('usePerpsCanPostPosition', () => {
     rerender({});
 
     expect(result.current.canPost(perpsPosition)).toBe(true);
+  });
+
+  it('reloads social positions while a watched position is not indexed', async () => {
+    __setMockNetInfo({ type: 'wifi', isInternetReachable: true });
+    mockTraderPositionsState.openPositions = [];
+
+    const { unmount } = renderCanPost({ watchPosition: perpsPosition });
+
+    await waitFor(() => {
+      expect(mockRefetchOpen).toHaveBeenCalled();
+    });
+    unmount();
+  });
+
+  it('does not reload social positions while offline', () => {
+    __setMockNetInfo({ type: 'none', isInternetReachable: false });
+    mockTraderPositionsState.openPositions = [];
+
+    renderCanPost({ watchPosition: perpsPosition });
+
+    expect(mockRefetchOpen).not.toHaveBeenCalled();
+  });
+});
+
+describe('getUnindexedPositionRefresh', () => {
+  it('skips the reload offline and uses a slower cadence on a slow network', () => {
+    expect(
+      getUnindexedPositionRefresh({
+        hardwareTier: null,
+        networkTier: 'NONE',
+      }),
+    ).toBeUndefined();
+    expect(
+      getUnindexedPositionRefresh({
+        hardwareTier: null,
+        networkTier: 'SLOW_CELLULAR',
+      }),
+    ).toEqual({ intervalMs: 15_000, maxAttempts: 4 });
+    expect(
+      getUnindexedPositionRefresh({
+        hardwareTier: 'LOW',
+        networkTier: 'SLOW_CELLULAR',
+      }),
+    ).toEqual({ intervalMs: 30_000, maxAttempts: 3 });
+    expect(
+      getUnindexedPositionRefresh({
+        hardwareTier: null,
+        networkTier: null,
+      }),
+    ).toEqual({ intervalMs: 3_000, maxAttempts: 10 });
   });
 });
