@@ -324,8 +324,11 @@ describe('wallet-init/keyrings', () => {
       const byV2Type = Object.fromEntries(
         v2Builders.map((builder) => [builder.type, builder]),
       );
-      const legacyKeyring = { type: MpcMoneyKeyring.type };
-      const wrapper = byV2Type[MpcMoneyKeyring.type](legacyKeyring, {
+      const buildV2 = byV2Type[MpcMoneyKeyring.type];
+      const legacyKeyring = {
+        type: MpcMoneyKeyring.type,
+      } as unknown as Parameters<typeof buildV2>[0];
+      const wrapper = buildV2(legacyKeyring, {
         id: 'metadata-id',
         name: 'name',
       });
