@@ -1,9 +1,7 @@
 import { createElement, type ReactNode } from 'react';
 import { renderHook, waitFor } from '@testing-library/react-native';
-import {
-  __resetMockNetInfo,
-  __setMockNetInfo,
-} from '@react-native-community/netinfo';
+import NetInfo from '@react-native-community/netinfo';
+import type NetInfoMock from '../../../../__mocks__/@react-native-community/netinfo';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useSelector } from 'react-redux';
 import { getVersion } from 'react-native-device-info';
@@ -30,6 +28,8 @@ import {
   postPerpsPositionToFeed,
   usePerpsCanPostPosition,
 } from './usePerpsCanPostPosition';
+
+const netInfoMock = NetInfo as unknown as typeof NetInfoMock;
 
 const LINKED_ADDRESS = '0x0000000000000000000000000000000000000001';
 const OTHER_ADDRESS = '0x0000000000000000000000000000000000000002';
@@ -250,7 +250,7 @@ describe('postPerpsPositionToFeed', () => {
 describe('usePerpsCanPostPosition', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    __resetMockNetInfo();
+    netInfoMock.__resetMockNetInfo();
     jest.mocked(getVersion).mockReturnValue('8.17.0');
     mockTraderPositionsState.openPositions = [indexedEthLong];
     mockTraderPositionsState.isLoadingOpen = false;
@@ -299,7 +299,7 @@ describe('usePerpsCanPostPosition', () => {
   });
 
   it('reloads social positions while a watched position is not indexed', async () => {
-    __setMockNetInfo({ type: 'wifi', isInternetReachable: true });
+    netInfoMock.__setMockNetInfo({ type: 'wifi', isInternetReachable: true });
     mockTraderPositionsState.openPositions = [];
 
     const { unmount } = renderCanPost({ watchPosition: perpsPosition });
@@ -311,7 +311,7 @@ describe('usePerpsCanPostPosition', () => {
   });
 
   it('does not reload social positions while offline', () => {
-    __setMockNetInfo({ type: 'none', isInternetReachable: false });
+    netInfoMock.__setMockNetInfo({ type: 'none', isInternetReachable: false });
     mockTraderPositionsState.openPositions = [];
 
     renderCanPost({ watchPosition: perpsPosition });
