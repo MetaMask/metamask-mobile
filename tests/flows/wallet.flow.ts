@@ -380,71 +380,71 @@ const ONBOARDING_INTEREST_QUESTIONNAIRE_POLL_MS = 3_000;
 const ONBOARDING_INTEREST_QUESTIONNAIRE_POLL_INTERVAL_MS = 250;
 
 /**
- * Advances past notification permission and the optional interest questionnaire.
+ * Advances past the onboarding steps that follow MetaMetrics: the notification
+ * permission screen and the optional interest questionnaire.
  * No-op when the app navigates straight to the wallet home (common on some builds/flags).
  */
-export const dismissOnboardingInterestQuestionnaire =
-  async (): Promise<void> => {
-    let deadline = Date.now() + ONBOARDING_INTEREST_QUESTIONNAIRE_POLL_MS;
+export const dismissPostMetricsOnboardingSteps = async (): Promise<void> => {
+  let deadline = Date.now() + ONBOARDING_INTEREST_QUESTIONNAIRE_POLL_MS;
 
-    while (Date.now() < deadline) {
-      try {
-        if (await isWalletHomeReadyOnAppium()) {
-          logger.debug(
-            'Wallet home already visible; skipping interest questionnaire',
-          );
-          return;
-        }
-
-        if (
-          await isOptionalElementVisible(
-            async () => OnboardingNotificationPermissionView.skipButton,
-            OPTIONAL_SHEET_MAX_ABSENT_MS,
-          )
-        ) {
-          try {
-            await OnboardingNotificationPermissionView.skip();
-          } finally {
-            // Android may invalidate the tapped element during navigation.
-            // Still give the next route its full appearance window.
-            deadline = Date.now() + ONBOARDING_INTEREST_QUESTIONNAIRE_POLL_MS;
-          }
-          continue;
-        }
-
-        if (
-          await isOptionalElementVisible(
-            () => OnboardingInterestQuestionnaireView.skipButton,
-            OPTIONAL_SHEET_MAX_ABSENT_MS,
-          )
-        ) {
-          await Gestures.waitAndTap(
-            OnboardingInterestQuestionnaireView.skipButton,
-            {
-              timeout: isPerformanceSuiteActive() ? 2000 : 5000,
-              checkForDisplayed: true,
-              checkEnabled: true,
-            },
-          );
-          await Assertions.expectElementToNotBeVisible(
-            OnboardingInterestQuestionnaireView.skipButton,
-            {
-              timeout: isPerformanceSuiteActive() ? 2000 : 5000,
-              description: 'Interest questionnaire skip should close',
-            },
-          );
-          return;
-        }
-      } catch {
-        // Stale element / screen transition while the next route loads.
+  while (Date.now() < deadline) {
+    try {
+      if (await isWalletHomeReadyOnAppium()) {
+        logger.debug(
+          'Wallet home already visible; skipping interest questionnaire',
+        );
+        return;
       }
-      await sleep(ONBOARDING_INTEREST_QUESTIONNAIRE_POLL_INTERVAL_MS);
-    }
 
-    logger.debug(
-      'Onboarding Interest Questionnaire not shown within poll window; continuing',
-    );
-  };
+      if (
+        await isOptionalElementVisible(
+          async () => OnboardingNotificationPermissionView.skipButton,
+          OPTIONAL_SHEET_MAX_ABSENT_MS,
+        )
+      ) {
+        try {
+          await OnboardingNotificationPermissionView.skip();
+        } finally {
+          // Android may invalidate the tapped element during navigation.
+          // Still give the next route its full appearance window.
+          deadline = Date.now() + ONBOARDING_INTEREST_QUESTIONNAIRE_POLL_MS;
+        }
+        continue;
+      }
+
+      if (
+        await isOptionalElementVisible(
+          () => OnboardingInterestQuestionnaireView.skipButton,
+          OPTIONAL_SHEET_MAX_ABSENT_MS,
+        )
+      ) {
+        await Gestures.waitAndTap(
+          OnboardingInterestQuestionnaireView.skipButton,
+          {
+            timeout: isPerformanceSuiteActive() ? 2000 : 5000,
+            checkForDisplayed: true,
+            checkEnabled: true,
+          },
+        );
+        await Assertions.expectElementToNotBeVisible(
+          OnboardingInterestQuestionnaireView.skipButton,
+          {
+            timeout: isPerformanceSuiteActive() ? 2000 : 5000,
+            description: 'Interest questionnaire skip should close',
+          },
+        );
+        return;
+      }
+    } catch {
+      // Stale element / screen transition while the next route loads.
+    }
+    await sleep(ONBOARDING_INTEREST_QUESTIONNAIRE_POLL_INTERVAL_MS);
+  }
+
+  logger.debug(
+    'Onboarding Interest Questionnaire not shown within poll window; continuing',
+  );
+};
 
 /**
  * Imports a wallet using a secret recovery phrase during the onboarding process.
@@ -529,7 +529,7 @@ export const importWalletWithRecoveryPhrase = async ({
   }
   // Notification consent follows OptinMetrics whether or not metrics were
   // accepted, so always advance past it (and the questionnaire when shown).
-  await dismissOnboardingInterestQuestionnaire();
+  await dismissPostMetricsOnboardingSteps();
   if (optInToMetrics) {
     await waitForWalletHomePlaywright(resolveE2EWaitTimeoutMs(15_000));
   }
@@ -650,7 +650,7 @@ export const CreateNewWallet = async ({
 
   // Notification consent follows OptinMetrics whether or not metrics were
   // accepted, so always advance past it (and the questionnaire when shown).
-  await dismissOnboardingInterestQuestionnaire();
+  await dismissPostMetricsOnboardingSteps();
   if (optInToMetrics) {
     // iOS Appium: wallet-screen often exists but reports displayed=false; use readiness helpers.
     await waitForWalletHomePlaywright(resolveE2EWaitTimeoutMs(15_000));
@@ -1101,7 +1101,7 @@ export const onboardingFlowImportSRPPlaywright = async (
   await CreatePasswordView.tapPasswordWarningConfirmButton();
   await Assertions.expectElementToBeVisible(MetaMetricsOptInView.iAgreeButton);
   await MetaMetricsOptInView.tapIAgreeButton();
-  await dismissOnboardingInterestQuestionnaire();
+  await dismissPostMetricsOnboardingSteps();
   await dismissPushNotificationExistingUserSheet();
   // Predict GTM is A/B — may sit on top of wallet home after Agree.
   await closePredictModal();
