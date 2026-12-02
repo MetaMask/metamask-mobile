@@ -24,6 +24,7 @@ import MultichainPermissionsSummary, {
 import MultichainAccountsIntroModal from '../../../app/components/Views/MultichainAccounts/IntroModal/MultichainAccountsIntroModal';
 import LearnMoreBottomSheet from '../../../app/components/Views/MultichainAccounts/IntroModal/LearnMoreBottomSheet';
 import { PrivateKeyList } from '../../../app/components/Views/MultichainAccounts/PrivateKeyList/PrivateKeyList';
+import ManageAccounts from '../../../app/components/Views/ManageAccounts/ManageAccounts';
 import {
   AvatarSize,
   AvatarVariant,
@@ -184,6 +185,31 @@ export function renderAccountGroupDetailsWithRoutes(
     ),
     fixture,
     accountGroup,
+  };
+}
+
+/**
+ * Connected Manage Accounts screen (`Routes.MANAGE_ACCOUNTS_VIEW`). The
+ * remove-account route is a params probe so a row press can be asserted
+ * without rendering the action sheet.
+ */
+export function renderManageAccountsWithRoutes(
+  options: FixtureRendererOptions = {},
+) {
+  const fixture = getFixture(options);
+  return {
+    ...renderScreenWithRoutes(
+      ManageAccounts,
+      { name: Routes.MANAGE_ACCOUNTS_VIEW },
+      [
+        {
+          name: Routes.MODAL.MULTICHAIN_ACCOUNT_DETAIL_ACTIONS,
+          Component: MultichainAccountDetailActionsRouteProbe,
+        },
+      ],
+      { state: fixture.state },
+    ),
+    fixture,
   };
 }
 

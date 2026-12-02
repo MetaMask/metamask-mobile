@@ -37,12 +37,12 @@ const ACCOUNT_1_GROUP_ID = 'entropy:wallet1/0';
 const ACCOUNT_2_GROUP_ID = 'entropy:wallet1/1';
 const WALLET_NAME = 'Wallet 1';
 const WALLET_ID = 'entropy:wallet1';
-/** Placeholder until the ManageAccounts screen / route lands in a follow-up PR. */
+/** Route the connected screen reads `source` from. */
 const MANAGE_ACCOUNTS_VIEW_ROUTE = 'ManageAccountsView';
 
 /**
- * Renders the presentational view with explicit props. Screen/connector
- * coverage belongs in a follow-up once `ManageAccounts` ships.
+ * Renders the presentational view with explicit props. Connector coverage
+ * lives in `ManageAccounts.view.test.tsx`.
  */
 interface ViewHarnessOptions {
   fixture: MultichainAccountsFixture;
