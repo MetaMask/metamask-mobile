@@ -98,7 +98,7 @@ const ExtensionHandoffAnimation = (): ReactElement => {
 
   return (
     <Box
-      twClassName="h-48 w-full items-center justify-center"
+      className="h-48 w-full items-center justify-center"
       accessible
       accessibilityRole="progressbar"
       accessibilityLabel={accessibilityLabel}

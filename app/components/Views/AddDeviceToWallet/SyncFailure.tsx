@@ -65,8 +65,8 @@ const SyncFailure = ({
         }}
       />
       <Box
-        twClassName="flex-1 px-4 justify-center"
-        style={{ marginTop: headerInset }}
+        className="flex-1 justify-center px-4"
+        style={tw.style({ marginTop: headerInset })}
       >
         <ErrorStateContent
           title={title}

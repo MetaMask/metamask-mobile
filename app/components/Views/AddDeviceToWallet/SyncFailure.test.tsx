@@ -4,13 +4,14 @@ import { strings } from '../../../../locales/i18n';
 import { renderScreen } from '../../../util/test/renderWithProvider';
 import { backgroundState } from '../../../util/test/initial-root-state';
 import { QrSyncPhases } from '../../../core/QrSync/constants';
+import type { QrSyncErrorCode } from '../../../core/QrSync/types';
 import SyncFailure from './SyncFailure';
 import { AddDeviceToWalletTestIds } from './AddDeviceToWallet.testIds';
 
 const mockOnBack = jest.fn();
 const mockOnTryAgain = jest.fn();
 
-const renderSyncFailure = (errorCode: string) =>
+const renderSyncFailure = (errorCode: QrSyncErrorCode) =>
   renderScreen(
     () => <SyncFailure onBack={mockOnBack} onTryAgain={mockOnTryAgain} />,
     { name: 'SyncFailure' },
