@@ -180,51 +180,61 @@ const AccountGroupBalance = ({
       walletHomeOnboardingSkipInitialBalanceWait,
   });
 
+  const renderPrivacyToggleAmount = () =>
+    privacyMode ? (
+      <SensitiveText
+        fontFamily={FontFamily.Hero}
+        isHidden
+        length={SensitiveTextLength.Long}
+        testID={WalletViewSelectorsIDs.TOTAL_BALANCE_TEXT}
+        variant={TextVariant.AmountDisplayLg}
+      >
+        {displayBalance}
+      </SensitiveText>
+    ) : (
+      <AnimatedBalanceText
+        accessible={false}
+        key={groupBalance?.groupId ?? 'loading'}
+        isLoading={isLoading}
+        loadingValue={zeroBalance}
+        testID={WalletViewSelectorsIDs.TOTAL_BALANCE_TEXT}
+        value={displayBalance}
+        animated={!skipBalanceAnimation}
+      />
+    );
+
+  const renderPrivacyToggleBalance = ({
+    includeBalanceChange,
+  }: {
+    includeBalanceChange: boolean;
+  }) => (
+    <TouchableOpacity
+      onPress={() => togglePrivacy(!privacyMode)}
+      testID="balance-container"
+      style={styles.balanceContainer}
+    >
+      {renderPrivacyToggleAmount()}
+      {includeBalanceChange && balanceChange1d ? (
+        <Skeleton hideChildren={isLoading}>
+          <AccountGroupBalanceChange
+            amountChangeInUserCurrency={
+              balanceChange1d.amountChangeInUserCurrency
+            }
+            percentChange={balanceChange1d.percentChange}
+            userCurrency={balanceChange1d.userCurrency}
+          />
+        </Skeleton>
+      ) : null}
+    </TouchableOpacity>
+  );
+
   const renderBalanceOrEmpty = () =>
     !isLoading && shouldShowEmptyState ? (
       <BalanceEmptyState
         testID={WalletViewSelectorsIDs.BALANCE_EMPTY_STATE_CONTAINER}
       />
     ) : (
-      <TouchableOpacity
-        onPress={() => togglePrivacy(!privacyMode)}
-        testID="balance-container"
-        style={styles.balanceContainer}
-      >
-        {privacyMode ? (
-          <SensitiveText
-            fontFamily={FontFamily.Hero}
-            isHidden
-            length={SensitiveTextLength.Long}
-            testID={WalletViewSelectorsIDs.TOTAL_BALANCE_TEXT}
-            variant={TextVariant.AmountDisplayLg}
-          >
-            {displayBalance}
-          </SensitiveText>
-        ) : (
-          <AnimatedBalanceText
-            accessible={false}
-            key={groupBalance?.groupId ?? 'loading'}
-            isLoading={isLoading}
-            loadingValue={zeroBalance}
-            testID={WalletViewSelectorsIDs.TOTAL_BALANCE_TEXT}
-            value={displayBalance}
-            animated={!skipBalanceAnimation}
-          />
-        )}
-
-        {balanceChange1d && (
-          <Skeleton hideChildren={isLoading}>
-            <AccountGroupBalanceChange
-              amountChangeInUserCurrency={
-                balanceChange1d.amountChangeInUserCurrency
-              }
-              percentChange={balanceChange1d.percentChange}
-              userCurrency={balanceChange1d.userCurrency}
-            />
-          </Skeleton>
-        )}
-      </TouchableOpacity>
+      renderPrivacyToggleBalance({ includeBalanceChange: true })
     );
 
   return (
@@ -240,35 +250,9 @@ const AccountGroupBalance = ({
           onTradePrimaryPress={onTradePrimaryPress}
           onNotificationsPrimaryPress={onNotificationsPrimaryPress}
           testID={WalletViewSelectorsIDs.BALANCE_EMPTY_STATE_CONTAINER}
-          balanceHeader={
-            <TouchableOpacity
-              onPress={() => togglePrivacy(!privacyMode)}
-              testID="balance-container"
-              style={styles.balanceContainer}
-            >
-              {privacyMode ? (
-                <SensitiveText
-                  fontFamily={FontFamily.Hero}
-                  isHidden
-                  length={SensitiveTextLength.Long}
-                  testID={WalletViewSelectorsIDs.TOTAL_BALANCE_TEXT}
-                  variant={TextVariant.AmountDisplayLg}
-                >
-                  {displayBalance}
-                </SensitiveText>
-              ) : (
-                <AnimatedBalanceText
-                  accessible={false}
-                  key={groupBalance?.groupId ?? 'loading'}
-                  isLoading={isLoading}
-                  loadingValue={zeroBalance}
-                  testID={WalletViewSelectorsIDs.TOTAL_BALANCE_TEXT}
-                  value={displayBalance}
-                  animated={!skipBalanceAnimation}
-                />
-              )}
-            </TouchableOpacity>
-          }
+          balanceHeader={renderPrivacyToggleBalance({
+            includeBalanceChange: false,
+          })}
         />
       ) : (
         renderBalanceOrEmpty()

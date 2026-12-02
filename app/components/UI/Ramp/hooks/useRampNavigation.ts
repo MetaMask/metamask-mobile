@@ -232,7 +232,7 @@ export const useRampNavigation = () => {
    */
   const goToAggregator = useCallback(
     (intent?: RampIntent) => {
-      goToBuy(intent, { overrideUnifiedRouting: true });
+      void goToBuy(intent, { overrideUnifiedRouting: true });
     },
     [goToBuy],
   );
