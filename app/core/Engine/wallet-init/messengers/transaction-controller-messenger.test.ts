@@ -42,9 +42,11 @@ describe('getTransactionControllerInitMessenger', () => {
       expect.objectContaining({
         actions: expect.arrayContaining([
           'AccountsController:getState',
-          'ConfigRegistryController:getNetworkConfigByCaip2ChainId',
+          'MultichainTransactionsController:getState',
           'SnapController:handleRequest',
-          'TransactionPayController:getInfuraProjectId',
+        ]),
+        events: expect.arrayContaining([
+          'MultichainTransactionsController:stateChange',
         ]),
       }),
     );
