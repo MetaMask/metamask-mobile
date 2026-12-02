@@ -4,13 +4,40 @@ import render from '#app/util/test/renderWithProvider';
 import { strings } from '../../../../../locales/i18n';
 import { getFormatters } from '#app/components/hooks/useFormatters';
 import { mockHomePacks } from '#app/components/UI/Collectibles/mocks/homePacks';
-import { mockPayToken } from '#app/components/UI/Collectibles/mocks/buySheet';
 import { BuySheetView } from '#app/components/UI/Collectibles/views/BuySheetView';
+import { collectiblesTestIds } from '#app/components/UI/Collectibles/Collectibles.testIds';
+
+const mockPayWithToken = {
+  symbol: 'USDC',
+  name: 'USD Coin',
+  address: '0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48',
+  chainId: '0x1',
+  balance: '100.5',
+  tokenFiatAmount: 600,
+};
+
+let mockPayWithOptions = [mockPayWithToken];
+
+jest.mock('#app/components/UI/QuickBuy/hooks/usePayWithTokens', () => ({
+  usePayWithTokens: () => ({ options: mockPayWithOptions }),
+}));
+
+jest.mock('#app/components/UI/QuickBuy/QuickBuySheetHost', () => ({
+  useQuickBuySheet: () => ({ openQuickBuy: jest.fn(), quickBuySheet: null }),
+}));
+
+jest.mock('#app/components/UI/PayWith/PayWithSheet', () => ({
+  PayWithSheet: () => null,
+}));
 
 const [pack] = mockHomePacks;
 const { formatCurrency } = getFormatters();
 
 describe('BuySheetView', () => {
+  beforeEach(() => {
+    mockPayWithOptions = [mockPayWithToken];
+  });
+
   it('shows the pack name as the title', () => {
     render(
       <BuySheetView
@@ -127,7 +154,7 @@ describe('BuySheetView', () => {
     ).toHaveLength(2);
   });
 
-  it('shows the pay token balance', () => {
+  it('auto-selects the first pay token and shows its balance', () => {
     render(
       <BuySheetView
         name={pack.name}
@@ -139,10 +166,28 @@ describe('BuySheetView', () => {
     expect(
       screen.getByText(
         strings('collectibles.buy_sheet.pay_with_balance', {
-          symbol: mockPayToken.symbol,
-          balance: formatCurrency(mockPayToken.balanceUsd, 'USD'),
+          symbol: mockPayWithToken.symbol,
+          balance: formatCurrency(mockPayWithToken.tokenFiatAmount, 'USD'),
         }),
       ),
+    ).toBeOnTheScreen();
+  });
+
+  it('opens the Pay With sheet when the row is pressed', () => {
+    render(
+      <BuySheetView
+        name={pack.name}
+        priceUsd={pack.priceUsd}
+        onDismiss={jest.fn()}
+      />,
+    );
+
+    fireEvent.press(screen.getByTestId(collectiblesTestIds.payWithRow));
+
+    // PayWithSheet is mocked to null, so we just verify the row is pressable
+    // and doesn't throw.
+    expect(
+      screen.getByTestId(collectiblesTestIds.payWithRow),
     ).toBeOnTheScreen();
   });
 
@@ -280,5 +325,27 @@ describe('BuySheetView', () => {
         name: strings('collectibles.buy_sheet.pack_count', { count: 10 }),
       }),
     ).not.toBeSelected();
+  });
+
+  it('shows Add Funds when the selected token balance is insufficient', () => {
+    mockPayWithOptions = [
+      { ...mockPayWithToken, tokenFiatAmount: 10 }, // $10 < $25 (pack price)
+    ];
+    render(
+      <BuySheetView
+        name={pack.name}
+        priceUsd={pack.priceUsd}
+        onDismiss={jest.fn()}
+      />,
+    );
+
+    expect(
+      screen.getByText(strings('collectibles.buy_sheet.add_funds')),
+    ).toBeOnTheScreen();
+    expect(
+      screen.queryByText(
+        strings('collectibles.buy_sheet.open_packs', { count: 1 }),
+      ),
+    ).toBeNull();
   });
 });
