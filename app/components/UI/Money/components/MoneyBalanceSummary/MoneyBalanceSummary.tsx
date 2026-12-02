@@ -171,6 +171,10 @@ const MoneyBalanceSummary = ({
       </Box>
     ) : undefined;
 
+  const privacyHintKey = privacyMode
+    ? 'money.balance_show_hint'
+    : 'money.balance_hide_hint';
+
   const wrapPressable = (
     content: React.ReactNode,
     accessibilityLabel?: string,
@@ -182,15 +186,7 @@ const MoneyBalanceSummary = ({
         onPress={interactive ? onBalancePress : undefined}
         accessibilityLabel={interactive ? accessibilityLabel : undefined}
         accessibilityRole={interactive ? 'button' : undefined}
-        accessibilityHint={
-          interactive
-            ? strings(
-                privacyMode
-                  ? 'money.balance_show_hint'
-                  : 'money.balance_hide_hint',
-              )
-            : undefined
-        }
+        accessibilityHint={interactive ? strings(privacyHintKey) : undefined}
         testID={MoneyBalanceSummaryTestIds.BALANCE_PRESSABLE}
       >
         {content}
@@ -201,12 +197,12 @@ const MoneyBalanceSummary = ({
 
   const renderBalanceSlot = () => {
     const isLoading = displayState.kind === 'loading';
-    const animatedValue =
-      displayState.kind === 'balance'
-        ? displayState.value
-        : isLoading
-          ? BALANCE_PLACEHOLDER
-          : undefined;
+    let animatedValue: string | undefined;
+    if (displayState.kind === 'balance') {
+      animatedValue = displayState.value;
+    } else if (isLoading) {
+      animatedValue = BALANCE_PLACEHOLDER;
+    }
 
     if (animateBalance && !privacyMode && animatedValue !== undefined) {
       return wrapPressable(
@@ -258,7 +254,7 @@ const MoneyBalanceSummary = ({
           <Skeleton
             height={56}
             width={160}
-            twClassName="rounded-lg"
+            className="rounded-lg"
             testID={MoneyBalanceSummaryTestIds.BALANCE_LOADING}
           />
         );
@@ -299,16 +295,16 @@ const MoneyBalanceSummary = ({
         testID={MoneyBalanceSummaryTestIds.CONTAINER}
         // TitleHub hardcodes gap-1. gap-0 is listed after it so the amount's
         // 24px margin is the only space under the title.
-        twClassName="px-4 pb-3 gap-0"
+        className="gap-0 px-4 pb-3"
         title={strings('money.title')}
         titleProps={{ testID: MoneyBalanceSummaryTestIds.TITLE }}
         amount={renderBalanceSlot()}
         amountWrapperProps={{
-          twClassName: 'mt-6',
+          className: 'mt-6',
           testID: MoneyBalanceSummaryTestIds.AMOUNT,
         }}
         bottomLabel={apyLabel}
-        bottomLabelWrapperProps={{ twClassName: 'mt-1' }}
+        bottomLabelWrapperProps={{ className: 'mt-1' }}
       />
     );
   }
