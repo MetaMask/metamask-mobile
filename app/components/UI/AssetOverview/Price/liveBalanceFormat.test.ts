@@ -1,8 +1,4 @@
-import {
-  createRestingHeaderStore,
-  formatBalanceAtPrice,
-  formatSignedPercent,
-} from './restingHeader';
+import { formatBalanceAtPrice, formatSignedPercent } from './liveBalanceFormat';
 
 jest.mock('../../../hooks/useFormatters', () => ({
   getLocaleLanguageCode: () => 'en-US',
@@ -30,20 +26,5 @@ describe('formatSignedPercent', () => {
 
   it('keeps the minus on a negative change', () => {
     expect(formatSignedPercent(-2.34)).toBe('-2.34%');
-  });
-});
-
-describe('createRestingHeaderStore', () => {
-  it('notifies subscribers only when the price or percent changes', () => {
-    const store = createRestingHeaderStore();
-    const listener = jest.fn();
-    store.subscribe(listener);
-
-    store.set({ price: 10, percent: 1 });
-    store.set({ price: 10, percent: 1 });
-    store.set({ price: 11, percent: 1 });
-
-    expect(listener).toHaveBeenCalledTimes(2);
-    expect(store.getSnapshot()).toEqual({ price: 11, percent: 1 });
   });
 });

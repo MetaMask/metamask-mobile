@@ -18,7 +18,7 @@ import {
   TOKEN_OVERVIEW_CHART_HEIGHT as BASE_CHART_HEIGHT,
 } from './tokenOverviewChart.constants';
 import { TokenI } from '../../Tokens/types';
-import type { RestingHeader } from './restingHeader';
+import { useLiveQuote } from '../../../../hooks/assets/market-stats';
 import { resolveOhlcvChartAssetId } from './resolveOhlcvChartAssetId';
 import { advancedChartLineChromePresets } from '../../Charts/AdvancedChart/advancedChartLineChrome.presets';
 import {
@@ -134,11 +134,10 @@ export interface UsePriceChartStateParams {
   setTimePeriod?: (period: TimePeriod) => void;
   onPriceDirectionChange?: (isPositive: boolean) => void;
   /**
-   * Header price and period change while the chart is not being scrubbed.
-   * Lets the balance row follow the number above the chart without
-   * rerendering the page on every tick.
+   * CAIP-19 id whose streamed market stats drive the candle header while no
+   * candle is selected. Line mode ignores it and keeps the polled values.
    */
-  onRestingHeader?: (header: RestingHeader) => void;
+  marketStatsAssetId?: string;
   hasInsufficientCoverage?: boolean;
 }
 
@@ -157,7 +156,7 @@ export const usePriceChartState = ({
   prices = [],
   setTimePeriod,
   onPriceDirectionChange,
-  onRestingHeader,
+  marketStatsAssetId,
   hasInsufficientCoverage = false,
 }: UsePriceChartStateParams) => {
   const navigation = useNavigation<AppNavigationProp>();
@@ -840,28 +839,61 @@ export const usePriceChartState = ({
   }
   const stablePrice = realtimeClose ?? realtimeHold.last;
 
-  const displayPrice =
-    crosshairData?.close ?? stablePrice ?? lastBarClose ?? currentPrice;
+  const isCrosshairActive = !!crosshairData && chartType === ChartType.Candles;
+
+  // Candle header, no candle selected. The price follows OHLCV (realtime close,
+  // then the last bar), then the streamed market stats, then the polled price.
+  // The change is the streamed 24h change when there is one. Line mode and a
+  // selected candle keep their own values.
+  // Line mode reads no quote, so a tick never rerenders it.
+  const marketStatsQuote = useLiveQuote(
+    chartType === ChartType.Candles ? marketStatsAssetId : undefined,
+  );
+  const marketStatsPrice =
+    marketStatsQuote && marketStatsQuote.price > 0
+      ? marketStatsQuote.price
+      : undefined;
+  // The streamed change is 24h. A shorter or longer range keeps the OHLCV
+  // change.
+  const marketStatsPercent1d = marketStatsQuote?.pricePercentChange1d;
+  const marketStatsComparePrice =
+    marketStatsPrice !== undefined &&
+    marketStatsPercent1d !== undefined &&
+    Number.isFinite(marketStatsPercent1d) &&
+    1 + marketStatsPercent1d / 100 > 0 &&
+    (isTechnicalIndicatorsEnabled || timeRange === '1D')
+      ? marketStatsPrice / (1 + marketStatsPercent1d / 100)
+      : undefined;
+  const marketStatsDiff =
+    marketStatsPrice !== undefined && marketStatsComparePrice !== undefined
+      ? marketStatsPrice - marketStatsComparePrice
+      : undefined;
+  // A selected candle reads against the OHLCV reference price.
+  const headerComparePrice = isCrosshairActive
+    ? dynamicComparePrice
+    : (marketStatsComparePrice ?? dynamicComparePrice);
+
+  const candleRestingPrice =
+    stablePrice ?? lastBarClose ?? marketStatsPrice ?? currentPrice;
+  const displayPrice = crosshairData?.close ?? candleRestingPrice;
   const displayDiff = useMemo(() => {
+    if (marketStatsDiff !== undefined && !isCrosshairActive) {
+      return marketStatsDiff;
+    }
     if (dynamicComparePrice === null) {
       // Fall back to parent-provided priceDiff when OHLCV compare price is unavailable
       return chartType === ChartType.Candles ? priceDiff : null;
     }
-    return (
-      (crosshairData?.close ?? stablePrice ?? lastBarClose ?? currentPrice) -
-      dynamicComparePrice
-    );
+    return (crosshairData?.close ?? candleRestingPrice) - dynamicComparePrice;
   }, [
+    marketStatsDiff,
+    isCrosshairActive,
     crosshairData,
-    stablePrice,
-    lastBarClose,
-    currentPrice,
+    candleRestingPrice,
     dynamicComparePrice,
     chartType,
     priceDiff,
   ]);
-
-  const isCrosshairActive = !!crosshairData && chartType === ChartType.Candles;
 
   const changePercent = useMemo(() => {
     if (!isCrosshairActive || displayDiff === null || !dynamicComparePrice)
@@ -887,8 +919,10 @@ export const usePriceChartState = ({
   // itself hot-swaps colors via SET_THEME_COLORS postMessage (no WebView rebuild).
   const initialPriceDiff = useMemo(() => {
     if (chartType === ChartType.Line) return priceDiff;
+    if (marketStatsDiff !== undefined) return marketStatsDiff;
     const lbClose = ohlcvData[ohlcvData.length - 1]?.close;
-    const currentDisplayPrice = realtimeClose ?? lbClose ?? currentPrice;
+    const currentDisplayPrice =
+      realtimeClose ?? lbClose ?? marketStatsPrice ?? currentPrice;
 
     if (dynamicComparePrice === null) return null;
     return currentDisplayPrice - dynamicComparePrice;
@@ -899,6 +933,8 @@ export const usePriceChartState = ({
     currentPrice,
     dynamicComparePrice,
     realtimeClose,
+    marketStatsPrice,
+    marketStatsDiff,
   ]);
 
   const ambientErrorRed = theme.colors.error.default;
@@ -1061,51 +1097,6 @@ export const usePriceChartState = ({
     [],
   );
 
-  // Price and percent the header shows when the user is not scrubbing the chart.
-  // Line mode titles use the spot price; candles use the latest bar, including
-  // the realtime close. A crosshair read is left out so a drag does not reprice
-  // the balance.
-  const restingPrice = isLineMode
-    ? currentPrice
-    : (stablePrice ?? lastBarClose ?? currentPrice);
-  const restingPercent = (() => {
-    if (
-      isLineMode ||
-      dynamicComparePrice === null ||
-      !Number.isFinite(dynamicComparePrice)
-    ) {
-      if (
-        !Number.isFinite(priceDiff) ||
-        !Number.isFinite(comparePrice) ||
-        comparePrice === 0
-      ) {
-        return undefined;
-      }
-      return (priceDiff / comparePrice) * 100;
-    }
-    if (dynamicComparePrice === 0 || !Number.isFinite(restingPrice)) {
-      return undefined;
-    }
-    return ((restingPrice - dynamicComparePrice) / dynamicComparePrice) * 100;
-  })();
-
-  useEffect(() => {
-    if (
-      !onRestingHeader ||
-      !Number.isFinite(restingPrice) ||
-      restingPrice <= 0
-    ) {
-      return;
-    }
-    onRestingHeader({
-      price: restingPrice,
-      percent:
-        restingPercent !== undefined && Number.isFinite(restingPercent)
-          ? restingPercent
-          : undefined,
-    });
-  }, [onRestingHeader, restingPercent, restingPrice]);
-
   // Extract preset values to avoid react-compiler false positive on `useSubscriptPriceFormat`
   const chartPresets = advancedChartLineChromePresets.tokenOverview;
 
@@ -1165,6 +1156,7 @@ export const usePriceChartState = ({
     displayDiff,
     displayPrice,
     dynamicComparePrice,
+    headerComparePrice,
     lineTitleDate,
     lineTitleDiff,
     lineTitlePrice,

@@ -1,10 +1,12 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AppState } from 'react-native';
 import { useSelector } from 'react-redux';
 import { skipToken, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   marketStatsQueryKey,
   quotesFor,
+  readLiveQuotes,
+  type LiveQuote,
   shareMarketStatsData,
   subscribeLiveQuotes,
   type LivePriceMap,
@@ -169,6 +171,23 @@ export function useMarketStatsListener(): void {
       subscribe: subscribeMobile,
     });
   }, [currency, listen, queryClient]);
+}
+
+/**
+ * Read one asset's live quote. A tick for another asset leaves the reader alone.
+ *
+ * @param assetId - CAIP-19 asset id. Absent reads nothing.
+ * @returns The streamed quote, or undefined until the first tick and while not streaming.
+ */
+export function useLiveQuote(
+  assetId: string | undefined,
+): LiveQuote | undefined {
+  const select = useCallback(
+    (quotes: LivePriceMap) => readLiveQuotes(quotes, [assetId]),
+    [assetId],
+  );
+  const [quote] = useMarketStats(select);
+  return quote;
 }
 
 /**

@@ -44,7 +44,6 @@ import {
 } from '../../../../selectors/featureFlagController/assetsMemecoinTdpV1';
 import { PRICE_API_BASE_URL } from '../../../../constants/urls';
 import { usePriceApiHost } from '../context/PriceApiHostContext';
-import { TimePeriod } from '../../../hooks/useTokenHistoricalPrices';
 
 jest.mock('../hooks/useTokenSecurityData', () => ({
   useTokenSecurityData: () => ({
@@ -176,7 +175,6 @@ const defaultUseTokenPriceReturn = {
   comparePrice: 95,
   prices: [],
   isLoading: false,
-  timePeriod: '1d' as TimePeriod,
   setTimePeriod: jest.fn(),
   chartNavigationButtons: ['1d', '1w', '1m'],
   currentCurrency: 'USD',
@@ -189,15 +187,10 @@ jest.mock('../hooks/useTokenPrice', () => ({
   useTokenPrice: (...args: unknown[]) => mockUseTokenPrice(...(args as [])),
 }));
 
-const mockUseMarketStats = jest.fn(
-  (): { price: number; pricePercentChange1d?: number }[] => [],
-);
 const mockUseMarketStatsSubscription = jest.fn();
 jest.mock('../../../../hooks/assets/market-stats', () => ({
-  useMarketStats: () => mockUseMarketStats(),
   useMarketStatsSubscription: (...args: unknown[]) =>
     mockUseMarketStatsSubscription(...args),
-  readLiveQuotes: () => [],
 }));
 
 const mockUseTokenBalance = jest.fn();
@@ -589,7 +582,6 @@ describe('TokenDetails', () => {
     mockLatestOnSend = undefined;
     mockLatestOnMarketInsightsDisclaimerPress = undefined;
     mockUseTokenPrice.mockReturnValue(defaultUseTokenPriceReturn);
-    mockUseMarketStats.mockReturnValue([]);
     mockBuild.mockReturnValue({ category: 'token-details-opened' });
     mockAddProperties.mockReturnValue({ build: mockBuild });
     mockCreateEventBuilder.mockReturnValue({
@@ -783,21 +775,13 @@ describe('TokenDetails', () => {
     expect(UNSAFE_queryAllByType(ActivityIndicator)).toHaveLength(0);
   });
 
-  it('shows the streamed price instead of the polled price', () => {
-    mockUseTokenPrice.mockReturnValue({
-      ...defaultUseTokenPriceReturn,
-      timePeriod: '1d',
-    });
-    mockUseMarketStats.mockReturnValue([
-      { price: 250, pricePercentChange1d: 25 },
-    ]);
-
+  it('keeps the polled price for the chart', () => {
     const { getByTestId } = render(<TokenDetails />);
 
-    // 250 replaces the polled 100. A 25% 1d move sets the diff to 50.
+    // The streamed quote reaches only the balance row and the candle header.
     expect(getByTestId('token-details-quoted-price')).toHaveProp(
       'accessibilityLabel',
-      '250:50',
+      `${defaultUseTokenPriceReturn.currentPrice}:${defaultUseTokenPriceReturn.priceDiff}`,
     );
   });
 

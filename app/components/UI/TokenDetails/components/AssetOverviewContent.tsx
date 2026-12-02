@@ -23,7 +23,6 @@ import { PERPS_EVENT_VALUE } from '@metamask/perps-controller';
 import { usePerpsPositionForAsset } from '../../Perps/hooks/usePerpsPositionForAsset';
 import PerpsCard from '../../Perps/components/PerpsCard';
 import Price from '../../AssetOverview/Price';
-import { createRestingHeaderStore } from '../../AssetOverview/Price/restingHeader';
 import Balance from '../../AssetOverview/Balance';
 import TokenDetails from '../../AssetOverview/TokenDetails';
 import EarnBalance from '../../Earn/components/EarnBalance';
@@ -113,8 +112,10 @@ export interface AssetOverviewContentProps {
   balancePriceChangeOverride?: string;
   balancePriceChangeOverrideColor?: ComponentLibraryTextColor;
   mainBalance: string;
-  /** Unformatted token amount, repriced from the chart header. */
+  /** Unformatted token amount, repriced from the streamed quote. */
   balanceAmount?: number;
+  /** CAIP-19 id whose streamed market stats drive the balance and the candle header. */
+  marketStatsAssetId?: string;
   secondaryBalance: string | undefined;
 
   // Price data
@@ -183,6 +184,7 @@ const AssetOverviewContent: React.FC<AssetOverviewContentProps> = ({
   balancePriceChangeOverrideColor,
   mainBalance,
   balanceAmount,
+  marketStatsAssetId,
   secondaryBalance,
   currentPrice,
   priceDiff,
@@ -209,13 +211,6 @@ const AssetOverviewContent: React.FC<AssetOverviewContentProps> = ({
   mostRecentOrder,
 }) => {
   const { styles } = useStyles(styleSheet, {});
-  const restingHeaderStore = useRef(createRestingHeaderStore()).current;
-  const handleRestingHeader = useCallback(
-    (header: { price: number; percent?: number }) => {
-      restingHeaderStore.set(header);
-    },
-    [restingHeaderStore],
-  );
   const navigation = useNavigation<AppNavigationProp>();
   const resetNavigationLockRef = useRef<(() => void) | null>(null);
   const { isTokenTradable } = useRWAToken();
@@ -389,7 +384,7 @@ const AssetOverviewContent: React.FC<AssetOverviewContentProps> = ({
             mainBalance={mainBalance}
             balanceAmount={balanceAmount}
             fiatCurrency={currentCurrency}
-            restingHeaderStore={restingHeaderStore}
+            marketStatsAssetId={marketStatsAssetId}
             priceChangeOverride={balancePriceChangeOverride}
             priceChangeOverrideColor={balancePriceChangeOverrideColor}
             secondaryBalance={secondaryBalance}
@@ -498,7 +493,7 @@ const AssetOverviewContent: React.FC<AssetOverviewContentProps> = ({
             comparePrice={comparePrice}
             isLoading={isLoading}
             hasInsufficientCoverage={hasInsufficientCoverage}
-            onRestingHeader={handleRestingHeader}
+            marketStatsAssetId={marketStatsAssetId}
             isGlass={isGlass}
           />
           {!isTokenTradable(token as BridgeToken) && (

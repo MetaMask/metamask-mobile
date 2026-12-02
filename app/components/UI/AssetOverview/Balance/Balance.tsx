@@ -1,9 +1,4 @@
-import React, {
-  type ReactNode,
-  useCallback,
-  useMemo,
-  useSyncExternalStore,
-} from 'react';
+import React, { type ReactNode, useCallback, useMemo } from 'react';
 import { View } from 'react-native';
 import {
   CaipAssetId,
@@ -54,11 +49,10 @@ import { BridgeToken } from '../../Bridge/types';
 import StockBadge from '../../shared/StockBadge';
 import AssetLogo from '../../Assets/components/AssetLogo/AssetLogo';
 import {
-  emptyRestingHeaderStore,
   formatBalanceAtPrice,
   formatSignedPercent,
-  type RestingHeaderStore,
-} from '../Price/restingHeader';
+} from '../Price/liveBalanceFormat';
+import { useLiveQuote } from '../../../../hooks/assets/market-stats';
 
 interface BalanceProps {
   asset: TokenI;
@@ -70,12 +64,12 @@ interface BalanceProps {
   priceChangeOverrideColor?: TextColor;
   hideTitleHeading?: boolean;
   hidePercentageChange?: boolean;
-  /** Unformatted token amount. With a resting header price, reprices `mainBalance`. */
+  /** Unformatted token amount. With a streamed quote, reprices `mainBalance`. */
   balanceAmount?: number;
   /** Display currency for the repriced fiat amount. */
   fiatCurrency?: string;
-  /** Chart header price while the chart is not being scrubbed. */
-  restingHeaderStore?: RestingHeaderStore;
+  /** CAIP-19 id whose streamed market stats drive the fiat amount and percent change. */
+  marketStatsAssetId?: string;
 }
 
 const percentColor = (percent: number): TextColor => {
@@ -153,8 +147,8 @@ const resolvePricePercentChange1d = ({
 };
 
 /**
- * The secondary line under the main balance. Hidden, then the chart's override,
- * then the live resting change, then the polled change.
+ * The secondary line under the main balance. Hidden, then the caller's override,
+ * then the streamed change, then the polled change.
  */
 const resolveSecondaryBalance = ({
   hidePercentageChange,
@@ -217,25 +211,20 @@ const Balance = ({
   hidePercentageChange,
   balanceAmount,
   fiatCurrency,
-  restingHeaderStore,
+  marketStatsAssetId,
 }: BalanceProps) => {
   const { styles } = useStyles(styleSheet, {});
-  const headerStore = restingHeaderStore ?? emptyRestingHeaderStore;
-  const restingHeader = useSyncExternalStore(
-    headerStore.subscribe,
-    headerStore.getSnapshot,
-    headerStore.getSnapshot,
-  );
+  const liveQuote = useLiveQuote(marketStatsAssetId);
   const liveFiat = formatBalanceAtPrice(
     balanceAmount,
-    restingHeader?.price,
+    liveQuote?.price,
     fiatCurrency,
   );
   const shownMainBalance = liveFiat ?? mainBalance;
   const livePercent =
-    restingHeader?.percent !== undefined &&
-    Number.isFinite(restingHeader.percent)
-      ? restingHeader.percent
+    liveQuote?.pricePercentChange1d !== undefined &&
+    Number.isFinite(liveQuote.pricePercentChange1d)
+      ? liveQuote.pricePercentChange1d
       : undefined;
   const { isStockToken } = useRWAToken();
   const networkConfigurationByChainId = useSelector((state: RootState) =>
