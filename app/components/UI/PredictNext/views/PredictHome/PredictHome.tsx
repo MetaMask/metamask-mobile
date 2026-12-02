@@ -18,7 +18,7 @@ import { selectPredictBrandRefreshEnabled } from '../../../../../selectors/featu
 import { useNetworkTier } from '../../../../../hooks/useNetworkTier';
 import { usePredictNextMeasurement } from '../../hooks/usePredictNextMeasurement';
 import { useEventsWithLiveData } from '../../hooks/useEventsWithLiveData';
-import { useBalance } from '../../hooks/useBalance';
+import { usePortfolioSummary } from '../../hooks/usePortfolioSummary';
 import { getFeedScreen, type FeedScreenId } from '../../navigation/feedScreens';
 import {
   canPerformVenueAction,
@@ -71,6 +71,7 @@ import { HomeSectionsStatus } from './internal/HomeSectionsStatus';
 import { HomeSportsSection } from './internal/HomeSportsSection';
 import { HomeTrendingSection } from './internal/HomeTrendingSection';
 import { PortfolioActions } from './internal/PortfolioActions';
+import { useOpenPositionCount } from './internal/useOpenPositionCount';
 import { useVisibleSections } from './internal/useVisibleSections';
 import { PredictHomeTestIds } from './PredictHome.testIds';
 import { strings } from '../../../../../../locales/i18n';
@@ -79,7 +80,7 @@ const NO_SECTIONS: readonly PredictHomeSection[] = [];
 
 interface PredictHomeViewProps {
   venueId: PredictVenueId;
-  /** The Up/Down flag: Live now also takes the live Up/Down windows. */
+  /** Whether this Venue shows live Up/Down windows in Live now. */
   isUpDownEnabled: boolean;
   capabilities: PredictVenueCapabilities;
   /** The catalog's Home sections, in display order. */
@@ -130,7 +131,8 @@ const PredictHomeView = ({
     onSectionLayout,
     onScrollSettled,
   } = useVisibleSections({ keys: sectionKeys, scrollY });
-  const balanceQuery = useBalance(venueId);
+  const summaryQuery = usePortfolioSummary(venueId);
+  const openPositions = useOpenPositionCount(venueId);
   const canBuy = canPerformVenueAction(capabilities, 'buy');
   const { failedGamesReads } = home;
   const retryFailedGamesReads = useCallback(
@@ -426,32 +428,45 @@ const PredictHomeView = ({
         scrollEventThrottle={16}
       >
         <Box className="gap-6 px-4 pb-8" onLayout={onContentLayout}>
-          <Text
-            variant={TextVariant.HeadingLg}
-            testID={PredictHomeTestIds.TITLE_SECTION}
-            onLayout={handleTitleLayout}
-          >
-            {homeTitle}
-          </Text>
-          <BalanceSummary
-            balance={balanceQuery.data}
-            isLoading={balanceQuery.isPending}
-            error={balanceQuery.error}
-            onRetry={() => balanceQuery.refetch()}
-            depositStatus={
-              <DepositStatusLine
-                venueId={venueId}
-                testID={PredictHomeTestIds.DEPOSIT_STATUS}
+          <Box className="pb-2">
+            <Box
+              className="pb-1 pt-5"
+              testID={PredictHomeTestIds.TITLE_SECTION}
+              onLayout={handleTitleLayout}
+            >
+              <Text variant={TextVariant.HeadingMd}>{homeTitle}</Text>
+            </Box>
+            <Box className="gap-6">
+              <BalanceSummary
+                summary={summaryQuery.data}
+                isLoading={summaryQuery.isPending}
+                error={summaryQuery.error}
+                onRetry={() => summaryQuery.refetch()}
+                openPositions={openPositions}
+                depositStatus={
+                  <DepositStatusLine
+                    venueId={venueId}
+                    testID={PredictHomeTestIds.DEPOSIT_STATUS}
+                  />
+                }
               />
-            }
-          />
-          <PortfolioActions
-            onPositionsPress={openPortfolio}
-            onAddFundsPress={canDeposit ? openDeposit : undefined}
-            onWithdrawPress={
-              withdrawResolution.status === 'ready' ? openWithdraw : undefined
-            }
-          />
+              <PortfolioActions
+                variant={isGlassHeader ? 'glass' : 'standard'}
+                onPositionsPress={openPortfolio}
+                openPositionCount={
+                  openPositions.status === 'ready'
+                    ? openPositions.count
+                    : undefined
+                }
+                onAddFundsPress={canDeposit ? openDeposit : undefined}
+                onWithdrawPress={
+                  withdrawResolution.status === 'ready'
+                    ? openWithdraw
+                    : undefined
+                }
+              />
+            </Box>
+          </Box>
           {visibleItems.length > 0 ? (
             <SectionDivider
               marginVertical={0}
@@ -497,8 +512,8 @@ export const PredictHome = () => {
     capabilities.status === 'ready'
       ? (capabilities.descriptor.home?.sections ?? NO_SECTIONS)
       : NO_SECTIONS;
-  // The live Up/Down Feed needs the flag: with it off, Home never reads it,
-  // and Live now keeps its other sources.
+  // Only Kalshi shows live Up/Down windows; another Venue keeps its other
+  // sources.
   const sections = useMemo(
     () => filterHomeSectionsForUpDown(catalogSections, isUpDownEnabled),
     [catalogSections, isUpDownEnabled],

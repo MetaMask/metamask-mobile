@@ -1099,7 +1099,7 @@ const CardAuthentication = () => {
                 <Text
                   variant={TextVariant.BodyMd}
                   fontWeight={FontWeight.Medium}
-                  twClassName="text-default text-center p-4"
+                  className="p-4 text-center text-default"
                 >
                   {strings('card.card_authentication.fork_email_title')}
                 </Text>

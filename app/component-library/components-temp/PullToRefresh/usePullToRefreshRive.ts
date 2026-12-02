@@ -34,6 +34,9 @@ type RiveHookResult = ReturnType<typeof useRive>;
 type RiveFileHookResult = ReturnType<typeof useRiveFile>;
 type RiveViewProps = ComponentProps<typeof RiveView>;
 
+const isMissingRiveFileError = (error: Error | null | undefined): boolean =>
+  error?.message === 'No Rive file input provided.';
+
 export interface UsePullToRefreshRiveResult {
   canRenderRive: boolean;
   bindingReady: boolean;
@@ -85,7 +88,10 @@ export const usePullToRefreshRive = ({
   );
 
   useEffect(() => {
-    if (riveFileError) {
+    // When Rive is disabled, useRiveFile receives undefined and reports a
+    // missing-input error by design. Ignore that state so a later activation
+    // can load the bundled animation.
+    if (enabled && riveFileError && !isMissingRiveFileError(riveFileError)) {
       Logger.error(riveFileError, 'PullToRefresh: Rive file failed to load');
       pullDistanceShared.value = 0;
       riveReadyShared.value = false;
@@ -93,7 +99,15 @@ export const usePullToRefreshRive = ({
       setHasRiveError(true);
     }
 
-    if (instanceError) {
+    // `useViewModelInstance` reports "No Rive file input provided" while the
+    // asynchronous file load is still pending. That is not a runtime failure
+    // and must not permanently force the native refresh-control fallback.
+    if (
+      enabled &&
+      riveFile &&
+      instanceError &&
+      !isMissingRiveFileError(instanceError)
+    ) {
       Logger.error(
         instanceError,
         'PullToRefresh: Rive View Model failed to load',
@@ -103,21 +117,29 @@ export const usePullToRefreshRive = ({
       setBindingReady(false);
       setHasRiveError(true);
     }
-  }, [instanceError, pullDistanceShared, riveFileError, riveReadyShared]);
+  }, [
+    instanceError,
+    pullDistanceShared,
+    riveFile,
+    riveFileError,
+    riveReadyShared,
+    enabled,
+  ]);
 
   useEffect(() => {
     if (!enabled) {
       pullDistanceShared.value = 0;
       riveReadyShared.value = false;
       setBindingReady(false);
+      setHasRiveError(false);
     }
   }, [enabled, pullDistanceShared, riveReadyShared]);
 
   const canRenderRive =
     enabled &&
     !hasRiveError &&
-    !riveFileError &&
-    !instanceError &&
+    (!riveFileError || isMissingRiveFileError(riveFileError)) &&
+    (!riveFile || !instanceError || isMissingRiveFileError(instanceError)) &&
     Boolean(riveFile && instance);
 
   useEffect(() => {
