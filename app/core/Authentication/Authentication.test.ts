@@ -2008,6 +2008,13 @@ describe('Authentication', () => {
   });
 
   describe('resetVault', () => {
+    beforeEach(() => {
+      // Call counts on the shared Engine mock leak in from earlier tests
+      jest
+        .requireMock('../Engine')
+        .context.MfaRecoveryController.clearState.mockClear();
+    });
+
     it('calls KeyringController.submitPassword and resetPassword', async () => {
       const Engine = jest.requireMock('../Engine');
       jest.spyOn(ReduxService, 'store', 'get').mockReturnValue({
