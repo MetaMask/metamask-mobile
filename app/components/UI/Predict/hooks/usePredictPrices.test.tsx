@@ -57,6 +57,8 @@ describe('usePredictPrices', () => {
 
   afterEach(() => {
     jest.useRealTimers();
+    jest.restoreAllMocks();
+    resetPolymarketEdgeBlockedForTesting();
   });
 
   describe('initial state', () => {
@@ -1211,9 +1213,6 @@ describe('usePredictPrices', () => {
         1,
       );
       expect(loggerErrorSpy).not.toHaveBeenCalled();
-
-      loggerErrorSpy.mockRestore();
-      resetPolymarketEdgeBlockedForTesting();
     });
 
     it('preserves last-good prices when a subsequent poll errors', async () => {

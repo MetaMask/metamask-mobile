@@ -111,10 +111,17 @@ class EligibilityRefreshManager {
       return this.refreshPromise;
     }
 
-    // An edge block already settled eligibility as `ineligible` for this
-    // session; foreground and automatic refreshes would only hit it again.
-    // An explicit user retry (force) still re-checks.
-    if (!force && isPolymarketEdgeBlocked()) {
+    // Once an edge block has settled eligibility as `ineligible`, foreground
+    // and automatic refreshes would only hit it again. The flag alone is not
+    // enough: a 451 on another Polymarket host can latch it while the
+    // geoblock check still says `eligible`, and that result must be refreshed
+    // so the action guard can catch the block. A user retry (force) always
+    // re-checks.
+    if (
+      !force &&
+      isPolymarketEdgeBlocked() &&
+      currentEligibility().status === 'ineligible'
+    ) {
       return currentEligibility();
     }
 

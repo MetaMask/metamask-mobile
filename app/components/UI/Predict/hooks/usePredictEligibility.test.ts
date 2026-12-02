@@ -97,6 +97,7 @@ describe('usePredictEligibility', () => {
 
   afterEach(() => {
     getRefreshManagerForTesting().reset();
+    resetPolymarketEdgeBlockedForTesting();
     jest.resetAllMocks();
     jest.useRealTimers();
   });
@@ -381,6 +382,12 @@ describe('usePredictEligibility', () => {
         status: 'ineligible',
         country: 'UNKNOWN',
       };
+      (
+        Engine.context.PredictController as {
+          state: { eligibility: unknown };
+        }
+      ).state.eligibility =
+        mockState.engine.backgroundState.PredictController.eligibility;
       markPolymarketEdgeBlocked();
 
       renderHook(() => usePredictEligibility());
@@ -394,7 +401,32 @@ describe('usePredictEligibility', () => {
       });
 
       expect(mockRefreshEligibility).not.toHaveBeenCalled();
-      resetPolymarketEdgeBlockedForTesting();
+    });
+
+    it('still refreshes a stale eligible result after an edge block', async () => {
+      mockState.engine.backgroundState.PredictController.eligibility = {
+        status: 'eligible',
+        country: 'US',
+      };
+      (
+        Engine.context.PredictController as {
+          state: { eligibility: unknown };
+        }
+      ).state.eligibility =
+        mockState.engine.backgroundState.PredictController.eligibility;
+      markPolymarketEdgeBlocked();
+
+      renderHook(() => usePredictEligibility());
+
+      const handleAppStateChange = mockAppStateAddEventListener.mock
+        .calls[0][1] as (nextState: AppStateStatus) => void;
+
+      await act(async () => {
+        handleAppStateChange('background');
+        handleAppStateChange('active');
+      });
+
+      expect(mockRefreshEligibility).toHaveBeenCalledTimes(1);
     });
 
     it('allows refresh when more than debounce interval has elapsed', async () => {
