@@ -84,6 +84,7 @@ import {
   buildSpotPostTradeComposerParams,
   openPostTradeComposer,
 } from '../../../../Views/SocialLeaderboard/PostTradeShareBottomSheet/postTradeComposerParams';
+import { SocialEvent } from '../../../../Views/SocialLeaderboard/analytics/socialEvents';
 
 export const getTradeSubtitle = ({
   sourceAmount,
@@ -386,7 +387,7 @@ export const PostTradeBottomSheet = () => {
     Engine.context.BridgeController?.resetState?.();
     // Re-request a quote since resetState() cleared it and identical inputs
     // won't re-trigger BridgeView's quote effect.
-    updateQuoteParams();
+    void updateQuoteParams();
 
     sheetRef.current?.onCloseBottomSheet();
   };
@@ -455,6 +456,7 @@ export const PostTradeBottomSheet = () => {
           transactionHash: socialShareTxHash,
           chain: socialPostTrade.tradeInFlightChain,
           preview: socialPostTrade.preview,
+          postTrigger: SocialEvent.PostTrigger.SWAPS_RESULT_SHEET,
         }),
       );
     });
@@ -496,7 +498,7 @@ export const PostTradeBottomSheet = () => {
         isGlass={isGlassHeader}
         onClose={handleClose}
         closeButtonProps={{ testID: PostTradeBottomSheetTestIds.CLOSE_BUTTON }}
-        twClassName="pt-4 h-auto"
+        className="h-auto pt-4"
       >
         <StatusIcon status={status} />
       </BottomSheetHeaderGlass>

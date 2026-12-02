@@ -357,7 +357,7 @@ const MoneyVbaHomeCard = ({
               size={ButtonBaseSize.Lg}
               isFullWidth
               className="bg-muted"
-              textProps={{ twClassName: 'text-default' }}
+              textProps={{ className: 'text-default' }}
               onPress={handleDismissPress}
               testID={testIds.DISMISS_BUTTON}
             >
