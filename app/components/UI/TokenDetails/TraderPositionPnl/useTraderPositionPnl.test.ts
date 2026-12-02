@@ -122,6 +122,7 @@ describe('useTraderPositionPnl', () => {
     expect(mockOpenComposer).toHaveBeenCalledWith({
       position: expect.objectContaining({ positionId: 'pos-1' }),
       entryPoint: 'token_details',
+      postTrigger: 'token_details_post_button',
     });
   });
 
