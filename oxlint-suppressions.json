@@ -3312,9 +3312,6 @@
     }
   },
   "app/components/UI/Card/hooks/useMoneyAccountCardLinkage.test.tsx": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 1
-    },
     "typescript/promise-function-async": {
       "count": 2
     }
@@ -6598,11 +6595,6 @@
   },
   "app/components/UI/Perps/components/PerpsBottomSheetTooltip/PerpsBottomSheetTooltip.tsx": {
     "typescript/no-unnecessary-boolean-literal-compare": {
-      "count": 1
-    }
-  },
-  "app/components/UI/Perps/components/PerpsBottomSheetTooltip/content/index.ts": {
-    "typescript/consistent-type-exports": {
       "count": 1
     }
   },
@@ -10271,14 +10263,6 @@
       "count": 1
     }
   },
-  "app/components/UI/Ramp/Aggregator/components/RegionAlert.tsx": {
-    "typescript/no-misused-promises": {
-      "count": 1
-    },
-    "typescript/promise-function-async": {
-      "count": 1
-    }
-  },
   "app/components/UI/Ramp/Aggregator/components/RegionSelectorModal/RegionSelectorModal.tsx": {
     "typescript/no-misused-promises": {
       "count": 1
@@ -10339,11 +10323,6 @@
     },
     "typescript/no-unnecessary-type-assertion": {
       "count": 2
-    }
-  },
-  "app/components/UI/Ramp/Aggregator/hooks/useRampNetworksDetail.ts": {
-    "typescript/no-floating-promises": {
-      "count": 1
     }
   },
   "app/components/UI/Ramp/Aggregator/hooks/useSDKMethod.test.ts": {
