@@ -15,18 +15,14 @@ const REASON: MfaReason = {
   presentation: 'card',
 };
 
-/**
- * How long "Resend code" stays off after a code went out, so it cannot be
- * tapped over and over. The owner of the screen starts it after every send,
- * the first one it sends on its own included.
- */
+/** How long "Resend code" stays off after each code goes out. */
 export const KALSHI_RESEND_COOLDOWN_MS = 30 * 1000;
 
 interface KalshiEmailCodeProps {
   email?: string;
   isCodeSent: boolean;
   isSending: boolean;
-  /** When "Resend code" turns on again. Unset when nothing holds it back. */
+  /** When "Resend code" turns on again. */
   resendAvailableAt?: number;
   onSubmit: (code: string) => Promise<string | undefined>;
   onResend: () => Promise<boolean>;
@@ -49,13 +45,13 @@ const KalshiEmailCode = ({
   const [refusedMessage, setRefusedMessage] = useState<string>();
   const [resentCount, setResentCount] = useState(0);
 
-  // Keep onAction stable: the code entry resubmits when it changes while full.
+  // Keep onAction stable: CodeStep resubmits when it changes on a full code.
   const latest = useRef({ onSubmit, onResend, isCodeSent });
   latest.current = { onSubmit, onResend, isCodeSent };
 
   const onAction = useCallback((action: MfaFlowAction) => {
     if (action.type === 'submitCode') {
-      // Clearing first makes a second refusal show its message again.
+      // Clear first so a repeated refusal shows its message again.
       setRefusedMessage(undefined);
       setIsVerifying(true);
       void latest.current
@@ -68,7 +64,7 @@ const KalshiEmailCode = ({
       setRefusedMessage(undefined);
       const wasSent = latest.current.isCodeSent;
       void latest.current.onResend().then((sent) => {
-        // The first send is not a "new code", so it shows no notice.
+        // The first send is not a new code, so it shows no notice.
         if (sent && wasSent) {
           setResentCount((count) => count + 1);
         }
@@ -81,8 +77,7 @@ const KalshiEmailCode = ({
     purpose: 'verify',
     method: 'email_otp',
     email,
-    // The code goes out as soon as the screen opens, so it never shows MFA's
-    // "send a code" state: the button always reads "Resend code".
+    // The code is sent on open, so the button always reads "Resend code".
     codeSent: true,
   };
   const state: MfaFlowState = {
@@ -97,7 +92,7 @@ const KalshiEmailCode = ({
   return (
     <KalshiOtpLayout onBack={onBack}>
       <CodeStep
-        // A new code starts the boxes over.
+        // A new code clears the boxes.
         key={resentCount}
         step={step}
         state={state}

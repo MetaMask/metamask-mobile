@@ -25,9 +25,9 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/u;
 const noAction = () => undefined;
 
 interface KalshiEmailEntryProps {
-  /** Starts the field with this address, such as the last one sent. */
+  /** Pre-fills the field. */
   initialEmail?: string;
-  /** Sends the code. Resolves the message to show under the field if refused. */
+  /** Sends the code. Resolves a message to show if Kalshi refuses it. */
   onSend: (email: string) => Promise<string | undefined>;
   onBack: () => void;
 }

@@ -3,11 +3,10 @@ import { strings } from '../../../../../locales/i18n';
 import { describeKalshiError } from './kalshiErrors';
 
 /**
- * Sends a Kalshi email code. If it throws, shows the native dialog, where Try
- * again sends again. Never rejects.
+ * Sends a Kalshi email code. On failure, shows a dialog whose Try again resends.
+ * Never rejects.
  *
- * @param send - Resolves `false` when it stopped without an error (a cancelled
- * prompt, a step that moved on). That shows no dialog.
+ * @param send - Resolves `false` to stop quietly, without a dialog.
  * @returns Whether the code went out.
  */
 export const sendCodeWithRetryDialog = async (

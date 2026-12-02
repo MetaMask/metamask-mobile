@@ -31,9 +31,8 @@ const KalshiOnboarding = () => {
     void refreshKalshiStep();
   }, []);
 
-  // The "code sent" flag only matters on the email step. Anywhere else the
-  // email step is over or the flow started again, so the next visit must send
-  // the first code again.
+  // The "code sent" flag only matters on the email step, so clear it once the
+  // flow moves past it.
   useEffect(() => {
     if (screen !== 'loading' && screen !== 'email') {
       clearKalshiEmailCodeSent();

@@ -37,15 +37,13 @@ interface EmailLinkStepProps {
 }
 
 interface SendOptions {
-  /** Whether MetaMask may be asked to confirm again when no session exists. */
+  /** Whether MetaMask may be asked to confirm if no session exists. */
   canAskMetaMask?: boolean;
 }
 
 /**
- * The Kalshi email and its code, one kyc-api step. The first code goes to the
- * verified MetaMask email as soon as the page opens, and only that one: after
- * that, "Resend code" is the only way to send another, also when the page is
- * opened again in the same app run. "Use another email" opens the email field.
+ * The Kalshi email step. The first code goes to the verified MetaMask email
+ * when the page opens. Later codes need "Resend code", even after reopening.
  */
 const EmailLinkStep = ({ mfaSession, onBack }: EmailLinkStepProps) => {
   const { verify } = useKalshiMfa(mfaSession);
@@ -69,8 +67,7 @@ const EmailLinkStep = ({ mfaSession, onBack }: EmailLinkStepProps) => {
   });
   const autoSendTried = useRef(false);
 
-  // The page can open long after MFA ran, so the address is read from
-  // MetaMask Auth when the session does not hold one.
+  // Read the verified email from MetaMask Auth when the session lacks one.
   useEffect(() => {
     if (mfaSession.getEmail()) {
       setEmailChecked(true);
@@ -97,10 +94,11 @@ const EmailLinkStep = ({ mfaSession, onBack }: EmailLinkStepProps) => {
   }, [VendorOnboardingController, mfaSession]);
 
   /**
-   * Runs a controller action. A flow that was cancelled stops quietly, and a
-   * step that moved on is refreshed. Any other failure is thrown to the caller.
+   * Runs an action. Quiet on cancel, refreshes a step that moved on, and
+   * rethrows other failures.
    *
-   * @returns Whether the action ran to the end.
+   * @param action - The controller call to run.
+   * @returns Whether the action finished.
    */
   const runQuietly = async (
     action: () => Promise<unknown>,
@@ -134,14 +132,13 @@ const EmailLinkStep = ({ mfaSession, onBack }: EmailLinkStepProps) => {
     );
 
   /**
-   * The first send opens the session, or resumes the one kyc-api already has.
-   * Without a held MFA token, and when no session exists, MetaMask has to
-   * confirm the user again: that only happens when `canAskMetaMask` is set,
-   * so opening the page never shows MetaMask's prompt on top of it. Later
-   * sends ask Kalshi for a new code on the same session. Throws when Kalshi
-   * refuses the email.
+   * Opens the session on the first send, or sends a new code on it later.
+   * MetaMask is asked to confirm again only when `canAskMetaMask` is set, so
+   * opening the page never shows its prompt.
    *
-   * @returns Whether the code went out.
+   * @param email - The address to send the code to.
+   * @param options - Whether MetaMask may be asked to confirm.
+   * @returns Whether the code went out. Throws when Kalshi refuses the email.
    */
   const sendEmailCode = async (
     email: string,
@@ -188,7 +185,12 @@ const EmailLinkStep = ({ mfaSession, onBack }: EmailLinkStepProps) => {
     return completed && sent;
   };
 
-  /** Sends with the spinner on, and the retry dialog if it fails. */
+  /**
+   * Sends with the spinner on, and the retry dialog if it fails.
+   *
+   * @param options - Whether MetaMask may be asked to confirm.
+   * @returns Whether the code went out.
+   */
   const sendCodeToCodeEmail = async (
     options?: SendOptions,
   ): Promise<boolean> => {
@@ -206,23 +208,21 @@ const EmailLinkStep = ({ mfaSession, onBack }: EmailLinkStepProps) => {
     });
   };
 
-  // The first code goes out as soon as the code page opens. Once a code was
-  // sent in this app run, the page does not send another on its own. The ref
-  // makes sure it is tried once, however often the effect runs.
+  // Send the first code on open, at most once (the ref guards re-runs).
   useEffect(() => {
     if (editingEmail || emailSent || autoSendTried.current || !codeEmail) {
       return;
     }
     autoSendTried.current = true;
     void sendCodeToCodeEmail({ canAskMetaMask: false });
-    // The send is not memoized: it only has to run for the first code this
-    // page opens with, so it is left out of the dependencies on purpose.
+    // Intentionally omitted: the ref above makes this run once.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editingEmail, emailSent, codeEmail]);
 
   /**
    * Sends to an address typed on the email page.
    *
+   * @param email - The address typed on the email page.
    * @returns The message to show under the field if Kalshi refused it.
    */
   const sendCodeToOtherEmail = async (
@@ -239,6 +239,7 @@ const EmailLinkStep = ({ mfaSession, onBack }: EmailLinkStepProps) => {
   /**
    * Checks the code.
    *
+   * @param code - The code typed under the boxes.
    * @returns The message to show under the boxes if Kalshi refused it.
    */
   const verifyEmailCode = async (code: string): Promise<string | undefined> => {
@@ -268,8 +269,7 @@ const EmailLinkStep = ({ mfaSession, onBack }: EmailLinkStepProps) => {
   }
 
   if (!codeEmail) {
-    // The MetaMask email is still being read, or it could not be read, in
-    // which case the user types the address.
+    // Still reading the MetaMask email, or it is unavailable: the user types one.
     return emailChecked ? (
       <KalshiEmailEntry onSend={sendCodeToOtherEmail} onBack={onBack} />
     ) : (

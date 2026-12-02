@@ -40,7 +40,7 @@ import StepLayout, { StepError, type StepProps } from './StepLayout';
 
 const CELL_COUNT = 6;
 
-/** Copy and an extra action for a partner flow reusing this screen. MFA passes none. */
+/** Copy and extras for a partner flow reusing this screen. */
 export interface CodeStepPartnerProps {
   title?: string;
   description?: string;

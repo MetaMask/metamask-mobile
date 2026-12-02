@@ -61,7 +61,7 @@ const typeEmail = (screen: Screen, email: string) =>
     email,
   );
 
-/** Opens the code page for the MetaMask email, which the first code went to. */
+/** Opens the code page for the MetaMask email. */
 async function reachEmailCode(mfaSession = createKalshiMfaSession()) {
   mfaSession.setEmail('ann@example.com');
   const screen = render(mfaSession);
@@ -149,7 +149,7 @@ describe('EmailLinkStep', () => {
 
     it('asks MetaMask when the user asks for a code and Kalshi needs a MetaMask token', async () => {
       flow.getPartnerEmail.mockResolvedValue('ann@example.com');
-      // The first code, then the resend without a token, both need MetaMask.
+      // Auto-send and resend both fail without a token.
       flow.startSession
         .mockRejectedValueOnce(
           new Error('aal2Token is required to start a session'),
