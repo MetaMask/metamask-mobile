@@ -33,6 +33,26 @@ export const selectSeedphraseBackedUp = (state: RootState) =>
   state.user.seedphraseBackedUp;
 
 /**
+ * Selects the per-SRP backup status map (keyed by keyring id). Only generated
+ * SRPs have entries; a missing key means the status is unknown / not tracked.
+ */
+export const selectSrpBackupState = (
+  state: RootState,
+): Record<string, boolean> => state.user?.srpBackupState ?? {};
+
+/**
+ * Builds a selector for the backup status of a single SRP by its keyring id.
+ *
+ * @param keyringId - The keyring id (entropy source) to look up.
+ * @returns `true`/`false` for a tracked (generated) SRP, or `undefined` when
+ * the SRP is not tracked (e.g. imported SRPs or the keyring id is unknown).
+ */
+export const makeSelectIsSrpBackedUp =
+  (keyringId: string | undefined) =>
+  (state: RootState): boolean | undefined =>
+    keyringId ? state.user?.srpBackupState?.[keyringId] : undefined;
+
+/**
  * Selects the existingUser state
  */
 export const selectExistingUser = (state: RootState) => state.user.existingUser;
