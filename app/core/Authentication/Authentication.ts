@@ -570,6 +570,7 @@ class AuthenticationService {
     if (selectSeedlessOnboardingLoginFlow(ReduxService.store.getState())) {
       // Sign out and re-arm profile/social pairing for the next wallet.
       Engine.context.AuthenticationController.clearState();
+      Engine.context.MfaRecoveryController.clearState();
       await SeedlessOnboardingController.clearState();
     }
     await this.resetPassword();
@@ -1278,6 +1279,8 @@ class AuthenticationService {
       // Must run before the temporary vault unlocks so pairing/sync cannot
       // attach that wallet to the previous profile.
       Engine.context.AuthenticationController.clearState();
+      // Drop the previous profile's recovery lease and pending mutation.
+      Engine.context.MfaRecoveryController.clearState();
 
       // Disable automatic vault backups during OAuth error recovery
       EngineClass.disableAutomaticVaultBackup = true;

@@ -2039,6 +2039,9 @@ describe('Authentication', () => {
       expect(
         Engine.context.SeedlessOnboardingController.clearState,
       ).toHaveBeenCalled();
+      expect(
+        Engine.context.MfaRecoveryController.clearState,
+      ).toHaveBeenCalledTimes(1);
       expect(resetGenericPasswordSpy).toHaveBeenCalled();
     });
   });
