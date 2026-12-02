@@ -1008,7 +1008,7 @@
   },
   "previewBuilds": {
     "@metamask/chain-agnostic-permission": {
-      "type": "breaking",
+      "type": "non-breaking",
       "previewVersion": "3.0.0-preview-4083a8d1c"
     },
     "@metamask/multichain-api-middleware": {

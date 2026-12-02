@@ -9866,20 +9866,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@metamask/chain-agnostic-permission@npm:^3.0.0":
-  version: 3.0.0
-  resolution: "@metamask/chain-agnostic-permission@npm:3.0.0"
-  dependencies:
-    "@metamask/api-specs": "npm:^0.15.0"
-    "@metamask/controller-utils": "npm:^13.0.0"
-    "@metamask/permission-controller": "npm:^15.0.0"
-    "@metamask/rpc-errors": "npm:^7.0.3"
-    "@metamask/utils": "npm:^12.1.0"
-    lodash-es: "npm:^4.18.1"
-  checksum: 10/de1fef14635acb8cf227d6ac4d6472dd80f58aca2e03935643ec1852ba46a8f4fddf498c19e01b82bc25b21ee0b6da9d2370d8045986763e0f5fe4b2a8c02fcd
-  languageName: node
-  linkType: hard
-
 "@metamask/chomp-api-service@npm:^7.1.0":
   version: 7.1.0
   resolution: "@metamask/chomp-api-service@npm:7.1.0"
