@@ -7,8 +7,16 @@ import {
   selectSocialLeaderboardEnabled,
   selectSocialLeaderboardPerpsEnabled,
 } from '../../../../selectors/featureFlagController/socialLeaderboard';
+import { useNetworkTier } from '../../../../hooks/useNetworkTier';
+import { getHardwareTier } from '../../../../util/deviceCapability';
 import { usePerpsSocialTabsPrefetch } from './usePerpsSocialTabsPrefetch';
 
+jest.mock('../../../../hooks/useNetworkTier', () => ({
+  useNetworkTier: jest.fn(),
+}));
+jest.mock('../../../../util/deviceCapability', () => ({
+  getHardwareTier: jest.fn(),
+}));
 jest.mock('react-redux', () => ({ useSelector: jest.fn() }));
 jest.mock('@tanstack/react-query', () => ({ useQueryClient: jest.fn() }));
 jest.mock('../../SocialFeed/data/socialFeedQueries', () => ({
@@ -50,6 +58,8 @@ describe('usePerpsSocialTabsPrefetch', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    (useNetworkTier as jest.Mock).mockReturnValue(null);
+    (getHardwareTier as jest.Mock).mockReturnValue(null);
     infiniteQuery.mockResolvedValue(undefined);
     cancelQueries.mockResolvedValue(undefined);
     (useQueryClient as jest.Mock).mockReturnValue({
@@ -78,6 +88,19 @@ describe('usePerpsSocialTabsPrefetch', () => {
     expect(setQueryDefaults).toHaveBeenCalledWith(expect.anything(), {
       staleTime: 60000,
     });
+  });
+
+  it.each([
+    ['LOW hardware', 'LOW', null],
+    ['no network', null, 'NONE'],
+    ['slow cellular', null, 'SLOW_CELLULAR'],
+  ])('does nothing on %s', (_label, hardwareTier, networkTier) => {
+    (getHardwareTier as jest.Mock).mockReturnValue(hardwareTier);
+    (useNetworkTier as jest.Mock).mockReturnValue(networkTier);
+
+    run();
+
+    expect(infiniteQuery).not.toHaveBeenCalled();
   });
 
   it('does nothing when disabled', () => {

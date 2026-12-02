@@ -2,6 +2,8 @@ import { useEffect } from 'react';
 import { useSelector } from 'react-redux';
 import { useQueryClient, type QueryKey } from '@tanstack/react-query';
 import type { CaipAssetType } from '@metamask/utils';
+import { useNetworkTier } from '../../../../hooks/useNetworkTier';
+import { getHardwareTier } from '../../../../util/deviceCapability';
 import { selectIsUnlocked } from '../../../../selectors/keyringController';
 import {
   selectSocialLeaderboardEnabled,
@@ -46,6 +48,9 @@ interface UsePerpsSocialTabsPrefetchParams {
  * Runs once per market when enabled, fetches page 1 only, and writes into the
  * same cache entries the tabs read. In-flight prefetches are cancelled on
  * unmount. A failed prefetch is ignored: the tab fetches when it opens.
+ *
+ * Skipped on `LOW` hardware and on `NONE` / `SLOW_CELLULAR` networks; unknown
+ * (`null`) tiers prefetch.
  */
 export const usePerpsSocialTabsPrefetch = ({
   symbol,
@@ -58,9 +63,17 @@ export const usePerpsSocialTabsPrefetch = ({
   const isLeaderboardPerpsEnabled = useSelector(
     selectSocialLeaderboardPerpsEnabled,
   );
+  const networkTier = useNetworkTier();
 
   useEffect(() => {
-    if (!enabled || !isUnlocked || !symbol) {
+    if (
+      !enabled ||
+      !isUnlocked ||
+      !symbol ||
+      getHardwareTier() === 'LOW' ||
+      networkTier === 'NONE' ||
+      networkTier === 'SLOW_CELLULAR'
+    ) {
       return;
     }
 
@@ -141,6 +154,7 @@ export const usePerpsSocialTabsPrefetch = ({
     isLeaderboardEnabled,
     isLeaderboardPerpsEnabled,
     isUnlocked,
+    networkTier,
     queryClient,
     symbol,
   ]);
