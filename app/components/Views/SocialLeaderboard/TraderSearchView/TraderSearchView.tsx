@@ -44,7 +44,7 @@ const LOW_END_LIST_PROPS = {
   windowSize: 5,
 } as const;
 
-const keyExtractor = (item: TraderSearchItem) => item.profileId;
+const keyExtractor = (item: TraderSearchItem): string => item.profileId;
 
 /**
  * Full-screen trader search, opened from the Social header. The keyboard opens
@@ -73,6 +73,7 @@ const TraderSearchView: React.FC = () => {
     isFetchingNextPage,
     loadMore,
     retry,
+    isOffline,
     toggleFollow,
   } = useTraderSearch(searchQuery);
 
@@ -126,22 +127,31 @@ const TraderSearchView: React.FC = () => {
   );
 
   const renderItem = useCallback(
-    ({ item }: { item: TraderSearchItem }) => (
-      <ConnectionRow
-        id={item.profileId}
-        username={item.displayName}
-        subtitle={`@${item.username}`}
-        address=""
-        avatarUri={item.avatarUrl ?? undefined}
-        isFollowing={item.isFollowing}
-        followVariant={ButtonVariant.Secondary}
-        onFollowPress={() => {
-          handleFollowPress(item).catch(() => undefined);
-        }}
-        onRowPress={() => handleRowPress(item)}
-      />
-    ),
-    [handleFollowPress, handleRowPress],
+    ({ item }: { item: TraderSearchItem }) => {
+      // The viewer's own row has no follow action, matching FollowConnectionsView.
+      const isSelf =
+        Boolean(viewerProfileId) && item.profileId === viewerProfileId;
+      return (
+        <ConnectionRow
+          id={item.profileId}
+          username={item.displayName}
+          subtitle={`@${item.username}`}
+          address=""
+          avatarUri={item.avatarUrl ?? undefined}
+          isFollowing={item.isFollowing}
+          followVariant={ButtonVariant.Secondary}
+          onFollowPress={
+            isSelf
+              ? undefined
+              : (): void => {
+                  handleFollowPress(item).catch(() => undefined);
+                }
+          }
+          onRowPress={() => handleRowPress(item)}
+        />
+      );
+    },
+    [handleFollowPress, handleRowPress, viewerProfileId],
   );
 
   const renderFooter = useCallback(
@@ -158,7 +168,7 @@ const TraderSearchView: React.FC = () => {
     [isFetchingNextPage],
   );
 
-  const content = (() => {
+  const content = ((): React.ReactNode => {
     switch (status) {
       case 'loading':
         return (
@@ -174,7 +184,7 @@ const TraderSearchView: React.FC = () => {
             title={strings('social_leaderboard.feed.error.title')}
             description={strings('social_leaderboard.feed.error.description')}
             retryLabel={strings('social_leaderboard.feed.error.retry')}
-            onRetry={retry}
+            onRetry={isOffline ? undefined : retry}
             testID={TraderSearchViewSelectorsIDs.ERROR}
             retryTestID={TraderSearchViewSelectorsIDs.RETRY}
           />

@@ -1,11 +1,15 @@
-import { renderHook } from '@testing-library/react-native';
+import {
+  renderHook,
+  type RenderHookResult,
+} from '@testing-library/react-native';
 import type { ProfileSearchResult } from '@metamask/profile-controller';
 import type { UseProfileSearchResult } from '../hooks/useProfileSearch';
+import type { NetworkTier } from '../../../../util/deviceCapability/types';
 import {
   TRADER_SEARCH_DEBOUNCE_MS,
   TRADER_SEARCH_SLOW_NETWORK_DEBOUNCE_MS,
 } from './constants';
-import { useTraderSearch } from './useTraderSearch';
+import { useTraderSearch, type UseTraderSearchResult } from './useTraderSearch';
 
 const mockLoadMore = jest.fn();
 const mockRetry = jest.fn();
@@ -17,17 +21,20 @@ jest.mock('../hooks/useProfileSearch', () => ({
   useProfileSearch: (
     query: string,
     options: { debounceMs?: number; enabled?: boolean },
-  ) => mockUseProfileSearch(query, options),
+  ): UseProfileSearchResult => mockUseProfileSearch(query, options),
 }));
 
 const mockUseNetworkTier = jest.fn();
 jest.mock('../../../../hooks/useNetworkTier', () => ({
-  useNetworkTier: () => mockUseNetworkTier(),
+  useNetworkTier: (): NetworkTier | null => mockUseNetworkTier(),
 }));
 
 let mockBlockedProfileIds = new Set<string>();
 jest.mock('../../../UI/SocialFeed/hooks/useSocialBlockLists', () => ({
-  useSocialBlockLists: () => ({
+  useSocialBlockLists: (): {
+    blockedProfileIds: Set<string>;
+    blockedCommentIds: Set<string>;
+  } => ({
     blockedProfileIds: mockBlockedProfileIds,
     blockedCommentIds: new Set<string>(),
   }),
@@ -36,7 +43,10 @@ jest.mock('../../../UI/SocialFeed/hooks/useSocialBlockLists', () => ({
 const mockIsFollowing = jest.fn();
 const mockToggleFollow = jest.fn();
 jest.mock('../../../hooks/useFollowToggle', () => ({
-  useFollowToggleMany: () => ({
+  useFollowToggleMany: (): {
+    isFollowing: jest.Mock;
+    toggleFollow: jest.Mock;
+  } => ({
     isFollowing: mockIsFollowing,
     toggleFollow: mockToggleFollow,
   }),
@@ -166,6 +176,19 @@ describe('useTraderSearch', () => {
       const { result } = renderHook(() => useTraderSearch('alp'));
 
       expect(result.current.status).toBe('error');
+      expect(result.current.isOffline).toBe(true);
+    });
+
+    it('is not offline when the network is available', () => {
+      mockUseNetworkTier.mockReturnValue('WIFI');
+      mockUseProfileSearch.mockReturnValue(
+        profileSearch({ error: new Error('boom') }),
+      );
+
+      const { result } = renderHook(() => useTraderSearch('alp'));
+
+      expect(result.current.status).toBe('error');
+      expect(result.current.isOffline).toBe(false);
     });
 
     it('keeps the results when a later page fails to load', () => {
@@ -184,14 +207,16 @@ describe('useTraderSearch', () => {
   });
 
   describe('previous results', () => {
-    const renderSearch = (initialQuery: string) =>
+    const renderSearch = (
+      initialQuery: string,
+    ): RenderHookResult<UseTraderSearchResult, { query: string }> =>
       renderHook(({ query }) => useTraderSearch(query), {
         initialProps: { query: initialQuery },
       });
 
     // The profile search empties its results as soon as the query changes,
     // until the first page of the new query arrives.
-    const loadingNextQuery = () =>
+    const loadingNextQuery = (): UseProfileSearchResult =>
       profileSearch({ results: [], isLoading: true, normalizedQuery: 'alph' });
 
     beforeEach(() => {

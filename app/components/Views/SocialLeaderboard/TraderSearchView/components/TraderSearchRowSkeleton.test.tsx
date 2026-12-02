@@ -9,7 +9,9 @@ jest.mock('react-native-skeleton-placeholder', () => {
     children,
   }: {
     children?: React.ReactNode;
-  }) => <MockView testID="trader-search-row-skeleton">{children}</MockView>;
+  }): React.ReactElement => (
+    <MockView testID="trader-search-row-skeleton">{children}</MockView>
+  );
   return MockSkeletonPlaceholder;
 });
 

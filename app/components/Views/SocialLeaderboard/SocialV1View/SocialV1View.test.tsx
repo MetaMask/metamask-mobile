@@ -307,7 +307,7 @@ let mockIsTraderSearchEnabled = true;
 jest.mock(
   '../../../../selectors/featureFlagController/socialTraderSearch',
   () => ({
-    selectSocialTraderSearchEnabled: () => mockIsTraderSearchEnabled,
+    selectSocialTraderSearchEnabled: (): boolean => mockIsTraderSearchEnabled,
   }),
 );
 

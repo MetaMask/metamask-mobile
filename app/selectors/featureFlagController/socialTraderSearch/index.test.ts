@@ -1,5 +1,5 @@
 import { selectSocialTraderSearchEnabled } from '.';
-// eslint-disable-next-line import-x/no-namespace
+// eslint-disable-next-line import-x/no-namespace -- jest.spyOn needs the module namespace object
 import * as remoteFeatureFlagModule from '../../../util/remoteFeatureFlag';
 
 jest.mock('react-native-device-info', () => ({

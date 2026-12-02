@@ -14,6 +14,10 @@ import {
 } from './constants';
 import type { TraderSearchItem, TraderSearchStatus } from './types';
 
+/**
+ * What {@link useTraderSearch} returns: the rows to show, the state to render,
+ * and the actions the screen can take.
+ */
 export interface UseTraderSearchResult {
   status: TraderSearchStatus;
   /** Matches for the current query, with the viewer's follow state. */
@@ -30,6 +34,8 @@ export interface UseTraderSearchResult {
   loadMore: () => void;
   /** Runs the current search again after a failure. */
   retry: () => void;
+  /** True while the device has no usable connection. No search runs then. */
+  isOffline: boolean;
   toggleFollow: UseFollowToggleManyResult['toggleFollow'];
 }
 
@@ -122,6 +128,7 @@ export const useTraderSearch = (rawQuery: string): UseTraderSearchResult => {
     isFetchingNextPage: isLoadingMore,
     loadMore: handleLoadMore,
     retry,
+    isOffline,
     toggleFollow,
   };
 };

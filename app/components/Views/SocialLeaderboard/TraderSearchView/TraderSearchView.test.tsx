@@ -31,26 +31,32 @@ let mockProfileId: string | undefined;
 jest.mock('../terms/socialTermsAcceptance');
 jest.mock('@react-navigation/native', () => ({
   ...jest.requireActual('@react-navigation/native'),
-  useNavigation: () => ({ goBack: mockGoBack, navigate: mockNavigate }),
+  useNavigation: (): { goBack: jest.Mock; navigate: jest.Mock } => ({
+    goBack: mockGoBack,
+    navigate: mockNavigate,
+  }),
 }));
 
 jest.mock('../hooks/useFollowWithNotificationSetup', () => ({
-  useFollowWithNotificationSetup: () => ({
+  useFollowWithNotificationSetup: (): { followWithSetup: jest.Mock } => ({
     followWithSetup: mockFollowWithSetup,
   }),
 }));
 
 jest.mock('../../../hooks/useScreenTransitionComplete', () => ({
-  useScreenTransitionComplete: () => mockIsTransitionComplete,
+  useScreenTransitionComplete: (): boolean => mockIsTransitionComplete,
 }));
 
 jest.mock('../../../../util/social/useSocialProfileId', () => ({
-  useSocialProfileId: () => ({ profileId: mockProfileId }),
+  useSocialProfileId: (): { profileId: string | undefined } => ({
+    profileId: mockProfileId,
+  }),
 }));
 
 const mockUseTraderSearch = jest.fn<UseTraderSearchResult, [string]>();
 jest.mock('./useTraderSearch', () => ({
-  useTraderSearch: (query: string) => mockUseTraderSearch(query),
+  useTraderSearch: (query: string): UseTraderSearchResult =>
+    mockUseTraderSearch(query),
 }));
 
 jest.mock('@metamask/design-system-react-native', () => {
@@ -61,7 +67,7 @@ jest.mock('@metamask/design-system-react-native', () => {
     jest.requireActual<typeof import('react-native')>('react-native');
   return {
     ...actual,
-    AvatarAccount: ({ testID }: { testID?: string }) => (
+    AvatarAccount: ({ testID }: { testID?: string }): React.ReactElement => (
       <View testID={testID} />
     ),
   };
@@ -85,6 +91,7 @@ const searchResult = (
   isFetchingNextPage: false,
   loadMore: mockLoadMore,
   retry: mockRetry,
+  isOffline: false,
   toggleFollow: mockToggleFollow,
   ...overrides,
 });
@@ -229,6 +236,21 @@ describe('TraderSearchView', () => {
 
       expect(mockRetry).toHaveBeenCalledTimes(1);
     });
+
+    it('hides the retry button while offline, since a retry cannot succeed', () => {
+      mockUseTraderSearch.mockReturnValue(
+        searchResult({ status: 'error', isOffline: true }),
+      );
+
+      renderWithProvider(<TraderSearchView />);
+
+      expect(
+        screen.getByTestId(TraderSearchViewSelectorsIDs.ERROR),
+      ).toBeOnTheScreen();
+      expect(
+        screen.queryByTestId(TraderSearchViewSelectorsIDs.RETRY),
+      ).not.toBeOnTheScreen();
+    });
   });
 
   describe('results', () => {
@@ -294,6 +316,28 @@ describe('TraderSearchView', () => {
         undefined,
         {},
       );
+    });
+
+    it('hides the follow button on the viewer own row', () => {
+      mockProfileId = 'trader-1';
+      mockUseTraderSearch.mockReturnValue(
+        searchResult({
+          status: 'results',
+          items: [item(), item({ profileId: 'trader-2', username: 'alpha' })],
+        }),
+      );
+
+      renderWithProvider(<TraderSearchView />);
+
+      expect(
+        screen.getByTestId(getConnectionRowTestId('trader-1')),
+      ).toBeOnTheScreen();
+      expect(
+        screen.queryByTestId(getConnectionFollowButtonTestId('trader-1')),
+      ).not.toBeOnTheScreen();
+      expect(
+        screen.getByTestId(getConnectionFollowButtonTestId('trader-2')),
+      ).toBeOnTheScreen();
     });
 
     it('follows through the follow setup flow', () => {

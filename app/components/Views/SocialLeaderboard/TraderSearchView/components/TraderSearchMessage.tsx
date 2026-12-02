@@ -11,7 +11,9 @@ import {
 } from '@metamask/design-system-react-native';
 import React from 'react';
 
+/** Props for {@link TraderSearchMessage}. */
 export interface TraderSearchMessageProps {
+  /** Heading text for the state. */
   title: string;
   description: string;
   /** Label of the retry button. The button shows only when `onRetry` is set. */

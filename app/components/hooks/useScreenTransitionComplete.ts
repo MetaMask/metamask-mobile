@@ -31,6 +31,7 @@ type ScreenTransitionNavigationProp = NavigationProp<
  */
 export const SCREEN_TRANSITION_FALLBACK_MS = 450;
 
+/** Options for {@link useScreenTransitionComplete}. */
 export interface ScreenTransitionCompleteOptions {
   /** Delay in ms before the screen counts as settled without a `transitionEnd`. `null` disables the fallback. */
   fallbackMs?: number | null;
