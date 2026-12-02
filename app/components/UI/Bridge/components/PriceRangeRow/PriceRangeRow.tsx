@@ -195,7 +195,7 @@ const PriceRangeRow = ({
                 >
                   <BadgeWrapper
                     testID={PriceRangeRowSelectorsIDs.AVATAR}
-                    twClassName="self-center"
+                    className="self-center"
                     position={BadgeWrapperPosition.BottomRight}
                     badge={
                       <Box

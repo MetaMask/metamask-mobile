@@ -1722,6 +1722,8 @@ describe('PredictPortfolioScreen', () => {
         );
         fireEvent.press(statusLine);
 
+        // The sheet opens before the venue catalog read settles, so Continue
+        // appearing does not prove the availability copy has rendered yet.
         if (label === 'loading') {
           expect(
             await view.findByTestId(
@@ -1754,6 +1756,12 @@ describe('PredictPortfolioScreen', () => {
             view.queryByTestId(PredictDepositScreenTestIds.IN_PROGRESS_RETRY),
           ).not.toBeOnTheScreen();
         }
+        expect(
+          view.getByTestId(PredictDepositScreenTestIds.IN_PROGRESS_CONTINUE),
+        ).toBeDisabled();
+        expect(
+          view.getByTestId(PredictDepositScreenTestIds.IN_PROGRESS_CANCEL),
+        ).toBeEnabled();
 
         const continueButton = view.getByTestId(
           PredictDepositScreenTestIds.IN_PROGRESS_CONTINUE,
@@ -1765,7 +1773,9 @@ describe('PredictPortfolioScreen', () => {
         expect(cancelButton).toBeEnabled();
 
         await act(async () => {
-          fireEvent.press(cancelButton);
+          fireEvent.press(
+            view.getByTestId(PredictDepositScreenTestIds.IN_PROGRESS_CANCEL),
+          );
         });
 
         expect(messengerCall).toHaveBeenCalledWith(

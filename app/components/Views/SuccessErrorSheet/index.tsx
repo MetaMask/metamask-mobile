@@ -146,7 +146,7 @@ const SuccessErrorSheet = ({ route }: SuccessErrorSheetProps) => {
                 }
               : undefined
           }
-          twClassName={reverseButtonOrder ? 'flex-row-reverse' : undefined}
+          className={reverseButtonOrder ? 'flex-row-reverse' : undefined}
         />
       ) : (
         customButton

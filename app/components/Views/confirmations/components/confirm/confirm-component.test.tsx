@@ -304,7 +304,9 @@ describe('Confirm', () => {
       jest.restoreAllMocks();
     });
 
-    function renderMoneyDepositConfirm() {
+    function renderMoneyDepositConfirm(
+      type: TransactionType = TransactionType.moneyAccountDeposit,
+    ) {
       const moneyDepositConfirmation = {
         chainId: '0x1',
         id: 'money-deposit-confirmation',
@@ -315,7 +317,7 @@ describe('Confirm', () => {
         txParams: {
           from: '0x935e73edb9ff52e23bac7f7e043a1ecd06d05477',
         },
-        type: TransactionType.moneyAccountDeposit,
+        type,
       } as never;
 
       return renderWithProvider(<Confirm />, {
@@ -325,6 +327,18 @@ describe('Confirm', () => {
 
     it('defers useConfirmationAlerts until after the first two frames for money deposits', () => {
       renderMoneyDepositConfirm();
+
+      expect(useConfirmationAlerts).not.toHaveBeenCalled();
+
+      act(() => frames[0](16));
+      expect(useConfirmationAlerts).not.toHaveBeenCalled();
+
+      act(() => frames[1](32));
+      expect(useConfirmationAlerts).toHaveBeenCalled();
+    });
+
+    it('defers useConfirmationAlerts until after the first two frames for membership subscription deposits', () => {
+      renderMoneyDepositConfirm(TransactionType.membershipSubscription);
 
       expect(useConfirmationAlerts).not.toHaveBeenCalled();
 
@@ -428,7 +442,7 @@ describe('Confirm', () => {
           state: typedSignV1ConfirmationState,
         });
 
-        expect(UNSAFE_getByType(BottomSheet).props.twClassName).toBe(
+        expect(UNSAFE_getByType(BottomSheet).props.className).toBe(
           `min-h-[${height}px]`,
         );
       },

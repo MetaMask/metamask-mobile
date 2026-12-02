@@ -4,7 +4,11 @@
 import {
   __resetLegendForTests,
   attachLegendResizeListener,
+  isLegendOverlayEnabled,
+  onLegendCrosshairDismissed,
   refreshStudyLegendFromExport,
+  renderLegendFromEntityValues,
+  requestLegendRealtimeRefresh,
   scheduleLegendRefresh,
   setupLegendOverlay,
   subscribeStudyDataLoaded,
@@ -16,15 +20,16 @@ import {
   registerStudy,
   setChartReady,
   setLegendOwnsLayoutSettle,
+  setOhlcvData,
   setTheme,
   setVolumeStudyId,
   setWidget,
 } from '../../../core/state';
 import type {
   ChartTheme,
-  IndicatorColors,
-  LegendIndicatorCfg,
-  StudyId,
+  IndicatorDefinitionCfg,
+  IndicatorDefinitionsCfg,
+  IndicatorLegendCfg,
   TVActiveChart,
   TVChartingLibraryWidget,
   TVExportData,
@@ -109,109 +114,96 @@ const setupReadyWidget = (chart: TVActiveChart): void => {
   setChartReady(true);
 };
 
-const defaultTestConfig: Record<string, LegendIndicatorCfg> = {
-  MACD: {
-    subPaneLegend: true,
+/** Palette shape used by tests to colour the default definitions. */
+interface TestColors {
+  MA?: Record<string, string>;
+  MACD?: Record<string, string>;
+  RSI?: Record<string, string>;
+  BOL?: Record<string, string>;
+}
+
+const subPaneDef = (legend: IndicatorLegendCfg): IndicatorDefinitionCfg => ({
+  study: { name: 'Study', pane: 'sub' },
+  legend,
+});
+
+const maDef = (length: number, color: string | null = null) => ({
+  study: { name: 'Moving Average', inputs: { length } },
+  legend: { plots: [{ tvTitle: 'Plot', label: `MA(${length})`, color }] },
+  group: 'MA',
+});
+
+const defaultTestConfig: IndicatorDefinitionsCfg = {
+  MACD: subPaneDef({
     plots: [
       { tvTitle: 'MACD', label: 'MACD(12,26)', color: null },
       { tvTitle: 'Signal', label: 'Signal', color: null },
       { tvTitle: 'Histogram', label: 'Hist', color: null },
     ],
-    useIndex: true,
-  },
-  RSI: {
-    subPaneLegend: true,
+  }),
+  RSI: subPaneDef({
     plots: [{ tvTitle: 'Plot', label: 'RSI(14)', color: null }],
-    useIndex: true,
-  },
+  }),
   BOL: {
-    combineInOnePill: true,
-    title: 'BB(20,2)',
-    plots: [
-      { tvTitle: 'Upper', label: 'U:', color: null },
-      { tvTitle: 'Median', label: 'M:', color: null },
-      { tvTitle: 'Lower', label: 'L:', color: null },
-    ],
-    useIndex: true,
+    study: { name: 'Bollinger Bands' },
+    legend: {
+      title: 'BB(20,2)',
+      plots: [
+        { tvTitle: 'Upper', label: 'U:', color: null },
+        { tvTitle: 'Median', label: 'M:', color: null },
+        { tvTitle: 'Lower', label: 'L:', color: null },
+      ],
+    },
   },
   Volume: {
-    plots: [{ tvTitle: 'Vol', label: 'Vol', color: null }],
-    useIndex: true,
+    study: { name: 'Volume' },
+    legend: {
+      valueFormat: 'compact',
+      plots: [{ tvTitle: 'Volume', label: 'Vol', color: null }],
+    },
   },
-  MA5: {
-    isMA: true,
-    useIndex: true,
-    plots: [{ tvTitle: 'Plot', label: 'MA(5)', color: null }],
-  },
-  MA10: {
-    isMA: true,
-    useIndex: true,
-    plots: [{ tvTitle: 'Plot', label: 'MA(10)', color: null }],
-  },
-  MA20: {
-    isMA: true,
-    useIndex: true,
-    plots: [{ tvTitle: 'Plot', label: 'MA(20)', color: null }],
-  },
-  MA50: {
-    isMA: true,
-    useIndex: true,
-    plots: [{ tvTitle: 'Plot', label: 'MA(50)', color: null }],
-  },
-  MA200: {
-    isMA: true,
-    useIndex: true,
-    plots: [{ tvTitle: 'Plot', label: 'MA(200)', color: null }],
-  },
+  MA5: maDef(5),
+  MA10: maDef(10),
+  MA20: maDef(20),
+  MA50: maDef(50),
+  MA200: maDef(200),
 };
 
-const buildTestConfig = (
-  colors?: IndicatorColors,
-): Record<string, LegendIndicatorCfg> => {
+const buildTestConfig = (colors?: TestColors): IndicatorDefinitionsCfg => {
   if (!colors) return defaultTestConfig;
   const macd = colors.MACD ?? {};
   const rsi = colors.RSI ?? {};
+  const ma = colors.MA ?? {};
   return {
     ...defaultTestConfig,
-    MACD: {
-      ...defaultTestConfig.MACD,
+    MACD: subPaneDef({
       plots: [
-        {
-          tvTitle: 'MACD',
-          label: 'MACD(12,26)',
-          color: (macd as Record<string, string>).macd ?? null,
-        },
-        {
-          tvTitle: 'Signal',
-          label: 'Signal',
-          color: (macd as Record<string, string>).signal ?? null,
-        },
+        { tvTitle: 'MACD', label: 'MACD(12,26)', color: macd.macd ?? null },
+        { tvTitle: 'Signal', label: 'Signal', color: macd.signal ?? null },
         {
           tvTitle: 'Histogram',
           label: 'Hist',
-          color: (macd as Record<string, string>).histogramPositive ?? null,
+          color: macd.histogramPositive ?? null,
         },
       ],
-    },
-    RSI: {
-      ...defaultTestConfig.RSI,
-      plots: [
-        {
-          tvTitle: 'Plot',
-          label: 'RSI(14)',
-          color: (rsi as Record<string, string>).plot ?? null,
-        },
-      ],
-    },
+    }),
+    RSI: subPaneDef({
+      plots: [{ tvTitle: 'Plot', label: 'RSI(14)', color: rsi.plot ?? null }],
+    }),
+    MA5: maDef(5, ma.MA5 ?? null),
+    MA10: maDef(10, ma.MA10 ?? null),
+    MA20: maDef(20, ma.MA20 ?? null),
+    MA50: maDef(50, ma.MA50 ?? null),
+    MA200: maDef(200, ma.MA200 ?? null),
   };
 };
 
 const enableOverlayWithStudies = (
   chart: TVActiveChart,
-  colors?: IndicatorColors,
+  colors?: TestColors,
 ): void => {
   installContainer();
-  setupLegendOverlay({ enabled: true, config: buildTestConfig(colors) });
+  setupLegendOverlay('overlay', buildTestConfig(colors));
   setupReadyWidget(chart);
 };
 
@@ -236,21 +228,21 @@ describe('legend', () => {
   });
 
   describe('setupLegendOverlay', () => {
-    it('is a no-op when config is undefined', () => {
+    it('is a no-op when legendMode is undefined', () => {
       installContainer();
-      setupLegendOverlay(undefined);
+      setupLegendOverlay(undefined, defaultTestConfig);
       expect(document.getElementById(OVERLAY_ID)).toBeNull();
     });
 
-    it('is a no-op when enabled is false', () => {
+    it('is a no-op when legendMode is none', () => {
       installContainer();
-      setupLegendOverlay({ enabled: false });
+      setupLegendOverlay('none', defaultTestConfig);
       expect(document.getElementById(OVERLAY_ID)).toBeNull();
     });
 
     it('creates the overlay element inside tv_chart_container', () => {
       const container = installContainer();
-      setupLegendOverlay({ enabled: true });
+      setupLegendOverlay('overlay', undefined);
       const overlay = document.getElementById(OVERLAY_ID);
       expect(overlay).not.toBeNull();
       expect(overlay?.parentElement).toBe(container);
@@ -258,26 +250,26 @@ describe('legend', () => {
 
     it('sets container position to relative', () => {
       const container = installContainer();
-      setupLegendOverlay({ enabled: true });
+      setupLegendOverlay('overlay', undefined);
       expect(container.style.position).toBe('relative');
     });
 
     it('replaces an existing overlay if called twice', () => {
       installContainer();
-      setupLegendOverlay({ enabled: true });
-      setupLegendOverlay({ enabled: true });
+      setupLegendOverlay('overlay', undefined);
+      setupLegendOverlay('overlay', undefined);
       expect(document.querySelectorAll(`#${OVERLAY_ID}`).length).toBe(1);
     });
 
     it('does nothing when tv_chart_container is missing', () => {
       document.body.innerHTML = '';
-      setupLegendOverlay({ enabled: true });
+      setupLegendOverlay('overlay', undefined);
       expect(document.getElementById(OVERLAY_ID)).toBeNull();
     });
 
     it('injects a style element to hide TV legend buttons', () => {
       installContainer();
-      setupLegendOverlay({ enabled: true });
+      setupLegendOverlay('overlay', undefined);
       const style = document.getElementById('mm-hide-legend-buttons');
       expect(style).not.toBeNull();
       expect(style?.textContent).toContain('display:none!important');
@@ -285,8 +277,8 @@ describe('legend', () => {
 
     it('does not duplicate the CSS style on second setup call', () => {
       installContainer();
-      setupLegendOverlay({ enabled: true });
-      setupLegendOverlay({ enabled: true });
+      setupLegendOverlay('overlay', undefined);
+      setupLegendOverlay('overlay', undefined);
       expect(document.querySelectorAll('#mm-hide-legend-buttons').length).toBe(
         1,
       );
@@ -301,7 +293,7 @@ describe('legend', () => {
 
     it('subscribes to panes_height_changed and triggers layout update', () => {
       const container = installContainer();
-      setupLegendOverlay({ enabled: true });
+      setupLegendOverlay('overlay', undefined);
       Object.defineProperty(container, 'clientWidth', {
         value: 400,
         configurable: true,
@@ -354,13 +346,13 @@ describe('legend', () => {
 
     it('is a no-op when widget is null', () => {
       installContainer();
-      setupLegendOverlay({ enabled: true });
+      setupLegendOverlay('overlay', undefined);
       expect(() => refreshStudyLegendFromExport()).not.toThrow();
     });
 
     it('is a no-op when chart is not ready', () => {
       installContainer();
-      setupLegendOverlay({ enabled: true });
+      setupLegendOverlay('overlay', undefined);
       const { chart } = makeChart();
       setWidget({
         activeChart: () => chart,
@@ -381,10 +373,12 @@ describe('legend', () => {
     it('calls exportData with registered active study IDs', () => {
       const { chart, exportData } = makeChart();
       enableOverlayWithStudies(chart);
-      registerStudy('active', 'MACD', 'sid-macd' as StudyId);
+      registerStudy('MACD', 'sid-macd');
       refreshStudyLegendFromExport();
       expect(exportData).toHaveBeenCalledWith({
         includeSeries: false,
+        includeDisplayedValues: true,
+        includeOffsetStudyValues: false,
         includedStudies: ['sid-macd'],
       });
     });
@@ -392,10 +386,12 @@ describe('legend', () => {
     it('includes MA studies in the export request', () => {
       const { chart, exportData } = makeChart();
       enableOverlayWithStudies(chart);
-      registerStudy('ma', 'MA5', 'sid-ma5' as StudyId);
+      registerStudy('MA5', 'sid-ma5');
       refreshStudyLegendFromExport();
       expect(exportData).toHaveBeenCalledWith({
         includeSeries: false,
+        includeDisplayedValues: true,
+        includeOffsetStudyValues: false,
         includedStudies: ['sid-ma5'],
       });
     });
@@ -403,16 +399,18 @@ describe('legend', () => {
     it('includes volume study in the export request', () => {
       const { chart, exportData } = makeChart();
       enableOverlayWithStudies(chart);
-      setVolumeStudyId('sid-vol' as StudyId);
+      setVolumeStudyId('sid-vol');
       refreshStudyLegendFromExport();
       expect(exportData).toHaveBeenCalledWith({
         includeSeries: false,
+        includeDisplayedValues: true,
+        includeOffsetStudyValues: false,
         includedStudies: ['sid-vol'],
       });
     });
 
     it('renders MACD legend pills from export data', async () => {
-      const colors: IndicatorColors = {
+      const colors: TestColors = {
         MACD: {
           macd: 'rgb(255, 0, 0)',
           signal: 'rgb(0, 255, 0)',
@@ -430,7 +428,7 @@ describe('legend', () => {
       );
       const { chart } = makeChart(data);
       enableOverlayWithStudies(chart, colors);
-      registerStudy('active', 'MACD', 'sid-macd' as StudyId);
+      registerStudy('MACD', 'sid-macd');
       refreshStudyLegendFromExport();
       await Promise.resolve();
       const overlay = document.getElementById(OVERLAY_ID) as HTMLElement;
@@ -441,7 +439,7 @@ describe('legend', () => {
     });
 
     it('renders RSI legend pill from export data', async () => {
-      const colors: IndicatorColors = {
+      const colors: TestColors = {
         RSI: { plot: 'rgb(170, 187, 0)' },
       };
       const data = makeExportData(
@@ -453,7 +451,7 @@ describe('legend', () => {
       );
       const { chart } = makeChart(data);
       enableOverlayWithStudies(chart, colors);
-      registerStudy('active', 'RSI', 'sid-rsi' as StudyId);
+      registerStudy('RSI', 'sid-rsi');
       refreshStudyLegendFromExport();
       await Promise.resolve();
       const overlay = document.getElementById(OVERLAY_ID) as HTMLElement;
@@ -463,7 +461,7 @@ describe('legend', () => {
     });
 
     it('renders Bollinger Bands in a single combined pill', async () => {
-      const colors: IndicatorColors = {
+      const colors: TestColors = {
         BOL: {
           upper: 'rgb(170, 0, 0)',
           basis: 'rgb(0, 170, 0)',
@@ -481,7 +479,7 @@ describe('legend', () => {
       );
       const { chart } = makeChart(data);
       enableOverlayWithStudies(chart, colors);
-      registerStudy('active', 'BOL', 'sid-bol' as StudyId);
+      registerStudy('BOL', 'sid-bol');
       refreshStudyLegendFromExport();
       await Promise.resolve();
       const overlay = document.getElementById(OVERLAY_ID) as HTMLElement;
@@ -493,7 +491,7 @@ describe('legend', () => {
     });
 
     it('renders MA pill from export data', async () => {
-      const colors: IndicatorColors = {
+      const colors: TestColors = {
         MA: { MA10: 'rgb(17, 34, 51)' },
       };
       const data = makeExportData(
@@ -505,7 +503,7 @@ describe('legend', () => {
       );
       const { chart } = makeChart(data);
       enableOverlayWithStudies(chart, colors);
-      registerStudy('ma', 'MA10', 'sid-ma10' as StudyId);
+      registerStudy('MA10', 'sid-ma10');
       refreshStudyLegendFromExport();
       await Promise.resolve();
       const overlay = document.getElementById(OVERLAY_ID) as HTMLElement;
@@ -524,7 +522,7 @@ describe('legend', () => {
       );
       const { chart } = makeChart(data);
       enableOverlayWithStudies(chart);
-      registerStudy('ma', 'MA5', 'sid-ma5' as StudyId);
+      registerStudy('MA5', 'sid-ma5');
       refreshStudyLegendFromExport();
       await Promise.resolve();
       const overlay = document.getElementById(OVERLAY_ID) as HTMLElement;
@@ -535,13 +533,13 @@ describe('legend', () => {
       const data = makeExportData(
         [
           { type: 'time' },
-          { type: 'number', sourceId: 'sid-vol', plotTitle: 'Vol' },
+          { type: 'number', sourceId: 'sid-vol', plotTitle: 'Volume' },
         ],
         [[1000, 5000000]],
       );
       const { chart } = makeChart(data);
       enableOverlayWithStudies(chart);
-      setVolumeStudyId('sid-vol' as StudyId);
+      setVolumeStudyId('sid-vol');
       refreshStudyLegendFromExport();
       await Promise.resolve();
       const overlay = document.getElementById(OVERLAY_ID) as HTMLElement;
@@ -560,7 +558,7 @@ describe('legend', () => {
       );
       const { chart } = makeChart(data);
       enableOverlayWithStudies(chart);
-      registerStudy('active', 'RSI', 'sid-rsi' as StudyId);
+      registerStudy('RSI', 'sid-rsi');
       refreshStudyLegendFromExport();
       await Promise.resolve();
       const overlay = document.getElementById(OVERLAY_ID) as HTMLElement;
@@ -583,7 +581,7 @@ describe('legend', () => {
       );
       const { chart } = makeChart(data);
       enableOverlayWithStudies(chart);
-      registerStudy('active', 'RSI', 'sid-rsi' as StudyId);
+      registerStudy('RSI', 'sid-rsi');
       refreshStudyLegendFromExport();
       await Promise.resolve();
       const overlay = document.getElementById(OVERLAY_ID) as HTMLElement;
@@ -600,14 +598,14 @@ describe('legend', () => {
       );
       const { chart } = makeChart(data);
       enableOverlayWithStudies(chart);
-      registerStudy('active', 'RSI', 'sid-rsi' as StudyId);
+      registerStudy('RSI', 'sid-rsi');
       refreshStudyLegendFromExport();
       await Promise.resolve();
       const overlay = document.getElementById(OVERLAY_ID) as HTMLElement;
       expect(overlay.innerHTML).toContain('rgb(133,136,152)');
     });
 
-    it('uses successColor fallback for plot color when indicatorColors not set', async () => {
+    it('uses successColor fallback for plot color when the definition has no color', async () => {
       setTheme(makeTheme({ successColor: 'rgb(0,255,0)' }));
       const data = makeExportData(
         [
@@ -618,7 +616,7 @@ describe('legend', () => {
       );
       const { chart } = makeChart(data);
       enableOverlayWithStudies(chart);
-      registerStudy('active', 'RSI', 'sid-rsi' as StudyId);
+      registerStudy('RSI', 'sid-rsi');
       refreshStudyLegendFromExport();
       await Promise.resolve();
       const overlay = document.getElementById(OVERLAY_ID) as HTMLElement;
@@ -628,7 +626,7 @@ describe('legend', () => {
     it('retries when exportData rejects', async () => {
       const { chart, exportData } = makeChart(new Error('fail'));
       enableOverlayWithStudies(chart);
-      registerStudy('active', 'MACD', 'sid-macd' as StudyId);
+      registerStudy('MACD', 'sid-macd');
       refreshStudyLegendFromExport();
       await Promise.resolve();
       await Promise.resolve();
@@ -649,7 +647,7 @@ describe('legend', () => {
       const invalidData = makeExportData([], []);
       const { chart, exportData } = makeChart(invalidData);
       enableOverlayWithStudies(chart);
-      registerStudy('active', 'MACD', 'sid-macd' as StudyId);
+      registerStudy('MACD', 'sid-macd');
       refreshStudyLegendFromExport();
       await Promise.resolve();
       jest.advanceTimersByTime(100);
@@ -666,7 +664,7 @@ describe('legend', () => {
       );
       const { chart, exportData } = makeChart(data);
       enableOverlayWithStudies(chart);
-      registerStudy('active', 'RSI', 'sid-rsi' as StudyId);
+      registerStudy('RSI', 'sid-rsi');
       refreshStudyLegendFromExport();
       await Promise.resolve();
       jest.advanceTimersByTime(100);
@@ -676,22 +674,23 @@ describe('legend', () => {
     it('stops retrying after MAX_RETRIES and sends LEGEND_RENDERED', async () => {
       const { chart } = makeChart(new Error('fail'));
       enableOverlayWithStudies(chart);
-      registerStudy('active', 'MACD', 'sid-macd' as StudyId);
+      registerStudy('MACD', 'sid-macd');
 
+      refreshStudyLegendFromExport();
       for (let i = 0; i <= 11; i++) {
-        refreshStudyLegendFromExport();
         await Promise.resolve();
         await Promise.resolve();
         jest.advanceTimersByTime(100);
       }
 
+      expect(chart.exportData).toHaveBeenCalledTimes(11);
       expect(postToRN).toHaveBeenCalledWith('LEGEND_RENDERED', {});
     });
 
     it('sends LEGEND_RENDERED after render timeout when retries keep failing', async () => {
       const { chart } = makeChart(new Error('fail'));
       enableOverlayWithStudies(chart);
-      registerStudy('active', 'MACD', 'sid-macd' as StudyId);
+      registerStudy('MACD', 'sid-macd');
       refreshStudyLegendFromExport();
       jest.advanceTimersByTime(3000);
       expect(postToRN).toHaveBeenCalledWith('LEGEND_RENDERED', {});
@@ -707,7 +706,7 @@ describe('legend', () => {
       );
       const { chart } = makeChart(data);
       enableOverlayWithStudies(chart);
-      registerStudy('active', 'RSI', 'sid-rsi' as StudyId);
+      registerStudy('RSI', 'sid-rsi');
       refreshStudyLegendFromExport();
       await Promise.resolve();
       expect(postToRN).toHaveBeenCalledWith('LEGEND_RENDERED', {});
@@ -724,7 +723,7 @@ describe('legend', () => {
       );
       const { chart } = makeChart(data);
       enableOverlayWithStudies(chart);
-      registerStudy('active', 'RSI', 'sid-rsi' as StudyId);
+      registerStudy('RSI', 'sid-rsi');
       refreshStudyLegendFromExport();
       await Promise.resolve();
       const overlay = document.getElementById(OVERLAY_ID) as HTMLElement;
@@ -742,7 +741,7 @@ describe('legend', () => {
       );
       const { chart } = makeChart(data);
       enableOverlayWithStudies(chart);
-      registerStudy('active', 'RSI', 'sid-rsi' as StudyId);
+      registerStudy('RSI', 'sid-rsi');
       refreshStudyLegendFromExport();
       await Promise.resolve();
       const overlay = document.getElementById(OVERLAY_ID) as HTMLElement;
@@ -759,11 +758,7 @@ describe('legend', () => {
       );
       const { chart } = makeChart(data);
       enableOverlayWithStudies(chart);
-      registerStudy(
-        'active',
-        'UnknownStudy' as 'MACD',
-        'sid-unknown' as StudyId,
-      );
+      registerStudy('UnknownStudy', 'sid-unknown');
       refreshStudyLegendFromExport();
       await Promise.resolve();
       const overlay = document.getElementById(OVERLAY_ID) as HTMLElement;
@@ -776,12 +771,12 @@ describe('legend', () => {
           { type: 'time' },
           { type: 'number', sourceId: 'sid-rsi', plotTitle: 'Plot' },
         ],
-        [[1000, 50.0]],
+        [[1000, NaN]],
         [['', 'n/a']],
       );
       const { chart } = makeChart(data);
       enableOverlayWithStudies(chart);
-      registerStudy('active', 'RSI', 'sid-rsi' as StudyId);
+      registerStudy('RSI', 'sid-rsi');
       refreshStudyLegendFromExport();
       await Promise.resolve();
       const overlay = document.getElementById(OVERLAY_ID) as HTMLElement;
@@ -800,7 +795,7 @@ describe('legend', () => {
       );
       const { chart } = makeChart(data);
       enableOverlayWithStudies(chart);
-      registerStudy('active', 'BOL', 'sid-bol' as StudyId);
+      registerStudy('BOL', 'sid-bol');
       refreshStudyLegendFromExport();
       await Promise.resolve();
       const overlay = document.getElementById(OVERLAY_ID) as HTMLElement;
@@ -817,7 +812,7 @@ describe('legend', () => {
       );
       const { chart } = makeChart(data);
       enableOverlayWithStudies(chart);
-      registerStudy('active', 'RSI', 'sid-rsi' as StudyId);
+      registerStudy('RSI', 'sid-rsi');
       document.getElementById(OVERLAY_ID)?.remove();
       expect(() => refreshStudyLegendFromExport()).not.toThrow();
     });
@@ -836,7 +831,7 @@ describe('legend', () => {
       __resetLegendForTests();
       __resetStateForTests();
       enableOverlayWithStudies(chart);
-      registerStudy('active', 'RSI', 'sid-rsi' as StudyId);
+      registerStudy('RSI', 'sid-rsi');
       refreshStudyLegendFromExport();
       await Promise.resolve();
       const overlay = document.getElementById(OVERLAY_ID) as HTMLElement;
@@ -897,7 +892,7 @@ describe('legend', () => {
 
     it('uses fallback scale width when no widget and container has width', () => {
       const container = installContainer();
-      setupLegendOverlay({ enabled: true });
+      setupLegendOverlay('overlay', undefined);
       Object.defineProperty(container, 'clientWidth', {
         value: 400,
         configurable: true,
@@ -920,7 +915,7 @@ describe('legend', () => {
     it('triggers refreshStudyLegendFromExport via double rAF', () => {
       const { chart, exportData } = makeChart();
       enableOverlayWithStudies(chart);
-      registerStudy('active', 'MACD', 'sid-macd' as StudyId);
+      registerStudy('MACD', 'sid-macd');
       scheduleLegendRefresh();
       expect(exportData).toHaveBeenCalled();
     });
@@ -941,8 +936,8 @@ describe('legend', () => {
         exportData: jest.fn().mockResolvedValue(makeExportData([], [])),
       } as unknown as TVActiveChart;
       enableOverlayWithStudies(chart);
-      registerStudy('active', 'RSI', 'sid-rsi' as StudyId);
-      subscribeStudyDataLoaded(chart, 'sid-rsi' as StudyId);
+      registerStudy('RSI', 'sid-rsi');
+      subscribeStudyDataLoaded(chart, 'sid-rsi');
       expect(chart.getStudyById).toHaveBeenCalledWith('sid-rsi');
       dataLoadedCb?.();
       expect(chart.exportData).toHaveBeenCalled();
@@ -954,8 +949,8 @@ describe('legend', () => {
         throw new Error('not found');
       });
       enableOverlayWithStudies(chart);
-      registerStudy('active', 'RSI', 'sid-rsi' as StudyId);
-      subscribeStudyDataLoaded(chart, 'sid-rsi' as StudyId);
+      registerStudy('RSI', 'sid-rsi');
+      subscribeStudyDataLoaded(chart, 'sid-rsi');
       expect(exportData).toHaveBeenCalled();
     });
 
@@ -963,8 +958,8 @@ describe('legend', () => {
       const { chart, exportData } = makeChart();
       (chart.getStudyById as jest.Mock).mockReturnValue({});
       enableOverlayWithStudies(chart);
-      registerStudy('active', 'RSI', 'sid-rsi' as StudyId);
-      subscribeStudyDataLoaded(chart, 'sid-rsi' as StudyId);
+      registerStudy('RSI', 'sid-rsi');
+      subscribeStudyDataLoaded(chart, 'sid-rsi');
       expect(exportData).toHaveBeenCalled();
     });
 
@@ -972,15 +967,15 @@ describe('legend', () => {
       const { chart, exportData } = makeChart();
       (chart.getStudyById as jest.Mock).mockReturnValue(null);
       enableOverlayWithStudies(chart);
-      registerStudy('active', 'RSI', 'sid-rsi' as StudyId);
-      subscribeStudyDataLoaded(chart, 'sid-rsi' as StudyId);
+      registerStudy('RSI', 'sid-rsi');
+      subscribeStudyDataLoaded(chart, 'sid-rsi');
       expect(exportData).toHaveBeenCalled();
     });
   });
 
   describe('multiple indicators rendered together', () => {
     it('renders pills in legend study order', async () => {
-      const colors: IndicatorColors = {
+      const colors: TestColors = {
         RSI: { plot: 'rgb(170, 0, 0)' },
         MACD: {
           macd: 'rgb(0, 170, 0)',
@@ -1000,8 +995,8 @@ describe('legend', () => {
       );
       const { chart } = makeChart(data);
       enableOverlayWithStudies(chart, colors);
-      registerStudy('active', 'RSI', 'sid-rsi' as StudyId);
-      registerStudy('active', 'MACD', 'sid-macd' as StudyId);
+      registerStudy('RSI', 'sid-rsi');
+      registerStudy('MACD', 'sid-macd');
       refreshStudyLegendFromExport();
       await Promise.resolve();
       const overlay = document.getElementById(OVERLAY_ID) as HTMLElement;
@@ -1022,7 +1017,7 @@ describe('legend', () => {
       );
       const { chart } = makeChart(data);
       enableOverlayWithStudies(chart);
-      registerStudy('active', 'RSI', 'sid-rsi' as StudyId);
+      registerStudy('RSI', 'sid-rsi');
       setLegendOwnsLayoutSettle(true);
 
       refreshStudyLegendFromExport();
@@ -1043,7 +1038,7 @@ describe('legend', () => {
       );
       const { chart } = makeChart(data);
       enableOverlayWithStudies(chart);
-      registerStudy('active', 'RSI', 'sid-rsi' as StudyId);
+      registerStudy('RSI', 'sid-rsi');
 
       refreshStudyLegendFromExport();
       await Promise.resolve();
@@ -1058,7 +1053,7 @@ describe('legend', () => {
     it('posts CHART_LAYOUT_SETTLED via timeout fallback when legendOwnsLayoutSettle is true', () => {
       const { chart } = makeChart(new Error('fail'));
       enableOverlayWithStudies(chart);
-      registerStudy('active', 'MACD', 'sid-macd' as StudyId);
+      registerStudy('MACD', 'sid-macd');
       setLegendOwnsLayoutSettle(true);
 
       refreshStudyLegendFromExport();
@@ -1078,10 +1073,10 @@ describe('legend', () => {
         ],
         [],
       );
-      (data as { data: unknown[] }).data = [undefined as unknown as number[]];
+      (data as { data: unknown[] }).data = [undefined];
       const { chart, exportData } = makeChart(data);
       enableOverlayWithStudies(chart);
-      registerStudy('active', 'RSI', 'sid-rsi' as StudyId);
+      registerStudy('RSI', 'sid-rsi');
       refreshStudyLegendFromExport();
       await Promise.resolve();
       jest.advanceTimersByTime(100);
@@ -1092,21 +1087,20 @@ describe('legend', () => {
   describe('updateLegendOverlayLayout with price scale API', () => {
     it('computes pixel max-width from price scale width', () => {
       const container = installContainer();
-      setupLegendOverlay({ enabled: true });
+      setupLegendOverlay('overlay', undefined);
 
       Object.defineProperty(container, 'clientWidth', {
         value: 400,
         configurable: true,
       });
 
-      const priceScale = { width: () => 50 };
+      // v30.1.0 IPriceScaleApi has no width(): price axis width is derived
+      // from container width - timeScale.width().
       const chart = {
         exportData: jest.fn().mockResolvedValue({ schema: [], data: [] }),
         getStudyById: jest.fn().mockReturnValue(null),
         getAllPanesHeight: jest.fn().mockReturnValue([400]),
-        getPanes: () => [
-          { getRightPriceScales: () => [priceScale], getHeight: () => 400 },
-        ],
+        getTimeScale: () => ({ width: () => 350 }),
       } as unknown as TVActiveChart;
       setWidget({
         activeChart: () => chart,
@@ -1115,13 +1109,30 @@ describe('legend', () => {
 
       updateLegendOverlayLayout();
       const overlay = document.getElementById(OVERLAY_ID);
-      // 400 (container) - 8 (left pad) - 50 (scale) - 4 (gap) = 338
+      // 400 (container) - 8 (left pad) - (400 - 350) (scale) - 4 (gap) = 338
       expect(overlay?.style.maxWidth).toBe('338px');
+    });
+
+    it('falls back to 48px when timeScale.width() is not usable', () => {
+      const container = installContainer();
+      setupLegendOverlay('overlay', undefined);
+      Object.defineProperty(container, 'clientWidth', {
+        value: 400,
+        configurable: true,
+      });
+      const chart = {
+        getTimeScale: () => ({ width: () => 0 }),
+      } as unknown as TVActiveChart;
+      setWidget({
+        activeChart: () => chart,
+      } as unknown as TVChartingLibraryWidget);
+      updateLegendOverlayLayout();
+      expect(document.getElementById(OVERLAY_ID)?.style.maxWidth).toBe('340px');
     });
 
     it('uses fallback scale width when no widget is set', () => {
       const container = installContainer();
-      setupLegendOverlay({ enabled: true });
+      setupLegendOverlay('overlay', undefined);
 
       Object.defineProperty(container, 'clientWidth', {
         value: 400,
@@ -1136,7 +1147,7 @@ describe('legend', () => {
 
     it('does not set maxWidth when container clientWidth is 0', () => {
       const container = installContainer();
-      setupLegendOverlay({ enabled: true });
+      setupLegendOverlay('overlay', undefined);
 
       Object.defineProperty(container, 'clientWidth', {
         value: 0,
@@ -1157,15 +1168,10 @@ describe('legend', () => {
         ],
         [[1000, 55.5]],
       );
-      setupLegendOverlay({
-        enabled: true,
-        config: {
-          RSI: {
-            subPaneLegend: true,
-            plots: [{ tvTitle: 'Plot', label: 'RSI(14)', color: null }],
-            useIndex: true,
-          },
-        },
+      setupLegendOverlay('overlay', {
+        RSI: subPaneDef({
+          plots: [{ tvTitle: 'Plot', label: 'RSI(14)', color: null }],
+        }),
       });
 
       Object.defineProperty(container, 'clientWidth', {
@@ -1173,17 +1179,15 @@ describe('legend', () => {
         configurable: true,
       });
 
-      const priceScale = { width: () => 50 };
       const { chart } = makeChart(rsiData, [300, 100], { 'sid-rsi': 1 });
-      (chart as unknown as Record<string, unknown>).getPanes = () => [
-        { getRightPriceScales: () => [priceScale], getHeight: () => 300 },
-        { getRightPriceScales: () => [priceScale], getHeight: () => 100 },
-      ];
+      (chart as unknown as Record<string, unknown>).getTimeScale = () => ({
+        width: () => 350,
+      });
       setWidget({
         activeChart: () => chart,
       } as unknown as TVChartingLibraryWidget);
       setChartReady(true);
-      registerStudy('active', 'RSI', 'sid-rsi' as StudyId);
+      registerStudy('RSI', 'sid-rsi');
       refreshStudyLegendFromExport();
       await Promise.resolve();
 
@@ -1197,7 +1201,7 @@ describe('legend', () => {
   });
 
   describe('per-pane sub-pane legends', () => {
-    const subPaneColors: IndicatorColors = {
+    const subPaneColors: TestColors = {
       RSI: { plot: 'rgb(170,0,0)' },
       MACD: {
         macd: 'rgb(0,170,0)',
@@ -1217,52 +1221,38 @@ describe('legend', () => {
       [[1000, 65.0, 12.5, 11.3, 1.2]],
     );
 
-    const setupWithConfig = (
-      chart: TVActiveChart,
-      colors?: IndicatorColors,
-    ) => {
+    const setupWithConfig = (chart: TVActiveChart, colors?: TestColors) => {
       installContainer();
-      setupLegendOverlay({
-        enabled: true,
-        config: {
-          MACD: {
-            subPaneLegend: true,
-            plots: [
-              {
-                tvTitle: 'MACD',
-                label: 'MACD(12,26)',
-                color: colors?.MACD?.macd ?? null,
-              },
-              {
-                tvTitle: 'Signal',
-                label: 'Signal',
-                color: colors?.MACD?.signal ?? null,
-              },
-              {
-                tvTitle: 'Histogram',
-                label: 'Hist',
-                color: colors?.MACD?.histogramPositive ?? null,
-              },
-            ],
-            useIndex: true,
-          },
-          RSI: {
-            subPaneLegend: true,
-            plots: [
-              {
-                tvTitle: 'Plot',
-                label: 'RSI(14)',
-                color: colors?.RSI?.plot ?? null,
-              },
-            ],
-            useIndex: true,
-          },
-          MA5: {
-            isMA: true,
-            useIndex: true,
-            plots: [{ tvTitle: 'Plot', label: 'MA(5)', color: null }],
-          },
-        },
+      setupLegendOverlay('overlay', {
+        MACD: subPaneDef({
+          plots: [
+            {
+              tvTitle: 'MACD',
+              label: 'MACD(12,26)',
+              color: colors?.MACD?.macd ?? null,
+            },
+            {
+              tvTitle: 'Signal',
+              label: 'Signal',
+              color: colors?.MACD?.signal ?? null,
+            },
+            {
+              tvTitle: 'Histogram',
+              label: 'Hist',
+              color: colors?.MACD?.histogramPositive ?? null,
+            },
+          ],
+        }),
+        RSI: subPaneDef({
+          plots: [
+            {
+              tvTitle: 'Plot',
+              label: 'RSI(14)',
+              color: colors?.RSI?.plot ?? null,
+            },
+          ],
+        }),
+        MA5: maDef(5),
       });
       setupReadyWidget(chart);
     };
@@ -1273,8 +1263,8 @@ describe('legend', () => {
         'sid-macd': 2,
       });
       setupWithConfig(chart, subPaneColors);
-      registerStudy('active', 'RSI', 'sid-rsi' as StudyId);
-      registerStudy('active', 'MACD', 'sid-macd' as StudyId);
+      registerStudy('RSI', 'sid-rsi');
+      registerStudy('MACD', 'sid-macd');
 
       refreshStudyLegendFromExport();
       await Promise.resolve();
@@ -1294,7 +1284,7 @@ describe('legend', () => {
     it('falls back to main overlay when paneIndex() returns 0 (main pane)', async () => {
       const { chart } = makeChart(rsiMacdData, [300], { 'sid-rsi': 0 });
       setupWithConfig(chart, subPaneColors);
-      registerStudy('active', 'RSI', 'sid-rsi' as StudyId);
+      registerStudy('RSI', 'sid-rsi');
 
       refreshStudyLegendFromExport();
       await Promise.resolve();
@@ -1310,8 +1300,8 @@ describe('legend', () => {
         'sid-macd': 2,
       });
       setupWithConfig(chart, subPaneColors);
-      registerStudy('active', 'RSI', 'sid-rsi' as StudyId);
-      registerStudy('active', 'MACD', 'sid-macd' as StudyId);
+      registerStudy('RSI', 'sid-rsi');
+      registerStudy('MACD', 'sid-macd');
 
       refreshStudyLegendFromExport();
       await Promise.resolve();
@@ -1319,7 +1309,7 @@ describe('legend', () => {
       expect(document.getElementById(`${OVERLAY_ID}-pane-MACD`)).not.toBeNull();
 
       __resetStateForTests();
-      registerStudy('active', 'RSI', 'sid-rsi' as StudyId);
+      registerStudy('RSI', 'sid-rsi');
 
       const rsiOnlyData = makeExportData(
         [
@@ -1341,9 +1331,8 @@ describe('legend', () => {
     });
 
     it('uses RN-supplied config over fallback presets', async () => {
-      const customConfig = {
-        RSI: {
-          subPaneLegend: true,
+      const customConfig: IndicatorDefinitionsCfg = {
+        RSI: subPaneDef({
           plots: [
             {
               tvTitle: 'Plot',
@@ -1351,8 +1340,7 @@ describe('legend', () => {
               color: 'rgb(255,0,255)',
             },
           ],
-          useIndex: true,
-        },
+        }),
       };
       const data = makeExportData(
         [
@@ -1363,9 +1351,9 @@ describe('legend', () => {
       );
       const { chart } = makeChart(data);
       installContainer();
-      setupLegendOverlay({ enabled: true, config: customConfig });
+      setupLegendOverlay('overlay', customConfig);
       setupReadyWidget(chart);
-      registerStudy('active', 'RSI', 'sid-rsi' as StudyId);
+      registerStudy('RSI', 'sid-rsi');
 
       refreshStudyLegendFromExport();
       await Promise.resolve();
@@ -1380,7 +1368,7 @@ describe('legend', () => {
         'sid-rsi': 1,
       });
       setupWithConfig(chart, subPaneColors);
-      registerStudy('active', 'RSI', 'sid-rsi' as StudyId);
+      registerStudy('RSI', 'sid-rsi');
 
       refreshStudyLegendFromExport();
       await Promise.resolve();
@@ -1401,8 +1389,8 @@ describe('legend', () => {
       );
       const { chart } = makeChart(mixedData, [300, 100], { 'sid-rsi': 1 });
       setupWithConfig(chart, subPaneColors);
-      registerStudy('ma', 'MA5', 'sid-ma5' as StudyId);
-      registerStudy('active', 'RSI', 'sid-rsi' as StudyId);
+      registerStudy('MA5', 'sid-ma5');
+      registerStudy('RSI', 'sid-rsi');
 
       refreshStudyLegendFromExport();
       await Promise.resolve();
@@ -1418,7 +1406,7 @@ describe('legend', () => {
     it('__resetLegendForTests clears sub-pane overlays', () => {
       const { chart } = makeChart(rsiMacdData, [300, 100], { 'sid-rsi': 1 });
       setupWithConfig(chart, subPaneColors);
-      registerStudy('active', 'RSI', 'sid-rsi' as StudyId);
+      registerStudy('RSI', 'sid-rsi');
 
       refreshStudyLegendFromExport();
 
@@ -1430,7 +1418,7 @@ describe('legend', () => {
     it('clears sub-pane overlays when all studies are removed', async () => {
       const { chart } = makeChart(rsiMacdData, [300, 100], { 'sid-macd': 1 });
       setupWithConfig(chart, subPaneColors);
-      registerStudy('active', 'MACD', 'sid-macd' as StudyId);
+      registerStudy('MACD', 'sid-macd');
 
       refreshStudyLegendFromExport();
       await Promise.resolve();
@@ -1450,10 +1438,622 @@ describe('legend', () => {
   describe('__resetLegendForTests', () => {
     it('resets state so overlay can be re-enabled', () => {
       installContainer();
-      setupLegendOverlay({ enabled: true });
+      setupLegendOverlay('overlay', undefined);
       expect(document.getElementById(OVERLAY_ID)).not.toBeNull();
       __resetLegendForTests();
       refreshStudyLegendFromExport();
+    });
+  });
+
+  // ---------------------------------------------------------------------
+  // Fixes verified against real TradingView v30.1.0 shapes
+  // ---------------------------------------------------------------------
+
+  /** Real v30.1.0 export column order (captured on device). */
+  const realMacdBbExport = (): TVExportData =>
+    makeExportData(
+      [
+        { type: 'time' },
+        { type: 'value', sourceId: 'sid-macd', plotTitle: 'Histogram' },
+        { type: 'value', sourceId: 'sid-macd', plotTitle: 'MACD' },
+        { type: 'value', sourceId: 'sid-macd', plotTitle: 'Signal' },
+        { type: 'value', sourceId: 'sid-bol', plotTitle: 'Median' },
+        { type: 'value', sourceId: 'sid-bol', plotTitle: 'Upper' },
+        { type: 'value', sourceId: 'sid-bol', plotTitle: 'Lower' },
+      ],
+      [[1700000000, 4.21, -149.99, -154.19, 1826.71, 2148.47, 1504.95]],
+      [
+        [
+          '',
+          '4.21',
+          '\u2212149.99',
+          '\u2212154.19',
+          '1,826.71',
+          '2,148.47',
+          '1,504.95',
+        ],
+      ],
+    );
+
+  const pillTexts = (el: HTMLElement | null): string[] =>
+    Array.from(el?.querySelectorAll('.legend-pill') ?? []).map(
+      (p) => p.textContent?.replace(/\u00a0/g, ' ') ?? '',
+    );
+
+  describe('H1: plots are matched by TV plot title, not column position', () => {
+    it('shows each MACD value under its own label with real v30.1.0 order', async () => {
+      const { chart } = makeChart(realMacdBbExport());
+      enableOverlayWithStudies(chart);
+      registerStudy('MACD', 'sid-macd');
+      refreshStudyLegendFromExport();
+      await Promise.resolve();
+      const texts = pillTexts(document.getElementById(OVERLAY_ID));
+      expect(texts).toEqual([
+        'MACD(12,26) \u2212149.99',
+        'Signal \u2212154.19',
+        'Hist 4.21',
+      ]);
+    });
+
+    it('shows each BB value under its own label with real v30.1.0 order', async () => {
+      const { chart } = makeChart(realMacdBbExport());
+      enableOverlayWithStudies(chart);
+      registerStudy('BOL', 'sid-bol');
+      refreshStudyLegendFromExport();
+      await Promise.resolve();
+      const texts = pillTexts(document.getElementById(OVERLAY_ID));
+      expect(texts).toEqual(['BB(20,2) U: 2,148.47 M: 1,826.71 L: 1,504.95']);
+    });
+
+    it('ignores the hidden "Smoothed MA" column for RSI', async () => {
+      const data = makeExportData(
+        [
+          { type: 'time' },
+          { type: 'value', sourceId: 'sid-rsi', plotTitle: 'Plot' },
+          { type: 'value', sourceId: 'sid-rsi', plotTitle: 'Smoothed MA' },
+        ],
+        [[1700000000, 61.5, NaN]],
+        [['', '61.50', '']],
+      );
+      const { chart, exportData } = makeChart(data);
+      enableOverlayWithStudies(chart);
+      registerStudy('RSI', 'sid-rsi');
+      refreshStudyLegendFromExport();
+      await Promise.resolve();
+      expect(pillTexts(document.getElementById(OVERLAY_ID))).toEqual([
+        'RSI(14) 61.50',
+      ]);
+      // M4: the unused empty column must not trigger a retry.
+      jest.advanceTimersByTime(500);
+      expect(exportData).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('L1: values use TradingView formatting', () => {
+    it('uses displayedData instead of compact K formatting for prices', async () => {
+      const data = makeExportData(
+        [
+          { type: 'time' },
+          { type: 'value', sourceId: 'sid-ma20', plotTitle: 'Plot' },
+        ],
+        [[1700000000, 73512.4]],
+        [['', '73,512.40']],
+      );
+      const { chart } = makeChart(data);
+      enableOverlayWithStudies(chart);
+      registerStudy('MA20', 'sid-ma20');
+      refreshStudyLegendFromExport();
+      await Promise.resolve();
+      const html = document.getElementById(OVERLAY_ID)?.innerHTML ?? '';
+      expect(html).toContain('73,512.40');
+      expect(html).not.toContain('73.5K');
+    });
+
+    it('keeps compact formatting for Volume', async () => {
+      const data = makeExportData(
+        [
+          { type: 'time' },
+          { type: 'value', sourceId: 'sid-vol', plotTitle: 'Volume' },
+        ],
+        [[1700000000, 5000000]],
+        [['', '5,000,000']],
+      );
+      const { chart } = makeChart(data);
+      enableOverlayWithStudies(chart);
+      setVolumeStudyId('sid-vol');
+      refreshStudyLegendFromExport();
+      await Promise.resolve();
+      expect(document.getElementById(OVERLAY_ID)?.innerHTML).toContain('5.00M');
+    });
+  });
+
+  describe('M1: Hist pill is coloured by the sign of its value', () => {
+    const configWithNegative = (): IndicatorDefinitionsCfg => ({
+      MACD: {
+        study: { name: 'MACD' },
+        legend: {
+          plots: [
+            { tvTitle: 'MACD', label: 'MACD(12,26)', color: 'rgb(1,1,1)' },
+            { tvTitle: 'Signal', label: 'Signal', color: 'rgb(2,2,2)' },
+            { tvTitle: 'Histogram', label: 'Hist', color: 'rgb(0,200,0)' },
+          ],
+          negativeColorPlot: 'Histogram',
+          negativeColor: 'rgb(200,0,0)',
+        },
+      },
+    });
+
+    const renderHist = async (raw: number, display: string) => {
+      const data = makeExportData(
+        [
+          { type: 'time' },
+          { type: 'value', sourceId: 'sid-macd', plotTitle: 'Histogram' },
+          { type: 'value', sourceId: 'sid-macd', plotTitle: 'MACD' },
+          { type: 'value', sourceId: 'sid-macd', plotTitle: 'Signal' },
+        ],
+        [[1700000000, raw, 1, 1]],
+        [['', display, '1.00', '1.00']],
+      );
+      const { chart } = makeChart(data);
+      installContainer();
+      setupLegendOverlay('overlay', configWithNegative());
+      setupReadyWidget(chart);
+      registerStudy('MACD', 'sid-macd');
+      refreshStudyLegendFromExport();
+      await Promise.resolve();
+      const pills = document.querySelectorAll('.legend-pill');
+      return (pills[2] as HTMLElement).innerHTML;
+    };
+
+    it('uses the positive colour for a positive histogram', async () => {
+      expect(await renderHist(4.21, '4.21')).toContain('rgb(0,200,0)');
+    });
+
+    it('uses the negative colour for a negative histogram (U+2212 minus)', async () => {
+      expect(await renderHist(-3.5, '\u22123.50')).toContain('rgb(200,0,0)');
+    });
+  });
+
+  describe('M3: export is narrowed to the last bar', () => {
+    it('passes `from` = last bar time in seconds', () => {
+      const { chart, exportData } = makeChart();
+      enableOverlayWithStudies(chart);
+      setOhlcvData([
+        { time: 1_699_000_000_000, open: 1, high: 1, low: 1, close: 1 },
+        { time: 1_700_000_000_000, open: 1, high: 1, low: 1, close: 1 },
+      ]);
+      registerStudy('RSI', 'sid-rsi');
+      refreshStudyLegendFromExport();
+      expect(exportData).toHaveBeenCalledWith(
+        expect.objectContaining({
+          from: 1_700_000_000,
+          includeDisplayedValues: true,
+        }),
+      );
+    });
+
+    it('retries once without `from` when the narrowed export is empty', async () => {
+      const { chart, exportData } = makeChart();
+      exportData.mockResolvedValueOnce(makeExportData([{ type: 'time' }], []));
+      exportData.mockResolvedValueOnce(
+        makeExportData(
+          [
+            { type: 'time' },
+            { type: 'value', sourceId: 'sid-rsi', plotTitle: 'Plot' },
+          ],
+          [[1700000000, 55]],
+          [['', '55.00']],
+        ),
+      );
+      enableOverlayWithStudies(chart);
+      setOhlcvData([
+        { time: 1_700_000_000_000, open: 1, high: 1, low: 1, close: 1 },
+      ]);
+      registerStudy('RSI', 'sid-rsi');
+      refreshStudyLegendFromExport();
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(exportData).toHaveBeenCalledTimes(2);
+      expect(exportData.mock.calls[1][0]).not.toHaveProperty('from');
+      expect(document.getElementById(OVERLAY_ID)?.innerHTML).toContain('55.00');
+    });
+  });
+
+  describe('M4: retry budget', () => {
+    it('resets the retry budget for every new refresh generation', async () => {
+      const { chart, exportData } = makeChart(new Error('fail'));
+      enableOverlayWithStudies(chart);
+      registerStudy('MACD', 'sid-macd');
+      refreshStudyLegendFromExport();
+      for (let i = 0; i < 5; i++) {
+        await Promise.resolve();
+        await Promise.resolve();
+        jest.advanceTimersByTime(100);
+      }
+      const callsBefore = exportData.mock.calls.length;
+      refreshStudyLegendFromExport();
+      for (let i = 0; i <= 11; i++) {
+        await Promise.resolve();
+        await Promise.resolve();
+        jest.advanceTimersByTime(100);
+      }
+      // A full new budget (1 + 10 retries) is available to the new generation.
+      expect(exportData.mock.calls.length - callsBefore).toBe(11);
+    });
+  });
+
+  describe('H2: legend follows the crosshair', () => {
+    const entityValues = {
+      _seriesId: { isHovered: false, title: 'ETH', values: [] },
+      'sid-macd': {
+        isHovered: false,
+        title: 'MACD 12 26 close 9',
+        values: [
+          { title: 'Histogram', value: '1.11' },
+          { title: 'MACD', value: '2.22' },
+          { title: 'Signal', value: '3.33' },
+        ],
+      },
+    };
+
+    it('renders the hovered values from entityValues', () => {
+      const { chart } = makeChart();
+      enableOverlayWithStudies(chart);
+      registerStudy('MACD', 'sid-macd');
+      renderLegendFromEntityValues(entityValues);
+      expect(pillTexts(document.getElementById(OVERLAY_ID))).toEqual([
+        'MACD(12,26) 2.22',
+        'Signal 3.33',
+        'Hist 1.11',
+      ]);
+    });
+
+    it('drops an in-flight export so it cannot overwrite scrubbed values', async () => {
+      const { chart } = makeChart(realMacdBbExport());
+      enableOverlayWithStudies(chart);
+      registerStudy('MACD', 'sid-macd');
+      refreshStudyLegendFromExport();
+      renderLegendFromEntityValues(entityValues);
+      await Promise.resolve();
+      expect(pillTexts(document.getElementById(OVERLAY_ID))).toContain(
+        'MACD(12,26) 2.22',
+      );
+    });
+
+    it('returns to last-bar values when the crosshair is dismissed', async () => {
+      const { chart, exportData } = makeChart(realMacdBbExport());
+      enableOverlayWithStudies(chart);
+      registerStudy('MACD', 'sid-macd');
+      renderLegendFromEntityValues(entityValues);
+      onLegendCrosshairDismissed();
+      expect(exportData).toHaveBeenCalled();
+      await Promise.resolve();
+      expect(pillTexts(document.getElementById(OVERLAY_ID))).toContain(
+        'MACD(12,26) \u2212149.99',
+      );
+    });
+
+    it('is a no-op when the overlay is disabled', () => {
+      installContainer();
+      expect(() => renderLegendFromEntityValues(entityValues)).not.toThrow();
+    });
+  });
+
+  describe('M2: realtime refresh', () => {
+    it('throttles refreshes to one per second', () => {
+      const { chart, exportData } = makeChart();
+      enableOverlayWithStudies(chart);
+      registerStudy('RSI', 'sid-rsi');
+      requestLegendRealtimeRefresh();
+      requestLegendRealtimeRefresh();
+      requestLegendRealtimeRefresh();
+      expect(exportData).not.toHaveBeenCalled();
+      jest.advanceTimersByTime(1000);
+      expect(exportData).toHaveBeenCalledTimes(1);
+    });
+
+    it('is skipped while the crosshair is active', () => {
+      const { chart, exportData } = makeChart();
+      enableOverlayWithStudies(chart);
+      registerStudy('RSI', 'sid-rsi');
+      renderLegendFromEntityValues({
+        'sid-rsi': {
+          isHovered: false,
+          title: 'RSI',
+          values: [{ title: 'Plot', value: '40.00' }],
+        },
+      });
+      requestLegendRealtimeRefresh();
+      jest.advanceTimersByTime(1000);
+      expect(exportData).not.toHaveBeenCalled();
+    });
+
+    it('does not post LEGEND_RENDERED (silent refresh)', async () => {
+      const data = makeExportData(
+        [
+          { type: 'time' },
+          { type: 'value', sourceId: 'sid-rsi', plotTitle: 'Plot' },
+        ],
+        [[1700000000, 50]],
+        [['', '50.00']],
+      );
+      const { chart } = makeChart(data);
+      enableOverlayWithStudies(chart);
+      registerStudy('RSI', 'sid-rsi');
+      requestLegendRealtimeRefresh();
+      jest.advanceTimersByTime(1000);
+      await Promise.resolve();
+      expect(postToRN).not.toHaveBeenCalledWith('LEGEND_RENDERED', {});
+      expect(document.getElementById(OVERLAY_ID)?.innerHTML).toContain('50.00');
+    });
+  });
+
+  describe('S11: no retry storm for permanently empty plots', () => {
+    const ma200Empty = (): TVExportData =>
+      makeExportData(
+        [
+          { type: 'time' },
+          { type: 'value', sourceId: 'sid-ma200', plotTitle: 'Plot' },
+        ],
+        [[1700000000, NaN]],
+        [['', '']],
+      );
+    const rsiEmpty = (): TVExportData =>
+      makeExportData(
+        [
+          { type: 'time' },
+          { type: 'value', sourceId: 'sid-rsi', plotTitle: 'Plot' },
+        ],
+        [[1700000000, NaN]],
+        [['', '']],
+      );
+    const bars = (count: number) =>
+      Array.from({ length: count }, (_, i) => ({
+        time: i * 60_000,
+        open: 1,
+        high: 1,
+        low: 1,
+        close: 1,
+      }));
+    const flush = async (cycles: number) => {
+      for (let i = 0; i < cycles; i++) {
+        await Promise.resolve();
+        await Promise.resolve();
+        jest.advanceTimersByTime(100);
+      }
+    };
+
+    it('does not retry for MA200 when fewer than 200 bars are loaded', async () => {
+      const { chart, exportData } = makeChart(ma200Empty());
+      enableOverlayWithStudies(chart);
+      setOhlcvData(bars(150));
+      registerStudy('MA200', 'sid-ma200');
+      refreshStudyLegendFromExport();
+      await flush(12);
+      expect(exportData).toHaveBeenCalledTimes(1);
+      expect(postToRN).toHaveBeenCalledWith('LEGEND_RENDERED', {});
+    });
+
+    it('still retries for MA200 when enough bars are loaded (warm-up)', async () => {
+      const { chart, exportData } = makeChart(ma200Empty());
+      enableOverlayWithStudies(chart);
+      setOhlcvData(bars(250));
+      registerStudy('MA200', 'sid-ma200');
+      refreshStudyLegendFromExport();
+      await flush(12);
+      expect(exportData).toHaveBeenCalledTimes(11);
+    });
+
+    it('does not retry for a study without a legend block', async () => {
+      const noLegendEmpty = makeExportData(
+        [
+          { type: 'time' },
+          { type: 'value', sourceId: 'sid-stoch', plotTitle: 'K' },
+        ],
+        [[1700000000, NaN]],
+        [['', '']],
+      );
+      const { chart, exportData } = makeChart(noLegendEmpty);
+      installContainer();
+      setupLegendOverlay('overlay', {
+        Stoch: { study: { name: 'Stochastic', pane: 'sub' } },
+      });
+      setupReadyWidget(chart);
+      registerStudy('Stoch', 'sid-stoch');
+      refreshStudyLegendFromExport();
+      await flush(12);
+      expect(exportData).toHaveBeenCalledTimes(1);
+      expect(
+        document.getElementById(OVERLAY_ID)?.querySelectorAll('.legend-pill')
+          .length,
+      ).toBe(0);
+      expect(postToRN).toHaveBeenCalledWith('LEGEND_RENDERED', {});
+    });
+
+    it('never retries on a silent realtime refresh', async () => {
+      const { chart, exportData } = makeChart(rsiEmpty());
+      enableOverlayWithStudies(chart);
+      registerStudy('RSI', 'sid-rsi');
+      requestLegendRealtimeRefresh();
+      jest.advanceTimersByTime(1000);
+      await flush(12);
+      expect(exportData).toHaveBeenCalledTimes(1);
+    });
+
+    it('repeated realtime ticks cost one export each, not 11', async () => {
+      const { chart, exportData } = makeChart(rsiEmpty());
+      enableOverlayWithStudies(chart);
+      registerStudy('RSI', 'sid-rsi');
+      for (let tick = 0; tick < 5; tick++) {
+        requestLegendRealtimeRefresh();
+        jest.advanceTimersByTime(1000);
+        await flush(2);
+      }
+      expect(exportData).toHaveBeenCalledTimes(5);
+    });
+
+    it('never retries a silent realtime refresh whose export rejects', async () => {
+      const { chart, exportData } = makeChart(new Error('fail'));
+      enableOverlayWithStudies(chart);
+      registerStudy('RSI', 'sid-rsi');
+      requestLegendRealtimeRefresh();
+      jest.advanceTimersByTime(1000);
+      await flush(12);
+      expect(exportData).toHaveBeenCalledTimes(1);
+    });
+
+    it('never retries a silent realtime refresh whose export is invalid', async () => {
+      const { chart, exportData } = makeChart(makeExportData([], []));
+      enableOverlayWithStudies(chart);
+      registerStudy('RSI', 'sid-rsi');
+      requestLegendRealtimeRefresh();
+      jest.advanceTimersByTime(1000);
+      await flush(12);
+      expect(exportData).toHaveBeenCalledTimes(1);
+    });
+
+    it('restores last-bar values when the crosshair-dismiss export fails', async () => {
+      const good = makeExportData(
+        [
+          { type: 'time' },
+          { type: 'value', sourceId: 'sid-rsi', plotTitle: 'Plot' },
+        ],
+        [[1700000000, 50]],
+        [['', '50.00']],
+      );
+      const { chart, exportData } = makeChart(good);
+      enableOverlayWithStudies(chart);
+      registerStudy('RSI', 'sid-rsi');
+      refreshStudyLegendFromExport();
+      await flush(2);
+      const overlay = document.getElementById(OVERLAY_ID) as HTMLElement;
+      expect(overlay.innerHTML).toContain('50.00');
+
+      renderLegendFromEntityValues({
+        'sid-rsi': {
+          isHovered: false,
+          title: 'RSI',
+          values: [{ title: 'Plot', value: '40.00' }],
+        },
+      });
+      jest.advanceTimersByTime(16);
+      expect(overlay.innerHTML).toContain('40.00');
+
+      exportData.mockRejectedValueOnce(new Error('fail'));
+      const callsBefore = exportData.mock.calls.length;
+      onLegendCrosshairDismissed();
+      jest.advanceTimersByTime(32); // two rAFs
+      await flush(12);
+      expect(exportData.mock.calls.length - callsBefore).toBe(1);
+      expect(overlay.innerHTML).toContain('50.00');
+      expect(overlay.innerHTML).not.toContain('40.00');
+    });
+
+    it('a silent refresh superseding a pending load refresh keeps retrying', async () => {
+      const { chart, exportData } = makeChart(rsiEmpty());
+      enableOverlayWithStudies(chart);
+      registerStudy('RSI', 'sid-rsi');
+      refreshStudyLegendFromExport();
+      refreshStudyLegendFromExport({ silent: true });
+      await flush(12);
+      // Non-silent load still waiting to settle → retries allowed.
+      expect(exportData.mock.calls.length).toBeGreaterThan(2);
+      expect(postToRN).toHaveBeenCalledWith('LEGEND_RENDERED', {});
+    });
+  });
+
+  describe('API hygiene: getStudyById throws in v30.1.0', () => {
+    it('renders in the main overlay when getStudyById throws', async () => {
+      const data = makeExportData(
+        [
+          { type: 'time' },
+          { type: 'value', sourceId: 'sid-rsi', plotTitle: 'Plot' },
+        ],
+        [[1700000000, 50]],
+        [['', '50.00']],
+      );
+      const { chart } = makeChart(data);
+      (chart.getStudyById as jest.Mock).mockImplementation(() => {
+        throw new Error('There is no such study');
+      });
+      enableOverlayWithStudies(chart);
+      registerStudy('RSI', 'sid-rsi');
+      refreshStudyLegendFromExport();
+      await Promise.resolve();
+      expect(document.getElementById(OVERLAY_ID)?.innerHTML).toContain(
+        'RSI(14)',
+      );
+    });
+  });
+
+  describe('consumer-supplied definitions', () => {
+    it('renders a pill for an extra study defined only by the consumer', async () => {
+      const data = makeExportData(
+        [
+          { type: 'time' },
+          { type: 'number', sourceId: 'sid-ema', plotTitle: 'Plot' },
+        ],
+        [[1000, 42.5]],
+        [['', '42.50']],
+      );
+      const { chart } = makeChart(data);
+      installContainer();
+      setupLegendOverlay('overlay', {
+        ...defaultTestConfig,
+        EMA21: {
+          study: {
+            name: 'Moving Average Exponential',
+            inputs: { length: 21 },
+          },
+          legend: {
+            plots: [{ tvTitle: 'Plot', label: 'EMA(21)', color: 'rgb(1,2,3)' }],
+          },
+        },
+      });
+      setupReadyWidget(chart);
+      registerStudy('EMA21', 'sid-ema');
+      refreshStudyLegendFromExport();
+      await Promise.resolve();
+      const overlay = document.getElementById(OVERLAY_ID) as HTMLElement;
+      expect(overlay.querySelectorAll('.legend-pill').length).toBe(1);
+      expect(overlay.innerHTML).toContain('EMA(21)');
+      expect(overlay.innerHTML).toContain('42.50');
+    });
+
+    it('renders no pill for an indicator without a legend block', async () => {
+      const data = makeExportData(
+        [
+          { type: 'time' },
+          { type: 'number', sourceId: 'sid-x', plotTitle: 'Plot' },
+        ],
+        [[1000, 1]],
+        [['', '1.00']],
+      );
+      const { chart } = makeChart(data);
+      installContainer();
+      setupLegendOverlay('overlay', { X: { study: { name: 'X' } } });
+      setupReadyWidget(chart);
+      registerStudy('X', 'sid-x');
+      refreshStudyLegendFromExport();
+      await Promise.resolve();
+      const overlay = document.getElementById(OVERLAY_ID) as HTMLElement;
+      expect(overlay.querySelectorAll('.legend-pill').length).toBe(0);
+    });
+
+    it('does not create the overlay for builtIn legend mode', () => {
+      installContainer();
+      setupLegendOverlay('builtIn', defaultTestConfig);
+      expect(document.getElementById(OVERLAY_ID)).toBeNull();
+      expect(isLegendOverlayEnabled()).toBe(false);
+    });
+  });
+
+  describe('isLegendOverlayEnabled', () => {
+    it('reflects setupLegendOverlay', () => {
+      installContainer();
+      expect(isLegendOverlayEnabled()).toBe(false);
+      setupLegendOverlay('overlay', undefined);
+      expect(isLegendOverlayEnabled()).toBe(true);
     });
   });
 });

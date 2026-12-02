@@ -81,7 +81,7 @@ const MarketingMomentContent = ({
     <Box
       testID={testID}
       flexDirection={BoxFlexDirection.Column}
-      twClassName={`relative min-h-0 w-full flex-1 ${
+      className={`relative min-h-0 w-full flex-1 ${
         background ? 'bg-transparent' : 'bg-default'
       }`}
     >
@@ -99,7 +99,7 @@ const MarketingMomentContent = ({
           flexDirection={BoxFlexDirection.Column}
           gap={4}
           paddingHorizontal={6}
-          twClassName={`${copyClassName ?? 'mt-12'} shrink-0`}
+          className={`${copyClassName ?? 'mt-12'} shrink-0`}
         >
           {title ? (
             <Animated.View
@@ -159,7 +159,7 @@ const MarketingMomentContent = ({
               justifyContent={BoxJustifyContent.Center}
               paddingHorizontal={6}
               {...artworkBoxSpreadProps}
-              twClassName={`min-h-0 w-full flex-1 overflow-hidden${
+              className={`min-h-0 w-full flex-1 overflow-hidden${
                 artworkBoxProps.className ? ` ${artworkBoxProps.className}` : ''
               }`}
             >

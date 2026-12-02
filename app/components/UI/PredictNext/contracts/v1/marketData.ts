@@ -339,10 +339,35 @@ const marketLayoutSchema = coerce(
   },
 );
 
+/**
+ * A Market's own image. Presentation only, so a malformed, non-HTTPS, blank,
+ * or null value is dropped rather than rejecting the whole Event or Feed.
+ */
+const marketImageUrlSchema = coerce(optional(httpsUrl), unknown(), (value) => {
+  if (value === undefined) {
+    return undefined;
+  }
+
+  try {
+    return mask(value, httpsUrl);
+  } catch {
+    return undefined;
+  }
+});
+
 const binaryOutcomes = refine(
   tuple([outcomeSchema, outcomeSchema]),
   'BinaryOutcomes',
   (outcomes) => new Set(outcomes.map((outcome) => outcome.side)).size === 2,
+);
+
+/**
+ * The side that won, once the Market is determined. Presentation only, so a
+ * value other than `yes` or `no` (a venue adding a result) reads as no result
+ * rather than rejecting the Event.
+ */
+const marketResultSchema = coerce(optional(side), unknown(), (value) =>
+  value === 'yes' || value === 'no' ? value : undefined,
 );
 
 const marketSchema = object({
@@ -351,9 +376,11 @@ const marketSchema = object({
   rules: optional(string()),
   outcomes: binaryOutcomes,
   status,
+  result: marketResultSchema,
   group: marketGroupSchema,
   layout: marketLayoutSchema,
   fractionalTradingEnabled: optional(boolean()),
+  imageUrl: marketImageUrlSchema,
   volume: optional(amount),
   volume24h: optional(amount),
   createdAt: optional(timestamp),

@@ -57,6 +57,7 @@ export {
   type PredictHomeSectionProps,
 } from './homeSection';
 export {
+  PredictCryptoCarousel,
   PredictTrendingCarousel,
   PredictTrendingMarketCard,
   PredictTrendingSearchRow,
