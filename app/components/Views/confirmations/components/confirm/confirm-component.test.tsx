@@ -411,7 +411,7 @@ describe('Confirm', () => {
           state: typedSignV1ConfirmationState,
         });
 
-        expect(UNSAFE_getByType(BottomSheet).props.twClassName).toBe(
+        expect(UNSAFE_getByType(BottomSheet).props.className).toBe(
           `min-h-[${height}px]`,
         );
       },

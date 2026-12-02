@@ -37,7 +37,7 @@ const PhysicalCardBanner = ({
   const accessibilityLabel = `${title}. ${description}`;
 
   const content = (
-    <Card twClassName="w-full bg-background-subsection border-0 rounded-xl p-4">
+    <Card className="w-full rounded-xl border-0 bg-background-subsection p-4">
       <Box
         flexDirection={BoxFlexDirection.Row}
         alignItems={BoxAlignItems.Center}
@@ -68,7 +68,7 @@ const PhysicalCardBanner = ({
             name={IconName.ArrowRight}
             size={IconSize.Sm}
             color={IconColor.IconAlternative}
-            twClassName="shrink-0"
+            className="shrink-0"
           />
         )}
       </Box>
