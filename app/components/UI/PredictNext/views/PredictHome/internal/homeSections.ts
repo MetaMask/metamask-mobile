@@ -69,11 +69,10 @@ const isLiveCompanionKey = (feedKey: PredictFeedKey): boolean =>
 /**
  * `sections` without the live Up/Down Feed
  * (`PREDICT_SURFACE_FEED_KEYS.liveCompanions`) while `isUpDownEnabled` is
- * false, so Home never reads it with the Up/Down flag off or on a Venue that
- * is not Kalshi. Trending loses that source only, and goes only when no
- * source is left: Live now keeps its Games. A section that reads only the
- * live Feed (a preview or a games row) goes. Both the read plan and the
- * section choice take the filtered list.
+ * false, so Home never reads it on a Venue that is not Kalshi. Trending loses
+ * that source only, and goes only when no source is left: Live now keeps its
+ * Games. A section that reads only the live Feed (a preview or a games row)
+ * goes. Both the read plan and the section choice take the filtered list.
  */
 export const filterHomeSectionsForUpDown = (
   sections: readonly PredictHomeSection[],
@@ -233,7 +232,7 @@ const isLiveGame = (event: PredictEvent): boolean =>
 
 /** How Live now treats Up/Down windows. */
 export interface HomeUpDownOptions {
-  /** The Up/Down flag (`useUpDownEnabled`): off, Live now takes Games only. */
+  /** Whether the Venue supports live Up/Down windows (`useUpDownEnabled`): off, Live now takes Games only. */
   isEnabled: boolean;
   /** The time the windows are judged at (see `dropSupersededWindows`). */
   nowMs: number;
@@ -242,7 +241,7 @@ export interface HomeUpDownOptions {
 const UP_DOWN_OFF: HomeUpDownOptions = { isEnabled: false, nowMs: 0 };
 
 /**
- * Trending takes game Events and, with the Up/Down flag on, live Up/Down
+ * Trending takes game Events and, when enabled for the Venue, live Up/Down
  * windows (`isUpDownCardEvent`), from its source reads. Live Games and the
  * windows rank first, then the rest; each group keeps read order: read by
  * read, each in backend order, so the catalog's source order decides. Each

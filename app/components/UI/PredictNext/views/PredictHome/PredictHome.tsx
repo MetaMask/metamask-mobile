@@ -80,7 +80,7 @@ const NO_SECTIONS: readonly PredictHomeSection[] = [];
 
 interface PredictHomeViewProps {
   venueId: PredictVenueId;
-  /** The Up/Down flag: Live now also takes the live Up/Down windows. */
+  /** Whether this Venue shows live Up/Down windows in Live now. */
   isUpDownEnabled: boolean;
   capabilities: PredictVenueCapabilities;
   /** The catalog's Home sections, in display order. */
@@ -512,8 +512,8 @@ export const PredictHome = () => {
     capabilities.status === 'ready'
       ? (capabilities.descriptor.home?.sections ?? NO_SECTIONS)
       : NO_SECTIONS;
-  // The live Up/Down Feed needs the flag: with it off, Home never reads it,
-  // and Live now keeps its other sources.
+  // Only Kalshi shows live Up/Down windows; another Venue keeps its other
+  // sources.
   const sections = useMemo(
     () => filterHomeSectionsForUpDown(catalogSections, isUpDownEnabled),
     [catalogSections, isUpDownEnabled],

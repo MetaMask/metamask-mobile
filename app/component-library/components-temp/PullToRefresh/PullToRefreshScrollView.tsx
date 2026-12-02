@@ -1,6 +1,5 @@
 import React, { forwardRef } from 'react';
 import type { ScrollView } from 'react-native';
-import ConditionalScrollView from '../ConditionalScrollView';
 import PullToRefresh from './PullToRefresh';
 import type { PullToRefreshScrollViewProps } from './PullToRefresh.types';
 
@@ -47,19 +46,15 @@ const PullToRefreshScrollView = forwardRef<
       refreshingAnnouncement={refreshingAnnouncement}
       updatedAnnouncement={updatedAnnouncement}
     >
-      {({ scrollProps, refreshControl }) => (
-        <ConditionalScrollView
-          ref={ref}
-          isScrollEnabled
-          scrollViewProps={{
-            ...scrollViewProps,
-            ...scrollProps,
-            refreshControl,
-          }}
-        >
-          {children}
-        </ConditionalScrollView>
-      )}
+      {({ scrollProps, refreshControl, renderScrollComponent }) =>
+        renderScrollComponent({
+          ...scrollViewProps,
+          ...scrollProps,
+          refreshControl,
+          ref,
+          children,
+        })
+      }
     </PullToRefresh>
   ),
 );

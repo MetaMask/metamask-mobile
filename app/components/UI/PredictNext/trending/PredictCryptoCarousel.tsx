@@ -22,10 +22,10 @@ import { toNextTrendingMarket } from './internal/nextMarkets';
 import type { PredictTrendingFeed } from './types';
 
 /**
- * The live Up/Down windows for Explore's Crypto tab. Only a next Venue whose
- * catalog serves the tab's live Feed key reads anything, and only while the
- * Up/Down flag is on. The legacy lane, a Venue without the key, and a flag
- * that is off all read nothing and give an empty, settled feed.
+ * The live Up/Down windows for Explore's Crypto tab. Only the Kalshi Venue,
+ * when its catalog serves the tab's live Feed key, reads anything. The legacy
+ * lane, another Venue, and a catalog without the key all read nothing and give
+ * an empty, settled feed.
  */
 const usePredictCryptoLiveFeed = (
   refresh: RefreshConfig | undefined,
@@ -36,7 +36,7 @@ const usePredictCryptoLiveFeed = (
     resolution.status === 'ready' && resolution.implementation === 'next'
       ? resolution.venueId
       : NO_VENUE;
-  // With the flag off, not even the Venue catalog is read for this tab.
+  // Only Kalshi reads the live window catalog for this tab.
   const venueId = useUpDownEnabled(nextVenueId) ? nextVenueId : NO_VENUE;
   const capabilities = useVenueCapabilities(venueId);
   const feedId =
