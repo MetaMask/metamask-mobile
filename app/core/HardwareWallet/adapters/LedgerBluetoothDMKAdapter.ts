@@ -634,6 +634,9 @@ export class LedgerBluetoothDMKAdapter implements HardwareWalletAdapter {
         // Ledger.
         await this.#closeSession();
         this.#clearTransportState();
+        if (this.#lastConnectedDevice?.id === deviceId) {
+          this.#lastConnectedDevice = null;
+        }
       }
 
       throw error;

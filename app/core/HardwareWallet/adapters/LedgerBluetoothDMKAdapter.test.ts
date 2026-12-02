@@ -745,6 +745,16 @@ describe('LedgerBluetoothDMKAdapter', () => {
       expect(mockConnectLedgerHardware).toHaveBeenCalledTimes(1);
       expect(adapter.isConnected()).toBe(false);
       expect(adapter.getConnectedDeviceId()).toBeNull();
+
+      // The rejected device must not remain cached for direct backgroundReconnect.
+      mockConnectLedgerDmkDevice.mockClear();
+      mockListenToLedgerDmkAvailableDevices.mockRejectedValueOnce(
+        new Error('scan unavailable'),
+      );
+      await expect(adapter.backgroundReconnect(DEVICE_ID, 5000)).resolves.toBe(
+        false,
+      );
+      expect(mockConnectLedgerDmkDevice).not.toHaveBeenCalled();
     });
 
     describe('app detection', () => {
