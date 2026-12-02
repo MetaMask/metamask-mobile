@@ -1,18 +1,12 @@
-import {
-  IconColor as ReactNativeDsIconColor,
-  IconSize as ReactNativeDsIconSize,
-  Spinner,
-} from '@metamask/design-system-react-native';
 import { useNavigation } from '@react-navigation/native';
 import { toEvmCaipChainId } from '@metamask/multichain-network-controller';
 import type { AppNavigationProp } from '../../../../core/NavigationService/types';
 import { useQueryClient } from '@tanstack/react-query';
-import React, { useCallback, useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
 import { useSelector } from 'react-redux';
 import { strings } from '../../../../../locales/i18n';
 import { IconName } from '../../../../component-library/components/Icons/Icon';
 import { ToastVariants } from '../../../../component-library/components/Toast';
-import { ButtonVariants } from '../../../../component-library/components/Buttons/Button';
 import type { ToastRef } from '../../../../component-library/components/Toast/Toast.types';
 import { navigateToTransactionDetails } from '../../../../util/navigation/navigateToTransactionDetails';
 // eslint-disable-next-line import-x/no-restricted-paths -- TODO(ADR-0020): shared activity type-filter; route-isolation backlog
@@ -38,70 +32,10 @@ import { resolveWithdrawTokenInfo } from '../../../Views/confirmations/utils/wit
 import { selectPredictBottomSheetEnabledFlag } from '../selectors/featureFlags';
 import { shouldSuppressLegacyOrderFailureToast } from '../contexts/PredictPreviewSheetContext';
 import { showDepositErrorToast } from '../utils/predictErrorHandler';
-
-const showPendingToast = ({
-  showToast,
-  title,
-  description,
-  trackLabel,
-  onTrack,
-}: {
-  showToast: ToastRef['showToast'];
-  title: string;
-  description: string;
-  trackLabel?: string;
-  onTrack?: () => void;
-}) =>
-  showToast({
-    variant: ToastVariants.Icon,
-    labelOptions: [
-      { label: title, isBold: true },
-      { label: '\n', isBold: false },
-      { label: description, isBold: false },
-    ],
-    iconName: IconName.Loading,
-    hasNoTimeout: false,
-    startAccessory: (
-      <Spinner
-        color={ReactNativeDsIconColor.IconDefault}
-        spinnerIconProps={{ size: ReactNativeDsIconSize.Lg }}
-      />
-    ),
-    ...(trackLabel && onTrack
-      ? {
-          closeButtonOptions: {
-            label: trackLabel,
-            onPress: onTrack,
-            variant: ButtonVariants.Link,
-          },
-        }
-      : {}),
-  });
-
-const showSuccessToast = ({
-  showToast,
-  title,
-  description,
-  iconColor,
-  iconName = IconName.Confirmation,
-}: {
-  showToast: ToastRef['showToast'];
-  title: string;
-  description: string;
-  iconColor: string;
-  iconName?: IconName;
-}) =>
-  showToast({
-    variant: ToastVariants.Icon,
-    labelOptions: [
-      { label: title, isBold: true },
-      { label: '\n', isBold: false },
-      { label: description, isBold: false },
-    ],
-    iconName,
-    iconColor,
-    hasNoTimeout: false,
-  });
+import {
+  showPendingToast,
+  showSuccessToast,
+} from '../utils/predictToastHelpers';
 
 const showErrorToast = ({
   showToast,
