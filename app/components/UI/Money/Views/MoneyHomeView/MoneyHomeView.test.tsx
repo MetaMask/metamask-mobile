@@ -358,7 +358,6 @@ jest.mock('../../selectors/entry', () => ({
 }));
 
 const mockMfaRetry = jest.fn();
-const mockMfaDismissBanner = jest.fn();
 const mockMfaRefreshCredentials = jest.fn();
 const mockShowEnabledConfirmation = jest.fn(() => false);
 const mockMfaSignIn = jest.fn().mockResolvedValue(undefined);
@@ -372,7 +371,6 @@ const mockMfaStatus = (
       status,
       retry: mockMfaRetry,
       signIn: mockMfaSignIn,
-      dismissSettingUpBanner: mockMfaDismissBanner,
       refreshCredentials: mockMfaRefreshCredentials,
       hasUnseenEnabledConfirmation,
       showEnabledConfirmation: mockShowEnabledConfirmation,
@@ -2736,19 +2734,6 @@ describe('MoneyHomeView', () => {
         button_type: MONEY_BUTTON_TYPES.TEXT,
         button_intent: MONEY_BUTTON_INTENTS.RETRY_MFA_SETUP,
         label_key: 'money.mfa.failed_retry',
-        component_name: COMPONENT_NAMES.MONEY_MFA_STATUS_BANNER,
-      });
-    });
-
-    it('tracks closing the setting-up banner', () => {
-      mockMfaStatus('setting_up');
-      const { getByTestId } = renderWithProvider(<MoneyHomeView />);
-
-      fireEvent.press(getByTestId(MoneyMfaTestIds.SETTING_UP_BANNER_CLOSE));
-
-      expect(mockTrackButtonClicked).toHaveBeenCalledWith({
-        button_type: MONEY_BUTTON_TYPES.ICON,
-        button_intent: MONEY_BUTTON_INTENTS.DISMISS,
         component_name: COMPONENT_NAMES.MONEY_MFA_STATUS_BANNER,
       });
     });
