@@ -159,6 +159,8 @@ export class MfaRecoveryService {
 
   readonly #recoverySecretHashStore: RecoverySecretHashStore;
 
+  #localLock: Promise<void> = Promise.resolve();
+
   constructor(options: MfaRecoveryServiceOptions) {
     this.#messenger = options.messenger;
     this.#recoverySecretHashStore =
@@ -581,18 +583,36 @@ export class MfaRecoveryService {
   async #withRecoveryLock<Result>(
     operation: () => Promise<Result>,
   ): Promise<Result> {
-    await this.#messenger.call('MfaRecoveryController:acquireLock');
-    try {
-      return await operation();
-    } finally {
+    return await this.#withLocalLock(async () => {
+      await this.#messenger.call('MfaRecoveryController:acquireLock');
       try {
-        await this.#messenger.call('MfaRecoveryController:releaseLock');
-      } catch (error) {
-        Logger.log('MfaRecovery releaseLock skipped', {
-          message: error instanceof Error ? error.message : String(error),
-        });
+        return await operation();
+      } finally {
+        try {
+          await this.#messenger.call('MfaRecoveryController:releaseLock');
+        } catch (error) {
+          Logger.log('MfaRecovery releaseLock skipped', {
+            message: error instanceof Error ? error.message : String(error),
+          });
+        }
       }
-    }
+    });
+  }
+
+  /**
+   * Serializes lock-scoped flows on this device. `MfaRecoveryController:acquireLock`
+   * renews the same persisted lease for a second call on the same device, so
+   * without local serialization overlapping calls would interleave.
+   */
+  async #withLocalLock<Result>(
+    operation: () => Promise<Result>,
+  ): Promise<Result> {
+    const run = this.#localLock.then(operation, operation);
+    this.#localLock = run.then(
+      () => undefined,
+      () => undefined,
+    );
+    return await run;
   }
 
   /** Applies `change` to the enrolled set under the recovery lock and returns the new epoch. */

@@ -710,6 +710,120 @@ describe('MfaRecoveryService', () => {
       expect(controller.releaseLock).toHaveBeenCalledTimes(1);
     });
 
+    it('serializes overlapping setUp calls so the second sees the sealed vault', async () => {
+      const seedless = createSeedless();
+      const hashStore = createHashStore();
+      const { service, controller } = createSetUpService({
+        seedless,
+        hashStore,
+      });
+      let notifyRegisterEntered!: () => void;
+      const registerEntered = new Promise<void>((resolve) => {
+        notifyRegisterEntered = resolve;
+      });
+      let releaseRegister!: () => void;
+      const registerGate = new Promise<void>((resolve) => {
+        releaseRegister = resolve;
+      });
+      controller.register.mockImplementationOnce(async () => {
+        notifyRegisterEntered();
+        await registerGate;
+      });
+
+      const first = service.setUp({ approvalOperation: OPERATION });
+      await registerEntered;
+      const second = service.setUp({ approvalOperation: OPERATION });
+      await Promise.resolve();
+      await Promise.resolve();
+
+      expect(controller.acquireLock).toHaveBeenCalledTimes(1);
+      expect(controller.getIdentifiers).toHaveBeenCalledTimes(1);
+      expect(hashStore.save).toHaveBeenCalledTimes(1);
+      expect(controller.register).toHaveBeenCalledTimes(1);
+
+      releaseRegister();
+      const [firstResult, secondResult] = await Promise.all([first, second]);
+
+      expect(firstResult).toBe('enabled');
+      expect(secondResult).toBe('already_enabled');
+      expect(hashStore.save).toHaveBeenCalledTimes(1);
+      expect(controller.register).toHaveBeenCalledTimes(1);
+      expect(seedless.migrateToEnvelope).toHaveBeenCalledTimes(1);
+      expect(controller.releaseLock).toHaveBeenCalledTimes(2);
+    });
+
+    it('preserves the saved secret hash across overlapping setUp calls when the first fails before sealing', async () => {
+      let nextRandomByte = 1;
+      jest
+        .spyOn(globalThis.crypto, 'getRandomValues')
+        .mockImplementation(
+          <BufferView extends ArrayBufferView | null>(array: BufferView) => {
+            (array as unknown as Uint8Array).fill(nextRandomByte);
+            nextRandomByte += 1;
+            return array;
+          },
+        );
+
+      const seedless = createSeedless();
+      const hashStore = createHashStore();
+      const controller = createController({ epoch: 0 });
+      let escrowEpoch = 0;
+      let escrowSecret = new Uint8Array(0);
+      controller.getIdentifiers.mockImplementation(async () => ({
+        identifiers: controller.state.identifiers,
+        epoch: escrowEpoch,
+        authIdentifiers: controller.state.authIdentifiers,
+      }));
+      controller.getRecoverySecret.mockImplementation(async () => ({
+        epoch: escrowEpoch,
+        recoverySecret: new Uint8Array(escrowSecret),
+      }));
+
+      let notifyRegisterEntered!: () => void;
+      const registerEntered = new Promise<void>((resolve) => {
+        notifyRegisterEntered = resolve;
+      });
+      let releaseRegister!: () => void;
+      const registerGate = new Promise<void>((resolve) => {
+        releaseRegister = resolve;
+      });
+      controller.register.mockImplementationOnce(
+        async (secret: Uint8Array, identifiers: Identifier[]) => {
+          escrowSecret = new Uint8Array(secret);
+          escrowEpoch = 1;
+          controller.state.identifiers = identifiers;
+          notifyRegisterEntered();
+          await registerGate;
+        },
+      );
+
+      const interruptError = new Error('interrupted before sealing');
+      let sealedSecret: Uint8Array | undefined;
+      seedless.migrateToEnvelope
+        .mockRejectedValueOnce(interruptError)
+        .mockImplementationOnce(async ({ recoverySecret }) => {
+          sealedSecret = new Uint8Array(recoverySecret);
+          seedless.state.envelope = { v: 1, vaultAuthPubKey: 'pk' };
+        });
+
+      const { service } = createSetUpService({
+        controller,
+        seedless,
+        hashStore,
+      });
+
+      const first = service.setUp({ approvalOperation: OPERATION });
+      await registerEntered;
+      const second = service.setUp({ approvalOperation: OPERATION });
+      releaseRegister();
+
+      await expect(first).rejects.toBe(interruptError);
+      await expect(second).resolves.toBe('enabled');
+      expect(hashStore.save).toHaveBeenCalledTimes(1);
+      expect(controller.register).toHaveBeenCalledTimes(1);
+      expect(sealedSecret).toStrictEqual(escrowSecret);
+    });
+
     it('throws primary_account_unavailable when the keyring is locked', async () => {
       const { service } = createSetUpService({
         siweAddress: null,
