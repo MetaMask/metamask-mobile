@@ -531,6 +531,31 @@ describe('MfaRecoveryService', () => {
       });
       expect(controller.readSecrets[0]).toStrictEqual(new Uint8Array(16));
     });
+
+    it('zeroes the session ephemeralPrivateKey on success and on error', async () => {
+      const { service, controller } = createService();
+      const keyOnSuccess = new Uint8Array(32).fill(0xab);
+      controller.authenticateIdentifier.mockResolvedValueOnce({
+        ephemeralPrivateKey: keyOnSuccess,
+      });
+
+      await service.readRecoverySecret(SIWE);
+
+      expect(keyOnSuccess).toStrictEqual(new Uint8Array(32));
+
+      const keyOnError = new Uint8Array(32).fill(0xcd);
+      controller.authenticateIdentifier.mockResolvedValueOnce({
+        ephemeralPrivateKey: keyOnError,
+      });
+      controller.getRecoverySecret.mockRejectedValueOnce(
+        new Error('escrow down'),
+      );
+
+      await expect(service.readRecoverySecret(SIWE)).rejects.toThrow(
+        'escrow down',
+      );
+      expect(keyOnError).toStrictEqual(new Uint8Array(32));
+    });
   });
 
   describe('openRecoverySession', () => {

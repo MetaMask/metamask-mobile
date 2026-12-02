@@ -297,20 +297,26 @@ export class MfaRecoveryService {
       'MfaRecoveryController:authenticateIdentifier',
       identifier,
     );
-    const { epoch, recoverySecret } = await this.#messenger.call(
-      'MfaRecoveryController:getRecoverySecret',
-      identifierSession,
-    );
+    let recoverySecret: Uint8Array | undefined;
     try {
+      const result = await this.#messenger.call(
+        'MfaRecoveryController:getRecoverySecret',
+        identifierSession,
+      );
+      ({ recoverySecret } = result);
       if (recoverySecret.length !== RECOVERY_SECRET_LENGTH) {
         throw new MfaRecoveryControllerError(
           'The escrow returned a Recovery Secret of the wrong length',
           'recovery_secret_invalid',
         );
       }
-      return { epoch, recoverySecret: new Uint8Array(recoverySecret) };
+      return {
+        epoch: result.epoch,
+        recoverySecret: new Uint8Array(recoverySecret),
+      };
     } finally {
-      recoverySecret.fill(0);
+      recoverySecret?.fill(0);
+      identifierSession.ephemeralPrivateKey?.fill(0);
     }
   }
 
