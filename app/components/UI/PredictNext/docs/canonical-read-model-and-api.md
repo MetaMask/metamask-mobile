@@ -245,6 +245,7 @@ interface PredictFeed {
 - `settlementSources` contains optional approved sources for outcome verification. Each source has a non-empty name and an absolute HTTPS URL.
 - Amounts and prices are decimal strings. Mobile must not use binary floating-point arithmetic for financial calculations.
 - `imageUrl` and `logoUrl` are optional backend-approved absolute HTTPS URLs. Mobile must not derive media from titles, tickers, or slugs.
+- `PredictMarket.imageUrl` is omitted when the Venue has only fallback or generic art (for example Kalshi's diamond placeholder), or when the Market's image is the same as the Event's. Mobile never falls back from Market to Event `imageUrl` on multi-Market cards, so a row without its own `imageUrl` renders no avatar.
 - `primaryColor` is a backend-approved six-digit hexadecimal RGB color such as `#E31837`; it is decorative and must not be the only way UI communicates meaning.
 - Nested Category, Series, Market, and Outcome IDs inherit Venue scope from the containing Event.
 - `recurrence` describes a regular cadence but is not authoritative current-Event selection logic.

@@ -1897,6 +1897,7 @@ class AuthenticationService {
         await Engine.context.SeedlessOnboardingController.clearState();
 
         Engine.context.KycController.clearState();
+        Engine.context.VendorOnboardingController.reset();
 
         // Drop the previous profile's recovery lease and pending mutation. The
         // controller persists both, and a leftover pending mutation fails every

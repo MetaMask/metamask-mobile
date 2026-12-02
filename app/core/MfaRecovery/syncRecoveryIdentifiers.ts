@@ -43,7 +43,7 @@ export async function syncRecoveryAfterEnroll(
 
   if (service.getStatus() === 'NotEnabled') {
     await verifyMfa();
-    await service.setUp({
+    await service.setup({
       approvalOperation: PASSWORDLESS_RECOVERY_SETUP_OPERATION,
     });
     return;
