@@ -100,10 +100,10 @@ const TraderSearchView: React.FC = () => {
     if (status === 'results') {
       key = `results:${searchQuery}`;
       message = strings(
-        'social_leaderboard.trader_search.results_announcement',
-        {
-          count: items.length,
-        },
+        items.length === 1
+          ? 'social_leaderboard.trader_search.results_announcement_one'
+          : 'social_leaderboard.trader_search.results_announcement_other',
+        { count: items.length },
       );
     } else if (status === 'empty') {
       key = `empty:${searchQuery}`;

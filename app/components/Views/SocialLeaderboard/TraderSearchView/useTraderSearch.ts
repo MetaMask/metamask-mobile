@@ -102,7 +102,9 @@ export const useTraderSearch = (rawQuery: string): UseTraderSearchResult => {
       }));
   }, [blockedProfileIds, isFollowing, isQueryActive, shownResults]);
 
-  const isRefreshing = results.length === 0 && items.length > 0;
+  // While the next query is debouncing or loading, the rows on screen still
+  // belong to the previous one, whether or not `results` has been cleared yet.
+  const isRefreshing = items.length > 0 && isWaitingForResults;
 
   const handleLoadMore = useCallback(() => {
     loadMore().catch(() => undefined);

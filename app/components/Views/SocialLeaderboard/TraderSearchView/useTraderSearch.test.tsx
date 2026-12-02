@@ -238,6 +238,24 @@ describe('useTraderSearch', () => {
       expect(result.current.isRefreshing).toBe(true);
     });
 
+    it('is refreshing while the next query is debouncing and the previous results are still in place', () => {
+      mockUseProfileSearch.mockReturnValue(
+        profileSearch({
+          results: [profile('alpha')],
+          isLoading: true,
+          normalizedQuery: 'alp',
+        }),
+      );
+
+      const { result } = renderSearch('alph');
+
+      expect(result.current.status).toBe('results');
+      expect(result.current.items.map((item) => item.username)).toEqual([
+        'alpha',
+      ]);
+      expect(result.current.isRefreshing).toBe(true);
+    });
+
     it('is not refreshing while the results belong to the query', () => {
       const { result } = renderSearch('alp');
 

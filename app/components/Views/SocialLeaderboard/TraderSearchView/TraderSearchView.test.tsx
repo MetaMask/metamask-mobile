@@ -277,7 +277,62 @@ describe('TraderSearchView', () => {
       renderWithProvider(<TraderSearchView />);
 
       expect(mockAnnounce).toHaveBeenCalledWith(
-        strings('social_leaderboard.trader_search.results_announcement', {
+        strings('social_leaderboard.trader_search.results_announcement_other', {
+          count: 2,
+        }),
+      );
+    });
+
+    it('announces a single trader with the singular wording', () => {
+      mockUseTraderSearch.mockReturnValue(
+        searchResult({ status: 'results', items: [item()] }),
+      );
+
+      renderWithProvider(<TraderSearchView />);
+
+      expect(mockAnnounce).toHaveBeenCalledWith(
+        strings('social_leaderboard.trader_search.results_announcement_one', {
+          count: 1,
+        }),
+      );
+    });
+
+    it('does not announce the previous results while the next query is debouncing', () => {
+      mockUseTraderSearch.mockReturnValue(
+        searchResult({
+          status: 'results',
+          items: [item()],
+          isRefreshing: true,
+        }),
+      );
+
+      renderWithProvider(<TraderSearchView />);
+
+      expect(mockAnnounce).not.toHaveBeenCalled();
+    });
+
+    it('announces the new results once they replace the previous ones', () => {
+      mockUseTraderSearch.mockReturnValue(
+        searchResult({
+          status: 'results',
+          items: [item()],
+          isRefreshing: true,
+        }),
+      );
+      const { rerender } = renderWithProvider(<TraderSearchView />);
+
+      mockUseTraderSearch.mockReturnValue(
+        searchResult({
+          status: 'results',
+          items: [item(), item({ profileId: 'trader-2', username: 'alpha' })],
+          isRefreshing: false,
+        }),
+      );
+      rerender(<TraderSearchView />);
+
+      expect(mockAnnounce).toHaveBeenCalledTimes(1);
+      expect(mockAnnounce).toHaveBeenCalledWith(
+        strings('social_leaderboard.trader_search.results_announcement_other', {
           count: 2,
         }),
       );
