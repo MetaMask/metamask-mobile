@@ -5714,7 +5714,8 @@
       "open_packs": {
         "one": "Open {{count}} pack",
         "other": "Open {{count}} packs"
-      }
+      },
+      "add_funds": "Add Funds"
     },
     "packs": {
       "all": "All",

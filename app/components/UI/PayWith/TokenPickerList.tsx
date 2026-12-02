@@ -13,14 +13,21 @@ interface Props {
   tokens: BridgeToken[];
   selectedToken: BridgeToken | null;
   onSelect: (token: BridgeToken) => void;
+  filter?: (token: BridgeToken) => boolean;
 }
 
-export function TokenPickerList({ tokens, selectedToken, onSelect }: Props) {
+export function TokenPickerList({
+  tokens,
+  selectedToken,
+  onSelect,
+  filter,
+}: Props) {
   const { formatCurrency, formatToken } = useFormatters();
+  const displayTokens = filter ? tokens.filter(filter) : tokens;
 
   return (
     <ScrollView>
-      {tokens.map((token) => (
+      {displayTokens.map((token) => (
         <ListItemSelect
           key={`${token.chainId}-${token.address ?? token.symbol}`}
           isSelected={isSameToken(token, selectedToken)}

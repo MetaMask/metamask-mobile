@@ -14,6 +14,11 @@ import { usePayWithTokens } from '../../QuickBuy/hooks/usePayWithTokens';
 import { TokenPickerList } from '../../PayWith/TokenPickerList';
 import { collectiblesTestIds } from '../Collectibles.testIds';
 
+// TODO: remove once multi-token support is added
+const SOLANA_MAINNET_CHAIN_ID = 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp';
+const isUsdcSolana = (token: BridgeToken) =>
+  token.symbol === 'USDC' && token.chainId === SOLANA_MAINNET_CHAIN_ID;
+
 interface Props {
   selectedToken: BridgeToken | null;
   onSelect: (token: BridgeToken) => void;
@@ -61,6 +66,7 @@ export function PayWithSheet({ selectedToken, onSelect, onClose }: Props) {
               tokens={options}
               selectedToken={selectedToken}
               onSelect={handleSelect}
+              filter={isUsdcSolana}
             />
           </BottomSheet>
         </GestureHandlerRootView>

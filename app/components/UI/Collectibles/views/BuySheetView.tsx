@@ -103,7 +103,15 @@ export function BuySheetView({ name, priceUsd, onDismiss }: Props) {
   }, [payWithOptions, selectedPayToken]);
 
   const selectedOption = toOption(quantity);
-  const total = formatCurrency(priceUsd * quantity, 'USD');
+  const totalUsd = priceUsd * quantity;
+  const total = formatCurrency(totalUsd, 'USD');
+  const tokenFiatAmount = selectedPayToken?.tokenFiatAmount;
+  const hasInsufficientFunds =
+    tokenFiatAmount != null && tokenFiatAmount < totalUsd;
+
+  function handleAddFunds() {
+    // TODO: implement add funds flow
+  }
 
   function selectOption(option: string) {
     setQuantity(toQuantity(option));
@@ -266,8 +274,13 @@ export function BuySheetView({ name, priceUsd, onDismiss }: Props) {
             variant={ButtonVariant.Primary}
             size={ButtonSize.Lg}
             isFullWidth
+            onPress={hasInsufficientFunds ? handleAddFunds : undefined}
           >
-            {strings('collectibles.buy_sheet.open_packs', { count: quantity })}
+            {hasInsufficientFunds
+              ? strings('collectibles.buy_sheet.add_funds')
+              : strings('collectibles.buy_sheet.open_packs', {
+                  count: quantity,
+                })}
           </Button>
         </View>
       </BottomSheet>
