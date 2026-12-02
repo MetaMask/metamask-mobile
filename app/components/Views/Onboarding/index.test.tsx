@@ -89,7 +89,11 @@ import { ONBOARDING, PREVIOUS_SCREEN } from '../../../constants/navigation';
 import { strings } from '../../../../locales/i18n';
 import { OAuthError, OAuthErrorType } from '../../../core/OAuthService/error';
 import { AuthConnection } from '../../../core/OAuthService/OAuthInterface';
-import { BottomSheet } from '@metamask/design-system-react-native';
+import {
+  BottomSheet,
+  toast,
+  ToastSeverity,
+} from '@metamask/design-system-react-native';
 import {
   getOAuthBackgroundAnalyticsProperties,
   isOAuthLifecycleInProgress,
@@ -3078,8 +3082,9 @@ describe('Onboarding', () => {
 
     it('displays wallet reset notification when delete param is present', async () => {
       mockRoute.params = { delete: true };
+      (toast as unknown as jest.Mock).mockClear();
 
-      const { getByText } = renderScreen(
+      renderScreen(
         Onboarding,
         { name: 'Onboarding' },
         {
@@ -3091,8 +3096,13 @@ describe('Onboarding', () => {
         jest.advanceTimersByTime(100);
       });
 
-      expect(getByText(strings('onboarding.success'))).toBeOnTheScreen();
-      expect(getByText(strings('onboarding.your_wallet'))).toBeOnTheScreen();
+      expect(toast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          title: strings('onboarding.success'),
+          description: strings('onboarding.your_wallet'),
+          severity: ToastSeverity.Success,
+        }),
+      );
 
       mockRoute.params = {};
     });
@@ -3937,10 +3947,19 @@ describe('Onboarding', () => {
     });
   });
 
-  describe('Error Report Sent Notification', () => {
+  describe('Onboarding notification toast', () => {
+    const renderOnboarding = () =>
+      renderScreen(
+        Onboarding,
+        { name: 'Onboarding' },
+        {
+          state: mockInitialState,
+        },
+      );
+
     beforeEach(() => {
       jest.useFakeTimers();
-      mockRoute.params = { showErrorReportSentToast: true };
+      (toast as unknown as jest.Mock).mockClear();
     });
 
     afterEach(() => {
@@ -3949,66 +3968,36 @@ describe('Onboarding', () => {
       mockRoute.params = {};
     });
 
-    it('displays notification when showErrorReportSentToast param is true', async () => {
-      const { getByText } = renderScreen(
-        Onboarding,
-        { name: 'Onboarding' },
-        {
-          state: mockInitialState,
-        },
-      );
+    it('shows the error report sent toast when showErrorReportSentToast param is true', async () => {
+      mockRoute.params = { showErrorReportSentToast: true };
+
+      renderOnboarding();
 
       await act(async () => {
         jest.advanceTimersByTime(100);
       });
 
-      expect(getByText('Error report sent')).toBeTruthy();
-    });
-
-    it('displays notification description when showErrorReportSentToast param is true', async () => {
-      const { getByText } = renderScreen(
-        Onboarding,
-        { name: 'Onboarding' },
-        {
-          state: mockInitialState,
-        },
-      );
-
-      await act(async () => {
-        jest.advanceTimersByTime(100);
-      });
-
-      expect(
-        getByText(
+      expect(toast).toHaveBeenCalledTimes(1);
+      expect(toast).toHaveBeenCalledWith({
+        title: 'Error report sent',
+        description:
           "We're investigating this problem. Try creating your wallet again.",
-        ),
-      ).toBeTruthy();
+        severity: ToastSeverity.Success,
+        hasNoTimeout: false,
+        showCloseButton: false,
+      });
     });
 
-    it('hides the notification after the dismiss animation completes', async () => {
-      const { getByText, queryByText, getByTestId } = renderScreen(
-        Onboarding,
-        { name: 'Onboarding' },
-        {
-          state: mockInitialState,
-        },
-      );
+    it('does not show a toast when neither delete nor showErrorReportSentToast is set', async () => {
+      mockRoute.params = {};
+
+      renderOnboarding();
 
       await act(async () => {
         jest.advanceTimersByTime(100);
       });
 
-      expect(getByText('Error report sent')).toBeOnTheScreen();
-
-      fireEvent(getByTestId('base-notification-container'), 'layout', {
-        nativeEvent: { layout: { height: 100, width: 300, x: 0, y: 0 } },
-      });
-
-      await act(async () => {
-        jest.runAllTimers();
-      });
-
-      expect(queryByText('Error report sent')).not.toBeOnTheScreen();
+      expect(toast).not.toHaveBeenCalled();
     });
   });
 });
