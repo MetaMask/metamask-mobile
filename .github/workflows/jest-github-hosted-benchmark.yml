@@ -56,7 +56,7 @@ jobs:
         shell: bash
         env:
           EVENT_NAME: ${{ github.event_name }}
-          MODE: ${{ vars.JEST_GITHUB_BENCHMARK }}
+          MODE: ${{ vars.JEST_GITHUB_BENCHMARK || 'all' }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           SHARDS: ${{ inputs.shards || vars.JEST_GITHUB_BENCHMARK_SHARDS || '10/6' }}
         run: |
