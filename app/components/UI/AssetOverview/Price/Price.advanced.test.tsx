@@ -231,6 +231,20 @@ jest.mock('../../Charts/AdvancedChart/IntervalBar', () => {
   };
 });
 
+const mockUseFollowingTokenCandleAvatarMarkers = jest.fn(
+  (_assetId: string, _options?: { enabled?: boolean }) => ({
+    markers: [] as unknown[],
+    avatars: {} as Record<string, string>,
+    byId: {},
+  }),
+);
+jest.mock('../../Charts/socialMarkers', () => ({
+  useFollowingTokenCandleAvatarMarkers: (
+    assetId: string,
+    options?: { enabled?: boolean },
+  ) => mockUseFollowingTokenCandleAvatarMarkers(assetId, options),
+}));
+
 jest.mock('../PriceChart/PriceChart', () => {
   const { View } = jest.requireActual('react-native');
   return {
@@ -371,6 +385,31 @@ describe('PriceAdvanced', () => {
   it('renders the AdvancedChart when data is available', () => {
     const { getByTestId } = render(<PriceAdvanced {...baseProps} />);
     expect(getByTestId('mock-advanced-chart')).toBeOnTheScreen();
+  });
+
+  it('passes follower avatar markers and images to AdvancedChart', () => {
+    const markers = [{ id: 'm1', time: 300, intent: 'enter', rank: 0 }];
+    const avatars = { 'https://cdn/a.png': 'data:image/png;base64,AAA' };
+    mockUseFollowingTokenCandleAvatarMarkers.mockReturnValueOnce({
+      markers,
+      avatars,
+      byId: {},
+    });
+
+    const { getByTestId } = render(<PriceAdvanced {...baseProps} />);
+
+    const chart = getByTestId('mock-advanced-chart');
+    expect(chart.props.avatarMarkers).toBe(markers);
+    expect(chart.props.avatarImages).toBe(avatars);
+  });
+
+  it('only enables avatar markers for the candlestick chart', () => {
+    render(<PriceAdvanced {...baseProps} />);
+
+    expect(mockUseFollowingTokenCandleAvatarMarkers).toHaveBeenLastCalledWith(
+      expect.any(String),
+      { enabled: true },
+    );
   });
 
   it('asks AdvancedChart for the candle skeleton', () => {
