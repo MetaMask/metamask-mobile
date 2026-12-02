@@ -1725,33 +1725,33 @@ describe('PredictPortfolioScreen', () => {
         // The sheet opens before the venue catalog read settles, so Continue
         // appearing does not prove the availability copy has rendered yet.
         if (label === 'loading') {
-          expect(
-            await view.findByTestId(
-              PredictDepositScreenTestIds.IN_PROGRESS_LOADING,
+          await waitFor(() =>
+            expect(
+              view.getByTestId(PredictDepositScreenTestIds.IN_PROGRESS_LOADING),
+            ).toHaveTextContent(
+              strings('predict_next.deposit.in_progress.checking_availability'),
             ),
-          ).toHaveTextContent(
-            strings('predict_next.deposit.in_progress.checking_availability'),
           );
           expect(
             view.queryByTestId(PredictDepositScreenTestIds.IN_PROGRESS_RETRY),
           ).not.toBeOnTheScreen();
         } else if (label === 'unavailable') {
-          expect(
-            await view.findByTestId(
-              PredictDepositScreenTestIds.IN_PROGRESS_ALERT,
+          await waitFor(() =>
+            expect(
+              view.getByTestId(PredictDepositScreenTestIds.IN_PROGRESS_ALERT),
+            ).toHaveTextContent(
+              strings('predict_next.deposit.unavailable_error'),
             ),
-          ).toHaveTextContent(
-            strings('predict_next.deposit.unavailable_error'),
           );
           expect(
             view.getByTestId(PredictDepositScreenTestIds.IN_PROGRESS_RETRY),
           ).toBeOnTheScreen();
         } else {
-          expect(
-            await view.findByTestId(
-              PredictDepositScreenTestIds.IN_PROGRESS_ALERT,
-            ),
-          ).toHaveTextContent(strings('predict_next.deposit.unavailable'));
+          await waitFor(() =>
+            expect(
+              view.getByTestId(PredictDepositScreenTestIds.IN_PROGRESS_ALERT),
+            ).toHaveTextContent(strings('predict_next.deposit.unavailable')),
+          );
           expect(
             view.queryByTestId(PredictDepositScreenTestIds.IN_PROGRESS_RETRY),
           ).not.toBeOnTheScreen();
