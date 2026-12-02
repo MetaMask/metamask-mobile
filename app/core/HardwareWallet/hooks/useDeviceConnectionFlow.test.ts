@@ -7,6 +7,7 @@ import {
 } from '@metamask/hw-wallet-sdk';
 import { flushPromises as flushAllPromises } from '../../../util/test/utils';
 import { useDeviceConnectionFlow } from './useDeviceConnectionFlow';
+import { createHardwareWalletError } from '../errors';
 import {
   HardwareWalletRefs,
   HardwareWalletStateSetters,
@@ -1136,9 +1137,203 @@ describe('useDeviceConnectionFlow', () => {
         jest.useRealTimers();
       }
     });
+
+    it('forgets the device the keyring rejected after the pre-check fails open', async () => {
+      mockGetDeviceId.mockRejectedValueOnce(new Error('keyring busy'));
+      const rebindError = createHardwareWalletError(
+        ErrorCode.DeviceMultipleConnected,
+        HardwareWalletType.Ledger,
+        'A different Ledger is already bound; multi-device is not supported',
+      );
+      const mockAdapter = createBlockingLedgerAdapter({
+        ensureDeviceReady: jest.fn().mockRejectedValue(rebindError),
+      });
+      const refs = createMockRefs();
+      refs.adapterRef.current = mockAdapter;
+      const options = createDefaultOptions({ refs });
+
+      const { result } = renderHook(() => useDeviceConnectionFlow(options));
+
+      const { readyPromise } = await capturePendingReadiness(async () =>
+        result.current.ensureDeviceReady(),
+      );
+
+      await act(async () => {
+        await result.current.connect('device-123');
+      });
+
+      expect(mockAdapter.connect).toHaveBeenCalledWith('device-123');
+      expect(options.setters.setDeviceId).toHaveBeenLastCalledWith(null);
+      expect(options.handleError).toHaveBeenCalledWith(rebindError);
+
+      // Retry re-scans instead of re-targeting the rejected device.
+      await act(async () => {
+        await result.current.retryEnsureDeviceReady();
+      });
+      expect(mockAdapter.ensureDeviceReady).toHaveBeenCalledTimes(1);
+      expect(options.updateConnectionState).toHaveBeenLastCalledWith({
+        status: ConnectionStatus.Scanning,
+      });
+
+      await act(async () => {
+        result.current.closeFlow();
+        await expect(readyPromise).resolves.toBe(false);
+      });
+    });
+
+    it('keeps the device id when readiness fails for another reason', async () => {
+      mockGetDeviceId.mockRejectedValueOnce(new Error('keyring busy'));
+      const mockAdapter = createBlockingLedgerAdapter({
+        ensureDeviceReady: jest.fn().mockRejectedValue(new Error('Locked')),
+      });
+      const refs = createMockRefs();
+      refs.adapterRef.current = mockAdapter;
+      const options = createDefaultOptions({ refs });
+
+      const { result } = renderHook(() => useDeviceConnectionFlow(options));
+
+      const { readyPromise } = await capturePendingReadiness(async () =>
+        result.current.ensureDeviceReady(),
+      );
+
+      await act(async () => {
+        await result.current.connect('device-123');
+      });
+
+      expect(options.setters.setDeviceId).toHaveBeenLastCalledWith(
+        'device-123',
+      );
+
+      // Retry still targets the same device.
+      await act(async () => {
+        await result.current.retryEnsureDeviceReady();
+      });
+      expect(mockAdapter.ensureDeviceReady).toHaveBeenLastCalledWith(
+        'device-123',
+      );
+
+      await act(async () => {
+        result.current.closeFlow();
+        await expect(readyPromise).resolves.toBe(false);
+      });
+    });
+
+    it('forgets the device even when the flow closed mid-check', async () => {
+      mockGetDeviceId.mockResolvedValueOnce(undefined);
+      let rejectReadiness: ((error: unknown) => void) | undefined;
+      const readiness = new Promise<never>((_, reject) => {
+        rejectReadiness = reject;
+      });
+      const mockAdapter = createBlockingLedgerAdapter({
+        ensureDeviceReady: jest.fn().mockReturnValue(readiness),
+      });
+      const refs = createMockRefs();
+      refs.adapterRef.current = mockAdapter;
+      const options = createDefaultOptions({ refs });
+
+      const { result } = renderHook(() => useDeviceConnectionFlow(options));
+
+      const { readyPromise } = await capturePendingReadiness(async () =>
+        result.current.ensureDeviceReady(),
+      );
+
+      let connecting: Promise<void> = Promise.resolve();
+      act(() => {
+        connecting = result.current.connect('device-123');
+      });
+      await flushPromises();
+
+      act(() => {
+        result.current.closeFlow();
+      });
+      await act(async () => {
+        rejectReadiness?.(
+          createHardwareWalletError(
+            ErrorCode.DeviceMultipleConnected,
+            HardwareWalletType.Ledger,
+            'A different Ledger is already bound; multi-device is not supported',
+          ),
+        );
+        await connecting;
+      });
+
+      expect(options.setters.setDeviceId).toHaveBeenLastCalledWith(null);
+      expect(options.handleError).not.toHaveBeenCalled();
+      await expect(readyPromise).resolves.toBe(false);
+    });
+
+    it('forgets the device when a targeted readiness check is rejected', async () => {
+      const rebindError = createHardwareWalletError(
+        ErrorCode.DeviceMultipleConnected,
+        HardwareWalletType.Ledger,
+        'A different Ledger is already bound; multi-device is not supported',
+      );
+      const mockAdapter = createBlockingLedgerAdapter({
+        ensureDeviceReady: jest.fn().mockRejectedValue(rebindError),
+      });
+      const refs = createMockRefs();
+      refs.adapterRef.current = mockAdapter;
+      const options = createDefaultOptions({ refs });
+
+      const { result } = renderHook(() => useDeviceConnectionFlow(options));
+
+      const { readyPromise } = await capturePendingReadiness(async () =>
+        result.current.ensureDeviceReady('device-123'),
+      );
+      await flushPromises();
+
+      expect(options.handleError).toHaveBeenCalledWith(rebindError);
+      expect(options.setters.setDeviceId).toHaveBeenLastCalledWith(null);
+
+      await act(async () => {
+        await result.current.retryEnsureDeviceReady();
+      });
+      expect(mockAdapter.ensureDeviceReady).toHaveBeenCalledTimes(1);
+      expect(options.updateConnectionState).toHaveBeenLastCalledWith({
+        status: ConnectionStatus.Scanning,
+      });
+
+      await act(async () => {
+        result.current.closeFlow();
+        await expect(readyPromise).resolves.toBe(false);
+      });
+    });
   });
 
   describe('retryEnsureDeviceReady', () => {
+    it('forgets the device when the retry itself is rejected', async () => {
+      const rebindError = createHardwareWalletError(
+        ErrorCode.DeviceMultipleConnected,
+        HardwareWalletType.Ledger,
+        'A different Ledger is already bound; multi-device is not supported',
+      );
+      const mockAdapter = createMockAdapter({
+        ensureDeviceReady: jest.fn().mockRejectedValue(rebindError),
+      });
+      const refs = createMockRefs();
+      refs.adapterRef.current = mockAdapter;
+      const options = createDefaultOptions({ refs, deviceId: 'device-123' });
+      // Retry is pressed from the error sheet, so the flow is active.
+      options.flowActiveRef.current = true;
+
+      const { result } = renderHook(() => useDeviceConnectionFlow(options));
+
+      await act(async () => {
+        await result.current.retryEnsureDeviceReady();
+      });
+
+      expect(options.handleError).toHaveBeenCalledWith(rebindError);
+      expect(options.setters.setDeviceId).toHaveBeenLastCalledWith(null);
+
+      // The next retry re-scans instead of re-targeting the rejected device.
+      await act(async () => {
+        await result.current.retryEnsureDeviceReady();
+      });
+      expect(mockAdapter.ensureDeviceReady).toHaveBeenCalledTimes(1);
+      expect(options.updateConnectionState).toHaveBeenLastCalledWith({
+        status: ConnectionStatus.Scanning,
+      });
+    });
     it('resets flow state when adapter exists', async () => {
       const mockAdapter = createMockAdapter();
       const refs = createMockRefs();
