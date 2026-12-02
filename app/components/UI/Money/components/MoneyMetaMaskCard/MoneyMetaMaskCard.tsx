@@ -645,6 +645,11 @@ const MoneyMetaMaskCard = ({
     mode === 'setup' &&
     (setupView?.kind === 'action_required' ||
       setupView?.kind === 'kyc_reverify');
+  const setupContinueLabel = strings(
+    setupView?.kind === 'action_required' && setupView.step === 'rejected'
+      ? 'card.card_home.messages.setup_incomplete.rejected_confirm_button_label'
+      : 'money.metamask_card.setup.continue',
+  );
   const showsSignIn = mode === 'sign_in';
 
   const contentPressable = (
@@ -678,7 +683,7 @@ const MoneyMetaMaskCard = ({
             isDisabled={isSetupContinueLoading}
             testID={MoneyMetaMaskCardTestIds.SETUP_CONTINUE_BUTTON}
           >
-            {strings('money.metamask_card.setup.continue')}
+            {setupContinueLabel}
           </Button>
         </Box>
       ) : showsSignIn ? (
