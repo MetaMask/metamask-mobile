@@ -19107,7 +19107,7 @@
   },
   "app/components/Views/confirmations/hooks/pay/sections/useClearPaymentOverride.test.ts": {
     "typescript/no-unnecessary-type-assertion": {
-      "count": 4
+      "count": 5
     }
   },
   "app/components/Views/confirmations/hooks/pay/sections/usePayWithCryptoSection.test.tsx": {
