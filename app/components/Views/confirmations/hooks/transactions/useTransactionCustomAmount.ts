@@ -341,12 +341,11 @@ export function useTransactionCustomAmount({
         config.isMaxAmount = value;
 
         if (isMoneyAccountDeposit) {
-          // Premium authorization needs the settled amount. For other deposits,
-          // Core verifies the subsidy before using an atomic max route.
-          config.atomic =
-            isPremiumDeposit || (value && !shouldHintAtomicMax)
-              ? false
-              : undefined;
+          // Max stays on the base vault, so Core verifies the subsidy before an
+          // atomic max route. Premium authorization needs the settled amount.
+          config.atomic = (value ? !shouldHintAtomicMax : isPremiumDeposit)
+            ? false
+            : undefined;
         }
       });
     },
@@ -366,8 +365,9 @@ export function useTransactionCustomAmount({
     Engine.context.TransactionPayController.setTransactionConfig(
       transactionId,
       (config) => {
-        config.atomic =
-          isPremiumDeposit || !shouldHintAtomicMax ? false : undefined;
+        config.atomic = (isMaxAmount ? !shouldHintAtomicMax : isPremiumDeposit)
+          ? false
+          : undefined;
       },
     );
   }, [

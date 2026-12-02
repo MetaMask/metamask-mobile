@@ -5,7 +5,7 @@ import { selectMoneyAccountPlusSubscription } from '../../../../selectors/subscr
 import { getVaultWhitelistSignature } from '../../../../util/transactions/sentinel-api';
 import {
   isPremiumDepositCandidate,
-  resolveMoneyAccountDepositVault,
+  getPremiumDepositAuthorization,
 } from './moneyAccountPremiumDeposit';
 
 jest.mock('../../../../selectors/featureFlagController/moneyAccount');
@@ -77,7 +77,7 @@ describe('isPremiumDepositCandidate', () => {
   });
 });
 
-describe('resolveMoneyAccountDepositVault', () => {
+describe('getPremiumDepositAuthorization', () => {
   it('returns the compliance signature for the exact settled amount', async () => {
     const authorization = {
       signature: '0x1234',
@@ -85,7 +85,7 @@ describe('resolveMoneyAccountDepositVault', () => {
     } as const;
     getSignature.mockResolvedValue({ eligible: true, ...authorization });
 
-    const result = await resolveMoneyAccountDepositVault(
+    const result = await getPremiumDepositAuthorization(
       chainId,
       address,
       '123',
@@ -98,7 +98,7 @@ describe('resolveMoneyAccountDepositVault', () => {
   it('returns no authorization for an explicitly ineligible account', async () => {
     getSignature.mockResolvedValue({ eligible: false });
 
-    const result = await resolveMoneyAccountDepositVault(
+    const result = await getPremiumDepositAuthorization(
       chainId,
       address,
       '123',
@@ -110,7 +110,7 @@ describe('resolveMoneyAccountDepositVault', () => {
   it.each([undefined, '0x1234'])(
     'rejects a self-deposit from %s without asking Sentinel',
     async (recipient) => {
-      const result = resolveMoneyAccountDepositVault(chainId, recipient, '123');
+      const result = getPremiumDepositAuthorization(chainId, recipient, '123');
 
       await expect(result).rejects.toThrow(
         'Premium Deposit: Invalid Money Account address',
@@ -124,7 +124,7 @@ describe('resolveMoneyAccountDepositVault', () => {
     async (message) => {
       getSignature.mockRejectedValue(new Error(message));
 
-      const result = resolveMoneyAccountDepositVault(chainId, address, '123');
+      const result = getPremiumDepositAuthorization(chainId, address, '123');
 
       await expect(result).rejects.toThrow(`Premium Deposit: ${message}`);
     },

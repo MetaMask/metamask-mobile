@@ -2218,6 +2218,40 @@ describe('useTransactionCustomAmount', () => {
       expect(config.atomic).toBe(false);
     });
 
+    it('premium candidate keeps the atomic hint for fixed-spread Max', async () => {
+      jest.mocked(isPremiumDepositCandidate).mockReturnValue(true);
+      useTransactionPayIsMaxAmountMock.mockReturnValue(true);
+      const { result } = runHook({
+        transactionMeta: depositTransactionMeta,
+        stateOverrides: {
+          engine: {
+            backgroundState: {
+              RemoteFeatureFlagController: {
+                remoteFeatureFlags: {
+                  ...fixedSpreadOverrides,
+                  confirmations_pay_extended: {
+                    payStrategies: {
+                      relay: { atomicMaxEnabled: { default: true } },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      });
+      setTransactionConfigMock.mockClear();
+
+      await act(async () => {
+        result.current.updatePendingAmountPercentage(100);
+      });
+
+      const config: Record<string, unknown> = { atomic: false };
+      setTransactionConfigMock.mock.calls.forEach((call) => call[1](config));
+      expect(config.isMaxAmount).toBe(true);
+      expect(config.atomic).toBeUndefined();
+    });
+
     it('does not flip atomic when Max is pressed on non-deposit types', async () => {
       const { result } = runHook();
 

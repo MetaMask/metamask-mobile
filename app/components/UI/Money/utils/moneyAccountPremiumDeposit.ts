@@ -29,14 +29,14 @@ export function isPremiumDepositCandidate(
 
 /**
  * Requests authorization for the exact amount received by the Money Account.
- * Throws on service failures so the second leg can defer to CHOMP.
+ * Throws on service failures.
  *
  * @param chainId - Deposit chain.
  * @param address - Money Account sending and receiving the deposit.
  * @param amount - Settled raw mUSD amount.
  * @returns Premium authorization, or undefined for an ineligible account.
  */
-export async function resolveMoneyAccountDepositVault(
+export async function getPremiumDepositAuthorization(
   chainId: Hex,
   address: string | undefined,
   amount: string,

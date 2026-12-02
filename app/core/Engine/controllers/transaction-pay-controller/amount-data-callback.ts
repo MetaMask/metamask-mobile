@@ -8,8 +8,8 @@ import type {
 } from '@metamask/transaction-pay-controller';
 import type { Hex } from '@metamask/utils';
 import {
+  getPremiumDepositAuthorization,
   isPremiumDepositCandidate,
-  resolveMoneyAccountDepositVault,
 } from '../../../../components/UI/Money/utils/moneyAccountPremiumDeposit';
 import { buildMoneyAccountDepositBatch } from '../../../../components/UI/Money/utils/moneyAccountTransactions';
 import { MONEY_ACCOUNT_DEPOSIT_TYPES } from '../../../../components/Views/confirmations/constants/confirmations';
@@ -19,6 +19,12 @@ import {
   selectMoneyAccountPremiumVaultConfig,
   selectMoneyAccountVaultConfig,
 } from '../../../../selectors/featureFlagController/moneyAccount';
+import {
+  selectTransactionPayFiatPaymentByTransactionId,
+  selectTransactionPayIsMaxAmountByTransactionId,
+} from '../../../../selectors/transactionPayController';
+import Logger from '../../../../util/Logger';
+import { isBridgeDepositTx } from '../../../../util/bridge/money-operations';
 import { getProviderByChainId } from '../../../../util/notifications/methods/common';
 import { prefixError } from '../../../../util/transactions/error-prefix';
 
@@ -27,6 +33,20 @@ const MONEY_ACCOUNT_DEPOSIT_ERROR_PREFIX = 'Money Account Deposit: ';
 
 function isMoneyAccountDeposit(transaction: TransactionMeta): boolean {
   return hasTransactionType(transaction, MONEY_ACCOUNT_DEPOSIT_TYPES);
+}
+
+// Max, fiat and swap/bridge-queued deposits stay on the base vault.
+function isPremiumDepositRoute(
+  state: RootState,
+  transaction: TransactionMeta,
+): boolean {
+  return (
+    isPremiumDepositCandidate(state, transaction.chainId) &&
+    !selectTransactionPayIsMaxAmountByTransactionId(state, transaction.id) &&
+    !selectTransactionPayFiatPaymentByTransactionId(state, transaction.id)
+      ?.orderId &&
+    !isBridgeDepositTx(transaction)
+  );
 }
 
 export async function getAmountData({
@@ -54,15 +74,22 @@ export async function getAmountData({
 
   try {
     const premiumVaultConfig =
-      secondLeg && isPremiumDepositCandidate(state, chainIdHex)
+      secondLeg && isPremiumDepositRoute(state, transaction)
         ? selectMoneyAccountPremiumVaultConfig(state)
         : undefined;
     const premiumAuthorization = premiumVaultConfig
-      ? await resolveMoneyAccountDepositVault(
+      ? await getPremiumDepositAuthorization(
           chainIdHex,
           transaction.txParams.from,
           amount,
-        )
+        ).catch((error: unknown) => {
+          // CHOMP migrates an eligible account's base deposit to the premium vault.
+          Logger.error(
+            error as Error,
+            'Premium deposit fell back to base vault',
+          );
+          return undefined;
+        })
       : undefined;
     const vaultConfig =
       premiumVaultConfig && premiumAuthorization

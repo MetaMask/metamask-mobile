@@ -5,7 +5,7 @@ import {
 import type { Hex } from '@metamask/utils';
 import {
   isPremiumDepositCandidate,
-  resolveMoneyAccountDepositVault,
+  getPremiumDepositAuthorization,
 } from '../../../../components/UI/Money/utils/moneyAccountPremiumDeposit';
 import { buildMoneyAccountDepositBatch } from '../../../../components/UI/Money/utils/moneyAccountTransactions';
 import ReduxService from '../../../../core/redux/ReduxService';
@@ -14,6 +14,11 @@ import {
   selectMoneyAccountVaultConfig,
   type MoneyAccountVaultConfig,
 } from '../../../../selectors/featureFlagController/moneyAccount';
+import {
+  selectTransactionPayFiatPaymentByTransactionId,
+  selectTransactionPayIsMaxAmountByTransactionId,
+} from '../../../../selectors/transactionPayController';
+import { isBridgeDepositTx } from '../../../../util/bridge/money-operations';
 import { getProviderByChainId } from '../../../../util/notifications/methods/common';
 import { getAmountData } from './amount-data-callback';
 
@@ -24,6 +29,9 @@ jest.mock('../../../../core/redux/ReduxService', () => ({
   default: { store: { getState: jest.fn().mockReturnValue({}) } },
 }));
 jest.mock('../../../../selectors/featureFlagController/moneyAccount');
+jest.mock('../../../../selectors/transactionPayController');
+jest.mock('../../../../util/bridge/money-operations');
+jest.mock('../../../../util/Logger');
 jest.mock('../../../../util/notifications/methods/common');
 
 const VAULT_CONFIG: MoneyAccountVaultConfig = {
@@ -45,7 +53,14 @@ const isPremiumCandidateMock = jest.mocked(isPremiumDepositCandidate);
 const selectPremiumConfigMock = jest.mocked(
   selectMoneyAccountPremiumVaultConfig,
 );
-const resolveVaultMock = jest.mocked(resolveMoneyAccountDepositVault);
+const resolveVaultMock = jest.mocked(getPremiumDepositAuthorization);
+const selectIsMaxAmountMock = jest.mocked(
+  selectTransactionPayIsMaxAmountByTransactionId,
+);
+const selectFiatPaymentMock = jest.mocked(
+  selectTransactionPayFiatPaymentByTransactionId,
+);
+const isBridgeDepositTxMock = jest.mocked(isBridgeDepositTx);
 
 function buildTransaction(
   overrides?: Partial<TransactionMeta>,
@@ -74,6 +89,9 @@ describe('getAmountData', () => {
     isPremiumCandidateMock.mockReturnValue(false);
     selectPremiumConfigMock.mockReturnValue(undefined);
     resolveVaultMock.mockResolvedValue(undefined);
+    selectIsMaxAmountMock.mockReturnValue(false);
+    selectFiatPaymentMock.mockReturnValue(undefined);
+    isBridgeDepositTxMock.mockReturnValue(false);
     buildDepositBatchMock.mockImplementation(async ({ tellerAddress }) => ({
       approveTx: {
         params: {
@@ -215,21 +233,62 @@ describe('getAmountData', () => {
       );
     });
 
-    it('leaves the deposit for CHOMP when Sentinel fails', async () => {
+    it('falls back to the base teller when Sentinel fails', async () => {
       resolveVaultMock.mockRejectedValue(new Error('Premium Deposit: timeout'));
 
-      const result = getAmountData({
+      const result = await getAmountData({
         amount: '5000000',
         secondLeg: true,
         transaction: buildTransaction(),
       });
 
-      await expect(result).rejects.toThrow(
-        'Update Amount Data: Premium Deposit: timeout',
+      expect(buildDepositBatchMock).toHaveBeenCalledWith(
+        expect.not.objectContaining({
+          premiumAuthorization: expect.anything(),
+        }),
       );
-
-      expect(buildDepositBatchMock).not.toHaveBeenCalled();
+      expect(result.updates[1]).toEqual({
+        nestedTransactionIndex: 1,
+        data: DEPOSIT_DATA,
+        to: VAULT_CONFIG.tellerAddress,
+      });
     });
+
+    it.each([
+      [
+        'a max-amount deposit',
+        () => selectIsMaxAmountMock.mockReturnValue(true),
+      ],
+      [
+        'a fiat deposit',
+        () =>
+          selectFiatPaymentMock.mockReturnValue({
+            orderId: '/providers/transak/orders/1',
+          }),
+      ],
+      [
+        'a deposit queued behind a swap or bridge',
+        () => isBridgeDepositTxMock.mockReturnValue(true),
+      ],
+    ])(
+      'keeps %s on the base teller without asking Sentinel',
+      async (_case, arrange) => {
+        arrange();
+
+        const result = await getAmountData({
+          amount: '5000000',
+          secondLeg: true,
+          transaction: buildTransaction(),
+        });
+
+        expect(resolveVaultMock).not.toHaveBeenCalled();
+        expect(result.updates[1]).toEqual({
+          nestedTransactionIndex: 1,
+          data: DEPOSIT_DATA,
+          to: VAULT_CONFIG.tellerAddress,
+        });
+      },
+    );
 
     it('does not request a signature outside the second leg', async () => {
       const result = await getAmountData({
