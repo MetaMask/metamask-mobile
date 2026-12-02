@@ -1492,6 +1492,7 @@ const CardHome = () => {
                   fundingAccountName={fundingAccountName}
                   onOrderMetalCard={actions.orderMetalCardAction}
                   onChangeAsset={actions.changeAssetAction}
+                  currentFundingToken={primaryToken}
                   hasPriorityTokenBalance={hasPriorityTokenBalance}
                   hiddenQuickActionRows={actionVisibility}
                   onCashback={actions.cashbackAction}
