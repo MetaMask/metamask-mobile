@@ -88,7 +88,12 @@ export async function getTransactionPayAmountCalls(
   // Predict API creates the deposit for the typed amount and answers the
   // venue's address. PredictNext writes the whole transfer, with a gas limit
   // for it, so there is nothing left to commit.
-  if (isPredictDepositTransaction(transactionMeta)) {
+  if (
+    hasTransactionType(transactionMeta, [
+      TransactionType.predictKalshiDeposit,
+    ]) &&
+    isPredictDepositTransaction(transactionMeta)
+  ) {
     await preparePredictDepositTransfer(transactionMeta, amountHuman);
     return [];
   }

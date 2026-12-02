@@ -668,6 +668,7 @@ describe('PredictHome', () => {
           expect.objectContaining({
             networkClientId: 'base-mainnet',
             isInternal: true,
+            type: 'predictKalshiDeposit',
           }),
         );
       });

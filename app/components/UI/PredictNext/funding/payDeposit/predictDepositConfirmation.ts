@@ -1,6 +1,9 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { useSelector } from 'react-redux';
-import type { TransactionMeta } from '@metamask/transaction-controller';
+import {
+  TransactionType,
+  type TransactionMeta,
+} from '@metamask/transaction-controller';
 import { strings } from '../../../../../../locales/i18n';
 import type { RootState } from '../../../../../reducers';
 import { selectIsMfaKeyringAddress } from '../../../../../selectors/keyringController';
@@ -33,10 +36,13 @@ const FAILURE_COPY: Record<PayDepositFailure, string> = {
 };
 
 /** Whether a confirmation is a PredictNext deposit paid through MetaMask
- * Pay: a transfer the PredictNext launcher created and still tracks. */
+ * Pay: a `predictKalshiDeposit` transfer the PredictNext launcher created and
+ * still tracks. */
 export const isPredictDepositTransaction = (
   transactionMeta: TransactionMeta | undefined,
-): boolean => getPayDepositSession(transactionMeta?.id) !== undefined;
+): boolean =>
+  transactionMeta?.type === TransactionType.predictKalshiDeposit &&
+  getPayDepositSession(transactionMeta.id) !== undefined;
 
 /**
  * Continue on the deposit screen, for `getTransactionPayAmountCalls`.
@@ -109,7 +115,10 @@ export const usePredictDepositConfirmation = (
     return () => clearTimeout(timer);
   }, [cutoff]);
 
-  if (!session || !transactionMeta) {
+  if (
+    transactionMeta?.type !== TransactionType.predictKalshiDeposit ||
+    !session
+  ) {
     return { isPredictDeposit: false };
   }
   return {

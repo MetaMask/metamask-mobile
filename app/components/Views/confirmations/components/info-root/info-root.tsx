@@ -35,11 +35,6 @@ import { useRefreshSmartTransactionsLiveness } from '../../../../hooks/useRefres
 import { useTransactionPayAutoFiatSubmission } from '../../hooks/pay/useTransactionPayAutoFiatSubmission';
 import PerpsOrderView from '../../../../UI/Perps/Views/PerpsOrderView';
 import { MONEY_ACCOUNT_DEPOSIT_TYPES } from '../../constants/confirmations';
-import { useParams } from '../../../../../util/navigation/navUtils';
-import {
-  ConfirmationLaunchSource,
-  type ConfirmationParams,
-} from '../confirm/confirm-component';
 
 interface ConfirmationInfoComponentRequest {
   signatureRequestVersion?: string;
@@ -96,7 +91,6 @@ interface InfoProps {
 const Info = ({ route }: InfoProps) => {
   const { approvalRequest } = useApprovalRequest();
   const transactionMetadata = useTransactionMetadataRequest();
-  const { launchedFrom } = useParams<ConfirmationParams>({});
   const { isSigningQRObject, signingConfirmed } = useQRHardwareContext();
   const { isDowngrade, isUpgradeOnly } = use7702TransactionType();
   // Refresh STX liveness for the transaction's network
@@ -130,10 +124,9 @@ const Info = ({ route }: InfoProps) => {
   }
 
   if (
-    launchedFrom === ConfirmationLaunchSource.PredictNextDeposit &&
     transactionMetadata &&
     hasTransactionType(transactionMetadata, [
-      TransactionType.tokenMethodTransfer,
+      TransactionType.predictKalshiDeposit,
     ])
   ) {
     return <PredictNextDepositInfo />;

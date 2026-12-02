@@ -7729,6 +7729,7 @@
     "tx_review_lending_withdraw": "Lending withdrawal",
     "tx_review_perps_deposit": "Funded perps",
     "tx_review_predict_deposit": "Funded predictions",
+    "tx_review_predict_kalshi_deposit": "Predictions deposit",
     "tx_review_predict_claim": "Claimed wins",
     "tx_review_predict_withdraw": "Predictions withdraw",
     "tx_review_perps_withdraw": "Perps withdraw",

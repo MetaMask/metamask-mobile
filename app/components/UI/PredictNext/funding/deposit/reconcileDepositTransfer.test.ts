@@ -103,6 +103,29 @@ describe('findMatchingDepositTransaction', () => {
     });
   });
 
+  it.each([
+    TransactionType.tokenMethodTransfer,
+    TransactionType.predictKalshiDeposit,
+  ])('matches a submitted %s transaction', (type) => {
+    const result = findMatchingDepositTransaction({
+      transactions: [makeTx({ type })],
+      from: FROM,
+      plan: PLAN,
+      createdAt: CREATED_AT,
+      operationId: OPERATION_ID,
+    });
+
+    expect(result).toStrictEqual({
+      kind: 'submitted',
+      transfer: {
+        txHash: HASH_1,
+        chainId: 8453,
+        to: USDC,
+        data: DATA,
+      },
+    });
+  });
+
   it('matches a tagged transaction for the same operationId even when the device clock is behind createdAt', () => {
     const result = findMatchingDepositTransaction({
       transactions: [
@@ -665,6 +688,28 @@ describe('matchDepositTransferForResume', () => {
       });
     },
   );
+
+  it.each([
+    TransactionType.tokenMethodTransfer,
+    TransactionType.predictKalshiDeposit,
+  ])('returns report for a tagged %s transaction on resume', (type) => {
+    const result = matchDepositTransferForResume({
+      transactions: [
+        makeResumeTx({
+          type,
+          status: TransactionStatus.submitted,
+          hash: HASH_1,
+        }),
+      ],
+      deposit: makeDeposit(),
+    });
+
+    expect(result).toStrictEqual({
+      kind: 'report',
+      txHash: HASH_1,
+      chainId: 8453,
+    });
+  });
 
   it('matches a tagged transaction for the same operationId even when device clock is behind createdAt', () => {
     const result = matchDepositTransferForResume({

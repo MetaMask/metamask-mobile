@@ -1744,7 +1744,6 @@ describe('PredictOrderFlow', () => {
         screen: Routes.FULL_SCREEN_CONFIRMATIONS.CONFIRMATIONS,
         params: {
           loader: 'customAmount',
-          launchedFrom: 'predict-next-deposit',
         },
       }),
     );
@@ -1754,7 +1753,10 @@ describe('PredictOrderFlow', () => {
           to: '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913',
           value: '0x0',
         }),
-        expect.objectContaining({ networkClientId: 'base-mainnet' }),
+        expect.objectContaining({
+          networkClientId: 'base-mainnet',
+          type: 'predictKalshiDeposit',
+        }),
       );
     });
     expect(screen.queryByTestId(PredictOrderFlowTestIds.SHEET)).toBeNull();

@@ -1,7 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from 'react-redux';
 import { providerErrors } from '@metamask/rpc-errors';
-import { TransactionStatus } from '@metamask/transaction-controller';
+import {
+  TransactionStatus,
+  TransactionType,
+  type TransactionMeta,
+} from '@metamask/transaction-controller';
 import { v4 as uuidv4 } from 'uuid';
 import Engine from '../../../../../../core/Engine';
 import Logger from '../../../../../../util/Logger';
@@ -10,7 +14,6 @@ import { isUserRejectedError } from '../../../../../../util/errorHandling/isUser
 import { DevLogger } from '../../../../../../core/SDKConnect/utils/DevLogger';
 import type { RootState } from '../../../../../../reducers';
 import { selectInternalAccounts } from '../../../../../../selectors/accountsController';
-import { ConfirmationLaunchSource } from '../../../../../Views/confirmations/components/confirm/confirm-component';
 import { useConfirmNavigation } from '../../../../../Views/confirmations/hooks/useConfirmNavigation';
 import type { PredictDepositEnvironment } from '../../../config/depositEnvironment';
 import { PredictError, PredictErrorCode } from '../../../errors';
@@ -158,16 +161,16 @@ export const useDepositFlow = ({
         });
   }, [environment, navigateToConfirmation]);
 
-  // A transfer the MetaMask Pay deposit screen created reopens that screen at
-  // its amount; the bottom sheet would show it as a plain token transfer.
+  // A transfer the MetaMask Pay deposit screen created (`predictKalshiDeposit`)
+  // reopens that screen at its amount; a plain token transfer reopens the
+  // bottom sheet.
   const presentPendingTransfer = useCallback(
-    (transactionId: string) => {
-      const session = getPayDepositSession(transactionId);
-      if (session) {
-        navigateToConfirmation({
-          launchedFrom: ConfirmationLaunchSource.PredictNextDeposit,
-          amount: session.plan?.amount,
-        });
+    (transactionMeta: TransactionMeta) => {
+      if (transactionMeta.type === TransactionType.predictKalshiDeposit) {
+        const session = getPayDepositSession(transactionMeta.id);
+        navigateToConfirmation(
+          session?.plan?.amount ? { amount: session.plan.amount } : {},
+        );
         return;
       }
       navigateToConfirmation({ forceBottomSheet: true });
@@ -260,7 +263,7 @@ export const useDepositFlow = ({
                   matched.transactionMeta.status ===
                   TransactionStatus.unapproved,
                 presentConfirmation: () =>
-                  presentPendingTransfer(matched.transactionMeta.id),
+                  presentPendingTransfer(matched.transactionMeta),
                 getTransaction: (id) =>
                   Engine.context.TransactionController.state.transactions.find(
                     (transaction) => transaction.id === id,

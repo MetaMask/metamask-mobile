@@ -3484,7 +3484,9 @@ describe('CustomAmountInfo', () => {
             engine: {
               backgroundState: {
                 TransactionController: {
-                  transactions: [{ type: TransactionType.tokenMethodTransfer }],
+                  transactions: [
+                    { type: TransactionType.predictKalshiDeposit },
+                  ],
                 },
               },
             },

@@ -282,6 +282,33 @@ describe('local activity call-site mapping', () => {
     });
   });
 
+  it('classifies standalone predictKalshiDeposit transfers as predictionsAddFunds', () => {
+    const item = mapLocalActivity(
+      buildGroup({
+        chainId: '0x2105',
+        type: TransactionType.predictKalshiDeposit,
+        txParams: {
+          from,
+          to,
+          value: '0x0',
+          data: `${'0xa9059cbb'}${'0'.repeat(64)}${'0'.repeat(63)}1`,
+        },
+      }),
+    );
+
+    expect(item.type).toBe('predictionsAddFunds');
+    expect(item.data).toMatchObject({
+      from,
+      to,
+      token: {
+        direction: 'in',
+        symbol: 'USDC',
+        decimals: 6,
+        amount: '1',
+      },
+    });
+  });
+
   it('maps a Money Account deposit to an EOA send with the transferred mUSD amount', () => {
     const moneyAccountAddress = '0x3333333333333333333333333333333333333333';
     const moneyChainId = '0x8f';

@@ -160,7 +160,7 @@ describe('getTransactionPayAmountCalls', () => {
 
   describe('PredictNext deposit', () => {
     const transactionMeta = buildTransactionMeta(
-      TransactionType.tokenMethodTransfer,
+      TransactionType.predictKalshiDeposit,
     );
     const isPredictDepositTransactionMock = jest.mocked(
       isPredictDepositTransaction,
@@ -197,6 +197,18 @@ describe('getTransactionPayAmountCalls', () => {
     });
 
     it('leaves any other token transfer to the generic amount update', async () => {
+      isPredictDepositTransactionMock.mockReturnValue(true);
+
+      const result = await getTransactionPayAmountCalls(
+        buildTransactionMeta(TransactionType.tokenMethodTransfer),
+        AMOUNT_MOCK,
+      );
+
+      expect(preparePredictDepositTransferMock).not.toHaveBeenCalled();
+      expect(result).toBeUndefined();
+    });
+
+    it('leaves an untracked predictKalshiDeposit to the generic amount update', async () => {
       isPredictDepositTransactionMock.mockReturnValue(false);
 
       const result = await getTransactionPayAmountCalls(

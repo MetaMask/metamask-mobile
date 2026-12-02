@@ -135,7 +135,7 @@ const runPayDeposit = async (
         networkClientId,
         origin: ORIGIN_METAMASK,
         isInternal: true,
-        type: TransactionType.tokenMethodTransfer,
+        type: TransactionType.predictKalshiDeposit,
       },
     );
   } catch (error) {

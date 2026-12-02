@@ -108,7 +108,7 @@ const makeTransaction = (data: string): TransactionMeta => ({
   networkClientId: 'base-mainnet',
   status: TransactionStatus.submitted,
   time: Date.now(),
-  type: TransactionType.tokenMethodTransfer,
+  type: TransactionType.predictKalshiDeposit,
   requestId: depositTransferRequestId(OPERATION_ID),
   hash: TX_HASH,
   txParams: { from: FROM, to: USDC, data, value: '0x0' },
@@ -214,7 +214,7 @@ describe('startPayDeposit', () => {
         networkClientId: 'base-mainnet',
         origin: 'metamask',
         isInternal: true,
-        type: TransactionType.tokenMethodTransfer,
+        type: TransactionType.predictKalshiDeposit,
       },
     );
     const config = { isTrueExactOutput: false };

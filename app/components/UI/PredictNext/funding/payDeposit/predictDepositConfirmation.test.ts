@@ -65,7 +65,7 @@ const transaction = {
   id: TRANSACTION_ID,
   chainId: '0x2105',
   status: TransactionStatus.unapproved,
-  type: TransactionType.tokenMethodTransfer,
+  type: TransactionType.predictKalshiDeposit,
   requestId: depositTransferRequestId(OPERATION_ID),
   txParams: {
     from: FROM,
@@ -152,6 +152,17 @@ describe('isPredictDepositTransaction', () => {
 
     expect(result).toBe(false);
   });
+
+  it('answers false for a token transfer even when the registry has a session for its ID', () => {
+    addSession();
+
+    const result = isPredictDepositTransaction({
+      ...transaction,
+      type: TransactionType.tokenMethodTransfer,
+    });
+
+    expect(result).toBe(false);
+  });
 });
 
 describe('preparePredictDepositTransfer', () => {
@@ -219,6 +230,20 @@ describe('usePredictDepositConfirmation', () => {
   it('answers that a transfer without a session is no Predict deposit', () => {
     const { result } = renderHookWithProvider(
       () => usePredictDepositConfirmation(transaction),
+      { state: HD_FUNDING_WALLET },
+    );
+
+    expect(result.current).toStrictEqual({ isPredictDeposit: false });
+  });
+
+  it('answers that a non-Kalshi transfer is no Predict deposit even when a session exists', () => {
+    addSession();
+    const { result } = renderHookWithProvider(
+      () =>
+        usePredictDepositConfirmation({
+          ...transaction,
+          type: TransactionType.tokenMethodTransfer,
+        }),
       { state: HD_FUNDING_WALLET },
     );
 

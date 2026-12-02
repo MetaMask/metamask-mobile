@@ -1,4 +1,8 @@
 import { useMemo } from 'react';
+import {
+  TransactionType,
+  hasTransactionType,
+} from '@metamask/transaction-controller';
 import { strings } from '../../../../../../locales/i18n';
 import { usePredictDepositConfirmation } from '../../../../UI/PredictNext';
 import { useFormatters } from '../../../../hooks/useFormatters';
@@ -24,13 +28,17 @@ export function usePredictDepositMinimumAlert({
   pendingAmount?: string;
 } = {}): Alert[] {
   const transactionMeta = useTransactionMetadataRequest();
+  const isKalshiDeposit = hasTransactionType(transactionMeta, [
+    TransactionType.predictKalshiDeposit,
+  ]);
   const deposit = usePredictDepositConfirmation(transactionMeta);
   const { pendingFiatAmount } = useConfirmationContext();
   const { formatCurrency } = useFormatters();
 
-  const minimum = deposit.isPredictDeposit
-    ? deposit.minimumAmountUsd
-    : undefined;
+  const minimum =
+    isKalshiDeposit && deposit.isPredictDeposit
+      ? deposit.minimumAmountUsd
+      : undefined;
   const amount = Number(pendingAmount ?? pendingFiatAmount ?? '0');
   const isBelowMinimum =
     minimum !== undefined &&
@@ -70,8 +78,12 @@ export function usePredictDepositMinimumAlert({
  */
 export function usePredictDepositAccountAlert(): Alert[] {
   const transactionMeta = useTransactionMetadataRequest();
+  const isKalshiDeposit = hasTransactionType(transactionMeta, [
+    TransactionType.predictKalshiDeposit,
+  ]);
   const deposit = usePredictDepositConfirmation(transactionMeta);
-  const isUnsupported = deposit.isPredictDeposit && !deposit.isAccountSupported;
+  const isUnsupported =
+    isKalshiDeposit && deposit.isPredictDeposit && !deposit.isAccountSupported;
 
   return useMemo(() => {
     if (!isUnsupported) {
@@ -103,8 +115,14 @@ export function usePredictDepositAccountAlert(): Alert[] {
  */
 export function usePredictDepositPlanExpiringAlert(): Alert[] {
   const transactionMeta = useTransactionMetadataRequest();
+  const isKalshiDeposit = hasTransactionType(transactionMeta, [
+    TransactionType.predictKalshiDeposit,
+  ]);
   const deposit = usePredictDepositConfirmation(transactionMeta);
-  const isExpiring = deposit.isPredictDeposit && deposit.submit === 'expiring';
+  const isExpiring =
+    isKalshiDeposit &&
+    deposit.isPredictDeposit &&
+    deposit.submit === 'expiring';
 
   return useMemo(() => {
     if (!isExpiring) {

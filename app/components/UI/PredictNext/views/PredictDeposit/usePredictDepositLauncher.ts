@@ -3,10 +3,7 @@ import { useNavigation } from '@react-navigation/native';
 import { useSelector } from 'react-redux';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
 import { selectEvmAddress } from '../../../../../selectors/accountsController';
-import {
-  ConfirmationLaunchSource,
-  ConfirmationLoader,
-} from '../../../../Views/confirmations/components/confirm/confirm-component';
+import { ConfirmationLoader } from '../../../../Views/confirmations/components/confirm/confirm-component';
 import { useConfirmNavigation } from '../../../../Views/confirmations/hooks/useConfirmNavigation';
 import { startPayDeposit } from '../../funding/payDeposit';
 import type { PredictHex, PredictVenueId } from '../../types';
@@ -51,7 +48,6 @@ export const usePredictDepositLauncher = (
         presentConfirmation: () =>
           navigateToConfirmation({
             loader: ConfirmationLoader.CustomAmount,
-            launchedFrom: ConfirmationLaunchSource.PredictNextDeposit,
             ...(stack ? { stack } : {}),
           }),
         dismissConfirmation: () => navigation.goBack(),

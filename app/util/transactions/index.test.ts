@@ -1707,6 +1707,7 @@ describe('Transactions utils :: getTransactionActionKey', () => {
     TransactionType.perpsDeposit,
     TransactionType.perpsWithdraw,
     TransactionType.predictDeposit,
+    TransactionType.predictKalshiDeposit,
     TransactionType.moneyAccountDeposit,
     TransactionType.moneyAccountWithdraw,
   ])('returns transaction type if type is %s', async (type) => {

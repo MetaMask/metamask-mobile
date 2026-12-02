@@ -73,6 +73,7 @@ const TRANSACTION_TYPES_DISABLE_ALERT_BANNER = [
   TransactionType.perpsWithdraw,
   TransactionType.perpsLighterWithdraw,
   TransactionType.predictDeposit,
+  TransactionType.predictKalshiDeposit,
   TransactionType.predictWithdraw,
   ...MONEY_ACCOUNT_DEPOSIT_TYPES,
   TransactionType.moneyAccountWithdraw,
@@ -114,12 +115,6 @@ export enum ConfirmationLaunchSource {
    * and land back on the sheet.
    */
   PerpsAdjustMargin = 'perps-adjust-margin',
-  /**
-   * The PredictNext deposit. Its plain USDC transfer opens the custom amount
-   * screen with Pay with instead of the generic transfer confirmation, and
-   * finishing goes back to the screen that opened it.
-   */
-  PredictNextDeposit = 'predict-next-deposit',
 }
 
 export interface ConfirmationParams {
@@ -174,9 +169,6 @@ const ConfirmWrapped = ({
 }) => {
   const transaction = useTransactionMetadataRequest();
   const isScrollDisabled = useDisableScroll();
-  const { launchedFrom } = useParams<ConfirmationParams>({});
-  const isAlertBannerDisabled =
-    launchedFrom === ConfirmationLaunchSource.PredictNextDeposit;
 
   return (
     <ConfirmationContextProvider>
@@ -198,11 +190,9 @@ const ConfirmWrapped = ({
               >
                 <TouchableWithoutFeedback>
                   <>
-                    {!isAlertBannerDisabled && (
-                      <AlertBanner
-                        ignoreTypes={TRANSACTION_TYPES_DISABLE_ALERT_BANNER}
-                      />
-                    )}
+                    <AlertBanner
+                      ignoreTypes={TRANSACTION_TYPES_DISABLE_ALERT_BANNER}
+                    />
                     <Info route={route} />
                   </>
                 </TouchableWithoutFeedback>

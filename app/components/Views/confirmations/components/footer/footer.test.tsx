@@ -35,8 +35,6 @@ import {
 import { useIsTransactionPayAmountStale } from '../../hooks/pay/useIsTransactionPayAmountStale';
 import { useIsGaslessLoading } from '../../hooks/gas/useIsGaslessLoading';
 import { SCAM_QUESTIONNAIRE_FLAG_KEY } from '../../../../product-safety/scam-questionnaire/scam-questionnaire.constants';
-import { useParams } from '../../../../../util/navigation/navUtils';
-import { ConfirmationLaunchSource } from '../confirm/confirm-component';
 
 const mockConfirmSpy = jest.fn();
 const mockRejectSpy = jest.fn();
@@ -95,11 +93,6 @@ jest.mock('../../hooks/gas/useIsGaslessLoading', () => ({
   })),
 }));
 
-jest.mock('../../../../../util/navigation/navUtils', () => ({
-  ...jest.requireActual('../../../../../util/navigation/navUtils'),
-  useParams: jest.fn(() => ({})),
-}));
-
 const mockTrackAlertMetrics = jest.fn();
 
 (useConfirmationAlertMetrics as jest.Mock).mockReturnValue({
@@ -135,7 +128,6 @@ describe('Footer', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    jest.mocked(useParams).mockReturnValue({});
 
     mockUseConfirmationContext.mockReturnValue({
       mmPayRequestInProgressNavHandler: { current: false },
@@ -528,15 +520,12 @@ describe('Footer', () => {
     ).toBeNull();
   });
 
-  it('hides footer by default for a token transfer launched from the PredictNext deposit', () => {
-    jest.mocked(useParams).mockReturnValue({
-      launchedFrom: ConfirmationLaunchSource.PredictNextDeposit,
-    });
+  it('hides footer by default for a predictKalshiDeposit transaction', () => {
     mockUseConfirmationContext.mockReturnValue({
       ...mockUseConfirmationContext(),
       isFooterVisible: undefined,
     });
-    const tokenTransferConfirmation = {
+    const kalshiDepositConfirmation = {
       chainId: '0x2105',
       id: 'predict-next-deposit-footer-id',
       networkClientId: 'base-mainnet',
@@ -546,11 +535,11 @@ describe('Footer', () => {
         to: '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913',
         value: '0x0',
       },
-      type: TransactionType.tokenMethodTransfer,
+      type: TransactionType.predictKalshiDeposit,
     } as unknown as TransactionMeta;
 
     const { queryByTestId } = renderWithProvider(<Footer />, {
-      state: getAppStateForConfirmation(tokenTransferConfirmation),
+      state: getAppStateForConfirmation(kalshiDepositConfirmation),
     });
 
     expect(

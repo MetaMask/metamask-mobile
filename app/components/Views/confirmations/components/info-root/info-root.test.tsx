@@ -20,8 +20,6 @@ import {
   TransactionMeta,
   TransactionType,
 } from '@metamask/transaction-controller';
-import { useRoute } from '@react-navigation/native';
-import { ConfirmationLaunchSource } from '../confirm/confirm-component';
 
 jest.mock('../../../../hooks/AssetPolling/AssetPollingProvider', () => ({
   AssetPollingProvider: () => null,
@@ -306,42 +304,25 @@ describe('Info', () => {
     expect(getByTestId('custom-amount-info')).toBeOnTheScreen();
   });
 
-  describe('PredictNext deposit launch', () => {
-    afterEach(() => {
-      jest.mocked(useRoute).mockReturnValue({
-        key: 'test-route',
-        name: 'TestRoute',
-        params: {},
-      });
+  it('renders CustomAmountInfo for a predictKalshiDeposit transaction', () => {
+    const predictNextDepositConfirmation = {
+      chainId: '0x2105',
+      id: 'predict-next-deposit-confirmation-id',
+      networkClientId: 'base-mainnet',
+      origin: 'metamask',
+      txParams: {
+        from: '0x935e73edb9ff52e23bac7f7e043a1ecd06d05477',
+        to: '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913',
+        value: '0x0',
+      },
+      type: TransactionType.predictKalshiDeposit,
+    } as unknown as TransactionMeta;
+
+    const { getByTestId } = renderWithProvider(<Info />, {
+      state: getAppStateForConfirmation(predictNextDepositConfirmation),
     });
 
-    it('renders CustomAmountInfo for a token transfer launched from the PredictNext deposit', () => {
-      jest.mocked(useRoute).mockReturnValue({
-        key: 'test-route',
-        name: 'Confirmations',
-        params: {
-          launchedFrom: ConfirmationLaunchSource.PredictNextDeposit,
-        },
-      });
-      const predictNextDepositConfirmation = {
-        chainId: '0x2105',
-        id: 'predict-next-deposit-confirmation-id',
-        networkClientId: 'base-mainnet',
-        origin: 'metamask',
-        txParams: {
-          from: '0x935e73edb9ff52e23bac7f7e043a1ecd06d05477',
-          to: '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913',
-          value: '0x0',
-        },
-        type: TransactionType.tokenMethodTransfer,
-      } as unknown as TransactionMeta;
-
-      const { getByTestId } = renderWithProvider(<Info />, {
-        state: getAppStateForConfirmation(predictNextDepositConfirmation),
-      });
-
-      expect(getByTestId('custom-amount-info')).toBeOnTheScreen();
-    });
+    expect(getByTestId('custom-amount-info')).toBeOnTheScreen();
   });
 
   describe('useRefreshSmartTransactionsLiveness', () => {

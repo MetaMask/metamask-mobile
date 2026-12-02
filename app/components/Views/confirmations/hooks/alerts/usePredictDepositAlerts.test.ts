@@ -41,7 +41,7 @@ describe('usePredictDepositAlerts', () => {
     jest.resetAllMocks();
     jest.mocked(useTransactionMetadataRequest).mockReturnValue({
       txParams: { from: '0x0' },
-      type: TransactionType.tokenMethodTransfer,
+      type: TransactionType.predictKalshiDeposit,
     } as unknown as TransactionMeta);
     jest.mocked(useConfirmationContext).mockReturnValue({
       pendingFiatAmount: undefined,
@@ -86,6 +86,23 @@ describe('usePredictDepositAlerts', () => {
     it('ignores any confirmation that is not a PredictNext deposit', () => {
       usePredictDepositConfirmationMock.mockReturnValue({
         isPredictDeposit: false,
+      });
+
+      const { result } = renderHookWithProvider(() =>
+        usePredictDepositAccountAlert(),
+      );
+
+      expect(result.current).toEqual([]);
+    });
+
+    it('ignores a plain tokenMethodTransfer even if the hook mock returns unsupported', () => {
+      jest.mocked(useTransactionMetadataRequest).mockReturnValue({
+        txParams: { from: '0x0' },
+        type: TransactionType.tokenMethodTransfer,
+      } as unknown as TransactionMeta);
+      usePredictDepositConfirmationMock.mockReturnValue({
+        ...PREDICT_DEPOSIT,
+        isAccountSupported: false,
       });
 
       const { result } = renderHookWithProvider(() =>

@@ -1,6 +1,7 @@
 import { act } from '@testing-library/react-native';
 import {
   TransactionStatus,
+  TransactionType,
   type TransactionMeta,
 } from '@metamask/transaction-controller';
 import Engine from '../../../../../../core/Engine';
@@ -19,7 +20,6 @@ import {
   addPayDepositSession,
   clearPayDepositSessions,
 } from '../../../funding/payDeposit/payDepositSessions';
-import { ConfirmationLaunchSource } from '../../../../../Views/confirmations/components/confirm/confirm-component';
 import { encodeUsdcTransfer } from '../../../funding/deposit/usdcTransfer';
 import type {
   PredictAmount,
@@ -363,10 +363,12 @@ describe('useDepositFlow', () => {
   });
 
   describe('continuing a deposit whose transfer awaits approval', () => {
-    const continueWithPendingTransfer = async () => {
+    const continueWithPendingTransfer = async (
+      type: TransactionType = TransactionType.tokenMethodTransfer,
+    ) => {
       const deposit = makeDeposit();
       Engine.context.TransactionController.state.transactions = [
-        makeTx({ status: TransactionStatus.unapproved, hash: undefined }),
+        makeTx({ status: TransactionStatus.unapproved, hash: undefined, type }),
       ];
       jest
         .mocked(Engine.controllerMessenger.call)
@@ -395,7 +397,7 @@ describe('useDepositFlow', () => {
       clearPayDepositSessions();
     });
 
-    it('reopens the MetaMask Pay deposit screen at its amount for a transfer it created', async () => {
+    it('reopens the MetaMask Pay deposit screen at its amount for a predictKalshiDeposit transfer', async () => {
       addPayDepositSession({
         transactionId: 'tx-1',
         venueId: VENUE_ID,
@@ -413,16 +415,15 @@ describe('useDepositFlow', () => {
         },
       });
 
-      await continueWithPendingTransfer();
+      await continueWithPendingTransfer(TransactionType.predictKalshiDeposit);
 
       expect(mockNavigateToConfirmation).toHaveBeenCalledWith({
-        launchedFrom: ConfirmationLaunchSource.PredictNextDeposit,
         amount: AMOUNT,
       });
     });
 
-    it('presents any other pending transfer in the bottom sheet', async () => {
-      await continueWithPendingTransfer();
+    it('presents a tokenMethodTransfer pending transfer in the bottom sheet', async () => {
+      await continueWithPendingTransfer(TransactionType.tokenMethodTransfer);
 
       expect(mockNavigateToConfirmation).toHaveBeenCalledWith({
         forceBottomSheet: true,

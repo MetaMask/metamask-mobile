@@ -696,29 +696,6 @@ describe('useTransactionConfirm', () => {
       expect(mockNavigate).not.toHaveBeenCalled();
     });
 
-    it('navigates back instead of Activity for a token transfer launched from the PredictNext deposit', async () => {
-      useFullScreenConfirmationMock.mockReturnValue({
-        isFullScreenConfirmation: true,
-      });
-      useParamsMock.mockReturnValue({
-        launchedFrom: ConfirmationLaunchSource.PredictNextDeposit,
-      });
-      useTransactionMetadataRequestMock.mockReturnValue({
-        id: transactionIdMock,
-        chainId: '0x2105',
-        type: TransactionType.tokenMethodTransfer,
-      } as unknown as TransactionMeta);
-
-      const { result } = renderHook();
-
-      await act(async () => {
-        await result.current.onConfirm();
-      });
-
-      expect(mockGoBack).toHaveBeenCalledTimes(1);
-      expect(mockNavigate).not.toHaveBeenCalled();
-    });
-
     it('defers money account deposit navigation until requested', async () => {
       useTransactionMetadataRequestMock.mockReturnValue({
         id: transactionIdMock,

@@ -50,6 +50,7 @@ export const GO_BACK_TYPES = [
   TransactionType.perpsLighterWithdraw,
   TransactionType.predictClaim,
   TransactionType.predictDeposit,
+  TransactionType.predictKalshiDeposit,
   TransactionType.predictWithdraw,
 ];
 
@@ -216,8 +217,6 @@ export function useTransactionConfirm() {
           { pop: true },
         );
       }
-    } else if (launchedFrom === ConfirmationLaunchSource.PredictNextDeposit) {
-      navigation.goBack();
     } else if (
       isFullScreenConfirmation &&
       !hasTransactionType(transactionMetadata, GO_BACK_TYPES)
