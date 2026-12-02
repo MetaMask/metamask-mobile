@@ -19,6 +19,7 @@ import {
   type PositionLines,
   type PositionLineColors,
   type ChartRangeSettlePayload,
+  type TradeMarker,
 } from '../../../Charts/AdvancedChart/AdvancedChart.types';
 import { useTheme } from '../../../../../util/theme';
 import type { Colors } from '../../../../../util/theme/models';
@@ -33,6 +34,7 @@ import { playImpact, ImpactMoment } from '../../../../../util/haptics';
 import IndicatorBar from '../../../Charts/AdvancedChart/IndicatorBar';
 import { MAPicker } from '../../../Charts/AdvancedChart/MAPickerSheet';
 import { usePerpsChartIndicators } from '../../hooks/usePerpsChartIndicators';
+import { usePerpsMarketFills } from '../../hooks/usePerpsMarketFills';
 import { usePerpsAdvancedChartAdapter } from '../../hooks/usePerpsAdvancedChartAdapter';
 import TradingViewChart, {
   type OhlcData,
@@ -257,6 +259,19 @@ const PerpsAdvancedChart: React.FC<PerpsAdvancedChartProps> = ({
     trackMAPickerOpened,
   } = usePerpsChartIndicators(symbol);
   const [isMAPickerOpen, setIsMAPickerOpen] = useState(false);
+  const { fills } = usePerpsMarketFills({ symbol });
+  // Buy/sell circles for the user's fills, shown with the indicators (treatment).
+  const tradeMarkers = useMemo<TradeMarker[] | undefined>(
+    () =>
+      isIndicatorsEnabled
+        ? fills.map((fill) => ({
+            id: fill.fillId ?? `${fill.orderId}-${fill.timestamp}`,
+            time: fill.timestamp,
+            intent: fill.side === 'buy' ? 'enter' : 'exit',
+          }))
+        : undefined,
+    [fills, isIndicatorsEnabled],
+  );
   const handleMAPress = (): void => {
     trackMAPickerOpened();
     if (inlineMAPicker) {
@@ -666,6 +681,7 @@ const PerpsAdvancedChart: React.FC<PerpsAdvancedChartProps> = ({
       skeletonVariant="candles"
       positionLines={positionLines}
       positionLineColors={positionLineColors}
+      tradeMarkers={tradeMarkers}
       rnBackedPagination={{ enabled: true }}
       onFetchOlderBarsRequest={handleFetchOlderBarsRequest}
       onCrosshairMove={handleCrosshairMove}

@@ -38,6 +38,11 @@ jest.mock('../../../hooks/usePerpsChartIndicators', () => ({
   usePerpsChartIndicators: () => mockIndicators,
 }));
 
+const mockFills = jest.fn();
+jest.mock('../../../hooks/usePerpsMarketFills', () => ({
+  usePerpsMarketFills: () => ({ fills: mockFills() }),
+}));
+
 const mockAdvancedChart = jest.fn<React.ReactNode, [unknown]>(() => null);
 const mockUsePerpsAdvancedChartAdapter = jest.fn();
 const mockTradingViewChart = jest.fn<React.ReactNode, [unknown]>(() => null);
@@ -134,6 +139,7 @@ describe('PerpsAdvancedChart', () => {
     mockIndicators.isEnabled = false;
     mockIndicators.chartIndicators = [];
     mockIndicators.showVolume = true;
+    mockFills.mockReturnValue([]);
     mockUsePerpsAdvancedChartAdapter.mockReturnValue(mockAdapterResult);
   });
 
@@ -155,6 +161,33 @@ describe('PerpsAdvancedChart', () => {
       }),
     );
     expect(screen.queryByLabelText('RSI')).toBeNull();
+  });
+
+  describe('trade markers', () => {
+    const fills = [
+      { fillId: 'f1', orderId: 'o1', side: 'buy', timestamp: 1000 },
+      { orderId: 'o2', side: 'sell', timestamp: 2000 },
+    ];
+
+    it('shows buys as enter and sells as exit in treatment', () => {
+      mockIndicators.isEnabled = true;
+      mockFills.mockReturnValue(fills);
+
+      renderChart();
+
+      expect(advancedChartProps().tradeMarkers).toEqual([
+        { id: 'f1', time: 1000, intent: 'enter' },
+        { id: 'o2-2000', time: 2000, intent: 'exit' },
+      ]);
+    });
+
+    it('shows no markers in control', () => {
+      mockFills.mockReturnValue(fills);
+
+      renderChart();
+
+      expect(advancedChartProps().tradeMarkers).toBeUndefined();
+    });
   });
 
   describe('indicators treatment', () => {
