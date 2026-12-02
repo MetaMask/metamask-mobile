@@ -262,6 +262,13 @@ app/components/UI/Money/components/MoneyCardTiltAnimation/ @MetaMask/card
 app/components/UI/Money/components/MoneyCardFlipAnimation/ @MetaMask/card
 app/components/UI/Money/utils/moneyMetaMaskCardMode.ts     @MetaMask/card
 app/components/UI/Money/utils/moneyMetaMaskCardMode.test.ts @MetaMask/card
+# Money 2-step verification. Must stay below **/Money/** — last matching pattern wins.
+app/components/UI/Money/components/MoneyMfa/       @MetaMask/mfa-team @MetaMask/earn
+app/components/UI/Money/Views/MoneyMfaIntroView/   @MetaMask/mfa-team @MetaMask/earn
+app/components/UI/Money/hooks/useMoneyMfa*         @MetaMask/mfa-team @MetaMask/earn
+app/lib/Money/mfa/                                 @MetaMask/mfa-team @MetaMask/earn
+app/core/MpcMoneyKeyring/                          @MetaMask/mfa-team
+app/util/identity/mfa/                             @MetaMask/mfa-team
 app/components/Views/Homepage/Sections/Cash/ @MetaMask/earn
 **/EarnSection/**    @MetaMask/earn
 
