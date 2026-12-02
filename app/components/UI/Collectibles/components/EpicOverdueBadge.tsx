@@ -13,7 +13,7 @@ import {
 } from '../utils/epicHuntGauge';
 import { CapsuleGlass } from '../../primitives/CapsuleGlass';
 import { View } from '../../primitives/View';
-import { useTheme } from '../../../../../util/theme';
+import { useTheme } from '../../../../util/theme';
 import FireFillSvg from '../../../../images/fire-fill.svg';
 
 interface Props {

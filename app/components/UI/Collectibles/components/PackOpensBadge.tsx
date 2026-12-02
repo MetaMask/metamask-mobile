@@ -10,7 +10,7 @@ import { collectiblesTestIds } from '../Collectibles.testIds';
 import { View } from '../../primitives/View';
 import { CapsuleGlass } from '../../primitives/CapsuleGlass';
 import FireFillSvg from '../../../../images/fire-fill.svg';
-import { useTheme } from '../../../../../util/theme';
+import { useTheme } from '../../../../util/theme';
 
 const flameThreshold = 20_000;
 
