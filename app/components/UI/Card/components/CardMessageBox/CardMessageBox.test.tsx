@@ -73,9 +73,11 @@ jest.mock('../../../../../../locales/i18n', () => ({
       'card.card_home.messages.setup_incomplete.descriptions.funding':
         'Approve funding so you can start spending.',
       'card.card_home.messages.setup_incomplete.descriptions.rejected':
-        'Continue to see details or contact support.',
+        'See details or contact support if you have questions.',
       'card.card_home.messages.setup_incomplete.confirm_button_label':
         'Continue',
+      'card.card_home.messages.setup_incomplete.rejected_confirm_button_label':
+        'See details',
     };
     let value = mockStrings[key] || key;
     if (params) {
@@ -430,22 +432,34 @@ describe('CardMessageBox', () => {
   describe('SetupIncomplete warning', () => {
     const finishTitle = 'Finish setting up your card';
     it.each([
-      ['contact', finishTitle, 'Add your contact details to continue.'],
-      ['kyc', finishTitle, 'Verify your identity to continue.'],
+      [
+        'contact',
+        finishTitle,
+        'Add your contact details to continue.',
+        'Continue',
+      ],
+      ['kyc', finishTitle, 'Verify your identity to continue.', 'Continue'],
       [
         'expected_spend',
         finishTitle,
         'Tell us how you plan to use your card to continue.',
+        'Continue',
       ],
-      ['funding', finishTitle, 'Approve funding so you can start spending.'],
+      [
+        'funding',
+        finishTitle,
+        'Approve funding so you can start spending.',
+        'Continue',
+      ],
       [
         'rejected',
         "We couldn't complete your card application",
-        'Continue to see details or contact support.',
+        'See details or contact support if you have questions.',
+        'See details',
       ],
     ] as const)(
       'describes the %s setup step and continues',
-      (step, title, description) => {
+      (step, title, description, buttonLabel) => {
         const { getByText, getByTestId } = renderWithProvider(() => (
           <CardMessageBox
             messageType={CardMessageBoxType.SetupIncomplete}
@@ -456,6 +470,7 @@ describe('CardMessageBox', () => {
 
         expect(getByText(title)).toBeOnTheScreen();
         expect(getByText(description)).toBeOnTheScreen();
+        expect(getByTestId('confirm-button')).toHaveTextContent(buttonLabel);
 
         fireEvent.press(getByTestId('confirm-button'));
         expect(mockOnConfirm).toHaveBeenCalledTimes(1);

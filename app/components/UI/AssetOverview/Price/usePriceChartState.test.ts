@@ -220,6 +220,88 @@ describe('usePriceChartState', () => {
     expect(result.current.displayPrice).toBe(77);
   });
 
+  describe('line chart realtime point', () => {
+    const NOW = Date.parse('2026-12-02T07:09:41Z');
+    const CANDLE_OPEN = Date.parse('2026-12-02T07:00:00Z');
+    const linePrices: [string, number][] = [
+      [String(Date.parse('2026-12-02T07:05:00Z')), 107.2],
+      [String(Date.parse('2026-12-02T07:08:30Z')), 107.3],
+    ];
+
+    beforeEach(() => {
+      jest.useFakeTimers({ now: NOW });
+      flags.wsEnabled = true;
+      jest.mocked(useSelector).mockImplementation((selector: unknown) => {
+        if (selector === selectTokenDetailsOhlcvWsEnabled) return true;
+        if (selector === selectTokenDetailsTechnicalIndicatorsEnabled) {
+          return false;
+        }
+        if (selector === selectTokenOverviewChartType) return ChartType.Line;
+        if (selector === selectTokenOverviewChartInterval) return '15m';
+        if (selector === selectTokenIndicators) return persisted.indicators;
+        if (typeof selector === 'function') {
+          return selector({ user: { appTheme: 'light' } });
+        }
+        return undefined;
+      });
+      mockUseOHLCVRealtime.mockReturnValue({
+        latestBar: {
+          timestamp: CANDLE_OPEN / 1000,
+          open: 107.1,
+          high: 107.4,
+          low: 107.0,
+          close: 107.36,
+          volume: 1,
+        },
+      });
+    });
+
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    it('stamps the live close at the current time instead of the candle open time', () => {
+      const { result } = renderHook(() =>
+        usePriceChartState({
+          ...paramsFor('usd', ASSET_A),
+          prices: linePrices,
+        }),
+      );
+
+      const last = result.current.distributedRealtimePrices.at(-1);
+      expect(Number(last?.[0])).toBe(NOW);
+      expect(last?.[1]).toBe(107.36);
+    });
+
+    it('never places the live point before earlier historical points', () => {
+      const { result } = renderHook(() =>
+        usePriceChartState({
+          ...paramsFor('usd', ASSET_A),
+          prices: linePrices,
+        }),
+      );
+
+      const timestamps = result.current.distributedRealtimePrices.map((p) =>
+        Number(p[0]),
+      );
+      expect(timestamps).toStrictEqual([...timestamps].sort((a, b) => a - b));
+      expect(timestamps.at(-1)).toBeGreaterThan(CANDLE_OPEN);
+    });
+
+    it('keeps the last historical timestamp when it is ahead of the device clock', () => {
+      const aheadTs = NOW + 60_000;
+      const { result } = renderHook(() =>
+        usePriceChartState({
+          ...paramsFor('usd', ASSET_A),
+          prices: [linePrices[0], [String(aheadTs), 107.3]],
+        }),
+      );
+
+      const last = result.current.distributedRealtimePrices.at(-1);
+      expect(Number(last?.[0])).toBe(aheadTs);
+    });
+  });
+
   it('does not start another visibility trace when the candle series becomes empty', () => {
     const { rerender } = renderHook(
       (props: UsePriceChartStateParams) => usePriceChartState(props),

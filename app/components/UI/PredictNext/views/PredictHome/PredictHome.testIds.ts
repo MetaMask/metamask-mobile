@@ -18,6 +18,8 @@ export const PredictHomeTestIds = {
   SCROLL: 'predict-next-home-scroll',
   BALANCE: 'predict-next-home-balance',
   BALANCE_AMOUNT: 'predict-next-home-balance-amount',
+  /** The PnL and available-balance line, shown while Positions are open. */
+  BALANCE_PNL: 'predict-next-home-balance-pnl',
   BALANCE_LOADING: 'predict-next-home-balance-loading',
   BALANCE_ERROR: 'predict-next-home-balance-error',
   BALANCE_RETRY: 'predict-next-home-balance-retry',
@@ -26,6 +28,7 @@ export const PredictHomeTestIds = {
   ACTIONS: 'predict-next-home-portfolio-actions',
   DIVIDER: 'predict-next-home-divider',
   POSITIONS: 'predict-next-home-positions',
+  POSITIONS_BADGE: 'predict-next-home-positions-badge',
   ADD_FUNDS: 'predict-next-home-add-funds',
   WITHDRAW: 'predict-next-home-withdraw',
   HOME_TRENDING: 'predict-next-home-trending',

@@ -328,7 +328,7 @@ const BridgeView = () => {
         endAccessory: showLimitTabNewDot ? (
           <BadgeStatus
             status={BadgeStatusStatus.Active}
-            twClassName="absolute top-0.5 -right-3"
+            className="absolute -right-3 top-0.5"
             testID={BridgeViewSelectorsIDs.LIMIT_TAB_NEW_DOT}
             accessibilityLabel={strings('bridge.tabs.new_badge')}
           />
@@ -345,7 +345,7 @@ const BridgeView = () => {
         endAccessory: showRecurringTabNewDot ? (
           <BadgeStatus
             status={BadgeStatusStatus.Active}
-            twClassName="absolute top-0.5 -right-3"
+            className="absolute -right-3 top-0.5"
             testID={BridgeViewSelectorsIDs.RECURRING_TAB_NEW_DOT}
             accessibilityLabel={strings('bridge.tabs.new_badge')}
           />
