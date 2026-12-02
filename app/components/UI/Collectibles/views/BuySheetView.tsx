@@ -131,7 +131,7 @@ export function BuySheetView({ name, priceUsd, onDismiss }: Props) {
       target: {
         tokenAddress: selectedPayToken.address,
         tokenSymbol: selectedPayToken.symbol,
-        tokenName: selectedPayToken.name,
+        tokenName: selectedPayToken.name ?? selectedPayToken.symbol,
         chain,
       },
       analyticsContext: { source: 'asset_details' },
