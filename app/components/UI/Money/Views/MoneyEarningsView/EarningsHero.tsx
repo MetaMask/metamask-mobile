@@ -1,12 +1,10 @@
 import React from 'react';
 import {
   Box,
-  FontWeight,
   Skeleton,
   Text,
   TextColor,
   TextVariant,
-  FontFamily,
 } from '@metamask/design-system-react-native';
 import { typography } from '@metamask/design-tokens';
 import I18n, { strings } from '../../../../../../locales/i18n';
@@ -15,6 +13,7 @@ import type { InterestHistoryGranularity } from '../../types/moneyInterestHistor
 import { formatSignedUsdWithThreshold } from '../../utils/moneyFormatFiat';
 import { MoneyEarningsViewTestIds } from './MoneyEarningsView.testIds';
 import { isCrossYearRange } from './EarningsChart.utils';
+import EarningsMetricHero from './EarningsMetricHero';
 
 const HERO_TOTAL_SKELETON_HEIGHT = typography.sAmountDisplayLg.lineHeight;
 const HERO_TOTAL_SKELETON_WIDTH = 120;
@@ -73,7 +72,7 @@ const formatPeriodDateRange = (
 const EarningsHero = (props: EarningsHeroProps): React.ReactElement => {
   if (props.isLoading) {
     return (
-      <Box testID={MoneyEarningsViewTestIds.HERO} twClassName="gap-1">
+      <Box testID={MoneyEarningsViewTestIds.HERO} className="gap-1">
         <Text variant={TextVariant.BodySm} color={TextColor.TextAlternative}>
           {strings('money.earnings.total_earned')}
         </Text>
@@ -101,35 +100,23 @@ const EarningsHero = (props: EarningsHeroProps): React.ReactElement => {
   } = props;
   const color =
     totalEarnedUsd > 0 ? TextColor.SuccessDefault : TextColor.TextDefault;
+  const periodDateRange = formatPeriodDateRange(
+    periodStart,
+    periodEndExclusive,
+    periodGranularity,
+    rangeStart,
+    rangeEndExclusive,
+  );
 
   return (
-    <Box testID={MoneyEarningsViewTestIds.HERO} twClassName="gap-1">
-      <Text variant={TextVariant.BodySm} color={TextColor.TextAlternative}>
-        {strings('money.earnings.total_earned')}
-      </Text>
-      <Text
-        testID={MoneyEarningsViewTestIds.HERO_TOTAL}
-        variant={TextVariant.AmountDisplayLg}
-        fontFamily={FontFamily.Hero}
-        fontWeight={FontWeight.Bold}
-        color={color}
-      >
-        {formatSignedUsdWithThreshold(totalEarnedUsd)}
-      </Text>
-      <Text
-        testID={MoneyEarningsViewTestIds.HERO_PERIOD_DATE}
-        variant={TextVariant.BodyMd}
-        color={TextColor.TextAlternative}
-      >
-        {formatPeriodDateRange(
-          periodStart,
-          periodEndExclusive,
-          periodGranularity,
-          rangeStart,
-          rangeEndExclusive,
-        )}
-      </Text>
-    </Box>
+    <EarningsMetricHero
+      testID={MoneyEarningsViewTestIds.HERO}
+      label={strings('money.earnings.total_earned')}
+      value={formatSignedUsdWithThreshold(totalEarnedUsd)}
+      valueColor={color}
+      valueTestID={MoneyEarningsViewTestIds.HERO_TOTAL}
+      supportingText={periodDateRange}
+    />
   );
 };
 

@@ -370,6 +370,8 @@ export type CardAlertType =
   | 'card_provisioning'
   /** Cardholder zeroed their on-chain allowance; the card needs re-approval. */
   | 'allowance_revoked'
+  /** Cardholder has a card, but Immersve asks them to verify their identity again. */
+  | 'kyc_action_required'
   | 'close_to_spending_limit'
   | 'limited_allowance';
 
@@ -419,6 +421,8 @@ export interface CardHomeData {
   actions: CardAction[];
   delegationSettings: DelegationSettingsResponse | null;
   externalWalletPriority?: CardWalletExternalPriorityResponse[];
+  /** Region for support routing. Not account.countryOfResidence, which drives residency geo-blocking. */
+  supportRegion?: string | null;
 }
 
 export function emptyCardHomeData(): CardHomeData {
@@ -432,6 +436,7 @@ export function emptyCardHomeData(): CardHomeData {
     alerts: [],
     actions: [],
     delegationSettings: null,
+    supportRegion: null,
   };
 }
 

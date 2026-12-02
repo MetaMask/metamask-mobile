@@ -141,7 +141,7 @@ describe('HeaderCompactStandard', () => {
       const { getByTestId } = render(
         <HeaderCompactStandard
           title="Test Title"
-          titleProps={{ testID: TITLE_TEST_ID, twClassName: 'text-left' }}
+          titleProps={{ testID: TITLE_TEST_ID, className: 'text-left' }}
         />,
       );
 

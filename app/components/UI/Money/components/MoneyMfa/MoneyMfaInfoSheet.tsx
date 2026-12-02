@@ -51,10 +51,10 @@ const MoneyMfaInfoSheet = forwardRef<BottomSheetRef, MoneyMfaInfoSheetProps>(
         keyboardAvoidingViewEnabled={false}
       >
         <BottomSheetHeader onClose={onClose} />
-        <Box twClassName="px-4 pb-4 gap-6">
-          <Box twClassName="items-center gap-3">
+        <Box className="gap-6 px-4 pb-4">
+          <Box className="items-center gap-3">
             {icon}
-            <Text variant={TextVariant.HeadingMd} twClassName="text-center">
+            <Text variant={TextVariant.HeadingMd} className="text-center">
               {title}
             </Text>
             <Text
@@ -64,7 +64,7 @@ const MoneyMfaInfoSheet = forwardRef<BottomSheetRef, MoneyMfaInfoSheetProps>(
               {description}
             </Text>
           </Box>
-          <Box twClassName="gap-3">{children}</Box>
+          <Box className="gap-3">{children}</Box>
         </Box>
       </BottomSheet>
     );
