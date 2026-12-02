@@ -495,7 +495,7 @@ describe('ProSubscription', () => {
       expectProHubReplacesSubscriptionModal();
     });
 
-    it('keeps the success screen when the refresh returns no membership', async () => {
+    it('lets the user close checkout when the refresh returns no membership', async () => {
       mockGetSubscriptions.mockResolvedValue([]);
       const { getByTestId } = render(<ProSubscription />);
 
@@ -508,6 +508,8 @@ describe('ProSubscription', () => {
         strings('pro_subscription.success.continue_error'),
       );
       expect(mockDispatch).not.toHaveBeenCalled();
+      fireEvent.press(getByTestId(ProSubscriptionTestIds.CLOSE_BUTTON));
+      expect(mockGoBack).toHaveBeenCalledTimes(1);
     });
 
     it.each([

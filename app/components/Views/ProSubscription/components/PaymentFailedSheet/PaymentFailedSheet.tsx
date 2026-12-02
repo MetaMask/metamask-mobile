@@ -1,4 +1,10 @@
-import React, { useCallback, useEffect, useMemo, useRef } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+} from 'react';
 import { Modal, Platform } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { FullWindowOverlay } from 'react-native-screens';
@@ -71,6 +77,14 @@ const PaymentFailedSheet = ({
   const tw = useTailwind();
   const sheetRef = useRef<BottomSheetRef>(null);
   const tryAgainRef = useRef(false);
+  // The close callback runs after the dismiss animation, with the transition
+  // from the tap. This ref holds the latest one, so a plan that ends mid-dismiss
+  // skips Add money. Layout effect updates it before that callback can run.
+  const latestTransitionRef = useRef(transition);
+
+  useLayoutEffect(() => {
+    latestTransitionRef.current = transition;
+  }, [transition]);
 
   useEffect(() => {
     playNotification(NotificationMoment.Error).catch(() => undefined);
@@ -80,7 +94,7 @@ const PaymentFailedSheet = ({
     (runPrimaryAction: boolean) => {
       sheetRef.current?.onCloseBottomSheet(() => {
         onClose();
-        if (!runPrimaryAction) {
+        if (!runPrimaryAction || latestTransitionRef.current !== transition) {
           return;
         }
         if (transition === ProvisionalPaymentTransition.Ended) {

@@ -155,21 +155,57 @@ describe('PaymentFailedSheet', () => {
     });
   });
 
-  it('explains that the membership did not start and opens Join again', () => {
-    const { getByText } = renderWithProvider(
+  it('skips Add money if the plan ends during dismissal', () => {
+    mockOnCloseBottomSheet.mockImplementationOnce(() => undefined);
+    const { getByTestId, rerender } = renderWithProvider(
+      <PaymentFailedSheet
+        transition={ProvisionalPaymentTransition.Failed}
+        onClose={mockOnClose}
+      />,
+    );
+    fireEvent.press(getByTestId(PaymentFailedSheetTestIds.TRY_AGAIN));
+    const [finishDismissal] = mockOnCloseBottomSheet.mock.calls[0];
+
+    rerender(
+      <PaymentFailedSheet
+        transition={ProvisionalPaymentTransition.Ended}
+        onClose={mockOnClose}
+      />,
+    );
+    act(() => finishDismissal?.());
+
+    expect(mockOnClose).toHaveBeenCalledTimes(1);
+    expect(mockNavigate).not.toHaveBeenCalled();
+  });
+
+  it('renders the ended membership copy', () => {
+    const { getByTestId } = renderWithProvider(
       <PaymentFailedSheet
         transition={ProvisionalPaymentTransition.Ended}
         onClose={mockOnClose}
       />,
     );
 
-    expect(
-      getByText(strings('pro_subscription.payment.ended_title')),
-    ).toBeOnTheScreen();
-    expect(
-      getByText(strings('pro_subscription.payment.ended_body')),
-    ).toBeOnTheScreen();
-    fireEvent.press(getByText(strings('pro_subscription.payment.join_again')));
+    expect(getByTestId(PaymentFailedSheetTestIds.TITLE)).toHaveTextContent(
+      strings('pro_subscription.payment.ended_title'),
+    );
+    expect(getByTestId(PaymentFailedSheetTestIds.BODY)).toHaveTextContent(
+      strings('pro_subscription.payment.ended_body'),
+    );
+    expect(getByTestId(PaymentFailedSheetTestIds.TRY_AGAIN)).toHaveTextContent(
+      strings('pro_subscription.payment.join_again'),
+    );
+  });
+
+  it('opens checkout when Join again is pressed', () => {
+    const { getByTestId } = renderWithProvider(
+      <PaymentFailedSheet
+        transition={ProvisionalPaymentTransition.Ended}
+        onClose={mockOnClose}
+      />,
+    );
+
+    fireEvent.press(getByTestId(PaymentFailedSheetTestIds.TRY_AGAIN));
 
     expect(mockOnClose).toHaveBeenCalledTimes(1);
     expect(mockNavigate).toHaveBeenCalledTimes(1);

@@ -263,11 +263,10 @@ const ProSubscription = () => {
       style={tw.style('flex-1 bg-background-default')}
       edges={SAFE_AREA_EDGES}
     >
-      {/* Close button sits above Benefits. Success has no close button, so
-          the header keeps its height and the content stays aligned. */}
       <Box className="flex-row items-center justify-end px-4 pb-8 pt-4">
-        {currentScreen === ProSubscriptionScreen.Benefits ? (
+        {currentScreen === ProSubscriptionScreen.Benefits || continueError ? (
           <ButtonIcon
+            accessibilityLabel={strings('navigation.close')}
             iconName={IconName.Close}
             size={ButtonIconSize.Md}
             onPress={handleClose}
