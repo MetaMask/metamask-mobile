@@ -658,7 +658,7 @@ describeForPlatforms('Wallet', () => {
             body: { type: 'string', value: 'Growth banner body' },
             campaign_name: { type: 'string', value: 'Wallet home campaign' },
           },
-        } as unknown as Banner,
+        },
       ],
     });
 
@@ -728,7 +728,7 @@ describeForPlatforms('Wallet', () => {
         funded = false,
       } = options;
       return renderComponentViewScreen(
-        Wallet as unknown as React.ComponentType,
+        Wallet,
         { name: Routes.WALLET_VIEW },
         {
           state: initialStateWallet({ deterministicFiat: true })
@@ -754,7 +754,7 @@ describeForPlatforms('Wallet', () => {
               ...(checklistStep !== undefined
                 ? onboardingChecklistOverrides(checklistStep)
                 : {}),
-            } as unknown as Record<string, unknown>)
+            })
             .build(),
           routeMessenger: createMockRouteMessenger(),
         },
