@@ -100,21 +100,6 @@ export abstract class BaseLoginHandler {
   }
 
   /**
-   * Get the provider-issued ID token (Google or Apple) bound to this handler's nonce.
-   *
-   * Unlike login(), this does not exchange the token with the auth server and
-   * does not touch any seedless or OAuth state. Handlers that support it override this.
-   *
-   * @returns The provider ID token.
-   */
-  async getProviderIdToken(): Promise<string> {
-    throw new OAuthError(
-      `${this.authConnection}: provider ID token is not supported on this platform`,
-      OAuthErrorType.UnsupportedPlatform,
-    );
-  }
-
-  /**
    * Get the auth token request data
    *
    * @param params - The params from the login handler

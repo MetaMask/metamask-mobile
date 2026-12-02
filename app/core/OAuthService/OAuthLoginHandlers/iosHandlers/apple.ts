@@ -55,30 +55,6 @@ export class IosAppleLoginHandler extends BaseLoginHandler {
   }
 
   /**
-   * Returns the Apple identity token whose nonce claim is this handler's nonce.
-   * Uses its own sign-in call so the normal login() request is unchanged.
-   *
-   * @returns The Apple identity token.
-   */
-  async getProviderIdToken(): Promise<string> {
-    try {
-      const credential = await signInAsync({
-        requestedScopes: this.#scope,
-        nonce: this.nonce,
-      });
-      if (!credential.identityToken) {
-        throw new OAuthError(
-          'handleIosAppleLogin: Missing identity token',
-          OAuthErrorType.AppleLoginError,
-        );
-      }
-      return credential.identityToken;
-    } catch (error) {
-      this.#throwSignInError(error);
-    }
-  }
-
-  /**
    * This method is used to login with apple via expo-apple-authentication.
    *
    * @returns LoginHandlerIdTokenResult

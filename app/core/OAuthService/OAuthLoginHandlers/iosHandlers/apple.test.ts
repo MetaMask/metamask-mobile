@@ -1,10 +1,6 @@
-import {
-  AppleAuthenticationScope,
-  signInAsync,
-} from 'expo-apple-authentication';
+import { signInAsync } from 'expo-apple-authentication';
 import { Web3AuthNetwork } from '@metamask/seedless-onboarding-controller';
 import { AuthConnection } from '../../OAuthInterface';
-import { OAuthErrorType } from '../../error';
 import { IosAppleLoginHandler } from './apple';
 
 jest.mock('expo-apple-authentication', () => ({
@@ -29,52 +25,6 @@ describe('IosAppleLoginHandler', () => {
       authServerUrl: 'https://auth.example.com',
       web3AuthNetwork: Web3AuthNetwork.Mainnet,
       nonce: 'recovery-nonce',
-    });
-  });
-
-  describe('getProviderIdToken', () => {
-    it('returns the Apple identity token bound to the handler nonce', async () => {
-      mockSignInAsync.mockResolvedValue({
-        identityToken: 'apple-id-token',
-      } as never);
-
-      const idToken = await handler.getProviderIdToken();
-
-      expect(mockSignInAsync).toHaveBeenCalledWith({
-        requestedScopes: [
-          AppleAuthenticationScope.FULL_NAME,
-          AppleAuthenticationScope.EMAIL,
-        ],
-        nonce: 'recovery-nonce',
-      });
-      expect(idToken).toBe('apple-id-token');
-    });
-
-    it('throws AppleLoginError when identityToken is missing', async () => {
-      mockSignInAsync.mockResolvedValue({ identityToken: null } as never);
-
-      await expect(handler.getProviderIdToken()).rejects.toMatchObject({
-        code: OAuthErrorType.AppleLoginError,
-      });
-    });
-
-    it('normalizes ERR_REQUEST_CANCELED to UserCancelled', async () => {
-      const cancelError = Object.assign(new Error('The user canceled'), {
-        code: 'ERR_REQUEST_CANCELED',
-      });
-      mockSignInAsync.mockRejectedValue(cancelError);
-
-      await expect(handler.getProviderIdToken()).rejects.toMatchObject({
-        code: OAuthErrorType.UserCancelled,
-      });
-    });
-
-    it('wraps unexpected Apple sign-in errors in AppleLoginError', async () => {
-      mockSignInAsync.mockRejectedValue(new Error('Keychain failure'));
-
-      await expect(handler.getProviderIdToken()).rejects.toMatchObject({
-        code: OAuthErrorType.AppleLoginError,
-      });
     });
   });
 
