@@ -27,6 +27,13 @@ const assets = [
     address: MUSD_TOKEN_ADDRESS,
     chainId: CHAIN_IDS.MAINNET,
     decimals: 6,
+    rawBalance: '0x2faf080',
+    symbol: 'mUSD',
+  },
+  {
+    address: MUSD_TOKEN_ADDRESS,
+    chainId: CHAIN_IDS.MONAD,
+    decimals: 6,
     rawBalance: '0xf4240',
     symbol: 'mUSD',
   },
@@ -35,6 +42,7 @@ const assets = [
 const supportedTokens = [
   { address: ETH_USDC, chainId: CHAIN_IDS.MAINNET, name: 'USDC' },
   { address: MUSD_TOKEN_ADDRESS, chainId: CHAIN_IDS.MAINNET, name: 'mUSD' },
+  { address: MUSD_TOKEN_ADDRESS, chainId: CHAIN_IDS.MONAD, name: 'mUSD' },
 ];
 
 describe('useQuickDepositStablecoins', () => {
@@ -56,11 +64,12 @@ describe('useQuickDepositStablecoins', () => {
     expect(result.current?.symbol).toBe('USDC');
   });
 
-  it('picks mUSD when only mUSD is allowed, even with more USDC', () => {
+  it('picks mUSD on the Money account chain when only mUSD is allowed', () => {
     const { result } = renderHook(() =>
       useQuickDepositStablecoins({ musdOnly: true }),
     );
 
     expect(result.current?.symbol).toBe('mUSD');
+    expect(result.current?.preferredPaymentToken.chainId).toBe(CHAIN_IDS.MONAD);
   });
 });

@@ -127,7 +127,7 @@ const ProfilerManager: React.FC<ProfilerManagerProps> = ({
 
             <Box className="mb-3 flex-row items-center">
               <Box
-                twClassName={`w-2 h-2 rounded-full mr-2 ${
+                className={`mr-2 size-2 rounded-full ${
                   isRecording ? 'bg-error-default' : 'bg-primary-default'
                 }`}
               />

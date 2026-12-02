@@ -12,6 +12,16 @@ export const collectiblesTestIds = {
   landingHero: 'collectibles-landing-hero',
   landingSection: (name: string) => `collectibles-landing-section-${name}`,
   popularView: 'collectibles-popular-view',
+  packCarousel: 'collectibles-pack-carousel',
+  packCarouselCarousel: 'collectibles-pack-carousel-carousel',
+  packCarouselName: 'collectibles-pack-carousel-name',
+  packCarouselMeta: 'collectibles-pack-carousel-meta',
+  packCarouselOpenButton: 'collectibles-pack-carousel-open',
+  packCarouselPack: (code: string) => `collectibles-pack-carousel-pack-${code}`,
+  packCarouselPackArt: (code: string) =>
+    `collectibles-pack-carousel-art-${code}`,
+  packCarouselPackArtFallback: (code: string) =>
+    `collectibles-pack-carousel-pack-art-fallback-${code}`,
   packsView: 'collectibles-packs-view',
   collectionView: 'collectibles-collection-view',
   marketplaceView: 'collectibles-marketplace-view',

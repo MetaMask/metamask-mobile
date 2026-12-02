@@ -229,6 +229,10 @@
             "moonpay": null
           }
         },
+        "MfaRecoveryController": {
+          "lockId": null,
+          "pendingOperation": null
+        },
         "MoneyAccountController": {
           "defaultMoneyAccountId": null,
           "moneyAccounts": {}
@@ -733,11 +737,6 @@
         "SubscriptionController": {
           "subscriptions": [],
           "trialedProducts": []
-        },
-        "TokensController": {
-          "allDetectedTokens": {},
-          "allIgnoredTokens": {},
-          "allTokens": {}
         },
         "TransactionController": {
           "methodData": {},
