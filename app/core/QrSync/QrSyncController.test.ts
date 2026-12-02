@@ -452,8 +452,14 @@ describe('QrSyncController', () => {
   });
 
   describe('cancelSession', () => {
-    it('does nothing when no wallet client is attached', () => {
-      const controller = buildController();
+    it('clears local state when no wallet client is attached', () => {
+      const controller = new QrSyncController({
+        messenger: buildMessenger(),
+        keyManager: {} as IKeyManager,
+        relayUrl: TEST_RELAY_URL,
+        getIsOnboardingCompleted: () => false,
+        state: { phase: QrSyncPhases.COMPLETED },
+      });
 
       controller.cancelSession();
 
