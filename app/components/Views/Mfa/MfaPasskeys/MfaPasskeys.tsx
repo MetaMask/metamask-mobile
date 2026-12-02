@@ -56,8 +56,6 @@ const MfaPasskeys = () => {
       return;
     }
 
-    await syncRecovery('passkey', ADD_PASSKEY_REASON);
-
     toastRef?.current?.showToast({
       variant: ToastVariants.Icon,
       labelOptions: [{ label: strings('mfa.settings.passkey_added') }],
@@ -65,6 +63,8 @@ const MfaPasskeys = () => {
       iconColor: theme.colors.success.default,
       hasNoTimeout: false,
     });
+
+    await syncRecovery('passkey', ADD_PASSKEY_REASON);
   };
 
   return (

@@ -95,8 +95,6 @@ const MfaSettings = () => {
       return;
     }
 
-    await syncRecovery(method, { operation: ADD_OPERATIONS[method] });
-
     toastRef?.current?.showToast({
       variant: ToastVariants.Icon,
       labelOptions: [{ label: strings(ADD_SUCCESS_MESSAGE_KEYS[method]) }],
@@ -104,6 +102,8 @@ const MfaSettings = () => {
       iconColor: theme.colors.success.default,
       hasNoTimeout: false,
     });
+
+    await syncRecovery(method, { operation: ADD_OPERATIONS[method] });
   };
 
   const add = async (method: MfaMethod) => {
