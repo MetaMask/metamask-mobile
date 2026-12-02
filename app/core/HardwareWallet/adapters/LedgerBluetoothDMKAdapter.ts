@@ -629,9 +629,11 @@ export class LedgerBluetoothDMKAdapter implements HardwareWalletAdapter {
         error.code === ErrorCode.DeviceMultipleConnected
       ) {
         // The rebind guard in connectLedgerDmkHardware rejects a different
-        // device after the DMK session has already been established — tear it
-        // down so the wrong device is not left connected.
+        // device after the DMK session has already been established. Tear it
+        // down and forget the device, or a retry reconnects to the rejected
+        // Ledger.
         await this.#closeSession();
+        this.#clearTransportState();
       }
 
       throw error;
