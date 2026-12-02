@@ -235,6 +235,8 @@ import {
   OHLCVService,
   OHLCVServiceActions,
   OHLCVServiceEvents,
+  MarketStatsServiceActions,
+  MarketStatsServiceEvents,
 } from '@metamask/core-backend';
 import {
   AccountsController,
@@ -816,7 +818,8 @@ export type GlobalActions =
   | MoneyAccountUpgradeControllerActions
   | MoneyAccountLifecycleControllerActions
   | MfaRecoveryControllerActions
-  | SentinelApiServiceActions;
+  | SentinelApiServiceActions
+  | MarketStatsServiceActions;
 
 export type GlobalEvents =
   | SamplePetnamesControllerEvents
@@ -921,7 +924,8 @@ export type GlobalEvents =
   | MoneyAccountUpgradeControllerEvents
   | MoneyAccountLifecycleControllerEvents
   | MfaRecoveryControllerEvents
-  | SentinelApiServiceEvents;
+  | SentinelApiServiceEvents
+  | MarketStatsServiceEvents;
 
 /**
  * Type definition for the messenger used in the Engine.

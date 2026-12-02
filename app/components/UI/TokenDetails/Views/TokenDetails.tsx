@@ -116,6 +116,7 @@ import {
 import { PriceApiHostProvider } from '../context/PriceApiHostProvider';
 import { usePrefetchTokenDetails } from '../queries/prefetchTokenDetailsQueries';
 import { useTokenPrice } from '../hooks/useTokenPrice';
+import { useMarketStatsSubscription } from '../../../../hooks/assets/market-stats';
 import { useFreshTronAssets } from '../hooks/useFreshTronAssets';
 import { useTokenSecurityData } from '../hooks/useTokenSecurityData';
 import Routes from '../../../../constants/navigation/Routes';
@@ -432,6 +433,16 @@ const TokenDetails: React.FC<{
   );
   const evmMultiChainCurrencyRates = useSelector(selectCurrencyRates);
 
+  // The polled price drives the line chart and everything outside the balance
+  // row and the candle header, exactly as on main. Streamed stats reach those
+  // two through `marketStatsAssetId`.
+  // The price poll only opens channels for holdings. The details page also
+  // opens tokens from Explore, Trending, and Search.
+  const marketStatsAssetIds = useMemo(
+    () => (caip19AssetId ? [caip19AssetId] : []),
+    [caip19AssetId],
+  );
+  useMarketStatsSubscription(marketStatsAssetIds);
   const {
     currentPrice,
     priceDiff,
@@ -698,6 +709,7 @@ const TokenDetails: React.FC<{
 
   const {
     balance,
+    balanceAmount,
     fiatBalance,
     balanceFiatUsd,
     tokenFormattedBalance,
@@ -938,6 +950,8 @@ const TokenDetails: React.FC<{
           : undefined
       }
       mainBalance={fiatBalance ?? ''}
+      balanceAmount={balanceAmount}
+      marketStatsAssetId={caip19AssetId ?? undefined}
       secondaryBalance={tokenFormattedBalance}
       currentPrice={currentPrice}
       priceDiff={priceDiff}
