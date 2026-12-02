@@ -7,6 +7,7 @@ import {
   expectPredictNextGameCard,
   feedScreenTabLabels,
   makePredictNextMultiMarketEvent,
+  mockPredictNextMessenger,
   publishPredictNextGameLiveUpdate,
   resetPredictNextCatalog,
 } from '../../../../../../tests/component-view/fixtures/predictNext';
@@ -126,7 +127,7 @@ const getFeedCalls = () =>
   );
 
 const configureFeeds = (feeds: Partial<Record<string, FeedResponse>> = {}) => {
-  messengerCall.mockImplementation(
+  mockPredictNextMessenger(
     (
       action: string,
       venueId: string,
@@ -134,10 +135,6 @@ const configureFeeds = (feeds: Partial<Record<string, FeedResponse>> = {}) => {
       _params: unknown,
       cursor?: string,
     ): Promise<unknown> => {
-      const catalogResponse = answerPredictNextCatalog(action);
-      if (catalogResponse) {
-        return catalogResponse;
-      }
       if (action !== 'PredictMarketDataService:getFeed') {
         return Promise.resolve(undefined);
       }
