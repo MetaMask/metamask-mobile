@@ -770,7 +770,7 @@ const PerpsTradeScreen: React.FC<PerpsTradeScreenProps> = ({
                       <PerpsMarginModeTag
                         marginMode={marginMode}
                         testID={PerpsTradeSheetSelectorsIDs.MARGIN_MODE_TAG}
-                        twClassName="self-center"
+                        className="self-center"
                       />
                       <Icon
                         name={IconName.Info}
@@ -1002,7 +1002,7 @@ const PerpsTradeScreen: React.FC<PerpsTradeScreenProps> = ({
                 testID={PerpsTradeSheetSelectorsIDs.FEE_SKELETON}
                 width={112}
                 height={FEE_SKELETON_HEIGHT}
-                twClassName="self-center"
+                className="self-center"
               />
             ) : feePercentage ? (
               <PerpsFeeCaption

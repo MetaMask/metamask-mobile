@@ -27,12 +27,12 @@ describe('PerpsMarginModeTag', () => {
   it.each([
     [undefined, 'flex-start'],
     ['self-center', 'center'],
-  ])('aligns the tag with twClassName %s', (twClassName, expectedAlignSelf) => {
+  ])('aligns the tag with className %s', (className, expectedAlignSelf) => {
     render(
       <PerpsMarginModeTag
         marginMode="isolated"
         testID="margin-mode"
-        twClassName={twClassName}
+        className={className}
       />,
     );
 
