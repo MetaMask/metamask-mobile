@@ -301,6 +301,41 @@ describe('moneyAccountMigration', () => {
     jest.useRealTimers();
   });
 
+  it('stops polling when CHOMP rejects the refresh with a 4xx', async () => {
+    jest.useFakeTimers();
+    setMoneyAccountType('migrating');
+    mockRefresh.mockRejectedValueOnce(
+      Object.assign(new Error('Unauthorized'), { httpStatus: 401 }),
+    );
+
+    const run = moneyAccountMigration.start().catch(() => undefined);
+    await jest.advanceTimersByTimeAsync(0);
+    await run;
+
+    expect(mockRefresh).toHaveBeenCalledTimes(1);
+    expect(moneyAccountMigration.getStatus()).toBe('failed');
+    jest.useRealTimers();
+  });
+
+  it('keeps polling when CHOMP rate-limits the refresh', async () => {
+    jest.useFakeTimers();
+    setMoneyAccountType('migrating');
+    mockRefresh
+      .mockRejectedValueOnce(
+        Object.assign(new Error('Too Many Requests'), { httpStatus: 429 }),
+      )
+      .mockImplementationOnce(async () => {
+        setMoneyAccountType('mfa');
+      });
+
+    const run = moneyAccountMigration.start();
+    await jest.advanceTimersByTimeAsync(MIGRATION_POLL_INTERVAL_MS);
+    await run;
+
+    expect(moneyAccountMigration.getStatus()).toBe('done');
+    jest.useRealTimers();
+  });
+
   it('marks a failed migration done when CHOMP finished it later', async () => {
     setMoneyAccountType('migrating');
     mockRefresh.mockRejectedValue(new Error('network'));
