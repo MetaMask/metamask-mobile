@@ -16,6 +16,7 @@ import {
 } from '@metamask/design-system-react-native';
 import { selectMoneyAccountAccessBlockReason } from '../../UI/Money/selectors/visibility';
 import { useHasProMembership } from '../../../hooks/useHasProMembership';
+import { hasMoneyAccountPlusMembership } from '../../../selectors/subscriptionController';
 import {
   MoneyAccountPlusAccess,
   MoneyAccountPlusEntry,
@@ -80,6 +81,7 @@ const ProSubscription = () => {
   const [isContinuing, setIsContinuing] = useState(false);
   const [continueError, setContinueError] = useState<string | undefined>();
   const isContinuingRef = useRef(false);
+  const continueAttemptRef = useRef(0);
   const sawMembershipOnSuccessRef = useRef(false);
   const isMountedRef = useRef(true);
   const { showProcessingToast } = useProSubscriptionPaymentToasts();
@@ -145,22 +147,23 @@ const ProSubscription = () => {
       sawMembershipOnSuccessRef.current = false;
       return;
     }
-    if (entry === MoneyAccountPlusEntry.Hub) {
+    if (hasMembership) {
       sawMembershipOnSuccessRef.current = true;
       return;
     }
     if (
-      entry === MoneyAccountPlusEntry.Join &&
+      entry !== MoneyAccountPlusEntry.Disabled &&
       sawMembershipOnSuccessRef.current
     ) {
       setCheckoutPlan(undefined);
       setIsCheckoutInProgress(false);
       setContinueError(undefined);
+      continueAttemptRef.current += 1;
       isContinuingRef.current = false;
       setIsContinuing(false);
       setCurrentScreen(ProSubscriptionScreen.Benefits);
     }
-  }, [currentScreen, entry]);
+  }, [currentScreen, entry, hasMembership]);
 
   const handleClose = useCallback(() => {
     navigation.goBack();
@@ -199,11 +202,15 @@ const ProSubscription = () => {
     if (isContinuingRef.current) {
       return;
     }
+    const attempt = ++continueAttemptRef.current;
     isContinuingRef.current = true;
     setIsContinuing(true);
     setContinueError(undefined);
+    let isMembershipConfirmed = false;
     try {
-      await Engine.context.SubscriptionController.getSubscriptions();
+      const subscriptions =
+        await Engine.context.SubscriptionController.getSubscriptions();
+      isMembershipConfirmed = hasMoneyAccountPlusMembership(subscriptions);
     } catch (error) {
       Logger.error(ensureError(error, 'ProSubscription.refreshSubscriptions'), {
         tags: {
@@ -211,15 +218,15 @@ const ProSubscription = () => {
           operation: 'refresh_subscriptions_after_checkout',
         },
       });
-      if (!isMountedRef.current) {
-        return;
-      }
+    }
+    // An ended plan resets this screen mid-request; drop the stale result.
+    if (!isMountedRef.current || continueAttemptRef.current !== attempt) {
+      return;
+    }
+    if (!isMembershipConfirmed) {
       setContinueError(strings('pro_subscription.success.continue_error'));
       isContinuingRef.current = false;
       setIsContinuing(false);
-      return;
-    }
-    if (!isMountedRef.current) {
       return;
     }
     navigation.dispatch(openProHubFromSubscriptionModal);
