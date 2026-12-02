@@ -74,7 +74,7 @@ const NetworkFeeRow = ({
           name={IconName.Edit}
           size={IconSize.Md}
           color={IconColor.InfoDefault}
-          twClassName="mr-1"
+          className="mr-1"
           testID="cancel-speedup-edit-gas"
         />
       )}

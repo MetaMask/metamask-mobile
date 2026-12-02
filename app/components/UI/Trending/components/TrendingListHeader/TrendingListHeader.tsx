@@ -92,7 +92,7 @@ const TrendingListHeader: React.FC<TrendingListHeaderProps> = ({
         onPressCancelButton={onSearchToggle ?? (() => undefined)}
         cancelButtonProps={{
           testID: testID ? `${testID}-search-close` : undefined,
-          twClassName: 'self-center',
+          className: 'self-center',
           textProps: {
             twClassName: 'text-default',
           },

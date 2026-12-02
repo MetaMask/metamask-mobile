@@ -139,17 +139,29 @@ describeForPlatforms('MoneyHomeView VBA KYC card', () => {
 });
 
 describeForPlatforms('MoneyHomeView 2-step verification', () => {
+  const originalMpcKeyringEnabled = process.env.MM_MONEY_MPC_KEYRING_ENABLED;
+
   beforeEach(() => {
+    process.env.MM_MONEY_MPC_KEYRING_ENABLED = 'true';
     moneyMfaStore.reset();
     moneyAccountMigration.reset();
   });
 
   afterEach(() => {
+    process.env.MM_MONEY_MPC_KEYRING_ENABLED = originalMpcKeyringEnabled;
     moneyMfaStore.reset();
     moneyAccountMigration.reset();
   });
 
   const startSettingUp = () => {
+    // The lifecycle controller isn't in the view-test Engine; keep the migration pending.
+    Object.assign(Engine.context, {
+      MoneyAccountLifecycleController: {
+        startMigration: async () => new Promise(() => undefined),
+        refresh: async () => undefined,
+        state: { moneyAccounts: {} },
+      },
+    });
     act(() => {
       moneyAccountMigration.start().catch(() => undefined);
     });

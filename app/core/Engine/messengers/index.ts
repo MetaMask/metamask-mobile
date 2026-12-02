@@ -91,10 +91,6 @@ import {
 import { getNftControllerMessenger } from './nft-controller-messenger';
 import { getNftDetectionControllerMessenger } from './nft-detection-controller-messenger';
 import {
-  getTokensControllerInitMessenger,
-  getTokensControllerMessenger,
-} from './tokens-controller-messenger';
-import {
   getSmartTransactionsControllerMessenger,
   getSmartTransactionsControllerInitMessenger,
 } from './smart-transactions-controller-messenger';
@@ -155,6 +151,7 @@ import { getComplianceServiceMessenger } from './compliance/compliance-service-m
 import { getComplianceControllerMessenger } from './compliance/compliance-controller-messenger';
 import { getKycServiceMessenger } from './kyc/kyc-service-messenger';
 import { getKycControllerMessenger } from './kyc/kyc-controller-messenger';
+import { getVendorOnboardingControllerMessenger } from './kyc/vendor-onboarding-controller-messenger';
 import {
   getChompApiServiceMessenger,
   getChompApiServiceInitMessenger,
@@ -202,10 +199,6 @@ export const MESSENGER_FACTORIES = {
   NftController: {
     getMessenger: getNftControllerMessenger,
     getInitMessenger: noop,
-  },
-  TokensController: {
-    getMessenger: getTokensControllerMessenger,
-    getInitMessenger: getTokensControllerInitMessenger,
   },
   NftDetectionController: {
     getMessenger: getNftDetectionControllerMessenger,
@@ -515,6 +508,10 @@ export const MESSENGER_FACTORIES = {
   },
   KycController: {
     getMessenger: getKycControllerMessenger,
+    getInitMessenger: noop,
+  },
+  VendorOnboardingController: {
+    getMessenger: getVendorOnboardingControllerMessenger,
     getInitMessenger: noop,
   },
   ChompApiService: {
