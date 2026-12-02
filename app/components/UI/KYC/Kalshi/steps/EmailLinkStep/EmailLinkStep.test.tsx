@@ -1,6 +1,6 @@
 import React from 'react';
 import { Alert } from 'react-native';
-import { fireEvent, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, waitFor } from '@testing-library/react-native';
 import { KycApiError } from '@metamask/kyc-controller';
 import Engine from '../../../../../../core/Engine';
 import renderWithProvider from '../../../../../../util/test/renderWithProvider';
@@ -209,6 +209,29 @@ describe('EmailLinkStep', () => {
   });
 
   describe('the email', () => {
+    it('keeps "Use my Kalshi email" disabled until the first code is sent', async () => {
+      let finishStart: (step: string) => void = () => undefined;
+      flow.startSession.mockReturnValueOnce(
+        new Promise((resolve) => {
+          finishStart = resolve;
+        }),
+      );
+      const mfaSession = createKalshiMfaSession();
+      mfaSession.setEmail('ann@example.com');
+      const screen = render(mfaSession);
+      await waitFor(() => expect(flow.startSession).toHaveBeenCalledTimes(1));
+
+      expect(
+        screen.getByTestId(MfaFlowSelectorsIDs.PARTNER_SECONDARY_ACTION),
+      ).toBeDisabled();
+
+      await act(async () => finishStart('kalshi_email_link'));
+
+      expect(
+        screen.getByTestId(MfaFlowSelectorsIDs.PARTNER_SECONDARY_ACTION),
+      ).toBeEnabled();
+    });
+
     it('sends a corrected email on the same session once a code went out', async () => {
       const screen = await reachEmailCode();
 

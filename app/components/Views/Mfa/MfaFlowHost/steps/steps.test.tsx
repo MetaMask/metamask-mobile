@@ -899,6 +899,17 @@ describe('CodeStep', () => {
       expect(onPress).toHaveBeenCalledTimes(1);
     });
 
+    it('disables the partner action while a send or check is in flight', () => {
+      const onPress = jest.fn();
+      const { getByTestId } = renderCode(otp(true), { busy: true }, jest.fn(), {
+        secondaryAction: { label: 'Do the other thing', onPress },
+      });
+
+      expect(
+        getByTestId(MfaFlowSelectorsIDs.PARTNER_SECONDARY_ACTION),
+      ).toBeDisabled();
+    });
+
     it('shows no partner action by default', () => {
       const { queryByTestId } = renderCode(otp(true));
 

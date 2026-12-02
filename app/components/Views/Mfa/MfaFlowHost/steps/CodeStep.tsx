@@ -277,6 +277,8 @@ const CodeStep = ({
                 variant={ButtonVariant.Secondary}
                 size={ButtonSize.Lg}
                 isFullWidth
+                // Like resend: a send or check in flight must finish first.
+                isDisabled={busy}
                 onPress={partner.secondaryAction.onPress}
                 testID={MfaFlowSelectorsIDs.PARTNER_SECONDARY_ACTION}
               >
