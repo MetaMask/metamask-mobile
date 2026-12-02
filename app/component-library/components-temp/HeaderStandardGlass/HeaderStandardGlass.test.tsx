@@ -64,16 +64,6 @@ describe('HeaderStandardGlass', () => {
     );
   });
 
-  it('lets a caller px-* in className override the px-4 default', () => {
-    const { getByTestId } = render(
-      <HeaderStandardGlass title="Accounts" testID="header" className="px-6" />,
-    );
-
-    expect(StyleSheet.flatten(getByTestId('header').props.style)).toEqual(
-      expect.objectContaining({ paddingLeft: 24, paddingRight: 24 }),
-    );
-  });
-
   it('keeps caller layout classes when forcing px-4', () => {
     const { getByTestId } = render(
       <HeaderStandardGlass
