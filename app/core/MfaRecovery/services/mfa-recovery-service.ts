@@ -303,17 +303,7 @@ export class MfaRecoveryService {
   ): Promise<{ epoch: number; recoverySecret: Uint8Array }> {
     const { epoch, recoverySecret } =
       await this.#getRecoverySecretForIdentifier(identifier);
-    try {
-      if (recoverySecret.length !== RECOVERY_SECRET_LENGTH) {
-        throw new MfaRecoveryControllerError(
-          'The escrow returned a Recovery Secret of the wrong length',
-          'recovery_secret_invalid',
-        );
-      }
-      return { epoch, recoverySecret: new Uint8Array(recoverySecret) };
-    } finally {
-      recoverySecret.fill(0);
-    }
+    return { epoch, recoverySecret: copyRecoverySecret(recoverySecret) };
   }
 
   /**
@@ -377,7 +367,7 @@ export class MfaRecoveryService {
    * with the verification token from the locked social MFA flow, and recovers
    * the vault under `password`.
    *
-   * Returns `false` without contacting the escrow when there is no verification
+   * Returns `null` without contacting the escrow when there is no verification
    * token or no cached session proves Auth's social identifier, so the caller
    * can fall back. Errors propagate; a rejected cached session is not retried
    * with a fresh login.
@@ -397,6 +387,7 @@ export class MfaRecoveryService {
     verificationAccessToken: string | null;
   }): Promise<SecretMetadata[] | null> {
     if (!verificationAccessToken) {
+      Logger.log('MfaRecovery locked recovery skipped: no verification token');
       return null;
     }
     // Both reads request approvals through the controller; while locked they are
@@ -412,6 +403,11 @@ export class MfaRecoveryService {
           ? getCachedIdentifierSession(identifier)
           : undefined;
         if (!session) {
+          // Logs the reason only, never the identifier or session.
+          Logger.log(
+            'MfaRecovery locked recovery skipped: no usable social session',
+            { hasApprovedIdentifier: identifier !== null },
+          );
           return null;
         }
         const { recoverySecret } = await this.#messenger.call(
