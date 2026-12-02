@@ -18,8 +18,10 @@ import { useImmersveFundingChannel } from '../../../hooks/useImmersveFundingChan
 import {
   selectImmersveFundingSettling,
   selectImmersveFundingSourceId,
+  selectImmersveLastSetupStep,
   setImmersveFundingSettling,
   setImmersveFundingSourceId,
+  setImmersveLastSetupStep,
 } from '../../../../../../core/redux/slices/card';
 import {
   CardProviderError,
@@ -120,6 +122,7 @@ export function useImmersveCardProvisioning(
   );
   const [hasResolvedStatus, setHasResolvedStatus] = useState(false);
   const isReconciling = isProvisioning && !hasResolvedStatus;
+  const lastSetupStep = useSelector(selectImmersveLastSetupStep);
   const isFocused = useIsFocused();
   const isFocusedRef = useRef(isFocused);
 
@@ -181,6 +184,25 @@ export function useImmersveCardProvisioning(
     }
     wasProvisioningRef.current = isProvisioning;
   }, [isProvisioning, dispatch]);
+
+  // No setup left to remember: the card is live, or the account or provider
+  // changed and card home data was cleared.
+  useEffect(() => {
+    if (!isProvisioning && lastSetupStep !== null) {
+      dispatch(setImmersveLastSetupStep(null));
+    }
+  }, [isProvisioning, lastSetupStep, dispatch]);
+
+  // Share each settled result, so the next screen that mounts mid-setup (Card
+  // home opened from Money home, or a second visit) starts from this step
+  // while its own check runs. A recheck in flight does not overwrite it.
+  const pendingActionType = pendingAction?.type ?? null;
+  useEffect(() => {
+    if (!isProvisioning || !hasResolvedStatus) {
+      return;
+    }
+    dispatch(setImmersveLastSetupStep(pendingActionType));
+  }, [isProvisioning, hasResolvedStatus, pendingActionType, dispatch]);
 
   // The approval finished after this screen had already shown Enable card.
   // Drop that action and reconcile again without flashing the skeleton.

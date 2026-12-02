@@ -224,6 +224,7 @@ type PersistedCardState = Omit<
   | 'pendingMoneyAccountCardLink'
   | 'cardArrivalPreviewRequested'
   | 'immersveFundingSettling'
+  | 'immersveLastSetupStep'
 >;
 
 const persistCardTransform = createTransform<
@@ -235,6 +236,7 @@ const persistCardTransform = createTransform<
       pendingMoneyAccountCardLink: _omitSession,
       cardArrivalPreviewRequested: _omitPreview,
       immersveFundingSettling: _omitFundingSettling,
+      immersveLastSetupStep: _omitLastSetupStep,
       ...state
     } = inboundState;
     return state;
@@ -244,6 +246,7 @@ const persistCardTransform = createTransform<
     pendingMoneyAccountCardLink: null,
     cardArrivalPreviewRequested: false,
     immersveFundingSettling: false,
+    immersveLastSetupStep: null,
   }),
   { whitelist: ['card'] },
 );
