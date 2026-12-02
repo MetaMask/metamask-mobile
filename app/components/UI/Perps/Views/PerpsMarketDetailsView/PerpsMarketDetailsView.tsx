@@ -2152,6 +2152,7 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
         fallbackDeliveryRevision={priceDeliveryRevision}
         fallbackFetchMoreHistory={fetchMoreHistory}
         paginationDuration={TimeDuration.YearToDate}
+        showIndicatorBar
       />
     );
   } else if (
