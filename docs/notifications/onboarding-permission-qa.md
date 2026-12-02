@@ -2,14 +2,14 @@
 
 "Turn on notifications" records an answer before asking the OS. Onboarding uses the OS dialog's actual result; it does not use the legacy helper's undecided/test-build authorization shortcut. Only an allowed result (including previously granted permission) proceeds with MetaMask setup and marketing consent. Denial and Skip preserve existing notification and marketing settings. Already-granted permission still presents the screen: OS permission alone is not new consent to MetaMask marketing.
 
-"Turn on notifications" requires an unlocked wallet. After explicit "Turn on notifications" and OS acceptance, it completes sign-in if needed (automatic sign-in waits for completed onboarding), then the setup hook and shared helper recheck live unlocked/signed-in readiness. The shared enable helper serializes callers and rejects an operation if the controller is already updating outside that queue. Failed setup keeps the screen open, shows a retry message, and does not grant marketing consent. Skip remains available while setup is not ready.
+"Turn on notifications" requires an unlocked wallet. After explicit "Turn on notifications" and OS acceptance, it completes sign-in if needed (automatic sign-in waits for completed onboarding), then the setup hook rechecks live unlocked/signed-in readiness and stops if either is missing. Failed setup keeps the screen open, shows a retry message, and does not grant marketing consent. Skip remains available while setup is not ready.
 
 Both answers persist `setPushPrePromptAnswered`; rendering the screen does not. Home pre-prompt eligibility and the fallback respect that answer, and automatic default-enable is suppressed after an answer (including subsequent launches). Explicit Settings actions and refreshing already-enabled notifications remain available. The onboarding screen replaces the first-session home ask for users who answer it.
 
 ## Test layer placement
 
 - Component-view: real Redux, setup, storage, and marketing hooks; Engine/native boundaries mocked. iOS and Android cases cover existing OS grant → explicit "Turn on notifications", Skip, wallet locked, OS denial, and setup failure → retry.
-- Unit: shared helper serialization/controller-busy/readiness contracts, setup hook guard, default-enable and fallback suppression, answer timing/double tap, analytics attribution, and existing navigation contracts. Existing narrowly mocked onboarding tests remain for callback timing and OS-result contracts; CV supplies actual setup/consent behavior.
+- Unit: setup hook readiness guard, default-enable and fallback suppression, answer timing/double tap, analytics attribution, and existing navigation contracts. Existing narrowly mocked onboarding tests remain for callback timing and OS-result contracts; CV supplies actual setup/consent behavior.
 - Appium: explicit "Turn on notifications" during a built-app SRP import journey, as requested in review. CV and integration cannot validate native module linkage and the built app's onboarding transition. The smoke driver grants/accepts permissions by default, so this is not proof of a real denial. Real system-dialog behavior remains in the manual matrix below.
 
 ## Manual QA matrix
