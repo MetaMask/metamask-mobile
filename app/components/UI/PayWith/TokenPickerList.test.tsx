@@ -102,7 +102,7 @@ describe('TokenPickerList', () => {
       <TokenPickerList
         selectedToken={null}
         onSelect={jest.fn()}
-        allowedMethods={[{ chainId: '0x1', address: '0xUSDC' }]}
+        allowedMethods={['0xUSDC']}
       />,
     );
 

@@ -14,11 +14,9 @@ import { TokenPickerList } from '../../PayWith/TokenPickerList';
 import { collectiblesTestIds } from '../Collectibles.testIds';
 
 // TODO: remove once multi-token support is added
+// Non-EVM BridgeToken.address holds the full CAIP-19 asset ID
 const ALLOWED_PAY_METHODS = [
-  {
-    chainId: 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp',
-    address: 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v',
-  },
+  'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp/token:EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v',
 ];
 
 interface Props {

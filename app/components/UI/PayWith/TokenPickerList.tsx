@@ -10,15 +10,11 @@ import QuickBuyTokenIcon from '../QuickBuy/components/QuickBuyTokenIcon';
 import { useFormatters } from '../../hooks/useFormatters';
 import { usePayWithTokens } from '../QuickBuy/hooks/usePayWithTokens';
 
-interface PayMethod {
-  chainId: string;
-  address: string;
-}
-
 interface Props {
   selectedToken: BridgeToken | null;
   onSelect: (token: BridgeToken) => void;
-  allowedMethods?: PayMethod[];
+  // EVM: contract address; non-EVM: CAIP-19 asset ID (stored in BridgeToken.address)
+  allowedMethods?: string[];
 }
 
 export function TokenPickerList({
@@ -29,11 +25,7 @@ export function TokenPickerList({
   const { options } = usePayWithTokens();
   const { formatCurrency, formatToken } = useFormatters();
   const displayTokens = allowedMethods
-    ? options.filter((t) =>
-        allowedMethods.some(
-          (m) => m.chainId === t.chainId && m.address === t.address,
-        ),
-      )
+    ? options.filter((t) => allowedMethods.includes(t.address))
     : options;
 
   return (
