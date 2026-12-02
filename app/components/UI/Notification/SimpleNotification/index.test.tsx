@@ -7,11 +7,7 @@ const mockToast = jest.mocked(toast);
 
 const renderSimpleNotification = (
   currentNotification: Record<string, unknown>,
-  {
-    onDismissComplete = jest.fn(),
-  }: {
-    onDismissComplete?: () => void;
-  } = {},
+  onDismissComplete: () => void = jest.fn(),
 ) =>
   render(
     <SimpleNotification
@@ -51,7 +47,7 @@ describe('SimpleNotification', () => {
     const onDismissComplete = jest.fn();
     renderSimpleNotification(
       { id: 'n1', status: 'simple_notification', title: 'Title' },
-      { onDismissComplete },
+      onDismissComplete,
     );
 
     jest.advanceTimersByTime(10_000);

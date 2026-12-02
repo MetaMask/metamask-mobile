@@ -42,10 +42,14 @@ describe('useNotificationToast', () => {
   });
 
   it('shows a completed notification as a timed toast without a close button', () => {
-    renderNotificationToast();
+    renderNotificationToast({
+      data: { title: 'Title', description: 'Description' },
+    });
 
     expect(mockToast).toHaveBeenCalledTimes(1);
     expect(lastToastOptions()).toMatchObject({
+      title: 'Title',
+      description: 'Description',
       hasNoTimeout: false,
       showCloseButton: false,
       severity: ToastSeverity.Success,
@@ -53,27 +57,11 @@ describe('useNotificationToast', () => {
     expect(lastToastOptions()).not.toHaveProperty('timeoutMs');
   });
 
-  it('shows a pending notification without a timeout', () => {
+  it('shows a pending notification with a spinner and without a timeout', () => {
     renderNotificationToast({ status: 'pending' });
 
-    expect(lastToastOptions()).toMatchObject({ hasNoTimeout: true });
-  });
-
-  it('shows the provided title and description', () => {
-    renderNotificationToast({
-      data: { title: 'Title', description: 'Description' },
-    });
-
-    expect(lastToastOptions()).toMatchObject({
-      title: 'Title',
-      description: 'Description',
-    });
-  });
-
-  it('shows a spinner for pending notifications', () => {
-    renderNotificationToast({ status: 'pending' });
-
-    const { startAccessory } = lastToastOptions();
+    const { hasNoTimeout, startAccessory } = lastToastOptions();
+    expect(hasNoTimeout).toBe(true);
     expect((startAccessory as React.ReactElement).type).toBe(Spinner);
   });
 
@@ -207,11 +195,14 @@ describe('useNotificationToast', () => {
   });
 
   describe('unmount', () => {
-    it('dismisses the toast that is still visible', () => {
-      renderNotificationToast().unmount();
+    it.each(['success', 'pending'] as const)(
+      'dismisses a %s toast that is still visible',
+      (status) => {
+        renderNotificationToast({ status }).unmount();
 
-      expect(mockDismiss).toHaveBeenCalledTimes(1);
-    });
+        expect(mockDismiss).toHaveBeenCalledTimes(1);
+      },
+    );
 
     it('does not dismiss once the toast has left the screen on its own', () => {
       const { unmount } = renderNotificationToast();
@@ -220,12 +211,6 @@ describe('useNotificationToast', () => {
       unmount();
 
       expect(mockDismiss).not.toHaveBeenCalled();
-    });
-
-    it('dismisses a pending toast that never resolved', () => {
-      renderNotificationToast({ status: 'pending' }).unmount();
-
-      expect(mockDismiss).toHaveBeenCalledTimes(1);
     });
 
     it('does not throw when the Toaster is already unmounted', () => {

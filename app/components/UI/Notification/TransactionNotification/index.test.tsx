@@ -5,13 +5,14 @@ import {
   TransactionStatus,
   type TransactionMeta,
 } from '@metamask/transaction-controller';
-import TransactionNotification from './index';
+import TransactionNotification, { DECODE_FALLBACK_MS } from './index';
 import renderWithProvider from '../../../../util/test/renderWithProvider';
 import { backgroundState } from '../../../../util/test/initial-root-state';
 import Routes from '../../../../constants/navigation/Routes';
 import NavigationService from '../../../../core/NavigationService';
 import { selectLocalActivityItemsByIdentifier } from '../../../../selectors/activity';
 import decodeTransaction from '../../TransactionElement/utils';
+import { strings } from '../../../../../locales/i18n';
 import { mapTransactionToActivityItem } from '../../Transactions/AssetDetailsActivityListItem.utils';
 
 const mockNavigate = jest.fn();
@@ -62,48 +63,48 @@ const createTransaction = (
 const renderTransactionNotification = (
   transaction: TransactionMeta = createTransaction(),
   smartTransactions: { txHash: string }[] = [],
+  initialStatus = 'success',
 ) => {
   const onDismissComplete = jest.fn();
-  const view = renderWithProvider(
+  const renderElement = (status: string) => (
     <TransactionNotification
       currentNotification={{
         id: 'notification-1',
-        status: 'success',
+        status,
         transaction: { id: TRANSACTION_ID, nonce: '721' },
       }}
       onClose={jest.fn()}
       onDismissComplete={onDismissComplete}
-    />,
-    {
-      state: {
-        engine: {
-          backgroundState: {
-            ...backgroundState,
-            TransactionController: {
-              ...backgroundState.TransactionController,
-              transactions: [transaction],
-            },
-            SmartTransactionsController: {
-              smartTransactionsState: {
-                smartTransactions: {
-                  '0x1': smartTransactions,
-                },
+    />
+  );
+  const view = renderWithProvider(renderElement(initialStatus), {
+    state: {
+      engine: {
+        backgroundState: {
+          ...backgroundState,
+          TransactionController: {
+            ...backgroundState.TransactionController,
+            transactions: [transaction],
+          },
+          SmartTransactionsController: {
+            smartTransactionsState: {
+              smartTransactions: {
+                '0x1': smartTransactions,
               },
             },
           },
         },
       },
     },
-  );
-  return { ...view, onDismissComplete };
+  });
+  const rerenderWithStatus = (status: string) =>
+    view.rerender(renderElement(status));
+  return { ...view, onDismissComplete, rerenderWithStatus };
 };
 
 const mockToast = jest.mocked(toast);
 
-const lastToastOptions = () => {
-  const { calls } = mockToast.mock;
-  return calls[calls.length - 1][0];
-};
+const lastToastOptions = () => mockToast.mock.calls.at(-1)?.[0] ?? {};
 
 const pressNotification = async () => {
   await waitFor(() => expect(mockToast).toHaveBeenCalled());
@@ -126,17 +127,7 @@ describe('TransactionNotification', () => {
     );
   });
 
-  it('shows the transaction as a toast once it is decoded', async () => {
-    renderTransactionNotification();
-
-    await waitFor(() => expect(mockToast).toHaveBeenCalledTimes(1));
-    expect(lastToastOptions()).toMatchObject({
-      hasNoTimeout: false,
-      severity: ToastSeverity.Success,
-    });
-  });
-
-  it('uses the decoded notification key as the toast title', async () => {
+  it('shows the transaction as a toast titled by its decoded key', async () => {
     jest
       .mocked(decodeTransaction)
       .mockResolvedValueOnce([{ notificationKey: 'Decoded title' }, {}]);
@@ -144,7 +135,11 @@ describe('TransactionNotification', () => {
     renderTransactionNotification();
 
     await waitFor(() => expect(mockToast).toHaveBeenCalledTimes(1));
-    expect(lastToastOptions().title).toBe('Decoded title');
+    expect(lastToastOptions()).toMatchObject({
+      title: 'Decoded title',
+      hasNoTimeout: false,
+      severity: ToastSeverity.Success,
+    });
   });
 
   it('shows the toast when the transaction is not found', async () => {
@@ -161,6 +156,44 @@ describe('TransactionNotification', () => {
 
     await waitFor(() => expect(decodeTransaction).toHaveBeenCalled());
     expect(mockToast).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['fails', async () => Promise.reject(new Error('boom'))],
+    ['never finishes', async () => new Promise<never>(() => null)],
+  ])('shows the status title when decoding %s', async (_label, decode) => {
+    jest.mocked(decodeTransaction).mockImplementationOnce(decode);
+
+    renderTransactionNotification();
+
+    await waitFor(() => expect(mockToast).toHaveBeenCalledTimes(1), {
+      timeout: DECODE_FALLBACK_MS * 2,
+    });
+    expect(lastToastOptions().title).toBe(
+      strings('notifications.success_title', { nonce: 721 }),
+    );
+  });
+
+  it('ignores a decode that finishes after a newer one', async () => {
+    let resolvePendingDecode: (value: object[]) => void = () => undefined;
+    jest
+      .mocked(decodeTransaction)
+      .mockReturnValueOnce(
+        new Promise((resolve) => {
+          resolvePendingDecode = resolve;
+        }),
+      )
+      .mockResolvedValue([{ notificationKey: 'Confirmed' }, {}]);
+    const view = renderTransactionNotification(undefined, [], 'pending');
+
+    view.rerenderWithStatus('success');
+    await waitFor(() => expect(lastToastOptions().title).toBe('Confirmed'));
+    await act(async () => {
+      resolvePendingDecode([{ notificationKey: 'Pending' }, {}]);
+    });
+
+    expect(lastToastOptions().title).toBe('Confirmed');
+    expect(toast.dismiss).not.toHaveBeenCalled();
   });
 
   it('opens the redesigned activity details and dismisses the toast when pressed', async () => {

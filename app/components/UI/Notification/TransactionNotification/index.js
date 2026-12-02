@@ -22,6 +22,10 @@ import { selectTokensByAddress } from '../../../../selectors/tokensController';
 import { selectContractExchangeRates } from '../../../../selectors/tokenRatesController';
 import { selectSelectedInternalAccountFormattedAddress } from '../../../../selectors/accountsController';
 import { navigateToTransactionDetails } from '../../../../util/navigation/navigateToTransactionDetails';
+import Logger from '../../../../util/Logger';
+
+// After this long without a decoded transaction, the toast shows the status title.
+export const DECODE_FALLBACK_MS = 1000;
 
 const getOpenTransactionIdentifier = (route) => {
   if (route?.name === Routes.ACTIVITY_DETAILS) {
@@ -44,9 +48,11 @@ function TransactionNotification(props) {
 
   const navigation = useNavigation();
   const store = useStore();
-  const [transactionElement, setTransactionElement] = useState(undefined);
   const [tx, setTx] = useState({});
-  const [resolvedNotificationKey, setResolvedNotificationKey] = useState('');
+  // What the toast shows. It only changes once the current notification is
+  // decoded (or the decode fallback elapses), so a toast already on screen
+  // stays until its replacement is ready.
+  const [displayed, setDisplayed] = useState(null);
 
   const onPressNotification = useCallback(() => {
     onDismissComplete?.();
@@ -95,15 +101,22 @@ function TransactionNotification(props) {
   }, [onClose]);
 
   useEffect(() => {
+    let isCurrent = true;
+    const show = (title, txParams) =>
+      setDisplayed({
+        key: currentNotificationKey,
+        status: currentNotification.status,
+        title,
+        txParams,
+      });
+
     async function getTransactionInfo() {
       const tx = transactions.find(
         ({ id }) => id === currentNotification.transaction.id,
       );
 
-      if (!tx) {
-        setResolvedNotificationKey(currentNotificationKey);
-        return;
-      }
+      if (!tx) return show();
+      setTx(tx);
 
       const {
         selectedAddress,
@@ -133,19 +146,35 @@ function TransactionNotification(props) {
         tokens,
         primaryCurrency,
         swapsTransactions,
+      }).catch((error) => {
+        Logger.error(error, 'TransactionNotification: failed to decode');
+        return [];
       });
-      setTx(tx);
-      setTransactionElement(transactionElement);
-      setResolvedNotificationKey(currentNotificationKey);
+      if (isCurrent) show(transactionElement?.notificationKey, tx.txParams);
     }
     getTransactionInfo();
+    return () => {
+      isCurrent = false;
+    };
   }, [
     transactions,
     smartTransactions,
     currentNotification.transaction.id,
+    currentNotification.status,
     currentNotificationKey,
     props,
   ]);
+
+  useEffect(() => {
+    const timeoutId = setTimeout(() => {
+      setDisplayed((previous) =>
+        previous?.key === currentNotificationKey
+          ? previous
+          : { key: currentNotificationKey, status: currentNotification.status },
+      );
+    }, DECODE_FALLBACK_MS);
+    return () => clearTimeout(timeoutId);
+  }, [currentNotificationKey, currentNotification.status]);
 
   useEffect(() => onCloseNotification(), [onCloseNotification]);
 
@@ -161,20 +190,15 @@ function TransactionNotification(props) {
 
   // Don't show submitted notification for STX b/c we only know when it's confirmed,
   // o/w a submitted notification will show up after it's confirmed, then a confirmed notification will show up immediately after
-  //
-  // The toast waits for the transaction to be decoded so it opens with its final
-  // title instead of being replaced a moment later.
   useNotificationToast({
-    id: currentNotification.id,
-    status: currentNotification.status,
+    id: displayed?.key,
+    status: displayed?.status,
     data: {
-      ...tx?.txParams,
+      ...displayed?.txParams,
       ...currentNotification.transaction,
-      title: transactionElement?.notificationKey,
+      title: displayed?.title,
     },
-    enabled:
-      !shouldSkipSubmittedSmartTransaction &&
-      resolvedNotificationKey === currentNotificationKey,
+    enabled: !shouldSkipSubmittedSmartTransaction && Boolean(displayed),
     onPress: onPressNotification,
     onDismissComplete,
   });

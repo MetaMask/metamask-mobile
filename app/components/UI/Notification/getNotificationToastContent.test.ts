@@ -47,12 +47,15 @@ describe('getNotificationToastContent', () => {
   });
 
   it.each([
-    ['numeric', 721],
-    ['string', '721'],
-  ])('includes a %s nonce in the success title', (_, nonce) => {
-    const { title } = getNotificationToastContent('success', { nonce });
+    ['success', 721],
+    ['success', '721'],
+    ['speedup', 721],
+  ] as const)('includes the nonce in the %s title (%s)', (status, nonce) => {
+    const { title } = getNotificationToastContent(status, { nonce });
 
-    expect(title).toBe(strings('notifications.success_title', { nonce: 721 }));
+    expect(title).toBe(
+      strings(`notifications.${status}_title`, { nonce: 721 }),
+    );
   });
 
   it.each([
@@ -68,23 +71,11 @@ describe('getNotificationToastContent', () => {
     },
   );
 
-  it('includes the nonce in the speedup title', () => {
-    const { title } = getNotificationToastContent('speedup', { nonce: 12 });
-
-    expect(title).toBe(strings('notifications.speedup_title', { nonce: 12 }));
-  });
-
   it('interpolates the amount and asset type in the received title', () => {
-    const { title } = getNotificationToastContent('received', {
-      amount: '1.5',
-      assetType: 'ETH',
-    });
+    const data = { amount: '1.5', assetType: 'ETH' };
 
-    expect(title).toBe(
-      strings('notifications.received_title', {
-        amount: '1.5',
-        assetType: 'ETH',
-      }),
+    expect(getNotificationToastContent('received', data).title).toBe(
+      strings('notifications.received_title', data),
     );
   });
 
