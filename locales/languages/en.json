@@ -5801,6 +5801,7 @@
         "other": "Open {{count}} packs"
       },
       "add_funds": "Add Funds",
+      "add_funds_shortfall": "Add {{amount}} to complete this purchase.",
       "age_disclaimer": "You must be 18 or older to purchase"
     },
     "packs": {
