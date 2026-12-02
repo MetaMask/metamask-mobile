@@ -2,10 +2,14 @@ import { test as appiumTest } from '../../framework/fixtures/playwright/index.js
 import { SmokeWalletPlatform } from '../../tags.js';
 import { withFixtures } from '../../framework/fixtures/FixtureHelper.js';
 import FixtureBuilder from '../../framework/fixtures/FixtureBuilder.js';
+import { ExistingUserSheetSelectorsIDs } from '../../../app/components/Views/Notifications/PushNotificationOnboarding/ExistingUserSheet/ExistingUserSheet.testIds.js';
+import { NewUserSheetSelectorsIDs } from '../../../app/components/Views/Notifications/PushNotificationOnboarding/NewUserSheet/NewUserSheet.testIds.js';
+import Matchers from '../../framework/Matchers.js';
+import { isOptionalElementVisible } from '../../framework/AppiumUtilities.js';
 import { setupRemoteFeatureFlagsMock } from '../../api-mocking/helpers/remoteFeatureFlagsHelper.js';
 import {
   importWalletWithRecoveryPhrase,
-  dismissOnboardingInterestQuestionnaire,
+  dismissPostMetricsOnboardingSteps,
   waitForWalletHomePlaywright,
 } from '../../flows/wallet.flow.js';
 import OnboardingNotificationPermissionView from '../../page-objects/Onboarding/OnboardingNotificationPermissionView.js';
@@ -18,6 +22,23 @@ import {
 // the complete SRP import transition. CV covers consent/state behavior. The smoke
 // driver accepts iOS alerts; Android's runtime prompt is answered explicitly.
 // Actual OS denial is covered by CV and manual QA.
+// The home push sheet is a second ask; onboarding consent must replace it.
+const HOME_SHEET_ABSENT_PROBE_MS = 2_000;
+const expectNoHomePushSheet = async (): Promise<void> => {
+  for (const id of [
+    ExistingUserSheetSelectorsIDs.TITLE,
+    NewUserSheetSelectorsIDs.TITLE,
+  ]) {
+    const visible = await isOptionalElementVisible(
+      async () => Matchers.getElementByID(id),
+      HOME_SHEET_ABSENT_PROBE_MS,
+    );
+    if (visible) {
+      throw new Error(`Home push notification sheet appeared (${id})`);
+    }
+  }
+};
+
 appiumTest.describe(
   SmokeWalletPlatform('Onboarding notification permission'),
   () => {
@@ -46,8 +67,9 @@ appiumTest.describe(
             await OnboardingNotificationPermissionView.enable({
               expectNativePrompt: true,
             });
-            await dismissOnboardingInterestQuestionnaire();
+            await dismissPostMetricsOnboardingSteps();
             await waitForWalletHomePlaywright();
+            await expectNoHomePushSheet();
           },
         );
       },
