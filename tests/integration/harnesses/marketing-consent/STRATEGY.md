@@ -39,20 +39,20 @@ Shape B (app-flow) is the primary shape: the bug surface IS the seam between
 the store and the controller. A Shape A slice (controller + remote service)
 covers the consent machine and the remote sync directly.
 
-| Layer of the stack                                                                                                          | Shape B: app flow | Shape A: controller + remote service |
-| --------------------------------------------------------------------------------------------------------------------------- | ----------------- | ------------------------------------ |
-| `@metamask/analytics-controller` (`AnalyticsController` + selectors)                                                        | ✓ real            | ✓ real                               |
-| Production messenger layout (`AnalyticsController` child of the root controller messenger, as `@metamask/wallet` builds it) | ✓ real            | ✓ real                               |
-| `app/util/analytics/analytics.ts` (queue manager + consent mapping)                                                         | ✓ real            | ✗ (the singleton is unit-covered)    |
-| `marketingAttribution` / `backfillSocialLoginMarketingConsent` sagas                                                        | ✓ real            | ✗                                    |
-| Real Redux reducers (`security`, `engine`, `attribution`, `onboarding`) + real selectors                                    | ✓ real            | ✓ real (security slice)              |
-| Engine → Redux state sync (`updateBgState` mechanism)                                                                       | ✓ real            | ✓ real                               |
-| `OAuthService.updateMarketingOptInStatus` / `getMarketingOptInStatus`                                                       | ✓ real            | ✓ real                               |
-| `platformAdapter` (Segment/Braze HTTP)                                                                                      | mocked            | mocked                               |
-| `global fetch` (auth-server marketing opt-in API)                                                                           | mocked            | mocked                               |
-| Engine module (seedless access token, controller messenger, state read)                                                     | shimmed           | shimmed                              |
-| `app/store` singleton + `analyticsId` MMKV storage                                                                          | shimmed           | n/a                                  |
-| Settings screen / hooks                                                                                                     | ✗ (CV owns)       | ✗ (CV owns)                          |
+| Layer of the stack                                                                        | Shape B: app flow | Shape A: controller + remote service |
+| ----------------------------------------------------------------------------------------- | ----------------- | ------------------------------------ |
+| `@metamask/analytics-controller` (`AnalyticsController` + selectors)                      | ✓ real            | ✓ real                               |
+| Production messenger layout (`AnalyticsController` child of the root controller messenger, as `@metamask/wallet` builds it) | ✓ real | ✓ real |
+| `app/util/analytics/analytics.ts` (queue manager + consent mapping)                       | ✓ real            | ✗ (the singleton is unit-covered)    |
+| `marketingAttribution` / `backfillSocialLoginMarketingConsent` sagas                      | ✓ real            | ✗                                    |
+| Real Redux reducers (`security`, `engine`, `attribution`, `onboarding`) + real selectors  | ✓ real            | ✓ real (security slice)              |
+| Engine → Redux state sync (`updateBgState` mechanism)                                     | ✓ real            | ✓ real                               |
+| `OAuthService.updateMarketingOptInStatus` / `getMarketingOptInStatus`                     | ✓ real            | ✓ real                               |
+| `platformAdapter` (Segment/Braze HTTP)                                                    | mocked            | mocked                               |
+| `global fetch` (auth-server marketing opt-in API)                                         | mocked            | mocked                               |
+| Engine module (seedless access token, controller messenger, state read)                   | shimmed           | shimmed                              |
+| `app/store` singleton + `analyticsId` MMKV storage                                        | shimmed           | n/a                                  |
+| Settings screen / hooks                                                                   | ✗ (CV owns)       | ✗ (CV owns)                          |
 
 The Engine / store / `analyticsId` shims are the documented app-shell glue:
 the real target chain (saga → helper → queue → messenger → controller →
@@ -98,13 +98,13 @@ documenting authoring rules here. Shared agent index: [`../../AGENTS.md`](../../
 Driven by [`marketing-consent-use-cases.md`](marketing-consent-use-cases.md):
 (see the matrix file for the authoritative list):
 
-| Area                                                |   E2E | Integration |    CV |  Unit | Total |
-| --------------------------------------------------- | ----: | ----------: | ----: | ----: | ----: |
-| Consent persistence (security slice ↔ controller)  |       |           2 |       |       |     2 |
-| `has_marketing_consent` trait (AND rule) + backfill |       |           3 |       |       |     3 |
-| Remote consent sync (auth server, incl. desync)     |       |           2 |       |       |     2 |
-| Restart rehydration                                 |       |           1 |       |       |     1 |
-| **Total (current matrix)**                          | **0** |       **8** | **0** | **0** | **8** |
+| Area                                                    | E2E | Integration | CV | Unit | Total |
+| ------------------------------------------------------- | --: | ----------: | -: | ---: | ----: |
+| Consent persistence (security slice ↔ controller)       |     |           2 |    |      |     2 |
+| `has_marketing_consent` trait (AND rule) + backfill     |     |           3 |    |      |     3 |
+| Remote consent sync (auth server, incl. desync)         |     |           2 |    |      |     2 |
+| Restart rehydration                                     |     |           1 |    |      |     1 |
+| **Total (current matrix)**                              | **0** |     **8** | **0** | **0** | **8** |
 
 Integration owns the consent chain end to end; CV owns the screens and sheets
 that drive the toggles; no E2E is justified — there is no device or native
@@ -131,12 +131,13 @@ describe('My consent flow', () => {
     harness.store.dispatch(setDataCollectionForMarketing(false));
     await harness.waitFor(
       () =>
-        harness.analyticsController.state.marketingConsentDecisionMade === true,
+        harness.analyticsController.state.marketingConsentDecisionMade ===
+        true,
     );
 
-    expect(harness.store.getState().security.dataCollectionForMarketing).toBe(
-      false,
-    );
+    expect(
+      harness.store.getState().security.dataCollectionForMarketing,
+    ).toBe(false);
   });
 });
 ```
