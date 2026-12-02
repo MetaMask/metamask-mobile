@@ -900,6 +900,10 @@
       "search_by_state": "Search by state",
       "no_state_results": "No states match \"{{searchString}}\""
     },
+    "option_selector_modal": {
+      "search": "Search",
+      "no_results": "No options match \"{{searchString}}\""
+    },
     "payment_modal": {
       "select_a_payment_method": "Select a payment method"
     },
@@ -1145,6 +1149,73 @@
       "try_again": "Try again",
       "error_details_title": "Error details",
       "see_more": "See more"
+    },
+    "mica": {
+      "continueWithTransak": "Continue with Transak",
+      "description": "To comply with EU regulations, your Transak services will now be provided by Transak GmbH, our Austrian entity licensed by the Austrian Financial Market Authority (FMA) to operate as a Crypto Asset Service Provider under MiCAR.",
+      "detailsChangedQuestion": "Have any of your details changed?",
+      "reviewDetailsTitle": "Review your details",
+      "reviewDetailsSubtitle": "Name, date of birth, address, mobile",
+      "name": "Name",
+      "dob": "Date of birth",
+      "notProvided": "Not provided",
+      "loadingDetails": "Loading your details...",
+      "agreeAndContinue": "Agree & Continue",
+      "errorTitle": "Error",
+      "userDetailsError": "Unable to load your details. Please try again.",
+      "consentSubmitError": "Unable to submit consent. Please try again.",
+      "monthlyVolumeRequired": "Monthly volume range is required",
+      "sourceOfFundsRequired": "Source of funds is required",
+      "employmentStatusRequired": "Employment status is required",
+      "nationalityRequired": "Nationality is required",
+      "sourceOfIncomeSubmitError": "Unable to submit source of income. Please try again.",
+      "retry_button": "Retry",
+      "buyDisclaimer": "Subject to regulatory disclosures: In line with the new Markets in Crypto-Assets regulation, Transak GmbH, a virtual asset service provider (VASP) authorised by Austria's Financial Market Authority (FMA) under the new Markets in Crypto-Assets Regulation (MiCAR), is legally required to inform you that: Crypto-assets are not considered legal tender in Austria. Crypto-assets and related services are not backed or regulated by the Austrian Central Bank. Crypto-assets are not covered by the deposit guarantee scheme or the investor compensation scheme. Crypto-asset services are not subject to EU financial services rules under MiFID II (Markets in Financial Instruments Directive). You may lose part or all of your invested capital. The value of crypto-assets can be extremely volatile and unpredictable. We do not offer advice in relation to crypto-assets. For more information, visit {{fmaLink}} and {{euLink}}.",
+      "sellDisclaimer": "Subject to regulatory disclosures: In line with the new Markets in Crypto-Assets regulation, Transak GmbH, a virtual asset service provider (VASP) authorised by Austria's Financial Market Authority (FMA) under the new Markets in Crypto-Assets Regulation (MiCAR), is legally required to inform you that: Crypto-assets are not considered legal tender in Austria. Crypto-assets and related services are not backed or regulated by the Austrian Central Bank. Crypto-assets are not covered by the deposit guarantee scheme or the investor compensation scheme. Crypto-asset services are not subject to EU financial services rules under MiFID II (Markets in Financial Instruments Directive). You may lose part or all of your invested capital. The value of crypto-assets can be extremely volatile and unpredictable. We do not offer advice in relation to crypto-assets. For more information, visit {{fmaLink}} and {{euLink}}.",
+      "fmaLink": "https://www.fma.gv.at",
+      "euLink": "https://www.esma.europa.eu"
+    },
+    "source_of_income": {
+      "title": "A few more details",
+      "subtitle": "EU regulations require this information before you can buy crypto.",
+      "monthly_volume_label": "Expected monthly volume",
+      "monthly_volume_placeholder": "Select monthly volume range",
+      "monthly_volume_0_1000": "€0 – €1K",
+      "monthly_volume_1000_5000": "€1K – €5K",
+      "monthly_volume_5000_10000": "€5K – €10K",
+      "monthly_volume_10000_25000": "€10K – €25K",
+      "monthly_volume_25000_50000": "€25K – €50K",
+      "monthly_volume_over_50000": "€50K+",
+      "source_of_funds_label": "Source of funds",
+      "source_of_funds_placeholder": "Select source of funds",
+      "employment_status_label": "Employment status",
+      "employment_status_placeholder": "Select employment status",
+      "nationality_label": "Nationality",
+      "nationality_placeholder": "Select nationality",
+      "privacy_text": "Transak encrypts and stores this information. MetaMask never receives or uses your data.",
+      "continue_button": "Continue",
+      "fields_missing_title": "Required fields unavailable",
+      "source_of_funds_missing_description": "Source of funds options could not be loaded. Please try again.",
+      "fetch_error": "Unable to load form options. Please try again.",
+      "header_title": "Verify your identity"
+    },
+    "mica_consent": {
+      "address_label": "Address",
+      "mobile_number_label": "Mobile number",
+      "support_notice_prefix": "If any of your personal information has changed, contact",
+      "support_link_text": "Transak Support",
+      "support_notice_suffix": ".",
+      "data_processing_consent": "I consent to my data being processed by Transak GmbH.",
+      "terms_consent_prefix": "I agree with Transak's",
+      "terms_link_text": "Terms of Use",
+      "terms_consent_middle": "and",
+      "privacy_link_text": "Privacy Policy"
+    },
+    "additional_details_nationality": {
+      "header_title": "Employment & Nationality",
+      "title": "Additional details",
+      "fields_missing_description": "Employment status and nationality options could not be loaded. Please try again.",
+      "submitError": "Unable to submit. Please try again."
     }
   },
   "virtual_bank_account": {
@@ -1338,6 +1409,60 @@
       "reason": "Reason: {{reason}}",
       "contact_support_description": "Contact support at {{email}} or in the app for help.",
       "contact_support": "Contact support"
+    },
+    "post_decision": {
+      "terms_link": "Terms of Service",
+      "reason_label": "Reason",
+      "your_report_label": "Your report",
+      "decision_label": "Decision",
+      "decision_value": "{{outcome}} · {{date}}",
+      "outcome_removed": "Removed",
+      "outcome_hidden": "Hidden",
+      "outcome_no_action": "No action",
+      "ai_disclosure": "We used automated tools, including AI, to help make this decision.",
+      "appeal": "Appeal",
+      "done": "Done",
+      "post_removed": {
+        "title": "We removed your post",
+        "subtitle": "It violates our acceptable use requirements, as set out in our {{termsLink}}."
+      },
+      "profile_hidden": {
+        "title": "Your profile not visible to others",
+        "subtitle": "It violates our acceptable use requirements, as set out in our {{termsLink}}. Others can’t see the profile, posts, or replies."
+      },
+      "report_post_removed": {
+        "title": "We removed the post you reported",
+        "subtitle": "It violates our acceptable use requirements, as set out in our {{termsLink}}."
+      },
+      "report_post_left_up": {
+        "title": "We left the post up",
+        "subtitle": "We reviewed it and it doesn’t violate our acceptable use requirements, as set out under our {{termsLink}}."
+      },
+      "report_profile_hidden": {
+        "title": "We hid the profile you reported",
+        "subtitle": "It violates our acceptable use requirements, as set out in our {{termsLink}}. Others can’t see the profile, posts, or replies."
+      },
+      "report_profile_left_up": {
+        "title": "We left the profile up",
+        "subtitle": "We reviewed it and it doesn’t violate our acceptable use requirements, as set out under our {{termsLink}}."
+      }
+    },
+    "post_appeal": {
+      "title": "Appeal this decision",
+      "subtitle": "Tell us why you think we got it wrong. We’ll review it again and email you what we decide.",
+      "email_label": "Email address",
+      "email_placeholder": "name@example.com",
+      "email_helper": "We’ll email you updates on your appeal.",
+      "email_error": "Enter a valid email address, like name@example.com",
+      "message_label": "Message",
+      "message_placeholder": "Tell us why you disagree with this decision",
+      "submit": "Submit appeal",
+      "error_title": "We couldn’t send your appeal",
+      "error_description": "Check your connection and try again.",
+      "error_dismiss": "Dismiss",
+      "success_title": "We received your appeal",
+      "success_description": "We’ll review it again and email you at {{email}} with what we decide.",
+      "done": "Done"
     },
     "entry_options": {
       "title": "Options",
@@ -4026,10 +4151,65 @@
       "title": "Get started in a few steps",
       "body": "Verify your identity and sign in with Kalshi to trade prediction markets."
     },
+    "up_down": {
+      "section_title": "Crypto",
+      "card_title": "{{coin}} Up/Down - {{minutes}} min",
+      "delta_above_target": "+{{amount}} above target",
+      "delta_below_target": "-{{amount}} below target",
+      "delta_at_target": "At target",
+      "status_live_accessibility_label": "Live, {{time}}",
+      "status_stale_accessibility_label": "Price delayed, {{time}}",
+      "status_closing_accessibility_label": "Closing, {{time}}",
+      "status_closing_stale_accessibility_label": "Closing, price delayed, {{time}}",
+      "status_paused_accessibility_label": "Paused, {{time}}",
+      "status_closed": "Round ended",
+      "time_left_minutes": "{{minutes}} minutes left",
+      "time_left_one_minute": "1 minute left",
+      "time_left_under_one_minute": "less than 1 minute left",
+      "time_minutes": "{{minutes}} minutes",
+      "time_one_minute": "1 minute",
+      "time_under_one_minute": "less than 1 minute",
+      "side_up": "Up",
+      "side_down": "Down",
+      "chart_accessibility_label": "Price {{price}}, {{delta}}",
+      "chart_price_accessibility_label": "Price {{price}}",
+      "chart_loading_accessibility_label": "Loading price",
+      "chart_waiting": "Waiting for price",
+      "chart_setting_target": "Setting target price…",
+      "chart_paused": "Live price paused",
+      "chart_delayed": "Price delayed",
+      "price_to_beat": "Price to beat",
+      "settlement_info_accessibility_label": "Learn how this market settles",
+      "settlement_close_accessibility_label": "Close",
+      "settlement_title": "How this market settles",
+      "settlement_description": "This market settles on the average {{coin}} price over the last {{seconds}} seconds before it closes, as reported by the {{index}} index. It doesn’t settle on the price at the exact moment it closes.",
+      "settlement_disclaimer": "This information may be incomplete. Kalshi sets the market rules and decides the final result.",
+      "live": "Live",
+      "opens_in": "Opens in",
+      "status_upcoming_accessibility_label": "Opens in {{time}}",
+      "current_price": "Current price",
+      "final_price": "Final price",
+      "chart_target": "Target",
+      "chart_disconnected": "There’s an issue connecting. Try again later.",
+      "chart_stale": "The live price is delayed.",
+      "awaiting_result": "Waiting for the result",
+      "result_won": "{{outcome}} won",
+      "result_disputed": "Result disputed",
+      "result_slow": "This is taking longer than usual. Pull down to check again.",
+      "next_round": "Go to the next round"
+    },
     "event": {
       "your_positions": "Your positions",
       "game_lines": "Game Lines",
       "outcomes": "Outcomes",
+      "categories": {
+        "sports": "Sports",
+        "politics": "Politics",
+        "financials": "Financials",
+        "entertainment": "Entertainment",
+        "science_and_technology": "Science and technology",
+        "crypto": "Crypto"
+      },
       "view_all_markets": "View all {{count}} markets",
       "standard_outcome_accessibility_label": "{{title}}, {{outcome}} {{price}}",
       "card_closes": "Closes {{date}}",
@@ -4058,8 +4238,12 @@
         "chance_to_win": "{{percent}}% to win",
         "buy": "Buy {{price}}",
         "buy_price_unavailable": "Buy, price unavailable",
+        "trading_closed": "Trading closed",
         "holding": "{{shares}} shares at {{price}}",
-        "holding_shares": "{{shares}} shares"
+        "holding_shares": "{{shares}} shares",
+        "won": "Won {{amount}}",
+        "lost": "Lost {{amount}}",
+        "side_won": "{{outcome}} won"
       },
       "game_quote_price": "· {{price}}",
       "game_quote_buy_accessibility_label": "{{team}}, {{price}}, buy",
@@ -4100,7 +4284,7 @@
       "load_failed_retry": "Try again",
       "outcome_shares": "{{outcome}} · {{shares}} shares",
       "cash_out": "Cash Out",
-      "add_funds": "Add Funds",
+      "add_funds": "Add funds",
       "withdraw": "Withdraw",
       "empty": {
         "title": "No positions yet",
@@ -4131,6 +4315,9 @@
         "settled": "Settled"
       },
       "pnl_with_percent": "{{amount}} ({{percent}})",
+      "available_amount": "{{amount}} available",
+      "value_accessibility": "Portfolio value, {{value}}",
+      "value_hidden_accessibility": "Portfolio value hidden",
       "settlements_complete_from": "Settlements are complete from {{date}}. Earlier ones may be missing."
     },
     "amount_entry": {
@@ -4138,35 +4325,27 @@
     },
     "order_preview": {
       "amount": "USD amount",
-      "contracts": "Contract count",
+      "contracts": "Share count",
       "minimum_amount": "Enter at least ${{amount}}.",
-      "minimum_contracts": "Enter at least 1 contract.",
-      "over_sell": "You can sell up to {{contracts}} contracts.",
-      "held_contracts": "You hold {{contracts}} contracts",
-      "estimated_contracts": "Est. contracts",
-      "average_price": "Avg. price",
-      "limit_price": "Limit price",
+      "minimum_contracts": "Enter at least 1 share.",
+      "over_sell": "You can sell up to {{contracts}} shares.",
+      "held_contracts": "You hold {{contracts}} shares",
       "proceeds": "Proceeds",
       "net_proceeds": "Net proceeds",
       "net_proceeds_line": "Net proceeds {{amount}}",
       "max": "Max",
-      "potential_payout": "Potential payout",
-      "potential_profit": "Potential profit",
       "fee": "Fee",
-      "exchange_fee": "Exchange fee",
-      "metamask_fee": "MetaMask fee",
-      "total_debit": "Total debit",
       "max_cost": "Maximum cost (signed)",
       "proceeds_if_fully_filled": "Proceeds if fully filled (signed)",
-      "partial_fill_proceeds_description": "This amount assumes all contracts fill. A partial fill can result in lower proceeds. If no contracts fill, you receive no proceeds and nothing is sold.",
+      "partial_fill_proceeds_description": "This amount assumes all shares fill. A partial fill can result in lower proceeds. If no shares fill, you receive no proceeds and nothing is sold.",
       "to_win": "To win {{amount}}",
       "outcome_at_odds": "{{outcome}} at {{odds}}",
       "pay_with": "Pay with",
       "predictions_balance": "Predictions balance",
       "odds": "Odds",
-      "contracts_row": "Contracts",
+      "contracts_row": "Shares",
       "fees": "Fees",
-      "prediction_order_description": "~{{count}} contracts at {{price}} each. Final amount may vary based on order book availability.",
+      "prediction_order_description": "~{{count}} shares at {{price}} each. Final amount may vary based on order book availability.",
       "you_will_receive": "You'll receive",
       "you_will_receive_value": "{{amount}} ({{price}} avg)",
       "estimated_payout": "Est. payout",
@@ -4183,21 +4362,15 @@
       "buy": "Buy",
       "venue_changed": "Your prediction market changed. Close this order to continue."
     },
-    "order_approval": {
-      "title": "Review your order",
-      "expires_at": "Quote expires at {{time}}",
-      "approve": "Approve & submit",
-      "edit_order": "Edit order"
-    },
     "order_receipt": {
       "filled_title": "Order filled",
       "partial_title": "Order partially filled",
-      "partial_description": "{{filled}} of {{quoted}} contracts filled. The remaining {{remainder}} were canceled and won't be placed.",
-      "position_context": "You now own {{contracts}} {{outcome}} contracts",
+      "partial_description": "{{filled}} of {{quoted}} shares filled. The remaining {{remainder}} were canceled and won't be placed.",
+      "position_context": "You now own {{contracts}} {{outcome}} shares",
       "sell_filled_title": "Cash Out complete",
       "sell_partial_title": "Cash Out partially filled",
-      "sell_partial_description": "{{filled}} of {{quoted}} contracts sold. The other {{remainder}} remain in your position.",
-      "sold_context": "You sold {{contracts}} {{outcome}} contracts",
+      "sell_partial_description": "{{filled}} of {{quoted}} shares sold. The other {{remainder}} remain in your position.",
+      "sold_context": "You sold {{contracts}} {{outcome}} shares",
       "filled_contracts": "Filled",
       "average_fill_price": "Avg. fill price",
       "actual_spend": "Spent",
@@ -4392,9 +4565,7 @@
     "prediction_markets": "Prediction markets",
     "market_list": "Market list",
     "market": {
-      "volume": "{{value}} Vol.",
-      "draw": "Draw",
-      "footer_price_unavailable": "price unavailable"
+      "volume": "{{value}} Vol."
     },
     "market_groups": {
       "total_points": "Total points",
@@ -5564,6 +5735,11 @@
       "open_pack_price": "Open {{name}}, {{price}}",
       "tile_label": "{{name}}, {{opens}}",
       "empty": "No packs available right now"
+    },
+    "carousel": {
+      "category_tier": "{{category}} · Tier {{tier}}",
+      "powered_by": "Powered by",
+      "provider": "Collector Crypt"
     },
     "epic_hunt": {
       "info": "About Epic Hunt",
@@ -9245,7 +9421,7 @@
       "title": "Set up 2-step verification",
       "description": "We’ll set up a few ways to confirm it’s you. If you lose access to one method, you can use another.",
       "passkey_description": "Confirm with your device or password manager",
-      "passkey_done": "Saved to this device",
+      "passkey_done": "Saved to your password manager.",
       "email_description": "Get a 6-digit code sent to your inbox",
       "totp_description": "Get a 6-digit code from an app like Google Authenticator",
       "totp_done": "Set up in your authenticator app",
@@ -9256,7 +9432,8 @@
       "passkey": "Verify with Passkey",
       "email_otp": "Get a verification code",
       "totp": "Use authenticator app",
-      "or": "or"
+      "or": "or",
+      "passkey_failed": "Couldn't use your passkey. Try again or use another method."
     },
     "email_entry": {
       "title": "Verify your email",
@@ -9338,6 +9515,7 @@
       "notice": "These methods add protection to Money account transactions. They can’t recover your wallet.",
       "notice_social_login": "These methods add protection to Money account transactions and to recovering your wallet.",
       "add": "Add",
+      "on": "On",
       "passkeys": "Passkeys",
       "passkey_count": {
         "one": "{{count}} passkey",
@@ -9355,7 +9533,7 @@
       "used_for_money": "Verifying Money transactions",
       "used_for_wallet_recovery": "Wallet recovery",
       "remove_passkey": "Remove passkey",
-      "remove_passkey_description": "This passkey will be removed from all your devices. Make sure you have another way to sign in before deleting.",
+      "remove_passkey_description": "You won't be able to use this passkey in MetaMask. To delete it completely, remove it from your password manager.",
       "remove_email": "Remove email",
       "remove_email_description": "You’ll no longer be able to log in or verify transactions by receiving a code via email.",
       "remove_totp": "Remove authenticator app",
@@ -10194,6 +10372,23 @@
       "allocation": "Allocation",
       "apy": "APY",
       "unavailable": "Unavailable",
+      "apy_average_title": "Average APY",
+      "apy_period_7d": "7 days",
+      "apy_period_30d": "30 days",
+      "apy_period_90d": "90 days",
+      "apy_period_180d": "180 days",
+      "apy_average_disclaimer": "Variable rate, paid in MetaMask USD. Past rates don’t guarantee future returns.",
+      "apy_current": "Current APY",
+      "apy_past": "Past APY",
+      "apy_change": "{{change}}",
+      "apy_axis_label": "{{percentage}}%",
+      "apy_point_accessibility": "{{percentage}}% APY on {{date}}",
+      "apy_current_accessibility": "Current APY, {{percentage}}% APY",
+      "apy_chart_accessibility": "APY history chart",
+      "apy_range_selector_accessibility": "APY history range",
+      "apy_empty": "No APY data is available for this period.",
+      "apy_error": "We couldn't load APY data. Try again.",
+      "apy_retry": "Try again",
       "monad": "Monad",
       "chart_empty": "No allocation data is available yet.",
       "chart_invalid": "We couldn't display allocation data. Try again later.",
@@ -10260,6 +10455,8 @@
       "setup": {
         "finish_kyc_title": "Finish verifying your identity",
         "finish_kyc_description": "Pick up where you left off to get your card.",
+        "reverify_kyc_title": "Verify your identity again",
+        "reverify_kyc_description": "Update your verification to keep using your card.",
         "reviewing_title": "Verifying your identity",
         "reviewing_description": "Most applications are reviewed within a few hours.",
         "creating_title": "Creating your card",
@@ -10271,7 +10468,7 @@
       "metal_card": "Metal card",
       "link_title": "Link card",
       "sign_in_cta": "Log in",
-      "sign_in_prompt": "Log in to view your balance, card, and transaction details.",
+      "sign_in_prompt": "View your balance, transaction history, and card details.",
       "link_subtitle": "Spend your balance while it earns, anywhere Mastercard is accepted.",
       "link_subtitle_no_apy": "Spend your balance while it earns, anywhere Mastercard is accepted.",
       "link_bullet_apy": "Earn up to ~{{apy}}% APY",
@@ -10291,7 +10488,7 @@
       "link_card_sheet_cta": "Link card",
       "unlink_card_sheet_title_no_funding_source": "Unlink Money account?",
       "unlink_card_sheet_title_with_funding_source": "Are you sure?",
-      "unlink_card_sheet_description_no_funding_source": "Your card will no longer spend from your Money balance. Future card spend will be declined until you set a new funding source. Reconnect your Money account anytime.",
+      "unlink_card_sheet_description_no_funding_source": "Your card will no longer spend from your Money balance. Future card spend will be declined. Reconnect your Money account anytime.",
       "unlink_card_sheet_description_with_funding_source": "Your card will no longer spend from your Money balance. Future card spend will be funded by {{fundingSource}}. Reconnect your Money account anytime.",
       "unlink_card_sheet_another_money_account": "another Money account",
       "unlink_card_sheet_keep_linked": "Keep linked",
@@ -10341,7 +10538,7 @@
       "intro_continue": "Continue",
       "intro_not_now": "Not now",
       "setting_up_title": "Setting up 2-step verification",
-      "setting_up_description": "This takes a few seconds. Keep the app open until it's done.",
+      "setting_up_description": "We're getting everything ready. This takes about a minute.",
       "failed_title": "Couldn't turn on 2-step verification",
       "failed_description": "Something went wrong.",
       "failed_retry": "Try again",
@@ -10349,7 +10546,7 @@
       "enabled_description": "Passkeys are used to confirm every Money account transaction, protecting you from unauthorized transfers.",
       "got_it": "Got it",
       "send_blocked_title": "Setting up verification",
-      "send_blocked_description": "Your Money account will be ready to use once setup is complete. This usually takes a few seconds.",
+      "send_blocked_description": "Your Money account will be ready to use once setup is complete. This takes about a minute.",
       "more_sheet_title": "2-step verification",
       "more_sheet_description": "Protect your Money transactions.",
       "turn_off_title": "Turn off 2-step verification",
@@ -10360,7 +10557,12 @@
       "dismiss": "Dismiss",
       "badge_label": "2-step verification is on",
       "toast_on": "2-step verification is on",
-      "toast_off": "2-step verification is off"
+      "toast_off": "2-step verification is off",
+      "sign_in_verify_description": "Use your passkey or another method to access your Money account.",
+      "sign_in_toast": "Money account is ready",
+      "signing_in_title": "Signing in to your Money account",
+      "sign_in_failed_title": "Couldn't sign in to your Money account",
+      "sign_in_failed_description": "Your funds are safe. Try again to use your Money account on this device."
     },
     "transfer_sheet": {
       "move_title": "Move funds",
@@ -10873,7 +11075,9 @@
   "common": {
     "please_wait": "Please wait",
     "disconnect_you_from": "This will disconnect you from {{dappUrl}}",
-    "disconnect": "Disconnect"
+    "disconnect": "Disconnect",
+    "refreshing": "Refreshing",
+    "updated": "Updated"
   },
   "tooltip_modal": {
     "reward_rate": {
@@ -11493,7 +11697,9 @@
     "quote_info_title": "Rate",
     "network_fee_info_title": "Network fee",
     "network_fee_info_content": "Network fees depend on how busy the network is and how complex your transaction is.",
-    "network_fee_info_content_gasless": "When you don’t have enough native tokens, you’ll pay this fee using tokens in your swap.",
+    "network_fee_info_content_high_fee": "Network fees depend on how busy the network is and how complex your transaction is. This fee is {{percent}}% of what you'll receive. Swapping a larger amount lowers that share.",
+    "network_fee_info_content_gasless": "This fee is paid in {{feeToken}} and taken from your swap, so you can swap without {{networkToken}}. Network fees depend on how busy the network is and how complex your transaction is.",
+    "network_fee_info_content_gasless_high_fee": "This fee is paid in {{feeToken}} and taken from your swap, so you can swap without {{networkToken}}. It's {{percent}}% of what you'll receive. Swapping a larger amount lowers that share.",
     "batch_sell_network_fee_info_content": "Network fees depend on how busy the network is and how complex your transaction is. If you don't have enough to cover the fee, we'll take it from the token you're converting to.",
     "network_fee_info_content_sponsored": "This network fee is paid by MetaMask, so you can transact without {{nativeToken}} in your account.",
     "points": "Est. points",
@@ -12038,8 +12244,8 @@
       "confirm_label": "Confirm PIN",
       "submit": "Set PIN",
       "mismatch_error": "PINs must match.",
-      "invalid_pin_error": "That PIN can't be used. Choose a different one.",
-      "repeating_pin_error": "That PIN can't be used. Choose a different one.",
+      "invalid_pin_error": "That PIN combination can't be used. Choose a different one.",
+      "repeating_pin_error": "Four identical digits can't be used. Choose a different PIN.",
       "forbidden_error": "You can't set a PIN on this card right now.",
       "network_error": "Something went wrong. Try again.",
       "success_title": "Your PIN is set",
@@ -12276,10 +12482,10 @@
       },
       "kyc_reasons": {
         "contact_details_required": "Add your email and phone number to continue.",
-        "expected_spend_required": "Add how much you expect to spend to continue.",
+        "expected_spend_required": "Add your expected monthly spend to continue.",
         "residential_address_required": "Add your home address to continue.",
         "proof_of_address_required": "Upload a recent proof of address to continue.",
-        "idv_not_completed": "Finish verifying your ID and selfie to continue.",
+        "idv_not_completed": "Finish uploading your ID and face scan to continue.",
         "id_document_required": "Upload an ID document to continue.",
         "id_not_verified": "Check that the ID details you entered match your document exactly.",
         "name_not_verified": "Check that your name matches your ID exactly.",
@@ -12291,7 +12497,7 @@
         "id_document_not_accepted": "This type of ID isn't accepted. Use a different ID.",
         "id_document_expired": "Your ID has expired. Use a valid ID.",
         "id_document_missing_dob": "Use an ID that shows your full date of birth.",
-        "id_document_side_missing": "Upload both sides, or all pages, of your ID.",
+        "id_document_side_missing": "Upload every side or page of your ID.",
         "id_document_other": "Try again with a clear photo of a valid ID. If it fails again, contact support.",
         "document_photo_unclear": "Take a clear, well-lit photo where every detail is readable.",
         "document_photo_not_original": "Take a photo of the original document, not a copy or a screen.",
@@ -12300,8 +12506,8 @@
         "proof_of_address_not_accepted": "Use an accepted proof of address, like a utility bill or bank statement.",
         "proof_of_address_incomplete": "Use a proof of address that clearly shows your full name and address.",
         "proof_of_address_other": "Try a different proof of address. If it fails again, contact support.",
-        "biometrics_failed": "Retake your selfie in good light, or use a device with a better camera.",
-        "generic_retry": "Try verifying again with your original ID."
+        "biometrics_failed": "Retake your face scan in good light, or use a device with a better camera.",
+        "generic_retry": "Try verifying again with the same ID."
       },
       "personal_details": {
         "title": "Add your info",
@@ -12511,8 +12717,14 @@
             "kyc": "Verify your identity to continue.",
             "expected_spend": "Tell us how you plan to use your card to continue.",
             "funding": "Approve funding so you can start spending.",
-            "rejected": "Continue to see details or contact support."
+            "rejected": "See details or contact support if you have questions."
           },
+          "confirm_button_label": "Continue",
+          "rejected_confirm_button_label": "See details"
+        },
+        "kyc_reverify": {
+          "title": "Verify your identity again",
+          "description": "Our card partner needs you to update your identity verification.",
           "confirm_button_label": "Continue"
         }
       },
@@ -12550,7 +12762,7 @@
         "manage_spending_limit_description_remaining": "{{remaining}} {{symbol}} of {{total}} {{symbol}} left",
         "manage_spending_limit_description_full": "Full access is on",
         "unlink_money_account": "Unlink Money account",
-        "unlink_money_account_description": "Change your Card funding source",
+        "unlink_money_account_description": "Stop spending from your Money balance",
         "unlink_funding_account": "Unlink card",
         "unlink_funding_account_description": "Prevent future purchases from {{accountName}}",
         "travel_title": "MetaMask Travel",
@@ -12872,7 +13084,13 @@
         "server_error": "Server error. Try again later.",
         "configuration_error": "Service is temporarily unavailable. Try again later.",
         "forbidden_error": "This action isn't available for your account.",
-        "account_check_failed": "We couldn't check this account. Try again."
+        "account_check_failed": "We couldn't check this account. Try again.",
+        "account_disabled": "This account is disabled. Contact support.",
+        "conflict_error": "This action is already in progress. Try again.",
+        "not_found_error": "We couldn't find this account. Check your details and try again.",
+        "no_card_error": "This account has no card. Contact support.",
+        "invalid_request_error": "We couldn't complete this action. Try again.",
+        "rate_limited": "Too many attempts. Wait a moment and try again."
       }
     },
     "card_forgot_password": {
@@ -14430,8 +14648,8 @@
       "try_again": "Try again"
     },
     "success": {
-      "title": "You just leveled up",
-      "description": "Time to start earning.",
+      "title": "[insert header]",
+      "description": "[insert subheader]",
       "cta": "Continue",
       "continue_error": "We couldn't confirm your membership. Try again."
     }

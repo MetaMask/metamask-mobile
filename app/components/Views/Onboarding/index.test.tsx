@@ -2437,435 +2437,76 @@ describe('Onboarding', () => {
       );
     });
 
-    it('attempts browser fallback when no credential is available in Android', async () => {
-      Platform.OS = 'android';
-      const noCredentialError = new OAuthError(
-        '',
-        OAuthErrorType.GoogleLoginNoCredential,
-      );
-      const fallbackError = new OAuthError('', OAuthErrorType.GoogleLoginError);
+    it.each([
+      OAuthErrorType.GoogleLoginNoCredential,
+      OAuthErrorType.GoogleLoginNoMatchingCredential,
+      OAuthErrorType.GoogleLoginUserDisabledOneTapFeature,
+      OAuthErrorType.GoogleLoginOneTapFailure,
+      OAuthErrorType.GoogleLoginNoProviderDependencies,
+      OAuthErrorType.UnknownError,
+    ])(
+      'does not start a second login when Android Google fails with %s, since the provider already retried in the browser',
+      async (errorCode) => {
+        Platform.OS = 'android';
+        (mockAnalytics.isEnabled as jest.Mock).mockReturnValue(true);
+        const loginError = new OAuthError('', errorCode);
 
-      mockCreateLoginHandler
-        .mockReturnValueOnce('mockGoogleHandler')
-        .mockReturnValueOnce('mockGoogleFallbackHandler');
-      mockOAuthService.handleOAuthLogin
-        .mockRejectedValueOnce(noCredentialError)
-        .mockRejectedValueOnce(fallbackError);
+        mockCreateLoginHandler.mockReturnValueOnce('mockGoogleHandler');
+        mockOAuthService.handleOAuthLogin.mockRejectedValueOnce(loginError);
 
-      mockNavigate.mockClear();
-      const { getByTestId } = renderScreen(
-        Onboarding,
-        { name: 'Onboarding' },
-        {
-          state: mockInitialState,
-        },
-      );
-
-      const createWalletButton = getByTestId(
-        OnboardingSelectorIDs.NEW_WALLET_BUTTON,
-      );
-      await act(async () => {
-        fireEvent.press(createWalletButton);
-      });
-
-      mockNavigate.mockClear();
-      await act(async () => {
-        await fireEvent.press(
-          getByTestId(OnboardingSheetSelectorIDs.GOOGLE_LOGIN_BUTTON),
+        mockNavigate.mockClear();
+        const { getByTestId } = renderScreen(
+          Onboarding,
+          { name: 'Onboarding' },
+          {
+            state: mockInitialState,
+          },
         );
-      });
 
-      // Verify fallback was attempted
-      expect(mockCreateLoginHandler).toHaveBeenCalledWith(
-        'android',
-        'google',
-        false,
-        undefined,
-      );
-      expect(mockCreateLoginHandler).toHaveBeenCalledWith(
-        'android',
-        'google',
-        true,
-        undefined,
-      );
-      expect(mockOAuthService.handleOAuthLogin).toHaveBeenCalledTimes(2);
-
-      // Verify no error sheet is shown (handled silently)
-      expect(mockNavigate).not.toHaveBeenCalledWith(
-        Routes.MODAL.ROOT_MODAL_FLOW,
-        expect.objectContaining({
-          screen: Routes.SHEET.SUCCESS_ERROR_SHEET,
-        }),
-      );
-
-      Platform.OS = 'ios';
-    });
-
-    it('attempts browser fallback when no matching credential in Android', async () => {
-      Platform.OS = 'android';
-      const noMatchingCredentialError = new OAuthError(
-        '',
-        OAuthErrorType.GoogleLoginNoMatchingCredential,
-      );
-      const fallbackError = new OAuthError('', OAuthErrorType.GoogleLoginError);
-
-      mockCreateLoginHandler
-        .mockReturnValueOnce('mockGoogleHandler')
-        .mockReturnValueOnce('mockGoogleFallbackHandler');
-      mockOAuthService.handleOAuthLogin
-        .mockRejectedValueOnce(noMatchingCredentialError)
-        .mockRejectedValueOnce(fallbackError);
-
-      mockNavigate.mockClear();
-      const { getByTestId } = renderScreen(
-        Onboarding,
-        { name: 'Onboarding' },
-        {
-          state: mockInitialState,
-        },
-      );
-
-      const createWalletButton = getByTestId(
-        OnboardingSelectorIDs.NEW_WALLET_BUTTON,
-      );
-      await act(async () => {
-        fireEvent.press(createWalletButton);
-      });
-
-      mockNavigate.mockClear();
-      await act(async () => {
-        await fireEvent.press(
-          getByTestId(OnboardingSheetSelectorIDs.GOOGLE_LOGIN_BUTTON),
-        );
-      });
-
-      // Verify fallback was attempted
-      expect(mockCreateLoginHandler).toHaveBeenCalledWith(
-        'android',
-        'google',
-        false,
-        undefined,
-      );
-      expect(mockCreateLoginHandler).toHaveBeenCalledWith(
-        'android',
-        'google',
-        true,
-        undefined,
-      );
-      expect(mockOAuthService.handleOAuthLogin).toHaveBeenCalledTimes(2);
-
-      // Verify no error sheet is shown (handled silently)
-      expect(mockNavigate).not.toHaveBeenCalledWith(
-        Routes.MODAL.ROOT_MODAL_FLOW,
-        expect.objectContaining({
-          screen: Routes.SHEET.SUCCESS_ERROR_SHEET,
-        }),
-      );
-
-      Platform.OS = 'ios';
-    });
-
-    it('successfully authenticates via browser fallback when no credential is available in Android', async () => {
-      Platform.OS = 'android';
-      const noCredentialError = new OAuthError(
-        '',
-        OAuthErrorType.GoogleLoginNoCredential,
-      );
-
-      mockCreateLoginHandler
-        .mockReturnValueOnce('mockGoogleHandler')
-        .mockReturnValueOnce('mockGoogleFallbackHandler');
-      mockOAuthService.handleOAuthLogin
-        .mockRejectedValueOnce(noCredentialError)
-        .mockResolvedValueOnce({
-          type: 'success',
-          existingUser: false,
-          accountName: 'test@example.com',
+        await act(async () => {
+          fireEvent.press(getByTestId(OnboardingSelectorIDs.NEW_WALLET_BUTTON));
         });
 
-      mockNavigate.mockClear();
-      const { getByTestId } = renderScreen(
-        Onboarding,
-        { name: 'Onboarding' },
-        {
-          state: mockInitialState,
-        },
-      );
+        mockNavigate.mockClear();
+        await act(async () => {
+          await fireEvent.press(
+            getByTestId(OnboardingSheetSelectorIDs.GOOGLE_LOGIN_BUTTON),
+          );
+        });
 
-      const createWalletButton = getByTestId(
-        OnboardingSelectorIDs.NEW_WALLET_BUTTON,
-      );
-      await act(async () => {
-        fireEvent.press(createWalletButton);
-      });
-
-      mockNavigate.mockClear();
-      await act(async () => {
-        await fireEvent.press(
-          getByTestId(OnboardingSheetSelectorIDs.GOOGLE_LOGIN_BUTTON),
+        expect(mockOAuthService.handleOAuthLogin).toHaveBeenCalledTimes(1);
+        expect(mockCreateLoginHandler).toHaveBeenCalledTimes(1);
+        expect(mockCreateLoginHandler).not.toHaveBeenCalledWith(
+          'android',
+          'google',
+          true,
+          undefined,
         );
-      });
-
-      expect(mockCreateLoginHandler).toHaveBeenCalledWith(
-        'android',
-        'google',
-        false,
-        undefined,
-      );
-      expect(mockCreateLoginHandler).toHaveBeenCalledWith(
-        'android',
-        'google',
-        true,
-        undefined,
-      );
-      expect(mockOAuthService.handleOAuthLogin).toHaveBeenCalledTimes(2);
-
-      // Verify successful navigation to ChoosePassword
-      expect(mockNavigate).toHaveBeenCalledWith(
-        'ChoosePassword',
-        expect.objectContaining({
-          oauthLoginSuccess: true,
-          [PREVIOUS_SCREEN]: ONBOARDING,
-          provider: 'google',
-        }),
-      );
-
-      Platform.OS = 'ios';
-    });
-
-    it('attempts browser fallback when user disabled One Tap feature in Android', async () => {
-      Platform.OS = 'android';
-      const userDisabledOneTapError = new OAuthError(
-        '',
-        OAuthErrorType.GoogleLoginUserDisabledOneTapFeature,
-      );
-      const fallbackError = new OAuthError('', OAuthErrorType.GoogleLoginError);
-
-      mockCreateLoginHandler
-        .mockReturnValueOnce('mockGoogleHandler')
-        .mockReturnValueOnce('mockGoogleFallbackHandler');
-      mockOAuthService.handleOAuthLogin
-        .mockRejectedValueOnce(userDisabledOneTapError)
-        .mockRejectedValueOnce(fallbackError);
-
-      mockNavigate.mockClear();
-      const { getByTestId } = renderScreen(
-        Onboarding,
-        { name: 'Onboarding' },
-        {
-          state: mockInitialState,
-        },
-      );
-
-      const createWalletButton = getByTestId(
-        OnboardingSelectorIDs.NEW_WALLET_BUTTON,
-      );
-      await act(async () => {
-        fireEvent.press(createWalletButton);
-      });
-
-      mockNavigate.mockClear();
-      await act(async () => {
-        await fireEvent.press(
-          getByTestId(OnboardingSheetSelectorIDs.GOOGLE_LOGIN_BUTTON),
+        // Reported as the failure of the provider's browser retry.
+        await waitFor(() => {
+          expect(captureException).toHaveBeenCalledWith(
+            loginError,
+            expect.objectContaining({
+              tags: expect.objectContaining({
+                oauth_platform: 'android',
+                oauth_provider: 'google',
+                oauth_is_fallback: 'true',
+              }),
+            }),
+          );
+        });
+        expect(mockNavigate).not.toHaveBeenCalledWith(
+          Routes.MODAL.ROOT_MODAL_FLOW,
+          expect.objectContaining({
+            screen: Routes.SHEET.SUCCESS_ERROR_SHEET,
+          }),
         );
-      });
 
-      // Verify fallback was attempted
-      expect(mockCreateLoginHandler).toHaveBeenCalledWith(
-        'android',
-        'google',
-        false,
-        undefined,
-      );
-      expect(mockCreateLoginHandler).toHaveBeenCalledWith(
-        'android',
-        'google',
-        true,
-        undefined,
-      );
-      expect(mockOAuthService.handleOAuthLogin).toHaveBeenCalledTimes(2);
+        Platform.OS = 'ios';
+      },
+    );
 
-      Platform.OS = 'ios';
-    });
-
-    it('attempts browser fallback when One Tap failure occurs in Android', async () => {
-      Platform.OS = 'android';
-      const oneTapFailureError = new OAuthError(
-        '',
-        OAuthErrorType.GoogleLoginOneTapFailure,
-      );
-      const fallbackError = new OAuthError('', OAuthErrorType.GoogleLoginError);
-
-      mockCreateLoginHandler
-        .mockReturnValueOnce('mockGoogleHandler')
-        .mockReturnValueOnce('mockGoogleFallbackHandler');
-      mockOAuthService.handleOAuthLogin
-        .mockRejectedValueOnce(oneTapFailureError)
-        .mockRejectedValueOnce(fallbackError);
-
-      mockNavigate.mockClear();
-      const { getByTestId } = renderScreen(
-        Onboarding,
-        { name: 'Onboarding' },
-        {
-          state: mockInitialState,
-        },
-      );
-
-      const createWalletButton = getByTestId(
-        OnboardingSelectorIDs.NEW_WALLET_BUTTON,
-      );
-      await act(async () => {
-        fireEvent.press(createWalletButton);
-      });
-
-      mockNavigate.mockClear();
-      await act(async () => {
-        await fireEvent.press(
-          getByTestId(OnboardingSheetSelectorIDs.GOOGLE_LOGIN_BUTTON),
-        );
-      });
-
-      // Verify fallback was attempted
-      expect(mockCreateLoginHandler).toHaveBeenCalledWith(
-        'android',
-        'google',
-        false,
-        undefined,
-      );
-      expect(mockCreateLoginHandler).toHaveBeenCalledWith(
-        'android',
-        'google',
-        true,
-        undefined,
-      );
-      expect(mockOAuthService.handleOAuthLogin).toHaveBeenCalledTimes(2);
-
-      Platform.OS = 'ios';
-    });
-
-    it('attempts browser fallback when no provider dependencies found in Android', async () => {
-      Platform.OS = 'android';
-      const noProviderDepsError = new OAuthError(
-        '',
-        OAuthErrorType.GoogleLoginNoProviderDependencies,
-      );
-      const fallbackError = new OAuthError('', OAuthErrorType.GoogleLoginError);
-
-      mockCreateLoginHandler
-        .mockReturnValueOnce('mockGoogleHandler')
-        .mockReturnValueOnce('mockGoogleFallbackHandler');
-      mockOAuthService.handleOAuthLogin
-        .mockRejectedValueOnce(noProviderDepsError)
-        .mockRejectedValueOnce(fallbackError);
-
-      mockNavigate.mockClear();
-      const { getByTestId } = renderScreen(
-        Onboarding,
-        { name: 'Onboarding' },
-        {
-          state: mockInitialState,
-        },
-      );
-
-      const createWalletButton = getByTestId(
-        OnboardingSelectorIDs.NEW_WALLET_BUTTON,
-      );
-      await act(async () => {
-        fireEvent.press(createWalletButton);
-      });
-
-      mockNavigate.mockClear();
-      await act(async () => {
-        await fireEvent.press(
-          getByTestId(OnboardingSheetSelectorIDs.GOOGLE_LOGIN_BUTTON),
-        );
-      });
-
-      // Verify fallback was attempted
-      expect(mockCreateLoginHandler).toHaveBeenCalledWith(
-        'android',
-        'google',
-        false,
-        undefined,
-      );
-      expect(mockCreateLoginHandler).toHaveBeenCalledWith(
-        'android',
-        'google',
-        true,
-        undefined,
-      );
-      expect(mockOAuthService.handleOAuthLogin).toHaveBeenCalledTimes(2);
-
-      Platform.OS = 'ios';
-    });
-
-    it('attempts browser fallback when UnknownError occurs for Android Google login', async () => {
-      Platform.OS = 'android';
-      const unknownAcmError = new OAuthError(
-        'e1 error N0.j: getCredentialAsync some unexpected ACM message',
-        OAuthErrorType.UnknownError,
-      );
-      const fallbackError = new OAuthError('', OAuthErrorType.GoogleLoginError);
-
-      mockCreateLoginHandler
-        .mockReturnValueOnce('mockGoogleHandler')
-        .mockReturnValueOnce('mockGoogleFallbackHandler');
-      mockOAuthService.handleOAuthLogin
-        .mockRejectedValueOnce(unknownAcmError)
-        .mockRejectedValueOnce(fallbackError);
-
-      mockNavigate.mockClear();
-      const { getByTestId } = renderScreen(
-        Onboarding,
-        { name: 'Onboarding' },
-        {
-          state: mockInitialState,
-        },
-      );
-
-      const createWalletButton = getByTestId(
-        OnboardingSelectorIDs.NEW_WALLET_BUTTON,
-      );
-      await act(async () => {
-        fireEvent.press(createWalletButton);
-      });
-
-      mockNavigate.mockClear();
-      await act(async () => {
-        await fireEvent.press(
-          getByTestId(OnboardingSheetSelectorIDs.GOOGLE_LOGIN_BUTTON),
-        );
-      });
-
-      // Verify fallback was attempted
-      expect(mockCreateLoginHandler).toHaveBeenCalledWith(
-        'android',
-        'google',
-        false,
-        undefined,
-      );
-      expect(mockCreateLoginHandler).toHaveBeenCalledWith(
-        'android',
-        'google',
-        true,
-        undefined,
-      );
-      expect(mockOAuthService.handleOAuthLogin).toHaveBeenCalledTimes(2);
-
-      // Verify no error sheet is shown (handled silently via fallback)
-      expect(mockNavigate).not.toHaveBeenCalledWith(
-        Routes.MODAL.ROOT_MODAL_FLOW,
-        expect.objectContaining({
-          screen: Routes.SHEET.SUCCESS_ERROR_SHEET,
-        }),
-      );
-
-      Platform.OS = 'ios';
-    });
-
-    it('does not attempt browser fallback when UnknownError occurs for iOS Google login', async () => {
+    it('does not report a fallback failure when UnknownError occurs for iOS Google login', async () => {
       Platform.OS = 'ios';
       const unknownError = new OAuthError(
         'Some unknown error',
@@ -2906,67 +2547,6 @@ describe('Onboarding', () => {
         'google',
         true,
       );
-    });
-
-    it('wraps non-OAuthError from browser fallback as OAuthError with UnknownError type', async () => {
-      Platform.OS = 'android';
-      // Analytics disabled triggers ErrorBoundary flow with trackEvent
-      (mockAnalytics.isEnabled as jest.Mock).mockReturnValueOnce(false);
-      mockCreateEventBuilder.mockReturnValue({
-        addProperties: jest.fn().mockReturnThis(),
-        build: jest.fn().mockReturnValue({ name: 'Error Screen Viewed' }),
-      });
-
-      const noCredentialError = new OAuthError(
-        '',
-        OAuthErrorType.GoogleLoginNoCredential,
-      );
-      // Simulate a non-OAuthError being thrown from browser fallback
-      const genericError = new Error('Browser fallback network failure');
-
-      mockCreateLoginHandler
-        .mockReturnValueOnce('mockGoogleHandler')
-        .mockReturnValueOnce('mockGoogleFallbackHandler');
-      mockOAuthService.handleOAuthLogin
-        .mockRejectedValueOnce(noCredentialError)
-        .mockRejectedValueOnce(genericError);
-
-      mockNavigate.mockClear();
-      const { getByTestId } = renderScreen(
-        Onboarding,
-        { name: 'Onboarding' },
-        {
-          state: mockInitialState,
-        },
-      );
-
-      const createWalletButton = getByTestId(
-        OnboardingSelectorIDs.NEW_WALLET_BUTTON,
-      );
-      await act(async () => {
-        fireEvent.press(createWalletButton);
-      });
-
-      mockNavigate.mockClear();
-      await act(async () => {
-        await fireEvent.press(
-          getByTestId(OnboardingSheetSelectorIDs.GOOGLE_LOGIN_BUTTON),
-        );
-      });
-
-      // Verify fallback was attempted
-      expect(mockOAuthService.handleOAuthLogin).toHaveBeenCalledTimes(2);
-
-      // Verify error is handled via ErrorBoundary flow (triggers trackEvent with Error Screen Viewed)
-      await waitFor(() => {
-        expect(mockAnalytics.trackEvent).toHaveBeenLastCalledWith(
-          expect.objectContaining({
-            name: 'Error Screen Viewed',
-          }),
-        );
-      });
-
-      Platform.OS = 'ios';
     });
 
     it('enables social login metrics when OAuth login succeeds', async () => {
@@ -3772,70 +3352,6 @@ describe('Onboarding', () => {
         );
       });
     });
-
-    it('reports to Sentry with fallback flag when browser fallback fails with analytics enabled', async () => {
-      Platform.OS = 'android';
-      (mockAnalytics.isEnabled as jest.Mock).mockReturnValue(true);
-
-      const noCredentialError = new OAuthError(
-        '',
-        OAuthErrorType.GoogleLoginNoCredential,
-      );
-      const fallbackOAuthError = new OAuthError(
-        'Browser login failed',
-        OAuthErrorType.LoginError,
-      );
-
-      mockCreateLoginHandler
-        .mockReturnValueOnce('mockGoogleHandler')
-        .mockReturnValueOnce('mockGoogleFallbackHandler');
-      mockOAuthService.handleOAuthLogin
-        .mockRejectedValueOnce(noCredentialError)
-        .mockRejectedValueOnce(fallbackOAuthError);
-
-      mockNavigate.mockClear();
-      const { getByTestId } = renderScreen(
-        Onboarding,
-        { name: 'Onboarding' },
-        {
-          state: mockInitialState,
-        },
-      );
-
-      const createWalletButton = getByTestId(
-        OnboardingSelectorIDs.NEW_WALLET_BUTTON,
-      );
-      await act(async () => {
-        fireEvent.press(createWalletButton);
-      });
-
-      mockNavigate.mockClear();
-      await act(async () => {
-        await fireEvent.press(
-          getByTestId(OnboardingSheetSelectorIDs.GOOGLE_LOGIN_BUTTON),
-        );
-      });
-
-      await waitFor(() => {
-        expect(captureException).toHaveBeenCalledWith(
-          fallbackOAuthError,
-          expect.objectContaining({
-            tags: expect.objectContaining({
-              oauth_platform: 'android',
-              oauth_provider: 'google',
-              oauth_is_fallback: 'true',
-            }),
-            fingerprint: expect.arrayContaining([
-              'oauth-login-error',
-              'android',
-              'google',
-            ]),
-          }),
-        );
-      });
-
-      Platform.OS = 'ios';
-    });
   });
 
   describe('onboarding trace lifecycle', () => {
@@ -4275,80 +3791,6 @@ describe('Onboarding', () => {
         }),
       );
       expect(mockAnalytics.trackEvent).toHaveBeenCalledTimes(2);
-    });
-
-    it('keeps OAuth lifecycle tracking during Android Google browser fallback', async () => {
-      (mockAnalytics.isEnabled as jest.Mock).mockReturnValue(true);
-      const originalPlatform = Platform.OS;
-      Platform.OS = 'android';
-
-      mockOAuthService.handleOAuthLogin
-        .mockRejectedValueOnce(
-          new OAuthError('', OAuthErrorType.GoogleLoginNoCredential),
-        )
-        .mockReturnValueOnce(
-          new Promise(() => {
-            // Fallback browser login is in flight.
-          }),
-        );
-      mockCreateLoginHandler
-        .mockReturnValueOnce('mockGoogleHandler')
-        .mockReturnValueOnce('mockGoogleFallbackHandler');
-
-      const { googleLogin } = await openSheetAndGetGoogleLogin();
-
-      await act(async () => {
-        googleLogin(true);
-      });
-
-      await waitFor(() => {
-        expect(mockOAuthService.handleOAuthLogin).toHaveBeenCalledTimes(2);
-      });
-
-      expect(isOAuthLifecycleInProgress()).toBe(true);
-      expect(mockAnalytics.trackEvent).toHaveBeenCalledWith(
-        expect.objectContaining({
-          name: MetaMetricsEvents.SOCIAL_LOGIN_STATUS_UPDATED.category,
-          properties: expect.objectContaining({
-            status: 'started',
-          }),
-        }),
-      );
-
-      jest.useFakeTimers();
-      mockAnalytics.trackEvent.mockClear();
-      dispatchAppStateChange('background');
-      act(() => {
-        jest.advanceTimersByTime(2_000);
-      });
-      dispatchAppStateChange('active');
-
-      expect(getOAuthBackgroundAnalyticsProperties()).toEqual({
-        had_background_during_oauth: true,
-        background_count: 1,
-        time_in_background_ms: 2_000,
-      });
-      expect(mockAnalytics.trackEvent).toHaveBeenCalledWith(
-        expect.objectContaining({
-          name: MetaMetricsEvents.SOCIAL_LOGIN_STATUS_UPDATED.category,
-          properties: expect.objectContaining({
-            status: 'backgrounded',
-            had_background_during_oauth: false,
-          }),
-        }),
-      );
-      expect(mockAnalytics.trackEvent).toHaveBeenCalledWith(
-        expect.objectContaining({
-          name: MetaMetricsEvents.SOCIAL_LOGIN_STATUS_UPDATED.category,
-          properties: expect.objectContaining({
-            status: 'resumed',
-            had_background_during_oauth: true,
-            time_in_background_ms: 2_000,
-          }),
-        }),
-      );
-
-      Platform.OS = originalPlatform;
     });
 
     it('tracks Social Login Status Updated abandoned after the grace period without resetting OAuth UI state', async () => {

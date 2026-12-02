@@ -45,11 +45,6 @@
     "allNfts": {},
     "ignoredNfts": []
   },
-  "TokensController": {
-    "allTokens": {},
-    "allIgnoredTokens": {},
-    "allDetectedTokens": {}
-  },
   "DelegationController": {},
   "NetworkController": {
     "selectedNetworkClientId": "mainnet",
@@ -1033,6 +1028,10 @@
       }
     },
     "orders": []
+  },
+  "MfaRecoveryController": {
+    "lockId": null,
+    "pendingOperation": null
   },
   "MoneyAccountController": {
     "moneyAccounts": {},
