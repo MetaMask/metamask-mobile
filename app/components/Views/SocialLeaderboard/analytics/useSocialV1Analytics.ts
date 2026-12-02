@@ -45,6 +45,7 @@ type SocialScreenContextProperties = SocialPositionAnalyticsProperties &
   Pick<
     SocialScreenViewedProperties,
     | 'composer_entry'
+    | 'post_trigger'
     | 'share_id'
     | 'order_id'
     | 'transaction_hash'

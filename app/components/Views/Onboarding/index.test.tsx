@@ -1096,6 +1096,9 @@ describe('Onboarding', () => {
       });
 
       fireEvent.press(
+        getByTestId(OnboardingSheetSelectorIDs.IMPORT_OPTIONS_BUTTON),
+      );
+      fireEvent.press(
         getByTestId(OnboardingSheetSelectorIDs.IMPORT_FROM_EXTENSION_BUTTON),
       );
 
