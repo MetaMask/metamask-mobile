@@ -113,6 +113,10 @@ describe('PredictPortfolioScreen', () => {
 
   afterEach(() => {
     clearAllSessionDepositTransfers();
+    // The resume tests seed a matching submitted transaction straight into
+    // the controller state; drop it here like PredictHome does, or it leaks
+    // into later tests and suppresses the loading and unavailable copy.
+    Engine.context.TransactionController.state.transactions = [];
     activityTransportRestores.splice(0).forEach((restore) => restore());
     jest.restoreAllMocks();
     resetPredictNextCatalog();
