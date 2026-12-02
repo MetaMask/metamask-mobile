@@ -28,13 +28,18 @@ describe('MembershipHero', () => {
     return color;
   };
 
-  it('shows a zero value in the default text color', () => {
-    const zeroColor = getValueColor('$0.00');
-    const positiveColor = getValueColor('+$192.34');
+  it('shows a zero value in the alternative text color', () => {
+    const { getByTestId } = render(<MembershipHero amount="$0.00" />);
+    const zeroColor = StyleSheet.flatten(
+      getByTestId(ProHubTestIds.HERO_VALUE).props.style,
+    )?.color;
+    const labelColor = StyleSheet.flatten(
+      getByTestId(ProHubTestIds.HERO_VALUE_LABEL).props.style,
+    )?.color;
 
     expect(zeroColor).toBeDefined();
-    expect(positiveColor).toBeDefined();
-    expect(zeroColor).not.toBe(positiveColor);
+    expect(zeroColor).not.toBe(getValueColor('+$192.34'));
+    expect(zeroColor).toBe(labelColor);
   });
 
   it('shows a value above zero in the success color', () => {

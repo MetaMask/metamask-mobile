@@ -7,7 +7,7 @@ import UnlockMoreValue from './UnlockMoreValue';
 describe('UnlockMoreValue', () => {
   it('shows the title, the cashback copy, and the action', () => {
     const { getByTestId } = render(
-      <UnlockMoreValue onPress={jest.fn()} cashbackRate="4%" />,
+      <UnlockMoreValue onPress={jest.fn()} cashbackRate="3%" />,
     );
 
     expect(
@@ -16,17 +16,17 @@ describe('UnlockMoreValue', () => {
     expect(
       getByTestId(ProHubTestIds.UNLOCK_MORE_VALUE_DESCRIPTION),
     ).toHaveTextContent(
-      strings('pro_hub.unlock_more_value.description', { rate: '4%' }),
+      strings('pro_hub.unlock_more_value.description', { rate: '3%' }),
     );
     expect(getByTestId(ProHubTestIds.GET_CARD_BUTTON)).toHaveTextContent(
-      strings('pro_hub.unlock_more_value.cta', { rate: '4%' }),
+      strings('pro_hub.unlock_more_value.cta', { rate: '3%' }),
     );
   });
 
   it('calls onPress when the action is pressed', () => {
     const onPress = jest.fn();
     const { getByTestId } = render(
-      <UnlockMoreValue onPress={onPress} cashbackRate="4%" />,
+      <UnlockMoreValue onPress={onPress} cashbackRate="3%" />,
     );
 
     fireEvent.press(getByTestId(ProHubTestIds.GET_CARD_BUTTON));
@@ -40,7 +40,7 @@ describe('UnlockMoreValue', () => {
       <UnlockMoreValue
         onPress={onPress}
         isSubscriptionTrialing
-        cashbackRate="4%"
+        cashbackRate="3%"
       />,
     );
 

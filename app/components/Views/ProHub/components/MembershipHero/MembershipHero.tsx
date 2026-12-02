@@ -24,7 +24,7 @@ interface MembershipHeroProps {
 
 /**
  * Title and headline value at the top of Pro Hub. The value is green when
- * above zero and white at zero, as in the Figma design.
+ * above zero and alternative grey at zero, as in the Figma design.
  */
 const MembershipHero = ({ amount }: MembershipHeroProps) => (
   <Box testID={ProHubTestIds.HERO}>
@@ -42,7 +42,7 @@ const MembershipHero = ({ amount }: MembershipHeroProps) => (
       color={
         hasPositiveEarnings(amount)
           ? TextColor.SuccessDefault
-          : TextColor.TextDefault
+          : TextColor.TextAlternative
       }
       className="mt-2"
       testID={ProHubTestIds.HERO_VALUE}
@@ -58,6 +58,7 @@ const MembershipHero = ({ amount }: MembershipHeroProps) => (
         variant={TextVariant.BodyMd}
         fontWeight={FontWeight.Medium}
         color={TextColor.TextAlternative}
+        testID={ProHubTestIds.HERO_VALUE_LABEL}
       >
         {strings('pro_hub.membership_value')}
       </Text>
