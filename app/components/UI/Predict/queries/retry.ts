@@ -14,12 +14,12 @@ export const PREDICT_QUERY_MAX_RETRIES = 2;
  */
 export const shouldRetryPredictQuery = (
   failureCount: number,
-  error: unknown,
+  error: Error,
 ): boolean => {
   if (isPolymarketEdgeBlockedError(error)) {
     return false;
   }
-  if (error instanceof Error && error.message.includes('timed out')) {
+  if (error?.message?.includes('timed out')) {
     return false;
   }
   return failureCount < PREDICT_QUERY_MAX_RETRIES;

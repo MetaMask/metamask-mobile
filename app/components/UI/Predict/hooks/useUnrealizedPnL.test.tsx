@@ -4,6 +4,14 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useUnrealizedPnL } from './useUnrealizedPnL';
 import { UnrealizedPnL } from '../types';
 
+// These suites opt out of retries via the QueryClient defaults, but Predict
+// queries set their own `retry` rule, which takes precedence. Disable it so
+// failures surface on the first attempt.
+jest.mock('../queries/retry', () => ({
+  ...jest.requireActual('../queries/retry'),
+  shouldRetryPredictQuery: () => false,
+}));
+
 const mockSelectedAddress = '0x1234567890123456789012345678901234567890';
 
 jest.mock('react-redux', () => ({

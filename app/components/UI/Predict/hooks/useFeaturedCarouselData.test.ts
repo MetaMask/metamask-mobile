@@ -5,6 +5,14 @@ import Engine from '../../../../core/Engine';
 import { useFeaturedCarouselData } from './useFeaturedCarouselData';
 import { type PredictMarket, type PredictOutcome, Recurrence } from '../types';
 
+// These suites opt out of retries via the QueryClient defaults, but Predict
+// queries set their own `retry` rule, which takes precedence. Disable it so
+// failures surface on the first attempt.
+jest.mock('../queries/retry', () => ({
+  ...jest.requireActual('../queries/retry'),
+  shouldRetryPredictQuery: () => false,
+}));
+
 let mockUpDownEnabled = true;
 
 jest.mock('react-redux', () => ({

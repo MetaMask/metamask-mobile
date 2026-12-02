@@ -28,7 +28,7 @@ describe('fetchWithTimeout', () => {
     const abortError = new Error('The operation was aborted');
     abortError.name = 'AbortError';
     mockFetch.mockImplementation(
-      (_input: RequestInfo | URL, init?: RequestInit) =>
+      async (_input: RequestInfo | URL, init?: RequestInit) =>
         new Promise((_resolve, reject) => {
           init?.signal?.addEventListener('abort', () => reject(abortError));
         }),
@@ -49,7 +49,7 @@ describe('fetchWithTimeout', () => {
   });
 
   it('throws a typed edge block for a 451 and latches the session flag', async () => {
-    mockFetch.mockResolvedValue({ ok: false, status: 451 } as Response);
+    mockFetch.mockResolvedValue({ ok: false, status: 451 });
 
     await expect(
       fetchWithTimeout('https://example.com'),
@@ -63,7 +63,7 @@ describe('fetchWithTimeout', () => {
       ok: false,
       status: 403,
       clone: () => ({ text }),
-    } as unknown as Response);
+    });
 
     await expect(fetchWithTimeout('https://example.com')).rejects.toMatchObject(
       {
@@ -91,7 +91,7 @@ describe('fetchWithTimeout', () => {
     const abortError = new Error('The operation was aborted');
     abortError.name = 'AbortError';
     mockFetch.mockImplementation(
-      (_input: RequestInfo | URL, init?: RequestInit) =>
+      async (_input: RequestInfo | URL, init?: RequestInit) =>
         new Promise((_resolve, reject) => {
           init?.signal?.addEventListener('abort', () => reject(abortError));
         }),
@@ -129,7 +129,7 @@ describe('fetchWithTimeout', () => {
     const abortError = new Error('The operation was aborted');
     abortError.name = 'AbortError';
     mockFetch.mockImplementation(
-      (_input: RequestInfo | URL, init?: RequestInit) =>
+      async (_input: RequestInfo | URL, init?: RequestInit) =>
         new Promise((_resolve, reject) => {
           init?.signal?.addEventListener('abort', () => reject(abortError));
         }),

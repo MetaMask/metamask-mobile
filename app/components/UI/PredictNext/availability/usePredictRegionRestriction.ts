@@ -1,7 +1,18 @@
 import { useMemo } from 'react';
 import { useSelector } from 'react-redux';
 import { usePredictEdgeBlocked } from '../../Predict/hooks/usePredictEdgeBlocked';
-import { selectPredictEligibility } from '../../Predict/hooks/usePredictEligibility';
+import type { RootState } from '../../../../reducers';
+
+/**
+ * Null-safe eligibility status read. The homepage renders this hook even when
+ * the legacy `PredictController` state is absent (for example in partial
+ * test or restored states), so it must not assume the slice exists.
+ *
+ * @param state - Redux root state.
+ * @returns The eligibility status, if known.
+ */
+const selectPredictEligibilityStatus = (state: RootState): string | undefined =>
+  state.engine?.backgroundState?.PredictController?.eligibility?.status;
 
 export interface PredictRegionRestriction {
   /** Polymarket's edge rejected a request (HTTP 451) this session. */
@@ -20,7 +31,7 @@ export interface PredictRegionRestriction {
  */
 export const usePredictRegionRestriction = (): PredictRegionRestriction => {
   const isEdgeBlocked = usePredictEdgeBlocked();
-  const eligibilityStatus = useSelector(selectPredictEligibility)?.status;
+  const eligibilityStatus = useSelector(selectPredictEligibilityStatus);
   const isIneligible = eligibilityStatus === 'ineligible';
 
   return useMemo(

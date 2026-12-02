@@ -8801,11 +8801,6 @@
       "count": 1
     }
   },
-  "app/components/UI/Predict/providers/polymarket/fetchWithTimeout.test.ts": {
-    "typescript/promise-function-async": {
-      "count": 2
-    }
-  },
   "app/components/UI/Predict/providers/polymarket/outcomeGrouping.ts": {
     "typescript/prefer-nullish-coalescing": {
       "count": 4
