@@ -10,7 +10,6 @@ import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import ModalSafeAreaProvider from '../../../../component-library/components-temp/ModalSafeAreaProvider';
 import { strings } from '../../../../../locales/i18n';
 import type { BridgeToken } from '../../Bridge/types';
-import { usePayWithTokens } from '../../QuickBuy/hooks/usePayWithTokens';
 import { TokenPickerList } from '../../PayWith/TokenPickerList';
 import { collectiblesTestIds } from '../Collectibles.testIds';
 
@@ -26,9 +25,8 @@ interface Props {
 }
 
 export function PayWithSheet({ selectedToken, onSelect, onClose }: Props) {
-  const tw = useTailwind();
+  const { style } = useTailwind();
   const sheetRef = useRef<BottomSheetRef>(null);
-  const { options } = usePayWithTokens();
 
   const close = () => sheetRef.current?.onCloseBottomSheet();
 
@@ -47,7 +45,7 @@ export function PayWithSheet({ selectedToken, onSelect, onClose }: Props) {
       onRequestClose={close}
     >
       <ModalSafeAreaProvider>
-        <GestureHandlerRootView style={tw.style('flex-1')}>
+        <GestureHandlerRootView style={style('flex-1')}>
           <BottomSheet
             ref={sheetRef}
             goBack={onClose}
@@ -63,7 +61,6 @@ export function PayWithSheet({ selectedToken, onSelect, onClose }: Props) {
               {strings('collectibles.buy_sheet.pay_with')}
             </BottomSheetHeader>
             <TokenPickerList
-              tokens={options}
               selectedToken={selectedToken}
               onSelect={handleSelect}
               filter={isUsdcSolana}

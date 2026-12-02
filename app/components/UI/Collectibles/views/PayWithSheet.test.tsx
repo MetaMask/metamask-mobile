@@ -13,10 +13,6 @@ const mockToken: BridgeToken = {
   tokenFiatAmount: 100,
 };
 
-jest.mock('../../QuickBuy/hooks/usePayWithTokens', () => ({
-  usePayWithTokens: () => ({ options: [mockToken] }),
-}));
-
 jest.mock('../../PayWith/TokenPickerList', () => ({
   TokenPickerList: ({ onSelect }: { onSelect: (t: BridgeToken) => void }) => {
     const { TouchableOpacity, Text } = jest.requireActual('react-native');

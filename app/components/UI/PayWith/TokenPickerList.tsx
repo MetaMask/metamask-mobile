@@ -8,22 +8,18 @@ import {
 import type { BridgeToken } from '../Bridge/types';
 import QuickBuyTokenIcon from '../QuickBuy/components/QuickBuyTokenIcon';
 import { useFormatters } from '../../hooks/useFormatters';
+import { usePayWithTokens } from '../QuickBuy/hooks/usePayWithTokens';
 
 interface Props {
-  tokens: BridgeToken[];
   selectedToken: BridgeToken | null;
   onSelect: (token: BridgeToken) => void;
   filter?: (token: BridgeToken) => boolean;
 }
 
-export function TokenPickerList({
-  tokens,
-  selectedToken,
-  onSelect,
-  filter,
-}: Props) {
+export function TokenPickerList({ selectedToken, onSelect, filter }: Props) {
+  const { options } = usePayWithTokens();
   const { formatCurrency, formatToken } = useFormatters();
-  const displayTokens = filter ? tokens.filter(filter) : tokens;
+  const displayTokens = filter ? options.filter(filter) : options;
 
   return (
     <ScrollView>
