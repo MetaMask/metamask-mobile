@@ -26,14 +26,16 @@ import { CardDeveloperOptionsSection } from '../../../UI/Card/components/CardDev
 import { selectMoneyEnableMoneyAccountFlag } from '../../../UI/Money/selectors/featureFlags';
 import { MoneyUiDeveloperOptionsSection } from '../../../UI/Money/components/MoneyUiDeveloperOptionsSection';
 import { MpcMoneyDeveloperOptionsSection } from '../../../UI/Money/components/MpcMoneyDeveloperOptionsSection';
-import { isRealMpcMoneyKeyringBuildEnabled } from '../../../../constants/featureFlags';
+import {
+  isRealMpcMoneyKeyringBuildEnabled,
+  isWatchOnlyAccountsBuildEnabled,
+} from '../../../../constants/featureFlags';
 import NotificationsDeveloperOptionsSection from '../../../UI/Notification/DeveloperOptionsSection/NotificationsDeveloperOptionsSection';
 // eslint-disable-next-line import-x/no-restricted-paths -- TODO(ADR-0020): route-isolation backlog
 import SocialLeaderboardDeveloperOptionsSection from '../../SocialLeaderboard/components/SocialLeaderboardDeveloperOptionsSection/SocialLeaderboardDeveloperOptionsSection';
 import { selectSocialLeaderboardEnabled } from '../../../../selectors/featureFlagController/socialLeaderboard';
 import NewWalletDeveloperOptionsSection from './NewWalletDeveloperOptionsSection';
 import WatchOnlyDeveloperOptionsSection from './WatchOnlyDeveloperOptionsSection';
-import { isWatchOnlyAccountsBuildEnabled } from '../../../../constants/featureFlags';
 import HeaderStandardGlass from '../../../../component-library/components-temp/HeaderStandardGlass';
 import { selectGlassHeadersEnabled } from '../../../../selectors/featureFlagController/glassHeaders';
 
