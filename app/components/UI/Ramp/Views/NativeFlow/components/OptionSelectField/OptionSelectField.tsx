@@ -87,6 +87,7 @@ const OptionSelectField: React.FC<OptionSelectFieldProps> = ({
           variant={TextVariant.BodyXs}
           color={TextColor.ErrorDefault}
           style={styles.error}
+          accessibilityRole="alert"
         >
           {error}
         </Text>

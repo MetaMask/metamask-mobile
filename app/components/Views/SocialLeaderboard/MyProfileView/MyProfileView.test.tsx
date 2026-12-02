@@ -931,6 +931,7 @@ describe('MyProfileView', () => {
     expect(mockOpenComposer).toHaveBeenCalledWith({
       composerEntry: 'my_profile',
       analyticsSource: 'my_profile',
+      postTrigger: 'profile_post_button',
     });
     expect(createPostButton).toHaveProp('accessibilityLabel', 'Create post');
   });
