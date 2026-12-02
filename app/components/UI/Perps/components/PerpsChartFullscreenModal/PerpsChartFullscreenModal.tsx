@@ -89,6 +89,8 @@ const PerpsChartFullscreenModal: React.FC<PerpsChartFullscreenModalProps> = ({
   const lastHeightRef = useRef<number>(chartHeight);
   // Track OHLCV bar height to subtract from chart height
   const [ohlcvHeight, setOhlcvHeight] = useState<number>(0);
+  // Track indicator bar height (advanced chart, A/B treatment only)
+  const [indicatorBarHeight, setIndicatorBarHeight] = useState<number>(0);
   const { track } = usePerpsEventTracking();
   const configuredChartLibrary = useMemo(
     () => getPerpsChartLibrary(Boolean(isAdvancedChartEnabled)),
@@ -215,6 +217,7 @@ const PerpsChartFullscreenModal: React.FC<PerpsChartFullscreenModalProps> = ({
 
   const handleAdvancedChartError = useCallback(() => {
     trackChartError();
+    setIndicatorBarHeight(0);
     setEffectiveChartLibrary(PERPS_EVENT_VALUE.CHART_LIBRARY.LIGHTWEIGHT);
     trackFullscreenChartScreenViewed(
       PERPS_EVENT_VALUE.CHART_LIBRARY.LIGHTWEIGHT,
@@ -322,7 +325,13 @@ const PerpsChartFullscreenModal: React.FC<PerpsChartFullscreenModalProps> = ({
                   visibleCandleCount ??
                   PERPS_CHART_CONFIG.CANDLE_COUNT.FULLSCREEN
                 }
-                height={Math.max(chartHeight - ohlcvHeight, 100)}
+                height={Math.max(
+                  chartHeight - ohlcvHeight - indicatorBarHeight,
+                  100,
+                )}
+                showIndicatorBar
+                inlineMAPicker
+                onIndicatorBarLayout={setIndicatorBarHeight}
                 tpslLines={tpslLines}
                 positionSize={positionSize}
                 szDecimals={szDecimals}

@@ -1,6 +1,12 @@
 import { Icon, IconSize } from '@metamask/design-system-react-native';
 import React from 'react';
-import { Keyboard, Platform, StyleSheet, TextInput } from 'react-native';
+import {
+  AccessibilityInfo,
+  Keyboard,
+  Platform,
+  StyleSheet,
+  TextInput,
+} from 'react-native';
 import {
   act,
   fireEvent,
@@ -334,12 +340,12 @@ describe('SocialPostComposerView', () => {
     ).toBeDisabled();
   });
 
-  it('keeps text past 250 characters and disables Post', () => {
+  it('keeps text past 2500 characters and disables Post', () => {
     renderWithProvider(<SocialPostComposerView />);
 
     fireEvent.changeText(
       screen.getByTestId(SocialPostComposerViewSelectorsIDs.INPUT),
-      'a'.repeat(260),
+      'a'.repeat(2501),
     );
     fireEvent.press(
       screen.getByTestId(SocialPostComposerViewSelectorsIDs.POSITION_CHIP),
@@ -348,23 +354,23 @@ describe('SocialPostComposerView', () => {
 
     expect(
       screen.getByTestId(SocialPostComposerViewSelectorsIDs.INPUT).props.value,
-    ).toHaveLength(260);
+    ).toHaveLength(2501);
     expect(
       screen.getByTestId(SocialPostComposerViewSelectorsIDs.CHARACTER_COUNT),
     ).toHaveTextContent(
-      'social_leaderboard.composer.character_count:{"count":260,"limit":250}',
+      'social_leaderboard.composer.character_count:{"count":2501,"limit":2500}',
     );
     expect(
       screen.getByTestId(SocialPostComposerViewSelectorsIDs.POST_BUTTON),
     ).toBeDisabled();
   });
 
-  it('keeps Post enabled at 250 characters', () => {
+  it('keeps Post enabled at 2500 characters', () => {
     renderWithProvider(<SocialPostComposerView />);
 
     fireEvent.changeText(
       screen.getByTestId(SocialPostComposerViewSelectorsIDs.INPUT),
-      'a'.repeat(250),
+      'a'.repeat(2500),
     );
     fireEvent.press(
       screen.getByTestId(SocialPostComposerViewSelectorsIDs.POSITION_CHIP),
@@ -374,6 +380,34 @@ describe('SocialPostComposerView', () => {
     expect(
       screen.getByTestId(SocialPostComposerViewSelectorsIDs.POST_BUTTON),
     ).toBeEnabled();
+  });
+
+  it('counts each emoji as one character and keeps Post enabled at 2500 emoji', () => {
+    renderWithProvider(<SocialPostComposerView />);
+
+    fireEvent.changeText(
+      screen.getByTestId(SocialPostComposerViewSelectorsIDs.INPUT),
+      '😀'.repeat(2500),
+    );
+    fireEvent.press(
+      screen.getByTestId(SocialPostComposerViewSelectorsIDs.POSITION_CHIP),
+    );
+    fireEvent.press(screen.getByTestId('position-row-ETH'));
+
+    expect(
+      screen.getByTestId(SocialPostComposerViewSelectorsIDs.CHARACTER_COUNT),
+    ).toHaveTextContent(
+      'social_leaderboard.composer.character_count:{"count":2500,"limit":2500}',
+    );
+    expect(
+      screen.getByTestId(SocialPostComposerViewSelectorsIDs.POST_BUTTON),
+    ).toBeEnabled();
+    expect(
+      screen.queryByTestId(
+        SocialPostComposerViewSelectorsIDs.POST_BUTTON_BLOCKED,
+        { includeHiddenElements: true },
+      ),
+    ).not.toBeOnTheScreen();
   });
 
   it('rejects comments that contain a url', () => {
@@ -449,6 +483,25 @@ describe('SocialPostComposerView', () => {
       'submit_blocked',
       { blocked_submit_reason: 'empty_caption' },
     );
+  });
+
+  it('records a blocked submit when the caption is longer than 2500 characters', () => {
+    renderWithProvider(<SocialPostComposerView />);
+    fireEvent.changeText(
+      screen.getByTestId(SocialPostComposerViewSelectorsIDs.INPUT),
+      'a'.repeat(2501),
+    );
+    fireEvent.press(
+      screen.getByTestId(SocialPostComposerViewSelectorsIDs.POSITION_CHIP),
+    );
+    fireEvent.press(screen.getByTestId('position-row-ETH'));
+    pressBlockedPost();
+
+    expect(mockTrackComposerInteraction).toHaveBeenCalledWith(
+      'submit_blocked',
+      { blocked_submit_reason: 'too_long' },
+    );
+    expect(mockCreateSwapComment).not.toHaveBeenCalled();
   });
 
   it('enables the Post button once the comment has text', () => {
@@ -872,6 +925,7 @@ describe('SocialPostComposerView', () => {
   });
 
   it('stays on the composer and shows a toast when createSwapComment fails', async () => {
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
     mockCreateSwapComment.mockRejectedValue(new Error('409'));
 
     renderWithProvider(
@@ -896,6 +950,9 @@ describe('SocialPostComposerView', () => {
       expect(mockShowToast).toHaveBeenCalled();
     });
 
+    expect(announce).toHaveBeenCalledWith(
+      'social_leaderboard.composer.post_failed_announcement',
+    );
     expect(mockGoBack).not.toHaveBeenCalled();
     expect(getPendingPostsSnapshot()).toHaveLength(0);
     expect(mockInvalidateQueries).not.toHaveBeenCalled();
@@ -915,6 +972,7 @@ describe('SocialPostComposerView', () => {
   });
 
   it('shows the post failure toast and reports to Sentry when creating a post takes longer than 7 seconds', async () => {
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
     mockCreateSwapComment.mockImplementation(
       () => new Promise(() => undefined),
     );
@@ -950,6 +1008,9 @@ describe('SocialPostComposerView', () => {
       expect.objectContaining({
         labelOptions: [{ label: 'social_leaderboard.composer.post_failed' }],
       }),
+    );
+    expect(announce).toHaveBeenCalledWith(
+      'social_leaderboard.composer.post_failed_announcement',
     );
     expect(mockReportSocialServiceFailure).toHaveBeenCalledTimes(1);
     expect(mockReportSocialServiceFailure).toHaveBeenCalledWith(

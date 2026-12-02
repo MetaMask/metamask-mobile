@@ -1,3 +1,4 @@
+import { AppState } from 'react-native';
 import {
   Messenger,
   MOCK_ANY_NAMESPACE,
@@ -18,10 +19,11 @@ import type {
   PredictMarketDataServiceEvents,
   PredictMarketDataServiceMessenger,
 } from '../../../components/UI/PredictNext/services/PredictMarketDataService';
-import type {
-  PredictFundingServiceActions,
-  PredictFundingServiceEvents,
-  PredictFundingServiceMessenger,
+import {
+  PredictFundingService,
+  type PredictFundingServiceActions,
+  type PredictFundingServiceEvents,
+  type PredictFundingServiceMessenger,
 } from '../../../components/UI/PredictNext/services/PredictFundingService';
 import type {
   PredictPortfolioServiceActions,
@@ -33,6 +35,7 @@ import {
   type PredictTimestamp,
 } from '../../../components/UI/PredictNext/types';
 import { KALSHI_VENUE_ID } from '../../../components/UI/PredictNext/adapters/remote/KalshiRemoteAdapter';
+import { PredictLiveDataClient } from '../../../components/UI/PredictNext/adapters/remote/PredictLiveDataClient';
 import { ExtendedMessenger } from '../../ExtendedMessenger';
 import {
   getPredictLiveDataServiceMessenger,
@@ -60,6 +63,21 @@ jest.mock(
       '../../../components/UI/PredictNext/config/predictClusterUrls',
     );
     return { ...actual, getPredictApiUrl: jest.fn(actual.getPredictApiUrl) };
+  },
+);
+
+jest.mock(
+  '../../../components/UI/PredictNext/adapters/remote/PredictLiveDataClient',
+  () => {
+    const actual = jest.requireActual(
+      '../../../components/UI/PredictNext/adapters/remote/PredictLiveDataClient',
+    );
+    return {
+      ...actual,
+      PredictLiveDataClient: jest.fn(
+        (options: unknown) => new actual.PredictLiveDataClient(options),
+      ),
+    };
   },
 );
 
@@ -322,8 +340,17 @@ describe('Predict service initialization', () => {
   });
 
   describe('Predict Funding service', () => {
-    const buildFundingInit = () => {
-      const session = { isSignedIn: true };
+    const buildFundingInit = (
+      options: {
+        venue?: 'kalshi' | 'polymarket';
+        isUnlocked?: boolean;
+        isSignedIn?: boolean;
+      } = {},
+    ) => {
+      const session = {
+        isSignedIn: options.isSignedIn ?? true,
+        isUnlocked: options.isUnlocked ?? false,
+      };
       const rootMessenger = new Messenger<
         MockAnyNamespace,
         PredictFundingServiceActions,
@@ -339,6 +366,15 @@ describe('Predict service initialization', () => {
       const call = jest.fn((action: string) => {
         if (action === 'AuthenticationController:getState') {
           return { isSignedIn: session.isSignedIn };
+        }
+        if (action === 'AuthenticationController:getSessionProfile') {
+          return Promise.resolve({ canonicalProfileId: 'profile-1' });
+        }
+        if (action === 'KeyringController:getState') {
+          return { isUnlocked: session.isUnlocked };
+        }
+        if (action === 'TransactionController:getState') {
+          return { transactions: [] };
         }
         return Promise.resolve('test-bearer-token');
       });
@@ -356,9 +392,11 @@ describe('Predict service initialization', () => {
             handlers.delete(event);
           },
         } as never,
-        getState: jest.fn(() => activeVenueState('kalshi')) as never,
+        getState: jest.fn(() =>
+          activeVenueState(options.venue ?? 'kalshi'),
+        ) as never,
       });
-      return { rootMessenger, controller, handlers, session };
+      return { rootMessenger, controller, handlers, session, call };
     };
 
     it('stops observation on lock and detaches state only on profile change', () => {
@@ -373,6 +411,32 @@ describe('Predict service initialization', () => {
 
       expect(changeIdentity).toHaveBeenCalledTimes(1);
       controller.destroy();
+    });
+
+    it('forces a fresh deposit resume on profileSignIn while isSignedIn stays true', () => {
+      const originalAppState = AppState.currentState;
+      AppState.currentState = 'active';
+      const resumeDeposits = jest
+        .spyOn(PredictFundingService.prototype, 'resumeDeposits')
+        .mockResolvedValue(undefined);
+      try {
+        const { controller, handlers } = buildFundingInit({
+          venue: 'kalshi',
+          isUnlocked: true,
+          isSignedIn: true,
+        });
+        const changeIdentity = jest.spyOn(controller, 'changeIdentity');
+        expect(resumeDeposits).toHaveBeenCalledTimes(1);
+
+        handlers.get('AuthenticationController:profileSignIn')?.();
+
+        expect(changeIdentity).toHaveBeenCalledTimes(1);
+        expect(resumeDeposits).toHaveBeenCalledTimes(2);
+        controller.destroy();
+      } finally {
+        resumeDeposits.mockRestore();
+        AppState.currentState = originalAppState;
+      }
     });
 
     it('changes identity when the session signs out, not when it refreshes', () => {
@@ -427,10 +491,49 @@ describe('Predict service initialization', () => {
       controller.destroy();
     });
 
+    it('resumes deposits on unlock when Kalshi is active, and skips when Polymarket is active', () => {
+      const originalAppState = AppState.currentState;
+      AppState.currentState = 'active';
+      try {
+        const { controller, handlers, session } = buildFundingInit({
+          venue: 'kalshi',
+          isUnlocked: false,
+          isSignedIn: true,
+        });
+        const resumeDeposits = jest
+          .spyOn(controller, 'resumeDeposits')
+          .mockResolvedValue(undefined);
+        const stopDepositPolling = jest.spyOn(controller, 'stopDepositPolling');
+
+        session.isUnlocked = true;
+        handlers.get('KeyringController:unlock')?.();
+        expect(resumeDeposits).toHaveBeenCalledTimes(1);
+
+        session.isUnlocked = false;
+        handlers.get('KeyringController:lock')?.();
+        expect(stopDepositPolling).toHaveBeenCalled();
+        controller.destroy();
+
+        const poly = buildFundingInit({
+          venue: 'polymarket',
+          isUnlocked: true,
+          isSignedIn: true,
+        });
+        const polyResume = jest
+          .spyOn(poly.controller, 'resumeDeposits')
+          .mockResolvedValue(undefined);
+        poly.handlers.get('KeyringController:unlock')?.();
+        expect(polyResume).not.toHaveBeenCalled();
+        poly.controller.destroy();
+      } finally {
+        AppState.currentState = originalAppState;
+      }
+    });
+
     it('releases every subscription on destroy', () => {
       jest.mocked(store.subscribe).mockClear();
       const { controller, handlers } = buildFundingInit();
-      expect(handlers.size).toBe(3);
+      expect(handlers.size).toBe(4);
       expect(jest.mocked(store.subscribe)).toHaveBeenCalledTimes(1);
 
       controller.destroy();
@@ -501,6 +604,71 @@ describe('Predict service initialization', () => {
       ...update,
       observedAtByField: { status: update.observedAt },
     });
+    controller.destroy();
+  });
+
+  it('wires every index callback of the client to the service', () => {
+    const rootMessenger = new ExtendedMessenger<
+      MockAnyNamespace,
+      PredictLiveDataServiceActions,
+      PredictLiveDataServiceEvents
+    >({ namespace: MOCK_ANY_NAMESPACE });
+    const messenger = getPredictLiveDataServiceMessenger(rootMessenger);
+    const request = {
+      ...buildMessengerClientInitRequestMock(rootMessenger),
+      controllerMessenger: messenger,
+      initMessenger: { call: jest.fn() },
+    } as unknown as MessengerClientInitRequest<
+      PredictLiveDataServiceMessenger,
+      PredictLiveDataServiceInitMessenger
+    >;
+    const eventId = 'KXBTC15M-26NOV261815' as PredictEntityId;
+    const frame = {
+      venueId: KALSHI_VENUE_ID,
+      eventId,
+      coin: 'BTC',
+      average60s: '60000.00',
+      observedAt: '2026-11-26T23:00:03.000Z' as PredictTimestamp,
+    };
+    const published: string[] = [];
+    (
+      [
+        'PredictLiveDataService:indexSnapshotUpdated',
+        'PredictLiveDataService:indexUpdated',
+        'PredictLiveDataService:indexFailed',
+        'PredictLiveDataService:indexReleased',
+      ] as const
+    ).forEach((name) =>
+      messenger.subscribe(name, () => {
+        published.push(name);
+      }),
+    );
+    jest.mocked(PredictLiveDataClient).mockClear();
+
+    const { controller } = predictLiveDataServiceInit(request);
+    const options = jest.mocked(PredictLiveDataClient).mock.calls[0][0];
+    messenger.call('PredictLiveDataService:watchIndex', KALSHI_VENUE_ID, [
+      eventId,
+    ]);
+    options.onIndexSnapshot?.({ ...frame, points: [] });
+    options.onIndexUpdate?.({
+      ...frame,
+      observedAt: '2026-11-26T23:00:04.000Z' as PredictTimestamp,
+    });
+    options.onIndexError?.({
+      venueId: KALSHI_VENUE_ID,
+      eventId,
+      code: 'upstream_stale',
+      message: 'upstream_stale',
+    });
+    options.onIndexReleased?.([eventId], 'window_closed');
+
+    expect(published).toEqual([
+      'PredictLiveDataService:indexSnapshotUpdated',
+      'PredictLiveDataService:indexUpdated',
+      'PredictLiveDataService:indexFailed',
+      'PredictLiveDataService:indexReleased',
+    ]);
     controller.destroy();
   });
 });

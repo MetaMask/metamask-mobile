@@ -33,13 +33,17 @@ import MembershipBanner from './components/MembershipBanner';
 import { MembershipAlertAction } from './components/MembershipBanner/MembershipBanner.utils';
 import { useMembershipBannerModel } from './hooks/useMembershipBannerModel';
 import { useResumeMembership } from './hooks/useResumeMembership';
+import { useOpenMembershipAddFunds } from './hooks/useOpenMembershipAddFunds';
 import { useHasProMembership } from '../../../hooks/useHasProMembership';
 import {
   MoneyAccountPlusEntry,
   resolveMoneyAccountPlusEntry,
   useMoneyAccountPlusAccessState,
 } from '../../../hooks/useMoneyAccountPlusAccess';
-import { selectIsMoneyAccountPlusTrialing } from '../../../selectors/subscriptionController';
+import {
+  selectIsMoneyAccountPlusAnnual,
+  selectIsMoneyAccountPlusTrialing,
+} from '../../../selectors/subscriptionController';
 import { selectGlassHeadersEnabled } from '../../../selectors/featureFlagController/glassHeaders';
 import { useMoneyAccountSinceInceptionInterest } from '../../UI/Money/hooks/useMoneyAccountInterest';
 import useMoneyPremiumAccountInterest from '../../UI/Money/hooks/useMoneyPremiumAccountInterest';
@@ -71,14 +75,14 @@ const StatRow = ({
     alignItems={BoxAlignItems.Center}
     justifyContent={BoxJustifyContent.Between}
     testID={testID}
-    twClassName="py-1"
+    className="py-1"
   >
     <Box
       flexDirection={BoxFlexDirection.Row}
       alignItems={BoxAlignItems.Center}
-      twClassName="gap-x-2"
+      className="gap-x-2"
     >
-      <Box twClassName="w-8 h-8 rounded-full bg-background-section items-center justify-center">
+      <Box className="size-8 items-center justify-center rounded-full bg-background-section">
         <Icon
           name={iconName}
           size={IconSize.Sm}
@@ -117,7 +121,8 @@ const ProHub = () => {
   const navigation = useNavigation<AppNavigationProp>();
   const tw = useTailwind();
   const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
-  const { model: membershipBanner } = useMembershipBannerModel();
+  const { model: membershipBanner, subscription } = useMembershipBannerModel();
+  const { openAddFunds, isCheckingBalance } = useOpenMembershipAddFunds();
   const {
     resumeMembership,
     isResuming,
@@ -127,6 +132,7 @@ const ProHub = () => {
     useMoneyAccountPlusAccessState();
   const hasMembership = useHasProMembership();
   const isTrialing = useSelector(selectIsMoneyAccountPlusTrialing);
+  const isAnnual = useSelector(selectIsMoneyAccountPlusAnnual);
   const { sinceInceptionQuery: premiumSinceInceptionQuery } =
     useMoneyPremiumAccountInterest();
   const baseSinceInceptionQuery = useMoneyAccountSinceInceptionInterest();
@@ -213,9 +219,7 @@ const ProHub = () => {
     (action: MembershipAlertAction) => {
       switch (action) {
         case MembershipAlertAction.AddFunds:
-          navigation.navigate(Routes.MONEY.MODALS.ROOT, {
-            screen: Routes.MONEY.MODALS.ADD_MONEY_SHEET,
-          });
+          void openAddFunds(subscription);
           return;
         case MembershipAlertAction.Renew:
           navigation.navigate(Routes.PRO_SUBSCRIPTION.ROOT);
@@ -231,7 +235,7 @@ const ProHub = () => {
         }
       }
     },
-    [navigation, resumeMembership],
+    [navigation, openAddFunds, resumeMembership, subscription],
   );
 
   return (
@@ -268,20 +272,20 @@ const ProHub = () => {
           contentContainerStyle={tw.style('px-4 pt-2 pb-10')}
           showsVerticalScrollIndicator={false}
         >
-          <Box twClassName="w-full mb-4 gap-y-4">
+          <Box className="mb-4 w-full gap-y-4">
             <MembershipBanner
               testID={ProHubTestIds.MEMBERSHIP_BANNER}
               model={membershipBanner}
               onAction={handleMembershipAlertAction}
-              isActionBusy={isResuming}
+              isActionBusy={isResuming || isCheckingBalance}
               actionErrorMessage={resumeErrorMessage}
             />
 
             <Box
-              twClassName="gap-y-4"
+              className="gap-y-4"
               testID={ProHubTestIds.LIFETIME_EARNINGS_SECTION}
             >
-              <Box twClassName="gap-y-1">
+              <Box className="gap-y-1">
                 <Text
                   variant={TextVariant.BodySm}
                   fontWeight={FontWeight.Medium}
@@ -298,7 +302,7 @@ const ProHub = () => {
                 </Text>
               </Box>
 
-              <Box twClassName="gap-y-4">
+              <Box className="gap-y-4">
                 <StatRow
                   iconName={IconName.TrendUp}
                   label={strings('pro_hub.money_balance', {
@@ -320,20 +324,24 @@ const ProHub = () => {
             </Box>
           </Box>
 
-          <PhysicalCardBanner
-            onPress={isTrialing ? undefined : handleGetCard}
-            isSubscriptionTrialing={isTrialing}
-            cashbackRate={formatPercent(MOCK_PRO_HUB_STATS.musdBackRate)}
-          />
+          {isAnnual && (
+            <>
+              <PhysicalCardBanner
+                onPress={isTrialing ? undefined : handleGetCard}
+                isSubscriptionTrialing={isTrialing}
+                cashbackRate={formatPercent(MOCK_PRO_HUB_STATS.musdBackRate)}
+              />
 
-          <SectionDivider marginVertical={5} />
+              <SectionDivider marginVertical={5} />
+            </>
+          )}
 
           <MemberPricingOnTrades />
 
           <SectionDivider marginVertical={5} />
 
           <Box testID={ProHubTestIds.ALSO_INCLUDED_SECTION}>
-            <Box twClassName="gap-y-6">
+            <Box className="gap-y-6">
               <Text
                 variant={TextVariant.HeadingMd}
                 fontWeight={FontWeight.Bold}
@@ -341,7 +349,7 @@ const ProHub = () => {
               >
                 {strings('pro_hub.also_included.title')}
               </Text>
-              <Box twClassName="gap-y-3">
+              <Box className="gap-y-3">
                 {ALSO_INCLUDED_ITEMS.map((item) => (
                   <AlsoIncludedRow
                     key={item.id}
@@ -351,14 +359,14 @@ const ProHub = () => {
                 ))}
               </Box>
             </Box>
-            <SectionDivider twClassName="mb-8" />
+            <SectionDivider className="mb-8" />
             <Button
               variant={ButtonVariant.Secondary}
               size={ButtonSize.Lg}
               onPress={handleManageMembership}
               isFullWidth
               testID={ProHubTestIds.MANAGE_BUTTON}
-              twClassName="mb-8"
+              className="mb-8"
             >
               {strings('pro_hub.manage_membership')}
             </Button>

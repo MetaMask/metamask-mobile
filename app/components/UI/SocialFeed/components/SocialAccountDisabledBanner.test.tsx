@@ -87,11 +87,11 @@ describe('SocialAccountDisabledBanner', () => {
       METAMASK_SUPPORT_URL,
     );
     const openWebview = mockOpenSupportWithConsent.mock.calls[0][0];
-    openWebview('https://support.metamask.io/?x=1');
+    openWebview('https://support.metamask.com/?x=1');
     expect(mockNavigate).toHaveBeenCalledWith(Routes.WEBVIEW.MAIN, {
       screen: Routes.WEBVIEW.SIMPLE,
       params: {
-        url: 'https://support.metamask.io/?x=1',
+        url: 'https://support.metamask.com/?x=1',
         title: expect.any(String),
       },
     });

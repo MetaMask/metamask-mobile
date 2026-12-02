@@ -7,9 +7,12 @@ import {
   TextVariant,
 } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../../locales/i18n';
-import { useTheme } from '../../../../../util/theme';
 import type { PredictEvent, PredictMarket, PredictOutcome } from '../../types';
-import { formatAskPrice } from '../shared/formatting';
+import {
+  formatAskPricePercent,
+  formatEventCategory,
+  parsePredictDecimal,
+} from '../shared/formatting';
 import { isOutcomeTradeable } from '../shared/tradeable';
 import { OutcomeRow as SharedOutcomeRow } from '../shared/ui';
 import {
@@ -50,8 +53,9 @@ const getOutcome = (market: PredictMarket, side: 'yes' | 'no') =>
 /**
  * The default presentation: its title and a close date and volume line, then
  * a Yes and a No row for a binary Event, or the Yes row of up to three
- * Markets otherwise. Rows reuse the Event image as their avatar because the
- * read model has no per-Market image.
+ * Markets otherwise. Yes and No rows show the Event's image, or no avatar when
+ * absent. Market rows show each Market's own image, and render no avatar when
+ * the Market has none.
  */
 const DefaultStandardCard = ({
   event,
@@ -101,7 +105,7 @@ const DefaultStandardCard = ({
                   event={event}
                   market={market}
                   outcome={getOutcome(market, 'yes')}
-                  imageUrl={event.imageUrl}
+                  imageUrl={market.imageUrl}
                   onOrder={onOrder}
                   testID={`predict-next-outcome-${event.id}-${market.id}-yes`}
                 />
@@ -122,8 +126,6 @@ const TRENDING_VISIBLE_MARKET_COUNT = 2;
  */
 const TRENDING_ROW_LABELS: readonly [string, string] = ['Leads', 'Second'];
 
-const TRENDING_PRICE_CLASS_NAME = 'min-w-[64px] h-[37px] px-3';
-
 interface TrendingRow {
   market: PredictMarket;
   outcome: PredictOutcome;
@@ -140,11 +142,11 @@ const getTrendingRows = (markets: readonly PredictMarket[]): TrendingRow[] =>
 
 const LiveMarker = ({ eventId }: { eventId: string }) => (
   <Box
-    twClassName="flex-row items-center gap-1"
+    className="flex-row items-center gap-1"
     testID={`predict-next-event-live-${eventId}`}
   >
     <Box
-      twClassName="h-2 w-2 rounded-full bg-success-default"
+      className="size-2 rounded-full bg-success-default"
       testID={`predict-next-event-live-dot-${eventId}`}
     />
     <Text
@@ -165,7 +167,7 @@ interface TrendingMarketRowProps
 }
 
 /**
- * One Market: its yes Outcome's name over a muted second line, and a 64x37
+ * One Market: its yes Outcome's name over a muted second line, and a quote
  * pill that opens an Order for that Outcome. No avatar and no price bar.
  */
 const TrendingMarketRow = ({
@@ -175,35 +177,40 @@ const TrendingMarketRow = ({
   rank,
   onOrder,
 }: TrendingMarketRowProps) => {
-  const { colors } = useTheme();
-  const price = formatAskPrice(outcome.askPrice);
+  const isTradeable = isOutcomeTradeable(market, outcome);
+  const canOrder = onOrder && isTradeable;
+  const hasPrice = Boolean(
+    outcome.askPrice && parsePredictDecimal(outcome.askPrice)?.gt(0),
+  );
+  const price = hasPrice ? formatAskPricePercent(outcome.askPrice) : undefined;
 
   return (
     <SharedOutcomeRow.Root
       testID={`predict-next-outcome-row-${event.id}-${market.id}`}
     >
-      <Box twClassName="min-w-0 flex-1">
+      <Box className="min-w-0 flex-1">
         <Text
-          variant={TextVariant.BodyMd}
-          fontWeight={FontWeight.Bold}
+          variant={TextVariant.BodySm}
+          fontWeight={FontWeight.Medium}
           numberOfLines={1}
         >
           {outcome.label}
         </Text>
         <Text
           variant={TextVariant.BodyXs}
-          fontWeight={FontWeight.Medium}
+          fontWeight={FontWeight.Regular}
           color={TextColor.TextAlternative}
           numberOfLines={1}
         >
           {rank}
         </Text>
       </Box>
-      <SharedOutcomeRow.Price
+      <SharedOutcomeRow.Quote
         price={price}
-        color={colors.text.default}
-        isDisabled={!onOrder || !isOutcomeTradeable(market, outcome)}
-        onPress={() => onOrder?.(event, market, outcome)}
+        tone={
+          canOrder ? (outcome.side === 'yes' ? 'success' : 'error') : undefined
+        }
+        onPress={canOrder ? () => onOrder(event, market, outcome) : undefined}
         accessibilityLabel={strings(
           'predict_next.event.standard_outcome_accessibility_label',
           {
@@ -213,7 +220,6 @@ const TrendingMarketRow = ({
           },
         )}
         testID={`predict-next-outcome-${event.id}-${market.id}-yes`}
-        twClassName={TRENDING_PRICE_CLASS_NAME}
       />
     </SharedOutcomeRow.Root>
   );
@@ -229,13 +235,15 @@ const TrendingStandardCard = ({
   onPress,
   onOrder,
 }: StandardCompositionProps) => {
-  const category = (event.category ?? event.title).toUpperCase();
+  const category = (
+    formatEventCategory(event.category) ?? event.title
+  ).toUpperCase();
   const subtitle = event.subtitle ?? formatEventCardSubtitle(event);
   const rows = getTrendingRows(event.markets);
 
   return (
     <EventCard.Root
-      twClassName="gap-3 rounded-2xl bg-section py-4"
+      twClassName="gap-3 py-4"
       testID={`predict-next-event-${event.venueId}-${event.id}`}
     >
       <EventCard.HeaderRow testID={`predict-next-event-header-${event.id}`}>
@@ -244,7 +252,7 @@ const TrendingStandardCard = ({
           fontWeight={FontWeight.Medium}
           color={TextColor.TextAlternative}
           numberOfLines={1}
-          twClassName="min-w-0 flex-1"
+          className="min-w-0 flex-1"
           testID={`predict-next-event-category-${event.id}`}
         >
           {category}
