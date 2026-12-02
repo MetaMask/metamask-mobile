@@ -42,11 +42,7 @@ const HeaderBaseGlass = ({
 
   if (!isGlass) {
     return (
-      <HeaderBase
-        {...props}
-        onLayout={onLayout}
-        twClassName={headerClassName}
-      />
+      <HeaderBase {...props} onLayout={onLayout} className={headerClassName} />
     );
   }
 
@@ -65,7 +61,7 @@ const HeaderBaseGlass = ({
     >
       <HeaderBase
         {...props}
-        twClassName={headerClassName}
+        className={headerClassName}
         startAccessory={resolveStartAccessoryGlass(props)}
         endAccessory={resolveEndAccessoryGlass(props)}
       />

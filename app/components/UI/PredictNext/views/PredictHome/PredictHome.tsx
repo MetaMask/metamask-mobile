@@ -18,7 +18,7 @@ import { selectPredictBrandRefreshEnabled } from '../../../../../selectors/featu
 import { useNetworkTier } from '../../../../../hooks/useNetworkTier';
 import { usePredictNextMeasurement } from '../../hooks/usePredictNextMeasurement';
 import { useEventsWithLiveData } from '../../hooks/useEventsWithLiveData';
-import { useBalance } from '../../hooks/useBalance';
+import { usePortfolioSummary } from '../../hooks/usePortfolioSummary';
 import { getFeedScreen, type FeedScreenId } from '../../navigation/feedScreens';
 import {
   canPerformVenueAction,
@@ -26,6 +26,9 @@ import {
   useVenueCapabilities,
   type PredictVenueCapabilities,
 } from '../../capabilities';
+import { useLiveWindowAllowed } from '../../events/window/useLiveWindowAllowed';
+import { isUpDownCardEvent } from '../../events/window/useLiveWindowEvents';
+import { useUpDownEnabled } from '../../events/window/useUpDownEnabled';
 import { useNextVenueId } from '../../implementation';
 import { getHomeSectionFeedKeys } from '../../contracts/v1/venueCatalog';
 import {
@@ -42,14 +45,15 @@ import type {
 } from '../../types';
 import { TraceName } from '../../../../../util/trace';
 import { DepositStatusLine } from '../../components/DepositStatusLine';
+import { KalshiDebugPanel } from '../../onboarding/KalshiDebugPanel';
 import { BalanceSummary } from './internal/BalanceSummary';
 import { FeedPreviewSection } from './internal/FeedPreviewSection';
 import { HomeCategoriesSection } from './internal/HomeCategoriesSection';
 import { resolveHomeCategories } from './internal/homeCategories';
 import {
+  filterHomeSectionsForUpDown,
   getHomeSectionTitle,
   planHomeFeedReads,
-  selectHomeSections,
   type HomeFeedReadPlan,
   type HomeSectionView,
 } from './internal/homeSections';
@@ -59,6 +63,7 @@ import {
   type HomeFeedRead,
 } from './internal/HomeFeedReads';
 import { useHomeReadSize } from './internal/useHomeReadSize';
+import { useHomeSections } from './internal/useHomeSections';
 import { useLiveNowPollInterval } from './internal/useLiveNowPollInterval';
 import { HomeGamesError } from './internal/HomeGamesError';
 import { HomeHeaderActions } from './internal/HomeHeaderActions';
@@ -66,14 +71,18 @@ import { HomeSectionsStatus } from './internal/HomeSectionsStatus';
 import { HomeSportsSection } from './internal/HomeSportsSection';
 import { HomeTrendingSection } from './internal/HomeTrendingSection';
 import { PortfolioActions } from './internal/PortfolioActions';
+import { useOpenPositionCount } from './internal/useOpenPositionCount';
 import { useVisibleSections } from './internal/useVisibleSections';
 import { PredictHomeTestIds } from './PredictHome.testIds';
 import { strings } from '../../../../../../locales/i18n';
+import { GetStartedBanner } from './internal/GetStartedBanner';
 
 const NO_SECTIONS: readonly PredictHomeSection[] = [];
 
 interface PredictHomeViewProps {
   venueId: PredictVenueId;
+  /** Whether this Venue shows live Up/Down windows in Live now. */
+  isUpDownEnabled: boolean;
   capabilities: PredictVenueCapabilities;
   /** The catalog's Home sections, in display order. */
   sections: readonly PredictHomeSection[];
@@ -85,6 +94,7 @@ interface PredictHomeViewProps {
 
 const PredictHomeView = ({
   venueId,
+  isUpDownEnabled,
   capabilities,
   sections,
   reads,
@@ -106,12 +116,11 @@ const PredictHomeView = ({
     useHeaderGlassInset(isGlassHeader, topInset);
   // Rows are chosen once per Feed read, so their order is the reads'
   // snapshot: a Game that goes live through streamed data keeps its place
-  // until the next Feed read (see selectHomeSections). Rows still loading
-  // show skeletons, so their partial picks are neither shown nor watched.
-  const home = useMemo(
-    () => selectHomeSections(sections, reads, isConstrained),
-    [sections, reads, isConstrained],
-  );
+  // until the next Feed read. Rows still loading show skeletons, so their
+  // partial picks are neither shown nor watched. Up/Down windows are judged
+  // again at each window boundary, so a closed window leaves even when a
+  // refetch returns the same data (see useHomeSections).
+  const home = useHomeSections(sections, reads, isConstrained, isUpDownEnabled);
   const sectionKeys = useMemo(
     () => home.sections.map((section) => section.key),
     [home],
@@ -123,7 +132,8 @@ const PredictHomeView = ({
     onSectionLayout,
     onScrollSettled,
   } = useVisibleSections({ keys: sectionKeys, scrollY });
-  const balanceQuery = useBalance(venueId);
+  const summaryQuery = usePortfolioSummary(venueId);
+  const openPositions = useOpenPositionCount(venueId);
   const canBuy = canPerformVenueAction(capabilities, 'buy');
   const { failedGamesReads } = home;
   const retryFailedGamesReads = useCallback(
@@ -141,14 +151,21 @@ const PredictHomeView = ({
   );
   // Section-level visibility: every Event of a section that overlaps the
   // viewport is watched; a section scrolled fully out releases its Events.
+  // Up/Down cards take live odds only where the device allows their index
+  // watch too (`useLiveWindowAllowed`).
+  const isLiveWindowAllowed = useLiveWindowAllowed();
   const visibleEventIds = useMemo(
     () =>
       home.sections.flatMap((section) =>
         'events' in section && visibleKeys.includes(section.key)
-          ? section.events.map((event) => event.id)
+          ? section.events
+              .filter(
+                (event) => isLiveWindowAllowed || !isUpDownCardEvent(event),
+              )
+              .map((event) => event.id)
           : [],
       ),
-    [visibleKeys, home],
+    [visibleKeys, home, isLiveWindowAllowed],
   );
   const liveEvents = useEventsWithLiveData(venueId, shownEvents, {
     visibleEventIds,
@@ -375,7 +392,7 @@ const PredictHomeView = ({
   });
 
   return (
-    <Box twClassName="flex-1 bg-default" testID={PredictHomeTestIds.HOME}>
+    <Box className="flex-1 bg-default" testID={PredictHomeTestIds.HOME}>
       <HeaderStandardAnimatedGlass
         isGlass={isGlassHeader}
         onLayout={handleHeaderLayout}
@@ -411,37 +428,51 @@ const PredictHomeView = ({
         onMomentumScrollEnd={onScrollSettled}
         scrollEventThrottle={16}
       >
-        <Box twClassName="gap-6 px-4 pb-8" onLayout={onContentLayout}>
-          <Text
-            variant={TextVariant.HeadingLg}
-            testID={PredictHomeTestIds.TITLE_SECTION}
-            onLayout={handleTitleLayout}
-          >
-            {homeTitle}
-          </Text>
-          <BalanceSummary
-            balance={balanceQuery.data}
-            isLoading={balanceQuery.isPending}
-            error={balanceQuery.error}
-            onRetry={() => balanceQuery.refetch()}
-            depositStatus={
-              <DepositStatusLine
-                venueId={venueId}
-                testID={PredictHomeTestIds.DEPOSIT_STATUS}
+        <Box className="gap-6 px-4 pb-8" onLayout={onContentLayout}>
+          <Box className="pb-2">
+            <Box
+              className="pb-1 pt-5"
+              testID={PredictHomeTestIds.TITLE_SECTION}
+              onLayout={handleTitleLayout}
+            >
+              <Text variant={TextVariant.HeadingMd}>{homeTitle}</Text>
+            </Box>
+            <Box className="gap-6">
+              <BalanceSummary
+                summary={summaryQuery.data}
+                isLoading={summaryQuery.isPending}
+                error={summaryQuery.error}
+                onRetry={() => summaryQuery.refetch()}
+                openPositions={openPositions}
+                depositStatus={
+                  <DepositStatusLine
+                    venueId={venueId}
+                    testID={PredictHomeTestIds.DEPOSIT_STATUS}
+                  />
+                }
               />
-            }
-          />
-          <PortfolioActions
-            onPositionsPress={openPortfolio}
-            onAddFundsPress={canDeposit ? openDeposit : undefined}
-            onWithdrawPress={
-              withdrawResolution.status === 'ready' ? openWithdraw : undefined
-            }
-          />
+              <GetStartedBanner />
+              <PortfolioActions
+                variant={isGlassHeader ? 'glass' : 'standard'}
+                onPositionsPress={openPortfolio}
+                openPositionCount={
+                  openPositions.status === 'ready'
+                    ? openPositions.count
+                    : undefined
+                }
+                onAddFundsPress={canDeposit ? openDeposit : undefined}
+                onWithdrawPress={
+                  withdrawResolution.status === 'ready'
+                    ? openWithdraw
+                    : undefined
+                }
+              />
+            </Box>
+          </Box>
           {visibleItems.length > 0 ? (
             <SectionDivider
               marginVertical={0}
-              twClassName="-mx-4"
+              className="-mx-4"
               testID={PredictHomeTestIds.DIVIDER}
             />
           ) : null}
@@ -454,13 +485,14 @@ const PredictHomeView = ({
               {index > 0 && visibleItems[index - 1].kind !== 'categories' ? (
                 <SectionDivider
                   marginVertical={0}
-                  twClassName="-mx-4"
+                  className="-mx-4"
                   testID={PredictHomeTestIds.DIVIDER}
                 />
               ) : null}
               {item.node}
             </React.Fragment>
           ))}
+          <KalshiDebugPanel />
         </Box>
       </Reanimated.ScrollView>
     </Box>
@@ -477,10 +509,17 @@ export const PredictHome = () => {
   const venueId = useNextVenueId();
   const capabilities = useVenueCapabilities(venueId);
   const isConstrained = useHomeReadSize(capabilities.status === 'ready');
-  const sections =
+  const isUpDownEnabled = useUpDownEnabled(venueId);
+  const catalogSections =
     capabilities.status === 'ready'
       ? (capabilities.descriptor.home?.sections ?? NO_SECTIONS)
       : NO_SECTIONS;
+  // Only Kalshi shows live Up/Down windows; another Venue keeps its other
+  // sources.
+  const sections = useMemo(
+    () => filterHomeSectionsForUpDown(catalogSections, isUpDownEnabled),
+    [catalogSections, isUpDownEnabled],
+  );
   const plan = useMemo<readonly HomeFeedReadPlan[]>(
     () => planHomeFeedReads(sections, capabilities, isConstrained ?? false),
     [sections, capabilities, isConstrained],
@@ -517,6 +556,7 @@ export const PredictHome = () => {
       {(reads) => (
         <PredictHomeView
           venueId={venueId}
+          isUpDownEnabled={isUpDownEnabled}
           capabilities={capabilities}
           sections={sections}
           reads={reads}

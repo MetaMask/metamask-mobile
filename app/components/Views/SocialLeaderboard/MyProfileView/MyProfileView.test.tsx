@@ -931,6 +931,7 @@ describe('MyProfileView', () => {
     expect(mockOpenComposer).toHaveBeenCalledWith({
       composerEntry: 'my_profile',
       analyticsSource: 'my_profile',
+      postTrigger: 'profile_post_button',
     });
     expect(createPostButton).toHaveProp('accessibilityLabel', 'Create post');
   });
@@ -1243,7 +1244,12 @@ describe('MyProfileView', () => {
       screen.getByTestId(MyProfileViewSelectorsIDs.CREATE_PROFILE_BUTTON),
     );
 
-    expect(mockNavigate).toHaveBeenCalledWith(Routes.SOCIAL.PROFILE_ONBOARDING);
+    expect(mockNavigate).toHaveBeenCalledWith(
+      Routes.SOCIAL.PROFILE_ONBOARDING,
+      {
+        trigger: 'my_profile_avatar',
+      },
+    );
   });
 
   it('omits the Insights header action', () => {

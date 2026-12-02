@@ -1438,12 +1438,40 @@ describe('Trace', () => {
   describe('trace lifecycle limits', () => {
     const createSpanMock = () => {
       const spanEndMock = jest.fn();
+      const setStatusMock = jest.fn();
+      const setAttributeMock = jest.fn();
       const spanMock = {
         end: spanEndMock,
-        setStatus: jest.fn(),
-        setAttribute: jest.fn(),
+        setStatus: setStatusMock,
+        setAttribute: setAttributeMock,
       } as unknown as Span;
-      return { spanEndMock, spanMock };
+      return { spanEndMock, setStatusMock, setAttributeMock, spanMock };
+    };
+
+    const expectTimedOutBeforeEnd = (
+      span: ReturnType<typeof createSpanMock>,
+      expectedEndTime: number,
+    ) => {
+      expect(span.setStatusMock).toHaveBeenLastCalledWith({
+        code: SPAN_STATUS_ERROR,
+        message: 'deadline_exceeded',
+      });
+      expect(span.setAttributeMock).toHaveBeenCalledWith(
+        'trace.timed_out',
+        true,
+      );
+      expect(span.spanEndMock).toHaveBeenCalledTimes(1);
+      expect(span.spanEndMock).toHaveBeenCalledWith(expectedEndTime);
+      expect(
+        span.setStatusMock.mock.invocationCallOrder[
+          span.setStatusMock.mock.invocationCallOrder.length - 1
+        ],
+      ).toBeLessThan(span.spanEndMock.mock.invocationCallOrder[0]);
+      expect(
+        span.setAttributeMock.mock.invocationCallOrder[
+          span.setAttributeMock.mock.invocationCallOrder.length - 1
+        ],
+      ).toBeLessThan(span.spanEndMock.mock.invocationCallOrder[0]);
     };
 
     afterEach(() => {
@@ -1485,13 +1513,13 @@ describe('Trace', () => {
       expect(startSpanManualMock).not.toHaveBeenCalled();
     });
 
-    it('caps a requested end timestamp at the five-minute maximum lifetime', () => {
+    it('caps a requested end timestamp and marks the span timed out at the five-minute maximum lifetime', () => {
       updateCachedConsent(true);
 
       const startTime = 1_000;
-      const { spanEndMock, spanMock } = createSpanMock();
+      const span = createSpanMock();
       startSpanManualMock.mockImplementationOnce((_, fn) =>
-        fn(spanMock, () => {
+        fn(span.spanMock, () => {
           // Intentionally empty
         }),
       );
@@ -1505,20 +1533,103 @@ describe('Trace', () => {
         timestamp: startTime + TRACES_CLEANUP_INTERVAL + 3 * 60 * 60 * 1000,
       });
 
-      expect(spanEndMock).toHaveBeenCalledTimes(1);
-      expect(spanEndMock).toHaveBeenCalledWith(
-        startTime + TRACES_CLEANUP_INTERVAL,
-      );
+      expectTimedOutBeforeEnd(span, startTime + TRACES_CLEANUP_INTERVAL);
     });
 
-    it('records at most five minutes when the cleanup timer runs after an extended background period', () => {
+    it('marks the span timed out when endTrace runs at the exact maximum lifetime boundary', () => {
+      updateCachedConsent(true);
+
+      const startTime = 1_000;
+      const span = createSpanMock();
+      startSpanManualMock.mockImplementationOnce((_, fn) =>
+        fn(span.spanMock, () => {
+          // Intentionally empty
+        }),
+      );
+
+      trace({ name: NAME_MOCK, id: ID_MOCK, startTime });
+      endTrace({
+        name: NAME_MOCK,
+        id: ID_MOCK,
+        timestamp: startTime + TRACES_CLEANUP_INTERVAL,
+      });
+
+      expectTimedOutBeforeEnd(span, startTime + TRACES_CLEANUP_INTERVAL);
+    });
+
+    it('does not mark the span timed out when endTrace finishes before the maximum lifetime', () => {
+      updateCachedConsent(true);
+
+      const startTime = 1_000;
+      const endTime = startTime + TRACES_CLEANUP_INTERVAL - 1;
+      const span = createSpanMock();
+      startSpanManualMock.mockImplementationOnce((_, fn) =>
+        fn(span.spanMock, () => {
+          // Intentionally empty
+        }),
+      );
+
+      trace({ name: NAME_MOCK, id: ID_MOCK, startTime });
+      endTrace({ name: NAME_MOCK, id: ID_MOCK, timestamp: endTime });
+
+      expect(span.setStatusMock).not.toHaveBeenCalled();
+      expect(span.setAttributeMock).not.toHaveBeenCalledWith(
+        'trace.timed_out',
+        true,
+      );
+      expect(span.spanEndMock).toHaveBeenCalledWith(endTime);
+    });
+
+    it('overrides an ok status with deadline_exceeded when endTrace runs past the maximum lifetime', () => {
+      updateCachedConsent(true);
+
+      const startTime = 1_000;
+      const span = createSpanMock();
+      startSpanManualMock.mockImplementationOnce((_, fn) =>
+        fn(span.spanMock, () => {
+          // Intentionally empty
+        }),
+      );
+
+      trace({ name: NAME_MOCK, id: ID_MOCK, startTime });
+      endTrace({
+        name: NAME_MOCK,
+        id: ID_MOCK,
+        status: 'ok',
+        timestamp: startTime + TRACES_CLEANUP_INTERVAL + 1,
+      });
+
+      expectTimedOutBeforeEnd(span, startTime + TRACES_CLEANUP_INTERVAL);
+    });
+
+    it('marks OnboardingJourneyOverall timed out when endTrace runs past the maximum lifetime', () => {
+      updateCachedConsent(true);
+
+      const startTime = 1_000;
+      const span = createSpanMock();
+      startSpanManualMock.mockImplementationOnce((_, fn) =>
+        fn(span.spanMock, () => {
+          // Intentionally empty
+        }),
+      );
+
+      trace({ name: TraceName.OnboardingJourneyOverall, startTime });
+      endTrace({
+        name: TraceName.OnboardingJourneyOverall,
+        timestamp: startTime + TRACES_CLEANUP_INTERVAL + 10_000,
+      });
+
+      expectTimedOutBeforeEnd(span, startTime + TRACES_CLEANUP_INTERVAL);
+    });
+
+    it('records at most five minutes and marks the span timed out when the cleanup timer runs after an extended background period', () => {
       jest.useFakeTimers();
       updateCachedConsent(true);
 
       const startTime = 5_000;
-      const { spanEndMock, spanMock } = createSpanMock();
+      const span = createSpanMock();
       startSpanManualMock.mockImplementationOnce((_, fn) =>
-        fn(spanMock, () => {
+        fn(span.spanMock, () => {
           // Intentionally empty
         }),
       );
@@ -1529,20 +1640,17 @@ describe('Trace', () => {
       // the cleanup runs, the recorded end time is the capped maximum.
       jest.advanceTimersByTime(TRACES_CLEANUP_INTERVAL + 1);
 
-      expect(spanEndMock).toHaveBeenCalledTimes(1);
-      expect(spanEndMock).toHaveBeenCalledWith(
-        startTime + TRACES_CLEANUP_INTERVAL,
-      );
+      expectTimedOutBeforeEnd(span, startTime + TRACES_CLEANUP_INTERVAL);
     });
 
-    it('caps a trace at its custom maximum lifetime', () => {
+    it('caps a trace and marks it timed out at its custom maximum lifetime', () => {
       updateCachedConsent(true);
 
       const startTime = 2_000;
       const maxLifetimeMs = 30 * 60 * 1000;
-      const { spanEndMock, spanMock } = createSpanMock();
+      const span = createSpanMock();
       startSpanManualMock.mockImplementationOnce((_, fn) =>
-        fn(spanMock, () => {
+        fn(span.spanMock, () => {
           // Intentionally empty
         }),
       );
@@ -1559,18 +1667,18 @@ describe('Trace', () => {
         timestamp: startTime + maxLifetimeMs + 1,
       });
 
-      expect(spanEndMock).toHaveBeenCalledWith(startTime + maxLifetimeMs);
+      expectTimedOutBeforeEnd(span, startTime + maxLifetimeMs);
     });
 
-    it('runs cleanup at a trace custom maximum lifetime', () => {
+    it('runs cleanup and marks the span timed out at a trace custom maximum lifetime', () => {
       jest.useFakeTimers();
       updateCachedConsent(true);
 
       const startTime = 3_000;
       const maxLifetimeMs = 10 * 60 * 1000;
-      const { spanEndMock, spanMock } = createSpanMock();
+      const span = createSpanMock();
       startSpanManualMock.mockImplementationOnce((_, fn) =>
-        fn(spanMock, () => {
+        fn(span.spanMock, () => {
           // Intentionally empty
         }),
       );
@@ -1583,17 +1691,20 @@ describe('Trace', () => {
       });
       jest.advanceTimersByTime(maxLifetimeMs - 1);
 
-      expect(spanEndMock).not.toHaveBeenCalled();
+      expect(span.spanEndMock).not.toHaveBeenCalled();
 
       jest.advanceTimersByTime(1);
 
-      expect(spanEndMock).toHaveBeenCalledWith(startTime + maxLifetimeMs);
+      expectTimedOutBeforeEnd(span, startTime + maxLifetimeMs);
     });
 
-    it('finishes the previous span with a capped timestamp when a duplicate trace key is started', () => {
+    it('finishes the previous span with a capped timestamp and marks it timed out when a duplicate trace key replaces an expired trace', () => {
       updateCachedConsent(true);
 
       const startTime = 1_000;
+      const dateNowSpy = jest
+        .spyOn(Date, 'now')
+        .mockReturnValue(startTime + TRACES_CLEANUP_INTERVAL + 60_000);
       const first = createSpanMock();
       const second = createSpanMock();
       startSpanManualMock
@@ -1608,19 +1719,56 @@ describe('Trace', () => {
           }),
         );
 
-      trace({ name: NAME_MOCK, id: ID_MOCK, startTime });
-      trace({ name: NAME_MOCK, id: ID_MOCK, startTime });
+      try {
+        trace({ name: NAME_MOCK, id: ID_MOCK, startTime });
+        trace({ name: NAME_MOCK, id: ID_MOCK, startTime });
 
-      // The previous span is finished immediately, never exceeding its cap.
-      expect(first.spanEndMock).toHaveBeenCalledTimes(1);
-      expect(first.spanEndMock.mock.calls[0][0]).toBeLessThanOrEqual(
-        startTime + TRACES_CLEANUP_INTERVAL,
-      );
-      expect(second.spanEndMock).not.toHaveBeenCalled();
+        // The previous span exceeded its cap and is flagged as timed out.
+        expectTimedOutBeforeEnd(first, startTime + TRACES_CLEANUP_INTERVAL);
+        expect(second.spanEndMock).not.toHaveBeenCalled();
 
-      // The new trace remains active and closable.
-      endTrace({ name: NAME_MOCK, id: ID_MOCK });
-      expect(second.spanEndMock).toHaveBeenCalledTimes(1);
+        // The new trace remains active and closable.
+        endTrace({ name: NAME_MOCK, id: ID_MOCK });
+        expect(second.spanEndMock).toHaveBeenCalledTimes(1);
+      } finally {
+        dateNowSpy.mockRestore();
+        endTrace({ name: NAME_MOCK, id: ID_MOCK });
+      }
+    });
+
+    it('does not mark the previous span timed out when a duplicate trace key replaces it within the maximum lifetime', () => {
+      updateCachedConsent(true);
+
+      const now = 1_750_000_000_000;
+      const dateNowSpy = jest.spyOn(Date, 'now').mockReturnValue(now);
+      const first = createSpanMock();
+      const second = createSpanMock();
+      startSpanManualMock
+        .mockImplementationOnce((_, fn) =>
+          fn(first.spanMock, () => {
+            // Intentionally empty
+          }),
+        )
+        .mockImplementationOnce((_, fn) =>
+          fn(second.spanMock, () => {
+            // Intentionally empty
+          }),
+        );
+
+      try {
+        trace({ name: NAME_MOCK, id: ID_MOCK, startTime: now - 1_000 });
+        trace({ name: NAME_MOCK, id: ID_MOCK, startTime: now });
+
+        expect(first.setStatusMock).not.toHaveBeenCalled();
+        expect(first.setAttributeMock).not.toHaveBeenCalledWith(
+          'trace.timed_out',
+          true,
+        );
+        expect(first.spanEndMock).toHaveBeenCalledWith(now);
+      } finally {
+        dateNowSpy.mockRestore();
+        endTrace({ name: NAME_MOCK, id: ID_MOCK });
+      }
     });
 
     it('does not let an old duplicate-key timeout delete the newer span', () => {
@@ -1926,6 +2074,44 @@ describe('Trace', () => {
       // Both traces should be processed (2 start calls)
       expect(startSpanManualMock).toHaveBeenCalledTimes(2);
       expect(withIsolationScopeMock).toHaveBeenCalledTimes(2);
+    });
+
+    it('re-attaches a buffered child to its flushed parent by parentTraceName', async () => {
+      const createSpan = () =>
+        ({
+          end: jest.fn(),
+          setStatus: jest.fn(),
+          setAttribute: jest.fn(),
+        }) as unknown as Span;
+      const parentSpan = createSpan();
+      const childSpan = createSpan();
+      startSpanManualMock.mockImplementation((options, fn) =>
+        fn(
+          options.name === TraceName.NestedTest1 ? childSpan : parentSpan,
+          () => undefined,
+        ),
+      );
+
+      // Consent is not known yet, so both starts buffer. The child has no
+      // parentContext because its parent's trace() call returned undefined.
+      trace({ name: TraceName.Middleware });
+      trace({
+        name: TraceName.NestedTest1,
+        parentTraceName: TraceName.Middleware,
+      });
+
+      updateCachedConsent(true);
+      await flushBufferedTraces();
+
+      expect(startSpanManualMock).toHaveBeenCalledTimes(2);
+      expect(startSpanManualMock).toHaveBeenNthCalledWith(
+        2,
+        expect.objectContaining({
+          name: TraceName.NestedTest1,
+          parentSpan,
+        }),
+        expect.any(Function),
+      );
     });
 
     it('uses getPerformanceTimestamp (not Date.now) for buffered start and end timing', async () => {

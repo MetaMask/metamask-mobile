@@ -1473,6 +1473,7 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
                         composerEntry:
                           SocialEvent.ComposerEntry.POST_TRADE_PERPS,
                         source: shareAnalyticsSource,
+                        tradeType: SocialEvent.Trade.PERPS,
                         shareId,
                         orderId,
                       });
@@ -1488,6 +1489,7 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
                             filledSize: result?.filledSize,
                           }),
                           analyticsSource: shareAnalyticsSource,
+                          postTrigger: SocialEvent.PostTrigger.FILL_TOAST,
                           shareId,
                         }),
                       );
@@ -1643,6 +1645,7 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
       isInputFocused || isLimitPriceFocused || isAvailableToTradeLoading,
     originalUsdAmount: orderForm.amount,
     maxLeverage: maxLeverage ?? undefined,
+    szDecimals: szDecimals ?? undefined,
   });
 
   // Filter out specific validation error(s) from display (similar to ClosePositionView pattern)
@@ -3616,7 +3619,7 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
       )}
       {/* OI Cap Warning - Shows when market is at capacity */}
       {!isInputFocused && isAtOICap && (
-        <Box twClassName="px-4 mb-4">
+        <Box className="mb-4 px-4">
           <PerpsOICapWarning symbol={orderForm.asset} variant="banner" />
         </Box>
       )}
@@ -3632,7 +3635,7 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
             notionalUsd={orderForm.amount}
             twClassName="mb-3"
           />
-          <Box twClassName="-mx-4 mb-3 border-t border-muted" />
+          <Box className="-mx-4 mb-3 border-t border-muted" />
 
           {footerErrors.length > 0 &&
             !isLoadingMarketData &&
