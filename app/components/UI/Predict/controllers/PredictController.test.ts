@@ -61,6 +61,7 @@ import {
   POLYMARKET_PROVIDER_ID,
   USDC_E_ADDRESS,
 } from '../providers/polymarket/constants';
+import { PolymarketEdgeBlockedError } from '../providers/polymarket/edgeBlock';
 // Mock the PolymarketProvider and its dependencies
 jest.mock('../providers/polymarket/PolymarketProvider');
 
@@ -3395,6 +3396,25 @@ describe('PredictController', () => {
           eligible: false,
         });
         expect(mockPolymarketProvider.isEligible).toHaveBeenCalled();
+      });
+    });
+
+    it('sets ineligible without reporting when Polymarket is edge blocked', async () => {
+      await withController(async ({ controller }) => {
+        await controller.refreshEligibility();
+        mockPolymarketProvider.isEligible.mockClear();
+        mockPolymarketProvider.isEligible.mockRejectedValue(
+          new PolymarketEdgeBlockedError(451),
+        );
+
+        const result = await controller.refreshEligibility();
+
+        expect(result).toEqual({
+          status: 'ineligible',
+          country: 'UNKNOWN',
+          eligible: false,
+        });
+        expect(controller.state.eligibility).toEqual(result);
       });
     });
 

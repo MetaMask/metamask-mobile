@@ -7,6 +7,10 @@ import {
   usePredictEligibility,
   getRefreshManagerForTesting,
 } from './usePredictEligibility';
+import {
+  markPolymarketEdgeBlocked,
+  resetPolymarketEdgeBlockedForTesting,
+} from '../providers/polymarket/edgeBlock';
 
 jest.mock('react-redux', () => ({
   useSelector: jest.fn(),
@@ -370,6 +374,27 @@ describe('usePredictEligibility', () => {
       });
 
       expect(mockRefreshEligibility).toHaveBeenCalledTimes(2);
+    });
+
+    it('skips foreground refreshes once Polymarket is edge blocked', async () => {
+      mockState.engine.backgroundState.PredictController.eligibility = {
+        status: 'ineligible',
+        country: 'UNKNOWN',
+      };
+      markPolymarketEdgeBlocked();
+
+      renderHook(() => usePredictEligibility());
+
+      const handleAppStateChange = mockAppStateAddEventListener.mock
+        .calls[0][1] as (nextState: AppStateStatus) => void;
+
+      await act(async () => {
+        handleAppStateChange('background');
+        handleAppStateChange('active');
+      });
+
+      expect(mockRefreshEligibility).not.toHaveBeenCalled();
+      resetPolymarketEdgeBlockedForTesting();
     });
 
     it('allows refresh when more than debounce interval has elapsed', async () => {

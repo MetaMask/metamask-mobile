@@ -1,4 +1,28 @@
+import {
+  PolymarketEdgeBlockedError,
+  POLYMARKET_EDGE_BLOCK_STATUS,
+  isPolymarketEdgeBlockResponse,
+  markPolymarketEdgeBlocked,
+} from './edgeBlock';
+
 export const POLYMARKET_REQUEST_TIMEOUT_MS = 35_000;
+
+/**
+ * The geoblock check gates every Predict action, so a dropped connection must
+ * not hold it for the full request timeout.
+ */
+export const POLYMARKET_GEOBLOCK_TIMEOUT_MS = 5_000;
+
+/**
+ * Idempotent data-api reads behind the homepage balance and positions. A
+ * dropped connection should fail fast instead of keeping the homepage loading.
+ */
+export const POLYMARKET_READ_TIMEOUT_MS = 15_000;
+
+export interface FetchWithTimeoutOptions {
+  /** Overrides {@link POLYMARKET_REQUEST_TIMEOUT_MS}. */
+  timeoutMs?: number;
+}
 
 export class PolymarketRequestTimeoutError extends Error {
   constructor(cause: unknown) {
@@ -24,6 +48,7 @@ export const isExpectedPolymarketRequestAbort = (error: unknown): boolean =>
 export async function fetchWithTimeout(
   input: RequestInfo | URL,
   init: RequestInit = {},
+  { timeoutMs = POLYMARKET_REQUEST_TIMEOUT_MS }: FetchWithTimeoutOptions = {},
 ): Promise<Response> {
   const controller = new AbortController();
   let didTimeout = false;
@@ -48,11 +73,12 @@ export async function fetchWithTimeout(
       didTimeout = true;
       init.signal?.removeEventListener('abort', abortFromCaller);
       controller.abort();
-    }, POLYMARKET_REQUEST_TIMEOUT_MS);
+    }, timeoutMs);
   }
 
+  let response: Response;
   try {
-    return await fetch(input, {
+    response = await fetch(input, {
       ...init,
       signal: controller.signal,
     });
@@ -69,5 +95,37 @@ export async function fetchWithTimeout(
       clearTimeout(timeout);
     }
     init.signal?.removeEventListener('abort', abortFromCaller);
+  }
+
+  await throwIfEdgeBlocked(response);
+  return response;
+}
+
+/**
+ * Throws {@link PolymarketEdgeBlockedError} and latches the session flag when
+ * Polymarket's edge rejected the request for the current region. Only a 451,
+ * or a 403 whose body carries the edge block code, is inspected; the body is
+ * read from a clone so callers can still consume the original response.
+ *
+ * @param response - The fetch response.
+ */
+async function throwIfEdgeBlocked(response: Response): Promise<void> {
+  const status = response?.status;
+  if (status !== POLYMARKET_EDGE_BLOCK_STATUS && status !== 403) {
+    return;
+  }
+
+  let body: string | undefined;
+  if (status === 403 && typeof response.clone === 'function') {
+    try {
+      body = await response.clone().text();
+    } catch {
+      body = undefined;
+    }
+  }
+
+  if (isPolymarketEdgeBlockResponse(status, body)) {
+    markPolymarketEdgeBlocked();
+    throw new PolymarketEdgeBlockedError(status);
   }
 }

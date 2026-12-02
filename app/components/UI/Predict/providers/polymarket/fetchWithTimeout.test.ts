@@ -4,6 +4,11 @@ import {
   PolymarketRequestTimeoutError,
   POLYMARKET_REQUEST_TIMEOUT_MS,
 } from './fetchWithTimeout';
+import {
+  isPolymarketEdgeBlocked,
+  PolymarketEdgeBlockedError,
+  resetPolymarketEdgeBlockedForTesting,
+} from './edgeBlock';
 
 const mockFetch = jest.fn();
 global.fetch = mockFetch;
@@ -16,6 +21,70 @@ describe('fetchWithTimeout', () => {
 
   afterEach(() => {
     jest.useRealTimers();
+    resetPolymarketEdgeBlockedForTesting();
+  });
+
+  it('uses a caller-provided timeout', async () => {
+    const abortError = new Error('The operation was aborted');
+    abortError.name = 'AbortError';
+    mockFetch.mockImplementation(
+      (_input: RequestInfo | URL, init?: RequestInit) =>
+        new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => reject(abortError));
+        }),
+    );
+
+    const request = fetchWithTimeout(
+      'https://example.com',
+      {},
+      {
+        timeoutMs: 5_000,
+      },
+    );
+    jest.advanceTimersByTime(5_000);
+
+    await expect(request).rejects.toMatchObject({
+      name: PolymarketRequestTimeoutError.name,
+    });
+  });
+
+  it('throws a typed edge block for a 451 and latches the session flag', async () => {
+    mockFetch.mockResolvedValue({ ok: false, status: 451 } as Response);
+
+    await expect(
+      fetchWithTimeout('https://example.com'),
+    ).rejects.toBeInstanceOf(PolymarketEdgeBlockedError);
+    expect(isPolymarketEdgeBlocked()).toBe(true);
+  });
+
+  it('throws a typed edge block for a 403 carrying error code 1026', async () => {
+    const text = jest.fn().mockResolvedValue('error code: 1026');
+    mockFetch.mockResolvedValue({
+      ok: false,
+      status: 403,
+      clone: () => ({ text }),
+    } as unknown as Response);
+
+    await expect(fetchWithTimeout('https://example.com')).rejects.toMatchObject(
+      {
+        name: 'PolymarketEdgeBlockedError',
+        status: 403,
+      },
+    );
+  });
+
+  it('returns other 403 responses to the caller unchanged', async () => {
+    const response = {
+      ok: false,
+      status: 403,
+      clone: () => ({ text: jest.fn().mockResolvedValue('Forbidden') }),
+    } as unknown as Response;
+    mockFetch.mockResolvedValue(response);
+
+    await expect(fetchWithTimeout('https://example.com')).resolves.toBe(
+      response,
+    );
+    expect(isPolymarketEdgeBlocked()).toBe(false);
   });
 
   it('classifies the internal Polymarket timeout', async () => {

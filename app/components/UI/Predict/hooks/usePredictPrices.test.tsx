@@ -3,6 +3,12 @@ import Engine from '../../../../core/Engine';
 import { DevLogger } from '../../../../core/SDKConnect/utils/DevLogger';
 import { GetPriceResponse, PriceQuery } from '../types';
 import { usePredictPrices } from './usePredictPrices';
+import Logger from '../../../../util/Logger';
+import {
+  markPolymarketEdgeBlocked,
+  PolymarketEdgeBlockedError,
+  resetPolymarketEdgeBlockedForTesting,
+} from '../providers/polymarket/edgeBlock';
 
 import { POLYMARKET_PROVIDER_ID } from '../providers/polymarket/constants';
 jest.mock('../../../../core/Engine', () => {
@@ -1165,6 +1171,49 @@ describe('usePredictPrices', () => {
         expect(result.current.error).toBeNull();
       });
       expect(result.current.prices).toEqual(mockPrices);
+    });
+
+    it('stops polling without a Sentry error after an edge block', async () => {
+      jest.useFakeTimers();
+      const loggerErrorSpy = jest.spyOn(Logger, 'error');
+      (
+        Engine.context.PredictController.getPrices as jest.Mock
+      ).mockImplementation(async () => {
+        markPolymarketEdgeBlocked();
+        throw new PolymarketEdgeBlockedError(451);
+      });
+
+      renderHook(() =>
+        usePredictPrices({
+          queries: [
+            {
+              marketId: 'market-1',
+              outcomeId: 'outcome-1',
+              outcomeTokenId: 'token-1',
+            },
+          ],
+          pollingInterval: 5000,
+        }),
+      );
+
+      await waitFor(() => {
+        expect(
+          Engine.context.PredictController.getPrices,
+        ).toHaveBeenCalledTimes(1);
+      });
+
+      await act(async () => {
+        jest.advanceTimersByTime(15_000);
+        await Promise.resolve();
+      });
+
+      expect(Engine.context.PredictController.getPrices).toHaveBeenCalledTimes(
+        1,
+      );
+      expect(loggerErrorSpy).not.toHaveBeenCalled();
+
+      loggerErrorSpy.mockRestore();
+      resetPolymarketEdgeBlockedForTesting();
     });
 
     it('preserves last-good prices when a subsequent poll errors', async () => {

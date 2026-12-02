@@ -203,6 +203,8 @@ import {
 } from './depositWallet';
 import {
   fetchWithTimeout,
+  POLYMARKET_GEOBLOCK_TIMEOUT_MS,
+  POLYMARKET_READ_TIMEOUT_MS,
   isExpectedPolymarketRequestAbort,
 } from './fetchWithTimeout';
 
@@ -1457,7 +1459,9 @@ export class PolymarketProvider implements PredictProvider {
       );
 
       if (!response.ok) {
-        throw new Error('Failed to fetch series events');
+        throw new Error(
+          `Failed to fetch series events, request failed: ${response.status}`,
+        );
       }
 
       const responseData =
@@ -1703,7 +1707,9 @@ export class PolymarketProvider implements PredictProvider {
         { method: 'GET' },
       );
       if (!response.ok) {
-        throw new Error('Failed to get crypto price history');
+        throw new Error(
+          `Failed to get crypto price history, request failed: ${response.status}`,
+        );
       }
 
       const data: unknown = await response.json();
@@ -2313,15 +2319,21 @@ export class PolymarketProvider implements PredictProvider {
       }
 
       const positionsUrl = `${dataApiEndpoint}/v2/positions?${queryParams.toString()}`;
-      const response = await fetchWithTimeout(positionsUrl, {
-        method: 'GET',
-        headers: {
-          'Content-Type': 'application/json',
+      const response = await fetchWithTimeout(
+        positionsUrl,
+        {
+          method: 'GET',
+          headers: {
+            'Content-Type': 'application/json',
+          },
         },
-      });
+        { timeoutMs: POLYMARKET_READ_TIMEOUT_MS },
+      );
 
       if (!response.ok) {
-        throw new Error('Failed to get positions');
+        throw new Error(
+          `Failed to get positions, request failed: ${response.status}`,
+        );
       }
       const positionsText = await response.text();
       let pageData: PolymarketDataApiV2Response<PolymarketPositionV2>;
@@ -2471,7 +2483,9 @@ export class PolymarketProvider implements PredictProvider {
         );
 
         if (!response.ok) {
-          throw new Error('Failed to get activity');
+          throw new Error(
+            `Failed to get activity, request failed: ${response.status}`,
+          );
         }
 
         const activityRaw =
@@ -2553,7 +2567,9 @@ export class PolymarketProvider implements PredictProvider {
     );
 
     if (!pnlResponse.ok) {
-      throw new Error('Failed to fetch unrealized P&L');
+      throw new Error(
+        `Failed to fetch unrealized P&L, request failed: ${pnlResponse.status}`,
+      );
     }
 
     const pnlData = (await pnlResponse.json()) as PolymarketUserPnlV2Response;
@@ -3145,7 +3161,11 @@ export class PolymarketProvider implements PredictProvider {
   public async isEligible(): Promise<GeoBlockResponse> {
     const { GEOBLOCK_API_ENDPOINT } = getPolymarketEndpoints();
 
-    const response = await fetchWithTimeout(GEOBLOCK_API_ENDPOINT);
+    const response = await fetchWithTimeout(
+      GEOBLOCK_API_ENDPOINT,
+      {},
+      { timeoutMs: POLYMARKET_GEOBLOCK_TIMEOUT_MS },
+    );
     if (!response.ok) {
       throw new Error(
         `Polymarket geoblock check failed with status ${response.status}`,
@@ -3327,10 +3347,14 @@ export class PolymarketProvider implements PredictProvider {
     });
     const response = await fetchWithTimeout(
       `${DATA_API_ENDPOINT}/v2/activity?${queryParams.toString()}`,
+      {},
+      { timeoutMs: POLYMARKET_READ_TIMEOUT_MS },
     );
 
     if (!response.ok) {
-      throw new Error('Failed to fetch Polymarket activity');
+      throw new Error(
+        `Failed to fetch Polymarket activity, request failed: ${response.status}`,
+      );
     }
 
     const activityRaw: unknown = await response.json();

@@ -6,8 +6,9 @@ import Engine from '../../../../core/Engine';
 import DevLogger from '../../../../core/SDKConnect/utils/DevLogger';
 import { RootState } from '../../../../reducers';
 import { PredictEligibility } from '../types';
+import { isPolymarketEdgeBlocked } from '../providers/polymarket/edgeBlock';
 
-const selectPredictEligibility = createSelector(
+export const selectPredictEligibility = createSelector(
   (state: RootState) => state.engine.backgroundState.PredictController,
   (predictState) => predictState.eligibility,
 );
@@ -108,6 +109,13 @@ class EligibilityRefreshManager {
         'PredictController: Refresh already in progress, reusing promise',
       );
       return this.refreshPromise;
+    }
+
+    // An edge block already settled eligibility as `ineligible` for this
+    // session; foreground and automatic refreshes would only hit it again.
+    // An explicit user retry (force) still re-checks.
+    if (!force && isPolymarketEdgeBlocked()) {
+      return currentEligibility();
     }
 
     const now = Date.now();

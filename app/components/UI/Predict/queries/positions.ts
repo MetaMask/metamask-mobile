@@ -1,6 +1,7 @@
 import { queryOptions } from '@tanstack/react-query';
 import Engine from '../../../../core/Engine';
 import type { PredictPosition } from '../types';
+import { shouldRetryPredictQuery } from './retry';
 
 export const predictPositionsKeys = {
   all: () => ['predict', 'positions'] as const,
@@ -14,6 +15,5 @@ export const predictPositionsOptions = ({ address }: { address: string }) =>
     queryFn: async (): Promise<PredictPosition[]> =>
       Engine.context.PredictController.getPositions({ address }),
     staleTime: 5_000,
-    retry: (failureCount, error) =>
-      !error.message.includes('timed out') && failureCount < 2,
+    retry: shouldRetryPredictQuery,
   });
