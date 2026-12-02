@@ -26,6 +26,7 @@ export const setAllocationScrollEnabled = (
 };
 
 interface AllocationTabProps {
+  animationsEnabled: boolean;
   isScreenTransitionComplete?: boolean;
 }
 

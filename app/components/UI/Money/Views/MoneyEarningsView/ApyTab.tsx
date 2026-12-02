@@ -200,6 +200,7 @@ const AverageApySection = ({
 );
 
 interface ApyTabProps {
+  animationsEnabled: boolean;
   isScreenTransitionComplete?: boolean;
 }
 
