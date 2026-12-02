@@ -51,9 +51,12 @@ export const openPredictWithdrawPayConfirmation = async (): Promise<void> => {
  * After Done, review chrome can lag: TotalRow may stay on a skeleton (no
  * `total` / `receive` testID) while pay loading settles, or Done may not have
  * left the keypad stage. Re-tap Done while the continue control still exists,
- * then accept total, receive, or confirm-button in the hierarchy before the
- * enabled confirm poll. Use the same 60s budget as Safe gas-fee-token enable
- * (`usePredictWithdrawGasFeeToken`) — CI sometimes needs >30s under load.
+ * then require `total` or `receive` before the enabled confirm poll.
+ *
+ * Do not treat `confirm-button` presence alone as ready — CustomAmountConfirm
+ * mounts it while still disabled (ShowTotals pending / gas-fee-token check /
+ * blocking alerts). Safe gas-fee-token enable
+ * (`usePredictWithdrawGasFeeToken`) uses the same 60s budget.
  */
 export const confirmLegacyPredictWithdraw = async (
   amount = '5',
@@ -89,15 +92,8 @@ export const confirmLegacyPredictWithdraw = async (
           return;
         }
 
-        const confirmExists = await (await FooterActions.confirmButton)
-          .unwrap()
-          .isExisting();
-        if (confirmExists) {
-          return;
-        }
-
         throw new Error(
-          'Predict withdraw review not ready after amount commit (no total/receive/confirm-button)',
+          'Predict withdraw review not ready after amount commit (no total/receive)',
         );
       }),
     {
