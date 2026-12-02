@@ -72,7 +72,7 @@ describe('usePerpsSocialTabsPrefetch', () => {
 
     expect(infiniteQuery).toHaveBeenCalledTimes(2);
     expect(infiniteQuery).toHaveBeenCalledWith(
-      expect.objectContaining({ pages: 1 }),
+      expect.objectContaining({ pages: 1, retry: false }),
     );
     expect(setQueryDefaults).toHaveBeenCalledTimes(2);
     expect(setQueryDefaults).toHaveBeenCalledWith(expect.anything(), {

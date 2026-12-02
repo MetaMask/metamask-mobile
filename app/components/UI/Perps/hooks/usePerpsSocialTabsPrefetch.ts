@@ -14,11 +14,8 @@ import {
   fetchSocialFeedPage,
   getSocialFeedNextPageParam,
 } from '../../SocialFeed/data/socialFeedQueries';
-import {
-  toFeedAssetId,
-  toSocialFeedRequest,
-} from '../../SocialFeed/data/socialFeedSource';
-import { HYPERLIQUID_CHAIN_NAME } from '../../SocialFeed/utils/perp';
+import { toSocialFeedRequest } from '../../SocialFeed/data/socialFeedSource';
+import { resolveSocialLeaderboardSource } from '../../SocialLeaderboard/data/socialLeaderboardSource';
 import {
   buildTokenHoldersQueryKey,
   fetchTokenHoldersPage,
@@ -47,8 +44,8 @@ interface UsePerpsSocialTabsPrefetchParams {
  * Overview, so opening either tab shows rows instead of a skeleton.
  *
  * Runs once per market when enabled, fetches page 1 only, and writes into the
- * same cache entries the tabs read. In-flight prefetches are cancelled on unmount. A failed prefetch is ignored: the tab
- * fetches when it opens.
+ * same cache entries the tabs read. In-flight prefetches are cancelled on
+ * unmount. A failed prefetch is ignored: the tab fetches when it opens.
  */
 export const usePerpsSocialTabsPrefetch = ({
   symbol,
@@ -61,8 +58,6 @@ export const usePerpsSocialTabsPrefetch = ({
   const isLeaderboardPerpsEnabled = useSelector(
     selectSocialLeaderboardPerpsEnabled,
   );
-  const shouldPrefetchHolders =
-    isLeaderboardEnabled && isLeaderboardPerpsEnabled;
 
   useEffect(() => {
     if (!enabled || !isUnlocked || !symbol) {
@@ -91,17 +86,20 @@ export const usePerpsSocialTabsPrefetch = ({
           initialPageParam: undefined as string | undefined,
           getNextPageParam: getSocialFeedNextPageParam,
           staleTime: PREFETCH_STALE_TIME_MS,
+          retry: false,
           pages: 1,
         })
         .catch(() => undefined);
     }
 
-    const holdersAssetId = shouldPrefetchHolders
-      ? toFeedAssetId({
-          chain: HYPERLIQUID_CHAIN_NAME,
-          tokenAddress: symbol,
-        })
-      : null;
+    const holders = resolveSocialLeaderboardSource(
+      { kind: 'perp', symbol },
+      { isPerpsEnabled: isLeaderboardPerpsEnabled },
+    );
+    const holdersAssetId =
+      isLeaderboardEnabled && holders.status === 'holders'
+        ? holders.assetId
+        : null;
     if (holdersAssetId) {
       const queryKey = buildTokenHoldersQueryKey(holdersAssetId);
       queryKeys.push(queryKey);
@@ -125,6 +123,7 @@ export const usePerpsSocialTabsPrefetch = ({
           initialPageParam: 1,
           getNextPageParam: getTokenHoldersNextPageParam,
           staleTime: PREFETCH_STALE_TIME_MS,
+          retry: false,
           pages: 1,
         })
         .catch(() => undefined);
@@ -139,9 +138,10 @@ export const usePerpsSocialTabsPrefetch = ({
   }, [
     enabled,
     feedAssetIds,
+    isLeaderboardEnabled,
+    isLeaderboardPerpsEnabled,
     isUnlocked,
     queryClient,
-    shouldPrefetchHolders,
     symbol,
   ]);
 };
