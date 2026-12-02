@@ -24,7 +24,6 @@ import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { strings } from '../../../../../../../locales/i18n';
 import { fireImpact, ImpactMoment } from '../../../../../../util/haptics';
 import {
-  KALSHI_PRIVACY_POLICY_URL,
   SOCURE_PRIVACY_NOTICE_URL,
   SOCURE_TERMS_OF_USE_URL,
 } from '../../../constants';
@@ -39,16 +38,9 @@ export interface KalshiTermsDocument {
   url: string;
 }
 
-/**
- * Whether a Kalshi document is the privacy policy. The `key` is the vendor
- * disclaimer id from kyc-api, so its exact format is not ours to rely on; the
- * title is matched too in case the id does not name the document.
- *
- * @param legalDocument - One Kalshi document from the catalog.
- * @returns True when the key or title mentions privacy.
- */
-const isPrivacyPolicyDocument = ({ key, title }: KalshiTermsDocument) =>
-  /privacy/i.test(key) || /privacy/i.test(title);
+/** Matches on `key` only: the title is translated, so it can't identify a document. */
+const isPrivacyPolicyDocument = ({ key }: KalshiTermsDocument) =>
+  key.toLowerCase().includes('privacy');
 
 const DocumentRow = ({
   legalDocument,
@@ -125,9 +117,7 @@ const KalshiTerms = ({
   const { ctaLabel, scrollViewProps, consentRowProps } =
     useConsentScrollGate(hasSocureConsent);
   const isLoadingDocuments = documents === undefined && !hasLoadError;
-
-  const privacyPolicyUrl =
-    documents?.find(isPrivacyPolicyDocument)?.url ?? KALSHI_PRIVACY_POLICY_URL;
+  const privacyPolicyUrl = documents?.find(isPrivacyPolicyDocument)?.url;
 
   const toggleSocureConsent = useCallback(
     () => checkboxRef.current?.toggle(),

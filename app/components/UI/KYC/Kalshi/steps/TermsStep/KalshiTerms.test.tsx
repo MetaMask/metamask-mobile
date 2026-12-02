@@ -3,7 +3,6 @@ import { AccessibilityInfo, Linking } from 'react-native';
 import { fireEvent, waitFor } from '@testing-library/react-native';
 import renderWithProvider from '../../../../../../util/test/renderWithProvider';
 import {
-  KALSHI_PRIVACY_POLICY_URL,
   SOCURE_PRIVACY_NOTICE_URL,
   SOCURE_TERMS_OF_USE_URL,
 } from '../../../constants';
@@ -139,14 +138,15 @@ describe('KalshiTerms', () => {
     );
   });
 
-  it('falls back to the Kalshi privacy policy when the catalog has none', () => {
-    const { getByTestId } = renderPage({ documents: DOCUMENTS.slice(0, 2) });
+  it('shows the privacy policy as plain text when the catalog has none', () => {
+    const { getByText, queryByTestId } = renderPage({
+      documents: DOCUMENTS.slice(0, 2),
+    });
 
-    fireEvent.press(
-      getByTestId(KalshiTermsSelectorsIDs.AGREEMENT_PRIVACY_LINK),
-    );
-
-    expect(openUrlSpy).toHaveBeenLastCalledWith(KALSHI_PRIVACY_POLICY_URL);
+    expect(getByText('Privacy Policy')).toBeOnTheScreen();
+    expect(
+      queryByTestId(KalshiTermsSelectorsIDs.AGREEMENT_PRIVACY_LINK),
+    ).toBeNull();
   });
 
   it('uses the privacy policy from the catalog when its id has another prefix', () => {
@@ -170,25 +170,13 @@ describe('KalshiTerms', () => {
     );
   });
 
-  it('uses the privacy policy from the catalog when only its title names it', () => {
-    const { getByTestId } = renderPage({
-      documents: [
-        ...DOCUMENTS.slice(0, 2),
-        {
-          key: 'kalshiex-doc-3',
-          title: 'Privacy Policy',
-          url: 'https://kalshi.example/privacy-by-title',
-        },
-      ],
-    });
+  it('shows the privacy policy as plain text while the documents load', () => {
+    const { getByText, queryByTestId } = renderPage({ documents: undefined });
 
-    fireEvent.press(
-      getByTestId(KalshiTermsSelectorsIDs.AGREEMENT_PRIVACY_LINK),
-    );
-
-    expect(openUrlSpy).toHaveBeenLastCalledWith(
-      'https://kalshi.example/privacy-by-title',
-    );
+    expect(getByText('Privacy Policy')).toBeOnTheScreen();
+    expect(
+      queryByTestId(KalshiTermsSelectorsIDs.AGREEMENT_PRIVACY_LINK),
+    ).toBeNull();
   });
 
   it('shows why the last acceptance failed', () => {
