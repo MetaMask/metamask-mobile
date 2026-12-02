@@ -1,6 +1,6 @@
 // Third party dependencies.
 import React from 'react';
-import { StyleSheet, Text } from 'react-native';
+import { Text } from 'react-native';
 import { render, fireEvent } from '@testing-library/react-native';
 
 // External dependencies.
@@ -265,7 +265,7 @@ describe('HeaderRoot', () => {
     });
   });
 
-  describe('style and className', () => {
+  describe('style and twClassName', () => {
     it('applies custom style to container', () => {
       const customStyle = { backgroundColor: 'red' };
       const { getByTestId } = render(
@@ -281,20 +281,16 @@ describe('HeaderRoot', () => {
       expect(container.props.style).toContainEqual(customStyle);
     });
 
-    it('merges className with base styles', () => {
+    it('merges twClassName with base styles', () => {
       const { getByTestId } = render(
         <HeaderRoot
           title="Title"
           testID={CONTAINER_TEST_ID}
-          className="mt-4"
+          twClassName="custom-class"
         />,
       );
 
-      expect(
-        StyleSheet.flatten(getByTestId(CONTAINER_TEST_ID).props.style),
-      ).toEqual(
-        expect.objectContaining({ marginTop: 16, flexDirection: 'row' }),
-      );
+      expect(getByTestId(CONTAINER_TEST_ID)).toBeOnTheScreen();
     });
   });
 

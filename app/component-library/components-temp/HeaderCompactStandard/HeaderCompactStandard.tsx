@@ -55,8 +55,7 @@ const HeaderCompactStandard: React.FC<HeaderCompactStandardProps> = ({
   closeButtonProps,
   endButtonIconProps,
   startButtonIconProps,
-  className = '',
-  twClassName,
+  twClassName = '',
   testID,
   ...headerBaseProps
 }) => {
@@ -144,7 +143,7 @@ const HeaderCompactStandard: React.FC<HeaderCompactStandardProps> = ({
       startButtonIconProps={resolvedStartButtonIconProps}
       endButtonIconProps={resolvedEndButtonIconProps}
       {...headerBaseProps}
-      className={['px-2', twClassName, className].filter(Boolean).join(' ')}
+      twClassName={`px-2 ${twClassName}`.trim()}
     >
       {renderContent()}
     </HeaderBase>

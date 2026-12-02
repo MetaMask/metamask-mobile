@@ -28,7 +28,7 @@ const renderSurface = (
     <TabBarFloatingSurface
       isBlurAvailable={isBlurAvailable}
       colorScheme={colorScheme}
-      className="rounded-full"
+      twClassName="rounded-full"
       testID={TEST_ID}
     >
       <Text>Tabs</Text>

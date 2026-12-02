@@ -46,7 +46,6 @@ const TabsBar: React.FC<TabsBarProps> = ({
   activeIndex,
   onTabPress,
   testID,
-  className,
   twClassName,
   ...boxProps
 }) => {
@@ -318,9 +317,7 @@ const TabsBar: React.FC<TabsBarProps> = ({
 
   return (
     <Box
-      className={['relative overflow-hidden', twClassName, className]
-        .filter(Boolean)
-        .join(' ')}
+      className={`relative overflow-hidden ${twClassName || ''}`}
       testID={testID}
       onLayout={handleContainerLayout as (layoutEvent: unknown) => void}
       {...boxProps}
