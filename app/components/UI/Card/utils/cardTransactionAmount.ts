@@ -1,6 +1,8 @@
+import BigNumber from 'bignumber.js';
 import I18n from '../../../../../locales/i18n';
 import { getIntlNumberFormatter } from '../../../../util/intl';
 import type { CardTransactionAmount } from '../../../../core/Engine/controllers/card-controller/provider-types';
+import { moneyFormatUsd } from '../../Money/utils/moneyFormatFiat';
 
 export function formatNetworkFeeLabel(
   feeAmount?: CardTransactionAmount,
@@ -18,6 +20,22 @@ export function formatNetworkFeeLabel(
     return `<0.01 ${symbol}`;
   }
   return `${num.toFixed(2)} ${symbol}`;
+}
+
+export function formatNetworkFeeUsd(
+  feeAmount?: CardTransactionAmount,
+): string | undefined {
+  if (!feeAmount) {
+    return undefined;
+  }
+  const num = parseFloat(feeAmount.value);
+  if (!Number.isFinite(num)) {
+    return `${feeAmount.value} USD`;
+  }
+  if (num < 0.01) {
+    return '<$0.01';
+  }
+  return moneyFormatUsd(new BigNumber(num));
 }
 
 export function formatCardAmount(

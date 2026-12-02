@@ -19,7 +19,10 @@ import type {
   PredictOutcome,
 } from '../../../types';
 import { formatVolume } from '../../shared/formatting';
-import { TeamLogo as SharedTeamLogo } from '../../shared/ui';
+import {
+  OutcomeRow as SharedOutcomeRow,
+  TeamLogo as SharedTeamLogo,
+} from '../../shared/ui';
 import {
   createGameCardProjection,
   type GameCardProjection,
@@ -132,6 +135,9 @@ const Header = () => {
                   fontWeight={FontWeight.Regular}
                   color={TextColor.ErrorDefault}
                   numberOfLines={1}
+                  // The period keeps its width; the Competition beside it is the
+                  // text that gives way, so "End of 4th Quarter" is never cut.
+                  className="shrink-0"
                 >
                   {liveText}
                 </Text>
@@ -164,9 +170,6 @@ const Header = () => {
   );
 };
 
-const OUTCOME_PILL_CLASS_NAME =
-  'min-w-[64px] h-[40px] rounded-full border border-success-muted bg-transparent px-3';
-
 const OutcomePill = ({
   selection,
   name,
@@ -185,75 +188,44 @@ const OutcomePill = ({
 
   if (!quote || percentLabel === undefined) {
     return (
-      <Button
+      <SharedOutcomeRow.Quote
         testID={testID}
-        variant={ButtonVariant.Secondary}
-        size={ButtonSize.Md}
         accessibilityLabel={strings(
           'predict_next.event.game_quote_price_unavailable_accessibility_label',
           { team: name },
         )}
-        className={OUTCOME_PILL_CLASS_NAME}
-        isDisabled
-      >
-        <Text
-          variant={TextVariant.BodyMd}
-          fontWeight={FontWeight.Medium}
-          color={TextColor.TextAlternative}
-          numberOfLines={1}
-        >
-          -
-        </Text>
-      </Button>
+      />
     );
   }
 
   // Without an order handler (the Venue does not support buy) or when the
   // Market is not active, the probability is shown without a buy button.
-  if (!canOrder || !actions.order) {
+  const order = actions.order;
+  if (!canOrder || !order) {
     return (
-      <Box
+      <SharedOutcomeRow.Quote
         testID={testID}
-        twClassName={`${OUTCOME_PILL_CLASS_NAME} items-center justify-center`}
-        accessible
+        price={percentLabel}
+        tone="success"
         accessibilityLabel={strings(
           'predict_next.event.game_quote_price_accessibility_label',
           { team: name, price: percentLabel },
         )}
-      >
-        <Text
-          variant={TextVariant.BodyMd}
-          fontWeight={FontWeight.Medium}
-          color={TextColor.SuccessDefault}
-          numberOfLines={1}
-        >
-          {percentLabel}
-        </Text>
-      </Box>
+      />
     );
   }
 
   return (
-    <Button
+    <SharedOutcomeRow.Quote
       testID={testID}
-      variant={ButtonVariant.Secondary}
-      size={ButtonSize.Md}
-      onPress={() => actions.order?.(event, quote.market, quote.outcome)}
+      price={percentLabel}
+      tone="success"
+      onPress={() => order(event, quote.market, quote.outcome)}
       accessibilityLabel={strings(
         'predict_next.event.game_quote_buy_accessibility_label',
         { team: name, price: percentLabel },
       )}
-      className={OUTCOME_PILL_CLASS_NAME}
-    >
-      <Text
-        variant={TextVariant.BodyMd}
-        fontWeight={FontWeight.Medium}
-        color={TextColor.SuccessDefault}
-        numberOfLines={1}
-      >
-        {percentLabel}
-      </Text>
-    </Button>
+    />
   );
 };
 
@@ -283,8 +255,7 @@ const TeamOutcomeRow = ({
     percent !== undefined ? Math.max(0, Math.min(100, percent)) : undefined;
 
   return (
-    <Box
-      className="min-h-[40px] flex-row items-center gap-3"
+    <SharedOutcomeRow.Root
       testID={`predict-next-game-team-${event.id}-${selection}`}
     >
       <NativePressable
@@ -326,7 +297,9 @@ const TeamOutcomeRow = ({
             fontWeight={FontWeight.Medium}
             color={TextColor.TextDefault}
             numberOfLines={1}
-            className="min-w-[24px] shrink-0 text-right"
+            // 32px holds three tabular digits, so a three-digit score never
+            // spills into the Team label or the pill beside it.
+            className="min-w-[32px] shrink-0 text-right tabular-nums"
             testID={`predict-next-game-score-${event.id}-${selection}`}
           >
             {score}
@@ -340,7 +313,7 @@ const TeamOutcomeRow = ({
         percentLabel={percentLabel}
         canOrder={canOrder}
       />
-    </Box>
+    </SharedOutcomeRow.Root>
   );
 };
 
@@ -367,10 +340,7 @@ const DrawOutcomeRow = ({
       : undefined;
 
   return (
-    <Box
-      className="min-h-[40px] flex-row items-center gap-3"
-      testID={`predict-next-game-team-${event.id}-draw`}
-    >
+    <SharedOutcomeRow.Root testID={`predict-next-game-team-${event.id}-draw`}>
       <NativePressable
         onPress={actions.openEvent}
         accessible={false}
@@ -404,7 +374,7 @@ const DrawOutcomeRow = ({
         </Box>
         {hasScore ? (
           <Box
-            className="min-w-[24px] shrink-0"
+            className="min-w-[32px] shrink-0"
             accessibilityElementsHidden
             importantForAccessibility="no-hide-descendants"
             testID={`predict-next-game-score-spacer-${event.id}-draw`}
@@ -418,7 +388,7 @@ const DrawOutcomeRow = ({
         percentLabel={draw.percentLabel}
         canOrder={draw.canOrder}
       />
-    </Box>
+    </SharedOutcomeRow.Root>
   );
 };
 
