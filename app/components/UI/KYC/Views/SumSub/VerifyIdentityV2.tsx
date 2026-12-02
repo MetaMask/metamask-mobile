@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect } from 'react';
 import { Linking, ScrollView } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   AvatarIcon,
   AvatarIconSeverity,
@@ -27,7 +26,6 @@ import {
   TitleStandard,
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
-import { useSelector } from 'react-redux';
 import { strings } from '../../../../../../locales/i18n';
 import { KycVerifyIdentityV2SelectorsIDs } from './VerifyIdentityV2.testIds';
 import {
@@ -42,20 +40,12 @@ import {
   KYC_SCREEN_PERFORMANCE_CONFIG,
   type KycScreenContentState,
 } from '../../kycScreenPerformance';
-import HeaderStandardGlass from '../../../../../component-library/components-temp/HeaderStandardGlass';
-import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagController/glassHeaders';
 import { fireImpact, ImpactMoment } from '../../../../../util/haptics';
 import {
   METAMASK_PRIVACY_POLICY_URL,
   METAMASK_TERMS_URL,
 } from '../../constants';
 import SentenceWithLinks from '../../components/SentenceWithLinks';
-
-/**
- * Pages the identity-verification terms are split across ("1 of 2"). A flow
- * that adds its own terms page after them passes a larger total.
- */
-const DEFAULT_TOTAL_PAGES = 2;
 
 const IDENTITY_VERIFICATION_LEARN_MORE_URL =
   'https://support.metamask.io/trade/identity-verification';
@@ -107,10 +97,6 @@ const BENEFITS = [
 interface KycVerifyIdentityV2Props {
   /** Hands the loaded catalog to the verification-partners page. */
   onContinue: (disclaimers: KycCatalogDisclaimerLink[]) => void;
-  /** Leaves identity verification. The caller chooses the destination. */
-  onExit: () => void;
-  /** The step indicator's total ("1 of 2"); defaults to the two terms pages. */
-  totalSteps?: number;
   /**
    * Who else MetaMask passes the user's details to, besides idOS. Omitted:
    * idOS only (VBA). 'kalshi' names Kalshi too, since each new recipient
@@ -135,12 +121,9 @@ interface KycVerifyIdentityV2Props {
  */
 const KycVerifyIdentityV2 = ({
   onContinue,
-  onExit,
-  totalSteps = DEFAULT_TOTAL_PAGES,
   dataRecipient,
   onTermsProgress,
 }: KycVerifyIdentityV2Props) => {
-  const isGlassHeader = useSelector(selectGlassHeadersEnabled);
   const tw = useTailwind();
   const { disclaimers, isLoading, error, retry } = useKycSessionDisclaimers();
 
@@ -164,10 +147,6 @@ const KycVerifyIdentityV2 = ({
 
   // Page 2 can't be shown without the idOS / SumSub terms to review.
   const canContinue = !isLoading && !error && Boolean(disclaimers?.length);
-
-  const handleBack = useCallback(() => {
-    onExit();
-  }, [onExit]);
 
   useEffect(() => {
     onTermsProgress?.('page1_viewed');
@@ -193,195 +172,159 @@ const KycVerifyIdentityV2 = ({
     void Linking.openURL(IDENTITY_VERIFICATION_LEARN_MORE_URL);
   }, []);
 
-  const stepIndicator = (
-    <Text
-      variant={TextVariant.BodySm}
-      fontWeight={FontWeight.Medium}
-      color={TextColor.TextAlternative}
-      accessibilityLabel={strings(
-        'wallet.home_onboarding_steps.progress_a11y',
-        {
-          current: 1,
-          total: totalSteps,
-        },
-      )}
-      testID={KycVerifyIdentityV2SelectorsIDs.STEP_INDICATOR}
-    >
-      {strings('kyc.verify_identity.step_indicator', {
-        current: 1,
-        total: totalSteps,
-      })}
-    </Text>
-  );
-
   return (
-    <Box twClassName="flex-1 bg-default">
-      <SafeAreaView
-        edges={['right', 'bottom', 'left']}
-        style={tw.style('flex-1')}
+    <>
+      <ScrollView
+        contentContainerStyle={tw.style('flex-grow pb-4')}
+        testID={KycVerifyIdentityV2SelectorsIDs.CONTAINER}
       >
-        <HeaderStandardGlass
-          isGlass={isGlassHeader}
-          isFloating={false}
-          onBack={handleBack}
-          title={stepIndicator}
-          backButtonProps={{
-            testID: KycVerifyIdentityV2SelectorsIDs.BACK_BUTTON,
-          }}
-          includesTopInset
-        />
-        <ScrollView
-          contentContainerStyle={tw.style('flex-grow pb-4')}
-          testID={KycVerifyIdentityV2SelectorsIDs.CONTAINER}
-        >
-          <TitleStandard
-            title={strings('kyc.verify_identity.title')}
-            bottomLabel={
+        <TitleStandard
+          title={strings('kyc.verify_identity.title')}
+          bottomLabel={
+            <Text
+              variant={TextVariant.BodySm}
+              fontWeight={FontWeight.Medium}
+              color={TextColor.TextAlternative}
+            >
               <Text
                 variant={TextVariant.BodySm}
                 fontWeight={FontWeight.Medium}
                 color={TextColor.TextAlternative}
               >
-                <Text
-                  variant={TextVariant.BodySm}
-                  fontWeight={FontWeight.Medium}
-                  color={TextColor.TextAlternative}
-                >
-                  {strings('kyc.verify_identity.subtitle')}
-                </Text>{' '}
-                <TextButton
-                  variant={TextVariant.BodySm}
-                  onPress={handleLearnMore}
-                  testID={KycVerifyIdentityV2SelectorsIDs.LEARN_MORE_LINK}
-                >
-                  {strings('kyc.verify_identity.learn_more')}
-                </TextButton>
-              </Text>
-            }
-            twClassName="px-4 pt-2 pb-4"
-          />
-          <Box>
-            {VERIFICATION_STEPS.map((step) => (
-              <ListItem
-                key={step.id}
-                variant={ListItemVariant.OneLine}
-                avatar={
-                  <AvatarIcon
-                    iconName={step.icon}
-                    severity={AvatarIconSeverity.Neutral}
-                    size={AvatarIconSize.Lg}
-                  />
-                }
-                title={strings(step.title)}
-                testID={`${KycVerifyIdentityV2SelectorsIDs.STEP}-${step.id}`}
-              />
-            ))}
-          </Box>
+                {strings('kyc.verify_identity.subtitle')}
+              </Text>{' '}
+              <TextButton
+                variant={TextVariant.BodySm}
+                onPress={handleLearnMore}
+                testID={KycVerifyIdentityV2SelectorsIDs.LEARN_MORE_LINK}
+              >
+                {strings('kyc.verify_identity.learn_more')}
+              </TextButton>
+            </Text>
+          }
+          twClassName="px-4 pt-2 pb-4"
+        />
+        <Box>
+          {VERIFICATION_STEPS.map((step) => (
+            <ListItem
+              key={step.id}
+              variant={ListItemVariant.OneLine}
+              avatar={
+                <AvatarIcon
+                  iconName={step.icon}
+                  severity={AvatarIconSeverity.Neutral}
+                  size={AvatarIconSize.Lg}
+                />
+              }
+              title={strings(step.title)}
+              testID={`${KycVerifyIdentityV2SelectorsIDs.STEP}-${step.id}`}
+            />
+          ))}
+        </Box>
 
-          {/* Inset to the content margin. 8px margin each side plus the last
+        {/* Inset to the content margin. 8px margin each side plus the last
               row's 12px bottom padding and the heading's 12px top padding:
               20px above and below. */}
-          <Box twClassName="px-4">
-            <SectionDivider
-              marginVertical={2}
-              testID={KycVerifyIdentityV2SelectorsIDs.PARTNER_DIVIDER}
-            />
-          </Box>
-
-          {/* 6px below plus the first row's 8px top padding: a 14px gap, tighter
-              than the 20px above so the heading reads with its rows. */}
-          <Text
-            variant={TextVariant.BodyLg}
-            fontWeight={FontWeight.Bold}
-            twClassName="px-4 pb-1.5 pt-3"
-          >
-            {strings('kyc.verify_identity.partner_title')}
-          </Text>
-          <Box>
-            {BENEFITS.map((benefit) => (
-              <ListItem
-                key={benefit.id}
-                variant={ListItemVariant.MultiLine}
-                twClassName="min-h-0 justify-start py-2"
-                avatar={
-                  <AvatarIcon
-                    iconName={benefit.icon}
-                    severity={AvatarIconSeverity.Neutral}
-                    size={AvatarIconSize.Lg}
-                  />
-                }
-                title={strings(benefit.title)}
-                description={strings(benefit.description)}
-                testID={`${KycVerifyIdentityV2SelectorsIDs.BENEFIT}-${benefit.id}`}
-              />
-            ))}
-          </Box>
-        </ScrollView>
-
-        <Box twClassName="gap-4 border-t border-muted px-4 pb-2 pt-4">
-          {error ? (
-            <Box
-              flexDirection={BoxFlexDirection.Row}
-              alignItems={BoxAlignItems.Start}
-              justifyContent={BoxJustifyContent.Center}
-              twClassName="gap-2"
-              testID={KycVerifyIdentityV2SelectorsIDs.DISCLAIMERS_ERROR}
-            >
-              <Box twClassName="shrink-0 pt-0.5">
-                <Icon
-                  name={IconName.Danger}
-                  size={IconSize.Sm}
-                  color={IconColor.ErrorDefault}
-                />
-              </Box>
-              <Text variant={TextVariant.BodySm} color={TextColor.ErrorDefault}>
-                {strings('kyc.verify_identity.disclaimers_error')}{' '}
-                <TextButton
-                  variant={TextVariant.BodySm}
-                  onPress={retry}
-                  testID={KycVerifyIdentityV2SelectorsIDs.DISCLAIMERS_RETRY}
-                >
-                  {strings('kyc.verify_identity.disclaimers_retry')}
-                </TextButton>
-              </Text>
-            </Box>
-          ) : null}
-          <SentenceWithLinks
-            i18nKey={
-              dataRecipient === 'kalshi'
-                ? 'kyc.verify_identity.agreement_kalshi'
-                : 'kyc.verify_identity.agreement'
-            }
-            twClassName="text-center"
-            testID={KycVerifyIdentityV2SelectorsIDs.AGREEMENT}
-            links={{
-              termsOfUse: {
-                label: strings('kyc.verify_identity.agreement_terms_of_use'),
-                url: METAMASK_TERMS_URL,
-                testID: KycVerifyIdentityV2SelectorsIDs.METAMASK_TERMS_LINK,
-              },
-              privacyNotice: {
-                label: strings('kyc.verify_identity.agreement_privacy_notice'),
-                url: METAMASK_PRIVACY_POLICY_URL,
-                testID:
-                  KycVerifyIdentityV2SelectorsIDs.METAMASK_PRIVACY_POLICY_LINK,
-              },
-            }}
+        <Box twClassName="px-4">
+          <SectionDivider
+            marginVertical={2}
+            testID={KycVerifyIdentityV2SelectorsIDs.PARTNER_DIVIDER}
           />
-          <Button
-            variant={ButtonVariant.Primary}
-            size={ButtonSize.Lg}
-            isFullWidth
-            isDisabled={!canContinue}
-            isLoading={isLoading}
-            onPress={handleContinue}
-            testID={KycVerifyIdentityV2SelectorsIDs.CONTINUE_BUTTON}
-          >
-            {strings('kyc.verify_identity.agree_and_continue_button')}
-          </Button>
         </Box>
-      </SafeAreaView>
-    </Box>
+
+        {/* 6px below plus the first row's 8px top padding: a 14px gap, tighter
+              than the 20px above so the heading reads with its rows. */}
+        <Text
+          variant={TextVariant.BodyLg}
+          fontWeight={FontWeight.Bold}
+          twClassName="px-4 pb-1.5 pt-3"
+        >
+          {strings('kyc.verify_identity.partner_title')}
+        </Text>
+        <Box>
+          {BENEFITS.map((benefit) => (
+            <ListItem
+              key={benefit.id}
+              variant={ListItemVariant.MultiLine}
+              twClassName="min-h-0 justify-start py-2"
+              avatar={
+                <AvatarIcon
+                  iconName={benefit.icon}
+                  severity={AvatarIconSeverity.Neutral}
+                  size={AvatarIconSize.Lg}
+                />
+              }
+              title={strings(benefit.title)}
+              description={strings(benefit.description)}
+              testID={`${KycVerifyIdentityV2SelectorsIDs.BENEFIT}-${benefit.id}`}
+            />
+          ))}
+        </Box>
+      </ScrollView>
+
+      <Box twClassName="gap-4 border-t border-muted px-4 pb-2 pt-4">
+        {error ? (
+          <Box
+            flexDirection={BoxFlexDirection.Row}
+            alignItems={BoxAlignItems.Start}
+            justifyContent={BoxJustifyContent.Center}
+            twClassName="gap-2"
+            testID={KycVerifyIdentityV2SelectorsIDs.DISCLAIMERS_ERROR}
+          >
+            <Box twClassName="shrink-0 pt-0.5">
+              <Icon
+                name={IconName.Danger}
+                size={IconSize.Sm}
+                color={IconColor.ErrorDefault}
+              />
+            </Box>
+            <Text variant={TextVariant.BodySm} color={TextColor.ErrorDefault}>
+              {strings('kyc.verify_identity.disclaimers_error')}{' '}
+              <TextButton
+                variant={TextVariant.BodySm}
+                onPress={retry}
+                testID={KycVerifyIdentityV2SelectorsIDs.DISCLAIMERS_RETRY}
+              >
+                {strings('kyc.verify_identity.disclaimers_retry')}
+              </TextButton>
+            </Text>
+          </Box>
+        ) : null}
+        <SentenceWithLinks
+          i18nKey={
+            dataRecipient === 'kalshi'
+              ? 'kyc.verify_identity.agreement_kalshi'
+              : 'kyc.verify_identity.agreement'
+          }
+          twClassName="text-center"
+          testID={KycVerifyIdentityV2SelectorsIDs.AGREEMENT}
+          links={{
+            termsOfUse: {
+              label: strings('kyc.verify_identity.agreement_terms_of_use'),
+              url: METAMASK_TERMS_URL,
+              testID: KycVerifyIdentityV2SelectorsIDs.METAMASK_TERMS_LINK,
+            },
+            privacyNotice: {
+              label: strings('kyc.verify_identity.agreement_privacy_notice'),
+              url: METAMASK_PRIVACY_POLICY_URL,
+              testID:
+                KycVerifyIdentityV2SelectorsIDs.METAMASK_PRIVACY_POLICY_LINK,
+            },
+          }}
+        />
+        <Button
+          variant={ButtonVariant.Primary}
+          size={ButtonSize.Lg}
+          isFullWidth
+          isDisabled={!canContinue}
+          isLoading={isLoading}
+          onPress={handleContinue}
+          testID={KycVerifyIdentityV2SelectorsIDs.CONTINUE_BUTTON}
+        >
+          {strings('kyc.verify_identity.agree_and_continue_button')}
+        </Button>
+      </Box>
+    </>
   );
 };
 

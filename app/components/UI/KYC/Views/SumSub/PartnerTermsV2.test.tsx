@@ -21,7 +21,6 @@ jest.mock('../../../../../hooks/useScreenPerformance');
 const mockUseScreenPerformance = jest.mocked(useScreenPerformance);
 
 const mockOnAgree = jest.fn();
-const mockOnBack = jest.fn();
 
 const IDOS_TERMS: KycCatalogDisclaimerLink = {
   id: 'idOS:idos-terms',
@@ -75,7 +74,6 @@ const renderScreen = (
     <KycPartnerTermsV2
       disclaimers={disclaimers}
       onAgree={mockOnAgree}
-      onBack={mockOnBack}
       onTermsProgress={trackIdentityTerms}
     />,
     location
@@ -147,35 +145,11 @@ describe('KycPartnerTermsV2', () => {
     });
   });
 
-  it('shows the second page of two above the title', () => {
-    const { getByTestId } = renderScreen();
-
-    const indicator = getByTestId(KycPartnerTermsV2SelectorsIDs.STEP_INDICATOR);
-    expect(indicator).toHaveTextContent('Step 2 of 2');
-    expect(indicator.props.accessibilityLabel).toBe('Step 2 of 2');
-  });
-
-  it('counts this page against the total a longer flow passes', () => {
-    const { getByTestId } = renderWithProvider(
-      <KycPartnerTermsV2
-        disclaimers={DISCLAIMERS}
-        onAgree={mockOnAgree}
-        onBack={mockOnBack}
-        totalSteps={3}
-      />,
-    );
-
-    const indicator = getByTestId(KycPartnerTermsV2SelectorsIDs.STEP_INDICATOR);
-    expect(indicator).toHaveTextContent('Step 2 of 3');
-    expect(indicator.props.accessibilityLabel).toBe('Step 2 of 3');
-  });
-
   it('turns screen performance tracking off when a longer flow passes a different total', () => {
     renderWithProvider(
       <KycPartnerTermsV2
         disclaimers={DISCLAIMERS}
         onAgree={mockOnAgree}
-        onBack={mockOnBack}
         totalSteps={3}
       />,
     );
@@ -494,14 +468,6 @@ describe('KycPartnerTermsV2', () => {
     fireEvent.press(getByTestId(KycPartnerTermsV2SelectorsIDs.AGREE_BUTTON));
 
     expect(mockOnAgree).toHaveBeenCalledTimes(1);
-  });
-
-  it('goes back when the header back button is pressed', () => {
-    const { getByTestId } = renderScreen();
-
-    fireEvent.press(getByTestId(KycPartnerTermsV2SelectorsIDs.BACK_BUTTON));
-
-    expect(mockOnBack).toHaveBeenCalledTimes(1);
   });
 
   describe('analytics', () => {

@@ -1,12 +1,12 @@
 import React from 'react';
 import { AccessibilityInfo, Linking } from 'react-native';
 import { fireEvent, waitFor } from '@testing-library/react-native';
-import renderWithProvider from '../../../../util/test/renderWithProvider';
+import renderWithProvider from '../../../../../../util/test/renderWithProvider';
 import {
   KALSHI_PRIVACY_POLICY_URL,
   SOCURE_PRIVACY_NOTICE_URL,
   SOCURE_TERMS_OF_USE_URL,
-} from '../constants';
+} from '../../../constants';
 import KalshiTerms, { type KalshiTermsDocument } from './KalshiTerms';
 import { KalshiTermsSelectorsIDs } from './KalshiTerms.testIds';
 
@@ -32,16 +32,10 @@ const renderPage = (
   props: Partial<React.ComponentProps<typeof KalshiTerms>> = {},
 ) => {
   const onAccept = jest.fn();
-  const onBack = jest.fn();
   const screen = renderWithProvider(
-    <KalshiTerms
-      documents={DOCUMENTS}
-      onAccept={onAccept}
-      onBack={onBack}
-      {...props}
-    />,
+    <KalshiTerms documents={DOCUMENTS} onAccept={onAccept} {...props} />,
   );
-  return { ...screen, onAccept, onBack };
+  return { ...screen, onAccept };
 };
 
 const tickSocureConsent = (screen: ReturnType<typeof renderPage>) =>
@@ -56,9 +50,7 @@ describe('KalshiTerms', () => {
   let announceSpy: jest.SpyInstance;
 
   beforeEach(() => {
-    openUrlSpy = jest
-      .spyOn(Linking, 'openURL')
-      .mockResolvedValue(undefined as never);
+    openUrlSpy = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
     announceSpy = jest
       .spyOn(AccessibilityInfo, 'announceForAccessibility')
       .mockImplementation(() => undefined);
@@ -78,7 +70,6 @@ describe('KalshiTerms', () => {
   it('shows the step indicator, title and description', () => {
     const { getByText } = renderPage();
 
-    expect(getByText('Step 3 of 3')).toBeOnTheScreen();
     expect(getByText('Kalshi terms')).toBeOnTheScreen();
     expect(
       getByText("Review and accept Kalshi's terms to open a Kalshi account."),
@@ -200,14 +191,6 @@ describe('KalshiTerms', () => {
     );
   });
 
-  it('goes back from the header', () => {
-    const { getByTestId, onBack } = renderPage();
-
-    fireEvent.press(getByTestId(KalshiTermsSelectorsIDs.BACK_BUTTON));
-
-    expect(onBack).toHaveBeenCalledTimes(1);
-  });
-
   it('shows why the last acceptance failed', () => {
     const { getByTestId } = renderPage({ error: 'Kalshi is unavailable' });
 
@@ -244,5 +227,36 @@ describe('KalshiTerms', () => {
     expect(
       screen.getByTestId(KalshiTermsSelectorsIDs.AGREE_BUTTON),
     ).toBeDisabled();
+  });
+
+  it('keeps the button off while the documents load, even with consent', () => {
+    const screen = renderPage({ documents: undefined });
+    tickSocureConsent(screen);
+
+    expect(
+      screen.getByTestId(KalshiTermsSelectorsIDs.AGREE_BUTTON),
+    ).toBeDisabled();
+    expect(
+      screen.queryByTestId(KalshiTermsSelectorsIDs.DOCUMENTS_ERROR),
+    ).toBeNull();
+  });
+
+  it('offers a retry in the footer when the documents fail to load', () => {
+    const onRetry = jest.fn();
+    const screen = renderPage({
+      documents: undefined,
+      hasLoadError: true,
+      onRetry,
+    });
+
+    expect(
+      screen.getByTestId(KalshiTermsSelectorsIDs.DOCUMENTS_ERROR),
+    ).toBeOnTheScreen();
+    fireEvent.press(
+      screen.getByTestId(KalshiTermsSelectorsIDs.DOCUMENTS_RETRY),
+    );
+
+    expect(onRetry).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText('KalshiEX LLC Rulebook')).toBeNull();
   });
 });

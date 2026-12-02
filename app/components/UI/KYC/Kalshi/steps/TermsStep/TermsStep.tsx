@@ -1,5 +1,18 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSelector } from 'react-redux';
+import {
+  Box,
+  FontWeight,
+  Text,
+  TextColor,
+  TextVariant,
+} from '@metamask/design-system-react-native';
+import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import Engine from '../../../../../../core/Engine';
+import { strings } from '../../../../../../../locales/i18n';
+import HeaderStandardGlass from '../../../../../../component-library/components-temp/HeaderStandardGlass';
+import { selectGlassHeadersEnabled } from '../../../../../../selectors/featureFlagController/glassHeaders';
 import type { KycCatalogDisclaimerLink } from '../../../hooks/useKycSessionDisclaimers';
 import { resolveGeoCountry } from '../../../utils/resolveGeoCountry';
 import KycVerifyIdentityV2 from '../../../Views/SumSub/VerifyIdentityV2';
@@ -7,7 +20,8 @@ import KycPartnerTermsV2 from '../../../Views/SumSub/PartnerTermsV2';
 import { groupDisclaimers } from '../../../Views/SumSub/partnerDisclaimers';
 import { useKalshiAction } from '../../hooks/useKalshiAction';
 import { KALSHI_VENDOR } from '../../kalshiFlow';
-import KalshiTermsPage, { type KalshiTermsDocument } from './KalshiTermsPage';
+import KalshiTerms, { type KalshiTermsDocument } from './KalshiTerms';
+import { TermsStepSelectorsIDs } from './TermsStep.testIds';
 
 /** The terms step's pages, as the step indicator counts them. */
 const TERMS_PAGE = {
@@ -34,6 +48,7 @@ const getKycService = () => {
 };
 
 interface TermsStepProps {
+  /** Leaves the flow from the first page's back button. */
   onBack: () => void;
 }
 
@@ -41,10 +56,15 @@ interface TermsStepProps {
  * Kalshi consent is three pages: MetaMask, the verification partners, then
  * Kalshi. Nothing is sent until the Kalshi page, the last one.
  *
+ * This step owns the header: the back button and the step indicator. The
+ * pages render only their content and footer.
+ *
  * TODO: as Iron does in app/components/UI/KYC/utils/identityTermsAnalytics.ts,
  * Predict needs its own terms tracking for these pages.
  */
 const TermsStep = ({ onBack }: TermsStepProps) => {
+  const tw = useTailwind();
+  const isGlassHeader = useSelector(selectGlassHeadersEnabled);
   const { run, busy, error } = useKalshiAction();
   const [page, setPage] = useState<TermsPage>(TERMS_PAGE.metamask);
   /** idOS and SumSub documents from the MetaMask page, shown on page two. */
@@ -98,47 +118,92 @@ const TermsStep = ({ onBack }: TermsStepProps) => {
     );
   };
 
-  if (page === TERMS_PAGE.metamask || !partnerDisclaimers) {
-    return (
-      <KycVerifyIdentityV2
-        onContinue={(disclaimers) => {
-          setPartnerDisclaimers(disclaimers);
-          setPage(TERMS_PAGE.partners);
-        }}
-        onExit={onBack}
-        totalSteps={TOTAL_PAGES}
-        dataRecipient="kalshi"
-      />
-    );
-  }
+  const handleBack = () => {
+    if (page === TERMS_PAGE.kalshi) {
+      setPage(TERMS_PAGE.partners);
+    } else if (page === TERMS_PAGE.partners) {
+      setPage(TERMS_PAGE.metamask);
+    } else {
+      onBack();
+    }
+  };
 
-  if (page === TERMS_PAGE.partners) {
+  const stepIndicator = (
+    <Text
+      variant={TextVariant.BodySm}
+      fontWeight={FontWeight.Medium}
+      color={TextColor.TextAlternative}
+      accessibilityLabel={strings(
+        'wallet.home_onboarding_steps.progress_a11y',
+        { current: page, total: TOTAL_PAGES },
+      )}
+      testID={TermsStepSelectorsIDs.STEP_INDICATOR}
+    >
+      {strings('kyc.verify_identity.step_indicator', {
+        current: page,
+        total: TOTAL_PAGES,
+      })}
+    </Text>
+  );
+
+  const renderPage = () => {
+    if (page === TERMS_PAGE.metamask || !partnerDisclaimers) {
+      return (
+        <KycVerifyIdentityV2
+          onContinue={(disclaimers) => {
+            setPartnerDisclaimers(disclaimers);
+            setPage(TERMS_PAGE.partners);
+          }}
+          dataRecipient="kalshi"
+        />
+      );
+    }
+
+    if (page === TERMS_PAGE.partners) {
+      return (
+        <KycPartnerTermsV2
+          disclaimers={partnerDisclaimers}
+          onAgree={() => setPage(TERMS_PAGE.kalshi)}
+          totalSteps={TOTAL_PAGES}
+        />
+      );
+    }
+
+    // Until the documents load, `vendorTerms` is undefined. A failed load
+    // leaves `error` set, so it shows as a retry rather than a submit error.
     return (
-      <KycPartnerTermsV2
-        disclaimers={partnerDisclaimers}
-        onAgree={() => setPage(TERMS_PAGE.kalshi)}
-        onBack={() => setPage(TERMS_PAGE.metamask)}
-        totalSteps={TOTAL_PAGES}
+      <KalshiTerms
+        documents={vendorTerms?.documents}
+        hasLoadError={!vendorTerms && Boolean(error)}
+        onRetry={loadVendorTerms}
+        onAccept={() => {
+          if (vendorTerms) {
+            submit(vendorTerms, partnerDisclaimers);
+          }
+        }}
+        isSubmitting={busy}
+        error={vendorTerms ? error : undefined}
       />
     );
-  }
+  };
 
   return (
-    <KalshiTermsPage
-      documents={vendorTerms?.documents}
-      pageNumber={TERMS_PAGE.kalshi}
-      totalPages={TOTAL_PAGES}
-      busy={busy}
-      error={error}
-      onAccept={() => {
-        if (vendorTerms) {
-          submit(vendorTerms, partnerDisclaimers);
-        }
-      }}
-      onRetry={loadVendorTerms}
-      onPrevious={() => setPage(TERMS_PAGE.partners)}
-      onBack={onBack}
-    />
+    <Box twClassName="flex-1 bg-default">
+      <SafeAreaView
+        edges={['right', 'bottom', 'left']}
+        style={tw.style('flex-1')}
+      >
+        <HeaderStandardGlass
+          isGlass={isGlassHeader}
+          isFloating={false}
+          onBack={handleBack}
+          title={stepIndicator}
+          backButtonProps={{ testID: TermsStepSelectorsIDs.BACK_BUTTON }}
+          includesTopInset
+        />
+        {renderPage()}
+      </SafeAreaView>
+    </Box>
   );
 };
 

@@ -1,7 +1,5 @@
 export const KycVerifyIdentityV2SelectorsIDs = {
   CONTAINER: 'kyc-verify-identity-container',
-  BACK_BUTTON: 'kyc-verify-identity-back-button',
-  STEP_INDICATOR: 'kyc-verify-identity-step-indicator',
   STEP: 'kyc-verify-identity-step',
   BENEFIT: 'kyc-verify-identity-benefit',
   PARTNER_DIVIDER: 'kyc-verify-identity-partner-divider',
@@ -17,8 +15,6 @@ export const KycVerifyIdentityV2SelectorsIDs = {
 
 export const KycPartnerTermsV2SelectorsIDs = {
   CONTAINER: 'kyc-partner-terms-container',
-  BACK_BUTTON: 'kyc-partner-terms-back-button',
-  STEP_INDICATOR: 'kyc-partner-terms-step-indicator',
   DISCLAIMER_LINK: 'kyc-partner-terms-disclaimer-link',
   SUMSUB_ACKNOWLEDGEMENT: 'kyc-partner-terms-sumsub-acknowledgement',
   SUMSUB_NOTICE_LINK: 'kyc-partner-terms-sumsub-notice-link',

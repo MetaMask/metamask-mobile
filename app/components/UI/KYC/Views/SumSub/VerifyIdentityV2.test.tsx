@@ -28,7 +28,6 @@ jest.mock('../../../../../hooks/useScreenPerformance');
 const mockUseScreenPerformance = jest.mocked(useScreenPerformance);
 const mockRetry = jest.fn();
 const mockOnContinue = jest.fn();
-const mockOnExit = jest.fn();
 
 const catalogDisclaimers = [
   {
@@ -51,7 +50,6 @@ const renderScreen = () =>
   renderWithProvider(
     <KycVerifyIdentityV2
       onContinue={mockOnContinue}
-      onExit={mockOnExit}
       onTermsProgress={trackIdentityTerms}
     />,
   );
@@ -115,40 +113,12 @@ describe('KycVerifyIdentityV2', () => {
     });
   });
 
-  it('shows the first page of two above the title', () => {
-    const { getByTestId } = renderScreen();
-
-    const indicator = getByTestId(
-      KycVerifyIdentityV2SelectorsIDs.STEP_INDICATOR,
-    );
-    expect(indicator).toHaveTextContent('Step 1 of 2');
-    expect(indicator.props.accessibilityLabel).toBe('Step 1 of 2');
-  });
-
-  it('counts against the total a longer flow passes', () => {
-    const { getByTestId } = renderWithProvider(
-      <KycVerifyIdentityV2
-        onContinue={mockOnContinue}
-        onExit={mockOnExit}
-        totalSteps={3}
-      />,
-    );
-
-    const indicator = getByTestId(
-      KycVerifyIdentityV2SelectorsIDs.STEP_INDICATOR,
-    );
-    expect(indicator).toHaveTextContent('Step 1 of 3');
-    expect(indicator.props.accessibilityLabel).toBe('Step 1 of 3');
-  });
-
   describe('when the data recipient is Kalshi', () => {
     const renderKalshi = (onTermsProgress = jest.fn()) =>
       renderWithProvider(
         <KycVerifyIdentityV2
           onContinue={mockOnContinue}
-          onExit={mockOnExit}
           dataRecipient="kalshi"
-          totalSteps={3}
           onTermsProgress={onTermsProgress}
         />,
       );
@@ -175,7 +145,6 @@ describe('KycVerifyIdentityV2', () => {
       renderWithProvider(
         <KycVerifyIdentityV2
           onContinue={mockOnContinue}
-          onExit={mockOnExit}
           dataRecipient="kalshi"
         />,
       );
@@ -240,14 +209,6 @@ describe('KycVerifyIdentityV2', () => {
     expect(openUrlSpy).toHaveBeenCalledWith(
       'https://support.metamask.io/trade/identity-verification',
     );
-  });
-
-  it('hands the header back button to the caller', () => {
-    const { getByTestId } = renderScreen();
-
-    fireEvent.press(getByTestId(KycVerifyIdentityV2SelectorsIDs.BACK_BUTTON));
-
-    expect(mockOnExit).toHaveBeenCalledTimes(1);
   });
 
   it('hands the loaded catalog to the partners page on continue', () => {
