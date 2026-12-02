@@ -40,7 +40,10 @@ export function InlineInfo({
   return (
     <>
       <Pressable onPress={open} accessibilityRole="button">
-        <Text variant={variant} className="border-b border-dotted border-muted">
+        <Text
+          variant={variant}
+          className="border-b border-dotted border-default"
+        >
           {children}
         </Text>
       </Pressable>

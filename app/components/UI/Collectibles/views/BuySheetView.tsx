@@ -288,6 +288,7 @@ export function BuySheetView({ name, priceUsd, onDismiss }: Props) {
                         </Text>
                       </View>
                       <KeyValueRow
+                        className="-mx-4"
                         keyLabel={strings('collectibles.buy_sheet.total')}
                         value={total}
                       />
