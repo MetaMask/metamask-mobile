@@ -163,7 +163,8 @@ const OAuthRehydration: React.FC<OAuthRehydrationProps> = ({
   const canAttemptSocialMfaVerify =
     Boolean(isComingFromOauthOnboarding) &&
     isMfaUiKitEnabled &&
-    isMfaRecoveryEnabled;
+    isMfaRecoveryEnabled &&
+    false;
   const [hasEnrolledSocialMfaFactor, setHasEnrolledSocialMfaFactor] =
     useState(false);
   const [isListingSocialMfaFactors, setIsListingSocialMfaFactors] = useState(
