@@ -640,6 +640,15 @@ describe('PayWithModal', () => {
       expect(mockRenderNoFeeTag).toHaveBeenCalled();
     });
 
+    it('renders no-fee tags for membership subscription deposits', async () => {
+      setFlow(TransactionType.membershipSubscription);
+
+      const { findByText } = render();
+
+      expect(await findByText('TST1')).toBeOnTheScreen();
+      expect(mockRenderNoFeeTag).toHaveBeenCalled();
+    });
+
     it.each([
       ['perps deposit', TransactionType.perpsDepositAndOrder],
       ['predict deposit', TransactionType.predictDepositAndOrder],

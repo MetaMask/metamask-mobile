@@ -1575,7 +1575,7 @@ export class ImmersveProvider implements ICardProvider {
       }
 
       const actions: CardAction[] =
-        cardDetails.status === CardStatus.ACTIVE && primaryFundingAsset
+        cardDetails.status !== CardStatus.BLOCKED && primaryFundingAsset
           ? [{ type: 'add_funds', enabled: true }]
           : [];
 

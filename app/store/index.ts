@@ -33,6 +33,7 @@ const createStoreAndPersistor = async () => {
   trace({
     name: TraceName.StoreInit,
     parentContext: getUIStartupSpan(),
+    parentTraceName: TraceName.UIStartup,
     op: TraceOperation.StoreInit,
   });
   // Obtain the initial state from ReadOnlyNetworkStore for E2E tests.
