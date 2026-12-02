@@ -552,6 +552,7 @@ const Routes = {
     MUSD_RESCUE_RECIPIENT: 'MoneyMusdRescueRecipient',
     MFA_INTRO: 'MoneyMfaIntro',
     SPLASH: 'MoneySplash',
+    VBA_SPLASH: 'MoneyVbaSplash',
     FIRST_TIME_DEPOSIT: 'MoneyFirstTimeDeposit',
     TRANSACTION_DETAILS: 'MoneyTransactionDetails',
     CARD_TRANSACTION_DETAILS: 'MoneyCardTransactionDetails',

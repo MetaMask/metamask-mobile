@@ -913,6 +913,7 @@ export type RootStackParamList = {
   MoneyActivity: MoneyNavigationParamList['MoneyActivity'];
   MoneyHowItWorks: MoneyNavigationParamList['MoneyHowItWorks'];
   MoneySplash: MoneyNavigationParamList['MoneySplash'];
+  MoneyVbaSplash: MoneyNavigationParamList['MoneyVbaSplash'];
   MoneyFirstTimeDeposit: MoneyNavigationParamList['MoneyFirstTimeDeposit'];
   MoneyEarnings: MoneyNavigationParamList['MoneyEarnings'];
   MoneyMfaIntro: MoneyNavigationParamList['MoneyMfaIntro'];

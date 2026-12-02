@@ -161,6 +161,7 @@ export type MoneyNavigationParamList = MoneyScreensStackParamList &
   MoneyModalsNavigationParamList &
   MoneyConfirmationsNavigationParamList & {
     MoneySplash: MoneySplashParams | undefined;
+    MoneyVbaSplash: undefined;
     MoneyDepositDeeplink: MoneyDepositDeeplinkParams | undefined;
     MoneyFirstTimeDeposit: undefined;
     MoneyEarnings: MoneyEarningsParams | undefined;

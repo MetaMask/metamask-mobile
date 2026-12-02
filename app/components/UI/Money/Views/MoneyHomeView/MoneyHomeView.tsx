@@ -179,6 +179,9 @@ const DETAILS_REENTRY_WINDOW_MS = 1000;
 const MFA_BADGE_PULSE_DELAY_MS = 3200;
 const MFA_BADGE_PULSE_MS = 3000;
 
+/** PROTOTYPE: hide the MFA "Protect your Money account" card for the VBA demo. */
+const PROTOTYPE_HIDE_MFA_CARD = true;
+
 const MoneyHomeView = () => {
   const navigation = useNavigation<AppNavigationProp>();
   const { showBackButton, launchedFrom } = useParams<MoneyHomeParams>();
@@ -1466,7 +1469,7 @@ const MoneyHomeView = () => {
               : undefined
           }
         />
-        {mfaStatus === 'not_set_up' ? (
+        {!PROTOTYPE_HIDE_MFA_CARD && mfaStatus === 'not_set_up' ? (
           <MoneyMfaSetupCard onSetUp={handleMfaSetUpPress} />
         ) : null}
         {moneyHomeCard.type === 'vba' && (

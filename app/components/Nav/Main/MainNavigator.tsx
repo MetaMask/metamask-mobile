@@ -182,6 +182,7 @@ import {
 } from '../../UI/Money/routes';
 import MoneyMfaIntroView from '../../UI/Money/Views/MoneyMfaIntroView';
 import MoneySplashView from '../../UI/Money/Views/MoneySplashView';
+import MoneyVbaSplashView from '../../UI/Money/Views/MoneyVbaSplashView';
 import MoneyEarningsView from '../../UI/Money/Views/MoneyEarningsView';
 import MoneyPotentialEarningsView from '../../UI/Money/Views/MoneyPotentialEarningsView';
 import MusdRescueSendScreen from '../../UI/Money/components/MusdRescueSendSheet';
@@ -1484,6 +1485,11 @@ const MainNavigator = () => {
           <NativeStack.Screen
             name={Routes.MONEY.SPLASH}
             component={MoneySplashView}
+            options={{ ...fadeNativeOptions, gestureEnabled: false }}
+          />
+          <NativeStack.Screen
+            name={Routes.MONEY.VBA_SPLASH}
+            component={MoneyVbaSplashView}
             options={{ ...fadeNativeOptions, gestureEnabled: false }}
           />
           <NativeStack.Screen

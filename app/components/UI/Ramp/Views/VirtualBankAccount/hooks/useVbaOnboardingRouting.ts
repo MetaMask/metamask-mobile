@@ -83,8 +83,12 @@ export const exitVbaOnboardingToMoneyHome = (
 
 type ResetRoute = PartialState<NavigationState>['routes'][number];
 
+// PROTOTYPE: the VBA splash counts as part of the flow, so opening onboarding
+// from its CTA replaces it in one transition (no splash close + reopen).
 const isVbaRootRoute = (name: string | undefined): boolean =>
-  name === Routes.RAMP.VBA_ONBOARDING || name === Routes.RAMP.VBA_DETAILS;
+  name === Routes.RAMP.VBA_ONBOARDING ||
+  name === Routes.RAMP.VBA_DETAILS ||
+  name === Routes.MONEY.VBA_SPLASH;
 
 /**
  * Screens that stay under the VBA destination: everything from the bottom of

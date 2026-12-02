@@ -10253,6 +10253,12 @@
       "cta": "Start earning",
       "close": "Close"
     },
+    "vba_splash": {
+      "title": "Bank transfers\nare here",
+      "description": "Get account details and move money from your bank straight to MetaMask Money.",
+      "cta": "Get started",
+      "not_now": "Not now"
+    },
     "vba_home_card": {
       "get_started": {
         "title": "Convert to digital dollars",
