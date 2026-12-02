@@ -358,10 +358,15 @@ export function usePerpsTrading() {
     }> => {
       await ensureArbitrumNetworkExists();
       const controller = Engine.context.PerpsController;
-      return controller.depositWithConfirmation({
-        placeOrder: true,
-        ...(options?.providerId ? { providerId: options.providerId } : {}),
-      });
+      // An explicit venue goes through depositWithConfirmation; otherwise keep
+      // the controller's default-routed depositWithOrder.
+      if (options?.providerId) {
+        return controller.depositWithConfirmation({
+          placeOrder: true,
+          providerId: options.providerId,
+        });
+      }
+      return controller.depositWithOrder();
     },
     [ensureArbitrumNetworkExists],
   );
