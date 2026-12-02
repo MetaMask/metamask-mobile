@@ -5,7 +5,7 @@ import {
   RecoveryRegistrationLockProvider,
   UserStorageTrustedIdentifierStore,
 } from '@metamask/mfa-recovery-controller';
-import { selectMfaRecoveryEnabled } from '../../../../selectors/featureFlagController/mfaRecovery';
+import { isMfaRecoveryEnabled } from '../../../MfaRecovery/isMfaRecoveryEnabled';
 import {
   getRecoveryRegistrationLockProviderMessenger,
   getUserStorageTrustedIdentifierStoreMessenger,
@@ -13,11 +13,7 @@ import {
 import { RecoveryIdentifierRouter } from './auth/identifier-auth-provider';
 import { createCubistSessionTokenProvider } from './auth/session-token-provider';
 import { createSrpSiweSigner } from './auth/srp-siwe-signer';
-import {
-  isMfaRecoveryConfigured,
-  tryGetCubistEscrowConfig,
-  tryGetRegistrationUrl,
-} from './config';
+import { tryGetCubistEscrowConfig, tryGetRegistrationUrl } from './config';
 import { createCubistClientGetter } from './cubist-escrow-provider';
 import { mfaRecoveryControllerInit } from './index';
 
@@ -30,12 +26,11 @@ jest.mock('@metamask/mfa-recovery-controller', () => ({
   UserStorageTrustedIdentifierStore: jest.fn(),
 }));
 
-jest.mock('../../../../selectors/featureFlagController/mfaRecovery', () => ({
-  selectMfaRecoveryEnabled: { resultFunc: jest.fn() },
+jest.mock('../../../MfaRecovery/isMfaRecoveryEnabled', () => ({
+  isMfaRecoveryEnabled: jest.fn(),
 }));
 
 jest.mock('./config', () => ({
-  isMfaRecoveryConfigured: jest.fn(),
   tryGetCubistEscrowConfig: jest.fn(),
   tryGetRegistrationUrl: jest.fn(),
 }));
@@ -74,8 +69,6 @@ const mockGetLockProviderMessenger = jest.mocked(
 const mockGetTrustedIdentifierStoreMessenger = jest.mocked(
   getUserStorageTrustedIdentifierStoreMessenger,
 );
-const mockSelectEnabled = jest.mocked(selectMfaRecoveryEnabled.resultFunc);
-const mockIsConfigured = jest.mocked(isMfaRecoveryConfigured);
 
 describe('mfaRecoveryControllerInit', () => {
   const controller = { name: 'MfaRecoveryController' };
@@ -116,8 +109,6 @@ describe('mfaRecoveryControllerInit', () => {
       receiptPublicKey: new Uint8Array([2]),
       authAudience: 'aud',
     });
-    mockSelectEnabled.mockReturnValue(true);
-    mockIsConfigured.mockReturnValue(true);
   });
 
   it('preserves an object pendingOperation from persisted state and wires messengers', () => {
@@ -189,29 +180,16 @@ describe('mfaRecoveryControllerInit', () => {
     );
   });
 
-  it('enables recovery only when the flag and configuration are both ready', () => {
+  it('gates Cubist calls on the shared recovery check', () => {
     mfaRecoveryControllerInit({
       controllerMessenger,
       initMessenger,
       persistedState: {},
     } as never);
-    const { isEnabled } = mockCreateClientGetter.mock.calls[0][0];
-    initMessenger.call.mockReturnValue({
-      remoteFeatureFlags: { mfaRecovery: { enabled: true } },
-    });
 
-    expect(isEnabled()).toBe(true);
-    expect(mockSelectEnabled).toHaveBeenCalledWith({
-      mfaRecovery: { enabled: true },
-    });
-    expect(mockIsConfigured).toHaveBeenCalledTimes(1);
-
-    mockSelectEnabled.mockReturnValue(false);
-    expect(isEnabled()).toBe(false);
-
-    mockSelectEnabled.mockReturnValue(true);
-    mockIsConfigured.mockReturnValue(false);
-    expect(isEnabled()).toBe(false);
+    expect(mockCreateClientGetter.mock.calls[0][0].isEnabled).toBe(
+      isMfaRecoveryEnabled,
+    );
   });
 
   it('wires unlock and auth callbacks through the init messenger', async () => {

@@ -1,8 +1,8 @@
 import type { Identifier } from '@metamask/mfa-recovery-controller';
-import { selectMfaRecoveryEnabled } from '../../selectors/featureFlagController/mfaRecovery';
 import { selectSeedlessOnboardingLoginFlow } from '../../selectors/seedlessOnboardingController';
 import type { MfaRecoveryService } from './services/mfa-recovery-service';
 import { getMfaRecoveryService } from './engineBindings';
+import { isMfaRecoveryEnabled } from './isMfaRecoveryEnabled';
 import {
   PASSWORDLESS_RECOVERY_SETUP_OPERATION,
   removePasskeyFromRecovery,
@@ -14,8 +14,8 @@ jest.mock('../redux', () => ({
   __esModule: true,
   default: { store: { getState: jest.fn(() => ({})) } },
 }));
-jest.mock('../../selectors/featureFlagController/mfaRecovery', () => ({
-  selectMfaRecoveryEnabled: jest.fn(),
+jest.mock('./isMfaRecoveryEnabled', () => ({
+  isMfaRecoveryEnabled: jest.fn(),
 }));
 jest.mock('../../selectors/seedlessOnboardingController', () => ({
   selectSeedlessOnboardingLoginFlow: jest.fn(),
@@ -65,7 +65,7 @@ function createService({
 describe('syncRecoveryAfterEnroll', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    jest.mocked(selectMfaRecoveryEnabled).mockReturnValue(true);
+    jest.mocked(isMfaRecoveryEnabled).mockReturnValue(true);
     jest.mocked(selectSeedlessOnboardingLoginFlow).mockReturnValue(true);
   });
 
@@ -77,8 +77,8 @@ describe('syncRecoveryAfterEnroll', () => {
     expect(getMfaRecoveryService).toHaveBeenCalledWith();
   });
 
-  it('does nothing when the mfaRecovery flag is off', async () => {
-    jest.mocked(selectMfaRecoveryEnabled).mockReturnValue(false);
+  it('does nothing when recovery is not enabled', async () => {
+    jest.mocked(isMfaRecoveryEnabled).mockReturnValue(false);
     createService({ status: 'NotEnabled' });
 
     await syncRecoveryAfterEnroll('passkey', { verifyMfa });

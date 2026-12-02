@@ -3,19 +3,14 @@ import { Web3AuthNetwork } from '@metamask/seedless-onboarding-controller';
 import type { EncryptionKey } from '../../../Encryptor/types';
 import AuthTokenHandler from '../../../OAuthService/AuthTokenHandler';
 import { web3AuthNetwork } from '../../../OAuthService/OAuthLoginHandlers/constants';
-import { store } from '../../../../store';
-import { selectMfaRecoveryEnabled } from '../../../../selectors/featureFlagController/mfaRecovery';
+import { isMfaRecoveryEnabled } from '../../../MfaRecovery/isMfaRecoveryEnabled';
 import {
   getSeedlessOnboardingControllerInstanceOptions,
   seedlessOnboardingEncryptorAdapter,
 } from './seedless-onboarding-controller';
 
-jest.mock('../../../../store', () => ({
-  store: { getState: jest.fn(() => ({ mockRootState: true })) },
-}));
-
-jest.mock('../../../../selectors/featureFlagController/mfaRecovery', () => ({
-  selectMfaRecoveryEnabled: jest.fn(),
+jest.mock('../../../MfaRecovery/isMfaRecoveryEnabled', () => ({
+  isMfaRecoveryEnabled: jest.fn(),
 }));
 
 const mockEncryptResult = {
@@ -116,22 +111,13 @@ describe('getSeedlessOnboardingControllerInstanceOptions', () => {
     });
   });
 
-  it('mfaFlag reads the mfaRecovery flag from the current store state', () => {
-    const mockSelect = jest.mocked(selectMfaRecoveryEnabled);
-    mockSelect.mockReturnValue(true);
-
+  it('mfaFlag is the shared recovery check, read on each call', () => {
+    const mockEnabled = jest.mocked(isMfaRecoveryEnabled);
     const options = getSeedlessOnboardingControllerInstanceOptions();
 
+    mockEnabled.mockReturnValue(true);
     expect(options.mfaFlag?.()).toBe(true);
-    expect(mockSelect).toHaveBeenCalledWith({ mockRootState: true });
-    expect(store.getState).toHaveBeenCalled();
-  });
-
-  it('mfaFlag returns false when the mfaRecovery flag is disabled', () => {
-    jest.mocked(selectMfaRecoveryEnabled).mockReturnValue(false);
-
-    const options = getSeedlessOnboardingControllerInstanceOptions();
-
+    mockEnabled.mockReturnValue(false);
     expect(options.mfaFlag?.()).toBe(false);
   });
 

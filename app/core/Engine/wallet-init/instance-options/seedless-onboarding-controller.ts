@@ -8,8 +8,7 @@ import type {
 } from '../../../Encryptor/types';
 import AuthTokenHandler from '../../../OAuthService/AuthTokenHandler';
 import { web3AuthNetwork } from '../../../OAuthService/OAuthLoginHandlers/constants';
-import { store } from '../../../../store';
-import { selectMfaRecoveryEnabled } from '../../../../selectors/featureFlagController/mfaRecovery';
+import { isMfaRecoveryEnabled } from '../../../MfaRecovery/isMfaRecoveryEnabled';
 
 type SeedlessOnboardingControllerOptions = NonNullable<
   WalletOptions['instanceOptions']['seedlessOnboardingController']
@@ -130,7 +129,8 @@ export function getSeedlessOnboardingControllerInstanceOptions(): SeedlessOnboar
     refreshJWTToken: AuthTokenHandler.refreshJWTToken,
     renewRefreshToken: AuthTokenHandler.renewRefreshToken,
     revokeRefreshToken: AuthTokenHandler.revokeRefreshToken,
-    // Lazily evaluated by the controller; reads the current remote flag.
-    mfaFlag: () => selectMfaRecoveryEnabled(store.getState()),
+    // Lazily evaluated by the controller; the same check the MFA recovery
+    // controller and enrollment sync use.
+    mfaFlag: isMfaRecoveryEnabled,
   };
 }

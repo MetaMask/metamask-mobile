@@ -5,7 +5,7 @@ import {
   RecoveryRegistrationLockProvider,
   UserStorageTrustedIdentifierStore,
 } from '@metamask/mfa-recovery-controller';
-import { selectMfaRecoveryEnabled } from '../../../../selectors/featureFlagController/mfaRecovery';
+import { isMfaRecoveryEnabled } from '../../../MfaRecovery/isMfaRecoveryEnabled';
 import { mobilePasskeyAdapter } from '../../../../util/identity/mfa/passkeyAdapter';
 import type { MessengerClientInitFunction } from '../../types';
 import {
@@ -17,11 +17,7 @@ import { RecoveryIdentifierRouter } from './auth/identifier-auth-provider';
 import { MobileMfaRecoveryController } from './mobile-mfa-recovery-controller';
 import { createCubistSessionTokenProvider } from './auth/session-token-provider';
 import { createSrpSiweSignerFromMessenger } from './auth/srp-siwe-signer';
-import {
-  isMfaRecoveryConfigured,
-  tryGetCubistEscrowConfig,
-  tryGetRegistrationUrl,
-} from './config';
+import { tryGetCubistEscrowConfig, tryGetRegistrationUrl } from './config';
 import { createCubistClientGetter } from './cubist-escrow-provider';
 
 /**
@@ -47,16 +43,6 @@ export const mfaRecoveryControllerInit: MessengerClientInitFunction<
   MfaRecoveryControllerMessenger,
   MfaRecoveryControllerInitMessenger
 > = ({ controllerMessenger, initMessenger, persistedState }) => {
-  const isEnabled = () => {
-    const { remoteFeatureFlags } = initMessenger.call(
-      'RemoteFeatureFlagController:getState',
-    );
-    return (
-      selectMfaRecoveryEnabled.resultFunc(remoteFeatureFlags) &&
-      isMfaRecoveryConfigured()
-    );
-  };
-
   const tokenProvider = createCubistSessionTokenProvider({
     isUnlocked: () =>
       initMessenger.call('KeyringController:getState').isUnlocked,
@@ -79,7 +65,10 @@ export const mfaRecoveryControllerInit: MessengerClientInitFunction<
       ),
   });
 
-  const getClient = createCubistClientGetter({ tokenProvider, isEnabled });
+  const getClient = createCubistClientGetter({
+    tokenProvider,
+    isEnabled: isMfaRecoveryEnabled,
+  });
   const clearCaches = (): void => {
     tokenProvider.clear();
     getClient.clear();
