@@ -1,5 +1,8 @@
 import '../../../../../../tests/component-view/mocks';
-import { renderPredictNext } from '../../../../../../tests/component-view/renderers/predictNext';
+import {
+  renderPredictNext,
+  waitForDepositSheetClosed,
+} from '../../../../../../tests/component-view/renderers/predictNext';
 import {
   createComponentViewQueryClient,
   getRouteProbeTestId,
@@ -3160,17 +3163,7 @@ describe('PredictHome', () => {
           'kalshi',
           awaitingTransferDeposit.operationId,
         );
-        // The cancel's resolution clears the shared in-session transfer
-        // record; wait for the sheet host to unmount so the pipeline cannot
-        // outlive this test and wipe the next test's record.
-        await waitFor(() =>
-          expect(
-            view.queryByTestId(
-              PredictDepositScreenTestIds.IN_PROGRESS_CONTINUE,
-              { includeHiddenElements: true },
-            ),
-          ).not.toBeOnTheScreen(),
-        );
+        await waitForDepositSheetClosed(view);
       },
     );
 
@@ -3297,19 +3290,7 @@ describe('PredictHome', () => {
         );
         expect(addTxSpy).not.toHaveBeenCalled();
         expect(callsTo('PredictFundingService:cancelDeposit')).toHaveLength(0);
-        // The report's resolution clears the shared in-session transfer
-        // record; wait for the sheet host to unmount (its onClose runs after
-        // the report settles) so the pipeline cannot outlive this test and
-        // wipe the next test's record. Hidden elements still count while the
-        // host is mounted, hence includeHiddenElements.
-        await waitFor(() =>
-          expect(
-            view.queryByTestId(
-              PredictDepositScreenTestIds.IN_PROGRESS_CONTINUE,
-              { includeHiddenElements: true },
-            ),
-          ).not.toBeOnTheScreen(),
-        );
+        await waitForDepositSheetClosed(view);
       },
     );
 

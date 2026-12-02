@@ -1,5 +1,8 @@
 import '../../../../../../tests/component-view/mocks';
-import { renderPredictPortfolioScreen } from '../../../../../../tests/component-view/renderers/predictNext';
+import {
+  renderPredictPortfolioScreen,
+  waitForDepositSheetClosed,
+} from '../../../../../../tests/component-view/renderers/predictNext';
 import { createComponentViewQueryClient } from '../../../../../../tests/component-view/render';
 import { AccessibilityInfo } from 'react-native';
 import Clipboard from '@react-native-clipboard/clipboard';
@@ -1935,19 +1938,7 @@ describe('PredictPortfolioScreen', () => {
           expect.anything(),
           expect.anything(),
         );
-        // The report's resolution clears the shared in-session transfer
-        // record; wait for the sheet host to unmount (its onClose runs after
-        // the report settles) so the pipeline cannot outlive this test and
-        // wipe the next test's record. Hidden elements still count while the
-        // host is mounted, hence includeHiddenElements.
-        await waitFor(() =>
-          expect(
-            view.queryByTestId(
-              PredictDepositScreenTestIds.IN_PROGRESS_CONTINUE,
-              { includeHiddenElements: true },
-            ),
-          ).not.toBeOnTheScreen(),
-        );
+        await waitForDepositSheetClosed(view);
       },
     );
   });
