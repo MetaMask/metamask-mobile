@@ -1,9 +1,6 @@
 import React from 'react';
 import {
   FontWeight,
-  Icon,
-  IconName,
-  IconSize,
   Text,
   TextVariant,
 } from '@metamask/design-system-react-native';
@@ -12,6 +9,9 @@ import { getFormatters, useFormatters } from '../../../hooks/useFormatters';
 import { collectiblesTestIds } from '../Collectibles.testIds';
 import { View } from '../../primitives/View';
 import { CapsuleGlass } from '../../primitives/CapsuleGlass';
+import FireFillSvg from '../../../../images/fire-fill.svg';
+
+const FLAME_COLOR = '#fa7000';
 
 const flameThreshold = 20_000;
 
@@ -55,9 +55,10 @@ export function PackOpensBadge({
           {formattedCount}
         </Text>
         {isTrending && (
-          <Icon
-            name={IconName.Fire}
-            size={IconSize.Xs}
+          <FireFillSvg
+            width={12}
+            height={12}
+            color={FLAME_COLOR}
             testID={collectiblesTestIds.flame(code)}
           />
         )}
