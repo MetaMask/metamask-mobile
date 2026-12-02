@@ -1,9 +1,22 @@
 import React from 'react';
 import { Image, Platform, StyleSheet, Switch } from 'react-native';
 import {
+  AvatarIcon,
+  AvatarIconSeverity,
+  AvatarIconSize,
+  AvatarToken,
+  AvatarTokenSize,
+  BadgeNetwork,
+  BadgeWrapper,
+  BadgeWrapperPosition,
   Box,
+  Button,
+  ButtonSize,
+  ButtonVariant,
+  FontWeight,
   IconName,
   SensitiveText,
+  Text,
   SensitiveTextLength,
   TextColor,
   TextVariant,
@@ -17,14 +30,19 @@ const APPLE_PAY_MARK_ASPECT_RATIO = 170 / 109;
 
 const styles = StyleSheet.create({
   applePayMark: {
-    width: 38,
-    height: 38 / APPLE_PAY_MARK_ASPECT_RATIO,
+    width: 32,
+    height: 32 / APPLE_PAY_MARK_ASPECT_RATIO,
   },
 });
 import { strings } from '../../../../../../../locales/i18n';
 import { CardHomeSelectors } from '../CardHome.testIds';
 import type { CardHomeActionVisibility } from './CardHomeActionButtonRow';
-import { CardType } from '../../../types';
+import { CardType, type CardFundingToken } from '../../../types';
+import { getCardTokenDisplay } from '../../../util/getCardTokenDisplay';
+import { mapCaipChainIdToChainName } from '../../../util/mapCaipChainIdToChainName';
+import { safeFormatChainIdToHex } from '../../../util/safeFormatChainIdToHex';
+import { getNetworkImageSource } from '../../../../../../util/networks';
+import MoneyBalanceIcon from '../../../../../../images/money-balance.svg';
 import {
   CardStatus,
   type CardDetails,
@@ -78,6 +96,11 @@ interface ManageCardOptionsProps {
   spendingLimitTotal?: string;
   spendingLimitSymbol?: string;
   onChangeAsset: () => void;
+  /**
+   * The asset the card spends from. When present, the Change asset row shows
+   * it ("Paying with" / "USDC on Linea") with its token avatar.
+   */
+  currentFundingToken?: FundingTokenDisplayInput | null;
   hasPriorityTokenBalance: boolean;
   /**
    * Quick-action tiles the Card home row is showing. Each matching row is
@@ -100,6 +123,86 @@ interface ManageCardOptionsProps {
    */
   showTransactionHistoryRow?: boolean;
 }
+
+type FundingTokenDisplayInput = Pick<
+  CardFundingToken,
+  'address' | 'caipChainId' | 'symbol' | 'displaySymbol' | 'isMoneyAccountEntry'
+>;
+
+const getFundingTokenLabel = (token: FundingTokenDisplayInput): string => {
+  if (token.isMoneyAccountEntry) {
+    return strings('card.card_spending_limit.money_account_label');
+  }
+  return strings('card.card_home.manage_card_options.change_asset_current', {
+    symbol: getCardTokenDisplay(token).symbol,
+    network: mapCaipChainIdToChainName(token.caipChainId),
+  });
+};
+
+// Token avatar with a network badge, the same as the asset picker rows
+// (AssetSelectionRow): AvatarToken Md (32px), or the 32px Money balance icon.
+const FundingTokenAvatar = ({ token }: { token: FundingTokenDisplayInput }) => {
+  if (token.isMoneyAccountEntry) {
+    return (
+      <MoneyBalanceIcon
+        width={32}
+        height={32}
+        name="money-balance"
+        testID={CardHomeSelectors.CHANGE_ASSET_TOKEN_AVATAR}
+      />
+    );
+  }
+  const { symbol, iconSource } = getCardTokenDisplay(token);
+  return (
+    <BadgeWrapper
+      position={BadgeWrapperPosition.BottomRight}
+      badge={
+        token.caipChainId ? (
+          <BadgeNetwork
+            src={getNetworkImageSource({
+              chainId: safeFormatChainIdToHex(token.caipChainId),
+            })}
+          />
+        ) : null
+      }
+      testID={CardHomeSelectors.CHANGE_ASSET_TOKEN_AVATAR}
+    >
+      <AvatarToken
+        name={symbol}
+        src={iconSource as { uri?: string } | number}
+        size={AvatarTokenSize.Md}
+      />
+    </BadgeWrapper>
+  );
+};
+
+// Leading icon for the Manage rows: neutral AvatarIcon Md (32px), per the DS
+// rule for icons in tappable list rows. Same size as the token avatar, so
+// every row's text lines up.
+const RowIcon = ({ name }: { name: IconName }) => (
+  <AvatarIcon
+    iconName={name}
+    severity={AvatarIconSeverity.Neutral}
+    size={AvatarIconSize.Md}
+  />
+);
+
+// Non-interactive "Change" label: the real MMDS secondary small Button inside
+// a pointerEvents="none" wrapper, hidden from assistive tech. The whole row is
+// the one tap target and speaks the action (it opens the asset picker sheet,
+// so no chevron: chevrons are for push navigation).
+const ChangePill = () => (
+  <Box
+    pointerEvents="none"
+    accessibilityElementsHidden
+    importantForAccessibility="no-hide-descendants"
+    testID={CardHomeSelectors.CHANGE_ASSET_PILL}
+  >
+    <Button variant={ButtonVariant.Secondary} size={ButtonSize.Sm}>
+      {strings('card.card_home.manage_card_options.change_asset_action')}
+    </Button>
+  </Box>
+);
 
 const ManageCardOptions = ({
   card,
@@ -140,6 +243,7 @@ const ManageCardOptions = ({
   spendingLimitTotal,
   spendingLimitSymbol,
   onChangeAsset,
+  currentFundingToken,
   hasPriorityTokenBalance,
   hiddenQuickActionRows,
   onCashback,
@@ -241,6 +345,7 @@ const ManageCardOptions = ({
       }
       rightIcon={spendingLimitReadOnly ? undefined : IconName.ArrowRight}
       onPress={spendingLimitReadOnly ? undefined : onManageSpendingLimit}
+      avatar={<RowIcon name={IconName.Speedometer} />}
       testID={CardHomeSelectors.MANAGE_SPENDING_LIMIT_ITEM}
     />
   ) : null;
@@ -255,13 +360,15 @@ const ManageCardOptions = ({
         {isFullySetUp && showHowToUseApplePay && Platform.OS === 'ios' && (
           <ManageCardListItem
             title={strings('card.apple_pay_usage.row_title')}
-            startAccessory={
-              <Image
-                source={applePayMark}
-                resizeMode="contain"
-                accessible={false}
-                style={styles.applePayMark}
-              />
+            avatar={
+              <Box className="w-8 items-center">
+                <Image
+                  source={applePayMark}
+                  resizeMode="contain"
+                  accessible={false}
+                  style={styles.applePayMark}
+                />
+              </Box>
             }
             rightIcon={IconName.ArrowRight}
             onPress={onHowToUseApplePay}
@@ -278,6 +385,7 @@ const ManageCardOptions = ({
             )}
             rightIcon={IconName.ArrowRight}
             onPress={onOrderMetalCard}
+            avatar={<RowIcon name={IconName.Card} />}
             testID={CardHomeSelectors.ORDER_METAL_CARD_ITEM}
           />
         )}
@@ -287,9 +395,58 @@ const ManageCardOptions = ({
           !isLoading &&
           card && (
             <ManageCardListItem
-              title={strings('card.card_home.manage_card_options.change_asset')}
-              description={strings(
-                'card.card_home.manage_card_options.change_asset_description',
+              // With a funding token: a small "Paying with" label above the
+              // token and a "Change" label. Without one: "Select token" and
+              // the Card home no-asset copy, with no "Change" label.
+              title={strings(
+                currentFundingToken
+                  ? 'card.card_home.manage_card_options.paying_with'
+                  : 'card.card_home.manage_card_options.select_token',
+              )}
+              titleProps={
+                currentFundingToken
+                  ? {
+                      variant: TextVariant.BodySm,
+                      fontWeight: FontWeight.Regular,
+                      color: TextColor.TextAlternative,
+                    }
+                  : undefined
+              }
+              description={
+                currentFundingToken
+                  ? getFundingTokenLabel(currentFundingToken)
+                  : strings(
+                      'card.card_home.warnings.need_delegation.description',
+                    )
+              }
+              descriptionProps={
+                currentFundingToken
+                  ? {
+                      variant: TextVariant.BodyMd,
+                      color: TextColor.TextDefault,
+                    }
+                  : undefined
+              }
+              avatar={
+                currentFundingToken ? (
+                  <FundingTokenAvatar token={currentFundingToken} />
+                ) : (
+                  <RowIcon name={IconName.SwapHorizontal} />
+                )
+              }
+              rightElement={currentFundingToken ? <ChangePill /> : undefined}
+              accessibilityLabel={
+                currentFundingToken
+                  ? strings(
+                      'card.card_home.manage_card_options.change_asset_accessibility_label',
+                      { asset: getFundingTokenLabel(currentFundingToken) },
+                    )
+                  : strings('card.card_home.manage_card_options.select_token')
+              }
+              accessibilityHint={strings(
+                currentFundingToken
+                  ? 'card.card_home.manage_card_options.change_asset_description'
+                  : 'card.card_home.warnings.need_delegation.description',
               )}
               onPress={onChangeAsset}
               testID={CardHomeSelectors.CHANGE_ASSET_BUTTON}
@@ -308,6 +465,7 @@ const ManageCardOptions = ({
               )}
               rightIcon={IconName.ArrowRight}
               onPress={onCashback}
+              avatar={<RowIcon name={IconName.Coin} />}
               testID={CardHomeSelectors.CASHBACK_ITEM}
             />
           )}
@@ -326,6 +484,11 @@ const ManageCardOptions = ({
                 'card.card_home.manage_card_options.view_card_details_description',
               )}
               onPress={onViewCardDetails}
+              avatar={
+                <RowIcon
+                  name={cardDetailsVisible ? IconName.EyeSlash : IconName.Eye}
+                />
+              }
               testID={CardHomeSelectors.VIEW_CARD_DETAILS_BUTTON}
             />
           )}
@@ -341,6 +504,7 @@ const ManageCardOptions = ({
               )}
               rightIcon={IconName.ArrowRight}
               onPress={onDigitalWalletInstructions}
+              avatar={<RowIcon name={IconName.Wallet} />}
               testID={CardHomeSelectors.DIGITAL_WALLET_INSTRUCTIONS_ITEM}
             />
           )}
@@ -358,6 +522,7 @@ const ManageCardOptions = ({
               )}
               onPress={onViewPin}
               isLoading={isPinLoading}
+              avatar={<RowIcon name={IconName.Key} />}
               testID={CardHomeSelectors.VIEW_PIN_BUTTON}
             />
           )}
@@ -374,6 +539,7 @@ const ManageCardOptions = ({
                 'card.card_home.manage_card_options.set_pin_description',
               )}
               onPress={onSetPin}
+              avatar={<RowIcon name={IconName.Lock} />}
               testID={CardHomeSelectors.SET_PIN_BUTTON}
             />
           )}
@@ -403,6 +569,7 @@ const ManageCardOptions = ({
                   testID={CardHomeSelectors.FREEZE_CARD_TOGGLE}
                 />
               }
+              avatar={<RowIcon name={IconName.Snowflake} />}
               testID="freeze-card-list-item"
             />
           )}
@@ -419,6 +586,7 @@ const ManageCardOptions = ({
               )}
               rightIcon={IconName.ArrowRight}
               onPress={onContactDetails}
+              avatar={<RowIcon name={IconName.UserCircle} />}
               testID={CardHomeSelectors.CONTACT_DETAILS_ITEM}
             />
           )}
@@ -432,6 +600,7 @@ const ManageCardOptions = ({
             )}
             rightIcon={IconName.ArrowRight}
             onPress={onUnlinkMoneyAccount}
+            avatar={<RowIcon name={IconName.Logout} />}
             testID={CardHomeSelectors.UNLINK_MONEY_ACCOUNT_ITEM}
           />
         )}
@@ -446,6 +615,7 @@ const ManageCardOptions = ({
             )}
             rightIcon={IconName.ArrowRight}
             onPress={onRevokeAllowance}
+            avatar={<RowIcon name={IconName.Logout} />}
             testID={CardHomeSelectors.REVOKE_ALLOWANCE_ITEM}
           />
         )}
@@ -456,6 +626,7 @@ const ManageCardOptions = ({
           description={strings('card.transactions.manage_entry_description')}
           rightIcon={IconName.ArrowRight}
           onPress={onTransactionHistory}
+          avatar={<RowIcon name={IconName.Activity} />}
           testID={CardHomeSelectors.TRANSACTION_HISTORY_ITEM}
         />
       ) : null}
@@ -467,6 +638,7 @@ const ManageCardOptions = ({
           )}
           rightIcon={IconName.ArrowSquareOut}
           onPress={onTravel}
+          avatar={<RowIcon name={IconName.Global} />}
           testID={CardHomeSelectors.TRAVEL_ITEM}
         />
       )}
