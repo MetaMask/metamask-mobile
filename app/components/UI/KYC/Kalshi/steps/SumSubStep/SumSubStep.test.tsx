@@ -1,7 +1,8 @@
 import React from 'react';
 import { Alert } from 'react-native';
-import { waitFor } from '@testing-library/react-native';
+import { act, waitFor } from '@testing-library/react-native';
 import Engine from '../../../../../../core/Engine';
+import { MfaFlowError } from '../../../../../../util/identity/mfa/engine/errors';
 import renderWithProvider from '../../../../../../util/test/renderWithProvider';
 import { KalshiOnboardingTestIds } from '../../KalshiOnboarding.testIds';
 import SumSubStep from './SumSubStep';
@@ -127,5 +128,54 @@ describe('SumSubStep', () => {
 
     await waitFor(() => expect(screen.onBack).toHaveBeenCalledTimes(1));
     expect(Alert.alert).not.toHaveBeenCalled();
+  });
+
+  it('offers another try when opening SumSub throws', async () => {
+    let rejectLaunch: (error: unknown) => void = () => undefined;
+    flow.launchProviderFlow.mockReturnValue(
+      new Promise((_resolve, reject) => {
+        rejectLaunch = reject;
+      }),
+    );
+    launch();
+
+    await waitFor(() => expect(flow.launchProviderFlow).toHaveBeenCalled());
+    await act(async () => {
+      rejectLaunch(new Error('network'));
+    });
+
+    await waitFor(() => expect(Alert.alert).toHaveBeenCalledTimes(1));
+  });
+
+  it('stays on the loader when the launch is cancelled', async () => {
+    let rejectLaunch: (error: unknown) => void = () => undefined;
+    flow.launchProviderFlow.mockReturnValue(
+      new Promise((_resolve, reject) => {
+        rejectLaunch = reject;
+      }),
+    );
+    const screen = launch();
+
+    await waitFor(() => expect(flow.launchProviderFlow).toHaveBeenCalled());
+    await act(async () => {
+      rejectLaunch(new MfaFlowError('flow_cancelled'));
+    });
+
+    expect(Alert.alert).not.toHaveBeenCalled();
+    expect(screen.onBack).not.toHaveBeenCalled();
+    expect(
+      screen.getByTestId(KalshiOnboardingTestIds.LOADER),
+    ).toBeOnTheScreen();
+  });
+
+  it('does not launch SumSub again when the step renders again', async () => {
+    const screen = launch();
+
+    await waitFor(() =>
+      expect(flow.launchProviderFlow).toHaveBeenCalledTimes(1),
+    );
+    screen.rerender(<SumSubStep onBack={jest.fn()} />);
+
+    expect(flow.launchProviderFlow).toHaveBeenCalledTimes(1);
   });
 });
