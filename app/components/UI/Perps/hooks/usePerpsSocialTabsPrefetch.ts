@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { useSelector } from 'react-redux';
-import { useQueryClient, type QueryKey } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import type { CaipAssetType } from '@metamask/utils';
 import { useNetworkTier } from '../../../../hooks/useNetworkTier';
 import { getHardwareTier } from '../../../../util/deviceCapability';
@@ -46,8 +46,8 @@ interface UsePerpsSocialTabsPrefetchParams {
  * Overview, so opening either tab shows rows instead of a skeleton.
  *
  * Runs once per market when enabled, fetches page 1 only, and writes into the
- * same cache entries the tabs read. In-flight prefetches are cancelled on
- * unmount. A failed prefetch is ignored: the tab fetches when it opens.
+ * same cache entries the tabs read. A failed prefetch is ignored: the tab
+ * fetches when it opens.
  *
  * Skipped on `LOW` hardware and on `NONE` / `SLOW_CELLULAR` networks; unknown
  * (`null`) tiers prefetch.
@@ -77,7 +77,6 @@ export const usePerpsSocialTabsPrefetch = ({
       return;
     }
 
-    const queryKeys: QueryKey[] = [];
     const feedRequest = feedAssetIds
       ? toSocialFeedRequest({
           scope: 'all',
@@ -87,7 +86,6 @@ export const usePerpsSocialTabsPrefetch = ({
       : null;
     if (feedRequest) {
       const queryKey = buildSocialFeedQueryKey(feedRequest, FEED_PAGE_LIMIT);
-      queryKeys.push(queryKey);
       queryClient.setQueryDefaults(queryKey, {
         staleTime: PREFETCH_STALE_TIME_MS,
       });
@@ -115,7 +113,6 @@ export const usePerpsSocialTabsPrefetch = ({
         : null;
     if (holdersAssetId) {
       const queryKey = buildTokenHoldersQueryKey(holdersAssetId);
-      queryKeys.push(queryKey);
       queryClient.setQueryDefaults(queryKey, {
         staleTime: PREFETCH_STALE_TIME_MS,
       });
@@ -141,13 +138,6 @@ export const usePerpsSocialTabsPrefetch = ({
         })
         .catch(() => undefined);
     }
-
-    return () => {
-      // Stop in-flight prefetches when leaving the screen.
-      queryKeys.forEach((queryKey) => {
-        queryClient.cancelQueries({ queryKey }).catch(() => undefined);
-      });
-    };
   }, [
     enabled,
     feedAssetIds,
