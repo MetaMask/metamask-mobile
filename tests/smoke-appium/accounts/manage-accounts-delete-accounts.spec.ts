@@ -29,8 +29,9 @@ import {
  *
  * Hardware wallet accounts are NOT removable from this screen (product
  * decision 2026-09-16) — they expose a hide toggle only. Hideable vs
- * remove-only gating is pinned in `manage-accounts-hide-unhide.spec.ts`
- * (hardware) and in the component-view test
+ * remove-only gating is pinned in the component-view tests
+ * `app/components/Views/ManageAccounts/ManageAccounts.hardware.view.test.tsx`
+ * (hardware) and
  * `app/components/Views/ManageAccounts/ManageAccounts.view.test.tsx`
  * (imported).
  */
