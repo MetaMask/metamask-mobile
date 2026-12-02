@@ -1102,7 +1102,7 @@ describe('MfaRecoveryService', () => {
       ]);
     });
 
-    it('resumes a pending operation first', async () => {
+    it('resumes a pending operation with the SIWE identifier first', async () => {
       const controller = createController({
         identifiers: [SIWE, SOCIAL],
         phase: 'writing',
@@ -1111,7 +1111,7 @@ describe('MfaRecoveryService', () => {
 
       await service.addIdentifiers([AUTH_PASSKEY]);
 
-      expect(controller.resume).toHaveBeenCalled();
+      expect(controller.resume).toHaveBeenCalledWith(SIWE);
     });
 
     it('adds another passkey when Cubist already has one', async () => {

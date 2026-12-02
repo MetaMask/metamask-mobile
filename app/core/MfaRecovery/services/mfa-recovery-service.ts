@@ -591,8 +591,9 @@ export class MfaRecoveryService {
 
   /** Applies `change` to the enrolled set under the recovery lock and returns the new epoch. */
   async #changeIdentifiers(change: IdentifierChange): Promise<number> {
+    const address = await this.getSiweAddress();
     return await this.#withRecoveryLock(async () => {
-      await this.#resumePendingOperation();
+      await this.#resumePendingOperation(createSiweIdentifier(address));
       await this.#writeIdentifiers(
         await this.#messenger.call('MfaRecoveryController:getIdentifiers'),
         change,
