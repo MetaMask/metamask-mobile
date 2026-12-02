@@ -91,7 +91,7 @@ const MoneyBalanceSummary = ({
       <Box
         flexDirection={BoxFlexDirection.Row}
         alignItems={BoxAlignItems.Center}
-        twClassName="gap-1"
+        className="gap-1"
         testID={MoneyBalanceSummaryTestIds.UPGRADE_PILL}
       >
         <PendingSpinner size={IconSize.Xs} />
@@ -111,12 +111,12 @@ const MoneyBalanceSummary = ({
 
   const apyLabel =
     hasApy || pendingPill ? (
-      <Box twClassName="gap-1">
+      <Box className="gap-1">
         {hasApy ? (
           <Box
             flexDirection={BoxFlexDirection.Row}
             alignItems={BoxAlignItems.Center}
-            twClassName="gap-2"
+            className="gap-2"
             testID={MoneyBalanceSummaryTestIds.APY}
           >
             <Pressable
@@ -159,6 +159,10 @@ const MoneyBalanceSummary = ({
     onBalancePress ? (
       <TouchableOpacity
         onPress={onBalancePress}
+        accessibilityRole="button"
+        accessibilityHint={strings(
+          privacyMode ? 'money.balance_show_hint' : 'money.balance_hide_hint',
+        )}
         testID={MoneyBalanceSummaryTestIds.BALANCE_PRESSABLE}
       >
         {content}
@@ -227,16 +231,16 @@ const MoneyBalanceSummary = ({
         testID={MoneyBalanceSummaryTestIds.CONTAINER}
         // TitleHub hardcodes gap-1. gap-0 is listed after it so the amount's
         // 24px margin is the only space under the title.
-        twClassName="px-4 pb-3 gap-0"
+        className="gap-0 px-4 pb-3"
         title={strings('money.title')}
         titleProps={{ testID: MoneyBalanceSummaryTestIds.TITLE }}
         amount={renderBalanceSlot()}
         amountWrapperProps={{
-          twClassName: 'mt-6',
+          className: 'mt-6',
           testID: MoneyBalanceSummaryTestIds.AMOUNT,
         }}
         bottomLabel={apyLabel}
-        bottomLabelWrapperProps={{ twClassName: 'mt-1' }}
+        bottomLabelWrapperProps={{ className: 'mt-1' }}
       />
     );
   }
@@ -245,7 +249,7 @@ const MoneyBalanceSummary = ({
   // bar and leaves 12px under "Money". 4px here makes that gap 16px.
   return (
     <Box
-      twClassName="px-4 pt-1 gap-1"
+      className="gap-1 px-4 pt-1"
       testID={MoneyBalanceSummaryTestIds.CONTAINER}
     >
       {renderBalanceSlot()}

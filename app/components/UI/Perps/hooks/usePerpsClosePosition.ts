@@ -55,6 +55,7 @@ import {
   openPostTradeComposer,
 } from '../../../Views/SocialLeaderboard/PostTradeShareBottomSheet/postTradeComposerParams';
 import type { SocialPostPerpsPreview } from '../../../Views/SocialLeaderboard/SocialPostComposerView/SocialPostComposerView.types';
+import { SocialEvent } from '../../../Views/SocialLeaderboard/analytics/socialEvents';
 import { getCopyTradeOid } from '../utils/copyTradeIntent';
 import {
   completePerpsPostTradeShare,
@@ -514,6 +515,7 @@ export const usePerpsClosePosition = (
                             buildPerpsPostTradeComposerParams({
                               orderId,
                               preview: filledPreview,
+                              postTrigger: SocialEvent.PostTrigger.FILL_TOAST,
                             }),
                           );
                         },

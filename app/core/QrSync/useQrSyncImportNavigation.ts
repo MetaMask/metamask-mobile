@@ -70,7 +70,7 @@ const finishExistingUserSyncWithoutMnemonic = async (
 
   if (importFailed && !addedNewAccounts) {
     await messenger.call('QrSyncController:resetState');
-    navigation.navigate(Routes.WALLET_VIEW);
+    navigation.navigate(Routes.WALLET.HOME);
     showImportFailedSheet(navigation);
     return;
   }
@@ -82,7 +82,7 @@ const finishExistingUserSyncWithoutMnemonic = async (
   startExistingUserQrMetadataProvisioning(
     QrSyncTelemetrySources.FINISH_EXISTING_USER_WITHOUT_MNEMONIC,
   );
-  navigation.navigate(Routes.WALLET_VIEW);
+  navigation.navigate(Routes.WALLET.HOME);
 
   // Show "already synced" sheet after navigation when no new wallets were imported.
   if (!addedNewAccounts) {
@@ -110,7 +110,12 @@ export const useQrSyncImportNavigation = ({
 
   useEffect(() => {
     if (!enabled || !shouldNavigateToImport) {
-      hasHandledImportNavigationRef.current = false;
+      // Do not clear the handled flag while a pass is in flight — existing-user
+      // Phase B clears pending secrets (flipping shouldNavigateToImport off)
+      // before navigate(HOME) finishes.
+      if (!inFlightImportNavigation) {
+        hasHandledImportNavigationRef.current = false;
+      }
       return;
     }
 
@@ -118,56 +123,64 @@ export const useQrSyncImportNavigation = ({
       return;
     }
 
-    if (completedOnboarding) {
-      hasHandledImportNavigationRef.current = true;
-
-      inFlightImportNavigation = (async () => {
-        let hasPendingSecretImports: boolean;
-        try {
-          // Live controller check — Redux can lag/strip ephemeral secrets.
-          hasPendingSecretImports = await messenger.call(
-            'QrSyncController:hasPendingSecretImports',
-          );
-        } catch (error: unknown) {
-          hasHandledImportNavigationRef.current = false;
-          reportQrSyncFailure(error, {
-            surface: QrSyncSurfaces.IMPORT,
-            operation: QrSyncOperations.EXISTING_USER_IMPORT_NAVIGATION,
-            source: QrSyncTelemetrySources.USE_QR_SYNC_IMPORT_NAVIGATION,
-            syncFlow: QrSyncSyncFlows.EXISTING_USER,
-          });
-          return;
-        }
-
-        if (!hasPendingSecretImports) {
-          Logger.log(
-            'QR sync existing-user import: no pending secrets in sync data',
-          );
-          await messenger.call('QrSyncController:resetState');
-          navigation.navigate(Routes.WALLET_VIEW);
-          return;
-        }
-
-        try {
-          await finishExistingUserSyncWithoutMnemonic(navigation, messenger);
-        } catch (error: unknown) {
-          hasHandledImportNavigationRef.current = false;
-          await messenger.call('QrSyncController:resetState');
-          reportQrSyncFailure(error, {
-            surface: QrSyncSurfaces.IMPORT,
-            operation: QrSyncOperations.EXISTING_USER_IMPORT_NAVIGATION,
-            source: QrSyncTelemetrySources.USE_QR_SYNC_IMPORT_NAVIGATION,
-            syncFlow: QrSyncSyncFlows.EXISTING_USER,
-          });
-        }
-      })().finally(() => {
-        inFlightImportNavigation = null;
-      });
-      return;
-    }
-
+    // AddDevice and QRTabSwitcher both mount this hook during waiting.
+    // One module lock + defer off the SYNC_READY Redux commit prevents
+    // double navigate(pop) / nested setState → "Maximum update depth exceeded".
     hasHandledImportNavigationRef.current = true;
-    navigateToQrSyncImport(navigation);
+
+    const runImportNavigation = async () => {
+      if (!completedOnboarding) {
+        navigateToQrSyncImport(navigation);
+        return;
+      }
+
+      let hasPendingSecretImports: boolean;
+      try {
+        // Live controller check — Redux can lag/strip ephemeral secrets.
+        hasPendingSecretImports = await messenger.call(
+          'QrSyncController:hasPendingSecretImports',
+        );
+      } catch (error: unknown) {
+        hasHandledImportNavigationRef.current = false;
+        reportQrSyncFailure(error, {
+          surface: QrSyncSurfaces.IMPORT,
+          operation: QrSyncOperations.EXISTING_USER_IMPORT_NAVIGATION,
+          source: QrSyncTelemetrySources.USE_QR_SYNC_IMPORT_NAVIGATION,
+          syncFlow: QrSyncSyncFlows.EXISTING_USER,
+        });
+        return;
+      }
+
+      if (!hasPendingSecretImports) {
+        Logger.log(
+          'QR sync existing-user import: no pending secrets in sync data',
+        );
+        await messenger.call('QrSyncController:resetState');
+        navigation.navigate(Routes.WALLET.HOME);
+        return;
+      }
+
+      try {
+        await finishExistingUserSyncWithoutMnemonic(navigation, messenger);
+      } catch (error: unknown) {
+        hasHandledImportNavigationRef.current = false;
+        await messenger.call('QrSyncController:resetState');
+        reportQrSyncFailure(error, {
+          surface: QrSyncSurfaces.IMPORT,
+          operation: QrSyncOperations.EXISTING_USER_IMPORT_NAVIGATION,
+          source: QrSyncTelemetrySources.USE_QR_SYNC_IMPORT_NAVIGATION,
+          syncFlow: QrSyncSyncFlows.EXISTING_USER,
+        });
+      }
+    };
+
+    inFlightImportNavigation = new Promise<void>((resolve) => {
+      setTimeout(() => {
+        void runImportNavigation().finally(resolve);
+      }, 0);
+    }).finally(() => {
+      inFlightImportNavigation = null;
+    });
   }, [
     completedOnboarding,
     enabled,

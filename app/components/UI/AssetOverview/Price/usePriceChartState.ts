@@ -25,6 +25,7 @@ import {
   type ChartInteractedPayload,
   type CrosshairData,
   type IndicatorType,
+  type LegendMode,
 } from '../../Charts/AdvancedChart/AdvancedChart.types';
 import {
   TIME_RANGE_CONFIGS,
@@ -33,7 +34,11 @@ import {
 import { useOHLCVChart } from '../../Charts/AdvancedChart/useOHLCVChart';
 import { useOHLCVRealtime } from '../../Charts/AdvancedChart/useOHLCVRealtime';
 import { createMAPickerNavDetails } from '../../Charts/AdvancedChart/MAPickerSheet';
-import { getTokenDetailsLegendOverlay } from '../../Charts/AdvancedChart/indicatorColors';
+import {
+  getMALabel,
+  applyMASelection,
+  isMovingAverage,
+} from '../../Charts/AdvancedChart/indicatorRegistry';
 import { useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../core/NavigationService/types';
 import { navigateWithDetails } from '../../../../util/navigation/navUtils';
@@ -245,19 +250,11 @@ export const usePriceChartState = ({
     setIndicators([...activeIndicators]);
   }, [activeIndicators, setIndicators]);
 
-  const isMAIndicator = useCallback((name: string) => /^MA\d+$/.test(name), []);
-
+  // Every chart study (MAs included). Volume is drawn via `showVolume`.
   const indicatorsArray = useMemo(
     () =>
-      ([...activeIndicators] as IndicatorType[]).filter(
-        (i) => i !== 'Volume' && !isMAIndicator(i),
-      ),
-    [activeIndicators, isMAIndicator],
-  );
-
-  const selectedMAs = useMemo(
-    () => [...activeIndicators].filter((name) => isMAIndicator(name)),
-    [activeIndicators, isMAIndicator],
+      ([...activeIndicators] as IndicatorType[]).filter((i) => i !== 'Volume'),
+    [activeIndicators],
   );
 
   const handleChartTypeSelect = useCallback(
@@ -428,7 +425,7 @@ export const usePriceChartState = ({
 
   const completeVisibilityTrace = useCallback(() => {
     const open = activeVisibilityTraceRef.current;
-    if (!open || open.seriesKey !== visibilityTraceStartedRef.current) {
+    if (open?.seriesKey !== visibilityTraceStartedRef.current) {
       return;
     }
     endTrace({
@@ -522,11 +519,10 @@ export const usePriceChartState = ({
     vsCurrency: currentCurrency,
   });
 
-  const maLabel = useMemo(() => {
-    if (selectedMAs.length === 0) return 'MA';
-    if (selectedMAs.length === 1) return selectedMAs[0];
-    return `MA x${selectedMAs.length}`;
-  }, [selectedMAs]);
+  const maLabel = useMemo(
+    () => getMALabel(activeIndicators),
+    [activeIndicators],
+  );
 
   const handleMAPress = useCallback(() => {
     trackEvent(
@@ -543,54 +539,33 @@ export const usePriceChartState = ({
     navigateWithDetails(
       navigation,
       createMAPickerNavDetails({
-        selectedMAs,
+        selectedMAs: [...activeIndicators].filter(isMovingAverage),
         onDone: (selected: string[]) => {
           setActiveIndicators((prev) => {
-            const next = new Set([...prev].filter((i) => !/^MA\d+$/.test(i)));
-            const previousMAs = [...prev].filter((i) => /^MA\d+$/.test(i));
-            const selectedSet = new Set(selected);
-
-            selected.forEach((ma) => next.add(ma));
+            const { next, added, removed } = applyMASelection(prev, selected);
 
             // Track individual MA state changes
-            const allMAs = new Set([...previousMAs, ...selected]);
-
-            allMAs.forEach((ma) => {
-              const wasActive = previousMAs.includes(ma);
-              const isActive = selectedSet.has(ma);
-
-              // Only emit event if state changed
-              if (wasActive !== isActive) {
-                trackEvent(
-                  createEventBuilder(MetaMetricsEvents.CHART_INTERACTED)
-                    .addProperties({
-                      interaction_type: 'indicator_toggled',
-                      indicator_type: ma,
-                      indicator_action: isActive ? 'on' : 'off',
-                      indicators_active: [...next],
-                      chart_type:
-                        chartType === ChartType.Candles
-                          ? 'candlestick'
-                          : 'line',
-                    })
-                    .build(),
-                );
-              }
+            [...added, ...removed].forEach((ma) => {
+              trackEvent(
+                createEventBuilder(MetaMetricsEvents.CHART_INTERACTED)
+                  .addProperties({
+                    interaction_type: 'indicator_toggled',
+                    indicator_type: ma,
+                    indicator_action: added.includes(ma) ? 'on' : 'off',
+                    indicators_active: next,
+                    chart_type:
+                      chartType === ChartType.Candles ? 'candlestick' : 'line',
+                  })
+                  .build(),
+              );
             });
 
-            return next;
+            return new Set(next);
           });
         },
       }),
     );
-  }, [
-    navigation,
-    selectedMAs,
-    trackEvent,
-    createEventBuilder,
-    chartType,
-    activeIndicators,
-  ]);
+  }, [navigation, trackEvent, createEventBuilder, chartType, activeIndicators]);
 
   const chartHeight = BASE_CHART_HEIGHT;
 
@@ -730,15 +705,23 @@ export const usePriceChartState = ({
   }, [wsEnabled, latestBar]);
 
   /**
-   * Historical prices with the last data point updated to the latest WS close
+   * Historical prices with the last data point replaced by the latest WS close
    * so the line chart end-dot moves in real time.
+   *
+   * `latestBar.timestamp` is the candle OPEN time (start of the bucket), while
+   * `latestBar.close` is the live price now. Plotting close at the open time
+   * moves the current price back by up to one interval (15m on 1D, 1d on 1M),
+   * which can land it before earlier history points and make the line go
+   * backward. Stamp it with the current time instead, never earlier than the
+   * last historical point.
    */
   const realtimePrices = useMemo(() => {
     if (chartType !== ChartType.Line || !latestBar || prices.length === 0)
       return prices;
+    const lastHistTs = Number(prices.at(-1)?.[0]);
     const updated = [...prices];
     updated[updated.length - 1] = [
-      String(latestBar.timestamp * 1000),
+      String(Math.max(lastHistTs, Date.now())),
       latestBar.close,
     ] as TokenPrice;
     return updated;
@@ -831,7 +814,7 @@ export const usePriceChartState = ({
   if (realtimeHold.tracked !== realtimeClose) {
     setRealtimeHold({
       tracked: realtimeClose,
-      last: realtimeClose !== undefined ? realtimeClose : realtimeHold.last,
+      last: realtimeClose ?? realtimeHold.last,
     });
   }
   const stablePrice = realtimeClose ?? realtimeHold.last;
@@ -904,13 +887,9 @@ export const usePriceChartState = ({
     return initialPriceDiff >= 0 ? ambientSuccessGreen : ambientErrorRed;
   }, [initialPriceDiff, ambientSuccessGreen, ambientErrorRed]);
 
-  const tokenDetailsLegendOverlay = useMemo(
-    () =>
-      isTechnicalIndicatorsEnabled
-        ? getTokenDetailsLegendOverlay(themeAppearance)
-        : undefined,
-    [isTechnicalIndicatorsEnabled, themeAppearance],
-  );
+  const legendMode: LegendMode = isTechnicalIndicatorsEnabled
+    ? 'overlay'
+    : 'none';
 
   // Dynamic ambient color for price diff text only - changes during crosshair hover
   const ambientColor = useMemo(() => {
@@ -1103,7 +1082,6 @@ export const usePriceChartState = ({
     hasChartBeenRevealed,
     indicatorsArray,
     maLabel,
-    selectedMAs,
     timeRange,
 
     // Derived booleans
@@ -1130,7 +1108,7 @@ export const usePriceChartState = ({
     ambientErrorRed,
     initialAmbientColor,
     lineAmbientColor,
-    tokenDetailsLegendOverlay,
+    legendMode,
     getLinePriceDiffStyle,
     getPriceDiffStyle,
 
