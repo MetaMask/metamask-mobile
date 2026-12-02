@@ -8,6 +8,7 @@ import {
 } from '../../../framework/fixtures/mmpay-token-holdings-registry.js';
 import { SmokeConfirmations } from '../../../tags.js';
 import {
+  dismissToWalletHomePlaywright,
   loginToAppPlaywright,
   waitForWalletHomePlaywright,
 } from '../../../flows/wallet.flow.js';
@@ -35,9 +36,7 @@ const PREDICT_HOLDINGS: TokenHolding[] = [
   { ...PREDEFINED_TOKENS.POLYGON.PUSD, amount: '0' },
 ];
 
-// Skipped on all platforms: flaky in Appium CI while returning to wallet home
-// after confirming the deposit.
-appiumTest.describe.skip(SmokeConfirmations('MM Pay - Predict deposit'), () => {
+appiumTest.describe(SmokeConfirmations('MM Pay - Predict deposit'), () => {
   appiumTest.describe.configure({ timeout: 250_000 });
 
   appiumTest(
@@ -84,7 +83,14 @@ appiumTest.describe.skip(SmokeConfirmations('MM Pay - Predict deposit'), () => {
           await FooterActions.tapConfirmAndExpectConfirmationUnmount();
 
           await PredictHome.tapBackButton();
-          await waitForWalletHomePlaywright(resolveE2EWaitTimeoutMs(20_000));
+          // Android may leave nested Predict nav after back; mirror pay withdraw.
+          if (currentDeviceDetails.platform === 'android') {
+            await dismissToWalletHomePlaywright(
+              resolveE2EWaitTimeoutMs(30_000),
+            );
+          } else {
+            await waitForWalletHomePlaywright(resolveE2EWaitTimeoutMs(20_000));
+          }
           await TabBarComponent.tapActivity();
 
           await ActivitiesView.tapTypeFilterChip();
