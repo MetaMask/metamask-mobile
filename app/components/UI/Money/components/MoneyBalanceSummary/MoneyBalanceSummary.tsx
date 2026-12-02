@@ -174,15 +174,23 @@ const MoneyBalanceSummary = ({
   const wrapPressable = (
     content: React.ReactNode,
     accessibilityLabel?: string,
+    interactive = true,
   ) =>
     onBalancePress ? (
       <TouchableOpacity
-        onPress={onBalancePress}
-        accessibilityLabel={accessibilityLabel}
-        accessibilityRole="button"
-        accessibilityHint={strings(
-          privacyMode ? 'money.balance_show_hint' : 'money.balance_hide_hint',
-        )}
+        accessible={interactive}
+        onPress={interactive ? onBalancePress : undefined}
+        accessibilityLabel={interactive ? accessibilityLabel : undefined}
+        accessibilityRole={interactive ? 'button' : undefined}
+        accessibilityHint={
+          interactive
+            ? strings(
+                privacyMode
+                  ? 'money.balance_show_hint'
+                  : 'money.balance_hide_hint',
+              )
+            : undefined
+        }
         testID={MoneyBalanceSummaryTestIds.BALANCE_PRESSABLE}
       >
         {content}
@@ -191,41 +199,36 @@ const MoneyBalanceSummary = ({
       content
     );
 
-  const renderHiddenBalance = (value: string, testID: string) => (
-    <SensitiveText
-      variant={TextVariant.AmountDisplayLg}
-      fontFamily={FontFamily.Hero}
-      isHidden
-      length={SensitiveTextLength.Long}
-      testID={testID}
-    >
-      {value}
-    </SensitiveText>
-  );
-
   const renderBalanceSlot = () => {
+    const isLoading = displayState.kind === 'loading';
+    const animatedValue =
+      displayState.kind === 'balance'
+        ? displayState.value
+        : isLoading
+          ? BALANCE_PLACEHOLDER
+          : undefined;
+
+    if (animateBalance && !privacyMode && animatedValue !== undefined) {
+      return wrapPressable(
+        <AnimatedBalanceText
+          accessible={!onBalancePress}
+          animated={!skipBalanceAnimation}
+          isLoading={isLoading}
+          loadingValue={BALANCE_PLACEHOLDER}
+          testID={
+            isLoading
+              ? MoneyBalanceSummaryTestIds.BALANCE_LOADING
+              : MoneyBalanceSummaryTestIds.BALANCE
+          }
+          value={animatedValue}
+        />,
+        animatedValue,
+        !isLoading,
+      );
+    }
+
     switch (displayState.kind) {
       case 'balance':
-        if (animateBalance) {
-          return privacyMode
-            ? wrapPressable(
-                renderHiddenBalance(
-                  displayState.value,
-                  MoneyBalanceSummaryTestIds.BALANCE,
-                ),
-              )
-            : wrapPressable(
-                <AnimatedBalanceText
-                  accessible={!onBalancePress}
-                  animated={!skipBalanceAnimation}
-                  isLoading={false}
-                  loadingValue={BALANCE_PLACEHOLDER}
-                  testID={MoneyBalanceSummaryTestIds.BALANCE}
-                  value={displayState.value}
-                />,
-                displayState.value,
-              );
-        }
         return wrapPressable(
           <SensitiveText
             variant={TextVariant.AmountDisplayLg}
@@ -239,22 +242,17 @@ const MoneyBalanceSummary = ({
         );
       case 'loading':
         if (animateBalance) {
-          return privacyMode
-            ? renderHiddenBalance(
-                BALANCE_PLACEHOLDER,
-                MoneyBalanceSummaryTestIds.BALANCE_LOADING,
-              )
-            : wrapPressable(
-                <AnimatedBalanceText
-                  accessible={!onBalancePress}
-                  animated={!skipBalanceAnimation}
-                  isLoading
-                  loadingValue={BALANCE_PLACEHOLDER}
-                  testID={MoneyBalanceSummaryTestIds.BALANCE_LOADING}
-                  value={BALANCE_PLACEHOLDER}
-                />,
-                BALANCE_PLACEHOLDER,
-              );
+          return (
+            <SensitiveText
+              variant={TextVariant.AmountDisplayLg}
+              fontFamily={FontFamily.Hero}
+              isHidden
+              length={SensitiveTextLength.Long}
+              testID={MoneyBalanceSummaryTestIds.BALANCE_LOADING}
+            >
+              {BALANCE_PLACEHOLDER}
+            </SensitiveText>
+          );
         }
         return (
           <Skeleton
