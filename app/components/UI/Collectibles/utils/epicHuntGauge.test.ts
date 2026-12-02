@@ -1,32 +1,32 @@
-import { getEpicHuntGaugeStyle } from '#app/components/UI/Collectibles/utils/epicHuntGauge';
+import { EpicHuntGaugeTier, getEpicHuntGaugeStyle } from '#app/components/UI/Collectibles/utils/epicHuntGauge';
 
 describe('getEpicHuntGaugeStyle', () => {
   it.each([
-    [0, 0, '#b9f302'],
-    [0.32, 0, '#b9f302'],
-    [0.99, 0, '#b9f302'],
-  ])('ratio %d → 0 flames, green', (ratio, flameCount, color) => {
-    expect(getEpicHuntGaugeStyle(ratio)).toEqual({ flameCount, color });
+    [0, 0, EpicHuntGaugeTier.BelowAverage],
+    [0.32, 0, EpicHuntGaugeTier.BelowAverage],
+    [0.99, 0, EpicHuntGaugeTier.BelowAverage],
+  ])('ratio %d → 0 flames, BelowAverage', (ratio, flameCount, tier) => {
+    expect(getEpicHuntGaugeStyle(ratio)).toEqual({ flameCount, tier });
   });
 
   it.each([
-    [1.0, 1, '#f0b034'],
-    [1.09, 1, '#f0b034'],
-  ])('ratio %d → 1 flame, yellow', (ratio, flameCount, color) => {
-    expect(getEpicHuntGaugeStyle(ratio)).toEqual({ flameCount, color });
+    [1.0, 1, EpicHuntGaugeTier.AtAverage],
+    [1.09, 1, EpicHuntGaugeTier.AtAverage],
+  ])('ratio %d → 1 flame, AtAverage', (ratio, flameCount, tier) => {
+    expect(getEpicHuntGaugeStyle(ratio)).toEqual({ flameCount, tier });
   });
 
   it.each([
-    [1.1, 2, '#fa7000'],
-    [1.49, 2, '#fa7000'],
-  ])('ratio %d → 2 flames, orange', (ratio, flameCount, color) => {
-    expect(getEpicHuntGaugeStyle(ratio)).toEqual({ flameCount, color });
+    [1.1, 2, EpicHuntGaugeTier.AboveAverage],
+    [1.49, 2, EpicHuntGaugeTier.AboveAverage],
+  ])('ratio %d → 2 flames, AboveAverage', (ratio, flameCount, tier) => {
+    expect(getEpicHuntGaugeStyle(ratio)).toEqual({ flameCount, tier });
   });
 
   it.each([
-    [1.5, 3, '#ff7584'],
-    [2.0, 3, '#ff7584'],
-  ])('ratio %d → 3 flames, red', (ratio, flameCount, color) => {
-    expect(getEpicHuntGaugeStyle(ratio)).toEqual({ flameCount, color });
+    [1.5, 3, EpicHuntGaugeTier.WellOverdue],
+    [2.0, 3, EpicHuntGaugeTier.WellOverdue],
+  ])('ratio %d → 3 flames, WellOverdue', (ratio, flameCount, tier) => {
+    expect(getEpicHuntGaugeStyle(ratio)).toEqual({ flameCount, tier });
   });
 });
