@@ -123,6 +123,13 @@ import TradingViewChart, {
   type TradingViewChartRef,
 } from '../../components/TradingViewChart';
 import PerpsAdvancedChart from '../../components/PerpsAdvancedChart/PerpsAdvancedChart';
+// TEMP (registry spike) — do not merge.
+import IndicatorBar from '../../../Charts/AdvancedChart/IndicatorBar';
+import {
+  PERPS_SPIKE_TOGGLE_INDICATORS,
+  buildPerpsSpikeIndicatorDefinitions,
+} from '../../components/PerpsAdvancedChart/perpsIndicatorsSpike';
+import { useTheme } from '../../../../../util/theme';
 import {
   selectPerpsAdvancedChartEnabledFlag,
   selectPerpsCrossMarginEnabledFlag,
@@ -575,6 +582,31 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
   const isAdvancedChartEnabled = useSelector(
     selectPerpsAdvancedChartEnabledFlag,
   );
+
+  // TEMP (registry spike) — do not merge.
+  const { colors: spikeColors } = useTheme();
+  const [spikeIndicators, setSpikeIndicators] = useState<Set<string>>(
+    () => new Set(),
+  );
+  const spikeIndicatorDefinitions = useMemo(
+    () => buildPerpsSpikeIndicatorDefinitions(spikeColors),
+    [spikeColors],
+  );
+  const spikeIndicatorsArray = useMemo(
+    () => [...spikeIndicators],
+    [spikeIndicators],
+  );
+  const handleSpikeIndicatorToggle = useCallback((name: string) => {
+    setSpikeIndicators((prev) => {
+      const next = new Set(prev);
+      if (next.has(name)) {
+        next.delete(name);
+      } else {
+        next.add(name);
+      }
+      return next;
+    });
+  }, []);
   const configuredChartLibrary = useMemo(
     () => getPerpsChartLibrary(isAdvancedChartEnabled),
     [isAdvancedChartEnabled],
@@ -2152,6 +2184,9 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
         fallbackDeliveryRevision={priceDeliveryRevision}
         fallbackFetchMoreHistory={fetchMoreHistory}
         paginationDuration={TimeDuration.YearToDate}
+        indicators={spikeIndicatorsArray}
+        indicatorDefinitions={spikeIndicatorDefinitions}
+        legendMode="overlay"
       />
     );
   } else if (
@@ -2313,6 +2348,16 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
             {detailChartContent}
           </View>
         </ComponentErrorBoundary>
+        {/* TEMP (registry spike) — do not merge. */}
+        {isAdvancedChartEnabled && (
+          <IndicatorBar
+            activeIndicators={spikeIndicators}
+            onIndicatorToggle={handleSpikeIndicatorToggle}
+            toggleIndicators={PERPS_SPIKE_TOGGLE_INDICATORS}
+            isScrollable
+            showMAPicker={false}
+          />
+        )}
       </View>
 
       {/* Price Deviation Warning - outside chart section so px-4 isn't doubled with section padding */}
