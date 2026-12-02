@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React from 'react';
 import { Pressable, TouchableOpacity } from 'react-native';
 import BigNumber from 'bignumber.js';
 import { Skeleton } from '../../../../../component-library/components-temp/Skeleton';
@@ -28,6 +28,7 @@ import { moneyFormatUsd } from '../../utils/moneyFormatFiat';
 import { isPositiveNumberOrZero } from '../../utils/number';
 import { MoneyBalanceDisplayState } from '../../types';
 import { useTheme } from '../../../../../util/theme';
+import usePrevious from '../../../../hooks/usePrevious';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 
 const BALANCE_PLACEHOLDER = moneyFormatUsd(new BigNumber(0));
@@ -87,16 +88,11 @@ const MoneyBalanceSummary = ({
 }: MoneyBalanceSummaryProps) => {
   const { colors } = useTheme();
   const tw = useTailwind();
-  const previousPrivacyMode = useRef(privacyMode);
-  const previousDisplayKind = useRef(displayState.kind);
+  const previousPrivacyMode = usePrevious(privacyMode);
+  const previousDisplayKind = usePrevious(displayState.kind);
   const skipBalanceAnimation =
-    (previousPrivacyMode.current && !privacyMode) ||
-    previousDisplayKind.current === 'unavailable';
-
-  useEffect(() => {
-    previousPrivacyMode.current = privacyMode;
-    previousDisplayKind.current = displayState.kind;
-  }, [privacyMode, displayState.kind]);
+    (Boolean(previousPrivacyMode) && !privacyMode) ||
+    previousDisplayKind === 'unavailable';
 
   // APY + mUSD label stays visible alongside the balance and in the
   // unavailable states (dash / last known figure).
@@ -175,10 +171,14 @@ const MoneyBalanceSummary = ({
       </Box>
     ) : undefined;
 
-  const wrapPressable = (content: React.ReactNode) =>
+  const wrapPressable = (
+    content: React.ReactNode,
+    accessibilityLabel?: string,
+  ) =>
     onBalancePress ? (
       <TouchableOpacity
         onPress={onBalancePress}
+        accessibilityLabel={accessibilityLabel}
         accessibilityRole="button"
         accessibilityHint={strings(
           privacyMode ? 'money.balance_show_hint' : 'money.balance_hide_hint',
@@ -191,20 +191,40 @@ const MoneyBalanceSummary = ({
       content
     );
 
+  const renderHiddenBalance = (value: string, testID: string) => (
+    <SensitiveText
+      variant={TextVariant.AmountDisplayLg}
+      fontFamily={FontFamily.Hero}
+      isHidden
+      length={SensitiveTextLength.Long}
+      testID={testID}
+    >
+      {value}
+    </SensitiveText>
+  );
+
   const renderBalanceSlot = () => {
     switch (displayState.kind) {
       case 'balance':
-        if (animateBalance && !privacyMode) {
-          return wrapPressable(
-            <AnimatedBalanceText
-              accessible={!onBalancePress}
-              animated={!skipBalanceAnimation}
-              isLoading={false}
-              loadingValue={BALANCE_PLACEHOLDER}
-              testID={MoneyBalanceSummaryTestIds.BALANCE}
-              value={displayState.value}
-            />,
-          );
+        if (animateBalance) {
+          return privacyMode
+            ? wrapPressable(
+                renderHiddenBalance(
+                  displayState.value,
+                  MoneyBalanceSummaryTestIds.BALANCE,
+                ),
+              )
+            : wrapPressable(
+                <AnimatedBalanceText
+                  accessible={!onBalancePress}
+                  animated={!skipBalanceAnimation}
+                  isLoading={false}
+                  loadingValue={BALANCE_PLACEHOLDER}
+                  testID={MoneyBalanceSummaryTestIds.BALANCE}
+                  value={displayState.value}
+                />,
+                displayState.value,
+              );
         }
         return wrapPressable(
           <SensitiveText
@@ -219,25 +239,22 @@ const MoneyBalanceSummary = ({
         );
       case 'loading':
         if (animateBalance) {
-          return privacyMode ? (
-            <SensitiveText
-              variant={TextVariant.AmountDisplayLg}
-              fontFamily={FontFamily.Hero}
-              isHidden
-              length={SensitiveTextLength.Long}
-              testID={MoneyBalanceSummaryTestIds.BALANCE_LOADING}
-            >
-              {BALANCE_PLACEHOLDER}
-            </SensitiveText>
-          ) : (
-            <AnimatedBalanceText
-              animated={!skipBalanceAnimation}
-              isLoading
-              loadingValue={BALANCE_PLACEHOLDER}
-              testID={MoneyBalanceSummaryTestIds.BALANCE_LOADING}
-              value={BALANCE_PLACEHOLDER}
-            />
-          );
+          return privacyMode
+            ? renderHiddenBalance(
+                BALANCE_PLACEHOLDER,
+                MoneyBalanceSummaryTestIds.BALANCE_LOADING,
+              )
+            : wrapPressable(
+                <AnimatedBalanceText
+                  accessible={!onBalancePress}
+                  animated={!skipBalanceAnimation}
+                  isLoading
+                  loadingValue={BALANCE_PLACEHOLDER}
+                  testID={MoneyBalanceSummaryTestIds.BALANCE_LOADING}
+                  value={BALANCE_PLACEHOLDER}
+                />,
+                BALANCE_PLACEHOLDER,
+              );
         }
         return (
           <Skeleton

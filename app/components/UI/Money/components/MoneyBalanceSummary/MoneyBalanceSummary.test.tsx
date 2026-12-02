@@ -408,28 +408,53 @@ describe('MoneyBalanceSummary', () => {
       ).toHaveTextContent('•'.repeat(12));
     });
 
-    it('rolls from the loading placeholder to the balance', () => {
+    it('rolls from the loading placeholder to the balance without remounting', () => {
+      const onBalancePress = jest.fn();
       const { getByTestId, getByText, queryByText, rerender } = render(
         <MoneyBalanceSummary
           animateBalance
           apy={4}
           displayState={{ kind: 'loading' }}
+          onBalancePress={onBalancePress}
         />,
       );
+
+      expect(
+        getByTestId(MoneyBalanceSummaryTestIds.BALANCE_PRESSABLE),
+      ).toBeOnTheScreen();
 
       rerender(
         <MoneyBalanceSummary
           animateBalance
           apy={4}
           displayState={balanceState('$123.45')}
+          onBalancePress={onBalancePress}
         />,
       );
 
+      expect(
+        getByTestId(MoneyBalanceSummaryTestIds.BALANCE_PRESSABLE),
+      ).toBeOnTheScreen();
       expect(getByTestId(MoneyBalanceSummaryTestIds.BALANCE)).toHaveTextContent(
         '$123.45',
       );
       expect(getByText('123.45')).toBeOnTheScreen();
       expect(queryByText('$123.45')).toBeNull();
+    });
+
+    it('labels the pressable balance with the amount', () => {
+      const { getByTestId } = render(
+        <MoneyBalanceSummary
+          animateBalance
+          apy={4}
+          displayState={balanceState('$123.45')}
+          onBalancePress={jest.fn()}
+        />,
+      );
+
+      expect(
+        getByTestId(MoneyBalanceSummaryTestIds.BALANCE_PRESSABLE),
+      ).toHaveProp('accessibilityLabel', '$123.45');
     });
 
     it('rolls to a later balance change', () => {
