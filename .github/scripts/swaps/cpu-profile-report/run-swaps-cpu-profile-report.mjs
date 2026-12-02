@@ -3,7 +3,7 @@
  * scheduled runs and downloads their artifacts with `gh` (needs GH_TOKEN), and
  * writes the weekly summary and the Slack post to `$OUT_DIR`; the workflow posts it.
  * With LITELLM_API_KEY set, each flagged scenario also gets
- * an AI audit; an audit that fails is noted in the full report and never fails the job.
+ * an AI audit (AUDIT_ALL=true audits every scenario); an audit that fails is noted in the full report and never fails the job.
  */
 
 import { execFileSync } from 'node:child_process';
@@ -170,7 +170,8 @@ async function askModel(apiKey, system, prompt) {
       `LiteLLM ${response.status}: ${(await response.text()).slice(0, 200)}`,
     );
   }
-  const { choices = [] } = await response.json();
+  const { choices = [], usage } = await response.json();
+  console.log(`[audit] usage ${JSON.stringify(usage)}`);
   const { message, finish_reason: finishReason } = choices[0] || {};
   const text = message?.content?.trim();
   if (!text || finishReason === 'length') {
@@ -195,7 +196,7 @@ async function aiAudit(apiKey, scenario, comparison, report) {
       )
       .join('\n\n');
     const prompt = [
-      `The weekly Swaps CPU profile report flagged "${scenario.label}": its widest-span median is ${comparison.text}. Audit run ${report.meta.runId}, the run closest to this week's median, built from commit ${report.meta.headSha}.`,
+      `The weekly Swaps CPU profile report ${comparison.flagged ? 'flagged' : 'was asked to audit'} "${scenario.label}": its widest-span median is ${comparison.text}. Audit run ${report.meta.runId}, the run closest to this week's median, built from commit ${report.meta.headSha}.`,
       "The profile is already symbolicated and parsed. Below are the bundled analyzer's output for each Hermes segment and the source around the widest swaps frames. Start at step 4 of the workflow, and leave out the title heading.",
       `## Analyzer output\n\n\`\`\`json\n${JSON.stringify(segments)}\n\`\`\``,
       `## Source\n\n${hotSource(segments, report.meta.headSha)}`,
@@ -209,13 +210,13 @@ async function aiAudit(apiKey, scenario, comparison, report) {
   }
 }
 
-async function auditFlagged(apiKey, scenarios, baseline, reports) {
+async function auditFlagged(apiKey, scenarios, baseline, reports, all) {
   const audits = {};
   for (const scenario of scenarios) {
     const { label, summary } = scenario;
     const comparison =
       summary.widestSpanMs && compareWithBaseline(summary, label, baseline);
-    if (apiKey && comparison?.flagged) {
+    if (apiKey && comparison && (comparison.flagged || all)) {
       audits[label] = await aiAudit(
         apiKey,
         scenario,
@@ -298,6 +299,7 @@ async function main() {
       scenarios,
       baseline,
       reports,
+      env.AUDIT_ALL === 'true',
     ),
   };
   fs.writeFileSync(
