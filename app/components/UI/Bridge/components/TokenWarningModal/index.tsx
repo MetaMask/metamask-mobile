@@ -210,7 +210,7 @@ const TokenWarningModalSheet = ({
                   name={IconName.Error}
                   size={IconSize.Md}
                   color={IconColor.ErrorDefault}
-                  twClassName="mt-1"
+                  className="mt-1"
                 />
                 <Text
                   variant={TextVariant.BodyMd}
