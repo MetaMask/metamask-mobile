@@ -12218,11 +12218,9 @@
     "card_button_enabled_toast": "You can now sign up for MetaMask Card!",
     "card_button_already_enabled_toast": "You already have a MetaMask Card linked to this account.",
     "add_funds_bottomsheet": {
+      "title": "Add funds",
       "deposit": "Fund with cash",
-      "deposit_description": "Low-cost card or bank transfer",
-      "swap": "Fund with crypto",
-      "swap_description": "Swap tokens into {{symbol}} on {{chainName}}",
-      "select_method": "Select method"
+      "swap": "Fund with crypto"
     },
     "password_bottomsheet": {
       "title": "Enter password",
