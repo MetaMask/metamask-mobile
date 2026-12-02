@@ -439,21 +439,33 @@ function enrichLocalActivityKind(
     };
   }
 
-  const hasPredictDeposit = nested.some(
-    (call) =>
-      call.type === TransactionType.predictDeposit ||
-      call.type === TransactionType.predictDepositAndOrder,
-  );
+  const isTopLevelPredictDeposit = hasTransactionType(initialTransaction, [
+    TransactionType.predictKalshiDeposit,
+  ]);
+  const hasPredictDeposit =
+    isTopLevelPredictDeposit ||
+    nested.some(
+      (call) =>
+        call.type === TransactionType.predictDeposit ||
+        call.type === TransactionType.predictDepositAndOrder ||
+        call.type === TransactionType.predictKalshiDeposit,
+    );
   const hasPredictWithdraw = nested.some(
     (call) => call.type === TransactionType.predictWithdraw,
   );
   if (hasPredictDeposit || hasPredictWithdraw) {
-    const fundsTx = nested.find((call) =>
-      hasPredictDeposit
-        ? call.type === TransactionType.predictDeposit ||
-          call.type === TransactionType.predictDepositAndOrder
-        : call.type === TransactionType.predictWithdraw,
-    );
+    const fundsTx = isTopLevelPredictDeposit
+      ? {
+          to: initialTransaction.txParams.to,
+          data: initialTransaction.txParams.data,
+        }
+      : nested.find((call) =>
+          hasPredictDeposit
+            ? call.type === TransactionType.predictDeposit ||
+              call.type === TransactionType.predictDepositAndOrder ||
+              call.type === TransactionType.predictKalshiDeposit
+            : call.type === TransactionType.predictWithdraw,
+        );
 
     return {
       ...activity,
