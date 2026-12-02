@@ -58,8 +58,10 @@ describeForPlatforms('ManageAccounts hardware wallet rows', () => {
     expect(within(qrRow).getByText(qrGroup.metadata.name)).toBeOnTheScreen();
     // The Appium case also counted both groups once in the account list
     // (`assertAccountCount(name, 1)`, the second one with an exact match).
-    expect(getAllByText('QR Account 1')).toHaveLength(1);
-    expect(getAllByText('Account 2', { exact: true })).toHaveLength(1);
+    expect(getAllByText(qrGroup.metadata.name)).toHaveLength(1);
+    expect(
+      getAllByText(account2Group.metadata.name, { exact: true }),
+    ).toHaveLength(1);
     expect(
       getByTestId(getManageAccountRowId(account2Group.id)),
     ).toBeOnTheScreen();
