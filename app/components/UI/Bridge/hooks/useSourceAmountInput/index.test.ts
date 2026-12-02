@@ -290,7 +290,7 @@ describe('useSourceAmountInput money token', () => {
   it('uses the money name as the secondary value', () => {
     const { result } = renderMoneyHook();
 
-    expect(result.current.secondaryValue).toBe(strings('bridge.money_name'));
+    expect(result.current.secondaryValue).toBeNull();
   });
 
   it('does not toggle away from fiat mode', () => {

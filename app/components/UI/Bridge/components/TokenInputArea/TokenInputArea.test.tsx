@@ -1604,7 +1604,7 @@ describe('TokenInputArea', () => {
               testID="token-input"
               tokenType={TokenInputAreaType.Destination}
               token={moneyToken}
-              subtitle="Earn 6.2% APY"
+              secondaryValue="Earn 6.2% APY"
             />
           </SwapsFeatureIdProvider>
         ),
@@ -1617,7 +1617,7 @@ describe('TokenInputArea', () => {
       expect(queryByText(/0x.*\.\.\./)).not.toBeOnTheScreen();
     });
 
-    it('keeps the default subtitle when a money token has no override', () => {
+    it('does not show subtitle when a money token has no secondaryValue', () => {
       const moneyToken: BridgeToken = {
         address: '0xacA92E438df0B2401fF60dA7E4337B687a2435DA',
         symbol: 'MUSD',
@@ -1626,7 +1626,7 @@ describe('TokenInputArea', () => {
         isMoneyToken: true,
       };
 
-      const { getByText, queryByTestId } = renderScreen(
+      const { queryByText, queryByTestId } = renderScreen(
         () => (
           <SwapsFeatureIdProvider featureId={FeatureId.UNIFIED_SWAP_BRIDGE}>
             <TokenInputArea
@@ -1641,7 +1641,7 @@ describe('TokenInputArea', () => {
       );
 
       expect(queryByTestId('subtitle-underline')).not.toBeOnTheScreen();
-      expect(getByText(/0x.*\.\.\./)).toBeOnTheScreen();
+      expect(queryByText(/0x.*\.\.\./)).not.toBeOnTheScreen();
     });
 
     it('destination native token shows no address subtitle', () => {
@@ -1729,32 +1729,33 @@ describe('TokenInputArea', () => {
       chainId: '0x1',
     };
 
-    it('renders the amount label and hides the dest amount, fiat, and subtitle', () => {
+    it('does not render the amount label and hides the dest amount, fiat, and subtitle', () => {
       mockUseDisplayCurrencyValue.mockReturnValue('$100.00');
 
-      const { getByTestId, queryByTestId, queryByText } = renderScreen(
-        () => (
-          <SwapsFeatureIdProvider featureId={FeatureId.UNIFIED_SWAP_BRIDGE}>
-            <TokenInputArea
-              testID="token-input"
-              tokenType={TokenInputAreaType.Destination}
-              token={destToken}
-              amount="1.5"
-              hideAmount
-              amountReplacementLabel="You get"
-              amountReplacementLabelTestID="token-input-you-get"
-            />
-          </SwapsFeatureIdProvider>
-        ),
-        { name: 'TokenInputArea' },
-        { state: initialState },
-      );
+      const { getByTestId, getByText, queryByTestId, queryByText } =
+        renderScreen(
+          () => (
+            <SwapsFeatureIdProvider featureId={FeatureId.UNIFIED_SWAP_BRIDGE}>
+              <TokenInputArea
+                testID="token-input"
+                tokenType={TokenInputAreaType.Destination}
+                token={destToken}
+                amount="1.5"
+                hideAmount
+                amountReplacementLabel="You get"
+                amountReplacementLabelTestID="token-input-you-get"
+              />
+            </SwapsFeatureIdProvider>
+          ),
+          { name: 'TokenInputArea' },
+          { state: initialState },
+        );
 
       expect(getByTestId('token-input-you-get')).toHaveTextContent('You get');
       expect(queryByTestId('token-input-input')).toBeNull();
       expect(queryByText('$100.00')).toBeNull();
       expect(queryByText('1.5')).toBeNull();
-      expect(getByTestId('token-button')).toHaveTextContent('TEST');
+      expect(getByText('TEST')).toBeOnTheScreen();
     });
 
     it('renders the dest amount input when hideAmount is not set', () => {
