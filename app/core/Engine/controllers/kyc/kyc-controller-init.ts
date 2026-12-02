@@ -16,6 +16,8 @@ import {
 } from './event-handlers/analytics';
 import { sumsubLauncher } from './sumSubLauncher';
 
+export const KYC_PROVIDER_FLOW_MAX_LIFETIME_MS = 15 * 60 * 1000; // 15 minutes
+
 /**
  * Initialize the KycController.
  *
@@ -48,6 +50,7 @@ export const kycControllerInit: MessengerClientInitFunction<
       startTime: request.startTime,
       tags: request.tags,
       op: request.op,
+      maxLifetimeMs: KYC_PROVIDER_FLOW_MAX_LIFETIME_MS,
     };
 
     // The launch has already finished. Record it as its own transaction and

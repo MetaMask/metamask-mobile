@@ -2,7 +2,10 @@ import { buildMessengerClientInitRequestMock } from '../../utils/test-utils';
 import { ExtendedMessenger } from '../../../ExtendedMessenger';
 import { getKycControllerMessenger } from '../../messengers/kyc/kyc-controller-messenger';
 import { MessengerClientInitRequest } from '../../types';
-import { kycControllerInit } from './kyc-controller-init';
+import {
+  KYC_PROVIDER_FLOW_MAX_LIFETIME_MS,
+  kycControllerInit,
+} from './kyc-controller-init';
 import {
   handleKycStatusChangedForMetrics,
   handleVerificationStatusChangedForMetrics,
@@ -167,6 +170,7 @@ describe('kycControllerInit', () => {
       tags: { feature: 'kyc', result: 'submitted' },
       op: 'kyc.operation',
       forceTransaction: true,
+      maxLifetimeMs: KYC_PROVIDER_FLOW_MAX_LIFETIME_MS,
     });
     expect(endTrace).toHaveBeenCalledWith({
       name: TraceName.KycProviderFlow,
