@@ -160,6 +160,7 @@ export class MfaRecoveryService {
   readonly #recoverySecretHashStore: RecoverySecretHashStore;
 
   #localLock: Promise<void> = Promise.resolve();
+  #setUpInFlight = false;
 
   constructor(options: MfaRecoveryServiceOptions) {
     this.#messenger = options.messenger;
@@ -377,19 +378,39 @@ export class MfaRecoveryService {
    * registration is read with SIWE, never overwritten. The current password
    * still unlocks the wallet. Does nothing when the vault is already sealed.
    * The caller must verify the user first.
+   *
+   * @throws {MfaRecoveryControllerError} `setup_in_progress` when another
+   * setUp call on this device is still running.
    */
   async setUp({
     approvalOperation,
     requirePasskey = false,
   }: MfaRecoverySetupOptions): Promise<MfaRecoverySetupResult> {
+    if (this.#setUpInFlight) {
+      throw new MfaRecoveryControllerError(
+        'MFA recovery setup is already in progress',
+        'setup_in_progress',
+      );
+    }
     if (this.#seedlessState().envelope) {
       return 'already_enabled';
     }
 
+    this.#setUpInFlight = true;
+    try {
+      return await this.#runSetUp(approvalOperation, requirePasskey);
+    } finally {
+      this.#setUpInFlight = false;
+    }
+  }
+
+  async #runSetUp(
+    approvalOperation: MfaRecoverySetupOptions['approvalOperation'],
+    requirePasskey: boolean,
+  ): Promise<MfaRecoverySetupResult> {
     const address = await this.getSiweAddress();
 
     return await this.#withRecoveryLock<MfaRecoverySetupResult>(async () => {
-      // A concurrent setUp may have sealed the vault while this one waited.
       if (this.#seedlessState().envelope) {
         return 'already_enabled';
       }

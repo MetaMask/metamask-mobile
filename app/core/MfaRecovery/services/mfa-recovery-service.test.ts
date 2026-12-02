@@ -710,7 +710,7 @@ describe('MfaRecoveryService', () => {
       expect(controller.releaseLock).toHaveBeenCalledTimes(1);
     });
 
-    it('serializes overlapping setUp calls so the second sees the sealed vault', async () => {
+    it('rejects an overlapping setUp call while the first is still in progress', async () => {
       const seedless = createSeedless();
       const hashStore = createHashStore();
       const { service, controller } = createSetUpService({
@@ -732,9 +732,10 @@ describe('MfaRecoveryService', () => {
 
       const first = service.setUp({ approvalOperation: OPERATION });
       await registerEntered;
-      const second = service.setUp({ approvalOperation: OPERATION });
-      await Promise.resolve();
-      await Promise.resolve();
+
+      await expect(
+        service.setUp({ approvalOperation: OPERATION }),
+      ).rejects.toMatchObject({ code: 'setup_in_progress' });
 
       expect(controller.acquireLock).toHaveBeenCalledTimes(1);
       expect(controller.getIdentifiers).toHaveBeenCalledTimes(1);
@@ -742,14 +743,12 @@ describe('MfaRecoveryService', () => {
       expect(controller.register).toHaveBeenCalledTimes(1);
 
       releaseRegister();
-      const [firstResult, secondResult] = await Promise.all([first, second]);
+      await expect(first).resolves.toBe('enabled');
 
-      expect(firstResult).toBe('enabled');
-      expect(secondResult).toBe('already_enabled');
       expect(hashStore.save).toHaveBeenCalledTimes(1);
       expect(controller.register).toHaveBeenCalledTimes(1);
       expect(seedless.migrateToEnvelope).toHaveBeenCalledTimes(1);
-      expect(controller.releaseLock).toHaveBeenCalledTimes(2);
+      expect(controller.releaseLock).toHaveBeenCalledTimes(1);
     });
 
     it('preserves the saved secret hash across overlapping setUp calls when the first fails before sealing', async () => {
@@ -814,11 +813,12 @@ describe('MfaRecoveryService', () => {
 
       const first = service.setUp({ approvalOperation: OPERATION });
       await registerEntered;
-      const second = service.setUp({ approvalOperation: OPERATION });
       releaseRegister();
 
       await expect(first).rejects.toBe(interruptError);
-      await expect(second).resolves.toBe('enabled');
+      await expect(
+        service.setUp({ approvalOperation: OPERATION }),
+      ).resolves.toBe('enabled');
       expect(hashStore.save).toHaveBeenCalledTimes(1);
       expect(controller.register).toHaveBeenCalledTimes(1);
       expect(sealedSecret).toStrictEqual(escrowSecret);
