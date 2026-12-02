@@ -1,4 +1,5 @@
 import {
+  act,
   renderHook,
   type RenderHookResult,
 } from '@testing-library/react-hooks';
@@ -14,6 +15,7 @@ import {
   selectCardHomeDataFetchedThisSession,
 } from '../../../../selectors/cardController';
 import {
+  cardMoneySyncSessionStartedAt,
   resetMoneyFlowCardSyncForTests,
   useCardHomeData,
 } from './useCardHomeData';
@@ -532,9 +534,12 @@ describe('useCardHomeData', () => {
     };
 
     const flow = (
-      confirmedAt: number,
+      offsetMs: number,
       address = '0xWalletAddr',
-    ): PersistedLocalMoneyFlow => ({ address, confirmedAt });
+    ): PersistedLocalMoneyFlow => ({
+      address,
+      confirmedAt: cardMoneySyncSessionStartedAt + offsetMs,
+    });
 
     const renderWithFlow = (
       lastLocalMoneyFlow: PersistedLocalMoneyFlow | number | null,
@@ -629,6 +634,33 @@ describe('useCardHomeData', () => {
       renderWithFlow(1_000);
 
       expect(mockFetchCardHomeData).not.toHaveBeenCalled();
+    });
+
+    it('does not force a refresh for a Money flow confirmed before this process', () => {
+      renderWithFlow(flow(-60_000));
+
+      expect(mockFetchCardHomeData).not.toHaveBeenCalled();
+    });
+
+    it('retries a failed refresh and only skips it once one succeeds', async () => {
+      mockFetchCardHomeData
+        .mockRejectedValueOnce(new Error('network'))
+        .mockResolvedValueOnce(undefined);
+
+      renderWithFlow(flow(1_000));
+
+      await act(async () => {
+        await Promise.resolve();
+        await Promise.resolve();
+      });
+
+      expect(mockFetchCardHomeData).toHaveBeenCalledTimes(2);
+      expect(mockFetchCardHomeData).toHaveBeenNthCalledWith(1, { force: true });
+      expect(mockFetchCardHomeData).toHaveBeenNthCalledWith(2, { force: true });
+
+      renderWithFlow(flow(1_000));
+
+      expect(mockFetchCardHomeData).toHaveBeenCalledTimes(2);
     });
   });
 });
