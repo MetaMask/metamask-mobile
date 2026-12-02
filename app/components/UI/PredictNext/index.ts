@@ -16,6 +16,8 @@ export {
 export {
   selectPredictAvailability,
   usePredictAvailability,
+  usePredictRegionRestriction,
+  type PredictRegionRestriction,
 } from './availability';
 export { PredictEventProperties, PredictEventValues } from './analytics';
 export {
