@@ -384,8 +384,10 @@ describe('PredictPortfolioScreen', () => {
     const view = renderPredictPortfolioScreen({ venueId: KALSHI_VENUE_ID });
     await view.findByTestId(PredictPortfolioScreenTestIds.BALANCE_VALUE);
 
+    // The Positions panel swaps its loading placeholders for the empty state
+    // once its own read settles.
     fireEvent.press(
-      view.getByTestId(PredictPortfolioScreenTestIds.BROWSE_MARKETS),
+      await view.findByTestId(PredictPortfolioScreenTestIds.BROWSE_MARKETS),
     );
 
     expect(await view.findByTestId(PredictHomeTestIds.HOME)).toBeOnTheScreen();
@@ -1180,12 +1182,20 @@ describe('PredictPortfolioScreen', () => {
       initialTab: 'activity',
     });
 
-    expect(
-      await view.findByTestId(
-        PredictPortfolioScreenTestIds.ACTIVITY_SETTLEMENTS_DEGRADED,
+    await waitFor(() =>
+      expect(
+        view.getByTestId(
+          PredictPortfolioScreenTestIds.ACTIVITY_SETTLEMENTS_DEGRADED,
+        ),
+      ).toHaveTextContent(
+        'Settlements are unavailable in this demo environment. Your trades are still shown.',
       ),
-    ).toHaveTextContent(
-      'Settlements are unavailable in this demo environment. Your trades are still shown.',
+    );
+    // The Balance section settles on its own Summary read.
+    await waitFor(() =>
+      expect(
+        view.getByTestId(PredictPortfolioScreenTestIds.BALANCE_VALUE),
+      ).toBeOnTheScreen(),
     );
     expect(
       view.getByTestId(
@@ -1194,9 +1204,6 @@ describe('PredictPortfolioScreen', () => {
     ).toBeOnTheScreen();
     expect(
       view.getByTestId(PredictPortfolioScreenTestIds.ACTIVITY_ROW),
-    ).toBeOnTheScreen();
-    expect(
-      view.getByTestId(PredictPortfolioScreenTestIds.BALANCE_VALUE),
     ).toBeOnTheScreen();
     expect(
       view.queryByTestId(PredictPortfolioScreenTestIds.ACTIVITY_ERROR),
@@ -1321,10 +1328,12 @@ describe('PredictPortfolioScreen', () => {
     const view = renderPredictPortfolioScreen({ venueId: KALSHI_VENUE_ID });
 
     await view.findByTestId(PredictPortfolioScreenTestIds.POSITIONS_ERROR);
-    // The Summary stays independently loaded.
-    expect(
-      view.getByTestId(PredictPortfolioScreenTestIds.BALANCE_VALUE),
-    ).toBeOnTheScreen();
+    // The Summary stays independently loaded; wait for its own read.
+    await waitFor(() =>
+      expect(
+        view.getByTestId(PredictPortfolioScreenTestIds.BALANCE_VALUE),
+      ).toBeOnTheScreen(),
+    );
 
     mockPredictNextMessenger((action: string) => {
       if (action === 'PredictPortfolioService:getPositions') {
