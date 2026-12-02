@@ -5,6 +5,7 @@ import {
   HardwareWalletConnectionState,
   ConnectionStatus,
   ErrorCode,
+  HardwareWalletError,
 } from '@metamask/hw-wallet-sdk';
 
 import { HardwareWalletAdapter } from '../types';
@@ -49,6 +50,11 @@ interface UseDeviceConnectionFlowResult {
   closeFlow: () => void;
   handleConnectionSuccess: () => void;
 }
+
+/** Whether the keyring's rebind guard rejected the device being connected. */
+const isDeviceMultipleConnected = (error: unknown): boolean =>
+  HardwareWalletError.isHardwareWalletError(error) &&
+  error.code === ErrorCode.DeviceMultipleConnected;
 
 /**
  * Reject connecting a Ledger device when a different Ledger is already bound.
@@ -174,7 +180,18 @@ export const useDeviceConnectionFlow = ({
       },
       targetDeviceId: string,
     ): Promise<boolean> => {
-      const isReady = await adapter.ensureDeviceReady(targetDeviceId);
+      let isReady: boolean;
+      try {
+        isReady = await adapter.ensureDeviceReady(targetDeviceId);
+      } catch (error) {
+        if (isDeviceMultipleConnected(error)) {
+          // The keyring rejected this device (the connect pre-check may have
+          // failed open). Forget it so a retry re-scans, not re-targets it.
+          setters.setDeviceId(null);
+          lastDeviceIdRef.current = null;
+        }
+        throw error;
+      }
       if (!flowActiveRef.current) {
         // closeFlow ran while we awaited — do not surface Ready / AppNotOpen.
         return false;
@@ -204,7 +221,7 @@ export const useDeviceConnectionFlow = ({
       }
       return isReady;
     },
-    [updateConnectionState, flowActiveRef],
+    [setters, updateConnectionState, flowActiveRef],
   );
 
   const runReadinessCheck = useCallback(
