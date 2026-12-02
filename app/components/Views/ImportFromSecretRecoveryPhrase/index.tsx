@@ -338,9 +338,7 @@ const ImportFromSecretRecoveryPhrase = () => {
         ? current
         : qrSyncMnemonic.split(SPACE_CHAR),
     );
-    setCurrentStep((step) =>
-      step === 0 ? QR_SYNC_IMPORT_SUMMARY_STEP : step,
-    );
+    setCurrentStep((step) => (step === 0 ? QR_SYNC_IMPORT_SUMMARY_STEP : step));
   }, [isQrSyncImport, qrSyncMnemonic]);
 
   // Ownership marker: this screen is also reachable outside onboarding (e.g. the QR device-sync
