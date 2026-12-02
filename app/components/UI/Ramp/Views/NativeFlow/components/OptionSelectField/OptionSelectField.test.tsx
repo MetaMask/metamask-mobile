@@ -68,6 +68,12 @@ describe('OptionSelectField', () => {
     expect(getByText('Required')).toBeOnTheScreen();
   });
 
+  it('exposes the error text as an alert for screen readers', () => {
+    const { getByRole } = renderField({ error: 'Required' });
+
+    expect(getByRole('alert')).toHaveTextContent('Required');
+  });
+
   it('does not render error text without an error', () => {
     const { queryByText } = renderField();
 

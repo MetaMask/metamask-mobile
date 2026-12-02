@@ -3,17 +3,8 @@
  */
 
 import React, { useCallback, useMemo, useState } from 'react';
-import { View } from 'react-native';
-import {
-  Text,
-  TextVariant,
-  Label,
-  TextField,
-} from '@metamask/design-system-react-native';
-import { useStyles } from '../../../../hooks/useStyles';
 import { useParams } from '../../../../../util/navigation/navUtils';
 import { strings } from '../../../../../../locales/i18n';
-import { useFormatters } from '../../../../hooks/useFormatters';
 import type {
   TransakAdditionalRequirement,
   TransakBuyQuote,
@@ -22,7 +13,6 @@ import { useTransakController } from '../../hooks/useTransakController';
 import { useMicaFormRetry } from '../../hooks/useMicaFormRetry';
 import { useMicaSubmit } from '../../hooks/useMicaSubmit';
 import OptionSelectField from './components/OptionSelectField';
-import styleSheet from './SourceOfIncome.styles';
 import { KYC_STEP } from '../../utils/kycProgress';
 import MicaKycFormLayout from './MicaKycFormLayout';
 
@@ -37,8 +27,42 @@ export interface SourceOfIncomeParams {
   headlessSessionId?: string;
 }
 
+/**
+ * Submitted value for the open-ended top bucket (50K+). This is NOT the
+ * "upper bound + 1" convention the previous top bucket used ('10001'): it was
+ * explicitly specified as 50.1K, so it is submitted as '50100'.
+ */
+const MONTHLY_VOLUME_TOP_BUCKET_VALUE = '50100';
+
+// Each bounded bucket submits its upper bound as a string.
+const MONTHLY_VOLUME_RANGES: { labelKey: string; value: string }[] = [
+  {
+    labelKey: 'deposit.source_of_income.monthly_volume_0_1000',
+    value: '1000',
+  },
+  {
+    labelKey: 'deposit.source_of_income.monthly_volume_1000_5000',
+    value: '5000',
+  },
+  {
+    labelKey: 'deposit.source_of_income.monthly_volume_5000_10000',
+    value: '10000',
+  },
+  {
+    labelKey: 'deposit.source_of_income.monthly_volume_10000_25000',
+    value: '25000',
+  },
+  {
+    labelKey: 'deposit.source_of_income.monthly_volume_25000_50000',
+    value: '50000',
+  },
+  {
+    labelKey: 'deposit.source_of_income.monthly_volume_over_50000',
+    value: MONTHLY_VOLUME_TOP_BUCKET_VALUE,
+  },
+];
+
 const SourceOfIncome = (): React.JSX.Element => {
-  const { styles, theme } = useStyles(styleSheet, {});
   const { quote, quoteId, metadata, headlessSessionId } =
     useParams<SourceOfIncomeParams>();
   const {
@@ -56,18 +80,18 @@ const SourceOfIncome = (): React.JSX.Element => {
     submitError: strings('deposit.mica.sourceOfIncomeSubmitError'),
     logContext: 'SourceOfIncome',
   });
-  const { formatCurrency } = useFormatters();
 
-  const currencySymbol = useMemo(() => {
-    if (!quote?.fiatCurrency) return '';
-    // Format a zero amount and keep only the symbol (e.g. "€0.00" -> "€").
-    return formatCurrency(0, quote.fiatCurrency, {
-      currencyDisplay: 'narrowSymbol',
-    }).replace(/[0-9.,\s\u00A0]/g, '');
-  }, [formatCurrency, quote?.fiatCurrency]);
-
-  const [monthlyVolume, setMonthlyVolume] = useState('');
+  const [monthlyVolumeRange, setMonthlyVolumeRange] = useState('');
   const [sourceOfFundsType, setSourceOfFundsType] = useState('');
+
+  const monthlyVolumeOptions = useMemo(
+    () =>
+      MONTHLY_VOLUME_RANGES.map(({ labelKey, value }) => ({
+        name: strings(labelKey),
+        value,
+      })),
+    [],
+  );
 
   const sourceOfFundsOptions: { name: string; value: string }[] =
     metadata.sourceOfFundsTypeOptions ?? [];
@@ -87,12 +111,8 @@ const SourceOfIncome = (): React.JSX.Element => {
   const handleSubmit = useCallback(async () => {
     setError(null);
 
-    if (
-      !monthlyVolume ||
-      Number.isNaN(Number(monthlyVolume)) ||
-      Number(monthlyVolume) <= 0
-    ) {
-      setError(strings('deposit.mica.monthlyVolumeInvalid'));
+    if (!monthlyVolumeRange) {
+      setError(strings('deposit.mica.monthlyVolumeRequired'));
       return;
     }
     if (!sourceOfFundsType) {
@@ -101,17 +121,17 @@ const SourceOfIncome = (): React.JSX.Element => {
     }
 
     await submit(async () =>
-      submitSourceOfIncomeController(monthlyVolume, sourceOfFundsType),
+      submitSourceOfIncomeController(monthlyVolumeRange, sourceOfFundsType),
     );
   }, [
-    monthlyVolume,
+    monthlyVolumeRange,
     sourceOfFundsType,
     setError,
     submit,
     submitSourceOfIncomeController,
   ]);
 
-  const isFormValid = monthlyVolume && sourceOfFundsType;
+  const isFormValid = monthlyVolumeRange && sourceOfFundsType;
 
   return (
     <MicaKycFormLayout
@@ -137,32 +157,16 @@ const SourceOfIncome = (): React.JSX.Element => {
       isSubmitDisabled={!isFormValid}
       onSubmit={handleSubmit}
     >
-      <View>
-        <Label style={styles.fieldLabel}>
-          {strings('deposit.source_of_income.monthly_volume_label')}
-        </Label>
-        <TextField
-          testID="source-of-income-monthly-volume-input"
-          value={monthlyVolume}
-          onChangeText={setMonthlyVolume}
-          placeholder={strings(
-            'deposit.source_of_income.monthly_volume_placeholder',
-          )}
-          startAccessory={
-            currencySymbol ? (
-              <Text variant={TextVariant.BodyMd}>{currencySymbol}</Text>
-            ) : undefined
-          }
-          inputProps={{
-            keyboardType: 'numeric',
-            autoCapitalize: 'none',
-            keyboardAppearance: theme.themeAppearance,
-            accessibilityLabel: strings(
-              'deposit.source_of_income.monthly_volume_label',
-            ),
-          }}
-        />
-      </View>
+      <OptionSelectField
+        label={strings('deposit.source_of_income.monthly_volume_label')}
+        placeholder={strings(
+          'deposit.source_of_income.monthly_volume_placeholder',
+        )}
+        options={monthlyVolumeOptions}
+        selectedValue={monthlyVolumeRange}
+        onValueChange={setMonthlyVolumeRange}
+        testID="source-of-income-monthly-volume-select"
+      />
 
       <OptionSelectField
         label={strings('deposit.source_of_income.source_of_funds_label')}
