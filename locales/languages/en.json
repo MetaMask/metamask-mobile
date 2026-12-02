@@ -1890,6 +1890,12 @@
       "error": "Couldn't load traders",
       "retry": "Try again"
     },
+    "trader_search": {
+      "open_search": "Search traders",
+      "placeholder": "Search traders",
+      "empty_title": "No traders found",
+      "empty_description": "Try a different handle or display name."
+    },
     "win_rate_tag": "{{winRate}} WR",
     "mute": {
       "on_accessibility_label": "Notifications on. Tap to mute this trader",
