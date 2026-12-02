@@ -47,7 +47,7 @@ const AlsoIncludedRow = ({ item, testID }: AlsoIncludedRowProps) => (
           {strings(item.titleKey)}
         </Text>
         {item.badgeKey ? (
-          <Tag twClassName="self-center" severity={TagSeverity.Neutral}>
+          <Tag className="self-center" severity={TagSeverity.Neutral}>
             {strings(item.badgeKey)}
           </Tag>
         ) : null}

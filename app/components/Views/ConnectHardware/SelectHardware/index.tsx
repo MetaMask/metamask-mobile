@@ -162,7 +162,7 @@ const SelectHardwareWallet = () => {
         <Icon
           name={IconName.QrCode}
           size={IconSize.Md}
-          twClassName={qrIconClassName}
+          className={qrIconClassName}
         />,
       ),
     },
