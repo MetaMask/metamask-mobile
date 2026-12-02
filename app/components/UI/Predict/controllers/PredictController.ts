@@ -2364,9 +2364,13 @@ export class PredictController extends BaseController<
 
       const cachedBalanceEntry = this.state.balances[signer.address];
       const cachedBalance = cachedBalanceEntry?.balance ?? 0;
-      // Without a known finite baseline, an optimistic delta would produce a
-      // bogus (possibly negative or NaN) balance — leave the cache untouched
-      // so the next read fetches the real value from chain instead.
+      // Without a known finite baseline, leave the cache untouched so the next
+      // read fetches from chain. When a finite entry already exists and an
+      // optimistic write is skipped (e.g. non-finite/zero fill or non-finite
+      // fee), `getBalance` keeps serving that pre-trade balance until its
+      // `validUntil` expires (~1s for a real fetch, or up to
+      // OPTIMISTIC_BALANCE_MAX_AGE_MS after an earlier optimistic write) rather
+      // than risking a `NaN` write that renders as `$0.00`.
       const hasBalanceBaseline =
         cachedBalanceEntry !== undefined &&
         Number.isFinite(cachedBalanceEntry.balance);
@@ -2377,21 +2381,22 @@ export class PredictController extends BaseController<
           const totalFee = previewWithFeePolicy.fees?.totalFee ?? 0;
           realAmountUsd = parseFloat(spentAmount);
           realSharePrice = parseFloat(spentAmount) / parseFloat(receivedAmount);
+          const rawNextBalance = cachedBalance - (realAmountUsd + totalFee);
+          const nextBalance = Math.max(0, rawNextBalance);
 
           if (
             hasBalanceBaseline &&
             Number.isFinite(realAmountUsd) &&
-            realAmountUsd > 0
+            realAmountUsd > 0 &&
+            Number.isFinite(rawNextBalance) &&
+            Number.isFinite(nextBalance)
           ) {
             // Optimistically update balance. Held until a confirmed
             // transaction event clears it, capped so it can't outlive
             // on-chain settlement.
             this.update((state) => {
               state.balances[signer.address] = {
-                balance: Math.max(
-                  0,
-                  cachedBalance - (realAmountUsd + totalFee),
-                ),
+                balance: nextBalance,
                 validUntil: Date.now() + OPTIMISTIC_BALANCE_MAX_AGE_MS,
               };
             });
@@ -2401,22 +2406,24 @@ export class PredictController extends BaseController<
           const marketFee = previewWithFeePolicy.fees?.marketFee ?? 0;
           realAmountUsd = parseFloat(receivedAmount);
           realSharePrice = parseFloat(receivedAmount) / parseFloat(spentAmount);
-          const netAmountUsd = Math.max(
-            0,
-            realAmountUsd - serviceFee - marketFee,
-          );
+          const rawNetAmountUsd = realAmountUsd - serviceFee - marketFee;
+          const netAmountUsd = Math.max(0, rawNetAmountUsd);
+          const nextBalance = cachedBalance + netAmountUsd;
 
           if (
             hasBalanceBaseline &&
             Number.isFinite(realAmountUsd) &&
-            realAmountUsd > 0
+            realAmountUsd > 0 &&
+            Number.isFinite(rawNetAmountUsd) &&
+            Number.isFinite(netAmountUsd) &&
+            Number.isFinite(nextBalance)
           ) {
             // Optimistically update balance. Held until a confirmed
             // transaction event clears it, capped so it can't outlive
             // on-chain settlement.
             this.update((state) => {
               state.balances[signer.address] = {
-                balance: cachedBalance + netAmountUsd,
+                balance: nextBalance,
                 validUntil: Date.now() + OPTIMISTIC_BALANCE_MAX_AGE_MS,
               };
             });
@@ -4671,7 +4678,7 @@ export class PredictController extends BaseController<
         updateErrorState: false,
         traceData: () => ({ cached: wasCached }),
         onSuccess: (balance) => {
-          if (wasCached) {
+          if (wasCached || !Number.isFinite(balance)) {
             return;
           }
 
@@ -4695,11 +4702,19 @@ export class PredictController extends BaseController<
         }
 
         await this.invalidateQueryCache(this.provider.chainId);
-        return withTimeout(
+        const balance = await withTimeout(
           this.provider.getBalance({ ...params, address }),
           PREDICT_PORTFOLIO_REQUEST_TIMEOUT_MS,
           `Predict balance request timed out after ${PREDICT_PORTFOLIO_REQUEST_TIMEOUT_MS}ms`,
         );
+
+        if (!Number.isFinite(balance)) {
+          throw new Error(
+            `Invalid Predict balance returned by provider: ${balance}`,
+          );
+        }
+
+        return balance;
       },
     );
   }
