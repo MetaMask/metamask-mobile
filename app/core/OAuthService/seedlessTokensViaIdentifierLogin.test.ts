@@ -1,7 +1,9 @@
 import { AuthConnection } from './OAuthInterface';
 import Engine from '../Engine';
 import { getSeedlessTokensViaIdentifierLogin } from './seedlessTokensViaIdentifierLogin';
+import { MfaRecoveryError } from '@metamask/mfa-recovery-controller';
 import { getIdentifierLoginParentTraceContext } from './identifierLoginTraceContext';
+import { getIdentifierLoginErrorCategory } from './socialLoginAnalytics';
 import type { TraceContext } from '../../util/trace';
 
 jest.mock('../Engine', () => ({
@@ -157,10 +159,16 @@ describe('getSeedlessTokensViaIdentifierLogin', () => {
       ...keyBoundSessionFields,
     });
 
-    await expect(
-      getSeedlessTokensViaIdentifierLogin({ authConnection }),
-    ).rejects.toThrow(
-      'MFA recovery: authenticateIdentifier did not return seedlessAuthData',
+    const error = await getSeedlessTokensViaIdentifierLogin({
+      authConnection,
+    }).catch((caught: unknown) => caught);
+
+    expect(error).toMatchObject({
+      message:
+        'MFA recovery: authenticateIdentifier did not return seedlessAuthData',
+    });
+    expect(getIdentifierLoginErrorCategory(error)).toBe(
+      'identifier_validation',
     );
   });
 
@@ -172,13 +180,39 @@ describe('getSeedlessTokensViaIdentifierLogin', () => {
       }),
     );
 
-    await expect(
-      getSeedlessTokensViaIdentifierLogin({
-        authConnection,
-        expectedSeedlessUserId: 'auth-sub',
-      }),
-    ).rejects.toThrow('MFA recovery: signed in with a different account');
+    const error = await getSeedlessTokensViaIdentifierLogin({
+      authConnection,
+      expectedSeedlessUserId: 'auth-sub',
+    }).catch((caught: unknown) => caught);
+
+    expect(error).toMatchObject({
+      message: 'MFA recovery: signed in with a different account',
+    });
+    expect(getIdentifierLoginErrorCategory(error)).toBe(
+      'identifier_validation',
+    );
   });
+
+  it.each([
+    ['invalid_identifier_token', 'identifier_validation'],
+    ['invalid_seedless_auth_data', 'identifier_validation'],
+    ['incomplete_mutation', 'provider_login'],
+  ])(
+    'classifies the controller error %s as %s',
+    async (code, expectedCategory) => {
+      const controllerError = new MfaRecoveryError('controller error', code);
+      getMockMfaRecoveryController().authenticateIdentifier.mockRejectedValue(
+        controllerError,
+      );
+
+      const error = await getSeedlessTokensViaIdentifierLogin({
+        authConnection,
+      }).catch((caught: unknown) => caught);
+
+      expect(error).toBe(controllerError);
+      expect(getIdentifierLoginErrorCategory(error)).toBe(expectedCategory);
+    },
+  );
 
   it('skips the userId mismatch check when expectedSeedlessUserId is omitted', async () => {
     getMockMfaRecoveryController().authenticateIdentifier.mockResolvedValue(
@@ -198,9 +232,16 @@ describe('getSeedlessTokensViaIdentifierLogin', () => {
       }),
     );
 
-    await expect(
-      getSeedlessTokensViaIdentifierLogin({ authConnection }),
-    ).rejects.toThrow('MFA recovery: seedlessAuthData is missing idTokens');
+    const error = await getSeedlessTokensViaIdentifierLogin({
+      authConnection,
+    }).catch((caught: unknown) => caught);
+
+    expect(error).toMatchObject({
+      message: 'MFA recovery: seedlessAuthData is missing idTokens',
+    });
+    expect(getIdentifierLoginErrorCategory(error)).toBe(
+      'identifier_validation',
+    );
   });
 
   it('throws when seedlessAuthData is missing revokeToken', async () => {

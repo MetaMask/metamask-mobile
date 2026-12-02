@@ -57,9 +57,7 @@ function OpenOrderRow({
     avatar: (
       <BadgeWrapper
         position={BadgeWrapperPosition.BottomRight}
-        badge={
-          <BadgeNetwork twClassName="rounded-md" src={networkImageSource} />
-        }
+        badge={<BadgeNetwork className="rounded-md" src={networkImageSource} />}
       >
         <AvatarToken
           name={token.symbol}

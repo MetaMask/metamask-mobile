@@ -13,6 +13,7 @@ import {
 export type SocialLoginFailureErrorCategory =
   | 'provider_login'
   | 'get_auth_tokens'
+  | 'identifier_validation'
   | 'seedless_auth';
 
 const ANDROID_GOOGLE_BROWSER_FALLBACK_ERROR_CODES: ReadonlySet<OAuthErrorType> =
@@ -26,14 +27,14 @@ const ANDROID_GOOGLE_BROWSER_FALLBACK_ERROR_CODES: ReadonlySet<OAuthErrorType> =
   ]);
 
 /**
- * Android Google One Tap failures retry in the system browser. Skip terminal
- * Social Login Failed for these errors so a successful fallback is not paired
- * with a Failed event for the same attempt.
+ * Android Google One Tap failures retry in the system browser. The identifier
+ * auth provider owns that retry; this also identifies the failure of the retry
+ * itself, which Onboarding reports as a failed fallback.
  */
 export function shouldAttemptAndroidGoogleBrowserFallback(
   error: unknown,
   socialConnectionType: string,
-): boolean {
+): error is OAuthError {
   return (
     Platform.OS === 'android' &&
     socialConnectionType === AuthConnection.Google &&
@@ -95,8 +96,9 @@ export function markIdentifierLoginErrorCategory<ThrownValue>(
  * cancel / login and the auth-token exchange happen inside that call. The
  * failing step is read from {@link markIdentifierLoginErrorCategory} first;
  * unmarked auth-server errors still map to `get_auth_tokens`, since those codes
- * only come from the token exchange. Seedless authenticate is tracked
- * separately as `seedless_auth`.
+ * only come from the token exchange. Checks on what the login returned
+ * (token binding, account match) are marked `identifier_validation`. Seedless
+ * authenticate is tracked separately as `seedless_auth`.
  */
 export function getIdentifierLoginErrorCategory(
   error: unknown,

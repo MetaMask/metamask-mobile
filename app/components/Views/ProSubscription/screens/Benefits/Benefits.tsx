@@ -383,7 +383,7 @@ const Benefits = ({
             isSelected={enableTestClocks}
             onChange={setEnableTestClocks}
             testID={BenefitsTestIds.TEST_CLOCKS_CHECKBOX}
-            twClassName="items-start"
+            className="items-start"
           />
         ) : null}
 

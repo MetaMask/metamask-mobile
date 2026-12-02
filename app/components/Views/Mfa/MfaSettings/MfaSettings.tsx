@@ -139,6 +139,7 @@ const MfaSettings = () => {
       method: 'totp',
       label: getMethodLabel('totp'),
       isSetUp: activeTypes.has('totp'),
+      summary: strings('mfa.settings.on'),
     },
   ];
   const visibleRows = rows.filter(
