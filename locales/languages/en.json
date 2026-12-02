@@ -1431,10 +1431,6 @@
       "send_code": "Send code",
       "verify_phone": "Verify phone",
       "use_another_number": "Use another number",
-      "sumsub_title": "Verify your identity",
-      "sumsub_body": "Scan an ID and take a selfie with SumSub. idOS shares the result with Kalshi.",
-      "start_verification": "Start verification",
-      "sumsub_failed": "SumSub could not finish.",
       "errors": {
         "invalid_or_expired_code": "That code is wrong or has expired. Check it and try again, or send a new code.",
         "signed_request_rejected": "Kalshi couldn’t confirm this request. Try again.",
