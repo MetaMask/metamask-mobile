@@ -13,7 +13,10 @@ import Engine from '../../../../../../core/Engine';
 import { strings } from '../../../../../../../locales/i18n';
 import HeaderStandardGlass from '../../../../../../component-library/components-temp/HeaderStandardGlass';
 import { selectGlassHeadersEnabled } from '../../../../../../selectors/featureFlagController/glassHeaders';
-import type { KycCatalogDisclaimerLink } from '../../../hooks/useKycSessionDisclaimers';
+import {
+  useKycSessionDisclaimers,
+  type KycCatalogDisclaimerLink,
+} from '../../../hooks/useKycSessionDisclaimers';
 import { resolveGeoCountry } from '../../../utils/resolveGeoCountry';
 import KycVerifyIdentityV2 from '../../../Views/SumSub/VerifyIdentityV2';
 import KycPartnerTermsV2 from '../../../Views/SumSub/PartnerTermsV2';
@@ -66,10 +69,10 @@ const TermsStep = ({ onBack }: TermsStepProps) => {
   const tw = useTailwind();
   const isGlassHeader = useSelector(selectGlassHeadersEnabled);
   const { run, busy, error } = useKalshiAction();
+  // The idOS / SumSub catalog belongs to the flow: page two shows it and the
+  // Kalshi submit sends its keys. Page one does not wait on it.
+  const catalog = useKycSessionDisclaimers();
   const [page, setPage] = useState<TermsPage>(TERMS_PAGE.metamask);
-  /** idOS and SumSub documents from the MetaMask page, shown on page two. */
-  const [partnerDisclaimers, setPartnerDisclaimers] =
-    useState<KycCatalogDisclaimerLink[]>();
   const [vendorTerms, setVendorTerms] = useState<KalshiVendorTerms>();
 
   // Kalshi's own agreements load while the user reads the shared pages. The
@@ -147,13 +150,10 @@ const TermsStep = ({ onBack }: TermsStepProps) => {
   );
 
   const renderPage = () => {
-    if (page === TERMS_PAGE.metamask || !partnerDisclaimers) {
+    if (page === TERMS_PAGE.metamask) {
       return (
         <KycVerifyIdentityV2
-          onContinue={(disclaimers) => {
-            setPartnerDisclaimers(disclaimers);
-            setPage(TERMS_PAGE.partners);
-          }}
+          onContinue={() => setPage(TERMS_PAGE.partners)}
           dataRecipient="kalshi"
         />
       );
@@ -162,9 +162,11 @@ const TermsStep = ({ onBack }: TermsStepProps) => {
     if (page === TERMS_PAGE.partners) {
       return (
         <KycPartnerTermsV2
-          disclaimers={partnerDisclaimers}
+          disclaimers={catalog.disclaimers ?? undefined}
+          hasLoadError={Boolean(catalog.error)}
+          onRetry={catalog.retry}
           onAgree={() => setPage(TERMS_PAGE.kalshi)}
-          totalSteps={TOTAL_PAGES}
+          dataRecipient="kalshi"
         />
       );
     }
@@ -177,8 +179,8 @@ const TermsStep = ({ onBack }: TermsStepProps) => {
         hasLoadError={!vendorTerms && Boolean(error)}
         onRetry={loadVendorTerms}
         onAccept={() => {
-          if (vendorTerms) {
-            submit(vendorTerms, partnerDisclaimers);
+          if (vendorTerms && catalog.disclaimers) {
+            submit(vendorTerms, catalog.disclaimers);
           }
         }}
         isSubmitting={busy}

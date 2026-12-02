@@ -145,12 +145,12 @@ describe('KycPartnerTermsV2', () => {
     });
   });
 
-  it('turns screen performance tracking off when a longer flow passes a different total', () => {
+  it('turns screen performance tracking off for the Kalshi data recipient', () => {
     renderWithProvider(
       <KycPartnerTermsV2
         disclaimers={DISCLAIMERS}
         onAgree={mockOnAgree}
-        totalSteps={3}
+        dataRecipient="kalshi"
       />,
     );
 
@@ -468,6 +468,45 @@ describe('KycPartnerTermsV2', () => {
     fireEvent.press(getByTestId(KycPartnerTermsV2SelectorsIDs.AGREE_BUTTON));
 
     expect(mockOnAgree).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps agree disabled while the documents load, even with consent given', () => {
+    const { getByTestId } = renderWithProvider(
+      <KycPartnerTermsV2 onAgree={mockOnAgree} />,
+    );
+
+    consent(getByTestId);
+
+    expect(
+      getByTestId(KycPartnerTermsV2SelectorsIDs.AGREE_BUTTON),
+    ).toBeDisabled();
+    expect(mockUseScreenPerformance).toHaveBeenCalledWith(
+      expect.objectContaining({ contentReady: false }),
+    );
+  });
+
+  it('offers a retry and keeps agree disabled when the documents fail to load', () => {
+    const onRetry = jest.fn();
+    const { getByTestId } = renderWithProvider(
+      <KycPartnerTermsV2
+        onAgree={mockOnAgree}
+        hasLoadError
+        onRetry={onRetry}
+      />,
+    );
+
+    expect(
+      getByTestId(KycPartnerTermsV2SelectorsIDs.DISCLAIMERS_ERROR),
+    ).toBeOnTheScreen();
+    expect(
+      getByTestId(KycPartnerTermsV2SelectorsIDs.AGREE_BUTTON),
+    ).toBeDisabled();
+
+    fireEvent.press(
+      getByTestId(KycPartnerTermsV2SelectorsIDs.DISCLAIMERS_RETRY),
+    );
+
+    expect(onRetry).toHaveBeenCalledTimes(1);
   });
 
   describe('analytics', () => {

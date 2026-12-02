@@ -7,8 +7,6 @@ export const KycVerifyIdentityV2SelectorsIDs = {
   METAMASK_TERMS_LINK: 'kyc-verify-identity-metamask-terms-link',
   METAMASK_PRIVACY_POLICY_LINK:
     'kyc-verify-identity-metamask-privacy-policy-link',
-  DISCLAIMERS_ERROR: 'kyc-verify-identity-disclaimers-error',
-  DISCLAIMERS_RETRY: 'kyc-verify-identity-disclaimers-retry',
   CONTINUE_BUTTON: 'kyc-verify-identity-continue-button',
   LEARN_MORE_LINK: 'kyc-verify-identity-learn-more-link',
 };
@@ -27,4 +25,6 @@ export const KycPartnerTermsV2SelectorsIDs = {
   AGREEMENT: 'kyc-partner-terms-agreement',
   AGREEMENT_TERMS_LINK: 'kyc-partner-terms-agreement-terms-link',
   AGREE_BUTTON: 'kyc-partner-terms-agree-button',
+  DISCLAIMERS_ERROR: 'kyc-partner-terms-disclaimers-error',
+  DISCLAIMERS_RETRY: 'kyc-partner-terms-disclaimers-retry',
 };

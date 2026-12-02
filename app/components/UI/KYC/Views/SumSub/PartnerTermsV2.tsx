@@ -10,6 +10,7 @@ import {
   Box,
   BoxAlignItems,
   BoxFlexDirection,
+  BoxJustifyContent,
   ButtonSize,
   Checkbox,
   ContentVariant,
@@ -20,6 +21,7 @@ import {
   IconSize,
   ListItem,
   Text,
+  TextButton,
   TextColor,
   TextVariant,
   TitleStandard,
@@ -53,12 +55,6 @@ import {
   groupDisclaimers,
   isListedIdosDocument,
 } from './partnerDisclaimers';
-
-/**
- * Pages the identity-verification terms are split across. A flow that adds
- * its own terms page after them passes a larger total.
- */
-const DEFAULT_TOTAL_PAGES = 2;
 
 const isUnitedStatesLocation = (location: string | undefined) =>
   location?.toUpperCase().split('-')[0] === 'US';
@@ -102,11 +98,18 @@ const GroupTitle = ({ title }: { title: string }) => (
 );
 
 interface KycPartnerTermsV2Props {
-  /** idOS and SumSub documents loaded on page 1. */
-  disclaimers: KycCatalogDisclaimerLink[];
+  /** idOS and SumSub documents. Undefined while they load. */
+  disclaimers?: KycCatalogDisclaimerLink[];
+  /** The documents failed to load. Shows a retry in the footer. */
+  hasLoadError?: boolean;
+  /** Loads the documents again after a failure. */
+  onRetry?: () => void;
   onAgree: () => void | Promise<void>;
-  /** The flow's page count. Kalshi passes 3. */
-  totalSteps?: number;
+  /**
+   * Who else MetaMask passes the user's details to, besides idOS. Omitted:
+   * idOS only (VBA). 'kalshi' names Kalshi too.
+   */
+  dataRecipient?: 'kalshi';
   /**
    * Reports terms progress. Nothing is reported without it, so each product
    * passes its own reporter (VBA passes `trackIdentityTerms`).
@@ -126,8 +129,10 @@ interface KycPartnerTermsV2Props {
  */
 const KycPartnerTermsV2 = ({
   disclaimers,
+  hasLoadError = false,
+  onRetry,
   onAgree,
-  totalSteps = DEFAULT_TOTAL_PAGES,
+  dataRecipient,
   onTermsProgress,
 }: KycPartnerTermsV2Props) => {
   const isUsResident = isUnitedStatesLocation(
@@ -142,10 +147,10 @@ const KycPartnerTermsV2 = ({
   useScreenPerformance({
     config: KYC_SCREEN_PERFORMANCE_CONFIG,
     screenId: KYC_SCREEN_ID.PROVIDER_TERMS_MODAL,
-    contentReady: true,
-    // That trace is the VBA funnel's. A longer flow does not report it
+    contentReady: disclaimers !== undefined,
+    // That trace is the VBA funnel's. Another recipient does not report it
     // until that flow has its own trace config.
-    enabled: totalSteps === DEFAULT_TOTAL_PAGES,
+    enabled: dataRecipient === undefined,
   });
 
   useEffect(() => {
@@ -153,7 +158,7 @@ const KycPartnerTermsV2 = ({
   }, [onTermsProgress]);
 
   const { idos, kycProvider } = useMemo(
-    () => groupDisclaimers(disclaimers),
+    () => groupDisclaimers(disclaimers ?? []),
     [disclaimers],
   );
   const listedIdosDocuments = useMemo(
@@ -322,6 +327,33 @@ const KycPartnerTermsV2 = ({
       </ScrollView>
 
       <Box twClassName="gap-4 border-t border-muted px-4 pb-2 pt-4">
+        {hasLoadError ? (
+          <Box
+            flexDirection={BoxFlexDirection.Row}
+            alignItems={BoxAlignItems.Start}
+            justifyContent={BoxJustifyContent.Center}
+            twClassName="gap-2"
+            testID={KycPartnerTermsV2SelectorsIDs.DISCLAIMERS_ERROR}
+          >
+            <Box twClassName="shrink-0 pt-0.5">
+              <Icon
+                name={IconName.Danger}
+                size={IconSize.Sm}
+                color={IconColor.ErrorDefault}
+              />
+            </Box>
+            <Text variant={TextVariant.BodySm} color={TextColor.ErrorDefault}>
+              {strings('kyc.verify_identity.disclaimers_error')}{' '}
+              <TextButton
+                variant={TextVariant.BodySm}
+                onPress={onRetry}
+                testID={KycPartnerTermsV2SelectorsIDs.DISCLAIMERS_RETRY}
+              >
+                {strings('kyc.verify_identity.disclaimers_retry')}
+              </TextButton>
+            </Text>
+          </Box>
+        ) : null}
         <SentenceWithLinks
           i18nKey="kyc.partner_terms.agreement"
           twClassName="text-center"
@@ -341,7 +373,8 @@ const KycPartnerTermsV2 = ({
         <CrossfadeButton
           size={ButtonSize.Lg}
           isFullWidth
-          isDisabled={!hasBiometricConsent}
+          isDisabled={!hasBiometricConsent || disclaimers === undefined}
+          isLoading={disclaimers === undefined && !hasLoadError}
           onPress={() => {
             void handleAgree();
           }}

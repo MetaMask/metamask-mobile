@@ -5,17 +5,11 @@ import {
   AvatarIconSeverity,
   AvatarIconSize,
   Box,
-  BoxAlignItems,
-  BoxFlexDirection,
-  BoxJustifyContent,
   Button,
   ButtonSize,
   ButtonVariant,
   FontWeight,
-  Icon,
-  IconColor,
   IconName,
-  IconSize,
   ListItem,
   ListItemVariant,
   SectionDivider,
@@ -28,17 +22,12 @@ import {
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { strings } from '../../../../../../locales/i18n';
 import { KycVerifyIdentityV2SelectorsIDs } from './VerifyIdentityV2.testIds';
-import {
-  useKycSessionDisclaimers,
-  type KycCatalogDisclaimerLink,
-} from '../../hooks/useKycSessionDisclaimers';
 import type { KycIdentityTermsStatus } from '../../utils/identityTermsAnalytics';
 import { useScreenPerformance } from '../../../../../hooks/useScreenPerformance';
 import {
   KYC_SCREEN_CONTENT_STATE,
   KYC_SCREEN_ID,
   KYC_SCREEN_PERFORMANCE_CONFIG,
-  type KycScreenContentState,
 } from '../../kycScreenPerformance';
 import { fireImpact, ImpactMoment } from '../../../../../util/haptics';
 import {
@@ -95,8 +84,8 @@ const BENEFITS = [
 ] as const;
 
 interface KycVerifyIdentityV2Props {
-  /** Hands the loaded catalog to the verification-partners page. */
-  onContinue: (disclaimers: KycCatalogDisclaimerLink[]) => void;
+  /** Moves to the verification-partners page. */
+  onContinue: () => void;
   /**
    * Who else MetaMask passes the user's details to, besides idOS. Omitted:
    * idOS only (VBA). 'kalshi' names Kalshi too, since each new recipient
@@ -114,10 +103,8 @@ interface KycVerifyIdentityV2Props {
  * Page 1 of identity verification: what the user is about to do, who verifies
  * it, and the MetaMask consent needed to pass their details to idOS.
  *
- * The idOS / SumSub catalog is fetched here even though it is only rendered on
- * page 2, so the request runs while the user reads this page and page 2 has no
- * loading state of its own. Continue stays disabled until it lands — the user
- * cannot be sent to a terms page with no terms on it.
+ * Continue is never gated on the pages after it. The partner page loads its own
+ * documents and shows its own loading and retry state.
  */
 const KycVerifyIdentityV2 = ({
   onContinue,
@@ -125,48 +112,26 @@ const KycVerifyIdentityV2 = ({
   onTermsProgress,
 }: KycVerifyIdentityV2Props) => {
   const tw = useTailwind();
-  const { disclaimers, isLoading, error, retry } = useKycSessionDisclaimers();
-
-  let identityTermsContentState: KycScreenContentState =
-    KYC_SCREEN_CONTENT_STATE.EMPTY;
-  if (error) {
-    identityTermsContentState = KYC_SCREEN_CONTENT_STATE.ERROR;
-  } else if (disclaimers?.length) {
-    identityTermsContentState = KYC_SCREEN_CONTENT_STATE.POPULATED;
-  }
 
   useScreenPerformance({
     config: KYC_SCREEN_PERFORMANCE_CONFIG,
     screenId: KYC_SCREEN_ID.IDENTITY_VERIFICATION_TERMS,
-    contentReady: !isLoading,
-    contentState: identityTermsContentState,
+    contentReady: true,
+    contentState: KYC_SCREEN_CONTENT_STATE.POPULATED,
     // That trace is the VBA funnel's. Another recipient does not report it
     // until that flow has its own trace config.
     enabled: dataRecipient === undefined,
   });
 
-  // Page 2 can't be shown without the idOS / SumSub terms to review.
-  const canContinue = !isLoading && !error && Boolean(disclaimers?.length);
-
   useEffect(() => {
     onTermsProgress?.('page1_viewed');
   }, [onTermsProgress]);
 
-  // Fires when the session terms fail to load, not on each render.
-  useEffect(() => {
-    if (error) {
-      onTermsProgress?.('failed');
-    }
-  }, [error, onTermsProgress]);
-
   const handleContinue = useCallback(() => {
-    if (!disclaimers?.length) {
-      return;
-    }
     fireImpact(ImpactMoment.PrimaryCTA);
     onTermsProgress?.('page1_accepted');
-    onContinue(disclaimers);
-  }, [disclaimers, onContinue, onTermsProgress]);
+    onContinue();
+  }, [onContinue, onTermsProgress]);
 
   const handleLearnMore = useCallback(() => {
     void Linking.openURL(IDENTITY_VERIFICATION_LEARN_MORE_URL);
@@ -263,33 +228,6 @@ const KycVerifyIdentityV2 = ({
       </ScrollView>
 
       <Box twClassName="gap-4 border-t border-muted px-4 pb-2 pt-4">
-        {error ? (
-          <Box
-            flexDirection={BoxFlexDirection.Row}
-            alignItems={BoxAlignItems.Start}
-            justifyContent={BoxJustifyContent.Center}
-            twClassName="gap-2"
-            testID={KycVerifyIdentityV2SelectorsIDs.DISCLAIMERS_ERROR}
-          >
-            <Box twClassName="shrink-0 pt-0.5">
-              <Icon
-                name={IconName.Danger}
-                size={IconSize.Sm}
-                color={IconColor.ErrorDefault}
-              />
-            </Box>
-            <Text variant={TextVariant.BodySm} color={TextColor.ErrorDefault}>
-              {strings('kyc.verify_identity.disclaimers_error')}{' '}
-              <TextButton
-                variant={TextVariant.BodySm}
-                onPress={retry}
-                testID={KycVerifyIdentityV2SelectorsIDs.DISCLAIMERS_RETRY}
-              >
-                {strings('kyc.verify_identity.disclaimers_retry')}
-              </TextButton>
-            </Text>
-          </Box>
-        ) : null}
         <SentenceWithLinks
           i18nKey={
             dataRecipient === 'kalshi'
@@ -316,8 +254,6 @@ const KycVerifyIdentityV2 = ({
           variant={ButtonVariant.Primary}
           size={ButtonSize.Lg}
           isFullWidth
-          isDisabled={!canContinue}
-          isLoading={isLoading}
           onPress={handleContinue}
           testID={KycVerifyIdentityV2SelectorsIDs.CONTINUE_BUTTON}
         >

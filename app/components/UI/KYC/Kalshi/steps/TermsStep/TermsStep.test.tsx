@@ -89,6 +89,12 @@ async function agreeToPartnerTerms(screen: Screen) {
     'change',
     true,
   );
+  // Agree waits on the partner documents, so wait for them before pressing it.
+  await waitFor(() =>
+    expect(
+      screen.getByTestId(KycPartnerTermsV2SelectorsIDs.AGREE_BUTTON),
+    ).toBeEnabled(),
+  );
   fireEvent.press(
     screen.getByTestId(KycPartnerTermsV2SelectorsIDs.AGREE_BUTTON),
   );
@@ -159,6 +165,40 @@ describe('TermsStep', () => {
     await agreeToPartnerTerms(screen);
     expect(await screen.findByText('Kalshi terms')).toBeOnTheScreen();
     expect(screen.getByText('Step 3 of 3')).toBeOnTheScreen();
+  });
+
+  it('continues from the MetaMask page without waiting for the partner documents', async () => {
+    kycController.fetchSessionDisclaimers.mockReturnValueOnce(
+      new Promise(() => undefined),
+    );
+    const screen = render();
+
+    await agreeToMetaMaskTerms(screen);
+
+    expect(
+      await screen.findByText('Our verification partners'),
+    ).toBeOnTheScreen();
+    expect(
+      screen.getByTestId(KycPartnerTermsV2SelectorsIDs.AGREE_BUTTON),
+    ).toBeDisabled();
+  });
+
+  it('offers a retry on the partners page when the documents fail to load', async () => {
+    kycController.fetchSessionDisclaimers.mockRejectedValueOnce(
+      new Error('network down'),
+    );
+    const screen = render();
+    await agreeToMetaMaskTerms(screen);
+
+    fireEvent.press(
+      await screen.findByTestId(
+        KycPartnerTermsV2SelectorsIDs.DISCLAIMERS_RETRY,
+      ),
+    );
+
+    await agreeToPartnerTerms(screen);
+    expect(await screen.findByText('Kalshi terms')).toBeOnTheScreen();
+    expect(kycController.fetchSessionDisclaimers).toHaveBeenCalledTimes(2);
   });
 
   it('keeps the Kalshi agree button off until its terms load', async () => {
