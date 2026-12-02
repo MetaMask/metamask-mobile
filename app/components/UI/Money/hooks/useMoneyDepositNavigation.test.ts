@@ -137,6 +137,18 @@ describe('useMoneyDepositNavigation', () => {
     expect(mockInitiateDeposit).not.toHaveBeenCalled();
   });
 
+  it('omits the launch source from the splash redirect when none is set', async () => {
+    setupSelectorMocks({ hasSeenSplash: false });
+    const { result } = renderHook(() => useMoneyDepositNavigation());
+
+    await act(async () => {
+      await result.current.navigateToMoneyDeposit({ intent: 'convert' });
+    });
+
+    const [, params] = mockNavigate.mock.calls[0];
+    expect(params.postOnboardingRedirect).not.toHaveProperty('launchedFrom');
+  });
+
   it('routes a blocked deposit to an access notice without initiating it', async () => {
     setupSelectorMocks({ accessBlockReason: 'geo_blocked' });
     const { result } = renderHook(() => useMoneyDepositNavigation());

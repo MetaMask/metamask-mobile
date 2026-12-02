@@ -142,6 +142,21 @@ describe('useMoneySplashRedirect', () => {
     });
   });
 
+  it('resumes a deposit without a launch source when none was carried', () => {
+    const { result } = renderHook(() =>
+      useMoneySplashRedirect({
+        type: MoneyPostOnboardingRedirectType.DEPOSIT,
+        intent: 'convert',
+      }),
+    );
+
+    act(() => result.current.redirectAfterSplash());
+
+    expect(mockInitiateDeposit.mock.calls[0][0]).not.toHaveProperty(
+      'launchedFrom',
+    );
+  });
+
   it('goes to Money home when there is no redirect', () => {
     const analyticsContext = {
       id: 'splash-entry',
