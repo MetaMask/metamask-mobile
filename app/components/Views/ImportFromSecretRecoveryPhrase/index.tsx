@@ -127,7 +127,7 @@ import { useScreenPerformance } from '../../../hooks/performance/useScreenPerfor
 import QrSyncImportSummary from './QrSyncImportSummary';
 
 const SCREEN_WIDTH = Dimensions.get('window').width;
-const QR_SYNC_IMPORT_SUMMARY_STEP = 2;
+export const QR_SYNC_IMPORT_SUMMARY_STEP = 2;
 
 type StepTransitionDirection = 'auto' | 'forward' | 'backward';
 
@@ -283,8 +283,14 @@ const ImportFromSecretRecoveryPhrase = () => {
 
   const [error, setError] = useState('');
   const [hideSeedPhraseInput, setHideSeedPhraseInput] = useState(true);
-  const [seedPhrase, setSeedPhrase] = useState<string[]>(['']);
-  const [currentStep, setCurrentStep] = useState(0);
+  // QR sync must not mount on the SRP step (flash) — start on summary and
+  // seed from Redux when the mnemonic is already present at navigate time.
+  const [seedPhrase, setSeedPhrase] = useState<string[]>(() =>
+    isQrSyncImport && qrSyncMnemonic ? qrSyncMnemonic.split(SPACE_CHAR) : [''],
+  );
+  const [currentStep, setCurrentStep] = useState(() =>
+    isQrSyncImport ? QR_SYNC_IMPORT_SUMMARY_STEP : 0,
+  );
   const [isWarningSheetVisible, setIsWarningSheetVisible] = useState(false);
   const [showPasswordIndex, setShowPasswordIndex] = useState<number[]>([0, 1]);
   const [isPasswordFieldFocused, setIsPasswordFieldFocused] = useState(false);
@@ -323,16 +329,13 @@ const ImportFromSecretRecoveryPhrase = () => {
     setError('');
   }, [seedPhrase]);
 
-  // Late-arriving mnemonic (Redux lag behind navigate). Only update when empty.
+  // Late-arriving mnemonic (Redux lag behind navigate). Always take the
+  // extension payload — do not keep SRP words typed during the lag window.
   useEffect(() => {
     if (!isQrSyncImport || !qrSyncMnemonic) {
       return;
     }
-    setSeedPhrase((current) =>
-      current.length > 1 || current[0] !== ''
-        ? current
-        : qrSyncMnemonic.split(SPACE_CHAR),
-    );
+    setSeedPhrase(qrSyncMnemonic.split(SPACE_CHAR));
     setCurrentStep((step) => (step === 0 ? QR_SYNC_IMPORT_SUMMARY_STEP : step));
   }, [isQrSyncImport, qrSyncMnemonic]);
 
@@ -468,14 +471,15 @@ const ImportFromSecretRecoveryPhrase = () => {
     animateToStep(currentStep - 1);
   };
 
-  // The header is rendered in-screen via HeaderStandardGlass, so hide the native one.
-  const updateNavBar = useCallback(() => {
-    navigation.setOptions({ headerShown: false });
-  }, [navigation]);
-
+  // QR sync uses the in-screen JS header (`isNativeHeaderEnabled={false}`).
+  // Regular SRP import hands the bar to HeaderStandardGlass — do not call
+  // setOptions({ headerShown: false }) there or the iOS 26 native bar stays hidden.
   useEffect(() => {
-    updateNavBar();
-  }, [updateNavBar, currentStep]);
+    if (!isQrSyncImport) {
+      return;
+    }
+    navigation.setOptions({ headerShown: false });
+  }, [isQrSyncImport, navigation]);
 
   useEffect(() => {
     let cancelled = false;

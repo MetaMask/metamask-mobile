@@ -374,7 +374,7 @@ describe('AddDeviceToWallet', () => {
         expect(mockNavigate).toHaveBeenCalledWith(
           Routes.ONBOARDING.IMPORT_FROM_SECRET_RECOVERY_PHRASE,
           {
-            initialStep: 1,
+            initialStep: 2,
             qrSyncImport: true,
           },
           { pop: true },
@@ -393,7 +393,7 @@ describe('AddDeviceToWallet', () => {
         expect(mockNavigate).toHaveBeenCalledWith(
           Routes.ONBOARDING.IMPORT_FROM_SECRET_RECOVERY_PHRASE,
           {
-            initialStep: 1,
+            initialStep: 2,
             qrSyncImport: true,
           },
           { pop: true },
