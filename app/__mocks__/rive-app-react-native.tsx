@@ -48,6 +48,9 @@ export interface RiveError {
 /** Shared so tests can assert `triggerInput` across RiveView remounts. */
 export const __mockRiveTriggerInput = jest.fn();
 
+/** `trigger()` calls on any `instance.triggerProperty(path)` handle. */
+export const __mockRiveTriggerPropertyFire = jest.fn();
+
 /** `set` calls on any `instance.imageProperty(path)` handle. */
 export const __mockRiveImagePropertySet = jest.fn();
 
@@ -132,6 +135,7 @@ export const __fireRiveViewError = (error: RiveError): void => {
 export const __resetRiveMocks = (): void => {
   __mockRiveTriggerInput.mockClear();
   __mockRiveImagePropertySet.mockClear();
+  __mockRiveTriggerPropertyFire.mockClear();
   lastRiveViewMethods = undefined;
   lastRiveViewOnError = undefined;
   propertySetters.clear();
@@ -188,6 +192,7 @@ const MOCK_RIVE_FILE = { __mockRiveFile: true };
 const MOCK_VIEW_MODEL_INSTANCE = {
   __mockViewModelInstance: true,
   imageProperty: () => ({ set: __mockRiveImagePropertySet }),
+  triggerProperty: () => ({ trigger: __mockRiveTriggerPropertyFire }),
   numberProperty: (path: string) =>
     unavailableProperties.has(path)
       ? undefined

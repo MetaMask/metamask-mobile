@@ -52,6 +52,7 @@ import {
 } from './MoneyVbaHomeCardConfig';
 import { MONEY_VBA_HOME_CARD_TEST_IDS } from './MoneyVbaHomeCard.testIds';
 import MoneyVbaHomeCardHeroAnimation from './MoneyVbaHomeCardHeroAnimation';
+import VbaModuleAnimation from '../VbaModuleAnimation';
 
 const styles = StyleSheet.create({
   heroContainer: {
@@ -302,6 +303,38 @@ const MoneyVbaHomeCard = ({
     </ButtonBase>
   );
 
+  let hero: React.ReactNode;
+  if (config.hasVbaModuleHero) {
+    hero = (
+      <VbaModuleAnimation
+        mode="banner"
+        fallback={config.heroArt.source}
+        fallbackSize={{
+          width: config.heroArt.width,
+          height: config.heroArt.height,
+        }}
+      />
+    );
+  } else if (config.heroAnimation) {
+    hero = (
+      <MoneyVbaHomeCardHeroAnimation
+        animation={config.heroAnimation}
+        fallback={config.heroArt}
+      />
+    );
+  } else {
+    hero = (
+      <Image
+        source={config.heroArt.source}
+        style={{
+          width: config.heroArt.width,
+          height: config.heroArt.height,
+        }}
+        resizeMode="contain"
+      />
+    );
+  }
+
   return (
     <Box
       testID={testIds.CONTAINER}
@@ -314,21 +347,7 @@ const MoneyVbaHomeCard = ({
         angle={HERO_GRADIENT_ANGLE}
         style={styles.heroContainer}
       >
-        {config.heroAnimation ? (
-          <MoneyVbaHomeCardHeroAnimation
-            animation={config.heroAnimation}
-            fallback={config.heroArt}
-          />
-        ) : (
-          <Image
-            source={config.heroArt.source}
-            style={{
-              width: config.heroArt.width,
-              height: config.heroArt.height,
-            }}
-            resizeMode="contain"
-          />
-        )}
+        {hero}
       </LinearGradient>
       <Box className="gap-1 py-4">
         <MarketingMomentTitle

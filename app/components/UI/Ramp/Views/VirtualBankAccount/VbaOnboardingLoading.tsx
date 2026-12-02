@@ -11,15 +11,19 @@ import type { AppNavigationProp } from '../../../../../core/NavigationService/ty
 import Logger from '../../../../../util/Logger';
 import { selectIsUnlocked } from '../../../../../selectors/keyringController';
 import VbaFoxLoader from './VbaFoxLoader';
+import VbaSplash from './VbaSplash';
+import { setVbaSplashSeen } from '../../../../../actions/user';
 import VbaOnboardingStub from './VbaOnboardingStub';
 import {
   navigateToVbaOnboardingDestination,
   resolveVbaOnboarding,
+  shouldShowVbaSplash,
+  type ResolvedVbaOnboarding,
 } from './hooks/useVbaOnboardingRouting';
 import type { VbaOnboardingParamList } from './routes';
 import { endVbaCufJourney, startVbaCufJourney } from './vbaCufTrace';
 import { VBA_CUF_END_REASON } from './vbaCufTags';
-import { useSelector } from 'react-redux';
+import { useDispatch, useSelector } from 'react-redux';
 import HeaderStandardGlass from '../../../../../component-library/components-temp/HeaderStandardGlass';
 import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagController/glassHeaders';
 
@@ -48,10 +52,20 @@ export const VbaOnboardingLoadingSelectorsIDs = {
 const VbaOnboardingLoading = ({ route }: VbaOnboardingLoadingProps) => {
   const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const navigation = useNavigation<AppNavigationProp>();
+  const dispatch = useDispatch();
   const tw = useTailwind();
   const source = route?.params?.source ?? VBA_LOADING_SOURCE;
   const [attempt, setAttempt] = useState(0);
   const [hasError, setHasError] = useState(false);
+  // First-time users see the splash in place of the fox loader. Read once, so
+  // marking it seen does not swap the screen before navigation lands.
+  const [showSplash] = useState(shouldShowVbaSplash);
+  // The first-time destination is held until the user taps Get started.
+  const [heldResolution, setHeldResolution] = useState<Extract<
+    ResolvedVbaOnboarding,
+    { status: 'ready' }
+  > | null>(null);
+  const [isStarting, setIsStarting] = useState(false);
   // Right after a cold-start unlock the store can still hold the locked
   // keyring, and hydrate would find no wallet.
   const isUnlocked = useSelector(selectIsUnlocked);
@@ -61,6 +75,15 @@ const VbaOnboardingLoading = ({ route }: VbaOnboardingLoadingProps) => {
     navigation.goBack();
   }, [navigation]);
 
+  const handleNotNow = useCallback(() => {
+    dispatch(setVbaSplashSeen(true));
+    handleBack();
+  }, [dispatch, handleBack]);
+
+  const handleGetStarted = useCallback(() => {
+    setIsStarting(true);
+  }, []);
+
   const handleRetry = useCallback(() => {
     const entrySurface = source.startsWith('vba-home-card-')
       ? 'home_card'
@@ -69,6 +92,7 @@ const VbaOnboardingLoading = ({ route }: VbaOnboardingLoadingProps) => {
         : 'add_money_sheet';
     startVbaCufJourney(entrySurface);
     setHasError(false);
+    setIsStarting(false);
     setAttempt((count) => count + 1);
   }, [source]);
 
@@ -85,6 +109,11 @@ const VbaOnboardingLoading = ({ route }: VbaOnboardingLoadingProps) => {
         }
         if (resolved.status === 'error') {
           setHasError(true);
+          return;
+        }
+
+        if (showSplash && resolved.destinationId === 'vendorTerms') {
+          setHeldResolution(resolved);
           return;
         }
 
@@ -115,7 +144,25 @@ const VbaOnboardingLoading = ({ route }: VbaOnboardingLoadingProps) => {
     return () => {
       active = false;
     };
-  }, [attempt, isUnlocked, navigation, source]);
+  }, [attempt, isUnlocked, navigation, showSplash, source]);
+
+  useEffect(() => {
+    if (!isStarting || !heldResolution) {
+      return;
+    }
+    // Seen first, so the routing gate opens vendor terms instead of the splash.
+    dispatch(setVbaSplashSeen(true));
+    Logger.log('[vba-onboarding] resume', {
+      source,
+      snapshot: heldResolution.snapshot,
+      destinationId: heldResolution.destinationId,
+    });
+    navigateToVbaOnboardingDestination(
+      navigation,
+      heldResolution.destinationId,
+      heldResolution.snapshot,
+    );
+  }, [dispatch, heldResolution, isStarting, navigation, source]);
 
   useEffect(() => {
     if (hasError) {
@@ -125,6 +172,16 @@ const VbaOnboardingLoading = ({ route }: VbaOnboardingLoadingProps) => {
 
   if (hasError) {
     return <VbaOnboardingStub variant="error" onContinue={handleRetry} />;
+  }
+
+  if (showSplash) {
+    return (
+      <VbaSplash
+        onGetStarted={handleGetStarted}
+        onNotNow={handleNotNow}
+        isLoading={isStarting}
+      />
+    );
   }
 
   return (
