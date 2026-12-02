@@ -268,10 +268,9 @@ describe('usePriceChartState', () => {
         }),
       );
 
-      const points = result.current.distributedRealtimePrices;
-      const last = points[points.length - 1];
-      expect(Number(last[0])).toBe(NOW);
-      expect(last[1]).toBe(107.36);
+      const last = result.current.distributedRealtimePrices.at(-1);
+      expect(Number(last?.[0])).toBe(NOW);
+      expect(last?.[1]).toBe(107.36);
     });
 
     it('never places the live point before earlier historical points', () => {
@@ -286,7 +285,7 @@ describe('usePriceChartState', () => {
         Number(p[0]),
       );
       expect(timestamps).toStrictEqual([...timestamps].sort((a, b) => a - b));
-      expect(timestamps[timestamps.length - 1]).toBeGreaterThan(CANDLE_OPEN);
+      expect(timestamps.at(-1)).toBeGreaterThan(CANDLE_OPEN);
     });
 
     it('keeps the last historical timestamp when it is ahead of the device clock', () => {
@@ -298,8 +297,8 @@ describe('usePriceChartState', () => {
         }),
       );
 
-      const points = result.current.distributedRealtimePrices;
-      expect(Number(points[points.length - 1][0])).toBe(aheadTs);
+      const last = result.current.distributedRealtimePrices.at(-1);
+      expect(Number(last?.[0])).toBe(aheadTs);
     });
   });
 

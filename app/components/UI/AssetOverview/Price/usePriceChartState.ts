@@ -731,7 +731,7 @@ export const usePriceChartState = ({
   const realtimePrices = useMemo(() => {
     if (chartType !== ChartType.Line || !latestBar || prices.length === 0)
       return prices;
-    const lastHistTs = Number(prices[prices.length - 1][0]);
+    const lastHistTs = Number(prices.at(-1)?.[0]);
     const updated = [...prices];
     updated[updated.length - 1] = [
       String(Math.max(lastHistTs, Date.now())),
