@@ -536,6 +536,35 @@ describe('PerpsChartFullscreenModal', () => {
       expect(mockTradingViewChart).not.toHaveBeenCalled();
     });
 
+    it('enables the indicator bar without the MA picker and subtracts its height', () => {
+      render(
+        <PerpsChartFullscreenModal
+          {...defaultProps}
+          isVisible
+          candleData={mockCandleData}
+          isAdvancedChartEnabled
+          symbol="BTC"
+        />,
+      );
+      const lastProps = () =>
+        mockPerpsAdvancedChart.mock.calls[
+          mockPerpsAdvancedChart.mock.calls.length - 1
+        ][0];
+      expect(lastProps()).toEqual(
+        expect.objectContaining({
+          showIndicatorBar: true,
+          inlineMAPicker: true,
+        }),
+      );
+      const heightBefore = lastProps().height as number;
+
+      act(() => {
+        lastProps().onIndicatorBarLayout(40);
+      });
+
+      expect(lastProps().height).toBe(Math.max(heightBefore - 40, 100));
+    });
+
     it('keeps TradingViewChart when advanced charts are enabled without a symbol', () => {
       const { getByTestId } = render(
         <PerpsChartFullscreenModal
