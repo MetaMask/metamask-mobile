@@ -17,6 +17,7 @@ describe('showRecurringOrderCreatedToast', () => {
       severity: ToastSeverity.Success,
       title: strings('bridge.recurring.order_created_toast_title'),
       description: strings('bridge.recurring.order_created_toast_body'),
+      showCloseButton: false,
     });
   });
 });
@@ -32,6 +33,7 @@ describe('showRecurringOrderCanceledToast', () => {
     expect(toast).toHaveBeenCalledWith({
       severity: ToastSeverity.Danger,
       title: strings('bridge.recurring.order_canceled_toast_title'),
+      showCloseButton: false,
     });
   });
 });

@@ -6,5 +6,6 @@ export function showGenericErrorToast(): void {
     severity: ToastSeverity.Danger,
     title: strings('bridge.generic_error_toast_title'),
     description: strings('bridge.generic_error_toast_body'),
+    showCloseButton: false,
   });
 }
