@@ -14,6 +14,11 @@ import {
   TIME_PERIOD_MS,
 } from './tokenOverviewChart.constants';
 import { usePriceChartContext } from './Price.context';
+import currencySymbols from '../../../../util/currency-symbols.json';
+
+/** Symbol for the scale labels, or undefined for a code without one. */
+const getCurrencySymbol = (currencyCode: string): string | undefined =>
+  currencySymbols[currencyCode.toLowerCase() as keyof typeof currencySymbols];
 
 export const PRICE_CHART_INDICATOR_BAR_SPACER_TEST_ID =
   'price-chart-indicator-bar-spacer';
@@ -190,6 +195,7 @@ export const PriceChartSection = ({
     chartPresets,
     chartType,
     chartWebViewSessionKey,
+    currentCurrency,
     distributedRealtimePrices,
     handleAdvancedChartError,
     handleAdvancedChartInitFailed,
@@ -299,6 +305,8 @@ export const PriceChartSection = ({
             indicators={showChartIndicators ? indicatorsArray : []}
             subPaneHeightRatio={chartPresets.subPaneHeightRatio}
             useSubscriptPriceFormat={chartPresets.useSubscriptPriceFormat}
+            priceCurrencySymbol={getCurrencySymbol(currentCurrency)}
+            gridLineColorOverride={theme.colors.border.muted}
             isLoading={
               isTechnicalIndicatorsEnabled
                 ? !hasChartBeenRevealed && chartLoading

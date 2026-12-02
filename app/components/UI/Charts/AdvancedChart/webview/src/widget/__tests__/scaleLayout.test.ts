@@ -126,7 +126,7 @@ describe('applyScaleLayout', () => {
 
   // -- gridLineColor ---------------------------------------------------------
 
-  it('uses theme.gridLineColor when set', () => {
+  it('uses theme.gridLineColor for horizontal grid lines only', () => {
     initThemeFromConfig({ ...baseTheme, gridLineColor: 'rgb(50,50,50)' });
     const { widget, applyOverrides } = makeWidget();
     setWidget(widget);
@@ -137,7 +137,7 @@ describe('applyScaleLayout', () => {
       unknown
     >;
     expect(overrides['paneProperties.vertGridProperties.color']).toBe(
-      'rgb(50,50,50)',
+      'transparent',
     );
     expect(overrides['paneProperties.horzGridProperties.color']).toBe(
       'rgb(50,50,50)',

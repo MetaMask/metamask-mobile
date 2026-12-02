@@ -11,10 +11,10 @@ describe('buildVisualOverrides', () => {
     expect(buildVisualOverrides({})).toEqual({});
   });
 
-  it('applies gridLineColor to vert + horz grid overrides', () => {
+  it('applies gridLineColor to horizontal grid lines only', () => {
     const overrides = buildVisualOverrides({ gridLineColor: 'rgb(1,2,3)' });
     expect(overrides['paneProperties.vertGridProperties.color']).toBe(
-      'rgb(1,2,3)',
+      'transparent',
     );
     expect(overrides['paneProperties.horzGridProperties.color']).toBe(
       'rgb(1,2,3)',
@@ -52,7 +52,7 @@ describe('applyVisualOverrides', () => {
     setWidget({ applyOverrides } as unknown as TVChartingLibraryWidget);
     applyVisualOverrides({ gridLineColor: 'rgb(1,2,3)' });
     expect(applyOverrides).toHaveBeenCalledWith({
-      'paneProperties.vertGridProperties.color': 'rgb(1,2,3)',
+      'paneProperties.vertGridProperties.color': 'transparent',
       'paneProperties.horzGridProperties.color': 'rgb(1,2,3)',
     });
   });

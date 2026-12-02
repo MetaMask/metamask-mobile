@@ -70,6 +70,7 @@ interface ChartFeatures {
   disabledFeatures?: string[];
   useSubscriptPriceFormat?: boolean;
   priceDecimals?: number;
+  priceCurrencySymbol?: string;
   hidePaneSeparator?: boolean;
   gridLineColorOverride?: string;
   lineColorOverride?: string;
@@ -153,6 +154,7 @@ window.CONFIG = {
   },
   useSubscriptPriceFormat: ${features.useSubscriptPriceFormat ? 'true' : 'false'},
   priceDecimals: ${typeof features.priceDecimals === 'number' && Number.isFinite(features.priceDecimals) ? Math.max(0, features.priceDecimals) : 'null'},
+  priceCurrencySymbol: ${features.priceCurrencySymbol ? serializeForInlineScript(features.priceCurrencySymbol) : 'null'},
   indicatorDefinitions: ${serializeForInlineScript(mergeIndicatorDefinitions(theme.themeAppearance, features.indicatorDefinitions))}
 };
 `;

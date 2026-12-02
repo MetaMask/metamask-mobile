@@ -75,6 +75,52 @@ describe('formatCrosshairPrice', () => {
 
     expect(formatCrosshairPrice(0.00001234)).toBe('0.0₄1234');
   });
+
+  describe('with a currency symbol', () => {
+    beforeEach(() => {
+      (window as unknown as { CONFIG: Partial<ChartConfig> }).CONFIG = {
+        priceCurrencySymbol: '$',
+      };
+    });
+
+    it('prefixes the symbol and drops trailing zeros on round levels', () => {
+      expect(formatCrosshairPrice(1710)).toBe('$1,710');
+      expect(formatCrosshairPrice(1)).toBe('$1');
+      expect(formatCrosshairPrice(0)).toBe('$0');
+    });
+
+    it('keeps significant decimals', () => {
+      expect(formatCrosshairPrice(1666.47)).toBe('$1,666.47');
+      expect(formatCrosshairPrice(0.995)).toBe('$0.995');
+      expect(formatCrosshairPrice(1705.5)).toBe('$1,705.5');
+    });
+
+    it('keeps subscript notation for tiny values', () => {
+      expect(formatCrosshairPrice(0.00001234)).toBe('$0.0₄1234');
+    });
+
+    it('places the minus sign before the symbol', () => {
+      expect(formatCrosshairPrice(-12.5)).toBe('-$12.5');
+    });
+
+    it('uses the configured symbol', () => {
+      (window as unknown as { CONFIG: Partial<ChartConfig> }).CONFIG = {
+        priceCurrencySymbol: '€',
+      };
+
+      expect(formatCrosshairPrice(100)).toBe('€100');
+    });
+
+    it('combines with configured market decimals', () => {
+      (window as unknown as { CONFIG: Partial<ChartConfig> }).CONFIG = {
+        priceCurrencySymbol: '$',
+        priceDecimals: 4,
+      };
+
+      expect(formatCrosshairPrice(2.1946)).toBe('$2.1946');
+      expect(formatCrosshairPrice(67)).toBe('$67');
+    });
+  });
 });
 
 describe('getConfiguredPriceDecimals', () => {
@@ -151,6 +197,14 @@ describe('advancedChartPriceFormatterFactory', () => {
     expect(formatter).not.toBeNull();
     expect(formatter?.format(0.00001234)).toBe('0.0₄1234');
     expect(formatter?.format(1234.56)).toBe('1,234.56');
+  });
+
+  it('returns a formatter when only a currency symbol is configured', () => {
+    (window as unknown as { CONFIG: Partial<ChartConfig> }).CONFIG = {
+      priceCurrencySymbol: '$',
+    };
+    const formatter = advancedChartPriceFormatterFactory({}, 0);
+    expect(formatter?.format(1710)).toBe('$1,710');
   });
 
   it('returns a formatter when priceDecimals is configured', () => {

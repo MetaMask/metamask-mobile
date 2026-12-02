@@ -724,6 +724,7 @@ const TraderPerpAdvancedChart = ({
         hidePaneSeparator={showVolume}
         volumeOverlay={false}
         gridLineColorOverride={colors.border.muted}
+        priceCurrencySymbol="$"
         volumeSuccessColorOverride={volumeColors.success}
         volumeErrorColorOverride={volumeColors.error}
         indicators={EMPTY_INDICATORS}

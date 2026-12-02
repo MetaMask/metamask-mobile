@@ -10,8 +10,14 @@
 import { reportErrorToRN } from '../core/bridge';
 import { getWidget } from '../core/state';
 
+/** Vertical grid lines are never drawn; see `gridLineColor`. */
+export const HIDDEN_GRID_COLOR = 'transparent';
+
 export interface VisualOverridesConfig {
-  /** Color applied to vertical + horizontal grid lines. */
+  /**
+   * Color of the horizontal grid lines. Vertical grid lines stay hidden so
+   * the chart reads like the native price axis (price levels only).
+   */
   gridLineColor?: string;
   /** When true, the line between sub-panes is hidden (set to transparent). */
   hidePaneSeparator?: boolean;
@@ -33,7 +39,7 @@ export function buildVisualOverrides(
   const overrides: Record<string, unknown> = {};
 
   if (config.gridLineColor != null) {
-    overrides['paneProperties.vertGridProperties.color'] = config.gridLineColor;
+    overrides['paneProperties.vertGridProperties.color'] = HIDDEN_GRID_COLOR;
     overrides['paneProperties.horzGridProperties.color'] = config.gridLineColor;
   }
   if (config.hidePaneSeparator) {
