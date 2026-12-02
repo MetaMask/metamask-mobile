@@ -3,7 +3,7 @@ import { createSelector } from 'reselect';
 import type { RootState } from '../../../../reducers';
 import { selectPredictConfig } from '../selectors/predictConfig';
 import type { PredictVenueControllerState } from './PredictVenueController';
-import { getSelectableVenues } from './resolveActiveVenue';
+import { getSelectableVenues, resolveActiveVenue } from './resolveActiveVenue';
 import type { ActiveVenueResolution } from './types';
 
 const selectPredictVenueControllerState = (
@@ -17,23 +17,22 @@ export const selectVenueSelectionPreference = createSelector(
   (venueState) => venueState?.venueSelectionPreference ?? null,
 );
 
-/**
- * HARDCODED: Predict always resolves to Kalshi, regardless of geolocation,
- * Venue Selection Preference, or rollout config. The real resolver is
- * `resolveActiveVenue` (see `docs/active-venue.md`); restore it to undo this.
- */
-const HARDCODED_ACTIVE_VENUE: ActiveVenueResolution = {
-  status: 'ready',
-  venue: 'kalshi',
-  source: 'rollout',
-};
+const selectSessionDefaultVenue = createSelector(
+  selectPredictVenueControllerState,
+  (venueState) => venueState?.sessionDefault ?? null,
+);
 
 /**
  * The Active Venue: the one resolver behind every public API, the root
  * Predict route and availability. See `docs/active-venue.md`.
  */
-export const selectActiveVenue = (_state: RootState): ActiveVenueResolution =>
-  HARDCODED_ACTIVE_VENUE;
+export const selectActiveVenue = createSelector(
+  selectPredictConfig,
+  selectVenueSelectionPreference,
+  selectSessionDefaultVenue,
+  (config, venueSelectionPreference, sessionDefault): ActiveVenueResolution =>
+    resolveActiveVenue({ config, venueSelectionPreference, sessionDefault }),
+);
 
 /**
  * Venues a Venue Selection Preference may name right now; empty when there
