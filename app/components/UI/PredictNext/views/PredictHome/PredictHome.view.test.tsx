@@ -70,6 +70,7 @@ import {
   feedScreenTabLabels,
   makePredictNextEvent,
   makePredictNextGameEvent,
+  makePredictNextPosition,
   makePredictNextSummary,
   makePredictNextTrade,
   messengerCall,
@@ -176,13 +177,25 @@ describe('PredictHome', () => {
     onlineManager.setOnline(true);
   });
 
-  it('loads and rounds the available Balance without blocking Feeds', async () => {
+  it('loads the portfolio value, with no PnL line without open Positions, without blocking Feeds', async () => {
     const view = renderPredictNext();
 
     expect(
       await view.findByTestId(PredictHomeTestIds.BALANCE_AMOUNT),
-    ).toHaveTextContent('$123.13');
-    expect(view.getByText('Available balance')).toBeOnTheScreen();
+    ).toHaveTextContent('$168.13');
+    expect(
+      view.getByLabelText(
+        strings('predict_next.portfolio.value_accessibility', {
+          value: '$168.13',
+        }),
+      ),
+    ).toBe(view.getByTestId(PredictHomeTestIds.BALANCE_AMOUNT));
+    expect(
+      view.queryByTestId(PredictHomeTestIds.BALANCE_PNL),
+    ).not.toBeOnTheScreen();
+    expect(
+      view.queryByText(strings('predict_next.available_balance')),
+    ).not.toBeOnTheScreen();
     expect(
       await view.findByTestId(PredictHomeTestIds.event('kalshi', 'nfl-1')),
     ).toBeOnTheScreen();
@@ -289,7 +302,7 @@ describe('PredictHome', () => {
       ).toBeOnTheScreen();
     });
 
-    it('groups the venue selector, Search and debug in one capsule, in that order', async () => {
+    it('groups the venue selector and Search in one capsule, in that order', async () => {
       const view = renderPredictNext(false, {
         remoteFeatureFlags: { ...BRAND_REFRESH, ...BOTH_VENUES },
       });
@@ -302,7 +315,6 @@ describe('PredictHome', () => {
       ).toEqual([
         PredictVenueSelectorTestIds.BUTTON,
         PredictHomeTestIds.SEARCH,
-        KalshiDebugTestIds.OPEN,
       ]);
       expect(
         headerActions(view).getByLabelText(
@@ -364,13 +376,13 @@ describe('PredictHome', () => {
         headerActions(view)
           .getAllByRole('button')
           .map((button) => button.props.testID),
-      ).toEqual([PredictVenueSelectorTestIds.BUTTON, KalshiDebugTestIds.OPEN]);
+      ).toEqual([PredictVenueSelectorTestIds.BUTTON]);
       expect(
         view.queryByTestId(PredictHomeTestIds.SEARCH),
       ).not.toBeOnTheScreen();
     });
 
-    it('seats the debug trigger in its own capsule when nothing else is grouped', async () => {
+    it('renders no capsule when it has no icon to hold', async () => {
       configurePredictNextCatalog({
         ...KALSHI_STATIC_VENUE_CATALOG,
         searchSupported: false,
@@ -383,7 +395,23 @@ describe('PredictHome', () => {
       expect(
         view.queryByTestId(PredictHomeTestIds.HEADER_ACTIONS),
       ).not.toBeOnTheScreen();
-      expect(view.getByTestId(KalshiDebugTestIds.OPEN)).toBeOnTheScreen();
+    });
+
+    it('keeps the debug control out of the header on a development build', async () => {
+      const view = renderPredictNext(false, {
+        remoteFeatureFlags: { ...BRAND_REFRESH, ...BOTH_VENUES },
+      });
+
+      const debugControl = await view.findByTestId(KalshiDebugTestIds.OPEN);
+
+      expect(
+        headerActions(view).queryByTestId(KalshiDebugTestIds.OPEN),
+      ).not.toBeOnTheScreen();
+      expect(
+        within(view.getByTestId(PredictHomeTestIds.SCROLL)).getByTestId(
+          KalshiDebugTestIds.OPEN,
+        ),
+      ).toBe(debugControl);
     });
 
     it('keeps the plain header while the device is offline', async () => {
@@ -570,25 +598,36 @@ describe('PredictHome', () => {
     expect(view.queryByText('Withdraw')).not.toBeOnTheScreen();
   });
 
-  it('masks Balance when privacy mode is enabled', async () => {
+  it('masks the portfolio value and the PnL line when privacy mode is enabled', async () => {
+    configurePredictNextFeeds({ positions: [makePredictNextPosition()] });
     const view = renderPredictNext(true);
 
-    await view.findByTestId(PredictHomeTestIds.BALANCE_AMOUNT);
-    expect(view.queryByText('$123.13')).not.toBeOnTheScreen();
-    expect(view.getByText('Available balance')).toBeOnTheScreen();
+    const pnlLine = await view.findByTestId(PredictHomeTestIds.BALANCE_PNL);
+    expect(view.queryByText('$168.13')).not.toBeOnTheScreen();
+    expect(
+      view.getByTestId(PredictHomeTestIds.BALANCE_AMOUNT),
+    ).toHaveAccessibleName(
+      strings('predict_next.portfolio.value_hidden_accessibility'),
+    );
+    expect(within(pnlLine).queryByText(/\$3\.75/)).not.toBeOnTheScreen();
+    expect(
+      within(pnlLine).queryByText(/\$123\.13 available/),
+    ).not.toBeOnTheScreen();
   });
 
-  it('keeps Balance failure isolated and retries it', async () => {
-    let balanceFails = true;
+  it('keeps a Summary failure isolated and retries it', async () => {
+    let summaryFails = true;
     mockPredictNextMessenger((action: string, _venueId: string, id: string) => {
-      if (action === 'PredictPortfolioService:getBalance') {
-        return balanceFails
-          ? Promise.reject(new Error('Balance failed'))
-          : Promise.resolve({
-              venueId: 'kalshi',
-              currency: 'USD',
-              available: '5',
-            });
+      if (action === 'PredictPortfolioService:getPortfolioSummary') {
+        return summaryFails
+          ? Promise.reject(new Error('Summary failed'))
+          : Promise.resolve(
+              makePredictNextSummary({
+                availableBalance: '5',
+                positionsValue: '0',
+                totalValue: '5',
+              }),
+            );
       }
       if (action === 'PredictMarketDataService:getFeed') {
         return Promise.resolve({
@@ -611,17 +650,17 @@ describe('PredictHome', () => {
       await view.findByTestId(PredictHomeTestIds.event('kalshi', 'nfl-1')),
     ).toBeOnTheScreen();
 
-    balanceFails = false;
+    summaryFails = false;
     fireEvent.press(view.getByTestId(PredictHomeTestIds.BALANCE_RETRY));
     expect(
       await view.findByTestId(PredictHomeTestIds.BALANCE_AMOUNT),
     ).toHaveTextContent('$5.00');
   });
 
-  it('shows region copy without a retry when Balance is geo-blocked', async () => {
+  it('shows region copy without a retry when the Summary is geo-blocked', async () => {
     const callFixture = messengerCall.getMockImplementation();
     mockPredictNextMessenger((action: string, ...params: unknown[]) =>
-      action === 'PredictPortfolioService:getBalance'
+      action === 'PredictPortfolioService:getPortfolioSummary'
         ? Promise.reject(PredictError.from(PredictErrorCode.GEO_BLOCKED))
         : callFixture?.(action, ...params),
     );
@@ -636,25 +675,25 @@ describe('PredictHome', () => {
     ).not.toBeOnTheScreen();
   });
 
-  it('uses the 60-second Balance focus revalidation window', async () => {
+  it('uses the 30-second Summary focus revalidation window', async () => {
     const now = jest.spyOn(Date, 'now').mockReturnValue(1_000);
     const view = renderPredictNext();
     await view.findByTestId(PredictHomeTestIds.BALANCE_AMOUNT);
     messengerCall.mockClear();
 
-    now.mockReturnValue(60_999);
+    now.mockReturnValue(30_999);
     await act(async () => {
       focusManager.setFocused(false);
       focusManager.setFocused(true);
     });
     expect(messengerCall).not.toHaveBeenCalledWith(
-      'PredictPortfolioService:getBalance',
+      'PredictPortfolioService:getPortfolioSummary',
       'kalshi',
     );
 
     mockPredictNextMessenger((action: string, _venueId: string, id: string) => {
-      if (action === 'PredictPortfolioService:getBalance') {
-        return Promise.reject(new Error('Balance refetch failed'));
+      if (action === 'PredictPortfolioService:getPortfolioSummary') {
+        return Promise.reject(new Error('Summary refetch failed'));
       }
       if (action === 'PredictMarketDataService:getFeed') {
         return Promise.resolve({
@@ -666,7 +705,7 @@ describe('PredictHome', () => {
       }
       return Promise.resolve(undefined);
     });
-    now.mockReturnValue(61_001);
+    now.mockReturnValue(31_001);
     await act(async () => {
       focusManager.setFocused(false);
       focusManager.setFocused(true);
@@ -674,7 +713,7 @@ describe('PredictHome', () => {
 
     await waitFor(() =>
       expect(messengerCall).toHaveBeenCalledWith(
-        'PredictPortfolioService:getBalance',
+        'PredictPortfolioService:getPortfolioSummary',
         'kalshi',
       ),
     );
@@ -729,7 +768,7 @@ describe('PredictHome', () => {
       return tabs;
     };
 
-    it('reads six NFL, four NCAAF and seven Politics Events', async () => {
+    it('reads six NFL, five NCAAF and seven Politics Events', async () => {
       renderPredictNext();
 
       await waitFor(() => {
@@ -743,7 +782,7 @@ describe('PredictHome', () => {
           'PredictMarketDataService:getFeed',
           'kalshi',
           NCAA_GAMES_FEED_ID,
-          { limit: 4 },
+          { limit: 5 },
         );
         expect(messengerCall).toHaveBeenCalledWith(
           'PredictMarketDataService:getFeed',
@@ -2499,7 +2538,7 @@ describe('PredictHome', () => {
         callsTo('PredictMarketDataService:getFeed').map(
           ([, venueId, feedId, params]) => [venueId, feedId, params],
         ),
-      ).toEqual([['kalshi', testFeedId, { limit: 4 }]]);
+      ).toEqual([['kalshi', testFeedId, { limit: 5 }]]);
     });
 
     describe('for a Venue other than Kalshi', () => {
@@ -2508,12 +2547,15 @@ describe('PredictHome', () => {
 
       beforeEach(() => {
         mockPredictNextMessenger((action: string, requestedVenueId: string) => {
-          if (action === 'PredictPortfolioService:getBalance') {
-            return Promise.resolve({
-              venueId: requestedVenueId,
-              currency: 'USD',
-              available: '42',
-            });
+          if (action === 'PredictPortfolioService:getPortfolioSummary') {
+            return Promise.resolve(
+              makePredictNextSummary({
+                venueId: requestedVenueId,
+                availableBalance: '42',
+                positionsValue: '0',
+                totalValue: '42',
+              }),
+            );
           }
           if (action === 'PredictPortfolioService:getPositions') {
             return Promise.resolve({
@@ -2544,8 +2586,8 @@ describe('PredictHome', () => {
           await view.findByTestId(PredictHomeTestIds.SECTIONS_UNAVAILABLE),
         ).toBeOnTheScreen();
         expect(view.getByTestId(PredictHomeTestIds.SEARCH)).toBeOnTheScreen();
-        expect(callsTo('PredictPortfolioService:getBalance')).toEqual([
-          ['PredictPortfolioService:getBalance', venueId],
+        expect(callsTo('PredictPortfolioService:getPortfolioSummary')).toEqual([
+          ['PredictPortfolioService:getPortfolioSummary', venueId],
         ]);
         expect(callsTo('PredictMarketDataService:getFeed')).toHaveLength(0);
         expect(
@@ -2598,10 +2640,10 @@ describe('PredictHome', () => {
         PredictHomeTestIds.DEPOSIT_STATUS,
       );
       expect(statusLine).toHaveTextContent('Deposit waiting for your transfer');
-      // Pending deposit amount is never added to the authoritative balance ($123.13).
+      // Pending deposit amount is never added to the authoritative portfolio value ($168.13).
       expect(
         view.getByTestId(PredictHomeTestIds.BALANCE_AMOUNT),
-      ).toHaveTextContent('$123.13');
+      ).toHaveTextContent('$168.13');
 
       fireEvent.press(statusLine);
 
@@ -2625,7 +2667,7 @@ describe('PredictHome', () => {
       ).toHaveTextContent('Deposit processing');
       expect(
         view.getByTestId(PredictHomeTestIds.BALANCE_AMOUNT),
-      ).toHaveTextContent('$123.13');
+      ).toHaveTextContent('$168.13');
     });
 
     it('shows Deposit under review with full supportReference, no retry button, and lets the user copy it', async () => {

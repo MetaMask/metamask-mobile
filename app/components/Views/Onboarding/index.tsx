@@ -792,77 +792,17 @@ const Onboarding = () => {
             Platform.OS === 'android' &&
             socialConnectionType === 'google')
         ) {
-          // For Android Google, try browser fallback instead of showing error.
-          // Note: We intentionally call handleOAuthLoginError (not handleLoginError) in the
-          // fallback catch block to prevent nested fallback attempts. The browser-based
-          // fallback handler won't throw ACM-specific errors, but this pattern ensures
-          // we don't accidentally create infinite fallback loops if the code is refactored.
+          // The identifier-login provider already retried Android Google in the
+          // browser (social-identifier-auth-provider), so reaching here means
+          // that retry failed. Report it; do not start another native + browser
+          // round.
           if (
             shouldAttemptAndroidGoogleBrowserFallback(
               error,
               socialConnectionType,
             )
           ) {
-            try {
-              beginSocialLoginLoading(AuthConnection.Google);
-              const fallbackHandler = createLoginHandler(
-                Platform.OS,
-                AuthConnection.Google,
-                true, // Use browser fallback
-                undefined,
-              );
-              const result = await OAuthLoginService.handleOAuthLogin(
-                fallbackHandler,
-                !createWallet,
-                // Nest the retry's auth spans under the still-open social-login attempt.
-                socialLoginTraceCtx.current,
-              );
-              handlePostSocialLogin(
-                result as OAuthLoginResult,
-                createWallet,
-                socialConnectionType,
-              );
-
-              endSocialLoginLoading({ delayMs: 1000 });
-              return;
-            } catch (fallbackError) {
-              endSocialLoginLoading();
-              finalizeOAuthLifecycle(
-                getOAuthResumeOutcomeForLoginError(fallbackError),
-              ).catch((finalizeError) => {
-                Logger.error(
-                  finalizeError as Error,
-                  'Failed to finalize OAuth lifecycle after browser fallback error',
-                );
-              });
-              if (
-                fallbackError instanceof OAuthError &&
-                (fallbackError.code === OAuthErrorType.UserCancelled ||
-                  fallbackError.code === OAuthErrorType.UserDismissed)
-              ) {
-                endSocialLoginAttemptTrace(false, 'user_cancelled');
-                return;
-              }
-              // Handle both OAuthError and unexpected errors from browser fallback
-              if (fallbackError instanceof OAuthError) {
-                handleOAuthLoginError(
-                  fallbackError,
-                  socialConnectionType,
-                  true,
-                );
-              } else {
-                // Wrap unexpected errors as OAuthError to ensure they're properly handled
-                const wrappedError = new OAuthError(
-                  fallbackError instanceof Error
-                    ? fallbackError.message
-                    : 'Browser fallback failed with unknown error',
-                  OAuthErrorType.UnknownError,
-                );
-                handleOAuthLoginError(wrappedError, socialConnectionType, true);
-              }
-              endSocialLoginAttemptTrace(false, 'social_login_failed');
-              return;
-            }
+            handleOAuthLoginError(error, socialConnectionType, true);
           }
           endSocialLoginAttemptTrace(false, 'social_login_failed');
           return;
@@ -936,14 +876,7 @@ const Onboarding = () => {
         },
       });
     },
-    [
-      navigation,
-      handleOAuthLoginError,
-      beginSocialLoginLoading,
-      endSocialLoginLoading,
-      handlePostSocialLogin,
-      endSocialLoginAttemptTrace,
-    ],
+    [navigation, handleOAuthLoginError, endSocialLoginAttemptTrace],
   );
 
   const onPressContinueWithSocialLogin = useCallback(
@@ -1188,16 +1121,14 @@ const Onboarding = () => {
             }
           } catch (error) {
             endSocialLoginLoading();
-            if (!shouldAttemptAndroidGoogleBrowserFallback(error, provider)) {
-              finalizeOAuthLifecycle(
-                getOAuthResumeOutcomeForLoginError(error),
-              ).catch((finalizeError) => {
-                Logger.error(
-                  finalizeError as Error,
-                  'Failed to finalize OAuth lifecycle after login error',
-                );
-              });
-            }
+            finalizeOAuthLifecycle(
+              getOAuthResumeOutcomeForLoginError(error),
+            ).catch((finalizeError) => {
+              Logger.error(
+                finalizeError as Error,
+                'Failed to finalize OAuth lifecycle after login error',
+              );
+            });
             await handleLoginError(error as Error, provider, createWallet);
           }
         } catch (error) {
@@ -1344,7 +1275,7 @@ const Onboarding = () => {
       <Box
         justifyContent={BoxJustifyContent.Between}
         alignItems={BoxAlignItems.Center}
-        twClassName={`flex-1 w-full px-5 ${Device.isMediumDevice() ? 'gap-y-4' : 'gap-y-6'}`}
+        className={`w-full flex-1 px-5 ${Device.isMediumDevice() ? 'gap-y-4' : 'gap-y-6'}`}
       >
         <OnboardingAnimation
           startOnboardingAnimation={state.startOnboardingAnimation}
@@ -1667,7 +1598,7 @@ const Onboarding = () => {
           inside the sheet instead of the Create and Import buttons behind it.
         */}
         <Box
-          twClassName="flex-1"
+          className="flex-1"
           testID={OnboardingSelectorIDs.LANDING_CONTENT_ID}
           accessibilityElementsHidden={isOnboardingSheetOpen}
           importantForAccessibility={
@@ -1688,7 +1619,7 @@ const Onboarding = () => {
               <Box
                 alignItems={BoxAlignItems.Center}
                 justifyContent={BoxJustifyContent.Center}
-                twClassName="flex-1 py-4"
+                className="flex-1 py-4"
               >
                 {renderContent()}
               </Box>

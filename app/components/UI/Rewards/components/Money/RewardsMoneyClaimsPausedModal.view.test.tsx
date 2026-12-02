@@ -216,6 +216,7 @@ describe('RewardsMoneyClaimsPausedModal', () => {
     expect(JSON.parse(String(browserProbe.props.children))).toEqual({
       newTabUrl: TERMS_URL,
       timestamp: expect.any(Number),
+      fromRewards: true,
     });
   });
 

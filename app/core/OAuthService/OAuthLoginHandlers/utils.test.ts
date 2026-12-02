@@ -1,5 +1,66 @@
-import { retryWithDelay, isRetryableError, RetryContext } from './utils';
+import {
+  retryWithDelay,
+  isRetryableError,
+  RetryContext,
+  getAuthConnectionIdFromClientId,
+} from './utils';
 import { OAuthError, OAuthErrorType } from '../error';
+import { AuthConnection } from '../OAuthInterface';
+import { GoogleWebGID, SupportedPlatforms } from './constants';
+import Device from '../../../util/device';
+
+jest.mock('../../../util/device', () => ({
+  __esModule: true,
+  default: { isAndroid: jest.fn(() => false) },
+}));
+
+describe('getAuthConnectionIdFromClientId', () => {
+  const ids = (prefix: string) => ({
+    [AuthConnection.Google]: { authConnectionId: `${prefix}-google` },
+    [AuthConnection.Apple]: { authConnectionId: `${prefix}-apple` },
+    [AuthConnection.Telegram]: { authConnectionId: `${prefix}-telegram` },
+  });
+  const authConnectionConfig = {
+    [SupportedPlatforms.Android]: ids('android'),
+    [SupportedPlatforms.IOS]: ids('ios'),
+  };
+
+  afterEach(() => {
+    jest.mocked(Device.isAndroid).mockReturnValue(false);
+  });
+
+  it('returns the iOS ids for an iOS client id on iOS', () => {
+    const result = getAuthConnectionIdFromClientId({
+      clientId: 'ios-client-id',
+      authConnection: AuthConnection.Apple,
+      authConnectionConfig,
+    });
+
+    expect(result).toStrictEqual({ authConnectionId: 'ios-apple' });
+  });
+
+  it('returns the Android ids for the Google web client id on iOS', () => {
+    const result = getAuthConnectionIdFromClientId({
+      clientId: GoogleWebGID,
+      authConnection: AuthConnection.Google,
+      authConnectionConfig,
+    });
+
+    expect(result).toStrictEqual({ authConnectionId: 'android-google' });
+  });
+
+  it('returns the Android ids on Android', () => {
+    jest.mocked(Device.isAndroid).mockReturnValue(true);
+
+    const result = getAuthConnectionIdFromClientId({
+      clientId: 'ios-client-id',
+      authConnection: AuthConnection.Google,
+      authConnectionConfig,
+    });
+
+    expect(result).toStrictEqual({ authConnectionId: 'android-google' });
+  });
+});
 
 describe('isRetryableError', () => {
   it('returns true for regular Error (only OAuthError status is checked)', () => {

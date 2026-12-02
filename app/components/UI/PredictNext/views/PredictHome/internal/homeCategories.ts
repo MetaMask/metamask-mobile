@@ -28,7 +28,7 @@ const isIconName = (name: string): name is IconName => ICON_NAMES.has(name);
 
 /**
  * Icon for a Home Category chip: the Feed Screen's catalog icon when it names
- * a design-system icon (PRED-1606), otherwise the app's icon for the
+ * a design-system icon, otherwise the app's icon for the
  * Category's Feed key, otherwise {@link IconName.Explore}.
  */
 export const getHomeCategoryIcon = (
@@ -59,7 +59,7 @@ export interface HomeCategory {
 /**
  * The Venue's Categories in catalog order whose Feed Screen, the catalog
  * screen with the Category's Feed key as its ID, has at least one tab the
- * Venue supports (PRED-1485, PRED-1526). A Category without that screen shows
+ * Venue supports. A Category without that screen shows
  * no chip, so a screen removed on the server takes its chip with it. Empty
  * until capabilities are ready, and never another Venue's Feed Screen.
  */

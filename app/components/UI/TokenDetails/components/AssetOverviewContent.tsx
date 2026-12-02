@@ -236,13 +236,14 @@ const AssetOverviewContent: React.FC<AssetOverviewContentProps> = ({
     handlePerpsAction,
   } = usePerpsActions({
     symbol: token.symbol,
+    token,
     fromTokenDetails: true,
     transactionActiveAbTests: token.transactionActiveAbTests,
   });
 
   // Check if user has a position for this asset (only if market exists)
   const { position: perpsPosition, isLoading: isPerpsPositionLoading } =
-    usePerpsPositionForAsset(hasPerpsMarket ? token.symbol : null);
+    usePerpsPositionForAsset(marketData?.symbol ?? null);
 
   const isTokenTrustworthy = isTokenTrustworthyForPerps(token);
 
@@ -392,7 +393,7 @@ const AssetOverviewContent: React.FC<AssetOverviewContentProps> = ({
       )}
       {showPerpsSection && perpsPosition && (
         <View style={styles.perpsPositionCardContainer}>
-          <Text variant={TextVariant.HeadingMd} twClassName="mb-2 px-4">
+          <Text variant={TextVariant.HeadingMd} className="mb-2 px-4">
             {strings('asset_overview.perps_position')}
           </Text>
           <PerpsCard
@@ -429,7 +430,7 @@ const AssetOverviewContent: React.FC<AssetOverviewContentProps> = ({
   );
 
   return (
-    <Box twClassName="pt-[2px]" testID={TokenOverviewSelectorsIDs.CONTAINER}>
+    <Box className="pt-[2px]" testID={TokenOverviewSelectorsIDs.CONTAINER}>
       {headerSpacer}
       {token.hasBalanceError ? (
         renderWarning()

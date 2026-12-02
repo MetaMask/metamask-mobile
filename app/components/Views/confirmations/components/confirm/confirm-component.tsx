@@ -347,7 +347,8 @@ function ConfirmInternal({
       isInteractable={Boolean(approvalRequest)}
       onClose={() => onReject()}
       testID={ConfirmationUIType.MODAL}
-      twClassName={
+      // eslint-disable-next-line tailwindcss/no-custom-classname
+      className={
         sheetMinHeight === undefined ? undefined : `min-h-[${sheetMinHeight}px]`
       }
     >
@@ -416,7 +417,7 @@ function Loader({
 
     return (
       <Box
-        twClassName="grow items-center justify-center"
+        className="grow items-center justify-center"
         testID="confirm-loader-bottom-sheet"
       >
         <Spinner />
