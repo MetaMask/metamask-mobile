@@ -10,6 +10,10 @@ import { captureException } from '@sentry/core';
 import { Authentication } from '../../core';
 import { mnemonicPhraseToBytes } from '@metamask/key-tree';
 import { EthAccountType, type EntropySourceId } from '@metamask/keyring-api';
+import { generateMnemonic } from '@metamask/scure-bip39';
+import { wordlist } from '@metamask/scure-bip39/dist/wordlists/english';
+import { uint8ArrayToMnemonic } from '../../util/mnemonic';
+import { srpNotBackedUp } from '../user';
 
 export interface ImportNewSecretRecoveryPhraseOptions {
   shouldSelectAccount: boolean;
@@ -147,5 +151,46 @@ export async function importNewSecretRecoveryPhrase(
     address: newAccount.address,
     discoveredAccountsCount,
     entropySource,
+  };
+}
+
+export interface CreateNewSecretRecoveryPhraseReturnType {
+  address: string;
+  entropySource: EntropySourceId;
+  /** The generated phrase as an ordered word list, to hand to the backup flow. */
+  words: string[];
+}
+
+/**
+ * Generates a brand-new HD Secret Recovery Phrase, adds it to the vault as an
+ * additional keyring, and marks it as not-yet-backed-up (per-SRP tracking).
+ *
+ * Reuses the existing import pipeline ({@link importNewSecretRecoveryPhrase}),
+ * which handles account-tree sync, discovery, seedless backup, and account
+ * selection. The freshly generated phrase will not collide with the duplicate
+ * SRP guard.
+ *
+ * @returns The new account address, the keyring id (entropy source), and the
+ * generated phrase words for the manual backup flow.
+ */
+export async function createNewSecretRecoveryPhrase(): Promise<CreateNewSecretRecoveryPhraseReturnType> {
+  // `generateMnemonic` returns the phrase encoded as wordlist indices; convert
+  // it to a space-separated phrase string for the import pipeline.
+  const mnemonicBytes = generateMnemonic(wordlist);
+  const phrase = uint8ArrayToMnemonic(mnemonicBytes, wordlist);
+
+  const { address, entropySource } = await importNewSecretRecoveryPhrase(
+    phrase,
+    { shouldSelectAccount: true, skipDiscovery: false },
+  );
+
+  // Track this generated SRP as not yet backed up until the user completes the
+  // manual backup flow. Imported SRPs are intentionally never tracked here.
+  ReduxService.store.dispatch(srpNotBackedUp(entropySource));
+
+  return {
+    address,
+    entropySource,
+    words: phrase.split(' '),
   };
 }
