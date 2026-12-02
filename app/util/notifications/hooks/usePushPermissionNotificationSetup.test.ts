@@ -109,30 +109,52 @@ describe('usePushPermissionNotificationSetup', () => {
     expect(updateNotificationSubscriptionExpiration).toHaveBeenCalledTimes(1);
   });
 
-  it('passes marketing options when initializing notification preferences from the prompt', async () => {
-    const { result } = renderHook(() => usePushPermissionNotificationSetup());
+  it.each([
+    { label: 'accepted', marketingConsent: true },
+    { label: 'declined', marketingConsent: false },
+  ])(
+    'initializes notification preferences from the prompt with marketing $label',
+    async ({ marketingConsent }) => {
+      const { result } = renderHook(() => usePushPermissionNotificationSetup());
 
-    act(() => {
-      result.current.enableNotificationsInBackground(true);
-    });
-
-    await waitFor(() => {
-      expect(enableNotifications).toHaveBeenCalledWith({
-        hasMarketingConsent: true,
-        productAnnouncementEnabled: true,
-        registerPushNotifications: true,
+      await act(async () => {
+        await result.current.enableNotificationsInBackground(
+          true,
+          marketingConsent,
+        );
       });
-    });
-    expect(setMarketingNotificationPreferencesEnabled).not.toHaveBeenCalled();
-    expect(updateNotificationSubscriptionExpiration).toHaveBeenCalledTimes(1);
-  });
 
-  it('updates existing marketing preferences when enabling notifications from the prompt', async () => {
+      await waitFor(() => {
+        expect(enableNotifications).toHaveBeenCalledWith({
+          hasMarketingConsent: marketingConsent,
+          productAnnouncementEnabled: true,
+          registerPushNotifications: true,
+        });
+      });
+      expect(setMarketingNotificationPreferencesEnabled).not.toHaveBeenCalled();
+      expect(updateNotificationSubscriptionExpiration).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it.each([
+    {
+      label: 'enables marketing preferences when marketing is accepted',
+      marketingConsent: true,
+    },
+    {
+      label:
+        'leaves marketing preferences unchanged when marketing is declined',
+      marketingConsent: false,
+    },
+  ])('with existing preferences, $label', async ({ marketingConsent }) => {
     jest.mocked(hasNotificationPreferences).mockResolvedValue(true);
     const { result } = renderHook(() => usePushPermissionNotificationSetup());
 
-    act(() => {
-      result.current.enableNotificationsInBackground(true);
+    await act(async () => {
+      await result.current.enableNotificationsInBackground(
+        true,
+        marketingConsent,
+      );
     });
 
     await waitFor(() => {
@@ -140,48 +162,15 @@ describe('usePushPermissionNotificationSetup', () => {
         registerPushNotifications: true,
       });
     });
-    await waitFor(() =>
+    expect(setMarketingNotificationPreferencesEnabled).toHaveBeenCalledTimes(
+      marketingConsent ? 1 : 0,
+    );
+    if (marketingConsent) {
       expect(setMarketingNotificationPreferencesEnabled).toHaveBeenCalledWith(
         true,
-      ),
-    );
+      );
+    }
     expect(updateNotificationSubscriptionExpiration).toHaveBeenCalledTimes(1);
-  });
-
-  it('seeds product-only notification preferences when marketing consent is declined', async () => {
-    const { result } = renderHook(() => usePushPermissionNotificationSetup());
-
-    await act(async () => {
-      await result.current.enableNotificationsInBackground(true, false);
-    });
-
-    await waitFor(() => {
-      expect(enableNotifications).toHaveBeenCalledWith({
-        hasMarketingConsent: false,
-        productAnnouncementEnabled: true,
-        registerPushNotifications: true,
-      });
-    });
-    expect(setMarketingNotificationPreferencesEnabled).not.toHaveBeenCalled();
-  });
-
-  it('leaves existing marketing preferences unchanged when marketing consent is declined', async () => {
-    jest.mocked(hasNotificationPreferences).mockResolvedValue(true);
-    const { result } = renderHook(() => usePushPermissionNotificationSetup());
-
-    await act(async () => {
-      await result.current.enableNotificationsInBackground(true, false);
-    });
-
-    await waitFor(() => {
-      expect(enableNotifications).toHaveBeenCalledWith({
-        registerPushNotifications: true,
-      });
-    });
-    await waitFor(() =>
-      expect(updateNotificationSubscriptionExpiration).toHaveBeenCalledTimes(1),
-    );
-    expect(setMarketingNotificationPreferencesEnabled).not.toHaveBeenCalled();
   });
 
   it('enables in-app notifications without push registration when native permission is denied', async () => {

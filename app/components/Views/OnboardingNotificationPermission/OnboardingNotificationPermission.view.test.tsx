@@ -50,73 +50,57 @@ describeForPlatforms('onboarding notification consent', () => {
   });
 
   it.each([
-    { label: 'declined', hasMarketingConsent: false },
-    { label: 'accepted', hasMarketingConsent: true },
+    { label: 'declined', hasMarketingConsent: false, isSocialLogin: false },
+    { label: 'accepted', hasMarketingConsent: true, isSocialLogin: false },
+    {
+      label: 'declined by a social-login user',
+      hasMarketingConsent: false,
+      isSocialLogin: true,
+    },
   ])(
     'enables existing OS permission only after explicit consent when marketing is $label',
-    async ({ hasMarketingConsent }) => {
-      const view = renderOnboardingNotificationPermission({
-        hasMarketingConsent,
-      });
-      const enable = await view.findByTestId(IDs.ENABLE_BUTTON);
-      expect(
-        Engine.context.NotificationServicesController
-          .enableMetamaskNotifications,
-      ).not.toHaveBeenCalled();
-
-      await act(async () => {
-        fireEvent.press(enable);
-      });
-
-      await waitFor(() => expect(view.onComplete).toHaveBeenCalledTimes(1));
-      expect(
-        Engine.context.NotificationServicesController
-          .enableMetamaskNotifications,
-      ).toHaveBeenCalledWith({
-        hasMarketingConsent,
-        productAnnouncementEnabled: true,
-        registerPushNotifications: true,
-      });
-      expect(view.store.getState().security.dataCollectionForMarketing).toBe(
-        hasMarketingConsent,
+    async ({ hasMarketingConsent, isSocialLogin }) => {
+      const updateMarketingOptInStatus = jest.spyOn(
+        OAuthService,
+        'updateMarketingOptInStatus',
       );
-      expect(await storageWrapper.getItem(PUSH_PRE_PROMPT_SHOWN)).toBe(TRUE);
-      expect(notifee.requestPermission).not.toHaveBeenCalled();
+      try {
+        const view = renderOnboardingNotificationPermission({
+          hasMarketingConsent,
+          isSocialLogin,
+        });
+        const enable = await view.findByTestId(IDs.ENABLE_BUTTON);
+        expect(
+          Engine.context.NotificationServicesController
+            .enableMetamaskNotifications,
+        ).not.toHaveBeenCalled();
+
+        await act(async () => {
+          fireEvent.press(enable);
+        });
+
+        await waitFor(() => expect(view.onComplete).toHaveBeenCalledTimes(1));
+        expect(
+          Engine.context.NotificationServicesController
+            .enableMetamaskNotifications,
+        ).toHaveBeenCalledWith({
+          hasMarketingConsent,
+          productAnnouncementEnabled: true,
+          registerPushNotifications: true,
+        });
+        expect(view.store.getState().security.dataCollectionForMarketing).toBe(
+          hasMarketingConsent,
+        );
+        // The screen never writes marketing consent, so the auth server is not
+        // told anything whether the user accepted earlier or declined.
+        expect(updateMarketingOptInStatus).not.toHaveBeenCalled();
+        expect(await storageWrapper.getItem(PUSH_PRE_PROMPT_SHOWN)).toBe(TRUE);
+        expect(notifee.requestPermission).not.toHaveBeenCalled();
+      } finally {
+        updateMarketingOptInStatus.mockRestore();
+      }
     },
   );
-
-  it('does not sync marketing consent to the auth server when a social-login user declined', async () => {
-    const updateMarketingOptInStatus = jest.spyOn(
-      OAuthService,
-      'updateMarketingOptInStatus',
-    );
-    try {
-      const view = renderOnboardingNotificationPermission({
-        isSocialLogin: true,
-      });
-      const enable = await view.findByTestId(IDs.ENABLE_BUTTON);
-
-      await act(async () => {
-        fireEvent.press(enable);
-      });
-
-      await waitFor(() => expect(view.onComplete).toHaveBeenCalledTimes(1));
-      expect(
-        Engine.context.NotificationServicesController
-          .enableMetamaskNotifications,
-      ).toHaveBeenCalledWith({
-        hasMarketingConsent: false,
-        productAnnouncementEnabled: true,
-        registerPushNotifications: true,
-      });
-      expect(view.store.getState().security.dataCollectionForMarketing).toBe(
-        false,
-      );
-      expect(updateMarketingOptInStatus).not.toHaveBeenCalled();
-    } finally {
-      updateMarketingOptInStatus.mockRestore();
-    }
-  });
 
   it('records Skip without enabling services or marketing', async () => {
     const view = renderOnboardingNotificationPermission();
