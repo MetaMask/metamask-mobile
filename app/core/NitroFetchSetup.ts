@@ -40,11 +40,18 @@ import {
   type FetchOutcome,
 } from '../util/deviceCapability/classifyFetchSample';
 import {
+  clearLatencySamples,
   getLatencySampleEpoch,
   getLatencyThresholds,
   recordFetchSample,
   startLatencyMonitoring,
 } from '../util/deviceCapability/latencyStore';
+import {
+  endpointMapService,
+  fetchWithEndpointMap,
+  setEndpointMapProbeFetch,
+  shouldUseEndpointMap,
+} from './EndpointMap';
 
 /**
  * Single source of truth for startup prefetches.
@@ -190,13 +197,53 @@ function installProductionNitroFetch(): void {
   //   - `{ stream: true }` in fetch options (nitro-fetch Cronet streaming transport)
   //   - import `fetch` from 'expo/fetch' directly (see bridge-controller-init.ts)
   startLatencyMonitoring(getHardwareTier());
-  global.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
-    const nitroInit = withPrefetchKey(input, normalizeBodyForNitroFetch(init));
+
+  // `prefetchInput` is the request as the caller wrote it. The prefetch cache
+  // is keyed by header, and prefetches are registered for the default hosts,
+  // so matching uses the original URL even when `input` was rewritten.
+  const sendRequest = async (
+    input: RequestInfo | URL,
+    init: RequestInit | undefined,
+    prefetchInput: RequestInfo | URL = input,
+  ) => {
+    const nitroInit = withPrefetchKey(
+      prefetchInput,
+      normalizeBodyForNitroFetch(init),
+    );
     if (isStreamInit(init) || !isHttpInput(input)) {
       return nitroFetch(input, nitroInit);
     }
     return fetchWithLatencySample(input, nitroInit);
   };
+
+  // Probes must not wait on the gate they confirm, so they use the raw transport.
+  setEndpointMapProbeFetch(async (url, probeInit) =>
+    nitroFetch(url, probeInit),
+  );
+
+  global.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
+    // Only hosts the China map replaces (CX hosts and mainnet.infura.io) take
+    // this path, and only while the feature is enabled. Everything else keeps
+    // the original synchronous path.
+    if (shouldUseEndpointMap(endpointMapService, input)) {
+      return fetchWithEndpointMap(
+        endpointMapService,
+        input,
+        init,
+        async (nextInput, nextInit) => sendRequest(nextInput, nextInit, input),
+      );
+    }
+    return sendRequest(input, init);
+  };
+
+  // A map switch changes the transport path: timings measured on the old map
+  // say nothing about the new one.
+  endpointMapService.onMapChange(() => {
+    clearLatencySamples();
+  });
+  // Starts detection (no-op when the feature is off) and loads the persisted
+  // map before the prefetches below are registered.
+  endpointMapService.start();
   const _g = globalThis as unknown as {
     Headers: typeof NitroHeaders;
     Request: typeof Request;
@@ -209,7 +256,9 @@ function installProductionNitroFetch(): void {
   for (const { url, key } of STARTUP_PREFETCHES) {
     // Non-fatal: a registration failure means the cache is cold on next launch,
     // not that the request fails — swallow so it never becomes an unhandled rejection.
-    prefetchOnAppStart(url, { prefetchKey: key }).catch(() => undefined);
+    prefetchOnAppStart(endpointMapService.rewrite(url), {
+      prefetchKey: key,
+    }).catch(() => undefined);
   }
 }
 
