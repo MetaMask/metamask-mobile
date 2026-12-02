@@ -57,6 +57,7 @@ import {
   refreshMarketGroupProjection,
   type MarketGroupProjection,
 } from './internal/createMarketGroupProjection';
+import { usePredictNextEventShare } from './internal/usePredictNextEventShare';
 import { PredictEventScreenTestIds } from './PredictEventScreen.testIds';
 
 type RulesTarget =
@@ -336,6 +337,10 @@ const StandardEventContent = ({
   const handleRulesClose = useCallback(() => {
     setRulesTarget(null);
   }, []);
+  const { handleSharePress } = usePredictNextEventShare({
+    venueId: event.venueId,
+    eventId: event.id,
+  });
   const handlePositionCashOut = useCallback(
     (position: PredictPosition) => {
       openCashOut(position, liveEventRef.current);
@@ -367,12 +372,14 @@ const StandardEventContent = ({
               title={event.title}
               onBack={onBack}
               onRulesPress={onEventRulesPress}
+              onSharePress={handleSharePress}
             />
           ) : (
             <StandardEventHeader
               event={event}
               onBack={onBack}
               onRulesPress={onEventRulesPress}
+              onSharePress={handleSharePress}
             />
           )
         }

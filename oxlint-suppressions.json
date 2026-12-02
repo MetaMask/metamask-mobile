@@ -2197,7 +2197,7 @@
   },
   "app/components/UI/Bridge/hooks/useTokensWithBalance/index.ts": {
     "typescript/no-unnecessary-type-assertion": {
-      "count": 2
+      "count": 1
     },
     "typescript/prefer-nullish-coalescing": {
       "count": 2
@@ -3192,11 +3192,6 @@
       "count": 1
     }
   },
-  "app/components/UI/Card/hooks/useCardTransactionIndex.ts": {
-    "typescript/no-floating-promises": {
-      "count": 1
-    }
-  },
   "app/components/UI/Card/hooks/useCardTransactions.ts": {
     "typescript/promise-function-async": {
       "count": 1
@@ -4174,9 +4169,6 @@
     }
   },
   "app/components/UI/Earn/Views/EarnLendingDepositConfirmationView/index.tsx": {
-    "typescript/no-floating-promises": {
-      "count": 1
-    },
     "typescript/no-misused-promises": {
       "count": 1
     },
@@ -5142,11 +5134,6 @@
       "count": 1
     }
   },
-  "app/components/UI/Money/Views/MoneyHomeView/MoneyHomeView.test.tsx": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 29
-    }
-  },
   "app/components/UI/Money/Views/MoneyHomeView/MoneyHomeView.tsx": {
     "typescript/no-misused-promises": {
       "count": 3
@@ -5459,11 +5446,6 @@
   "app/components/UI/Money/hooks/useMoneyTransactionDisplayInfo.ts": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 2
-    }
-  },
-  "app/components/UI/Money/hooks/useMoneyTransactionStatus.test.ts": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 1
     }
   },
   "app/components/UI/Money/hooks/useMoneyTransactionStatus.ts": {
@@ -7434,16 +7416,6 @@
       "count": 1
     },
     "typescript/restrict-template-expressions": {
-      "count": 1
-    }
-  },
-  "app/components/UI/Perps/hooks/usePerpsMarketForAsset.test.ts": {
-    "typescript/promise-function-async": {
-      "count": 1
-    }
-  },
-  "app/components/UI/Perps/hooks/usePerpsMarketForAsset.ts": {
-    "typescript/no-floating-promises": {
       "count": 1
     }
   },
@@ -10638,9 +10610,6 @@
     }
   },
   "app/components/UI/Ramp/Views/NativeFlow/KycProcessing.tsx": {
-    "typescript/no-floating-promises": {
-      "count": 3
-    },
     "typescript/no-misused-promises": {
       "count": 2
     },
@@ -10681,9 +10650,6 @@
     }
   },
   "app/components/UI/Ramp/Views/NativeFlow/OtpCode.tsx": {
-    "typescript/no-floating-promises": {
-      "count": 2
-    },
     "typescript/no-misused-promises": {
       "count": 3
     },
@@ -13680,9 +13646,6 @@
     }
   },
   "app/components/UI/TokenDetails/hooks/useTokenAtomicActions.ts": {
-    "typescript/no-floating-promises": {
-      "count": 1
-    },
     "typescript/no-unnecessary-type-assertion": {
       "count": 2
     },
@@ -21458,11 +21421,9 @@
   },
   "app/core/Engine/wallet-init/keyrings.test.ts": {
     "typescript/no-unnecessary-type-assertion": {
-      "count": 5
-    }
-  },
-  "app/core/Engine/wallet-init/keyrings.ts": {
-    "typescript/no-floating-promises": {
+      "count": 1
+    },
+    "typescript/promise-function-async": {
       "count": 1
     }
   },
