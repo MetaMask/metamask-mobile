@@ -54,7 +54,6 @@ import { setLockTime } from '../../../actions/settings';
 import { strings } from '../../../../locales/i18n';
 import HeaderStandardGlass from '../../../component-library/components-temp/HeaderStandardGlass';
 import FooterGlass from '../../../component-library/components-temp/FooterGlass';
-import { useHeaderGlassInset } from '../../../component-library/components-temp/HeaderGlass';
 import { ScreenshotDeterrent } from '../../UI/ScreenshotDeterrent';
 import Routes from '../../../constants/navigation/Routes';
 import { PREVIOUS_SCREEN, ONBOARDING } from '../../../constants/navigation';
@@ -257,10 +256,6 @@ const ImportFromSecretRecoveryPhrase = () => {
   const { themeAppearance } = useTheme();
   const tw = useTailwind();
   const { top: safeAreaTop } = useSafeAreaInsets();
-  const { inset: headerInset, onLayout: onHeaderLayout } = useHeaderGlassInset(
-    true,
-    safeAreaTop,
-  );
   const isAddDeviceSyncEnabled = useSelector(selectAddDeviceSyncEnabled);
 
   const confirmPasswordInputRef = useRef<TextInput | null>(null);
@@ -780,7 +775,6 @@ const ImportFromSecretRecoveryPhrase = () => {
           // QR sync mounts this screen immediately after SYNC_READY; native bar
           // setOptions nests with that Redux cascade on iOS 26.
           isNativeHeaderEnabled={!isQrSyncImport}
-          onLayout={onHeaderLayout}
           includesTopInset
           backButtonProps={{
             accessibilityLabel: strings('navigation.back'),
@@ -802,10 +796,9 @@ const ImportFromSecretRecoveryPhrase = () => {
         />
       ) : null}
       <KeyboardAwareScrollView
-        style={[
-          tw.style('flex-1'),
-          { marginTop: isQrSyncSummaryStep ? safeAreaTop : headerInset },
-        ]}
+        style={tw.style('flex-1', {
+          marginTop: isQrSyncSummaryStep ? safeAreaTop : 0,
+        })}
         contentContainerStyle={tw.style(
           currentStep === QR_SYNC_IMPORT_SUMMARY_STEP
             ? 'flex-1 px-4'
