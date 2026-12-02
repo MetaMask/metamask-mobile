@@ -6,6 +6,7 @@ import {
   type WebSocketCloseEvent as NitroCloseEvent,
 } from 'react-native-nitro-websockets';
 import { hasTestOverrides } from '../util/test/utils';
+import { endpointMapService } from './EndpointMap';
 
 type BinaryType = 'arraybuffer' | 'blob';
 
@@ -374,14 +375,19 @@ function createRoutingWebSocket(
     protocols?: string | string[],
     optionsOrHeaders?: unknown,
   ) {
-    if (typeof url === 'string' && shouldUseNitro(url)) {
+    // The constructor is synchronous, so it uses the map that is active now.
+    // The backend socket service builds a new socket on every reconnect and
+    // therefore picks up a map switch on its next attempt.
+    const target =
+      typeof url === 'string' ? endpointMapService.rewrite(url) : url;
+    if (typeof target === 'string' && shouldUseNitro(target)) {
       return new NitroWebSocketAdapter(
-        url,
+        target,
         protocols,
         optionsOrHeaders as Record<string, string> | undefined,
       );
     }
-    return new BuiltInWebSocket(url, protocols, optionsOrHeaders);
+    return new BuiltInWebSocket(target, protocols, optionsOrHeaders);
   }
   Object.assign(RoutingWebSocket, {
     CONNECTING: 0,

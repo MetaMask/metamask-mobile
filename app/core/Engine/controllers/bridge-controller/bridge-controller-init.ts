@@ -26,8 +26,29 @@ import {
 } from '../../../../components/UI/Bridge/utils/firstQuoteFlushAbTestConfig';
 import { swapQuoteFetchTrace } from '../../../../components/UI/Bridge/utils/swapQuoteFetchTrace';
 import packageJSON from '../../../../../package.json';
+import {
+  endpointMapService,
+  fetchWithEndpointMap,
+  shouldUseEndpointMap,
+} from '../../../EndpointMap';
 
 const { version: clientVersion } = packageJSON;
+
+// expo/fetch is a separate transport from global.fetch, so it needs the
+// endpoint map gate and host rewrite of its own.
+const expoFetchWithEndpointMap = async (
+  urlString: string,
+  options: RequestInit,
+) =>
+  shouldUseEndpointMap(endpointMapService, urlString)
+    ? fetchWithEndpointMap(
+        endpointMapService,
+        urlString,
+        options,
+        async (nextUrl, nextOptions) =>
+          expoFetch(nextUrl.toString(), nextOptions),
+      )
+    : expoFetch(urlString, options);
 
 export const handleBridgeFetch = async (
   url: RequestInfo | URL,
@@ -40,9 +61,9 @@ export const handleBridgeFetch = async (
     swapQuoteFetchTrace.markStreamRequest();
     const traceId = swapQuoteFetchTrace.mark('stream_fetch_start_ms');
     if (!traceId) {
-      return expoFetch(urlString, options);
+      return expoFetchWithEndpointMap(urlString, options);
     }
-    const response = await expoFetch(urlString, options);
+    const response = await expoFetchWithEndpointMap(urlString, options);
     swapQuoteFetchTrace.mark('stream_headers_ms', traceId);
     const { body } = response;
     if (body) {
@@ -71,7 +92,7 @@ export const handleBridgeFetch = async (
   }
 
   if (urlString.includes('Stream')) {
-    return expoFetch(urlString, options);
+    return expoFetchWithEndpointMap(urlString, options);
   }
 
   if (urlString.includes('/obtainGaslessBatch')) {
