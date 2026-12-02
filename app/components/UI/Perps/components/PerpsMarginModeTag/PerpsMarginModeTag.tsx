@@ -36,14 +36,20 @@ interface PerpsMarginModeTagProps {
   marginMode: MarginMode | undefined;
   /** Identifies the text that holds this tag's value. */
   testID?: string;
+  /**
+   * Extra Tailwind classes for the tag. The design-system tag pins itself with
+   * `self-start`, so a row that centers its items needs `self-center` here.
+   */
+  twClassName?: string;
 }
 
 /** Neutral Isolated/Cross label shared by every surface that shows the mode. */
 const PerpsMarginModeTag = ({
   marginMode,
   testID,
+  twClassName,
 }: PerpsMarginModeTagProps) => (
-  <Tag severity={TagSeverity.Neutral}>
+  <Tag severity={TagSeverity.Neutral} twClassName={twClassName}>
     <Text
       testID={testID}
       variant={TextVariant.BodyXs}
