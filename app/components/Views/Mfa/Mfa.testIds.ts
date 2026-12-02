@@ -28,10 +28,6 @@ export const MfaFlowSelectorsIDs = {
 
 export const MfaSettingsSelectorsIDs = {
   CONTAINER: 'mfa-settings',
-  MONEY_MPC_QA: 'mfa-settings-money-mpc-qa',
-  MONEY_MPC_QA_RESULT: 'mfa-settings-money-mpc-qa-result',
-  MONEY_MPC_QA_LAST_MIGRATION_ERROR:
-    'mfa-settings-money-mpc-qa-last-migration-error',
   EMAIL_ROW: 'mfa-settings-email-row',
   PASSKEY_ROW: 'mfa-settings-passkey-row',
   TOTP_ROW: 'mfa-settings-totp-row',

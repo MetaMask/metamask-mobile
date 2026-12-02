@@ -1,7 +1,6 @@
 import Engine from '../../../core/Engine';
 import StorageWrapper from '../../../store/storage-wrapper';
 import Logger from '../../../util/Logger';
-import { describeError } from '../../../util/describeError';
 import {
   endTrace,
   trace,
@@ -15,7 +14,6 @@ import {
   type MoneyMfaSetupFailedStep,
   type MoneyMfaSetupTrigger,
 } from '../../../util/analytics/moneyMfaTracking';
-import { markMpcBackupRekeyed } from './rekeyMpcBackup';
 
 export type MoneyAccountMigrationStatus =
   | 'not_started'
@@ -42,7 +40,6 @@ const readPersisted = (): MoneyAccountMigrationStatus => {
 };
 
 let status: MoneyAccountMigrationStatus = readPersisted();
-let lastError: string | undefined;
 // Failed runs since the last success, so each run reports its attempt number.
 let failedAttempts = 0;
 // Bumped by reset and clear so a migration already running can't write its result.
@@ -113,7 +110,6 @@ const setStatus = (next: MoneyAccountMigrationStatus) => {
 
 export const moneyAccountMigration = {
   getStatus: (): MoneyAccountMigrationStatus => status,
-  getLastError: (): string | undefined => lastError,
   subscribe: (listener: () => void) => {
     listeners.add(listener);
     return () => {
@@ -171,7 +167,6 @@ export const moneyAccountMigration = {
         const isTerminal = upgradeFailure?.isTerminal ?? false;
         const durationMs = Date.now() - startedAt;
         failedAttempts += 1;
-        lastError = describeError(error);
         Logger.error(error as Error, {
           tags: {
             feature: 'money-mfa',
@@ -216,9 +211,6 @@ export const moneyAccountMigration = {
       duration_ms: Date.now() - startedAt,
     });
     endTrace({ name: TraceName.MoneyMfaSetup, status: 'ok' });
-    markMpcBackupRekeyed().catch((error: Error) =>
-      Logger.error(error, 'Money MPC backup key state not saved'),
-    );
     setStatus('done');
   },
   reset: () => {

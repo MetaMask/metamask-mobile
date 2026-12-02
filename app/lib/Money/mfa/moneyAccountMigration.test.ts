@@ -9,11 +9,6 @@ import {
 import Logger from '../../../util/Logger';
 import { trackMoneyMfaSetupStatus } from '../../../util/analytics/moneyMfaTracking';
 import { endTrace, TraceName } from '../../../util/trace';
-import { markMpcBackupRekeyed } from './rekeyMpcBackup';
-
-jest.mock('./rekeyMpcBackup', () => ({
-  markMpcBackupRekeyed: jest.fn(async () => Promise.resolve()),
-}));
 
 jest.mock('../../../store/storage-wrapper', () => ({
   __esModule: true,
@@ -106,7 +101,6 @@ describe('moneyAccountMigration', () => {
 
     expect(mockStartMigration).toHaveBeenCalledTimes(1);
     expect(moneyAccountMigration.getStatus()).toBe('done');
-    expect(markMpcBackupRekeyed).toHaveBeenCalledTimes(1);
   });
 
   it('finishes a resumed run without restarting when CHOMP already migrated the Money account', async () => {
@@ -166,18 +160,6 @@ describe('moneyAccountMigration', () => {
     await expect(moneyAccountMigration.start()).rejects.toThrow(error);
 
     expect(moneyAccountMigration.getStatus()).toBe('failed');
-  });
-
-  it('keeps the last failure for QA tools', async () => {
-    mockStartMigration.mockRejectedValueOnce(
-      new Error('MPC service unavailable'),
-    );
-
-    await expect(moneyAccountMigration.start()).rejects.toThrow();
-
-    expect(moneyAccountMigration.getLastError()).toMatch(
-      /^Error: MPC service unavailable\n {2}at /u,
-    );
   });
 
   it('rejects without saving a result when reset during the migration', async () => {

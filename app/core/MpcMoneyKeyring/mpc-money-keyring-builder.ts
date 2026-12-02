@@ -8,7 +8,6 @@ import {
 } from '@metamask/eth-money-mpc-keyring/v2';
 import { MpcMoneyKeyring as RealMpcMoneyKeyring } from '@metamask/eth-money-mpc-keyring';
 import { MpcMoneyKeyring } from './MpcMoneyKeyring';
-import { importLegacyBackup } from './legacy-backup-import';
 
 // Only dev is deployed so far.
 export const MPC_CLOUD_URL =
@@ -72,7 +71,9 @@ export function buildMpcMoneyKeyringV2Builder(): KeyringV2Builder {
 }
 
 export interface RealMpcMoneyKeyringBuilderOptions {
+  /** Returns the profile access token used for the MPC service. */
   getBearerToken: () => Promise<string>;
+  /** Returns the wallet's primary mnemonic as UTF-8 byte values. */
   getPrimaryMnemonic: () => Promise<number[]>;
   /** Returns a one-time 2FA approval for a signature hash. */
   getTwoFactorApproval?: (hash: Uint8Array) => Promise<string>;
@@ -80,15 +81,6 @@ export interface RealMpcMoneyKeyringBuilderOptions {
   getTwoFactorToken?: () => Promise<string>;
 }
 
-let twoFactorTokenProvider: (() => Promise<string>) | undefined;
-
-export const setMpcTwoFactorTokenProvider = (
-  provider: (() => Promise<string>) | undefined,
-) => {
-  twoFactorTokenProvider = provider;
-};
-
-// Without a 2FA token provider, 2FA calls use the bearer token; the dev MPC service accepts it.
 /**
  * Build the V1 keyring builder for the real Money MPC keyring, backed by the
  * DKLS23/CL24 libraries from `@metamask/mpc-react-native` and the MPC service.
@@ -110,16 +102,14 @@ export function buildRealMpcMoneyKeyringBuilder({
   getTwoFactorToken,
 }: RealMpcMoneyKeyringBuilderOptions): KeyringBuilder {
   const builder: KeyringBuilder = () => {
-    // Lazy so builds without the real keyring never load the native module.
+    // Loaded lazily so builds without the real keyring never load the native
+    // module.
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const { cl24Lib, dkls23Lib } = require('@metamask/mpc-react-native');
     const getProfileToken = async (options?: {
       twoFactor?: boolean;
       challenge?: Uint8Array;
     }) => {
-      if (options?.twoFactor && twoFactorTokenProvider) {
-        return twoFactorTokenProvider();
-      }
       if (options?.twoFactor && options.challenge && getTwoFactorApproval) {
         return getTwoFactorApproval(options.challenge);
       }
@@ -129,28 +119,7 @@ export function buildRealMpcMoneyKeyringBuilder({
       return getBearerToken();
     };
 
-    // Temporary: falls back to backups made with the old dev key. Remove with importLegacyBackup.
-    class LegacyBackupMpcMoneyKeyring extends RealMpcMoneyKeyring {
-      async setup() {
-        try {
-          await super.setup();
-        } catch (error) {
-          try {
-            await importLegacyBackup({
-              keyring: this,
-              cloudURL: MPC_CLOUD_URL,
-              getTwoFactorProfileToken: async () =>
-                getProfileToken({ twoFactor: true }),
-              getBearerToken,
-            });
-          } catch {
-            throw error;
-          }
-        }
-      }
-    }
-
-    return new LegacyBackupMpcMoneyKeyring({
+    return new RealMpcMoneyKeyring({
       cl24Lib,
       dkls23Lib,
       cloudURL: MPC_CLOUD_URL,

@@ -127,7 +127,6 @@ import { getHardwareTier } from '../../../../../util/deviceCapability';
 import { useNetworkTier } from '../../../../../hooks/useNetworkTier';
 import { MONEY_HOME_CARD_ORIGIN } from '../../../Card/hooks/useCardPostAuthRedirect';
 import Logger from '../../../../../util/Logger';
-import { rekeyMpcBackup } from '../../../../../lib/Money/mfa/rekeyMpcBackup';
 import { useTheme } from '../../../../../util/theme';
 import { MoneyBalanceDisplayState } from '../../types';
 import { Hex } from '@metamask/utils';
@@ -404,17 +403,6 @@ const MoneyHomeView = () => {
       );
       return () => clearTimeout(timeout);
     }, [isMfaSignInRequired, isOnboardingRedirectNeeded]),
-  );
-
-  const isMfaEnabled = mfaStatus === 'enabled';
-  useFocusEffect(
-    useCallback(() => {
-      if (isMfaEnabled) {
-        rekeyMpcBackup().catch((error: Error) =>
-          Logger.error(error, 'Money MPC backup rotation failed'),
-        );
-      }
-    }, [isMfaEnabled]),
   );
 
   const [isMfaBadgePulsePending, setIsMfaBadgePulsePending] = useState(false);

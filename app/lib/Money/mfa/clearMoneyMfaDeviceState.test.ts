@@ -8,7 +8,6 @@ import {
 } from './moneyAccountMigration';
 import { moneyAccountRestore } from './moneyAccountRestore';
 import { restoreMpcMoneyAccount } from './restoreMpcMoneyAccount';
-import { MPC_BACKUP_REKEYED_STORAGE_KEY } from './rekeyMpcBackup';
 
 jest.mock('./restoreMpcMoneyAccount', () => ({
   restoreMpcMoneyAccount: jest.fn(),
@@ -68,9 +67,6 @@ describe('clearMoneyMfaDeviceState', () => {
     );
     expect(StorageWrapper.removeItem).toHaveBeenCalledWith(
       MONEY_ACCOUNT_MIGRATION_STORAGE_KEY,
-    );
-    expect(StorageWrapper.removeItem).toHaveBeenCalledWith(
-      MPC_BACKUP_REKEYED_STORAGE_KEY,
     );
   });
 
