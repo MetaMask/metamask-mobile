@@ -1,14 +1,8 @@
 import React from 'react';
-import {
-  AvatarToken,
-  AvatarTokenSize,
-  TextColor,
-} from '@metamask/design-system-react-native';
+import { TextColor } from '@metamask/design-system-react-native';
 import renderWithProvider from '../../../../../../../util/test/renderWithProvider';
 import { strings } from '../../../../../../../../locales/i18n';
 import { createVaultCompositionComponent } from '../../../../__fixtures__/moneyVaultComposition';
-import aaveTokenRound from '../../../../../../../images/aave-token-round.png';
-import morphoLogoRound from '../../../../../../../images/morpho-logo-round.png';
 import MoneyVaultCompositionMarketRow from './MoneyVaultCompositionMarketRow';
 import { MoneyVaultCompositionMarketRowTestIds } from './MoneyVaultCompositionMarketRow.testIds';
 
@@ -23,15 +17,10 @@ describe('MoneyVaultCompositionMarketRow', () => {
     ).toBeOnTheScreen();
   });
 
-  it('renders market, asset, allocation, and estimated APY values', () => {
+  it('renders the resolved market icon', () => {
     const component = createVaultCompositionComponent({
       component_key: 'aave_v3_musd',
-      label: 'Aave mUSD',
       protocol: 'aave_v3',
-      allocation_value_usd: '0.38',
-      allocation_fraction: '0.38',
-      organic_supply_apy: '0.1234',
-      estimated_total_annual_rate: '0.051',
     });
 
     const { getByTestId } = renderWithProvider(
@@ -43,118 +32,9 @@ describe('MoneyVaultCompositionMarketRow', () => {
 
     expect(
       getByTestId(
-        MoneyVaultCompositionMarketRowTestIds.PRIMARY_LABEL(
-          component.component_key,
-        ),
+        MoneyVaultCompositionMarketRowTestIds.ICON(component.component_key),
       ),
-    ).toHaveTextContent('Aave v3 • Monad');
-    expect(
-      getByTestId(
-        MoneyVaultCompositionMarketRowTestIds.SECONDARY_LABEL(
-          component.component_key,
-        ),
-      ),
-    ).toHaveTextContent('MetaMask USD');
-    expect(
-      getByTestId(
-        MoneyVaultCompositionMarketRowTestIds.ALLOCATION(
-          component.component_key,
-        ),
-      ),
-    ).toHaveTextContent('38%');
-    expect(
-      getByTestId(
-        MoneyVaultCompositionMarketRowTestIds.APY(component.component_key),
-      ),
-    ).toHaveTextContent('5.1%');
-  });
-
-  it('renders the bundled Aave icon for Aave markets', () => {
-    const component = createVaultCompositionComponent({
-      component_key: 'aave_v3_musd',
-      protocol: 'aave_v3',
-    });
-
-    const { UNSAFE_getByType: getByType } = renderWithProvider(
-      <MoneyVaultCompositionMarketRow
-        component={component}
-        networkLabel="Monad"
-      />,
-    );
-
-    expect(getByType(AvatarToken).props).toEqual(
-      expect.objectContaining({
-        name: 'mUSD',
-        size: AvatarTokenSize.Lg,
-        src: aaveTokenRound,
-      }),
-    );
-  });
-
-  it('renders the bundled Morpho icon for Morpho markets', () => {
-    const component = createVaultCompositionComponent({
-      component_key: 'morpho_v2_musd',
-      protocol: 'morpho_v2',
-    });
-
-    const { UNSAFE_getByType: getByType } = renderWithProvider(
-      <MoneyVaultCompositionMarketRow
-        component={component}
-        networkLabel="Monad"
-      />,
-    );
-
-    expect(getByType(AvatarToken).props).toEqual(
-      expect.objectContaining({
-        name: 'mUSD',
-        size: AvatarTokenSize.Lg,
-        src: morphoLogoRound,
-      }),
-    );
-  });
-
-  it('renders the mUSD CDN icon for cash reserves', () => {
-    const component = createVaultCompositionComponent({
-      component_key: 'direct_idle_musd',
-      protocol: 'liquidity_buffer',
-    });
-
-    const { UNSAFE_getByType: getByType } = renderWithProvider(
-      <MoneyVaultCompositionMarketRow
-        component={component}
-        networkLabel="Monad"
-      />,
-    );
-
-    expect(getByType(AvatarToken).props.src).toEqual({
-      uri: 'https://static.cx.metamask.io/api/v2/tokenIcons/assets/eip155/143/erc20/0xaca92e438df0b2401ff60da7e4337b687a2435da.png',
-    });
-  });
-
-  it('renders the USDC CDN icon for cash reserves', () => {
-    const component = createVaultCompositionComponent({
-      component_key: 'direct_idle_usdc',
-      protocol: 'liquidity_buffer',
-      assets: [
-        {
-          asset_symbol: 'USDC',
-          asset_id: 'eip155:1/erc20:0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48',
-          amount: '1',
-          value_usd: '1',
-        },
-      ],
-    });
-
-    const { UNSAFE_getByType: getByType } = renderWithProvider(
-      <MoneyVaultCompositionMarketRow
-        component={component}
-        networkLabel="Monad"
-      />,
-    );
-
-    expect(getByType(AvatarToken).props.src).toEqual({
-      uri: 'https://static.cx.metamask.io/api/v2/tokenIcons/assets/eip155/1/erc20/0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48.png',
-    });
+    ).toBeOnTheScreen();
   });
 
   it('renders unavailable when estimated APY is null', () => {

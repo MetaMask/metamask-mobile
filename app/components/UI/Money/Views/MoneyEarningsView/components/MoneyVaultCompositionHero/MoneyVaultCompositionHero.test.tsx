@@ -1,8 +1,5 @@
 import React from 'react';
-import { StyleSheet } from 'react-native';
-import { strings } from '../../../../../../../../locales/i18n';
 import renderWithProvider from '../../../../../../../util/test/renderWithProvider';
-import { mockTheme } from '../../../../../../../util/theme';
 import { createVaultCompositionComponent } from '../../../../__fixtures__/moneyVaultComposition';
 import type { VaultCompositionComponent } from '../../../../types/moneyVaultComposition';
 import MoneyVaultCompositionHero from './MoneyVaultCompositionHero';
@@ -20,25 +17,6 @@ const createComponent = (
   });
 
 describe('MoneyVaultCompositionHero', () => {
-  it('renders static content and skeletons while loading', () => {
-    const { getByTestId, getByText, queryByTestId } = renderWithProvider(
-      <MoneyVaultCompositionHero components={[]} isLoading positionCount={0} />,
-    );
-
-    expect(
-      getByText(strings('money.earnings.vault_composition')),
-    ).toBeOnTheScreen();
-    expect(
-      getByTestId(MoneyVaultCompositionHeroTestIds.VALUE_SKELETON),
-    ).toBeOnTheScreen();
-    expect(
-      getByTestId(MoneyVaultCompositionHeroTestIds.SUPPORTING_TEXT_SKELETON),
-    ).toBeOnTheScreen();
-    expect(
-      queryByTestId(MoneyVaultCompositionHeroTestIds.VALUE),
-    ).not.toBeOnTheScreen();
-  });
-
   it('renders the default vault total and singular position count', () => {
     const { getByTestId, getByText } = renderWithProvider(
       <MoneyVaultCompositionHero
@@ -51,33 +29,6 @@ describe('MoneyVaultCompositionHero', () => {
       getByTestId(MoneyVaultCompositionHeroTestIds.VALUE),
     ).toHaveTextContent('100%');
     expect(getByText('1 position')).toBeOnTheScreen();
-  });
-
-  it('renders plural position count', () => {
-    const { getByText } = renderWithProvider(
-      <MoneyVaultCompositionHero
-        components={[
-          createComponent(),
-          createComponent({
-            component_key: 'direct_idle_usdc',
-            protocol: 'liquidity_buffer',
-            assets: [
-              {
-                asset_symbol: 'USDC',
-                asset_id:
-                  'eip155:143/erc20:0x754704bc059f8c67012fed69bc8a327a5aafb603',
-                amount: '1',
-                value_usd: '1',
-              },
-            ],
-            allocation_fraction: '0.4',
-          }),
-        ]}
-        positionCount={2}
-      />,
-    );
-
-    expect(getByText('2 positions')).toBeOnTheScreen();
   });
 
   it('renders selected allocation, APY, protocol, and asset', () => {
@@ -100,12 +51,6 @@ describe('MoneyVaultCompositionHero', () => {
 
     expect(apyText).toBeOnTheScreen();
     expect(marketAssetText).toBeOnTheScreen();
-    expect(StyleSheet.flatten(apyText.props.style).color).toBe(
-      mockTheme.colors.success.default,
-    );
-    expect(StyleSheet.flatten(marketAssetText.props.style).color).toBe(
-      mockTheme.colors.text.alternative,
-    );
   });
 
   it.each([

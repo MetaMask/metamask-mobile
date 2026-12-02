@@ -926,7 +926,13 @@ describe('MoneyEarningsView', () => {
       expect(
         getByTestId(MoneyVaultCompositionHeroTestIds.VALUE),
       ).toHaveTextContent('100%');
-      expect(getByText('2 positions')).toBeOnTheScreen();
+      expect(
+        getByText(
+          strings('money.earnings.vault_composition_positions_other', {
+            count: 2,
+          }),
+        ),
+      ).toBeOnTheScreen();
       act(() => {
         getByTestId(MoneyVaultCompositionChartTestIds.BAR).props.onLayout({
           nativeEvent: { layout: { width: 342, height: 198 } },
@@ -1027,9 +1033,11 @@ describe('MoneyEarningsView', () => {
       expect(
         await findByTestId(MoneyVaultCompositionChartTestIds.CHART),
       ).toBeOnTheScreen();
-      expect(
-        await findByTestId(MoneyVaultCompositionHeroTestIds.VALUE),
-      ).toHaveTextContent('100%');
+      await waitFor(() =>
+        expect(
+          getByTestId(MoneyVaultCompositionHeroTestIds.VALUE),
+        ).toHaveTextContent('100%'),
+      );
       expect(
         queryByTestId(MoneyEarningsViewTestIds.EARNINGS_PANEL),
       ).not.toBeOnTheScreen();
@@ -1044,6 +1052,9 @@ describe('MoneyEarningsView', () => {
       ).toBeOnTheScreen();
       expect(
         getByTestId(MoneyVaultCompositionHeroTestIds.VALUE_SKELETON),
+      ).toBeOnTheScreen();
+      expect(
+        getByTestId(MoneyVaultCompositionHeroTestIds.SUPPORTING_TEXT_SKELETON),
       ).toBeOnTheScreen();
       expect(
         getAllByTestId(MoneyVaultCompositionMarketRowTestIds.LOADING),
