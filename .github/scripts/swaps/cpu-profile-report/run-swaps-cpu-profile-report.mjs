@@ -197,7 +197,7 @@ async function aiAudit(apiKey, scenario, comparison, report) {
       .join('\n\n');
     const prompt = [
       `The weekly Swaps CPU profile report ${comparison.flagged ? 'flagged' : 'was asked to audit'} "${scenario.label}": its widest-span median is ${comparison.text}. Audit run ${report.meta.runId}, the run closest to this week's median, built from commit ${report.meta.headSha}.`,
-      "The profile is already symbolicated and parsed. Below are the bundled analyzer's output for each Hermes segment and the source around the widest swaps frames. Start at step 4 of the workflow, and leave out the title heading.",
+      "The profile is already symbolicated and parsed. Below are the bundled analyzer's output for each Hermes segment and the source around the widest swaps frames. Start at step 4 of the workflow, and leave out the title heading. End with the skill's one-line outcome ('Found N issue(s) …' or 'No meaningful performance issue …') on its own line.",
       `## Analyzer output\n\n\`\`\`json\n${JSON.stringify(segments)}\n\`\`\``,
       `## Source\n\n${hotSource(segments, report.meta.headSha)}`,
     ].join('\n\n');
