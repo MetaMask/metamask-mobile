@@ -280,7 +280,7 @@ const CodeStep = ({ step, state, onAction }: StepProps<'otp'>) => {
                 onLayout={getCellOnLayoutHandler(index)}
                 alignItems={BoxAlignItems.Center}
                 justifyContent={BoxJustifyContent.Center}
-                twClassName={`h-14 flex-1 rounded-xl border bg-muted ${
+                className={`h-14 flex-1 rounded-xl border bg-muted ${
                   index > 0 ? 'ml-2' : ''
                 } ${getCellBorder(isFocused)}`}
                 testID={`${MfaFlowSelectorsIDs.CODE_CELL}-${index}`}

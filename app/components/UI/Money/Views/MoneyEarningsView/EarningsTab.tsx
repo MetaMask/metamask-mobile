@@ -21,7 +21,13 @@ import Logger from '../../../../../util/Logger';
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null;
 
-const EarningsTab = (): React.ReactElement => {
+interface EarningsTabProps {
+  isScreenTransitionComplete: boolean;
+}
+
+const EarningsTab = ({
+  isScreenTransitionComplete,
+}: EarningsTabProps): React.ReactElement => {
   const tw = useTailwind();
   const locale = I18n.locale;
   const {
@@ -120,6 +126,7 @@ const EarningsTab = (): React.ReactElement => {
         onRangeChange={handleRangeChange}
         onActiveIndexChange={setActivePointIndex}
         setScrollEnabled={setScrollEnabled}
+        isScreenTransitionComplete={isScreenTransitionComplete}
       />
       {isLoading ? (
         <EarningsSummary isLoading />

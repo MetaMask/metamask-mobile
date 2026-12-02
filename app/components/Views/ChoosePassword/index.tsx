@@ -16,6 +16,7 @@ import {
   BoxFlexDirection,
   TextVariant,
   ButtonSize,
+  Checkbox,
   TextField,
   IconName,
   ButtonIcon,
@@ -23,7 +24,7 @@ import {
   TitleStandard,
   HelpText,
   HelpTextSeverity,
-  ListItemMultiSelect,
+  ListItem,
   ListItemVariant,
 } from '@metamask/design-system-react-native';
 import HeaderStandardGlass from '../../../component-library/components-temp/HeaderStandardGlass';
@@ -996,7 +997,7 @@ const ChoosePassword = () => {
                         : IconName.EyeSlash
                     }
                     size={ButtonIconSize.Md}
-                    twClassName="-mr-1"
+                    className="-mr-1"
                     onPress={() => toggleShowPassword(0)}
                     accessibilityLabel={strings(
                       showPasswordIndex.includes(0)
@@ -1053,7 +1054,7 @@ const ChoosePassword = () => {
                         : IconName.EyeSlash
                     }
                     size={ButtonIconSize.Md}
-                    twClassName="-mr-1"
+                    className="-mr-1"
                     isDisabled={password === ''}
                     onPress={() => toggleShowPassword(1)}
                     accessibilityLabel={strings(
@@ -1090,14 +1091,25 @@ const ChoosePassword = () => {
             </Box>
 
             {getOauth2LoginSuccess() && (
-              <ListItemMultiSelect
+              <ListItem
                 variant={ListItemVariant.MultiLine}
-                isSelected={marketingOptInChecked}
+                isInteractive
                 onPress={setSelection}
+                accessoryGap={3}
                 testID={ChoosePasswordSelectorsIDs.I_UNDERSTAND_CHECKBOX_ID}
                 accessibilityRole="checkbox"
                 accessibilityState={{ checked: marketingOptInChecked }}
-                className="mt-2 rounded-xl border border-muted"
+                className={`mt-2 rounded-xl border border-muted${
+                  marketingOptInChecked ? ' bg-background-muted' : ''
+                }`}
+                startAccessory={
+                  <Checkbox
+                    isSelected={marketingOptInChecked}
+                    onChange={setSelection}
+                    pointerEvents="none"
+                    checkboxContainerProps={{ className: 'rounded' }}
+                  />
+                }
                 titleProps={{
                   variant: TextVariant.BodySm,
                   testID: ChoosePasswordSelectorsIDs.CHECKBOX_TEXT_ID,
