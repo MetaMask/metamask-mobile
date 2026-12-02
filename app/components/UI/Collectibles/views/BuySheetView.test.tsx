@@ -22,6 +22,10 @@ jest.mock('#app/components/UI/QuickBuy/hooks/usePayWithTokens', () => ({
   usePayWithTokens: () => ({ options: mockPayWithOptions }),
 }));
 
+jest.mock('#app/components/UI/QuickBuy/QuickBuySheetHost', () => ({
+  useQuickBuySheet: () => ({ openQuickBuy: jest.fn(), quickBuySheet: null }),
+}));
+
 jest.mock('#app/components/UI/PayWith/PayWithSheet', () => ({
   PayWithSheet: () => null,
 }));

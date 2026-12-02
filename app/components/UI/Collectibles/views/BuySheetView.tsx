@@ -1,4 +1,10 @@
-import React, { useEffect, useReducer, useRef, useState } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useReducer,
+  useRef,
+  useState,
+} from 'react';
 import { Pressable } from 'react-native';
 import {
   AvatarTokenSize,
@@ -24,6 +30,8 @@ import {
   TextVariant,
   type BottomSheetRef,
 } from '@metamask/design-system-react-native';
+import { formatChainIdToCaip } from '@metamask/bridge-controller';
+import type { CaipChainId } from '@metamask/utils';
 import { strings } from '../../../../../locales/i18n';
 import { useBoolean } from '../../../hooks/useBoolean';
 import { useFormatters } from '../../../hooks/useFormatters';
@@ -33,6 +41,7 @@ import { mockMaxPackQuantity } from '../mocks/buySheet';
 import { collectiblesTestIds } from '../Collectibles.testIds';
 import type { BridgeToken } from '../../Bridge/types';
 import { usePayWithTokens } from '../../QuickBuy/hooks/usePayWithTokens';
+import { useQuickBuySheet } from '../../QuickBuy/QuickBuySheetHost';
 import QuickBuyTokenIcon from '../../QuickBuy/components/QuickBuyTokenIcon';
 import { PayWithSheet } from '../../PayWith/PayWithSheet';
 
@@ -95,6 +104,7 @@ export function BuySheetView({ name, priceUsd, onDismiss }: Props) {
   } = useBoolean();
 
   const { options: payWithOptions } = usePayWithTokens();
+  const { openQuickBuy, quickBuySheet } = useQuickBuySheet();
 
   useEffect(() => {
     if (selectedPayToken === null && payWithOptions.length > 0) {
@@ -109,9 +119,24 @@ export function BuySheetView({ name, priceUsd, onDismiss }: Props) {
   const hasInsufficientFunds =
     tokenFiatAmount != null && tokenFiatAmount < totalUsd;
 
-  function handleAddFunds() {
-    // TODO: implement add funds flow
-  }
+  const handleAddFunds = useCallback(() => {
+    if (!selectedPayToken) return;
+    let chain: CaipChainId;
+    try {
+      chain = formatChainIdToCaip(selectedPayToken.chainId);
+    } catch {
+      return;
+    }
+    openQuickBuy({
+      target: {
+        tokenAddress: selectedPayToken.address,
+        tokenSymbol: selectedPayToken.symbol,
+        tokenName: selectedPayToken.name,
+        chain,
+      },
+      analyticsContext: { source: 'asset_details' },
+    });
+  }, [selectedPayToken, openQuickBuy]);
 
   function selectOption(option: string) {
     setQuantity(toQuantity(option));
@@ -298,6 +323,7 @@ export function BuySheetView({ name, priceUsd, onDismiss }: Props) {
           onClose={closePayWithSheet}
         />
       )}
+      {quickBuySheet}
     </>
   );
 }
