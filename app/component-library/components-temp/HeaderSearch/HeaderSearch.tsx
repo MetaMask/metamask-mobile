@@ -70,7 +70,6 @@ const HeaderSearch: React.FC<HeaderSearchProps> = (props) => {
       | 'variant'
       | 'textFieldSearchProps'
       | 'className'
-      | 'className'
       | 'twClassName'
       | 'onPressBackButton'
       | 'backButtonProps'

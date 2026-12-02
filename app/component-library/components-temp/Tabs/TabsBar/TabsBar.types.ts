@@ -49,4 +49,11 @@ export interface TabsBarProps extends BoxComponentProps {
    * Test ID for the component
    */
   testID?: string;
+  /**
+   * Tailwind CSS classes to apply to the main container
+   *
+   * @deprecated Use `className` instead. Both are merged and `className` wins
+   * on conflicts.
+   */
+  twClassName?: string;
 }
