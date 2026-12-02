@@ -5806,7 +5806,8 @@
       "price_details_packs": "Packs",
       "price_details_packs_detail": "{{count}} pack at {{price}} each",
       "price_details_bridge_fee": "Bridge fee",
-      "price_details_bridge_fee_detail": "Fee for converting your payment to USDC on Solana"
+      "price_details_bridge_fee_detail": "Fee for converting your payment to USDC on Solana",
+      "price_details_bridge_fee_free": "Free"
     },
     "packs": {
       "all": "All",

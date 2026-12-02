@@ -281,7 +281,11 @@ export function BuySheetView({ name, priceUsd, onDismiss }: Props) {
                             )}
                           </Text>
                         </View>
-                        <Text>{formatCurrency(0, 'USD')}</Text>
+                        <Text>
+                          {strings(
+                            'collectibles.buy_sheet.price_details_bridge_fee_free',
+                          )}
+                        </Text>
                       </View>
                       <KeyValueRow
                         keyLabel={strings('collectibles.buy_sheet.total')}
