@@ -11,7 +11,7 @@ import { MfaRecoveryController } from '@metamask/mfa-recovery-controller';
  * The remote lease is not released here. It is per-profile, so it does not
  * apply to the new profile.
  *
- * TODO: remove this subclass once the package ships `clearState()`.
+ * This subclass can be removed once the package ships `clearState()`.
  */
 export class MobileMfaRecoveryController extends MfaRecoveryController {
   clearState(): void {

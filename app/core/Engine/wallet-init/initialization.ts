@@ -106,7 +106,7 @@ export function initializeWallet({
           state,
         }),
       seedlessOnboardingController:
-        getSeedlessOnboardingControllerInstanceOptions({ messenger }),
+        getSeedlessOnboardingControllerInstanceOptions(),
       selectedNetworkController: {
         domainProxyMap: new DomainProxyMap(),
       },
