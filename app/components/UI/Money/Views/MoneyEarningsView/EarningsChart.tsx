@@ -34,6 +34,7 @@ interface EarningsChartProps {
   historicalEarningsResponse: InterestHistoryResponse | undefined;
   isLoading: boolean;
   isError: boolean;
+  isEmpty: boolean;
   onRetry: () => void;
   selectedRange: EarningsRange;
   onRangeChange: (range: EarningsRange) => void;
@@ -49,6 +50,7 @@ const EarningsChart = ({
   historicalEarningsResponse,
   isLoading,
   isError,
+  isEmpty,
   onRetry,
   selectedRange,
   onRangeChange,
@@ -153,7 +155,7 @@ const EarningsChart = ({
       );
     }
 
-    if (points.length === 0) {
+    if (isEmpty || points.length === 0) {
       return (
         <Box
           alignItems={BoxAlignItems.Center}

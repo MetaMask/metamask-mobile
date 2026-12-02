@@ -71,6 +71,38 @@ const retryApyRequest = async (
   });
 };
 
+const createNeverParticipatedResponse = () => ({
+  ...moneyHistoricalEarningsResponse,
+  ranges: moneyHistoricalEarningsResponse.ranges.map((range) => ({
+    ...range,
+    period_status: 'not_applicable' as const,
+    availability: {
+      earnings: 'not_applicable' as const,
+      usd_pricing: 'not_applicable' as const,
+    },
+    unavailable_reasons: ['before_user_earnings_inception' as const],
+    totals: {
+      interest_earned_musd_assets: null,
+      interest_earned_usd: null,
+    },
+    buckets: range.buckets.map((bucket) => ({
+      ...bucket,
+      period_status: 'not_applicable' as const,
+      availability: {
+        earnings: 'not_applicable' as const,
+        usd_pricing: 'not_applicable' as const,
+      },
+      unavailable_reasons: ['before_user_earnings_inception' as const],
+      interest_earned_musd_assets: null,
+      interest_earned_usd: null,
+      musd_price_usd: null,
+      price_as_of: null,
+      price_source: null,
+      by_vault: [],
+    })),
+  })),
+});
+
 describe('MoneyEarningsView', () => {
   beforeEach(() => {
     setupMoneyEarningsApiMock();
@@ -258,26 +290,106 @@ describe('MoneyEarningsView', () => {
     ).toHaveTextContent('+$30.00');
   });
 
-  it('shows empty state without a summary when the selected range has no buckets', async () => {
+  it('shows zero earnings and empty state for users who never participated', async () => {
+    setupMoneyEarningsApiMock({
+      response: createNeverParticipatedResponse(),
+    });
+
+    const {
+      findByTestId,
+      getByLabelText,
+      getByTestId,
+      getByText,
+      queryByTestId,
+      queryByText,
+    } = renderMoneyEarningsView();
+
+    await findByTestId(MoneyEarningsViewTestIds.EMPTY);
+    await waitFor(() =>
+      expect(
+        getByTestId(MoneyEarningsViewTestIds.HERO_TOTAL),
+      ).toHaveTextContent('$0.00'),
+    );
+    expect(getByText('Oct 18 – Nov 15')).toBeOnTheScreen();
+    expect(queryByTestId(MoneyEarningsViewTestIds.ERROR)).not.toBeOnTheScreen();
+    expect(
+      queryByTestId(MoneyEarningsViewTestIds.SUMMARY),
+    ).not.toBeOnTheScreen();
+
+    fireEvent.press(getByLabelText(strings('money.earnings.range_1w')));
+
+    await waitFor(() => expect(getByText('Nov 15')).toBeOnTheScreen());
+    expect(getByTestId(MoneyEarningsViewTestIds.HERO_TOTAL)).toHaveTextContent(
+      '$0.00',
+    );
+    expect(queryByText('Oct 18 – Nov 15')).not.toBeOnTheScreen();
+  });
+
+  it('shows zero earnings and empty state for available zero ranges', async () => {
     const response = withRangeOverride(
-      moneyHistoricalEarningsResponse,
-      '30d',
+      withRangeOverride(moneyHistoricalEarningsResponse, '30d', (range) => ({
+        ...range,
+        buckets: range.buckets.map((bucket) => ({
+          ...bucket,
+          availability: {
+            earnings: 'available',
+            usd_pricing: 'available',
+          },
+          unavailable_reasons: [],
+          interest_earned_musd_assets: '0',
+          interest_earned_usd: '0',
+          musd_price_usd: '1',
+          price_as_of: bucket.start,
+          price_source: 'metamask_price_api',
+        })),
+        totals: {
+          interest_earned_musd_assets: '0',
+          interest_earned_usd: '0',
+        },
+      })),
+      '7d',
       (range) => ({
         ...range,
-        buckets: [],
+        buckets: range.buckets.map((bucket) => ({
+          ...bucket,
+          interest_earned_musd_assets: '0',
+          interest_earned_usd: '0',
+        })),
         totals: {
-          ...range.totals,
+          interest_earned_musd_assets: '0',
           interest_earned_usd: '0',
         },
       }),
     );
     setupMoneyEarningsApiMock({ response });
 
-    const { findByTestId, queryByTestId } = renderMoneyEarningsView();
+    const {
+      findByTestId,
+      getByLabelText,
+      getByTestId,
+      getByText,
+      queryByTestId,
+      queryByText,
+    } = renderMoneyEarningsView();
 
+    await findByTestId(MoneyEarningsViewTestIds.EMPTY);
+    await waitFor(() =>
+      expect(
+        getByTestId(MoneyEarningsViewTestIds.HERO_TOTAL),
+      ).toHaveTextContent('$0.00'),
+    );
+    expect(getByText('Oct 18 – Nov 15')).toBeOnTheScreen();
     expect(
-      await findByTestId(MoneyEarningsViewTestIds.EMPTY),
-    ).toBeOnTheScreen();
+      queryByTestId(MoneyEarningsViewTestIds.SUMMARY),
+    ).not.toBeOnTheScreen();
+
+    fireEvent.press(getByLabelText(strings('money.earnings.range_1w')));
+
+    await waitFor(() => expect(getByText('Nov 15')).toBeOnTheScreen());
+    expect(getByTestId(MoneyEarningsViewTestIds.HERO_TOTAL)).toHaveTextContent(
+      '$0.00',
+    );
+    expect(queryByText('Oct 18 – Nov 15')).not.toBeOnTheScreen();
     expect(
       queryByTestId(MoneyEarningsViewTestIds.SUMMARY),
     ).not.toBeOnTheScreen();
