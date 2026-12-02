@@ -1,6 +1,8 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { Pressable, TouchableOpacity } from 'react-native';
+import BigNumber from 'bignumber.js';
 import { Skeleton } from '../../../../../component-library/components-temp/Skeleton';
+import { AnimatedBalanceText } from '../../../../../component-library/components-temp/AnimatedNumericText';
 import {
   Box,
   BoxAlignItems,
@@ -22,10 +24,13 @@ import TextShimmer from '../TextShimmer';
 import PendingSpinner from '../PendingSpinner/PendingSpinner';
 import { MoneyBalanceSummaryTestIds } from './MoneyBalanceSummary.testIds';
 import { MoneyVaultStatus } from '../../utils/moneyVaultState';
+import { moneyFormatUsd } from '../../utils/moneyFormatFiat';
 import { isPositiveNumberOrZero } from '../../utils/number';
 import { MoneyBalanceDisplayState } from '../../types';
 import { useTheme } from '../../../../../util/theme';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
+
+const BALANCE_PLACEHOLDER = moneyFormatUsd(new BigNumber(0));
 
 interface MoneyBalanceSummaryProps {
   displayState: MoneyBalanceDisplayState;
@@ -41,6 +46,11 @@ interface MoneyBalanceSummaryProps {
    * Whether the balance should be hidden behind bullet characters.
    */
   privacyMode?: boolean;
+  /**
+   * Money home only: rolls the balance and its loading placeholder with the
+   * wallet home slot animation. Card home leaves this off.
+   */
+  animateBalance?: boolean;
   /**
    * Handler for tapping the balance. Toggles privacy mode. When omitted, the
    * balance is not pressable.
@@ -70,6 +80,7 @@ const MoneyBalanceSummary = ({
   apy,
   onApyInfoPress,
   privacyMode = false,
+  animateBalance = false,
   onBalancePress,
   showTitle = false,
   isPremium = false,
@@ -77,6 +88,16 @@ const MoneyBalanceSummary = ({
 }: MoneyBalanceSummaryProps) => {
   const { colors } = useTheme();
   const tw = useTailwind();
+  const previousPrivacyMode = useRef(privacyMode);
+  const previousDisplayKind = useRef(displayState.kind);
+  const skipBalanceAnimation =
+    (previousPrivacyMode.current && !privacyMode) ||
+    previousDisplayKind.current === 'unavailable';
+
+  useEffect(() => {
+    previousPrivacyMode.current = privacyMode;
+    previousDisplayKind.current = displayState.kind;
+  }, [privacyMode, displayState.kind]);
 
   // APY + mUSD label stays visible alongside the balance and in the
   // unavailable states (dash / last known figure).
@@ -174,6 +195,18 @@ const MoneyBalanceSummary = ({
   const renderBalanceSlot = () => {
     switch (displayState.kind) {
       case 'balance':
+        if (animateBalance && !privacyMode) {
+          return wrapPressable(
+            <AnimatedBalanceText
+              accessible={!onBalancePress}
+              animated={!skipBalanceAnimation}
+              isLoading={false}
+              loadingValue={BALANCE_PLACEHOLDER}
+              testID={MoneyBalanceSummaryTestIds.BALANCE}
+              value={displayState.value}
+            />,
+          );
+        }
         return wrapPressable(
           <SensitiveText
             variant={TextVariant.AmountDisplayLg}
@@ -186,6 +219,27 @@ const MoneyBalanceSummary = ({
           </SensitiveText>,
         );
       case 'loading':
+        if (animateBalance) {
+          return privacyMode ? (
+            <SensitiveText
+              variant={TextVariant.AmountDisplayLg}
+              fontFamily={FontFamily.Hero}
+              isHidden
+              length={SensitiveTextLength.Long}
+              testID={MoneyBalanceSummaryTestIds.BALANCE_LOADING}
+            >
+              {BALANCE_PLACEHOLDER}
+            </SensitiveText>
+          ) : (
+            <AnimatedBalanceText
+              animated={!skipBalanceAnimation}
+              isLoading
+              loadingValue={BALANCE_PLACEHOLDER}
+              testID={MoneyBalanceSummaryTestIds.BALANCE_LOADING}
+              value={BALANCE_PLACEHOLDER}
+            />
+          );
+        }
         return (
           <Skeleton
             height={56}
