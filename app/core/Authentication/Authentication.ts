@@ -1895,6 +1895,11 @@ class AuthenticationService {
 
         Engine.context.KycController.clearState();
 
+        // Drop the previous profile's recovery lease and pending mutation. The
+        // controller persists both, and a leftover pending mutation fails every
+        // later recovery operation for the new profile.
+        Engine.context.MfaRecoveryController.clearState();
+
         // Drop VBA autoramp cursors. They are not keyed by wallet profile and
         // otherwise survive reset, so Money Activity can show another
         // customer's Pending bank transfer before the new wallet KYCs.

@@ -231,6 +231,10 @@ jest.mock('../Engine', () => ({
       clearState: jest.fn(),
     },
 
+    MfaRecoveryController: {
+      clearState: jest.fn(),
+    },
+
     RampsController: {
       state: { autoramps: [] },
       removeAutoramp: jest.fn(),
@@ -4675,6 +4679,18 @@ describe('Authentication', () => {
 
       // Assert
       expect(Engine.context.KycController.clearState).toHaveBeenCalledTimes(1);
+    });
+
+    it('clears MFA recovery state so a pending write from the previous profile cannot block the next wallet', async () => {
+      // Act
+      await (
+        Authentication as unknown as { resetWalletState: () => Promise<void> }
+      ).resetWalletState();
+
+      // Assert
+      expect(
+        Engine.context.MfaRecoveryController.clearState,
+      ).toHaveBeenCalledTimes(1);
     });
 
     it('removes VBA autoramp cursors so Money Activity cannot show a prior wallet deposit', async () => {

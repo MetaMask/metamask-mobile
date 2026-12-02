@@ -24,7 +24,12 @@ import type { RootMessenger } from '../types';
 type AllowedActions = MessengerActions<MfaRecoveryControllerMessenger>;
 type AllowedEvents = MessengerEvents<MfaRecoveryControllerMessenger>;
 
-/** Returns the messenger scoped to the MFA recovery controller. */
+/**
+ * Returns the messenger scoped to the MFA recovery controller. As of
+ * `@metamask/mfa-recovery-controller` 0.2.0 the controller requests approvals
+ * from AuthenticationController and reads SeedlessOnboardingController state
+ * through its messenger instead of taking an `authProvider`.
+ */
 export function getMfaRecoveryControllerMessenger(
   rootMessenger: RootMessenger<AllowedActions, AllowedEvents>,
 ): MfaRecoveryControllerMessenger {

@@ -2,6 +2,7 @@ import type { CompleteEnrollmentRequest } from '@metamask/profile-sync-controlle
 import Engine from '../Engine';
 import Logger from '../../util/Logger';
 import {
+  trustPasskeyBestEffort,
   untrustPasskeyBestEffort,
   withPasskeyRecoveryTrust,
 } from './passkeyTrust';
@@ -168,6 +169,58 @@ describe('untrustPasskeyBestEffort', () => {
     expect(Logger.error).toHaveBeenCalledWith(
       new Error('Failed to untrust passkey in MFA recovery'),
       { tags: { feature: 'mfa', operation: 'settings.removePasskey' } },
+    );
+  });
+});
+
+describe('trustPasskeyBestEffort', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
+  it('trusts the attestation of an enrolled passkey', async () => {
+    mfaRecoveryController.trustIdentifier.mockResolvedValueOnce(undefined);
+
+    await trustPasskeyBestEffort(passkeyRequest);
+
+    expect(mfaRecoveryController.trustIdentifier).toHaveBeenCalledWith({
+      type: 'passkey',
+      attestationObject: 'YXR0ZXN0YXRpb24',
+    });
+    expect(Logger.error).not.toHaveBeenCalled();
+  });
+
+  it('ignores a request that is not for a passkey', async () => {
+    await trustPasskeyBestEffort({
+      flowId: 'flow',
+      proof: { type: 'totp', code: '123456' },
+      reason,
+    });
+
+    expect(mfaRecoveryController.trustIdentifier).not.toHaveBeenCalled();
+  });
+
+  it('logs and resolves if trusting fails', async () => {
+    const trustError = new Error('storage unavailable');
+    mfaRecoveryController.trustIdentifier.mockRejectedValueOnce(trustError);
+
+    await expect(
+      trustPasskeyBestEffort(passkeyRequest),
+    ).resolves.toBeUndefined();
+    expect(Logger.error).toHaveBeenCalledWith(trustError, {
+      tags: { feature: 'mfa', operation: 'qa.test' },
+    });
+  });
+
+  it('wraps non-Error rejections when logging', async () => {
+    mfaRecoveryController.trustIdentifier.mockRejectedValueOnce('boom');
+
+    await expect(
+      trustPasskeyBestEffort(passkeyRequest),
+    ).resolves.toBeUndefined();
+    expect(Logger.error).toHaveBeenCalledWith(
+      new Error('Failed to trust passkey in MFA recovery'),
+      { tags: { feature: 'mfa', operation: 'qa.test' } },
     );
   });
 });

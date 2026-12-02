@@ -1,10 +1,10 @@
 import {
-  MfaRecoveryController,
   type RecoveryEscrowProvider,
   type RecoveryLockProvider,
   type RecoveryTrustedIdentifierStore,
 } from '@metamask/mfa-recovery-controller';
 import { RecoveryIdentifierRouter } from './mfa-recovery-controller/auth/identifier-auth-provider';
+import { MobileMfaRecoveryController } from './mfa-recovery-controller/mobile-mfa-recovery-controller';
 import type { MessengerClientInitFunctionsByMessengerClientName } from '../types';
 
 // Stub surface for a method this social-login-only wiring never calls.
@@ -25,7 +25,7 @@ const unwired =
  */
 export const mfaRecoveryControllerInit: MessengerClientInitFunctionsByMessengerClientName['MfaRecoveryController'] =
   ({ controllerMessenger, persistedState }) => {
-    const controller = new MfaRecoveryController({
+    const controller = new MobileMfaRecoveryController({
       messenger: controllerMessenger,
       state: persistedState.MfaRecoveryController,
       lockProvider: createUnwiredLockProviderStub(),

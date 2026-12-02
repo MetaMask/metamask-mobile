@@ -1,12 +1,11 @@
 import {
   CubistEscrowProvider,
-  MfaRecoveryController,
   type MfaRecoveryControllerMessenger,
   type MfaRecoveryControllerState,
   RecoveryRegistrationLockProvider,
   UserStorageTrustedIdentifierStore,
 } from '@metamask/mfa-recovery-controller';
-import { selectMfaRecoveryEnabled } from '../../../../selectors/featureFlagController/mfaRecovery';
+import { isMfaRecoveryEnabled } from '../../../MfaRecovery/isMfaRecoveryEnabled';
 import { mobilePasskeyAdapter } from '../../../../util/identity/mfa/passkeyAdapter';
 import type { MessengerClientInitFunction } from '../../types';
 import {
@@ -15,13 +14,10 @@ import {
   type MfaRecoveryControllerInitMessenger,
 } from '../../messengers/mfa-recovery-controller-messenger';
 import { RecoveryIdentifierRouter } from './auth/identifier-auth-provider';
+import { MobileMfaRecoveryController } from './mobile-mfa-recovery-controller';
 import { createCubistSessionTokenProvider } from './auth/session-token-provider';
 import { createSrpSiweSignerFromMessenger } from './auth/srp-siwe-signer';
-import {
-  isMfaRecoveryConfigured,
-  tryGetCubistEscrowConfig,
-  tryGetRegistrationUrl,
-} from './config';
+import { tryGetCubistEscrowConfig, tryGetRegistrationUrl } from './config';
 import { createCubistClientGetter } from './cubist-escrow-provider';
 import { clearCachedIdentifierSession } from '../../../MfaRecovery/identifierSessionCache';
 import { withLockedApprovalFallback } from '../../../MfaRecovery/lockedApprovalMessenger';
@@ -45,20 +41,10 @@ function withoutLegacyPendingOperation(
  * platform passkey sheet, and SIWE signing with the primary SRP.
  */
 export const mfaRecoveryControllerInit: MessengerClientInitFunction<
-  MfaRecoveryController,
+  MobileMfaRecoveryController,
   MfaRecoveryControllerMessenger,
   MfaRecoveryControllerInitMessenger
 > = ({ controllerMessenger, initMessenger, persistedState }) => {
-  const isEnabled = () => {
-    const { remoteFeatureFlags } = initMessenger.call(
-      'RemoteFeatureFlagController:getState',
-    );
-    return (
-      selectMfaRecoveryEnabled.resultFunc(remoteFeatureFlags) &&
-      isMfaRecoveryConfigured()
-    );
-  };
-
   const tokenProvider = createCubistSessionTokenProvider({
     isUnlocked: () =>
       initMessenger.call('KeyringController:getState').isUnlocked,
@@ -81,7 +67,10 @@ export const mfaRecoveryControllerInit: MessengerClientInitFunction<
       ),
   });
 
-  const getClient = createCubistClientGetter({ tokenProvider, isEnabled });
+  const getClient = createCubistClientGetter({
+    tokenProvider,
+    isEnabled: isMfaRecoveryEnabled,
+  });
   const clearCaches = (): void => {
     tokenProvider.clear();
     getClient.clear();
@@ -99,7 +88,7 @@ export const mfaRecoveryControllerInit: MessengerClientInitFunction<
     ...tryGetCubistEscrowConfig(),
   });
 
-  const controller = new MfaRecoveryController({
+  const controller = new MobileMfaRecoveryController({
     messenger: withLockedApprovalFallback(controllerMessenger),
     state: withoutLegacyPendingOperation(persistedState.MfaRecoveryController),
     lockProvider: new RecoveryRegistrationLockProvider({

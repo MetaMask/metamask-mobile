@@ -2,6 +2,7 @@ import {
   MutationRejectedError,
   type Identifier,
 } from '@metamask/mfa-recovery-controller';
+import { bytesToHex, sha256 } from '@metamask/utils';
 import { createSiweIdentifier } from '../../Engine/controllers/mfa-recovery-controller/auth/identifier-auth-provider';
 import { createSrpSiweSigner } from '../../Engine/controllers/mfa-recovery-controller/auth/srp-siwe-signer';
 import { MfaRecoveryService } from './mfa-recovery-service';
@@ -155,17 +156,35 @@ function createSeedless() {
   };
 }
 
+async function hashSecret(secret: Uint8Array): Promise<string> {
+  return bytesToHex(await sha256(secret));
+}
+
+/** In-memory stand-in for the persisted hash of the secret this device made. */
+function createHashStore(initial: Record<string, string> = {}) {
+  const hashes = new Map(Object.entries(initial));
+  return {
+    hashes,
+    save: jest.fn(async (address: string, hash: string) => {
+      hashes.set(address, hash);
+    }),
+    get: jest.fn(async (address: string) => hashes.get(address)),
+  };
+}
+
 function createService({
   controller = createController(),
   seedless = createSeedless(),
   siweAddress = ADDRESS,
   keyring = createTestKeyringController(),
+  hashStore = createHashStore(),
 }: {
   controller?: ReturnType<typeof createController>;
   seedless?: ReturnType<typeof createSeedless>;
   /** Stubs `getSiweAddress`; `null` derives it from `keyring`. */
   siweAddress?: string | null;
   keyring?: ReturnType<typeof createTestKeyringController>;
+  hashStore?: ReturnType<typeof createHashStore>;
 } = {}) {
   const requestMfaApproval = jest.fn(async () => ({ approval: 'aal2-token' }));
   Object.assign(controllers, {
@@ -176,6 +195,7 @@ function createService({
   });
   const service = new MfaRecoveryService({
     messenger: createMfaRecoveryServiceTestMessenger(() => controllers),
+    recoverySecretHashStore: hashStore,
   });
   if (siweAddress !== null) {
     jest.spyOn(service, 'getSiweAddress').mockResolvedValue(siweAddress);
@@ -185,6 +205,7 @@ function createService({
     controller,
     seedless,
     requestMfaApproval,
+    hashStore,
   };
 }
 
@@ -343,6 +364,24 @@ describe('MfaRecoveryService', () => {
       await service.prepareRun();
 
       expect(controller.resume).toHaveBeenCalledTimes(1);
+    });
+
+    it('resumes with the SIWE identifier so an interrupted register can read the secret back', async () => {
+      const controller = createController({ phase: 'writing' });
+      const { service } = createService({ controller });
+
+      await service.prepareRun();
+
+      expect(controller.resume).toHaveBeenCalledWith(SIWE);
+    });
+
+    it('does not resume when no operation is pending', async () => {
+      const controller = createController({ phase: 'idle' });
+      const { service } = createService({ controller });
+
+      await service.prepareRun();
+
+      expect(controller.resume).not.toHaveBeenCalled();
     });
 
     it('falls back to the SRP signing key identifier when Auth approves no SIWE identifier', async () => {
@@ -1036,6 +1075,15 @@ describe('MfaRecoveryService', () => {
       expect(controller.resume).toHaveBeenCalledTimes(1);
     });
 
+    it('resumes with the SIWE identifier so an interrupted register can read the secret back', async () => {
+      const controller = createController({ epoch: 0, phase: 'writing' });
+      const { service } = createSetUpService({ controller });
+
+      await service.setUp({ approvalOperation: OPERATION });
+
+      expect(controller.resume).toHaveBeenCalledWith(SIWE);
+    });
+
     it('continues when resume clears an unapplied pending operation with MutationRejectedError', async () => {
       const controller = createController({ epoch: 0, phase: 'authorizing' });
       controller.resume.mockRejectedValueOnce(
@@ -1219,7 +1267,10 @@ describe('MfaRecoveryService', () => {
       });
       const seedless = createSeedless();
       const captured = captureSecrets(controller, seedless);
-      const { service } = createService({ controller, seedless });
+      const hashStore = createHashStore({
+        [ADDRESS]: await hashSecret(REGISTERED_SECRET),
+      });
+      const { service } = createService({ controller, seedless, hashStore });
 
       await expect(
         service.setUp({ approvalOperation: OPERATION }),
@@ -1247,7 +1298,10 @@ describe('MfaRecoveryService', () => {
       });
       const seedless = createSeedless();
       const captured = captureSecrets(controller, seedless);
-      const { service } = createService({ controller, seedless });
+      const hashStore = createHashStore({
+        [ADDRESS]: await hashSecret(REGISTERED_SECRET),
+      });
+      const { service } = createService({ controller, seedless, hashStore });
 
       await expect(
         service.setUp({ approvalOperation: OPERATION }),
@@ -1262,6 +1316,114 @@ describe('MfaRecoveryService', () => {
       expect(controller.authenticateIdentifier).toHaveBeenCalledWith(SIWE);
       expect(captured.migrated).toStrictEqual(REGISTERED_SECRET);
       expect(controller.readSecrets[0]).toStrictEqual(new Uint8Array(32));
+    });
+
+    describe('a secret this device did not register', () => {
+      async function setUpAgainstExistingRecord(
+        hashStore: ReturnType<typeof createHashStore>,
+      ) {
+        const controller = createController({
+          epoch: 2,
+          identifiers: [SIWE, SOCIAL],
+          authIdentifiers: [AUTH_PASSKEY, AUTH_SOCIAL],
+        });
+        const created = createService({ controller, hashStore });
+        const outcome = await created.service
+          .setUp({ approvalOperation: OPERATION })
+          .then(
+            () => undefined,
+            (error: unknown) => error,
+          );
+        return { ...created, outcome };
+      }
+
+      it('refuses to seal when the escrow secret does not match the saved hash', async () => {
+        const hashStore = createHashStore({
+          [ADDRESS]: await hashSecret(new Uint8Array(32).fill(1)),
+        });
+
+        const { outcome, controller, seedless, requestMfaApproval } =
+          await setUpAgainstExistingRecord(hashStore);
+
+        expect(outcome).toMatchObject({
+          code: 'recovery_registered_elsewhere',
+        });
+        expect(seedless.migrateToEnvelope).not.toHaveBeenCalled();
+        expect(seedless.runMigrations).not.toHaveBeenCalled();
+        expect(seedless.authenticateForRecovery).not.toHaveBeenCalled();
+        expect(requestMfaApproval).not.toHaveBeenCalled();
+        expect(controller.releaseLock).toHaveBeenCalledTimes(1);
+      });
+
+      it('does not write identifiers to a record whose secret it refused', async () => {
+        const hashStore = createHashStore({
+          [ADDRESS]: await hashSecret(new Uint8Array(32).fill(1)),
+        });
+
+        const { controller } = await setUpAgainstExistingRecord(hashStore);
+
+        expect(controller.updateIdentifiers).not.toHaveBeenCalled();
+      });
+
+      it('refuses to seal when this device saved no hash', async () => {
+        const { outcome, seedless } =
+          await setUpAgainstExistingRecord(createHashStore());
+
+        expect(outcome).toMatchObject({
+          code: 'recovery_registered_elsewhere',
+        });
+        expect(seedless.migrateToEnvelope).not.toHaveBeenCalled();
+      });
+
+      it('compares against the hash saved for this wallet only', async () => {
+        const hashStore = createHashStore({
+          '0xother': await hashSecret(REGISTERED_SECRET),
+        });
+
+        const { outcome, seedless } =
+          await setUpAgainstExistingRecord(hashStore);
+
+        expect(outcome).toMatchObject({
+          code: 'recovery_registered_elsewhere',
+        });
+        expect(seedless.migrateToEnvelope).not.toHaveBeenCalled();
+      });
+    });
+
+    it('saves the hash of the secret before registering it', async () => {
+      const order: string[] = [];
+      const hashStore = createHashStore();
+      hashStore.save.mockImplementation(async (address, hash) => {
+        order.push('save');
+        hashStore.hashes.set(address, hash);
+      });
+      const { service, controller } = createSetUpService({ hashStore });
+      controller.register.mockImplementation(async () => {
+        order.push('register');
+      });
+
+      await service.setUp({ approvalOperation: OPERATION });
+
+      expect(order).toStrictEqual(['save', 'register']);
+      expect(hashStore.save).toHaveBeenCalledWith(
+        ADDRESS,
+        await hashSecret(RECOVERY_SECRET),
+      );
+    });
+
+    it('does not register when the hash cannot be saved', async () => {
+      const hashStore = createHashStore();
+      const error = new Error('storage full');
+      hashStore.save.mockRejectedValueOnce(error);
+      const { service, controller, seedless } = createSetUpService({
+        hashStore,
+      });
+
+      await expect(
+        service.setUp({ approvalOperation: OPERATION }),
+      ).rejects.toBe(error);
+      expect(controller.register).not.toHaveBeenCalled();
+      expect(seedless.migrateToEnvelope).not.toHaveBeenCalled();
     });
 
     it('zeroes the secret after sealing the vault', async () => {

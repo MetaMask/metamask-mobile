@@ -621,11 +621,11 @@ import type {
   MoneyAccountLifecycleControllerState,
 } from '@metamask/money-account-lifecycle-controller';
 import type {
-  MfaRecoveryController,
   MfaRecoveryControllerActions,
   MfaRecoveryControllerEvents,
   MfaRecoveryControllerState,
 } from '@metamask/mfa-recovery-controller';
+import type { MobileMfaRecoveryController } from './controllers/mfa-recovery-controller/mobile-mfa-recovery-controller';
 import { captureException } from '@sentry/react-native';
 import { Wallet } from '@metamask/wallet';
 
@@ -1070,7 +1070,7 @@ export type MessengerClients = {
   ChompApiService: ChompApiService;
   MoneyAccountUpgradeController: MoneyAccountUpgradeController;
   MoneyAccountLifecycleController: MoneyAccountLifecycleController;
-  MfaRecoveryController: MfaRecoveryController;
+  MfaRecoveryController: MobileMfaRecoveryController;
 };
 
 /**

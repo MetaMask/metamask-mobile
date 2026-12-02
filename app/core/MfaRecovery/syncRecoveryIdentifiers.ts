@@ -1,8 +1,8 @@
-import { selectMfaRecoveryEnabled } from '../../selectors/featureFlagController/mfaRecovery';
 import { selectSeedlessOnboardingLoginFlow } from '../../selectors/seedlessOnboardingController';
 import type { MfaMethod } from '../../util/identity/mfa/engine/types';
 import ReduxService from '../redux';
 import { getMfaRecoveryService } from './engineBindings';
+import { isMfaRecoveryEnabled } from './isMfaRecoveryEnabled';
 
 /** Operation named on the Auth approvals recovery setup and updates request. */
 export const PASSWORDLESS_RECOVERY_SETUP_OPERATION =
@@ -21,8 +21,8 @@ export type RemovePasskeyFromRecoveryOptions = Pick<
 /**
  * Keeps passwordless recovery in step with a newly enrolled method. Sets
  * recovery up on first enrollment; afterwards, adds each passkey Auth approved
- * that Cubist does not have yet. Does nothing unless the `mfaRecovery` flag is
- * on and the wallet uses social login.
+ * that Cubist does not have yet. Does nothing unless recovery is enabled (the
+ * `mfaRecovery` flag is on and Cubist is configured) and the wallet uses social login.
  *
  * @param method - The method that was just enrolled.
  * @param options - How to prove the user.
@@ -31,10 +31,9 @@ export async function syncRecoveryAfterEnroll(
   method: MfaMethod,
   options: SyncRecoveryAfterEnrollOptions,
 ): Promise<void> {
-  const state = ReduxService.store.getState();
   if (
-    !selectMfaRecoveryEnabled(state) ||
-    !selectSeedlessOnboardingLoginFlow(state)
+    !isMfaRecoveryEnabled() ||
+    !selectSeedlessOnboardingLoginFlow(ReduxService.store.getState())
   ) {
     return;
   }
