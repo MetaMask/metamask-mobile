@@ -345,7 +345,8 @@ const LedgerSelectAccount = () => {
           const expectedAccount = accounts.find(
             (account) => account.index === index,
           );
-          await unlockLedgerWalletAccount(index, expectedAccount?.address);
+          // Sequential on purpose: one Ledger round-trip at a time.
+          await unlockLedgerWalletAccount(index, expectedAccount?.address); // NOSONAR
         }
         const numberOfConnectedDevices = await getConnectedDevicesCount();
         await updateNewLegacyAccountsLabel();
