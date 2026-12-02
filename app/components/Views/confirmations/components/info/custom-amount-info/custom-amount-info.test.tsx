@@ -213,13 +213,21 @@ jest.mock('../../rows/money-deposit-to-row', () => {
     MoneyDepositToRow: () => <View testID="money-deposit-to-row-mock" />,
   };
 });
+const mockPerpsReceiveToRow = jest.fn();
+const mockPerpsWithdrawFromRow = jest.fn();
 jest.mock('../../rows/perps-receive-to-row', () => ({
   DEFAULT_PERPS_RECEIVE_DESTINATION: 'hyperliquid',
-  PerpsReceiveToRow: () => null,
+  PerpsReceiveToRow: (props: unknown): null => {
+    mockPerpsReceiveToRow(props);
+    return null;
+  },
 }));
 jest.mock('../../rows/perps-withdraw-from-row', () => ({
   DEFAULT_PERPS_WITHDRAW_SOURCE: 'hyperliquid',
-  PerpsWithdrawFromRow: () => null,
+  PerpsWithdrawFromRow: (props: unknown): null => {
+    mockPerpsWithdrawFromRow(props);
+    return null;
+  },
 }));
 jest.mock('../../rows/predict-account-picker-row', () => ({
   PredictAccountPickerRow: () => null,
@@ -2452,6 +2460,57 @@ describe('CustomAmountInfo', () => {
 
       expect(getByTestId('pay-with')).toBeOnTheScreen();
       expect(getByTestId('money-deposit-to-row-mock')).toBeOnTheScreen();
+    });
+  });
+
+  describe('Perps venue seed', () => {
+    it('opens Receive to on the venue the home row passed', () => {
+      useRouteMock.mockReturnValue({
+        key: 'mock-route',
+        name: 'MockScreen',
+        params: { perpsProvider: 'lighter' },
+      });
+      useTransactionMetadataRequestMock.mockReturnValue({
+        type: TransactionType.perpsDeposit,
+        txParams: { from: '0x123' },
+      } as never);
+
+      render({ transactionType: TransactionType.perpsDeposit });
+
+      expect(mockPerpsReceiveToRow).toHaveBeenLastCalledWith(
+        expect.objectContaining({ destination: 'lighter' }),
+      );
+    });
+
+    it('opens From on the venue the home row passed', () => {
+      useRouteMock.mockReturnValue({
+        key: 'mock-route',
+        name: 'MockScreen',
+        params: { perpsProvider: 'lighter' },
+      });
+      useTransactionMetadataRequestMock.mockReturnValue({
+        type: TransactionType.perpsWithdraw,
+        txParams: { from: '0x123' },
+      } as never);
+
+      render({ transactionType: TransactionType.perpsWithdraw });
+
+      expect(mockPerpsWithdrawFromRow).toHaveBeenLastCalledWith(
+        expect.objectContaining({ source: 'lighter' }),
+      );
+    });
+
+    it('falls back to the transaction type when no venue was passed', () => {
+      useTransactionMetadataRequestMock.mockReturnValue({
+        type: TransactionType.perpsLighterDeposit,
+        txParams: { from: '0x123' },
+      } as never);
+
+      render({ transactionType: TransactionType.perpsLighterDeposit });
+
+      expect(mockPerpsReceiveToRow).toHaveBeenLastCalledWith(
+        expect.objectContaining({ destination: 'lighter' }),
+      );
     });
   });
 

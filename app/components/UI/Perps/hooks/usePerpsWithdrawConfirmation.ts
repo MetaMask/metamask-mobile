@@ -8,6 +8,7 @@ import { CHAIN_IDS, TransactionType } from '@metamask/transaction-controller';
 import { ORIGIN_METAMASK } from '@metamask/controller-utils';
 import { useSelector } from 'react-redux';
 import { addTransactionBatch } from '../../../../util/transaction-controller';
+import { isPerpsVenueId } from '../constants/venueIds';
 import { selectDefaultEndpointByChainId } from '../../../../selectors/networkController';
 import { selectSelectedInternalAccountByScope } from '../../../../selectors/multichainAccounts/accounts';
 import { generateTransferData } from '../../../../util/transactions';
@@ -56,9 +57,7 @@ export function usePerpsWithdrawConfirmation() {
       navigateToConfirmation({
         loader: ConfirmationLoader.CustomAmount,
         stack: Routes.PERPS.ROOT,
-        ...(providerId === 'hyperliquid' || providerId === 'lighter'
-          ? { perpsProvider: providerId }
-          : {}),
+        ...(isPerpsVenueId(providerId) ? { perpsProvider: providerId } : {}),
       });
 
       try {

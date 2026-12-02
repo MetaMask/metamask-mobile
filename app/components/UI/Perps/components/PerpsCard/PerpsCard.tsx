@@ -35,6 +35,7 @@ import {
   PRICE_RANGES_UNIVERSAL,
 } from '../../utils/formatUtils';
 import { getPerpsPositionHeaderDisplay } from '../../utils/positionDisplay';
+import { usePerpsProvider } from '../../hooks/usePerpsProvider';
 import {
   formatOrderLabel,
   resolveOrderDisplayPriceAndLabel,
@@ -98,9 +99,12 @@ const PerpsCardContent: React.FC<PerpsCardContentProps> = ({
   const { track } = usePerpsEventTracking();
   const privacyMode = useSelector(selectPrivacyMode);
   const isCrossMarginEnabled = useSelector(selectPerpsCrossMarginEnabledFlag);
+  const { isMultiProviderEnabled } = usePerpsProvider();
 
   const symbol = position?.symbol || order?.symbol || '';
   const venueId = position?.providerId ?? order?.providerId;
+  // The venue badge only means something when more than one exchange is on.
+  const badgeVenueId = isMultiProviderEnabled ? venueId : undefined;
 
   const positionDisplay = position
     ? getPerpsPositionHeaderDisplay(position)
@@ -224,7 +228,7 @@ const PerpsCardContent: React.FC<PerpsCardContentProps> = ({
           <PerpsTokenLogo
             symbol={symbol}
             size={iconSize}
-            providerId={venueId}
+            providerId={badgeVenueId}
             testID={testID && venueId ? `${testID}-logo` : undefined}
           />
         ) : undefined

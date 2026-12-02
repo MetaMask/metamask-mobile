@@ -5,7 +5,11 @@ import {
   TransactionType,
   hasTransactionType,
 } from '@metamask/transaction-controller';
-import { USDC_SYMBOL, USDC_TOKEN_ICON_URL } from '@metamask/perps-controller';
+import {
+  USDC_SYMBOL,
+  USDC_TOKEN_ICON_URL,
+  type PerpsProviderType,
+} from '@metamask/perps-controller';
 import {
   AvatarToken,
   AvatarTokenSize,
@@ -35,7 +39,7 @@ import { PerpsWithdrawFromSelectorsIDs } from '../../../ConfirmationView.testIds
 import { useTransactionMetadataRequest } from '../../../hooks/transactions/useTransactionMetadataRequest';
 import { usePerpsProviderBalance } from '../usePerpsProviderBalance';
 
-export type PerpsWithdrawSource = 'hyperliquid' | 'lighter';
+export type PerpsWithdrawSource = PerpsProviderType;
 
 const SOURCES: PerpsWithdrawSource[] = ['hyperliquid', 'lighter'];
 

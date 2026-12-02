@@ -28,6 +28,7 @@ import { strings } from '../../../../../../locales/i18n';
 import { selectPrivacyMode } from '../../../../../selectors/preferencesController';
 import { PROVIDER_CONFIG } from '../../constants/perpsConfig';
 import { PERPS_AVAILABLE_BALANCE_LOGO_SIZE } from '../../constants/perpsUIConfig';
+import { isPerpsVenueId } from '../../constants/venueIds';
 import { usePerpsProvider } from '../../hooks/usePerpsProvider';
 import {
   usePerpsLiveAccount,
@@ -58,11 +59,6 @@ import PerpsCrossMarginSummary, {
 
 const VENUE_ROW_LOGO_SIZE = PERPS_AVAILABLE_BALANCE_LOGO_SIZE * 2;
 
-const isExchangeId = (
-  providerId: string,
-): providerId is 'hyperliquid' | 'lighter' =>
-  providerId === 'hyperliquid' || providerId === 'lighter';
-
 const PerpsVenueBalanceRow: React.FC<{
   venue: PerpsVenueBalance;
   isDefault: boolean;
@@ -71,7 +67,7 @@ const PerpsVenueBalanceRow: React.FC<{
   onWithdraw: (providerId: PerpsProviderType) => void;
 }> = ({ venue, isDefault, isHidden, onDeposit, onWithdraw }) => {
   const { providerId } = venue;
-  if (!isExchangeId(providerId)) {
+  if (!isPerpsVenueId(providerId)) {
     return null;
   }
   const name = PROVIDER_DISPLAY_INFO[providerId].name;
@@ -179,7 +175,7 @@ const PerpsBalanceBottomSheet: React.FC<PerpsBalanceBottomSheetProps> = ({
     () =>
       venues
         .filter((venue): venue is PerpsVenueBalance =>
-          isExchangeId(venue.providerId),
+          isPerpsVenueId(venue.providerId),
         )
         .sort((a, b) => {
           if (a.providerId === defaultProvider) return -1;
