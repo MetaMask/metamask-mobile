@@ -1,6 +1,7 @@
-import type {
-  PerpsMarketData,
-  PerpsProviderType,
+import {
+  formatPercentage,
+  type PerpsMarketData,
+  type PerpsProviderType,
 } from '@metamask/perps-controller';
 import { PROVIDER_CONFIG } from '../constants/perpsConfig';
 import { formatVolume } from './formatUtils';
@@ -11,6 +12,12 @@ export const PERPS_EXCHANGE_STAT_MISSING = '—';
 /** Symbol used to quote maker and taker fees for a venue. */
 export const PERPS_EXCHANGE_FEE_SYMBOL = 'BTC';
 
+/** Venues the default-exchange sheet compares, in display order. */
+export const PERPS_DEFAULT_EXCHANGE_IDS: readonly PerpsProviderType[] = [
+  PROVIDER_CONFIG.DefaultProvider,
+  PROVIDER_CONFIG.LighterProvider,
+];
+
 export interface PerpsExchangeStats {
   marketCount: number;
   maxLeverage: string;
@@ -19,8 +26,19 @@ export interface PerpsExchangeStats {
 }
 
 /**
- * Formats a fee rate decimal (`0.00045`) as a percent. Missing rates stay blank
- * so the sheet never substitutes a design placeholder.
+ * Stats shown while the market catalog is still loading. The count is zero so
+ * the sheet renders the missing marker instead of a real-looking "0".
+ */
+export const PERPS_EXCHANGE_STATS_UNLOADED: PerpsExchangeStats = {
+  marketCount: 0,
+  maxLeverage: PERPS_EXCHANGE_STAT_MISSING,
+  openInterest: PERPS_EXCHANGE_STAT_MISSING,
+  volume24h: PERPS_EXCHANGE_STAT_MISSING,
+};
+
+/**
+ * Formats a fee rate decimal (`0.00045`) as a percent, keeping up to four
+ * decimals and dropping trailing zeros. Missing rates show the missing marker.
  *
  * @param rate - Provider fee rate, or undefined when the quote omitted it.
  * @returns Percent text, or an em dash.
@@ -29,8 +47,11 @@ export function formatExchangeFeeRate(rate: number | undefined): string {
   if (rate === undefined || !Number.isFinite(rate)) {
     return PERPS_EXCHANGE_STAT_MISSING;
   }
-  const trimmed = (rate * 100).toFixed(4).replace(/0+$/, '').replace(/\.$/, '');
-  return `${trimmed === '' ? '0' : trimmed}%`;
+  return formatPercentage(rate * 100, {
+    decimals: 4,
+    sign: 'never',
+    stripTrailingZeros: true,
+  });
 }
 
 function parseLeverage(value: string): number | undefined {

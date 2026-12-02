@@ -178,7 +178,7 @@ describe('PerpsSettingsView', () => {
       screen.getByTestId(
         `${PerpsDefaultExchangeSheetSelectorsIDs.COLUMN}-lighter`,
       ),
-    ).toHaveProp('accessibilityState', { selected: false });
+    ).toHaveProp('accessibilityState', { checked: false });
   });
 
   it('saves when the exchange radio is pressed', async () => {
@@ -188,9 +188,12 @@ describe('PerpsSettingsView', () => {
     fireEvent.press(
       await screen.findByTestId(PerpsSettingsViewSelectorsIDs.DEFAULT_EXCHANGE),
     );
+    // The radio is hidden from assistive tech (the column is the radio), but
+    // it stays touchable, so the press must still save.
     fireEvent.press(
       await screen.findByTestId(
         `${PerpsDefaultExchangeSheetSelectorsIDs.RADIO}-lighter`,
+        { includeHiddenElements: true },
       ),
     );
 

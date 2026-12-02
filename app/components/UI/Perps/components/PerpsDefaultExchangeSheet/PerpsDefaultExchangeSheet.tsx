@@ -1,10 +1,4 @@
-import React, {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView } from 'react-native';
 import { useSelector } from 'react-redux';
 import {
@@ -28,30 +22,23 @@ import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import type { PerpsProviderType } from '@metamask/perps-controller';
 import { strings } from '../../../../../../locales/i18n';
 import BottomSheetHeaderGlass from '../../../../../component-library/components-temp/BottomSheetHeaderGlass';
-import Engine from '../../../../../core/Engine';
 import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagController/glassHeaders';
-import { PROVIDER_CONFIG } from '../../constants/perpsConfig';
+import {
+  usePerpsExchangeFees,
+  type PerpsExchangeFeeQuote,
+} from '../../hooks/usePerpsExchangeFees';
 import { usePerpsMarkets } from '../../hooks/usePerpsMarkets';
 import { PerpsDefaultExchangeSheetSelectorsIDs } from '../../Perps.testIds';
 import { PROVIDER_DISPLAY_INFO } from '../PerpsProviderSelector/PerpsProviderSelector.constants';
 import PerpsProviderLogos from '../PerpsProviderLogos';
 import {
   formatExchangeFeeRate,
-  PERPS_EXCHANGE_FEE_SYMBOL,
+  PERPS_DEFAULT_EXCHANGE_IDS,
   PERPS_EXCHANGE_STAT_MISSING,
+  PERPS_EXCHANGE_STATS_UNLOADED,
   summarizeExchangeMarkets,
   type PerpsExchangeStats,
 } from '../../utils/defaultExchangeStats';
-
-const EXCHANGES: PerpsProviderType[] = [
-  PROVIDER_CONFIG.DefaultProvider,
-  PROVIDER_CONFIG.LighterProvider,
-];
-
-interface FeeQuote {
-  maker?: number;
-  taker?: number;
-}
 
 interface StatRow {
   key: string;
@@ -97,7 +84,7 @@ const STAT_ROWS: StatRow[] = [
   },
 ];
 
-const formatFee = (quote: FeeQuote | undefined): string => {
+const formatFee = (quote: PerpsExchangeFeeQuote | undefined): string => {
   if (quote?.maker === undefined && quote?.taker === undefined) {
     return PERPS_EXCHANGE_STAT_MISSING;
   }
@@ -133,63 +120,22 @@ const PerpsDefaultExchangeSheet: React.FC<PerpsDefaultExchangeSheetProps> = ({
   const bottomSheetRef = useRef<BottomSheetRef>(null);
   const [pendingProviderId, setPendingProviderId] =
     useState(selectedProviderId);
-  const [fees, setFees] = useState<
-    Partial<Record<PerpsProviderType, FeeQuote>>
-  >({});
-  const { markets } = usePerpsMarkets({ fullCatalog: true });
-
-  useEffect(() => {
-    let cancelled = false;
-    const loadFees = async (): Promise<void> => {
-      const quotes = await Promise.all(
-        EXCHANGES.map(async (providerId) => {
-          try {
-            const [maker, taker] = await Promise.all([
-              Engine.context.PerpsController.calculateFees({
-                orderType: 'market',
-                symbol: PERPS_EXCHANGE_FEE_SYMBOL,
-                providerId,
-                isMaker: true,
-              }),
-              Engine.context.PerpsController.calculateFees({
-                orderType: 'market',
-                symbol: PERPS_EXCHANGE_FEE_SYMBOL,
-                providerId,
-                isMaker: false,
-              }),
-            ]);
-            return [
-              providerId,
-              { maker: maker.feeRate, taker: taker.feeRate },
-            ] as const;
-          } catch {
-            return [providerId, {}] as const;
-          }
-        }),
-      );
-      if (!cancelled) {
-        setFees(
-          Object.fromEntries(quotes) as Partial<
-            Record<PerpsProviderType, FeeQuote>
-          >,
-        );
-      }
-    };
-    loadFees().catch(() => undefined);
-    return (): void => {
-      cancelled = true;
-    };
-  }, []);
+  const fees = usePerpsExchangeFees();
+  const { markets, isLoading: isMarketsLoading } = usePerpsMarkets({
+    fullCatalog: true,
+  });
 
   const statsByProvider = useMemo(
     () =>
       Object.fromEntries(
-        EXCHANGES.map((providerId) => [
+        PERPS_DEFAULT_EXCHANGE_IDS.map((providerId) => [
           providerId,
-          summarizeExchangeMarkets(markets, providerId),
+          isMarketsLoading
+            ? PERPS_EXCHANGE_STATS_UNLOADED
+            : summarizeExchangeMarkets(markets, providerId),
         ]),
       ) as Record<PerpsProviderType, PerpsExchangeStats>,
-    [markets],
+    [isMarketsLoading, markets],
   );
 
   const handleClose = useCallback(() => {
@@ -280,7 +226,7 @@ const PerpsDefaultExchangeSheet: React.FC<PerpsDefaultExchangeSheetProps> = ({
                 </Text>
               </Box>
             </Box>
-            {EXCHANGES.map((providerId) => {
+            {PERPS_DEFAULT_EXCHANGE_IDS.map((providerId) => {
               const stats = statsByProvider[providerId];
               const fee = formatFee(fees[providerId]);
               const isSelected = pendingProviderId === providerId;
@@ -289,8 +235,7 @@ const PerpsDefaultExchangeSheet: React.FC<PerpsDefaultExchangeSheetProps> = ({
                   key={providerId}
                   onPress={() => handleSelect(providerId)}
                   accessibilityRole="radio"
-                  accessibilityState={{ selected: isSelected }}
-                  accessibilityLabel={PROVIDER_DISPLAY_INFO[providerId].name}
+                  accessibilityState={{ checked: isSelected }}
                   testID={`${PerpsDefaultExchangeSheetSelectorsIDs.COLUMN}-${providerId}`}
                   style={tw.style('flex-1')}
                 >
@@ -343,6 +288,8 @@ const PerpsDefaultExchangeSheet: React.FC<PerpsDefaultExchangeSheetProps> = ({
                       alignItems={BoxAlignItems.Center}
                       justifyContent={BoxJustifyContent.Center}
                       twClassName="h-5"
+                      accessibilityElementsHidden
+                      importantForAccessibility="no-hide-descendants"
                     >
                       <RadioButton
                         isChecked={isSelected}

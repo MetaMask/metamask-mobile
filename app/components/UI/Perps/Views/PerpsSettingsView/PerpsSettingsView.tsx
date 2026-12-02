@@ -19,7 +19,6 @@ import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import {
   PERPS_EVENT_PROPERTY,
   PERPS_EVENT_VALUE,
-  type PerpsProviderType,
 } from '@metamask/perps-controller';
 import { strings } from '../../../../../../locales/i18n';
 import HeaderStandardGlass from '../../../../../component-library/components-temp/HeaderStandardGlass';
@@ -35,11 +34,14 @@ import PerpsMoreSection, {
 } from '../../components/PerpsMoreSection';
 import PerpsProviderLogos from '../../components/PerpsProviderLogos';
 import { PROVIDER_DISPLAY_INFO } from '../../components/PerpsProviderSelector/PerpsProviderSelector.constants';
-import { PERPS_SETTINGS_SCREEN_TYPE } from '../../constants/perpsSettingsAnalytics';
+import {
+  PERPS_SETTINGS_LOCATION,
+  PERPS_SETTINGS_SCREEN_TYPE,
+} from '../../constants/perpsSettingsAnalytics';
+import { displayedDefaultExchange } from '../../utils/displayedDefaultExchange';
 import {
   FEEDBACK_CONFIG,
   LEARN_MORE_CONFIG,
-  PROVIDER_CONFIG,
   SUPPORT_CONFIG,
 } from '../../constants/perpsConfig';
 import { usePerpsEventTracking } from '../../hooks/usePerpsEventTracking';
@@ -59,24 +61,6 @@ const SETTINGS_SECTION_TITLE_PROPS: Omit<Partial<TextProps>, 'children'> = {
   fontWeight: FontWeight.Medium,
   color: TextColor.TextAlternative,
 };
-
-/**
- * Venue shown on the settings row. An automatic persistence of Hyperliquid
- * is not a user choice, so the row stays on Hyperliquid until they save one.
- *
- * @param defaultProvider - Saved routing default, if the controller has one.
- * @param hasExplicitSelection - True after `setDefaultProvider` saved a choice.
- * @returns The venue the settings row and sheet should preselect.
- */
-export function displayedDefaultExchange(
-  defaultProvider: PerpsProviderType | null,
-  hasExplicitSelection: boolean,
-): PerpsProviderType {
-  if (!hasExplicitSelection || !defaultProvider) {
-    return PROVIDER_CONFIG.DefaultProvider;
-  }
-  return defaultProvider;
-}
 
 const PerpsSettingsView = (): React.JSX.Element => {
   const tw = useTailwind();
@@ -131,8 +115,7 @@ const PerpsSettingsView = (): React.JSX.Element => {
         .addProperties({
           [PERPS_EVENT_PROPERTY.INTERACTION_TYPE]:
             PERPS_EVENT_VALUE.INTERACTION_TYPE.CONTACT_SUPPORT,
-          [PERPS_EVENT_PROPERTY.LOCATION]:
-            PERPS_EVENT_VALUE.BUTTON_LOCATION.PERPS_HOME,
+          [PERPS_EVENT_PROPERTY.LOCATION]: PERPS_SETTINGS_LOCATION,
         })
         .build(),
     );
@@ -147,8 +130,7 @@ const PerpsSettingsView = (): React.JSX.Element => {
             PERPS_EVENT_VALUE.INTERACTION_TYPE.BUTTON_CLICKED,
           [PERPS_EVENT_PROPERTY.BUTTON_CLICKED]:
             PERPS_EVENT_VALUE.BUTTON_CLICKED.GIVE_FEEDBACK,
-          [PERPS_EVENT_PROPERTY.BUTTON_LOCATION]:
-            PERPS_EVENT_VALUE.BUTTON_LOCATION.PERPS_HOME,
+          [PERPS_EVENT_PROPERTY.BUTTON_LOCATION]: PERPS_SETTINGS_LOCATION,
         })
         .build(),
     );
@@ -163,7 +145,7 @@ const PerpsSettingsView = (): React.JSX.Element => {
 
   const openTutorial = useCallback(() => {
     navigation.navigate(Routes.PERPS.TUTORIAL, {
-      source: PERPS_EVENT_VALUE.SOURCE.PERPS_HOME,
+      source: PERPS_SETTINGS_LOCATION,
     });
   }, [navigation]);
 

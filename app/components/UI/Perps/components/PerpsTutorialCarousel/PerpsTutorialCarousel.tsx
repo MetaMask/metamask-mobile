@@ -63,7 +63,7 @@ import {
   selectPerpsHasExplicitDefaultProviderSelection,
 } from '../../selectors/perpsController';
 import { selectPerpsLighterProviderEnabledFlag } from '../../selectors/featureFlags';
-import { displayedDefaultExchange } from '../../Views/PerpsSettingsView';
+import { displayedDefaultExchange } from '../../utils/displayedDefaultExchange';
 import { useSetPerpsDefaultExchange } from '../../hooks/useSetPerpsDefaultExchange';
 import PerpsDefaultExchangeSheet from '../PerpsDefaultExchangeSheet';
 import { useSelector } from 'react-redux';

@@ -14,6 +14,11 @@ import { PerpsStreamProvider } from '../../providers/PerpsStreamManager';
 import Logger from '../../../../../util/Logger';
 import PerpsWithdrawView from './PerpsWithdrawView';
 import { ToastContext } from '../../../../../component-library/components/Toast';
+import { useSelector } from 'react-redux';
+import {
+  selectPerpsDefaultProvider,
+  selectPerpsProvider,
+} from '../../selectors/perpsController';
 
 // Mock component-library Button to avoid IconSize import issues during tests
 jest.mock('../../utils/perpsAnalyticsAttribution', () => ({
@@ -371,11 +376,89 @@ describe('PerpsWithdrawView', () => {
       expect(mockUseWithdrawValidation).toBeDefined();
     });
 
-    it('handles withdrawal submission', async () => {
-      const mockWithdraw = jest.fn().mockResolvedValue({ success: true });
-      Engine.context.PerpsController.withdraw = mockWithdraw;
+    describe('withdrawal provider routing', () => {
+      const validWithdrawal = {
+        hasAmount: true,
+        isBelowMinimum: false,
+        hasInsufficientBalance: false,
+        getMinimumAmount: jest.fn(() => '10.00'),
+      };
+      const idleWithdrawal = {
+        hasAmount: false,
+        isBelowMinimum: false,
+        hasInsufficientBalance: false,
+        getMinimumAmount: jest.fn(() => '10.00'),
+      };
 
-      expect(mockWithdraw).toBeDefined();
+      const selectProviders = (
+        activeProvider: string | undefined,
+        defaultProvider: string | null | undefined,
+      ): void => {
+        (useSelector as jest.Mock).mockImplementation(
+          (selector: unknown): unknown => {
+            if (selector === selectPerpsProvider) return activeProvider;
+            if (selector === selectPerpsDefaultProvider) return defaultProvider;
+            return undefined;
+          },
+        );
+      };
+
+      const submitMaxWithdrawal = async (): Promise<void> => {
+        renderWithProviders(<PerpsWithdrawView />);
+        fireEvent.press(screen.getByText('Max'));
+        fireEvent.press(
+          screen.getByTestId(PerpsWithdrawViewSelectorsIDs.CONTINUE_BUTTON),
+        );
+        await waitFor(() =>
+          expect(Engine.context.PerpsController.withdraw).toHaveBeenCalled(),
+        );
+      };
+
+      beforeEach(() => {
+        jest
+          .requireMock('../../hooks')
+          .useWithdrawValidation.mockReturnValue(validWithdrawal);
+        Engine.context.PerpsController.withdraw = jest
+          .fn()
+          .mockResolvedValue({ success: true });
+      });
+
+      afterEach(() => {
+        jest
+          .requireMock('../../hooks')
+          .useWithdrawValidation.mockReturnValue(idleWithdrawal);
+        (useSelector as jest.Mock).mockReset();
+      });
+
+      it('sends the saved Lighter default when the aggregated view is active', async () => {
+        selectProviders('aggregated', 'lighter');
+
+        await submitMaxWithdrawal();
+
+        expect(Engine.context.PerpsController.withdraw).toHaveBeenCalledWith(
+          expect.objectContaining({ providerId: 'lighter' }),
+        );
+      });
+
+      it('sends Hyperliquid when Hyperliquid is the active provider, even with a saved Lighter default', async () => {
+        selectProviders('hyperliquid', 'lighter');
+
+        await submitMaxWithdrawal();
+
+        expect(Engine.context.PerpsController.withdraw).toHaveBeenCalledWith(
+          expect.objectContaining({ providerId: 'hyperliquid' }),
+        );
+      });
+
+      it('falls back to Hyperliquid when the aggregated view has no saved default', async () => {
+        selectProviders('aggregated', undefined);
+
+        await submitMaxWithdrawal();
+
+        expect(Engine.context.PerpsController.withdraw).toHaveBeenCalledWith(
+          expect.objectContaining({ providerId: 'hyperliquid' }),
+        );
+      });
     });
 
     it('validates insufficient funds scenario', () => {

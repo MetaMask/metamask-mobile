@@ -34,7 +34,7 @@ export function useSetPerpsDefaultExchange(): (
       }
       track(MetaMetricsEvents.PERPS_UI_INTERACTION, {
         [PERPS_EVENT_PROPERTY.INTERACTION_TYPE]:
-          // TAT-4388 names this value. The catalog alias is for leverage only.
+          // Deprecated catalog alias; the default-exchange spec names this value.
           // oxlint-disable-next-line typescript/no-deprecated
           PERPS_EVENT_VALUE.INTERACTION_TYPE.SETTING_CHANGED,
         [PERPS_EVENT_PROPERTY.PROVIDER]: providerId,

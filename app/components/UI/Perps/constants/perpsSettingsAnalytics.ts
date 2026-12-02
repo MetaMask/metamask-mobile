@@ -1,5 +1,9 @@
 /**
- * Settings screen type until Core publishes one on `PERPS_EVENT_VALUE.SCREEN_TYPE`.
- * TODO(TAT-4397): replace with `PERPS_EVENT_VALUE.SCREEN_TYPE.SETTINGS`.
+ * Analytics identifier for the perps settings screen. The controller catalog
+ * has no settings value, so the screen reports this string for both its
+ * screen type and its button location.
  */
-export const PERPS_SETTINGS_SCREEN_TYPE = 'settings';
+export const PERPS_SETTINGS_SCREEN_TYPE = 'perps_settings';
+
+/** Button location for actions taken from the perps settings screen. */
+export const PERPS_SETTINGS_LOCATION = PERPS_SETTINGS_SCREEN_TYPE;
