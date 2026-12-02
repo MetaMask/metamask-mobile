@@ -25,6 +25,7 @@ const mockIndicators = {
   maLabel: 'MA',
   toggleIndicator: jest.fn(),
   openMAPicker: jest.fn(),
+  trackMAPickerOpened: jest.fn(),
   selectedMAs: [] as string[],
   setMAs: jest.fn(),
 };
@@ -196,6 +197,7 @@ describe('PerpsAdvancedChart', () => {
       fireEvent.press(screen.getByLabelText('MA'));
 
       expect(mockIndicators.openMAPicker).toHaveBeenCalledTimes(1);
+      expect(mockIndicators.trackMAPickerOpened).toHaveBeenCalledTimes(1);
       expect(screen.queryByTestId('ma-picker')).toBeNull();
     });
 
@@ -204,6 +206,7 @@ describe('PerpsAdvancedChart', () => {
 
       fireEvent.press(screen.getByLabelText('MA'));
 
+      expect(mockIndicators.trackMAPickerOpened).toHaveBeenCalledTimes(1);
       expect(mockIndicators.openMAPicker).not.toHaveBeenCalled();
       expect(screen.getByTestId('ma-picker')).toBeOnTheScreen();
     });

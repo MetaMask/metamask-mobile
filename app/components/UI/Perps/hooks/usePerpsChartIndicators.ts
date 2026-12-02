@@ -24,14 +24,6 @@ import { usePerpsEventTracking } from './usePerpsEventTracking';
 const EMPTY_INDICATORS: IndicatorType[] = [];
 const VOLUME = 'Volume';
 
-// Not in @metamask/perps-controller constants yet; needs a controller-side
-// addition and an analytics schema check for `indicators_active`.
-const INDICATOR_INTERACTION_TYPE = {
-  TOGGLED: 'indicator_toggled',
-  MA_SELECTION_CHANGED: 'ma_selection_changed',
-} as const;
-const INDICATORS_ACTIVE_PROPERTY = 'indicators_active';
-
 /**
  * Perps chart indicators A/B test (TAT-4876). In control, returns no
  * indicators and keeps volume visible so the chart is unchanged. In
@@ -71,39 +63,63 @@ export const usePerpsChartIndicators = (asset?: string) => {
     [activeIndicators],
   );
 
-  const save = useCallback(
-    (next: string[], interactionType: string) => {
-      dispatch(setPerpsChartIndicators(next));
-      track(MetaMetricsEvents.PERPS_UI_INTERACTION, {
+  // Event properties mirror the token details indicator metrics
+  // (metamask-chart-indicator-props in segment-schema).
+  const trackIndicator = useCallback(
+    (properties: Record<string, unknown>) =>
+      track(MetaMetricsEvents.PERPS_CHART_INDICATOR_INTERACTED, {
         [PERPS_EVENT_PROPERTY.ASSET]: asset ?? '',
-        [PERPS_EVENT_PROPERTY.INTERACTION_TYPE]: interactionType,
-        [INDICATORS_ACTIVE_PROPERTY]: next,
-      });
-    },
-    [dispatch, track, asset],
+        ...properties,
+      }),
+    [track, asset],
+  );
+
+  const trackToggled = useCallback(
+    (name: string, isOn: boolean, active: string[]) =>
+      trackIndicator({
+        interaction_type: 'indicator_toggled',
+        indicator_type: name,
+        indicator_action: isOn ? 'on' : 'off',
+        indicators_active: active,
+      }),
+    [trackIndicator],
   );
 
   const toggleIndicator = useCallback(
     (name: string) => {
-      save(
-        saved.includes(name)
-          ? saved.filter((n) => n !== name)
-          : [...saved, name],
-        INDICATOR_INTERACTION_TYPE.TOGGLED,
-      );
+      const isOn = !saved.includes(name);
+      const next = isOn ? [...saved, name] : saved.filter((n) => n !== name);
+      dispatch(setPerpsChartIndicators(next));
+      trackToggled(name, isOn, next);
     },
-    [saved, save],
+    [saved, dispatch, trackToggled],
   );
 
   const selectedMAs = useMemo(() => saved.filter(isMovingAverage), [saved]);
 
   const setMAs = useCallback(
-    (selected: string[]) =>
-      save(
-        [...saved.filter((n) => !isMovingAverage(n)), ...selected],
-        INDICATOR_INTERACTION_TYPE.MA_SELECTION_CHANGED,
-      ),
-    [saved, save],
+    (selected: string[]) => {
+      const added = selected.filter((ma) => !selectedMAs.includes(ma));
+      const removed = selectedMAs.filter((ma) => !selected.includes(ma));
+      if (added.length === 0 && removed.length === 0) {
+        return;
+      }
+      const next = [...saved.filter((n) => !isMovingAverage(n)), ...selected];
+      dispatch(setPerpsChartIndicators(next));
+      added.forEach((ma) => trackToggled(ma, true, next));
+      removed.forEach((ma) => trackToggled(ma, false, next));
+    },
+    [saved, selectedMAs, dispatch, trackToggled],
+  );
+
+  const trackMAPickerOpened = useCallback(
+    () =>
+      trackIndicator({
+        interaction_type: 'indicator_selector_opened',
+        selector_type: 'moving_averages',
+        indicators_active: saved,
+      }),
+    [trackIndicator, saved],
   );
 
   const openMAPicker = useCallback(() => {
@@ -123,5 +139,6 @@ export const usePerpsChartIndicators = (asset?: string) => {
     openMAPicker,
     selectedMAs,
     setMAs,
+    trackMAPickerOpened,
   };
 };

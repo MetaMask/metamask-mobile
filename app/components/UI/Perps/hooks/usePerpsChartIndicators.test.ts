@@ -106,7 +106,7 @@ describe('usePerpsChartIndicators', () => {
     expect(result.current.showVolume).toBe(false);
   });
 
-  it('saves and tracks a toggled indicator', () => {
+  it('saves a toggled indicator and tracks it as on', () => {
     const { result } = setup();
 
     act(() => result.current.toggleIndicator('MACD'));
@@ -115,20 +115,32 @@ describe('usePerpsChartIndicators', () => {
       setPerpsChartIndicators(['Volume', 'RSI', 'MA20', 'MACD']),
     );
     expect(mockTrack).toHaveBeenCalledWith(
-      MetaMetricsEvents.PERPS_UI_INTERACTION,
-      expect.objectContaining({
+      MetaMetricsEvents.PERPS_CHART_INDICATOR_INTERACTED,
+      {
+        asset: 'BTC',
+        interaction_type: 'indicator_toggled',
+        indicator_type: 'MACD',
+        indicator_action: 'on',
         indicators_active: ['Volume', 'RSI', 'MA20', 'MACD'],
-      }),
+      },
     );
   });
 
-  it('removes an active indicator when toggled', () => {
+  it('removes an active indicator when toggled and tracks it as off', () => {
     const { result } = setup();
 
     act(() => result.current.toggleIndicator('RSI'));
 
     expect(mockDispatch).toHaveBeenCalledWith(
       setPerpsChartIndicators(['Volume', 'MA20']),
+    );
+    expect(mockTrack).toHaveBeenCalledWith(
+      MetaMetricsEvents.PERPS_CHART_INDICATOR_INTERACTED,
+      expect.objectContaining({
+        indicator_type: 'RSI',
+        indicator_action: 'off',
+        indicators_active: ['Volume', 'MA20'],
+      }),
     );
   });
 
@@ -147,18 +159,45 @@ describe('usePerpsChartIndicators', () => {
     );
   });
 
-  it('exposes selectedMAs and setMAs for an in-place picker', () => {
+  it('tracks one event per changed moving average', () => {
     const { result } = setup();
 
-    expect(result.current.selectedMAs).toEqual(['MA20']);
-    act(() => result.current.setMAs(['MA10']));
+    act(() => result.current.setMAs(['MA5', 'MA50']));
 
-    expect(mockDispatch).toHaveBeenCalledWith(
-      setPerpsChartIndicators(['Volume', 'RSI', 'MA10']),
-    );
+    const events = mockTrack.mock.calls.map(([, props]) => [
+      props.indicator_type,
+      props.indicator_action,
+    ]);
+    expect(events).toEqual([
+      ['MA5', 'on'],
+      ['MA50', 'on'],
+      ['MA20', 'off'],
+    ]);
+    expect(mockDispatch).toHaveBeenCalledTimes(1);
+  });
+
+  it('does nothing when the moving average selection is unchanged', () => {
+    const { result } = setup();
+
+    act(() => result.current.setMAs(['MA20']));
+
+    expect(mockDispatch).not.toHaveBeenCalled();
+    expect(mockTrack).not.toHaveBeenCalled();
+  });
+
+  it('tracks when the moving average selector is opened', () => {
+    const { result } = setup();
+
+    act(() => result.current.trackMAPickerOpened());
+
     expect(mockTrack).toHaveBeenCalledWith(
-      MetaMetricsEvents.PERPS_UI_INTERACTION,
-      expect.objectContaining({ interaction_type: 'ma_selection_changed' }),
+      MetaMetricsEvents.PERPS_CHART_INDICATOR_INTERACTED,
+      {
+        asset: 'BTC',
+        interaction_type: 'indicator_selector_opened',
+        selector_type: 'moving_averages',
+        indicators_active: ['Volume', 'RSI', 'MA20'],
+      },
     );
   });
 });

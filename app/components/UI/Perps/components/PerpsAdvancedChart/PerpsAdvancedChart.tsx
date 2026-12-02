@@ -254,8 +254,17 @@ const PerpsAdvancedChart: React.FC<PerpsAdvancedChartProps> = ({
     openMAPicker,
     selectedMAs,
     setMAs,
+    trackMAPickerOpened,
   } = usePerpsChartIndicators(symbol);
   const [isMAPickerOpen, setIsMAPickerOpen] = useState(false);
+  const handleMAPress = (): void => {
+    trackMAPickerOpened();
+    if (inlineMAPicker) {
+      setIsMAPickerOpen(true);
+    } else {
+      openMAPicker();
+    }
+  };
   const {
     ohlcvData,
     realtimeBar,
@@ -686,9 +695,7 @@ const PerpsAdvancedChart: React.FC<PerpsAdvancedChartProps> = ({
       >
         <IndicatorBar
           maLabel={maLabel}
-          onMAPress={
-            inlineMAPicker ? () => setIsMAPickerOpen(true) : openMAPicker
-          }
+          onMAPress={handleMAPress}
           activeIndicators={activeIndicators}
           onIndicatorToggle={toggleIndicator}
         />
