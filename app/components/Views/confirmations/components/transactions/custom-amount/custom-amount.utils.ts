@@ -1,4 +1,3 @@
-import { BigNumber } from 'bignumber.js';
 import { formatAmountWithLocaleSeparators } from '../../../../../UI/Bridge/utils/formatAmountWithLocaleSeparators';
 import { formatAmountForDisplay } from '../../../utils/transaction-pay';
 
@@ -24,7 +23,6 @@ export interface ParsedAmountWithAssistiveDecimals {
 export function parseAmountWithAssistiveDecimals(
   amountFiat: string,
   isEditing: boolean,
-  isMax = false,
 ): ParsedAmountWithAssistiveDecimals {
   if (!isEditing) {
     let clean = amountFiat;
@@ -32,10 +30,7 @@ export function parseAmountWithAssistiveDecimals(
       clean = clean.replace(/([.,]00|[.,])$/u, '');
     }
     const formatted = formatAmountWithLocaleSeparators(
-      formatAmountForDisplay(
-        clean,
-        isMax ? BigNumber.ROUND_HALF_UP : BigNumber.ROUND_DOWN,
-      ),
+      formatAmountForDisplay(clean),
     );
     return { typedText: formatted, assistiveText: '' };
   }

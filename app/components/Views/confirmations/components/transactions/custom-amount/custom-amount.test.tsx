@@ -305,14 +305,14 @@ describe('CustomAmount', () => {
       expect(queryByTestId('custom-amount-assistive')).toBeNull();
     });
 
-    it('rounds Max amount display when not actively editing', () => {
+    it('truncates sub-cent precision when not actively editing', () => {
       const { getByTestId } = renderWithProvider(
-        <CustomAmount amountFiat="0.999998" isMax showCursor={false} />,
+        <CustomAmount amountFiat="0.999998" showCursor={false} />,
       );
 
       expect(
         getByTestId(TransactionPayComponentIDs.AMOUNT_VALUE),
-      ).toHaveTextContent('1.00');
+      ).toHaveTextContent('0.99');
     });
   });
 });

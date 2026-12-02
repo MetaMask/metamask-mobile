@@ -45,10 +45,7 @@ import {
   CustomAmount,
   CustomAmountSkeleton,
 } from '../../transactions/custom-amount';
-import {
-  useTransactionPayFiatPayment,
-  useTransactionPayIsMaxAmount,
-} from '../../../hooks/pay/useTransactionPayData';
+import { useTransactionPayFiatPayment } from '../../../hooks/pay/useTransactionPayData';
 import { usePayWithMoneyAccountSection } from '../../../hooks/pay/sections/usePayWithMoneyAccountSection';
 import { useTransactionPayMetrics } from '../../../hooks/pay/useTransactionPayMetrics';
 import { useTransactionPayAvailableTokens } from '../../../hooks/pay/useTransactionPayAvailableTokens';
@@ -205,7 +202,6 @@ export const CustomAmountInfo: React.FC<CustomAmountInfoProps> = memo(
     const { hasTokens: hasAvailableTokens } =
       useTransactionPayAvailableTokens();
     const fiatPayment = useTransactionPayFiatPayment();
-    const isMaxAmount = useTransactionPayIsMaxAmount();
     const selectedFiatPaymentMethodId = fiatPayment?.selectedPaymentMethodId;
     const isDepositPrefillEnabled =
       depositPrefillStatus !== DepositPrefillStatus.Disabled;
@@ -542,7 +538,6 @@ export const CustomAmountInfo: React.FC<CustomAmountInfoProps> = memo(
                 stage !== CustomAmountStage.AmountInput &&
                 (isPrefillPending || isDepositPrefillLoading)
               }
-              isMax={isMaxAmount}
               // Editable amounts remain an escape hatch from stalled quotes.
               onPress={isMembershipSubscription ? undefined : handleAmountPress}
               disabled={!hasPaymentOption}
