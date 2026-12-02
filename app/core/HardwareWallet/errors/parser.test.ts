@@ -8,6 +8,12 @@ import {
 } from '@metamask/hw-wallet-sdk';
 import { LOCAL_MESSAGE_PATTERNS, parseErrorByType } from './parser';
 import { LedgerCommunicationErrors } from '../../Ledger/ledgerErrors';
+import {
+  LedgerKeyring,
+  type LedgerBridge,
+  type LedgerBridgeOptions,
+} from '@metamask/eth-ledger-bridge-keyring';
+import { getChecksumAddress, type Hex } from '@metamask/utils';
 
 jest.mock('../../../../locales/i18n', () => ({
   strings: jest.fn((key: string) => key),
@@ -518,6 +524,85 @@ describe('parseErrorByType', () => {
       const result = parseErrorByType(error, walletType);
 
       expect(result.code).toBe(ErrorCode.DeviceStateEthAppClosed);
+    });
+  });
+
+  describe('Ledger seed-mismatch messages', () => {
+    // Messages thrown by @metamask/eth-ledger-bridge-keyring when the
+    // connected device's seed doesn't own the requested account.
+    it.each([
+      'Ledger: Account 0x1234 does not belong to the connected device',
+      'Ledger: The signature doesnt match the right address',
+      'Ledger: The EIP-7702 authorization signature does not match the right address',
+    ])(
+      'maps each keyring seed-mismatch message to DeviceUsedElsewhere: %s',
+      (message) => {
+        const result = parseErrorByType(new Error(message), walletType);
+
+        expect(result.code).toBe(ErrorCode.DeviceUsedElsewhere);
+      },
+    );
+
+    it('leaves the no-recorded-path message unmapped', () => {
+      const error = new Error(
+        "Ledger: Account for address '0x1234567890AbCdEf1234567890aBcdef12345678' not found",
+      );
+
+      const result = parseErrorByType(error, walletType);
+
+      expect(result.code).toBe(ErrorCode.Unknown);
+    });
+
+    // Real keyring + fake bridge: the account exists but the device derives a
+    // different address for its path, so unlockAccountByAddress rejects.
+    const accountAddress: Hex = '0x1234567890AbCdEf1234567890aBcdef12345678';
+    const deviceAddress: Hex = '0x5aAeb6053F3E94C9b9A09f33669435E7Ef1BeAed';
+
+    const buildKeyringWithFakeBridge = (): LedgerKeyring => {
+      const bridge = {
+        getPublicKey: jest.fn().mockResolvedValue({
+          // 33-byte compressed key + 32-byte chain code; the ownership check
+          // path never parses these, only reads `address`.
+          publicKey: `03${'ab'.repeat(32)}`,
+          chainCode: 'cd'.repeat(32),
+          address: deviceAddress,
+        }),
+      };
+
+      return new LedgerKeyring({
+        bridge: bridge as unknown as LedgerBridge<LedgerBridgeOptions>,
+      });
+    };
+
+    it("classifies the installed keyring's ownership error", async () => {
+      const keyring = buildKeyringWithFakeBridge();
+      // Keyring keys accountDetails by EIP-55 checksummed address.
+      keyring.accountDetails[getChecksumAddress(accountAddress)] = {
+        bip44: false,
+        hdPath: "m/44'/60'/0'/0/0",
+      };
+
+      const error = await keyring
+        .unlockAccountByAddress(accountAddress)
+        .catch((caught: Error) => caught);
+
+      expect(error).toBeInstanceOf(Error);
+      const result = parseErrorByType(error, walletType);
+
+      expect(result.code).toBe(ErrorCode.DeviceUsedElsewhere);
+    });
+
+    it("classifies the installed keyring's no-recorded-path error as Unknown", async () => {
+      const keyring = buildKeyringWithFakeBridge();
+
+      const error = await keyring
+        .unlockAccountByAddress(accountAddress)
+        .catch((caught: Error) => caught);
+
+      expect(error).toBeInstanceOf(Error);
+      const result = parseErrorByType(error, walletType);
+
+      expect(result.code).toBe(ErrorCode.Unknown);
     });
   });
 

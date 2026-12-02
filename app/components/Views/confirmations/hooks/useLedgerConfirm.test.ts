@@ -11,6 +11,7 @@ const mockShowAwaitingConfirmation = jest.fn();
 const mockHideAwaitingConfirmation = jest.fn();
 const mockShowHardwareWalletError = jest.fn();
 const mockIsUserCancellation = jest.fn().mockReturnValue(false);
+const mockVerifyLedgerAccountOwnership = jest.fn().mockResolvedValue(undefined);
 const mockSubscribeOnceIf = jest.fn();
 const mockTryUnsubscribe = jest.fn();
 const mockTransactions: TransactionMeta[] = [];
@@ -37,6 +38,8 @@ jest.mock('../../../../core/HardwareWallet', () => ({
     showHardwareWalletError: mockShowHardwareWalletError,
   }),
   isUserCancellation: (...args: unknown[]) => mockIsUserCancellation(...args),
+  verifyLedgerAccountOwnership: (...args: unknown[]) =>
+    mockVerifyLedgerAccountOwnership(...args),
 }));
 
 const mockGetDeviceIdForAddress = jest.fn().mockResolvedValue('device-123');
@@ -140,6 +143,55 @@ describe('useLedgerConfirm', () => {
       onError: expect.any(Function),
     });
     expect(executeApproval).not.toHaveBeenCalled();
+  });
+
+  it.each([false, true])(
+    'verifies account ownership with fromAddress after the device is ready and before the awaiting sheet (isTransactionReq: %s)',
+    async (isTransactionReq: boolean) => {
+      const { result } = renderHook(() =>
+        useLedgerConfirm({ ...defaultOptions, isTransactionReq }),
+      );
+
+      await act(async () => {
+        await result.current.onConfirm();
+      });
+
+      expect(mockVerifyLedgerAccountOwnership).toHaveBeenCalledWith(
+        defaultOptions.fromAddress,
+      );
+      expect(
+        mockGetDeviceIdForAddress.mock.invocationCallOrder[0],
+      ).toBeLessThan(mockEnsureDeviceReady.mock.invocationCallOrder[0]);
+      expect(mockEnsureDeviceReady.mock.invocationCallOrder[0]).toBeLessThan(
+        mockVerifyLedgerAccountOwnership.mock.invocationCallOrder[0],
+      );
+      expect(
+        mockVerifyLedgerAccountOwnership.mock.invocationCallOrder[0],
+      ).toBeLessThan(mockShowAwaitingConfirmation.mock.invocationCallOrder[0]);
+
+      const acceptMock = isTransactionReq
+        ? onTransactionConfirm
+        : executeApproval;
+      expect(
+        mockShowAwaitingConfirmation.mock.invocationCallOrder[0],
+      ).toBeLessThan(acceptMock.mock.invocationCallOrder[0]);
+    },
+  );
+
+  it('shows the hardware wallet error and rejects without accepting when ownership verification fails', async () => {
+    const ownershipError = new Error('wrong seed');
+    mockVerifyLedgerAccountOwnership.mockRejectedValueOnce(ownershipError);
+    const { result } = renderHook(() => useLedgerConfirm(defaultOptions));
+
+    await act(async () => {
+      await result.current.onConfirm();
+    });
+
+    expect(mockShowHardwareWalletError).toHaveBeenCalledWith(ownershipError);
+    expect(mockShowAwaitingConfirmation).not.toHaveBeenCalled();
+    expect(executeApproval).not.toHaveBeenCalled();
+    expect(onTransactionConfirm).not.toHaveBeenCalled();
+    expect(onReject).toHaveBeenCalledTimes(1);
   });
 
   describe('batch signing', () => {

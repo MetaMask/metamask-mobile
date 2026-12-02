@@ -7,3 +7,4 @@ export {
   type HardwareWalletOperationType,
 } from './executeHardwareWalletOperation';
 export { skipHardwareWalletErrorIfReplacementSubmitted } from './skipHardwareWalletErrorIfReplacementSubmitted';
+export { verifyLedgerAccountOwnership } from './verifyLedgerAccountOwnership';

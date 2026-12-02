@@ -3,6 +3,7 @@ import { useCallback, useRef } from 'react';
 import {
   useHardwareWallet,
   isUserCancellation,
+  verifyLedgerAccountOwnership,
 } from '../../../../core/HardwareWallet';
 import Engine from '../../../../core/Engine';
 import { getDeviceIdForAddress } from '../../../../core/HardwareWallet/helpers';
@@ -124,6 +125,9 @@ export function useLedgerConfirm({
         rejectOnce();
         return;
       }
+
+      // A wrong-seed device must fail here, before the "sign on device" sheet.
+      await verifyLedgerAccountOwnership(fromAddress);
 
       const operationType = isTransactionReq ? 'transaction' : 'message';
       showAwaitingConfirmation(operationType, () => {

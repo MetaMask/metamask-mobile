@@ -16,7 +16,7 @@ import {
 import PAGINATION_OPERATIONS from '../../constants/pagination';
 import { strings } from '../../../locales/i18n';
 import { keyringTypeToName } from '@metamask/accounts-controller';
-import { getChecksumAddress, Hex } from '@metamask/utils';
+import { add0x, getChecksumAddress, Hex } from '@metamask/utils';
 import {
   Category,
   ErrorCode,
@@ -218,6 +218,40 @@ export const forgetLedger = async (): Promise<void> => {
  */
 export const getDeviceId = async (): Promise<string> =>
   await withLedgerKeyring(async ({ keyring }) => keyring.getDeviceId());
+
+/**
+ * Derive the account's recorded path on the connected device.
+ * Rejects with the keyring's seed-mismatch error when the device does not derive the account.
+ *
+ * The V2 keyring has no unlockAccountByAddress, so this mirrors it from the
+ * V2 surface: the account's recorded path and the bridge.
+ */
+export const unlockLedgerAccountByAddress = async (
+  address: string,
+): Promise<void> => {
+  const { bridge, hdPath } = await withLedgerKeyring(async ({ keyring }) => {
+    const account = (await keyring.getAccounts()).find(
+      ({ address: candidate }) =>
+        candidate.toLowerCase() === address.toLowerCase(),
+    );
+    const derivationPath = account?.options.entropy.derivationPath;
+    if (!derivationPath) {
+      throw new Error(`Ledger: Account for address '${address}' not found`);
+    }
+    // The bridge takes the path without the leading "m/".
+    return {
+      bridge: keyring.bridge,
+      hdPath: derivationPath.replace(/^m\//u, ''),
+    };
+  });
+  // Same reason as getAppNameAndVersion: the BLE exchange stays outside the mutex.
+  const { address: derivedAddress } = await bridge.getPublicKey({ hdPath });
+  if (add0x(derivedAddress).toLowerCase() !== address.toLowerCase()) {
+    throw new Error(
+      `Ledger: Account ${address} does not belong to the connected device`,
+    );
+  }
+};
 
 /**
  * Check if the path is valid
