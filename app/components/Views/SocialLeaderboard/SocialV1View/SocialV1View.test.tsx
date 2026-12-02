@@ -953,6 +953,14 @@ describe('SocialV1View', () => {
     });
   });
 
+  it('opens trader search from the search button', () => {
+    renderWithProvider(<SocialV1View />);
+
+    fireEvent.press(screen.getByTestId(SocialV1ViewSelectorsIDs.SEARCH_BUTTON));
+
+    expect(mockNavigate).toHaveBeenCalledWith(Routes.SOCIAL.TRADER_SEARCH);
+  });
+
   it('opens Rewards from the gift button', () => {
     renderWithProvider(<SocialV1View />);
 

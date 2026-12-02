@@ -478,6 +478,10 @@ const SocialV1ViewContent: React.FC = () => {
     navigation.navigate(Routes.REWARDS_VIEW);
   }, [navigation]);
 
+  const handleOpenSearch = useCallback(() => {
+    navigation.navigate(Routes.SOCIAL.TRADER_SEARCH);
+  }, [navigation]);
+
   // Rendered outside the tab view, where a page would clip the inline sheet; null inside the home tabs host.
   const { openQuickBuy: showQuickBuy, quickBuySheet } = useQuickBuySheet();
   const quickBuySourceRef = useRef<QuickBuySheetSource>(
@@ -976,6 +980,17 @@ const SocialV1ViewContent: React.FC = () => {
           }
           endAccessory={
             <SocialHeaderGlassSurface twClassName="gap-2 px-2">
+              <ButtonIcon
+                iconName={IconName.Search}
+                iconProps={{ color: IconColor.IconDefault }}
+                size={ButtonIconSize.Md}
+                onPress={handleOpenSearch}
+                accessibilityLabel={strings(
+                  'social_leaderboard.trader_search.open_search',
+                )}
+                testID={SocialV1ViewSelectorsIDs.SEARCH_BUTTON}
+                className="bg-transparent"
+              />
               <ButtonIcon
                 iconName={IconName.Gift}
                 iconProps={{ color: IconColor.IconDefault }}
