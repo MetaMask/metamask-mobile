@@ -2454,7 +2454,7 @@ describe('PerpsHomeView', () => {
           enabled: true,
           minimumVersion: '0.0.0',
         },
-        // Pin Lighter off: with it on, the header shows the settings gear instead of the Lite/Pro toggle.
+        // Pin Lighter off: with it on, the settings gear is added and the More section moves into perps settings.
         perpsLighterProviderEnabled: {
           enabled: false,
           minimumVersion: '0.0.0',

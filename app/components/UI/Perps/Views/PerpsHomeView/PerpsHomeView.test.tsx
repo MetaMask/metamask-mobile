@@ -882,10 +882,32 @@ describe('PerpsHomeView', () => {
   });
 
   describe('settings gear with the multi-provider flag', () => {
-    it('shows the Settings gear in place of the Lite/Pro toggle when multi-provider is enabled', () => {
+    it('shows the Settings gear alongside the Lite/Pro toggle when multi-provider is enabled', () => {
       // Arrange
       mockUsePerpsProvider.mockReturnValue({
         isMultiProviderEnabled: true,
+        activeProvider: 'hyperliquid',
+      });
+      mockUseSelector.mockImplementation(
+        (selector: unknown) => selector === selectPerpsProModeEnabledFlag,
+      );
+
+      // Act
+      const { getByTestId } = render(<PerpsHomeView />);
+
+      // Assert
+      expect(
+        getByTestId(PerpsHomeViewSelectorsIDs.SETTINGS_BUTTON),
+      ).toBeOnTheScreen();
+      expect(
+        getByTestId(PerpsModeToggleSelectorsIDs.CONTAINER),
+      ).toBeOnTheScreen();
+    });
+
+    it('shows the Lite/Pro toggle and no gear when multi-provider is disabled', () => {
+      // Arrange
+      mockUsePerpsProvider.mockReturnValue({
+        isMultiProviderEnabled: false,
         activeProvider: 'hyperliquid',
       });
       mockUseSelector.mockImplementation(
@@ -897,9 +919,11 @@ describe('PerpsHomeView', () => {
 
       // Assert
       expect(
-        getByTestId(PerpsHomeViewSelectorsIDs.SETTINGS_BUTTON),
+        getByTestId(PerpsModeToggleSelectorsIDs.CONTAINER),
       ).toBeOnTheScreen();
-      expect(queryByTestId(PerpsModeToggleSelectorsIDs.CONTAINER)).toBeNull();
+      expect(
+        queryByTestId(PerpsHomeViewSelectorsIDs.SETTINGS_BUTTON),
+      ).toBeNull();
     });
 
     it('opens perps settings when the gear is pressed', () => {

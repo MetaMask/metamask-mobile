@@ -1290,6 +1290,16 @@ const PerpsHomeView = () => {
             accessibilityLabel="Search"
             testID={PerpsHomeViewSelectorsIDs.SEARCH_TOGGLE}
           />
+          {isPerpsProModeEnabled ? (
+            <PerpsModeToggle
+              mode={perpsMode}
+              onChange={handleModeChange}
+              variant="active"
+              enableHaptics
+              isCapsule={isBrandRefresh}
+              source={PERPS_EVENT_VALUE.SOURCE.PERPS_HOME}
+            />
+          ) : null}
           {isMultiProviderEnabled ? (
             <ButtonIconGlass
               isCapsule={isBrandRefresh}
@@ -1298,15 +1308,6 @@ const PerpsHomeView = () => {
               onPress={handleSettingsPress}
               accessibilityLabel="Settings"
               testID={PerpsHomeViewSelectorsIDs.SETTINGS_BUTTON}
-            />
-          ) : isPerpsProModeEnabled ? (
-            <PerpsModeToggle
-              mode={perpsMode}
-              onChange={handleModeChange}
-              variant="active"
-              enableHaptics
-              isCapsule={isBrandRefresh}
-              source={PERPS_EVENT_VALUE.SOURCE.PERPS_HOME}
             />
           ) : null}
         </Box>
