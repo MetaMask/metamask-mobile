@@ -48,8 +48,6 @@ export function TokenPickerList({ tokens, selectedToken, onSelect }: Props) {
 function isSameToken(a: BridgeToken, b: BridgeToken | null): boolean {
   if (!b) return false;
   return (
-    a.chainId === b.chainId &&
-    a.symbol === b.symbol &&
-    a.address === b.address
+    a.chainId === b.chainId && a.symbol === b.symbol && a.address === b.address
   );
 }

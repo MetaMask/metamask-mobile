@@ -8,6 +8,7 @@ const mockToken: BridgeToken = {
   name: 'USD Coin',
   address: '0xusdc',
   chainId: '0x1',
+  decimals: 6,
   balance: '100',
   tokenFiatAmount: 100,
 };

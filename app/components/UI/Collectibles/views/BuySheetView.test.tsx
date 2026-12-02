@@ -20,10 +20,9 @@ jest.mock('#app/components/UI/QuickBuy/hooks/usePayWithTokens', () => ({
   usePayWithTokens: () => ({ options: [mockPayWithToken] }),
 }));
 
-jest.mock(
-  '#app/components/UI/Collectibles/views/PayWithSheet',
-  () => ({ PayWithSheet: () => null }),
-);
+jest.mock('#app/components/UI/Collectibles/views/PayWithSheet', () => ({
+  PayWithSheet: () => null,
+}));
 
 const [pack] = mockHomePacks;
 const { formatCurrency } = getFormatters();

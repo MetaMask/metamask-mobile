@@ -53,6 +53,7 @@ const makeToken = (symbol: string): BridgeToken => ({
   name: `${symbol} Token`,
   address: `0x${symbol}`,
   chainId: '0x1',
+  decimals: 18,
   balance: '10',
   tokenFiatAmount: 100,
 });

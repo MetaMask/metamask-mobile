@@ -123,8 +123,13 @@ export function BuySheetView({ name, priceUsd, onDismiss }: Props) {
         <View className="gap-4 px-4">
           <View className="items-center gap-1 pb-4">
             <Text variant={TextVariant.AmountDisplayLg}>{total}</Text>
-            <Text variant={TextVariant.BodyMd} color={TextColor.TextAlternative}>
-              {strings('collectibles.buy_sheet.pack_count', { count: quantity })}
+            <Text
+              variant={TextVariant.BodyMd}
+              color={TextColor.TextAlternative}
+            >
+              {strings('collectibles.buy_sheet.pack_count', {
+                count: quantity,
+              })}
             </Text>
           </View>
 
