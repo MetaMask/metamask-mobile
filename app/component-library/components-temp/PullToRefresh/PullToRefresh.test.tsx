@@ -484,6 +484,24 @@ describe('PullToRefresh', () => {
     );
   });
 
+  it('matches the homepage 96px slot height when indicatorBottomInset is 0', () => {
+    const { getByTestId } = renderPullToRefreshScrollView({
+      indicatorTopInset: 0,
+      indicatorBottomInset: 0,
+    });
+
+    expect(
+      StyleSheet.flatten(
+        getByTestId(PullToRefreshTestIds.INDICATOR).props.style,
+      ),
+    ).toEqual(
+      expect.objectContaining({
+        top: 0,
+        height: PULL_REFRESH_THRESHOLD + 16,
+      }),
+    );
+  });
+
   it('commits refresh from the accessibility activate action', async () => {
     const onRefresh = jest.fn();
     const { getByTestId } = renderPullToRefreshScrollView({ onRefresh });

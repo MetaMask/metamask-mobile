@@ -38,8 +38,8 @@ import type {
   PullToRefreshScrollProps,
 } from './PullToRefresh.types';
 import {
+  getRefreshHoldDistance,
   PULL_REFRESH_OUTRO_SPRING,
-  PULL_REFRESH_THRESHOLD,
   REFRESH_OUTRO_DURATION_MS,
   REFRESH_OUTRO_LEAD_IN_DURATION_MS,
 } from './pullToRefreshConstants';
@@ -103,6 +103,7 @@ const PullToRefresh = ({
 }: PullToRefreshProps): React.JSX.Element => {
   const tw = useTailwind();
   const { colors } = useTheme();
+  const refreshHoldDistance = getRefreshHoldDistance(indicatorBottomInset);
   const hardwareTier = useMemo(() => getHardwareTier(), []);
   const networkTier = useNetworkTier();
   const prefersReducedMotion = useReducedMotion();
@@ -278,7 +279,7 @@ const PullToRefresh = ({
 
     refreshingShared.value = true;
     pullRefreshCommittedRef.current = true;
-    pullDistance.value = withTiming(PULL_REFRESH_THRESHOLD, {
+    pullDistance.value = withTiming(refreshHoldDistance, {
       duration: 200,
     });
     writeRiveRefreshing(true);
@@ -299,6 +300,7 @@ const PullToRefresh = ({
     completeFailedRefresh,
     onRefresh,
     pullDistance,
+    refreshHoldDistance,
     refreshLock,
     refreshingShared,
     announceRefreshStart,
@@ -326,7 +328,7 @@ const PullToRefresh = ({
       refreshLock.value = false;
       indicatorOutroActive.value = false;
       refreshCommitRequested.value = false;
-      pullDistance.value = withTiming(PULL_REFRESH_THRESHOLD, {
+      pullDistance.value = withTiming(refreshHoldDistance, {
         duration: 200,
       });
       writeRivePulling(false);
@@ -348,6 +350,7 @@ const PullToRefresh = ({
     indicatorOutroActive,
     pullDistance,
     refreshCommitRequested,
+    refreshHoldDistance,
     refreshingShared,
     riveViewRef,
     refreshLock,
@@ -385,6 +388,7 @@ const PullToRefresh = ({
 
   const { combinedGesture, scrollViewNativeGesture } = usePullToRefreshGesture({
     state: gestureState,
+    refreshHoldDistance,
     onCancel: cancelPull,
     onCommit: commitRefresh,
     onThreshold: triggerThresholdHaptic,

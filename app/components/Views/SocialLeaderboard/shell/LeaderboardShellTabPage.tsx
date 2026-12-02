@@ -238,8 +238,9 @@ const LeaderboardShellTabPage: React.FC<LeaderboardShellTabPageProps> = ({
               onRefresh={handleRefresh}
               isActive={isFocused && isActive}
               scrollY={scrollY}
-              indicatorTopInset={listTopPadding + 16}
+              indicatorTopInset={contentTopInset}
               refreshControlTopInset={listTopPadding}
+              indicatorBottomInset={listTopPadding - contentTopInset}
             >
               {({ scrollProps, refreshControl, renderScrollComponent }) => (
                 <View collapsable={false} style={tw.style('flex-1')}>

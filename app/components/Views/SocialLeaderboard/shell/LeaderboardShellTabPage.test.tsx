@@ -307,7 +307,7 @@ describe('LeaderboardShellTabPage', () => {
       StyleSheet.flatten(
         screen.getByTestId(PullToRefreshTestIds.INDICATOR).props.style,
       ),
-    ).toEqual(expect.objectContaining({ top: 164 }));
+    ).toEqual(expect.objectContaining({ top: 132, height: 96 }));
     expect(typeof scroll.props.renderScrollComponent).toBe('function');
   });
 

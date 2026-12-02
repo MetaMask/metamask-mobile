@@ -12,6 +12,7 @@ import {
 
 export interface UsePullToRefreshGestureOptions {
   state: PullToRefreshGestureState;
+  refreshHoldDistance?: number;
   onCancel: () => void;
   onCommit: () => void;
   onThreshold: () => void;
@@ -46,6 +47,7 @@ export interface UsePullToRefreshGestureResult {
 
 export const usePullToRefreshGesture = ({
   state,
+  refreshHoldDistance = PULL_REFRESH_THRESHOLD,
   onCancel,
   onCommit,
   onThreshold,
@@ -207,7 +209,7 @@ export const usePullToRefreshGesture = ({
           scheduleOnRN(onThreshold);
         }
         gestureState.refreshCommitRequested.value = true;
-        gestureState.pullDistance.value = withTiming(PULL_REFRESH_THRESHOLD, {
+        gestureState.pullDistance.value = withTiming(refreshHoldDistance, {
           duration: 200,
         });
         scheduleOnRN(onCommit);

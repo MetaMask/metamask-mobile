@@ -249,6 +249,7 @@ const TrendingView: React.FC<TrendingViewProps> = ({
           onScroll={onScroll}
           contentTopInset={contentTopInset}
           refreshProgressViewOffset={contentTopInset}
+          indicatorBottomInset={16}
           pendingPostsTopOffset={pendingPostsTopOffset}
           pageRef={feedPageRef}
           onAuthorPress={onAuthorPress}

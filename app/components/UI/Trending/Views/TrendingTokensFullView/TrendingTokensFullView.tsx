@@ -121,12 +121,7 @@ export const TrendingTokensData = (props: TrendingTokensDataProps) => {
 
   return (
     <View style={tw`flex-1 px-4`}>
-      <PullToRefresh
-        refreshing={refreshing}
-        onRefresh={handleRefresh}
-        indicatorTopInset={16}
-        refreshControlTopInset={0}
-      >
+      <PullToRefresh refreshing={refreshing} onRefresh={handleRefresh}>
         {({ scrollProps, refreshControl, renderScrollComponent }) => (
           <TrendingTokensList
             trendingTokens={trendingTokens}
