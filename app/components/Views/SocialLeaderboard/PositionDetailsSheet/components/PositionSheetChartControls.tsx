@@ -99,7 +99,7 @@ const PositionSheetChartControls = ({
     <Box
       flexDirection={BoxFlexDirection.Row}
       alignItems={BoxAlignItems.Center}
-      twClassName="justify-between px-4 pb-6 pt-4"
+      className="justify-between px-4 pb-6 pt-4"
       testID={PositionDetailsSheetSelectorsIDs.CHART_CONTROLS}
     >
       <FilterButtonGroup
@@ -125,7 +125,7 @@ const PositionSheetChartControls = ({
         <Box
           flexDirection={BoxFlexDirection.Row}
           alignItems={BoxAlignItems.Center}
-          twClassName="rounded-full border border-border-muted p-0.5"
+          className="rounded-full border border-border-muted p-0.5"
           testID={PositionDetailsSheetSelectorsIDs.VALUE_TOGGLE}
         >
           <ValueSegment

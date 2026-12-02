@@ -213,7 +213,7 @@ const AddDeviceToWallet = () => {
       />
       <Box className="flex-1 pt-3">
         <TitleStandard
-          twClassName="mb-2 px-4"
+          className="mb-2 px-4"
           title={strings('app_settings.add_device.add_device_to_wallet')}
         />
 
