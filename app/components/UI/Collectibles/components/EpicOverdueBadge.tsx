@@ -12,6 +12,10 @@ import { View } from '../../primitives/View';
 import { useTheme } from '../../../../../util/theme';
 import FireFillSvg from '../../../../images/fire-fill.svg';
 
+const styles = StyleSheet.create({
+  label: { fontSize: 12, fontWeight: '500', lineHeight: 20 },
+});
+
 interface Props {
   code: string;
   value: number;
@@ -54,7 +58,3 @@ export function EpicOverdueBadge({ code, value, ratio }: Props) {
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  label: { fontSize: 12, fontWeight: '500', lineHeight: 20 },
-});
