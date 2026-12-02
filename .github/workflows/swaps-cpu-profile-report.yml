@@ -15,6 +15,11 @@ on:
         description: 'AI-audit every scenario, not only flagged ones'
         type: boolean
         default: false
+  # TEMPORARY (PR testing): drop before merge. Runs the report as a dry run with every scenario audited; never posts or uploads.
+  pull_request:
+    paths:
+      - '.github/scripts/swaps/cpu-profile-report/**'
+      - '.github/workflows/swaps-cpu-profile-report.yml'
 
 permissions:
   contents: read
@@ -39,8 +44,9 @@ jobs:
       - name: Build report
         id: report
         env:
-          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
-          AUDIT_ALL: ${{ github.event_name == 'workflow_dispatch' && inputs.audit_all }}
+          # TEMPORARY (PR testing): drop the `github.event_name == 'pull_request' ||` part of both lines before merge.
+          DRY_RUN: ${{ github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.dry_run) }}
+          AUDIT_ALL: ${{ github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.audit_all) }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           OUT_DIR: /tmp/swaps-cpu-profile-report
@@ -48,7 +54,8 @@ jobs:
         run: node .github/scripts/swaps/cpu-profile-report/run-swaps-cpu-profile-report.mjs
 
       - name: Post to Slack
-        if: ${{ steps.report.outputs.artifact }}
+        # TEMPORARY (PR testing): drop before merge. Was: steps.report.outputs.artifact
+        if: ${{ steps.report.outputs.artifact && github.event_name != 'pull_request' }}
         uses: slackapi/slack-github-action@91efab103c0de0a537f72a35f6b8cda0ee76bf0a
         with:
           method: chat.postMessage
@@ -58,7 +65,8 @@ jobs:
 
       # The scheduled reports expire after 21 days; these summaries are the history.
       - name: Upload weekly summary
-        if: ${{ always() && steps.report.outputs.artifact }}
+        # TEMPORARY (PR testing): drop before merge. Was: always() && steps.report.outputs.artifact
+        if: ${{ always() && steps.report.outputs.artifact && github.event_name != 'pull_request' }}
         uses: actions/upload-artifact@v7
         with:
           name: ${{ steps.report.outputs.artifact }}
