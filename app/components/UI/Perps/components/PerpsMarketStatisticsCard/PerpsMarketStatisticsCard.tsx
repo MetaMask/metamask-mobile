@@ -69,7 +69,7 @@ const TooltipStatLabel = ({
       }
       testID={testID}
     >
-      <DottedUnderline color={colors.text.muted}>
+      <DottedUnderline color={colors.text.alternative}>
         <Text
           variant={TextVariant.BodyMd}
           fontWeight={FontWeight.Regular}
