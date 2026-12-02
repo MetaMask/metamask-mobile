@@ -282,6 +282,13 @@ export function BuySheetView({ name, priceUsd, onDismiss }: Props) {
                   count: quantity,
                 })}
           </Button>
+          <Text
+            variant={TextVariant.BodySm}
+            color={TextColor.TextAlternative}
+            className="text-center"
+          >
+            {strings('collectibles.buy_sheet.age_disclaimer')}
+          </Text>
         </View>
       </BottomSheet>
       {showPayWithSheet && (
