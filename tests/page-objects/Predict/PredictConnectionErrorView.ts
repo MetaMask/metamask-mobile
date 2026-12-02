@@ -5,9 +5,8 @@ import { type AppiumElement } from '../../framework';
 
 class PredictConnectionErrorView {
   get title(): Promise<AppiumElement> {
-    return Matchers.getElementByText(
-      PredictConnectionErrorSelectorsIDs.TITLE_TEXT,
-    );
+    // Regex avoids the XPath text lookup, which cannot handle the apostrophe in the title.
+    return Matchers.getElementByText(/Couldn.t connect to Predictions/);
   }
 
   get retryButton(): Promise<AppiumElement> {
