@@ -5,7 +5,12 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { Keyboard, Pressable, TextInput } from 'react-native';
+import {
+  AccessibilityInfo,
+  Keyboard,
+  Pressable,
+  TextInput,
+} from 'react-native';
 import Clipboard from '@react-native-clipboard/clipboard';
 import {
   Box,
@@ -179,6 +184,15 @@ const CodeStep = ({
     showError && error !== undefined && getErrorHandling(error) === 'restart';
   // A wrong code clears the boxes; the error goes once the user types again.
   const showErrorState = showError && code.length === 0;
+  const partnerError =
+    showErrorState && error ? partner?.errorMessage : undefined;
+
+  // An alert role alone is not read out on iOS, so speak the error.
+  useEffect(() => {
+    if (partnerError) {
+      AccessibilityInfo.announceForAccessibility(partnerError);
+    }
+  }, [partnerError]);
   // Matches the design system's text field: red on an error, else darker
   // when focused.
   const getCellBorder = (isFocused: boolean) => {
@@ -349,13 +363,13 @@ const CodeStep = ({
             </Text>
           </Box>
         ) : null}
-        {showErrorState && error && partner?.errorMessage ? (
+        {partnerError ? (
           <HelpText
             severity={HelpTextSeverity.Danger}
             accessibilityRole="alert"
             testID={MfaFlowSelectorsIDs.ERROR}
           >
-            {partner.errorMessage}
+            {partnerError}
           </HelpText>
         ) : showErrorState && error ? (
           <StepError code={error} method={step.method} onAction={onAction} />

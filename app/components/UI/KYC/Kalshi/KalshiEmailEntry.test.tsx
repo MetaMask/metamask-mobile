@@ -1,5 +1,6 @@
 import React from 'react';
 import { act, fireEvent, waitFor } from '@testing-library/react-native';
+import { AccessibilityInfo } from 'react-native';
 import renderWithProvider from '../../../../util/test/renderWithProvider';
 import KalshiEmailEntry, {
   KalshiEmailEntrySelectorsIDs,
@@ -71,6 +72,27 @@ describe('KalshiEmailEntry', () => {
 
     expect(screen.getByText('Enter a valid email address.')).toBeOnTheScreen();
     expect(screen.onSend).not.toHaveBeenCalled();
+  });
+
+  it('labels the field for screen readers', () => {
+    const screen = renderEntry();
+
+    expect(screen.getByLabelText('Kalshi account email')).toBeOnTheScreen();
+  });
+
+  it('reads the error out to screen readers', () => {
+    const announce = jest
+      .spyOn(AccessibilityInfo, 'announceForAccessibility')
+      .mockImplementation(() => undefined);
+    const screen = renderEntry();
+    type(screen, 'not-an-email');
+
+    fireEvent.press(
+      screen.getByTestId(KalshiEmailEntrySelectorsIDs.SEND_BUTTON),
+    );
+
+    expect(announce).toHaveBeenCalledWith('Enter a valid email address.');
+    announce.mockRestore();
   });
 
   it('clears the message when the user types again', () => {

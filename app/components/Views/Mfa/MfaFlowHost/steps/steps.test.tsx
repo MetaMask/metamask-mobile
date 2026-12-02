@@ -873,6 +873,19 @@ describe('CodeStep', () => {
       expect(queryByText('This code isn’t correct. Try again')).toBeNull();
     });
 
+    it('reads the partner error out to screen readers', () => {
+      const announce = jest
+        .spyOn(AccessibilityInfo, 'announceForAccessibility')
+        .mockImplementation(() => undefined);
+
+      renderCode(otp(true), { error: 'invalid_code' }, jest.fn(), {
+        errorMessage: 'Partner says no',
+      });
+
+      expect(announce).toHaveBeenCalledWith('Partner says no');
+      announce.mockRestore();
+    });
+
     it('hides the partner error once the user types again', () => {
       const { getByTestId, queryByText } = renderCode(
         otp(true),

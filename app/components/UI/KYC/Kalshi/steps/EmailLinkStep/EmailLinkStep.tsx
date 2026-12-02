@@ -122,14 +122,15 @@ const EmailLinkStep = ({ mfaSession, onBack }: EmailLinkStepProps) => {
   const startSessionWithEmail = async (
     email: string,
     aal2Token?: string,
-  ): Promise<void> =>
-    runKalshiSignedAction(async () =>
+  ): Promise<void> => {
+    await runKalshiSignedAction(async () =>
       VendorOnboardingController.startSession({
         vendor: KALSHI_VENDOR,
         ...(aal2Token && { aal2Token }),
         email,
       }),
     );
+  };
 
   /**
    * Opens the session on the first send, or sends a new code on it later.

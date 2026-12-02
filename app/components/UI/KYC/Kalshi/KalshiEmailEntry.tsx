@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { AccessibilityInfo } from 'react-native';
 import {
   Box,
   Button,
@@ -49,6 +50,13 @@ const KalshiEmailEntry = ({
     refusedMessage ??
     (isInvalidShown ? strings('kyc.kalshi_email_entry.invalid') : undefined);
 
+  // An alert role alone is not read out on iOS, so speak the error.
+  useEffect(() => {
+    if (errorMessage) {
+      AccessibilityInfo.announceForAccessibility(errorMessage);
+    }
+  }, [errorMessage]);
+
   const handleChange = (text: string) => {
     setEmail(text);
     setIsInvalidShown(false);
@@ -98,6 +106,8 @@ const KalshiEmailEntry = ({
             isError={errorMessage !== undefined}
             autoFocus
             inputProps={{
+              // The placeholder goes once the user types.
+              accessibilityLabel: strings('kyc.kalshi_email_entry.placeholder'),
               keyboardType: 'email-address',
               textContentType: 'emailAddress',
               autoComplete: 'email',
