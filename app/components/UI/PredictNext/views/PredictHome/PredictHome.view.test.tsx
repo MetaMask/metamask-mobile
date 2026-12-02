@@ -36,16 +36,14 @@ import cancelledDeposit from '../../contracts/v1/fixtures/funding-contract/cance
 import creditedDeposit from '../../contracts/v1/fixtures/funding-contract/credited.json';
 import needsReviewDeposit from '../../contracts/v1/fixtures/funding-contract/needs-review.json';
 import transferReportedDeposit from '../../contracts/v1/fixtures/funding-contract/transfer-reported.json';
-import { makeFailedDeposit } from '../../funding/deposit/testUtils';
+import {
+  DEFAULT_DEPOSIT_TX_HASH,
+  makeDepositTransferTx,
+  makeFailedDeposit,
+} from '../../funding/deposit/testUtils';
 import { encodeUsdcTransfer } from '../../funding/deposit/usdcTransfer';
 import {
-  TransactionStatus,
-  TransactionType,
-  type TransactionMeta,
-} from '@metamask/transaction-controller';
-import {
   clearAllSessionDepositTransfers,
-  depositTransferRequestId,
   recordSessionDepositTransfer,
 } from '../../funding';
 import { strings } from '../../../../../../locales/i18n';
@@ -3189,7 +3187,6 @@ describe('PredictHome', () => {
     ])(
       'keeps Continue enabled, hides Cancel and unavailable copy, and reports a submitted transfer on %s',
       async (_label, catalogState) => {
-        const txHash: PredictHex = `0x${'ab'.repeat(32)}`;
         recordSessionDepositTransfer(
           {
             venueId: 'kalshi' as PredictVenueId,
@@ -3207,7 +3204,7 @@ describe('PredictHome', () => {
             },
           },
           {
-            txHash,
+            txHash: DEFAULT_DEPOSIT_TX_HASH,
             chainId: awaitingTransferDeposit.chainId,
             to: awaitingTransferDeposit.next.tokenContract,
             data: encodeUsdcTransfer(
@@ -3223,28 +3220,14 @@ describe('PredictHome', () => {
         // enable state and the report cannot be undone by a stray clear of
         // the session record left by another test's pipeline.
         Engine.context.TransactionController.state.transactions = [
-          {
+          makeDepositTransferTx(awaitingTransferDeposit, {
             id: 'tx-submitted-match',
-            // The matcher parses the wallet's hex chainId; the fixture stores
-            // Base Sepolia's decimal (84532).
-            chainId: `0x${awaitingTransferDeposit.next.chainId.toString(16)}`,
-            status: TransactionStatus.submitted,
-            hash: txHash,
             time: Date.parse(awaitingTransferDeposit.createdAt) - 300_000,
-            type: TransactionType.tokenMethodTransfer,
-            requestId: depositTransferRequestId(
-              awaitingTransferDeposit.operationId,
-            ),
             txParams: {
+              ...makeDepositTransferTx(awaitingTransferDeposit).txParams,
               from: '0x0000000000000000000000000000000000000001',
-              to: awaitingTransferDeposit.next.tokenContract,
-              data: encodeUsdcTransfer(
-                awaitingTransferDeposit.next.depositAddress,
-                awaitingTransferDeposit.next.amount as PredictAmount,
-              ),
-              value: '0x0',
             },
-          } as unknown as TransactionMeta,
+          }),
         ];
         const addTxSpy = jest.spyOn(
           Engine.context.TransactionController,
@@ -3307,7 +3290,7 @@ describe('PredictHome', () => {
             'kalshi',
             awaitingTransferDeposit.operationId,
             {
-              txHash,
+              txHash: DEFAULT_DEPOSIT_TX_HASH,
               chainId: awaitingTransferDeposit.chainId,
             },
           ),

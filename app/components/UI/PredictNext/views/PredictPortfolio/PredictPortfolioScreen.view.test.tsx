@@ -33,16 +33,14 @@ import awaitingTransferDeposit from '../../contracts/v1/fixtures/funding-contrac
 import cancelledDeposit from '../../contracts/v1/fixtures/funding-contract/cancelled.json';
 import needsReviewDeposit from '../../contracts/v1/fixtures/funding-contract/needs-review.json';
 import transferReportedDeposit from '../../contracts/v1/fixtures/funding-contract/transfer-reported.json';
-import { makeFailedDeposit } from '../../funding/deposit/testUtils';
+import {
+  DEFAULT_DEPOSIT_TX_HASH,
+  makeDepositTransferTx,
+  makeFailedDeposit,
+} from '../../funding/deposit/testUtils';
 import { encodeUsdcTransfer } from '../../funding/deposit/usdcTransfer';
 import {
-  TransactionStatus,
-  TransactionType,
-  type TransactionMeta,
-} from '@metamask/transaction-controller';
-import {
   clearAllSessionDepositTransfers,
-  depositTransferRequestId,
   recordSessionDepositTransfer,
 } from '../../funding';
 import type { PredictAmount, PredictHex, PredictTimestamp } from '../../types';
@@ -1820,7 +1818,6 @@ describe('PredictPortfolioScreen', () => {
     ])(
       'keeps Continue enabled, hides Cancel and unavailable copy, and reports a submitted transfer on %s',
       async (_label, catalogState) => {
-        const txHash: PredictHex = `0x${'ab'.repeat(32)}`;
         recordSessionDepositTransfer(
           {
             venueId: KALSHI_VENUE_ID,
@@ -1838,7 +1835,7 @@ describe('PredictPortfolioScreen', () => {
             },
           },
           {
-            txHash,
+            txHash: DEFAULT_DEPOSIT_TX_HASH,
             chainId: awaitingTransferDeposit.chainId,
             to: awaitingTransferDeposit.next.tokenContract,
             data: encodeUsdcTransfer(
@@ -1850,31 +1847,18 @@ describe('PredictPortfolioScreen', () => {
         configurePredictNextFeeds({ depositStatus: awaitingTransferDeposit });
         configurePredictNextCatalog(catalogState);
         // The resume path reads the submitted transfer from the wallet's
-        // transactions, not only from the in-session record; seed it with the
-        // plan's chainId as hex (the matcher parses the wallet's hex form) so
-        // the enable state and the report cannot be undone by a stray clear
+        // transactions, not only from the in-session record; seed it so the
+        // enable state and the report cannot be undone by a stray clear
         // of the session record left by another test's pipeline.
         Engine.context.TransactionController.state.transactions = [
-          {
+          makeDepositTransferTx(awaitingTransferDeposit, {
             id: 'tx-submitted-match',
-            chainId: `0x${awaitingTransferDeposit.next.chainId.toString(16)}`,
-            status: TransactionStatus.submitted,
-            hash: txHash,
             time: Date.parse(awaitingTransferDeposit.createdAt) - 300_000,
-            type: TransactionType.tokenMethodTransfer,
-            requestId: depositTransferRequestId(
-              awaitingTransferDeposit.operationId,
-            ),
             txParams: {
+              ...makeDepositTransferTx(awaitingTransferDeposit).txParams,
               from: '0x0000000000000000000000000000000000000001',
-              to: awaitingTransferDeposit.next.tokenContract,
-              data: encodeUsdcTransfer(
-                awaitingTransferDeposit.next.depositAddress,
-                awaitingTransferDeposit.next.amount as PredictAmount,
-              ),
-              value: '0x0',
             },
-          } as unknown as TransactionMeta,
+          }),
         ];
         const addTxSpy = jest.spyOn(
           Engine.context.TransactionController,
@@ -1940,7 +1924,7 @@ describe('PredictPortfolioScreen', () => {
             'kalshi',
             awaitingTransferDeposit.operationId,
             {
-              txHash,
+              txHash: DEFAULT_DEPOSIT_TX_HASH,
               chainId: awaitingTransferDeposit.chainId,
             },
           ),
