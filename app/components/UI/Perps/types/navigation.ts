@@ -377,7 +377,7 @@ export type PerpsStackParamList = {
     marketData?: PerpsMarketData;
   };
 
-  // Settings shell for More links. Preferences land in TAT-4388.
+  // Settings shell for More links. Preferences are added above More.
   PerpsSettings: undefined;
 
   // Activity view - Stack-based for proper back navigation

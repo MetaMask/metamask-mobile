@@ -172,6 +172,31 @@ describe('PerpsHomeView', () => {
     });
   });
 
+  it('opens the perps tutorial from Learn more with the home source', async () => {
+    renderPerpsHomeView({
+      overrides: eligibleOverrides,
+      extraRoutes: [
+        {
+          name: Routes.PERPS.TUTORIAL,
+          Component: createRouteParamsProbe(
+            Routes.PERPS.TUTORIAL,
+          ) as ComponentType<unknown>,
+        },
+      ],
+    });
+
+    fireEvent.press(
+      await screen.findByTestId(PerpsHomeViewSelectorsIDs.LEARN_MORE_BUTTON),
+    );
+
+    const probe = await screen.findByTestId(
+      getRouteParamsProbeTestId(Routes.PERPS.TUTORIAL),
+    );
+    expect(JSON.parse(probe.props.children as string)).toEqual({
+      source: PERPS_EVENT_VALUE.SOURCE.PERPS_HOME,
+    });
+  });
+
   it('shows Add funds as the next action for a no-funds trader', async () => {
     const depositWithConfirmation = Engine.context.PerpsController
       .depositWithConfirmation as jest.Mock;

@@ -11,10 +11,7 @@ import { usePerpsEventTracking } from '../../hooks/usePerpsEventTracking';
 import { usePerpsMoreItems } from '../../hooks/usePerpsMoreItems';
 import { usePerpsProvider } from '../../hooks/usePerpsProvider';
 
-/**
- * TODO(TAT-4397): replace with the published settings screen type.
- * Kept local until the perps event catalog includes it.
- */
+/** Analytics screen type for the perps settings screen. */
 export const PERPS_SETTINGS_SCREEN_TYPE = 'perps_settings';
 
 export const PERPS_SETTINGS_TEST_IDS = {
@@ -26,17 +23,10 @@ export const PERPS_SETTINGS_TEST_IDS = {
 } as const;
 
 /**
- * How long the route stays current when Lighter is off, so a navigation
- * observer can see the open before the screen leaves. Nothing renders in
- * that window. Nothing in the app opens this route until TAT-4516.
- */
-export const FLAG_OFF_LEAVE_DELAY_MS = 1500;
-
-/**
  * Perps settings shell: a back header and the shared More links.
- * The Preferences section (TAT-4388) inserts above More.
+ * The Preferences section (default exchange) inserts above More.
  * When the Lighter multi-provider flag is off the screen renders nothing
- * and leaves after a short beat so the route can be observed.
+ * and goes back immediately.
  */
 const PerpsSettingsView = (): React.JSX.Element | null => {
   const navigation = useNavigation();
@@ -60,15 +50,9 @@ const PerpsSettingsView = (): React.JSX.Element | null => {
   });
 
   useEffect(() => {
-    if (isMultiProviderEnabled) {
-      return undefined;
-    }
-    const timeoutId = setTimeout(() => {
+    if (!isMultiProviderEnabled) {
       navigation.goBack();
-    }, FLAG_OFF_LEAVE_DELAY_MS);
-    return (): void => {
-      clearTimeout(timeoutId);
-    };
+    }
   }, [isMultiProviderEnabled, navigation]);
 
   if (!isMultiProviderEnabled) {
@@ -89,7 +73,7 @@ const PerpsSettingsView = (): React.JSX.Element | null => {
             accessibilityLabel: strings('navigation.back'),
           }}
         />
-        {/* Preferences (default exchange) from TAT-4388 go here, above More. */}
+        {/* Preferences (default exchange) go here, above More. */}
         <PerpsMoreSection items={moreItems} />
       </Box>
     </SafeAreaView>
