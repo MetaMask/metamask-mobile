@@ -12,7 +12,7 @@ describe('EarningsChart', () => {
         isError={false}
         isEmpty={false}
         onRetry={jest.fn()}
-        selectedRange="30d"
+        selectedRange="30D"
         onRangeChange={jest.fn()}
         onActiveIndexChange={jest.fn()}
         isScreenTransitionComplete
