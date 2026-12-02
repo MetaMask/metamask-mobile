@@ -26,6 +26,10 @@ jest.mock('../../../../core/MfaRecovery/syncRecoveryIdentifiers', () => ({
   removePasskeyFromRecovery: jest.fn(),
 }));
 
+jest.mock('../../../../core/MfaRecovery/engineBindings', () => ({
+  getMfaRecoveryService: () => ({ getStatus: () => 'Enabled' }),
+}));
+
 const mockSyncRecovery = jest.mocked(syncRecoveryAfterEnroll);
 const mockStartMfaFlow = jest.mocked(startMfaFlow);
 const mockShowToast = jest.fn();

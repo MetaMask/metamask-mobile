@@ -18,6 +18,7 @@ import {
   removePasskeyFromRecovery,
   syncRecoveryAfterEnroll,
 } from '../../../core/MfaRecovery/syncRecoveryIdentifiers';
+import { getMfaRecoveryService } from '../../../core/MfaRecovery/engineBindings';
 import Logger from '../../../util/Logger';
 import { strings } from '../../../../locales/i18n';
 import RecoverySetupProgressBottomSheet from '../shared/RecoverySetupProgressBottomSheet';
@@ -144,7 +145,8 @@ const useRecoverySync = (): RecoverySync => {
       if (!isMfaRecoveryEnabled) {
         return;
       }
-      startProgress('setup');
+      const isFirstSetup = getMfaRecoveryService().getStatus() === 'NotEnabled';
+      startProgress(isFirstSetup ? 'setup' : 'update');
       try {
         await syncRecoveryAfterEnroll(method, {
           verifyMfa: verifyIfNeeded(async () => {

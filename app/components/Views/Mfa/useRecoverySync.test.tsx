@@ -19,6 +19,13 @@ jest.mock('../../../core/MfaRecovery/syncRecoveryIdentifiers', () => ({
   removePasskeyFromRecovery: jest.fn(),
 }));
 
+const mockGetStatus = jest.fn();
+jest.mock('../../../core/MfaRecovery/engineBindings', () => ({
+  getMfaRecoveryService: (): { getStatus: typeof mockGetStatus } => ({
+    getStatus: mockGetStatus,
+  }),
+}));
+
 jest.mock('../../../util/identity/mfa/bindings', () => ({
   mobileMfaControllerAdapter: {
     getVerificationToken: jest.fn(),
@@ -140,6 +147,7 @@ describe('useRecoverySync', () => {
     jest.useFakeTimers();
     mockUseSelector.mockReturnValue(true);
     mockGetVerificationToken.mockResolvedValue(null);
+    mockGetStatus.mockReturnValue('Enabled');
   });
 
   afterEach(() => {
@@ -162,6 +170,38 @@ describe('useRecoverySync', () => {
       await result;
     });
     expect(progressSheet()).toBeNull();
+  });
+
+  it('shows the setup title when recovery is set up for the first time', async () => {
+    mockGetStatus.mockReturnValue('NotEnabled');
+    const sync = deferred();
+    mockSync.mockReturnValue(sync.promise);
+    const { startSync } = renderRecoverySync();
+
+    const result = startSync();
+    await advance(MODAL_SETTLE_MS);
+
+    expect(screen.getByText('Setting up recovery')).toBeOnTheScreen();
+    await act(async () => {
+      sync.resolve();
+      await result;
+    });
+  });
+
+  it('shows the update title when a passkey is added to existing recovery', async () => {
+    const sync = deferred();
+    mockSync.mockReturnValue(sync.promise);
+    const { startSync } = renderRecoverySync();
+
+    const result = startSync();
+    await advance(MODAL_SETTLE_MS);
+
+    expect(screen.getByText('Updating recovery')).toBeOnTheScreen();
+    expect(screen.queryByText('Setting up recovery')).toBeNull();
+    await act(async () => {
+      sync.resolve();
+      await result;
+    });
   });
 
   it('does not show the progress sheet when the sync finishes before modals settle on iOS', async () => {
@@ -349,6 +389,7 @@ describe('useRecoverySync', () => {
   });
 
   it('shows the setup title again for a sync after a removal', async () => {
+    mockGetStatus.mockReturnValue('NotEnabled');
     mockRemoveFromRecovery.mockResolvedValue(undefined);
     const sync = deferred();
     mockSync.mockReturnValue(sync.promise);
