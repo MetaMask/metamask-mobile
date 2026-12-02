@@ -5,7 +5,7 @@ const STORAGE_KEY_PREFIX = 'MFA_RECOVERY_SECRET_HASH:';
 
 /**
  * Remembers the hash of the Recovery Secret this device registered, per
- * wallet. `setUp` compares an existing escrow secret against it, so a secret
+ * wallet. `setup` compares an existing escrow secret against it, so a secret
  * registered by someone else (a compromised Auth API) is not sealed into the
  * vault.
  */

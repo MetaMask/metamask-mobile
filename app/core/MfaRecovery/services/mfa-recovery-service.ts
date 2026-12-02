@@ -148,7 +148,7 @@ export interface MfaRecoveryRunIdentifiers {
 
 /**
  * Runs MFA recovery flows against the escrow and the TOPRF nodes. Methods that
- * need the user verified (`prepareRun`, `setUp`, `addIdentifiers`,
+ * need the user verified (`prepareRun`, `setup`, `addIdentifiers`,
  * `removeIdentifier`, `openRecoverySession`, `mintAal2Token`) require the
  * caller to have verified the user first.
  */
@@ -160,7 +160,7 @@ export class MfaRecoveryService {
   readonly #recoverySecretHashStore: RecoverySecretHashStore;
 
   #localLock: Promise<void> = Promise.resolve();
-  #setUpInFlight = false;
+  #setupInFlight = false;
 
   constructor(options: MfaRecoveryServiceOptions) {
     this.#messenger = options.messenger;
@@ -380,13 +380,13 @@ export class MfaRecoveryService {
    * The caller must verify the user first.
    *
    * @throws {MfaRecoveryControllerError} `setup_in_progress` when another
-   * setUp call on this device is still running.
+   * setup call on this device is still running.
    */
-  async setUp({
+  async setup({
     approvalOperation,
     requirePasskey = false,
   }: MfaRecoverySetupOptions): Promise<MfaRecoverySetupResult> {
-    if (this.#setUpInFlight) {
+    if (this.#setupInFlight) {
       throw new MfaRecoveryControllerError(
         'MFA recovery setup is already in progress',
         'setup_in_progress',
@@ -396,15 +396,15 @@ export class MfaRecoveryService {
       return 'already_enabled';
     }
 
-    this.#setUpInFlight = true;
+    this.#setupInFlight = true;
     try {
-      return await this.#runSetUp(approvalOperation, requirePasskey);
+      return await this.#runSetup(approvalOperation, requirePasskey);
     } finally {
-      this.#setUpInFlight = false;
+      this.#setupInFlight = false;
     }
   }
 
-  async #runSetUp(
+  async #runSetup(
     approvalOperation: MfaRecoverySetupOptions['approvalOperation'],
     requirePasskey: boolean,
   ): Promise<MfaRecoverySetupResult> {
@@ -448,7 +448,7 @@ export class MfaRecoveryService {
           // for version 1, which Cubist rejects. Reconcile any newly trusted
           // identifiers (such as a passkey enrolled since that attempt) before
           // sealing the vault.
-          Logger.log('MfaRecovery setUp: reading existing secret', { epoch });
+          Logger.log('MfaRecovery setup: reading existing secret', { epoch });
           ({ recoverySecret } = await this.readRecoverySecret(siweIdentifier));
           // Only this device's own secret may seal the vault, and identifiers
           // are not added to a record whose secret is refused.

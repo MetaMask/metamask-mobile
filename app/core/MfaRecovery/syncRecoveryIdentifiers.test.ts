@@ -46,7 +46,7 @@ function createService({
 } = {}) {
   const service = {
     getStatus: jest.fn().mockReturnValue(status),
-    setUp: jest.fn().mockResolvedValue('enabled'),
+    setup: jest.fn().mockResolvedValue('enabled'),
     addIdentifiers: jest.fn().mockResolvedValue([]),
     getUnenrolledPasskeyIdentifiers: jest
       .fn()
@@ -104,7 +104,7 @@ describe('syncRecoveryAfterEnroll', () => {
 
     expect(verifyMfa).toHaveBeenCalledTimes(1);
     expect(verifyMfa.mock.invocationCallOrder[0]).toBeLessThan(
-      service.setUp.mock.invocationCallOrder[0],
+      service.setup.mock.invocationCallOrder[0],
     );
   });
 
@@ -113,8 +113,8 @@ describe('syncRecoveryAfterEnroll', () => {
 
     await syncRecoveryAfterEnroll('passkey', { verifyMfa });
 
-    expect(service.setUp).toHaveBeenCalledTimes(1);
-    expect(service.setUp).toHaveBeenCalledWith({
+    expect(service.setup).toHaveBeenCalledTimes(1);
+    expect(service.setup).toHaveBeenCalledWith({
       approvalOperation: PASSWORDLESS_RECOVERY_SETUP_OPERATION,
     });
     expect(service.addIdentifiers).not.toHaveBeenCalled();
@@ -128,7 +128,7 @@ describe('syncRecoveryAfterEnroll', () => {
       syncRecoveryAfterEnroll('passkey', { verifyMfa }),
     ).rejects.toThrow('verification cancelled');
 
-    expect(service.setUp).not.toHaveBeenCalled();
+    expect(service.setup).not.toHaveBeenCalled();
   });
 
   it('verifies the user once before adding a new passkey', async () => {
@@ -148,7 +148,7 @@ describe('syncRecoveryAfterEnroll', () => {
     await syncRecoveryAfterEnroll('passkey', { verifyMfa });
 
     expect(service.addIdentifiers).toHaveBeenCalledWith([NEW_PASSKEY]);
-    expect(service.setUp).not.toHaveBeenCalled();
+    expect(service.setup).not.toHaveBeenCalled();
   });
 
   it('adds every passkey Cubist does not have in one update', async () => {
@@ -181,7 +181,7 @@ describe('syncRecoveryAfterEnroll', () => {
 
     expect(verifyMfa).not.toHaveBeenCalled();
     expect(service.addIdentifiers).not.toHaveBeenCalled();
-    expect(service.setUp).not.toHaveBeenCalled();
+    expect(service.setup).not.toHaveBeenCalled();
   });
 
   it('does nothing for a non-passkey method once recovery is set up', async () => {
@@ -192,7 +192,7 @@ describe('syncRecoveryAfterEnroll', () => {
     expect(verifyMfa).not.toHaveBeenCalled();
     expect(service.getUnenrolledPasskeyIdentifiers).not.toHaveBeenCalled();
     expect(service.addIdentifiers).not.toHaveBeenCalled();
-    expect(service.setUp).not.toHaveBeenCalled();
+    expect(service.setup).not.toHaveBeenCalled();
   });
 
   it('propagates add failures to the caller', async () => {
@@ -206,7 +206,7 @@ describe('syncRecoveryAfterEnroll', () => {
 
   it('propagates setup failures to the caller', async () => {
     const service = createService({ status: 'NotEnabled' });
-    service.setUp.mockRejectedValue(new Error('setup failed'));
+    service.setup.mockRejectedValue(new Error('setup failed'));
 
     await expect(
       syncRecoveryAfterEnroll('totp', { verifyMfa }),
