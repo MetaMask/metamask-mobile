@@ -59,7 +59,9 @@ A few short GitHub-hosted jobs stay on `ubuntu-latest` on purpose and do not fol
 
 `jest-github-hosted-benchmark.yml` is a temporary study. It runs the unit, component view and integration suites on `ubuntu-latest` alongside `ci.yml`, on PRs and in the merge queue, to compare them with the Namespace jobs for the same commit. It is advisory: its jobs are prefixed `[benchmark]`, are not part of `Check all jobs pass`, and a failing Jest step does not fail the job. It shares the org's GitHub-hosted concurrency limit with every other MetaMask repo; if that limit causes queueing elsewhere, turn it off or sample.
 
-- `JEST_GITHUB_BENCHMARK` — unset or `all` runs it on every PR and merge queue run. `off` disables it. An integer `N` runs it only for PRs whose number is a multiple of `N` (`4` is about a quarter of PRs).
+To stop it, anyone with write access can disable the workflow from the Actions tab (or `gh workflow disable jest-github-hosted-benchmark.yml`). For finer control:
+
+- `JEST_GITHUB_BENCHMARK` — unset or `all` runs it on every PR and merge queue run. `off` disables it. An integer `N` runs it only for PRs whose number is a multiple of `N` (`4` is about a quarter of PRs). It is read as a repo variable first, then as a repo secret with the same name, for people who can manage secrets but not variables.
 - `JEST_GITHUB_BENCHMARK_SHARDS` — unit and view shard counts as `unit/view`. Defaults to `10/6`, the same as `ci.yml`.
 
 A manual dispatch always runs and accepts its own `shards` input.

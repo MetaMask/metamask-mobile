@@ -15,7 +15,8 @@ name: Jest GitHub-hosted benchmark
 # Controlled by repo Actions variables (see .github/CONTRIBUTING.md):
 #   JEST_GITHUB_BENCHMARK         unset or `all`: every PR and merge queue run.
 #                                 `off`: disabled. An integer N: PRs whose
-#                                 number is a multiple of N.
+#                                 number is a multiple of N. A repo secret with
+#                                 the same name is read when the variable is unset.
 #   JEST_GITHUB_BENCHMARK_SHARDS  `unit/view` shard counts, default `10/6`.
 on:
   pull_request:
@@ -59,7 +60,7 @@ jobs:
         shell: bash
         env:
           EVENT_NAME: ${{ github.event_name }}
-          MODE: ${{ vars.JEST_GITHUB_BENCHMARK || 'all' }}
+          MODE: ${{ vars.JEST_GITHUB_BENCHMARK || secrets.JEST_GITHUB_BENCHMARK || 'all' }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           MERGE_GROUP_REF: ${{ github.event.merge_group.head_ref }}
           SHARDS: ${{ inputs.shards || vars.JEST_GITHUB_BENCHMARK_SHARDS || '10/6' }}
