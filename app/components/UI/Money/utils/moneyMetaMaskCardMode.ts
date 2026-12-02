@@ -15,7 +15,9 @@ export type MoneyCardSetupView =
   | { kind: 'reconciling' }
   | { kind: 'kyc_under_review' }
   | { kind: 'provisioning' }
-  | { kind: 'action_required'; step: CardSetupStep };
+  | { kind: 'action_required'; step: CardSetupStep }
+  /** Has a card, but the provider asks the cardholder to verify again. */
+  | { kind: 'kyc_reverify' };
 
 const CARD_SETUP_POLL_INTERVAL_MS = 5_000;
 const CARD_SETUP_SLOW_POLL_INTERVAL_MS = 15_000;
@@ -39,11 +41,17 @@ export function deriveMoneyCardSetupView({
   hasProvisioningAlert,
   provisioningView,
   setupStep,
+  needsKycReverify = false,
 }: {
   hasProvisioningAlert: boolean;
   provisioningView: CardProvisioningView;
   setupStep: CardSetupStep | null;
+  needsKycReverify?: boolean;
 }): MoneyCardSetupView | null {
+  if (needsKycReverify) {
+    return { kind: 'kyc_reverify' };
+  }
+
   if (!hasProvisioningAlert) {
     return null;
   }

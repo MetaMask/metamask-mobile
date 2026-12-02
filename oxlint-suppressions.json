@@ -806,7 +806,7 @@
   },
   "app/components/UI/AssetOverview/Price/usePriceChartState.ts": {
     "typescript/prefer-nullish-coalescing": {
-      "count": 2
+      "count": 1
     },
     "typescript/unbound-method": {
       "count": 2
@@ -2197,7 +2197,7 @@
   },
   "app/components/UI/Bridge/hooks/useTokensWithBalance/index.ts": {
     "typescript/no-unnecessary-type-assertion": {
-      "count": 2
+      "count": 1
     },
     "typescript/prefer-nullish-coalescing": {
       "count": 2
@@ -3192,11 +3192,6 @@
       "count": 1
     }
   },
-  "app/components/UI/Card/hooks/useCardTransactionIndex.ts": {
-    "typescript/no-floating-promises": {
-      "count": 1
-    }
-  },
   "app/components/UI/Card/hooks/useCardTransactions.ts": {
     "typescript/promise-function-async": {
       "count": 1
@@ -3707,14 +3702,6 @@
       "count": 2
     }
   },
-  "app/components/UI/Charts/AdvancedChart/AdvancedChart.tsx": {
-    "typescript/no-floating-promises": {
-      "count": 1
-    },
-    "typescript/promise-function-async": {
-      "count": 1
-    }
-  },
   "app/components/UI/Charts/AdvancedChart/AdvancedChart.types.ts": {
     "typescript/no-base-to-string": {
       "count": 1
@@ -3790,16 +3777,6 @@
   },
   "app/components/UI/Charts/AdvancedChart/webview/src/core/loadLibrary.ts": {
     "typescript/promise-function-async": {
-      "count": 1
-    }
-  },
-  "app/components/UI/Charts/AdvancedChart/webview/src/features/indicators/__tests__/legend.test.ts": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 60
-    }
-  },
-  "app/components/UI/Charts/AdvancedChart/webview/src/features/indicators/index.ts": {
-    "typescript/no-floating-promises": {
       "count": 1
     }
   },
@@ -4192,9 +4169,6 @@
     }
   },
   "app/components/UI/Earn/Views/EarnLendingDepositConfirmationView/index.tsx": {
-    "typescript/no-floating-promises": {
-      "count": 1
-    },
     "typescript/no-misused-promises": {
       "count": 1
     },
@@ -5160,11 +5134,6 @@
       "count": 1
     }
   },
-  "app/components/UI/Money/Views/MoneyHomeView/MoneyHomeView.test.tsx": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 29
-    }
-  },
   "app/components/UI/Money/Views/MoneyHomeView/MoneyHomeView.tsx": {
     "typescript/no-misused-promises": {
       "count": 3
@@ -5477,11 +5446,6 @@
   "app/components/UI/Money/hooks/useMoneyTransactionDisplayInfo.ts": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 2
-    }
-  },
-  "app/components/UI/Money/hooks/useMoneyTransactionStatus.test.ts": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 1
     }
   },
   "app/components/UI/Money/hooks/useMoneyTransactionStatus.ts": {
@@ -7452,16 +7416,6 @@
       "count": 1
     },
     "typescript/restrict-template-expressions": {
-      "count": 1
-    }
-  },
-  "app/components/UI/Perps/hooks/usePerpsMarketForAsset.test.ts": {
-    "typescript/promise-function-async": {
-      "count": 1
-    }
-  },
-  "app/components/UI/Perps/hooks/usePerpsMarketForAsset.ts": {
-    "typescript/no-floating-promises": {
       "count": 1
     }
   },
@@ -9745,9 +9699,6 @@
   "app/components/UI/PredictNext/views/PredictEvent/internal/EventHeaders.tsx": {
     "typescript/no-unnecessary-boolean-literal-compare": {
       "count": 2
-    },
-    "typescript/prefer-nullish-coalescing": {
-      "count": 1
     }
   },
   "app/components/UI/PredictNext/views/PredictEvent/internal/EventMarketList.view.test.tsx": {
@@ -9770,11 +9721,6 @@
   },
   "app/components/UI/PredictNext/views/PredictEvent/internal/RulesBottomSheet.test.tsx": {
     "typescript/promise-function-async": {
-      "count": 1
-    }
-  },
-  "app/components/UI/PredictNext/views/PredictEvent/internal/RulesBottomSheet.tsx": {
-    "typescript/no-unnecessary-boolean-literal-compare": {
       "count": 1
     }
   },
@@ -9834,7 +9780,7 @@
   },
   "app/components/UI/PredictNext/views/PredictOrderFlow/internal/PredictOrderFlowSheet.tsx": {
     "typescript/no-misused-promises": {
-      "count": 2
+      "count": 1
     },
     "typescript/prefer-string-starts-ends-with": {
       "count": 1
@@ -10666,9 +10612,6 @@
     }
   },
   "app/components/UI/Ramp/Views/NativeFlow/KycProcessing.tsx": {
-    "typescript/no-floating-promises": {
-      "count": 3
-    },
     "typescript/no-misused-promises": {
       "count": 2
     },
@@ -10709,9 +10652,6 @@
     }
   },
   "app/components/UI/Ramp/Views/NativeFlow/OtpCode.tsx": {
-    "typescript/no-floating-promises": {
-      "count": 2
-    },
     "typescript/no-misused-promises": {
       "count": 3
     },
@@ -13708,9 +13648,6 @@
     }
   },
   "app/components/UI/TokenDetails/hooks/useTokenAtomicActions.ts": {
-    "typescript/no-floating-promises": {
-      "count": 1
-    },
     "typescript/no-unnecessary-type-assertion": {
       "count": 2
     },
@@ -14848,7 +14785,7 @@
   },
   "app/components/Views/BrowserTab/BrowserTab.tsx": {
     "typescript/no-floating-promises": {
-      "count": 16
+      "count": 4
     },
     "typescript/no-misused-promises": {
       "count": 9
@@ -16123,7 +16060,7 @@
   },
   "app/components/Views/Onboarding/index.test.tsx": {
     "typescript/await-thenable": {
-      "count": 42
+      "count": 34
     },
     "typescript/no-unnecessary-type-assertion": {
       "count": 3
@@ -17384,9 +17321,6 @@
     },
     "typescript/prefer-nullish-coalescing": {
       "count": 1
-    },
-    "typescript/promise-function-async": {
-      "count": 3
     }
   },
   "app/components/Views/SocialLeaderboard/ProfileOnboarding/SocialProfileOnboardingView.view.test.tsx": {
@@ -19508,11 +19442,6 @@
       "count": 2
     }
   },
-  "app/components/Views/confirmations/hooks/transactions/useTransactionConfirm.test.ts": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 4
-    }
-  },
   "app/components/Views/confirmations/hooks/transactions/useTransactionConfirm.ts": {
     "typescript/prefer-nullish-coalescing": {
       "count": 1
@@ -20788,7 +20717,7 @@
       "count": 2
     },
     "typescript/prefer-readonly": {
-      "count": 2
+      "count": 1
     },
     "typescript/promise-function-async": {
       "count": 1
@@ -20832,7 +20761,7 @@
   },
   "app/core/Engine/controllers/assets-controller/assets-controller-init.test.ts": {
     "typescript/no-unnecessary-type-assertion": {
-      "count": 6
+      "count": 5
     },
     "typescript/promise-function-async": {
       "count": 1
@@ -21293,11 +21222,6 @@
       "count": 1
     }
   },
-  "app/core/Engine/controllers/tokens-controller-init.ts": {
-    "typescript/unbound-method": {
-      "count": 1
-    }
-  },
   "app/core/Engine/controllers/transaction-controller/event-handlers/metrics.test.ts": {
     "typescript/no-floating-promises": {
       "count": 1
@@ -21497,11 +21421,9 @@
   },
   "app/core/Engine/wallet-init/keyrings.test.ts": {
     "typescript/no-unnecessary-type-assertion": {
-      "count": 5
-    }
-  },
-  "app/core/Engine/wallet-init/keyrings.ts": {
-    "typescript/no-floating-promises": {
+      "count": 1
+    },
+    "typescript/promise-function-async": {
       "count": 1
     }
   },

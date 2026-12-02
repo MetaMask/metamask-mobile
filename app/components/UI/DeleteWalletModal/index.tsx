@@ -222,7 +222,7 @@ const DeleteWalletModal: React.FC = () => {
               },
               testID: ForgotPasswordModalSelectorsIDs.RESET_WALLET_BUTTON,
             }}
-            twClassName="pt-4"
+            className="pt-4"
           />
         </>
       ) : (
@@ -282,9 +282,9 @@ const DeleteWalletModal: React.FC = () => {
               size: ButtonSize.Lg,
               isDisabled: isDeletingWallet,
               testID: ForgotPasswordModalSelectorsIDs.CANCEL_BUTTON,
-              twClassName: 'mt-4',
+              className: 'mt-4',
             }}
-            twClassName="pt-6 flex-col-reverse"
+            className="flex-col-reverse pt-6"
           />
         </>
       )}

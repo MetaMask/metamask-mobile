@@ -85,7 +85,7 @@ const HeaderStandardGlass = ({
         {...props}
         onLayout={onLayout}
         style={glassPaddingStyle}
-        twClassName={twClassName}
+        className={twClassName}
       />
     );
   }
@@ -101,7 +101,7 @@ const HeaderStandardGlass = ({
       <HeaderStandard
         {...props}
         style={glassPaddingStyle}
-        twClassName={twClassName}
+        className={twClassName}
         startAccessory={resolveStartAccessoryGlass(props)}
         endAccessory={resolveEndAccessoryGlass(props)}
       />

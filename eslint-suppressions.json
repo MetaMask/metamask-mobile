@@ -592,11 +592,6 @@
       "count": 1
     }
   },
-  "app/components/UI/PredictNext/views/PredictHome/internal/PortfolioActions.tsx": {
-    "design-system/spacing-grid": {
-      "count": 1
-    }
-  },
   "app/components/UI/PredictNext/views/PredictOrderFlow/PredictOrderFlow.view.test.tsx": {
     "component-view/no-restricted-syntax": {
       "count": 2
@@ -653,11 +648,6 @@
     }
   },
   "app/components/UI/Ramp/Aggregator/components/Quote/Quote.styles.ts": {
-    "design-system/spacing-grid": {
-      "count": 1
-    }
-  },
-  "app/components/UI/Ramp/Aggregator/components/RegionAlert.tsx": {
     "design-system/spacing-grid": {
       "count": 1
     }
@@ -779,6 +769,11 @@
   },
   "app/components/UI/SkipAccountSecurityModal/index.js": {
     "design-system/spacing-grid": {
+      "count": 1
+    }
+  },
+  "app/components/UI/SocialFeed/components/PositionCardShell.test.tsx": {
+    "@metamask/design-tokens/color-no-hex": {
       "count": 1
     }
   },
@@ -1206,6 +1201,11 @@
   "app/components/Views/confirmations/components/info/custom-amount-info/custom-amount-info.styles.ts": {
     "design-system/spacing-grid": {
       "count": 3
+    }
+  },
+  "app/components/Views/confirmations/components/info/typed-sign-v3v4/simulation/typed-sign-permit/typed-sign-permit.test.tsx": {
+    "@metamask/design-tokens/color-no-hex": {
+      "count": 1
     }
   },
   "app/components/Views/confirmations/components/info/typed-sign-v3v4/simulation/typed-sign-permit/typed-sign-permit.tsx": {

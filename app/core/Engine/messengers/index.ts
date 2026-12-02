@@ -91,10 +91,6 @@ import {
 import { getNftControllerMessenger } from './nft-controller-messenger';
 import { getNftDetectionControllerMessenger } from './nft-detection-controller-messenger';
 import {
-  getTokensControllerInitMessenger,
-  getTokensControllerMessenger,
-} from './tokens-controller-messenger';
-import {
   getSmartTransactionsControllerMessenger,
   getSmartTransactionsControllerInitMessenger,
 } from './smart-transactions-controller-messenger';
@@ -161,6 +157,7 @@ import {
 } from './chomp-api-service-messenger';
 import { getMoneyAccountUpgradeControllerMessenger } from './money-account-upgrade-controller-messenger';
 import { getMoneyAccountLifecycleControllerMessenger } from './money-account-lifecycle-controller-messenger';
+import { getMfaRecoveryControllerMessenger } from './mfa-recovery-controller-messenger';
 
 /**
  * The messenger factories for the messenger clients that have been modularized.
@@ -201,10 +198,6 @@ export const MESSENGER_FACTORIES = {
   NftController: {
     getMessenger: getNftControllerMessenger,
     getInitMessenger: noop,
-  },
-  TokensController: {
-    getMessenger: getTokensControllerMessenger,
-    getInitMessenger: getTokensControllerInitMessenger,
   },
   NftDetectionController: {
     getMessenger: getNftDetectionControllerMessenger,
@@ -526,6 +519,10 @@ export const MESSENGER_FACTORIES = {
   },
   MoneyAccountLifecycleController: {
     getMessenger: getMoneyAccountLifecycleControllerMessenger,
+    getInitMessenger: noop,
+  },
+  MfaRecoveryController: {
+    getMessenger: getMfaRecoveryControllerMessenger,
     getInitMessenger: noop,
   },
 } as const;
