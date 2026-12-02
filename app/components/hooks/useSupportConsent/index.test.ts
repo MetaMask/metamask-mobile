@@ -30,13 +30,13 @@ describe('useSupportConsent', () => {
 
     result.current.openSupportWithConsent(
       mockOpen,
-      'https://support.metamask.io/',
+      'https://support.metamask.com/',
     );
 
     expect(navigateToSupportConsent).toHaveBeenCalledWith(
       mockNavigation,
       mockOpen,
-      'https://support.metamask.io/',
+      'https://support.metamask.com/',
       undefined,
     );
   });
@@ -60,14 +60,14 @@ describe('useSupportConsent', () => {
 
     result.current.openSupportWithConsent(
       mockOpen,
-      'https://support.metamask.io/',
+      'https://support.metamask.com/',
       mockOnOpenSupport,
     );
 
     expect(navigateToSupportConsent).toHaveBeenCalledWith(
       mockNavigation,
       mockOpen,
-      'https://support.metamask.io/',
+      'https://support.metamask.com/',
       mockOnOpenSupport,
     );
   });

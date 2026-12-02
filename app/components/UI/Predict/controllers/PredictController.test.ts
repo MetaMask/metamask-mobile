@@ -53,6 +53,8 @@ import {
 import type { PredictFeatureFlags } from '../types/flags';
 
 import { PREDICT_ERROR_CODES } from '../constants/errors';
+import { selectPredictBalanceByAddress } from '../selectors/predictController';
+import { formatPrice } from '../utils/format';
 import { PredictEventValues } from '../constants/eventNames';
 import {
   COLLATERAL_ONRAMP_ADDRESS,
@@ -12876,42 +12878,67 @@ describe('PredictController', () => {
       );
     });
 
-    it('results in NaN balance when parsing invalid spentAmount', async () => {
-      const preview = createMockOrderPreview({ side: Side.BUY });
-      const mockResult = {
-        success: true as const,
-        response: {
-          id: 'order-123',
-          spentAmount: 'invalid',
-          receivedAmount: '100',
-        },
-      };
-      mockPolymarketProvider.placeOrder.mockResolvedValue(mockResult);
+    it.each(['', ' ', 'not-a-number', 'NaN', '0'])(
+      'keeps previous finite balance when BUY spentAmount is %j',
+      async (spentAmount) => {
+        const preview = createMockOrderPreview({ side: Side.BUY });
+        const mockResult = {
+          success: true as const,
+          response: {
+            id: 'order-123',
+            spentAmount,
+            receivedAmount: '100',
+          },
+        };
+        mockPolymarketProvider.placeOrder.mockResolvedValue(mockResult);
+        const now = Date.now();
+        jest.setSystemTime(now);
+        const initialValidUntil = now + 500;
 
-      await withController(
-        async ({ controller }) => {
-          // Act
-          await controller.placeOrder({
-            preview,
-          });
+        await withController(
+          async ({ controller }) => {
+            await controller.placeOrder({
+              preview,
+            });
 
-          // Assert - parseFloat('invalid') returns NaN
-          const updatedBalance =
-            controller.state.balances[
-              '0x1234567890123456789012345678901234567890'
-            ];
-          expect(updatedBalance.balance).toBeNaN();
-        },
-        {
-          state: {
-            balances: {
-              '0x1234567890123456789012345678901234567890':
-                createMockPredictBalance({ balance: 1000 }),
+            const address = '0x1234567890123456789012345678901234567890';
+            const updatedBalance = controller.state.balances[address];
+            expect(updatedBalance).toEqual({
+              balance: 1000,
+              validUntil: initialValidUntil,
+            });
+
+            const balanceAfterOrder = await controller.getBalance({});
+            expect(balanceAfterOrder).toBe(1000);
+            expect(mockPolymarketProvider.getBalance).not.toHaveBeenCalled();
+            expect(formatPrice(balanceAfterOrder)).toBe('$1,000');
+            expect(
+              formatPrice(
+                selectPredictBalanceByAddress(
+                  {
+                    engine: {
+                      backgroundState: { PredictController: controller.state },
+                    },
+                  } as any,
+                  address,
+                ),
+              ),
+            ).toBe('$1,000');
+          },
+          {
+            state: {
+              balances: {
+                '0x1234567890123456789012345678901234567890':
+                  createMockPredictBalance({
+                    balance: 1000,
+                    validUntil: initialValidUntil,
+                  }),
+              },
             },
           },
-        },
-      );
-    });
+        );
+      },
+    );
 
     it('does not update balance when provider.placeOrder fails', async () => {
       const preview = createMockOrderPreview({ side: Side.BUY });
@@ -12946,79 +12973,229 @@ describe('PredictController', () => {
       );
     });
 
-    it('results in NaN balance when spentAmount is empty for BUY orders', async () => {
-      const preview = createMockOrderPreview({ side: Side.BUY });
-      const mockResult = {
-        success: true as const,
-        response: {
-          id: 'order-123',
-          spentAmount: '',
-          receivedAmount: '100',
-        },
-      };
-      mockPolymarketProvider.placeOrder.mockResolvedValue(mockResult);
+    it.each(['', ' ', 'not-a-number', 'NaN', '0'])(
+      'keeps previous finite balance when SELL receivedAmount is %j',
+      async (receivedAmount) => {
+        const preview = createMockOrderPreview({ side: Side.SELL });
+        const mockResult = {
+          success: true as const,
+          response: {
+            id: 'order-123',
+            spentAmount: '100',
+            receivedAmount,
+          },
+        };
+        mockPolymarketProvider.placeOrder.mockResolvedValue(mockResult);
+        const now = Date.now();
+        jest.setSystemTime(now);
+        const initialValidUntil = now + 500;
 
-      await withController(
-        async ({ controller }) => {
-          // Act
-          await controller.placeOrder({
-            preview,
-          });
+        await withController(
+          async ({ controller }) => {
+            await controller.placeOrder({
+              preview,
+            });
 
-          // Assert - parseFloat('') returns NaN, so balance becomes NaN
-          const updatedBalance =
-            controller.state.balances[
-              '0x1234567890123456789012345678901234567890'
-            ];
-          expect(updatedBalance.balance).toBeNaN();
-        },
-        {
-          state: {
-            balances: {
-              '0x1234567890123456789012345678901234567890':
-                createMockPredictBalance({ balance: 1000 }),
+            const address = '0x1234567890123456789012345678901234567890';
+            const updatedBalance = controller.state.balances[address];
+            expect(updatedBalance).toEqual({
+              balance: 500,
+              validUntil: initialValidUntil,
+            });
+
+            const balanceAfterOrder = await controller.getBalance({});
+            expect(balanceAfterOrder).toBe(500);
+            expect(mockPolymarketProvider.getBalance).not.toHaveBeenCalled();
+            expect(formatPrice(balanceAfterOrder)).toBe('$500');
+          },
+          {
+            state: {
+              balances: {
+                '0x1234567890123456789012345678901234567890':
+                  createMockPredictBalance({
+                    balance: 500,
+                    validUntil: initialValidUntil,
+                  }),
+              },
             },
           },
-        },
-      );
-    });
+        );
+      },
+    );
 
-    it('results in NaN balance when receivedAmount is empty for SELL orders', async () => {
-      const preview = createMockOrderPreview({ side: Side.SELL });
-      const mockResult = {
-        success: true as const,
-        response: {
-          id: 'order-123',
-          spentAmount: '100',
-          receivedAmount: '',
+    it.each([
+      {
+        side: Side.BUY,
+        fees: {
+          metamaskFee: 0,
+          providerFee: 0,
+          totalFee: Number.NaN,
+          totalFeePercentage: 0,
+          collector: '0x100c7b833bbd604a77890783439bbb9d65e31de7' as const,
         },
-      };
-      mockPolymarketProvider.placeOrder.mockResolvedValue(mockResult);
-
-      await withController(
-        async ({ controller }) => {
-          // Act
-          await controller.placeOrder({
-            preview,
-          });
-
-          // Assert - parseFloat('') returns NaN, so balance becomes NaN
-          const updatedBalance =
-            controller.state.balances[
-              '0x1234567890123456789012345678901234567890'
-            ];
-          expect(updatedBalance.balance).toBeNaN();
+      },
+      {
+        side: Side.BUY,
+        fees: {
+          metamaskFee: 0,
+          providerFee: 0,
+          totalFee: Number.POSITIVE_INFINITY,
+          totalFeePercentage: 0,
+          collector: '0x100c7b833bbd604a77890783439bbb9d65e31de7' as const,
         },
-        {
-          state: {
-            balances: {
-              '0x1234567890123456789012345678901234567890':
-                createMockPredictBalance({ balance: 500 }),
+      },
+      {
+        side: Side.BUY,
+        fees: {
+          metamaskFee: 0,
+          providerFee: 0,
+          totalFee: Number.NEGATIVE_INFINITY,
+          totalFeePercentage: 0,
+          collector: '0x100c7b833bbd604a77890783439bbb9d65e31de7' as const,
+        },
+      },
+      {
+        side: Side.SELL,
+        fees: {
+          metamaskFee: 0,
+          providerFee: 0,
+          totalFee: Number.NaN,
+          marketFee: 0,
+          totalFeePercentage: 0,
+          collector: '0x100c7b833bbd604a77890783439bbb9d65e31de7' as const,
+        },
+      },
+      {
+        side: Side.SELL,
+        fees: {
+          metamaskFee: 0,
+          providerFee: 0,
+          totalFee: 0,
+          marketFee: Number.NaN,
+          totalFeePercentage: 0,
+          collector: '0x100c7b833bbd604a77890783439bbb9d65e31de7' as const,
+        },
+      },
+      {
+        side: Side.SELL,
+        fees: {
+          metamaskFee: 0,
+          providerFee: 0,
+          totalFee: Number.POSITIVE_INFINITY,
+          marketFee: 0,
+          totalFeePercentage: 0,
+          collector: '0x100c7b833bbd604a77890783439bbb9d65e31de7' as const,
+        },
+      },
+      {
+        side: Side.SELL,
+        fees: {
+          metamaskFee: 0,
+          providerFee: 0,
+          totalFee: 0,
+          marketFee: Number.NEGATIVE_INFINITY,
+          totalFeePercentage: 0,
+          collector: '0x100c7b833bbd604a77890783439bbb9d65e31de7' as const,
+        },
+      },
+    ])(
+      'skips optimistic balance update when fee operands produce non-finite balance ($side, $fees)',
+      async ({ side, fees }) => {
+        const preview = createMockOrderPreview({ side, fees });
+        const mockResult = {
+          success: true as const,
+          response: {
+            id: 'order-123',
+            spentAmount: '50',
+            receivedAmount: '50',
+          },
+        };
+        mockPolymarketProvider.placeOrder.mockResolvedValue(mockResult);
+        const now = Date.now();
+        jest.setSystemTime(now);
+        const initialValidUntil = now + 500;
+
+        await withController(
+          async ({ controller }) => {
+            await controller.placeOrder({
+              preview,
+            });
+
+            const address = '0x1234567890123456789012345678901234567890';
+            expect(controller.state.balances[address]).toEqual({
+              balance: 1000,
+              validUntil: initialValidUntil,
+            });
+            const balanceAfterOrder = await controller.getBalance({});
+            expect(balanceAfterOrder).toBe(1000);
+            expect(formatPrice(balanceAfterOrder)).toBe('$1,000');
+          },
+          {
+            state: {
+              balances: {
+                '0x1234567890123456789012345678901234567890':
+                  createMockPredictBalance({
+                    balance: 1000,
+                    validUntil: initialValidUntil,
+                  }),
+              },
             },
           },
-        },
-      );
-    });
+        );
+      },
+    );
+
+    it.each([
+      { side: Side.BUY, poisonedBalance: Number.NaN },
+      { side: Side.BUY, poisonedBalance: Number.POSITIVE_INFINITY },
+      { side: Side.SELL, poisonedBalance: Number.NaN },
+      { side: Side.SELL, poisonedBalance: Number.POSITIVE_INFINITY },
+    ])(
+      'skips optimistic update when cached baseline balance is non-finite ($side, $poisonedBalance)',
+      async ({ side, poisonedBalance }) => {
+        const preview = createMockOrderPreview({ side });
+        const mockResult = {
+          success: true as const,
+          response: {
+            id: 'order-123',
+            spentAmount: '50',
+            receivedAmount: '100',
+          },
+        };
+        mockPolymarketProvider.placeOrder.mockResolvedValue(mockResult);
+        const now = Date.now();
+        jest.setSystemTime(now);
+        const initialValidUntil = now + 500;
+
+        await withController(
+          async ({ controller }) => {
+            await controller.placeOrder({
+              preview,
+            });
+
+            const updatedBalance =
+              controller.state.balances[
+                '0x1234567890123456789012345678901234567890'
+              ];
+            expect(updatedBalance.validUntil).toBe(initialValidUntil);
+            expect(Object.is(updatedBalance.balance, poisonedBalance)).toBe(
+              true,
+            );
+          },
+          {
+            state: {
+              balances: {
+                '0x1234567890123456789012345678901234567890':
+                  createMockPredictBalance({
+                    balance: poisonedBalance,
+                    validUntil: initialValidUntil,
+                  }),
+              },
+            },
+          },
+        );
+      },
+    );
   });
 
   describe('getBalance - caching behavior', () => {
@@ -13119,6 +13296,95 @@ describe('PredictController', () => {
         },
       );
     });
+
+    it.each([Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY])(
+      'ignores non-finite cached balance (%s) and fetches a fresh balance',
+      async (poisonedBalance) => {
+        const now = Date.now();
+        jest.setSystemTime(now);
+        mockPolymarketProvider.getBalance.mockResolvedValue(2000);
+
+        await withController(
+          async ({ controller }) => {
+            const result = await controller.getBalance({});
+
+            expect(result).toBe(2000);
+            expect(mockPolymarketProvider.getBalance).toHaveBeenCalledTimes(1);
+            expect(
+              controller.state.balances[
+                '0x1234567890123456789012345678901234567890'
+              ],
+            ).toEqual({
+              balance: 2000,
+              validUntil: now + 1000,
+            });
+          },
+          {
+            state: {
+              balances: {
+                '0x1234567890123456789012345678901234567890':
+                  createMockPredictBalance({
+                    balance: poisonedBalance,
+                    validUntil: now + 500,
+                  }),
+              },
+            },
+          },
+        );
+      },
+    );
+
+    it.each([Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY])(
+      'rejects and does not cache when provider.getBalance resolves non-finite (%s)',
+      async (badBalance) => {
+        const now = Date.now();
+        jest.setSystemTime(now);
+        mockPolymarketProvider.getBalance.mockResolvedValue(badBalance);
+        const address = '0x1234567890123456789012345678901234567890';
+
+        await withController(
+          async ({ controller }) => {
+            await expect(controller.getBalance({})).rejects.toThrow(
+              `Invalid Predict balance returned by provider: ${badBalance}`,
+            );
+
+            expect(controller.state.balances[address]).toEqual({
+              balance: 1500,
+              validUntil: now - 100,
+            });
+            expect(
+              formatPrice(
+                selectPredictBalanceByAddress(
+                  {
+                    engine: {
+                      backgroundState: { PredictController: controller.state },
+                    },
+                  } as any,
+                  address,
+                ),
+              ),
+            ).toBe('$1,500');
+          },
+          {
+            state: {
+              balances: {
+                [address]: createMockPredictBalance({
+                  balance: 1500,
+                  validUntil: now - 100,
+                }),
+              },
+            },
+          },
+        );
+
+        await withController(async ({ controller }) => {
+          await expect(controller.getBalance({})).rejects.toThrow(
+            `Invalid Predict balance returned by provider: ${badBalance}`,
+          );
+          expect(controller.state.balances[address]).toBeUndefined();
+        });
+      },
+    );
 
     it('fetches explicit address balance when no selected EVM account exists', async () => {
       const explicitAddress = '0x2222222222222222222222222222222222222222';

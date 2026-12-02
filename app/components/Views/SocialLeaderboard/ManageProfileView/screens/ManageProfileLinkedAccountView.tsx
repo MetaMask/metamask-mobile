@@ -137,7 +137,7 @@ const ManageProfileLinkedAccountView: React.FC = () => {
             name={IconName.Info}
             size={IconSize.Sm}
             color={IconColor.IconAlternative}
-            twClassName="mt-0.5"
+            className="mt-0.5"
           />
           <Text
             variant={TextVariant.BodySm}
