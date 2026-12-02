@@ -225,6 +225,7 @@ import {
   MyProfileView,
   FollowConnectionsView,
   ProfilesToFollowView,
+  TraderSearchView,
   ManageProfileView,
   ManageProfileTextEditorView,
   ManageProfileTradingActivityView,
@@ -1651,6 +1652,11 @@ const MainNavigator = () => {
           <NativeStack.Screen
             name={Routes.SOCIAL.PROFILES_TO_FOLLOW}
             component={ProfilesToFollowView}
+            options={{ headerShown: false, ...slideFromRightNativeOptions }}
+          />
+          <NativeStack.Screen
+            name={Routes.SOCIAL.TRADER_SEARCH}
+            component={TraderSearchView}
             options={{ headerShown: false, ...slideFromRightNativeOptions }}
           />
           <NativeStack.Screen
