@@ -11,7 +11,7 @@ export const createBrowserDeeplinkIntent = ({
   url: string;
 }): DeeplinkIntent => ({
   target: {
-    type: 'home-tab',
+    type: 'main-stack',
     routeName: Routes.BROWSER.HOME,
     params: {
       screen: Routes.BROWSER.VIEW,

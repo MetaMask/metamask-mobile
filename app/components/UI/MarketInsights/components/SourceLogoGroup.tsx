@@ -40,7 +40,7 @@ const SourceLogoGroup: React.FC<SourceLogoGroupProps> = ({ sources }) => {
           }`}
         >
           {isXSourceUrl(source.url) ? (
-            <Box twClassName="h-4 w-4 items-center justify-center rounded-full">
+            <Box className="size-4 items-center justify-center rounded-full">
               <Icon
                 name={IconName.X}
                 size={IconSize.Sm}

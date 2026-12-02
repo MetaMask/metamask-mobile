@@ -1,5 +1,15 @@
 import React from 'react';
 import { PanResponder, Pressable } from 'react-native';
+import Animated, {
+  cancelAnimation,
+  Easing,
+  Extrapolation,
+  interpolate,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+  type SharedValue,
+} from 'react-native-reanimated';
 import {
   Box,
   BoxAlignItems,
@@ -21,6 +31,55 @@ import { MoneyEarningsViewTestIds } from './MoneyEarningsView.testIds';
 
 export const EARNINGS_CHART_HEIGHT = 200;
 const CHART_LEVEL_IDS = ['maximum', 'midpoint'] as const;
+const BAR_ANIMATION_DURATION = 500;
+const BAR_ANIMATION_STAGGER = 50;
+
+const AnimatedBox = Animated.createAnimatedComponent(Box);
+
+interface EarningsBarProps {
+  barHeight: number;
+  animationProgress: SharedValue<number>;
+  animationStart: number;
+  animationEnd: number;
+  shouldAnimate: boolean;
+  isSelected: boolean;
+  testID: string;
+  tw: ReturnType<typeof useTailwind>;
+}
+
+const EarningsBar = ({
+  barHeight,
+  animationProgress,
+  animationStart,
+  animationEnd,
+  shouldAnimate,
+  isSelected,
+  testID,
+  tw,
+}: EarningsBarProps): React.ReactElement => {
+  const animatedStyle = useAnimatedStyle(() => ({
+    height:
+      barHeight *
+      interpolate(
+        animationProgress.value,
+        [animationStart, animationEnd],
+        [0, 1],
+        Extrapolation.CLAMP,
+      ),
+  }));
+
+  return (
+    <AnimatedBox
+      testID={testID}
+      twClassName="w-1/2 max-w-7 bg-text-default"
+      style={[
+        tw.style({ height: shouldAnimate ? 0 : barHeight }),
+        animatedStyle,
+        isSelected ? undefined : tw.style('opacity-35'),
+      ]}
+    />
+  );
+};
 
 interface EarningsChartPlotProps {
   points: EarningsPoint[];
@@ -35,6 +94,9 @@ interface EarningsChartPlotProps {
   onPointPressOut: () => void;
   onPlotLayout: (width: number) => void;
   setScrollEnabled?: (enabled: boolean) => void;
+  isScreenTransitionComplete?: boolean;
+  shouldAnimateRange?: boolean;
+  onAnimationStart?: () => void;
 }
 
 const EarningsChartPlot = ({
@@ -50,19 +112,55 @@ const EarningsChartPlot = ({
   onPointPressOut,
   onPlotLayout,
   setScrollEnabled,
+  isScreenTransitionComplete = true,
+  shouldAnimateRange = true,
+  onAnimationStart,
 }: EarningsChartPlotProps): React.ReactElement => {
   const tw = useTailwind();
+  const animationProgress = useSharedValue(shouldAnimateRange ? 0 : 1);
+  const animationTotalDuration =
+    BAR_ANIMATION_DURATION +
+    Math.max(points.length - 1, 0) * BAR_ANIMATION_STAGGER;
+
+  React.useLayoutEffect(() => {
+    if (
+      !isScreenTransitionComplete ||
+      points.length === 0 ||
+      !shouldAnimateRange
+    ) {
+      return;
+    }
+
+    onAnimationStart?.();
+    animationProgress.value = 0;
+    animationProgress.value = withTiming(1, {
+      duration: animationTotalDuration,
+      easing: Easing.out(Easing.cubic),
+    });
+  }, [
+    animationProgress,
+    animationTotalDuration,
+    isScreenTransitionComplete,
+    onAnimationStart,
+    points.length,
+    shouldAnimateRange,
+  ]);
+
+  React.useEffect(
+    () => () => cancelAnimation(animationProgress),
+    [animationProgress],
+  );
 
   return (
     <Box
-      twClassName="relative"
+      className="relative"
       style={{ height: EARNINGS_CHART_HEIGHT }}
       testID={MoneyEarningsViewTestIds.CHART}
     >
       <Box
         {...panResponder.panHandlers}
         testID={MoneyEarningsViewTestIds.CHART_PLOT}
-        twClassName="absolute left-0 right-12 top-0 h-40"
+        className="absolute left-0 right-12 top-0 h-40"
         onLayout={({ nativeEvent: { layout } }) => onPlotLayout(layout.width)}
         onTouchStart={() => setScrollEnabled?.(false)}
         onTouchEnd={() => setScrollEnabled?.(true)}
@@ -81,7 +179,7 @@ const EarningsChartPlot = ({
         <Box
           flexDirection={BoxFlexDirection.Row}
           alignItems={BoxAlignItems.End}
-          twClassName="absolute bottom-0 left-0 right-0 h-40"
+          className="absolute inset-x-0 bottom-0 h-40"
         >
           {points.map((point, index) => {
             const isAvailable = isAvailableBucket(point);
@@ -92,6 +190,11 @@ const EarningsChartPlot = ({
               chartAmountUsd,
               chartMaximumUsd,
             );
+            const animationStart =
+              (index * BAR_ANIMATION_STAGGER) / animationTotalDuration;
+            const animationEnd =
+              (index * BAR_ANIMATION_STAGGER + BAR_ANIMATION_DURATION) /
+              animationTotalDuration;
             const dateLabel = formatPointDateRange(point, locale);
 
             return (
@@ -122,15 +225,15 @@ const EarningsChartPlot = ({
                 style={tw.style('h-full flex-1 items-center justify-end')}
               >
                 {isAvailable ? (
-                  <Box
+                  <EarningsBar
+                    barHeight={barHeight}
+                    animationProgress={animationProgress}
+                    animationStart={animationStart}
+                    animationEnd={animationEnd}
+                    shouldAnimate={shouldAnimateRange}
+                    isSelected={activeIndex === null || isSelected}
                     testID={MoneyEarningsViewTestIds.CHART_FILL(index)}
-                    twClassName="w-1/2 max-w-7 bg-text-default"
-                    style={[
-                      { height: barHeight },
-                      activeIndex !== null && !isSelected
-                        ? tw.style('opacity-35')
-                        : undefined,
-                    ]}
+                    tw={tw}
                   />
                 ) : null}
               </Pressable>
@@ -139,7 +242,7 @@ const EarningsChartPlot = ({
         </Box>
       </Box>
 
-      <Box twClassName="absolute bottom-0 left-0 right-12 h-10 flex-row">
+      <Box className="absolute bottom-0 left-0 right-12 h-10 flex-row">
         {points.map((point, index) => (
           <Text
             key={`x-label-${point.start}-${point.periodEndExclusive}`}
@@ -154,7 +257,7 @@ const EarningsChartPlot = ({
         ))}
       </Box>
 
-      <Box twClassName="absolute right-0 top-0 h-40 w-12">
+      <Box className="absolute right-0 top-0 h-40 w-12">
         {yAxisValuesUsd.map((valueUsd, index) => (
           <Text
             key={`y-label-${CHART_LEVEL_IDS[index]}`}
