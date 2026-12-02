@@ -257,7 +257,12 @@ const TokenListComponent = ({
     </Box>
   ) : (
     <Box className={'flex-1 bg-default'}>
-      <PullToRefresh refreshing={refreshing} onRefresh={onRefresh}>
+      <PullToRefresh
+        refreshing={refreshing}
+        onRefresh={onRefresh}
+        indicatorTopInset={16}
+        refreshControlTopInset={0}
+      >
         {({
           scrollProps,
           refreshControl: fallbackRefreshControl,

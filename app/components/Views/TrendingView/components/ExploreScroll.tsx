@@ -120,6 +120,8 @@ const ExploreScroll: React.FC<ExploreScrollProps> = ({
         refreshing={refreshing}
         onRefresh={onRefresh}
         isActive={isActive}
+        indicatorTopInset={16}
+        refreshControlTopInset={0}
         scrollViewProps={{
           testID,
           style: tw.style('flex-1 pt-3'),
