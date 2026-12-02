@@ -21,20 +21,6 @@ export const MANAGE_ACCOUNTS_IMPORTED_ACCOUNT_GROUP_ID = `keyring:Simple Key Pai
 /** Computed default name for the first Simple Key Pair group. */
 export const MANAGE_ACCOUNTS_IMPORTED_ACCOUNT_NAME = 'Imported Account 1';
 
-/** Address of the QR hardware account seeded by the QR-combo fixture. */
-export const MANAGE_ACCOUNTS_HARDWARE_ACCOUNT_ADDRESS =
-  '0x428f04e9ea21b31090d377f24501065cbb48512f';
-
-/**
- * Group ID `keyring:QR Hardware Wallet Device/<address>`. The account tree
- * is always recomputed at startup, so the fixture's seeded `/ethereum`
- * group ID is never valid at runtime.
- */
-export const MANAGE_ACCOUNTS_HARDWARE_ACCOUNT_GROUP_ID = `keyring:QR Hardware Wallet Device/${MANAGE_ACCOUNTS_HARDWARE_ACCOUNT_ADDRESS}`;
-
-/** Computed default name for the first QR hardware wallet group. */
-export const MANAGE_ACCOUNTS_HARDWARE_ACCOUNT_NAME = 'QR Account 1';
-
 /**
  * Only collision-free control name in the two-HD-keyring fixtures
  * (`withImportedHdKeyringAndTwoDefaultAccountsOneImportedHdAccountKeyringController`

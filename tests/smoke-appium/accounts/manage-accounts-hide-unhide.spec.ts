@@ -37,7 +37,8 @@ const ACCOUNT_2_GROUP_ID = `entropy:${DEFAULT_FIXTURE_HD_KEYRING_1_ID}/1`;
  * lives in `manage-accounts-delete-accounts.spec.ts`.
  *
  * Hardware accounts ARE hideable and are NOT removable from this screen
- * (product decision 2026-09-16); that hide-only gating is now covered by
+ * (product decision 2026-09-16). That hide-only gating needs only the seeded
+ * account tree, so it is covered by the component-view test
  * `app/components/Views/ManageAccounts/ManageAccounts.hardware.view.test.tsx`.
  */
 appiumTest.describe(SmokeAccounts('Manage accounts hide/unhide'), () => {

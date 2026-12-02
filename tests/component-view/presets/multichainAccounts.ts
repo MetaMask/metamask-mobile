@@ -40,7 +40,18 @@ export const MULTICHAIN_TEST_ACCOUNTS = {
     address: '0x6000000000000000000000000000000000000006',
     name: 'Account 3',
   },
+  qrHardwareAccount: {
+    id: 'qr-hardware-account-1',
+    address: '0x428f04e9ea21b31090d377f24501065cbb48512f',
+    name: 'QR Account 1',
+  },
 } as const;
+
+/**
+ * Runtime wallet ID for keyring-backed wallets:
+ * `toAccountWalletId('keyring', <keyring type>)`.
+ */
+const QR_HARDWARE_WALLET_ID = `keyring:${ExtendedKeyringTypes.qr}`;
 
 interface BuildMultichainAccountsFixtureOptions {
   includeSecondAccount?: boolean;
@@ -48,13 +59,14 @@ interface BuildMultichainAccountsFixtureOptions {
   includeSecondSrp?: boolean;
   includeImportedAccount?: boolean;
   /**
-   * Keyring type used for the imported account seeded by
-   * `includeImportedAccount`. Defaults to `ExtendedKeyringTypes.simple` (an
-   * imported private key); pass a hardware type such as
-   * `ExtendedKeyringTypes.qr` to model a hardware account in the
-   * `keyring:imported` wallet.
+   * Seeds a QR hardware wallet section. Runtime derives that section from the
+   * QR keyring — wallet ID `keyring:QR Hardware Wallet Device`, group ID
+   * `keyring:QR Hardware Wallet Device/<lower-cased address>`, wallet name
+   * 'QR' and group name 'QR Account 1' — but component-view tests write the
+   * computed tree into `AccountTreeController` directly instead of running
+   * the controller's grouping.
    */
-  importedAccountKeyringType?: ExtendedKeyringTypes;
+  includeQrHardwareAccount?: boolean;
 }
 
 export interface MultichainAccountsFixture {
@@ -67,6 +79,7 @@ export interface MultichainAccountsFixture {
     secondSrpAccount1?: AccountGroupObject;
     secondSrpAccount2?: AccountGroupObject;
     importedAccount?: AccountGroupObject;
+    qrHardwareAccount?: AccountGroupObject;
   };
   wallets: Record<string, AccountWalletObject>;
 }
@@ -141,23 +154,50 @@ function createWallet(
   } as unknown as AccountWalletObject;
 }
 
-function createImportedWallet(
-  group: AccountGroupObject,
-  keyringType: ExtendedKeyringTypes,
-): AccountWalletObject {
+function createImportedWallet(group: AccountGroupObject): AccountWalletObject {
   return {
     id: 'keyring:imported',
     type: AccountWalletType.Keyring,
     metadata: {
       name: 'Imported Accounts',
       keyring: {
-        type: keyringType,
+        type: ExtendedKeyringTypes.simple,
       },
     },
     groups: {
       [group.id]: group,
     },
   } as unknown as AccountWalletObject;
+}
+
+/** Hardware wallet section; the wallet name is the controller's computed 'QR'. */
+function createQrHardwareWallet(
+  group: AccountGroupObject,
+): AccountWalletObject {
+  return {
+    id: QR_HARDWARE_WALLET_ID,
+    type: AccountWalletType.Keyring,
+    metadata: {
+      name: 'QR',
+      keyring: {
+        type: ExtendedKeyringTypes.qr,
+      },
+    },
+    groups: {
+      [group.id]: group,
+    },
+  } as unknown as AccountWalletObject;
+}
+
+/** Keyring type backing a seeded group. */
+function getKeyringTypeForGroup(groupId: string): ExtendedKeyringTypes {
+  if (groupId.startsWith(`${QR_HARDWARE_WALLET_ID}/`)) {
+    return ExtendedKeyringTypes.qr;
+  }
+
+  return groupId.startsWith('keyring:')
+    ? ExtendedKeyringTypes.simple
+    : ExtendedKeyringTypes.hd;
 }
 
 export function buildMultichainAccountsFixture(
@@ -168,7 +208,7 @@ export function buildMultichainAccountsFixture(
     includeActivityAccount = false,
     includeSecondSrp = false,
     includeImportedAccount = false,
-    importedAccountKeyringType = ExtendedKeyringTypes.simple,
+    includeQrHardwareAccount = false,
   } = options;
 
   const groups: MultichainAccountsFixture['groups'] = {
@@ -233,9 +273,17 @@ export function buildMultichainAccountsFixture(
       MULTICHAIN_TEST_ACCOUNTS.importedAccount.name,
       [MULTICHAIN_TEST_ACCOUNTS.importedAccount.id],
     );
-    wallets['keyring:imported'] = createImportedWallet(
-      groups.importedAccount,
-      importedAccountKeyringType,
+    wallets['keyring:imported'] = createImportedWallet(groups.importedAccount);
+  }
+
+  if (includeQrHardwareAccount) {
+    groups.qrHardwareAccount = createAccountGroup(
+      `${QR_HARDWARE_WALLET_ID}/${MULTICHAIN_TEST_ACCOUNTS.qrHardwareAccount.address}`,
+      MULTICHAIN_TEST_ACCOUNTS.qrHardwareAccount.name,
+      [MULTICHAIN_TEST_ACCOUNTS.qrHardwareAccount.id],
+    );
+    wallets[QR_HARDWARE_WALLET_ID] = createQrHardwareWallet(
+      groups.qrHardwareAccount,
     );
   }
 
@@ -257,9 +305,7 @@ export function buildMultichainAccountsFixture(
         ...accounts,
         [accountId]: createInternalAccount(
           accountSpec,
-          group.id.startsWith('keyring:')
-            ? importedAccountKeyringType
-            : ExtendedKeyringTypes.hd,
+          getKeyringTypeForGroup(group.id),
         ),
       };
     },
@@ -350,10 +396,24 @@ export function buildMultichainAccountsFixture(
               ...(includeImportedAccount
                 ? [
                     {
-                      type: importedAccountKeyringType,
+                      type: ExtendedKeyringTypes.simple,
                       accounts: [
                         MULTICHAIN_TEST_ACCOUNTS.importedAccount.address,
                       ],
+                    },
+                  ]
+                : []),
+              ...(includeQrHardwareAccount
+                ? [
+                    {
+                      type: ExtendedKeyringTypes.qr,
+                      accounts: [
+                        MULTICHAIN_TEST_ACCOUNTS.qrHardwareAccount.address,
+                      ],
+                      metadata: {
+                        id: 'qr',
+                        name: ExtendedKeyringTypes.qr,
+                      },
                     },
                   ]
                 : []),

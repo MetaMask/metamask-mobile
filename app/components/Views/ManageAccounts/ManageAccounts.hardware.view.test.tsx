@@ -1,11 +1,9 @@
 import '../../../../tests/component-view/mocks';
-import { waitFor } from '@testing-library/react-native';
+import { waitFor, within } from '@testing-library/react-native';
 import { describeForPlatforms } from '../../../../tests/component-view/platform';
 import { renderComponentViewScreen } from '../../../../tests/component-view/render';
 import { buildMultichainAccountsFixture } from '../../../../tests/component-view/presets/multichainAccounts';
-import type { DeepPartial } from '../../../util/test/renderWithProvider';
-import type { RootState } from '../../../reducers';
-import ExtendedKeyringTypes from '../../../constants/keyringTypes';
+import { strings } from '../../../../locales/i18n';
 import Routes from '../../../constants/navigation/Routes';
 import ManageAccounts from './ManageAccounts';
 import {
@@ -14,61 +12,65 @@ import {
   getManageAccountRowRemoveId,
 } from './ManageAccounts.testIds';
 
-const HW_WALLET_ID = 'keyring:imported';
-const HW_GROUP_ID = 'keyring:imported/0';
-const HW_ACCOUNT_NAME = 'QR Account 1';
-const SECOND_ACCOUNT_NAME = 'Account 2';
+/**
+ * Product decision 2026-09-16
+ * (docs/account-management/manage-accounts-screen.md): hardware wallet groups
+ * are hideable and are NOT removable from the Manage Accounts screen, so their
+ * row exposes the eye toggle only. The connected screen derives that variant
+ * from the wallet's keyring type, not from the row itself.
+ *
+ * Migrated from `tests/smoke-appium/accounts/manage-accounts-hide-unhide.spec.ts`
+ * ('renders hide-only controls for a QR hardware wallet account'). The Appium
+ * case only needed the seeded account tree, not a device boundary.
+ *
+ * Renders the connected screen directly, like the sibling
+ * `ManageAccountsView.view.test.tsx`, so this change does not touch the shared
+ * `tests/component-view/renderers/multichainAccounts.tsx`.
+ */
+describeForPlatforms('ManageAccounts hardware wallet rows', () => {
+  it('renders a hide toggle and no remove control for a QR hardware account', async () => {
+    // Arrange
+    const fixture = buildMultichainAccountsFixture({
+      includeQrHardwareAccount: true,
+    });
+    const qrGroup = fixture.groups.qrHardwareAccount;
+    const account2Group = fixture.groups.account2;
+    if (!qrGroup || !account2Group) {
+      throw new Error(
+        'QR hardware and second account groups missing from fixture',
+      );
+    }
 
-/** Seeds a QR hardware wallet account in the `keyring:imported` wallet. */
-const buildQrHardwareState = (): DeepPartial<RootState> => {
-  const fixture = buildMultichainAccountsFixture({
-    includeImportedAccount: true,
-    importedAccountKeyringType: ExtendedKeyringTypes.qr,
-  });
-  const state = structuredClone(fixture.state);
-
-  const group =
-    state.engine?.backgroundState?.AccountTreeController?.accountTree
-      ?.wallets?.[HW_WALLET_ID]?.groups?.[HW_GROUP_ID];
-
-  if (!group?.metadata) {
-    throw new Error(`Missing ${HW_GROUP_ID} group metadata in fixture state`);
-  }
-  group.metadata.name = HW_ACCOUNT_NAME;
-
-  return state;
-};
-
-describeForPlatforms('ManageAccounts hardware account', () => {
-  /**
-   * Replaces the Appium E2E test `renders hide-only controls for a QR hardware
-   * wallet account` (tests/smoke-appium/accounts/manage-accounts-hide-unhide.spec.ts).
-   *
-   * Product decision 2026-09-16: hardware wallet accounts are hideable and are
-   * NOT removable from this screen — the row exposes the eye toggle only.
-   */
-  it('renders hide-only controls for a QR hardware wallet account', async () => {
-    const state = buildQrHardwareState();
-
-    const { getAllByText, getByTestId, queryByTestId } =
+    const { getByTestId, getAllByText, queryByTestId } =
       renderComponentViewScreen(
         ManageAccounts,
         { name: Routes.MANAGE_ACCOUNTS_VIEW },
-        { state },
+        { state: fixture.state },
       );
 
-    await waitFor(() =>
-      expect(getByTestId(getManageAccountRowId(HW_GROUP_ID))).toBeOnTheScreen(),
-    );
+    // Act
+    await waitFor(() => {
+      expect(getByTestId(getManageAccountRowId(qrGroup.id))).toBeOnTheScreen();
+    });
 
-    expect(getAllByText(HW_ACCOUNT_NAME)).toHaveLength(1);
-    expect(getAllByText(SECOND_ACCOUNT_NAME, { exact: true })).toHaveLength(1);
-    expect(getByTestId(getManageAccountRowId(HW_GROUP_ID))).toBeOnTheScreen();
+    // Assert
+    const qrRow = getByTestId(getManageAccountRowId(qrGroup.id));
+    expect(within(qrRow).getByText(qrGroup.metadata.name)).toBeOnTheScreen();
+    // The Appium case also counted both groups once in the account list
+    // (`assertAccountCount(name, 1)`, the second one with an exact match).
+    expect(getAllByText('QR Account 1')).toHaveLength(1);
+    expect(getAllByText('Account 2', { exact: true })).toHaveLength(1);
     expect(
-      getByTestId(getManageAccountRowEyeToggleId(HW_GROUP_ID)),
+      getByTestId(getManageAccountRowId(account2Group.id)),
     ).toBeOnTheScreen();
+
+    const hideToggle = getByTestId(getManageAccountRowEyeToggleId(qrGroup.id));
+    expect(hideToggle).toBeOnTheScreen();
+    expect(hideToggle.props.accessibilityLabel).toBe(
+      strings('multichain_accounts.account_details.hide_account'),
+    );
     expect(
-      queryByTestId(getManageAccountRowRemoveId(HW_GROUP_ID)),
+      queryByTestId(getManageAccountRowRemoveId(qrGroup.id)),
     ).not.toBeOnTheScreen();
   });
 });

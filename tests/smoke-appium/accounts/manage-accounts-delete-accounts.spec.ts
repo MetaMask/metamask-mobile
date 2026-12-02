@@ -29,8 +29,9 @@ import {
  *
  * Hardware wallet accounts are NOT removable from this screen (product
  * decision 2026-09-16) — they expose a hide toggle only. Hideable vs
- * remove-only gating is pinned in `manage-accounts-hide-unhide.spec.ts` (hardware)
- * and `manage-accounts-remove-only-private-key.spec.ts` (imported).
+ * remove-only gating is pinned in
+ * `app/components/Views/ManageAccounts/ManageAccounts.hardware.view.test.tsx`
+ * (hardware) and `manage-accounts-remove-only-private-key.spec.ts` (imported).
  */
 appiumTest.describe(SmokeAccounts('Manage accounts delete'), () => {
   appiumTest(
