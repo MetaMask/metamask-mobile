@@ -1,7 +1,11 @@
-import { Box, SectionHeader } from '@metamask/design-system-react-native';
+import {
+  Box,
+  SectionDivider,
+  SectionHeader,
+} from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { useIsFocused, useNavigation } from '@react-navigation/native';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef } from 'react';
 import { ScrollView, View } from 'react-native';
 import Animated, {
   useAnimatedStyle,
@@ -22,6 +26,11 @@ import {
   POPULAR_TRADERS_DISPLAY_COUNT,
   usePopularTraders,
 } from '../hooks/usePopularTraders';
+import {
+  REMOVAL_STEP_MS,
+  useOrderedRemovalMotion,
+  type RemovalSlotMode,
+} from '../hooks/useOrderedRemovalMotion';
 // eslint-disable-next-line import-x/no-restricted-paths -- TODO(ADR-0020): route-isolation backlog
 import type { TopTrader } from '../../../../Homepage/Sections/TopTraders/types';
 import PopularTraderCard, {
@@ -39,48 +48,12 @@ const SKELETON_KEYS = Array.from(
 const POPULAR_TRADER_CARD_GAP = 12;
 const POPULAR_TRADER_SLOT_WIDTH =
   POPULAR_TRADER_CARD_WIDTH + POPULAR_TRADER_CARD_GAP;
-const RAIL_STEP_MS = 200;
 
-type RailPhase =
-  | { type: 'idle' }
-  | { type: 'exit'; id: string }
-  | { type: 'slide'; id: string }
-  | { type: 'enter'; id: string };
-
-type SlotMode = 'steady' | 'exit' | 'slide' | 'enter';
-
-const sameIds = (
-  left: readonly TopTrader[],
-  right: readonly TopTrader[],
-): boolean =>
-  left.length === right.length &&
-  left.every((trader, index) => trader.id === right[index]?.id);
-
-const sameRail = (
-  left: readonly TopTrader[],
-  right: readonly TopTrader[],
-): boolean =>
-  sameIds(left, right) &&
-  left.every(
-    (trader, index) => trader.isFollowing === right[index]?.isFollowing,
-  );
-
-/**
- * The cards that stay keep their order as a prefix of the target. Extras on
- * the target are replacements at the end. A restored trader in the middle is
- * not this shape, and the rail snaps instead of animating.
- */
-const isOrderedRemoval = (
-  current: readonly TopTrader[],
-  target: readonly TopTrader[],
-): boolean => {
-  const targetIds = new Set(target.map((trader) => trader.id));
-  const kept = current.filter((trader) => targetIds.has(trader.id));
-  return kept.every((trader, index) => target[index]?.id === trader.id);
-};
+const sameFollowState = (left: TopTrader, right: TopTrader): boolean =>
+  left.isFollowing === right.isFollowing;
 
 interface CarouselCardSlotProps {
-  mode: SlotMode;
+  mode: RemovalSlotMode;
   onFinished: () => void;
   children: React.ReactNode;
 }
@@ -117,15 +90,15 @@ const CarouselCardSlot: React.FC<CarouselCardSlotProps> = ({
     };
 
     if (mode === 'exit') {
-      opacity.value = withTiming(0, { duration: RAIL_STEP_MS }, finish);
-      scale.value = withTiming(0.8, { duration: RAIL_STEP_MS });
+      opacity.value = withTiming(0, { duration: REMOVAL_STEP_MS }, finish);
+      scale.value = withTiming(0.8, { duration: REMOVAL_STEP_MS });
     } else if (mode === 'slide') {
-      width.value = withTiming(0, { duration: RAIL_STEP_MS }, finish);
+      width.value = withTiming(0, { duration: REMOVAL_STEP_MS }, finish);
     } else {
       width.value = POPULAR_TRADER_SLOT_WIDTH;
       scale.value = 1;
       opacity.value = 0;
-      opacity.value = withTiming(1, { duration: RAIL_STEP_MS }, finish);
+      opacity.value = withTiming(1, { duration: REMOVAL_STEP_MS }, finish);
     }
 
     return (): void => {
@@ -181,87 +154,13 @@ const PopularTradersCarousel: React.FC = () => {
   } = usePopularTraders();
 
   const snap = reducedMotion || hardwareTier === 'LOW' || !isFocused;
-
-  const [displayed, setDisplayed] = useState(carouselTraders);
-  const [phase, setPhase] = useState<RailPhase>({ type: 'idle' });
-  const carouselRef = useRef(carouselTraders);
-  const displayedRef = useRef(displayed);
+  const { displayed, phase, finishPhase } = useOrderedRemovalMotion(
+    carouselTraders,
+    snap,
+    sameFollowState,
+  );
   const phaseRef = useRef(phase);
-  carouselRef.current = carouselTraders;
-  displayedRef.current = displayed;
   phaseRef.current = phase;
-
-  if (
-    phase.type === 'idle' &&
-    (snap || sameIds(displayed, carouselTraders)) &&
-    !sameRail(displayed, carouselTraders)
-  ) {
-    setDisplayed(carouselTraders);
-  }
-
-  const finishPhase = useCallback(() => {
-    const current = phaseRef.current;
-    const target = carouselRef.current;
-    if (current.type === 'exit') {
-      setPhase({ type: 'slide', id: current.id });
-      return;
-    }
-    if (current.type === 'slide') {
-      const without = displayedRef.current.filter(
-        (trader) => trader.id !== current.id,
-      );
-      const nextNew = target.find(
-        (trader) => !without.some((item) => item.id === trader.id),
-      );
-      if (nextNew) {
-        setDisplayed([...without, nextNew]);
-        setPhase({ type: 'enter', id: nextNew.id });
-      } else {
-        setDisplayed(without);
-        setPhase({ type: 'idle' });
-      }
-      return;
-    }
-    if (current.type === 'enter') {
-      setPhase({ type: 'idle' });
-    }
-  }, []);
-
-  useEffect(() => {
-    if (phase.type === 'idle') {
-      return;
-    }
-    const interrupted =
-      snap ||
-      (phase.type === 'enter'
-        ? !carouselTraders.some((trader) => trader.id === phase.id)
-        : carouselTraders.some((trader) => trader.id === phase.id));
-    if (interrupted) {
-      setPhase({ type: 'idle' });
-      setDisplayed(carouselTraders);
-    }
-  }, [carouselTraders, phase, snap]);
-
-  useEffect(() => {
-    if (phase.type !== 'idle' || snap) {
-      return;
-    }
-    if (sameIds(displayed, carouselTraders)) {
-      return;
-    }
-    if (!isOrderedRemoval(displayed, carouselTraders)) {
-      setDisplayed(carouselTraders);
-      return;
-    }
-    const leaving = displayed.find(
-      (trader) => !carouselTraders.some((next) => next.id === trader.id),
-    );
-    if (!leaving) {
-      setDisplayed(carouselTraders);
-      return;
-    }
-    setPhase({ type: 'exit', id: leaving.id });
-  }, [carouselTraders, displayed, phase, snap]);
 
   const isInFlight = isLoading || isFetching;
   const hasTraders = carouselTraders.length > 0 || displayed.length > 0;
@@ -326,55 +225,70 @@ const PopularTradersCarousel: React.FC = () => {
   }
 
   return (
-    <Box testID={PopularTradersCarouselSelectorsIDs.SECTION} className="-mt-4">
-      <SectionHeader
-        title={title}
-        isInteractive
-        onPress={handleViewAll}
-        className="py-0"
-        testID={PopularTradersCarouselSelectorsIDs.HEADER}
-      />
-      <Box paddingTop={3}>
-        {showSkeletons ? (
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={tw.style('px-4 gap-3')}
-            testID={PopularTradersCarouselSelectorsIDs.LIST}
-          >
-            {SKELETON_KEYS.map((key) => (
-              <PopularTraderCardSkeleton key={key} />
-            ))}
-          </ScrollView>
-        ) : (
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={tw.style('px-4 items-stretch')}
-            testID={PopularTradersCarouselSelectorsIDs.LIST}
-          >
-            {rail.map((trader) => {
-              let mode: SlotMode = 'steady';
-              if (phase.type !== 'idle' && phase.id === trader.id) {
-                mode = phase.type;
-              }
-              return (
-                <CarouselCardSlot
-                  key={trader.id}
-                  mode={mode}
-                  onFinished={finishPhase}
-                >
-                  <PopularTraderCard
-                    trader={trader}
-                    onFollowPress={handleFollowPress}
-                    onTraderPress={handleTraderPress}
-                  />
-                </CarouselCardSlot>
-              );
-            })}
-          </ScrollView>
-        )}
+    // The rail pulls itself 16px up and the header has no vertical padding,
+    // so 8px sits above the title. With the divider's 4px margin, that reads
+    // as 12px, the same gap a post keeps above its content. The divider lives
+    // here so an empty rail takes the line with it.
+    <Box>
+      <Box className="pb-2 pt-6">
+        <Box
+          testID={PopularTradersCarouselSelectorsIDs.SECTION}
+          className="-mt-4"
+        >
+          <SectionHeader
+            title={title}
+            isInteractive
+            onPress={handleViewAll}
+            className="py-0"
+            testID={PopularTradersCarouselSelectorsIDs.HEADER}
+          />
+          <Box paddingTop={3}>
+            {showSkeletons ? (
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={tw.style('px-4 gap-3')}
+                testID={PopularTradersCarouselSelectorsIDs.LIST}
+              >
+                {SKELETON_KEYS.map((key) => (
+                  <PopularTraderCardSkeleton key={key} />
+                ))}
+              </ScrollView>
+            ) : (
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={tw.style('px-4 items-stretch')}
+                testID={PopularTradersCarouselSelectorsIDs.LIST}
+              >
+                {rail.map((trader) => {
+                  let mode: RemovalSlotMode = 'steady';
+                  if (phase.type !== 'idle' && phase.id === trader.id) {
+                    mode = phase.type;
+                  }
+                  return (
+                    <CarouselCardSlot
+                      key={trader.id}
+                      mode={mode}
+                      onFinished={finishPhase}
+                    >
+                      <PopularTraderCard
+                        trader={trader}
+                        onFollowPress={handleFollowPress}
+                        onTraderPress={handleTraderPress}
+                      />
+                    </CarouselCardSlot>
+                  );
+                })}
+              </ScrollView>
+            )}
+          </Box>
+        </Box>
       </Box>
+      <SectionDivider
+        marginVertical={1}
+        testID={PopularTradersCarouselSelectorsIDs.DIVIDER}
+      />
     </Box>
   );
 };

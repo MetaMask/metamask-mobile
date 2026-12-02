@@ -9,6 +9,7 @@ import {
   POPULAR_TRADERS_DISPLAY_COUNT,
   POPULAR_TRADERS_FETCH_LIMIT,
   usePopularTraders,
+  type UsePopularTradersResult,
 } from './usePopularTraders';
 import {
   clearPopularTraderDismissals,
@@ -76,7 +77,9 @@ const baseRest = {
 const renderPopularTraders = (
   traders: TopTrader[],
   fetchedAt = 1,
-): ReturnType<typeof renderHookWithProvider> => {
+): ReturnType<
+  typeof renderHookWithProvider<UsePopularTradersResult, undefined>
+> => {
   mockUseTopTraders.mockReturnValue({
     traders,
     ...baseRest,

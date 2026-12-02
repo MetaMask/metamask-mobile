@@ -51,9 +51,9 @@ const followingSignatureFor = (ranked: readonly TopTrader[]): string =>
  * by 7-day PnL, and drops the viewer plus anyone already followed.
  *
  * `traders` is that first 10, frozen until the leaderboard payload reloads, so
- * a follow in this session can stay on Profiles to follow and Following
- * suggestions. `carouselTraders` refills from the rest of the 50 as soon as
- * someone is followed.
+ * a follow in this session can stay on Following suggestions.
+ * `carouselTraders` refills from the rest of the 50 as soon as someone is
+ * followed. The Popular traders rail and Profiles to follow both use it.
  */
 export const usePopularTraders = (enabled = true): UsePopularTradersResult => {
   const { traders: allTraders, ...rest } = useTopTraders({

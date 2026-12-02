@@ -35,7 +35,7 @@ export const isPopularTraderDismissed = (
 
 /**
  * The suggestion cohort frozen when the leaderboard payload (or the viewer's
- * already-followed set) settles. Session follows stay in this list.
+ * already-followed set) settles. Session follows stay on Following suggestions.
  */
 export const buildPopularTraderListIds = (
   ranked: readonly TopTrader[],
@@ -52,9 +52,9 @@ export const buildPopularTraderListIds = (
     .map((trader) => trader.id);
 
 export interface PopularTraderCohort {
-  /** Frozen suggestions for Profiles to follow and Following suggestions. */
+  /** Frozen suggestions for Following. Profiles to follow uses the rail. */
   traders: TopTrader[];
-  /** Carousel rail: the ranked pool minus session dismissals, capped at 10. */
+  /** Rail and Profiles to follow: the pool minus session dismissals, capped at 10. */
   carouselTraders: TopTrader[];
 }
 
@@ -62,8 +62,8 @@ export interface PopularTraderCohort {
  * Splits one ranked leaderboard into the list cohort and the carousel rail.
  *
  * `listIds` is the frozen suggestion set. Traders followed before that freeze
- * stay out of both. Traders followed after it stay on the list and leave the
- * carousel once they are in `dismissed`.
+ * stay out of both. Traders followed after it stay on Following suggestions
+ * and leave the rail and Profiles to follow once they are in `dismissed`.
  */
 export const selectPopularTraderCohort = (
   ranked: readonly TopTrader[],

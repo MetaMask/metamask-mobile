@@ -112,6 +112,9 @@ describe('PopularTradersCarousel', () => {
       screen.getByTestId(PopularTradersCarouselSelectorsIDs.SECTION),
     ).toBeOnTheScreen();
     expect(
+      screen.getByTestId(PopularTradersCarouselSelectorsIDs.DIVIDER),
+    ).toBeOnTheScreen();
+    expect(
       screen.getByText(strings('social_leaderboard.popular_traders')),
     ).toBeOnTheScreen();
     expect(
