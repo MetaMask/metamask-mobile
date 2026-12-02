@@ -85,7 +85,7 @@ function TokenAvatar({
 
   return (
     <BadgeWrapper
-      twClassName="self-center"
+      className="self-center"
       position={BadgeWrapperPosition.BottomRight}
       badge={
         <Box
@@ -108,7 +108,7 @@ function TokenAvatar({
         name={token.symbol}
         src={tokenImageSource}
         size={size}
-        twClassName={tokenImageSource ? 'bg-elevated1' : undefined}
+        className={tokenImageSource ? 'bg-elevated1' : undefined}
         testID={testID}
       />
     </BadgeWrapper>

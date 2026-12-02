@@ -730,7 +730,7 @@ describe('EarnInputView', () => {
       expect(getAllByText('0').length).toBe(2);
       // "USDC" in the input display and in the token selector
       expect(getAllByText('USDC').length).toBe(2);
-      expect(getByText('$0')).toBeOnTheScreen();
+      expect(getByText('$0.00')).toBeOnTheScreen();
 
       // Token Selector should display USDC as selected token
       expect(getByText('2.5% APR')).toBeOnTheScreen();
@@ -1122,7 +1122,7 @@ describe('EarnInputView', () => {
         fireEvent.press(getByText('2'));
       });
 
-      expect(getByText('4000 USD')).toBeOnTheScreen();
+      expect(getByText('$4,000.00')).toBeOnTheScreen();
     });
   });
 
@@ -1133,7 +1133,7 @@ describe('EarnInputView', () => {
       expect(getByText('ETH')).toBeOnTheScreen();
 
       await act(async () => {
-        fireEvent.press(getByText('0 USD'));
+        fireEvent.press(getByText('$0.00'));
       });
 
       expect(getByText('USD')).toBeOnTheScreen();
@@ -1305,7 +1305,7 @@ describe('EarnInputView', () => {
           amountFiat: '750',
           amountWei: '375000000000000000',
           annualRewardRate: '50%',
-          annualRewardsFiat: '375 USD',
+          annualRewardsFiat: '$375.00',
           annualRewardsToken: '0.1875 ETH',
           estimatedGasFee: '0.25',
           estimatedGasFeePercentage: '66%',
@@ -1955,7 +1955,7 @@ describe('EarnInputView', () => {
       mockTrackEvent.mockClear();
 
       await act(async () => {
-        fireEvent.press(getByText('$0'));
+        fireEvent.press(getByText('$0.00'));
       });
 
       expect(mockTrackEvent).toHaveBeenCalledWith(

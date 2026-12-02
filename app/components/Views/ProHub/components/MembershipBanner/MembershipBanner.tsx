@@ -41,7 +41,7 @@ const MembershipBanner = ({
 
   return (
     <Card
-      twClassName="w-full bg-background-section rounded-xl p-4 border-0"
+      className="w-full rounded-xl border-0 bg-background-section p-4"
       testID={testID}
     >
       <Box

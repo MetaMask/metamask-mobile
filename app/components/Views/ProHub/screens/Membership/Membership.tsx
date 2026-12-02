@@ -415,7 +415,7 @@ const Membership = () => {
                     <Icon
                       name={IconName.AttachMoney}
                       size={IconSize.Sm}
-                      twClassName="text-accent04-dark font-bold"
+                      className="font-bold text-accent04-dark"
                     />
                   </Box>
                 ) : null}
