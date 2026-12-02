@@ -985,7 +985,7 @@ const SocialV1ViewContent: React.FC = () => {
                   'wallet.rewards_accessibility_label',
                 )}
                 testID={SocialV1ViewSelectorsIDs.REWARDS_BUTTON}
-                twClassName="bg-transparent"
+                className="bg-transparent"
               />
               <ButtonIcon
                 iconName={IconName.FeedPost}
@@ -993,7 +993,7 @@ const SocialV1ViewContent: React.FC = () => {
                 size={ButtonIconSize.Md}
                 onPress={handleOpenComposer}
                 testID={SocialV1ViewSelectorsIDs.PLUS_BUTTON}
-                twClassName="bg-transparent"
+                className="bg-transparent"
               />
             </SocialHeaderGlassSurface>
           }

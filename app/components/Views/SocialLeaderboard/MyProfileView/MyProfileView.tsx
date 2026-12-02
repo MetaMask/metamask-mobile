@@ -1019,7 +1019,7 @@ const MyProfileView: React.FC = () => {
                     )}
                     testID={MyProfileViewSelectorsIDs.SHARE_TRADER_BUTTON}
                     hitSlop={HEADER_ICON_HIT_SLOP}
-                    twClassName={HEADER_ICON_BUTTON_CLASS}
+                    className={HEADER_ICON_BUTTON_CLASS}
                   />
                 )}
                 <ButtonIcon
@@ -1033,7 +1033,7 @@ const MyProfileView: React.FC = () => {
                   )}
                   testID={MyProfileViewSelectorsIDs.MORE_BUTTON}
                   hitSlop={HEADER_ICON_HIT_SLOP}
-                  twClassName={HEADER_ICON_BUTTON_CLASS}
+                  className={HEADER_ICON_BUTTON_CLASS}
                 />
               </SocialHeaderGlassSurface>
             ) : isOwner && displayProfile && isSharing ? (
@@ -1250,7 +1250,7 @@ const MyProfileView: React.FC = () => {
                       />
                       <Text
                         variant={TextVariant.HeadingSm}
-                        twClassName="text-center"
+                        className="text-center"
                       >
                         {strings(
                           'social_leaderboard.trader_profile.blocked_title',
@@ -1262,7 +1262,7 @@ const MyProfileView: React.FC = () => {
                   description={strings(
                     'social_leaderboard.trader_profile.blocked_description',
                   )}
-                  twClassName="max-w-80"
+                  className="max-w-80"
                   testID={MyProfileViewSelectorsIDs.BLOCKED_STATE}
                 />
               </Box>
@@ -1290,7 +1290,7 @@ const MyProfileView: React.FC = () => {
                         <Box gap={1} twClassName="w-full">
                           <Text
                             variant={TextVariant.HeadingSm}
-                            twClassName="text-center"
+                            className="text-center"
                           >
                             {strings(
                               isOwner
@@ -1303,7 +1303,7 @@ const MyProfileView: React.FC = () => {
                             color={TextColor.TextAlternative}
                             numberOfLines={3}
                             ellipsizeMode="tail"
-                            twClassName="text-center"
+                            className="text-center"
                           >
                             {isOwner
                               ? strings(
@@ -1329,7 +1329,7 @@ const MyProfileView: React.FC = () => {
                       twClassName: 'self-center rounded-xl',
                       testID: MyProfileViewSelectorsIDs.PRIVACY_SETTINGS_BUTTON,
                     }}
-                    twClassName="w-full max-w-none"
+                    className="w-full max-w-none"
                     testID={MyProfileViewSelectorsIDs.PRIVATE_STATE}
                   />
                 </Box>
@@ -1367,7 +1367,7 @@ const MyProfileView: React.FC = () => {
                     )}
                     accessibilityState={{ selected: isAssetFilterActive }}
                     testID={MyProfileViewSelectorsIDs.ASSET_FILTER_BUTTON}
-                    twClassName={isAssetFilterActive ? 'bg-pressed' : undefined}
+                    className={isAssetFilterActive ? 'bg-pressed' : undefined}
                   />
                 </Box>
 
@@ -1440,14 +1440,14 @@ const MyProfileView: React.FC = () => {
             <Text
               variant={TextVariant.HeadingLg}
               fontWeight={FontWeight.Bold}
-              twClassName="text-center"
+              className="text-center"
             >
               {strings('social_leaderboard.my_profile.no_profile_title')}
             </Text>
             <Text
               variant={TextVariant.BodyMd}
               color={TextColor.TextAlternative}
-              twClassName="text-center"
+              className="text-center"
             >
               {strings('social_leaderboard.my_profile.no_profile_description')}
             </Text>

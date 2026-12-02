@@ -83,7 +83,7 @@ const PrivateComposerContent: React.FC = () => {
         isGlass={isGlassHeader}
         isFloating={false}
         includesTopInset
-        twClassName="px-4"
+        className="px-4"
         startAccessory={
           <SocialHeaderGlassSurface twClassName="w-10 justify-center">
             <ButtonIcon
@@ -115,7 +115,7 @@ const PrivateComposerContent: React.FC = () => {
                 <Text
                   variant={TextVariant.HeadingSm}
                   accessibilityRole="header"
-                  twClassName="text-center"
+                  className="text-center"
                 >
                   {strings(
                     'social_leaderboard.trader_profile.private_title_own',
@@ -124,7 +124,7 @@ const PrivateComposerContent: React.FC = () => {
                 <Text
                   variant={TextVariant.BodyMd}
                   color={TextColor.TextAlternative}
-                  twClassName="text-center"
+                  className="text-center"
                 >
                   {strings('social_leaderboard.composer.private_description')}
                 </Text>
@@ -139,7 +139,7 @@ const PrivateComposerContent: React.FC = () => {
             twClassName: 'self-center rounded-xl',
             testID: SocialPostComposerViewSelectorsIDs.PRIVACY_SETTINGS_BUTTON,
           }}
-          twClassName="w-full max-w-none"
+          className="w-full max-w-none"
           testID={SocialPostComposerViewSelectorsIDs.PRIVATE_STATE}
         />
       </Box>

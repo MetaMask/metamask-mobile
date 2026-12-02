@@ -136,7 +136,7 @@ export const usePerpsProPositionsPanelActions =
 
     const runGatedEligibleAction = useCallback(
       (source: string, action: () => void | Promise<void>) => {
-        gate(async () => {
+        void gate(async () => {
           if (!isEligible) {
             showGeoBlockForSource(source);
             return;

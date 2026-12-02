@@ -191,7 +191,7 @@ const ComposerAttachmentCloseButton = ({
       size={ButtonIconSize.Md}
       iconProps={{ color: IconColor.IconDefault, size: IconSize.Md }}
       hitSlop={ATTACHMENT_CLOSE_HIT_SLOP}
-      twClassName="bg-section"
+      className="bg-section"
       onPress={onPress}
       accessibilityLabel={accessibilityLabel}
       testID={testID}
@@ -833,7 +833,7 @@ const SocialPostComposerEditor: React.FC = () => {
           isGlass={isGlassHeader}
           isFloating={false}
           includesTopInset
-          twClassName="px-4"
+          className="px-4"
           startAccessory={
             <SocialHeaderGlassSurface twClassName="w-10 justify-center">
               <ButtonIcon

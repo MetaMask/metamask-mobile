@@ -387,7 +387,7 @@ export const PostTradeBottomSheet = () => {
     Engine.context.BridgeController?.resetState?.();
     // Re-request a quote since resetState() cleared it and identical inputs
     // won't re-trigger BridgeView's quote effect.
-    updateQuoteParams();
+    void updateQuoteParams();
 
     sheetRef.current?.onCloseBottomSheet();
   };
@@ -498,7 +498,7 @@ export const PostTradeBottomSheet = () => {
         isGlass={isGlassHeader}
         onClose={handleClose}
         closeButtonProps={{ testID: PostTradeBottomSheetTestIds.CLOSE_BUTTON }}
-        twClassName="pt-4 h-auto"
+        className="h-auto pt-4"
       >
         <StatusIcon status={status} />
       </BottomSheetHeaderGlass>

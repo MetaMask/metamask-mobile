@@ -293,14 +293,14 @@ const PostTradeShareBottomSheet: React.FC = () => {
             'social_leaderboard.post_trade_share.close',
           ),
         }}
-        twClassName="pt-4 h-auto"
+        className="h-auto pt-4"
       >
         <StatusIcon status={session.status} />
       </BottomSheetHeaderGlass>
       <Box alignItems={BoxAlignItems.Center} twClassName="gap-1 px-4 py-3">
         <Text
           variant={TextVariant.HeadingLg}
-          twClassName="text-center"
+          className="text-center"
           testID={PostTradeShareBottomSheetSelectorsIDs.TITLE}
         >
           {getTitle(session)}
@@ -309,7 +309,7 @@ const PostTradeShareBottomSheet: React.FC = () => {
           <Text
             variant={TextVariant.BodySm}
             color={TextColor.TextAlternative}
-            twClassName="text-center"
+            className="text-center"
             testID={PostTradeShareBottomSheetSelectorsIDs.PAIR}
           >
             {session.pairLabel}
