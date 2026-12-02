@@ -367,7 +367,7 @@
     "continue_with_google": "Continue with Google",
     "continue_with_apple": "Continue with Apple",
     "or": "or",
-    "import_existing_wallet": "Import existing wallet",
+    "import_existing_wallet": "Import a wallet",
     "bottom_sheet_title": "Choose an option to continue",
     "continue_with_srp": "Use Secret Recovery Phrase",
     "import_srp": "Import using Secret Recovery Phrase",
@@ -377,13 +377,16 @@
     "sign_in_with_telegram": "Sign in with Telegram",
     "your_wallet": "You successfully reset your wallet.",
     "delete_current": "Reset current wallet",
-    "have_existing_wallet": "I have an existing wallet",
+    "have_existing_wallet": "Use an existing wallet",
     "import_using_srp": "Import using Secret Recovery Phrase",
     "import_using_srp_social_login": "I have an existing wallet",
     "by_continuing": "By continuing, you agree to MetaMask's",
     "terms_of_use": "Terms of use",
     "privacy_notice": "Privacy notice",
-    "and": "and"
+    "and": "and",
+    "import_wallet_options_title": "Import wallet",
+    "metamask_extension": "From MetaMask extension",
+    "using_secret_recovery_phrase": "Using Secret Recovery Phrase"
   },
   "onboarding_success": {
     "title": "Keep your Secret Recovery Phrase safe!",
@@ -6568,7 +6571,7 @@
       "scan_qr_code_desc": "Scan this with the MetaMask app on the device you want to add.",
       "enter_verification_code": "Enter verification code",
       "enter_verification_code_desc": "For security, enter the code shown in the MetaMask app on your device.",
-      "add_device_to_wallet": "Add this device to wallet",
+      "add_device_to_wallet": "Import from MetaMask extension",
       "points": {
         "one_title": "Open MetaMask",
         "one_description": "On your other device.",
@@ -6598,8 +6601,8 @@
       "enter_code_on_extension": "Enter code on extension",
       "enter_code_on_extension_desc": "For security, enter the verification code below on your MetaMask extension.",
       "done": "Done",
-      "waiting_for_extension": "Waiting for extension...",
-      "waiting_for_extension_description": "Finish choosing accounts on your computer to continue.",
+      "waiting_for_extension": "Waiting for extension",
+      "waiting_for_extension_description": "Finish choosing accounts on your computer. Don’t go back or close MetaMask until your accounts are imported.",
       "extension_cancelled_title": "Import cancelled",
       "extension_cancelled_description": "The account import was cancelled/failed. Try again.",
       "extension_cancelled_button": "Try again",
@@ -6608,7 +6611,9 @@
       "already_synced_button": "Close",
       "import_failed_title": "Couldn't add account",
       "import_failed_description": "Something went wrong while adding the account from your extension. Try again.",
-      "import_failed_button": "Close"
+      "import_failed_button": "Close",
+      "verification_code_expires_in": "Expires in {{time}}",
+      "verification_code_expired": "Code expired. Start again with a new QR code."
     }
   },
   "aes_crypto_test_form": {
@@ -11611,11 +11616,13 @@
       "history_progress": "{{filledOrderCount}}/{{totalOrderCount}} filled",
       "not_enough_gas": "Not enough gas",
       "out_of_price_range": "Out of price range",
+      "price_tolerance_exceeded": "Price tolerance exceeded",
       "insufficient_balance": "Insufficient balance",
       "no_quotes_available": "No quotes available",
       "needs_smart_account": "Smart account required",
       "delegate_your_account": "Delegate your account",
       "execution_failed": "Execution failed",
+      "unknown_skip_reason": "Swap skipped",
       "history_empty": "No swap history yet",
       "history_error": "Swap history couldn’t be loaded",
       "failed": "Failed",
@@ -12061,13 +12068,13 @@
       "confirm_button": "Confirm"
     },
     "add_wallet": "Add wallet",
-    "add_wallet_srp_description": "Using a 12, 18 or 24-word seed phrase",
-    "add_wallet_private_key_description": "Via a private key",
+    "add_wallet_srp_description": "Using your Secret Recovery Phrase",
+    "add_wallet_private_key_description": "Via a Private Key",
     "add_wallet_hardware_description": "Using Bluetooth or a QR code",
     "add_hardware_wallet": "Add a hardware wallet",
     "syncing": "Syncing",
     "link_metamask_extension": "Import from MetaMask extension",
-    "link_metamask_extension_description": "Scan a QR code to add your accounts",
+    "link_metamask_extension_description": "Scan the QR code in your extension",
     "account_details": {
       "header_title": "Account details",
       "account_name": "Account name",
@@ -12183,7 +12190,9 @@
       "locked": "Lock",
       "remove": "Remove",
       "remove_wallet": "Remove wallet"
-    }
+    },
+    "create_wallet_description": "Generates a new Secret Recovery Phrase",
+    "import_wallet_description": "From MetaMask extension or Secret Recovery Phrase"
   },
   "deep_link_modal": {
     "private_link": {
@@ -12216,11 +12225,9 @@
     "card_button_enabled_toast": "You can now sign up for MetaMask Card!",
     "card_button_already_enabled_toast": "You already have a MetaMask Card linked to this account.",
     "add_funds_bottomsheet": {
+      "title": "Add funds",
       "deposit": "Fund with cash",
-      "deposit_description": "Low-cost card or bank transfer",
-      "swap": "Fund with crypto",
-      "swap_description": "Swap tokens into {{symbol}} on {{chainName}}",
-      "select_method": "Select method"
+      "swap": "Fund with crypto"
     },
     "password_bottomsheet": {
       "title": "Enter password",
@@ -12785,6 +12792,11 @@
         "unfreeze_success": "Card successfully unfrozen",
         "change_asset": "Change asset",
         "change_asset_description": "Select a different token",
+        "change_asset_current": "{{symbol}} on {{network}}",
+        "paying_with": "Paying with",
+        "select_token": "Select token",
+        "change_asset_action": "Change",
+        "change_asset_accessibility_label": "Change asset. Paying with {{asset}}",
         "contact_details": "Contact details",
         "contact_details_description": "Update your email and phone number",
         "add_to_digital_wallet": "Add to digital wallet",

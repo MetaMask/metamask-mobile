@@ -18,11 +18,12 @@ import { CollectiblesSocialApiClient } from '../clients/CollectiblesSocialApiCli
 export const packPartnerDataServiceInit: MessengerClientInitFunction<
   PackPartnerDataService,
   PackPartnerDataServiceMessenger
-> = ({ controllerMessenger }) => ({
-  controller: new PackPartnerDataService(
-    controllerMessenger,
-    createPackPartnerApi(),
-  ),
+> = (request) => ({
+  controller: new PackPartnerDataService({
+    messenger: request.controllerMessenger,
+    api: createPackPartnerApi(),
+    storage: request.getMessengerClient('StorageService'),
+  }),
 });
 
 export const collectiblesApiDataServiceInit: MessengerClientInitFunction<

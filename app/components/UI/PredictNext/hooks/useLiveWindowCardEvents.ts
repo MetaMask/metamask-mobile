@@ -22,9 +22,9 @@ export interface UseLiveWindowCardEventsOptions {
  * focused, the block is in view and the device allows live data
  * (`useLiveWindowAllowed`, the same gate as the cards' `index` watch).
  * `liveFeedId` is the Venue's companion of the standard Feed
- * (`getVenueLiveCompanionFeedId`); without it, or while the Up/Down flag is
- * off, nothing is read. The Crypto Feed Screen uses it. Each card watches its
- * own `index` topic.
+ * (`getVenueLiveCompanionFeedId`); without it, or on a Venue other than
+ * Kalshi, nothing is read. The Crypto Feed Screen uses it. Each card watches
+ * its own `index` topic.
  */
 export const useLiveWindowCardEvents = (
   venueId: PredictVenueId,
