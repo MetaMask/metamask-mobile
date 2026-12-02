@@ -210,8 +210,10 @@ describe('MoneyTransferSheet', () => {
     ).toBeOnTheScreen();
   });
 
-  it('renders the three default options', () => {
-    const { getByTestId } = renderWithProvider(<MoneyTransferSheet />);
+  it('renders the three default options and no coming-soon placeholder', () => {
+    const { getByTestId, queryByText } = renderWithProvider(
+      <MoneyTransferSheet />,
+    );
 
     expect(
       getByTestId(MoneyTransferSheetTestIds.BETWEEN_ACCOUNTS_OPTION),
@@ -222,6 +224,9 @@ describe('MoneyTransferSheet', () => {
     expect(
       getByTestId(MoneyTransferSheetTestIds.PREDICTIONS_ACCOUNT_OPTION),
     ).toBeOnTheScreen();
+    expect(
+      queryByText(strings('money.add_money_sheet.coming_soon')),
+    ).not.toBeOnTheScreen();
   });
 
   describe('mUSD rescue send row', () => {
