@@ -134,7 +134,8 @@ const EmailLinkStep = ({ mfaSession, onBack }: EmailLinkStepProps) => {
   /**
    * Opens the session on the first send, or sends a new code on it later.
    * MetaMask is asked to confirm again only when `canAskMetaMask` is set, so
-   * opening the page never shows its prompt.
+   * opening the page never shows its prompt. The code page stays busy until
+   * it ends, whichever page started it.
    *
    * @param email - The address to send the code to.
    * @param options - Whether MetaMask may be asked to confirm.
@@ -145,48 +146,53 @@ const EmailLinkStep = ({ mfaSession, onBack }: EmailLinkStepProps) => {
     { canAskMetaMask = true }: SendOptions = {},
   ): Promise<boolean> => {
     let sent = false;
-    const completed = await runQuietly(async () => {
-      if (emailSent) {
-        await runKalshiSignedAction(async () =>
-          VendorOnboardingController.sendEmailOtp({
-            vendor: KALSHI_VENDOR,
-            email,
-          }),
-        );
-      } else {
-        const heldToken = mfaSession.getToken();
-        if (heldToken) {
-          await startSessionWithEmail(email, heldToken);
-          mfaSession.setToken(undefined);
+    setIsSendingCode(true);
+    try {
+      const completed = await runQuietly(async () => {
+        if (emailSent) {
+          await runKalshiSignedAction(async () =>
+            VendorOnboardingController.sendEmailOtp({
+              vendor: KALSHI_VENDOR,
+              email,
+            }),
+          );
         } else {
-          try {
-            await startSessionWithEmail(email);
-          } catch (caught) {
-            if (!isAal2TokenRequiredError(caught)) {
-              throw caught;
-            }
-            if (!canAskMetaMask) {
-              return;
-            }
-            await startSessionWithEmail(email, await verify());
+          const heldToken = mfaSession.getToken();
+          if (heldToken) {
+            await startSessionWithEmail(email, heldToken);
             mfaSession.setToken(undefined);
+          } else {
+            try {
+              await startSessionWithEmail(email);
+            } catch (caught) {
+              if (!isAal2TokenRequiredError(caught)) {
+                throw caught;
+              }
+              if (!canAskMetaMask) {
+                return;
+              }
+              await startSessionWithEmail(email, await verify());
+              mfaSession.setToken(undefined);
+            }
           }
         }
-      }
-      sent = true;
-      const now = Date.now();
-      markKalshiEmailCodeSent(now);
-      setResendAvailableAt(now + KALSHI_RESEND_COOLDOWN_MS);
-      setEmailSent(true);
-      setEditingEmail(false);
-      setCodeEmail(email);
-      mfaSession.setEmail(email);
-    });
-    return completed && sent;
+        sent = true;
+        const now = Date.now();
+        markKalshiEmailCodeSent(now);
+        setResendAvailableAt(now + KALSHI_RESEND_COOLDOWN_MS);
+        setEmailSent(true);
+        setEditingEmail(false);
+        setCodeEmail(email);
+        mfaSession.setEmail(email);
+      });
+      return completed && sent;
+    } finally {
+      setIsSendingCode(false);
+    }
   };
 
   /**
-   * Sends with the spinner on, and the retry dialog if it fails.
+   * Sends to the code page's email, with the retry dialog if it fails.
    *
    * @param options - Whether MetaMask may be asked to confirm.
    * @returns Whether the code went out.
@@ -198,14 +204,7 @@ const EmailLinkStep = ({ mfaSession, onBack }: EmailLinkStepProps) => {
     if (!email) {
       return false;
     }
-    return sendCodeWithRetryDialog(async () => {
-      setIsSendingCode(true);
-      try {
-        return await sendEmailCode(email, options);
-      } finally {
-        setIsSendingCode(false);
-      }
-    });
+    return sendCodeWithRetryDialog(async () => sendEmailCode(email, options));
   };
 
   // Send the first code on open, at most once (the ref guards re-runs).

@@ -6,6 +6,7 @@ import Engine from '../../../../../../core/Engine';
 import renderWithProvider from '../../../../../../util/test/renderWithProvider';
 import { MfaFlowSelectorsIDs } from '../../../../../Views/Mfa/Mfa.testIds';
 import { KalshiEmailEntrySelectorsIDs } from '../../KalshiEmailEntry';
+import { KalshiOtpLayoutSelectorsIDs } from '../../KalshiOtpLayout';
 import { clearKalshiEmailCodeSent } from '../../kalshiEmailCodeSent';
 import { createKalshiMfaSession } from '../../hooks/useKalshiMfa';
 import EmailLinkStep from './EmailLinkStep';
@@ -227,6 +228,39 @@ describe('EmailLinkStep', () => {
 
       await act(async () => finishStart('kalshi_email_link'));
 
+      expect(
+        screen.getByTestId(MfaFlowSelectorsIDs.PARTNER_SECONDARY_ACTION),
+      ).toBeEnabled();
+    });
+
+    it('keeps the code page busy when the email page is left mid-send', async () => {
+      const screen = await reachEmailCode();
+      let finishSend: (step: string) => void = () => undefined;
+      flow.sendEmailOtp.mockReturnValueOnce(
+        new Promise((resolve) => {
+          finishSend = resolve;
+        }),
+      );
+      fireEvent.press(
+        screen.getByTestId(MfaFlowSelectorsIDs.PARTNER_SECONDARY_ACTION),
+      );
+      typeEmail(screen, 'other@b.co');
+      fireEvent.press(
+        screen.getByTestId(KalshiEmailEntrySelectorsIDs.SEND_BUTTON),
+      );
+      await waitFor(() => expect(flow.sendEmailOtp).toHaveBeenCalledTimes(1));
+
+      fireEvent.press(
+        screen.getByTestId(KalshiOtpLayoutSelectorsIDs.BACK_BUTTON),
+      );
+
+      expect(
+        screen.getByTestId(MfaFlowSelectorsIDs.PARTNER_SECONDARY_ACTION),
+      ).toBeDisabled();
+
+      await act(async () => finishSend('kalshi_email_link'));
+
+      expect(await screen.findByText(/o•••@b\.co/u)).toBeOnTheScreen();
       expect(
         screen.getByTestId(MfaFlowSelectorsIDs.PARTNER_SECONDARY_ACTION),
       ).toBeEnabled();
