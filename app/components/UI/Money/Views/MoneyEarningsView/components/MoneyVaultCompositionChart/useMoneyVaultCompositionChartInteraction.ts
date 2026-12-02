@@ -23,8 +23,6 @@ interface UseMoneyVaultCompositionChartInteractionResult {
   activeKey: ComponentKey | null;
   isInteracting: boolean;
   panHandlers: ReturnType<typeof PanResponder.create>['panHandlers'];
-  selectNext: () => void;
-  selectPrevious: () => void;
 }
 
 const getPointFromEvent = (
@@ -160,37 +158,10 @@ const useMoneyVaultCompositionChartInteraction = ({
     [finishInteraction, getKeyAtEvent, selectKey, setScrollEnabled],
   );
 
-  const selectNext = useCallback(() => {
-    if (wedgeKeys.length === 0) {
-      return;
-    }
-
-    const currentIndex = activeKeyRef.current
-      ? wedgeKeys.indexOf(activeKeyRef.current)
-      : -1;
-    const nextIndex = (currentIndex + 1) % wedgeKeys.length;
-    selectKey(wedgeKeys[nextIndex]);
-  }, [selectKey, wedgeKeys]);
-
-  const selectPrevious = useCallback(() => {
-    if (wedgeKeys.length === 0) {
-      return;
-    }
-
-    const currentIndex = activeKeyRef.current
-      ? wedgeKeys.indexOf(activeKeyRef.current)
-      : 0;
-    const previousIndex =
-      (currentIndex - 1 + wedgeKeys.length) % wedgeKeys.length;
-    selectKey(wedgeKeys[previousIndex]);
-  }, [selectKey, wedgeKeys]);
-
   return {
     activeKey,
     isInteracting,
     panHandlers: panResponder.panHandlers,
-    selectNext,
-    selectPrevious,
   };
 };
 

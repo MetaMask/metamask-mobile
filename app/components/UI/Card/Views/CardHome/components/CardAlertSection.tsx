@@ -7,6 +7,7 @@ interface CardAlertSectionProps {
   alerts: CardAlert[];
   onNavigateToSpendingLimit: () => void;
   onDismissSpendingLimitWarning?: () => void;
+  onContinueVerification?: () => void;
   provisioningView?: CardProvisioningView;
 }
 
@@ -14,6 +15,7 @@ const CardAlertSection = ({
   alerts,
   onNavigateToSpendingLimit,
   onDismissSpendingLimitWarning,
+  onContinueVerification,
   provisioningView = 'provisioning',
 }: CardAlertSectionProps) => (
   <>
@@ -33,6 +35,14 @@ const CardAlertSection = ({
             <CardMessageBox
               key={`${cardAlert.type}-${index}`}
               messageType={CardMessageBoxType.KYCPending}
+            />
+          );
+        case 'kyc_action_required':
+          return (
+            <CardMessageBox
+              key={`${cardAlert.type}-${index}`}
+              messageType={CardMessageBoxType.KycReverify}
+              onConfirm={onContinueVerification}
             />
           );
         case 'allowance_revoked':

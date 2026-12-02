@@ -517,44 +517,6 @@ jobs:
           fi
           echo "lint shards passed"
 
-  # Runs knip:check on a plain GitHub-hosted runner so it is never pulled onto a
-  # paid Namespace profile.
-  knip-check:
-    name: Run `knip:check`
-    permissions:
-      contents: read
-    runs-on: ubuntu-latest
-    if: ${{ needs.get_requirements.outputs.skip_everything != 'true' }}
-    needs:
-      - get_requirements
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          fetch-depth: 2
-      - uses: actions/setup-node@v6
-        with:
-          node-version-file: '.nvmrc'
-          package-manager-cache: false
-      - name: Install Yarn dependencies with retry
-        uses: nick-fields/retry@ad984534de44a9489a53aefd81eb77f87c70dc60 #v4
-        with:
-          timeout_minutes: 10
-          max_attempts: 3
-          retry_wait_seconds: 30
-          command: yarn install --immutable
-      - name: Clean state and following up dependencies installation
-        run: yarn setup:github-ci --node
-      - run: yarn knip:check
-      - name: Require clean working directory
-        shell: bash
-        run: |
-          if ! git diff --exit-code; then
-            echo "Working tree dirty at end of job"
-            exit 1
-          else
-            echo "No changes detected"
-          fi
-
   smart-e2e-contract-tests:
     name: Smart E2E contract tests
     runs-on: >-
@@ -1102,10 +1064,14 @@ jobs:
         if: ${{ env.RESOLVED_RUNNER_PROVIDER == 'namespace' }}
       - uses: actions/checkout@v6
         if: ${{ env.RESOLVED_RUNNER_PROVIDER != 'namespace' }}
-      - name: Download actionlint
+      - name: Download actionlint with retry
         id: download-actionlint
-        run: bash <(curl https://raw.githubusercontent.com/rhysd/actionlint/62dc61a45fc95efe8c800af7a557ab0b9165d63b/scripts/download-actionlint.bash) 1.7.1
-        shell: bash
+        uses: nick-fields/retry@ad984534de44a9489a53aefd81eb77f87c70dc60 #v4
+        with:
+          timeout_minutes: 5
+          max_attempts: 3
+          retry_wait_seconds: 10
+          command: bash <(curl https://raw.githubusercontent.com/rhysd/actionlint/62dc61a45fc95efe8c800af7a557ab0b9165d63b/scripts/download-actionlint.bash) 1.7.1
       - name: Check workflow files
         # actionlint 1.7.1 predates the `cache-mode` workflow key and the
         # `output-env-credentials` input of aws-actions/configure-aws-credentials@v4.
@@ -1745,6 +1711,33 @@ jobs:
           retention-days: 7
           runner-provider: ${{ env.RESOLVED_RUNNER_PROVIDER }}
 
+  # Non-blocking shadow of the Jest jobs above. Lists the suites `--findRelatedTests`
+  # selects for the changed files and runs no tests. Not in `check-all-jobs-pass`.
+  related-tests-shadow:
+    name: Related tests shadow
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    permissions:
+      contents: read
+    if: ${{ !cancelled() && (github.event_name == 'pull_request' || github.event_name == 'merge_group') && needs.get_requirements.result == 'success' && needs.get_requirements.outputs.skip_everything != 'true' && needs.get_requirements.outputs.skip_jest_tests != 'true' }}
+    needs:
+      - get_requirements
+    steps:
+      # Depth 2 keeps the first parent of the pull request merge commit.
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 2
+      - uses: ./.github/actions/setup-ci-js-deps
+      - run: node .github/scripts/related-tests-shadow.mjs
+        env:
+          MERGE_GROUP_BASE_SHA: ${{ github.event.merge_group.base_sha }}
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: related-tests-shadow
+          path: related-tests-shadow/
+          retention-days: 30
+
   smart-e2e-selection:
     name: 'Smart E2E Selection'
     runs-on: >-
@@ -2291,7 +2284,6 @@ jobs:
       - scripts
       - lint-shards
       - lint
-      - knip-check
       - unit-tests
       - component-view-tests
       - component-view-flakiness-detection

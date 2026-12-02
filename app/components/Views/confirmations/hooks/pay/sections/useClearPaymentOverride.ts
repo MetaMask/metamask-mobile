@@ -1,9 +1,6 @@
 import { useCallback } from 'react';
 import { useSelector } from 'react-redux';
-import {
-  TransactionType,
-  hasTransactionType,
-} from '@metamask/transaction-controller';
+import { hasTransactionType } from '@metamask/transaction-controller';
 
 import Engine from '../../../../../../core/Engine';
 import { RootState } from '../../../../../../reducers';
@@ -13,6 +10,7 @@ import {
 } from '../../../../../../selectors/transactionPayController';
 import { isTransactionPayWithdraw } from '../../../utils/transaction';
 import { useTransactionMetadataRequest } from '../../transactions/useTransactionMetadataRequest';
+import { MONEY_ACCOUNT_DEPOSIT_TYPES } from '../../../constants/confirmations';
 
 /**
  * Clears any active `paymentOverride` on the current transaction.
@@ -33,9 +31,10 @@ export function useClearPaymentOverride() {
   const isMaxAmount = useSelector((state: RootState) =>
     selectTransactionPayIsMaxAmountByTransactionId(state, transactionId),
   );
-  const isMoneyAccountDeposit = hasTransactionType(transactionMeta, [
-    TransactionType.moneyAccountDeposit,
-  ]);
+  const isMoneyAccountDeposit = hasTransactionType(
+    transactionMeta,
+    MONEY_ACCOUNT_DEPOSIT_TYPES,
+  );
   const isWithdraw = isTransactionPayWithdraw(transactionMeta);
 
   return useCallback(() => {

@@ -209,7 +209,7 @@ const CandlePeriodSelector: React.FC<CandlePeriodSelectorProps> = ({
           value={groupValue}
           onChange={handleFilterChange}
           variant={filterVariant}
-          twClassName={groupTwClassName}
+          className={groupTwClassName}
           testID={
             testID ? getCandlePeriodSelectorSelectors.group(testID) : undefined
           }

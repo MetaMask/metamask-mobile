@@ -285,6 +285,18 @@ describeForPlatforms('RecurringSwapDetailsView', () => {
     ).not.toBeOnTheScreen();
   });
 
+  it('shows a generic reason for an unknown skipped attempt', async () => {
+    const { renderResult } = await openSwapDetails(7);
+
+    expect(
+      within(
+        renderResult.getByTestId(
+          RecurringSwapDetailsViewSelectorsIDs.REASON_ROW,
+        ),
+      ).getByText(strings('bridge.recurring.unknown_skip_reason')),
+    ).toBeOnTheScreen();
+  });
+
   it('hides Add funds when a successful swap occurred after the skipped swap', async () => {
     const insufficientBalanceSwap = MOCK_RECURRING_OPEN_ORDER_SWAPS[2];
     const successfulSwapAfter = {
