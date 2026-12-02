@@ -618,6 +618,11 @@ const BridgeMarketViewContent = ({
                   amountTypeToggleTestID={
                     BridgeViewSelectorsIDs.SOURCE_AMOUNT_TYPE_TOGGLE
                   }
+                  subtitle={
+                    sourceToken?.isMoneyToken
+                      ? sourceToken.balanceFiat
+                      : undefined
+                  }
                 />
               </Box>
               <FLipQuoteButton
