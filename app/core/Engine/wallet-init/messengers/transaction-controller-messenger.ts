@@ -3,7 +3,10 @@ import {
   AccountsControllerGetStateAction,
 } from '@metamask/accounts-controller';
 import { ApprovalControllerActions } from '@metamask/approval-controller';
-import type { ConfigRegistryControllerGetNetworkConfigByCaip2ChainIdAction } from '@metamask/config-registry-controller';
+import type {
+  MultichainTransactionsControllerGetStateAction,
+  MultichainTransactionsControllerStateChange,
+} from '@metamask/multichain-transactions-controller';
 import type { SnapControllerHandleRequestAction } from '@metamask/snaps-controllers';
 import { RemoteFeatureFlagControllerGetStateAction } from '@metamask/remote-feature-flag-controller';
 import {
@@ -80,7 +83,6 @@ export type TransactionControllerInitMessengerActions =
   | AssetsControllerGetStateAction
   | ApprovalControllerActions
   | BridgeStatusControllerActions
-  | ConfigRegistryControllerGetNetworkConfigByCaip2ChainIdAction
   | CurrencyRateControllerActions
   | DelegationControllerSignDelegationAction
   | GasFeeControllerFetchGasFeeEstimatesAction
@@ -90,6 +92,7 @@ export type TransactionControllerInitMessengerActions =
   | KeyringControllerGetStateAction
   | KeyringControllerSignEip7702AuthorizationAction
   | KeyringControllerSignTypedMessageAction
+  | MultichainTransactionsControllerGetStateAction
   | NetworkControllerGetEIP1559CompatibilityAction
   | NetworkControllerGetNetworkClientByIdAction
   | NetworkControllerGetNetworkConfigurationByChainIdAction
@@ -118,6 +121,7 @@ export type TransactionControllerInitMessengerActions =
 export type TransactionControllerInitMessengerEvents =
   | BridgeStatusControllerEvents
   | KeyringControllerUnlockEvent
+  | MultichainTransactionsControllerStateChange
   | TransactionControllerStateChangeEvent
   | TransactionControllerTransactionApprovedEvent
   | TransactionControllerTransactionConfirmedEvent
@@ -157,7 +161,6 @@ export function getTransactionControllerInitMessenger(
       'ApprovalController:updateRequestState',
       'BridgeStatusController:getState',
       'BridgeStatusController:submitTx',
-      'ConfigRegistryController:getNetworkConfigByCaip2ChainId',
       'CurrencyRateController:getState',
       'DelegationController:signDelegation',
       'GasFeeController:fetchGasFeeEstimates',
@@ -167,6 +170,7 @@ export function getTransactionControllerInitMessenger(
       'NetworkController:getNetworkConfigurationByChainId',
       'KeyringController:getKeyringForAccount',
       'KeyringController:getState',
+      'MultichainTransactionsController:getState',
       'KeyringController:signEip7702Authorization',
       'KeyringController:signTypedMessage',
       // The Pay submit hook runs on this messenger, and submits Lighter
@@ -191,7 +195,6 @@ export function getTransactionControllerInitMessenger(
       'TransactionPayController:getClientId',
       'TransactionPayController:getDelegationTransaction',
       'TransactionPayController:getFiatOptions',
-      'TransactionPayController:getInfuraProjectId',
       'TransactionPayController:getPaymentOverrideData',
       'TransactionPayController:getState',
       'TransactionPayController:getStrategy',
@@ -220,6 +223,7 @@ export function getTransactionControllerInitMessenger(
     events: [
       'BridgeStatusController:stateChange',
       'KeyringController:unlock',
+      'MultichainTransactionsController:stateChange',
       'TransactionController:stateChange',
       'TransactionController:transactionApproved',
       'TransactionController:transactionConfirmed',

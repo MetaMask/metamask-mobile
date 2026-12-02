@@ -35,9 +35,8 @@ export function getTransactionPayControllerMessenger(
       'AccountTreeController:getAccountContext',
       'AccountTreeController:getAccountGroupObject',
       'AssetsController:getState',
-      'ConfigRegistryController:getNetworkConfigByCaip2ChainId',
-      'ConfigRegistryController:getState',
       'GasFeeController:getState',
+      'MultichainTransactionsController:getState',
       'NetworkController:findNetworkClientIdByChainId',
       'NetworkController:getNetworkClientById',
       'NetworkController:getNetworkConfigurationByChainId',
@@ -67,6 +66,7 @@ export function getTransactionPayControllerMessenger(
     events: [
       'AssetsController:stateChange',
       'KeyringController:unlock',
+      'MultichainTransactionsController:stateChange',
       'TransactionController:stateChange',
       'TransactionController:unapprovedTransactionAdded',
     ],
