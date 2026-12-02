@@ -49,13 +49,19 @@ function calleeName(callee) {
 /**
  * @param {import('estree').Node} node
  * @param {(node: import('estree').Node) => void} visit
+ * @param {(node: import('estree').Node) => boolean} [prune] When it returns
+ *   true for a node, its subtree is excluded from this walk so it can be
+ *   handled on its own terms.
  * @returns {void}
  */
-function walk(node, visit) {
+function walk(node, visit, prune = () => false) {
   if (!node || typeof node !== 'object') {
     return;
   }
   visit(node);
+  if (prune(node)) {
+    return;
+  }
   for (const key of Object.keys(node)) {
     if (key === 'parent') {
       continue;
@@ -64,11 +70,11 @@ function walk(node, visit) {
     if (Array.isArray(child)) {
       for (const entry of child) {
         if (entry && typeof entry.type === 'string') {
-          walk(entry, visit);
+          walk(entry, visit, prune);
         }
       }
     } else if (child && typeof child.type === 'string') {
-      walk(child, visit);
+      walk(child, visit, prune);
     }
   }
 }
@@ -451,40 +457,6 @@ function isFunctionLike(node) {
   );
 }
 
-/**
- * Walk with a prune hook so a subtree (a nested callback body) can be
- * excluded from the parent's scan and handled on its own terms.
- *
- * @param {import('estree').Node} node
- * @param {(node: import('estree').Node) => void} visit
- * @param {(node: import('estree').Node) => boolean} prune
- * @returns {void}
- */
-function walkPruned(node, visit, prune) {
-  if (!node || typeof node !== 'object') {
-    return;
-  }
-  visit(node);
-  if (prune(node)) {
-    return;
-  }
-  for (const key of Object.keys(node)) {
-    if (key === 'parent') {
-      continue;
-    }
-    const child = node[key];
-    if (Array.isArray(child)) {
-      for (const entry of child) {
-        if (entry && typeof entry.type === 'string') {
-          walkPruned(entry, visit, prune);
-        }
-      }
-    } else if (child && typeof child.type === 'string') {
-      walkPruned(child, visit, prune);
-    }
-  }
-}
-
 /** @param {import('estree').Node} node @returns {boolean} */
 function containsWithinCall(node) {
   let found = false;
@@ -533,7 +505,7 @@ function isWithinBoundQuery(sourceCode, call) {
 function classifyStatement(statement) {
   let opensAwait = false;
   let closesWindow = false;
-  walkPruned(
+  walk(
     statement,
     (node) => {
       if (node.type === 'CallExpression' && WINDOW_CLOSER_NAMES.has(calleeName(node.callee) ?? '')) {
@@ -600,7 +572,7 @@ const noSyncReadAfterAwait = {
      * @returns {void}
      */
     function reportStatement(statement) {
-      walkPruned(
+      walk(
         statement,
         (node) => {
           if (node.type !== 'CallExpression' || calleeName(node.callee) !== 'expect') {
@@ -678,7 +650,7 @@ const noSyncReadAfterAwait = {
           scanStatement(statement.body, state);
           return;
         default:
-          walkPruned(
+          walk(
             statement,
             (child) => {
               if (isFunctionLike(child)) {
