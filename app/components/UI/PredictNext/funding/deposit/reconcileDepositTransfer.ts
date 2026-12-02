@@ -45,6 +45,11 @@ const ACTIVE_STATUSES: ReadonlySet<TransactionStatus> = new Set([
   ...PENDING_STATUSES,
 ]);
 
+const DEPOSIT_TRANSFER_TYPES: ReadonlySet<TransactionType> = new Set([
+  TransactionType.tokenMethodTransfer,
+  TransactionType.predictKalshiDeposit,
+]);
+
 const TX_HASH = /^0x[0-9a-fA-F]{64}$/u;
 
 const isValidTxHash = (hash: unknown): hash is PredictHex =>
@@ -153,10 +158,7 @@ const matchesDepositTransaction = (
   if (!ACTIVE_STATUSES.has(tx.status)) {
     return false;
   }
-  if (
-    tx.type !== undefined &&
-    tx.type !== TransactionType.tokenMethodTransfer
-  ) {
+  if (tx.type !== undefined && !DEPOSIT_TRANSFER_TYPES.has(tx.type)) {
     return false;
   }
   if (readChainId(tx.chainId) !== plan.chainId) {
@@ -329,10 +331,7 @@ export const matchDepositTransferForResume = ({
     if (rank === 0) {
       continue;
     }
-    if (
-      tx.type !== undefined &&
-      tx.type !== TransactionType.tokenMethodTransfer
-    ) {
+    if (tx.type !== undefined && !DEPOSIT_TRANSFER_TYPES.has(tx.type)) {
       continue;
     }
     if (readChainId(tx.chainId) !== target.chainId) {
