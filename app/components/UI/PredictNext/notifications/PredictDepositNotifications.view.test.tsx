@@ -125,7 +125,7 @@ describe('Predict deposit notifications', () => {
     jest.restoreAllMocks();
   });
 
-  it('shows the Legacy pending toast right after confirm for direct Base USDC and Relay routes', async () => {
+  it('shows the pending toast right after confirm for direct Base USDC and Relay routes', async () => {
     const view = renderApp('kalshi');
     expect(
       await screen.findByTestId('arbitrary-open-screen'),
@@ -178,7 +178,7 @@ describe('Predict deposit notifications', () => {
     expect(view.showToast).not.toHaveBeenCalled();
   });
 
-  it('shows Legacy completion toast on any open screen when a deposit completes', async () => {
+  it('shows the completion toast on any open screen when a deposit completes', async () => {
     const view = renderApp('kalshi');
     expect(
       await screen.findByTestId('arbitrary-open-screen'),
@@ -198,7 +198,7 @@ describe('Predict deposit notifications', () => {
     ]);
   });
 
-  it('shows Legacy error toast with Retry when an approved deposit fails and reopens MetaMask Pay on Retry', async () => {
+  it('shows the error toast with Retry when an approved deposit fails and reopens MetaMask Pay on Retry', async () => {
     jest
       .spyOn(Engine.context.NetworkController, 'findNetworkClientIdByChainId')
       .mockReturnValue('base-mainnet');
@@ -251,7 +251,7 @@ describe('Predict deposit notifications', () => {
     );
   });
 
-  it('shows Legacy error toast when a deposit resolves as failed and omits MetaMask Pay Retry for sandbox', async () => {
+  it('shows the error toast when a deposit resolves as failed and omits MetaMask Pay Retry for sandbox', async () => {
     jest
       .spyOn(Engine.context.NetworkController, 'findNetworkClientIdByChainId')
       .mockReturnValue('base-mainnet');

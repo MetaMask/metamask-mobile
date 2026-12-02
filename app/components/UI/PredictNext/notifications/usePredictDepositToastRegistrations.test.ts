@@ -219,7 +219,7 @@ describe('usePredictDepositToastRegistrations', () => {
   });
 
   describe('pending toast', () => {
-    it('shows Legacy pending toast with Track when a tracked direct Base USDC deposit is approved', () => {
+    it('shows the pending toast with Track when a tracked direct Base USDC deposit is approved', () => {
       registerSession();
       const { onTxStatusUpdated } = renderHandlers();
 
@@ -256,7 +256,7 @@ describe('usePredictDepositToastRegistrations', () => {
       });
     });
 
-    it('shows Legacy pending toast immediately at approval for a Relay route before submission', () => {
+    it('shows the pending toast immediately at approval for a Relay route before submission', () => {
       registerSession();
       const { onTxStatusUpdated } = renderHandlers();
       const relayTx = makePayTx({
@@ -327,7 +327,7 @@ describe('usePredictDepositToastRegistrations', () => {
   });
 
   describe('success toast', () => {
-    it('shows Legacy success toast when PredictFundingService resolves a deposit as completed', () => {
+    it('shows the success toast when PredictFundingService resolves a deposit as completed', () => {
       const { onDepositResolved } = renderHandlers();
 
       onDepositResolved(
@@ -377,7 +377,7 @@ describe('usePredictDepositToastRegistrations', () => {
   });
 
   describe('failure toast and Retry', () => {
-    it('shows Legacy error toast with Retry when an approved deposit transfer fails', () => {
+    it('shows the error toast with Retry when an approved deposit transfer fails', () => {
       registerSession();
       const { onTxStatusUpdated } = renderHandlers();
 
@@ -423,7 +423,7 @@ describe('usePredictDepositToastRegistrations', () => {
       expect(mockGoBack).toHaveBeenCalledTimes(1);
     });
 
-    it('shows Legacy error toast when an approved deposit transfer is dropped', () => {
+    it('shows the error toast when an approved deposit transfer is dropped', () => {
       registerSession();
       const { onTxStatusUpdated } = renderHandlers();
 

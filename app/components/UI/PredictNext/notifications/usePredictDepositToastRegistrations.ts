@@ -7,7 +7,6 @@ import {
   TransactionType,
   type TransactionMeta,
 } from '@metamask/transaction-controller';
-import { strings } from '../../../../../locales/i18n';
 import Routes from '../../../../constants/navigation/Routes';
 import Engine from '../../../../core/Engine';
 import type { AppNavigationProp } from '../../../../core/NavigationService/types';
@@ -22,11 +21,6 @@ import type { ToastRegistration } from '../../../Nav/App/ControllerEventToastBri
 import { ActivityTypeFilter } from '../../../Views/ActivityScreen/types';
 import { ConfirmationLoader } from '../../../Views/confirmations/components/confirm/confirm-component';
 import { useConfirmNavigation } from '../../../Views/confirmations/hooks/useConfirmNavigation';
-import { showDepositErrorToast } from '../../Predict/utils/predictErrorHandler';
-import {
-  showPendingToast,
-  showSuccessToast,
-} from '../../Predict/utils/predictToastHelpers';
 import { KALSHI_VENUE_ID } from '../adapters/remote/KalshiRemoteAdapter';
 import { selectPredictAvailability } from '../availability/selectPredictAvailability';
 import {
@@ -46,7 +40,11 @@ import type {
   PredictHex,
   PredictVenueId,
 } from '../types';
-import { formatUsd } from '../utils/formatUsd';
+import {
+  showDepositCompletedToast,
+  showDepositFailedToast,
+  showDepositPendingToast,
+} from './depositToasts';
 
 type DepositResolvedPayload =
   PredictFundingServiceDepositResolvedEvent['payload'][0];
@@ -125,7 +123,8 @@ const canRetryPayDeposit = ({
 };
 
 /**
- * PredictNext Deposit notifications, matching Predict Legacy's deposit toasts.
+ * PredictNext Deposit notifications. The toasts in `depositToasts.tsx` show
+ * the same content as Predict Legacy's deposit toasts.
  * Mounted unconditionally in `App.tsx` next to `usePredictOrderToastRegistrations`,
  * outside the Predict navigator, so toasts fire on whichever screen is open.
  *
@@ -230,13 +229,8 @@ export const usePredictDepositToastRegistrations = (): ToastRegistration[] => {
             parseDepositOperationId(transactionMeta.requestId),
         });
 
-        showPendingToast({
+        showDepositPendingToast({
           showToast,
-          title: strings('predict.deposit.adding_funds'),
-          description: strings('predict.deposit.available_in_minutes', {
-            minutes: 1,
-          }),
-          trackLabel: strings('predict.deposit.track'),
           onTrack: () => {
             navigateToTransactionDetails(navigation, {
               transactionId,
@@ -291,7 +285,7 @@ export const usePredictDepositToastRegistrations = (): ToastRegistration[] => {
               network: approved?.network ?? BASE_DEPOSIT_NETWORK,
             })
           : undefined;
-        showDepositErrorToast(onRetry);
+        showDepositFailedToast(onRetry);
       }
     },
     [buildRetryAction, navigation],
@@ -303,18 +297,9 @@ export const usePredictDepositToastRegistrations = (): ToastRegistration[] => {
 
       if (deposit.status === 'completed') {
         deleteApprovedByOperationId(deposit.operationId);
-        const parsedAmount = Number(deposit.amount);
-        const description =
-          Number.isFinite(parsedAmount) && parsedAmount > 0
-            ? strings('predict.deposit.account_ready_description', {
-                amount: formatUsd(deposit.amount),
-              })
-            : strings('predict.deposit.account_ready');
-
-        showSuccessToast({
+        showDepositCompletedToast({
           showToast,
-          title: strings('predict.deposit.ready_to_trade'),
-          description,
+          amount: deposit.amount,
           iconColor: theme.colors.success.default,
         });
         return;
@@ -346,7 +331,7 @@ export const usePredictDepositToastRegistrations = (): ToastRegistration[] => {
             })
           : undefined;
 
-        showDepositErrorToast(onRetry);
+        showDepositFailedToast(onRetry);
         return;
       }
 

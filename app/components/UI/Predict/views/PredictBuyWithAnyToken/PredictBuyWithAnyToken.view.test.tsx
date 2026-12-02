@@ -1,12 +1,7 @@
 import '../../../../../../tests/component-view/mocks';
 import React from 'react';
 import { useStore } from 'react-redux';
-import {
-  act,
-  cleanup,
-  fireEvent,
-  waitFor,
-} from '@testing-library/react-native';
+import { act, fireEvent, waitFor } from '@testing-library/react-native';
 import {
   CHAIN_IDS,
   TransactionStatus,
@@ -839,33 +834,24 @@ function renderPredictBuyScenario({
 
 describe('PredictBuyWithAnyToken — Money Account selection and confirmation', () => {
   afterEach(() => {
-    // Unmount before restoring Engine mocks so unmount effects and timers
-    // (e.g. usePredictOrderPreview's debounce) cannot re-render or clean up
-    // against the stripped base PredictController mock.
-    try {
-      cleanup();
-    } finally {
-      engine.state = originalEngineState;
-      engine.context.PredictController = { ...originalPredictController };
-      engine.context.TransactionController = {
-        ...originalTransactionController,
+    engine.state = originalEngineState;
+    engine.context.PredictController = { ...originalPredictController };
+    engine.context.TransactionController = { ...originalTransactionController };
+    if (originalTransactionPayController) {
+      engine.context.TransactionPayController = {
+        ...originalTransactionPayController,
       };
-      if (originalTransactionPayController) {
-        engine.context.TransactionPayController = {
-          ...originalTransactionPayController,
-        };
-      } else {
-        delete engine.context.TransactionPayController;
-      }
-      if (originalApprovalController) {
-        engine.context.ApprovalController = { ...originalApprovalController };
-      } else {
-        delete engine.context.ApprovalController;
-      }
-      engine.context.AssetsController = { ...originalAssetsController };
-      engine.context.GasFeeController = { ...originalGasFeeController };
-      engine.controllerMessenger.call.mockReset();
+    } else {
+      delete engine.context.TransactionPayController;
     }
+    if (originalApprovalController) {
+      engine.context.ApprovalController = { ...originalApprovalController };
+    } else {
+      delete engine.context.ApprovalController;
+    }
+    engine.context.AssetsController = { ...originalAssetsController };
+    engine.context.GasFeeController = { ...originalGasFeeController };
+    engine.controllerMessenger.call.mockReset();
   });
 
   it('transitions to PAY_WITH_ANY_TOKEN and confirms deposit-and-order on the automatic Money Account path', async () => {
