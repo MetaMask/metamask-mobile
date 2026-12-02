@@ -1,10 +1,6 @@
 import { useCallback } from 'react';
 import { useSelector } from 'react-redux';
-import {
-  TransactionType,
-  hasTransactionType,
-} from '@metamask/transaction-controller';
-import { PaymentOverride } from '@metamask/transaction-pay-controller';
+import { hasTransactionType } from '@metamask/transaction-controller';
 
 import Engine from '../../../../../../core/Engine';
 import { RootState } from '../../../../../../reducers';
@@ -14,7 +10,6 @@ import {
 } from '../../../../../../selectors/transactionPayController';
 import { isPremiumDepositCandidate } from '../../../../../UI/Money/utils/moneyAccountPremiumDeposit';
 import { MONEY_ACCOUNT_DEPOSIT_TYPES } from '../../../constants/confirmations';
-import { LIGHTER_PAYMENT_OVERRIDE } from '../../../temp-lighter/perps-lighter-transactions';
 import { useTransactionMetadataRequest } from '../../transactions/useTransactionMetadataRequest';
 
 /**
@@ -22,11 +17,10 @@ import { useTransactionMetadataRequest } from '../../transactions/useTransaction
  * Call from every non-money-account section's press handler so that
  * switching away from money account correctly resets the override.
  *
- * The Lighter override is kept. It sets the destination of the deposit, not
- * the pay-with method, so changing the pay token must not clear it.
- *
- * Preserve `atomic: false` for premium deposit candidates and max-amount
- * Money Account deposits when the payment method changes.
+ * `atomic` is re-derived rather than blindly cleared: a max-amount Money
+ * Account deposit sets `atomic: false` independently of the pay-with
+ * selection (via `useTransactionCustomAmount`'s `setIsMax`), so it must survive
+ * a payment-method switch while `isMaxAmount` remains on.
  */
 export function useClearPaymentOverride() {
   const transactionMeta = useTransactionMetadataRequest();
@@ -37,9 +31,10 @@ export function useClearPaymentOverride() {
   const isMaxAmount = useSelector((state: RootState) =>
     selectTransactionPayIsMaxAmountByTransactionId(state, transactionId),
   );
-  const isMoneyAccountDeposit = hasTransactionType(transactionMeta, [
-    TransactionType.moneyAccountDeposit,
-  ]);
+  const isMoneyAccountDeposit = hasTransactionType(
+    transactionMeta,
+    MONEY_ACCOUNT_DEPOSIT_TYPES,
+  );
 
   const isPremiumDeposit = useSelector((state: RootState) =>
     Boolean(
@@ -50,11 +45,7 @@ export function useClearPaymentOverride() {
   );
 
   return useCallback(() => {
-    if (
-      transactionId &&
-      paymentOverride &&
-      paymentOverride !== PaymentOverride.PerpsLighter
-    ) {
+    if (transactionId && paymentOverride) {
       Engine.context.TransactionPayController.setTransactionConfig(
         transactionId,
         (config) => {

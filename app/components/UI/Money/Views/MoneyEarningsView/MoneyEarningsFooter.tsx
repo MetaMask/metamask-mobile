@@ -24,7 +24,7 @@ const MoneyEarningsFooter = (): React.ReactElement => {
   }, [navigateToMoneyDeposit]);
 
   return (
-    <Box twClassName="px-4">
+    <Box className="px-4">
       <Box flexDirection={BoxFlexDirection.Row}>
         <Button
           variant={ButtonVariant.Primary}
@@ -33,7 +33,7 @@ const MoneyEarningsFooter = (): React.ReactElement => {
           onPress={handleAdd}
           testID={MoneyEarningsViewTestIds.ADD_BUTTON}
         >
-          {strings('money.earnings.earn_more')}
+          {strings('money.earnings.add_funds')}
         </Button>
       </Box>
     </Box>

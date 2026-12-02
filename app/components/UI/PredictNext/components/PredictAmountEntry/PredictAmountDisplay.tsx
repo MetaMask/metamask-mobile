@@ -56,7 +56,7 @@ export const PredictAmountDisplay = ({
   const fontSize = fontSizeFor(label.length);
 
   const figure = (
-    <Box twClassName="flex-row items-center justify-center px-6">
+    <Box className="flex-row items-center justify-center px-6">
       <Text
         variant={TextVariant.DisplayMd}
         color={amount ? TextColor.TextDefault : TextColor.TextAlternative}

@@ -110,6 +110,7 @@ describe('PayTokenAmount', () => {
 
   it.each([
     TransactionType.moneyAccountDeposit,
+    TransactionType.membershipSubscription,
     TransactionType.perpsDeposit,
     TransactionType.perpsLighterDeposit,
     TransactionType.perpsDepositAndOrder,

@@ -13,6 +13,8 @@ import { useMoneyAnalytics } from '../../hooks/useMoneyAnalytics';
 import {
   BOTTOM_SHEET_NAMES,
   COMPONENT_NAMES,
+  MONEY_BUTTON_INTENTS,
+  MONEY_BUTTON_TYPES,
   MONEY_URLS,
   SCREEN_NAMES,
 } from '../../constants/moneyEvents';
@@ -262,5 +264,11 @@ describe('MoneyMoreSheet', () => {
         redirect_target: MONEY_URLS.METAMASK_SUPPORT,
       });
     });
+  });
+
+  it('does not render a 2-step verification row', () => {
+    const { queryByTestId } = renderWithProvider(<MoneyMoreSheet />);
+
+    expect(queryByTestId(MoneyMoreSheetTestIds.MFA_OPTION)).toBeNull();
   });
 });

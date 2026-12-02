@@ -10,6 +10,8 @@ import {
 } from '../../../../../../tests/component-view/api-mocking/fetchStub';
 import { act, fireEvent, waitFor, within } from '@testing-library/react-native';
 import { AccessibilityInfo } from 'react-native';
+import NetInfo from '@react-native-community/netinfo';
+import type NetInfoMock from '../../../../../__mocks__/@react-native-community/netinfo';
 import { lightTheme } from '@metamask/design-tokens';
 import Clipboard from '@react-native-clipboard/clipboard';
 import { focusManager, onlineManager } from '@tanstack/react-query';
@@ -18,6 +20,7 @@ import Routes from '../../../../../constants/navigation/Routes';
 import { KALSHI_VENUE_ID } from '../../adapters/remote/KalshiRemoteAdapter';
 import { formatGameStartShort } from '../../events/game';
 import { KalshiDebugTestIds } from '../../onboarding/KalshiDebugPanel';
+import { PredictVenueSelectorTestIds } from '../../venueSelection';
 import { PredictHomeTestIds } from './PredictHome.testIds';
 import { FLOATING_HEADER_FADE_TEST_ID } from '../../../../../component-library/components-temp/HeaderGlass/HeaderGlass';
 import { PredictEventScreenTestIds } from '../PredictEvent/PredictEventScreen.testIds';
@@ -65,7 +68,9 @@ import {
   expectPredictNextGameCard,
   expectPredictNextSmallGameCard,
   feedScreenTabLabels,
+  makePredictNextEvent,
   makePredictNextGameEvent,
+  makePredictNextPosition,
   makePredictNextSummary,
   makePredictNextTrade,
   messengerCall,
@@ -76,6 +81,7 @@ import {
   PREDICT_NEXT_FEED_IDS,
   publishPredictNextDepositStatus,
   publishPredictNextGameLiveUpdate,
+  resetPredictNextCatalog,
   routePredictPortfolioServicesTo,
   waitForPredictFeedQueries,
 } from '../../../../../../tests/component-view/fixtures/predictNext';
@@ -85,6 +91,8 @@ const {
   ncaaGames: NCAA_GAMES_FEED_ID,
   politicsTrump: POLITICS_TRUMP_FEED_ID,
 } = PREDICT_NEXT_FEED_IDS;
+
+const netInfoMock = NetInfo as unknown as typeof NetInfoMock;
 
 /** The pagination dots are hidden from screen readers. */
 const HIDDEN = { includeHiddenElements: true };
@@ -169,13 +177,25 @@ describe('PredictHome', () => {
     onlineManager.setOnline(true);
   });
 
-  it('loads and rounds the available Balance without blocking Feeds', async () => {
+  it('loads the portfolio value, with no PnL line without open Positions, without blocking Feeds', async () => {
     const view = renderPredictNext();
 
     expect(
       await view.findByTestId(PredictHomeTestIds.BALANCE_AMOUNT),
-    ).toHaveTextContent('$123.13');
-    expect(view.getByText('Available balance')).toBeOnTheScreen();
+    ).toHaveTextContent('$168.13');
+    expect(
+      view.getByLabelText(
+        strings('predict_next.portfolio.value_accessibility', {
+          value: '$168.13',
+        }),
+      ),
+    ).toBe(view.getByTestId(PredictHomeTestIds.BALANCE_AMOUNT));
+    expect(
+      view.queryByTestId(PredictHomeTestIds.BALANCE_PNL),
+    ).not.toBeOnTheScreen();
+    expect(
+      view.queryByText(strings('predict_next.available_balance')),
+    ).not.toBeOnTheScreen();
     expect(
       await view.findByTestId(PredictHomeTestIds.event('kalshi', 'nfl-1')),
     ).toBeOnTheScreen();
@@ -238,36 +258,213 @@ describe('PredictHome', () => {
     }
   });
 
-  it('floats the header over the content when the Predict brand refresh is on', async () => {
-    const view = renderPredictNext(false, {
-      remoteFeatureFlags: {
-        predictBrandRefresh: { enabled: true, minimumVersion: '0.0.0' },
+  describe('glass header', () => {
+    const BRAND_REFRESH = {
+      predictBrandRefresh: { enabled: true, minimumVersion: '0.0.0' },
+    };
+    const BOTH_VENUES = {
+      predictConfig: {
+        enabled: true,
+        venues: {
+          polymarket: { enabled: true },
+          kalshi: { enabled: true },
+        },
+        venueSelection: { enabled: true },
       },
+    };
+    const headerActions = (view: ReturnType<typeof renderPredictNext>) =>
+      within(view.getByTestId(PredictHomeTestIds.HEADER_ACTIONS));
+
+    beforeEach(() => {
+      netInfoMock.__setMockNetInfo({ type: 'wifi', isInternetReachable: true });
     });
-    await view.findByTestId(PredictHomeTestIds.BALANCE_AMOUNT);
 
-    expect(view.getByTestId(FLOATING_HEADER_FADE_TEST_ID)).toBeOnTheScreen();
-    expect(
-      view.getByTestId(PredictHomeTestIds.SCROLL).props.contentContainerStyle
-        .paddingTop,
-    ).toBeGreaterThan(0);
+    afterEach(() => {
+      netInfoMock.__resetMockNetInfo();
+    });
 
-    fireEvent.press(view.getByTestId(PredictHomeTestIds.SEARCH));
+    it('floats the header over the content when the Predict brand refresh is on', async () => {
+      const view = renderPredictNext(false, {
+        remoteFeatureFlags: BRAND_REFRESH,
+      });
+      await view.findByTestId(PredictHomeTestIds.BALANCE_AMOUNT);
 
-    expect(
-      await view.findByTestId(PredictSearchScreenTestIds.VIEW),
-    ).toBeOnTheScreen();
-  });
+      expect(view.getByTestId(FLOATING_HEADER_FADE_TEST_ID)).toBeOnTheScreen();
+      expect(
+        view.getByTestId(PredictHomeTestIds.SCROLL).props.contentContainerStyle
+          .paddingTop,
+      ).toBeGreaterThan(0);
 
-  it('keeps the solid header when the Predict brand refresh is off', async () => {
-    const view = renderPredictNext();
-    await view.findByTestId(PredictHomeTestIds.BALANCE_AMOUNT);
+      fireEvent.press(view.getByTestId(PredictHomeTestIds.SEARCH));
 
-    expect(view.queryByTestId(FLOATING_HEADER_FADE_TEST_ID)).toBeNull();
-    expect(
-      view.getByTestId(PredictHomeTestIds.SCROLL).props.contentContainerStyle
-        .paddingTop,
-    ).toBe(0);
+      expect(
+        await view.findByTestId(PredictSearchScreenTestIds.VIEW),
+      ).toBeOnTheScreen();
+    });
+
+    it('groups the venue selector and Search in one capsule, in that order', async () => {
+      const view = renderPredictNext(false, {
+        remoteFeatureFlags: { ...BRAND_REFRESH, ...BOTH_VENUES },
+      });
+      await view.findByTestId(PredictHomeTestIds.BALANCE_AMOUNT);
+
+      expect(
+        headerActions(view)
+          .getAllByRole('button')
+          .map((button) => button.props.testID),
+      ).toEqual([
+        PredictVenueSelectorTestIds.BUTTON,
+        PredictHomeTestIds.SEARCH,
+      ]);
+      expect(
+        headerActions(view).getByLabelText(
+          strings('predict_next.venue_selector.button_label'),
+        ),
+      ).toBeOnTheScreen();
+      expect(
+        headerActions(view).getByLabelText(
+          strings('predict_next.search.placeholder'),
+        ),
+      ).toBeOnTheScreen();
+    });
+
+    it('keeps each grouped icon its own tap target', async () => {
+      const view = renderPredictNext(false, {
+        remoteFeatureFlags: { ...BRAND_REFRESH, ...BOTH_VENUES },
+      });
+      await view.findByTestId(PredictHomeTestIds.BALANCE_AMOUNT);
+
+      fireEvent.press(
+        headerActions(view).getByTestId(PredictVenueSelectorTestIds.BUTTON),
+      );
+
+      expect(
+        await view.findByTestId(PredictVenueSelectorTestIds.SHEET),
+      ).toBeOnTheScreen();
+      expect(
+        view.queryByTestId(PredictSearchScreenTestIds.VIEW),
+      ).not.toBeOnTheScreen();
+
+      fireEvent.press(
+        view.getByTestId(PredictVenueSelectorTestIds.CLOSE_BUTTON),
+      );
+      await waitFor(() =>
+        expect(
+          view.queryByTestId(PredictVenueSelectorTestIds.SHEET),
+        ).not.toBeOnTheScreen(),
+      );
+      fireEvent.press(
+        headerActions(view).getByTestId(PredictHomeTestIds.SEARCH),
+      );
+
+      expect(
+        await view.findByTestId(PredictSearchScreenTestIds.VIEW),
+      ).toBeOnTheScreen();
+    });
+
+    it('keeps the capsule around the venue selector alone when the Venue has no search', async () => {
+      configurePredictNextCatalog({
+        ...KALSHI_STATIC_VENUE_CATALOG,
+        searchSupported: false,
+      });
+      const view = renderPredictNext(false, {
+        remoteFeatureFlags: { ...BRAND_REFRESH, ...BOTH_VENUES },
+      });
+      await view.findByTestId(PredictHomeTestIds.BALANCE_AMOUNT);
+
+      expect(
+        headerActions(view)
+          .getAllByRole('button')
+          .map((button) => button.props.testID),
+      ).toEqual([PredictVenueSelectorTestIds.BUTTON]);
+      expect(
+        view.queryByTestId(PredictHomeTestIds.SEARCH),
+      ).not.toBeOnTheScreen();
+    });
+
+    it('renders no capsule when it has no icon to hold', async () => {
+      configurePredictNextCatalog({
+        ...KALSHI_STATIC_VENUE_CATALOG,
+        searchSupported: false,
+      });
+      const view = renderPredictNext(false, {
+        remoteFeatureFlags: BRAND_REFRESH,
+      });
+      await view.findByTestId(PredictHomeTestIds.BALANCE_AMOUNT);
+
+      expect(
+        view.queryByTestId(PredictHomeTestIds.HEADER_ACTIONS),
+      ).not.toBeOnTheScreen();
+    });
+
+    it('keeps the debug control out of the header on a development build', async () => {
+      const view = renderPredictNext(false, {
+        remoteFeatureFlags: { ...BRAND_REFRESH, ...BOTH_VENUES },
+      });
+
+      const debugControl = await view.findByTestId(KalshiDebugTestIds.OPEN);
+
+      expect(
+        headerActions(view).queryByTestId(KalshiDebugTestIds.OPEN),
+      ).not.toBeOnTheScreen();
+      expect(
+        within(view.getByTestId(PredictHomeTestIds.SCROLL)).getByTestId(
+          KalshiDebugTestIds.OPEN,
+        ),
+      ).toBe(debugControl);
+    });
+
+    it('keeps the plain header while the device is offline', async () => {
+      netInfoMock.__resetMockNetInfo();
+      const view = renderPredictNext(false, {
+        remoteFeatureFlags: { ...BRAND_REFRESH, ...BOTH_VENUES },
+      });
+      await view.findByTestId(PredictHomeTestIds.BALANCE_AMOUNT);
+
+      expect(view.queryByTestId(FLOATING_HEADER_FADE_TEST_ID)).toBeNull();
+      expect(
+        view.queryByTestId(PredictHomeTestIds.HEADER_ACTIONS),
+      ).not.toBeOnTheScreen();
+      expect(
+        view.getByTestId(PredictVenueSelectorTestIds.BUTTON),
+      ).toBeOnTheScreen();
+    });
+
+    it('keeps the glass header while the network is unknown', async () => {
+      netInfoMock.__setMockNetInfo({
+        type: 'unknown',
+        isInternetReachable: null,
+      });
+      const view = renderPredictNext(false, {
+        remoteFeatureFlags: BRAND_REFRESH,
+      });
+      await view.findByTestId(PredictHomeTestIds.BALANCE_AMOUNT);
+
+      expect(view.getByTestId(FLOATING_HEADER_FADE_TEST_ID)).toBeOnTheScreen();
+      expect(
+        view.getByTestId(PredictHomeTestIds.HEADER_ACTIONS),
+      ).toBeOnTheScreen();
+    });
+
+    it('keeps the solid header with plain icons when the Predict brand refresh is off', async () => {
+      const view = renderPredictNext(false, {
+        remoteFeatureFlags: BOTH_VENUES,
+      });
+      await view.findByTestId(PredictHomeTestIds.BALANCE_AMOUNT);
+
+      expect(view.queryByTestId(FLOATING_HEADER_FADE_TEST_ID)).toBeNull();
+      expect(
+        view.getByTestId(PredictHomeTestIds.SCROLL).props.contentContainerStyle
+          .paddingTop,
+      ).toBe(0);
+      expect(
+        view.queryByTestId(PredictHomeTestIds.HEADER_ACTIONS),
+      ).not.toBeOnTheScreen();
+      expect(
+        view.getByTestId(PredictVenueSelectorTestIds.BUTTON),
+      ).toBeOnTheScreen();
+      expect(view.getByTestId(PredictHomeTestIds.SEARCH)).toBeOnTheScreen();
+    });
   });
 
   it('keeps the compact header title and feed mounted after scrolling past the title section', async () => {
@@ -401,25 +598,36 @@ describe('PredictHome', () => {
     expect(view.queryByText('Withdraw')).not.toBeOnTheScreen();
   });
 
-  it('masks Balance when privacy mode is enabled', async () => {
+  it('masks the portfolio value and the PnL line when privacy mode is enabled', async () => {
+    configurePredictNextFeeds({ positions: [makePredictNextPosition()] });
     const view = renderPredictNext(true);
 
-    await view.findByTestId(PredictHomeTestIds.BALANCE_AMOUNT);
-    expect(view.queryByText('$123.13')).not.toBeOnTheScreen();
-    expect(view.getByText('Available balance')).toBeOnTheScreen();
+    const pnlLine = await view.findByTestId(PredictHomeTestIds.BALANCE_PNL);
+    expect(view.queryByText('$168.13')).not.toBeOnTheScreen();
+    expect(
+      view.getByTestId(PredictHomeTestIds.BALANCE_AMOUNT),
+    ).toHaveAccessibleName(
+      strings('predict_next.portfolio.value_hidden_accessibility'),
+    );
+    expect(within(pnlLine).queryByText(/\$3\.75/)).not.toBeOnTheScreen();
+    expect(
+      within(pnlLine).queryByText(/\$123\.13 available/),
+    ).not.toBeOnTheScreen();
   });
 
-  it('keeps Balance failure isolated and retries it', async () => {
-    let balanceFails = true;
+  it('keeps a Summary failure isolated and retries it', async () => {
+    let summaryFails = true;
     mockPredictNextMessenger((action: string, _venueId: string, id: string) => {
-      if (action === 'PredictPortfolioService:getBalance') {
-        return balanceFails
-          ? Promise.reject(new Error('Balance failed'))
-          : Promise.resolve({
-              venueId: 'kalshi',
-              currency: 'USD',
-              available: '5',
-            });
+      if (action === 'PredictPortfolioService:getPortfolioSummary') {
+        return summaryFails
+          ? Promise.reject(new Error('Summary failed'))
+          : Promise.resolve(
+              makePredictNextSummary({
+                availableBalance: '5',
+                positionsValue: '0',
+                totalValue: '5',
+              }),
+            );
       }
       if (action === 'PredictMarketDataService:getFeed') {
         return Promise.resolve({
@@ -442,17 +650,17 @@ describe('PredictHome', () => {
       await view.findByTestId(PredictHomeTestIds.event('kalshi', 'nfl-1')),
     ).toBeOnTheScreen();
 
-    balanceFails = false;
+    summaryFails = false;
     fireEvent.press(view.getByTestId(PredictHomeTestIds.BALANCE_RETRY));
     expect(
       await view.findByTestId(PredictHomeTestIds.BALANCE_AMOUNT),
     ).toHaveTextContent('$5.00');
   });
 
-  it('shows region copy without a retry when Balance is geo-blocked', async () => {
+  it('shows region copy without a retry when the Summary is geo-blocked', async () => {
     const callFixture = messengerCall.getMockImplementation();
     mockPredictNextMessenger((action: string, ...params: unknown[]) =>
-      action === 'PredictPortfolioService:getBalance'
+      action === 'PredictPortfolioService:getPortfolioSummary'
         ? Promise.reject(PredictError.from(PredictErrorCode.GEO_BLOCKED))
         : callFixture?.(action, ...params),
     );
@@ -467,25 +675,25 @@ describe('PredictHome', () => {
     ).not.toBeOnTheScreen();
   });
 
-  it('uses the 60-second Balance focus revalidation window', async () => {
+  it('uses the 30-second Summary focus revalidation window', async () => {
     const now = jest.spyOn(Date, 'now').mockReturnValue(1_000);
     const view = renderPredictNext();
     await view.findByTestId(PredictHomeTestIds.BALANCE_AMOUNT);
     messengerCall.mockClear();
 
-    now.mockReturnValue(60_999);
+    now.mockReturnValue(30_999);
     await act(async () => {
       focusManager.setFocused(false);
       focusManager.setFocused(true);
     });
     expect(messengerCall).not.toHaveBeenCalledWith(
-      'PredictPortfolioService:getBalance',
+      'PredictPortfolioService:getPortfolioSummary',
       'kalshi',
     );
 
     mockPredictNextMessenger((action: string, _venueId: string, id: string) => {
-      if (action === 'PredictPortfolioService:getBalance') {
-        return Promise.reject(new Error('Balance refetch failed'));
+      if (action === 'PredictPortfolioService:getPortfolioSummary') {
+        return Promise.reject(new Error('Summary refetch failed'));
       }
       if (action === 'PredictMarketDataService:getFeed') {
         return Promise.resolve({
@@ -497,7 +705,7 @@ describe('PredictHome', () => {
       }
       return Promise.resolve(undefined);
     });
-    now.mockReturnValue(61_001);
+    now.mockReturnValue(31_001);
     await act(async () => {
       focusManager.setFocused(false);
       focusManager.setFocused(true);
@@ -505,7 +713,7 @@ describe('PredictHome', () => {
 
     await waitFor(() =>
       expect(messengerCall).toHaveBeenCalledWith(
-        'PredictPortfolioService:getBalance',
+        'PredictPortfolioService:getPortfolioSummary',
         'kalshi',
       ),
     );
@@ -560,7 +768,7 @@ describe('PredictHome', () => {
       return tabs;
     };
 
-    it('reads six NFL, four NCAAF and two Politics Events', async () => {
+    it('reads six NFL, five NCAAF and seven Politics Events', async () => {
       renderPredictNext();
 
       await waitFor(() => {
@@ -574,13 +782,13 @@ describe('PredictHome', () => {
           'PredictMarketDataService:getFeed',
           'kalshi',
           NCAA_GAMES_FEED_ID,
-          { limit: 4 },
+          { limit: 5 },
         );
         expect(messengerCall).toHaveBeenCalledWith(
           'PredictMarketDataService:getFeed',
           'kalshi',
           POLITICS_TRUMP_FEED_ID,
-          { limit: 2 },
+          { limit: 7 },
         );
       });
     });
@@ -1770,7 +1978,7 @@ describe('PredictHome', () => {
         'PredictMarketDataService:getFeed',
         'kalshi',
         POLITICS_TRUMP_FEED_ID,
-        { limit: 2 },
+        { limit: 7 },
       );
     });
 
@@ -1784,12 +1992,12 @@ describe('PredictHome', () => {
         within(card).getByTestId(
           PredictHomeTestIds.outcome('politics-1', 'yes'),
         ),
-      ).toBeOnTheScreen();
+      ).toHaveTextContent('42%');
       expect(
         within(card).getByTestId(
           PredictHomeTestIds.outcome('politics-1', 'no'),
         ),
-      ).toBeOnTheScreen();
+      ).toHaveTextContent('58%');
       expect(
         within(card).queryByTestId(PredictHomeTestIds.category('politics-1')),
       ).not.toBeOnTheScreen();
@@ -1858,6 +2066,135 @@ describe('PredictHome', () => {
             feedId === POLITICS_TRUMP_FEED_ID,
         ),
       ).toHaveLength(0);
+    });
+  });
+
+  describe('V1 Home (PRED-1609)', () => {
+    const LIVE_GAMES_FEED_ID = 'live-games-feed' as PredictFeedId;
+    const TRENDING_FEED_ID = 'trending-feed' as PredictFeedId;
+    const liveGames = [
+      makePredictNextGameEvent('live-1', 'Bills', 'Rams', 'NFL'),
+      makePredictNextGameEvent('live-2', 'Chiefs', 'Broncos', 'NFL'),
+    ];
+    const markets = Array.from({ length: 8 }, (_, index) => ({
+      ...makePredictNextEvent(`market-${index + 1}`, `Market ${index + 1}?`),
+      category: 'Economics',
+    }));
+    /** Trending ranks the Live now Games among its first Events. */
+    const trendingEvents = [
+      liveGames[0],
+      markets[0],
+      liveGames[1],
+      ...markets.slice(1),
+    ];
+
+    beforeEach(() => {
+      configurePredictNextCatalog({
+        ...KALSHI_STATIC_VENUE_CATALOG,
+        feeds: {
+          ...KALSHI_STATIC_VENUE_CATALOG.feeds,
+          'live-games': LIVE_GAMES_FEED_ID,
+          trending: TRENDING_FEED_ID,
+        },
+        home: {
+          sections: [
+            {
+              kind: 'trending',
+              sources: ['live-games'],
+              title: 'Live now',
+              limit: 5,
+              screen: 'sports',
+            },
+            { kind: 'categories' },
+            {
+              kind: 'feed-preview',
+              id: 'trending',
+              title: 'Trending',
+              feed: 'trending',
+              limit: 5,
+              screen: 'trending',
+            },
+          ],
+        },
+      });
+      mockPredictNextMessenger(
+        async (action: string, venueId: string, feedId: string) => {
+          if (action === 'PredictMarketDataService:getFeed') {
+            const events =
+              feedId === LIVE_GAMES_FEED_ID ? liveGames : trendingEvents;
+            return { venueId, id: feedId, title: '', events };
+          }
+          if (action === 'PredictPortfolioService:getBalance') {
+            return { venueId, currency: 'USD', available: '1' };
+          }
+          return undefined;
+        },
+      );
+    });
+
+    afterEach(() => {
+      resetPredictNextCatalog();
+      netInfoMock.__resetMockNetInfo();
+    });
+
+    it('shows Live now, the Categories, then five Trending Events Live now does not show', async () => {
+      const view = renderPredictNext();
+
+      const trending = await view.findByTestId(
+        PredictHomeTestIds.section('trending'),
+      );
+      await waitFor(() =>
+        expect(rowEventIds(trending)).toEqual([
+          'market-1',
+          'market-2',
+          'market-3',
+          'market-4',
+          'market-5',
+        ]),
+      );
+      expect(
+        rowEventIds(view.getByTestId(PredictHomeTestIds.HOME_TRENDING)),
+      ).toEqual(['live-1', 'live-2']);
+      expect(
+        within(
+          view.getByTestId(PredictHomeTestIds.sectionHeader('trending')),
+        ).getByText(strings('predict_next.home_feed.trending')),
+      ).toBeOnTheScreen();
+      const sectionIds: string[] = [
+        PredictHomeTestIds.HOME_TRENDING,
+        PredictHomeTestIds.CATEGORIES_LIST,
+        PredictHomeTestIds.section('trending'),
+      ];
+      const sectionsInOrder = view.UNSAFE_root.findAll((node) =>
+        sectionIds.includes(node.props.testID),
+      ).map((node) => node.props.testID);
+      expect([...new Set(sectionsInOrder)]).toEqual(sectionIds);
+      expect(
+        feedCalls(TRENDING_FEED_ID).map(([, , , params]) => params),
+      ).toEqual([{ limit: 10 }]);
+    });
+
+    it('shows three Trending Events on a slow cellular link', async () => {
+      netInfoMock.__setMockNetInfo({
+        type: 'cellular',
+        isInternetReachable: true,
+        details: { cellularGeneration: '3g' },
+      });
+      const view = renderPredictNext();
+
+      const trending = await view.findByTestId(
+        PredictHomeTestIds.section('trending'),
+      );
+      await waitFor(() =>
+        expect(rowEventIds(trending)).toEqual([
+          'market-1',
+          'market-2',
+          'market-3',
+        ]),
+      );
+      expect(
+        feedCalls(TRENDING_FEED_ID).map(([, , , params]) => params),
+      ).toEqual([{ limit: 8 }]);
     });
   });
 
@@ -2201,7 +2538,7 @@ describe('PredictHome', () => {
         callsTo('PredictMarketDataService:getFeed').map(
           ([, venueId, feedId, params]) => [venueId, feedId, params],
         ),
-      ).toEqual([['kalshi', testFeedId, { limit: 4 }]]);
+      ).toEqual([['kalshi', testFeedId, { limit: 5 }]]);
     });
 
     describe('for a Venue other than Kalshi', () => {
@@ -2210,12 +2547,15 @@ describe('PredictHome', () => {
 
       beforeEach(() => {
         mockPredictNextMessenger((action: string, requestedVenueId: string) => {
-          if (action === 'PredictPortfolioService:getBalance') {
-            return Promise.resolve({
-              venueId: requestedVenueId,
-              currency: 'USD',
-              available: '42',
-            });
+          if (action === 'PredictPortfolioService:getPortfolioSummary') {
+            return Promise.resolve(
+              makePredictNextSummary({
+                venueId: requestedVenueId,
+                availableBalance: '42',
+                positionsValue: '0',
+                totalValue: '42',
+              }),
+            );
           }
           if (action === 'PredictPortfolioService:getPositions') {
             return Promise.resolve({
@@ -2246,8 +2586,8 @@ describe('PredictHome', () => {
           await view.findByTestId(PredictHomeTestIds.SECTIONS_UNAVAILABLE),
         ).toBeOnTheScreen();
         expect(view.getByTestId(PredictHomeTestIds.SEARCH)).toBeOnTheScreen();
-        expect(callsTo('PredictPortfolioService:getBalance')).toEqual([
-          ['PredictPortfolioService:getBalance', venueId],
+        expect(callsTo('PredictPortfolioService:getPortfolioSummary')).toEqual([
+          ['PredictPortfolioService:getPortfolioSummary', venueId],
         ]);
         expect(callsTo('PredictMarketDataService:getFeed')).toHaveLength(0);
         expect(
@@ -2300,10 +2640,10 @@ describe('PredictHome', () => {
         PredictHomeTestIds.DEPOSIT_STATUS,
       );
       expect(statusLine).toHaveTextContent('Deposit waiting for your transfer');
-      // Pending deposit amount is never added to the authoritative balance ($123.13).
+      // Pending deposit amount is never added to the authoritative portfolio value ($168.13).
       expect(
         view.getByTestId(PredictHomeTestIds.BALANCE_AMOUNT),
-      ).toHaveTextContent('$123.13');
+      ).toHaveTextContent('$168.13');
 
       fireEvent.press(statusLine);
 
@@ -2327,7 +2667,7 @@ describe('PredictHome', () => {
       ).toHaveTextContent('Deposit processing');
       expect(
         view.getByTestId(PredictHomeTestIds.BALANCE_AMOUNT),
-      ).toHaveTextContent('$123.13');
+      ).toHaveTextContent('$168.13');
     });
 
     it('shows Deposit under review with full supportReference, no retry button, and lets the user copy it', async () => {
@@ -2542,12 +2882,9 @@ describe('PredictHome', () => {
         fireEvent.press(view.getByTestId(PredictHomeTestIds.POSITIONS));
         await waitFor(() =>
           expect(
-            view.getByTestId(PredictPortfolioScreenTestIds.TOTAL_VALUE),
+            view.getByTestId(PredictPortfolioScreenTestIds.BALANCE_VALUE),
           ).toHaveTextContent('$10.00'),
         );
-        expect(
-          view.getByTestId(PredictPortfolioScreenTestIds.BALANCE_VALUE),
-        ).toHaveTextContent('$10.00');
         expect(
           view.getByTestId(PredictPortfolioScreenTestIds.DEPOSIT_STATUS),
         ).toHaveTextContent('Deposit processing');
@@ -2588,12 +2925,9 @@ describe('PredictHome', () => {
 
         await waitFor(() =>
           expect(
-            view.getByTestId(PredictPortfolioScreenTestIds.TOTAL_VALUE),
+            view.getByTestId(PredictPortfolioScreenTestIds.BALANCE_VALUE),
           ).toHaveTextContent('$35.50'),
         );
-        expect(
-          view.getByTestId(PredictPortfolioScreenTestIds.BALANCE_VALUE),
-        ).toHaveTextContent('$35.50');
         expect(
           view.queryByTestId(PredictPortfolioScreenTestIds.DEPOSIT_STATUS),
         ).not.toBeOnTheScreen();
