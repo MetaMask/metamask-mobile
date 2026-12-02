@@ -6,13 +6,10 @@ import FixtureBuilder, {
   DEFAULT_FIXTURE_HD_KEYRING_1_ID,
 } from '../../framework/fixtures/FixtureBuilder.js';
 import { withFixtures } from '../../framework/fixtures/FixtureHelper.js';
-import Assertions from '../../framework/Assertions.js';
 import {
   MANAGE_ACCOUNTS_ACCOUNT_1,
   MANAGE_ACCOUNTS_ACCOUNT_1_HD_IMPORT_COUNT,
   MANAGE_ACCOUNTS_ACCOUNT_2_CONTROL_NAME,
-  MANAGE_ACCOUNTS_HARDWARE_ACCOUNT_GROUP_ID,
-  MANAGE_ACCOUNTS_HARDWARE_ACCOUNT_NAME,
   manageAccountsBackAndReopenAccountList,
   manageAccountsLoginAndOpenAccountList,
 } from './manage-accounts-utils.js';
@@ -40,7 +37,8 @@ const ACCOUNT_2_GROUP_ID = `entropy:${DEFAULT_FIXTURE_HD_KEYRING_1_ID}/1`;
  * lives in `manage-accounts-delete-accounts.spec.ts`.
  *
  * Hardware accounts ARE hideable and are NOT removable from this screen
- * (product decision 2026-09-16).
+ * (product decision 2026-09-16); that hide-only gating is now covered by
+ * `app/components/Views/ManageAccounts/ManageAccounts.hardware.view.test.tsx`.
  */
 appiumTest.describe(SmokeAccounts('Manage accounts hide/unhide'), () => {
   appiumTest(
@@ -107,68 +105,6 @@ appiumTest.describe(SmokeAccounts('Manage accounts hide/unhide'), () => {
             MANAGE_ACCOUNTS_ACCOUNT_1_HD_IMPORT_COUNT,
             5000,
             true,
-          );
-        },
-      );
-    },
-  );
-
-  /**
-   * Product decision 2026-09-16 (docs/account-management/manage-accounts-screen.md):
-   * hardware wallet accounts are hideable and are NOT removable from this
-   * screen — the row exposes the eye toggle only. Hardware removal remains
-   * on the account-actions sheet, not Manage Accounts.
-   */
-  appiumTest(
-    'renders hide-only controls for a QR hardware wallet account',
-    async ({ driver: _driver, currentDeviceDetails }) => {
-      await withFixtures(
-        {
-          fixture: new FixtureBuilder()
-            .withImportedHdKeyringAndTwoDefaultAccountsOneImportedHdAccountOneQrAccountOneSimpleKeyPairAccount()
-            .build(),
-          restartDevice: true,
-          currentDeviceDetails,
-        },
-        async () => {
-          await manageAccountsLoginAndOpenAccountList();
-
-          // Baseline: the fixture's QR hardware account shows up in the
-          // account list next to the primary HD accounts.
-          await assertAccountCount(MANAGE_ACCOUNTS_HARDWARE_ACCOUNT_NAME, 1);
-          await assertAccountCount(
-            MANAGE_ACCOUNTS_ACCOUNT_2_CONTROL_NAME,
-            1,
-            5000,
-            true,
-          );
-
-          await ManageAccounts.tapManageAccountsButton();
-          await Assertions.expectElementToBeVisible(
-            ManageAccounts.getRow(MANAGE_ACCOUNTS_HARDWARE_ACCOUNT_GROUP_ID),
-            {
-              timeout: 10_000,
-              description: 'QR hardware account row should be visible',
-            },
-          );
-          await Assertions.expectElementToBeVisible(
-            ManageAccounts.getHideToggle(
-              MANAGE_ACCOUNTS_HARDWARE_ACCOUNT_GROUP_ID,
-            ),
-            {
-              timeout: 10_000,
-              description: 'QR hardware account hide toggle should be visible',
-            },
-          );
-          await Assertions.expectElementToNotBeVisible(
-            ManageAccounts.getRemoveButton(
-              MANAGE_ACCOUNTS_HARDWARE_ACCOUNT_GROUP_ID,
-            ),
-            {
-              timeout: 5_000,
-              description:
-                'QR hardware account remove control should not be present (not removable from this screen)',
-            },
           );
         },
       );

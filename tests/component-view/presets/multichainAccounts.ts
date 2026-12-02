@@ -47,6 +47,14 @@ interface BuildMultichainAccountsFixtureOptions {
   includeActivityAccount?: boolean;
   includeSecondSrp?: boolean;
   includeImportedAccount?: boolean;
+  /**
+   * Keyring type used for the imported account seeded by
+   * `includeImportedAccount`. Defaults to `ExtendedKeyringTypes.simple` (an
+   * imported private key); pass a hardware type such as
+   * `ExtendedKeyringTypes.qr` to model a hardware account in the
+   * `keyring:imported` wallet.
+   */
+  importedAccountKeyringType?: ExtendedKeyringTypes;
 }
 
 export interface MultichainAccountsFixture {
@@ -133,14 +141,17 @@ function createWallet(
   } as unknown as AccountWalletObject;
 }
 
-function createImportedWallet(group: AccountGroupObject): AccountWalletObject {
+function createImportedWallet(
+  group: AccountGroupObject,
+  keyringType: ExtendedKeyringTypes,
+): AccountWalletObject {
   return {
     id: 'keyring:imported',
     type: AccountWalletType.Keyring,
     metadata: {
       name: 'Imported Accounts',
       keyring: {
-        type: ExtendedKeyringTypes.simple,
+        type: keyringType,
       },
     },
     groups: {
@@ -157,6 +168,7 @@ export function buildMultichainAccountsFixture(
     includeActivityAccount = false,
     includeSecondSrp = false,
     includeImportedAccount = false,
+    importedAccountKeyringType = ExtendedKeyringTypes.simple,
   } = options;
 
   const groups: MultichainAccountsFixture['groups'] = {
@@ -221,7 +233,10 @@ export function buildMultichainAccountsFixture(
       MULTICHAIN_TEST_ACCOUNTS.importedAccount.name,
       [MULTICHAIN_TEST_ACCOUNTS.importedAccount.id],
     );
-    wallets['keyring:imported'] = createImportedWallet(groups.importedAccount);
+    wallets['keyring:imported'] = createImportedWallet(
+      groups.importedAccount,
+      importedAccountKeyringType,
+    );
   }
 
   const allGroups = Object.values(groups).filter(
@@ -243,7 +258,7 @@ export function buildMultichainAccountsFixture(
         [accountId]: createInternalAccount(
           accountSpec,
           group.id.startsWith('keyring:')
-            ? ExtendedKeyringTypes.simple
+            ? importedAccountKeyringType
             : ExtendedKeyringTypes.hd,
         ),
       };
@@ -335,7 +350,7 @@ export function buildMultichainAccountsFixture(
               ...(includeImportedAccount
                 ? [
                     {
-                      type: ExtendedKeyringTypes.simple,
+                      type: importedAccountKeyringType,
                       accounts: [
                         MULTICHAIN_TEST_ACCOUNTS.importedAccount.address,
                       ],
