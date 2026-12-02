@@ -1473,6 +1473,7 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
                         composerEntry:
                           SocialEvent.ComposerEntry.POST_TRADE_PERPS,
                         source: shareAnalyticsSource,
+                        tradeType: SocialEvent.Trade.PERPS,
                         shareId,
                         orderId,
                       });
@@ -1488,6 +1489,7 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
                             filledSize: result?.filledSize,
                           }),
                           analyticsSource: shareAnalyticsSource,
+                          postTrigger: SocialEvent.PostTrigger.FILL_TOAST,
                           shareId,
                         }),
                       );

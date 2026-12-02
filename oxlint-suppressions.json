@@ -1544,9 +1544,6 @@
     }
   },
   "app/components/UI/Bridge/components/PostTradeBottomSheet/index.tsx": {
-    "typescript/no-floating-promises": {
-      "count": 1
-    },
     "typescript/no-unnecessary-boolean-literal-compare": {
       "count": 1
     },
@@ -2692,9 +2689,6 @@
     }
   },
   "app/components/UI/Card/components/AddFundsBottomSheet/AddFundsBottomSheet.tsx": {
-    "typescript/no-floating-promises": {
-      "count": 1
-    },
     "typescript/unbound-method": {
       "count": 2
     }
@@ -7624,11 +7618,6 @@
     },
     "typescript/promise-function-async": {
       "count": 2
-    }
-  },
-  "app/components/UI/Perps/hooks/usePerpsProPositionsPanelActions.tsx": {
-    "typescript/no-floating-promises": {
-      "count": 1
     }
   },
   "app/components/UI/Perps/hooks/usePerpsProvider.test.ts": {
@@ -12954,7 +12943,7 @@
   },
   "app/components/UI/SocialFeed/components/SocialFeedVirtualized.tsx": {
     "typescript/no-misused-promises": {
-      "count": 3
+      "count": 2
     },
     "typescript/promise-function-async": {
       "count": 2
@@ -13893,9 +13882,6 @@
     }
   },
   "app/components/UI/Trending/Views/TrendingTokensFullView/TrendingTokensFullView.tsx": {
-    "typescript/no-floating-promises": {
-      "count": 1
-    },
     "typescript/no-misused-promises": {
       "count": 2
     },
@@ -17780,11 +17766,6 @@
       "count": 1
     }
   },
-  "app/components/Views/SocialLeaderboard/shell/LeaderboardShellTabPage.tsx": {
-    "typescript/no-misused-promises": {
-      "count": 1
-    }
-  },
   "app/components/Views/SocialLeaderboard/shell/filters/RangeSlider/RangeSlider.test.tsx": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 1
@@ -19092,7 +19073,7 @@
   },
   "app/components/Views/confirmations/hooks/pay/sections/useClearPaymentOverride.test.ts": {
     "typescript/no-unnecessary-type-assertion": {
-      "count": 4
+      "count": 5
     }
   },
   "app/components/Views/confirmations/hooks/pay/sections/usePayWithCryptoSection.test.tsx": {

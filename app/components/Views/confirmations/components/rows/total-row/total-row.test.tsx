@@ -156,6 +156,22 @@ describe('TotalRow', () => {
       expect(queryByText("You'll receive")).toBeNull();
     });
 
+    it('renders the total row for target-based non-subsidized membershipSubscription', () => {
+      useTransactionPayTotalsMock.mockReturnValue(
+        createTotalsMock({ isInputBased: false }),
+      );
+
+      const { getByTestId, getByText, queryByTestId, queryByText } = render({
+        type: TransactionType.membershipSubscription,
+      });
+
+      expect(getByTestId('total-row')).toBeOnTheScreen();
+      expect(getByText('Total')).toBeOnTheScreen();
+      expect(getByText(TOTAL_FIAT_MOCK)).toBeOnTheScreen();
+      expect(queryByTestId('receive-row')).toBeNull();
+      expect(queryByText("You'll receive")).toBeNull();
+    });
+
     it('renders the total row for target-based non-subsidized perpsDeposit', () => {
       useTransactionPayTotalsMock.mockReturnValue(
         createTotalsMock({ isInputBased: false }),
