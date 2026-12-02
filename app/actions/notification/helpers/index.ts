@@ -69,39 +69,16 @@ const markBrazePushRegistrationDesiredSafely = async (): Promise<void> => {
  * - This is used during onboarding and for the notifications settings toggle
  * - Enables wallet notifications, feature announcements, and push notifications
  */
-// Serialize callers before the first await (including Braze persistence). Controller
-// loading state alone cannot protect two calls that arrive in the same JS turn.
-let notificationEnableQueue: Promise<void> = Promise.resolve();
 export const enableNotifications = async (
   options?: NotificationServicesControllerEnableNotificationsOptions,
-  requireReady = false,
 ): Promise<void> => {
-  const operation = notificationEnableQueue.then(async () => {
-    assertIsFeatureEnabled();
-    const assertReady = () => {
-      const blocker = getNotificationSetupBlocker({
-        requireUnlocked: requireReady,
-        requireSignedIn: requireReady,
-      });
-      if (blocker === 'updating') {
-        throw new Error('Notification services are already updating');
-      }
-      if (blocker) {
-        throw new Error('Notification services are not ready');
-      }
-    };
-    assertReady();
-    if (options?.registerPushNotifications !== false) {
-      await markBrazePushRegistrationDesiredSafely();
-    }
-    assertReady();
-    await Engine.context.NotificationServicesController.enableMetamaskNotifications(
-      options,
-    );
-  });
-  // A failed call must not poison subsequent explicit retries.
-  notificationEnableQueue = operation.catch(() => undefined);
-  return operation;
+  assertIsFeatureEnabled();
+  if (options?.registerPushNotifications !== false) {
+    await markBrazePushRegistrationDesiredSafely();
+  }
+  await Engine.context.NotificationServicesController.enableMetamaskNotifications(
+    options,
+  );
 };
 
 /**

@@ -143,10 +143,7 @@ export function useEnableNotificationsByDefaultEffect() {
           isNotificationsEnabledByDefaultFeatureFlag &&
           notificationsFlagEnabled
         ) {
-          if (
-            !(await hasUserTurnedOffNotificationsOnce()) &&
-            !hasPushPrePromptBeenAnswered()
-          ) {
+          if (!(await hasUserTurnedOffNotificationsOnce())) {
             await enableAndRefresh();
           }
         }

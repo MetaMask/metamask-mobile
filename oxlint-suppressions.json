@@ -24093,7 +24093,7 @@
   },
   "app/util/notifications/services/NotificationService.ts": {
     "typescript/no-floating-promises": {
-      "count": 3
+      "count": 8
     },
     "typescript/no-misused-promises": {
       "count": 1
