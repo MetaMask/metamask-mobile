@@ -11,6 +11,9 @@ import { selectAsset } from '../../../../selectors/assets/assets-list';
 import { useTokensWithBalance } from '../../Bridge/hooks/useTokensWithBalance';
 import { MUSD_TOKEN_ADDRESS } from '../../Earn/constants/musd';
 import { useQuery } from '@metamask/react-data-query';
+import BigNumber from 'bignumber.js';
+import { useMoneyAccountBalance } from '../../Money/hooks/useMoneyAccountBalance';
+import { selectMoneyAccountDisplayAddress } from '../../../../selectors/moneyAccountLifecycleController';
 import {
   getCurrencyRateControllerCurrencyRates,
   getCurrencyRateControllerCurrentCurrency,
@@ -24,6 +27,16 @@ import { TOKEN_BALANCE_LOADING } from '../../Tokens/constants';
 jest.mock('react-redux', () => ({ useSelector: jest.fn() }));
 jest.mock('@metamask/react-data-query', () => ({
   useQuery: jest.fn(() => ({ data: undefined })),
+}));
+jest.mock('../../Money/hooks/useMoneyAccountBalance', () => ({
+  useMoneyAccountBalance: jest.fn(() => ({
+    withdrawableMusd: undefined,
+    isBalanceLoading: false,
+    isBalanceFetchError: false,
+  })),
+}));
+jest.mock('../../../../selectors/moneyAccountLifecycleController', () => ({
+  selectMoneyAccountDisplayAddress: jest.fn(),
 }));
 jest.mock('../../Money/queryKeys', () => ({
   MoneyAccountBalanceServiceQueryKeys: {
@@ -108,6 +121,11 @@ const mockUseTokensWithBalance = useTokensWithBalance as jest.MockedFunction<
   typeof useTokensWithBalance
 >;
 const mockUseQuery = useQuery as jest.MockedFunction<typeof useQuery>;
+const mockUseMoneyAccountBalance = useMoneyAccountBalance;
+const mockSelectMoneyAccountDisplayAddress =
+  selectMoneyAccountDisplayAddress as jest.MockedFunction<
+    typeof selectMoneyAccountDisplayAddress
+  >;
 const mockGetTokensControllerAllTokens =
   getTokensControllerAllTokens as jest.MockedFunction<
     typeof getTokensControllerAllTokens
@@ -214,6 +232,12 @@ describe('useAssetBalances', () => {
 
     mockSelectAsset.mockReturnValue(undefined);
     mockUseTokensWithBalance.mockReturnValue([]);
+    mockUseMoneyAccountBalance.mockReturnValue({
+      withdrawableMusd: undefined,
+      isBalanceLoading: false,
+      isBalanceFetchError: false,
+    } as ReturnType<typeof useMoneyAccountBalance>);
+    mockSelectMoneyAccountDisplayAddress.mockReturnValue(undefined);
     mockDeriveBalanceFromAssetMarketDetails.mockReturnValue({
       balanceFiat: '$1,000.00',
       balanceValueFormatted: '1.0 USDC',
@@ -1879,6 +1903,164 @@ describe('useAssetBalances', () => {
           refetchInterval: 30 * 1000,
         }),
       );
+    });
+  });
+
+  describe('Immersve Money account live balance', () => {
+    const immersveToken: CardFundingToken = {
+      address: '0xveda000000000000000000000000000000000001',
+      caipChainId: 'eip155:59144',
+      decimals: 6,
+      symbol: 'vmUSD',
+      name: 'Vault mUSD',
+      fundingStatus: FundingStatus.Enabled,
+      spendableBalance: '0.74',
+      spendingCap: '1000',
+      walletAddress: '0xwallet1',
+      isMoneyAccountEntry: true,
+      fundingSourceType: 'moneyAccount',
+    };
+
+    const balanceKey = (token: CardFundingToken): string =>
+      `${token.address?.toLowerCase()}-${token.caipChainId}-${token.walletAddress?.toLowerCase()}`;
+
+    const setExchangeRate = (rate: string | undefined): void => {
+      mockUseQuery.mockReturnValue({
+        data: rate === undefined ? undefined : { rate },
+        isFetching: false,
+      } as ReturnType<typeof useQuery>);
+    };
+
+    const setMoneyBalance = ({
+      withdrawable,
+      isBalanceLoading = false,
+      isBalanceFetchError = false,
+    }: {
+      withdrawable?: string;
+      isBalanceLoading?: boolean;
+      isBalanceFetchError?: boolean;
+    }): void => {
+      mockUseMoneyAccountBalance.mockReturnValue({
+        withdrawableMusd:
+          withdrawable === undefined ? undefined : new BigNumber(withdrawable),
+        isBalanceLoading,
+        isBalanceFetchError,
+      } as ReturnType<typeof useMoneyAccountBalance>);
+    };
+
+    beforeEach(() => {
+      mockSelectMoneyAccountDisplayAddress.mockReturnValue('0xwallet1');
+      setExchangeRate('1000000');
+      mockGetTokensControllerAllTokens.mockReturnValue({});
+      mockGetCurrencyRateControllerCurrencyRates.mockReturnValue({
+        ETH: {
+          conversionRate: 2000,
+          conversionDate: 0,
+          usdConversionRate: 2000,
+        },
+      });
+      mockGetTokenRatesControllerMarketData.mockReturnValue({});
+    });
+
+    it('shows the live Money vault value instead of the provider snapshot', () => {
+      setMoneyBalance({ withdrawable: '31.2' });
+
+      const { result } = renderHook(() => useAssetBalances([immersveToken]));
+      const balanceInfo = result.current.get(balanceKey(immersveToken));
+
+      expect(balanceInfo?.rawFiatNumber).toBeCloseTo(31.2, 5);
+      expect(balanceInfo?.balanceFiat).toBe('$31.20');
+      expect(balanceInfo?.rawTokenBalance).toBeCloseTo(31.2, 5);
+      expect(balanceInfo?.isUnavailable).toBeUndefined();
+      expect(mockUseMoneyAccountBalance).toHaveBeenCalledWith({
+        enabled: true,
+      });
+    });
+
+    it('caps the displayed value at the spending limit converted to mUSD', () => {
+      setExchangeRate('1050000');
+      setMoneyBalance({ withdrawable: '31.2' });
+
+      const { result } = renderHook(() =>
+        useAssetBalances([{ ...immersveToken, spendingCap: '10' }]),
+      );
+      const balanceInfo = result.current.get(balanceKey(immersveToken));
+
+      // 10 vmUSD shares × 1.05 = 10.5 mUSD, below the 31.2 vault value.
+      expect(balanceInfo?.rawFiatNumber).toBeCloseTo(10.5, 5);
+      expect(balanceInfo?.balanceFiat).toBe('$10.50');
+    });
+
+    it('shows the live value when the provider snapshot is empty', () => {
+      setMoneyBalance({ withdrawable: '3.5' });
+
+      const { result } = renderHook(() =>
+        useAssetBalances([{ ...immersveToken, spendableBalance: '' }]),
+      );
+      const balanceInfo = result.current.get(balanceKey(immersveToken));
+
+      expect(balanceInfo?.isUnavailable).toBeUndefined();
+      expect(balanceInfo?.rawFiatNumber).toBeCloseTo(3.5, 5);
+      expect(balanceInfo?.balanceFiat).toBe('$3.50');
+    });
+
+    it('shows a loading balance while the Money read has no data', () => {
+      setMoneyBalance({ isBalanceLoading: true });
+
+      const { result } = renderHook(() => useAssetBalances([immersveToken]));
+      const balanceInfo = result.current.get(balanceKey(immersveToken));
+
+      expect(balanceInfo?.balanceFiat).toBe(TOKEN_BALANCE_LOADING);
+      expect(balanceInfo?.balanceFormatted).toBe(TOKEN_BALANCE_LOADING);
+      expect(balanceInfo?.rawFiatNumber).toBeUndefined();
+      expect(balanceInfo?.isUnavailable).toBeUndefined();
+    });
+
+    it('falls back to the provider snapshot when the Money read fails', () => {
+      setMoneyBalance({ isBalanceFetchError: true });
+
+      const { result } = renderHook(() => useAssetBalances([immersveToken]));
+      const balanceInfo = result.current.get(balanceKey(immersveToken));
+
+      expect(balanceInfo?.rawFiatNumber).toBeCloseTo(0.74, 5);
+      expect(balanceInfo?.balanceFiat).toBe('$0.74');
+    });
+
+    it('falls back to the provider snapshot when the token funds a different account', () => {
+      mockSelectMoneyAccountDisplayAddress.mockReturnValue('0xsomeoneelse');
+      setMoneyBalance({ withdrawable: '31.2' });
+
+      const { result } = renderHook(() => useAssetBalances([immersveToken]));
+      const balanceInfo = result.current.get(balanceKey(immersveToken));
+
+      expect(balanceInfo?.rawFiatNumber).toBeCloseTo(0.74, 5);
+    });
+
+    it('falls back to the provider snapshot when the spending cap cannot be read', () => {
+      setMoneyBalance({ withdrawable: '31.2' });
+
+      const { result } = renderHook(() =>
+        useAssetBalances([{ ...immersveToken, spendingCap: '' }]),
+      );
+      const balanceInfo = result.current.get(balanceKey(immersveToken));
+
+      expect(balanceInfo?.rawFiatNumber).toBeCloseTo(0.74, 5);
+    });
+
+    it('keeps a Baanx Money entry on the provider balance', () => {
+      setMoneyBalance({ withdrawable: '31.2' });
+      const baanxToken: CardFundingToken = {
+        ...immersveToken,
+        fundingSourceType: undefined,
+      };
+
+      const { result } = renderHook(() => useAssetBalances([baanxToken]));
+      const balanceInfo = result.current.get(balanceKey(baanxToken));
+
+      expect(balanceInfo?.rawFiatNumber).toBeCloseTo(0.74, 5);
+      expect(mockUseMoneyAccountBalance).toHaveBeenCalledWith({
+        enabled: false,
+      });
     });
   });
 });

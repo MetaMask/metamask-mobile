@@ -1,5 +1,6 @@
 import { CaipChainId } from '@metamask/utils';
 import type { TokenI } from '../Tokens/types';
+import type { ImmersveFundingSourceType } from '../../../selectors/featureFlagController/card/types';
 
 /**
  * Funding status for card tokens
@@ -116,6 +117,11 @@ export type CardFundingToken = {
   spendingCap?: string;
   originalSpendingCap?: string;
   isMoneyAccountEntry?: boolean;
+  /**
+   * Set only for Immersve, from the funding channel. Baanx leaves this unset,
+   * which is how a Money-looking token stays on the provider's own balance.
+   */
+  fundingSourceType?: ImmersveFundingSourceType;
   displaySymbol?: string;
   assumeUsdParity?: boolean;
 } & CardToken &

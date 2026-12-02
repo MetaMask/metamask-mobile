@@ -152,5 +152,13 @@ describe('toCardFundingToken', () => {
       expect(result.originalSpendingCap).toBe('1500');
       expect(result.walletAddress).toBe('0xowner');
     });
+
+    it('forwards the Immersve funding source and leaves it unset otherwise', () => {
+      expect(
+        toCardFundingToken(makeAsset({ fundingSourceType: 'moneyAccount' }))
+          .fundingSourceType,
+      ).toBe('moneyAccount');
+      expect(toCardFundingToken(makeAsset()).fundingSourceType).toBeUndefined();
+    });
   });
 });

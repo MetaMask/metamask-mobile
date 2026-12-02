@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useMemo } from 'react';
 import { useSelector } from 'react-redux';
 import Engine from '../../../../core/Engine';
+import Logger from '../../../../util/Logger';
+import { areAddressesEqual } from '../../../../util/address';
+import { selectLastLocalMoneyFlow } from '../../../../core/redux/slices/moneyBalance';
 import {
   selectCardHomeData,
   selectCardHomeDataStatus,
@@ -16,6 +19,15 @@ import { ensureCardFundingTokensImported } from '../util/ensureCardFundingTokens
 import { useEnsureCardNetworkExists } from './useEnsureCardNetworkExists';
 import type { CardFundingTokenWithBalance } from '../types';
 
+// Shared across mounted Card surfaces. A screen opened after the deposit still
+// forces one refresh, and two mounted surfaces do not each refresh.
+let lastSyncedMoneyFlowAt = 0;
+
+/** Clears the watermark so unit tests don't leak a confirmed flow across cases. */
+export const resetMoneyFlowCardSyncForTests = (): void => {
+  lastSyncedMoneyFlowAt = 0;
+};
+
 export const useCardHomeData = () => {
   const data = useSelector(selectCardHomeData);
   const status = useSelector(selectCardHomeDataStatus);
@@ -24,7 +36,39 @@ export const useCardHomeData = () => {
   const fundingTokensRaw = useSelector(selectCardFundingTokens);
   const isCardAuthenticated = useSelector(selectIsCardAuthenticated);
   const fetchedThisSession = useSelector(selectCardHomeDataFetchedThisSession);
+  const lastLocalMoneyFlow = useSelector(selectLastLocalMoneyFlow);
   const { ensureNetworkExists } = useEnsureCardNetworkExists();
+
+  // A confirmed Money deposit or withdrawal moves funds the card can spend, but
+  // card home data keeps its own 60s cache. Force one refresh per confirmation
+  // so Baanx's API balance and every provider's spending limit catch up.
+  // Immersve's displayed amount already comes from the live Money balance.
+  useEffect(() => {
+    if (!isCardAuthenticated || !primaryTokenRaw?.isMoneyAccountEntry) {
+      return;
+    }
+    if (typeof lastLocalMoneyFlow !== 'object' || lastLocalMoneyFlow === null) {
+      return;
+    }
+    const { address, confirmedAt } = lastLocalMoneyFlow;
+    if (
+      !primaryTokenRaw.walletAddress ||
+      !areAddressesEqual(address, primaryTokenRaw.walletAddress) ||
+      !Number.isFinite(confirmedAt) ||
+      confirmedAt <= lastSyncedMoneyFlowAt
+    ) {
+      return;
+    }
+    lastSyncedMoneyFlowAt = confirmedAt;
+    Engine.context.CardController.fetchCardHomeData({ force: true }).catch(
+      (error) => {
+        Logger.error(
+          error instanceof Error ? error : new Error(String(error)),
+          'useCardHomeData: money flow card refresh failed',
+        );
+      },
+    );
+  }, [isCardAuthenticated, lastLocalMoneyFlow, primaryTokenRaw]);
 
   // Logged-out cardholders no longer have a dashboard, so there is nothing
   // to fetch until a provider session exists.
