@@ -1,5 +1,6 @@
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import {
+  Platform,
   View,
   type LayoutChangeEvent,
   type NativeScrollEvent,
@@ -244,15 +245,29 @@ const PositionDetailsSheet = () => {
     },
     [isTabsExpanded],
   );
-  const handleContentSizeChange = useCallback(
-    (_width: number, contentHeight: number) => {
+  // Measured on the content itself, not the scroll content size, which the
+  // Android overflow below pads.
+  const handleContentLayout = useCallback(
+    (event: LayoutChangeEvent) => {
       if (!isTabsExpanded) {
         setFitRestHeight(
-          Math.ceil(contentHeight) - renderedChartHeightRef.current,
+          Math.ceil(event.nativeEvent.layout.height) -
+            renderedChartHeightRef.current,
         );
       }
     },
     [isTabsExpanded],
+  );
+
+  // Android has no bounce, so content that fits never scrolls and the scroll
+  // up below never fires. Collapsed, the content overflows by just enough to
+  // cross the threshold.
+  const scrollContentStyle = useMemo(
+    () =>
+      Platform.OS === 'android' && !isTabsExpanded && fitViewportHeight > 0
+        ? { minHeight: fitViewportHeight + SWIPE_THRESHOLD + 1 }
+        : undefined,
+    [fitViewportHeight, isTabsExpanded],
   );
 
   // Scrolling up past the threshold opens the active tab.
@@ -738,44 +753,49 @@ const PositionDetailsSheet = () => {
             alwaysBounceVertical
             scrollEventThrottle={16}
             showsVerticalScrollIndicator={false}
+            contentContainerStyle={scrollContentStyle}
             onLayout={handleScrollLayout}
-            onContentSizeChange={handleContentSizeChange}
             onScroll={handleScroll}
             onScrollEndDrag={handleScrollEndDrag}
             testID={PositionDetailsSheetSelectorsIDs.SCROLL}
           >
-            <PositionSheetPriceHeader
-              assetName={data.assetName}
-              isPerp={data.isPerp}
-              valueLabel={headerLabel}
-              isMarketCapMode={headlineIsMarketCap}
-              changePercent={headerChange}
-              changeCaption={headerCaption}
-              position={position}
-              onPressAsset={handleOpenAsset}
-            />
-            <PositionSheetChartControls
-              period={data.chartPeriod}
-              onPeriodChange={handlePeriodChange}
-              showValueToggle={showMarketCapToggle}
-              valueMode={headlineMode}
-              onValueModeChange={setHeadlineChoice}
-            />
-            <PositionSheetChart
-              prices={data.prices}
-              isLoading={isChartLoading && !data.isPricesError}
-              isError={data.isPricesError}
-              onRetry={data.retryPrices}
-              isTrendPositive={data.isTrendPositive}
-              markers={data.markers}
-              timeAxisLabels={data.timeAxisLabels}
-              lineProgress={reveal.lineProgress}
-              overlayStyle={reveal.overlayStyle}
-              onScrub={setScrubPoint}
-              height={chartHeight}
-            />
-            <View testID={PositionDetailsSheetSelectorsIDs.DETAILS}>
-              {details}
+            <View
+              onLayout={handleContentLayout}
+              testID={PositionDetailsSheetSelectorsIDs.SCROLL_CONTENT}
+            >
+              <PositionSheetPriceHeader
+                assetName={data.assetName}
+                isPerp={data.isPerp}
+                valueLabel={headerLabel}
+                isMarketCapMode={headlineIsMarketCap}
+                changePercent={headerChange}
+                changeCaption={headerCaption}
+                position={position}
+                onPressAsset={handleOpenAsset}
+              />
+              <PositionSheetChartControls
+                period={data.chartPeriod}
+                onPeriodChange={handlePeriodChange}
+                showValueToggle={showMarketCapToggle}
+                valueMode={headlineMode}
+                onValueModeChange={setHeadlineChoice}
+              />
+              <PositionSheetChart
+                prices={data.prices}
+                isLoading={isChartLoading && !data.isPricesError}
+                isError={data.isPricesError}
+                onRetry={data.retryPrices}
+                isTrendPositive={data.isTrendPositive}
+                markers={data.markers}
+                timeAxisLabels={data.timeAxisLabels}
+                lineProgress={reveal.lineProgress}
+                overlayStyle={reveal.overlayStyle}
+                onScrub={setScrubPoint}
+                height={chartHeight}
+              />
+              <View testID={PositionDetailsSheetSelectorsIDs.DETAILS}>
+                {details}
+              </View>
             </View>
           </ScrollView>
           {isTabsExpanded ? footer : null}
