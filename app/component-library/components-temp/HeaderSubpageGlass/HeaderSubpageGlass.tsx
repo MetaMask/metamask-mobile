@@ -31,10 +31,14 @@ const HeaderSubpageGlass = ({
   isFloating,
   scrollY,
   onLayout,
+  className,
   twClassName,
   ...props
 }: HeaderSubpageGlassProps) => {
-  const headerClassName = glassHeaderTwClassName(twClassName);
+  // Accept both props so a caller `className` is kept, not overwritten below.
+  const headerClassName = glassHeaderTwClassName(
+    [twClassName, className].filter(Boolean).join(' ') || undefined,
+  );
 
   if (!isGlass) {
     return (
