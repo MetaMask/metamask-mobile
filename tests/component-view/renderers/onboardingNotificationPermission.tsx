@@ -9,12 +9,16 @@ interface RenderOnboardingNotificationPermissionOptions {
   isUnlocked?: boolean;
   isSignedIn?: boolean;
   shouldShowQuestionnaire?: boolean;
+  hasMarketingConsent?: boolean;
+  isSocialLogin?: boolean;
 }
 
 export function renderOnboardingNotificationPermission({
   isUnlocked = true,
   isSignedIn = true,
   shouldShowQuestionnaire = false,
+  hasMarketingConsent = false,
+  isSocialLogin = false,
 }: RenderOnboardingNotificationPermissionOptions = {}) {
   const onComplete = jest.fn();
   const state = createStateFixture()
@@ -23,11 +27,14 @@ export function renderOnboardingNotificationPermission({
     .withOverrides(buildNotificationsState({ notificationsEnabled: false }))
     .withRemoteFeatureFlags({ assetsNotificationsEnabled: true })
     .withOverrides({
-      security: { dataCollectionForMarketing: false },
+      security: { dataCollectionForMarketing: hasMarketingConsent },
       engine: {
         backgroundState: {
           KeyringController: { isUnlocked },
           AuthenticationController: { isSignedIn },
+          ...(isSocialLogin && {
+            SeedlessOnboardingController: { vault: 'encrypted-vault' },
+          }),
         },
       },
     })

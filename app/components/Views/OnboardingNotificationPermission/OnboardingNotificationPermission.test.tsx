@@ -13,6 +13,7 @@ import { resolveNativePushPermissionStatus } from '../../../util/notifications/u
 import { strings } from '../../../../locales/i18n';
 import Logger from '../../../util/Logger';
 import { selectIsUpdatingMetamaskNotifications as mockSelectIsUpdatingMetamaskNotifications } from '../../../selectors/notifications';
+import { selectDataCollectionForMarketingEnabled as mockSelectDataCollectionForMarketingEnabled } from '../../../selectors/engagement';
 
 jest.mock('../../../util/Logger', () => ({ error: jest.fn() }));
 jest.mock('@metamask/design-system-react-native', () => ({
@@ -21,6 +22,7 @@ jest.mock('@metamask/design-system-react-native', () => ({
 }));
 let mockFeatureEnabled = true;
 let mockShowQuestionnaire = true;
+let mockHasMarketingConsent = true;
 
 let mockThemeAppearance = 'light';
 jest.mock('../../../util/theme', () => ({
@@ -31,7 +33,6 @@ jest.mock('../../../util/theme', () => ({
   }),
 }));
 
-const mockEnableMarketingConsent = jest.fn().mockResolvedValue(undefined);
 const mockTrackDismissed = jest.fn();
 const mockTrackPrePromptButtonClicked = jest.fn();
 const mockGoBack = jest.fn();
@@ -59,9 +60,12 @@ jest.mock('@react-navigation/native', () => ({
 }));
 
 jest.mock('react-redux', () => ({
-  useSelector: jest.fn(
-    (selector) => selector !== mockSelectIsUpdatingMetamaskNotifications,
-  ),
+  useSelector: jest.fn((selector) => {
+    if (selector === mockSelectDataCollectionForMarketingEnabled) {
+      return mockHasMarketingConsent;
+    }
+    return selector !== mockSelectIsUpdatingMetamaskNotifications;
+  }),
   useDispatch: () => jest.fn(),
 }));
 
@@ -102,15 +106,6 @@ jest.mock(
 );
 
 jest.mock(
-  '../../../util/notifications/hooks/useEnableMarketingConsent',
-  () => ({
-    useEnableMarketingConsent: () => ({
-      enableMarketingConsent: mockEnableMarketingConsent,
-    }),
-  }),
-);
-
-jest.mock(
   '../../../util/notifications/hooks/usePushPrePromptAnalytics',
   () => ({
     usePushPrePromptAnalytics: () => ({
@@ -145,6 +140,7 @@ describe('OnboardingNotificationPermission', () => {
     mockThemeAppearance = 'light';
     mockFeatureEnabled = true;
     mockShowQuestionnaire = true;
+    mockHasMarketingConsent = true;
     jest.mocked(resolveNativePushPermissionStatus).mockResolvedValue({
       nativeOsPermissionEnabled: false,
       nativeOsPermissionPromptable: true,
@@ -301,8 +297,27 @@ describe('OnboardingNotificationPermission', () => {
     );
 
     expect(mockRequestPushPermission).toHaveBeenCalledTimes(1);
-    expect(mockEnableMarketingConsent).toHaveBeenCalledTimes(1);
+    expect(mockEnableNotificationsInBackground).toHaveBeenCalledTimes(1);
   });
+
+  it.each([
+    { label: 'accepted', hasMarketingConsent: true },
+    { label: 'declined', hasMarketingConsent: false },
+  ])(
+    'passes the $label marketing choice to notification setup',
+    async ({ hasMarketingConsent }) => {
+      mockHasMarketingConsent = hasMarketingConsent;
+
+      await renderAndPress(
+        OnboardingNotificationPermissionTestIds.ENABLE_BUTTON,
+      );
+
+      expect(mockEnableNotificationsInBackground).toHaveBeenCalledWith(
+        true,
+        hasMarketingConsent,
+      );
+    },
+  );
 
   it('keeps the label in a native wrapper throughout the loading transition', async () => {
     let resolvePermission!: (granted: boolean) => void;

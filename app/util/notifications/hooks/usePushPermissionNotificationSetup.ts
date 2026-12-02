@@ -39,7 +39,7 @@ export function usePushPermissionNotificationSetup({
   // Returns the in-flight promise so callers that navigate away immediately can
   // `await` it first (errors are handled internally, so it never rejects).
   const enableNotificationsInBackground = useCallback(
-    (nativePermissionEnabled: boolean) => {
+    (nativePermissionEnabled: boolean, marketingConsent = true) => {
       const registerPushNotifications = nativePermissionEnabled;
 
       const enableNotifications = async () => {
@@ -73,10 +73,12 @@ export function usePushPermissionNotificationSetup({
             await enableNotificationsHelper({
               registerPushNotifications,
             });
-            await setMarketingNotificationPreferencesEnabled(true);
+            if (marketingConsent) {
+              await setMarketingNotificationPreferencesEnabled(true);
+            }
           } else {
             await enableNotificationsHelper({
-              hasMarketingConsent: true,
+              hasMarketingConsent: marketingConsent,
               productAnnouncementEnabled: true,
               registerPushNotifications,
             });

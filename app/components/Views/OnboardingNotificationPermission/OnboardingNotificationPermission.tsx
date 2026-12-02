@@ -48,7 +48,7 @@ import { setPushPrePromptAnswered } from '../../../util/notifications/constants/
 import { resolveNativePushPermissionStatus } from '../../../util/notifications/utils/push-notification-status';
 import { requestPushPermissionWithAnalytics } from '../../../util/notifications/utils/request-push-permission-with-analytics';
 import { usePushPermissionNotificationSetup } from '../../../util/notifications/hooks/usePushPermissionNotificationSetup';
-import { useEnableMarketingConsent } from '../../../util/notifications/hooks/useEnableMarketingConsent';
+import { selectDataCollectionForMarketingEnabled } from '../../../selectors/engagement';
 import { usePushPrePromptAnalytics } from '../../../util/notifications/hooks/usePushPrePromptAnalytics';
 import { selectIsUnlocked } from '../../../selectors/keyringController';
 import { selectIsUpdatingMetamaskNotifications } from '../../../selectors/notifications';
@@ -154,9 +154,9 @@ const OnboardingNotificationPermission = (): React.ReactElement => {
     useSelector(selectBasicFunctionalityEnabled),
   );
 
-  const { enableMarketingConsent } = useEnableMarketingConsent({
-    metricsOptInLocation: METRICS_OPT_IN_LOCATION,
-  });
+  const hasMarketingConsent = useSelector(
+    selectDataCollectionForMarketingEnabled,
+  );
   const { enableNotificationsInBackground, requestPushPermission } =
     usePushPermissionNotificationSetup({ onboarding: true });
   const {
@@ -259,13 +259,15 @@ const OnboardingNotificationPermission = (): React.ReactElement => {
       }
       await identifyPushNotificationsEnabled(permissionEnabled);
       if (permissionEnabled) {
-        const enabled = await enableNotificationsInBackground(true);
+        const enabled = await enableNotificationsInBackground(
+          true,
+          hasMarketingConsent,
+        );
         // Stay on the screen so setup can be retried if readiness changed or setup failed.
         if (!enabled) {
           showSetupErrorToast();
           return;
         }
-        await enableMarketingConsent();
       }
       // Denial is not consent to in-app notifications or marketing.
       navigateForward();
@@ -281,8 +283,8 @@ const OnboardingNotificationPermission = (): React.ReactElement => {
     }
   }, [
     isReady,
-    enableMarketingConsent,
     enableNotificationsInBackground,
+    hasMarketingConsent,
     identifyPushNotificationsEnabled,
     nativeOsPermissionEnabled,
     navigateForward,
