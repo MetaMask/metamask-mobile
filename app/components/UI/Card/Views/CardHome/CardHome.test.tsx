@@ -136,11 +136,13 @@ import {
   selectCardProviderUserId,
   selectCardSelectedCountry,
   selectHasCompletedCardMigration,
+  selectIsCardResidencyBlocked,
 } from '../../../../../selectors/cardController';
 import { selectPrimaryMoneyAccount } from '../../../../../selectors/moneyAccountController';
 import { useIsSwapEnabledForPriorityToken } from '../../hooks/useIsSwapEnabledForPriorityToken';
 import { useCardUkMigrationState } from '../../hooks/useCardUkMigrationState';
 import { useCardUkMigrationUpdateBadge } from '../../hooks/useCardUkMigrationUpdateBadge';
+import useCreditBalance from '../../hooks/useCreditBalance';
 import { selectSelectedInternalAccountByScope } from '../../../../../selectors/multichainAccounts/accounts';
 import useImmersveSupportedRegions from '../../hooks/useImmersveSupportedRegions';
 import useCardDetailsToken from '../../hooks/useCardDetailsToken';
@@ -1050,6 +1052,7 @@ function setupMockSelectors(
     isCardIntercomSupportEnabled: boolean;
     providerUserId: string | null;
     hasCompletedMigration: boolean;
+    isResidencyBlocked: boolean;
   }>,
 ) {
   const defaults = {
@@ -1077,6 +1080,7 @@ function setupMockSelectors(
     isCardIntercomSupportEnabled: false,
     providerUserId: 'cardholder-1',
     hasCompletedMigration: false,
+    isResidencyBlocked: false,
   };
 
   const config = { ...defaults, ...overrides };
@@ -1110,6 +1114,8 @@ function setupMockSelectors(
     if (selector === selectCardProviderUserId) return config.providerUserId;
     if (selector === selectHasCompletedCardMigration)
       return config.hasCompletedMigration;
+    if (selector === selectIsCardResidencyBlocked)
+      return config.isResidencyBlocked;
 
     if (selector === selectSelectedInternalAccountByScope)
       return () => config.selectedAccount;
@@ -1529,6 +1535,16 @@ describe('CardHome Component', () => {
     mockTransactionHistoryDestination = 'card';
     mockRecheckProvisioning.mockClear();
     jest.clearAllMocks();
+    jest.mocked(useCreditBalance).mockReturnValue({
+      wallet: null,
+      creditBalance: '0',
+      creditBalanceNumber: 0,
+      creditCurrency: undefined,
+      creditFiatNumber: undefined,
+      hasCredit: false,
+      isLoading: false,
+      error: null,
+    });
 
     // Mock Alert.alert
     jest
@@ -8238,6 +8254,43 @@ describe('CardHome Component', () => {
         badge_reasons: ['card_migration'],
       });
       expect(mockTrackEvent).toHaveBeenCalled();
+    });
+  });
+
+  describe('credit claim banner', () => {
+    const withCredit = {
+      wallet: null,
+      creditBalance: '10',
+      creditBalanceNumber: 10,
+      creditCurrency: 'mUSD',
+      creditFiatNumber: 10,
+      hasCredit: true,
+      isLoading: false,
+      error: null,
+    };
+
+    it('shows the claim banner when the user has credit', () => {
+      jest.mocked(useCreditBalance).mockReturnValue(withCredit);
+      setupMockSelectors({ isAuthenticated: true });
+      setupLoadCardDataMock({ isAuthenticated: true });
+
+      render();
+
+      expect(
+        screen.getByTestId(CardHomeSelectors.CREDIT_BANNER),
+      ).toBeOnTheScreen();
+    });
+
+    it('hides the claim banner when the user lives in a blocked region', () => {
+      jest.mocked(useCreditBalance).mockReturnValue(withCredit);
+      setupMockSelectors({ isAuthenticated: true, isResidencyBlocked: true });
+      setupLoadCardDataMock({ isAuthenticated: true });
+
+      render();
+
+      expect(
+        screen.queryByTestId(CardHomeSelectors.CREDIT_BANNER),
+      ).not.toBeOnTheScreen();
     });
   });
 });

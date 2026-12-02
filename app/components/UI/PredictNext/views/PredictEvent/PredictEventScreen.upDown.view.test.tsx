@@ -7,6 +7,7 @@ import {
 import { renderPredictEventScreen } from '../../../../../../tests/component-view/renderers/predictNext';
 import Engine from '../../../../../core/Engine';
 import { act, fireEvent, waitFor } from '@testing-library/react-native';
+import { Share } from 'react-native';
 import { getTotalMemorySync } from 'react-native-device-info';
 import NetInfo from '@react-native-community/netinfo';
 import type NetInfoMock from '../../../../../__mocks__/@react-native-community/netinfo';
@@ -31,6 +32,7 @@ import { EventMarketListTestIds } from './internal/EventMarketList.testIds';
 import { PredictMarketHistoryTestIds } from './internal/PredictMarketHistory.testIds';
 import { WindowSettlementSheetTestIds } from './internal/WindowSettlementSheet.testIds';
 import { UpDownEventBodyTestIds } from './internal/upDown/UpDownEventBody.testIds';
+import { buildPredictEventShareUrl } from './internal/usePredictNextEventShare';
 import { PredictEventScreenTestIds } from './PredictEventScreen.testIds';
 
 const netInfoMock = NetInfo as unknown as typeof NetInfoMock;
@@ -287,6 +289,34 @@ describe('PredictEventScreen for an Up/Down window', () => {
       ).toHaveTextContent(
         /^This market settles on the average BTC price over the last 60 seconds before it closes, as reported by the CF Benchmarks BRTI index\./u,
       );
+    });
+
+    it('shares the Up/Down Event deep link from the header', async () => {
+      const shareSpy = jest
+        .spyOn(Share, 'share')
+        .mockResolvedValue({ action: Share.dismissedAction });
+      try {
+        serveEvent(liveEvent);
+        const view = renderEvent(liveEvent, UP_DOWN_ENABLED);
+        const shareButton = await view.findByTestId(
+          PredictEventScreenTestIds.SHARE_BUTTON,
+        );
+        const expectedUrl = buildPredictEventShareUrl(venueId, liveEvent.id);
+
+        await act(async () => {
+          fireEvent.press(shareButton);
+        });
+
+        expect(shareSpy).toHaveBeenCalledWith(
+          {
+            url: expectedUrl,
+            message: 'Check out this prediction market on MetaMask',
+          },
+          {},
+        );
+      } finally {
+        shareSpy.mockRestore();
+      }
     });
   });
 
