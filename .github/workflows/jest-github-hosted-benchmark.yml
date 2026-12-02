@@ -19,7 +19,12 @@ name: Jest GitHub-hosted benchmark
 #                                 secret with the same name is read when the
 #                                 variable is unset.
 #   JEST_GITHUB_BENCHMARK_SHARDS  `unit/view` shard counts, default `10/6`.
+#
+# Triggers and concurrency mirror ci.yml, so every run that executes the Jest
+# jobs there has a benchmark run for the same commit.
 on:
+  push:
+    branches: [main, 'release/*']
   pull_request:
     types:
       - opened
@@ -28,6 +33,9 @@ on:
     branches-ignore:
       - stable
   merge_group:
+  schedule:
+    - cron: '0 6-22/2 * * 1-5'
+    - cron: '0 12,20 * * 0,6'
   workflow_dispatch:
     inputs:
       shards:
@@ -37,10 +45,16 @@ on:
         default: ''
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: >-
+    ${{ github.workflow }}-${{
+      github.event_name == 'schedule' && github.run_id ||
+      (github.ref == 'refs/heads/main' && github.sha || github.ref)
+    }}
+  cancel-in-progress: ${{ !(contains(github.ref, 'refs/heads/main') || contains(github.ref, 'refs/heads/stable')) }}
 
 permissions: {}
+
+cache-mode: none
 
 jobs:
   plan:
@@ -107,7 +121,22 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: ./.github/actions/setup-ci-js-deps
+      # Not setup-ci-js-deps: on GitHub-hosted runners it enables the setup-node
+      # yarn cache, and this workflow also runs on pushes to main and release/*,
+      # where a saved cache could be restored by other workflows.
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: '.nvmrc'
+          package-manager-cache: false
+      - name: Install Yarn dependencies with retry
+        uses: nick-fields/retry@ad984534de44a9489a53aefd81eb77f87c70dc60 #v4
+        with:
+          timeout_minutes: 10
+          max_attempts: 3
+          retry_wait_seconds: 30
+          command: yarn install --immutable
+      - name: Run project setup
+        run: yarn setup:github-ci --node
       # zstd keeps node_modules/.bin symlinks and packs in seconds on 4 vCPU.
       - name: Pack CI JS deps
         run: tar --use-compress-program 'zstd -6 -T0' -cf "${RUNNER_TEMP}/ci-js-deps.tar.zst" node_modules app/util/termsOfUse/termsOfUseContent.ts
@@ -138,18 +167,18 @@ jobs:
         with:
           persist-credentials: false
       - name: Download CI JS deps artifact
-        id: download-ci-js-deps
-        continue-on-error: true
         uses: actions/download-artifact@v7
         with:
           name: ci-js-deps
           path: ${{ runner.temp }}/ci-js-deps
       - name: Extract CI JS deps
-        if: ${{ steps.download-ci-js-deps.outcome == 'success' }}
         run: |
           tar --zstd -xf "${RUNNER_TEMP}/ci-js-deps/ci-js-deps.tar.zst"
           rm -rf "${RUNNER_TEMP}/ci-js-deps"
-      - uses: ./.github/actions/setup-ci-js-deps
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: '.nvmrc'
+          package-manager-cache: false
       - name: Prepare results directory
         run: mkdir -p tests/results
       # Keep in sync with the unit-tests job in ci.yml.
@@ -194,18 +223,18 @@ jobs:
         with:
           persist-credentials: false
       - name: Download CI JS deps artifact
-        id: download-ci-js-deps
-        continue-on-error: true
         uses: actions/download-artifact@v7
         with:
           name: ci-js-deps
           path: ${{ runner.temp }}/ci-js-deps
       - name: Extract CI JS deps
-        if: ${{ steps.download-ci-js-deps.outcome == 'success' }}
         run: |
           tar --zstd -xf "${RUNNER_TEMP}/ci-js-deps/ci-js-deps.tar.zst"
           rm -rf "${RUNNER_TEMP}/ci-js-deps"
-      - uses: ./.github/actions/setup-ci-js-deps
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: '.nvmrc'
+          package-manager-cache: false
       - name: Prepare results directory
         run: mkdir -p tests/results
       # The heap stays under the runner's 16 GB of RAM; an overrun is a hard exit-137.
@@ -250,18 +279,18 @@ jobs:
         with:
           persist-credentials: false
       - name: Download CI JS deps artifact
-        id: download-ci-js-deps
-        continue-on-error: true
         uses: actions/download-artifact@v7
         with:
           name: ci-js-deps
           path: ${{ runner.temp }}/ci-js-deps
       - name: Extract CI JS deps
-        if: ${{ steps.download-ci-js-deps.outcome == 'success' }}
         run: |
           tar --zstd -xf "${RUNNER_TEMP}/ci-js-deps/ci-js-deps.tar.zst"
           rm -rf "${RUNNER_TEMP}/ci-js-deps"
-      - uses: ./.github/actions/setup-ci-js-deps
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: '.nvmrc'
+          package-manager-cache: false
       - name: Prepare results directory
         run: mkdir -p tests/results
       - name: Run integration tests
