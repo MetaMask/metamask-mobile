@@ -10,8 +10,7 @@ import { collectiblesTestIds } from '../Collectibles.testIds';
 import { View } from '../../primitives/View';
 import { CapsuleGlass } from '../../primitives/CapsuleGlass';
 import FireFillSvg from '../../../../images/fire-fill.svg';
-
-const FLAME_COLOR = '#fa7000';
+import { useTheme } from '../../../../../util/theme';
 
 const flameThreshold = 20_000;
 
@@ -41,6 +40,7 @@ export function PackOpensBadge({
   isAccessible = true,
 }: Props) {
   const { formatNumber } = useFormatters();
+  const { colors } = useTheme();
   const formattedCount = formatNumber(openedCount);
   const isTrending = openedCount >= flameThreshold;
 
@@ -58,7 +58,7 @@ export function PackOpensBadge({
           <FireFillSvg
             width={12}
             height={12}
-            color={FLAME_COLOR}
+            color={colors.warning.default}
             testID={collectiblesTestIds.flame(code)}
           />
         )}

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Text } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
 import { strings } from '../../../../../locales/i18n';
 import { useFormatters } from '../../../hooks/useFormatters';
 import { collectiblesTestIds } from '../Collectibles.testIds';
@@ -37,9 +37,7 @@ export function EpicOverdueBadge({ code, value, ratio }: Props) {
       testID={collectiblesTestIds.epicHuntGauge(code)}
     >
       <CapsuleGlass className="h-6 flex-row items-center gap-0.5 px-2">
-        <Text style={{ color, fontSize: 12, fontWeight: '500', lineHeight: 20 }}>
-          {label}
-        </Text>
+        <Text style={[styles.label, { color }]}>{label}</Text>
         {Array.from({ length: flameCount }, (_, i) => (
           <FireFillSvg key={i} width={12} height={12} color={color} />
         ))}
@@ -47,3 +45,7 @@ export function EpicOverdueBadge({ code, value, ratio }: Props) {
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  label: { fontSize: 12, fontWeight: '500', lineHeight: 20 },
+});
