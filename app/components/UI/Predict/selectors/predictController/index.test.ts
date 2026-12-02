@@ -1140,6 +1140,36 @@ describe('Predict Controller Selectors', () => {
 
       expect(result).toBe(0);
     });
+
+    it.each([Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY])(
+      'returns zero when stored balance is non-finite (%s)',
+      (nonFiniteBalance) => {
+        const balances = {
+          '0x123': {
+            balance: nonFiniteBalance,
+            validUntil: FIXED_VALID_UNTIL,
+          },
+        };
+
+        const mockState = {
+          engine: {
+            backgroundState: {
+              PredictController: {
+                balances,
+              },
+            },
+          },
+        };
+
+        const result = selectPredictBalanceByAddress(
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          mockState as any,
+          '0x123',
+        );
+
+        expect(result).toBe(0);
+      },
+    );
   });
 
   describe('selectPredictAccountMeta', () => {
