@@ -177,6 +177,7 @@ export interface UseTokenDetailsV1TabsOptions {
   initialTab?: TokenDetailsV1TabKey;
   /** Tabs currently shown. Swipes stay inside this list. */
   tabs?: readonly TokenDetailsV1TabKey[];
+  onSwipeTab?: () => void;
   onTabChange?: (
     targetTab: TokenDetailsV1TabKey,
     currentTab: TokenDetailsV1TabKey,
@@ -199,6 +200,7 @@ export const useTokenDetailsV1Tabs = (
       ? initialTabOrOptions
       : (options?.initialTab ?? TOKEN_DETAILS_V1_TABS[0]);
   const onTabChange = options?.onTabChange ?? options?.onTabWillChange;
+  const onSwipeTab = options?.onSwipeTab;
   const tabs = options?.tabs ?? TOKEN_DETAILS_V1_TABS;
 
   const [activeTab, setActiveTab] = useState<TokenDetailsV1TabKey>(initialTab);
@@ -234,10 +236,11 @@ export const useTokenDetailsV1Tabs = (
         tabs,
       );
       if (targetTab) {
+        onSwipeTab?.();
         activateTab(targetTab);
       }
     },
-    [activeTab, activateTab, tabs],
+    [activeTab, activateTab, onSwipeTab, tabs],
   );
 
   const swipeGesture = useMemo(
@@ -415,14 +418,14 @@ const TokenDetailsV1TabBar = memo(
       // own container because both edges land in the same place, and this is
       // the element that already identifies the tab bar.
       <Box
-        twClassName="border-b border-muted bg-default"
+        className="border-b border-muted bg-default"
         style={insetStyle}
         testID={
           isPinnedCopy ? TokenDetailsIds.pinnedTabBar : TokenDetailsIds.tabBar
         }
         onLayout={onLayout}
       >
-        <Box twClassName="pt-3">
+        <Box className="pt-3">
           <TabsBar
             tabs={tabItems}
             activeIndex={activeIndex}

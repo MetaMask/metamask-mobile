@@ -1,9 +1,12 @@
 import {
   array,
+  boolean,
   coerce,
+  defaulted,
   enums,
   literal,
   mask,
+  nullable,
   number,
   object,
   optional,
@@ -37,6 +40,8 @@ const entityId = refine(
 const hexColor = refine(string(), 'PredictHexColor', (value) =>
   /^#[0-9a-f]{6}$/i.test(value),
 );
+const nonEmptyString = (name: string) =>
+  refine(string(), name, (value) => value.trim().length > 0);
 const settlementSourceName = refine(
   string(),
   'PredictSettlementSourceName',
@@ -102,6 +107,80 @@ const sportsContextSchema = object({
   competition: optional(object({ id: entityId, label: string() })),
   game: optional(gameSchema),
 });
+
+/**
+ * An optional window field that is presentation only: a malformed value
+ * reads as absent (with one dev log line) instead of dropping the whole
+ * window, so one bad optional field cannot turn a live round into a standard
+ * Event.
+ */
+const tolerantOptional = <TValue>(struct: Struct<TValue>, field: string) =>
+  coerce(optional(struct), unknown(), (value) => {
+    if (value === undefined) {
+      return undefined;
+    }
+
+    try {
+      return mask(value, struct);
+    } catch (error) {
+      DevLogger.log(
+        `[PredictNext] Dropped malformed Event window field \`${field}\`; the window stays`,
+        error instanceof Error ? error.message : error,
+      );
+      return undefined;
+    }
+  });
+
+const cryptoUpDownWindowSchema = object({
+  kind: literal('crypto_up_down'),
+  coin: nonEmptyString('PredictWindowCoin'),
+  // Kalshi leaves the price to beat unset just after the open. A missing key
+  // reads as "not set yet", the same as an explicit null.
+  priceToBeat: defaulted(nullable(amount), null),
+  // Null until Kalshi determines the market (4 to 10 s after the close).
+  settledPrice: tolerantOptional(nullable(amount), 'settledPrice'),
+  priceDecimals: refine(
+    number(),
+    'PredictWindowPriceDecimals',
+    (value) => Number.isInteger(value) && value >= 0 && value <= 12,
+  ),
+  indexName: nonEmptyString('PredictWindowIndexName'),
+  averagingSeconds: refine(
+    number(),
+    'PredictWindowAveragingSeconds',
+    (value) => Number.isInteger(value) && value > 0,
+  ),
+  next: tolerantOptional(
+    object({ eventId: entityId, opensAt: timestamp }),
+    'next',
+  ),
+});
+
+/**
+ * The Event's timed window. Presentation only, so a missing, unknown or
+ * malformed window is dropped and the Event stays a standard Event, rather
+ * than one bad field rejecting the whole Feed. To support a new window kind,
+ * add its struct here and a branch to `getEventLiveWindow`.
+ */
+const eventWindowSchema = coerce(
+  optional(cryptoUpDownWindowSchema),
+  unknown(),
+  (value) => {
+    if (value === undefined) {
+      return undefined;
+    }
+
+    try {
+      return mask(value, cryptoUpDownWindowSchema);
+    } catch (error) {
+      DevLogger.log(
+        '[PredictNext] Dropped unknown or malformed Event window; the Event renders as a standard Event',
+        error instanceof Error ? error.message : error,
+      );
+      return undefined;
+    }
+  },
+);
 
 const settlementSourceSchema = object({
   name: settlementSourceName,
@@ -260,10 +339,35 @@ const marketLayoutSchema = coerce(
   },
 );
 
+/**
+ * A Market's own image. Presentation only, so a malformed, non-HTTPS, blank,
+ * or null value is dropped rather than rejecting the whole Event or Feed.
+ */
+const marketImageUrlSchema = coerce(optional(httpsUrl), unknown(), (value) => {
+  if (value === undefined) {
+    return undefined;
+  }
+
+  try {
+    return mask(value, httpsUrl);
+  } catch {
+    return undefined;
+  }
+});
+
 const binaryOutcomes = refine(
   tuple([outcomeSchema, outcomeSchema]),
   'BinaryOutcomes',
   (outcomes) => new Set(outcomes.map((outcome) => outcome.side)).size === 2,
+);
+
+/**
+ * The side that won, once the Market is determined. Presentation only, so a
+ * value other than `yes` or `no` (a venue adding a result) reads as no result
+ * rather than rejecting the Event.
+ */
+const marketResultSchema = coerce(optional(side), unknown(), (value) =>
+  value === 'yes' || value === 'no' ? value : undefined,
 );
 
 const marketSchema = object({
@@ -272,8 +376,11 @@ const marketSchema = object({
   rules: optional(string()),
   outcomes: binaryOutcomes,
   status,
+  result: marketResultSchema,
   group: marketGroupSchema,
   layout: marketLayoutSchema,
+  fractionalTradingEnabled: optional(boolean()),
+  imageUrl: marketImageUrlSchema,
   volume: optional(amount),
   volume24h: optional(amount),
   createdAt: optional(timestamp),
@@ -304,6 +411,7 @@ const eventSchema = object({
   volume24h: optional(amount),
   imageUrl: optional(httpsUrl),
   sports: optional(sportsContextSchema),
+  window: eventWindowSchema,
   settlementSources: optional(array(settlementSourceSchema)),
   markets: nonEmptyMarkets,
 });

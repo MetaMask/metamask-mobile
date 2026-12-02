@@ -134,6 +134,7 @@ export const endHomepageReadyTrace = ({
 
   endTrace({
     name: TraceName.HomepageReady,
+    ...(contentState === 'error' ? { status: 'error' } : {}),
     data: {
       success: contentState !== 'error',
       content_state: contentState,
@@ -164,6 +165,7 @@ export const cancelHomepageReadyTrace = ({
 
   endTrace({
     name: TraceName.HomepageReady,
+    status: 'cancelled',
     data: {
       success: false,
       reason,

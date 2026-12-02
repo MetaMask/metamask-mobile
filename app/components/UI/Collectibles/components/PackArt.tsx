@@ -3,11 +3,13 @@ import { collectiblesTestIds } from '../Collectibles.testIds';
 import { Image } from '../../primitives/Image';
 import { View } from '../../primitives/View';
 import { PackOpensBadge } from './PackOpensBadge';
+import { ArtworkFallback } from './ArtworkFallback';
 
 interface Props {
   code: string;
   openedCount: number;
   imageUrl?: string;
+  imageContentFit?: 'contain' | 'cover';
   className?: string;
   artClassName?: string;
   isBadgeAccessible?: boolean;
@@ -18,6 +20,7 @@ export function PackArt({
   code,
   openedCount,
   imageUrl,
+  imageContentFit = 'contain',
   className = 'p-2',
   artClassName = 'h-56',
   isBadgeAccessible = true,
@@ -31,14 +34,14 @@ export function PackArt({
       {imageUrl && !hasArtFailed ? (
         <Image
           source={{ uri: imageUrl }}
-          contentFit="contain"
+          contentFit={imageContentFit}
           className={`w-full rounded-lg ${artClassName}`}
           onError={() => setFailedImageUrl(imageUrl)}
           testID={collectiblesTestIds.packsTileArt(code)}
         />
       ) : (
-        <View
-          className={`w-full rounded-lg bg-alternative ${artClassName}`}
+        <ArtworkFallback
+          className={`w-full rounded-lg ${artClassName}`}
           testID={collectiblesTestIds.packsTileArtPlaceholder(code)}
         />
       )}

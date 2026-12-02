@@ -24,7 +24,7 @@ import {
 import Routes from '../../../../constants/navigation/Routes';
 import { strings } from '../../../../../locales/i18n';
 import { useTheme } from '../../../../util/theme';
-import { getMAOptions } from './indicatorColors';
+import { getMAOptions } from './indicatorRegistry';
 import BottomSheetHeaderGlass from '../../../../component-library/components-temp/BottomSheetHeaderGlass';
 import { useSelector } from 'react-redux';
 import { selectGlassHeadersEnabled } from '../../../../selectors/featureFlagController/glassHeaders';
@@ -115,7 +115,7 @@ const MAPickerSheet = () => {
                 <Text
                   variant={TextVariant.BodyMd}
                   fontWeight={FontWeight.Regular}
-                  twClassName="text-text-default"
+                  className="text-text-default"
                 >
                   {label}
                 </Text>
@@ -129,7 +129,7 @@ const MAPickerSheet = () => {
           );
         })}
       </Box>
-      <Box twClassName="px-4 pt-2 pb-4">
+      <Box className="px-4 pb-4 pt-2">
         <Button
           variant={ButtonVariant.Primary}
           size={ButtonSize.Lg}

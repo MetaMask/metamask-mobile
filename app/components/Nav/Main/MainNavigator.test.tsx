@@ -925,6 +925,10 @@ describe('MainNavigator', () => {
                   enabled: true,
                   minimumVersion: '0.0.1',
                 },
+                aiSocialPostAppealEnabled: {
+                  enabled: true,
+                  minimumVersion: '0.0.1',
+                },
                 socialAiTSA1122AbtestSocialBundleV1: 'treatment',
               },
             },
@@ -941,6 +945,8 @@ describe('MainNavigator', () => {
       expect(groupedScreenNames(group)).toEqual([
         Routes.SOCIAL.V1,
         Routes.SOCIAL.POST_COMPOSER,
+        Routes.SOCIAL.POST_DECISION,
+        Routes.SOCIAL.POST_APPEAL,
         Routes.SOCIAL.MY_PROFILE,
         Routes.SOCIAL.V1_PROFILE,
         Routes.SOCIAL.FOLLOW_CONNECTIONS,
@@ -961,6 +967,44 @@ describe('MainNavigator', () => {
       expect(v1Screen?.props?.options?.freezeOnBlur).toBe(false);
       expect(groupedScreenNames(group)).not.toContain(Routes.SOCIAL.V0);
       expect(groupedScreenNames(group)).not.toContain(Routes.SOCIAL.PROFILE);
+    });
+
+    it('leaves the decision and appeal screens out while the appeal flag is off', () => {
+      const stateWithoutAppealFlag = {
+        ...initialRootState,
+        engine: {
+          ...initialRootState.engine,
+          backgroundState: {
+            ...initialRootState.engine.backgroundState,
+            RemoteFeatureFlagController: {
+              ...initialRootState.engine.backgroundState
+                .RemoteFeatureFlagController,
+              remoteFeatureFlags: {
+                ...initialRootState.engine.backgroundState
+                  .RemoteFeatureFlagController.remoteFeatureFlags,
+                aiSocialLeaderboardEnabled: {
+                  enabled: true,
+                  minimumVersion: '0.0.1',
+                },
+                socialAiTSA1122AbtestSocialBundleV1: 'treatment',
+              },
+            },
+          },
+        },
+      };
+      const { root } = renderWithProvider(<MainNavigator />, {
+        state: stateWithoutAppealFlag,
+      });
+
+      const group = findGroupContaining(root, Routes.SOCIAL.V1);
+
+      expect(groupedScreenNames(group)).toContain(Routes.SOCIAL.V1);
+      expect(groupedScreenNames(group)).not.toContain(
+        Routes.SOCIAL.POST_DECISION,
+      );
+      expect(groupedScreenNames(group)).not.toContain(
+        Routes.SOCIAL.POST_APPEAL,
+      );
     });
 
     const stateWithSocialArm = (variant: string) => ({
