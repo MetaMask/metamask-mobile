@@ -1,0 +1,285 @@
+name: Jest GitHub-hosted benchmark
+
+# Runs the unit, component view and integration Jest suites on GitHub-hosted
+# runners next to the regular ci.yml jobs, so their duration, failures and
+# timeouts can be compared with the Namespace runs for the same commit.
+#
+# Advisory only:
+#   - Not part of `Check all jobs pass`, and every job name is prefixed with
+#     `[benchmark]` so it can never satisfy or block a required check.
+#   - A failing Jest step does not fail its job (`continue-on-error`). The step
+#     conclusion and the uploaded Jest JSON carry the result instead.
+#   - No coverage merge, SonarCloud or flakiness detection.
+#
+# Controlled by repo Actions variables (see .github/CONTRIBUTING.md):
+#   JEST_GITHUB_BENCHMARK         unset or `off`: disabled. `all`: every PR.
+#                                 An integer N: PRs whose number is a multiple of N.
+#   JEST_GITHUB_BENCHMARK_SHARDS  `unit/view` shard counts, default `10/6`.
+on:
+  pull_request:
+    types:
+      - opened
+      - reopened
+      - synchronize
+    branches-ignore:
+      - stable
+  workflow_dispatch:
+    inputs:
+      shards:
+        description: 'Shard counts as unit/view (empty uses JEST_GITHUB_BENCHMARK_SHARDS, then 10/6)'
+        required: false
+        type: string
+        default: ''
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions: {}
+
+jobs:
+  plan:
+    name: '[benchmark] Plan'
+    runs-on: ubuntu-latest
+    permissions: {}
+    # Fork PRs would spend shared org runner capacity on an internal study.
+    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
+    outputs:
+      run: ${{ steps.plan.outputs.run }}
+      unit_total: ${{ steps.plan.outputs.unit_total }}
+      unit_matrix: ${{ steps.plan.outputs.unit_matrix }}
+      view_total: ${{ steps.plan.outputs.view_total }}
+      view_matrix: ${{ steps.plan.outputs.view_matrix }}
+    steps:
+      - name: Decide whether to run and with how many shards
+        id: plan
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          MODE: ${{ vars.JEST_GITHUB_BENCHMARK }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          SHARDS: ${{ inputs.shards || vars.JEST_GITHUB_BENCHMARK_SHARDS || '10/6' }}
+        run: |
+          set -euo pipefail
+          run=false
+          if [ "${EVENT_NAME}" = "workflow_dispatch" ] || [ "${MODE}" = "all" ]; then
+            run=true
+          elif [[ "${MODE}" =~ ^[1-9][0-9]*$ ]] && (( PR_NUMBER % MODE == 0 )); then
+            run=true
+          fi
+          if [[ ! "${SHARDS}" =~ ^([1-9][0-9]?)/([1-9][0-9]?)$ ]]; then
+            echo "::error::Shard counts must look like 10/6, got '${SHARDS}'"
+            exit 1
+          fi
+          unit_total="${BASH_REMATCH[1]}"
+          view_total="${BASH_REMATCH[2]}"
+          {
+            echo "run=${run}"
+            echo "unit_total=${unit_total}"
+            echo "unit_matrix=[$(seq -s, 1 "${unit_total}")]"
+            echo "view_total=${view_total}"
+            echo "view_matrix=[$(seq -s, 1 "${view_total}")]"
+          } >> "$GITHUB_OUTPUT"
+          echo "Benchmark run: ${run} (mode '${MODE:-off}', shards ${unit_total}/${view_total})" >> "$GITHUB_STEP_SUMMARY"
+
+  get_requirements:
+    name: '[benchmark] Get requirements'
+    needs: plan
+    if: ${{ needs.plan.outputs.run == 'true' }}
+    permissions:
+      contents: read
+      pull-requests: read
+    uses: ./.github/workflows/get-requirements.yml
+
+  prepare-ci-js-deps:
+    name: '[benchmark] Prepare CI JS dependencies'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    needs:
+      - plan
+      - get_requirements
+    if: ${{ needs.get_requirements.outputs.skip_everything != 'true' && needs.get_requirements.outputs.skip_jest_tests != 'true' }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-ci-js-deps
+      # zstd keeps node_modules/.bin symlinks and packs in seconds on 4 vCPU.
+      - name: Pack CI JS deps
+        run: tar --use-compress-program 'zstd -6 -T0' -cf "${RUNNER_TEMP}/ci-js-deps.tar.zst" node_modules app/util/termsOfUse/termsOfUseContent.ts
+      - name: Upload CI JS deps artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: ci-js-deps
+          path: ${{ runner.temp }}/ci-js-deps.tar.zst
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+
+  unit-tests:
+    name: '[benchmark] Unit tests (${{ matrix.shard }})'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    needs:
+      - plan
+      - prepare-ci-js-deps
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.plan.outputs.unit_matrix) }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Download CI JS deps artifact
+        id: download-ci-js-deps
+        continue-on-error: true
+        uses: actions/download-artifact@v7
+        with:
+          name: ci-js-deps
+          path: ${{ runner.temp }}/ci-js-deps
+      - name: Extract CI JS deps
+        if: ${{ steps.download-ci-js-deps.outcome == 'success' }}
+        run: |
+          tar --zstd -xf "${RUNNER_TEMP}/ci-js-deps/ci-js-deps.tar.zst"
+          rm -rf "${RUNNER_TEMP}/ci-js-deps"
+      - uses: ./.github/actions/setup-ci-js-deps
+      - name: Prepare results directory
+        run: mkdir -p tests/results
+      # Keep in sync with the unit-tests job in ci.yml.
+      - name: Run unit tests
+        id: jest
+        continue-on-error: true
+        env:
+          NODE_OPTIONS: --max_old_space_size=12288
+          SHARD: ${{ matrix.shard }}
+          TOTAL: ${{ needs.plan.outputs.unit_total }}
+        run: yarn test:unit --shard="${SHARD}/${TOTAL}" --workerIdleMemoryLimit=2GB --forceExit --silent --coverageReporters=json --json --outputFile="tests/results/unit-test-results-${SHARD}.json"
+      - name: Upload Jest results
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: benchmark-unit-results-${{ matrix.shard }}
+          path: tests/results/
+          retention-days: 7
+          if-no-files-found: warn
+      - name: Report outcome
+        if: ${{ always() }}
+        env:
+          OUTCOME: ${{ steps.jest.outcome }}
+        run: |
+          echo "Unit tests shard outcome: ${OUTCOME}" >> "$GITHUB_STEP_SUMMARY"
+
+  component-view-tests:
+    name: '[benchmark] Component view tests (${{ matrix.shard }})'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    needs:
+      - plan
+      - prepare-ci-js-deps
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.plan.outputs.view_matrix) }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Download CI JS deps artifact
+        id: download-ci-js-deps
+        continue-on-error: true
+        uses: actions/download-artifact@v7
+        with:
+          name: ci-js-deps
+          path: ${{ runner.temp }}/ci-js-deps
+      - name: Extract CI JS deps
+        if: ${{ steps.download-ci-js-deps.outcome == 'success' }}
+        run: |
+          tar --zstd -xf "${RUNNER_TEMP}/ci-js-deps/ci-js-deps.tar.zst"
+          rm -rf "${RUNNER_TEMP}/ci-js-deps"
+      - uses: ./.github/actions/setup-ci-js-deps
+      - name: Prepare results directory
+        run: mkdir -p tests/results
+      # The heap stays under the runner's 16 GB of RAM; an overrun is a hard exit-137.
+      - name: Run component view tests
+        id: jest
+        continue-on-error: true
+        env:
+          NODE_OPTIONS: --max-old-space-size=12288
+          SHARD: ${{ matrix.shard }}
+          TOTAL: ${{ needs.plan.outputs.view_total }}
+        run: yarn test:view:ci --shard="${SHARD}/${TOTAL}" --json --outputFile="tests/results/cv-test-results-${SHARD}.json"
+      - name: Upload Jest results
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: benchmark-cv-results-${{ matrix.shard }}
+          path: tests/results/
+          retention-days: 7
+          if-no-files-found: warn
+      - name: Report outcome
+        if: ${{ always() }}
+        env:
+          OUTCOME: ${{ steps.jest.outcome }}
+        run: |
+          echo "Component view tests shard outcome: ${OUTCOME}" >> "$GITHUB_STEP_SUMMARY"
+
+  integration-tests:
+    name: '[benchmark] Integration tests (${{ matrix.shard }})'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    needs:
+      - plan
+      - prepare-ci-js-deps
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Download CI JS deps artifact
+        id: download-ci-js-deps
+        continue-on-error: true
+        uses: actions/download-artifact@v7
+        with:
+          name: ci-js-deps
+          path: ${{ runner.temp }}/ci-js-deps
+      - name: Extract CI JS deps
+        if: ${{ steps.download-ci-js-deps.outcome == 'success' }}
+        run: |
+          tar --zstd -xf "${RUNNER_TEMP}/ci-js-deps/ci-js-deps.tar.zst"
+          rm -rf "${RUNNER_TEMP}/ci-js-deps"
+      - uses: ./.github/actions/setup-ci-js-deps
+      - name: Prepare results directory
+        run: mkdir -p tests/results
+      - name: Run integration tests
+        id: jest
+        continue-on-error: true
+        env:
+          NODE_OPTIONS: --max-old-space-size=12288
+          SHARD: ${{ matrix.shard }}
+        run: yarn test:integration:ci --shard="${SHARD}/2" --json --outputFile="tests/results/integration-test-results-${SHARD}.json"
+      - name: Upload Jest results
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: benchmark-integration-results-${{ matrix.shard }}
+          path: tests/results/
+          retention-days: 7
+          if-no-files-found: warn
+      - name: Report outcome
+        if: ${{ always() }}
+        env:
+          OUTCOME: ${{ steps.jest.outcome }}
+        run: |
+          echo "Integration tests shard outcome: ${OUTCOME}" >> "$GITHUB_STEP_SUMMARY"
