@@ -39,16 +39,20 @@ const flow = Engine.context.VendorOnboardingController as unknown as Record<
 const render = (
   mfaCompleted = false,
   mfaSession = createKalshiMfaSession(),
-) => ({
-  mfaSession,
-  ...renderWithProvider(
-    <MFAStep
-      mfaSession={mfaSession}
-      mfaCompleted={mfaCompleted}
-      onBack={jest.fn()}
-    />,
-  ),
-});
+) => {
+  const onBack = jest.fn();
+  return {
+    mfaSession,
+    onBack,
+    ...renderWithProvider(
+      <MFAStep
+        mfaSession={mfaSession}
+        mfaCompleted={mfaCompleted}
+        onBack={onBack}
+      />,
+    ),
+  };
+};
 
 const confirm = (screen: ReturnType<typeof render>) =>
   fireEvent.press(screen.getByTestId(KalshiOnboardingTestIds.PRIMARY));
@@ -65,9 +69,7 @@ describe('MFAStep', () => {
   });
 
   it('records that MFA is done without opening a session', async () => {
-    const screen = render();
-
-    confirm(screen);
+    render();
 
     await waitFor(() =>
       expect(flow.recordMfaCompleted).toHaveBeenCalledWith({
@@ -79,8 +81,6 @@ describe('MFAStep', () => {
 
   it('keeps the MFA token and the verified email for the email page', async () => {
     const screen = render();
-
-    confirm(screen);
 
     await waitFor(() => expect(flow.recordMfaCompleted).toHaveBeenCalled());
     expect(screen.mfaSession.getToken()).toBe('aal2');
@@ -96,7 +96,6 @@ describe('MFAStep', () => {
     );
     const screen = render();
 
-    confirm(screen);
     expect(
       await screen.findByTestId(KalshiOnboardingTestIds.LOADER),
     ).toBeOnTheScreen();
@@ -132,7 +131,6 @@ describe('MFAStep', () => {
     flow.startSession.mockResolvedValue('mfa');
     const screen = render();
 
-    confirm(screen);
     expect(await screen.findByText(/setup didn’t move on/u)).toBeOnTheScreen();
     confirm(screen);
 
@@ -162,8 +160,6 @@ describe('MFAStep', () => {
     );
     const screen = render();
 
-    confirm(screen);
-
     expect(await screen.findByText('kyc-api is unavailable')).toBeOnTheScreen();
     expect(screen.queryByTestId(KalshiOnboardingTestIds.LOADER)).toBeNull();
     expect(
@@ -175,21 +171,17 @@ describe('MFAStep', () => {
     mockVerifyOrEnroll.mockResolvedValue({});
     const screen = render();
 
-    confirm(screen);
-
     expect(
       await screen.findByText(/MetaMask couldn’t confirm your email/u),
     ).toBeOnTheScreen();
     expect(flow.recordMfaCompleted).not.toHaveBeenCalled();
   });
 
-  it('stays quiet when the user cancels MFA', async () => {
+  it('leaves the flow when the user cancels MFA', async () => {
     mockVerifyOrEnroll.mockRejectedValue(new MfaFlowError('flow_cancelled'));
     const screen = render();
 
-    confirm(screen);
-
-    await waitFor(() => expect(mockVerifyOrEnroll).toHaveBeenCalled());
+    await waitFor(() => expect(screen.onBack).toHaveBeenCalledTimes(1));
     expect(screen.queryByTestId(KalshiOnboardingTestIds.ERROR)).toBeNull();
     expect(flow.recordMfaCompleted).not.toHaveBeenCalled();
   });
