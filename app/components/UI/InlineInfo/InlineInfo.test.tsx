@@ -50,4 +50,24 @@ describe('InlineInfo', () => {
 
     expect(screen.getByText('Details')).toBeOnTheScreen();
   });
+
+  it('shows the CTA button when ctaLabel is provided', () => {
+    render(
+      <InlineInfo content={<Text>Details</Text>} ctaLabel="Got it">
+        network fee
+      </InlineInfo>,
+    );
+
+    fireEvent.press(screen.getByRole('button', { name: 'network fee' }));
+
+    expect(screen.getByText('Got it')).toBeOnTheScreen();
+  });
+
+  it('does not show the CTA button when ctaLabel is omitted', () => {
+    render(<InlineInfo content={<Text>Details</Text>}>network fee</InlineInfo>);
+
+    fireEvent.press(screen.getByRole('button', { name: 'network fee' }));
+
+    expect(screen.queryByText('Got it')).toBeNull();
+  });
 });

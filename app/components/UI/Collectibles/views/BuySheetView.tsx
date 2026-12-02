@@ -36,6 +36,7 @@ import { useQuickBuySheet } from '../../QuickBuy/QuickBuySheetHost';
 import QuickBuyTokenIcon from '../../QuickBuy/components/QuickBuyTokenIcon';
 import { PayWithSheet } from '../../PayWith/PayWithSheet';
 import { usdcSolanaAssetId } from '../../PayWith/constants';
+import { InlineInfo } from '../../InlineInfo/InlineInfo';
 
 function selectDefaultPayToken(options: BridgeToken[]) {
   if (options.length === 0) return null;
@@ -155,7 +156,25 @@ export function BuySheetView({ name, priceUsd, onDismiss }: Props) {
 
           <View className="-mx-4">
             <KeyValueRow
-              keyLabel={strings('collectibles.buy_sheet.auto_buyback')}
+              keyLabel={
+                <InlineInfo
+                  title={strings('collectibles.buy_sheet.auto_buyback_title', {
+                    name,
+                  })}
+                  content={
+                    <View className="px-4 pb-6">
+                      <Text
+                        variant={TextVariant.BodyMd}
+                        color={TextColor.TextAlternative}
+                      >
+                        {strings('collectibles.buy_sheet.auto_buyback_info')}
+                      </Text>
+                    </View>
+                  }
+                >
+                  {strings('collectibles.buy_sheet.auto_buyback')}
+                </InlineInfo>
+              }
               value={
                 <Switch
                   isOn={isAutoBuyback}
@@ -220,7 +239,66 @@ export function BuySheetView({ name, priceUsd, onDismiss }: Props) {
               />
             </Pressable>
             <KeyValueRow
-              keyLabel={strings('collectibles.buy_sheet.total')}
+              keyLabel={
+                <InlineInfo
+                  title={strings('collectibles.buy_sheet.price_details_title')}
+                  ctaLabel={strings('collectibles.buy_sheet.price_details_cta')}
+                  content={
+                    <View className="gap-4 px-4 pb-2">
+                      <View className="flex-row items-start justify-between">
+                        <View className="flex-1 gap-0.5">
+                          <Text variant={TextVariant.BodyMdMedium}>
+                            {strings(
+                              'collectibles.buy_sheet.price_details_packs',
+                            )}
+                          </Text>
+                          <Text
+                            variant={TextVariant.BodySm}
+                            color={TextColor.TextAlternative}
+                          >
+                            {strings(
+                              'collectibles.buy_sheet.price_details_packs_detail',
+                              {
+                                count: quantity,
+                                price: formatCurrency(priceUsd, 'USD'),
+                              },
+                            )}
+                          </Text>
+                        </View>
+                        <Text variant={TextVariant.BodyMdMedium}>{total}</Text>
+                      </View>
+                      <View className="flex-row items-start justify-between">
+                        <View className="flex-1 gap-0.5">
+                          <Text variant={TextVariant.BodyMdMedium}>
+                            {strings(
+                              'collectibles.buy_sheet.price_details_bridge_fee',
+                            )}
+                          </Text>
+                          <Text
+                            variant={TextVariant.BodySm}
+                            color={TextColor.TextAlternative}
+                          >
+                            {strings(
+                              'collectibles.buy_sheet.price_details_bridge_fee_detail',
+                            )}
+                          </Text>
+                        </View>
+                        <Text variant={TextVariant.BodyMdMedium}>
+                          {formatCurrency(0, 'USD')}
+                        </Text>
+                      </View>
+                      <View className="flex-row items-center justify-between">
+                        <Text variant={TextVariant.BodyMdMedium}>
+                          {strings('collectibles.buy_sheet.total')}
+                        </Text>
+                        <Text variant={TextVariant.BodyMdMedium}>{total}</Text>
+                      </View>
+                    </View>
+                  }
+                >
+                  {strings('collectibles.buy_sheet.total')}
+                </InlineInfo>
+              }
               valueStartAccessory={
                 <Tag severity={TagSeverity.Success}>
                   {strings('collectibles.buy_sheet.no_fees')}
