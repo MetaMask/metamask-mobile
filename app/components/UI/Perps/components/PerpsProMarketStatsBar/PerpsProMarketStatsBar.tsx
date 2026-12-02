@@ -40,7 +40,7 @@ interface StatItemProps {
  *
  * MMDS KeyValueRow forces full-width padding and a fixed height, which is wrong
  * for this dense horizontal stats strip — so we compose Text directly with the
- * Figma typography (BodyMd Regular label / BodyMd Medium value) and gap-2.
+ * Figma typography (BodyMd Regular label / BodyMd Regular value) and gap-2.
  */
 const StatItem: React.FC<StatItemProps> = ({
   label,
@@ -65,7 +65,7 @@ const StatItem: React.FC<StatItemProps> = ({
     </Text>
     <Text
       variant={TextVariant.BodyMd}
-      fontWeight={FontWeight.Medium}
+      fontWeight={FontWeight.Regular}
       color={valueColor ?? TextColor.TextDefault}
       numberOfLines={1}
       testID={valueTestID}

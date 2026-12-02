@@ -8,7 +8,14 @@ import {
   PerpsMarketDetailsViewSelectorsIDs,
   PerpsOrderBookViewSelectorsIDs,
 } from '../../Perps.testIds';
-import { Text, TextColor } from '@metamask/design-system-react-native';
+import {
+  ButtonIcon,
+  FontWeight,
+  Text,
+  TextColor,
+  TextVariant,
+} from '@metamask/design-system-react-native';
+import { strings } from '../../../../../../locales/i18n';
 
 // Navigation mock functions
 const mockNavigate = jest.fn();
@@ -111,6 +118,45 @@ describe('PerpsMarketStatisticsCard', () => {
 
     // Check oracle price label
     expect(getByText('perps.market.oracle_price')).toBeOnTheScreen();
+  });
+
+  it('renders all four stat values with the same BodyMd Regular typography', () => {
+    const { UNSAFE_getAllByType } = render(
+      <PerpsMarketStatisticsCard {...defaultProps} />,
+    );
+
+    const allTexts = UNSAFE_getAllByType(Text);
+
+    const valueContents = [
+      mockMarketStats.volume24h,
+      mockMarketStats.openInterest,
+      mockMarketStats.fundingRate,
+    ];
+    const valueTexts = valueContents.map((value) => {
+      const textElement = allTexts.find(
+        (candidate) => candidate.props.children === value,
+      );
+      if (!textElement) {
+        throw new Error(`Expected a stat value text for "${value}"`);
+      }
+      return textElement;
+    });
+
+    const oraclePriceText = allTexts.find(
+      (candidate) =>
+        candidate.props.testID ===
+        PerpsMarketDetailsViewSelectorsIDs.STATISTICS_ORACLE_PRICE,
+    );
+    if (!oraclePriceText) {
+      throw new Error('Expected the oracle price stat value text');
+    }
+    valueTexts.push(oraclePriceText);
+
+    expect(valueTexts).toHaveLength(4);
+    valueTexts.forEach((valueText) => {
+      expect(valueText.props.variant).toBe(TextVariant.BodyMd);
+      expect(valueText.props.fontWeight).toBe(FontWeight.Regular);
+    });
   });
 
   it('displays positive funding rate in success color', () => {
@@ -266,7 +312,42 @@ describe('PerpsMarketStatisticsCard', () => {
     expect(fundingRateText?.props.color).toBe(TextColor.ErrorDefault);
   });
 
-  it('calls onTooltipPress with open_interest when info icon is pressed', () => {
+  it('renders stat tooltip triggers as pressable labels without info icons', () => {
+    const { getByTestId, UNSAFE_queryAllByType } = render(
+      <PerpsMarketStatisticsCard {...defaultProps} />,
+    );
+
+    // The former info icons are gone; the labels themselves are the triggers.
+    expect(UNSAFE_queryAllByType(ButtonIcon)).toHaveLength(0);
+
+    const tooltipTriggers = [
+      {
+        testID: PerpsMarketDetailsViewSelectorsIDs.OPEN_INTEREST_INFO_ICON,
+        label: 'perps.market.open_interest',
+      },
+      {
+        testID: PerpsMarketDetailsViewSelectorsIDs.FUNDING_RATE_INFO_ICON,
+        label: 'perps.market.funding_rate',
+      },
+      {
+        testID: 'perps-market-details-oracle-price-info-icon',
+        label: 'perps.market.oracle_price',
+      },
+    ];
+
+    tooltipTriggers.forEach(({ testID, label }) => {
+      const trigger = getByTestId(testID);
+      expect(trigger).toBeOnTheScreen();
+      expect(trigger).toHaveProp('accessibilityRole', 'button');
+      expect(trigger).toHaveProp('accessibilityLabel', label);
+      expect(trigger).toHaveProp(
+        'accessibilityHint',
+        strings('bridge.tooltip_accessibility_hint'),
+      );
+    });
+  });
+
+  it('calls onTooltipPress with open_interest when the stat label is pressed', () => {
     const { getByTestId } = render(
       <PerpsMarketStatisticsCard {...defaultProps} />,
     );
@@ -279,7 +360,7 @@ describe('PerpsMarketStatisticsCard', () => {
     expect(mockOnTooltipPress).toHaveBeenCalledWith('open_interest');
   });
 
-  it('calls onTooltipPress with funding_rate when info icon is pressed', () => {
+  it('calls onTooltipPress with funding_rate when the stat label is pressed', () => {
     const { getByTestId } = render(
       <PerpsMarketStatisticsCard {...defaultProps} />,
     );
@@ -292,7 +373,7 @@ describe('PerpsMarketStatisticsCard', () => {
     expect(mockOnTooltipPress).toHaveBeenCalledWith('funding_rate');
   });
 
-  it('calls onTooltipPress with oracle_price when info icon is pressed', () => {
+  it('calls onTooltipPress with oracle_price when the stat label is pressed', () => {
     const { getByTestId } = render(
       <PerpsMarketStatisticsCard {...defaultProps} />,
     );
@@ -373,7 +454,7 @@ describe('PerpsMarketStatisticsCard', () => {
     expect(getByText('0.0125%')).toBeOnTheScreen(); // fundingRate
   });
 
-  it('calls onTooltipPress only when info icons are pressed', () => {
+  it('calls onTooltipPress only when the stat labels are pressed', () => {
     const { getByTestId } = render(
       <PerpsMarketStatisticsCard {...defaultProps} />,
     );
