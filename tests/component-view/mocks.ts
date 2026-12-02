@@ -295,6 +295,9 @@ jest.mock('../../app/core/Engine', () => {
       },
       ProfileService: {
         checkDisplayNameValidity: jest.fn().mockResolvedValue({ valid: true }),
+        searchProfiles: jest
+          .fn()
+          .mockResolvedValue({ results: [], next_cursor: null }),
       },
       GeolocationController: {
         state: {
@@ -331,6 +334,12 @@ jest.mock('../../app/core/Engine', () => {
         launchProviderFlow: jest.fn().mockResolvedValue('abandoned'),
         refreshSessionStatus: jest.fn(),
         deleteEncryptedStorage: jest.fn().mockResolvedValue(undefined),
+      },
+      // Kalshi surfaces ask kyc-api for the step when they appear. The answer
+      // lives in Redux; this call only refreshes it.
+      VendorOnboardingController: {
+        refreshStep: jest.fn().mockResolvedValue(null),
+        reset: jest.fn(),
       },
       SeedlessOnboardingController: {
         state: {

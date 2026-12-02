@@ -586,6 +586,7 @@ const MyProfileView: React.FC = () => {
     openComposer({
       composerEntry: SocialEvent.ComposerEntry.MY_PROFILE,
       analyticsSource: SocialEvent.Source.MY_PROFILE,
+      postTrigger: SocialEvent.PostTrigger.PROFILE_POST_BUTTON,
     });
   }, [openComposer]);
 
@@ -1018,7 +1019,7 @@ const MyProfileView: React.FC = () => {
                     )}
                     testID={MyProfileViewSelectorsIDs.SHARE_TRADER_BUTTON}
                     hitSlop={HEADER_ICON_HIT_SLOP}
-                    twClassName={HEADER_ICON_BUTTON_CLASS}
+                    className={HEADER_ICON_BUTTON_CLASS}
                   />
                 )}
                 <ButtonIcon
@@ -1032,7 +1033,7 @@ const MyProfileView: React.FC = () => {
                   )}
                   testID={MyProfileViewSelectorsIDs.MORE_BUTTON}
                   hitSlop={HEADER_ICON_HIT_SLOP}
-                  twClassName={HEADER_ICON_BUTTON_CLASS}
+                  className={HEADER_ICON_BUTTON_CLASS}
                 />
               </SocialHeaderGlassSurface>
             ) : isOwner && displayProfile && isSharing ? (
@@ -1366,7 +1367,7 @@ const MyProfileView: React.FC = () => {
                     )}
                     accessibilityState={{ selected: isAssetFilterActive }}
                     testID={MyProfileViewSelectorsIDs.ASSET_FILTER_BUTTON}
-                    twClassName={isAssetFilterActive ? 'bg-pressed' : undefined}
+                    className={isAssetFilterActive ? 'bg-pressed' : undefined}
                   />
                 </Box>
 
