@@ -628,8 +628,8 @@ const SocialFeedVirtualized: React.FC<SocialFeedVirtualizedProps> = ({
               onRefresh={handleRefresh}
               isActive={isFocused && (isActive ?? true)}
               scrollY={scrollY}
-              indicatorTopInset={refreshProgressViewOffset + 16}
-              refreshControlTopInset={refreshProgressViewOffset}
+              indicatorTopInset={(refreshProgressViewOffset ?? 0) + 16}
+              refreshControlTopInset={refreshProgressViewOffset ?? 0}
             >
               {({ scrollProps, refreshControl, renderScrollComponent }) => (
                 <AnimatedFlashList
