@@ -12817,7 +12817,13 @@
         "server_error": "Server error. Try again later.",
         "configuration_error": "Service is temporarily unavailable. Try again later.",
         "forbidden_error": "This action isn't available for your account.",
-        "account_check_failed": "We couldn't check this account. Try again."
+        "account_check_failed": "We couldn't check this account. Try again.",
+        "account_disabled": "This account is disabled. Contact support.",
+        "conflict_error": "This action is already in progress. Try again.",
+        "not_found_error": "We couldn't find this account. Check your details and try again.",
+        "no_card_error": "This account has no card. Contact support.",
+        "invalid_request_error": "We couldn't complete this action. Try again.",
+        "rate_limited": "Too many attempts. Wait a moment and try again."
       }
     },
     "card_forgot_password": {
