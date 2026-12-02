@@ -654,7 +654,13 @@ describe('PredictFeedScreen', () => {
     ).toBeOnTheScreen();
     fireEvent.press(view.getByTestId(PredictFeedScreenTestIds.BACK));
 
-    expect(await view.findByTestId(PredictHomeTestIds.HOME)).toBeOnTheScreen();
+    // Home keeps its Summary and open-positions reads resolving after it
+    // mounts, so the node findBy hands back can be detached by the next
+    // commit. Re-query inside the wait instead of holding it (see
+    // docs/testing/component-view-tests.md rule 12).
+    await waitFor(() =>
+      expect(view.getByTestId(PredictHomeTestIds.HOME)).toBeOnTheScreen(),
+    );
   });
 
   it.each([
