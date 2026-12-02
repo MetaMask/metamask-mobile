@@ -1906,8 +1906,8 @@ describe('useAssetBalances', () => {
     });
   });
 
-  describe('Immersve Money account live balance', () => {
-    const immersveToken: CardFundingToken = {
+  describe('Money account live balance', () => {
+    const moneyAccountToken: CardFundingToken = {
       address: '0xveda000000000000000000000000000000000001',
       caipChainId: 'eip155:59144',
       decimals: 6,
@@ -1918,7 +1918,6 @@ describe('useAssetBalances', () => {
       spendingCap: '1000',
       walletAddress: '0xwallet1',
       isMoneyAccountEntry: true,
-      fundingSourceType: 'moneyAccount',
     };
 
     const balanceKey = (token: CardFundingToken): string =>
@@ -1962,11 +1961,13 @@ describe('useAssetBalances', () => {
       mockGetTokenRatesControllerMarketData.mockReturnValue({});
     });
 
-    it('shows the live Money vault value instead of the provider snapshot', () => {
+    it('shows the live Money vault value for a card linked to this device', () => {
       setMoneyBalance({ withdrawable: '31.2' });
 
-      const { result } = renderHook(() => useAssetBalances([immersveToken]));
-      const balanceInfo = result.current.get(balanceKey(immersveToken));
+      const { result } = renderHook(() =>
+        useAssetBalances([moneyAccountToken]),
+      );
+      const balanceInfo = result.current.get(balanceKey(moneyAccountToken));
 
       expect(balanceInfo?.rawFiatNumber).toBeCloseTo(31.2, 5);
       expect(balanceInfo?.balanceFiat).toBe('$31.20');
@@ -1982,9 +1983,9 @@ describe('useAssetBalances', () => {
       setMoneyBalance({ withdrawable: '31.2' });
 
       const { result } = renderHook(() =>
-        useAssetBalances([{ ...immersveToken, spendingCap: '10' }]),
+        useAssetBalances([{ ...moneyAccountToken, spendingCap: '10' }]),
       );
-      const balanceInfo = result.current.get(balanceKey(immersveToken));
+      const balanceInfo = result.current.get(balanceKey(moneyAccountToken));
 
       // 10 vmUSD shares × 1.05 = 10.5 mUSD, below the 31.2 vault value.
       expect(balanceInfo?.rawFiatNumber).toBeCloseTo(10.5, 5);
@@ -1995,9 +1996,9 @@ describe('useAssetBalances', () => {
       setMoneyBalance({ withdrawable: '3.5' });
 
       const { result } = renderHook(() =>
-        useAssetBalances([{ ...immersveToken, spendableBalance: '' }]),
+        useAssetBalances([{ ...moneyAccountToken, spendableBalance: '' }]),
       );
-      const balanceInfo = result.current.get(balanceKey(immersveToken));
+      const balanceInfo = result.current.get(balanceKey(moneyAccountToken));
 
       expect(balanceInfo?.isUnavailable).toBeUndefined();
       expect(balanceInfo?.rawFiatNumber).toBeCloseTo(3.5, 5);
@@ -2007,8 +2008,10 @@ describe('useAssetBalances', () => {
     it('shows a loading balance while the Money read has no data', () => {
       setMoneyBalance({ isBalanceLoading: true });
 
-      const { result } = renderHook(() => useAssetBalances([immersveToken]));
-      const balanceInfo = result.current.get(balanceKey(immersveToken));
+      const { result } = renderHook(() =>
+        useAssetBalances([moneyAccountToken]),
+      );
+      const balanceInfo = result.current.get(balanceKey(moneyAccountToken));
 
       expect(balanceInfo?.balanceFiat).toBe(TOKEN_BALANCE_LOADING);
       expect(balanceInfo?.balanceFormatted).toBe(TOKEN_BALANCE_LOADING);
@@ -2019,8 +2022,10 @@ describe('useAssetBalances', () => {
     it('falls back to the provider snapshot when the Money read fails', () => {
       setMoneyBalance({ isBalanceFetchError: true });
 
-      const { result } = renderHook(() => useAssetBalances([immersveToken]));
-      const balanceInfo = result.current.get(balanceKey(immersveToken));
+      const { result } = renderHook(() =>
+        useAssetBalances([moneyAccountToken]),
+      );
+      const balanceInfo = result.current.get(balanceKey(moneyAccountToken));
 
       expect(balanceInfo?.rawFiatNumber).toBeCloseTo(0.74, 5);
       expect(balanceInfo?.balanceFiat).toBe('$0.74');
@@ -2030,8 +2035,10 @@ describe('useAssetBalances', () => {
       mockSelectMoneyAccountDisplayAddress.mockReturnValue('0xsomeoneelse');
       setMoneyBalance({ withdrawable: '31.2' });
 
-      const { result } = renderHook(() => useAssetBalances([immersveToken]));
-      const balanceInfo = result.current.get(balanceKey(immersveToken));
+      const { result } = renderHook(() =>
+        useAssetBalances([moneyAccountToken]),
+      );
+      const balanceInfo = result.current.get(balanceKey(moneyAccountToken));
 
       expect(balanceInfo?.rawFiatNumber).toBeCloseTo(0.74, 5);
     });
@@ -2040,27 +2047,29 @@ describe('useAssetBalances', () => {
       setMoneyBalance({ withdrawable: '31.2' });
 
       const { result } = renderHook(() =>
-        useAssetBalances([{ ...immersveToken, spendingCap: '' }]),
+        useAssetBalances([{ ...moneyAccountToken, spendingCap: '' }]),
       );
-      const balanceInfo = result.current.get(balanceKey(immersveToken));
+      const balanceInfo = result.current.get(balanceKey(moneyAccountToken));
 
       expect(balanceInfo?.rawFiatNumber).toBeCloseTo(0.74, 5);
     });
 
-    it('keeps a Baanx Money entry on the provider balance', () => {
+    it('keeps a not-yet-enabled Money placeholder on the existing path', () => {
       setMoneyBalance({ withdrawable: '31.2' });
-      const baanxToken: CardFundingToken = {
-        ...immersveToken,
-        fundingSourceType: undefined,
-      };
 
-      const { result } = renderHook(() => useAssetBalances([baanxToken]));
-      const balanceInfo = result.current.get(balanceKey(baanxToken));
+      const { result } = renderHook(() =>
+        useAssetBalances([
+          {
+            ...moneyAccountToken,
+            fundingStatus: FundingStatus.NotEnabled,
+            spendingCap: '0',
+          },
+        ]),
+      );
+      const balanceInfo = result.current.get(balanceKey(moneyAccountToken));
 
-      expect(balanceInfo?.rawFiatNumber).toBeCloseTo(0.74, 5);
-      expect(mockUseMoneyAccountBalance).toHaveBeenCalledWith({
-        enabled: false,
-      });
+      expect(balanceInfo?.rawFiatNumber).not.toBeCloseTo(31.2, 5);
+      expect(balanceInfo?.rawFiatNumber).toBe(0);
     });
   });
 });

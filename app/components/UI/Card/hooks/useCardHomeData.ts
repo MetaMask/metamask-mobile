@@ -41,8 +41,9 @@ export const useCardHomeData = () => {
 
   // A confirmed Money deposit or withdrawal moves funds the card can spend, but
   // card home data keeps its own 60s cache. Force one refresh per confirmation
-  // so Baanx's API balance and every provider's spending limit catch up.
-  // Immersve's displayed amount already comes from the live Money balance.
+  // so the spending limit (the live cap) and the provider balance catch up.
+  // The provider balance is what the user sees when the card is linked to a
+  // Money account that is not on this device.
   useEffect(() => {
     if (!isCardAuthenticated || !primaryTokenRaw?.isMoneyAccountEntry) {
       return;

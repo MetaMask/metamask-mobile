@@ -29,7 +29,6 @@ export function toCardFundingToken(
     stagingTokenAddress: asset.stagingTokenAddress ?? null,
     delegationContract: asset.delegationContract ?? null,
     isMoneyAccountEntry,
-    fundingSourceType: asset.fundingSourceType,
     displaySymbol,
     assumeUsdParity: asset.assumeUsdParity,
   };

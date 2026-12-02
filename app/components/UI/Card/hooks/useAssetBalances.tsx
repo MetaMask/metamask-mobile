@@ -44,9 +44,10 @@ import { MUSD_DECIMALS } from '../../Earn/constants/musd';
 // "Avail. balance" tracks the Money balance instead of holding a stale rate.
 const EXCHANGE_RATE_REFETCH_INTERVAL_MS = 30 * 1000; // 30 seconds
 
-const isImmersveMoneyAccountEntry = (token: CardFundingToken): boolean =>
+const isDelegatedMoneyAccountEntry = (token: CardFundingToken): boolean =>
   Boolean(token.isMoneyAccountEntry) &&
-  token.fundingSourceType === 'moneyAccount';
+  (token.fundingStatus === FundingStatus.Enabled ||
+    token.fundingStatus === FundingStatus.Limited);
 
 /** Spending caps are human-readable share strings. Blank or non-numeric caps are unreadable. */
 const parseNonNegativeShareAmount = (
@@ -62,18 +63,20 @@ const parseNonNegativeShareAmount = (
   return parsed;
 };
 
-type ImmersveMoneyAccountDisplay =
+type LiveMoneyAccountDisplay =
   | { state: 'fallback' }
   | { state: 'loading' }
   | { state: 'ready'; musdBalance: number };
 
 /**
- * Immersve spends the Money account's vmUSD. The provider snapshot of that
- * balance lags deposits, withdrawals, and a fresh link, so the displayed
- * amount is the live Money vault value capped by the card spending limit.
- * Baanx never sets `fundingSourceType`, so it keeps the balance its API returns.
+ * A delegated Money entry spends vmUSD. The provider snapshot of that balance
+ * lags deposits, withdrawals, and a fresh link, so when the card is linked to
+ * the Money account on this device the displayed amount is the live vault
+ * value capped by the spending limit. A card linked to a Money account that
+ * is not on this device keeps the provider balance (Baanx API or the Immersve
+ * on-chain read). A not-yet-enabled placeholder stays on the existing path.
  */
-const resolveImmersveMoneyAccountDisplay = ({
+const resolveLiveMoneyAccountDisplay = ({
   token,
   moneyAccountAddress,
   withdrawableMusd,
@@ -87,14 +90,14 @@ const resolveImmersveMoneyAccountDisplay = ({
   isMoneyBalanceLoading: boolean;
   isMoneyBalanceFetchError: boolean;
   vmusdToMusdRate: number | undefined;
-}): ImmersveMoneyAccountDisplay => {
+}): LiveMoneyAccountDisplay => {
   const ownsThisMoneyAccount = Boolean(
     token.walletAddress &&
       moneyAccountAddress &&
       areAddressesEqual(token.walletAddress, moneyAccountAddress),
   );
   if (
-    !isImmersveMoneyAccountEntry(token) ||
+    !isDelegatedMoneyAccountEntry(token) ||
     !ownsThisMoneyAccount ||
     isMoneyBalanceFetchError
   ) {
@@ -327,10 +330,6 @@ export const useAssetBalances = (
       : undefined;
   }, [exchangeRateQuery.data]);
 
-  const hasImmersveMoneyEntry = useMemo(
-    () => tokens.some((token) => token && isImmersveMoneyAccountEntry(token)),
-    [tokens],
-  );
   const moneyAccountAddress = useSelector(selectMoneyAccountDisplayAddress);
   // Same query the Money tab observes, so this adds no second balance fetch
   // while that tab is already polling. `withdrawableMusd` is vault vmUSD valued
@@ -339,7 +338,7 @@ export const useAssetBalances = (
     withdrawableMusd,
     isBalanceLoading: isMoneyBalanceLoading,
     isBalanceFetchError: isMoneyBalanceFetchError,
-  } = useMoneyAccountBalance({ enabled: hasImmersveMoneyEntry });
+  } = useMoneyAccountBalance({ enabled: hasMoneyAccountEntry });
 
   // Helper: Determine which balance to use based on token state
   const determineBalanceToUse = useCallback(
@@ -840,7 +839,7 @@ export const useAssetBalances = (
 
       // A live Money read replaces an empty provider snapshot, which would
       // otherwise render as unavailable ("—") or a stale spendable balance.
-      const liveMoney = resolveImmersveMoneyAccountDisplay({
+      const liveMoney = resolveLiveMoneyAccountDisplay({
         token,
         moneyAccountAddress,
         withdrawableMusd,
