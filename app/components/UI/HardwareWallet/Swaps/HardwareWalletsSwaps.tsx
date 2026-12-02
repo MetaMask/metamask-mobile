@@ -26,20 +26,14 @@ import { ConnectionStatus } from '@metamask/hw-wallet-sdk';
 
 import Routes from '../../../../constants/navigation/Routes';
 import { strings } from '../../../../../locales/i18n';
-import {
-  selectHardwareWalletsSwaps,
-  selectSourceAmount,
-  selectSourceToken,
-  selectDestAmount,
-  selectDestToken,
-} from '../../../../core/redux/slices/bridge';
+import { selectHardwareWalletsSwaps } from '../../../../core/redux/slices/bridge';
 import {
   HardwareWalletsSwapsStatus,
   HardwareWalletsSwapsStepKind,
   HardwareWalletsSwapsStepStatus,
 } from './HardwareWalletsSwaps.state';
 import { HardwareWalletsSwapsSelectorsIDs } from './HardwareWalletsSwaps.testIds';
-import { selectSourceWalletAddress } from '../../../../selectors/bridge';
+import { useBridgeSession } from '../../Bridge/hooks/useBridgeSession';
 import type {
   AppNavigationProp,
   RootStackParamList,
@@ -52,46 +46,30 @@ import {
   getDisplayScanStep,
   getTotalQrScans,
 } from './step-helpers';
+import useSubmitBridgeTx from '../../../../util/bridge/hooks/useSubmitBridgeTx';
 import { HwSwapAnimation } from './HwSwapAnimation';
-import { resolveFlowStrategy } from './flowStrategy';
+import {
+  Flow,
+  resolveFlowStrategy,
+  type FlowStrategy,
+  type HardwareWalletsSwapsRouteParams,
+} from './flowStrategy';
+import type { SubmitBridgeTxFn } from './useHardwareWalletSubmit';
 import { useHwSwapLifecycle } from './useHwSwapLifecycle';
 
 // Re-export so existing imports from './HardwareWalletsSwaps' keep working.
 export type { SubmissionParams } from './flowStrategy';
 
-export function HardwareWalletsSwaps() {
+const HardwareWalletsSwapsContent = ({
+  strategy,
+  submitBridgeTx,
+}: {
+  strategy: FlowStrategy;
+  submitBridgeTx?: SubmitBridgeTxFn;
+}): React.JSX.Element => {
   const tw = useTailwind();
   const navigation = useNavigation<AppNavigationProp>();
   const progress = useSelector(selectHardwareWalletsSwaps);
-  const sourceAmount = useSelector(selectSourceAmount);
-  const sourceToken = useSelector(selectSourceToken);
-  const destAmount = useSelector(selectDestAmount);
-  const destToken = useSelector(selectDestToken);
-  const bridgedWalletAddress = useSelector(selectSourceWalletAddress);
-
-  // Resolve the bridge-vs-send fork once — see flowStrategy.ts.
-  // Bridge is the default and stays byte-identical to pre-send behavior.
-  const { params: routeParams } =
-    useRoute<RouteProp<RootStackParamList, 'HardwareWalletsSwaps'>>();
-  const strategy = useMemo(
-    () =>
-      resolveFlowStrategy({
-        routeParams,
-        bridgedWalletAddress: bridgedWalletAddress ?? undefined,
-        sourceAmount: sourceAmount ?? undefined,
-        sourceToken: sourceToken ?? undefined,
-        destAmount: destAmount ?? undefined,
-        destToken: destToken ?? undefined,
-      }),
-    [
-      routeParams,
-      bridgedWalletAddress,
-      sourceAmount,
-      sourceToken,
-      destAmount,
-      destToken,
-    ],
-  );
 
   const {
     connectionState,
@@ -113,7 +91,7 @@ export function HardwareWalletsSwaps() {
 
   // Restore the sheet on unmount so other flows see it.
   useEffect(
-    () => () => {
+    () => (): void => {
       setForceHideBottomSheet?.(false);
     },
     [setForceHideBottomSheet],
@@ -126,7 +104,7 @@ export function HardwareWalletsSwaps() {
   useLayoutEffect(() => {
     if (!strategy.walletAddress) return;
     setPendingOperationAddress?.(strategy.walletAddress);
-    return () => {
+    return (): void => {
       setPendingOperationAddress?.(null);
     };
   }, [strategy.walletAddress, setPendingOperationAddress]);
@@ -147,6 +125,7 @@ export function HardwareWalletsSwaps() {
     handleDone,
   } = useHwSwapLifecycle({
     strategy,
+    submitBridgeTx,
     ensureDeviceReady,
     setPendingOperationAddress,
     isQrHardwareWallet,
@@ -365,4 +344,59 @@ export function HardwareWalletsSwaps() {
       </Box>
     </SafeAreaView>
   );
-}
+};
+
+const HardwareWalletsSwapsSendAdapter = ({
+  routeParams,
+}: {
+  routeParams: HardwareWalletsSwapsRouteParams;
+}): React.JSX.Element => {
+  const strategy = useMemo(
+    () => resolveFlowStrategy({ routeParams }),
+    [routeParams],
+  );
+
+  return <HardwareWalletsSwapsContent strategy={strategy} />;
+};
+
+const HardwareWalletsSwapsBridgeAdapter = ({
+  routeParams,
+}: {
+  routeParams?: HardwareWalletsSwapsRouteParams;
+}): React.JSX.Element => {
+  const {
+    quoteParams: { srcAmount, srcToken, destToken, walletAddress },
+  } = useBridgeSession();
+  const { submitBridgeTx } = useSubmitBridgeTx();
+
+  const strategy = useMemo(
+    () =>
+      resolveFlowStrategy({
+        routeParams,
+        bridgedWalletAddress: walletAddress,
+        sourceAmount: srcAmount,
+        sourceToken: srcToken,
+        destToken,
+      }),
+    [routeParams, walletAddress, srcAmount, srcToken, destToken],
+  );
+
+  return (
+    <HardwareWalletsSwapsContent
+      strategy={strategy}
+      submitBridgeTx={submitBridgeTx}
+    />
+  );
+};
+
+export const HardwareWalletsSwaps = (): React.JSX.Element => {
+  const { params: routeParams } =
+    useRoute<RouteProp<RootStackParamList, 'HardwareWalletsSwaps'>>();
+
+  // Keep Send completely decoupled from Bridge session context and submit hooks.
+  return routeParams?.flow === Flow.Send ? (
+    <HardwareWalletsSwapsSendAdapter routeParams={routeParams} />
+  ) : (
+    <HardwareWalletsSwapsBridgeAdapter routeParams={routeParams} />
+  );
+};

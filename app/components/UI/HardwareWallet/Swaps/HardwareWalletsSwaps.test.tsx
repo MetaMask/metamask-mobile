@@ -18,9 +18,9 @@ import {
 import { HardwareWalletsSwaps } from './HardwareWalletsSwaps';
 import { HardwareWalletsSwapsSelectorsIDs } from './HardwareWalletsSwaps.testIds';
 import { HardwareWalletType } from '@metamask/hw-wallet-sdk';
-import { selectSourceWalletAddress } from '../../../../selectors/bridge';
 import { updateHardwareWalletsSwaps } from '../../../../core/redux/slices/bridge';
 import type { BridgeToken } from '../../../../components/UI/Bridge/types';
+import type { QuoteParams } from '../../Bridge/providers/SwapQuotesProvider/utils';
 
 const mockNavigate = jest.fn();
 const mockGoBack = jest.fn();
@@ -67,15 +67,21 @@ jest.mock('./useHwBatchSignTracker', () => ({
 }));
 
 const mockSubmitBridgeTx = jest.fn();
+const mockUseSubmitBridgeTx = jest.fn(() => ({
+  submitBridgeTx: mockSubmitBridgeTx,
+}));
 jest.mock('../../../../util/bridge/hooks/useSubmitBridgeTx', () => ({
   __esModule: true,
-  default: () => ({ submitBridgeTx: mockSubmitBridgeTx }),
+  default: () => mockUseSubmitBridgeTx(),
 }));
 
 const WALLET_ADDRESS = '0x1234567890abcdef1234567890abcdef12345678';
-jest.mock('../../../../selectors/bridge', () => ({
-  ...jest.requireActual('../../../../selectors/bridge'),
-  selectSourceWalletAddress: jest.fn(),
+let mockBridgeQuoteParams: QuoteParams = {};
+const mockUseBridgeSession = jest.fn(() => ({
+  quoteParams: mockBridgeQuoteParams,
+}));
+jest.mock('../../Bridge/hooks/useBridgeSession', () => ({
+  useBridgeSession: (): { quoteParams: QuoteParams } => mockUseBridgeSession(),
 }));
 
 const mockEnsureDeviceReady = jest.fn();
@@ -216,13 +222,6 @@ const renderScreen = (
   renderWithProvider(<HardwareWalletsSwaps />, {
     state: {
       bridge: {
-        sourceAmount: SOURCE_AMOUNT,
-        sourceToken: {
-          address: '0x15d34AAf54267DB7D7c367839Aaf71A00a2C6A65',
-          symbol: SOURCE_TOKEN_SYMBOL,
-          decimals: 6,
-          chainId: '0x1',
-        },
         hardwareWalletsSwaps: {
           ...defaultBridgeState,
           ...hardwareWalletsSwaps,
@@ -246,25 +245,51 @@ const DEST_TOKEN: BridgeToken = {
   chainId: '0x1',
 };
 
-// Parametrized store for the swap-title tests; overrides select the store
-// shape (same-chain swap, cross-chain bridge, or locked-quote).
-type BridgeStoreOverrides = Partial<
+// Parametrized session/quote state for the swap-title tests; overrides select
+// the shape (same-chain swap, cross-chain bridge, or locked-quote).
+type BridgeSessionOverrides = Partial<
   Record<'sourceAmount' | 'destAmount', string | undefined> &
     Record<'sourceToken' | 'destToken', BridgeToken>
 >;
 
 const renderWithDestToken = (
   hw: Partial<HardwareWalletsSwapsState>,
-  overrides: BridgeStoreOverrides = {},
-) =>
-  renderWithProvider(<HardwareWalletsSwaps />, {
+  overrides: BridgeSessionOverrides = {},
+): ReturnType<typeof renderWithProvider> => {
+  const sourceAmount =
+    'sourceAmount' in overrides ? overrides.sourceAmount : SOURCE_AMOUNT;
+  const sourceToken =
+    'sourceToken' in overrides ? overrides.sourceToken : SOURCE_TOKEN;
+  const destToken = 'destToken' in overrides ? overrides.destToken : DEST_TOKEN;
+  const destAmount =
+    'destAmount' in overrides ? overrides.destAmount : DEST_AMOUNT;
+
+  mockBridgeQuoteParams = {
+    ...mockBridgeQuoteParams,
+    srcAmount: sourceAmount,
+    srcToken: sourceToken,
+    destToken,
+  };
+  if (
+    destAmount !== undefined &&
+    mockRouteParams.submissionParams &&
+    !mockRouteParams.submissionParams.postTradeModalParams
+  ) {
+    mockRouteParams.submissionParams = {
+      ...mockRouteParams.submissionParams,
+      quoteResponse: {
+        ...mockRouteParams.submissionParams.quoteResponse,
+        quote: {
+          ...mockRouteParams.submissionParams.quoteResponse.quote,
+          dest: { normalizedAmount: destAmount },
+        },
+      },
+    };
+  }
+
+  return renderWithProvider(<HardwareWalletsSwaps />, {
     state: {
       bridge: {
-        sourceAmount: SOURCE_AMOUNT,
-        sourceToken: SOURCE_TOKEN,
-        destAmount: DEST_AMOUNT,
-        destToken: DEST_TOKEN,
-        ...overrides,
         hardwareWalletsSwaps: {
           ...defaultBridgeState,
           ...hw,
@@ -272,6 +297,7 @@ const renderWithDestToken = (
       },
     },
   });
+};
 
 // Same-chain swap store: dest token on the SAME chainId as the source token.
 const renderSwapScreen = (hw: Partial<HardwareWalletsSwapsState>) =>
@@ -505,7 +531,12 @@ describe('HardwareWalletsSwaps', () => {
     mockHardwareWalletState.walletType = null;
     mockHardwareWalletState.pendingScanRequest = null;
     mockIsFocused = true;
-    jest.mocked(selectSourceWalletAddress).mockReturnValue(WALLET_ADDRESS);
+    mockBridgeQuoteParams = {
+      srcAmount: SOURCE_AMOUNT,
+      srcToken: SOURCE_TOKEN,
+      destToken: undefined,
+      walletAddress: WALLET_ADDRESS,
+    };
     Object.keys(mockRouteParams).forEach((key) => delete mockRouteParams[key]);
     mockRouteSubmissionParams();
     mockEnsureDeviceReady.mockResolvedValue(true);
@@ -1045,8 +1076,9 @@ describe('HardwareWalletsSwaps', () => {
       },
       {
         name: 'no wallet address',
-        setup: () =>
-          jest.mocked(selectSourceWalletAddress).mockReturnValue(undefined),
+        setup: (): void => {
+          mockBridgeQuoteParams.walletAddress = undefined;
+        },
       },
       {
         name: 'submitBridgeTx throws',
@@ -1297,7 +1329,9 @@ describe('HardwareWalletsSwaps', () => {
           },
         );
       });
-      // Bridge submit must NOT have fired in send mode.
+      // Bridge session and submit hooks must NOT be invoked in send mode.
+      expect(mockUseBridgeSession).not.toHaveBeenCalled();
+      expect(mockUseSubmitBridgeTx).not.toHaveBeenCalled();
       expect(mockSubmitBridgeTx).not.toHaveBeenCalled();
     });
 
