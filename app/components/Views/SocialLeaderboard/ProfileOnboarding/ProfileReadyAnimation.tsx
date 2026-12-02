@@ -28,7 +28,6 @@ import { useProfileOnboardingRiveEnabled } from './useProfileOnboardingRiveEnabl
 
 /** Pulls the avatar off the name and handle, into the card's avatar well. */
 const READY_AVATAR_LIFT = 48;
-const READY_PLAY_ONCE_MS = 4000;
 
 interface ProfileReadyAnimationProps {
   displayName: string;
@@ -84,10 +83,7 @@ const ProfileReadyAnimation: React.FC<ProfileReadyAnimationProps> = ({
       return undefined;
     }
     riveViewRef.play().catch(() => undefined);
-    const hold = setTimeout((): void => {
-      riveViewRef.pause().catch(() => undefined);
-    }, READY_PLAY_ONCE_MS);
-    return () => clearTimeout(hold);
+    return undefined;
   }, [paused, riveViewRef]);
 
   useEffect(() => {
