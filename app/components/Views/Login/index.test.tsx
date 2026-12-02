@@ -50,6 +50,7 @@ import { IconName } from '@metamask/design-system-react-native';
 import Logger from '../../../util/Logger';
 import { UNLOCK_WALLET_ERROR_MESSAGES } from '../../../core/Authentication/constants';
 import ReduxService from '../../../core/redux/ReduxService';
+import Engine from '../../../core/Engine';
 import { checkForDeeplink } from '../../../actions/user';
 import { RecursivePartial } from '../../../core/Authentication/Authentication.test';
 import { RootState } from '../../../reducers';
@@ -833,6 +834,9 @@ describe('Login', () => {
 
     it('dismisses Login after a password unlock and checks for a deeplink', async () => {
       mockRoute.mockReturnValue(resumeRoute);
+      jest
+        .mocked(Engine.context.KeyringController.isUnlocked)
+        .mockReturnValue(true);
       mockUnlockWallet.mockReset();
       mockUnlockWallet.mockResolvedValue(true);
 
@@ -850,6 +854,9 @@ describe('Login', () => {
 
     it('dismisses Login after a biometric unlock and checks for a deeplink', async () => {
       mockRoute.mockReturnValue(resumeRoute);
+      jest
+        .mocked(Engine.context.KeyringController.isUnlocked)
+        .mockReturnValue(true);
       mockUnlockWallet.mockReset();
       mockUnlockWallet.mockResolvedValue(true);
       const { getByTestId } = renderWithProvider(<Login />);
@@ -868,6 +875,58 @@ describe('Login', () => {
       expect(mockLoginReduxStore.store.dispatch).toHaveBeenCalledWith(
         checkForDeeplink(),
       );
+    });
+
+    it('keeps Login open when KeyringController stays locked after unlockWallet', async () => {
+      mockRoute.mockReturnValue(resumeRoute);
+      jest
+        .mocked(Engine.context.KeyringController.isUnlocked)
+        .mockReturnValue(false);
+      mockUnlockWallet.mockReset();
+      mockUnlockWallet.mockResolvedValue(undefined);
+
+      await submitPassword();
+
+      expect(mockGoBack).not.toHaveBeenCalled();
+      expect(mockLoginReduxStore.store.dispatch).not.toHaveBeenCalledWith(
+        checkForDeeplink(),
+      );
+    });
+
+    it('keeps Login open when biometric unlock returns no_credentials', async () => {
+      mockRoute.mockReturnValue(resumeRoute);
+      jest
+        .mocked(Engine.context.KeyringController.isUnlocked)
+        .mockReturnValue(true);
+      mockUnlockWallet.mockReset();
+      mockUnlockWallet.mockResolvedValue('no_credentials');
+      const { getByTestId } = renderWithProvider(<Login />);
+      await waitForDeviceAuthIcon();
+
+      await act(async () => {
+        fireEvent.press(
+          getByTestId(LoginViewSelectors.DEVICE_AUTHENTICATION_ICON),
+        );
+      });
+
+      expect(mockGoBack).not.toHaveBeenCalled();
+      expect(mockLoginReduxStore.store.dispatch).not.toHaveBeenCalledWith(
+        checkForDeeplink(),
+      );
+    });
+
+    it('skips unlockWallet when password field is submitted empty', async () => {
+      mockRoute.mockReturnValue(resumeRoute);
+      mockUnlockWallet.mockReset();
+      const { getByTestId } = renderWithProvider(<Login />);
+      const passwordInput = getByTestId(LoginViewSelectors.PASSWORD_INPUT);
+
+      await act(async () => {
+        fireEvent(passwordInput, 'submitEditing');
+      });
+
+      expect(mockUnlockWallet).not.toHaveBeenCalled();
+      expect(mockGoBack).not.toHaveBeenCalled();
     });
   });
 

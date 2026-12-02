@@ -1078,14 +1078,18 @@ class AuthenticationService {
             await navigateToPostUnlockHome();
           }
         } else {
-          // No password provided or derived. Navigate to login.
-          NavigationService.navigation?.reset({
-            routes: [
-              {
-                name: Routes.ONBOARDING.LOGIN,
-              },
-            ],
-          });
+          // No password provided or derived. Navigate to login unless the caller
+          // explicitly asked to preserve the current route.
+          if (navigationBehavior !== 'preserve') {
+            NavigationService.navigation?.reset({
+              routes: [
+                {
+                  name: Routes.ONBOARDING.LOGIN,
+                },
+              ],
+            });
+          }
+          return 'no_credentials' as const;
         }
       } else {
         // User is new. Navigate to onboarding.
@@ -1669,7 +1673,7 @@ class AuthenticationService {
    */
   tryBiometricUnlock = async (options?: {
     navigationBehavior?: 'default' | 'preserve';
-  }): Promise<void> => {
+  }): Promise<'no_credentials' | void> => {
     if (
       await this.checkIsSeedlessPasswordOutdated({
         skipCache: true,
@@ -1688,11 +1692,10 @@ class AuthenticationService {
     }
 
     if (options?.navigationBehavior === 'preserve') {
-      await this.unlockWallet({ navigationBehavior: 'preserve' });
-      return;
+      return await this.unlockWallet({ navigationBehavior: 'preserve' });
     }
 
-    await this.unlockWallet();
+    return await this.unlockWallet();
   };
 
   /**
