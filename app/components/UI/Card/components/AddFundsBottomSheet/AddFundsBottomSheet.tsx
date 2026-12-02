@@ -92,7 +92,7 @@ const AddFundsBottomSheet: React.FC = () => {
     closeBottomSheetAndNavigate(() => {
       goToBuy(assetId ? { assetId } : undefined, {
         surface: RAMPS_BUY_CUF_SURFACE.CARD,
-      });
+      }).catch(() => undefined);
     });
     trackEvent(
       createEventBuilder(MetaMetricsEvents.CARD_ADD_FUNDS_DEPOSIT_CLICKED)
