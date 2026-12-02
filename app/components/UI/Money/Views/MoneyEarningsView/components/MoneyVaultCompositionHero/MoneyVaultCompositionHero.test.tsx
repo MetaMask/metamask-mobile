@@ -61,7 +61,15 @@ describe('MoneyVaultCompositionHero', () => {
           createComponent({
             component_key: 'direct_idle_usdc',
             protocol: 'liquidity_buffer',
-            assets: [{ asset_symbol: 'USDC', amount: '1', value_usd: '1' }],
+            assets: [
+              {
+                asset_symbol: 'USDC',
+                asset_id:
+                  'eip155:143/erc20:0x754704bc059f8c67012fed69bc8a327a5aafb603',
+                amount: '1',
+                value_usd: '1',
+              },
+            ],
             allocation_fraction: '0.4',
           }),
         ]}

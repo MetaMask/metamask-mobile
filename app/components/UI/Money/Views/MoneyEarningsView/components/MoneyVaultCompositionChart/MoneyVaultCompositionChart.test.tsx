@@ -40,6 +40,9 @@ const createComponent = (
     assets: [
       {
         asset_symbol: componentKey.endsWith('usdc') ? 'USDC' : 'mUSD',
+        asset_id: componentKey.endsWith('usdc')
+          ? 'eip155:143/erc20:0x754704bc059f8c67012fed69bc8a327a5aafb603'
+          : 'eip155:143/erc20:0xaca92e438df0b2401ff60da7e4337b687a2435da',
         amount: '1',
         value_usd: '1',
       },
