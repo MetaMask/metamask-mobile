@@ -245,7 +245,7 @@ export function BuySheetView({ name, priceUsd, onDismiss }: Props) {
                     <>
                       <View className="flex-row items-start justify-between">
                         <View className="flex-1 gap-0.5">
-                          <Text variant={TextVariant.BodyMdMedium}>
+                          <Text>
                             {strings(
                               'collectibles.buy_sheet.price_details_packs',
                             )}
@@ -263,11 +263,11 @@ export function BuySheetView({ name, priceUsd, onDismiss }: Props) {
                             )}
                           </Text>
                         </View>
-                        <Text variant={TextVariant.BodyMdMedium}>{total}</Text>
+                        <Text>{total}</Text>
                       </View>
                       <View className="flex-row items-start justify-between">
                         <View className="flex-1 gap-0.5">
-                          <Text variant={TextVariant.BodyMdMedium}>
+                          <Text>
                             {strings(
                               'collectibles.buy_sheet.price_details_bridge_fee',
                             )}
@@ -281,15 +281,11 @@ export function BuySheetView({ name, priceUsd, onDismiss }: Props) {
                             )}
                           </Text>
                         </View>
-                        <Text variant={TextVariant.BodyMdMedium}>
-                          {formatCurrency(0, 'USD')}
-                        </Text>
+                        <Text>{formatCurrency(0, 'USD')}</Text>
                       </View>
                       <View className="flex-row items-center justify-between">
-                        <Text variant={TextVariant.BodyMdMedium}>
-                          {strings('collectibles.buy_sheet.total')}
-                        </Text>
-                        <Text variant={TextVariant.BodyMdMedium}>{total}</Text>
+                        <Text>{strings('collectibles.buy_sheet.total')}</Text>
+                        <Text>{total}</Text>
                       </View>
                     </>
                   }
