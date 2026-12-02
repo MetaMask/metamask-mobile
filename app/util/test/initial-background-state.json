@@ -468,12 +468,12 @@
     "subjects": {}
   },
   "PerpsController": {
-    "activeProvider": "hyperliquid",
+    "activeProvider": "aggregated",
     "defaultProvider": "hyperliquid",
     "effectiveProvider": null,
     "hasExplicitDefaultProviderSelection": false,
     "hasExplicitProviderSelection": false,
-    "hasMigratedToMultiProvider": false,
+    "hasMigratedToMultiProvider": true,
     "isTestnet": false,
     "initializationState": "uninitialized",
     "initializationError": null,
