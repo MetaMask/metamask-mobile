@@ -62,6 +62,12 @@ import {
   withIdentifiersAdded,
 } from './identifier-set';
 
+import {
+  hashRecoverySecret,
+  storageRecoverySecretHashStore,
+  type RecoverySecretHashStore,
+} from './recovery-secret-hash-store';
+
 const SERVICE_NAME = 'MfaRecoveryService';
 
 const APPROVAL_REQUEST_HASH_LENGTH = 32;
@@ -105,6 +111,11 @@ export type MfaRecoveryServiceMessenger = Messenger<
 export interface MfaRecoveryServiceOptions {
   /** Reaches the MFA recovery, seedless, keyring, and Auth controllers. */
   messenger: MfaRecoveryServiceMessenger;
+  /**
+   * Where the hash of the registered Recovery Secret is kept. Defaults to
+   * device storage.
+   */
+  recoverySecretHashStore?: RecoverySecretHashStore;
 }
 
 export interface MfaRecoverySetupOptions {
@@ -146,8 +157,12 @@ export class MfaRecoveryService {
 
   readonly #siweSigner: SiweSigner;
 
+  readonly #recoverySecretHashStore: RecoverySecretHashStore;
+
   constructor(options: MfaRecoveryServiceOptions) {
     this.#messenger = options.messenger;
+    this.#recoverySecretHashStore =
+      options.recoverySecretHashStore ?? storageRecoverySecretHashStore;
     this.#siweSigner = createSrpSiweSignerFromMessenger(this.#messenger);
   }
 
@@ -405,6 +420,10 @@ export class MfaRecoveryService {
           // identifiers (such as a passkey enrolled since that attempt) before
           // sealing the vault.
           Logger.log('MfaRecovery setUp: reading existing secret', { epoch });
+          ({ recoverySecret } = await this.readRecoverySecret(siweIdentifier));
+          // Only this device's own secret may seal the vault, and identifiers
+          // are not added to a record whose secret is refused.
+          await this.#assertRegisteredByThisDevice(address, recoverySecret);
           const missing = findMissingIdentifiers(
             loaded.identifiers,
             registrationIdentifiers,
@@ -415,9 +434,14 @@ export class MfaRecoveryService {
               ...missing,
             ]);
           }
-          ({ recoverySecret } = await this.readRecoverySecret(siweIdentifier));
         } else {
           recoverySecret = this.createRecoverySecret();
+          // Saved first: a register that lands but is interrupted must still be
+          // recognized as ours on the next attempt.
+          await this.#recoverySecretHashStore.save(
+            address,
+            await hashRecoverySecret(recoverySecret),
+          );
           await this.#messenger.call(
             'MfaRecoveryController:register',
             recoverySecret,
@@ -476,6 +500,31 @@ export class MfaRecoveryService {
       withIdentifierRemoved(current, target),
     );
     return { identifierType: target.type, change: 'removed', epoch };
+  }
+
+  /**
+   * Refuses a secret that is not the one this device registered. A record in
+   * Cubist this device did not write could have come from a compromised Auth
+   * API, and sealing the vault with it would hand that party the key.
+   *
+   * @throws {MfaRecoveryControllerError} `recovery_registered_elsewhere` when
+   * the secret does not match the hash saved before registering, or none was
+   * saved.
+   */
+  async #assertRegisteredByThisDevice(
+    address: string,
+    recoverySecret: Uint8Array,
+  ): Promise<void> {
+    const savedHash = await this.#recoverySecretHashStore.get(address);
+    if (
+      savedHash === undefined ||
+      savedHash !== (await hashRecoverySecret(recoverySecret))
+    ) {
+      throw new MfaRecoveryControllerError(
+        'The Recovery Secret in the escrow was not registered by this device',
+        'recovery_registered_elsewhere',
+      );
+    }
   }
 
   async #filterTrusted(
