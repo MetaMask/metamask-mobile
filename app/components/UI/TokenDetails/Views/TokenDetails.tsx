@@ -287,6 +287,14 @@ const TokenDetailsStickyFooterWithTraderPosition: React.FC<
   );
 };
 
+const isOrderLookupEnabledForChain = (
+  flags: { enabled?: boolean; enabledChainIds?: string[] } | undefined,
+  chainId: string | undefined,
+): boolean =>
+  Boolean(
+    flags?.enabled && chainId && flags.enabledChainIds?.includes(chainId),
+  );
+
 /**
  * TokenDetails component - Clean orchestrator that fetches data and sets layout.
  * All business logic is delegated to hooks and presentation to AssetOverviewContent.
@@ -361,15 +369,13 @@ const TokenDetails: React.FC<{
       return undefined;
     }
   }, [caip19AssetId]);
-  const isLimitOrderLookupEnabled = Boolean(
-    limitOrderFeatureFlags?.enabled &&
-      orderAssetChainId &&
-      limitOrderFeatureFlags.enabledChainIds?.includes(orderAssetChainId),
+  const isLimitOrderLookupEnabled = isOrderLookupEnabledForChain(
+    limitOrderFeatureFlags,
+    orderAssetChainId,
   );
-  const isRecurringOrderLookupEnabled = Boolean(
-    recurringBuyFeatureFlags?.enabled &&
-      orderAssetChainId &&
-      recurringBuyFeatureFlags.enabledChainIds?.includes(orderAssetChainId),
+  const isRecurringOrderLookupEnabled = isOrderLookupEnabledForChain(
+    recurringBuyFeatureFlags,
+    orderAssetChainId,
   );
   const hardwareTier = getHardwareTier();
   const networkTier = useNetworkTier();
@@ -835,7 +841,7 @@ const TokenDetails: React.FC<{
               testID={TokenDetailsIds.tabPage('feed')}
             >
               {isOffline ? (
-                <Text variant={TextVariant.BodyMd} twClassName="p-4">
+                <Text variant={TextVariant.BodyMd} className="p-4">
                   {strings('offline_mode.title')}
                 </Text>
               ) : (
