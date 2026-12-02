@@ -2089,9 +2089,7 @@ describe('BackgroundBridge', () => {
       expect(createMultichainApiMethodMiddleware).toHaveBeenCalled();
       const options = createMultichainApiMethodMiddleware.mock.calls.at(-1)[0];
 
-      expect(options.getCapabilities).toBe(
-        sessionCapabilities.getCapabilities,
-      );
+      expect(options.getCapabilities).toBe(sessionCapabilities.getCapabilities);
     });
   });
 

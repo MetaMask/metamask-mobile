@@ -56,9 +56,7 @@ import {
 import { MultichainRoutingService } from '@metamask/snaps-controllers';
 import { asLegacyMiddleware } from '@metamask/json-rpc-engine/v2';
 import { sortMultichainAccountsByLastSelected } from '../Permissions';
-import {
-  sessionCapabilities,
-} from '../RPCMethods/getSessionCapabilities';
+import { sessionCapabilities } from '../RPCMethods/getSessionCapabilities';
 
 /**
  * Type definition for the GetRPCMethodMiddleware function.
