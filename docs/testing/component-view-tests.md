@@ -118,7 +118,7 @@ Run it from the repository root. Reports land in `tests/results/cv-flakiness/` (
 12. **A `findBy*` result is valid only until the next state change** — if the component can remount between the `await` and the assertion (a query resolving, a loading branch swapping for the loaded one), the held node detaches. Await a marker that only the loaded tree renders, then re-query with `getBy*`. Signatures: `Unable to find node on an unmounted component` or `element could not be found in the element tree` right after an `await`.
     - Remount signals: a skeleton or loading view that reuses the loaded view's testID (as in #38949), a loading → loaded branch switch, or a `key` change on the component or a parent.
     - `expect(await findBy*(...))` carries the same risk: the node resolves before the next render commits. Prefer `await waitFor(() => expect(getBy*(...)).toBeOnTheScreen())`.
-    - The same holds for a synchronous `getBy*` content read made right after awaiting a sibling element: the sibling appearing does not prove that this content's own read settled. Await the asserted content first, then keep the sync reads. ESLint warns on both forms (`component-view/no-expect-await-find`, `component-view/no-sync-read-after-await`); the CI flakiness job's load mode (`CV_FLAKINESS_STRESS=1`) fails the test instead.
+    - The same holds for a synchronous `getBy*` content read made right after awaiting a sibling element: the sibling appearing does not prove that this content's own read settled. Await the asserted content itself with `await waitFor(() => expect(getBy*(...)).<matcher>())`, then keep the sync reads. ESLint warns on both forms (`component-view/no-expect-await-find`, `component-view/no-sync-read-after-await`); the CI flakiness job's load mode (`CV_FLAKINESS_STRESS=1`) fails the test instead.
 
 13. **An explicit `{ timeout }` names its async boundary** — pass `{ timeout }` to `waitFor` or `findBy*` only with a comment that names the async boundary needing it (a debounce, a chained query). A raised budget alone is not a fix. This applies to new and modified waits. When a file shares one budget constant (for example `TIMEOUT_MS`), one comment where the constant is defined is enough if it names the boundary.
 
@@ -189,14 +189,15 @@ Antipattern examples are in [What NOT to Do](#what-not-to-do). **Good tests are 
 ```typescript
 // ✅ User types on keypad → fiat value reacts in real time
 it('types 9.5 with keypad and displays $19,000.00 fiat value', async () => {
-  const { getByTestId, getByText, findByText, findByDisplayValue } =
-    defaultBridgeWithTokens({
+  const { getByTestId, getByText, getByDisplayValue } = defaultBridgeWithTokens(
+    {
       bridge: {
         sourceAmount: '0',
         sourceToken: ETH_SOURCE,
         destToken: undefined,
       },
-    });
+    },
+  );
 
   await waitFor(() =>
     expect(
@@ -208,8 +209,8 @@ it('types 9.5 with keypad and displays $19,000.00 fiat value', async () => {
   fireEvent.press(getByText('.'));
   fireEvent.press(getByText('5'));
 
-  expect(await findByDisplayValue('9.5')).toBeOnTheScreen();
-  expect(await findByText('$19,000.00')).toBeOnTheScreen();
+  await waitFor(() => expect(getByDisplayValue('9.5')).toBeOnTheScreen());
+  await waitFor(() => expect(getByText('$19,000.00')).toBeOnTheScreen());
 });
 
 // ✅ Redux dispatch → Engine called with correct params (proves the wiring, not just the UI)
@@ -380,14 +381,13 @@ const renderDefault = (overrides?: Record<string, unknown>) => {
 describeForPlatforms('MyView', () => {
   // ✅ User interaction → UI reacts
   it('types an amount with the keypad and updates the fiat display', async () => {
-    const { getByTestId, getByText, findByDisplayValue, findByText } =
-      renderDefault({
-        bridge: {
-          sourceAmount: '0',
-          sourceToken: ETH_SOURCE,
-          destToken: USDC_DEST,
-        },
-      });
+    const { getByTestId, getByText, getByDisplayValue } = renderDefault({
+      bridge: {
+        sourceAmount: '0',
+        sourceToken: ETH_SOURCE,
+        destToken: USDC_DEST,
+      },
+    });
 
     await waitFor(() =>
       expect(
@@ -398,8 +398,8 @@ describeForPlatforms('MyView', () => {
     fireEvent.press(getByText('1'));
     fireEvent.press(getByText('0'));
 
-    expect(await findByDisplayValue('10')).toBeOnTheScreen();
-    expect(await findByText('$20,000.00')).toBeOnTheScreen();
+    await waitFor(() => expect(getByDisplayValue('10')).toBeOnTheScreen());
+    await waitFor(() => expect(getByText('$20,000.00')).toBeOnTheScreen());
   });
 
   // ✅ Redux dispatch → Engine method called with correct params
@@ -730,9 +730,9 @@ it('displays only BNB tokens when BNB Chain network filter is selected', async (
   );
 
   // Confirm a non-BNB token is visible before filtering
-  expect(
-    await findByTestId('token-row-eip155:1/erc20:0xAAA...'),
-  ).toBeOnTheScreen();
+  await waitFor(() =>
+    expect(getByTestId('token-row-eip155:1/erc20:0xAAA...')).toBeOnTheScreen(),
+  );
 
   // Open network filter modal and select BNB Chain
   await userEvent.press(getByTestId('all-networks-button'));
@@ -994,8 +994,10 @@ expect(getByText(marketTitle)).toBeOnTheScreen();
 // ❌ Read async content with a sync getBy after awaiting a sibling element
 const continueButton = await findByTestId(MyViewSelectorsIDs.CONTINUE);
 expect(getByTestId(MyViewSelectorsIDs.AVAILABILITY_COPY)).toHaveTextContent('unavailable');
-// ✅ Await the asserted content (its own read may still be in flight), then sync-read the siblings
-expect(await findByTestId(MyViewSelectorsIDs.AVAILABILITY_COPY)).toHaveTextContent('unavailable');
+// ✅ Await the asserted content with waitFor (its own read may still be in flight), then sync-read the siblings
+await waitFor(() =>
+  expect(getByTestId(MyViewSelectorsIDs.AVAILABILITY_COPY)).toHaveTextContent('unavailable'),
+);
 expect(getByTestId(MyViewSelectorsIDs.CONTINUE)).toBeDisabled();
 
 // ❌ Snapshot assertion

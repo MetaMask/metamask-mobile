@@ -18,9 +18,11 @@ const BARE_TIMEOUT_MESSAGE = `A bare { timeout } on waitFor/findBy* is not a fix
 
 const CLEAR_ALL_MOCKS_MESSAGE = `jest.clearAllMocks() drops call history but keeps the last mockImplementation / mockResolvedValue, so a later test flakes ("Expected number of calls: N, Received: M"). Call mockReset() or jest.resetAllMocks() in beforeEach when a test changes implementations (mockRestore() / jest.restoreAllMocks() also drops that implementation). To drop call history only, mockClear() the specific mock. See the mobile-testing skill: ${SKILL_URL}`;
 
-const EXPECT_AWAIT_FIND_MESSAGE = `Do not assert on await findBy*(...) inside expect(). The node resolves before the next render commits and can detach or go stale before the matcher runs. Await a marker that only the loaded tree renders, then re-query with getBy*; or use await waitFor(() => expect(getBy*(...)).toBeOnTheScreen()). See the mobile-testing skill: ${SKILL_URL}`;
+const SAFE_ASSERTION_FORM = 'await waitFor(() => expect(getBy*(...)).<matcher>())';
 
-const SYNC_READ_AFTER_AWAIT_MESSAGE = `This synchronous getBy* read asserts content that may have its own async source (a child query, a debounce, a skeleton swap) while the test only awaited a sibling element. On a loaded runner the content settles after this read and the test flakes. Await the asserted content with findBy* first, then re-query and keep the sync asserts; scope reads to the awaited element with within(). See the mobile-testing skill: ${SKILL_URL}`;
+const EXPECT_AWAIT_FIND_MESSAGE = `Do not assert on await findBy*(...) inside expect(). The node resolves before the next render commits and can detach or go stale before the matcher runs. Await a marker that only the loaded tree renders, then re-query with getBy*; or use ${SAFE_ASSERTION_FORM}. See the mobile-testing skill: ${SKILL_URL}`;
+
+const SYNC_READ_AFTER_AWAIT_MESSAGE = `This synchronous getBy* read asserts content that may have its own async source (a child query, a debounce, a skeleton swap) while the test only awaited a sibling element. On a loaded runner the content settles after this read and the test flakes. Await the asserted content itself with ${SAFE_ASSERTION_FORM}; scope reads to an awaited element with within(). See the mobile-testing skill: ${SKILL_URL}`;
 
 /**
  * @param {import('estree').Node | undefined | null} callee
