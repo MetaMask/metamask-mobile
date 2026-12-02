@@ -51,6 +51,9 @@ export function PackOpensBadge({
       accessibilityLabel={isAccessible ? getOpensLabel(openedCount) : undefined}
     >
       <CapsuleGlass className="h-6 gap-1 px-2">
+        <Text variant={TextVariant.BodyXs} fontWeight={FontWeight.Medium}>
+          {formattedCount}
+        </Text>
         {isTrending && (
           <Icon
             name={IconName.Fire}
@@ -58,9 +61,6 @@ export function PackOpensBadge({
             testID={collectiblesTestIds.flame(code)}
           />
         )}
-        <Text variant={TextVariant.BodyXs} fontWeight={FontWeight.Medium}>
-          {formattedCount}
-        </Text>
       </CapsuleGlass>
     </View>
   );
