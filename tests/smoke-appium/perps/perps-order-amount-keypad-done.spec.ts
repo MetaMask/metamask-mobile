@@ -67,7 +67,6 @@ for (const { surface, flags } of SURFACES) {
 
             await PerpsOrderView.typeAmountOnKeypad(surface, '10');
             await PerpsOrderView.tapAmountKeypadDone(surface);
-            await PerpsOrderView.waitForAmountKeypadClosed(surface);
 
             await PerpsOrderView.expectAmountUsd(
               '10',
@@ -78,7 +77,6 @@ for (const { surface, flags } of SURFACES) {
             // enough to move the slider to check it follows the typed value.
             await PerpsOrderView.typeAmountOnKeypad(surface, '5000');
             await PerpsOrderView.tapAmountKeypadDone(surface);
-            await PerpsOrderView.waitForAmountKeypadClosed(surface);
 
             await PerpsOrderView.expectAmountUsd(
               '5000',
@@ -95,7 +93,6 @@ for (const { surface, flags } of SURFACES) {
           await run(currentDeviceDetails, async () => {
             await PerpsOrderView.typeAmountOnKeypad(surface, '');
             await PerpsOrderView.tapAmountKeypadDone(surface);
-            await PerpsOrderView.waitForAmountKeypadClosed(surface);
             await PerpsOrderView.expectAmountUsd(
               '0',
               'Amount is empty before typing',
@@ -103,7 +100,6 @@ for (const { surface, flags } of SURFACES) {
 
             await PerpsOrderView.typeAmountOnKeypad(surface, '20');
             await PerpsOrderView.tapAmountKeypadDone(surface);
-            await PerpsOrderView.waitForAmountKeypadClosed(surface);
 
             await PerpsOrderView.expectAmountUsd(
               '20',
