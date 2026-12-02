@@ -36,8 +36,9 @@ const ACCOUNT_2_GROUP_ID = `entropy:${DEFAULT_FIXTURE_HD_KEYRING_1_ID}/1`;
  *
  * Imported accounts are NOT hideable (product decision 2026-09-10,
  * docs/account-management/manage-accounts-screen.md) — that gating is pinned
- * in `manage-accounts-remove-only-private-key.spec.ts`. Their removal flow
- * lives in `manage-accounts-delete-accounts.spec.ts`.
+ * in the component view test
+ * `app/components/Views/ManageAccounts/ManageAccounts.view.test.tsx`. Their
+ * removal flow lives in `manage-accounts-delete-accounts.spec.ts`.
  *
  * Hardware accounts ARE hideable and are NOT removable from this screen
  * (product decision 2026-09-16).
