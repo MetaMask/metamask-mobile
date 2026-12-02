@@ -4,10 +4,7 @@ import render from '#app/util/test/renderWithProvider';
 import { strings } from '../../../../../locales/i18n';
 import { getFormatters } from '#app/components/hooks/useFormatters';
 import { mockHomePacks } from '#app/components/UI/Collectibles/mocks/homePacks';
-import {
-  mockMaxPackQuantity,
-  mockPayToken,
-} from '#app/components/UI/Collectibles/mocks/buySheet';
+import { mockPayToken } from '#app/components/UI/Collectibles/mocks/buySheet';
 import { BuySheetView } from '#app/components/UI/Collectibles/views/BuySheetView';
 
 const [pack] = mockHomePacks;
@@ -96,6 +93,11 @@ describe('BuySheetView', () => {
         strings('collectibles.buy_sheet.open_packs', { count: 10 }),
       ),
     ).toBeOnTheScreen();
+    expect(
+      screen.getByRole('button', {
+        name: strings('collectibles.buy_sheet.pack_count', { count: 10 }),
+      }),
+    ).toBeSelected();
   });
 
   it('selects the max quantity from the max chip', () => {
@@ -116,10 +118,13 @@ describe('BuySheetView', () => {
     expect(
       screen.getByText(
         strings('collectibles.buy_sheet.open_packs', {
-          count: mockMaxPackQuantity,
+          count: 20,
         }),
       ),
     ).toBeOnTheScreen();
+    expect(
+      screen.getAllByText(formatCurrency(pack.priceUsd * 20, 'USD')),
+    ).toHaveLength(2);
   });
 
   it('shows the pay token balance', () => {

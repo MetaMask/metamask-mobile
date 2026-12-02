@@ -109,7 +109,7 @@ const SettingsDrawer = ({
     <Pressable onPress={onPress} testID={testID}>
       <ListItem style={styles.root} gap={16}>
         {startAccessory}
-        <Box flexDirection={BoxFlexDirection.Column} twClassName="flex-1">
+        <Box flexDirection={BoxFlexDirection.Column} className="flex-1">
           <Text
             variant={TextVariant.BodyMd}
             fontWeight={FontWeight.Medium}

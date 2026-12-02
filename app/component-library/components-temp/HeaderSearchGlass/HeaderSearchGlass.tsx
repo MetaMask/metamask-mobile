@@ -90,7 +90,7 @@ const InlineRowGlass = ({
         onPress={onPressCancelButton}
         textProps={{
           ...cancelButtonProps?.textProps,
-          twClassName: withClass(
+          className: withClass(
             'text-default',
             cancelButtonProps?.textProps?.twClassName,
           ),
