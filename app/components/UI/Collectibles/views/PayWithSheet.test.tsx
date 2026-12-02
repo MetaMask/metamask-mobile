@@ -1,7 +1,7 @@
 import React from 'react';
 import { render, screen, fireEvent } from '@testing-library/react-native';
 import { PayWithSheet } from './PayWithSheet';
-import type { BridgeToken } from '../../Bridge/types';
+import type { BridgeToken } from '#app/components/UI/Bridge/types';
 
 const mockToken: BridgeToken = {
   symbol: 'USDC',
@@ -13,7 +13,7 @@ const mockToken: BridgeToken = {
   tokenFiatAmount: 100,
 };
 
-jest.mock('../../PayWith/TokenPickerList', () => ({
+jest.mock('#app/components/UI/PayWith/TokenPickerList', () => ({
   TokenPickerList: ({ onSelect }: { onSelect: (t: BridgeToken) => void }) => {
     const { TouchableOpacity, Text } = jest.requireActual('react-native');
     return (
@@ -25,7 +25,7 @@ jest.mock('../../PayWith/TokenPickerList', () => ({
 }));
 
 jest.mock(
-  '../../../../component-library/components-temp/ModalSafeAreaProvider',
+  '#app/component-library/components-temp/ModalSafeAreaProvider',
   () => {
     const { View } = jest.requireActual('react-native');
     return {
