@@ -23,8 +23,8 @@ export interface UseProfileSearchResult {
    */
   results: ProfileSearchResult[];
   /**
-   * True while `normalizedQuery` has no results yet. Also true during the
-   * debounce, while the previous query's results are still shown.
+   * True while a valid query is debouncing, and until that query's first page
+   * arrives. A cleared or disabled field is not loading.
    */
   isLoading: boolean;
   /** True while a following page of `normalizedQuery` is loading. */
@@ -37,9 +37,10 @@ export interface UseProfileSearchResult {
    */
   error: Error | null;
   /**
-   * The query the current results belong to. While a new query is debounced
-   * this stays on the previous one, and it is null when the text is empty,
-   * shorter than 2 characters, longer than 50, or search is disabled.
+   * The query the current results belong to. A continuous edit keeps the
+   * previous query until the new one settles. It is null when the text is
+   * empty, shorter than 2 characters, longer than 50, or search is disabled,
+   * and it stays null until a query typed after that settles.
    */
   normalizedQuery: string | null;
   /** Fetches the next page. No-op while loading or on the last page. */
@@ -111,9 +112,19 @@ export const useProfileSearch = (
   const { searchProfiles } = useProfileController();
   const liveQuery = enabled ? normalizeProfileSearchQuery(query) : null;
   const debouncedQuery = useDebouncedValue(liveQuery, debounceMs);
-  // An invalid field clears immediately. A valid one keeps the previous query
-  // until the debounce settles, so its results stay on screen while typing.
-  const normalizedQuery = liveQuery === null ? null : debouncedQuery;
+  // The debounce timer keeps the previous text until it fires. Dropping that
+  // text here, as soon as the field is invalid, stops a new query from
+  // reviving it when the timer is cancelled. A continuous edit never passes
+  // through null, so it keeps the previous query until the new one settles.
+  const [retainedQuery, setRetainedQuery] = useState<string | null>(liveQuery);
+  if (liveQuery === null) {
+    if (retainedQuery !== null) {
+      setRetainedQuery(null);
+    }
+  } else if (debouncedQuery === liveQuery && retainedQuery !== liveQuery) {
+    setRetainedQuery(liveQuery);
+  }
+  const normalizedQuery = liveQuery === null ? null : retainedQuery;
   const isDebouncing = liveQuery !== null && liveQuery !== debouncedQuery;
 
   const [state, setState] = useState<SearchState>(IDLE_STATE);
@@ -176,11 +187,13 @@ export const useProfileSearch = (
     normalizedQuery !== null && state.errorQuery === normalizedQuery
       ? state.error
       : null;
-  // A cleared field is idle even while the last request's state is still
-  // catching up. Otherwise a stale `isLoading` would outlive the query.
+  // A cleared or disabled field is idle even while a request's state is still
+  // catching up. A valid query that has not settled yet is loading, including
+  // the first query typed into an empty field.
   const isLoading =
-    normalizedQuery !== null &&
-    (isDebouncing || state.isLoading || (!resultsAreCurrent && error === null));
+    isDebouncing ||
+    (normalizedQuery !== null &&
+      (state.isLoading || (!resultsAreCurrent && error === null)));
 
   const { nextCursor } = state;
 

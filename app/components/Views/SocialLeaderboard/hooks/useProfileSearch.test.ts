@@ -377,6 +377,117 @@ describe('useProfileSearch', () => {
     expect(mockSearchProfiles).toHaveBeenCalledTimes(1);
   });
 
+  it('does not revive a cleared query when a new one is typed before the debounce', async () => {
+    jest.useFakeTimers();
+    mockSearchProfiles.mockResolvedValueOnce(page(['alice']));
+    const { result, rerender } = renderHook(
+      ({ query }) => useProfileSearch(query, { debounceMs: 300 }),
+      { initialProps: { query: 'alice' } },
+    );
+
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(mockSearchProfiles).toHaveBeenCalledTimes(1);
+
+    rerender({ query: '' });
+    expect(result.current.normalizedQuery).toBeNull();
+    expect(result.current.results).toEqual([]);
+    expect(result.current.isLoading).toBe(false);
+
+    mockSearchProfiles.mockResolvedValueOnce(page(['bob']));
+    rerender({ query: 'bob' });
+
+    expect(result.current.normalizedQuery).toBeNull();
+    expect(result.current.results).toEqual([]);
+    expect(result.current.isLoading).toBe(true);
+
+    await act(async () => {
+      jest.advanceTimersByTime(299);
+    });
+    expect(mockSearchProfiles).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      jest.advanceTimersByTime(1);
+      await Promise.resolve();
+    });
+
+    expect(mockSearchProfiles).toHaveBeenCalledTimes(2);
+    expect(mockSearchProfiles).toHaveBeenLastCalledWith({ query: 'bob' });
+    expect(result.current.results.map((entry) => entry.profile_id)).toEqual([
+      'bob',
+    ]);
+    expect(result.current.isLoading).toBe(false);
+  });
+
+  it('does not restore a disabled query when search is re-enabled with different text', async () => {
+    jest.useFakeTimers();
+    mockSearchProfiles.mockResolvedValueOnce(page(['alice']));
+    const { result, rerender } = renderHook(
+      ({ query, enabled }: { query: string; enabled: boolean }) =>
+        useProfileSearch(query, { debounceMs: 300, enabled }),
+      { initialProps: { query: 'alice', enabled: true } },
+    );
+
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    rerender({ query: 'alice', enabled: false });
+    expect(result.current.results).toEqual([]);
+    expect(result.current.normalizedQuery).toBeNull();
+    expect(result.current.isLoading).toBe(false);
+
+    mockSearchProfiles.mockResolvedValueOnce(page(['bob']));
+    rerender({ query: 'bob', enabled: true });
+
+    expect(result.current.normalizedQuery).toBeNull();
+    expect(mockSearchProfiles).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      jest.advanceTimersByTime(300);
+      await Promise.resolve();
+    });
+
+    expect(mockSearchProfiles).toHaveBeenCalledTimes(2);
+    expect(mockSearchProfiles).toHaveBeenLastCalledWith({ query: 'bob' });
+    expect(result.current.normalizedQuery).toBe('bob');
+  });
+
+  it('is loading while the first valid query is debouncing', async () => {
+    jest.useFakeTimers();
+    mockSearchProfiles.mockResolvedValueOnce(page(['alice']));
+    const { result, rerender } = renderHook(
+      ({ query }) => useProfileSearch(query, { debounceMs: 300 }),
+      { initialProps: { query: '' } },
+    );
+
+    expect(result.current.isLoading).toBe(false);
+    expect(mockSearchProfiles).not.toHaveBeenCalled();
+
+    rerender({ query: 'alice' });
+
+    expect(result.current.isLoading).toBe(true);
+    expect(result.current.normalizedQuery).toBeNull();
+    expect(result.current.results).toEqual([]);
+    expect(mockSearchProfiles).not.toHaveBeenCalled();
+
+    await act(async () => {
+      jest.advanceTimersByTime(299);
+    });
+    expect(mockSearchProfiles).not.toHaveBeenCalled();
+
+    await act(async () => {
+      jest.advanceTimersByTime(1);
+      await Promise.resolve();
+    });
+
+    expect(mockSearchProfiles).toHaveBeenCalledTimes(1);
+    expect(mockSearchProfiles).toHaveBeenCalledWith({ query: 'alice' });
+    expect(result.current.isLoading).toBe(false);
+    expect(result.current.results).toHaveLength(1);
+  });
+
   it('ignores a response that arrives after unmount', async () => {
     const deferred = createDeferred<SearchProfilesResponse>();
     mockSearchProfiles.mockReturnValue(deferred.promise);
