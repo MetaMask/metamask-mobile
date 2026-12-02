@@ -10,9 +10,12 @@ import {
   getRecoveryRegistrationLockProviderMessenger,
   getUserStorageTrustedIdentifierStoreMessenger,
 } from '../../messengers/mfa-recovery-controller-messenger';
-import { RecoveryIdentifierRouter } from './auth/identifier-auth-provider';
+import {
+  RecoveryIdentifierRouter,
+  type RecoveryIdentifierRouterOptions,
+} from './auth/identifier-auth-provider';
 import { createCubistSessionTokenProvider } from './auth/session-token-provider';
-import { createSrpSiweSigner, type SiweSigner } from './auth/srp-siwe-signer';
+import { createSrpSiweSigner } from './auth/srp-siwe-signer';
 import { tryGetCubistEscrowConfig, tryGetRegistrationUrl } from './config';
 import { createCubistClientGetter } from './cubist-escrow-provider';
 import { mfaRecoveryControllerInit } from './index';
@@ -69,7 +72,9 @@ const mockCreateTokenProvider = jest.mocked(createCubistSessionTokenProvider);
 const mockCreateClientGetter = jest.mocked(createCubistClientGetter);
 const mockIdentifierRouter = jest.mocked(RecoveryIdentifierRouter);
 
-function getSiweSigner(): SiweSigner {
+function getRouterSiweSigner(): NonNullable<
+  RecoveryIdentifierRouterOptions['siweSigner']
+> {
   const siweSigner = mockIdentifierRouter.mock.calls[0][0]?.siweSigner;
   if (!siweSigner) {
     throw new Error('RecoveryIdentifierRouter was not given a siweSigner');
@@ -357,7 +362,7 @@ describe('mfaRecoveryControllerInit', () => {
         initMessenger,
         persistedState: {},
       } as never);
-      const siweSigner = getSiweSigner();
+      const siweSigner = getRouterSiweSigner();
       const expectedSigner = createSrpSiweSigner({
         getSeed: async () => new Uint8Array(seed),
       });
@@ -384,7 +389,7 @@ describe('mfaRecoveryControllerInit', () => {
         initMessenger,
         persistedState: {},
       } as never);
-      const siweSigner = getSiweSigner();
+      const siweSigner = getRouterSiweSigner();
       mockKeyring(false);
 
       await expect(siweSigner.getAddress()).rejects.toMatchObject({

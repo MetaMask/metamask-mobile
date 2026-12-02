@@ -7,7 +7,6 @@ import type {
   AuthenticationController,
   UserStorageController,
 } from '@metamask/profile-sync-controller';
-import type { RemoteFeatureFlagControllerGetStateAction } from '@metamask/remote-feature-flag-controller';
 import type {
   KeyringControllerGetStateAction,
   KeyringControllerLockEvent,
@@ -55,7 +54,6 @@ type MfaRecoveryControllerInitMessengerActions =
   | AuthenticationController.AuthenticationControllerExchangeSocialAccessTokenAction
   | KeyringControllerGetStateAction
   | KeyringControllerWithKeyringV2UnsafeAction
-  | RemoteFeatureFlagControllerGetStateAction
   | UserStorageController.UserStorageControllerPerformGetStorageAllFeatureEntriesAction
   | UserStorageController.UserStorageControllerPerformSetStorageAction
   | UserStorageController.UserStorageControllerPerformDeleteStorageAction;
@@ -89,7 +87,6 @@ export function getMfaRecoveryControllerInitMessenger(
       'AuthenticationController:exchangeSocialAccessToken',
       'KeyringController:getState',
       'KeyringController:withKeyringV2Unsafe',
-      'RemoteFeatureFlagController:getState',
       'UserStorageController:performGetStorageAllFeatureEntries',
       'UserStorageController:performSetStorage',
       'UserStorageController:performDeleteStorage',

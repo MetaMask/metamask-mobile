@@ -450,6 +450,7 @@ app/reducers/onboarding                                     @MetaMask/web3auth
 app/components/Approvals/ConfirmMembershipApproval          @MetaMask/web3auth
 app/core/Engine/controllers/mfa-recovery-controller/        @MetaMask/web3auth
 app/core/MfaRecovery/                                       @MetaMask/web3auth
+app/core/Engine/messengers/mfa-recovery-controller-messenger* @MetaMask/web3auth
 
 # Delegation team
 app/core/Engine/controllers/gator-permissions-controller              @MetaMask/delegation

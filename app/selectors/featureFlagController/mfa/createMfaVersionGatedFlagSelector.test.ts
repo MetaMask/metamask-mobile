@@ -1,6 +1,5 @@
 import { createMfaVersionGatedFlagSelector } from './createMfaVersionGatedFlagSelector';
 import { FeatureFlagNames } from '../../../constants/featureFlags';
-import { isMfaDevBuild } from '../../../util/identity/mfa/isMfaDevBuild';
 import { hasMinimumRequiredVersion } from '../../../util/remoteFeatureFlag';
 import { selectMfaUiKitEnabled } from '../mfaUiKit';
 
@@ -13,17 +12,12 @@ jest.mock('../../../util/remoteFeatureFlag', () => ({
   hasMinimumRequiredVersion: jest.fn(),
 }));
 
-jest.mock('../../../util/identity/mfa/isMfaDevBuild', () => ({
-  isMfaDevBuild: jest.fn(),
-}));
-
 describe.each([
   ['selectMfaUiKitEnabled', selectMfaUiKitEnabled, FeatureFlagNames.mfaUiKit],
 ] as const)('%s', (_name, selector, flagName) => {
   beforeEach(() => {
     jest.clearAllMocks();
     jest.mocked(hasMinimumRequiredVersion).mockReturnValue(true);
-    jest.mocked(isMfaDevBuild).mockReturnValue(false);
   });
 
   it.each([true, false])(
@@ -53,23 +47,14 @@ describe.each([
   it.each([
     ['missing', {}],
     ['invalid', { [flagName]: { enabled: true } }],
-  ])('falls back to the build check when the flag is %s', (_case, flags) => {
-    jest.mocked(isMfaDevBuild).mockReturnValue(true);
-
-    expect(selector.resultFunc(flags)).toBe(true);
-  });
-
-  it('hides the surface on non-dev builds when the flag is missing', () => {
-    jest.mocked(isMfaDevBuild).mockReturnValue(false);
-
-    expect(selector.resultFunc({})).toBe(false);
+  ])('defaults to false when the flag is %s', (_case, flags) => {
+    expect(selector.resultFunc(flags)).toBe(false);
   });
 });
 
 describe('createMfaVersionGatedFlagSelector', () => {
   it('builds a selector for the given flag name', () => {
     jest.mocked(hasMinimumRequiredVersion).mockReturnValue(true);
-    jest.mocked(isMfaDevBuild).mockReturnValue(false);
 
     const selector = createMfaVersionGatedFlagSelector(
       FeatureFlagNames.mfaRecovery,

@@ -332,7 +332,7 @@ const MfaMethodDetails = () => {
               )}
               titleProps={{
                 style: { textAlign: 'center' },
-                twClassName: 'flex-1',
+                className: 'flex-1',
               }}
             />
             <Text
