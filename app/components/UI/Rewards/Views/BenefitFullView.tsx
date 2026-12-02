@@ -88,7 +88,7 @@ const BenefitFullView = () => {
         benefit.type.id,
         walletAddress,
       )
-      .catch();
+      .catch(() => undefined);
   }, [benefit, subscriptionId, walletAddress]);
 
   const handleClaim = () => {

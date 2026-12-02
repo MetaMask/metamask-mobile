@@ -297,7 +297,9 @@ const EarnMusdConversionEducationView = () => {
           const rampIntent: RampIntent = {
             assetId: MUSD_TOKEN_ASSET_ID_BY_CHAIN[chainId],
           };
-          goToBuy(rampIntent, { surface: RAMPS_BUY_CUF_SURFACE.DEEP_LINK });
+          void goToBuy(rampIntent, {
+            surface: RAMPS_BUY_CUF_SURFACE.DEEP_LINK,
+          });
           return;
         }
 

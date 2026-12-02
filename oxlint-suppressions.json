@@ -4212,9 +4212,6 @@
     }
   },
   "app/components/UI/Earn/Views/EarnMusdConversionEducationView/index.tsx": {
-    "typescript/no-floating-promises": {
-      "count": 1
-    },
     "typescript/no-misused-promises": {
       "count": 1
     },
@@ -11314,9 +11311,6 @@
     }
   },
   "app/components/UI/Rewards/Views/BenefitFullView.tsx": {
-    "typescript/no-floating-promises": {
-      "count": 1
-    },
     "typescript/no-unnecessary-boolean-literal-compare": {
       "count": 1
     },
