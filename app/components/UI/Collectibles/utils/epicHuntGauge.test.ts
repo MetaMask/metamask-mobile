@@ -1,4 +1,7 @@
-import { EpicHuntGaugeTier, getEpicHuntGaugeStyle } from '#app/components/UI/Collectibles/utils/epicHuntGauge';
+import {
+  EpicHuntGaugeTier,
+  getEpicHuntGaugeStyle,
+} from '#app/components/UI/Collectibles/utils/epicHuntGauge';
 
 describe('getEpicHuntGaugeStyle', () => {
   it.each([
