@@ -51,7 +51,10 @@ jobs:
           GITHUB_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           OUT_DIR: /tmp/swaps-cpu-profile-report
           LITELLM_API_KEY: ${{ secrets.AI_ANALYZER_LITELLM_KEY }}
-        run: node .github/scripts/swaps/cpu-profile-report/run-swaps-cpu-profile-report.mjs
+        # TEMPORARY (PR testing): drop the second line before merge; it logs the full report, which the API can't read from the step summary.
+        run: |
+          node .github/scripts/swaps/cpu-profile-report/run-swaps-cpu-profile-report.mjs
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then cat "$GITHUB_STEP_SUMMARY"; fi
 
       - name: Post to Slack
         # TEMPORARY (PR testing): drop before merge. Was: steps.report.outputs.artifact
