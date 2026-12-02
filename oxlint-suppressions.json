@@ -2067,9 +2067,6 @@
     }
   },
   "app/components/UI/Bridge/hooks/useRewards/useRewards.ts": {
-    "typescript/await-thenable": {
-      "count": 1
-    },
     "typescript/no-floating-promises": {
       "count": 2
     },
@@ -7657,9 +7654,6 @@
     }
   },
   "app/components/UI/Perps/hooks/usePerpsRewardAccountOptedIn.ts": {
-    "typescript/await-thenable": {
-      "count": 1
-    },
     "typescript/no-floating-promises": {
       "count": 2
     }
@@ -8683,9 +8677,6 @@
     }
   },
   "app/components/UI/Predict/hooks/usePredictRewards.ts": {
-    "typescript/await-thenable": {
-      "count": 1
-    },
     "typescript/no-floating-promises": {
       "count": 2
     }
@@ -9468,7 +9459,7 @@
   },
   "app/components/UI/PredictNext/onboarding/internal/createKalshiOnboardingClient.ts": {
     "typescript/promise-function-async": {
-      "count": 4
+      "count": 2
     }
   },
   "app/components/UI/PredictNext/onboarding/internal/useKalshiDemoOnboarding.ts": {
@@ -9668,7 +9659,7 @@
   },
   "app/components/UI/PredictNext/views/PredictDeposit/PredictDepositScreen.view.test.tsx": {
     "typescript/no-unnecessary-type-assertion": {
-      "count": 10
+      "count": 8
     }
   },
   "app/components/UI/PredictNext/views/PredictDeposit/internal/useDepositFlow.ts": {
@@ -9676,7 +9667,7 @@
       "count": 1
     },
     "typescript/promise-function-async": {
-      "count": 12
+      "count": 7
     }
   },
   "app/components/UI/PredictNext/views/PredictEvent/PredictEventScreen.tsx": {
@@ -11311,9 +11302,6 @@
     }
   },
   "app/components/UI/Rewards/Views/BenefitFullView.tsx": {
-    "typescript/no-floating-promises": {
-      "count": 1
-    },
     "typescript/no-unnecessary-boolean-literal-compare": {
       "count": 1
     },
@@ -12015,7 +12003,7 @@
       "count": 2
     },
     "typescript/no-unnecessary-boolean-literal-compare": {
-      "count": 3
+      "count": 1
     }
   },
   "app/components/UI/Rewards/components/Tabs/LevelsTab/RewardsClaimBottomSheetModal.test.tsx": {
@@ -12117,9 +12105,6 @@
   "app/components/UI/Rewards/hooks/useClaimEarnings.ts": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 2
-    },
-    "typescript/promise-function-async": {
-      "count": 1
     },
     "typescript/unbound-method": {
       "count": 2
@@ -12371,9 +12356,6 @@
     }
   },
   "app/components/UI/Rewards/hooks/useLinkAccountAddress.ts": {
-    "typescript/await-thenable": {
-      "count": 1
-    },
     "typescript/unbound-method": {
       "count": 2
     }
@@ -12410,11 +12392,6 @@
       "count": 1
     }
   },
-  "app/components/UI/Rewards/hooks/useMoneyAccountSweepstakesBinding.ts": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 1
-    }
-  },
   "app/components/UI/Rewards/hooks/useMoneyAccountSweepstakesOptIn.test.ts": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 1
@@ -12425,7 +12402,7 @@
   },
   "app/components/UI/Rewards/hooks/useMoneyAccountSweepstakesOptIn.ts": {
     "typescript/no-unnecessary-boolean-literal-compare": {
-      "count": 3
+      "count": 2
     },
     "typescript/prefer-nullish-coalescing": {
       "count": 1
@@ -12472,6 +12449,9 @@
   },
   "app/components/UI/Rewards/hooks/useOptIn.ts": {
     "typescript/no-floating-promises": {
+      "count": 1
+    },
+    "typescript/no-unnecessary-type-assertion": {
       "count": 1
     },
     "typescript/unbound-method": {
@@ -12656,9 +12636,6 @@
   "app/components/UI/Rewards/hooks/useTaxDocumentation.ts": {
     "typescript/no-unnecessary-boolean-literal-compare": {
       "count": 2
-    },
-    "typescript/promise-function-async": {
-      "count": 1
     }
   },
   "app/components/UI/Rewards/hooks/useTrackRewardsPageView.ts": {
@@ -13033,7 +13010,7 @@
       "count": 1
     },
     "typescript/promise-function-async": {
-      "count": 8
+      "count": 3
     }
   },
   "app/components/UI/SocialFeed/mocks/coreFeed.mock.ts": {
@@ -13043,7 +13020,7 @@
   },
   "app/components/UI/SocialFeed/moderationApi.ts": {
     "typescript/promise-function-async": {
-      "count": 5
+      "count": 3
     }
   },
   "app/components/UI/SocialFeed/translateComment.ts": {
@@ -15145,11 +15122,6 @@
     },
     "typescript/promise-function-async": {
       "count": 3
-    }
-  },
-  "app/components/Views/Homepage/Sections/TopTraders/hooks/useTopTraders.ts": {
-    "typescript/promise-function-async": {
-      "count": 2
     }
   },
   "app/components/Views/Homepage/Sections/Watchlist/WatchlistSection.test.tsx": {
@@ -21020,8 +20992,11 @@
     }
   },
   "app/core/Engine/controllers/predict-service-init.ts": {
+    "typescript/prefer-nullish-coalescing": {
+      "count": 2
+    },
     "typescript/promise-function-async": {
-      "count": 11
+      "count": 5
     }
   },
   "app/core/Engine/controllers/preferences-controller-init.test.ts": {
@@ -21046,7 +21021,7 @@
   },
   "app/core/Engine/controllers/ramps-controller/ramps-controller-init.test.ts": {
     "typescript/no-unnecessary-type-assertion": {
-      "count": 2
+      "count": 1
     }
   },
   "app/core/Engine/controllers/ramps-controller/ramps-controller-init.ts": {
@@ -21331,16 +21306,6 @@
       "count": 1
     }
   },
-  "app/core/Engine/messengers/index.test.ts": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 1
-    }
-  },
-  "app/core/Engine/messengers/perps-controller-messenger/index.ts": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 1
-    }
-  },
   "app/core/Engine/messengers/predict-venue-controller-messenger.test.ts": {
     "typescript/promise-function-async": {
       "count": 1
@@ -21372,7 +21337,15 @@
     }
   },
   "app/core/Engine/utils/test-utils.ts": {
+    "typescript/no-unnecessary-type-assertion": {
+      "count": 1
+    },
     "typescript/unbound-method": {
+      "count": 1
+    }
+  },
+  "app/core/Engine/utils/utils.ts": {
+    "typescript/no-unnecessary-type-assertion": {
       "count": 1
     }
   },
@@ -22230,7 +22203,7 @@
       "count": 2
     },
     "typescript/no-misused-promises": {
-      "count": 2
+      "count": 1
     },
     "typescript/promise-function-async": {
       "count": 1
@@ -22362,7 +22335,7 @@
       "count": 3
     },
     "typescript/promise-function-async": {
-      "count": 3
+      "count": 2
     }
   },
   "app/core/Snaps/location/npm.test.ts": {
@@ -22690,9 +22663,19 @@
       "count": 1
     }
   },
-  "app/messengers/ui-messenger.test.ts": {
-    "typescript/promise-function-async": {
-      "count": 2
+  "app/messengers/configs/helpers.ts": {
+    "typescript/no-unnecessary-type-assertion": {
+      "count": 1
+    }
+  },
+  "app/messengers/helpers/route-messenger-helpers.tsx": {
+    "typescript/no-unnecessary-type-assertion": {
+      "count": 1
+    }
+  },
+  "app/messengers/ui-messenger.ts": {
+    "typescript/no-unnecessary-type-assertion": {
+      "count": 1
     }
   },
   "app/multichain-accounts/controllers/account-tree-controller/index.test.ts": {
@@ -23576,11 +23559,11 @@
     }
   },
   "app/util/analytics/queue.ts": {
-    "typescript/await-thenable": {
-      "count": 2
-    },
     "typescript/no-floating-promises": {
-      "count": 2
+      "count": 1
+    },
+    "typescript/no-unnecessary-type-assertion": {
+      "count": 1
     },
     "typescript/unbound-method": {
       "count": 1
@@ -24292,6 +24275,16 @@
       "count": 4
     }
   },
+  "app/util/test/mock-route-messenger.ts": {
+    "typescript/no-unnecessary-type-assertion": {
+      "count": 1
+    }
+  },
+  "app/util/test/mock-ui-messenger.ts": {
+    "typescript/no-unnecessary-type-assertion": {
+      "count": 1
+    }
+  },
   "app/util/test/mockFlashList.ts": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 1
@@ -24732,16 +24725,13 @@
     }
   },
   "tests/component-view/api-mocking/socialLeaderboard.ts": {
-    "typescript/promise-function-async": {
+    "typescript/no-unnecessary-type-assertion": {
       "count": 1
     }
   },
   "tests/component-view/api-mocking/watchlist.ts": {
     "typescript/no-unnecessary-type-assertion": {
-      "count": 1
-    },
-    "typescript/promise-function-async": {
-      "count": 1
+      "count": 2
     }
   },
   "tests/component-view/fixtures/predictNext.ts": {
@@ -24767,10 +24757,7 @@
   },
   "tests/component-view/helpers/snapRequests.ts": {
     "typescript/no-unnecessary-type-assertion": {
-      "count": 1
-    },
-    "typescript/promise-function-async": {
-      "count": 1
+      "count": 2
     }
   },
   "tests/component-view/mocks.ts": {
