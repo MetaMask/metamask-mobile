@@ -328,11 +328,19 @@ const ImportFromSecretRecoveryPhrase = () => {
     setError('');
   }, [seedPhrase]);
 
+  // Late-arriving mnemonic (Redux lag behind navigate). Only update when empty.
   useEffect(() => {
-    if (isQrSyncImport && qrSyncMnemonic) {
-      setSeedPhrase(qrSyncMnemonic.split(SPACE_CHAR));
-      setCurrentStep(QR_SYNC_IMPORT_SUMMARY_STEP);
+    if (!isQrSyncImport || !qrSyncMnemonic) {
+      return;
     }
+    setSeedPhrase((current) =>
+      current.length > 1 || current[0] !== ''
+        ? current
+        : qrSyncMnemonic.split(SPACE_CHAR),
+    );
+    setCurrentStep((step) =>
+      step === 0 ? QR_SYNC_IMPORT_SUMMARY_STEP : step,
+    );
   }, [isQrSyncImport, qrSyncMnemonic]);
 
   // Ownership marker: this screen is also reachable outside onboarding (e.g. the QR device-sync
@@ -771,7 +779,9 @@ const ImportFromSecretRecoveryPhrase = () => {
       {!isQrSyncSummaryStep ? (
         <HeaderStandardGlass
           isFloating={false}
-          isNativeHeaderEnabled
+          // QR sync mounts this screen immediately after SYNC_READY; native bar
+          // setOptions nests with that Redux cascade on iOS 26.
+          isNativeHeaderEnabled={!isQrSyncImport}
           onLayout={onHeaderLayout}
           includesTopInset
           backButtonProps={{

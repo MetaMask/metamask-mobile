@@ -106,8 +106,19 @@ const AddDeviceToWallet = () => {
   const shouldKeepQrSyncState = shouldNavigateToImport || needsProvisioning;
 
   const handleBack = useCallback(() => {
+    // Cancel notifies the extension when a peer is attached; always clear
+    // local state. Waiting (device-linked) must not goBack — that only pops
+    // and remounts the same waiting screen.
+    if (presentation === 'device-linked' || isSessionActive) {
+      Promise.resolve(messenger.call('QrSyncController:cancelSession')).catch(
+        () => undefined,
+      );
+      if (presentation === 'device-linked') {
+        return;
+      }
+    }
     navigation.goBack();
-  }, [navigation]);
+  }, [isSessionActive, messenger, navigation, presentation]);
 
   useEffect(() => {
     const unsubscribe = navigation.addListener('beforeRemove', () => {
@@ -141,8 +152,11 @@ const AddDeviceToWallet = () => {
     showVerificationSheet();
   }, [shouldShowOtpSheet, isScannerOpen, showVerificationSheet]);
 
+  // When QRTabSwitcher is open (scan or waiting overlay), that screen owns
+  // import navigation. Enabling both hooks caused double navigate(pop) on
+  // SYNC_READY and "Maximum update depth exceeded".
   useQrSyncImportNavigation({
-    enabled: true,
+    enabled: !isScannerOpen,
     deferWhileScannerOpen: true,
     isScannerOpen,
   });
@@ -214,7 +228,7 @@ const AddDeviceToWallet = () => {
       />
       <Box className="flex-1 pt-3">
         <TitleStandard
-          twClassName="mb-2 px-4"
+          className="mb-2 px-4"
           title={strings('app_settings.add_device.add_device_to_wallet')}
         />
 

@@ -50,9 +50,15 @@ export {
   type WindowPriceDelta,
   type WindowPriceDirection,
 } from './windowPrice';
-export { formatWindowTimer } from './windowTimer';
+export {
+  WINDOW_FINAL_STRETCH_MS,
+  formatSpokenTimeLeft,
+  formatSpokenTimeUntil,
+  formatWindowTimer,
+} from './windowTimer';
 export {
   buildWindowChart,
   type WindowChartGeometry,
   type WindowChartInput,
 } from './windowChart';
+export { useEventWindow } from './useEventWindow';

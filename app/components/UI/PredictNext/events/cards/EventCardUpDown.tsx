@@ -19,6 +19,8 @@ import type { PredictEvent, PredictMarket, PredictOutcome } from '../../types';
 import { formatVolume, getAskPricePercent } from '../shared/formatting';
 import { isOutcomeTradeable } from '../shared/tradeable';
 import {
+  WINDOW_FINAL_STRETCH_MS,
+  formatSpokenTimeLeft,
   formatWindowPrice,
   formatWindowTimer,
   getEventLiveWindow,
@@ -62,7 +64,7 @@ export const formatUpDownOdds = (
 };
 
 /** The last stretch of a window: the dot and the timer turn red. */
-export const UP_DOWN_FINAL_SECONDS_MS = 60_000;
+export const UP_DOWN_FINAL_SECONDS_MS = WINDOW_FINAL_STRETCH_MS;
 
 const MS_PER_MINUTE = 60_000;
 
@@ -203,22 +205,6 @@ export const getUpDownPhase = ({
 };
 
 /**
- * The time left as a screen reader says it: whole minutes, and one value for
- * the last minute. It changes at most once a minute, so a focused screen
- * reader is not interrupted each second, and it is never read as a clock
- * time ("two fourteen").
- */
-const getSpokenTimeLeft = (remainingMs: number): string => {
-  if (remainingMs <= UP_DOWN_FINAL_SECONDS_MS) {
-    return strings('predict_next.up_down.time_left_under_one_minute');
-  }
-  const minutes = Math.floor(remainingMs / MS_PER_MINUTE);
-  return minutes === 1
-    ? strings('predict_next.up_down.time_left_one_minute')
-    : strings('predict_next.up_down.time_left_minutes', { minutes });
-};
-
-/**
  * The chart's values: the thinned series, ending at the newest tick. The
  * series keeps a tick only every few seconds, but the gap and the tone use
  * the newest tick, so the end dot is drawn from that same value and never
@@ -305,7 +291,7 @@ const UpDownStatus = React.memo(
         className="flex-row items-center gap-1"
         accessible
         accessibilityLabel={strings(status.accessibilityLabelKey, {
-          time: getSpokenTimeLeft(remainingMs),
+          time: formatSpokenTimeLeft(remainingMs),
         })}
         testID={TestIds.status(eventId)}
       >
@@ -654,7 +640,7 @@ const UpDownContent = ({
  * Event; a pill opens the Order Flow.
  *
  * It renders nothing for an Event without a valid live window. Callers choose
- * it with `getEventLiveWindow`, and only while the Up/Down flag is on.
+ * it with `getEventLiveWindow`.
  */
 export const EventCardUpDown = (props: EventCardUpDownProps) => {
   const liveWindow = getEventLiveWindow(props.event);

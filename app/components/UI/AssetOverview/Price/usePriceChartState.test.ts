@@ -83,6 +83,7 @@ const ASSET_B = 'eip155:1/erc20:0xdac17f958d2ee523a2206206994597c13d831ec7';
 
 const flags = {
   wsEnabled: false,
+  technicalIndicatorsEnabled: false,
 };
 
 const bars = (closes: number[]) => {
@@ -141,11 +142,12 @@ describe('usePriceChartState', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     flags.wsEnabled = false;
+    flags.technicalIndicatorsEnabled = false;
     persisted.indicators = [];
     jest.mocked(useSelector).mockImplementation((selector: unknown) => {
       if (selector === selectTokenDetailsOhlcvWsEnabled) return flags.wsEnabled;
       if (selector === selectTokenDetailsTechnicalIndicatorsEnabled) {
-        return false;
+        return flags.technicalIndicatorsEnabled;
       }
       if (selector === selectTokenOverviewChartType) return ChartType.Candles;
       if (selector === selectTokenOverviewChartInterval) return '15m';
@@ -218,6 +220,88 @@ describe('usePriceChartState', () => {
     expect(result.current.displayPrice).toBe(77);
   });
 
+  describe('line chart realtime point', () => {
+    const NOW = Date.parse('2026-12-02T07:09:41Z');
+    const CANDLE_OPEN = Date.parse('2026-12-02T07:00:00Z');
+    const linePrices: [string, number][] = [
+      [String(Date.parse('2026-12-02T07:05:00Z')), 107.2],
+      [String(Date.parse('2026-12-02T07:08:30Z')), 107.3],
+    ];
+
+    beforeEach(() => {
+      jest.useFakeTimers({ now: NOW });
+      flags.wsEnabled = true;
+      jest.mocked(useSelector).mockImplementation((selector: unknown) => {
+        if (selector === selectTokenDetailsOhlcvWsEnabled) return true;
+        if (selector === selectTokenDetailsTechnicalIndicatorsEnabled) {
+          return false;
+        }
+        if (selector === selectTokenOverviewChartType) return ChartType.Line;
+        if (selector === selectTokenOverviewChartInterval) return '15m';
+        if (selector === selectTokenIndicators) return persisted.indicators;
+        if (typeof selector === 'function') {
+          return selector({ user: { appTheme: 'light' } });
+        }
+        return undefined;
+      });
+      mockUseOHLCVRealtime.mockReturnValue({
+        latestBar: {
+          timestamp: CANDLE_OPEN / 1000,
+          open: 107.1,
+          high: 107.4,
+          low: 107.0,
+          close: 107.36,
+          volume: 1,
+        },
+      });
+    });
+
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    it('stamps the live close at the current time instead of the candle open time', () => {
+      const { result } = renderHook(() =>
+        usePriceChartState({
+          ...paramsFor('usd', ASSET_A),
+          prices: linePrices,
+        }),
+      );
+
+      const last = result.current.distributedRealtimePrices.at(-1);
+      expect(Number(last?.[0])).toBe(NOW);
+      expect(last?.[1]).toBe(107.36);
+    });
+
+    it('never places the live point before earlier historical points', () => {
+      const { result } = renderHook(() =>
+        usePriceChartState({
+          ...paramsFor('usd', ASSET_A),
+          prices: linePrices,
+        }),
+      );
+
+      const timestamps = result.current.distributedRealtimePrices.map((p) =>
+        Number(p[0]),
+      );
+      expect(timestamps).toStrictEqual([...timestamps].sort((a, b) => a - b));
+      expect(timestamps.at(-1)).toBeGreaterThan(CANDLE_OPEN);
+    });
+
+    it('keeps the last historical timestamp when it is ahead of the device clock', () => {
+      const aheadTs = NOW + 60_000;
+      const { result } = renderHook(() =>
+        usePriceChartState({
+          ...paramsFor('usd', ASSET_A),
+          prices: [linePrices[0], [String(aheadTs), 107.3]],
+        }),
+      );
+
+      const last = result.current.distributedRealtimePrices.at(-1);
+      expect(Number(last?.[0])).toBe(aheadTs);
+    });
+  });
+
   it('does not start another visibility trace when the candle series becomes empty', () => {
     const { rerender } = renderHook(
       (props: UsePriceChartStateParams) => usePriceChartState(props),
@@ -268,17 +352,34 @@ describe('usePriceChartState', () => {
       return details[1].params.onDone;
     };
 
-    it('removes MA200 from selectedMAs when it is unticked', () => {
+    it('removes MA200 from the chart indicators when it is unticked', () => {
       persisted.indicators = ['MA200', 'MA50', 'RSI'];
       const { result } = renderHook(() =>
         usePriceChartState(paramsFor('usd', ASSET_A)),
       );
-      expect(result.current.selectedMAs).toEqual(['MA200', 'MA50']);
+      expect(result.current.indicatorsArray).toEqual(['MA200', 'MA50', 'RSI']);
 
       const onDone = openPickerAndGetOnDone(result);
       act(() => onDone(['MA50']));
 
-      expect(result.current.selectedMAs).toEqual(['MA50']);
+      expect(result.current.indicatorsArray).toEqual(['RSI', 'MA50']);
+    });
+
+    it('passes the currently active MAs to the picker', () => {
+      persisted.indicators = ['MA200', 'RSI', 'MA5'];
+      const { result } = renderHook(() =>
+        usePriceChartState(paramsFor('usd', ASSET_A)),
+      );
+
+      act(() => {
+        result.current.handleMAPress();
+      });
+      const [, details] = mockNavigateWithDetails.mock.calls.at(-1) as [
+        unknown,
+        [string, { params: { selectedMAs: string[] } }],
+      ];
+
+      expect(details[1].params.selectedMAs).toEqual(['MA200', 'MA5']);
     });
 
     it('removes the last MA (empty selection) and keeps non-MA indicators', () => {
@@ -290,8 +391,35 @@ describe('usePriceChartState', () => {
       const onDone = openPickerAndGetOnDone(result);
       act(() => onDone([]));
 
-      expect(result.current.selectedMAs).toEqual([]);
       expect(result.current.indicatorsArray).toEqual(['RSI']);
+    });
+  });
+
+  describe('indicators and legend mode', () => {
+    it('excludes Volume from indicatorsArray (drawn via showVolume)', () => {
+      persisted.indicators = ['Volume', 'MA20', 'MACD'];
+      const { result } = renderHook(() =>
+        usePriceChartState(paramsFor('usd', ASSET_A)),
+      );
+
+      expect(result.current.indicatorsArray).toEqual(['MA20', 'MACD']);
+    });
+
+    it('returns legendMode none when technical indicators are disabled', () => {
+      const { result } = renderHook(() =>
+        usePriceChartState(paramsFor('usd', ASSET_A)),
+      );
+
+      expect(result.current.legendMode).toBe('none');
+    });
+
+    it('returns legendMode overlay when technical indicators are enabled', () => {
+      flags.technicalIndicatorsEnabled = true;
+      const { result } = renderHook(() =>
+        usePriceChartState(paramsFor('usd', ASSET_A)),
+      );
+
+      expect(result.current.legendMode).toBe('overlay');
     });
   });
 });

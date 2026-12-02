@@ -89,7 +89,8 @@ export const Default = {
               ]}
             />
             {/* TODO: This is a hack to make the bottom sheet visible */}
-            <Box twClassName="h-35" />
+            {/* eslint-disable-next-line tailwindcss/no-custom-classname */}
+            <Box className="h-35" />
           </BottomSheet>
         )}
       </>

@@ -36,31 +36,43 @@ jest.mock('../../../selectors/featureFlagController/addDeviceSync', () => ({
   selectAddDeviceSyncEnabled: () => mockSelectAddDeviceSyncEnabled(),
 }));
 
-jest.mock(
-  '../../../component-library/components/BottomSheets/BottomSheet',
-  () => {
-    const ReactActual = jest.requireActual('react');
-    const { View } = jest.requireActual('react-native');
-    return {
-      __esModule: true,
-      default: ReactActual.forwardRef(
-        (
-          { children, testID }: { children: React.ReactNode; testID?: string },
-          ref: React.Ref<{
-            onOpenBottomSheet: () => void;
-            onCloseBottomSheet: (callback?: () => void) => void;
-          }>,
-        ) => {
-          ReactActual.useImperativeHandle(ref, () => ({
-            onOpenBottomSheet: jest.fn(),
-            onCloseBottomSheet: (callback?: () => void) => callback?.(),
-          }));
-          return <View testID={testID}>{children}</View>;
+jest.mock('@metamask/design-system-react-native', () => {
+  const actual = jest.requireActual('@metamask/design-system-react-native');
+  const ReactActual = jest.requireActual('react');
+  const { View } = jest.requireActual('react-native');
+
+  const MockBottomSheet = ReactActual.forwardRef(
+    (
+      {
+        children,
+        testID,
+        goBack,
+      }: {
+        children: React.ReactNode;
+        testID?: string;
+        goBack?: () => void;
+      },
+      ref: React.Ref<{
+        onOpenBottomSheet: () => void;
+        onCloseBottomSheet: (callback?: () => void) => void;
+      }>,
+    ) => {
+      ReactActual.useImperativeHandle(ref, () => ({
+        onOpenBottomSheet: jest.fn(),
+        onCloseBottomSheet: (callback?: () => void) => {
+          goBack?.();
+          callback?.();
         },
-      ),
-    };
-  },
-);
+      }));
+      return <View testID={testID}>{children}</View>;
+    },
+  );
+
+  return {
+    ...actual,
+    BottomSheet: MockBottomSheet,
+  };
+});
 
 const mockUseNavigation = useNavigation as jest.MockedFunction<
   typeof useNavigation

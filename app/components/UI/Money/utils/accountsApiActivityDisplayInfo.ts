@@ -4,7 +4,6 @@ import { strings } from '../../../../../locales/i18n';
 import type { AccountsApiActivity } from '../types/moneyActivity';
 import type { MoneyTransactionDisplayInfo } from '../hooks/useMoneyTransactionDisplayInfo';
 import { moneyFormatUsd } from './moneyFormatFiat';
-import { MONEY_ACCOUNT_DISPLAY_SYMBOL } from '../../Card/util/vedaToken';
 import type { CardTransaction } from '../../../../core/Engine/controllers/card-controller/provider-types';
 import { formatCardAmount } from '../../Card/utils/cardTransactionAmount';
 import { isUnsuccessfulCardTransactionStatus } from '../../Card/utils/cardTransactionDisplayInfo';
@@ -17,7 +16,7 @@ const KIND_LABEL_KEY: Record<AccountsApiActivity['kind'], string> = {
 };
 
 interface ResolvedAccountsApiAmount {
-  /** Token line for the details screen, e.g. "-6.57 mUSD" or a placeholder. */
+  /** Big amount for the details screen: the signed dollar line or a placeholder. */
   primaryAmount: string;
   /**
    * Signed dollar line for the activity list, e.g. "-$6.57". Empty while the
@@ -28,10 +27,9 @@ interface ResolvedAccountsApiAmount {
 }
 
 /**
- * Resolves the token line and the 1:1 dollar line for an Accounts API row.
  * Card and cashback rows prefer a historical or approximate valuation over
- * the raw settlement amount. Refunds and bank transfers ignore that
- * valuation and use the settlement amount.
+ * the raw settlement amount. Refunds and bank transfers ignore that valuation
+ * and use the settlement amount.
  */
 function resolveAccountsApiAmount(
   activity: AccountsApiActivity,
@@ -58,15 +56,14 @@ function resolveAccountsApiAmount(
       : undefined;
   const isAmountPending = displayAmount?.type === 'pending';
   const hasDollarAmount = amountUnavailable === undefined && !isAmountPending;
+  const dollarAmount = hasDollarAmount
+    ? `${approximatePrefix}${sign}${moneyFormatUsd(usdValue.abs())}`
+    : '';
 
   return {
-    primaryAmount: isAmountPending
-      ? '—'
-      : (amountUnavailable ??
-        `${approximatePrefix}${sign}${usdValue.toFixed(2)} ${MONEY_ACCOUNT_DISPLAY_SYMBOL}`),
-    dollarAmount: hasDollarAmount
-      ? `${approximatePrefix}${sign}${moneyFormatUsd(usdValue.abs())}`
-      : '',
+    primaryAmount:
+      dollarAmount || (isAmountPending ? '—' : (amountUnavailable ?? '')),
+    dollarAmount,
     isAmountPending,
   };
 }
@@ -75,13 +72,12 @@ function withCardEnrichment(
   base: MoneyTransactionDisplayInfo,
   enrichment: CardTransaction,
 ): MoneyTransactionDisplayInfo {
-  // originalAmount is already the merchant-currency amount from the Card
-  // provider. formatCardAmount only formats it; USD stays on the mUSD line.
+  // originalAmount is the merchant-currency amount from the Card provider.
   const original = enrichment.originalAmount;
   const secondaryAmount =
     original && original.currency.toUpperCase() !== 'USD'
       ? formatCardAmount(original, enrichment.isDebit)
-      : base.fiatAmount;
+      : '';
 
   return {
     ...base,
@@ -98,10 +94,9 @@ function withCardEnrichment(
 }
 
 /**
- * Full presentation for an Accounts API activity, including the mUSD token
- * line. The transaction details screen reads `primaryAmount` and
- * `fiatAmount` from here. The activity list uses
- * {@link accountsApiActivityListDisplayInfo} so the row shows dollars only.
+ * Full presentation for an Accounts API activity. The transaction details
+ * screen reads `primaryAmount` and `fiatAmount` from here. The activity list
+ * uses {@link accountsApiActivityListDisplayInfo} so the row shows dollars only.
  */
 export function accountsApiActivityDisplayInfo(
   activity: AccountsApiActivity,
@@ -125,7 +120,7 @@ export function accountsApiActivityDisplayInfo(
         : strings('money.transaction.card'),
     label: strings(KIND_LABEL_KEY[activity.kind]),
     primaryAmount,
-    fiatAmount: dollarAmount,
+    fiatAmount: activity.kind === 'card' ? '' : dollarAmount,
     isIncoming,
     icon: activity.kind === 'bank_transfer' ? IconName.Add : IconName.Card,
     status: 'confirmed',
@@ -148,10 +143,9 @@ export function accountsApiActivityDisplayInfo(
  * Activity-list presentation for an Accounts API row.
  *
  * The Money activity list is a neobanking ledger: one dollar amount per row,
- * with the same sign and colour as other inflows and outflows. The mUSD token
- * line and any merchant-currency amount stay on
- * {@link accountsApiActivityDisplayInfo} for the details screen. Pending and
- * unavailable valuations have no dollar figure yet, so the placeholder stays.
+ * with the same sign and colour as other inflows and outflows. Any
+ * merchant-currency secondary line stays on
+ * {@link accountsApiActivityDisplayInfo} for the details screen.
  */
 export function accountsApiActivityListDisplayInfo(
   activity: AccountsApiActivity,
