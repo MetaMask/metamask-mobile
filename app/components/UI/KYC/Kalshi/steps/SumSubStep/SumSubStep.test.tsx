@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, waitFor } from '@testing-library/react-native';
+import { waitFor } from '@testing-library/react-native';
 import Engine from '../../../../../../core/Engine';
 import renderWithProvider from '../../../../../../util/test/renderWithProvider';
 import { KalshiOnboardingTestIds } from '../../KalshiOnboarding.testIds';
@@ -32,9 +32,9 @@ const flow = Engine.context.VendorOnboardingController as unknown as Record<
 >;
 
 const launch = () => {
-  const screen = renderWithProvider(<SumSubStep onBack={jest.fn()} />);
-  fireEvent.press(screen.getByTestId(KalshiOnboardingTestIds.PRIMARY));
-  return screen;
+  const onBack = jest.fn();
+  const screen = renderWithProvider(<SumSubStep onBack={onBack} />);
+  return { ...screen, onBack };
 };
 
 describe('SumSubStep', () => {
@@ -70,11 +70,11 @@ describe('SumSubStep', () => {
     ).toBeOnTheScreen();
   });
 
-  it('stays quiet when the user closes SumSub early', async () => {
+  it('leaves the flow when the user closes SumSub early', async () => {
     flow.launchProviderFlow.mockResolvedValue('abandoned');
     const screen = launch();
 
-    await waitFor(() => expect(flow.launchProviderFlow).toHaveBeenCalled());
+    await waitFor(() => expect(screen.onBack).toHaveBeenCalledTimes(1));
     expect(screen.queryByTestId(KalshiOnboardingTestIds.ERROR)).toBeNull();
   });
 });
