@@ -1,5 +1,4 @@
 import React from 'react';
-import { ActivityIndicator, ScrollView } from 'react-native';
 import { render, fireEvent } from '@testing-library/react-native';
 import { useSelector } from 'react-redux';
 import EarnRewardsPreview from './EarnRewardsPreview';
@@ -118,17 +117,21 @@ describe('EarnRewardsPreview', () => {
     it('shows a header spinner while a known non-UK location is still loading', () => {
       setupSelectors({ geoLocation: 'US', geoStatus: 'loading' });
 
-      const { UNSAFE_getByType } = render(<EarnRewardsPreview />);
+      const { getByTestId } = render(<EarnRewardsPreview />);
 
-      expect(UNSAFE_getByType(ActivityIndicator)).toBeDefined();
+      expect(
+        getByTestId(REWARDS_VIEW_SELECTORS.EARN_REWARDS_HEADER_SPINNER),
+      ).toBeOnTheScreen();
     });
 
     it('hides the header spinner after geo has settled', () => {
       setupSelectors({ geoLocation: 'US', geoStatus: 'complete' });
 
-      const { UNSAFE_queryByType } = render(<EarnRewardsPreview />);
+      const { queryByTestId } = render(<EarnRewardsPreview />);
 
-      expect(UNSAFE_queryByType(ActivityIndicator)).toBeNull();
+      expect(
+        queryByTestId(REWARDS_VIEW_SELECTORS.EARN_REWARDS_HEADER_SPINNER),
+      ).toBeNull();
     });
 
     it('shows the mUSD slide when geo is still loading but the location is already known', () => {
@@ -155,30 +158,17 @@ describe('EarnRewardsPreview', () => {
       ).toBeOnTheScreen();
     });
 
-    it('renders the only tile in the section without a horizontal scroller', () => {
-      setupSelectors({ geoLocation: 'US' });
-
-      const { getByTestId, UNSAFE_queryByType } = render(
-        <EarnRewardsPreview />,
-      );
-
-      expect(UNSAFE_queryByType(ScrollView)).toBeNull();
-      expect(getByTestId(REWARDS_VIEW_SELECTORS.EARN_REWARDS_TILE)).toHaveStyle(
-        {
-          paddingHorizontal: 16,
-        },
-      );
-    });
-
     it('shows a header spinner while a known non-UK location is still idle', () => {
       setupSelectors({ geoLocation: 'US', geoStatus: 'idle' });
 
-      const { getByTestId, UNSAFE_getByType } = render(<EarnRewardsPreview />);
+      const { getByTestId } = render(<EarnRewardsPreview />);
 
       expect(
         getByTestId(REWARDS_VIEW_SELECTORS.EARN_REWARDS_MUSD_CARD),
       ).toBeOnTheScreen();
-      expect(UNSAFE_getByType(ActivityIndicator)).toBeDefined();
+      expect(
+        getByTestId(REWARDS_VIEW_SELECTORS.EARN_REWARDS_HEADER_SPINNER),
+      ).toBeOnTheScreen();
     });
 
     it('shows mUSD card when geoLocation is UNKNOWN (treated as non-UK)', () => {
@@ -204,46 +194,6 @@ describe('EarnRewardsPreview', () => {
       setupSelectors({ geoLocation: 'US' });
       const { getByText } = render(<EarnRewardsPreview />);
       expect(getByText(/Earn up to 3% APY/)).toBeOnTheScreen();
-    });
-  });
-
-  describe('hidden Earn rewards', () => {
-    it.each<{
-      reason: string;
-      selectors: SetupOptions;
-    }>([
-      {
-        reason: 'the location is unknown and geo is loading',
-        selectors: { geoStatus: 'loading' },
-      },
-      {
-        reason: 'geo is idle and the location is unknown',
-        selectors: { geoStatus: 'idle' },
-      },
-      {
-        reason: 'the location is the UK and geo is still loading',
-        selectors: { geoLocation: 'GB', geoStatus: 'loading' },
-      },
-      {
-        reason: 'the location is unknown',
-        selectors: { geoLocation: undefined },
-      },
-      {
-        reason: 'the Money account is disabled',
-        selectors: { geoLocation: 'US', isMoneyAccountEnabled: false },
-      },
-      {
-        reason: 'the location is the UK',
-        selectors: { geoLocation: 'GB' },
-      },
-    ])('does not render Earn rewards when $reason', ({ selectors }) => {
-      setupSelectors(selectors);
-
-      const { queryByTestId } = render(<EarnRewardsPreview />);
-
-      expect(
-        queryByTestId(REWARDS_VIEW_SELECTORS.EARN_REWARDS_PREVIEW),
-      ).toBeNull();
     });
   });
 

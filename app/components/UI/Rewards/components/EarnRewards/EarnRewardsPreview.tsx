@@ -141,17 +141,18 @@ const EarnRewardsPreview: React.FC = () => {
         title={strings('rewards.earn_rewards.title')}
         startAccessory={
           showHeaderSpinner ? (
-            <ActivityIndicator size="small" color={colors.primary.default} />
+            <ActivityIndicator
+              size="small"
+              color={colors.primary.default}
+              testID={REWARDS_VIEW_SELECTORS.EARN_REWARDS_HEADER_SPINNER}
+            />
           ) : undefined
         }
       />
       {/* paddingTop matches CampaignsPreview / BenefitsPreview, where
           sections pair SectionHeader with a pt-3 content box. */}
       <Box paddingTop={3}>
-        <View
-          testID={REWARDS_VIEW_SELECTORS.EARN_REWARDS_TILE}
-          style={styles.tile}
-        >
+        <View style={styles.tile}>
           <EarnCard
             testID={REWARDS_VIEW_SELECTORS.EARN_REWARDS_MUSD_CARD}
             image={musdImage}

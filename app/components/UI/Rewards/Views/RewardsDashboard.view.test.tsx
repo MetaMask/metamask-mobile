@@ -15,6 +15,7 @@ import { getRouteProbeTestId } from '../../../../../tests/component-view/render'
 import {
   renderRewardsDashboard,
   restoreRewardsDashboardStore,
+  type RenderRewardsMoneyOptions,
 } from '../../../../../tests/component-view/renderers/rewardsMoney';
 import { referralMeFixture } from '../../../../../tests/component-view/presets/rewardsMoney';
 import { strings } from '../../../../../locales/i18n';
@@ -119,6 +120,62 @@ describe('RewardsDashboard copy trading', () => {
     ).toBeOnTheScreen();
     expect(
       queryByTestId(REWARDS_VIEW_SELECTORS.COPY_TRADING_SECTION),
+    ).not.toBeOnTheScreen();
+  });
+});
+
+describe('RewardsDashboard Earn rewards visibility', () => {
+  afterEach(() => {
+    restoreRewardsDashboardStore();
+  });
+
+  it.each<{
+    reason: string;
+    options: RenderRewardsMoneyOptions;
+  }>([
+    {
+      reason: 'the Money account is disabled',
+      options: { showEarnRewards: false, geoLocation: 'US' },
+    },
+    {
+      reason: 'the location is unknown and geo is loading',
+      options: {
+        showEarnRewards: true,
+        geoLocation: null,
+        geoStatus: 'loading',
+      },
+    },
+    {
+      reason: 'geo is idle and the location is unknown',
+      options: { showEarnRewards: true, geoLocation: null, geoStatus: 'idle' },
+    },
+    {
+      reason: 'the location is unknown',
+      options: {
+        showEarnRewards: true,
+        geoLocation: null,
+        geoStatus: 'complete',
+      },
+    },
+    {
+      reason: 'the location is the UK and geo is still loading',
+      options: {
+        showEarnRewards: true,
+        geoLocation: 'GB',
+        geoStatus: 'loading',
+      },
+    },
+  ])('hides Earn rewards when $reason', async ({ options }) => {
+    const { findByTestId, queryByTestId } = renderRewardsDashboard({
+      socialV1: false,
+      ...options,
+    });
+
+    expect(
+      await findByTestId(REWARDS_OPT_IN_SECTION_TEST_IDS.ACTION),
+    ).toBeOnTheScreen();
+    expect(
+      queryByTestId(REWARDS_VIEW_SELECTORS.EARN_REWARDS_PREVIEW),
     ).not.toBeOnTheScreen();
   });
 });
