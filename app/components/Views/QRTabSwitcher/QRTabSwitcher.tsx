@@ -27,7 +27,6 @@ import type { AppNavigationProp } from '../../../core/NavigationService/types';
 import { RouteMessengerInstance } from './messenger';
 import {
   selectQrSyncError,
-  selectQrSyncIsSessionActive,
   selectQrSyncPhase,
   selectQrSyncPresentation,
   selectQrSyncShouldShowOtpSheet,
@@ -95,7 +94,6 @@ const QRTabSwitcher = () => {
 
   const isAddDeviceOrigin = origin === Routes.ONBOARDING.ADD_DEVICE_TO_WALLET;
   const phase = useSelector(selectQrSyncPhase);
-  const isSessionActive = useSelector(selectQrSyncIsSessionActive);
   const presentation = useSelector(selectQrSyncPresentation);
   const shouldShowOtpSheet = useSelector(selectQrSyncShouldShowOtpSheet);
   const qrSyncError = useSelector(selectQrSyncError);
@@ -244,9 +242,12 @@ const QRTabSwitcher = () => {
     ? handleAddDeviceScanSuccess
     : onScanSuccess;
 
-  const goBack = () => {
-    if (isAddDeviceOrigin && isSessionActive) {
-      Promise.resolve(messenger.call('QrSyncController:resetState')).catch(
+  const goBack = useCallback(() => {
+    // Always cancel for add-device — COMPLETED is not "session active", but the
+    // waiting UI is still device-linked. Skipping cancel + goBack only pops the
+    // scanner and AddDevice remounts the same waiting screen.
+    if (isAddDeviceOrigin) {
+      Promise.resolve(messenger.call('QrSyncController:cancelSession')).catch(
         () => undefined,
       );
     }
@@ -264,10 +265,10 @@ const QRTabSwitcher = () => {
         console.warn('An unknown error occurred');
       }
     }
-  };
+  }, [isAddDeviceOrigin, messenger, navigation, onScanError]);
 
   if (showDeviceAddedLoader) {
-    return <DeviceAdded />;
+    return <DeviceAdded onCancel={goBack} />;
   }
 
   return (
@@ -290,13 +291,14 @@ const QRTabSwitcher = () => {
         backdrop="none"
         containerStyle={isGlassHeader ? styles.overlay : undefined}
         style={isGlassHeader ? styles.header : [styles.overlay, styles.header]}
-        twClassName="px-2"
-        startButtonIconProps={{
-          iconName: IconName.ArrowLeft,
-          size: ButtonIconSize.Md,
-          onPress: goBack,
-          testID: 'qr-scanner-back-button',
-        }}
+        endButtonIconProps={[
+          {
+            iconName: IconName.Close,
+            size: ButtonIconSize.Md,
+            onPress: goBack,
+            testID: 'qr-scanner-back-button',
+          },
+        ]}
       />
 
       {/* QR scanner interface - camera view only */}

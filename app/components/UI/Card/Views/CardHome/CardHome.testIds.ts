@@ -32,6 +32,8 @@ export const CardHomeSelectors = {
   /** Prefix for a recent-activity row; the transaction id follows. */
   RECENT_ACTIVITY_ROW_PREFIX: 'card-home-tx-',
   CHANGE_ASSET_BUTTON: 'change-asset-button',
+  CHANGE_ASSET_PILL: 'change-asset-pill',
+  CHANGE_ASSET_TOKEN_AVATAR: 'change-asset-token-avatar',
   TRAVEL_ITEM: 'travel-item',
   CARD_TOS_ITEM: 'card-tos-item',
   LOGOUT_ITEM: 'logout-item',
