@@ -52,7 +52,10 @@ const formatSupportingText = (
   return [
     {
       text: formatApy(component.estimated_total_annual_rate),
-      color: TextColor.SuccessDefault,
+      color:
+        component.estimated_total_annual_rate === null
+          ? TextColor.TextDefault
+          : TextColor.SuccessDefault,
     },
     { text: marketAssetLabel, color: TextColor.TextAlternative },
   ];

@@ -1,4 +1,5 @@
 import React from 'react';
+import { TextColor } from '@metamask/design-system-react-native';
 import renderWithProvider from '../../../../../../../util/test/renderWithProvider';
 import { createVaultCompositionComponent } from '../../../../__fixtures__/moneyVaultComposition';
 import type { VaultCompositionComponent } from '../../../../types/moneyVaultComposition';
@@ -70,6 +71,25 @@ describe('MoneyVaultCompositionHero', () => {
 
     expect(getByText(expectedApy)).toBeOnTheScreen();
     expect(getByText('Aave v3 • MetaMask USD')).toBeOnTheScreen();
+  });
+
+  it('renders unavailable APY with neutral text color', () => {
+    const component = createComponent({
+      estimated_total_annual_rate: null,
+    });
+    const { UNSAFE_getAllByProps: getAllByProps } = renderWithProvider(
+      <MoneyVaultCompositionHero
+        components={[component]}
+        activeComponentKey={component.component_key}
+        positionCount={1}
+      />,
+    );
+
+    expect(
+      getAllByProps({ children: 'Unavailable' }).find(
+        (node) => node.props.color !== undefined,
+      )?.props.color,
+    ).toBe(TextColor.TextDefault);
   });
 
   it('omits APY for cash reserves', () => {
