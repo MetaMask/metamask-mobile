@@ -30,13 +30,31 @@ import BottomSheetHeaderGlass from '../../../../../component-library/components-
 import { useSelector } from 'react-redux';
 import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagController/glassHeaders';
 
+import {
+  ProvisionalPaymentTransition,
+  type PaymentFailedSheetTransition,
+} from '../../utils/proSubscriptionPaymentStatus';
+
+const COPY = {
+  [ProvisionalPaymentTransition.Failed]: {
+    title: 'pro_subscription.payment.failed_title',
+    body: 'pro_subscription.payment.failed_body',
+    action: 'pro_subscription.payment.try_again',
+  },
+  [ProvisionalPaymentTransition.Ended]: {
+    title: 'pro_subscription.payment.ended_title',
+    body: 'pro_subscription.payment.ended_body',
+    action: 'pro_subscription.payment.join_again',
+  },
+} as const;
+
 interface PaymentFailedSheetProps {
+  transition: PaymentFailedSheetTransition;
   onClose: () => void;
 }
 
 /**
  * Shown when a provisional membership payment does not complete.
- * Try again opens the Money Account add-funds sheet.
  *
  * The monitor lives inside Main, and a processing checkout replaces onto
  * Pro Hub above that screen. iOS draws this sheet in its own window; Android
@@ -44,7 +62,11 @@ interface PaymentFailedSheetProps {
  * The parent mounts this component only while the sheet is open, so the iOS
  * overlay is not left up over the app accessibility tree.
  */
-const PaymentFailedSheet = ({ onClose }: PaymentFailedSheetProps) => {
+const PaymentFailedSheet = ({
+  transition,
+  onClose,
+}: PaymentFailedSheetProps) => {
+  const copy = COPY[transition];
   const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const tw = useTailwind();
   const sheetRef = useRef<BottomSheetRef>(null);
@@ -55,10 +77,14 @@ const PaymentFailedSheet = ({ onClose }: PaymentFailedSheetProps) => {
   }, []);
 
   const closeSheet = useCallback(
-    (openAddMoney: boolean) => {
+    (runPrimaryAction: boolean) => {
       sheetRef.current?.onCloseBottomSheet(() => {
         onClose();
-        if (!openAddMoney) {
+        if (!runPrimaryAction) {
+          return;
+        }
+        if (transition === ProvisionalPaymentTransition.Ended) {
+          NavigationService.navigation.navigate(Routes.PRO_SUBSCRIPTION.ROOT);
           return;
         }
         NavigationService.navigation.navigate(Routes.MONEY.MODALS.ROOT, {
@@ -66,7 +92,7 @@ const PaymentFailedSheet = ({ onClose }: PaymentFailedSheetProps) => {
         });
       });
     },
-    [onClose],
+    [onClose, transition],
   );
 
   const handleClose = useCallback(() => {
@@ -84,12 +110,12 @@ const PaymentFailedSheet = ({ onClose }: PaymentFailedSheetProps) => {
 
   const primaryButtonProps = useMemo(
     () => ({
-      children: strings('pro_subscription.payment.try_again'),
+      children: strings(copy.action),
       onPress: handleTryAgain,
       testID: PaymentFailedSheetTestIds.TRY_AGAIN,
       size: ButtonSize.Lg,
     }),
-    [handleTryAgain],
+    [copy.action, handleTryAgain],
   );
 
   const sheet = (
@@ -118,7 +144,7 @@ const PaymentFailedSheet = ({ onClose }: PaymentFailedSheetProps) => {
                 variant={TextVariant.HeadingSm}
                 testID={PaymentFailedSheetTestIds.TITLE}
               >
-                {strings('pro_subscription.payment.failed_title')}
+                {strings(copy.title)}
               </Text>
             </Box>
           </BottomSheetHeaderGlass>
@@ -128,7 +154,7 @@ const PaymentFailedSheet = ({ onClose }: PaymentFailedSheetProps) => {
               color={TextColor.TextAlternative}
               testID={PaymentFailedSheetTestIds.BODY}
             >
-              {strings('pro_subscription.payment.failed_body')}
+              {strings(copy.body)}
             </Text>
           </Box>
           <BottomSheetFooter

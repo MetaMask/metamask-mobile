@@ -505,7 +505,26 @@ describe('ProSubscription', () => {
       expect(mockDispatch).not.toHaveBeenCalled();
     });
 
-    it('hides the close button on the success screen', () => {
+    it('returns to Benefits when the plan ends while Success is showing', () => {
+      const { getByTestId, queryByTestId, rerender } = render(
+        <ProSubscription />,
+      );
+      fireEvent.press(getByTestId('mock-benefits'));
+      mockUseHasProMembership.mockReturnValue(true);
+      rerender(<ProSubscription />);
+      expect(getByTestId('mock-success')).toBeOnTheScreen();
+
+      mockUseHasProMembership.mockReturnValue(false);
+      rerender(<ProSubscription />);
+
+      expect(queryByTestId('mock-success')).toBeNull();
+      expect(getByTestId('mock-benefits')).toBeOnTheScreen();
+      expect(
+        getByTestId(ProSubscriptionTestIds.CLOSE_BUTTON),
+      ).toBeOnTheScreen();
+    });
+
+    it('retains Success without a close button before membership state arrives', () => {
       const { getByTestId, queryByTestId } = render(<ProSubscription />);
 
       fireEvent.press(getByTestId('mock-benefits'));
