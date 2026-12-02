@@ -249,3 +249,16 @@ export const formatMemberSince = (
     timeZone: 'UTC',
   }).format(date);
 };
+
+/**
+ * Formats a USD amount without cents and with thousands separators.
+ *
+ * Digits are grouped by hand, because some JS engines ignore the locale.
+ *
+ * @param amount - Amount in USD, such as `12000`.
+ * @returns e.g. `$12,000`.
+ */
+export const formatWholeUsd = (amount: number): string =>
+  `$${Math.round(amount)
+    .toString()
+    .replace(/\B(?=(\d{3})+(?!\d))/g, ',')}`;

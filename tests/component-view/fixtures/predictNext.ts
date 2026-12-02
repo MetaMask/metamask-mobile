@@ -725,6 +725,11 @@ export const mockPredictNextMessenger = (
     ) {
       return null;
     }
+    if (action === 'PredictPortfolioService:getPositions') {
+      return Promise.resolve(answer).then(
+        (page) => page ?? { venueId: params[0], positions: [] },
+      );
+    }
     return answer;
   });
 

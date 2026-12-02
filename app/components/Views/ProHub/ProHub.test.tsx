@@ -7,6 +7,7 @@ import {
   within,
 } from '@testing-library/react-native';
 import { IconColor } from '@metamask/design-system-react-native';
+import BigNumber from 'bignumber.js';
 import { Provider } from 'react-redux';
 import {
   PAYMENT_TYPES,
@@ -41,6 +42,7 @@ import {
   useMoneyAccountPlusBenefits,
 } from './hooks/useMoneyAccountPlusBenefits';
 import { useMoneyAccountSinceInceptionInterest } from '../../UI/Money/hooks/useMoneyAccountInterest';
+import useMoneyAccountBalance from '../../UI/Money/hooks/useMoneyAccountBalance';
 import useMoneyPremiumAccountInterest from '../../UI/Money/hooks/useMoneyPremiumAccountInterest';
 import useMoneyPremiumVaultRate from '../../UI/Money/hooks/useMoneyPremiumVaultRate';
 
@@ -128,6 +130,12 @@ jest.mock('../../UI/Money/hooks/useMoneyAccountInterest', () => ({
   __esModule: true,
   default: jest.fn(),
   useMoneyAccountSinceInceptionInterest: jest.fn(),
+}));
+
+const mockUseMoneyAccountBalance = jest.mocked(useMoneyAccountBalance);
+jest.mock('../../UI/Money/hooks/useMoneyAccountBalance', () => ({
+  __esModule: true,
+  default: jest.fn(),
 }));
 
 const mockUseMoneyPremiumVaultRate = jest.mocked(useMoneyPremiumVaultRate);
@@ -293,6 +301,10 @@ describe('ProHub', () => {
       model: ACTIVE_MEMBERSHIP_BANNER,
       subscription: undefined,
     });
+    mockUseMoneyAccountBalance.mockReturnValue({
+      totalFiatFormatted: '$948.86',
+      tokenTotal: new BigNumber('948.86'),
+    } as ReturnType<typeof useMoneyAccountBalance>);
   });
 
   // ── Access guard ───────────────────────────────────────────────────────────
@@ -538,49 +550,140 @@ describe('ProHub', () => {
       expect(managePlansButton).toBeOnTheScreen();
     });
 
-    it('renders the benefit cards and no banner for a membership without an alert', () => {
+    it('renders the benefit rows and no banner for a membership without an alert', () => {
       const { getByTestId, queryByTestId } = renderProHub();
 
-      const moneyCard = ProHubTestIds.BENEFIT_CARD('money');
-      const cardCard = ProHubTestIds.BENEFIT_CARD('card');
+      const moneyRow = ProHubTestIds.BENEFIT_ROW('money');
+      const cardRow = ProHubTestIds.BENEFIT_ROW('card');
 
       expect(queryByTestId(ProHubTestIds.MEMBERSHIP_BANNER)).toBeNull();
       expect(getByTestId(ProHubTestIds.YOUR_BENEFITS_TITLE)).toHaveTextContent(
         strings('pro_hub.your_benefits.title'),
       );
-      expect(getByTestId(`${moneyCard}-title`)).toHaveTextContent(
+      expect(getByTestId(`${moneyRow}-title`)).toHaveTextContent(
         strings('pro_hub.your_benefits.money'),
       );
-      expect(getByTestId(`${moneyCard}-rate`)).toHaveTextContent(
+      expect(getByTestId(`${moneyRow}-header-label`)).toHaveTextContent(
         strings('pro_hub.your_benefits.apy', { apy: '4.1%' }),
       );
-      expect(getByTestId(`${moneyCard}-earnings`)).toHaveTextContent('+$12.50');
-      expect(getByTestId(`${cardCard}-title`)).toHaveTextContent(
+      expect(getByTestId(`${moneyRow}-used`)).toHaveTextContent('$948.86');
+      expect(getByTestId(`${moneyRow}-trailing`)).toHaveTextContent(
+        strings('pro_hub.your_benefits.earned', { amount: '+$12.50' }),
+      );
+      expect(getByTestId(`${cardRow}-title`)).toHaveTextContent(
         strings('pro_hub.your_benefits.card'),
       );
-      expect(getByTestId(`${cardCard}-rate`)).toHaveTextContent(
+      expect(getByTestId(`${cardRow}-header-label`)).toHaveTextContent(
         strings('pro_hub.your_benefits.back', {
           rate: `${MOCK_PRO_HUB_STATS.musdBackRate}%`,
         }),
       );
-      expect(getByTestId(`${cardCard}-earnings`)).toHaveTextContent(
-        MOCK_PRO_HUB_STATS.musdBack,
-      );
-      expect(queryByTestId(`${cardCard}-lock`)).toBeNull();
+      // Mock card earnings are zero, so no earned label shows.
+      expect(queryByTestId(`${cardRow}-trailing`)).toBeNull();
     });
 
-    it('shows a lock instead of the card earnings while a provisional free trial is still funding', () => {
-      const { getByTestId, queryByTestId } = renderProHub({
+    it('shows how much to add so the membership pays for itself', () => {
+      const { getByTestId } = renderProHub();
+
+      // 4.1% APY: break-even is $1,511. Balance is $948.86.
+      expect(getByTestId(ProHubTestIds.MONEY_UPSELL)).toHaveTextContent(
+        'Your membership could pay for itself if you add +$562.14 to your Money account',
+      );
+    });
+
+    it('opens the add money sheet when the money message is pressed', () => {
+      const { getByTestId } = renderProHub();
+
+      fireEvent.press(getByTestId(ProHubTestIds.MONEY_UPSELL));
+
+      expect(mockNavigate).toHaveBeenCalledWith(Routes.MONEY.MODALS.ROOT, {
+        screen: Routes.MONEY.MODALS.ADD_MONEY_SHEET,
+      });
+    });
+
+    it('uses the fallback APY for the money message when the live APY is zero', () => {
+      mockUseMoneyPremiumVaultRate.mockReturnValue({
+        vaultRateQuery: { data: undefined },
+        rate: '0',
+        ratePercent: 0,
+        ratePercentFormatted: '0%',
+      } as ReturnType<typeof useMoneyPremiumVaultRate>);
+
+      const { getByTestId } = renderProHub();
+
+      // 7% fallback APY: break-even is $885. Balance is $948.86, so it earns.
+      expect(getByTestId(ProHubTestIds.MONEY_UPSELL)).toHaveTextContent(
+        /You could earn \+\$\d[\d,]*\.\d{2}\/m if you add your idle stablecoins/,
+      );
+    });
+
+    it('hides the money message while the balance loads', () => {
+      mockUseMoneyAccountBalance.mockReturnValue({
+        totalFiatFormatted: undefined,
+        tokenTotal: undefined,
+      } as ReturnType<typeof useMoneyAccountBalance>);
+
+      const { queryByTestId } = renderProHub();
+
+      expect(queryByTestId(ProHubTestIds.MONEY_UPSELL)).toBeNull();
+    });
+
+    it('shows $12,000 available on the card row for an annual plan', () => {
+      const { getByTestId } = renderProHub();
+
+      expect(
+        getByTestId(`${ProHubTestIds.BENEFIT_ROW('card')}-used`),
+      ).toHaveTextContent('$12,000 available');
+    });
+
+    it('shows $1,000 available on the card row for a monthly plan', () => {
+      const { getByTestId } = renderProHub({
+        subscriptions: [
+          createPlusSubscription(
+            SUBSCRIPTION_STATUSES.active,
+            undefined,
+            RECURRING_INTERVALS.month,
+          ),
+        ],
+      });
+
+      expect(
+        getByTestId(`${ProHubTestIds.BENEFIT_ROW('card')}-used`),
+      ).toHaveTextContent('$1,000 available');
+    });
+
+    it('fills the money bar when the Money account holds funds', () => {
+      const { getByTestId } = renderProHub();
+
+      expect(
+        getByTestId(`${ProHubTestIds.BENEFIT_ROW('money')}-progress-fill`),
+      ).toHaveStyle({ width: '100%' });
+    });
+
+    it('leaves the money bar empty and hides the balance when there are no funds', () => {
+      mockUseMoneyAccountBalance.mockReturnValue({
+        totalFiatFormatted: undefined,
+        tokenTotal: new BigNumber(0),
+      } as ReturnType<typeof useMoneyAccountBalance>);
+
+      const { getByTestId, queryByTestId } = renderProHub();
+      const moneyRow = ProHubTestIds.BENEFIT_ROW('money');
+
+      expect(getByTestId(`${moneyRow}-progress-fill`)).toHaveStyle({
+        width: '0%',
+      });
+      expect(queryByTestId(`${moneyRow}-used`)).toBeNull();
+    });
+
+    it('shows a locked label on the card row while a provisional free trial is still funding', () => {
+      const { getByTestId } = renderProHub({
         status: SUBSCRIPTION_STATUSES.provisional,
         trialPeriodDays: 14,
       });
 
-      const cardCard = ProHubTestIds.BENEFIT_CARD('card');
-      const lock = getByTestId(`${cardCard}-lock`);
-
-      expect(lock).toBeOnTheScreen();
-      expect(getByTestId(cardCard)).toContainElement(lock);
-      expect(queryByTestId(`${cardCard}-earnings`)).toBeNull();
+      expect(
+        getByTestId(`${ProHubTestIds.BENEFIT_ROW('card')}-trailing`),
+      ).toHaveTextContent(strings('pro_hub.musd_back_locked'));
       expect(
         getByTestId(ProHubTestIds.UNLOCK_MORE_VALUE_DESCRIPTION),
       ).toHaveTextContent(
@@ -588,21 +691,15 @@ describe('ProHub', () => {
       );
     });
 
-    it('shows a lock instead of the card earnings during a free trial', () => {
-      const { getByTestId, queryByTestId } = renderProHub({ isTrialing: true });
+    it('shows a locked label on the card row during a free trial', () => {
+      const { getByTestId } = renderProHub({ isTrialing: true });
 
-      const cardCard = ProHubTestIds.BENEFIT_CARD('card');
-      const lock = getByTestId(`${cardCard}-lock`);
-
-      expect(lock).toBeOnTheScreen();
-      expect(lock).toHaveProp(
-        'accessibilityLabel',
-        strings('pro_hub.musd_back_locked'),
-      );
-      expect(queryByTestId(`${cardCard}-earnings`)).toBeNull();
+      expect(
+        getByTestId(`${ProHubTestIds.BENEFIT_ROW('card')}-trailing`),
+      ).toHaveTextContent(strings('pro_hub.musd_back_locked'));
     });
 
-    it('shows placeholders while premium interest and vault rate are unavailable', () => {
+    it('shows a placeholder APY and no earned label while premium interest and vault rate are unavailable', () => {
       mockUseMoneyPremiumAccountInterest.mockReturnValue({
         sinceInceptionQuery: { data: undefined },
         sinceInceptionInterest: '$0.00',
@@ -614,47 +711,48 @@ describe('ProHub', () => {
         ratePercentFormatted: undefined,
       } as ReturnType<typeof useMoneyPremiumVaultRate>);
 
-      const { getByTestId } = renderProHub();
-      const moneyCard = ProHubTestIds.BENEFIT_CARD('money');
+      const { getByTestId, queryByTestId } = renderProHub();
+      const moneyRow = ProHubTestIds.BENEFIT_ROW('money');
 
-      expect(getByTestId(`${moneyCard}-rate`)).toHaveTextContent(
+      expect(getByTestId(`${moneyRow}-header-label`)).toHaveTextContent(
         strings('pro_hub.your_benefits.apy', { apy: '—' }),
       );
-      // A zero amount shows without a plus sign.
-      expect(getByTestId(`${moneyCard}-earnings`)).toHaveTextContent(
-        /^\$0\.00$/,
-      );
+      // A zero amount has nothing earned to show.
+      expect(queryByTestId(`${moneyRow}-trailing`)).toBeNull();
       expect(getByTestId(ProHubTestIds.HERO_VALUE)).toHaveTextContent(
         /^\$0\.00$/,
       );
     });
 
-    it('shows premium plus base interest on the hero and the money card', () => {
+    it('shows premium plus base interest on the hero and the money row', () => {
       mockUseMoneyAccountSinceInceptionInterest.mockReturnValue({
         data: { interest_earned_usd: '2.5' },
         isError: false,
       } as ReturnType<typeof useMoneyAccountSinceInceptionInterest>);
 
       const { getByTestId } = renderProHub();
-      const moneyCard = ProHubTestIds.BENEFIT_CARD('money');
+      const moneyRow = ProHubTestIds.BENEFIT_ROW('money');
 
       expect(getByTestId(ProHubTestIds.HERO_VALUE)).toHaveTextContent(
         '+$15.00',
       );
-      expect(getByTestId(`${moneyCard}-earnings`)).toHaveTextContent('+$15.00');
+      expect(getByTestId(`${moneyRow}-trailing`)).toHaveTextContent(
+        strings('pro_hub.your_benefits.earned', { amount: '+$15.00' }),
+      );
     });
 
-    it('shows an em dash for interest when base-vault interest failed', () => {
+    it('shows an em dash on the hero and no earned label when base-vault interest failed', () => {
       mockUseMoneyAccountSinceInceptionInterest.mockReturnValue({
         data: undefined,
         isError: true,
       } as ReturnType<typeof useMoneyAccountSinceInceptionInterest>);
 
-      const { getByTestId } = renderProHub();
-      const moneyCard = ProHubTestIds.BENEFIT_CARD('money');
+      const { getByTestId, queryByTestId } = renderProHub();
 
       expect(getByTestId(ProHubTestIds.HERO_VALUE)).toHaveTextContent('—');
-      expect(getByTestId(`${moneyCard}-earnings`)).toHaveTextContent('—');
+      expect(
+        queryByTestId(`${ProHubTestIds.BENEFIT_ROW('money')}-trailing`),
+      ).toBeNull();
     });
 
     it('renders an active plan without a membership alert', () => {
@@ -1019,13 +1117,13 @@ describe('ProHub', () => {
         Routes.PRO_HUB.MEMBERSHIP_VALUE,
       ],
       [
-        'Money benefit card',
-        ProHubTestIds.BENEFIT_CARD('money'),
+        'Money benefit row',
+        `${ProHubTestIds.BENEFIT_ROW('money')}-link`,
         Routes.PRO_HUB.MONEY_EARNINGS,
       ],
       [
-        'Card benefit card',
-        ProHubTestIds.BENEFIT_CARD('card'),
+        'Card benefit row',
+        `${ProHubTestIds.BENEFIT_ROW('card')}-link`,
         Routes.PRO_HUB.CARD_EARNINGS,
       ],
       [

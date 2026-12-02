@@ -133,7 +133,7 @@ const PaymentFailedSheet = ({ onClose }: PaymentFailedSheetProps) => {
           </Box>
           <BottomSheetFooter
             primaryButtonProps={primaryButtonProps}
-            twClassName="pt-6"
+            className="pt-6"
           />
         </BottomSheet>
       </GestureHandlerRootView>

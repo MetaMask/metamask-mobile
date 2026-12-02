@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect } from 'react';
+import React, { useCallback, useEffect, useMemo } from 'react';
 import { AccessibilityInfo, RefreshControl, ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
@@ -23,6 +23,8 @@ import type { AppNavigationProp } from '../../../core/NavigationService/types';
 import { ProHubTestIds } from './ProHub.testIds';
 import {
   ALSO_INCLUDED_ITEMS,
+  CARD_SPEND_ALLOWANCE_USD,
+  MOCK_MONEY_UPSELL,
   MOCK_PRO_HUB_STATS,
   TRADE_ALLOWANCE_ROUTES,
   type ProHubDetailRoute,
@@ -30,10 +32,17 @@ import {
 } from './ProHub.constants';
 import AlsoIncludedRow from './components/AlsoIncludedRow';
 import MembershipBanner from './components/MembershipBanner';
-import BenefitCard from './components/BenefitCard';
+import BenefitRow from './components/BenefitRow';
+import MoneyUpsellMessage, {
+  getMoneyUpsell,
+} from './components/MoneyUpsellMessage';
 import MembershipHero from './components/MembershipHero';
 import MembershipStatusPill from './components/MembershipStatusPill';
-import { formatSignedEarnings, hasPositiveEarnings } from './ProHub.utils';
+import {
+  formatSignedEarnings,
+  formatWholeUsd,
+  hasPositiveEarnings,
+} from './ProHub.utils';
 import { MembershipAlertAction } from './components/MembershipBanner/MembershipBanner.utils';
 import { useMembershipBannerModel } from './hooks/useMembershipBannerModel';
 import { useResumeMembership } from './hooks/useResumeMembership';
@@ -51,6 +60,7 @@ import {
   selectIsMoneyAccountPlusTrialing,
 } from '../../../selectors/subscriptionController';
 import { selectGlassHeadersEnabled } from '../../../selectors/featureFlagController/glassHeaders';
+import useMoneyAccountBalance from '../../UI/Money/hooks/useMoneyAccountBalance';
 import useMoneyPremiumVaultRate from '../../UI/Money/hooks/useMoneyPremiumVaultRate';
 import UnlockMoreValue from './components/UnlockMoreValue';
 import MemberPricingOnTrades from './components/MemberPricingOnTrades';
@@ -85,8 +95,45 @@ const ProHub = () => {
   // Dev builds always show the card section so any account can test it.
   const showUnlockMoreValue = isAnnual || __DEV__;
   const totalInterest = useProHubTotalEarnings();
-  const { ratePercentFormatted } = useMoneyPremiumVaultRate();
+  const { ratePercentFormatted, ratePercent } = useMoneyPremiumVaultRate();
   const moneyBalanceApy = ratePercentFormatted ?? '—';
+  const { totalFiatFormatted: moneyBalanceFormatted, tokenTotal } =
+    useMoneyAccountBalance();
+  // The bar has no stablecoin total to compare with yet, so it is full when
+  // the Money account holds funds and empty when it does not.
+  const moneyProgressPercent = tokenTotal?.gt(0) ? 100 : 0;
+  const hasMoneyEarnings = hasPositiveEarnings(totalInterest);
+  const moneyUpsell = useMemo(
+    () =>
+      getMoneyUpsell({
+        moneyBalance: tokenTotal?.toNumber(),
+        stablecoinsElsewhere: MOCK_MONEY_UPSELL.stablecoinsElsewhere,
+        // The live APY can be zero or missing, which has no break-even.
+        apyPercent:
+          ratePercent !== undefined && ratePercent > 0
+            ? ratePercent
+            : MOCK_MONEY_UPSELL.fallbackApyPercent,
+        membershipAnnualPrice: MOCK_MONEY_UPSELL.membershipAnnualPrice,
+      }),
+    [ratePercent, tokenTotal],
+  );
+  const hasCardEarnings = hasPositiveEarnings(MOCK_PRO_HUB_STATS.musdBack);
+  // The card allowance is $1,000 on a monthly plan and $12,000 on an annual plan.
+  const cardAvailable = strings('pro_hub.member_pricing.available_currency', {
+    amount: formatWholeUsd(
+      isAnnual
+        ? CARD_SPEND_ALLOWANCE_USD.annual
+        : CARD_SPEND_ALLOWANCE_USD.monthly,
+    ),
+  });
+  let cardTrailing: string | undefined;
+  if (isTrialing) {
+    cardTrailing = strings('pro_hub.musd_back_locked');
+  } else if (hasCardEarnings) {
+    cardTrailing = strings('pro_hub.your_benefits.earned', {
+      amount: formatSignedEarnings(MOCK_PRO_HUB_STATS.musdBack),
+    });
+  }
   // Same settled flag as the Orange row. Access can already be Subscriber
   // from a leftover entitlement while the subscriptions refetch is in flight.
   const entry = resolveMoneyAccountPlusEntry({
@@ -142,6 +189,12 @@ const ProHub = () => {
     (id: TradeAllowanceId) => handleOpenDetail(TRADE_ALLOWANCE_ROUTES[id]),
     [handleOpenDetail],
   );
+
+  const handleMoneyUpsellPress = useCallback(() => {
+    navigation.navigate(Routes.MONEY.MODALS.ROOT, {
+      screen: Routes.MONEY.MODALS.ADD_MONEY_SHEET,
+    });
+  }, [navigation]);
 
   const handleManageMembership = useCallback(() => {
     navigation.navigate(Routes.PRO_HUB.MEMBERSHIP);
@@ -284,7 +337,7 @@ const ProHub = () => {
             </>
           )}
 
-          <Box className="gap-y-8" testID={ProHubTestIds.YOUR_BENEFITS_SECTION}>
+          <Box testID={ProHubTestIds.YOUR_BENEFITS_SECTION}>
             <Box className="gap-y-6">
               <Text
                 variant={TextVariant.HeadingLg}
@@ -294,34 +347,48 @@ const ProHub = () => {
               >
                 {strings('pro_hub.your_benefits.title')}
               </Text>
-              <Box flexDirection={BoxFlexDirection.Row} className="gap-x-4">
-                <BenefitCard
+              <Box className="gap-y-8">
+                <BenefitRow
                   title={strings('pro_hub.your_benefits.money')}
-                  rate={strings('pro_hub.your_benefits.apy', {
+                  headerLabel={strings('pro_hub.your_benefits.apy', {
                     apy: moneyBalanceApy,
                   })}
-                  earnings={formatSignedEarnings(totalInterest)}
-                  hasEarnings={hasPositiveEarnings(totalInterest)}
+                  progressPercent={moneyProgressPercent}
+                  used={moneyBalanceFormatted}
+                  trailing={
+                    hasMoneyEarnings
+                      ? strings('pro_hub.your_benefits.earned', {
+                          amount: formatSignedEarnings(totalInterest),
+                        })
+                      : undefined
+                  }
+                  footnote={
+                    moneyUpsell ? (
+                      <MoneyUpsellMessage
+                        model={moneyUpsell}
+                        onPress={handleMoneyUpsellPress}
+                        testID={ProHubTestIds.MONEY_UPSELL}
+                      />
+                    ) : undefined
+                  }
                   onPress={handleOpenMoneyEarnings}
-                  testID={ProHubTestIds.BENEFIT_CARD('money')}
+                  testID={ProHubTestIds.BENEFIT_ROW('money')}
                 />
-                <BenefitCard
+                <BenefitRow
                   title={strings('pro_hub.your_benefits.card')}
-                  rate={strings('pro_hub.your_benefits.back', {
+                  headerLabel={strings('pro_hub.your_benefits.back', {
                     rate: formatPercent(MOCK_PRO_HUB_STATS.musdBackRate),
                   })}
-                  earnings={formatSignedEarnings(MOCK_PRO_HUB_STATS.musdBack)}
-                  hasEarnings={hasPositiveEarnings(MOCK_PRO_HUB_STATS.musdBack)}
-                  isLocked={isTrialing}
-                  isFlipped
-                  lockLabel={strings('pro_hub.musd_back_locked')}
+                  progressPercent={0}
+                  used={isTrialing ? undefined : cardAvailable}
+                  trailing={cardTrailing}
+                  trailingTone={isTrialing ? 'alternative' : 'success'}
                   onPress={handleOpenCardEarnings}
-                  testID={ProHubTestIds.BENEFIT_CARD('card')}
+                  testID={ProHubTestIds.BENEFIT_ROW('card')}
                 />
+                <MemberPricingOnTrades onItemPress={handleOpenTradeAllowance} />
               </Box>
             </Box>
-
-            <MemberPricingOnTrades onItemPress={handleOpenTradeAllowance} />
           </Box>
 
           <Box className="mb-8 mt-11">

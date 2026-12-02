@@ -196,7 +196,7 @@ describe('SuccessErrorSheet', () => {
       <SuccessErrorSheet route={route} />,
     );
 
-    expect(UNSAFE_getByType(BottomSheetFooter).props.twClassName).toBe(
+    expect(UNSAFE_getByType(BottomSheetFooter).props.className).toBe(
       'flex-row-reverse',
     );
     expect(

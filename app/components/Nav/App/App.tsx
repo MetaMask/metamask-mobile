@@ -38,6 +38,7 @@ import {
   fullScreenModalSlideFromBottomNativeOptions,
   slideFromRightNativeOptions,
   transparentModalScreenOptions,
+  transparentModalStackOptions,
 } from '../../../constants/navigation/clearStackNavigatorOptions';
 import ModalConfirmation from '../../../component-library/components/Modals/ModalConfirmation';
 import Toast, {
@@ -196,6 +197,7 @@ import {
   PrioritySupport,
   TransactionProtection,
 } from '../../Views/ProHub/screens/ProHubDetail';
+import { MoneyModalGateway } from '../../UI/Money/routes';
 
 const NativeStack = createNativeStackNavigator();
 
@@ -1455,6 +1457,15 @@ const AppFlow = () => {
           component={TransactionProtection}
         />
       </NativeStack.Group>
+      {/* Pro Hub is a root screen. Money sheets live in the main navigator, so
+          opening one from the hub would leave the hub. This copy opens the sheet
+          over the hub instead. Screens inside the main navigator still use
+          their own copy. */}
+      <NativeStack.Screen
+        name={Routes.MONEY.MODALS.ROOT}
+        component={MoneyModalGateway}
+        options={transparentModalStackOptions}
+      />
       <NativeStack.Screen
         name={Routes.AGENTIC_CLI_DASHBOARD_WEBVIEW.CONFIRM}
         component={AgenticCliDashboardWebview}
