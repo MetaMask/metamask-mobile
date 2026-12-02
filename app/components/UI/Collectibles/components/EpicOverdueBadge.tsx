@@ -39,7 +39,7 @@ export function EpicOverdueBadge({ code, value, ratio }: Props) {
       <CapsuleGlass className="h-6 flex-row items-center gap-0.5 px-2">
         <Text style={[styles.label, { color }]}>{label}</Text>
         {Array.from({ length: flameCount }, (_, i) => (
-          <FireFillSvg key={i} width={12} height={12} color={color} />
+          <FireFillSvg key={i} width={12} height={12} color={color} name="fire-fill" />
         ))}
       </CapsuleGlass>
     </View>

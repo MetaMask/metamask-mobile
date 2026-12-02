@@ -59,6 +59,7 @@ export function PackOpensBadge({
             width={12}
             height={12}
             color={colors.warning.default}
+            name="fire-fill"
             testID={collectiblesTestIds.flame(code)}
           />
         )}
