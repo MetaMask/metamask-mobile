@@ -347,9 +347,6 @@ export function applyMoneyAccountOverride(
     TransactionType.predictWithdraw,
   ]);
   const isWithdraw = isTransactionPayWithdraw(transactionMeta);
-  const isMoneyAccountDeposit = hasTransactionType(transactionMeta, [
-    TransactionType.moneyAccountDeposit,
-  ]);
 
   Engine.context.TransactionPayController.setTransactionConfig(
     transactionId,
@@ -360,9 +357,6 @@ export function applyMoneyAccountOverride(
       }
       if (!isWithdraw && moneyAccountAddress) {
         config.refundTo = moneyAccountAddress as Hex;
-      }
-      if (!isWithdraw && !isMoneyAccountDeposit && config.isMaxAmount) {
-        config.isMaxAmount = false;
       }
     },
   );
@@ -412,10 +406,7 @@ export function payBalanceUsd(amount: number | undefined): string {
  * Amounts already within two decimals are returned as-is, so keypad input
  * renders exactly as typed and a mid-edit `12.` is never rewritten to `12.00`.
  */
-export function formatAmountForDisplay(
-  amountFiat: string,
-  roundingMode: BigNumber.RoundingMode = BigNumber.ROUND_DOWN,
-): string {
+export function formatAmountForDisplay(amountFiat: string): string {
   const separatorIndex = amountFiat.search(/[.,]/u);
 
   if (separatorIndex === -1) {
@@ -430,5 +421,5 @@ export function formatAmountForDisplay(
 
   const value = new BigNumber(amountFiat.replace(',', '.'));
 
-  return value.isFinite() ? value.toFixed(2, roundingMode) : amountFiat;
+  return value.isFinite() ? value.toFixed(2, BigNumber.ROUND_DOWN) : amountFiat;
 }
