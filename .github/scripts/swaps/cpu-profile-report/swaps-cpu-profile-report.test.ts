@@ -302,11 +302,15 @@ describe('buildFullReport', () => {
         devices: [],
         audits: { 'ETH swap': auditResult },
       });
-    expect(markdown({ text: '| Metric | Value |' })).toContain(
-      'p90 40ms.\n\n#### AI audit\n\n| Metric | Value |\n',
+    expect(
+      markdown({
+        text: 'Found 1 issue(s) in <BridgeView>.\n## Fixes\n| A | B |',
+      }),
+    ).toContain(
+      'p90 40ms.\n\n<details><summary>AI audit: Found 1 issue(s) in &lt;BridgeView&gt;.</summary>\n\nFound 1 issue(s) in <BridgeView>.\n**Fixes**\n| A | B |\n\n</details>\n',
     );
     expect(markdown({ error: 'LiteLLM 529: <overloaded>' })).toContain(
-      '#### AI audit\n\nAI audit unavailable: LiteLLM 529: &lt;overloaded&gt;.\n',
+      'p90 40ms.\n\nAI audit unavailable: LiteLLM 529: &lt;overloaded&gt;.\n',
     );
   });
 });

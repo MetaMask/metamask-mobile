@@ -349,13 +349,18 @@ export function buildFullReport(scenarios, options) {
       `- Swaps own time: median ${formatMs(own.median)}, p90 ${formatMs(own.p90)}.`,
     );
     const audit = options.audits?.[label];
-    if (audit) {
+    if (audit?.text) {
       lines.push(
         '',
-        '#### AI audit',
+        `<details><summary>AI audit: ${escapeSlack(auditOutcome(audit.text) ?? 'details')}</summary>`,
         '',
-        audit.text ?? `AI audit unavailable: ${escapeMd(audit.error)}.`,
+        // Headings in the reply would read as sections of the report itself.
+        audit.text.replace(/^#{1,6}\s+(.+)$/gm, '**$1**'),
+        '',
+        '</details>',
       );
+    } else if (audit) {
+      lines.push('', `AI audit unavailable: ${escapeMd(audit.error)}.`);
     }
     for (const [field, title] of AREA_GROUPS) {
       lines.push(
