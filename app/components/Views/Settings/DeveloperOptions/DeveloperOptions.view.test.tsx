@@ -20,7 +20,8 @@ describeForPlatforms('DeveloperOptions watch-only section', () => {
   withWatchOnlyBuildEnabled();
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    createAccount.mockReset();
+    setSelectedAccountGroupByAccountId.mockReset();
     // The CV Engine has no watch-only service and none of the account tree
     // lookups the section uses after adding.
     Object.assign(Engine.context, {
