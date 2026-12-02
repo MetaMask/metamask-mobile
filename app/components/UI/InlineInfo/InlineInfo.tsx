@@ -40,15 +40,9 @@ export function InlineInfo({
   return (
     <>
       <Pressable onPress={open} accessibilityRole="button">
-        <Text
-          variant={variant}
-          style={{
-            textDecorationLine: 'underline',
-            textDecorationStyle: 'dotted',
-          }}
-        >
-          {children}
-        </Text>
+        <View className="self-start border-b border-dotted border-muted">
+          <Text variant={variant}>{children}</Text>
+        </View>
       </Pressable>
 
       {isOpen && (
