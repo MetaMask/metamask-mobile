@@ -350,18 +350,30 @@ export function buildFullReport(scenarios, options) {
     );
     const audit = options.audits?.[label];
     if (audit?.text) {
+      const outcome = auditOutcome(audit.text);
+      const [first, ...rest] = audit.text.trim().split('\n');
+      const body =
+        first.trim() === outcome ? rest.join('\n').trim() : audit.text;
       lines.push(
         '',
-        `<details><summary>AI audit: ${escapeSlack(auditOutcome(audit.text) ?? 'details')}</summary>`,
+        '#### AI audit',
+        '',
+        `<details><summary>${escapeSlack(outcome ?? 'Details')}</summary>`,
         '',
         // Headings in the reply would read as sections of the report itself.
-        audit.text.replace(/^#{1,6}\s+(.+)$/gm, '**$1**'),
+        body.replace(/^#{1,6}\s+(.+)$/gm, '**$1**'),
         '',
         '</details>',
       );
     } else if (audit) {
-      lines.push('', `AI audit unavailable: ${escapeMd(audit.error)}.`);
+      lines.push(
+        '',
+        '#### AI audit',
+        '',
+        `AI audit unavailable: ${escapeMd(audit.error)}.`,
+      );
     }
+    lines.push('', '#### Measurements');
     for (const [field, title] of AREA_GROUPS) {
       lines.push(
         '',

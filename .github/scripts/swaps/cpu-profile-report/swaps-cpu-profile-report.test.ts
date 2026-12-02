@@ -307,10 +307,10 @@ describe('buildFullReport', () => {
         text: 'Found 1 issue(s) in <BridgeView>.\n## Fixes\n| A | B |',
       }),
     ).toContain(
-      'p90 40ms.\n\n<details><summary>AI audit: Found 1 issue(s) in &lt;BridgeView&gt;.</summary>\n\nFound 1 issue(s) in <BridgeView>.\n**Fixes**\n| A | B |\n\n</details>\n',
+      'p90 40ms.\n\n#### AI audit\n\n<details><summary>Found 1 issue(s) in &lt;BridgeView&gt;.</summary>\n\n**Fixes**\n| A | B |\n\n</details>\n\n#### Measurements\n',
     );
     expect(markdown({ error: 'LiteLLM 529: <overloaded>' })).toContain(
-      'p90 40ms.\n\nAI audit unavailable: LiteLLM 529: &lt;overloaded&gt;.\n',
+      'p90 40ms.\n\n#### AI audit\n\nAI audit unavailable: LiteLLM 529: &lt;overloaded&gt;.\n\n#### Measurements\n',
     );
   });
 });
