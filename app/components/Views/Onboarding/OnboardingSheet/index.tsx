@@ -161,7 +161,7 @@ const OnboardingSheet = ({
           isDisabled={
             isSocialLoading && loadingProvider !== AuthConnection.Google
           }
-          contentWrapperProps={{ twClassName: 'gap-3' }}
+          contentWrapperProps={{ className: 'gap-3' }}
           style={tw.style('border border-muted', {
             backgroundColor: colors.text.default,
           })}
@@ -199,7 +199,7 @@ const OnboardingSheet = ({
           isDisabled={
             isSocialLoading && loadingProvider !== AuthConnection.Apple
           }
-          contentWrapperProps={{ twClassName: 'gap-3' }}
+          contentWrapperProps={{ className: 'gap-3' }}
           style={tw.style('border border-muted', {
             backgroundColor: colors.text.default,
           })}
@@ -228,7 +228,7 @@ const OnboardingSheet = ({
             isDisabled={
               isSocialLoading && loadingProvider !== AuthConnection.Telegram
             }
-            contentWrapperProps={{ twClassName: 'gap-3' }}
+            contentWrapperProps={{ className: 'gap-3' }}
             style={tw.style('border border-muted', {
               backgroundColor: colors.text.default,
             })}
