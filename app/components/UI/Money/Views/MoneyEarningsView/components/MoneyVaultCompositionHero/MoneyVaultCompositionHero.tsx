@@ -24,13 +24,16 @@ import { formatMarketAssetSymbol } from '../MoneyVaultCompositionMarketRow/Money
 import type { MoneyVaultCompositionHeroProps } from './MoneyVaultCompositionHero.types';
 import { MoneyVaultCompositionHeroTestIds } from './MoneyVaultCompositionHero.testIds';
 
+const isZeroApy = (estimatedApy: string | null): boolean =>
+  estimatedApy !== null && parseApy(estimatedApy) === 0;
+
 const formatApy = (estimatedApy: string | null): string => {
   if (estimatedApy === null) {
     return strings('money.earnings.unavailable');
   }
 
-  if (parseApy(estimatedApy) === 0) {
-    return '0% APY';
+  if (isZeroApy(estimatedApy)) {
+    return '—';
   }
 
   return `${formatPercentage(estimatedApy)} APY`;
@@ -53,7 +56,8 @@ const formatSupportingText = (
     {
       text: formatApy(component.estimated_total_annual_rate),
       color:
-        component.estimated_total_annual_rate === null
+        component.estimated_total_annual_rate === null ||
+        isZeroApy(component.estimated_total_annual_rate)
           ? TextColor.TextDefault
           : TextColor.SuccessDefault,
     },

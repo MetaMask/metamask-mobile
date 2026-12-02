@@ -56,7 +56,7 @@ describe('MoneyVaultCompositionHero', () => {
 
   it.each([
     [null, 'Unavailable'],
-    ['0', '0% APY'],
+    ['0', '—'],
   ])('formats %s APY as %s', (estimatedApy, expectedApy) => {
     const component = createComponent({
       estimated_total_annual_rate: estimatedApy,
@@ -87,6 +87,27 @@ describe('MoneyVaultCompositionHero', () => {
 
     expect(
       getAllByProps({ children: 'Unavailable' }).find(
+        (node) => node.props.color !== undefined,
+      )?.props.color,
+    ).toBe(TextColor.TextDefault);
+  });
+
+  it('renders zero APY as a dash with neutral text color', () => {
+    const component = createComponent({
+      estimated_total_annual_rate: '0',
+    });
+    const { getByText, UNSAFE_getAllByProps: getAllByProps } =
+      renderWithProvider(
+        <MoneyVaultCompositionHero
+          components={[component]}
+          activeComponentKey={component.component_key}
+          positionCount={1}
+        />,
+      );
+
+    expect(getByText('—')).toBeOnTheScreen();
+    expect(
+      getAllByProps({ children: '—' }).find(
         (node) => node.props.color !== undefined,
       )?.props.color,
     ).toBe(TextColor.TextDefault);
