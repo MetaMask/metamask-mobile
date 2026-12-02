@@ -25,7 +25,6 @@ import WalletActionsBottomSheet from '../../../page-objects/wallet/WalletActions
 import ActivitiesView from '../../../page-objects/Transactions/ActivitiesView.js';
 import ActivityDetails from '../../../page-objects/Transactions/ActivityDetails.js';
 import { setupRemoteFeatureFlagsMock } from '../../../api-mocking/helpers/remoteFeatureFlagsHelper.js';
-import { remoteFeatureFlagSocialV1 } from '../../../api-mocking/mock-responses/feature-flags-mocks.js';
 import { perpsDepositFlags } from '../../../api-mocking/mock-responses/pay/feature-flag-mocks.js';
 import { PERPS_DEPOSIT_MOCKS } from '../../../api-mocking/mock-responses/pay/perps-deposit-mocks.js';
 import { applyTokenHoldingsMocks } from '../../../api-mocking/mock-responses/pay/holdings-mocks.js';
@@ -65,11 +64,7 @@ appiumTest.describe(SmokeConfirmations('MM Pay - Perps deposit'), () => {
           restartDevice: true,
           disableLocalNodes: true,
           testSpecificMock: async (mockServer: Mockttp) => {
-            // Social V1 home slows wallet-home UI calls ~10x on CI; not under test here.
-            await setupRemoteFeatureFlagsMock(mockServer, {
-              ...perpsDepositFlags(),
-              ...remoteFeatureFlagSocialV1('control'),
-            });
+            await setupRemoteFeatureFlagsMock(mockServer, perpsDepositFlags());
             await applyTokenHoldingsMocks(mockServer, PERPS_HOLDINGS);
             await PERPS_DEPOSIT_MOCKS(mockServer);
           },
