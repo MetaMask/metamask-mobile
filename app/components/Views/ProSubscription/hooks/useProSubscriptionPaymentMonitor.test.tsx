@@ -162,6 +162,32 @@ describe('useProSubscriptionPaymentMonitor', () => {
     expect(result.current.paymentFailedSheetTransition).toBeNull();
   });
 
+  it.each([true, false])(
+    'updates only an open failed sheet when the plan ends (dismissed: %s)',
+    (dismissed) => {
+      status = SUBSCRIPTION_STATUSES.provisional;
+      const { rerender, result } = renderHook(() =>
+        useProSubscriptionPaymentMonitor(),
+      );
+      status = SUBSCRIPTION_STATUSES.pastDue;
+      rerender(undefined);
+      expect(result.current.paymentFailedSheetTransition).toBe(
+        ProvisionalPaymentTransition.Failed,
+      );
+      if (dismissed) {
+        act(() => result.current.closePaymentFailedSheet());
+      }
+
+      status = SUBSCRIPTION_STATUSES.canceled;
+      rerender(undefined);
+
+      expect(result.current.paymentFailedSheetTransition).toBe(
+        dismissed ? null : ProvisionalPaymentTransition.Ended,
+      );
+      expect(mockDismissPaymentToast).toHaveBeenCalledTimes(1);
+    },
+  );
+
   it('keeps watching when a provisional plan starts awaiting funds', () => {
     status = SUBSCRIPTION_STATUSES.provisional;
     const { rerender, result } = renderHook(() =>

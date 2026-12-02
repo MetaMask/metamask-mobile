@@ -143,12 +143,18 @@ export function useProSubscriptionPaymentMonitor(): {
       clearActivationToastDebt();
       dismissPaymentToast();
       setPaymentFailedSheetTransition(transition);
+    } else if (
+      paymentFailedSheetTransition === ProvisionalPaymentTransition.Failed &&
+      transition === ProvisionalPaymentTransition.Ended
+    ) {
+      setPaymentFailedSheetTransition(transition);
     }
   }, [
     activationToastOwed,
     dismissPaymentToast,
     isProvisional,
     ownsCheckout,
+    paymentFailedSheetTransition,
     sawProvisionalCheckout,
     showActiveToast,
     status,

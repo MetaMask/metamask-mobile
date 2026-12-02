@@ -82,7 +82,7 @@ const ProSubscription = () => {
   const [continueError, setContinueError] = useState<string | undefined>();
   const isContinuingRef = useRef(false);
   const continueAttemptRef = useRef(0);
-  const sawMembershipOnSuccessRef = useRef(false);
+  const sawCheckoutMembershipRef = useRef(false);
   const isMountedRef = useRef(true);
   const { showProcessingToast } = useProSubscriptionPaymentToasts();
 
@@ -143,17 +143,21 @@ const ProSubscription = () => {
   // A server-ended checkout can leave this route open on Success. Return to
   // Benefits because navigating to the already focused Join route is a no-op.
   useEffect(() => {
-    if (currentScreen !== ProSubscriptionScreen.Success) {
-      sawMembershipOnSuccessRef.current = false;
+    if (
+      !isCheckoutInProgress &&
+      currentScreen !== ProSubscriptionScreen.Success
+    ) {
+      sawCheckoutMembershipRef.current = false;
       return;
     }
     if (hasMembership) {
-      sawMembershipOnSuccessRef.current = true;
+      sawCheckoutMembershipRef.current = true;
       return;
     }
     if (
+      currentScreen === ProSubscriptionScreen.Success &&
       entry !== MoneyAccountPlusEntry.Disabled &&
-      sawMembershipOnSuccessRef.current
+      sawCheckoutMembershipRef.current
     ) {
       setCheckoutPlan(undefined);
       setIsCheckoutInProgress(false);
@@ -163,7 +167,7 @@ const ProSubscription = () => {
       setIsContinuing(false);
       setCurrentScreen(ProSubscriptionScreen.Benefits);
     }
-  }, [currentScreen, entry, hasMembership]);
+  }, [currentScreen, entry, hasMembership, isCheckoutInProgress]);
 
   const handleClose = useCallback(() => {
     navigation.goBack();

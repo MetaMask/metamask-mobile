@@ -599,6 +599,23 @@ describe('ProSubscription', () => {
       ).toBeOnTheScreen();
     });
 
+    it('returns to Benefits if membership appears and ends before checkout resolves', () => {
+      const { getByTestId, queryByTestId, rerender } = render(
+        <ProSubscription />,
+      );
+      fireEvent.press(getByTestId('mock-checkout-start'));
+      mockUseHasProMembership.mockReturnValue(true);
+      rerender(<ProSubscription />);
+      mockUseHasProMembership.mockReturnValue(false);
+      rerender(<ProSubscription />);
+
+      fireEvent.press(getByTestId('mock-benefits'));
+
+      expect(getByTestId('mock-benefits')).toBeOnTheScreen();
+      expect(queryByTestId('mock-success')).toBeNull();
+      expect(mockDispatch).not.toHaveBeenCalled();
+    });
+
     it('retains Success without a close button before membership state arrives', () => {
       const { getByTestId, queryByTestId } = render(<ProSubscription />);
 
