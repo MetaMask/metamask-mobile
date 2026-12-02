@@ -231,6 +231,10 @@ jest.mock('../../Views/NetworksManagement/NetworkDetailsView', () => () => (
   <MockView testID="mock-network-details" />
 ));
 jest.mock('../../Views/ProHub', () => () => <MockView testID="mock-pro-hub" />);
+jest.mock('../../UI/Money/routes', () => ({
+  ...jest.requireActual('../../UI/Money/routes'),
+  MoneyModalGateway: () => <MockView testID="mock-money-modal-gateway" />,
+}));
 jest.mock('../../Views/ProHub/screens/Membership', () => () => (
   <MockView testID="mock-pro-hub-membership" />
 ));
@@ -1856,6 +1860,19 @@ describe('App', () => {
 
       await waitFor(() => {
         expect(getByTestId('mock-pro-hub')).toBeTruthy();
+      });
+    });
+
+    it('registers the Money modal gateway at the root so Pro Hub can open it', async () => {
+      const routeState = {
+        index: 0,
+        routes: [{ name: Routes.MONEY.MODALS.ROOT }],
+      };
+
+      const { getByTestId } = renderAppAtRoute(routeState);
+
+      await waitFor(() => {
+        expect(getByTestId('mock-money-modal-gateway')).toBeTruthy();
       });
     });
 

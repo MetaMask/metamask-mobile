@@ -292,7 +292,7 @@ describe('TradeAllowanceRow', () => {
   });
 
   describe('after some use', () => {
-    it('shows the used amount with a plus sign and a matching bar', () => {
+    it('shows the used amount out of the allowance and a matching bar', () => {
       const { getByTestId } = renderTradeAllowanceRow({
         id: 'swaps',
         used: 310,
@@ -300,7 +300,7 @@ describe('TradeAllowanceRow', () => {
         kind: 'currency',
       });
 
-      expect(getValue(getByTestId)).toHaveTextContent('+$310');
+      expect(getValue(getByTestId)).toHaveTextContent('$310.00 / $500.00');
       expect(getValue(getByTestId)).not.toHaveTextContent(/available/);
       expect(getFill(getByTestId)).toEqual(
         expect.objectContaining({ width: '62%' }),
@@ -315,7 +315,7 @@ describe('TradeAllowanceRow', () => {
         kind: 'currency',
       });
 
-      expect(getValue(getByTestId)).toHaveTextContent('+$64.34');
+      expect(getValue(getByTestId)).toHaveTextContent('$64.34 / $500.00');
     });
 
     it('shows used predict trades with the singular label', () => {
@@ -326,7 +326,7 @@ describe('TradeAllowanceRow', () => {
         kind: 'count',
       });
 
-      expect(getValue(getByTestId, 'predict')).toHaveTextContent('+1 trade');
+      expect(getValue(getByTestId, 'predict')).toHaveTextContent('1 / 1 trade');
     });
 
     it('shows used predict trades with the plural label', () => {
@@ -337,7 +337,9 @@ describe('TradeAllowanceRow', () => {
         kind: 'count',
       });
 
-      expect(getValue(getByTestId, 'predict')).toHaveTextContent('+2 trades');
+      expect(getValue(getByTestId, 'predict')).toHaveTextContent(
+        '2 / 3 trades',
+      );
     });
 
     it('rounds fractional progress fill width to a whole percent', () => {
@@ -394,7 +396,7 @@ describe('TradeAllowanceRow', () => {
         MemberPricingOnTradesTestIds.PROGRESS('swaps'),
       );
 
-      expect(getValue(getByTestId)).toHaveTextContent('+$500');
+      expect(getValue(getByTestId)).toHaveTextContent('$500.00 / $500.00');
       expect(getFill(getByTestId)).toEqual(
         expect.objectContaining({ width: '100%' }),
       );
@@ -414,7 +416,7 @@ describe('TradeAllowanceRow', () => {
         exhausted: true,
       });
 
-      expect(getValue(getByTestId)).toHaveTextContent('+$500');
+      expect(getValue(getByTestId)).toHaveTextContent('$500.00 / $500.00');
       expect(getFill(getByTestId)).toEqual(
         expect.objectContaining({ width: '100%' }),
       );

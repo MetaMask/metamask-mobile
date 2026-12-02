@@ -11,6 +11,7 @@ import I18n from '../../../../locales/i18n';
 import {
   canResumeMembership,
   formatSignedEarnings,
+  formatWholeUsd,
   hasPositiveEarnings,
   formatSubscriptionPeriodEnd,
   getMembershipManageAction,
@@ -402,5 +403,20 @@ describe('isCancelBlocked', () => {
 
   it('is false when there is no subscription', () => {
     expect(isCancelBlocked(undefined)).toBe(false);
+  });
+});
+
+describe('formatWholeUsd', () => {
+  it('shows small amounts without separators', () => {
+    expect(formatWholeUsd(500)).toBe('$500');
+  });
+
+  it('groups thousands', () => {
+    expect(formatWholeUsd(1000)).toBe('$1,000');
+    expect(formatWholeUsd(12000)).toBe('$12,000');
+  });
+
+  it('rounds to whole dollars', () => {
+    expect(formatWholeUsd(1000.6)).toBe('$1,001');
   });
 });

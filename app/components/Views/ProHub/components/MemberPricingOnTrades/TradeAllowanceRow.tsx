@@ -1,36 +1,34 @@
 import React, { useMemo } from 'react';
-import {
-  Box,
-  BoxAlignItems,
-  BoxFlexDirection,
-  BoxJustifyContent,
-  Icon,
-  IconColor,
-  IconName,
-  IconSize,
-  Text,
-  TextColor,
-  TextVariant,
-} from '@metamask/design-system-react-native';
 import { strings } from '../../../../../../locales/i18n';
 import {
   TRADE_ALLOWANCE_KINDS,
   type TradeAllowanceItem,
 } from '../../ProHub.constants';
+import BenefitRow from '../BenefitRow';
 import { MemberPricingOnTradesTestIds } from './MemberPricingOnTrades.testIds';
 
 interface TradeAllowanceRowProps {
   item: TradeAllowanceItem;
 }
 
-/** Whole amounts show without cents, such as `$500`. Others keep two decimals. */
-const formatCurrencyAmount = (amount: number): string =>
-  strings('pro_hub.member_pricing.allowance_currency', {
-    amount: amount.toLocaleString('en-US', {
-      minimumFractionDigits: Number.isInteger(amount) ? 0 : 2,
-      maximumFractionDigits: 2,
-    }),
+/**
+ * Formats a USD amount. Unused rows show whole amounts without cents, such
+ * as `$500`. Used rows always show cents, such as `$240.86`.
+ */
+const formatCurrencyAmount = (
+  amount: number,
+  alwaysShowCents = false,
+): string => {
+  const fixed = amount.toFixed(2);
+  const [whole, cents] = fixed.split('.');
+  // Group digits by hand. Some JS engines ignore the locale in `toLocaleString`.
+  const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  const hasCents = alwaysShowCents || !Number.isInteger(amount);
+
+  return strings('pro_hub.member_pricing.allowance_currency', {
+    amount: hasCents ? `${grouped}.${cents}` : grouped,
   });
+};
 
 /** Amount spent this period. An exhausted meter counts as fully spent. */
 const getUsed = (item: TradeAllowanceItem): number =>
@@ -43,18 +41,22 @@ const getShownUsed = (item: TradeAllowanceItem): number =>
 const formatUsedValue = (item: TradeAllowanceItem): string => {
   const used = getShownUsed(item);
 
+  return item.kind === TRADE_ALLOWANCE_KINDS.CURRENCY
+    ? formatCurrencyAmount(used, true)
+    : String(used);
+};
+
+const formatTotalValue = (item: TradeAllowanceItem): string => {
   if (item.kind === TRADE_ALLOWANCE_KINDS.CURRENCY) {
-    return strings('pro_hub.member_pricing.used_currency', {
-      amount: formatCurrencyAmount(used),
-    });
+    return formatCurrencyAmount(item.allowance, true);
   }
 
   const countKey =
-    used === 1
-      ? 'pro_hub.member_pricing.used_count_one'
-      : 'pro_hub.member_pricing.used_count_other';
+    item.allowance === 1
+      ? 'pro_hub.member_pricing.total_count_one'
+      : 'pro_hub.member_pricing.total_count_other';
 
-  return strings(countKey, { count: used });
+  return strings(countKey, { count: item.allowance });
 };
 
 const formatAvailableValue = (item: TradeAllowanceItem): string => {
@@ -100,59 +102,21 @@ const calculateProgressPercent = (item: TradeAllowanceItem): number => {
 
 const TradeAllowanceRow = ({ item }: TradeAllowanceRowProps) => {
   const progressPercent = useMemo(() => calculateProgressPercent(item), [item]);
-  const labelKey = `pro_hub.member_pricing.${item.id}.label`;
-  const label = strings(labelKey);
+  const label = strings(`pro_hub.member_pricing.${item.id}.label`);
   const hasUsage = getUsed(item) > 0;
 
   return (
-    <Box className="gap-y-4" testID={MemberPricingOnTradesTestIds.ROW(item.id)}>
-      <Box
-        flexDirection={BoxFlexDirection.Row}
-        alignItems={BoxAlignItems.Center}
-        justifyContent={BoxJustifyContent.Between}
-      >
-        <Box
-          flexDirection={BoxFlexDirection.Row}
-          alignItems={BoxAlignItems.Center}
-          className="gap-x-1"
-        >
-          <Text variant={TextVariant.HeadingMd} color={TextColor.TextDefault}>
-            {label}
-          </Text>
-          <Icon
-            name={IconName.ArrowRight}
-            size={IconSize.Lg}
-            color={IconColor.IconAlternative}
-          />
-        </Box>
-        <Text
-          variant={TextVariant.HeadingSm}
-          color={hasUsage ? TextColor.SuccessDefault : TextColor.TextDefault}
-          testID={MemberPricingOnTradesTestIds.VALUE(item.id)}
-        >
-          {hasUsage ? formatUsedValue(item) : formatAvailableValue(item)}
-        </Text>
-      </Box>
-
-      <Box
-        className="h-3 overflow-hidden bg-muted"
-        testID={MemberPricingOnTradesTestIds.PROGRESS(item.id)}
-        accessible
-        accessibilityRole="progressbar"
-        accessibilityLabel={label}
-        accessibilityValue={{
-          min: 0,
-          max: item.allowance,
-          now: getShownUsed(item),
-        }}
-      >
-        <Box
-          className="h-full bg-icon-default"
-          style={{ width: `${progressPercent}%` }}
-          testID={MemberPricingOnTradesTestIds.PROGRESS_FILL(item.id)}
-        />
-      </Box>
-    </Box>
+    <BenefitRow
+      title={label}
+      progressPercent={progressPercent}
+      used={hasUsage ? formatUsedValue(item) : formatAvailableValue(item)}
+      total={hasUsage ? formatTotalValue(item) : undefined}
+      accessibilityRange={{ max: item.allowance, now: getShownUsed(item) }}
+      testID={MemberPricingOnTradesTestIds.ROW(item.id)}
+      progressTestID={MemberPricingOnTradesTestIds.PROGRESS(item.id)}
+      progressFillTestID={MemberPricingOnTradesTestIds.PROGRESS_FILL(item.id)}
+      usedTestID={MemberPricingOnTradesTestIds.VALUE(item.id)}
+    />
   );
 };
 
