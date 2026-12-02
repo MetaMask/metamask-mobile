@@ -12,7 +12,8 @@ name: Jest GitHub-hosted benchmark
 #     conclusion and the uploaded Jest JSON carry the result instead.
 #   - No coverage merge, SonarCloud or flakiness detection.
 #
-# Controlled by repo Actions variables (see .github/CONTRIBUTING.md):
+# To stop it, disable this workflow from the Actions tab. Optional repo Actions
+# variables:
 #   JEST_GITHUB_BENCHMARK         `off` disables it; anything else, or unset,
 #                                 runs it on every PR and merge queue run. A repo
 #                                 secret with the same name is read when the

@@ -55,17 +55,6 @@ The scheduled arm64 E2E APK build (`build-android-arm64-scheduled.yml`) previous
 
 A few short GitHub-hosted jobs stay on `ubuntu-latest` on purpose and do not follow `NAMESPACE_RUNNER_LINUX`: `get-requirements.yml`, `native-build-fingerprint`, `prepare-e2e-timings`, and `cleanup-ci-js-deps`.
 
-#### GitHub-hosted Jest benchmark
-
-`jest-github-hosted-benchmark.yml` is a temporary study. It runs the unit, component view and integration suites on `ubuntu-latest` alongside `ci.yml`, on PRs and in the merge queue, to compare them with the Namespace jobs for the same commit. It is advisory: its jobs are prefixed `[benchmark]`, are not part of `Check all jobs pass`, and a failing Jest step does not fail the job. It shares the org's GitHub-hosted concurrency limit with every other MetaMask repo; if that limit causes queueing elsewhere, turn it off.
-
-To stop it, anyone with write access can disable the workflow from the Actions tab (or `gh workflow disable jest-github-hosted-benchmark.yml`). For finer control:
-
-- `JEST_GITHUB_BENCHMARK` — `off` disables it; anything else, or unset, runs it on every PR and merge queue run. It is read as a repo variable first, then as a repo secret with the same name, for people who can manage secrets but not variables.
-- `JEST_GITHUB_BENCHMARK_SHARDS` — unit and view shard counts as `unit/view`. Defaults to `10/6`, the same as `ci.yml`.
-
-A manual dispatch always runs and accepts its own `shards` input.
-
 #### Rolling back
 
 - Everything back to the pre-migration routing: set `NAMESPACE_RUNNER_LINUX`, `NAMESPACE_RUNNER_ANDROID`, and `NAMESPACE_RUNNER_IOS` to `current` (or clear them). `NAMESPACE_RUNNER_PROVIDER=current` alone does nothing while those platform vars stay `namespace`.
