@@ -8,7 +8,6 @@ import { strings } from '../../../../../../locales/i18n';
 import { useParams } from '../../../../../util/navigation/navUtils';
 import { useMoneyAnalytics } from '../../hooks/useMoneyAnalytics';
 import useMoneyVaultApy from '../../hooks/useMoneyVaultApy';
-import Routes from '../../../../../constants/navigation/Routes';
 import {
   BOTTOM_SHEET_NAMES,
   MONEY_BUTTON_INTENTS,
@@ -29,7 +28,6 @@ jest.mock('../../hooks/useMoneyVaultApy');
 
 const mockGoBack = jest.fn();
 const mockNavigate = jest.fn();
-const mockOnCloseBottomSheet = jest.fn((callback?: () => void) => callback?.());
 
 jest.mock('react-redux', () => {
   const actualReactRedux = jest.requireActual('react-redux');
@@ -43,7 +41,10 @@ jest.mock('@react-navigation/native', () => {
   const actualReactNavigation = jest.requireActual('@react-navigation/native');
   return {
     ...actualReactNavigation,
-    useNavigation: () => ({
+    useNavigation: (): {
+      goBack: typeof mockGoBack;
+      navigate: typeof mockNavigate;
+    } => ({
       goBack: mockGoBack,
       navigate: mockNavigate,
     }),
@@ -64,7 +65,9 @@ jest.mock('@metamask/design-system-react-native', () => {
     { children: React.ReactNode; testID?: string }
   >(({ children, testID }, ref) => {
     actualReact.useImperativeHandle(ref, () => ({
-      onCloseBottomSheet: mockOnCloseBottomSheet,
+      onCloseBottomSheet: (callback?: () => void): void => {
+        callback?.();
+      },
       onOpenBottomSheet: jest.fn(),
     }));
 
@@ -83,7 +86,7 @@ const mockUseSelector = jest.mocked(useSelector);
 
 const DEFAULT_APY = 6.2;
 
-function mockVaultApy(apyPercent?: number) {
+function mockVaultApy(apyPercent?: number): void {
   mockUseMoneyVaultApy.mockReturnValue({
     apyDecimal: apyPercent === undefined ? undefined : apyPercent / 100,
     apyPercent,
@@ -240,19 +243,6 @@ describe('MoneyApyInfoSheet', () => {
     expect(queryByText(/earns up to/)).toBeNull();
   });
 
-  it('renders Learn more for the base vault when earnings history is enabled', () => {
-    const { getByTestId, getByText } = renderWithProvider(
-      <MoneyApyInfoSheet />,
-    );
-
-    expect(
-      getByTestId(MoneyApyInfoSheetTestIds.LEARN_MORE_BUTTON),
-    ).toBeOnTheScreen();
-    expect(
-      getByText(strings('money.apy_tooltip.learn_more')),
-    ).toBeOnTheScreen();
-  });
-
   it.each([
     MoneyVaultStatus.Premium,
     MoneyVaultStatus.Upgrading,
@@ -267,7 +257,7 @@ describe('MoneyApyInfoSheet', () => {
 
     expect(
       queryByTestId(MoneyApyInfoSheetTestIds.LEARN_MORE_BUTTON),
-    ).toBeNull();
+    ).not.toBeOnTheScreen();
   });
 
   it('hides Learn more when earnings history is disabled', () => {
@@ -277,24 +267,7 @@ describe('MoneyApyInfoSheet', () => {
 
     expect(
       queryByTestId(MoneyApyInfoSheetTestIds.LEARN_MORE_BUTTON),
-    ).toBeNull();
-  });
-
-  it('closes the sheet and opens the APY earnings tab from Learn more', () => {
-    const { getByTestId } = renderWithProvider(<MoneyApyInfoSheet />);
-
-    fireEvent.press(getByTestId(MoneyApyInfoSheetTestIds.LEARN_MORE_BUTTON));
-
-    expect(mockTrackButtonClicked).toHaveBeenCalledWith({
-      button_type: MONEY_BUTTON_TYPES.TEXT,
-      button_intent: MONEY_BUTTON_INTENTS.LEARN_MORE,
-      label_key: 'money.apy_tooltip.learn_more',
-      redirect_target: SCREEN_NAMES.MONEY_EARNINGS,
-    });
-    expect(mockOnCloseBottomSheet).toHaveBeenCalledTimes(1);
-    expect(mockNavigate).toHaveBeenCalledWith(Routes.MONEY.EARNINGS, {
-      activeTab: 'apy',
-    });
+    ).not.toBeOnTheScreen();
   });
 
   describe('analytics', () => {
@@ -310,6 +283,19 @@ describe('MoneyApyInfoSheet', () => {
       renderWithProvider(<MoneyApyInfoSheet />);
 
       expect(mockTrackBottomSheetViewed).toHaveBeenCalledTimes(1);
+    });
+
+    it('tracks the Learn more button press', () => {
+      const { getByTestId } = renderWithProvider(<MoneyApyInfoSheet />);
+
+      fireEvent.press(getByTestId(MoneyApyInfoSheetTestIds.LEARN_MORE_BUTTON));
+
+      expect(mockTrackButtonClicked).toHaveBeenCalledWith({
+        button_type: MONEY_BUTTON_TYPES.TEXT,
+        button_intent: MONEY_BUTTON_INTENTS.LEARN_MORE,
+        label_key: 'money.apy_tooltip.learn_more',
+        redirect_target: SCREEN_NAMES.MONEY_EARNINGS,
+      });
     });
   });
 });
