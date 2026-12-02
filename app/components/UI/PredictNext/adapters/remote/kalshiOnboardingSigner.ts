@@ -62,6 +62,27 @@ export interface OnboardingSigningContext {
   salt: string;
 }
 
+/**
+ * The signing context for one Kalshi pass.
+ *
+ * A blank token or a missing device key is not a context. Callers throw
+ * their own error, so the predict client and the engine signer keep the
+ * failures they already have.
+ *
+ * @param a2t - The cached Kalshi access token.
+ * @param key - The device key material, when the phone has one.
+ * @returns The context, or undefined when signing cannot start.
+ */
+export const toOnboardingSigningContext = (
+  a2t: string | null | undefined,
+  key: { publicKey: string; salt: string } | null | undefined,
+): OnboardingSigningContext | undefined => {
+  if (!a2t?.trim() || !key) {
+    return undefined;
+  }
+  return { a2t, deviceKey: key.publicKey, salt: key.salt };
+};
+
 export interface OnboardingSignerDependencies {
   sign: (message: Uint8Array) => Promise<Uint8Array>;
   requestId: () => string;
@@ -161,6 +182,105 @@ export const signOnboardingRequest = async (
     requestId,
     signatureInput: `${SIGNATURE_LABEL}=${params}`,
     signature: `${SIGNATURE_LABEL}=:${Buffer.from(raw).toString('base64')}:`,
+  };
+};
+
+/**
+ * The signed call in the shape the idOS relay takes: the upstream path, the
+ * headers Kalshi verifies and the exact signed body. The relay drops any other
+ * header, and refuses a body that was not signed as it is.
+ */
+export interface OnboardingRelayRequest {
+  path: string;
+  headers: Record<string, string>;
+  body: string;
+}
+
+/** Upstream path of the enrollment intent the relay forwards. */
+export const KALSHI_ENROLLMENT_INTENT_PATH =
+  '/trade-api/v2/isv/enrollment/intents';
+
+/** Upstream path of the email link the relay forwards. */
+export const KALSHI_USER_LINK_PATH = '/trade-api/v2/isv/users/link';
+
+/** Upstream path of the email-code check the relay forwards. */
+export const KALSHI_USER_LINK_VERIFY_PATH =
+  '/trade-api/v2/isv/users/link/verify';
+
+const signedPost = (
+  path: string,
+  body: string,
+  idempotencyKey: string,
+): OnboardingSignedRequest & { idempotencyKey: string } => ({
+  method: 'POST',
+  path,
+  query: '',
+  body,
+  idempotencyKey,
+});
+
+/**
+ * The enrollment intent. The relay accepts only the empty body.
+ *
+ * @param idempotencyKey - The key signed with this call.
+ * @returns The request both onboarding callers sign.
+ */
+export const buildEnrollmentIntentRequest = (
+  idempotencyKey: string,
+): OnboardingSignedRequest & { idempotencyKey: string } =>
+  signedPost(KALSHI_ENROLLMENT_INTENT_PATH, '', idempotencyKey);
+
+/**
+ * The email link. The body is `{"email":...}` with the email unchanged.
+ *
+ * @param email - The address Kalshi should link.
+ * @param idempotencyKey - The key signed with this call.
+ * @returns The request both onboarding callers sign.
+ */
+export const buildUserLinkRequest = (
+  email: string,
+  idempotencyKey: string,
+): OnboardingSignedRequest & { idempotencyKey: string } =>
+  signedPost(KALSHI_USER_LINK_PATH, JSON.stringify({ email }), idempotencyKey);
+
+/**
+ * The email-code check. The body is `{"code":...}` with the code unchanged.
+ *
+ * @param code - The code Kalshi sent.
+ * @param idempotencyKey - The key signed with this call.
+ * @returns The request both onboarding callers sign.
+ */
+export const buildUserLinkVerifyRequest = (
+  code: string,
+  idempotencyKey: string,
+): OnboardingSignedRequest & { idempotencyKey: string } =>
+  signedPost(
+    KALSHI_USER_LINK_VERIFY_PATH,
+    JSON.stringify({ code }),
+    idempotencyKey,
+  );
+
+/** Builds the relay's `SignedRequest` from one signed onboarding call. */
+export const buildOnboardingRelayRequest = (input: {
+  request: OnboardingSignedRequest & { idempotencyKey: string };
+  context: OnboardingSigningContext;
+  signature: OnboardingDeviceSignature;
+}): OnboardingRelayRequest => {
+  const { request, context, signature } = input;
+  return {
+    path: request.path,
+    headers: {
+      Authorization: `${TOKEN_SCHEME} ${context.a2t}`,
+      'Kalshi-Device-Key': context.deviceKey,
+      'Kalshi-Device-Key-Salt': context.salt,
+      'Kalshi-Device-Request-Id': signature.requestId,
+      'Content-Type': 'application/json',
+      'Content-Digest': onboardingContentDigest(request.body),
+      'Idempotency-Key': request.idempotencyKey,
+      'Signature-Input': signature.signatureInput,
+      Signature: signature.signature,
+    },
+    body: request.body,
   };
 };
 

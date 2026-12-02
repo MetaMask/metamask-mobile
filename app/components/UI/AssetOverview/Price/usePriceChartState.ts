@@ -36,6 +36,7 @@ import { useOHLCVRealtime } from '../../Charts/AdvancedChart/useOHLCVRealtime';
 import { createMAPickerNavDetails } from '../../Charts/AdvancedChart/MAPickerSheet';
 import {
   getMALabel,
+  applyMASelection,
   isMovingAverage,
 } from '../../Charts/AdvancedChart/indicatorRegistry';
 import { useNavigation } from '@react-navigation/native';
@@ -541,39 +542,25 @@ export const usePriceChartState = ({
         selectedMAs: [...activeIndicators].filter(isMovingAverage),
         onDone: (selected: string[]) => {
           setActiveIndicators((prev) => {
-            const next = new Set([...prev].filter((i) => !isMovingAverage(i)));
-            const previousMAs = [...prev].filter(isMovingAverage);
-            const selectedSet = new Set(selected);
-
-            selected.forEach((ma) => next.add(ma));
+            const { next, added, removed } = applyMASelection(prev, selected);
 
             // Track individual MA state changes
-            const allMAs = new Set([...previousMAs, ...selected]);
-
-            allMAs.forEach((ma) => {
-              const wasActive = previousMAs.includes(ma);
-              const isActive = selectedSet.has(ma);
-
-              // Only emit event if state changed
-              if (wasActive !== isActive) {
-                trackEvent(
-                  createEventBuilder(MetaMetricsEvents.CHART_INTERACTED)
-                    .addProperties({
-                      interaction_type: 'indicator_toggled',
-                      indicator_type: ma,
-                      indicator_action: isActive ? 'on' : 'off',
-                      indicators_active: [...next],
-                      chart_type:
-                        chartType === ChartType.Candles
-                          ? 'candlestick'
-                          : 'line',
-                    })
-                    .build(),
-                );
-              }
+            [...added, ...removed].forEach((ma) => {
+              trackEvent(
+                createEventBuilder(MetaMetricsEvents.CHART_INTERACTED)
+                  .addProperties({
+                    interaction_type: 'indicator_toggled',
+                    indicator_type: ma,
+                    indicator_action: added.includes(ma) ? 'on' : 'off',
+                    indicators_active: next,
+                    chart_type:
+                      chartType === ChartType.Candles ? 'candlestick' : 'line',
+                  })
+                  .build(),
+              );
             });
 
-            return next;
+            return new Set(next);
           });
         },
       }),
@@ -718,15 +705,23 @@ export const usePriceChartState = ({
   }, [wsEnabled, latestBar]);
 
   /**
-   * Historical prices with the last data point updated to the latest WS close
+   * Historical prices with the last data point replaced by the latest WS close
    * so the line chart end-dot moves in real time.
+   *
+   * `latestBar.timestamp` is the candle OPEN time (start of the bucket), while
+   * `latestBar.close` is the live price now. Plotting close at the open time
+   * moves the current price back by up to one interval (15m on 1D, 1d on 1M),
+   * which can land it before earlier history points and make the line go
+   * backward. Stamp it with the current time instead, never earlier than the
+   * last historical point.
    */
   const realtimePrices = useMemo(() => {
     if (chartType !== ChartType.Line || !latestBar || prices.length === 0)
       return prices;
+    const lastHistTs = Number(prices.at(-1)?.[0]);
     const updated = [...prices];
     updated[updated.length - 1] = [
-      String(latestBar.timestamp * 1000),
+      String(Math.max(lastHistTs, Date.now())),
       latestBar.close,
     ] as TokenPrice;
     return updated;
