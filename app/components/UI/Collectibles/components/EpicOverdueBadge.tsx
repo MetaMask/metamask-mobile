@@ -1,25 +1,12 @@
 import React from 'react';
 import { Text } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
 import { strings } from '../../../../../locales/i18n';
 import { useFormatters } from '../../../hooks/useFormatters';
 import { collectiblesTestIds } from '../Collectibles.testIds';
 import { getEpicHuntGaugeStyle } from '../utils/epicHuntGauge';
 import { CapsuleGlass } from '../../primitives/CapsuleGlass';
 import { View } from '../../primitives/View';
-
-const FIRE_ICON_SIZE = 12;
-
-function FireFill({ color }: { color: string }) {
-  return (
-    <Svg viewBox="0 0 256 256" width={FIRE_ICON_SIZE} height={FIRE_ICON_SIZE}>
-      <Path
-        d="M216,144a88,88,0,0,1-176,0c0-27.92,11-56.47,32.66-84.85a8,8,0,0,1,11.93-.89l24.12,23.41,22-60.41a8,8,0,0,1,12.63-3.41C165.21,36,216,84.55,216,144Z"
-        fill={color}
-      />
-    </Svg>
-  );
-}
+import FireFillSvg from '../../../../images/fire-fill.svg';
 
 interface Props {
   code: string;
@@ -45,7 +32,7 @@ export function EpicOverdueBadge({ code, value, ratio }: Props) {
           {label}
         </Text>
         {Array.from({ length: flameCount }, (_, i) => (
-          <FireFill key={i} color={color} />
+          <FireFillSvg key={i} width={12} height={12} color={color} />
         ))}
       </CapsuleGlass>
     </View>
