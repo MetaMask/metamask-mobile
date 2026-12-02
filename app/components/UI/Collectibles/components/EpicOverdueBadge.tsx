@@ -1,5 +1,9 @@
 import React from 'react';
-import { StyleSheet, Text } from 'react-native';
+import {
+  FontWeight,
+  Text,
+  TextVariant,
+} from '@metamask/design-system-react-native';
 import { strings } from '../../../../../locales/i18n';
 import { useFormatters } from '../../../hooks/useFormatters';
 import { collectiblesTestIds } from '../Collectibles.testIds';
@@ -11,10 +15,6 @@ import { CapsuleGlass } from '../../primitives/CapsuleGlass';
 import { View } from '../../primitives/View';
 import { useTheme } from '../../../../../util/theme';
 import FireFillSvg from '../../../../images/fire-fill.svg';
-
-const styles = StyleSheet.create({
-  label: { fontSize: 12, fontWeight: '500', lineHeight: 20 },
-});
 
 interface Props {
   code: string;
@@ -44,7 +44,13 @@ export function EpicOverdueBadge({ code, value, ratio }: Props) {
       testID={collectiblesTestIds.epicHuntGauge(code)}
     >
       <CapsuleGlass className="h-6 flex-row items-center gap-0.5 px-2">
-        <Text style={[styles.label, { color }]}>{label}</Text>
+        <Text
+          variant={TextVariant.BodyXs}
+          fontWeight={FontWeight.Medium}
+          style={{ color }}
+        >
+          {label}
+        </Text>
         {Array.from({ length: flameCount }, (_, i) => (
           <FireFillSvg
             key={i}
