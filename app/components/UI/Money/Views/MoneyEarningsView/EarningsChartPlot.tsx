@@ -170,7 +170,7 @@ const EarningsChartPlot = ({
           <Box
             key={`gridline-${CHART_LEVEL_IDS[index]}`}
             testID={MoneyEarningsViewTestIds.CHART_GRIDLINE(index)}
-            twClassName={`absolute left-0 right-0 h-px bg-border-muted ${
+            className={`absolute inset-x-0 h-px bg-border-muted ${
               index === 0 ? 'top-0' : 'top-1/2'
             }`}
           />
