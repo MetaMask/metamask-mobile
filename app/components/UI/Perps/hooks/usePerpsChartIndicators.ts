@@ -9,6 +9,7 @@ import { navigateWithDetails } from '../../../../util/navigation/navUtils';
 import { createMAPickerNavDetails } from '../../Charts/AdvancedChart/MAPickerSheet';
 import {
   getMALabel,
+  applyMASelection,
   isMovingAverage,
 } from '../../Charts/AdvancedChart/indicatorRegistry';
 import type { IndicatorType } from '../../Charts/AdvancedChart/AdvancedChart.types';
@@ -99,17 +100,15 @@ export const usePerpsChartIndicators = (asset?: string) => {
 
   const setMAs = useCallback(
     (selected: string[]) => {
-      const added = selected.filter((ma) => !selectedMAs.includes(ma));
-      const removed = selectedMAs.filter((ma) => !selected.includes(ma));
+      const { next, added, removed } = applyMASelection(saved, selected);
       if (added.length === 0 && removed.length === 0) {
         return;
       }
-      const next = [...saved.filter((n) => !isMovingAverage(n)), ...selected];
       dispatch(setPerpsChartIndicators(next));
       added.forEach((ma) => trackToggled(ma, true, next));
       removed.forEach((ma) => trackToggled(ma, false, next));
     },
-    [saved, selectedMAs, dispatch, trackToggled],
+    [saved, dispatch, trackToggled],
   );
 
   const trackMAPickerOpened = useCallback(

@@ -41,6 +41,8 @@ const mockLockAsync = lockAsync as jest.MockedFunction<typeof lockAsync>;
 const mockUnlockAsync = unlockAsync as jest.MockedFunction<typeof unlockAsync>;
 const mockTradingViewChart = jest.fn();
 const mockPerpsAdvancedChart = jest.fn();
+const getLatestAdvancedChartProps = () =>
+  mockPerpsAdvancedChart.mock.lastCall?.[0];
 
 jest.mock('react-native-modal', () => {
   // eslint-disable-next-line @typescript-eslint/no-require-imports, @typescript-eslint/no-var-requires
@@ -546,10 +548,7 @@ describe('PerpsChartFullscreenModal', () => {
           symbol="BTC"
         />,
       );
-      const lastProps = () =>
-        mockPerpsAdvancedChart.mock.calls[
-          mockPerpsAdvancedChart.mock.calls.length - 1
-        ][0];
+      const lastProps = getLatestAdvancedChartProps;
       expect(lastProps()).toEqual(
         expect.objectContaining({
           showIndicatorBar: true,
@@ -608,10 +607,7 @@ describe('PerpsChartFullscreenModal', () => {
         />,
       );
 
-      const latestAdvancedChartProps =
-        mockPerpsAdvancedChart.mock.calls[
-          mockPerpsAdvancedChart.mock.calls.length - 1
-        ][0];
+      const latestAdvancedChartProps = getLatestAdvancedChartProps();
       latestAdvancedChartProps.onSkeletonHidden();
 
       expect(mockTrack).toHaveBeenCalledWith(
@@ -638,10 +634,7 @@ describe('PerpsChartFullscreenModal', () => {
         />,
       );
 
-      const latestAdvancedChartProps =
-        mockPerpsAdvancedChart.mock.calls[
-          mockPerpsAdvancedChart.mock.calls.length - 1
-        ][0];
+      const latestAdvancedChartProps = getLatestAdvancedChartProps();
       latestAdvancedChartProps.onSkeletonHidden();
 
       expect(mockTrack).toHaveBeenCalledWith(
@@ -693,10 +686,7 @@ describe('PerpsChartFullscreenModal', () => {
         />,
       );
 
-      const updatedAdvancedChartProps =
-        mockPerpsAdvancedChart.mock.calls[
-          mockPerpsAdvancedChart.mock.calls.length - 1
-        ][0];
+      const updatedAdvancedChartProps = getLatestAdvancedChartProps();
       updatedAdvancedChartProps.onSkeletonHidden();
 
       expect(mockTrack).toHaveBeenCalledWith(
@@ -723,10 +713,7 @@ describe('PerpsChartFullscreenModal', () => {
         />,
       );
 
-      const latestAdvancedChartProps =
-        mockPerpsAdvancedChart.mock.calls[
-          mockPerpsAdvancedChart.mock.calls.length - 1
-        ][0];
+      const latestAdvancedChartProps = getLatestAdvancedChartProps();
       await act(async () => {
         latestAdvancedChartProps.onError();
       });
@@ -762,10 +749,7 @@ describe('PerpsChartFullscreenModal', () => {
       expect(mockOnClose).not.toHaveBeenCalled();
 
       mockTrack.mockClear();
-      const latestFallbackChartProps =
-        mockPerpsAdvancedChart.mock.calls[
-          mockPerpsAdvancedChart.mock.calls.length - 1
-        ][0];
+      const latestFallbackChartProps = getLatestAdvancedChartProps();
       await act(async () => {
         latestFallbackChartProps.onError();
       });
@@ -798,10 +782,7 @@ describe('PerpsChartFullscreenModal', () => {
         />,
       );
 
-      const latestAdvancedChartProps =
-        mockPerpsAdvancedChart.mock.calls[
-          mockPerpsAdvancedChart.mock.calls.length - 1
-        ][0];
+      const latestAdvancedChartProps = getLatestAdvancedChartProps();
       latestAdvancedChartProps.onSkeletonHidden();
 
       await act(async () => {
@@ -844,10 +825,7 @@ describe('PerpsChartFullscreenModal', () => {
         />,
       );
 
-      const latestAdvancedChartProps =
-        mockPerpsAdvancedChart.mock.calls[
-          mockPerpsAdvancedChart.mock.calls.length - 1
-        ][0];
+      const latestAdvancedChartProps = getLatestAdvancedChartProps();
 
       await act(async () => {
         latestAdvancedChartProps.onError();
@@ -864,10 +842,7 @@ describe('PerpsChartFullscreenModal', () => {
         />,
       );
 
-      const latestAfterIntervalChangeProps =
-        mockPerpsAdvancedChart.mock.calls[
-          mockPerpsAdvancedChart.mock.calls.length - 1
-        ][0];
+      const latestAfterIntervalChangeProps = getLatestAdvancedChartProps();
       latestAfterIntervalChangeProps.onSkeletonHidden();
 
       expect(mockTrack).not.toHaveBeenCalled();
