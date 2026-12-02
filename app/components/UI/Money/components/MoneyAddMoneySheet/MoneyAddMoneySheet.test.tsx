@@ -227,15 +227,17 @@ describe('MoneyAddMoneySheet', () => {
     delete process.env.MM_MONEY_VBA_GEO_BYPASS;
   });
 
-  const trackDeposit = (redirectTarget = SCREEN_NAMES.MONEY_SPLASH) => {
+  const trackDeposit = (
+    decision = {
+      redirect_target: SCREEN_NAMES.MONEY_SPLASH,
+      button_intent: MONEY_BUTTON_INTENTS.GO_TO_MONEY_SPLASH,
+    },
+  ) => {
     const track = mockNavigateToMoneyDeposit.mock.calls[0][0]?.track;
     if (!track) {
       throw new Error('navigateToMoneyDeposit was called without a track');
     }
-    track({
-      redirect_target: redirectTarget,
-      button_intent: MONEY_BUTTON_INTENTS.GO_TO_MONEY_SPLASH,
-    });
+    track(decision);
   };
 
   describe('Money account availability', () => {
@@ -831,7 +833,10 @@ describe('MoneyAddMoneySheet', () => {
         getByTestId(MoneyAddMoneySheetTestIds.DEPOSIT_FUNDS_OPTION),
       );
 
-      trackDeposit(SCREEN_NAMES.MONEY_DEPOSIT);
+      trackDeposit({
+        redirect_target: SCREEN_NAMES.MONEY_DEPOSIT,
+        button_intent: MONEY_BUTTON_INTENTS.ADD_MONEY,
+      });
 
       expect(mockTrackSurfaceClicked).toHaveBeenCalledWith({
         component_name: COMPONENT_NAMES.MONEY_ADD_MONEY_SHEET_DEPOSIT_FUNDS,
