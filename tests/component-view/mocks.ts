@@ -295,6 +295,9 @@ jest.mock('../../app/core/Engine', () => {
       },
       ProfileService: {
         checkDisplayNameValidity: jest.fn().mockResolvedValue({ valid: true }),
+        searchProfiles: jest
+          .fn()
+          .mockResolvedValue({ results: [], next_cursor: null }),
       },
       GeolocationController: {
         state: {
