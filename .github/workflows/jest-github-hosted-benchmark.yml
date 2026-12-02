@@ -13,10 +13,10 @@ name: Jest GitHub-hosted benchmark
 #   - No coverage merge, SonarCloud or flakiness detection.
 #
 # Controlled by repo Actions variables (see .github/CONTRIBUTING.md):
-#   JEST_GITHUB_BENCHMARK         unset or `all`: every PR and merge queue run.
-#                                 `off`: disabled. An integer N: PRs whose
-#                                 number is a multiple of N. A repo secret with
-#                                 the same name is read when the variable is unset.
+#   JEST_GITHUB_BENCHMARK         `off` disables it; anything else, or unset,
+#                                 runs it on every PR and merge queue run. A repo
+#                                 secret with the same name is read when the
+#                                 variable is unset.
 #   JEST_GITHUB_BENCHMARK_SHARDS  `unit/view` shard counts, default `10/6`.
 on:
   pull_request:
@@ -60,21 +60,13 @@ jobs:
         shell: bash
         env:
           EVENT_NAME: ${{ github.event_name }}
-          MODE: ${{ vars.JEST_GITHUB_BENCHMARK || secrets.JEST_GITHUB_BENCHMARK || 'all' }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-          MERGE_GROUP_REF: ${{ github.event.merge_group.head_ref }}
+          MODE: ${{ vars.JEST_GITHUB_BENCHMARK || secrets.JEST_GITHUB_BENCHMARK || 'on' }}
           SHARDS: ${{ inputs.shards || vars.JEST_GITHUB_BENCHMARK_SHARDS || '10/6' }}
         run: |
           set -euo pipefail
-          # Merge queue refs look like refs/heads/gh-readonly-queue/main/pr-123-<sha>.
-          if [ -z "${PR_NUMBER}" ] && [[ "${MERGE_GROUP_REF}" =~ /pr-([0-9]+)- ]]; then
-            PR_NUMBER="${BASH_REMATCH[1]}"
-          fi
-          run=false
-          if [ "${EVENT_NAME}" = "workflow_dispatch" ] || [ "${MODE}" = "all" ]; then
-            run=true
-          elif [[ "${MODE}" =~ ^[1-9][0-9]*$ ]] && [ -n "${PR_NUMBER}" ] && (( PR_NUMBER % MODE == 0 )); then
-            run=true
+          run=true
+          if [ "${EVENT_NAME}" != "workflow_dispatch" ] && [ "${MODE}" = "off" ]; then
+            run=false
           fi
           if [[ ! "${SHARDS}" =~ ^([1-9][0-9]?)/([1-9][0-9]?)$ ]]; then
             echo "::error::Shard counts must look like 10/6, got '${SHARDS}'"
