@@ -1,10 +1,7 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { useIsFocused } from '@react-navigation/native';
-import { useSelector } from 'react-redux';
 import { MetaMetricsEvents } from '../../../core/Analytics';
-import { selectInternalAccountsByGroupId } from '../../../selectors/multichainAccounts/accounts';
-import { selectSelectedAccountGroupId } from '../../../selectors/multichainAccounts/accountTreeController';
-import { getAddressListViewedAccountType } from '../../../util/analytics/addressListViewedTracking';
+import { useSelectedAccountGroupAccountType } from '../../../util/analytics/useSelectedAccountGroupAccountType';
 import { useAnalytics } from '../../hooks/useAnalytics/useAnalytics';
 import { useHomepageScrollContext } from '../../Views/Homepage/context/HomepageScrollContext';
 import { HOME_FUNDING_LIST_ENTRY_POINT } from './abTestConfig';
@@ -19,16 +16,7 @@ export function useWalletHomeFundingListViewed({
   const isFocused = useIsFocused();
   const { visitId, appSessionId } = useHomepageScrollContext();
   const analytics = useAnalytics();
-  const selectedAccountGroupId = useSelector(selectSelectedAccountGroupId);
-  const selectInternalAccountsByGroup = useSelector(
-    selectInternalAccountsByGroupId,
-  );
-  const accountType = useMemo(() => {
-    const accounts = selectedAccountGroupId
-      ? selectInternalAccountsByGroup(selectedAccountGroupId)
-      : [];
-    return getAddressListViewedAccountType(accounts);
-  }, [selectInternalAccountsByGroup, selectedAccountGroupId]);
+  const accountType = useSelectedAccountGroupAccountType();
   const lastTrackedVisitIdRef = useRef<number | null>(null);
 
   useEffect(() => {

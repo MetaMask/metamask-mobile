@@ -1,31 +1,18 @@
-import { useCallback, useMemo } from 'react';
+import { useCallback } from 'react';
 import { useSelector } from 'react-redux';
-import { useNavigation } from '@react-navigation/native';
 import { strings } from '../../../../locales/i18n';
-import type { AppNavigationProp } from '../../../core/NavigationService/types';
 import { MetaMetricsEvents } from '../../../core/Analytics';
-import { selectInternalAccountsByGroupId } from '../../../selectors/multichainAccounts/accounts';
-import { selectSelectedAccountGroupId } from '../../../selectors/multichainAccounts/accountTreeController';
-import {
-  ActionButtonType,
-  ActionLocation,
-  ActionPosition,
-  trackActionButtonClick,
-} from '../../../util/analytics/actionButtonTracking';
-import type { IMetaMetricsEvent } from '../../../util/analytics/analytics.types';
-import type { AnalyticsTrackingEvent } from '../../../util/analytics/AnalyticsEventBuilder';
-import {
-  AddressListViewedSource,
-  getAddressListViewedAccountType,
-} from '../../../util/analytics/addressListViewedTracking';
+import { ActionLocation } from '../../../util/analytics/actionButtonTracking';
+import { AddressListViewedSource } from '../../../util/analytics/addressListViewedTracking';
+import { useSelectedAccountGroupAccountType } from '../../../util/analytics/useSelectedAccountGroupAccountType';
 import { getDetectedGeolocation } from '../../../reducers/fiatOrders';
 import { useAnalytics } from '../../hooks/useAnalytics/useAnalytics';
-import { navigateToReceiveAddressList } from '../../Views/MultichainAccounts/AddressList/navigateToReceiveAddressList';
 import { useRampNavigation } from '../Ramp/hooks/useRampNavigation';
 import { useRampsButtonClickData } from '../Ramp/hooks/useRampsButtonClickData';
 import { useRampsUserRegion } from '../Ramp/hooks/useRampsUserRegion';
 import { RAMPS_BUY_CUF_SURFACE } from '../Ramp/constants/rampsBuyCufTags';
 import { useWalletHomeOnboardingFundRampIntent } from '../WalletHomeOnboardingSteps/useWalletHomeOnboardingFundRampIntent';
+import { useWalletHomeOnboardingChecklistReceivePress } from '../WalletHomeOnboardingSteps/useWalletHomeOnboardingChecklistReceivePress';
 import { HOME_FUNDING_LIST_ENTRY_POINT } from './abTestConfig';
 
 export const HOME_FUNDING_LIST_OPTION = {
@@ -45,17 +32,7 @@ export interface UseWalletHomeFundingListActionsResult {
 
 /** Receive / Buy row handlers for the TMCU-1950 treatment list. */
 export function useWalletHomeFundingListActions(): UseWalletHomeFundingListActionsResult {
-  const navigation = useNavigation<AppNavigationProp>();
-  const selectedAccountGroupId = useSelector(selectSelectedAccountGroupId);
-  const selectInternalAccountsByGroup = useSelector(
-    selectInternalAccountsByGroupId,
-  );
-  const accountType = useMemo(() => {
-    const accounts = selectedAccountGroupId
-      ? selectInternalAccountsByGroup(selectedAccountGroupId)
-      : [];
-    return getAddressListViewedAccountType(accounts);
-  }, [selectInternalAccountsByGroup, selectedAccountGroupId]);
+  const accountType = useSelectedAccountGroupAccountType();
   const region = useSelector(getDetectedGeolocation);
   const analytics = useAnalytics();
   const buttonClickData = useRampsButtonClickData();
@@ -81,32 +58,20 @@ export function useWalletHomeFundingListActions(): UseWalletHomeFundingListActio
     [accountType, analytics],
   );
 
-  const onReceivePress = useCallback(() => {
-    const didNavigate = navigateToReceiveAddressList({
-      navigation,
-      groupId: selectedAccountGroupId,
-      source: AddressListViewedSource.HOME_FUNDING_SHEET,
-      caller: 'WalletHomeFundingList::onReceive',
-    });
-    if (!didNavigate) {
-      return;
-    }
+  const onReceiveNavigated = useCallback(() => {
     trackOptionClicked(
       HOME_FUNDING_LIST_OPTION.RECEIVE,
       HOME_FUNDING_LIST_POSITION.RECEIVE,
     );
-    // Wrapped rather than passing analytics methods by reference (unbound-method).
-    trackActionButtonClick(
-      (event: AnalyticsTrackingEvent) => analytics.trackEvent(event),
-      (event: IMetaMetricsEvent) => analytics.createEventBuilder(event),
-      {
-        action_name: ActionButtonType.RECEIVE,
-        action_position: ActionPosition.FIRST_POSITION,
-        button_label: strings('wallet.home_funding_list.receive_title'),
-        location: ActionLocation.HOME_FUNDING_SHEET,
-      },
-    );
-  }, [analytics, navigation, selectedAccountGroupId, trackOptionClicked]);
+  }, [trackOptionClicked]);
+
+  const onReceivePress = useWalletHomeOnboardingChecklistReceivePress({
+    source: AddressListViewedSource.HOME_FUNDING_SHEET,
+    caller: 'WalletHomeFundingList::onReceive',
+    buttonLabel: strings('wallet.home_funding_list.receive_title'),
+    location: ActionLocation.HOME_FUNDING_SHEET,
+    onNavigated: onReceiveNavigated,
+  });
 
   const onBuyPress = useCallback(() => {
     trackOptionClicked(

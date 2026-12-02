@@ -1,10 +1,6 @@
 import { renderHook, act } from '@testing-library/react-native';
 import { MetaMetricsEvents } from '../../../core/Analytics';
-import {
-  ActionButtonType,
-  ActionLocation,
-  ActionPosition,
-} from '../../../util/analytics/actionButtonTracking';
+import { ActionLocation } from '../../../util/analytics/actionButtonTracking';
 import { AddressListViewedSource } from '../../../util/analytics/addressListViewedTracking';
 import { HOME_FUNDING_LIST_ENTRY_POINT } from './abTestConfig';
 import {
@@ -12,12 +8,6 @@ import {
   HOME_FUNDING_LIST_POSITION,
   useWalletHomeFundingListActions,
 } from './useWalletHomeFundingListActions';
-
-const mockNavigation = { navigate: jest.fn() };
-jest.mock('@react-navigation/native', () => ({
-  ...jest.requireActual('@react-navigation/native'),
-  useNavigation: () => mockNavigation,
-}));
 
 const mockTrackEvent = jest.fn();
 const mockAddProperties = jest.fn().mockReturnThis();
@@ -33,24 +23,15 @@ jest.mock('../../hooks/useAnalytics/useAnalytics', () => ({
   }),
 }));
 
-const mockSelectInternalAccountsByGroup = jest.fn(() => []);
+jest.mock('../../../util/analytics/useSelectedAccountGroupAccountType', () => ({
+  useSelectedAccountGroupAccountType: () => 'eip155:eoa',
+}));
+
 jest.mock('react-redux', () => ({
   useSelector: jest.fn((selector: unknown) => {
-    const { selectSelectedAccountGroupId } = jest.requireActual(
-      '../../../selectors/multichainAccounts/accountTreeController',
-    );
-    const { selectInternalAccountsByGroupId } = jest.requireActual(
-      '../../../selectors/multichainAccounts/accounts',
-    );
     const { getDetectedGeolocation } = jest.requireActual(
       '../../../reducers/fiatOrders',
     );
-    if (selector === selectSelectedAccountGroupId) {
-      return 'entropy:wallet/0';
-    }
-    if (selector === selectInternalAccountsByGroupId) {
-      return mockSelectInternalAccountsByGroup;
-    }
     if (selector === getDetectedGeolocation) {
       return 'US';
     }
@@ -58,19 +39,15 @@ jest.mock('react-redux', () => ({
   }),
 }));
 
-jest.mock('../../../util/analytics/addressListViewedTracking', () => ({
-  AddressListViewedSource: jest.requireActual(
-    '../../../util/analytics/addressListViewedTracking',
-  ).AddressListViewedSource,
-  getAddressListViewedAccountType: () => 'eip155:eoa',
-}));
-
-const mockNavigateToReceiveAddressList = jest.fn();
+const mockReceivePress = jest.fn();
+const mockUseWalletHomeOnboardingChecklistReceivePress = jest.fn(
+  () => mockReceivePress,
+);
 jest.mock(
-  '../../Views/MultichainAccounts/AddressList/navigateToReceiveAddressList',
+  '../WalletHomeOnboardingSteps/useWalletHomeOnboardingChecklistReceivePress',
   () => ({
-    navigateToReceiveAddressList: (...args: unknown[]) =>
-      mockNavigateToReceiveAddressList(...args),
+    useWalletHomeOnboardingChecklistReceivePress: (...args: unknown[]) =>
+      mockUseWalletHomeOnboardingChecklistReceivePress(...args),
   }),
 );
 
@@ -101,8 +78,10 @@ jest.mock('../Ramp/hooks/useRampsUserRegion', () => ({
 describe('useWalletHomeFundingListActions', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    mockNavigateToReceiveAddressList.mockReturnValue(true);
     mockGoToBuy.mockResolvedValue(undefined);
+    mockUseWalletHomeOnboardingChecklistReceivePress.mockReturnValue(
+      mockReceivePress,
+    );
     mockUseRampsButtonClickData.mockReturnValue({
       is_authenticated: true,
       preferred_provider: 'test-provider',
@@ -117,19 +96,32 @@ describe('useWalletHomeFundingListActions', () => {
     });
   });
 
-  it('onReceivePress opens the address list and tracks funding + action events', () => {
+  it('wires receive press through the shared receive hook with funding-sheet options', () => {
     const { result } = renderHook(() => useWalletHomeFundingListActions());
 
+    expect(
+      mockUseWalletHomeOnboardingChecklistReceivePress,
+    ).toHaveBeenCalledWith(
+      expect.objectContaining({
+        source: AddressListViewedSource.HOME_FUNDING_SHEET,
+        caller: 'WalletHomeFundingList::onReceive',
+        buttonLabel: 'Receive crypto',
+        location: ActionLocation.HOME_FUNDING_SHEET,
+        onNavigated: expect.any(Function),
+      }),
+    );
+    expect(result.current.onReceivePress).toBe(mockReceivePress);
+  });
+
+  it('tracks HOME_FUNDING_OPTION_CLICKED receive when onNavigated runs', () => {
+    renderHook(() => useWalletHomeFundingListActions());
+    const { onNavigated } =
+      mockUseWalletHomeOnboardingChecklistReceivePress.mock.calls[0][0];
+
     act(() => {
-      result.current.onReceivePress();
+      onNavigated();
     });
 
-    expect(mockNavigateToReceiveAddressList).toHaveBeenCalledWith({
-      navigation: mockNavigation,
-      groupId: 'entropy:wallet/0',
-      source: AddressListViewedSource.HOME_FUNDING_SHEET,
-      caller: 'WalletHomeFundingList::onReceive',
-    });
     expect(mockCreateEventBuilder).toHaveBeenCalledWith(
       MetaMetricsEvents.HOME_FUNDING_OPTION_CLICKED,
     );
@@ -140,27 +132,6 @@ describe('useWalletHomeFundingListActions', () => {
       entry_point: HOME_FUNDING_LIST_ENTRY_POINT,
       account_type: 'eip155:eoa',
     });
-    expect(mockCreateEventBuilder).toHaveBeenCalledWith(
-      MetaMetricsEvents.ACTION_BUTTON_CLICKED,
-    );
-    expect(mockAddProperties).toHaveBeenCalledWith({
-      action_name: ActionButtonType.RECEIVE,
-      action_position: ActionPosition.FIRST_POSITION,
-      button_label: 'Receive crypto',
-      location: ActionLocation.HOME_FUNDING_SHEET,
-    });
-    expect(mockTrackEvent).toHaveBeenCalled();
-  });
-
-  it('onReceivePress does not track when navigation was skipped', () => {
-    mockNavigateToReceiveAddressList.mockReturnValue(false);
-    const { result } = renderHook(() => useWalletHomeFundingListActions());
-
-    act(() => {
-      result.current.onReceivePress();
-    });
-
-    expect(mockTrackEvent).not.toHaveBeenCalled();
   });
 
   it('onBuyPress tracks funding + ramps events and launches buy with amount', async () => {

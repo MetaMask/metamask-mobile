@@ -29,27 +29,8 @@ jest.mock('../../Views/Homepage/context/HomepageScrollContext', () => ({
   useHomepageScrollContext: () => mockUseHomepageScrollContext(),
 }));
 
-const mockSelectInternalAccountsByGroup = jest.fn(() => []);
-jest.mock('react-redux', () => ({
-  useSelector: jest.fn((selector: unknown) => {
-    const { selectSelectedAccountGroupId } = jest.requireActual(
-      '../../../selectors/multichainAccounts/accountTreeController',
-    );
-    const { selectInternalAccountsByGroupId } = jest.requireActual(
-      '../../../selectors/multichainAccounts/accounts',
-    );
-    if (selector === selectSelectedAccountGroupId) {
-      return 'entropy:wallet/0';
-    }
-    if (selector === selectInternalAccountsByGroupId) {
-      return mockSelectInternalAccountsByGroup;
-    }
-    return undefined;
-  }),
-}));
-
-jest.mock('../../../util/analytics/addressListViewedTracking', () => ({
-  getAddressListViewedAccountType: () => 'eip155:eoa',
+jest.mock('../../../util/analytics/useSelectedAccountGroupAccountType', () => ({
+  useSelectedAccountGroupAccountType: () => 'eip155:eoa',
 }));
 
 describe('useWalletHomeFundingListViewed', () => {
