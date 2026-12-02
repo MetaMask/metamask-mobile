@@ -654,7 +654,9 @@ describe('PredictFeedScreen', () => {
     ).toBeOnTheScreen();
     fireEvent.press(view.getByTestId(PredictFeedScreenTestIds.BACK));
 
-    expect(await view.findByTestId(PredictHomeTestIds.HOME)).toBeOnTheScreen();
+    await waitFor(() =>
+      expect(view.getByTestId(PredictHomeTestIds.HOME)).toBeOnTheScreen(),
+    );
   });
 
   it.each([
