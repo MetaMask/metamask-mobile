@@ -452,14 +452,6 @@ const mockBuild = jest.fn();
 const mockCreateEventBuilder = jest.fn();
 jest.mock('../../../hooks/useAnalytics/useAnalytics');
 
-const mockShowToast = jest.fn();
-jest.mock('../../../../core/ToastService/ToastService', () => ({
-  __esModule: true,
-  default: {
-    showToast: (...args: unknown[]) => mockShowToast(...args),
-  },
-}));
-
 const mockIsTokenTradable = jest.fn().mockReturnValue(true);
 jest.mock('../../Bridge/hooks/useRWAToken', () => ({
   useRWAToken: () => ({
@@ -1920,6 +1912,25 @@ describe('TokenDetails', () => {
         expect.objectContaining({ token: expect.any(Object) }),
       );
       expect(mockTokenDetailsInlineHeader).not.toHaveBeenCalled();
+    });
+
+    it('passes the fetched rwaData through on the token', () => {
+      applyBaselineSelectorsWithMemeFlag(true);
+      mockUseIsMemeToken.mockReturnValue({
+        isMeme: true,
+        isLoading: false,
+        isError: false,
+        query: {},
+        asset: { rwaData: { ticker: 'MSFT' } },
+      } as never);
+
+      render(<TokenDetailsRoute />);
+
+      expect(mockTokenDetailsV1).toHaveBeenCalledWith(
+        expect.objectContaining({
+          token: expect.objectContaining({ rwaData: { ticker: 'MSFT' } }),
+        }),
+      );
     });
 
     it('does not run legacy page hooks when it renders TokenDetailsV1', () => {

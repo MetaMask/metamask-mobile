@@ -413,7 +413,7 @@ export const payDeposit = async (
       return { kind: 'failed', stage: 'report', error };
     }
     // The funds moved. The deposit stays open for the backend, and for the
-    // resume path that matches the wallet's transfer to it (PRED-1189).
+    // resume path that matches the wallet's transfer to it.
     deps.logError(error, 'PredictNext: failed to report a deposit transfer');
     return { kind: 'submitted', deposit, reported: false };
   }
