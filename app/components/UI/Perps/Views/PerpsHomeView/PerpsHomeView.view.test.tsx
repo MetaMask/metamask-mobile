@@ -2751,8 +2751,6 @@ describe('PerpsHomeView', () => {
       renderFundedHome();
       const withdrawButton = await screen.findByTestId(
         PerpsMarketBalanceActionsSelectorsIDs.WITHDRAW_BUTTON,
-        {},
-        { timeout: TIMEOUT_MS },
       );
       // Mount prefetches support with no provider; count only the tap's read.
       getAccountSupport.mockClear();
@@ -2776,8 +2774,6 @@ describe('PerpsHomeView', () => {
       fireEvent.press(
         await screen.findByTestId(
           PerpsMarketBalanceActionsSelectorsIDs.WITHDRAW_BUTTON,
-          {},
-          { timeout: TIMEOUT_MS },
         ),
       );
 
