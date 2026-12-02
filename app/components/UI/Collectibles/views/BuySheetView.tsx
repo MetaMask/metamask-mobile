@@ -162,14 +162,12 @@ export function BuySheetView({ name, priceUsd, onDismiss }: Props) {
                     name,
                   })}
                   content={
-                    <View className="px-4 pb-6">
-                      <Text
-                        variant={TextVariant.BodyMd}
-                        color={TextColor.TextAlternative}
-                      >
-                        {strings('collectibles.buy_sheet.auto_buyback_info')}
-                      </Text>
-                    </View>
+                    <Text
+                      variant={TextVariant.BodyMd}
+                      color={TextColor.TextAlternative}
+                    >
+                      {strings('collectibles.buy_sheet.auto_buyback_info')}
+                    </Text>
                   }
                 >
                   {strings('collectibles.buy_sheet.auto_buyback')}
@@ -244,7 +242,7 @@ export function BuySheetView({ name, priceUsd, onDismiss }: Props) {
                   title={strings('collectibles.buy_sheet.price_details_title')}
                   ctaLabel={strings('collectibles.buy_sheet.price_details_cta')}
                   content={
-                    <View className="gap-4 px-4 pb-2">
+                    <>
                       <View className="flex-row items-start justify-between">
                         <View className="flex-1 gap-0.5">
                           <Text variant={TextVariant.BodyMdMedium}>
@@ -293,7 +291,7 @@ export function BuySheetView({ name, priceUsd, onDismiss }: Props) {
                         </Text>
                         <Text variant={TextVariant.BodyMdMedium}>{total}</Text>
                       </View>
-                    </View>
+                    </>
                   }
                 >
                   {strings('collectibles.buy_sheet.total')}

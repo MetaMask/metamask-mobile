@@ -59,9 +59,9 @@ export function InlineInfo({
                     {title}
                   </BottomSheetHeader>
                 )}
-                {content}
-                {ctaLabel && (
-                  <View className="px-4 pb-4">
+                <View className="gap-4 px-4 pb-4">
+                  {content}
+                  {ctaLabel && (
                     <Button
                       variant={ButtonVariant.Primary}
                       size={ButtonSize.Lg}
@@ -70,8 +70,8 @@ export function InlineInfo({
                     >
                       {ctaLabel}
                     </Button>
-                  </View>
-                )}
+                  )}
+                </View>
               </BottomSheet>
             </GestureHandlerRootView>
           </ModalSafeAreaProvider>
