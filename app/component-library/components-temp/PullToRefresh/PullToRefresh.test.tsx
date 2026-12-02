@@ -13,6 +13,11 @@ import {
   StyleSheet,
   View,
 } from 'react-native';
+import {
+  NavigationContext,
+  type NavigationProp,
+  type ParamListBase,
+} from '@react-navigation/native';
 import { useSharedValue, type SharedValue } from 'react-native-reanimated';
 import { strings } from '../../../../locales/i18n';
 import PullToRefresh, {
@@ -1123,5 +1128,42 @@ describe('PullToRefresh', () => {
         value: originalOS,
       });
     }
+  });
+
+  it('unmounts Rive when the hosting navigation screen blurs and remounts on focus', () => {
+    const listeners: Record<string, () => void> = {};
+    const mockNavigation = {
+      isFocused: jest.fn(() => true),
+      addListener: jest.fn((event: string, callback: () => void) => {
+        listeners[event] = callback;
+        return () => {
+          delete listeners[event];
+        };
+      }),
+    } as unknown as NavigationProp<ParamListBase>;
+
+    const { queryByTestId } = render(
+      <NavigationContext.Provider value={mockNavigation}>
+        <PullToRefreshScrollView
+          refreshing={false}
+          onRefresh={jest.fn()}
+          scrollViewProps={{ testID: 'pull-refresh-scroll-view' }}
+        >
+          <View />
+        </PullToRefreshScrollView>
+      </NavigationContext.Provider>,
+    );
+
+    expect(queryByTestId(PullToRefreshTestIds.RIVE)).toBeOnTheScreen();
+
+    act(() => {
+      listeners.blur?.();
+    });
+    expect(queryByTestId(PullToRefreshTestIds.RIVE)).toBeNull();
+
+    act(() => {
+      listeners.focus?.();
+    });
+    expect(queryByTestId(PullToRefreshTestIds.RIVE)).toBeOnTheScreen();
   });
 });

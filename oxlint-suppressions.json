@@ -14452,7 +14452,7 @@
       "count": 4
     },
     "typescript/no-misused-promises": {
-      "count": 7
+      "count": 5
     },
     "typescript/no-unnecessary-type-assertion": {
       "count": 1
@@ -15732,9 +15732,6 @@
     }
   },
   "app/components/Views/MultichainTransactionsView/MultichainTransactionsView.tsx": {
-    "typescript/no-misused-promises": {
-      "count": 1
-    },
     "typescript/no-unnecessary-type-assertion": {
       "count": 2
     },

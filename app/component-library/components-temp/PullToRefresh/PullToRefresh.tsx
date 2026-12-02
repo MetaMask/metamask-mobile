@@ -24,6 +24,11 @@ import Animated, {
   withSpring,
   withTiming,
 } from 'react-native-reanimated';
+import {
+  NavigationContext,
+  type NavigationProp,
+  type ParamListBase,
+} from '@react-navigation/native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { strings } from '../../../../locales/i18n';
 import { useNetworkTier } from '../../../hooks/useNetworkTier';
@@ -48,6 +53,11 @@ import {
   usePullToRefreshGesture,
 } from './usePullToRefreshGesture';
 import { usePullToRefreshRive } from './usePullToRefreshRive';
+
+const FallbackNavigationContext = createContext<
+  NavigationProp<ParamListBase> | undefined
+>(undefined);
+const SafeNavigationContext = NavigationContext ?? FallbackNavigationContext;
 
 const PullToRefreshScrollGestureContext = createContext<ReturnType<
   typeof Gesture.Native
@@ -108,9 +118,39 @@ const PullToRefresh = ({
   const networkTier = useNetworkTier();
   const prefersReducedMotion = useReducedMotion();
   const [screenReaderEnabled, setScreenReaderEnabled] = useState(false);
+  const navigation = useContext(SafeNavigationContext);
+  const [isScreenFocused, setIsScreenFocused] = useState<boolean>(() =>
+    typeof navigation?.isFocused === 'function' ? navigation.isFocused() : true,
+  );
+
+  useEffect(() => {
+    if (!navigation || typeof navigation.addListener !== 'function') {
+      setIsScreenFocused(true);
+      return undefined;
+    }
+
+    setIsScreenFocused(
+      typeof navigation.isFocused === 'function'
+        ? navigation.isFocused()
+        : true,
+    );
+
+    const unsubscribeFocus = navigation.addListener('focus', () => {
+      setIsScreenFocused(true);
+    });
+    const unsubscribeBlur = navigation.addListener('blur', () => {
+      setIsScreenFocused(false);
+    });
+
+    return (): void => {
+      unsubscribeFocus?.();
+      unsubscribeBlur?.();
+    };
+  }, [navigation]);
 
   const shouldUseRive =
     isActive &&
+    isScreenFocused &&
     !prefersReducedMotion &&
     !screenReaderEnabled &&
     networkTier !== 'NONE' &&
