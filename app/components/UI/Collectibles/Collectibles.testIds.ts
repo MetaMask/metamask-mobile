@@ -43,4 +43,9 @@ export const collectiblesTestIds = {
   epicHuntInfoSheet: 'collectibles-epic-hunt-info-sheet',
   epicHuntInfoClose: 'collectibles-epic-hunt-info-close',
   epicHuntGauge: (code: string) => `collectibles-epic-hunt-gauge-${code}`,
+  payWithSheet: 'collectibles-pay-with-sheet',
+  payWithSheetClose: 'collectibles-pay-with-sheet-close',
+  payWithRow: 'collectibles-buy-sheet-pay-with-row',
+  payWithTokenRow: (symbol: string) =>
+    `collectibles-pay-with-token-${symbol.toLowerCase()}`,
 } as const;

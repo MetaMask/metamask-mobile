@@ -5719,12 +5719,15 @@
       "skip_reveals": "Skip reveals",
       "pay_with": "Pay with",
       "pay_with_balance": "{{symbol}} ({{balance}})",
+      "pay_with_hint": "Opens payment token selector",
       "total": "Total",
       "no_fees": "No fees",
       "open_packs": {
         "one": "Open {{count}} pack",
         "other": "Open {{count}} packs"
-      }
+      },
+      "add_funds": "Add Funds",
+      "age_disclaimer": "You must be 18 or older to purchase"
     },
     "packs": {
       "all": "All",
