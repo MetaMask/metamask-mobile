@@ -2,7 +2,7 @@ import React from 'react';
 import { BackHandler } from 'react-native';
 import HeaderStandardGlass from '../../../component-library/components-temp/HeaderStandardGlass';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
-import { toast, ToastSeverity } from '@metamask/design-system-react-native';
+import { toast } from '@metamask/design-system-react-native';
 import OnboardingNotificationPermission from './OnboardingNotificationPermission';
 import { OnboardingNotificationPermissionTestIds } from './OnboardingNotificationPermission.testIds';
 
@@ -10,10 +10,8 @@ import DarkBackground from '../../../images/notification-onboarding-background.p
 import LightBackground from '../../../images/notification-onboarding-background-light.png';
 
 import { resolveNativePushPermissionStatus } from '../../../util/notifications/utils/push-notification-status';
-import { strings } from '../../../../locales/i18n';
 import Logger from '../../../util/Logger';
 import { selectIsUpdatingMetamaskNotifications as mockSelectIsUpdatingMetamaskNotifications } from '../../../selectors/notifications';
-import { selectDataCollectionForMarketingEnabled as mockSelectDataCollectionForMarketingEnabled } from '../../../selectors/engagement';
 
 jest.mock('../../../util/Logger', () => ({ error: jest.fn() }));
 jest.mock('@metamask/design-system-react-native', () => ({
@@ -22,7 +20,7 @@ jest.mock('@metamask/design-system-react-native', () => ({
 }));
 let mockFeatureEnabled = true;
 let mockShowQuestionnaire = true;
-let mockHasMarketingConsent = true;
+let mockNetworkTier = 'WIFI';
 
 let mockThemeAppearance = 'light';
 jest.mock('../../../util/theme', () => ({
@@ -60,17 +58,14 @@ jest.mock('@react-navigation/native', () => ({
 }));
 
 jest.mock('react-redux', () => ({
-  useSelector: jest.fn((selector) => {
-    if (selector === mockSelectDataCollectionForMarketingEnabled) {
-      return mockHasMarketingConsent;
-    }
-    return selector !== mockSelectIsUpdatingMetamaskNotifications;
-  }),
+  useSelector: jest.fn(
+    (selector) => selector !== mockSelectIsUpdatingMetamaskNotifications,
+  ),
   useDispatch: () => jest.fn(),
 }));
 
 jest.mock('../../../hooks/useNetworkTier', () => ({
-  useNetworkTier: () => 'WIFI',
+  useNetworkTier: () => mockNetworkTier,
 }));
 
 jest.mock('../../../util/deviceCapability', () => ({
@@ -140,14 +135,15 @@ describe('OnboardingNotificationPermission', () => {
     mockThemeAppearance = 'light';
     mockFeatureEnabled = true;
     mockShowQuestionnaire = true;
-    mockHasMarketingConsent = true;
+    mockNetworkTier = 'WIFI';
     jest.mocked(resolveNativePushPermissionStatus).mockResolvedValue({
       nativeOsPermissionEnabled: false,
       nativeOsPermissionPromptable: true,
     });
   });
 
-  it('does not offer navigation back to completed onboarding steps', async () => {
+  it('omits back navigation and disables header glass without a network', async () => {
+    mockNetworkTier = 'NONE';
     const { findByTestId, UNSAFE_getByType } = render(
       <OnboardingNotificationPermission />,
     );
@@ -155,6 +151,7 @@ describe('OnboardingNotificationPermission', () => {
     await findByTestId(OnboardingNotificationPermissionTestIds.SCREEN);
 
     expect(UNSAFE_getByType(HeaderStandardGlass).props.onBack).toBeUndefined();
+    expect(UNSAFE_getByType(HeaderStandardGlass).props.isGlass).toBe(false);
     expect(mockGoBack).not.toHaveBeenCalled();
   });
 
@@ -251,37 +248,6 @@ describe('OnboardingNotificationPermission', () => {
     expect(toast).not.toHaveBeenCalled();
   });
 
-  it.each([
-    [
-      'setup reports failure',
-      () => mockEnableNotificationsInBackground.mockResolvedValueOnce(false),
-    ],
-    [
-      'setup throws',
-      () =>
-        mockEnableNotificationsInBackground.mockRejectedValueOnce(
-          new Error('setup failed'),
-        ),
-    ],
-  ])(
-    'shows an error toast and stays on the screen when %s',
-    async (_label, arrangeFailure) => {
-      arrangeFailure();
-
-      await renderAndPress(
-        OnboardingNotificationPermissionTestIds.ENABLE_BUTTON,
-      );
-
-      expect(toast).toHaveBeenCalledWith({
-        title: strings('notifications.push_onboarding.onboarding.setup_error'),
-        severity: ToastSeverity.Danger,
-        hasNoTimeout: false,
-      });
-      expect(mockOnComplete).not.toHaveBeenCalled();
-      expect(mockNavigate).not.toHaveBeenCalled();
-    },
-  );
-
   it('records no answer merely from displaying the screen', async () => {
     const { findByTestId } = render(<OnboardingNotificationPermission />);
 
@@ -299,25 +265,6 @@ describe('OnboardingNotificationPermission', () => {
     expect(mockRequestPushPermission).toHaveBeenCalledTimes(1);
     expect(mockEnableNotificationsInBackground).toHaveBeenCalledTimes(1);
   });
-
-  it.each([
-    { label: 'accepted', hasMarketingConsent: true },
-    { label: 'declined', hasMarketingConsent: false },
-  ])(
-    'passes the $label marketing choice to notification setup',
-    async ({ hasMarketingConsent }) => {
-      mockHasMarketingConsent = hasMarketingConsent;
-
-      await renderAndPress(
-        OnboardingNotificationPermissionTestIds.ENABLE_BUTTON,
-      );
-
-      expect(mockEnableNotificationsInBackground).toHaveBeenCalledWith(
-        true,
-        hasMarketingConsent,
-      );
-    },
-  );
 
   it('keeps the label in a native wrapper throughout the loading transition', async () => {
     let resolvePermission!: (granted: boolean) => void;

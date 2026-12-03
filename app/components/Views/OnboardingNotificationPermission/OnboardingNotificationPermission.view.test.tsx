@@ -1,4 +1,5 @@
 import '../../../../tests/component-view/mocks';
+import { Platform } from 'react-native';
 import { act, fireEvent, waitFor } from '@testing-library/react-native';
 import notifee, { AuthorizationStatus } from '@notifee/react-native';
 import { toast, ToastSeverity } from '@metamask/design-system-react-native';
@@ -7,6 +8,8 @@ import Engine from '../../../core/Engine';
 import OAuthService from '../../../core/OAuthService/OAuthService';
 import { PUSH_PRE_PROMPT_SHOWN, TRUE } from '../../../constants/storage';
 import storageWrapper from '../../../store/storage-wrapper';
+import Logger from '../../../util/Logger';
+import NotificationService from '../../../util/notifications/services/NotificationService';
 import { mockNotifeeAuthorization } from '../../../../tests/component-view/presets/notifications';
 import { createEngineStateHarness } from '../../../../tests/component-view/helpers/createEngineStateHarness';
 import { getRouteProbeTestId } from '../../../../tests/component-view/render';
@@ -24,8 +27,13 @@ const setupErrorToast = {
   hasNoTimeout: false,
 };
 
-describeForPlatforms('onboarding notification consent', () => {
+describeForPlatforms('onboarding notification consent', ({ os }) => {
+  let versionSpy: jest.SpyInstance | undefined;
+
   beforeEach(async () => {
+    versionSpy = jest
+      .spyOn(Platform, 'Version', 'get')
+      .mockReturnValue(os === 'android' ? 34 : '17.0');
     jest.mocked(toast).mockClear();
     jest
       .mocked(
@@ -46,8 +54,53 @@ describeForPlatforms('onboarding notification consent', () => {
   });
 
   afterEach(async () => {
+    versionSpy?.mockRestore();
     await storageWrapper.removeItem(PUSH_PRE_PROMPT_SHOWN);
   });
+
+  if (os === 'ios') {
+    it('bypasses already-denied iOS permission without recording an answer', async () => {
+      mockNotifeeAuthorization(AuthorizationStatus.DENIED);
+      const view = renderOnboardingNotificationPermission();
+
+      await waitFor(() => expect(view.onComplete).toHaveBeenCalledTimes(1));
+      expect(await storageWrapper.getItem(PUSH_PRE_PROMPT_SHOWN)).toBeNull();
+      expect(notifee.requestPermission).not.toHaveBeenCalled();
+    });
+  }
+
+  if (os === 'android') {
+    it('opens settings on Android 12 and completes after permission is granted', async () => {
+      versionSpy?.mockReturnValue(32);
+      const request = jest
+        .spyOn(NotificationService, 'requestPushNotificationsPermission')
+        .mockResolvedValue(true);
+      try {
+        mockNotifeeAuthorization(AuthorizationStatus.DENIED);
+        const view = renderOnboardingNotificationPermission();
+        const enable = await view.findByTestId(IDs.ENABLE_BUTTON);
+        await act(async () => fireEvent.press(enable));
+        expect(request).toHaveBeenCalledTimes(1);
+        expect(notifee.requestPermission).not.toHaveBeenCalled();
+        expect(view.onComplete).not.toHaveBeenCalled();
+        expect(await storageWrapper.getItem(PUSH_PRE_PROMPT_SHOWN)).toBeNull();
+
+        mockNotifeeAuthorization(AuthorizationStatus.AUTHORIZED);
+        await act(async () => fireEvent.press(enable));
+        expect(
+          Engine.context.NotificationServicesController
+            .enableMetamaskNotifications,
+        ).toHaveBeenCalledWith({
+          hasMarketingConsent: false,
+          productAnnouncementEnabled: true,
+          registerPushNotifications: true,
+        });
+        expect(view.onComplete).toHaveBeenCalledTimes(1);
+      } finally {
+        request.mockRestore();
+      }
+    });
+  }
 
   it.each([
     { label: 'declined', hasMarketingConsent: false, isSocialLogin: false },
@@ -70,6 +123,7 @@ describeForPlatforms('onboarding notification consent', () => {
           isSocialLogin,
         });
         const enable = await view.findByTestId(IDs.ENABLE_BUTTON);
+        expect(await storageWrapper.getItem(PUSH_PRE_PROMPT_SHOWN)).toBeNull();
         expect(
           Engine.context.NotificationServicesController
             .enableMetamaskNotifications,
@@ -77,9 +131,14 @@ describeForPlatforms('onboarding notification consent', () => {
 
         await act(async () => {
           fireEvent.press(enable);
+          fireEvent.press(enable);
         });
 
         await waitFor(() => expect(view.onComplete).toHaveBeenCalledTimes(1));
+        expect(
+          Engine.context.NotificationServicesController
+            .enableMetamaskNotifications,
+        ).toHaveBeenCalledTimes(1);
         expect(
           Engine.context.NotificationServicesController
             .enableMetamaskNotifications,
@@ -184,37 +243,7 @@ describeForPlatforms('onboarding notification consent', () => {
     expect(await storageWrapper.getItem(PUSH_PRE_PROMPT_SHOWN)).toBe(TRUE);
   });
 
-  it('allows retry after setup fails without granting marketing consent', async () => {
-    jest
-      .mocked(
-        Engine.context.NotificationServicesController
-          .enableMetamaskNotifications,
-      )
-      .mockRejectedValueOnce(new Error('setup failed'));
-    const view = renderOnboardingNotificationPermission();
-    const enable = await view.findByTestId(IDs.ENABLE_BUTTON);
-
-    await act(async () => {
-      fireEvent.press(enable);
-    });
-
-    await waitFor(() => expect(toast).toHaveBeenCalledWith(setupErrorToast));
-    expect(view.onComplete).not.toHaveBeenCalled();
-    expect(view.store.getState().security.dataCollectionForMarketing).toBe(
-      false,
-    );
-
-    await act(async () => {
-      fireEvent.press(view.getByTestId(IDs.ENABLE_BUTTON));
-    });
-
-    expect(view.onComplete).toHaveBeenCalledTimes(1);
-    expect(view.store.getState().security.dataCollectionForMarketing).toBe(
-      false,
-    );
-  });
-
-  it('reports the OS prompt once when setup is retried after permission is granted', async () => {
+  it('allows retry without re-prompting or granting marketing consent when setup fails', async () => {
     mockNotifeeAuthorization(AuthorizationStatus.NOT_DETERMINED);
     mockNotifeeAuthorization(
       AuthorizationStatus.AUTHORIZED,
@@ -234,7 +263,13 @@ describeForPlatforms('onboarding notification consent', () => {
       await act(async () => {
         fireEvent.press(enable);
       });
+
       await waitFor(() => expect(toast).toHaveBeenCalledWith(setupErrorToast));
+      expect(view.onComplete).not.toHaveBeenCalled();
+      expect(await storageWrapper.getItem(PUSH_PRE_PROMPT_SHOWN)).toBeNull();
+      expect(view.store.getState().security.dataCollectionForMarketing).toBe(
+        false,
+      );
 
       await act(async () => {
         fireEvent.press(view.getByTestId(IDs.ENABLE_BUTTON));
@@ -242,10 +277,21 @@ describeForPlatforms('onboarding notification consent', () => {
 
       expect(view.onComplete).toHaveBeenCalledTimes(1);
       expect(notifee.requestPermission).toHaveBeenCalledTimes(1);
+      expect(await storageWrapper.getItem(PUSH_PRE_PROMPT_SHOWN)).toBe(TRUE);
+      expect(view.store.getState().security.dataCollectionForMarketing).toBe(
+        false,
+      );
       expect(
         filterTrackedEvents(
           trackEvent,
           MetaMetricsEvents.OS_PUSH_NOTIFICATION_BUTTON_CLICKED.category,
+        ),
+      ).toHaveLength(1);
+      expect(
+        filterTrackedEvents(
+          trackEvent,
+          MetaMetricsEvents.PUSH_NOTIFICATION_PRE_PROMPT_BUTTON_CLICKED
+            .category,
         ),
       ).toHaveLength(1);
     } finally {
@@ -303,5 +349,33 @@ describeForPlatforms('onboarding notification consent', () => {
           .enableMetamaskNotifications,
       ).mock.invocationCallOrder[0],
     );
+  });
+
+  it('logs and advances when recording the Enable answer fails', async () => {
+    const setItem = jest
+      .spyOn(storageWrapper, 'setItem')
+      .mockImplementation(async (key) => {
+        if (key === PUSH_PRE_PROMPT_SHOWN) {
+          throw new Error('storage failed');
+        }
+      });
+    const logError = jest.spyOn(Logger, 'error');
+    try {
+      const view = renderOnboardingNotificationPermission();
+      const enable = await view.findByTestId(IDs.ENABLE_BUTTON);
+
+      await act(async () => {
+        fireEvent.press(enable);
+      });
+
+      expect(view.onComplete).toHaveBeenCalledTimes(1);
+      expect(logError).toHaveBeenCalledWith(
+        expect.any(Error),
+        'Failed to record onboarding notification answer',
+      );
+    } finally {
+      setItem.mockRestore();
+      logError.mockRestore();
+    }
   });
 });

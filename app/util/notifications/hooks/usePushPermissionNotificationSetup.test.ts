@@ -53,8 +53,6 @@ jest.mock('../../Logger', () => ({
 describe('usePushPermissionNotificationSetup', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    // Tests mutate Engine readiness flags; restore them so a failure or
-    // reordering cannot leak state into later cases.
     Engine.context.KeyringController.state.isUnlocked = true;
     Engine.context.AuthenticationController.state.isSignedIn = true;
     Engine.context.NotificationServicesController.state.isUpdatingMetamaskNotifications = false;
@@ -244,6 +242,28 @@ describe('usePushPermissionNotificationSetup', () => {
     });
     expect(updateNotificationSubscriptionExpiration).not.toHaveBeenCalled();
   });
+
+  it('returns true and logs when expiration persistence fails after setup succeeds', async () => {
+    jest
+      .mocked(updateNotificationSubscriptionExpiration)
+      .mockRejectedValueOnce(new Error('storage failed'));
+    const { result } = renderHook(() => usePushPermissionNotificationSetup());
+
+    let enabled: boolean | undefined;
+    await act(async () => {
+      enabled = await result.current.enableNotificationsInBackground(
+        true,
+        false,
+      );
+    });
+
+    expect(enabled).toBe(true);
+    expect(Logger.error).toHaveBeenCalledWith(
+      expect.any(Error),
+      'Failed to persist notification subscription expiration',
+    );
+  });
+
   const onboardingBlockers = {
     locked: 'locked',
     'signed out': 'signed-out',
