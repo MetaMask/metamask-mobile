@@ -1,0 +1,34 @@
+import type { OrderFill } from '@metamask/perps-controller';
+import type { TradeMarker } from '../../Charts/AdvancedChart/AdvancedChart.types';
+
+const isLiquidation = (fill: OrderFill): boolean =>
+  Boolean(fill.liquidation) || fill.orderType === 'liquidation';
+
+// orderId is only unique within a provider.
+const orderKey = (fill: OrderFill): string =>
+  fill.providerId ? `${fill.providerId}:${fill.orderId}` : fill.orderId;
+
+/**
+ * B / S chart pills for the user's fills: one pill per order (an order filled
+ * in several pieces gets a single pill at its first fill), liquidations left out.
+ */
+export function getFillMarkers(fills: readonly OrderFill[]): TradeMarker[] {
+  const firstFillByOrder = new Map<string, OrderFill>();
+  for (const fill of fills) {
+    if (isLiquidation(fill)) continue;
+    const key = orderKey(fill);
+    const first = firstFillByOrder.get(key);
+    if (!first || fill.timestamp < first.timestamp) {
+      firstFillByOrder.set(key, fill);
+    }
+  }
+  return [...firstFillByOrder.entries()].map(([key, fill]) => {
+    const isBuy = fill.side === 'buy';
+    return {
+      id: key,
+      time: fill.timestamp,
+      intent: isBuy ? 'enter' : 'exit',
+      label: isBuy ? 'B' : 'S',
+    };
+  });
+}

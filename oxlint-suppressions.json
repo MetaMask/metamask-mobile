@@ -7403,9 +7403,6 @@
     }
   },
   "app/components/UI/Perps/hooks/usePerpsMarketFills.ts": {
-    "typescript/no-floating-promises": {
-      "count": 1
-    },
     "typescript/restrict-template-expressions": {
       "count": 1
     }
@@ -8345,7 +8342,7 @@
   },
   "app/components/UI/Predict/components/PredictShareButton/PredictShareButton.test.tsx": {
     "typescript/await-thenable": {
-      "count": 16
+      "count": 15
     }
   },
   "app/components/UI/Predict/components/PredictShareButton/PredictShareButton.tsx": {
@@ -11070,9 +11067,6 @@
     }
   },
   "app/components/UI/Ramp/hooks/useRampNavigation.ts": {
-    "typescript/no-floating-promises": {
-      "count": 1
-    },
     "typescript/prefer-nullish-coalescing": {
       "count": 2
     }

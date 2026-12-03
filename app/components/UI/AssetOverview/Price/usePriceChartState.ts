@@ -699,8 +699,14 @@ export const usePriceChartState = ({
   // TradingView Advanced Charts Bar.time expects milliseconds
   // https://www.tradingview.com/charting-library-docs/latest/api/interfaces/Datafeed.Bar/
   // OHLCVService delivers bars with `timestamp` in Unix seconds — multiply by 1000
+  //
+  // Candles only: in line mode the WS subscription uses the line range's
+  // interval (e.g. 15m on 1D), and feeding those bars to the hidden candle
+  // chart would append a foreign bar to its series (shifting every overlay).
   const realtimeBar = useMemo(() => {
-    if (!wsEnabled || !latestBar) return undefined;
+    if (chartType !== ChartType.Candles || !wsEnabled || !latestBar) {
+      return undefined;
+    }
     return {
       time: latestBar.timestamp * 1000,
       open: latestBar.open,
@@ -709,7 +715,7 @@ export const usePriceChartState = ({
       close: latestBar.close,
       volume: latestBar.volume,
     };
-  }, [wsEnabled, latestBar]);
+  }, [chartType, wsEnabled, latestBar]);
 
   /**
    * Historical prices with the last data point replaced by the latest WS close
