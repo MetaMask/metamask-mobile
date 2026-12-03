@@ -58,6 +58,7 @@ export const usePredictActionGuard = ({
         description: strings('predict.error.description'),
         severity: ToastSeverity.Danger,
         hasNoTimeout: true,
+        showCloseButton: false,
         actionButtonLabel: strings('predict.error.retry'),
         actionButtonOnPress: () => {
           retryGuardedActionRef.current(action, attemptedAction);

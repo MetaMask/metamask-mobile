@@ -197,6 +197,7 @@ describe('usePredictActionGuard', () => {
           expect.objectContaining({
             severity: ToastSeverity.Danger,
             hasNoTimeout: true,
+            showCloseButton: false,
             actionButtonLabel: 'predict.error.retry',
           }),
         );

@@ -1,4 +1,5 @@
 import {
+  BannerBaseActionButtonLayout,
   Box,
   BoxAlignItems,
   BoxFlexDirection,
@@ -486,6 +487,11 @@ export const PredictPreviewSheetProvider: React.FC<
           openBuySheet(lastParams);
         },
       ),
+      // The payment failure copy is longer, so its Add funds action sits below
+      // the text instead of inline on the trailing edge.
+      ...(isPaymentFailure
+        ? { actionButtonLayout: BannerBaseActionButtonLayout.Below }
+        : {}),
     });
 
     // Toast auto-dismisses on the design-system default (~2.75s visibility +
