@@ -1,25 +1,20 @@
 /**
- * PROTOTYPE: VBA "Convert to digital dollars" Rive hero (VBAs_module, 658x370).
+ * PROTOTYPE: VBA Rive hero (VBAs_module, artboards 728x516, no clipping in
+ * Rive; the host card crops and rounds corners).
  *
- * - `Intro` artboard: view model `Intro`, trigger `intro` fired once the file,
- *   view model and native view are ready. 1.5s, plays once, holds final pose.
- * - Banner mode: after the intro, switches to the `ParallaxInteraction`
- *   artboard (view model `Main`), whose `xValue` / `yValue` (0-100, rest 50)
- *   follow device tilt via `useRiveParallaxTilt` (react-native-sensors,
- *   smoothed + clamped). No sensor (e.g. simulator) = stays at 50/50.
- * - Splash mode: Intro only.
- * - Static PNG fallback while loading, on Rive errors and with Reduce Motion.
+ * - Banner mode: `ParallaxInteraction` artboard only (view model `Main`). It
+ *   plays its own intro, then eases (300ms, in Rive) into the live tilt.
+ *   `xValue` / `yValue` (0-100, rest 50) are fed from the start: device tilt
+ *   via `useRiveParallaxTilt`, or the demo sway below. Remounts on every
+ *   focus so the intro replays each visit to Money.
+ * - Splash mode: standalone `Intro` artboard (view model `Intro`, trigger
+ *   `intro`); plays once and holds the final pose.
+ * - Static PNG fallback only on Rive errors and with Reduce Motion.
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Image, StyleSheet, type ImageSourcePropType } from 'react-native';
 import { Box } from '@metamask/design-system-react-native';
 import { useIsFocused } from '@react-navigation/native';
-import Animated, {
-  runOnJS,
-  useAnimatedStyle,
-  useSharedValue,
-  withTiming,
-} from 'react-native-reanimated';
 import {
   Alignment,
   Fit,
@@ -29,6 +24,7 @@ import {
   useRiveTrigger,
   useViewModelInstance,
   type RiveError,
+  type RiveFile,
 } from '@rive-app/react-native';
 import Logger from '../../../../../util/Logger';
 import { useReduceMotion } from '../../hooks/useReduceMotion';
@@ -36,38 +32,38 @@ import { useRiveParallaxTilt } from '../../hooks/useRiveParallaxTilt';
 import { shapeParallaxTilt, smoothParallaxTilt } from '../../utils/parallax';
 import vbaGetStartedAnimation from '../../../../../animations/money_vba_get_started.riv';
 
-export const VBA_RIVE_ASPECT = 658 / 370;
+/** Artboard size of both `Intro` and `ParallaxInteraction`. */
+const ARTBOARD_WIDTH = 728;
+const ARTBOARD_HEIGHT = 516;
+export const VBA_RIVE_ASPECT = ARTBOARD_WIDTH / ARTBOARD_HEIGHT;
+/**
+ * The artwork keeps the scale it had in the old 658x370 artboard; the new one
+ * only adds margin around it. Sizing by that old frame keeps the art as large
+ * as before, and the extra margin overflows into the host (which crops).
+ */
+const ART_FRAME_WIDTH = 658;
+const ART_FRAME_HEIGHT = 370;
+
 const STATE_MACHINE = 'State Machine 1';
 const INTRO_ARTBOARD = 'Intro';
 const INTRO_VIEW_MODEL = 'Intro';
 const INTRO_TRIGGER = 'intro';
 const PARALLAX_ARTBOARD = 'ParallaxInteraction';
-const INTRO_DURATION_MS = 1500;
-/** Frames to let the state machine leave its design-time pose after the trigger. */
-const INTRO_REVEAL_DELAY_MS = 50;
+/** Frames to let the state machine leave its design-time pose first. */
+const REVEAL_DELAY_MS = 50;
 
 /**
- * DEMO: sway the banner tilt automatically after the intro, so it moves on
- * the simulator / a still device. Set to false to use the real device tilt.
+ * DEMO: sway the banner tilt automatically so it moves on the simulator / a
+ * still device. Set to false to use the real device tilt.
  */
 const DEMO_AUTO_TILT = true;
 const DEMO_TILT_AMPLITUDE = 28;
 const DEMO_TILT_PERIOD_S = 3.5;
 const DEMO_TILT_FPS = 30;
-/**
- * Tilt starts at its rest pose (50/50) and blends into the sway. The intro's
- * last frame and the ParallaxInteraction poses differ in the Rive file, so no
- * input value matches it exactly; a longer crossfade softens the jump.
- */
-const INTRO_END_TILT = 50;
-const DEMO_BLEND_IN_S = 1.5;
-/** Wait after the tilt view is ready (a few frames) before crossfading. */
-const HANDOFF_SETTLE_MS = 100;
-const HANDOFF_FADE_MS = 350;
 
 const styles = StyleSheet.create({
+  root: { overflow: 'visible', alignItems: 'center', justifyContent: 'center' },
   hidden: { opacity: 0 },
-  layer: { position: 'absolute', top: 0, left: 0 },
   fallbackWrap: {
     position: 'absolute',
     top: 0,
@@ -79,14 +75,173 @@ const styles = StyleSheet.create({
   },
 });
 
+/** Artboard view size (and centring offset) for a host box. */
+const getArtboardLayout = (width: number, height: number) => {
+  const scale = Math.min(width / ART_FRAME_WIDTH, height / ART_FRAME_HEIGHT);
+  const w = ARTBOARD_WIDTH * scale;
+  const h = ARTBOARD_HEIGHT * scale;
+  return {
+    position: 'absolute' as const,
+    width: w,
+    height: h,
+    left: (width - w) / 2,
+    top: (height - h) / 2,
+  };
+};
+
 interface MoneyVbaRiveHeroProps {
   mode: 'banner' | 'splash';
   width: number;
   height: number;
   fallback: { source: ImageSourcePropType; width: number; height: number };
-  /** Wait before firing the intro (e.g. while a screen fades in). */
+  /** Splash: wait before firing the intro (e.g. while the screen fades in). */
   playDelayMs?: number;
 }
+
+interface ArtboardProps {
+  riveFile: RiveFile;
+  artboardStyle: ReturnType<typeof getArtboardLayout>;
+  onError: (error: RiveError) => void;
+  isFocused: boolean;
+}
+
+/** Banner: single ParallaxInteraction artboard (intro + tilt in Rive). */
+const BannerArtboard = ({
+  riveFile,
+  artboardStyle,
+  onError,
+  isFocused,
+}: ArtboardProps) => {
+  const smoothedTilt = useRef({ x: 0, y: 0 });
+  const shapeTilt = useCallback((x: number, y: number, hz: number) => {
+    smoothedTilt.current = {
+      x: smoothParallaxTilt(smoothedTilt.current.x, shapeParallaxTilt(x), hz),
+      y: smoothParallaxTilt(smoothedTilt.current.y, shapeParallaxTilt(y), hz),
+    };
+    return smoothedTilt.current;
+  }, []);
+  const instance = useRiveParallaxTilt(riveFile, {
+    artboardName: PARALLAX_ARTBOARD,
+    enabled: isFocused && !DEMO_AUTO_TILT,
+    shapeTilt,
+  });
+  const { riveViewRef, setHybridRef } = useRive();
+
+  // Remount on every focus so the built-in intro replays each visit.
+  const [replayKey, setReplayKey] = useState(0);
+  const [revealed, setRevealed] = useState(false);
+  useEffect(() => {
+    if (!isFocused) return;
+    setRevealed(false);
+    setReplayKey((k) => k + 1);
+  }, [isFocused]);
+  useEffect(() => {
+    if (!riveViewRef || !isFocused) return undefined;
+    const timer = setTimeout(() => setRevealed(true), REVEAL_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [isFocused, riveViewRef]);
+
+  // DEMO: sway x/y from the start (Rive eases the intro into it).
+  useEffect(() => {
+    if (!DEMO_AUTO_TILT || !instance || !isFocused) return undefined;
+    const xProp = instance.numberProperty('xValue');
+    const yProp = instance.numberProperty('yValue');
+    if (!xProp || !yProp) return undefined;
+    const startedAt = Date.now();
+    const interval = setInterval(() => {
+      const angle =
+        (2 * Math.PI * ((Date.now() - startedAt) / 1000)) / DEMO_TILT_PERIOD_S;
+      xProp.set(50 + DEMO_TILT_AMPLITUDE * Math.sin(angle));
+      yProp.set(50 + DEMO_TILT_AMPLITUDE * 0.6 * Math.sin(angle * 2));
+    }, 1000 / DEMO_TILT_FPS);
+    return () => clearInterval(interval);
+  }, [instance, isFocused, replayKey]);
+
+  if (!instance || !isFocused) return null;
+  return (
+    <RiveView
+      key={`vba-parallax-${replayKey}`}
+      hybridRef={setHybridRef}
+      file={riveFile}
+      artboardName={PARALLAX_ARTBOARD}
+      stateMachineName={STATE_MACHINE}
+      dataBind={instance}
+      autoPlay
+      fit={Fit.Contain}
+      alignment={Alignment.Center}
+      style={[artboardStyle, !revealed && styles.hidden]}
+      onError={onError}
+      testID="money-vba-rive-parallax"
+    />
+  );
+};
+
+/** Splash: standalone Intro artboard, fired by its `intro` trigger. */
+const SplashArtboard = ({
+  riveFile,
+  artboardStyle,
+  onError,
+  isFocused,
+  playDelayMs,
+}: ArtboardProps & { playDelayMs: number }) => {
+  const { instance } = useViewModelInstance(riveFile, {
+    viewModelName: INTRO_VIEW_MODEL,
+    async: true,
+  });
+  const { trigger: fireIntro } = useRiveTrigger(INTRO_TRIGGER, instance);
+  const { riveViewRef, setHybridRef } = useRive();
+  // Invisible until the trigger has fired, so the design-time pose never
+  // flashes before the bank comes in.
+  const [started, setStarted] = useState(false);
+
+  // Wait for the view, reset, re-bind (reset drops the binding), play, then
+  // fire `intro`.
+  useEffect(() => {
+    if (!riveViewRef || !instance || !isFocused) return undefined;
+    let cancelled = false;
+    let revealTimer: ReturnType<typeof setTimeout> | undefined;
+    setStarted(false);
+    const fireTimer = setTimeout(() => {
+      const run = async () => {
+        try {
+          await riveViewRef.awaitViewReady();
+          await riveViewRef.reset();
+          riveViewRef.bindViewModelInstance(instance);
+          await riveViewRef.play();
+        } catch (e) {
+          Logger.log('[MoneyVbaRiveHero] intro prep failed', String(e));
+        }
+        if (cancelled) return;
+        fireIntro();
+        revealTimer = setTimeout(() => setStarted(true), REVEAL_DELAY_MS);
+      };
+      run();
+    }, playDelayMs);
+    return () => {
+      cancelled = true;
+      clearTimeout(fireTimer);
+      if (revealTimer) clearTimeout(revealTimer);
+    };
+  }, [fireIntro, instance, isFocused, playDelayMs, riveViewRef]);
+
+  if (!instance) return null;
+  return (
+    <RiveView
+      key="vba-intro"
+      hybridRef={setHybridRef}
+      file={riveFile}
+      artboardName={INTRO_ARTBOARD}
+      stateMachineName={STATE_MACHINE}
+      dataBind={instance}
+      autoPlay
+      fit={Fit.Contain}
+      alignment={Alignment.Center}
+      style={[artboardStyle, !started && styles.hidden]}
+      onError={onError}
+      testID="money-vba-rive-intro"
+    />
+  );
+};
 
 const MoneyVbaRiveHero = ({
   mode,
@@ -98,178 +253,10 @@ const MoneyVbaRiveHero = ({
   const reduceMotion = useReduceMotion();
   const isFocused = useIsFocused();
   const [hasRiveError, setHasRiveError] = useState(false);
-  const [phase, setPhase] = useState<'intro' | 'parallax'>('intro');
   const animate = !reduceMotion && !hasRiveError;
-
   const { riveFile, error: riveFileError } = useRiveFile(
     vbaGetStartedAnimation,
   );
-
-  // Intro
-  const { instance: introInstance } = useViewModelInstance(riveFile, {
-    viewModelName: INTRO_VIEW_MODEL,
-    async: true,
-  });
-  const { trigger: fireIntro } = useRiveTrigger(INTRO_TRIGGER, introInstance);
-  const { riveViewRef: introViewRef, setHybridRef: setIntroHybridRef } =
-    useRive();
-  const isIntroReady =
-    animate && Boolean(riveFile && introInstance && introViewRef);
-
-  // Every time the host screen gains focus (banner: each visit to Money;
-  // splash: each time it opens) go back to the intro. On the banner this
-  // remounts the Intro view, which was unmounted once the tilt view took over.
-  const [replayKey, setReplayKey] = useState(0);
-  // The Intro view stays invisible until the trigger has fired and the state
-  // machine has advanced a frame, so its design-time (final) pose never
-  // flashes before the bank comes in.
-  const [introStarted, setIntroStarted] = useState(false);
-  useEffect(() => {
-    if (!isFocused) return;
-    setIntroStarted(false);
-    setPhase('intro');
-    setReplayKey((k) => k + 1);
-  }, [isFocused]);
-
-  // Play the intro. Root cause of the missing "bank coming in": the trigger
-  // was fired at a view whose view model binding wasn't live yet (and
-  // `reset()` drops the binding), so the state machine never saw it and the
-  // artboard sat on its design-time final pose. Wait for the view, reset,
-  // re-bind the `Intro` instance explicitly, play, then fire `intro`.
-  useEffect(() => {
-    if (!isIntroReady || !isFocused || phase !== 'intro' || !introViewRef) {
-      return undefined;
-    }
-    let cancelled = false;
-    let parallaxTimer: ReturnType<typeof setTimeout> | undefined;
-    let revealTimer: ReturnType<typeof setTimeout> | undefined;
-    setIntroStarted(false);
-    const fireTimer = setTimeout(() => {
-      const run = async () => {
-        try {
-          await introViewRef.awaitViewReady();
-          await introViewRef.reset();
-          if (introInstance) introViewRef.bindViewModelInstance(introInstance);
-          await introViewRef.play();
-        } catch (e) {
-          Logger.log('[MoneyVbaRiveHero] intro prep failed', String(e));
-        }
-        if (cancelled) return;
-        fireIntro();
-        revealTimer = setTimeout(
-          () => setIntroStarted(true),
-          INTRO_REVEAL_DELAY_MS,
-        );
-        if (mode === 'banner') {
-          parallaxTimer = setTimeout(
-            () => setPhase('parallax'),
-            INTRO_DURATION_MS,
-          );
-        }
-      };
-      run();
-    }, playDelayMs);
-    return () => {
-      cancelled = true;
-      clearTimeout(fireTimer);
-      if (parallaxTimer) clearTimeout(parallaxTimer);
-      if (revealTimer) clearTimeout(revealTimer);
-    };
-    // replayKey: replay on every focus.
-  }, [
-    fireIntro,
-    introInstance,
-    introViewRef,
-    isFocused,
-    isIntroReady,
-    mode,
-    phase,
-    playDelayMs,
-    replayKey,
-  ]);
-
-  // Parallax (banner only, after the intro)
-  const smoothedTilt = useRef({ x: 0, y: 0 });
-  const shapeTilt = useCallback((x: number, y: number, hz: number) => {
-    smoothedTilt.current = {
-      x: smoothParallaxTilt(smoothedTilt.current.x, shapeParallaxTilt(x), hz),
-      y: smoothParallaxTilt(smoothedTilt.current.y, shapeParallaxTilt(y), hz),
-    };
-    return smoothedTilt.current;
-  }, []);
-  const wantsParallax =
-    animate && isFocused && mode === 'banner' && phase === 'parallax';
-  const parallaxInstance = useRiveParallaxTilt(
-    mode === 'banner' ? riveFile : undefined,
-    {
-      artboardName: PARALLAX_ARTBOARD,
-      enabled: wantsParallax && !DEMO_AUTO_TILT,
-      shapeTilt,
-    },
-  );
-  const { riveViewRef: parallaxViewRef, setHybridRef: setParallaxHybridRef } =
-    useRive();
-  const isParallaxReady =
-    wantsParallax && Boolean(parallaxInstance && parallaxViewRef);
-
-  // Start the tilt at the intro's end pose as soon as it exists (before its
-  // first frame), so the handoff matches.
-  useEffect(() => {
-    if (!DEMO_AUTO_TILT || !wantsParallax || !parallaxInstance) return;
-    parallaxInstance.numberProperty('xValue')?.set(INTRO_END_TILT);
-    parallaxInstance.numberProperty('yValue')?.set(INTRO_END_TILT);
-  }, [parallaxInstance, wantsParallax]);
-
-  // Seamless handoff: the intro stays on its final pose until the tilt view is
-  // ready and has drawn a few frames, then the tilt fades in on top (150ms)
-  // and only then is the intro removed.
-  const parallaxOpacity = useSharedValue(0);
-  const [handoffDone, setHandoffDone] = useState(false);
-  useEffect(() => {
-    if (!isParallaxReady) {
-      parallaxOpacity.value = 0;
-      setHandoffDone(false);
-      return undefined;
-    }
-    const settle = setTimeout(() => {
-      parallaxOpacity.value = withTiming(
-        1,
-        { duration: HANDOFF_FADE_MS },
-        (finished) => {
-          if (finished) runOnJS(setHandoffDone)(true);
-        },
-      );
-    }, HANDOFF_SETTLE_MS);
-    return () => clearTimeout(settle);
-  }, [isParallaxReady, parallaxOpacity]);
-  const parallaxFadeStyle = useAnimatedStyle(() => ({
-    opacity: parallaxOpacity.value,
-  }));
-
-  // DEMO: automatic sway so the tilt shows without moving the device.
-  useEffect(() => {
-    if (!DEMO_AUTO_TILT || !isParallaxReady || !parallaxInstance) {
-      return undefined;
-    }
-    const xProp = parallaxInstance.numberProperty('xValue');
-    const yProp = parallaxInstance.numberProperty('yValue');
-    if (!xProp || !yProp) return undefined;
-    const startedAt = Date.now();
-    const interval = setInterval(() => {
-      const t = (Date.now() - startedAt) / 1000;
-      const angle = (2 * Math.PI * t) / DEMO_TILT_PERIOD_S;
-      // Blend from the intro's end pose into the sway (smoothstep).
-      const k = Math.min(1, t / DEMO_BLEND_IN_S);
-      const blend = k * k * (3 - 2 * k);
-      const swayX = 50 + DEMO_TILT_AMPLITUDE * Math.sin(angle);
-      const swayY = 50 + DEMO_TILT_AMPLITUDE * 0.6 * Math.sin(angle * 2);
-      xProp.set(INTRO_END_TILT + (swayX - INTRO_END_TILT) * blend);
-      yProp.set(INTRO_END_TILT + (swayY - INTRO_END_TILT) * blend);
-    }, 1000 / DEMO_TILT_FPS);
-    return () => {
-      clearInterval(interval);
-    };
-  }, [isParallaxReady, parallaxInstance]);
 
   const handleError = useCallback((riveError: RiveError) => {
     Logger.error(new Error(riveError.message), {
@@ -279,12 +266,12 @@ const MoneyVbaRiveHero = ({
     setHasRiveError(true);
   }, []);
 
-  const size = { width, height };
-  const canRender = animate && !riveFileError && Boolean(riveFile);
+  const showFallback = !animate || Boolean(riveFileError);
+  const artboardStyle = getArtboardLayout(width, height);
 
   return (
-    <Box style={size} accessible={false}>
-      {(!animate || Boolean(riveFileError)) && (
+    <Box style={[styles.root, { width, height }]} accessible={false}>
+      {showFallback && (
         <Box style={styles.fallbackWrap}>
           <Image
             source={fallback.source}
@@ -293,43 +280,22 @@ const MoneyVbaRiveHero = ({
           />
         </Box>
       )}
-      {canRender && riveFile && introInstance && !handoffDone && (
-        <RiveView
-          key="vba-intro"
-          hybridRef={setIntroHybridRef}
-          file={riveFile}
-          artboardName={INTRO_ARTBOARD}
-          stateMachineName={STATE_MACHINE}
-          dataBind={introInstance}
-          autoPlay
-          fit={Fit.Contain}
-          alignment={Alignment.Center}
-          style={[
-            size,
-            styles.layer,
-            !(isIntroReady && introStarted) && styles.hidden,
-          ]}
+      {!showFallback && riveFile && mode === 'banner' && (
+        <BannerArtboard
+          riveFile={riveFile}
+          artboardStyle={artboardStyle}
           onError={handleError}
-          testID="money-vba-rive-intro"
+          isFocused={isFocused}
         />
       )}
-      {canRender && riveFile && wantsParallax && parallaxInstance && (
-        <Animated.View style={[size, styles.layer, parallaxFadeStyle]}>
-          <RiveView
-            key="vba-parallax"
-            hybridRef={setParallaxHybridRef}
-            file={riveFile}
-            artboardName={PARALLAX_ARTBOARD}
-            stateMachineName={STATE_MACHINE}
-            dataBind={parallaxInstance}
-            autoPlay
-            fit={Fit.Contain}
-            alignment={Alignment.Center}
-            style={size}
-            onError={handleError}
-            testID="money-vba-rive-parallax"
-          />
-        </Animated.View>
+      {!showFallback && riveFile && mode === 'splash' && (
+        <SplashArtboard
+          riveFile={riveFile}
+          artboardStyle={artboardStyle}
+          onError={handleError}
+          isFocused={isFocused}
+          playDelayMs={playDelayMs}
+        />
       )}
     </Box>
   );
