@@ -311,7 +311,7 @@ const PerpsBalanceBottomSheet: React.FC<PerpsBalanceBottomSheetProps> = ({
                 className="w-full px-4"
               >
                 <TitleHub
-                  twClassName="flex-1 py-2"
+                  className="flex-1 py-2"
                   title={strings('perps.title')}
                   amount={
                     <SensitiveText
@@ -325,7 +325,7 @@ const PerpsBalanceBottomSheet: React.FC<PerpsBalanceBottomSheetProps> = ({
                       {formatPerpsBalance(totalBalance)}
                     </SensitiveText>
                   }
-                  amountWrapperProps={{ twClassName: 'w-full' }}
+                  amountWrapperProps={{ className: 'w-full' }}
                   bottomLabel={
                     showVenueBreakdown ? undefined : (
                       <Box
@@ -377,7 +377,7 @@ const PerpsBalanceBottomSheet: React.FC<PerpsBalanceBottomSheetProps> = ({
                       </Box>
                     )
                   }
-                  bottomLabelWrapperProps={{ twClassName: 'w-full' }}
+                  bottomLabelWrapperProps={{ className: 'w-full' }}
                 />
 
                 <Box alignItems={BoxAlignItems.Center}>

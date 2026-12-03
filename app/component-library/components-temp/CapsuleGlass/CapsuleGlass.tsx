@@ -10,6 +10,14 @@ import { BLUR_INTENSITY } from '../../hooks/useBlurMaterial';
 
 export interface CapsuleGlassProps {
   children?: React.ReactNode;
+  /** Tailwind classes merged onto the capsule. */
+  className?: string;
+  /**
+   * Tailwind classes merged onto the capsule.
+   *
+   * @deprecated Use `className` instead. Both are merged and `className` wins
+   * on conflicts.
+   */
   twClassName?: string;
   nonGlassClassName?: string;
   testID?: string;
@@ -31,6 +39,7 @@ export const CAPSULE_ITEM_HIT_SLOP = { top: 4, bottom: 4 };
  */
 const CapsuleGlass = ({
   children,
+  className = '',
   twClassName = '',
   nonGlassClassName = '',
   testID,
@@ -48,7 +57,7 @@ const CapsuleGlass = ({
           colorScheme={glassColorScheme}
           isInteractive
           // The native glass only takes the capsule's corners when clipped.
-          style={tw.style(CAPSULE_CLASS, twClassName)}
+          style={tw.style(CAPSULE_CLASS, twClassName, className)}
           testID={testID}
         >
           {children}
@@ -66,6 +75,7 @@ const CapsuleGlass = ({
           CAPSULE_CLASS,
           'border border-muted',
           twClassName,
+          className,
           nonGlassClassName,
         )}
         testID={testID}
@@ -81,6 +91,7 @@ const CapsuleGlass = ({
         CAPSULE_CLASS,
         'border border-muted bg-section',
         twClassName,
+        className,
         nonGlassClassName,
       )}
       testID={testID}

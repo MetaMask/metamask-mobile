@@ -256,6 +256,25 @@ class PolymarketPriceHistoryHttpError extends Error {
   }
 }
 
+/**
+ * Normalizes a CLOB order fill amount (`makingAmount` / `takingAmount`) to a
+ * finite numeric string, falling back to `'0'` for missing, non-string,
+ * whitespace-only, or non-finite values.
+ */
+export function normalizeFillAmount(value: unknown): string {
+  if (typeof value !== 'string') {
+    return '0';
+  }
+
+  const trimmed = value.trim();
+  if (trimmed.length === 0) {
+    return '0';
+  }
+
+  const parsed = parseFloat(trimmed);
+  return Number.isFinite(parsed) ? trimmed : '0';
+}
+
 /** Converts a fidelity in minutes to a Data API v2 `bucket_seconds` value. */
 const fidelityToBucketSeconds = (fidelityMinutes: number): number =>
   Math.min(
@@ -296,21 +315,38 @@ enum OptimisticUpdateType {
   CREATE = 'CREATE',
   UPDATE = 'UPDATE',
   REMOVE = 'REMOVE',
+  // An order the API doesn't reflect yet, with no optimistic row to show
+  SETTLE = 'SETTLE',
 }
 
 interface OptimisticPositionUpdate {
   type: OptimisticUpdateType;
   outcomeTokenId: string;
+  outcomeId?: string;
   marketId: string;
   timestamp: number;
 
   // For CREATE and UPDATE types
   optimisticPosition?: PredictPosition;
   expectedSize: number; // The expected size after the operation (0 for REMOVE)
+  /** True when created from a deposit preview before `placeOrder` runs. */
+  fromPreview?: boolean;
 
   // For REMOVE type
   positionId?: string;
+  /** Consecutive complete unfiltered active reads that omitted this position. */
+  absentReadCount?: number;
+
+  // Set by placeOrder only: the order side and the API position size before
+  // the order. Claims leave them unset and never count as settling.
+  side?: Side;
+  baselineSize?: number;
 }
+
+const OPTIMISTIC_UPDATE_TIMEOUT_MS = 60_000;
+
+const isPositiveAmount = (amount: number): boolean =>
+  Number.isFinite(amount) && amount > 0;
 
 const ERC20_TRANSFER_INTERFACE = new Interface([
   'function transfer(address to, uint256 value)',
@@ -1903,6 +1939,7 @@ export class PolymarketProvider implements PredictProvider {
     receivedAmount,
     existingPosition,
     preview,
+    fromPreview = false,
   }: {
     address: string;
     type: OptimisticUpdateType.CREATE | OptimisticUpdateType.UPDATE;
@@ -1913,6 +1950,7 @@ export class PolymarketProvider implements PredictProvider {
     receivedAmount: number;
     existingPosition?: PredictPosition;
     preview: OrderPreview;
+    fromPreview?: boolean;
   }): Promise<void> {
     // Defensive check: should never create optimistic updates for claimable positions
     if (existingPosition?.claimable) {
@@ -2006,24 +2044,16 @@ export class PolymarketProvider implements PredictProvider {
       };
     }
 
-    // Store the optimistic update
-    let addressMapForUpdate =
-      this.#optimisticPositionUpdatesByAddress.get(address);
-    if (!addressMapForUpdate) {
-      addressMapForUpdate = new Map();
-      this.#optimisticPositionUpdatesByAddress.set(
-        address,
-        addressMapForUpdate,
-      );
-    }
-
-    addressMapForUpdate.set(outcomeTokenId, {
+    this.#getOrCreateOptimisticUpdates(address).set(outcomeTokenId, {
       type,
       outcomeTokenId,
+      outcomeId,
       marketId,
       timestamp: Date.now(),
       optimisticPosition,
       expectedSize, // The size we expect to see when API confirms
+      baselineSize: currentSize,
+      fromPreview,
     });
 
     DevLogger.log('PolymarketProvider: Created optimistic position update', {
@@ -2041,25 +2071,25 @@ export class PolymarketProvider implements PredictProvider {
     positionId,
     outcomeTokenId,
     marketId,
+    side,
+    baselineSize,
   }: {
     address: string;
     positionId: string;
     outcomeTokenId: string;
     marketId: string;
+    side?: Side;
+    baselineSize?: number;
   }): void {
-    let addressMap = this.#optimisticPositionUpdatesByAddress.get(address);
-    if (!addressMap) {
-      addressMap = new Map();
-      this.#optimisticPositionUpdatesByAddress.set(address, addressMap);
-    }
-
-    addressMap.set(outcomeTokenId, {
+    this.#getOrCreateOptimisticUpdates(address).set(outcomeTokenId, {
       type: OptimisticUpdateType.REMOVE,
       outcomeTokenId,
       marketId,
       timestamp: Date.now(),
       positionId,
       expectedSize: 0, // For REMOVE, we expect size to be 0 (position gone)
+      side,
+      baselineSize,
     });
 
     DevLogger.log(
@@ -2069,6 +2099,143 @@ export class PolymarketProvider implements PredictProvider {
         outcomeTokenId,
       },
     );
+  }
+
+  /**
+   * Track an order the API doesn't reflect yet. Preserves any existing
+   * optimistic overlay (`CREATE`, `UPDATE`, or `REMOVE`) so preview rows stay
+   * visible and sold rows stay hidden while settling continues.
+   */
+  #markPositionSettling({
+    address,
+    outcomeTokenId,
+    marketId,
+    side,
+    baselineSize,
+  }: {
+    address: string;
+    outcomeTokenId: string;
+    marketId: string;
+    side: Side;
+    baselineSize: number | undefined;
+  }): void {
+    const updates = this.#getOrCreateOptimisticUpdates(address);
+    const existing = updates.get(outcomeTokenId);
+
+    if (existing) {
+      updates.set(outcomeTokenId, {
+        ...existing,
+        timestamp: Date.now(),
+        side,
+        baselineSize,
+        fromPreview: false,
+        absentReadCount: undefined,
+      });
+    } else {
+      updates.set(outcomeTokenId, {
+        type: OptimisticUpdateType.SETTLE,
+        outcomeTokenId,
+        marketId,
+        timestamp: Date.now(),
+        expectedSize: baselineSize ?? 0,
+        side,
+        baselineSize,
+      });
+    }
+
+    DevLogger.log('PolymarketProvider: Waiting for position to settle', {
+      outcomeTokenId,
+      side,
+      baselineSize,
+    });
+  }
+
+  /**
+   * The API size of a position before an order. Returns `undefined` when the
+   * pre-order lookup failed so settlement does not treat existing shares as a
+   * fresh fill. For a real in-flight overlay (not a deposit preview), uses
+   * `Math.max(storedBaseline, position.size)` so a second order waits for its
+   * own fill instead of settling on the first order's size.
+   */
+  #getApiPositionSize({
+    address,
+    outcomeTokenId,
+    position,
+    lookupSucceeded,
+  }: {
+    address: string;
+    outcomeTokenId: string;
+    position?: PredictPosition;
+    lookupSucceeded: boolean;
+  }): number | undefined {
+    if (!lookupSucceeded) {
+      return undefined;
+    }
+    if (!position?.optimistic) {
+      return position?.size ?? 0;
+    }
+    const existingUpdate =
+      this.#getOptimisticUpdates(address)?.get(outcomeTokenId);
+    if (!existingUpdate) {
+      return position.size;
+    }
+    if (existingUpdate.fromPreview) {
+      return existingUpdate.baselineSize;
+    }
+    if (existingUpdate.baselineSize === undefined) {
+      return undefined;
+    }
+    return Math.max(existingUpdate.baselineSize, position.size);
+  }
+
+  #getOptimisticUpdates(
+    address: string,
+  ): Map<string, OptimisticPositionUpdate> | undefined {
+    return this.#optimisticPositionUpdatesByAddress.get(address.toLowerCase());
+  }
+
+  #getOrCreateOptimisticUpdates(
+    address: string,
+  ): Map<string, OptimisticPositionUpdate> {
+    const key = address.toLowerCase();
+    let updates = this.#optimisticPositionUpdatesByAddress.get(key);
+    if (!updates) {
+      updates = new Map();
+      this.#optimisticPositionUpdatesByAddress.set(key, updates);
+    }
+    return updates;
+  }
+
+  #deleteOptimisticUpdatesIfEmpty(address: string): void {
+    const key = address.toLowerCase();
+    if (this.#optimisticPositionUpdatesByAddress.get(key)?.size === 0) {
+      this.#optimisticPositionUpdatesByAddress.delete(key);
+    }
+  }
+
+  /**
+   * Whether an order placed by `address` is still waiting for the positions
+   * API to reflect it. Ends when a positions read sees the change, or after
+   * `OPTIMISTIC_UPDATE_TIMEOUT_MS`. Strictly read-only so `refetchInterval`
+   * checks never drop timed-out overlays before `getPositions` runs.
+   */
+  public isPositionsSettling(address: string): boolean {
+    const updates = this.#getOptimisticUpdates(address);
+    if (!updates) {
+      return false;
+    }
+
+    const now = Date.now();
+    for (const update of updates.values()) {
+      if (
+        now - update.timestamp <= OPTIMISTIC_UPDATE_TIMEOUT_MS &&
+        update.side !== undefined
+      ) {
+        return true;
+      }
+    }
+
+    return false;
   }
 
   /**
@@ -2114,6 +2281,7 @@ export class PolymarketProvider implements PredictProvider {
       receivedAmount: preview.minAmountReceived,
       existingPosition,
       preview,
+      fromPreview: true,
     });
   }
 
@@ -2123,9 +2291,10 @@ export class PolymarketProvider implements PredictProvider {
    * when a deposit or order fails.
    */
   clearOptimisticPosition(address: string, outcomeTokenId: string): void {
-    const addressMap = this.#optimisticPositionUpdatesByAddress.get(address);
+    const addressMap = this.#getOptimisticUpdates(address);
     if (addressMap) {
       addressMap.delete(outcomeTokenId);
+      this.#deleteOptimisticUpdatesIfEmpty(address);
     }
   }
 
@@ -2155,7 +2324,7 @@ export class PolymarketProvider implements PredictProvider {
 
   /**
    * Apply optimistic position updates to the API positions
-   * Handles CREATE, UPDATE, and REMOVE operations
+   * Handles CREATE, UPDATE, REMOVE, and SETTLE operations
    */
   private applyOptimisticPositionUpdates({
     address,
@@ -2163,29 +2332,34 @@ export class PolymarketProvider implements PredictProvider {
     claimable,
     marketId,
     outcomeId,
+    isCompleteRead = true,
   }: {
     address: string;
     positions: PredictPosition[];
     claimable?: boolean;
     marketId?: string;
     outcomeId?: string;
+    isCompleteRead?: boolean;
   }): PredictPosition[] {
-    const optimisticUpdates =
-      this.#optimisticPositionUpdatesByAddress.get(address);
+    const optimisticUpdates = this.#getOptimisticUpdates(address);
 
     if (!optimisticUpdates || optimisticUpdates.size === 0) {
       return positions;
     }
 
     const now = Date.now();
-    const TIMEOUT_MS = 1 * 60 * 1000; // 1 minute
     const result: PredictPosition[] = [...positions];
     const updatesToRemove: string[] = [];
+    // Only a complete, unfiltered read of active positions can show that a
+    // sold position is gone; a filtered, claimable, or page-capped read may
+    // simply exclude it.
+    const isUnfilteredActiveRead =
+      isCompleteRead && !claimable && !marketId && !outcomeId;
 
     // Process each optimistic update
     optimisticUpdates.forEach((update, outcomeTokenId) => {
-      // Safety timeout: Remove updates older than TIMEOUT_MS
-      if (now - update.timestamp > TIMEOUT_MS) {
+      // Safety timeout: Remove updates older than OPTIMISTIC_UPDATE_TIMEOUT_MS
+      if (now - update.timestamp > OPTIMISTIC_UPDATE_TIMEOUT_MS) {
         updatesToRemove.push(outcomeTokenId);
         DevLogger.log(
           'PolymarketProvider: Removing optimistic update due to timeout',
@@ -2199,7 +2373,9 @@ export class PolymarketProvider implements PredictProvider {
 
       // Check if this update matches the query filters
       const matchesFilter =
-        (!outcomeId || update.outcomeTokenId === outcomeId) &&
+        (!outcomeId ||
+          update.outcomeId === outcomeId ||
+          update.outcomeTokenId === outcomeId) &&
         (!marketId || outcomeId || update.marketId === marketId);
 
       const apiPositionIndex = result.findIndex(
@@ -2209,9 +2385,43 @@ export class PolymarketProvider implements PredictProvider {
       switch (update.type) {
         case OptimisticUpdateType.CREATE:
         case OptimisticUpdateType.UPDATE: {
-          if (apiPositionIndex >= 0) {
-            const apiPosition = result[apiPositionIndex];
+          const apiPosition =
+            apiPositionIndex >= 0 ? result[apiPositionIndex] : undefined;
 
+          if (update.side === Side.BUY) {
+            const hasSettled =
+              update.baselineSize !== undefined &&
+              !claimable &&
+              apiPosition !== undefined &&
+              apiPosition.size > update.baselineSize;
+
+            if (hasSettled) {
+              updatesToRemove.push(outcomeTokenId);
+              DevLogger.log(
+                'PolymarketProvider: API position updated, removing optimistic update',
+                {
+                  outcomeTokenId,
+                  apiSize: apiPosition.size,
+                  baselineSize: update.baselineSize,
+                },
+              );
+            } else if (
+              update.optimisticPosition &&
+              !claimable &&
+              matchesFilter
+            ) {
+              if (apiPositionIndex >= 0 && apiPosition) {
+                if (apiPosition.size < update.optimisticPosition.size) {
+                  result[apiPositionIndex] = update.optimisticPosition;
+                }
+              } else {
+                result.push(update.optimisticPosition);
+              }
+            }
+            break;
+          }
+
+          if (apiPositionIndex >= 0 && apiPosition) {
             // Check if API position reflects our update
             if (this.isApiPositionUpdated(apiPosition, update)) {
               // API has been updated, remove optimistic update
@@ -2242,12 +2452,52 @@ export class PolymarketProvider implements PredictProvider {
         case OptimisticUpdateType.REMOVE: {
           if (apiPositionIndex >= 0) {
             // Position still exists in API, remove it from results (optimistic removal)
+            update.absentReadCount = 0;
             result.splice(apiPositionIndex, 1);
-          } else {
-            // Position not in this API response
-            // This is expected - the position should be gone!
-            // Keep the optimistic update active so it filters the position from other queries
-            // It will be cleaned up by the timeout (5 minutes)
+          } else if (update.side !== undefined && isUnfilteredActiveRead) {
+            // Require two consecutive complete unfiltered reads omitting the
+            // position so a stale lag between polls cannot re-expose it.
+            const absentReadCount = (update.absentReadCount ?? 0) + 1;
+            update.absentReadCount = absentReadCount;
+            if (absentReadCount >= 2) {
+              if (update.side === Side.BUY) {
+                optimisticUpdates.set(outcomeTokenId, {
+                  type: OptimisticUpdateType.SETTLE,
+                  outcomeTokenId,
+                  marketId: update.marketId,
+                  timestamp: update.timestamp,
+                  expectedSize: 0,
+                  side: Side.BUY,
+                  baselineSize: 0,
+                });
+              } else {
+                updatesToRemove.push(outcomeTokenId);
+              }
+            }
+          }
+          // Otherwise keep the update active so it filters the position from
+          // other queries until the timeout
+          break;
+        }
+
+        case OptimisticUpdateType.SETTLE: {
+          if (update.baselineSize === undefined) {
+            break;
+          }
+          const apiPosition =
+            apiPositionIndex >= 0 ? result[apiPositionIndex] : undefined;
+          const { baselineSize } = update;
+          const hasSettled =
+            update.side === Side.BUY
+              ? !claimable &&
+                apiPosition !== undefined &&
+                apiPosition.size > baselineSize
+              : update.side === Side.SELL &&
+                (apiPosition !== undefined
+                  ? !claimable && apiPosition.size < baselineSize
+                  : isUnfilteredActiveRead);
+          if (hasSettled) {
+            updatesToRemove.push(outcomeTokenId);
           }
           break;
         }
@@ -2260,9 +2510,7 @@ export class PolymarketProvider implements PredictProvider {
         optimisticUpdates.delete(tokenId);
       });
 
-      if (optimisticUpdates.size === 0) {
-        this.#optimisticPositionUpdatesByAddress.delete(address);
-      }
+      this.#deleteOptimisticUpdatesIfEmpty(address);
     }
 
     return result;
@@ -2286,9 +2534,10 @@ export class PolymarketProvider implements PredictProvider {
     status?: string;
     outcomeId?: string;
     marketId?: string;
-  }): Promise<PolymarketPositionV2[]> {
+  }): Promise<{ positions: PolymarketPositionV2[]; isComplete: boolean }> {
     const positions: PolymarketPositionV2[] = [];
     let cursor: string | undefined;
+    let isComplete = true;
     for (let page = 0; page < PREDICT_POSITIONS_MAX_PAGES; page += 1) {
       const queryParams = new URLSearchParams({
         limit: limit.toString(),
@@ -2352,9 +2601,12 @@ export class PolymarketProvider implements PredictProvider {
       if (!cursor) {
         break;
       }
+      if (page === PREDICT_POSITIONS_MAX_PAGES - 1) {
+        isComplete = false;
+      }
     }
 
-    return positions;
+    return { positions, isComplete };
   }
 
   public async getPositions({
@@ -2398,6 +2650,7 @@ export class PolymarketProvider implements PredictProvider {
         }),
       ),
     );
+    const isCompleteRead = walks.every((walk) => walk.isComplete);
 
     // The two cohorts are disjoint, but a market settling between the walks
     // could surface the same token twice; keep the first walk's occurrence.
@@ -2405,12 +2658,12 @@ export class PolymarketProvider implements PredictProvider {
     const positions: PolymarketPositionV2[] = [];
     const seenTokenIds = new Set<string>();
     for (const walk of walks) {
-      for (const row of walk) {
+      for (const row of walk.positions) {
         if (!seenTokenIds.has(row.token_id)) {
           positions.push(row);
         }
       }
-      for (const row of walk) {
+      for (const row of walk.positions) {
         seenTokenIds.add(row.token_id);
       }
     }
@@ -2427,6 +2680,7 @@ export class PolymarketProvider implements PredictProvider {
       claimable,
       marketId,
       outcomeId,
+      isCompleteRead,
     });
 
     return positionsWithOptimisticUpdates;
@@ -2666,6 +2920,7 @@ export class PolymarketProvider implements PredictProvider {
 
     // Check existing position for both BUY and SELL to validate claimable status
     let existingPosition: PredictPosition | undefined;
+    let positionLookupSucceeded = false;
     if (side === Side.BUY) {
       this.#buyOrderInProgressByAddress.set(signer.address, true);
     }
@@ -2677,6 +2932,7 @@ export class PolymarketProvider implements PredictProvider {
         outcomeId: preview.outcomeId,
         limit: 5,
       });
+      positionLookupSucceeded = true;
       existingPosition = positions.find(
         (p) => p.outcomeTokenId === outcomeTokenId,
       );
@@ -2720,14 +2976,21 @@ export class PolymarketProvider implements PredictProvider {
         protocol,
       });
 
+      const normalizedSpentAmount = normalizeFillAmount(
+        orderResponse.makingAmount,
+      );
+      const normalizedReceivedAmount = normalizeFillAmount(
+        orderResponse.takingAmount,
+      );
+
       if (side === Side.BUY) {
         this.#lastBuyOrderTimestampByAddress.set(signer.address, Date.now());
 
-        if (orderResponse.makingAmount && orderResponse.takingAmount) {
-          try {
-            const spentAmount = parseFloat(orderResponse.makingAmount);
-            const receivedAmount = parseFloat(orderResponse.takingAmount);
+        const spentAmount = parseFloat(normalizedSpentAmount);
+        const receivedAmount = parseFloat(normalizedReceivedAmount);
 
+        if (isPositiveAmount(spentAmount) && isPositiveAmount(receivedAmount)) {
+          try {
             await this.createOrUpdateOptimisticPosition({
               address: signer.address,
               type: existingPosition
@@ -2757,6 +3020,21 @@ export class PolymarketProvider implements PredictProvider {
               }),
             );
           }
+        } else {
+          // The relayer accepted the order without fill amounts, so there is
+          // nothing reliable to show yet: wait for the API to report the fill.
+          this.#markPositionSettling({
+            address: signer.address,
+            outcomeTokenId,
+            marketId: preview.marketId,
+            side: Side.BUY,
+            baselineSize: this.#getApiPositionSize({
+              address: signer.address,
+              outcomeTokenId,
+              position: existingPosition,
+              lookupSucceeded: positionLookupSucceeded,
+            }),
+          });
         }
       } else if (positionId) {
         this.removeOptimisticPosition({
@@ -2764,6 +3042,16 @@ export class PolymarketProvider implements PredictProvider {
           positionId,
           outcomeTokenId,
           marketId: preview.marketId,
+          side: Side.SELL,
+          baselineSize: existingPosition?.size ?? 0,
+        });
+      } else if (existingPosition) {
+        this.#markPositionSettling({
+          address: signer.address,
+          outcomeTokenId,
+          marketId: preview.marketId,
+          side: Side.SELL,
+          baselineSize: existingPosition.size,
         });
       }
 
@@ -2771,8 +3059,8 @@ export class PolymarketProvider implements PredictProvider {
         success: true,
         response: {
           id: orderResponse.orderID ?? '',
-          spentAmount: orderResponse.makingAmount ?? '0',
-          receivedAmount: orderResponse.takingAmount ?? '0',
+          spentAmount: normalizedSpentAmount,
+          receivedAmount: normalizedReceivedAmount,
           txHashes: orderResponse.transactionsHashes,
         },
       } as OrderResult;

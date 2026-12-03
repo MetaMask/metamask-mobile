@@ -1379,7 +1379,7 @@ const PerpsHomeView = () => {
         <Tag
           severity={TagSeverity.Warning}
           testID={`${homeHeadingTestID}-testnet-badge`}
-          twClassName="self-center"
+          className="self-center"
         >
           Testnet
         </Tag>
@@ -1497,7 +1497,7 @@ const PerpsHomeView = () => {
               ) : undefined
             }
             bottomLabel={availableBalance}
-            twClassName="px-4 pb-5 pt-5"
+            className="px-4 py-5"
           />
         </PerpsMarketBalanceActions>
 
