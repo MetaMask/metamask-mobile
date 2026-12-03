@@ -421,7 +421,7 @@ describe('usePredictToastRegistrations', () => {
 
       expect(mockToast).toHaveBeenCalledWith(
         expect.objectContaining({
-          startAccessory: expect.any(Object),
+          severity: ToastSeverity.Success,
           title: 'predict.claim.toasts.redeemed.title',
           description: 'predict.claim.toasts.redeemed.description',
         }),
