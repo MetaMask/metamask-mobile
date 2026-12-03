@@ -40,6 +40,7 @@ import {
 import {
   clearCachedIdentifierSession,
   getCachedIdentifierSession,
+  getCachedSocialIdentifier,
 } from '../identifierSessionCache';
 import {
   createSrpSiweSignerFromMessenger,
@@ -141,6 +142,11 @@ export interface FindRecoveryIdentifierOptions {
   identifierType: RecoveryIdentifierType;
   /** Whether the social provider can issue a nonce-bound ID token. */
   canProveSocialIdentifier: boolean;
+  /**
+   * When set, a social lookup returns only this identifier (if approved),
+   * instead of the first approved social identifier.
+   */
+  preferred?: Identifier;
 }
 
 /** The identifiers a developer recovery run reads with. */
@@ -438,10 +444,16 @@ export class MfaRecoveryService {
     const escrowSecret = await withLockedVerificationToken(
       verificationAccessToken,
       async () => {
-        const identifier = await this.findRecoveryIdentifier({
-          identifierType: 'social',
-          canProveSocialIdentifier: true,
-        });
+        // Pick the identifier the cached session proves, so a second approved
+        // social identifier (another provider) cannot shadow it.
+        const cachedIdentifier = getCachedSocialIdentifier();
+        const identifier = cachedIdentifier
+          ? await this.findRecoveryIdentifier({
+              identifierType: 'social',
+              canProveSocialIdentifier: true,
+              preferred: cachedIdentifier,
+            })
+          : null;
         const session = identifier
           ? getCachedIdentifierSession(identifier)
           : undefined;
@@ -488,6 +500,7 @@ export class MfaRecoveryService {
   async findRecoveryIdentifier({
     identifierType,
     canProveSocialIdentifier,
+    preferred,
   }: FindRecoveryIdentifierOptions): Promise<Identifier | null> {
     const { identifiers, authIdentifiers } = await this.#messenger.call(
       'MfaRecoveryController:getIdentifiers',
@@ -505,6 +518,15 @@ export class MfaRecoveryService {
     }
     if (!canProveSocialIdentifier) {
       return null;
+    }
+    if (preferred) {
+      return (
+        approved.find(
+          (identifier) =>
+            identifier.type === 'social' &&
+            isSameIdentifier(identifier, preferred),
+        ) ?? null
+      );
     }
     return approved.find((identifier) => identifier.type === 'social') ?? null;
   }

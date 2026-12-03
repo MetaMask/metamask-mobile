@@ -59,6 +59,28 @@ export function getCachedIdentifierSession(
   return session;
 }
 
+/**
+ * Returns the social identifier the cached session proves, when that session
+ * is still valid. Read-only: it never clears the cache, so the cache is only
+ * cleared by {@link getCachedIdentifierSession} or the explicit clear calls.
+ *
+ * @param nowSeconds - Current Unix time in seconds.
+ * @returns The cached social identifier, or `undefined` when none applies.
+ */
+export function getCachedSocialIdentifier(
+  nowSeconds: number = Math.floor(Date.now() / 1000),
+): Identifier | undefined {
+  const session = cachedSession;
+  if (
+    !session ||
+    session.token.notAfter - EXPIRY_MARGIN_SECONDS <= nowSeconds ||
+    session.token.identifier.type !== 'social'
+  ) {
+    return undefined;
+  }
+  return session.token.identifier;
+}
+
 /** Drops the cached session, if any. */
 export function clearCachedIdentifierSession(): void {
   cachedSession = undefined;

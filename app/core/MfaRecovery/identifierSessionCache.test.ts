@@ -2,6 +2,7 @@ import type { Identifier } from '@metamask/mfa-recovery-controller';
 import {
   clearCachedIdentifierSession,
   getCachedIdentifierSession,
+  getCachedSocialIdentifier,
   setCachedIdentifierSession,
   type CachedIdentifierSession,
 } from './identifierSessionCache';
@@ -146,5 +147,32 @@ describe('identifierSessionCache', () => {
     clearCachedIdentifierSession();
 
     expect(getCachedIdentifierSession(GOOGLE, NOW)).toBeUndefined();
+  });
+
+  describe('getCachedSocialIdentifier', () => {
+    it('returns nothing when no session is cached', () => {
+      expect(getCachedSocialIdentifier(NOW)).toBeUndefined();
+    });
+
+    it('returns the social identifier the cached session proves', () => {
+      setCachedIdentifierSession(createSession());
+
+      expect(getCachedSocialIdentifier(NOW)).toStrictEqual(GOOGLE);
+    });
+
+    it('returns nothing once the session is inside the expiry margin', () => {
+      setCachedIdentifierSession(createSession());
+
+      expect(getCachedSocialIdentifier(NOT_AFTER - 30)).toBeUndefined();
+    });
+
+    it('does not clear the cached session', () => {
+      const session = createSession();
+      setCachedIdentifierSession(session);
+
+      getCachedSocialIdentifier(NOT_AFTER - 30);
+
+      expect(getCachedIdentifierSession(GOOGLE, NOW)).toBe(session);
+    });
   });
 });

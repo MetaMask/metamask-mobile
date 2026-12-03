@@ -70,6 +70,11 @@ const AUTH_APPLE: Identifier = {
   namespace: 'https://appleid.apple.com',
   value: 'auth-apple',
 };
+const APPLE: Identifier = {
+  type: 'social',
+  namespace: 'https://appleid.apple.com',
+  value: 'apple-user',
+};
 const RANDOM_BYTE = 7;
 const RECOVERY_SECRET = new Uint8Array(32).fill(RANDOM_BYTE);
 const REGISTERED_SECRET = new Uint8Array(32).fill(9);
@@ -829,6 +834,26 @@ describe('MfaRecoveryService', () => {
       expect(seedless.recoverWithRecoverySecret).not.toHaveBeenCalled();
     });
 
+    it('reads the secret with the cached Google session when Apple is approved and listed first', async () => {
+      const controller = createController({
+        identifiers: [APPLE, SOCIAL],
+        authIdentifiers: [APPLE, SOCIAL],
+      });
+      const seedless = Object.assign(createSeedless(), {
+        recoverWithRecoverySecret: jest.fn().mockResolvedValue([]),
+      });
+      const { service } = createService({ controller, seedless });
+      const session = cacheSocialSession();
+
+      await service.recoverLockedVault({
+        password: LOCKED_PASSWORD,
+        verificationAccessToken: VERIFICATION_TOKEN,
+      });
+
+      expect(controller.getRecoverySecret).toHaveBeenCalledTimes(1);
+      expect(controller.getRecoverySecret).toHaveBeenCalledWith(session);
+    });
+
     it('returns null without contacting the escrow when the cached session is for a different account', async () => {
       const otherSocial = { ...SOCIAL, value: 'other-user' };
       const controller = createController({
@@ -1122,6 +1147,38 @@ describe('MfaRecoveryService', () => {
         service.findRecoveryIdentifier({
           identifierType: 'social',
           canProveSocialIdentifier: true,
+        }),
+      ).resolves.toBeNull();
+    });
+
+    it('returns the preferred social identifier even when another approved social identifier comes first', async () => {
+      const controller = createController({
+        identifiers: [APPLE, SOCIAL],
+        authIdentifiers: [APPLE, SOCIAL],
+      });
+      const { service } = createService({ controller });
+
+      await expect(
+        service.findRecoveryIdentifier({
+          identifierType: 'social',
+          canProveSocialIdentifier: true,
+          preferred: SOCIAL,
+        }),
+      ).resolves.toBe(SOCIAL);
+    });
+
+    it('returns null for the social type when the preferred identifier is not approved', async () => {
+      const controller = createController({
+        identifiers: [APPLE, SOCIAL],
+        authIdentifiers: [APPLE],
+      });
+      const { service } = createService({ controller });
+
+      await expect(
+        service.findRecoveryIdentifier({
+          identifierType: 'social',
+          canProveSocialIdentifier: true,
+          preferred: SOCIAL,
         }),
       ).resolves.toBeNull();
     });
