@@ -1,35 +1,81 @@
 import type {
+  CompleteEnrollmentRequest,
+  EnrolledCredential,
   GetVerificationTokenRequest,
+  VerificationChallenge,
   VerificationToken,
 } from '@metamask/profile-sync-controller/sdk';
 import Engine from '../../../core/Engine';
-import {
-  trustPasskeyBeforeEnroll,
-  untrustPasskeyBestEffort,
-} from '../../../core/MfaRecovery/passkeyTrust';
 import { MfaFlowError } from './engine/errors';
 import type { MfaControllerAdapter } from './engine/types';
+import { getMfaCredentialHooks } from './hooks';
+
+/**
+ * Completes an enrollment with Auth between the registered hooks.
+ *
+ * @param request - The enrollment to complete.
+ * @returns The profile's credentials after the enrollment.
+ */
+const completeEnrollmentWithHooks = async (
+  request: CompleteEnrollmentRequest,
+): Promise<EnrolledCredential[]> => {
+  const {
+    beforeCompleteEnrollment,
+    onCompleteEnrollmentFailed,
+    afterCompleteEnrollment,
+  } = getMfaCredentialHooks();
+  await beforeCompleteEnrollment?.(request);
+  let credentials: EnrolledCredential[];
+  try {
+    credentials =
+      await Engine.context.AuthenticationController.completeCredentialEnrollment(
+        request,
+      );
+  } catch (error) {
+    await onCompleteEnrollmentFailed?.(request).catch(() => undefined);
+    throw error;
+  }
+  Promise.resolve()
+    .then(() => afterCompleteEnrollment?.(request))
+    .catch(() => undefined);
+  return credentials;
+};
+
+/**
+ * Returns `challenge` unless the registered hook refuses it.
+ *
+ * @param challenge - The verification challenge Auth issued.
+ * @returns The same challenge.
+ * @throws `invalid_response` when the challenge is refused.
+ */
+const checkVerificationChallenge = (
+  challenge: VerificationChallenge,
+): VerificationChallenge => {
+  let isRefused: boolean;
+  try {
+    isRefused =
+      getMfaCredentialHooks().isVerificationChallengeRefused?.(challenge) ??
+      false;
+  } catch {
+    isRefused = true;
+  }
+  if (isRefused) {
+    throw new MfaFlowError('invalid_response');
+  }
+  return challenge;
+};
 
 export const mobileMfaControllerAdapter: MfaControllerAdapter = {
   refreshEnrolledCredentials: () =>
     Engine.context.AuthenticationController.refreshEnrolledCredentials(),
   beginCredentialEnrollment: (request) =>
     Engine.context.AuthenticationController.beginCredentialEnrollment(request),
-  completeCredentialEnrollment: async (request) => {
-    // Trust first: a passkey Auth approves must already be trusted for recovery.
-    await trustPasskeyBeforeEnroll(request);
-    try {
-      return await Engine.context.AuthenticationController.completeCredentialEnrollment(
+  completeCredentialEnrollment: completeEnrollmentWithHooks,
+  beginCredentialVerification: async (request) =>
+    checkVerificationChallenge(
+      await Engine.context.AuthenticationController.beginCredentialVerification(
         request,
-      );
-    } catch (error) {
-      await untrustPasskeyBestEffort(request);
-      throw error;
-    }
-  },
-  beginCredentialVerification: (request) =>
-    Engine.context.AuthenticationController.beginCredentialVerification(
-      request,
+      ),
     ),
   completeCredentialVerification: (request) =>
     Engine.context.AuthenticationController.completeCredentialVerification(
@@ -97,9 +143,11 @@ export const createSocialLoginControllerAdapter = (): MfaControllerAdapter => {
       Promise.reject(new MfaFlowError('invalid_request')),
     completeCredentialEnrollment: () =>
       Promise.reject(new MfaFlowError('invalid_request')),
-    beginCredentialVerification: (request) =>
-      Engine.context.AuthenticationController.beginSocialLoginVerification(
-        request,
+    beginCredentialVerification: async (request) =>
+      checkVerificationChallenge(
+        await Engine.context.AuthenticationController.beginSocialLoginVerification(
+          request,
+        ),
       ),
     completeCredentialVerification: async (request) =>
       cache.remember(

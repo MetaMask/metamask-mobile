@@ -6,6 +6,7 @@ import {
   UserStorageTrustedIdentifierStore,
 } from '@metamask/mfa-recovery-controller';
 import { isMfaRecoveryEnabled } from '../../../MfaRecovery/isMfaRecoveryEnabled';
+import { registerMfaRecoveryKitHooks } from '../../../MfaRecovery/mfaKitHooks';
 import {
   getRecoveryRegistrationLockProviderMessenger,
   getUserStorageTrustedIdentifierStoreMessenger,
@@ -31,6 +32,10 @@ jest.mock('@metamask/mfa-recovery-controller', () => ({
 
 jest.mock('../../../MfaRecovery/isMfaRecoveryEnabled', () => ({
   isMfaRecoveryEnabled: jest.fn(),
+}));
+
+jest.mock('../../../MfaRecovery/mfaKitHooks', () => ({
+  registerMfaRecoveryKitHooks: jest.fn(),
 }));
 
 jest.mock('./config', () => ({
@@ -191,6 +196,16 @@ describe('mfaRecoveryControllerInit', () => {
     expect(mockMfaRecoveryController).toHaveBeenCalledWith(
       expect.objectContaining({ state: undefined }),
     );
+  });
+
+  it('registers the recovery hooks with the MFA kit', () => {
+    mfaRecoveryControllerInit({
+      controllerMessenger,
+      initMessenger,
+      persistedState: {},
+    } as never);
+
+    expect(registerMfaRecoveryKitHooks).toHaveBeenCalledTimes(1);
   });
 
   it('gates Cubist calls on the shared recovery check', () => {

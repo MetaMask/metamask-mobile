@@ -1,13 +1,10 @@
 import Engine from '../../../core/Engine';
 import {
-  trustPasskeyBeforeEnroll,
-  untrustPasskeyBestEffort,
-} from '../../../core/MfaRecovery/passkeyTrust';
-import {
   createSocialLoginControllerAdapter,
   mobileMfaControllerAdapter,
 } from './bindings';
 import type { MfaControllerAdapter } from './engine/types';
+import { setMfaCredentialHooks } from './hooks';
 
 jest.mock('../../../core/Engine', () => ({
   context: {
@@ -26,19 +23,10 @@ jest.mock('../../../core/Engine', () => ({
   },
 }));
 
-jest.mock('../../../core/MfaRecovery/passkeyTrust', () => ({
-  trustPasskeyBeforeEnroll: jest.fn(async () => undefined),
-  untrustPasskeyBestEffort: jest.fn(async () => undefined),
-}));
-
 const controller = jest.mocked(Engine.context.AuthenticationController);
 const reason = { operation: 'qa.test' };
 
 describe('mobileMfaControllerAdapter', () => {
-  beforeEach(() => {
-    jest.clearAllMocks();
-  });
-
   it('forwards refreshEnrolledCredentials', async () => {
     controller.refreshEnrolledCredentials.mockResolvedValue([]);
 
@@ -65,70 +53,6 @@ describe('mobileMfaControllerAdapter', () => {
     expect(controller.completeCredentialEnrollment).toHaveBeenCalledWith(
       request,
     );
-  });
-
-  it('returns the credentials Auth enrolled', async () => {
-    const credentials = [{ id: 'passkey', type: 'passkey' as const }];
-    controller.completeCredentialEnrollment.mockResolvedValueOnce(
-      credentials as never,
-    );
-
-    expect(
-      await mobileMfaControllerAdapter.completeCredentialEnrollment({
-        flowId: 'flow',
-        proof: { type: 'email_otp', code: '123456' },
-        reason,
-      }),
-    ).toBe(credentials);
-  });
-
-  const passkeyRequest = {
-    flowId: 'flow',
-    proof: {
-      type: 'passkey' as const,
-      attestation: { id: 'cred' },
-    },
-    reason,
-  };
-
-  it('trusts a passkey before Auth enrolls it', async () => {
-    await mobileMfaControllerAdapter.completeCredentialEnrollment(
-      passkeyRequest as never,
-    );
-
-    expect(trustPasskeyBeforeEnroll).toHaveBeenCalledWith(passkeyRequest);
-    expect(
-      jest.mocked(trustPasskeyBeforeEnroll).mock.invocationCallOrder[0],
-    ).toBeLessThan(
-      controller.completeCredentialEnrollment.mock.invocationCallOrder[0],
-    );
-    expect(untrustPasskeyBestEffort).not.toHaveBeenCalled();
-  });
-
-  it('does not call Auth when trusting the passkey fails', async () => {
-    jest
-      .mocked(trustPasskeyBeforeEnroll)
-      .mockRejectedValueOnce(new Error('trust failed'));
-
-    await expect(
-      mobileMfaControllerAdapter.completeCredentialEnrollment(
-        passkeyRequest as never,
-      ),
-    ).rejects.toThrow('trust failed');
-    expect(controller.completeCredentialEnrollment).not.toHaveBeenCalled();
-  });
-
-  it('untrusts the passkey and rethrows when Auth rejects the enrollment', async () => {
-    controller.completeCredentialEnrollment.mockRejectedValueOnce(
-      new Error('rejected'),
-    );
-
-    await expect(
-      mobileMfaControllerAdapter.completeCredentialEnrollment(
-        passkeyRequest as never,
-      ),
-    ).rejects.toThrow('rejected');
-    expect(untrustPasskeyBestEffort).toHaveBeenCalledWith(passkeyRequest);
   });
 
   it('forwards beginCredentialVerification with its request', async () => {
@@ -170,6 +94,155 @@ describe('mobileMfaControllerAdapter', () => {
     await mobileMfaControllerAdapter.clearVerificationSession();
 
     expect(controller.clearVerificationSession).toHaveBeenCalled();
+  });
+});
+
+describe('credential hooks', () => {
+  const enrollRequest = {
+    flowId: 'flow',
+    proof: { type: 'email_otp' as const, code: '123456' },
+    reason,
+  };
+  const passkeyChallenge = {
+    type: 'passkey' as const,
+    flowId: 'verify',
+    expiresAt: 0,
+    publicKey: { challenge: 'challenge' },
+  };
+  const flushAfterHooks = async (): Promise<void> => {
+    await new Promise((resolve) => setImmediate(resolve));
+  };
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
+  afterEach(() => {
+    setMfaCredentialHooks({});
+  });
+
+  it('runs beforeCompleteEnrollment before Auth enrolls', async () => {
+    const order: string[] = [];
+    setMfaCredentialHooks({
+      beforeCompleteEnrollment: async () => {
+        order.push('before');
+      },
+    });
+    controller.completeCredentialEnrollment.mockImplementation(async () => {
+      order.push('auth');
+      return [];
+    });
+
+    await mobileMfaControllerAdapter.completeCredentialEnrollment(
+      enrollRequest,
+    );
+
+    expect(order).toStrictEqual(['before', 'auth']);
+  });
+
+  it('does not call Auth when beforeCompleteEnrollment rejects', async () => {
+    const hookError = new Error('trust failed');
+    setMfaCredentialHooks({
+      beforeCompleteEnrollment: jest.fn().mockRejectedValue(hookError),
+    });
+
+    await expect(
+      mobileMfaControllerAdapter.completeCredentialEnrollment(enrollRequest),
+    ).rejects.toBe(hookError);
+    expect(controller.completeCredentialEnrollment).not.toHaveBeenCalled();
+  });
+
+  it('runs onCompleteEnrollmentFailed and rethrows Auth error when Auth rejects', async () => {
+    const authError = new Error('auth failed');
+    const onCompleteEnrollmentFailed = jest
+      .fn()
+      .mockRejectedValue(new Error('cleanup failed'));
+    const afterCompleteEnrollment = jest.fn();
+    setMfaCredentialHooks({
+      onCompleteEnrollmentFailed,
+      afterCompleteEnrollment,
+    });
+    controller.completeCredentialEnrollment.mockRejectedValue(authError);
+
+    await expect(
+      mobileMfaControllerAdapter.completeCredentialEnrollment(enrollRequest),
+    ).rejects.toBe(authError);
+    await flushAfterHooks();
+    expect(onCompleteEnrollmentFailed).toHaveBeenCalledWith(enrollRequest);
+    expect(afterCompleteEnrollment).not.toHaveBeenCalled();
+  });
+
+  it('runs afterCompleteEnrollment after Auth enrolls, ignoring its errors', async () => {
+    const credentials = [
+      { id: 'totp', type: 'totp' as const, status: 'active' as const },
+    ];
+    const afterCompleteEnrollment = jest.fn(() => {
+      throw new Error('sync failed');
+    });
+    setMfaCredentialHooks({ afterCompleteEnrollment });
+    controller.completeCredentialEnrollment.mockResolvedValue(credentials);
+
+    const result =
+      await mobileMfaControllerAdapter.completeCredentialEnrollment(
+        enrollRequest,
+      );
+    await flushAfterHooks();
+
+    expect(result).toBe(credentials);
+    expect(afterCompleteEnrollment).toHaveBeenCalledWith(enrollRequest);
+  });
+
+  it.each([
+    ['refuses', () => true],
+    [
+      'throws on',
+      () => {
+        throw new Error('undecodable');
+      },
+    ],
+  ])(
+    'fails verification with invalid_response when the hook %s the challenge',
+    async (_name, isVerificationChallengeRefused) => {
+      setMfaCredentialHooks({ isVerificationChallengeRefused });
+      controller.beginCredentialVerification.mockResolvedValue(
+        passkeyChallenge,
+      );
+
+      await expect(
+        mobileMfaControllerAdapter.beginCredentialVerification({
+          type: 'passkey',
+          reason,
+        }),
+      ).rejects.toMatchObject({ mfaCode: 'invalid_response' });
+    },
+  );
+
+  it('returns the challenge the hook accepts', async () => {
+    const isVerificationChallengeRefused = jest.fn(() => false);
+    setMfaCredentialHooks({ isVerificationChallengeRefused });
+    controller.beginCredentialVerification.mockResolvedValue(passkeyChallenge);
+
+    expect(
+      await mobileMfaControllerAdapter.beginCredentialVerification({
+        type: 'passkey',
+        reason,
+      }),
+    ).toBe(passkeyChallenge);
+    expect(isVerificationChallengeRefused).toHaveBeenCalledWith(
+      passkeyChallenge,
+    );
+  });
+
+  it('checks social-login verification challenges too', async () => {
+    setMfaCredentialHooks({ isVerificationChallengeRefused: () => true });
+    controller.beginSocialLoginVerification.mockResolvedValue(passkeyChallenge);
+
+    await expect(
+      createSocialLoginControllerAdapter().beginCredentialVerification({
+        type: 'passkey',
+        reason,
+      }),
+    ).rejects.toMatchObject({ mfaCode: 'invalid_response' });
   });
 });
 

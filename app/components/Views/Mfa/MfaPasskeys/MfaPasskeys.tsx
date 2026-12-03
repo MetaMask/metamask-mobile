@@ -23,7 +23,6 @@ import {
 } from '../../../../component-library/components/Toast';
 import Routes from '../../../../constants/navigation/Routes';
 import { useMfa } from '../../../../util/identity/mfa';
-import type { MfaReason } from '../../../../util/identity/mfa/engine/types';
 import { useTheme } from '../../../../util/theme';
 import { getActivePasskeys } from '../credentials';
 import { getLastUsedLine, getPasskeyName } from '../labels';
@@ -31,9 +30,6 @@ import { MfaPasskeysSelectorsIDs } from '../Mfa.testIds';
 import { useSelector } from 'react-redux';
 import HeaderStandardGlass from '../../../../component-library/components-temp/HeaderStandardGlass';
 import { selectGlassHeadersEnabled } from '../../../../selectors/featureFlagController/glassHeaders';
-import useRecoverySync from '../useRecoverySync';
-
-const ADD_PASSKEY_REASON: MfaReason = { operation: 'settings.addPasskey' };
 
 /**
  * The profile's passkeys: each opens its details, and the footer adds
@@ -47,24 +43,22 @@ const MfaPasskeys = () => {
   const { toastRef } = useContext(ToastContext);
   const { credentials, enroll } = useMfa();
   const passkeys = getActivePasskeys(credentials);
-  const { syncRecovery, recoverySheets } = useRecoverySync();
 
-  const addPasskey = async () => {
-    try {
-      await enroll({ method: 'passkey', reason: ADD_PASSKEY_REASON });
-    } catch {
-      return;
-    }
-
-    toastRef?.current?.showToast({
-      variant: ToastVariants.Icon,
-      labelOptions: [{ label: strings('mfa.settings.passkey_added') }],
-      iconName: ToastIconName.Confirmation,
-      iconColor: theme.colors.success.default,
-      hasNoTimeout: false,
-    });
-
-    await syncRecovery('passkey', ADD_PASSKEY_REASON);
+  const addPasskey = () => {
+    enroll({
+      method: 'passkey',
+      reason: { operation: 'settings.addPasskey' },
+    })
+      .then(() =>
+        toastRef?.current?.showToast({
+          variant: ToastVariants.Icon,
+          labelOptions: [{ label: strings('mfa.settings.passkey_added') }],
+          iconName: ToastIconName.Confirmation,
+          iconColor: theme.colors.success.default,
+          hasNoTimeout: false,
+        }),
+      )
+      .catch(() => undefined);
   };
 
   return (
@@ -110,15 +104,12 @@ const MfaPasskeys = () => {
           variant={ButtonVariant.Primary}
           size={ButtonSize.Lg}
           isFullWidth
-          onPress={() => {
-            void addPasskey();
-          }}
+          onPress={addPasskey}
           testID={MfaPasskeysSelectorsIDs.ADD_BUTTON}
         >
           {strings('mfa.settings.add_passkey')}
         </Button>
       </Box>
-      {recoverySheets}
     </SafeAreaView>
   );
 };

@@ -1,31 +1,58 @@
 import Engine from '../../../core/Engine';
+import { setMfaCredentialHooks } from './hooks';
 import { removeMfaCredential } from './removeMfaCredential';
 
 jest.mock('../../../core/Engine', () => ({
   context: {
     AuthenticationController: { removeCredential: jest.fn() },
-    MfaRecoveryController: { untrustPasskey: jest.fn() },
   },
 }));
 
 const removeCredential = jest.mocked(
   Engine.context.AuthenticationController.removeCredential,
 );
-const untrustPasskey = jest.mocked(
-  Engine.context.MfaRecoveryController.untrustPasskey,
-);
-
 const passkey = {
-  id: 'passkey-id',
+  id: 'cred-1',
   type: 'passkey' as const,
   status: 'active' as const,
 };
+const reason = { operation: 'settings.removePasskey' };
 
 describe('removeMfaCredential', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     removeCredential.mockResolvedValue([]);
-    untrustPasskey.mockResolvedValue(undefined);
+  });
+
+  afterEach(() => {
+    setMfaCredentialHooks({});
+  });
+
+  it('runs beforeRemoveCredential before Auth removes the method', async () => {
+    const order: string[] = [];
+    const beforeRemoveCredential = jest.fn(async () => {
+      order.push('before');
+    });
+    setMfaCredentialHooks({ beforeRemoveCredential });
+    removeCredential.mockImplementation(async () => {
+      order.push('auth');
+      return [];
+    });
+
+    await removeMfaCredential(passkey, reason);
+
+    expect(beforeRemoveCredential).toHaveBeenCalledWith(passkey, reason);
+    expect(order).toStrictEqual(['before', 'auth']);
+  });
+
+  it('keeps the method when beforeRemoveCredential rejects', async () => {
+    const hookError = new Error('recovery removal failed');
+    setMfaCredentialHooks({
+      beforeRemoveCredential: jest.fn().mockRejectedValue(hookError),
+    });
+
+    await expect(removeMfaCredential(passkey, reason)).rejects.toBe(hookError);
+    expect(removeCredential).not.toHaveBeenCalled();
   });
 
   it('removes the method by its id', async () => {
@@ -38,37 +65,5 @@ describe('removeMfaCredential', () => {
       credentialId: 'totp',
       reason: { operation: 'settings.removeAuthenticatorApp' },
     });
-  });
-
-  it('does not touch MFA recovery trust when removing a non-passkey method', async () => {
-    await removeMfaCredential(
-      { id: 'totp', type: 'totp', status: 'active' },
-      { operation: 'settings.removeAuthenticatorApp' },
-    );
-
-    expect(untrustPasskey).not.toHaveBeenCalled();
-  });
-
-  it('untrusts a passkey before Auth removes it', async () => {
-    await removeMfaCredential(passkey, { operation: 'settings.removePasskey' });
-
-    expect(untrustPasskey).toHaveBeenCalledWith('passkey-id');
-    expect(removeCredential).toHaveBeenCalledWith({
-      credentialId: 'passkey-id',
-      reason: { operation: 'settings.removePasskey' },
-    });
-    expect(untrustPasskey.mock.invocationCallOrder[0]).toBeLessThan(
-      removeCredential.mock.invocationCallOrder[0],
-    );
-  });
-
-  it('stops the removal when untrusting the passkey fails', async () => {
-    const error = new Error('storage unavailable');
-    untrustPasskey.mockRejectedValueOnce(error);
-
-    await expect(
-      removeMfaCredential(passkey, { operation: 'settings.removePasskey' }),
-    ).rejects.toBe(error);
-    expect(removeCredential).not.toHaveBeenCalled();
   });
 });

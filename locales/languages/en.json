@@ -9636,8 +9636,7 @@
       "recovery_setup_in_progress_title": "Setting up recovery",
       "recovery_update_in_progress_title": "Updating recovery",
       "recovery_setup_in_progress_description": "This can take a few seconds. Keep the app open until it finishes.",
-      "recovery_setup_in_progress_spinner_label": "Loading",
-      "adding_method": "Adding {{method}}"
+      "recovery_setup_in_progress_spinner_label": "Loading"
     }
   },
   "media_player": {

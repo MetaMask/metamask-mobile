@@ -1,4 +1,3 @@
-import { isEscrowPasskeyChallenge } from '@metamask/mfa-recovery-controller';
 import {
   getMfaRetryAfterMs,
   type EnrolledCredential,
@@ -33,24 +32,6 @@ import type {
   Plan,
   PlanContext,
 } from './types';
-
-/**
- * Whether a verification challenge must not be signed: it is a recovery escrow
- * login challenge, or it cannot be decoded to tell.
- *
- * @param challenge - The WebAuthn challenge the server issued, base64url.
- * @returns `true` to refuse the challenge.
- */
-const isRefusedPasskeyChallenge = (challenge: unknown): boolean => {
-  if (typeof challenge !== 'string') {
-    return true;
-  }
-  try {
-    return isEscrowPasskeyChallenge(challenge);
-  } catch {
-    return true;
-  }
-};
 
 interface CurrentStep {
   method: MfaMethod;
@@ -267,13 +248,7 @@ export const createMfaFlow = ({
         type: 'passkey',
         reason: tokenReason,
       });
-      // The recovery escrow accepts the same passkey assertion, so a
-      // compromised Auth API must not be able to collect a signature over an
-      // escrow login challenge through this step.
-      if (
-        challenge.type !== 'passkey' ||
-        isRefusedPasskeyChallenge(challenge.publicKey?.challenge)
-      ) {
+      if (challenge.type !== 'passkey') {
         throw new MfaFlowError('invalid_response');
       }
       const assertion = await passkey.get(challenge.publicKey);
