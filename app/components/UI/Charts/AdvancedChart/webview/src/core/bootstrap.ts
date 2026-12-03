@@ -60,6 +60,10 @@ import { registerTradeMarkerPulseHandler } from '../overlays/tradeMarkers/animat
 import { attachMarkerHitTest } from '../overlays/tradeMarkers/markerHitTest';
 import { registerFocusTimeOverlay } from '../overlays/focusTime';
 import { registerPositionLinesOverlay } from '../overlays/positionLines';
+import {
+  attachAvatarMarkerSync,
+  registerAvatarMarkerOverlay,
+} from '../overlays/avatarMarkers';
 import { slbScheduleInitialCentering } from '../overlays/socialLeaderboard';
 import { registerRnBackedPaginationHandler } from '../pagination/rnBacked';
 import {
@@ -144,6 +148,7 @@ export function bootstrap(): ChartConfig {
   registerTradeMarkerPulseHandler();
   registerFocusTimeOverlay();
   registerPositionLinesOverlay();
+  registerAvatarMarkerOverlay();
   registerRnBackedPaginationHandler();
   registerVolumeThemeSync();
 
@@ -190,6 +195,7 @@ export function bootstrap(): ChartConfig {
               attachTapDismiss(widget);
               attachMarkerHitTest(widget, chart);
               attachVisibleRangeListeners(chart);
+              attachAvatarMarkerSync(widget, chart);
               chart
                 .selection()
                 .onChanged()
