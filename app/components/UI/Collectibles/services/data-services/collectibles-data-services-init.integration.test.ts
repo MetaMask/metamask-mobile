@@ -18,10 +18,21 @@ import {
   type CollectiblesApiDataServiceActions,
   type CollectiblesApiDataServiceEvents,
 } from './CollectiblesApiDataService';
-import { getCollectiblesApiDataServiceMessenger } from '../../../../../core/Engine/messengers/collectibles-data-services-messenger';
+import {
+  CollectiblesSocialApiDataService,
+  type CollectiblesSocialApiDataServiceActions,
+  type CollectiblesSocialApiDataServiceEvents,
+} from './CollectiblesSocialApiDataService';
+import {
+  getCollectiblesApiDataServiceMessenger,
+  getCollectiblesSocialApiDataServiceMessenger,
+} from '../../../../../core/Engine/messengers/collectibles-data-services-messenger';
 import type { RootExtendedMessenger } from '../../../../../core/Engine/types';
 import { buildMessengerClientInitRequestMock } from '../../../../../core/Engine/utils/test-utils';
-import { collectiblesApiDataServiceInit } from './collectibles-data-services-init';
+import {
+  collectiblesApiDataServiceInit,
+  collectiblesSocialApiDataServiceInit,
+} from './collectibles-data-services-init';
 
 const buildRequest = <
   Actions extends ActionConstraint,
@@ -102,6 +113,32 @@ describe('collectiblesApiDataServiceInit', () => {
     );
 
     expect(controller).toBeInstanceOf(CollectiblesApiDataService);
+    await expect(read).resolves.toBeDefined();
+    controller.destroy();
+  });
+});
+
+describe('collectiblesSocialApiDataServiceInit', () => {
+  it('creates the Social data service, with its injected API client', async () => {
+    const rootMessenger = new Messenger<
+      MockAnyNamespace,
+      CollectiblesSocialApiDataServiceActions,
+      CollectiblesSocialApiDataServiceEvents
+    >({ namespace: MOCK_ANY_NAMESPACE });
+    const request = {
+      ...buildRequest(rootMessenger),
+      controllerMessenger:
+        getCollectiblesSocialApiDataServiceMessenger(rootMessenger),
+    };
+    const { controller } = collectiblesSocialApiDataServiceInit(request);
+
+    const read = rootMessenger.call(
+      'CollectiblesSocialApiDataService:getProfile',
+      `${COLLECTIBLES_API_SCOPE}:public`,
+      { profileId: 'collector' },
+    );
+
+    expect(controller).toBeInstanceOf(CollectiblesSocialApiDataService);
     await expect(read).resolves.toBeDefined();
     controller.destroy();
   });

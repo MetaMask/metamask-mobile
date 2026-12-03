@@ -1501,9 +1501,10 @@ describe('Engine', () => {
         engine.context.CollectiblesController,
         'clearState',
       );
-      const clearReads = [engine.context.CollectiblesApiDataService].map(
-        (service) => jest.spyOn(service, 'clearCache'),
-      );
+      const clearReads = [
+        engine.context.CollectiblesApiDataService,
+        engine.context.CollectiblesSocialApiDataService,
+      ].map((service) => jest.spyOn(service, 'clearCache'));
 
       const reset = engine.resetState();
 

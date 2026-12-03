@@ -8,7 +8,7 @@ import {
   type CollectiblesSocialApiDataServiceMessenger,
 } from './CollectiblesSocialApiDataService';
 import type { MessengerClientInitFunction } from '../../../../../core/Engine/types';
-import { CollectiblesSocialApiClient } from '../clients/CollectiblesSocialApiClient';
+import { MockCollectiblesSocialApiClient } from '../clients/MockCollectiblesSocialApiClient';
 
 export const collectiblesApiDataServiceInit: MessengerClientInitFunction<
   CollectiblesApiDataService,
@@ -29,8 +29,8 @@ export const collectiblesSocialApiDataServiceInit: MessengerClientInitFunction<
   CollectiblesSocialApiDataService,
   CollectiblesSocialApiDataServiceMessenger
 > = ({ controllerMessenger }) => ({
-  controller: new CollectiblesSocialApiDataService(
-    controllerMessenger,
-    new CollectiblesSocialApiClient(),
-  ),
+  controller: new CollectiblesSocialApiDataService({
+    messenger: controllerMessenger,
+    client: new MockCollectiblesSocialApiClient(),
+  }),
 });

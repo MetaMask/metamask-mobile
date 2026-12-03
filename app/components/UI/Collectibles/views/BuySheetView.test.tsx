@@ -3,7 +3,6 @@ import { fireEvent, screen } from '@testing-library/react-native';
 import render from '#app/util/test/renderWithProvider';
 import { strings } from '../../../../../locales/i18n';
 import { getFormatters } from '#app/components/hooks/useFormatters';
-import { mockHomePacks } from '#app/components/UI/Collectibles/mocks/homePacks';
 import { BuySheetView } from '#app/components/UI/Collectibles/views/BuySheetView';
 import { collectiblesTestIds } from '#app/components/UI/Collectibles/Collectibles.testIds';
 
@@ -30,7 +29,7 @@ jest.mock('#app/components/UI/PayWith/PayWithSheet', () => ({
   PayWithSheet: () => null,
 }));
 
-const [pack] = mockHomePacks;
+const pack = { name: 'Test pack', priceUsd: 25 };
 const { formatCurrency } = getFormatters();
 
 describe('BuySheetView', () => {

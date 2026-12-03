@@ -5,8 +5,7 @@ It calls `CollectiblesApiCommands` directly: financial commands never use read
 cache/retry policies. The API owns durable receipts; only the current session is
 projected into provider state. The Snap validates and signs transactions.
 
-The caller injects state access, Snap requests and query invalidation. Controller
-and Engine activation follow in the next stacked PR. No UI, toast or Social
+The caller injects state access, Snap requests and query invalidation. The controller connects these dependencies to Engine. No UI, toast or Social
 behavior is required to exercise the provider.
 
 API responses are trusted. Account changes or wallet reset while a command is

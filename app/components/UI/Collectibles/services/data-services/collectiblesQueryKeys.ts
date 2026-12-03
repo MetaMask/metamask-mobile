@@ -1,8 +1,9 @@
 import type { Json } from '@metamask/utils';
 import type { CollectiblesApiClient } from '../clients/CollectiblesApi.types';
+import type { CollectiblesSocialApiClient } from '../clients/CollectiblesSocialApi.types';
 
 /**
- * Shared keys for Collectibles API reads. Wallet, inventory
+ * Shared keys for indexed Collectibles API and Social reads. Wallet, inventory
  * and offer descriptors live in `collectiblesQueryPolicies` because they also
  * declare freshness and workflow invalidation families.
  */
@@ -14,6 +15,17 @@ export const collectiblesQueryKeys = {
   ) {
     return [
       `CollectiblesApiDataService:${method}`,
+      scope,
+      request as Json,
+    ] as const;
+  },
+  social<Method extends keyof CollectiblesSocialApiClient>(
+    method: Method,
+    scope: string,
+    request: Parameters<CollectiblesSocialApiClient[Method]>[0],
+  ) {
+    return [
+      `CollectiblesSocialApiDataService:${method}`,
       scope,
       request as Json,
     ] as const;

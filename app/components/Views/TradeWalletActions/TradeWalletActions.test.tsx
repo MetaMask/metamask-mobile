@@ -32,15 +32,15 @@ import {
   PredictEventValues,
   selectPredictAvailability,
 } from '../../UI/PredictNext';
+import { selectCollectiblesEnabled } from '../../UI/Collectibles/selectors/featureFlags';
+import { selectCollectiblesHasCompletedOnboarding } from '../../UI/Collectibles/selectors/onboarding';
 import { selectIsEvmNetworkSelected } from '../../../selectors/multichainNetworkController';
 import { selectNativeTabBarEnabled } from '../../../selectors/featureFlagController/nativeTabBar';
 import TradeWalletActions, {
   TRADE_FOCUSED_BORDER_OPACITY,
 } from './TradeWalletActions';
 import { springboardEnter } from './TradeWalletActions.animations';
-import { selectCollectiblesEnabled } from '#app/components/UI/Collectibles/selectors/featureFlags';
 import { collectiblesTestIds } from '#app/components/UI/Collectibles/Collectibles.testIds';
-import { collectiblesRoutes } from '#app/components/UI/Collectibles/routeNames';
 import {
   TRADE_TRAY_GLASS_FILL_OPACITY,
   TRADE_TRAY_GLASS_RADIUS,
@@ -143,10 +143,6 @@ jest.mock('react-native-reanimated', () => {
   };
 });
 
-jest.mock('#app/components/UI/Collectibles/selectors/featureFlags', () => ({
-  selectCollectiblesEnabled: jest.fn(),
-}));
-
 jest.mock('../../UI/Perps', () => ({
   selectPerpsEnabledFlag: jest.fn(),
 }));
@@ -188,6 +184,13 @@ jest.mock(
   '../../UI/PredictNext/availability/selectPredictAvailability',
   () => ({ selectPredictAvailability: jest.fn() }),
 );
+
+jest.mock('../../UI/Collectibles/selectors/featureFlags', () => ({
+  selectCollectiblesEnabled: jest.fn(),
+}));
+jest.mock('../../UI/Collectibles/selectors/onboarding', () => ({
+  selectCollectiblesHasCompletedOnboarding: jest.fn(),
+}));
 
 jest.mock('../../UI/Earn/selectors/eligibility', () => ({
   selectIsEarnSectionEligible: jest.fn(),
@@ -543,6 +546,10 @@ jest.mock('../../../util/navigation/navUtils', () => ({
 describe('TradeWalletActions', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    jest.mocked(selectCollectiblesEnabled).mockReturnValue(false);
+    jest
+      .mocked(selectCollectiblesHasCompletedOnboarding)
+      .mockReturnValue(false);
     mockParentCanGoBack = true;
     mockHasCompletedPerpsModeSelection.mockResolvedValue(false);
     jest.mocked(selectEarnTradeMenuRowRedesignEnabled).mockReturnValue(false);
@@ -621,31 +628,41 @@ describe('TradeWalletActions', () => {
     expect(
       queryByTestId(WalletActionsBottomSheetSelectorsIDs.PREDICT_BUTTON),
     ).toBeNull();
-  });
-
-  it('shows the collectibles row when the flag is on', () => {
-    jest.mocked(selectCollectiblesEnabled).mockReturnValue(true);
-
-    const { getByTestId } = renderScreen(
-      TradeWalletActions,
-      { name: 'TradeWalletActions' },
-      { state: mockInitialState },
-    );
-
-    expect(getByTestId(collectiblesTestIds.tradeMenuItem)).toBeOnTheScreen();
-  });
-
-  it('hides the collectibles row when the flag is off', () => {
-    jest.mocked(selectCollectiblesEnabled).mockReturnValue(false);
-
-    const { queryByTestId } = renderScreen(
-      TradeWalletActions,
-      { name: 'TradeWalletActions' },
-      { state: mockInitialState },
-    );
-
     expect(queryByTestId(collectiblesTestIds.tradeMenuItem)).toBeNull();
   });
+
+  it.each([false, true])(
+    'opens Collectibles after dismissing the tray, preserving the onboarding gate (completed=%s)',
+    async (completed) => {
+      jest.mocked(selectCollectiblesEnabled).mockReturnValue(true);
+      jest
+        .mocked(selectCollectiblesHasCompletedOnboarding)
+        .mockReturnValue(completed);
+      const { getByTestId } = renderScreen(
+        TradeWalletActions,
+        { name: 'TradeWalletActions' },
+        { state: mockInitialState },
+      );
+
+      await pressActionButton(getByTestId, collectiblesTestIds.tradeMenuItem);
+
+      expect(mockNavigate).toHaveBeenCalledWith(
+        Routes.COLLECTIBLES.ROOT,
+        completed
+          ? {
+              screen: Routes.COLLECTIBLES.HOME,
+              params: { initialTab: 'home' },
+            }
+          : {
+              screen: Routes.COLLECTIBLES.ONBOARDING,
+              params: { destination: { kind: 'home', tab: 'home' } },
+            },
+      );
+      expect(mockParentGoBack.mock.invocationCallOrder[0]).toBeLessThan(
+        mockNavigate.mock.invocationCallOrder[0],
+      );
+    },
+  );
 
   it('renders the notched bottom edge by default', () => {
     const { getByTestId } = renderScreen(
@@ -1686,7 +1703,10 @@ describe('TradeWalletActions', () => {
       await pressActionButton(getByTestId, collectiblesTestIds.tradeMenuItem);
 
       expect(mockParentGoBack).toHaveBeenCalled();
-      expect(mockNavigate).toHaveBeenCalledWith(collectiblesRoutes.root);
+      expect(mockNavigate).toHaveBeenCalledWith(Routes.COLLECTIBLES.ROOT, {
+        screen: Routes.COLLECTIBLES.ONBOARDING,
+        params: { destination: { kind: 'home', tab: 'home' } },
+      });
     });
 
     it('calls navigation goBack when parent navigator cannot go back', async () => {

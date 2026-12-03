@@ -1,0 +1,117 @@
+{
+  "profile": {
+    "profileId": "00000000-0000-4000-8000-000000000002",
+    "displayName": "Maya",
+    "username": "mayacollects",
+    "followerCount": 248,
+    "isFollowing": true,
+    "bio": "Collecting Pokémon and sharing the best pulls.",
+    "accounts": [],
+    "avatarUrl": null,
+    "leaderboardOptIn": true
+  },
+  "post": {
+    "itemId": "d0cbb0822e3eea5c00ca9caf79d191b6289943927ddef91743e3521f21034d4d",
+    "type": "collectible_pack",
+    "actor": {
+      "profileId": "00000000-0000-4000-8000-000000000002",
+      "displayName": "Maya",
+      "username": "mayacollects",
+      "followerCount": 248,
+      "isFollowing": true,
+      "bio": "Collecting Pokémon and sharing the best pulls.",
+      "accounts": [],
+      "avatarUrl": null,
+      "leaderboardOptIn": true
+    },
+    "timestamp": "2026-11-25T20:39:25.319Z",
+    "engagement": {
+      "likes": 24,
+      "comments": 1,
+      "likedByViewer": false
+    },
+    "data": {
+      "pack": {
+        "packId": "d0cbb0822e3eea5c00ca9caf79d191b6289943927ddef91743e3521f21034d4d",
+        "realizedPnl": null,
+        "revision": 1,
+        "chainId": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
+        "packType": "pack_partner:onepiece_50",
+        "packName": "One Piece Charged Pack",
+        "status": "opened",
+        "turbo": null,
+        "card": {
+          "metadata": {
+            "name": "Topps",
+            "image": "https://dq63y5568o1bp.cloudfront.net/hFe8T7hvvWyWBSy5Olrs_w105ZVDe0B3myB_W3wlUYg",
+            "thumbnail": "https://dq63y5568o1bp.cloudfront.net/eO_hrPNsFvLSd8dRRcfsEMYDqJosV1GFt_DFHHPmhMg"
+          },
+          "cardId": "pack_partner:solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1:8rW2TQ8csCCmkpgi5LDx9LDaZPhTXeHPZ5JhsAjT7o2p",
+          "external_id": "8rW2TQ8csCCmkpgi5LDx9LDaZPhTXeHPZ5JhsAjT7o2p",
+          "name": "Topps",
+          "imageUrl": "https://dq63y5568o1bp.cloudfront.net/hFe8T7hvvWyWBSy5Olrs_w105ZVDe0B3myB_W3wlUYg",
+          "thumbnailUrl": "https://dq63y5568o1bp.cloudfront.net/eO_hrPNsFvLSd8dRRcfsEMYDqJosV1GFt_DFHHPmhMg",
+          "grade": "GEM-MT 10",
+          "insuredValue": "1142000000",
+          "rarity": "epic",
+          "pokedexEntryId": null
+        },
+        "enrichmentStatus": "complete",
+        "buyer": null,
+        "recipient": null,
+        "purchase": null,
+        "buyback": null,
+        "opening": {
+          "occurredAt": "2026-11-25T20:39:25.319Z"
+        }
+      },
+      "caption": null
+    }
+  },
+  "comment": {
+    "commentId": "00000000-0000-4000-8000-000000000004",
+    "target": {
+      "targetType": "collectible_pack",
+      "targetId": "d0cbb0822e3eea5c00ca9caf79d191b6289943927ddef91743e3521f21034d4d"
+    },
+    "author": {
+      "profileId": "00000000-0000-4000-8000-000000000002",
+      "displayName": "Maya",
+      "username": "mayacollects",
+      "followerCount": 248,
+      "isFollowing": true,
+      "bio": "Collecting Pokémon and sharing the best pulls.",
+      "accounts": [],
+      "avatarUrl": null,
+      "leaderboardOptIn": true
+    },
+    "text": "Great pull!",
+    "createdAt": "2026-11-25T20:39:25.319Z",
+    "parentId": null
+  },
+  "shared": {
+    "itemId": "00000000-0000-4000-8000-000000000005",
+    "type": "collectibles_cards",
+    "actor": {
+      "profileId": "00000000-0000-4000-8000-000000000002",
+      "displayName": "Maya",
+      "username": "mayacollects",
+      "followerCount": 248,
+      "isFollowing": true,
+      "bio": "Collecting Pokémon and sharing the best pulls.",
+      "accounts": [],
+      "avatarUrl": null,
+      "leaderboardOptIn": true
+    },
+    "timestamp": "2026-11-25T20:39:25.319Z",
+    "engagement": {
+      "likes": 0,
+      "comments": 0,
+      "likedByViewer": false
+    },
+    "data": {
+      "cards": [],
+      "caption": null
+    }
+  }
+}

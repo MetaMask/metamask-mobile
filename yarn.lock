@@ -39105,6 +39105,8 @@ __metadata:
     "@sentry/react-native": "npm:8.25.0"
     "@shopify/flash-list": "npm:2.3.3"
     "@solana/addresses": "npm:2.0.0"
+    "@solana/transaction-messages": "npm:2.1.1"
+    "@solana/transactions": "npm:2.1.1"
     "@storybook/addon-ondevice-actions": "npm:10.7.0"
     "@storybook/addon-ondevice-backgrounds": "npm:10.7.0"
     "@storybook/addon-ondevice-controls": "npm:10.7.0"

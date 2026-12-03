@@ -1360,6 +1360,8 @@ export class Engine {
         this.context.CollectiblesController.clearState(),
       async (): Promise<void> =>
         this.context.CollectiblesApiDataService.clearCache(),
+      async (): Promise<void> =>
+        this.context.CollectiblesSocialApiDataService.clearCache(),
       async (): Promise<void> => this.#resetWalletControllers(),
     ];
     const results = await Promise.allSettled(

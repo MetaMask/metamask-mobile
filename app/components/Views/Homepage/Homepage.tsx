@@ -12,7 +12,7 @@ import { useSelector } from 'react-redux';
 import { Box } from '@metamask/design-system-react-native';
 import TokensSection from './Sections/Tokens';
 import HomepagePerpsHomeSlot from './Sections/Perpetuals/HomepagePerpsHomeSlot';
-import { CollectiblesSection } from './Sections/Collectibles/CollectiblesSection';
+import CollectiblesSection from './Sections/Collectibles/CollectiblesSection';
 import TopTradersSection from './Sections/TopTraders';
 import DeFiSection from './Sections/DeFi';
 import NFTsSection from './Sections/NFTs';
@@ -27,7 +27,10 @@ import {
   PredictHomeSection,
   selectPredictAvailability,
 } from '../../UI/PredictNext';
-import { selectCollectiblesEnabled } from '../../UI/Collectibles/selectors/featureFlags';
+import {
+  selectCollectiblesEnabled,
+  useRefreshOwnedCollectiblesCards,
+} from '../../UI/Collectibles';
 import { selectDeFiPositionsSectionEnabled } from '../../../selectors/deFiPositionsSectionEnabled';
 import { selectDeFiPositionsV2SectionEnabled } from '../../../selectors/deFiPositionsV2SectionEnabled';
 import { selectSocialLeaderboardEnabled } from '../../../selectors/featureFlagController/socialLeaderboard';
@@ -223,13 +226,14 @@ const Homepage = forwardRef<SectionRefreshHandle, HomepageProps>(
                 { name: HomeSectionNames.TOKENS, enabled: true },
                 { name: HomeSectionNames.PERPS, enabled: shouldRenderPerps },
               ]),
-          {
-            name: HomeSectionNames.PREDICT,
-            enabled: isPredictEnabled && shouldMountOptionalSections,
-          },
+          // GAC-67: Collectibles sits between Perps and Predict.
           {
             name: HomeSectionNames.COLLECTIBLES,
             enabled: isCollectiblesEnabled && shouldMountOptionalSections,
+          },
+          {
+            name: HomeSectionNames.PREDICT,
+            enabled: isPredictEnabled && shouldMountOptionalSections,
           },
           {
             name: HomeSectionNames.WATCHLIST,
@@ -271,18 +275,24 @@ const Homepage = forwardRef<SectionRefreshHandle, HomepageProps>(
       [enabledSections],
     );
 
+    const refreshCollectiblesCards = useRefreshOwnedCollectiblesCards(
+      isCollectiblesEnabled,
+    );
+
     const refresh = useCallback(async () => {
       await Promise.allSettled([
         tokensSectionRef.current?.refresh(),
         perpsSectionRef.current?.refresh(),
         predictionsSectionRef.current?.refresh(),
-        collectiblesSectionRef.current?.refresh(),
+        collectiblesSectionRef.current
+          ? collectiblesSectionRef.current.refresh()
+          : refreshCollectiblesCards(),
         watchlistSectionRef.current?.refresh(),
         topTradersSectionRef.current?.refresh(),
         defiSectionRef.current?.refresh(),
         nftsSectionRef.current?.refresh(),
       ]);
-    }, []);
+    }, [refreshCollectiblesCards]);
 
     useImperativeHandle(ref, () => ({ refresh }), [refresh]);
 
@@ -346,17 +356,17 @@ const Homepage = forwardRef<SectionRefreshHandle, HomepageProps>(
                   {perpsSection}
                 </>
               )}
-              {shouldMountOptionalSections && (
-                <PredictHomeSection
-                  ref={predictionsSectionRef}
-                  sectionIndex={getSectionIndex(HomeSectionNames.PREDICT)}
-                  totalSectionsLoaded={totalSectionsLoaded}
-                />
-              )}
               {shouldMountOptionalSections && isCollectiblesEnabled && (
                 <CollectiblesSection
                   ref={collectiblesSectionRef}
                   sectionIndex={getSectionIndex(HomeSectionNames.COLLECTIBLES)}
+                  totalSectionsLoaded={totalSectionsLoaded}
+                />
+              )}
+              {shouldMountOptionalSections && (
+                <PredictHomeSection
+                  ref={predictionsSectionRef}
+                  sectionIndex={getSectionIndex(HomeSectionNames.PREDICT)}
                   totalSectionsLoaded={totalSectionsLoaded}
                 />
               )}

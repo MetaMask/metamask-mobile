@@ -1,8 +1,8 @@
 import type { Nft } from '@metamask/assets-controllers';
 import React, { createRef } from 'react';
-import { screen } from '@testing-library/react-native';
-import { strings } from '../../../../locales/i18n';
+import { act, screen } from '@testing-library/react-native';
 import renderWithProvider from '../../../util/test/renderWithProvider';
+import { strings } from '../../../../locales/i18n';
 import { backgroundState } from '../../../util/test/initial-root-state';
 import Homepage from './Homepage';
 import { createPerpsCrossMarginSummaryMock } from '../../UI/Perps/__mocks__/perpsHooksMocks';
@@ -48,6 +48,8 @@ const defaultUseABTestImplementation = (key: string): MockABTestResult => {
 };
 
 // Mock navigation
+const mockRefreshCollectiblesCards = jest.fn().mockResolvedValue(undefined);
+
 jest.mock('@react-navigation/native', () => {
   const actualNav = jest.requireActual('@react-navigation/native');
   return {
@@ -188,15 +190,12 @@ jest.mock('../../UI/Perps/hooks/usePerpsConnection', () => ({
   })),
 }));
 
-jest.mock(
-  '../Homepage/Sections/Perpetuals/hooks/useHomepageSparklines',
-  () => ({
-    useHomepageSparklines: jest.fn(() => ({
-      sparklines: {},
-      refresh: jest.fn(),
-    })),
-  }),
-);
+jest.mock('./Sections/Perpetuals/hooks/useHomepageSparklines', () => ({
+  useHomepageSparklines: jest.fn(() => ({
+    sparklines: {},
+    refresh: jest.fn(),
+  })),
+}));
 
 jest.mock('react-native-skeleton-placeholder', () => {
   const { View } = jest.requireActual('react-native');
@@ -222,18 +221,52 @@ jest.mock('../../UI/Predict/selectors/featureFlags', () => ({
   })),
 }));
 
-jest.mock('../../UI/Collectibles/hooks/useHomePacks', () => ({
-  useHomePacks: () => ({ isPending: true, refetch: jest.fn() }),
-}));
-
-jest.mock('../../UI/Collectibles/selectors/featureFlags', () => ({
+jest.mock('../../UI/Collectibles', () => ({
+  useRefreshOwnedCollectiblesCards: () => mockRefreshCollectiblesCards,
   selectCollectiblesEnabled: jest.fn(() => false),
+  selectCollectiblesHasCompletedOnboarding: jest.fn(() => false),
+  useOwnedCollectiblesCards: jest.fn(() => ({
+    account: undefined,
+    cards: [],
+    isLoading: false,
+    isSyncing: false,
+    error: undefined,
+    refetch: jest.fn().mockResolvedValue(undefined),
+  })),
+  CardTile: () => null,
 }));
 
-const mockCollectiblesSection = (enabled: boolean) => {
-  jest
-    .requireMock('../../UI/Collectibles/selectors/featureFlags')
-    .selectCollectiblesEnabled.mockReturnValue(enabled);
+jest.mock(
+  '../../UI/Collectibles/hooks/presentation/useAvailableCollectiblesPackTypes',
+  () => ({
+    useAvailableCollectiblesPackTypes: jest.fn(() => ({
+      packs: [],
+      isLoading: false,
+      error: undefined,
+      refetch: jest.fn().mockResolvedValue(undefined),
+    })),
+  }),
+);
+
+const MOCK_COLLECTIBLES_SOLANA_ACCOUNT = {
+  id: 'collectibles-solana-account',
+  address: 'SoLAddress1111111111111111111111111111111111',
+};
+
+const mockCollectiblesSection = (
+  enabled: boolean,
+  { hasSolanaAccount = true }: { hasSolanaAccount?: boolean } = {},
+) => {
+  const collectiblesMock = jest.requireMock('../../UI/Collectibles');
+  collectiblesMock.selectCollectiblesEnabled.mockReturnValue(enabled);
+  collectiblesMock.useOwnedCollectiblesCards.mockReturnValue({
+    account: hasSolanaAccount ? MOCK_COLLECTIBLES_SOLANA_ACCOUNT : undefined,
+    cards: [],
+    isLoading: false,
+    isSyncing: false,
+    error: undefined,
+    refetch: jest.fn().mockResolvedValue(undefined),
+  });
 };
 
 jest.mock('../../UI/UiSlots/UiSlotRenderer', () => ({
@@ -675,6 +708,18 @@ describe('Homepage', () => {
     await expect(result).resolves.toBeUndefined();
   });
 
+  it('refreshes the collection when its section is not mounted', async () => {
+    const ref = createRef<SectionRefreshHandle>();
+    renderWithProvider(<Homepage ref={ref} />, { state: stateWithPreferences });
+    mockRefreshCollectiblesCards.mockClear();
+
+    await act(async () => {
+      await ref.current?.refresh();
+    });
+
+    expect(mockRefreshCollectiblesCards).toHaveBeenCalledTimes(1);
+  });
+
   describe('section indices — all flags enabled', () => {
     it('passes correct sectionIndex to each section when all flags are on', () => {
       renderWithProvider(<Homepage />, { state: stateWithPreferences });
@@ -944,13 +989,14 @@ describe('Homepage', () => {
   });
 
   describe('section indices — Collectibles enabled', () => {
-    it('places Collectibles right after Predictions when its flag is enabled', () => {
+    it('places Collectibles between Perps and Predictions when its flag is enabled', () => {
       mockCollectiblesSection(true);
 
       renderWithProvider(<Homepage />, { state: stateWithPreferences });
 
-      expect(callBySectionName('predict')?.sectionIndex).toBe(2);
-      expect(callBySectionName('collectibles')?.sectionIndex).toBe(3);
+      expect(callBySectionName('perps')?.sectionIndex).toBe(1);
+      expect(callBySectionName('collectibles')?.sectionIndex).toBe(2);
+      expect(callBySectionName('predict')?.sectionIndex).toBe(3);
       expect(callBySectionName('defi')?.sectionIndex).toBe(4);
       expect(callBySectionName('nfts')?.sectionIndex).toBe(5);
       getUseHomeViewedEventCalls().forEach((call) => {
@@ -960,6 +1006,14 @@ describe('Homepage', () => {
 
     it('renders the Collectibles section when its flag is enabled', () => {
       mockCollectiblesSection(true);
+
+      renderWithProvider(<Homepage />, { state: stateWithPreferences });
+
+      expect(screen.getByText(strings('collectibles.title'))).toBeOnTheScreen();
+    });
+
+    it('shows the Collectibles section when the selected account group has no Solana account', () => {
+      mockCollectiblesSection(true, { hasSolanaAccount: false });
 
       renderWithProvider(<Homepage />, { state: stateWithPreferences });
 

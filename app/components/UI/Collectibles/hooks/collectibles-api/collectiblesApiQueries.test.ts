@@ -12,6 +12,7 @@ import type { CollectiblesQueryOptions } from './collectiblesApiQuery.types';
 import { createCard } from '../../testUtils/packPartnerFixtures';
 import { COLLECTIBLES_API_SCOPE } from '../../services/clients/collectiblesApiScope';
 import { act, waitFor } from '@testing-library/react-native';
+import { useCollectiblesSocialFeed } from '../social-api/useCollectiblesSocialFeed';
 import { createUIQueryClient } from '@metamask/react-data-query';
 import { useNetworkTier } from '../../../../../hooks/useNetworkTier';
 import {
@@ -43,7 +44,7 @@ const setup = <HookResult>(
 ): DataHookResult<HookResult> =>
   renderHookWithQueryClient(useRead, {
     queryClient: createUIQueryClient(
-      ['CollectiblesApiDataService'],
+      ['CollectiblesApiDataService', 'CollectiblesSocialApiDataService'],
       { call: read, subscribe: jest.fn(), unsubscribe: jest.fn() },
       { defaultOptions: { queries: { retry: false, gcTime: Infinity } } },
     ),
@@ -400,3 +401,22 @@ it.each(['disabled', 'offline'])(
     expect(read).not.toHaveBeenCalled();
   },
 );
+
+it('forwards Social feed scope and page size instead of imposing a screen preset', async () => {
+  const request = {
+    profileId: 'profile',
+    scope: 'following' as const,
+    limit: 6,
+    cursor: 'older',
+  };
+
+  const { result } = setup(() => useCollectiblesSocialFeed(request));
+
+  await waitFor(() => expect(result.current.isSuccess).toBe(true));
+  expect(read).toHaveBeenCalledWith(
+    'CollectiblesSocialApiDataService:getFeed',
+    collectiblesQueryScope({ address: 'viewer' }),
+    request,
+    'older',
+  );
+});

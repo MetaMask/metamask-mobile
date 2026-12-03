@@ -167,6 +167,7 @@ import migration163 from './163';
 import migration164 from './164';
 import migration165 from './165';
 import migration166 from './166';
+import migration167 from './167';
 
 // Add migrations above this line
 import { ControllerStorage } from '../persistConfig';
@@ -186,6 +187,7 @@ import { MIGRATION_ERROR_HAPPENED } from '../../constants/storage';
 export const REMOVED_CONTROLLER_NAMES = [
   'AccountTrackerController',
   'CurrencyRateController',
+  'GachaController',
   'MultichainAssetsController',
   'MultichainAssetsRatesController',
   'MultichainBalancesController',
@@ -373,6 +375,7 @@ export const migrationList: MigrationsList = {
   164: migration164,
   165: migration165,
   166: migration166,
+  167: migration167,
 };
 
 // Enable both synchronous and asynchronous migrations

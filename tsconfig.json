@@ -97,6 +97,7 @@
     "metro.config.js",
     "jest.config.js",
     "app/core/InpageBridgeWeb3.js",
-    "scripts/inpage-bridge/dist"
+    "scripts/inpage-bridge/dist",
+    "scripts/collectibles-motion"
   ]
 }

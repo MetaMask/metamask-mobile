@@ -1,8 +1,4 @@
-import {
-  useNavigation,
-  useFocusEffect,
-  type NavigationProp,
-} from '@react-navigation/native';
+import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import React, {
   useCallback,
   useEffect,
@@ -90,13 +86,10 @@ import {
   selectPredictAvailability,
   usePredictEntryActions,
 } from '../../UI/PredictNext';
+import { selectCollectiblesHasCompletedOnboarding } from '../../UI/Collectibles/selectors/onboarding';
 import { ActionLocation } from '../../../util/analytics/actionButtonTracking';
 import { selectCollectiblesEnabled } from '../../UI/Collectibles/selectors/featureFlags';
 import { collectiblesTestIds } from '../../UI/Collectibles/Collectibles.testIds';
-import {
-  collectiblesRoutes,
-  type CollectiblesParamList,
-} from '../../UI/Collectibles/routeNames';
 
 import BottomShape from './components/BottomShape';
 import OverlayWithHole from './components/OverlayWithHole';
@@ -162,7 +155,7 @@ export interface TradeWalletActionsParams {
 }
 
 function TradeWalletActions() {
-  const { navigate } = useNavigation<NavigationProp<CollectiblesParamList>>();
+  const { navigate } = useNavigation();
   const {
     onDismiss,
     buttonLayout,
@@ -314,6 +307,9 @@ function TradeWalletActions() {
   const isPredictEnabled = useSelector(selectPredictAvailability);
   const { openPredict } = usePredictEntryActions();
   const isCollectiblesEnabled = useSelector(selectCollectiblesEnabled);
+  const hasCompletedCollectiblesOnboarding = useSelector(
+    selectCollectiblesHasCompletedOnboarding,
+  );
 
   const { getTarget } = usePerpsHeaderEntryNavigation();
 
@@ -428,8 +424,20 @@ function TradeWalletActions() {
   }, [handleNavigateBack, openPredict]);
 
   const onCollectibles = useCallback(() => {
-    onActionSelected(() => navigate(collectiblesRoutes.root));
-  }, [onActionSelected, navigate]);
+    onActionSelected(() => {
+      if (!hasCompletedCollectiblesOnboarding) {
+        navigate(Routes.COLLECTIBLES.ROOT, {
+          screen: Routes.COLLECTIBLES.ONBOARDING,
+          params: { destination: { kind: 'home', tab: 'home' } },
+        });
+        return;
+      }
+      navigate(Routes.COLLECTIBLES.ROOT, {
+        screen: Routes.COLLECTIBLES.HOME,
+        params: { initialTab: 'home' },
+      });
+    });
+  }, [hasCompletedCollectiblesOnboarding, navigate, onActionSelected]);
 
   useFocusEffect(
     useCallback(() => {

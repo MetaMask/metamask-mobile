@@ -8,7 +8,14 @@ import type {
   CollectiblesApiDataServiceActions,
   CollectiblesApiDataServiceEvents,
 } from '../../../components/UI/Collectibles/services/data-services/CollectiblesApiDataService';
-import { getCollectiblesApiDataServiceMessenger } from './collectibles-data-services-messenger';
+import type {
+  CollectiblesSocialApiDataServiceActions,
+  CollectiblesSocialApiDataServiceEvents,
+} from '../../../components/UI/Collectibles/services/data-services/CollectiblesSocialApiDataService';
+import {
+  getCollectiblesApiDataServiceMessenger,
+  getCollectiblesSocialApiDataServiceMessenger,
+} from './collectibles-data-services-messenger';
 
 /** Granular cache event of one PackPartner read, by query hash. */
 const CACHE_UPDATED_EVENT: `CollectiblesApiDataService:cacheUpdated:${string}` =
@@ -59,5 +66,29 @@ describe('getCollectiblesApiDataServiceMessenger', () => {
       type: 'removed',
       state: null,
     });
+  });
+});
+
+describe('getCollectiblesSocialApiDataServiceMessenger', () => {
+  it('exposes Social cache invalidation to the root messenger', async () => {
+    const rootMessenger = new Messenger<
+      MockAnyNamespace,
+      CollectiblesSocialApiDataServiceActions,
+      CollectiblesSocialApiDataServiceEvents
+    >({ namespace: MOCK_ANY_NAMESPACE });
+    const serviceMessenger =
+      getCollectiblesSocialApiDataServiceMessenger(rootMessenger);
+    const invalidate = jest.fn().mockResolvedValue(undefined);
+    serviceMessenger.registerActionHandler(
+      'CollectiblesSocialApiDataService:invalidateQueries',
+      invalidate,
+    );
+
+    await rootMessenger.call(
+      'CollectiblesSocialApiDataService:invalidateQueries',
+      {},
+    );
+
+    expect(invalidate).toHaveBeenCalledWith({});
   });
 });

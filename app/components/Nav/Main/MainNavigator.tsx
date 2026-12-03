@@ -207,7 +207,7 @@ import {
 } from '../../UI/Predict';
 import { PredictRoot, selectPredictAvailability } from '../../UI/PredictNext';
 import { selectCollectiblesEnabled } from '../../UI/Collectibles/selectors/featureFlags';
-import { CollectiblesLayout } from '../../UI/Collectibles/routes/CollectiblesLayout';
+import CollectiblesScreenStack from '../../UI/Collectibles/routes';
 import { BuySheet as CollectiblesBuySheet } from '../../UI/Collectibles/routes/BuySheet';
 import { collectiblesRoutes } from '../../UI/Collectibles/routeNames';
 import { TrendingQuickBuySheetProvider } from '../../UI/Trending/contexts';
@@ -1594,9 +1594,16 @@ const MainNavigator = () => {
       )}
       {isCollectiblesEnabled && (
         <NativeStack.Screen
-          name={collectiblesRoutes.root}
-          component={CollectiblesLayout}
-          options={slideFromRightNativeOptions}
+          name={Routes.COLLECTIBLES.ROOT}
+          component={CollectiblesScreenStack}
+          options={({ route }) => ({
+            ...slideFromRightNativeOptions,
+            // The parent stack must not intercept the reveal's cutting gesture.
+            ...(getFocusedRouteNameFromRoute(route) ===
+            Routes.COLLECTIBLES.REVEAL
+              ? { gestureEnabled: false, fullScreenGestureEnabled: false }
+              : {}),
+          })}
         />
       )}
       {isCollectiblesEnabled && (

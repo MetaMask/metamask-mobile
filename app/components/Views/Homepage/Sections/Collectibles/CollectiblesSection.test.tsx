@@ -1,124 +1,287 @@
-import React from 'react';
-import { fireEvent, screen, within } from '@testing-library/react-native';
-import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import { Text } from '@metamask/design-system-react-native';
-import renderWithProvider from '../../../../../util/test/renderWithProvider';
-import { mockHomePacks } from '../../../../UI/Collectibles/mocks/homePacks';
-import { collectiblesTestIds } from '../../../../UI/Collectibles/Collectibles.testIds';
+import { createCard as createApiCard } from '../../../../UI/Collectibles/testUtils/packPartnerFixtures';
+import React, { createRef } from 'react';
+import { act, fireEvent, screen } from '@testing-library/react-native';
 import { strings } from '../../../../../../locales/i18n';
-import { collectiblesRoutes } from '#app/components/UI/Collectibles/routeNames';
-import { getFormatters } from '#app/components/hooks/useFormatters';
-import { homepageSectionTitleTestId } from '#app/components/Views/Homepage/Homepage.testIds';
-import { HomeSectionNames } from '#app/components/Views/Homepage/hooks/useHomeViewedEvent';
-import { CollectiblesSection } from './CollectiblesSection';
+import {
+  selectCollectiblesEnabled,
+  selectCollectiblesHasCompletedOnboarding,
+  useOwnedCollectiblesCards,
+} from '../../../../UI/Collectibles';
+import type {
+  CollectiblesCard,
+  CollectiblesWalletAccount,
+} from '../../../../UI/Collectibles/types/collectibles';
+import useHomeViewedEvent from '../../hooks/useHomeViewedEvent';
+import { useSectionPerformance } from '../../hooks/useSectionPerformance';
+import { SectionRefreshHandle } from '../../types';
+import CollectiblesSection from './CollectiblesSection';
+import CardTileSkeleton from '../../../../UI/Collectibles/components/CardTile/CardTileSkeleton';
+import { useAvailableCollectiblesPackTypes } from '../../../../UI/Collectibles/hooks/presentation/useAvailableCollectiblesPackTypes';
+import { CollectiblesSectionTestIds } from './CollectiblesSection.testIds';
+import { renderWithQueryClient } from '../../../../UI/Collectibles/views/testUtils';
 
-let mockQuery: {
-  data?: unknown;
-  isPending: boolean;
-  isError: boolean;
-  refetch: jest.Mock;
-};
+const mockNavigate = jest.fn();
+jest.mock(
+  '../../../../UI/Collectibles/hooks/presentation/useAvailableCollectiblesPackTypes',
+);
+jest.mock(
+  '../../../../UI/Collectibles/providers/pack-partner/hooks/useUsdcBalance',
+  () => ({
+    useUsdcBalance: () => ({ baseUnits: 100_000_000n }),
+  }),
+);
 
-jest.mock('../../../../UI/Collectibles/hooks/useHomePacks', () => ({
-  useHomePacks: () => mockQuery,
+jest.mock('@react-navigation/native', () => ({
+  ...jest.requireActual('@react-navigation/native'),
+  useNavigation: () => ({ navigate: mockNavigate }),
+  useIsFocused: () => true,
 }));
+
+jest.mock('../../../../UI/Collectibles', () => {
+  const { Pressable, Text } = jest.requireActual('react-native');
+  return {
+    selectCollectiblesEnabled: jest.fn(),
+    selectCollectiblesHasCompletedOnboarding: jest.fn(),
+    useOwnedCollectiblesCards: jest.fn(),
+    CardTile: ({
+      card,
+      onPress,
+      testID,
+    }: {
+      card: { cardId: string; name: string };
+      onPress: (cardId: string) => void;
+      testID?: string;
+    }) => (
+      <Pressable testID={testID} onPress={() => onPress(card.cardId)}>
+        <Text>{card.name}</Text>
+      </Pressable>
+    ),
+  };
+});
+
 jest.mock('../../hooks/useHomeViewedEvent', () => ({
-  ...jest.requireActual('../../hooks/useHomeViewedEvent'),
   __esModule: true,
-  default: () => ({ onLayout: jest.fn() }),
+  default: jest.fn(() => ({ onLayout: jest.fn() })),
+  HomeSectionNames: { COLLECTIBLES: 'collectibles' },
 }));
+
 jest.mock('../../hooks/useSectionPerformance', () => ({
   useSectionPerformance: jest.fn(),
 }));
 
-const Stack = createNativeStackNavigator();
+jest.mock('../../../../UI/NftGrid/NftSkeletonCell', () => {
+  const { View } = jest.requireActual('react-native');
+  return () => <View testID="nft-skeleton-cell" />;
+});
 
-function HomeScreen() {
-  return <CollectiblesSection sectionIndex={0} totalSectionsLoaded={1} />;
-}
+type CardsHookResult = ReturnType<typeof useOwnedCollectiblesCards>;
 
-function CollectiblesStub() {
-  return <Text>collectibles landing</Text>;
-}
+const ACCOUNT: CollectiblesWalletAccount = {
+  id: 'account-id',
+  address: 'SoLAddress1111111111111111111111111111111111',
+};
 
-function renderSection() {
-  return renderWithProvider(
-    <Stack.Navigator>
-      <Stack.Screen name="Home" component={HomeScreen} />
-      <Stack.Screen
-        name={collectiblesRoutes.root}
-        component={CollectiblesStub}
-      />
-    </Stack.Navigator>,
+const mockRefetch = jest.fn();
+
+const createCard = (cardId: string): CollectiblesCard =>
+  createApiCard({ cardId, name: `Card ${cardId}` });
+
+const arrange = ({
+  isEnabled = true,
+  ...cardsHook
+}: Partial<CardsHookResult> & { isEnabled?: boolean } = {}): void => {
+  jest.mocked(selectCollectiblesEnabled).mockReturnValue(isEnabled);
+  jest.mocked(selectCollectiblesHasCompletedOnboarding).mockReturnValue(true);
+  jest.mocked(useOwnedCollectiblesCards).mockReturnValue({
+    account: ACCOUNT,
+    cards: [],
+    hasLoaded: true,
+    isLoading: false,
+    error: undefined,
+    refetch: mockRefetch,
+    ...cardsHook,
+  });
+};
+
+// Discovery reads use data-service queries.
+const renderSection = (ref?: React.Ref<SectionRefreshHandle>) =>
+  renderWithQueryClient(
+    <CollectiblesSection ref={ref} sectionIndex={3} totalSectionsLoaded={6} />,
   );
-}
 
 describe('CollectiblesSection', () => {
   beforeEach(() => {
-    mockQuery = {
-      data: mockHomePacks,
-      isPending: false,
-      isError: false,
-      refetch: jest.fn(),
-    };
+    jest.clearAllMocks();
+    mockRefetch.mockResolvedValue(undefined);
+    jest.mocked(useAvailableCollectiblesPackTypes).mockReturnValue({
+      packs: [],
+      categories: [],
+      from: null,
+      to: null,
+      isOffline: false,
+      isLoading: false,
+      error: null,
+      refetch: jest.fn().mockResolvedValue(undefined),
+    });
   });
 
-  it('shows skeletons while loading', () => {
-    mockQuery = { ...mockQuery, data: undefined, isPending: true };
-    renderSection();
-    expect(screen.getByTestId(collectiblesTestIds.skeleton)).toBeOnTheScreen();
-  });
+  it('renders nothing when the feature flag is off', () => {
+    arrange({ isEnabled: false });
 
-  it.each([
-    ['there are no packs', { data: [] }],
-    ['the query fails', { data: undefined, isError: true }],
-  ])('shows the empty placeholder when %s', (_, state) => {
-    mockQuery = { ...mockQuery, ...state };
     renderSection();
-    expect(screen.getByTestId(collectiblesTestIds.empty)).toBeOnTheScreen();
+
     expect(
-      screen.getByText(strings('collectibles.home.empty')),
+      screen.queryByTestId(CollectiblesSectionTestIds.CONTAINER),
+    ).not.toBeOnTheScreen();
+    expect(useOwnedCollectiblesCards).toHaveBeenCalledWith({ enabled: false });
+  });
+
+  it('renders the empty section when the selected account group has no Solana account', () => {
+    arrange({ account: undefined });
+
+    renderSection();
+
+    expect(
+      screen.queryByTestId(CollectiblesSectionTestIds.CONTAINER),
     ).toBeOnTheScreen();
     expect(
-      screen.getByText(strings('collectibles.home.empty_description')),
+      screen.queryByTestId(CollectiblesSectionTestIds.EMPTY_CTA),
     ).toBeOnTheScreen();
   });
 
-  it('keeps cached packs when a refetch fails', () => {
-    mockQuery = { ...mockQuery, isError: true };
-    renderSection();
-    expect(
-      screen.getByTestId(collectiblesTestIds.tile(mockHomePacks[0].code)),
-    ).toBeOnTheScreen();
-  });
+  it('renders the Collectibles title and three skeleton cells during the first read', () => {
+    arrange({ isLoading: true });
 
-  it('renders the mock packs', () => {
     renderSection();
-    const [firstPack] = mockHomePacks;
+
     expect(screen.getByText(strings('collectibles.title'))).toBeOnTheScreen();
     expect(
-      screen.getByTestId(collectiblesTestIds.tile(firstPack.code)),
+      screen.getByTestId(CollectiblesSectionTestIds.SKELETON),
     ).toBeOnTheScreen();
-    expect(screen.getByText(firstPack.name)).toBeOnTheScreen();
-    const tile = within(
-      screen.getByTestId(collectiblesTestIds.tile(firstPack.code)),
-    );
-    const price = getFormatters().formatCurrency(firstPack.priceUsd, 'USD');
-    expect(tile.getByText(price)).toBeOnTheScreen();
+    expect(screen.UNSAFE_getAllByType(CardTileSkeleton)).toHaveLength(3);
+  });
+
+  it('retries the read from the error state when the read failed without cards', () => {
+    arrange({ error: { code: 'NETWORK_ERROR' } });
+    renderSection();
+
+    fireEvent.press(screen.getByText(strings('homepage.error.retry')));
+
     expect(
-      tile.queryByText(strings('collectibles.packs.open_price', { price })),
+      screen.getByText(
+        strings('homepage.error.unable_to_load', {
+          section: strings('collectibles.title'),
+        }),
+      ),
+    ).toBeOnTheScreen();
+    expect(mockRefetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('renders cards already read instead of the error state when the read failed', () => {
+    arrange({
+      cards: [createCard('card-1')],
+      error: { code: 'NETWORK_ERROR' },
+    });
+
+    renderSection();
+
+    expect(
+      screen.getByTestId(CollectiblesSectionTestIds.CARD_TILE('card-1')),
+    ).toBeOnTheScreen();
+    expect(
+      screen.queryByText(strings('homepage.error.retry')),
     ).not.toBeOnTheScreen();
   });
 
-  it('opens the collectibles landing screen from the header', async () => {
+  it('renders at most six cards', () => {
+    const cards = ['1', '2', '3', '4', '5', '6', '7', '8'].map(createCard);
+    arrange({ cards });
+
     renderSection();
 
-    fireEvent.press(
-      screen.getByTestId(
-        homepageSectionTitleTestId(HomeSectionNames.COLLECTIBLES),
-      ),
-    );
+    cards.slice(0, 6).forEach((card) => {
+      expect(
+        screen.getByTestId(CollectiblesSectionTestIds.CARD_TILE(card.cardId)),
+      ).toBeOnTheScreen();
+    });
+    expect(
+      screen.queryByTestId(CollectiblesSectionTestIds.CARD_TILE('7')),
+    ).not.toBeOnTheScreen();
+    expect(
+      screen.queryByTestId(CollectiblesSectionTestIds.EMPTY_STATE),
+    ).not.toBeOnTheScreen();
+  });
 
-    expect(await screen.findByText('collectibles landing')).toBeOnTheScreen();
+  it('refetches the cards when the refresh handle is called', async () => {
+    arrange({ cards: [createCard('card-1')] });
+    const ref = createRef<SectionRefreshHandle>();
+    renderSection(ref);
+
+    await act(async () => {
+      await ref.current?.refresh();
+    });
+
+    expect(mockRefetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('skips the refetch on refresh when the feature flag is disabled', async () => {
+    arrange({ isEnabled: false });
+    const ref = createRef<SectionRefreshHandle>();
+    renderSection(ref);
+
+    await act(async () => {
+      await ref.current?.refresh();
+    });
+
+    expect(mockRefetch).not.toHaveBeenCalled();
+  });
+
+  it('reports the section to the viewed event and performance hooks', () => {
+    arrange({ cards: [createCard('card-1'), createCard('card-2')] });
+
+    renderSection();
+
+    expect(useHomeViewedEvent).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        sectionName: 'collectibles',
+        sectionIndex: 3,
+        totalSectionsLoaded: 6,
+        isLoading: false,
+        isEmpty: false,
+        itemCount: 2,
+        fireImmediateWhenNoView: false,
+      }),
+    );
+    expect(useSectionPerformance).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        sectionId: 'collectibles',
+        contentReady: true,
+        isEmpty: false,
+        enabled: true,
+      }),
+    );
+  });
+
+  it.each([
+    { reason: 'the feature flag is off', isEnabled: false, account: ACCOUNT },
+    {
+      reason: 'there is no Solana account',
+      isEnabled: true,
+      account: undefined,
+    },
+  ])('configures section tracking when $reason', ({ isEnabled, account }) => {
+    arrange({ isEnabled, account });
+
+    renderSection();
+
+    expect(useHomeViewedEvent).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        sectionRef: isEnabled ? expect.anything() : null,
+        fireImmediateWhenNoView: false,
+      }),
+    );
+    expect(useSectionPerformance).toHaveBeenLastCalledWith(
+      expect.objectContaining({ enabled: isEnabled }),
+    );
   });
 });

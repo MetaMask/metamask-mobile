@@ -3,14 +3,17 @@ import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import render from '#app/util/test/renderWithProvider';
 import { strings } from '../../../../../locales/i18n';
 import { collectiblesTestIds } from '#app/components/UI/Collectibles/Collectibles.testIds';
-import { mockEpicOddsMachines } from '#app/components/UI/Collectibles/mocks/epicOdds';
 import { BuySheet } from './BuySheet';
 
 const mockGoBack = jest.fn();
-const [mockPack] = mockEpicOddsMachines;
+const mockPack = { code: 'pokemon_25', name: 'Test pack', priceUsd: 25 };
 
 jest.mock('#app/components/UI/QuickBuy/hooks/usePayWithTokens', () => ({
   usePayWithTokens: () => ({ options: [] }),
+}));
+
+jest.mock('#app/components/UI/QuickBuy/QuickBuySheetHost', () => ({
+  useQuickBuySheet: () => ({ openQuickBuy: jest.fn(), quickBuySheet: null }),
 }));
 
 jest.mock('#app/components/UI/PayWith/PayWithSheet', () => ({

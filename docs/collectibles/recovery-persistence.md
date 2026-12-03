@@ -1,0 +1,19 @@
+# Purchase and buyback recovery
+
+Collectibles API is the source of truth for submitted transactions and indexed pack history. Mobile keeps the current signing and reveal sessions in memory. Onboarding and the last complete owned-card snapshot have independent lifetimes.
+
+| Step    | Mobile                                                                                                                                                                                           | Collectibles API                                                                                                                        |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------- |
+| Prepare | Sends the reviewed wallet, pack type and quantity, or the selected card ID. Keeps the unsigned transaction and operation ID in memory.                                                           | Returns each prepared transaction with its memo, chain ID and amount in USDC base units.                                                |
+| Sign    | Passes the selected network, reviewed price or buyback amount and mint to the Solana Snap; the Snap validates the transaction.                                                                   | Receives signed bytes only on explicit submission.                                                                                      |
+| Submit  | Sends signed bytes once with the operation ID. A lost response leaves the outcome uncertain.                                                                                                     | Commits the operation, wallet, memo and signature before broadcasting. A duplicate request cannot make a second payment.                |
+| Resume  | Refreshes receipts by operation ID only for pending purchases/sales in the current session. After restart, queries read indexed wallet history; selecting a purchase creates an opening session. | Tracks admitted submissions while the index catches up. Confirmed purchases also appear in indexed wallet history with the public memo. |
+| Open    | On explicit user action sends one opening request, then polls the opening with GET. Reads the awarded card by its canonical card ID.                                                             | Checks payment and determines delivery, confirmed Turbo payout or verified refund. Opening requires a known public pack ID.             |
+
+Recovery only reads. It cannot sign, resubmit or initiate an opening. A network failure, timeout or missing receipt cannot turn an uncertain payment into a second payment. Reveal progress can be lost when Mobile closes. A reset discards the device session. Account changes and wallet reset during an in-flight command are unsupported. The server still owns the original record.
+
+Without a configured Collectibles API, the client returns fixed display fixtures. Purchases, buybacks and live openings require the API. A configured server error reaches the caller so an unavailable backend cannot appear to have accepted a transaction.
+
+Mobile derives the purchase network from the catalogue’s settlement asset ID. A buyback uses the network of the selected card ID. The Snap receives the selected network as its scope, including for every payment in a multipack. Mobile trusts the API response rather than comparing prepared terms again.
+
+The signed payment carries the original memo. The partner reports that its program rejects a second payment for a consumed memo. After losing a response Mobile needs the original signature and status, which it reads from the API receipt.

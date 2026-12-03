@@ -130,14 +130,14 @@ export function BuySheetView({ name, priceUsd, onDismiss }: Props) {
             <FilterButtonGroup
               value={String(quantity)}
               onChange={(option) => setQuantity(Number(option))}
-              className="w-full justify-between"
+              twClassName="w-full justify-between"
               accessibilityLabel={strings('collectibles.buy_sheet.quantity')}
             >
               {quantityOptions.map((option) => (
                 <FilterButton
                   key={option}
                   value={String(option)}
-                  className={
+                  twClassName={
                     quantity === option
                       ? undefined
                       : (pressed) => (pressed ? 'bg-muted-pressed' : 'bg-muted')
@@ -334,7 +334,7 @@ export function BuySheetView({ name, priceUsd, onDismiss }: Props) {
           <Text
             variant={TextVariant.BodySm}
             color={TextColor.TextAlternative}
-            className="text-center"
+            twClassName="text-center"
           >
             {strings('collectibles.buy_sheet.age_disclaimer')}
           </Text>

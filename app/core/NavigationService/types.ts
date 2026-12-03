@@ -1,3 +1,4 @@
+import type { CollectiblesStackParamList } from '../../components/UI/Collectibles/types/navigation';
 import type {
   NavigationProp,
   NavigationState,
@@ -1043,6 +1044,16 @@ export type RootStackParamList = {
   PredictUnavailable: PredictAppRouteParamList['PredictUnavailable'];
   PredictMarketUnavailable: PredictAppRouteParamList['PredictMarketUnavailable'];
   PredictAddFundsSheet: PredictAppRouteParamList['PredictAddFundsSheet'];
+
+  // Collectibles routes — `Collectibles` is a nested stack navigator.
+  Collectibles: NavigatorScreenParams<CollectiblesStackParamList> | undefined;
+  CollectiblesOnboarding: CollectiblesStackParamList['CollectiblesOnboarding'];
+  CollectiblesHome: CollectiblesStackParamList['CollectiblesHome'];
+  CollectiblesExplore: CollectiblesStackParamList['CollectiblesExplore'];
+  CollectiblesSearch: CollectiblesStackParamList['CollectiblesSearch'];
+  CollectiblesPack: CollectiblesStackParamList['CollectiblesPack'];
+  CollectiblesReveal: CollectiblesStackParamList['CollectiblesReveal'];
+  CollectiblesCard: CollectiblesStackParamList['CollectiblesCard'];
 
   // Social Leaderboard routes
   SocialV0View:
