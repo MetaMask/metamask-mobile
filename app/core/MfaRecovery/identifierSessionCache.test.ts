@@ -133,6 +133,15 @@ describe('IdentifierSessionStore', () => {
 
       expect(store.get(GOOGLE, NOW)).toBeUndefined();
     });
+
+    it('zeroes the ephemeral private key when cleared', () => {
+      const session = createSession();
+      store.set(session);
+
+      store.clear();
+
+      expect(session.ephemeralPrivateKey).toStrictEqual(new Uint8Array(32));
+    });
   });
 
   describe('socialIdentifier', () => {
