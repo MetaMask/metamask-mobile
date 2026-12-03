@@ -130,7 +130,7 @@ const PredictBalance: React.FC<PredictBalanceProps> = ({
 
   useEffect(() => {
     if (!isDepositPending) {
-      queryClient.invalidateQueries({
+      void queryClient.invalidateQueries({
         queryKey: predictQueries.balance.keys.all(),
       });
     }
@@ -139,7 +139,7 @@ const PredictBalance: React.FC<PredictBalanceProps> = ({
   const handleAddFunds = useCallback(() => {
     executeGuardedAction(
       () => {
-        deposit({
+        void deposit({
           analyticsProperties: {
             entryPoint: PredictEventValues.ENTRY_POINT.HOMEPAGE_BALANCE,
           },
@@ -154,7 +154,7 @@ const PredictBalance: React.FC<PredictBalanceProps> = ({
   }, [navigation]);
 
   const handleRetryBalance = useCallback(() => {
-    refetch();
+    void refetch();
   }, [refetch]);
 
   const handleWithdraw = useCallback(() => {
@@ -167,7 +167,7 @@ const PredictBalance: React.FC<PredictBalanceProps> = ({
       return;
     }
 
-    withdraw();
+    void withdraw();
   }, [
     enableDepositWalletWithdraw,
     onDepositWalletWithdrawPress,

@@ -6,7 +6,7 @@ import {
   QuoteStatusUpdateError,
 } from '@metamask/bridge-status-controller';
 import { handleFetch } from '@metamask/controller-utils';
-import { captureException } from '@sentry/react-native';
+import { captureException, SeverityLevel } from '@sentry/react-native';
 
 import {
   MessengerClientInitFunction,
@@ -55,6 +55,7 @@ export const bridgeStatusControllerInit: MessengerClientInitFunction<
       ) => {
         if (error instanceof QuoteStatusUpdateError) {
           captureException(error, {
+            level: 'log',
             tags: {
               feature: SwapFeatureTag.SWAP,
             },
