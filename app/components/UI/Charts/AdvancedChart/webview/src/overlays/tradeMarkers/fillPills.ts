@@ -56,7 +56,7 @@ export function clusterMarkers(
     if (!cluster.length) return;
     const markers = cluster.map((c) => c.marker);
     stacks.push({
-      x: (cluster[0].x + cluster[cluster.length - 1].x) / 2,
+      x: (cluster[0].x + (cluster.at(-1)?.x ?? cluster[0].x)) / 2,
       highY: Math.min(...cluster.map((c) => c.highY)),
       markers: [
         ...markers.filter((m) => m.intent !== 'exit'),
@@ -126,12 +126,12 @@ export function findContainingBarIndex(
   data: readonly OHLCVBar[],
   timeMs: number,
 ): number {
-  if (!data.length || !Number.isFinite(timeMs) || timeMs < data[0].time) {
+  const last = data.at(-1);
+  if (!last || !Number.isFinite(timeMs) || timeMs < data[0].time) {
     return -1;
   }
-  const last = data[data.length - 1];
-  const barMs =
-    data.length > 1 ? last.time - data[data.length - 2].time : Infinity;
+  const prev = data.at(-2);
+  const barMs = prev ? last.time - prev.time : Infinity;
   if (timeMs >= last.time + barMs) return -1;
   let lo = 0;
   let hi = data.length - 1;

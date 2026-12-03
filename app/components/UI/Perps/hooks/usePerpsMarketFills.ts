@@ -191,7 +191,7 @@ export const usePerpsMarketFills = ({
     }
 
     setRestFills([]);
-    fetchRestFills();
+    void fetchRestFills();
   }, [
     fetchRestFills,
     enabled,
