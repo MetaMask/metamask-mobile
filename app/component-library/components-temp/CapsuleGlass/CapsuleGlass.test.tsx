@@ -1,5 +1,5 @@
 import React from 'react';
-import { Text } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
 import { render, screen } from '@testing-library/react-native';
 
 import CapsuleGlass from './CapsuleGlass';
@@ -142,5 +142,38 @@ describe('CapsuleGlass', () => {
         style: expect.not.objectContaining({ paddingLeft: 12 }),
       }),
     );
+  });
+
+  describe('className', () => {
+    beforeEach(() => {
+      mockUseLiquidGlass.mockReturnValue({
+        isGlassEnabled: false,
+        glassColorScheme: 'light',
+        isBlurEnabled: false,
+        blurTint: 'systemChromeMaterialLight',
+      });
+    });
+
+    it('applies className to the capsule', () => {
+      render(<CapsuleGlass testID={CAPSULE_TEST_ID} className="mt-4" />);
+
+      expect(
+        StyleSheet.flatten(screen.getByTestId(CAPSULE_TEST_ID).props.style),
+      ).toEqual(expect.objectContaining({ marginTop: 16 }));
+    });
+
+    it('lets className win over the deprecated twClassName', () => {
+      render(
+        <CapsuleGlass
+          testID={CAPSULE_TEST_ID}
+          twClassName="mt-1 pt-2"
+          className="mt-4"
+        />,
+      );
+
+      expect(
+        StyleSheet.flatten(screen.getByTestId(CAPSULE_TEST_ID).props.style),
+      ).toEqual(expect.objectContaining({ marginTop: 16, paddingTop: 8 }));
+    });
   });
 });

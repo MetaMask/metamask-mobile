@@ -1,5 +1,6 @@
 import { useNavigation } from '@react-navigation/native';
 import { TransactionType } from '@metamask/transaction-controller';
+import { merge } from 'lodash';
 
 import Engine from '../../../../core/Engine';
 import { renderHookWithProvider } from '../../../../util/test/renderWithProvider';
@@ -120,6 +121,31 @@ describe('useConfirmAction', () => {
       }),
     );
   });
+
+  it.each([
+    TransactionType.moneyAccountDeposit,
+    TransactionType.membershipSubscription,
+  ])(
+    'passes the transaction id for batch signing when transaction is %s',
+    (type) => {
+      const transactionId = '699ca2f0-e459-11ef-b6f6-d182277cf5e1';
+      renderHookWithProvider(() => useConfirmActions(), {
+        state: merge({}, stakingDepositConfirmationState, {
+          engine: {
+            backgroundState: {
+              TransactionController: {
+                transactions: [{ id: transactionId, type }],
+              },
+            },
+          },
+        }),
+      });
+
+      expect(mockUseLedgerConfirm).toHaveBeenCalledWith(
+        expect.objectContaining({ transactionId }),
+      );
+    },
+  );
 
   it('passes the transaction metadata from address when approval request has no from address', () => {
     renderHookWithProvider(() => useConfirmActions(), {

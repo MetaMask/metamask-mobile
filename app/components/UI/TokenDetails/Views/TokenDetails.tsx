@@ -116,6 +116,7 @@ import {
 import { PriceApiHostProvider } from '../context/PriceApiHostProvider';
 import { usePrefetchTokenDetails } from '../queries/prefetchTokenDetailsQueries';
 import { useTokenPrice } from '../hooks/useTokenPrice';
+import { useMarketStatsSubscription } from '../../../../hooks/assets/market-stats';
 import { useFreshTronAssets } from '../hooks/useFreshTronAssets';
 import { useTokenSecurityData } from '../hooks/useTokenSecurityData';
 import Routes from '../../../../constants/navigation/Routes';
@@ -432,6 +433,16 @@ const TokenDetails: React.FC<{
   );
   const evmMultiChainCurrencyRates = useSelector(selectCurrencyRates);
 
+  // The polled price drives the line chart and everything outside the balance
+  // row and the candle header, exactly as on main. Streamed stats reach those
+  // two through `marketStatsAssetId`.
+  // The price poll only opens channels for holdings. The details page also
+  // opens tokens from Explore, Trending, and Search.
+  const marketStatsAssetIds = useMemo(
+    () => (caip19AssetId ? [caip19AssetId] : []),
+    [caip19AssetId],
+  );
+  useMarketStatsSubscription(marketStatsAssetIds);
   const {
     currentPrice,
     priceDiff,
@@ -698,6 +709,7 @@ const TokenDetails: React.FC<{
 
   const {
     balance,
+    balanceAmount,
     fiatBalance,
     balanceFiatUsd,
     tokenFormattedBalance,
@@ -938,6 +950,8 @@ const TokenDetails: React.FC<{
           : undefined
       }
       mainBalance={fiatBalance ?? ''}
+      balanceAmount={balanceAmount}
+      marketStatsAssetId={caip19AssetId ?? undefined}
       secondaryBalance={tokenFormattedBalance}
       currentPrice={currentPrice}
       priceDiff={priceDiff}
@@ -1310,8 +1324,9 @@ export const TokenDetailsLegacyRouteWrapper: React.FC = () => {
 export const TokenDetailsRouteWrapper: React.FC = () => {
   const route = useRoute();
   const token = route.params as TokenDetailsRouteParams;
-  const { variant, isLoading } = useTokenDetailsVariant(token);
+  const { variant, isLoading, asset } = useTokenDetailsVariant(token);
   usePrefetchTokenDetails(token);
+  const pageToken = { ...token, ...asset };
 
   if (isLoading) {
     return <TokenDetailsPagePending token={token} />;
@@ -1322,10 +1337,10 @@ export const TokenDetailsRouteWrapper: React.FC = () => {
   // needing to read the flag or pass anything down.
   return variant ? (
     <PriceApiHostProvider>
-      <TokenDetailsV1 token={token} variant={variant} />
+      <TokenDetailsV1 token={pageToken} variant={variant} />
     </PriceApiHostProvider>
   ) : (
-    <TokenDetailsLegacy token={token} />
+    <TokenDetailsLegacy token={pageToken} />
   );
 };
 

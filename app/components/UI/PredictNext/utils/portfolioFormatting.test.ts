@@ -6,6 +6,7 @@ import {
   formatSettlementProceeds,
   formatSharesAmount,
   formatSignedUsdAmount,
+  formatUnrealizedPnl,
   formatUsdAmount,
   isNonZeroAmount,
 } from './portfolioFormatting';
@@ -46,6 +47,19 @@ describe('PredictNext portfolio formatting', () => {
     ['-0.001', 'text-alternative'],
   ])('tones PnL %s as %s', (input, expected) => {
     expect(pnlToneClassName(input)).toBe(expected);
+  });
+
+  it.each([
+    [
+      { unrealizedPnl: '3.75', unrealizedPnlPercent: '9.09' },
+      '+$3.75 (+9.09%)',
+    ],
+    [{ unrealizedPnl: '-1.2', unrealizedPnlPercent: '-4' }, '-$1.20 (-4.00%)'],
+    [{ unrealizedPnl: '2' }, '+$2.00'],
+  ])('formats the unrealized PnL %o as %s', (summary, expected) => {
+    expect(
+      formatUnrealizedPnl(summary as Parameters<typeof formatUnrealizedPnl>[0]),
+    ).toBe(expected);
   });
 
   it('formats a calendar date for the Activity archive horizon', () => {
