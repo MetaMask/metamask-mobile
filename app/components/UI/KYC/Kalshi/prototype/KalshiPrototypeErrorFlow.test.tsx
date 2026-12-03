@@ -1,10 +1,12 @@
 // PROTOTYPE-DO-NOT-MERGE
 import React from 'react';
 import { fireEvent, render } from '@testing-library/react-native';
-import {
+import { NavigationContainer } from '@react-navigation/native';
+import KalshiPrototypeErrorFlow, {
   KalshiPrototypeErrorScreen,
   KalshiPrototypeErrorStub,
 } from './KalshiPrototypeErrorFlow';
+import { KalshiPrototypeStepUpSelectorsIDs } from './KalshiPrototypeStepUp.testIds';
 import { KalshiPrototypeErrorFlowSelectorsIDs } from './KalshiPrototypeErrorFlow.testIds';
 import KalshiPrototypeStatusCard from './KalshiPrototypeStatusCard';
 import { KalshiPrototypeStatusCardSelectorsIDs } from './KalshiPrototypeStatusCard.testIds';
@@ -173,6 +175,70 @@ describe('KalshiPrototypeErrorScreen', () => {
     expect(getByText('Continue')).toBeOnTheScreen();
     expect(getByText('Not now')).toBeOnTheScreen();
     expect(getByTestId(IDS.HERO)).toBeOnTheScreen();
+  });
+});
+
+describe('KalshiPrototypeErrorFlow', () => {
+  const renderFlow = (errorScenario: '05' | '06a', onLeave = jest.fn()) =>
+    render(
+      <NavigationContainer>
+        <KalshiPrototypeErrorFlow
+          errorScenario={errorScenario}
+          onLeave={onLeave}
+        />
+      </NavigationContainer>,
+    );
+
+  it('opens the real step-up page straight from the row 05 card, then its stub', async () => {
+    const { findByTestId, getByTestId, queryByTestId, findByText } =
+      renderFlow('05');
+
+    expect(
+      await findByTestId(KalshiPrototypeStepUpSelectorsIDs.CONTAINER),
+    ).toBeOnTheScreen();
+    // No error screen in front of it.
+    expect(queryByTestId(IDS.SCREEN)).toBeNull();
+
+    fireEvent.press(
+      getByTestId(KalshiPrototypeStepUpSelectorsIDs.CONTINUE_BUTTON),
+    );
+    expect(
+      await findByText('Stub: KP24 ID and selfie (Level 2 step-up, Sumsub)'),
+    ).toBeOnTheScreen();
+  });
+
+  it('leaves from the row 05 step-up page with Not now', async () => {
+    const onLeave = jest.fn();
+    const { findByTestId } = renderFlow('05', onLeave);
+
+    fireEvent.press(
+      await findByTestId(KalshiPrototypeStepUpSelectorsIDs.NOT_NOW_BUTTON),
+    );
+    expect(onLeave).toHaveBeenCalledTimes(1);
+  });
+
+  it('opens the error screen for the other neutral rows, then the stub', async () => {
+    const { findByTestId, getByTestId, findByText } = renderFlow('06a');
+
+    expect(await findByTestId(IDS.SCREEN)).toBeOnTheScreen();
+    fireEvent.press(getByTestId(IDS.PRIMARY_BUTTON));
+    expect(
+      await findByText('Stub: KP21 ID and selfie (Sumsub), ID part'),
+    ).toBeOnTheScreen();
+  });
+});
+
+describe('KalshiPrototypeErrorScreen without a screen', () => {
+  it('renders nothing for row 05, which opens the step-up page instead', () => {
+    const { toJSON } = render(
+      <KalshiPrototypeErrorScreen
+        errorScenario="05"
+        onPrimary={jest.fn()}
+        onSecondary={jest.fn()}
+        onBack={jest.fn()}
+      />,
+    );
+    expect(toJSON()).toBeNull();
   });
 });
 

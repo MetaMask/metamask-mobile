@@ -124,7 +124,8 @@ export interface KalshiPrototypeErrorScreenProps {
  * button and, except on the final row, Not now.
  *
  * @param props - The row and the three actions.
- * @returns The screen.
+ * @returns The screen, or null for an entry without one (row 05 opens the
+ * step-up page instead).
  */
 export const KalshiPrototypeErrorScreen = ({
   errorScenario,
@@ -132,8 +133,11 @@ export const KalshiPrototypeErrorScreen = ({
   onSecondary,
   onBack,
 }: KalshiPrototypeErrorScreenProps) => {
-  const row = PROTOTYPE_ERROR_SCENARIOS[errorScenario];
-  const { checklist } = row.screen;
+  const { screen } = PROTOTYPE_ERROR_SCENARIOS[errorScenario];
+  if (!screen) {
+    return null;
+  }
+  const { checklist } = screen;
   const body = getPrototypeErrorScreenBody(errorScenario);
   return (
     <ErrorPage
@@ -149,9 +153,9 @@ export const KalshiPrototypeErrorScreen = ({
             onPress={onPrimary}
             testID={KalshiPrototypeErrorFlowSelectorsIDs.PRIMARY_BUTTON}
           >
-            {row.screen.primary}
+            {screen.primary}
           </Button>
-          {row.screen.secondary ? (
+          {screen.secondary ? (
             <Button
               variant={ButtonVariant.Secondary}
               size={ButtonSize.Lg}
@@ -159,7 +163,7 @@ export const KalshiPrototypeErrorScreen = ({
               onPress={onSecondary}
               testID={KalshiPrototypeErrorFlowSelectorsIDs.SECONDARY_BUTTON}
             >
-              {row.screen.secondary}
+              {screen.secondary}
             </Button>
           ) : null}
         </>
@@ -184,7 +188,7 @@ export const KalshiPrototypeErrorScreen = ({
               variant={TextVariant.HeadingLg}
               twClassName="w-full text-center"
             >
-              {row.screen.title}
+              {screen.title}
             </Text>
           }
           bottomLabel={
@@ -294,16 +298,11 @@ const ErrorScreenStep = ({ errorScenario, onLeave }: ErrorFlowProps) => {
   const navigation = useErrorNavigation();
   const row = PROTOTYPE_ERROR_SCENARIOS[errorScenario];
   const handlePrimary = useCallback(() => {
-    switch (row.primaryAction) {
-      case 'leave':
-        onLeave();
-        return;
-      case 'stepUpThenStubs':
-        navigation.push(KalshiPrototypeErrorRoutes.STEP_UP);
-        return;
-      default:
-        navigation.push(KalshiPrototypeErrorRoutes.STUB, { index: 0 });
+    if (row.primaryAction === 'leave') {
+      onLeave();
+      return;
     }
+    navigation.push(KalshiPrototypeErrorRoutes.STUB, { index: 0 });
   }, [navigation, onLeave, row.primaryAction]);
   return (
     <KalshiPrototypeErrorScreen
@@ -315,7 +314,10 @@ const ErrorScreenStep = ({ errorScenario, onLeave }: ErrorFlowProps) => {
   );
 };
 
-/** Row 05 reuses the real KP-23 step-up page; Continue opens its stub. */
+/**
+ * Row 05's only screen: the card opens the real KP-23 step-up page, Continue
+ * opens its stub, and Not now or back close to Predictions.
+ */
 const StepUpStep = ({ onLeave }: ErrorFlowProps) => {
   const navigation = useErrorNavigation();
   return (
@@ -353,16 +355,21 @@ const StubStep = ({ errorScenario, onLeave }: ErrorFlowProps) => {
 };
 
 /**
- * The error scenario's flow, opened from the Predictions card: the row's
- * screen, then (per the board) the real step-up page or stubs for the views
- * it leads to. Got it, Not now and back from the screen close to Predictions.
+ * The error scenario's flow, opened from the Predictions card: one screen
+ * (the row's error screen, or for row 05 the real step-up page), then stubs
+ * for the views it leads to. Got it, Not now and back from that first screen
+ * close to Predictions.
  *
  * @param props - The row and how to leave.
  * @returns The flow's nested stack.
  */
 const KalshiPrototypeErrorFlow = (props: ErrorFlowProps) => (
   <Stack.Navigator
-    initialRouteName={KalshiPrototypeErrorRoutes.SCREEN}
+    initialRouteName={
+      PROTOTYPE_ERROR_SCENARIOS[props.errorScenario].opensStepUp
+        ? KalshiPrototypeErrorRoutes.STEP_UP
+        : KalshiPrototypeErrorRoutes.SCREEN
+    }
     screenOptions={{ headerShown: false }}
   >
     <Stack.Screen name={KalshiPrototypeErrorRoutes.SCREEN}>

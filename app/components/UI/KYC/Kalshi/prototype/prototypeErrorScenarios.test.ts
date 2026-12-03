@@ -121,15 +121,24 @@ const userFacingCopy = (id: PrototypeErrorScenarioId): string[] => {
     card.title,
     getPrototypeErrorCardBody(id),
     card.action ?? '',
-    screen.title,
-    screen.body,
-    screen.primary,
-    screen.secondary ?? '',
-    ...(screen.checklist ?? []).flatMap((item) => [
+    screen?.title ?? '',
+    screen?.body ?? '',
+    screen?.primary ?? '',
+    screen?.secondary ?? '',
+    ...(screen?.checklist ?? []).flatMap((item) => [
       item.title,
       item.description ?? '',
     ]),
   ];
+};
+
+/** Entries with an error screen (all but row 05). */
+const withScreen = (id: PrototypeErrorScenarioId) => {
+  const { screen } = PROTOTYPE_ERROR_SCENARIOS[id];
+  if (!screen) {
+    throw new Error(`${id} has no error screen`);
+  }
+  return screen;
 };
 
 describe('prototypeErrorScenarios', () => {
@@ -201,11 +210,13 @@ describe('prototypeErrorScenarios', () => {
       } else if (['05', '06', '07'].includes(row)) {
         expect(tone).toBe('neutral');
         expect(card.title).toBe('One more step to verify');
-        expect(screen.title).toBe('One more step to verify');
+        if (screen) {
+          expect(screen.title).toBe('One more step to verify');
+        }
       } else {
         expect(tone).toBe('amber');
         expect(card.title).toBe('Let’s fix a few details');
-        expect(screen.title).toBe('Let’s fix a few details');
+        expect(withScreen(id).title).toBe('Let’s fix a few details');
       }
     });
   });
@@ -215,28 +226,42 @@ describe('prototypeErrorScenarios', () => {
     expect(final.card.title).toBe('We can’t verify you');
     expect(final.card.body).toBe('You can’t use this feature right now.');
     expect(final.card.action).toBeUndefined();
-    expect(final.screen.title).toBe('We can’t verify your identity');
-    expect(final.screen.body).toBe('You can’t use this feature right now.');
-    expect(final.screen.primary).toBe('Got it');
-    expect(final.screen.secondary).toBeUndefined();
+    expect(withScreen('04').title).toBe('We can’t verify your identity');
+    expect(withScreen('04').body).toBe('You can’t use this feature right now.');
+    expect(withScreen('04').primary).toBe('Got it');
+    expect(withScreen('04').secondary).toBeUndefined();
     expect(final.primaryAction).toBe('leave');
   });
 
-  it('gives every other entry a card CTA and Not now on the screen', () => {
-    ALL_IDS.filter((id) => id !== '04').forEach((id) => {
-      const { card, screen } = PROTOTYPE_ERROR_SCENARIOS[id];
-      expect(card.action).toEqual(screen.primary);
-      expect(screen.secondary).toBe('Not now');
+  it('opens one screen per entry: the real step-up page for row 05, an error screen for the rest', () => {
+    ALL_IDS.forEach((id) => {
+      const { opensStepUp, screen } = PROTOTYPE_ERROR_SCENARIOS[id];
+      if (id === '05') {
+        expect(opensStepUp).toBe(true);
+        expect(screen).toBeUndefined();
+        expect(getPrototypeErrorScreenBody(id)).toBeUndefined();
+      } else {
+        expect(opensStepUp).toBeFalsy();
+        expect(screen).toBeDefined();
+      }
     });
   });
 
+  it('gives every other entry a card CTA and Not now on the screen', () => {
+    ALL_IDS.filter((id) => id !== '04' && id !== '05').forEach((id) => {
+      const { card } = PROTOTYPE_ERROR_SCENARIOS[id];
+      expect(card.action).toEqual(withScreen(id).primary);
+      expect(withScreen(id).secondary).toBe('Not now');
+    });
+    expect(PROTOTYPE_ERROR_SCENARIOS['05'].card.action).toBe('Continue');
+  });
+
   it('uses Ali’s buttons per row', () => {
-    const primary = (id: PrototypeErrorScenarioId) =>
-      PROTOTYPE_ERROR_SCENARIOS[id].screen.primary;
+    const primary = (id: PrototypeErrorScenarioId) => withScreen(id).primary;
     ids('08a', '10').forEach((id) => expect(primary(id)).toBe('Try again'));
     ids('08b').forEach((id) => expect(primary(id)).toBe('Redo face scan'));
     ids('09').forEach((id) => expect(primary(id)).toBe('Check details'));
-    ids('05', '06', '11').forEach((id) => expect(primary(id)).toBe('Continue'));
+    ids('06', '11').forEach((id) => expect(primary(id)).toBe('Continue'));
     ids('07', '08c').forEach((id) =>
       expect(primary(id)).toBe('Upload document'),
     );
@@ -253,14 +278,16 @@ describe('prototypeErrorScenarios', () => {
   it('ends body text with a period, and titles and buttons without one', () => {
     ALL_IDS.forEach((id) => {
       const { card, screen } = PROTOTYPE_ERROR_SCENARIOS[id];
-      [card.body, screen.body].forEach((line) => expect(line).toMatch(/\.$/));
+      [card.body, screen?.body ?? '.'].forEach((line) =>
+        expect(line).toMatch(/\.$/),
+      );
       [
         card.title,
         card.action ?? '',
-        screen.title,
-        screen.primary,
-        screen.secondary ?? '',
-        ...(screen.checklist ?? []).map((item) => item.title),
+        screen?.title ?? '',
+        screen?.primary ?? '',
+        screen?.secondary ?? '',
+        ...(screen?.checklist ?? []).map((item) => item.title),
       ].forEach((line) => expect(line).not.toMatch(/\.$/));
     });
   });
@@ -276,11 +303,10 @@ describe('prototypeErrorScenarios', () => {
   });
 
   it('shows the row 11 checklist with its intro and Ali’s labels', () => {
-    const { screen } = PROTOTYPE_ERROR_SCENARIOS['11'];
     expect(getPrototypeErrorScreenBody('11')).toBe(
       'Fix these to finish verifying.',
     );
-    expect(screen.checklist).toEqual([
+    expect(withScreen('11').checklist).toEqual([
       {
         code: 'document_resubmit',
         title: 'Retake your ID photo',
@@ -334,8 +360,7 @@ describe('prototypeErrorScenarios', () => {
 
   it('routes each entry’s primary CTA per the board', () => {
     ALL_IDS.forEach((id) => {
-      const expected =
-        id === '04' ? 'leave' : id === '05' ? 'stepUpThenStubs' : 'stubs';
+      const expected = id === '04' ? 'leave' : 'stubs';
       expect(PROTOTYPE_ERROR_SCENARIOS[id].primaryAction).toBe(expected);
     });
     expect(getPrototypeErrorStub('08a', 0)?.stub.title).toContain('KP21');

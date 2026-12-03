@@ -70,7 +70,11 @@ export interface PrototypeErrorScenario {
     /** No CTA on the final row (dismiss only). */
     action?: string;
   };
-  screen: {
+  /**
+   * The error screen the card opens. None when the card opens the real
+   * step-up page directly (row 05), so the ask isn't shown twice.
+   */
+  screen?: {
     title: string;
     /**
      * The line under the title: the recovery line, or the checklist's
@@ -84,11 +88,16 @@ export interface PrototypeErrorScenario {
     secondary?: string;
   };
   /**
-   * Where the primary CTA goes: a chain of stubs walked in order (the last one
-   * closes to Predictions), the real KP23 step-up page first, or straight back
-   * to Predictions (final row's Got it).
+   * The card opens the real KP23 step-up page instead of an error screen; its
+   * Continue then walks the stubs (row 05).
    */
-  primaryAction: 'stubs' | 'stepUpThenStubs' | 'leave';
+  opensStepUp?: boolean;
+  /**
+   * Where the screen's primary CTA (or the step-up page's Continue) goes: a
+   * chain of stubs walked in order (the last one closes to Predictions), or
+   * straight back to Predictions (final row's Got it).
+   */
+  primaryAction: 'stubs' | 'leave';
   stubs: readonly PrototypeErrorStub[];
 }
 
@@ -240,7 +249,7 @@ const entry = ({
   boardNode,
   body,
   action,
-  primaryAction = 'stubs',
+  opensStepUp = false,
   stubs,
 }: {
   id: PrototypeErrorScenarioId;
@@ -250,7 +259,7 @@ const entry = ({
   boardNode: string;
   body: string;
   action: string;
-  primaryAction?: PrototypeErrorScenario['primaryAction'];
+  opensStepUp?: boolean;
   stubs: readonly PrototypeErrorStub[];
 }): PrototypeErrorScenario => {
   const toneTitle = tone === 'neutral' ? NEUTRAL_TITLE : AMBER_TITLE;
@@ -261,8 +270,17 @@ const entry = ({
     codes,
     boardNode,
     card: { title: toneTitle, body, action },
-    screen: { title: toneTitle, body, primary: action, secondary: NOT_NOW },
-    primaryAction,
+    ...(opensStepUp
+      ? { opensStepUp: true }
+      : {
+          screen: {
+            title: toneTitle,
+            body,
+            primary: action,
+            secondary: NOT_NOW,
+          },
+        }),
+    primaryAction: 'stubs',
     stubs,
   };
 };
@@ -298,7 +316,9 @@ export const PROTOTYPE_ERROR_SCENARIOS: Record<
     boardNode: '86:2882',
     body: 'Answer a few more questions to keep using your account.',
     action: CONTINUE,
-    primaryAction: 'stepUpThenStubs',
+    // The card goes straight to the real step-up page, then its stub: an
+    // error screen first would ask the same thing twice.
+    opensStepUp: true,
     stubs: [
       {
         title: 'Stub: KP24 ID and selfie (Level 2 step-up, Sumsub)',
@@ -497,18 +517,18 @@ export const getPrototypeErrorCardBody = (
   id: PrototypeErrorScenarioId,
 ): string => {
   const { card, screen } = PROTOTYPE_ERROR_SCENARIOS[id];
-  return card.body.replace('{{count}}', String(screen.checklist?.length ?? 0));
+  return card.body.replace('{{count}}', String(screen?.checklist?.length ?? 0));
 };
 
 /**
  * The line under the screen's title.
  *
  * @param id - The picker entry.
- * @returns The body line.
+ * @returns The body line, or undefined when the entry has no error screen.
  */
 export const getPrototypeErrorScreenBody = (
   id: PrototypeErrorScenarioId,
-): string => PROTOTYPE_ERROR_SCENARIOS[id].screen.body;
+): string | undefined => PROTOTYPE_ERROR_SCENARIOS[id].screen?.body;
 
 /**
  * The push notification the entry would send (by tone). Not rendered.
