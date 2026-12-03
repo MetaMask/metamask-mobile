@@ -75,8 +75,8 @@ jest.mock('./tags', () => ({
 }));
 
 jest.mock('../trace', () => ({
-  hasMetricsConsent: jest.fn().mockResolvedValue(true),
   flushBufferedTraces: jest.fn().mockResolvedValue(undefined),
+  hasMetricsConsent: jest.fn().mockResolvedValue(true),
   TraceName: {
     UIStartup: 'UIStartup',
     SwapQuoteFetch: 'Swap Quote Fetch',
@@ -349,6 +349,23 @@ describe('excludeEvents', () => {
 
     expect(result).toBeTruthy();
     expect(result.start_timestamp).toBe(1234567890);
+  });
+
+  it('keeps UIStartup events on Android when appLaunchTime is not yet set', () => {
+    const previousAppLaunchTime = mockPerformance.appLaunchTime;
+    mockDevice.isAndroid.mockReturnValue(true);
+    mockPerformance.appLaunchTime = undefined as unknown as number;
+
+    const event = {
+      transaction: TraceName.UIStartup,
+      start_timestamp: 1234567890,
+    };
+
+    const result = excludeEvents(event) as unknown as Record<string, unknown>;
+
+    expect(result).toBeTruthy();
+    expect(result.start_timestamp).toBe(1234567890);
+    mockPerformance.appLaunchTime = previousAppLaunchTime;
   });
 
   it('drops event when trace.timed_out flag is true', () => {
@@ -1485,6 +1502,8 @@ describe('setupSentry', () => {
     mockedInit.mockClear();
     mockedSetTag.mockClear();
     jest.mocked(beginNavigationInitializationAppStart).mockClear();
+    jest.mocked(flushBufferedTraces).mockClear();
+    jest.mocked(hasMetricsConsent).mockResolvedValue(true);
     process.env.MM_SENTRY_DSN = 'https://test@sentry.io/1';
   });
 

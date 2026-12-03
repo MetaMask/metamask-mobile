@@ -84,7 +84,7 @@ const ModeCard = ({
         } ${pressed ? 'bg-pressed' : 'bg-section'}`
       }
       contentWrapperProps={{
-        twClassName: 'min-w-0 w-full flex-1 items-stretch justify-start',
+        className: 'min-w-0 w-full flex-1 items-stretch justify-start',
       }}
     >
       <Box className="w-full min-w-0">

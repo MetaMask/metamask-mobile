@@ -197,6 +197,7 @@ import {
 } from '../../utils/chartOverlayLines';
 import { usePerpsOICap } from '../../hooks/usePerpsOICap';
 import { usePerpsSharePosition } from '../../hooks/usePerpsSharePosition';
+import { PERPS_SHARE_POSITION_SOURCE } from '../PerpsSharePositionView/PerpsSharePositionView.constants';
 import { usePerpsTPSLUpdate } from '../../hooks/usePerpsTPSLUpdate';
 import { useStopLossPrompt } from '../../hooks/useStopLossPrompt';
 import usePerpsToasts from '../../hooks/usePerpsToasts';
@@ -1537,7 +1538,11 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
   const handleSharePress = useCallback(() => {
     if (!existingPosition) return;
 
-    sharePosition(existingPosition, currentPrice.toString());
+    sharePosition(
+      existingPosition,
+      currentPrice.toString(),
+      PERPS_SHARE_POSITION_SOURCE.POSITION_CARD_SHARE_ICON,
+    );
   }, [existingPosition, currentPrice, sharePosition]);
 
   // Stats card tooltip handler

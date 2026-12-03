@@ -118,7 +118,7 @@ const PredictPositionsHeader = forwardRef<
   );
   useFocusEffect(
     useCallback(() => {
-      queryClient.invalidateQueries({ queryKey: pnlQueryKey });
+      void queryClient.invalidateQueries({ queryKey: pnlQueryKey });
     }, [queryClient, pnlQueryKey]),
   );
 
@@ -130,7 +130,7 @@ const PredictPositionsHeader = forwardRef<
 
   useEffect(() => {
     if (!isDepositPending) {
-      queryClient.invalidateQueries({
+      void queryClient.invalidateQueries({
         queryKey: predictQueries.balance.keys.all(),
       });
     }
