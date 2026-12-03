@@ -50,7 +50,13 @@ const KalshiOnboarding = () => {
     case 'phone':
       return <PhoneLinkStep onBack={exit} />;
     case 'sumsub':
-      return <SumSubStep onBack={exit} status={flow?.status} />;
+      return (
+        <SumSubStep
+          onBack={exit}
+          status={flow?.status}
+          reasons={flow?.reasons}
+        />
+      );
     case 'waiting':
       return <WaitingStep onBack={exit} />;
     case 'rejected':

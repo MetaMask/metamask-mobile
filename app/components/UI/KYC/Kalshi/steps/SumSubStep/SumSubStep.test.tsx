@@ -41,10 +41,10 @@ interface AlertButton {
   onPress?: () => void;
 }
 
-const launch = (status?: KycStepStatus) => {
+const launch = (status?: KycStepStatus, reasons?: readonly string[]) => {
   const onBack = jest.fn();
   const screen = renderWithProvider(
-    <SumSubStep onBack={onBack} status={status} />,
+    <SumSubStep onBack={onBack} status={status} reasons={reasons} />,
   );
   return { ...screen, onBack };
 };
@@ -241,17 +241,32 @@ describe('SumSubStep', () => {
 
       expect(visibleText(screen)).toMatchInlineSnapshot(`
         [
-          "Verify your ID to keep trading",
+          "Retry your verification",
           "Kalshi needs to confirm your identity before you can continue. It takes a few minutes.",
           " ",
           "Learn more",
-          "Photograph your ID",
-          "Take a selfie",
           "Continue",
           "Not now",
         ]
       `);
       expect(flow.launchProviderFlow).not.toHaveBeenCalled();
+    });
+
+    it('lists the retry reasons', () => {
+      const screen = launch('retry', ['invalid_address', 'poa_required']);
+
+      expect(visibleText(screen)).toMatchInlineSnapshot(`
+        [
+          "Retry your verification",
+          "Kalshi needs to confirm your identity before you can continue. It takes a few minutes.",
+          " ",
+          "Learn more",
+          "• invalid_address",
+          "• poa_required",
+          "Continue",
+          "Not now",
+        ]
+      `);
     });
 
     it('opens the identity verification article from Learn more', () => {
@@ -300,12 +315,10 @@ describe('SumSubStep', () => {
       expect(screen.onBack).not.toHaveBeenCalled();
       expect(visibleText(screen)).toMatchInlineSnapshot(`
         [
-          "Verify your ID to keep trading",
+          "Retry your verification",
           "Kalshi needs to confirm your identity before you can continue. It takes a few minutes.",
           " ",
           "Learn more",
-          "Photograph your ID",
-          "Take a selfie",
           "Continue",
           "Not now",
         ]
@@ -347,12 +360,10 @@ describe('SumSubStep', () => {
       expect(screen.onBack).not.toHaveBeenCalled();
       expect(visibleText(screen)).toMatchInlineSnapshot(`
         [
-          "Verify your ID to keep trading",
+          "Retry your verification",
           "Kalshi needs to confirm your identity before you can continue. It takes a few minutes.",
           " ",
           "Learn more",
-          "Photograph your ID",
-          "Take a selfie",
           "Continue",
           "Not now",
         ]
@@ -382,12 +393,10 @@ describe('SumSubStep', () => {
       );
       expect(visibleText(screen)).toMatchInlineSnapshot(`
         [
-          "Verify your ID to keep trading",
+          "Retry your verification",
           "Kalshi needs to confirm your identity before you can continue. It takes a few minutes.",
           " ",
           "Learn more",
-          "Photograph your ID",
-          "Take a selfie",
           "Continue",
           "Not now",
         ]

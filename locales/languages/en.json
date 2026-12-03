@@ -1431,7 +1431,7 @@
       "send_code": "Send code",
       "verify_phone": "Verify phone",
       "use_another_number": "Use another number",
-      "sumsub_retry_title": "Verify your ID to keep trading",
+      "sumsub_retry_title": "Retry your verification",
       "sumsub_retry_body": "Kalshi needs to confirm your identity before you can continue. It takes a few minutes.",
       "not_now": "Not now",
       "errors": {

@@ -3,15 +3,9 @@ import { Alert, Linking } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { KycStepStatus } from '@metamask/kyc-controller';
 import {
-  AvatarIcon,
-  AvatarIconSeverity,
-  AvatarIconSize,
   Box,
   BoxAlignItems,
   BoxJustifyContent,
-  IconName,
-  ListItem,
-  ListItemVariant,
   Text,
   TextButton,
   TextColor,
@@ -29,23 +23,6 @@ import KalshiStepLayout from '../../components/KalshiStepLayout';
 import { useKalshiAction } from '../../hooks/useKalshiAction';
 import { KALSHI_VENDOR } from '../../kalshiFlow';
 
-/**
- * What SumSub still asks for is not known here, so the retry page names only
- * the first two checks and never changes with the missing piece.
- */
-const RETRY_ROWS = [
-  {
-    id: 'photograph-id',
-    icon: IconName.Card,
-    title: 'kyc.verify_identity.step_photograph_id',
-  },
-  {
-    id: 'take-selfie',
-    icon: IconName.FaceId,
-    title: 'kyc.verify_identity.step_take_selfie',
-  },
-] as const;
-
 interface SumSubStepProps {
   onBack: () => void;
   /**
@@ -53,6 +30,11 @@ interface SumSubStepProps {
    * opens. Any other value, or none, opens SumSub as soon as the page mounts.
    */
   status?: KycStepStatus | null;
+  /**
+   * Retry codes from kyc-api. Shown as-is until each code has its own copy.
+   * Failure reasons are not in this list.
+   */
+  reasons?: readonly string[];
 }
 
 /**
@@ -65,7 +47,7 @@ interface SumSubStepProps {
  * opens by itself. A page says so and the user chooses to continue. Closing
  * SumSub from that page returns to it.
  */
-const SumSubStep = ({ onBack, status }: SumSubStepProps) => {
+const SumSubStep = ({ onBack, status, reasons = [] }: SumSubStepProps) => {
   const tw = useTailwind();
   const { run, busy } = useKalshiAction();
   const isRetry = status === 'retry';
@@ -185,19 +167,10 @@ const SumSubStep = ({ onBack, status }: SumSubStepProps) => {
         </TextButton>
       </Text>
       <Box twClassName="mt-4">
-        {RETRY_ROWS.map((row) => (
-          <ListItem
-            key={row.id}
-            variant={ListItemVariant.OneLine}
-            avatar={
-              <AvatarIcon
-                iconName={row.icon}
-                severity={AvatarIconSeverity.Neutral}
-                size={AvatarIconSize.Lg}
-              />
-            }
-            title={strings(row.title)}
-          />
+        {reasons.map((reason) => (
+          <Text key={reason} variant={TextVariant.BodyMd} twClassName="mt-2">
+            {`\u2022 ${reason}`}
+          </Text>
         ))}
       </Box>
     </KalshiStepLayout>
