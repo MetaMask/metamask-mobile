@@ -1,5 +1,5 @@
 /**
- * REAL: PackPartner's Engine messenger factory and StorageService.
+ * REAL: Collectibles' Engine messenger factory and StorageService.
  * MOCKED: Disk I/O through the package's InMemoryStorageAdapter.
  * Reuse an adapter across harness instances to model a process restart.
  */
@@ -18,39 +18,39 @@ import {
 import { createUIQueryClient } from '@metamask/react-data-query';
 import type { QueryClient } from '@tanstack/query-core';
 import {
-  PackPartnerDataService,
-  type PackPartnerDataServiceActions,
-  type PackPartnerDataServiceEvents,
-  type PackPartnerDataServiceMessenger,
-} from '../services/data/PackPartnerDataService';
-import { createPackPartnerApi } from '../services/clients/PackPartnerApiClient';
-import { getPackPartnerDataServiceMessenger } from '../../../../core/Engine/messengers/collectibles-data-services-messenger';
+  CollectiblesApiDataService,
+  type CollectiblesApiDataServiceActions,
+  type CollectiblesApiDataServiceEvents,
+  type CollectiblesApiDataServiceMessenger,
+} from '../services/data-services/CollectiblesApiDataService';
+import { createCollectiblesApiHttpClient } from '../services/clients/CollectiblesApiClient';
+import { getCollectiblesApiDataServiceMessenger } from '../../../../core/Engine/messengers/collectibles-data-services-messenger';
 
 type ReadActionType = Extract<
-  PackPartnerDataServiceActions,
-  { type: `PackPartnerDataService:${string}` }
+  CollectiblesApiDataServiceActions,
+  { type: `CollectiblesApiDataService:${string}` }
 >['type'];
 
-interface PackPartnerStorageHarness {
-  messenger: PackPartnerDataServiceMessenger;
+interface CollectiblesStorageHarness {
+  messenger: CollectiblesApiDataServiceMessenger;
   storage: StorageAdapter;
   storageService: StorageService;
 }
 
-interface PackPartnerPersistenceHarness extends PackPartnerStorageHarness {
-  service: PackPartnerDataService;
+interface CollectiblesPersistenceHarness extends CollectiblesStorageHarness {
+  service: CollectiblesApiDataService;
   ui: QueryClient;
   fetchMock: jest.MockedFunction<typeof fetch>;
   cleanup: () => void;
 }
 
 /** Mirrors ReactQueryService's dynamic query-key to typed messenger boundary. */
-export const createPackPartnerUIQueryClient = (
-  messenger: PackPartnerDataServiceMessenger,
+export const createCollectiblesUIQueryClient = (
+  messenger: CollectiblesApiDataServiceMessenger,
 ): QueryClient =>
-  createUIQueryClient(['PackPartnerDataService'] as const, {
+  createUIQueryClient(['CollectiblesApiDataService'] as const, {
     call: async (
-      method: `PackPartnerDataService:${string}`,
+      method: `CollectiblesApiDataService:${string}`,
       ...params: unknown[]
     ) =>
       // @ts-expect-error Query keys supply runtime argument lists, not one action's fixed tuple.
@@ -59,42 +59,42 @@ export const createPackPartnerUIQueryClient = (
     unsubscribe: messenger.unsubscribe.bind(messenger),
   });
 
-export const buildPackPartnerStorageHarness = (
+export const buildCollectiblesStorageHarness = (
   storage: StorageAdapter = new InMemoryStorageAdapter(),
-): PackPartnerStorageHarness => {
+): CollectiblesStorageHarness => {
   const root = new Messenger<
     MockAnyNamespace,
-    PackPartnerDataServiceActions | StorageServiceActions,
-    PackPartnerDataServiceEvents | StorageServiceEvents
+    CollectiblesApiDataServiceActions | StorageServiceActions,
+    CollectiblesApiDataServiceEvents | StorageServiceEvents
   >({ namespace: MOCK_ANY_NAMESPACE });
   const storageService = new StorageService({
     messenger: new Messenger({ namespace: 'StorageService', parent: root }),
     storage,
   });
   return {
-    messenger: getPackPartnerDataServiceMessenger(root),
+    messenger: getCollectiblesApiDataServiceMessenger(root),
     storage,
     storageService,
   };
 };
 
 /** Full read path; only HTTP and disk I/O are substituted. */
-export const buildPackPartnerPersistenceHarness = (
+export const buildCollectiblesPersistenceHarness = (
   storage: StorageAdapter = new InMemoryStorageAdapter(),
-): PackPartnerPersistenceHarness => {
-  const harness = buildPackPartnerStorageHarness(storage);
-  const fetchMock: PackPartnerPersistenceHarness['fetchMock'] = jest.fn();
-  const service = new PackPartnerDataService({
+): CollectiblesPersistenceHarness => {
+  const harness = buildCollectiblesStorageHarness(storage);
+  const fetchMock: CollectiblesPersistenceHarness['fetchMock'] = jest.fn();
+  const indexed = createCollectiblesApiHttpClient(
+    'https://collectibles.test',
+    async () => 'token',
+    fetchMock,
+  );
+  const service = new CollectiblesApiDataService({
     messenger: harness.messenger,
     storage: harness.storageService,
-    api: createPackPartnerApi({
-      fetch: fetchMock,
-      baseUrl: 'https://pack-partner.test/api',
-      cardsBaseUrl: 'https://cards.test',
-      apiKey: '',
-    }),
+    client: indexed,
   });
-  const ui = createPackPartnerUIQueryClient(harness.messenger);
+  const ui = createCollectiblesUIQueryClient(harness.messenger);
   return {
     ...harness,
     service,

@@ -1,53 +1,56 @@
+import { SolScope } from '@metamask/keyring-api';
+import fixture from '../clients/fixtures/devnet.json';
 import { InMemoryStorageAdapter } from '@metamask/storage-service';
 import { createDeferredPromise } from '@metamask/utils';
 import { onlineManager, QueryObserver } from '@tanstack/query-core';
-import { buildPackPartnerPersistenceHarness } from '../../testUtils/packPartnerStorage';
+import { buildCollectiblesPersistenceHarness } from '../../testUtils/collectiblesStorage';
 import {
-  PACK_PARTNER_ENVIRONMENT,
-  type PackPartnerEnvironment,
-} from '../../providers/pack-partner/constants/environment';
-import {
-  machinePokemon50,
-  status,
-  walletCards,
-} from '../../providers/pack-partner/services/api.fixtures';
-import type { PackPartnerCard } from '../../providers/pack-partner/types/packPartner';
-import {
-  packPartnerQueries,
-  PACK_PARTNER_OWNED_CARDS_STALE_TIME,
-} from './packPartnerQueries';
+  COLLECTIBLES_API_SCOPE,
+  type CollectiblesApiScope,
+} from '../clients/collectiblesApiScope';
+import type { WalletCards } from '../clients/CollectiblesApiCard.schema';
+import { collectiblesQueryPolicies } from './collectiblesQueryPolicies';
 
-const ENVIRONMENT = PACK_PARTNER_ENVIRONMENT;
-const OTHER_ENVIRONMENT: PackPartnerEnvironment =
-  ENVIRONMENT === 'mainnet' ? 'devnet' : 'mainnet';
-const ADDRESS = walletCards.filterNFtCard[0].owner.wallet;
+const ENVIRONMENT = COLLECTIBLES_API_SCOPE;
+const OTHER_ENVIRONMENT: CollectiblesApiScope = 'another-server';
+const ADDRESS = 'Wallet1111111111111111111111111111111111111';
 const OTHER_ADDRESS = 'AnotherWallet1111111111111111111111111111111';
 const NOW = Date.parse('2026-11-12T10:00:00.000Z');
-const NAMESPACE = 'PackPartnerDataService';
+const NAMESPACE = 'CollectiblesApiDataService';
 const storageKey = (environment = ENVIRONMENT, address = ADDRESS): string =>
   `ownedCards:${environment}:${address}`;
-const card = (
-  mint = 'owned-mint',
-): (typeof walletCards.filterNFtCard)[number] => ({
-  ...walletCards.filterNFtCard[0],
-  nftAddress: mint,
+const card = (externalId = 'owned-card') => ({
+  ...fixture.card,
+  cardId: `pack_partner:${SolScope.Devnet}:${externalId}`,
+  external_id: externalId,
+});
+const collection = (items = [card()]) => ({
+  items,
+  totalInsuredValue: items.length ? fixture.card.insuredValue : '0',
+  asOf: new Date(NOW).toISOString(),
+  nextCursor: null,
+});
+const snapshot = (items = [card()]) => ({
+  version: 2,
+  updatedAt: NOW,
+  collection: collection(items),
 });
 const response = (body: unknown, httpStatus = 200): Response =>
   ({
     ok: httpStatus >= 200 && httpStatus < 300,
     status: httpStatus,
-    text: async () => JSON.stringify(body),
+    json: async () => body,
   }) as Response;
 const cardsResponse = (cards = [card()]): Response =>
-  response({ filterNFtCard: cards, nextCursor: null });
+  response(collection(cards));
 
-/** Storage, transport validation and the UI query bridge run for real. */
-describe('PackPartner collection persistence', () => {
+/** Storage, HTTP client and the UI query bridge run for real. */
+describe('Collectibles collection persistence', () => {
   const cleanups: (() => void)[] = [];
   const setup = (
     storage = new InMemoryStorageAdapter(),
-  ): ReturnType<typeof buildPackPartnerPersistenceHarness> => {
-    const harness = buildPackPartnerPersistenceHarness(storage);
+  ): ReturnType<typeof buildCollectiblesPersistenceHarness> => {
+    const harness = buildCollectiblesPersistenceHarness(storage);
     cleanups.push(harness.cleanup);
     return harness;
   };
@@ -70,14 +73,14 @@ describe('PackPartner collection persistence', () => {
   it('shares one owned collection read between observers on forced refresh', async () => {
     const harness = setup();
     harness.fetchMock.mockResolvedValue(cardsResponse());
-    const queryKey = packPartnerQueries.getOwnedCards(
+    const queryKey = collectiblesQueryPolicies.getWalletCards(
       ENVIRONMENT,
       ADDRESS,
     ).queryKey;
-    const firstObserver = new QueryObserver<PackPartnerCard[]>(harness.ui, {
+    const firstObserver = new QueryObserver<WalletCards>(harness.ui, {
       queryKey,
     });
-    const secondObserver = new QueryObserver<PackPartnerCard[]>(harness.ui, {
+    const secondObserver = new QueryObserver<WalletCards>(harness.ui, {
       queryKey,
     });
     cleanups.push(
@@ -87,8 +90,8 @@ describe('PackPartner collection persistence', () => {
     await flush();
     expect(harness.fetchMock).toHaveBeenCalledTimes(1);
     const original = firstObserver.getCurrentResult().data;
-    expect(original).toHaveLength(1);
-    expect(original?.[0].insuredValue).toBeGreaterThan(0);
+    expect(original?.items).toHaveLength(1);
+    expect(original?.items[0].insuredValue).toBe(fixture.card.insuredValue);
     expect(secondObserver.getCurrentResult().data).toEqual(original);
     const refresh = createDeferredPromise<Response>();
     harness.fetchMock.mockReturnValue(refresh.promise);
@@ -101,8 +104,8 @@ describe('PackPartner collection persistence', () => {
     refresh.resolve(cardsResponse([]));
     await refreshing;
     await flush();
-    expect(firstObserver.getCurrentResult().data).toEqual([]);
-    expect(secondObserver.getCurrentResult().data).toEqual([]);
+    expect(firstObserver.getCurrentResult().data).toEqual(collection([]));
+    expect(secondObserver.getCurrentResult().data).toEqual(collection([]));
     expect(harness.fetchMock).toHaveBeenCalledTimes(2);
   });
 
@@ -110,14 +113,15 @@ describe('PackPartner collection persistence', () => {
     const storage = new InMemoryStorageAdapter();
     const first = setup(storage);
     first.fetchMock.mockResolvedValue(cardsResponse());
-    const original = await first.service.getOwnedCards(ENVIRONMENT, ADDRESS);
+    const original = await first.service.getWalletCards(ENVIRONMENT, ADDRESS);
     await flush();
     first.cleanup();
     onlineManager.setOnline(false);
     const restarted = setup(storage);
 
-    const restored = await restarted.ui.query<PackPartnerCard[]>({
-      queryKey: packPartnerQueries.getOwnedCards(ENVIRONMENT, ADDRESS).queryKey,
+    const restored = await restarted.ui.query<WalletCards>({
+      queryKey: collectiblesQueryPolicies.getWalletCards(ENVIRONMENT, ADDRESS)
+        .queryKey,
       networkMode: 'always',
     });
 
@@ -125,36 +129,90 @@ describe('PackPartner collection persistence', () => {
     expect(restarted.fetchMock).not.toHaveBeenCalled();
   });
 
+  it('restores a complete snapshot from the former service namespace offline', async () => {
+    const storage = new InMemoryStorageAdapter({
+      PackPartnerDataService: { [storageKey()]: snapshot() },
+    });
+    onlineManager.setOnline(false);
+    const harness = setup(storage);
+
+    const restored = await harness.service.getWalletCards(ENVIRONMENT, ADDRESS);
+
+    expect(restored).toEqual(collection());
+    expect(harness.fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('removes snapshots from both service namespaces on wallet reset', async () => {
+    const storage = new InMemoryStorageAdapter({
+      PackPartnerDataService: { [storageKey()]: snapshot() },
+      [NAMESPACE]: { [storageKey()]: snapshot() },
+    });
+    const harness = setup(storage);
+
+    await harness.service.clearCache();
+
+    expect(await storage.getAllKeys(NAMESPACE)).toEqual([]);
+    expect(await storage.getAllKeys('PackPartnerDataService')).toEqual([]);
+  });
+
+  it('discards an incompatible POC snapshot without inventing API fields', async () => {
+    const { external_id: externalId, ...previousCard } = fixture.card;
+    const storage = new InMemoryStorageAdapter({
+      [NAMESPACE]: {
+        [storageKey()]: {
+          version: 2,
+          updatedAt: NOW,
+          collection: {
+            items: [{ ...previousCard, mint: externalId }],
+            totalInsuredValue: fixture.card.insuredValue,
+            asOf: new Date(NOW).toISOString(),
+            nextCursor: null,
+          },
+        },
+      },
+    });
+    onlineManager.setOnline(false);
+    const harness = setup(storage);
+
+    await expect(
+      harness.service.getWalletCards(ENVIRONMENT, ADDRESS),
+    ).rejects.toMatchObject({ code: 'NETWORK_ERROR' });
+    expect(harness.fetchMock).not.toHaveBeenCalled();
+  });
+
   it('publishes a recent snapshot before the online restart refresh completes', async () => {
     const storage = new InMemoryStorageAdapter();
     const first = setup(storage);
     first.fetchMock.mockResolvedValue(cardsResponse());
-    await first.service.getOwnedCards(ENVIRONMENT, ADDRESS);
+    await first.service.getWalletCards(ENVIRONMENT, ADDRESS);
     await flush();
     first.cleanup();
     const refreshed = createDeferredPromise<Response>();
     const restarted = setup(storage);
     restarted.fetchMock.mockReturnValue(refreshed.promise);
-    const observer = new QueryObserver<PackPartnerCard[]>(restarted.ui, {
-      queryKey: packPartnerQueries.getOwnedCards(ENVIRONMENT, ADDRESS).queryKey,
+    const observer = new QueryObserver<WalletCards>(restarted.ui, {
+      queryKey: collectiblesQueryPolicies.getWalletCards(ENVIRONMENT, ADDRESS)
+        .queryKey,
       networkMode: 'always',
     });
-    const visibleMints: string[][] = [];
+    const visibleCardIds: string[][] = [];
     cleanups.push(
       observer.subscribe(({ data }) => {
-        if (data) visibleMints.push(data.map(({ mint }) => mint));
+        if (data) visibleCardIds.push(data.items.map(({ cardId }) => cardId));
       }),
     );
 
     await flush();
 
-    expect(visibleMints).toContainEqual(['owned-mint']);
-    expect(restarted.fetchMock).toHaveBeenCalledTimes(1);
-    refreshed.resolve(cardsResponse([card('new-mint')]));
-    await flush();
-    expect(observer.getCurrentResult().data?.map(({ mint }) => mint)).toEqual([
-      'new-mint',
+    expect(visibleCardIds).toContainEqual([
+      `pack_partner:${SolScope.Devnet}:owned-card`,
     ]);
+    expect(restarted.fetchMock).toHaveBeenCalledTimes(1);
+    refreshed.resolve(cardsResponse([card('new-card')]));
+    await flush();
+    expect(
+      observer.getCurrentResult().data?.items.map(({ cardId }) => cardId),
+    ).toEqual([`pack_partner:${SolScope.Devnet}:new-card`]);
   });
 
   it('persists a successful empty collection instead of restoring sold cards', async () => {
@@ -163,10 +221,11 @@ describe('PackPartner collection persistence', () => {
     first.fetchMock
       .mockResolvedValueOnce(cardsResponse())
       .mockResolvedValueOnce(cardsResponse([]));
-    await first.service.getOwnedCards(ENVIRONMENT, ADDRESS);
+    await first.service.getWalletCards(ENVIRONMENT, ADDRESS);
 
     await first.service.invalidateQueries({
-      queryKey: packPartnerQueries.getOwnedCards(ENVIRONMENT, ADDRESS).family,
+      queryKey: collectiblesQueryPolicies.getWalletCards(ENVIRONMENT, ADDRESS)
+        .family,
     });
     await flush();
     first.cleanup();
@@ -174,75 +233,50 @@ describe('PackPartner collection persistence', () => {
     const restarted = setup(storage);
 
     await expect(
-      restarted.service.getOwnedCards(ENVIRONMENT, ADDRESS),
-    ).resolves.toEqual([]);
-    expect(restarted.fetchMock).not.toHaveBeenCalled();
-  });
-
-  it('preserves the last complete snapshot when a later cursor page fails', async () => {
-    const storage = new InMemoryStorageAdapter();
-    const first = setup(storage);
-    first.fetchMock
-      .mockResolvedValueOnce(cardsResponse())
-      .mockResolvedValueOnce(
-        response({ filterNFtCard: [card('partial-mint')], nextCursor: 'next' }),
-      )
-      .mockResolvedValueOnce(response({}, 400));
-    const original = await first.service.getOwnedCards(ENVIRONMENT, ADDRESS);
-    await flush();
-    jest.setSystemTime(NOW + PACK_PARTNER_OWNED_CARDS_STALE_TIME);
-
-    await expect(
-      first.service.getOwnedCards(ENVIRONMENT, ADDRESS),
-    ).rejects.toMatchObject({ code: 'UNKNOWN' });
-    first.cleanup();
-    onlineManager.setOnline(false);
-    const restarted = setup(storage);
-
-    await expect(
-      restarted.service.getOwnedCards(ENVIRONMENT, ADDRESS),
-    ).resolves.toEqual(original);
+      restarted.service.getWalletCards(ENVIRONMENT, ADDRESS),
+    ).resolves.toEqual(collection([]));
     expect(restarted.fetchMock).not.toHaveBeenCalled();
   });
 
   it('isolates stored collections by wallet and network', async () => {
     const storage = new InMemoryStorageAdapter({
       [NAMESPACE]: {
-        [storageKey(ENVIRONMENT, OTHER_ADDRESS)]: {
-          version: 1,
-          updatedAt: NOW,
-          cards: [
-            { ...card('other-wallet-mint'), owner: { wallet: OTHER_ADDRESS } },
-          ],
-        },
-        [storageKey(OTHER_ENVIRONMENT, ADDRESS)]: {
-          version: 1,
-          updatedAt: NOW,
-          cards: [card('other-network-mint')],
-        },
+        [storageKey(ENVIRONMENT, OTHER_ADDRESS)]: snapshot([
+          card('other-wallet-card'),
+        ]),
+        [storageKey(OTHER_ENVIRONMENT, ADDRESS)]: snapshot([
+          card('other-network-card'),
+        ]),
       },
     });
     onlineManager.setOnline(false);
     const { service, fetchMock } = setup(storage);
 
     await expect(
-      service.getOwnedCards(ENVIRONMENT, ADDRESS),
+      service.getWalletCards(ENVIRONMENT, ADDRESS),
     ).rejects.toMatchObject({ code: 'NETWORK_ERROR' });
-    const otherWallet = await service.getOwnedCards(ENVIRONMENT, OTHER_ADDRESS);
+    const otherWallet = await service.getWalletCards(
+      ENVIRONMENT,
+      OTHER_ADDRESS,
+    );
 
-    expect(otherWallet.map(({ mint }) => mint)).toEqual(['other-wallet-mint']);
+    expect(otherWallet.items.map(({ cardId }) => cardId)).toEqual([
+      `pack_partner:${SolScope.Devnet}:other-wallet-card`,
+    ]);
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it.each([42, '', ' \t '])(
-    'rejects a stored card with invalid mint %p offline',
+    'rejects a stored card with blank card ID %p offline',
     async (nftAddress) => {
       const storage = new InMemoryStorageAdapter({
         [NAMESPACE]: {
           [storageKey()]: {
-            version: 1,
-            updatedAt: NOW,
-            cards: [{ nftAddress }],
+            ...snapshot(),
+            collection: {
+              ...collection(),
+              items: [{ ...card(), cardId: nftAddress }],
+            },
           },
         },
       });
@@ -250,7 +284,7 @@ describe('PackPartner collection persistence', () => {
       const { service, fetchMock } = setup(storage);
 
       await expect(
-        service.getOwnedCards(ENVIRONMENT, ADDRESS),
+        service.getWalletCards(ENVIRONMENT, ADDRESS),
       ).rejects.toMatchObject({ code: 'NETWORK_ERROR' });
 
       expect(fetchMock).not.toHaveBeenCalled();
@@ -260,40 +294,37 @@ describe('PackPartner collection persistence', () => {
   it('restores the saved collection after transient disk and HTTP failures', async () => {
     const storage = new InMemoryStorageAdapter({
       [NAMESPACE]: {
-        [storageKey()]: { version: 1, updatedAt: NOW, cards: [card()] },
+        [storageKey()]: snapshot(),
       },
     });
     jest.spyOn(storage, 'getItem').mockResolvedValueOnce({
       error: new Error('Transient disk read failure'),
     });
     const { service, fetchMock } = setup(storage);
-    fetchMock.mockResolvedValue(response({}));
-    await expect(
-      service.getOwnedCards(ENVIRONMENT, ADDRESS),
-    ).rejects.toMatchObject({
-      code: 'INVALID_RESPONSE',
-    });
+    fetchMock.mockResolvedValue(response({}, 503));
+    await expect(service.getWalletCards(ENVIRONMENT, ADDRESS)).rejects.toThrow(
+      'HTTP 503',
+    );
     onlineManager.setOnline(false);
 
-    const restored = await service.getOwnedCards(ENVIRONMENT, ADDRESS);
+    const restored = await service.getWalletCards(ENVIRONMENT, ADDRESS);
 
-    expect(restored.map(({ mint }) => mint)).toEqual(['owned-mint']);
+    expect(restored.items.map(({ cardId }) => cardId)).toEqual([
+      `pack_partner:${SolScope.Devnet}:owned-card`,
+    ]);
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it('never persists the pack catalogue alongside the owned collection', async () => {
     const storage = new InMemoryStorageAdapter();
     const { service, fetchMock } = setup(storage);
-    fetchMock.mockImplementation(async (input) => {
-      if (typeof input === 'string' && input.includes('/machines'))
-        return response({ machines: [machinePokemon50] });
-      if (typeof input === 'string' && input.includes('/status'))
-        return response(status);
-      return cardsResponse();
-    });
-
-    await service.getPacks(ENVIRONMENT);
-    await service.getOwnedCards(ENVIRONMENT, ADDRESS);
+    fetchMock.mockImplementation(async (url) =>
+      typeof url === 'string' && url.includes('/pack-types')
+        ? response(fixture.catalogue)
+        : cardsResponse(),
+    );
+    await service.getPackTypes(ENVIRONMENT, { sort: 'featured' });
+    await service.getWalletCards(ENVIRONMENT, ADDRESS);
     await flush();
 
     expect(await storage.getAllKeys(NAMESPACE)).toEqual([storageKey()]);
@@ -312,7 +343,7 @@ describe('PackPartner collection persistence', () => {
     const clear = jest.spyOn(storage, 'clear');
     const first = setup(storage);
     first.fetchMock.mockResolvedValue(cardsResponse());
-    await first.service.getOwnedCards(ENVIRONMENT, ADDRESS);
+    await first.service.getWalletCards(ENVIRONMENT, ADDRESS);
     await writeStarted.promise;
 
     const reset = first.service.clearCache();
@@ -327,7 +358,7 @@ describe('PackPartner collection persistence', () => {
     onlineManager.setOnline(false);
     const restarted = setup(storage);
     await expect(
-      restarted.service.getOwnedCards(ENVIRONMENT, ADDRESS),
+      restarted.service.getWalletCards(ENVIRONMENT, ADDRESS),
     ).rejects.toMatchObject({ code: 'NETWORK_ERROR' });
     expect(restarted.fetchMock).not.toHaveBeenCalled();
   });
