@@ -138,15 +138,13 @@ describe('BuySheetView', () => {
 
     fireEvent.press(
       screen.getByRole('button', {
-        name: strings('collectibles.buy_sheet.max'),
+        name: strings('collectibles.buy_sheet.pack_count', { count: 20 }),
       }),
     );
 
     expect(
       screen.getByText(
-        strings('collectibles.buy_sheet.open_packs', {
-          count: 20,
-        }),
+        strings('collectibles.buy_sheet.open_packs', { count: 20 }),
       ),
     ).toBeOnTheScreen();
     expect(
@@ -154,7 +152,7 @@ describe('BuySheetView', () => {
     ).toHaveLength(2);
   });
 
-  it('auto-selects the first pay token and shows its balance', () => {
+  it('auto-selects the highest-balance token by default', () => {
     render(
       <BuySheetView
         name={pack.name}
@@ -168,6 +166,43 @@ describe('BuySheetView', () => {
         strings('collectibles.buy_sheet.pay_with_balance', {
           symbol: mockPayWithToken.symbol,
           balance: formatCurrency(mockPayWithToken.tokenFiatAmount, 'USD'),
+        }),
+      ),
+    ).toBeOnTheScreen();
+  });
+
+  it('auto-selects USDC on Solana over a higher-balance token', () => {
+    const usdcSolana = {
+      symbol: 'USDC',
+      name: 'USD Coin',
+      address:
+        'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp/token:EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v',
+      chainId: 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp',
+      balance: '50',
+      tokenFiatAmount: 50,
+    };
+    // ETH has higher balance but Solana USDC should still be preferred
+    const ethToken = {
+      ...mockPayWithToken,
+      symbol: 'ETH',
+      name: 'Ethereum',
+      tokenFiatAmount: 600,
+    };
+    mockPayWithOptions = [ethToken, usdcSolana];
+
+    render(
+      <BuySheetView
+        name={pack.name}
+        priceUsd={pack.priceUsd}
+        onDismiss={jest.fn()}
+      />,
+    );
+
+    expect(
+      screen.getByText(
+        strings('collectibles.buy_sheet.pay_with_balance', {
+          symbol: 'USDC',
+          balance: formatCurrency(50, 'USD'),
         }),
       ),
     ).toBeOnTheScreen();
@@ -215,7 +250,7 @@ describe('BuySheetView', () => {
     ).toBeChecked();
   });
 
-  it('updates the total when the slider moves', () => {
+  it('increments the total when + is pressed', () => {
     render(
       <BuySheetView
         name={pack.name}
@@ -224,20 +259,14 @@ describe('BuySheetView', () => {
       />,
     );
 
-    fireEvent(
-      screen.getByRole('adjustable', {
-        name: strings('collectibles.buy_sheet.quantity'),
-      }),
-      'accessibilityAction',
-      { nativeEvent: { actionName: 'increment' } },
-    );
+    fireEvent.press(screen.getByLabelText('Increase quantity'));
 
     expect(
       screen.getAllByText(formatCurrency(pack.priceUsd * 2, 'USD')),
     ).toHaveLength(2);
   });
 
-  it('updates the button label when the slider moves', () => {
+  it('updates the button label when + is pressed', () => {
     render(
       <BuySheetView
         name={pack.name}
@@ -246,13 +275,7 @@ describe('BuySheetView', () => {
       />,
     );
 
-    fireEvent(
-      screen.getByRole('adjustable', {
-        name: strings('collectibles.buy_sheet.quantity'),
-      }),
-      'accessibilityAction',
-      { nativeEvent: { actionName: 'increment' } },
-    );
+    fireEvent.press(screen.getByLabelText('Increase quantity'));
 
     expect(
       screen.getByText(
@@ -261,7 +284,7 @@ describe('BuySheetView', () => {
     ).toBeOnTheScreen();
   });
 
-  it('moves the slider to the quantity of the pressed chip', () => {
+  it('updates the stepper label when a chip is pressed', () => {
     render(
       <BuySheetView
         name={pack.name}
@@ -276,14 +299,15 @@ describe('BuySheetView', () => {
       }),
     );
 
+    // Both the chip and the stepper label show "10 packs" after selection
     expect(
-      screen.getByRole('adjustable', {
-        name: strings('collectibles.buy_sheet.quantity'),
-      }),
-    ).toHaveAccessibilityValue({ now: 10 });
+      screen.getAllByText(
+        strings('collectibles.buy_sheet.pack_count', { count: 10 }),
+      ),
+    ).toHaveLength(2);
   });
 
-  it('selects the max chip at the cap', () => {
+  it('selects the 20 packs chip at the cap', () => {
     render(
       <BuySheetView
         name={pack.name}
@@ -294,14 +318,14 @@ describe('BuySheetView', () => {
 
     fireEvent.press(
       screen.getByRole('button', {
-        name: strings('collectibles.buy_sheet.max'),
+        name: strings('collectibles.buy_sheet.pack_count', { count: 20 }),
       }),
     );
 
     expect(
-      screen.getByRole('button', {
-        name: strings('collectibles.buy_sheet.max'),
-      }),
+      screen.getAllByRole('button', {
+        name: strings('collectibles.buy_sheet.pack_count', { count: 20 }),
+      })[0],
     ).toBeSelected();
   });
 
@@ -316,7 +340,7 @@ describe('BuySheetView', () => {
 
     fireEvent.press(
       screen.getByRole('button', {
-        name: strings('collectibles.buy_sheet.max'),
+        name: strings('collectibles.buy_sheet.pack_count', { count: 20 }),
       }),
     );
 

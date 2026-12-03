@@ -1,7 +1,6 @@
 import { renderHook, act, waitFor } from '@testing-library/react-native';
 import type { Dispatch, AnyAction } from 'redux';
 import { type TransactionMeta } from '@metamask/transaction-controller';
-import { updateHardwareWalletsSwaps } from '../../../../core/redux/slices/bridge';
 import {
   HardwareWalletsSwapsEventType,
   HardwareWalletsSwapsStatus,
@@ -51,11 +50,6 @@ jest.mock('../../../Views/confirmations/hooks/useApprovalRequest', () => ({
   }),
 }));
 
-jest.mock('../../../../util/bridge/hooks/useSubmitBridgeTx', () => ({
-  __esModule: true,
-  default: () => ({ submitBridgeTx: mockSubmitBridgeTx }),
-}));
-
 jest.mock('../../Bridge/utils/postTradeNotifications', () => ({
   withPostTradeNotificationSuppression: jest.fn(async (fn) => fn()),
   showPostTradeNotificationSurface: jest.fn(),
@@ -98,7 +92,10 @@ const submittedProgressState: HardwareWalletsSwapsState = {
 };
 
 /** Renders the hook exactly as production wires it: send via approval accept, bridge via submitBridgeTx. */
-function renderSubmitHook(isSendFlow: boolean) {
+function renderSubmitHook(
+  isSendFlow: boolean,
+  options?: { omitSubmitBridgeTx?: boolean },
+) {
   const progressRef = { current: waitingProgressState };
   const hook = renderHook(() =>
     useHardwareWalletSubmit({
@@ -110,6 +107,10 @@ function renderSubmitHook(isSendFlow: boolean) {
       preparedTxMeta,
       approvalRequestId: 'approval-1',
       submissionParams: { quoteResponse: {} } as never,
+      submitBridgeTx:
+        isSendFlow || options?.omitSubmitBridgeTx
+          ? undefined
+          : mockSubmitBridgeTx,
       ensureDeviceReady: jest.fn().mockResolvedValue(true),
       setPendingOperationAddress: jest.fn(),
     }),
@@ -287,5 +288,18 @@ describe('useHardwareWalletSubmit (unified device-rejection handling)', () => {
     expect(mockDispatch).not.toHaveBeenCalledWith({
       type: HardwareWalletsSwapsEventType.TransactionFailed,
     });
+  });
+
+  it('bridge flow: dispatches TransactionFailed when submitBridgeTx is not provided', async () => {
+    const { result } = renderSubmitHook(false, { omitSubmitBridgeTx: true });
+
+    await act(async () => {
+      await result.current.submit();
+    });
+
+    expect(mockDispatch).toHaveBeenCalledWith({
+      type: HardwareWalletsSwapsEventType.TransactionFailed,
+    });
+    expect(result.current.submittedTransaction).toBeUndefined();
   });
 });

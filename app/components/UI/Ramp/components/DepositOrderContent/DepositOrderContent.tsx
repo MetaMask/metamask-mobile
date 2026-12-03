@@ -140,7 +140,7 @@ const DepositOrderContent: React.FC<DepositOrderContentProps> = ({ order }) => {
       <Box className="mb-6 items-center">
         <Box className="mb-5 flex-row items-center gap-4">
           <Box
-            twClassName={`h-10 w-10 items-center justify-center rounded-full ${statusIconClassName}`}
+            className={`size-10 items-center justify-center rounded-full ${statusIconClassName}`}
           >
             {statusIcon}
           </Box>
@@ -149,7 +149,7 @@ const DepositOrderContent: React.FC<DepositOrderContentProps> = ({ order }) => {
               // Same definite box as AvatarToken Lg. Percentage insets on
               // BadgeWrapper follow the ancestor when the wrapper's size on
               // that axis is indefinite, which puts BottomRight on the left.
-              twClassName="h-10 w-10"
+              className="size-10"
               position={BadgeWrapperPosition.BottomRight}
               testID="deposit-order-token-avatar"
               badgeContainerProps={{
@@ -195,7 +195,7 @@ const DepositOrderContent: React.FC<DepositOrderContentProps> = ({ order }) => {
         <KeyValueRow
           keyLabel={strings('deposit.order_processing.account')}
           value={accountName ?? ''}
-          valueTextProps={{ twClassName: 'shrink min-w-0' }}
+          valueTextProps={{ className: 'shrink min-w-0' }}
           valueStartAccessory={
             selectedAddress ? (
               <AvatarAccount

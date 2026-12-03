@@ -230,6 +230,10 @@ jest.mock('../Engine', () => ({
       clearState: jest.fn(),
     },
 
+    MfaRecoveryController: {
+      clearState: jest.fn(),
+    },
+
     VendorOnboardingController: {
       reset: jest.fn(),
     },
@@ -290,6 +294,9 @@ const mockNavigation = {
 
 const mockNavigateToPostUnlockHome = jest.fn();
 const mockCancelDeeplinkNavigatedTrace = jest.fn();
+const mockCancelHomepageReadyTrace = jest.fn();
+const mockDiscardColdHomepageReadyTrace = jest.fn();
+const mockRecordColdHomepageReadyContext = jest.fn();
 const mockClearUnlockAppStartType = jest.fn();
 const mockGetUnlockAppStartType = jest.fn(() => 'warm');
 const mockResumeUnlockDeeplinkNavigatedAfterOptIn = jest.fn();
@@ -313,6 +320,15 @@ jest.mock('../DeeplinkManager/utils/startupDeeplinkNavigation', () => ({
 jest.mock('../Performance/DeeplinkPerformance', () => ({
   cancelDeeplinkNavigatedTrace: (...args: unknown[]) =>
     mockCancelDeeplinkNavigatedTrace(...args),
+}));
+
+jest.mock('../Performance/HomepageReady', () => ({
+  cancelHomepageReadyTrace: (...args: unknown[]) =>
+    mockCancelHomepageReadyTrace(...args),
+  discardColdHomepageReadyTrace: (...args: unknown[]) =>
+    mockDiscardColdHomepageReadyTrace(...args),
+  recordColdHomepageReadyContext: (...args: unknown[]) =>
+    mockRecordColdHomepageReadyContext(...args),
 }));
 
 jest.mock('../Performance/unlockTraces', () => ({
@@ -2008,6 +2024,13 @@ describe('Authentication', () => {
   });
 
   describe('resetVault', () => {
+    beforeEach(() => {
+      // Call counts on the shared Engine mock leak in from earlier tests
+      jest
+        .requireMock('../Engine')
+        .context.MfaRecoveryController.clearState.mockClear();
+    });
+
     it('calls KeyringController.submitPassword and resetPassword', async () => {
       const Engine = jest.requireMock('../Engine');
       jest.spyOn(ReduxService, 'store', 'get').mockReturnValue({
@@ -2039,6 +2062,9 @@ describe('Authentication', () => {
       expect(
         Engine.context.SeedlessOnboardingController.clearState,
       ).toHaveBeenCalled();
+      expect(
+        Engine.context.MfaRecoveryController.clearState,
+      ).toHaveBeenCalledTimes(1);
       expect(resetGenericPasswordSpy).toHaveBeenCalled();
     });
   });
@@ -4680,6 +4706,18 @@ describe('Authentication', () => {
       expect(Engine.context.KycController.clearState).toHaveBeenCalledTimes(1);
     });
 
+    it('clears MFA recovery state so a pending write from the previous profile cannot block the next wallet', async () => {
+      // Act
+      await (
+        Authentication as unknown as { resetWalletState: () => Promise<void> }
+      ).resetWalletState();
+
+      // Assert
+      expect(
+        Engine.context.MfaRecoveryController.clearState,
+      ).toHaveBeenCalledTimes(1);
+    });
+
     it('forgets the step kyc-api decided for each vendor', async () => {
       await (
         Authentication as unknown as { resetWalletState: () => Promise<void> }
@@ -5683,6 +5721,9 @@ describe('Authentication', () => {
       expect(mockCancelDeeplinkNavigatedTrace).toHaveBeenCalledWith({
         reason: 'metrics_opt_in',
       });
+      expect(mockCancelHomepageReadyTrace).toHaveBeenCalledWith({
+        reason: 'metrics_opt_in',
+      });
       expect(mockClearUnlockAppStartType).toHaveBeenCalledTimes(1);
     });
 
@@ -6494,19 +6535,33 @@ describe('Authentication', () => {
   describe('tryBiometricUnlock', () => {
     let checkIsSeedlessPasswordOutdatedSpy: jest.SpyInstance;
     let unlockWalletSpy: jest.SpyInstance;
+    let storeSpy: jest.SpyInstance;
 
     beforeEach(() => {
+      mockDiscardColdHomepageReadyTrace.mockClear();
+      mockRecordColdHomepageReadyContext.mockClear();
       checkIsSeedlessPasswordOutdatedSpy = jest
         .spyOn(Authentication, 'checkIsSeedlessPasswordOutdated')
         .mockResolvedValue(false);
       unlockWalletSpy = jest
         .spyOn(Authentication, 'unlockWallet')
         .mockResolvedValue(undefined);
+      storeSpy = jest.spyOn(ReduxService, 'store', 'get').mockReturnValue({
+        getState: () => ({
+          security: { allowLoginWithRememberMe: false },
+          engine: {
+            backgroundState: {
+              SeedlessOnboardingController: { vault: null },
+            },
+          },
+        }),
+      } as unknown as ReduxStore);
     });
 
     afterEach(() => {
       checkIsSeedlessPasswordOutdatedSpy.mockRestore();
       unlockWalletSpy.mockRestore();
+      storeSpy.mockRestore();
     });
 
     it('checks seedless password status without cache and without Sentry capture', async () => {
@@ -6574,6 +6629,60 @@ describe('Authentication', () => {
       unlockWalletSpy.mockRejectedValue(error);
 
       await expect(Authentication.tryBiometricUnlock()).rejects.toBe(error);
+      expect(mockDiscardColdHomepageReadyTrace).toHaveBeenCalledTimes(1);
+    });
+
+    it('records biometric auth context on cold start and skips it on resume', async () => {
+      await Authentication.tryBiometricUnlock();
+
+      expect(mockRecordColdHomepageReadyContext).toHaveBeenCalledWith({
+        authType: 'biometric',
+        seedlessPasswordCheck: false,
+      });
+
+      mockRecordColdHomepageReadyContext.mockClear();
+
+      await Authentication.tryBiometricUnlock({
+        navigationBehavior: 'preserve',
+      });
+
+      expect(mockRecordColdHomepageReadyContext).not.toHaveBeenCalled();
+    });
+
+    it('records remember_me and seedless password check context on cold start', async () => {
+      storeSpy.mockReturnValue({
+        getState: () => ({
+          security: { allowLoginWithRememberMe: true },
+          engine: {
+            backgroundState: {
+              SeedlessOnboardingController: { vault: 'encrypted-vault' },
+            },
+          },
+        }),
+      });
+
+      await Authentication.tryBiometricUnlock();
+
+      expect(mockRecordColdHomepageReadyContext).toHaveBeenCalledWith({
+        authType: 'remember_me',
+        seedlessPasswordCheck: true,
+      });
+    });
+
+    it('discards cold Homepage Ready when cold start redirects for outdated seedless password', async () => {
+      checkIsSeedlessPasswordOutdatedSpy.mockResolvedValue(true);
+
+      await Authentication.tryBiometricUnlock();
+
+      expect(mockDiscardColdHomepageReadyTrace).toHaveBeenCalledTimes(1);
+
+      mockDiscardColdHomepageReadyTrace.mockClear();
+
+      await Authentication.tryBiometricUnlock({
+        navigationBehavior: 'preserve',
+      });
+
+      expect(mockDiscardColdHomepageReadyTrace).not.toHaveBeenCalled();
     });
   });
 });

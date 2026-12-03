@@ -1,6 +1,6 @@
 // Third party dependencies.
 import React from 'react';
-import { ScrollView, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { render, fireEvent, act } from '@testing-library/react-native';
 
 // Internal dependencies.
@@ -1686,6 +1686,41 @@ describe('TabsBar', () => {
         const tabElements = getAllByText(tab.label);
         expect(tabElements[0]).toBeOnTheScreen();
       });
+    });
+  });
+
+  describe('className', () => {
+    it('applies className', () => {
+      const { getByTestId } = render(
+        <TabsBar
+          tabs={mockTabs}
+          activeIndex={0}
+          onTabPress={jest.fn()}
+          testID="tabs-bar"
+          className="mt-4"
+        />,
+      );
+
+      expect(StyleSheet.flatten(getByTestId('tabs-bar').props.style)).toEqual(
+        expect.objectContaining({ marginTop: 16 }),
+      );
+    });
+
+    it('lets className win over the deprecated twClassName', () => {
+      const { getByTestId } = render(
+        <TabsBar
+          tabs={mockTabs}
+          activeIndex={0}
+          onTabPress={jest.fn()}
+          testID="tabs-bar"
+          twClassName="mt-1 pt-2"
+          className="mt-4"
+        />,
+      );
+
+      expect(StyleSheet.flatten(getByTestId('tabs-bar').props.style)).toEqual(
+        expect.objectContaining({ marginTop: 16, paddingTop: 8 }),
+      );
     });
   });
 });
