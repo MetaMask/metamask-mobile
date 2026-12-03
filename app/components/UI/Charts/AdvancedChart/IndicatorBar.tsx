@@ -14,6 +14,8 @@ import {
 } from '@metamask/design-system-react-native';
 
 import BoxGlass from '../../../../component-library/components-temp/BoxGlass';
+import { strings } from '../../../../../locales/i18n';
+import { IndicatorBarSelectorsIDs } from './IndicatorBar.testIds';
 import {
   TOKEN_DETAILS_TOGGLE_INDICATORS,
   type ToggleIndicatorOption,
@@ -114,7 +116,8 @@ const IndicatorBar: React.FC<IndicatorBarProps> = ({
             style={({ pressed }) => tw.style('px-3', pressed && 'opacity-70')}
             onPress={onFillsToggle}
             accessibilityRole="button"
-            accessibilityLabel="Fills"
+            accessibilityLabel={strings('asset_overview.fills_toggle')}
+            testID={IndicatorBarSelectorsIDs.FILLS_TOGGLE}
             accessibilityState={{ selected: fillsActive }}
           >
             {/* Two stacked pills, like the fill pills on the chart. */}

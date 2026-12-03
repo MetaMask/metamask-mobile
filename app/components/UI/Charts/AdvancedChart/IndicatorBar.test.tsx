@@ -2,6 +2,8 @@ import React from 'react';
 import { fireEvent, render } from '@testing-library/react-native';
 import { GlassView } from 'expo-glass-effect';
 import IndicatorBar from './IndicatorBar';
+import { IndicatorBarSelectorsIDs } from './IndicatorBar.testIds';
+import { strings } from '../../../../../locales/i18n';
 
 // The glass tests need the OS to draw glass, which Jest can't.
 jest.mock('../../../../component-library/hooks/useLiquidGlass', () => {
@@ -51,16 +53,18 @@ describe('IndicatorBar', () => {
 
   it('shows the fills toggle only when onFillsToggle is given', () => {
     const onFillsToggle = jest.fn();
-    const { queryByLabelText, getByLabelText, rerender } = render(
-      <IndicatorBar />,
-    );
-    expect(queryByLabelText('Fills')).toBeNull();
+    const { queryByTestId, getByTestId, rerender } = render(<IndicatorBar />);
+    expect(queryByTestId(IndicatorBarSelectorsIDs.FILLS_TOGGLE)).toBeNull();
 
     rerender(<IndicatorBar onFillsToggle={onFillsToggle} fillsActive />);
-    fireEvent.press(getByLabelText('Fills'));
+    const toggle = getByTestId(IndicatorBarSelectorsIDs.FILLS_TOGGLE);
+    fireEvent.press(toggle);
 
     expect(onFillsToggle).toHaveBeenCalledTimes(1);
-    expect(getByLabelText('Fills').props.accessibilityState).toEqual(
+    expect(toggle.props.accessibilityLabel).toBe(
+      strings('asset_overview.fills_toggle'),
+    );
+    expect(toggle.props.accessibilityState).toEqual(
       expect.objectContaining({ selected: true }),
     );
   });
