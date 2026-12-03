@@ -362,6 +362,7 @@ export const usePredictToastRegistrations = (): ToastRegistration[] => {
               description,
               severity: ToastSeverity.Danger,
               hasNoTimeout: true,
+              showCloseButton: false,
             });
             return;
           }
