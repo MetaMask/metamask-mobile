@@ -6,8 +6,10 @@ import {
   parallaxSmoothingFactor,
   shapeCardTilt,
   shapeParallaxTilt,
+  shapeVbaModuleTilt,
   smoothParallaxTilt,
   CARD_TILT_DEADZONE,
+  VBA_MODULE_TILT_DEADZONE,
   PARALLAX_TILT_AMPLITUDE,
   pitchToParallaxValue,
   tiltToParallaxValue,
@@ -204,6 +206,47 @@ describe('shapeParallaxTilt', () => {
 
       expect(shapeParallaxTilt(raw)).toBeGreaterThan(raw * 0.8);
     }
+  });
+});
+
+describe('shapeVbaModuleTilt', () => {
+  // What `useDeviceOrientation` reports for a roll of `degrees`: the angle
+  // over its 30 degree travel, squared by its response curve.
+  const reportedTilt = (degrees: number) => (degrees / 30) ** 2;
+
+  it('holds a centred tilt at rest', () => {
+    expect(shapeVbaModuleTilt(0)).toBe(0);
+  });
+
+  it('holds a tilt inside the deadzone at rest', () => {
+    expect(shapeVbaModuleTilt((VBA_MODULE_TILT_DEADZONE / 2) ** 2)).toBe(0);
+  });
+
+  it('moves at least three times as far as the parallax graphic at 10 degrees', () => {
+    const tilt = reportedTilt(10);
+
+    expect(shapeVbaModuleTilt(tilt)).toBeGreaterThan(
+      shapeParallaxTilt(tilt) * 3,
+    );
+  });
+
+  it('reaches full travel at full tilt', () => {
+    expect(shapeVbaModuleTilt(1)).toBeCloseTo(1);
+    expect(shapeVbaModuleTilt(-1)).toBeCloseTo(-1);
+  });
+
+  it('preserves the direction of a negative tilt', () => {
+    expect(shapeVbaModuleTilt(-reportedTilt(15))).toBeLessThan(0);
+  });
+
+  it('increases monotonically so the response never reverses', () => {
+    const shaped = [5, 10, 15, 20, 25, 30].map((degrees) =>
+      shapeVbaModuleTilt(reportedTilt(degrees)),
+    );
+
+    shaped.slice(1).forEach((value, index) => {
+      expect(value).toBeGreaterThan(shaped[index]);
+    });
   });
 });
 
