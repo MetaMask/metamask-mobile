@@ -158,7 +158,10 @@ async function askModel(apiKey, system, prompt) {
       // TEMPORARY (model compare)
       model: process.env.AUDIT_MODEL || AUDIT_MODEL,
       max_tokens: 16000,
-      reasoning_effort: 'medium',
+      // TEMPORARY (model compare): Sonnet gets explicit extended thinking; Opus keeps reasoning_effort.
+      ...(/sonnet/.test(process.env.AUDIT_MODEL || '')
+        ? { thinking: { type: 'enabled', budget_tokens: 7000 } }
+        : { reasoning_effort: 'medium' }),
       messages: [
         { role: 'system', content: system },
         { role: 'user', content: prompt },
