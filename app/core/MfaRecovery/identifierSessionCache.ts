@@ -78,8 +78,9 @@ export class IdentifierSessionStore {
     return session.token.identifier;
   }
 
-  /** Drops the cached session, if any. */
+  /** Zeroes and drops the cached session, if any. */
   clear(): void {
+    this.#session?.ephemeralPrivateKey?.fill(0);
     this.#session = undefined;
   }
 

@@ -414,7 +414,8 @@ export class MfaRecoveryService {
    * token or no cached session proves Auth's social identifier, so the caller
    * can fall back. A cached session the controller rejects as stale also returns
    * `null` and is not retried with a fresh login; the session is cleared on any
-   * read failure. Other errors propagate.
+   * read failure. On successful recovery the session is cleared too. Other
+   * errors propagate and keep the session so a retry can reuse it.
    *
    * @param options - Recovery options.
    * @param options.password - Password the recovered local vault is created under.
@@ -497,7 +498,13 @@ export class MfaRecoveryService {
         audience: getToprfRecoveryConfig().aal2Audience,
       });
       await this.#authenticateForRecovery(aal2Token);
-      return await this.recoverWithRecoverySecret(recoverySecret, password);
+      const secrets = await this.recoverWithRecoverySecret(
+        recoverySecret,
+        password,
+      );
+      // The vault is recovered, so the key-bound session is no longer needed.
+      identifierSessionStore.clear();
+      return secrets;
     } finally {
       recoverySecret.fill(0);
     }

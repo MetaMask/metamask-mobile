@@ -761,6 +761,7 @@ describe('MfaRecoveryService', () => {
           notAfter: Math.floor(Date.now() / 1000) + 300,
         },
         requestId: 'request-id',
+        ephemeralPrivateKey: new Uint8Array(32).fill(7),
       } as unknown as CachedIdentifierSession;
       identifierSessionStore.set(session);
       return session;
@@ -959,6 +960,47 @@ describe('MfaRecoveryService', () => {
       expect(tokenDuringIdentifiers).toBe(VERIFICATION_TOKEN);
       expect(tokenDuringRead).toBe(VERIFICATION_TOKEN);
       expect(lockedVerificationScope.current()).toBeNull();
+    });
+
+    it('clears the cached session after a successful recovery', async () => {
+      const controller = createController({
+        identifiers: [SOCIAL],
+        authIdentifiers: [SOCIAL],
+      });
+      const seedless = Object.assign(createSeedless(), {
+        recoverWithRecoverySecret: jest.fn().mockResolvedValue([]),
+      });
+      const { service } = createService({ controller, seedless });
+      const session = cacheSocialSession();
+
+      await service.recoverLockedVault({
+        password: LOCKED_PASSWORD,
+        verificationAccessToken: VERIFICATION_TOKEN,
+      });
+
+      expect(identifierSessionStore.get(SOCIAL)).toBeUndefined();
+      expect(session.ephemeralPrivateKey).toStrictEqual(new Uint8Array(32));
+    });
+
+    it('keeps the cached session when the recovery fails after the read', async () => {
+      const controller = createController({
+        identifiers: [SOCIAL],
+        authIdentifiers: [SOCIAL],
+      });
+      jest
+        .mocked(mintLockedAal2Token)
+        .mockRejectedValue(new Error('aal2_required'));
+      const { service } = createService({ controller });
+      const session = cacheSocialSession();
+
+      await expect(
+        service.recoverLockedVault({
+          password: LOCKED_PASSWORD,
+          verificationAccessToken: VERIFICATION_TOKEN,
+        }),
+      ).rejects.toThrow('aal2_required');
+
+      expect(identifierSessionStore.get(SOCIAL)).toBe(session);
     });
 
     it('zeroes both the escrow secret and the copy when recovery fails, then rethrows', async () => {
