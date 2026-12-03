@@ -93,9 +93,7 @@ describe('MoneyMfaStatusBanner', () => {
     it('has no close button and announces the banner', () => {
       const { queryByLabelText } = renderBanner('setting_up');
 
-      expect(
-        queryByLabelText('Close banner'),
-      ).not.toBeOnTheScreen();
+      expect(queryByLabelText('Close banner')).not.toBeOnTheScreen();
       expect(announce).toHaveBeenCalledWith(
         strings('money.mfa.setting_up_title'),
       );
@@ -134,9 +132,7 @@ describe('MoneyMfaStatusBanner', () => {
       const { getByTestId, queryByLabelText } = renderBanner('failed');
 
       expect(getByTestId(MoneyMfaTestIds.FAILED_BANNER)).toBeOnTheScreen();
-      expect(
-        queryByLabelText('Close banner'),
-      ).not.toBeOnTheScreen();
+      expect(queryByLabelText('Close banner')).not.toBeOnTheScreen();
     });
   });
 
