@@ -169,7 +169,8 @@ const EarnRewardsPreview: React.FC = () => {
                   testID={
                     REWARDS_VIEW_SELECTORS.EARN_REWARDS_MUSD_DISCLAIMER_LINK
                   }
-                  twClassName="text-primary"
+                  // eslint-disable-next-line tailwindcss/no-custom-classname
+                  className="text-primary"
                   onPress={handleMusdDisclaimerPress}
                 >
                   *
