@@ -14,6 +14,7 @@ import {
 } from '../../hooks/usePerpsCanPostPosition';
 import { usePerpsEventTracking } from '../../hooks/usePerpsEventTracking';
 import { PerpsPositionCardSelectorsIDs } from '../../Perps.testIds';
+import { PERPS_SHARE_POSITION_SOURCE } from '../../Views/PerpsSharePositionView/PerpsSharePositionView.constants';
 
 interface PerpsPostToFeedButtonProps {
   position: Position;
@@ -33,6 +34,7 @@ const PerpsPostToFeedButton: React.FC<PerpsPostToFeedButtonProps> = ({
       socialPosition,
       symbol: position.symbol,
       direction: getPerpsShareDirection(position),
+      source: PERPS_SHARE_POSITION_SOURCE.POSITION_CARD_POST_BUTTON,
       track,
       openComposer,
     });

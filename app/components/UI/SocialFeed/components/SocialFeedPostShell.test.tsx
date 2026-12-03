@@ -59,7 +59,7 @@ jest.mock(
 
 const mockEnsureSocialTermsAccepted = jest.fn<
   boolean,
-  [unknown, (() => void)?]
+  [unknown, { onAccepted?: () => void }?]
 >(() => true);
 jest.mock(
   '../../../Views/SocialLeaderboard/terms/socialTermsAcceptance',
@@ -67,8 +67,10 @@ jest.mock(
     ...jest.requireActual(
       '../../../Views/SocialLeaderboard/terms/__mocks__/socialTermsAcceptance',
     ),
-    ensureSocialTermsAccepted: (navigate: unknown, onAccepted?: () => void) =>
-      mockEnsureSocialTermsAccepted(navigate, onAccepted),
+    ensureSocialTermsAccepted: (
+      navigate: unknown,
+      options?: { onAccepted?: () => void },
+    ) => mockEnsureSocialTermsAccepted(navigate, options),
   }),
 );
 
@@ -215,7 +217,6 @@ const renderShell = (
     onAuthorPress?: (post: SocialV1FeedPost) => void;
     onCopyTrade?: (item: SocialV1FeedPost['item'], commentId?: string) => void;
     onPositionPress?: (post: SocialV1FeedPost) => void;
-    requireSocialProfile?: boolean;
     showCopyTrade?: boolean;
     gifVisible?: boolean;
     /** `null` renders with no surface provider, so invented values stay hidden. */
@@ -241,8 +242,6 @@ const renderShell = (
     const postShell = (
       <SocialFeedPostShell
         post={currentPost}
-        requireSocialTerms
-        requireSocialProfile={options?.requireSocialProfile}
         onAuthorPress={options?.onAuthorPress}
         onPositionPress={options?.onPositionPress}
         onCopyTrade={options?.onCopyTrade}
@@ -969,6 +968,23 @@ describe('SocialFeedPostShell', () => {
       expect(onAuthorPress).toHaveBeenCalledWith(post);
     });
 
+    it('opens the author without a linked wallet or accepted terms', () => {
+      mockEnsureSocialTermsAccepted.mockReturnValue(false);
+      mockEnsureSocialProfileOnboarding.mockReturnValue(false);
+      const onAuthorPress = jest.fn();
+      const post = basePost();
+      renderShell(post, { onAuthorPress });
+
+      fireEvent.press(
+        screen.getByTestId(
+          `${SocialFeedPostShellSelectorsIDs.IDENTITY_PRESS}-post-1`,
+        ),
+      );
+
+      expect(onAuthorPress).toHaveBeenCalledWith(post);
+      expect(mockEnsureSocialTermsAccepted).not.toHaveBeenCalled();
+    });
+
     it('does not wrap the identity in a pressable when onAuthorPress is omitted', () => {
       renderShell(basePost());
 
@@ -995,8 +1011,9 @@ describe('SocialFeedPostShell', () => {
       expect(onPositionPress).toHaveBeenCalledWith(post);
     });
 
-    it('opens the position once the Social terms are accepted', () => {
-      mockEnsureSocialTermsAccepted.mockReturnValueOnce(false);
+    it('opens the position without a linked wallet or accepted terms', () => {
+      mockEnsureSocialTermsAccepted.mockReturnValue(false);
+      mockEnsureSocialProfileOnboarding.mockReturnValue(false);
       const onPositionPress = jest.fn();
       const post = basePost();
       renderShell(post, { onPositionPress });
@@ -1006,10 +1023,10 @@ describe('SocialFeedPostShell', () => {
           `${SocialFeedPostShellSelectorsIDs.POSITION_PRESS}-post-1`,
         ),
       );
-      expect(onPositionPress).not.toHaveBeenCalled();
-      mockEnsureSocialTermsAccepted.mock.calls[0][1]?.();
 
       expect(onPositionPress).toHaveBeenCalledWith(post);
+      expect(mockEnsureSocialTermsAccepted).not.toHaveBeenCalled();
+      expect(mockEnsureSocialProfileOnboarding).not.toHaveBeenCalled();
     });
 
     it('keeps copy trade on its own press inside a pressable card', async () => {
@@ -1097,7 +1114,7 @@ describe('SocialFeedPostShell', () => {
         screen.getByTestId('social-feed-position-card-copy-trade-item-1'),
       );
       expect(mockNavigate).not.toHaveBeenCalled();
-      mockEnsureSocialTermsAccepted.mock.calls[0][1]?.();
+      mockEnsureSocialTermsAccepted.mock.calls[0][1]?.onAccepted?.();
 
       await waitFor(() => {
         expect(mockNavigate).toHaveBeenCalledWith(
@@ -1240,7 +1257,7 @@ describe('SocialFeedPostShell', () => {
         return false;
       });
 
-      renderShell(basePost(), { requireSocialProfile: true });
+      renderShell(basePost());
       fireEvent.press(
         screen.getByTestId('social-feed-position-card-copy-trade-item-1'),
       );
@@ -1254,24 +1271,6 @@ describe('SocialFeedPostShell', () => {
       );
     });
 
-    it('copies a trade without a linked wallet when the profile gate is off', async () => {
-      mockEnsureSocialProfileOnboarding.mockReturnValue(false);
-
-      renderShell(basePost());
-      fireEvent.press(
-        screen.getByTestId('social-feed-position-card-copy-trade-item-1'),
-      );
-
-      await waitFor(() => {
-        expect(mockNavigate).toHaveBeenCalledWith(
-          Routes.PERPS.MODALS.ROOT,
-          expect.objectContaining({
-            screen: Routes.PERPS.ORDER_REDIRECT,
-          }),
-        );
-      });
-    });
-
     it('forwards a spot copy only after the linked wallet gate passes', () => {
       mockEnsureSocialProfileOnboarding.mockImplementation(() => {
         mockNavigate(Routes.SOCIAL.PROFILE_ONBOARDING);
@@ -1280,10 +1279,7 @@ describe('SocialFeedPostShell', () => {
       const onCopyTrade = jest.fn();
       const item = mockOpenSpotFeedItem({ id: 'item-spot' });
 
-      renderShell(basePost({ item }), {
-        onCopyTrade,
-        requireSocialProfile: true,
-      });
+      renderShell(basePost({ item }), { onCopyTrade });
       fireEvent.press(
         screen.getByTestId('social-feed-position-card-copy-trade-item-spot'),
       );

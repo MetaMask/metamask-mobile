@@ -29,7 +29,10 @@ import {
 } from './HardwareWalletsSwaps.state';
 import { useHwBatchSignTracker } from './useHwBatchSignTracker';
 import { useHwConnectionMonitoring } from './useHwConnectionMonitoring';
-import { useHardwareWalletSubmit } from './useHardwareWalletSubmit';
+import {
+  useHardwareWalletSubmit,
+  type SubmitBridgeTxFn,
+} from './useHardwareWalletSubmit';
 import { type FlowStrategy, CancelTargetType } from './flowStrategy';
 import type { EnsureDeviceReadyOptions } from '../../../../core/HardwareWallet/types';
 
@@ -70,6 +73,8 @@ function shouldSkipSafetyNetScheduling(
 
 interface UseHwSwapLifecycleInputs {
   strategy: FlowStrategy;
+  /** Bridge-flow tx submitter injected by the Bridge adapter; omitted for Send flows. */
+  submitBridgeTx?: SubmitBridgeTxFn;
   /** Imperative device-readiness gate from `useHardwareWallet()`. Forwarded to submit. */
   ensureDeviceReady?: (
     deviceId?: string | null,
@@ -95,6 +100,7 @@ interface UseHwSwapLifecycleInputs {
  */
 export function useHwSwapLifecycle({
   strategy,
+  submitBridgeTx,
   ensureDeviceReady,
   setPendingOperationAddress,
   isQrHardwareWallet,
@@ -157,6 +163,7 @@ export function useHwSwapLifecycle({
     preparedTxMeta: strategy.submitOptions.preparedTxMeta,
     approvalRequestId: strategy.submitOptions.approvalRequestId,
     submissionParams: strategy.submitOptions.submissionParams,
+    submitBridgeTx,
     ensureDeviceReady,
     setPendingOperationAddress,
   });

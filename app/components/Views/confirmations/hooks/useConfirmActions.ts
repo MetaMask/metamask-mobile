@@ -24,6 +24,7 @@ import { useIsConfirmationFromQrAccount } from '../../../../core/HardwareWallet/
 import { useLedgerConfirm } from './useLedgerConfirm';
 import type { EnsureDeviceReadyOptions } from '../../../../core/HardwareWallet/types';
 import { useQrConfirm } from '../../../../core/HardwareWallet/hooks/useQrConfirm';
+import { MONEY_ACCOUNT_DEPOSIT_TYPES } from '../constants/confirmations';
 
 export const useConfirmActions = () => {
   const { onConfirm: onRequestConfirm, approvalRequest } = useApprovalRequest();
@@ -69,9 +70,7 @@ export const useConfirmActions = () => {
 
   const batchSigningTransactionId =
     transactionMetadata &&
-    hasTransactionType(transactionMetadata, [
-      TransactionType.moneyAccountDeposit,
-    ])
+    hasTransactionType(transactionMetadata, MONEY_ACCOUNT_DEPOSIT_TYPES)
       ? transactionMetadata.id
       : undefined;
 
@@ -90,7 +89,7 @@ export const useConfirmActions = () => {
     }
 
     if (isSignatureReq && approvalRequest?.id) {
-      void captureSignatureMetrics(MetaMetricsEvents.SIGNATURE_APPROVED);
+      captureSignatureMetrics(MetaMetricsEvents.SIGNATURE_APPROVED);
       PPOMUtil.clearSignatureSecurityAlertResponse(approvalRequest.id);
     }
   }, [

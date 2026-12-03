@@ -53,6 +53,7 @@ import type { PriceRangeSheetProps } from './PriceRangeSheet.types';
 import BottomSheetHeaderGlass from '../../../../../component-library/components-temp/BottomSheetHeaderGlass';
 import { useSelector } from 'react-redux';
 import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagController/glassHeaders';
+import { playSelection } from '../../../../../util/haptics';
 
 type PriceRangeField = 'min' | 'max';
 
@@ -78,7 +79,7 @@ function PricePercentRow({
       flexDirection={BoxFlexDirection.Row}
       alignItems={BoxAlignItems.Center}
       gap={2}
-      twClassName="w-full"
+      className="w-full"
     >
       {percents.map((percent) => (
         <Button
@@ -88,7 +89,7 @@ function PricePercentRow({
           isDisabled={isDisabled}
           onPress={() => onSelect(percent)}
           testID={PriceRangeSheetSelectorsIDs.PERCENT(bound, percent)}
-          twClassName="min-w-0 flex-1 px-0"
+          className="min-w-0 flex-1 px-0"
           textProps={{ fontWeight: FontWeight.Medium }}
         >
           {formatPercentLabel(percent)}
@@ -128,7 +129,7 @@ function PriceRangeAmountField({
         accessibilityLabel: placeholder,
         onPressIn: onPress,
       }}
-      twClassName="w-full bg-default border-default"
+      className="w-full border-default bg-default"
     />
   );
 }
@@ -226,6 +227,7 @@ const PriceRangeSheet = ({
       if (nextSide === pendingTokenSide) {
         return;
       }
+      playSelection().catch(() => undefined);
       closeKeypad();
       setPendingTokenSide(nextSide);
       setPendingMin('');
@@ -239,11 +241,18 @@ const PriceRangeSheet = ({
       if (selectedFiatRate === undefined) {
         return;
       }
-      setPendingMin(
-        applyPercentToPrice(selectedFiatRate, percent, priceDecimals),
+      const nextMin = applyPercentToPrice(
+        selectedFiatRate,
+        percent,
+        priceDecimals,
       );
+      if (nextMin === pendingMin) {
+        return;
+      }
+      playSelection().catch(() => undefined);
+      setPendingMin(nextMin);
     },
-    [priceDecimals, selectedFiatRate],
+    [pendingMin, priceDecimals, selectedFiatRate],
   );
 
   const handleMaxPercentPress = useCallback(
@@ -251,11 +260,18 @@ const PriceRangeSheet = ({
       if (selectedFiatRate === undefined) {
         return;
       }
-      setPendingMax(
-        applyPercentToPrice(selectedFiatRate, percent, priceDecimals),
+      const nextMax = applyPercentToPrice(
+        selectedFiatRate,
+        percent,
+        priceDecimals,
       );
+      if (nextMax === pendingMax) {
+        return;
+      }
+      playSelection().catch(() => undefined);
+      setPendingMax(nextMax);
     },
-    [priceDecimals, selectedFiatRate],
+    [pendingMax, priceDecimals, selectedFiatRate],
   );
 
   const handleKeypadChange = useCallback(
@@ -321,7 +337,7 @@ const PriceRangeSheet = ({
       >
         {strings('bridge.recurring.price_range.label')}
       </BottomSheetHeaderGlass>
-      <Box twClassName="relative">
+      <Box className="relative">
         <ScrollView
           ref={scrollViewRef}
           keyboardShouldPersistTaps="handled"
@@ -338,7 +354,7 @@ const PriceRangeSheet = ({
                 flexDirection={BoxFlexDirection.Row}
                 alignItems={BoxAlignItems.Center}
                 justifyContent={BoxJustifyContent.Between}
-                twClassName="py-2"
+                className="py-2"
               >
                 <Text
                   variant={TextVariant.BodyMd}
@@ -370,7 +386,7 @@ const PriceRangeSheet = ({
                 flexDirection={BoxFlexDirection.Row}
                 alignItems={BoxAlignItems.Center}
                 justifyContent={BoxJustifyContent.Between}
-                twClassName="py-2"
+                className="py-2"
               >
                 <Text
                   variant={TextVariant.BodyMd}
@@ -390,7 +406,7 @@ const PriceRangeSheet = ({
                 flexDirection={BoxFlexDirection.Row}
                 alignItems={BoxAlignItems.Center}
                 justifyContent={BoxJustifyContent.Between}
-                twClassName="py-2"
+                className="py-2"
               >
                 <Text
                   variant={TextVariant.BodyMd}
@@ -413,7 +429,7 @@ const PriceRangeSheet = ({
                 flexDirection={BoxFlexDirection.Row}
                 alignItems={BoxAlignItems.Center}
                 justifyContent={BoxJustifyContent.Between}
-                twClassName="-mr-3 min-h-8"
+                className="-mr-3 min-h-8"
               >
                 <Text
                   variant={TextVariant.BodyMd}
@@ -456,7 +472,7 @@ const PriceRangeSheet = ({
                 flexDirection={BoxFlexDirection.Row}
                 alignItems={BoxAlignItems.Center}
                 justifyContent={BoxJustifyContent.Between}
-                twClassName="-mr-3 min-h-8"
+                className="-mr-3 min-h-8"
               >
                 <Text
                   variant={TextVariant.BodyMd}

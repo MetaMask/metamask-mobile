@@ -38,7 +38,7 @@ const styleSheet = (params: { theme: Theme }) => {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',
-      margin: 16,
+      marginVertical: 16,
     },
 
     avatar: {

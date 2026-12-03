@@ -6,10 +6,7 @@ import React, {
   useMemo,
 } from 'react';
 import { Alert, Animated, Dimensions, Keyboard, TextInput } from 'react-native';
-import {
-  SafeAreaView,
-  useSafeAreaInsets,
-} from 'react-native-safe-area-context';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useSelector, useDispatch } from 'react-redux';
 import {
   KeyboardAwareScrollView,
@@ -53,7 +50,6 @@ import { setLockTime } from '../../../actions/settings';
 import { strings } from '../../../../locales/i18n';
 import HeaderStandardGlass from '../../../component-library/components-temp/HeaderStandardGlass';
 import FooterGlass from '../../../component-library/components-temp/FooterGlass';
-import { useHeaderGlassInset } from '../../../component-library/components-temp/HeaderGlass';
 import { ScreenshotDeterrent } from '../../UI/ScreenshotDeterrent';
 import Routes from '../../../constants/navigation/Routes';
 import { PREVIOUS_SCREEN, ONBOARDING } from '../../../constants/navigation';
@@ -236,11 +232,7 @@ const ImportFromSecretRecoveryPhrase = () => {
   );
   const { themeAppearance } = useTheme();
   const tw = useTailwind();
-  const { top: safeAreaTop } = useSafeAreaInsets();
-  const { inset: headerInset, onLayout: onHeaderLayout } = useHeaderGlassInset(
-    true,
-    safeAreaTop,
-  );
+  const [headerInset, setHeaderInset] = useState(0);
   const isAddDeviceSyncEnabled = useSelector(selectAddDeviceSyncEnabled);
 
   const confirmPasswordInputRef = useRef<TextInput | null>(null);
@@ -267,8 +259,14 @@ const ImportFromSecretRecoveryPhrase = () => {
 
   const [error, setError] = useState('');
   const [hideSeedPhraseInput, setHideSeedPhraseInput] = useState(true);
-  const [seedPhrase, setSeedPhrase] = useState<string[]>(['']);
-  const [currentStep, setCurrentStep] = useState(0);
+  // QR sync already has the mnemonic — start on password step without an
+  // effect that setStates during the SYNC_READY → navigate mount cascade.
+  const [seedPhrase, setSeedPhrase] = useState<string[]>(() =>
+    isQrSyncImport && qrSyncMnemonic ? qrSyncMnemonic.split(SPACE_CHAR) : [''],
+  );
+  const [currentStep, setCurrentStep] = useState(() =>
+    isQrSyncImport && qrSyncMnemonic ? 1 : 0,
+  );
   const [isWarningSheetVisible, setIsWarningSheetVisible] = useState(false);
   const [showPasswordIndex, setShowPasswordIndex] = useState<number[]>([0, 1]);
   const [isPasswordFieldFocused, setIsPasswordFieldFocused] = useState(false);
@@ -307,11 +305,17 @@ const ImportFromSecretRecoveryPhrase = () => {
     setError('');
   }, [seedPhrase]);
 
+  // Late-arriving mnemonic (Redux lag behind navigate). Only update when empty.
   useEffect(() => {
-    if (isQrSyncImport && qrSyncMnemonic) {
-      setSeedPhrase(qrSyncMnemonic.split(SPACE_CHAR));
-      setCurrentStep(1);
+    if (!isQrSyncImport || !qrSyncMnemonic) {
+      return;
     }
+    setSeedPhrase((current) =>
+      current.length > 1 || current[0] !== ''
+        ? current
+        : qrSyncMnemonic.split(SPACE_CHAR),
+    );
+    setCurrentStep((step) => (step === 0 ? 1 : step));
   }, [isQrSyncImport, qrSyncMnemonic]);
 
   // Ownership marker: this screen is also reachable outside onboarding (e.g. the QR device-sync
@@ -438,15 +442,6 @@ const ImportFromSecretRecoveryPhrase = () => {
       animateToStep(currentStep - 1);
     }
   };
-
-  // The header is rendered in-screen via HeaderStandardGlass, so hide the native one.
-  const updateNavBar = useCallback(() => {
-    navigation.setOptions({ headerShown: false });
-  }, [navigation]);
-
-  useEffect(() => {
-    updateNavBar();
-  }, [updateNavBar, currentStep]);
 
   useEffect(() => {
     let cancelled = false;
@@ -734,10 +729,13 @@ const ImportFromSecretRecoveryPhrase = () => {
   const uniqueId = useMemo(() => uuidv4(), []);
 
   return (
-    <Box twClassName="flex-1 bg-default">
+    <Box className="flex-1 bg-default">
       <HeaderStandardGlass
-        backdrop="static"
-        onLayout={onHeaderLayout}
+        isFloating={false}
+        // QR sync mounts this screen immediately after SYNC_READY; native bar
+        // setOptions nests with that Redux cascade on iOS 26.
+        isNativeHeaderEnabled={!isQrSyncImport}
+        onNativeHeaderInset={isQrSyncImport ? undefined : setHeaderInset}
         includesTopInset
         backButtonProps={{
           accessibilityLabel: strings('navigation.back'),
@@ -749,6 +747,7 @@ const ImportFromSecretRecoveryPhrase = () => {
             ? [
                 {
                   iconName: IconName.Scan,
+                  accessibilityLabel: strings('qr_tab_switcher.scanner_tab'),
                   onPress: onQrCodePress,
                   testID: ImportFromSeedSelectorsIDs.QR_CODE_BUTTON_ID,
                 },
@@ -757,8 +756,10 @@ const ImportFromSecretRecoveryPhrase = () => {
         }
       />
       <KeyboardAwareScrollView
-        style={{ marginTop: headerInset }}
-        contentContainerStyle={tw.style('flex-grow px-4')}
+        contentContainerStyle={[
+          tw.style('flex-grow px-4'),
+          { paddingTop: headerInset },
+        ]}
         testID={ImportFromSeedSelectorsIDs.CONTAINER_ID}
         keyboardShouldPersistTaps="always"
         keyboardDismissMode="none"
@@ -772,7 +773,7 @@ const ImportFromSecretRecoveryPhrase = () => {
           ]}
         >
           {currentStep === 0 && (
-            <Box twClassName="gap-y-6 pt-3">
+            <Box className="gap-y-6 pt-3">
               <TitleStandard
                 title={strings('import_from_seed.title')}
                 titleProps={{
@@ -782,7 +783,7 @@ const ImportFromSecretRecoveryPhrase = () => {
                   <Box
                     flexDirection={BoxFlexDirection.Row}
                     alignItems={BoxAlignItems.Center}
-                    twClassName="gap-1"
+                    className="gap-1"
                   >
                     <Text
                       variant={TextVariant.BodyMd}
@@ -825,7 +826,7 @@ const ImportFromSecretRecoveryPhrase = () => {
           )}
 
           {currentStep === 1 && (
-            <Box twClassName="gap-y-4 flex-grow pt-3">
+            <Box className="flex-grow gap-y-4 pt-3">
               <TitleStandard
                 title={strings('import_from_seed.metamask_password')}
                 titleProps={{
@@ -842,7 +843,7 @@ const ImportFromSecretRecoveryPhrase = () => {
                 }
               />
 
-              <Box twClassName="relative gap-2">
+              <Box className="relative gap-2">
                 <Label
                   variant={TextVariant.BodyMd}
                   fontWeight={FontWeight.Medium}
@@ -890,7 +891,7 @@ const ImportFromSecretRecoveryPhrase = () => {
                 </HelpText>
               </Box>
 
-              <Box twClassName="relative gap-2">
+              <Box className="relative gap-2">
                 <Label
                   variant={TextVariant.BodyMd}
                   fontWeight={FontWeight.Medium}
