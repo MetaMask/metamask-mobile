@@ -1,7 +1,5 @@
 /* eslint-disable import-x/no-restricted-paths -- TODO(ADR-0020): route-isolation backlog */
 import {
-  BannerAlert,
-  BannerAlertSeverity,
   Box,
   BoxAlignItems,
   BoxFlexDirection,
@@ -46,7 +44,7 @@ import { areTradingSignalsChannelsDisabled } from '../../SocialLeaderboard/Notif
 import { NotificationPreferencesSelectorsIDs } from '../../SocialLeaderboard/NotificationPreferences/NotificationPreferences.testIds';
 import { navigateToSocialV1Profile } from '../../SocialLeaderboard/navigation/navigateToSocialV1Profile';
 import { NotificationSettingsViewSelectorsIDs } from './NotificationSettingsView.testIds';
-import { useOsPushPermissionMissing } from './hooks/useOsPushPermissionMissing';
+import { PushPermissionWarning } from './PushPermissionWarning';
 
 const AVATAR_SIZE = 40;
 
@@ -148,8 +146,6 @@ const SocialAINotificationPreferencesContent = ({
   const { colors, brandColors } = useTheme();
   const isEnabled = useSelector(selectSocialLeaderboardEnabled);
   const currentCurrency = useSelector(selectCurrentCurrency);
-  const { isMissing: isOsPushPermissionMissing, openPushPermissionSettings } =
-    useOsPushPermissionMissing();
 
   const {
     traders: followedTraders,
@@ -243,32 +239,21 @@ const SocialAINotificationPreferencesContent = ({
   const separatorStyle = tw.style(
     `h-px bg-muted${withHorizontalPadding ? ' mx-4' : ''}`,
   );
-  const showPushPermissionWarning =
-    !isLoadingPreferences &&
-    isOsPushPermissionMissing &&
-    Boolean(preferences.pushNotificationsEnabled);
 
   return (
     <>
-      {showPushPermissionWarning ? (
-        <Box style={tw.style(horizontalPaddingClassName, 'pt-4')}>
-          <BannerAlert
-            severity={BannerAlertSeverity.Warning}
-            description={strings('app_settings.push_permission_denied')}
-            actionButtonLabel={strings(
-              'app_settings.push_permission_open_settings',
-            )}
-            actionButtonOnPress={openPushPermissionSettings}
-            actionButtonProps={{
-              testID:
-                NotificationSettingsViewSelectorsIDs.SOCIAL_PUSH_PERMISSION_SETTINGS_BUTTON,
-            }}
-            testID={
-              NotificationSettingsViewSelectorsIDs.SOCIAL_PUSH_PERMISSION_WARNING
-            }
-          />
-        </Box>
-      ) : null}
+      <PushPermissionWarning
+        visible={
+          !isLoadingPreferences && Boolean(preferences.pushNotificationsEnabled)
+        }
+        className={`${horizontalPaddingClassName} pt-4`.trim()}
+        testID={
+          NotificationSettingsViewSelectorsIDs.SOCIAL_PUSH_PERMISSION_WARNING
+        }
+        actionButtonTestID={
+          NotificationSettingsViewSelectorsIDs.SOCIAL_PUSH_PERMISSION_SETTINGS_BUTTON
+        }
+      />
 
       {showPreferencesSkeleton ? (
         <PreferencesSkeleton />

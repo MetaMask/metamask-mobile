@@ -2,7 +2,6 @@ import React, { useCallback, useEffect } from 'react';
 import { ScrollView, TouchableOpacity } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useSelector } from 'react-redux';
-import { useTailwind } from '@metamask/design-system-twrnc-preset';
 
 import { strings } from '../../../../../locales/i18n';
 import { useTheme } from '../../../../util/theme';
@@ -41,12 +40,9 @@ import {
   BoxFlexDirection,
   BoxAlignItems,
   IconSize,
-  BannerAlert,
-  BannerAlertSeverity,
 } from '@metamask/design-system-react-native';
 import { NotificationPreferences } from '@metamask/authenticated-user-storage';
-import { useOsPushPermissionMissing } from './hooks/useOsPushPermissionMissing';
-import { NotificationSettingsViewSelectorsIDs } from './NotificationSettingsView.testIds';
+import { PushPermissionWarning } from './PushPermissionWarning';
 
 interface NotificationRowProps {
   title: string;
@@ -113,7 +109,6 @@ const getStatusText = (prefs?: NotificationPreferenceStatus | null) => {
 };
 
 const NotificationsSettings = ({ navigation, route }: Props) => {
-  const tw = useTailwind();
   const theme = useTheme();
   const { styles } = useStyles(styleSheet, { theme });
 
@@ -126,8 +121,6 @@ const NotificationsSettings = ({ navigation, route }: Props) => {
   );
 
   const { preferences } = useNotificationStoragePreferences();
-  const { isMissing: isOsPushPermissionMissing, openPushPermissionSettings } =
-    useOsPushPermissionMissing();
   const sectionParam = route.params?.section;
 
   const navigateToSection = useCallback(
@@ -183,25 +176,7 @@ const NotificationsSettings = ({ navigation, route }: Props) => {
         </Text>
         <MainNotificationToggle />
 
-        {isMetamaskNotificationsEnabled && isOsPushPermissionMissing ? (
-          <Box style={tw.style('mt-4')}>
-            <BannerAlert
-              severity={BannerAlertSeverity.Warning}
-              description={strings('app_settings.push_permission_denied')}
-              actionButtonLabel={strings(
-                'app_settings.push_permission_open_settings',
-              )}
-              actionButtonOnPress={openPushPermissionSettings}
-              actionButtonProps={{
-                testID:
-                  NotificationSettingsViewSelectorsIDs.PUSH_PERMISSION_SETTINGS_BUTTON,
-              }}
-              testID={
-                NotificationSettingsViewSelectorsIDs.PUSH_PERMISSION_WARNING
-              }
-            />
-          </Box>
-        ) : null}
+        <PushPermissionWarning visible={isMetamaskNotificationsEnabled} />
 
         {isMetamaskNotificationsEnabled &&
           NOTIFICATION_SETTINGS_SECTIONS.map((section) => {
