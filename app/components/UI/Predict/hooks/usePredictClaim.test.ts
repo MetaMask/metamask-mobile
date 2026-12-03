@@ -1,6 +1,11 @@
 import { NavigationProp } from '@react-navigation/native';
 import { act, renderHook } from '@testing-library/react-hooks';
-import { toast, ToastSeverity } from '@metamask/design-system-react-native';
+import {
+  IconColor,
+  IconName,
+  toast,
+  ToastSeverity,
+} from '@metamask/design-system-react-native';
 import { useSelector } from 'react-redux';
 import { strings } from '../../../../../locales/i18n';
 import { selectSelectedAccountGroupId } from '../../../../selectors/multichainAccounts/accountTreeController';
@@ -305,7 +310,7 @@ describe('usePredictClaim', () => {
       expect(mockClaimWinnings).not.toHaveBeenCalled();
     });
 
-    it('shows a warning toast when a claim is already pending', () => {
+    it('shows a default toast with an info icon when a claim is already pending', () => {
       // Arrange
       setUseSelectorState({ pendingClaim: 'claim-batch-id' });
 
@@ -319,7 +324,12 @@ describe('usePredictClaim', () => {
       // Assert
       expect(mockShowToast).toHaveBeenCalledWith({
         title: strings('predict.claim.toasts.in_progress.title'),
-        severity: ToastSeverity.Warning,
+        startAccessory: expect.objectContaining({
+          props: expect.objectContaining({
+            name: IconName.Info,
+            color: IconColor.IconDefault,
+          }),
+        }),
         hasNoTimeout: false,
         showCloseButton: false,
       });
