@@ -357,9 +357,11 @@ export const TokenInputArea = forwardRef<
 
     const isNativeAsset = isNativeAddress(tokenAddress);
 
-    const shouldShowMaxButton =
-      useShouldRenderMaxOption(token, tokenBalance, isQuoteSponsored) &&
-      !token?.isMoneyToken;
+    const shouldShowMaxButton = useShouldRenderMaxOption(
+      token,
+      tokenBalance,
+      isQuoteSponsored,
+    );
 
     const formattedAddress =
       tokenAddress && !isNativeAsset ? formatAddress(tokenAddress) : undefined;

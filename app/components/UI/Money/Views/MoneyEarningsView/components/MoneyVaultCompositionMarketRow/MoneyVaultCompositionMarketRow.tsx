@@ -65,26 +65,26 @@ const MoneyVaultCompositionMarketRow = ({
             width="85%"
             height={18}
             accessible={false}
-            twClassName="rounded-md"
+            className="rounded-md"
           />
           <Skeleton
             width="55%"
             height={16}
             accessible={false}
-            twClassName="rounded-md"
+            className="rounded-md"
           />
         </Box>
         <Skeleton
           width={64}
           height={18}
           accessible={false}
-          twClassName="rounded-md"
+          className="rounded-md"
         />
         <Skeleton
           width={64}
           height={18}
           accessible={false}
-          twClassName="rounded-md"
+          className="rounded-md"
         />
       </Box>
     );

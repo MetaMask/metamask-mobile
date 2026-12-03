@@ -75,18 +75,21 @@ describe('CustomAmountTotals', () => {
     expect(queryByTestId('total-row-skeleton')).toBeNull();
   });
 
-  it('orders Est. time before Transaction fees for moneyAccountDeposit', () => {
-    const { toJSON } = render({
-      stage: CustomAmountStage.ShowTotals,
-      type: 'moneyAccountDeposit',
-    });
+  it.each(['moneyAccountDeposit', 'membershipSubscription'])(
+    'orders Est. time before Transaction fees for %s',
+    (type) => {
+      const { toJSON } = render({
+        stage: CustomAmountStage.ShowTotals,
+        type,
+      });
 
-    const json = JSON.stringify(toJSON());
-    expect(json.indexOf('bridge-time-row')).toBeLessThan(
-      json.indexOf('bridge-fee-row'),
-    );
-    expect(json.indexOf('bridge-fee-row')).toBeLessThan(
-      json.indexOf('total-row'),
-    );
-  });
+      const json = JSON.stringify(toJSON());
+      expect(json.indexOf('bridge-time-row')).toBeLessThan(
+        json.indexOf('bridge-fee-row'),
+      );
+      expect(json.indexOf('bridge-fee-row')).toBeLessThan(
+        json.indexOf('total-row'),
+      );
+    },
+  );
 });
