@@ -1208,6 +1208,26 @@ describe('MoneyHomeView', () => {
       ).toBeOnTheScreen();
     });
 
+    it('renders the get_started card instead of the onboarding stepper when the Money account holds funds', () => {
+      mockUseMoneyAccountBalance.mockReturnValue({
+        ...defaultMoneyAccountBalance,
+        totalFiatFormatted: '$0.00',
+        totalFiatRaw: '0.0013',
+        tokenTotal: new BigNumber('0.0013'),
+      });
+      mockUseVbaHomeCard.mockReturnValue({
+        type: 'get_started',
+      });
+      mockUseVbaEligibility.mockReturnValue(VBA_ELIGIBILITY_ELIGIBLE);
+
+      const rendered = renderWithProvider(<MoneyHomeView />);
+
+      expectOnlyVbaCard(
+        rendered,
+        MONEY_VBA_HOME_CARD_TEST_IDS.get_started.CONTAINER,
+      );
+    });
+
     it('renders the identity_verified card', () => {
       mockUseMoneyAccountBalance.mockReturnValue({
         ...defaultMoneyAccountBalance,

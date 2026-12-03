@@ -99,14 +99,14 @@ describe('getMoneyHomeCard', () => {
     expect(result).toEqual({ type: 'onboarding' });
   });
 
-  it('returns the card onboarding step when an empty wallet has funded the Money account', () => {
+  it('returns Get started when an empty wallet has funded the Money account', () => {
     const result = getMoneyHomeCard({
       ...baseInputs,
       isMoneyAccountFunded: true,
       vbaCard: card('get_started'),
     });
 
-    expect(result).toEqual({ type: 'onboarding' });
+    expect(result).toEqual({ type: 'vba', variant: 'get_started' });
   });
 
   it('returns the card onboarding step when a crypto wallet has funded the Money account', () => {
