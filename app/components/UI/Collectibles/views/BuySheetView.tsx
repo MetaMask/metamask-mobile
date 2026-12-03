@@ -63,7 +63,6 @@ export function BuySheetView({ name, priceUsd, onDismiss }: Props) {
   );
   const payWithRef = useRef<SheetRef>(null);
   const openPayWithSheet = () => payWithRef.current?.present();
-  const closePayWithSheet = () => payWithRef.current?.dismiss();
   const { options: payWithOptions } = usePayWithTokens();
   const { openQuickBuy, quickBuySheet } = useQuickBuySheet();
 

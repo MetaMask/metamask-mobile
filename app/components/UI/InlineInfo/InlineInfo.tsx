@@ -30,9 +30,7 @@ export function InlineInfo({
   variant = TextVariant.BodyMd,
 }: Props) {
   const sheetRef = useRef<SheetRef>(null);
-
   const open = () => sheetRef.current?.present();
-
   const close = () => sheetRef.current?.dismiss();
 
   return (
@@ -52,6 +50,7 @@ export function InlineInfo({
         )}
         <View className="gap-4 px-4 pb-4">
           {content}
+
           {ctaLabel && (
             <Button
               variant={ButtonVariant.Primary}

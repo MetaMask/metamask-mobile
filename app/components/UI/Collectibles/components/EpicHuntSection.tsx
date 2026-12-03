@@ -37,6 +37,7 @@ export function EpicHuntSection() {
   const { data: packs, isPending } = useEpicHuntPacks();
 
   const infoSheetRef = useRef<SheetRef>(null);
+  const openInfo = () => infoSheetRef.current?.present();
 
   return (
     <LandingSection
@@ -48,7 +49,7 @@ export function EpicHuntSection() {
           size={ButtonIconSize.Sm}
           hitSlop={12}
           accessibilityLabel={strings('collectibles.epic_hunt.info')}
-          onPress={() => infoSheetRef.current?.present()}
+          onPress={openInfo}
           testID={collectiblesTestIds.epicHuntInfoButton}
         />
       }
