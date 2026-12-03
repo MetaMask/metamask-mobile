@@ -122,7 +122,7 @@ const VbaModuleAnimation = ({
   height,
   playDelayMs = 0,
   testID,
-}: VbaModuleAnimationProps) => {
+}: VbaModuleAnimationProps): React.JSX.Element => {
   const reduceMotion = useReduceMotionState();
   const isFocused = useIsFocused();
   const [hasRiveError, setHasRiveError] = useState(false);
@@ -178,7 +178,7 @@ const VbaModuleAnimation = ({
     setIntroStarted(false);
 
     const fireTimer = setTimeout(() => {
-      const run = async () => {
+      const run = async (): Promise<void> => {
         try {
           await introViewRef.awaitViewReady();
           await introViewRef.reset();
@@ -213,10 +213,12 @@ const VbaModuleAnimation = ({
           );
         }
       };
-      void run();
+      run().catch((error: unknown): void => {
+        log(`Intro run failed: ${String(error)}`);
+      });
     }, playDelayMs);
 
-    return () => {
+    return (): void => {
       cancelled = true;
       clearTimeout(fireTimer);
       if (revealTimer) {
@@ -290,7 +292,7 @@ const VbaModuleAnimation = ({
       () => setHandoffDone(true),
       VBA_MODULE_HANDOFF_SETTLE_MS + VBA_MODULE_HANDOFF_FADE_MS,
     );
-    return () => {
+    return (): void => {
       clearTimeout(settleTimer);
       clearTimeout(doneTimer);
     };
