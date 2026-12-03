@@ -442,7 +442,7 @@ function enrichLocalActivityKind(
   const isTopLevelKalshiDeposit = hasTransactionType(initialTransaction, [
     TransactionType.predictKalshiDeposit,
   ]);
-  const isPredictDepositCall = (call: { type?: TransactionType }) =>
+  const isPredictDepositCall = (call: { type?: TransactionType }): boolean =>
     call.type === TransactionType.predictDeposit ||
     call.type === TransactionType.predictDepositAndOrder ||
     call.type === TransactionType.predictKalshiDeposit;
@@ -457,14 +457,19 @@ function enrichLocalActivityKind(
         ? isPredictDepositCall(call)
         : call.type === TransactionType.predictWithdraw,
     );
+    const isErc20Transfer = (call: { data?: string }): boolean =>
+      Boolean(
+        decodeErc20Transfer(call.data, TransactionType.tokenMethodTransfer),
+      );
     // A batched or delegated Kalshi deposit carries the USDC transfer as a
-    // nested call, so the parent calldata is only the last resort.
+    // nested call, so the parent calldata is only the last resort. Its `to`
+    // is the funds token only when that calldata is a transfer itself.
     const fundsTx = isTopLevelKalshiDeposit
       ? (fundsCall ??
-        nested.find((call) =>
-          decodeErc20Transfer(call.data, TransactionType.tokenMethodTransfer),
-        ) ??
-        initialTransaction.txParams)
+        nested.find(isErc20Transfer) ??
+        (isErc20Transfer(initialTransaction.txParams)
+          ? initialTransaction.txParams
+          : undefined))
       : fundsCall;
 
     return {

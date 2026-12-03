@@ -373,7 +373,7 @@ describe('local activity call-site mapping', () => {
       expect(item.data).toMatchObject({ token: { amount: '42' } });
     });
 
-    it('keeps the row without an amount when no call is a transfer', () => {
+    it('keeps the row without a token when no call is a transfer', () => {
       const item = mapLocalActivity(
         buildGroup({
           chainId: '0x2105',
@@ -389,12 +389,27 @@ describe('local activity call-site mapping', () => {
       );
 
       expect(item.type).toBe('predictionsAddFunds');
-      expect(item.data).toMatchObject({
-        token: { direction: 'in', symbol: 'USDC', decimals: 6 },
-      });
-      expect(
-        (item.data as { token: { amount?: string } }).token.amount,
-      ).toBeUndefined();
+      expect(item.data).toMatchObject({ from, to: from });
+      expect((item.data as { token?: unknown }).token).toBeUndefined();
+    });
+
+    it('ignores parent router calldata when there are no nested calls', () => {
+      const router = '0x4444444444444444444444444444444444444444';
+      const item = mapLocalActivity(
+        buildGroup({
+          chainId: '0x2105',
+          type: TransactionType.predictKalshiDeposit,
+          txParams: {
+            from,
+            to: router,
+            value: '0x0',
+            data: delegatedExecuteData,
+          },
+        }),
+      );
+
+      expect(item.type).toBe('predictionsAddFunds');
+      expect((item.data as { token?: unknown }).token).toBeUndefined();
     });
   });
 
