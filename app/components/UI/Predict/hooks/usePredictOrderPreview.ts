@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { OrderPreview, PreviewOrderParams } from '../types';
 import { predictQueries } from '../queries';
@@ -8,6 +8,10 @@ import {
   reportPredictError,
 } from '../utils/predictErrorHandler';
 import { PREDICT_ERROR_CODES, PREDICT_CONSTANTS } from '../constants/errors';
+import {
+  POLYMARKET_EDGE_BLOCK_STATUS,
+  PolymarketEdgeBlockedError,
+} from '../providers/polymarket/edgeBlock';
 import { usePredictEdgeBlocked } from './usePredictEdgeBlocked';
 
 /**
@@ -87,6 +91,20 @@ export function usePredictOrderPreview(
 
   const [stickyError, setStickyError] = useState<string | null>(null);
 
+  // Surface a preview error when the query is paused by an active edge block
+  // so an already-open order sheet does not sit in its loading state until
+  // the latch lapses.
+  const edgeBlockedError = useMemo(
+    () =>
+      hasValidSize && isEdgeBlocked
+        ? parseErrorMessage({
+            error: new PolymarketEdgeBlockedError(POLYMARKET_EDGE_BLOCK_STATUS),
+            defaultCode: PREDICT_ERROR_CODES.PREVIEW_FAILED,
+          })
+        : null,
+    [hasValidSize, isEdgeBlocked],
+  );
+
   const preview = hasValidSize ? (query.data ?? null) : null;
   const parsedError = query.error
     ? parseErrorMessage({
@@ -94,7 +112,8 @@ export function usePredictOrderPreview(
         defaultCode: PREDICT_ERROR_CODES.PREVIEW_FAILED,
       })
     : null;
-  const isLoading = preview === null && !parsedError && !stickyError;
+  const error = edgeBlockedError ?? stickyError;
+  const isLoading = preview === null && !parsedError && !error;
   const isCalculating = query.isFetching;
 
   useEffect(() => {
@@ -163,7 +182,7 @@ export function usePredictOrderPreview(
     preview,
     isLoading,
     isCalculating,
-    error: stickyError,
+    error,
     refetchPreview,
   };
 }

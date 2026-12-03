@@ -468,6 +468,10 @@ function createProvider(
   });
 }
 
+afterEach(() => {
+  resetPolymarketEdgeBlockedForTesting();
+});
+
 describe('PolymarketProvider', () => {
   const originalBuilderCode = process.env.MM_PREDICT_BUILDER_CODE;
 
@@ -3530,7 +3534,6 @@ describe('PolymarketProvider', () => {
     await expect(
       createProvider().getPositions({ address: signer.address }),
     ).rejects.toMatchObject({ name: 'PolymarketEdgeBlockedError' });
-    resetPolymarketEdgeBlockedForTesting();
   });
 
   it('caches zero legacy USDC.e balances in memory', async () => {

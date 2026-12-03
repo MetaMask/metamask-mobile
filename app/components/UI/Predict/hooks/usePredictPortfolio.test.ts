@@ -455,11 +455,11 @@ describe('usePredictPortfolio', () => {
     expect(result.current.accountStateError).toBe(accountStateError);
   });
 
-  it('pauses positions and account state queries while edge blocked while keeping balance enabled', () => {
+  it('pauses positions and account state queries while edge blocked while keeping balance enabled and surfacing positions error', () => {
     mockUsePredictBalance.mockReturnValue(createQuery<number>({ data: 25 }));
     markPolymarketEdgeBlocked();
 
-    renderHook(() => usePredictPortfolio({ enabled: true }));
+    const { result } = renderHook(() => usePredictPortfolio({ enabled: true }));
 
     expect(mockUsePredictBalance).toHaveBeenLastCalledWith({ enabled: true });
     expect(mockUsePredictPositions).toHaveBeenCalledWith({
@@ -474,6 +474,15 @@ describe('usePredictPortfolio', () => {
     expect(mockUsePredictAccountState).toHaveBeenLastCalledWith({
       enabled: false,
     });
+    expect(result.current.portfolioValue).toBe(25);
+    expect(result.current.balanceError).toBeNull();
+    expect(result.current.error?.name).toBe('PolymarketEdgeBlockedError');
+    expect(result.current.openPositionsError?.name).toBe(
+      'PolymarketEdgeBlockedError',
+    );
+    expect(result.current.claimablePositionsError?.name).toBe(
+      'PolymarketEdgeBlockedError',
+    );
 
     act(() => {
       clearPolymarketEdgeBlocked();
@@ -491,5 +500,20 @@ describe('usePredictPortfolio', () => {
     expect(mockUsePredictAccountState).toHaveBeenLastCalledWith({
       enabled: true,
     });
+    expect(result.current.error).toBeNull();
+    expect(result.current.openPositionsError).toBeNull();
+    expect(result.current.claimablePositionsError).toBeNull();
+  });
+
+  it('does not synthesize an edge-block error when disabled', () => {
+    markPolymarketEdgeBlocked();
+
+    const { result } = renderHook(() =>
+      usePredictPortfolio({ enabled: false }),
+    );
+
+    expect(result.current.error).toBeNull();
+    expect(result.current.openPositionsError).toBeNull();
+    expect(result.current.claimablePositionsError).toBeNull();
   });
 });

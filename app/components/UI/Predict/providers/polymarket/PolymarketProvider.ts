@@ -352,24 +352,6 @@ interface OptimisticPositionUpdate {
 
 const OPTIMISTIC_UPDATE_TIMEOUT_MS = 60_000;
 
-/** State shared by every optimistic update reconciled in one read. */
-interface OptimisticReconcileContext {
-  result: PredictPosition[];
-  updatesToRemove: string[];
-  optimisticUpdates: Map<string, OptimisticPositionUpdate>;
-  claimable?: boolean;
-  isUnfilteredActiveRead: boolean;
-}
-
-/** One optimistic update, with its position in the read and its filter match. */
-interface OptimisticReconcileEntry extends OptimisticReconcileContext {
-  update: OptimisticPositionUpdate;
-  outcomeTokenId: string;
-  /** Index of the update's position in `result`, or -1 when absent. */
-  apiPositionIndex: number;
-  matchesFilter: boolean;
-}
-
 const isPositiveAmount = (amount: number): boolean =>
   Number.isFinite(amount) && amount > 0;
 
@@ -2399,14 +2381,6 @@ export class PolymarketProvider implements PredictProvider {
     const isUnfilteredActiveRead =
       isCompleteRead && !claimable && !marketId && !outcomeId;
 
-    const context: OptimisticReconcileContext = {
-      result,
-      updatesToRemove,
-      optimisticUpdates,
-      claimable,
-      isUnfilteredActiveRead,
-    };
-
     // Process each optimistic update
     optimisticUpdates.forEach((update, outcomeTokenId) => {
       // Safety timeout: Remove updates older than OPTIMISTIC_UPDATE_TIMEOUT_MS
@@ -2423,24 +2397,136 @@ export class PolymarketProvider implements PredictProvider {
       }
 
       // Check if this update matches the query filters
-      const matchesFilter = Boolean(
+      const matchesFilter =
         (!outcomeId ||
           update.outcomeId === outcomeId ||
           update.outcomeTokenId === outcomeId) &&
-          (!marketId || outcomeId || update.marketId === marketId),
-      );
+        (!marketId || outcomeId || update.marketId === marketId);
 
       const apiPositionIndex = result.findIndex(
         (p) => p.outcomeTokenId === outcomeTokenId,
       );
 
-      this.#reconcileOptimisticUpdate({
-        ...context,
-        update,
-        outcomeTokenId,
-        apiPositionIndex,
-        matchesFilter,
-      });
+      switch (update.type) {
+        case OptimisticUpdateType.CREATE:
+        case OptimisticUpdateType.UPDATE: {
+          const apiPosition =
+            apiPositionIndex >= 0 ? result[apiPositionIndex] : undefined;
+
+          if (update.side === Side.BUY) {
+            const hasSettled =
+              update.baselineSize !== undefined &&
+              !claimable &&
+              apiPosition !== undefined &&
+              apiPosition.size > update.baselineSize;
+
+            if (hasSettled) {
+              updatesToRemove.push(outcomeTokenId);
+              DevLogger.log(
+                'PolymarketProvider: API position updated, removing optimistic update',
+                {
+                  outcomeTokenId,
+                  apiSize: apiPosition.size,
+                  baselineSize: update.baselineSize,
+                },
+              );
+            } else if (
+              update.optimisticPosition &&
+              !claimable &&
+              matchesFilter
+            ) {
+              if (apiPositionIndex >= 0 && apiPosition) {
+                if (apiPosition.size < update.optimisticPosition.size) {
+                  result[apiPositionIndex] = update.optimisticPosition;
+                }
+              } else {
+                result.push(update.optimisticPosition);
+              }
+            }
+            break;
+          }
+
+          if (apiPositionIndex >= 0 && apiPosition) {
+            // Check if API position reflects our update
+            if (this.isApiPositionUpdated(apiPosition, update)) {
+              // API has been updated, remove optimistic update
+              updatesToRemove.push(outcomeTokenId);
+              DevLogger.log(
+                'PolymarketProvider: API position updated, removing optimistic update',
+                {
+                  outcomeTokenId,
+                  apiSize: apiPosition.size,
+                  expectedSize: update.expectedSize,
+                },
+              );
+            } else if (
+              update.optimisticPosition &&
+              !claimable &&
+              matchesFilter
+            ) {
+              // API not yet updated, use optimistic position (only if matches filter)
+              result[apiPositionIndex] = update.optimisticPosition;
+            }
+          } else if (update.optimisticPosition && !claimable && matchesFilter) {
+            // New position not in API yet, add optimistic position (only if matches filter)
+            result.push(update.optimisticPosition);
+          }
+          break;
+        }
+
+        case OptimisticUpdateType.REMOVE: {
+          if (apiPositionIndex >= 0) {
+            // Position still exists in API, remove it from results (optimistic removal)
+            update.absentReadCount = 0;
+            result.splice(apiPositionIndex, 1);
+          } else if (update.side !== undefined && isUnfilteredActiveRead) {
+            // Require two consecutive complete unfiltered reads omitting the
+            // position so a stale lag between polls cannot re-expose it.
+            const absentReadCount = (update.absentReadCount ?? 0) + 1;
+            update.absentReadCount = absentReadCount;
+            if (absentReadCount >= 2) {
+              if (update.side === Side.BUY) {
+                optimisticUpdates.set(outcomeTokenId, {
+                  type: OptimisticUpdateType.SETTLE,
+                  outcomeTokenId,
+                  marketId: update.marketId,
+                  timestamp: update.timestamp,
+                  expectedSize: 0,
+                  side: Side.BUY,
+                  baselineSize: 0,
+                });
+              } else {
+                updatesToRemove.push(outcomeTokenId);
+              }
+            }
+          }
+          // Otherwise keep the update active so it filters the position from
+          // other queries until the timeout
+          break;
+        }
+
+        case OptimisticUpdateType.SETTLE: {
+          if (update.baselineSize === undefined) {
+            break;
+          }
+          const apiPosition =
+            apiPositionIndex >= 0 ? result[apiPositionIndex] : undefined;
+          const { baselineSize } = update;
+          const hasSettled =
+            update.side === Side.BUY
+              ? !claimable &&
+                apiPosition !== undefined &&
+                apiPosition.size > baselineSize
+              : update.side === Side.SELL &&
+                (apiPosition !== undefined
+                  ? !claimable && apiPosition.size < baselineSize
+                  : isUnfilteredActiveRead);
+          if (hasSettled) {
+            updatesToRemove.push(outcomeTokenId);
+          }
+          break;
+        }
+      }
     });
 
     // Clean up confirmed/timed-out updates
@@ -2453,208 +2539,6 @@ export class PolymarketProvider implements PredictProvider {
     }
 
     return result;
-  }
-
-  #reconcileOptimisticUpdate(entry: OptimisticReconcileEntry): void {
-    switch (entry.update.type) {
-      case OptimisticUpdateType.CREATE:
-      case OptimisticUpdateType.UPDATE:
-        this.#reconcileCreateOrUpdate(entry);
-        break;
-      case OptimisticUpdateType.REMOVE:
-        this.#reconcileRemove(entry);
-        break;
-      case OptimisticUpdateType.SETTLE:
-        this.#reconcileSettle(entry);
-        break;
-    }
-  }
-
-  #reconcileCreateOrUpdate(entry: OptimisticReconcileEntry): void {
-    const { update, result, apiPositionIndex } = entry;
-    const apiPosition =
-      apiPositionIndex >= 0 ? result[apiPositionIndex] : undefined;
-
-    if (update.side === Side.BUY) {
-      this.#reconcileBuyOrder(entry, apiPosition);
-    } else {
-      this.#reconcileSellOrder(entry, apiPosition);
-    }
-  }
-
-  #reconcileBuyOrder(
-    entry: OptimisticReconcileEntry,
-    apiPosition: PredictPosition | undefined,
-  ): void {
-    const {
-      update,
-      outcomeTokenId,
-      updatesToRemove,
-      result,
-      apiPositionIndex,
-      claimable,
-      matchesFilter,
-    } = entry;
-    const hasSettled =
-      update.baselineSize !== undefined &&
-      !claimable &&
-      apiPosition !== undefined &&
-      apiPosition.size > update.baselineSize;
-
-    if (hasSettled) {
-      updatesToRemove.push(outcomeTokenId);
-      DevLogger.log(
-        'PolymarketProvider: API position updated, removing optimistic update',
-        {
-          outcomeTokenId,
-          apiSize: apiPosition.size,
-          baselineSize: update.baselineSize,
-        },
-      );
-    } else if (update.optimisticPosition && !claimable && matchesFilter) {
-      if (apiPositionIndex >= 0 && apiPosition) {
-        if (apiPosition.size < update.optimisticPosition.size) {
-          result[apiPositionIndex] = update.optimisticPosition;
-        }
-      } else {
-        result.push(update.optimisticPosition);
-      }
-    }
-  }
-
-  #reconcileSellOrder(
-    entry: OptimisticReconcileEntry,
-    apiPosition: PredictPosition | undefined,
-  ): void {
-    const {
-      update,
-      outcomeTokenId,
-      updatesToRemove,
-      result,
-      apiPositionIndex,
-      claimable,
-      matchesFilter,
-    } = entry;
-
-    if (apiPositionIndex >= 0 && apiPosition) {
-      // Check if API position reflects our update
-      if (this.isApiPositionUpdated(apiPosition, update)) {
-        // API has been updated, remove optimistic update
-        updatesToRemove.push(outcomeTokenId);
-        DevLogger.log(
-          'PolymarketProvider: API position updated, removing optimistic update',
-          {
-            outcomeTokenId,
-            apiSize: apiPosition.size,
-            expectedSize: update.expectedSize,
-          },
-        );
-      } else if (update.optimisticPosition && !claimable && matchesFilter) {
-        // API not yet updated, use optimistic position (only if matches filter)
-        result[apiPositionIndex] = update.optimisticPosition;
-      }
-    } else if (update.optimisticPosition && !claimable && matchesFilter) {
-      // New position not in API yet, add optimistic position (only if matches filter)
-      result.push(update.optimisticPosition);
-    }
-  }
-
-  #reconcileRemove(entry: OptimisticReconcileEntry): void {
-    const {
-      update,
-      outcomeTokenId,
-      apiPositionIndex,
-      result,
-      updatesToRemove,
-      optimisticUpdates,
-      isUnfilteredActiveRead,
-    } = entry;
-
-    if (apiPositionIndex >= 0) {
-      // Position still exists in API, remove it from results (optimistic removal)
-      update.absentReadCount = 0;
-      result.splice(apiPositionIndex, 1);
-    } else if (update.side !== undefined && isUnfilteredActiveRead) {
-      // Require two consecutive complete unfiltered reads omitting the
-      // position so a stale lag between polls cannot re-expose it.
-      const absentReadCount = (update.absentReadCount ?? 0) + 1;
-      update.absentReadCount = absentReadCount;
-      if (absentReadCount >= 2) {
-        if (update.side === Side.BUY) {
-          optimisticUpdates.set(outcomeTokenId, {
-            type: OptimisticUpdateType.SETTLE,
-            outcomeTokenId,
-            marketId: update.marketId,
-            timestamp: update.timestamp,
-            expectedSize: 0,
-            side: Side.BUY,
-            baselineSize: 0,
-          });
-        } else {
-          updatesToRemove.push(outcomeTokenId);
-        }
-      }
-    }
-    // Otherwise keep the update active so it filters the position from
-    // other queries until the timeout
-  }
-
-  #reconcileSettle(entry: OptimisticReconcileEntry): void {
-    const {
-      update,
-      outcomeTokenId,
-      apiPositionIndex,
-      result,
-      updatesToRemove,
-      claimable,
-      isUnfilteredActiveRead,
-    } = entry;
-    const { baselineSize } = update;
-    if (baselineSize === undefined) {
-      return;
-    }
-
-    const apiPosition =
-      apiPositionIndex >= 0 ? result[apiPositionIndex] : undefined;
-    const hasSettled = this.#hasSettledSinceBaseline({
-      side: update.side,
-      baselineSize,
-      apiPosition,
-      claimable,
-      isUnfilteredActiveRead,
-    });
-    if (hasSettled) {
-      updatesToRemove.push(outcomeTokenId);
-    }
-  }
-
-  #hasSettledSinceBaseline({
-    side,
-    baselineSize,
-    apiPosition,
-    claimable,
-    isUnfilteredActiveRead,
-  }: {
-    side: Side | undefined;
-    baselineSize: number;
-    apiPosition: PredictPosition | undefined;
-    claimable?: boolean;
-    isUnfilteredActiveRead: boolean;
-  }): boolean {
-    if (side === Side.BUY) {
-      return (
-        !claimable &&
-        apiPosition !== undefined &&
-        apiPosition.size > baselineSize
-      );
-    }
-    if (side !== Side.SELL) {
-      return false;
-    }
-    if (apiPosition === undefined) {
-      return isUnfilteredActiveRead;
-    }
-    return !claimable && apiPosition.size < baselineSize;
   }
 
   /**

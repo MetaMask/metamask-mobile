@@ -722,18 +722,23 @@ describe('usePredictOrderPreview', () => {
   });
 
   describe('edge block', () => {
-    it('disables preview fetching and auto-refresh while edge-blocked and resumes on clear', async () => {
+    it('disables preview fetching and surfaces an error while edge-blocked, then resumes on clear', async () => {
       markPolymarketEdgeBlocked();
       const { Wrapper } = createWrapper();
       const params = { ...defaultParams, autoRefreshTimeout: 2000 };
 
-      renderHook(() => usePredictOrderPreview(params), { wrapper: Wrapper });
+      const { result } = renderHook(() => usePredictOrderPreview(params), {
+        wrapper: Wrapper,
+      });
 
       await act(async () => {
         jest.advanceTimersByTime(5000);
       });
 
       expect(mockPreviewOrder).not.toHaveBeenCalled();
+      expect(result.current.preview).toBeNull();
+      expect(result.current.isLoading).toBe(false);
+      expect(result.current.error).toBe('Failed to preview order');
 
       await act(async () => {
         clearPolymarketEdgeBlocked();
@@ -741,7 +746,10 @@ describe('usePredictOrderPreview', () => {
 
       await waitFor(() => {
         expect(mockPreviewOrder).toHaveBeenCalledTimes(1);
+        expect(result.current.preview).toEqual(mockPreview);
       });
+      expect(result.current.error).toBeNull();
+      expect(result.current.isLoading).toBe(false);
     });
   });
 });

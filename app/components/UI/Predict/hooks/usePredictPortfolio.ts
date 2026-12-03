@@ -1,5 +1,9 @@
 import { useCallback, useMemo } from 'react';
 import {
+  POLYMARKET_EDGE_BLOCK_STATUS,
+  PolymarketEdgeBlockedError,
+} from '../providers/polymarket/edgeBlock';
+import {
   PredictPositionStatus,
   type AccountState,
   type PredictPosition,
@@ -91,6 +95,15 @@ export function usePredictPortfolio({
   // until the latch expires.
   const isEdgeBlocked = usePredictEdgeBlocked();
   const polymarketApiEnabled = enabled && !isEdgeBlocked;
+  // Pausing positions queries avoids 451 retries, but callers (Predict tab,
+  // positions view) still need to know positions could not be loaded.
+  const edgeBlockedError = useMemo(
+    () =>
+      enabled && isEdgeBlocked
+        ? new PolymarketEdgeBlockedError(POLYMARKET_EDGE_BLOCK_STATUS)
+        : null,
+    [enabled, isEdgeBlocked],
+  );
 
   const {
     data: availableBalance = 0,
@@ -189,13 +202,13 @@ export function usePredictPortfolio({
     claimableAmount,
     claimablePositionCount,
     claimablePositions,
-    claimablePositionsError: claimablePositionsQuery.error ?? null,
+    claimablePositionsError: claimablePositionsQuery.error ?? edgeBlockedError,
     deposit,
     error:
       balanceError ??
       activePositionsQuery.error ??
       claimablePositionsQuery.error ??
-      null,
+      edgeBlockedError,
     hasClaimableWinnings: actionableClaimablePositions.length > 0,
     isBalanceLoading,
     isClaimPending,
@@ -210,7 +223,7 @@ export function usePredictPortfolio({
       accountStateQuery.isRefetching,
     openPositionCount,
     openPositions,
-    openPositionsError: activePositionsQuery.error ?? null,
+    openPositionsError: activePositionsQuery.error ?? edgeBlockedError,
     openPositionsValue,
     portfolioValue,
     positionsBadgeCount,
