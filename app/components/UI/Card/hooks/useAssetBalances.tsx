@@ -7,7 +7,7 @@ import { type ExchangeRateResponse } from '@metamask/money-account-balance-servi
 import { useQuery } from '@metamask/react-data-query';
 import type { UseQueryResult } from '@tanstack/react-query';
 import { MoneyAccountBalanceServiceQueryKeys } from '../../Money/queryKeys';
-import { useMoneyAccountBalance } from '../../Money/hooks/useMoneyAccountBalance';
+import useMoneyAccountBalance from '../../Money/hooks/useMoneyAccountBalance';
 import { selectMoneyAccountDisplayAddress } from '../../../../selectors/moneyAccountLifecycleController';
 import { FundingStatus, CardFundingToken } from '../types';
 import { getAssetBalanceKey } from '../util/getAssetBalanceKey';

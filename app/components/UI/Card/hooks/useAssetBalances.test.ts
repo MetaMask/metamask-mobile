@@ -12,7 +12,7 @@ import { useTokensWithBalance } from '../../Bridge/hooks/useTokensWithBalance';
 import { MUSD_TOKEN_ADDRESS } from '../../Earn/constants/musd';
 import { useQuery } from '@metamask/react-data-query';
 import BigNumber from 'bignumber.js';
-import { useMoneyAccountBalance } from '../../Money/hooks/useMoneyAccountBalance';
+import useMoneyAccountBalance from '../../Money/hooks/useMoneyAccountBalance';
 import { selectMoneyAccountDisplayAddress } from '../../../../selectors/moneyAccountLifecycleController';
 import {
   getCurrencyRateControllerCurrencyRates,
@@ -29,7 +29,8 @@ jest.mock('@metamask/react-data-query', () => ({
   useQuery: jest.fn(() => ({ data: undefined })),
 }));
 jest.mock('../../Money/hooks/useMoneyAccountBalance', () => ({
-  useMoneyAccountBalance: jest.fn(() => ({
+  __esModule: true,
+  default: jest.fn(() => ({
     withdrawableMusd: undefined,
     isBalanceLoading: false,
     isBalanceFetchError: false,
@@ -121,7 +122,7 @@ const mockUseTokensWithBalance = useTokensWithBalance as jest.MockedFunction<
   typeof useTokensWithBalance
 >;
 const mockUseQuery = useQuery as jest.MockedFunction<typeof useQuery>;
-const mockUseMoneyAccountBalance = useMoneyAccountBalance;
+const mockUseMoneyAccountBalance = useMoneyAccountBalance as jest.Mock;
 const mockSelectMoneyAccountDisplayAddress =
   selectMoneyAccountDisplayAddress as jest.MockedFunction<
     typeof selectMoneyAccountDisplayAddress
@@ -236,7 +237,7 @@ describe('useAssetBalances', () => {
       withdrawableMusd: undefined,
       isBalanceLoading: false,
       isBalanceFetchError: false,
-    } as ReturnType<typeof useMoneyAccountBalance>);
+    });
     mockSelectMoneyAccountDisplayAddress.mockReturnValue(undefined);
     mockDeriveBalanceFromAssetMarketDetails.mockReturnValue({
       balanceFiat: '$1,000.00',
@@ -1944,7 +1945,7 @@ describe('useAssetBalances', () => {
           withdrawable === undefined ? undefined : new BigNumber(withdrawable),
         isBalanceLoading,
         isBalanceFetchError,
-      } as ReturnType<typeof useMoneyAccountBalance>);
+      });
     };
 
     beforeEach(() => {
