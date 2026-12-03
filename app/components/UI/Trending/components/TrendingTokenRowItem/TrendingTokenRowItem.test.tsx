@@ -1,5 +1,6 @@
 import React from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { StyleSheet } from 'react-native';
 import { fireEvent, waitFor } from '@testing-library/react-native';
 import { StackActions } from '@react-navigation/native';
 import { ButtonIcon, IconName } from '@metamask/design-system-react-native';
@@ -7,7 +8,10 @@ import renderWithProviderBase from '../../../../../util/test/renderWithProvider'
 import TrendingTokenRowItem, {
   getAssetNavigationParams,
 } from './TrendingTokenRowItem';
-import { getTrendingTokenRowAddButtonTestId } from './TrendingTokenRowItem.testIds';
+import {
+  getTrendingTokenRowAddButtonTestId,
+  getTrendingTokenRowItemTestId,
+} from './TrendingTokenRowItem.testIds';
 import type { TrendingAsset } from '@metamask/assets-controllers';
 import { TimeOption, PriceChangeOption } from '../TrendingTokensBottomSheet';
 import type { TrendingFilterContext } from '../TrendingTokensList/TrendingTokensList';
@@ -1972,5 +1976,25 @@ describe('TrendingTokenRowItem', () => {
         (TrendingTokenRowItem as unknown as { $$typeof?: symbol }).$$typeof,
       ).toBe(Symbol.for('react.memo'));
     });
+  });
+
+  it('applies className and the deprecated twClassName to the row', () => {
+    const token = createMockToken({ name: 'Ethereum' });
+
+    const { getByTestId } = renderWithProvider(
+      <TrendingTokenRowItem
+        token={token}
+        twClassName="mt-2"
+        className="mb-3"
+      />,
+      { state: mockState },
+      false,
+    );
+
+    expect(
+      StyleSheet.flatten(
+        getByTestId(getTrendingTokenRowItemTestId(token.assetId)).props.style,
+      ),
+    ).toEqual(expect.objectContaining({ marginTop: 8, marginBottom: 12 }));
   });
 });
