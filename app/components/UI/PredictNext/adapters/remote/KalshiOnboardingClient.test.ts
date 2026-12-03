@@ -47,6 +47,7 @@ const clientWith = (
   const client = new KalshiOnboardingClient({
     baseUrl: 'https://predict.example',
     clientVersion: 'test',
+    clientPlatform: 'ios',
     fetch: fetchImpl,
     getBearerToken: async () => 'mm-token',
     getA2t: overrides.getA2t ?? (async () => CONTEXT.a2t),
