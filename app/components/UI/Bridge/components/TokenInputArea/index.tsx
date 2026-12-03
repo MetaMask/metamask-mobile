@@ -210,7 +210,6 @@ interface TokenInputAreaProps {
    * Test ID for the `amountReplacementLabel` text.
    */
   amountReplacementLabelTestID?: string;
-  subtitle?: string;
 }
 
 export const TokenInputArea = forwardRef<
@@ -249,7 +248,6 @@ export const TokenInputArea = forwardRef<
       hideAmount = false,
       amountReplacementLabel,
       amountReplacementLabelTestID,
-      subtitle: subtitleOverride,
     },
     ref,
   ) => {
@@ -389,11 +387,12 @@ export const TokenInputArea = forwardRef<
       [token],
     );
 
-    const subtitle = token?.isMoneyToken
-      ? subtitleOverride
-      : tokenType === TokenInputAreaType.Source
+    const subtitle =
+      tokenType === TokenInputAreaType.Source
         ? formattedBalance
-        : formattedAddress;
+        : token?.isMoneyToken
+          ? undefined
+          : formattedAddress;
 
     const primaryAmountDisplayValue = useMemo(() => {
       if (shouldShowFiatAmountAsPrimary) {

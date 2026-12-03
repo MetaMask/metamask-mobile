@@ -769,6 +769,7 @@ describe('TokenInputArea', () => {
 
     it('displays max button for a money source token', () => {
       mockUseShouldRenderMaxOption.mockReturnValue(true);
+      mockUseFormattedBalanceWithThreshold.mockReturnValue('$42.50');
       const moneyToken: BridgeToken = {
         ...nativeToken,
         address: '0xacA92E438df0B2401fF60dA7E4337B687a2435DA',
@@ -776,7 +777,7 @@ describe('TokenInputArea', () => {
         isMoneyToken: true,
       };
 
-      const { getByText } = renderScreen(
+      const { getByTestId } = renderScreen(
         () => (
           <SwapsFeatureIdProvider featureId={FeatureId.UNIFIED_SWAP_BRIDGE}>
             <TokenInputArea
@@ -794,7 +795,13 @@ describe('TokenInputArea', () => {
         { state: initialState },
       );
 
-      expect(getByText('Max')).toBeTruthy();
+      const maxButton = getByTestId('token-input-area-max-button');
+      expect(maxButton).toBeOnTheScreen();
+      expect(maxButton).toBeEnabled();
+
+      fireEvent.press(maxButton);
+
+      expect(mockOnMaxPress).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -1557,6 +1564,36 @@ describe('TokenInputArea', () => {
       expect(getByText('42.5 ETH')).toBeTruthy();
     });
 
+    it('money source token shows formattedBalance as subtitle', () => {
+      mockUseFormattedBalanceWithThreshold.mockReturnValue('$42.50');
+      const moneyToken: BridgeToken = {
+        address: '0xacA92E438df0B2401fF60dA7E4337B687a2435DA',
+        symbol: 'MUSD',
+        decimals: 6,
+        chainId: '0x8f',
+        isMoneyToken: true,
+        balanceFiat: '$10.00',
+      };
+
+      const { getByText, queryByText } = renderScreen(
+        () => (
+          <SwapsFeatureIdProvider featureId={FeatureId.UNIFIED_SWAP_BRIDGE}>
+            <TokenInputArea
+              testID="token-input"
+              tokenType={TokenInputAreaType.Source}
+              token={moneyToken}
+              tokenBalance="42.5"
+            />
+          </SwapsFeatureIdProvider>
+        ),
+        { name: 'TokenInputArea' },
+        { state: initialState },
+      );
+
+      expect(getByText('$42.50')).toBeOnTheScreen();
+      expect(queryByText('$10.00')).not.toBeOnTheScreen();
+    });
+
     it('destination token shows formatted token address as subtitle', () => {
       // Arrange — use a non-native EVM token address
       const mockToken: BridgeToken = {
@@ -1618,6 +1655,7 @@ describe('TokenInputArea', () => {
     });
 
     it('does not show subtitle when a money token has no secondaryValue', () => {
+      mockUseFormattedBalanceWithThreshold.mockReturnValue('$42.50');
       const moneyToken: BridgeToken = {
         address: '0xacA92E438df0B2401fF60dA7E4337B687a2435DA',
         symbol: 'MUSD',
@@ -1642,6 +1680,7 @@ describe('TokenInputArea', () => {
 
       expect(queryByTestId('subtitle-underline')).not.toBeOnTheScreen();
       expect(queryByText(/0x.*\.\.\./)).not.toBeOnTheScreen();
+      expect(queryByText('$42.50')).not.toBeOnTheScreen();
     });
 
     it('destination native token shows no address subtitle', () => {
