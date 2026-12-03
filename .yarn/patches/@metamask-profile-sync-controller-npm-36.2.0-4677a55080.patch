@@ -1,0 +1,329 @@
+diff --git a/dist/controllers/authentication/AuthenticationController-method-action-types.d.ts b/dist/controllers/authentication/AuthenticationController-method-action-types.d.ts
+index 058f8a699d0776dc37abb8e61faa646c998ea381..62ac8e1411d5e13d2c3b4b8e17c767f9107963b5 100644
+--- a/dist/controllers/authentication/AuthenticationController-method-action-types.d.ts
++++ b/dist/controllers/authentication/AuthenticationController-method-action-types.d.ts
+@@ -283,6 +283,17 @@ export type AuthenticationControllerGetUserProfileLineageAction = {
+     type: `AuthenticationController:getUserProfileLineage`;
+     handler: AuthenticationController['getUserProfileLineage'];
+ };
++/**
++ * Returns the accounts associated with the signed-in profile, including
++ * whether ownership of each address was proven with a signature.
++ *
++ * @param entropySourceId - The entropy source ID. Omit for the primary SRP.
++ * @returns The profile accounts.
++ */
++export type AuthenticationControllerGetProfileAccountsAction = {
++    type: `AuthenticationController:getProfileAccounts`;
++    handler: AuthenticationController['getProfileAccounts'];
++};
+ /**
+  * Returns a Customer Service specific access token for the specified SRP,
+  * logging in if needed.
+@@ -322,5 +333,5 @@ export type AuthenticationControllerIsSignedInAction = {
+ /**
+  * Union of all AuthenticationController action types.
+  */
+-export type AuthenticationControllerMethodActions = AuthenticationControllerPerformSignInAction | AuthenticationControllerExchangeSocialAccessTokenAction | AuthenticationControllerRequestProfilePairingAction | AuthenticationControllerRefreshEnrolledCredentialsAction | AuthenticationControllerRemoveCredentialAction | AuthenticationControllerBeginCredentialEnrollmentAction | AuthenticationControllerCompleteCredentialEnrollmentAction | AuthenticationControllerBeginCredentialVerificationAction | AuthenticationControllerCompleteCredentialVerificationAction | AuthenticationControllerRefreshSocialLoginCredentialsAction | AuthenticationControllerBeginSocialLoginVerificationAction | AuthenticationControllerCompleteSocialLoginVerificationAction | AuthenticationControllerGetVerificationTokenAction | AuthenticationControllerRequestMfaApprovalAction | AuthenticationControllerClearVerificationSessionAction | AuthenticationControllerPerformSignOutAction | AuthenticationControllerClearStateAction | AuthenticationControllerGetBearerTokenAction | AuthenticationControllerGetSessionProfileAction | AuthenticationControllerRefreshCanonicalProfileIdAction | AuthenticationControllerGetUserProfileLineageAction | AuthenticationControllerGetCustomerServiceTokenAction | AuthenticationControllerGetPartnerIdentityTokenAction | AuthenticationControllerIsSignedInAction;
++export type AuthenticationControllerMethodActions = AuthenticationControllerPerformSignInAction | AuthenticationControllerExchangeSocialAccessTokenAction | AuthenticationControllerRequestProfilePairingAction | AuthenticationControllerRefreshEnrolledCredentialsAction | AuthenticationControllerRemoveCredentialAction | AuthenticationControllerBeginCredentialEnrollmentAction | AuthenticationControllerCompleteCredentialEnrollmentAction | AuthenticationControllerBeginCredentialVerificationAction | AuthenticationControllerCompleteCredentialVerificationAction | AuthenticationControllerRefreshSocialLoginCredentialsAction | AuthenticationControllerBeginSocialLoginVerificationAction | AuthenticationControllerCompleteSocialLoginVerificationAction | AuthenticationControllerGetVerificationTokenAction | AuthenticationControllerRequestMfaApprovalAction | AuthenticationControllerClearVerificationSessionAction | AuthenticationControllerPerformSignOutAction | AuthenticationControllerClearStateAction | AuthenticationControllerGetBearerTokenAction | AuthenticationControllerGetSessionProfileAction | AuthenticationControllerRefreshCanonicalProfileIdAction | AuthenticationControllerGetUserProfileLineageAction | AuthenticationControllerGetProfileAccountsAction | AuthenticationControllerGetCustomerServiceTokenAction | AuthenticationControllerGetPartnerIdentityTokenAction | AuthenticationControllerIsSignedInAction;
+ //# sourceMappingURL=AuthenticationController-method-action-types.d.ts.map
+\ No newline at end of file
+diff --git a/dist/controllers/authentication/AuthenticationController.d.ts b/dist/controllers/authentication/AuthenticationController.d.ts
+index ff55d89fd94ba1e3cba2aa3bb5b415e9093bf20f..0d1fea626e97134fb1603002a68b4e481c0d40bf 100644
+--- a/dist/controllers/authentication/AuthenticationController.d.ts
++++ b/dist/controllers/authentication/AuthenticationController.d.ts
+@@ -4,7 +4,7 @@ import type { TraceCallback } from '@metamask/controller-utils';
+ import type { KeyringControllerGetStateAction, KeyringControllerLockEvent, KeyringControllerUnlockEvent, KeyringControllerWithKeyringV2UnsafeAction } from '@metamask/keyring-controller';
+ import type { Messenger } from '@metamask/messenger';
+ import type { SeedlessOnboardingControllerGetAccessTokenAction, SeedlessOnboardingControllerGetStateAction } from '@metamask/seedless-onboarding-controller';
+-import type { LoginResponse, ProfileAlias, UserProfile, UserProfileLineage, OidcTokenAudience, OidcTokenClaims, BeginEnrollmentRequest, CompleteEnrollmentRequest, EnrolledCredential, EnrollmentChallenge, BeginVerificationRequest, CompleteVerificationRequest, VerificationToken, GetVerificationTokenRequest, MfaApproval, RequestMfaApprovalRequest, RemoveCredentialRequest, VerificationChallenge } from '../../sdk/index.js';
++import type { LoginResponse, ProfileAccount, ProfileAlias, UserProfile, UserProfileLineage, OidcTokenAudience, OidcTokenClaims, BeginEnrollmentRequest, CompleteEnrollmentRequest, EnrolledCredential, EnrollmentChallenge, BeginVerificationRequest, CompleteVerificationRequest, VerificationToken, GetVerificationTokenRequest, MfaApproval, RequestMfaApprovalRequest, RemoveCredentialRequest, VerificationChallenge } from '../../sdk/index.js';
+ import { Env } from '../../sdk/index.js';
+ import type { MetaMetricsAuth } from '../../shared/types/services.js';
+ import { AuthenticationControllerMethodActions } from './AuthenticationController-method-action-types.js';
+@@ -311,6 +311,14 @@ export declare class AuthenticationController extends BaseController<typeof cont
+      */
+     refreshCanonicalProfileId(): Promise<string>;
+     getUserProfileLineage(entropySourceId?: string): Promise<UserProfileLineage>;
++    /**
++     * Returns the accounts associated with the signed-in profile, including
++     * whether ownership of each address was proven with a signature.
++     *
++     * @param entropySourceId - The entropy source ID. Omit for the primary SRP.
++     * @returns The profile accounts.
++     */
++    getProfileAccounts(entropySourceId?: string): Promise<ProfileAccount[]>;
+     /**
+      * Returns a Customer Service specific access token for the specified SRP,
+      * logging in if needed.
+diff --git a/dist/controllers/authentication/AuthenticationController.js b/dist/controllers/authentication/AuthenticationController.js
+index 19c66720579b175617ca0fd8998f8dcc9e002c0d..6e01442410fdf91e881722f2d5dae0a50003f7ca 100644
+--- a/dist/controllers/authentication/AuthenticationController.js
++++ b/dist/controllers/authentication/AuthenticationController.js
+@@ -91,6 +91,7 @@ const MESSENGER_EXPOSED_METHODS = [
+     'getSessionProfile',
+     'refreshCanonicalProfileId',
+     'getUserProfileLineage',
++    'getProfileAccounts',
+     'getCustomerServiceToken',
+     'getPartnerIdentityToken',
+     'isSignedIn',
+@@ -1243,6 +1244,18 @@ export class AuthenticationController extends BaseController {
+         const resolvedId = entropySourceId ?? this.#getPrimaryEntropySourceId();
+         return await this.#auth.getUserProfileLineage(resolvedId);
+     }
++    /**
++     * Returns the accounts associated with the signed-in profile, including
++     * whether ownership of each address was proven with a signature.
++     *
++     * @param entropySourceId - The entropy source ID. Omit for the primary SRP.
++     * @returns The profile accounts.
++     */
++    async getProfileAccounts(entropySourceId) {
++        this.#assertIsUnlocked('getProfileAccounts');
++        const resolvedId = entropySourceId ?? this.#getPrimaryEntropySourceId();
++        return await this.#auth.getProfileAccounts(resolvedId);
++    }
+     /**
+      * Returns a Customer Service specific access token for the specified SRP,
+      * logging in if needed.
+diff --git a/dist/controllers/authentication/index.d.ts b/dist/controllers/authentication/index.d.ts
+index f6c422bde73fa3faab247942905d07c1743153cd..2b0d159b4830b853bc8b679d9ad06e20999e852c 100644
+--- a/dist/controllers/authentication/index.d.ts
++++ b/dist/controllers/authentication/index.d.ts
+@@ -3,5 +3,5 @@ export { AuthenticationController as Controller };
+ export default AuthenticationController;
+ export * from './AuthenticationController.js';
+ export * as Mocks from './mocks/index.js';
+-export type { AuthenticationControllerPerformSignInAction, AuthenticationControllerExchangeSocialAccessTokenAction, AuthenticationControllerPerformSignOutAction, AuthenticationControllerGetBearerTokenAction, AuthenticationControllerGetSessionProfileAction, AuthenticationControllerRefreshCanonicalProfileIdAction, AuthenticationControllerGetUserProfileLineageAction, AuthenticationControllerIsSignedInAction, AuthenticationControllerRequestProfilePairingAction, AuthenticationControllerGetPartnerIdentityTokenAction, AuthenticationControllerClearStateAction, AuthenticationControllerRefreshEnrolledCredentialsAction, AuthenticationControllerRefreshSocialLoginCredentialsAction, AuthenticationControllerBeginCredentialEnrollmentAction, AuthenticationControllerCompleteCredentialEnrollmentAction, AuthenticationControllerBeginCredentialVerificationAction, AuthenticationControllerCompleteCredentialVerificationAction, AuthenticationControllerBeginSocialLoginVerificationAction, AuthenticationControllerCompleteSocialLoginVerificationAction, AuthenticationControllerGetVerificationTokenAction, AuthenticationControllerRequestMfaApprovalAction, AuthenticationControllerRemoveCredentialAction, AuthenticationControllerClearVerificationSessionAction, } from './AuthenticationController-method-action-types.js';
++export type { AuthenticationControllerPerformSignInAction, AuthenticationControllerExchangeSocialAccessTokenAction, AuthenticationControllerPerformSignOutAction, AuthenticationControllerGetBearerTokenAction, AuthenticationControllerGetSessionProfileAction, AuthenticationControllerRefreshCanonicalProfileIdAction, AuthenticationControllerGetUserProfileLineageAction, AuthenticationControllerGetProfileAccountsAction, AuthenticationControllerIsSignedInAction, AuthenticationControllerRequestProfilePairingAction, AuthenticationControllerGetPartnerIdentityTokenAction, AuthenticationControllerClearStateAction, AuthenticationControllerRefreshEnrolledCredentialsAction, AuthenticationControllerRefreshSocialLoginCredentialsAction, AuthenticationControllerBeginCredentialEnrollmentAction, AuthenticationControllerCompleteCredentialEnrollmentAction, AuthenticationControllerBeginCredentialVerificationAction, AuthenticationControllerCompleteCredentialVerificationAction, AuthenticationControllerBeginSocialLoginVerificationAction, AuthenticationControllerCompleteSocialLoginVerificationAction, AuthenticationControllerGetVerificationTokenAction, AuthenticationControllerRequestMfaApprovalAction, AuthenticationControllerRemoveCredentialAction, AuthenticationControllerClearVerificationSessionAction, } from './AuthenticationController-method-action-types.js';
+ //# sourceMappingURL=index.d.ts.map
+\ No newline at end of file
+diff --git a/dist/sdk/authentication-jwt-bearer/flow-siwe.d.ts b/dist/sdk/authentication-jwt-bearer/flow-siwe.d.ts
+index d708746a41b92f339740f336c55fdc824ef7a3e1..697a3a84113ee16ecfc3d11151b35acf6758be9c 100644
+--- a/dist/sdk/authentication-jwt-bearer/flow-siwe.d.ts
++++ b/dist/sdk/authentication-jwt-bearer/flow-siwe.d.ts
+@@ -1,4 +1,4 @@
+-import type { AuthConfig, AuthStorageOptions, AuthType, IBaseAuth, OidcTokenAudience, OidcTokenClaims, UserProfile, UserProfileLineage } from './types.js';
++import type { AuthConfig, AuthStorageOptions, AuthType, IBaseAuth, OidcTokenAudience, OidcTokenClaims, ProfileAccount, UserProfile, UserProfileLineage } from './types.js';
+ type JwtBearerAuth_SIWE_Options = {
+     storage: AuthStorageOptions;
+ };
+@@ -17,6 +17,7 @@ export declare class SIWEJwtBearerAuth implements IBaseAuth {
+     getUserProfile(): Promise<UserProfile>;
+     getIdentifier(): Promise<string>;
+     getUserProfileLineage(): Promise<UserProfileLineage>;
++    getProfileAccounts(): Promise<ProfileAccount[]>;
+     getCustomerServiceToken(): Promise<string>;
+     getPartnerIdentityToken(claims: OidcTokenClaims, audience: OidcTokenAudience, _entropySourceId?: string): Promise<string>;
+     signMessage(message: string): Promise<string>;
+diff --git a/dist/sdk/authentication-jwt-bearer/flow-siwe.js b/dist/sdk/authentication-jwt-bearer/flow-siwe.js
+index a1b7e0d554d2e667419da4184e6136ed4526a284..5ba898ebed6622d6847ecd99cbfed24a1204be08 100644
+--- a/dist/sdk/authentication-jwt-bearer/flow-siwe.js
++++ b/dist/sdk/authentication-jwt-bearer/flow-siwe.js
+@@ -1,7 +1,7 @@
+ import { SiweMessage } from '@signinwithethereum/siwe';
+ import { ValidationError } from '../errors.js';
+ import { validateLoginResponse } from '../utils/validate-login-response.js';
+-import { SIWE_LOGIN_URL, authenticate, authorizeOIDC, getCustomerServiceToken, getNonce, getPartnerIdentityToken, getUserProfileLineage, } from './services.js';
++import { SIWE_LOGIN_URL, authenticate, authorizeOIDC, getCustomerServiceToken, getNonce, getPartnerIdentityToken, getProfileAccounts, getUserProfileLineage, } from './services.js';
+ export class SIWEJwtBearerAuth {
+     #config;
+     #options;
+@@ -34,6 +34,10 @@ export class SIWEJwtBearerAuth {
+         const accessToken = await this.getAccessToken();
+         return await getUserProfileLineage(this.#config.env, accessToken);
+     }
++    async getProfileAccounts() {
++        const accessToken = await this.getAccessToken();
++        return await getProfileAccounts(this.#config.env, accessToken);
++    }
+     async getCustomerServiceToken() {
+         const accessToken = await this.getAccessToken();
+         return await getCustomerServiceToken(this.#config.env, accessToken);
+diff --git a/dist/sdk/authentication-jwt-bearer/flow-srp.d.ts b/dist/sdk/authentication-jwt-bearer/flow-srp.d.ts
+index 5f11abda73b7be1bccd7a2dca07713406c1a6f26..b110f52826e807c047351d720fd403ec2c0504e2 100644
+--- a/dist/sdk/authentication-jwt-bearer/flow-srp.d.ts
++++ b/dist/sdk/authentication-jwt-bearer/flow-srp.d.ts
+@@ -3,7 +3,7 @@ import type { MetaMetricsAuth } from '../../shared/types/services.js';
+ import type { MfaVerificationAssertion } from './mfa/services.js';
+ import type { EnrolledCredential, EnrollmentChallenge, EnrollmentProof, MfaApproval, MfaApprovalRequest, MfaCredentialType, VerificationChallenge, VerificationProof } from './mfa/types.js';
+ import type { PairProfilesResponse } from './services.js';
+-import type { AuthConfig, AccessToken, AuthSigningOptions, AuthStorageOptions, AuthType, IBaseAuth, LoginIdentifierType, LoginResponse, OidcTokenAudience, OidcTokenClaims, PairSocialIdentifierParams, ProfileIdentifier, SocialLoginParams, SrpLoginTag, UserProfile, UserProfileLineage } from './types.js';
++import type { AuthConfig, AccessToken, AuthSigningOptions, AuthStorageOptions, AuthType, IBaseAuth, LoginIdentifierType, LoginResponse, OidcTokenAudience, OidcTokenClaims, PairSocialIdentifierParams, ProfileAccount, ProfileIdentifier, SocialLoginParams, SrpLoginTag, UserProfile, UserProfileLineage } from './types.js';
+ type JwtBearerAuth_SRP_Options = {
+     storage: AuthStorageOptions;
+     signing?: AuthSigningOptions;
+@@ -36,6 +36,7 @@ export declare class SRPJwtBearerAuth implements IBaseAuth {
+     getUserProfile(entropySourceId?: string): Promise<UserProfile>;
+     getIdentifier(entropySourceId?: string): Promise<string>;
+     getUserProfileLineage(entropySourceId?: string): Promise<UserProfileLineage>;
++    getProfileAccounts(entropySourceId?: string): Promise<ProfileAccount[]>;
+     getCustomerServiceToken(entropySourceId?: string): Promise<string>;
+     getPartnerIdentityToken(claims: OidcTokenClaims, audience: OidcTokenAudience, entropySourceId?: string): Promise<string>;
+     /**
+diff --git a/dist/sdk/authentication-jwt-bearer/flow-srp.js b/dist/sdk/authentication-jwt-bearer/flow-srp.js
+index 4a3b6aead3ef8123428e58b9430aff6f2410fbe0..c246ff1509e12ef4feb69a3eec012fd6ee6a63ee 100644
+--- a/dist/sdk/authentication-jwt-bearer/flow-srp.js
++++ b/dist/sdk/authentication-jwt-bearer/flow-srp.js
+@@ -3,7 +3,7 @@ import { getMetaMaskProviderEIP6963 } from '../utils/eip-6963-metamask-provider.
+ import { MESSAGE_SIGNING_SNAP, assertMessageStartsWithMetamask, connectSnap, isSnapConnected, } from '../utils/messaging-signing-snap-requests.js';
+ import { validateLoginResponse } from '../utils/validate-login-response.js';
+ import { deleteMfaCredential, getMfaCredentials, mfaApproval, mfaEnroll, mfaEnrollComplete, mfaVerify, mfaVerifyComplete, } from './mfa/services.js';
+-import { authenticate, authorizeOIDC, getCustomerServiceToken, getNonce, getPartnerIdentityToken, getUserProfileLineage, pairProfiles, pairSocialIdentifier, socialLogin, } from './services.js';
++import { authenticate, authorizeOIDC, getCustomerServiceToken, getNonce, getPartnerIdentityToken, getProfileAccounts, getUserProfileLineage, pairProfiles, pairSocialIdentifier, socialLogin, } from './services.js';
+ import { computeIdentifierId } from './utils/identifier.js';
+ import * as timeUtils from './utils/time.js';
+ // How long a successful pairing result stays cached so identical payloads
+@@ -88,6 +88,10 @@ export class SRPJwtBearerAuth {
+         const accessToken = await this.getAccessToken(entropySourceId);
+         return await getUserProfileLineage(this.#config.env, accessToken);
+     }
++    async getProfileAccounts(entropySourceId) {
++        const accessToken = await this.getAccessToken(entropySourceId);
++        return await getProfileAccounts(this.#config.env, accessToken);
++    }
+     async getCustomerServiceToken(entropySourceId) {
+         const accessToken = await this.getAccessToken(entropySourceId);
+         return await getCustomerServiceToken(this.#config.env, accessToken);
+diff --git a/dist/sdk/authentication-jwt-bearer/services.d.ts b/dist/sdk/authentication-jwt-bearer/services.d.ts
+index f49b3b70449757f173b4c98f07244e08f9007a30..ef08316635df1bf47c777f2eaf80ea80810f8694 100644
+--- a/dist/sdk/authentication-jwt-bearer/services.d.ts
++++ b/dist/sdk/authentication-jwt-bearer/services.d.ts
+@@ -1,6 +1,6 @@
+ import type { Env, Platform } from '../../shared/env.js';
+ import type { MetaMetricsAuth } from '../../shared/types/services.js';
+-import type { AccessToken, LoginIdentifierType, OidcTokenAudience, OidcTokenClaims, PairSocialIdentifierParams, ProfileAlias, ProfileIdentifier, SocialLoginParams, UserProfile, UserProfileLineage } from './types.js';
++import type { AccessToken, LoginIdentifierType, OidcTokenAudience, OidcTokenClaims, PairSocialIdentifierParams, ProfileAccount, ProfileAlias, ProfileIdentifier, SocialLoginParams, UserProfile, UserProfileLineage } from './types.js';
+ import { AuthType } from './types.js';
+ export declare const NONCE_URL: (env: Env) => string;
+ export declare const PAIR_IDENTIFIERS: (env: Env) => string;
+@@ -11,6 +11,7 @@ export declare const SOCIAL_LOGIN_URL: (env: Env) => string;
+ export declare const PAIR_PROFILES_URL: (env: Env) => string;
+ export declare const PAIR_SOCIAL_IDENTIFIER_URL: (env: Env) => string;
+ export declare const PROFILE_LINEAGE_URL: (env: Env) => string;
++export declare const PROFILE_ACCOUNTS_URL: (env: Env) => string;
+ export declare const CUSTOMER_SERVICE_TOKEN_URL: (env: Env) => string;
+ export declare const PARTNER_IDENTITY_TOKEN_URL: (env: Env) => string;
+ type NonceResponse = {
+@@ -115,6 +116,14 @@ export declare function socialLogin(params: SocialLoginParams, env: Env): Promis
+  * @returns Profile Lineage information.
+  */
+ export declare function getUserProfileLineage(env: Env, accessToken: string): Promise<UserProfileLineage>;
++/**
++ * Service to get the accounts associated with the authenticated profile.
++ *
++ * @param env - server environment
++ * @param accessToken - JWT access token used to access protected resources
++ * @returns The profile accounts, including whether ownership of each was proven.
++ */
++export declare function getProfileAccounts(env: Env, accessToken: string): Promise<ProfileAccount[]>;
+ /**
+  * Service to get a Customer Service specific access token.
+  *
+diff --git a/dist/sdk/authentication-jwt-bearer/services.js b/dist/sdk/authentication-jwt-bearer/services.js
+index 1b306bb4284153b80d92b6aa10bfc0d878c7eac3..eb81559acc96856623cb7a5625ca4bbeb8ff6ac7 100644
+--- a/dist/sdk/authentication-jwt-bearer/services.js
++++ b/dist/sdk/authentication-jwt-bearer/services.js
+@@ -109,6 +109,7 @@ export const SOCIAL_LOGIN_URL = (env) => `${getEnvUrls(env).authApiUrl}/api/v2/s
+ export const PAIR_PROFILES_URL = (env) => `${getEnvUrls(env).authApiUrl}/api/v2/profile/pair`;
+ export const PAIR_SOCIAL_IDENTIFIER_URL = (env) => `${getEnvUrls(env).authApiUrl}/api/v2/profile/pair/identifier`;
+ export const PROFILE_LINEAGE_URL = (env) => `${getEnvUrls(env).authApiUrl}/api/v2/profile/lineage`;
++export const PROFILE_ACCOUNTS_URL = (env) => `${getEnvUrls(env).authApiUrl}/api/v2/profile/accounts`;
+ export const CUSTOMER_SERVICE_TOKEN_URL = (env) => `${getEnvUrls(env).authApiUrl}/api/v2/customer-service/token`;
+ export const PARTNER_IDENTITY_TOKEN_URL = (env) => `${getEnvUrls(env).authApiUrl}/api/v2/oidc/token`;
+ const getAuthenticationUrl = (authType, env) => {
+@@ -433,6 +434,31 @@ export async function getUserProfileLineage(env, accessToken) {
+         return await throwServiceError(error, 'Failed to get profile lineage', SignInError);
+     }
+ }
++/**
++ * Service to get the accounts associated with the authenticated profile.
++ *
++ * @param env - server environment
++ * @param accessToken - JWT access token used to access protected resources
++ * @returns The profile accounts, including whether ownership of each was proven.
++ */
++export async function getProfileAccounts(env, accessToken) {
++    const profileAccountsUrl = new URL(PROFILE_ACCOUNTS_URL(env));
++    try {
++        const response = await fetch(profileAccountsUrl, {
++            method: 'GET',
++            headers: {
++                Authorization: `Bearer ${accessToken}`,
++            },
++        });
++        if (!response.ok) {
++            return await throwServiceError(response, 'Failed to get profile accounts', SignInError);
++        }
++        return await response.json();
++    }
++    catch (error) {
++        return await throwServiceError(error, 'Failed to get profile accounts', SignInError);
++    }
++}
+ /**
+  * Service to get a Customer Service specific access token.
+  *
+diff --git a/dist/sdk/authentication-jwt-bearer/types.d.ts b/dist/sdk/authentication-jwt-bearer/types.d.ts
+index 4c3279c62b05985719ac4a77f891b64f5254d45c..97dce9c8c336b8ccd51d0ca88472b840d58f8a70 100644
+--- a/dist/sdk/authentication-jwt-bearer/types.d.ts
++++ b/dist/sdk/authentication-jwt-bearer/types.d.ts
+@@ -161,4 +161,21 @@ export type UserProfileLineage = {
+         counter: number;
+     }[];
+ };
++export type ProfileAccount = {
++    /** The account address (e.g. `0x1234...` for Ethereum addresses). */
++    account: string;
++    /** Keyring type that controls this address. Absent when the client did not supply it. */
++    account_source?: 'hardware' | 'mnemonic' | 'imported' | 'snap';
++    created_at: string;
++    profile_id: string;
++    reported_by_metametrics_ids?: string[];
++    /** CAIP-2 chain scopes associated with this account (e.g. `eip155:1`). */
++    scopes?: string[];
++    updated_at: string;
++    /**
++     * Whether the caller has proven cryptographic ownership of this address via
++     * a valid signature. Once set to true, it is never reverted.
++     */
++    verified: boolean;
++};
+ //# sourceMappingURL=types.d.ts.map
+\ No newline at end of file
+diff --git a/dist/sdk/authentication.d.ts b/dist/sdk/authentication.d.ts
+index 1f9d0f01e5f59c254fe600c2a870f95eaee59dc9..ee3823998192843b2c1a1eb4818244ddd55ab36b 100644
+--- a/dist/sdk/authentication.d.ts
++++ b/dist/sdk/authentication.d.ts
+@@ -5,7 +5,7 @@ import { SRPJwtBearerAuth } from './authentication-jwt-bearer/flow-srp.js';
+ import type { MfaVerificationAssertion } from './authentication-jwt-bearer/mfa/services.js';
+ import type { EnrolledCredential, EnrollmentChallenge, EnrollmentProof, MfaApproval, MfaApprovalRequest, MfaCredentialType, VerificationChallenge, VerificationProof } from './authentication-jwt-bearer/mfa/types.js';
+ import type { PairProfilesResponse } from './authentication-jwt-bearer/services.js';
+-import type { AccessToken, LoginResponse, UserProfile, Pair, PairSocialIdentifierParams, ProfileIdentifier, SocialLoginParams, OidcTokenAudience, OidcTokenClaims, UserProfileLineage } from './authentication-jwt-bearer/types.js';
++import type { AccessToken, LoginResponse, UserProfile, Pair, PairSocialIdentifierParams, ProfileIdentifier, SocialLoginParams, OidcTokenAudience, OidcTokenClaims, ProfileAccount, UserProfileLineage } from './authentication-jwt-bearer/types.js';
+ type SIWEInterface = PublicInterface<SIWEJwtBearerAuth>;
+ export type SRPInterface = PublicInterface<SRPJwtBearerAuth>;
+ type SiweParams = ConstructorParameters<typeof SIWEJwtBearerAuth>;
+@@ -21,6 +21,7 @@ export declare class JwtBearerAuth implements SIWEInterface, SRPInterface {
+     getUserProfile(entropySourceId?: string): Promise<UserProfile>;
+     getIdentifier(entropySourceId?: string): Promise<string>;
+     getUserProfileLineage(entropySourceId?: string): Promise<UserProfileLineage>;
++    getProfileAccounts(entropySourceId?: string): Promise<ProfileAccount[]>;
+     getCustomerServiceToken(entropySourceId?: string): Promise<string>;
+     getPartnerIdentityToken(claims: OidcTokenClaims, audience: OidcTokenAudience, entropySourceId?: string): Promise<string>;
+     beginMfaEnrollment(type: MfaCredentialType, options?: {
+diff --git a/dist/sdk/authentication.js b/dist/sdk/authentication.js
+index ecca258c44a8424355c5d20ef278435c5d6a30ed..e2c1109f175bd516aa3e6d0a2ef15f0d62c76dad 100644
+--- a/dist/sdk/authentication.js
++++ b/dist/sdk/authentication.js
+@@ -44,6 +44,9 @@ export class JwtBearerAuth {
+     async getUserProfileLineage(entropySourceId) {
+         return await this.#sdk.getUserProfileLineage(entropySourceId);
+     }
++    async getProfileAccounts(entropySourceId) {
++        return await this.#sdk.getProfileAccounts(entropySourceId);
++    }
+     async getCustomerServiceToken(entropySourceId) {
+         return await this.#sdk.getCustomerServiceToken(entropySourceId);
+     }

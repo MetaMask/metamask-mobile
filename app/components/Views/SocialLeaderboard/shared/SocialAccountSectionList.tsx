@@ -30,6 +30,11 @@ export interface SocialAccountSectionListProps {
   /** Prefix for each row test id, joined with the account id. */
   rowTestIdPrefix: string;
   disabled?: boolean;
+  /** Rows listed last under their own title, shown but never selectable. */
+  unsupportedSection?: {
+    title: string;
+    accounts: LinkableSocialAccount[];
+  };
 }
 
 interface SocialAccountSection {
@@ -179,6 +184,7 @@ const SocialAccountSections = ({
   onSelect,
   rowTestIdPrefix,
   disabled = false,
+  unsupportedSection,
 }: SocialAccountSectionListProps): React.JSX.Element => {
   const avatarAccountType = useSelector(selectAvatarAccountType);
   const sections = useMemo(
@@ -207,6 +213,24 @@ const SocialAccountSections = ({
           ))}
         </React.Fragment>
       ))}
+      {unsupportedSection?.accounts.length ? (
+        <>
+          <AccountListHeader title={unsupportedSection.title} />
+          <Box twClassName="opacity-50" pointerEvents="none">
+            {unsupportedSection.accounts.map((account) => (
+              <SocialAccountRow
+                key={account.id}
+                account={account}
+                avatarAccountType={avatarAccountType}
+                disabled
+                isSelected={false}
+                onSelect={onSelect}
+                testID={`${rowTestIdPrefix}-${account.id}`}
+              />
+            ))}
+          </Box>
+        </>
+      ) : null}
     </>
   );
 };

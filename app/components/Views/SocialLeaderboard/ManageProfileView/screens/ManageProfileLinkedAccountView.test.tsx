@@ -14,6 +14,7 @@ import { backgroundState } from '../../../../../util/test/initial-root-state';
 import { createMockAccountGroup } from '../../../../../component-library/components-temp/MultichainAccounts/test-utils';
 import { renderShortAddress } from '../../../../../util/address';
 import type { LinkableSocialAccount } from '../../hooks/useLinkableSocialAccounts';
+import type { UseVerifiedSocialAccountsResult } from '../../hooks/useVerifiedSocialAccounts';
 import { ManageProfileLinkedAccountSelectorsIDs } from '../ManageProfileView.testIds';
 import type { UseProfileControllerResult } from '../hooks/useProfileController';
 import ManageProfileLinkedAccountView from './ManageProfileLinkedAccountView';
@@ -37,6 +38,38 @@ jest.mock('../hooks/useProfileController', () => ({
 jest.mock('../../hooks/useLinkableSocialAccounts', () => ({
   useLinkableSocialAccounts: () => mockUseLinkableSocialAccounts(),
 }));
+
+const mockUseVerifiedSocialAccounts = jest.fn<
+  UseVerifiedSocialAccountsResult,
+  [LinkableSocialAccount[]]
+>();
+
+jest.mock('../../hooks/useVerifiedSocialAccounts', () => ({
+  useVerifiedSocialAccounts: (
+    accounts: LinkableSocialAccount[],
+  ): UseVerifiedSocialAccountsResult => mockUseVerifiedSocialAccounts(accounts),
+}));
+
+const allVerified = (
+  accounts: LinkableSocialAccount[],
+): UseVerifiedSocialAccountsResult => ({
+  verifiedAccounts: accounts,
+  unverifiedAccounts: [],
+  isPending: false,
+});
+
+/** Only the given account ids have proof of ownership. */
+const verifyOnly =
+  (...verifiedIds: string[]) =>
+  (accounts: LinkableSocialAccount[]): UseVerifiedSocialAccountsResult => ({
+    verifiedAccounts: accounts.filter((account) =>
+      verifiedIds.includes(account.id),
+    ),
+    unverifiedAccounts: accounts.filter(
+      (account) => !verifiedIds.includes(account.id),
+    ),
+    isPending: false,
+  });
 
 jest.mock('@metamask/design-system-react-native', () => {
   const actual = jest.requireActual(
@@ -139,6 +172,7 @@ describe('ManageProfileLinkedAccountView', () => {
     jest.clearAllMocks();
     mockUseProfileController.mockReturnValue(controllerResult());
     mockUseLinkableSocialAccounts.mockReturnValue(linkableAccounts);
+    mockUseVerifiedSocialAccounts.mockImplementation(allVerified);
   });
 
   it('shows account names instead of addresses', () => {
@@ -175,6 +209,75 @@ describe('ManageProfileLinkedAccountView', () => {
       disabled: false,
       selected: false,
     });
+  });
+
+  it('lists an unverified account under Unsupported without updating the profile', async () => {
+    const updateProfile = jest.fn().mockResolvedValue(undefined);
+    mockUseVerifiedSocialAccounts.mockImplementation(
+      verifyOnly(internalAccount1.id),
+    );
+    mockUseProfileController.mockReturnValue(
+      backedController({
+        linkedAddresses: [`eip155:1:${internalAccount1.address}`],
+        updateProfile,
+      }),
+    );
+
+    renderWithProvider(<ManageProfileLinkedAccountView />, { state });
+    await act(async () => {
+      fireEvent.press(getRow(internalAccount2.id));
+    });
+
+    expect(
+      screen.getByText(strings('social_leaderboard.unsupported_accounts')),
+    ).toBeOnTheScreen();
+    expect(getRow(internalAccount2.id)).toBeDisabled();
+    expect(updateProfile).not.toHaveBeenCalled();
+  });
+
+  it('keeps an unverified linked account selected in the main list', () => {
+    mockUseVerifiedSocialAccounts.mockImplementation(
+      verifyOnly(internalAccount1.id),
+    );
+    mockUseProfileController.mockReturnValue(
+      backedController({
+        linkedAddresses: [`eip155:1:${internalAccount2.address}`],
+      }),
+    );
+
+    renderWithProvider(<ManageProfileLinkedAccountView />, { state });
+
+    expect(getRow(internalAccount2.id)).toHaveProp('accessibilityState', {
+      disabled: false,
+      selected: true,
+    });
+    expect(
+      screen.queryByText(strings('social_leaderboard.unsupported_accounts')),
+    ).not.toBeOnTheScreen();
+  });
+
+  it('shows every account disabled while verification is loading', async () => {
+    const updateProfile = jest.fn().mockResolvedValue(undefined);
+    mockUseVerifiedSocialAccounts.mockReturnValue({
+      verifiedAccounts: [],
+      unverifiedAccounts: [],
+      isPending: true,
+    });
+    mockUseProfileController.mockReturnValue(
+      backedController({ updateProfile }),
+    );
+
+    renderWithProvider(<ManageProfileLinkedAccountView />, { state });
+    await act(async () => {
+      fireEvent.press(getRow(internalAccount1.id));
+    });
+
+    expect(getRow(internalAccount1.id)).toBeDisabled();
+    expect(getRow(internalAccount2.id)).toBeDisabled();
+    expect(
+      screen.queryByText(strings('social_leaderboard.unsupported_accounts')),
+    ).not.toBeOnTheScreen();
+    expect(updateProfile).not.toHaveBeenCalled();
   });
 
   it('does not update the profile when not controller backed', () => {
