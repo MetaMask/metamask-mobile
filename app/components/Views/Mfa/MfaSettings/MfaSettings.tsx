@@ -1,5 +1,5 @@
 import React, { useContext, useEffect, useState } from 'react';
-import { ActivityIndicator, ScrollView } from 'react-native';
+import { ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { useSelector } from 'react-redux';
@@ -10,6 +10,7 @@ import {
   IconName,
   IconSize,
   ListItem,
+  Spinner,
   Text,
   TextColor,
   TextVariant,
@@ -196,8 +197,8 @@ const MfaSettings = () => {
             valueProps={{ color: TextColor.TextAlternative }}
             endAccessory={
               pendingMethod === method ? (
-                <ActivityIndicator
-                  size="small"
+                <Spinner
+                  spinnerIconProps={{ size: IconSize.Sm }}
                   accessibilityLabel={strings('mfa.settings.adding_method', {
                     method: label,
                   })}

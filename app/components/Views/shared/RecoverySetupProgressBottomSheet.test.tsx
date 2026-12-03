@@ -56,6 +56,14 @@ describe('RecoverySetupProgressBottomSheet', () => {
     ).toBeOnTheScreen();
   });
 
+  it('exposes a header role on the title', () => {
+    render(<RecoverySetupProgressBottomSheet title="Updating recovery" />);
+
+    expect(
+      screen.getByRole('header', { name: 'Updating recovery' }),
+    ).toBeOnTheScreen();
+  });
+
   it('exposes progressbar accessibility attributes on the loading indicator', () => {
     render(<RecoverySetupProgressBottomSheet title="Updating recovery" />);
 
@@ -63,7 +71,18 @@ describe('RecoverySetupProgressBottomSheet', () => {
       RECOVERY_SETUP_PROGRESS_TEST_IDS.SPINNER,
     );
     expect(spinner.props.accessibilityRole).toBe('progressbar');
-    expect(spinner.props.accessibilityLabel).toBe('Updating recovery');
+    expect(spinner.props.accessibilityLabel).toBe(
+      strings('mfa.settings.recovery_setup_in_progress_spinner_label'),
+    );
+  });
+
+  it('does not repeat the title as the spinner label', () => {
+    render(<RecoverySetupProgressBottomSheet title="Updating recovery" />);
+
+    const spinner = screen.getByTestId(
+      RECOVERY_SETUP_PROGRESS_TEST_IDS.SPINNER,
+    );
+    expect(spinner.props.accessibilityLabel).not.toBe('Updating recovery');
   });
 
   it('announces the title to screen readers when mounted', () => {

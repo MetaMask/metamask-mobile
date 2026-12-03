@@ -1,8 +1,10 @@
 import React, { useEffect } from 'react';
-import { AccessibilityInfo, ActivityIndicator, Modal } from 'react-native';
+import { AccessibilityInfo, Modal } from 'react-native';
 import {
   BottomSheet,
   Box,
+  IconSize,
+  Spinner,
   Text,
   TextColor,
   TextVariant,
@@ -46,13 +48,19 @@ const RecoverySetupProgressBottomSheet = ({
         testID={RECOVERY_SETUP_PROGRESS_TEST_IDS.SHEET}
       >
         <Box twClassName="flex flex-col items-center gap-4 px-4 pt-6 pb-8">
-          <ActivityIndicator
-            size="large"
+          <Spinner
+            spinnerIconProps={{ size: IconSize.Lg }}
             accessibilityRole="progressbar"
-            accessibilityLabel={title}
+            accessibilityLabel={strings(
+              'mfa.settings.recovery_setup_in_progress_spinner_label',
+            )}
             testID={RECOVERY_SETUP_PROGRESS_TEST_IDS.SPINNER}
           />
-          <Text variant={TextVariant.HeadingMd} twClassName="text-center">
+          <Text
+            variant={TextVariant.HeadingMd}
+            accessibilityRole="header"
+            twClassName="text-center"
+          >
             {title}
           </Text>
           <Text

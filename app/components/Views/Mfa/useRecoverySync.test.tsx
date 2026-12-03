@@ -130,6 +130,14 @@ const renderRecoverySync = (): ReturnType<typeof render> & {
   return { ...utils, startSync, startRemove };
 };
 
+/** Mimics a sync or removal that has recovery work: verifies, then waits on `work`. */
+const verifyThen =
+  (work: Promise<void>) =>
+  async (_arg: unknown, options: RemoveOptions): Promise<void> => {
+    await options.verifyMfa();
+    await work;
+  };
+
 const flush = async (): Promise<void> => act(async () => undefined);
 const advance = async (ms: number): Promise<void> =>
   act(async () => {
@@ -146,7 +154,7 @@ describe('useRecoverySync', () => {
     jest.clearAllMocks();
     jest.useFakeTimers();
     mockUseSelector.mockReturnValue(true);
-    mockGetVerificationToken.mockResolvedValue(null);
+    mockGetVerificationToken.mockResolvedValue(ACTIVE_SESSION);
     mockGetStatus.mockReturnValue('Enabled');
   });
 
@@ -157,7 +165,7 @@ describe('useRecoverySync', () => {
 
   it('shows the progress sheet while the sync is pending', async () => {
     const sync = deferred();
-    mockSync.mockReturnValue(sync.promise);
+    mockSync.mockImplementation(verifyThen(sync.promise));
     const { startSync } = renderRecoverySync();
 
     const result = startSync();
@@ -172,10 +180,34 @@ describe('useRecoverySync', () => {
     expect(progressSheet()).toBeNull();
   });
 
+  it('does not show the progress sheet when the sync has no recovery work', async () => {
+    mockSync.mockResolvedValue(undefined);
+    const { startSync } = renderRecoverySync();
+
+    await act(async () => {
+      await startSync();
+    });
+    await advance(MODAL_SETTLE_MS);
+
+    expect(progressSheet()).toBeNull();
+  });
+
+  it('does not show the progress sheet when no passkey needs removing from recovery', async () => {
+    mockRemoveFromRecovery.mockResolvedValue(undefined);
+    const { startRemove } = renderRecoverySync();
+
+    await act(async () => {
+      await startRemove();
+    });
+    await advance(MODAL_SETTLE_MS);
+
+    expect(progressSheet()).toBeNull();
+  });
+
   it('shows the setup title when recovery is set up for the first time', async () => {
     mockGetStatus.mockReturnValue('NotEnabled');
     const sync = deferred();
-    mockSync.mockReturnValue(sync.promise);
+    mockSync.mockImplementation(verifyThen(sync.promise));
     const { startSync } = renderRecoverySync();
 
     const result = startSync();
@@ -190,7 +222,7 @@ describe('useRecoverySync', () => {
 
   it('shows the update title when a passkey is added to existing recovery', async () => {
     const sync = deferred();
-    mockSync.mockReturnValue(sync.promise);
+    mockSync.mockImplementation(verifyThen(sync.promise));
     const { startSync } = renderRecoverySync();
 
     const result = startSync();
@@ -206,7 +238,7 @@ describe('useRecoverySync', () => {
 
   it('does not show the progress sheet when the sync finishes before modals settle on iOS', async () => {
     const sync = deferred();
-    mockSync.mockReturnValue(sync.promise);
+    mockSync.mockImplementation(verifyThen(sync.promise));
     const { startSync } = renderRecoverySync();
 
     const result = startSync();
@@ -224,7 +256,7 @@ describe('useRecoverySync', () => {
       .spyOn(Logger, 'error')
       .mockImplementation(() => undefined);
     const sync = deferred();
-    mockSync.mockReturnValue(sync.promise);
+    mockSync.mockImplementation(verifyThen(sync.promise));
     const { startSync } = renderRecoverySync();
     const result = startSync();
 
@@ -242,6 +274,7 @@ describe('useRecoverySync', () => {
   });
 
   it('hides the progress sheet while verifying and restores it afterwards', async () => {
+    mockGetVerificationToken.mockResolvedValue(null);
     const verify = deferred<MfaFlowResult>();
     const finish = deferred();
     mockVerifyOrEnroll.mockReturnValue(verify.promise);
@@ -291,6 +324,7 @@ describe('useRecoverySync', () => {
 
   it('verifies without waiting for modals to settle on Android', async () => {
     Platform.OS = 'android';
+    mockGetVerificationToken.mockResolvedValue(null);
     const finish = deferred();
     mockVerifyOrEnroll.mockResolvedValue(FLOW_RESULT);
     mockSync.mockImplementation(async (_method, options: SyncOptions) => {
@@ -308,7 +342,7 @@ describe('useRecoverySync', () => {
 
   it('shows the update sheet while a passkey is removed from recovery', async () => {
     const removal = deferred();
-    mockRemoveFromRecovery.mockReturnValue(removal.promise);
+    mockRemoveFromRecovery.mockImplementation(verifyThen(removal.promise));
     const { startRemove } = renderRecoverySync();
 
     const result = startRemove();
@@ -328,6 +362,7 @@ describe('useRecoverySync', () => {
   });
 
   it('hides the update sheet while verifying for the removal', async () => {
+    mockGetVerificationToken.mockResolvedValue(null);
     const verify = deferred();
     const verifyMfa = jest.fn(async () => verify.promise);
     const finish = deferred();
@@ -375,7 +410,7 @@ describe('useRecoverySync', () => {
 
   it('removes the update sheet and rejects when the removal fails', async () => {
     const removal = deferred();
-    mockRemoveFromRecovery.mockReturnValue(removal.promise);
+    mockRemoveFromRecovery.mockImplementation(verifyThen(removal.promise));
     const { startRemove } = renderRecoverySync();
     const result = startRemove();
     result.catch(() => undefined);
@@ -392,7 +427,7 @@ describe('useRecoverySync', () => {
     mockGetStatus.mockReturnValue('NotEnabled');
     mockRemoveFromRecovery.mockResolvedValue(undefined);
     const sync = deferred();
-    mockSync.mockReturnValue(sync.promise);
+    mockSync.mockImplementation(verifyThen(sync.promise));
     const { startRemove, startSync } = renderRecoverySync();
     await act(async () => {
       await startRemove();
