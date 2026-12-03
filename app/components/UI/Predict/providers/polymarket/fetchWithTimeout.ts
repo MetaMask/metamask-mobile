@@ -194,6 +194,6 @@ async function throwIfEdgeBlocked(response: Response): Promise<void> {
 function declaredBodySize(response: Response): number {
   const header = response?.headers?.get?.('content-length');
   const declared =
-    header === null || header === undefined ? NaN : Number(header);
+    header === null || header === undefined ? Number.NaN : Number(header);
   return Number.isFinite(declared) && declared > 0 ? declared : 0;
 }
