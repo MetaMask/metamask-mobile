@@ -3,7 +3,10 @@ import {
   TransactionType,
   TransactionMeta,
 } from '@metamask/transaction-controller';
-import { renderHookWithProvider } from '../../../../../util/test/renderWithProvider';
+import {
+  ProviderValues,
+  renderHookWithProvider,
+} from '../../../../../util/test/renderWithProvider';
 import { useSignedOrSubmittedAlert } from './useSignedOrSubmittedAlert';
 import { useTransactionMetadataRequest } from '../transactions/useTransactionMetadataRequest';
 import { Hex } from '@metamask/utils';
@@ -49,7 +52,9 @@ jest.mock('../pay/useTransactionPayToken');
 jest.mock('../pay/useTransactionPayData');
 jest.mock('../../../../../util/address');
 
-function buildState(transactions: Record<string, unknown>[]) {
+function buildState(
+  transactions: Record<string, unknown>[],
+): ProviderValues['state'] {
   return {
     engine: {
       backgroundState: {

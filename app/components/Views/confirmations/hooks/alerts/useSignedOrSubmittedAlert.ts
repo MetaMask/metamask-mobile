@@ -5,7 +5,7 @@ import {
 } from '@metamask/transaction-controller';
 import { Hex } from '@metamask/utils';
 import { AlertKeys } from '../../constants/alerts';
-import { NO_ALERTS, Severity } from '../../types/alerts';
+import { Alert, NO_ALERTS, Severity } from '../../types/alerts';
 import { strings } from '../../../../../../locales/i18n';
 
 import { useSelector } from 'react-redux';
@@ -34,14 +34,14 @@ const PENDING_STATUSES = [...INCOMPLETE_STATUSES, TransactionStatus.submitted];
  *
  * @returns The blocking alert, if any.
  */
-export const useSignedOrSubmittedAlert = () => {
+export const useSignedOrSubmittedAlert = (): Alert[] => {
   const transactions = useSelector(selectTransactions);
   const isHardwarePayEnabled = useIsMMPayHardwareEnabled();
   const isPostQuote = useTransactionPayIsPostQuote();
   const transactionMetadata = useTransactionMetadataRequest();
   const { payToken } = useTransactionPayToken();
 
-  const { chainId, id: transactionId, txParams } = transactionMetadata || {};
+  const { chainId, id: transactionId, txParams } = transactionMetadata ?? {};
   const { from } = txParams ?? {};
 
   // Post-quote flows pay from the transaction chain and receive the payment
