@@ -46,7 +46,7 @@ import {
   setMarkers,
   setShapesForMarkerId,
 } from './state';
-import { setFillPillMarkers } from './fillPills';
+import { setFillPillMarkers, wakeFillPills } from './fillPills';
 
 /** FontAwesome fa-circle glyph — same icon used elsewhere for the line-end dot. */
 const TRADE_MARKER_ICON = 0xf111;
@@ -363,6 +363,12 @@ export function registerTradeMarkerOverlay(): void {
   // Pan / zoom may bring previously off-screen markers into the loaded
   // range — re-place after the debounce settles.
   onDataLifecycle('visibleRangeChanged', scheduleTradeMarkerRefresh);
+
+  // Fill pills follow the candles: wake their frame loop on any data change.
+  onDataLifecycle('ohlcvReset', wakeFillPills);
+  onDataLifecycle('ohlcvPrepended', wakeFillPills);
+  onDataLifecycle('realtimeBar', wakeFillPills);
+  onDataLifecycle('visibleRangeChanged', wakeFillPills);
 }
 
 /** Test-only: clear any pending refresh so timers don't leak between cases. */
