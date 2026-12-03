@@ -728,10 +728,23 @@ const ImportFromSecretRecoveryPhrase = () => {
     if (isMetricsEnabled()) {
       navigation.dispatch(resetAction);
     } else {
-      navigation.navigate('OptinMetrics', {
-        accountType: AccountType.Imported,
-        successFlow: ONBOARDING_SUCCESS_FLOW.IMPORT_FROM_SEED_PHRASE,
-      });
+      // Reset instead of push: QR sync (and other deep onboarding stacks) leave
+      // Onboarding under Import SRP. A plain navigate flashes that screen before
+      // OptinMetrics even if the Import wallet sheet was already dismissed.
+      navigation.dispatch(
+        CommonActions.reset({
+          index: 0,
+          routes: [
+            {
+              name: Routes.ONBOARDING.OPTIN_METRICS,
+              params: {
+                accountType: AccountType.Imported,
+                successFlow: ONBOARDING_SUCCESS_FLOW.IMPORT_FROM_SEED_PHRASE,
+              },
+            },
+          ],
+        }),
+      );
     }
   };
 
