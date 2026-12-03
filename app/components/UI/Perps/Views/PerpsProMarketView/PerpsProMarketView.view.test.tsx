@@ -1874,6 +1874,71 @@ describeForPlatforms('PerpsProMarketView input journeys', () => {
   );
 
   itForPlatforms(
+    'keeps a waiting Chase cancelable without showing a price or progress',
+    async () => {
+      const waiting: ChaseOrder = {
+        ...activeChase,
+        restingOrderId: null,
+        restingPrice: undefined,
+        distanceChasedBps: undefined,
+      };
+      jest
+        .mocked(Engine.context.PerpsController.getChaseOrders)
+        .mockResolvedValue([waiting]);
+      renderFundedProMarket();
+      await openChaseManagementTab();
+
+      const row = within(
+        await screen.findByTestId(
+          getPerpsProChaseRowSelector('ETH', waiting.handle, true),
+        ),
+      );
+      expect(row.getByText('$---')).toBeOnTheScreen();
+      expect(
+        row.getByTestId(
+          getPerpsProChaseDistanceSelector('ETH', waiting.handle, true),
+        ),
+      ).toHaveTextContent('--% / 0.05% max');
+      expect(
+        row.getByText(strings('perps.order.chase.running')),
+      ).toBeOnTheScreen();
+      expect(
+        row.getByTestId(
+          getPerpsProChaseTerminateSelector(
+            'active',
+            'ETH',
+            waiting.handle,
+            true,
+          ),
+        ),
+      ).toBeEnabled();
+    },
+  );
+
+  itForPlatforms(
+    'shows observed zero Chase distance and progress',
+    async () => {
+      jest
+        .mocked(Engine.context.PerpsController.getChaseOrders)
+        .mockResolvedValue([{ ...activeChase, distanceChasedBps: 0 }]);
+      renderFundedProMarket();
+      await openChaseManagementTab();
+
+      const row = within(
+        await screen.findByTestId(
+          getPerpsProChaseRowSelector('ETH', activeChase.handle, true),
+        ),
+      );
+      expect(
+        row.getByTestId(
+          getPerpsProChaseDistanceSelector('ETH', activeChase.handle, true),
+        ),
+      ).toHaveTextContent('0% / 0.05% max');
+      expect(row.getByText('Running · 0%')).toBeOnTheScreen();
+    },
+  );
+
+  itForPlatforms(
     'exposes the repriced limit value on the Chase key-value item',
     async () => {
       const repricedChase: ChaseOrder = {

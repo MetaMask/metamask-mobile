@@ -282,21 +282,28 @@ export const usePerpsTwapOrders = (
   currentIdentityKeyRef.current = identityKey;
   skipInitialFetchRef.current = skipInitialFetch;
 
+  const resetOrders = useCallback(
+    (isWaitingForData: boolean) => {
+      requestGenerationRef.current += 1;
+      inFlightFetchRef.current = null;
+      twapOrdersRef.current = [];
+      readFailureMessageRef.current = null;
+      unconfirmedProviderIdsRef.current = new Set();
+      streamRevisionRef.current = 0;
+      streamedOrderRevisionRef.current = new Map();
+      streamedProviderSnapshotRevisionRef.current = new Map();
+      setTwapOrders([]);
+      setResolvedIdentityKey(identityKey);
+      setIsLoading(isWaitingForData);
+      setIsRefreshing(false);
+      setError(null);
+    },
+    [identityKey],
+  );
+
   useEffect(() => {
     const lifecycleGeneration = ++lifecycleGenerationRef.current;
-    requestGenerationRef.current += 1;
-    inFlightFetchRef.current = null;
-    twapOrdersRef.current = [];
-    readFailureMessageRef.current = null;
-    unconfirmedProviderIdsRef.current = new Set();
-    streamRevisionRef.current = 0;
-    streamedOrderRevisionRef.current = new Map();
-    streamedProviderSnapshotRevisionRef.current = new Map();
-    setTwapOrders([]);
-    setResolvedIdentityKey(identityKey);
-    setIsLoading(!skipInitialFetchRef.current);
-    setIsRefreshing(false);
-    setError(null);
+    resetOrders(!skipInitialFetchRef.current);
 
     return () => {
       if (lifecycleGenerationRef.current === lifecycleGeneration) {
@@ -304,7 +311,7 @@ export const usePerpsTwapOrders = (
       }
       requestGenerationRef.current += 1;
     };
-  }, [identityKey]);
+  }, [resetOrders]);
 
   const fetchTwapOrders = useCallback(
     async (isRefresh = false): Promise<void> => {
@@ -466,6 +473,14 @@ export const usePerpsTwapOrders = (
     const lifecycleGeneration = lifecycleGenerationRef.current;
 
     const unsubscribe = Engine.context.PerpsController.subscribeToTwapOrders({
+      onReset: () => {
+        if (
+          currentIdentityKeyRef.current === identityKey &&
+          lifecycleGenerationRef.current === lifecycleGeneration
+        ) {
+          resetOrders(true);
+        }
+      },
       callback: (streamedOrders, isSnapshot = false) => {
         if (
           currentIdentityKeyRef.current !== identityKey ||
@@ -513,7 +528,7 @@ export const usePerpsTwapOrders = (
     });
 
     return unsubscribe;
-  }, [enableLiveUpdates, identityKey, isContextReady, provider]);
+  }, [enableLiveUpdates, identityKey, isContextReady, provider, resetOrders]);
 
   useEffect(() => {
     if (!enableLiveUpdates || !isContextReady || pauseLiveRestReconciliation) {

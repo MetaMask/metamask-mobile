@@ -107,6 +107,12 @@ export function usePerpsLiveAvailableToTrade({
         setIsInitialLoading(false);
         setIsUnavailable(false);
       },
+      onReset: () => {
+        if (!active) return;
+        setAvailableToTrade(null);
+        setIsInitialLoading(true);
+        setIsUnavailable(false);
+      },
       onError: (error) => {
         if (!active) {
           return;
