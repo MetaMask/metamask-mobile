@@ -125,9 +125,9 @@ const VbaAccountCreateError = ({
             `virtual_bank_account.account_create_error.${variant}.title`,
           )}
           bottomLabel={description}
-          titleProps={{ twClassName: 'text-center' }}
+          titleProps={{ className: 'text-center' }}
           titleWrapperProps={{ justifyContent: BoxJustifyContent.Center }}
-          bottomLabelProps={{ twClassName: 'text-center' }}
+          bottomLabelProps={{ className: 'text-center' }}
           bottomLabelWrapperProps={{
             justifyContent: BoxJustifyContent.Center,
           }}
