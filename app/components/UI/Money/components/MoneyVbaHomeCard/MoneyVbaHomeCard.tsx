@@ -52,11 +52,20 @@ import {
 } from './MoneyVbaHomeCardConfig';
 import { MONEY_VBA_HOME_CARD_TEST_IDS } from './MoneyVbaHomeCard.testIds';
 import MoneyVbaHomeCardHeroAnimation from './MoneyVbaHomeCardHeroAnimation';
+import VbaModuleAnimation from '../VbaModuleAnimation';
+
+const HERO_HEIGHT = 185;
+/**
+ * The hero art keeps the size it was designed at (the card is half the old
+ * 658 x 370 artboard). The artboard is now larger than the card and draws past
+ * it, so `heroContainer` crops it with the rounded corners.
+ */
+const HERO_ARTBOARD_SCALE = 0.5;
 
 const styles = StyleSheet.create({
   heroContainer: {
     alignSelf: 'stretch',
-    height: 185,
+    height: HERO_HEIGHT,
     borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
@@ -302,6 +311,40 @@ const MoneyVbaHomeCard = ({
     </ButtonBase>
   );
 
+  let hero: React.ReactNode;
+  if (config.hasVbaModuleHero) {
+    hero = (
+      <VbaModuleAnimation
+        mode="banner"
+        height={HERO_HEIGHT}
+        artboardScale={HERO_ARTBOARD_SCALE}
+        fallback={config.heroArt.source}
+        fallbackSize={{
+          width: config.heroArt.width,
+          height: config.heroArt.height,
+        }}
+      />
+    );
+  } else if (config.heroAnimation) {
+    hero = (
+      <MoneyVbaHomeCardHeroAnimation
+        animation={config.heroAnimation}
+        fallback={config.heroArt}
+      />
+    );
+  } else {
+    hero = (
+      <Image
+        source={config.heroArt.source}
+        style={{
+          width: config.heroArt.width,
+          height: config.heroArt.height,
+        }}
+        resizeMode="contain"
+      />
+    );
+  }
+
   return (
     <Box
       testID={testIds.CONTAINER}
@@ -314,21 +357,7 @@ const MoneyVbaHomeCard = ({
         angle={HERO_GRADIENT_ANGLE}
         style={styles.heroContainer}
       >
-        {config.heroAnimation ? (
-          <MoneyVbaHomeCardHeroAnimation
-            animation={config.heroAnimation}
-            fallback={config.heroArt}
-          />
-        ) : (
-          <Image
-            source={config.heroArt.source}
-            style={{
-              width: config.heroArt.width,
-              height: config.heroArt.height,
-            }}
-            resizeMode="contain"
-          />
-        )}
+        {hero}
       </LinearGradient>
       <Box twClassName="gap-1 py-4">
         <MarketingMomentTitle
