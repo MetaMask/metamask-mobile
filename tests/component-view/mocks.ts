@@ -244,6 +244,7 @@ jest.mock('../../app/core/Engine', () => {
       AuthenticationController: {
         getBearerToken: jest.fn().mockResolvedValue('mock-bearer-token'),
         getSessionProfile: jest.fn().mockResolvedValue(undefined),
+        getProfileAccounts: jest.fn().mockResolvedValue([]),
         // Real MFA kit (`useMfa` → AuthenticationController). Defaults match a
         // profile with no credential and no verification session.
         refreshEnrolledCredentials: jest.fn().mockResolvedValue([]),

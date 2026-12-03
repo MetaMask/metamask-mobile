@@ -1889,6 +1889,7 @@
     },
     "follow": "Follow",
     "following": "Following",
+    "unsupported_accounts": "Unsupported",
     "share_link": {
       "profile_title": "{{trader}} on MetaMask",
       "profile_description": "See {{trader}}'s trades on MetaMask",

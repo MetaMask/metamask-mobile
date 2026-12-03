@@ -65,6 +65,9 @@ const accountFor = (
 const renderList = (
   accounts: LinkableSocialAccount[],
   onSelect: jest.Mock = jest.fn(),
+  unsupportedSection?: React.ComponentProps<
+    typeof SocialAccountSectionList
+  >['unsupportedSection'],
 ): jest.Mock => {
   renderWithProvider(
     <SocialAccountSectionList
@@ -72,6 +75,7 @@ const renderList = (
       onSelect={onSelect}
       rowTestIdPrefix={ROW_PREFIX}
       selectedAccountId={accounts[0]?.id}
+      unsupportedSection={unsupportedSection}
     />,
     {
       state: {
@@ -146,5 +150,31 @@ describe('SocialAccountSectionList', () => {
     );
     expect(onSelect).toHaveBeenCalledWith(account);
     expect(screen.queryByTestId(AccountCellIds.MENU)).not.toBeOnTheScreen();
+  });
+
+  it('lists unsupported rows last under their title as disabled rows', () => {
+    const supported = accountFor(groupA, 'Wallet A', 'account-a');
+    const unsupported = accountFor(groupB, 'Wallet A', 'account-b');
+    const onSelect = renderList([supported], jest.fn(), {
+      title: 'Unsupported',
+      accounts: [unsupported],
+    });
+
+    const unsupportedRow = screen.getByTestId(`${ROW_PREFIX}-account-b`);
+    fireEvent.press(unsupportedRow);
+
+    expect(screen.getByText('Unsupported')).toBeOnTheScreen();
+    expect(unsupportedRow).toHaveTextContent('Account B');
+    expect(unsupportedRow).toBeDisabled();
+    expect(onSelect).not.toHaveBeenCalled();
+  });
+
+  it('leaves out the unsupported title when there are no unsupported rows', () => {
+    renderList([accountFor(groupA, 'Wallet A', 'account-a')], jest.fn(), {
+      title: 'Unsupported',
+      accounts: [],
+    });
+
+    expect(screen.queryByText('Unsupported')).not.toBeOnTheScreen();
   });
 });

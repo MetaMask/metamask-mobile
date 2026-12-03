@@ -42,6 +42,8 @@ const styles = StyleSheet.create({
 
 interface LinkedAccountPickerProps {
   accounts: LinkableSocialAccount[];
+  /** Listed at the bottom of the sheet, dimmed, and not selectable. */
+  unsupportedAccounts?: LinkableSocialAccount[];
   selectedAccountId: string | null;
   shareTradingActivity: boolean;
   onSelect: (account: LinkableSocialAccount) => void;
@@ -55,6 +57,7 @@ interface LinkedAccountPickerProps {
  */
 const LinkedAccountPicker: React.FC<LinkedAccountPickerProps> = ({
   accounts,
+  unsupportedAccounts = [],
   selectedAccountId,
   shareTradingActivity,
   onSelect,
@@ -237,6 +240,12 @@ const LinkedAccountPicker: React.FC<LinkedAccountPickerProps> = ({
                         SocialProfileOnboardingSelectorsIDs.ACCOUNT_ROW
                       }
                       selectedAccountId={selectedAccount?.id}
+                      unsupportedSection={{
+                        title: strings(
+                          'social_leaderboard.unsupported_accounts',
+                        ),
+                        accounts: unsupportedAccounts,
+                      }}
                     />
                   </ScrollView>
                 </BottomSheetDialog>

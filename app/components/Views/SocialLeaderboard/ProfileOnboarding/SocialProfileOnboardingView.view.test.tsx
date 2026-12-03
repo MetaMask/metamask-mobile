@@ -309,6 +309,29 @@ const signIn = () => {
     .mockResolvedValue(SIGNED_IN_SESSION);
 };
 
+const FIRST_ONBOARDING_EVM_ADDRESS =
+  '0x0000000000000000000000000000000000000001';
+
+/** Only the given addresses have proof of ownership on the auth API. */
+const verifyProfileAccounts = (...verifiedAddresses: string[]) => {
+  jest
+    .mocked(Engine.context.AuthenticationController.getProfileAccounts)
+    .mockReset();
+  jest
+    .mocked(Engine.context.AuthenticationController.getProfileAccounts)
+    .mockResolvedValue(
+      [FIRST_ONBOARDING_EVM_ADDRESS, SECOND_ONBOARDING_EVM_ACCOUNT.address].map(
+        (account) => ({
+          account,
+          created_at: '2026-01-01T00:00:00Z',
+          updated_at: '2026-01-01T00:00:00Z',
+          profile_id: 'signed-in-profile',
+          verified: verifiedAddresses.includes(account),
+        }),
+      ),
+    );
+};
+
 const signOut = () => {
   jest
     .mocked(Engine.context.AuthenticationController.getSessionProfile)
@@ -469,6 +492,10 @@ const restoreProfileControllerMocks = () => {
     .mocked(Engine.context.AuthenticationController.getSessionProfile)
     .mockReset();
   signIn();
+  verifyProfileAccounts(
+    FIRST_ONBOARDING_EVM_ADDRESS,
+    SECOND_ONBOARDING_EVM_ACCOUNT.address,
+  );
   jest
     .mocked(Engine.context.ProfileController.fetchAndUpdateProfile)
     .mockReset();
@@ -2293,6 +2320,114 @@ describe('SocialProfileOnboardingView', () => {
         linked_addresses: [`eip155:1:${SECOND_ONBOARDING_EVM_ACCOUNT.address}`],
       }),
     );
+  });
+
+  it('lists an unverified account under Unsupported and links the verified one', async () => {
+    verifyProfileAccounts(SECOND_ONBOARDING_EVM_ACCOUNT.address);
+    await renderOnboarding([{ name: Routes.HOME_TABS }], {
+      includeSecondEvmAccount: true,
+    });
+
+    fireEvent.press(
+      screen.getByTestId(
+        SocialProfileOnboardingSelectorsIDs.CREATE_MANUALLY_BUTTON,
+      ),
+    );
+    await continueFromUsername();
+    fireEvent.press(
+      screen.getByTestId(SocialProfileOnboardingSelectorsIDs.CONTINUE_BUTTON),
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('Account 2')).toBeOnTheScreen();
+    });
+    fireEvent.press(
+      screen.getByTestId(SocialProfileOnboardingSelectorsIDs.ACCOUNT_SELECTOR),
+    );
+    await waitFor(() => {
+      expect(screen.getByText('Unsupported')).toBeOnTheScreen();
+    });
+    const unverifiedRow = screen.getByTestId(
+      `${SocialProfileOnboardingSelectorsIDs.ACCOUNT_ROW}-acc-1`,
+    );
+    expect(unverifiedRow).toHaveTextContent('Account 1');
+    expect(unverifiedRow).toBeDisabled();
+
+    fireEvent.press(unverifiedRow);
+    expect(screen.getByText('Unsupported')).toBeOnTheScreen();
+    fireEvent.press(
+      screen.getByTestId(
+        `${SocialProfileOnboardingSelectorsIDs.ACCOUNT_ROW}-${SECOND_ONBOARDING_EVM_ACCOUNT.id}`,
+      ),
+    );
+    await waitFor(() => {
+      expect(screen.queryByText('Unsupported')).not.toBeOnTheScreen();
+    });
+    fireEvent.press(
+      screen.getByTestId(SocialProfileOnboardingSelectorsIDs.CONTINUE_BUTTON),
+    );
+    await leaveReadyStep();
+
+    expect(Engine.context.ProfileController.createProfile).toHaveBeenCalledWith(
+      expect.objectContaining({
+        linked_addresses: [`eip155:1:${SECOND_ONBOARDING_EVM_ACCOUNT.address}`],
+      }),
+    );
+  });
+
+  it('keeps continue disabled when no account is verified', async () => {
+    verifyProfileAccounts();
+    await renderOnboarding();
+
+    fireEvent.press(
+      screen.getByTestId(
+        SocialProfileOnboardingSelectorsIDs.CREATE_MANUALLY_BUTTON,
+      ),
+    );
+    await continueFromUsername();
+    fireEvent.press(
+      screen.getByTestId(SocialProfileOnboardingSelectorsIDs.CONTINUE_BUTTON),
+    );
+
+    await waitFor(() => {
+      expect(
+        screen.getByTestId(SocialProfileOnboardingSelectorsIDs.ACCOUNT_STEP),
+      ).toBeOnTheScreen();
+    });
+    expect(continueDisabled()).toBe(true);
+    fireEvent.press(
+      screen.getByTestId(SocialProfileOnboardingSelectorsIDs.ACCOUNT_SELECTOR),
+    );
+    await waitFor(() => {
+      expect(screen.getByText('Unsupported')).toBeOnTheScreen();
+    });
+    expect(
+      screen.getByTestId(
+        `${SocialProfileOnboardingSelectorsIDs.ACCOUNT_ROW}-acc-1`,
+      ),
+    ).toBeDisabled();
+  });
+
+  it('keeps every account selectable when the profile accounts request fails', async () => {
+    jest
+      .mocked(Engine.context.AuthenticationController.getProfileAccounts)
+      .mockRejectedValue(new Error('auth api unavailable'));
+    await renderOnboarding();
+
+    await openAccountStep();
+    fireEvent.press(
+      screen.getByTestId(SocialProfileOnboardingSelectorsIDs.ACCOUNT_SELECTOR),
+    );
+
+    await waitFor(() => {
+      expect(
+        screen.getByTestId(
+          `${SocialProfileOnboardingSelectorsIDs.ACCOUNT_ROW}-acc-1`,
+        ),
+      ).not.toBeDisabled();
+    });
+    expect(screen.queryByText('Unsupported')).not.toBeOnTheScreen();
+    expect(continueDisabled()).toBe(false);
   });
 
   it('disables continue when the linked account leaves the profile', async () => {

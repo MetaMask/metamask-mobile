@@ -116,6 +116,7 @@ import {
   useLinkableSocialAccounts,
   type LinkableSocialAccount,
 } from '../hooks/useLinkableSocialAccounts';
+import { useVerifiedSocialAccounts } from '../hooks/useVerifiedSocialAccounts';
 import { lookUpExistingSocialProfile } from '../hooks/lookUpExistingSocialProfile';
 import ProfileAvatarPicker from './ProfileAvatarPicker';
 import {
@@ -595,7 +596,7 @@ const SocialProfileOnboardingView: React.FC = () => {
     () => ({ top: 0, bottom: 0, left: insets.left, right: insets.right }),
     [insets.left, insets.right],
   );
-  const accounts = useLinkableSocialAccounts();
+  const linkableAccounts = useLinkableSocialAccounts();
   const { playSelection } = useHaptics();
   const {
     profile: controllerProfile,
@@ -606,6 +607,12 @@ const SocialProfileOnboardingView: React.FC = () => {
     fetchAndUpdateProfile,
   } = useProfileController();
   const isTermsOnlyRoute = route.params?.termsOnly === true;
+  // The Profile API only links addresses with proof of ownership, so only
+  // verified rows can be selected or written.
+  const { verifiedAccounts: accounts, unverifiedAccounts } =
+    useVerifiedSocialAccounts(linkableAccounts, {
+      enabled: !isTermsOnlyRoute,
+    });
   const openPendingSocialPreviewTarget = useOpenPendingSocialPreviewTarget();
   // A trader preview link is only opened by this onboarding run. Leaving
   // without finishing drops it, so a later onboarding is not redirected.
@@ -1910,6 +1917,7 @@ const SocialProfileOnboardingView: React.FC = () => {
                   </OnboardingTitle>
                   <LinkedAccountPicker
                     accounts={accounts}
+                    unsupportedAccounts={unverifiedAccounts}
                     selectedAccountId={draft.linkedAccountId}
                     shareTradingActivity={draft.shareTradingActivity}
                     onShareTradingActivityChange={(enabled) => {
