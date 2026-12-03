@@ -195,7 +195,7 @@ const SpendingLimit: React.FC<SpendingLimitProps> = ({ route }) => {
     fallbackRequestIdRef.current += 1;
     setLoadTimedOut(false);
     setFallbackStatus('idle');
-    refetchCardHomeData();
+    void refetchCardHomeData();
   }, [refetchCardHomeData]);
 
   const {

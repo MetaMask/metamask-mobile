@@ -2582,9 +2582,6 @@
     }
   },
   "app/components/UI/Card/Views/ContactDetails/ContactDetails.tsx": {
-    "typescript/no-floating-promises": {
-      "count": 1
-    },
     "typescript/no-misused-promises": {
       "count": 3
     },
@@ -2675,9 +2672,6 @@
     }
   },
   "app/components/UI/Card/Views/SpendingLimit/SpendingLimit.tsx": {
-    "typescript/no-floating-promises": {
-      "count": 1
-    },
     "typescript/no-misused-promises": {
       "count": 1
     },
@@ -2909,9 +2903,6 @@
     }
   },
   "app/components/UI/Card/components/Onboarding/ImmersveFundingApproval.tsx": {
-    "typescript/no-floating-promises": {
-      "count": 2
-    },
     "typescript/prefer-optional-chain": {
       "count": 1
     },
@@ -2990,7 +2981,7 @@
   },
   "app/components/UI/Card/components/Onboarding/PhysicalAddress.tsx": {
     "typescript/no-floating-promises": {
-      "count": 7
+      "count": 1
     },
     "typescript/no-misused-promises": {
       "count": 1

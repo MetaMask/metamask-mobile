@@ -124,7 +124,7 @@ const ContactDetails = () => {
         )
         .build(),
     );
-    loadContactDetails();
+    void loadContactDetails();
   }, [activeProviderId, createEventBuilder, loadContactDetails, trackEvent]);
 
   useEffect(() => {
