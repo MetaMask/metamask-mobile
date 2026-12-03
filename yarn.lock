@@ -9307,6 +9307,41 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@lodev09/react-native-true-sheet@npm:~4.1.2":
+  version: 4.1.2
+  resolution: "@lodev09/react-native-true-sheet@npm:4.1.2"
+  peerDependencies:
+    "@radix-ui/react-dialog": ">=1"
+    "@radix-ui/react-presence": ">=1"
+    "@react-navigation/native": ">=7.3.0"
+    expo-router: ">=57.0.0"
+    react: "*"
+    react-dom: "*"
+    react-native: ">=0.82.0"
+    react-native-reanimated: ">=4.1.0"
+    react-native-worklets: ">=0.5.0"
+    standard-navigation: ">=0.0.9"
+  peerDependenciesMeta:
+    "@radix-ui/react-dialog":
+      optional: true
+    "@radix-ui/react-presence":
+      optional: true
+    "@react-navigation/native":
+      optional: true
+    expo-router:
+      optional: true
+    react-dom:
+      optional: true
+    react-native-reanimated:
+      optional: true
+    react-native-worklets:
+      optional: true
+    standard-navigation:
+      optional: true
+  checksum: 10/0fc29ada174374ee6b33c5975f091c2cb699429b12da4dc1b8b816ff0a9b722b3ca2b35c8cee99ab9985ab5969e5555e467c2f8636a10f845a28e992b9f8a234
+  languageName: node
+  linkType: hard
+
 "@mantine/core@npm:^7.8.0":
   version: 7.8.0
   resolution: "@mantine/core@npm:7.8.0"
@@ -9385,6 +9420,91 @@ __metadata:
     "@types/react": ">=16"
     react: ">=16"
   checksum: 10/52a740e2f37761694fa94d4704b7825084b4055616a95c8b8f4c1676190d399ddc5cdbb399ffc45b550beecd30497a7224c2e5b05bf43ecb668c7473641037d1
+  languageName: node
+  linkType: hard
+
+"@metamask-previews/design-system-react-native@npm:0.60.1-preview-513c8dd":
+  version: 0.60.1-preview-513c8dd
+  resolution: "@metamask-previews/design-system-react-native@npm:0.60.1-preview-513c8dd"
+  dependencies:
+    "@metamask-previews/design-system-shared": "npm:0.48.0-preview-513c8dd"
+    react-native-jazzicon: "npm:^0.1.2"
+  peerDependencies:
+    "@lodev09/react-native-true-sheet": ^4.0.0
+    "@metamask/design-system-twrnc-preset": ^0.14.0
+    "@metamask/design-tokens": ^13.0.0
+    "@metamask/utils": ^11.12.1
+    expo-image: ">=3.0.0"
+    lodash: ^4.17.21
+    react: ">=18.2.0"
+    react-native: ">=0.82.0"
+    react-native-gesture-handler: ">=2.25.0"
+    react-native-reanimated: ">=4.2.0"
+    react-native-safe-area-context: ">=5.0.0"
+    react-native-worklets: ">=0.7.4"
+  checksum: 10/435aa8d317f7b1a877d012d7d8dd65523755953cdc5235aeb94a77ca9ad7a2e88297fd2c5a9ec51369fd98c6ba2485d747a11ed8c534e8590bfcc7b0c03305f0
+  languageName: node
+  linkType: hard
+
+"@metamask-previews/design-system-react-native@patch:@metamask-previews/design-system-react-native@npm%3A0.60.1-preview-513c8dd#~/.yarn/patches/@metamask-previews-design-system-react-native-npm-0.60.1-preview-513c8dd-c685a16d35.patch":
+  version: 0.60.1-preview-513c8dd
+  resolution: "@metamask-previews/design-system-react-native@patch:@metamask-previews/design-system-react-native@npm%3A0.60.1-preview-513c8dd#~/.yarn/patches/@metamask-previews-design-system-react-native-npm-0.60.1-preview-513c8dd-c685a16d35.patch::version=0.60.1-preview-513c8dd&hash=87217f"
+  dependencies:
+    "@metamask-previews/design-system-shared": "npm:0.48.0-preview-513c8dd"
+    react-native-jazzicon: "npm:^0.1.2"
+  peerDependencies:
+    "@lodev09/react-native-true-sheet": ^4.0.0
+    "@metamask/design-system-twrnc-preset": ^0.14.0
+    "@metamask/design-tokens": ^13.0.0
+    "@metamask/utils": ^11.12.1
+    expo-image: ">=3.0.0"
+    lodash: ^4.17.21
+    react: ">=18.2.0"
+    react-native: ">=0.82.0"
+    react-native-gesture-handler: ">=2.25.0"
+    react-native-reanimated: ">=4.2.0"
+    react-native-safe-area-context: ">=5.0.0"
+    react-native-worklets: ">=0.7.4"
+  checksum: 10/61ee41e452ac2a6402acf16bfaddbf7992af2c5f4ef58643adfaa32b5c5dad7d64045fa082c27d8430761c4ed7a2b9cc4efdce2da127b051fa51cdc417777c06
+  languageName: node
+  linkType: hard
+
+"@metamask-previews/design-system-shared@npm:0.48.0-preview-513c8dd, @metamask/design-system-shared@npm:@metamask-previews/design-system-shared@0.48.0-preview-513c8dd":
+  version: 0.48.0-preview-513c8dd
+  resolution: "@metamask-previews/design-system-shared@npm:0.48.0-preview-513c8dd"
+  dependencies:
+    "@metamask/utils": "npm:^11.12.1"
+  peerDependencies:
+    react: ^17.0.0 || ^18.0.0 || ^19.0.0
+  checksum: 10/3c0c158e5ac1bef33110076f6cf0ae3b97b93d1bb9ceab1d0f39b03d0bb4f8d03ac23bdece3199d7fd21af7b3b82f2cb1cead931b7027dbaeaf456d56f975da6
+  languageName: node
+  linkType: hard
+
+"@metamask-previews/design-system-twrnc-preset@npm:0.14.0-preview-513c8dd, @metamask/design-system-twrnc-preset@npm:@metamask-previews/design-system-twrnc-preset@0.14.0-preview-513c8dd":
+  version: 0.14.0-preview-513c8dd
+  resolution: "@metamask-previews/design-system-twrnc-preset@npm:0.14.0-preview-513c8dd"
+  dependencies:
+    twrnc: "npm:^4.5.1"
+  peerDependencies:
+    "@metamask/design-tokens": ^13.0.0
+    react: ">=18.2.0"
+  checksum: 10/522db6bb98a617eb2d9eb8e411ae43982cf10c48c848228ab0b1ce835d5cc3ce7885a052f42b7af0f23c68a24a507eda1f60a723e2e8ba70d2aeac3931284b80
+  languageName: node
+  linkType: hard
+
+"@metamask-previews/design-tokens@npm:13.0.0-preview-513c8dd, @metamask/design-tokens@npm:@metamask-previews/design-tokens@13.0.0-preview-513c8dd":
+  version: 13.0.0-preview-513c8dd
+  resolution: "@metamask-previews/design-tokens@npm:13.0.0-preview-513c8dd"
+  checksum: 10/8f904924b7c43d565cd09bfb23ce85dd19ad87cfe0c7c21998007e55a3dd9787de41cc6ce5ff7e81cbcd9f6e1091529dbf8659e58f141b2cc7aef7c5c7f13845
+  languageName: node
+  linkType: hard
+
+"@metamask-previews/eslint-plugin-design-tokens@npm:2.1.0-preview-513c8dd, @metamask/eslint-plugin-design-tokens@npm:@metamask-previews/eslint-plugin-design-tokens@2.1.0-preview-513c8dd":
+  version: 2.1.0-preview-513c8dd
+  resolution: "@metamask-previews/eslint-plugin-design-tokens@npm:2.1.0-preview-513c8dd"
+  peerDependencies:
+    eslint: ^9.1.0 || ^10.0.0
+  checksum: 10/df0565670732d9eccb8dc1a1f179e16358bbbf64de12c46f4719c883817a7fbdd00805d26b2455b6ae81503e3e51cae406326ed95d7672301e23b2bf6ea7103e
   languageName: node
   linkType: hard
 
@@ -10152,55 +10272,26 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@metamask/design-system-react-native@npm:^0.60.1":
-  version: 0.60.1
-  resolution: "@metamask/design-system-react-native@npm:0.60.1"
+"@metamask/design-system-react-native@patch:@metamask-previews/design-system-react-native@npm%3A0.60.1-preview-513c8dd#~/.yarn/patches/@metamask-previews-design-system-react-native-npm-0.60.1-preview-513c8dd-c685a16d35.patch":
+  version: 0.60.1-preview-513c8dd
+  resolution: "@metamask/design-system-react-native@patch:@metamask-previews/design-system-react-native@npm%3A0.60.1-preview-513c8dd#~/.yarn/patches/@metamask-previews-design-system-react-native-npm-0.60.1-preview-513c8dd-c685a16d35.patch::version=0.60.1-preview-513c8dd&hash=87217f"
   dependencies:
-    "@metamask/design-system-shared": "npm:^0.48.0"
+    "@metamask-previews/design-system-shared": "npm:0.48.0-preview-513c8dd"
     react-native-jazzicon: "npm:^0.1.2"
   peerDependencies:
+    "@lodev09/react-native-true-sheet": ^4.0.0
     "@metamask/design-system-twrnc-preset": ^0.14.0
     "@metamask/design-tokens": ^13.0.0
     "@metamask/utils": ^11.12.1
     expo-image: ">=3.0.0"
     lodash: ^4.17.21
     react: ">=18.2.0"
-    react-native: ">=0.76.0"
+    react-native: ">=0.82.0"
     react-native-gesture-handler: ">=2.25.0"
     react-native-reanimated: ">=4.2.0"
     react-native-safe-area-context: ">=5.0.0"
     react-native-worklets: ">=0.7.4"
-  checksum: 10/34ea41d5a4b8e6b21f44a7596b21ec26388ccc9f44f33a5305270efd4680e6f4711d802f54412651a76a6105f4341aa2ae6eabf937ccd87b4c62cd2189c83d10
-  languageName: node
-  linkType: hard
-
-"@metamask/design-system-shared@npm:^0.48.0":
-  version: 0.48.0
-  resolution: "@metamask/design-system-shared@npm:0.48.0"
-  dependencies:
-    "@metamask/utils": "npm:^11.12.1"
-  peerDependencies:
-    react: ^17.0.0 || ^18.0.0 || ^19.0.0
-  checksum: 10/ba2a71d7c33232ab6610df9a71bb860d3a359f137ccc787929208ec5da0f27e1bfcf22ead90eb2470a956334206dc1b4e45681a299396e1085fd05e32723190e
-  languageName: node
-  linkType: hard
-
-"@metamask/design-system-twrnc-preset@npm:^0.14.0":
-  version: 0.14.0
-  resolution: "@metamask/design-system-twrnc-preset@npm:0.14.0"
-  dependencies:
-    twrnc: "npm:^4.5.1"
-  peerDependencies:
-    "@metamask/design-tokens": ^13.0.0
-    react: ">=18.2.0"
-  checksum: 10/32a7703be278070baaf98679c951a10cde7a8dd21c75a3fc4939e50cc0771c5a1f94383362d97aa5eb7beaaac10bebbb64db7d7c578c8d8729e2378a4697d920
-  languageName: node
-  linkType: hard
-
-"@metamask/design-tokens@npm:^13.0.0":
-  version: 13.0.0
-  resolution: "@metamask/design-tokens@npm:13.0.0"
-  checksum: 10/5b88c001a486a200dee6f50b33957b24a66cbaf56b7b297c85a99ae4e792d966db0654a8f4321a91c0b3452b9ed3ad4f29845ba7b90e3d702ce65be9037fc3dc
+  checksum: 10/23336edf4c2afa002148f2ab53ca532c517ea6b2d66f5f8bf09146a733c21791890ba92471b8125f34579ff0a112721a36bde87d684c122e9ef8588a403f4472
   languageName: node
   linkType: hard
 
@@ -10312,15 +10403,6 @@ __metadata:
     eslint-plugin-promise: ^7.1.0
     prettier: ^3.3.3
   checksum: 10/b6d9c0a1573c46d62b41cf83f0eff226dd291f604441be7ed7a3f78aa4c173c2e805548626392452b572655e17261ce7da3227e2681b34a0e28dc9e8856c56ec
-  languageName: node
-  linkType: hard
-
-"@metamask/eslint-plugin-design-tokens@npm:^2.0.1":
-  version: 2.0.1
-  resolution: "@metamask/eslint-plugin-design-tokens@npm:2.0.1"
-  peerDependencies:
-    eslint: ^9.0.0
-  checksum: 10/22066a9a087fb3e11cf4a21d0e89c70451acb8edacb9aaf68c64cc8d4c7fd460a95b009b123614bc5aaee41e0434ff8605bd1793c430ab96dce57877ca1031f1
   languageName: node
   linkType: hard
 
@@ -38879,7 +38961,13 @@ __metadata:
     "@ledgerhq/device-transport-kit-react-native-ble": "npm:^1.3.0"
     "@ledgerhq/hw-app-eth": "npm:^6.42.0"
     "@ledgerhq/react-native-hw-transport-ble": "npm:^6.37.0"
+    "@lodev09/react-native-true-sheet": "npm:~4.1.2"
     "@margelo/hermes-profile-transformer": "npm:^0.0.10"
+    "@metamask-previews/design-system-react-native": "patch:@metamask-previews/design-system-react-native@npm%3A0.60.1-preview-513c8dd#~/.yarn/patches/@metamask-previews-design-system-react-native-npm-0.60.1-preview-513c8dd-c685a16d35.patch"
+    "@metamask-previews/design-system-shared": "npm:0.48.0-preview-513c8dd"
+    "@metamask-previews/design-system-twrnc-preset": "npm:0.14.0-preview-513c8dd"
+    "@metamask-previews/design-tokens": "npm:13.0.0-preview-513c8dd"
+    "@metamask-previews/eslint-plugin-design-tokens": "npm:2.1.0-preview-513c8dd"
     "@metamask/abi-utils": "npm:^3.0.0"
     "@metamask/account-api": "npm:^2.0.0"
     "@metamask/account-tree-controller": "npm:^11.2.0"
@@ -38915,9 +39003,10 @@ __metadata:
     "@metamask/cryptography": "npm:^1.1.2"
     "@metamask/delegation-controller": "npm:^4.0.0"
     "@metamask/delegation-deployments": "npm:^2.1.0"
-    "@metamask/design-system-react-native": "npm:^0.60.1"
-    "@metamask/design-system-twrnc-preset": "npm:^0.14.0"
-    "@metamask/design-tokens": "npm:^13.0.0"
+    "@metamask/design-system-react-native": "patch:@metamask-previews/design-system-react-native@npm%3A0.60.1-preview-513c8dd#~/.yarn/patches/@metamask-previews-design-system-react-native-npm-0.60.1-preview-513c8dd-c685a16d35.patch"
+    "@metamask/design-system-shared": "npm:@metamask-previews/design-system-shared@0.48.0-preview-513c8dd"
+    "@metamask/design-system-twrnc-preset": "npm:@metamask-previews/design-system-twrnc-preset@0.14.0-preview-513c8dd"
+    "@metamask/design-tokens": "npm:@metamask-previews/design-tokens@13.0.0-preview-513c8dd"
     "@metamask/device-mcp": "npm:^0.9.0"
     "@metamask/earn-controller": "npm:^13.1.0"
     "@metamask/eip-5792-middleware": "npm:^4.1.1"
@@ -38925,7 +39014,7 @@ __metadata:
     "@metamask/ens-resolver-snap": "npm:^1.2.0"
     "@metamask/eslint-config": "npm:15.0.1"
     "@metamask/eslint-config-typescript": "npm:15.0.1"
-    "@metamask/eslint-plugin-design-tokens": "npm:^2.0.1"
+    "@metamask/eslint-plugin-design-tokens": "npm:@metamask-previews/eslint-plugin-design-tokens@2.1.0-preview-513c8dd"
     "@metamask/eth-hd-keyring": "npm:^16.0.0"
     "@metamask/eth-json-rpc-filters": "npm:^9.0.0"
     "@metamask/eth-json-rpc-middleware": "npm:^26.0.1"
