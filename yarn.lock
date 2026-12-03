@@ -20504,7 +20504,7 @@ __metadata:
 
 "@tommasini/react-native-scrollable-tab-view@patch:@tommasini/react-native-scrollable-tab-view@npm%3A1.1.1#~/.yarn/patches/@tommasini-react-native-scrollable-tab-view-npm-1.1.1-153a9df479.patch":
   version: 1.1.1
-  resolution: "@tommasini/react-native-scrollable-tab-view@patch:@tommasini/react-native-scrollable-tab-view@npm%3A1.1.1#~/.yarn/patches/@tommasini-react-native-scrollable-tab-view-npm-1.1.1-153a9df479.patch::version=1.1.1&hash=bfcea5"
+  resolution: "@tommasini/react-native-scrollable-tab-view@patch:@tommasini/react-native-scrollable-tab-view@npm%3A1.1.1#~/.yarn/patches/@tommasini-react-native-scrollable-tab-view-npm-1.1.1-153a9df479.patch::version=1.1.1&hash=064834"
   dependencies:
     "@react-native-community/viewpager": "npm:3.3.0"
     create-react-class: "npm:^15.6.2"
@@ -20513,7 +20513,7 @@ __metadata:
     react-timer-mixin: "npm:^0.13.3"
   peerDependencies:
     react-native: ">=0.20.0"
-  checksum: 10/a9d6652f5e95aba8b8d30a24ff1b997bdae34479e9ac66b818b9cb8fab994b773dc329d0d535e2771f6b1550df53cef9f2b169e7cdf02a209c76b6dcb167bd4e
+  checksum: 10/a6144f563983b20e8021e3ce63a9336482172e4822b45ad737ca284f071d71eaad6c024ea5f03aebe4dceb20665afec134bb7fdbd04619efdbc46de4c68bc2a4
   languageName: node
   linkType: hard
 
@@ -39322,7 +39322,7 @@ __metadata:
     react-native-reanimated-carousel: "npm:5.2.2"
     react-native-release-profiler: "npm:^0.4.4"
     react-native-render-html: "npm:^6.3.4"
-    react-native-reorderable-list: "npm:^0.18.1"
+    react-native-reorderable-list: "patch:react-native-reorderable-list@npm%3A0.18.1#~/.yarn/patches/react-native-reorderable-list-npm-0.18.1.patch"
     react-native-safe-area-context: "npm:~5.8.0"
     react-native-screens: "patch:react-native-screens@npm%3A4.27.0#~/.yarn/patches/react-native-screens-npm-4.27.0-78335f53c6.patch"
     react-native-sensors: "patch:react-native-sensors@npm%3A5.3.0#~/.yarn/patches/react-native-sensors-npm-5.3.0-318d1d324d.patch"
@@ -39332,7 +39332,7 @@ __metadata:
     react-native-step-indicator: "npm:^1.0.3"
     react-native-svg: "npm:15.15.5"
     react-native-svg-asset-plugin: "npm:^0.5.0"
-    react-native-svg-charts: "npm:^5.4.0"
+    react-native-svg-charts: "patch:react-native-svg-charts@npm%3A5.4.0#~/.yarn/patches/react-native-svg-charts-npm-5.4.0.patch"
     react-native-svg-transformer: "npm:^1.5.3"
     react-native-tab-view: "npm:4.3.4"
     react-native-tcp-socket: "npm:^6.3.0"
@@ -45874,7 +45874,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"react-native-reorderable-list@npm:^0.18.1":
+"react-native-reorderable-list@npm:0.18.1":
   version: 0.18.1
   resolution: "react-native-reorderable-list@npm:0.18.1"
   peerDependencies:
@@ -45883,6 +45883,18 @@ __metadata:
     react-native-gesture-handler: ">=2.12.0"
     react-native-reanimated: ">=3.12.0"
   checksum: 10/5a97898c7e790dfb8b563742b596cd8a0705d97f261d634465e7ec03c5ceda49690f814744cd7d78d003f1cd857adf8f6189684a97035e6a0ad781445f09d115
+  languageName: node
+  linkType: hard
+
+"react-native-reorderable-list@patch:react-native-reorderable-list@npm%3A0.18.1#~/.yarn/patches/react-native-reorderable-list-npm-0.18.1.patch":
+  version: 0.18.1
+  resolution: "react-native-reorderable-list@patch:react-native-reorderable-list@npm%3A0.18.1#~/.yarn/patches/react-native-reorderable-list-npm-0.18.1.patch::version=0.18.1&hash=497fcf"
+  peerDependencies:
+    react: "*"
+    react-native: "*"
+    react-native-gesture-handler: ">=2.12.0"
+    react-native-reanimated: ">=3.12.0"
+  checksum: 10/e082ad8e39d99f87994b4e97425860a58d1cfa524a269dc408853114cb9c329877bf53289094c57892a79319053145e99e6da5183e6feebae5896549927ae66a
   languageName: node
   linkType: hard
 
@@ -46003,7 +46015,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"react-native-svg-charts@npm:^5.4.0":
+"react-native-svg-charts@npm:5.4.0":
   version: 5.4.0
   resolution: "react-native-svg-charts@npm:5.4.0"
   dependencies:
@@ -46017,6 +46029,23 @@ __metadata:
     react-native: ">=0.46.0"
     react-native-svg: ^6.2.1||^7.0.3
   checksum: 10/ca7245533d08c0f5e461493e02e1cc4c9db2b0ca6421be82924f610f27f7361196ad71a41dd14aac2523a0cebbf843de8ed976b22d1f736f499021392cfbe3ab
+  languageName: node
+  linkType: hard
+
+"react-native-svg-charts@patch:react-native-svg-charts@npm%3A5.4.0#~/.yarn/patches/react-native-svg-charts-npm-5.4.0.patch":
+  version: 5.4.0
+  resolution: "react-native-svg-charts@patch:react-native-svg-charts@npm%3A5.4.0#~/.yarn/patches/react-native-svg-charts-npm-5.4.0.patch::version=5.4.0&hash=ee6948"
+  dependencies:
+    d3-array: "npm:^1.2.0"
+    d3-interpolate-path: "npm:2.0.0"
+    d3-scale: "npm:^1.0.6"
+    d3-shape: "npm:^1.0.6"
+    prop-types: "npm:^15.6.0"
+  peerDependencies:
+    react: ">=16.0.0-alpha.12"
+    react-native: ">=0.46.0"
+    react-native-svg: ^6.2.1||^7.0.3
+  checksum: 10/9763e7724c4ebf9205d7f9f4be868cdf9448c78bc752c8a79d3f2f0c451b7918ee36264ff6f537440783be0caf9a3a637457e4df0eeeb19fc0a032a5664ff0ae
   languageName: node
   linkType: hard
 
