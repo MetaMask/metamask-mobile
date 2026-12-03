@@ -416,34 +416,36 @@ describe('VbaOnboardingLoading', () => {
       );
     });
 
-    it('routes an existing customer with no local record from the splash after Get started', async () => {
-      const completeSnapshot = {
-        ...EMPTY_VBA_ONBOARDING_SNAPSHOT,
-        sessionExists: true,
-        vendorDisclaimersComplete: true,
-        sessionDisclaimersComplete: true,
-        kycStatus: 'approved' as const,
-        autorampStatus: 'ready' as const,
-      };
-      mockResolve.mockResolvedValue({
+    it('routes an existing customer with no local record from the splash once status resolves', async () => {
+      let finish: (
+        value: Awaited<ReturnType<typeof resolveVbaOnboarding>>,
+      ) => void = () => undefined;
+      mockResolve.mockReturnValue(
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+      );
+      const { getByTestId, queryByTestId } = renderLoading();
+      expect(getByTestId(VbaSplashSelectorsIDs.CONTAINER)).toBeOnTheScreen();
+
+      finish({
         status: 'ready',
         destinationId: 'complete',
-        snapshot: completeSnapshot,
+        snapshot: {
+          ...EMPTY_VBA_ONBOARDING_SNAPSHOT,
+          sessionExists: true,
+          vendorDisclaimersComplete: true,
+          sessionDisclaimersComplete: true,
+          kycStatus: 'approved',
+          autorampStatus: 'ready',
+        },
       });
-      const { getByTestId, queryByTestId } = renderLoading();
-      await waitFor(() => {
-        expect(mockResolve).toHaveBeenCalledTimes(1);
-      });
-      expect(getByTestId(VbaSplashSelectorsIDs.CONTAINER)).toBeOnTheScreen();
-      expect(mockNavigateToDestination).not.toHaveBeenCalled();
-
-      fireEvent.press(getByTestId(VbaSplashSelectorsIDs.CTA_BUTTON));
 
       await waitFor(() => {
         expect(mockNavigateToDestination).toHaveBeenCalledWith(
           expect.anything(),
           'complete',
-          completeSnapshot,
+          expect.anything(),
         );
       });
       expect(
@@ -469,49 +471,22 @@ describe('VbaOnboardingLoading', () => {
       expect(mockNavigateToDestination).not.toHaveBeenCalled();
     });
 
-    it.each(['email', 'kycPending', 'identityVerified', 'error'] as const)(
-      'holds the %s destination on the splash until the user taps Get started',
-      async (destinationId) => {
-        mockResolve.mockResolvedValue({
-          status: 'ready',
-          destinationId,
-          snapshot: { ...EMPTY_VBA_ONBOARDING_SNAPSHOT },
-        });
-        const { getByTestId } = renderLoading();
-        await waitFor(() => {
-          expect(mockResolve).toHaveBeenCalledTimes(1);
-        });
-        expect(mockNavigateToDestination).not.toHaveBeenCalled();
-        expect(getByTestId(VbaSplashSelectorsIDs.CONTAINER)).toBeOnTheScreen();
-
-        fireEvent.press(getByTestId(VbaSplashSelectorsIDs.CTA_BUTTON));
-
-        await waitFor(() => {
-          expect(mockNavigateToDestination).toHaveBeenCalledWith(
-            expect.anything(),
-            destinationId,
-            expect.anything(),
-          );
-        });
-        expect(mockOpenAsOnlyOnboardingRoute).not.toHaveBeenCalled();
-      },
-    );
-
-    it('does not navigate to a held destination when Not now is pressed', async () => {
+    it('does not hold a destination other than vendor terms', async () => {
       mockResolve.mockResolvedValue({
         status: 'ready',
-        destinationId: 'email',
+        destinationId: 'kycPending',
         snapshot: { ...EMPTY_VBA_ONBOARDING_SNAPSHOT },
       });
-      const { getByTestId } = renderLoading();
+
+      renderLoading();
+
       await waitFor(() => {
-        expect(mockResolve).toHaveBeenCalledTimes(1);
+        expect(mockNavigateToDestination).toHaveBeenCalledWith(
+          expect.anything(),
+          'kycPending',
+          expect.anything(),
+        );
       });
-
-      fireEvent.press(getByTestId(VbaSplashSelectorsIDs.DISMISS_BUTTON));
-
-      expect(mockGoBack).toHaveBeenCalledTimes(1);
-      expect(mockNavigateToDestination).not.toHaveBeenCalled();
     });
 
     it('goes back on Not now without marking the splash seen', () => {

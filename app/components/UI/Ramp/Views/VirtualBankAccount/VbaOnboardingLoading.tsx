@@ -64,7 +64,7 @@ const VbaOnboardingLoading = ({ route }: VbaOnboardingLoadingProps) => {
   // Users with no local onboarding record see the splash from the first frame,
   // with status resolving behind it. Read once, so hydrate reattaching a KYC
   // session does not swap the splash for the fox. A reinstalled customer also
-  // has no local record: they see the splash until they tap Get started.
+  // has no local record: they see the splash until status routes them on.
   const [showSplash] = useState(shouldShowVbaSplash);
   useScreenPerformance({
     config: VBA_SCREEN_PERFORMANCE_CONFIG,
@@ -73,7 +73,7 @@ const VbaOnboardingLoading = ({ route }: VbaOnboardingLoadingProps) => {
       : VBA_SCREEN_ID.ONBOARDING_LOADING,
     contentReady: true,
   });
-  // While the splash shows, every destination is held until Get started.
+  // The first-time destination is held until the user taps Get started.
   const [heldResolution, setHeldResolution] = useState<Extract<
     ResolvedVbaOnboarding,
     { status: 'ready' }
@@ -140,7 +140,7 @@ const VbaOnboardingLoading = ({ route }: VbaOnboardingLoadingProps) => {
           return;
         }
 
-        if (showSplash) {
+        if (showSplash && resolved.destinationId === 'vendorTerms') {
           setHeldResolution(resolved);
           return;
         }
@@ -183,14 +183,6 @@ const VbaOnboardingLoading = ({ route }: VbaOnboardingLoadingProps) => {
       snapshot: heldResolution.snapshot,
       destinationId: heldResolution.destinationId,
     });
-    if (heldResolution.destinationId !== 'vendorTerms') {
-      navigateToVbaOnboardingDestination(
-        navigationRef.current,
-        heldResolution.destinationId,
-        heldResolution.snapshot,
-      );
-      return;
-    }
     // The splash is not marked seen until vendor terms are accepted, so the
     // splash gate in navigateToVbaOnboardingDestination would open it again.
     openAsOnlyOnboardingRoute(
