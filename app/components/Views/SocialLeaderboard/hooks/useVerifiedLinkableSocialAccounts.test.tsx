@@ -1,8 +1,13 @@
 import React from 'react';
-import { renderHook, waitFor } from '@testing-library/react-native';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, renderHook, waitFor } from '@testing-library/react-native';
+import {
+  QueryClient,
+  QueryClientProvider,
+  onlineManager,
+} from '@tanstack/react-query';
 import type { CaipAccountId } from '@metamask/utils';
 import { useVerifiedLinkableSocialAccounts } from './useVerifiedLinkableSocialAccounts';
+import { verifiedAccountsQueryKey } from './verifiedAccountsQueries';
 import type { LinkableSocialAccount } from './useLinkableSocialAccounts';
 
 const EVM_A = '0xA000000000000000000000000000000000000001';
@@ -187,5 +192,60 @@ describe('useVerifiedLinkableSocialAccounts', () => {
         }),
       ),
     );
+  });
+
+  it('returns every row when the device is offline', async () => {
+    onlineManager.setOnline(false);
+    mockMessengerCall.mockRejectedValue(new Error('offline'));
+
+    try {
+      const { result } = renderHook(() => useVerifiedLinkableSocialAccounts(), {
+        wrapper,
+      });
+
+      await waitFor(() => expect(result.current.isLoading).toBe(false), {
+        timeout: 4000,
+      });
+      expect(result.current.accounts).toEqual(mockRows);
+    } finally {
+      onlineManager.setOnline(true);
+    }
+  });
+
+  it('keeps using the verified list when a later refetch fails', async () => {
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    const sharedWrapper = ({
+      children,
+    }: {
+      children: React.ReactNode;
+    }): React.ReactElement => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    );
+    mockMessengerCall.mockResolvedValueOnce([
+      { account: EVM_A, scopes: ['eip155:0'], verified: true },
+      { account: SOL_A, scopes: ['solana'], verified: true },
+    ]);
+    const { result } = renderHook(() => useVerifiedLinkableSocialAccounts(), {
+      wrapper: sharedWrapper,
+    });
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+
+    mockMessengerCall.mockRejectedValue(new Error('boom'));
+    await act(async () => {
+      await client.refetchQueries({ queryKey: verifiedAccountsQueryKey('p1') });
+      // Let React Query deliver the error state to the hook.
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+
+    // The refetch failed, yet the list from the first read is still cached.
+    const state = client.getQueryState(verifiedAccountsQueryKey('p1'));
+    expect(state?.status).toBe('error');
+    expect(state?.data).toBeDefined();
+    expect(result.current.accounts.map((a) => a.address)).toEqual([EVM_A]);
+    expect(result.current.unsupportedAccounts.map((a) => a.address)).toEqual([
+      EVM_B,
+    ]);
   });
 });

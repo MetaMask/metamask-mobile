@@ -58,6 +58,10 @@ export const useVerifiedLinkableSocialAccounts = ({
     enabled: isUnlocked && Boolean(profileId),
     staleTime: VERIFIED_ACCOUNTS_STALE_TIME_MS,
     retry: 1,
+    // Offline, the default mode pauses the request: it never fails, so the
+    // screen would wait forever instead of falling back to every account.
+    // Let it run so the failure reaches the fallback.
+    networkMode: 'always',
   });
 
   // Every row stays selectable when the list cannot be read, so report it.

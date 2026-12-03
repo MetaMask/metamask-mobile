@@ -207,6 +207,11 @@ describe('toVerifiedAccountsSource', () => {
       { status: 'unavailable' },
     ],
     [
+      'ready with the last list when a refetch failed',
+      { isProfileIdLoading: false, profileId: 'p1', isError: true, accounts },
+      { status: 'ready', accounts },
+    ],
+    [
       'loading while the request is pending',
       {
         isProfileIdLoading: false,

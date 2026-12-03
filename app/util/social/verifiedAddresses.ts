@@ -135,8 +135,10 @@ export type VerifiedAccountsSource =
 
 /**
  * Reads the request state in the order it can fail: profile id first, then
- * sign-in, then the request itself. A pending request with a profile id
- * (fetching, or waiting for unlock) counts as loading.
+ * sign-in, then the request itself. A list already read stays in use even if
+ * a later refetch fails, so Auth's answer is never dropped for "offer every
+ * account". A pending request with a profile id (fetching, or waiting for
+ * unlock) counts as loading.
  */
 export const toVerifiedAccountsSource = ({
   isProfileIdLoading,
@@ -152,10 +154,13 @@ export const toVerifiedAccountsSource = ({
   if (isProfileIdLoading) {
     return { status: 'loading' };
   }
-  if (!profileId || isError) {
+  if (!profileId) {
     return { status: 'unavailable' };
   }
-  return accounts ? { status: 'ready', accounts } : { status: 'loading' };
+  if (accounts) {
+    return { status: 'ready', accounts };
+  }
+  return isError ? { status: 'unavailable' } : { status: 'loading' };
 };
 
 export interface VerifiedRows<Row> {
