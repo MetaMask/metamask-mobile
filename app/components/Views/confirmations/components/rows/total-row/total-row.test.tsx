@@ -1,7 +1,7 @@
 import React from 'react';
 import { fireEvent } from '@testing-library/react-native';
 import { BigNumber } from 'bignumber.js';
-import I18n from '../../../../../../../locales/i18n';
+import I18n, { strings } from '../../../../../../../locales/i18n';
 import formatFiat from '../../../../../../util/formatFiat';
 import renderWithProvider from '../../../../../../util/test/renderWithProvider';
 import { merge } from 'lodash';
@@ -385,7 +385,9 @@ describe('TotalRow', () => {
         fireEvent.press(getByTestId('receive-pressable'));
 
         expect(getByTestId(MoneyMusdInfoSheetTestIds.TITLE)).toHaveTextContent(
-          `You'll receive ${formatFiat(new BigNumber(1000), 'usd')} of MetaMask USD`,
+          strings('confirm.money_deposit.musd_info_sheet.title', {
+            amount: formatFiat(new BigNumber(1000), 'usd'),
+          }),
         );
       } finally {
         I18n.locale = originalLocale;
