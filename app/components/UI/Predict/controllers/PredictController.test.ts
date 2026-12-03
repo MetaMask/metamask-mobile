@@ -396,6 +396,7 @@ describe('PredictController', () => {
       getWithdrawSimulation: jest.fn(),
       createOptimisticPositionFromPreview: jest.fn(),
       clearOptimisticPosition: jest.fn(),
+      isPositionsSettling: jest.fn(),
       getCryptoTargetPrice: jest.fn(),
       invalidateAccountState: jest.fn(),
       beforePublishDepositWalletDeposit: jest.fn(),
@@ -1081,6 +1082,128 @@ describe('PredictController', () => {
           expect(controller.state.lastError).toBeNull();
         });
       });
+    });
+  });
+
+  describe('invalidateBalanceCache', () => {
+    beforeEach(() => {
+      jest.useFakeTimers();
+      jest.setSystemTime(new Date('2024-01-01T00:00:00.000Z'));
+    });
+
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    it('drops the cached optimistic balance case-insensitively so getBalance fetches fresh data', async () => {
+      const now = Date.now();
+      mockPolymarketProvider.getBalance.mockResolvedValue(420);
+
+      await withController(
+        async ({ controller }) => {
+          expect(await controller.getBalance({})).toBe(1500);
+          expect(mockPolymarketProvider.getBalance).not.toHaveBeenCalled();
+
+          controller.invalidateBalanceCache(MOCK_ADDRESS.toLowerCase());
+
+          expect(await controller.getBalance({})).toBe(420);
+          expect(mockPolymarketProvider.getBalance).toHaveBeenCalledTimes(1);
+        },
+        {
+          state: {
+            balances: {
+              [MOCK_ADDRESS]: createMockPredictBalance({
+                balance: 1500,
+                validUntil: now + 30_000,
+              }),
+            },
+          },
+        },
+      );
+    });
+
+    it('defaults to the selected EVM account and is a no-op when empty or uncached', () => {
+      withController(({ controller }) => {
+        controller.invalidateBalanceCache();
+        expect(controller.state.balances).toEqual({});
+      });
+
+      withController(
+        ({ controller }) => {
+          controller.invalidateBalanceCache();
+          expect(controller.state.balances).toEqual({});
+        },
+        {
+          state: {
+            balances: {
+              [MOCK_ADDRESS]: createMockPredictBalance({
+                balance: 900,
+                validUntil: Date.now() + 30_000,
+              }),
+            },
+          },
+        },
+      );
+
+      withController(
+        ({ controller }) => {
+          controller.invalidateBalanceCache();
+          expect(controller.state.balances[MOCK_ADDRESS]?.balance).toBe(900);
+        },
+        {
+          mocks: {
+            getAccountsFromSelectedAccountGroup: jest.fn().mockReturnValue([]),
+          },
+          state: {
+            balances: {
+              [MOCK_ADDRESS]: createMockPredictBalance({
+                balance: 900,
+                validUntil: Date.now() + 30_000,
+              }),
+            },
+          },
+        },
+      );
+    });
+  });
+
+  describe('isPositionsSettling', () => {
+    it('asks the provider about the given address', () => {
+      withController(({ controller }) => {
+        mockPolymarketProvider.isPositionsSettling.mockReturnValue(true);
+
+        expect(controller.isPositionsSettling('0xabc')).toBe(true);
+        expect(mockPolymarketProvider.isPositionsSettling).toHaveBeenCalledWith(
+          '0xabc',
+        );
+      });
+    });
+
+    it('defaults to the selected EVM account', () => {
+      withController(({ controller }) => {
+        mockPolymarketProvider.isPositionsSettling.mockReturnValue(false);
+
+        expect(controller.isPositionsSettling()).toBe(false);
+        expect(mockPolymarketProvider.isPositionsSettling).toHaveBeenCalledWith(
+          MOCK_ADDRESS,
+        );
+      });
+    });
+
+    it('returns false without asking the provider when no EVM account is selected', () => {
+      withController(
+        ({ controller }) => {
+          expect(controller.isPositionsSettling()).toBe(false);
+          expect(
+            mockPolymarketProvider.isPositionsSettling,
+          ).not.toHaveBeenCalled();
+        },
+        {
+          mocks: {
+            getAccountsFromSelectedAccountGroup: jest.fn().mockReturnValue([]),
+          },
+        },
+      );
     });
   });
 
