@@ -132,6 +132,7 @@ import {
   selectApplePayLearnMoreUrl,
   selectMetalCardCheckoutFeatureFlag,
   selectCardIntercomSupportEnabled,
+  selectCardTravelEnabled,
 } from '../../../../../selectors/featureFlagController/card';
 import {
   selectIsCardAuthenticated,
@@ -1094,6 +1095,7 @@ function setupMockSelectors(
     activeProviderId: string;
     selectedCountry: string | null;
     isCardIntercomSupportEnabled: boolean;
+    isTravelEnabled: boolean;
     providerUserId: string | null;
     hasCompletedMigration: boolean;
     isResidencyBlocked: boolean;
@@ -1122,6 +1124,7 @@ function setupMockSelectors(
     activeProviderId: 'baanx',
     selectedCountry: null,
     isCardIntercomSupportEnabled: false,
+    isTravelEnabled: true,
     providerUserId: 'cardholder-1',
     hasCompletedMigration: false,
     isResidencyBlocked: false,
@@ -1155,6 +1158,7 @@ function setupMockSelectors(
       return 'https://metamask.io/card';
     if (selector === selectCardIntercomSupportEnabled)
       return config.isCardIntercomSupportEnabled;
+    if (selector === selectCardTravelEnabled) return config.isTravelEnabled;
     if (selector === selectCardProviderUserId) return config.providerUserId;
     if (selector === selectHasCompletedCardMigration)
       return config.hasCompletedMigration;
@@ -3236,6 +3240,13 @@ describe('CardHome Component', () => {
     render();
 
     expect(screen.getByTestId(CardHomeSelectors.TRAVEL_ITEM)).toBeOnTheScreen();
+  });
+
+  it('hides the travel item when the travel flag is off', () => {
+    setupMockSelectors({ isAuthenticated: true, isTravelEnabled: false });
+    render();
+
+    expect(screen.queryByTestId(CardHomeSelectors.TRAVEL_ITEM)).toBeNull();
   });
 
   it('toggles privacy mode when privacy toggle button is pressed', async () => {
