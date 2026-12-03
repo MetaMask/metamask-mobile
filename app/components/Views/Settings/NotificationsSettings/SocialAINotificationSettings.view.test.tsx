@@ -79,10 +79,15 @@ const isThresholdDisabled = (amount: number): boolean =>
   screen.getByTestId(threshold(amount)).props.accessibilityState?.disabled ===
   true;
 
-const renderSection = () => {
+const renderSection = (
+  overrides?: NonNullable<
+    Parameters<typeof renderSocialAINotificationSettingsSection>[0]
+  >['overrides'],
+) => {
   setupLeaderboardApiMock({ following: FOLLOWED });
   return renderSocialAINotificationSettingsSection({
     presetOptions: { followingProfileIds: FOLLOWED_IDS },
+    overrides,
   });
 };
 
@@ -162,7 +167,7 @@ describeForPlatforms('Social AI notification settings', () => {
     setPushPermissionStatus(AuthorizationStatus.DENIED);
     const expectSystemSettingsOpened = mockOpenSystemSettings();
 
-    renderSection();
+    renderSection({ onboarding: { pushNotificationOsPromptRequested: true } });
 
     expect(
       await screen.findByTestId(
@@ -197,7 +202,7 @@ describeForPlatforms('Social AI notification settings', () => {
   it('hides the warning after push permission is granted and the app resumes', async () => {
     const resumeApp = mockAppResume();
     setPushPermissionStatus(AuthorizationStatus.DENIED);
-    renderSection();
+    renderSection({ onboarding: { pushNotificationOsPromptRequested: true } });
     expect(
       await screen.findByTestId(
         NotificationSettingsViewSelectorsIDs.SOCIAL_PUSH_PERMISSION_WARNING,
@@ -218,7 +223,7 @@ describeForPlatforms('Social AI notification settings', () => {
 
   it('hides the warning when push is turned off for trading signals', async () => {
     setPushPermissionStatus(AuthorizationStatus.DENIED);
-    renderSection();
+    renderSection({ onboarding: { pushNotificationOsPromptRequested: true } });
     const warning =
       NotificationSettingsViewSelectorsIDs.SOCIAL_PUSH_PERMISSION_WARNING;
     const pushToggle =

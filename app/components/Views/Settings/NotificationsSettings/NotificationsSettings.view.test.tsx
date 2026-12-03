@@ -1,5 +1,6 @@
 import '../../../../../tests/component-view/mocks';
 import React from 'react';
+import { Platform } from 'react-native';
 import { act, fireEvent, waitFor } from '@testing-library/react-native';
 
 import {
@@ -79,11 +80,17 @@ const hasFetchedNotificationPreferences = () =>
 
 function renderSettings(
   stateOverrides?: Parameters<typeof buildNotificationsState>[0],
+  rootStateOverrides?: Partial<ReturnType<typeof buildNotificationsState>>,
 ) {
   return renderComponentViewScreen(
     NotificationsSettings as unknown as React.ComponentType,
     { name: 'NotificationsSettings' },
-    { state: buildNotificationsState(stateOverrides) },
+    {
+      state: {
+        ...buildNotificationsState(stateOverrides),
+        ...rootStateOverrides,
+      },
+    },
     {},
   );
 }
@@ -205,7 +212,9 @@ describeForPlatforms('Notifications settings (toggles + visibility)', () => {
     setPushPermissionStatus(AuthorizationStatus.DENIED);
     const expectSystemSettingsOpened = mockOpenSystemSettings();
 
-    const { findByTestId, getByTestId } = renderSettings();
+    const { findByTestId, getByTestId } = renderSettings(undefined, {
+      onboarding: { pushNotificationOsPromptRequested: true },
+    });
 
     expect(
       await findByTestId(
@@ -240,6 +249,32 @@ describeForPlatforms('Notifications settings (toggles + visibility)', () => {
     ).not.toBeOnTheScreen();
   });
 
+  it('hides the Settings warning on Android 13+ before the OS prompt has been requested', async () => {
+    setPushPermissionStatus(AuthorizationStatus.DENIED);
+    if (Platform.OS === 'android') {
+      jest.spyOn(Platform, 'Version', 'get').mockReturnValue(34);
+    }
+
+    const { findByText, queryByTestId } = renderSettings(undefined, {
+      onboarding: { pushNotificationOsPromptRequested: false },
+    });
+
+    await findByText(SECTION_TITLES.walletActivity);
+    if (Platform.OS === 'android') {
+      expect(
+        queryByTestId(
+          NotificationSettingsViewSelectorsIDs.PUSH_PERMISSION_WARNING,
+        ),
+      ).not.toBeOnTheScreen();
+    } else {
+      expect(
+        queryByTestId(
+          NotificationSettingsViewSelectorsIDs.PUSH_PERMISSION_WARNING,
+        ),
+      ).toBeOnTheScreen();
+    }
+  });
+
   it('hides the Settings warning when the master toggle is off', async () => {
     setPushPermissionStatus(AuthorizationStatus.DENIED);
 
@@ -266,7 +301,12 @@ describeForPlatforms('Notifications settings (toggles + visibility)', () => {
     const resumeApp = mockAppResume();
     setPushPermissionStatus(AuthorizationStatus.DENIED);
 
-    const { findByTestId, getByTestId, queryByTestId } = renderSettings();
+    const { findByTestId, getByTestId, queryByTestId } = renderSettings(
+      undefined,
+      {
+        onboarding: { pushNotificationOsPromptRequested: true },
+      },
+    );
 
     expect(
       await findByTestId(
