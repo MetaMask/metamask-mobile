@@ -159,7 +159,13 @@ describe('useChartSocialMarkersViewed', () => {
     const { rerender } = renderHook(
       (options: UseChartSocialMarkersViewedOptions) =>
         useChartSocialMarkersViewed(options),
-      { initialProps: { ...baseOptions, markers: [], totalMarkerCount: 0 } },
+      {
+        initialProps: {
+          ...baseOptions,
+          markers: [] as readonly AvatarMarker[],
+          totalMarkerCount: 0,
+        },
+      },
     );
 
     rerender(baseOptions);
