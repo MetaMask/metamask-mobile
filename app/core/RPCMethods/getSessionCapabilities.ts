@@ -1,9 +1,5 @@
-import {
-  getCapabilities,
-  type EIP5792Messenger,
-} from '@metamask/eip-5792-middleware';
+import type { EIP5792Messenger } from '@metamask/eip-5792-middleware';
 import { createSessionCapabilitiesCache } from '@metamask/multichain-api-middleware';
-import { ALLOWED_BRIDGE_CHAIN_IDS } from '@metamask/bridge-controller';
 import type { Hex } from '@metamask/utils';
 
 import Engine from '../Engine';
@@ -32,10 +28,6 @@ export function buildGetCapabilitiesHooks(targetAddress?: Hex) {
         .dismissSmartAccountSuggestionEnabled,
     getIsSmartTransaction: (chainId: Hex) =>
       selectSmartTransactionsEnabled(store.getState(), chainId),
-    isAtomicBatchSupported:
-      Engine.context.TransactionController.isAtomicBatchSupported.bind(
-        Engine.context.TransactionController,
-      ),
     isRelaySupported,
     getSendBundleSupportedChains: async (chainIds: Hex[]) => {
       const address =
@@ -54,8 +46,6 @@ export function buildGetCapabilitiesHooks(targetAddress?: Hex) {
         {},
       );
     },
-    isAuxiliaryFundsSupported: (chainId: Hex) =>
-      (ALLOWED_BRIDGE_CHAIN_IDS as readonly Hex[]).includes(chainId),
   };
 }
 
@@ -67,11 +57,13 @@ export function buildGetCapabilitiesHooks(targetAddress?: Hex) {
  * `wallet_getCapabilities` request bypasses it and stays authoritative.
  */
 export const sessionCapabilities = createSessionCapabilitiesCache({
-  computeCapabilities: ({ address, chainIds }) =>
-    getCapabilities(
-      buildGetCapabilitiesHooks(address as Hex),
-      Engine.controllerMessenger as unknown as EIP5792Messenger,
-      address as Hex,
-      chainIds,
-    ),
+  getHooks: buildGetCapabilitiesHooks,
+  // `getCapabilities` only calls actions, and the Engine messenger is not
+  // available at module load, so resolve it on each call.
+  messenger: {
+    call: (...args: unknown[]) =>
+      (Engine.controllerMessenger.call as (...a: unknown[]) => unknown)(
+        ...args,
+      ),
+  } as unknown as EIP5792Messenger,
 });

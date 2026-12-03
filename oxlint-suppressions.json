@@ -21935,11 +21935,6 @@
       "count": 1
     }
   },
-  "app/core/RPCMethods/getSessionCapabilities.ts": {
-    "typescript/promise-function-async": {
-      "count": 1
-    }
-  },
   "app/core/RPCMethods/networkChecker.test.ts": {
     "typescript/promise-function-async": {
       "count": 10

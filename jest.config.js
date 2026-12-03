@@ -86,6 +86,7 @@ const DEPENDENCIES_TO_TRANSPILE = [
   'expo-modules-core',
   'expo(nent)?',
   '@expo(nent)?/.*',
+  '@ethereumjs/util',
   '@noble/.*',
   '@nktkas/hyperliquid',
   '@metamask/abi-utils',

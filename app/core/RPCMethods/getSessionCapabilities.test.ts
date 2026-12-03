@@ -12,10 +12,6 @@ jest.mock('@metamask/eip-5792-middleware', () => ({
   getCapabilities: jest.fn(),
 }));
 
-jest.mock('@metamask/bridge-controller', () => ({
-  ALLOWED_BRIDGE_CHAIN_IDS: ['0x1'],
-}));
-
 jest.mock('../../selectors/smartTransactionsController', () => ({
   selectSmartTransactionsEnabled: jest.fn(),
 }));
@@ -91,23 +87,6 @@ describe('getSessionCapabilities', () => {
       expect(hooks.isRelaySupported).toBe(isRelaySupported);
     });
 
-    it('wires isAtomicBatchSupported to the TransactionController', async () => {
-      const isAtomicBatchSupported = jest
-        .mocked(Engine.context.TransactionController.isAtomicBatchSupported)
-        .mockResolvedValue([]);
-
-      const hooks = buildGetCapabilitiesHooks();
-      await hooks.isAtomicBatchSupported({
-        address: SELECTED_ADDRESS,
-        chainIds: ['0x1'],
-      });
-
-      expect(isAtomicBatchSupported).toHaveBeenCalledWith({
-        address: SELECTED_ADDRESS,
-        chainIds: ['0x1'],
-      });
-    });
-
     it('maps the TransactionController result in getSendBundleSupportedChains', async () => {
       jest
         .mocked(Engine.context.TransactionController.isAtomicBatchSupported)
@@ -126,13 +105,6 @@ describe('getSessionCapabilities', () => {
         chainIds: ['0x1', '0x2'],
       });
       expect(result).toStrictEqual({ '0x1': true, '0x2': false });
-    });
-
-    it('wires isAuxiliaryFundsSupported to ALLOWED_BRIDGE_CHAIN_IDS', () => {
-      const hooks = buildGetCapabilitiesHooks();
-
-      expect(hooks.isAuxiliaryFundsSupported('0x1')).toBe(true);
-      expect(hooks.isAuxiliaryFundsSupported('0x2')).toBe(false);
     });
 
     it('uses the target address for getSendBundleSupportedChains when provided', async () => {
@@ -168,10 +140,27 @@ describe('getSessionCapabilities', () => {
 
       expect(mockGetCapabilities).toHaveBeenCalledWith(
         expect.any(Object),
-        Engine.controllerMessenger,
+        expect.objectContaining({ call: expect.any(Function) }),
         SELECTED_ADDRESS,
         ['0x1'],
       );
+    });
+
+    it('delegates messenger calls to the Engine controller messenger', async () => {
+      const call = jest.fn().mockReturnValue('result');
+      (Engine.controllerMessenger as unknown as { call: jest.Mock }).call =
+        call;
+      mockGetCapabilities.mockResolvedValue({});
+
+      await sessionCapabilities
+        .getCapabilities({ address: SELECTED_ADDRESS, chainIds: ['0x5'] })
+        .catch(() => undefined);
+      const messenger = mockGetCapabilities.mock.calls[0][1] as unknown as {
+        call: (...args: unknown[]) => unknown;
+      };
+
+      expect(messenger.call('NetworkController:getState')).toBe('result');
+      expect(call).toHaveBeenCalledWith('NetworkController:getState');
     });
 
     it('resolves to no capabilities without computing when no chains are permitted', async () => {
