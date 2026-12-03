@@ -326,7 +326,7 @@ const VbaSplash = ({
             variant={ButtonVariant.Tertiary}
             size={ButtonSize.Md}
             isFullWidth
-            twClassName="mt-2"
+            className="mt-2"
             textProps={{ style: styles.notNowText }}
             onPress={onNotNow}
             testID={VbaSplashSelectorsIDs.DISMISS_BUTTON}

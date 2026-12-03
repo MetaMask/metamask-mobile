@@ -351,6 +351,12 @@ export const shouldShowVbaSplash = (): boolean => {
   return !selectVbaSplashSeen(state) && !selectKycSessionStatus(state);
 };
 
+/** First-time users see the splash before vendor terms. */
+const getVendorTermsEntryRoute = (): VbaOnboardingScreenName =>
+  shouldShowVbaSplash()
+    ? VbaOnboardingRoutes.SPLASH
+    : VbaOnboardingRoutes.VENDOR_TERMS;
+
 export const navigateToVbaOnboardingDestination = (
   navigation: AppNavigationProp,
   destinationId: VbaOnboardingDestinationId,
@@ -394,13 +400,12 @@ export const navigateToVbaOnboardingDestination = (
     return;
   }
 
-  if (destinationId === 'vendorTerms' && shouldShowVbaSplash()) {
-    openAsOnlyOnboardingRoute(navigation, VbaOnboardingRoutes.SPLASH);
+  if (destinationId === 'vendorTerms') {
+    openAsOnlyOnboardingRoute(navigation, getVendorTermsEntryRoute());
     return;
   }
 
   const screen = {
-    vendorTerms: VbaOnboardingRoutes.VENDOR_TERMS,
     email: VbaOnboardingRoutes.EMAIL,
     kycPending: VbaOnboardingRoutes.KYC_PENDING,
     kycRejected: VbaOnboardingRoutes.KYC_REJECTED,
