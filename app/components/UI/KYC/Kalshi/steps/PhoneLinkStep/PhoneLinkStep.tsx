@@ -73,7 +73,7 @@ const PhoneLinkStep = ({ onBack }: PhoneLinkStepProps) => {
    * @param onSent - Runs once a code has gone out.
    * @returns Whether the code went out.
    */
-  const sendCode = (
+  const sendCode = async (
     phoneNumber: string,
     onRefusal?: (message: string) => void,
     onSent?: () => void,
