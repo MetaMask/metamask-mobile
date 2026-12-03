@@ -209,6 +209,76 @@ describe('fill pill overlay', () => {
     expect(pill?.style.display).toBe('none');
   });
 
+  describe('off-screen candles next to visible ones', () => {
+    // Bars 10px apart so neighbouring fills fall into one cluster.
+    const useChart = (rightOffset: number): void => {
+      const chart = {
+        getTimeScale: () => ({
+          width: () => 240,
+          barSpacing: () => 10,
+          rightOffset: () => rightOffset,
+        }),
+        getPanes: () => [
+          {
+            getHeight: () => 200,
+            getMainSourcePriceScale: () => ({
+              getVisiblePriceRange: () => ({ from: 0, to: 100 }),
+              isInverted: () => false,
+              getMode: () => 0,
+            }),
+          },
+        ],
+      };
+      setWidget({
+        activeChart: () => chart,
+      } as unknown as TVChartingLibraryWidget);
+    };
+    it('keeps the visible fill when its neighbour high is above the price scale', () => {
+      useChart(0);
+      setOhlcvData([
+        { time: 60_000, open: 1, high: 150, low: 1, close: 5 },
+        { time: 120_000, open: 1, high: 80, low: 1, close: 5 },
+        { time: 180_000, open: 1, high: 70, low: 1, close: 5 },
+      ]);
+      setFillPillMarkers([
+        marker('clipped', 60_000, 'enter'),
+        marker('visible', 120_000, 'exit'),
+      ]);
+      frames.shift()?.(0);
+
+      const pills = Array.from(
+        document.querySelectorAll<HTMLDivElement>('#fill-pill-layer > div'),
+      );
+      const visible = pills.filter((p) => p.style.display !== 'none');
+      expect(visible).toHaveLength(1);
+      expect(visible[0].textContent).toBe('S');
+      // High 80 of 0-100 on a 200px pane is y = 40, so the pill is not clipped.
+      expect(visible[0].style.transform).toContain(`${40 - 4 - PILL_SIZE}px`);
+    });
+
+    it('keeps the visible fill when its neighbour candle is past the left edge', () => {
+      // Bar 0 centre x = -5, bar 1 centre x = 5.
+      useChart(22);
+      setOhlcvData([
+        { time: 60_000, open: 1, high: 90, low: 1, close: 5 },
+        { time: 120_000, open: 1, high: 80, low: 1, close: 5 },
+        { time: 180_000, open: 1, high: 70, low: 1, close: 5 },
+      ]);
+      setFillPillMarkers([
+        marker('offscreen', 60_000, 'enter'),
+        marker('visible', 120_000, 'exit'),
+      ]);
+      frames.shift()?.(0);
+
+      const visible = Array.from(
+        document.querySelectorAll<HTMLDivElement>('#fill-pill-layer > div'),
+      ).filter((p) => p.style.display !== 'none');
+      expect(visible).toHaveLength(1);
+      expect(visible[0].textContent).toBe('S');
+      expect(visible[0].style.transform).toContain(`${40 - 4 - PILL_SIZE}px`);
+    });
+  });
+
   it('stops the frame loop once it has settled and restarts on wake', () => {
     const now = jest.spyOn(Date, 'now').mockReturnValue(1_000);
     setFillPillMarkers([marker('b', 120_000, 'enter')]);

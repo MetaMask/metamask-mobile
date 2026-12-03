@@ -205,9 +205,14 @@ function render(): void {
     const index = barIndexForFill(data, marker.time);
     if (index < 0) continue;
     const x = barIndexToX(geometry, index, lastIndex);
-    if (x < -PILL_SIZE || x > geometry.width + PILL_SIZE) continue;
+    // Off-screen candles must not enter clustering: the highest candle anchors
+    // a stack, so a clipped one would hide its visible neighbours' fills.
+    if (x < 0 || x > geometry.width) continue;
     const highY = priceToY(chart, Number(data[index].high));
-    if (highY !== null) placed.push({ marker, x, highY });
+    if (highY === null || !paneHeight || highY < 0 || highY > paneHeight) {
+      continue;
+    }
+    placed.push({ marker, x, highY });
   }
 
   const shown = new Set<string>();
