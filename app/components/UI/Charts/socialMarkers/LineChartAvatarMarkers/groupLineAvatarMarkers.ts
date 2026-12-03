@@ -67,7 +67,10 @@ export function groupLineAvatarMarkers(
   const half = LINE_AVATAR_SIZE / 2;
   const groups: LineAvatarMarkerGroup[] = [];
   let anchorX = Number.NEGATIVE_INFINITY;
-  for (const { marker, x, y } of projected) {
+  for (const { marker, x: rawX, y } of projected) {
+    // Group on the clamped position the face is drawn at, so faces pushed in
+    // from a chart edge still stay one slot apart. Clamping keeps the order.
+    const x = Math.min(Math.max(rawX, half), chartWidth - half);
     const open = groups.at(-1);
     if (open && x - anchorX < LINE_MARKER_SLOT_PX) {
       open.ids.push(String(marker.id));
@@ -76,7 +79,7 @@ export function groupLineAvatarMarkers(
     }
     anchorX = x;
     groups.push({
-      cx: Math.min(Math.max(x, half), chartWidth - half),
+      cx: x,
       cy: Math.max(y - LINE_MARKER_GAP - half, LINE_MIN_FACE_CENTER_Y),
       top: marker,
       ids: [String(marker.id)],
