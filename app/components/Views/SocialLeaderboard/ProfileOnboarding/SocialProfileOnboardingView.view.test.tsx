@@ -765,6 +765,7 @@ describe('SocialProfileOnboardingView', () => {
         bio: null,
         linked_addresses: [
           'eip155:1:0x0000000000000000000000000000000000000001',
+          'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp:pXwSggYaFeUryz86UoCs9ugZ4VWoZ7R1U5CVhxYjL61',
         ],
         avatar_url: 'foxicon://zombie/background4',
         trading_privacy: 'public',
@@ -2334,10 +2335,17 @@ describe('SocialProfileOnboardingView', () => {
   });
 
   it('offers only the account Auth has verified and lists the rest as unsupported', async () => {
+    // Account 1's row has an EVM and a Solana address, and Auth verifies both.
+    // Account 2 has only an EVM address, so its row is unsupported.
     const restore = stubVerifiedAccounts(async () => [
       {
-        account: SECOND_ONBOARDING_EVM_ACCOUNT.address,
+        account: '0x0000000000000000000000000000000000000001',
         scopes: ['eip155:0'],
+        verified: true,
+      },
+      {
+        account: 'pXwSggYaFeUryz86UoCs9ugZ4VWoZ7R1U5CVhxYjL61',
+        scopes: ['solana'],
         verified: true,
       },
     ]);
@@ -2348,11 +2356,9 @@ describe('SocialProfileOnboardingView', () => {
       });
       await reachAccountStep();
 
-      // The unverified first account is skipped when picking the default.
       await waitFor(() =>
-        expect(screen.getByText('Account 2')).toBeOnTheScreen(),
+        expect(screen.getByText('Account 1')).toBeOnTheScreen(),
       );
-      expect(screen.queryByText('Account 1')).not.toBeOnTheScreen();
       fireEvent.press(
         screen.getByTestId(
           SocialProfileOnboardingSelectorsIDs.ACCOUNT_SELECTOR,
@@ -2361,7 +2367,8 @@ describe('SocialProfileOnboardingView', () => {
       await waitFor(() =>
         expect(screen.getByText('Select an account')).toBeOnTheScreen(),
       );
-      // The verified account first, then the unverified one under Unsupported.
+
+      // The verified account first, then the unsupported one under Unsupported.
       const rows = screen.getAllByTestId(
         new RegExp(`^${SocialProfileOnboardingSelectorsIDs.ACCOUNT_ROW}-`),
       );

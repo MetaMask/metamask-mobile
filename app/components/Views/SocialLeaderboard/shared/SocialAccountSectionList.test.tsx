@@ -122,10 +122,30 @@ describe('SocialAccountSectionList', () => {
       'accessibilityState',
       { disabled: true, selected: false },
     );
-    // Unsupported rows are not grouped under their own wallet title.
-    expect(screen.queryByText('Wallet B')).not.toBeOnTheScreen();
+    // Two wallets in the list, so the unsupported wallet is titled too.
+    expect(screen.getByText('Wallet B')).toBeOnTheScreen();
     fireEvent.press(screen.getByTestId(`${ROW_PREFIX}-account-b`));
     expect(onSelect).not.toHaveBeenCalled();
+  });
+
+  it('groups unsupported accounts under their own wallet titles', () => {
+    const unsupportedA = accountFor(groupA, 'Wallet A', 'account-a');
+    const unsupportedB = accountFor(groupB, 'Wallet B', 'account-b');
+
+    renderList([], jest.fn(), [unsupportedA, unsupportedB]);
+
+    expect(screen.getByText('Unsupported')).toBeOnTheScreen();
+    expect(screen.getByText('Wallet A')).toBeOnTheScreen();
+    expect(screen.getByText('Wallet B')).toBeOnTheScreen();
+  });
+
+  it('leaves out wallet titles when the whole list is one wallet', () => {
+    renderList([accountFor(groupA, 'Wallet A', 'account-a')], jest.fn(), [
+      accountFor(groupA, 'Wallet A', 'account-a2'),
+    ]);
+
+    expect(screen.getByText('Unsupported')).toBeOnTheScreen();
+    expect(screen.queryByText('Wallet A')).not.toBeOnTheScreen();
   });
 
   it('leaves out the Unsupported title when every account is supported', () => {

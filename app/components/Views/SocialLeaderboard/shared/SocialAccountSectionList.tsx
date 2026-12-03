@@ -6,6 +6,7 @@ import {
   Box,
   BoxAlignItems,
   BoxFlexDirection,
+  FontWeight,
   Text,
   TextColor,
   TextVariant,
@@ -40,6 +41,9 @@ interface SocialAccountSection {
   accounts: LinkableSocialAccount[];
 }
 
+const walletIdOf = (account: LinkableSocialAccount): string | undefined =>
+  account.accountGroup?.id.split('/')[0];
+
 /**
  * Groups rows by consecutive wallet ID, preserving the hook's order.
  * Rows from the same wallet stay together because the hook walks wallets in tree order.
@@ -51,9 +55,8 @@ const groupLinkableAccountsByWallet = (
 
   accounts.forEach((account) => {
     const previous = sections[sections.length - 1];
-    const previousWalletId =
-      previous?.accounts[0].accountGroup?.id.split('/')[0];
-    const walletId = account.accountGroup?.id.split('/')[0];
+    const previousWalletId = previous && walletIdOf(previous.accounts[0]);
+    const walletId = walletIdOf(account);
     if (previous && previousWalletId === walletId) {
       previous.accounts.push(account);
       return;
@@ -189,35 +192,57 @@ const SocialAccountSections = ({
     () => groupLinkableAccountsByWallet(accounts),
     [accounts],
   );
-  const showWalletHeaders = sections.length > 1;
+  const unsupportedSections = useMemo(
+    () => groupLinkableAccountsByWallet(unsupportedAccounts),
+    [unsupportedAccounts],
+  );
+  // Wallet titles appear for the whole list once it spans more than one wallet,
+  // so the verified and unsupported rows are labelled the same way.
+  const showWalletHeaders = useMemo(
+    () =>
+      new Set([...accounts, ...unsupportedAccounts].map(walletIdOf)).size > 1,
+    [accounts, unsupportedAccounts],
+  );
+
+  const renderSections = (
+    groups: SocialAccountSection[],
+    renderRow: (account: LinkableSocialAccount) => React.ReactNode,
+  ): React.ReactNode =>
+    groups.map((section, sectionIndex) => (
+      <React.Fragment key={`${section.title}-${sectionIndex}`}>
+        {showWalletHeaders && section.title ? (
+          <AccountListHeader title={section.title} />
+        ) : null}
+        {section.accounts.map(renderRow)}
+      </React.Fragment>
+    ));
 
   return (
     <>
-      {sections.map((section, sectionIndex) => (
-        <React.Fragment key={`${section.title}-${sectionIndex}`}>
-          {showWalletHeaders && section.title ? (
-            <AccountListHeader title={section.title} />
-          ) : null}
-          {section.accounts.map((account) => (
-            <SocialAccountRow
-              key={account.id}
-              account={account}
-              avatarAccountType={avatarAccountType}
-              disabled={disabled}
-              isSelected={account.id === selectedAccountId}
-              onSelect={onSelect}
-              testID={`${rowTestIdPrefix}-${account.id}`}
-            />
-          ))}
-        </React.Fragment>
+      {renderSections(sections, (account) => (
+        <SocialAccountRow
+          key={account.id}
+          account={account}
+          avatarAccountType={avatarAccountType}
+          disabled={disabled}
+          isSelected={account.id === selectedAccountId}
+          onSelect={onSelect}
+          testID={`${rowTestIdPrefix}-${account.id}`}
+        />
       ))}
       {unsupportedAccounts.length > 0 ? (
         <>
-          <AccountListHeader
-            title={strings('social_leaderboard.unsupported_accounts')}
-          />
+          <Box className="px-4 pb-2 pt-4">
+            <Text
+              variant={TextVariant.HeadingSm}
+              color={TextColor.TextAlternative}
+              fontWeight={FontWeight.Medium}
+            >
+              {strings('social_leaderboard.unsupported_accounts')}
+            </Text>
+          </Box>
           <Box className="opacity-50" pointerEvents="none">
-            {unsupportedAccounts.map((account) => (
+            {renderSections(unsupportedSections, (account) => (
               <SocialAccountRow
                 key={account.id}
                 account={account}

@@ -30,9 +30,6 @@ const splitCaipAccountId = (
   return { namespace, reference, address };
 };
 
-const isEvmAccountId = (id: CaipAccountId): boolean =>
-  splitCaipAccountId(id)?.namespace === 'eip155';
-
 /**
  * Builds a predicate telling whether a CAIP-10 id is verified for the profile.
  *
@@ -80,16 +77,36 @@ export const buildVerifiedAddressMatcher = (
 };
 
 /**
+ * Namespaces that decide whether a row is supported. A row must have an address
+ * in each of them, and every such address must be verified. Addresses on other
+ * namespaces are not checked and are left as they are.
+ */
+const REQUIRED_NAMESPACES: readonly string[] = ['eip155', 'solana'];
+
+const isSupportedRow = <Row extends VerifiableRow>(
+  row: Row,
+  isVerified: (id: CaipAccountId) => boolean,
+): boolean => {
+  const required = row.linkedAddresses.filter((id) =>
+    REQUIRED_NAMESPACES.includes(splitCaipAccountId(id)?.namespace ?? ''),
+  );
+  const namespacesPresent = new Set(
+    required.map((id) => splitCaipAccountId(id)?.namespace),
+  );
+  return (
+    REQUIRED_NAMESPACES.every((namespace) =>
+      namespacesPresent.has(namespace),
+    ) && required.every(isVerified)
+  );
+};
+
+/**
  * Splits rows into those the Profile API accepts and those it does not,
  * preserving their order.
  *
- * A row is verified when its EVM id is. Unverified ids are dropped from the
- * rest of a verified row, which is returned unchanged when nothing needed
- * removing, so referential equality is preserved. A row whose EVM id is
- * unverified, or missing, is unverified.
- *
- * A row for which `keep` returns true is verified as is. Use it for the row
- * the profile is already linked to, so the current link stays selectable.
+ * A row is verified when it has both an EVM and a Solana address and both are
+ * verified. Other addresses are ignored and the row is returned as it is. A row for which `keep` returns true is verified regardless, so the
+ * current link stays selectable.
  */
 export const partitionVerifiedRows = <Row extends VerifiableRow>(
   rows: readonly Row[],
@@ -99,21 +116,11 @@ export const partitionVerifiedRows = <Row extends VerifiableRow>(
   const verified: Row[] = [];
   const unverified: Row[] = [];
   for (const row of rows) {
-    if (keep?.(row)) {
+    if (keep?.(row) || isSupportedRow(row, isVerified)) {
       verified.push(row);
-      continue;
-    }
-    const evmId = row.linkedAddresses.find(isEvmAccountId);
-    if (!evmId || !isVerified(evmId)) {
+    } else {
       unverified.push(row);
-      continue;
     }
-    const verifiedIds = row.linkedAddresses.filter((id) => isVerified(id));
-    verified.push(
-      verifiedIds.length === row.linkedAddresses.length
-        ? row
-        : { ...row, linkedAddresses: verifiedIds },
-    );
   }
   return { verified, unverified };
 };

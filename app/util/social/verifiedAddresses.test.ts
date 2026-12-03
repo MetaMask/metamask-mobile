@@ -65,8 +65,9 @@ describe('buildVerifiedAddressMatcher', () => {
 describe('partitionVerifiedRows', () => {
   const evmId = id(`eip155:1:${EVM}`);
   const solId = id(`solana:5eykt:${SOL}`);
+  const btcId = id('bip122:000000000019d6689c085ae165831e93:bc1qexample');
 
-  it('puts rows whose EVM id is unverified in unverified', () => {
+  it('lists a row unverified when its EVM id is unverified', () => {
     const row = { linkedAddresses: [evmId] };
     expect(partitionVerifiedRows([row], () => false)).toEqual({
       verified: [],
@@ -74,23 +75,41 @@ describe('partitionVerifiedRows', () => {
     });
   });
 
-  it('drops unverified non-EVM ids but keeps the row verified', () => {
-    const rows = [{ linkedAddresses: [evmId, solId] }];
-    expect(partitionVerifiedRows(rows, (value) => value === evmId)).toEqual({
-      verified: [{ linkedAddresses: [evmId] }],
+  it('lists a row unverified when its Solana id is unverified', () => {
+    const row = { linkedAddresses: [evmId, solId] };
+    expect(partitionVerifiedRows([row], (value) => value === evmId)).toEqual({
+      verified: [],
+      unverified: [row],
+    });
+  });
+
+  it('lists a row verified when its EVM and Solana ids are verified', () => {
+    const row = { linkedAddresses: [evmId, solId] };
+    expect(partitionVerifiedRows([row], () => true)).toEqual({
+      verified: [row],
       unverified: [],
     });
   });
 
-  it('finds the EVM id wherever it sits and keeps the order', () => {
-    const otherSolId = id('solana:5eykt:OtherSolanaAddress');
-    const rows = [{ linkedAddresses: [solId, evmId, otherSolId] }];
-    expect(
-      partitionVerifiedRows(rows, (value) => value !== solId).verified,
-    ).toEqual([{ linkedAddresses: [evmId, otherSolId] }]);
+  it('lists a row with no Solana id unverified even when its EVM id is verified', () => {
+    const row = { linkedAddresses: [evmId] };
+    expect(partitionVerifiedRows([row], (value) => value === evmId)).toEqual({
+      verified: [],
+      unverified: [row],
+    });
   });
 
-  it('treats a row with no EVM id as unverified even when its other ids are verified', () => {
+  it('ignores addresses on other namespaces and leaves them in the row', () => {
+    const row = { linkedAddresses: [evmId, solId, btcId] };
+    const result = partitionVerifiedRows(
+      [row],
+      (value) => value === evmId || value === solId,
+    );
+    expect(result.verified).toEqual([row]);
+    expect(result.verified[0]).toBe(row);
+  });
+
+  it('lists a row with no EVM id unverified even when its Solana id is verified', () => {
     const row = { linkedAddresses: [solId] };
     expect(partitionVerifiedRows([row], () => true)).toEqual({
       verified: [],
@@ -98,21 +117,29 @@ describe('partitionVerifiedRows', () => {
     });
   });
 
-  it('returns untouched rows by reference', () => {
-    const row = { linkedAddresses: [evmId, solId] };
-    expect(partitionVerifiedRows([row], () => true).verified[0]).toBe(row);
+  it('lists a row with only other namespaces unverified', () => {
+    const row = { linkedAddresses: [btcId] };
+    expect(partitionVerifiedRows([row], () => true)).toEqual({
+      verified: [],
+      unverified: [row],
+    });
   });
 
   it('keeps the order of both lists', () => {
-    const rows = [
-      { linkedAddresses: [id('eip155:1:0xa')] },
-      { linkedAddresses: [id('eip155:1:0xb')] },
-      { linkedAddresses: [id('eip155:1:0xc')] },
-      { linkedAddresses: [id('eip155:1:0xd')] },
+    const pair = (n: string) => [
+      id(`eip155:1:0x${n}`),
+      id(`solana:5eykt:Sol${n}`),
     ];
-    const isVerified = (value: CaipAccountId): boolean =>
-      value.endsWith('0xb') || value.endsWith('0xd');
-    expect(partitionVerifiedRows(rows, isVerified)).toEqual({
+    const rows = [
+      { linkedAddresses: pair('a') },
+      { linkedAddresses: pair('b') },
+      { linkedAddresses: pair('c') },
+      { linkedAddresses: pair('d') },
+    ];
+    const verifiedIds = new Set([...pair('b'), ...pair('d')]);
+    expect(
+      partitionVerifiedRows(rows, (value) => verifiedIds.has(value)),
+    ).toEqual({
       verified: [rows[1], rows[3]],
       unverified: [rows[0], rows[2]],
     });
@@ -201,9 +228,15 @@ describe('toVerifiedAccountsSource', () => {
 
 describe('deriveVerifiedRows', () => {
   const rows = [
-    { linkedAddresses: [id(`eip155:1:${EVM}`)] },
-    { linkedAddresses: [id('eip155:1:0xOther')] },
+    { linkedAddresses: [id(`eip155:1:${EVM}`), id(`solana:5eykt:${SOL}`)] },
+    {
+      linkedAddresses: [
+        id('eip155:1:0xOther'),
+        id('solana:5eykt:OtherSolanaAddress'),
+      ],
+    },
   ];
+  const bothVerified = [record(EVM, ['eip155:0']), record(SOL, ['solana'])];
 
   it('offers no rows and lists none as unsupported while loading', () => {
     expect(deriveVerifiedRows(rows, { status: 'loading' })).toEqual({
@@ -235,7 +268,7 @@ describe('deriveVerifiedRows', () => {
     expect(
       deriveVerifiedRows(rows, {
         status: 'ready',
-        accounts: [record(EVM, ['eip155:0'])],
+        accounts: bothVerified,
       }),
     ).toEqual({
       accounts: [rows[0]],
@@ -248,7 +281,7 @@ describe('deriveVerifiedRows', () => {
     expect(
       deriveVerifiedRows(
         rows,
-        { status: 'ready', accounts: [record(EVM, ['eip155:0'])] },
+        { status: 'ready', accounts: bothVerified },
         { keep: (row) => row === rows[1] },
       ),
     ).toEqual({

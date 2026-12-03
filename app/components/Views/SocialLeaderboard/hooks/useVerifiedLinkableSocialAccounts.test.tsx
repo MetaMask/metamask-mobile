@@ -8,11 +8,17 @@ import type { LinkableSocialAccount } from './useLinkableSocialAccounts';
 const EVM_A = '0xA000000000000000000000000000000000000001';
 const EVM_B = '0xB000000000000000000000000000000000000002';
 
-const row = (address: string): LinkableSocialAccount =>
+const SOL_A = 'SolanaAddressA1111111111111111111111111';
+const SOL_B = 'SolanaAddressB2222222222222222222222222';
+
+const row = (address: string, solana: string): LinkableSocialAccount =>
   ({
     id: address,
     address,
-    linkedAddresses: [`eip155:1:${address}` as CaipAccountId],
+    linkedAddresses: [
+      `eip155:1:${address}` as CaipAccountId,
+      `solana:5eykt:${solana}` as CaipAccountId,
+    ],
   }) as LinkableSocialAccount;
 
 let mockRows: LinkableSocialAccount[] = [];
@@ -61,7 +67,7 @@ const wrapper = ({
 describe('useVerifiedLinkableSocialAccounts', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    mockRows = [row(EVM_A), row(EVM_B)];
+    mockRows = [row(EVM_A, SOL_A), row(EVM_B, SOL_B)];
     mockUnlocked = true;
     mockProfileId = 'p1';
   });
@@ -84,6 +90,8 @@ describe('useVerifiedLinkableSocialAccounts', () => {
     mockMessengerCall.mockResolvedValue([
       { account: EVM_A, scopes: ['eip155:0'], verified: true },
       { account: EVM_B, scopes: ['eip155:0'], verified: false },
+      { account: SOL_A, scopes: ['solana'], verified: true },
+      { account: SOL_B, scopes: ['solana'], verified: false },
     ]);
 
     const { result } = renderHook(() => useVerifiedLinkableSocialAccounts(), {
@@ -103,6 +111,7 @@ describe('useVerifiedLinkableSocialAccounts', () => {
   it('keeps the row of the current link even when it is unverified', async () => {
     mockMessengerCall.mockResolvedValue([
       { account: EVM_A, scopes: ['eip155:0'], verified: true },
+      { account: SOL_A, scopes: ['solana'], verified: true },
     ]);
 
     const { result } = renderHook(
