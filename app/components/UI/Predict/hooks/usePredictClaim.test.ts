@@ -1,6 +1,11 @@
 import { NavigationProp } from '@react-navigation/native';
 import { act, renderHook } from '@testing-library/react-hooks';
-import { toast, ToastSeverity } from '@metamask/design-system-react-native';
+import {
+  IconColor,
+  IconName,
+  toast,
+  ToastSeverity,
+} from '@metamask/design-system-react-native';
 import { useSelector } from 'react-redux';
 import { strings } from '../../../../../locales/i18n';
 import { selectSelectedAccountGroupId } from '../../../../selectors/multichainAccounts/accountTreeController';
@@ -303,6 +308,31 @@ describe('usePredictClaim', () => {
       // Assert
       expect(mockNavigateToConfirmation).not.toHaveBeenCalled();
       expect(mockClaimWinnings).not.toHaveBeenCalled();
+    });
+
+    it('shows a default toast with an info icon when a claim is already pending', () => {
+      // Arrange
+      setUseSelectorState({ pendingClaim: 'claim-batch-id' });
+
+      const { result } = renderHook(() => usePredictClaim());
+
+      // Act
+      act(() => {
+        void result.current.claim();
+      });
+
+      // Assert
+      expect(mockShowToast).toHaveBeenCalledWith({
+        title: strings('predict.claim.toasts.in_progress.title'),
+        startAccessory: expect.objectContaining({
+          props: expect.objectContaining({
+            name: IconName.Info,
+            color: IconColor.IconDefault,
+          }),
+        }),
+        hasNoTimeout: false,
+        showCloseButton: false,
+      });
     });
 
     it('passes selected EVM address to pending claim selector', () => {
