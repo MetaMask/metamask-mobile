@@ -68,7 +68,7 @@ export function groupLineAvatarMarkers(
   const groups: LineAvatarMarkerGroup[] = [];
   let anchorX = Number.NEGATIVE_INFINITY;
   for (const { marker, x, y } of projected) {
-    const open = groups[groups.length - 1];
+    const open = groups.at(-1);
     if (open && x - anchorX < LINE_MARKER_SLOT_PX) {
       open.ids.push(String(marker.id));
       if (outranks(marker, open.top)) open.top = marker;

@@ -238,7 +238,6 @@ export const PriceChartSection = ({
     avatars: avatarImages,
     byId: avatarMarkerLookup,
   } = useFollowingTokenCandleAvatarMarkers(assetId);
-  const isCandleMode = chartType === ChartType.Candles;
 
   // A marker tap sends the ids of every trade on that candle. Open the markers
   // sheet listing them. The hook only yields markers when that route is
