@@ -1061,6 +1061,83 @@ describe('MfaRecoveryService', () => {
       expect(mintLockedAal2Token).not.toHaveBeenCalled();
       expect(seedless.recoverWithRecoverySecret).not.toHaveBeenCalled();
     });
+
+    it('returns null and drops the cached session when the controller rejects it as stale', async () => {
+      const controller = createController({
+        identifiers: [SOCIAL],
+        authIdentifiers: [SOCIAL],
+      });
+      controller.getRecoverySecret.mockRejectedValueOnce(
+        new MfaRecoveryError(
+          'Invalid identifier session',
+          'invalid_identifier_session',
+        ),
+      );
+      const seedless = Object.assign(createSeedless(), {
+        recoverWithRecoverySecret: jest.fn().mockResolvedValue([]),
+      });
+      const { service } = createService({ controller, seedless });
+      cacheSocialSession();
+
+      await expect(
+        service.recoverLockedVault({
+          password: LOCKED_PASSWORD,
+          verificationAccessToken: VERIFICATION_TOKEN,
+        }),
+      ).resolves.toBeNull();
+
+      expect(identifierSessionStore.get(SOCIAL)).toBeUndefined();
+      expect(controller.authenticateIdentifier).not.toHaveBeenCalled();
+      expect(mintLockedAal2Token).not.toHaveBeenCalled();
+      expect(seedless.recoverWithRecoverySecret).not.toHaveBeenCalled();
+    });
+
+    it('drops the cached session and rethrows when the controller reports a read failure', async () => {
+      const controller = createController({
+        identifiers: [SOCIAL],
+        authIdentifiers: [SOCIAL],
+      });
+      controller.getRecoverySecret.mockRejectedValueOnce(
+        new MfaRecoveryError('Escrow read failed', 'read_failed'),
+      );
+      const { service } = createService({ controller });
+      cacheSocialSession();
+
+      await expect(
+        service.recoverLockedVault({
+          password: LOCKED_PASSWORD,
+          verificationAccessToken: VERIFICATION_TOKEN,
+        }),
+      ).rejects.toThrow('Escrow read failed');
+
+      expect(identifierSessionStore.get(SOCIAL)).toBeUndefined();
+      expect(mintLockedAal2Token).not.toHaveBeenCalled();
+    });
+
+    it('returns null and logs that the cached identifier is no longer approved', async () => {
+      const controller = createController({
+        identifiers: [APPLE],
+        authIdentifiers: [APPLE],
+      });
+      const seedless = Object.assign(createSeedless(), {
+        recoverWithRecoverySecret: jest.fn().mockResolvedValue([]),
+      });
+      const { service } = createService({ controller, seedless });
+      cacheSocialSession();
+      mockLoggerLog.mockClear();
+
+      await expect(
+        service.recoverLockedVault({
+          password: LOCKED_PASSWORD,
+          verificationAccessToken: VERIFICATION_TOKEN,
+        }),
+      ).resolves.toBeNull();
+
+      expect(controller.getRecoverySecret).not.toHaveBeenCalled();
+      expect(mockLoggerLog).toHaveBeenCalledWith(
+        'MfaRecovery locked recovery skipped: cached identifier no longer approved',
+      );
+    });
   });
 
   describe('findRecoveryIdentifier', () => {

@@ -412,8 +412,9 @@ export class MfaRecoveryService {
    *
    * Returns `null` without contacting the escrow when there is no verification
    * token or no cached session proves Auth's social identifier, so the caller
-   * can fall back. Errors propagate; a rejected cached session is not retried
-   * with a fresh login.
+   * can fall back. A cached session the controller rejects as stale also returns
+   * `null` and is not retried with a fresh login; the session is cleared on any
+   * read failure. Other errors propagate.
    *
    * @param options - Recovery options.
    * @param options.password - Password the recovered local vault is created under.
@@ -453,17 +454,36 @@ export class MfaRecoveryService {
           : undefined;
         if (!session) {
           // Logs the reason only, never the identifier or session.
-          Logger.log(
-            'MfaRecovery locked recovery skipped: no usable social session',
-            { hasApprovedIdentifier: identifier !== null },
-          );
+          if (cachedIdentifier && !identifier) {
+            Logger.log(
+              'MfaRecovery locked recovery skipped: cached identifier no longer approved',
+            );
+          } else {
+            Logger.log(
+              'MfaRecovery locked recovery skipped: no usable social session',
+              { hasApprovedIdentifier: identifier !== null },
+            );
+          }
           return null;
         }
-        const { recoverySecret } = await this.#messenger.call(
-          'MfaRecoveryController:getRecoverySecret',
-          session,
-        );
-        return recoverySecret;
+        try {
+          const { recoverySecret } = await this.#messenger.call(
+            'MfaRecoveryController:getRecoverySecret',
+            session,
+          );
+          return recoverySecret;
+        } catch (error) {
+          if (isReadFailedError(error)) {
+            identifierSessionStore.clear();
+          }
+          if (isStaleSessionError(error)) {
+            Logger.log(
+              'MfaRecovery locked recovery skipped: cached session rejected',
+            );
+            return null;
+          }
+          throw error;
+        }
       },
     );
     if (!escrowSecret) {
