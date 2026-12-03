@@ -142,7 +142,7 @@ const ReadOnlyAccountRow = ({
         />
       ) : undefined
     }
-    twClassName="p-4 h-auto"
+    className="h-auto p-4"
     testID="immersve-funding-approval-account-row"
   />
 );
@@ -227,7 +227,7 @@ const ReadOnlyTokenRow = () => (
         />
       </BadgeWrapper>
     }
-    twClassName="p-4 h-auto"
+    className="h-auto p-4"
     testID="immersve-funding-approval-token-row"
   />
 );
@@ -592,7 +592,7 @@ const ImmersveFundingApproval = () => {
         <>
           <Card
             testID="immersve-funding-approval-summary"
-            twClassName="p-0 overflow-hidden"
+            className="overflow-hidden p-0"
           >
             {isMoneyAccountMode ? (
               <MoneyAccountRow testID="immersve-funding-approval-account-row" />
