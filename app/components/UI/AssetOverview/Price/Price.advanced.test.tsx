@@ -420,8 +420,8 @@ describe('PriceAdvanced', () => {
   });
 
   it('opens the chart markers sheet with the tapped trades and plays a haptic', () => {
-    const alice = { actor: { name: 'Alice' } };
-    const bob = { actor: { name: 'Bob' } };
+    const alice = { id: 'm1', actor: { name: 'Alice' } };
+    const bob = { id: 'm2', actor: { name: 'Bob' } };
     mockUseFollowingTokenCandleAvatarMarkers.mockReturnValue({
       markers: [],
       avatars: {},

@@ -49,6 +49,7 @@ describe('mapFollowingPositionsToCandleAvatarMarkersWithLookup', () => {
     expect(Object.keys(byId)).toHaveLength(100);
     for (const marker of markers) {
       expect(byId[marker.id].actor.profileId).toBe('alice');
+      expect(byId[marker.id].id).toBe(marker.id);
     }
   });
 

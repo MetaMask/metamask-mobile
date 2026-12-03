@@ -49,9 +49,6 @@ import {
 } from './SocialMarkersBottomSheet.constants';
 import { SocialMarkersBottomSheetSelectorsIDs } from './SocialMarkersBottomSheet.testIds';
 
-const getEntryKey = ({ actor, trade }: CandleAvatarMarkerEntry): string =>
-  `${actor.profileId}-${trade.transactionHash}-${trade.timestamp}`;
-
 const isTradeFilter = (value: string): value is TradeFilter =>
   FILTER_OPTIONS.some((option) => option.value === value);
 
@@ -256,7 +253,7 @@ const SocialMarkersBottomSheet = (): React.JSX.Element => {
       {/* Capped so a busy candle doesn't fill the screen. */}
       <ScrollView style={tw.style(`max-h-[${LIST_MAX_HEIGHT}px]`)}>
         {visibleEntries.map((entry, index) => (
-          <React.Fragment key={getEntryKey(entry)}>
+          <React.Fragment key={entry.id}>
             {index > 0 ? (
               <SectionDivider marginVertical={0} className="mx-4" />
             ) : null}

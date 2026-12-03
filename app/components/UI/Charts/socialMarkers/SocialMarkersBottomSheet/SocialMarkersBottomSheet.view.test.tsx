@@ -34,8 +34,10 @@ const buildEntry = (
   name: string,
   direction: Trade['direction'],
   timestamp: number,
+  tradeIndex = 0,
 ): CandleAvatarMarkerEntry =>
   ({
+    id: `id-${name}-0xhash-${name}-${tradeIndex}`,
     actor: {
       profileId: `id-${name}`,
       address: `0x${name}`,
@@ -125,6 +127,30 @@ describe('SocialMarkersBottomSheet', () => {
         strings('social_leaderboard.chart_markers_sheet.filter_sells'),
       ),
     ).toBeNull();
+  });
+
+  it('keeps every fill of one transaction across filter changes', async () => {
+    // Same trader, hash and timestamp; only the trade index tells them apart.
+    const aliceSecondFill = buildEntry(
+      'Alice',
+      'buy',
+      alice.trade.timestamp,
+      1,
+    );
+    await openSheet([alice, aliceSecondFill, bob]);
+
+    fireEvent.press(
+      screen.getByText(
+        strings('social_leaderboard.chart_markers_sheet.filter_sells'),
+      ),
+    );
+    fireEvent.press(
+      screen.getByText(
+        strings('social_leaderboard.chart_markers_sheet.filter_buys'),
+      ),
+    );
+
+    expect(rowNames()).toEqual(['Alice', 'Alice']);
   });
 
   it('shows no filters for a single trade', async () => {
