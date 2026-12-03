@@ -1,8 +1,13 @@
 import React from 'react';
 import { Skeleton, TextColor } from '@metamask/design-system-react-native';
+import type {
+  ApyHistoryAvailablePeriod,
+  ApyHistoryPeriod,
+  ApyHistoryResponse,
+  ApyHistoryUnavailablePeriod,
+} from '@metamask/money-account-api-data-service';
 import { strings } from '../../../../../../../../locales/i18n';
 import renderWithProvider from '../../../../../../../util/test/renderWithProvider';
-import type { VaultApyHistoryResponse } from '../../../../types/moneyHistoricalVaultApys';
 import { useHistoricalVaultApys } from '../../../../hooks/useHistoricalVaultApys';
 import AllocationDetails from './AllocationDetails';
 import { AllocationDetailsTestIds } from './AllocationDetails.testIds';
@@ -13,11 +18,48 @@ jest.mock('../../../../hooks/useHistoricalVaultApys', () => ({
 
 const mockUseHistoricalVaultApys = jest.mocked(useHistoricalVaultApys);
 
+const createAvailablePeriod = (
+  averageApy: string,
+): ApyHistoryAvailablePeriod => ({
+  status: 'available',
+  start_timestamp: '2026-10-27T00:00:00Z',
+  end_timestamp: '2026-11-26T00:00:00Z',
+  previous_start_timestamp: '2026-09-27T00:00:00Z',
+  previous_end_timestamp: '2026-10-27T00:00:00Z',
+  average_apy: averageApy,
+  realized_period_apy: averageApy,
+  previous_average_apy: null,
+  absolute_change: null,
+  relative_change: null,
+  direction: null,
+  unavailable_reason: null,
+});
+
+const createUnavailablePeriod = (): ApyHistoryUnavailablePeriod => ({
+  status: 'unavailable',
+  start_timestamp: '2026-10-27T00:00:00Z',
+  end_timestamp: '2026-11-26T00:00:00Z',
+  previous_start_timestamp: '2026-09-27T00:00:00Z',
+  previous_end_timestamp: '2026-10-27T00:00:00Z',
+  average_apy: null,
+  realized_period_apy: null,
+  previous_average_apy: null,
+  absolute_change: null,
+  relative_change: null,
+  direction: null,
+  unavailable_reason: 'insufficient period history',
+});
+
 const createResponse = (
   averageApy: string | null,
   status: 'available' | 'unavailable' = 'available',
-): VaultApyHistoryResponse =>
-  ({
+): ApyHistoryResponse => {
+  const period: ApyHistoryPeriod =
+    status === 'available' && averageApy !== null
+      ? createAvailablePeriod(averageApy)
+      : createUnavailablePeriod();
+
+  return {
     chain_id: 143,
     vaults: [
       {
@@ -25,14 +67,15 @@ const createResponse = (
         vault_address: '0x0000000000000000000000000000000000000000',
         daily_apy: [],
         periods: {
-          '30d': {
-            status,
-            average_apy: averageApy,
-          },
+          '7d': period,
+          '30d': period,
+          '90d': period,
+          '180d': period,
         },
       },
     ],
-  }) as unknown as VaultApyHistoryResponse;
+  };
+};
 
 const setHistoricalApy = (
   averageApy: string | null,
