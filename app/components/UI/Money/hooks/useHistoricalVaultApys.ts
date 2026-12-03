@@ -1,12 +1,10 @@
-import { useQuery, type UseQueryResult } from '@tanstack/react-query';
+import type { ApyHistoryResponse } from '@metamask/money-account-api-data-service';
+import { useQuery } from '@metamask/react-data-query';
+import type { UseQueryResult } from '@tanstack/react-query';
 import { useSelector } from 'react-redux';
 import { selectMoneyAccountVaultConfig } from '../../../../selectors/featureFlagController/moneyAccount';
-import { MoneyQueryKeys } from '../queryKeys';
-import { fetchMoneyHistoricalVaultApys } from '../services/moneyHistoricalVaultApys';
-import type { VaultApyHistoryResponse } from '../types/moneyHistoricalVaultApys';
+import { MoneyAccountApiDataServiceQueryKeys } from '../queryKeys';
 import { getMoneyVaultChainId } from '../utils/getMoneyVaultChainId';
-
-const HISTORICAL_VAULT_APYS_STALE_TIME = 15 * 60 * 1000; // 15 minutes
 
 export interface UseHistoricalVaultApysOptions {
   enabled?: boolean;
@@ -20,7 +18,7 @@ export interface UseHistoricalVaultApysOptions {
  */
 export const useHistoricalVaultApys = ({
   enabled = true,
-}: UseHistoricalVaultApysOptions = {}): UseQueryResult<VaultApyHistoryResponse> => {
+}: UseHistoricalVaultApysOptions = {}): UseQueryResult<ApyHistoryResponse> => {
   const vaultConfig = useSelector(selectMoneyAccountVaultConfig);
   const normalizedVaultAddress = vaultConfig?.boringVault?.toLowerCase();
   const chainId = getMoneyVaultChainId(vaultConfig);
@@ -29,23 +27,12 @@ export const useHistoricalVaultApys = ({
 
   return useQuery({
     queryKey: [
-      MoneyQueryKeys.FETCH_VAULT_APY_HISTORY,
-      normalizedVaultAddress,
-      chainId,
+      MoneyAccountApiDataServiceQueryKeys.FETCH_APY_HISTORY,
+      {
+        chainId: chainId as number,
+        vaultAddress: normalizedVaultAddress as string,
+      },
     ],
-    queryFn: async () => {
-      if (!normalizedVaultAddress || chainId === undefined) {
-        throw new Error(
-          'Cannot fetch Money historical vault APYs without a vault address and valid chain ID',
-        );
-      }
-
-      return await fetchMoneyHistoricalVaultApys(
-        normalizedVaultAddress,
-        chainId,
-      );
-    },
-    staleTime: HISTORICAL_VAULT_APYS_STALE_TIME,
     enabled: isEnabled,
-  });
+  }) as UseQueryResult<ApyHistoryResponse>;
 };
