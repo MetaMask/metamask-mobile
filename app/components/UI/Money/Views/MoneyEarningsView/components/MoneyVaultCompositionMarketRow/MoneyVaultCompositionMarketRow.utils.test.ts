@@ -57,4 +57,20 @@ describe('getVaultCompositionMarketIconSource', () => {
 
     expect(result).toBeUndefined();
   });
+
+  it('throws for an asset identifier that is not CAIP-19', () => {
+    const component = createVaultCompositionComponent({
+      protocol: 'liquidity_buffer',
+      assets: [
+        {
+          asset_symbol: 'mUSD',
+          asset_id: 'not-a-caip-19-asset-id',
+          amount: '1',
+          value_usd: '1',
+        },
+      ],
+    });
+
+    expect(() => getVaultCompositionMarketIconSource(component)).toThrow();
+  });
 });
