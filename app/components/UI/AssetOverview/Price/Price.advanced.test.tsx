@@ -454,13 +454,75 @@ describe('PriceAdvanced', () => {
     );
   });
 
-  it('only enables avatar markers for the candlestick chart', () => {
-    render(<PriceAdvanced {...baseProps} />);
+  describe('line chart avatar markers', () => {
+    const markers = [{ id: 'm1', time: 300, intent: 'enter', rank: 0 }];
+    const avatars = { 'https://cdn/a.png': 'data:image/png;base64,AAA' };
 
-    expect(mockUseFollowingTokenCandleAvatarMarkers).toHaveBeenLastCalledWith(
-      expect.any(String),
-      { enabled: true },
-    );
+    const renderLineMode = () => {
+      mockUseSelector.mockImplementation((selector: unknown) => {
+        if (selector === selectTokenIndicatorsActual) return [];
+        if (selector === selectTokenOverviewChartIntervalActual) return '15m';
+        if (selector === selectTokenOverviewChartType) return ChartType.Line;
+        if (selector === selectTokenDetailsTechnicalIndicatorsEnabled) {
+          return mockSelectTechnicalIndicatorsEnabled();
+        }
+        return ChartType.Line;
+      });
+      return render(<PriceAdvanced {...baseProps} />);
+    };
+
+    it('passes the markers to the line chart and keeps them on the hidden AdvancedChart', () => {
+      mockUseFollowingTokenCandleAvatarMarkers.mockReturnValue({
+        markers,
+        avatars,
+        byId: {},
+      });
+
+      const { getByTestId } = renderLineMode();
+
+      const lineMarkers = getByTestId('mock-price-chart').props.avatarMarkers;
+      expect(lineMarkers.markers).toBe(markers);
+      expect(lineMarkers.avatars).toBe(avatars);
+      expect(getByTestId('mock-advanced-chart').props.avatarMarkers).toBe(
+        markers,
+      );
+      expect(getByTestId('mock-advanced-chart').props.avatarImages).toBe(
+        avatars,
+      );
+    });
+
+    it('opens the chart markers sheet when a line marker is tapped', () => {
+      const alice = { actor: { name: 'Alice' } };
+      mockUseFollowingTokenCandleAvatarMarkers.mockReturnValue({
+        markers,
+        avatars,
+        byId: { m1: alice },
+      });
+
+      const { getByTestId } = renderLineMode();
+      act(() => {
+        getByTestId('mock-price-chart').props.avatarMarkers.onPress(['m1']);
+      });
+
+      expect(mockNavigate).toHaveBeenCalledWith(
+        Routes.SOCIAL.CHART_MARKERS_SHEET,
+        { entries: [alice] },
+      );
+    });
+
+    it('passes no markers to the line chart when there are none', () => {
+      mockUseFollowingTokenCandleAvatarMarkers.mockReturnValue({
+        markers: [],
+        avatars: {},
+        byId: {},
+      });
+
+      const { getByTestId } = renderLineMode();
+
+      expect(getByTestId('mock-price-chart').props.avatarMarkers).toBe(
+        undefined,
+      );
+    });
   });
 
   it('asks AdvancedChart for the candle skeleton', () => {

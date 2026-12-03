@@ -1,4 +1,4 @@
-import React, { useCallback } from 'react';
+import React, { useCallback, useMemo } from 'react';
 import { View, Platform } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { Box } from '@metamask/design-system-react-native';
@@ -7,7 +7,9 @@ import { ChartType } from '../../Charts/AdvancedChart/AdvancedChart.types';
 import TimeRangeSelector from '../../Charts/AdvancedChart/TimeRangeSelector';
 import IndicatorBar from '../../Charts/AdvancedChart/IndicatorBar';
 import IntervalBar from '../../Charts/AdvancedChart/IntervalBar';
-import LinePriceChart from '../PriceChart/PriceChart';
+import LinePriceChart, {
+  type PriceChartAvatarMarkers,
+} from '../PriceChart/PriceChart';
 import { useFollowingTokenCandleAvatarMarkers } from '../../Charts/socialMarkers';
 import type { CandleAvatarMarkerEntry } from '../../Charts/socialMarkers/mapFollowingPositionsToCandleAvatarMarkers';
 import Routes from '../../../../constants/navigation/Routes';
@@ -228,15 +230,14 @@ export const PriceChartSection = ({
     visibleToMs,
   } = usePriceChartContext();
 
-  // Followed-trader avatar markers (ASSETS-4102). Gated inside the hook on the
-  // Chart Social Markers flag + Social access; nothing is fetched in line mode.
+  // Followed-trader avatar markers (ASSETS-4102), drawn on both the line and
+  // candlestick charts. Gated inside the hook on the Chart Social Markers flag
+  // + Social access.
   const {
-    markers: candleAvatarMarkers,
-    avatars: candleAvatarImages,
+    markers: avatarMarkers,
+    avatars: avatarImages,
     byId: avatarMarkerLookup,
-  } = useFollowingTokenCandleAvatarMarkers(assetId, {
-    enabled: chartType === ChartType.Candles,
-  });
+  } = useFollowingTokenCandleAvatarMarkers(assetId);
 
   // A marker tap sends the ids of every trade on that candle. Open the markers
   // sheet listing them. The hook only yields markers when that route is
@@ -252,6 +253,26 @@ export const PriceChartSection = ({
       navigation.navigate(Routes.SOCIAL.CHART_MARKERS_SHEET, { entries });
     },
     [avatarMarkerLookup, navigation],
+  );
+
+  const lineAvatarMarkers = useMemo<PriceChartAvatarMarkers | undefined>(
+    () =>
+      avatarMarkers.length
+        ? {
+            markers: avatarMarkers,
+            avatars: avatarImages,
+            successColor: ambientSuccessGreen,
+            errorColor: ambientErrorRed,
+            onPress: handleAvatarMarkerPress,
+          }
+        : undefined,
+    [
+      avatarMarkers,
+      avatarImages,
+      ambientSuccessGreen,
+      ambientErrorRed,
+      handleAvatarMarkerPress,
+    ],
   );
 
   // The interval bar above the chart already adds 8px of bottom padding.
@@ -285,6 +306,7 @@ export const PriceChartSection = ({
             timePeriodMs={
               TIME_PERIOD_MS[timeRange.toLowerCase() as TimePeriod] ?? undefined
             }
+            avatarMarkers={lineAvatarMarkers}
           />
         </Box>
       )}
@@ -329,8 +351,10 @@ export const PriceChartSection = ({
             showVolume={showVolume}
             volumeOverlay
             chartType={chartType}
-            avatarMarkers={candleAvatarMarkers}
-            avatarImages={candleAvatarImages}
+            // Passed in line mode too: the hidden chart keeps its faces laid
+            // out, so switching back to candles doesn't rebuild them mid-layout.
+            avatarMarkers={avatarMarkers}
+            avatarImages={avatarImages}
             onAvatarMarkerPress={handleAvatarMarkerPress}
             indicators={showChartIndicators ? indicatorsArray : []}
             subPaneHeightRatio={chartPresets.subPaneHeightRatio}
