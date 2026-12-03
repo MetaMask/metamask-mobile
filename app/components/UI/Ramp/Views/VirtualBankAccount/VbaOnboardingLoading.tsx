@@ -56,10 +56,10 @@ const VbaOnboardingLoading = ({ route }: VbaOnboardingLoadingProps) => {
   const source = route?.params?.source ?? VBA_LOADING_SOURCE;
   const [attempt, setAttempt] = useState(0);
   const [hasError, setHasError] = useState(false);
-  // First-time users see the splash in place of the fox loader. Read once, so
-  // a store change does not swap the screen before navigation lands.
-  const [showSplash] = useState(shouldShowVbaSplash);
-  // The first-time destination is held until the user taps Get started.
+  // A first-time user's vendor terms destination, held behind the splash until
+  // they tap Get started. The splash waits for hydrate: a reinstalled or new
+  // device has no local KYC or account record, so an existing customer looks
+  // first-time until hydrate finds their account.
   const [heldResolution, setHeldResolution] = useState<Extract<
     ResolvedVbaOnboarding,
     { status: 'ready' }
@@ -106,7 +106,7 @@ const VbaOnboardingLoading = ({ route }: VbaOnboardingLoadingProps) => {
           return;
         }
 
-        if (showSplash && resolved.destinationId === 'vendorTerms') {
+        if (resolved.destinationId === 'vendorTerms' && shouldShowVbaSplash()) {
           setHeldResolution(resolved);
           return;
         }
@@ -138,7 +138,7 @@ const VbaOnboardingLoading = ({ route }: VbaOnboardingLoadingProps) => {
     return () => {
       active = false;
     };
-  }, [attempt, isUnlocked, navigation, showSplash, source]);
+  }, [attempt, isUnlocked, navigation, source]);
 
   useEffect(() => {
     if (!isStarting || !heldResolution) {
@@ -164,7 +164,7 @@ const VbaOnboardingLoading = ({ route }: VbaOnboardingLoadingProps) => {
     return <VbaOnboardingStub variant="error" onContinue={handleRetry} />;
   }
 
-  if (showSplash) {
+  if (heldResolution) {
     return (
       <VbaSplash
         onGetStarted={handleGetStarted}

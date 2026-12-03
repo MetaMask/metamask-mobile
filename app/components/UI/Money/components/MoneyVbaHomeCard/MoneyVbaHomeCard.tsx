@@ -200,8 +200,9 @@ const MoneyVbaHomeCard = ({
       return;
     }
 
-    // First-time users get the splash straight away. The loading screen shows
-    // it and resolves status behind it, so the card never waits first.
+    // Users with no local onboarding record open the loading screen at once
+    // instead of waiting on the card. It shows the splash only once status
+    // resolves to vendor terms.
     if (variant === 'get_started' && shouldShowVbaSplash()) {
       openVbaEntry(navigation, { source: config.source });
       hasPendingCtaOpenRef.current = false;

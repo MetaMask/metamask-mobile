@@ -78,7 +78,10 @@ const InstrumentedOnboardingError = withScreenPerformance(
 );
 
 const VbaOnboardingStack = () => (
-  <Stack.Navigator screenOptions={{ headerShown: false, animation: 'none' }}>
+  <Stack.Navigator
+    initialRouteName={VbaOnboardingRoutes.LOADING}
+    screenOptions={{ headerShown: false, animation: 'none' }}
+  >
     <Stack.Screen
       name={VbaOnboardingRoutes.SPLASH}
       component={InstrumentedSplash}

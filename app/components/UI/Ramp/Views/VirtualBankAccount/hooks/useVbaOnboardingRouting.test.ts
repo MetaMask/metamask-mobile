@@ -739,6 +739,44 @@ describe('useOpenVbaOnboarding', () => {
       expect(result).toBe(false);
     });
 
+    it('returns false for a customer who finished onboarding before the splash flag existed', () => {
+      mockGetState.mockReturnValue({
+        address: '0xabc',
+        user: {},
+        engine: {
+          backgroundState: {
+            KycController: {
+              email: 'user@example.com',
+              vendor: 'moonpay',
+              geoCountry: 'US',
+              sessionStatus: {
+                id: 'session-1',
+                externalUserId: 'profile-1',
+                finalStatus: 'approved',
+              },
+              providerFlowStatus: 'submitted',
+              vendorDisclaimersAccepted: {
+                moonpay: { disclaimerIds: ['terms'] },
+                iron: null,
+              },
+            },
+            RampsController: {
+              autoramps: [
+                { id: 'ar-1', walletAddress: '0xabc', status: 'Approved' },
+              ],
+              moneyAccountWalletRegistrations: [
+                { walletAddress: '0xabc', status: 'active', updatedAt: 1 },
+              ],
+            },
+          },
+        },
+      });
+
+      const result = shouldShowVbaSplash();
+
+      expect(result).toBe(false);
+    });
+
     it('opens vendor terms instead of the splash for a user with an existing autoramp', () => {
       mockGetState.mockReturnValue(
         withBackgroundState({
