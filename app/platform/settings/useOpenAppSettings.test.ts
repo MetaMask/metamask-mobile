@@ -21,41 +21,38 @@ describe('useOpenAppSettings', () => {
     expect(openSettings).not.toHaveBeenCalled();
   });
 
-  it('resolves to true when settings opens', async () => {
-    const openSettings = jest
-      .spyOn(Linking, 'openSettings')
-      .mockResolvedValue(undefined);
-    const { result } = renderHook(useOpenAppSettings);
-
-    const opened = await result.current();
-
-    expect(opened).toBe(true);
-    expect(openSettings).toHaveBeenCalledTimes(1);
-  });
-
-  it('resolves to false when the native launch rejects', async () => {
-    const openSettings = jest
-      .spyOn(Linking, 'openSettings')
-      .mockRejectedValue(new Error('Settings launch failed'));
-    const { result } = renderHook(useOpenAppSettings);
-
-    const opened = await result.current();
-
-    expect(opened).toBe(false);
-    expect(openSettings).toHaveBeenCalledTimes(1);
-  });
-
-  it('resolves to false when the native launch throws synchronously', async () => {
-    const openSettings = jest
-      .spyOn(Linking, 'openSettings')
-      .mockImplementation(() => {
+  it.each([
+    {
+      outcome: 'succeeds',
+      launch: async (): Promise<void> => Promise.resolve(),
+      expected: true,
+    },
+    {
+      outcome: 'rejects',
+      launch: async (): Promise<void> => {
+        throw new Error('Settings launch failed');
+      },
+      expected: false,
+    },
+    {
+      outcome: 'throws synchronously',
+      launch: (): never => {
         throw new Error('Settings launch threw');
-      });
-    const { result } = renderHook(useOpenAppSettings);
+      },
+      expected: false,
+    },
+  ])(
+    'resolves to $expected when the native launch $outcome',
+    async ({ launch, expected }) => {
+      const openSettings = jest
+        .spyOn(Linking, 'openSettings')
+        .mockImplementation(launch);
+      const { result } = renderHook(useOpenAppSettings);
 
-    const opened = await result.current();
+      const opened = await result.current();
 
-    expect(opened).toBe(false);
-    expect(openSettings).toHaveBeenCalledTimes(1);
-  });
+      expect(opened).toBe(expected);
+      expect(openSettings).toHaveBeenCalledTimes(1);
+    },
+  );
 });
