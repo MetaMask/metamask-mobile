@@ -48,7 +48,9 @@ describe('PackTile', () => {
 
     fireEvent.press(
       screen.getByRole('button', {
-        name: getFormatters().formatCurrency(pack.priceUsd, 'USD'),
+        name: strings('collectibles.packs.open_price', {
+          price: getFormatters().formatCurrency(pack.priceUsd, 'USD'),
+        }),
       }),
     );
 

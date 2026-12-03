@@ -1,5 +1,10 @@
 import type { Identifier } from '@metamask/mfa-recovery-controller';
 import type { SeedlessOnboardingControllerState } from '@metamask/seedless-onboarding-controller';
+import { createSiweIdentifier } from '../../Engine/controllers/mfa-recovery-controller/auth/identifier-auth-provider';
+import {
+  isProvablePasskeyIdentifier,
+  withPasskeyVerifier,
+} from '../../Engine/controllers/mfa-recovery-controller/auth/passkey-identifier-auth-provider';
 import { getSocialIdentifierIssuer } from '../../Engine/controllers/mfa-recovery-controller/auth/social-issuers';
 import { MfaRecoveryControllerError } from '../../Engine/controllers/mfa-recovery-controller/errors';
 
@@ -25,6 +30,29 @@ export function getMfaRecoveryStatus(
   state: Pick<SeedlessOnboardingControllerState, 'envelope'>,
 ): MfaRecoveryStatus {
   return state.envelope === undefined ? 'NotEnabled' : 'Enabled';
+}
+
+/**
+ * Auth only approves non-SIWE identifiers; SIWE is proven by the wallet
+ * signature, so fall back to the SRP signing key's identifier.
+ */
+export function resolveSiweIdentifier(
+  trustedAuthIdentifiers: readonly Identifier[],
+  address: string,
+): Identifier {
+  return (
+    trustedAuthIdentifiers.find((identifier) => identifier.type === 'siwe') ??
+    createSiweIdentifier(address)
+  );
+}
+
+export function findProvablePasskey(
+  identifiers: readonly Identifier[],
+): Identifier | undefined {
+  return identifiers
+    .filter((identifier) => identifier.type === 'passkey')
+    .map(withPasskeyVerifier)
+    .find(isProvablePasskeyIdentifier);
 }
 
 /**

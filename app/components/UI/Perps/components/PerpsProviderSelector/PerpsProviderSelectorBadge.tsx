@@ -58,7 +58,7 @@ const PerpsProviderSelectorBadge: React.FC<PerpsProviderSelectorBadgeProps> = ({
       className="self-center"
       startAccessory={
         isTestnet ? (
-          <Box twClassName="w-1.5 h-1.5 rounded-full bg-warning-default" />
+          <Box className="size-1.5 rounded-full bg-warning-default" />
         ) : undefined
       }
     />
