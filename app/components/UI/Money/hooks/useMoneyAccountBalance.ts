@@ -14,7 +14,7 @@ import {
   getFreshMoneyBalanceOptionsFromLocalFlow,
   getMoneyAccountBalanceQueryKey,
 } from '../utils/moneyAccountBalanceQueryKey';
-import { selectMoneyAccountDisplayAddress } from '../../../../selectors/moneyAccountLifecycleController';
+import useMoneyAccountInfo from './useMoneyAccountInfo';
 import {
   getUsableLastLocalFlowConfirmedAt,
   isPersistedMoneyBalanceUsable,
@@ -76,7 +76,8 @@ const useMoneyAccountBalance = ({
   refetchInterval = DEFAULT_REFETCH_INTERVAL,
 }: UseMoneyAccountBalanceOptions = {}): UseMoneyAccountBalanceResult => {
   const dispatch = useDispatch();
-  const moneyAccountAddress = useSelector(selectMoneyAccountDisplayAddress);
+  const { primaryMoneyAccount } = useMoneyAccountInfo();
+  const moneyAccountAddress = primaryMoneyAccount?.address;
 
   const currentCurrency = useSelector(selectCurrentCurrency);
   const lastKnownBalance = useSelector(selectLastKnownMoneyBalance);

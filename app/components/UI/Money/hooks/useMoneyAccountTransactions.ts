@@ -6,7 +6,7 @@ import {
   TransactionStatus,
   TransactionType,
 } from '@metamask/transaction-controller';
-import { selectMoneyAccountDisplayAddress } from '../../../../selectors/moneyAccountLifecycleController';
+import { selectPrimaryMoneyAccount } from '../../../../selectors/moneyAccountController';
 import {
   isMoneyActivityDeposit,
   isMoneyActivityTransfer,
@@ -71,16 +71,13 @@ export interface UseMoneyAccountTransactionsResult {
  * involving the primary Money account address.
  */
 export function useMoneyAccountTransactions(): UseMoneyAccountTransactionsResult {
-  const moneyAccountAddress = useSelector(selectMoneyAccountDisplayAddress);
+  const primaryMoneyAccount = useSelector(selectPrimaryMoneyAccount);
   const nonReplacedTransactions = useSelector(selectNonReplacedTransactions);
 
-  const moneyAddress = useMemo(
-    () =>
-      moneyAccountAddress
-        ? toChecksumHexAddress(moneyAccountAddress)
-        : undefined,
-    [moneyAccountAddress],
-  );
+  const moneyAddress = useMemo(() => {
+    const raw = primaryMoneyAccount?.address;
+    return raw ? toChecksumHexAddress(raw) : undefined;
+  }, [primaryMoneyAccount]);
 
   return useMemo(() => {
     const moneyTransactions = nonReplacedTransactions

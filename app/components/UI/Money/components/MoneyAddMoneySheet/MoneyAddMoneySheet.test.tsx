@@ -25,10 +25,6 @@ import { useMoneyAnalytics } from '../../hooks/useMoneyAnalytics';
 import { startVbaCufJourney } from '../../../Ramp/Views/VirtualBankAccount/vbaCufTrace';
 import { VBA_CUF_ENTRY_SURFACE } from '../../../Ramp/Views/VirtualBankAccount/vbaCufTags';
 import { selectMoneyAccountAccessBlockReason } from '../../selectors/visibility';
-import { selectMfaAddressPendingRestore } from '../../../../../selectors/moneyAccountLifecycleController';
-import { selectAssetsBySelectedAccountGroup } from '../../../../../selectors/assets/assets-list';
-import { handleSendPageNavigation } from '../../../../Views/confirmations/utils/send';
-import { InitSendLocation } from '../../../../Views/confirmations/constants/send';
 import {
   BOTTOM_SHEET_NAMES,
   COMPONENT_NAMES,
@@ -134,20 +130,6 @@ jest.mock('../../selectors/visibility', () => ({
   selectMoneyAccountAccessBlockReason: jest.fn(),
 }));
 
-jest.mock('../../../../../selectors/moneyAccountLifecycleController', () => ({
-  selectMfaAddressPendingRestore: jest.fn(),
-}));
-
-jest.mock('../../../../../selectors/assets/assets-list', () => ({
-  ...jest.requireActual('../../../../../selectors/assets/assets-list'),
-  selectAssetsBySelectedAccountGroup: jest.fn(),
-}));
-
-jest.mock('../../../../Views/confirmations/utils/send', () => ({
-  ...jest.requireActual('../../../../Views/confirmations/utils/send'),
-  handleSendPageNavigation: jest.fn(),
-}));
-
 jest.mock('@metamask/design-system-react-native', () => {
   const actual = jest.requireActual('@metamask/design-system-react-native');
   const { forwardRef, useImperativeHandle } = jest.requireActual('react');
@@ -212,12 +194,6 @@ describe('MoneyAddMoneySheet', () => {
     (
       selectMoneyAccountAccessBlockReason as unknown as jest.Mock
     ).mockReturnValue(undefined);
-    (selectMfaAddressPendingRestore as unknown as jest.Mock).mockReturnValue(
-      undefined,
-    );
-    (
-      selectAssetsBySelectedAccountGroup as unknown as jest.Mock
-    ).mockReturnValue({});
     delete process.env.MM_MONEY_VBA_GEO_BYPASS;
   });
 
@@ -661,89 +637,6 @@ describe('MoneyAddMoneySheet', () => {
         MoneyAddMoneySheetTestIds.DEPOSIT_FUNDS_OPTION,
         MoneyAddMoneySheetTestIds.MOVE_STABLECOIN_OPTION,
       ]);
-    });
-  });
-
-  describe('with an MFA address pending restore', () => {
-    const MFA_ADDRESS = '0x0000000000000000000000000000000000000002';
-    const MUSD_ADDRESS = '0xaca92e438df0b2401ff60da7e4337b687a2435da';
-    const MUSD_ASSET = {
-      assetId: MUSD_ADDRESS,
-      chainId: CHAIN_IDS.BASE,
-      symbol: 'mUSD',
-    };
-    const stablecoin = (symbol: 'USDC' | 'mUSD') => ({
-      symbol,
-      intent: symbol === 'mUSD' ? 'addMusd' : 'addUsdc',
-      aggregatedBalance: '65',
-      preferredPaymentToken: { address: MUSD_ADDRESS, chainId: CHAIN_IDS.BASE },
-    });
-
-    beforeEach(() => {
-      (selectMfaAddressPendingRestore as unknown as jest.Mock).mockReturnValue(
-        MFA_ADDRESS,
-      );
-      (
-        selectAssetsBySelectedAccountGroup as unknown as jest.Mock
-      ).mockReturnValue({ [CHAIN_IDS.BASE]: [MUSD_ASSET] });
-      (useQuickDepositStablecoins as jest.Mock).mockReturnValue(
-        stablecoin('mUSD'),
-      );
-    });
-
-    it('renders only the mUSD row', () => {
-      const { getByTestId, queryByTestId } = renderWithProvider(
-        <MoneyAddMoneySheet />,
-      );
-
-      expect(
-        getByTestId(MoneyAddMoneySheetTestIds.MOVE_STABLECOIN_OPTION),
-      ).toBeOnTheScreen();
-      expect(
-        queryByTestId(MoneyAddMoneySheetTestIds.DEPOSIT_FUNDS_OPTION),
-      ).toBeNull();
-      expect(
-        queryByTestId(MoneyAddMoneySheetTestIds.CONVERT_CRYPTO_OPTION),
-      ).toBeNull();
-      expect(
-        queryByTestId(MoneyAddMoneySheetTestIds.BANK_ACCOUNT_ROW),
-      ).toBeNull();
-      expect(
-        queryByTestId(MoneyAddMoneySheetTestIds.RECEIVE_EXTERNAL_ROW),
-      ).toBeNull();
-    });
-
-    it('opens send with mUSD and the MFA address as recipient when the mUSD row is pressed', () => {
-      const { getByTestId } = renderWithProvider(<MoneyAddMoneySheet />);
-
-      fireEvent.press(
-        getByTestId(MoneyAddMoneySheetTestIds.MOVE_STABLECOIN_OPTION),
-      );
-
-      expect(mockOnCloseBottomSheet).toHaveBeenCalledTimes(1);
-      expect(handleSendPageNavigation).toHaveBeenCalledWith(mockNavigate, {
-        location: InitSendLocation.MoneyAddSheet,
-        asset: MUSD_ASSET,
-        predefinedRecipient: expect.objectContaining({ address: MFA_ADDRESS }),
-      });
-    });
-
-    it('does not start a deposit when the mUSD row is pressed', () => {
-      const { getByTestId } = renderWithProvider(<MoneyAddMoneySheet />);
-
-      fireEvent.press(
-        getByTestId(MoneyAddMoneySheetTestIds.MOVE_STABLECOIN_OPTION),
-      );
-
-      expect(mockInitiateDeposit).not.toHaveBeenCalled();
-    });
-
-    it('asks for the mUSD row only', () => {
-      renderWithProvider(<MoneyAddMoneySheet />);
-
-      expect(useQuickDepositStablecoins).toHaveBeenCalledWith({
-        musdOnly: true,
-      });
     });
   });
 

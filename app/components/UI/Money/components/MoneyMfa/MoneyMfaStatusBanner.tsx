@@ -18,7 +18,6 @@ interface MoneyMfaStatusBannerProps {
   isSettingUpDismissed: boolean;
   onDismissSettingUp: () => void;
   onRetry: () => void;
-  onRetrySignIn: () => void;
 }
 
 const MoneyMfaStatusBanner = ({
@@ -26,25 +25,13 @@ const MoneyMfaStatusBanner = ({
   isSettingUpDismissed,
   onDismissSettingUp,
   onRetry,
-  onRetrySignIn,
 }: MoneyMfaStatusBannerProps) => {
-  const isSigningIn = status === 'signing_in';
-  const isSettingUp = status === 'setting_up' || isSigningIn;
-  const isSignInFailed = status === 'sign_in_failed';
+  const isSettingUp = status === 'setting_up';
   const isVisible =
-    isSigningIn ||
-    (isSettingUp && !isSettingUpDismissed) ||
-    status === 'failed' ||
-    isSignInFailed;
-  let titleKey = 'money.mfa.failed_title';
-  if (isSigningIn) {
-    titleKey = 'money.mfa.signing_in_title';
-  } else if (isSettingUp) {
-    titleKey = 'money.mfa.setting_up_title';
-  } else if (isSignInFailed) {
-    titleKey = 'money.mfa.sign_in_failed_title';
-  }
-  const title = strings(titleKey);
+    (isSettingUp && !isSettingUpDismissed) || status === 'failed';
+  const title = strings(
+    isSettingUp ? 'money.mfa.setting_up_title' : 'money.mfa.failed_title',
+  );
 
   useEffect(() => {
     // Android reads the live region.
@@ -65,20 +52,14 @@ const MoneyMfaStatusBanner = ({
         className="mx-4 mt-2"
         startAccessory={<PendingSpinner size={IconSize.Md} />}
         title={title}
-        description={
-          isSigningIn ? undefined : strings('money.mfa.setting_up_description')
-        }
+        description={strings('money.mfa.setting_up_description')}
         descriptionProps={{ color: TextColor.TextAlternative }}
-        onClose={isSigningIn ? undefined : onDismissSettingUp}
+        onClose={onDismissSettingUp}
         closeButtonProps={{
           accessibilityLabel: strings('money.mfa.dismiss'),
           testID: MoneyMfaTestIds.SETTING_UP_BANNER_CLOSE,
         }}
-        testID={
-          isSigningIn
-            ? MoneyMfaTestIds.SIGNING_IN_BANNER
-            : MoneyMfaTestIds.SETTING_UP_BANNER
-        }
+        testID={MoneyMfaTestIds.SETTING_UP_BANNER}
       />
     );
   }
@@ -89,23 +70,11 @@ const MoneyMfaStatusBanner = ({
       severity={BannerAlertSeverity.Danger}
       className="mx-4 mt-2"
       title={title}
-      description={strings(
-        isSignInFailed
-          ? 'money.mfa.sign_in_failed_description'
-          : 'money.mfa.failed_description',
-      )}
+      description={strings('money.mfa.failed_description')}
       actionButtonLabel={strings('money.mfa.failed_retry')}
-      actionButtonOnPress={isSignInFailed ? onRetrySignIn : onRetry}
-      actionButtonProps={{
-        testID: isSignInFailed
-          ? MoneyMfaTestIds.SIGN_IN_FAILED_BANNER_RETRY
-          : MoneyMfaTestIds.FAILED_BANNER_RETRY,
-      }}
-      testID={
-        isSignInFailed
-          ? MoneyMfaTestIds.SIGN_IN_FAILED_BANNER
-          : MoneyMfaTestIds.FAILED_BANNER
-      }
+      actionButtonOnPress={onRetry}
+      actionButtonProps={{ testID: MoneyMfaTestIds.FAILED_BANNER_RETRY }}
+      testID={MoneyMfaTestIds.FAILED_BANNER}
     />
   );
 };
