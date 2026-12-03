@@ -2002,6 +2002,48 @@ describe('useImmersveCardProvisioning', () => {
       );
     });
 
+    it('keeps the remembered step when the reconcile fails', async () => {
+      mockLastSetupStep = 'kyc';
+      controller.getSpendingPrerequisites.mockRejectedValue(
+        new Error('network'),
+      );
+
+      const { result } = renderHook(() =>
+        useImmersveCardProvisioning(provisioningData),
+      );
+
+      await waitFor(() => expect(result.current.isReconciling).toBe(false));
+      expect(mockDispatch).not.toHaveBeenCalledWith(
+        expect.objectContaining({ type: 'card/setImmersveLastSetupStep' }),
+      );
+    });
+
+    it('records the step from a check that succeeds after a failed one', async () => {
+      controller.getSpendingPrerequisites
+        .mockRejectedValueOnce(new Error('network'))
+        .mockResolvedValue({ prerequisites: kycPrerequisites });
+
+      const { result } = renderHook(() =>
+        useImmersveCardProvisioning(provisioningData),
+      );
+
+      await waitFor(() => expect(result.current.isReconciling).toBe(false));
+      expect(mockDispatch).not.toHaveBeenCalledWith(
+        expect.objectContaining({ type: 'card/setImmersveLastSetupStep' }),
+      );
+
+      act(() => {
+        result.current.recheck();
+      });
+
+      await waitFor(() =>
+        expect(mockDispatch).toHaveBeenCalledWith({
+          type: 'card/setImmersveLastSetupStep',
+          payload: 'kyc',
+        }),
+      );
+    });
+
     it('clears the remembered step when the card is no longer provisioning', () => {
       mockLastSetupStep = 'kyc';
 

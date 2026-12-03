@@ -121,6 +121,9 @@ export function useImmersveCardProvisioning(
     null,
   );
   const [hasResolvedStatus, setHasResolvedStatus] = useState(false);
+  // The last status check ended without an answer (request failed, or the
+  // Money account address was missing). Its empty result is not a setup step.
+  const [lastCheckFailed, setLastCheckFailed] = useState(false);
   const isReconciling = isProvisioning && !hasResolvedStatus;
   const lastSetupStep = useSelector(selectImmersveLastSetupStep);
   const isFocused = useIsFocused();
@@ -168,6 +171,7 @@ export function useImmersveCardProvisioning(
     if (!isProvisioning) {
       setHasResolvedStatus(false);
       setPendingAction(null);
+      setLastCheckFailed(false);
       handled.current = false;
       setIsSelfCheckRunning(false);
       quietRecheckAttemptRef.current = 0;
@@ -195,14 +199,21 @@ export function useImmersveCardProvisioning(
 
   // Share each settled result, so the next screen that mounts mid-setup (Card
   // home opened from Money home, or a second visit) starts from this step
-  // while its own check runs. A recheck in flight does not overwrite it.
+  // while its own check runs. A recheck in flight does not overwrite it, and
+  // neither does a failed check, which has no step to share.
   const pendingActionType = pendingAction?.type ?? null;
   useEffect(() => {
-    if (!isProvisioning || !hasResolvedStatus) {
+    if (!isProvisioning || !hasResolvedStatus || lastCheckFailed) {
       return;
     }
     dispatch(setImmersveLastSetupStep(pendingActionType));
-  }, [isProvisioning, hasResolvedStatus, pendingActionType, dispatch]);
+  }, [
+    isProvisioning,
+    hasResolvedStatus,
+    lastCheckFailed,
+    pendingActionType,
+    dispatch,
+  ]);
 
   // The approval finished after this screen had already shown Enable card.
   // Drop that action and reconcile again without flashing the skeleton.
@@ -444,6 +455,7 @@ export function useImmersveCardProvisioning(
       try {
         const controller = Engine.context.CardController;
         if (isMoneyAccountChannel && !moneyAccountAddress) {
+          setLastCheckFailed(true);
           Logger.error(
             new Error(
               'useImmersveCardProvisioning: Money account address is missing',
@@ -475,6 +487,7 @@ export function useImmersveCardProvisioning(
         );
         if (cancelled) return;
         const action = deriveNextImmersveAction(prerequisites);
+        setLastCheckFailed(false);
         const clearFundingSettling = () => {
           if (!isFundingSettlingRef.current) {
             return;
@@ -621,6 +634,7 @@ export function useImmersveCardProvisioning(
           );
           return;
         }
+        setLastCheckFailed(true);
         handled.current = false;
         // Quiet retry: a failed status check must not leave the waiting view
         // stuck. Ask again on the next quiet cadence unless the device is
