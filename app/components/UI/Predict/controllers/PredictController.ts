@@ -1555,6 +1555,52 @@ export class PredictController extends BaseController<
     return attempt;
   }
 
+  /**
+   * Clears the cached balance entry for `address` (or the selected EVM account)
+   * so the next `getBalance` read fetches from the provider instead of
+   * returning a cached or optimistic value.
+   *
+   * @param address - Account whose cached balance should be cleared; defaults
+   * to the selected EVM account.
+   */
+  public invalidateBalanceCache(address?: string): void {
+    const targetAddress = address ?? this.getEvmAccountAddress();
+    if (!targetAddress) {
+      return;
+    }
+
+    const normalizedTarget = targetAddress.toLowerCase();
+    const hasCachedBalance = Object.keys(this.state.balances).some(
+      (key) => key.toLowerCase() === normalizedTarget,
+    );
+    if (!hasCachedBalance) {
+      return;
+    }
+
+    this.update((state) => {
+      for (const key of Object.keys(state.balances)) {
+        if (key.toLowerCase() === normalizedTarget) {
+          delete state.balances[key];
+        }
+      }
+    });
+  }
+
+  /**
+   * Whether an order is still waiting for the positions API to reflect it.
+   * Position readers poll while this is true.
+   *
+   * @param address - Account to check; defaults to the selected EVM account.
+   * @returns True while an order's position change hasn't shown up yet.
+   */
+  public isPositionsSettling(address?: string): boolean {
+    const targetAddress = address ?? this.getEvmAccountAddress();
+    if (!targetAddress) {
+      return false;
+    }
+    return this.provider.isPositionsSettling(targetAddress);
+  }
+
   public getRetryablePredictBuyAttempt(): PredictBuyAttempt | undefined {
     const address = this.getEvmAccountAddress()?.toLowerCase();
     if (!address) {

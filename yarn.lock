@@ -9603,16 +9603,16 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@metamask/assets-controller@npm:^22.0.0":
-  version: 22.0.0
-  resolution: "@metamask/assets-controller@npm:22.0.0"
+"@metamask/assets-controller@npm:^22.0.0, @metamask/assets-controller@npm:^22.0.1":
+  version: 22.0.1
+  resolution: "@metamask/assets-controller@npm:22.0.1"
   dependencies:
     "@ethereumjs/util": "npm:^9.1.0"
     "@ethersproject/abi": "npm:^5.8.0"
     "@ethersproject/providers": "npm:^5.8.0"
     "@metamask/account-tree-controller": "npm:^11.2.0"
     "@metamask/accounts-controller": "npm:^40.2.0"
-    "@metamask/assets-controllers": "npm:^113.3.4"
+    "@metamask/assets-controllers": "npm:^113.3.5"
     "@metamask/base-controller": "npm:^10.1.0"
     "@metamask/client-controller": "npm:^2.0.0"
     "@metamask/config-registry-controller": "npm:^6.0.0"
@@ -9626,25 +9626,25 @@ __metadata:
     "@metamask/multichain-transactions-controller": "npm:^9.0.0"
     "@metamask/network-controller": "npm:^38.0.1"
     "@metamask/network-enablement-controller": "npm:^7.1.4"
-    "@metamask/permission-controller": "npm:^14.1.0"
+    "@metamask/permission-controller": "npm:^15.0.0"
     "@metamask/phishing-controller": "npm:^18.3.2"
     "@metamask/polling-controller": "npm:^17.0.0"
     "@metamask/preferences-controller": "npm:^24.0.0"
     "@metamask/remote-feature-flag-controller": "npm:^7.0.0"
     "@metamask/snaps-controllers": "npm:^19.0.1"
     "@metamask/snaps-utils": "npm:^12.1.2"
-    "@metamask/transaction-controller": "npm:^74.5.0"
-    "@metamask/utils": "npm:^12.0.2"
+    "@metamask/transaction-controller": "npm:^74.5.1"
+    "@metamask/utils": "npm:^12.1.0"
     async-mutex: "npm:^0.5.0"
     bignumber.js: "npm:^9.1.2"
     lodash-es: "npm:^4.18.1"
-  checksum: 10/ba0746c3777dbde0464b80db77e292d7105f489b62bde81a6ff7d1eeb663d9bf45188ae2204ec953c8c5e9ee3f31369d716d2c3bc92d77581871b64c249afb1a
+  checksum: 10/3077fb409881e63e01c80d688c243ffda76e72e9a70bfec2df77cbc280913836637295dbda595f2ffd38840d69eb072cb4c778e11757ebcf9780797e65200299
   languageName: node
   linkType: hard
 
-"@metamask/assets-controllers@npm:^113.3.2, @metamask/assets-controllers@npm:^113.3.3, @metamask/assets-controllers@npm:^113.3.4":
-  version: 113.3.4
-  resolution: "@metamask/assets-controllers@npm:113.3.4"
+"@metamask/assets-controllers@npm:^113.3.2, @metamask/assets-controllers@npm:^113.3.4, @metamask/assets-controllers@npm:^113.3.5":
+  version: 113.3.5
+  resolution: "@metamask/assets-controllers@npm:113.3.5"
   dependencies:
     "@ethereumjs/util": "npm:^9.1.0"
     "@ethersproject/abi": "npm:^5.8.0"
@@ -9668,7 +9668,7 @@ __metadata:
     "@metamask/multichain-account-service": "npm:^14.1.0"
     "@metamask/network-controller": "npm:^38.0.1"
     "@metamask/network-enablement-controller": "npm:^7.1.4"
-    "@metamask/permission-controller": "npm:^14.1.0"
+    "@metamask/permission-controller": "npm:^15.0.0"
     "@metamask/phishing-controller": "npm:^18.3.2"
     "@metamask/polling-controller": "npm:^17.0.0"
     "@metamask/preferences-controller": "npm:^24.0.0"
@@ -9679,8 +9679,8 @@ __metadata:
     "@metamask/snaps-sdk": "npm:^11.2.0"
     "@metamask/snaps-utils": "npm:^12.1.2"
     "@metamask/storage-service": "npm:^2.0.0"
-    "@metamask/transaction-controller": "npm:^74.5.0"
-    "@metamask/utils": "npm:^12.0.2"
+    "@metamask/transaction-controller": "npm:^74.5.1"
+    "@metamask/utils": "npm:^12.1.0"
     "@tanstack/query-core": "npm:^5.107.1"
     "@types/bn.js": "npm:^5.2.0"
     async-mutex: "npm:^0.5.0"
@@ -9695,7 +9695,7 @@ __metadata:
   peerDependencies:
     "@metamask/providers": ^22.0.0
     webextension-polyfill: ^0.10.0 || ^0.11.0 || ^0.12.0
-  checksum: 10/935f66777cd91ceaaf228ecb7488a44a2bcf9bea69fb449ae7de220d2ee58a36e991c931431d358bf39257596ead3612fcdedbff18fa83bc2899c6a78ed41270
+  checksum: 10/440d4072b5ff28c196e9eae705ae30f411862dfce1198653dbe63b53de85ac2dd18ea8dc05039ebf11d5e2e956cc13609d07d58c8853f4f636d8c044505d7bf7
   languageName: node
   linkType: hard
 
@@ -9802,9 +9802,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@metamask/bridge-controller@npm:^84.0.0":
-  version: 84.0.0
-  resolution: "@metamask/bridge-controller@npm:84.0.0"
+"@metamask/bridge-controller@npm:^84.0.1":
+  version: 84.0.1
+  resolution: "@metamask/bridge-controller@npm:84.0.1"
   dependencies:
     "@ethersproject/address": "npm:^5.8.0"
     "@ethersproject/bignumber": "npm:^5.8.0"
@@ -9812,8 +9812,8 @@ __metadata:
     "@ethersproject/contracts": "npm:^5.8.0"
     "@ethersproject/providers": "npm:^5.8.0"
     "@metamask/accounts-controller": "npm:^40.2.0"
-    "@metamask/assets-controller": "npm:^21.0.0"
-    "@metamask/assets-controllers": "npm:^113.3.3"
+    "@metamask/assets-controller": "npm:^22.0.0"
+    "@metamask/assets-controllers": "npm:^113.3.4"
     "@metamask/base-controller": "npm:^10.1.0"
     "@metamask/controller-utils": "npm:^13.0.0"
     "@metamask/gas-fee-controller": "npm:^27.1.1"
@@ -9826,42 +9826,43 @@ __metadata:
     "@metamask/profile-sync-controller": "npm:^36.1.2"
     "@metamask/remote-feature-flag-controller": "npm:^7.0.0"
     "@metamask/snaps-controllers": "npm:^19.0.1"
-    "@metamask/transaction-controller": "npm:^74.4.1"
+    "@metamask/transaction-controller": "npm:^74.5.0"
     "@metamask/utils": "npm:^12.0.2"
     bignumber.js: "npm:^9.1.2"
     reselect: "npm:^5.3.0"
     uuid: "npm:^14.0.3"
-  checksum: 10/94ca6d2c853d3f613cb74f10f35ab49d81e56779c97437b65de7977c1f9343d30edc31171cdd264fa122ebaa7078d33d1c093e60bf737e75956478b4be21f17b
+  checksum: 10/640392bf37d97b6309ee1fdbbe1aa9caa7cd21d448688d56c906fb13bcaf709a94a6994fc28d1cb8c035076b4e63e5ed4908533bada01b5dec3ce9ffcca58cfa
   languageName: node
   linkType: hard
 
-"@metamask/bridge-status-controller@npm:^79.0.2":
-  version: 79.0.2
-  resolution: "@metamask/bridge-status-controller@npm:79.0.2"
+"@metamask/bridge-status-controller@npm:^80.0.0":
+  version: 80.0.0
+  resolution: "@metamask/bridge-status-controller@npm:80.0.0"
   dependencies:
     "@ethersproject/providers": "npm:^5.8.0"
     "@metamask/accounts-controller": "npm:^40.2.0"
     "@metamask/approval-controller": "npm:^10.0.0"
-    "@metamask/assets-controller": "npm:^21.0.0"
+    "@metamask/assets-controller": "npm:^22.0.1"
     "@metamask/base-controller": "npm:^10.1.0"
-    "@metamask/bridge-controller": "npm:^84.0.0"
+    "@metamask/bridge-controller": "npm:^84.0.1"
     "@metamask/controller-utils": "npm:^13.0.0"
     "@metamask/gas-fee-controller": "npm:^27.1.1"
     "@metamask/keyring-controller": "npm:^28.2.2"
     "@metamask/messenger": "npm:^3.0.0"
     "@metamask/money-account-controller": "npm:^3.0.1"
     "@metamask/money-account-utils": "npm:^2.2.1"
+    "@metamask/multichain-transactions-controller": "npm:^9.0.0"
     "@metamask/network-controller": "npm:^38.0.1"
     "@metamask/polling-controller": "npm:^17.0.0"
-    "@metamask/profile-sync-controller": "npm:^36.1.2"
+    "@metamask/profile-sync-controller": "npm:^36.2.0"
     "@metamask/snaps-controllers": "npm:^19.0.1"
     "@metamask/superstruct": "npm:^3.4.1"
-    "@metamask/transaction-controller": "npm:^74.4.1"
-    "@metamask/transaction-pay-controller": "npm:^33.1.1"
-    "@metamask/utils": "npm:^12.0.2"
+    "@metamask/transaction-controller": "npm:^74.6.0"
+    "@metamask/transaction-pay-controller": "npm:^33.5.0"
+    "@metamask/utils": "npm:^12.1.0"
     bignumber.js: "npm:^9.1.2"
     uuid: "npm:^14.0.3"
-  checksum: 10/e67f218222877f25c434e71a45f2538e6b7b508c8e13954e0fe4ed3e2771d1055bdc090de84a68e82cb22f110a1c4b6ca2f0c6553f488cdce04f3f0d64f9aadb
+  checksum: 10/1c66ce0591faf4892eaeffcc06116e7b199ecf1e7649daff52fd1663036e09d20f123ce342eba0be11aa25a083035f3d14eb496e83f2271d89c6d2ff01f54a24
   languageName: node
   linkType: hard
 
@@ -10315,12 +10316,12 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@metamask/eslint-plugin-design-tokens@npm:^2.0.1":
-  version: 2.0.1
-  resolution: "@metamask/eslint-plugin-design-tokens@npm:2.0.1"
+"@metamask/eslint-plugin-design-tokens@npm:^2.1.0":
+  version: 2.1.0
+  resolution: "@metamask/eslint-plugin-design-tokens@npm:2.1.0"
   peerDependencies:
-    eslint: ^9.0.0
-  checksum: 10/22066a9a087fb3e11cf4a21d0e89c70451acb8edacb9aaf68c64cc8d4c7fd460a95b009b123614bc5aaee41e0434ff8605bd1793c430ab96dce57877ca1031f1
+    eslint: ^9.1.0 || ^10.0.0
+  checksum: 10/8b9a9906ec272daa49dcfb5f75504199f77095a75d35e65f4869d1ba23a5501d289b4a7a4c97e7460cac7eb54ad520f0960b0fc7e4f6a9f7c53aacae6ab37aba
   languageName: node
   linkType: hard
 
@@ -10972,9 +10973,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@metamask/kyc-controller@npm:^1.1.0":
-  version: 1.1.0
-  resolution: "@metamask/kyc-controller@npm:1.1.0"
+"@metamask/kyc-controller@npm:^1.2.0":
+  version: 1.2.0
+  resolution: "@metamask/kyc-controller@npm:1.2.0"
   dependencies:
     "@metamask/authenticated-user-storage": "npm:^4.3.0"
     "@metamask/base-controller": "npm:^10.1.0"
@@ -10989,7 +10990,7 @@ __metadata:
     "@noble/ciphers": "npm:^1.3.0"
     "@scure/base": "npm:^2.4.0"
     "@tanstack/query-core": "npm:^5.108.4"
-  checksum: 10/5f6dee58282cc6911b09e16172df104b3ef47a33a3da23de01424982331af872d7b17e61a7574939deffaf58ef56473db204eacd34b088f23ed108e90d2e127d
+  checksum: 10/0310f8f22c5727f80c1a8f34af4b4525d2c96e64552e13af43fbed7cdaa5d7fe5f40aaf5eecd50bece745643b5bab97ccaac87f1114f293c8fbeb9f79f6fba46
   languageName: node
   linkType: hard
 
@@ -12648,7 +12649,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@metamask/transaction-pay-controller@npm:^33.1.1, @metamask/transaction-pay-controller@npm:^33.5.0":
+"@metamask/transaction-pay-controller@npm:^33.5.0":
   version: 33.5.0
   resolution: "@metamask/transaction-pay-controller@npm:33.5.0"
   dependencies:
@@ -38897,8 +38898,8 @@ __metadata:
     "@metamask/base-data-service": "npm:^2.1.0"
     "@metamask/bitcoin-wallet-snap": "npm:^3.4.0"
     "@metamask/bitcoin-wallet-standard": "npm:^1.0.0"
-    "@metamask/bridge-controller": "npm:^84.0.0"
-    "@metamask/bridge-status-controller": "npm:^79.0.2"
+    "@metamask/bridge-controller": "npm:^84.0.1"
+    "@metamask/bridge-status-controller": "npm:^80.0.0"
     "@metamask/browser-passworder": "npm:^6.0.0"
     "@metamask/browser-playground": "npm:0.8.1"
     "@metamask/chain-agnostic-permission": "npm:^3.0.0"
@@ -38925,7 +38926,7 @@ __metadata:
     "@metamask/ens-resolver-snap": "npm:^1.2.0"
     "@metamask/eslint-config": "npm:15.0.1"
     "@metamask/eslint-config-typescript": "npm:15.0.1"
-    "@metamask/eslint-plugin-design-tokens": "npm:^2.0.1"
+    "@metamask/eslint-plugin-design-tokens": "npm:^2.1.0"
     "@metamask/eth-hd-keyring": "npm:^16.0.0"
     "@metamask/eth-json-rpc-filters": "npm:^9.0.0"
     "@metamask/eth-json-rpc-middleware": "npm:^26.0.1"
@@ -38954,7 +38955,7 @@ __metadata:
     "@metamask/keyring-internal-api": "npm:^12.1.2"
     "@metamask/keyring-sdk": "npm:^4.3.0"
     "@metamask/keyring-utils": "npm:^5.0.0"
-    "@metamask/kyc-controller": "npm:^1.1.0"
+    "@metamask/kyc-controller": "npm:^1.2.0"
     "@metamask/logging-controller": "npm:^10.0.0"
     "@metamask/message-signing-snap": "npm:^1.1.2"
     "@metamask/messenger": "npm:^3.0.0"
@@ -38975,7 +38976,7 @@ __metadata:
     "@metamask/multichain-api-client": "npm:^0.11.0"
     "@metamask/multichain-api-middleware": "npm:^5.1.2"
     "@metamask/multichain-network-controller": "npm:^4.1.1"
-    "@metamask/multichain-transactions-controller": "npm:^8.0.0"
+    "@metamask/multichain-transactions-controller": "npm:^9.0.0"
     "@metamask/native-utils": "npm:^0.8.0"
     "@metamask/network-connection-banner-controller": "npm:^1.1.0"
     "@metamask/network-controller": "npm:^38.0.0"

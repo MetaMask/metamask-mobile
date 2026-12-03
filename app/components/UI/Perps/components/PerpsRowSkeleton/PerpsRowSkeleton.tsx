@@ -64,7 +64,7 @@ const PerpsRowSkeleton: React.FC<PerpsRowSkeletonProps> = ({
             <Skeleton
               height={iconSize}
               width={iconSize}
-              twClassName="rounded-full mr-3"
+              className="mr-3 rounded-full"
             />
 
             {/* Text info */}
