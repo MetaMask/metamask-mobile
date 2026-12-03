@@ -15,6 +15,7 @@ import {
 } from '../../core/state';
 import type { OHLCVBar, TVActiveChart } from '../../core/types';
 import type { TradeMarker } from '../../messages/contract';
+import { reportErrorToRN } from '../../core/bridge';
 import { getPlotWidth, priceToY } from './markerHitTest';
 
 const LAYER_ID = 'fill-pill-layer';
@@ -75,6 +76,7 @@ export function clusterMarkers(
 let rafId: number | null = null;
 let layer: HTMLDivElement | null = null;
 let signature = '';
+let reported = false;
 let pillMarkers: TradeMarker[] = [];
 
 function ensureLayer(): HTMLDivElement | null {
@@ -213,8 +215,12 @@ function frame(): void {
   if (!pillMarkers.length) return;
   try {
     render();
-  } catch {
-    // Drawing is best effort; try again next frame.
+  } catch (error) {
+    // Best effort: retry next frame, but report only the first failure.
+    if (!reported) {
+      reported = true;
+      reportErrorToRN(error);
+    }
   }
   rafId = requestAnimationFrame(frame);
 }
@@ -232,5 +238,6 @@ export function __resetFillPillsForTests(): void {
   if (rafId !== null) cancelAnimationFrame(rafId);
   rafId = null;
   pillMarkers = [];
+  reported = false;
   removeLayer();
 }

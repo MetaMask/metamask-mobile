@@ -1,6 +1,7 @@
 /**
  * @jest-environment jsdom
  */
+import { reportErrorToRN } from '../../../core/bridge';
 import {
   PILL_SIZE,
   PILL_STEP,
@@ -22,6 +23,11 @@ import type {
   TVChartingLibraryWidget,
 } from '../../../core/types';
 import type { TradeMarker } from '../../../messages/contract';
+
+jest.mock('../../../core/bridge', () => ({
+  ...jest.requireActual('../../../core/bridge'),
+  reportErrorToRN: jest.fn(),
+}));
 
 const bars: OHLCVBar[] = [
   { time: 60_000, open: 1, high: 90, low: 1, close: 5 },
@@ -153,6 +159,20 @@ describe('fill pill overlay', () => {
     frames.shift()?.(0);
 
     expect(document.querySelectorAll('#fill-pill-layer > div')).toHaveLength(0);
+  });
+
+  it('reports the first drawing error only once', () => {
+    setWidget({
+      activeChart: () => {
+        throw new Error('boom');
+      },
+    } as unknown as TVChartingLibraryWidget);
+
+    setFillPillMarkers([marker('b', 120_000, 'enter')]);
+    frames.shift()?.(0);
+    frames.shift()?.(0);
+
+    expect(reportErrorToRN).toHaveBeenCalledTimes(1);
   });
 
   it('removes the layer when the markers are cleared', () => {

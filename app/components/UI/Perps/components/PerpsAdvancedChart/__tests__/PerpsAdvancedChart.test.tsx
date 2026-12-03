@@ -42,7 +42,7 @@ jest.mock('../../../hooks/usePerpsChartIndicators', () => ({
 
 const mockFills = jest.fn();
 jest.mock('../../../hooks/usePerpsMarketFills', () => ({
-  usePerpsMarketFills: () => ({ fills: mockFills() }),
+  usePerpsMarketFills: (params: unknown) => ({ fills: mockFills(params) }),
 }));
 
 const mockAdvancedChart = jest.fn<React.ReactNode, [unknown]>(() => null);
@@ -181,6 +181,9 @@ describe('PerpsAdvancedChart', () => {
 
       renderChart();
 
+      expect(mockFills).toHaveBeenCalledWith(
+        expect.objectContaining({ enabled: true }),
+      );
       expect(advancedChartProps().tradeMarkers).toEqual([
         { id: 'o1', time: 1000, intent: 'enter', label: 'B' },
         { id: 'o2', time: 2000, intent: 'exit', label: 'S' },
@@ -194,6 +197,9 @@ describe('PerpsAdvancedChart', () => {
 
       renderChart();
 
+      expect(mockFills).toHaveBeenCalledWith(
+        expect.objectContaining({ enabled: false }),
+      );
       expect(advancedChartProps().tradeMarkers).toBeUndefined();
     });
 
@@ -202,6 +208,9 @@ describe('PerpsAdvancedChart', () => {
 
       renderChart();
 
+      expect(mockFills).toHaveBeenCalledWith(
+        expect.objectContaining({ enabled: false }),
+      );
       expect(advancedChartProps().tradeMarkers).toBeUndefined();
     });
   });
