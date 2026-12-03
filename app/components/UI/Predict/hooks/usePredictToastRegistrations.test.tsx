@@ -924,6 +924,7 @@ describe('usePredictToastRegistrations', () => {
       expect(mockToast).toHaveBeenCalledWith(
         expect.objectContaining({
           hasNoTimeout: true,
+          showCloseButton: false,
           title: 'predict.order.prediction_not_placed',
           description:
             'predict.order.post_deposit_order_failed:{"amount":"$25.00"}',
