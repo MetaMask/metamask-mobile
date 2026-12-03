@@ -75,7 +75,9 @@ export function RecurringOrderRow({ order, onPress }: RecurringOrderRowProps) {
         ) : undefined
       }
       primaryColor={
-        isClosedUnfilled ? TextColor.TextAlternative : TextColor.SuccessDefault
+        isClosedUnfilled && order.fillData.count === 0
+          ? TextColor.TextAlternative
+          : TextColor.SuccessDefault
       }
       onPress={() => onPress(order)}
       testID={

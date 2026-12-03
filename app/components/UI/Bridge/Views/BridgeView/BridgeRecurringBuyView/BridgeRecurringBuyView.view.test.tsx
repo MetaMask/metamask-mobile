@@ -348,8 +348,10 @@ function assertRecurringOrderRow(
       ? lightTheme.colors.text.alternative
       : lightTheme.colors.text.default,
   });
+  const isClosedUnfilledPrimary =
+    isClosedUnfilled && order.fillData.count === 0;
   expect(row.getByTestId(OpenOrderRowSelectorsIDs.PRIMARY)).toHaveStyle({
-    color: isClosedUnfilled
+    color: isClosedUnfilledPrimary
       ? lightTheme.colors.text.alternative
       : lightTheme.colors.success.default,
   });
