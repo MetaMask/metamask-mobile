@@ -34,13 +34,13 @@ appiumTest.describe(SmokeWalletPlatform('Deeplink Navigation'), () => {
   appiumTest.describe.configure({ timeout: 240000 });
 
   // Skipped on Android (flaky on main): test times out after 240s.
-  // Needs a tracking ticket (MMQA).
+  // Tracked in MMQA-2672 (https://consensyssoftware.atlassian.net/browse/MMQA-2672).
   appiumTest(
     'opens various screens via deeplinks with correct parameters',
     async ({ driver: _driver, currentDeviceDetails }) => {
       appiumTest.skip(
         PlatformDetector.isAndroid(),
-        'Flaky on main (Android): test times out; needs a ticket',
+        'Flaky on main (Android): test times out; tracked in MMQA-2672',
       );
 
       await withFixtures(
