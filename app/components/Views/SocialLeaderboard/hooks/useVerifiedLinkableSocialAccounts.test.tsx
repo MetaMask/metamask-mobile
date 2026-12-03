@@ -235,9 +235,10 @@ describe('useVerifiedLinkableSocialAccounts', () => {
     mockMessengerCall.mockRejectedValue(new Error('boom'));
     await act(async () => {
       await client.refetchQueries({ queryKey: verifiedAccountsQueryKey('p1') });
-      // Let React Query deliver the error state to the hook.
-      await new Promise((resolve) => setTimeout(resolve, 0));
     });
+    // The hook reports the failure only once it has rendered with the error,
+    // so this is the point where it has seen the failed refetch.
+    await waitFor(() => expect(mockLoggerError).toHaveBeenCalled());
 
     // The refetch failed, yet the list from the first read is still cached.
     const state = client.getQueryState(verifiedAccountsQueryKey('p1'));
