@@ -89,13 +89,12 @@ describe('KycWebview', () => {
     expect(getByTestId('checkout-mock')).toBeOnTheScreen();
   });
 
-  it('calls routeAfterAuthentication when idProofStatus is SUBMITTED', () => {
+  it('does not route when idProofStatus is initially SUBMITTED (loop guard)', () => {
     mockIdProofStatus = 'SUBMITTED';
 
     renderWithTheme(<KycWebview />);
 
-    expect(mockRouteAfterAuthentication).toHaveBeenCalledTimes(1);
-    expect(mockRouteAfterAuthentication).toHaveBeenCalledWith(mockQuote, 100);
+    expect(mockRouteAfterAuthentication).not.toHaveBeenCalled();
   });
 
   it('does not call routeAfterAuthentication when status is not SUBMITTED', () => {
@@ -114,35 +113,51 @@ describe('KycWebview', () => {
     expect(mockRouteAfterAuthentication).not.toHaveBeenCalled();
   });
 
-  it('does not call routeAfterAuthentication twice on re-render with SUBMITTED', () => {
-    mockIdProofStatus = 'SUBMITTED';
+  it('does not call routeAfterAuthentication twice after transition', async () => {
+    mockIdProofStatus = 'NOT_SUBMITTED';
 
     const { rerender } = renderWithTheme(<KycWebview />);
 
+    mockIdProofStatus = 'SUBMITTED';
+    rerender(
+      <ThemeContext.Provider value={mockTheme}>
+        <KycWebview />
+      </ThemeContext.Provider>,
+    );
+
+    await act(async () => {
+      await Promise.resolve();
+    });
+
     expect(mockRouteAfterAuthentication).toHaveBeenCalledTimes(1);
 
-    // Re-render — hasNavigatedRef should prevent second call
-    act(() => {
-      rerender(
-        <ThemeContext.Provider value={mockTheme}>
-          <KycWebview />
-        </ThemeContext.Provider>,
-      );
-    });
+    // Re-render again — hasNavigatedRef should prevent second call
+    rerender(
+      <ThemeContext.Provider value={mockTheme}>
+        <KycWebview />
+      </ThemeContext.Provider>,
+    );
 
     expect(mockRouteAfterAuthentication).toHaveBeenCalledTimes(1);
   });
 
   it('logs error when routeAfterAuthentication fails', async () => {
-    const Logger = jest.requireMock('../../../../../util/Logger') as {
-      error: jest.Mock;
-    };
+    const Logger: { error: jest.Mock } = jest.requireMock(
+      '../../../../../util/Logger',
+    );
     mockRouteAfterAuthentication.mockRejectedValueOnce(
       new Error('Route failed'),
     );
-    mockIdProofStatus = 'SUBMITTED';
+    mockIdProofStatus = 'NOT_SUBMITTED';
 
-    renderWithTheme(<KycWebview />);
+    const { rerender } = renderWithTheme(<KycWebview />);
+
+    mockIdProofStatus = 'SUBMITTED';
+    rerender(
+      <ThemeContext.Provider value={mockTheme}>
+        <KycWebview />
+      </ThemeContext.Provider>,
+    );
 
     await act(async () => {
       await Promise.resolve();
@@ -157,15 +172,22 @@ describe('KycWebview', () => {
     );
   });
 
-  it('retries after routeAfterAuthentication failure when deps change', async () => {
+  it('retries after routeAfterAuthentication failure when status changes', async () => {
     mockRouteAfterAuthentication
       .mockRejectedValueOnce(new Error('Route failed'))
       .mockResolvedValueOnce(undefined);
-    mockIdProofStatus = 'SUBMITTED';
+    mockIdProofStatus = 'NOT_SUBMITTED';
 
     const { rerender } = renderWithTheme(<KycWebview />);
 
-    // First call fails, ref resets
+    // Transition to SUBMITTED (first call fails, ref resets)
+    mockIdProofStatus = 'SUBMITTED';
+    rerender(
+      <ThemeContext.Provider value={mockTheme}>
+        <KycWebview />
+      </ThemeContext.Provider>,
+    );
+
     await act(async () => {
       await Promise.resolve();
       await Promise.resolve();
@@ -173,35 +195,122 @@ describe('KycWebview', () => {
 
     expect(mockRouteAfterAuthentication).toHaveBeenCalledTimes(1);
 
-    // Simulate polling cycle: status changes away then back to SUBMITTED
+    // Status changes away then back to SUBMITTED (second call succeeds)
     mockIdProofStatus = 'NOT_SUBMITTED';
-    await act(async () => {
-      rerender(
-        <ThemeContext.Provider value={mockTheme}>
-          <KycWebview />
-        </ThemeContext.Provider>,
-      );
-    });
+    rerender(
+      <ThemeContext.Provider value={mockTheme}>
+        <KycWebview />
+      </ThemeContext.Provider>,
+    );
 
     mockIdProofStatus = 'SUBMITTED';
+    rerender(
+      <ThemeContext.Provider value={mockTheme}>
+        <KycWebview />
+      </ThemeContext.Provider>,
+    );
+
     await act(async () => {
-      rerender(
-        <ThemeContext.Provider value={mockTheme}>
-          <KycWebview />
-        </ThemeContext.Provider>,
-      );
+      await Promise.resolve();
     });
 
     expect(mockRouteAfterAuthentication).toHaveBeenCalledTimes(2);
   });
 
   it('passes workFlowRunId to useTransakIdProofPolling', () => {
-    const mockHook = jest.requireMock(
+    const mockHook: { default: jest.Mock } = jest.requireMock(
       '../../hooks/useTransakIdProofPolling',
-    ) as { default: jest.Mock };
+    );
 
     renderWithTheme(<KycWebview />);
 
     expect(mockHook.default).toHaveBeenCalledWith('wf-test-456', 2000, true, 0);
+  });
+
+  it('does not start polling when workFlowRunId is empty', () => {
+    const mockParams = jest.requireMock(
+      '../../../../../util/navigation/navUtils',
+    );
+    const originalUseParams = mockParams.useParams;
+
+    const mockHook: { default: jest.Mock } = jest.requireMock(
+      '../../hooks/useTransakIdProofPolling',
+    );
+    mockHook.default.mockClear();
+
+    mockParams.useParams = jest.fn(() => ({
+      url: 'https://kyc.example.com',
+      providerName: 'Transak',
+      workFlowRunId: '',
+      quote: mockQuote,
+      amount: 100,
+    }));
+
+    renderWithTheme(<KycWebview />);
+
+    const calls = mockHook.default.mock.calls;
+    const lastCall = calls[calls.length - 1];
+    expect(lastCall[0]).toBe('');
+    expect(lastCall[1]).toBe(2000);
+    expect(lastCall[2]).toBe(false);
+    expect(lastCall[3]).toBe(0);
+
+    mockParams.useParams = originalUseParams;
+  });
+
+  it('does not route when status is SUBMITTED from the start', () => {
+    mockIdProofStatus = 'SUBMITTED';
+
+    renderWithTheme(<KycWebview />);
+
+    expect(mockRouteAfterAuthentication).not.toHaveBeenCalled();
+  });
+
+  it('routes when status transitions from NOT_SUBMITTED to SUBMITTED', async () => {
+    mockIdProofStatus = 'NOT_SUBMITTED';
+
+    const { rerender } = renderWithTheme(<KycWebview />);
+
+    expect(mockRouteAfterAuthentication).not.toHaveBeenCalled();
+
+    mockIdProofStatus = 'SUBMITTED';
+    rerender(
+      <ThemeContext.Provider value={mockTheme}>
+        <KycWebview />
+      </ThemeContext.Provider>,
+    );
+
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    expect(mockRouteAfterAuthentication).toHaveBeenCalledTimes(1);
+    expect(mockRouteAfterAuthentication).toHaveBeenCalledWith(mockQuote, 100);
+  });
+
+  it('does not route when status goes from null directly to SUBMITTED (loop guard)', async () => {
+    mockIdProofStatus = null;
+
+    const { rerender } = renderWithTheme(<KycWebview />);
+
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    expect(mockRouteAfterAuthentication).not.toHaveBeenCalled();
+
+    mockIdProofStatus = 'SUBMITTED';
+    rerender(
+      <ThemeContext.Provider value={mockTheme}>
+        <KycWebview />
+      </ThemeContext.Provider>,
+    );
+
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(mockRouteAfterAuthentication).not.toHaveBeenCalled();
   });
 });
