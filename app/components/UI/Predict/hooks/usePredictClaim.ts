@@ -18,7 +18,6 @@ import type { PredictTradeAnalyticsProperties } from '../types';
 import { getEvmAccountFromSelectedAccountGroup } from '../utils/accounts';
 import { mapClaimFailureReason } from '../utils/analytics';
 import { ensureError } from '../utils/predictErrorHandler';
-import { PREDICT_INFO_TOAST_ACCESSORY } from '../utils/predictToasts';
 import { usePredictTrading } from './usePredictTrading';
 import { ConfirmationLoader } from '../../../Views/confirmations/components/confirm/confirm-component';
 import Routes from '../../../../constants/navigation/Routes';
@@ -48,7 +47,7 @@ export const usePredictClaim = () => {
       if (isClaimPending) {
         toast({
           title: strings('predict.claim.toasts.in_progress.title'),
-          startAccessory: PREDICT_INFO_TOAST_ACCESSORY,
+          severity: ToastSeverity.Warning,
           hasNoTimeout: false,
           showCloseButton: false,
         });

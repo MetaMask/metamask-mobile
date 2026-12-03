@@ -305,6 +305,26 @@ describe('usePredictClaim', () => {
       expect(mockClaimWinnings).not.toHaveBeenCalled();
     });
 
+    it('shows a warning toast when a claim is already pending', () => {
+      // Arrange
+      setUseSelectorState({ pendingClaim: 'claim-batch-id' });
+
+      const { result } = renderHook(() => usePredictClaim());
+
+      // Act
+      act(() => {
+        void result.current.claim();
+      });
+
+      // Assert
+      expect(mockShowToast).toHaveBeenCalledWith({
+        title: strings('predict.claim.toasts.in_progress.title'),
+        severity: ToastSeverity.Warning,
+        hasNoTimeout: false,
+        showCloseButton: false,
+      });
+    });
+
     it('passes selected EVM address to pending claim selector', () => {
       // Arrange
       renderHook(() => usePredictClaim());
