@@ -689,6 +689,14 @@ describe('Predict service initialization', () => {
   });
 
   describe('client context for the Predict API', () => {
+    // Jest defaults to iOS: run as Android so a hard-coded 'ios' fails.
+    const jestPlatform = Platform.OS;
+    beforeAll(() => {
+      Platform.OS = 'android';
+    });
+    afterAll(() => {
+      Platform.OS = jestPlatform;
+    });
     const buildRequest = (namespace: string, initMessenger: unknown) => {
       const rootMessenger = new Messenger<MockAnyNamespace, never, never>({
         namespace: MOCK_ANY_NAMESPACE,
@@ -740,7 +748,7 @@ describe('Predict service initialization', () => {
           }
         )(buildRequest(namespace, lifecycleMessenger()));
 
-        expect(lastOptions().clientPlatform).toBe(Platform.OS);
+        expect(lastOptions().clientPlatform).toBe('android');
         controller.destroy();
       },
     );

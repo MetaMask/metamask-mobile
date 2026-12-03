@@ -1129,6 +1129,8 @@ describe('PredictApiReadClient', () => {
       expect(headers['Venue-Authorization']).toBe(
         SIGNED_OPERATION.header.value,
       );
+      // The API records the platform on the commit's Trade record.
+      expect(headers['x-metamask-clientplatform']).toBe('ios');
     });
 
     it('fails before HTTP when no bearer token is available', async () => {

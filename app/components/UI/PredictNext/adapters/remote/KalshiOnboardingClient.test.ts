@@ -110,6 +110,7 @@ describe('KalshiOnboardingClient', () => {
       '/v1/venues/kalshi/onboarding/onboarded',
     );
     expect(sent(fetchImpl, 0).headers.Authorization).toBe('Bearer mm-token');
+    expect(sent(fetchImpl, 0).headers['x-metamask-clientplatform']).toBe('ios');
     const decoded = envelope(fetchImpl, 0);
     expect(decoded.v).toBe(2);
     expect(decoded.signingProfileId).toBe('kalshi-demo-signing-v2');
