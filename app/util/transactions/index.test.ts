@@ -1058,7 +1058,7 @@ describe('Transactions utils :: getActionKey', () => {
     expect(result).toBe(strings('transactions.sent_tokens'));
   });
 
-  it('returns "Funded predictions" for predictKalshiDeposit', async () => {
+  it('returns the predict deposit label for predictKalshiDeposit', async () => {
     await expect(
       getActionKey(
         { type: TransactionType.predictKalshiDeposit },
@@ -1066,7 +1066,7 @@ describe('Transactions utils :: getActionKey', () => {
         undefined,
         MOCK_CHAIN_ID,
       ),
-    ).resolves.toBe('Funded predictions');
+    ).resolves.toBe(strings('transactions.tx_review_predict_deposit'));
   });
 });
 
