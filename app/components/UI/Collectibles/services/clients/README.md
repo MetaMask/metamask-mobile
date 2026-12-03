@@ -25,3 +25,6 @@ query/body encoding, cancellation, timeout and cleanup. Tests in
 configured server failure never falls back to fixtures. These are narrow
 transport contracts without a screen or native boundary; the command integration
 suite above covers their use by the real client.
+
+Run `yarn lint-staged` before the final test run: ESLint auto-fixes can change
+async test ordering. Re-run affected tests on the exact staged code before pushing.

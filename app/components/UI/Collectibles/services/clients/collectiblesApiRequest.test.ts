@@ -23,7 +23,8 @@ const setup = (): {
 };
 
 describe('apiBaseUrl', () => {
-  const devGlobal = globalThis as typeof globalThis & { __DEV__: boolean };
+  const devGlobal = globalThis as typeof globalThis &
+    Record<'__DEV__', boolean>;
   const originalDev = devGlobal.__DEV__;
 
   afterEach(() => {
@@ -227,7 +228,8 @@ describe('createCollectiblesRequest', () => {
           }),
       );
       const pending = request('packs', { signal: caller.signal });
-      const rejected = await expect(pending).rejects.toThrow('Read aborted');
+      // Handle rejection immediately, but wait only after triggering cancellation.
+      const rejected = pending.catch((error: unknown) => error);
       const signal = await started.promise;
 
       if (cause === 'caller') caller.abort();
@@ -236,8 +238,9 @@ describe('createCollectiblesRequest', () => {
         expect(signal.aborted).toBe(false);
         jest.advanceTimersByTime(1);
       }
-      await rejected;
+      const error = await rejected;
 
+      expect(error).toEqual(new Error('Read aborted'));
       expect(signal.aborted).toBe(true);
       expect(fetcher).toHaveBeenCalledTimes(1);
       expect(removeListener).toHaveBeenCalledWith(
