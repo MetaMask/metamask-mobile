@@ -902,4 +902,23 @@ describe('TabsList', () => {
       expect(ref.current?.getCurrentIndex()).toBe(2);
     });
   });
+
+  it('applies tabsListContentClassName to the tab content container', () => {
+    // Arrange
+    const contentClassName = 'mt-2 flex-1 px-4 bg-muted';
+
+    // Act
+    const { UNSAFE_getAllByProps } = render(
+      <TabsList tabsListContentClassName="bg-muted">
+        <View {...({ tabLabel: 'Tab 1' } as TabViewProps)}>
+          <Text>Tab 1 Content</Text>
+        </View>
+      </TabsList>,
+    );
+
+    // Assert
+    expect(
+      UNSAFE_getAllByProps({ className: contentClassName }).length,
+    ).toBeGreaterThan(0);
+  });
 });
