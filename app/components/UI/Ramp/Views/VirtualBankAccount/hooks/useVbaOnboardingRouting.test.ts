@@ -1905,6 +1905,13 @@ describe('resolveVbaOnboarding when mUSD may not be offered', () => {
     });
   });
 
+  it('marks the splash seen when a user who has not seen it resolves to the unavailable screen', async () => {
+    const destination = await resolveDestination();
+
+    expect(destination).toBe('accountCreateUnavailable');
+    expect(mockStoreDispatch).toHaveBeenCalledWith(setVbaSplashSeen(true));
+  });
+
   it.each([
     [
       'mUSD is offered',
