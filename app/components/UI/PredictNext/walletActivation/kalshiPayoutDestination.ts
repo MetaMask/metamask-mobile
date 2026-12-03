@@ -1,10 +1,10 @@
 import { toChecksumHexAddress } from '@metamask/controller-utils';
-import type { PredictVenueEnvironment } from '../../types';
+import type { PredictVenueEnvironment } from '../types';
 import {
   DEMO_PAYOUT_NETWORK,
   DEMO_PAYOUT_WALLET,
   type KalshiWalletNetwork,
-} from './demoOnboardingConfig';
+} from './walletActivationConfig';
 
 export type KalshiPayoutDestinationMode =
   | { kind: 'demo'; address: string; network: KalshiWalletNetwork }

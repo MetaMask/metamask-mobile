@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
-import { getVenueEnvironment, useVenueCapabilities } from '../../capabilities';
-import type { PredictVenueCapabilitiesUnavailableReason } from '../../capabilities/types';
-import type { PredictVenueId } from '../../types';
+import { getVenueEnvironment, useVenueCapabilities } from '../capabilities';
+import type { PredictVenueCapabilitiesUnavailableReason } from '../capabilities/types';
+import type { PredictVenueId } from '../types';
 import {
   resolveKalshiPayoutDestinationMode,
   type KalshiPayoutDestinationMode,

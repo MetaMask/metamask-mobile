@@ -9203,7 +9203,7 @@
       "count": 3
     },
     "typescript/promise-function-async": {
-      "count": 4
+      "count": 1
     }
   },
   "app/components/UI/PredictNext/adapters/remote/KalshiOnboardingClient.ts": {
@@ -9443,21 +9443,6 @@
   "app/components/UI/PredictNext/notifications/usePredictOrderToastRegistrations.ts": {
     "typescript/restrict-template-expressions": {
       "count": 1
-    }
-  },
-  "app/components/UI/PredictNext/onboarding/KalshiDebugPanel.tsx": {
-    "typescript/no-misused-promises": {
-      "count": 1
-    }
-  },
-  "app/components/UI/PredictNext/onboarding/internal/createKalshiOnboardingClient.ts": {
-    "typescript/promise-function-async": {
-      "count": 4
-    }
-  },
-  "app/components/UI/PredictNext/onboarding/internal/useKalshiDemoOnboarding.ts": {
-    "typescript/promise-function-async": {
-      "count": 4
     }
   },
   "app/components/UI/PredictNext/searchResults/PredictSearchResults.view.test.tsx": {

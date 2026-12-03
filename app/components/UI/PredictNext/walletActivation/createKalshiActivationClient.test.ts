@@ -1,15 +1,15 @@
-import Engine from '../../../../../core/Engine';
-import packageJSON from '../../../../../../package.json';
+import Engine from '../../../../core/Engine';
+import packageJSON from '../../../../../package.json';
 import {
   KalshiOnboardingClient,
   type KalshiOnboardingClientOptions,
-} from '../../adapters/remote/KalshiOnboardingClient';
-import { createP256DeviceKey } from '../../auth/p256DeviceKey';
-import { KALSHI_AUTHENTICATION_PROFILE } from '../../auth/venueAuthProfiles';
-import { getPredictApiUrl } from '../../config/predictClusterUrls';
-import { createKalshiOnboardingClient } from './createKalshiOnboardingClient';
+} from '../adapters/remote/KalshiOnboardingClient';
+import { createP256DeviceKey } from '../auth/p256DeviceKey';
+import { KALSHI_AUTHENTICATION_PROFILE } from '../auth/venueAuthProfiles';
+import { getPredictApiUrl } from '../config/predictClusterUrls';
+import { createKalshiActivationClient } from './createKalshiActivationClient';
 
-jest.mock('../../../../../core/Engine', () => ({
+jest.mock('../../../../core/Engine', () => ({
   __esModule: true,
   default: {
     context: {
@@ -23,11 +23,11 @@ jest.mock('../../../../../core/Engine', () => ({
   },
 }));
 
-jest.mock('../../adapters/remote/KalshiOnboardingClient', () => ({
+jest.mock('../adapters/remote/KalshiOnboardingClient', () => ({
   KalshiOnboardingClient: jest.fn(),
 }));
 
-jest.mock('../../auth/p256DeviceKey', () => ({
+jest.mock('../auth/p256DeviceKey', () => ({
   createP256DeviceKey: jest.fn(),
 }));
 
@@ -36,7 +36,7 @@ const getBearerToken = Engine.context.AuthenticationController
 const messengerCall = Engine.controllerMessenger.call as jest.Mock;
 const MockClient = KalshiOnboardingClient as unknown as jest.Mock;
 
-describe('createKalshiOnboardingClient', () => {
+describe('createKalshiActivationClient', () => {
   const sign = jest.fn(async (message: Uint8Array) => message);
 
   beforeEach(() => {
@@ -57,7 +57,7 @@ describe('createKalshiOnboardingClient', () => {
   });
 
   it('wires the predict API, the bearer and the device key into the client', async () => {
-    createKalshiOnboardingClient();
+    createKalshiActivationClient();
     const options = MockClient.mock
       .calls[0][0] as KalshiOnboardingClientOptions;
     const message = new Uint8Array([1, 2, 3]);

@@ -1,8 +1,8 @@
-import type { PredictVenueEnvironment } from '../../types';
+import type { PredictVenueEnvironment } from '../types';
 import {
   DEMO_PAYOUT_NETWORK,
   DEMO_PAYOUT_WALLET,
-} from './demoOnboardingConfig';
+} from './walletActivationConfig';
 import { resolveKalshiPayoutDestinationMode } from './kalshiPayoutDestination';
 
 describe('resolveKalshiPayoutDestinationMode', () => {

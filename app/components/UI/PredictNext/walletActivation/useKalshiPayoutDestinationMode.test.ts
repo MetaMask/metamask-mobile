@@ -1,11 +1,11 @@
 import { renderHook } from '@testing-library/react-native';
-import { useVenueCapabilities } from '../../capabilities';
-import type { PredictVenueCapabilities } from '../../capabilities/types';
-import type { PredictVenueId } from '../../types';
+import { useVenueCapabilities } from '../capabilities';
+import type { PredictVenueCapabilities } from '../capabilities/types';
+import type { PredictVenueId } from '../types';
 import { useKalshiPayoutDestinationMode } from './useKalshiPayoutDestinationMode';
 
-jest.mock('../../capabilities', () => ({
-  ...jest.requireActual('../../capabilities'),
+jest.mock('../capabilities', () => ({
+  ...jest.requireActual('../capabilities'),
   useVenueCapabilities: jest.fn(),
 }));
 

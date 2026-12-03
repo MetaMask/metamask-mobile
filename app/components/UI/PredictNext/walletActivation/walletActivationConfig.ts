@@ -1,5 +1,5 @@
 /** Networks the demo activation offers. predict-api accepts the same list. */
-export const KALSHI_WALLET_NETWORKS = ['base', 'polygon'] as const;
+export const KALSHI_WALLET_NETWORKS = ['base'] as const;
 export type KalshiWalletNetwork = (typeof KALSHI_WALLET_NETWORKS)[number];
 
 /**
