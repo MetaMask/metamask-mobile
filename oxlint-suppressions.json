@@ -5165,11 +5165,6 @@
       "count": 1
     }
   },
-  "app/components/UI/Money/components/MoneyAddMoneySheet/MoneyAddMoneySheet.tsx": {
-    "typescript/no-unnecessary-boolean-literal-compare": {
-      "count": 1
-    }
-  },
   "app/components/UI/Money/components/MoneyAddMoneySheet/MoneyAddMoneySheet.view.test.tsx": {
     "typescript/promise-function-async": {
       "count": 1

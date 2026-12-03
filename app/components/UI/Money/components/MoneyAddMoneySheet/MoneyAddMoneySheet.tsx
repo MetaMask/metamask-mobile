@@ -10,7 +10,7 @@ import { useSelector } from 'react-redux';
 import { useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
 import BigNumber from 'bignumber.js';
-import { TransactionType } from '@metamask/transaction-controller';
+import { CHAIN_IDS, TransactionType } from '@metamask/transaction-controller';
 import { createProjectLogger } from '@metamask/utils';
 import {
   BottomSheet,
@@ -63,11 +63,15 @@ import { moneyFormatUsd } from '../../utils/moneyFormatFiat';
 import { useMoneyAccountAccessRedirect } from '../../hooks/useMoneyAccountAvailability';
 import BottomSheetHeaderGlass from '../../../../../component-library/components-temp/BottomSheetHeaderGlass';
 import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagController/glassHeaders';
+import { selectRelayFixedSpread } from '../../../../../selectors/featureFlagController/confirmations';
+import { selectMoneyAccountVaultConfig } from '../../../../../selectors/featureFlagController/moneyAccount';
+import { NoFeeTag } from '../../../../Views/confirmations/components/UI/no-fee-tag/no-fee-tag';
+import { isMoneyDepositFeeSubsidized } from '../../utils/isMoneyDepositFeeSubsidized';
 
 const log = createProjectLogger('money-add-money-sheet');
 
 const MoneyAddMoneySheetContent: React.FC = () => {
-  const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
+  const isGlassHeader = useSelector(selectGlassHeadersEnabled);
   const sheetRef = useRef<BottomSheetRef>(null);
   const navigation = useNavigation<AppNavigationProp>();
   const { launchedFrom } = useParams<MoneyAddMoneySheetParams>();
@@ -95,6 +99,8 @@ const MoneyAddMoneySheetContent: React.FC = () => {
   // Derive the deposit asset (CAIP-19) from the same vault config the deposit
   // flow uses, so the entry gate checks the exact asset the deposit targets.
   const depositAssetId = useMoneyAccountDepositAssetId();
+  const vaultChainId = useSelector(selectMoneyAccountVaultConfig)?.chainId;
+  const relayFixedSpread = useSelector(selectRelayFixedSpread);
   const regionHasFiatProvider = useRegionHasFiatProvider(depositAssetId);
   const isFiatDepositEnabled = useMemo(
     () => enabledTransactionTypes.includes(TransactionType.moneyAccountDeposit),
@@ -263,7 +269,7 @@ const MoneyAddMoneySheetContent: React.FC = () => {
           {
             ...bankAccountBaseOption,
             onPress: handleBankAccount,
-            newBadge: true,
+            labelBadge: <NoFeeTag />,
           },
         ]
       : [];
@@ -272,30 +278,36 @@ const MoneyAddMoneySheetContent: React.FC = () => {
       ? [{ ...bankAccountBaseOption, disabled: true, comingSoon: true }]
       : [];
 
-  const baseOptions: MoneySheetOption[] = [
-    {
-      label: strings('money.add_money_sheet.convert_crypto'),
-      icon: IconName.Refresh,
-      onPress: handleConvertCrypto,
-      testID: MoneyAddMoneySheetTestIds.CONVERT_CRYPTO_OPTION,
-      disabled: !hasEligibleCryptoBalance,
-    },
-    ...(canDepositFiat
-      ? [
-          {
-            label: strings(
-              Platform.OS === 'android'
-                ? 'fiat_on_ramp.debit_card'
-                : 'money.add_money_sheet.deposit_funds',
-            ),
-            icon: IconName.Card,
-            onPress: handleDepositFunds,
-            testID: MoneyAddMoneySheetTestIds.DEPOSIT_FUNDS_OPTION,
-          },
-        ]
-      : []),
-  ];
+  const convertCryptoOption: MoneySheetOption = {
+    label: strings('money.add_money_sheet.convert_crypto'),
+    icon: IconName.Refresh,
+    onPress: handleConvertCrypto,
+    testID: MoneyAddMoneySheetTestIds.CONVERT_CRYPTO_OPTION,
+    disabled: !hasEligibleCryptoBalance,
+  };
+  const cardOptions: MoneySheetOption[] = canDepositFiat
+    ? [
+        {
+          label: strings(
+            Platform.OS === 'android'
+              ? 'fiat_on_ramp.debit_card'
+              : 'money.add_money_sheet.deposit_funds',
+          ),
+          icon: IconName.Card,
+          onPress: handleDepositFunds,
+          testID: MoneyAddMoneySheetTestIds.DEPOSIT_FUNDS_OPTION,
+        },
+      ]
+    : [];
 
+  const stablecoinDepositIsSubsidized =
+    quickDepositStablecoin &&
+    !mfaAddressPendingRestore &&
+    vaultChainId === CHAIN_IDS.MONAD &&
+    isMoneyDepositFeeSubsidized(
+      relayFixedSpread,
+      quickDepositStablecoin.preferredPaymentToken,
+    );
   const stablecoinOptions: MoneySheetOption[] = quickDepositStablecoin
     ? [
         {
@@ -308,17 +320,20 @@ const MoneyAddMoneySheetContent: React.FC = () => {
           icon: IconName.Add,
           onPress: () => depositHeldStablecoin(quickDepositStablecoin),
           testID: MoneyAddMoneySheetTestIds.MOVE_STABLECOIN_OPTION,
-          newBadge: true,
+          labelBadge: stablecoinDepositIsSubsidized ? <NoFeeTag /> : undefined,
         },
       ]
     : [];
 
-  const options: MoneySheetOption[] = [
-    ...(mfaAddressPendingRestore ? [] : baseOptions),
-    ...stablecoinOptions,
-    ...(mfaAddressPendingRestore ? [] : enabledBankAccountOptions),
-    ...(mfaAddressPendingRestore ? [] : comingSoonBankAccountOptions),
-  ];
+  const options = mfaAddressPendingRestore
+    ? stablecoinOptions
+    : [
+        convertCryptoOption,
+        ...stablecoinOptions,
+        ...cardOptions,
+        ...enabledBankAccountOptions,
+        ...comingSoonBankAccountOptions,
+      ];
 
   return (
     <BottomSheet

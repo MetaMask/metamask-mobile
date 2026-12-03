@@ -14,7 +14,6 @@ import {
   SensitiveText,
   SensitiveTextLength,
   Tag,
-  TagSeverity,
   Text,
   TextColor,
   TextVariant,
@@ -48,8 +47,7 @@ export interface MoneySheetOption {
   testID: string;
   disabled?: boolean;
   comingSoon?: boolean;
-  /** Renders the "No fees" tag after the label. */
-  newBadge?: boolean;
+  labelBadge?: React.ReactNode;
 }
 
 interface MoneySheetOptionsListProps {
@@ -66,22 +64,7 @@ const isPrivacyMaskLabel = (
 ): label is MoneySheetOptionPrivacyMask => typeof label !== 'string';
 
 /**
- * The "No fees" tag rendered after a row's label.
- */
-const NoFeesTag = ({ show }: { show?: boolean }) =>
-  show ? (
-    <Tag
-      severity={TagSeverity.Neutral}
-      // Optically center the tag against the label — mathematical
-      // centering leaves it looking slightly high next to the text.
-      className="mt-[1.25px]"
-    >
-      {strings('money.add_money_sheet.no_fees')}
-    </Tag>
-  ) : null;
-
-/**
- * The label (and optional "No fees" tag) of a row: the coming-soon variant,
+ * The label (and optional badge) of a row: the coming-soon variant,
  * a privacy-masked label, or a plain label.
  */
 const OptionRowLabel = ({ item, privacyMode }: OptionRowProps) => {
@@ -136,7 +119,7 @@ const OptionRowLabel = ({ item, privacyMode }: OptionRowProps) => {
               {item.label.suffix}
             </Text>
           ) : null}
-          <NoFeesTag show={item.newBadge} />
+          {item.labelBadge}
         </Box>
       ) : (
         <Box
@@ -151,7 +134,7 @@ const OptionRowLabel = ({ item, privacyMode }: OptionRowProps) => {
           >
             {item.label}
           </Text>
-          <NoFeesTag show={item.newBadge} />
+          {item.labelBadge}
         </Box>
       )}
     </View>
@@ -185,14 +168,9 @@ const OptionRow = ({ item, privacyMode }: OptionRowProps) => {
 const MoneySheetOptionsList = ({ options }: MoneySheetOptionsListProps) => {
   const privacyMode = useSelector(selectPrivacyMode);
 
-  const orderedOptions: MoneySheetOption[] = [
-    ...options.filter((option) => !option.disabled),
-    ...options.filter((option) => option.disabled),
-  ];
-
   return (
     <>
-      {orderedOptions.map((item) => (
+      {options.map((item) => (
         <OptionRow key={item.testID} item={item} privacyMode={privacyMode} />
       ))}
     </>
