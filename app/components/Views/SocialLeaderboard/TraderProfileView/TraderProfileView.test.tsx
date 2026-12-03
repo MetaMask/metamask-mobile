@@ -422,6 +422,7 @@ let mockPositionsResult: UseTraderPositionsResult = {
   openError: null,
   closedError: null,
   refetch: mockRefetchPositions,
+  refetchOpen: mockRefetchPositions,
 };
 
 jest.mock('./hooks', () => ({
@@ -504,6 +505,7 @@ describe('TraderProfileView', () => {
       openError: null,
       closedError: null,
       refetch: mockRefetchPositions,
+      refetchOpen: mockRefetchPositions,
     };
     mockPostsResult = {
       posts: [],
