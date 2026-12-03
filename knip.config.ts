@@ -199,6 +199,10 @@ const config: KnipConfig = {
     '@react-native-community/viewpager',
     'estree',
     '@scure/bip32',
+    // Native-only module: no JS import anywhere (app/core/Encryptor/lib/aes-native.ts
+    // reaches it through NativeModules.Aes), wired for native autolinking via
+    // react-native.config.js, the iOS project and Yarn patches — invisible to knip.
+    'react-native-aes-crypto',
   ],
 };
 
