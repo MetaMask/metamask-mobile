@@ -29,6 +29,11 @@ import { useAccountNoFundsAlert } from './useAccountNoFundsAlert';
 import { useMMPayHardwareAccountAlert } from './useMMPayHardwareAccountAlert';
 import { useSuggestedGasFeeHighAlert } from './useSuggestedGasFeeHighAlert';
 import { useLighterAccountLookupAlert } from './useLighterAccountLookupAlert';
+import {
+  usePredictDepositAccountAlert,
+  usePredictDepositMinimumAlert,
+  usePredictDepositPlanExpiringAlert,
+} from './usePredictDepositAlerts';
 
 function useSignatureAlerts(): Alert[] {
   const domainMismatchAlerts = useDomainMismatchAlerts();
@@ -55,6 +60,9 @@ function useTransactionAlerts(): Alert[] {
   const lighterDepositMinimumAlert = useLighterDepositMinimumAlert();
   const lighterWithdrawMinimumAlert = useLighterWithdrawMinimumAlert();
   const lighterReceiveMinimumAlert = useLighterReceiveMinimumAlert();
+  const predictDepositAccountAlert = usePredictDepositAccountAlert();
+  const predictDepositMinimumAlert = usePredictDepositMinimumAlert();
+  const predictDepositPlanExpiringAlert = usePredictDepositPlanExpiringAlert();
   const burnAddressAlert = useBurnAddressAlert();
   const headlessBuyErrorAlert = useHeadlessBuyErrorAlert();
   const tokenTrustSignalAlerts = useTokenTrustSignalAlerts();
@@ -83,6 +91,9 @@ function useTransactionAlerts(): Alert[] {
       ...lighterDepositMinimumAlert,
       ...lighterWithdrawMinimumAlert,
       ...lighterReceiveMinimumAlert,
+      ...predictDepositAccountAlert,
+      ...predictDepositMinimumAlert,
+      ...predictDepositPlanExpiringAlert,
       ...burnAddressAlert,
       ...headlessBuyErrorAlert,
       ...tokenTrustSignalAlerts,
@@ -109,6 +120,9 @@ function useTransactionAlerts(): Alert[] {
       lighterDepositMinimumAlert,
       lighterWithdrawMinimumAlert,
       lighterReceiveMinimumAlert,
+      predictDepositAccountAlert,
+      predictDepositMinimumAlert,
+      predictDepositPlanExpiringAlert,
       burnAddressAlert,
       headlessBuyErrorAlert,
       tokenTrustSignalAlerts,

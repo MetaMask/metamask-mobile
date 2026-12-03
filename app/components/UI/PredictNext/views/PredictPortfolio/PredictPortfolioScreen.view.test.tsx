@@ -1763,6 +1763,15 @@ describe('PredictPortfolioScreen', () => {
           view.getByTestId(PredictDepositScreenTestIds.IN_PROGRESS_CANCEL),
         ).toBeEnabled();
 
+        const continueButton = view.getByTestId(
+          PredictDepositScreenTestIds.IN_PROGRESS_CONTINUE,
+        );
+        const cancelButton = view.getByTestId(
+          PredictDepositScreenTestIds.IN_PROGRESS_CANCEL,
+        );
+        expect(continueButton).toBeDisabled();
+        expect(cancelButton).toBeEnabled();
+
         await act(async () => {
           fireEvent.press(
             view.getByTestId(PredictDepositScreenTestIds.IN_PROGRESS_CANCEL),

@@ -104,6 +104,13 @@
     "perps_deposit_minimum": {
       "message": "Minimum $10"
     },
+    "predict_deposit_account_unsupported": {
+      "title": "Account not supported",
+      "message": "You can't add funds from this account yet.\nSwitch to another account to continue."
+    },
+    "predict_deposit_plan_expiring": {
+      "message": "This deposit offer is about to expire. Tap the amount, then Continue to get a new one."
+    },
     "insufficient_pay_token_balance": {
       "message": "Insufficient funds"
     },
@@ -4512,8 +4519,17 @@
         "cancelled": "Deposit cancelled"
       },
       "notification": {
-        "completed_title": "Deposit complete",
-        "completed_description": "{{amount}} is ready to trade."
+        "pending_description": "Your funds are on their way",
+        "unknown_title": "Deposit not confirmed yet",
+        "unknown_description": "Track it before you add more funds"
+      },
+      "pay_errors": {
+        "account_unsupported": "You can't add funds from this account yet. Switch to another account and try again.",
+        "minimum": "The minimum deposit is $1.",
+        "in_progress": "Another deposit is still in progress. Finish or cancel it on the Predictions home screen, then try again.",
+        "amount_rejected": "This amount wasn't accepted. Try a different amount.",
+        "address_pending": "The deposit address isn't ready yet. Try again in a moment.",
+        "signing_refused": "This deposit couldn't be authorized. Try again."
       }
     },
     "withdraw": {
@@ -11301,6 +11317,9 @@
       },
       "predict_deposit": {
         "transaction_fee": "We'll swap your tokens for pUSD on Polygon, the network used by Predictions. Swap providers may charge a fee, but MetaMask won't."
+      },
+      "predict_kalshi_deposit": {
+        "transaction_fee": "We'll swap your tokens for USDC on Base to fund Predictions. Fees include network costs and may include provider fees."
       },
       "perps_withdraw": {
         "swap_to_token": "MetaMask will swap to your desired token for you."

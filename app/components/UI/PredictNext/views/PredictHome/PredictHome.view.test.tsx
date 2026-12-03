@@ -56,6 +56,10 @@ import type {
   PredictVenueId,
 } from '../../types';
 import {
+  clearDepositToastAnnouncements,
+  markDepositAnnouncedByToast,
+} from '../../notifications/depositAnnouncements';
+import {
   NCAA_FEED_SCREEN_ID,
   NFL_FEED_SCREEN_ID,
   POLITICS_FEED_SCREEN_ID,
@@ -578,7 +582,7 @@ describe('PredictHome', () => {
     ).toBeOnTheScreen();
   });
 
-  it('opens the Kalshi deposit from Add funds when the Kalshi catalog includes deposit', async () => {
+  it('opens the deposit screen from Add funds when the wallet has no network for the deposit chain', async () => {
     configurePredictNextCatalog({
       ...KALSHI_STATIC_VENUE_CATALOG,
       actions: ['buy', 'sell', 'deposit'],
@@ -596,6 +600,108 @@ describe('PredictHome', () => {
       await view.findByTestId('route-PredictNextDeposit'),
     ).toBeOnTheScreen();
     expect(view.queryByText('Withdraw')).not.toBeOnTheScreen();
+    expect(
+      Engine.context.TransactionController.addTransaction,
+    ).not.toHaveBeenCalled();
+  });
+
+  describe('Add funds with MetaMask Pay', () => {
+    const FUNDING_WALLET = '0x0000000000000000000000000000000000000001';
+    const BASE_USDC = '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913';
+    let findNetworkClientIdSpy: jest.SpyInstance;
+
+    beforeEach(() => {
+      findNetworkClientIdSpy = jest
+        .spyOn(Engine.context.NetworkController, 'findNetworkClientIdByChainId')
+        .mockReturnValue('base-mainnet');
+      jest
+        .mocked(Engine.context.TransactionController.addTransaction)
+        .mockReset()
+        .mockResolvedValue({
+          result: new Promise(() => undefined),
+          transactionMeta: { id: 'tx-home-deposit' },
+        } as never);
+      jest
+        .mocked(Engine.context.TransactionPayController.setTransactionConfig)
+        .mockReset();
+    });
+
+    afterEach(() => {
+      findNetworkClientIdSpy.mockRestore();
+      jest
+        .mocked(Engine.context.TransactionController.addTransaction)
+        .mockReset()
+        .mockResolvedValue({} as never);
+      jest
+        .mocked(Engine.context.TransactionPayController.setTransactionConfig)
+        .mockReset();
+    });
+
+    it('opens the MetaMask Pay deposit screen with a placeholder transfer of nothing and an exact output for a production catalog', async () => {
+      const config: { isTrueExactOutput?: boolean } = {};
+      jest
+        .mocked(Engine.context.TransactionPayController.setTransactionConfig)
+        .mockImplementation((_id, callback) => {
+          callback(config);
+        });
+      configurePredictNextCatalog({
+        ...KALSHI_STATIC_VENUE_CATALOG,
+        environment: 'production',
+        actions: ['buy', 'sell', 'deposit'],
+      });
+      const view = renderPredictNext();
+      await view.findByTestId(PredictHomeTestIds.BALANCE_AMOUNT);
+
+      fireEvent.press(view.getByTestId(PredictHomeTestIds.ADD_FUNDS));
+
+      expect(
+        await view.findByTestId(
+          getRouteProbeTestId(Routes.FULL_SCREEN_CONFIRMATIONS.CONFIRMATIONS),
+        ),
+      ).toBeOnTheScreen();
+      await waitFor(() => {
+        expect(
+          Engine.context.TransactionController.addTransaction,
+        ).toHaveBeenCalledWith(
+          {
+            from: FUNDING_WALLET,
+            to: BASE_USDC,
+            data: encodeUsdcTransfer(FUNDING_WALLET, '0.00' as PredictAmount),
+            value: '0x0',
+          },
+          expect.objectContaining({
+            networkClientId: 'base-mainnet',
+            isInternal: true,
+            type: 'predictKalshiDeposit',
+          }),
+        );
+      });
+      await waitFor(() => {
+        expect(config.isTrueExactOutput).toBe(true);
+      });
+      expect(
+        view.queryByTestId('route-PredictNextDeposit'),
+      ).not.toBeOnTheScreen();
+    });
+
+    it('keeps the deposit screen for a sandbox catalog, where MetaMask Pay has no tokens', async () => {
+      configurePredictNextCatalog({
+        ...KALSHI_STATIC_VENUE_CATALOG,
+        environment: 'sandbox',
+        actions: ['buy', 'sell', 'deposit'],
+      });
+      const view = renderPredictNext();
+      await view.findByTestId(PredictHomeTestIds.BALANCE_AMOUNT);
+
+      fireEvent.press(view.getByTestId(PredictHomeTestIds.ADD_FUNDS));
+
+      expect(
+        await view.findByTestId('route-PredictNextDeposit'),
+      ).toBeOnTheScreen();
+      expect(
+        Engine.context.TransactionController.addTransaction,
+      ).not.toHaveBeenCalled();
+    });
   });
 
   it('masks the portfolio value and the PnL line when privacy mode is enabled', async () => {
@@ -3092,7 +3198,10 @@ describe('PredictHome', () => {
         );
         fireEvent.press(statusLine);
 
-        const continueButton = await view.findByTestId(
+        expect(await view.findByTestId(statusTestId)).toHaveTextContent(
+          expectedCopy,
+        );
+        const continueButton = view.getByTestId(
           PredictDepositScreenTestIds.IN_PROGRESS_CONTINUE,
         );
         const cancelButton = view.getByTestId(
@@ -3100,7 +3209,6 @@ describe('PredictHome', () => {
         );
         expect(continueButton).toBeDisabled();
         expect(cancelButton).toBeEnabled();
-        expect(view.getByTestId(statusTestId)).toHaveTextContent(expectedCopy);
 
         await act(async () => {
           fireEvent.press(cancelButton);
@@ -3401,6 +3509,49 @@ describe('PredictHome', () => {
         );
 
         expect(depositAnnouncements(announce)).toEqual(['Deposit processing']);
+      });
+
+      it('leaves processing and failed to the deposit toast that already announced the deposit, but still announces under review', async () => {
+        const { operationId } = awaitingTransferDeposit;
+        configurePredictNextFeeds();
+        const announce = jest.spyOn(
+          AccessibilityInfo,
+          'announceForAccessibility',
+        );
+        markDepositAnnouncedByToast(operationId);
+        const view = renderPredictNext();
+        const statusLine = () =>
+          view.getByTestId(PredictHomeTestIds.DEPOSIT_STATUS);
+        await view.findByTestId(PredictHomeTestIds.BALANCE_AMOUNT);
+
+        act(() => publishPredictNextDepositStatus(awaitingTransferDeposit));
+        act(() =>
+          publishPredictNextDepositStatus({
+            ...awaitingTransferDeposit,
+            status: 'processing',
+          }),
+        );
+        await waitFor(() =>
+          expect(statusLine()).toHaveTextContent('Deposit processing'),
+        );
+        act(() =>
+          publishPredictNextDepositStatus({
+            ...underReviewDeposit,
+            operationId,
+          }),
+        );
+        await waitFor(() =>
+          expect(statusLine()).toHaveTextContent(underReviewText),
+        );
+        act(() =>
+          publishPredictNextDepositStatus({ ...failedDeposit, operationId }),
+        );
+        await waitFor(() =>
+          expect(statusLine()).toHaveTextContent('Deposit failed'),
+        );
+
+        expect(depositAnnouncements(announce)).toEqual([underReviewText]);
+        clearDepositToastAnnouncements();
       });
 
       it.each([

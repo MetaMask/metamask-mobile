@@ -1,11 +1,20 @@
 import '../../../../../tests/component-view/mocks';
 import { fireEvent, within } from '@testing-library/react-native';
 import { Text, TextColor } from '@metamask/design-system-react-native';
-import type { TransactionMeta } from '@metamask/transaction-controller';
+import {
+  TransactionStatus,
+  TransactionType,
+  type TransactionMeta,
+} from '@metamask/transaction-controller';
 import type { CaipChainId } from '@metamask/utils';
 import { strings } from '../../../../../locales/i18n';
 import { describeForPlatforms } from '../../../../../tests/component-view/platform';
 import {
+  BOTH_VENUES_PREDICT_CONFIG,
+  predictVenueState,
+} from '../../../../../tests/component-view/fixtures/predictNext';
+import {
+  ACTIVITY_CV_ACCOUNT,
   ACTIVITY_CV_PREDICT_DEPOSIT_TIME_MS,
   ACTIVITY_CV_PREDICT_MARKET_TITLE,
   ACTIVITY_CV_PREDICT_SETTLEMENT_OUTCOME,
@@ -30,6 +39,9 @@ import {
 } from '../../../../../tests/component-view/renderers/activity';
 import Engine from '../../../../core/Engine';
 import { mapPredictActivity } from './internal/legacy/mapPredictActivity';
+import { BASE_DEPOSIT_NETWORK } from '../config/depositEnvironment';
+import { encodeUsdcTransfer } from '../funding/deposit/usdcTransfer';
+import type { PredictAmount } from '../types';
 import type { PredictActivity } from '../../Predict/types';
 import { formatPredictDate } from './internal/legacy/details/PredictDetails.types';
 import {
@@ -283,6 +295,66 @@ describeForPlatforms('ActivityDetails — Predict', () => {
         strings('predict.transactions.fund_again'),
       );
       fireEvent.press(blockExplorer);
+    });
+
+    it('opens pending Kalshi MetaMask Pay deposit details by transaction ID right after approval', async () => {
+      const kalshiDeposit = {
+        id: 'activity-cv-kalshi-deposit-approved',
+        chainId: '0x2105',
+        networkClientId: 'base-mainnet',
+        status: TransactionStatus.approved,
+        time: ACTIVITY_CV_PREDICT_DEPOSIT_TIME_MS,
+        type: TransactionType.predictKalshiDeposit,
+        txParams: {
+          from: ACTIVITY_CV_ACCOUNT,
+          to: BASE_DEPOSIT_NETWORK.usdc.address,
+          data: encodeUsdcTransfer(
+            '0x3b0b371ae3cb08f272b87319684f6518b3b313a0',
+            '25.50' as PredictAmount,
+          ),
+          value: '0x0',
+        },
+      } as unknown as TransactionMeta;
+      const state = initialStateActivityWithLocalTransactions([kalshiDeposit])
+        .withRemoteFeatureFlags({
+          ...activityPredictTradingEnabledFlag,
+          predictConfig: BOTH_VENUES_PREDICT_CONFIG,
+        })
+        .withOverrides({
+          engine: {
+            backgroundState: {
+              PredictVenueController: predictVenueState('kalshi'),
+            },
+          },
+        })
+        .build();
+
+      const { findByTestId, getByTestId, getByText } =
+        renderActivityDetailsView({
+          state,
+          params: {
+            chainId: 'eip155:8453',
+            txIdentifier: kalshiDeposit.id,
+          },
+        });
+
+      expect(await findByTestId(SCREEN)).toBeOnTheScreen();
+      const amountHeader = await findByTestId(AMOUNT_HEADER);
+      expect(
+        within(amountHeader).getByText(/\+.*25\.5.*USDC/),
+      ).toBeOnTheScreen();
+      expect(await findByTestId(STATUS_PILL)).toHaveTextContent(
+        strings('transaction.pending'),
+      );
+      expect(
+        getByText(strings('predict.transactions.steps.bridge_funds')),
+      ).toBeOnTheScreen();
+      expect(
+        getByText(strings('predict.transactions.steps.add_funds')),
+      ).toBeOnTheScreen();
+      expect(getByTestId(DO_IT_AGAIN_BUTTON)).toHaveTextContent(
+        strings('predict.transactions.fund_again'),
+      );
     });
 
     it('shows failed funding with failed step, Try again, and View on block explorer', async () => {

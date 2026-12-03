@@ -1710,6 +1710,60 @@ describe('PredictOrderFlow', () => {
     expect(screen.queryByTestId(PredictOrderFlowTestIds.SHEET)).toBeNull();
   });
 
+  it('opens the MetaMask Pay deposit screen through the Predict root from Add funds for a production catalog', async () => {
+    const findNetworkClientIdSpy = jest
+      .spyOn(Engine.context.NetworkController, 'findNetworkClientIdByChainId')
+      .mockReturnValue('base-mainnet');
+    const addTransactionMock = jest
+      .mocked(Engine.context.TransactionController.addTransaction)
+      .mockReset()
+      .mockResolvedValue({
+        result: new Promise(() => undefined),
+        transactionMeta: { id: 'tx-order-deposit' },
+      } as never);
+    stubFetch(() => ({
+      status: 422,
+      body: {
+        code: 'insufficient_balance',
+        message: 'Estimated total debit exceeds the available balance.',
+      },
+    }));
+    renderPredictOrderFlow(BuyProbe);
+    fireEvent.press(screen.getByTestId(PROBE_BUTTON));
+    await screen.findByTestId(PredictOrderFlowTestIds.SHEET, {}, SHEET_LOAD);
+    typeAmount('20');
+
+    fireEvent.press(
+      await screen.findByTestId(PredictOrderFlowTestIds.ADD_FUNDS),
+    );
+
+    expect(
+      await screen.findByTestId(`route-${Routes.PREDICT.ROOT}-params`),
+    ).toHaveTextContent(
+      JSON.stringify({
+        screen: Routes.FULL_SCREEN_CONFIRMATIONS.CONFIRMATIONS,
+        params: {
+          loader: 'customAmount',
+        },
+      }),
+    );
+    await waitFor(() => {
+      expect(addTransactionMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          to: '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913',
+          value: '0x0',
+        }),
+        expect.objectContaining({
+          networkClientId: 'base-mainnet',
+          type: 'predictKalshiDeposit',
+        }),
+      );
+    });
+    expect(screen.queryByTestId(PredictOrderFlowTestIds.SHEET)).toBeNull();
+    findNetworkClientIdSpy.mockRestore();
+    addTransactionMock.mockReset().mockResolvedValue({} as never);
+  });
+
   it('offers no Add funds under an insufficient_balance quote while the Kalshi catalog omits deposit', async () => {
     stubFetch(() => ({
       status: 422,

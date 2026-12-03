@@ -1,5 +1,14 @@
 import React from 'react';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import Routes from '../../../../constants/navigation/Routes';
+import {
+  clearNativeStackNavigatorOptions,
+  transparentModalScreenOptions,
+} from '../../../../constants/navigation/clearStackNavigatorOptions';
+import { Confirm } from '../../../Views/confirmations/components/confirm';
+import { PayWithBottomSheet } from '../../../Views/confirmations/components/modals/pay-with-bottom-sheet/pay-with-bottom-sheet';
+import { PayWithModal } from '../../../Views/confirmations/components/modals/pay-with-modal/pay-with-modal';
+import { useEmptyNavHeaderForConfirmations } from '../../../Views/confirmations/hooks/ui/useEmptyNavHeaderForConfirmations';
 import { PredictDeviceAuthBootstrap } from '../auth/PredictDeviceAuthBootstrap';
 import KalshiOnboarding from '../../KYC/Kalshi/KalshiOnboarding';
 import { PredictHome } from '../views/PredictHome/PredictHome';
@@ -15,46 +24,70 @@ import { PredictNextRoutes } from './routes';
 
 const Stack = createNativeStackNavigator<PredictNextStackParamList>();
 
-const PredictNextStack = () => (
-  <PredictDeviceAuthBootstrap>
-    {/* Kalshi onboarding runs through VendorOnboardingController (KalshiOnboarding) and replaces the demo sheet. */}
-    <PredictOrderFlowProvider>
-      <Stack.Navigator
-        initialRouteName={PredictNextRoutes.HOME}
-        screenOptions={{ headerShown: false }}
-      >
-        <Stack.Screen name={PredictNextRoutes.HOME} component={PredictHome} />
-        <Stack.Screen
-          name={PredictNextRoutes.FEED}
-          component={PredictFeedScreen}
-        />
-        <Stack.Screen
-          name={PredictNextRoutes.EVENT}
-          component={PredictEventScreen}
-        />
-        <Stack.Screen
-          name={PredictNextRoutes.PORTFOLIO}
-          component={PredictPortfolioScreen}
-        />
-        <Stack.Screen
-          name={PredictNextRoutes.SEARCH}
-          component={PredictSearchScreen}
-        />
-        <Stack.Screen
-          name={PredictNextRoutes.DEPOSIT}
-          component={PredictDepositScreen}
-        />
-        <Stack.Screen
-          name={PredictNextRoutes.WITHDRAW}
-          component={PredictWithdrawScreen}
-        />
-        <Stack.Screen
-          name={PredictNextRoutes.KALSHI_ONBOARDING}
-          component={KalshiOnboarding}
-        />
-      </Stack.Navigator>
-    </PredictOrderFlowProvider>
-  </PredictDeviceAuthBootstrap>
-);
+const payWithScreenOptions = {
+  ...clearNativeStackNavigatorOptions,
+  ...transparentModalScreenOptions,
+};
+
+const PredictNextStack = () => {
+  const emptyNavHeaderOptions = useEmptyNavHeaderForConfirmations();
+
+  return (
+    <PredictDeviceAuthBootstrap>
+      {/* Kalshi onboarding runs through VendorOnboardingController (KalshiOnboarding) and replaces the demo sheet. */}
+      <PredictOrderFlowProvider>
+        <Stack.Navigator
+          initialRouteName={PredictNextRoutes.HOME}
+          screenOptions={{ headerShown: false }}
+        >
+          <Stack.Screen name={PredictNextRoutes.HOME} component={PredictHome} />
+          <Stack.Screen
+            name={PredictNextRoutes.FEED}
+            component={PredictFeedScreen}
+          />
+          <Stack.Screen
+            name={PredictNextRoutes.EVENT}
+            component={PredictEventScreen}
+          />
+          <Stack.Screen
+            name={PredictNextRoutes.PORTFOLIO}
+            component={PredictPortfolioScreen}
+          />
+          <Stack.Screen
+            name={PredictNextRoutes.SEARCH}
+            component={PredictSearchScreen}
+          />
+          <Stack.Screen
+            name={PredictNextRoutes.DEPOSIT}
+            component={PredictDepositScreen}
+          />
+          <Stack.Screen
+            name={PredictNextRoutes.WITHDRAW}
+            component={PredictWithdrawScreen}
+          />
+          <Stack.Screen
+            name={PredictNextRoutes.KALSHI_ONBOARDING}
+            component={KalshiOnboarding}
+          />
+          <Stack.Screen
+            name={Routes.FULL_SCREEN_CONFIRMATIONS.CONFIRMATIONS}
+            component={Confirm}
+            options={emptyNavHeaderOptions}
+          />
+          <Stack.Screen
+            name={Routes.CONFIRMATION_PAY_WITH_MODAL}
+            component={PayWithModal}
+            options={payWithScreenOptions}
+          />
+          <Stack.Screen
+            name={Routes.CONFIRMATION_PAY_WITH_BOTTOM_SHEET}
+            component={PayWithBottomSheet}
+            options={payWithScreenOptions}
+          />
+        </Stack.Navigator>
+      </PredictOrderFlowProvider>
+    </PredictDeviceAuthBootstrap>
+  );
+};
 
 export default PredictNextStack;

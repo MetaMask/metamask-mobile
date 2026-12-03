@@ -245,4 +245,30 @@ describe('useTransactionCustomAmountAlerts', () => {
 
     expect(result.current.alertMessage).toBe('Max deposit: $100,000');
   });
+
+  it.each([
+    AlertKeys.MMPayHardwareAccount,
+    AlertKeys.PredictDepositAccountUnsupported,
+  ])(
+    'shows the %s account alert over the keypad before any amount alert',
+    (key) => {
+      usePendingAmountAlertsMock.mockReturnValue([
+        {
+          ...ALERT_MOCK,
+          key: AlertKeys.FiatBuyAmountLimit,
+          message: 'Minimum deposit is $1.00',
+        },
+      ]);
+      useAlertsMock.mockReturnValue({
+        alerts: [{ ...ALERT_MOCK, key, message: 'Switch accounts' }],
+      } as AlertsContextParams);
+
+      const { result } = runHook({
+        isInputChanged: true,
+        isKeyboardVisible: true,
+      });
+
+      expect(result.current.alertMessage).toBe('Switch accounts');
+    },
+  );
 });

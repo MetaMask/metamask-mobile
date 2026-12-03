@@ -17,8 +17,16 @@ const KEYBOARD_ALERTS: AlertKeys[] = [
   AlertKeys.InsufficientPayTokenBalance,
   AlertKeys.SignedOrSubmitted,
   AlertKeys.MMPayHardwareAccount,
+  AlertKeys.PredictDepositAccountUnsupported,
   AlertKeys.FiatBuyAmountLimit,
   AlertKeys.DepositLimit,
+];
+
+/** Alerts only switching accounts can fix. Their message takes priority
+ * over amount-level alerts. */
+const ACCOUNT_ALERTS: string[] = [
+  AlertKeys.MMPayHardwareAccount,
+  AlertKeys.PredictDepositAccountUnsupported,
 ];
 
 const ON_CHANGE_ALERTS = [
@@ -96,11 +104,9 @@ export function useTransactionCustomAmountAlerts({
       });
     }
 
-    // The hardware wallet alert can only be fixed by switching accounts, so
-    // its message takes priority over amount-level alerts.
     return [
-      ...merged.filter((a) => a.key === AlertKeys.MMPayHardwareAccount),
-      ...merged.filter((a) => a.key !== AlertKeys.MMPayHardwareAccount),
+      ...merged.filter((a) => ACCOUNT_ALERTS.includes(a.key)),
+      ...merged.filter((a) => !ACCOUNT_ALERTS.includes(a.key)),
     ];
   }, [
     filteredAlerts,

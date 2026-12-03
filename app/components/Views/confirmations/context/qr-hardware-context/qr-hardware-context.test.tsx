@@ -29,6 +29,11 @@ jest.mock('../../hooks/transactions/useTransactionConfirm', () => ({
   })),
 }));
 
+jest.mock('../../../../../util/navigation/navUtils', () => ({
+  ...jest.requireActual('../../../../../util/navigation/navUtils'),
+  useParams: jest.fn(() => ({})),
+}));
+
 jest.mock('../../../../../core/Engine', () => ({
   controllerMessenger: {
     subscribe: jest.fn(),

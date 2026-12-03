@@ -71,6 +71,15 @@ import {
   MM_PAY_AMOUNT_INPUT_TYPE_MANUAL_SNAPPED_MAX,
   useSnapAmountToMax,
 } from '../../../hooks/custom-amount/useSnapAmountToMax';
+import { PredictNextDepositInfo } from '../predict-next-deposit-info';
+import { usePredictDepositConfirmation } from '../../../../../UI/PredictNext';
+import useNavbar from '../../../hooks/ui/useNavbar';
+import { useAddToken } from '../../../hooks/tokens/useAddToken';
+import {
+  BASE_CHAIN_ID,
+  BASE_USDC,
+  PREDICT_CURRENCY,
+} from '../../../constants/predict';
 
 const MEMBERSHIP_SUBSCRIPTION_TRANSACTION_TYPE =
   TransactionType.membershipSubscription;
@@ -154,6 +163,15 @@ jest.mock('@metamask/design-system-react-native', () => {
 });
 
 jest.mock('../../../hooks/ui/useClearConfirmationOnBackSwipe');
+jest.mock('../../../hooks/ui/useNavbar');
+jest.mock('../../../hooks/tokens/useAddToken');
+jest.mock('../../../../../UI/PredictNext', () => ({
+  usePredictDepositConfirmation: jest.fn(),
+  usePredictLegacyDeposit: () => ({
+    isAvailable: false,
+    isAvailableNow: () => false,
+  }),
+}));
 jest.mock('../../../hooks/custom-amount/useSnapAmountToMax', () => ({
   ...jest.requireActual('../../../hooks/custom-amount/useSnapAmountToMax'),
   useSnapAmountToMax: jest.fn(),
@@ -3451,6 +3469,131 @@ describe('CustomAmountInfo', () => {
       const { queryByTestId } = render();
 
       expect(queryByTestId('deposit-keyboard')).toBeNull();
+    });
+  });
+
+  describe('as the PredictNext deposit', () => {
+    const renderPredictNextDeposit = () =>
+      renderWithProvider(<PredictNextDepositInfo />, {
+        state: merge(
+          {},
+          simpleSendTransactionControllerMock,
+          transactionApprovalControllerMock,
+          otherControllersMock,
+          {
+            engine: {
+              backgroundState: {
+                TransactionController: {
+                  transactions: [
+                    { type: TransactionType.predictKalshiDeposit },
+                  ],
+                },
+              },
+            },
+          },
+        ),
+      });
+
+    const usePredictDepositConfirmationMock = jest.mocked(
+      usePredictDepositConfirmation,
+    );
+
+    beforeEach(() => {
+      useTransactionCustomAmountMock.mockReturnValue(
+        createCustomAmountMock({ amountFiat: '0', hasInput: false }),
+      );
+      usePredictDepositConfirmationMock.mockReturnValue({
+        isPredictDeposit: true,
+        isAccountSupported: true,
+        minimumAmountUsd: 1,
+        submit: 'not_ready',
+      });
+    });
+
+    it('keeps Add funds disabled until the transfer pays a Funding Plan with time left', async () => {
+      useTransactionCustomAmountMock.mockReturnValue(
+        createCustomAmountMock({ amountFiat: '25.50' }),
+      );
+      const view = renderPredictNextDeposit();
+      await act(async () => {
+        fireEvent.press(view.getByTestId('deposit-keyboard-done-button'));
+      });
+      useTransactionPayQuotesMock.mockReturnValue([{}] as never);
+      useTransactionPayQuotesLastUpdatedMock.mockReturnValue(1);
+      view.rerender(<PredictNextDepositInfo />);
+      expect(
+        view.getByTestId(ConfirmationFooterSelectorIDs.CONFIRM_BUTTON),
+      ).toBeDisabled();
+
+      usePredictDepositConfirmationMock.mockReturnValue({
+        isPredictDeposit: true,
+        isAccountSupported: true,
+        minimumAmountUsd: 1,
+        submit: 'ready',
+      });
+      view.rerender(<PredictNextDepositInfo />);
+
+      expect(
+        view.getByTestId(ConfirmationFooterSelectorIDs.CONFIRM_BUTTON),
+      ).not.toBeDisabled();
+    });
+
+    it('keeps Continue disabled and commits no amount while the Funding Wallet is not supported', async () => {
+      const updateTokenAmount = jest.fn().mockResolvedValue(undefined);
+      useTransactionCustomAmountMock.mockReturnValue(
+        createCustomAmountMock({ amountFiat: '25.50', updateTokenAmount }),
+      );
+      useTransactionCustomAmountAlertsMock.mockReturnValue({
+        alertMessage: strings(
+          'alert_system.predict_deposit_account_unsupported.message',
+        ),
+      });
+      const view = renderPredictNextDeposit();
+
+      await act(async () => {
+        fireEvent.press(view.getByTestId('deposit-keyboard-done-button'));
+      });
+
+      expect(view.getByTestId('deposit-keyboard-done-button')).toBeDisabled();
+      expect(
+        view.getByText(
+          strings('alert_system.predict_deposit_account_unsupported.message'),
+        ),
+      ).toBeOnTheScreen();
+      expect(updateTokenAmount).not.toHaveBeenCalled();
+    });
+
+    it('offers the 10%, 25%, 50% and 90% keys and no Max key', () => {
+      const { getByText, queryByText } = renderPredictNextDeposit();
+
+      expect(getByText('10%')).toBeOnTheScreen();
+      expect(getByText('25%')).toBeOnTheScreen();
+      expect(getByText('50%')).toBeOnTheScreen();
+      expect(getByText('90%')).toBeOnTheScreen();
+      expect(queryByText('Max')).not.toBeOnTheScreen();
+    });
+
+    it('enters the amount in USD', () => {
+      renderPredictNextDeposit();
+
+      expect(useTransactionCustomAmountMock).toHaveBeenCalledWith(
+        expect.objectContaining({ currency: PREDICT_CURRENCY }),
+      );
+    });
+
+    it('titles the screen and adds USDC on Base to the wallet', () => {
+      renderPredictNextDeposit();
+
+      expect(jest.mocked(useNavbar)).toHaveBeenCalledWith(
+        strings('predict_next.deposit.title'),
+      );
+      expect(jest.mocked(useAddToken)).toHaveBeenCalledWith({
+        chainId: BASE_CHAIN_ID,
+        decimals: BASE_USDC.decimals,
+        name: BASE_USDC.name,
+        symbol: BASE_USDC.symbol,
+        tokenAddress: BASE_USDC.address,
+      });
     });
   });
 });

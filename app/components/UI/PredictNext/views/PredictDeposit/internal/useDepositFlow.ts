@@ -1,7 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from 'react-redux';
 import { providerErrors } from '@metamask/rpc-errors';
-import { TransactionStatus } from '@metamask/transaction-controller';
+import {
+  TransactionStatus,
+  TransactionType,
+  type TransactionMeta,
+} from '@metamask/transaction-controller';
 import { v4 as uuidv4 } from 'uuid';
 import Engine from '../../../../../../core/Engine';
 import Logger from '../../../../../../util/Logger';
@@ -33,6 +37,7 @@ import {
   type DepositWorkflowDeps,
   type ExistingDepositTransfer,
 } from '../../../funding';
+import { getPayDepositSession } from '../../../funding/payDeposit';
 import type {
   PredictAmount,
   PredictDepositOperation,
@@ -156,6 +161,23 @@ export const useDepositFlow = ({
         });
   }, [environment, navigateToConfirmation]);
 
+  // A transfer the MetaMask Pay deposit screen created (`predictKalshiDeposit`)
+  // reopens that screen at its amount; a plain token transfer reopens the
+  // bottom sheet.
+  const presentPendingTransfer = useCallback(
+    (transactionMeta: TransactionMeta) => {
+      if (transactionMeta.type === TransactionType.predictKalshiDeposit) {
+        const session = getPayDepositSession(transactionMeta.id);
+        navigateToConfirmation(
+          session?.plan?.amount ? { amount: session.plan.amount } : {},
+        );
+        return;
+      }
+      navigateToConfirmation({ forceBottomSheet: true });
+    },
+    [navigateToConfirmation],
+  );
+
   const buildDeps = useCallback(
     (
       from: PredictHex,
@@ -226,7 +248,7 @@ export const useDepositFlow = ({
           createdAt,
           operationId,
         });
-        if (matched?.kind === 'submitted') {
+        if (matched?.kind === 'submitted' || matched?.kind === 'dispatched') {
           return matched;
         }
         if (matched?.kind === 'pending') {
@@ -241,7 +263,7 @@ export const useDepositFlow = ({
                   matched.transactionMeta.status ===
                   TransactionStatus.unapproved,
                 presentConfirmation: () =>
-                  navigateToConfirmation({ forceBottomSheet: true }),
+                  presentPendingTransfer(matched.transactionMeta),
                 getTransaction: (id) =>
                   Engine.context.TransactionController.state.transactions.find(
                     (transaction) => transaction.id === id,
@@ -284,10 +306,10 @@ export const useDepositFlow = ({
         });
       },
     }),
-    [addressPollIntervalMs, navigateToConfirmation, store, venueId],
+    [addressPollIntervalMs, presentPendingTransfer, store, venueId],
   );
 
-  /** Whether an open deposit already has a submitted or committed transfer waiting to finish and report. */
+  /** Whether an open deposit already has a submitted or committed transfer waiting to finish and report, or a MetaMask Pay route that went out and may still pay it. */
   const hasSubmittedTransfer = useCallback(
     (deposit: PredictDepositOperation | null): boolean => {
       if (
@@ -312,6 +334,7 @@ export const useDepositFlow = ({
       });
       if (
         matched?.kind === 'submitted' ||
+        matched?.kind === 'dispatched' ||
         (matched?.kind === 'pending' &&
           matched.transactionMeta.status !== TransactionStatus.unapproved)
       ) {

@@ -19,7 +19,9 @@ import type { DeepPartial } from '../../../app/util/test/renderWithProvider';
 import type { RootState } from '../../../app/reducers';
 import Engine from '../../../app/core/Engine';
 import { updateBgState } from '../../../app/core/redux/slices/engine';
-import { ToastContext } from '../../../app/component-library/components/Toast';
+import Toast, {
+  ToastContext,
+} from '../../../app/component-library/components/Toast';
 import type { ToastRef } from '../../../app/component-library/components/Toast/Toast.types';
 import {
   ControllerEventToastBridge,
@@ -160,6 +162,8 @@ export const renderPredictNext = (
       { name: PredictNextRoutes.SEARCH, Component: SearchScreen },
       { name: PredictNextRoutes.DEPOSIT },
       { name: PredictNextRoutes.WITHDRAW, Component: WithdrawScreen },
+      // The MetaMask Pay deposit screen, a probe here.
+      { name: Routes.FULL_SCREEN_CONFIRMATIONS.CONFIRMATIONS },
       // A probe: Home never leaves Predict for the app's Explore tab.
       { name: Routes.TRENDING_VIEW },
     ],
@@ -431,6 +435,9 @@ export interface RenderPredictToastShellOptions {
   screen: React.ReactNode;
   venue?: PredictConfiguredVenue;
   name?: string;
+  /** Also mounts the real toast host, so the banner itself renders. The
+   * `showToast` spy still records every call and forwards it to the host. */
+  withToastHost?: boolean;
 }
 
 /**
@@ -443,10 +450,16 @@ export const renderPredictToastShell = ({
   screen: screenContent,
   venue = 'kalshi',
   name = 'PredictNotificationsProbe',
+  withToastHost = false,
 }: RenderPredictToastShellOptions) => {
-  const showToast = jest.fn();
+  const hostRef = React.createRef<ToastRef>();
+  const showToast: jest.Mock = jest.fn(
+    (options: Parameters<ToastRef['showToast']>[0]) =>
+      hostRef.current?.showToast(options),
+  );
+  const closeToast = jest.fn(() => hostRef.current?.closeToast());
   const toastRef = {
-    current: { showToast, closeToast: jest.fn() },
+    current: { showToast, closeToast },
   } as unknown as React.RefObject<ToastRef>;
 
   const PredictToasts = () => {
@@ -458,6 +471,7 @@ export const renderPredictToastShell = ({
     <ToastContext.Provider value={{ toastRef }}>
       <PredictToasts />
       {screenContent}
+      {withToastHost ? <Toast ref={hostRef} /> : null}
     </ToastContext.Provider>
   );
 
@@ -503,6 +517,7 @@ export const renderPredictToastShell = ({
   return {
     ...view,
     showToast,
+    closeToast,
     selectVenue,
     toastLabels,
     toastTitles,

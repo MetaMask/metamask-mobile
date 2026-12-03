@@ -1,6 +1,7 @@
 import { act } from '@testing-library/react-native';
 import {
   TransactionStatus,
+  TransactionType,
   type TransactionMeta,
 } from '@metamask/transaction-controller';
 import Engine from '../../../../../../core/Engine';
@@ -11,7 +12,15 @@ import {
   clearAllSessionDepositTransfers,
   recordSessionDepositTransfer,
 } from '../../../funding';
-import { makeDepositTransferTx } from '../../../funding/deposit/testUtils';
+import {
+  flushMicrotasks,
+  makeDepositTransferTx,
+  makePayRouteTxs,
+} from '../../../funding/deposit/testUtils';
+import {
+  addPayDepositSession,
+  clearPayDepositSessions,
+} from '../../../funding/payDeposit/payDepositSessions';
 import { encodeUsdcTransfer } from '../../../funding/deposit/usdcTransfer';
 import type {
   PredictAmount,
@@ -40,11 +49,13 @@ jest.mock('../../../../../../core/Engine', () => ({
   },
 }));
 
+const mockNavigateToConfirmation = jest.fn();
+
 jest.mock(
   '../../../../../Views/confirmations/hooks/useConfirmNavigation',
   () => ({
     useConfirmNavigation: () => ({
-      navigateToConfirmation: jest.fn(),
+      navigateToConfirmation: mockNavigateToConfirmation,
     }),
   }),
 );
@@ -101,6 +112,11 @@ const makeTx = (overrides: Partial<TransactionMeta> = {}): TransactionMeta =>
     ...overrides,
   });
 
+const makeDispatchedPayRoute = () =>
+  makePayRouteTxs(makeDeposit(), {
+    parent: { txParams: makeTx().txParams },
+  });
+
 const TEST_STATE = {
   engine: {
     backgroundState,
@@ -154,6 +170,10 @@ describe('useDepositFlow', () => {
         makeTx({ status: TransactionStatus.failed, hash: TX_HASH }),
       ];
       expect(result.current.hasSubmittedTransfer(deposit)).toBe(false);
+
+      Engine.context.TransactionController.state.transactions =
+        makeDispatchedPayRoute();
+      expect(result.current.hasSubmittedTransfer(deposit)).toBe(true);
 
       Engine.context.TransactionController.state.transactions = [];
       recordSessionDepositTransfer(
@@ -266,6 +286,40 @@ describe('useDepositFlow', () => {
         Engine.context.TransactionController.addTransaction,
       ).not.toHaveBeenCalled();
     });
+
+    it('answers in_progress on payOpenDeposit for a deposit whose MetaMask Pay route went out, and sends or cancels nothing', async () => {
+      const deposit = makeDeposit();
+      Engine.context.TransactionController.state.transactions =
+        makeDispatchedPayRoute();
+      jest
+        .mocked(Engine.controllerMessenger.call)
+        .mockImplementation((async (action: string) =>
+          action === 'PredictFundingService:getDeposit'
+            ? deposit
+            : undefined) as never);
+
+      const { result } = renderHookWithProvider(
+        () =>
+          useDepositFlow({
+            venueId: VENUE_ID,
+            environment: undefined,
+            fundingWallet: FUNDING_WALLET,
+            addressPollIntervalMs: 1000,
+          }),
+        { state: TEST_STATE },
+      );
+
+      let outcome: unknown;
+      await act(async () => {
+        outcome = await result.current.payOpenDeposit(deposit);
+      });
+
+      expect(outcome).toStrictEqual({ kind: 'in_progress', deposit });
+      expect(Engine.controllerMessenger.call).toHaveBeenCalledTimes(1);
+      expect(
+        Engine.context.TransactionController.addTransaction,
+      ).not.toHaveBeenCalled();
+    });
   });
 
   describe('double tap on confirm', () => {
@@ -349,6 +403,75 @@ describe('useDepositFlow', () => {
             action === 'PredictFundingService:reportDepositTransfer',
         ),
       ).toHaveLength(1);
+    });
+  });
+
+  describe('continuing a deposit whose transfer awaits approval', () => {
+    const continueWithPendingTransfer = async (
+      type: TransactionType = TransactionType.tokenMethodTransfer,
+    ) => {
+      const deposit = makeDeposit();
+      Engine.context.TransactionController.state.transactions = [
+        makeTx({ status: TransactionStatus.unapproved, hash: undefined, type }),
+      ];
+      jest
+        .mocked(Engine.controllerMessenger.call)
+        .mockImplementation((async () => deposit) as never);
+      const { result } = renderHookWithProvider(
+        () =>
+          useDepositFlow({
+            venueId: VENUE_ID,
+            environment: {
+              network: BASE_DEPOSIT_NETWORK,
+              transferMode: 'wallet',
+            },
+            fundingWallet: FUNDING_WALLET,
+            addressPollIntervalMs: 1000,
+          }),
+        { state: TEST_STATE },
+      );
+
+      await act(async () => {
+        result.current.payOpenDeposit(deposit).catch(() => undefined);
+        await flushMicrotasks();
+      });
+    };
+
+    afterEach(() => {
+      clearPayDepositSessions();
+    });
+
+    it('reopens the MetaMask Pay deposit screen at its amount for a predictKalshiDeposit transfer', async () => {
+      addPayDepositSession({
+        transactionId: 'tx-1',
+        venueId: VENUE_ID,
+        from: FUNDING_WALLET,
+        network: BASE_DEPOSIT_NETWORK,
+        networkClientId: 'base-mainnet',
+        plan: {
+          chainId: BASE_DEPOSIT_NETWORK.chainId,
+          tokenContract: USDC,
+          amount: AMOUNT,
+          depositAddress: DEPOSIT_ADDRESS,
+          planExpiresAt: new Date(
+            Date.now() + 10 * 60_000,
+          ).toISOString() as PredictTimestamp,
+        },
+      });
+
+      await continueWithPendingTransfer(TransactionType.predictKalshiDeposit);
+
+      expect(mockNavigateToConfirmation).toHaveBeenCalledWith({
+        amount: AMOUNT,
+      });
+    });
+
+    it('presents a tokenMethodTransfer pending transfer in the bottom sheet', async () => {
+      await continueWithPendingTransfer(TransactionType.tokenMethodTransfer);
+
+      expect(mockNavigateToConfirmation).toHaveBeenCalledWith({
+        forceBottomSheet: true,
+      });
     });
   });
 });

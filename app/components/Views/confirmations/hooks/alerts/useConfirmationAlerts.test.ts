@@ -35,8 +35,14 @@ import { useAddressPoisoningAlert } from './useAddressPoisoningAlert';
 import { useAccountNoFundsAlert } from './useAccountNoFundsAlert';
 import { useMMPayHardwareAccountAlert } from './useMMPayHardwareAccountAlert';
 import { useSuggestedGasFeeHighAlert } from './useSuggestedGasFeeHighAlert';
+import {
+  usePredictDepositAccountAlert,
+  usePredictDepositMinimumAlert,
+  usePredictDepositPlanExpiringAlert,
+} from './usePredictDepositAlerts';
 
 jest.mock('./useBlockaidAlerts');
+jest.mock('./usePredictDepositAlerts');
 jest.mock('./useGasEstimateFailedAlert');
 jest.mock('./useGasLimitBelowMinimumAlert');
 jest.mock('./useGasSponsorshipWarningAlert');
@@ -241,6 +247,49 @@ describe('useConfirmationAlerts', () => {
     (useAccountNoFundsAlert as jest.Mock).mockReturnValue([]);
     (useMMPayHardwareAccountAlert as jest.Mock).mockReturnValue([]);
     (useSuggestedGasFeeHighAlert as jest.Mock).mockReturnValue([]);
+    (usePredictDepositAccountAlert as jest.Mock).mockReturnValue([]);
+    (usePredictDepositMinimumAlert as jest.Mock).mockReturnValue([]);
+    (usePredictDepositPlanExpiringAlert as jest.Mock).mockReturnValue([]);
+  });
+
+  it('returns the PredictNext deposit alerts', () => {
+    const accountAlert: Alert[] = [
+      {
+        key: 'PredictDepositAccountUnsupported',
+        message: ALERT_MESSAGE_MOCK,
+        severity: Severity.Danger,
+        isBlocking: true,
+      },
+    ];
+    const minimumAlert: Alert[] = [
+      {
+        key: 'PredictDepositMinimum',
+        message: ALERT_MESSAGE_MOCK,
+        severity: Severity.Danger,
+        isBlocking: true,
+      },
+    ];
+    const expiringAlert: Alert[] = [
+      {
+        key: 'PredictDepositPlanExpiring',
+        message: ALERT_MESSAGE_MOCK,
+        severity: Severity.Danger,
+        isBlocking: true,
+      },
+    ];
+    (usePredictDepositAccountAlert as jest.Mock).mockReturnValue(accountAlert);
+    (usePredictDepositMinimumAlert as jest.Mock).mockReturnValue(minimumAlert);
+    (usePredictDepositPlanExpiringAlert as jest.Mock).mockReturnValue(
+      expiringAlert,
+    );
+
+    const { result } = renderHookWithProvider(() => useConfirmationAlerts());
+
+    expect(result.current).toEqual([
+      ...accountAlert,
+      ...minimumAlert,
+      ...expiringAlert,
+    ]);
   });
 
   it('returns empty array if no alerts', () => {

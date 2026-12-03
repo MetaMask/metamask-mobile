@@ -447,6 +447,14 @@ jest.mock('../../app/core/Engine', () => {
           .fn()
           .mockResolvedValue({ nextNonce: 0, releaseLock: jest.fn() }),
       },
+      TransactionPayController: {
+        state: {
+          transactionData: {},
+        },
+        setTransactionConfig: jest.fn(),
+        updatePaymentToken: jest.fn(),
+        updateFiatPayment: jest.fn(),
+      },
       NetworkController: {
         state: { networksMetadata: {}, networkConfigurationsByChainId: {} },
         addNetwork: jest.fn().mockResolvedValue(undefined),

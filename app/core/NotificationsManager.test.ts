@@ -14,6 +14,7 @@ import {
   TransactionController,
   TransactionControllerState,
   TransactionMeta,
+  TransactionStatus,
   TransactionType,
 } from '@metamask/transaction-controller';
 import { Hex } from '@metamask/utils';
@@ -1038,6 +1039,51 @@ describe('NotificationManager', () => {
         });
       },
     );
+
+    it('includes predictKalshiDeposit in the skip list and skips companion transactions while it is approved', () => {
+      expect(SKIP_NOTIFICATION_TRANSACTION_TYPES).toContain(
+        TransactionType.predictKalshiDeposit,
+      );
+      expect(SKIP_NOTIFICATION_TRANSACTION_TYPES).not.toContain(
+        TransactionType.tokenMethodTransfer,
+      );
+
+      mockTransactionController.state.transactions.push({
+        id: 'kalshi-deposit-tx',
+        type: TransactionType.predictKalshiDeposit,
+        status: TransactionStatus.approved,
+      } as unknown as TransactionMeta);
+
+      notificationManager.watchSubmittedTransaction({
+        id: '0x123',
+        txParams: {
+          nonce: '0x1',
+        },
+        silent: false,
+      });
+
+      expect(showNotificationSpy).not.toHaveBeenCalled();
+    });
+
+    it('still shows submit notifications for plain tokenMethodTransfer transactions', () => {
+      mockTransactionController.state.transactions[0].type =
+        TransactionType.tokenMethodTransfer;
+
+      notificationManager.watchSubmittedTransaction({
+        id: '0x123',
+        txParams: {
+          nonce: '0x1',
+        },
+        silent: false,
+        type: TransactionType.tokenMethodTransfer,
+      });
+
+      expect(showNotificationSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          type: 'pending',
+        }),
+      );
+    });
 
     describe.each(IN_PROGRESS_SKIP_STATUS)(
       'if perps deposit transaction exists with status of %s',
