@@ -9868,7 +9868,7 @@ __metadata:
 
 "@metamask/bridge-status-controller@patch:@metamask/bridge-status-controller@npm%3A80.0.0#~/.yarn/patches/@metamask-bridge-status-controller-npm-80.0.0-1a29bb0279.patch":
   version: 80.0.0
-  resolution: "@metamask/bridge-status-controller@patch:@metamask/bridge-status-controller@npm%3A80.0.0#~/.yarn/patches/@metamask-bridge-status-controller-npm-80.0.0-1a29bb0279.patch::version=80.0.0&hash=e880d5"
+  resolution: "@metamask/bridge-status-controller@patch:@metamask/bridge-status-controller@npm%3A80.0.0#~/.yarn/patches/@metamask-bridge-status-controller-npm-80.0.0-1a29bb0279.patch::version=80.0.0&hash=d9306e"
   dependencies:
     "@ethersproject/providers": "npm:^5.8.0"
     "@metamask/accounts-controller": "npm:^40.2.0"
@@ -9893,7 +9893,7 @@ __metadata:
     "@metamask/utils": "npm:^12.1.0"
     bignumber.js: "npm:^9.1.2"
     uuid: "npm:^14.0.3"
-  checksum: 10/7bf7e486796efa016c2c98f7dc19dbb2a19d16286b978eb086afb04917f1d2212e3cd017b45c1189a9531f8088184e30fac7dbd91cece94cbe93b1ba873fd67e
+  checksum: 10/49f06981dc7be63a281c7db3d1e5fa7a34c2b4b2b38b655bccfe0733dcc94ea1f598db2eeb70fd48f094bf9a58cb917a826f0029981bc9479844221d9be6569a
   languageName: node
   linkType: hard
 
