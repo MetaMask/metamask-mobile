@@ -62,6 +62,14 @@ const leaveExistingUserAddDeviceFlow = (
   navigation.navigate(Routes.ONBOARDING.HOME_NAV, undefined, { pop: true });
 };
 
+const countPayloadAccounts = (
+  payload: { wallets: { groups?: unknown[] }[] } | null | undefined,
+): number =>
+  payload?.wallets.reduce(
+    (total, wallet) => total + (wallet.groups?.length ?? 0),
+    0,
+  ) ?? 0;
+
 const showAccountsImportedToast = (importedCount: number): void => {
   try {
     ToastService.showToast({
@@ -95,9 +103,17 @@ const finishExistingUserSyncWithoutMnemonic = async (
   navigation: AppNavigationProp,
 ): Promise<void> => {
   // Import through Engine, not the route messenger. Popping HomeNav unmounts
-  // Add Device / QRTabSwitcher and revokes that messenger, which skipped Phase B.
+  // Add Device / QRTabSwitcher and revokes that messenger.
   const qrSyncController = Engine.context.QrSyncController;
+  const payloadAccountCount = countPayloadAccounts(
+    qrSyncController.state.provisioningMetadata ??
+      qrSyncController.state.pendingSecretImports,
+  );
   const accountsBefore = await Engine.context.KeyringController.getAccounts();
+
+  // Leave waiting as soon as the extension is done; Phase B continues in Engine.
+  leaveExistingUserAddDeviceFlow(navigation);
+
   let importFailed = false;
 
   try {
@@ -113,10 +129,7 @@ const finishExistingUserSyncWithoutMnemonic = async (
   }
 
   const accountsAfter = await Engine.context.KeyringController.getAccounts();
-  const importedCount = accountsAfter.length - accountsBefore.length;
-  const addedNewAccounts = importedCount > 0;
-
-  leaveExistingUserAddDeviceFlow(navigation);
+  const addedNewAccounts = accountsAfter.length > accountsBefore.length;
 
   if (importFailed && !addedNewAccounts) {
     qrSyncController.resetState();
@@ -137,7 +150,11 @@ const finishExistingUserSyncWithoutMnemonic = async (
     return;
   }
 
-  showAccountsImportedToast(importedCount);
+  showAccountsImportedToast(
+    payloadAccountCount > 0
+      ? payloadAccountCount
+      : accountsAfter.length - accountsBefore.length,
+  );
 };
 
 /**

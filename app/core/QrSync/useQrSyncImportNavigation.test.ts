@@ -44,9 +44,11 @@ const mockPendingSecretImportsPayload = {
 
 const mockQrSyncControllerState: {
   pendingSecretImports: typeof mockPendingSecretImportsPayload | null;
+  provisioningMetadata: typeof mockPendingSecretImportsPayload | null;
   provisioningStatus: string;
 } = {
   pendingSecretImports: null,
+  provisioningMetadata: null,
   provisioningStatus: QrSyncProvisioningStatuses.SECRETS_IMPORTED,
 };
 
@@ -177,6 +179,7 @@ describe('useQrSyncImportNavigation', () => {
     mockCompletedOnboarding = false;
     mockShouldNavigateToImport = false;
     mockQrSyncControllerState.pendingSecretImports = null;
+    mockQrSyncControllerState.provisioningMetadata = null;
     mockQrSyncControllerState.provisioningStatus =
       QrSyncProvisioningStatuses.SECRETS_IMPORTED;
     mockGetAccounts.mockResolvedValue([]);
@@ -285,7 +288,7 @@ describe('useQrSyncImportNavigation', () => {
     );
   });
 
-  it('imports secrets before leaving the waiting screen', async () => {
+  it('leaves the waiting screen before Phase B import finishes', async () => {
     mockCompletedOnboarding = true;
     mockShouldNavigateToImport = true;
     mockQrSyncControllerState.pendingSecretImports =
@@ -305,19 +308,71 @@ describe('useQrSyncImportNavigation', () => {
     );
 
     await waitFor(() => {
-      expect(mockImportRemainingSecrets).toHaveBeenCalledTimes(1);
-    });
-
-    expect(mockNavigate).not.toHaveBeenCalled();
-    resolveImport();
-
-    await waitFor(() => {
       expect(mockNavigate).toHaveBeenCalledWith(
         Routes.ONBOARDING.HOME_NAV,
         undefined,
         { pop: true },
       );
     });
+
+    expect(mockProvisionFromMetadata).not.toHaveBeenCalled();
+    resolveImport();
+
+    await waitFor(() => {
+      expect(mockProvisionFromMetadata).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it('toasts the extension account-group count, not keyring address delta', async () => {
+    mockCompletedOnboarding = true;
+    mockShouldNavigateToImport = true;
+    mockQrSyncControllerState.pendingSecretImports = {
+      ...mockPendingSecretImportsPayload,
+      wallets: [
+        {
+          ...mockPendingSecretImportsPayload.wallets[0],
+          groups: [
+            mockPendingSecretImportsPayload.wallets[0].groups[0],
+            {
+              ...mockPendingSecretImportsPayload.wallets[0].groups[0],
+              id: 'wallet:test/1',
+              groupIndex: 1,
+            },
+            {
+              ...mockPendingSecretImportsPayload.wallets[0].groups[0],
+              id: 'wallet:test/2',
+              groupIndex: 2,
+            },
+          ],
+        },
+      ],
+    };
+    mockHasPendingSecretImports.mockResolvedValue(true);
+    mockGetAccounts
+      .mockResolvedValueOnce(['0xexisting'])
+      .mockResolvedValueOnce([
+        '0xexisting',
+        '0x1',
+        '0x2',
+        '0x3',
+        '0x4',
+        '0x5',
+        '0x6',
+        '0x7',
+      ]);
+
+    renderUseQrSyncImportNavigation(() =>
+      useQrSyncImportNavigation({ enabled: true }),
+    );
+
+    await waitFor(() => {
+      expect(mockShowToast).toHaveBeenCalled();
+    });
+
+    const toastOptions = mockShowToast.mock.calls[0][0] as {
+      labelOptions: { label: string }[];
+    };
+    expect(toastOptions.labelOptions[0].label).toBe('3 accounts imported');
   });
 
   it('navigates home and starts Phase C without resetting when sync adds accounts', async () => {
