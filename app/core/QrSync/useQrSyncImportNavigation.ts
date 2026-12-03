@@ -134,7 +134,8 @@ const finishExistingUserSyncWithoutMnemonic = async (
 
   if (importFailed && !addedNewAccounts) {
     qrSyncController.resetState();
-    showImportFailedSheet(navigation);
+    // Root ref — screen navigation is gone after leaveExistingUserAddDeviceFlow.
+    showImportFailedSheet();
     return;
   }
 
@@ -147,7 +148,8 @@ const finishExistingUserSyncWithoutMnemonic = async (
   );
 
   if (!addedNewAccounts) {
-    showAlreadySyncedSheet(navigation);
+    // Root ref — screen navigation is gone after leaveExistingUserAddDeviceFlow.
+    showAlreadySyncedSheet();
     return;
   }
 
