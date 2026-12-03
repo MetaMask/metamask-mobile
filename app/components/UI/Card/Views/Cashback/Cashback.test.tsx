@@ -165,6 +165,7 @@ let mockHookReturn = {
     type: string;
   } | null,
   isLoading: false,
+  isFetchingWallet: false,
   error: null as Error | null,
   estimation: null as {
     wei: string;
@@ -252,6 +253,7 @@ describe('Cashback Component', () => {
     mockHookReturn = {
       wallet: null,
       isLoading: false,
+      isFetchingWallet: false,
       error: null,
       estimation: null,
       isEstimating: false,
@@ -339,6 +341,22 @@ describe('Cashback Component', () => {
 
       expect(fetchWallet).toHaveBeenCalledTimes(1);
       expect(mockFetchCardHomeData).toHaveBeenCalledWith({ force: true });
+    });
+
+    it('disables retry while the wallet refetch is in flight', () => {
+      const fetchWallet = jest.fn().mockResolvedValue(undefined);
+      mockHookReturn.error = new Error('Network error');
+      mockHookReturn.isFetchingWallet = true;
+      mockHookReturn.fetchWallet = fetchWallet;
+
+      render();
+      const retryButton = screen.getByTestId(
+        CashbackSelectors.LOADING_ERROR_RETRY_BUTTON,
+      );
+      fireEvent.press(retryButton);
+
+      expect(retryButton).toBeDisabled();
+      expect(fetchWallet).not.toHaveBeenCalled();
     });
 
     it('does not render the retry button when nothing failed', () => {

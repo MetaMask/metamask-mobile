@@ -81,6 +81,7 @@ const RedeemWallet: React.FC<RedeemWalletProps> = ({ mode }) => {
   const {
     wallet,
     isLoading,
+    isFetchingWallet,
     error,
     fetchWallet,
     estimation,
@@ -191,6 +192,8 @@ const RedeemWallet: React.FC<RedeemWalletProps> = ({ mode }) => {
 
   // Retry only the sources that failed: the wallet query and/or card home data.
   // Card home data is forced because the controller skips fresh-looking fetches.
+  // The button stays disabled while a wallet refetch is in flight: after an
+  // error the query is no longer "loading", only "fetching".
   const handleRetryLoad = useCallback(() => {
     if (error) {
       fetchWallet().catch(() => undefined);
@@ -479,7 +482,9 @@ const RedeemWallet: React.FC<RedeemWalletProps> = ({ mode }) => {
               variant={ButtonVariant.Secondary}
               size={ButtonSize.Md}
               onPress={handleRetryLoad}
-              isDisabled={isLoading || isFundingStatusLoading}
+              isDisabled={
+                isLoading || isFetchingWallet || isFundingStatusLoading
+              }
               testID={testIds.LOADING_ERROR_RETRY_BUTTON}
             >
               {strings(config.strings.retry)}
