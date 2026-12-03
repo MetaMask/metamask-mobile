@@ -432,7 +432,7 @@ export class CollectiblesApiDataService extends BaseDataService<
   ): Promise<Result<Key>> {
     const queryKey = collectiblesQueryKeys.api(method, scope, request);
     this.#rememberRead(queryKey);
-    return this.fetchQuery({
+    return this.fetchQuery<Json & Result<Key>>({
       queryKey,
       staleTime: 10_000,
       ...options,
