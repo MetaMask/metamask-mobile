@@ -3,6 +3,7 @@ import type {
   ListedPack,
   PackCategoryMapping,
 } from '../types/packs';
+import type { PackPartnerPack } from '../providers/pack-partner/types/packPartner';
 
 /**
  * Packs and chips for the Packs tab. Hides closed and unpriced packs, sorts by
@@ -43,4 +44,14 @@ export function buildPacksCatalog(
   );
 
   return { packs: listedPacks, categories };
+}
+
+export function toCatalogPacks(packs: PackPartnerPack[]) {
+  return packs.map<CatalogPack>((pack) => ({
+    code: pack.code,
+    name: pack.name,
+    priceUsd: pack.price,
+    isMachineOpen: true,
+    openedCount: 0,
+  }));
 }
