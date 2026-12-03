@@ -31,6 +31,7 @@ import {
   formatAskPricePercent,
   formatVolume,
   getAskPricePercent,
+  parsePredictDecimal,
 } from '../../shared/formatting';
 import { isOutcomeTradeable } from '../../shared/tradeable';
 import { OutcomeRow as SharedOutcomeRow } from '../../shared/ui';
@@ -346,7 +347,7 @@ interface OutcomeRowProps {
 
 /**
  * One Outcome on a feed card: an avatar when an image loads, the label over a
- * neutral quote bar, and a muted price pill that opens an Order.
+ * side-coloured quote bar, and a matching quote pill that opens an Order.
  */
 const OutcomeRow = ({
   event,
@@ -358,7 +359,13 @@ const OutcomeRow = ({
   testID,
 }: OutcomeRowProps) => {
   const { colors } = useTheme();
-  const price = formatAskPricePercent(outcome.askPrice);
+  const isTradeable = isOutcomeTradeable(market, outcome);
+  const canOrder = onOrder && isTradeable;
+  const hasPrice = Boolean(
+    outcome.askPrice && parsePredictDecimal(outcome.askPrice)?.gt(0),
+  );
+  const price = hasPrice ? formatAskPricePercent(outcome.askPrice) : undefined;
+  const isYesOutcome = outcome.side === 'yes';
 
   return (
     <SharedOutcomeRow.Root>
@@ -368,17 +375,16 @@ const OutcomeRow = ({
         ) : null}
         <SharedOutcomeRow.Label
           label={label}
-          percent={getAskPricePercent(outcome.askPrice)}
-          color={colors.icon.alternative}
+          percent={hasPrice ? getAskPricePercent(outcome.askPrice) : undefined}
+          color={isYesOutcome ? colors.success.default : colors.error.default}
           lineTestID={testID ? `${testID}-bar` : undefined}
           variant={TextVariant.BodySm}
         />
       </Box>
-      <SharedOutcomeRow.Price
+      <SharedOutcomeRow.Quote
         price={price}
-        color={colors.text.default}
-        isDisabled={!onOrder || !isOutcomeTradeable(market, outcome)}
-        onPress={() => onOrder?.(event, market, outcome)}
+        tone={canOrder ? (isYesOutcome ? 'success' : 'error') : undefined}
+        onPress={canOrder ? () => onOrder(event, market, outcome) : undefined}
         accessibilityLabel={strings(
           'predict_next.event.standard_outcome_accessibility_label',
           {

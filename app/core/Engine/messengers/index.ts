@@ -151,13 +151,17 @@ import { getComplianceServiceMessenger } from './compliance/compliance-service-m
 import { getComplianceControllerMessenger } from './compliance/compliance-controller-messenger';
 import { getKycServiceMessenger } from './kyc/kyc-service-messenger';
 import { getKycControllerMessenger } from './kyc/kyc-controller-messenger';
+import { getVendorOnboardingControllerMessenger } from './kyc/vendor-onboarding-controller-messenger';
 import {
   getChompApiServiceMessenger,
   getChompApiServiceInitMessenger,
 } from './chomp-api-service-messenger';
 import { getMoneyAccountUpgradeControllerMessenger } from './money-account-upgrade-controller-messenger';
 import { getMoneyAccountLifecycleControllerMessenger } from './money-account-lifecycle-controller-messenger';
-import { getMfaRecoveryControllerMessenger } from './mfa-recovery-controller-messenger';
+import {
+  getMfaRecoveryControllerMessenger,
+  getMfaRecoveryControllerInitMessenger,
+} from './mfa-recovery-controller-messenger';
 
 /**
  * The messenger factories for the messenger clients that have been modularized.
@@ -509,6 +513,10 @@ export const MESSENGER_FACTORIES = {
     getMessenger: getKycControllerMessenger,
     getInitMessenger: noop,
   },
+  VendorOnboardingController: {
+    getMessenger: getVendorOnboardingControllerMessenger,
+    getInitMessenger: noop,
+  },
   ChompApiService: {
     getMessenger: getChompApiServiceMessenger,
     getInitMessenger: getChompApiServiceInitMessenger,
@@ -523,6 +531,6 @@ export const MESSENGER_FACTORIES = {
   },
   MfaRecoveryController: {
     getMessenger: getMfaRecoveryControllerMessenger,
-    getInitMessenger: noop,
+    getInitMessenger: getMfaRecoveryControllerInitMessenger,
   },
 } as const;

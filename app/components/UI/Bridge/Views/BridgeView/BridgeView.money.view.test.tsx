@@ -30,9 +30,10 @@ import type { BridgeToken } from '../../types';
 
 /**
  * Test layer placement: Component-view.
- * Deposit/withdraw swap confirm is a registered-route nav journey (Money home
- * vs post-trade sheet). Engine.submitTx is the allowed I/O spy. Appium is not
- * justified: no device/native boundary. No Bridge integration harness exists.
+ * Deposit/withdraw swap confirm is a registered-route nav journey (stay on
+ * swap vs post-trade sheet on pre-deposit fail). Engine.submitTx is the
+ * allowed I/O spy. Appium is not justified: no device/native boundary. No
+ * Bridge integration harness exists.
  */
 
 const MONEY_TOKEN: BridgeToken = {
@@ -77,23 +78,17 @@ const pressEnabledConfirm = async ({
   });
 };
 
-const expectMoneyHomeInsteadOfPostTrade = async ({
+const expectStayOnSwapInsteadOfPostTrade = async ({
   getByTestId,
   queryByTestId,
-}: Pick<MoneySwapRender, 'getByTestId' | 'queryByTestId'>) => {
+  store,
+}: Pick<MoneySwapRender, 'getByTestId' | 'queryByTestId' | 'store'>) => {
+  // finally() clears isSubmittingTx, then would open post-trade for a
+  // non-money swap. Success also resets token inputs so confirm unmounts.
   await waitFor(() => {
-    expect(
-      JSON.parse(
-        String(
-          getByTestId(getRouteParamsProbeTestId(Routes.HOME_TABS)).props
-            .children,
-        ),
-      ),
-    ).toEqual({
-      screen: Routes.MONEY.ROOT,
-      params: { screen: Routes.MONEY.HOME },
-    });
+    expect(store.getState().bridge.isSubmittingTx).toBe(false);
   });
+  expect(getByTestId(BridgeViewSelectorsIDs.TABS_BAR)).toBeOnTheScreen();
   expect(
     queryByTestId(getRouteParamsProbeTestId(Routes.BRIDGE.MODALS.ROOT)),
   ).not.toBeOnTheScreen();
@@ -182,23 +177,23 @@ describeForPlatforms('BridgeView money swap flows', () => {
     clearSentinelFeeTokensDataServiceMock();
   });
 
-  it('sends the user to money home after confirming a deposit swap', async () => {
+  it('stays on the swap page after confirming a deposit swap', async () => {
     const screen = renderDepositSwap();
 
     await pressEnabledConfirm(screen);
 
-    await expectMoneyHomeInsteadOfPostTrade(screen);
+    await expectStayOnSwapInsteadOfPostTrade(screen);
     expect(getSubmitTx()).toHaveBeenCalledWith(
       expect.objectContaining({ operation: MoneyAccountAction.Deposit }),
     );
   });
 
-  it('sends the user to money home after confirming a withdraw swap', async () => {
+  it('stays on the swap page after confirming a withdraw swap', async () => {
     const screen = renderWithdrawSwap();
 
     await pressEnabledConfirm(screen);
 
-    await expectMoneyHomeInsteadOfPostTrade(screen);
+    await expectStayOnSwapInsteadOfPostTrade(screen);
     expect(getSubmitTx()).toHaveBeenCalledWith(
       expect.objectContaining({ operation: MoneyAccountAction.Withdraw }),
     );
@@ -215,14 +210,14 @@ describeForPlatforms('BridgeView money swap flows', () => {
     consoleSpy.mockRestore();
   });
 
-  it('sends the user to money home after a withdraw submit fails', async () => {
+  it('stays on the swap page after a withdraw submit fails', async () => {
     const consoleSpy = jest.spyOn(console, 'error').mockImplementation();
     getSubmitTx().mockRejectedValue(new Error('Network error'));
     const screen = renderWithdrawSwap();
 
     await pressEnabledConfirm(screen);
 
-    await expectMoneyHomeInsteadOfPostTrade(screen);
+    await expectStayOnSwapInsteadOfPostTrade(screen);
     consoleSpy.mockRestore();
   });
 });

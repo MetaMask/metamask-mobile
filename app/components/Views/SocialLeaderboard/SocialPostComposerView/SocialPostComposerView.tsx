@@ -35,6 +35,7 @@ import React, {
   useSyncExternalStore,
 } from 'react';
 import {
+  AccessibilityInfo,
   Image,
   Keyboard,
   KeyboardAvoidingView,
@@ -191,7 +192,7 @@ const ComposerAttachmentCloseButton = ({
       size={ButtonIconSize.Md}
       iconProps={{ color: IconColor.IconDefault, size: IconSize.Md }}
       hitSlop={ATTACHMENT_CLOSE_HIT_SLOP}
-      twClassName="bg-section"
+      className="bg-section"
       onPress={onPress}
       accessibilityLabel={accessibilityLabel}
       testID={testID}
@@ -490,9 +491,16 @@ const SocialPostComposerEditor: React.FC = () => {
   const [isGifSheetOpen, setIsGifSheetOpen] = useState(false);
   const analyticsSource = resolvePostComposerAnalyticsSource(routeParams);
   const composerEntry = resolvePostComposerEntry(routeParams);
+  const postTrigger = routeParams?.postTrigger;
   const composerAnalytics = useMemo(
-    () => (composerEntry ? { composer_entry: composerEntry } : undefined),
-    [composerEntry],
+    () =>
+      composerEntry || postTrigger
+        ? {
+            ...(composerEntry ? { composer_entry: composerEntry } : {}),
+            ...(postTrigger ? { post_trigger: postTrigger } : {}),
+          }
+        : undefined,
+    [composerEntry, postTrigger],
   );
   const trackInteraction = useSocialScreenAnalytics(Screen.POST_COMPOSER, {
     source: analyticsSource,
@@ -783,6 +791,10 @@ const SocialPostComposerEditor: React.FC = () => {
           ...(profile?.profileId ? { profileId: profile.profileId } : {}),
         });
       }
+      // The toast is visual only, so announce the failure for screen readers.
+      AccessibilityInfo.announceForAccessibility(
+        strings('social_leaderboard.composer.post_failed_announcement'),
+      );
       toastRef?.current?.showToast({
         variant: ToastVariants.Icon,
         iconName: ComponentLibraryIconName.Danger,
@@ -826,7 +838,7 @@ const SocialPostComposerEditor: React.FC = () => {
           isGlass={isGlassHeader}
           isFloating={false}
           includesTopInset
-          twClassName="px-4"
+          className="px-4"
           startAccessory={
             <SocialHeaderGlassSurface twClassName="w-10 justify-center">
               <ButtonIcon

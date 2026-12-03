@@ -412,9 +412,9 @@ const StandardEventContent = ({
 
 /**
  * The Event route: reads the Event, handles loading, errors and Back, and
- * shows the composition for the Event's kind. An Up/Down window (a parsed
- * `window`, while the Venue's rollout allows it) gets the Up/Down page;
- * everything else the standard Event screen.
+ * shows the composition for the Event's kind. An Up/Down window (a Kalshi
+ * Event with a parsed `window`) gets the Up/Down page; everything else the
+ * standard Event screen.
  */
 export const PredictEventScreen = (): React.ReactElement => {
   const navigation =

@@ -18,7 +18,10 @@ import {
   SOCIAL_V1_AB_KEY,
   SocialV1Variant,
 } from '../../../Views/SocialLeaderboard/SocialV1View/abTestConfig';
-import { PERPS_SHARE_POSITION_INTERACTION_TYPE } from '../Views/PerpsSharePositionView/PerpsSharePositionView.constants';
+import {
+  PERPS_SHARE_POSITION_INTERACTION_TYPE,
+  PERPS_SHARE_POSITION_SOURCE,
+} from '../Views/PerpsSharePositionView/PerpsSharePositionView.constants';
 import {
   findIndexedPerpsSocialPosition,
   getPerpsShareDirection,
@@ -233,6 +236,49 @@ describe('postPerpsPositionToFeed', () => {
       position: indexedEthLong,
       entryPoint: 'perps',
     });
+  });
+
+  it('sends the button source as the event source and the composer post trigger', () => {
+    const track = jest.fn();
+    const openComposer = jest.fn();
+
+    postPerpsPositionToFeed({
+      socialPosition: indexedEthLong,
+      symbol: 'ETH',
+      direction: 'long',
+      track,
+      openComposer,
+      source: PERPS_SHARE_POSITION_SOURCE.PRO_POSITIONS_PANEL,
+    });
+
+    expect(track).toHaveBeenCalledWith(
+      MetaMetricsEvents.PERPS_UI_INTERACTION,
+      expect.objectContaining({
+        [PERPS_EVENT_PROPERTY.SOURCE]: 'pro_positions_panel',
+      }),
+    );
+    expect(openComposer).toHaveBeenCalledWith({
+      position: indexedEthLong,
+      entryPoint: 'perps',
+      postTrigger: 'pro_positions_panel',
+    });
+  });
+
+  it('omits the source and post trigger when the caller does not pass one', () => {
+    const track = jest.fn();
+    const openComposer = jest.fn();
+
+    postPerpsPositionToFeed({
+      socialPosition: indexedEthLong,
+      symbol: 'ETH',
+      direction: 'long',
+      track,
+      openComposer,
+    });
+
+    const [, properties] = track.mock.calls[0];
+    expect(properties).not.toHaveProperty(PERPS_EVENT_PROPERTY.SOURCE);
+    expect(openComposer.mock.calls[0][0]).not.toHaveProperty('postTrigger');
   });
 });
 
