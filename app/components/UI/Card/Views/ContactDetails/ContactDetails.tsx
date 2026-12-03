@@ -117,7 +117,7 @@ const ContactDetails = () => {
         )
         .build(),
     );
-    loadContactDetails();
+    loadContactDetails().catch(() => undefined);
   }, [activeProviderId, createEventBuilder, loadContactDetails, trackEvent]);
 
   useEffect(() => {
@@ -495,7 +495,7 @@ const ContactDetails = () => {
         isGlass={isGlassHeader}
         isFloating={false}
         includesTopInset
-        twClassName="bg-background-default"
+        className="bg-background-default"
         {...headerHandlers}
       />
       {content}
