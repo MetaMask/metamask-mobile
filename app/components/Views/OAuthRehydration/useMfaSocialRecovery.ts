@@ -17,7 +17,7 @@ import type {
 import type { WalletRecoveryMethod } from './WalletRecovery/WalletRecoveryVerify';
 import { reportIncident1745Shape1IfNeeded } from '../../../core/Authentication/incident1745';
 import { promptPostMfaDeviceBiometrics } from './promptPostMfaDeviceBiometrics';
-import { runMfaRecovery } from './mfaRecovery';
+import { runMfaRecovery, type MfaRecoveryOutcome } from './mfaRecovery';
 
 /** Screens of the social wallet recovery. `password` is also the legacy unlock. */
 export type WalletRecoveryStep = 'loading' | 'verify' | 'password';
@@ -157,6 +157,7 @@ export function useMfaSocialRecovery({
     // 1) Passkey / SMS / etc. = identity MFA
     // 2) This prompt = enable device unlock biometrics
     //    Accept or reject → existing password unlock (wallet needs a password today)
+    let outcome: MfaRecoveryOutcome | null = null;
     try {
       const authPreference = await promptPostMfaDeviceBiometrics(
         {
@@ -172,7 +173,7 @@ export function useMfaSocialRecovery({
       // inside unlock, after the keyring vault is created, and is kept if unlock
       // fails later so the generated password is not lost. Any failure falls
       // through to the password step below.
-      const outcome = await runMfaRecovery(
+      outcome = await runMfaRecovery(
         {
           recoverLockedVault: async (params) => {
             try {
@@ -211,8 +212,14 @@ export function useMfaSocialRecovery({
       continueAfterVerifiedInFlightRef.current = false;
     }
 
-    // Existing MetaMask password unlock.
-    // Ideal Figma end state is Wallet; password is still required to unlock today.
+    // Existing MetaMask password unlock. Ideal Figma end state is Wallet;
+    // password is still required to unlock today. Explain only when recovery
+    // was attempted and did not finish — skipped (no biometrics / no token)
+    // is the normal password path.
+    if (outcome === 'failed') {
+      Logger.log('OAuthRehydration: locked recovery', { status: 'failed' });
+      setError(strings('wallet_recovery_mfa.recovery_failed'));
+    }
     setWalletRecoveryStep('password');
   }, [
     componentAuthenticationType,
@@ -348,31 +355,36 @@ export function useMfaSocialRecovery({
       setVerifyError(null);
       setError(null);
       try {
-        await exchangeSocialTokenForMfa();
-        const verified = await verifyForSocialLogin({
-          reason: socialMfaReason,
-          method: mfaMethod,
-        });
-        mfaVerificationAccessTokenRef.current =
-          verified.token?.accessToken ?? null;
-        Logger.log('OAuthRehydration: locked social MFA', {
-          status: 'verified',
-          method: mfaMethod,
-        });
-        lastVerifiedMfaMethodRef.current = mfaMethod;
-        await continueAfterVerified();
-      } catch (mfaError) {
-        const code = getMfaErrorCode(mfaError);
-        Logger.log('OAuthRehydration: locked social MFA factor', {
-          status: 'failed',
-          method: mfaMethod,
-          code,
-        });
-        if (code === 'flow_cancelled') {
-          // Stay on full-screen verify; no error line.
+        try {
+          await exchangeSocialTokenForMfa();
+          const verified = await verifyForSocialLogin({
+            reason: socialMfaReason,
+            method: mfaMethod,
+          });
+          mfaVerificationAccessTokenRef.current =
+            verified.token?.accessToken ?? null;
+          Logger.log('OAuthRehydration: locked social MFA', {
+            status: 'verified',
+            method: mfaMethod,
+          });
+          lastVerifiedMfaMethodRef.current = mfaMethod;
+        } catch (mfaError) {
+          const code = getMfaErrorCode(mfaError);
+          Logger.log('OAuthRehydration: locked social MFA factor', {
+            status: 'failed',
+            method: mfaMethod,
+            code,
+          });
+          if (code !== 'flow_cancelled') {
+            setVerifyError(strings('wallet_recovery_mfa.method_failed'));
+          }
+          // Stay on full-screen verify for cancel and verify failures.
           return;
         }
-        setVerifyError(strings('wallet_recovery_mfa.method_failed'));
+
+        // Post-verify recovery failures are not MFA method failures:
+        // continueAfterVerified shows them on the password step.
+        await continueAfterVerified();
       } finally {
         setVerifyBusy(false);
       }

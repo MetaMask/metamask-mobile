@@ -2796,6 +2796,35 @@ describe('OAuthRehydration', () => {
         expect(
           getByTestId(WalletRecoverySelectorsIDs.PASSWORD_SCREEN),
         ).toBeOnTheScreen();
+        expect(
+          getByTestId(LoginViewSelectors.PASSWORD_ERROR),
+        ).toHaveTextContent(strings('wallet_recovery_mfa.recovery_failed'));
+      });
+    });
+
+    it('shows the password step without an error when locked recovery cannot start', async () => {
+      await withPlatform('android', async () => {
+        enableMfaFlags();
+        offerDeviceBiometrics(AUTHENTICATION_TYPE.PASSWORD);
+        jest.mocked(authenticateAsync).mockResolvedValue({ success: true });
+        mockVerifyForSocialLogin.mockResolvedValue({
+          verifiedMethod: 'totp',
+          token: { accessToken: 'verification-token' },
+        });
+        mockRecoverLockedVault.mockResolvedValueOnce(null);
+
+        const { getByTestId, queryByTestId } = renderWithProvider(
+          <OAuthRehydration />,
+          { state: mfaState },
+        );
+
+        await finishBiometricDelay();
+
+        expect(mockRecoverLockedVault).toHaveBeenCalledTimes(1);
+        expect(
+          getByTestId(WalletRecoverySelectorsIDs.PASSWORD_SCREEN),
+        ).toBeOnTheScreen();
+        expect(queryByTestId(LoginViewSelectors.PASSWORD_ERROR)).toBeNull();
       });
     });
 
@@ -2826,6 +2855,9 @@ describe('OAuthRehydration', () => {
         expect(
           getByTestId(WalletRecoverySelectorsIDs.PASSWORD_SCREEN),
         ).toBeOnTheScreen();
+        expect(
+          getByTestId(LoginViewSelectors.PASSWORD_ERROR),
+        ).toHaveTextContent(strings('wallet_recovery_mfa.recovery_failed'));
       });
     });
 

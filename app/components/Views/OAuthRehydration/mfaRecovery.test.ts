@@ -115,12 +115,12 @@ describe('runMfaRecovery', () => {
     expect(deps.recoverLockedVault).not.toHaveBeenCalled();
   });
 
-  it('fails without unlocking or touching the keychain when no cached session applies', async () => {
+  it('skips without unlocking or touching the keychain when no cached session applies', async () => {
     const deps = createDeps({
       recoverLockedVault: jest.fn().mockResolvedValue(null),
     });
 
-    await expect(run(deps)).resolves.toBe('failed');
+    await expect(run(deps)).resolves.toBe('skipped');
 
     expect(deps.recoverLockedVault).toHaveBeenCalledTimes(1);
     expect(deps.unlock).not.toHaveBeenCalled();

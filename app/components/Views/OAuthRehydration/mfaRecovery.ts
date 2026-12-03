@@ -28,8 +28,9 @@ export interface MfaRecoveryDeps {
  * `unlocked`: recovery and unlock succeeded; navigation is handled by unlock.
  * `failed`: recovery was attempted and did not finish; show the password step.
  * The keychain is left as unlock wrote it, see `runMfaRecovery`.
- * `skipped`: biometrics were not chosen or there is no verification token, so
- * recovery did not run and the keychain was not touched.
+ * `skipped`: biometrics were not chosen, there is no verification token, or
+ * recovery could not start (no usable cached session or approved identifier),
+ * so recovery did not run and the keychain was not touched.
  */
 export type MfaRecoveryOutcome = 'unlocked' | 'failed' | 'skipped';
 
@@ -88,14 +89,15 @@ export async function runMfaRecovery(
       password,
       verificationAccessToken,
     });
-    if (recovered) {
-      await deps.unlock({
-        password,
-        authPreference,
-        recoveredSecrets: recovered,
-      });
-      return 'unlocked';
+    if (!recovered) {
+      return 'skipped';
     }
+    await deps.unlock({
+      password,
+      authPreference,
+      recoveredSecrets: recovered,
+    });
+    return 'unlocked';
   } catch (error) {
     Logger.log('OAuthRehydration: locked recovery failed', {
       message: error instanceof Error ? error.message : String(error),
