@@ -56,6 +56,20 @@ describe('MoneyUpsellMessage', () => {
     expect(queryByTestId(`${TEST_ID}-amount`)).toBeNull();
   });
 
+  it('extends the tap target to 44 px tall around the one-line text', () => {
+    const { getByTestId } = render(
+      <MoneyUpsellMessage
+        model={{ kind: MoneyUpsellKind.AddFunds }}
+        onPress={jest.fn()}
+        testID={TEST_ID}
+      />,
+    );
+
+    const { hitSlop } = getByTestId(TEST_ID).props;
+
+    expect(hitSlop.top + hitSlop.bottom + 22).toBe(44);
+  });
+
   it('calls onPress when the message is pressed', () => {
     const onPress = jest.fn();
     const { getByTestId } = render(
