@@ -18,6 +18,7 @@ import {
 import { strings } from '../../../../../../locales/i18n';
 import { selectEvmAddress } from '../../../../../selectors/accountsController';
 import { useDepositStatus } from '../../hooks/useDepositStatus';
+import { isDepositAnnouncedByToast } from '../../notifications/depositAnnouncements';
 import type {
   PredictDepositOperation,
   PredictHex,
@@ -101,17 +102,25 @@ const statusCopy = (
 const isOneTimeNotice = (deposit: PredictDepositOperation): boolean =>
   deposit.status === 'failed' || deposit.status === 'cancelled';
 
-const isAnnouncedStatus = (deposit: PredictDepositOperation): boolean =>
-  deposit.status === 'processing' ||
-  deposit.status === 'under_review' ||
-  isOneTimeNotice(deposit);
+const isAnnouncedStatus = (deposit: PredictDepositOperation): boolean => {
+  if (deposit.status === 'under_review') {
+    return true;
+  }
+  if (isDepositAnnouncedByToast(deposit.operationId)) {
+    return false;
+  }
+  return deposit.status === 'processing' || isOneTimeNotice(deposit);
+};
 
 /**
  * The status line swaps its text in place, and iOS VoiceOver ignores
  * `accessibilityLiveRegion`, so changes are announced explicitly. Only the
  * focused surface announces, because Home stays mounted under Portfolio. An
  * open status already showing on mount is not announced; a `failed` or
- * `cancelled` notice is, because it is shown once and then cleared.
+ * `cancelled` notice is, because it is shown once and then cleared. A
+ * deposit toast that already announced this deposit covers `processing`,
+ * `failed` and `cancelled`; `under_review` is new information, so it is
+ * always announced.
  */
 const useDepositStatusAnnouncement = (
   deposit: PredictDepositOperation | null,

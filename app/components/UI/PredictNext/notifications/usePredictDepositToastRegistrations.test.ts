@@ -1,10 +1,12 @@
+import React from 'react';
 import { renderHook } from '@testing-library/react-hooks';
-import { toast, ToastSeverity } from '@metamask/design-system-react-native';
 import {
   TransactionStatus,
   TransactionType,
   type TransactionMeta,
 } from '@metamask/transaction-controller';
+import { ToastContext } from '../../../../component-library/components/Toast';
+import type { ToastRef } from '../../../../component-library/components/Toast/Toast.types';
 import Routes from '../../../../constants/navigation/Routes';
 import Engine from '../../../../core/Engine';
 import { mockTheme } from '../../../../util/theme';
@@ -31,6 +33,10 @@ import type {
   PredictHex,
   PredictTimestamp,
 } from '../types';
+import {
+  clearDepositToastAnnouncements,
+  isDepositAnnouncedByToast,
+} from './depositAnnouncements';
 import { usePredictDepositToastRegistrations } from './usePredictDepositToastRegistrations';
 
 const mockNavigate = jest.fn();
@@ -123,6 +129,33 @@ const SENDER: PredictHex = '0x1111111111111111111111111111111111111111';
 const OTHER_SENDER: PredictHex = '0x2222222222222222222222222222222222222222';
 const TX_ID = 'tx-kalshi-deposit-1';
 const OPERATION_ID = '019a7c3e-5c1a-7d2e-9a40-3f1c2b0d4e5f' as PredictEntityId;
+const TX_HASH: PredictHex = `0x${'ab'.repeat(32)}`;
+const USER_REJECTED_ERROR = {
+  name: 'Error',
+  code: '4001',
+  message: 'User rejected the request.',
+};
+const FAILED_LABELS = [
+  { label: 'predict.deposit.error_title', isBold: true },
+  { label: '\n', isBold: false },
+  { label: 'predict.deposit.error_description', isBold: false },
+];
+const UNKNOWN_LABELS = [
+  { label: 'predict_next.deposit.notification.unknown_title', isBold: true },
+  { label: '\n', isBold: false },
+  {
+    label: 'predict_next.deposit.notification.unknown_description',
+    isBold: false,
+  },
+];
+
+const showToast = jest.fn();
+const closeToast = jest.fn();
+const toastRef = {
+  current: { showToast, closeToast },
+} as unknown as React.RefObject<ToastRef>;
+
+const shownToast = (index: number) => showToast.mock.calls[index][0];
 
 const makePayTx = (
   overrides: Partial<TransactionMeta> = {},
@@ -174,7 +207,14 @@ const registerSession = (txId = TX_ID, from: PredictHex = SENDER): void => {
 };
 
 const renderHandlers = () => {
-  const { result } = renderHook(() => usePredictDepositToastRegistrations());
+  const { result } = renderHook(() => usePredictDepositToastRegistrations(), {
+    wrapper: ({ children }: { children: React.ReactNode }) =>
+      React.createElement(
+        ToastContext.Provider,
+        { value: { toastRef } },
+        children,
+      ),
+  });
   const byEvent = new Map(
     result.current.map((registration) => [
       registration.eventName,
@@ -194,11 +234,10 @@ const renderHandlers = () => {
 };
 
 describe('usePredictDepositToastRegistrations', () => {
-  const showToast = jest.fn();
-
   beforeEach(() => {
     jest.clearAllMocks();
     clearPayDepositSessions();
+    clearDepositToastAnnouncements();
     mockSelectPredictAvailability.mockReturnValue(true);
     mockSelectActiveVenue.mockReturnValue({
       status: 'ready',
@@ -217,7 +256,6 @@ describe('usePredictDepositToastRegistrations', () => {
   afterEach(() => {
     clearPayDepositSessions();
   });
-
   describe('pending toast', () => {
     it('shows the pending toast with Track when a tracked direct Base USDC deposit is approved', () => {
       registerSession();
@@ -233,7 +271,7 @@ describe('usePredictDepositToastRegistrations', () => {
             { label: 'predict.deposit.adding_funds', isBold: true },
             { label: '\n', isBold: false },
             {
-              label: 'predict.deposit.available_in_minutes:{"minutes":1}',
+              label: 'predict_next.deposit.notification.pending_description',
               isBold: false,
             },
           ],
@@ -244,8 +282,9 @@ describe('usePredictDepositToastRegistrations', () => {
         }),
       );
 
-      showToast.mock.calls[0][0].closeButtonOptions.onPress();
+      shownToast(0).closeButtonOptions.onPress();
 
+      expect(closeToast).toHaveBeenCalledTimes(1);
       expect(mockNavigate).toHaveBeenCalledWith(Routes.TRANSACTIONS_VIEW, {
         screen: Routes.TRANSACTIONS_VIEW,
         params: { initialTypeFilter: ActivityTypeFilter.Predictions },
@@ -254,6 +293,15 @@ describe('usePredictDepositToastRegistrations', () => {
         chainId: 'eip155:8453',
         txIdentifier: TX_ID,
       });
+    });
+
+    it('records the deposit as announced so the status line does not announce it again', () => {
+      registerSession();
+      const { onTxStatusUpdated } = renderHandlers();
+
+      onTxStatusUpdated({ transactionMeta: makePayTx() }, showToast);
+
+      expect(isDepositAnnouncedByToast(OPERATION_ID)).toBe(true);
     });
 
     it('shows the pending toast immediately at approval for a Relay route before submission', () => {
@@ -268,7 +316,7 @@ describe('usePredictDepositToastRegistrations', () => {
       onTxStatusUpdated({ transactionMeta: relayTx }, showToast);
 
       expect(showToast).toHaveBeenCalledTimes(1);
-      expect(showToast.mock.calls[0][0].labelOptions[0].label).toBe(
+      expect(shownToast(0).labelOptions[0].label).toBe(
         'predict.deposit.adding_funds',
       );
     });
@@ -283,7 +331,7 @@ describe('usePredictDepositToastRegistrations', () => {
         {
           transactionMeta: makePayTx({
             status: TransactionStatus.submitted,
-            hash: `0x${'ab'.repeat(32)}`,
+            hash: TX_HASH,
           }),
         },
         showToast,
@@ -292,7 +340,7 @@ describe('usePredictDepositToastRegistrations', () => {
         {
           transactionMeta: makePayTx({
             status: TransactionStatus.confirmed,
-            hash: `0x${'ab'.repeat(32)}`,
+            hash: TX_HASH,
           }),
         },
         showToast,
@@ -377,7 +425,7 @@ describe('usePredictDepositToastRegistrations', () => {
   });
 
   describe('failure toast and Retry', () => {
-    it('shows the error toast with Retry when an approved deposit transfer fails', () => {
+    it('shows the failed toast with Retry when an approved transfer fails before it has a hash', () => {
       registerSession();
       const { onTxStatusUpdated } = renderHandlers();
 
@@ -387,26 +435,27 @@ describe('usePredictDepositToastRegistrations', () => {
         {
           transactionMeta: makePayTx({
             status: TransactionStatus.failed,
-            error: { name: 'Error', message: 'execution reverted' },
+            error: { name: 'Error', message: 'quote expired' },
           }),
         },
         showToast,
       );
 
-      expect(toast).toHaveBeenCalledTimes(1);
-      expect(toast).toHaveBeenCalledWith(
+      expect(showToast).toHaveBeenCalledTimes(2);
+      expect(shownToast(1)).toEqual(
         expect.objectContaining({
-          title: 'predict.deposit.error_title',
-          description: 'predict.deposit.error_description',
-          severity: ToastSeverity.Danger,
-          actionButtonLabel: 'predict.deposit.try_again',
-          actionButtonOnPress: expect.any(Function),
+          iconName: 'Danger',
+          labelOptions: FAILED_LABELS,
+          linkButtonOptions: {
+            label: 'predict.deposit.try_again',
+            onPress: expect.any(Function),
+          },
         }),
       );
 
-      const retry = jest.mocked(toast).mock.calls[0][0].actionButtonOnPress;
-      retry?.({} as never);
+      shownToast(1).linkButtonOptions.onPress();
 
+      expect(closeToast).toHaveBeenCalledTimes(1);
       expect(mockStartPayDeposit).toHaveBeenCalledTimes(1);
       const [startOptions] = mockStartPayDeposit.mock.calls[0];
       expect(startOptions.venueId).toBe(KALSHI_VENUE_ID);
@@ -423,32 +472,22 @@ describe('usePredictDepositToastRegistrations', () => {
       expect(mockGoBack).toHaveBeenCalledTimes(1);
     });
 
-    it('shows the error toast when an approved deposit transfer is dropped', () => {
+    it('shows the failed toast when an approved transfer is dropped before it has a hash', () => {
       registerSession();
       const { onTxStatusUpdated } = renderHandlers();
 
       onTxStatusUpdated({ transactionMeta: makePayTx() }, showToast);
       removePayDepositSession(TX_ID);
       onTxStatusUpdated(
-        {
-          transactionMeta: makePayTx({
-            status: TransactionStatus.dropped,
-          }),
-        },
+        { transactionMeta: makePayTx({ status: TransactionStatus.dropped }) },
         showToast,
       );
 
-      expect(toast).toHaveBeenCalledTimes(1);
-      expect(toast).toHaveBeenCalledWith(
-        expect.objectContaining({
-          title: 'predict.deposit.error_title',
-          description: 'predict.deposit.error_description',
-          severity: ToastSeverity.Danger,
-        }),
-      );
+      expect(showToast).toHaveBeenCalledTimes(2);
+      expect(shownToast(1).labelOptions).toEqual(FAILED_LABELS);
     });
 
-    it('does not show an error toast on wallet rejection', () => {
+    it('does not show a failure toast on wallet rejection', () => {
       registerSession();
       const { onTxStatusUpdated } = renderHandlers();
 
@@ -456,21 +495,16 @@ describe('usePredictDepositToastRegistrations', () => {
         {
           transactionMeta: makePayTx({
             status: TransactionStatus.rejected,
-            error: {
-              name: 'Error',
-              code: '4001',
-              message: 'User rejected the request.',
-            },
+            error: USER_REJECTED_ERROR,
           }),
         },
         showToast,
       );
 
       expect(showToast).not.toHaveBeenCalled();
-      expect(toast).not.toHaveBeenCalled();
     });
 
-    it('does not show an error toast when a failed transaction carries a user rejection error', () => {
+    it('does not show a failure toast when a failed transaction carries a user rejection error', () => {
       registerSession();
       const { onTxStatusUpdated } = renderHandlers();
 
@@ -479,20 +513,16 @@ describe('usePredictDepositToastRegistrations', () => {
         {
           transactionMeta: makePayTx({
             status: TransactionStatus.failed,
-            error: {
-              name: 'Error',
-              code: '4001',
-              message: 'User rejected the request.',
-            },
+            error: USER_REJECTED_ERROR,
           }),
         },
         showToast,
       );
 
-      expect(toast).not.toHaveBeenCalled();
+      expect(showToast).toHaveBeenCalledTimes(1);
     });
 
-    it('does not show an error toast when a transaction fails before approval', () => {
+    it('does not show a failure toast when a transaction fails before approval', () => {
       registerSession();
       const { onTxStatusUpdated } = renderHandlers();
 
@@ -508,10 +538,10 @@ describe('usePredictDepositToastRegistrations', () => {
         showToast,
       );
 
-      expect(toast).not.toHaveBeenCalled();
+      expect(showToast).not.toHaveBeenCalled();
     });
 
-    it('deduplicates error toasts when both transaction failure and depositResolved failed fire', () => {
+    it('deduplicates failed toasts when both a transfer failure and depositResolved failed fire', () => {
       registerSession();
       const { onTxStatusUpdated, onDepositResolved } = renderHandlers();
 
@@ -520,7 +550,7 @@ describe('usePredictDepositToastRegistrations', () => {
         {
           transactionMeta: makePayTx({
             status: TransactionStatus.failed,
-            error: { name: 'Error', message: 'reverted' },
+            error: { name: 'Error', message: 'quote expired' },
           }),
         },
         showToast,
@@ -536,10 +566,10 @@ describe('usePredictDepositToastRegistrations', () => {
         showToast,
       );
 
-      expect(toast).toHaveBeenCalledTimes(1);
+      expect(showToast).toHaveBeenCalledTimes(2);
     });
 
-    it('shows error toast without Retry when sender differs from the selected account', () => {
+    it('shows the failed toast without Retry when the sender differs from the selected account', () => {
       registerSession(TX_ID, OTHER_SENDER);
       const { onTxStatusUpdated } = renderHandlers();
 
@@ -552,21 +582,17 @@ describe('usePredictDepositToastRegistrations', () => {
           transactionMeta: makePayTx({
             status: TransactionStatus.failed,
             txParams: { from: OTHER_SENDER },
-            error: { name: 'Error', message: 'reverted' },
+            error: { name: 'Error', message: 'quote expired' },
           }),
         },
         showToast,
       );
 
-      expect(toast).toHaveBeenCalledWith(
-        expect.not.objectContaining({
-          actionButtonLabel: expect.anything(),
-          actionButtonOnPress: expect.anything(),
-        }),
-      );
+      expect(shownToast(1).labelOptions).toEqual(FAILED_LABELS);
+      expect(shownToast(1).linkButtonOptions).toBeUndefined();
     });
 
-    it('shows error toast without Retry when Active Venue switched away from Kalshi', () => {
+    it('shows the failed toast without Retry when the Active Venue switched away from Kalshi', () => {
       registerSession();
       mockSelectActiveVenue.mockReturnValue({
         status: 'ready',
@@ -579,20 +605,17 @@ describe('usePredictDepositToastRegistrations', () => {
         {
           transactionMeta: makePayTx({
             status: TransactionStatus.failed,
-            error: { name: 'Error', message: 'reverted' },
+            error: { name: 'Error', message: 'quote expired' },
           }),
         },
         showToast,
       );
 
-      expect(toast).toHaveBeenCalledWith(
-        expect.not.objectContaining({
-          actionButtonLabel: expect.anything(),
-        }),
-      );
+      expect(shownToast(1).labelOptions).toEqual(FAILED_LABELS);
+      expect(shownToast(1).linkButtonOptions).toBeUndefined();
     });
 
-    it('shows error toast without MetaMask Pay Retry when a sandbox deposit resolves as failed', () => {
+    it('shows the failed toast without MetaMask Pay Retry when a sandbox deposit resolves as failed', () => {
       const { onDepositResolved } = renderHandlers();
 
       onDepositResolved(
@@ -605,22 +628,12 @@ describe('usePredictDepositToastRegistrations', () => {
         showToast,
       );
 
-      expect(toast).toHaveBeenCalledTimes(1);
-      expect(toast).toHaveBeenCalledWith(
-        expect.objectContaining({
-          title: 'predict.deposit.error_title',
-          description: 'predict.deposit.error_description',
-          severity: ToastSeverity.Danger,
-        }),
-      );
-      expect(toast).toHaveBeenCalledWith(
-        expect.not.objectContaining({
-          actionButtonLabel: expect.anything(),
-        }),
-      );
+      expect(showToast).toHaveBeenCalledTimes(1);
+      expect(shownToast(0).labelOptions).toEqual(FAILED_LABELS);
+      expect(shownToast(0).linkButtonOptions).toBeUndefined();
     });
 
-    it('shows error toast with Retry when a production deposit resolves as failed', () => {
+    it('shows the failed toast with Retry when a production deposit resolves as failed', () => {
       const { onDepositResolved } = renderHandlers();
 
       onDepositResolved(
@@ -633,15 +646,224 @@ describe('usePredictDepositToastRegistrations', () => {
         showToast,
       );
 
-      expect(toast).toHaveBeenCalledTimes(1);
-      expect(toast).toHaveBeenCalledWith(
-        expect.objectContaining({
-          title: 'predict.deposit.error_title',
-          description: 'predict.deposit.error_description',
-          severity: ToastSeverity.Danger,
-          actionButtonLabel: 'predict.deposit.try_again',
-          actionButtonOnPress: expect.any(Function),
-        }),
+      expect(showToast).toHaveBeenCalledTimes(1);
+      expect(shownToast(0).labelOptions).toEqual(FAILED_LABELS);
+      expect(shownToast(0).linkButtonOptions).toEqual({
+        label: 'predict.deposit.try_again',
+        onPress: expect.any(Function),
+      });
+    });
+  });
+
+  describe('unknown outcome toast', () => {
+    it.each([
+      [
+        'failed with a hash',
+        { status: TransactionStatus.failed, hash: TX_HASH },
+      ],
+      [
+        'dropped after submission',
+        { status: TransactionStatus.dropped, submittedTime: 1_700_000_000 },
+      ],
+    ])(
+      'shows the unknown outcome toast with Track and no retry when a submitted transfer is %s',
+      (_case, overrides) => {
+        registerSession();
+        const { onTxStatusUpdated } = renderHandlers();
+
+        onTxStatusUpdated({ transactionMeta: makePayTx() }, showToast);
+        onTxStatusUpdated({ transactionMeta: makePayTx(overrides) }, showToast);
+
+        expect(showToast).toHaveBeenCalledTimes(2);
+        expect(shownToast(1)).toEqual(
+          expect.objectContaining({
+            iconName: 'Info',
+            labelOptions: UNKNOWN_LABELS,
+            linkButtonOptions: {
+              label: 'predict.deposit.track',
+              onPress: expect.any(Function),
+            },
+          }),
+        );
+
+        shownToast(1).linkButtonOptions.onPress();
+
+        expect(closeToast).toHaveBeenCalledTimes(1);
+        expect(mockStartPayDeposit).not.toHaveBeenCalled();
+        expect(mockNavigate).toHaveBeenCalledWith(Routes.ACTIVITY_DETAILS, {
+          chainId: 'eip155:8453',
+          txIdentifier: TX_ID,
+        });
+      },
+    );
+
+    it('shows the unknown outcome toast when a transfer fails without a hash after its MetaMask Pay route went out', () => {
+      registerSession();
+      const { onTxStatusUpdated } = renderHandlers();
+
+      onTxStatusUpdated({ transactionMeta: makePayTx() }, showToast);
+      onTxStatusUpdated(
+        {
+          transactionMeta: makePayTx({
+            status: TransactionStatus.failed,
+            metamaskPay: { sourceHash: TX_HASH },
+          }),
+        },
+        showToast,
+      );
+
+      expect(showToast).toHaveBeenCalledTimes(2);
+      expect(shownToast(1).labelOptions).toEqual(UNKNOWN_LABELS);
+      expect(shownToast(1).linkButtonOptions.label).toBe(
+        'predict.deposit.track',
+      );
+    });
+
+    it('shows the failed toast when Kalshi later confirms the failure', () => {
+      registerSession();
+      const { onTxStatusUpdated, onDepositResolved } = renderHandlers();
+
+      onTxStatusUpdated({ transactionMeta: makePayTx() }, showToast);
+      onTxStatusUpdated(
+        {
+          transactionMeta: makePayTx({
+            status: TransactionStatus.failed,
+            hash: TX_HASH,
+          }),
+        },
+        showToast,
+      );
+      onDepositResolved(
+        {
+          venueId: KALSHI_VENUE_ID,
+          deposit: makeFailedDeposit({
+            operationId: OPERATION_ID,
+            chainId: BASE_DEPOSIT_NETWORK.chainId,
+          }),
+        },
+        showToast,
+      );
+
+      expect(showToast).toHaveBeenCalledTimes(3);
+      expect(shownToast(1).labelOptions).toEqual(UNKNOWN_LABELS);
+      expect(shownToast(2).labelOptions).toEqual(FAILED_LABELS);
+    });
+
+    it('shows the completed toast when Kalshi credits the transfer after all', () => {
+      registerSession();
+      const { onTxStatusUpdated, onDepositResolved } = renderHandlers();
+
+      onTxStatusUpdated({ transactionMeta: makePayTx() }, showToast);
+      onTxStatusUpdated(
+        {
+          transactionMeta: makePayTx({
+            status: TransactionStatus.failed,
+            hash: TX_HASH,
+          }),
+        },
+        showToast,
+      );
+      onDepositResolved(
+        { venueId: KALSHI_VENUE_ID, deposit: makeCompletedDeposit() },
+        showToast,
+      );
+
+      expect(showToast).toHaveBeenCalledTimes(3);
+      expect(shownToast(2).labelOptions[0].label).toBe(
+        'predict.deposit.ready_to_trade',
+      );
+    });
+
+    it('shows nothing for a wallet failure that arrives after Kalshi credited the deposit', () => {
+      registerSession();
+      const { onTxStatusUpdated, onDepositResolved } = renderHandlers();
+
+      onTxStatusUpdated({ transactionMeta: makePayTx() }, showToast);
+      onDepositResolved(
+        { venueId: KALSHI_VENUE_ID, deposit: makeCompletedDeposit() },
+        showToast,
+      );
+      onTxStatusUpdated(
+        {
+          transactionMeta: makePayTx({
+            status: TransactionStatus.failed,
+            hash: TX_HASH,
+          }),
+        },
+        showToast,
+      );
+
+      expect(showToast).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  describe('abandoned deposits', () => {
+    it('shows nothing when Kalshi resolves a deposit the user rejected before approval', () => {
+      registerSession();
+      const { onTxStatusUpdated, onDepositResolved } = renderHandlers();
+
+      onTxStatusUpdated(
+        {
+          transactionMeta: makePayTx({
+            status: TransactionStatus.rejected,
+            error: USER_REJECTED_ERROR,
+          }),
+        },
+        showToast,
+      );
+      onDepositResolved(
+        { venueId: KALSHI_VENUE_ID, deposit: makeCompletedDeposit() },
+        showToast,
+      );
+      onDepositResolved(
+        {
+          venueId: KALSHI_VENUE_ID,
+          deposit: makeFailedDeposit({ operationId: OPERATION_ID }),
+        },
+        showToast,
+      );
+
+      expect(showToast).not.toHaveBeenCalled();
+    });
+
+    it('shows nothing when the funding service advances a cancelled deposit with no approved transfer', () => {
+      const { onDepositResolved } = renderHandlers();
+
+      onDepositResolved(
+        {
+          venueId: KALSHI_VENUE_ID,
+          deposit: makeCompletedDeposit({ status: 'cancelled' }),
+        },
+        showToast,
+      );
+      onDepositResolved(
+        { venueId: KALSHI_VENUE_ID, deposit: makeCompletedDeposit() },
+        showToast,
+      );
+
+      expect(showToast).not.toHaveBeenCalled();
+    });
+
+    it('still shows the completed toast for a deposit whose transfer the user approved before it was cancelled', () => {
+      registerSession();
+      const { onTxStatusUpdated, onDepositResolved } = renderHandlers();
+
+      onTxStatusUpdated({ transactionMeta: makePayTx() }, showToast);
+      onDepositResolved(
+        {
+          venueId: KALSHI_VENUE_ID,
+          deposit: makeCompletedDeposit({ status: 'cancelled' }),
+        },
+        showToast,
+      );
+      onDepositResolved(
+        { venueId: KALSHI_VENUE_ID, deposit: makeCompletedDeposit() },
+        showToast,
+      );
+
+      expect(showToast).toHaveBeenCalledTimes(2);
+      expect(shownToast(1).labelOptions[0].label).toBe(
+        'predict.deposit.ready_to_trade',
       );
     });
   });

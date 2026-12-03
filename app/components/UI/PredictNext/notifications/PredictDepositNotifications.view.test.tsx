@@ -1,8 +1,7 @@
 import '../../../../../tests/component-view/mocks';
 import React, { useMemo } from 'react';
 import { Text } from 'react-native';
-import { act, screen } from '@testing-library/react-native';
-import { toast, ToastSeverity } from '@metamask/design-system-react-native';
+import { act, fireEvent, screen } from '@testing-library/react-native';
 import {
   Messenger,
   MOCK_ANY_NAMESPACE,
@@ -35,6 +34,7 @@ import {
 } from '../funding/payDeposit/payDepositSessions';
 import type { PredictConfiguredVenue } from '../implementation/types';
 import type { PredictHex } from '../types';
+import { clearDepositToastAnnouncements } from './depositAnnouncements';
 import {
   usePredictDepositToastRegistrations,
   usePredictOrderToastRegistrations,
@@ -59,12 +59,16 @@ const useRegistrations = () => {
   );
 };
 
-const renderApp = (venue: PredictConfiguredVenue = 'kalshi') => {
+const renderApp = (
+  venue: PredictConfiguredVenue = 'kalshi',
+  { withToastHost = false }: { withToastHost?: boolean } = {},
+) => {
   latestShell = renderPredictToastShell({
     useRegistrations,
     screen: <Text testID="arbitrary-open-screen">Wallet home</Text>,
     venue,
     name: 'PredictDepositNotificationsProbe',
+    withToastHost,
   });
   return latestShell;
 };
@@ -110,8 +114,8 @@ const registerSession = (txId = TX_ID) => {
 
 describe('Predict deposit notifications', () => {
   beforeEach(() => {
-    jest.mocked(toast).mockClear();
     clearPayDepositSessions();
+    clearDepositToastAnnouncements();
     rootMessenger = new Messenger({ namespace: MOCK_ANY_NAMESPACE });
     restoreControllerEvents = routeControllerMessengerEventsTo(rootMessenger);
   });
@@ -147,8 +151,8 @@ describe('Predict deposit notifications', () => {
 
     expect(view.showToast).toHaveBeenCalledTimes(2);
     expect(view.toastLabels()).toEqual([
-      ['Adding funds', '\n', 'Available in 1 min'],
-      ['Adding funds', '\n', 'Available in 1 min'],
+      ['Adding funds', '\n', 'Your funds are on their way'],
+      ['Adding funds', '\n', 'Your funds are on their way'],
     ]);
     expect(view.showToast.mock.calls[0][0].closeButtonOptions.label).toBe(
       'Track',
@@ -178,13 +182,20 @@ describe('Predict deposit notifications', () => {
     expect(view.showToast).not.toHaveBeenCalled();
   });
 
-  it('shows the completion toast on any open screen when a deposit completes', async () => {
+  it('still shows the completion toast when the user leaves Kalshi after approving the transfer', async () => {
     const view = renderApp('kalshi');
     expect(
       await screen.findByTestId('arbitrary-open-screen'),
     ).toBeOnTheScreen();
 
-    // Switch Active Venue away from Kalshi; toast still fires on whichever screen is open.
+    registerSession();
+    publishEvent('TransactionController:transactionStatusUpdated', {
+      transactionMeta: makeKalshiPayTx(),
+    });
+    removePayDepositSession(TX_ID);
+
+    // The user asked for this deposit, so it notifies on any screen and
+    // after a switch away from Kalshi.
     view.selectVenue('polymarket');
 
     publishEvent('PredictFundingService:depositResolved', {
@@ -192,21 +203,46 @@ describe('Predict deposit notifications', () => {
       deposit: credited,
     });
 
-    expect(view.showToast).toHaveBeenCalledTimes(1);
     expect(view.toastLabels()).toEqual([
+      ['Adding funds', '\n', 'Your funds are on their way'],
       ['Ready to trade', '\n', '$25.50 added to your balance'],
     ]);
   });
 
-  it('shows the error toast with Retry when an approved deposit fails and reopens MetaMask Pay on Retry', async () => {
+  it('shows nothing when the user leaves before approving and the deposit later settles', async () => {
+    const view = renderApp('kalshi', { withToastHost: true });
+    expect(
+      await screen.findByTestId('arbitrary-open-screen'),
+    ).toBeOnTheScreen();
+
+    registerSession();
+    publishEvent('TransactionController:transactionStatusUpdated', {
+      transactionMeta: makeKalshiPayTx({
+        status: TransactionStatus.rejected,
+        error: {
+          name: 'Error',
+          code: '4001',
+          message: 'User rejected the request.',
+        },
+      }),
+    });
+    removePayDepositSession(TX_ID);
+    for (const deposit of [cancelled, credited]) {
+      publishEvent('PredictFundingService:depositResolved', {
+        venueId: KALSHI_VENUE_ID,
+        deposit,
+      });
+    }
+
+    expect(view.showToast).not.toHaveBeenCalled();
+    expect(screen.queryByText('Ready to trade')).not.toBeOnTheScreen();
+  });
+
+  it('shows the failed banner with Try again and Close when an approved transfer fails before it is sent', async () => {
     jest
       .spyOn(Engine.context.NetworkController, 'findNetworkClientIdByChainId')
       .mockReturnValue('base-mainnet');
-    const addTransactionSpy = jest
-      .spyOn(Engine.context.TransactionController, 'addTransaction')
-      .mockReturnValue(new Promise(() => undefined));
-
-    renderApp('kalshi');
+    const view = renderApp('kalshi', { withToastHost: true });
     expect(
       await screen.findByTestId('arbitrary-open-screen'),
     ).toBeOnTheScreen();
@@ -219,24 +255,89 @@ describe('Predict deposit notifications', () => {
     publishEvent('TransactionController:transactionStatusUpdated', {
       transactionMeta: makeKalshiPayTx({
         status: TransactionStatus.failed,
-        error: { name: 'Error', message: 'reverted' },
+        error: { name: 'Error', message: 'quote expired' },
       }),
     });
 
-    expect(toast).toHaveBeenCalledTimes(1);
-    expect(toast).toHaveBeenCalledWith(
-      expect.objectContaining({
-        title: 'Something went wrong',
-        description: "Your account wasn't funded",
-        severity: ToastSeverity.Danger,
-        actionButtonLabel: 'Try again',
-        actionButtonOnPress: expect.any(Function),
-      }),
-    );
+    // The failure arrives before the pending banner mounts and replaces it.
+    expect(
+      await screen.findByText("Your account wasn't funded"),
+    ).toBeOnTheScreen();
+    expect(screen.getByText('Something went wrong')).toBeOnTheScreen();
+    expect(screen.getByText('Try again')).toBeOnTheScreen();
+    expect(screen.queryByText('Adding funds')).not.toBeOnTheScreen();
 
-    const onRetry = jest.mocked(toast).mock.calls[0][0].actionButtonOnPress;
+    fireEvent.press(screen.getByText('Close'));
+
+    expect(view.closeToast).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the neutral banner with Track and no retry when a submitted transfer stops being tracked', async () => {
+    renderApp('kalshi', { withToastHost: true });
+    expect(
+      await screen.findByTestId('arbitrary-open-screen'),
+    ).toBeOnTheScreen();
+
+    registerSession();
+    publishEvent('TransactionController:transactionStatusUpdated', {
+      transactionMeta: makeKalshiPayTx(),
+    });
+    removePayDepositSession(TX_ID);
+    publishEvent('TransactionController:transactionStatusUpdated', {
+      transactionMeta: makeKalshiPayTx({
+        status: TransactionStatus.failed,
+        hash: `0x${'cd'.repeat(32)}`,
+        error: { name: 'Error', message: 'Transaction not found' },
+      }),
+    });
+
+    expect(
+      await screen.findByText('Deposit not confirmed yet'),
+    ).toBeOnTheScreen();
+    expect(
+      screen.getByText('Track it before you add more funds'),
+    ).toBeOnTheScreen();
+    expect(screen.getByText('Track')).toBeOnTheScreen();
+    expect(screen.queryByText('Try again')).not.toBeOnTheScreen();
+  });
+
+  it('shows the error toast with Retry when an approved deposit fails and reopens MetaMask Pay on Retry', async () => {
+    jest
+      .spyOn(Engine.context.NetworkController, 'findNetworkClientIdByChainId')
+      .mockReturnValue('base-mainnet');
+    const addTransactionSpy = jest
+      .spyOn(Engine.context.TransactionController, 'addTransaction')
+      .mockReturnValue(new Promise(() => undefined));
+
+    const view = renderApp('kalshi');
+    expect(
+      await screen.findByTestId('arbitrary-open-screen'),
+    ).toBeOnTheScreen();
+
+    registerSession();
+    publishEvent('TransactionController:transactionStatusUpdated', {
+      transactionMeta: makeKalshiPayTx(),
+    });
+    removePayDepositSession(TX_ID);
+    publishEvent('TransactionController:transactionStatusUpdated', {
+      transactionMeta: makeKalshiPayTx({
+        status: TransactionStatus.failed,
+        error: { name: 'Error', message: 'quote expired' },
+      }),
+    });
+
+    expect(view.toastLabels()[1]).toEqual([
+      'Something went wrong',
+      '\n',
+      "Your account wasn't funded",
+    ]);
+    const { linkButtonOptions } = view.showToast.mock.calls[1][0] as {
+      linkButtonOptions?: { label: string; onPress: () => void };
+    };
+    expect(linkButtonOptions?.label).toBe('Try again');
+
     act(() => {
-      onRetry?.({} as never);
+      linkButtonOptions?.onPress();
     });
 
     expect(addTransactionSpy).toHaveBeenCalledWith(
@@ -255,7 +356,7 @@ describe('Predict deposit notifications', () => {
     jest
       .spyOn(Engine.context.NetworkController, 'findNetworkClientIdByChainId')
       .mockReturnValue('base-mainnet');
-    renderApp('kalshi');
+    const view = renderApp('kalshi');
     expect(
       await screen.findByTestId('arbitrary-open-screen'),
     ).toBeOnTheScreen();
@@ -267,18 +368,11 @@ describe('Predict deposit notifications', () => {
       }),
     });
 
-    expect(toast).toHaveBeenCalledTimes(1);
-    expect(toast).toHaveBeenCalledWith(
-      expect.objectContaining({
-        title: 'Something went wrong',
-        description: "Your account wasn't funded",
-        severity: ToastSeverity.Danger,
-      }),
-    );
-    expect(toast).toHaveBeenCalledWith(
-      expect.not.objectContaining({
-        actionButtonLabel: expect.anything(),
-      }),
+    expect(view.toastLabels()).toEqual([
+      ['Something went wrong', '\n', "Your account wasn't funded"],
+    ]);
+    expect(view.showToast.mock.calls[0][0]).not.toHaveProperty(
+      'linkButtonOptions',
     );
   });
 
@@ -308,7 +402,6 @@ describe('Predict deposit notifications', () => {
     }
 
     expect(view.showToast).not.toHaveBeenCalled();
-    expect(toast).not.toHaveBeenCalled();
   });
 
   it('keeps legacy Polymarket notifications working alongside deposit notifications', async () => {

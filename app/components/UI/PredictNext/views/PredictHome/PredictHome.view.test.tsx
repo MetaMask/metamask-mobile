@@ -56,6 +56,10 @@ import type {
   PredictVenueId,
 } from '../../types';
 import {
+  clearDepositToastAnnouncements,
+  markDepositAnnouncedByToast,
+} from '../../notifications/depositAnnouncements';
+import {
   NCAA_FEED_SCREEN_ID,
   NFL_FEED_SCREEN_ID,
   POLITICS_FEED_SCREEN_ID,
@@ -3505,6 +3509,49 @@ describe('PredictHome', () => {
         );
 
         expect(depositAnnouncements(announce)).toEqual(['Deposit processing']);
+      });
+
+      it('leaves processing and failed to the deposit toast that already announced the deposit, but still announces under review', async () => {
+        const { operationId } = awaitingTransferDeposit;
+        configurePredictNextFeeds();
+        const announce = jest.spyOn(
+          AccessibilityInfo,
+          'announceForAccessibility',
+        );
+        markDepositAnnouncedByToast(operationId);
+        const view = renderPredictNext();
+        const statusLine = () =>
+          view.getByTestId(PredictHomeTestIds.DEPOSIT_STATUS);
+        await view.findByTestId(PredictHomeTestIds.BALANCE_AMOUNT);
+
+        act(() => publishPredictNextDepositStatus(awaitingTransferDeposit));
+        act(() =>
+          publishPredictNextDepositStatus({
+            ...awaitingTransferDeposit,
+            status: 'processing',
+          }),
+        );
+        await waitFor(() =>
+          expect(statusLine()).toHaveTextContent('Deposit processing'),
+        );
+        act(() =>
+          publishPredictNextDepositStatus({
+            ...underReviewDeposit,
+            operationId,
+          }),
+        );
+        await waitFor(() =>
+          expect(statusLine()).toHaveTextContent(underReviewText),
+        );
+        act(() =>
+          publishPredictNextDepositStatus({ ...failedDeposit, operationId }),
+        );
+        await waitFor(() =>
+          expect(statusLine()).toHaveTextContent('Deposit failed'),
+        );
+
+        expect(depositAnnouncements(announce)).toEqual([underReviewText]);
+        clearDepositToastAnnouncements();
       });
 
       it.each([
