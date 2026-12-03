@@ -49,6 +49,7 @@ import {
 } from '../../MpcMoneyKeyring/constants';
 import { MfaFlowError } from '../../../util/identity/mfa/engine/errors';
 import type { MfaReason } from '../../../util/identity/mfa/engine/types';
+import { MONEY_MFA_METHODS } from '../../../lib/Money/mfa/constants';
 
 // This is initialized globally as it is used in lots of UI contexts.
 export const qrKeyringBridge = new QrKeyringDeferredPromiseBridge({
@@ -80,9 +81,6 @@ async function verifyMoneyMpc(
   // Loaded lazily: the MFA flow pulls in UI and store modules that import the Engine.
   /* eslint-disable @typescript-eslint/no-require-imports */
   const { verifyMoneyMfa } = require('../../../lib/Money/mfa/verifyMoneyMfa');
-  const {
-    MONEY_MFA_METHODS,
-  } = require('../../../components/UI/Money/hooks/useMoneyMfa');
   const { selectEnrolledCredentials } = require('../../../selectors/identity');
   /* eslint-enable @typescript-eslint/no-require-imports */
   let token: { accessToken: string } | undefined;
