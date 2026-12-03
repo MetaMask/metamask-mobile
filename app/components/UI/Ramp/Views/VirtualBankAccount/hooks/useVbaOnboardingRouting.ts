@@ -15,6 +15,8 @@ import {
   selectSelectedVbaWalletAddress,
 } from '../../../../../../selectors/rampsController';
 import type { RootState } from '../../../../../../reducers';
+import { selectVbaSplashSeen } from '../../../../../../reducers/user/selectors';
+import { selectKycSessionStatus } from '../../../../../../selectors/kycController';
 import Routes from '../../../../../../constants/navigation/Routes';
 import {
   getVbaDestinationForSnapshot,
@@ -340,6 +342,15 @@ export const openVbaEntry = (
   openAsOnlyOnboardingRoute(navigation, VbaOnboardingRoutes.LOADING, params);
 };
 
+/**
+ * Whether the first-time splash comes before vendor terms: the user has not
+ * seen it and has no KYC session, so this is their first time.
+ */
+export const shouldShowVbaSplash = (): boolean => {
+  const state = ReduxService.store.getState();
+  return !selectVbaSplashSeen(state) && !selectKycSessionStatus(state);
+};
+
 export const navigateToVbaOnboardingDestination = (
   navigation: AppNavigationProp,
   destinationId: VbaOnboardingDestinationId,
@@ -380,6 +391,11 @@ export const navigateToVbaOnboardingDestination = (
         ...(retryable ? { retryable } : {}),
       },
     );
+    return;
+  }
+
+  if (destinationId === 'vendorTerms' && shouldShowVbaSplash()) {
+    openAsOnlyOnboardingRoute(navigation, VbaOnboardingRoutes.SPLASH);
     return;
   }
 
