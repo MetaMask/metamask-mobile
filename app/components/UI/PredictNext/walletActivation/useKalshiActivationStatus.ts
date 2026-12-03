@@ -33,7 +33,12 @@ export const useKalshiActivationStatus = ({
       setStatus('idle');
       return;
     }
-    setStatus('loading');
+    // Keep an actionable status while a focus refresh is in flight. Dropping
+    // to `loading` unmounts the card (and the activation hook) on every focus,
+    // cancelling an in-flight activation and losing its pinned idempotency key.
+    setStatus((current) =>
+      current === 'approved' || current === 'active' ? current : 'loading',
+    );
     client
       .getStatus()
       .then((result) => {
