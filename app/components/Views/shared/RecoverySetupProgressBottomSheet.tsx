@@ -49,10 +49,16 @@ const RecoverySetupProgressBottomSheet = ({
           <ActivityIndicator
             size="large"
             accessibilityRole="progressbar"
-            accessibilityLabel={title}
+            accessibilityLabel={strings(
+              'mfa.settings.recovery_setup_in_progress_spinner_label',
+            )}
             testID={RECOVERY_SETUP_PROGRESS_TEST_IDS.SPINNER}
           />
-          <Text variant={TextVariant.HeadingMd} twClassName="text-center">
+          <Text
+            variant={TextVariant.HeadingMd}
+            accessibilityRole="header"
+            twClassName="text-center"
+          >
             {title}
           </Text>
           <Text
