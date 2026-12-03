@@ -235,6 +235,8 @@ import {
   OHLCVService,
   OHLCVServiceActions,
   OHLCVServiceEvents,
+  MarketStatsServiceActions,
+  MarketStatsServiceEvents,
 } from '@metamask/core-backend';
 import {
   AccountsController,
@@ -624,12 +626,12 @@ import type {
   MoneyAccountLifecycleControllerEvents,
   MoneyAccountLifecycleControllerState,
 } from '@metamask/money-account-lifecycle-controller';
-import {
-  MfaRecoveryController,
-  type MfaRecoveryControllerActions,
-  type MfaRecoveryControllerEvents,
-  type MfaRecoveryControllerState,
+import type {
+  MfaRecoveryControllerActions,
+  MfaRecoveryControllerEvents,
+  MfaRecoveryControllerState,
 } from '@metamask/mfa-recovery-controller';
+import type { MobileMfaRecoveryController } from './controllers/mfa-recovery-controller/mobile-mfa-recovery-controller';
 import { captureException } from '@sentry/react-native';
 import { Wallet } from '@metamask/wallet';
 
@@ -816,7 +818,8 @@ export type GlobalActions =
   | MoneyAccountUpgradeControllerActions
   | MoneyAccountLifecycleControllerActions
   | MfaRecoveryControllerActions
-  | SentinelApiServiceActions;
+  | SentinelApiServiceActions
+  | MarketStatsServiceActions;
 
 export type GlobalEvents =
   | SamplePetnamesControllerEvents
@@ -921,7 +924,8 @@ export type GlobalEvents =
   | MoneyAccountUpgradeControllerEvents
   | MoneyAccountLifecycleControllerEvents
   | MfaRecoveryControllerEvents
-  | SentinelApiServiceEvents;
+  | SentinelApiServiceEvents
+  | MarketStatsServiceEvents;
 
 /**
  * Type definition for the messenger used in the Engine.
@@ -1077,7 +1081,7 @@ export type MessengerClients = {
   ChompApiService: ChompApiService;
   MoneyAccountUpgradeController: MoneyAccountUpgradeController;
   MoneyAccountLifecycleController: MoneyAccountLifecycleController;
-  MfaRecoveryController: MfaRecoveryController;
+  MfaRecoveryController: MobileMfaRecoveryController;
 };
 
 /**
