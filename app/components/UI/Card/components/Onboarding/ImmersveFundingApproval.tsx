@@ -460,7 +460,7 @@ const ImmersveFundingApproval = () => {
     if (nextAction.type === 'active') {
       setIsSettling(false);
       if (!hasCreatedCard.current) {
-        handleCreateCard();
+        void handleCreateCard();
       }
     } else if (nextAction.type !== 'funding') {
       // Defensive fallback (resume/regression edge case) — this screen is only
@@ -487,7 +487,7 @@ const ImmersveFundingApproval = () => {
         .build(),
     );
     if (!isReapprove && nextAction?.type === 'active') {
-      handleCreateCard();
+      void handleCreateCard();
     } else {
       runApprove();
     }
