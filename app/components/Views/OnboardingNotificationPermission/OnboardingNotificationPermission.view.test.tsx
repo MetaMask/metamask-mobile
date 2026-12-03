@@ -92,7 +92,7 @@ describeForPlatforms('onboarding notification consent', ({ os }) => {
             .enableMetamaskNotifications,
         ).toHaveBeenCalledWith({
           hasMarketingConsent: false,
-          productAnnouncementEnabled: true,
+          productAnnouncementEnabled: false,
           registerPushNotifications: true,
         });
         expect(view.onComplete).toHaveBeenCalledTimes(1);
@@ -144,7 +144,7 @@ describeForPlatforms('onboarding notification consent', ({ os }) => {
             .enableMetamaskNotifications,
         ).toHaveBeenCalledWith({
           hasMarketingConsent,
-          productAnnouncementEnabled: true,
+          productAnnouncementEnabled: hasMarketingConsent,
           registerPushNotifications: true,
         });
         expect(view.store.getState().security.dataCollectionForMarketing).toBe(

@@ -34,7 +34,7 @@ export function usePushPermissionNotificationSetup({
   }, [onboarding]);
 
   const enableNotificationsInBackground = useCallback(
-    (nativePermissionEnabled: boolean, marketingConsent = true) => {
+    (nativePermissionEnabled: boolean, marketingConsent: boolean) => {
       const registerPushNotifications = nativePermissionEnabled;
 
       const enableNotifications = async () => {
@@ -74,7 +74,7 @@ export function usePushPermissionNotificationSetup({
           } else {
             await enableNotificationsHelper({
               hasMarketingConsent: marketingConsent,
-              productAnnouncementEnabled: true,
+              productAnnouncementEnabled: marketingConsent,
               registerPushNotifications,
             });
           }

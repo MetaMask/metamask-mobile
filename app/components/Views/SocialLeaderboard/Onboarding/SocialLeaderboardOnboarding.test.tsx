@@ -821,7 +821,10 @@ describe('SocialLeaderboardOnboarding', () => {
     await fireTrigger(RIVE_TRIGGERS.ALLOW_NOTIFICATIONS);
 
     expect(mockRequestPushPermission).toHaveBeenCalled();
-    expect(mockEnableNotificationsInBackground).toHaveBeenCalledWith(true);
+    expect(mockEnableNotificationsInBackground).toHaveBeenCalledWith(
+      true,
+      false,
+    );
     expect(mockTrack).toHaveBeenCalledWith(
       MetaMetricsEvents.SOCIAL_FOLLOW_TRADING_ONBOARDING_INTERACTION,
       expect.objectContaining({
@@ -856,6 +859,20 @@ describe('SocialLeaderboardOnboarding', () => {
     );
   });
 
+  it('passes existing marketing consent when enabling notifications', async () => {
+    renderWithProvider(<SocialLeaderboardOnboarding />, {
+      state: { security: { dataCollectionForMarketing: true } },
+    });
+
+    await advanceToNotifyStep();
+    await fireTrigger(RIVE_TRIGGERS.ALLOW_NOTIFICATIONS);
+
+    expect(mockEnableNotificationsInBackground).toHaveBeenCalledWith(
+      true,
+      true,
+    );
+  });
+
   it('waits for the enable to finish before navigating to the leaderboard', async () => {
     let resolveEnable!: () => void;
     mockEnableNotificationsInBackground.mockReturnValueOnce(
@@ -870,7 +887,10 @@ describe('SocialLeaderboardOnboarding', () => {
     // Fire the trigger — the handler parks on the still-pending enable promise.
     await fireTrigger(RIVE_TRIGGERS.ALLOW_NOTIFICATIONS);
 
-    expect(mockEnableNotificationsInBackground).toHaveBeenCalledWith(true);
+    expect(mockEnableNotificationsInBackground).toHaveBeenCalledWith(
+      true,
+      false,
+    );
     // Enable is still in flight, so we must not have navigated yet.
     expect(mockDispatch).not.toHaveBeenCalled();
 

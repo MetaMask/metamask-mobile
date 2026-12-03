@@ -84,7 +84,10 @@ describe('usePushPermissionNotificationSetup', () => {
     expect(enableNotifications).not.toHaveBeenCalled();
 
     act(() => {
-      result.current.enableNotificationsInBackground(nativePermissionEnabled);
+      result.current.enableNotificationsInBackground(
+        nativePermissionEnabled,
+        true,
+      );
     });
 
     await waitFor(() => {
@@ -125,7 +128,7 @@ describe('usePushPermissionNotificationSetup', () => {
       await waitFor(() => {
         expect(enableNotifications).toHaveBeenCalledWith({
           hasMarketingConsent: marketingConsent,
-          productAnnouncementEnabled: true,
+          productAnnouncementEnabled: marketingConsent,
           registerPushNotifications: true,
         });
       });
@@ -183,7 +186,10 @@ describe('usePushPermissionNotificationSetup', () => {
     expect(nativePermissionEnabled).toBe(false);
 
     act(() => {
-      result.current.enableNotificationsInBackground(nativePermissionEnabled);
+      result.current.enableNotificationsInBackground(
+        nativePermissionEnabled,
+        true,
+      );
     });
 
     await waitFor(() => {
@@ -234,7 +240,7 @@ describe('usePushPermissionNotificationSetup', () => {
     const { result } = renderHook(() => usePushPermissionNotificationSetup());
 
     act(() => {
-      result.current.enableNotificationsInBackground(true);
+      result.current.enableNotificationsInBackground(true, true);
     });
 
     await waitFor(() => {
@@ -292,7 +298,10 @@ describe('usePushPermissionNotificationSetup', () => {
 
     let enabled: boolean | undefined;
     await act(async () => {
-      enabled = await result.current.enableNotificationsInBackground(true);
+      enabled = await result.current.enableNotificationsInBackground(
+        true,
+        true,
+      );
     });
 
     expect(enabled).toBe(false);
@@ -307,7 +316,10 @@ describe('usePushPermissionNotificationSetup', () => {
 
     let enabled: boolean | undefined;
     await act(async () => {
-      enabled = await result.current.enableNotificationsInBackground(false);
+      enabled = await result.current.enableNotificationsInBackground(
+        false,
+        true,
+      );
     });
 
     expect(enabled).toBe(false);
@@ -358,7 +370,7 @@ describe('usePushPermissionNotificationSetup', () => {
     );
 
     await act(async () => {
-      await result.current.enableNotificationsInBackground(true);
+      await result.current.enableNotificationsInBackground(true, true);
     });
 
     expect(
@@ -382,7 +394,10 @@ describe('usePushPermissionNotificationSetup', () => {
 
     let enabled: boolean | undefined;
     await act(async () => {
-      enabled = await result.current.enableNotificationsInBackground(true);
+      enabled = await result.current.enableNotificationsInBackground(
+        true,
+        true,
+      );
     });
 
     expect(enabled).toBe(false);

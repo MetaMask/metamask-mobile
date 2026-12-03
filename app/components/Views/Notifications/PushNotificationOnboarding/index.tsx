@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useSelector } from 'react-redux';
 import {
   IconAlert,
   IconAlertSeverity,
@@ -15,6 +16,7 @@ import NotificationService, {
   canOsPromptForPushPermission,
   isPushPermissionPromptable,
 } from '../../../../util/notifications/services/NotificationService';
+import { selectDataCollectionForMarketingEnabled } from '../../../../selectors/engagement';
 import { requestPushPermissionWithAnalytics } from '../../../../util/notifications/utils/request-push-permission-with-analytics';
 import Logger from '../../../../util/Logger';
 import ExistingUserSheet from './ExistingUserSheet';
@@ -41,6 +43,10 @@ const PushNotificationOnboarding = ({
   onUserAnswered,
   prePromptVariant,
 }: PushNotificationOnboardingProps) => {
+  const hasMarketingConsent = useSelector(
+    selectDataCollectionForMarketingEnabled,
+  );
+
   // Helpers to request OS push permission and finish wiring up notifications once granted.
   const { enableNotificationsInBackground, requestPushPermission } =
     usePushPermissionNotificationSetup();
@@ -217,11 +223,15 @@ const PushNotificationOnboarding = ({
     } finally {
       dismissPrePrompt();
       onComplete('engage');
-      enableNotificationsInBackground(nativePermissionEnabled);
+      enableNotificationsInBackground(
+        nativePermissionEnabled,
+        hasMarketingConsent,
+      );
     }
   }, [
     dismissPrePrompt,
     enableNotificationsInBackground,
+    hasMarketingConsent,
     identifyPushNotificationsEnabled,
     nativeOsPermissionEnabled,
     onComplete,
@@ -254,7 +264,7 @@ const PushNotificationOnboarding = ({
     // OS prompt runs. Still initialize AUS notification preferences here —
     // otherwise later settings toggles no-op and Braze never gets notifications_*
     // attributes. Android < 13 with notifications on only ever sees this sheet.
-    enableNotificationsInBackground(nativeOsPermissionEnabled === true);
+    enableNotificationsInBackground(nativeOsPermissionEnabled === true, true);
   }, [
     dismissPrePrompt,
     enableMarketingConsent,

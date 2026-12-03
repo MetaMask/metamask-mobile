@@ -1,6 +1,6 @@
 # Onboarding notification permission
 
-"Turn on notifications" records an answer before asking the OS. Onboarding uses the OS dialog's actual result; it does not use the legacy helper's undecided/test-build authorization shortcut. Only an allowed result (including previously granted permission) proceeds with MetaMask setup. Marketing consent is never changed here: if the user accepted marketing earlier, marketing notifications are enabled; if they declined, marketing stays off and they get product notifications only (wallet activity and in-app feature announcements). Denial and Skip preserve existing notification and marketing settings. Already-granted permission still presents the screen: OS permission alone is not new consent to MetaMask marketing.
+"Turn on notifications" records an answer before asking the OS. Onboarding uses the OS dialog's actual result; it does not use the legacy helper's undecided/test-build authorization shortcut. Only an allowed result (including previously granted permission) proceeds with MetaMask setup. Marketing consent is never changed here: if the user accepted marketing earlier, both marketing push and in-app notifications are enabled; if they declined, both marketing channels stay off and they get product notifications only (wallet activity). Denial and Skip preserve existing notification and marketing settings. Already-granted permission still presents the screen: OS permission alone is not new consent to MetaMask marketing.
 
 "Turn on notifications" requires an unlocked wallet. After explicit "Turn on notifications" and OS acceptance, it completes sign-in if needed (automatic sign-in waits for completed onboarding), then the setup hook rechecks live unlocked/signed-in readiness and stops if either is missing. Failed setup keeps the screen open, shows a retry message, and leaves marketing consent unchanged. Skip remains available while setup is not ready.
 
@@ -42,7 +42,7 @@ Feature: Notification consent during onboarding
     When I tap "Turn on notifications" and allow the native prompt
     Then MetaMask product notifications are enabled
     And marketing consent stays off
-    And marketing push notifications stay off while in-app feature announcements stay on
+    And both marketing push and in-app notifications stay off
     And social-login marketing consent is not sent to the auth server
     And I advance to the questionnaire or wallet home
     Examples:
