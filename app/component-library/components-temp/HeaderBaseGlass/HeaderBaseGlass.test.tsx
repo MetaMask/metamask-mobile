@@ -1,5 +1,5 @@
 import React from 'react';
-import { Text } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
 import { fireEvent, render } from '@testing-library/react-native';
 import {
   IconName,
@@ -128,5 +128,39 @@ describe('HeaderBaseGlass', () => {
     );
 
     expect(UNSAFE_getByType(HeaderGlass).props.containerStyle).toBe(style);
+  });
+
+  describe('className', () => {
+    it('applies className', () => {
+      const { getByTestId } = render(
+        <HeaderBaseGlass testID="header" className="h-auto min-h-14" />,
+      );
+
+      expect(StyleSheet.flatten(getByTestId('header').props.style)).toEqual(
+        expect.objectContaining({
+          paddingLeft: 16,
+          paddingRight: 16,
+          minHeight: 56,
+        }),
+      );
+    });
+
+    it('lets className win over the deprecated twClassName', () => {
+      const { getByTestId } = render(
+        <HeaderBaseGlass
+          testID="header"
+          twClassName="min-h-10"
+          className="h-auto min-h-14"
+        />,
+      );
+
+      expect(StyleSheet.flatten(getByTestId('header').props.style)).toEqual(
+        expect.objectContaining({
+          paddingLeft: 16,
+          paddingRight: 16,
+          minHeight: 56,
+        }),
+      );
+    });
   });
 });

@@ -484,7 +484,7 @@ export function excludeEvents(event: SentryEvent | null): SentryEvent | null {
   if (event?.transaction === TraceName.UIStartup) {
     event.tags = getTraceTags((store as ReduxStore).getState());
 
-    if (Device.isAndroid()) {
+    if (Device.isAndroid() && typeof Performance.appLaunchTime === 'number') {
       const appLaunchTime = Performance.appLaunchTime;
       const formattedAppLaunchTime = (event.start_timestamp = Number(
         `${appLaunchTime.toString().slice(0, 10)}.${appLaunchTime

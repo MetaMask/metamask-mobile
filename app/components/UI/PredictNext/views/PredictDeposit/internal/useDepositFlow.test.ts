@@ -11,7 +11,10 @@ import {
   clearAllSessionDepositTransfers,
   recordSessionDepositTransfer,
 } from '../../../funding';
-import { makeDepositTransferTx } from '../../../funding/deposit/testUtils';
+import {
+  makeDepositTransferTx,
+  makePayRouteTxs,
+} from '../../../funding/deposit/testUtils';
 import { encodeUsdcTransfer } from '../../../funding/deposit/usdcTransfer';
 import type {
   PredictAmount,
@@ -101,6 +104,11 @@ const makeTx = (overrides: Partial<TransactionMeta> = {}): TransactionMeta =>
     ...overrides,
   });
 
+const makeDispatchedPayRoute = () =>
+  makePayRouteTxs(makeDeposit(), {
+    parent: { txParams: makeTx().txParams },
+  });
+
 const TEST_STATE = {
   engine: {
     backgroundState,
@@ -154,6 +162,10 @@ describe('useDepositFlow', () => {
         makeTx({ status: TransactionStatus.failed, hash: TX_HASH }),
       ];
       expect(result.current.hasSubmittedTransfer(deposit)).toBe(false);
+
+      Engine.context.TransactionController.state.transactions =
+        makeDispatchedPayRoute();
+      expect(result.current.hasSubmittedTransfer(deposit)).toBe(true);
 
       Engine.context.TransactionController.state.transactions = [];
       recordSessionDepositTransfer(
@@ -262,6 +274,40 @@ describe('useDepositFlow', () => {
         expect.anything(),
         expect.anything(),
       );
+      expect(
+        Engine.context.TransactionController.addTransaction,
+      ).not.toHaveBeenCalled();
+    });
+
+    it('answers in_progress on payOpenDeposit for a deposit whose MetaMask Pay route went out, and sends or cancels nothing', async () => {
+      const deposit = makeDeposit();
+      Engine.context.TransactionController.state.transactions =
+        makeDispatchedPayRoute();
+      jest
+        .mocked(Engine.controllerMessenger.call)
+        .mockImplementation((async (action: string) =>
+          action === 'PredictFundingService:getDeposit'
+            ? deposit
+            : undefined) as never);
+
+      const { result } = renderHookWithProvider(
+        () =>
+          useDepositFlow({
+            venueId: VENUE_ID,
+            environment: undefined,
+            fundingWallet: FUNDING_WALLET,
+            addressPollIntervalMs: 1000,
+          }),
+        { state: TEST_STATE },
+      );
+
+      let outcome: unknown;
+      await act(async () => {
+        outcome = await result.current.payOpenDeposit(deposit);
+      });
+
+      expect(outcome).toStrictEqual({ kind: 'in_progress', deposit });
+      expect(Engine.controllerMessenger.call).toHaveBeenCalledTimes(1);
       expect(
         Engine.context.TransactionController.addTransaction,
       ).not.toHaveBeenCalled();

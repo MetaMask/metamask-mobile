@@ -682,7 +682,7 @@ describe('QrSyncController', () => {
       );
     });
 
-    it('returns to idle when the extension sends sync-cancel', async () => {
+    it('enters failed phase when the extension sends sync-cancel', async () => {
       const controller = buildController();
       const walletClient = buildMockWalletClient();
 
@@ -694,8 +694,11 @@ describe('QrSyncController', () => {
       });
       await flushPromises();
 
-      expect(controller.state.phase).toBe(QrSyncPhases.IDLE);
-      expect(controller.state.connectionStatus).toBe('disconnected');
+      expect(controller.state.phase).toBe(QrSyncPhases.FAILED);
+      expect(controller.state.error).toEqual({
+        code: 'SYNC_REJECTED',
+        message: 'Sync was canceled on the extension.',
+      });
       expect(walletClient.client.disconnect).toHaveBeenCalled();
     });
 

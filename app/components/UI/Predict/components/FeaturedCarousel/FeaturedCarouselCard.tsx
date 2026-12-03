@@ -139,7 +139,7 @@ const FeaturedCarouselCard: React.FC<FeaturedCarouselCardProps> = ({
     >
       <Box className="h-full justify-between rounded-xl bg-section p-4">
         <Box className="flex-1">
-          {market.image && (
+          {market.image ? (
             <Box alignItems={BoxAlignItems.Center} className="mb-3">
               <Box className="size-6 overflow-hidden rounded-lg bg-muted">
                 <Image
@@ -150,7 +150,7 @@ const FeaturedCarouselCard: React.FC<FeaturedCarouselCardProps> = ({
                 />
               </Box>
             </Box>
-          )}
+          ) : null}
 
           <Text
             testID={FEATURED_CAROUSEL_TEST_IDS.CARD_TITLE(index)}
