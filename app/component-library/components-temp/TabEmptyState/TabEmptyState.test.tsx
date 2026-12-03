@@ -1,5 +1,6 @@
 // Third party dependencies.
 import React from 'react';
+import { StyleSheet } from 'react-native';
 import { render, fireEvent } from '@testing-library/react-native';
 
 // External dependencies.
@@ -146,6 +147,39 @@ describe('TabEmptyState', () => {
       const { getByTestId } = render(<TabEmptyState testID={customTestId} />);
 
       expect(getByTestId(customTestId)).toBeTruthy();
+    });
+  });
+
+  describe('className', () => {
+    it('applies className to the container', () => {
+      const { getByTestId } = render(
+        <TabEmptyState
+          description="No items"
+          actionButtonText="Add"
+          testID="container"
+          className="mt-4"
+        />,
+      );
+
+      expect(StyleSheet.flatten(getByTestId('container').props.style)).toEqual(
+        expect.objectContaining({ marginTop: 16 }),
+      );
+    });
+
+    it('lets className win over the deprecated twClassName', () => {
+      const { getByTestId } = render(
+        <TabEmptyState
+          description="No items"
+          actionButtonText="Add"
+          testID="container"
+          twClassName="mt-1 pt-2"
+          className="mt-4"
+        />,
+      );
+
+      expect(StyleSheet.flatten(getByTestId('container').props.style)).toEqual(
+        expect.objectContaining({ marginTop: 16, paddingTop: 8 }),
+      );
     });
   });
 });

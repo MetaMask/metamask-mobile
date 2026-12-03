@@ -191,6 +191,21 @@ export function getRegistrationUrl(
 }
 
 /**
+ * Returns the recovery registration service origin, or an empty string when it
+ * is not configured. The empty value is never requested: recovery is disabled
+ * whenever {@link isMfaRecoveryConfigured} is false.
+ */
+export function tryGetRegistrationUrl(
+  mfaConfig: MfaConfig = getMfaConfig(),
+): string {
+  try {
+    return getRegistrationUrl(mfaConfig);
+  } catch {
+    return '';
+  }
+}
+
+/**
  * Returns the pinned Cubist escrow keys and audience, or empty values when the
  * configuration is missing or invalid. Empty values are never used: recovery
  * is disabled whenever {@link isMfaRecoveryConfigured} is false.

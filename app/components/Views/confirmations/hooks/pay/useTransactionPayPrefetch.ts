@@ -1,10 +1,8 @@
 import { useSelector } from 'react-redux';
-import {
-  TransactionType,
-  hasTransactionType,
-} from '@metamask/transaction-controller';
+import { hasTransactionType } from '@metamask/transaction-controller';
 import { selectMoneyAccountDepositQuotePipelineEnabled } from '../../../../../selectors/featureFlagController/moneyAccount';
 import { getMoneyAccountDepositIntent } from '../../../../UI/Money/utils/moneyAccountDepositIntent';
+import { MONEY_ACCOUNT_DEPOSIT_TYPES } from '../../constants/confirmations';
 import { useTransactionMetadataRequest } from '../transactions/useTransactionMetadataRequest';
 import { useTransactionPayFiatPayment } from './useTransactionPayData';
 
@@ -27,9 +25,7 @@ export function useTransactionPayPrefetch(): { enabled: boolean } {
 
   const isMoneyAccountDeposit = Boolean(
     transactionMeta &&
-      hasTransactionType(transactionMeta, [
-        TransactionType.moneyAccountDeposit,
-      ]),
+      hasTransactionType(transactionMeta, MONEY_ACCOUNT_DEPOSIT_TYPES),
   );
 
   const depositIntent =

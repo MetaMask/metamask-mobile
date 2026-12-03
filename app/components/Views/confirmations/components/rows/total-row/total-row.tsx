@@ -3,10 +3,7 @@ import InfoRow from '../../UI/info-row';
 import { strings } from '../../../../../../../locales/i18n';
 import { Pressable, View } from 'react-native';
 import { BigNumber } from 'bignumber.js';
-import {
-  TransactionType,
-  hasTransactionType,
-} from '@metamask/transaction-controller';
+import { hasTransactionType } from '@metamask/transaction-controller';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import {
   useIsTransactionPayLoading,
@@ -32,6 +29,7 @@ import {
 import DottedUnderline from '../../../../../UI/DottedUnderline';
 import { useTheme } from '../../../../../../util/theme';
 import { MoneyMusdInfoSheet } from '../../modals/money-musd-info-sheet';
+import { MONEY_ACCOUNT_DEPOSIT_TYPES } from '../../../constants/confirmations';
 
 /**
  * Row component that owns the bottom line of the totals section.
@@ -49,9 +47,10 @@ export function TotalRow() {
   const totals = useTransactionPayTotals();
   const transactionMetadata = useTransactionMetadataRequest();
   const isWithdraw = isTransactionPayWithdraw(transactionMetadata);
-  const isMoneyAccountDeposit = hasTransactionType(transactionMetadata, [
-    TransactionType.moneyAccountDeposit,
-  ]);
+  const isMoneyAccountDeposit = hasTransactionType(
+    transactionMetadata,
+    MONEY_ACCOUNT_DEPOSIT_TYPES,
+  );
 
   const showReceiveRow =
     canSelectWithdrawToken ||
