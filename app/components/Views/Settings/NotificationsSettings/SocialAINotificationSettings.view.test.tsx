@@ -141,21 +141,16 @@ describeForPlatforms('Social AI notification settings', () => {
     ).not.toBeOnTheScreen();
   });
 
-  it('does not show the Settings warning while push permission is promptable', async () => {
+  it('shows the Settings warning while push permission is promptable', async () => {
     setPushPermissionStatus(AuthorizationStatus.NOT_DETERMINED);
 
     renderSection();
 
     expect(
       await screen.findByTestId(
-        NotificationSettingsViewSelectorsIDs.FEATURE_ANNOUNCEMENTS_TOGGLE,
-      ),
-    ).toBeOnTheScreen();
-    expect(
-      screen.queryByTestId(
         NotificationSettingsViewSelectorsIDs.SOCIAL_PUSH_PERMISSION_WARNING,
       ),
-    ).not.toBeOnTheScreen();
+    ).toBeOnTheScreen();
     expect(
       isSwitchOn(
         NotificationSettingsViewSelectorsIDs.FEATURE_ANNOUNCEMENTS_TOGGLE,
@@ -186,7 +181,9 @@ describeForPlatforms('Social AI notification settings', () => {
       ),
     );
 
-    expectSystemSettingsOpened();
+    await waitFor(() => {
+      expectSystemSettingsOpened();
+    });
     expect(
       screen.getByTestId(
         NotificationSettingsViewSelectorsIDs.SOCIAL_PUSH_PERMISSION_WARNING,

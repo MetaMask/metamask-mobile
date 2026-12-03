@@ -45,8 +45,7 @@ import {
   BannerAlertSeverity,
 } from '@metamask/design-system-react-native';
 import { NotificationPreferences } from '@metamask/authenticated-user-storage';
-import NotificationService from '../../../../util/notifications/services/NotificationService';
-import { useOsPushPermissionDenied } from './hooks/useOsPushPermissionDenied';
+import { useOsPushPermissionMissing } from './hooks/useOsPushPermissionMissing';
 import { NotificationSettingsViewSelectorsIDs } from './NotificationSettingsView.testIds';
 
 interface NotificationRowProps {
@@ -127,12 +126,9 @@ const NotificationsSettings = ({ navigation, route }: Props) => {
   );
 
   const { preferences } = useNotificationStoragePreferences();
-  const isOsPushPermissionDenied = useOsPushPermissionDenied();
+  const { isMissing: isOsPushPermissionMissing, openPushPermissionSettings } =
+    useOsPushPermissionMissing();
   const sectionParam = route.params?.section;
-
-  const handleOpenOsPushSettings = useCallback(() => {
-    NotificationService.openSystemSettings();
-  }, []);
 
   const navigateToSection = useCallback(
     (section: NotificationSettingsSectionConfig) => {
@@ -187,7 +183,7 @@ const NotificationsSettings = ({ navigation, route }: Props) => {
         </Text>
         <MainNotificationToggle />
 
-        {isMetamaskNotificationsEnabled && isOsPushPermissionDenied ? (
+        {isMetamaskNotificationsEnabled && isOsPushPermissionMissing ? (
           <Box style={tw.style('mt-4')}>
             <BannerAlert
               severity={BannerAlertSeverity.Warning}
@@ -195,7 +191,7 @@ const NotificationsSettings = ({ navigation, route }: Props) => {
               actionButtonLabel={strings(
                 'app_settings.push_permission_open_settings',
               )}
-              actionButtonOnPress={handleOpenOsPushSettings}
+              actionButtonOnPress={openPushPermissionSettings}
               actionButtonProps={{
                 testID:
                   NotificationSettingsViewSelectorsIDs.PUSH_PERMISSION_SETTINGS_BUTTON,

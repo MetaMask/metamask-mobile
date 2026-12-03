@@ -45,9 +45,8 @@ import { isSocialV1Treatment } from '../../SocialLeaderboard/Onboarding/socialLe
 import { areTradingSignalsChannelsDisabled } from '../../SocialLeaderboard/NotificationPreferences/hooks/tradingSignalsChannels';
 import { NotificationPreferencesSelectorsIDs } from '../../SocialLeaderboard/NotificationPreferences/NotificationPreferences.testIds';
 import { navigateToSocialV1Profile } from '../../SocialLeaderboard/navigation/navigateToSocialV1Profile';
-import NotificationService from '../../../../util/notifications/services/NotificationService';
 import { NotificationSettingsViewSelectorsIDs } from './NotificationSettingsView.testIds';
-import { useOsPushPermissionDenied } from './hooks/useOsPushPermissionDenied';
+import { useOsPushPermissionMissing } from './hooks/useOsPushPermissionMissing';
 
 const AVATAR_SIZE = 40;
 
@@ -149,11 +148,8 @@ const SocialAINotificationPreferencesContent = ({
   const { colors, brandColors } = useTheme();
   const isEnabled = useSelector(selectSocialLeaderboardEnabled);
   const currentCurrency = useSelector(selectCurrentCurrency);
-  const isOsPushPermissionDenied = useOsPushPermissionDenied();
-
-  const handleOpenOsPushSettings = useCallback(() => {
-    NotificationService.openSystemSettings();
-  }, []);
+  const { isMissing: isOsPushPermissionMissing, openPushPermissionSettings } =
+    useOsPushPermissionMissing();
 
   const {
     traders: followedTraders,
@@ -249,7 +245,7 @@ const SocialAINotificationPreferencesContent = ({
   );
   const showPushPermissionWarning =
     !isLoadingPreferences &&
-    isOsPushPermissionDenied &&
+    isOsPushPermissionMissing &&
     Boolean(preferences.pushNotificationsEnabled);
 
   return (
@@ -262,7 +258,7 @@ const SocialAINotificationPreferencesContent = ({
             actionButtonLabel={strings(
               'app_settings.push_permission_open_settings',
             )}
-            actionButtonOnPress={handleOpenOsPushSettings}
+            actionButtonOnPress={openPushPermissionSettings}
             actionButtonProps={{
               testID:
                 NotificationSettingsViewSelectorsIDs.SOCIAL_PUSH_PERMISSION_SETTINGS_BUTTON,

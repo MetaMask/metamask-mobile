@@ -233,20 +233,21 @@ describeForPlatforms('Notifications settings (toggles + visibility)', () => {
       ),
     );
 
-    expectSystemSettingsOpened();
+    await waitFor(() => {
+      expectSystemSettingsOpened();
+    });
   });
 
-  it('hides the Settings warning while push permission is promptable', async () => {
+  it('shows the Settings warning while push permission is promptable', async () => {
     setPushPermissionStatus(AuthorizationStatus.NOT_DETERMINED);
 
-    const { findByText, queryByTestId } = renderSettings();
+    const { findByTestId } = renderSettings();
 
-    await findByText(SECTION_TITLES.walletActivity);
     expect(
-      queryByTestId(
+      await findByTestId(
         NotificationSettingsViewSelectorsIDs.PUSH_PERMISSION_WARNING,
       ),
-    ).not.toBeOnTheScreen();
+    ).toBeOnTheScreen();
   });
 
   it('hides the Settings warning on Android 13+ before the OS prompt has been requested', async () => {
