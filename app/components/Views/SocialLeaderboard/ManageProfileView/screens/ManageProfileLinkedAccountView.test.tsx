@@ -14,6 +14,7 @@ import { backgroundState } from '../../../../../util/test/initial-root-state';
 import { createMockAccountGroup } from '../../../../../component-library/components-temp/MultichainAccounts/test-utils';
 import { renderShortAddress } from '../../../../../util/address';
 import type { LinkableSocialAccount } from '../../hooks/useLinkableSocialAccounts';
+import type { UseProvenLinkableSocialAccountsResult } from '../../hooks/useProvenLinkableSocialAccounts';
 import { ManageProfileLinkedAccountSelectorsIDs } from '../ManageProfileView.testIds';
 import type { UseProfileControllerResult } from '../hooks/useProfileController';
 import ManageProfileLinkedAccountView from './ManageProfileLinkedAccountView';
@@ -24,6 +25,10 @@ const MOCK_SOLANA_ADDRESS = '7EcDhSYGxXyscszYEp35KHN8vvw3svAuLKTzXwCFLtV';
 const mockGoBack = jest.fn();
 const mockUseProfileController = jest.fn<UseProfileControllerResult, []>();
 const mockUseLinkableSocialAccounts = jest.fn<LinkableSocialAccount[], []>();
+const mockUseProvenLinkableSocialAccounts = jest.fn<
+  UseProvenLinkableSocialAccountsResult,
+  []
+>();
 
 jest.mock('@react-navigation/native', () => ({
   ...jest.requireActual('@react-navigation/native'),
@@ -36,6 +41,12 @@ jest.mock('../hooks/useProfileController', () => ({
 
 jest.mock('../../hooks/useLinkableSocialAccounts', () => ({
   useLinkableSocialAccounts: () => mockUseLinkableSocialAccounts(),
+}));
+
+jest.mock('../../hooks/useProvenLinkableSocialAccounts', () => ({
+  useProvenLinkableSocialAccounts: (): ReturnType<
+    typeof mockUseProvenLinkableSocialAccounts
+  > => mockUseProvenLinkableSocialAccounts(),
 }));
 
 jest.mock('@metamask/design-system-react-native', () => {
@@ -139,6 +150,28 @@ describe('ManageProfileLinkedAccountView', () => {
     jest.clearAllMocks();
     mockUseProfileController.mockReturnValue(controllerResult());
     mockUseLinkableSocialAccounts.mockReturnValue(linkableAccounts);
+    // By default every row is verified; tests narrow it with mockReturnValue.
+    mockUseProvenLinkableSocialAccounts.mockImplementation(() => {
+      const accounts = mockUseLinkableSocialAccounts();
+      return { accounts, status: 'filtered', totalRows: accounts.length };
+    });
+  });
+
+  it('lists only the accounts Auth has verified', () => {
+    mockUseProvenLinkableSocialAccounts.mockReturnValue({
+      accounts: [linkableAccounts[0]],
+      status: 'filtered',
+      totalRows: linkableAccounts.length,
+    });
+
+    renderWithProvider(<ManageProfileLinkedAccountView />, { state });
+
+    expect(getRow(internalAccount1.id)).toBeOnTheScreen();
+    expect(
+      screen.queryByTestId(
+        `${ManageProfileLinkedAccountSelectorsIDs.ACCOUNT_ROW}-${internalAccount2.id}`,
+      ),
+    ).not.toBeOnTheScreen();
   });
 
   it('shows account names instead of addresses', () => {
