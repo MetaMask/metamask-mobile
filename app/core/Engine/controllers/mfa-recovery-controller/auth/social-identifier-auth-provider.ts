@@ -19,6 +19,7 @@ import {
 } from '../../../../OAuthService/OAuthLoginHandlers/utils';
 import { OAuthError, OAuthErrorType } from '../../../../OAuthService/error';
 import { getIdentifierLoginParentTraceContext } from '../../../../OAuthService/identifierLoginTraceContext';
+import { recordOAuthBrowserFallback } from '../../../../OAuthService/oauthLifecycleTracking';
 import {
   endTrace,
   trace,
@@ -26,7 +27,9 @@ import {
   TraceOperation,
 } from '../../../../../util/trace';
 import {
+  EMPTY_SOCIAL_LOGIN_RESULT_MARKER,
   markIdentifierLoginErrorCategory,
+  markUnexpectedEmptySocialLoginResult,
   shouldAttemptAndroidGoogleBrowserFallback,
 } from '../../../../OAuthService/socialLoginAnalytics';
 import { fromByteArray } from 'react-native-quick-base64';
@@ -197,13 +200,23 @@ export const loginWithNonceAndSeedlessAuthViaHandlers: LoginWithNonceAndSeedless
         parentContext,
       });
       endTrace({ name: TraceName.OnboardingOAuthProviderLoginError });
+      // Terminal analytics events report that this attempt used the fallback.
+      recordOAuthBrowserFallback();
       handler = createHandler(true);
       result = await handler.login(nonce);
     }
     if (!result) {
-      throw new OAuthError(
-        `MFA recovery: ${authConnection} login was cancelled`,
-        OAuthErrorType.UserCancelled,
+      // Cancel/dismiss throws; a missing result is unexpected. LoginError so
+      // analytics record Social Login Failed; WeakSet marker so Onboarding
+      // can skip the error sheet without parsing the message.
+      throw markIdentifierLoginErrorCategory(
+        markUnexpectedEmptySocialLoginResult(
+          new OAuthError(
+            `MFA recovery: ${authConnection} ${EMPTY_SOCIAL_LOGIN_RESULT_MARKER}`,
+            OAuthErrorType.LoginError,
+          ),
+        ),
+        'provider_login',
       );
     }
 
