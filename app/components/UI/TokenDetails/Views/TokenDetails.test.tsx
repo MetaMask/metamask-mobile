@@ -187,6 +187,12 @@ jest.mock('../hooks/useTokenPrice', () => ({
   useTokenPrice: (...args: unknown[]) => mockUseTokenPrice(...(args as [])),
 }));
 
+const mockUseMarketStatsSubscription = jest.fn();
+jest.mock('../../../../hooks/assets/market-stats', () => ({
+  useMarketStatsSubscription: (...args: unknown[]) =>
+    mockUseMarketStatsSubscription(...args),
+}));
+
 const mockUseTokenBalance = jest.fn();
 jest.mock('../hooks/useTokenBalance', () => ({
   useTokenBalance: () => mockUseTokenBalance(),
@@ -343,6 +349,8 @@ jest.mock('../components/AssetOverviewContent', () => {
     onSend,
     onMarketInsightsDisclaimerPress,
     token,
+    currentPrice,
+    priceDiff,
   }: {
     headerSpacer?: React.ReactNode;
     renderTabs?: (overview: React.ReactNode) => React.ReactNode;
@@ -358,6 +366,8 @@ jest.mock('../components/AssetOverviewContent', () => {
     onSend?: () => Promise<void> | void;
     onMarketInsightsDisclaimerPress?: () => void;
     token?: { address?: string; chainId?: string; symbol?: string };
+    currentPrice?: number;
+    priceDiff?: number;
   }) => {
     const insightsTokenKey = `${token?.address ?? ''}:${token?.chainId ?? ''}:${token?.symbol ?? ''}`;
     // Capture the latest handlers in a deps-less effect (runs every render, no
@@ -390,6 +400,10 @@ jest.mock('../components/AssetOverviewContent', () => {
 
     return (
       <View>
+        <View
+          testID="token-details-quoted-price"
+          accessibilityLabel={`${currentPrice ?? ''}:${priceDiff ?? ''}`}
+        />
         {headerSpacer}
         {renderTabs?.(null)}
       </View>
@@ -451,14 +465,6 @@ const mockAddProperties = jest.fn();
 const mockBuild = jest.fn();
 const mockCreateEventBuilder = jest.fn();
 jest.mock('../../../hooks/useAnalytics/useAnalytics');
-
-const mockShowToast = jest.fn();
-jest.mock('../../../../core/ToastService/ToastService', () => ({
-  __esModule: true,
-  default: {
-    showToast: (...args: unknown[]) => mockShowToast(...args),
-  },
-}));
 
 const mockIsTokenTradable = jest.fn().mockReturnValue(true);
 jest.mock('../../Bridge/hooks/useRWAToken', () => ({
@@ -759,6 +765,28 @@ describe('TokenDetails', () => {
     // Content (and its own skeletons) mounts immediately instead of being
     // blocked behind a full-page spinner while transactions load.
     expect(UNSAFE_queryAllByType(ActivityIndicator)).toHaveLength(0);
+  });
+
+  it('keeps the polled price for the chart', () => {
+    const { getByTestId } = render(<TokenDetails />);
+
+    // The streamed quote reaches only the balance row and the candle header.
+    expect(getByTestId('token-details-quoted-price')).toHaveProp(
+      'accessibilityLabel',
+      `${defaultUseTokenPriceReturn.currentPrice}:${defaultUseTokenPriceReturn.priceDiff}`,
+    );
+  });
+
+  it('subscribes to market stats for the opened asset', () => {
+    const caipAssetId = 'eip155:8453/slip44:60';
+    mockRouteParams.mockReturnValue({
+      ...defaultRouteParams,
+      caipAssetId,
+    });
+
+    render(<TokenDetails />);
+
+    expect(mockUseMarketStatsSubscription).toHaveBeenCalledWith([caipAssetId]);
   });
 
   it('requests the auto-add of the network for the token chain', () => {

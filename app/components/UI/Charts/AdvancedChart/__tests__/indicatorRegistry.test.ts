@@ -8,6 +8,7 @@ import {
   RSI_PARAMS,
   SUB_PANE_INDICATORS,
   TOKEN_DETAILS_TOGGLE_INDICATORS,
+  applyMASelection,
   buildIndicatorDefinitions,
   getMALabel,
   getMAOptions,
@@ -210,6 +211,26 @@ describe('indicatorRegistry', () => {
 
     TOKEN_DETAILS_TOGGLE_INDICATORS.forEach(({ name }) => {
       expect(definitions[name]).toBeDefined();
+    });
+  });
+
+  describe('applyMASelection', () => {
+    it('keeps non-MA indicators first and reports added and removed MAs', () => {
+      expect(
+        applyMASelection(['MA5', 'RSI', 'MA20'], ['MA20', 'MA50']),
+      ).toEqual({
+        next: ['RSI', 'MA20', 'MA50'],
+        added: ['MA50'],
+        removed: ['MA5'],
+      });
+    });
+
+    it('reports no changes when the selection is the same', () => {
+      expect(applyMASelection(['MA20', 'BOL'], ['MA20'])).toEqual({
+        next: ['BOL', 'MA20'],
+        added: [],
+        removed: [],
+      });
     });
   });
 });
