@@ -131,7 +131,7 @@ const BottomChrome = ({
 
   if (isTechnicalIndicatorsEnabled && chartType === ChartType.Candles) {
     return (
-      <Box twClassName={`w-full ${indicatorBarSpacing}`}>
+      <Box className={`w-full ${indicatorBarSpacing}`}>
         <IndicatorBar
           maLabel={maLabel}
           onMAPress={handleMAPress}
@@ -239,7 +239,7 @@ export const PriceChartSection = ({
       {/* ── Chart area ─────────────────────────────────────────────────── */}
       {isLineMode && (
         <Box
-          twClassName={`${chartMarginTop}w-full overflow-hidden`}
+          className={`${chartMarginTop}w-full overflow-hidden`}
           style={{ height: chartHeight }}
         >
           <LinePriceChart
@@ -259,7 +259,7 @@ export const PriceChartSection = ({
       {/* ── Candle empty state (no OHLCV data / chart error / init failed) ── */}
       {showCandleEmptyState && (
         <Box
-          twClassName={`${chartMarginTop}w-full`}
+          className={`${chartMarginTop}w-full`}
           style={{ height: chartHeight }}
         >
           <NoDataOverlay
@@ -271,7 +271,7 @@ export const PriceChartSection = ({
 
       {/* Keep AdvancedChart mounted but hidden in line mode or candle empty state */}
       <Box
-        twClassName={`${chartMarginTop}w-full`}
+        className={`${chartMarginTop}w-full`}
         style={
           isLineMode || showCandleEmptyState
             ? styles.hiddenChartContainer

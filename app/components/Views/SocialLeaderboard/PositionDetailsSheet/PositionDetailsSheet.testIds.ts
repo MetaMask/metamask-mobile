@@ -26,6 +26,7 @@ export const PositionDetailsSheetSelectorsIDs = {
   CHART_TOOLTIP: 'position-details-sheet-chart-tooltip',
   CHART_SCRUB: 'position-details-sheet-chart-scrub',
   SCROLL: 'position-details-sheet-scroll',
+  SCROLL_CONTENT: 'position-details-sheet-scroll-content',
   DETAILS: 'position-details-sheet-details',
   TABS_COLLAPSE_GESTURE: 'position-details-sheet-tabs-collapse-gesture',
   TRADE_SUMMARY: 'position-details-sheet-trade-summary',
