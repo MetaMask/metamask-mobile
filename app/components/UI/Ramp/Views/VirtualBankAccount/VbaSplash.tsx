@@ -58,10 +58,13 @@ const styles = StyleSheet.create({
   // MarketingMomentTitle adds tight tracking and, on iOS, vertical padding with
   // a matching negative margin. The design preview sets the title at plain
   // 45/45 with no tracking, so those are reset here to keep its line spacing.
+  // The padding arrives as paddingTop and paddingBottom, which take precedence
+  // over paddingVertical, so each side is reset on its own.
   title: {
     marginTop: 8,
     marginBottom: 0,
-    paddingVertical: 0,
+    paddingTop: 0,
+    paddingBottom: 0,
     letterSpacing: 0,
     textAlign: 'center',
   },

@@ -66,6 +66,22 @@ describe('VbaSplash', () => {
     );
   });
 
+  it.each(TITLE_LINES)(
+    'sets the title line "%s" at 45/45 with no padding, margin, or tracking',
+    (line) => {
+      const { getByText } = renderSplash({});
+
+      expect(getByText(line)).toHaveStyle({
+        fontSize: 45,
+        lineHeight: 45,
+        paddingTop: 0,
+        paddingBottom: 0,
+        marginBottom: 0,
+        letterSpacing: 0,
+      });
+    },
+  );
+
   it('fills the Get started pill with the design color', () => {
     const { getByTestId } = renderSplash({});
 
