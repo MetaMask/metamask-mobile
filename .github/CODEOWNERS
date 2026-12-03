@@ -448,6 +448,9 @@ app/components/Views/OAuthRehydration                       @MetaMask/web3auth
 app/components/Views/RevealPrivateCredential                @MetaMask/web3auth
 app/reducers/onboarding                                     @MetaMask/web3auth
 app/components/Approvals/ConfirmMembershipApproval          @MetaMask/web3auth
+app/core/Engine/controllers/mfa-recovery-controller/        @MetaMask/mfa-team
+app/core/MfaRecovery/                                       @MetaMask/mfa-team
+app/core/Engine/messengers/mfa-recovery-controller-messenger* @MetaMask/mfa-team
 
 # Delegation team
 app/core/Engine/controllers/gator-permissions-controller              @MetaMask/delegation

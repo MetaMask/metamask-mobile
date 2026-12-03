@@ -230,6 +230,10 @@ jest.mock('../Engine', () => ({
       clearState: jest.fn(),
     },
 
+    MfaRecoveryController: {
+      clearState: jest.fn(),
+    },
+
     VendorOnboardingController: {
       reset: jest.fn(),
     },
@@ -2008,6 +2012,13 @@ describe('Authentication', () => {
   });
 
   describe('resetVault', () => {
+    beforeEach(() => {
+      // Call counts on the shared Engine mock leak in from earlier tests
+      jest
+        .requireMock('../Engine')
+        .context.MfaRecoveryController.clearState.mockClear();
+    });
+
     it('calls KeyringController.submitPassword and resetPassword', async () => {
       const Engine = jest.requireMock('../Engine');
       jest.spyOn(ReduxService, 'store', 'get').mockReturnValue({
@@ -2039,6 +2050,9 @@ describe('Authentication', () => {
       expect(
         Engine.context.SeedlessOnboardingController.clearState,
       ).toHaveBeenCalled();
+      expect(
+        Engine.context.MfaRecoveryController.clearState,
+      ).toHaveBeenCalledTimes(1);
       expect(resetGenericPasswordSpy).toHaveBeenCalled();
     });
   });
@@ -4678,6 +4692,18 @@ describe('Authentication', () => {
 
       // Assert
       expect(Engine.context.KycController.clearState).toHaveBeenCalledTimes(1);
+    });
+
+    it('clears MFA recovery state so a pending write from the previous profile cannot block the next wallet', async () => {
+      // Act
+      await (
+        Authentication as unknown as { resetWalletState: () => Promise<void> }
+      ).resetWalletState();
+
+      // Assert
+      expect(
+        Engine.context.MfaRecoveryController.clearState,
+      ).toHaveBeenCalledTimes(1);
     });
 
     it('forgets the step kyc-api decided for each vendor', async () => {
