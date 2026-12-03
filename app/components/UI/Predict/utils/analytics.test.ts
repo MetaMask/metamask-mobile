@@ -1,5 +1,6 @@
 import {
   classifyPredictBuyFailure,
+  getClaimErrorMessage,
   mapClaimFailureReason,
   parseAnalyticsProperties,
   sanitizePredictFailureReason,
@@ -631,6 +632,23 @@ describe('parseAnalyticsProperties', () => {
     });
   });
 
+  describe('getClaimErrorMessage', () => {
+    it('returns the message of an Error', () => {
+      expect(getClaimErrorMessage(new Error('out of gas'))).toBe('out of gas');
+    });
+
+    it('returns a string error as is', () => {
+      expect(getClaimErrorMessage('out of gas')).toBe('out of gas');
+    });
+
+    it.each([undefined, null, 42, { message: 'out of gas' }])(
+      'returns an empty string for %p',
+      (error) => {
+        expect(getClaimErrorMessage(error)).toBe('');
+      },
+    );
+  });
+
   describe('classifyPredictBuyFailure', () => {
     it.each([
       ['RPC transaction gas limit too high', 'gas_limit'],
@@ -757,6 +775,8 @@ describe('parseAnalyticsProperties', () => {
       ['allowance=0x0de0b6b3a7640000', 'allowance=[redacted]'],
       ['needed 1e18', 'needed [redacted]'],
       ['balance: 500n', 'balance: [redacted]'],
+      ['tx cost 21000', 'tx cost [redacted]'],
+      ['overshot=0x5208', 'overshot=[redacted]'],
     ])('redacts the labeled amount in "%s"', (input, expected) => {
       const result = sanitizePredictFailureReason(input);
 
@@ -770,6 +790,16 @@ describe('parseAnalyticsProperties', () => {
 
       expect(result).toBe(
         'Not enough USDC: balance [redacted], required [redacted], available [redacted]',
+      );
+    });
+
+    it('redacts balance, tx cost, and overshot in a Geth txpool error', () => {
+      const result = sanitizePredictFailureReason(
+        'insufficient funds for gas * price + value: balance 1234567, tx cost 2000000, overshot 765433',
+      );
+
+      expect(result).toBe(
+        'insufficient funds for gas * price + value: balance [redacted], tx cost [redacted], overshot [redacted]',
       );
     });
 

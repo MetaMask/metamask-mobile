@@ -20,6 +20,7 @@ import { selectPredictPendingClaimByAddress } from '../selectors/predictControll
 import type { PredictTradeAnalyticsProperties } from '../types';
 import { getEvmAccountFromSelectedAccountGroup } from '../utils/accounts';
 import {
+  getClaimErrorMessage,
   mapClaimFailureReason,
   sanitizePredictFailureReason,
 } from '../utils/analytics';
@@ -86,12 +87,7 @@ export const usePredictClaim = () => {
         // Synchronous/submission failures occur before any on-chain
         // transaction is created, so the controller's terminal-status handler
         // never runs. Track the failure here so pre-tx failures are measured.
-        const rawErrorMessage =
-          err instanceof Error
-            ? err.message
-            : typeof err === 'string'
-              ? err
-              : '';
+        const rawErrorMessage = getClaimErrorMessage(err);
         Engine.context.PredictController.trackPredictOrderEvent({
           status: PredictTradeStatus.FAILED,
           analyticsProperties,

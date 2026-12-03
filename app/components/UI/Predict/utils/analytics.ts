@@ -64,6 +64,18 @@ export function parseAnalyticsProperties(
 }
 
 /**
+ * Returns the message of a claim error that is an `Error` or a string, or an
+ * empty string otherwise. Both the `failure_reason` classifier and the
+ * `error_message` property read from this, so they always see the same input.
+ */
+export function getClaimErrorMessage(error?: unknown): string {
+  if (error instanceof Error) {
+    return error.message;
+  }
+  return typeof error === 'string' ? error : '';
+}
+
+/**
  * Classifies a claim error into a stable `failure_reason` value for the
  * `mm_predict_claim` analytics event. Resolution-lag is the dominant failure
  * mode (PRED-963), so it is checked first.
@@ -77,13 +89,7 @@ export function parseAnalyticsProperties(
 export function mapClaimFailureReason(error?: unknown): string {
   const { CLAIM_FAILURE_REASON } = PredictEventValues;
 
-  const message =
-    error instanceof Error
-      ? error.message
-      : typeof error === 'string'
-        ? error
-        : '';
-  const normalized = message.toLowerCase();
+  const normalized = getClaimErrorMessage(error).toLowerCase();
 
   if (
     normalized.includes(PREDICT_ERROR_CODES.MARKET_UNAVAILABLE.toLowerCase())
@@ -185,7 +191,7 @@ const HAVE_WANT_AMOUNT_REGEX = new RegExp(
   'gi',
 );
 const LABELED_AMOUNT_REGEX = new RegExp(
-  `\\b(balance|required|available|allowance|needed)(\\s*[:=]\\s*|\\s+)${AMOUNT_PATTERN}`,
+  `\\b(balance|required|available|allowance|needed|cost|overshot)(\\s*[:=]\\s*|\\s+)${AMOUNT_PATTERN}`,
   'gi',
 );
 
@@ -193,7 +199,9 @@ const LABELED_AMOUNT_REGEX = new RegExp(
  * Produces a bounded failure reason that is safe to send as a regular
  * analytics property: strips HTML and redacts URLs, long hex values
  * (addresses, hashes, calldata), credentials, and wallet amounts such as
- * `have X want Y` or `balance: X`.
+ * `have X want Y` or `balance: X`. `cost` and `overshot` are redacted too,
+ * because Geth reports `balance X, tx cost Y, overshot Z` and the balance
+ * equals `Y - Z`.
  */
 export function sanitizePredictFailureReason(error?: unknown): string {
   return getPredictErrorMessage(error)
