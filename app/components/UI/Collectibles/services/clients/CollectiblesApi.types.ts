@@ -94,6 +94,21 @@ export interface PackInsights {
   rarityCounts24h: RarityCounts;
 }
 
+/** Ordinary openings between Epics; both Epic boundaries are excluded. */
+export type CollectiblesEpicInterval = {
+  startPackId: string;
+  startOpenedAt: string;
+  pullCount: number;
+} & (
+  | { status: 'ongoing'; endPackId: null; endOpenedAt: null }
+  | { status: 'completed'; endPackId: string; endOpenedAt: string }
+);
+
+/** Newest first, including the ongoing interval. Empty until an Epic is observed. */
+export interface CollectiblesEpicIntervals {
+  items: CollectiblesEpicInterval[];
+}
+
 /** Filters on the displayed name and MetaMask category ID, combined when both are supplied. */
 export interface CollectiblesListFilters {
   text?: string;
@@ -306,6 +321,12 @@ export interface CollectiblesApiClient {
   getPackTypes(request: PackCatalogueRequest): Promise<ApiPackCatalogue>;
   /** GET /v1/pack-types/{packType}/stats */
   getPackTypeStats(request: { packType: string }): Promise<PackInsights>;
+  /** GET /v1/pack-types/{packType}/epic-intervals */
+  getPackTypeEpicIntervals(request: {
+    packType: string;
+    /** Maximum intervals, including the ongoing one; API default 20, range 1–100. */
+    limit?: number;
+  }): Promise<CollectiblesEpicIntervals>;
   /** GET /v1/packs */
   getPacks(
     request: OpenedPacksRequest,

@@ -24,6 +24,7 @@ import { useCollectiblesWalletsPokedex } from './useCollectiblesWalletsPokedex';
 import { useCollectiblesWalletPacks } from './useCollectiblesWalletPacks';
 import { useCollectiblesWalletCards } from './useCollectiblesWalletCards';
 import { useCollectiblesCard } from './useCollectiblesCard';
+import { useCollectiblesPackTypeEpicIntervals } from './useCollectiblesPackTypeEpicIntervals';
 
 jest.mock('../../../../../hooks/useNetworkTier');
 jest.mock('../../providers/pack-partner/hooks/usePackPartnerAccount', () => ({
@@ -51,6 +52,38 @@ const setup = <HookResult>(
 beforeEach(() => {
   read.mockReset().mockResolvedValue({ items: [], nextCursor: null });
   jest.mocked(useNetworkTier).mockReturnValue(null);
+});
+
+it('forwards Epic interval options while preserving the API response', async () => {
+  const request = { packType: 'pack_partner:pokemon_25', limit: 7 };
+  const response = { items: [] };
+  read.mockResolvedValue(response);
+
+  const { result } = setup(() => useCollectiblesPackTypeEpicIntervals(request));
+
+  await waitFor(() => expect(result.current.isSuccess).toBe(true));
+  expect(result.current.data).toEqual(response);
+  expect(read).toHaveBeenCalledWith(
+    'CollectiblesApiDataService:getPackTypeEpicIntervals',
+    collectiblesQueryScope(),
+    request,
+  );
+});
+
+it.each([
+  { enabled: false, network: null },
+  { enabled: true, network: 'NONE' as const },
+])('does not request Epic intervals with %j', ({ enabled, network }) => {
+  jest.mocked(useNetworkTier).mockReturnValue(network);
+
+  setup(() =>
+    useCollectiblesPackTypeEpicIntervals(
+      { packType: 'pack_partner:pokemon_25' },
+      { enabled },
+    ),
+  );
+
+  expect(read).not.toHaveBeenCalled();
 });
 
 it('forwards every public packs filter without choosing an ordering for the screen', async () => {
