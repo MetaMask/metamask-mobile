@@ -225,6 +225,8 @@ export const rehydrateSeedPhrase = async (
  * @param options.password - Password of the restored local vault.
  * @param options.authPreference - Auth preference to store after rehydration.
  * @param options.onBeforeNavigate - When set, awaited before home / opt-in navigation.
+ * @param options.fallbackToPassword - When false, a failed biometric keychain write throws
+ * instead of silently storing the password under the password auth type. Defaults to true.
  * @param deps - Side-effect dependencies from Authentication.
  */
 export const completeRehydration = async (
@@ -232,10 +234,12 @@ export const completeRehydration = async (
     password,
     authPreference,
     onBeforeNavigate,
+    fallbackToPassword = true,
   }: {
     password: string;
     authPreference?: CompleteRehydrationAuthPreference;
     onBeforeNavigate?: () => Promise<void>;
+    fallbackToPassword?: boolean;
   },
   deps: CompleteRehydrationDependencies,
 ): Promise<void> => {
@@ -245,7 +249,7 @@ export const completeRehydration = async (
     await deps.updateAuthPreference({
       password,
       authType: authPreference.currentAuthType,
-      fallbackToPassword: true,
+      fallbackToPassword,
     });
   }
 

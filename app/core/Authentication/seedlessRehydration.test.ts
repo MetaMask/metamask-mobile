@@ -353,6 +353,27 @@ describe('completeRehydration', () => {
     expect(deps.postLoginAsyncOperations).toHaveBeenCalled();
     expect(mockNavigateToPostUnlockHome).toHaveBeenCalled();
   });
+
+  it('passes fallbackToPassword false to the auth preference update when requested', async () => {
+    const deps = createCompleteDeps();
+
+    await completeRehydration(
+      {
+        password: 'password',
+        authPreference: {
+          currentAuthType: AUTHENTICATION_TYPE.PASSWORD,
+        },
+        fallbackToPassword: false,
+      },
+      deps,
+    );
+
+    expect(deps.updateAuthPreference).toHaveBeenCalledWith({
+      password: 'password',
+      authType: AUTHENTICATION_TYPE.PASSWORD,
+      fallbackToPassword: false,
+    });
+  });
 });
 
 describe('handleRehydrationError', () => {

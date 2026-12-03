@@ -1119,6 +1119,10 @@ class AuthenticationService {
           password,
           authPreference,
           onBeforeNavigate,
+          // Recovered passwords are random and unknown to the user. A failed biometric
+          // save must throw so the caller can reset and show the password step, instead
+          // of silently storing the password under the password auth type.
+          fallbackToPassword: false,
         },
         this.getCompleteRehydrationDeps(),
       );

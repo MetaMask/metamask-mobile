@@ -447,6 +447,13 @@ export class SocialIdentifierAuthProvider
     notAfter,
   }: KeyBoundIdentifierTokenRequest): Promise<KeyBoundIdentifierLogin> {
     const authConnection = resolveAuthConnection(identifier);
+
+    // Currently, we only support social identifiers with an empty value; the
+    // value is filled in from the auth-service subject after login.
+    if (identifier.value !== '') {
+      throw new Error('MFA recovery: unsupported non-empty identifier value');
+    }
+
     const nonce = bytesToHex(
       await keyBoundDigest(proofPublicKey, requestHash, notAfter),
     );
@@ -462,12 +469,6 @@ export class SocialIdentifierAuthProvider
     }
 
     const identifierValue = seedlessAuthData.userId;
-    if (identifier.value && identifier.value !== identifierValue) {
-      throw markIdentifierLoginErrorCategory(
-        new Error('MFA recovery: signed in with a different account'),
-        'identifier_validation',
-      );
-    }
 
     return {
       token: buildKeyBoundToken(

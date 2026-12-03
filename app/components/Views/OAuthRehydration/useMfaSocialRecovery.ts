@@ -7,7 +7,6 @@ import type useAuthentication from '../../../core/Authentication/hooks/useAuthen
 import Engine from '../../../core/Engine';
 import { getSocialIdentifierIssuer } from '../../../core/Engine/controllers/mfa-recovery-controller/auth/social-issuers';
 import { getMfaRecoveryService } from '../../../core/MfaRecovery/engineBindings';
-import AUTHENTICATION_TYPE from '../../../constants/userProperties';
 import Logger from '../../../util/Logger';
 import { endTrace, TraceName } from '../../../util/trace';
 import { useMfa } from '../../../util/identity/mfa';
@@ -168,8 +167,9 @@ export function useMfaSocialRecovery({
       );
       postMfaAuthPreferenceRef.current = authPreference;
 
-      // MFA recovery: recover the vault with the cached social session and
-      // a generated password kept in the biometric keychain. Any failure falls
+      // MFA recovery: recover the vault with the cached social session under a
+      // generated password, then unlock. The biometric keychain write happens
+      // inside unlock, after the keyring vault is created. Any failure falls
       // through to the password step below.
       const outcome = await runMfaRecovery(
         {
@@ -182,13 +182,6 @@ export function useMfaSocialRecovery({
               reportIncident1745Shape1IfNeeded(error, 'recoverLockedVault');
               throw error;
             }
-          },
-          storePassword: async (generatedPassword) => {
-            await Authentication.storePassword(
-              generatedPassword,
-              // oxlint-disable-next-line typescript/no-deprecated -- stored legacy auth type, still read from keychain
-              AUTHENTICATION_TYPE.BIOMETRIC,
-            );
           },
           resetPassword: async () => {
             await Authentication.resetPassword();
@@ -211,7 +204,7 @@ export function useMfaSocialRecovery({
         },
       );
       // 'failed' keeps the chosen biometric preference for the password unlock
-      // below; the keychain entry was already cleared by the helper.
+      // below. If unlock ran, the helper already cleared the keychain entry.
       if (outcome === 'unlocked') {
         mfaRecoveryUnlockedRef.current = true;
         return;
