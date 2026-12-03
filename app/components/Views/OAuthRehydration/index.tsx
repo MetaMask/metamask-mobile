@@ -230,6 +230,7 @@ const OAuthRehydration: React.FC<OAuthRehydrationProps> = ({
     verifyBusy,
     verifyError,
     passwordFromVerify,
+    isForgotPasswordReverify,
     onRecoveryMethodSelect,
     requestForgotPasswordReset,
     postMfaAuthPreferenceRef,
@@ -1074,7 +1075,8 @@ const OAuthRehydration: React.FC<OAuthRehydrationProps> = ({
       return (
         <WalletRecoveryVerify
           showPasskey={fallbackMethods.includes('passkey')}
-          showPassword
+          // Forgot-password re-verify needs MFA aal2; old password cannot mint it.
+          showPassword={!isForgotPasswordReverify}
           showEmail={showEmailOnVerify}
           showTotp={fallbackMethods.includes('totp')}
           isBusy={verifyBusy}

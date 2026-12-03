@@ -153,6 +153,12 @@ export function useMfaSocialRecovery({
    * next successful verify, skip biometric recovery and open Create Password.
    */
   const forgotPasswordPendingRef = useRef(false);
+  /**
+   * Mirrors {@link forgotPasswordPendingRef} for render: hides Password on the
+   * verify picker (aal2 must come from an MFA factor, not the old password).
+   */
+  const [isForgotPasswordReverify, setIsForgotPasswordReverify] =
+    useState(false);
   const hasOfferedSocialMfa = useRef(false);
 
   const socialMfaReason = useMemo(
@@ -163,6 +169,16 @@ export function useMfaSocialRecovery({
     }),
     [],
   );
+
+  /**
+   * Create Password is pushed on the stack. Leave Enter password underneath so
+   * back is not stuck on WalletRecoveryLoading (no header/back control), and
+   * clear the forgot re-verify UI flag.
+   */
+  const prepareForgotPasswordCreatePasswordScreen = useCallback(() => {
+    setIsForgotPasswordReverify(false);
+    setWalletRecoveryStep('password');
+  }, []);
 
   /**
    * After MFA verified: check device biometric support via `getAuthCapabilities`,
@@ -189,6 +205,7 @@ export function useMfaSocialRecovery({
         verificationAccessToken: mfaVerificationAccessTokenRef.current,
         authPreference: postMfaAuthPreferenceRef.current,
       });
+      prepareForgotPasswordCreatePasswordScreen();
       continueAfterVerifiedInFlightRef.current = false;
       onForgotPasswordReady?.();
       return;
@@ -293,6 +310,7 @@ export function useMfaSocialRecovery({
     getAuthCapabilities,
     rehydrateRecoveredWallet,
     onForgotPasswordReady,
+    prepareForgotPasswordCreatePasswordScreen,
     setError,
     setPassword,
   ]);
@@ -411,11 +429,6 @@ export function useMfaSocialRecovery({
       }
 
       if (method === 'password') {
-        // Forgot-password re-verify needs an MFA factor to mint aal2 — the old
-        // password cannot unlock this path.
-        if (forgotPasswordPendingRef.current) {
-          return;
-        }
         setVerifyError(null);
         setPasswordFromVerify(true);
         // Picker password is existing unlock, not the post-MFA biometric path.
@@ -530,10 +543,12 @@ export function useMfaSocialRecovery({
           verificationAccessToken: mfaVerificationAccessTokenRef.current,
           authPreference: postMfaAuthPreferenceRef.current,
         });
+        prepareForgotPasswordCreatePasswordScreen();
         return 'create_password';
       }
 
       forgotPasswordPendingRef.current = true;
+      setIsForgotPasswordReverify(true);
       setError(null);
       setVerifyError(null);
       setPasswordFromVerify(false);
@@ -560,6 +575,7 @@ export function useMfaSocialRecovery({
       hasEnrolledSocialMfaFactor,
       isSocialAuthConnection,
       offerSocialMfaVerify,
+      prepareForgotPasswordCreatePasswordScreen,
       setError,
     ],
   );
@@ -574,6 +590,7 @@ export function useMfaSocialRecovery({
     verifyBusy,
     verifyError,
     passwordFromVerify,
+    isForgotPasswordReverify,
     onRecoveryMethodSelect,
     requestForgotPasswordReset,
     postMfaAuthPreferenceRef,
