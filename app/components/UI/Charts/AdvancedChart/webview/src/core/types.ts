@@ -23,6 +23,9 @@ export interface ChartTheme {
   successColor: string;
   lineColor: string;
   errorColor: string;
+  /** Text on success / error fills (B / S pills); same as the Long / Short buttons. */
+  successInverseColor?: string;
+  errorInverseColor?: string;
   primaryColor: string;
   currentPriceColor: string;
   volumeSuccessColor?: string;
