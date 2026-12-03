@@ -694,6 +694,7 @@ jest.mock('../../hooks', () => ({
   usePerpsMarketAboutTracking: jest.fn(() => ({
     hasDescription: false,
     handleAboutLayout: jest.fn(),
+    setAboutTrackingEnabled: jest.fn(),
     handleAboutScroll: jest.fn(),
   })),
   usePerpsTrading: jest.fn(() => ({
