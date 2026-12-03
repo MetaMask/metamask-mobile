@@ -2,7 +2,7 @@ import '../mocks';
 import React from 'react';
 import type { QueryClient } from '@tanstack/react-query';
 import { Text } from 'react-native';
-import { act } from '@testing-library/react-native';
+import { act, waitFor, type RenderResult } from '@testing-library/react-native';
 import {
   getRouteParamsProbeTestId,
   getRouteProbeTestId,
@@ -43,6 +43,7 @@ import { PredictFeedScreen } from '../../../app/components/UI/PredictNext/views/
 import { PredictPortfolioScreen } from '../../../app/components/UI/PredictNext/views/PredictPortfolio/PredictPortfolioScreen';
 import { PredictSearchScreen } from '../../../app/components/UI/PredictNext/views/PredictSearch/PredictSearchScreen';
 import { PredictDepositScreen } from '../../../app/components/UI/PredictNext/views/PredictDeposit/PredictDepositScreen';
+import { PredictDepositScreenTestIds } from '../../../app/components/UI/PredictNext/views/PredictDeposit/PredictDepositScreen.testIds';
 import { PredictNextRoutes } from '../../../app/components/UI/PredictNext/navigation/routes';
 import { PredictOrderFlowProvider } from '../../../app/components/UI/PredictNext/views/PredictOrderFlow';
 import { PredictWithdrawScreen } from '../../../app/components/UI/PredictNext/views/PredictWithdrawFlow';
@@ -313,6 +314,24 @@ const ConfirmationSheetProbe = () => {
     navigation.goBack();
   }, [navigation]);
   return null;
+};
+
+/**
+ * Waits for the deposit sheet host to unmount (its onClose runs after the
+ * cancel/report settles), so the in-session transfer pipeline cannot leak
+ * into the next test. Hidden elements still count while the host is mounted,
+ * hence includeHiddenElements.
+ */
+export const waitForDepositSheetClosed = async (
+  view: Pick<RenderResult, 'queryByTestId'>,
+): Promise<void> => {
+  await waitFor(() =>
+    expect(
+      view.queryByTestId(PredictDepositScreenTestIds.IN_PROGRESS_CONTINUE, {
+        includeHiddenElements: true,
+      }),
+    ).not.toBeOnTheScreen(),
+  );
 };
 
 /**

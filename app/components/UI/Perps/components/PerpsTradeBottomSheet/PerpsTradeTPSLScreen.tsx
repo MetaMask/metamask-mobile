@@ -897,7 +897,7 @@ const PerpsTradeTPSLScreen: React.FC<PerpsTradeTPSLScreenProps> = ({
                   key={percentage}
                   variant={ButtonVariant.Secondary}
                   size={ButtonSize.Md}
-                  twClassName="flex-1 px-1"
+                  className="flex-1 px-1"
                   onPress={() => handlePresetPress(percentage)}
                   isDisabled={inputsDisabled}
                   testID={
@@ -916,7 +916,7 @@ const PerpsTradeTPSLScreen: React.FC<PerpsTradeTPSLScreenProps> = ({
               <Button
                 variant={ButtonVariant.Secondary}
                 size={ButtonSize.Md}
-                twClassName="flex-1 px-1"
+                className="flex-1 px-1"
                 onPress={handleDonePillPress}
                 testID={PerpsTPSLViewSelectorsIDs.DONE_BUTTON}
               >
