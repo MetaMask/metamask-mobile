@@ -1,6 +1,7 @@
 import {
   STATUS,
   budgetStatus,
+  buildSlackBlocks,
   buildSlackMessage,
 } from './swaps-performance-budgets.mjs';
 
@@ -94,5 +95,21 @@ describe('buildSlackMessage', () => {
       ':white_check_mark: <https://example.com/explore|Swap View Loaded>: 4,000ms / 5,000ms (80%) · n=4,176',
     ]);
     expect(message).toMatch(/Triage within 2 business days/);
+  });
+});
+
+describe('buildSlackBlocks', () => {
+  it('splits into verdict, one block per client group, and footer', () => {
+    const message = buildSlackMessage(
+      [
+        result('Mobile Swap Quote Fetch', STATUS.BREACH, { p90: 5300, n: 4176 }),
+        result('Extension Swap Quote Fetch', STATUS.OK, { p90: 2500, n: 671 }),
+      ],
+      options,
+    );
+    const texts = buildSlackBlocks(message).map((block) => block.text.text);
+    expect(texts).toHaveLength(4);
+    expect(texts.join('\n\n')).toBe(message);
+    expect(texts[3]).toMatch(/^Triage[\s\S]*Run log>$/);
   });
 });
