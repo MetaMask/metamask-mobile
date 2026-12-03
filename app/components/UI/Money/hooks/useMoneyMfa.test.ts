@@ -60,6 +60,7 @@ jest.mock('../../../../util/identity/mfa/bindings', () => ({
 }));
 
 jest.mock('../../../../lib/Money/mfa/restoreMpcMoneyAccount', () => ({
+  ...jest.requireActual('../../../../lib/Money/mfa/restoreMpcMoneyAccount'),
   restoreMpcMoneyAccount: jest.fn(),
 }));
 

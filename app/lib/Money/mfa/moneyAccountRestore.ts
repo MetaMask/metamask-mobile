@@ -1,5 +1,8 @@
 import Logger from '../../../util/Logger';
-import { restoreMpcMoneyAccount } from './restoreMpcMoneyAccount';
+import {
+  MpcMoneyAccountMismatchError,
+  restoreMpcMoneyAccount,
+} from './restoreMpcMoneyAccount';
 
 export type MoneyAccountRestoreStatus =
   | 'idle'
@@ -48,7 +51,16 @@ export const moneyAccountRestore = {
       setStatus('restored');
       return 'restored';
     } catch (error) {
-      Logger.error(error as Error, 'Money MPC account restore failed');
+      if (error instanceof MpcMoneyAccountMismatchError) {
+        Logger.error(error, {
+          tags: {
+            feature: 'money-mfa',
+            money_mfa_restore_failure: 'address_mismatch',
+          },
+        });
+      } else {
+        Logger.error(error as Error, 'Money MPC account restore failed');
+      }
       setStatus('failed');
       return 'failed';
     }
