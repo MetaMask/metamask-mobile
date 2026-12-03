@@ -61,6 +61,8 @@ import { WhatsHappeningSelectorsIDs } from './WhatsHappening.testIds';
 import { useAnalytics } from '../../hooks/useAnalytics/useAnalytics';
 import { MetaMetricsEvents } from '../../../core/Analytics/MetaMetrics.events';
 import { getWhatsHappeningEventProps } from './eventProperties';
+// LOCAL-DUO
+import { useHorizontalSafeAreaBleed } from '../../../util/prototypes/horizontalSafeArea';
 
 const VIEW_MORE_MIN_HEIGHT_CLASS = `min-h-[${WHATS_HAPPENING_CARD_MIN_HEIGHT}px]`;
 
@@ -93,6 +95,8 @@ const WhatsHappeningSection = forwardRef<
   SectionRefreshHandle,
   WhatsHappeningSectionProps
 >(({ source, onHeaderPress, feed, tabName, sectionName }, ref) => {
+  // LOCAL-DUO: bleed to the screen edges, first/last item on the safe margin.
+  const { bleedStyle, contentPadding } = useHorizontalSafeAreaBleed();
   const currentIndexRef = useRef<number>(0);
   const navigation = useNavigation<AppNavigationProp>();
   const { trackEvent, createEventBuilder } = useAnalytics();
@@ -244,7 +248,8 @@ const WhatsHappeningSection = forwardRef<
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.carouselContent}
+          style={bleedStyle}
+          contentContainerStyle={[styles.carouselContent, contentPadding]}
           snapToOffsets={snapOffsets}
           decelerationRate="fast"
           scrollEventThrottle={scrollEventThrottle}

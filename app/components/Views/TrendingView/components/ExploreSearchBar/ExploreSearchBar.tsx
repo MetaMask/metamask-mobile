@@ -63,6 +63,11 @@ interface ExploreSearchBarInteractiveProps {
   dismissVariant?: 'cancel' | 'back';
   /** Draws the search field as a Liquid Glass capsule. */
   isGlass?: boolean;
+  /**
+   * LOCAL-DUO: the screen's native bar owns back, so draw neither the back
+   * arrow nor Cancel; the field keeps its search icon.
+   */
+  hidesDismissButton?: boolean;
 }
 
 type ExploreSearchBarProps =
@@ -234,6 +239,7 @@ const ExploreSearchBarInteractive = ({
   autoFocus = true,
   dismissVariant,
   isGlass = false,
+  hidesDismissButton = false,
   resolvedPlaceholder,
 }: ExploreSearchBarInteractiveProps & ResolvedPlaceholder) => {
   const tw = useTailwind();
@@ -241,7 +247,7 @@ const ExploreSearchBarInteractive = ({
   // Left unset, the input keeps the system keyboard, which stays light in dark mode.
   const keyboardAppearance = theme === Theme.Dark ? 'dark' : 'light';
   const inputRef = useRef<TextInput>(null);
-  const isBackVariant = dismissVariant === 'back';
+  const isBackVariant = dismissVariant === 'back' || hidesDismissButton;
   const hasSearchQuery = searchQuery.length > 0;
   const showPastePill = Boolean(showPastePillProp) && !hasSearchQuery;
   const shouldRenderEndAccessory =
@@ -270,7 +276,7 @@ const ExploreSearchBarInteractive = ({
   ) : undefined;
 
   let resolvedStartAccessory = startAccessory;
-  if (resolvedStartAccessory == null && isBackVariant) {
+  if (resolvedStartAccessory == null && isBackVariant && !hidesDismissButton) {
     resolvedStartAccessory = (
       <ButtonIcon
         iconName={IconName.ArrowLeft}

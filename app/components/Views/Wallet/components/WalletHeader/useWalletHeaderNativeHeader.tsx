@@ -12,6 +12,7 @@ import { createAccountSelectorNavDetails } from '../../../AccountSelector';
 import { useNativeHeader } from '../../../../hooks/useNativeHeader';
 import WalletHeaderInterimActions from './WalletHeaderInterimActions';
 import { WalletViewSelectorsIDs } from '../../WalletView.testIds';
+import { strings } from '../../../../../../locales/i18n';
 
 const INTERIM_ACCOUNT_NAME_MAX_CHARS = 12;
 
@@ -40,6 +41,13 @@ export interface WalletHeaderNativeHeaderParams {
   handleHamburgerPress: () => void;
   touchAreaSlop: TouchAreaSlop;
   isEnabled: boolean;
+  /**
+   * LOCAL-DUO: Social layout as separate native buttons (Search, Rewards,
+   * Menu). Separate bar items are what UIKit moves into the iPhone Duo's
+   * side rail; one custom item would stay in the bar.
+   */
+  isSocialLayout?: boolean;
+  handleRewardsPress?: () => void;
 }
 
 /**
@@ -55,6 +63,8 @@ export const useWalletHeaderNativeHeader = ({
   handleHamburgerPress,
   touchAreaSlop,
   isEnabled,
+  isSocialLayout = false,
+  handleRewardsPress,
 }: WalletHeaderNativeHeaderParams): boolean => {
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
   const tw = useTailwind();
@@ -113,5 +123,42 @@ export const useWalletHeaderNativeHeader = ({
     ],
   );
 
-  return useNativeHeader({ leftItems, rightItems, isEnabled });
+  // LOCAL-DUO: native buttons, in the same visual order as the JS social
+  // capsule (React Navigation flips the array for UIKit).
+  const socialRightItems = useCallback(
+    (): NativeStackHeaderItem[] => [
+      {
+        type: 'button',
+        label: '',
+        icon: { type: 'sfSymbol', name: 'magnifyingglass' },
+        accessibilityLabel: strings('wallet.search_accessibility_label'),
+        identifier: 'wallet-header-search',
+        onPress: () => handleSearchPress(),
+      },
+      {
+        type: 'button',
+        label: '',
+        icon: { type: 'sfSymbol', name: 'gift' },
+        accessibilityLabel: strings('wallet.rewards_accessibility_label'),
+        identifier: 'wallet-header-rewards',
+        onPress: () => handleRewardsPress?.(),
+      },
+      {
+        type: 'button',
+        label: '',
+        icon: { type: 'sfSymbol', name: 'line.3.horizontal' },
+        // No locale key for this yet; local spike only.
+        accessibilityLabel: 'Menu',
+        identifier: 'wallet-header-menu',
+        onPress: handleHamburgerPress,
+      },
+    ],
+    [handleHamburgerPress, handleRewardsPress, handleSearchPress],
+  );
+
+  return useNativeHeader({
+    leftItems,
+    rightItems: isSocialLayout ? socialRightItems : rightItems,
+    isEnabled,
+  });
 };

@@ -6,6 +6,8 @@ import {
   ButtonIconSize,
   IconColor,
   IconName,
+  Text,
+  TextVariant,
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import {
@@ -20,14 +22,29 @@ import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import type { RootStackParamList } from '../../../../core/NavigationService/types';
 import React, {
   useCallback,
+  useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
 } from 'react';
+import type {
+  NativeBottomTabNavigationOptions,
+  NativeBottomTabNavigationProp,
+} from '@react-navigation/bottom-tabs/unstable';
+// LOCAL-DUO: transitive dep of react-navigation; local spike only.
+// eslint-disable-next-line import-x/no-extraneous-dependencies
+import { HeaderHeightContext } from '@react-navigation/elements';
+import {
+  NATIVE_HEADER_BAR_HEIGHT,
+  useIsNativeHeader,
+} from '../../../hooks/useNativeHeader';
+import useIsNativeTabBar from '../../../Nav/Main/HomeTabs/useIsNativeTabBar';
 import {
   Platform,
   Pressable,
+  StyleSheet,
   View,
   type LayoutChangeEvent,
 } from 'react-native';
@@ -40,6 +57,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { TabView } from 'react-native-tab-view';
 import {
+  SafeAreaProvider,
   SafeAreaView,
   useSafeAreaInsets,
 } from 'react-native-safe-area-context';
@@ -66,6 +84,12 @@ import {
   type TabViewRoute,
 } from '../../../../component-library/components-temp/Tabs';
 import { SocialV1ViewSelectorsIDs } from './SocialV1View.testIds';
+// LOCAL-DUO
+import {
+  DUO_HEADER_GAP_BELOW_BAR,
+  DUO_HEADER_GAP_BELOW_TABS,
+  DuoNativeTitle,
+} from '../../../../util/prototypes/duoNativeHeader';
 import { useSocialV1Exposure } from '../../../../hooks/useSocialV1Exposure';
 import FollowingView from '../FollowingView';
 import LeaderboardShellTabPage from '../shell/LeaderboardShellTabPage';
@@ -87,7 +111,10 @@ import { TraderStatRotationContext } from '../../../UI/SocialFeed/components/Tra
 import SocialLivePricesProvider from '../../../UI/SocialFeed/live/SocialLivePricesProvider';
 import { useSocialLivePrices } from '../../../UI/SocialFeed/live/SocialLivePricesContext';
 import SocialHeaderGlassSurface from '../components/SocialHeaderGlassSurface';
-import { useHeaderGlassInset } from '../../../../component-library/components-temp/HeaderGlass';
+import {
+  HeaderGlassBackdrop,
+  useHeaderGlassInset,
+} from '../../../../component-library/components-temp/HeaderGlass';
 import HeaderStandardAnimatedGlass from '../../../../component-library/components-temp/HeaderStandardAnimatedGlass';
 import { useScreenTransitionComplete } from '../../../hooks/useScreenTransitionComplete';
 import Routes from '../../../../constants/navigation/Routes';
@@ -115,6 +142,12 @@ import { selectIsSocialV1Enabled } from '../../../../selectors/featureFlagContro
 import { useNetworkTier } from '../../../../hooks/useNetworkTier';
 import { getHardwareTier } from '../../../../util/deviceCapability';
 import type { SocialPerformanceContext } from '../../../../util/social/socialPerformance';
+// LOCAL-DUO
+import {
+  HorizontalSafeAreaRequestProvider,
+  getIsUnfoldedLayoutLatched,
+  useDuoContentColumnInsets,
+} from '../../../../util/prototypes/horizontalSafeArea';
 
 const { Filter, Interaction, Screen, Tab } = SocialEvent;
 const LANDING_INDEX = 0;
@@ -229,6 +262,19 @@ const SocialV1ViewContent: React.FC = () => {
   const isTransitionComplete = useScreenTransitionComplete();
   // A tab has no entering transition to protect, so it never waits.
   const isDeferredReady = !isPushedScreen || isTransitionComplete;
+
+  // LOCAL-DUO: on an unfolded iPhone Duo the Social tab gets a real UIKit
+  // bar (MainNavigator turns `headerShown` on with the same gate), so its
+  // trailing buttons move into the side rail. Normal iPhones keep the JS
+  // glass header.
+  const isNativeTabBar = useIsNativeTabBar();
+  const isNativeHeaderSupported = useIsNativeHeader();
+  const isNativeSocialHeader =
+    !isPushedScreen &&
+    isNativeTabBar &&
+    isNativeHeaderSupported &&
+    getIsUnfoldedLayoutLatched();
+  const navHeaderHeight = useContext(HeaderHeightContext) ?? 0;
 
   const analyticsSource = getSocialEventSource(route.params?.source);
   const { profile: myProfile } = useMyProfile();
@@ -402,7 +448,22 @@ const SocialV1ViewContent: React.FC = () => {
   // compact header title stays hidden while the floating header backdrop fades
   // in behind the avatar and action capsules as the page scrolls.
   const titleHeightSv = useSharedValue(0);
-  const { top: topInset } = useSafeAreaInsets();
+  const {
+    top: topInset,
+    left: sideInsetLeft,
+    right: sideInsetRight,
+  } = useSafeAreaInsets();
+  // LOCAL-DUO: with a side rail the outer SafeAreaView stops padding left/right
+  // and the lists pad themselves instead (so carousels can bleed). Without
+  // this the content got the rail inset twice.
+  const hasSideRail = sideInsetLeft > 0 || sideInsetRight > 0;
+  // Includes the Duo max-width column (centred on the inner display).
+  const { left: columnInsetLeft, right: columnInsetRight } =
+    useDuoContentColumnInsets();
+  const sideRailMargin = useMemo(
+    () => ({ marginLeft: columnInsetLeft, marginRight: columnInsetRight }),
+    [columnInsetLeft, columnInsetRight],
+  );
   const { inset: headerInset, onLayout: handleHeaderLayout } =
     useHeaderGlassInset(true, topInset);
   const [tabsHeight, setTabsHeight] = useState(DEFAULT_TABS_HEIGHT);
@@ -419,14 +480,43 @@ const SocialV1ViewContent: React.FC = () => {
   const [showNotificationsBanner, setShowNotificationsBanner] = useState(
     Boolean(route.params?.showNotificationsBanner),
   );
-  const effectiveHeaderInset = showNotificationsBanner ? 0 : headerInset;
+  // LOCAL-DUO: the UIKit bar is transparent and content starts under it. The
+  // tab-level safe area excludes the bar (top was 0 here), so a 44pt guess
+  // left pills, tabs and posts under the bar. Measure the bar's real bottom
+  // with a provider inside this screen's native view instead.
+  const [measuredNativeBarTop, setMeasuredNativeBarTop] = useState(0);
+  const nativeHeaderInset =
+    measuredNativeBarTop > 0
+      ? measuredNativeBarTop
+      : navHeaderHeight > 0
+        ? navHeaderHeight
+        : topInset + NATIVE_HEADER_BAR_HEIGHT;
+  const resolvedHeaderInset = isNativeSocialHeader
+    ? nativeHeaderInset
+    : headerInset;
+  const effectiveHeaderInset = showNotificationsBanner
+    ? 0
+    : resolvedHeaderInset;
   // On iOS, `react-native-pager-view` renders each page inside a SwiftUI
   // `TabView(.page)` child that starts below the top safe area (`topInset`),
   // whereas `renderTabBar` is a direct sibling at `y = 0` of `TabView`.
+  // LOCAL-DUO: under the native bar the pages start at y = 0 (measured with
+  // measureInWindow), not below the top safe area. Subtracting topInset here
+  // dropped the bar height from the list padding, so the hot-token rail and
+  // first post rode up under the bar and the tabs.
   const pagerTopInset =
-    Platform.OS === 'ios' && !showNotificationsBanner ? topInset : 0;
+    Platform.OS === 'ios' && !showNotificationsBanner && !isNativeSocialHeader
+      ? topInset
+      : 0;
   const floatingHeaderInset = Math.max(0, effectiveHeaderInset - pagerTopInset);
-  const listTopInset = floatingHeaderInset + tabsHeight;
+  // LOCAL-DUO: feed headers already open with a 16pt top gap
+  // (SOCIAL_FEED_HEADER_TOP_GAP); top up to the shared Duo gap below tabs.
+  const listTopInset =
+    floatingHeaderInset +
+    tabsHeight +
+    (isNativeSocialHeader
+      ? DUO_HEADER_GAP_BELOW_TABS - SOCIAL_FEED_HEADER_TOP_GAP
+      : 0);
   const pendingPostsTopOffset = useDerivedValue(
     () =>
       floatingHeaderInset +
@@ -464,6 +554,80 @@ const SocialV1ViewContent: React.FC = () => {
   const handleOpenRewards = useCallback(() => {
     navigation.navigate(Routes.REWARDS_VIEW);
   }, [navigation]);
+
+  // LOCAL-DUO: native bar items. Leading: avatar and the "Social" title, like
+  // Money's inline title. Trailing: separate native buttons (UIKit only moves
+  // separate bar buttons into the Duo rail).
+  useLayoutEffect(() => {
+    if (!isNativeSocialHeader) {
+      return;
+    }
+    // Money-style: just the inline title on the leading side.
+    const leftItems: NativeBottomTabNavigationOptions['unstable_headerLeftItems'] =
+      () => [
+        {
+          type: 'custom',
+          hidesSharedBackground: true,
+          element: (
+            <DuoNativeTitle
+              title={strings('bottom_nav.social')}
+              testID={SocialV1ViewSelectorsIDs.HEADER_TITLE}
+            />
+          ),
+        },
+      ];
+    const rightItems: NativeBottomTabNavigationOptions['unstable_headerRightItems'] =
+      () => [
+        // The profile / "add person" action as a native button, so UIKit
+        // moves it into the rail with the others.
+        {
+          type: 'button',
+          label: '',
+          icon: {
+            type: 'sfSymbol',
+            name: myProfile
+              ? 'person.crop.circle'
+              : 'person.crop.circle.badge.plus',
+          },
+          accessibilityLabel: strings(
+            'social_leaderboard.my_profile.open_profile',
+          ),
+          onPress: handleOpenMyProfile,
+        },
+        {
+          type: 'button',
+          label: '',
+          icon: { type: 'sfSymbol', name: 'gift' },
+          accessibilityLabel: strings('wallet.rewards_accessibility_label'),
+          onPress: handleOpenRewards,
+        },
+        {
+          type: 'button',
+          label: '',
+          icon: { type: 'sfSymbol', name: 'square.and.pencil' },
+          // No locale key for this button's label yet; local spike only.
+          accessibilityLabel: 'Post',
+          onPress: handleOpenComposer,
+        },
+      ];
+    (
+      tabNavigation as unknown as NativeBottomTabNavigationProp<ParamListBase>
+    ).setOptions({
+      headerTintColor: tw.color('icon-default'),
+      // An empty string, so UIKit doesn't print the tab label in the middle.
+      headerTitle: '',
+      unstable_headerLeftItems: leftItems,
+      unstable_headerRightItems: rightItems,
+    });
+  }, [
+    handleOpenComposer,
+    handleOpenMyProfile,
+    handleOpenRewards,
+    isNativeSocialHeader,
+    myProfile,
+    tabNavigation,
+    tw,
+  ]);
 
   // Rendered outside the tab view, where a page would clip the inline sheet; null inside the home tabs host.
   const { openQuickBuy: showQuickBuy, quickBuySheet } = useQuickBuySheet();
@@ -777,8 +941,13 @@ const SocialV1ViewContent: React.FC = () => {
         onLayout={handleTabsLayout}
         testID={SocialV1ViewSelectorsIDs.TABS_CONTAINER}
         style={[
-          tw.style('absolute left-0 right-0 z-10 pt-4'),
-          { top: effectiveHeaderInset },
+          tw.style('absolute left-0 right-0 z-10'),
+          {
+            top: effectiveHeaderInset,
+            paddingTop: isNativeSocialHeader
+              ? DUO_HEADER_GAP_BELOW_BAR
+              : SOCIAL_TABS_TOP_GAP,
+          },
           tabsScrollStyle,
         ]}
       >
@@ -786,6 +955,7 @@ const SocialV1ViewContent: React.FC = () => {
           {...props}
           onTabPress={handleTabPress}
           testID={SocialV1ViewSelectorsIDs.TABS}
+          insetsContentForSafeArea
         />
       </Animated.View>
     ),
@@ -793,6 +963,7 @@ const SocialV1ViewContent: React.FC = () => {
       effectiveHeaderInset,
       handleTabPress,
       handleTabsLayout,
+      isNativeSocialHeader,
       tabsScrollStyle,
       tw,
     ],
@@ -916,80 +1087,86 @@ const SocialV1ViewContent: React.FC = () => {
     // `includesTopInset` (JS `marginTop` off the already resolved provider).
     <SocialEntryOptionsProvider>
       <SafeAreaView
-        edges={SCROLLABLE_SCREEN_SAFE_AREA_EDGES}
+        edges={hasSideRail ? NO_SIDE_EDGES : SCROLLABLE_SCREEN_SAFE_AREA_EDGES}
         style={tw.style('flex-1 bg-default')}
         testID={SocialV1ViewSelectorsIDs.CONTAINER}
       >
-        <HeaderStandardAnimatedGlass
-          onLayout={handleHeaderLayout}
-          includesTopInset
-          scrollY={scrollY}
-          titleSectionHeight={titleHeightSv}
-          title={title}
-          titleProps={{
-            testID: SocialV1ViewSelectorsIDs.HEADER_TITLE,
-          }}
-          startAccessory={
-            <Pressable
-              onPress={handleOpenMyProfile}
-              testID={SocialV1ViewSelectorsIDs.AVATAR_BUTTON}
-              accessibilityRole="button"
-              accessibilityLabel={strings(
-                'social_leaderboard.my_profile.open_profile',
-              )}
-              // Header chrome is inset 8px. The feed tabs use 16px, so the
-              // avatar needs the other 8px to share that left edge.
-              style={tw.style('ml-2')}
-            >
-              <SocialHeaderGlassSurface twClassName="w-10 justify-center">
-                {myProfile ? (
-                  <ProfileAvatar
-                    imageUrl={myProfile.imageUrl}
-                    avatarPresetId={myProfile.avatarPresetId}
-                    avatarBackgroundId={myProfile.avatarBackgroundId}
-                    size="sm"
-                  />
-                ) : (
-                  <UserCirclePlusIcon
-                    width={ANON_AVATAR_ICON_SIZE}
-                    height={ANON_AVATAR_ICON_SIZE}
-                    color={tw.color('icon-default')}
-                    name="user-circle-plus"
-                    testID={SocialV1ViewSelectorsIDs.ANON_AVATAR}
-                  />
-                )}
-              </SocialHeaderGlassSurface>
-            </Pressable>
-          }
-          endAccessory={
-            <SocialHeaderGlassSurface twClassName="gap-2 px-2">
-              <ButtonIcon
-                iconName={IconName.Gift}
-                iconProps={{ color: IconColor.IconDefault }}
-                size={ButtonIconSize.Md}
-                onPress={handleOpenRewards}
+        {isNativeSocialHeader ? null : (
+          <HeaderStandardAnimatedGlass
+            onLayout={handleHeaderLayout}
+            includesTopInset
+            scrollY={scrollY}
+            titleSectionHeight={titleHeightSv}
+            title={title}
+            titleProps={{
+              testID: SocialV1ViewSelectorsIDs.HEADER_TITLE,
+            }}
+            startAccessory={
+              <Pressable
+                onPress={handleOpenMyProfile}
+                testID={SocialV1ViewSelectorsIDs.AVATAR_BUTTON}
+                accessibilityRole="button"
                 accessibilityLabel={strings(
-                  'wallet.rewards_accessibility_label',
+                  'social_leaderboard.my_profile.open_profile',
                 )}
-                testID={SocialV1ViewSelectorsIDs.REWARDS_BUTTON}
-                twClassName="bg-transparent"
-              />
-              <ButtonIcon
-                iconName={IconName.FeedPost}
-                iconProps={{ color: IconColor.IconDefault }}
-                size={ButtonIconSize.Md}
-                onPress={handleOpenComposer}
-                testID={SocialV1ViewSelectorsIDs.PLUS_BUTTON}
-                twClassName="bg-transparent"
-              />
-            </SocialHeaderGlassSurface>
-          }
-          testID={SocialV1ViewSelectorsIDs.HEADER}
-        />
+                // Header chrome is inset 8px. The feed tabs use 16px, so the
+                // avatar needs the other 8px to share that left edge.
+                style={tw.style('ml-2')}
+              >
+                <SocialHeaderGlassSurface twClassName="w-10 justify-center">
+                  {myProfile ? (
+                    <ProfileAvatar
+                      imageUrl={myProfile.imageUrl}
+                      avatarPresetId={myProfile.avatarPresetId}
+                      avatarBackgroundId={myProfile.avatarBackgroundId}
+                      size="sm"
+                    />
+                  ) : (
+                    <UserCirclePlusIcon
+                      width={ANON_AVATAR_ICON_SIZE}
+                      height={ANON_AVATAR_ICON_SIZE}
+                      color={tw.color('icon-default')}
+                      name="user-circle-plus"
+                      testID={SocialV1ViewSelectorsIDs.ANON_AVATAR}
+                    />
+                  )}
+                </SocialHeaderGlassSurface>
+              </Pressable>
+            }
+            endAccessory={
+              <SocialHeaderGlassSurface twClassName="gap-2 px-2">
+                <ButtonIcon
+                  iconName={IconName.Gift}
+                  iconProps={{ color: IconColor.IconDefault }}
+                  size={ButtonIconSize.Md}
+                  onPress={handleOpenRewards}
+                  accessibilityLabel={strings(
+                    'wallet.rewards_accessibility_label',
+                  )}
+                  testID={SocialV1ViewSelectorsIDs.REWARDS_BUTTON}
+                  twClassName="bg-transparent"
+                />
+                <ButtonIcon
+                  iconName={IconName.FeedPost}
+                  iconProps={{ color: IconColor.IconDefault }}
+                  size={ButtonIconSize.Md}
+                  onPress={handleOpenComposer}
+                  testID={SocialV1ViewSelectorsIDs.PLUS_BUTTON}
+                  twClassName="bg-transparent"
+                />
+              </SocialHeaderGlassSurface>
+            }
+            style={hasSideRail ? sideRailMargin : undefined}
+            testID={SocialV1ViewSelectorsIDs.HEADER}
+          />
+        )}
 
         {showNotificationsBanner && (
-          <Box style={{ paddingTop: headerInset }}>
-            <Box twClassName="px-4 pt-2">
+          <Box style={{ paddingTop: resolvedHeaderInset }}>
+            <Box
+              twClassName="px-4 pt-2"
+              style={hasSideRail ? sideRailMargin : undefined}
+            >
               <BannerAlert
                 severity={BannerAlertSeverity.Info}
                 description={strings(
@@ -1006,18 +1183,41 @@ const SocialV1ViewContent: React.FC = () => {
           </Box>
         )}
 
-        <Box twClassName="flex-1">
-          <TabView
-            navigationState={navigationState}
-            renderScene={renderScene}
-            renderTabBar={renderTabBar}
-            onIndexChange={changeTab}
-            onSwipeEnd={handlePagerRest}
-            initialLayout={TAB_VIEW_INITIAL_LAYOUT}
-            lazy
-            style={tw.style('flex-1')}
-          />
-        </Box>
+        <HorizontalSafeAreaRequestProvider>
+          <Box twClassName="flex-1">
+            <TabView
+              navigationState={navigationState}
+              renderScene={renderScene}
+              renderTabBar={renderTabBar}
+              onIndexChange={changeTab}
+              onSwipeEnd={handlePagerRest}
+              initialLayout={TAB_VIEW_INITIAL_LAYOUT}
+              lazy
+              style={tw.style('flex-1')}
+            />
+          </Box>
+        </HorizontalSafeAreaRequestProvider>
+
+        {/* LOCAL-DUO: Money's backdrop under the transparent native bar. */}
+        {isNativeSocialHeader ? (
+          <>
+            <SafeAreaProvider
+              style={StyleSheet.absoluteFill}
+              pointerEvents="none"
+            >
+              <NativeBarTopReporter onTop={setMeasuredNativeBarTop} />
+            </SafeAreaProvider>
+            <View
+              pointerEvents="none"
+              style={[
+                StyleSheet.absoluteFill,
+                { height: nativeHeaderInset, bottom: undefined },
+              ]}
+            >
+              <HeaderGlassBackdrop scrollDistance={scrollY} />
+            </View>
+          </>
+        ) : null}
 
         {openTab ? (
           <SocialFiltersBottomSheet
@@ -1035,6 +1235,26 @@ const SocialV1ViewContent: React.FC = () => {
     </SocialEntryOptionsProvider>
   );
 };
+
+/** LOCAL-DUO: Money's inline native title, aligned to the 16pt content edge. */
+
+/**
+ * LOCAL-DUO: reports the top safe area of the screen's own native view, which
+ * (unlike the tab-level provider) includes the status bar and the native bar.
+ */
+const NativeBarTopReporter = ({ onTop }: { onTop: (top: number) => void }) => {
+  const { top } = useSafeAreaInsets();
+  useLayoutEffect(() => {
+    onTop(top);
+  }, [onTop, top]);
+  return null;
+};
+
+/** LOCAL-DUO: no SafeAreaView side edges when the lists pad for the rail. */
+const NO_SIDE_EDGES = [] as const;
+// Tabs sit 16pt (pt-4) under the header; feed list headers open with pt-4.
+const SOCIAL_TABS_TOP_GAP = 16;
+const SOCIAL_FEED_HEADER_TOP_GAP = 16;
 
 const SocialV1View: React.FC = () => (
   <SocialLivePricesProvider>

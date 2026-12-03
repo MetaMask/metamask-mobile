@@ -77,6 +77,12 @@ import EarnRewardsPreview from '../components/EarnRewards/EarnRewardsPreview';
 import BenefitsPreview from '../components/Benefits/BenefitsPreview.tsx';
 import RewardsOptInSection from '../components/Money/RewardsOptInSection';
 import { Pressable } from 'react-native';
+import type { NativeStackHeaderItem } from '@react-navigation/native-stack';
+import { useNativeHeader } from '../../../hooks/useNativeHeader';
+import {
+  HorizontalSafeAreaPaddedProvider,
+  useHorizontalSafeAreaPadding,
+} from '../../../../util/prototypes/horizontalSafeArea';
 import Animated from 'react-native-reanimated';
 import { useOndoOutcomeToast } from '../hooks/useOndoOutcomeToast';
 import { usePerpsTradingCampaignEndedOutcomeToast } from '../hooks/usePerpsTradingCampaignEndedOutcomeToast';
@@ -266,7 +272,15 @@ const RewardsDashboard: React.FC = () => {
   const { scrollY, titleSectionHeightSv, setTitleSectionHeight, onScroll } =
     useHeaderStandardAnimated();
   const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
-  const { top: topInset } = useSafeAreaInsets();
+  const {
+    top: topInset,
+    left: sideInsetLeft,
+    right: sideInsetRight,
+  } = useSafeAreaInsets();
+  // LOCAL-DUO: rows stop at the side safe margin (the Duo rail); carousels
+  // bleed back out via HorizontalSafeAreaPaddedProvider below.
+  const horizontalSafeAreaPadding = useHorizontalSafeAreaPadding();
+  const hasSideRail = sideInsetLeft > 0 || sideInsetRight > 0;
   const { inset: headerInset, onLayout: handleHeaderLayout } =
     useHeaderGlassInset(isGlassHeader, topInset);
 
@@ -348,6 +362,85 @@ const RewardsDashboard: React.FC = () => {
       copyTradingText.copyTradingEmptyAction,
   );
 
+  // LOCAL-DUO: on the Duo (side rail) the pushed screen uses a native bar, so
+  // UIKit can move back and settings into the rail. Normal iPhones keep the
+  // JS glass header.
+  const handleSettingsPress = useCallback(
+    () => navigateToRewardsRoute(navigation, Routes.REWARDS_SETTINGS_VIEW),
+    [navigation],
+  );
+  const showVipRefereeButton = Boolean(isVipProgramEnabled && isVipReferee);
+  const showVipButton = Boolean(isVipProgramEnabled && isVipEnabled);
+  const nativeLeftItems = useCallback(
+    (): NativeStackHeaderItem[] => [
+      {
+        type: 'button',
+        label: strings('navigation.back'),
+        icon: { type: 'sfSymbol', name: 'chevron.backward' },
+        onPress: handleBackPress,
+        sharesBackground: false,
+      },
+    ],
+    [handleBackPress],
+  );
+  const nativeRightItems = useCallback((): NativeStackHeaderItem[] => {
+    const items: NativeStackHeaderItem[] = [];
+    if (showVipRefereeButton) {
+      items.push({
+        type: 'custom',
+        element: (
+          <Pressable
+            accessibilityRole="button"
+            onPress={handleVipRefereePress}
+            testID={REWARDS_VIEW_SELECTORS.VIP_REFEREE_BUTTON}
+          >
+            <VipIcon width={24} height={24} name="VipIcon" />
+          </Pressable>
+        ),
+      });
+    }
+    if (showVipButton) {
+      items.push({
+        type: 'custom',
+        element: (
+          <Pressable
+            accessibilityRole="button"
+            onPress={handleVipPress}
+            testID={REWARDS_VIEW_SELECTORS.VIP_BUTTON}
+          >
+            <VipIcon width={24} height={24} name="VipIcon" />
+          </Pressable>
+        ),
+      });
+    }
+    if (!settingsDisabled) {
+      items.push({
+        type: 'button',
+        label: '',
+        icon: { type: 'sfSymbol', name: 'gearshape' },
+        accessibilityLabel: strings('rewards.settings.title'),
+        identifier: 'rewards-header-settings',
+        onPress: handleSettingsPress,
+      });
+    }
+    return items;
+  }, [
+    handleSettingsPress,
+    handleVipPress,
+    handleVipRefereePress,
+    settingsDisabled,
+    showVipButton,
+    showVipRefereeButton,
+  ]);
+  const isDuoNativeHeader = useNativeHeader({
+    leftItems: nativeLeftItems,
+    rightItems: nativeRightItems,
+    isEnabled: isPushedScreen && hasSideRail,
+  });
+
+  // The native bar insets the scroll view itself (contentInsetAdjustment).
+  const scrollContentTopPadding = isDuoNativeHeader ? 0 : headerInset;
+
   const vipButtonStyle = isGlassHeader
     ? undefined
     : tw.style('h-8 w-8 items-center justify-center');
@@ -400,65 +493,35 @@ const RewardsDashboard: React.FC = () => {
     <ErrorBoundary navigation={navigation} view="RewardsView">
       <SafeAreaView
         // A floating header pads the status bar itself, so content scrolls under both.
-        edges={isGlassHeader ? {} : { top: 'additive' }}
+        edges={isGlassHeader || isDuoNativeHeader ? {} : { top: 'additive' }}
         style={tw.style('flex-1 bg-default')}
         testID={REWARDS_VIEW_SELECTORS.SAFE_AREA_VIEW}
       >
-        {isPushedScreen ? (
-          <HeaderStandardAnimatedGlass
-            isGlass={isGlassHeader}
-            onLayout={handleHeaderLayout}
-            includesTopInset={isGlassHeader}
-            title={strings('rewards.main_title')}
-            titleProps={{
-              onPress: handleTitlePress,
-              suppressHighlighting: true,
-              accessibilityRole: 'button',
-            }}
-            scrollY={scrollY}
-            titleSectionHeight={titleSectionHeightSv}
-            onBack={handleBackPress}
-            backButtonProps={{ testID: REWARDS_VIEW_SELECTORS.BACK_BUTTON }}
-            endAccessory={headerEndAccessory}
-          />
-        ) : (
-          <HeaderRootGlass
-            isGlass={isGlassHeader}
-            onLayout={handleHeaderLayout}
-            includesTopInset={isGlassHeader}
-            scrollY={scrollY}
-            endAccessory={headerEndAccessory}
-          >
-            <Pressable
-              accessibilityRole="header"
-              onPress={handleTitlePress}
-              testID={REWARDS_VIEW_SELECTORS.TITLE}
-            >
-              <Text variant={TextVariant.HeadingLg}>
-                {strings('rewards.main_title')}
-              </Text>
-            </Pressable>
-          </HeaderRootGlass>
-        )}
-        <Animated.ScrollView
-          onScroll={onScroll}
-          scrollEventThrottle={16}
-          showsVerticalScrollIndicator={false}
-          style={tw.style('flex-1')}
-          contentContainerStyle={[
-            tw.style(`pb-[${floatingTabBarInset}px]`),
-            { paddingTop: headerInset },
-          ]}
-        >
-          {/* Pushed only: the large title lives in the content and collapses
-              into the header on scroll, as on Activity and the home redesign.
-              As a tab it stays in HeaderRoot, unchanged. */}
-          {isPushedScreen ? (
-            <Box
-              twClassName="px-4 pt-3 pb-3"
-              onLayout={(event) =>
-                setTitleSectionHeight(event.nativeEvent.layout.height)
-              }
+        {!isDuoNativeHeader &&
+          (isPushedScreen ? (
+            <HeaderStandardAnimatedGlass
+              isGlass={isGlassHeader}
+              onLayout={handleHeaderLayout}
+              includesTopInset={isGlassHeader}
+              title={strings('rewards.main_title')}
+              titleProps={{
+                onPress: handleTitlePress,
+                suppressHighlighting: true,
+                accessibilityRole: 'button',
+              }}
+              scrollY={scrollY}
+              titleSectionHeight={titleSectionHeightSv}
+              onBack={handleBackPress}
+              backButtonProps={{ testID: REWARDS_VIEW_SELECTORS.BACK_BUTTON }}
+              endAccessory={headerEndAccessory}
+            />
+          ) : (
+            <HeaderRootGlass
+              isGlass={isGlassHeader}
+              onLayout={handleHeaderLayout}
+              includesTopInset={isGlassHeader}
+              scrollY={scrollY}
+              endAccessory={headerEndAccessory}
             >
               <Pressable
                 accessibilityRole="header"
@@ -469,62 +532,99 @@ const RewardsDashboard: React.FC = () => {
                   {strings('rewards.main_title')}
                 </Text>
               </Pressable>
-            </Box>
-          ) : null}
-          <Box twClassName="gap-3">
-            {subscriptionId ? (
-              <CampaignsPreview />
-            ) : (
-              <RewardsOptInSection
-                localizedText={{
-                  invitedOptInDescription:
-                    referralMe?.localized_text.invitedOptInDescription ||
-                    strings('rewards.onboarding.description'),
-                  invitedOptInAction:
-                    referralMe?.localized_text.invitedOptInAction ||
-                    strings('rewards.campaign.opt_in_cta'),
-                  invitedOptInLegal:
-                    referralMe?.localized_text.invitedOptInLegal,
-                }}
-              />
-            )}
-            {showCopyTrading && copyTradingText ? (
-              <Box testID={REWARDS_VIEW_SELECTORS.COPY_TRADING_SECTION}>
-                <SectionHeader
-                  title={copyTradingText.tradingCommissionsSection}
-                />
-                <Box twClassName="items-center px-4 py-4">
-                  <TabEmptyState
-                    icon={
-                      <AvatarIcon
-                        iconName={IconName.People}
-                        size={AvatarIconSize.Xl}
-                        severity={AvatarIconSeverity.Neutral}
-                        iconProps={{ color: IconColor.IconDefault }}
-                      />
-                    }
-                    description={copyTradingText.copyTradingEmptyDescription}
-                    descriptionProps={{
-                      variant: TextVariant.BodyMd,
-                      color: TextColor.TextAlternative,
-                    }}
-                    actionButtonText={copyTradingText.copyTradingEmptyAction}
-                    actionButtonProps={{
-                      variant: ButtonVariant.Primary,
-                      size: ButtonSize.Lg,
-                      twClassName: 'mt-3 self-stretch',
-                      testID: REWARDS_VIEW_SELECTORS.COPY_TRADING_ACTION,
-                    }}
-                    onAction={openComposerPress}
-                    testID={REWARDS_VIEW_SELECTORS.COPY_TRADING_EMPTY}
-                  />
-                </Box>
+            </HeaderRootGlass>
+          ))}
+        <Animated.ScrollView
+          onScroll={onScroll}
+          scrollEventThrottle={16}
+          showsVerticalScrollIndicator={false}
+          style={tw.style('flex-1')}
+          contentInsetAdjustmentBehavior={
+            isDuoNativeHeader ? 'automatic' : undefined
+          }
+          contentContainerStyle={[
+            tw.style(`pb-[${floatingTabBarInset}px]`),
+            { paddingTop: scrollContentTopPadding },
+            horizontalSafeAreaPadding,
+          ]}
+        >
+          <HorizontalSafeAreaPaddedProvider>
+            {/* Pushed only: the large title lives in the content and collapses
+              into the header on scroll, as on Activity and the home redesign.
+              As a tab it stays in HeaderRoot, unchanged. */}
+            {isPushedScreen ? (
+              <Box
+                twClassName="px-4 pt-3 pb-3"
+                onLayout={(event) =>
+                  setTitleSectionHeight(event.nativeEvent.layout.height)
+                }
+              >
+                <Pressable
+                  accessibilityRole="header"
+                  onPress={handleTitlePress}
+                  testID={REWARDS_VIEW_SELECTORS.TITLE}
+                >
+                  <Text variant={TextVariant.HeadingLg}>
+                    {strings('rewards.main_title')}
+                  </Text>
+                </Pressable>
               </Box>
-            ) : (
-              <EarnRewardsPreview />
-            )}
-            {subscriptionId ? <BenefitsPreview /> : null}
-          </Box>
+            ) : null}
+            <Box twClassName="gap-3">
+              {subscriptionId ? (
+                <CampaignsPreview />
+              ) : (
+                <RewardsOptInSection
+                  localizedText={{
+                    invitedOptInDescription:
+                      referralMe?.localized_text.invitedOptInDescription ||
+                      strings('rewards.onboarding.description'),
+                    invitedOptInAction:
+                      referralMe?.localized_text.invitedOptInAction ||
+                      strings('rewards.campaign.opt_in_cta'),
+                    invitedOptInLegal:
+                      referralMe?.localized_text.invitedOptInLegal,
+                  }}
+                />
+              )}
+              {showCopyTrading && copyTradingText ? (
+                <Box testID={REWARDS_VIEW_SELECTORS.COPY_TRADING_SECTION}>
+                  <SectionHeader
+                    title={copyTradingText.tradingCommissionsSection}
+                  />
+                  <Box twClassName="items-center px-4 py-4">
+                    <TabEmptyState
+                      icon={
+                        <AvatarIcon
+                          iconName={IconName.People}
+                          size={AvatarIconSize.Xl}
+                          severity={AvatarIconSeverity.Neutral}
+                          iconProps={{ color: IconColor.IconDefault }}
+                        />
+                      }
+                      description={copyTradingText.copyTradingEmptyDescription}
+                      descriptionProps={{
+                        variant: TextVariant.BodyMd,
+                        color: TextColor.TextAlternative,
+                      }}
+                      actionButtonText={copyTradingText.copyTradingEmptyAction}
+                      actionButtonProps={{
+                        variant: ButtonVariant.Primary,
+                        size: ButtonSize.Lg,
+                        twClassName: 'mt-3 self-stretch',
+                        testID: REWARDS_VIEW_SELECTORS.COPY_TRADING_ACTION,
+                      }}
+                      onAction={openComposerPress}
+                      testID={REWARDS_VIEW_SELECTORS.COPY_TRADING_EMPTY}
+                    />
+                  </Box>
+                </Box>
+              ) : (
+                <EarnRewardsPreview />
+              )}
+              {subscriptionId ? <BenefitsPreview /> : null}
+            </Box>
+          </HorizontalSafeAreaPaddedProvider>
         </Animated.ScrollView>
       </SafeAreaView>
     </ErrorBoundary>

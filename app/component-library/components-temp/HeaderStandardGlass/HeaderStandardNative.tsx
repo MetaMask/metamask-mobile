@@ -36,6 +36,8 @@ interface NativeBarProps {
 export interface HeaderStandardNativeProps extends NativeBarProps {
   /** The JS header, shown when the native bar can't be used. */
   fallback: React.ReactElement;
+  /** LOCAL-DUO: use the native bar even with `glassHeaders` off. */
+  ignoresGlassFlag?: boolean;
 }
 
 /**
@@ -135,9 +137,10 @@ const NativeBar = ({
  */
 const HeaderStandardNative = ({
   fallback,
+  ignoresGlassFlag = false,
   ...props
 }: HeaderStandardNativeProps) => {
-  const isEnabled = useSelector(selectGlassHeadersEnabled);
+  const isEnabled = useSelector(selectGlassHeadersEnabled) || ignoresGlassFlag;
   const navigation = useContext(NavigationContext);
 
   if (!isEnabled || navigation?.getState()?.type !== 'stack') {

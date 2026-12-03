@@ -4,6 +4,8 @@ import {
   OrientationLock,
 } from 'expo-screen-orientation';
 import Logger from '../../util/Logger';
+// LOCAL-DUO
+import { getIsUnfoldedLayoutLatched } from '../../util/prototypes/horizontalSafeArea';
 
 /**
  * ScreenOrientationService provides centralized control over screen orientation.
@@ -30,6 +32,15 @@ export class ScreenOrientationService {
    */
   static async lockToPortrait(): Promise<void> {
     try {
+      // LOCAL-DUO: the iPhone Duo prototype rotates freely (portrait and both
+      // landscapes, not upside down: the Info.plist / default mask). Every
+      // portrait lock in the app goes through here (app start in Root, and
+      // the Perps fullscreen chart's cleanup), so skipping it covers them all.
+      if (getIsUnfoldedLayoutLatched()) {
+        await unlockAsync();
+        this.isLocked = false;
+        return;
+      }
       await lockAsync(OrientationLock.PORTRAIT_UP);
       this.isLocked = true;
     } catch (error) {

@@ -11,11 +11,20 @@ import {
 import { strings } from '../../../../../../locales/i18n';
 import { useNativeHeader } from '../../../../hooks/useNativeHeader';
 import { MoneyHeaderTestIds } from './MoneyHeader.testIds';
+// LOCAL-DUO
+import { DuoNativeTitle } from '../../../../../util/prototypes/duoNativeHeader';
+import { useIsDuoLayout } from '../../../../../util/prototypes/horizontalSafeArea';
 
 export interface MoneyNativeHeaderParams {
   onMenuPress: () => void;
   onBack?: () => void;
   isEnabled: boolean;
+  /**
+   * LOCAL-DUO: use a plain native bar button for the menu. UIKit moves
+   * native bar buttons into the iPhone Duo's side rail; a custom item stays
+   * in the bar.
+   */
+  usesNativeMenuButton?: boolean;
 }
 
 const MONEY_TITLE_SCREEN_INSET = 16;
@@ -66,7 +75,11 @@ export const useMoneyNativeHeader = ({
   onMenuPress,
   onBack,
   isEnabled,
+  usesNativeMenuButton = false,
 }: MoneyNativeHeaderParams): boolean => {
+  // LOCAL-DUO: same fixed-margin title as Social and Explore, so tab titles
+  // match exactly and don't jitter on tab switches.
+  const isDuoLayout = useIsDuoLayout();
   const leftItems = useCallback((): NativeStackHeaderItem[] => {
     const titleItem: NativeStackHeaderItem = {
       type: 'custom',
@@ -75,7 +88,14 @@ export const useMoneyNativeHeader = ({
         // UIKit's leading bar-item inset varies by device width. Measure the
         // root title and move it to the screen's 16pt content inset. A pushed
         // screen keeps the system inset so the title clears the back button.
-        <MoneyNativeTitle alignToScreenEdge={!onBack} />
+        isDuoLayout && !onBack ? (
+          <DuoNativeTitle
+            title={strings('money.title')}
+            testID={MoneyHeaderTestIds.TITLE}
+          />
+        ) : (
+          <MoneyNativeTitle alignToScreenEdge={!onBack} />
+        )
       ),
     };
     if (!onBack) {
@@ -91,26 +111,35 @@ export const useMoneyNativeHeader = ({
       },
       titleItem,
     ];
-  }, [onBack]);
+  }, [isDuoLayout, onBack]);
 
   const rightItems = useCallback(
     (): NativeStackHeaderItem[] => [
-      {
-        type: 'custom',
-        element: (
-          <Box twClassName="px-1">
-            <ButtonIcon
-              iconName={IconName.MoreVertical}
-              onPress={onMenuPress}
-              accessibilityLabel="Menu"
-              testID={MoneyHeaderTestIds.MENU_BUTTON}
-              twClassName="bg-transparent"
-            />
-          </Box>
-        ),
-      },
+      usesNativeMenuButton
+        ? {
+            type: 'button',
+            label: '',
+            icon: { type: 'sfSymbol', name: 'ellipsis' },
+            accessibilityLabel: 'Menu',
+            identifier: 'money-header-menu',
+            onPress: onMenuPress,
+          }
+        : {
+            type: 'custom',
+            element: (
+              <Box twClassName="px-1">
+                <ButtonIcon
+                  iconName={IconName.MoreVertical}
+                  onPress={onMenuPress}
+                  accessibilityLabel="Menu"
+                  testID={MoneyHeaderTestIds.MENU_BUTTON}
+                  twClassName="bg-transparent"
+                />
+              </Box>
+            ),
+          },
     ],
-    [onMenuPress],
+    [onMenuPress, usesNativeMenuButton],
   );
 
   return useNativeHeader({

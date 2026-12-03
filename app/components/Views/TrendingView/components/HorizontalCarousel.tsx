@@ -3,6 +3,8 @@ import { Dimensions } from 'react-native';
 import { Box, BoxBorderColor } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { FlashList, FlashListRef, ListRenderItem } from '@shopify/flash-list';
+// LOCAL-DUO
+import { useHorizontalSafeAreaBleed } from '../../../../util/prototypes/horizontalSafeArea';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const CARD_WIDTH = SCREEN_WIDTH * 0.8;
@@ -35,6 +37,8 @@ function HorizontalCarousel<T>({
   testID,
 }: HorizontalCarouselProps<T>) {
   const tw = useTailwind();
+  // LOCAL-DUO: bleed to the screen edges, first/last item on the safe margin.
+  const { bleedStyle, contentPadding } = useHorizontalSafeAreaBleed();
   const flashListRef = useRef<FlashListRef<T | undefined>>(null);
 
   const skeletonData = useMemo(
@@ -69,7 +73,8 @@ function HorizontalCarousel<T>({
           </Box>
         );
       }}
-      contentContainerStyle={tw.style('px-4')}
+      style={bleedStyle}
+      contentContainerStyle={{ ...tw.style('px-4'), ...contentPadding }}
       keyExtractor={
         isLoading
           ? (_, index) => `${idPrefix}-skeleton-${index}`

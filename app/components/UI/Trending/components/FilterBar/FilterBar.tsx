@@ -6,6 +6,8 @@ import {
   SelectButton,
   SelectButtonVariant,
 } from '@metamask/design-system-react-native';
+// LOCAL-DUO
+import { useHorizontalSafeAreaBleed } from '../../../../../util/prototypes/horizontalSafeArea';
 
 export interface FilterButtonProps {
   testID: string;
@@ -81,16 +83,19 @@ const FilterBar: React.FC<FilterBarProps> = ({
   networkTestID = 'all-networks-button',
 }) => {
   const tw = useTailwind();
+  // LOCAL-DUO: bleed to the screen edges, first/last item on the safe margin.
+  const { bleedStyle, contentPadding } = useHorizontalSafeAreaBleed();
 
   return (
     <ScrollView
       horizontal
       showsHorizontalScrollIndicator={false}
       keyboardShouldPersistTaps="handled"
-      style={tw`flex-grow-0`}
-      contentContainerStyle={tw.style(
-        'flex-grow-0 flex-row items-center gap-2 px-4 pb-4',
-      )}
+      style={[tw`flex-grow-0`, bleedStyle]}
+      contentContainerStyle={[
+        tw.style('flex-grow-0 flex-row items-center gap-2 px-4 pb-4'),
+        contentPadding,
+      ]}
     >
       <FilterButton
         testID={priceChangeTestID}

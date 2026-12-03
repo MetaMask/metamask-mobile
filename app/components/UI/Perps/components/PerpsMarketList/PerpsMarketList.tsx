@@ -63,6 +63,7 @@ const PerpsMarketList: React.FC<PerpsMarketListProps> = ({
   scrollResetKey,
   refreshControl,
   testID = 'perps-market-list',
+  onScroll,
 }) => {
   const { styles } = useStyles(styleSheet, {});
 
@@ -185,6 +186,9 @@ const PerpsMarketList: React.FC<PerpsMarketListProps> = ({
       // insertions for it to protect against.
       maintainVisibleContentPosition={{ disabled: true }}
       refreshControl={refreshControl}
+      // LOCAL-DUO
+      onScroll={onScroll}
+      scrollEventThrottle={onScroll ? 16 : undefined}
       removeClippedSubviews
       showsVerticalScrollIndicator={false}
       testID={testID}

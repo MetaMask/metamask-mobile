@@ -12,6 +12,7 @@ import React, {
 import { RefreshControl } from 'react-native';
 import { useSelector } from 'react-redux';
 import { useFloatingTabBarInset } from '../../../../component-library/components/Navigation/TabBarFloating';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MetaMetricsEvents } from '../../../../core/Analytics';
 import type { RootStackParamList } from '../../../../core/NavigationService/types';
 import { selectSocialLeaderboardPerpsEnabled } from '../../../../selectors/featureFlagController/socialLeaderboard';
@@ -48,6 +49,11 @@ import {
   type SocialShellFilters,
 } from './filters';
 import type { SocialPerformanceContext } from '../../../../util/social/socialPerformance';
+// LOCAL-DUO
+import {
+  HorizontalSafeAreaPaddedProvider,
+  useRequestedHorizontalSafeAreaPadding,
+} from '../../../../util/prototypes/horizontalSafeArea';
 
 const { Interaction, Screen, Tab } = SocialEvent;
 /** Keeps the refresh spinner up long enough to read as a refresh. */
@@ -104,6 +110,13 @@ const LeaderboardShellTabPage: React.FC<LeaderboardShellTabPageProps> = ({
   const tw = useTailwind();
   const { colors } = useTheme();
   const floatingTabBarInset = useFloatingTabBarInset();
+  // LOCAL-DUO: side-rail padding and bottom inset, Social tab on the Duo only.
+  const { padding: horizontalSafeAreaPadding, isPadded: isSafeAreaPadded } =
+    useRequestedHorizontalSafeAreaPadding();
+  const { bottom: bottomSafeAreaInset } = useSafeAreaInsets();
+  const bottomBarInset = isSafeAreaPadded
+    ? bottomSafeAreaInset
+    : floatingTabBarInset;
   const route = useRoute<RouteProp<RootStackParamList, 'SocialV0View'>>();
   const analyticsSource = getSocialEventSource(route.params?.source);
   const isPerpsEnabled = useSelector(selectSocialLeaderboardPerpsEnabled);
@@ -207,72 +220,75 @@ const LeaderboardShellTabPage: React.FC<LeaderboardShellTabPageProps> = ({
   const listTopPadding = 16 + contentTopInset;
 
   return (
-    <Box twClassName="flex-1 bg-default" testID={containerTestID}>
-      {hasBeenActive && (
-        <>
-          <SocialFeedSurfaceProvider showMockedFields>
-            <SocialLeaderboard
-              ref={leaderboardRef}
-              source={source}
-              location="social_leaderboard"
-              filters={filters}
-              showViewerRow
-              filteredEmpty={isFilterActive}
-              onClearFilters={onClearFilters}
-              emptyClassName="-mt-4"
-              onOutcomeChange={setScreenOutcome}
-              performance={performance}
-              requireSocialProfile
-              virtualizedListProps={{
-                style: tw.style('flex-1'),
-                showsVerticalScrollIndicator: false,
-                contentContainerStyle: [
-                  tw.style(`pt-4 pb-[${24 + floatingTabBarInset}px]`),
-                  contentTopInset > 0
-                    ? { paddingTop: listTopPadding }
-                    : undefined,
-                ],
-                onScroll,
-                scrollEventThrottle: 16,
-                testID: TopTradersViewSelectorsIDs.TRADER_LIST,
-                refreshControl: (
-                  <RefreshControl
-                    colors={[colors.primary.default]}
-                    tintColor={colors.icon.default}
-                    refreshing={refreshing}
-                    onRefresh={handleRefresh}
-                    progressViewOffset={listTopPadding}
-                  />
-                ),
-                listHeaderComponent: (
-                  <SocialTabFilterBar
-                    onOpenFilters={onOpenFilters}
-                    isFilterActive={isFilterActive}
-                    filterTestID={TopTradersViewSelectorsIDs.FILTER_BUTTON}
-                    testID={TopTradersViewSelectorsIDs.FILTER_BAR}
-                    twClassName="px-4 pb-4"
-                  >
-                    {isPerpsEnabled ? (
-                      <TypeFilterSelector
-                        value={selectedType}
-                        onPress={openTypeSheet}
-                        testID={TopTradersViewSelectorsIDs.TYPE_SELECTOR}
-                      />
-                    ) : null}
-                  </SocialTabFilterBar>
-                ),
-              }}
+    <HorizontalSafeAreaPaddedProvider value={isSafeAreaPadded}>
+      <Box twClassName="flex-1 bg-default" testID={containerTestID}>
+        {hasBeenActive && (
+          <>
+            <SocialFeedSurfaceProvider showMockedFields>
+              <SocialLeaderboard
+                ref={leaderboardRef}
+                source={source}
+                location="social_leaderboard"
+                filters={filters}
+                showViewerRow
+                filteredEmpty={isFilterActive}
+                onClearFilters={onClearFilters}
+                emptyClassName="-mt-4"
+                onOutcomeChange={setScreenOutcome}
+                performance={performance}
+                requireSocialProfile
+                virtualizedListProps={{
+                  style: tw.style('flex-1'),
+                  showsVerticalScrollIndicator: false,
+                  contentContainerStyle: [
+                    tw.style(`pt-4 pb-[${24 + bottomBarInset}px]`),
+                    horizontalSafeAreaPadding,
+                    contentTopInset > 0
+                      ? { paddingTop: listTopPadding }
+                      : undefined,
+                  ],
+                  onScroll,
+                  scrollEventThrottle: 16,
+                  testID: TopTradersViewSelectorsIDs.TRADER_LIST,
+                  refreshControl: (
+                    <RefreshControl
+                      colors={[colors.primary.default]}
+                      tintColor={colors.icon.default}
+                      refreshing={refreshing}
+                      onRefresh={handleRefresh}
+                      progressViewOffset={listTopPadding}
+                    />
+                  ),
+                  listHeaderComponent: (
+                    <SocialTabFilterBar
+                      onOpenFilters={onOpenFilters}
+                      isFilterActive={isFilterActive}
+                      filterTestID={TopTradersViewSelectorsIDs.FILTER_BUTTON}
+                      testID={TopTradersViewSelectorsIDs.FILTER_BAR}
+                      twClassName="px-4 pb-4"
+                    >
+                      {isPerpsEnabled ? (
+                        <TypeFilterSelector
+                          value={selectedType}
+                          onPress={openTypeSheet}
+                          testID={TopTradersViewSelectorsIDs.TYPE_SELECTOR}
+                        />
+                      ) : null}
+                    </SocialTabFilterBar>
+                  ),
+                }}
+              />
+            </SocialFeedSurfaceProvider>
+            <TypeFilterSheet
+              isOpen={isTypeSheetOpen}
+              value={selectedType}
+              onChange={handleTypeChange}
+              onClose={closeTypeSheet}
             />
-          </SocialFeedSurfaceProvider>
-          <TypeFilterSheet
-            isOpen={isTypeSheetOpen}
-            value={selectedType}
-            onChange={handleTypeChange}
-            onClose={closeTypeSheet}
-          />
-        </>
-      )}
-    </Box>
+          </>
+        )}
+      </Box>
+    </HorizontalSafeAreaPaddedProvider>
   );
 };
 

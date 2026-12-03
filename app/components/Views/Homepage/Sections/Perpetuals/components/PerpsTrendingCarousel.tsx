@@ -7,6 +7,8 @@ import PerpsMarketTileCard, {
   type PerpsTileDeviceTiers,
 } from './PerpsMarketTileCard';
 import ViewMoreCard from '../../../components/ViewMoreCard';
+// LOCAL-DUO
+import { useHorizontalSafeAreaBleed } from '../../../../../../util/prototypes/horizontalSafeArea';
 
 export interface PerpsTrendingCarouselProps {
   markets: PerpsMarketDataWithVolumeNumber[];
@@ -26,6 +28,8 @@ const PerpsTrendingCarousel = ({
   deviceCapability,
 }: PerpsTrendingCarouselProps) => {
   const tw = useTailwind();
+  // LOCAL-DUO: bleed to the screen edges, first/last item on the safe margin.
+  const { bleedStyle, contentPadding } = useHorizontalSafeAreaBleed();
   if (markets.length === 0) {
     return null;
   }
@@ -34,7 +38,8 @@ const PerpsTrendingCarousel = ({
     <ScrollView
       horizontal
       showsHorizontalScrollIndicator={false}
-      contentContainerStyle={tw.style('px-4 gap-3')}
+      style={bleedStyle}
+      contentContainerStyle={[tw.style('px-4 gap-3'), contentPadding]}
       testID="homepage-trending-perps-carousel"
     >
       {markets.map((market) => (

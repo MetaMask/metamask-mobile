@@ -6,6 +6,8 @@ import type { HomePack } from '../types/packs';
 import { PackTile, packTileWidth } from './PackTile';
 import { PackTileSkeleton } from './PackTileSkeleton';
 import { collectiblesTestIds } from '../Collectibles.testIds';
+// LOCAL-DUO
+import { useHorizontalSafeAreaBleed } from '../../../../util/prototypes/horizontalSafeArea';
 
 // Keep in sync with the `w-4` separator below.
 const tileGap = 16;
@@ -42,6 +44,8 @@ interface Props {
 
 export function CollectiblesCarousel({ packs }: Props) {
   const tw = useTailwind();
+  // LOCAL-DUO: bleed to the screen edges, first/last item on the safe margin.
+  const { bleedStyle, contentPadding } = useHorizontalSafeAreaBleed();
   return (
     <FlashList
       horizontal
@@ -52,7 +56,8 @@ export function CollectiblesCarousel({ packs }: Props) {
       snapToInterval={packTileWidth + tileGap}
       decelerationRate="fast"
       showsHorizontalScrollIndicator={false}
-      contentContainerStyle={tw.style('px-4 pt-2')}
+      style={bleedStyle}
+      contentContainerStyle={{ ...tw.style('px-4 pt-2'), ...contentPadding }}
       testID={collectiblesTestIds.carousel}
     />
   );

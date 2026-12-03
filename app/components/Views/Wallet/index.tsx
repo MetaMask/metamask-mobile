@@ -2,6 +2,7 @@ import { AccountGroupId } from '@metamask/account-api';
 import type { Theme } from '@metamask/design-tokens';
 import React, {
   useCallback,
+  useContext,
   useEffect,
   useMemo,
   useRef,
@@ -61,6 +62,9 @@ import WalletHeaderAccountPickerRow from './components/WalletHeader/WalletHeader
 import WalletHeaderCompact from './components/WalletHeader/WalletHeaderCompact';
 import { useWalletHeaderNativeHeader } from './components/WalletHeader/useWalletHeaderNativeHeader';
 import { NATIVE_HEADER_BAR_HEIGHT } from '../../hooks/useNativeHeader';
+// LOCAL-DUO: transitive dep of react-navigation; local spike only.
+// eslint-disable-next-line import-x/no-extraneous-dependencies
+import { HeaderHeightContext } from '@react-navigation/elements';
 import HomepageSearchReturnTransition from './components/HomepageSearchReturnTransition/HomepageSearchReturnTransition';
 import { AnalyticsEventBuilder } from '../../../util/analytics/AnalyticsEventBuilder';
 import {
@@ -95,6 +99,7 @@ import { WalletViewSelectorsIDs } from './WalletView.testIds';
 import { useIsGlassSurfaceEnabled } from '../../hooks/useIsGlassSurfaceEnabled';
 import { selectHomeBrandRefreshSurfacesEnabled } from '../../../selectors/featureFlagController/homeBrandRefreshSurfaces';
 import { useFloatingTabBarInset } from '../../../component-library/components/Navigation/TabBarFloating';
+import useIsNativeTabBar from '../../Nav/Main/HomeTabs/useIsNativeTabBar';
 import { useAnalytics } from '../../../components/hooks/useAnalytics/useAnalytics';
 import Routes from '../../../constants/navigation/Routes';
 import { MetaMetricsEvents } from '../../../core/Analytics';
@@ -211,6 +216,12 @@ import { usePna25BottomSheet } from '../../hooks/usePna25BottomSheet';
 import { useSafeChains } from '../../hooks/useSafeChains';
 import { useNetworkEnablement } from '../../hooks/useNetworkEnablement/useNetworkEnablement';
 import { useHomeGrowthBanner } from './hooks/useHomeGrowthBanner';
+// LOCAL-DUO
+import {
+  HorizontalSafeAreaPaddedProvider,
+  useHorizontalSafeAreaPadding,
+  useIsDuoLayout,
+} from '../../../util/prototypes/horizontalSafeArea';
 
 // Extra space under the account pill. The 40px capsule is already centered
 // in the 56px bar, which leaves 8px, so 16px here makes a 24px gap.
@@ -919,6 +930,16 @@ const Wallet = ({
     [isSearchHeaderEnabled, navigation],
   );
 
+  // LOCAL-DUO: on the iPhone Duo the social header goes native too, so UIKit
+  // can put its trailing buttons in the rail (outer display) or the bar
+  // (inner display). Off on normal iPhones.
+  // The inner (unfolded) display has no rail, so a rail test left it on the
+  // JS header, drawn below the empty native bar. Use the Duo shape instead,
+  // live with the window size so folding/unfolding mid-run follows.
+  const isDuoLayout = useIsDuoLayout();
+  const isDuoSocialNativeHeader =
+    isDuoLayout && isInterimHeader && isSocialHeader;
+
   // iOS 26 only; elsewhere the JS `WalletHeader` renders the interim layout.
   const isNativeHeader = useWalletHeaderNativeHeader({
     displayName,
@@ -927,10 +948,11 @@ const Wallet = ({
     handleSearchPress,
     handleHamburgerPress,
     touchAreaSlop,
+    isSocialLayout: isDuoSocialNativeHeader,
+    handleRewardsPress,
     isEnabled:
-      isInterimHeader &&
-      !isSocialHeader &&
-      !isSearchHeaderEnabled &&
+      ((isInterimHeader && !isSocialHeader && !isSearchHeaderEnabled) ||
+        isDuoSocialNativeHeader) &&
       Boolean(selectedInternalAccount),
   });
   const safeAreaInsets = useSafeAreaInsets();
@@ -949,6 +971,17 @@ const Wallet = ({
       ? FLOATING_HEADER_BALANCE_TOP_GAP
       : 0);
   const viewportTopInset = nativeHeaderInset + floatingHeaderInset;
+  // LOCAL-DUO: on the Duo the automatic content inset didn't clear the bar, so
+  // the first section started behind it. Pad by the measured native header
+  // height instead (scroll inset adjustment off), so content starts below the
+  // bar and still scrolls under it.
+  const walletNavHeaderHeight = useContext(HeaderHeightContext) ?? 0;
+  const isDuoPaddedNativeHeader = isNativeHeader && isDuoLayout;
+  const duoNativeHeaderTop = isDuoPaddedNativeHeader
+    ? walletNavHeaderHeight > 0
+      ? walletNavHeaderHeight
+      : nativeHeaderInset
+    : 0;
 
   // Listen for scroll-to-token events (e.g., after claiming mUSD rewards)
   // This handles scrolling in the homepage .map() mode where TokenList can't scroll directly
@@ -979,6 +1012,14 @@ const Wallet = ({
   }, [navigation]);
 
   const floatingTabBarInset = useFloatingTabBarInset();
+  // LOCAL-DUO: rows stop at the side safe margins; carousels bleed back out.
+  const horizontalSafeAreaPadding = useHorizontalSafeAreaPadding();
+  const isNativeTabBar = useIsNativeTabBar();
+  // Inside a native tab the bottom inset already includes the tab bar (and
+  // drops it when UIKit moves the bar into the side rail).
+  const bottomBarInset = isNativeTabBar
+    ? safeAreaInsets.bottom
+    : floatingTabBarInset;
 
   const scrollViewContentStyle = useMemo(
     () => [
@@ -987,11 +1028,18 @@ const Wallet = ({
         flex: undefined,
         flexGrow: 0,
         overflow: 'visible' as const,
-        paddingBottom: floatingTabBarInset,
-        paddingTop: contentPaddingTop,
+        paddingBottom: bottomBarInset,
+        paddingTop: contentPaddingTop + duoNativeHeaderTop,
       },
+      horizontalSafeAreaPadding,
     ],
-    [styles.wrapper, floatingTabBarInset, contentPaddingTop],
+    [
+      styles.wrapper,
+      bottomBarInset,
+      contentPaddingTop,
+      duoNativeHeaderTop,
+      horizontalSafeAreaPadding,
+    ],
   );
 
   const handleRefresh = useCallback(async () => {
@@ -1112,18 +1160,22 @@ const Wallet = ({
   const showHeaderAccountPickerRow =
     isSocialV1Enabled &&
     isNativeHeader &&
+    // LOCAL-DUO: the Duo social bar already carries the picker on the left.
+    !isDuoSocialNativeHeader &&
     !isCompactHeader &&
     Boolean(selectedInternalAccount);
 
   // The native bar is a transparent overlay, so the row clears it itself.
   const renderHeaderAccountPickerRow = () =>
     showHeaderAccountPickerRow ? (
-      <WalletHeaderAccountPickerRow
-        displayName={displayName}
-        onPress={handleHeaderAccountPickerPress}
-        hitSlop={touchAreaSlop}
-        style={{ paddingTop: nativeHeaderInset }}
-      />
+      <View style={horizontalSafeAreaPadding}>
+        <WalletHeaderAccountPickerRow
+          displayName={displayName}
+          onPress={handleHeaderAccountPickerPress}
+          hitSlop={touchAreaSlop}
+          style={{ paddingTop: nativeHeaderInset }}
+        />
+      </View>
     ) : null;
 
   const handleBannerError = useCallback(() => {
@@ -1360,29 +1412,33 @@ const Wallet = ({
                 <MoneyDepositBrazeCampaignObserver />
               )}
               {isNativeHeader ? null : isCompactHeader ? (
-                <WalletHeaderCompact
-                  accountAddress={selectedInternalAccount.address}
-                  avatarAccountType={avatarAccountType}
-                  displayName={displayName}
-                  handleRewardsPress={handleRewardsPress}
-                  handleAccountHubPress={handleAccountHubPress}
-                  handleSearchPress={
-                    isHeaderSearchEnabled || isSearchHeaderEnabled
-                      ? handleSearchPress
-                      : undefined
-                  }
-                  useSearchHeaderLayout={isSearchHeaderEnabled}
-                  isSearchReturnTransitionActive={Boolean(
-                    homepageSearchReturnTransition,
-                  )}
-                  showSearchPastePill={showPastePill}
-                  handleSearchPastePress={handlePastePress}
-                  touchAreaSlop={touchAreaSlop}
-                  scrollY={homepageScrollY}
-                  titleSectionHeight={accountNameSectionBottom}
-                />
+                <View style={horizontalSafeAreaPadding}>
+                  <WalletHeaderCompact
+                    accountAddress={selectedInternalAccount.address}
+                    avatarAccountType={avatarAccountType}
+                    displayName={displayName}
+                    handleRewardsPress={handleRewardsPress}
+                    handleAccountHubPress={handleAccountHubPress}
+                    handleSearchPress={
+                      isHeaderSearchEnabled || isSearchHeaderEnabled
+                        ? handleSearchPress
+                        : undefined
+                    }
+                    useSearchHeaderLayout={isSearchHeaderEnabled}
+                    isSearchReturnTransitionActive={Boolean(
+                      homepageSearchReturnTransition,
+                    )}
+                    showSearchPastePill={showPastePill}
+                    handleSearchPastePress={handlePastePress}
+                    touchAreaSlop={touchAreaSlop}
+                    scrollY={homepageScrollY}
+                    titleSectionHeight={accountNameSectionBottom}
+                  />
+                </View>
               ) : isFloatingJsHeader ? null : (
-                renderWalletHeader()
+                <View style={horizontalSafeAreaPadding}>
+                  {renderWalletHeader()}
+                </View>
               )}
 
               <View
@@ -1404,7 +1460,9 @@ const Wallet = ({
                     scrollDistance={homepageScrollY}
                     testID={WalletViewSelectorsIDs.WALLET_FLOATING_HEADER}
                   >
-                    {renderWalletHeader()}
+                    <View style={horizontalSafeAreaPadding}>
+                      {renderWalletHeader()}
+                    </View>
                   </HeaderGlass>
                 )}
                 {isFocused && <AssetPollingProvider chainIds={evmChainIds} />}
@@ -1419,7 +1477,9 @@ const Wallet = ({
                     refreshing={refreshing}
                     onRefresh={handleRefresh}
                     indicatorTopInset={viewportTopInset}
-                    refreshControlTopInset={floatingHeaderInset}
+                    refreshControlTopInset={
+                      floatingHeaderInset + duoNativeHeaderTop
+                    }
                     indicatorBottomInset={
                       isFloatingJsHeader || isNativeHeader
                         ? FLOATING_HEADER_BALANCE_TOP_GAP
@@ -1427,22 +1487,26 @@ const Wallet = ({
                     }
                     scrollViewProps={{
                       testID: WalletViewSelectorsIDs.WALLET_SCROLL_VIEW,
-                      contentInsetAdjustmentBehavior: isNativeHeader
-                        ? 'automatic'
-                        : undefined,
+                      contentInsetAdjustmentBehavior: isDuoPaddedNativeHeader
+                        ? 'never'
+                        : isNativeHeader
+                          ? 'automatic'
+                          : undefined,
                       contentContainerStyle: scrollViewContentStyle,
                       showsVerticalScrollIndicator: false,
                       onScroll: handleHomepageScroll,
                       scrollEventThrottle: 16,
                     }}
                   >
-                    {portfolioHeader}
-                    <Homepage
-                      ref={homepageRef}
-                      balanceBreakdownSectionProps={
-                        balanceBreakdownSectionProps
-                      }
-                    />
+                    <HorizontalSafeAreaPaddedProvider>
+                      {portfolioHeader}
+                      <Homepage
+                        ref={homepageRef}
+                        balanceBreakdownSectionProps={
+                          balanceBreakdownSectionProps
+                        }
+                      />
+                    </HorizontalSafeAreaPaddedProvider>
                   </PullToRefresh>
                 </HomepageScrollContext.Provider>
               </View>

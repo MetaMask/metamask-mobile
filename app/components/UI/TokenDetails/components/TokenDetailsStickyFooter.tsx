@@ -52,6 +52,8 @@ import TraderPositionPnlDetails from '../TraderPositionPnl/TraderPositionPnlDeta
 import RwaUnavailableBottomSheet, {
   type RwaUnavailableBottomSheetRef,
 } from './RwaUnavailableBottomSheet/RwaUnavailableBottomSheet';
+// LOCAL-DUO
+import { useDuoContentColumnInsets } from '../../../../util/prototypes/horizontalSafeArea';
 
 const styles = StyleSheet.create({
   footer: {
@@ -198,6 +200,10 @@ const TokenDetailsStickyFooter: React.FC<TokenStickyFooterProps> = ({
 }) => {
   const navigation = useNavigation<AppNavigationProp>();
   const insets = useSafeAreaInsets();
+  // LOCAL-DUO: background stays full width; contents sit in the Duo column
+  // (side margin + 540pt cap). Both are 0 on a normal iPhone.
+  const { left: columnInsetLeft, right: columnInsetRight } =
+    useDuoContentColumnInsets();
   const { colors, themeAppearance } = useTheme();
   const isLightMode = themeAppearance === AppThemeKey.light;
 
@@ -527,20 +533,33 @@ const TokenDetailsStickyFooter: React.FC<TokenStickyFooterProps> = ({
   const footerStyle = useMemo(
     () => ({
       backgroundColor: footerSurfaceColor,
-      paddingHorizontal: 16,
+      paddingLeft: 16 + columnInsetLeft,
+      paddingRight: 16 + columnInsetRight,
       paddingTop: traderPositionPnl?.isExpanded ? 22 : 0,
       paddingBottom: 0,
     }),
-    [footerSurfaceColor, traderPositionPnl?.isExpanded],
+    [
+      columnInsetLeft,
+      columnInsetRight,
+      footerSurfaceColor,
+      traderPositionPnl?.isExpanded,
+    ],
   );
   const legacyFooterStyle = useMemo(
     () => ({
       backgroundColor: colors.background.default,
-      paddingHorizontal: 16,
+      paddingLeft: 16 + columnInsetLeft,
+      paddingRight: 16 + columnInsetRight,
       paddingTop: 16,
       paddingBottom: skipBottomInset ? 4 : insets.bottom + 6,
     }),
-    [colors.background.default, insets.bottom, skipBottomInset],
+    [
+      colors.background.default,
+      columnInsetLeft,
+      columnInsetRight,
+      insets.bottom,
+      skipBottomInset,
+    ],
   );
   const bottomSheetStyle = useMemo(
     () => ({

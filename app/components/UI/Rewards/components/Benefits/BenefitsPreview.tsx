@@ -19,6 +19,7 @@ import { ScrollView, useWindowDimensions } from 'react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { strings } from '../../../../../../locales/i18n';
 import { REWARDS_VIEW_SELECTORS } from '../../Views/RewardsView.constants';
+import { useHorizontalSafeAreaBleed } from '../../../../../util/prototypes/horizontalSafeArea';
 import { useSelector } from 'react-redux';
 import {
   selectBenefits,
@@ -51,6 +52,16 @@ const BenefitsPreview = () => {
 
   const hasBenefits = benefits.length > 0;
   const { width: screenWidth } = useWindowDimensions();
+  // LOCAL-DUO: bleed under the side rail, first/last tile on the safe margin.
+  const { bleedStyle, contentPadding } = useHorizontalSafeAreaBleed(
+    CAROUSEL_EDGE_PADDING,
+  );
+  const edgePaddingLeft = Number(
+    contentPadding.paddingLeft ?? CAROUSEL_EDGE_PADDING,
+  );
+  const edgePaddingRight = Number(
+    contentPadding.paddingRight ?? CAROUSEL_EDGE_PADDING,
+  );
 
   // Snapping on the card pitch alone would need a viewport of 242px or less
   // for the trailing tile to reach a snap point, so on a phone the last tile
@@ -60,7 +71,8 @@ const BenefitsPreview = () => {
   const snapOffsets = useMemo(() => {
     const count = benefits.length;
     const contentWidth =
-      CAROUSEL_EDGE_PADDING * 2 +
+      edgePaddingLeft +
+      edgePaddingRight +
       count * BENEFIT_PREVIEW_CARD_WIDTH +
       Math.max(0, count - 1) * BENEFIT_CARD_GAP;
     // Clamped so a viewport wide enough to show every tile keeps the offsets
@@ -71,7 +83,7 @@ const BenefitsPreview = () => {
         ? maxScroll
         : Math.min(index * BENEFIT_CARD_PITCH, maxScroll),
     );
-  }, [benefits.length, screenWidth]);
+  }, [benefits.length, screenWidth, edgePaddingLeft, edgePaddingRight]);
 
   // Disable presses only while the user is actively dragging the carousel.
   // Momentum is left out on purpose: a tap during deceleration still
@@ -131,7 +143,8 @@ const BenefitsPreview = () => {
       snapToOffsets={snapOffsets}
       onScrollBeginDrag={handleScrollBeginDrag}
       onScrollEndDrag={handleScrollEndDrag}
-      contentContainerStyle={tw.style('gap-3 px-4')}
+      style={bleedStyle}
+      contentContainerStyle={[tw.style('gap-3 px-4'), contentPadding]}
       testID={REWARDS_VIEW_SELECTORS.TOP_BENEFIT_DETAILS}
     >
       {benefits.map((benefit) => (

@@ -12,6 +12,7 @@ import {
   resolveStartAccessoryGlass,
 } from '../HeaderGlass/headerGlassAccessories';
 import { useIsNativeHeader } from '../../../components/hooks/useNativeHeader';
+import { useIsDuoNativeHeaderScope } from '../../../util/prototypes/horizontalSafeArea';
 import HeaderStandardNative from './HeaderStandardNative';
 import { getNativeHeaderConfig } from './headerStandardNativeItems';
 
@@ -62,23 +63,33 @@ const HeaderStandardGlass = ({
 }: HeaderStandardGlassProps) => {
   const headerClassName = glassHeaderTwClassName(twClassName);
   const isNativeSupported = useIsNativeHeader();
-  const nativeConfig =
-    isGlass &&
-    isNativeHeaderEnabled &&
+  // LOCAL-DUO: inside a Duo native-header scope (Settings), a top header
+  // moves to the native bar so UIKit can put its buttons in the rail.
+  const isDuoNativeHeader =
+    useIsDuoNativeHeaderScope() &&
     isNativeSupported &&
     isFloating === false &&
-    props.includesTopInset
+    props.includesTopInset === true;
+  const nativeConfig =
+    (isGlass &&
+      isNativeHeaderEnabled &&
+      isNativeSupported &&
+      isFloating === false &&
+      props.includesTopInset) ||
+    isDuoNativeHeader
       ? getNativeHeaderConfig(props)
       : undefined;
 
-  if (!isGlass) {
-    return (
-      <HeaderStandard
-        {...props}
-        onLayout={onLayout}
-        twClassName={headerClassName}
-      />
-    );
+  const plainHeader = (
+    <HeaderStandard
+      {...props}
+      onLayout={onLayout}
+      twClassName={headerClassName}
+    />
+  );
+
+  if (!isGlass && !nativeConfig) {
+    return plainHeader;
   }
 
   const glassHeader = (
@@ -102,7 +113,8 @@ const HeaderStandardGlass = ({
     return (
       <HeaderStandardNative
         config={nativeConfig}
-        fallback={glassHeader}
+        fallback={isGlass ? glassHeader : plainHeader}
+        ignoresGlassFlag={isDuoNativeHeader}
         twClassName={twClassName}
         style={props.style}
         testID={props.testID}

@@ -1,17 +1,36 @@
 diff --git a/lib/module/unstable/NativeBottomTabView.native.js b/lib/module/unstable/NativeBottomTabView.native.js
-index 084cc3262105b15011ef4ef0307fe70b07fc59cb..8086284b5da8137a13d26ea56281f973dd33515f 100644
+index 084cc3262105b15011ef4ef0307fe70b07fc59cb..3e35887b7a51b0c53311ca75b3ec08f1cc1ea726 100644
 --- a/lib/module/unstable/NativeBottomTabView.native.js
 +++ b/lib/module/unstable/NativeBottomTabView.native.js
-@@ -229,7 +229,7 @@ export function NativeBottomTabView({
+@@ -189,6 +189,7 @@ export function NativeBottomTabView({
+   const tabBarMinimizeBehavior = currentOptions.tabBarMinimizeBehavior === 'auto' ? 'automatic' : currentOptions.tabBarMinimizeBehavior === 'none' ? 'never' : currentOptions.tabBarMinimizeBehavior;
+   const shouldHideTabBar = currentOptions.tabBarStyle?.display === 'none';
+   const bottomAccessory = currentOptions.bottomAccessory;
++  const prominentScreenKey = state.routes.find(route => descriptors[route.key].options.tabBarProminent === true)?.key;
+   return /*#__PURE__*/_jsx(SafeAreaProviderCompat, {
+     children: /*#__PURE__*/_jsx(Tabs.Host, {
+       navStateRequest: {
+@@ -210,7 +211,8 @@ export function NativeBottomTabView({
+         }) : undefined,
+         tabBarControllerMode,
+         tabBarMinimizeBehavior,
+-        tabBarTintColor: activeTintColor
++        tabBarTintColor: activeTintColor,
++        prominentScreenKey
+       },
+       children: state.routes.map((route, index) => {
+         const {
+@@ -229,7 +231,8 @@ export function NativeBottomTabView({
            tabBarIcon,
            tabBarBadge,
            tabBarSystemItem,
 -          tabBarBlurEffect = dark ? 'systemMaterialDark' : 'systemMaterial',
++          tabBarRole,
 +          tabBarBlurEffect,
            tabBarStyle,
            overrideScrollViewContentInsetAdjustmentBehavior
          } = options;
-@@ -269,6 +269,7 @@ export function NativeBottomTabView({
+@@ -269,6 +272,7 @@ export function NativeBottomTabView({
          const selectedIcon = typeof tabBarIcon === 'function' ? getPlatformIcon(tabBarIcon({
            focused: true
          })) : undefined;
@@ -19,16 +38,17 @@ index 084cc3262105b15011ef4ef0307fe70b07fc59cb..8086284b5da8137a13d26ea56281f973
          return /*#__PURE__*/_jsx(Tabs.Screen, {
            onWillDisappear: () => onTransitionStart({
              closing: true,
-@@ -323,7 +324,7 @@ export function NativeBottomTabView({
+@@ -323,7 +327,8 @@ export function NativeBottomTabView({
              icon: icon?.ios ?? icon?.shared,
              selectedIcon: selectedIcon?.ios ?? selectedIcon?.shared,
              systemItem: tabBarSystemItem,
 -            scrollEdgeAppearance: {
++            role: tabBarRole,
 +            scrollEdgeAppearance: shouldUseCustomIOSAppearance ? {
                tabBarBackgroundColor,
                tabBarShadowColor,
                tabBarBlurEffect,
-@@ -336,8 +337,8 @@ export function NativeBottomTabView({
+@@ -336,8 +341,8 @@ export function NativeBottomTabView({
                compactInline: {
                  normal: tabItemAppearance
                }
@@ -39,7 +59,7 @@ index 084cc3262105b15011ef4ef0307fe70b07fc59cb..8086284b5da8137a13d26ea56281f973
                tabBarBackgroundColor,
                tabBarShadowColor,
                tabBarBlurEffect,
-@@ -350,7 +351,7 @@ export function NativeBottomTabView({
+@@ -350,7 +355,7 @@ export function NativeBottomTabView({
                compactInline: {
                  normal: tabItemAppearance
                }
@@ -48,20 +68,63 @@ index 084cc3262105b15011ef4ef0307fe70b07fc59cb..8086284b5da8137a13d26ea56281f973
              overrideScrollViewContentInsetAdjustmentBehavior
            },
            children: /*#__PURE__*/_jsx(Deferred, {
+diff --git a/lib/typescript/src/unstable/types.d.ts b/lib/typescript/src/unstable/types.d.ts
+index ac25ed141a286d8c2de15c9db9979c1a84222e1e..7de2a8527dd67b2894aadcc4da9e79bbec4d2fbd 100644
+--- a/lib/typescript/src/unstable/types.d.ts
++++ b/lib/typescript/src/unstable/types.d.ts
+@@ -93,6 +93,18 @@ export type NativeBottomTabNavigationOptions = NativeHeaderOptions & {
+      * @platform ios
+      */
+     tabBarSystemItem?: TabsScreenSystemItem;
++    /**
++     * Prominent (detached) tab, iOS 27+. The first route with this set wins.
++     *
++     * @platform ios
++     */
++    tabBarProminent?: boolean;
++    /**
++     * System role for the tab (`UISearchTab`). Fixed while mounted.
++     *
++     * @platform ios
++     */
++    tabBarRole?: 'search';
+     /**
+      * Title string of the tab displayed in the tab bar
+      *
 diff --git a/src/unstable/NativeBottomTabView.native.tsx b/src/unstable/NativeBottomTabView.native.tsx
-index e918b8247d230edd763434cc440ef4a00235fecd..297332df07c00da5902597afe533061e72dc3413 100644
+index e918b8247d230edd763434cc440ef4a00235fecd..0c4356b5bc924859b2977669191b6bb48f78535f 100644
 --- a/src/unstable/NativeBottomTabView.native.tsx
 +++ b/src/unstable/NativeBottomTabView.native.tsx
-@@ -349,7 +349,7 @@ export function NativeBottomTabView({ state, navigation, descriptors }: Props) {
+@@ -311,6 +311,10 @@ export function NativeBottomTabView({ state, navigation, descriptors }: Props) {
+ 
+   const bottomAccessory = currentOptions.bottomAccessory;
+ 
++  const prominentScreenKey = state.routes.find(
++    (route) => descriptors[route.key].options.tabBarProminent === true
++  )?.key;
++
+   return (
+     <SafeAreaProviderCompat>
+       <Tabs.Host
+@@ -333,6 +337,7 @@ export function NativeBottomTabView({ state, navigation, descriptors }: Props) {
+           tabBarControllerMode,
+           tabBarMinimizeBehavior,
+           tabBarTintColor: activeTintColor,
++          prominentScreenKey,
+         }}
+       >
+         {state.routes.map((route, index) => {
+@@ -349,7 +354,8 @@ export function NativeBottomTabView({ state, navigation, descriptors }: Props) {
              tabBarIcon,
              tabBarBadge,
              tabBarSystemItem,
 -            tabBarBlurEffect = dark ? 'systemMaterialDark' : 'systemMaterial',
++            tabBarRole,
 +            tabBarBlurEffect,
              tabBarStyle,
              overrideScrollViewContentInsetAdjustmentBehavior,
            } = options;
-@@ -410,6 +410,14 @@ export function NativeBottomTabView({ state, navigation, descriptors }: Props) {
+@@ -410,6 +416,14 @@ export function NativeBottomTabView({ state, navigation, descriptors }: Props) {
                ? getPlatformIcon(tabBarIcon({ focused: true }))
                : undefined;
  
@@ -76,7 +139,7 @@ index e918b8247d230edd763434cc440ef4a00235fecd..297332df07c00da5902597afe533061e
            return (
              <Tabs.Screen
                onWillDisappear={() =>
-@@ -456,34 +464,38 @@ export function NativeBottomTabView({ state, navigation, descriptors }: Props) {
+@@ -456,34 +470,39 @@ export function NativeBottomTabView({ state, navigation, descriptors }: Props) {
                  icon: icon?.ios ?? icon?.shared,
                  selectedIcon: selectedIcon?.ios ?? selectedIcon?.shared,
                  systemItem: tabBarSystemItem,
@@ -108,6 +171,7 @@ index e918b8247d230edd763434cc440ef4a00235fecd..297332df07c00da5902597afe533061e
 -                    normal: tabItemAppearance,
 -                  },
 -                },
++                role: tabBarRole,
 +                scrollEdgeAppearance: shouldUseCustomIOSAppearance
 +                  ? {
 +                      tabBarBackgroundColor,
@@ -143,3 +207,32 @@ index e918b8247d230edd763434cc440ef4a00235fecd..297332df07c00da5902597afe533061e
                  overrideScrollViewContentInsetAdjustmentBehavior,
                }}
              >
+diff --git a/src/unstable/types.tsx b/src/unstable/types.tsx
+index a2471f55e4370b7c1a8950d03cf77453d1cbc8e2..4772f8ab4e506a200179e261c825c38302a9d9e1 100644
+--- a/src/unstable/types.tsx
++++ b/src/unstable/types.tsx
+@@ -126,6 +126,24 @@ export type NativeBottomTabNavigationOptions = NativeHeaderOptions & {
+    */
+   tabBarSystemItem?: TabsScreenSystemItem;
+ 
++  /**
++   * Whether this tab gets the prominent treatment: detached from the other
++   * items onto its own surface (`UITabBarController.prominentTabIdentifier`).
++   * The first route with this set wins.
++   *
++   * @platform ios
++   * @supported iOS 27 or higher
++   */
++  tabBarProminent?: boolean;
++
++  /**
++   * System role for the tab. `'search'` backs the tab with `UISearchTab`.
++   * Can't change while the tab is mounted.
++   *
++   * @platform ios
++   */
++  tabBarRole?: 'search';
++
+   /**
+    * Title string of the tab displayed in the tab bar
+    *

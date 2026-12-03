@@ -25,6 +25,8 @@ import { HomepageDiscoveryPillsTestIds } from './HomepageDiscoveryPills.testIds'
 import type { HomepageDiscoveryPillsProps } from './HomepageDiscoveryPills.types';
 import usePillViewedEvent from '../../hooks/usePillViewedEvent';
 import { useHomepageDiscoveryPillsNavigation } from './useHomepageDiscoveryPillsNavigation';
+// LOCAL-DUO
+import { useHorizontalSafeAreaBleed } from '../../../../../util/prototypes/horizontalSafeArea';
 
 const PILL_LABEL_KEYS: Record<
   HomepageDiscoveryPillId,
@@ -44,6 +46,8 @@ const HomepageDiscoveryPills: React.FC<HomepageDiscoveryPillsProps> = ({
   onPillPress,
 }) => {
   const tw = useTailwind();
+  // LOCAL-DUO: bleed to the screen edges, first/last item on the safe margin.
+  const { bleedStyle, contentPadding } = useHorizontalSafeAreaBleed();
   const { navigateToPill } = useHomepageDiscoveryPillsNavigation();
   const { trackPillTapped } = usePillViewedEvent();
   const isPerpsEnabled = useSelector(selectPerpsEnabledFlag);
@@ -80,8 +84,11 @@ const HomepageDiscoveryPills: React.FC<HomepageDiscoveryPillsProps> = ({
     <ScrollView
       horizontal
       showsHorizontalScrollIndicator={false}
-      style={tw.style('grow-0')}
-      contentContainerStyle={tw.style('flex-row items-center gap-2 px-4')}
+      style={[tw.style('grow-0'), bleedStyle]}
+      contentContainerStyle={[
+        tw.style('flex-row items-center gap-2 px-4'),
+        contentPadding,
+      ]}
       testID={HomepageDiscoveryPillsTestIds.CONTAINER}
     >
       {visiblePillIds.map((pillId) => (

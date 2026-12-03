@@ -233,11 +233,17 @@ class AbortControllerWithReason extends AbortController {
       return;
     }
 
-    this.signal.reason =
+    const abortReason =
       reason === undefined
         ? new AbortError('Signal is aborted without reason')
         : reason;
-    super.abort();
+    // LOCAL-DUO: RN 0.88's AbortSignal has a getter-only `reason`; pass it through instead.
+    try {
+      this.signal.reason = abortReason;
+      super.abort();
+    } catch {
+      super.abort(abortReason);
+    }
   }
 }
 

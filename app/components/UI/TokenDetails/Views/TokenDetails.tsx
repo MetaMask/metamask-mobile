@@ -27,6 +27,8 @@ import {
 import { useSelector } from 'react-redux';
 import { useSharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+// LOCAL-DUO
+import { useHorizontalSafeAreaPadding } from '../../../../util/prototypes/horizontalSafeArea';
 import { MetaMetricsEvents } from '../../../../core/Analytics';
 import { TransactionDetailLocation } from '../../../../core/Analytics/events/transactions';
 import { useABTest } from '../../../../hooks/useABTest';
@@ -422,6 +424,9 @@ const TokenDetails: React.FC<{
     useSelector(selectTokenDetailsBrandRefreshEnabled) === true;
   const headerScrollY = useSharedValue(0);
   const safeAreaInsets = useSafeAreaInsets();
+  // LOCAL-DUO: page content (price, chart, actions, cards, lists) stops at the
+  // Duo column: side safe margin plus the 540pt cap. 0 on a normal iPhone.
+  const duoColumnPadding = useHorizontalSafeAreaPadding();
   const { inset: headerInset, onLayout: handleHeaderLayout } =
     useHeaderGlassInset(isGlassHeader, safeAreaInsets.top);
 
@@ -746,7 +751,7 @@ const TokenDetails: React.FC<{
 
   return (
     <View style={styles.wrapper}>
-      <View style={styles.content} testID={TokenDetailsTestIds.CONTENT}>
+      <View style={[styles.content, duoColumnPadding]} testID={TokenDetailsTestIds.CONTENT}>
         <TokenDetailsInlineHeader
           token={token}
           securityData={securityData}

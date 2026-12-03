@@ -17,6 +17,8 @@ import type { TopTrader } from '../../../../Homepage/Sections/TopTraders/types';
 import PopularTraderCard from './PopularTraderCard';
 import PopularTraderCardSkeleton from './PopularTraderCardSkeleton';
 import { PopularTradersCarouselSelectorsIDs } from './PopularTradersCarousel.testIds';
+// LOCAL-DUO
+import { useHorizontalSafeAreaBleed } from '../../../../../../util/prototypes/horizontalSafeArea';
 
 const SKELETON_KEYS = Array.from(
   { length: POPULAR_TRADERS_DISPLAY_COUNT },
@@ -29,6 +31,8 @@ const SKELETON_KEYS = Array.from(
  */
 const PopularTradersCarousel: React.FC = () => {
   const tw = useTailwind();
+  // LOCAL-DUO: bleed to the screen edges, first/last item on the safe margin.
+  const { bleedStyle, contentPadding } = useHorizontalSafeAreaBleed();
   const navigation = useNavigation<AppNavigationProp>();
   const { followWithSetup } = useFollowWithNotificationSetup({
     requireSocialTerms: true,
@@ -113,7 +117,8 @@ const PopularTradersCarousel: React.FC = () => {
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
-            contentContainerStyle={tw.style('px-4 gap-3')}
+            style={bleedStyle}
+            contentContainerStyle={[tw.style('px-4 gap-3'), contentPadding]}
             testID={PopularTradersCarouselSelectorsIDs.LIST}
           >
             {SKELETON_KEYS.map((key) => (
@@ -127,7 +132,11 @@ const PopularTradersCarousel: React.FC = () => {
             renderItem={renderCarouselItem}
             keyExtractor={keyExtractor}
             showsHorizontalScrollIndicator={false}
-            contentContainerStyle={tw.style('px-4 gap-3 items-stretch')}
+            style={bleedStyle}
+            contentContainerStyle={[
+              tw.style('px-4 gap-3 items-stretch'),
+              contentPadding,
+            ]}
             testID={PopularTradersCarouselSelectorsIDs.LIST}
           />
         )}

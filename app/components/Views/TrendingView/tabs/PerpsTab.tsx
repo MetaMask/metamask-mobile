@@ -38,6 +38,8 @@ import type { PerpsNavigationParamList } from '../../../UI/Perps/types/navigatio
 import Routes from '../../../../constants/navigation/Routes';
 import PerpsRowSkeleton from '../../../UI/Perps/components/PerpsRowSkeleton';
 import { useFloatingTabBarInset } from '../../../../component-library/components/Navigation/TabBarFloating';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import useIsNativeTabBar from '../../../Nav/Main/HomeTabs/useIsNativeTabBar';
 import { trackExploreInteracted } from '../search/analytics';
 import PerpsSectionProvider from '../feeds/perps/PerpsSectionProvider';
 // eslint-disable-next-line import-x/no-restricted-paths -- TODO(ADR-0020): route-isolation backlog
@@ -48,6 +50,12 @@ import { useTheme } from '../../../../util/theme';
 import type { TabProps } from '../hooks/useExploreRefresh';
 import { PerpsTabSelectorsIDs } from '../../../UI/Perps/Perps.testIds';
 import { getHardwareTier } from '../../../../util/deviceCapability';
+// LOCAL-DUO
+import {
+  HorizontalSafeAreaPaddedProvider,
+  useHorizontalSafeAreaPadding,
+} from '../../../../util/prototypes/horizontalSafeArea';
+import { useExploreDuoTabScroll } from '../duoTabScroll';
 
 // Analytics section name for rows in this tab.
 const PERPS_TAB_SOURCE_SECTION = 'perps_tab_markets';
@@ -105,6 +113,16 @@ export const PerpsTabContent: React.FC<
   const [isSortSheetVisible, setIsSortSheetVisible] = useState(false);
   const tw = useTailwind();
   const floatingTabBarInset = useFloatingTabBarInset();
+  // LOCAL-DUO: rows stop at the side safe margins; carousels bleed back out.
+  const horizontalSafeAreaPadding = useHorizontalSafeAreaPadding();
+  // LOCAL-DUO: room for the native bar and tab switcher, and report scroll.
+  const duoTabScroll = useExploreDuoTabScroll();
+  const isNativeTabBar = useIsNativeTabBar();
+  const { bottom: bottomSafeAreaInset } = useSafeAreaInsets();
+  // Inside a native tab the bottom inset already includes the tab bar.
+  const bottomBarInset = isNativeTabBar
+    ? bottomSafeAreaInset
+    : floatingTabBarInset;
 
   const isWatchlistEnabled = useSelector(selectPerpsWatchlistEnabledFlag);
   // Local (not persisted) state; the watchlist and categories are exclusive.
@@ -332,11 +350,19 @@ export const PerpsTabContent: React.FC<
   }
 
   return (
-    <>
+    <HorizontalSafeAreaPaddedProvider>
       <PerpsMarketList
-        contentContainerStyle={tw.style(
-          `pt-3 pb-[${16 + floatingTabBarInset}px]`,
-        )}
+        contentContainerStyle={[
+          tw.style(`pt-3 pb-[${16 + bottomBarInset}px]`),
+          horizontalSafeAreaPadding,
+          duoTabScroll ? { paddingTop: duoTabScroll.topInset } : undefined,
+        ]}
+        onScroll={
+          duoTabScroll
+            ? (event) =>
+                duoTabScroll.onScrollY(event.nativeEvent.contentOffset.y)
+            : undefined
+        }
         markets={showFavoritesOnly || isLoading ? [] : markets}
         keepHeaderHiddenOnReset
         emptyComponent={emptyComponent}
@@ -375,7 +401,7 @@ export const PerpsTabContent: React.FC<
           </Modal>
         </View>
       )}
-    </>
+    </HorizontalSafeAreaPaddedProvider>
   );
 };
 

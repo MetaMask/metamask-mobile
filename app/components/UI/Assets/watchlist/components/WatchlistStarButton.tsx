@@ -15,7 +15,7 @@ import { selectTokenWatchlistEnabled } from '../../selectors/featureFlags';
 import { useTokenWatchlist } from '../hooks/useTokenWatchlist';
 import { WatchlistStarButtonTestIds } from './WatchlistStarButton.testIds';
 
-interface WatchlistStarButtonProps {
+export interface WatchlistStarButtonProps {
   assetId: CaipAssetType | null;
   /** Analytics: 'native' | 'erc20' */
   assetType: 'native' | 'erc20';
@@ -26,13 +26,10 @@ interface WatchlistStarButtonProps {
 }
 
 /**
- * Self-contained watchlist star toggle button. Internally manages the
- * watchlist hook, toast feedback, and analytics -- consumers only need
- * to provide the asset identifier and analytics context.
- *
- * Returns `null` when the feature flag is off or `assetId` is null.
+ * LOCAL-DUO: the star's state and press handler (toast + analytics), so a
+ * native bar button can drive the same toggle as the JS button.
  */
-const WatchlistStarButton = ({
+export const useWatchlistStarToggle = ({
   assetId,
   assetType,
   hasBalance,
@@ -42,7 +39,7 @@ const WatchlistStarButton = ({
   const isWatchlistEnabled = useSelector(selectTokenWatchlistEnabled);
   const { isWatched, toggle } = useTokenWatchlist(assetId);
 
-  const handlePress = useCallback(() => {
+  const onPress = useCallback(() => {
     const wasWatched = isWatched;
     toggle();
 
@@ -80,7 +77,24 @@ const WatchlistStarButton = ({
     hasBalance,
   ]);
 
-  if (!isWatchlistEnabled || !assetId) {
+  return {
+    isAvailable: Boolean(isWatchlistEnabled && assetId),
+    isWatched,
+    onPress,
+  };
+};
+
+/**
+ * Self-contained watchlist star toggle button. Internally manages the
+ * watchlist hook, toast feedback, and analytics -- consumers only need
+ * to provide the asset identifier and analytics context.
+ *
+ * Returns `null` when the feature flag is off or `assetId` is null.
+ */
+const WatchlistStarButton = (props: WatchlistStarButtonProps) => {
+  const { isAvailable, isWatched, onPress } = useWatchlistStarToggle(props);
+
+  if (!isAvailable) {
     return null;
   }
 
@@ -88,7 +102,7 @@ const WatchlistStarButton = ({
     <ButtonIcon
       iconName={isWatched ? IconName.StarFilled : IconName.Star}
       size={ButtonIconSize.Md}
-      onPress={handlePress}
+      onPress={onPress}
       testID={WatchlistStarButtonTestIds.BUTTON}
       accessibilityLabel={
         isWatched ? 'Remove from watchlist' : 'Add to watchlist'

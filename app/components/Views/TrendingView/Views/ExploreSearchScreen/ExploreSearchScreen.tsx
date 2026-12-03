@@ -1,6 +1,7 @@
 import React, {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -22,6 +23,8 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
+import { useKeyboardState } from 'react-native-keyboard-controller';
+import type { SearchBarCommands } from 'react-native-screens';
 import { useSelector } from 'react-redux';
 import type { TrendingAsset } from '@metamask/assets-controllers';
 import TrendingQuickBuy from '../../../../UI/Trending/components/TrendingQuickBuy/TrendingQuickBuy';
@@ -67,7 +70,10 @@ import {
 } from '../../search/useExploreSearch';
 import PerpsSectionProvider from '../../feeds/perps/PerpsSectionProvider';
 import SitesSearchFooter from '../../../../UI/Sites/components/SitesSearchFooter/SitesSearchFooter';
-import { useFloatingTabBarInset } from '../../../../../component-library/components/Navigation/TabBarFloating';
+import {
+  FloatingTabBarInsetContext,
+  useFloatingTabBarInset,
+} from '../../../../../component-library/components/Navigation/TabBarFloating';
 import { strings } from '../../../../../../locales/i18n';
 import { useScreenTransitionComplete } from '../../../../hooks/useScreenTransitionComplete';
 import { MAX_ITEMS_PER_SECTION } from '../../search/viewMoreLabel';
@@ -86,6 +92,17 @@ import {
   type ExploreSearchRouteParams,
 } from './ExploreSearchScreen.types';
 import { useHomepageSearchPaste } from '../../search/useHomepageSearchPaste';
+import type { NativeStackHeaderItem } from '@react-navigation/native-stack';
+import {
+  NATIVE_HEADER_BAR_HEIGHT,
+  useNativeHeader,
+} from '../../../../hooks/useNativeHeader';
+// LOCAL-DUO
+import {
+  HorizontalSafeAreaPaddedProvider,
+  getIsUnfoldedLayoutLatched,
+  useHorizontalSafeAreaPadding,
+} from '../../../../../util/prototypes/horizontalSafeArea';
 import {
   HOME_SEARCH_TRANSITION_DURATION,
   scheduleHomepageSearchReturnTransition,
@@ -644,6 +661,12 @@ const shouldMountExploreSearchContent = ({
   return isHomepageSearchContentReady;
 };
 
+/**
+ * LOCAL-DUO: rough height of iOS 26's bottom search bar (field plus its
+ * margins), so the last result scrolls clear of it.
+ */
+const DUO_NATIVE_SEARCH_BAR_INSET = 64;
+
 const ExploreSearchScreen: React.FC = () => {
   const insets = useSafeAreaInsets();
   const { width: screenWidth } = useWindowDimensions();
@@ -658,7 +681,10 @@ const ExploreSearchScreen: React.FC = () => {
     () => routeParams?.initialQuerySource === 'clipboard',
   );
   const isHomepageSearch = routeParams?.entryPoint === 'home';
-  const searchOrigin = routeParams?.searchOrigin;
+  // LOCAL-DUO: no animated hand-off from Wallet home on any device. Home opens
+  // this screen with a normal push like Explore, so the origin is ignored and
+  // no return transition is scheduled.
+  const searchOrigin = undefined as ExploreSearchRouteParams['searchOrigin'];
   const {
     homeSearchAnimatedStyle,
     isHomeSearchAnimationComplete,
@@ -772,8 +798,12 @@ const ExploreSearchScreen: React.FC = () => {
     goBack();
   }, [goBack, isHomeSearchHandoff, searchOrigin, showPastePill]);
 
+  // LOCAL-DUO: the Duo's native search field (see headerSearchBarOptions).
+  const duoSearchBarRef = useRef<SearchBarCommands>(null);
   const handleBrowserTabsPress = useCallback(() => {
     Keyboard.dismiss();
+    // LOCAL-DUO: Keyboard.dismiss only blurs RN inputs, not the native field.
+    duoSearchBarRef.current?.blur();
     navigation.navigate(Routes.BROWSER.HOME, {
       screen: Routes.BROWSER.VIEW,
       params: {
@@ -791,6 +821,105 @@ const ExploreSearchScreen: React.FC = () => {
     isHomepageSearch,
     isHeaderRefreshEnabled,
   );
+
+  // LOCAL-DUO: on the Duo, back is a native bar item (UIKit puts it in the
+  // rail) and the content stops at the side safe margins, once. The animated
+  // hand-off from the home search bar keeps its JS layout.
+  const isDuo = getIsUnfoldedLayoutLatched();
+  const horizontalSafeAreaPadding = useHorizontalSafeAreaPadding();
+  const handleNativeBackPress = useCallback(() => {
+    handleSearchChange('');
+    handleSearchCancel();
+  }, [handleSearchCancel, handleSearchChange]);
+  const nativeLeftItems = useCallback(
+    (): NativeStackHeaderItem[] => [
+      {
+        type: 'button',
+        label: strings('navigation.back'),
+        icon: { type: 'sfSymbol', name: 'chevron.backward' },
+        onPress: handleNativeBackPress,
+        sharesBackground: false,
+      },
+    ],
+    [handleNativeBackPress],
+  );
+  // LOCAL-DUO: opened browser tabs as a native trailing item (rail), same
+  // icon and label as the Explore tab's Duo browser item.
+  const nativeRightItems = useCallback(
+    (): NativeStackHeaderItem[] =>
+      browserTabsCount > 0
+        ? [
+            {
+              type: 'button',
+              label: '',
+              icon: { type: 'sfSymbol', name: 'square.on.square' },
+              accessibilityLabel: strings('browser.opened_tabs'),
+              identifier: 'explore-search-header-browser-tabs',
+              onPress: handleBrowserTabsPress,
+            },
+          ]
+        : [],
+    [browserTabsCount, handleBrowserTabsPress],
+  );
+  const outerFloatingTabBarInset = useFloatingTabBarInset();
+  const isDuoNativeHeader = useNativeHeader({
+    leftItems: nativeLeftItems,
+    rightItems: nativeRightItems,
+    isEnabled: isDuo,
+    hidesBackButton: true,
+    hidesScrollEdgeEffect: true,
+  });
+
+  // LOCAL-DUO: on the Duo the field is UIKit's own search bar (iOS 26
+  // integrated placement, which UIKit may put in the bottom toolbar). It
+  // drives the same query state as our field, so pills, results and
+  // analytics are unchanged.
+  const duoKeyboardHeight = useKeyboardState((state) => state.height);
+  const duoResultsBottomInset =
+    Math.max(duoKeyboardHeight, insets.bottom) + DUO_NATIVE_SEARCH_BAR_INSET;
+  const duoSearchPlaceholder =
+    searchPlaceholder ??
+    (isBasicFunctionalityEnabled
+      ? strings('trending.search_placeholder')
+      : strings('trending.search_sites'));
+  useLayoutEffect(() => {
+    if (!isDuoNativeHeader) {
+      return;
+    }
+    navigation.setOptions({
+      headerSearchBarOptions: {
+        ref: duoSearchBarRef,
+        placement: 'integrated',
+        allowToolbarIntegration: true,
+        hideWhenScrolling: false,
+        hideNavigationBar: false,
+        obscureBackground: false,
+        autoCapitalize: 'none',
+        placeholder: duoSearchPlaceholder,
+        onChangeText: (event) => handleSearchChange(event.nativeEvent.text),
+        onCancelButtonPress: () => handleSearchChange(''),
+      },
+    });
+  }, [duoSearchPlaceholder, handleSearchChange, isDuoNativeHeader, navigation]);
+  // Focus once the push settles (UIKit's autoFocus is Android only) and seed
+  // any initial or pasted query from the route.
+  const hasFocusedDuoSearchRef = useRef(false);
+  useEffect(() => {
+    if (
+      !isDuoNativeHeader ||
+      !isTransitionComplete ||
+      !isBasicFunctionalityEnabled ||
+      hasFocusedDuoSearchRef.current
+    ) {
+      return;
+    }
+    hasFocusedDuoSearchRef.current = true;
+    if (searchQueryRef.current) {
+      duoSearchBarRef.current?.setText(searchQueryRef.current);
+    }
+    duoSearchBarRef.current?.focus();
+  }, [isBasicFunctionalityEnabled, isDuoNativeHeader, isTransitionComplete]);
+
   const exploreSearchBar = (
     <ExploreSearchBar
       type="interactive"
@@ -799,8 +928,9 @@ const ExploreSearchScreen: React.FC = () => {
       onCancel={handleSearchCancel}
       placeholder={searchPlaceholder}
       autoFocus={
+        // LOCAL-DUO: focus once the push settles, as from Explore.
         isBasicFunctionalityEnabled &&
-        (isHomepageSearch || isTransitionComplete) &&
+        isTransitionComplete &&
         isHomeSearchAnimationComplete
       }
       dismissVariant={dismissVariant}
@@ -809,6 +939,23 @@ const ExploreSearchScreen: React.FC = () => {
       clipboardButtonTestID={ExploreSearchScreenSelectorsIDs.CLIPBOARD_BUTTON}
       rowTwClassName={isHomepageSearch ? 'flex-1' : undefined}
       isGlass={isSearchGlass}
+      hidesDismissButton={isDuoNativeHeader}
+    />
+  );
+
+  // LOCAL-DUO: top on a normal iPhone; at the bottom on the Duo, where the
+  // pills sit directly under the native bar.
+  const searchHeader = (
+    <ExploreSearchHeader
+      browserTabsCount={browserTabsCount}
+      exploreSearchBar={exploreSearchBar}
+      homeSearchAnimatedStyle={homeSearchAnimatedStyle}
+      isGlass={isSearchGlass}
+      isHomepageSearch={isHomepageSearch}
+      onBrowserTabsPress={handleBrowserTabsPress}
+      searchOrigin={searchOrigin}
+      // LOCAL-DUO: on the Duo the tabs button is in the native bar instead.
+      showBrowserTabsButton={showBrowserTabsButton && !isDuoNativeHeader}
     />
   );
 
@@ -823,37 +970,44 @@ const ExploreSearchScreen: React.FC = () => {
   return (
     <Box twClassName="flex-1">
       <Box
-        style={{
-          paddingTop: insets.top + (Platform.OS === 'android' ? 16 : 0),
-        }}
+        style={[
+          {
+            paddingTop:
+              insets.top +
+              (Platform.OS === 'android' ? 16 : 0) +
+              (isDuoNativeHeader ? NATIVE_HEADER_BAR_HEIGHT : 0),
+          },
+          isDuo ? horizontalSafeAreaPadding : undefined,
+        ]}
         twClassName="flex-1 bg-default"
       >
-        <ExploreSearchHeader
-          browserTabsCount={browserTabsCount}
-          exploreSearchBar={exploreSearchBar}
-          homeSearchAnimatedStyle={homeSearchAnimatedStyle}
-          isGlass={isSearchGlass}
-          isHomepageSearch={isHomepageSearch}
-          onBrowserTabsPress={handleBrowserTabsPress}
-          searchOrigin={searchOrigin}
-          showBrowserTabsButton={showBrowserTabsButton}
-        />
+        <HorizontalSafeAreaPaddedProvider value={isDuo}>
+          {isDuoNativeHeader ? null : searchHeader}
 
-        {isBasicFunctionalityEnabled ? (
-          <PerpsSectionProvider>
-            {shouldMountSearchContent ? (
-              <ExploreSearchContent
-                searchQuery={searchQuery}
-                redactSearchQuery={isClipboardQuery}
-                entryPoint={routeParams?.entryPoint}
-              />
+          <FloatingTabBarInsetContext.Provider
+            value={
+              isDuoNativeHeader
+                ? duoResultsBottomInset
+                : outerFloatingTabBarInset
+            }
+          >
+            {isBasicFunctionalityEnabled ? (
+              <PerpsSectionProvider>
+                {shouldMountSearchContent ? (
+                  <ExploreSearchContent
+                    searchQuery={searchQuery}
+                    redactSearchQuery={isClipboardQuery}
+                    entryPoint={routeParams?.entryPoint}
+                  />
+                ) : (
+                  <ExploreSearchLoadingContent />
+                )}
+              </PerpsSectionProvider>
             ) : (
-              <ExploreSearchLoadingContent />
+              <BasicFunctionalityEmptyState />
             )}
-          </PerpsSectionProvider>
-        ) : (
-          <BasicFunctionalityEmptyState />
-        )}
+          </FloatingTabBarInsetContext.Provider>
+        </HorizontalSafeAreaPaddedProvider>
       </Box>
     </Box>
   );

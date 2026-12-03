@@ -22,11 +22,13 @@ final class MetaMaskReactNativeDelegate: ExpoReactNativeFactoryDelegate {
 }
 
 @main
-class AppDelegate: ExpoAppDelegate {
+class AppDelegate: ExpoAppDelegate, ExpoReactNativeFactoryProvider {
   var window: UIWindow?
 
   private var reactNativeDelegate: ExpoReactNativeFactoryDelegate?
-  private var reactNativeFactory: RCTReactNativeFactory?
+  var reactNativeFactory: RCTReactNativeFactory?
+  // LOCAL-DUO: module name the scene delegate starts.
+  var reactNativeFactoryModuleName: String { "MetaMask" }
   private weak var displacedNotificationCenterDelegate: UNUserNotificationCenterDelegate?
   private var isForwardingNotificationResponse = false
 
@@ -57,8 +59,7 @@ class AppDelegate: ExpoAppDelegate {
     reactNativeDelegate = delegate
     reactNativeFactory = factory
 
-    window = UIWindow(frame: UIScreen.main.bounds)
-    window?.makeKeyAndVisible()
+    // LOCAL-DUO: the window is created by SceneDelegate (UIScene life cycle).
 
     // Safe Firebase configuration — validates plist before configure() to prevent
     // FIRInstallations from throwing an uncatchable NSException on launch when
@@ -118,12 +119,8 @@ class AppDelegate: ExpoAppDelegate {
       BrazeHelperPopulateInitialPayload(launchOptions)
     }
 
-    factory.startReactNative(
-      withModuleName: "MetaMask",
-      in: window,
-      initialProperties: initialProps,
-      launchOptions: launchOptions
-    )
+    // LOCAL-DUO: React Native is started by SceneDelegate.
+    _ = initialProps
 
     let superResult = super.application(application, didFinishLaunchingWithOptions: launchOptions)
 

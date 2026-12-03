@@ -1,8 +1,18 @@
 import type { TokenSecurityData } from '@metamask/assets-controllers';
 import type { Hex } from '@metamask/utils';
 import { AnimationDuration } from '@metamask/design-tokens';
-import React, { useMemo, type ReactNode } from 'react';
-import type { LayoutChangeEvent } from 'react-native';
+import React, {
+  useCallback,
+  useContext,
+  useMemo,
+  type ReactNode,
+} from 'react';
+import { View, type LayoutChangeEvent } from 'react-native';
+import type { NativeStackHeaderItem } from '@react-navigation/native-stack';
+// LOCAL-DUO: transitive dep of react-navigation; local spike only.
+// eslint-disable-next-line import-x/no-extraneous-dependencies
+import { HeaderHeightContext } from '@react-navigation/elements';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, {
   FadeIn,
   FadeOut,
@@ -42,6 +52,22 @@ import { useCopyTokenContractAddress } from '../hooks/useCopyTokenContractAddres
 import { useTokenSecurityBadgePress } from '../hooks/useTokenSecurityBadgePress';
 import type { TdpVersion } from '../analytics/getTdpAnalyticsBase';
 import { TokenDetailsIds } from '../testIds';
+// LOCAL-DUO
+import {
+  NATIVE_HEADER_BAR_HEIGHT,
+  useNativeHeader,
+} from '../../../hooks/useNativeHeader';
+import { useIsDuoLayout } from '../../../../util/prototypes/horizontalSafeArea';
+import WatchlistStarButton, {
+  useWatchlistStarToggle,
+  type WatchlistStarButtonProps,
+} from '../../Assets/watchlist/components/WatchlistStarButton';
+
+const NO_WATCHLIST_STAR: WatchlistStarButtonProps = {
+  assetId: null,
+  assetType: 'erc20',
+  source: 'token_details',
+};
 
 const COMPACT_ADDRESS_EDGE_LENGTH = 4;
 
@@ -329,6 +355,135 @@ export const TokenDetailsInlineHeader = ({
       </Box>
     );
   }, [hasSubtitle, showTickerBelowName, tokenTicker, trailingDetail, tw]);
+
+  // LOCAL-DUO: on the iPhone Duo the header moves to the native bar. Back and
+  // the star / price alert / share actions are native bar buttons (UIKit puts
+  // them in the rail); the token avatar and name stay in the bar as the
+  // leading title. The pages pass the star as a ready-made button, so read
+  // its props to drive the same toggle from a native button.
+  const isDuoLayout = useIsDuoLayout();
+  const starProps =
+    React.isValidElement(starButton) && starButton.type === WatchlistStarButton
+      ? (starButton.props as WatchlistStarButtonProps)
+      : NO_WATCHLIST_STAR;
+  const watchlistStar = useWatchlistStarToggle(starProps);
+  const resolvedTitleEndAccessory = titleEndAccessory ?? defaultTitleEndAccessory;
+  const nativeLeftItems = useCallback(
+    (): NativeStackHeaderItem[] => [
+      {
+        type: 'button',
+        label: strings('navigation.back'),
+        icon: { type: 'sfSymbol', name: 'chevron.backward' },
+        onPress: onBackPress,
+        sharesBackground: false,
+      },
+      {
+        type: 'custom',
+        hidesSharedBackground: true,
+        element: (
+          <Box
+            flexDirection={BoxFlexDirection.Row}
+            alignItems={BoxAlignItems.Center}
+            twClassName="gap-2"
+          >
+            <BadgeWrapper
+              position={BadgeWrapperPosition.BottomRight}
+              badge={
+                networkBadgeSource ? (
+                  <BadgeNetwork
+                    src={networkBadgeSource}
+                    twClassName="h-4 w-4"
+                  />
+                ) : undefined
+              }
+            >
+              <AssetLogo asset={token} />
+            </BadgeWrapper>
+            <Text
+              variant={TextVariant.HeadingSm}
+              numberOfLines={1}
+              testID={TITLE_PROPS.testID}
+            >
+              {tokenName}
+            </Text>
+            {resolvedTitleEndAccessory}
+          </Box>
+        ),
+      },
+    ],
+    [networkBadgeSource, onBackPress, resolvedTitleEndAccessory, token, tokenName],
+  );
+  const nativeRightItems = useCallback((): NativeStackHeaderItem[] => {
+    // Visual order star, alert, share (React Navigation flips for UIKit).
+    const items: NativeStackHeaderItem[] = [];
+    if (watchlistStar.isAvailable) {
+      items.push({
+        type: 'button',
+        label: '',
+        icon: {
+          type: 'sfSymbol',
+          name: watchlistStar.isWatched ? 'star.fill' : 'star',
+        },
+        accessibilityLabel: watchlistStar.isWatched
+          ? 'Remove from watchlist'
+          : 'Add to watchlist',
+        identifier: 'token-details-watchlist',
+        onPress: watchlistStar.onPress,
+      });
+    }
+    if (onPriceAlertPress) {
+      items.push({
+        type: 'button',
+        label: '',
+        icon: { type: 'sfSymbol', name: 'bell' },
+        accessibilityLabel: 'Create price alert',
+        identifier: 'token-details-price-alert',
+        onPress: onPriceAlertPress,
+      });
+    }
+    if (onSharePress) {
+      items.push({
+        type: 'button',
+        label: '',
+        icon: { type: 'sfSymbol', name: 'square.and.arrow.up' },
+        accessibilityLabel: 'Share token',
+        identifier: 'token-details-share',
+        onPress: onSharePress,
+      });
+    }
+    return items;
+  }, [
+    onPriceAlertPress,
+    onSharePress,
+    watchlistStar.isAvailable,
+    watchlistStar.isWatched,
+    watchlistStar.onPress,
+  ]);
+  const isDuoNativeHeader = useNativeHeader({
+    leftItems: nativeLeftItems,
+    rightItems: nativeRightItems,
+    isEnabled: isDuoLayout,
+  });
+  // The bar is transparent and content starts under it. Report the bar's
+  // measured height through the same onLayout the JS header used, so the
+  // page's spacer / padding clears the bar.
+  const navHeaderHeight = useContext(HeaderHeightContext) ?? 0;
+  const { top: topInset } = useSafeAreaInsets();
+  const duoBarHeight =
+    navHeaderHeight > 0 ? navHeaderHeight : topInset + NATIVE_HEADER_BAR_HEIGHT;
+  if (isDuoNativeHeader) {
+    return (
+      <View
+        pointerEvents="none"
+        onLayout={onLayout}
+        style={[
+          isGlass ? tw.style('absolute left-0 right-0 top-0') : undefined,
+          { height: duoBarHeight },
+        ]}
+        testID="token-details-duo-native-header-spacer"
+      />
+    );
+  }
 
   return (
     <HeaderSubpageGlass

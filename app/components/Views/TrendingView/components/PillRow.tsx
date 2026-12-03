@@ -10,6 +10,8 @@ import {
   TextVariant,
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
+// LOCAL-DUO
+import { useHorizontalSafeAreaBleed } from '../../../../util/prototypes/horizontalSafeArea';
 
 export interface PillOption {
   key: string;
@@ -30,6 +32,8 @@ const PillRow: React.FC<PillRowProps> = ({
   testIdPrefix = 'pill-row',
 }) => {
   const tw = useTailwind();
+  // LOCAL-DUO: bleed to the screen edges, first/last item on the safe margin.
+  const { bleedStyle, contentPadding } = useHorizontalSafeAreaBleed();
 
   return (
     <Box>
@@ -38,7 +42,8 @@ const PillRow: React.FC<PillRowProps> = ({
         showsHorizontalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         testID={`${testIdPrefix}-pills`}
-        contentContainerStyle={tw.style('px-4 py-3')}
+        style={bleedStyle}
+        contentContainerStyle={[tw.style('px-4 py-3'), contentPadding]}
       >
         <Box
           flexDirection={BoxFlexDirection.Row}

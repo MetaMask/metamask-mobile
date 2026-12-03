@@ -60,6 +60,8 @@ import {
   type HomeDiscoveryHost,
   type HomeDiscoveryState,
 } from './homeDiscoveryHost';
+// LOCAL-DUO
+import { useHorizontalSafeAreaBleed } from '../../../../../../util/prototypes/horizontalSafeArea';
 
 const ENTRY_POINT = PredictEventValues.ENTRY_POINT.HOME_SECTION;
 const CARD_WIDTH_CLASS = 'w-[300px]';
@@ -129,6 +131,8 @@ const DiscoveryCarousel = ({
   host,
 }: DiscoveryCarouselProps) => {
   const tw = useTailwind();
+  // LOCAL-DUO: bleed to the screen edges, first/last item on the safe margin.
+  const { bleedStyle, contentPadding } = useHorizontalSafeAreaBleed();
   const isFocused = useIsFocused();
   // Synchronous and uncached, so read once per mount.
   const [hardwareTier] = useState(getHardwareTier);
@@ -230,7 +234,8 @@ const DiscoveryCarousel = ({
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
-        contentContainerStyle={tw.style('px-4 gap-3')}
+        style={bleedStyle}
+        contentContainerStyle={[tw.style('px-4 gap-3'), contentPadding]}
       >
         {state.status === 'loading' ? (
           SKELETON_KEYS.map((key) => (

@@ -61,6 +61,8 @@ import {
 import { useABTest } from '../../../../../hooks/useABTest';
 // eslint-disable-next-line import-x/no-restricted-paths -- TODO(ADR-0020): route-isolation backlog
 import { WalletViewSelectorsIDs } from '../../../Wallet/WalletView.testIds';
+// LOCAL-DUO
+import { useHorizontalSafeAreaBleed } from '../../../../../util/prototypes/horizontalSafeArea';
 
 const HOME_TRADER_DISPLAY_COUNT = 10;
 const HOME_TRADER_FETCH_LIMIT = 50;
@@ -108,6 +110,8 @@ const TopTradersCarousel = ({
   onViewableItemsChanged,
 }: TopTradersCarouselProps) => {
   const tw = useTailwind();
+  // LOCAL-DUO: bleed to the screen edges, first/last item on the safe margin.
+  const { bleedStyle, contentPadding } = useHorizontalSafeAreaBleed();
 
   const renderCarouselItem = useCallback(
     ({ item }: ListRenderItemInfo<TopTradersCarouselItem>) => {
@@ -143,7 +147,8 @@ const TopTradersCarousel = ({
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
-        contentContainerStyle={tw.style('px-4 gap-3')}
+        style={bleedStyle}
+        contentContainerStyle={[tw.style('px-4 gap-3'), contentPadding]}
         testID={TopTradersSectionSelectorsIDs.CAROUSEL}
       >
         {SKELETON_KEYS.map((key) => (
@@ -160,7 +165,11 @@ const TopTradersCarousel = ({
       renderItem={renderCarouselItem}
       keyExtractor={keyExtractor}
       showsHorizontalScrollIndicator={false}
-      contentContainerStyle={tw.style('px-4 gap-3 items-stretch')}
+      style={bleedStyle}
+      contentContainerStyle={[
+        tw.style('px-4 gap-3 items-stretch'),
+        contentPadding,
+      ]}
       testID={TopTradersSectionSelectorsIDs.CAROUSEL}
       viewabilityConfig={viewabilityConfig}
       onViewableItemsChanged={onViewableItemsChanged}

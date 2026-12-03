@@ -17,6 +17,8 @@ import {
   Text,
   TextVariant,
 } from '@metamask/design-system-react-native';
+// LOCAL-DUO
+import { useHorizontalSafeAreaContentPadding } from '../../../../util/prototypes/horizontalSafeArea';
 
 export type TabViewRoute = Route & { title: string };
 
@@ -32,6 +34,8 @@ export interface TabViewBarProps extends SceneRendererProps {
   /** Tabs use `${testID}-tab-${index}` */
   testID?: string;
   twClassName?: string;
+  /** LOCAL-DUO: start/end padding becomes gutter + side safe-area inset. */
+  insetsContentForSafeArea?: boolean;
 }
 
 // The library renders the label twice and crossfades the copies while swiping.
@@ -101,9 +105,11 @@ const TabViewBar: React.FC<TabViewBarProps> = ({
   onTabPress,
   testID,
   twClassName,
+  insetsContentForSafeArea = false,
   ...sceneProps
 }) => {
   const tw = useTailwind();
+  const safeAreaContentPadding = useHorizontalSafeAreaContentPadding();
   const { routes } = sceneProps.navigationState;
 
   const options = useMemo(
@@ -139,7 +145,10 @@ const TabViewBar: React.FC<TabViewBarProps> = ({
         gap={24}
         onTabPress={({ route }) => onTabPress?.(routes.indexOf(route))}
         tabStyle={tw.style('px-0 py-1 min-h-0 w-auto')}
-        contentContainerStyle={tw.style('px-4')}
+        contentContainerStyle={[
+          tw.style('px-4'),
+          insetsContentForSafeArea ? safeAreaContentPadding : undefined,
+        ]}
         indicatorStyle={tw.style('h-0.5 bg-icon-default')}
         style={tw.style('bg-transparent shadow-none', { elevation: 0 })}
         pressOpacity={1}

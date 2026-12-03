@@ -22,6 +22,7 @@ import {
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { useTheme } from '../../../../../util/theme';
+import { useHorizontalSafeAreaBleed } from '../../../../../util/prototypes/horizontalSafeArea';
 import { REWARDS_VIEW_SELECTORS } from '../../Views/RewardsView.constants';
 import { strings } from '../../../../../../locales/i18n';
 import {
@@ -138,7 +139,20 @@ const EarnRewardsPreview: React.FC = () => {
   // Only the left padding consumes viewport space at scroll position 0.
   // The right side is filled by CARD_GAP + the next card's peek, so only one
   // HORIZONTAL_PADDING is subtracted.
-  const cardWidth = screenWidth - HORIZONTAL_PADDING - CARD_GAP - PEEK_WIDTH;
+  // LOCAL-DUO: bleed under the side rail, first/last card on the safe margin.
+  // The card is sized to the visible width between the side insets.
+  const { bleedStyle, contentPadding } =
+    useHorizontalSafeAreaBleed(HORIZONTAL_PADDING);
+  const edgePaddingLeft = Number(
+    contentPadding.paddingLeft ?? HORIZONTAL_PADDING,
+  );
+  const edgePaddingRight = Number(
+    contentPadding.paddingRight ?? HORIZONTAL_PADDING,
+  );
+  const sideInsets =
+    edgePaddingLeft + edgePaddingRight - HORIZONTAL_PADDING * 2;
+  const cardWidth =
+    screenWidth - sideInsets - HORIZONTAL_PADDING - CARD_GAP - PEEK_WIDTH;
 
   // mUSD geo check - hide for UK users, require positive geo confirmation to avoid flash
   const geoLocation = useSelector(selectGeolocationLocation);
@@ -208,14 +222,15 @@ const EarnRewardsPreview: React.FC = () => {
   // and maxScroll = contentWidth - screenWidth.
   const snapOffsets = useMemo(() => {
     const contentWidth =
-      HORIZONTAL_PADDING * 2 +
+      edgePaddingLeft +
+      edgePaddingRight +
       itemCount * cardWidth +
       Math.max(0, itemCount - 1) * CARD_GAP;
     const maxScroll = Math.max(0, contentWidth - screenWidth);
     return Array.from({ length: itemCount }, (_, i) =>
       i === itemCount - 1 ? maxScroll : i * (cardWidth + CARD_GAP),
     );
-  }, [itemCount, cardWidth, screenWidth]);
+  }, [itemCount, cardWidth, screenWidth, edgePaddingLeft, edgePaddingRight]);
 
   if (itemCount === 0) return null;
 
@@ -241,7 +256,8 @@ const EarnRewardsPreview: React.FC = () => {
           snapToOffsets={snapOffsets}
           onScrollBeginDrag={handleScrollBeginDrag}
           onScrollEndDrag={handleScrollEndDrag}
-          contentContainerStyle={styles.carouselContent}
+          style={bleedStyle}
+          contentContainerStyle={[styles.carouselContent, contentPadding]}
         >
           {items.map((item, index) => (
             <View

@@ -15,6 +15,14 @@ import {
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { useTheme } from '../../../../util/theme';
 import { useFloatingTabBarInset } from '../../../../component-library/components/Navigation/TabBarFloating';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import useIsNativeTabBar from '../../../Nav/Main/HomeTabs/useIsNativeTabBar';
+// LOCAL-DUO
+import {
+  HorizontalSafeAreaPaddedProvider,
+  useHorizontalSafeAreaPadding,
+} from '../../../../util/prototypes/horizontalSafeArea';
+import { useExploreDuoTabScroll } from '../duoTabScroll';
 
 export interface ExploreViewportBounds {
   screenY: number;
@@ -59,6 +67,17 @@ const ExploreScroll: React.FC<ExploreScrollProps> = ({
   const tw = useTailwind();
   const { colors } = useTheme();
   const floatingTabBarInset = useFloatingTabBarInset();
+  // LOCAL-DUO: rows stop at the side safe margins; carousels bleed back out.
+  const horizontalSafeAreaPadding = useHorizontalSafeAreaPadding();
+  // LOCAL-DUO: room for the native bar and tab switcher, and report scroll.
+  const duoTabScroll = useExploreDuoTabScroll();
+  const isNativeTabBar = useIsNativeTabBar();
+  const { bottom: bottomSafeAreaInset } = useSafeAreaInsets();
+  // Inside a native tab the bottom inset already includes the tab bar (and
+  // drops it when UIKit moves the bar into the side rail).
+  const bottomBarInset = isNativeTabBar
+    ? bottomSafeAreaInset
+    : floatingTabBarInset;
   const scrollViewRef = useRef<ScrollView>(null);
   const scrollSubscribersRef = useRef(new Set<ExploreScrollSubscriber>());
 
@@ -91,10 +110,11 @@ const ExploreScroll: React.FC<ExploreScrollProps> = ({
   }, [measureViewport]);
 
   const handleScroll = useCallback(
-    (_event: NativeSyntheticEvent<NativeScrollEvent>) => {
+    (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+      duoTabScroll?.onScrollY(event.nativeEvent.contentOffset.y);
       notifyScrollSubscribers();
     },
-    [notifyScrollSubscribers],
+    [duoTabScroll, notifyScrollSubscribers],
   );
 
   const handleLayout = useCallback(() => {
@@ -115,10 +135,14 @@ const ExploreScroll: React.FC<ExploreScrollProps> = ({
       <ScrollView
         ref={scrollViewRef}
         testID={testID}
-        style={tw.style('flex-1 pt-3')}
-        contentContainerStyle={tw.style(`pb-[${16 + floatingTabBarInset}px]`)}
+        style={tw.style(duoTabScroll ? 'flex-1' : 'flex-1 pt-3')}
+        contentContainerStyle={[
+          tw.style(`pb-[${16 + bottomBarInset}px]`),
+          horizontalSafeAreaPadding,
+          duoTabScroll ? { paddingTop: duoTabScroll.topInset } : undefined,
+        ]}
         showsVerticalScrollIndicator={false}
-        scrollEventThrottle={50}
+        scrollEventThrottle={duoTabScroll ? 16 : 50}
         onLayout={handleLayout}
         onScroll={handleScroll}
         refreshControl={
@@ -130,7 +154,9 @@ const ExploreScroll: React.FC<ExploreScrollProps> = ({
           />
         }
       >
-        {children}
+        <HorizontalSafeAreaPaddedProvider>
+          {children}
+        </HorizontalSafeAreaPaddedProvider>
       </ScrollView>
     </ExploreScrollContext.Provider>
   );

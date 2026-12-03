@@ -2,7 +2,13 @@ import {
   type PerpsMarketData,
   type SortField,
 } from '@metamask/perps-controller';
-import type { RefreshControlProps, StyleProp, ViewStyle } from 'react-native';
+import type {
+  NativeScrollEvent,
+  NativeSyntheticEvent,
+  RefreshControlProps,
+  StyleProp,
+  ViewStyle,
+} from 'react-native';
 
 /**
  * Props for PerpsMarketList component
@@ -87,4 +93,6 @@ export interface PerpsMarketListProps {
    * Test ID for E2E testing
    */
   testID?: string;
+  /** LOCAL-DUO: scroll events, for the Duo Explore header. */
+  onScroll?: (event: NativeSyntheticEvent<NativeScrollEvent>) => void;
 }

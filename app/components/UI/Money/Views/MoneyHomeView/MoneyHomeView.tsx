@@ -77,6 +77,8 @@ import MoneyActivityList, {
 import Routes from '../../../../../constants/navigation/Routes';
 import { MoneyHomeViewTestIds } from './MoneyHomeView.testIds';
 import styleSheet from './MoneyHomeView.styles';
+import { useHorizontalSafeAreaPadding } from '../../../../../util/prototypes/horizontalSafeArea';
+import useIsNativeTabBar from '../../../../Nav/Main/HomeTabs/useIsNativeTabBar';
 import { useMoneyDepositTokens } from '../../hooks/useMoneyDepositTokens';
 import { useMoneyActivityItems } from '../../hooks/useMoneyActivityItems';
 import { useVbaTransactionRefresh } from '../../hooks/useVbaTransactionRefresh';
@@ -182,6 +184,12 @@ const MoneyHomeView = () => {
   const insets = useSafeAreaInsets();
   const { styles } = useStyles(styleSheet, {});
   const floatingTabBarInset = useFloatingTabBarInset();
+  // LOCAL-DUO: stop content at the side safe margins (iPhone Duo rail).
+  const horizontalSafeAreaPadding = useHorizontalSafeAreaPadding();
+  const isNativeTabBar = useIsNativeTabBar();
+  // Inside a native tab, insets.bottom already includes the tab bar while it
+  // runs along the bottom, and drops it when UIKit moves the bar into the rail.
+  const bottomBarInset = isNativeTabBar ? insets.bottom : floatingTabBarInset;
   const { colors } = useTheme();
   const { trackEvent, createEventBuilder } = useAnalytics();
   const activeProviderId = useSelector(selectCardActiveProviderId);
@@ -603,6 +611,9 @@ const MoneyHomeView = () => {
     onMenuPress: handleMenuPress,
     onBack: isPushed ? handleBackPress : undefined,
     isEnabled: isBrandRefresh,
+    // LOCAL-DUO: with a side rail (iPhone Duo) the menu becomes a native bar
+    // button, so UIKit moves it into the rail. Zero insets on a normal iPhone.
+    usesNativeMenuButton: insets.left > 0 || insets.right > 0,
   });
 
   const { scrollY, scrollDistance, onScroll } =
@@ -1251,7 +1262,11 @@ const MoneyHomeView = () => {
 
   return (
     <Box
-      style={[styles.safeArea, { paddingTop: topInset }]}
+      style={[
+        styles.safeArea,
+        { paddingTop: topInset },
+        horizontalSafeAreaPadding,
+      ]}
       twClassName="flex-1 bg-default"
       testID={MoneyHomeViewTestIds.CONTAINER}
     >
@@ -1272,7 +1287,7 @@ const MoneyHomeView = () => {
           styles.scrollContent,
           {
             paddingTop: floatingHeaderInset,
-            paddingBottom: 40 + floatingTabBarInset,
+            paddingBottom: 40 + bottomBarInset,
           },
         ]}
         showsVerticalScrollIndicator={false}

@@ -20,6 +20,8 @@ import { useIsFocused, useNavigation } from '@react-navigation/native';
 import { useSelector } from 'react-redux';
 import Animated, { useSharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+// LOCAL-DUO
+import { useHorizontalSafeAreaPadding } from '../../../../util/prototypes/horizontalSafeArea';
 import type { Theme } from '@metamask/design-tokens';
 import {
   Box,
@@ -444,6 +446,9 @@ export const TokenDetailsV1: React.FC<TokenDetailsV1Props> = ({
     useSelector(selectTokenDetailsBrandRefreshEnabled) === true;
   const headerScrollY = useSharedValue(0);
   const safeAreaInsets = useSafeAreaInsets();
+  // LOCAL-DUO: page content (price, chart, actions, cards, lists) stops at the
+  // Duo column: side safe margin plus the 540pt cap. 0 on a normal iPhone.
+  const duoColumnPadding = useHorizontalSafeAreaPadding();
   const { inset: headerInset, onLayout: handleHeaderLayout } =
     useHeaderGlassInset(isGlassHeader, safeAreaInsets.top);
 
@@ -843,7 +848,7 @@ export const TokenDetailsV1: React.FC<TokenDetailsV1Props> = ({
   return (
     <PriceChartProvider>
       <View style={styles.wrapper} testID={TokenDetailsIds.v1}>
-        <View style={styles.content}>
+        <View style={[styles.content, duoColumnPadding]}>
           <TokenDetailsInlineHeader
             token={token}
             securityData={securityData}

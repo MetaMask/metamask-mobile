@@ -4,6 +4,8 @@ import { Box } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 // eslint-disable-next-line import-x/no-restricted-paths -- TODO(ADR-0020): route-isolation backlog
 import ViewMoreCard from '../../Homepage/components/ViewMoreCard';
+// LOCAL-DUO
+import { useHorizontalSafeAreaBleed } from '../../../../util/prototypes/horizontalSafeArea';
 
 /** Default number of tiles shown; sparkline fetches in `usePerpsFeed` must match. */
 export const TILE_CAROUSEL_DEFAULT_MAX_TILES = 5;
@@ -38,6 +40,8 @@ function TileCarousel<T>({
   viewMoreTestID,
 }: TileCarouselProps<T>) {
   const tw = useTailwind();
+  // LOCAL-DUO: bleed to the screen edges, first/last item on the safe margin.
+  const { bleedStyle, contentPadding } = useHorizontalSafeAreaBleed();
   const displayItems = useMemo(() => data.slice(0, max), [data, max]);
 
   return (
@@ -50,7 +54,8 @@ function TileCarousel<T>({
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
-          contentContainerStyle={tw.style('px-4 gap-3')}
+          style={bleedStyle}
+          contentContainerStyle={[tw.style('px-4 gap-3'), contentPadding]}
           testID={testID}
         >
           {displayItems.map((item, index) => (

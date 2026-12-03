@@ -95,10 +95,13 @@ import RewardsUpdateRequired from '../../UI/Rewards/components/RewardsUpdateRequ
 import RewardsNavigator from '../../UI/Rewards/RewardsNavigator';
 import RewardsDashboard from '../../UI/Rewards/Views/RewardsDashboard';
 import RewardsMoneyDashboard from '../../UI/Rewards/Views/RewardsMoneyDashboard';
-import { ExploreFeed } from '../../Views/TrendingView/TrendingView';
+import {
+  ExploreFeed,
+  ExploreTabHostContext,
+  type ExploreTabHost,
+} from '../../Views/TrendingView/TrendingView';
 import WhatsHappeningDetailView from '../../Views/WhatsHappeningDetailView';
 import ExploreSearchScreen from '../../Views/TrendingView/Views/ExploreSearchScreen/ExploreSearchScreen';
-import type { ExploreSearchRouteParams } from '../../Views/TrendingView/Views/ExploreSearchScreen/ExploreSearchScreen.types';
 import OptinMetrics from '../../UI/OptinMetrics';
 
 import RampRoutes from '../../UI/Ramp/Aggregator/routes';
@@ -118,7 +121,10 @@ import DepositOrderDetails from '../../UI/Ramp/Views/OrderDetails/DepositOrderDe
 import ProcessingInfoModal from '../../UI/Ramp/Views/Modals/ProcessingInfoModal/ProcessingInfoModal';
 import SendTransaction from '../../UI/Ramp/Aggregator/Views/SendTransaction';
 import TabBar from '../../../component-library/components/Navigation/TabBar';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import {
+  SafeAreaProvider,
+  useSafeAreaInsets,
+} from 'react-native-safe-area-context';
 import TabBarFloating, {
   FloatingTabBarInsetContext,
 } from '../../../component-library/components/Navigation/TabBarFloating';
@@ -129,11 +135,13 @@ import { selectHasSocialV1Access } from '../../../selectors/featureFlagControlle
 import { useHomeTabDefinitions } from './HomeTabs/useHomeTabDefinitions';
 import { useNativeSystemSlotTab } from './HomeTabs/useNativeSystemSlotTab';
 import { useIsNativeTabBar } from './HomeTabs/useIsNativeTabBar';
+import { useIsNativeHeader } from '../../hooks/useNativeHeader';
 import { useSocialTabNewBadge } from './HomeTabs/useSocialTabNewBadge';
 import { useCanOpenSocialTabDirectly } from './HomeTabs/useCanOpenSocialTabDirectly';
 import NativeSocialTabBadge from './HomeTabs/NativeSocialTabBadge';
 import {
   TAB_BAR_VISIBLE_STYLE,
+  TRADE_TAB_NAME,
   toJsTabOptions,
   toNativeTabOptions,
 } from './HomeTabs/homeTabs.mappers';
@@ -269,6 +277,12 @@ import { ALLOWED_CAPABILITIES as WALLET_ROUTE_ALLOWED_CAPABILITIES } from '../..
 import { ALLOWED_CAPABILITIES as CHOOSE_PASSWORD_ROUTE_ALLOWED_CAPABILITIES } from '../../Views/ChoosePassword/messenger';
 import MoneyDeeplinkModal from '../../UI/Money/components/MoneyDeeplinkModal/MoneyDeeplinkModal';
 import MoneyDepositDeeplinkBridge from '../../UI/Money/components/MoneyDepositDeeplinkBridge/MoneyDepositDeeplinkBridge';
+// LOCAL-DUO
+import {
+  DuoNativeHeaderScopeProvider,
+  getIsUnfoldedLayoutLatched,
+  useDuoContentColumnInsets,
+} from '../../../util/prototypes/horizontalSafeArea';
 
 const NativeStack = createNativeStackNavigator();
 const JsTab = createBottomTabNavigator();
@@ -541,8 +555,33 @@ const SnapSettingsWithMessenger = withRouteMessenger(SnapSettings, {
   capabilities: SNAPS_SETTINGS_ROUTE_ALLOWED_CAPABILITIES,
 });
 
-const SnapsSettingsStack = () => {
+/**
+ * LOCAL-DUO: Settings screens' options with the side safe-area insets (the
+ * Duo rail) applied once, on each screen's content view. Normal iPhones and
+ * non-Duo screens keep the plain options.
+ */
+const useSettingsScreenOptions = (): NativeStackNavigationOptions => {
   const defaultScreenOptions = useDefaultStackScreenOptions();
+  // Includes the Duo max-width column, so rows centre on the inner display.
+  const { left, right } = useDuoContentColumnInsets();
+  const isDuo = getIsUnfoldedLayoutLatched();
+  return useMemo(
+    () =>
+      isDuo && (left > 0 || right > 0)
+        ? {
+            ...defaultScreenOptions,
+            contentStyle: [
+              defaultScreenOptions.contentStyle,
+              { paddingLeft: left, paddingRight: right },
+            ],
+          }
+        : defaultScreenOptions,
+    [defaultScreenOptions, isDuo, left, right],
+  );
+};
+
+const SnapsSettingsStack = () => {
+  const defaultScreenOptions = useSettingsScreenOptions();
   return (
     <NativeStack.Navigator screenOptions={defaultScreenOptions}>
       <NativeStack.Screen
@@ -559,136 +598,183 @@ const SnapsSettingsStack = () => {
 
 const SettingsFlow = () => {
   const defaultScreenOptions = useDefaultStackScreenOptions();
+  const settingsScreenOptions = useSettingsScreenOptions();
   return (
-    <NativeStack.Navigator
-      initialRouteName={Routes.ACCOUNTS_MENU_VIEW}
-      screenOptions={defaultScreenOptions}
-    >
-      <NativeStack.Screen
-        name={Routes.ACCOUNTS_MENU_VIEW}
-        component={AccountsMenu}
-      />
-      <NativeStack.Screen name="Settings" component={Settings} />
-      <NativeStack.Screen name="GeneralSettings" component={GeneralSettings} />
-      <NativeStack.Screen
-        name="AdvancedSettings"
-        component={AdvancedSettings}
-      />
-      <NativeStack.Screen
-        name="NetworksManagement"
-        component={NetworksManagementView}
-      />
-      <NativeStack.Screen
-        name={Routes.SETTINGS.NETWORK_DETAILS}
-        component={NetworkDetailsView}
-      />
-      <NativeStack.Screen
-        name="SDKSessionsManager"
-        component={SDKSessionsManager}
-      />
-      <NativeStack.Screen
-        name="SecuritySettings"
-        component={SecuritySettings}
-      />
-      <NativeStack.Screen name={Routes.MFA.SETTINGS} component={MfaSettings} />
-      <NativeStack.Screen name={Routes.MFA.PASSKEYS} component={MfaPasskeys} />
-      <NativeStack.Screen
-        name={Routes.MFA.METHOD_DETAILS}
-        component={MfaMethodDetails}
-      />
-      <NativeStack.Screen
-        name={Routes.RAMP.SETTINGS}
-        component={RampSettings}
-      />
-      <NativeStack.Screen
-        name={Routes.RAMP.ACTIVATION_KEY_FORM}
-        component={RampActivationKeyForm}
-      />
-      <NativeStack.Screen
-        name={Routes.RAMP.HEADLESS_PLAYGROUND}
-        component={RampHeadlessPlayground}
-      />
-      {
-        /**
-         * This screen should only accessed in test mode.
-         * It is used to test the AES crypto functions.
-         *
-         * If this is in production, it is a bug.
-         */
-        isTestEnvironment && (
-          <NativeStack.Screen
-            name="AesCryptoTestForm"
-            component={AesCryptoTestForm}
-          />
-        )
-      }
-      <NativeStack.Screen
-        name="ExperimentalSettings"
-        component={ExperimentalSettings}
-      />
-      <NativeStack.Screen name="CompanySettings" component={AppInformation} />
-      {process.env.MM_ENABLE_SETTINGS_PAGE_DEV_OPTIONS === 'true' && (
+    <DuoNativeHeaderScopeProvider>
+      <NativeStack.Navigator
+        initialRouteName={Routes.ACCOUNTS_MENU_VIEW}
+        screenOptions={settingsScreenOptions}
+      >
         <NativeStack.Screen
-          name={Routes.SETTINGS.DEVELOPER_OPTIONS}
-          component={DeveloperOptions}
+          name={Routes.ACCOUNTS_MENU_VIEW}
+          component={AccountsMenu}
         />
-      )}
-      <NativeStack.Screen name="ContactsSettings" component={Contacts} />
-      <NativeStack.Screen name="ContactForm" component={ContactForm} />
-      <NativeStack.Screen
-        name={Routes.WALLET.WALLET_CONNECT_SESSIONS_VIEW}
-        component={WalletConnectSessions}
-      />
-      <NativeStack.Screen name="ResetPassword" component={ResetPassword} />
-      <NativeStack.Screen name="WalletRecovery" component={WalletRecovery} />
-      {/*
+        <NativeStack.Screen name="Settings" component={Settings} />
+        <NativeStack.Screen
+          name="GeneralSettings"
+          component={GeneralSettings}
+        />
+        <NativeStack.Screen
+          name="AdvancedSettings"
+          component={AdvancedSettings}
+        />
+        <NativeStack.Screen
+          name="NetworksManagement"
+          component={NetworksManagementView}
+        />
+        <NativeStack.Screen
+          name={Routes.SETTINGS.NETWORK_DETAILS}
+          component={NetworkDetailsView}
+        />
+        <NativeStack.Screen
+          name="SDKSessionsManager"
+          component={SDKSessionsManager}
+        />
+        <NativeStack.Screen
+          name="SecuritySettings"
+          component={SecuritySettings}
+        />
+        <NativeStack.Screen
+          name={Routes.MFA.SETTINGS}
+          component={MfaSettings}
+        />
+        <NativeStack.Screen
+          name={Routes.MFA.PASSKEYS}
+          component={MfaPasskeys}
+        />
+        <NativeStack.Screen
+          name={Routes.MFA.METHOD_DETAILS}
+          component={MfaMethodDetails}
+        />
+        <NativeStack.Screen
+          name={Routes.RAMP.SETTINGS}
+          component={RampSettings}
+        />
+        <NativeStack.Screen
+          name={Routes.RAMP.ACTIVATION_KEY_FORM}
+          component={RampActivationKeyForm}
+        />
+        <NativeStack.Screen
+          name={Routes.RAMP.HEADLESS_PLAYGROUND}
+          component={RampHeadlessPlayground}
+        />
+        {
+          /**
+           * This screen should only accessed in test mode.
+           * It is used to test the AES crypto functions.
+           *
+           * If this is in production, it is a bug.
+           */
+          isTestEnvironment && (
+            <NativeStack.Screen
+              name="AesCryptoTestForm"
+              component={AesCryptoTestForm}
+            />
+          )
+        }
+        <NativeStack.Screen
+          name="ExperimentalSettings"
+          component={ExperimentalSettings}
+        />
+        <NativeStack.Screen name="CompanySettings" component={AppInformation} />
+        {process.env.MM_ENABLE_SETTINGS_PAGE_DEV_OPTIONS === 'true' && (
+          <NativeStack.Screen
+            name={Routes.SETTINGS.DEVELOPER_OPTIONS}
+            component={DeveloperOptions}
+          />
+        )}
+        <NativeStack.Screen name="ContactsSettings" component={Contacts} />
+        <NativeStack.Screen name="ContactForm" component={ContactForm} />
+        <NativeStack.Screen
+          name={Routes.WALLET.WALLET_CONNECT_SESSIONS_VIEW}
+          component={WalletConnectSessions}
+        />
+        <NativeStack.Screen name="ResetPassword" component={ResetPassword} />
+        <NativeStack.Screen name="WalletRecovery" component={WalletRecovery} />
+        {/*
         This stack owns goBack for its backup steps. OnboardingNav,
         SetPasswordFlow, and SettingsFlow are separate stacks, so each one
         registers the steps that flow pushes.
       */}
-      <NativeStack.Screen
-        name="AccountBackupStep1B"
-        component={AccountBackupStep1B}
-      />
-      <NativeStack.Screen
-        name="ManualBackupStep1"
-        component={ManualBackupStep1}
-      />
-      <NativeStack.Screen
-        name="ManualBackupStep2"
-        component={ManualBackupStep2}
-      />
-      <NativeStack.Screen
-        name="ManualBackupStep3"
-        component={ManualBackupStep3}
-      />
-      <NativeStack.Screen
-        name="EnterPasswordSimple"
-        component={EnterPasswordSimple}
-      />
-      <NativeStack.Screen
-        name={Routes.SETTINGS.NOTIFICATIONS}
-        component={NotificationsSettings as ScreenComponent}
-      />
-      <NativeStack.Screen
-        name={Routes.SETTINGS.NOTIFICATION_SETTINGS_SECTION}
-        component={NotificationSettingsSection as ScreenComponent}
-      />
-      <NativeStack.Screen
-        name={Routes.SETTINGS.BACKUP_AND_SYNC}
-        component={BackupAndSyncSettings}
-      />
-      <NativeStack.Screen
-        name={Routes.SETTINGS.REGION_SELECTOR}
-        component={RegionSelector}
-      />
-      {CAN_INSTALL_THIRD_PARTY_SNAPS ? (
         <NativeStack.Screen
-          name={Routes.SNAPS.SNAPS_SETTINGS_LIST}
-          component={SnapsSettingsStack}
+          name="AccountBackupStep1B"
+          component={AccountBackupStep1B}
         />
-      ) : null}
-    </NativeStack.Navigator>
+        <NativeStack.Screen
+          name="ManualBackupStep1"
+          component={ManualBackupStep1}
+        />
+        <NativeStack.Screen
+          name="ManualBackupStep2"
+          component={ManualBackupStep2}
+        />
+        <NativeStack.Screen
+          name="ManualBackupStep3"
+          component={ManualBackupStep3}
+        />
+        <NativeStack.Screen
+          name="EnterPasswordSimple"
+          component={EnterPasswordSimple}
+        />
+        <NativeStack.Screen
+          name={Routes.SETTINGS.NOTIFICATIONS}
+          component={NotificationsSettings as ScreenComponent}
+        />
+        <NativeStack.Screen
+          name={Routes.SETTINGS.NOTIFICATION_SETTINGS_SECTION}
+          component={NotificationSettingsSection as ScreenComponent}
+        />
+        <NativeStack.Screen
+          name={Routes.SETTINGS.BACKUP_AND_SYNC}
+          component={BackupAndSyncSettings}
+        />
+        <NativeStack.Screen
+          name={Routes.SETTINGS.REGION_SELECTOR}
+          component={RegionSelector}
+        />
+        {CAN_INSTALL_THIRD_PARTY_SNAPS ? (
+          <NativeStack.Screen
+            name={Routes.SNAPS.SNAPS_SETTINGS_LIST}
+            component={SnapsSettingsStack}
+            // LOCAL-DUO: the nested stack pads its own screens.
+            options={{ contentStyle: defaultScreenOptions.contentStyle }}
+          />
+        ) : null}
+      </NativeStack.Navigator>
+    </DuoNativeHeaderScopeProvider>
+  );
+};
+
+/**
+ * LOCAL-DUO: on the Duo, Explore sits in a one-screen native stack (like
+ * Wallet home) so its native bar items move into the rail. The tab's route
+ * and setParams are handed to the feed so tab params still reach it.
+ */
+const ExploreTabStackFlow = ({
+  route,
+  navigation,
+}: {
+  route: ExploreTabHost['route'];
+  navigation: { setParams: ExploreTabHost['setParams'] };
+}) => {
+  const defaultScreenOptions = useDefaultStackScreenOptions();
+  const host = useMemo<ExploreTabHost>(
+    () => ({
+      route,
+      setParams: (params) => navigation.setParams(params),
+    }),
+    [route, navigation],
+  );
+  return (
+    <ExploreTabHostContext.Provider value={host}>
+      <NativeStack.Navigator screenOptions={defaultScreenOptions}>
+        <NativeStack.Screen
+          name="ExploreFeedView"
+          component={ExploreFeed}
+          options={{ animation: 'none' }}
+        />
+      </NativeStack.Navigator>
+    </ExploreTabHostContext.Provider>
   );
 };
 
@@ -700,7 +786,7 @@ const TransactionsHomeUnmountOnTabBlur = withUnmountOnTabBlur(TransactionsHome);
 // requiring an entry for every static tab. Social is chosen at runtime.
 const HOME_TAB_COMPONENTS = {
   home: WalletTabStackFlow,
-  explore: ExploreFeed,
+  explore: getIsUnfoldedLayoutLatched() ? ExploreTabStackFlow : ExploreFeed,
   browser: BrowserFlowUnmountOnTabBlur,
   activity: TransactionsHomeUnmountOnTabBlur,
   money: MoneyTabScreenStack,
@@ -738,6 +824,7 @@ const HomeTabs = () => {
       ? undefined
       : homeNavBarConfig.trailingNavBarAction;
   const isNativeTabBar = useIsNativeTabBar();
+  const isNativeHeaderSupported = useIsNativeHeader();
   const safeAreaInsets = useSafeAreaInsets();
   const nativeTabBarInset =
     getTabBarFloatingBottomPadding(safeAreaInsets.bottom) +
@@ -879,6 +966,19 @@ const HomeTabs = () => {
     />
   );
 
+  const renderNativeTabScreenLayout = ({
+    children,
+  }: {
+    children: React.ReactNode;
+  }) => <SafeAreaProvider>{children}</SafeAreaProvider>;
+
+  // LOCAL-DUO: on an unfolded iPhone Duo the Social V1 tab gets a real UIKit
+  // bar; SocialV1View fills its items with the same gate. `headerShown` can't
+  // change while the tab is mounted, so the gate is latched per JS run.
+  const hasNativeSocialHeader =
+    homeNavBarConfig.isSocialHeader &&
+    isNativeHeaderSupported &&
+    getIsUnfoldedLayoutLatched();
   const renderNativeTabScreen = (tab: HomeTabDefinition) => (
     <NativeTab.Screen
       key={tab.name}
@@ -887,7 +987,15 @@ const HomeTabs = () => {
         tab.hidesTabBarFor
           ? ({ route }: { route: HomeTabRoute }) =>
               toNativeTabOptions(tab, route)
-          : toNativeTabOptions(tab)
+          : tab.key === 'social' && hasNativeSocialHeader
+            ? {
+                ...toNativeTabOptions(tab),
+                headerShown: true,
+                headerTransparent: true,
+                headerShadowVisible: false,
+                headerTitle: '',
+              }
+            : toNativeTabOptions(tab)
       }
       listeners={getNativeTabListeners(tab)}
       initialParams={tab.initialParams}
@@ -905,6 +1013,9 @@ const HomeTabs = () => {
           <Box twClassName="flex-1">
             <NativeTab.Navigator
               initialRouteName={Routes.WALLET.HOME}
+              // LOCAL-DUO: measure safe areas inside each native tab, so insets
+              // include the tab bar wherever UIKit puts it (bottom bar or side rail).
+              screenLayout={renderNativeTabScreenLayout}
               screenOptions={{
                 headerShown: false,
                 // Mount on first visit like the JS navigator; the native
@@ -921,7 +1032,12 @@ const HomeTabs = () => {
               {nativeTabs.map(renderNativeTabScreen)}
               <NativeTab.Screen
                 name={systemSlotTab.name}
-                options={systemSlotTab.options}
+                // LOCAL-DUO: iOS 27 only detaches the '+' when it's the
+                // prominent tab (the search system item alone no longer does).
+                options={{
+                  ...systemSlotTab.options,
+                  tabBarProminent: systemSlotTab.name === TRADE_TAB_NAME,
+                }}
                 listeners={systemSlotTab.listeners}
                 component={systemSlotTab.component}
               />
@@ -1637,14 +1753,14 @@ const MainNavigator = () => {
         <NativeStack.Screen
           name={Routes.EXPLORE_SEARCH}
           component={ExploreSearchScreen}
-          options={({ route }) => {
-            const { entryPoint } = (route.params ??
-              {}) as ExploreSearchRouteParams;
-            return getExploreSearchScreenOptions(
-              entryPoint,
+          // LOCAL-DUO: a normal push from every entry point (Wallet home
+          // included); the animated home hand-off is bypassed.
+          options={() =>
+            getExploreSearchScreenOptions(
+              undefined,
               slideFromRightNativeOptions,
-            );
-          }}
+            )
+          }
         />
         <NativeStack.Screen
           name={Routes.SITES_FULL_VIEW}

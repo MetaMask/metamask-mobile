@@ -6,6 +6,8 @@ import {
 } from 'react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { useFloatingTabBarInset } from '../../../../component-library/components/Navigation/TabBarFloating';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import useIsNativeTabBar from '../../../Nav/Main/HomeTabs/useIsNativeTabBar';
 import { useSelector } from 'react-redux';
 import {
   Box,
@@ -37,12 +39,18 @@ import {
 import { strings } from '../../../../../locales/i18n';
 import { navigateToExplorePredictionsList } from '../feeds/predictions/predictionsNavigation';
 import PillRow from '../components/PillRow';
+import { useExploreDuoTabScroll } from '../duoTabScroll';
 import { TrendingViewSelectorsIDs } from '../TrendingView.testIds';
 import type { TabProps } from '../hooks/useExploreRefresh';
 import {
   trackExploreInteracted,
   type ExploreSectionName,
 } from '../search/analytics';
+// LOCAL-DUO
+import {
+  HorizontalSafeAreaPaddedProvider,
+  useHorizontalSafeAreaPadding,
+} from '../../../../util/prototypes/horizontalSafeArea';
 
 const SPORT_KEY_TO_SECTION: Record<string, ExploreSectionName> = {
   soccer: 'predictions_football',
@@ -132,6 +140,16 @@ const SportsListHeader: React.FC<SportsListHeaderProps> = ({
 const SportsTab: React.FC<TabProps> = ({ refresh, refreshing, onRefresh }) => {
   const tw = useTailwind();
   const floatingTabBarInset = useFloatingTabBarInset();
+  // LOCAL-DUO: rows stop at the side safe margins; carousels bleed back out.
+  const horizontalSafeAreaPadding = useHorizontalSafeAreaPadding();
+  // LOCAL-DUO: room for the native bar and tab switcher, and report scroll.
+  const duoTabScroll = useExploreDuoTabScroll();
+  const isNativeTabBar = useIsNativeTabBar();
+  const { bottom: bottomSafeAreaInset } = useSafeAreaInsets();
+  // Inside a native tab the bottom inset already includes the tab bar.
+  const bottomBarInset = isNativeTabBar
+    ? bottomSafeAreaInset
+    : floatingTabBarInset;
   const { openPredict } = usePredictEntryActions();
   const isPredictEnabled = useSelector(selectPredictAvailability);
   const { colors } = useTheme();
@@ -233,28 +251,39 @@ const SportsTab: React.FC<TabProps> = ({ refresh, refreshing, onRefresh }) => {
     showAllSportsSkeleton || showAllSportsEmpty ? [] : active.marketData;
 
   return (
-    <FlashList<PredictTrendingMarket>
-      data={listData}
-      renderItem={renderActiveMarketItem}
-      keyExtractor={(item) => `all_sports-${activeKey}-${item.id}`}
-      getItemType={() => 'market'}
-      ListHeaderComponent={listHeader}
-      ListFooterComponent={listFooter}
-      keyboardShouldPersistTaps="handled"
-      showsVerticalScrollIndicator={false}
-      contentContainerStyle={tw.style(
-        `pt-3 pb-[${16 + floatingTabBarInset}px]`,
-      )}
-      testID={TrendingViewSelectorsIDs.exploreSportsList(activeKey)}
-      refreshControl={
-        <RefreshControl
-          refreshing={refreshing}
-          onRefresh={onRefresh}
-          tintColor={colors.icon.default}
-          colors={[colors.primary.default]}
-        />
-      }
-    />
+    <HorizontalSafeAreaPaddedProvider>
+      <FlashList<PredictTrendingMarket>
+        data={listData}
+        renderItem={renderActiveMarketItem}
+        keyExtractor={(item) => `all_sports-${activeKey}-${item.id}`}
+        getItemType={() => 'market'}
+        ListHeaderComponent={listHeader}
+        ListFooterComponent={listFooter}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={[
+          tw.style(`pt-3 pb-[${16 + bottomBarInset}px]`),
+          horizontalSafeAreaPadding,
+          duoTabScroll ? { paddingTop: duoTabScroll.topInset } : undefined,
+        ]}
+        onScroll={
+          duoTabScroll
+            ? (event) =>
+                duoTabScroll.onScrollY(event.nativeEvent.contentOffset.y)
+            : undefined
+        }
+        scrollEventThrottle={duoTabScroll ? 16 : undefined}
+        testID={TrendingViewSelectorsIDs.exploreSportsList(activeKey)}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor={colors.icon.default}
+            colors={[colors.primary.default]}
+          />
+        }
+      />
+    </HorizontalSafeAreaPaddedProvider>
   );
 };
 

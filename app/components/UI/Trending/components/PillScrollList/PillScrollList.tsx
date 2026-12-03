@@ -6,6 +6,8 @@ import {
   BoxFlexDirection,
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
+// LOCAL-DUO
+import { useHorizontalSafeAreaBleed } from '../../../../../util/prototypes/horizontalSafeArea';
 
 const DEFAULT_MAX_PILLS = 12;
 const DEFAULT_ROW_COUNT = 2;
@@ -76,6 +78,8 @@ function PillScrollList<T>({
   wrapperTwClassName = DEFAULT_WRAPPER_TW,
 }: PillScrollListProps<T>) {
   const tw = useTailwind();
+  // LOCAL-DUO: bleed to the screen edges, first/last item on the safe margin.
+  const { bleedStyle, contentPadding } = useHorizontalSafeAreaBleed();
   const displayData = useMemo(() => data.slice(0, maxPills), [data, maxPills]);
   const normalizedRowCount = normalizeRowCount(rowCount);
   const rows = useMemo(
@@ -103,8 +107,8 @@ function PillScrollList<T>({
           showsHorizontalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
           testID={listTestId}
-          style={tw.style('bg-transparent grow-0 shrink-0')}
-          contentContainerStyle={tw.style('flex-col px-4')}
+          style={[tw.style('bg-transparent grow-0 shrink-0'), bleedStyle]}
+          contentContainerStyle={[tw.style('flex-col px-4'), contentPadding]}
         >
           <Box flexDirection={BoxFlexDirection.Column} twClassName="gap-2">
             {rows.map((row, rowIndex) => (

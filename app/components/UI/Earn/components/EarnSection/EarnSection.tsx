@@ -70,6 +70,8 @@ import {
 } from '../../utils/earnModuleAnalytics';
 import type { EarnModuleSurfaceLocation } from '../../types/earnModuleEvents.types';
 import { useEarnAnalytics } from '../../hooks/useEarnAnalytics';
+// LOCAL-DUO
+import { useHorizontalSafeAreaBleed } from '../../../../../util/prototypes/horizontalSafeArea';
 
 export interface EarnSectionProps {
   tokenDetailsSource: TokenDetailsSource;
@@ -149,6 +151,8 @@ const EarnSection = ({
   enabled = true,
 }: EarnSectionProps) => {
   const tw = useTailwind();
+  // LOCAL-DUO: bleed to the screen edges, first/last item on the safe margin.
+  const { bleedStyle, contentPadding } = useHorizontalSafeAreaBleed();
   const navigation = useNavigation<AppNavigationProp>();
   const { navigateFromEarnAsset } = useEarnOpportunityNavigation();
 
@@ -465,7 +469,11 @@ const EarnSection = ({
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
-          contentContainerStyle={tw.style('gap-3 px-4 pb-3 pt-3')}
+          style={bleedStyle}
+          contentContainerStyle={[
+            tw.style('gap-3 px-4 pb-3 pt-3'),
+            contentPadding,
+          ]}
         >
           {/* Money Account Card */}
           {isMoneyAccountVisible && (
