@@ -171,6 +171,34 @@ describe('buildMpcMoneyKeyringBuilder', () => {
     expect(getTwoFactorToken).not.toHaveBeenCalled();
   });
 
+  it('throws instead of using the bearer token when a 2FA call with a hash has no approval provider', async () => {
+    const { options, getBearerToken } = buildKeyring();
+
+    await expect(
+      options.getProfileToken({
+        twoFactor: true,
+        challenge: new Uint8Array(32),
+      }),
+    ).rejects.toThrow(
+      'MPC Money keyring: 2-step verification provider not configured',
+    );
+    expect(getBearerToken).not.toHaveBeenCalled();
+  });
+
+  it('throws instead of using the bearer token when a 2FA call without a hash has no token provider', async () => {
+    const getTwoFactorApproval = jest.fn();
+    const { options, getBearerToken } = buildKeyring(
+      undefined,
+      getTwoFactorApproval,
+    );
+
+    await expect(options.getProfileToken({ twoFactor: true })).rejects.toThrow(
+      'MPC Money keyring: 2-step verification provider not configured',
+    );
+    expect(getTwoFactorApproval).not.toHaveBeenCalled();
+    expect(getBearerToken).not.toHaveBeenCalled();
+  });
+
   it('leaves MFA decisions to the backend', () => {
     const { options } = buildKeyring();
 
