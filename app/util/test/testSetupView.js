@@ -938,6 +938,12 @@ jest.mock('../../components/Base/RemoteImage', () => {
   return (props) => <View {...props} testID="mock-remote-image" />;
 });
 
+// The real module throws on import when its native (Fabric) component is not
+// linked, and its `/mock` entry is ESM, which Jest cannot require.
+jest.mock('@lodev09/react-native-true-sheet', () =>
+  require('./trueSheetMock'),
+);
+
 // Mock MMDS BottomSheet so open/close callbacks run synchronously in view tests.
 // toast() throws unless <Toaster /> is mounted; view tests do not mount App's
 // Toaster, so stub the imperative API (same package is already mocked here).
