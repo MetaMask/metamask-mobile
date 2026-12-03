@@ -1,6 +1,7 @@
 import React, { useRef } from 'react';
 import { Pressable } from 'react-native';
 import {
+  BottomSheetFooter,
   BottomSheetHeader,
   Button,
   ButtonSize,
@@ -45,20 +46,17 @@ export function InlineInfo({
         {title && (
           <BottomSheetHeader onClose={closeSheet}>{title}</BottomSheetHeader>
         )}
-        <View className="gap-4 px-4 pb-4">
-          {content}
 
-          {ctaLabel && (
-            <Button
-              variant={ButtonVariant.Primary}
-              size={ButtonSize.Lg}
-              isFullWidth
-              onPress={closeSheet}
-            >
-              {ctaLabel}
-            </Button>
-          )}
-        </View>
+        <View className="mb-4 px-4">{content}</View>
+
+        {ctaLabel && (
+          <BottomSheetFooter
+            primaryButtonProps={{
+              children: ctaLabel,
+              onPress: closeSheet,
+            }}
+          />
+        )}
       </Sheet>
     </>
   );

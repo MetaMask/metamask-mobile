@@ -22,22 +22,21 @@ import { useFormatters } from '../../../hooks/useFormatters';
 import { collectiblesTestIds } from '../Collectibles.testIds';
 import { Sheet, type SheetRef } from './Sheet';
 
+const examples = [
+  { label: strings('collectibles.epic_hunt.below_average'), value: -6 },
+  { label: strings('collectibles.epic_hunt.at_average'), value: 0 },
+  { label: strings('collectibles.epic_hunt.just_past_average'), value: 1 },
+  { label: strings('collectibles.epic_hunt.well_past_average'), value: 6 },
+  { label: strings('collectibles.epic_hunt.far_past_average'), value: 16 },
+];
+
 interface Props {
   ref: RefObject<SheetRef | null>;
 }
 
 export function EpicHuntInfoSheet({ ref }: Props) {
   const close = () => ref.current?.dismiss();
-  const { height } = useWindowDimensions();
   const { formatNumber } = useFormatters();
-
-  const examples = [
-    { label: strings('collectibles.epic_hunt.below_average'), value: -6 },
-    { label: strings('collectibles.epic_hunt.at_average'), value: 0 },
-    { label: strings('collectibles.epic_hunt.just_past_average'), value: 1 },
-    { label: strings('collectibles.epic_hunt.well_past_average'), value: 6 },
-    { label: strings('collectibles.epic_hunt.far_past_average'), value: 16 },
-  ];
 
   return (
     <Sheet ref={ref} testID={collectiblesTestIds.epicHuntInfoSheet}>
@@ -50,7 +49,7 @@ export function EpicHuntInfoSheet({ ref }: Props) {
         {strings('collectibles.epic_hunt.how_it_works')}
       </BottomSheetHeader>
 
-      <Box className="gap-4 px-4 pb-6">
+      <Box className="mb-4 gap-4 px-4">
         <Text variant={TextVariant.BodyMd}>
           {strings('collectibles.epic_hunt.info_ranking')}
         </Text>
@@ -73,9 +72,8 @@ export function EpicHuntInfoSheet({ ref }: Props) {
                 key={label}
                 className="px-0"
                 keyLabel={label}
-                keyTextProps={{ fontWeight: FontWeight.Regular }}
                 value={formatNumber(value, { signDisplay: 'exceptZero' })}
-                valueTextProps={{ color, fontWeight: FontWeight.Regular }}
+                valueTextProps={{ color }}
                 valueStartAccessory={
                   value >= 0 ? (
                     <Icon
@@ -93,15 +91,14 @@ export function EpicHuntInfoSheet({ ref }: Props) {
             );
           })}
         </Box>
-
-        <BottomSheetFooter
-          primaryButtonProps={{
-            onPress: close,
-            children: strings('collectibles.epic_hunt.got_it'),
-          }}
-          className="px-0"
-        />
       </Box>
+
+      <BottomSheetFooter
+        primaryButtonProps={{
+          onPress: close,
+          children: strings('collectibles.epic_hunt.got_it'),
+        }}
+      />
     </Sheet>
   );
 }
