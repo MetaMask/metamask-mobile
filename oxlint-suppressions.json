@@ -187,7 +187,7 @@
       "count": 1
     },
     "typescript/prefer-nullish-coalescing": {
-      "count": 2
+      "count": 1
     }
   },
   "app/component-library/components-temp/Tabs/TabsList/TabsList.test.tsx": {
@@ -16418,9 +16418,6 @@
     "typescript/no-floating-promises": {
       "count": 3
     },
-    "typescript/prefer-nullish-coalescing": {
-      "count": 1
-    },
     "typescript/promise-function-async": {
       "count": 1
     }
@@ -26284,7 +26281,7 @@
   },
   "tests/smoke-appium/perps/perps-order-amount-keypad-done.spec.ts": {
     "typescript/promise-function-async": {
-      "count": 2
+      "count": 1
     }
   },
   "tests/smoke-appium/perps/perps-position-stop-loss.spec.ts": {

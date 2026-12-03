@@ -158,7 +158,10 @@ import {
 } from './chomp-api-service-messenger';
 import { getMoneyAccountUpgradeControllerMessenger } from './money-account-upgrade-controller-messenger';
 import { getMoneyAccountLifecycleControllerMessenger } from './money-account-lifecycle-controller-messenger';
-import { getMfaRecoveryControllerMessenger } from './mfa-recovery-controller-messenger';
+import {
+  getMfaRecoveryControllerMessenger,
+  getMfaRecoveryControllerInitMessenger,
+} from './mfa-recovery-controller-messenger';
 import { getWatchOnlyAccountServiceMessenger } from './watch-only-account-service-messenger/watch-only-account-service-messenger';
 
 /**
@@ -529,7 +532,7 @@ export const MESSENGER_FACTORIES = {
   },
   MfaRecoveryController: {
     getMessenger: getMfaRecoveryControllerMessenger,
-    getInitMessenger: noop,
+    getInitMessenger: getMfaRecoveryControllerInitMessenger,
   },
   WatchOnlyAccountService: {
     getMessenger: getWatchOnlyAccountServiceMessenger,
