@@ -91,7 +91,7 @@ const styles = StyleSheet.create({
 
 // Animation comes in alongside the title/body (MFA used 680ms; too slow here).
 // The Rive intro trigger fires at the same moment.
-const ARTWORK_DELAY_MS = 220;
+const ARTWORK_DELAY_MS = 100;
 const TEXT_DURATION_MS = 700;
 const TEXT_RISE_PX = 48;
 

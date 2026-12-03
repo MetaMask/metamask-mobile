@@ -183,7 +183,8 @@ const SplashArtboard = ({
   onError,
   isFocused,
   playDelayMs,
-}: ArtboardProps & { playDelayMs: number }) => {
+  mountedAt,
+}: ArtboardProps & { playDelayMs: number; mountedAt: number }) => {
   const { instance } = useViewModelInstance(riveFile, {
     viewModelName: INTRO_VIEW_MODEL,
     async: true,
@@ -201,6 +202,7 @@ const SplashArtboard = ({
     let cancelled = false;
     let revealTimer: ReturnType<typeof setTimeout> | undefined;
     setStarted(false);
+    const remainingDelay = Math.max(0, playDelayMs - (Date.now() - mountedAt));
     const fireTimer = setTimeout(() => {
       const run = async () => {
         try {
@@ -216,13 +218,13 @@ const SplashArtboard = ({
         revealTimer = setTimeout(() => setStarted(true), REVEAL_DELAY_MS);
       };
       run();
-    }, playDelayMs);
+    }, remainingDelay);
     return () => {
       cancelled = true;
       clearTimeout(fireTimer);
       if (revealTimer) clearTimeout(revealTimer);
     };
-  }, [fireIntro, instance, isFocused, playDelayMs, riveViewRef]);
+  }, [fireIntro, instance, isFocused, mountedAt, playDelayMs, riveViewRef]);
 
   if (!instance) return null;
   return (
@@ -252,6 +254,9 @@ const MoneyVbaRiveHero = ({
 }: MoneyVbaRiveHeroProps) => {
   const reduceMotion = useReduceMotion();
   const isFocused = useIsFocused();
+  // Splash play delay counts from here (hero mount), not from when Rive has
+  // loaded, so load time doesn't stack on top of the delay.
+  const [mountedAt] = useState(() => Date.now());
   const [hasRiveError, setHasRiveError] = useState(false);
   const animate = !reduceMotion && !hasRiveError;
   const { riveFile, error: riveFileError } = useRiveFile(
@@ -271,7 +276,7 @@ const MoneyVbaRiveHero = ({
 
   return (
     <Box style={[styles.root, { width, height }]} accessible={false}>
-      {showFallback && (
+      {showFallback && mode === 'banner' && (
         <Box style={styles.fallbackWrap}>
           <Image
             source={fallback.source}
@@ -295,6 +300,7 @@ const MoneyVbaRiveHero = ({
           onError={handleError}
           isFocused={isFocused}
           playDelayMs={playDelayMs}
+          mountedAt={mountedAt}
         />
       )}
     </Box>
