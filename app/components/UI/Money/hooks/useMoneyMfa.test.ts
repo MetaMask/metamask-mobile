@@ -60,6 +60,7 @@ jest.mock('../../../../util/identity/mfa/bindings', () => ({
 }));
 
 jest.mock('../../../../lib/Money/mfa/restoreMpcMoneyAccount', () => ({
+  ...jest.requireActual('../../../../lib/Money/mfa/restoreMpcMoneyAccount'),
   restoreMpcMoneyAccount: jest.fn(),
 }));
 
@@ -324,17 +325,60 @@ describe('useMoneyMfa', () => {
       expect(result.current.status).toBe('enabled');
     });
 
-    it('does not resume while the flag is off', () => {
+    it('resumes an interrupted migration while the flag is off', async () => {
+      const finish = deferMigration();
       setMigration('migrating');
 
       const { result } = arrange({ isFlagEnabled: false });
 
+      expect(result.current.status).toBe('setting_up');
+      expect(mockStart).toHaveBeenCalledWith('resume');
+      await act(async () => {
+        finish(true);
+      });
+      expect(result.current.status).toBe('enabled');
+    });
+
+    it('returns sign_in_required while the flag is off when the mfa account is not restored', () => {
+      const { result } = arrange({
+        isFlagEnabled: false,
+        lifecycle: mfaLifecycle,
+        primaryAddress: EOA_ADDRESS,
+      });
+
+      expect(result.current.status).toBe('sign_in_required');
+    });
+
+    it('returns enabled while the flag is off when 2FA is on', () => {
+      setMigration('done');
+      moneyMfaStore.setState({ isMoneyAccountMfaEnabled: true });
+
+      const { result } = arrange({ isFlagEnabled: false });
+
+      expect(result.current.status).toBe('enabled');
+    });
+
+    it('returns unavailable while the flag is off without an mfa account', () => {
+      setMigration('failed');
+
+      const { result } = arrange({ isFlagEnabled: false });
+
       expect(result.current.status).toBe('unavailable');
-      expect(mockStart).not.toHaveBeenCalled();
     });
   });
 
   describe('turnOn', () => {
+    it('does nothing while the flag is off', async () => {
+      const { result } = arrange({ isFlagEnabled: false });
+
+      await act(async () => {
+        await result.current.turnOn();
+      });
+
+      expect(mockVerifyOrEnroll).not.toHaveBeenCalled();
+      expect(mockStart).not.toHaveBeenCalled();
+    });
+
     it('asks the kit to verify or set up passkey and authenticator app with a fresh check', async () => {
       const { result } = arrange();
 
@@ -614,6 +658,17 @@ describe('useMoneyMfa', () => {
       expect(mockVerifyOrEnroll).not.toHaveBeenCalled();
       expect(result.current.status).toBe('enabled');
       expectConfirmationPending();
+    });
+
+    it('does nothing while the flag is off', async () => {
+      setMigration('failed');
+      const { result } = arrange({ isFlagEnabled: false });
+
+      await act(async () => {
+        await result.current.retry();
+      });
+
+      expect(mockStart).not.toHaveBeenCalled();
     });
 
     it('shows the setting-up banner again after it was dismissed', async () => {
