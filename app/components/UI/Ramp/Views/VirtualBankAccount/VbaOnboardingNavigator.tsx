@@ -11,6 +11,7 @@ import {
 } from './modules/VbaStatusAdapters';
 import VbaAccountCreateErrorAdapter from './modules/AccountCreateErrorAdapter';
 import VbaVendorTermsAdapter from './modules/VbaVendorTermsAdapter';
+import VbaSplashAdapter from './modules/VbaSplashAdapter';
 import VbaOnboardingLoading from './VbaOnboardingLoading';
 import VbaChooseCurrency from './VbaChooseCurrency';
 import {
@@ -28,6 +29,11 @@ import {
 
 const Stack = createNativeStackNavigator<VbaOnboardingParamList>();
 
+const InstrumentedSplash = withScreenPerformance(
+  VbaSplashAdapter,
+  VBA_SCREEN_PERFORMANCE_CONFIG,
+  VBA_SCREEN_ID.SPLASH,
+);
 const InstrumentedLoading = withScreenPerformance(
   VbaOnboardingLoading,
   VBA_SCREEN_PERFORMANCE_CONFIG,
@@ -73,6 +79,10 @@ const InstrumentedOnboardingError = withScreenPerformance(
 
 const VbaOnboardingStack = () => (
   <Stack.Navigator screenOptions={{ headerShown: false, animation: 'none' }}>
+    <Stack.Screen
+      name={VbaOnboardingRoutes.SPLASH}
+      component={InstrumentedSplash}
+    />
     <Stack.Screen
       name={VbaOnboardingRoutes.VENDOR_TERMS}
       component={VbaVendorTermsAdapter}

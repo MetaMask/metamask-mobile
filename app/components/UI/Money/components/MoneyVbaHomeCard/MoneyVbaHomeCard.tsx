@@ -25,6 +25,7 @@ import {
   openVbaAccountSetup,
   openVbaEntry,
   resolveVbaOnboarding,
+  shouldShowVbaSplash,
 } from '../../../Ramp/Views/VirtualBankAccount/hooks/useVbaOnboardingRouting';
 import { selectMoneyMovementNeobank } from '../../../../../selectors/featureFlagController/moneyAccount';
 import type { VbaSourceCurrency } from '../../../../../util/region/getVbaSourceCurrency';
@@ -194,6 +195,14 @@ const MoneyVbaHomeCard = ({
     // under details, so the guard has to clear or the CTA stays dead after
     // the user comes back.
     if (variant === 'account_is_ready' && canOpenPersistedVbaDetails()) {
+      openVbaEntry(navigation, { source: config.source });
+      hasPendingCtaOpenRef.current = false;
+      return;
+    }
+
+    // First-time users get the splash straight away. The loading screen shows
+    // it and resolves status behind it, so the card never waits first.
+    if (variant === 'get_started' && shouldShowVbaSplash()) {
       openVbaEntry(navigation, { source: config.source });
       hasPendingCtaOpenRef.current = false;
       return;

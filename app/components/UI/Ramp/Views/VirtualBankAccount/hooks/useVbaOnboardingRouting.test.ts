@@ -85,6 +85,16 @@ const mockHydrate = jest.fn();
 const mockRegisterWallet = jest.fn();
 const mockCreateAutoramp = jest.fn();
 const mockGetState = jest.fn();
+// The first-time splash gate reads the seen flag and the KYC session.
+const seenSplashState = {
+  address: '0xabc',
+  user: { vbaSplashSeen: true },
+  engine: { backgroundState: {} },
+};
+const unseenSplashState = {
+  ...seenSplashState,
+  user: { vbaSplashSeen: false },
+};
 const mockHasAcceptedVbaVendorTerms = jest.fn();
 const mockGetVbaVendorTermsAcceptance = jest.fn();
 const mockRecordVendorDisclaimers = jest.fn();
@@ -167,7 +177,7 @@ jest.mock('../vbaVendorTermsStorage', () => ({
 describe('useOpenVbaOnboarding', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    mockGetState.mockReturnValue({ address: '0xabc' });
+    mockGetState.mockReturnValue(seenSplashState);
     mockHasAcceptedVbaVendorTerms.mockResolvedValue(false);
     mockGetVbaVendorTermsAcceptance.mockResolvedValue(null);
     mockRecordVendorDisclaimers.mockResolvedValue([]);
@@ -600,6 +610,47 @@ describe('useOpenVbaOnboarding', () => {
     navigateToVbaOnboardingDestination(navigation, 'vendorTerms');
 
     expectResetTo({ name: VbaOnboardingRoutes.VENDOR_TERMS });
+  });
+
+  describe('first-time splash', () => {
+    it('opens the splash before vendor terms when it has not been seen', () => {
+      mockGetState.mockReturnValue(unseenSplashState);
+
+      navigateToVbaOnboardingDestination(navigation, 'vendorTerms');
+
+      expectResetTo({ name: VbaOnboardingRoutes.SPLASH });
+    });
+
+    it('opens vendor terms when the splash has been seen', () => {
+      mockGetState.mockReturnValue(seenSplashState);
+
+      navigateToVbaOnboardingDestination(navigation, 'vendorTerms');
+
+      expectResetTo({ name: VbaOnboardingRoutes.VENDOR_TERMS });
+    });
+
+    it('opens vendor terms when a KYC session already exists', () => {
+      mockGetState.mockReturnValue({
+        ...unseenSplashState,
+        engine: {
+          backgroundState: {
+            KycController: { sessionStatus: { sessionId: 'session-1' } },
+          },
+        },
+      });
+
+      navigateToVbaOnboardingDestination(navigation, 'vendorTerms');
+
+      expectResetTo({ name: VbaOnboardingRoutes.VENDOR_TERMS });
+    });
+
+    it('does not gate destinations other than vendor terms', () => {
+      mockGetState.mockReturnValue(unseenSplashState);
+
+      navigateToVbaOnboardingDestination(navigation, 'email');
+
+      expectResetTo({ name: VbaOnboardingRoutes.EMAIL });
+    });
   });
 
   it('passes the hydrated snapshot only to the identity module', () => {
@@ -1185,7 +1236,7 @@ describe('resolveVbaOnboarding', () => {
     jest.clearAllMocks();
     devGlobal.__DEV__ = true;
     jest.mocked(readVbaKycStatusOverrideEnv).mockReturnValue(undefined);
-    mockGetState.mockReturnValue({ address: '0xabc' });
+    mockGetState.mockReturnValue(seenSplashState);
     mockHasAcceptedVbaVendorTerms.mockResolvedValue(false);
     mockGetVbaVendorTermsAcceptance.mockResolvedValue(null);
     mockRecordVendorDisclaimers.mockResolvedValue([]);
@@ -1697,7 +1748,7 @@ describe('openVbaEntry', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     devGlobal.__DEV__ = true;
-    mockGetState.mockReturnValue({ address: '0xabc' });
+    mockGetState.mockReturnValue(seenSplashState);
     mockHydrate.mockResolvedValue(EMPTY_VBA_ONBOARDING_SNAPSHOT);
     jest.mocked(readVbaKycStatusOverrideEnv).mockReturnValue(undefined);
     mockRampsState.autoramps = [
