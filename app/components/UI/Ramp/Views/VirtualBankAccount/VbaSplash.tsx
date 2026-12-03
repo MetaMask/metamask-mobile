@@ -58,7 +58,16 @@ const styles = StyleSheet.create({
     minHeight: 0,
   },
   textContainer: { alignItems: 'center' },
-  title: { marginTop: 8, textAlign: 'center' },
+  // MarketingMomentTitle adds tight tracking and, on iOS, vertical padding with
+  // a matching negative margin. The design preview sets the title at plain
+  // 45/45 with no tracking, so those are reset here to keep its line spacing.
+  title: {
+    marginTop: 8,
+    marginBottom: 0,
+    paddingVertical: 0,
+    letterSpacing: 0,
+    textAlign: 'center',
+  },
   titleNextLine: { marginTop: 0 },
   description: {
     maxWidth: 336,
