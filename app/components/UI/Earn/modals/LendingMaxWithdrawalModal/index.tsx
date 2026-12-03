@@ -42,7 +42,7 @@ const LendingMaxWithdrawalModal = () => {
           isGlass={isGlassHeader}
           onClose={handleClose}
           closeButtonProps={{ size: ButtonIconSize.Lg }}
-          className="h-auto min-h-14 px-4"
+          twClassName="min-h-14 h-auto px-4"
         >
           <Text variant={TextVariant.HeadingSm}>
             {strings(

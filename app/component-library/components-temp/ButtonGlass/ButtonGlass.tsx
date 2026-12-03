@@ -14,7 +14,7 @@ export type ButtonGlassVariant =
   | typeof ButtonVariant.Secondary
   | typeof ButtonVariant.Tertiary;
 
-export type ButtonGlassProps = Omit<ButtonBaseProps, 'twClassName'> & {
+export type ButtonGlassProps = ButtonBaseProps & {
   /** The screen's flag. False, or an OS without glass, renders the plain `Button`. */
   isGlass?: boolean;
   /** Primary and tertiary: the plain button. Secondary: brand sheen. */
@@ -35,6 +35,8 @@ const ButtonGlass = ({
   isGlass = true,
   variant = ButtonVariant.Secondary,
   containerStyle,
+  twClassName,
+  className,
   ...props
 }: ButtonGlassProps) => {
   const { isGlassEnabled } = useLiquidGlass();
@@ -49,6 +51,9 @@ const ButtonGlass = ({
       <Button
         {...props}
         variant={variant}
+        className={
+          [twClassName, className].filter(Boolean).join(' ') || undefined
+        }
         style={props.style ?? containerStyle}
       />
     );

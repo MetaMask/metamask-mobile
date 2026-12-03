@@ -130,15 +130,20 @@ describe('ButtonGlass', () => {
     expect(onPress).toHaveBeenCalledTimes(1);
   });
 
-  it('applies className on the plain button', () => {
+  it('merges className with the deprecated twClassName on the plain button', () => {
     const { getByTestId } = render(
-      <ButtonGlass isGlass={false} testID="skip" className="mt-4">
+      <ButtonGlass
+        isGlass={false}
+        testID="skip"
+        twClassName="mt-2 mb-3"
+        className="mt-4"
+      >
         Skip
       </ButtonGlass>,
     );
 
     expect(StyleSheet.flatten(getByTestId('skip').props.style)).toEqual(
-      expect.objectContaining({ marginTop: 16 }),
+      expect.objectContaining({ marginTop: 16, marginBottom: 12 }),
     );
   });
 });

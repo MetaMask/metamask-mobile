@@ -67,7 +67,7 @@ const SrpWordSuggestions: React.FC<SrpWordSuggestionsProps> = ({
               isGlass={isGlass}
               variant={ButtonVariant.Tertiary}
               size={ButtonSize.Md}
-              className="self-center"
+              twClassName="self-center"
               onPressIn={onPressIn}
               onPress={() => onSuggestionSelect(word)}
             >
