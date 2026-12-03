@@ -1,4 +1,5 @@
 import {
+  MfaRecoveryError,
   MutationRejectedError,
   type Identifier,
 } from '@metamask/mfa-recovery-controller';
@@ -657,11 +658,14 @@ describe('MfaRecoveryService', () => {
       );
     });
 
-    it('drops a rejected cached session and retries once with a fresh login', async () => {
+    it('drops a stale cached session and retries once with a fresh login', async () => {
       const { service, controller } = createService();
       cacheSocialSession();
       controller.getRecoverySecret.mockRejectedValueOnce(
-        new Error('session rejected'),
+        new MfaRecoveryError(
+          'Invalid identifier session',
+          'invalid_identifier_session',
+        ),
       );
 
       const result = await service.readRecoverySecret(SOCIAL);
@@ -672,6 +676,69 @@ describe('MfaRecoveryService', () => {
         'identifier-session',
       );
       expect(result.epoch).toBe(1);
+      expect(getCachedIdentifierSession(SOCIAL)).toBeUndefined();
+    });
+
+    it('propagates a network error from the cached read without logging in again', async () => {
+      const { service, controller } = createService();
+      cacheSocialSession();
+      const networkError = new Error('network down');
+      controller.getRecoverySecret.mockRejectedValueOnce(networkError);
+
+      await expect(service.readRecoverySecret(SOCIAL)).rejects.toBe(
+        networkError,
+      );
+
+      expect(controller.authenticateIdentifier).not.toHaveBeenCalled();
+      expect(getCachedIdentifierSession(SOCIAL)).toBeDefined();
+    });
+
+    it('propagates an approval error from the cached read without logging in again', async () => {
+      const { service, controller } = createService();
+      cacheSocialSession();
+      const approvalError = new MfaRecoveryError(
+        'Unable to authorize every escrow',
+        'identifier_auth_failed',
+      );
+      controller.getRecoverySecret.mockRejectedValueOnce(approvalError);
+
+      await expect(service.readRecoverySecret(SOCIAL)).rejects.toBe(
+        approvalError,
+      );
+
+      expect(controller.authenticateIdentifier).not.toHaveBeenCalled();
+      expect(getCachedIdentifierSession(SOCIAL)).toBeDefined();
+    });
+
+    it('drops the cached session without logging in again when the escrow read fails', async () => {
+      const { service, controller } = createService();
+      cacheSocialSession();
+      const readError = new MfaRecoveryError(
+        'No escrow returned a recovery secret',
+        'read_failed',
+      );
+      controller.getRecoverySecret.mockRejectedValueOnce(readError);
+
+      await expect(service.readRecoverySecret(SOCIAL)).rejects.toBe(readError);
+
+      expect(controller.authenticateIdentifier).not.toHaveBeenCalled();
+      expect(getCachedIdentifierSession(SOCIAL)).toBeUndefined();
+    });
+
+    it('rethrows the fresh login error and logs the original stale-session error', async () => {
+      const { service, controller } = createService();
+      cacheSocialSession();
+      const staleError = new MfaRecoveryError(
+        'Invalid identifier session',
+        'invalid_identifier_session',
+      );
+      const loginError = new Error('login cancelled');
+      controller.getRecoverySecret.mockRejectedValueOnce(staleError);
+      controller.authenticateIdentifier.mockRejectedValueOnce(loginError);
+
+      await expect(service.readRecoverySecret(SOCIAL)).rejects.toBe(loginError);
+
+      expect(mockLoggerLog).toHaveBeenCalledWith(staleError, expect.anything());
       expect(getCachedIdentifierSession(SOCIAL)).toBeUndefined();
     });
   });
@@ -956,7 +1023,7 @@ describe('MfaRecoveryService', () => {
       expect(seedless.recoverWithRecoverySecret).not.toHaveBeenCalled();
     });
 
-    it('does not log in again when the cached session is rejected', async () => {
+    it('does not log in again when the cached session read fails', async () => {
       const controller = createController({
         identifiers: [SOCIAL],
         authIdentifiers: [SOCIAL],
