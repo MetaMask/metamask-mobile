@@ -15,9 +15,8 @@ import { syncPushNotificationOsPermission } from '../../../../../util/notificati
  * Refreshed when the app becomes active, since the user leaves the app to grant
  * permission.
  *
- * On Android 13+, Notifee reports `DENIED` before the OS dialog has ever been
- * shown, so the check is gated on `pushNotificationOsPromptRequested` to avoid
- * falsely telling never-prompted users that permission is off in Settings.
+ * The recovery action requests permission when iOS is promptable or Android 13+
+ * has not requested the OS prompt yet; otherwise it opens system settings.
  */
 export function useOsPushPermissionMissing() {
   const pushNotificationOsPromptRequested = useSelector(
@@ -25,15 +24,9 @@ export function useOsPushPermissionMissing() {
   );
   const isAndroid13Plus =
     Platform.OS === 'android' && canOsPromptForPushPermission();
-  const canCheck = !isAndroid13Plus || pushNotificationOsPromptRequested;
   const [isMissing, setIsMissing] = useState(false);
 
   useEffect(() => {
-    if (!canCheck) {
-      setIsMissing(false);
-      return undefined;
-    }
-
     let isMounted = true;
 
     const update = async () => {
@@ -54,10 +47,13 @@ export function useOsPushPermissionMissing() {
       isMounted = false;
       subscription.remove();
     };
-  }, [canCheck]);
+  }, []);
 
   const openPushPermissionSettings = useCallback(async () => {
-    if (Platform.OS === 'ios' && (await isPushPermissionPromptable())) {
+    if (
+      (Platform.OS === 'ios' && (await isPushPermissionPromptable())) ||
+      (isAndroid13Plus && !pushNotificationOsPromptRequested)
+    ) {
       const isGranted = await requestPushPermissions();
       if (isGranted) {
         await syncPushNotificationOsPermission();
@@ -68,7 +64,7 @@ export function useOsPushPermissionMissing() {
 
     const permissionStatus = await getPushPermissionStatus();
     setIsMissing(permissionStatus !== 'granted');
-  }, []);
+  }, [isAndroid13Plus, pushNotificationOsPromptRequested]);
 
   return { isMissing, openPushPermissionSettings };
 }

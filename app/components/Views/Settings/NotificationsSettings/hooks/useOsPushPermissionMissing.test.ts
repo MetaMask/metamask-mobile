@@ -87,18 +87,29 @@ describe('useOsPushPermissionMissing', () => {
     expect(result.current.isMissing).toBe(false);
   });
 
-  it('does not check permission on Android 13+ before the OS prompt is requested', async () => {
+  it('requests permission from the Android 13+ CTA before the OS prompt is requested', async () => {
     Platform.OS = 'android';
     jest.mocked(useSelector).mockReturnValue(false);
-    jest.mocked(getPushPermissionStatus).mockResolvedValue('denied');
+    jest
+      .mocked(getPushPermissionStatus)
+      .mockResolvedValueOnce('denied')
+      .mockResolvedValue('granted');
 
     const { result } = await renderPermissionHook();
 
+    expect(result.current.isMissing).toBe(true);
+
+    await act(async () => {
+      await result.current.openPushPermissionSettings();
+    });
+
+    expect(requestPushPermissions).toHaveBeenCalledTimes(1);
+    expect(syncPushNotificationOsPermission).toHaveBeenCalledTimes(1);
+    expect(NotificationService.openSystemSettings).not.toHaveBeenCalled();
     expect(result.current.isMissing).toBe(false);
-    expect(getPushPermissionStatus).not.toHaveBeenCalled();
   });
 
-  it('reports denied permission on Android 13+ after the OS prompt is requested', async () => {
+  it('opens system settings from the Android 13+ CTA after the OS prompt is requested', async () => {
     Platform.OS = 'android';
     jest.mocked(useSelector).mockReturnValue(true);
     jest.mocked(getPushPermissionStatus).mockResolvedValue('denied');
@@ -106,6 +117,14 @@ describe('useOsPushPermissionMissing', () => {
     const { result } = await renderPermissionHook();
 
     expect(result.current.isMissing).toBe(true);
+
+    await act(async () => {
+      await result.current.openPushPermissionSettings();
+    });
+
+    expect(NotificationService.openSystemSettings).toHaveBeenCalledTimes(1);
+    expect(requestPushPermissions).not.toHaveBeenCalled();
+    expect(syncPushNotificationOsPermission).not.toHaveBeenCalled();
   });
 
   it('requests permission and re-registers push from the iOS promptable CTA', async () => {
@@ -160,10 +179,13 @@ describe('useOsPushPermissionMissing', () => {
     expect(result.current.isMissing).toBe(true);
   });
 
-  it('opens system settings from the Android CTA', async () => {
+  it('opens system settings from the Android <13 CTA', async () => {
     Platform.OS = 'android';
+    jest.mocked(canOsPromptForPushPermission).mockReturnValue(false);
     jest.mocked(getPushPermissionStatus).mockResolvedValue('denied');
     const { result } = await renderPermissionHook();
+
+    expect(result.current.isMissing).toBe(true);
 
     await act(async () => {
       await result.current.openPushPermissionSettings();

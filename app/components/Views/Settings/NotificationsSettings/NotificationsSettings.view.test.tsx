@@ -7,7 +7,10 @@ import {
   renderComponentViewScreen,
   renderScreenWithRoutes,
 } from '../../../../../tests/component-view/render';
-import { describeForPlatforms } from '../../../../../tests/component-view/platform';
+import {
+  describeForPlatforms,
+  itForPlatforms,
+} from '../../../../../tests/component-view/platform';
 import { buildNotificationsState } from '../../../../../tests/component-view/presets/notifications';
 import { AuthorizationStatus } from '@notifee/react-native';
 import {
@@ -23,6 +26,7 @@ import { updateBgState } from '../../../../core/redux/slices/engine';
 import { strings } from '../../../../../locales/i18n';
 import NotificationSettingsSection from './NotificationSettingsSection';
 import { createNotificationsSettingsDeeplinkIntent } from '../../../../core/DeeplinkManager/handlers/intent/handleNotificationsSettingsUrl';
+import NotificationService from '../../../../util/notifications/services/NotificationService';
 
 const MOCK_NOTIFICATION_PREFERENCES = {
   walletActivity: {
@@ -250,31 +254,43 @@ describeForPlatforms('Notifications settings (toggles + visibility)', () => {
     ).toBeOnTheScreen();
   });
 
-  it('hides the Settings warning on Android 13+ before the OS prompt has been requested', async () => {
-    setPushPermissionStatus(AuthorizationStatus.DENIED);
-    if (Platform.OS === 'android') {
-      jest.spyOn(Platform, 'Version', 'get').mockReturnValue(34);
-    }
+  itForPlatforms(
+    'shows the Settings warning before the OS prompt has been requested',
+    async ({ os }) => {
+      setPushPermissionStatus(AuthorizationStatus.DENIED);
+      if (os === 'android') {
+        jest.spyOn(Platform, 'Version', 'get').mockReturnValue(34);
+      }
+      const getAllPermissions = jest.spyOn(
+        NotificationService,
+        'getAllPermissions',
+      );
 
-    const { findByText, queryByTestId } = renderSettings(undefined, {
-      onboarding: { pushNotificationOsPromptRequested: false },
-    });
+      const { findByTestId, getByTestId } = renderSettings(undefined, {
+        onboarding: { pushNotificationOsPromptRequested: false },
+      });
 
-    await findByText(SECTION_TITLES.walletActivity);
-    if (Platform.OS === 'android') {
       expect(
-        queryByTestId(
-          NotificationSettingsViewSelectorsIDs.PUSH_PERMISSION_WARNING,
-        ),
-      ).not.toBeOnTheScreen();
-    } else {
-      expect(
-        queryByTestId(
+        await findByTestId(
           NotificationSettingsViewSelectorsIDs.PUSH_PERMISSION_WARNING,
         ),
       ).toBeOnTheScreen();
-    }
-  });
+
+      if (os === 'android') {
+        getAllPermissions.mockClear();
+        fireEvent.press(
+          getByTestId(
+            NotificationSettingsViewSelectorsIDs.PUSH_PERMISSION_SETTINGS_BUTTON,
+          ),
+        );
+
+        await waitFor(() => {
+          expect(getAllPermissions).toHaveBeenCalledTimes(1);
+          expect(getAllPermissions).toHaveBeenCalledWith(true);
+        });
+      }
+    },
+  );
 
   it('hides the Settings warning when the master toggle is off', async () => {
     setPushPermissionStatus(AuthorizationStatus.DENIED);
