@@ -1,6 +1,4 @@
 import type {
-  CompleteEnrollmentRequest,
-  EnrolledCredential,
   GetVerificationTokenRequest,
   VerificationChallenge,
   VerificationToken,
@@ -8,41 +6,13 @@ import type {
 import Engine from '../../../core/Engine';
 import { MfaFlowError } from './engine/errors';
 import type { MfaControllerAdapter } from './engine/types';
-import { getMfaCredentialHooks } from './hooks';
+import {
+  completeEnrollmentWithHooks,
+  isVerificationChallengeRefusedByHooks,
+} from './hooks';
 
 /**
- * Completes an enrollment with Auth between the registered hooks.
- *
- * @param request - The enrollment to complete.
- * @returns The profile's credentials after the enrollment.
- */
-const completeEnrollmentWithHooks = async (
-  request: CompleteEnrollmentRequest,
-): Promise<EnrolledCredential[]> => {
-  const {
-    beforeCompleteEnrollment,
-    onCompleteEnrollmentFailed,
-    afterCompleteEnrollment,
-  } = getMfaCredentialHooks();
-  await beforeCompleteEnrollment?.(request);
-  let credentials: EnrolledCredential[];
-  try {
-    credentials =
-      await Engine.context.AuthenticationController.completeCredentialEnrollment(
-        request,
-      );
-  } catch (error) {
-    await onCompleteEnrollmentFailed?.(request).catch(() => undefined);
-    throw error;
-  }
-  Promise.resolve()
-    .then(() => afterCompleteEnrollment?.(request))
-    .catch(() => undefined);
-  return credentials;
-};
-
-/**
- * Returns `challenge` unless the registered hook refuses it.
+ * Returns `challenge` unless a registered feature refuses it.
  *
  * @param challenge - The verification challenge Auth issued.
  * @returns The same challenge.
@@ -51,15 +21,7 @@ const completeEnrollmentWithHooks = async (
 const checkVerificationChallenge = (
   challenge: VerificationChallenge,
 ): VerificationChallenge => {
-  let isRefused: boolean;
-  try {
-    isRefused =
-      getMfaCredentialHooks().isVerificationChallengeRefused?.(challenge) ??
-      false;
-  } catch {
-    isRefused = true;
-  }
-  if (isRefused) {
+  if (isVerificationChallengeRefusedByHooks(challenge)) {
     throw new MfaFlowError('invalid_response');
   }
   return challenge;
@@ -70,7 +32,12 @@ export const mobileMfaControllerAdapter: MfaControllerAdapter = {
     Engine.context.AuthenticationController.refreshEnrolledCredentials(),
   beginCredentialEnrollment: (request) =>
     Engine.context.AuthenticationController.beginCredentialEnrollment(request),
-  completeCredentialEnrollment: completeEnrollmentWithHooks,
+  completeCredentialEnrollment: async (request) =>
+    completeEnrollmentWithHooks(request, async () =>
+      Engine.context.AuthenticationController.completeCredentialEnrollment(
+        request,
+      ),
+    ),
   beginCredentialVerification: async (request) =>
     checkVerificationChallenge(
       await Engine.context.AuthenticationController.beginCredentialVerification(

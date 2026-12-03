@@ -4,7 +4,7 @@ import {
   mobileMfaControllerAdapter,
 } from './bindings';
 import type { MfaControllerAdapter } from './engine/types';
-import { setMfaCredentialHooks } from './hooks';
+import { registerMfaCredentialHooks, type MfaCredentialHooks } from './hooks';
 
 jest.mock('../../../core/Engine', () => ({
   context: {
@@ -112,18 +112,23 @@ describe('credential hooks', () => {
   const flushAfterHooks = async (): Promise<void> => {
     await new Promise((resolve) => setImmediate(resolve));
   };
+  let unregister: (() => void) | undefined;
+  const setHooks = (hooks: MfaCredentialHooks): void => {
+    unregister = registerMfaCredentialHooks('test', hooks);
+  };
 
   beforeEach(() => {
     jest.clearAllMocks();
   });
 
   afterEach(() => {
-    setMfaCredentialHooks({});
+    unregister?.();
+    unregister = undefined;
   });
 
   it('runs beforeCompleteEnrollment before Auth enrolls', async () => {
     const order: string[] = [];
-    setMfaCredentialHooks({
+    setHooks({
       beforeCompleteEnrollment: async () => {
         order.push('before');
       },
@@ -142,7 +147,7 @@ describe('credential hooks', () => {
 
   it('does not call Auth when beforeCompleteEnrollment rejects', async () => {
     const hookError = new Error('trust failed');
-    setMfaCredentialHooks({
+    setHooks({
       beforeCompleteEnrollment: jest.fn().mockRejectedValue(hookError),
     });
 
@@ -158,7 +163,7 @@ describe('credential hooks', () => {
       .fn()
       .mockRejectedValue(new Error('cleanup failed'));
     const afterCompleteEnrollment = jest.fn();
-    setMfaCredentialHooks({
+    setHooks({
       onCompleteEnrollmentFailed,
       afterCompleteEnrollment,
     });
@@ -179,7 +184,7 @@ describe('credential hooks', () => {
     const afterCompleteEnrollment = jest.fn(() => {
       throw new Error('sync failed');
     });
-    setMfaCredentialHooks({ afterCompleteEnrollment });
+    setHooks({ afterCompleteEnrollment });
     controller.completeCredentialEnrollment.mockResolvedValue(credentials);
 
     const result =
@@ -203,7 +208,7 @@ describe('credential hooks', () => {
   ])(
     'fails verification with invalid_response when the hook %s the challenge',
     async (_name, isVerificationChallengeRefused) => {
-      setMfaCredentialHooks({ isVerificationChallengeRefused });
+      setHooks({ isVerificationChallengeRefused });
       controller.beginCredentialVerification.mockResolvedValue(
         passkeyChallenge,
       );
@@ -219,7 +224,7 @@ describe('credential hooks', () => {
 
   it('returns the challenge the hook accepts', async () => {
     const isVerificationChallengeRefused = jest.fn(() => false);
-    setMfaCredentialHooks({ isVerificationChallengeRefused });
+    setHooks({ isVerificationChallengeRefused });
     controller.beginCredentialVerification.mockResolvedValue(passkeyChallenge);
 
     expect(
@@ -234,7 +239,7 @@ describe('credential hooks', () => {
   });
 
   it('checks social-login verification challenges too', async () => {
-    setMfaCredentialHooks({ isVerificationChallengeRefused: () => true });
+    setHooks({ isVerificationChallengeRefused: () => true });
     controller.beginSocialLoginVerification.mockResolvedValue(passkeyChallenge);
 
     await expect(

@@ -1,5 +1,5 @@
 import Engine from '../../../core/Engine';
-import { setMfaCredentialHooks } from './hooks';
+import { registerMfaCredentialHooks, type MfaCredentialHooks } from './hooks';
 import { removeMfaCredential } from './removeMfaCredential';
 
 jest.mock('../../../core/Engine', () => ({
@@ -19,13 +19,19 @@ const passkey = {
 const reason = { operation: 'settings.removePasskey' };
 
 describe('removeMfaCredential', () => {
+  let unregister: (() => void) | undefined;
+  const setHooks = (hooks: MfaCredentialHooks): void => {
+    unregister = registerMfaCredentialHooks('test', hooks);
+  };
+
   beforeEach(() => {
     jest.clearAllMocks();
     removeCredential.mockResolvedValue([]);
   });
 
   afterEach(() => {
-    setMfaCredentialHooks({});
+    unregister?.();
+    unregister = undefined;
   });
 
   it('runs beforeRemoveCredential before Auth removes the method', async () => {
@@ -33,7 +39,7 @@ describe('removeMfaCredential', () => {
     const beforeRemoveCredential = jest.fn(async () => {
       order.push('before');
     });
-    setMfaCredentialHooks({ beforeRemoveCredential });
+    setHooks({ beforeRemoveCredential });
     removeCredential.mockImplementation(async () => {
       order.push('auth');
       return [];
@@ -47,7 +53,7 @@ describe('removeMfaCredential', () => {
 
   it('keeps the method when beforeRemoveCredential rejects', async () => {
     const hookError = new Error('recovery removal failed');
-    setMfaCredentialHooks({
+    setHooks({
       beforeRemoveCredential: jest.fn().mockRejectedValue(hookError),
     });
 

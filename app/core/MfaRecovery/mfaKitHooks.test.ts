@@ -3,9 +3,13 @@ import type {
   VerificationChallenge,
 } from '@metamask/profile-sync-controller/sdk';
 import { bytesToBase64, concatBytes, stringToBytes } from '@metamask/utils';
-import { getMfaCredentialHooks } from '../../util/identity/mfa/hooks';
+import {
+  isVerificationChallengeRefusedByHooks,
+  registerMfaCredentialHooks,
+} from '../../util/identity/mfa/hooks';
 import Engine from '../Engine';
 import {
+  MFA_RECOVERY_HOOKS_ID,
   mfaRecoveryKitHooks,
   registerMfaRecoveryKitHooks,
 } from './mfaKitHooks';
@@ -53,6 +57,13 @@ const toBase64Url = (bytes: Uint8Array): string =>
     .replaceAll('/', '_')
     .replaceAll('=', '');
 
+const escrowChallenge = toBase64Url(
+  concatBytes([
+    stringToBytes('MetaMask escrow login:'),
+    new Uint8Array(32).fill(7),
+  ]),
+);
+
 const passkeyChallenge = (challenge: unknown): VerificationChallenge =>
   ({
     type: 'passkey',
@@ -70,10 +81,37 @@ describe('mfaKitHooks', () => {
     jest.clearAllMocks();
   });
 
-  it('registers the recovery hooks with the MFA kit', () => {
-    registerMfaRecoveryKitHooks();
+  describe('registerMfaRecoveryKitHooks', () => {
+    it('makes the MFA kit refuse escrow login challenges', () => {
+      registerMfaRecoveryKitHooks();
 
-    expect(getMfaCredentialHooks()).toBe(mfaRecoveryKitHooks);
+      expect(
+        isVerificationChallengeRefusedByHooks(
+          passkeyChallenge(escrowChallenge),
+        ),
+      ).toBe(true);
+    });
+
+    it('can run again when Engine initializes again', () => {
+      registerMfaRecoveryKitHooks();
+
+      expect(() => registerMfaRecoveryKitHooks()).not.toThrow();
+    });
+
+    it('keeps another feature from registering under the recovery id', () => {
+      registerMfaRecoveryKitHooks();
+
+      expect(() =>
+        registerMfaCredentialHooks(MFA_RECOVERY_HOOKS_ID, {
+          isVerificationChallengeRefused: () => false,
+        }),
+      ).toThrow(expect.any(Error));
+      expect(
+        isVerificationChallengeRefusedByHooks(
+          passkeyChallenge(escrowChallenge),
+        ),
+      ).toBe(true);
+    });
   });
 
   it('trusts a passkey before Auth enrolls it and untrusts it when Auth rejects', () => {
@@ -141,13 +179,6 @@ describe('mfaKitHooks', () => {
       mfaRecoveryKitHooks.isVerificationChallengeRefused?.(challenge) ?? false;
 
     it('refuses an escrow login challenge', () => {
-      const escrowChallenge = toBase64Url(
-        concatBytes([
-          stringToBytes('MetaMask escrow login:'),
-          new Uint8Array(32).fill(7),
-        ]),
-      );
-
       expect(isRefused(passkeyChallenge(escrowChallenge))).toBe(true);
     });
 

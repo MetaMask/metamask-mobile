@@ -1,7 +1,7 @@
 import { isEscrowPasskeyChallenge } from '@metamask/mfa-recovery-controller';
 import type { VerificationChallenge } from '@metamask/profile-sync-controller/sdk';
 import {
-  setMfaCredentialHooks,
+  registerMfaCredentialHooks,
   type MfaCredentialHooks,
 } from '../../util/identity/mfa/hooks';
 import Engine from '../Engine';
@@ -59,7 +59,18 @@ export const mfaRecoveryKitHooks: MfaCredentialHooks = {
   isVerificationChallengeRefused: isEscrowLoginChallenge,
 };
 
-/** Registers the recovery hooks with the MFA kit. */
+export const MFA_RECOVERY_HOOKS_ID = 'mfa-recovery';
+
+let unregister: (() => void) | undefined;
+
+/**
+ * Registers the recovery hooks with the MFA kit. Engine may initialize more
+ * than once, so a new call replaces only the previous recovery registration.
+ */
 export const registerMfaRecoveryKitHooks = (): void => {
-  setMfaCredentialHooks(mfaRecoveryKitHooks);
+  unregister?.();
+  unregister = registerMfaCredentialHooks(
+    MFA_RECOVERY_HOOKS_ID,
+    mfaRecoveryKitHooks,
+  );
 };
