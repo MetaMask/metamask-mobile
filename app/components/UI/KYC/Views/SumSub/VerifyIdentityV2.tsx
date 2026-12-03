@@ -213,7 +213,7 @@ const KycVerifyIdentityV2 = ({
   );
 
   return (
-    <Box twClassName="flex-1 bg-default">
+    <Box className="flex-1 bg-default">
       <SafeAreaView
         edges={['right', 'bottom', 'left']}
         style={tw.style('flex-1')}
@@ -256,7 +256,7 @@ const KycVerifyIdentityV2 = ({
                 </TextButton>
               </Text>
             }
-            twClassName="px-4 pt-2 pb-4"
+            className="px-4 pb-4 pt-2"
           />
           <Box>
             {VERIFICATION_STEPS.map((step) => (
@@ -279,7 +279,7 @@ const KycVerifyIdentityV2 = ({
           {/* Inset to the content margin. 8px margin each side plus the last
               row's 12px bottom padding and the heading's 12px top padding:
               20px above and below. */}
-          <Box twClassName="px-4">
+          <Box className="px-4">
             <SectionDivider
               marginVertical={2}
               testID={KycVerifyIdentityV2SelectorsIDs.PARTNER_DIVIDER}
@@ -291,7 +291,7 @@ const KycVerifyIdentityV2 = ({
           <Text
             variant={TextVariant.BodyLg}
             fontWeight={FontWeight.Bold}
-            twClassName="px-4 pb-1.5 pt-3"
+            className="px-4 pb-1.5 pt-3"
           >
             {strings('kyc.verify_identity.partner_title')}
           </Text>
@@ -300,7 +300,7 @@ const KycVerifyIdentityV2 = ({
               <ListItem
                 key={benefit.id}
                 variant={ListItemVariant.MultiLine}
-                twClassName="min-h-0 justify-start py-2"
+                className="min-h-0 justify-start py-2"
                 avatar={
                   <AvatarIcon
                     iconName={benefit.icon}
@@ -316,16 +316,16 @@ const KycVerifyIdentityV2 = ({
           </Box>
         </ScrollView>
 
-        <Box twClassName="gap-4 border-t border-muted px-4 pb-2 pt-4">
+        <Box className="gap-4 border-t border-muted px-4 pb-2 pt-4">
           {error ? (
             <Box
               flexDirection={BoxFlexDirection.Row}
               alignItems={BoxAlignItems.Start}
               justifyContent={BoxJustifyContent.Center}
-              twClassName="gap-2"
+              className="gap-2"
               testID={KycVerifyIdentityV2SelectorsIDs.DISCLAIMERS_ERROR}
             >
-              <Box twClassName="shrink-0 pt-0.5">
+              <Box className="shrink-0 pt-0.5">
                 <Icon
                   name={IconName.Danger}
                   size={IconSize.Sm}

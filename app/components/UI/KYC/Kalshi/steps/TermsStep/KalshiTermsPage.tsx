@@ -74,7 +74,7 @@ const KalshiTermsPage = ({
         key={kalshiDocument.key}
         variant={ButtonVariant.Tertiary}
         size={ButtonSize.Sm}
-        twClassName="mt-3 self-start"
+        className="mt-3 self-start"
         onPress={() => {
           void Linking.openURL(kalshiDocument.url);
         }}
