@@ -130,14 +130,17 @@ const useRecoverySync = (): RecoverySync => {
     [showPhase],
   );
 
+  // The sync helpers only call `verifyMfa` when they have work, so start the sheet here.
   const verifyIfNeeded = useCallback(
-    (verify: () => Promise<unknown>) => async (): Promise<void> => {
-      if (await mobileMfaControllerAdapter.getVerificationToken()) {
-        return;
-      }
-      await stepAsideWhile(verify)();
-    },
-    [stepAsideWhile],
+    (verify: () => Promise<unknown>, copy: RecoveryProgressCopy) =>
+      async (): Promise<void> => {
+        startProgress(copy);
+        if (await mobileMfaControllerAdapter.getVerificationToken()) {
+          return;
+        }
+        await stepAsideWhile(verify)();
+      },
+    [startProgress, stepAsideWhile],
   );
 
   const syncRecovery = useCallback(
@@ -146,16 +149,18 @@ const useRecoverySync = (): RecoverySync => {
         return;
       }
       const isFirstSetup = getMfaRecoveryService().getStatus() === 'NotEnabled';
-      startProgress(isFirstSetup ? 'setup' : 'update');
       try {
         await syncRecoveryAfterEnroll(method, {
-          verifyMfa: verifyIfNeeded(async () => {
-            await verifyOrEnroll({
-              methods: [method],
-              verifyWith: [method],
-              reason,
-            });
-          }),
+          verifyMfa: verifyIfNeeded(
+            async () => {
+              await verifyOrEnroll({
+                methods: [method],
+                verifyWith: [method],
+                reason,
+              });
+            },
+            isFirstSetup ? 'setup' : 'update',
+          ),
         });
       } catch (error) {
         Logger.error(
@@ -166,13 +171,7 @@ const useRecoverySync = (): RecoverySync => {
         showPhase('idle');
       }
     },
-    [
-      isMfaRecoveryEnabled,
-      showPhase,
-      startProgress,
-      verifyIfNeeded,
-      verifyOrEnroll,
-    ],
+    [isMfaRecoveryEnabled, showPhase, verifyIfNeeded, verifyOrEnroll],
   );
 
   const removeRecoveryPasskey = useCallback(
@@ -183,16 +182,15 @@ const useRecoverySync = (): RecoverySync => {
       if (!isMfaRecoveryEnabled) {
         return;
       }
-      startProgress('update');
       try {
         await removePasskeyFromRecovery(credentialId, {
-          verifyMfa: verifyIfNeeded(verifyMfa),
+          verifyMfa: verifyIfNeeded(verifyMfa, 'update'),
         });
       } finally {
         showPhase('idle');
       }
     },
-    [isMfaRecoveryEnabled, showPhase, startProgress, verifyIfNeeded],
+    [isMfaRecoveryEnabled, showPhase, verifyIfNeeded],
   );
 
   const recoverySheets: ReactNode =
