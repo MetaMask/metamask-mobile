@@ -80,7 +80,7 @@ export const usePredictPrices = (
     const generation = ++fetchGenerationRef.current;
 
     // After an edge block every further /prices request would fail the same
-    // way, so polling stops for the rest of the session.
+    // way, so polling stops until the block expires.
     if (!enabled || isPolymarketEdgeBlocked()) {
       return;
     }

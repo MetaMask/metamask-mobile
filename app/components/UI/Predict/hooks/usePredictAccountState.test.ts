@@ -5,6 +5,7 @@ import Engine from '../../../../core/Engine';
 import Logger from '../../../../util/Logger';
 import { usePredictAccountState } from './usePredictAccountState';
 import { predictAccountStateKeys } from '../queries/accountState';
+import { PolymarketEdgeBlockedError } from '../providers/polymarket/edgeBlock';
 
 // These suites opt out of retries via the QueryClient defaults, but Predict
 // queries set their own `retry` rule, which takes precedence. Disable it so
@@ -200,6 +201,23 @@ describe('usePredictAccountState', () => {
           }),
         }),
       );
+    });
+
+    it('does not log edge blocks to Logger.error', async () => {
+      const { Wrapper } = createWrapper();
+      mockGetAccountState.mockRejectedValue(
+        new PolymarketEdgeBlockedError(451),
+      );
+
+      const { result } = renderHook(() => usePredictAccountState(), {
+        wrapper: Wrapper,
+      });
+
+      await waitFor(() => {
+        expect(result.current.error).toBeTruthy();
+      });
+
+      expect(Logger.error).not.toHaveBeenCalled();
     });
   });
 

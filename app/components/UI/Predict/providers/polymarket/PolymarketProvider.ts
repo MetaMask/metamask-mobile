@@ -3665,44 +3665,6 @@ export class PolymarketProvider implements PredictProvider {
     );
   }
 
-  /**
-   * The activity probe that decides between the legacy Safe and the deposit
-   * wallet. An edge block (or a block that lapsed mid-check) means the answer
-   * is unknowable, not that the account has no history, so `undefined` is
-   * returned and the caller falls through to the deposit-wallet branch.
-   *
-   * This matters because `getBalance` sits on top of this method: throwing here
-   * made the on-chain balance unreadable in a blocked region, which hid a
-   * user's funds from the homepage instead of showing them.
-   *
-   * @param params - The legacy Safe address to probe.
-   * @returns Whether the account has activity, or `undefined` if unknowable.
-   */
-  async #hasPolymarketActivityForAccountState({
-    address,
-  }: {
-    address: string;
-  }): Promise<boolean | undefined> {
-    try {
-      return await this.#hasPolymarketActivity({ address });
-    } catch (error) {
-      if (
-        isPolymarketEdgeBlockedError(error) ||
-        isPolymarketEdgeBlocked() ||
-        isExpectedPolymarketRequestAbort(error)
-      ) {
-        DevLogger.log(
-          'PolymarketProvider: account activity probe skipped, Polymarket unreachable',
-          {
-            error: error instanceof Error ? error.message : 'Unknown error',
-          },
-        );
-        return undefined;
-      }
-      throw error;
-    }
-  }
-
   public async getAccountState(
     params: GetAccountStateParams,
   ): Promise<AccountState> {
@@ -3741,7 +3703,7 @@ export class PolymarketProvider implements PredictProvider {
       );
 
       if (legacySafeIsDeployed) {
-        const hasActivity = await this.#hasPolymarketActivityForAccountState({
+        const hasActivity = await this.#hasPolymarketActivity({
           address: legacySafeAddress,
         });
 
@@ -3813,11 +3775,25 @@ export class PolymarketProvider implements PredictProvider {
     }
 
     const protocol = this.#getProtocol();
-    const accountState =
-      this.#getCachedAccountState(address) ??
-      (await this.getAccountState({ ownerAddress: address }));
+    let accountState = this.#getCachedAccountState(address);
 
-    if (accountState.walletType === 'safe') {
+    if (!accountState) {
+      try {
+        accountState = await this.getAccountState({ ownerAddress: address });
+      } catch (error) {
+        if (
+          !isPolymarketEdgeBlockedError(error) &&
+          !isPolymarketEdgeBlocked()
+        ) {
+          throw error;
+        }
+        // In an edge-blocked region getAccountState's Polymarket activity probe
+        // cannot decide between legacy Safe and deposit wallet. Fall through to
+        // reading both on-chain balances without caching an indeterminate state.
+      }
+    }
+
+    if (accountState?.walletType === 'safe') {
       const [pusdBalance, legacyUsdceBalance] = await Promise.all([
         getBalance({
           address: accountState.address,
@@ -3835,13 +3811,19 @@ export class PolymarketProvider implements PredictProvider {
       );
     }
 
+    const depositWalletAddress =
+      accountState?.address ??
+      (await resolveDepositWalletAddress({
+        ownerAddress: getAddress(address),
+      }));
+
     // Deposit-wallet collateral and the legacy Safe code check share no data.
     // Overlap them so the balance read waits for one round trip. Legacy
     // collateral is read only after that Safe is known to exist.
     const legacySafeAddress = computeProxyAddress(address);
     const [depositPusdRaw, legacySafeDeployed] = await Promise.all([
       getRawBalance({
-        address: accountState.address,
+        address: depositWalletAddress,
         tokenAddress: protocol.collateral.tradingToken,
       }),
       isSmartContractAddress(

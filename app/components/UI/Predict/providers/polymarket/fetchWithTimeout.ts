@@ -116,10 +116,11 @@ export async function fetchWithTimeout(
  * A 403 is only inspected when its body carries the edge code, and the body is
  * read from a clone so callers can still consume the original response.
  *
- * The clone is skipped when the declared body exceeds
+ * The clone is skipped when the response declares a `Content-Length` above
  * {@link EDGE_BLOCK_PROBE_MAX_BYTES}: the edge code is a few bytes at the start
- * of the payload, so a legitimate 403 (auth, rate limit) with a large body — an
- * HTML error page, say — pays no extra full-body read on every occurrence.
+ * of the payload, so a legitimate 403 (auth, rate limit) with a known large
+ * body — an HTML error page, say — pays no extra full-body read. Responses
+ * without a `Content-Length` header (such as chunked transfers) are still read.
  *
  * @param response - The fetch response.
  */

@@ -15,15 +15,11 @@ import type { BalanceSlice, FiatConverter, SliceStatus } from '../../types';
  * Region restriction never hides funds. A restricted user with nothing to show
  * gets no row (`ineligible`); any balance is still shown, including for a user
  * whose Polymarket edge rejects requests, because the balance itself is read
- * from the chain. The homepage renders a row only for a non-zero value, so an
- * empty slice and a hidden one look the same there.
+ * from the chain.
  *
- * A region-restricted user also never gets an error row: in a blocked region a
- * failing Polymarket read is the region's answer, not something the user can
- * act on.
- *
- * A `partial` value (part of the portfolio could not be read) is shown as
- * `partial`, the same degraded state a partial Perps total uses.
+ * When Polymarket's edge blocks requests (`isEdgeBlocked`), a failed read is
+ * expected rather than actionable, so the slice becomes `ineligible` instead of
+ * an error row. Non-edge-block balance errors remain `error`.
  */
 export function usePredictSlice(toUserCurrency: FiatConverter): BalanceSlice {
   const isAvailable = usePredictAvailability();
@@ -37,12 +33,12 @@ export function usePredictSlice(toUserCurrency: FiatConverter): BalanceSlice {
     if (!isAvailable || valueStatus === 'unavailable') {
       return { status: 'ineligible', valueFiat: 0 };
     }
-    // A failed read in a region Polymarket blocks is expected, not an error:
-    // there is no value to show, so the slice is just empty.
-    if (valueStatus === 'error' && isRegionRestricted) {
+    // A failed read when Polymarket's edge blocks the network is expected, not
+    // an actionable error: hide the row instead of showing an error state.
+    if (valueStatus === 'error' && isEdgeBlocked) {
       return { status: 'ineligible', valueFiat: 0 };
     }
-    if (valueStatus !== 'ready' && valueStatus !== 'partial') {
+    if (valueStatus !== 'ready') {
       return { status: valueStatus, valueFiat: 0 };
     }
     const converted =
@@ -52,16 +48,21 @@ export function usePredictSlice(toUserCurrency: FiatConverter): BalanceSlice {
     if (converted === undefined || !Number.isFinite(converted)) {
       return { status: 'error', valueFiat: 0 };
     }
-    // Nothing to show. Not an error, whether or not the region is restricted;
-    // the homepage renders no row for a zero value either way.
-    if (converted === 0) {
+    if (isRegionRestricted && converted === 0) {
       return { status: 'ineligible', valueFiat: 0 };
     }
     return {
-      status: valueStatus === 'partial' ? 'partial' : 'ready',
+      status: 'ready',
       valueFiat: converted,
     };
-  }, [isAvailable, isRegionRestricted, toUserCurrency, valueStatus, valueUsd]);
+  }, [
+    isAvailable,
+    isEdgeBlocked,
+    isRegionRestricted,
+    toUserCurrency,
+    valueStatus,
+    valueUsd,
+  ]);
 
   return useMemo(
     () => ({

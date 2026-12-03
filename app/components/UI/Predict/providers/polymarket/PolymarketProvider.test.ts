@@ -3389,22 +3389,47 @@ describe('PolymarketProvider', () => {
     });
   });
 
-  it('still reads the balance when Polymarket answers 451 on the activity probe', async () => {
-    // A blocked region (HTTP 451) must not hide funds: the activity probe that
-    // decides the wallet type is the only Polymarket read behind getBalance.
-    const fetchMock = jest.fn().mockResolvedValue({
-      ok: false,
-      status: 451,
-      headers: { get: () => null },
-    });
+  it('still reads the balance when Polymarket answers 451 on the activity probe without caching deposit-wallet', async () => {
+    // A blocked region (HTTP 451) must not hide funds, and must not pin
+    // getAccountState to the deposit-wallet fallback if the block later clears.
+    const fetchMock = jest
+      .fn()
+      .mockResolvedValueOnce({
+        ok: false,
+        status: 451,
+        headers: { get: () => null },
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({ data: [{ id: 'activity-1' }] }),
+      });
     global.fetch = fetchMock;
     mockIsSmartContractAddress.mockResolvedValue(true);
     mockGetRawBalance.mockResolvedValue(3_000_000n);
+    const provider = createProvider();
 
     await expect(
-      createProvider().getBalance({ address: signer.address }),
+      provider.getBalance({ address: signer.address }),
     ).resolves.toBeGreaterThan(0);
+
     resetPolymarketEdgeBlockedForTesting();
+    await expect(
+      provider.getAccountState({ ownerAddress: signer.address }),
+    ).resolves.toMatchObject({ walletType: 'safe' });
+  });
+
+  it('throws from getAccountState when the activity probe times out instead of falling through to deposit-wallet', async () => {
+    global.fetch = jest
+      .fn()
+      .mockRejectedValue(
+        new PolymarketRequestTimeoutError(new Error('timeout')),
+      );
+    mockIsSmartContractAddress.mockResolvedValue(true);
+
+    await expect(
+      createProvider().getAccountState({ ownerAddress: signer.address }),
+    ).rejects.toThrow('Polymarket request timed out');
   });
 
   it('surfaces the edge block from a positions read', async () => {

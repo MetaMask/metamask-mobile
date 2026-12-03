@@ -59,7 +59,6 @@ export const isPolymarketEdgeBlockResponse = (
   status === POLYMARKET_EDGE_BLOCK_STATUS ||
   (body !== undefined && EDGE_BLOCK_BODY_PATTERN.test(body));
 
-let isEdgeBlocked = false;
 let edgeBlockedUntil = 0;
 let expiryTimer: ReturnType<typeof setTimeout> | null = null;
 const listeners = new Set<() => void>();
@@ -74,10 +73,9 @@ export const clearPolymarketEdgeBlocked = (): void => {
     clearTimeout(expiryTimer);
     expiryTimer = null;
   }
-  if (!isEdgeBlocked) {
+  if (edgeBlockedUntil === 0) {
     return;
   }
-  isEdgeBlocked = false;
   edgeBlockedUntil = 0;
   listeners.forEach((listener) => listener());
 };
@@ -87,16 +85,14 @@ const armExpiryTimer = (): void => {
     clearTimeout(expiryTimer);
     expiryTimer = null;
   }
-  if (!isEdgeBlocked) {
+  const remainingMs = edgeBlockedUntil - Date.now();
+  if (remainingMs <= 0) {
     return;
   }
-  const timer = setTimeout(
-    () => {
-      expiryTimer = null;
-      clearPolymarketEdgeBlocked();
-    },
-    Math.max(edgeBlockedUntil - Date.now(), 0),
-  );
+  const timer = setTimeout(() => {
+    expiryTimer = null;
+    clearPolymarketEdgeBlocked();
+  }, remainingMs);
   // Under Node (tests) a live timer keeps the process open; React Native's
   // timer has no `unref`, so this is a no-op on device.
   (timer as unknown as { unref?: () => void }).unref?.();
@@ -109,10 +105,9 @@ const armExpiryTimer = (): void => {
  * timer is never extended by further blocked responses.
  */
 export const markPolymarketEdgeBlocked = (): void => {
-  if (isEdgeBlocked && edgeBlockedUntil > Date.now()) {
+  if (edgeBlockedUntil > Date.now()) {
     return;
   }
-  isEdgeBlocked = true;
   edgeBlockedUntil = Date.now() + POLYMARKET_EDGE_BLOCK_TTL_MS;
   armExpiryTimer();
   listeners.forEach((listener) => listener());
@@ -120,11 +115,11 @@ export const markPolymarketEdgeBlocked = (): void => {
 
 /** @returns Whether Polymarket blocked this network within the last TTL. */
 export const isPolymarketEdgeBlocked = (): boolean =>
-  isEdgeBlocked && edgeBlockedUntil > Date.now();
+  edgeBlockedUntil > Date.now();
 
 /**
- * Subscribes to the block state. Also re-arms the expiry timer, so a lapse
- * always notifies subscribers even if the latch was restored without one.
+ * Subscribes to the block state. Also re-arms the expiry timer when a live
+ * block has none, so a lapse notifies subscribers.
  *
  * @param listener - Called when a block latches and when it lapses.
  * @returns Unsubscribe function.
@@ -133,7 +128,7 @@ export const subscribePolymarketEdgeBlocked = (
   listener: () => void,
 ): (() => void) => {
   listeners.add(listener);
-  if (isEdgeBlocked && !expiryTimer) {
+  if (edgeBlockedUntil > Date.now() && !expiryTimer) {
     armExpiryTimer();
   }
   return () => {
@@ -150,7 +145,6 @@ export const resetPolymarketEdgeBlockedForTesting = (): void => {
     clearTimeout(expiryTimer);
     expiryTimer = null;
   }
-  isEdgeBlocked = false;
   edgeBlockedUntil = 0;
   listeners.clear();
 };

@@ -30,11 +30,6 @@ export interface PredictPortfolioModel {
   claimablePositions: PredictPosition[];
   claimablePositionsError: Error | null;
   deposit: ReturnType<typeof usePredictDeposit>['deposit'];
-  /**
-   * A failure that leaves the portfolio value unknown. A positions or account
-   * state failure is not one: those reads degrade to zero and the balance still
-   * loads, so callers must not use this to discard a value.
-   */
   error: Error | null;
   hasClaimableWinnings: boolean;
   isBalanceLoading: boolean;
@@ -189,13 +184,11 @@ export function usePredictPortfolio({
     claimablePositions,
     claimablePositionsError: claimablePositionsQuery.error ?? null,
     deposit,
-    // `portfolioValue` above already treats a failed positions read as zero.
-    // `error` must not do the same to a balance that did load, or a blocked or
-    // unavailable positions read would discard a real balance and hide the
-    // user's funds (the case a region-blocked user hits). Consumers that need
-    // the positions failures read `openPositionsError` /
-    // `claimablePositionsError` instead.
-    error: balanceError ?? null,
+    error:
+      balanceError ??
+      activePositionsQuery.error ??
+      claimablePositionsQuery.error ??
+      null,
     hasClaimableWinnings: actionableClaimablePositions.length > 0,
     isBalanceLoading,
     isClaimPending,
