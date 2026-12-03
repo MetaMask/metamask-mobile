@@ -63,7 +63,7 @@ export const MoneyDepositApySheet = ({
         onClose={onClose}
         testID={MoneyDepositApySheetTestIds.CONTAINER}
         keyboardAvoidingViewEnabled={false}
-        twClassName="rounded-t-3xl bg-section"
+        className="rounded-t-3xl bg-section"
       >
         <ScrollView
           showsVerticalScrollIndicator={false}

@@ -132,7 +132,7 @@ describe('CandlePeriodSelector', () => {
       { state: { engine: { backgroundState: {} } } },
     );
 
-    expect(UNSAFE_getByType(FilterButtonGroup).props.twClassName).toBe(
+    expect(UNSAFE_getByType(FilterButtonGroup).props.className).toBe(
       'gap-1 grow justify-center',
     );
   });
@@ -148,7 +148,7 @@ describe('CandlePeriodSelector', () => {
       { state: { engine: { backgroundState: {} } } },
     );
 
-    expect(UNSAFE_getByType(FilterButtonGroup).props.twClassName).toBe(
+    expect(UNSAFE_getByType(FilterButtonGroup).props.className).toBe(
       'gap-1 grow justify-start',
     );
   });

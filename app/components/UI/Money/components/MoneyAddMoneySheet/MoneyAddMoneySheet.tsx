@@ -31,6 +31,12 @@ import { useMMPayFiatConfig } from '../../../../Views/confirmations/hooks/pay/us
 import { useRegionHasFiatProvider } from '../../../Ramp/hooks/useRegionHasFiatProvider';
 import { useMoneyAccountDepositAssetId } from '../../hooks/useMoneyAccountDepositAssetId';
 import { selectHasUnapprovedTransactions } from '../../../../../selectors/transactionController';
+import { selectMfaAddressPendingRestore } from '../../../../../selectors/moneyAccountLifecycleController';
+import { selectAssetsBySelectedAccountGroup } from '../../../../../selectors/assets/assets-list';
+import { handleSendPageNavigation } from '../../../../Views/confirmations/utils/send';
+import { derivePredefinedRecipientParams } from '../../../../Views/confirmations/utils/address';
+import { InitSendLocation } from '../../../../Views/confirmations/constants/send';
+import type { AssetType } from '../../../../Views/confirmations/types/token';
 import { selectHasMoneyDepositAssetsMeetingMinimumBalance } from '../../selectors/depositTokens';
 import { selectUsableVbaAutoramp } from '../../../../../selectors/rampsController';
 import { openVbaEntry } from '../../../Ramp/Views/VirtualBankAccount/hooks/useVbaOnboardingRouting';
@@ -67,13 +73,18 @@ const MoneyAddMoneySheetContent: React.FC = () => {
   const { launchedFrom } = useParams<MoneyAddMoneySheetParams>();
   const { styles } = useStyles(styleSheet, {});
 
-  const quickDepositStablecoin = useQuickDepositStablecoins();
+  const mfaAddressPendingRestore = useSelector(selectMfaAddressPendingRestore);
+  // Before restore only plain mUSD can go to the MFA account.
+  const quickDepositStablecoin = useQuickDepositStablecoins({
+    musdOnly: Boolean(mfaAddressPendingRestore),
+  });
   const { initiateDeposit } = useMoneyAccountDeposit();
   const { enabledTransactionTypes } = useMMPayFiatConfig();
   const hasEligibleCryptoBalance = useSelector(
     selectHasMoneyDepositAssetsMeetingMinimumBalance,
   );
   const hasPendingTransaction = useSelector(selectHasUnapprovedTransactions);
+  const ownedAssets = useSelector(selectAssetsBySelectedAccountGroup);
   // Flag, min version, supported IP geolocation, and the dev bypass.
   const vbaEligibility = useVbaEligibility();
   const usableVbaAutoramp = useSelector(selectUsableVbaAutoramp);
@@ -203,12 +214,36 @@ const MoneyAddMoneySheetContent: React.FC = () => {
         token_has_balance: true,
       });
 
+      // The MFA account can't sign a vault deposit until it's restored, so send plain mUSD to it.
+      if (mfaAddressPendingRestore) {
+        const { address, chainId } = option.preferredPaymentToken;
+        const asset = ownedAssets[chainId]?.find(
+          ({ assetId }) => assetId.toLowerCase() === address.toLowerCase(),
+        ) as AssetType | undefined;
+        sheetRef.current?.onCloseBottomSheet(() => {
+          handleSendPageNavigation(navigation.navigate, {
+            location: InitSendLocation.MoneyAddSheet,
+            asset,
+            predefinedRecipient: derivePredefinedRecipientParams(
+              mfaAddressPendingRestore,
+            ),
+          });
+        });
+        return;
+      }
+
       startDeposit({
         intent: option.intent,
         preferredPaymentToken: option.preferredPaymentToken,
       });
     },
-    [startDeposit, trackTokenSurfaceClicked],
+    [
+      startDeposit,
+      trackTokenSurfaceClicked,
+      mfaAddressPendingRestore,
+      ownedAssets,
+      navigation,
+    ],
   );
 
   // Live (eligible) and coming-soon (flag off) rows both render last so the
@@ -279,10 +314,10 @@ const MoneyAddMoneySheetContent: React.FC = () => {
     : [];
 
   const options: MoneySheetOption[] = [
-    ...baseOptions,
+    ...(mfaAddressPendingRestore ? [] : baseOptions),
     ...stablecoinOptions,
-    ...enabledBankAccountOptions,
-    ...comingSoonBankAccountOptions,
+    ...(mfaAddressPendingRestore ? [] : enabledBankAccountOptions),
+    ...(mfaAddressPendingRestore ? [] : comingSoonBankAccountOptions),
   ];
 
   return (

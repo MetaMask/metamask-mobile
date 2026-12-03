@@ -103,10 +103,14 @@ import PerpsPriceDeviationWarning from '../../components/PerpsPriceDeviationWarn
 import PerpsRelatedMarkets from '../../components/PerpsRelatedMarkets';
 import PerpsHomeSection from '../../components/PerpsHomeSection/PerpsHomeSection';
 import PerpsHomeSectionList from '../../components/PerpsHomeSectionList';
+import {
+  PERPS_FEED_CHAINS,
+  usePerpsSocialTabsPrefetch,
+} from '../../hooks/usePerpsSocialTabsPrefetch';
 import PerpsMarketSocialTabs from '../../components/PerpsMarketSocialTabs';
 import type { PerpsMarketSocialTab } from '../../components/PerpsMarketSocialTabs/PerpsMarketSocialTabs';
 import SocialFeedVirtualized from '../../../SocialFeed/components/SocialFeedVirtualized';
-import { HYPERLIQUID_CAIP2_CHAIN_ID, toFeedAssetId } from '../../../SocialFeed';
+import { toFeedAssetId } from '../../../SocialFeed';
 import { HYPERLIQUID_CHAIN_NAME } from '../../../SocialFeed/utils/perp';
 import type { SocialFeedPageHandle } from '../../../SocialFeed/types';
 import { useSocialFeedPostNavigation } from '../../../../Views/SocialLeaderboard/hooks/useSocialFeedPostNavigation';
@@ -197,6 +201,7 @@ import {
 } from '../../utils/chartOverlayLines';
 import { usePerpsOICap } from '../../hooks/usePerpsOICap';
 import { usePerpsSharePosition } from '../../hooks/usePerpsSharePosition';
+import { PERPS_SHARE_POSITION_SOURCE } from '../PerpsSharePositionView/PerpsSharePositionView.constants';
 import { usePerpsTPSLUpdate } from '../../hooks/usePerpsTPSLUpdate';
 import { useStopLossPrompt } from '../../hooks/useStopLossPrompt';
 import usePerpsToasts from '../../hooks/usePerpsToasts';
@@ -320,8 +325,6 @@ const resolveAccountSectionState = (
   return hasAccount ? 'content' : 'empty';
 };
 
-const PERPS_FEED_CHAINS = [HYPERLIQUID_CAIP2_CHAIN_ID];
-
 type PerpsFeedScrollerProps = Omit<
   React.ComponentProps<typeof SocialFeedVirtualized>,
   'scrollMode' | 'onAuthorPress' | 'onPositionPress'
@@ -405,11 +408,13 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
 
   // Get full market data from stream to ensure all fields (including maxLeverage) are available
   // This handles cases where navigation passes minimal market data (e.g., from Recent Activity)
-  // Skip fetching if routeMarket already has a formatted maxLeverage.
+  // Skip fetching if routeMarket has a formatted maxLeverage, unless it is HIP-3 without marketType.
   const hasFormattedMaxLeverage =
     typeof routeMarket?.maxLeverage === 'string' &&
     routeMarket.maxLeverage.endsWith('x');
-  const needsEnrichment = !hasFormattedMaxLeverage;
+  const needsEnrichment =
+    !hasFormattedMaxLeverage ||
+    (Boolean(routeMarket?.marketSource) && !routeMarket?.marketType);
   const needsMarketsForRelated =
     isRelatedMarketsEnabled && hasRelatedMarketsCategory(routeMarket);
   // The Trade-on selector resolves which venues list the market from the
@@ -1535,7 +1540,11 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
   const handleSharePress = useCallback(() => {
     if (!existingPosition) return;
 
-    sharePosition(existingPosition, currentPrice.toString());
+    sharePosition(
+      existingPosition,
+      currentPrice.toString(),
+      PERPS_SHARE_POSITION_SOURCE.POSITION_CARD_SHARE_ICON,
+    );
   }, [existingPosition, currentPrice, sharePosition]);
 
   // Stats card tooltip handler
@@ -2078,6 +2087,12 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
     return assetId ? [assetId] : null;
   }, [market?.symbol]);
 
+  usePerpsSocialTabsPrefetch({
+    symbol: market?.symbol,
+    feedAssetIds,
+    enabled: isPerpsSocialEnabled && isDeferredReady,
+  });
+
   if (!market) {
     return (
       <View style={styles.container}>
@@ -2150,6 +2165,7 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
         fallbackDeliveryRevision={priceDeliveryRevision}
         fallbackFetchMoreHistory={fetchMoreHistory}
         paginationDuration={TimeDuration.YearToDate}
+        showIndicatorBar
       />
     );
   } else if (
