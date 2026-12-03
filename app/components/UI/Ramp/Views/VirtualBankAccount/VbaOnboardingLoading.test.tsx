@@ -355,6 +355,48 @@ describe('VbaOnboardingLoading', () => {
       ).not.toBeOnTheScreen();
     });
 
+    it.each(['email', 'kycPending'] as const)(
+      'shows only the fox loader to a user who tapped Get account details and stopped at %s',
+      async (destinationId) => {
+        mockShouldShowVbaSplash.mockReturnValue(false);
+        mockResolve.mockResolvedValue({
+          status: 'ready',
+          destinationId,
+          snapshot: {
+            ...EMPTY_VBA_ONBOARDING_SNAPSHOT,
+            vendorTermsAcceptedLocally: true,
+          },
+        });
+
+        const { getByTestId, queryByTestId } = renderLoading();
+
+        expect(
+          getByTestId(VbaOnboardingLoadingSelectorsIDs.SPINNER),
+        ).toBeOnTheScreen();
+        expect(
+          queryByTestId(VbaSplashSelectorsIDs.CONTAINER),
+        ).not.toBeOnTheScreen();
+        await waitFor(() => {
+          expect(mockNavigateToDestination).toHaveBeenCalledWith(
+            expect.anything(),
+            destinationId,
+            expect.objectContaining({ vendorTermsAcceptedLocally: true }),
+          );
+        });
+        expect(
+          queryByTestId(VbaSplashSelectorsIDs.CONTAINER),
+        ).not.toBeOnTheScreen();
+      },
+    );
+
+    it('does not mark the splash seen when the user taps Get started', () => {
+      const { getByTestId, store } = renderLoading();
+
+      fireEvent.press(getByTestId(VbaSplashSelectorsIDs.CTA_BUTTON));
+
+      expect(store.getState().user.vbaSplashSeen).toBe(false);
+    });
+
     it('holds vendor terms until the user taps Get started', async () => {
       mockResolve.mockResolvedValue(readyVendorTerms);
       const { findByTestId, store } = renderLoading();
