@@ -5397,6 +5397,22 @@
       "progress_a11y": "Step {{current}} of {{total}}",
       "balance_loading_a11y": "Loading wallet balance"
     },
+    "home_funding_list": {
+      "title": "Add funds to get started",
+      "subtitle_prefix": "Move them into Money to earn ",
+      "subtitle_apy": "{{percentage}}% APY",
+      "subtitle_suffix": ".",
+      "subtitle_no_apy": "Move them into Money to earn APY.",
+      "receive_title": "Receive crypto",
+      "receive_subtitle": "From another wallet or exchange",
+      "most_used_badge": "Most used",
+      "receive_badge": "Most used",
+      "receive_hint": "Opens your receiving addresses",
+      "buy_title": "Buy crypto",
+      "buy_subtitle": "With a card, bank, or other method",
+      "buy_hint": "Opens buy crypto",
+      "loading_a11y": "Loading funding options"
+    },
     "add_funds": "Add funds",
     "next": "Next",
     "buy_asset": "Buy {{asset}}",
@@ -10765,7 +10781,8 @@
       "where_it_comes_from_title": "Where it comes from",
       "where_it_comes_from_body": "Your funds go into a DeFi vault that lends across established markets. Veda manages the vault, and Steakhouse Financial oversees its risk.",
       "paragraph_3": "When you link your MetaMask Card, purchases will be deducted from this balance.",
-      "paragraph_4": "Money account is powered by Monad."
+      "paragraph_4": "Money account is powered by Monad.",
+      "learn_more": "Learn more"
     },
     "estimated_balance_sheet": {
       "title": "Your {{depositAmount}} could grow to {{projectedAmount}}",
