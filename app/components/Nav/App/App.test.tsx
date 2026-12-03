@@ -179,6 +179,16 @@ jest.mock('../../Views/LedgerSelectAccount', () => () => (
 jest.mock('../../Views/ConnectHardware/SelectHardware', () => () => (
   <MockView testID="mock-select-hw" />
 ));
+jest.mock('../../Views/AddWallet', () => () => (
+  <MockView testID="mock-add-wallet" />
+));
+jest.mock('../../Views/AddDeviceToWallet', () => () => (
+  <MockView testID="mock-add-device-to-wallet" />
+));
+jest.mock(
+  '../../Views/AddDeviceToWallet/VerificationCodeBottomSheet',
+  () => () => <MockView testID="mock-add-device-verification" />,
+);
 jest.mock('../../Views/WalletActions', () => () => (
   <MockView testID="mock-wallet-actions" />
 ));

@@ -14,6 +14,10 @@ import { selectTokenDetailsTechnicalIndicatorsEnabled } from '../../../../select
 
 jest.mock('../../../hooks/useAnalytics/useAnalytics');
 
+jest.mock('../../../../hooks/assets/market-stats', () => ({
+  useLiveQuote: () => undefined,
+}));
+
 const mockDispatch = jest.fn();
 
 const mockTrace = jest.fn();

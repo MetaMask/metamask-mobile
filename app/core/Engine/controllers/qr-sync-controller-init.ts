@@ -57,6 +57,10 @@ export const qrSyncControllerInit: MessengerClientInitFunction<
     controller.resetState.bind(controller),
   );
   controllerMessenger.registerActionHandler(
+    'QrSyncController:cancelSession',
+    controller.cancelSession.bind(controller),
+  );
+  controllerMessenger.registerActionHandler(
     'QrSyncController:handleScannedQrPayload',
     controller.handleScannedQrPayload.bind(controller),
   );

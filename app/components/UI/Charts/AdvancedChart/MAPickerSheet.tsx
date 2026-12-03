@@ -40,17 +40,28 @@ export const createMAPickerNavDetails =
     Routes.SHEET.MA_PICKER,
   );
 
-const MAPickerSheet = () => {
+export interface MAPickerProps extends MAPickerSheetParams {
+  /** Called when the sheet finishes closing. */
+  onClose?: () => void;
+  /** Called when the sheet closes. The route passes this to pop itself. */
+  goBack?: () => void;
+}
+
+/** Props-driven picker. Renders in place, so it works without navigation. */
+export const MAPicker = ({
+  selectedMAs,
+  onDone,
+  onClose,
+  goBack,
+}: MAPickerProps) => {
   const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const sheetRef = useRef<BottomSheetRef>(null);
-  const navigation = useNavigation<AppNavigationProp>();
   const tw = useTailwind();
   const { themeAppearance } = useTheme();
   const maOptions = useMemo(
     () => getMAOptions(themeAppearance),
     [themeAppearance],
   );
-  const { selectedMAs, onDone } = useParams<MAPickerSheetParams>();
   const [selected, setSelected] = useState<Set<string>>(
     () => new Set(selectedMAs ?? []),
   );
@@ -63,10 +74,6 @@ const MAPickerSheet = () => {
     onDone?.([...selected]);
     sheetRef.current?.onCloseBottomSheet();
   }, [onDone, selected]);
-
-  const handleGoBack = useCallback(() => {
-    navigation.goBack();
-  }, [navigation]);
 
   const handleToggle = useCallback((label: string) => {
     setSelected((prev) => {
@@ -81,7 +88,7 @@ const MAPickerSheet = () => {
   }, []);
 
   return (
-    <BottomSheet ref={sheetRef} goBack={handleGoBack}>
+    <BottomSheet ref={sheetRef} goBack={goBack} onClose={onClose}>
       <BottomSheetHeaderGlass isGlass={isGlassHeader} onClose={handleClose}>
         {strings('asset_overview.ma_picker_title')}
       </BottomSheetHeaderGlass>
@@ -141,6 +148,12 @@ const MAPickerSheet = () => {
       </Box>
     </BottomSheet>
   );
+};
+
+const MAPickerSheet = () => {
+  const navigation = useNavigation<AppNavigationProp>();
+  const params = useParams<MAPickerSheetParams>();
+  return <MAPicker {...params} goBack={() => navigation.goBack()} />;
 };
 
 export default MAPickerSheet;

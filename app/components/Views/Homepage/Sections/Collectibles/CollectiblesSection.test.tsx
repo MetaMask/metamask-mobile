@@ -102,7 +102,9 @@ describe('CollectiblesSection', () => {
     expect(screen.getByText(firstPack.name)).toBeOnTheScreen();
     expect(
       screen.getByText(
-        getFormatters().formatCurrency(firstPack.priceUsd, 'USD'),
+        strings('collectibles.packs.open_price', {
+          price: getFormatters().formatCurrency(firstPack.priceUsd, 'USD'),
+        }),
       ),
     ).toBeOnTheScreen();
   });

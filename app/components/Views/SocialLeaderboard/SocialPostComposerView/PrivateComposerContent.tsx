@@ -46,9 +46,16 @@ const PrivateComposerContent: React.FC = () => {
   const route = useRoute();
   const routeParams = route.params as SocialPostComposerViewParams | undefined;
   const composerEntry = resolvePostComposerEntry(routeParams);
+  const postTrigger = routeParams?.postTrigger;
   const composerAnalytics = useMemo(
-    () => (composerEntry ? { composer_entry: composerEntry } : undefined),
-    [composerEntry],
+    () =>
+      composerEntry || postTrigger
+        ? {
+            ...(composerEntry ? { composer_entry: composerEntry } : {}),
+            ...(postTrigger ? { post_trigger: postTrigger } : {}),
+          }
+        : undefined,
+    [composerEntry, postTrigger],
   );
   const trackInteraction = useSocialScreenAnalytics(Screen.POST_COMPOSER, {
     source: resolvePostComposerAnalyticsSource(routeParams),
@@ -76,7 +83,7 @@ const PrivateComposerContent: React.FC = () => {
         isGlass={isGlassHeader}
         isFloating={false}
         includesTopInset
-        twClassName="px-4"
+        className="px-4"
         startAccessory={
           <SocialHeaderGlassSurface twClassName="w-10 justify-center">
             <ButtonIcon

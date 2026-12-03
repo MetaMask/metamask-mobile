@@ -32,6 +32,12 @@ const MESSAGE_KEYS = {
   },
 } as const;
 
+/**
+ * Extra touch area above and below the one-line text. The text is 22 px tall,
+ * so 11 px on each side makes the tap target 44 px, the minimum we aim for.
+ */
+const HIT_SLOP = { top: 11, bottom: 11, left: 0, right: 0 } as const;
+
 /** Message under the Money row. A tap starts the add funds flow. */
 const MoneyUpsellMessage = ({
   model,
@@ -54,7 +60,12 @@ const MoneyUpsellMessage = ({
   );
 
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" testID={testID}>
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      hitSlop={HIT_SLOP}
+      testID={testID}
+    >
       <Text variant={TextVariant.BodySm} color={TextColor.TextDefault}>
         {keys ? (
           <>
