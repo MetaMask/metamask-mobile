@@ -713,10 +713,9 @@ describe('Predict service initialization', () => {
         getState: jest.fn(() => activeVenueState('kalshi')),
       } as unknown;
     };
-    const lastOptions = () => {
-      const calls = jest.mocked(PredictApiReadClient).mock.calls;
-      return calls[calls.length - 1][0];
-    };
+    // Every client the init built, not only the last one.
+    const allOptions = () =>
+      jest.mocked(PredictApiReadClient).mock.calls.map(([options]) => options);
     const lifecycleMessenger = () => ({
       // Answers both sync getters and the async bearer token.
       call: jest.fn((action: string): unknown => {
@@ -748,7 +747,12 @@ describe('Predict service initialization', () => {
           }
         )(buildRequest(namespace, lifecycleMessenger()));
 
-        expect(lastOptions().clientPlatform).toBe('android');
+        expect(allOptions()).not.toHaveLength(0);
+        expect(
+          allOptions().every(
+            ({ clientPlatform }) => clientPlatform === 'android',
+          ),
+        ).toBe(true);
         controller.destroy();
       },
     );
