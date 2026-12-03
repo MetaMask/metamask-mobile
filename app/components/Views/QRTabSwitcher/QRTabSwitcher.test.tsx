@@ -61,9 +61,8 @@ jest.mock('../../../core/Engine', () => {
     context: {
       QrSyncController: {
         state: { ...mockDefaultQrSyncControllerState },
-        resetState: (...args: unknown[]) => mockResetState(...args),
-        importRemainingSecrets: async (...args: unknown[]) =>
-          mockImportRemainingSecrets(...args),
+        resetState: () => mockResetState(),
+        importRemainingSecrets: async () => mockImportRemainingSecrets(),
       },
       KeyringController: {
         getAccounts: async () => mockGetAccounts(),
