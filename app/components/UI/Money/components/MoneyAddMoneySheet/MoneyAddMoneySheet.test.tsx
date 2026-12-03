@@ -625,36 +625,55 @@ describe('MoneyAddMoneySheet', () => {
       [
         'subsidized route to the Money vault asset',
         CHAIN_IDS.BASE,
+        tokenAddress,
         CHAIN_IDS.MONAD,
         true,
       ],
       [
+        'no configured route',
+        CHAIN_IDS.BASE,
+        undefined,
+        CHAIN_IDS.MONAD,
+        false,
+      ],
+      [
         'same address on a different source chain',
         CHAIN_IDS.MAINNET,
+        tokenAddress,
+        CHAIN_IDS.MONAD,
+        false,
+      ],
+      [
+        'different source address on the same chain',
+        CHAIN_IDS.BASE,
+        MUSD_TOKEN_ADDRESS,
         CHAIN_IDS.MONAD,
         false,
       ],
       [
         'subsidized route to another chain',
         CHAIN_IDS.BASE,
+        tokenAddress,
         CHAIN_IDS.LINEA_MAINNET,
         false,
       ],
     ] as const)(
       'shows the badge only for the selected Money deposit route: %s',
-      (_scenario, sourceChain, targetChain, showBadge) => {
+      (_scenario, sourceChain, sourceToken, targetChain, showBadge) => {
         jest
           .mocked(useQuickDepositStablecoins)
           .mockReturnValue(option('USDC', 'addUsdc'));
         jest.mocked(selectRelayFixedSpread).mockReturnValue({
-          routes: [
-            {
-              sourceChain,
-              sourceToken: tokenAddress,
-              targetChain,
-              targetToken: MUSD_TOKEN_ADDRESS,
-            },
-          ],
+          routes: sourceToken
+            ? [
+                {
+                  sourceChain,
+                  sourceToken,
+                  targetChain,
+                  targetToken: MUSD_TOKEN_ADDRESS,
+                },
+              ]
+            : [],
         });
 
         const { getByTestId } = renderWithProvider(<MoneyAddMoneySheet />);
@@ -667,6 +686,35 @@ describe('MoneyAddMoneySheet', () => {
         } else {
           expect(row.queryByTestId('no-fee-tag')).toBeNull();
         }
+      },
+    );
+
+    it.each([
+      [CHAIN_IDS.MONAD, true],
+      [CHAIN_IDS.LINEA_MAINNET, false],
+    ] as const)(
+      'shows the direct Monad mUSD badge only for the Monad vault (vault chain %s)',
+      (vaultChain, showBadge) => {
+        jest.mocked(selectMoneyAccountVaultConfig).mockReturnValue({
+          ...DEV_VAULT_CONFIG,
+          chainId: vaultChain,
+        });
+        jest.mocked(useQuickDepositStablecoins).mockReturnValue({
+          ...option('mUSD', 'addMusd'),
+          preferredPaymentToken: {
+            address: MUSD_TOKEN_ADDRESS,
+            chainId: CHAIN_IDS.MONAD,
+          },
+        });
+
+        const { getByTestId } = renderWithProvider(<MoneyAddMoneySheet />);
+        const row = within(
+          getByTestId(MoneyAddMoneySheetTestIds.MOVE_STABLECOIN_OPTION),
+        );
+
+        expect(row.queryAllByTestId('no-fee-tag')).toHaveLength(
+          showBadge ? 1 : 0,
+        );
       },
     );
 
