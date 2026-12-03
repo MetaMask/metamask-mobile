@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import {
@@ -70,13 +70,32 @@ const VbaOnboardingLoading = ({ route }: VbaOnboardingLoadingProps) => {
   // Right after a cold-start unlock the store can still hold the locked
   // keyring, and hydrate would find no wallet.
   const isUnlocked = useSelector(selectIsUnlocked);
+  // Blocks late resolve callbacks or a pending Get started tap once the user
+  // leaves, even while the native pop transition has not unmounted the screen.
+  const isDismissedRef = useRef(false);
+  const navigationRef = useRef(navigation);
+  navigationRef.current = navigation;
+
+  const isScreenActive = useCallback((): boolean => {
+    const currentNavigation = navigationRef.current;
+    const focused =
+      typeof currentNavigation.isFocused === 'function'
+        ? currentNavigation.isFocused()
+        : true;
+    return !isDismissedRef.current && focused;
+  }, []);
 
   const handleBack = useCallback(() => {
+    isDismissedRef.current = true;
+    setIsStarting(false);
     endVbaCufJourney(false, VBA_CUF_END_REASON.BAILED);
     navigation.goBack();
   }, [navigation]);
 
   const handleGetStarted = useCallback(() => {
+    if (isDismissedRef.current) {
+      return;
+    }
     setIsStarting(true);
   }, []);
 
@@ -87,6 +106,7 @@ const VbaOnboardingLoading = ({ route }: VbaOnboardingLoadingProps) => {
         ? 'money_action_row'
         : 'add_money_sheet';
     startVbaCufJourney(entrySurface);
+    isDismissedRef.current = false;
     setHasError(false);
     setIsStarting(false);
     setAttempt((count) => count + 1);
@@ -100,7 +120,7 @@ const VbaOnboardingLoading = ({ route }: VbaOnboardingLoadingProps) => {
 
     resolveVbaOnboarding(source)
       .then((resolved) => {
-        if (!active) {
+        if (!active || !isScreenActive()) {
           return;
         }
         if (resolved.status === 'error') {
@@ -119,7 +139,7 @@ const VbaOnboardingLoading = ({ route }: VbaOnboardingLoadingProps) => {
           destinationId: resolved.destinationId,
         });
         navigateToVbaOnboardingDestination(
-          navigation,
+          navigationRef.current,
           resolved.destinationId,
           resolved.snapshot,
         );
@@ -132,18 +152,18 @@ const VbaOnboardingLoading = ({ route }: VbaOnboardingLoadingProps) => {
             data: { source },
           },
         });
-        if (active) {
+        if (active && isScreenActive()) {
           setHasError(true);
         }
       });
 
-    return () => {
+    return (): void => {
       active = false;
     };
-  }, [attempt, isUnlocked, navigation, showSplash, source]);
+  }, [attempt, isScreenActive, isUnlocked, showSplash, source]);
 
   useEffect(() => {
-    if (!isStarting || !heldResolution) {
+    if (!isStarting || !heldResolution || !isScreenActive()) {
       return;
     }
     Logger.log('[vba-onboarding] resume', {
@@ -153,8 +173,11 @@ const VbaOnboardingLoading = ({ route }: VbaOnboardingLoadingProps) => {
     });
     // The splash is not marked seen until vendor terms are accepted, so the
     // splash gate in navigateToVbaOnboardingDestination would open it again.
-    openAsOnlyOnboardingRoute(navigation, VbaOnboardingRoutes.VENDOR_TERMS);
-  }, [heldResolution, isStarting, navigation, source]);
+    openAsOnlyOnboardingRoute(
+      navigationRef.current,
+      VbaOnboardingRoutes.VENDOR_TERMS,
+    );
+  }, [heldResolution, isScreenActive, isStarting, source]);
 
   useEffect(() => {
     if (hasError) {

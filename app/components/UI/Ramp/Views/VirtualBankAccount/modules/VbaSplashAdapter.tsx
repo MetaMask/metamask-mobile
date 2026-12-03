@@ -8,9 +8,11 @@ import { endVbaCufJourney } from '../vbaCufTrace';
 import { VBA_CUF_END_REASON } from '../vbaCufTags';
 
 /**
- * `VbaSplash` as an onboarding route. Used when onboarding opens without the
- * loading screen, for example from the Money home card, which resolves status
- * in place and only then navigates.
+ * `VbaSplash` as an onboarding route. Used when
+ * `navigateToVbaOnboardingDestination` routes to `vendorTerms` while
+ * `shouldShowVbaSplash()` is still true. Cold entry via `openVbaEntry` (and
+ * the `get_started` Money home card) renders `VbaSplash` inside
+ * `VbaOnboardingLoading` instead.
  */
 const VbaSplashAdapter = (): React.JSX.Element => {
   const navigation = useNavigation<AppNavigationProp>();

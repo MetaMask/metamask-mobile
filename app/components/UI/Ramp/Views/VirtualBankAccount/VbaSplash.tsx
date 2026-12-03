@@ -77,9 +77,7 @@ const styles = StyleSheet.create({
     lineHeight: 24,
   },
   // Full screen width (cancels the content padding) and all the free height
-  // between the text and the buttons. No view here clips the art, but the
-  // current .riv still clips its own content to the 658x370 artboard, which
-  // cuts the euro coin flat at the bottom until the designer's new file lands.
+  // between the text and the buttons, with no clipping around the artboard.
   artworkContainer: {
     flex: 1,
     alignSelf: 'stretch',

@@ -151,7 +151,7 @@ const mockStoreDispatch = jest.fn();
 jest.mock('../../../../../../core/redux', () => ({
   store: {
     getState: () => mockGetState(),
-    dispatch: (...args: unknown[]) => mockStoreDispatch(...args),
+    dispatch: (...args: unknown[]): unknown => mockStoreDispatch(...args),
   },
 }));
 jest.mock('../vbaCufTrace', () => ({
@@ -673,7 +673,11 @@ describe('useOpenVbaOnboarding', () => {
   });
 
   describe('shouldShowVbaSplash', () => {
-    const withBackgroundState = (backgroundState: Record<string, unknown>) => ({
+    const withBackgroundState = (
+      backgroundState: Record<string, unknown>,
+    ): typeof unseenSplashState & {
+      engine: { backgroundState: Record<string, unknown> };
+    } => ({
       ...unseenSplashState,
       engine: { backgroundState },
     });
