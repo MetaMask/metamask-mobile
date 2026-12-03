@@ -203,8 +203,15 @@ import {
 } from './depositWallet';
 import {
   fetchWithTimeout,
+  POLYMARKET_GEOBLOCK_TIMEOUT_MS,
+  POLYMARKET_READ_TIMEOUT_MS,
   isExpectedPolymarketRequestAbort,
 } from './fetchWithTimeout';
+import {
+  clearPolymarketEdgeBlocked,
+  isPolymarketEdgeBlocked,
+  isPolymarketEdgeBlockedError,
+} from './edgeBlock';
 
 /** Page size for Data API v2 paginated reads (positions). */
 const PREDICT_POSITIONS_PAGE_SIZE = 100;
@@ -1290,12 +1297,14 @@ export class PolymarketProvider implements PredictProvider {
     } catch (error) {
       DevLogger.log('Error fetching markets by IDs:', error);
 
-      Logger.error(
-        error instanceof Error ? error : new Error(String(error)),
-        this.getErrorContext('getMarketsByIds', {
-          marketIdsCount: marketIds.length,
-        }),
-      );
+      if (!isPolymarketEdgeBlockedError(error)) {
+        Logger.error(
+          error instanceof Error ? error : new Error(String(error)),
+          this.getErrorContext('getMarketsByIds', {
+            marketIdsCount: marketIds.length,
+          }),
+        );
+      }
 
       return [];
     }
@@ -1395,12 +1404,14 @@ export class PolymarketProvider implements PredictProvider {
     } catch (error) {
       DevLogger.log('Error listing markets via Polymarket API:', error);
 
-      Logger.error(
-        error instanceof Error ? error : new Error(String(error)),
-        this.getErrorContext('listMarkets', {
-          hasAfterCursor: Boolean(params?.afterCursor),
-        }),
-      );
+      if (!isPolymarketEdgeBlockedError(error)) {
+        Logger.error(
+          error instanceof Error ? error : new Error(String(error)),
+          this.getErrorContext('listMarkets', {
+            hasAfterCursor: Boolean(params?.afterCursor),
+          }),
+        );
+      }
 
       throw error;
     }
@@ -1424,13 +1435,15 @@ export class PolymarketProvider implements PredictProvider {
       // an empty list so the UI can keep static filters and hide dynamic ones.
       DevLogger.log('Error listing filter options via Polymarket API:', error);
 
-      Logger.error(
-        error instanceof Error ? error : new Error(String(error)),
-        this.getErrorContext('listFilterOptions', {
-          source: params.source,
-          slug,
-        }),
-      );
+      if (!isPolymarketEdgeBlockedError(error)) {
+        Logger.error(
+          error instanceof Error ? error : new Error(String(error)),
+          this.getErrorContext('listFilterOptions', {
+            source: params.source,
+            slug,
+          }),
+        );
+      }
 
       return [];
     }
@@ -1461,12 +1474,14 @@ export class PolymarketProvider implements PredictProvider {
     } catch (error) {
       DevLogger.log('Error searching markets via Polymarket API:', error);
 
-      Logger.error(
-        error instanceof Error ? error : new Error(String(error)),
-        this.getErrorContext('searchMarkets', {
-          hasSearchQuery: Boolean(query),
-        }),
-      );
+      if (!isPolymarketEdgeBlockedError(error)) {
+        Logger.error(
+          error instanceof Error ? error : new Error(String(error)),
+          this.getErrorContext('searchMarkets', {
+            hasSearchQuery: Boolean(query),
+          }),
+        );
+      }
 
       throw error;
     }
@@ -1493,7 +1508,9 @@ export class PolymarketProvider implements PredictProvider {
       );
 
       if (!response.ok) {
-        throw new Error('Failed to fetch series events');
+        throw new Error(
+          `Failed to fetch series events, request failed: ${response.status}`,
+        );
       }
 
       const responseData =
@@ -1528,12 +1545,14 @@ export class PolymarketProvider implements PredictProvider {
     } catch (error) {
       DevLogger.log('Error fetching series events via Polymarket API:', error);
 
-      Logger.error(
-        error instanceof Error ? error : new Error(String(error)),
-        this.getErrorContext('getMarketSeries', {
-          seriesId: params.seriesId,
-        }),
-      );
+      if (!isPolymarketEdgeBlockedError(error)) {
+        Logger.error(
+          error instanceof Error ? error : new Error(String(error)),
+          this.getErrorContext('getMarketSeries', {
+            seriesId: params.seriesId,
+          }),
+        );
+      }
 
       throw error;
     }
@@ -1590,10 +1609,12 @@ export class PolymarketProvider implements PredictProvider {
     } catch (error) {
       DevLogger.log('Error fetching carousel markets:', error);
 
-      Logger.error(
-        error instanceof Error ? error : new Error(String(error)),
-        this.getErrorContext('getCarouselMarkets', {}),
-      );
+      if (!isPolymarketEdgeBlockedError(error)) {
+        Logger.error(
+          error instanceof Error ? error : new Error(String(error)),
+          this.getErrorContext('getCarouselMarkets', {}),
+        );
+      }
 
       return [];
     }
@@ -1688,20 +1709,22 @@ export class PolymarketProvider implements PredictProvider {
     } catch (error) {
       DevLogger.log('Error getting price history via Polymarket API:', error);
 
-      Logger.error(
-        error instanceof Error ? error : new Error(String(error)),
-        this.getErrorContext('getPriceHistory', {
-          marketId,
-          fidelity,
-          interval,
-          startTs,
-          endTs,
-          ...(error instanceof PolymarketPriceHistoryHttpError && {
-            status: error.status,
-            retryAfter: error.retryAfter,
+      if (!isPolymarketEdgeBlockedError(error)) {
+        Logger.error(
+          error instanceof Error ? error : new Error(String(error)),
+          this.getErrorContext('getPriceHistory', {
+            marketId,
+            fidelity,
+            interval,
+            startTs,
+            endTs,
+            ...(error instanceof PolymarketPriceHistoryHttpError && {
+              status: error.status,
+              retryAfter: error.retryAfter,
+            }),
           }),
-        }),
-      );
+        );
+      }
 
       return [];
     }
@@ -1739,7 +1762,9 @@ export class PolymarketProvider implements PredictProvider {
         { method: 'GET' },
       );
       if (!response.ok) {
-        throw new Error('Failed to get crypto price history');
+        throw new Error(
+          `Failed to get crypto price history, request failed: ${response.status}`,
+        );
       }
 
       const data: unknown = await response.json();
@@ -1784,7 +1809,7 @@ export class PolymarketProvider implements PredictProvider {
           normalizedError.message,
           errorContext,
         );
-      } else {
+      } else if (!isPolymarketEdgeBlockedError(normalizedError)) {
         Logger.error(normalizedError, errorContext);
       }
 
@@ -2562,15 +2587,21 @@ export class PolymarketProvider implements PredictProvider {
       }
 
       const positionsUrl = `${dataApiEndpoint}/v2/positions?${queryParams.toString()}`;
-      const response = await fetchWithTimeout(positionsUrl, {
-        method: 'GET',
-        headers: {
-          'Content-Type': 'application/json',
+      const response = await fetchWithTimeout(
+        positionsUrl,
+        {
+          method: 'GET',
+          headers: {
+            'Content-Type': 'application/json',
+          },
         },
-      });
+        { timeoutMs: POLYMARKET_READ_TIMEOUT_MS },
+      );
 
       if (!response.ok) {
-        throw new Error('Failed to get positions');
+        throw new Error(
+          `Failed to get positions, request failed: ${response.status}`,
+        );
       }
       const positionsText = await response.text();
       let pageData: PolymarketDataApiV2Response<PolymarketPositionV2>;
@@ -2725,7 +2756,9 @@ export class PolymarketProvider implements PredictProvider {
         );
 
         if (!response.ok) {
-          throw new Error('Failed to get activity');
+          throw new Error(
+            `Failed to get activity, request failed: ${response.status}`,
+          );
         }
 
         const activityRaw =
@@ -2776,10 +2809,12 @@ export class PolymarketProvider implements PredictProvider {
     } catch (error) {
       DevLogger.log('Error getting activity via Polymarket API:', error);
 
-      Logger.error(
-        error instanceof Error ? error : new Error(String(error)),
-        this.getErrorContext('fetchActivity'),
-      );
+      if (!isPolymarketEdgeBlockedError(error)) {
+        Logger.error(
+          error instanceof Error ? error : new Error(String(error)),
+          this.getErrorContext('fetchActivity'),
+        );
+      }
 
       throw error;
     }
@@ -2807,7 +2842,9 @@ export class PolymarketProvider implements PredictProvider {
     );
 
     if (!pnlResponse.ok) {
-      throw new Error('Failed to fetch unrealized P&L');
+      throw new Error(
+        `Failed to fetch unrealized P&L, request failed: ${pnlResponse.status}`,
+      );
     }
 
     const pnlData = (await pnlResponse.json()) as PolymarketUserPnlV2Response;
@@ -3433,7 +3470,11 @@ export class PolymarketProvider implements PredictProvider {
   public async isEligible(): Promise<GeoBlockResponse> {
     const { GEOBLOCK_API_ENDPOINT } = getPolymarketEndpoints();
 
-    const response = await fetchWithTimeout(GEOBLOCK_API_ENDPOINT);
+    const response = await fetchWithTimeout(
+      GEOBLOCK_API_ENDPOINT,
+      {},
+      { timeoutMs: POLYMARKET_GEOBLOCK_TIMEOUT_MS },
+    );
     if (!response.ok) {
       throw new Error(
         `Polymarket geoblock check failed with status ${response.status}`,
@@ -3453,6 +3494,8 @@ export class PolymarketProvider implements PredictProvider {
         'Polymarket geoblock check returned an incomplete response',
       );
     }
+
+    clearPolymarketEdgeBlocked();
 
     return { isEligible: payload.blocked === false, country: payload.country };
   }
@@ -3615,10 +3658,14 @@ export class PolymarketProvider implements PredictProvider {
     });
     const response = await fetchWithTimeout(
       `${DATA_API_ENDPOINT}/v2/activity?${queryParams.toString()}`,
+      {},
+      { timeoutMs: POLYMARKET_READ_TIMEOUT_MS },
     );
 
     if (!response.ok) {
-      throw new Error('Failed to fetch Polymarket activity');
+      throw new Error(
+        `Failed to fetch Polymarket activity, request failed: ${response.status}`,
+      );
     }
 
     const activityRaw: unknown = await response.json();
@@ -3747,11 +3794,25 @@ export class PolymarketProvider implements PredictProvider {
     }
 
     const protocol = this.#getProtocol();
-    const accountState =
-      this.#getCachedAccountState(address) ??
-      (await this.getAccountState({ ownerAddress: address }));
+    let accountState = this.#getCachedAccountState(address);
 
-    if (accountState.walletType === 'safe') {
+    if (!accountState) {
+      try {
+        accountState = await this.getAccountState({ ownerAddress: address });
+      } catch (error) {
+        if (
+          !isPolymarketEdgeBlockedError(error) &&
+          !isPolymarketEdgeBlocked()
+        ) {
+          throw error;
+        }
+        // In an edge-blocked region getAccountState's Polymarket activity probe
+        // cannot decide between legacy Safe and deposit wallet. Fall through to
+        // reading both on-chain balances without caching an indeterminate state.
+      }
+    }
+
+    if (accountState?.walletType === 'safe') {
       const [pusdBalance, legacyUsdceBalance] = await Promise.all([
         getBalance({
           address: accountState.address,
@@ -3769,13 +3830,19 @@ export class PolymarketProvider implements PredictProvider {
       );
     }
 
+    const depositWalletAddress =
+      accountState?.address ??
+      (await resolveDepositWalletAddress({
+        ownerAddress: getAddress(address),
+      }));
+
     // Deposit-wallet collateral and the legacy Safe code check share no data.
     // Overlap them so the balance read waits for one round trip. Legacy
     // collateral is read only after that Safe is known to exist.
     const legacySafeAddress = computeProxyAddress(address);
     const [depositPusdRaw, legacySafeDeployed] = await Promise.all([
       getRawBalance({
-        address: accountState.address,
+        address: depositWalletAddress,
         tokenAddress: protocol.collateral.tradingToken,
       }),
       isSmartContractAddress(
