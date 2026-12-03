@@ -7,10 +7,7 @@ import {
   getPrototypeErrorStub,
   getPrototypeErrorStubLine,
 } from './prototypeErrorScenarios';
-import {
-  PROTOTYPE_ERROR_TONE_ALERT,
-  PROTOTYPE_ERROR_TONE_AVATAR,
-} from './prototypeErrorTones';
+import { PROTOTYPE_ERROR_TONE_ALERT } from './prototypeErrorTones';
 import {
   activateKalshiPrototypeErrorScenario,
   activateKalshiPrototypeScenario,
@@ -109,15 +106,12 @@ describe('prototypeErrorScenarios', () => {
     });
   });
 
-  it('maps each tone to matching card and screen severities', () => {
+  it('maps each tone to a screen severity', () => {
     expect(PROTOTYPE_ERROR_TONE_ALERT).toEqual({
       neutral: 'info',
       amber: 'warning',
       red: 'danger',
     });
-    expect(PROTOTYPE_ERROR_TONE_AVATAR.neutral.severity).toBe('neutral');
-    expect(PROTOTYPE_ERROR_TONE_AVATAR.amber.severity).toBe('warning');
-    expect(PROTOTYPE_ERROR_TONE_AVATAR.red.severity).toBe('danger');
   });
 
   it('gives every card a CTA except the final row, which is dismiss only', () => {

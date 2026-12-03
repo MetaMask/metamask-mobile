@@ -26,7 +26,7 @@ jest.mock(
 const IDS = KalshiPrototypeErrorFlowSelectorsIDs;
 
 describe('KalshiPrototypeStatusCard with an error scenario', () => {
-  it('shows the row’s card with its CTA and a close button', () => {
+  it('shows the row’s card with the ID scan art, its CTA and a close button', () => {
     const onPress = jest.fn();
     const onClose = jest.fn();
     const { getByTestId, getByText } = render(
@@ -45,6 +45,9 @@ describe('KalshiPrototypeStatusCard with an error scenario', () => {
       ),
     ).toBeOnTheScreen();
     expect(getByText('Try again')).toBeOnTheScreen();
+    expect(
+      getByTestId(KalshiPrototypeStatusCardSelectorsIDs.THUMBNAIL),
+    ).toBeOnTheScreen();
 
     fireEvent.press(
       getByTestId(KalshiPrototypeStatusCardSelectorsIDs.CONTAINER),

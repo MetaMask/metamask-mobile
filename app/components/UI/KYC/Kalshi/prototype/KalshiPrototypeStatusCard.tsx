@@ -3,10 +3,6 @@
 // Error scenario cards: SLE-25 board rows 01-11 (see prototypeErrorScenarios.ts)
 import React from 'react';
 import { Image, Linking } from 'react-native';
-import {
-  AvatarIcon,
-  AvatarIconSize,
-} from '@metamask/design-system-react-native';
 import BannerCompact, {
   type BannerCompactProps,
 } from '../../../../../component-library/components-temp/BannerCompact';
@@ -21,7 +17,6 @@ import {
   PROTOTYPE_ERROR_SCENARIOS,
   type PrototypeErrorScenarioId,
 } from './prototypeErrorScenarios';
-import { PROTOTYPE_ERROR_TONE_AVATAR } from './prototypeErrorTones';
 import type { KalshiPrototypeCardState } from './prototypeRuntime';
 import { KalshiPrototypeStatusCardSelectorsIDs } from './KalshiPrototypeStatusCard.testIds';
 
@@ -172,16 +167,16 @@ const KalshiPrototypeStatusCard = ({
 }: KalshiPrototypeStatusCardProps) => {
   if (errorScenario) {
     const errorRow = PROTOTYPE_ERROR_SCENARIOS[errorScenario];
-    const avatar = PROTOTYPE_ERROR_TONE_AVATAR[errorRow.tone];
+    // Every step-up and try-again row uses the get-started card's ID scan
+    // art so it reads as a next step, not an alarm. Only the final row
+    // keeps the red X.
+    const thumbnail =
+      errorRow.tone === 'red'
+        ? CANT_VERIFY_THUMBNAIL
+        : IDENTITY_ANIMATION_THUMBNAIL;
     return (
       <BannerCompact
-        thumbnail={
-          <AvatarIcon
-            iconName={avatar.iconName}
-            severity={avatar.severity}
-            size={AvatarIconSize.Xl}
-          />
-        }
+        thumbnail={thumbnail}
         title={errorRow.card.title}
         description={errorRow.card.body}
         actionLabel={errorRow.card.action}
