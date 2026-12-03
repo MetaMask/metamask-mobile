@@ -1,3 +1,4 @@
+import { strings } from '../../../../../../locales/i18n';
 import type {
   VaultApyHistoryDailyPoint,
   VaultApyHistoryPeriod,
@@ -134,7 +135,7 @@ describe('MoneyVaultApysChart.utils', () => {
 
       expect(result[0]).toEqual({
         timestamp: dailyApy[1].boundary_at,
-        apyPercent: 0,
+        apyPercent: 0.005,
       });
     });
 
@@ -236,7 +237,6 @@ describe('MoneyVaultApysChart.utils', () => {
       ['1M', '30d'],
       ['3M', '90d'],
       ['6M', '180d'],
-      ['All', '180d'],
     ] as const)(
       'uses the %s period for selected range data',
       (range, period) => {
@@ -251,6 +251,36 @@ describe('MoneyVaultApysChart.utils', () => {
         expect(result?.selectedRangeApyChangeDirection).toBe('decrease');
       },
     );
+
+    it('omits APY change data for the All range', () => {
+      const response = createResponse();
+
+      const result = buildApyChartModel(response, 'All');
+
+      expect(result?.selectedRangeApyChangePercent).toBeUndefined();
+      expect(result?.selectedRangeApyChangeDirection).toBeUndefined();
+      expect(result?.selectedRangeApyDateRange).toEqual({
+        start: response.vaults[0].daily_apy[0].boundary_at,
+        end: response.vaults[0].daily_apy.at(-1)?.boundary_at,
+      });
+    });
+
+    it('preserves small nonzero APY values in the chart model', () => {
+      const response = createResponse(
+        [createDailyPoint(0, { apy: '0.0004' })],
+        {
+          realized_period_apy: '0.0004',
+          absolute_change: '0.0004',
+        },
+      );
+
+      const result = buildApyChartModel(response, '1W');
+
+      expect(result?.points[0].apyPercent).toBe(0.04);
+      expect(result?.currentApyPercent).toBe(0.04);
+      expect(result?.currentApyChangePercent).toBe(0.04);
+      expect(result?.selectedRangeApyChangePercent).toBe(0.04);
+    });
 
     it('leaves live APY values unavailable when seven-day period values are missing', () => {
       const result = buildApyChartModel(
@@ -293,8 +323,24 @@ describe('MoneyVaultApysChart.utils', () => {
     });
 
     it('uses a lower bound for APY values below one hundredth of a percent', () => {
-      expect(formatApyPercent('0.00005')).toBe('<0.01%');
-      expect(formatSignedApyChange('0.00005')).toBe('+<0.01%');
+      const lowerBound = strings('money.earnings.apy_less_than_percentage', {
+        percentage: '0.01',
+      });
+
+      expect(formatApyPercent('0.00005')).toBe(lowerBound);
+      expect(formatSignedApyChange('0.00005')).toBe(`+${lowerBound}`);
+    });
+
+    it('preserves APY precision when one-decimal rounding produces zero', () => {
+      const result = formatApyPercent('0.0004');
+
+      expect(result).toBe('0.04%');
+    });
+
+    it('preserves signed APY change when one-decimal rounding produces zero', () => {
+      const result = formatSignedApyChange('0.0004');
+
+      expect(result).toBe('+0.04%');
     });
 
     it('returns undefined for unavailable or non-finite percentages', () => {
