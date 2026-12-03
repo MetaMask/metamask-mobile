@@ -75,13 +75,15 @@ const TokenSelectorMoneyItemInner = ({
               flexDirection={BoxFlexDirection.Row}
               className={`min-w-0 flex-1 shrink items-center justify-between`}
             >
-              <Text
-                variant={TextVariant.BodyMd}
-                fontWeight={FontWeight.Medium}
-                numberOfLines={1}
-              >
-                {token.name}
-              </Text>
+              <Box className="min-w-0 flex-1">
+                <Text
+                  variant={TextVariant.BodyMd}
+                  fontWeight={FontWeight.Medium}
+                  numberOfLines={1}
+                >
+                  {token.name}
+                </Text>
+              </Box>
               <Box alignItems={BoxAlignItems.End}>
                 {moneyBalance ? (
                   <Text
