@@ -1,6 +1,8 @@
 import React from 'react';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import Logger from '../../../../util/Logger';
+import { PolymarketEdgeBlockedError } from '../providers/polymarket/edgeBlock';
 import {
   PredictPriceHistoryInterval,
   PredictPriceHistoryPoint,
@@ -18,7 +20,16 @@ jest.mock('../../../../core/Engine', () => ({
 
 jest.mock('../../../../util/Logger', () => ({
   __esModule: true,
-  default: { error: jest.fn() },
+  default: { error: jest.fn(), log: jest.fn() },
+}));
+
+jest.mock('../queries/retry', () => ({
+  ...jest.requireActual('../queries/retry'),
+  shouldRetryPredictQuery: () => false,
+}));
+
+jest.mock('../../../../util/analytics/analytics', () => ({
+  analytics: { isEnabled: jest.fn(() => false) },
 }));
 
 const createWrapper = () => {
@@ -423,6 +434,28 @@ describe('usePredictPriceHistory', () => {
 
       expect(result.current.priceHistories).toEqual([[]]);
       expect(result.current.errors).toEqual(['Failed to fetch price history']);
+    });
+
+    it('does not log edge blocks to Logger.error', async () => {
+      const { Wrapper } = createWrapper();
+      mockGetPriceHistory.mockRejectedValueOnce(
+        new PolymarketEdgeBlockedError(451),
+      );
+
+      const { result } = renderHook(
+        () =>
+          usePredictPriceHistory({
+            marketIds: ['market-1'],
+          }),
+        { wrapper: Wrapper },
+      );
+
+      await waitFor(() => {
+        expect(result.current.isFetching).toBe(false);
+      });
+
+      expect(result.current.errors[0]).toContain('451');
+      expect(Logger.error).not.toHaveBeenCalled();
     });
   });
 

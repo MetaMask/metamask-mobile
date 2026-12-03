@@ -70,6 +70,7 @@ const MoneyVaultCompositionHero = ({
   activeComponentKey = null,
   positionCount,
   isLoading = false,
+  animationsEnabled = true,
 }: MoneyVaultCompositionHeroProps): React.ReactElement => {
   const compositionModel = useMemo(
     () => buildVaultCompositionChartModel(components),
@@ -95,7 +96,8 @@ const MoneyVaultCompositionHero = ({
         <Skeleton
           testID={MoneyVaultCompositionHeroTestIds.VALUE_SKELETON}
           hideChildren
-          twClassName="self-start rounded-md"
+          className="self-start rounded-md"
+          autoPlay={animationsEnabled}
         >
           <Text
             variant={TextVariant.AmountDisplayLg}
@@ -108,7 +110,8 @@ const MoneyVaultCompositionHero = ({
         <Skeleton
           testID={MoneyVaultCompositionHeroTestIds.SUPPORTING_TEXT_SKELETON}
           hideChildren
-          twClassName="self-start rounded-md"
+          className="self-start rounded-md"
+          autoPlay={animationsEnabled}
         >
           <Text variant={TextVariant.BodyMd}>2 positions</Text>
         </Skeleton>

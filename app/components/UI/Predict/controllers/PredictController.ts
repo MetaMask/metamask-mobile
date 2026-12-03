@@ -68,6 +68,7 @@ import { PREDICT_BALANCE_PLACEHOLDER_ADDRESS } from '../constants/transactions';
 import { PolymarketProvider } from '../providers/polymarket/PolymarketProvider';
 import { calculateFees } from '../providers/polymarket/utils';
 import { isExpectedPolymarketRequestAbort } from '../providers/polymarket/fetchWithTimeout';
+import { isPolymarketEdgeBlockedError } from '../providers/polymarket/edgeBlock';
 import {
   COLLATERAL_ONRAMP_ADDRESS,
   COLLATERAL_TOKEN_DECIMALS,
@@ -2001,16 +2002,18 @@ export class PredictController extends BaseController<
         signer,
       });
     } catch (error) {
-      // Log to Sentry with preview context (no sensitive amounts)
-      Logger.error(
-        ensureError(error),
-        this.getErrorContext('previewOrder', {
-          providerId: POLYMARKET_PROVIDER_ID,
-          side: params.side,
-          marketId: params.marketId,
-          outcomeId: params.outcomeId,
-        }),
-      );
+      if (!isPolymarketEdgeBlockedError(error)) {
+        // Log to Sentry with preview context (no sensitive amounts)
+        Logger.error(
+          ensureError(error),
+          this.getErrorContext('previewOrder', {
+            providerId: POLYMARKET_PROVIDER_ID,
+            side: params.side,
+            marketId: params.marketId,
+            outcomeId: params.outcomeId,
+          }),
+        );
+      }
 
       throw error;
     }
@@ -2030,15 +2033,17 @@ export class PredictController extends BaseController<
         signer,
       });
     } catch (error) {
-      Logger.error(
-        ensureError(error),
-        this.getErrorContext('previewMaxBuyOrder', {
-          providerId: POLYMARKET_PROVIDER_ID,
-          side: Side.BUY,
-          marketId: params.marketId,
-          outcomeId: params.outcomeId,
-        }),
-      );
+      if (!isPolymarketEdgeBlockedError(error)) {
+        Logger.error(
+          ensureError(error),
+          this.getErrorContext('previewMaxBuyOrder', {
+            providerId: POLYMARKET_PROVIDER_ID,
+            side: Side.BUY,
+            marketId: params.marketId,
+            outcomeId: params.outcomeId,
+          }),
+        );
+      }
 
       throw error;
     }
@@ -3282,6 +3287,29 @@ export class PredictController extends BaseController<
       });
       return eligibility;
     } catch (error) {
+      if (isPolymarketEdgeBlockedError(error)) {
+        // Polymarket's edge rejected the region before the geoblock API could
+        // answer. That is a definitive "cannot trade here", not an outage, so
+        // it must not be retried. The country is not known; 'UNKNOWN' matches
+        // Perps' geolocation convention. `reportPredictError` downgrades this
+        // error to a breadcrumb, so it never opens a Sentry issue.
+        const eligibility: PredictEligibility = {
+          status: 'ineligible',
+          country: 'UNKNOWN',
+          eligible: false,
+        };
+        this.update((state) => {
+          state.eligibility = eligibility;
+        });
+        reportPredictError(
+          error,
+          this.getErrorContext('refreshEligibility.provider', {
+            providerId: POLYMARKET_PROVIDER_ID,
+          }),
+        );
+        return eligibility;
+      }
+
       const eligibility: PredictEligibility = {
         status: 'unavailable',
         eligible: false,

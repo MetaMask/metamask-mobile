@@ -40,6 +40,7 @@ interface EarningsChartProps {
   onRangeChange: (range: EarningsRange) => void;
   onActiveIndexChange: (index: number | null) => void;
   isScreenTransitionComplete: boolean;
+  animationsEnabled?: boolean;
   // Allows the chart to pause the parent ScrollView while the user touches the
   // plot area, so a slightly vertical scrub doesn't get hijacked by native
   // scroll gesture recognizers.
@@ -57,6 +58,7 @@ const EarningsChart = ({
   onActiveIndexChange,
   isScreenTransitionComplete,
   setScrollEnabled,
+  animationsEnabled = true,
 }: EarningsChartProps): React.ReactElement => {
   const [plotWidth, setPlotWidth] = useState(0);
   const animatedRangesRef = useRef(new Set<EarningsRange>());
@@ -124,6 +126,7 @@ const EarningsChart = ({
           height={EARNINGS_CHART_HEIGHT}
           width="100%"
           testID={MoneyEarningsViewTestIds.LOADING}
+          autoPlay={animationsEnabled}
         />
       );
     }
@@ -192,6 +195,7 @@ const EarningsChart = ({
         isScreenTransitionComplete={isScreenTransitionComplete}
         shouldAnimateRange={shouldAnimateRange}
         onAnimationStart={handleAnimationStart}
+        animationsEnabled={animationsEnabled}
       />
     );
   };

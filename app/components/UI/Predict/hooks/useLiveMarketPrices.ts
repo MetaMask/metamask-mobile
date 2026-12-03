@@ -1,6 +1,7 @@
 import { useEffect, useState, useCallback, useRef, useMemo } from 'react';
 import Engine from '../../../../core/Engine';
 import { PriceUpdate } from '../types';
+import { usePredictEdgeBlocked } from './usePredictEdgeBlocked';
 
 export interface UseLiveMarketPricesOptions {
   enabled?: boolean;
@@ -63,7 +64,10 @@ export const useLiveMarketPrices = (
   tokenIds: string[],
   options: UseLiveMarketPricesOptions = {},
 ): UseLiveMarketPricesResult => {
-  const { enabled = true } = options;
+  const { enabled: isRequested = true } = options;
+  // An edge-blocked region cannot reach Polymarket's sockets either.
+  const isEdgeBlocked = usePredictEdgeBlocked();
+  const enabled = isRequested && !isEdgeBlocked;
   const [prices, setPrices] = useState<Map<string, PriceUpdate>>(
     () => getCachedPrices(tokenIds).prices,
   );

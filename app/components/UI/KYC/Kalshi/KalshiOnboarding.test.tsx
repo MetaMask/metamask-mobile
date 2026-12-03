@@ -42,7 +42,7 @@ function mockPage(name: string) {
         Text,
         { onPress: props.onBack ?? props.onAction ?? props.onExit },
         props.mfaCompleted === undefined
-          ? name
+          ? [name, props.status].filter(Boolean).join(':')
           : `${name}:${JSON.stringify(props.mfaCompleted)}`,
       ),
   };
@@ -116,7 +116,8 @@ describe('KalshiOnboarding', () => {
     ['terms', 'none', 'terms'],
     ['kalshi_email_link', 'none', 'email'],
     ['kalshi_phone_link', 'none', 'phone'],
-    ['sumsub', 'retry', 'sumsub'],
+    ['sumsub', 'none', 'sumsub:none'],
+    ['sumsub', 'retry', 'sumsub:retry'],
     ['decision', 'pending', 'waiting'],
     ['decision', 'rejected', 'retry'],
     ['decision', 'retry', 'retry'],
