@@ -31,6 +31,7 @@ jest.mock('../../../../util/identity/mfa/bindings', () => ({
   mobileMfaControllerAdapter: {
     refreshEnrolledCredentials: jest.fn(),
     clearVerificationSession: jest.fn(),
+    getVerificationToken: jest.fn(),
   },
 }));
 
@@ -105,9 +106,13 @@ describe('MfaSettings', () => {
 
   it('shows the recovery progress sheet while the recovery sync is pending', async () => {
     let finishSync: () => void = () => undefined;
-    mockSyncRecovery.mockImplementation(
-      async () => new Promise<void>((resolve) => (finishSync = resolve)),
-    );
+    mockAdapter.getVerificationToken.mockResolvedValue({
+      accessToken: 'token',
+    } as never);
+    mockSyncRecovery.mockImplementation(async (_method, { verifyMfa }) => {
+      await verifyMfa();
+      await new Promise<void>((resolve) => (finishSync = resolve));
+    });
     const { findByTestId, getByTestId, queryByTestId } = renderSettings();
 
     await act(async () => {
