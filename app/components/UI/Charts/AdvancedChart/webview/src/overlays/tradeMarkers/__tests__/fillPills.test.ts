@@ -211,9 +211,22 @@ describe('clusterMarkers', () => {
       PILL_SIZE,
     );
     expect(out).toHaveLength(1);
-    expect(out[0].x).toBe(37.5);
+    expect(out[0].x).toBe(30);
     expect(out[0].highY).toBe(80);
     expect(out[0].markers.map((m) => m.id)).toEqual(['1', '3', '2']);
+  });
+
+  it('keeps neighbouring stacks at least one pill apart', () => {
+    const out = clusterMarkers(
+      [
+        { marker: b('1'), x: 0, highY: 100 },
+        { marker: b('2'), x: 18, highY: 100 },
+        { marker: b('3'), x: 20, highY: 100 },
+      ],
+      PILL_SIZE,
+    );
+    expect(out).toHaveLength(2);
+    expect(out[1].x - out[0].x).toBeGreaterThanOrEqual(PILL_SIZE);
   });
 
   it('stacks buys below sells on the same candle', () => {

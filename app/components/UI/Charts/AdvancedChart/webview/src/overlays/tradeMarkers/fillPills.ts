@@ -43,7 +43,7 @@ export interface PillStack {
 
 /**
  * Merges markers whose candles are closer than `minGap` px into one stack,
- * centred on the cluster and anchored above its highest candle.
+ * drawn at the cluster's first candle and anchored above its highest candle.
  */
 export function clusterMarkers(
   items: readonly PlacedMarker[],
@@ -56,7 +56,7 @@ export function clusterMarkers(
     if (!cluster.length) return;
     const markers = cluster.map((c) => c.marker);
     stacks.push({
-      x: (cluster[0].x + (cluster.at(-1)?.x ?? cluster[0].x)) / 2,
+      x: cluster[0].x,
       highY: Math.min(...cluster.map((c) => c.highY)),
       markers: [
         ...markers.filter((m) => m.intent !== 'exit'),
