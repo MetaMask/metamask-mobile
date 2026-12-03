@@ -474,7 +474,104 @@ describe('ProHubDetail screens', () => {
       ).toHaveTextContent(strings('pro_hub.details.membership_so_far_title'));
     });
 
-    it('asks the user to start on rows with no earnings', () => {
+    it('shows the amount and the benefit line on rows that have earnings', () => {
+      const { getByTestId } = renderScreen(MembershipValue);
+
+      expect(getByTestId(ProHubDetailTestIds.ROW('money'))).toHaveTextContent(
+        strings('pro_hub.details.apy_title'),
+        { exact: false },
+      );
+      expect(
+        getByTestId(ProHubDetailTestIds.ROW_SUBTITLE('money')),
+      ).toHaveTextContent(strings('pro_hub.details.money_subtitle_filled'));
+      expect(getByTestId(ProHubDetailTestIds.ROW('swaps'))).toHaveTextContent(
+        strings('pro_hub.details.swaps_earnings'),
+        { exact: false },
+      );
+      expect(
+        getByTestId(ProHubDetailTestIds.ROW_SUBTITLE('swaps')),
+      ).toHaveTextContent('Up to $500/m');
+      expect(getByTestId(ProHubDetailTestIds.ROW('perps'))).toHaveTextContent(
+        strings('pro_hub.details.perps_earnings'),
+        { exact: false },
+      );
+      expect(
+        getByTestId(ProHubDetailTestIds.ROW_SUBTITLE('perps')),
+      ).toHaveTextContent('Up to $1,000/m');
+      expect(getByTestId(ProHubDetailTestIds.ROW('predict'))).toHaveTextContent(
+        strings('pro_hub.details.predictions_title'),
+        { exact: false },
+      );
+      expect(
+        getByTestId(ProHubDetailTestIds.ROW_SUBTITLE('predict')),
+      ).toHaveTextContent('1 per month');
+    });
+
+    it('shows no amount and asks the user to start on rows with no earnings', () => {
+      mockEarnings = {
+        money: '$0.00',
+        card: '$0.00',
+        swaps: '$0.00',
+        perps: '$0.00',
+        predict: '$0.00',
+      };
+
+      const { getByTestId, queryByTestId } = renderScreen(MembershipValue);
+
+      ['money', 'card', 'swaps', 'perps', 'predict'].forEach((id) => {
+        expect(queryByTestId(ProHubDetailTestIds.ROW_VALUE(id))).toBeNull();
+      });
+      expect(
+        getByTestId(ProHubDetailTestIds.ROW_SUBTITLE('money')),
+      ).toHaveTextContent(strings('pro_hub.details.money_subtitle_empty'));
+      expect(
+        getByTestId(ProHubDetailTestIds.ROW_SUBTITLE('card')),
+      ).toHaveTextContent(strings('pro_hub.details.card_subtitle_empty'));
+      expect(getByTestId(ProHubDetailTestIds.ROW('swaps'))).toHaveTextContent(
+        strings('pro_hub.details.go_to_swaps'),
+        { exact: false },
+      );
+      expect(getByTestId(ProHubDetailTestIds.ROW('perps'))).toHaveTextContent(
+        strings('pro_hub.details.go_to_perps'),
+        { exact: false },
+      );
+      expect(getByTestId(ProHubDetailTestIds.ROW('predict'))).toHaveTextContent(
+        strings('pro_hub.details.go_to_predict'),
+        { exact: false },
+      );
+      expect(
+        getByTestId(ProHubDetailTestIds.MEMBERSHIP_TITLE),
+      ).toHaveTextContent(strings('pro_hub.details.maximize_title'));
+    });
+
+    it('groups the product rows under their section headings', () => {
+      const { getByTestId } = renderScreen(MembershipValue);
+
+      expect(
+        getByTestId(ProHubDetailTestIds.SECTION_HEADING('benefits')),
+      ).toHaveTextContent(strings('pro_hub.your_benefits.title'));
+      expect(
+        getByTestId(ProHubDetailTestIds.SECTION_HEADING('fees')),
+      ).toHaveTextContent(strings('pro_hub.details.no_fees_title'));
+      expect(
+        getByTestId(ProHubDetailTestIds.SECTION_HEADING('included')),
+      ).toHaveTextContent(strings('pro_hub.also_included.title'));
+    });
+
+    it('shows the Orange Card row as included when the user has earnings', () => {
+      const { getByTestId } = renderScreen(MembershipValue);
+
+      expect(
+        getByTestId(ProHubDetailTestIds.ROW('orange_card')),
+      ).toHaveTextContent(strings('pro_hub.details.orange_card_title'), {
+        exact: false,
+      });
+      expect(
+        getByTestId(ProHubDetailTestIds.ROW_SUBTITLE('orange_card')),
+      ).toHaveTextContent(strings('pro_hub.details.orange_card_subtitle'));
+    });
+
+    it('shows the physical card row as coming soon when the user has no earnings', () => {
       mockEarnings = {
         money: '$0.00',
         card: '$0.00',
@@ -486,23 +583,13 @@ describe('ProHubDetail screens', () => {
       const { getByTestId } = renderScreen(MembershipValue);
 
       expect(
-        getByTestId(ProHubDetailTestIds.ROW_VALUE('money')),
-      ).toHaveTextContent(strings('pro_hub.details.start_earning'));
+        getByTestId(ProHubDetailTestIds.ROW('orange_card')),
+      ).toHaveTextContent(strings('pro_hub.details.physical_card_title'), {
+        exact: false,
+      });
       expect(
-        getByTestId(ProHubDetailTestIds.ROW_VALUE('card')),
-      ).toHaveTextContent(strings('pro_hub.details.get_card'));
-      expect(
-        getByTestId(ProHubDetailTestIds.ROW_VALUE('swaps')),
-      ).toHaveTextContent(strings('pro_hub.details.go_to_swaps'));
-      expect(
-        getByTestId(ProHubDetailTestIds.ROW_VALUE('perps')),
-      ).toHaveTextContent(strings('pro_hub.details.go_to_perps'));
-      expect(
-        getByTestId(ProHubDetailTestIds.ROW_VALUE('predict')),
-      ).toHaveTextContent(strings('pro_hub.details.go_to_predict'));
-      expect(
-        getByTestId(ProHubDetailTestIds.MEMBERSHIP_TITLE),
-      ).toHaveTextContent(strings('pro_hub.details.maximize_title'));
+        getByTestId(ProHubDetailTestIds.ROW_SUBTITLE('orange_card')),
+      ).toHaveTextContent(strings('pro_hub.details.physical_card_subtitle'));
     });
 
     it('shows no value on the included benefit rows', () => {
@@ -524,6 +611,7 @@ describe('ProHubDetail screens', () => {
       ['predict', Routes.PRO_HUB.PREDICT_EARNINGS],
       ['transaction_protection', Routes.PRO_HUB.TRANSACTION_PROTECTION],
       ['priority_support', Routes.PRO_HUB.PRIORITY_SUPPORT],
+      ['orange_card', Routes.PRO_HUB.CARD_EARNINGS],
     ])('opens the %s detail screen from its row', (id, route) => {
       const { getByTestId } = renderScreen(MembershipValue);
 

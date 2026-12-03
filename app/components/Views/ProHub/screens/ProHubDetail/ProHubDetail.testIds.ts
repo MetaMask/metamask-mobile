@@ -17,4 +17,6 @@ export const ProHubDetailTestIds = {
   VALUES_NOTE: 'pro-hub-membership-value-values-note',
   ROW: (id: string) => `pro-hub-membership-value-row-${id}`,
   ROW_VALUE: (id: string) => `pro-hub-membership-value-row-${id}-value`,
+  ROW_SUBTITLE: (id: string) => `pro-hub-membership-value-row-${id}-subtitle`,
+  SECTION_HEADING: (id: string) => `pro-hub-membership-value-section-${id}`,
 } as const;

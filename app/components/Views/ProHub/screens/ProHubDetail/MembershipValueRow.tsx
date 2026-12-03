@@ -15,25 +15,24 @@ import {
 } from '@metamask/design-system-react-native';
 import { ProHubDetailTestIds } from './ProHubDetail.testIds';
 
-export type MembershipValueRowTone = 'earned' | 'action';
-
 interface MembershipValueRowProps {
   id: string;
-  iconName: IconName;
   label: string;
-  /** Text before the arrow. A row with no value shows only the arrow. */
+  /** Line under the label. */
+  subtitle: string;
+  /** Earned amount before the arrow. A row with no value shows only the arrow. */
   value?: string;
-  /** `earned` is green. `action` is blue and asks the user to start. */
-  tone?: MembershipValueRowTone;
+  /** Leading icon. A row with an icon is taller than a row without one. */
+  iconName?: IconName;
   onPress: () => void;
 }
 
 const MembershipValueRow = ({
   id,
-  iconName,
   label,
+  subtitle,
   value,
-  tone = 'earned',
+  iconName,
   onPress,
 }: MembershipValueRowProps) => (
   <Pressable
@@ -44,37 +43,58 @@ const MembershipValueRow = ({
     <Box
       flexDirection={BoxFlexDirection.Row}
       alignItems={BoxAlignItems.Center}
-      className="gap-x-3 py-4"
+      className={`gap-x-3 ${iconName ? 'py-4' : 'py-3'}`}
     >
-      <Icon name={iconName} size={IconSize.Lg} color={IconColor.IconDefault} />
-      <Box className="min-w-0 flex-1">
-        <Text
-          variant={TextVariant.BodyMd}
-          fontWeight={FontWeight.Medium}
-          color={TextColor.TextDefault}
-        >
-          {label}
-        </Text>
+      <Box
+        flexDirection={BoxFlexDirection.Row}
+        alignItems={BoxAlignItems.Start}
+        className="min-w-0 flex-1 gap-x-3"
+      >
+        {iconName ? (
+          <Icon
+            name={iconName}
+            size={IconSize.Lg}
+            color={IconColor.IconDefault}
+          />
+        ) : null}
+        <Box className="min-w-0 flex-1 gap-y-1">
+          <Text
+            variant={TextVariant.BodyMd}
+            fontWeight={FontWeight.Medium}
+            color={TextColor.TextDefault}
+          >
+            {label}
+          </Text>
+          <Text
+            variant={TextVariant.BodySm}
+            color={TextColor.TextAlternative}
+            testID={ProHubDetailTestIds.ROW_SUBTITLE(id)}
+          >
+            {subtitle}
+          </Text>
+        </Box>
       </Box>
-      {value ? (
-        <Text
-          variant={TextVariant.BodyMd}
-          fontWeight={FontWeight.Medium}
-          color={
-            tone === 'earned'
-              ? TextColor.SuccessDefault
-              : TextColor.PrimaryDefault
-          }
-          testID={ProHubDetailTestIds.ROW_VALUE(id)}
-        >
-          {value}
-        </Text>
-      ) : null}
-      <Icon
-        name={IconName.ArrowRight}
-        size={IconSize.Md}
-        color={IconColor.IconDefault}
-      />
+      <Box
+        flexDirection={BoxFlexDirection.Row}
+        alignItems={BoxAlignItems.Center}
+        className="gap-x-1"
+      >
+        {value ? (
+          <Text
+            variant={TextVariant.BodyMd}
+            fontWeight={FontWeight.Medium}
+            color={TextColor.SuccessDefault}
+            testID={ProHubDetailTestIds.ROW_VALUE(id)}
+          >
+            {value}
+          </Text>
+        ) : null}
+        <Icon
+          name={IconName.ArrowRight}
+          size={IconSize.Md}
+          color={IconColor.IconDefault}
+        />
+      </Box>
     </Box>
   </Pressable>
 );
