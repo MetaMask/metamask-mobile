@@ -2,7 +2,7 @@ import React from 'react';
 import { fireEvent, screen } from '@testing-library/react-native';
 import render from '#app/util/test/renderWithProvider';
 import type { BridgeToken } from '#app/components/UI/Bridge/types';
-import type { SheetRef } from '#app/component-library/components-temp/Sheet/Sheet';
+import type { SheetRef } from '#app/components/UI/Collectibles/components/Sheet';
 import { strings } from '../../../../locales/i18n';
 import { PayWithSheet } from './PayWithSheet';
 
@@ -16,7 +16,7 @@ const mockToken: BridgeToken = {
   tokenFiatAmount: 100,
 };
 
-jest.mock('#app/component-library/components-temp/Sheet/Sheet', () => ({
+jest.mock('#app/components/UI/Collectibles/components/Sheet', () => ({
   Sheet: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }));
 

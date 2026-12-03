@@ -94,6 +94,41 @@ describe('EpicHuntSection', () => {
     ).toBeOnTheScreen();
   });
 
+  it('explains the gauge using example values', () => {
+    render(<EpicHuntSection />);
+
+    fireEvent.press(screen.getByTestId(collectiblesTestIds.epicHuntInfoButton));
+
+    expect(
+      screen.getByText(strings('collectibles.epic_hunt.how_it_works')),
+    ).toBeOnTheScreen();
+    for (const [label, value] of [
+      ['below_average', '-6'],
+      ['at_average', '0'],
+      ['just_past_average', '+1'],
+      ['well_past_average', '+6'],
+      ['far_past_average', '+16'],
+    ]) {
+      expect(
+        screen.getByText(strings(`collectibles.epic_hunt.${label}`)),
+      ).toBeOnTheScreen();
+      expect(screen.getByText(value)).toBeOnTheScreen();
+    }
+  });
+
+  it('closes the info sheet from the Got it button', async () => {
+    render(<EpicHuntSection />);
+    fireEvent.press(screen.getByTestId(collectiblesTestIds.epicHuntInfoButton));
+
+    fireEvent.press(screen.getByText(strings('collectibles.epic_hunt.got_it')));
+
+    await waitFor(() =>
+      expect(
+        screen.queryByText(strings('collectibles.epic_hunt.info_independent')),
+      ).not.toBeOnTheScreen(),
+    );
+  });
+
   it('closes the info sheet from its close button', async () => {
     render(<EpicHuntSection />);
     fireEvent.press(screen.getByTestId(collectiblesTestIds.epicHuntInfoButton));

@@ -2,10 +2,7 @@ import React, { type RefObject } from 'react';
 import { BottomSheetHeader } from '@metamask/design-system-react-native';
 import { strings } from '../../../../locales/i18n';
 import type { BridgeToken } from '../Bridge/types';
-import {
-  Sheet,
-  type SheetRef,
-} from '../../../component-library/components-temp/Sheet/Sheet';
+import { Sheet, type SheetRef } from '../Collectibles/components/Sheet';
 import { TokenPickerList } from './TokenPickerList';
 
 interface Props {

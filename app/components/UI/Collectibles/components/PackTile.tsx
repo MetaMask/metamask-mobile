@@ -1,6 +1,7 @@
 import React, { type ReactNode } from 'react';
 import { useLinkProps } from '@react-navigation/native';
 import {
+  Button,
   Text,
   TextColor,
   TextVariant,
@@ -10,7 +11,6 @@ import { useFormatters } from '../../../hooks/useFormatters';
 import type { HomePack } from '../types/packs';
 import { collectiblesTestIds } from '../Collectibles.testIds';
 import { View } from '../../primitives/View';
-import { Pressable } from '../../primitives/Pressable';
 import { collectiblesRoutes, type CollectiblesParamList } from '../routeNames';
 import { PackArt } from './PackArt';
 
@@ -53,34 +53,25 @@ export function PackTile({
         artClassName="h-[276px]"
         badge={badge}
       />
-      <View>
-        <Text variant={TextVariant.BodyMd} numberOfLines={1}>
-          {pack.name}
-        </Text>
-        {caption ? (
-          <Text
-            variant={TextVariant.BodySm}
-            color={TextColor.TextAlternative}
-            numberOfLines={1}
-          >
-            {caption}
-          </Text>
-        ) : null}
-        <Pressable
-          {...buySheetLink}
-          role="button"
-          accessibilityRole="button"
-          className="mt-1 self-center rounded-full bg-background-alternative px-3 py-1"
-          pressedClassName="opacity-70"
-          accessibilityHint={strings('collectibles.buy_sheet.open_hint', {
-            name: pack.name,
-          })}
-          hitSlop={11}
-        >
-          <Text variant={TextVariant.BodySm} color={TextColor.TextDefault}>
-            {strings('collectibles.packs.open_price', { price: priceLabel })}
-          </Text>
-        </Pressable>
+
+      <View className="gap-2">
+        <View>
+          <Text numberOfLines={1}>{pack.name}</Text>
+
+          {caption ? (
+            <Text
+              variant={TextVariant.BodySm}
+              color={TextColor.TextAlternative}
+              numberOfLines={1}
+            >
+              {caption}
+            </Text>
+          ) : null}
+        </View>
+
+        <Button {...buySheetLink} variant="secondary" size="sm" isFullWidth>
+          {strings('collectibles.packs.open_price', { price: priceLabel })}
+        </Button>
       </View>
     </View>
   );

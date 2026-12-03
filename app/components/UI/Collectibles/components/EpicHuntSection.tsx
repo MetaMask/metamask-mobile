@@ -15,7 +15,7 @@ import {
 } from './CollectiblesCarousel';
 import { EpicOverdueBadge } from './EpicOverdueBadge';
 import { EpicHuntInfoSheet } from './EpicHuntInfoSheet';
-import type { SheetRef } from '../../../../component-library/components-temp/Sheet/Sheet';
+import type { SheetRef } from './Sheet';
 import { LandingSection } from './LandingSection';
 import { PackTile } from './PackTile';
 
@@ -61,6 +61,7 @@ export function EpicHuntSection() {
       ) : (
         <CollectiblesCarouselEmpty />
       )}
+
       <EpicHuntInfoSheet ref={infoSheetRef} />
     </LandingSection>
   );
