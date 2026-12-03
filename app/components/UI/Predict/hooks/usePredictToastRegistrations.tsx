@@ -349,9 +349,11 @@ const handleOrderStatus = (ctx: ToastHandlerContext): void => {
   const { status } = ctx.payload;
 
   if (status === 'depositing') {
-    ctx.queryClient.invalidateQueries({
-      queryKey: predictQueries.positions.keys.all(),
-    });
+    ctx.queryClient
+      .invalidateQueries({
+        queryKey: predictQueries.positions.keys.all(),
+      })
+      .catch(ignoreError);
 
     showPendingToast({
       title: strings('predict.order.prediction_in_progress'),
