@@ -7,14 +7,17 @@ belongs to `collectibles-rest`.
 
 Endpoint parameters and responses remain unchanged. Query keys include the API
 scope, wallet and request options. Queries deduplicate concurrent reads; explicit
-invalidation refreshes the affected families. Financial commands use the client
-directly, outside read retry/cache policies.
+invalidation refreshes the affected families. Each read endpoint can retry a
+transient failure twice. Cancelling a read stops retries. Financial commands
+use the client directly and are never retried by the data service.
 
 Only complete wallet-card responses persist to StorageService, including the
 API-provided balance. Filtered reads, catalogues and buyback offers are not disk
-snapshots. Offline reads restore the last complete snapshot. `clearCache()` clears
-both current and legacy PackPartner namespaces; the dedicated Engine lifecycle
-PR after 6.5 wires this cleanup into wallet reset before messenger destruction.
+snapshots. An unfiltered response with a continuation cursor cannot replace
+the last complete collection or its balance. Offline reads prefer a complete
+snapshot from the current namespace and then try the legacy PackPartner namespace.
+`clearCache()` clears both namespaces. The Engine lifecycle PR after 6.5 wires
+this cleanup into wallet reset before messenger destruction.
 Stored snapshot versions are validated; HTTP payloads remain trusted API types.
 
 ## Test layer placement

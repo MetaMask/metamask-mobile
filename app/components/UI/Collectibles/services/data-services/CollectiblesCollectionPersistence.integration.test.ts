@@ -129,16 +129,55 @@ describe('Collectibles collection persistence', () => {
     expect(restarted.fetchMock).not.toHaveBeenCalled();
   });
 
-  it('restores a complete snapshot from the former service namespace offline', async () => {
+  it('keeps the previous complete collection when a refresh returns a partial page', async () => {
     const storage = new InMemoryStorageAdapter({
+      [NAMESPACE]: { [storageKey()]: snapshot() },
+    });
+    const first = setup(storage);
+    first.fetchMock.mockResolvedValue(
+      response({ ...collection([]), nextCursor: 'another-page' }),
+    );
+
+    await expect(
+      first.service.getWalletCards(ENVIRONMENT, ADDRESS),
+    ).rejects.toMatchObject({ code: 'INVALID_RESPONSE', retryable: false });
+
+    onlineManager.setOnline(false);
+    await expect(
+      first.service.getWalletCards(ENVIRONMENT, ADDRESS),
+    ).resolves.toEqual(collection());
+    first.cleanup();
+    const restarted = setup(storage);
+    await expect(
+      restarted.service.getWalletCards(ENVIRONMENT, ADDRESS),
+    ).resolves.toEqual(collection());
+    expect(restarted.fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('restores the last complete legacy snapshot when the current snapshot is partial', async () => {
+    const storage = new InMemoryStorageAdapter({
+      [NAMESPACE]: {
+        [storageKey()]: {
+          ...snapshot(),
+          collection: { ...collection([]), nextCursor: 'another-page' },
+        },
+      },
       PackPartnerDataService: { [storageKey()]: snapshot() },
     });
     onlineManager.setOnline(false);
     const harness = setup(storage);
 
     const restored = await harness.service.getWalletCards(ENVIRONMENT, ADDRESS);
+    const balance = await harness.service.getWalletCardsBalance(
+      ENVIRONMENT,
+      ADDRESS,
+    );
 
     expect(restored).toEqual(collection());
+    expect(balance).toEqual({
+      totalInsuredValue: fixture.card.insuredValue,
+      asOf: collection().asOf,
+    });
     expect(harness.fetchMock).not.toHaveBeenCalled();
   });
 
@@ -305,6 +344,7 @@ describe('Collectibles collection persistence', () => {
     await expect(service.getWalletCards(ENVIRONMENT, ADDRESS)).rejects.toThrow(
       'HTTP 503',
     );
+    fetchMock.mockClear();
     onlineManager.setOnline(false);
 
     const restored = await service.getWalletCards(ENVIRONMENT, ADDRESS);
@@ -312,7 +352,7 @@ describe('Collectibles collection persistence', () => {
     expect(restored.items.map(({ cardId }) => cardId)).toEqual([
       `pack_partner:${SolScope.Devnet}:owned-card`,
     ]);
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('never persists the pack catalogue alongside the owned collection', async () => {
@@ -361,5 +401,29 @@ describe('Collectibles collection persistence', () => {
       restarted.service.getWalletCards(ENVIRONMENT, ADDRESS),
     ).rejects.toMatchObject({ code: 'NETWORK_ERROR' });
     expect(restarted.fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('discards a snapshot read that finishes after the wallet is reset', async () => {
+    const storage = new InMemoryStorageAdapter();
+    const readStarted = createDeferredPromise();
+    const releaseRead = createDeferredPromise();
+    jest.spyOn(storage, 'getItem').mockImplementationOnce(async () => {
+      readStarted.resolve();
+      await releaseRead.promise;
+      return { result: snapshot() };
+    });
+    const { service, fetchMock } = setup(storage);
+    const pending = service.getWalletCards(ENVIRONMENT, ADDRESS);
+    await readStarted.promise;
+
+    await service.clearCache();
+    releaseRead.resolve();
+
+    await expect(pending).rejects.toMatchObject({ code: 'NETWORK_ERROR' });
+    onlineManager.setOnline(false);
+    await expect(
+      service.getWalletCards(ENVIRONMENT, ADDRESS),
+    ).rejects.toMatchObject({ code: 'NETWORK_ERROR' });
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });

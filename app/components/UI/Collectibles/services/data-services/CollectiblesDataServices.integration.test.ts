@@ -6,6 +6,9 @@ import { createDeferredPromise } from '@metamask/utils';
 import { CollectiblesApiDataService } from './CollectiblesApiDataService';
 import { collectiblesQueryKeys } from './collectiblesQueryKeys';
 import { MockCollectiblesApiClient } from '../clients/MockCollectiblesApiClient';
+import { COLLECTIBLES_API_SCOPE } from '../clients/collectiblesApiScope';
+import { collectiblesQueryFamilies } from './collectiblesQueryPolicies';
+import { collectiblesQueryScope } from './collectiblesQueryScope';
 
 /** Real messenger, BaseDataService and UI proxy; only unavailable backend clients are mocked. */
 describe('Collectibles data service integration', () => {
@@ -68,25 +71,125 @@ describe('Collectibles data service integration', () => {
     const { collectiblesApi, api, ui } = setup();
     const read = jest.spyOn(collectiblesApi, 'getPackTypeStats');
     const request = { packType: 'pack_partner:pokemon_25' };
-    const key = collectiblesQueryKeys.api(
-      'getPackTypeStats',
-      'devnet:alice',
-      request,
-    );
+    const viewer = { address: 'alice' };
+    const scope = collectiblesQueryScope(viewer);
+    const key = collectiblesQueryKeys.api('getPackTypeStats', scope, request);
 
     const [uiResult, serviceResult] = await Promise.all([
       ui.query({ queryKey: key }),
-      api.getPackTypeStats('devnet:alice', request),
+      api.getPackTypeStats(scope, request),
     ]);
     expect(uiResult).toEqual(serviceResult);
     expect(read).toHaveBeenCalledTimes(1);
 
-    await api.getPackTypeStats('devnet:bob', request);
-    await api.getPackTypeStats('mainnet:alice', request);
+    await api.getPackTypeStats(collectiblesQueryScope(), request);
+    await api.getPackTypeStats(
+      collectiblesQueryScope(viewer, 'other-api'),
+      request,
+    );
     expect(read).toHaveBeenCalledTimes(3);
     await ui.invalidateQueries({ queryKey: key });
-    await api.getPackTypeStats('devnet:alice', request);
+    await api.getPackTypeStats(scope, request);
     expect(read).toHaveBeenCalledTimes(4);
+  });
+
+  it('refreshes the offer and card detail for the affected card', async () => {
+    const { api, collectiblesApi } = setup();
+    const card = await collectiblesApi.getCard();
+    const read = jest
+      .spyOn(collectiblesApi, 'getCard')
+      .mockResolvedValue({ ...card, buyback: undefined });
+    const scope = COLLECTIBLES_API_SCOPE;
+    await api.getCard(scope, card.cardId, true);
+    await api.getCard(scope, 'other-card');
+    expect(await api.getBuybackOffer(scope, card.cardId)).toEqual({
+      status: 'unknown',
+    });
+    read
+      .mockClear()
+      .mockResolvedValue({ ...card, buyback: { status: 'unavailable' } });
+
+    await Promise.all(
+      collectiblesQueryFamilies
+        .offerChanged(scope, card.cardId)
+        .map(async (queryKey) => api.invalidateQueries({ queryKey })),
+    );
+
+    expect(await api.getBuybackOffer(scope, card.cardId)).toEqual({
+      status: 'unavailable',
+    });
+    expect((await api.getCard(scope, card.cardId, true)).buyback).toEqual({
+      status: 'unavailable',
+    });
+    expect((await api.getCard(scope, 'other-card')).buyback).toBeUndefined();
+    expect(read.mock.calls).toEqual([
+      [card.cardId, true],
+      [card.cardId, true],
+    ]);
+  });
+
+  it('refreshes the Pokédex and summary for the same wallet group', async () => {
+    const { api, collectiblesApi } = setup();
+    const accounts = [{ namespace: 'solana' as const, address: 'wallet' }];
+    const scope = collectiblesQueryScope(accounts[0]);
+    const pokedexRequest = { accounts, generation: 1 };
+    const [dex, stats] = await Promise.all([
+      api.getWalletsPokedex(scope, pokedexRequest),
+      api.getWalletsStats(scope, { accounts }),
+    ]);
+    const dexRead = jest
+      .spyOn(collectiblesApi, 'getWalletsPokedex')
+      .mockResolvedValue({ ...dex, completedCount: dex.completedCount + 1 });
+    const statsRead = jest
+      .spyOn(collectiblesApi, 'getWalletsStats')
+      .mockResolvedValue({
+        ...stats,
+        pokedexCompletedCount: stats.pokedexCompletedCount + 1,
+      });
+
+    await api.invalidateQueries();
+
+    expect(dexRead).toHaveBeenCalledWith(pokedexRequest);
+    expect(statsRead).toHaveBeenCalledWith({ accounts });
+    expect(
+      (await api.getWalletsPokedex(scope, pokedexRequest)).completedCount,
+    ).toBe(dex.completedCount + 1);
+    expect(
+      (await api.getWalletsStats(scope, { accounts })).pokedexCompletedCount,
+    ).toBe(stats.pokedexCompletedCount + 1);
+  });
+
+  it('fetches a fresh balance when an opening settles during a balance read', async () => {
+    const { api, collectiblesApi } = setup();
+    const scope = COLLECTIBLES_API_SCOPE;
+    const balance = await collectiblesApi.getWalletCardsBalance();
+    const started = createDeferredPromise();
+    const original = createDeferredPromise<typeof balance>();
+    const updated = { ...balance, totalInsuredValue: '25000000' };
+    const read = jest
+      .spyOn(collectiblesApi, 'getWalletCardsBalance')
+      .mockImplementationOnce(async () => {
+        started.resolve();
+        return original.promise;
+      })
+      .mockResolvedValue(updated);
+    const initialRead = api.getWalletCardsBalance(scope, 'wallet');
+    await started.promise;
+
+    const refresh = api.invalidateQueries({
+      queryKey: [
+        'CollectiblesApiDataService:getWalletCardsBalance',
+        scope,
+        'wallet',
+      ],
+      exact: true,
+    });
+    original.resolve(balance);
+    await refresh;
+
+    expect(await initialRead).toEqual(balance);
+    expect(await api.getWalletCardsBalance(scope, 'wallet')).toEqual(updated);
+    expect(read).toHaveBeenCalledTimes(2);
   });
 
   it('forwards catalogue options and preserves the API response for UI reads', async () => {
@@ -112,7 +215,7 @@ describe('Collectibles data service integration', () => {
 
     expect(read).toHaveBeenCalledWith(request);
     expect(
-      result.items.find(({ external_id }) => external_id === 'pokemon_50'),
+      result.items.find((pack) => pack.external_id === 'pokemon_50'),
     ).toMatchObject({
       external_id: 'pokemon_50',
       price: '50000000',

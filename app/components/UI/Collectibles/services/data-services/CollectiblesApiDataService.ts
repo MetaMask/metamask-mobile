@@ -8,6 +8,7 @@ import {
   type ServicePolicy,
 } from '@metamask/base-data-service';
 import type { Messenger } from '@metamask/messenger';
+import { HttpError } from '@metamask/controller-utils';
 import type { Json } from '@metamask/utils';
 import { is, literal, number, type as struct } from '@metamask/superstruct';
 import type { StorageService } from '@metamask/storage-service';
@@ -41,6 +42,7 @@ import {
 } from '../clients/CollectiblesApiCard.schema';
 import {
   createPackPartnerError,
+  PackPartnerReadCancelledError,
   toPackPartnerError,
 } from '../../providers/pack-partner/services/errors';
 type BuybackOffer = NonNullable<ApiCard['buyback']>;
@@ -99,14 +101,21 @@ const matchesReadFilters = (
 
 /**
  * Whether a read error is safe to retry: network failures, timeouts, rate
- * limits and 5xx responses, normalized as `PackPartnerError`.
+ * limits and server errors. User cancellation is terminal.
  *
  * @param error - Error thrown by the HTTP client.
  * @returns True for retryable errors.
  */
-const isRetryableRead = (error: unknown): boolean =>
-  !(error instanceof Error && error.name === 'AbortError') &&
-  toPackPartnerError(error).retryable;
+const isRetryableRead = (error: unknown): boolean => {
+  if (error instanceof HttpError) {
+    const { httpStatus } = error;
+    return httpStatus === 408 || httpStatus === 429 || httpStatus >= 500;
+  }
+  return (
+    !(error instanceof Error && error.name === 'AbortError') &&
+    toPackPartnerError(error).retryable
+  );
+};
 
 const NAME = 'CollectiblesApiDataService';
 type Client = CollectiblesApiClient;
@@ -168,9 +177,7 @@ export class CollectiblesApiDataService extends BaseDataService<
   readonly #storage: CollectiblesApiDataServiceOptions['storage'];
   readonly #now: () => number;
   readonly #queryCache: QueryCache;
-  readonly #inventoryPolicy: ServicePolicy;
-  readonly #ownedCardsPolicy: ServicePolicy;
-  readonly #buybackPolicy: ServicePolicy;
+  readonly #readPolicies = new Map<Method, ServicePolicy>();
   /** The API returns offers per card; bound concurrent reads until it supports batching. */
   readonly #offerSlots = createLimiter(4);
   /**
@@ -216,9 +223,6 @@ export class CollectiblesApiDataService extends BaseDataService<
     this.#storage = storage;
     this.#now = now;
     this.#queryCache = queryCache;
-    this.#inventoryPolicy = this.#createReadPolicy();
-    this.#ownedCardsPolicy = this.#createReadPolicy();
-    this.#buybackPolicy = this.#createReadPolicy();
     messenger.registerActionHandler(
       'CollectiblesApiDataService:getPackCategories',
       this.getPackCategories.bind(this),
@@ -290,120 +294,74 @@ export class CollectiblesApiDataService extends BaseDataService<
     scope: string,
     request: undefined = undefined,
   ): Promise<Result<'getPackCategories'>> {
-    const queryKey = collectiblesQueryKeys.api(
-      'getPackCategories',
-      scope,
-      request,
+    return this.#fetchApiRead('getPackCategories', scope, request, async () =>
+      this.#client.getPackCategories(),
     );
-    this.#rememberRead(queryKey);
-    return this.fetchQuery({
-      queryKey,
-      staleTime: 10_000,
-      queryFn: async () =>
-        this.#client.getPackCategories() as Promise<
-          Json & Result<'getPackCategories'>
-        >,
-    });
   }
 
   async getCardStats(
     scope: string,
     request: Request<'getCardStats'>,
   ): Promise<Result<'getCardStats'>> {
-    const queryKey = collectiblesQueryKeys.api('getCardStats', scope, request);
-    this.#rememberRead(queryKey);
-    return this.fetchQuery({
-      queryKey,
-      staleTime: 10_000,
-      queryFn: async () =>
-        this.#client.getCardStats(request) as Promise<
-          Json & Result<'getCardStats'>
-        >,
-    });
+    return this.#fetchApiRead('getCardStats', scope, request, async () =>
+      this.#client.getCardStats(request),
+    );
   }
 
   async getPack(
     scope: string,
     request: Request<'getPack'>,
   ): Promise<Result<'getPack'>> {
-    const queryKey = collectiblesQueryKeys.api('getPack', scope, request);
-    this.#rememberRead(queryKey);
-    return this.fetchQuery({
-      queryKey,
-      staleTime: 10_000,
-      queryFn: async () =>
-        this.#client.getPack(request) as Promise<Json & Result<'getPack'>>,
-    });
+    return this.#fetchApiRead('getPack', scope, request, async () =>
+      this.#client.getPack(request),
+    );
   }
 
   async getWalletStats(
     scope: string,
     request: Request<'getWalletStats'>,
   ): Promise<Result<'getWalletStats'>> {
-    const queryKey = collectiblesQueryKeys.api(
-      'getWalletStats',
-      scope,
-      request,
+    return this.#fetchApiRead('getWalletStats', scope, request, async () =>
+      this.#client.getWalletStats(request),
     );
-    this.#rememberRead(queryKey);
-    return this.fetchQuery({
-      queryKey,
-      staleTime: 10_000,
-      queryFn: async () =>
-        this.#client.getWalletStats(request) as Promise<
-          Json & Result<'getWalletStats'>
-        >,
-    });
   }
 
   async getWalletLeaderboard(
     scope: string,
     request: Request<'getWalletLeaderboard'>,
   ): Promise<Result<'getWalletLeaderboard'>> {
-    const queryKey = collectiblesQueryKeys.api(
+    return this.#fetchApiRead(
       'getWalletLeaderboard',
       scope,
       request,
+      async () => this.#client.getWalletLeaderboard(request),
     );
-    this.#rememberRead(queryKey);
-    return this.fetchQuery({
-      queryKey,
-      staleTime: 10_000,
-      queryFn: async () =>
-        this.#client.getWalletLeaderboard(request) as Promise<
-          Json & Result<'getWalletLeaderboard'>
-        >,
-    });
   }
 
   async getPackTypeStats(
     scope: string,
     request: Request<'getPackTypeStats'>,
   ): Promise<Result<'getPackTypeStats'>> {
-    this.#rememberRead(
-      collectiblesQueryKeys.api('getPackTypeStats', scope, request),
+    return this.#fetchApiRead(
+      'getPackTypeStats',
+      scope,
+      request,
+      async () => this.#client.getPackTypeStats(request),
+      { staleTime: 2_000 },
     );
-    return await this.fetchQuery({
-      queryKey: collectiblesQueryKeys.api('getPackTypeStats', scope, request),
-      staleTime: 2000,
-      queryFn: async () =>
-        this.#client.getPackTypeStats(request) as Promise<
-          Json & Result<'getPackTypeStats'>
-        >,
-    });
   }
 
   async getPacks(
     scope: string,
     request: Request<'getPacks'>,
   ): Promise<Result<'getPacks'>> {
-    this.#rememberRead(collectiblesQueryKeys.api('getPacks', scope, request));
-    return await this.fetchQuery({
-      queryKey: collectiblesQueryKeys.api('getPacks', scope, request),
-      staleTime: 0,
-      queryFn: async () =>
-        this.#client.getPacks(request) as Promise<Json & Result<'getPacks'>>,
-    });
+    return this.#fetchApiRead(
+      'getPacks',
+      scope,
+      request,
+      async () => this.#client.getPacks(request),
+      { staleTime: 0 },
+    );
   }
 
   async getWalletPacks(
@@ -421,11 +379,13 @@ export class CollectiblesApiDataService extends BaseDataService<
         gcTime: 5 * 60_000,
         maxPages: 10,
         initialPageParam: request.cursor ?? null,
-        queryFn: async ({ pageParam }) =>
-          this.#client.getWalletPacks({
-            ...request,
-            cursor: pageParam ?? undefined,
-          }) as Promise<Json & Result<'getWalletPacks'>>,
+        queryFn: async ({ pageParam, signal }) =>
+          this.#read('getWalletPacks', signal, async () =>
+            this.#client.getWalletPacks({
+              ...request,
+              cursor: pageParam ?? undefined,
+            }),
+          ) as Promise<Json & Result<'getWalletPacks'>>,
         getNextPageParam: (page) => page.nextCursor,
       },
       cursor ?? request.cursor ?? null,
@@ -436,59 +396,73 @@ export class CollectiblesApiDataService extends BaseDataService<
     scope: string,
     request: Request<'getWalletsPokedex'>,
   ): Promise<Result<'getWalletsPokedex'>> {
-    this.#rememberRead(
-      collectiblesQueryKeys.api('getWalletsPokedex', scope, request),
+    return this.#fetchApiRead('getWalletsPokedex', scope, request, async () =>
+      this.#client.getWalletsPokedex(request),
     );
-    return await this.fetchQuery({
-      queryKey: collectiblesQueryKeys.api('getWalletsPokedex', scope, request),
-      staleTime: 10000,
-      queryFn: async () =>
-        this.#client.getWalletsPokedex(request) as Promise<
-          Json & Result<'getWalletsPokedex'>
-        >,
-    });
   }
 
   async getWalletsStats(
     scope: string,
     request: Request<'getWalletsStats'>,
   ): Promise<Result<'getWalletsStats'>> {
-    this.#rememberRead(
-      collectiblesQueryKeys.api('getWalletsStats', scope, request),
+    return this.#fetchApiRead('getWalletsStats', scope, request, async () =>
+      this.#client.getWalletsStats(request),
     );
-    return await this.fetchQuery({
-      queryKey: collectiblesQueryKeys.api('getWalletsStats', scope, request),
-      staleTime: 10000,
-      queryFn: async () =>
-        this.#client.getWalletsStats(request) as Promise<
-          Json & Result<'getWalletsStats'>
-        >,
-    });
   }
 
   async getPackTypes(
     scope: string,
     request: PackCatalogueRequest,
   ): Promise<PackCatalogue> {
-    this.#rememberRead(
-      collectiblesQueryKeys.api('getPackTypes', scope, request),
+    return this.#fetchApiRead(
+      'getPackTypes',
+      scope,
+      request,
+      async () => this.#client.getPackTypes(request),
+      { staleTime: 0, gcTime: 0 },
     );
-    return await this.fetchQuery({
-      queryKey: collectiblesQueryKeys.api('getPackTypes', scope, request),
-      staleTime: 0,
-      gcTime: 0,
-      queryFn: async () =>
-        (await this.#client.getPackTypes(request)) as Json & PackCatalogue,
+  }
+
+  async #fetchApiRead<Key extends Extract<Method, keyof Client>>(
+    method: Key,
+    scope: string,
+    request: Request<Key>,
+    readEndpoint: () => Promise<Result<Key>>,
+    options: { staleTime?: number; gcTime?: number } = {},
+  ): Promise<Result<Key>> {
+    const queryKey = collectiblesQueryKeys.api(method, scope, request);
+    this.#rememberRead(queryKey);
+    return this.fetchQuery({
+      queryKey,
+      staleTime: 10_000,
+      ...options,
+      queryFn: async ({ signal }) =>
+        this.#read(method, signal, readEndpoint) as Promise<Json & Result<Key>>,
     });
   }
 
-  #createReadPolicy(): ServicePolicy {
-    return createServicePolicy({
-      maxRetries: 2,
-      circuitBreakDuration: CIRCUIT_BREAK_DURATION,
-      retryFilterPolicy: handleWhen(isRetryableRead),
-      isServiceFailure: isRetryableRead,
-    });
+  /** Retry only the API call, isolating circuit breakers by read operation. */
+  async #read<Value>(
+    method: Method,
+    signal: AbortSignal,
+    readEndpoint: () => Promise<Value>,
+  ): Promise<Value> {
+    let policy = this.#readPolicies.get(method);
+    if (!policy) {
+      policy = createServicePolicy({
+        maxRetries: 2,
+        circuitBreakDuration: CIRCUIT_BREAK_DURATION,
+        retryFilterPolicy: handleWhen(isRetryableRead),
+        isServiceFailure: isRetryableRead,
+      });
+      this.#readPolicies.set(method, policy);
+    }
+    return policy.execute(async () => {
+      if (signal.aborted) {
+        throw new PackPartnerReadCancelledError();
+      }
+      return readEndpoint();
+    }, signal);
   }
 
   /**
@@ -517,14 +491,13 @@ export class CollectiblesApiDataService extends BaseDataService<
         queryKey: descriptor.queryKey,
         staleTime: descriptor.staleTime,
         initialPageParam: pagination.cursor ?? null,
-        queryFn: async ({ pageParam }) =>
-          await this.#inventoryPolicy.execute(
-            async () =>
-              await this.#client.getPackTypeCards(
-                packType,
-                pageParam ?? undefined,
-                pagination.limit,
-              ),
+        queryFn: async ({ pageParam, signal }) =>
+          this.#read('getPackTypeCards', signal, async () =>
+            this.#client.getPackTypeCards(
+              packType,
+              pageParam ?? undefined,
+              pagination.limit,
+            ),
           ),
         getNextPageParam: getNextPackTypeCardsCursor,
       },
@@ -558,7 +531,9 @@ export class CollectiblesApiDataService extends BaseDataService<
         queryKey,
         staleTime: 30_000,
         queryFn: async ({ signal }) =>
-          this.#client.getWalletCards(address, signal, filters),
+          this.#read('getWalletCards', signal, async () =>
+            this.#client.getWalletCards(address, signal, filters),
+          ),
       });
     }
     const generation = this.#cacheGeneration;
@@ -603,12 +578,17 @@ export class CollectiblesApiDataService extends BaseDataService<
       staleTime: descriptor.staleTime,
       // The disk snapshot survives normal query garbage collection.
       queryFn: async ({ signal }) => {
-        const collection = await this.#ownedCardsPolicy.execute(async () =>
-          this.#client.getWalletCards(address, signal),
+        const collection = await this.#read(
+          'getWalletCards',
+          signal,
+          async () => this.#client.getWalletCards(address, signal),
         );
         signal.throwIfAborted?.();
         if (generation !== this.#cacheGeneration)
           throw createPackPartnerError({ code: 'NETWORK_ERROR' });
+        if (collection.nextCursor !== null) {
+          throw createPackPartnerError({ code: 'INVALID_RESPONSE' });
+        }
         const snapshot = {
           version: 2,
           updatedAt: this.#now(),
@@ -632,9 +612,17 @@ export class CollectiblesApiDataService extends BaseDataService<
   }
 
   async #readSnapshot(storageKey: string) {
-    const stored = await this.#storage.getItem(this.name, storageKey);
-    if (stored.result !== undefined && stored.result !== null) return stored;
-    return this.#storage.getItem(LEGACY_STORAGE_NAMESPACE, storageKey);
+    for (const namespace of [this.name, LEGACY_STORAGE_NAMESPACE]) {
+      const { result } = await this.#storage.getItem(namespace, storageKey);
+      if (
+        is(result, CollectionSnapshotStruct) &&
+        Number.isFinite(result.updatedAt) &&
+        result.updatedAt > 0
+      ) {
+        return result;
+      }
+    }
+    return undefined;
   }
 
   /** Restore a cold collection before the online refresh, including after an offline restart. */
@@ -645,14 +633,8 @@ export class CollectiblesApiDataService extends BaseDataService<
   ): Promise<void> {
     try {
       await this.#storageWrites;
-      const { result } = await this.#readSnapshot(storageKey);
-      const current = is(result, CollectionSnapshotStruct);
-      if (
-        generation !== this.#cacheGeneration ||
-        !current ||
-        !Number.isFinite(result.updatedAt) ||
-        result.updatedAt <= 0
-      ) {
+      const result = await this.#readSnapshot(storageKey);
+      if (generation !== this.#cacheGeneration || !result) {
         return;
       }
 
@@ -698,7 +680,10 @@ export class CollectiblesApiDataService extends BaseDataService<
     return this.fetchQuery({
       queryKey,
       staleTime: 30_000,
-      queryFn: async () => this.#client.getCard(cardId, includeOffer),
+      queryFn: async ({ signal }) =>
+        this.#read('getCard', signal, async () =>
+          this.#client.getCard(cardId, includeOffer),
+        ),
     });
   }
 
@@ -717,17 +702,19 @@ export class CollectiblesApiDataService extends BaseDataService<
     return this.fetchQuery({
       queryKey,
       staleTime: 30_000,
-      queryFn: async () => {
+      queryFn: async ({ signal }) => {
         if (onlineManager.isOnline())
-          return this.#client.getWalletCardsBalance(address);
+          return this.#read('getWalletCardsBalance', signal, async () =>
+            this.#client.getWalletCardsBalance(address),
+          );
         await this.#storageWrites;
         const snapshot = await this.#readSnapshot(
           ownedCardsStorageKey(apiScope, address),
         );
-        if (is(snapshot.result, CollectionSnapshotStruct))
+        if (snapshot)
           return {
-            totalInsuredValue: snapshot.result.collection.totalInsuredValue,
-            asOf: snapshot.result.collection.asOf,
+            totalInsuredValue: snapshot.collection.totalInsuredValue,
+            asOf: snapshot.collection.asOf,
           };
         throw createPackPartnerError({ code: 'NETWORK_ERROR' });
       },
@@ -756,9 +743,9 @@ export class CollectiblesApiDataService extends BaseDataService<
     return await this.fetchQuery({
       queryKey: descriptor.queryKey,
       staleTime: descriptor.staleTime,
-      queryFn: async () =>
+      queryFn: async ({ signal }) =>
         await this.#offerSlots(async () => {
-          const card = await this.#buybackPolicy.execute(async () =>
+          const card = await this.#read('getBuybackOffer', signal, async () =>
             this.#client.getCard(cardId, true),
           );
           return card.buyback ?? { status: 'unknown' };

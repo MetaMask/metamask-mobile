@@ -1,10 +1,11 @@
+import { createDeferredPromise } from '@metamask/utils';
 import { buildCollectiblesPersistenceHarness } from '../../testUtils/collectiblesStorage';
 import { COLLECTIBLES_API_SCOPE as environment } from '../clients/collectiblesApiScope';
 import fixture from '../clients/fixtures/devnet.json';
 import type { PackCatalogueRequest } from '../clients/CollectiblesApi.types';
 
-const response = (body: unknown): Response =>
-  ({ ok: true, status: 200, json: async () => body }) as Response;
+const response = (body: unknown, status = 200): Response =>
+  ({ ok: status < 400, status, json: async () => body }) as Response;
 
 describe('Collectibles reads through the unified data service', () => {
   let h: ReturnType<typeof buildCollectiblesPersistenceHarness>;
@@ -12,6 +13,80 @@ describe('Collectibles reads through the unified data service', () => {
     h = buildCollectiblesPersistenceHarness();
   });
   afterEach(() => h.cleanup());
+
+  it('recovers the catalogue after the API rate-limits a read', async () => {
+    const catalogue = { items: [], categories: [], from: null, to: null };
+    h.fetchMock
+      .mockResolvedValueOnce(response({}, 429))
+      .mockResolvedValueOnce(response(catalogue));
+
+    const result = await h.service.getPackTypes(environment, {});
+
+    expect(result).toEqual(catalogue);
+    expect(h.fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('stops retrying a balance read after two retries', async () => {
+    h.fetchMock.mockResolvedValue(response({}, 503));
+
+    await expect(
+      h.service.getWalletCardsBalance(environment, 'wallet'),
+    ).rejects.toMatchObject({ httpStatus: 503 });
+
+    expect(h.fetchMock).toHaveBeenCalledTimes(3);
+  });
+
+  it('propagates a cancelled openings read immediately', async () => {
+    const cancelled = Object.assign(new Error('Read cancelled'), {
+      name: 'AbortError',
+    });
+    h.fetchMock.mockRejectedValue(cancelled);
+
+    await expect(h.service.getPacks(environment, {})).rejects.toBe(cancelled);
+
+    expect(h.fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('discards queued offer reads when the wallet resets', async () => {
+    const active = createDeferredPromise();
+    const release = createDeferredPromise();
+    h.fetchMock.mockImplementation(async () => {
+      if (h.fetchMock.mock.calls.length === 4) active.resolve();
+      await release.promise;
+      return response(fixture.card);
+    });
+    const offers = Promise.allSettled(
+      ['a', 'b', 'c', 'd', 'queued'].map(async (card) =>
+        h.service.getBuybackOffer(environment, card),
+      ),
+    );
+    await active.promise;
+
+    await h.service.clearCache();
+    release.resolve();
+    await h.service.getBuybackOffer(environment, 'fresh');
+
+    expect(await offers).toEqual(
+      Array(5).fill(expect.objectContaining({ status: 'rejected' })),
+    );
+    expect(h.fetchMock).toHaveBeenCalledTimes(5);
+    expect(h.fetchMock).not.toHaveBeenCalledWith(
+      expect.stringContaining('/cards/queued'),
+      expect.anything(),
+    );
+  });
+
+  it('propagates a forbidden wallet history request immediately', async () => {
+    h.fetchMock.mockResolvedValue(response({}, 403));
+
+    await expect(
+      h.service.getWalletPacks(environment, {
+        account: { namespace: 'solana', address: 'wallet' },
+      }),
+    ).rejects.toMatchObject({ httpStatus: 403 });
+
+    expect(h.fetchMock).toHaveBeenCalledTimes(1);
+  });
 
   it.each([
     { name: 'omitted catalogue options', request: {} },
