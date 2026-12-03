@@ -12,7 +12,7 @@ import {
   type CollectiblesSocialApiDataServiceMessenger,
 } from './CollectiblesSocialApiDataService';
 import type { MessengerClientInitFunction } from '../../../../../core/Engine/types';
-import { CollectiblesApiClient } from '../clients/CollectiblesApiClient';
+import { createCollectiblesApiClient } from '../clients/createCollectiblesApiClient';
 import { CollectiblesSocialApiClient } from '../clients/CollectiblesSocialApiClient';
 
 export const packPartnerDataServiceInit: MessengerClientInitFunction<
@@ -29,10 +29,12 @@ export const packPartnerDataServiceInit: MessengerClientInitFunction<
 export const collectiblesApiDataServiceInit: MessengerClientInitFunction<
   CollectiblesApiDataService,
   CollectiblesApiDataServiceMessenger
-> = ({ controllerMessenger }) => ({
+> = (request) => ({
   controller: new CollectiblesApiDataService(
-    controllerMessenger,
-    new CollectiblesApiClient(),
+    request.controllerMessenger,
+    createCollectiblesApiClient(process.env.MM_COLLECTIBLES_API_URL, async () =>
+      request.getMessengerClient('AuthenticationController').getBearerToken(),
+    ),
   ),
 });
 

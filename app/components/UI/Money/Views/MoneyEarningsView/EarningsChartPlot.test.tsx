@@ -56,6 +56,7 @@ const renderPlot = ({
   yAxisValuesUsd = [2, 1],
   isScreenTransitionComplete = true,
   shouldAnimateRange = true,
+  animationsEnabled = true,
 }: {
   points?: EarningsPoint[];
   activeIndex?: number | null;
@@ -67,6 +68,7 @@ const renderPlot = ({
   yAxisValuesUsd?: number[];
   isScreenTransitionComplete?: boolean;
   shouldAnimateRange?: boolean;
+  animationsEnabled?: boolean;
 } = {}) => {
   const plotProps = {
     points,
@@ -83,6 +85,7 @@ const renderPlot = ({
     setScrollEnabled,
     isScreenTransitionComplete,
     shouldAnimateRange,
+    animationsEnabled,
   };
   const renderResult = renderWithProvider(
     <EarningsChartPlot {...plotProps} />,
@@ -131,6 +134,18 @@ describe('EarningsChartPlot', () => {
         getByTestId(MoneyEarningsViewTestIds.CHART_FILL(0)).props.style,
       ),
     ).toEqual(expect.objectContaining({ height: 0 }));
+  });
+
+  it('renders final bar heights without starting animation when disabled', () => {
+    const withTimingMock = jest.mocked(withTiming);
+    const { getByTestId } = renderPlot({ animationsEnabled: false });
+
+    expect(withTimingMock).not.toHaveBeenCalled();
+    expect(
+      StyleSheet.flatten(
+        getByTestId(MoneyEarningsViewTestIds.CHART_FILL(0)).props.style,
+      ),
+    ).toEqual(expect.objectContaining({ height: 160 }));
   });
 
   it('starts one staggered animation for the chart bars', () => {
