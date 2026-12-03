@@ -1,5 +1,10 @@
 import type { KycSessionStatus } from '@metamask/kyc-controller';
-import type { VbaOnboardingSnapshot } from '@metamask/ramps-controller';
+import type {
+  NeoBankAbilityStatus,
+  NeoBankCurrencyAbility,
+  NeoBankCustomerAbilities,
+  VbaOnboardingSnapshot,
+} from '@metamask/ramps-controller';
 import type { DeepPartial } from '../../../app/util/test/renderWithProvider';
 import type { RootState } from '../../../app/reducers';
 import ExtendedKeyringTypes from '../../../app/constants/keyringTypes';
@@ -56,21 +61,24 @@ export const VBA_TEST_KYC_SESSION = {
 } as const satisfies KycSessionStatus;
 
 /** Customer abilities entry for BRL, the fiat side of a Pix deposit. */
-export const VBA_TEST_BRL_CURRENCY = {
+export const VBA_TEST_BRL_CURRENCY: NeoBankCurrencyAbility = {
   currency: { type: 'Fiat', code: 'BRL' },
   flows: ['Onramp'],
+  counterparts: [],
 };
 
 /** Customer abilities entry for mUSD on Monad, the token the account buys. */
-export const VBA_TEST_MUSD_ON_MONAD = {
+export const VBA_TEST_MUSD_ON_MONAD: NeoBankCurrencyAbility = {
   currency: { type: 'Crypto', token: 'mUSD', blockchain: 'Monad' },
   flows: ['Onramp'],
+  counterparts: [],
 };
 
 /** Customer abilities entry for a token other than mUSD on Monad. */
-export const VBA_TEST_USDC_ON_ETHEREUM = {
+export const VBA_TEST_USDC_ON_ETHEREUM: NeoBankCurrencyAbility = {
   currency: { type: 'Crypto', token: 'USDC', blockchain: 'Ethereum' },
   flows: ['Onramp'],
+  counterparts: [],
 };
 
 /**
@@ -82,9 +90,9 @@ export const VBA_TEST_USDC_ON_ETHEREUM = {
  * @returns Customer abilities for a BRL customer.
  */
 export const vbaTestBrlAbilities = (
-  currencies: unknown[],
-  pix: 'Active' | 'Pending' = 'Active',
-) => ({
+  currencies: NeoBankCurrencyAbility[],
+  pix: NeoBankAbilityStatus = 'Active',
+): NeoBankCustomerAbilities => ({
   fiat_deposit: { brl: { pix, pix_thirdparty: pix } },
   fiat_payout: {},
   currencies,
