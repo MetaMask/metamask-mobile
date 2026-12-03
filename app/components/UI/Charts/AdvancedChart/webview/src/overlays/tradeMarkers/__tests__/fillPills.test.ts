@@ -77,6 +77,8 @@ describe('fill pill overlay', () => {
     __resetFillPillsForTests();
     document.body.innerHTML = '<div id="tv_chart_container"></div>';
     frames = [];
+    // Freeze the clock so the settle window never expires mid-test.
+    jest.spyOn(Date, 'now').mockReturnValue(1_000);
     jest
       .spyOn(window, 'requestAnimationFrame')
       .mockImplementation((cb: FrameRequestCallback) => {
