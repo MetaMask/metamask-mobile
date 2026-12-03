@@ -1,6 +1,11 @@
 import React from 'react';
 import { StyleProp, View, ViewStyle } from 'react-native';
 
+export interface TrueSheetHandle {
+  present: () => Promise<void>;
+  dismiss: () => Promise<void>;
+}
+
 interface TrueSheetMockProps {
   children?: React.ReactNode;
   style?: StyleProp<ViewStyle>;
@@ -10,37 +15,54 @@ interface TrueSheetMockProps {
   onDidDismiss?: () => void;
 }
 
-// Fires the native presentation lifecycle events synchronously, because
-// consumers such as the design system BottomSheet only run their open/close
-// callbacks from onDidPresent/onDidDismiss.
-export class TrueSheet extends React.Component<TrueSheetMockProps> {
-  present = jest.fn(async () => {
-    this.props.onDidPresent?.();
-  });
+// Fires the native presentation lifecycle events, because consumers such as
+// the design system BottomSheet only run their open/close callbacks from
+// onDidPresent/onDidDismiss.
+export const TrueSheet = React.forwardRef<TrueSheetHandle, TrueSheetMockProps>(
+  (
+    {
+      children,
+      style,
+      testID,
+      initialDetentIndex = -1,
+      onDidPresent,
+      onDidDismiss,
+    },
+    ref,
+  ) => {
+    const onDidPresentRef = React.useRef(onDidPresent);
 
-  dismiss = jest.fn(async () => {
-    this.props.onDidDismiss?.();
-  });
+    React.useEffect(() => {
+      onDidPresentRef.current = onDidPresent;
+    });
 
-  componentDidMount() {
-    const { initialDetentIndex = -1, onDidPresent } = this.props;
-    if (initialDetentIndex >= 0) {
-      onDidPresent?.();
-    }
-  }
+    React.useEffect(() => {
+      if (initialDetentIndex >= 0) {
+        onDidPresentRef.current?.();
+      }
+    }, [initialDetentIndex]);
 
-  render() {
-    const { children, style, testID } = this.props;
+    React.useImperativeHandle(ref, () => ({
+      present: async (): Promise<void> => {
+        onDidPresent?.();
+        await Promise.resolve();
+      },
+      dismiss: async (): Promise<void> => {
+        onDidDismiss?.();
+        await Promise.resolve();
+      },
+    }));
+
     return (
       <View style={style} testID={testID}>
         {children}
       </View>
     );
-  }
-}
+  },
+);
 
 export const TrueSheetProvider = ({
   children,
 }: {
   children?: React.ReactNode;
-}) => <>{children}</>;
+}): React.JSX.Element => <>{children}</>;
