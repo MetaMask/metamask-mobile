@@ -439,33 +439,33 @@ function enrichLocalActivityKind(
     };
   }
 
-  const isTopLevelPredictDeposit = hasTransactionType(initialTransaction, [
+  const isTopLevelKalshiDeposit = hasTransactionType(initialTransaction, [
     TransactionType.predictKalshiDeposit,
   ]);
+  const isPredictDepositCall = (call: { type?: TransactionType }) =>
+    call.type === TransactionType.predictDeposit ||
+    call.type === TransactionType.predictDepositAndOrder ||
+    call.type === TransactionType.predictKalshiDeposit;
   const hasPredictDeposit =
-    isTopLevelPredictDeposit ||
-    nested.some(
-      (call) =>
-        call.type === TransactionType.predictDeposit ||
-        call.type === TransactionType.predictDepositAndOrder ||
-        call.type === TransactionType.predictKalshiDeposit,
-    );
+    isTopLevelKalshiDeposit || nested.some(isPredictDepositCall);
   const hasPredictWithdraw = nested.some(
     (call) => call.type === TransactionType.predictWithdraw,
   );
   if (hasPredictDeposit || hasPredictWithdraw) {
-    const fundsTx = isTopLevelPredictDeposit
-      ? {
-          to: initialTransaction.txParams.to,
-          data: initialTransaction.txParams.data,
-        }
-      : nested.find((call) =>
-          hasPredictDeposit
-            ? call.type === TransactionType.predictDeposit ||
-              call.type === TransactionType.predictDepositAndOrder ||
-              call.type === TransactionType.predictKalshiDeposit
-            : call.type === TransactionType.predictWithdraw,
-        );
+    const fundsCall = nested.find((call) =>
+      hasPredictDeposit
+        ? isPredictDepositCall(call)
+        : call.type === TransactionType.predictWithdraw,
+    );
+    // A batched or delegated Kalshi deposit carries the USDC transfer as a
+    // nested call, so the parent calldata is only the last resort.
+    const fundsTx = isTopLevelKalshiDeposit
+      ? (fundsCall ??
+        nested.find((call) =>
+          decodeErc20Transfer(call.data, TransactionType.tokenMethodTransfer),
+        ) ??
+        initialTransaction.txParams)
+      : fundsCall;
 
     return {
       ...activity,
