@@ -9892,17 +9892,17 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@metamask/chain-agnostic-permission@npm:^3.0.0":
-  version: 3.0.0
-  resolution: "@metamask/chain-agnostic-permission@npm:3.0.0"
+"@metamask/chain-agnostic-permission@npm:^3.0.0, @metamask/chain-agnostic-permission@npm:^3.0.1":
+  version: 3.0.1
+  resolution: "@metamask/chain-agnostic-permission@npm:3.0.1"
   dependencies:
     "@metamask/api-specs": "npm:^0.15.0"
     "@metamask/controller-utils": "npm:^13.0.0"
-    "@metamask/permission-controller": "npm:^15.0.0"
+    "@metamask/permission-controller": "npm:^16.0.0"
     "@metamask/rpc-errors": "npm:^7.0.3"
     "@metamask/utils": "npm:^12.1.0"
     lodash-es: "npm:^4.18.1"
-  checksum: 10/de1fef14635acb8cf227d6ac4d6472dd80f58aca2e03935643ec1852ba46a8f4fddf498c19e01b82bc25b21ee0b6da9d2370d8045986763e0f5fe4b2a8c02fcd
+  checksum: 10/e5d8afcb41187ef996eb41eb3397e57f79bcdc7f16363623d631af6df29f8685d69ec3d72321768bd4c393418cabf0ea223ba2b6f9c26c91e0b1158a298cb502
   languageName: node
   linkType: hard
 
@@ -10250,17 +10250,17 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@metamask/eip1193-permission-middleware@npm:^3.1.0":
-  version: 3.1.0
-  resolution: "@metamask/eip1193-permission-middleware@npm:3.1.0"
+"@metamask/eip1193-permission-middleware@npm:^3.1.1":
+  version: 3.1.1
+  resolution: "@metamask/eip1193-permission-middleware@npm:3.1.1"
   dependencies:
-    "@metamask/chain-agnostic-permission": "npm:^3.0.0"
+    "@metamask/chain-agnostic-permission": "npm:^3.0.1"
     "@metamask/controller-utils": "npm:^13.0.0"
     "@metamask/json-rpc-engine": "npm:^11.0.0"
-    "@metamask/permission-controller": "npm:^15.0.0"
+    "@metamask/permission-controller": "npm:^16.0.0"
     "@metamask/utils": "npm:^12.1.0"
     lodash-es: "npm:^4.18.1"
-  checksum: 10/632ecea7e1356df20fa949abbeb75a9b793d8235c9400227d787c526cbbb02f2de96b1baf6929a5f450b67fd334eb6a4ba70e4610cb1d76d0df59112972e31e8
+  checksum: 10/e7fdd8e9be1d106fa0c602cfecbfe52e71880fa1edb4c124c2bbace3d76f7dc0c20f67044ef0144a214289a674a5f074a51e1042949d587b16564f6717a5548d
   languageName: node
   linkType: hard
 
@@ -11333,24 +11333,24 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@metamask/multichain-api-middleware@npm:^5.1.2":
-  version: 5.1.2
-  resolution: "@metamask/multichain-api-middleware@npm:5.1.2"
+"@metamask/multichain-api-middleware@npm:^5.1.3":
+  version: 5.1.3
+  resolution: "@metamask/multichain-api-middleware@npm:5.1.3"
   dependencies:
     "@metamask/accounts-controller": "npm:^40.2.0"
     "@metamask/api-specs": "npm:^0.15.0"
-    "@metamask/chain-agnostic-permission": "npm:^3.0.0"
+    "@metamask/chain-agnostic-permission": "npm:^3.0.1"
     "@metamask/controller-utils": "npm:^13.0.0"
     "@metamask/json-rpc-engine": "npm:^11.0.0"
     "@metamask/network-controller": "npm:^38.0.1"
-    "@metamask/permission-controller": "npm:^15.0.0"
+    "@metamask/permission-controller": "npm:^16.0.0"
     "@metamask/rpc-errors": "npm:^7.0.3"
     "@metamask/snaps-controllers": "npm:^19.0.1"
     "@metamask/utils": "npm:^12.1.0"
     "@open-rpc/meta-schema": "npm:^1.14.9"
     "@open-rpc/schema-utils-js": "npm:^2.2.1"
     jsonschema: "npm:^1.5.0"
-  checksum: 10/1dba0f75257c2178fd94fe3f5977e5dc3e32e36f73340b8cd1a2c25a6e0a4800d14e15a2eaca69cffd42d01cae09f9872d83fc12b24cabf0e9f84ce1cc1e7455
+  checksum: 10/41c383ebee923d66d23ab423df67f97d9686b7dcf522ef98c7243b68378f5b6ffb3659ce9ed1898c261b432be2611a43857fa317d5dc6c945c9323671ef75601
   languageName: node
   linkType: hard
 
@@ -11575,9 +11575,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@metamask/permission-controller@npm:^15.0.0":
-  version: 15.0.0
-  resolution: "@metamask/permission-controller@npm:15.0.0"
+"@metamask/permission-controller@npm:^16.0.0":
+  version: 16.0.0
+  resolution: "@metamask/permission-controller@npm:16.0.0"
   dependencies:
     "@metamask/approval-controller": "npm:^10.0.0"
     "@metamask/base-controller": "npm:^10.1.0"
@@ -11589,9 +11589,9 @@ __metadata:
     "@types/deep-freeze-strict": "npm:^1.1.0"
     deep-freeze-strict: "npm:^1.1.1"
     fast-deep-equal: "npm:^3.1.3"
-    immer: "npm:^11.2.10"
+    immer: "npm:^11.2.13"
     nanoid: "npm:^6.0.2"
-  checksum: 10/ee9f87889ef66171fa976ec673e6b21de3d5ec690a587aef405393e8b013a50fa393759520c13000ead3fbaa04804e2ac0464a4e29434fac2a04d25e9234b732
+  checksum: 10/399a9b1cf4c739dbca985ff8b5e2180adc7e802e8877cc0c590e999c994b46bfe5f4e47b11cd7e3549397b3a7f31a1d19894a44c0ef39fcd921f00793eea9bb4
   languageName: node
   linkType: hard
 
@@ -12081,18 +12081,18 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@metamask/selected-network-controller@npm:^27.1.1":
-  version: 27.1.1
-  resolution: "@metamask/selected-network-controller@npm:27.1.1"
+"@metamask/selected-network-controller@npm:^27.1.2":
+  version: 27.1.2
+  resolution: "@metamask/selected-network-controller@npm:27.1.2"
   dependencies:
     "@metamask/base-controller": "npm:^10.1.0"
     "@metamask/json-rpc-engine": "npm:^11.0.0"
     "@metamask/messenger": "npm:^3.0.0"
     "@metamask/network-controller": "npm:^38.0.1"
-    "@metamask/permission-controller": "npm:^15.0.0"
+    "@metamask/permission-controller": "npm:^16.0.0"
     "@metamask/swappable-obj-proxy": "npm:^2.3.0"
     "@metamask/utils": "npm:^12.1.0"
-  checksum: 10/1a0b4ad4b544a1551cfb95fe823390bfd94f7230847d24bd80390095014522bdda1f5f8eb17bc6c17fa1e754b009397232507fdb4c1c9ef658fd05dd02353af9
+  checksum: 10/f3b8ebeb8f3c23dd501f13e0fb724dd7fa34bb1fa9d94d9b09ca2a90347b6a8df5c7f30c24d5d64aa1d02acce6f8e1d45ffffdf1f4f0643e910237fe88df6f38
   languageName: node
   linkType: hard
 
@@ -12714,9 +12714,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@metamask/wallet@npm:^24.0.0":
-  version: 24.0.0
-  resolution: "@metamask/wallet@npm:24.0.0"
+"@metamask/wallet@npm:^24.1.0":
+  version: 24.1.0
+  resolution: "@metamask/wallet@npm:24.1.0"
   dependencies:
     "@metamask/accounts-controller": "npm:^40.2.0"
     "@metamask/address-book-controller": "npm:^8.0.0"
@@ -12724,6 +12724,7 @@ __metadata:
     "@metamask/approval-controller": "npm:^10.0.0"
     "@metamask/base-controller": "npm:^10.1.0"
     "@metamask/browser-passworder": "npm:^6.0.0"
+    "@metamask/chain-agnostic-permission": "npm:^3.0.1"
     "@metamask/claims-controller": "npm:^1.1.0"
     "@metamask/client-controller": "npm:^2.0.0"
     "@metamask/config-registry-controller": "npm:^6.0.0"
@@ -12732,24 +12733,27 @@ __metadata:
     "@metamask/core-backend": "npm:^15.0.0"
     "@metamask/gas-fee-controller": "npm:^27.1.1"
     "@metamask/geolocation-controller": "npm:^2.0.0"
+    "@metamask/json-rpc-engine": "npm:^11.0.0"
     "@metamask/keyring-controller": "npm:^28.2.2"
     "@metamask/logging-controller": "npm:^10.0.0"
     "@metamask/messenger": "npm:^3.0.0"
     "@metamask/network-controller": "npm:^38.0.1"
     "@metamask/network-enablement-controller": "npm:^7.1.4"
     "@metamask/passkey-controller": "npm:^4.1.0"
-    "@metamask/permission-controller": "npm:^15.0.0"
+    "@metamask/permission-controller": "npm:^16.0.0"
     "@metamask/remote-feature-flag-controller": "npm:^7.0.0"
+    "@metamask/rpc-errors": "npm:^7.0.3"
     "@metamask/scure-bip39": "npm:^2.1.1"
-    "@metamask/seedless-onboarding-controller": "npm:^12.1.0"
-    "@metamask/selected-network-controller": "npm:^27.1.1"
+    "@metamask/seedless-onboarding-controller": "npm:^13.0.0"
+    "@metamask/selected-network-controller": "npm:^27.1.2"
     "@metamask/shield-controller": "npm:^7.1.2"
     "@metamask/signature-controller": "npm:^40.1.1"
     "@metamask/storage-service": "npm:^2.0.0"
-    "@metamask/subscription-controller": "npm:^16.0.0"
-    "@metamask/transaction-controller": "npm:^74.5.1"
+    "@metamask/subscription-controller": "npm:^16.0.1"
+    "@metamask/transaction-controller": "npm:^74.6.0"
     "@metamask/utils": "npm:^12.1.0"
-  checksum: 10/e3f176023e966720c0a5327e122bb61845523a7c920fa2dec317f544e82b463636f975fcfdb033ec3558effa1dcb3695657247ce78eb75438c90b524dd8fbc49
+    readable-stream: "npm:^4.8.0"
+  checksum: 10/eafea007dfbe3a704268a503da26bc441d4da1d5c57a0b6d4138934ffb096fcf920b59ded2c835d1004f795aaddac5e6ae8b391e0de7445cea74507be6c4c7fb
   languageName: node
   linkType: hard
 
@@ -38922,7 +38926,7 @@ __metadata:
     "@metamask/device-mcp": "npm:^0.9.0"
     "@metamask/earn-controller": "npm:^13.1.0"
     "@metamask/eip-5792-middleware": "npm:^4.1.1"
-    "@metamask/eip1193-permission-middleware": "npm:^3.1.0"
+    "@metamask/eip1193-permission-middleware": "npm:^3.1.1"
     "@metamask/ens-resolver-snap": "npm:^1.2.0"
     "@metamask/eslint-config": "npm:15.0.1"
     "@metamask/eslint-config-typescript": "npm:15.0.1"
@@ -38974,7 +38978,7 @@ __metadata:
     "@metamask/mpc-react-native": "npm:^0.3.0"
     "@metamask/multichain-account-service": "npm:^14.1.0"
     "@metamask/multichain-api-client": "npm:^0.11.0"
-    "@metamask/multichain-api-middleware": "npm:^5.1.2"
+    "@metamask/multichain-api-middleware": "npm:^5.1.3"
     "@metamask/multichain-network-controller": "npm:^4.1.1"
     "@metamask/multichain-transactions-controller": "npm:^9.0.0"
     "@metamask/native-utils": "npm:^0.8.0"
@@ -38983,7 +38987,7 @@ __metadata:
     "@metamask/network-enablement-controller": "npm:^7.1.3"
     "@metamask/notification-services-controller": "npm:^29.0.3"
     "@metamask/object-multiplex": "npm:^2.1.0"
-    "@metamask/permission-controller": "npm:^15.0.0"
+    "@metamask/permission-controller": "npm:^16.0.0"
     "@metamask/perps-controller": "patch:@metamask/perps-controller@npm%3A26.2.0#~/.yarn/patches/@metamask-perps-controller-npm-26.2.0-26a5414b75.patch"
     "@metamask/phishing-controller": "npm:^18.3.1"
     "@metamask/platform-api-docs": "npm:^0.2.1"
@@ -39008,7 +39012,7 @@ __metadata:
     "@metamask/scure-bip39": "npm:^2.1.1"
     "@metamask/sdk-communication-layer": "npm:0.33.1"
     "@metamask/seedless-onboarding-controller": "npm:^13.0.0"
-    "@metamask/selected-network-controller": "npm:^27.1.1"
+    "@metamask/selected-network-controller": "npm:^27.1.2"
     "@metamask/sentinel-api-service": "npm:^2.3.0"
     "@metamask/shield-controller": "npm:^7.1.2"
     "@metamask/signature-controller": "npm:^40.1.1"
@@ -39039,7 +39043,7 @@ __metadata:
     "@metamask/transaction-pay-controller": "npm:^33.5.0"
     "@metamask/tron-wallet-snap": "npm:^4.6.0"
     "@metamask/utils": "npm:^12.0.2"
-    "@metamask/wallet": "npm:^24.0.0"
+    "@metamask/wallet": "npm:^24.1.0"
     "@ngraveio/bc-ur": "npm:^1.1.6"
     "@nktkas/hyperliquid": "npm:^0.33.3"
     "@noble/curves": "npm:1.9.7"
@@ -46641,7 +46645,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"readable-stream@npm:4.7.0, readable-stream@npm:^3.6.2 || ^4.4.2, readable-stream@npm:^4.0.0, readable-stream@npm:^4.5.2":
+"readable-stream@npm:4.7.0":
   version: 4.7.0
   resolution: "readable-stream@npm:4.7.0"
   dependencies:
@@ -46678,6 +46682,19 @@ __metadata:
     string_decoder: "npm:~1.1.1"
     util-deprecate: "npm:~1.0.1"
   checksum: 10/8500dd3a90e391d6c5d889256d50ec6026c059fadee98ae9aa9b86757d60ac46fff24fafb7a39fa41d54cb39d8be56cc77be202ebd4cd8ffcf4cb226cbaa40d4
+  languageName: node
+  linkType: hard
+
+"readable-stream@npm:^3.6.2 || ^4.4.2, readable-stream@npm:^4.0.0, readable-stream@npm:^4.5.2, readable-stream@npm:^4.8.0":
+  version: 4.8.0
+  resolution: "readable-stream@npm:4.8.0"
+  dependencies:
+    abort-controller: "npm:^3.0.0"
+    buffer: "npm:^6.0.3"
+    events: "npm:^3.3.0"
+    process: "npm:^0.11.10"
+    string_decoder: "npm:^1.3.0"
+  checksum: 10/f576d061e4600db2f214451dc079d06ce64b71a9aeb7c8c1c70aa2c798888b1791f7c3012817bbca7c19bc081b933ce5b0ee8076bac95d83e18cac3cdb3d69a6
   languageName: node
   linkType: hard
 
