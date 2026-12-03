@@ -35,7 +35,8 @@ function isMoneyAccountDeposit(transaction: TransactionMeta): boolean {
   return hasTransactionType(transaction, MONEY_ACCOUNT_DEPOSIT_TYPES);
 }
 
-// Max, fiat and swap/bridge-queued deposits stay on the base vault.
+// Max, fiat, and deposits queued behind a swap or bridge are excluded from
+// direct premium routing. Keep the base teller even if Core requests a second leg.
 function isPremiumDepositRoute(
   state: RootState,
   transaction: TransactionMeta,
@@ -43,6 +44,7 @@ function isPremiumDepositRoute(
   return (
     isPremiumDepositCandidate(state, transaction.chainId) &&
     !selectTransactionPayIsMaxAmountByTransactionId(state, transaction.id) &&
+    !transaction.metamaskPay?.fiat?.orderId &&
     !selectTransactionPayFiatPaymentByTransactionId(state, transaction.id)
       ?.orderId &&
     !isBridgeDepositTx(transaction)

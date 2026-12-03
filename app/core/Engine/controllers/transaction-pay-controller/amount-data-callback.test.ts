@@ -290,6 +290,28 @@ describe('getAmountData', () => {
       },
     );
 
+    it('keeps a resumed fiat deposit on the base teller without asking Sentinel', async () => {
+      const transaction = buildTransaction({
+        metamaskPay: {
+          fiat: {
+            orderId: '/providers/transak/orders/1',
+            provider: 'transak',
+            isDirectMusd: true,
+          },
+        },
+      });
+      resolveVaultMock.mockResolvedValue(authorization);
+
+      const result = await getAmountData({
+        amount: '5000000',
+        secondLeg: true,
+        transaction,
+      });
+
+      expect(resolveVaultMock).not.toHaveBeenCalled();
+      expect(result.updates[1].to).toBe(VAULT_CONFIG.tellerAddress);
+    });
+
     it('does not request a signature outside the second leg', async () => {
       const result = await getAmountData({
         amount: '5000000',
