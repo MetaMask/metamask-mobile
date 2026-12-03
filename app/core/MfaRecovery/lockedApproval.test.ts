@@ -1,10 +1,5 @@
 import { JwtBearerAuth } from '@metamask/profile-sync-controller/sdk';
-import {
-  getActiveLockedVerificationToken,
-  mintLockedAal2Token,
-  requestLockedApproval,
-  withLockedVerificationToken,
-} from './lockedApproval';
+import { mintLockedAal2Token, requestLockedApproval } from './lockedApproval';
 
 const mockRequestMfaApproval = jest.fn();
 
@@ -108,28 +103,5 @@ describe('mintLockedAal2Token', () => {
       },
       { accessToken: 'verification-token' },
     );
-  });
-});
-
-describe('withLockedVerificationToken', () => {
-  it('exposes the token only while the work runs', async () => {
-    let seenDuringWork: string | null = null;
-
-    await withLockedVerificationToken('verification-token', async () => {
-      seenDuringWork = getActiveLockedVerificationToken();
-    });
-
-    expect(seenDuringWork).toBe('verification-token');
-    expect(getActiveLockedVerificationToken()).toBeNull();
-  });
-
-  it('clears the token and rethrows when the work fails', async () => {
-    await expect(
-      withLockedVerificationToken('verification-token', async () => {
-        throw new Error('read failed');
-      }),
-    ).rejects.toThrow('read failed');
-
-    expect(getActiveLockedVerificationToken()).toBeNull();
   });
 });

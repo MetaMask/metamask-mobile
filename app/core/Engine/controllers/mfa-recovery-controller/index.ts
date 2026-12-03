@@ -19,7 +19,7 @@ import { createCubistSessionTokenProvider } from './auth/session-token-provider'
 import { createSrpSiweSignerFromMessenger } from './auth/srp-siwe-signer';
 import { tryGetCubistEscrowConfig, tryGetRegistrationUrl } from './config';
 import { createCubistClientGetter } from './cubist-escrow-provider';
-import { clearCachedIdentifierSession } from '../../../MfaRecovery/identifierSessionCache';
+import { identifierSessionStore } from '../../../MfaRecovery/identifierSessionCache';
 import { withLockedApprovalFallback } from '../../../MfaRecovery/lockedApprovalMessenger';
 
 /**
@@ -74,7 +74,7 @@ export const mfaRecoveryControllerInit: MessengerClientInitFunction<
   const clearCaches = (): void => {
     tokenProvider.clear();
     getClient.clear();
-    clearCachedIdentifierSession();
+    identifierSessionStore.clear();
   };
   initMessenger.subscribe('KeyringController:lock', clearCaches);
   initMessenger.subscribe('AuthenticationController:stateChange', (state) => {

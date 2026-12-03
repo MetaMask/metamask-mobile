@@ -28,12 +28,16 @@ const notUsedByApproval = async (): Promise<never> => {
   throw new Error('Not used by the locked approval request');
 };
 
+/*
+ * The approval client is stateless: the bearer comes with each request, so it
+ * is built once, lazily, and shared. The login and signing hooks reject.
+ */
+
 let approvalClient: JwtBearerAuth | undefined;
 
 /**
  * The SDK client that sends the approval. Built once for the configured auth
- * environment. The approval call takes its bearer from the request, so no
- * keyring or login state is needed.
+ * environment.
  *
  * @returns The SDK client.
  */
@@ -52,41 +56,6 @@ function getApprovalClient(): JwtBearerAuth {
     },
   );
   return approvalClient;
-}
-
-/**
- * The locked verification token of the recovery in progress, or `null`. Set
- * only while {@link withLockedVerificationToken} runs, so no other approval
- * request can borrow it.
- */
-let activeLockedVerificationToken: string | null = null;
-
-/**
- * @returns The locked verification token of the recovery in progress, or `null`
- * when none is in progress.
- */
-export function getActiveLockedVerificationToken(): string | null {
-  return activeLockedVerificationToken;
-}
-
-/**
- * Runs `fn` with `accessToken` as the bearer of any approval it requests, and
- * clears it afterwards, even on failure.
- *
- * @param accessToken - Verification token from the locked social MFA flow.
- * @param fn - The work that requests approvals.
- * @returns The result of `fn`.
- */
-export async function withLockedVerificationToken<ReturnValue>(
-  accessToken: string,
-  fn: () => Promise<ReturnValue>,
-): Promise<ReturnValue> {
-  activeLockedVerificationToken = accessToken;
-  try {
-    return await fn();
-  } finally {
-    activeLockedVerificationToken = null;
-  }
 }
 
 /**

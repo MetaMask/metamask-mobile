@@ -20,8 +20,7 @@ import { tryGetCubistEscrowConfig, tryGetRegistrationUrl } from './config';
 import { createCubistClientGetter } from './cubist-escrow-provider';
 import { mfaRecoveryControllerInit } from './index';
 import {
-  getCachedIdentifierSession,
-  setCachedIdentifierSession,
+  identifierSessionStore,
   type CachedIdentifierSession,
 } from '../../../MfaRecovery/identifierSessionCache';
 
@@ -295,7 +294,7 @@ describe('mfaRecoveryControllerInit', () => {
       value: '',
     };
     const cacheSession = (): void =>
-      setCachedIdentifierSession({
+      identifierSessionStore.set({
         token: {
           identifier,
           notAfter: Math.floor(Date.now() / 1000) + 300,
@@ -309,18 +308,18 @@ describe('mfaRecoveryControllerInit', () => {
 
     cacheSession();
     handlers.get('KeyringController:lock')?.();
-    expect(getCachedIdentifierSession(identifier)).toBeUndefined();
+    expect(identifierSessionStore.get(identifier)).toBeUndefined();
 
     cacheSession();
     handlers.get('AuthenticationController:stateChange')?.({
       isSignedIn: true,
     });
-    expect(getCachedIdentifierSession(identifier)).toBeDefined();
+    expect(identifierSessionStore.get(identifier)).toBeDefined();
 
     handlers.get('AuthenticationController:stateChange')?.({
       isSignedIn: false,
     });
-    expect(getCachedIdentifierSession(identifier)).toBeUndefined();
+    expect(identifierSessionStore.get(identifier)).toBeUndefined();
   });
 
   describe('SIWE signer', () => {
