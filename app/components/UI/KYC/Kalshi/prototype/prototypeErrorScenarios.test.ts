@@ -1,12 +1,17 @@
 // PROTOTYPE-DO-NOT-MERGE
 import {
+  PROTOTYPE_ERROR_CHECKLIST_COPY,
+  PROTOTYPE_ERROR_PUSH_COPY,
   PROTOTYPE_ERROR_SCENARIO_IDS,
   PROTOTYPE_ERROR_SCENARIOS,
   getPrototypeErrorArt,
+  getPrototypeErrorCardBody,
   getPrototypeErrorCodesLabel,
+  getPrototypeErrorPush,
   getPrototypeErrorScreenBody,
   getPrototypeErrorStub,
   getPrototypeErrorStubLine,
+  type PrototypeErrorScenarioId,
 } from './prototypeErrorScenarios';
 import {
   activateKalshiPrototypeErrorScenario,
@@ -66,149 +71,235 @@ const BOARD_CODES = [
   'invalid_address',
 ];
 
+const ALL_IDS = PROTOTYPE_ERROR_SCENARIO_IDS;
+const ids = (...wanted: string[]) =>
+  ALL_IDS.filter((id) => wanted.some((row) => id.startsWith(row)));
+
+/** Every user-facing string an entry shows (card, screen, checklist). */
+const userFacingCopy = (id: PrototypeErrorScenarioId): string[] => {
+  const { card, screen } = PROTOTYPE_ERROR_SCENARIOS[id];
+  return [
+    card.title,
+    getPrototypeErrorCardBody(id),
+    card.action ?? '',
+    screen.title,
+    screen.body,
+    screen.primary,
+    screen.secondary ?? '',
+    ...(screen.checklist ?? []).flatMap((item) => [
+      item.title,
+      item.description ?? '',
+    ]),
+  ];
+};
+
 describe('prototypeErrorScenarios', () => {
-  it('has one scenario per board row, 01 to 11, keyed by its id', () => {
-    expect(PROTOTYPE_ERROR_SCENARIO_IDS).toHaveLength(11);
-    PROTOTYPE_ERROR_SCENARIO_IDS.forEach((id) => {
+  it('keys every entry by its id, rows 01 to 11 with 06, 08 and 09 split by code', () => {
+    expect(ALL_IDS).toEqual([
+      '01',
+      '02',
+      '03',
+      '04',
+      '05',
+      '06a',
+      '06b',
+      '06c',
+      '07',
+      '08a',
+      '08b',
+      '08c',
+      '09a',
+      '09b',
+      '10',
+      '11',
+    ]);
+    ALL_IDS.forEach((id) => {
       expect(PROTOTYPE_ERROR_SCENARIOS[id].id).toBe(id);
       expect(PROTOTYPE_ERROR_SCENARIOS[id].codes.length).toBeGreaterThan(0);
     });
   });
 
-  it('covers every code on the board', () => {
+  it('covers every code on the board, keeping match_failed in row 03', () => {
     const covered = new Set(
-      PROTOTYPE_ERROR_SCENARIO_IDS.flatMap((id) =>
-        PROTOTYPE_ERROR_SCENARIOS[id].codes.map(({ code }) => code),
-      ),
+      ALL_IDS.flatMap((id) => PROTOTYPE_ERROR_SCENARIOS[id].codes),
     );
     BOARD_CODES.forEach((code) => expect(covered).toContain(code));
+    expect(PROTOTYPE_ERROR_SCENARIOS['03'].codes).toContain('match_failed');
   });
 
-  it('maps rows to the board tones', () => {
-    const tones = Object.fromEntries(
-      PROTOTYPE_ERROR_SCENARIO_IDS.map((id) => [
-        id,
-        PROTOTYPE_ERROR_SCENARIOS[id].tone,
-      ]),
-    );
-    expect(tones).toEqual({
-      '01': 'amber',
-      '02': 'amber',
-      '03': 'amber',
-      '04': 'red',
-      '05': 'neutral',
-      '06': 'neutral',
-      '07': 'neutral',
-      '08': 'amber',
-      '09': 'amber',
-      '10': 'amber',
-      '11': 'amber',
+  it('maps entries to the board tones and titles by tone', () => {
+    ALL_IDS.forEach((id) => {
+      const { tone, card, screen } = PROTOTYPE_ERROR_SCENARIOS[id];
+      const row = id.slice(0, 2);
+      if (row === '04') {
+        expect(tone).toBe('red');
+      } else if (['05', '06', '07'].includes(row)) {
+        expect(tone).toBe('neutral');
+        expect(card.title).toBe('One more step to verify');
+        expect(screen.title).toBe('One more step to verify');
+      } else {
+        expect(tone).toBe('amber');
+        expect(card.title).toBe('Let’s fix a few details');
+        expect(screen.title).toBe('Let’s fix a few details');
+      }
     });
   });
 
-  it('uses the ID scan art for every row but the final one, which gets the red X', () => {
-    PROTOTYPE_ERROR_SCENARIO_IDS.forEach((id) =>
+  it('gives the final row the short card title, the full screen title and Got it only', () => {
+    const final = PROTOTYPE_ERROR_SCENARIOS['04'];
+    expect(final.card.title).toBe('We can’t verify you');
+    expect(final.card.body).toBe('You can’t use this feature right now.');
+    expect(final.card.action).toBeUndefined();
+    expect(final.screen.title).toBe('We can’t verify your identity');
+    expect(final.screen.body).toBe('You can’t use this feature right now.');
+    expect(final.screen.primary).toBe('Got it');
+    expect(final.screen.secondary).toBeUndefined();
+    expect(final.primaryAction).toBe('leave');
+  });
+
+  it('gives every other entry a card CTA and Not now on the screen', () => {
+    ALL_IDS.filter((id) => id !== '04').forEach((id) => {
+      const { card, screen } = PROTOTYPE_ERROR_SCENARIOS[id];
+      expect(card.action).toEqual(screen.primary);
+      expect(screen.secondary).toBe('Not now');
+    });
+  });
+
+  it('uses Ali’s buttons per row', () => {
+    const primary = (id: PrototypeErrorScenarioId) =>
+      PROTOTYPE_ERROR_SCENARIOS[id].screen.primary;
+    ids('01', '08a', '10').forEach((id) =>
+      expect(primary(id)).toBe('Try again'),
+    );
+    ids('02', '08b').forEach((id) =>
+      expect(primary(id)).toBe('Redo face scan'),
+    );
+    ids('03', '09').forEach((id) => expect(primary(id)).toBe('Check details'));
+    ids('05', '06', '11').forEach((id) => expect(primary(id)).toBe('Continue'));
+    ids('07', '08c').forEach((id) =>
+      expect(primary(id)).toBe('Upload document'),
+    );
+  });
+
+  it('says face scan, never selfie, in anything a user reads', () => {
+    ALL_IDS.forEach((id) =>
+      userFacingCopy(id).forEach((line) =>
+        expect(line.toLowerCase()).not.toContain('selfie'),
+      ),
+    );
+  });
+
+  it('ends body text with a period, and titles and buttons without one', () => {
+    ALL_IDS.forEach((id) => {
+      const { card, screen } = PROTOTYPE_ERROR_SCENARIOS[id];
+      [card.body, screen.body].forEach((line) => expect(line).toMatch(/\.$/));
+      [
+        card.title,
+        card.action ?? '',
+        screen.title,
+        screen.primary,
+        screen.secondary ?? '',
+        ...(screen.checklist ?? []).map((item) => item.title),
+      ].forEach((line) => expect(line).not.toMatch(/\.$/));
+    });
+  });
+
+  it('fills the checklist count into row 11’s card body', () => {
+    expect(PROTOTYPE_ERROR_SCENARIOS['11'].card.body).toBe(
+      '{{count}} things need another look.',
+    );
+    expect(getPrototypeErrorCardBody('11')).toBe('2 things need another look.');
+    expect(getPrototypeErrorCardBody('01')).toBe(
+      'Use a valid government-issued ID to finish verifying.',
+    );
+  });
+
+  it('shows the row 11 checklist with its intro and Ali’s labels', () => {
+    const { screen } = PROTOTYPE_ERROR_SCENARIOS['11'];
+    expect(getPrototypeErrorScreenBody('11')).toBe(
+      'Fix these to finish verifying.',
+    );
+    expect(screen.checklist).toEqual([
+      {
+        code: 'document_resubmit',
+        title: 'Retake your ID photo',
+        description: 'Show all four corners in good light.',
+      },
+      {
+        code: 'selfie_resubmit',
+        title: 'Redo your face scan',
+        description:
+          'Face the camera in good light, without a hat or sunglasses.',
+      },
+    ]);
+    expect(PROTOTYPE_ERROR_CHECKLIST_COPY.invalid_phone.description).toBe(
+      undefined,
+    );
+  });
+
+  it('stores push copy per tone that never names the reason', () => {
+    expect(getPrototypeErrorPush('05')).toEqual({
+      title: 'One more step to verify',
+      body: 'Open MetaMask to finish verifying.',
+    });
+    expect(getPrototypeErrorPush('01')).toEqual({
+      title: 'Let’s fix a few details',
+      body: 'Open MetaMask to fix them.',
+    });
+    expect(getPrototypeErrorPush('04')).toEqual({
+      title: 'Verification update',
+      body: 'Open MetaMask to see your verification status.',
+    });
+    expect(PROTOTYPE_ERROR_PUSH_COPY.pending.title).toBe(
+      'Verifying your details',
+    );
+  });
+
+  it('uses the ID scan art for every entry but the final one, which gets the red X', () => {
+    ALL_IDS.forEach((id) =>
       expect(getPrototypeErrorArt(id)).toBe(
         id === '04' ? 'cantVerify' : 'idScan',
       ),
     );
   });
 
-  it('gives the final row a short card title and keeps the full screen title', () => {
-    expect(PROTOTYPE_ERROR_SCENARIOS['04'].card.title).toBe(
-      'We couldn’t verify you',
-    );
-    expect(PROTOTYPE_ERROR_SCENARIOS['04'].screen.title).toBe(
-      'We couldn’t verify your identity',
-    );
-  });
-
-  it('gives every card a CTA except the final row, which is dismiss only', () => {
-    PROTOTYPE_ERROR_SCENARIO_IDS.forEach((id) => {
-      const { card } = PROTOTYPE_ERROR_SCENARIOS[id];
-      if (id === '04') {
-        expect(card.action).toBeUndefined();
-      } else {
-        expect(card.action).toEqual(expect.any(String));
-      }
-    });
-  });
-
-  it('labels a picker row with its codes', () => {
+  it('labels a picker entry with its codes', () => {
     expect(getPrototypeErrorCodesLabel('01')).toBe(
       'document_invalid, document_expired',
     );
+    expect(getPrototypeErrorCodesLabel('06b')).toBe('selfie_required');
     expect(getPrototypeErrorCodesLabel('04').split(', ')).toHaveLength(11);
   });
 
-  it('shows the first code’s line on the screen, and no line for the checklist', () => {
-    expect(getPrototypeErrorScreenBody('01')).toBe(
-      'We couldn’t use that ID. Try a different government-issued ID.',
-    );
-    expect(getPrototypeErrorScreenBody('04')).toBe(
-      'We can’t offer this service to you right now.',
-    );
-    expect(getPrototypeErrorScreenBody('11')).toBeUndefined();
-    expect(PROTOTYPE_ERROR_SCENARIOS['11'].screen.checklist).toHaveLength(2);
-  });
-
-  it('routes each row’s primary CTA per the board', () => {
-    const actions = Object.fromEntries(
-      PROTOTYPE_ERROR_SCENARIO_IDS.map((id) => [
-        id,
-        PROTOTYPE_ERROR_SCENARIOS[id].primaryAction,
-      ]),
-    );
-    expect(actions['04']).toBe('leave');
-    expect(actions['05']).toBe('stepUpThenStubs');
-    PROTOTYPE_ERROR_SCENARIO_IDS.filter(
-      (id) => id !== '04' && id !== '05',
-    ).forEach((id) => expect(actions[id]).toBe('stubs'));
-
-    expect(getPrototypeErrorStub('01', 'primary', 0)?.stub.title).toContain(
-      'KP21',
-    );
-    expect(getPrototypeErrorStub('03', 'primary', 0)?.stub.title).toContain(
-      'KP17',
-    );
-    expect(getPrototypeErrorStub('05', 'primary', 0)?.stub.title).toContain(
-      'KP24',
-    );
-    expect(getPrototypeErrorStub('07', 'primary', 0)?.stub.title).toContain(
+  it('routes each entry’s primary CTA per the board', () => {
+    ALL_IDS.forEach((id) => {
+      const expected =
+        id === '04' ? 'leave' : id === '05' ? 'stepUpThenStubs' : 'stubs';
+      expect(PROTOTYPE_ERROR_SCENARIOS[id].primaryAction).toBe(expected);
+    });
+    expect(getPrototypeErrorStub('01', 0)?.stub.title).toContain('KP21');
+    expect(getPrototypeErrorStub('03', 0)?.stub.title).toContain('KP17');
+    expect(getPrototypeErrorStub('05', 0)?.stub.title).toContain('KP24');
+    expect(getPrototypeErrorStub('07', 0)?.stub.title).toContain(
       'Proof of address',
     );
+    expect(getPrototypeErrorStub('04', 0)).toBeUndefined();
   });
 
-  it('walks the checklist row’s stubs in order, ID then selfie', () => {
-    const first = getPrototypeErrorStub('11', 'primary', 0);
-    const second = getPrototypeErrorStub('11', 'primary', 1);
+  it('walks the checklist row’s stubs in order, ID then face scan', () => {
+    const first = getPrototypeErrorStub('11', 0);
+    const second = getPrototypeErrorStub('11', 1);
     expect(first).toEqual({
       stub: { title: 'Stub: KP21 ID (Sumsub)', code: 'document_resubmit' },
       hasNext: true,
     });
     expect(second?.stub.code).toBe('selfie_resubmit');
     expect(second?.hasNext).toBe(false);
-    expect(getPrototypeErrorStub('11', 'primary', 2)).toBeUndefined();
-  });
-
-  it('gives only the final row a follow-on support stub', () => {
-    expect(PROTOTYPE_ERROR_SCENARIOS['04'].screen.secondaryAction).toBe(
-      'followOnStub',
-    );
-    expect(getPrototypeErrorStub('04', 'followOn', 0)?.stub.title).toBe(
-      'Stub: Contact support (follow-on, not V1)',
-    );
-    expect(getPrototypeErrorStub('04', 'primary', 0)).toBeUndefined();
-    expect(getPrototypeErrorStub('01', 'followOn', 0)).toBeUndefined();
-    PROTOTYPE_ERROR_SCENARIO_IDS.filter((id) => id !== '04').forEach((id) =>
-      expect(PROTOTYPE_ERROR_SCENARIOS[id].screen.secondaryAction).toBe(
-        'leave',
-      ),
-    );
+    expect(getPrototypeErrorStub('11', 2)).toBeUndefined();
   });
 
   it('names the code on the stub', () => {
-    const step = getPrototypeErrorStub('01', 'primary', 0);
+    const step = getPrototypeErrorStub('01', 0);
     expect(step && getPrototypeErrorStubLine('01', step.stub)).toBe(
       '[PROTO] Reached from error row 01, code document_invalid.',
     );

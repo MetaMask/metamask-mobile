@@ -1,22 +1,19 @@
 // PROTOTYPE-DO-NOT-MERGE
 /**
  * The KYC error scenarios from the SLE-25 failure-reasons board (Figma file
- * 6QSgmsL8pDFWqNd7of3cKr, board 77:497, v4 rows 01 to 11). Each board row
- * bundles the George/Kalshi codes that share one card, screen and next step.
- * Copy is the board's placeholder copy, not final.
+ * 6QSgmsL8pDFWqNd7of3cKr, board 77:497, v4 rows 01 to 11), with Ali
+ * Forrest's copy (3 Dec 2026). Each entry bundles the George/Kalshi codes
+ * that share one card, screen and next step. Where Ali gives different copy
+ * per code (rows 06, 08 and 09), the row is split into one entry per code
+ * (06a, 06b, ...), so the picker shows each variant.
  *
- * The screen body shows the row's first code; the other codes' lines are kept
- * here so the copy stays in one place.
+ * Copy rules (Ali): "face scan", never "selfie", in anything a user reads
+ * (stub titles and dev labels keep the code names); sentence case; periods
+ * only on full-sentence body text.
  */
 
 /** Board tones: neutral (!) step-up and one more step, amber (!) fix it, red X final. */
 export type PrototypeErrorTone = 'neutral' | 'amber' | 'red';
-
-/** One code and the recovery line the screen shows for it. */
-export interface PrototypeErrorCode {
-  code: string;
-  body: string;
-}
 
 /** A stand-in for a view the error flow leads to but the prototype doesn't build. */
 export interface PrototypeErrorStub {
@@ -28,45 +25,58 @@ export interface PrototypeErrorStub {
 
 /** A checklist row on the multi-item screen. */
 export interface PrototypeErrorChecklistItem {
-  title: string;
-  description: string;
   code: string;
+  title: string;
+  /** Some rows have no helper line (invalid_phone). */
+  description?: string;
+}
+
+/** A push notification. Never names the reason (it shows on the lock screen). */
+export interface PrototypeErrorPush {
+  title: string;
+  body: string;
 }
 
 export interface PrototypeErrorScenario {
-  /** The board row, "01" to "11". */
+  /** The picker entry: the board row, plus a letter where it's split by code. */
   id: PrototypeErrorScenarioId;
-  /** The row's title on the board. */
+  /** Dev label in the picker. May use code names. */
   title: string;
   tone: PrototypeErrorTone;
-  /** The codes the row covers, first one drives the screen body. */
-  codes: readonly PrototypeErrorCode[];
+  /** The codes the entry covers. */
+  codes: readonly string[];
   /** The Figma lane node for the row on the board. */
   boardNode: string;
   card: {
     title: string;
+    /**
+     * The card body. `{{count}}` is replaced with the number of checklist
+     * items (row 11).
+     */
     body: string;
-    /** No CTA on the final row (the board's "dismiss only"). */
+    /** No CTA on the final row (dismiss only). */
     action?: string;
   };
   screen: {
     title: string;
-    /** The checklist variant (row 11) lists items instead of one body line. */
+    /**
+     * The line under the title: the recovery line, or the checklist's
+     * optional intro.
+     */
+    body: string;
+    /** The checklist variant (row 11) lists items under the body. */
     checklist?: readonly PrototypeErrorChecklistItem[];
     primary: string;
-    secondary: string;
-    /** What the secondary button does: leave the flow, or open the follow-on stub. */
-    secondaryAction: 'leave' | 'followOnStub';
+    /** Leaves the flow. The final row has none. */
+    secondary?: string;
   };
   /**
    * Where the primary CTA goes: a chain of stubs walked in order (the last one
    * closes to Predictions), the real KP23 step-up page first, or straight back
-   * to Predictions (final row's Done).
+   * to Predictions (final row's Got it).
    */
   primaryAction: 'stubs' | 'stepUpThenStubs' | 'leave';
   stubs: readonly PrototypeErrorStub[];
-  /** The follow-on stub the final row's secondary button opens. */
-  followOnStub?: PrototypeErrorStub;
 }
 
 export const PROTOTYPE_ERROR_SCENARIO_IDS = [
@@ -75,10 +85,15 @@ export const PROTOTYPE_ERROR_SCENARIO_IDS = [
   '03',
   '04',
   '05',
-  '06',
+  '06a',
+  '06b',
+  '06c',
   '07',
-  '08',
-  '09',
+  '08a',
+  '08b',
+  '08c',
+  '09a',
+  '09b',
   '10',
   '11',
 ] as const;
@@ -86,11 +101,116 @@ export const PROTOTYPE_ERROR_SCENARIO_IDS = [
 export type PrototypeErrorScenarioId =
   (typeof PROTOTYPE_ERROR_SCENARIO_IDS)[number];
 
-const RETRY_TITLE = 'We need a bit more info';
-const FINAL_TITLE = 'We couldn’t verify your identity';
-/** Shorter so the Predictions card title fits on one line. */
-const FINAL_CARD_TITLE = 'We couldn’t verify you';
+/** Titles by tone (Ali). */
+const NEUTRAL_TITLE = 'One more step to verify';
+const AMBER_TITLE = 'Let’s fix a few details';
+const FINAL_TITLE = 'We can’t verify your identity';
+/**
+ * Departure from Ali's spec: the card title has to fit on one line (Connor),
+ * so the card says "We can't verify you" and the screen keeps the full title.
+ */
+const FINAL_CARD_TITLE = 'We can’t verify you';
+const FINAL_BODY = 'You can’t use this feature right now.';
+
 const NOT_NOW = 'Not now';
+const CONTINUE = 'Continue';
+const TRY_AGAIN = 'Try again';
+const REDO_FACE_SCAN = 'Redo face scan';
+const CHECK_DETAILS = 'Check details';
+const UPLOAD_DOCUMENT = 'Upload document';
+
+/** Push copy per tone, plus pending. Stored for reference, not rendered. */
+export const PROTOTYPE_ERROR_PUSH_COPY: Record<
+  PrototypeErrorTone | 'pending',
+  PrototypeErrorPush
+> = {
+  neutral: {
+    title: 'One more step to verify',
+    body: 'Open MetaMask to finish verifying.',
+  },
+  amber: {
+    title: 'Let’s fix a few details',
+    body: 'Open MetaMask to fix them.',
+  },
+  red: {
+    title: 'Verification update',
+    body: 'Open MetaMask to see your verification status.',
+  },
+  // Only if checks run in the background.
+  pending: {
+    title: 'Verifying your details',
+    body: 'We’ll let you know when it’s done.',
+  },
+};
+
+/**
+ * Checklist rows per code (Ali). Row 11 uses two of them; the rest are kept
+ * so the copy lives in one place. EDD and "other" are left out (assumed
+ * never combined with other fixes).
+ */
+export const PROTOTYPE_ERROR_CHECKLIST_COPY: Record<
+  string,
+  Omit<PrototypeErrorChecklistItem, 'code'>
+> = {
+  document_required: {
+    title: 'Add a photo of your ID',
+    description: 'Use a government-issued ID.',
+  },
+  document_invalid: {
+    title: 'Use a different ID',
+    description: 'We can’t accept this ID. Use a valid government-issued ID.',
+  },
+  document_expired: {
+    title: 'Use an ID that’s still valid',
+    description: 'Your ID has expired.',
+  },
+  document_resubmit: {
+    title: 'Retake your ID photo',
+    description: 'Show all four corners in good light.',
+  },
+  selfie_required: {
+    title: 'Complete a face scan',
+    description: 'We’ll match it to your ID.',
+  },
+  selfie_mismatch: {
+    title: 'Redo your face scan',
+    description: 'Face the camera in good light.',
+  },
+  liveness_failed: {
+    title: 'Redo your face scan',
+    description: 'Follow the prompts on screen.',
+  },
+  selfie_resubmit: {
+    title: 'Redo your face scan',
+    description: 'Face the camera in good light, without a hat or sunglasses.',
+  },
+  data_mismatch: {
+    title: 'Check your name and date of birth',
+    description: 'They need to match your ID exactly.',
+  },
+  match_id_failed: {
+    title: 'Check your name and date of birth',
+    description: 'They need to match your ID exactly.',
+  },
+  invalid_phone: { title: 'Check your phone number' },
+  invalid_address: {
+    title: 'Check your home address',
+    description: 'It needs to match your proof of address.',
+  },
+  poa_required: {
+    title: 'Upload proof of address',
+    description: 'Use a recent bank statement or utility bill.',
+  },
+  poa_resubmit: {
+    title: 'Upload a new proof of address',
+    description: 'Show your full name and home address.',
+  },
+};
+
+const checklistItem = (code: string): PrototypeErrorChecklistItem => ({
+  code,
+  ...PROTOTYPE_ERROR_CHECKLIST_COPY[code],
+});
 
 const FINAL_CODES = [
   'sanctions',
@@ -105,160 +225,118 @@ const FINAL_CODES = [
   'consumer_rejected',
   'sharing_not_allowed',
 ] as const;
-const FINAL_BODY = 'We can’t offer this service to you right now.';
+
+/**
+ * A single-code-copy entry: the card body is also the screen's line, and the
+ * card's button is the screen's primary.
+ */
+const entry = ({
+  id,
+  title,
+  tone,
+  codes,
+  boardNode,
+  body,
+  action,
+  primaryAction = 'stubs',
+  stubs,
+}: {
+  id: PrototypeErrorScenarioId;
+  title: string;
+  tone: 'neutral' | 'amber';
+  codes: readonly string[];
+  boardNode: string;
+  body: string;
+  action: string;
+  primaryAction?: PrototypeErrorScenario['primaryAction'];
+  stubs: readonly PrototypeErrorStub[];
+}): PrototypeErrorScenario => {
+  const toneTitle = tone === 'neutral' ? NEUTRAL_TITLE : AMBER_TITLE;
+  return {
+    id,
+    title,
+    tone,
+    codes,
+    boardNode,
+    card: { title: toneTitle, body, action },
+    screen: { title: toneTitle, body, primary: action, secondary: NOT_NOW },
+    primaryAction,
+    stubs,
+  };
+};
+
+const ROW_11_CHECKLIST = [
+  checklistItem('document_resubmit'),
+  checklistItem('selfie_resubmit'),
+];
 
 export const PROTOTYPE_ERROR_SCENARIOS: Record<
   PrototypeErrorScenarioId,
   PrototypeErrorScenario
 > = {
-  '01': {
+  '01': entry({
     id: '01',
     title: 'Retry · ID problems',
     tone: 'amber',
+    codes: ['document_invalid', 'document_expired'],
     boardNode: '86:2540',
-    codes: [
-      {
-        code: 'document_invalid',
-        body: 'We couldn’t use that ID. Try a different government-issued ID.',
-      },
-      {
-        code: 'document_expired',
-        body: 'Your ID has expired. Upload one that’s still valid.',
-      },
-    ],
-    card: {
-      title: RETRY_TITLE,
-      body: 'We couldn’t use your ID. Try again with a valid government-issued ID.',
-      action: 'Try again',
-    },
-    screen: {
-      title: RETRY_TITLE,
-      primary: 'Try again',
-      secondary: NOT_NOW,
-      secondaryAction: 'leave',
-    },
-    primaryAction: 'stubs',
+    body: 'Use a valid government-issued ID to finish verifying.',
+    action: TRY_AGAIN,
     stubs: [
       {
         title: 'Stub: KP21 ID and selfie (Sumsub), ID part',
         code: 'document_invalid',
       },
     ],
-  },
-  '02': {
+  }),
+  '02': entry({
     id: '02',
-    title: 'Retry · Selfie problems',
+    title: 'Retry · Face scan problems',
     tone: 'amber',
+    codes: ['selfie_mismatch', 'liveness_failed'],
     boardNode: '86:2622',
-    codes: [
-      {
-        code: 'selfie_mismatch',
-        body: 'Your selfie didn’t match your ID. Retake it in good light, facing the camera.',
-      },
-      {
-        code: 'liveness_failed',
-        body: 'We couldn’t confirm your selfie. Retake it without glasses, hats, or filters.',
-      },
-    ],
-    card: {
-      title: RETRY_TITLE,
-      body: 'We couldn’t confirm your selfie. Retake it to finish verifying.',
-      action: 'Retake selfie',
-    },
-    screen: {
-      title: RETRY_TITLE,
-      primary: 'Try again',
-      secondary: NOT_NOW,
-      secondaryAction: 'leave',
-    },
-    primaryAction: 'stubs',
+    body: 'Redo your face scan to finish verifying.',
+    action: REDO_FACE_SCAN,
     stubs: [
       {
         title: 'Stub: KP21 ID and selfie (Sumsub), selfie part',
         code: 'selfie_mismatch',
       },
     ],
-  },
-  '03': {
+  }),
+  // Ali lists data_mismatch and match_id_failed; match_failed stays here until
+  // George says what it checks (face vs. details).
+  '03': entry({
     id: '03',
     title: 'Retry · Details problems',
     tone: 'amber',
+    codes: ['data_mismatch', 'match_failed', 'match_id_failed'],
     boardNode: '86:2704',
-    codes: [
-      {
-        code: 'data_mismatch',
-        body: 'Some details don’t match your ID. Check them and try again.',
-      },
-      {
-        code: 'match_failed',
-        body: 'We couldn’t match your details. Check them and try again.',
-      },
-      {
-        code: 'match_id_failed',
-        body: 'Check that your name and date of birth match your ID.',
-      },
-    ],
-    card: {
-      title: RETRY_TITLE,
-      body: 'Some of your details don’t match your ID. Check them and try again.',
-      action: 'Check details',
-    },
-    screen: {
-      title: RETRY_TITLE,
-      primary: 'Check details',
-      secondary: NOT_NOW,
-      secondaryAction: 'leave',
-    },
-    primaryAction: 'stubs',
+    body: 'Your details don’t match your ID. Check them to finish verifying.',
+    action: CHECK_DETAILS,
     stubs: [
       { title: 'Stub: KP17 Your details (Sumsub)', code: 'data_mismatch' },
     ],
-  },
+  }),
   '04': {
     id: '04',
     title: 'Final, generic (V1)',
     tone: 'red',
+    codes: FINAL_CODES,
     boardNode: '86:2786',
-    codes: FINAL_CODES.map((code) => ({ code, body: FINAL_BODY })),
-    card: {
-      title: FINAL_CARD_TITLE,
-      body: FINAL_BODY,
-    },
-    screen: {
-      title: FINAL_TITLE,
-      primary: 'Done',
-      secondary: 'Contact support',
-      secondaryAction: 'followOnStub',
-    },
+    card: { title: FINAL_CARD_TITLE, body: FINAL_BODY },
+    screen: { title: FINAL_TITLE, body: FINAL_BODY, primary: 'Got it' },
     primaryAction: 'leave',
     stubs: [],
-    followOnStub: {
-      title: 'Stub: Contact support (follow-on, not V1)',
-      code: 'sanctions',
-    },
   },
-  '05': {
+  '05': entry({
     id: '05',
     title: 'Step-up · Enhanced checks',
     tone: 'neutral',
+    codes: ['edd_required'],
     boardNode: '86:2882',
-    codes: [
-      {
-        code: 'edd_required',
-        body: 'Answer a few questions about your finances to keep using your account.',
-      },
-    ],
-    card: {
-      title: RETRY_TITLE,
-      body: 'Answer a few questions to keep using your account.',
-      action: 'Continue',
-    },
-    screen: {
-      title: RETRY_TITLE,
-      primary: 'Continue',
-      secondary: NOT_NOW,
-      secondaryAction: 'leave',
-    },
+    body: 'Answer a few more questions to keep using your account.',
+    action: CONTINUE,
     primaryAction: 'stepUpThenStubs',
     stubs: [
       {
@@ -266,204 +344,156 @@ export const PROTOTYPE_ERROR_SCENARIOS: Record<
         code: 'edd_required',
       },
     ],
-  },
-  '06': {
-    id: '06',
-    title: 'One more step · ID or selfie',
+  }),
+  '06a': entry({
+    id: '06a',
+    title: 'One more step · ID',
     tone: 'neutral',
+    codes: ['document_required'],
     boardNode: '86:2964',
-    codes: [
+    body: 'Upload a photo of your ID to finish verifying.',
+    action: CONTINUE,
+    stubs: [
       {
+        title: 'Stub: KP21 ID and selfie (Sumsub), ID part',
         code: 'document_required',
-        body: 'Upload a photo of your government-issued ID.',
-      },
-      {
-        code: 'selfie_required',
-        body: 'Take a quick selfie so we can match you to your ID.',
       },
     ],
-    card: {
-      title: RETRY_TITLE,
-      body: 'One more step to finish verifying.',
-      action: 'Continue',
-    },
-    screen: {
-      title: RETRY_TITLE,
-      primary: 'Continue',
-      secondary: NOT_NOW,
-      secondaryAction: 'leave',
-    },
-    primaryAction: 'stubs',
+  }),
+  '06b': entry({
+    id: '06b',
+    title: 'One more step · Face scan',
+    tone: 'neutral',
+    codes: ['selfie_required'],
+    boardNode: '86:2964',
+    body: 'Complete a face scan to finish verifying.',
+    action: CONTINUE,
+    stubs: [
+      {
+        title: 'Stub: KP21 ID and selfie (Sumsub), selfie part',
+        code: 'selfie_required',
+      },
+    ],
+  }),
+  '06c': entry({
+    id: '06c',
+    title: 'One more step · ID or face scan (fallback)',
+    tone: 'neutral',
+    codes: ['document_required', 'selfie_required'],
+    boardNode: '86:2964',
+    body: 'Add your ID or complete a face scan to finish verifying.',
+    action: CONTINUE,
     stubs: [
       {
         title: 'Stub: KP21 ID and selfie (Sumsub), the missing part',
         code: 'document_required',
       },
     ],
-  },
-  '07': {
+  }),
+  '07': entry({
     id: '07',
     title: 'One more step · Proof of address',
     tone: 'neutral',
+    codes: ['poa_required'],
     boardNode: '86:3046',
-    codes: [
-      {
-        code: 'poa_required',
-        body: 'Upload a proof of address, like a utility bill or bank statement from the last 3 months.',
-      },
-    ],
-    card: {
-      title: RETRY_TITLE,
-      body: 'Add a proof of address to finish verifying.',
-      action: 'Upload document',
-    },
-    screen: {
-      title: RETRY_TITLE,
-      primary: 'Upload document',
-      secondary: NOT_NOW,
-      secondaryAction: 'leave',
-    },
-    primaryAction: 'stubs',
+    body: 'Upload proof of address to finish verifying.',
+    action: UPLOAD_DOCUMENT,
     stubs: [
       {
         title: 'Stub: Proof of address upload (Sumsub, not designed yet)',
         code: 'poa_required',
       },
     ],
-  },
-  '08': {
-    id: '08',
-    title: 'Fix what you sent · Documents',
+  }),
+  '08a': entry({
+    id: '08a',
+    title: 'Fix what you sent · ID photo',
     tone: 'amber',
+    codes: ['document_resubmit'],
     boardNode: '86:3128',
-    codes: [
-      {
-        code: 'document_resubmit',
-        body: 'Retake the photo of your ID. Make sure all four corners show and the text is clear.',
-      },
-      {
-        code: 'selfie_resubmit',
-        body: 'Retake your selfie in good light, facing the camera.',
-      },
-      {
-        code: 'poa_resubmit',
-        body: 'Upload a different proof of address that shows your full name and address.',
-      },
-    ],
-    card: {
-      title: RETRY_TITLE,
-      body: 'Something you sent needs another look.',
-      action: 'Try again',
-    },
-    screen: {
-      title: RETRY_TITLE,
-      primary: 'Try again',
-      secondary: NOT_NOW,
-      secondaryAction: 'leave',
-    },
-    primaryAction: 'stubs',
+    body: 'Retake the photo of your ID to finish verifying.',
+    action: TRY_AGAIN,
+    stubs: [{ title: 'Stub: KP21 ID (Sumsub)', code: 'document_resubmit' }],
+  }),
+  '08b': entry({
+    id: '08b',
+    title: 'Fix what you sent · Face scan',
+    tone: 'amber',
+    codes: ['selfie_resubmit'],
+    boardNode: '86:3128',
+    body: 'Redo your face scan to finish verifying.',
+    action: REDO_FACE_SCAN,
+    stubs: [{ title: 'Stub: KP21 Selfie (Sumsub)', code: 'selfie_resubmit' }],
+  }),
+  '08c': entry({
+    id: '08c',
+    title: 'Fix what you sent · Proof of address',
+    tone: 'amber',
+    codes: ['poa_resubmit'],
+    boardNode: '86:3128',
+    body: 'Upload a new proof of address to finish verifying.',
+    action: UPLOAD_DOCUMENT,
     stubs: [
       {
-        title: 'Stub: KP21 ID and selfie (Sumsub), matching part',
-        code: 'document_resubmit',
+        title: 'Stub: Proof of address upload (Sumsub, not designed yet)',
+        code: 'poa_resubmit',
       },
     ],
-  },
-  '09': {
-    id: '09',
-    title: 'Fix what you sent · Details',
+  }),
+  '09a': entry({
+    id: '09a',
+    title: 'Fix what you sent · Phone',
     tone: 'amber',
+    codes: ['invalid_phone'],
     boardNode: '86:3210',
-    codes: [
-      {
-        code: 'invalid_phone',
-        body: 'Check your phone number and try again.',
-      },
-      {
-        code: 'invalid_address',
-        body: 'Check your address and try again.',
-      },
-    ],
-    card: {
-      title: RETRY_TITLE,
-      body: 'Some of your details need a check.',
-      action: 'Check details',
-    },
-    screen: {
-      title: RETRY_TITLE,
-      primary: 'Check details',
-      secondary: NOT_NOW,
-      secondaryAction: 'leave',
-    },
-    primaryAction: 'stubs',
+    body: 'Check your phone number to finish verifying.',
+    action: CHECK_DETAILS,
     stubs: [
       { title: 'Stub: KP17 Your details (Sumsub)', code: 'invalid_phone' },
     ],
-  },
-  '10': {
+  }),
+  '09b': entry({
+    id: '09b',
+    title: 'Fix what you sent · Address',
+    tone: 'amber',
+    codes: ['invalid_address'],
+    boardNode: '86:3210',
+    body: 'Check your home address to finish verifying.',
+    action: CHECK_DETAILS,
+    stubs: [
+      { title: 'Stub: KP17 Your details (Sumsub)', code: 'invalid_address' },
+    ],
+  }),
+  '10': entry({
     id: '10',
     title: 'Retry · Other',
     tone: 'amber',
+    codes: ['other'],
     boardNode: '86:3292',
-    codes: [
-      { code: 'other', body: 'Something needs another look. Try again.' },
-    ],
-    card: {
-      title: RETRY_TITLE,
-      body: 'Something needs another look.',
-      action: 'Try again',
-    },
-    screen: {
-      title: RETRY_TITLE,
-      primary: 'Try again',
-      secondary: NOT_NOW,
-      secondaryAction: 'leave',
-    },
-    primaryAction: 'stubs',
+    body: 'Something didn’t go through. Start verification again.',
+    action: TRY_AGAIN,
     stubs: [
-      {
-        title: 'Stub: KP17 Your details (start of Sumsub)',
-        code: 'other',
-      },
+      { title: 'Stub: KP17 Your details (start of Sumsub)', code: 'other' },
     ],
-  },
+  }),
   '11': {
     id: '11',
     title: 'Multi-item · ID and selfie',
     tone: 'amber',
+    codes: ['document_resubmit', 'selfie_resubmit'],
     boardNode: '86:3374',
-    codes: [
-      {
-        code: 'document_resubmit',
-        body: 'Retake the photo of your ID: all four corners, clear text',
-      },
-      {
-        code: 'selfie_resubmit',
-        body: 'Retake your selfie: good light, facing the camera',
-      },
-    ],
     card: {
-      title: RETRY_TITLE,
-      body: '2 things need another look.',
-      action: 'Fix them',
+      title: AMBER_TITLE,
+      body: '{{count}} things need another look.',
+      action: CONTINUE,
     },
     screen: {
-      title: RETRY_TITLE,
-      checklist: [
-        {
-          title: 'Retake the photo of your ID',
-          description: 'All four corners, clear text',
-          code: 'document_resubmit',
-        },
-        {
-          title: 'Retake your selfie',
-          description: 'Good light, facing the camera',
-          code: 'selfie_resubmit',
-        },
-      ],
-      primary: 'Start',
+      // Ali: "A few more steps to verify" only if every item is a step-up.
+      title: AMBER_TITLE,
+      body: 'Fix these to finish verifying.',
+      checklist: ROW_11_CHECKLIST,
+      primary: CONTINUE,
       secondary: NOT_NOW,
-      secondaryAction: 'leave',
     },
     primaryAction: 'stubs',
     stubs: [
@@ -474,53 +504,62 @@ export const PROTOTYPE_ERROR_SCENARIOS: Record<
 };
 
 /**
- * The picker row's small text: every code the row covers.
+ * The picker row's small text: every code the entry covers.
  *
- * @param id - The board row.
+ * @param id - The picker entry.
  * @returns The codes, comma separated.
  */
 export const getPrototypeErrorCodesLabel = (
   id: PrototypeErrorScenarioId,
-): string =>
-  PROTOTYPE_ERROR_SCENARIOS[id].codes.map(({ code }) => code).join(', ');
+): string => PROTOTYPE_ERROR_SCENARIOS[id].codes.join(', ');
 
 /**
- * The screen's body line: the row's first code's recovery line. The
- * checklist row has none (its items are the body).
+ * The card's body, with `{{count}}` filled in from the checklist.
  *
- * @param id - The board row.
- * @returns The body line, or undefined for the checklist variant.
+ * @param id - The picker entry.
+ * @returns The body.
+ */
+export const getPrototypeErrorCardBody = (
+  id: PrototypeErrorScenarioId,
+): string => {
+  const { card, screen } = PROTOTYPE_ERROR_SCENARIOS[id];
+  return card.body.replace('{{count}}', String(screen.checklist?.length ?? 0));
+};
+
+/**
+ * The line under the screen's title.
+ *
+ * @param id - The picker entry.
+ * @returns The body line.
  */
 export const getPrototypeErrorScreenBody = (
   id: PrototypeErrorScenarioId,
-): string | undefined => {
-  const scenario = PROTOTYPE_ERROR_SCENARIOS[id];
-  return scenario.screen.checklist ? undefined : scenario.codes[0].body;
-};
-
-/** Which stub list a stub route reads from. */
-export type PrototypeErrorStubChain = 'primary' | 'followOn';
+): string => PROTOTYPE_ERROR_SCENARIOS[id].screen.body;
 
 /**
- * The stub at a step of a row's chain, and whether another follows it.
+ * The push notification the entry would send (by tone). Not rendered.
  *
- * @param id - The board row.
- * @param chain - The primary CTA's chain, or the final row's follow-on.
+ * @param id - The picker entry.
+ * @returns The push copy.
+ */
+export const getPrototypeErrorPush = (
+  id: PrototypeErrorScenarioId,
+): PrototypeErrorPush =>
+  PROTOTYPE_ERROR_PUSH_COPY[PROTOTYPE_ERROR_SCENARIOS[id].tone];
+
+/**
+ * The stub at a step of an entry's primary chain, and whether another
+ * follows it.
+ *
+ * @param id - The picker entry.
  * @param index - The step in the chain.
  * @returns The stub and whether there is a next one, or undefined.
  */
 export const getPrototypeErrorStub = (
   id: PrototypeErrorScenarioId,
-  chain: PrototypeErrorStubChain,
   index: number,
 ): { stub: PrototypeErrorStub; hasNext: boolean } | undefined => {
-  const scenario = PROTOTYPE_ERROR_SCENARIOS[id];
-  const stubs =
-    chain === 'followOn'
-      ? scenario.followOnStub
-        ? [scenario.followOnStub]
-        : []
-      : scenario.stubs;
+  const { stubs } = PROTOTYPE_ERROR_SCENARIOS[id];
   const stub = stubs[index];
   return stub ? { stub, hasNext: index + 1 < stubs.length } : undefined;
 };
@@ -528,7 +567,7 @@ export const getPrototypeErrorStub = (
 /**
  * The stub's line naming the code that led there.
  *
- * @param id - The board row.
+ * @param id - The picker entry.
  * @param stub - The stub.
  * @returns The line.
  */
@@ -541,11 +580,11 @@ export const getPrototypeErrorStubLine = (
 export type PrototypeErrorArt = 'idScan' | 'cantVerify';
 
 /**
- * The art for a row: the get-started card's ID scan for every step-up and
- * try-again row, so they read as a next step, and the red X only on the
+ * The art for an entry: the get-started card's ID scan for every step-up and
+ * try-again entry, so they read as a next step, and the red X only on the
  * final row. The card and the screen it opens use the same art.
  *
- * @param id - The board row.
+ * @param id - The picker entry.
  * @returns Which art to show.
  */
 export const getPrototypeErrorArt = (

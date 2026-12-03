@@ -41,7 +41,6 @@ import {
   getPrototypeErrorStub,
   getPrototypeErrorStubLine,
   type PrototypeErrorScenarioId,
-  type PrototypeErrorStubChain,
 } from './prototypeErrorScenarios';
 import KalshiPrototypeErrorHero from './KalshiPrototypeErrorHero';
 import { KalshiPrototypeErrorFlowSelectorsIDs } from './KalshiPrototypeErrorFlow.testIds';
@@ -57,7 +56,7 @@ export const KalshiPrototypeErrorRoutes = {
 type KalshiPrototypeErrorParamList = {
   KalshiPrototypeErrorScreen: undefined;
   KalshiPrototypeErrorStepUp: undefined;
-  KalshiPrototypeErrorStub: { chain: PrototypeErrorStubChain; index: number };
+  KalshiPrototypeErrorStub: { index: number };
 };
 
 const Stack = createNativeStackNavigator<KalshiPrototypeErrorParamList>();
@@ -65,7 +64,11 @@ const Stack = createNativeStackNavigator<KalshiPrototypeErrorParamList>();
 type ErrorFlowNavigation =
   NativeStackNavigationProp<KalshiPrototypeErrorParamList>;
 
-const FOLLOW_ON_NOTE = '[PROTO] Contact support is a follow-on, not in V1.';
+/** Face scan codes get the face icon in the checklist, the rest the ID card. */
+const getChecklistIcon = (code: string): IconName =>
+  code.startsWith('selfie_') || code === 'liveness_failed'
+    ? IconName.FaceId
+    : IconName.Card;
 
 /** The shared page frame: glass-aware header with back, body, footer. */
 const ErrorPage = ({
@@ -116,8 +119,9 @@ export interface KalshiPrototypeErrorScreenProps {
 }
 
 /**
- * The universal error screen from the board's template: tone icon, title,
- * the row's body line (or its checklist), a primary and a secondary button.
+ * The universal error screen from the board's template: the card's art as
+ * the hero, title, the body line (and the checklist on row 11), a primary
+ * button and, except on the final row, Not now.
  *
  * @param props - The row and the three actions.
  * @returns The screen.
@@ -147,24 +151,16 @@ export const KalshiPrototypeErrorScreen = ({
           >
             {row.screen.primary}
           </Button>
-          <Button
-            variant={ButtonVariant.Secondary}
-            size={ButtonSize.Lg}
-            isFullWidth
-            onPress={onSecondary}
-            testID={KalshiPrototypeErrorFlowSelectorsIDs.SECONDARY_BUTTON}
-          >
-            {row.screen.secondary}
-          </Button>
-          {row.screen.secondaryAction === 'followOnStub' ? (
-            <Text
-              variant={TextVariant.BodyXs}
-              color={TextColor.TextAlternative}
-              twClassName="text-center"
-              testID={KalshiPrototypeErrorFlowSelectorsIDs.FOLLOW_ON_NOTE}
+          {row.screen.secondary ? (
+            <Button
+              variant={ButtonVariant.Secondary}
+              size={ButtonSize.Lg}
+              isFullWidth
+              onPress={onSecondary}
+              testID={KalshiPrototypeErrorFlowSelectorsIDs.SECONDARY_BUTTON}
             >
-              {FOLLOW_ON_NOTE}
-            </Text>
+              {row.screen.secondary}
+            </Button>
           ) : null}
         </>
       }
@@ -192,15 +188,13 @@ export const KalshiPrototypeErrorScreen = ({
             </Text>
           }
           bottomLabel={
-            body ? (
-              <Text
-                variant={TextVariant.BodySm}
-                color={TextColor.TextAlternative}
-                twClassName="text-center"
-              >
-                {body}
-              </Text>
-            ) : undefined
+            <Text
+              variant={TextVariant.BodySm}
+              color={TextColor.TextAlternative}
+              twClassName="text-center"
+            >
+              {body}
+            </Text>
           }
           titleWrapperProps={{ justifyContent: BoxJustifyContent.Center }}
           bottomLabelWrapperProps={{
@@ -216,7 +210,7 @@ export const KalshiPrototypeErrorScreen = ({
               variant={ListItemVariant.TwoLines}
               avatar={
                 <AvatarIcon
-                  iconName={index === 0 ? IconName.Card : IconName.FaceId}
+                  iconName={getChecklistIcon(item.code)}
                   severity={AvatarIconSeverity.Neutral}
                 />
               }
@@ -233,7 +227,6 @@ export const KalshiPrototypeErrorScreen = ({
 
 export interface KalshiPrototypeErrorStubProps {
   errorScenario: PrototypeErrorScenarioId;
-  chain: PrototypeErrorStubChain;
   index: number;
   /** Opens the next stub in the chain. */
   onNext: () => void;
@@ -251,13 +244,12 @@ export interface KalshiPrototypeErrorStubProps {
  */
 export const KalshiPrototypeErrorStub = ({
   errorScenario,
-  chain,
   index,
   onNext,
   onDone,
   onBack,
 }: KalshiPrototypeErrorStubProps) => {
-  const step = getPrototypeErrorStub(errorScenario, chain, index);
+  const step = getPrototypeErrorStub(errorScenario, index);
   if (!step) {
     return null;
   }
@@ -310,27 +302,14 @@ const ErrorScreenStep = ({ errorScenario, onLeave }: ErrorFlowProps) => {
         navigation.push(KalshiPrototypeErrorRoutes.STEP_UP);
         return;
       default:
-        navigation.push(KalshiPrototypeErrorRoutes.STUB, {
-          chain: 'primary',
-          index: 0,
-        });
+        navigation.push(KalshiPrototypeErrorRoutes.STUB, { index: 0 });
     }
   }, [navigation, onLeave, row.primaryAction]);
-  const handleSecondary = useCallback(() => {
-    if (row.screen.secondaryAction === 'followOnStub') {
-      navigation.push(KalshiPrototypeErrorRoutes.STUB, {
-        chain: 'followOn',
-        index: 0,
-      });
-      return;
-    }
-    onLeave();
-  }, [navigation, onLeave, row.screen.secondaryAction]);
   return (
     <KalshiPrototypeErrorScreen
       errorScenario={errorScenario}
       onPrimary={handlePrimary}
-      onSecondary={handleSecondary}
+      onSecondary={onLeave}
       onBack={onLeave}
     />
   );
@@ -342,10 +321,7 @@ const StepUpStep = ({ onLeave }: ErrorFlowProps) => {
   return (
     <KalshiPrototypeStepUp
       onContinue={() =>
-        navigation.push(KalshiPrototypeErrorRoutes.STUB, {
-          chain: 'primary',
-          index: 0,
-        })
+        navigation.push(KalshiPrototypeErrorRoutes.STUB, { index: 0 })
       }
       onNotNow={onLeave}
     />
@@ -364,11 +340,9 @@ const StubStep = ({ errorScenario, onLeave }: ErrorFlowProps) => {
   return (
     <KalshiPrototypeErrorStub
       errorScenario={errorScenario}
-      chain={params.chain}
       index={params.index}
       onNext={() =>
         navigation.push(KalshiPrototypeErrorRoutes.STUB, {
-          chain: params.chain,
           index: params.index + 1,
         })
       }
@@ -381,7 +355,7 @@ const StubStep = ({ errorScenario, onLeave }: ErrorFlowProps) => {
 /**
  * The error scenario's flow, opened from the Predictions card: the row's
  * screen, then (per the board) the real step-up page or stubs for the views
- * it leads to. Done, Not now and back from the screen close to Predictions.
+ * it leads to. Got it, Not now and back from the screen close to Predictions.
  *
  * @param props - The row and how to leave.
  * @returns The flow's nested stack.

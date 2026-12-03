@@ -8,7 +8,7 @@ Developer options > **Open Kalshi prototype**. That screen lets you start a scen
 
 ## Error scenarios
 
-Open Kalshi prototype > **Error scenarios** lists the 11 rows of the KYC failure-reasons board (Figma `6QSgmsL8pDFWqNd7of3cKr`, board `77:497`, SLE-25). Picking a row opens Predictions with that row's card; the card opens the row's screen (the board's universal template), and its buttons lead to stubs named after the views they stand in for (`Stub: KP21 ...`). Row 05 reuses the real KP-23 step-up page before its stub. **Clear error scenario** goes back to the get-started card.
+Open Kalshi prototype > **Error scenarios** lists the 11 rows of the KYC failure-reasons board (Figma `6QSgmsL8pDFWqNd7of3cKr`, board `77:497`, SLE-25), with Ali Forrest's copy (3 Dec). Rows 06, 08 and 09 are split into one entry per code (06a, 06b, ...) where the copy differs. Push copy per tone lives in `prototypeErrorScenarios.ts` and isn't rendered. Picking a row opens Predictions with that row's card; the card opens the row's screen (the board's universal template), and its buttons lead to stubs named after the views they stand in for (`Stub: KP21 ...`). Row 05 reuses the real KP-23 step-up page before its stub. **Clear error scenario** goes back to the get-started card.
 
 The rows, codes, copy and destinations live in [`prototypeErrorScenarios.ts`](./prototypeErrorScenarios.ts), with each row's Figma lane node in `boardNode`. The screen body shows the row's first code.
 

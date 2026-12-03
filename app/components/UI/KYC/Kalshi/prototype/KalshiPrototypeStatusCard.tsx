@@ -16,6 +16,7 @@ import { PROTOTYPE_COPY } from './prototypeConstants';
 import {
   PROTOTYPE_ERROR_SCENARIOS,
   getPrototypeErrorArt,
+  getPrototypeErrorCardBody,
   type PrototypeErrorScenarioId,
 } from './prototypeErrorScenarios';
 import type { KalshiPrototypeCardState } from './prototypeRuntime';
@@ -179,7 +180,7 @@ const KalshiPrototypeStatusCard = ({
       <BannerCompact
         thumbnail={thumbnail}
         title={errorRow.card.title}
-        description={errorRow.card.body}
+        description={getPrototypeErrorCardBody(errorScenario)}
         actionLabel={errorRow.card.action}
         // The final row has no CTA, but the card still opens its screen so
         // the prototype can walk it.

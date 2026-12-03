@@ -38,11 +38,9 @@ describe('KalshiPrototypeStatusCard with an error scenario', () => {
       />,
     );
 
-    expect(getByText('We need a bit more info')).toBeOnTheScreen();
+    expect(getByText('Let’s fix a few details')).toBeOnTheScreen();
     expect(
-      getByText(
-        'We couldn’t use your ID. Try again with a valid government-issued ID.',
-      ),
+      getByText('Use a valid government-issued ID to finish verifying.'),
     ).toBeOnTheScreen();
     expect(getByText('Try again')).toBeOnTheScreen();
     expect(
@@ -59,6 +57,19 @@ describe('KalshiPrototypeStatusCard with an error scenario', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
+  it('fills the item count into the multi-item card', () => {
+    const { getByText } = render(
+      <KalshiPrototypeStatusCard
+        state="getStarted"
+        errorScenario="11"
+        onPress={jest.fn()}
+        onClose={jest.fn()}
+      />,
+    );
+    expect(getByText('2 things need another look.')).toBeOnTheScreen();
+    expect(getByText('Continue')).toBeOnTheScreen();
+  });
+
   it('shows no CTA on the final row, but still opens its screen', () => {
     const onPress = jest.fn();
     const { getByTestId, getByText, queryByTestId } = render(
@@ -70,7 +81,10 @@ describe('KalshiPrototypeStatusCard with an error scenario', () => {
       />,
     );
 
-    expect(getByText('We couldn’t verify you')).toBeOnTheScreen();
+    expect(getByText('We can’t verify you')).toBeOnTheScreen();
+    expect(
+      getByText('You can’t use this feature right now.'),
+    ).toBeOnTheScreen();
     expect(
       queryByTestId(
         `${KalshiPrototypeStatusCardSelectorsIDs.CONTAINER}-action`,
@@ -88,7 +102,7 @@ describe('KalshiPrototypeErrorScreen', () => {
     const onPrimary = jest.fn();
     const onSecondary = jest.fn();
     const onBack = jest.fn();
-    const { getByTestId, getByText, queryByTestId } = render(
+    const { getByTestId, getByText } = render(
       <KalshiPrototypeErrorScreen
         errorScenario="01"
         onPrimary={onPrimary}
@@ -97,15 +111,12 @@ describe('KalshiPrototypeErrorScreen', () => {
       />,
     );
 
-    expect(getByText('We need a bit more info')).toBeOnTheScreen();
+    expect(getByText('Let’s fix a few details')).toBeOnTheScreen();
     expect(
-      getByText(
-        'We couldn’t use that ID. Try a different government-issued ID.',
-      ),
+      getByText('Use a valid government-issued ID to finish verifying.'),
     ).toBeOnTheScreen();
     expect(getByText('Try again')).toBeOnTheScreen();
     expect(getByText('Not now')).toBeOnTheScreen();
-    expect(queryByTestId(IDS.FOLLOW_ON_NOTE)).toBeNull();
     // The card's ID scan art as the hero, not an alert icon.
     expect(getByTestId(IDS.HERO)).toBeOnTheScreen();
 
@@ -117,8 +128,8 @@ describe('KalshiPrototypeErrorScreen', () => {
     expect(onBack).toHaveBeenCalledTimes(1);
   });
 
-  it('renders the final row with Done, Contact support and the follow-on note', () => {
-    const { getByTestId, getByText } = render(
+  it('renders the final row with Got it only, and no support line', () => {
+    const { getByTestId, getByText, queryByTestId, queryByText } = render(
       <KalshiPrototypeErrorScreen
         errorScenario="04"
         onPrimary={jest.fn()}
@@ -127,9 +138,14 @@ describe('KalshiPrototypeErrorScreen', () => {
       />,
     );
 
-    expect(getByText('Done')).toBeOnTheScreen();
-    expect(getByText('Contact support')).toBeOnTheScreen();
-    expect(getByTestId(IDS.FOLLOW_ON_NOTE)).toBeOnTheScreen();
+    expect(getByText('We can’t verify your identity')).toBeOnTheScreen();
+    expect(
+      getByText('You can’t use this feature right now.'),
+    ).toBeOnTheScreen();
+    expect(getByText('Got it')).toBeOnTheScreen();
+    expect(queryByTestId(IDS.SECONDARY_BUTTON)).toBeNull();
+    expect(queryByText('Contact support')).toBeNull();
+    expect(queryByText(/\[PROTO\]/)).toBeNull();
     // The red X art as the hero.
     expect(getByTestId(IDS.HERO)).toBeOnTheScreen();
   });
@@ -150,7 +166,12 @@ describe('KalshiPrototypeErrorScreen', () => {
     expect(
       getByTestId(`${IDS.CHECKLIST_ITEM}-selfie_resubmit`),
     ).toBeOnTheScreen();
-    expect(getByText('Start')).toBeOnTheScreen();
+    expect(getByText('Let’s fix a few details')).toBeOnTheScreen();
+    expect(getByText('Fix these to finish verifying.')).toBeOnTheScreen();
+    expect(getByText('1. Retake your ID photo')).toBeOnTheScreen();
+    expect(getByText('2. Redo your face scan')).toBeOnTheScreen();
+    expect(getByText('Continue')).toBeOnTheScreen();
+    expect(getByText('Not now')).toBeOnTheScreen();
     expect(getByTestId(IDS.HERO)).toBeOnTheScreen();
   });
 });
@@ -162,7 +183,6 @@ describe('KalshiPrototypeErrorStub', () => {
     const { getByTestId, getByText } = render(
       <KalshiPrototypeErrorStub
         errorScenario="11"
-        chain="primary"
         index={0}
         onNext={onNext}
         onDone={onDone}
@@ -185,7 +205,6 @@ describe('KalshiPrototypeErrorStub', () => {
     const { getByTestId, getByText } = render(
       <KalshiPrototypeErrorStub
         errorScenario="11"
-        chain="primary"
         index={1}
         onNext={onNext}
         onDone={onDone}
@@ -202,8 +221,7 @@ describe('KalshiPrototypeErrorStub', () => {
   it('renders nothing for a step the chain does not have', () => {
     const { toJSON } = render(
       <KalshiPrototypeErrorStub
-        errorScenario="01"
-        chain="followOn"
+        errorScenario="04"
         index={0}
         onNext={jest.fn()}
         onDone={jest.fn()}

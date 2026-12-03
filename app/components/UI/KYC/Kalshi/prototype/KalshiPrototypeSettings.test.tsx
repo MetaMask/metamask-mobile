@@ -3,6 +3,7 @@ import React from 'react';
 import { fireEvent, render } from '@testing-library/react-native';
 import KalshiPrototypeSettings from './KalshiPrototypeSettings';
 import { KalshiPrototypeDevSectionSelectorsIDs } from './KalshiPrototypeDevSection.testIds';
+import { PROTOTYPE_ERROR_SCENARIO_IDS } from './prototypeErrorScenarios';
 import {
   activateKalshiPrototypeErrorScenario,
   activateKalshiPrototypeScenario,
@@ -110,16 +111,15 @@ describe('KalshiPrototypeSettings', () => {
     expect(getKalshiPrototypeRuntime().script?.vendor.status).toBe('rejected');
   });
 
-  it('lists the 11 error rows, and picking one sets it', () => {
+  it('lists every error entry, and picking one sets it', () => {
     const { getByTestId } = render(<KalshiPrototypeSettings />);
 
-    ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11'].forEach(
-      (row) =>
-        expect(
-          getByTestId(
-            `${KalshiPrototypeDevSectionSelectorsIDs.ERROR_SCENARIO_OPTION}-${row}`,
-          ),
-        ).toBeOnTheScreen(),
+    PROTOTYPE_ERROR_SCENARIO_IDS.forEach((row) =>
+      expect(
+        getByTestId(
+          `${KalshiPrototypeDevSectionSelectorsIDs.ERROR_SCENARIO_OPTION}-${row}`,
+        ),
+      ).toBeOnTheScreen(),
     );
 
     fireEvent.press(
