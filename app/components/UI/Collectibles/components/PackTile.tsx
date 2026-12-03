@@ -1,5 +1,5 @@
 import React, { type ReactNode } from 'react';
-import { useLinkProps } from '@react-navigation/native';
+import type { useLinkProps } from '@react-navigation/native';
 import {
   Button,
   Text,
@@ -11,7 +11,6 @@ import { useFormatters } from '../../../hooks/useFormatters';
 import type { HomePack } from '../types/packs';
 import { collectiblesTestIds } from '../Collectibles.testIds';
 import { View } from '../../primitives/View';
-import { collectiblesRoutes, type CollectiblesParamList } from '../routeNames';
 import { PackArt } from './PackArt';
 
 export const packTileWidth = 192;
@@ -21,6 +20,7 @@ interface Props {
   width?: number;
   badge?: ReactNode;
   caption?: string;
+  ctaLink?: ReturnType<typeof useLinkProps>;
 }
 
 export function PackTile({
@@ -28,14 +28,9 @@ export function PackTile({
   width = packTileWidth,
   badge,
   caption,
+  ctaLink,
 }: Props) {
   const { formatCurrency } = useFormatters();
-
-  const buySheetLink = useLinkProps<CollectiblesParamList>({
-    screen: collectiblesRoutes.buySheet,
-    params: { packCode: pack.code, name: pack.name, priceUsd: pack.priceUsd },
-  });
-
   const priceLabel = formatCurrency(pack.priceUsd, 'USD');
 
   return (
@@ -69,9 +64,19 @@ export function PackTile({
           ) : null}
         </View>
 
-        <Button {...buySheetLink} variant="secondary" size="sm" isFullWidth>
-          {strings('collectibles.packs.open_price', { price: priceLabel })}
-        </Button>
+        {ctaLink && (
+          <Button
+            {...ctaLink}
+            variant="secondary"
+            size="sm"
+            isFullWidth
+            accessibilityHint={strings('collectibles.buy_sheet.open_hint', {
+              name: pack.name,
+            })}
+          >
+            {strings('collectibles.packs.open_price', { price: priceLabel })}
+          </Button>
+        )}
       </View>
     </View>
   );
