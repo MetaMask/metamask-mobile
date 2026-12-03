@@ -18899,11 +18899,6 @@
       "count": 1
     }
   },
-  "app/components/Views/confirmations/hooks/alerts/useSignedOrSubmittedAlert.ts": {
-    "typescript/prefer-nullish-coalescing": {
-      "count": 2
-    }
-  },
   "app/components/Views/confirmations/hooks/alerts/useSuggestedGasFeeHighAlert.test.ts": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 1
