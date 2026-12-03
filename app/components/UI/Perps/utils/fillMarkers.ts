@@ -6,7 +6,7 @@ const isLiquidation = (fill: OrderFill): boolean =>
 
 // orderId is only unique within a provider.
 const orderKey = (fill: OrderFill): string =>
-  `${fill.providerId ?? ''}:${fill.orderId}:${fill.side}`;
+  fill.providerId ? `${fill.providerId}:${fill.orderId}` : fill.orderId;
 
 /**
  * B / S chart pills for the user's fills: one pill per order (an order filled

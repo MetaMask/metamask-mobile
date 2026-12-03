@@ -142,6 +142,10 @@ describe('snapMarkerToNearestBar', () => {
 });
 
 describe('handleSetTradeMarkers', () => {
+  afterEach(() => {
+    __resetFillPillsForTests();
+  });
+
   beforeEach(() => {
     __resetStateForTests();
     __resetTradeMarkerStateForTests();
@@ -170,7 +174,6 @@ describe('handleSetTradeMarkers', () => {
     handleSetTradeMarkers({ markers: [pill, entryMarker('a', 2_000)] });
 
     expect(getMarkers()).toEqual([entryMarker('a', 2_000)]);
-    __resetFillPillsForTests();
   });
 
   it('null payload clears drawn shapes', () => {

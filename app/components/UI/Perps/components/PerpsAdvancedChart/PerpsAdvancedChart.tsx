@@ -261,12 +261,12 @@ const PerpsAdvancedChart: React.FC<PerpsAdvancedChartProps> = ({
     trackMAPickerOpened,
   } = usePerpsChartIndicators(symbol);
   const [isMAPickerOpen, setIsMAPickerOpen] = useState(false);
-  const { fills } = usePerpsMarketFills({ symbol });
+  const showFillPills = isIndicatorsEnabled && showFills;
+  const { fills } = usePerpsMarketFills({ symbol, enabled: showFillPills });
   // B/S pills for the user's fills, shown with the indicators (treatment).
   const tradeMarkers = useMemo(
-    () =>
-      isIndicatorsEnabled && showFills ? getFillMarkers(fills) : undefined,
-    [fills, isIndicatorsEnabled, showFills],
+    () => (showFillPills ? getFillMarkers(fills) : undefined),
+    [fills, showFillPills],
   );
   const handleMAPress = (): void => {
     trackMAPickerOpened();

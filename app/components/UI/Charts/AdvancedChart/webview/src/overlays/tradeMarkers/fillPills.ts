@@ -202,7 +202,7 @@ function render(): void {
         `width:${PILL_SIZE}px;height:${PILL_SIZE}px;border-radius:50%;` +
         `background:${color};color:${textColor};` +
         `font:700 11px/${PILL_SIZE}px sans-serif;text-align:center;` +
-        `box-shadow:0 0 0 1.5px rgba(0,0,0,0.6);z-index:${1000 - slot};`;
+        `box-shadow:0 0 0 1.5px ${theme.backgroundColor};z-index:${1000 - slot};`;
       target.appendChild(pill);
     });
   }

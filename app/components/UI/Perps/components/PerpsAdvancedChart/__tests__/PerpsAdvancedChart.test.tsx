@@ -182,8 +182,8 @@ describe('PerpsAdvancedChart', () => {
       renderChart();
 
       expect(advancedChartProps().tradeMarkers).toEqual([
-        { id: ':o1:buy', time: 1000, intent: 'enter', label: 'B' },
-        { id: ':o2:sell', time: 2000, intent: 'exit', label: 'S' },
+        { id: 'o1', time: 1000, intent: 'enter', label: 'B' },
+        { id: 'o2', time: 2000, intent: 'exit', label: 'S' },
       ]);
     });
 
