@@ -138,8 +138,8 @@ interface KalshiPrototypeStatusCardProps {
   state: KalshiPrototypeCardState;
   /**
    * An error scenario from the failure-reasons board. When set, the card shows
-   * that row's card instead of `state`: tone icon, title, body, CTA (none on
-   * the final row) and a close button.
+   * that entry's card instead of `state`: the ID scan art (the red X on the
+   * final row), title, body, CTA (none on the final row) and a close button.
    */
   errorScenario?: PrototypeErrorScenarioId | null;
   /**

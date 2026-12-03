@@ -1,6 +1,6 @@
 // Third party dependencies
 import React from 'react';
-import { Image, Pressable } from 'react-native';
+import { Image, Pressable, type ImageSourcePropType } from 'react-native';
 
 // External dependencies
 import {
