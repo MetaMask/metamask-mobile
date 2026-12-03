@@ -609,6 +609,11 @@ const BridgeMarketViewContent = ({
                   isQuoteSponsored={isQuoteSponsored}
                   inputPrefix={sourceAmountInput.inputPrefix}
                   secondaryValue={sourceAmountInput.secondaryValue}
+                  subtitle={
+                    sourceToken?.isMoneyToken
+                      ? sourceToken.balanceFiat
+                      : undefined
+                  }
                   balanceCheckAmount={sourceAmountInput.balanceCheckAmount}
                   onAmountTypeTogglePress={
                     sourceAmountInput.canToggle
