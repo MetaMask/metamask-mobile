@@ -464,12 +464,12 @@ function enrichLocalActivityKind(
     // A batched or delegated Kalshi deposit carries the USDC transfer as a
     // nested call, so the parent calldata is only the last resort. Its `to`
     // is the funds token only when that calldata is a transfer itself.
+    const parentTransfer =
+      isTopLevelKalshiDeposit && isErc20Transfer(initialTransaction.txParams)
+        ? initialTransaction.txParams
+        : undefined;
     const fundsTx = isTopLevelKalshiDeposit
-      ? (fundsCall ??
-        nested.find(isErc20Transfer) ??
-        (isErc20Transfer(initialTransaction.txParams)
-          ? initialTransaction.txParams
-          : undefined))
+      ? (fundsCall ?? nested.find(isErc20Transfer) ?? parentTransfer)
       : fundsCall;
 
     return {
