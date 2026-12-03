@@ -5,6 +5,7 @@ import { TokenPrice } from '../../../hooks/useTokenHistoricalPrices';
 import { PriceChartProvider } from './PriceChart.context';
 import { useAnalytics } from '../../../hooks/useAnalytics/useAnalytics';
 import { createMockUseAnalyticsHook } from '../../../../util/test/analyticsMock';
+import { PriceAxisSelectorsIDs } from '../../Charts/PriceAxis';
 
 jest.mock('../../../hooks/useAnalytics/useAnalytics');
 
@@ -29,6 +30,46 @@ const fiveTokenPrices = (): TokenPrice[] =>
     100 + i,
   ]) as TokenPrice[];
 
+/**
+ * Synthetic responder event with the touchHistory shape
+ * that PanResponder's internal state machine expects.
+ */
+const FIXED_TIMESTAMP = 1_736_761_237_983;
+
+const createResponderEvent = (locationX: number, locationY: number) => {
+  const timestamp = FIXED_TIMESTAMP;
+  return {
+    nativeEvent: {
+      locationX,
+      locationY,
+      pageX: locationX,
+      pageY: locationY,
+      identifier: 1,
+      target: 0,
+      timestamp,
+    },
+    touchHistory: {
+      indexOfSingleActiveTouch: 0,
+      mostRecentTimeStamp: timestamp,
+      numberActiveTouches: 1,
+      touchBank: [
+        {
+          touchActive: true,
+          startPageX: locationX,
+          startPageY: locationY,
+          startTimeStamp: timestamp,
+          currentPageX: locationX,
+          currentPageY: locationY,
+          currentTimeStamp: timestamp,
+          previousPageX: locationX,
+          previousPageY: locationY,
+          previousTimeStamp: timestamp,
+        },
+      ],
+    },
+  };
+};
+
 describe('PriceChart', () => {
   const mockOnChartIndexChange = jest.fn();
 
@@ -37,6 +78,7 @@ describe('PriceChart', () => {
     priceDiff: 0,
     isLoading: false,
     onChartIndexChange: mockOnChartIndexChange,
+    currentCurrency: 'usd',
   };
 
   beforeEach(() => {
@@ -261,46 +303,6 @@ describe('PriceChart', () => {
   });
 
   describe('Touch interactions', () => {
-    /**
-     * Synthetic responder event with the touchHistory shape
-     * that PanResponder's internal state machine expects.
-     */
-    const FIXED_TIMESTAMP = 1_736_761_237_983;
-
-    const createResponderEvent = (locationX: number, locationY: number) => {
-      const timestamp = FIXED_TIMESTAMP;
-      return {
-        nativeEvent: {
-          locationX,
-          locationY,
-          pageX: locationX,
-          pageY: locationY,
-          identifier: 1,
-          target: 0,
-          timestamp,
-        },
-        touchHistory: {
-          indexOfSingleActiveTouch: 0,
-          mostRecentTimeStamp: timestamp,
-          numberActiveTouches: 1,
-          touchBank: [
-            {
-              touchActive: true,
-              startPageX: locationX,
-              startPageY: locationY,
-              startTimeStamp: timestamp,
-              currentPageX: locationX,
-              currentPageY: locationY,
-              currentTimeStamp: timestamp,
-              previousPageX: locationX,
-              previousPageY: locationY,
-              previousTimeStamp: timestamp,
-            },
-          ],
-        },
-      };
-    };
-
     it('calls onChartIndexChange for each gesture in a grant, move, release cycle', () => {
       const prices = fiveTokenPrices();
 
@@ -396,6 +398,181 @@ describe('PriceChart', () => {
       const idx = mockOnChartIndexChange.mock.calls[0][0];
       expect(idx).toBeGreaterThanOrEqual(0);
       expect(idx).toBeLessThan(prices.length);
+    });
+  });
+
+  describe('Price axis', () => {
+    /** AreaChart draws its SVG children only after its views report a size. */
+    const layoutChart = (result: ReturnType<typeof render>) => {
+      result
+        .getByTestId('price-chart-area')
+        .findAll((node) => typeof node.props?.onLayout === 'function')
+        .forEach((view) =>
+          fireEvent(view, 'layout', {
+            nativeEvent: { layout: { x: 0, y: 0, width: 300, height: 200 } },
+          }),
+        );
+    };
+
+    /** SVG text lands in a nested TSpan's `content` prop, not in children. */
+    const axisLabels = (result: ReturnType<typeof render>): string[] =>
+      result
+        .getByTestId(PriceAxisSelectorsIDs.CONTAINER)
+        .findAll(
+          (node) =>
+            typeof node.type === 'string' &&
+            typeof node.props.content === 'string',
+        )
+        .map((node) => node.props.content);
+
+    const pricesFrom = (values: number[]): TokenPrice[] =>
+      values.map((value, i) => [
+        String(1736761237983 + i * 1000),
+        value,
+      ]) as TokenPrice[];
+
+    it('labels round price levels without trailing zeros', () => {
+      const result = render(
+        <PriceChart {...defaultProps} prices={fiveTokenPrices()} />,
+      );
+
+      layoutChart(result);
+
+      expect(axisLabels(result)).toEqual([
+        '$100',
+        '$101',
+        '$102',
+        '$103',
+        '$104',
+      ]);
+    });
+
+    it('keeps the significant decimals of half-unit levels', () => {
+      const result = render(
+        <PriceChart
+          {...defaultProps}
+          prices={pricesFrom([100, 100.5, 101, 101.5, 102])}
+        />,
+      );
+
+      layoutChart(result);
+
+      expect(axisLabels(result)).toEqual([
+        '$100',
+        '$100.5',
+        '$101',
+        '$101.5',
+        '$102',
+      ]);
+    });
+
+    it('keeps subscript notation for sub-cent prices', () => {
+      const result = render(
+        <PriceChart
+          {...defaultProps}
+          prices={pricesFrom([
+            0.00000341, 0.00000346, 0.00000351, 0.00000356, 0.00000361,
+          ])}
+        />,
+      );
+
+      layoutChart(result);
+
+      expect(axisLabels(result)).toEqual([
+        '$0.0₅345',
+        '$0.0₅35',
+        '$0.0₅355',
+        '$0.0₅36',
+      ]);
+    });
+
+    it('labels a tight sub-cent range with distinct prices', () => {
+      const result = render(
+        <PriceChart
+          {...defaultProps}
+          prices={pricesFrom([
+            0.00000345, 0.0000034503, 0.0000034506, 0.0000034508, 0.000003451,
+          ])}
+        />,
+      );
+
+      layoutChart(result);
+
+      expect(axisLabels(result)).toEqual([
+        '$0.0₅345',
+        '$0.0₅34502',
+        '$0.0₅34504',
+        '$0.0₅34506',
+        '$0.0₅34508',
+        '$0.0₅3451',
+      ]);
+    });
+
+    it('labels a zoomed stablecoin range with distinct prices', () => {
+      const stablecoinPrices = Array.from({ length: 5 }, (_, i) => [
+        String(1736761237983 + i * 1000),
+        1,
+      ]) as TokenPrice[];
+      const result = render(
+        <PriceChart {...defaultProps} prices={stablecoinPrices} />,
+      );
+
+      layoutChart(result);
+
+      expect(axisLabels(result)).toEqual([
+        '$0.99',
+        '$0.995',
+        '$1',
+        '$1.005',
+        '$1.01',
+      ]);
+    });
+
+    it('labels the y-axis in the selected currency', () => {
+      const result = render(
+        <PriceChart
+          {...defaultProps}
+          prices={fiveTokenPrices()}
+          currentCurrency="eur"
+        />,
+      );
+
+      layoutChart(result);
+
+      expect(axisLabels(result)[0]).toBe('€100');
+    });
+
+    it('does not render an axis while loading', () => {
+      const result = render(
+        <PriceChart {...defaultProps} prices={fiveTokenPrices()} isLoading />,
+      );
+
+      layoutChart(result);
+
+      expect(
+        result.queryByTestId(PriceAxisSelectorsIDs.CONTAINER),
+      ).not.toBeOnTheScreen();
+    });
+
+    it('maps a touch beside the axis labels to the last point', () => {
+      const result = render(
+        <PriceChartProvider>
+          <PriceChart {...defaultProps} prices={fiveTokenPrices()} />
+        </PriceChartProvider>,
+      );
+      fireEvent(result.getByTestId('price-chart-container'), 'layout', {
+        nativeEvent: { layout: { x: 0, y: 0, width: 300, height: 200 } },
+      });
+
+      // 200px is past the narrowed plot's end but well short of the full
+      // 300px row, so it only lands on the last point if the gutter is honored.
+      fireEvent(
+        result.getByTestId('price-chart-area'),
+        'responderGrant',
+        createResponderEvent(200, 50),
+      );
+
+      expect(mockOnChartIndexChange).toHaveBeenLastCalledWith(4);
     });
   });
 

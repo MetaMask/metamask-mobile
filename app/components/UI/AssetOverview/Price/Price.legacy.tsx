@@ -192,6 +192,7 @@ const PriceLegacy = ({
           priceDiff={priceDiff}
           isLoading={isLoading}
           onChartIndexChange={handleChartInteraction}
+          currentCurrency={currentCurrency}
           chartColorOverride={initialAmbientColor}
           hasInsufficientCoverage={hasInsufficientCoverage}
           timePeriodMs={TIME_PERIOD_MS[timePeriod] ?? undefined}
