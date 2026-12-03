@@ -113,7 +113,7 @@ const GroupTitle = ({ title }: { title: string }) => (
   <Text
     variant={TextVariant.BodyMd}
     fontWeight={FontWeight.Bold}
-    className="px-4 pb-1 pt-3"
+    twClassName="px-4 pb-1 pt-3"
   >
     {title}
   </Text>
@@ -282,7 +282,7 @@ const KycPartnerTermsV2 = ({
   );
 
   return (
-    <Box className="flex-1 bg-default">
+    <Box twClassName="flex-1 bg-default">
       <SafeAreaView
         edges={['right', 'bottom', 'left']}
         style={tw.style('flex-1')}
@@ -307,29 +307,29 @@ const KycPartnerTermsV2 = ({
           <TitleStandard
             title={strings('kyc.partner_terms.title')}
             bottomLabel={strings('kyc.partner_terms.description')}
-            className="px-4 pb-4 pt-2"
+            twClassName="px-4 pt-2 pb-4"
           />
 
           <Text
             variant={TextVariant.BodyMd}
             fontWeight={FontWeight.Bold}
-            className="px-4 py-2"
+            twClassName="px-4 pb-2 pt-2"
           >
             {strings('kyc.partner_terms.section_title')}
           </Text>
 
-          <Box className="mx-4 overflow-hidden rounded-xl bg-muted">
+          <Box twClassName="mx-4 overflow-hidden rounded-xl bg-muted">
             <GroupTitle title={strings('kyc.partner_terms.idos_group_title')} />
             {listedIdosDocuments.map((disclaimer) => (
               <DisclaimerRow key={disclaimer.id} disclaimer={disclaimer} />
             ))}
 
-            <Box className="h-px bg-muted" />
+            <Box twClassName="h-px bg-muted" />
 
             <GroupTitle
               title={strings('kyc.partner_terms.sumsub_group_title')}
             />
-            <Box className="px-4 pb-4">
+            <Box twClassName="px-4 pb-4">
               <Text
                 variant={TextVariant.BodySm}
                 color={TextColor.TextAlternative}
@@ -379,7 +379,7 @@ const KycPartnerTermsV2 = ({
           <Box
             flexDirection={BoxFlexDirection.Row}
             alignItems={BoxAlignItems.Start}
-            className="mx-4 mt-4 gap-3"
+            twClassName="mx-4 mt-4 gap-3"
             onLayout={handleConsentRowLayout}
             testID={KycPartnerTermsV2SelectorsIDs.BIOMETRIC_CONSENT_ROW}
           >
@@ -389,7 +389,7 @@ const KycPartnerTermsV2 = ({
               onChange={setHasBiometricConsent}
               testID={KycPartnerTermsV2SelectorsIDs.BIOMETRIC_CONSENT_CHECKBOX}
             />
-            <Box className="flex-1">
+            <Box twClassName="flex-1">
               <SentenceWithLinks
                 i18nKey="kyc.partner_terms.biometric_consent"
                 variant={TextVariant.BodyMd}
@@ -411,7 +411,7 @@ const KycPartnerTermsV2 = ({
           </Box>
         </ScrollView>
 
-        <Box className="gap-4 border-t border-muted px-4 pb-2 pt-4">
+        <Box twClassName="gap-4 border-t border-muted px-4 pb-2 pt-4">
           <SentenceWithLinks
             i18nKey="kyc.partner_terms.agreement"
             twClassName="text-center"
