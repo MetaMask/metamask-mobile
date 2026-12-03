@@ -258,11 +258,9 @@ const SocialAINotificationPreferencesContent = ({
         <Box style={tw.style(horizontalPaddingClassName, 'pt-4')}>
           <BannerAlert
             severity={BannerAlertSeverity.Warning}
-            description={strings(
-              'social_leaderboard.top_traders_view.notifications_banner.description',
-            )}
+            description={strings('app_settings.push_permission_denied')}
             actionButtonLabel={strings(
-              'social_leaderboard.top_traders_view.notifications_banner.open_settings',
+              'app_settings.push_permission_open_settings',
             )}
             actionButtonOnPress={handleOpenOsPushSettings}
             actionButtonProps={{
