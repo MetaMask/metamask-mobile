@@ -1,6 +1,10 @@
 # List things here that *are - 'used, that depcheck is wrong about'
 
 ignores:
+  # Direct @metamask-previews/* entries back the npm aliases used to test
+  # design system preview builds; source imports the canonical @metamask/* names
+  - '@metamask-previews/*'
+  - '@metamask/design-system-shared'
   # package.json subpath imports
   - '#app'
   - '@metamask/browser-playground'
