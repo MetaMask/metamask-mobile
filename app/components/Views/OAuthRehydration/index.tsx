@@ -198,6 +198,8 @@ const OAuthRehydration: React.FC<OAuthRehydrationProps> = ({
 
   const {
     unlockWallet,
+    rehydrateWallet,
+    rehydrateRecoveredWallet,
     getAuthType,
     componentAuthenticationType,
     requestBiometricsAccessControlForIOS,
@@ -221,7 +223,7 @@ const OAuthRehydration: React.FC<OAuthRehydrationProps> = ({
   } = useLockedSocialRecovery({
     canAttemptSocialMfaVerify,
     authConnection,
-    unlockWallet,
+    rehydrateRecoveredWallet,
     componentAuthenticationType,
     requestBiometricsAccessControlForIOS,
     setError,
@@ -488,7 +490,7 @@ const OAuthRehydration: React.FC<OAuthRehydrationProps> = ({
   }, []);
 
   // Handles login/unlock errors from onRehydrateLogin and newGlobalPasswordLogin.
-  // Call chain: onRehydrateLogin/newGlobalPasswordLogin → unlockWallet() →
+  // Call chain: onRehydrateLogin → rehydrateWallet(); newGlobalPasswordLogin → unlockWallet() →
   // Authentication wraps rethrown errors via ensureError, so loginError is always
   // an Error instance. We still guard against an empty .message with .trim() fallback.
   const handleLoginError = useCallback(
@@ -634,13 +636,13 @@ const OAuthRehydration: React.FC<OAuthRehydrationProps> = ({
           parentContext: passwordLoginAttemptCtx ?? undefined,
         },
         async () => {
-          await unlockWallet({
+          await rehydrateWallet({
             password,
             authPreference: authData,
             onBeforeNavigate: async () => {
               // End unlock/journey spans before any biometric wait so human
               // biometric time is excluded from Password Login Attempt (and
-              // parent journey) duration. Still must finish before unlockWallet
+              // parent journey) duration. Still must finish before rehydrateWallet
               // navigates home: navigation unmounts Onboarding, whose cleanup would
               // otherwise end OnboardingJourneyOverall with success:false.
               if (passwordLoginAttemptTraceCtxRef.current) {
@@ -697,7 +699,7 @@ const OAuthRehydration: React.FC<OAuthRehydrationProps> = ({
     handleLoginError,
     track,
     promptBiometricFailedAlert,
-    unlockWallet,
+    rehydrateWallet,
     upgradeKeychainAuthAfterSuccessfulUnlock,
     accountType,
   ]);

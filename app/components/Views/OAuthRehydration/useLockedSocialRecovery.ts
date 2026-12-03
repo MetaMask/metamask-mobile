@@ -16,6 +16,7 @@ import type {
   MfaReason,
 } from '../../../util/identity/mfa/engine/types';
 import type { WalletRecoveryMethod } from './WalletRecovery/WalletRecoveryVerify';
+import { reportIncident1745Shape1IfNeeded } from '../../../core/Authentication/incident1745';
 import { promptPostMfaDeviceBiometrics } from './promptPostMfaDeviceBiometrics';
 import { runLockedRecoveryAfterMfa } from './lockedRecoveryAfterMfa';
 
@@ -27,7 +28,7 @@ const SOCIAL_AUTH_CONNECTION_WAIT_MS = 10_000;
 
 type RecoveryAuthActions = Pick<
   ReturnType<typeof useAuthentication>,
-  | 'unlockWallet'
+  | 'rehydrateRecoveredWallet'
   | 'componentAuthenticationType'
   | 'requestBiometricsAccessControlForIOS'
 >;
@@ -73,7 +74,7 @@ const exchangeSocialTokenForLockedMfa = async () => {
 export function useLockedSocialRecovery({
   canAttemptSocialMfaVerify,
   authConnection,
-  unlockWallet,
+  rehydrateRecoveredWallet,
   componentAuthenticationType,
   requestBiometricsAccessControlForIOS,
   setError,
@@ -172,8 +173,16 @@ export function useLockedSocialRecovery({
       // through to the password step below.
       const outcome = await runLockedRecoveryAfterMfa(
         {
-          recoverLockedVault: async (params) =>
-            getMfaRecoveryService().recoverLockedVault(params),
+          recoverLockedVault: async (params) => {
+            try {
+              return await getMfaRecoveryService().recoverLockedVault(params);
+            } catch (error) {
+              // Report Shape A even if the user never proceeds with password
+              // fallback after locked recovery fails.
+              reportIncident1745Shape1IfNeeded(error, 'recoverLockedVault');
+              throw error;
+            }
+          },
           storePassword: async (generatedPassword) => {
             await Authentication.storePassword(
               generatedPassword,
@@ -185,7 +194,7 @@ export function useLockedSocialRecovery({
             await Authentication.resetPassword();
           },
           unlock: async (unlockParams) => {
-            await unlockWallet({
+            await rehydrateRecoveredWallet({
               password: unlockParams.password,
               authPreference: unlockParams.authPreference,
               recoveredSecrets: unlockParams.recoveredSecrets,
@@ -217,7 +226,7 @@ export function useLockedSocialRecovery({
   }, [
     componentAuthenticationType,
     requestBiometricsAccessControlForIOS,
-    unlockWallet,
+    rehydrateRecoveredWallet,
     setError,
     setPassword,
   ]);
