@@ -325,13 +325,18 @@ describe('useMoneyMfa', () => {
       expect(result.current.status).toBe('enabled');
     });
 
-    it('returns setting_up without resuming while the flag is off', () => {
+    it('resumes an interrupted migration while the flag is off', async () => {
+      const finish = deferMigration();
       setMigration('migrating');
 
       const { result } = arrange({ isFlagEnabled: false });
 
       expect(result.current.status).toBe('setting_up');
-      expect(mockStart).not.toHaveBeenCalled();
+      expect(mockStart).toHaveBeenCalledWith('resume');
+      await act(async () => {
+        finish(true);
+      });
+      expect(result.current.status).toBe('enabled');
     });
 
     it('returns sign_in_required while the flag is off when the mfa account is not restored', () => {

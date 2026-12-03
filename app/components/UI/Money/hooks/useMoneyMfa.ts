@@ -158,10 +158,11 @@ export const useMoneyMfa = () => {
   }
 
   useEffect(() => {
-    if (isFlagEnabled && status === 'setting_up' && !activeMigration) {
+    // Resuming continues a started run, so it doesn't wait on the flag.
+    if (status === 'setting_up' && !activeMigration) {
       void migrate('resume');
     }
-  }, [isFlagEnabled, status]);
+  }, [status]);
 
   const showToast = useCallback(
     (labelKey: string) => {
