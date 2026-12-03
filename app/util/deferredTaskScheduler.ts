@@ -6,12 +6,11 @@ export interface DeferredTaskHandle {
 export const deferredTaskScheduler = {
   /** Returns a handle that cancels a task that has not started. */
   schedule(task: () => void): DeferredTaskHandle {
-    let immediateHandle: ReturnType<typeof setImmediate> | undefined;
-
-    immediateHandle = setImmediate(() => {
-      immediateHandle = undefined;
-      task();
-    });
+    let immediateHandle: ReturnType<typeof setImmediate> | undefined =
+      setImmediate(() => {
+        immediateHandle = undefined;
+        task();
+      });
 
     return {
       cancel: () => {

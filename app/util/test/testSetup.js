@@ -664,6 +664,8 @@ jest.mock('react-native/Libraries/Interaction/InteractionManager', () => {
   return { __esModule: true, default: manager, ...manager };
 });
 
+// Deferred side effects stay inert by default. Tests exercising them can
+// override schedule and invoke or capture its callback.
 jest.mock('../deferredTaskScheduler', () => ({
   deferredTaskScheduler: {
     schedule: jest.fn(() => ({ cancel: jest.fn() })),
