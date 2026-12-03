@@ -1,5 +1,5 @@
 // PROTOTYPE-DO-NOT-MERGE
-// Error scenarios: SLE-25 board rows 01-11 (see prototypeErrorScenarios.ts).
+// Error scenarios: SLE-25 board, retry rows 05-11 and final row 04 (see prototypeErrorScenarios.ts).
 // Reuses KP-23 (KalshiPrototypeStepUp) for row 05.
 import React, { useCallback } from 'react';
 import { ScrollView } from 'react-native';

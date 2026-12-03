@@ -1,11 +1,24 @@
 // PROTOTYPE-DO-NOT-MERGE
 /**
  * The KYC error scenarios from the SLE-25 failure-reasons board (Figma file
- * 6QSgmsL8pDFWqNd7of3cKr, board 77:497, v4 rows 01 to 11), with Ali
- * Forrest's copy (3 Dec 2026). Each entry bundles the George/Kalshi codes
- * that share one card, screen and next step. Where Ali gives different copy
- * per code (rows 06, 08 and 09), the row is split into one entry per code
- * (06a, 06b, ...), so the picker shows each variant.
+ * 6QSgmsL8pDFWqNd7of3cKr, board 77:497, v4), with Ali Forrest's copy
+ * (3 Dec 2026), mapped to how idOS reports results (George, 3 Dec):
+ *
+ * Fixable problems come back as status `retry` with a `retry_reason`. Only
+ * those 10 reasons drive the step-up (neutral) and fix-it (amber) entries,
+ * rows 05 to 11. A user gets about 3 retries (to be confirmed).
+ *
+ * `rejected` is final: the user can't fix it, only support or a Kalshi
+ * person can. Failure codes only arrive once the retries are used up, so
+ * every failure code maps to the one final entry, row 04, which never names
+ * the reason.
+ *
+ * Board rows 01 to 03 (document_invalid, document_expired, selfie_mismatch,
+ * liveness_failed, data_mismatch, match_failed, match_id_failed) were amber
+ * retry rows driven by failure codes; they are gone and those codes are part
+ * of row 04. Entries keep their board numbers; where Ali gives different copy
+ * per code (rows 06, 08 and 09) the row is split into one entry per code
+ * (06a, 06b, ...).
  *
  * Copy rules (Ali): "face scan", never "selfie", in anything a user reads
  * (stub titles and dev labels keep the code names); sentence case; periods
@@ -79,11 +92,8 @@ export interface PrototypeErrorScenario {
   stubs: readonly PrototypeErrorStub[];
 }
 
+/** Picker order: the retry entries, then the final one. */
 export const PROTOTYPE_ERROR_SCENARIO_IDS = [
-  '01',
-  '02',
-  '03',
-  '04',
   '05',
   '06a',
   '06b',
@@ -96,12 +106,16 @@ export const PROTOTYPE_ERROR_SCENARIO_IDS = [
   '09b',
   '10',
   '11',
+  '04',
 ] as const;
 
 export type PrototypeErrorScenarioId =
   (typeof PROTOTYPE_ERROR_SCENARIO_IDS)[number];
 
-/** Titles by tone (Ali). */
+/**
+ * Titles by tone (Ali): neutral for the four *_required step-ups, amber for
+ * the *_resubmit codes, invalid_phone, invalid_address and other.
+ */
 const NEUTRAL_TITLE = 'One more step to verify';
 const AMBER_TITLE = 'Let’s fix a few details';
 const FINAL_TITLE = 'We can’t verify your identity';
@@ -144,9 +158,13 @@ export const PROTOTYPE_ERROR_PUSH_COPY: Record<
 };
 
 /**
- * Checklist rows per code (Ali). Row 11 uses two of them; the rest are kept
- * so the copy lives in one place. EDD and "other" are left out (assumed
- * never combined with other fixes).
+ * Checklist rows per retry reason (Ali). Row 11 uses two of them; the rest
+ * are kept so the copy lives in one place. EDD and "other" are left out
+ * (assumed never combined with other fixes).
+ *
+ * Ali's lines for document_invalid, document_expired, selfie_mismatch,
+ * liveness_failed, data_mismatch and match_id_failed are dropped: those are
+ * failure codes, which are final and never shown to the user as a reason.
  */
 export const PROTOTYPE_ERROR_CHECKLIST_COPY: Record<
   string,
@@ -156,14 +174,6 @@ export const PROTOTYPE_ERROR_CHECKLIST_COPY: Record<
     title: 'Add a photo of your ID',
     description: 'Use a government-issued ID.',
   },
-  document_invalid: {
-    title: 'Use a different ID',
-    description: 'We can’t accept this ID. Use a valid government-issued ID.',
-  },
-  document_expired: {
-    title: 'Use an ID that’s still valid',
-    description: 'Your ID has expired.',
-  },
   document_resubmit: {
     title: 'Retake your ID photo',
     description: 'Show all four corners in good light.',
@@ -172,25 +182,9 @@ export const PROTOTYPE_ERROR_CHECKLIST_COPY: Record<
     title: 'Complete a face scan',
     description: 'We’ll match it to your ID.',
   },
-  selfie_mismatch: {
-    title: 'Redo your face scan',
-    description: 'Face the camera in good light.',
-  },
-  liveness_failed: {
-    title: 'Redo your face scan',
-    description: 'Follow the prompts on screen.',
-  },
   selfie_resubmit: {
     title: 'Redo your face scan',
     description: 'Face the camera in good light, without a hat or sunglasses.',
-  },
-  data_mismatch: {
-    title: 'Check your name and date of birth',
-    description: 'They need to match your ID exactly.',
-  },
-  match_id_failed: {
-    title: 'Check your name and date of birth',
-    description: 'They need to match your ID exactly.',
   },
   invalid_phone: { title: 'Check your phone number' },
   invalid_address: {
@@ -212,7 +206,15 @@ const checklistItem = (code: string): PrototypeErrorChecklistItem => ({
   ...PROTOTYPE_ERROR_CHECKLIST_COPY[code],
 });
 
+/** Every failure code: all final, all row 04, none shown to the user. */
 const FINAL_CODES = [
+  'document_invalid',
+  'document_expired',
+  'selfie_mismatch',
+  'liveness_failed',
+  'data_mismatch',
+  'match_failed',
+  'match_id_failed',
   'sanctions',
   'compliance',
   'age_restricted',
@@ -274,57 +276,16 @@ export const PROTOTYPE_ERROR_SCENARIOS: Record<
   PrototypeErrorScenarioId,
   PrototypeErrorScenario
 > = {
-  '01': entry({
-    id: '01',
-    title: 'Retry · ID problems',
-    tone: 'amber',
-    codes: ['document_invalid', 'document_expired'],
-    boardNode: '86:2540',
-    body: 'Use a valid government-issued ID to finish verifying.',
-    action: TRY_AGAIN,
-    stubs: [
-      {
-        title: 'Stub: KP21 ID and selfie (Sumsub), ID part',
-        code: 'document_invalid',
-      },
-    ],
-  }),
-  '02': entry({
-    id: '02',
-    title: 'Retry · Face scan problems',
-    tone: 'amber',
-    codes: ['selfie_mismatch', 'liveness_failed'],
-    boardNode: '86:2622',
-    body: 'Redo your face scan to finish verifying.',
-    action: REDO_FACE_SCAN,
-    stubs: [
-      {
-        title: 'Stub: KP21 ID and selfie (Sumsub), selfie part',
-        code: 'selfie_mismatch',
-      },
-    ],
-  }),
-  // Ali lists data_mismatch and match_id_failed; match_failed stays here until
-  // George says what it checks (face vs. details).
-  '03': entry({
-    id: '03',
-    title: 'Retry · Details problems',
-    tone: 'amber',
-    codes: ['data_mismatch', 'match_failed', 'match_id_failed'],
-    boardNode: '86:2704',
-    body: 'Your details don’t match your ID. Check them to finish verifying.',
-    action: CHECK_DETAILS,
-    stubs: [
-      { title: 'Stub: KP17 Your details (Sumsub)', code: 'data_mismatch' },
-    ],
-  }),
   '04': {
     id: '04',
-    title: 'Final, generic (V1)',
+    title: 'Final · Rejected, any failure code',
     tone: 'red',
     codes: FINAL_CODES,
     boardNode: '86:2786',
     card: { title: FINAL_CARD_TITLE, body: FINAL_BODY },
+    // Open question: George says support (or a Kalshi person) is the only
+    // way out of a rejection, but Ali's spec drops Contact support until a
+    // support route exists. Got it only, for now.
     screen: { title: FINAL_TITLE, body: FINAL_BODY, primary: 'Got it' },
     primaryAction: 'leave',
     stubs: [],

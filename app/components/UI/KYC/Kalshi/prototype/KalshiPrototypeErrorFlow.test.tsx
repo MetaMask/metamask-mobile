@@ -32,7 +32,7 @@ describe('KalshiPrototypeStatusCard with an error scenario', () => {
     const { getByTestId, getByText } = render(
       <KalshiPrototypeStatusCard
         state="getStarted"
-        errorScenario="01"
+        errorScenario="08a"
         onPress={onPress}
         onClose={onClose}
       />,
@@ -40,7 +40,7 @@ describe('KalshiPrototypeStatusCard with an error scenario', () => {
 
     expect(getByText('Let’s fix a few details')).toBeOnTheScreen();
     expect(
-      getByText('Use a valid government-issued ID to finish verifying.'),
+      getByText('Retake the photo of your ID to finish verifying.'),
     ).toBeOnTheScreen();
     expect(getByText('Try again')).toBeOnTheScreen();
     expect(
@@ -104,7 +104,7 @@ describe('KalshiPrototypeErrorScreen', () => {
     const onBack = jest.fn();
     const { getByTestId, getByText } = render(
       <KalshiPrototypeErrorScreen
-        errorScenario="01"
+        errorScenario="08a"
         onPrimary={onPrimary}
         onSecondary={onSecondary}
         onBack={onBack}
@@ -113,7 +113,7 @@ describe('KalshiPrototypeErrorScreen', () => {
 
     expect(getByText('Let’s fix a few details')).toBeOnTheScreen();
     expect(
-      getByText('Use a valid government-issued ID to finish verifying.'),
+      getByText('Retake the photo of your ID to finish verifying.'),
     ).toBeOnTheScreen();
     expect(getByText('Try again')).toBeOnTheScreen();
     expect(getByText('Not now')).toBeOnTheScreen();

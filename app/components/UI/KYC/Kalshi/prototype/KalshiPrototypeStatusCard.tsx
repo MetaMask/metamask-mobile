@@ -1,6 +1,6 @@
 // PROTOTYPE-DO-NOT-MERGE
 // Paper screens: KP-29, KP-31, KP-33 (see prototypeScreens.ts)
-// Error scenario cards: SLE-25 board rows 01-11 (see prototypeErrorScenarios.ts)
+// Error scenario cards: SLE-25 board, retry rows 05-11 and final row 04 (see prototypeErrorScenarios.ts)
 import React from 'react';
 import { Image, Linking } from 'react-native';
 import BannerCompact, {

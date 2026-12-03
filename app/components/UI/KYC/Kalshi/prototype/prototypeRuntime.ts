@@ -49,9 +49,10 @@ export interface PrototypeRuntimeState {
   /** Developer Options: the Sumsub launch fails, as `useLaunchSumSub` would. */
   failSumsubLaunch: boolean;
   /**
-   * An error scenario from the failure-reasons board (rows 01 to 11, with 06,
-   * 08 and 09 split by code). While set, the Predictions card and the flow
-   * show that entry instead of the script's state.
+   * An error scenario from the failure-reasons board (retry rows 05 to 11,
+   * with 06, 08 and 09 split by code, and the final row 04). While set, the
+   * Predictions card and the flow show that entry instead of the script's
+   * state.
    */
   errorScenario: PrototypeErrorScenarioId | null;
 }
