@@ -45,11 +45,6 @@
     "allNfts": {},
     "ignoredNfts": []
   },
-  "TokensController": {
-    "allTokens": {},
-    "allIgnoredTokens": {},
-    "allDetectedTokens": {}
-  },
   "DelegationController": {},
   "NetworkController": {
     "selectedNetworkClientId": "mainnet",
@@ -800,6 +795,9 @@
     "isUiOpen": false
   },
   "ComplianceController": {},
+  "VendorOnboardingController": {
+    "vendors": {}
+  },
   "KycController": {
     "email": null,
     "vendor": null,

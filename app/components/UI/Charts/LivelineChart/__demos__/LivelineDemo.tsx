@@ -209,7 +209,8 @@ const Row: React.FC<{ label: string; children: React.ReactNode }> = ({
   <Box className="mb-2">
     <Text
       variant={TextVariant.BodyXs}
-      twClassName="text-text-muted uppercase mb-1 tracking-widest"
+      // eslint-disable-next-line tailwindcss/no-custom-classname
+      className="tracking-widest mb-1 uppercase text-text-muted"
     >
       {label}
     </Text>

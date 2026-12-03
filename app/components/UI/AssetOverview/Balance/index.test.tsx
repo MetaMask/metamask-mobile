@@ -21,7 +21,12 @@ import { MOCK_VAULT_APY_AVERAGES } from '../../Stake/components/PoolStakingLearn
 import { TokenI } from '../../Tokens/types';
 import { NetworkBadgeSource } from './Balance';
 import renderWithProvider from '../../../../util/test/renderWithProvider';
+const mockUseLiveQuote = jest.fn();
+jest.mock('../../../../hooks/assets/market-stats', () => ({
+  useLiveQuote: (assetId: string | undefined) => mockUseLiveQuote(assetId),
+}));
 jest.mock('../../../../../locales/i18n', () => ({
+  locale: 'en-US',
   strings: (key: string) =>
     key === 'asset_overview.your_balance' ? 'Your balance' : key,
   I18nEvents: {
@@ -502,6 +507,61 @@ describe('Balance', () => {
       expect(queryByTestId('secondary-balance-test-id')).toBeNull();
       expect(queryByText(/\+.*%/)).toBeNull();
       expect(queryByText(/-.*%/)).toBeNull();
+    });
+  });
+
+  describe('streamed market stats', () => {
+    const caipAssetId =
+      'eip155:1/erc20:0x6b175474e89094c44da98b954eedeac495271d0f';
+
+    beforeEach(() => {
+      mockUseLiveQuote.mockReturnValue(undefined);
+    });
+
+    it('replaces the polled fiat amount and percent with the streamed quote', () => {
+      mockSelectPricePercentChange1d.mockReturnValue(-1.35);
+      mockUseLiveQuote.mockReturnValue({
+        price: 10,
+        pricePercentChange1d: -2.34,
+      });
+
+      const { getByText, queryByText } = render(
+        <Provider store={store}>
+          <Balance
+            asset={mockDAI}
+            mainBalance="$100"
+            balanceAmount={2}
+            fiatCurrency="usd"
+            marketStatsAssetId={caipAssetId}
+            secondaryBalance="2 DAI"
+          />
+        </Provider>,
+      );
+
+      expect(mockUseLiveQuote).toHaveBeenCalledWith(caipAssetId);
+      expect(getByText('$20.00')).toBeOnTheScreen();
+      expect(queryByText('$100')).not.toBeOnTheScreen();
+      expect(getByText('-2.34%')).toBeOnTheScreen();
+    });
+
+    it('keeps the polled values when no quote has streamed', () => {
+      mockSelectPricePercentChange1d.mockReturnValue(-1.35);
+
+      const { getByText } = render(
+        <Provider store={store}>
+          <Balance
+            asset={mockDAI}
+            mainBalance="$100"
+            balanceAmount={2}
+            fiatCurrency="usd"
+            marketStatsAssetId={caipAssetId}
+            secondaryBalance="2 DAI"
+          />
+        </Provider>,
+      );
+
+      expect(getByText('$100')).toBeOnTheScreen();
+      expect(getByText('-1.35%')).toBeOnTheScreen();
     });
   });
 

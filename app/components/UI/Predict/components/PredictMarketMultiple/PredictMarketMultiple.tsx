@@ -196,7 +196,7 @@ const PredictMarketMultiple: React.FC<PredictMarketMultipleProps> = ({
             <Box
               twClassName={`${isCarousel ? 'w-8 h-8' : 'w-10 h-10'} rounded-lg bg-muted overflow-hidden`}
             >
-              {market.image && (
+              {market.image ? (
                 <Box className="size-full">
                   <Image
                     source={{ uri: market.image }}
@@ -205,7 +205,7 @@ const PredictMarketMultiple: React.FC<PredictMarketMultipleProps> = ({
                     recyclingKey={market.image}
                   />
                 </Box>
-              )}
+              ) : null}
             </Box>
             <Box className="flex-1">
               <Text

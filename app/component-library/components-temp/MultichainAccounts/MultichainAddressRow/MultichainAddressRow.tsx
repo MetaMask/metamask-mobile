@@ -157,7 +157,7 @@ const MultichainAddressRow = ({
           {accountTypeLabel && (
             <Tag
               testID={MULTICHAIN_ADDRESS_ROW_ACCOUNT_TYPE_LABEL_TEST_ID}
-              twClassName="self-center"
+              className="self-center"
             >
               {accountTypeLabel}
             </Tag>

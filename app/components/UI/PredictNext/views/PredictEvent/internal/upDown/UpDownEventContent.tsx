@@ -23,6 +23,7 @@ import { usePredictOrderFlow } from '../../../PredictOrderFlow';
 import { StandardEventHeader } from '../EventHeaders';
 import { EventScreenChrome } from '../EventScreenChrome';
 import RulesBottomSheet from '../RulesBottomSheet';
+import { usePredictNextEventShare } from '../usePredictNextEventShare';
 import WindowSettlementSheet from '../WindowSettlementSheet';
 import { UpDownEventBody } from './UpDownEventBody';
 
@@ -72,6 +73,10 @@ export const UpDownEventContent = ({
 
   const handleRulesPress = useCallback(() => setIsRulesOpen(true), []);
   const handleRulesClose = useCallback(() => setIsRulesOpen(false), []);
+  const { handleSharePress } = usePredictNextEventShare({
+    venueId: liveEvent.venueId,
+    eventId: liveEvent.id,
+  });
   const handleSettlementInfoPress = useCallback(
     () => setIsSettlementInfoOpen(true),
     [],
@@ -131,6 +136,7 @@ export const UpDownEventContent = ({
             }}
             onBack={onBack}
             onRulesPress={eventRules ? handleRulesPress : undefined}
+            onSharePress={handleSharePress}
           />
         }
       >
