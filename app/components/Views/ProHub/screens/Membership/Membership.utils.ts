@@ -2,6 +2,7 @@ import {
   PAYMENT_TYPES,
   PRODUCT_TYPES,
   RECURRING_INTERVALS,
+  SUBSCRIPTION_STATUSES,
   type Currency,
   type Subscription,
 } from '@metamask/subscription-controller';
@@ -12,7 +13,10 @@ import {
   isMembershipPeriodEnded,
   isPeriodEndCancellationPending,
 } from '../../ProHub.utils';
-import { MEMBERSHIP_UNAVAILABLE_VALUE } from './Membership.constants';
+import {
+  MEMBERSHIP_UNAVAILABLE_VALUE,
+  MEMBERSHIP_VALUE_DEFAULT,
+} from './Membership.constants';
 
 /**
  * Locale key for the date row. A period that has already ended says
@@ -46,10 +50,11 @@ export interface MembershipPricing {
 
 export interface MembershipDetails {
   plan: string;
-  lifetimeEarnings: string;
+  membershipValue: string;
   total: string;
   totalOriginal?: string;
   savingsNote?: string;
+  trialLabel?: string;
   payingWith: string;
   renewsOn: string;
 }
@@ -112,23 +117,34 @@ const getAnnualSavings = (
     return {};
   }
 
-  const freeMonths = Math.round(savedAmount / plusPricing.monthly.amount);
-  if (freeMonths <= 0) {
-    return {};
-  }
-
-  const savingsKey =
-    freeMonths === 1
-      ? 'pro_hub.membership.months_on_us_one'
-      : 'pro_hub.membership.months_on_us_other';
-
   return {
     totalOriginal: formatSubscriptionFiat(
       originalAmount,
       plusPricing.monthly.currency,
     ),
-    savingsNote: strings(savingsKey, { count: freeMonths }),
+    savingsNote: strings('pro_hub.membership.saved_per_year', {
+      amount: formatSubscriptionFiat(savedAmount, plusPricing.monthly.currency),
+    }),
   };
+};
+
+/**
+ * Label for the free trial tag. Only a plan that is in its trial shows it.
+ *
+ * @param subscription - Active Money Account Plus subscription.
+ * @returns The trial label, or undefined when there is no trial.
+ */
+const getTrialLabel = (subscription: Subscription): string | undefined => {
+  if (
+    subscription.status !== SUBSCRIPTION_STATUSES.trialing ||
+    !subscription.trialPeriodDays
+  ) {
+    return undefined;
+  }
+
+  return strings('pro_subscription.plans.trial', {
+    days: subscription.trialPeriodDays,
+  });
 };
 
 /**
@@ -148,7 +164,7 @@ export const getMembershipDetails = (
   if (subscription === undefined) {
     return {
       plan: MEMBERSHIP_UNAVAILABLE_VALUE,
-      lifetimeEarnings: MEMBERSHIP_UNAVAILABLE_VALUE,
+      membershipValue: MEMBERSHIP_VALUE_DEFAULT,
       total: MEMBERSHIP_UNAVAILABLE_VALUE,
       payingWith: MEMBERSHIP_UNAVAILABLE_VALUE,
       renewsOn: MEMBERSHIP_UNAVAILABLE_VALUE,
@@ -180,10 +196,11 @@ export const getMembershipDetails = (
 
   return {
     plan: intervalLabel,
-    lifetimeEarnings: MEMBERSHIP_UNAVAILABLE_VALUE,
+    membershipValue: MEMBERSHIP_VALUE_DEFAULT,
     total,
     payingWith: formatPaymentMethod(subscription),
     renewsOn: formatRenewalDate(subscription, now),
+    trialLabel: getTrialLabel(subscription),
     ...annualSavings,
   };
 };
