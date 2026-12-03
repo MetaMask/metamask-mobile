@@ -1,4 +1,5 @@
-import { renderHook } from '@testing-library/react-native';
+import { act, renderHook } from '@testing-library/react-native';
+import type { AccelerometerSource } from '../utils/accelerometerReading';
 import {
   accelerationToPitch,
   accelerationToRoll,
@@ -33,12 +34,6 @@ jest.mock('react-native-device-info', () => ({
 const mockUseIsFocused = jest.fn();
 jest.mock('@react-navigation/native', () => ({
   useIsFocused: () => mockUseIsFocused(),
-}));
-
-const mockIsSimulatedTiltEnabled = jest.fn(() => false);
-jest.mock('../utils/simulatedTilt', () => ({
-  ...jest.requireActual('../utils/simulatedTilt'),
-  isSimulatedTiltEnabled: () => mockIsSimulatedTiltEnabled(),
 }));
 
 const TWO_GB = 2 * 1024 * 1024 * 1024;
@@ -730,53 +725,74 @@ describe('useDeviceOrientation', () => {
     expect(() => mockSubscribe.mock.calls[0][0].error()).not.toThrow();
   });
 
-  describe('simulated tilt', () => {
-    beforeEach(() => {
-      jest.useFakeTimers();
-    });
-
-    afterEach(() => {
-      jest.useRealTimers();
-      mockIsSimulatedTiltEnabled.mockReturnValue(false);
-    });
-
-    it('emits nothing after a sensor error when the simulation is off', () => {
-      const onOrientation = jest.fn();
-      renderHook(() => useDeviceOrientation(onOrientation, { enabled: true }));
-
-      mockSubscribe.mock.calls[0][0].error();
-      jest.advanceTimersByTime(3000);
-
-      expect(onOrientation).not.toHaveBeenCalled();
-    });
-
-    it('emits a swaying roll after a sensor error when the simulation is on', () => {
-      mockIsSimulatedTiltEnabled.mockReturnValue(true);
-      const onOrientation = jest.fn();
-      renderHook(() => useDeviceOrientation(onOrientation, { enabled: true }));
-
-      mockSubscribe.mock.calls[0][0].error();
-      jest.advanceTimersByTime(6000);
-
-      const rolls = onOrientation.mock.calls.map(([x]) => x);
-      expect(Math.max(...rolls)).toBeGreaterThan(0.05);
-      expect(Math.min(...rolls)).toBeLessThan(-0.05);
-    });
-
-    it('stops the simulation on unmount', () => {
-      mockIsSimulatedTiltEnabled.mockReturnValue(true);
-      const onOrientation = jest.fn();
-      const { unmount } = renderHook(() =>
-        useDeviceOrientation(onOrientation, { enabled: true }),
+  describe('injected accelerometer', () => {
+    const createFakeSource = () => {
+      const unsubscribe = jest.fn();
+      const subscribe = jest.fn(
+        (_observer: Parameters<AccelerometerSource['subscribe']>[0]) => ({
+          unsubscribe,
+        }),
       );
-      mockSubscribe.mock.calls[0][0].error();
-      jest.advanceTimersByTime(500);
+      return { source: { subscribe }, subscribe, unsubscribe };
+    };
+
+    it('subscribes to the injected source instead of the device sensor', () => {
+      const { source, subscribe } = createFakeSource();
+
+      renderHook(() =>
+        useDeviceOrientation(jest.fn(), {
+          enabled: true,
+          accelerometer: source,
+        }),
+      );
+
+      expect(subscribe).toHaveBeenCalledTimes(1);
+      expect(mockSubscribe).not.toHaveBeenCalled();
+    });
+
+    it('reports readings pushed by the injected source', () => {
+      const { source, subscribe } = createFakeSource();
+      const onOrientation = jest.fn();
+      renderHook(() =>
+        useDeviceOrientation(onOrientation, {
+          enabled: true,
+          accelerometer: source,
+        }),
+      );
+
+      act(() => {
+        subscribe.mock.calls[0][0].next({ x: 0, y: 0, z: 1 });
+      });
+
+      expect(onOrientation).toHaveBeenCalledTimes(1);
+    });
+
+    it('unsubscribes from the injected source on unmount', () => {
+      const { source, unsubscribe } = createFakeSource();
+      const { unmount } = renderHook(() =>
+        useDeviceOrientation(jest.fn(), {
+          enabled: true,
+          accelerometer: source,
+        }),
+      );
 
       unmount();
-      onOrientation.mockClear();
-      jest.advanceTimersByTime(3000);
 
-      expect(onOrientation).not.toHaveBeenCalled();
+      expect(unsubscribe).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not throw when the injected source reports an error', () => {
+      const { source, subscribe } = createFakeSource();
+      renderHook(() =>
+        useDeviceOrientation(jest.fn(), {
+          enabled: true,
+          accelerometer: source,
+        }),
+      );
+
+      expect(() =>
+        subscribe.mock.calls[0][0].error?.(new Error('x')),
+      ).not.toThrow();
     });
   });
 
