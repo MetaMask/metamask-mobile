@@ -79,6 +79,22 @@ describe('VbaSplash', () => {
     expect(onGetStarted).not.toHaveBeenCalled();
   });
 
+  it('shows a peach spinner on Get started while loading', () => {
+    const { getByTestId } = renderSplash({ isLoading: true });
+
+    expect(getByTestId(VbaSplashSelectorsIDs.CTA_SPINNER)).toHaveStyle({
+      color: VBA_SPLASH_THEME.buttonText,
+    });
+  });
+
+  it('shows no spinner when not loading', () => {
+    const { queryByTestId } = renderSplash({});
+
+    expect(
+      queryByTestId(VbaSplashSelectorsIDs.CTA_SPINNER),
+    ).not.toBeOnTheScreen();
+  });
+
   it('renders the content when Reduce Motion is on', () => {
     mockUseReduceMotionState.mockReturnValue(true);
 

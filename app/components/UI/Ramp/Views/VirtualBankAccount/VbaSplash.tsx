@@ -68,8 +68,9 @@ const styles = StyleSheet.create({
     lineHeight: 24,
   },
   // Full screen width (cancels the content padding) and all the free height
-  // between the text and the buttons. Nothing clips it, so art that sits past
-  // the artboard edge, such as the euro coin, is drawn.
+  // between the text and the buttons. No view here clips the art, but the
+  // current .riv still clips its own content to the 658x370 artboard, which
+  // cuts the euro coin flat at the bottom until the designer's new file lands.
   artworkContainer: {
     flex: 1,
     alignSelf: 'stretch',
@@ -103,6 +104,14 @@ const GRADIENT_COLORS = [
 ];
 const GRADIENT_START = { x: 0.5, y: 0 };
 const GRADIENT_END = { x: 0.5, y: 1 };
+// The spinner defaults to the dark icon color, which disappears on the dark
+// pill, so it takes the button text color.
+const SPINNER_PROPS = {
+  spinnerIconProps: {
+    twClassName: `text-[${VBA_SPLASH_THEME.buttonText}]`,
+    testID: VbaSplashSelectorsIDs.CTA_SPINNER,
+  },
+};
 
 /**
  * Fade and rise for one step of the stagger. `scale` also grows the title
@@ -311,6 +320,7 @@ const VbaSplash = ({
               fontWeight: FontWeight.Medium,
               style: styles.buttonText,
             }}
+            spinnerProps={SPINNER_PROPS}
             onPress={onGetStarted}
             testID={VbaSplashSelectorsIDs.CTA_BUTTON}
           >

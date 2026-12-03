@@ -292,6 +292,7 @@ describe('VbaOnboardingLoading', () => {
 
       fireEvent.press(getByTestId(VbaSplashSelectorsIDs.CTA_BUTTON));
       expect(mockNavigateToDestination).not.toHaveBeenCalled();
+      expect(getByTestId(VbaSplashSelectorsIDs.CTA_SPINNER)).toBeOnTheScreen();
 
       resolvePending(readyVendorTerms);
 
