@@ -3,6 +3,7 @@ import { fireEvent, render } from '@testing-library/react-native';
 import VbaSplash from './VbaSplash';
 import { VbaSplashSelectorsIDs } from './VbaSplash.testIds';
 import { VBA_SPLASH_THEME } from './vbaSplashTheme';
+import { strings } from '../../../../../../locales/i18n';
 import { useReduceMotionState } from '../../../Money/hooks/useReduceMotion';
 
 jest.mock('../../../Money/hooks/useReduceMotion');
@@ -50,12 +51,14 @@ describe('VbaSplash', () => {
   });
 
   it('uses the design colors for the pill and Not now', () => {
-    const { getByTestId } = renderSplash({});
+    const { getByTestId, getByText } = renderSplash({});
 
     expect(getByTestId(VbaSplashSelectorsIDs.CTA_BUTTON)).toHaveStyle({
       backgroundColor: VBA_SPLASH_THEME.buttonBackground,
-      borderRadius: 28,
     });
+    expect(
+      getByText(strings('virtual_bank_account.splash.dismiss')),
+    ).toHaveStyle({ color: VBA_SPLASH_THEME.secondaryText });
   });
 
   it('calls onGetStarted and onNotNow from the buttons', () => {

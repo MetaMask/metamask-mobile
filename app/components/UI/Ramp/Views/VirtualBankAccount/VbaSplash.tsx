@@ -1,11 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import {
-  StatusBar,
-  StyleSheet,
-  TouchableOpacity,
-  useWindowDimensions,
-  View,
-} from 'react-native';
+import { StatusBar, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import LinearGradient from 'react-native-linear-gradient';
 import Animated, {
@@ -20,8 +14,11 @@ import Animated, {
 } from 'react-native-reanimated';
 import {
   Box,
+  Button,
   ButtonBase,
   ButtonBaseSize,
+  ButtonSize,
+  ButtonVariant,
   FontWeight,
   Text,
   TextVariant,
@@ -92,18 +89,8 @@ const styles = StyleSheet.create({
   heroOffset: { transform: [{ translateY: -24 }] },
   footer: { paddingHorizontal: 16, paddingTop: 8 },
   buttonContainer: { width: '100%' },
-  button: {
-    borderRadius: 28,
-    backgroundColor: VBA_SPLASH_THEME.buttonBackground,
-  },
+  button: { backgroundColor: VBA_SPLASH_THEME.buttonBackground },
   buttonText: { color: VBA_SPLASH_THEME.buttonText },
-  notNowButton: {
-    width: '100%',
-    height: 40,
-    marginTop: 8,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   notNowText: { color: VBA_SPLASH_THEME.secondaryText },
 });
 
@@ -335,20 +322,17 @@ const VbaSplash = ({
           >
             {strings('virtual_bank_account.splash.cta')}
           </ButtonBase>
-          <TouchableOpacity
-            accessibilityRole="button"
+          <Button
+            variant={ButtonVariant.Tertiary}
+            size={ButtonSize.Md}
+            isFullWidth
+            twClassName="mt-2"
+            textProps={{ style: styles.notNowText }}
             onPress={onNotNow}
-            style={styles.notNowButton}
             testID={VbaSplashSelectorsIDs.DISMISS_BUTTON}
           >
-            <Text
-              variant={TextVariant.BodyMd}
-              fontWeight={FontWeight.Medium}
-              style={styles.notNowText}
-            >
-              {strings('virtual_bank_account.splash.dismiss')}
-            </Text>
-          </TouchableOpacity>
+            {strings('virtual_bank_account.splash.dismiss')}
+          </Button>
         </Animated.View>
       </Box>
     </LinearGradient>

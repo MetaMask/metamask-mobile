@@ -12,9 +12,13 @@ export const VBA_SPLASH_THEME = {
   /** Peach title and body. */
   title: '#F4AA87',
   body: '#F4AA87',
-  /** Dark pill with peach text, and dark text for Not now. */
+  /** Dark pill with peach text. */
   buttonBackground: '#5E1D0B',
   buttonText: '#F4AA87',
-  secondaryText: '#5E1D0B',
+  /**
+   * Not now. Deeper than the pill so 16px text keeps 4.5:1 contrast on the
+   * orange end of the gradient, where #5E1D0B falls to about 3.6:1.
+   */
+  secondaryText: '#330E04',
 } as const;
 /* eslint-enable @metamask/design-tokens/color-no-hex */
