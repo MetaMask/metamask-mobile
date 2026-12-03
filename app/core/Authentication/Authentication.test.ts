@@ -6584,6 +6584,25 @@ describe('Authentication', () => {
     });
 
     describe('Unlock To Homepage Ready stages', () => {
+      // `syncSeedlessPasswordIfNeeded` only runs the password check for users
+      // in the seedless login flow.
+      const mockSeedlessLoginFlow = () => {
+        jest.spyOn(ReduxService, 'store', 'get').mockReturnValue({
+          getState: () => ({
+            user: { existingUser: true },
+            security: { allowLoginWithRememberMe: false },
+            engine: {
+              backgroundState: {
+                SeedlessOnboardingController: {
+                  vault: 'encrypted-seedless-vault',
+                },
+              },
+            },
+          }),
+          dispatch: mockDispatch,
+        } as unknown as ReduxStore);
+      };
+
       beforeEach(() => {
         mockStartUnlockStage.mockClear();
         mockRecordUnlockStage.mockClear();
@@ -6652,6 +6671,7 @@ describe('Authentication', () => {
       });
 
       it('records the seedless password check from the timings it filled in', async () => {
+        mockSeedlessLoginFlow();
         jest
           .spyOn(Authentication, 'checkIsSeedlessPasswordOutdated')
           .mockImplementationOnce(async ({ timings } = {}) => {
@@ -6672,11 +6692,17 @@ describe('Authentication', () => {
       });
 
       it('times the password sync of an outdated seedless password before the vault unlock', async () => {
+        mockSeedlessLoginFlow();
         jest
           .spyOn(Authentication, 'checkIsSeedlessPasswordOutdated')
           .mockResolvedValueOnce(true);
         const syncSpy = jest
-          .spyOn(Authentication, 'syncPasswordAndUnlockWallet')
+          .spyOn(
+            jest.requireActual<typeof import('./seedlessPasswordSync')>(
+              './seedlessPasswordSync',
+            ),
+            'syncPasswordAndUnlockWallet',
+          )
           .mockResolvedValueOnce();
         const authTypeSpy = jest.spyOn(
           Authentication,
