@@ -33,10 +33,17 @@ import {
   playSelection,
 } from '../../../../../util/haptics';
 import type { TokenPrice } from '../../../../hooks/useTokenHistoricalPrices';
+import PriceAxis, {
+  generatePriceTicks,
+  getPriceAxisWidth,
+  type PriceAxisLevel,
+  type PriceTicks,
+} from '../../../../UI/Charts/PriceAxis';
 import {
   buildChartScale,
   buildLinePath,
   buildLinePoints,
+  buildValueDomain,
   findNearestMarkerIndex,
   measurePolylineLength,
 } from '../utils/chartGeometry';
@@ -51,6 +58,9 @@ const CHART_INSET_BOTTOM = 24;
 const LINE_WIDTH = 2;
 const CHART_HORIZONTAL_INSET = 16;
 const MARKER_SIZE = 16;
+/** Sheet-colored ring drawn outside the disc so the icon stays 16px. */
+const MARKER_OUTLINE_WIDTH = 2;
+const MARKER_OUTLINE_SIZE = MARKER_SIZE + MARKER_OUTLINE_WIDTH * 2;
 const MARKER_HIT_SLOP = 16;
 /** Space between the marker edge and the active ring. */
 const MARKER_RING_GAP = 2;
@@ -60,12 +70,24 @@ const MARKER_RING_SIZE =
 /** Space between the active ring's outer edge and the tooltip. */
 const TOOLTIP_GAP = 8;
 const TOOLTIP_EDGE_INSET = 8;
+/** Space between the line's end and the price labels. */
+const AXIS_PLOT_GAP = 8;
 
 const AnimatedPath = Animated.createAnimatedComponent(Path);
 
 /** Full-height band between two x positions, for the scrub clip paths. */
 const rectPath = (fromX: number, toX: number, height: number): string =>
   `M${fromX},0 H${Math.max(toX, fromX)} V${height} H${fromX} Z`;
+
+export interface PositionSheetChartAxis {
+  /**
+   * Turns a price into the value the labels show: market cap per unit of
+   * price in market-cap mode, else 1. Ticks are rounded in that unit.
+   */
+  multiplier: number;
+  /** Formats a tick in the header's style. */
+  formatLabel: (value: number, ticks: PriceTicks) => string;
+}
 
 export interface PositionSheetChartProps {
   prices: TokenPrice[];
@@ -81,6 +103,8 @@ export interface PositionSheetChartProps {
   onScrub: (point: TokenPrice | null) => void;
   /** Plot height. Defaults to `POSITION_SHEET_CHART_HEIGHT`. */
   height?: number;
+  /** Price labels on the right. Omit to draw the line full width. */
+  axis?: PositionSheetChartAxis;
 }
 
 /**
@@ -99,6 +123,7 @@ const PositionSheetChart = ({
   overlayStyle,
   onScrub,
   height = POSITION_SHEET_CHART_HEIGHT,
+  axis,
 }: PositionSheetChartProps) => {
   const tw = useTailwind();
   const { colors } = useTheme();
@@ -112,6 +137,31 @@ const PositionSheetChart = ({
   } | null>(null);
 
   const values = useMemo(() => prices.map((point) => point[1]), [prices]);
+
+  // Ticks are round in the unit the labels show (price or market cap), then
+  // mapped back to price so they sit on the line's y scale.
+  const axisLevels = useMemo((): PriceAxisLevel[] => {
+    if (!axis || values.length < 2) return [];
+    const domain = buildValueDomain(values);
+    const multiplier =
+      Number.isFinite(axis.multiplier) && axis.multiplier > 0
+        ? axis.multiplier
+        : 1;
+    if (!domain) return [];
+    const ticks = generatePriceTicks(
+      domain.min * multiplier,
+      domain.max * multiplier,
+    );
+    return ticks.values
+      .filter((value) => value > 0)
+      .map((value) => ({
+        value: value / multiplier,
+        label: axis.formatLabel(value, ticks),
+      }));
+  }, [axis, values]);
+  const axisInset =
+    axisLevels.length > 0 ? getPriceAxisWidth(axisLevels) + AXIS_PLOT_GAP : 0;
+
   const scale = useMemo(
     () =>
       buildChartScale({
@@ -121,9 +171,10 @@ const PositionSheetChart = ({
           height,
           insetTop: CHART_INSET_TOP,
           insetBottom: CHART_INSET_BOTTOM,
+          insetRight: axisInset,
         },
       }),
-    [values, width, height],
+    [values, width, height, axisInset],
   );
 
   const points = useMemo(
@@ -252,7 +303,7 @@ const PositionSheetChart = ({
         <Text
           variant={TextVariant.BodySm}
           fontWeight={FontWeight.Medium}
-          twClassName={
+          className={
             activeMarker.isValuePositive
               ? 'text-success-default'
               : 'text-error-default'
@@ -317,6 +368,7 @@ const PositionSheetChart = ({
               <Path d={rectPath(scrubX, width, height)} />
             </ClipPath>
           </Defs>
+          <PriceAxis levels={axisLevels} y={scale.toY} width={width} />
           <AnimatedPath
             d={linePath}
             stroke={lineColor}
@@ -390,6 +442,20 @@ const PositionSheetChart = ({
                   />
                 ) : null}
                 <View
+                  pointerEvents="none"
+                  testID={`${PositionDetailsSheetSelectorsIDs.CHART_MARKER}-outline-${marker.id}`}
+                  style={[
+                    tw.style('absolute rounded-full'),
+                    {
+                      width: MARKER_OUTLINE_SIZE,
+                      height: MARKER_OUTLINE_SIZE,
+                      backgroundColor: colors.background.elevated1,
+                      left: markerXs[index] - MARKER_OUTLINE_SIZE / 2,
+                      top: point.y - MARKER_OUTLINE_SIZE / 2,
+                    },
+                  ]}
+                />
+                <View
                   testID={`${PositionDetailsSheetSelectorsIDs.CHART_MARKER}-${marker.id}`}
                   style={[
                     tw.style(
@@ -435,7 +501,9 @@ const PositionSheetChart = ({
         <Box
           flexDirection={BoxFlexDirection.Row}
           justifyContent={BoxJustifyContent.Between}
-          twClassName="px-4 pb-2"
+          className="px-4 pb-2"
+          // The last time label ends where the line ends, not under the prices.
+          style={axisInset > 0 ? { paddingRight: axisInset } : undefined}
         >
           {timeAxisLabels.map((label, index) => (
             <Text

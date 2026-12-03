@@ -50,7 +50,6 @@ const BenefitsPreview = () => {
   };
 
   const hasBenefits = benefits.length > 0;
-  const topBenefits = benefits.slice(0, 3);
   const { width: screenWidth } = useWindowDimensions();
 
   // Snapping on the card pitch alone would need a viewport of 242px or less
@@ -59,7 +58,7 @@ const BenefitsPreview = () => {
   // the last flush-left, and the last one flush-right with its neighbour
   // peeking in, matching EarnRewardsPreview.
   const snapOffsets = useMemo(() => {
-    const count = topBenefits.length;
+    const count = benefits.length;
     const contentWidth =
       CAROUSEL_EDGE_PADDING * 2 +
       count * BENEFIT_PREVIEW_CARD_WIDTH +
@@ -72,7 +71,7 @@ const BenefitsPreview = () => {
         ? maxScroll
         : Math.min(index * BENEFIT_CARD_PITCH, maxScroll),
     );
-  }, [topBenefits.length, screenWidth]);
+  }, [benefits.length, screenWidth]);
 
   // Disable presses only while the user is actively dragging the carousel.
   // Momentum is left out on purpose: a tap during deceleration still
@@ -112,7 +111,7 @@ const BenefitsPreview = () => {
         <Box
           flexDirection={BoxFlexDirection.Row}
           justifyContent={BoxJustifyContent.End}
-          twClassName="grow"
+          className="grow"
         >
           {benefitsCountBadge}
         </Box>
@@ -135,7 +134,7 @@ const BenefitsPreview = () => {
       contentContainerStyle={tw.style('gap-3 px-4')}
       testID={REWARDS_VIEW_SELECTORS.TOP_BENEFIT_DETAILS}
     >
-      {topBenefits.map((benefit) => (
+      {benefits.map((benefit) => (
         <BenefitCard
           key={benefit.id}
           benefit={benefit}
@@ -145,7 +144,7 @@ const BenefitsPreview = () => {
       ))}
     </ScrollView>
   ) : (
-    <Box twClassName="px-4">
+    <Box className="px-4">
       <BenefitEmptyList />
     </Box>
   );
@@ -156,11 +155,11 @@ const BenefitsPreview = () => {
       {/* paddingTop matches the Home tab, where sections pair SectionHeader
           with a pt-3 content box. The carousel is full-bleed, so horizontal
           padding lives on the scroll content instead of this box. */}
-      <Box paddingTop={3} twClassName="pb-6">
+      <Box paddingTop={3} className="pb-6">
         {isLoading ? (
           <Box
             flexDirection={BoxFlexDirection.Row}
-            twClassName="gap-3 px-4"
+            className="gap-3 px-4"
             testID={REWARDS_VIEW_SELECTORS.TOP_BENEFIT_SKELETON}
           >
             {[0, 1].map((index) => (

@@ -3,7 +3,6 @@ import { Image, Linking } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import {
   BottomSheet,
-  BottomSheetHeader,
   Box,
   Button,
   ButtonSize,
@@ -23,11 +22,14 @@ import ApplePayHandGraphic from '../ApplePayHandGraphic';
 import marksLight from '../../Views/ApplePayConfirmation/assets/marks-light.png';
 import marksDark from '../../Views/ApplePayConfirmation/assets/marks-dark.png';
 import { ApplePayUsageSheetSelectors } from './ApplePayUsageSheet.testIds';
+import BottomSheetHeaderGlass from '../../../../../component-library/components-temp/BottomSheetHeaderGlass';
+import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagController/glassHeaders';
 
 const MARKS_WIDTH = 141;
 const MARKS_ASPECT_RATIO = 465 / 129;
 
 const ApplePayUsageSheet = () => {
+  const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const sheetRef = useRef<BottomSheetRef>(null);
   const navigation = useNavigation<AppNavigationProp>();
   const { themeAppearance } = useTheme();
@@ -53,7 +55,8 @@ const ApplePayUsageSheet = () => {
       testID={ApplePayUsageSheetSelectors.CONTAINER}
       keyboardAvoidingViewEnabled={false}
     >
-      <BottomSheetHeader
+      <BottomSheetHeaderGlass
+        isGlass={isGlassHeader}
         onClose={handleClose}
         closeButtonProps={{
           testID: ApplePayUsageSheetSelectors.CLOSE_BUTTON,
@@ -61,14 +64,14 @@ const ApplePayUsageSheet = () => {
       >
         <Text
           variant={TextVariant.HeadingSm}
-          twClassName="text-center"
+          className="text-center"
           testID={ApplePayUsageSheetSelectors.TITLE}
         >
           {strings('card.apple_pay_usage.title')}
         </Text>
-      </BottomSheetHeader>
-      <Box twClassName="items-center px-4 pb-4">
-        <Box twClassName="mt-2 w-full">
+      </BottomSheetHeaderGlass>
+      <Box className="items-center px-4 pb-4">
+        <Box className="mt-2 w-full">
           <ApplePayHandGraphic
             testID={ApplePayUsageSheetSelectors.GRAPHIC}
             imageTestID={ApplePayUsageSheetSelectors.HAND}
@@ -76,19 +79,19 @@ const ApplePayUsageSheet = () => {
         </Box>
         <Text
           variant={TextVariant.BodyMd}
-          twClassName="mt-4 text-center text-text-alternative"
+          className="mt-4 text-center text-text-alternative"
           testID={ApplePayUsageSheetSelectors.INSTRUCTIONS}
         >
           {strings('card.apple_pay_usage.instructions')}
         </Text>
         <Text
           variant={TextVariant.BodyMd}
-          twClassName="mt-3 text-center text-text-alternative"
+          className="mt-3 text-center text-text-alternative"
           testID={ApplePayUsageSheetSelectors.MARKS_COPY}
         >
           {strings('card.apple_pay_usage.marks')}
         </Text>
-        <Box twClassName="mt-4">
+        <Box className="mt-4">
           <Image
             source={isDark ? marksDark : marksLight}
             resizeMode="contain"
@@ -106,13 +109,13 @@ const ApplePayUsageSheet = () => {
         </Box>
         <TextButton
           variant={TextVariant.BodySm}
-          twClassName="mt-6"
+          className="mt-6"
           onPress={handleLearnMore}
           testID={ApplePayUsageSheetSelectors.LEARN_MORE_BUTTON}
         >
           {strings('card.apple_pay_usage.learn_more')}
         </TextButton>
-        <Box twClassName="mt-4 w-full">
+        <Box className="mt-4 w-full">
           <Button
             variant={ButtonVariant.Primary}
             size={ButtonSize.Lg}

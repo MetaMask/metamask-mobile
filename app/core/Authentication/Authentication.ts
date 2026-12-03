@@ -15,8 +15,6 @@ import {
   logOut,
   passwordSet,
   setExistingUser,
-  setIsConnectionRemoved,
-  setMoneyOnboardingSeen,
   setMoneySplashSeen,
 } from '../../actions/user';
 import {
@@ -39,7 +37,6 @@ import Routes from '../../constants/navigation/Routes';
 import {
   TraceName,
   TraceOperation,
-  TraceContext,
   trace,
   endTrace,
   getTraceContext,
@@ -53,7 +50,6 @@ import { selectExistingUser } from '../../reducers/user/selectors';
 import { wordlist } from '@metamask/scure-bip39/dist/wordlists/english';
 import { uint8ArrayToMnemonic } from '../../util/mnemonic';
 import Logger from '../../util/Logger';
-import { signOutCardAfterPasswordChange } from '../signOutCardAfterPasswordChange';
 import { clearAllVaultBackups } from '../BackupVault/backupVault';
 import { setBrazeResetInProgress } from '../Braze/resetInProgress';
 import { cancelBulkLink } from '../../store/sagas/rewardsBulkLinkAccountGroups';
@@ -72,10 +68,6 @@ import {
 import { selectSeedlessOnboardingLoginFlow } from '../../selectors/seedlessOnboardingController';
 import { selectAnalyticsId } from '../../selectors/analyticsController';
 import { selectCompletedOnboarding } from '../../selectors/onboarding';
-import {
-  SeedlessOnboardingControllerError,
-  SeedlessOnboardingControllerErrorType,
-} from '../Engine/controllers/seedless-onboarding-controller/error';
 import { add0x, bytesToHex, hexToBytes, remove0x } from '@metamask/utils';
 import { getTraceTags } from '../../util/sentry/tags';
 import { toChecksumHexAddress } from '@metamask/controller-utils';
@@ -117,9 +109,11 @@ import { IconName } from '@metamask/design-system-react-native';
 import { containsErrorMessage } from '../../util/errorHandling';
 import { ensureError } from '../../util/errorUtils';
 import { captureException } from '@sentry/react-native';
+import type { Span } from '@sentry/core';
 import { captureExceptionForced } from '../../util/sentry/utils';
 import { navigateToPostUnlockHome } from '../DeeplinkManager/utils/startupDeeplinkNavigation';
 import { clearBrazeUser } from '../Braze';
+import { clearMoneyMfaDeviceState } from '../../lib/Money/mfa/clearMoneyMfaDeviceState';
 import { cancelDeeplinkNavigatedTrace } from '../Performance/DeeplinkPerformance';
 import {
   clearUnlockAppStartType,
@@ -140,6 +134,17 @@ import {
   noteStartupCredentialRequest,
   noteStartupSeedlessPrecheck,
 } from '../Performance/startupStageSpans';
+import {
+  checkAndShowSeedlessPasswordOutdatedModal,
+  checkIsSeedlessPasswordOutdated,
+  syncKeyringEncryptionKey,
+  syncPasswordAndUnlockWallet,
+  type SeedlessPasswordCheckTimings,
+} from './seedlessPasswordSync';
+export type {
+  CheckIsSeedlessPasswordOutdatedOptions,
+  SeedlessPasswordCheckTimings,
+} from './seedlessPasswordSync';
 
 type Incident1745IdentifySource =
   | 'rehydrateSeedPhrase'
@@ -288,21 +293,6 @@ export interface AuthData {
   currentAuthType: AUTHENTICATION_TYPE; //Enum used to show type for authentication
   availableBiometryType?: BIOMETRY_TYPE;
   oauth2Login?: boolean;
-}
-
-/** `performance.now()` around the controller check; unset when the user is not seedless. */
-export interface SeedlessPasswordCheckTimings {
-  startedAt?: number;
-  endedAt?: number;
-}
-
-export interface CheckIsSeedlessPasswordOutdatedOptions {
-  /** When true, bypasses SeedlessOnboardingController password-outdated cache. Default: true */
-  skipCache?: boolean;
-  /** When true, failed controller checks are reported to Sentry via {@link Logger.error}. Default: false */
-  captureSentryError?: boolean;
-  /** Filled in as the check runs. */
-  timings?: SeedlessPasswordCheckTimings;
 }
 
 class AuthenticationService {
@@ -599,6 +589,7 @@ class AuthenticationService {
     if (selectSeedlessOnboardingLoginFlow(ReduxService.store.getState())) {
       // Sign out and re-arm profile/social pairing for the next wallet.
       Engine.context.AuthenticationController.clearState();
+      Engine.context.MfaRecoveryController.clearState();
       await SeedlessOnboardingController.clearState();
     }
     await this.resetPassword();
@@ -945,7 +936,7 @@ class AuthenticationService {
         authType,
         deviceAuthRequiresSettings,
       };
-    } catch (error) {
+    } catch {
       // On error, default to no capabilities
       return {
         isBiometricsAvailable: false,
@@ -992,7 +983,7 @@ class AuthenticationService {
       authPreference?: AuthData;
       onBeforeNavigate?: () => Promise<void>;
       navigationBehavior?: 'default' | 'preserve';
-      parentContext?: TraceContext;
+      parentContext?: Span;
     } = {
       password: undefined,
       authPreference: undefined,
@@ -1044,25 +1035,16 @@ class AuthenticationService {
             await this.rehydrateSeedPhrase(passwordToUse, parentContext);
             stopSeedlessRehydrate();
             fallbackToPassword = true;
-          } else if (
-            await this.checkIsSeedlessPasswordOutdated({
-              skipCache: false,
-              captureSentryError: true,
-              timings: seedlessCheckTimings,
-            })
-          ) {
-            const stopSeedlessPasswordSync = startUnlockStage(
-              'seedless_password_sync',
-            );
-            // If seedless flow completed && seedless password is outdated, sync the password and unlock the wallet
-            await this.syncPasswordAndUnlockWallet(passwordToUse);
-            // try to enable biometric/passcode as default
-            authPreference = await this.componentAuthenticationType(
-              true,
-              false,
-            );
-            stopSeedlessPasswordSync();
-            fallbackToPassword = true;
+          } else {
+            const syncedAuthPreference =
+              await this.syncSeedlessPasswordIfNeeded(
+                passwordToUse,
+                seedlessCheckTimings,
+              );
+            if (syncedAuthPreference) {
+              authPreference = syncedAuthPreference;
+              fallbackToPassword = true;
+            }
           }
           recordUnlockStage(
             'seedless_password_check',
@@ -1345,7 +1327,7 @@ class AuthenticationService {
         });
       }
 
-      await this.syncKeyringEncryptionKey();
+      await syncKeyringEncryptionKey();
 
       // New users already have dataType set on their secrets during creation,
       // so we mark the migration as complete to prevent it from running
@@ -1362,6 +1344,8 @@ class AuthenticationService {
       // Must run before the temporary vault unlocks so pairing/sync cannot
       // attach that wallet to the previous profile.
       Engine.context.AuthenticationController.clearState();
+      // Drop the previous profile's recovery lease and pending mutation.
+      Engine.context.MfaRecoveryController.clearState();
 
       // Disable automatic vault backups during OAuth error recovery
       EngineClass.disableAutomaticVaultBackup = true;
@@ -1375,7 +1359,7 @@ class AuthenticationService {
         EngineClass.disableAutomaticVaultBackup = false;
       }
 
-      SeedlessOnboardingController.clearState();
+      await SeedlessOnboardingController.clearState();
       throw error;
     }
   };
@@ -1543,12 +1527,14 @@ class AuthenticationService {
       shouldSelectAccount: true,
     },
   ): Promise<boolean> => {
-    const isPasswordOutdated = await this.checkIsSeedlessPasswordOutdated({
-      skipCache: true,
-      captureSentryError: true,
-    });
-    if (isPasswordOutdated) {
-      return false;
+    if (options.shouldCreateSocialBackup) {
+      const isPasswordOutdated = await this.checkIsSeedlessPasswordOutdated({
+        skipCache: true,
+        captureSentryError: true,
+      });
+      if (isPasswordOutdated) {
+        return false;
+      }
     }
 
     trace({
@@ -1598,12 +1584,12 @@ class AuthenticationService {
     // Optional so existing callers are unaffected. When provided (from the onboarding UI), it
     // nests OnboardingFetchSrps under the overall-journey span instead of emitting it as a
     // disconnected root transaction in Sentry.
-    parentContext?: TraceContext,
+    parentContext?: Span,
   ): Promise<void> => {
     try {
       const { SeedlessOnboardingController } = Engine.context;
       let allSRPs: Awaited<
-        ReturnType<typeof SeedlessOnboardingController.fetchAllSecretData>
+        ReturnType<typeof SeedlessOnboardingController.restoreVaultWithPassword>
       > | null = null;
       let fetchSrpsSuccess = false;
       try {
@@ -1612,8 +1598,9 @@ class AuthenticationService {
           op: TraceOperation.OnboardingSecurityOp,
           parentContext,
         });
-        allSRPs =
-          await SeedlessOnboardingController.fetchAllSecretData(password);
+        allSRPs = await SeedlessOnboardingController.restoreVaultWithPassword({
+          password,
+        });
         fetchSrpsSuccess = true;
       } catch (error) {
         const err = ensureError(error, 'Fetch SRPs failed');
@@ -1686,7 +1673,7 @@ class AuthenticationService {
             }
           }
         }
-        await this.syncKeyringEncryptionKey();
+        await syncKeyringEncryptionKey();
 
         this.dispatchOauthReset();
         ReduxService.store.dispatch(setExistingUser(true));
@@ -1703,153 +1690,52 @@ class AuthenticationService {
   };
 
   /**
-   * Sync latest global seedless password and override the current device password with latest global password.
-   * Unlock the vault with the latest global password.
-   *
-   * @param {string} globalPassword - latest global seedless password
+   * Syncs the seedless password when in the seedless onboarding flow and
+   * either the password is outdated or a recovery lifecycle checkpoint is
+   * pending. Returns the refreshed auth preference if a sync ran.
    */
-  syncPasswordAndUnlockWallet = async (
-    globalPassword: string,
-  ): Promise<void> => {
-    const { SeedlessOnboardingController, KeyringController } = Engine.context;
-
-    const { success: isKeyringPasswordValid } =
-      await KeyringController.verifyPassword(globalPassword)
-        .then(() => ({ success: true, error: null }))
-        .catch((err) => ({ success: false, error: err }));
-
-    // recover the current keyring encryption key
-    // here e could be invalid password or outdated password error, which can result in following cases:
-    // 1. Seedless controller password verification succeeded.
-    // 2. Seedless controller failed but Keyring controller password verification succeeded.
-    // 3. Both keyring and seedless controller password verification failed.
-    const { success, error: seedlessSyncError } =
-      await SeedlessOnboardingController.submitGlobalPassword({
-        globalPassword,
-        maxKeyChainLength: 20,
-      })
-        .then(() => ({ success: true, error: null }))
-        .catch((err) => ({ success: false, error: err }));
-
-    if (!success) {
-      const errorMessage = (seedlessSyncError as Error).message;
-      Logger.log(
-        seedlessSyncError,
-        `error while submitting global password: ${errorMessage}`,
-      );
-
-      if (
-        errorMessage ===
-        SeedlessOnboardingControllerErrorMessage.MaxKeyChainLengthExceeded
-      ) {
-        // we are unable to recover the old pwd enc key as user is on a very old device.
-        // create a new vault and encrypt the new vault with the latest global password.
-        // also show a info popup to user.
-
-        // rehydrate with social accounts if max keychain length exceeded
-        try {
-          await SeedlessOnboardingController.refreshAuthTokens();
-        } catch (refreshError) {
-          Logger.error(
-            refreshError as Error,
-            'Failed to refresh auth tokens during MaxKeyChainLength recovery, attempting rehydration anyway',
-          );
-        }
-        await this.rehydrateSeedPhrase(globalPassword);
-        // skip the rest of the flow ( change password and sync keyring encryption key)
-        ReduxService.store.dispatch(setIsConnectionRemoved(true));
-        return;
-      } else if (
-        errorMessage ===
-        SeedlessOnboardingControllerErrorMessage.IncorrectPassword
-      ) {
-        // Case 2: Keyring controller password verification succeeds and seedless controller failed.
-        if (isKeyringPasswordValid) {
-          throw new SeedlessOnboardingControllerError(
-            SeedlessOnboardingControllerErrorType.PasswordRecentlyUpdated,
-          );
-        } else {
-          throw seedlessSyncError;
-        }
-      } else {
-        // Case 3: Both keyring and seedless controller password verification failed.
-        Logger.error(
-          seedlessSyncError as Error,
-          'Error in syncPasswordAndUnlockWallet',
-        );
-        throw seedlessSyncError;
-      }
+  private readonly syncSeedlessPasswordIfNeeded = async (
+    password: string,
+    timings?: SeedlessPasswordCheckTimings,
+  ): Promise<AuthData | undefined> => {
+    if (!selectSeedlessOnboardingLoginFlow(ReduxService.store.getState())) {
+      return undefined;
     }
 
-    // password synced successfully
-    const keyringEncryptionKey =
-      await SeedlessOnboardingController.loadKeyringEncryptionKey();
+    const isOutdated = await this.checkIsSeedlessPasswordOutdated({
+      skipCache: false,
+      captureSentryError: true,
+      timings,
+    });
+    const hasPendingLifecycle =
+      Engine.context.SeedlessOnboardingController?.state
+        ?.seedlessOperationLifecycle !== undefined;
 
-    // use encryption key to unlock the keyringController vault
-    await KeyringController.submitEncryptionKey(keyringEncryptionKey);
-
-    try {
-      // update vault password to global password
-      await SeedlessOnboardingController.syncLatestGlobalPassword({
-        globalPassword,
-      });
-      await KeyringController.changePassword(globalPassword);
-      await this.syncKeyringEncryptionKey();
-      // Card logout is a remote call with no timeout. It must not delay the
-      // unlock or sit between the password change and the key sync.
-      signOutCardAfterPasswordChange().catch(() => undefined);
-    } catch (err) {
-      // lock app again on error after submitPassword succeeded
-      await this.lockApp({ locked: true, reset: false });
-      throw err;
+    if (!isOutdated && !hasPendingLifecycle) {
+      return undefined;
     }
 
-    // Reset biometrics since the password that is stored should not be valid.
-    await this.resetPassword();
+    const stopSeedlessPasswordSync = startUnlockStage('seedless_password_sync');
+    await syncPasswordAndUnlockWallet(password, {
+      rehydrateSeedPhrase: this.rehydrateSeedPhrase,
+      lockApp: this.lockApp,
+      resetPassword: this.resetPassword,
+    });
+    // try to enable biometric/passcode as default
+    const authPreference = await this.componentAuthenticationType(true, false);
+    stopSeedlessPasswordSync();
+    return authPreference;
   };
 
   /**
-   * Checks if the seedless password is outdated.
+   * Checks if the seedless password is outdated or requires recovery.
    *
    * @param options.skipCache - whether to skip the cache (default: true)
    * @param options.captureSentryError - when true, failed checks are reported to Sentry via {@link Logger.error} (default: false)
-   * @returns true if the password is outdated, false otherwise (or when not in seedless flow)
+   * @param options.timings - filled with `performance.now()` around the controller check when the user is seedless
+   * @returns true if password sync or recovery is required, false otherwise (or when not in seedless flow)
    */
-  checkIsSeedlessPasswordOutdated = async (
-    options: CheckIsSeedlessPasswordOutdatedOptions = {},
-  ): Promise<boolean> => {
-    const skipCache = options.skipCache ?? true;
-    const captureSentryError = options.captureSentryError ?? false;
-    const { timings } = options;
-    const { SeedlessOnboardingController } = Engine.context;
-    if (!selectSeedlessOnboardingLoginFlow(ReduxService.store.getState())) {
-      return false;
-    }
-    if (timings) {
-      timings.startedAt = performance.now();
-    }
-    try {
-      const isSeedlessPasswordOutdated =
-        await SeedlessOnboardingController.checkIsPasswordOutdated({
-          skipCache,
-        });
-      return isSeedlessPasswordOutdated;
-    } catch (error) {
-      if (captureSentryError) {
-        Logger.error(
-          error as Error,
-          'Error in checkIsSeedlessPasswordOutdated',
-        );
-      } else {
-        Logger.log('checkIsSeedlessPasswordOutdated', error);
-      }
-      return false;
-    } finally {
-      if (timings) {
-        timings.endedAt = performance.now();
-      }
-    }
-  };
+  checkIsSeedlessPasswordOutdated = checkIsSeedlessPasswordOutdated;
 
   /**
    * Prompts biometric unlock after checking whether the seedless password is
@@ -1896,62 +1782,14 @@ class AuthenticationService {
    */
   checkAndShowSeedlessPasswordOutdatedModal = async (
     isSeedlessPasswordOutdated: boolean,
-  ): Promise<void> => {
-    if (!isSeedlessPasswordOutdated) {
-      return;
-    }
-
-    // Check for latest seedless password outdated state
-    // isSeedlessPasswordOutdated is true when navigate to wallet main screen after login with password sync
-    const isOutdated = await this.checkIsSeedlessPasswordOutdated({
-      skipCache: false,
-      captureSentryError: true,
-    });
-    if (!isOutdated) {
-      return;
-    }
-
-    analytics.trackEvent(
-      AnalyticsEventBuilder.createEventBuilder(
-        MetaMetricsEvents.PASSWORD_OUTDATED_MODAL_VIEWED,
-      )
-        .addProperties({ category: 'App' })
-        .build(),
-    );
-
-    // show seedless password outdated modal and force user to lock app
-    NavigationService.navigation?.navigate(Routes.MODAL.ROOT_MODAL_FLOW, {
-      screen: Routes.SHEET.SUCCESS_ERROR_SHEET,
-      params: {
-        title: strings('login.seedless_password_outdated_modal_title'),
-        description: strings('login.seedless_password_outdated_modal_content'),
-        primaryButtonLabel: strings(
-          'login.seedless_password_outdated_modal_confirm',
-        ),
-        type: 'error',
-        icon: IconName.Danger,
-        isInteractable: false,
-        onPrimaryButtonPress: async () => {
-          await this.lockApp({ locked: true });
-        },
-        closeOnPrimaryButtonPress: true,
+  ): Promise<void> =>
+    await checkAndShowSeedlessPasswordOutdatedModal(
+      isSeedlessPasswordOutdated,
+      {
+        checkIsSeedlessPasswordOutdated: this.checkIsSeedlessPasswordOutdated,
+        lockApp: this.lockApp,
       },
-    });
-  };
-
-  /**
-   * Syncs the keyring encryption key with the seedless onboarding controller.
-   *
-   * @returns {Promise<void>}
-   */
-  syncKeyringEncryptionKey = async (): Promise<void> => {
-    const { KeyringController, SeedlessOnboardingController } = Engine.context;
-    // store the keyring encryption key in the seedless onboarding controller
-    const keyringEncryptionKey = await KeyringController.exportEncryptionKey();
-    await SeedlessOnboardingController.storeKeyringEncryptionKey(
-      keyringEncryptionKey,
     );
-  };
 
   /**
    * Runs seedless onboarding migrations if needed.
@@ -2047,10 +1885,10 @@ class AuthenticationService {
     await this.deleteUser();
     // Clear metrics opt-in UI state and reset onboarding Redux state
     await StorageWrapper.removeItem(OPTIN_META_METRICS_UI_SEEN);
+    await clearMoneyMfaDeviceState();
     ReduxService.store.dispatch(clearOnboarding());
-    // `moneyOnboardingSeen` lives in persisted user state and is not wiped by
-    // Engine rebuild — without this, Money splash is skipped after reset.
-    ReduxService.store.dispatch(setMoneyOnboardingSeen(false));
+    // The Money splash flag lives in persisted user state and is not wiped by
+    // the Engine rebuild, so without this the splash is skipped after a reset.
     ReduxService.store.dispatch(setMoneySplashSeen(false));
   };
 
@@ -2107,9 +1945,15 @@ class AuthenticationService {
           currentAuthType: AUTHENTICATION_TYPE.UNKNOWN,
         });
 
-        Engine.context.SeedlessOnboardingController.clearState();
+        await Engine.context.SeedlessOnboardingController.clearState();
 
         Engine.context.KycController.clearState();
+        Engine.context.VendorOnboardingController.reset();
+
+        // Drop the previous profile's recovery lease and pending mutation. The
+        // controller persists both, and a leftover pending mutation fails every
+        // later recovery operation for the new profile.
+        Engine.context.MfaRecoveryController.clearState();
 
         // Drop VBA autoramp cursors. They are not keyed by wallet profile and
         // otherwise survive reset, so Money Activity can show another

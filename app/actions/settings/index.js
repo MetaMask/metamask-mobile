@@ -318,10 +318,24 @@ export function setPerpsChartPreferredCandlePeriod(preferredCandlePeriod) {
   };
 }
 
+export function setPerpsChartIndicators(indicators) {
+  return {
+    type: 'SET_PERPS_CHART_INDICATORS',
+    indicators,
+  };
+}
+
 export function setPerpsMarketListPreferences(preferences) {
   return {
     type: 'SET_PERPS_MARKET_LIST_PREFERENCES',
     preferences,
+  };
+}
+
+export function setPerpsCrossMarginConfirmed(address) {
+  return {
+    type: 'SET_PERPS_CROSS_MARGIN_CONFIRMED',
+    address,
   };
 }
 

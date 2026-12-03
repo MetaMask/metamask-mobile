@@ -73,6 +73,7 @@ const mockStartExistingUserQrMetadataProvisioning = jest.mocked(
 );
 
 const mockResetState = jest.fn();
+const mockCancelSession = jest.fn();
 const mockHandleScannedQrPayload = jest.fn(() => Promise.resolve());
 const mockImportRemainingSecrets = jest.fn(() => Promise.resolve());
 const mockGetAccounts = jest.fn<Promise<string[]>, []>(() =>
@@ -121,6 +122,7 @@ const wrapQrTabSwitcher = (ui: React.ReactElement = <QRTabSwitcher />) => (
   <RouteMessengerContext.Provider
     value={createMockRouteMessenger({
       'QrSyncController:resetState': mockResetState,
+      'QrSyncController:cancelSession': mockCancelSession,
       'QrSyncController:importRemainingSecrets': mockImportRemainingSecrets,
       'QrSyncController:handleScannedQrPayload': mockHandleScannedQrPayload,
       'QrSyncController:hasPendingSecretImports': mockHasPendingSecretImports,
@@ -339,7 +341,7 @@ describe('QRTabSwitcher', () => {
     });
   });
 
-  it('resets QR sync session when closing scanner during add-device flow', async () => {
+  it('cancels QR sync session when closing scanner during add-device flow', async () => {
     const { UNSAFE_getByType } = renderAddDeviceFlow({
       phase: QrSyncPhases.DISPLAYING_OTP,
       otp: { otp: '123456', deadline: Date.now() + 30_000 },
@@ -348,7 +350,7 @@ describe('QRTabSwitcher', () => {
     fireEvent.press(UNSAFE_getByType(ButtonIcon));
 
     await waitFor(() => {
-      expect(mockResetState).toHaveBeenCalledTimes(1);
+      expect(mockCancelSession).toHaveBeenCalledTimes(1);
       expect(mockGoBack).toHaveBeenCalledTimes(1);
     });
   });
@@ -435,7 +437,7 @@ describe('QRTabSwitcher', () => {
       expect(mockStartExistingUserQrMetadataProvisioning).toHaveBeenCalledTimes(
         1,
       );
-      expect(mockNavigate).toHaveBeenCalledWith(Routes.WALLET_VIEW);
+      expect(mockNavigate).toHaveBeenCalledWith(Routes.WALLET.HOME);
     });
     expect(mockResetState).not.toHaveBeenCalled();
     expect(mockNavigate).not.toHaveBeenCalledWith(

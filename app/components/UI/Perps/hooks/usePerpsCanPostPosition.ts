@@ -11,7 +11,6 @@ import { MetaMetricsEvents } from '../../../../core/Analytics';
 import Engine from '../../../../core/Engine';
 import { areAddressesEqual } from '../../../../util/address';
 import { resolveSocialProfileId } from '../../../../util/social/getSocialProfileId';
-import { selectSocialLeaderboardEnabled } from '../../../../selectors/featureFlagController/socialLeaderboard';
 import { selectIsSignedIn } from '../../../../selectors/identity';
 import { selectSelectedInternalAccountByScope } from '../../../../selectors/multichainAccounts/accounts';
 import { getLinkedEvmAddress } from '../../../../selectors/profileController';
@@ -25,7 +24,10 @@ import {
   isPerpPosition,
 } from '../../SocialFeed/utils/perp';
 import { PROVIDER_CONFIG } from '../constants/perpsConfig';
-import { PERPS_SHARE_POSITION_INTERACTION_TYPE } from '../Views/PerpsSharePositionView/PerpsSharePositionView.constants';
+import {
+  PERPS_SHARE_POSITION_INTERACTION_TYPE,
+  type PerpsSharePositionSource,
+} from '../Views/PerpsSharePositionView/PerpsSharePositionView.constants';
 import { usePerpsSocialEnabled } from './usePerpsSocialEnabled';
 
 const PERPS_SHARE_SOCIAL_PROFILE_QUERY_KEY = [
@@ -79,6 +81,8 @@ interface PostPerpsPositionToFeedParams {
   socialPosition: SocialPosition;
   symbol: string;
   direction: PerpsPostDirection;
+  /** Button that started the post. Sent as `source` and as the composer's `post_trigger` when known. */
+  source?: PerpsSharePositionSource;
   track: (
     event: (typeof MetaMetricsEvents)['PERPS_UI_INTERACTION'],
     properties: Record<string, string>,
@@ -90,6 +94,7 @@ export const postPerpsPositionToFeed = ({
   socialPosition,
   symbol,
   direction,
+  source,
   track,
   openComposer,
 }: PostPerpsPositionToFeedParams): void => {
@@ -101,10 +106,12 @@ export const postPerpsPositionToFeed = ({
       direction === 'long'
         ? PERPS_EVENT_VALUE.DIRECTION.LONG
         : PERPS_EVENT_VALUE.DIRECTION.SHORT,
+    ...(source ? { [PERPS_EVENT_PROPERTY.SOURCE]: source } : {}),
   });
   openComposer({
     position: socialPosition,
     entryPoint: 'perps',
+    ...(source ? { postTrigger: source } : {}),
   });
 };
 
@@ -118,18 +125,13 @@ export interface UsePerpsCanPostPositionResult {
 }
 
 export const usePerpsCanPostPosition = (): UsePerpsCanPostPositionResult => {
-  const isPerpsSocialEnabled = usePerpsSocialEnabled();
-  const isSocialLeaderboardEnabled = useSelector(
-    selectSocialLeaderboardEnabled,
-  );
+  const isSocialFeedAvailable = usePerpsSocialEnabled();
   const isSignedIn = useSelector(selectIsSignedIn);
   const accountAddress = useSelector(selectSelectedInternalAccountByScope)(
     PERPS_ACCOUNT_SCOPE,
   )?.address;
   const { profile: socialProfile, fetchAndUpdateProfile } =
     useProfileController();
-  const isSocialFeedAvailable =
-    isPerpsSocialEnabled && isSocialLeaderboardEnabled;
   const shouldLookUpProfile =
     isSocialFeedAvailable && isSignedIn && socialProfile === undefined;
 

@@ -1,6 +1,12 @@
-import { captureException } from '@sentry/react-native';
+import { Icon, IconSize } from '@metamask/design-system-react-native';
 import React from 'react';
-import { Keyboard, Platform, StyleSheet, TextInput } from 'react-native';
+import {
+  AccessibilityInfo,
+  Keyboard,
+  Platform,
+  StyleSheet,
+  TextInput,
+} from 'react-native';
 import {
   act,
   fireEvent,
@@ -243,8 +249,11 @@ jest.mock('./createSwapCommentApi', () => ({
   createSwapComment: (...args: unknown[]) => mockCreateSwapComment(...args),
 }));
 
-jest.mock('@sentry/react-native', () => ({
-  captureException: jest.fn(),
+const mockReportSocialServiceFailure = jest.fn();
+jest.mock('../../../../util/social/socialServiceTelemetry', () => ({
+  ...jest.requireActual('../../../../util/social/socialServiceTelemetry'),
+  reportSocialServiceFailure: (...args: unknown[]) =>
+    mockReportSocialServiceFailure(...args),
 }));
 
 const mockInvalidateModerationStatus = jest.fn().mockResolvedValue(undefined);
@@ -331,12 +340,12 @@ describe('SocialPostComposerView', () => {
     ).toBeDisabled();
   });
 
-  it('keeps text past 250 characters and disables Post', () => {
+  it('keeps text past 2500 characters and disables Post', () => {
     renderWithProvider(<SocialPostComposerView />);
 
     fireEvent.changeText(
       screen.getByTestId(SocialPostComposerViewSelectorsIDs.INPUT),
-      'a'.repeat(260),
+      'a'.repeat(2501),
     );
     fireEvent.press(
       screen.getByTestId(SocialPostComposerViewSelectorsIDs.POSITION_CHIP),
@@ -345,23 +354,23 @@ describe('SocialPostComposerView', () => {
 
     expect(
       screen.getByTestId(SocialPostComposerViewSelectorsIDs.INPUT).props.value,
-    ).toHaveLength(260);
+    ).toHaveLength(2501);
     expect(
       screen.getByTestId(SocialPostComposerViewSelectorsIDs.CHARACTER_COUNT),
     ).toHaveTextContent(
-      'social_leaderboard.composer.character_count:{"count":260,"limit":250}',
+      'social_leaderboard.composer.character_count:{"count":2501,"limit":2500}',
     );
     expect(
       screen.getByTestId(SocialPostComposerViewSelectorsIDs.POST_BUTTON),
     ).toBeDisabled();
   });
 
-  it('keeps Post enabled at 250 characters', () => {
+  it('keeps Post enabled at 2500 characters', () => {
     renderWithProvider(<SocialPostComposerView />);
 
     fireEvent.changeText(
       screen.getByTestId(SocialPostComposerViewSelectorsIDs.INPUT),
-      'a'.repeat(250),
+      'a'.repeat(2500),
     );
     fireEvent.press(
       screen.getByTestId(SocialPostComposerViewSelectorsIDs.POSITION_CHIP),
@@ -371,6 +380,34 @@ describe('SocialPostComposerView', () => {
     expect(
       screen.getByTestId(SocialPostComposerViewSelectorsIDs.POST_BUTTON),
     ).toBeEnabled();
+  });
+
+  it('counts each emoji as one character and keeps Post enabled at 2500 emoji', () => {
+    renderWithProvider(<SocialPostComposerView />);
+
+    fireEvent.changeText(
+      screen.getByTestId(SocialPostComposerViewSelectorsIDs.INPUT),
+      '😀'.repeat(2500),
+    );
+    fireEvent.press(
+      screen.getByTestId(SocialPostComposerViewSelectorsIDs.POSITION_CHIP),
+    );
+    fireEvent.press(screen.getByTestId('position-row-ETH'));
+
+    expect(
+      screen.getByTestId(SocialPostComposerViewSelectorsIDs.CHARACTER_COUNT),
+    ).toHaveTextContent(
+      'social_leaderboard.composer.character_count:{"count":2500,"limit":2500}',
+    );
+    expect(
+      screen.getByTestId(SocialPostComposerViewSelectorsIDs.POST_BUTTON),
+    ).toBeEnabled();
+    expect(
+      screen.queryByTestId(
+        SocialPostComposerViewSelectorsIDs.POST_BUTTON_BLOCKED,
+        { includeHiddenElements: true },
+      ),
+    ).not.toBeOnTheScreen();
   });
 
   it('rejects comments that contain a url', () => {
@@ -409,6 +446,62 @@ describe('SocialPostComposerView', () => {
     expect(
       screen.getByTestId(SocialPostComposerViewSelectorsIDs.POST_BUTTON),
     ).toBeDisabled();
+  });
+
+  const pressBlockedPost = () =>
+    fireEvent.press(
+      screen.getByTestId(
+        SocialPostComposerViewSelectorsIDs.POST_BUTTON_BLOCKED,
+        { includeHiddenElements: true },
+      ),
+    );
+
+  it('records a blocked submit when Post is pressed with no position', () => {
+    renderWithProvider(<SocialPostComposerView />);
+    fireEvent.changeText(
+      screen.getByTestId(SocialPostComposerViewSelectorsIDs.INPUT),
+      'this is alpha',
+    );
+    pressBlockedPost();
+
+    expect(mockTrackComposerInteraction).toHaveBeenCalledWith(
+      'submit_blocked',
+      { blocked_submit_reason: 'no_position' },
+    );
+    expect(mockCreateSwapComment).not.toHaveBeenCalled();
+  });
+
+  it('records a blocked submit when the caption is empty', () => {
+    renderWithProvider(<SocialPostComposerView />);
+    fireEvent.press(
+      screen.getByTestId(SocialPostComposerViewSelectorsIDs.POSITION_CHIP),
+    );
+    fireEvent.press(screen.getByTestId('position-row-ETH'));
+    pressBlockedPost();
+
+    expect(mockTrackComposerInteraction).toHaveBeenCalledWith(
+      'submit_blocked',
+      { blocked_submit_reason: 'empty_caption' },
+    );
+  });
+
+  it('records a blocked submit when the caption is longer than 2500 characters', () => {
+    renderWithProvider(<SocialPostComposerView />);
+    fireEvent.changeText(
+      screen.getByTestId(SocialPostComposerViewSelectorsIDs.INPUT),
+      'a'.repeat(2501),
+    );
+    fireEvent.press(
+      screen.getByTestId(SocialPostComposerViewSelectorsIDs.POSITION_CHIP),
+    );
+    fireEvent.press(screen.getByTestId('position-row-ETH'));
+    pressBlockedPost();
+
+    expect(mockTrackComposerInteraction).toHaveBeenCalledWith(
+      'submit_blocked',
+      { blocked_submit_reason: 'too_long' },
+    );
+    expect(mockCreateSwapComment).not.toHaveBeenCalled();
   });
 
   it('enables the Post button once the comment has text', () => {
@@ -666,6 +759,16 @@ describe('SocialPostComposerView', () => {
       'post_submitted',
       expect.not.objectContaining({ share_destination: expect.anything() }),
     );
+    expect(mockTrackComposerInteraction).toHaveBeenCalledWith(
+      'post_submitted',
+      expect.objectContaining({
+        post_id: 'comment-1',
+        author_trader_id: 'current-user',
+        has_thesis: true,
+        has_attached_position: true,
+        is_held_position: true,
+      }),
+    );
 
     await waitFor(() => {
       expect(getPendingPostsSnapshot()[0]?.post.gifUri).toBe(
@@ -822,6 +925,7 @@ describe('SocialPostComposerView', () => {
   });
 
   it('stays on the composer and shows a toast when createSwapComment fails', async () => {
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
     mockCreateSwapComment.mockRejectedValue(new Error('409'));
 
     renderWithProvider(
@@ -846,12 +950,29 @@ describe('SocialPostComposerView', () => {
       expect(mockShowToast).toHaveBeenCalled();
     });
 
+    expect(announce).toHaveBeenCalledWith(
+      'social_leaderboard.composer.post_failed_announcement',
+    );
     expect(mockGoBack).not.toHaveBeenCalled();
     expect(getPendingPostsSnapshot()).toHaveLength(0);
     expect(mockInvalidateQueries).not.toHaveBeenCalled();
+    expect(mockTrackComposerInteraction).toHaveBeenCalledWith(
+      'post_failed',
+      expect.objectContaining({ failure_reason: 'unknown' }),
+    );
+    expect(mockReportSocialServiceFailure).toHaveBeenCalledWith(
+      expect.any(Error),
+      expect.objectContaining({
+        surface: 'post_composer',
+        operation: 'create_comment',
+        endpoint: 'create_comment',
+        profileId: 'current-user',
+      }),
+    );
   });
 
   it('shows the post failure toast and reports to Sentry when creating a post takes longer than 7 seconds', async () => {
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
     mockCreateSwapComment.mockImplementation(
       () => new Promise(() => undefined),
     );
@@ -877,7 +998,7 @@ describe('SocialPostComposerView', () => {
       await jest.advanceTimersByTimeAsync(6999);
     });
     expect(mockShowToast).not.toHaveBeenCalled();
-    expect(captureException).not.toHaveBeenCalled();
+    expect(mockReportSocialServiceFailure).not.toHaveBeenCalled();
 
     await act(async () => {
       await jest.advanceTimersByTimeAsync(1);
@@ -888,7 +1009,22 @@ describe('SocialPostComposerView', () => {
         labelOptions: [{ label: 'social_leaderboard.composer.post_failed' }],
       }),
     );
-    expect(captureException).toHaveBeenCalledTimes(1);
+    expect(announce).toHaveBeenCalledWith(
+      'social_leaderboard.composer.post_failed_announcement',
+    );
+    expect(mockReportSocialServiceFailure).toHaveBeenCalledTimes(1);
+    expect(mockReportSocialServiceFailure).toHaveBeenCalledWith(
+      expect.any(Error),
+      expect.objectContaining({
+        surface: 'post_composer',
+        operation: 'create_comment_timeout',
+        endpoint: 'create_comment',
+      }),
+    );
+    expect(mockTrackComposerInteraction).toHaveBeenCalledWith(
+      'post_failed',
+      expect.objectContaining({ failure_reason: 'timeout' }),
+    );
     expect(mockGoBack).not.toHaveBeenCalled();
     expect(mockDispatch).not.toHaveBeenCalled();
     expect(getPendingPostsSnapshot()).toHaveLength(0);
@@ -902,6 +1038,50 @@ describe('SocialPostComposerView', () => {
     );
 
     expect(mockGoBack).toHaveBeenCalled();
+  });
+
+  it('draws the attachment close ring outside a smaller icon', () => {
+    renderWithProvider(<SocialPostComposerView />);
+    fireEvent.press(
+      screen.getByTestId(SocialPostComposerViewSelectorsIDs.POSITION_CHIP),
+    );
+    fireEvent.press(screen.getByTestId('position-row-ETH'));
+    fireEvent(
+      screen.getByTestId(SocialPostComposerViewSelectorsIDs.INPUT),
+      'onImageChange',
+      { nativeEvent: { uri: 'https://media.test/party.gif' } },
+    );
+
+    [
+      SocialPostComposerViewSelectorsIDs.REMOVE_POSITION,
+      SocialPostComposerViewSelectorsIDs.REMOVE_GIF,
+    ].forEach((testID) => {
+      const button = screen.getByTestId(testID);
+      const disc = StyleSheet.flatten(button.props.style);
+      let ringNode = button.parent;
+      while (
+        ringNode &&
+        StyleSheet.flatten(ringNode.props.style)?.borderWidth !== 2
+      ) {
+        ringNode = ringNode.parent;
+      }
+      const ring = StyleSheet.flatten(ringNode?.props.style);
+
+      expect(within(button).UNSAFE_getByType(Icon).props.size).toBe(
+        IconSize.Md,
+      );
+      expect(button).toHaveProp('hitSlop', 6);
+      expect(disc).toEqual(expect.objectContaining({ width: 32, height: 32 }));
+      expect(ring).toEqual(
+        expect.objectContaining({
+          width: 36,
+          height: 36,
+          borderWidth: 2,
+          top: -14,
+          right: -14,
+        }),
+      );
+    });
   });
 
   it('shows a gif preview when the keyboard inserts an image', () => {

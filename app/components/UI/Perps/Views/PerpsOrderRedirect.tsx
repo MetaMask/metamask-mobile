@@ -62,6 +62,7 @@ const PerpsOrderRedirect: React.FC = () => {
     stayOnCurrentScreen,
     source,
     copyTradeOrigin,
+    isCopyTrade,
   } = route.params;
   const orderSource = source ?? PERPS_EVENT_VALUE.SOURCE.ASSET_DETAIL_SCREEN;
 
@@ -113,6 +114,8 @@ const PerpsOrderRedirect: React.FC = () => {
         source: orderSource,
         transactionActiveAbTests,
         ...(stayOnCurrentScreen ? { stayOnCurrentScreen: true } : {}),
+        ...(copyTradeOrigin ? { copyTradeOrigin } : {}),
+        ...(isCopyTrade ? { isCopyTrade: true } : {}),
       };
       // Lighter has no sheet. From the transparent modal stack, the full
       // order screen lives in the Perps stack, so leave the modal first.
@@ -151,23 +154,21 @@ const PerpsOrderRedirect: React.FC = () => {
         );
         // Replace current screen with confirmation (no back to loader)
         navigation.dispatch(
-          StackActions.replace(
-            Routes.FULL_SCREEN_CONFIRMATIONS.REDESIGNED_CONFIRMATIONS,
-            {
-              direction,
-              asset,
-              leverage,
-              fromTokenDetails,
-              source: orderSource,
-              ...(useBottomSheet
-                ? { useBottomSheet: true, forceBottomSheet: true }
-                : {}),
-              ...(stayOnCurrentScreen ? { stayOnCurrentScreen: true } : {}),
-              ...(copyTradeOrigin ? { copyTradeOrigin } : {}),
-              showPerpsHeader:
-                CONFIRMATION_HEADER_CONFIG.ShowPerpsHeaderForDepositAndTrade,
-            },
-          ),
+          StackActions.replace(Routes.FULL_SCREEN_CONFIRMATIONS.CONFIRMATIONS, {
+            direction,
+            asset,
+            leverage,
+            fromTokenDetails,
+            source: orderSource,
+            ...(useBottomSheet
+              ? { useBottomSheet: true, forceBottomSheet: true }
+              : {}),
+            ...(stayOnCurrentScreen ? { stayOnCurrentScreen: true } : {}),
+            ...(copyTradeOrigin ? { copyTradeOrigin } : {}),
+            ...(isCopyTrade ? { isCopyTrade: true } : {}),
+            showPerpsHeader:
+              CONFIRMATION_HEADER_CONFIG.ShowPerpsHeaderForDepositAndTrade,
+          }),
         );
       } catch (error: unknown) {
         if (useBottomSheet) {
@@ -211,6 +212,7 @@ const PerpsOrderRedirect: React.FC = () => {
     fromTokenDetails,
     stayOnCurrentScreen,
     copyTradeOrigin,
+    isCopyTrade,
     orderSource,
     transactionActiveAbTests,
     useBottomSheet,
@@ -227,7 +229,7 @@ const PerpsOrderRedirect: React.FC = () => {
   // touches, so the feed stays usable until the sheet replaces this screen.
   if (useBottomSheetParam) {
     return (
-      <Box twClassName="flex-1 items-center pt-20" pointerEvents="box-none">
+      <Box className="flex-1 items-center pt-20" pointerEvents="box-none">
         <Box pointerEvents="none">
           <PerpsLoader message="Preparing order..." fullScreen={false} />
         </Box>
@@ -238,7 +240,7 @@ const PerpsOrderRedirect: React.FC = () => {
   // Match PerpsLoader connecting layout so both loaders look the same: top-aligned, centered, pt-20
   return (
     <Box
-      twClassName="flex-1 bg-default pt-20"
+      className="flex-1 bg-default pt-20"
       alignItems={BoxAlignItems.Center}
       justifyContent={BoxJustifyContent.Start}
     >

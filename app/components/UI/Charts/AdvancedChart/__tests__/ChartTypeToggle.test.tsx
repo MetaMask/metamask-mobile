@@ -41,8 +41,8 @@ describe('ChartTypeToggle', () => {
     const candleIcon = getByLabelText('Candlestick chart')
       .children[0] as ReactTestInstance;
 
-    expect(lineIcon.props.twClassName).toBe('text-icon-default');
-    expect(candleIcon.props.twClassName).toBe('text-icon-alternative');
+    expect(lineIcon.props.className).toBe('text-icon-default');
+    expect(candleIcon.props.className).toBe('text-icon-alternative');
   });
 
   it('highlights the candlestick icon when candlestick chart is active', () => {
@@ -58,8 +58,8 @@ describe('ChartTypeToggle', () => {
     const lineIcon = getByLabelText('Line chart')
       .children[0] as ReactTestInstance;
 
-    expect(candleIcon.props.twClassName).toBe('text-icon-default');
-    expect(lineIcon.props.twClassName).toBe('text-icon-alternative');
+    expect(candleIcon.props.className).toBe('text-icon-default');
+    expect(lineIcon.props.className).toBe('text-icon-alternative');
   });
 
   it('marks the active chart type button as selected for accessibility', () => {
@@ -120,6 +120,6 @@ describe('ChartTypeToggle', () => {
 
     const container = UNSAFE_getByType(Box);
 
-    expect(container.props.twClassName).toBe(customClass);
+    expect(container.props.className).toBe(customClass);
   });
 });

@@ -10,7 +10,6 @@ import { GestureHandlerRootView, FlatList } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import {
   BottomSheet,
-  BottomSheetHeader,
   Box,
   Skeleton,
   Text,
@@ -26,6 +25,8 @@ import { selectAiSocialGifApiEnabled } from '../../../../selectors/featureFlagCo
 import { GifPickerSheetSelectorsIDs } from './GifPickerSheet.testIds';
 import { useGifs } from './useGifs';
 import { useKlipyGifs } from './useKlipyGifs';
+import BottomSheetHeaderGlass from '../../../../component-library/components-temp/BottomSheetHeaderGlass';
+import { selectGlassHeadersEnabled } from '../../../../selectors/featureFlagController/glassHeaders';
 
 interface PickerGif {
   id: string;
@@ -45,6 +46,7 @@ const GifPickerSheet: React.FC<GifPickerSheetProps> = ({
   onSelect,
   onClose,
 }) => {
+  const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const tw = useTailwind();
   const { height } = useWindowDimensions();
   const [query, setQuery] = useState('');
@@ -74,7 +76,7 @@ const GifPickerSheet: React.FC<GifPickerSheetProps> = ({
         testID={GifPickerSheetSelectorsIDs.item(item.id)}
         style={tw.style('flex-1')}
       >
-        <Box twClassName="overflow-hidden rounded-xl">
+        <Box className="overflow-hidden rounded-xl">
           <Image
             source={{ uri: item.previewUrl }}
             style={tw.style('w-full', { aspectRatio: 4 / 3 })}
@@ -106,7 +108,8 @@ const GifPickerSheet: React.FC<GifPickerSheetProps> = ({
             testID={GifPickerSheetSelectorsIDs.SHEET}
           >
             <Box style={tw.style({ height: panelHeight })}>
-              <BottomSheetHeader
+              <BottomSheetHeaderGlass
+                isGlass={isGlassHeader}
                 onClose={onClose}
                 closeButtonProps={{
                   testID: GifPickerSheetSelectorsIDs.CLOSE_BUTTON,
@@ -116,9 +119,9 @@ const GifPickerSheet: React.FC<GifPickerSheetProps> = ({
                 }}
               >
                 {strings('social_leaderboard.composer.gifs_title')}
-              </BottomSheetHeader>
+              </BottomSheetHeaderGlass>
 
-              <Box twClassName="px-4 py-2">
+              <Box className="px-4 py-2">
                 <TextFieldSearch
                   value={query}
                   onChangeText={setQuery}
@@ -138,7 +141,7 @@ const GifPickerSheet: React.FC<GifPickerSheetProps> = ({
 
               {error && gifs.length === 0 ? (
                 <Box
-                  twClassName="flex-1 items-center justify-center gap-2 px-4"
+                  className="flex-1 items-center justify-center gap-2 px-4"
                   testID={GifPickerSheetSelectorsIDs.ERROR}
                 >
                   <Text
@@ -157,16 +160,16 @@ const GifPickerSheet: React.FC<GifPickerSheetProps> = ({
                   )}
                 </Box>
               ) : isLoading && gifs.length === 0 ? (
-                <Box twClassName="flex-row flex-wrap gap-2 px-4">
+                <Box className="flex-row flex-wrap gap-2 px-4">
                   {SKELETON_KEYS.map((key) => (
-                    <Box key={key} twClassName="w-[48%]">
+                    <Box key={key} className="w-[48%]">
                       <Skeleton height={120} width="100%" />
                     </Box>
                   ))}
                 </Box>
               ) : gifs.length === 0 ? (
                 <Box
-                  twClassName="flex-1 items-center justify-center px-4"
+                  className="flex-1 items-center justify-center px-4"
                   testID={GifPickerSheetSelectorsIDs.EMPTY}
                 >
                   <Text

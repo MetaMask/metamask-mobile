@@ -8,7 +8,6 @@ import IndicatorBar from '../../Charts/AdvancedChart/IndicatorBar';
 import IntervalBar from '../../Charts/AdvancedChart/IntervalBar';
 import LinePriceChart from '../PriceChart/PriceChart';
 import NoDataOverlay from '../NoDataOverlay/NoDataOverlay';
-import { AMBIENT_NEGATIVE_COLOR } from '../../TokenDetails/components/abTestConfig';
 import type { TimePeriod } from '../../../../components/hooks/useTokenHistoricalPrices';
 import {
   LINE_CHART_TIME_RANGES,
@@ -35,7 +34,7 @@ const IntervalBarRow = () => {
   return (
     <View style={styles.intervalBarContainer}>
       <View style={styles.timeRangeSelectorWrap}>
-        <Box twClassName="w-full">
+        <Box className="w-full">
           <IntervalBar
             intervals={isLineMode ? LINE_CHART_TIME_RANGES : undefined}
             selectedInterval={isLineMode ? timeRange : displayInterval}
@@ -90,7 +89,7 @@ const BottomChrome = ({
     isTechnicalIndicatorsEnabled &&
     (isLineMode || showCandleEmptyState)
   ) {
-    return <Box twClassName="pb-4" />;
+    return <Box className="pb-4" />;
   }
 
   if (isLineMode) {
@@ -99,7 +98,7 @@ const BottomChrome = ({
       return (
         <Box
           testID={PRICE_CHART_INDICATOR_BAR_SPACER_TEST_ID}
-          twClassName="w-full mt-4 mb-6"
+          className="mb-6 mt-4 w-full"
           style={styles.indicatorBarSpacer}
         />
       );
@@ -124,7 +123,7 @@ const BottomChrome = ({
     return (
       <Box
         testID={PRICE_CHART_INDICATOR_BAR_SPACER_TEST_ID}
-        twClassName="w-full mt-4 mb-6"
+        className="mb-6 mt-4 w-full"
         style={styles.indicatorBarSpacer}
       />
     );
@@ -160,7 +159,7 @@ const BottomChrome = ({
     );
   }
 
-  return <Box twClassName="pb-4" />;
+  return <Box className="pb-4" />;
 };
 
 /**
@@ -184,6 +183,7 @@ export const PriceChartSection = ({
 }: PriceChartSectionProps) => {
   const {
     activeIndicators,
+    ambientErrorRed,
     ambientSuccessGreen,
     chartHeight,
     chartLoading,
@@ -211,13 +211,12 @@ export const PriceChartSection = ({
     ohlcvSeriesKey,
     priceDiff,
     realtimeBar,
-    selectedMAs,
     showCandleEmptyState,
     showChartIndicators,
     styles,
     theme,
     timeRange,
-    tokenDetailsLegendOverlay,
+    legendMode,
     visibleFromMs,
     visibleToMs,
   } = usePriceChartContext();
@@ -298,7 +297,6 @@ export const PriceChartSection = ({
             volumeOverlay
             chartType={chartType}
             indicators={showChartIndicators ? indicatorsArray : []}
-            selectedMAs={showChartIndicators ? selectedMAs : []}
             subPaneHeightRatio={chartPresets.subPaneHeightRatio}
             useSubscriptPriceFormat={chartPresets.useSubscriptPriceFormat}
             isLoading={
@@ -322,13 +320,9 @@ export const PriceChartSection = ({
             onError={handleAdvancedChartError}
             onInitFailed={handleAdvancedChartInitFailed}
             lineColorOverride={initialAmbientColor}
-            successColorOverride={
-              initialAmbientColor ? ambientSuccessGreen : undefined
-            }
-            errorColorOverride={
-              initialAmbientColor ? AMBIENT_NEGATIVE_COLOR : undefined
-            }
-            legendOverlay={tokenDetailsLegendOverlay}
+            successColorOverride={ambientSuccessGreen}
+            errorColorOverride={ambientErrorRed}
+            legendMode={legendMode}
           />
         </View>
       </Box>

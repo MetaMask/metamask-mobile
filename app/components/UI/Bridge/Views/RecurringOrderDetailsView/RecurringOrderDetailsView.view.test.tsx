@@ -8,6 +8,7 @@ import {
 } from '@testing-library/react-native';
 import { ScrollView } from 'react-native';
 import { lightTheme } from '@metamask/design-tokens';
+import { toast } from '@metamask/design-system-react-native';
 import NetInfo from '@react-native-community/netinfo';
 import { strings } from '../../../../../../locales/i18n';
 import {
@@ -30,10 +31,9 @@ import { MOCK_RECURRING_OPEN_ORDER_SWAPS } from '../../api/recurringSwaps.mock';
 import {
   type ListRecurringSwapsResponse,
   RecurringOrderState,
-  RecurringSwapState,
+  RecurringSwapStatus,
 } from '../../api/recurringOrders.types';
 import { formatRecurringPriceRange } from '../../utils/recurringOrders';
-import ToastService from '../../../../../core/ToastService';
 import { RecurringSwapDetailsViewSelectorsIDs } from '../RecurringSwapDetailsView';
 import { RecurringOrderDetailsViewSelectorsIDs } from './RecurringOrderDetailsView.testIds';
 import { OrdersTabsSelectorsIDs } from '../../components/OrdersTabs/OrdersTabs.testIds';
@@ -84,7 +84,7 @@ async function openOrderDetails(
 }
 
 describeForPlatforms('RecurringOrderDetailsView', () => {
-  const showToast = jest.fn();
+  const showToast = jest.mocked(toast);
 
   beforeEach(() => {
     netInfoMock.__setMockNetInfo({
@@ -93,18 +93,11 @@ describeForPlatforms('RecurringOrderDetailsView', () => {
     });
     setupRecurringOrdersDataServiceMock();
     showToast.mockClear();
-    ToastService.toastRef = {
-      current: {
-        showToast,
-        closeToast: jest.fn(),
-      },
-    };
   });
 
   afterEach(() => {
     clearRecurringOrdersDataServiceMock();
     netInfoMock.__resetMockNetInfo();
-    ToastService.resetForTesting();
   });
 
   it('dismisses cancel confirmation without calling cancellation', async () => {
@@ -322,14 +315,8 @@ describeForPlatforms('RecurringOrderDetailsView', () => {
     ).toBeOnTheScreen();
     expect(showToast).toHaveBeenCalledWith(
       expect.objectContaining({
-        labelOptions: [
-          {
-            label: strings('bridge.generic_error_toast_title'),
-            isBold: true,
-          },
-          { label: '\n' },
-          { label: strings('bridge.generic_error_toast_body') },
-        ],
+        title: strings('bridge.generic_error_toast_title'),
+        description: strings('bridge.generic_error_toast_body'),
       }),
     );
     expect(cancelRecurringOrder).toHaveBeenCalledTimes(1);
@@ -398,6 +385,16 @@ describeForPlatforms('RecurringOrderDetailsView', () => {
         skipReason: strings('bridge.recurring.needs_smart_account'),
         ...skippedRow,
       },
+      {
+        swap: MOCK_RECURRING_OPEN_ORDER_SWAPS[6],
+        skipReason: strings('bridge.recurring.price_tolerance_exceeded'),
+        ...skippedRow,
+      },
+      {
+        swap: MOCK_RECURRING_OPEN_ORDER_SWAPS[7],
+        skipReason: strings('bridge.recurring.unknown_skip_reason'),
+        ...skippedRow,
+      },
     ];
 
     for (const {
@@ -423,7 +420,9 @@ describeForPlatforms('RecurringOrderDetailsView', () => {
       });
       if (hasWarningIcon) {
         expect(
-          row.getByTestId(OpenOrderRowSelectorsIDs.TITLE_END_ACCESSORY),
+          within(
+            row.getByTestId(OpenOrderRowSelectorsIDs.TITLE_END_ACCESSORY),
+          ).getByLabelText(strings('bridge.recurring.skipped')),
         ).toBeOnTheScreen();
         expect(row.getByTestId(OpenOrderRowSelectorsIDs.SUBTITLE)).toHaveStyle({
           color: lightTheme.colors.warning.default,
@@ -459,6 +458,38 @@ describeForPlatforms('RecurringOrderDetailsView', () => {
         strings('bridge.recurring.history_progress', {
           filledOrderCount: 2,
           totalOrderCount: 5,
+        }),
+      ),
+    ).toBeOnTheScreen();
+  });
+
+  it('replaces stale route progress with the fresh order response', async () => {
+    const staleOrder = {
+      ...MOCK_RECURRING_OPEN_ORDER,
+      fillData: {
+        ...MOCK_RECURRING_OPEN_ORDER.fillData,
+        src: {
+          ...MOCK_RECURRING_OPEN_ORDER.fillData.src,
+          amount: '0',
+        },
+        dest: {
+          ...MOCK_RECURRING_OPEN_ORDER.fillData.dest,
+          amount: '0',
+        },
+        count: 0,
+      },
+    };
+    const renderResult = renderRecurringOrderDetailsView({
+      order: staleOrder,
+    });
+
+    await openOrderDetails(renderResult);
+
+    expect(
+      await renderResult.findByText(
+        strings('bridge.recurring.history_progress', {
+          filledOrderCount: MOCK_RECURRING_OPEN_ORDER.fillData.count,
+          totalOrderCount: MOCK_RECURRING_OPEN_ORDER.schedule.repeatCount,
         }),
       ),
     ).toBeOnTheScreen();
@@ -555,6 +586,7 @@ describeForPlatforms('RecurringOrderDetailsView', () => {
       recurringSwaps: jest.fn().mockResolvedValue({
         swaps: [malformedSkippedSwap],
         hasNextPage: false,
+        total: 1,
       }),
     });
     const renderResult = renderRecurringOrderDetailsView({
@@ -577,13 +609,15 @@ describeForPlatforms('RecurringOrderDetailsView', () => {
     const submittedSwap = {
       ...MOCK_RECURRING_OPEN_ORDER_SWAPS[0],
       id: `${MOCK_RECURRING_OPEN_ORDER.id}-submitted`,
-      state: RecurringSwapState.Submitted,
+      status: RecurringSwapStatus.Submitted,
     };
     clearRecurringOrdersDataServiceMock();
     setupRecurringOrdersDataServiceMock({
-      recurringSwaps: jest
-        .fn()
-        .mockResolvedValue({ swaps: [submittedSwap], hasNextPage: false }),
+      recurringSwaps: jest.fn().mockResolvedValue({
+        swaps: [submittedSwap],
+        hasNextPage: false,
+        total: 1,
+      }),
     });
     const renderResult = renderRecurringOrderDetailsView({
       order: MOCK_RECURRING_OPEN_ORDER,
@@ -617,6 +651,7 @@ describeForPlatforms('RecurringOrderDetailsView', () => {
       .mockResolvedValueOnce({
         swaps: [MOCK_RECURRING_OPEN_ORDER_SWAPS[0]],
         hasNextPage: false,
+        total: 1,
       });
     clearRecurringOrdersDataServiceMock();
     setupRecurringOrdersDataServiceMock({ recurringSwaps });
@@ -671,6 +706,7 @@ describeForPlatforms('RecurringOrderDetailsView', () => {
         swaps: [MOCK_RECURRING_OPEN_ORDER_SWAPS[0]],
         endCursor: 'next-page',
         hasNextPage: true,
+        total: 2,
       })
       .mockReturnValueOnce(nextPage);
     clearRecurringOrdersDataServiceMock();
@@ -703,6 +739,7 @@ describeForPlatforms('RecurringOrderDetailsView', () => {
       resolveNextPage({
         swaps: [MOCK_RECURRING_OPEN_ORDER_SWAPS[1]],
         hasNextPage: false,
+        total: 2,
       });
       await Promise.resolve();
     });
@@ -718,7 +755,7 @@ describeForPlatforms('RecurringOrderDetailsView', () => {
       2,
       MOCK_RECURRING_OPEN_ORDER.id,
       {
-        accountAddress: MOCK_RECURRING_OPEN_ORDER.accountAddress,
+        accountAddress: MOCK_RECURRING_OPEN_ORDER.account,
         limit: 20,
         cursor: 'next-page',
       },
@@ -749,11 +786,17 @@ describeForPlatforms('RecurringOrderDetailsView', () => {
   });
 
   it('hides cancellation when the API marks an open order non-cancellable', async () => {
+    const nonCancellableOrder = {
+      ...MOCK_RECURRING_OPEN_ORDER,
+      isCancellable: false,
+    };
+    const recurringOrder = jest.fn().mockResolvedValue({
+      order: nonCancellableOrder,
+    });
+    clearRecurringOrdersDataServiceMock();
+    setupRecurringOrdersDataServiceMock({ recurringOrder });
     const renderResult = renderRecurringOrderDetailsView({
-      order: {
-        ...MOCK_RECURRING_OPEN_ORDER,
-        isCancellable: false,
-      },
+      order: MOCK_RECURRING_OPEN_ORDER,
     });
 
     await userEvent.press(
@@ -767,14 +810,29 @@ describeForPlatforms('RecurringOrderDetailsView', () => {
         RecurringOrderDetailsViewSelectorsIDs.SUMMARY,
       ),
     ).toBeOnTheScreen();
+    // The summary renders from the cancellable route order before the
+    // order response lands, so wait for that response to remove Cancel.
+    await waitFor(() => {
+      expect(recurringOrder).toHaveBeenCalledWith(
+        MOCK_RECURRING_OPEN_ORDER.id,
+        expect.objectContaining({
+          accountAddress: MOCK_RECURRING_OPEN_ORDER.account,
+        }),
+      );
+      expect(
+        renderResult.queryByTestId(
+          RecurringOrderDetailsViewSelectorsIDs.CANCEL_BUTTON,
+        ),
+      ).not.toBeOnTheScreen();
+    });
     expect(
       renderResult.queryByTestId(
-        RecurringOrderDetailsViewSelectorsIDs.CANCEL_BUTTON,
+        RecurringOrderDetailsViewSelectorsIDs.DUPLICATE_BUTTON,
       ),
     ).not.toBeOnTheScreen();
   });
 
-  it('shows no footer action for a cancelled API order', async () => {
+  it('shows duplicate action for a cancelled API order', async () => {
     const renderResult = renderRecurringOrderDetailsView({
       order: MOCK_RECURRING_CANCELLED_ORDER,
     });
@@ -796,9 +854,9 @@ describeForPlatforms('RecurringOrderDetailsView', () => {
       ),
     ).not.toBeOnTheScreen();
     expect(
-      renderResult.queryByTestId(
+      await renderResult.findByTestId(
         RecurringOrderDetailsViewSelectorsIDs.DUPLICATE_BUTTON,
       ),
-    ).not.toBeOnTheScreen();
+    ).toBeOnTheScreen();
   });
 });

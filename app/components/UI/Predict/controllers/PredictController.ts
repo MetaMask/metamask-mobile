@@ -145,7 +145,7 @@ import { validateMarketBettable } from '../utils/marketState';
 import { getPredictClaimOutcomeVersion } from '../utils/marketVersion';
 import { generateOrderId } from '../utils/orders';
 import { isActionableClaimablePosition } from '../utils/positions';
-import { ensureError } from '../utils/predictErrorHandler';
+import { ensureError, reportPredictError } from '../utils/predictErrorHandler';
 import {
   resolvePredictFeePolicy,
   syncPreviewWithFeePolicy,
@@ -485,6 +485,7 @@ const MESSENGER_EXPOSED_METHODS = [
   'clearWithdrawTransaction',
   'confirmClaim',
   'depositWithConfirmation',
+  'enterPayWithAnyToken',
   'getAccountState',
   'getActivity',
   'getBalance',
@@ -645,6 +646,17 @@ export class PredictController extends BaseController<
     this.messenger.subscribe(
       'TransactionController:transactionStatusUpdated',
       this.handleTransactionStatusUpdate.bind(this),
+    );
+
+    // Remote flags can load or change after the crypto price socket opens,
+    // and the Chainlink key in them only takes effect on a new connection.
+    this.messenger.subscribe(
+      'RemoteFeatureFlagController:stateChange',
+      () => this.provider.refreshCryptoPriceFeedCredentials(),
+      (flagState) =>
+        JSON.stringify(
+          flagState.remoteFeatureFlags?.predictCryptoPriceFeed ?? null,
+        ),
     );
 
     // refreshEligibility owns failure state and logging.
@@ -843,8 +855,8 @@ export class PredictController extends BaseController<
         error: error instanceof Error ? error.message : 'Unknown error',
         timestamp: new Date().toISOString(),
       });
-      Logger.error(
-        ensureError(error),
+      reportPredictError(
+        error,
         this.getErrorContext('invalidateQueryCache', {
           chainId,
         }),
@@ -2352,10 +2364,16 @@ export class PredictController extends BaseController<
 
       const cachedBalanceEntry = this.state.balances[signer.address];
       const cachedBalance = cachedBalanceEntry?.balance ?? 0;
-      // Without a known baseline, an optimistic delta would produce a bogus
-      // (possibly negative) balance — leave the cache empty so the next read
-      // fetches the real value from chain instead.
-      const hasBalanceBaseline = cachedBalanceEntry !== undefined;
+      // Without a known finite baseline, leave the cache untouched so the next
+      // read fetches from chain. When a finite entry already exists and an
+      // optimistic write is skipped (e.g. non-finite/zero fill or non-finite
+      // fee), `getBalance` keeps serving that pre-trade balance until its
+      // `validUntil` expires (~1s for a real fetch, or up to
+      // OPTIMISTIC_BALANCE_MAX_AGE_MS after an earlier optimistic write) rather
+      // than risking a `NaN` write that renders as `$0.00`.
+      const hasBalanceBaseline =
+        cachedBalanceEntry !== undefined &&
+        Number.isFinite(cachedBalanceEntry.balance);
       let realAmountUsd = amountUsd;
       let realSharePrice = sharePrice;
       try {
@@ -2363,17 +2381,22 @@ export class PredictController extends BaseController<
           const totalFee = previewWithFeePolicy.fees?.totalFee ?? 0;
           realAmountUsd = parseFloat(spentAmount);
           realSharePrice = parseFloat(spentAmount) / parseFloat(receivedAmount);
+          const rawNextBalance = cachedBalance - (realAmountUsd + totalFee);
+          const nextBalance = Math.max(0, rawNextBalance);
 
-          if (hasBalanceBaseline) {
+          if (
+            hasBalanceBaseline &&
+            Number.isFinite(realAmountUsd) &&
+            realAmountUsd > 0 &&
+            Number.isFinite(rawNextBalance) &&
+            Number.isFinite(nextBalance)
+          ) {
             // Optimistically update balance. Held until a confirmed
             // transaction event clears it, capped so it can't outlive
             // on-chain settlement.
             this.update((state) => {
               state.balances[signer.address] = {
-                balance: Math.max(
-                  0,
-                  cachedBalance - (realAmountUsd + totalFee),
-                ),
+                balance: nextBalance,
                 validUntil: Date.now() + OPTIMISTIC_BALANCE_MAX_AGE_MS,
               };
             });
@@ -2383,18 +2406,24 @@ export class PredictController extends BaseController<
           const marketFee = previewWithFeePolicy.fees?.marketFee ?? 0;
           realAmountUsd = parseFloat(receivedAmount);
           realSharePrice = parseFloat(receivedAmount) / parseFloat(spentAmount);
-          const netAmountUsd = Math.max(
-            0,
-            realAmountUsd - serviceFee - marketFee,
-          );
+          const rawNetAmountUsd = realAmountUsd - serviceFee - marketFee;
+          const netAmountUsd = Math.max(0, rawNetAmountUsd);
+          const nextBalance = cachedBalance + netAmountUsd;
 
-          if (hasBalanceBaseline) {
+          if (
+            hasBalanceBaseline &&
+            Number.isFinite(realAmountUsd) &&
+            realAmountUsd > 0 &&
+            Number.isFinite(rawNetAmountUsd) &&
+            Number.isFinite(netAmountUsd) &&
+            Number.isFinite(nextBalance)
+          ) {
             // Optimistically update balance. Held until a confirmed
             // transaction event clears it, capped so it can't outlive
             // on-chain settlement.
             this.update((state) => {
               state.balances[signer.address] = {
-                balance: cachedBalance + netAmountUsd,
+                balance: nextBalance,
                 validUntil: Date.now() + OPTIMISTIC_BALANCE_MAX_AGE_MS,
               };
             });
@@ -3241,7 +3270,7 @@ export class PredictController extends BaseController<
       return;
     }
 
-    Logger.error(ensureError(error), errorContext);
+    reportPredictError(error, errorContext);
   }
 
   /**
@@ -3452,6 +3481,56 @@ export class PredictController extends BaseController<
       if (isBalanceToken) {
         return;
       }
+      this.update((state) => {
+        if (state.activeBuyOrders[address]) {
+          state.activeBuyOrders[address].state =
+            ActiveOrderState.PAY_WITH_ANY_TOKEN;
+        }
+      });
+    }
+  }
+
+  /**
+   * Moves an active buy order from `PREVIEW` to `PAY_WITH_ANY_TOKEN` without
+   * setting an ERC-20 `selectedPaymentToken` (used when funding from Money
+   * Account, whose pay token lives on `TransactionPayController`).
+   *
+   * Also clears any stale ERC-20 `selectedPaymentToken` so subsequent order
+   * analytics and failure banners do not attribute the buy to a previous token.
+   */
+  public enterPayWithAnyToken({
+    clearError = true,
+  }: { clearError?: boolean } = {}): void {
+    const address = this.getEvmAccountAddress();
+    const activeOrder = address
+      ? this.state.activeBuyOrders[address]
+      : undefined;
+    const shouldClearToken = this.state.selectedPaymentToken !== null;
+    const shouldTransition = activeOrder?.state === ActiveOrderState.PREVIEW;
+
+    if (!shouldClearToken && !shouldTransition) {
+      return;
+    }
+
+    if (clearError) {
+      this.cancelRetryablePredictBuyAttempt(
+        'User changed payment method after a retryable order failure',
+      );
+    }
+
+    if (shouldClearToken) {
+      this.setSelectedPaymentToken(null);
+    }
+
+    if (!address || !activeOrder) {
+      return;
+    }
+
+    if (clearError) {
+      this.clearOrderError();
+    }
+
+    if (shouldTransition) {
       this.update((state) => {
         if (state.activeBuyOrders[address]) {
           state.activeBuyOrders[address].state =
@@ -4599,7 +4678,7 @@ export class PredictController extends BaseController<
         updateErrorState: false,
         traceData: () => ({ cached: wasCached }),
         onSuccess: (balance) => {
-          if (wasCached) {
+          if (wasCached || !Number.isFinite(balance)) {
             return;
           }
 
@@ -4613,17 +4692,29 @@ export class PredictController extends BaseController<
       },
       async () => {
         const cachedBalance = this.state.balances[address];
-        if (cachedBalance && cachedBalance.validUntil > Date.now()) {
+        if (
+          cachedBalance &&
+          cachedBalance.validUntil > Date.now() &&
+          Number.isFinite(cachedBalance.balance)
+        ) {
           wasCached = true;
           return cachedBalance.balance;
         }
 
         await this.invalidateQueryCache(this.provider.chainId);
-        return withTimeout(
+        const balance = await withTimeout(
           this.provider.getBalance({ ...params, address }),
           PREDICT_PORTFOLIO_REQUEST_TIMEOUT_MS,
           `Predict balance request timed out after ${PREDICT_PORTFOLIO_REQUEST_TIMEOUT_MS}ms`,
         );
+
+        if (!Number.isFinite(balance)) {
+          throw new Error(
+            `Invalid Predict balance returned by provider: ${balance}`,
+          );
+        }
+
+        return balance;
       },
     );
   }
@@ -4977,8 +5068,7 @@ export class PredictController extends BaseController<
       to: activeWithdrawTransaction.predictAddress as Hex,
     };
 
-    // Attempt to estimate gas for the updated transaction
-    let updatedGas: Hex | undefined;
+    let updatedGas: Hex;
     try {
       const estimateResult = await this.messenger.call(
         'TransactionController:estimateGas',
@@ -4987,13 +5077,20 @@ export class PredictController extends BaseController<
       );
       updatedGas = estimateResult.gas as Hex;
     } catch (error) {
-      // Log the error but continue - we'll use the original gas values
-      DevLogger.log(
-        'PredictController: Gas estimation failed in beforeSign, using original gas values',
-        {
-          error: error instanceof Error ? error.message : 'Unknown error',
-          timestamp: new Date().toISOString(),
-        },
+      // Fail the withdraw before signing. Returning without the swap would
+      // leave the EOA `pUSD.transfer`, which the EOA can't fund, and swapping
+      // without a new estimate would broadcast the Safe call with a gas limit
+      // that was never estimated for it.
+      DevLogger.log('PredictController: Gas estimation failed in beforeSign', {
+        error: error instanceof Error ? error.message : 'Unknown error',
+        timestamp: new Date().toISOString(),
+      });
+      Logger.error(
+        ensureError(error),
+        this.getErrorContext('beforeSignWithdrawIfNeeded', {
+          operation: 'estimate_withdraw_gas',
+          transactionId: request.transactionMeta.id,
+        }),
       );
       this.update((state) => {
         if (state.withdrawTransaction) {
@@ -5001,7 +5098,7 @@ export class PredictController extends BaseController<
         }
       });
 
-      return;
+      throw error;
     }
 
     this.update((state) => {
@@ -5020,13 +5117,10 @@ export class PredictController extends BaseController<
           ...transaction.assetsFiatValues,
           receiving: String(amount),
         };
-        // Only update gas if estimation succeeded
-        if (updatedGas) {
-          transaction.txParams.gas = updatedGas;
-          // Keep the legacy field synchronized for existing transaction consumers.
-          // eslint-disable-next-line @typescript-eslint/no-deprecated
-          transaction.txParams.gasLimit = updatedGas;
-        }
+        transaction.txParams.gas = updatedGas;
+        // Keep the legacy field synchronized for existing transaction consumers.
+        // eslint-disable-next-line @typescript-eslint/no-deprecated
+        transaction.txParams.gasLimit = updatedGas;
       },
     };
   }

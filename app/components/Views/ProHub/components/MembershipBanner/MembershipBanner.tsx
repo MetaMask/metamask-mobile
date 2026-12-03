@@ -15,27 +15,33 @@ import {
 } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../../locales/i18n';
 import { ProHubTestIds } from '../../ProHub.testIds';
-import type {
+import {
   MembershipAlertAction,
-  MembershipBannerModel,
+  type MembershipBannerModel,
 } from './MembershipBanner.utils';
 
 interface MembershipBannerProps {
   testID?: string;
   model: MembershipBannerModel;
   onAction: (action: MembershipAlertAction) => void;
+  /** True while a membership alert action is in progress. */
+  isActionBusy?: boolean;
+  /** Shown under the alert when resume fails. */
+  actionErrorMessage?: string | null;
 }
 
 const MembershipBanner = ({
   testID = ProHubTestIds.MEMBERSHIP_BANNER,
   model,
   onAction,
+  isActionBusy = false,
+  actionErrorMessage = null,
 }: MembershipBannerProps) => {
   const membershipAlert = model.alert;
 
   return (
     <Card
-      twClassName="w-full bg-background-section rounded-xl p-4 border-0"
+      className="w-full rounded-xl border-0 bg-background-section p-4"
       testID={testID}
     >
       <Box
@@ -83,10 +89,24 @@ const MembershipBanner = ({
           actionButtonOnPress={() => onAction(membershipAlert.action)}
           actionButtonProps={{
             testID: ProHubTestIds.MEMBERSHIP_ALERT_ACTION(model.statusKind),
+            isDisabled: isActionBusy,
+            isLoading: isActionBusy,
           }}
-          twClassName="mt-3"
+          className="mt-3"
           testID={ProHubTestIds.MEMBERSHIP_ALERT_BANNER(model.statusKind)}
         />
+      ) : null}
+      {actionErrorMessage ? (
+        <Text
+          variant={TextVariant.BodySm}
+          color={TextColor.ErrorDefault}
+          testID={ProHubTestIds.MEMBERSHIP_RESUME_ERROR}
+          accessibilityRole="alert"
+          accessibilityLiveRegion="polite"
+          className="mt-2"
+        >
+          {actionErrorMessage}
+        </Text>
       ) : null}
     </Card>
   );

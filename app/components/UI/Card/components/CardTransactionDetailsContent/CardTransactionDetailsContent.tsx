@@ -27,6 +27,7 @@ import type { CardTransactionHeroToken } from '../../utils/getCardTransactionHer
 import { useSelector } from 'react-redux';
 import HeaderStandardGlass from '../../../../../component-library/components-temp/HeaderStandardGlass';
 import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagController/glassHeaders';
+import { CardTransactionDetailsTestIds } from '../../Views/CardTransactionDetails/CardTransactionDetails.testIds';
 
 export interface CardTransactionDetailsContentProps {
   heroCopy: string;
@@ -65,34 +66,39 @@ const CardTransactionDetailsContent = ({
   transactionId,
   networkFeeLabel,
   heroToken,
-  heroIconTestID = 'card-transaction-details-asset-icon',
+  heroIconTestID = CardTransactionDetailsTestIds.ASSET_ICON,
   onBack,
   onReportPress,
   onViewOnExplorer,
   footer,
-}: CardTransactionDetailsContentProps) => {
+}: CardTransactionDetailsContentProps): React.JSX.Element => {
   const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const tw = useTailwind();
 
   return (
-    <Box twClassName="flex-1 bg-background-default">
+    <Box
+      className="flex-1 bg-background-default"
+      testID={CardTransactionDetailsTestIds.CONTAINER}
+    >
       <HeaderStandardGlass
         isGlass={isGlassHeader}
         isFloating={false}
         title={strings('card.transactions.details_title')}
         onBack={onBack}
-        backButtonProps={{ testID: 'card-transaction-details-back-button' }}
+        backButtonProps={{
+          testID: CardTransactionDetailsTestIds.BACK_BUTTON,
+        }}
         includesTopInset
       />
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={tw.style('pb-8')}
       >
-        <Box twClassName="px-4">
-          <Box twClassName="gap-3">
-            <Box twClassName="gap-1">
+        <Box className="px-4">
+          <Box className="gap-3">
+            <Box className="gap-1">
               <Text color={TextColor.TextAlternative}>{heroCopy}</Text>
-              <Box twClassName="flex-row items-center gap-3">
+              <Box className="flex-row items-center gap-3">
                 {heroToken.isMoneyAccount ? (
                   <MoneyBalanceIcon
                     width={32}
@@ -157,7 +163,7 @@ const CardTransactionDetailsContent = ({
               <TransactionDetailsRow
                 label={strings('transaction.transaction_id')}
               >
-                <Box twClassName="flex-row items-center gap-1.5">
+                <Box className="flex-row items-center gap-1.5">
                   <Text color={TextColor.TextAlternative}>{transactionId}</Text>
                   <CopyButton
                     copyText={transactionId}
@@ -178,7 +184,7 @@ const CardTransactionDetailsContent = ({
             ) : null}
 
             {declineReason ? (
-              <Box twClassName="gap-1">
+              <Box className="gap-1">
                 <Text
                   variant={TextVariant.BodyMd}
                   fontWeight={FontWeight.Medium}
@@ -193,14 +199,14 @@ const CardTransactionDetailsContent = ({
             {footer}
 
             {onViewOnExplorer ? (
-              <Box twClassName="w-full pt-2">
+              <Box className="w-full pt-2">
                 <Button
                   variant={ButtonVariant.Secondary}
                   size={ButtonSize.Lg}
                   isFullWidth
                   onPress={onViewOnExplorer}
                   startIconName={IconName.ArrowSquareOut}
-                  testID="card-transaction-details-explorer-button"
+                  testID={CardTransactionDetailsTestIds.EXPLORER_BUTTON}
                 >
                   {strings('card.transactions.view_on_explorer')}
                 </Button>
@@ -208,10 +214,10 @@ const CardTransactionDetailsContent = ({
             ) : null}
 
             {onReportPress ? (
-              <Box twClassName="w-full items-center pt-2">
+              <Box className="w-full items-center pt-2">
                 <TextButton
                   onPress={onReportPress}
-                  testID="card-transaction-details-report-button"
+                  testID={CardTransactionDetailsTestIds.REPORT_BUTTON}
                 >
                   {strings('card.transactions.report_cta')}
                 </TextButton>

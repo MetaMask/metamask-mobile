@@ -13,10 +13,12 @@ import {
   TextColor,
   TextVariant,
 } from '@metamask/design-system-react-native';
+import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { strings } from '../../../../../../locales/i18n';
 import { METAMASK_SUPPORT_URL } from '../../../../../constants/urls';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
 import Logger from '../../../../../util/Logger';
+import { fireImpact, ImpactMoment } from '../../../../../util/haptics';
 import {
   canOpenPersistedVbaDetails,
   navigateToVbaOnboardingDestination,
@@ -25,6 +27,7 @@ import {
   resolveVbaOnboarding,
 } from '../../../Ramp/Views/VirtualBankAccount/hooks/useVbaOnboardingRouting';
 import { selectMoneyMovementNeobank } from '../../../../../selectors/featureFlagController/moneyAccount';
+import type { VbaSourceCurrency } from '../../../../../util/region/getVbaSourceCurrency';
 import {
   endVbaCufJourney,
   startVbaCufJourney,
@@ -42,6 +45,7 @@ import {
   MONEY_URLS,
   SCREEN_NAMES,
 } from '../../constants/moneyEvents';
+import MarketingMomentTitle from '../../../MarketingMomentTitle';
 import {
   MONEY_VBA_HOME_CARD_CONFIG,
   type MoneyVbaHomeCardVariant,
@@ -73,22 +77,30 @@ const HERO_GRADIENT_ANGLE = 224;
 /**
  * VBA identity-status card on Money home. Renders every card variant
  * (get_started, identity_verified, account_is_ready, kyc_pending,
- * finish_verification, kyc_decision); all per-variant differences — copy, analytics names, CTA
- * treatment, hero art and optional Rive hero — live in {@link MONEY_VBA_HOME_CARD_CONFIG}.
+ * finish_verification, kyc_decision, kyc_retry). Every title uses
+ * {@link MarketingMomentTitle} at DisplayMd so Grotzec locales get the hero
+ * face and other locales fall back. Remaining per-variant differences — copy,
+ * analytics names, CTA treatment, hero art, and optional Rive hero — live in
+ * {@link MONEY_VBA_HOME_CARD_CONFIG}.
  *
  * The card variant is chosen by {@link useVbaHomeCard}. The CTA hydrates while
  * this card remains visible, then opens the resolved onboarding destination.
- * This avoids flashing a standalone full-screen loading route. The failed-KYC card opens the MetaMask support article through
- * the support consent sheet instead of that flow.
+ * This avoids flashing a standalone full-screen loading route. For `kyc_retry`
+ * that destination is the retry screen. The terminal `kyc_decision` card opens
+ * the MetaMask support article through the support consent sheet instead.
  */
 const MoneyVbaHomeCard = ({
   variant,
+  sourceCurrency,
   onDismiss,
 }: {
   variant: MoneyVbaHomeCardVariant;
+  /** Market currency serving the user, when one resolved. */
+  sourceCurrency?: VbaSourceCurrency;
   /** Called after the dismissible variant hides itself. */
   onDismiss?: () => void;
 }) => {
+  const tw = useTailwind();
   const config = MONEY_VBA_HOME_CARD_CONFIG[variant];
   const testIds = MONEY_VBA_HOME_CARD_TEST_IDS[variant];
   const navigation = useNavigation<AppNavigationProp>();
@@ -124,25 +136,43 @@ const MoneyVbaHomeCard = ({
     if (hasPendingCtaOpenRef.current || config.cta.isDisabled) {
       return;
     }
-    if (config.cta.opensSupportArticle) {
+    fireImpact(ImpactMoment.SecondaryCTA);
+    const trackCtaClicked = (
+      redirectTarget:
+        | typeof SCREEN_NAMES.VBA_ONBOARDING
+        | typeof MONEY_URLS.METAMASK_SUPPORT,
+    ): void => {
+      // Nested functions do not keep the disabled narrowing from above.
+      if (config.cta.isDisabled) {
+        return;
+      }
+      if (config.analyticsCtaLabel) {
+        trackButtonClicked({
+          button_type: MONEY_BUTTON_TYPES.TEXT,
+          button_intent: config.cta.buttonIntent,
+          label_en: config.analyticsCtaLabel,
+          label_localized: config.analyticsCtaLabel,
+          redirect_target: redirectTarget,
+        });
+        return;
+      }
       trackButtonClicked({
         button_type: MONEY_BUTTON_TYPES.TEXT,
         button_intent: config.cta.buttonIntent,
         label_key: `${config.i18nPrefix}.cta`,
-        redirect_target: MONEY_URLS.METAMASK_SUPPORT,
+        redirect_target: redirectTarget,
       });
+    };
+
+    if (config.cta.opensSupportArticle) {
+      trackCtaClicked(MONEY_URLS.METAMASK_SUPPORT);
       openSupportWithConsent(
         (url) => openInAppBrowser(navigation, url),
         METAMASK_SUPPORT_URL,
       );
       return;
     }
-    trackButtonClicked({
-      button_type: MONEY_BUTTON_TYPES.TEXT,
-      button_intent: config.cta.buttonIntent,
-      label_key: `${config.i18nPrefix}.cta`,
-      redirect_target: SCREEN_NAMES.VBA_ONBOARDING,
-    });
+    trackCtaClicked(SCREEN_NAMES.VBA_ONBOARDING);
     startVbaCufJourney(VBA_CUF_ENTRY_SURFACE.HOME_CARD);
     hasPendingCtaOpenRef.current = true;
 
@@ -191,7 +221,7 @@ const MoneyVbaHomeCard = ({
         variant === 'identity_verified' &&
         resolved.destinationId === 'identityVerified'
       ) {
-        openVbaAccountSetup(navigation, chooseCurrency);
+        openVbaAccountSetup(navigation, chooseCurrency, sourceCurrency);
         return;
       }
       navigateToVbaOnboardingDestination(
@@ -222,6 +252,7 @@ const MoneyVbaHomeCard = ({
     config,
     navigation,
     openSupportWithConsent,
+    sourceCurrency,
     trackButtonClicked,
     variant,
   ]);
@@ -242,6 +273,12 @@ const MoneyVbaHomeCard = ({
 
   const { cta } = config;
   const ctaLabel = strings(`${config.i18nPrefix}.cta`);
+  const description =
+    config.currencyDescriptionI18nKey && sourceCurrency
+      ? strings(config.currencyDescriptionI18nKey, {
+          currency: sourceCurrency,
+        })
+      : strings(`${config.i18nPrefix}.description`);
   const ctaButton = cta.isDisabled ? (
     <ButtonBase
       size={ButtonBaseSize.Lg}
@@ -255,7 +292,7 @@ const MoneyVbaHomeCard = ({
     <ButtonBase
       size={ButtonBaseSize.Lg}
       isFullWidth
-      twClassName={cta.className}
+      className={cta.className}
       textClassName={() => cta.textClassName}
       isLoading={isRouting}
       onPress={handleCtaPress}
@@ -268,7 +305,7 @@ const MoneyVbaHomeCard = ({
   return (
     <Box
       testID={testIds.CONTAINER}
-      twClassName="mx-4 mt-2 rounded-2xl bg-muted p-4"
+      className="mx-4 mt-2 rounded-2xl bg-muted p-4"
     >
       <LinearGradient
         colors={HERO_GRADIENT_COLORS}
@@ -293,39 +330,41 @@ const MoneyVbaHomeCard = ({
           />
         )}
       </LinearGradient>
-      <Box twClassName="gap-1 py-4">
-        <Text
-          variant={TextVariant.HeadingLg}
-          fontWeight={FontWeight.Bold}
+      <Box className="gap-1 py-4">
+        <MarketingMomentTitle
+          variant={TextVariant.DisplayMd}
           color={TextColor.TextDefault}
+          // `style` wins over `twClassName` inside MarketingMomentTitle.
+          // These classes match the StepperCard title line box.
+          style={tw.style('leading-[32px] tracking-[0px] py-0 mb-0')}
           testID={testIds.TITLE}
         >
           {strings(`${config.i18nPrefix}.title`)}
-        </Text>
+        </MarketingMomentTitle>
         <Text
           variant={TextVariant.BodyMd}
           fontWeight={FontWeight.Medium}
           color={TextColor.TextAlternative}
           testID={testIds.DESCRIPTION}
         >
-          {strings(`${config.i18nPrefix}.description`)}
+          {description}
         </Text>
       </Box>
       {config.isDismissible ? (
-        <Box twClassName="flex-row gap-3">
-          <Box twClassName="flex-1">
+        <Box className="flex-row gap-3">
+          <Box className="flex-1">
             <ButtonBase
               size={ButtonBaseSize.Lg}
               isFullWidth
-              twClassName="bg-muted"
-              textProps={{ twClassName: 'text-default' }}
+              className="bg-muted"
+              textProps={{ className: 'text-default' }}
               onPress={handleDismissPress}
               testID={testIds.DISMISS_BUTTON}
             >
               {strings(`${config.i18nPrefix}.dismiss`)}
             </ButtonBase>
           </Box>
-          <Box twClassName="flex-1">{ctaButton}</Box>
+          <Box className="flex-1">{ctaButton}</Box>
         </Box>
       ) : (
         ctaButton

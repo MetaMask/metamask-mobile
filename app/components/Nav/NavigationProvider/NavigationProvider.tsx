@@ -12,13 +12,6 @@ import { onNavigationReady } from '../../../actions/navigation';
 import { useDispatch } from 'react-redux';
 import NavigationService from '../../../core/NavigationService';
 import {
-  trace,
-  endTrace,
-  TraceOperation,
-  TraceName,
-} from '../../../util/trace';
-import getUIStartupSpan from '../../../core/Performance/UIStartup';
-import {
   markStartup,
   noteStartupRouteChange,
 } from '../../../core/Performance/startupStageSpans';
@@ -68,17 +61,11 @@ const NavigationProvider: React.FC<NavigationProviderProps> = ({
   const navigationTheme =
     themeAppearance === AppThemeKey.dark ? DarkTheme : DefaultTheme;
 
-  // Start the navigation-init trace exactly once, on first render. A lazy
-  // useState initializer runs a single time and—unlike reading/writing a ref
-  // during render—is compatible with the React Compiler, while preserving the
-  // original "start during the first render" timing.
+  // Record the mark exactly once, on first render. A lazy useState
+  // initializer runs a single time and—unlike reading/writing a ref during
+  // render—is compatible with the React Compiler.
   useState(() => {
     markStartup('navInitStart');
-    trace({
-      name: TraceName.NavInit,
-      parentContext: getUIStartupSpan(),
-      op: TraceOperation.NavInit,
-    });
     return true;
   });
 
@@ -87,8 +74,6 @@ const NavigationProvider: React.FC<NavigationProviderProps> = ({
    */
   const onReady = () => {
     markStartup('navReady');
-    // End trace when navigation is ready
-    endTrace({ name: TraceName.NavInit });
     // Trim standalone App Start to this point via the Navigation
     // Initialization child started in setupSentry after Sentry.init.
     endNavigationInitializationAppStart();

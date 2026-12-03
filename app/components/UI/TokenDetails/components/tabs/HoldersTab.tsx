@@ -11,16 +11,25 @@ import {
   TextVariant,
 } from '@metamask/design-system-react-native';
 import type { CaipAssetType } from '@metamask/utils';
-import React from 'react';
+import { useNavigation } from '@react-navigation/native';
+import React, { useCallback } from 'react';
 import { ActivityIndicator } from 'react-native';
 import { useSelector } from 'react-redux';
 import { strings } from '../../../../../../locales/i18n';
+import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
 import { selectSocialLeaderboardEnabled } from '../../../../../selectors/featureFlagController/socialLeaderboard';
+import { playSelection } from '../../../../../util/haptics';
+import {
+  SocialEvent,
+  useSocialScreenAnalytics,
+} from '../../../../Views/SocialLeaderboard/analytics';
+import { useMyProfile } from '../../../../Views/SocialLeaderboard/MyProfileView/hooks';
+import { navigateToSocialV1Profile } from '../../../../Views/SocialLeaderboard/navigation/navigateToSocialV1Profile';
 import SocialFeedSkeleton from '../../../SocialFeed/components/SocialFeedSkeleton';
+import type { TraderFeedRow } from '../../../SocialFeed/types';
 import { useLoadMoreOnScroll } from '../tokenDetailsScroll';
 import TokenHolderRow from './holders/TokenHolderRow';
 import { useTokenHolders } from './holders/useTokenHolders';
-import { useSocialOnboardingPress } from './useSocialOnboardingPress';
 
 export const TokenDetailsHoldersTabSelectorsIDs = {
   CONTAINER: 'token-details-v1-holders-list',
@@ -50,6 +59,10 @@ const TokenDetailsHoldersTab: React.FC<TokenDetailsHoldersTabProps> = ({
   isActive = true,
 }) => {
   const socialEnabled = useSelector(selectSocialLeaderboardEnabled);
+  useSocialScreenAnalytics(SocialEvent.Screen.TOKEN_DETAILS_HOLDERS, {
+    source: SocialEvent.Source.TOKEN_DETAILS_HOLDERS,
+    isActive,
+  });
   const {
     rows,
     isLoading,
@@ -59,8 +72,23 @@ const TokenDetailsHoldersTab: React.FC<TokenDetailsHoldersTabProps> = ({
     error,
     refresh,
   } = useTokenHolders({ assetId, enabled: socialEnabled });
-  // Set only before Social terms are accepted: a row tap opens onboarding.
-  const onRowPress = useSocialOnboardingPress();
+  const navigation = useNavigation<AppNavigationProp>();
+  const { profile: myProfile } = useMyProfile();
+  const openHolderProfile = useCallback(
+    (row: TraderFeedRow) => {
+      playSelection().catch(() => undefined);
+      navigateToSocialV1Profile(navigation, {
+        traderId: row.item.traderId,
+        traderName: row.item.username,
+        traderAddress: row.item.traderAddress,
+        traderAvatarUri: row.item.avatarUri,
+        source: 'trader_feed',
+        viewerProfileId: myProfile?.profileId ?? undefined,
+        viewerAddress: myProfile?.linkedAccountAddress ?? undefined,
+      });
+    },
+    [myProfile, navigation],
+  );
 
   useLoadMoreOnScroll({
     enabled: isActive && hasNextPage && !isFetchingNextPage,
@@ -71,25 +99,26 @@ const TokenDetailsHoldersTab: React.FC<TokenDetailsHoldersTabProps> = ({
   const showEmpty = !isLoading && !error && rows.length === 0;
 
   return (
-    <Box
-      twClassName="pt-4"
-      testID={TokenDetailsHoldersTabSelectorsIDs.CONTAINER}
-    >
+    <Box className="pt-4" testID={TokenDetailsHoldersTabSelectorsIDs.CONTAINER}>
       {showSkeleton ? <SocialFeedSkeleton /> : null}
       {rows.map((row) => (
-        <TokenHolderRow key={row.item.id} row={row} onPress={onRowPress} />
+        <TokenHolderRow
+          key={row.item.id}
+          row={row}
+          onPress={() => openHolderProfile(row)}
+        />
       ))}
       {showEmpty ? (
         <Box
           alignItems={BoxAlignItems.Center}
           justifyContent={BoxJustifyContent.Center}
-          twClassName="w-full px-4 py-8"
+          className="w-full px-4 py-8"
           testID={TokenDetailsHoldersTabSelectorsIDs.EMPTY}
         >
           <Text
             variant={TextVariant.BodyMd}
             color={TextColor.TextAlternative}
-            twClassName="text-center"
+            className="text-center"
           >
             {strings('token_details_v1.holders_tab.empty')}
           </Text>
@@ -99,14 +128,14 @@ const TokenDetailsHoldersTab: React.FC<TokenDetailsHoldersTabProps> = ({
         <Box
           alignItems={BoxAlignItems.Center}
           justifyContent={BoxJustifyContent.Center}
-          twClassName="w-full px-4 py-16 gap-3"
+          className="w-full gap-3 px-4 py-16"
           testID={TokenDetailsHoldersTabSelectorsIDs.ERROR}
         >
           <Text
             variant={TextVariant.BodyMd}
             fontWeight={FontWeight.Medium}
             color={TextColor.TextDefault}
-            twClassName="text-center"
+            className="text-center"
           >
             {strings('token_details_v1.holders_tab.error.title')}
           </Text>
@@ -114,7 +143,7 @@ const TokenDetailsHoldersTab: React.FC<TokenDetailsHoldersTabProps> = ({
             variant={ButtonVariant.Secondary}
             size={ButtonSize.Sm}
             onPress={() => refresh()}
-            twClassName="self-center"
+            className="self-center"
             testID={TokenDetailsHoldersTabSelectorsIDs.RETRY}
           >
             {strings('token_details_v1.holders_tab.error.retry')}
@@ -124,7 +153,7 @@ const TokenDetailsHoldersTab: React.FC<TokenDetailsHoldersTabProps> = ({
       {isFetchingNextPage ? (
         <Box
           alignItems={BoxAlignItems.Center}
-          twClassName="py-2"
+          className="py-2"
           testID={TokenDetailsHoldersTabSelectorsIDs.NEXT_PAGE}
         >
           <ActivityIndicator size="small" />

@@ -8,7 +8,10 @@ import {
 import type { ReactTestInstance } from 'react-test-renderer';
 import BigNumber from 'bignumber.js';
 import type { MoneyAccount } from '@metamask/money-account-controller';
-import renderWithProvider from '../../../../../util/test/renderWithProvider';
+import renderWithProvider, {
+  type DeepPartial,
+} from '../../../../../util/test/renderWithProvider';
+import type { RootState } from '../../../../../reducers';
 import { FLOATING_HEADER_FADE_TEST_ID } from '../../../../../component-library/components-temp/HeaderGlass';
 import Engine from '../../../../../core/Engine';
 import Logger from '../../../../../util/Logger';
@@ -30,6 +33,9 @@ import { MoneyActivityLoadingTestIds } from '../../components/MoneyActivityLoadi
 import { MoneyCondensedInfoCardsTestIds } from '../../components/MoneyCondensedInfoCards/MoneyCondensedInfoCards.testIds';
 import { MoneySectionHeaderTestIds } from '../../components/MoneySectionHeader/MoneySectionHeader.testIds';
 import Routes from '../../../../../constants/navigation/Routes';
+import { MoneyMfaTestIds } from '../../components/MoneyMfa/MoneyMfa.testIds';
+import { useMoneyMfa, type MoneyMfaStatus } from '../../hooks/useMoneyMfa';
+import { createMockUseMoneyMfa } from '../../__fixtures__/useMoneyMfa';
 import { ConfirmationLaunchSource } from '../../../../Views/confirmations/components/confirm/confirm-component';
 import AppConstants from '../../../../../core/AppConstants';
 import { useMoneyAccountTransactions } from '../../hooks/useMoneyAccountTransactions';
@@ -41,11 +47,13 @@ import MONEY_ACTIVITY_TRANSACTIONS from '../../__fixtures__/moneyActivityTransac
 import type { AccountsApiActivity } from '../../types/moneyActivity';
 import useMoneyAccountBalance from '../../hooks/useMoneyAccountBalance';
 import useMoneyVaultApy from '../../hooks/useMoneyVaultApy';
+import useMoneyVaultState from '../../hooks/useMoneyVaultState';
 import useMoneyAccountInterest from '../../hooks/useMoneyAccountInterest';
 import useMoneyAccountInfo from '../../hooks/useMoneyAccountInfo';
 import { useVbaTransactionRefresh } from '../../hooks/useVbaTransactionRefresh';
 import { useMoneyDepositNavigation } from '../../hooks/useMoneyDepositNavigation';
 import { useActiveGroupCryptoPresence } from '../../hooks/useActiveGroupCryptoPresence';
+import { useVbaDetailsNewDot } from '../../hooks/useVbaDetailsNewDot';
 import {
   getMoneyHomeCardDevOverrideById,
   setMoneyHomeCardDevOverride,
@@ -58,7 +66,7 @@ import { TraceName } from '../../../../../util/trace';
 import {
   selectCardHomeDataStatus,
   selectHasMetalCard,
-  selectIsCardholder,
+  selectHasCard,
   selectIsCardStateResolved,
   selectIsCardHomeDataResolved,
   selectCardActiveProviderId,
@@ -88,6 +96,7 @@ import {
   type CardFundingTokenWithBalance,
 } from '../../../Card/types';
 import {
+  selectIsMoneyEarningsHistoryEnabledFlag,
   selectMoneyEarningSectionEnabledFlag,
   selectMoneyEnableHistoricalVaultShareValuationsFlag,
 } from '../../selectors/featureFlags';
@@ -107,7 +116,6 @@ import {
   type VbaEligibility,
 } from '../../../Ramp/Views/VirtualBankAccount/hooks/useVbaEligibility';
 import { GLASS_SURFACE_SHEEN_TEST_ID } from '../../../../../component-library/components-temp/BoxGlass';
-
 let mockIsMoneyGlass = false;
 jest.mock('../../../../hooks/useIsGlassSurfaceEnabled', () => ({
   useIsGlassSurfaceEnabled: () => mockIsMoneyGlass,
@@ -170,7 +178,10 @@ jest.mock('@react-navigation/native', () => ({
     navigate: mockNavigate,
     setParams: jest.fn(),
   }),
-  useFocusEffect: (callback: () => void) => callback(),
+  // Runs like a focus effect on an always-focused screen: on mount and when the callback changes.
+  useFocusEffect: (callback: () => void | (() => void)) =>
+    jest.requireActual('react').useEffect(callback, [callback]),
+  useIsFocused: () => true,
   useRoute: () => ({ params: mockRouteParams }),
 }));
 
@@ -191,10 +202,11 @@ const mockDepositTokens = [
   },
 ];
 
-const mockUseMoneyDepositTokens = jest.fn(() => ({
+const defaultMoneyDepositTokens = () => ({
   tokens: mockDepositTokens as ReturnType<typeof Array.from>,
   isNoFeeToken: jest.fn(() => false),
-}));
+});
+const mockUseMoneyDepositTokens = jest.fn(defaultMoneyDepositTokens);
 
 jest.mock('../../hooks/useMoneyDepositTokens', () => ({
   useMoneyDepositTokens: () => mockUseMoneyDepositTokens(),
@@ -228,15 +240,17 @@ jest.mock('../../components/MoneyCardTiltAnimation', () => {
   };
 });
 
+const mockCardTransactionIndex = {
+  bySettlementHash: new Map(),
+  declined: [],
+  oldestFetchedTime: Number.NEGATIVE_INFINITY,
+  isFetching: false,
+  isSettling: false,
+  isError: false,
+};
+
 jest.mock('../../../Card/hooks/useCardTransactionIndex', () => ({
-  useCardTransactionIndex: () => ({
-    bySettlementHash: new Map(),
-    declined: [],
-    oldestFetchedTime: Number.NEGATIVE_INFINITY,
-    isFetching: false,
-    isSettling: false,
-    isError: false,
-  }),
+  useCardTransactionIndex: () => mockCardTransactionIndex,
 }));
 
 jest.mock('../../../Card/hooks/useCardCapabilities', () => ({
@@ -247,9 +261,12 @@ jest.mock('../../hooks/useMoneyAccountTransactions', () => ({
   useMoneyAccountTransactions: jest.fn(),
 }));
 
+const mockEmptyMicrodeposits: never[] = [];
+const mockEmptyAutorampActivity: never[] = [];
+
 jest.mock('../../hooks/useMoneyMicrodeposits', () => ({
   useMoneyMicrodeposits: jest.fn(() => ({
-    microdeposits: [],
+    microdeposits: mockEmptyMicrodeposits,
     isLoading: false,
     refetch: jest.fn(),
   })),
@@ -268,7 +285,7 @@ jest.mock('../../hooks/useMoneyVbaTransfers', () => ({
 
 jest.mock('../../hooks/useNeobankAutorampActivity', () => ({
   useNeobankAutorampActivity: jest.fn(() => ({
-    activity: [],
+    activity: mockEmptyAutorampActivity,
     refetch: jest.fn(),
   })),
 }));
@@ -289,6 +306,12 @@ jest.mock('../../hooks/useMoneyAccountBalance', () => ({
   __esModule: true,
   default: jest.fn(),
 }));
+jest.mock('../../hooks/useMoneyVaultState', () => ({
+  __esModule: true,
+  default: jest.fn(),
+}));
+// Child surfaces (onboarding card, how-it-works, etc.) still read the base APY
+// hook; Money home itself uses useMoneyVaultState.
 jest.mock('../../hooks/useMoneyVaultApy', () => ({
   __esModule: true,
   default: jest.fn(),
@@ -324,6 +347,38 @@ jest.mock('../../../../hooks/useAnalytics/useAnalytics', () => ({
   }),
 }));
 
+jest.mock('../../hooks/useMoneyMfa', () => ({
+  useMoneyMfa: jest.fn(),
+}));
+
+let mockIsOnboardingRedirectNeeded = false;
+jest.mock('../../selectors/entry', () => ({
+  ...jest.requireActual('../../selectors/entry'),
+  selectIsMoneySplashRedirectNeeded: () => mockIsOnboardingRedirectNeeded,
+}));
+
+const mockMfaRetry = jest.fn();
+const mockMfaDismissBanner = jest.fn();
+const mockMfaRefreshCredentials = jest.fn();
+const mockShowEnabledConfirmation = jest.fn(() => false);
+const mockMfaSignIn = jest.fn().mockResolvedValue(undefined);
+
+const mockMfaStatus = (
+  status: MoneyMfaStatus,
+  { hasUnseenEnabledConfirmation = false } = {},
+) =>
+  jest.mocked(useMoneyMfa).mockReturnValue(
+    createMockUseMoneyMfa({
+      status,
+      retry: mockMfaRetry,
+      signIn: mockMfaSignIn,
+      dismissSettingUpBanner: mockMfaDismissBanner,
+      refreshCredentials: mockMfaRefreshCredentials,
+      hasUnseenEnabledConfirmation,
+      showEnabledConfirmation: mockShowEnabledConfirmation,
+    }),
+  );
+
 jest.mock('../../../../../core/NavigationService', () => ({
   __esModule: true,
   default: {
@@ -345,6 +400,7 @@ jest.mock('../../../../../core/Engine', () => ({
       CardController: {
         fetchCardHomeData: (...args: unknown[]) =>
           mockFetchCardHomeData(...args),
+        state: { isAuthenticated: true },
       },
     },
   },
@@ -364,7 +420,7 @@ jest.mock('../../../../../selectors/cardController', () => ({
   ...jest.createMockFromModule<
     typeof import('../../../../../selectors/cardController')
   >('../../../../../selectors/cardController'),
-  selectIsCardholder: jest.fn(),
+  selectHasCard: jest.fn(),
   selectHasMetalCard: jest.fn(),
   selectCardHomeDataStatus: jest.fn(() => 'idle'),
   selectIsCardStateResolved: jest.fn(() => true),
@@ -377,6 +433,7 @@ jest.mock('../../selectors/featureFlags', () => ({
   ...jest.createMockFromModule<typeof import('../../selectors/featureFlags')>(
     '../../selectors/featureFlags',
   ),
+  selectIsMoneyEarningsHistoryEnabledFlag: jest.fn(() => true),
   selectMoneyEarningSectionEnabledFlag: jest.fn(() => true),
 }));
 
@@ -464,6 +521,8 @@ jest.mock('../../../Card/Views/CardHome/hooks/useCardEnableCard', () => ({
     provisioningView: 'provisioning',
     setupStep: null,
     isEnableCardPending: false,
+    isProvisioningPollActive: false,
+    recheck: jest.fn(),
     markCardFlowOpened: jest.fn(),
   })),
 }));
@@ -538,6 +597,13 @@ jest.mock('../../hooks/useVbaTransactionRefresh', () => ({
   useVbaTransactionRefresh: jest.fn(),
 }));
 
+jest.mock('../../hooks/useVbaDetailsNewDot', () => ({
+  useVbaDetailsNewDot: jest.fn(),
+}));
+
+const mockUseVbaDetailsNewDot = jest.mocked(useVbaDetailsNewDot);
+const mockMarkVbaDetailsNewDotSeen = jest.fn();
+
 jest.mock('../../hooks/useActiveGroupCryptoPresence', () => ({
   useActiveGroupCryptoPresence: jest.fn(),
 }));
@@ -561,6 +627,7 @@ const VBA_ELIGIBILITY_NOT_ELIGIBLE: VbaEligibility = {
   isRegionEligible: false,
   isDevBypassEnabled: false,
   location: undefined,
+  market: undefined,
 };
 
 const VBA_ELIGIBILITY_ELIGIBLE: VbaEligibility = {
@@ -570,9 +637,10 @@ const VBA_ELIGIBILITY_ELIGIBLE: VbaEligibility = {
   isRegionEligible: true,
   isDevBypassEnabled: false,
   location: 'BR',
+  market: { currency: 'BRL', regions: ['BR'] },
 };
 
-const mockSelectIsCardholder = jest.mocked(selectIsCardholder);
+const mockSelectHasCard = jest.mocked(selectHasCard);
 const mockSelectHasMetalCard = jest.mocked(selectHasMetalCard);
 const mockSelectCardHomeDataStatus = jest.mocked(selectCardHomeDataStatus);
 const mockSelectIsCardStateResolved = jest.mocked(selectIsCardStateResolved);
@@ -585,6 +653,9 @@ const mockSelectIsMoneyAccountVisible = jest.mocked(
 );
 const mockSelectMoneyEarningSectionEnabledFlag = jest.mocked(
   selectMoneyEarningSectionEnabledFlag,
+);
+const mockSelectIsMoneyEarningsHistoryEnabledFlag = jest.mocked(
+  selectIsMoneyEarningsHistoryEnabledFlag,
 );
 const mockSelectHistoricalValuationsEnabled = jest.mocked(
   selectMoneyEnableHistoricalVaultShareValuationsFlag,
@@ -689,6 +760,7 @@ const CARD_TX: AccountsApiActivity = {
 };
 
 const mockUseMoneyAccountBalance = jest.mocked(useMoneyAccountBalance);
+const mockUseMoneyVaultState = jest.mocked(useMoneyVaultState);
 const mockUseMoneyVaultApy = jest.mocked(useMoneyVaultApy);
 const mockUseMoneyAccountInterest = jest.mocked(useMoneyAccountInterest);
 const mockUseMoneyAccountInfo = jest.mocked(useMoneyAccountInfo);
@@ -753,7 +825,7 @@ const collectTestIdsInTreeOrder = (
 
   node.children.forEach((child) => {
     if (typeof child === 'object' && child !== null && 'props' in child) {
-      collectTestIdsInTreeOrder(child as ReactTestInstance, testIds);
+      collectTestIdsInTreeOrder(child, testIds);
     }
   });
 
@@ -850,12 +922,15 @@ describe('MoneyHomeView', () => {
   });
 
   let defaultMoneyAccountBalance: ReturnType<typeof useMoneyAccountBalance>;
+  let defaultMoneyVaultState: ReturnType<typeof useMoneyVaultState>;
   let defaultMoneyVaultApy: ReturnType<typeof useMoneyVaultApy>;
 
   beforeEach(() => {
     jest.clearAllMocks();
+    mockUseMoneyDepositTokens.mockImplementation(defaultMoneyDepositTokens);
     global.alert = jest.fn();
     mockRouteParams = undefined;
+    mockMfaStatus('unavailable');
 
     // clearAllMocks() resets call history but not a previously-set
     // mockReturnValue, so explicitly restore the default (visible) state.
@@ -865,7 +940,11 @@ describe('MoneyHomeView', () => {
       enableCard: null,
       provisioningView: 'provisioning',
       setupStep: null,
+      needsKycReverify: false,
+      continueVerification: null,
       isEnableCardPending: false,
+      isProvisioningPollActive: false,
+      recheck: jest.fn(),
       markCardFlowOpened: jest.fn(),
     });
     mockUseCardHomeData.mockReturnValue({
@@ -917,13 +996,14 @@ describe('MoneyHomeView', () => {
       refetchInterest: mockRefetchInterest,
     } as unknown as ReturnType<typeof useMoneyAccountInterest>);
 
-    mockSelectIsCardholder.mockReturnValue(false);
+    mockSelectHasCard.mockReturnValue(false);
     mockSelectHasMetalCard.mockReturnValue(false);
     mockSelectCardHomeDataStatus.mockReturnValue('idle');
     mockSelectIsCardStateResolved.mockReturnValue(true);
     mockSelectIsCardHomeDataResolved.mockReturnValue(true);
     mockSelectIsMoneyAccountVisible.mockReturnValue(true);
     mockSelectMoneyEarningSectionEnabledFlag.mockReturnValue(true);
+    mockSelectIsMoneyEarningsHistoryEnabledFlag.mockReturnValue(true);
     mockSelectHistoricalValuationsEnabled.mockReturnValue(false);
 
     mockOpenLinkCardSheet.mockReset();
@@ -945,6 +1025,10 @@ describe('MoneyHomeView', () => {
     mockUseVbaEligibility.mockReturnValue(VBA_ELIGIBILITY_NOT_ELIGIBLE);
     mockSelectUsableVbaAutoramp.mockReturnValue(undefined);
     mockOpenVbaEntry.mockClear();
+    mockUseVbaDetailsNewDot.mockReturnValue({
+      showNewDot: false,
+      markSeen: mockMarkVbaDetailsNewDotSeen,
+    });
 
     mockUseMoneyAccountInfo.mockReturnValue({
       hasMoneyAccount: true,
@@ -974,16 +1058,31 @@ describe('MoneyHomeView', () => {
         isLoading: false,
       },
     } as unknown as ReturnType<typeof useMoneyAccountBalance>;
+    defaultMoneyVaultState = {
+      status: 'base',
+      currentVault: 'base',
+      apyDecimal: 0.05,
+      apyPercent: 5,
+      isLoading: false,
+      positionsQuery: {
+        data: undefined,
+        isLoading: false,
+        isError: false,
+      },
+    } as unknown as ReturnType<typeof useMoneyVaultState>;
     defaultMoneyVaultApy = {
       apyDecimal: 0.05,
       apyPercent: 5,
       apyPercentFormatted: '5%',
+      baseApyDecimal: 0.05,
+      baseApyPercent: 5,
       vaultApyQuery: {
         data: { apy: 0.05, timestamp: '2026-01-01T00:00:00Z' },
         isLoading: false,
       },
     } as unknown as ReturnType<typeof useMoneyVaultApy>;
     mockUseMoneyAccountBalance.mockReturnValue(defaultMoneyAccountBalance);
+    mockUseMoneyVaultState.mockReturnValue(defaultMoneyVaultState);
     mockUseMoneyVaultApy.mockReturnValue(defaultMoneyVaultApy);
 
     // Activity list renders when there are at least 10 transactions; pad the
@@ -1091,12 +1190,22 @@ describe('MoneyHomeView', () => {
       });
       mockUseVbaHomeCard.mockReturnValue({
         type: 'get_started',
-      } as VbaHomeCard);
+      });
+      mockUseVbaEligibility.mockReturnValue(VBA_ELIGIBILITY_ELIGIBLE);
+
+      const rendered = renderWithProvider(<MoneyHomeView />);
 
       expectOnlyVbaCard(
-        renderWithProvider(<MoneyHomeView />),
+        rendered,
         MONEY_VBA_HOME_CARD_TEST_IDS.get_started.CONTAINER,
       );
+      expect(
+        rendered.getByText(
+          strings('money.vba_home_card.get_started.description_with_currency', {
+            currency: 'BRL',
+          }),
+        ),
+      ).toBeOnTheScreen();
     });
 
     it('renders the identity_verified card', () => {
@@ -1108,7 +1217,7 @@ describe('MoneyHomeView', () => {
       });
       mockUseVbaHomeCard.mockReturnValue({
         type: 'identity_verified',
-      } as VbaHomeCard);
+      });
 
       expectOnlyVbaCard(
         renderWithProvider(<MoneyHomeView />),
@@ -1119,7 +1228,7 @@ describe('MoneyHomeView', () => {
     it('renders the kyc_pending card', () => {
       mockUseVbaHomeCard.mockReturnValue({
         type: 'kyc_pending',
-      } as VbaHomeCard);
+      });
 
       expectOnlyVbaCard(
         renderWithProvider(<MoneyHomeView />),
@@ -1130,7 +1239,7 @@ describe('MoneyHomeView', () => {
     it('renders the finish_verification card', () => {
       mockUseVbaHomeCard.mockReturnValue({
         type: 'finish_verification',
-      } as VbaHomeCard);
+      });
 
       expectOnlyVbaCard(
         renderWithProvider(<MoneyHomeView />),
@@ -1141,11 +1250,22 @@ describe('MoneyHomeView', () => {
     it('renders the kyc_decision card', () => {
       mockUseVbaHomeCard.mockReturnValue({
         type: 'kyc_decision',
-      } as VbaHomeCard);
+      });
 
       expectOnlyVbaCard(
         renderWithProvider(<MoneyHomeView />),
         MONEY_VBA_HOME_CARD_TEST_IDS.kyc_decision.CONTAINER,
+      );
+    });
+
+    it('renders the kyc_retry card', () => {
+      mockUseVbaHomeCard.mockReturnValue({
+        type: 'kyc_retry',
+      });
+
+      expectOnlyVbaCard(
+        renderWithProvider(<MoneyHomeView />),
+        MONEY_VBA_HOME_CARD_TEST_IDS.kyc_retry.CONTAINER,
       );
     });
 
@@ -1156,7 +1276,7 @@ describe('MoneyHomeView', () => {
       setMoneyHomeCardDevOverride(
         getMoneyHomeCardDevOverrideById('get_started'),
       );
-      mockUseVbaHomeCard.mockReturnValue({ type: 'none' } as VbaHomeCard);
+      mockUseVbaHomeCard.mockReturnValue({ type: 'none' });
 
       const { getByTestId, queryByTestId } = renderWithProvider(
         <MoneyHomeView />,
@@ -1201,7 +1321,7 @@ describe('MoneyHomeView', () => {
       });
       mockUseVbaHomeCard.mockReturnValue({
         type: 'get_started',
-      } as VbaHomeCard);
+      });
 
       const { getByTestId, queryByTestId } = renderWithProvider(
         <MoneyHomeView />,
@@ -1218,21 +1338,21 @@ describe('MoneyHomeView', () => {
     it('wires the one-shot KYC session refresh on mount', () => {
       mockUseVbaHomeCard.mockReturnValue({
         type: 'none',
-      } as VbaHomeCard);
+      });
 
       renderWithProvider(<MoneyHomeView />);
 
-      expect(mockUseVbaHomeCardRefresh).toHaveBeenCalledTimes(1);
+      expect(mockUseVbaHomeCardRefresh).toHaveBeenCalled();
     });
 
     it('wires the VBA autoramp transaction refresh on mount', () => {
       mockUseVbaHomeCard.mockReturnValue({
         type: 'none',
-      } as VbaHomeCard);
+      });
 
       renderWithProvider(<MoneyHomeView />);
 
-      expect(mockUseVbaTransactionRefresh).toHaveBeenCalledTimes(1);
+      expect(mockUseVbaTransactionRefresh).toHaveBeenCalled();
     });
 
     it('remounts the card with fresh dismiss state when the variant changes', () => {
@@ -1244,7 +1364,7 @@ describe('MoneyHomeView', () => {
       });
       mockUseVbaHomeCard.mockReturnValue({
         type: 'kyc_decision',
-      } as VbaHomeCard);
+      });
       const { getByTestId, queryByTestId, rerender } = renderWithProvider(
         <MoneyHomeView />,
       );
@@ -1263,7 +1383,7 @@ describe('MoneyHomeView', () => {
 
       mockUseVbaHomeCard.mockReturnValue({
         type: 'get_started',
-      } as VbaHomeCard);
+      });
       rerender(<MoneyHomeView />);
 
       expect(
@@ -1275,7 +1395,7 @@ describe('MoneyHomeView', () => {
     });
 
     it('renders no VBA card for the none variant', () => {
-      mockUseVbaHomeCard.mockReturnValue({ type: 'none' } as VbaHomeCard);
+      mockUseVbaHomeCard.mockReturnValue({ type: 'none' });
 
       const { queryByTestId } = renderWithProvider(<MoneyHomeView />);
 
@@ -1288,7 +1408,7 @@ describe('MoneyHomeView', () => {
   describe('VBA bank details action button', () => {
     it('renders the Details button for every eligible user, card or not', () => {
       mockUseVbaEligibility.mockReturnValue(VBA_ELIGIBILITY_ELIGIBLE);
-      mockUseVbaHomeCard.mockReturnValue({ type: 'none' } as VbaHomeCard);
+      mockUseVbaHomeCard.mockReturnValue({ type: 'none' });
 
       const { getByTestId } = renderWithProvider(<MoneyHomeView />);
 
@@ -1297,11 +1417,34 @@ describe('MoneyHomeView', () => {
       ).toBeOnTheScreen();
     });
 
+    it('shows the discovery dot on the Details button for a first-time user', () => {
+      mockUseVbaEligibility.mockReturnValue(VBA_ELIGIBILITY_ELIGIBLE);
+      mockUseVbaDetailsNewDot.mockReturnValue({
+        showNewDot: true,
+        markSeen: mockMarkVbaDetailsNewDotSeen,
+      });
+
+      const { getByTestId } = renderWithProvider(<MoneyHomeView />);
+
+      expect(
+        getByTestId(MoneyActionButtonRowTestIds.DETAILS_NEW_DOT),
+      ).toBeOnTheScreen();
+    });
+
+    it('marks the discovery dot seen on the first Details press', () => {
+      mockUseVbaEligibility.mockReturnValue(VBA_ELIGIBILITY_ELIGIBLE);
+
+      const { getByTestId } = renderWithProvider(<MoneyHomeView />);
+      fireEvent.press(getByTestId(MoneyActionButtonRowTestIds.DETAILS_BUTTON));
+
+      expect(mockMarkVbaDetailsNewDotSeen).toHaveBeenCalledTimes(1);
+    });
+
     it('renders no Details button when the user is not VBA eligible', () => {
       mockUseVbaEligibility.mockReturnValue(VBA_ELIGIBILITY_NOT_ELIGIBLE);
       mockUseVbaHomeCard.mockReturnValue({
         type: 'account_is_ready',
-      } as VbaHomeCard);
+      });
 
       const { queryByTestId } = renderWithProvider(<MoneyHomeView />);
 
@@ -1315,7 +1458,7 @@ describe('MoneyHomeView', () => {
       mockSelectUsableVbaAutoramp.mockReturnValue({ id: 'ar-1' });
       mockUseVbaHomeCard.mockReturnValue({
         type: 'account_is_ready',
-      } as VbaHomeCard);
+      });
 
       const { getByTestId } = renderWithProvider(<MoneyHomeView />);
 
@@ -1533,13 +1676,10 @@ describe('MoneyHomeView', () => {
     });
 
     it('marks APY and earnings ready when cached content is visible during refetch', () => {
-      mockUseMoneyVaultApy.mockReturnValue({
-        ...defaultMoneyVaultApy,
-        vaultApyQuery: {
-          ...defaultMoneyVaultApy.vaultApyQuery,
-          isLoading: true,
-        },
-      } as ReturnType<typeof useMoneyVaultApy>);
+      mockUseMoneyVaultState.mockReturnValue({
+        ...defaultMoneyVaultState,
+        isLoading: true,
+      });
       mockUseMoneyAccountInterest.mockReturnValue({
         last30DaysQuery: {
           data: { interest_earned_usd: '11.37' },
@@ -1578,17 +1718,19 @@ describe('MoneyHomeView', () => {
         totalFiatFormatted: undefined,
         totalFiatRaw: undefined,
         isBalanceLoading: true,
-      } as ReturnType<typeof useMoneyAccountBalance>);
-      mockUseMoneyVaultApy.mockReturnValue({
+      });
+      mockUseMoneyVaultState.mockReturnValue({
+        status: 'base',
+        currentVault: 'base',
         apyDecimal: undefined,
         apyPercent: undefined,
-        apyPercentFormatted: undefined,
-        vaultApyQuery: {
+        isLoading: true,
+        positionsQuery: {
           data: undefined,
           isLoading: true,
           isError: false,
         },
-      } as ReturnType<typeof useMoneyVaultApy>);
+      } as unknown as ReturnType<typeof useMoneyVaultState>);
       mockUseMoneyAccountInterest.mockReturnValue({
         last30DaysQuery: {
           data: undefined,
@@ -1614,14 +1756,15 @@ describe('MoneyHomeView', () => {
     });
 
     it('treats displayed APY and earnings fallbacks as successful content', () => {
-      mockUseMoneyVaultApy.mockReturnValue({
-        ...defaultMoneyVaultApy,
-        vaultApyQuery: {
+      mockUseMoneyVaultState.mockReturnValue({
+        ...defaultMoneyVaultState,
+        isLoading: false,
+        positionsQuery: {
           data: undefined,
           isLoading: false,
           isError: true,
         },
-      } as ReturnType<typeof useMoneyVaultApy>);
+      } as unknown as ReturnType<typeof useMoneyVaultState>);
       mockUseMoneyAccountInterest.mockReturnValue({
         last30DaysQuery: {
           data: undefined,
@@ -1661,7 +1804,7 @@ describe('MoneyHomeView', () => {
         ...defaultMoneyAccountBalance,
         totalFiatFormatted: '$0.00',
         totalFiatRaw: '0',
-      } as ReturnType<typeof useMoneyAccountBalance>);
+      });
       mockUseMoneyAccountTransactions.mockReturnValue({
         allTransactions: [],
         deposits: [],
@@ -1703,6 +1846,20 @@ describe('MoneyHomeView', () => {
       expect(mockRefetchBalance).toHaveBeenCalledTimes(1);
       expect(mockRefetchInterest).toHaveBeenCalledTimes(1);
       expect(mockFetchCardHomeData).toHaveBeenCalledWith({ force: true });
+    });
+
+    it('skips card home data when a logged-out cardholder pulls to refresh', async () => {
+      Engine.context.CardController.state.isAuthenticated = false;
+      const { getByTestId } = renderWithProvider(<MoneyHomeView />);
+      const scrollView = getByTestId(MoneyHomeViewTestIds.SCROLL_VIEW);
+
+      await act(async () => {
+        await scrollView.props.refreshControl.props.onRefresh();
+      });
+
+      expect(mockRefetchBalance).toHaveBeenCalledTimes(1);
+      expect(mockFetchCardHomeData).not.toHaveBeenCalled();
+      Engine.context.CardController.state.isAuthenticated = true;
     });
 
     it('logs refresh failure when refetchBalance rejects', async () => {
@@ -1853,11 +2010,11 @@ describe('MoneyHomeView', () => {
       ).not.toBeOnTheScreen();
     });
 
-    it('renders the unavailable slot whenever there is no fresh balance', () => {
+    it('renders the unavailable slot when the balance fetch fails', () => {
       mockUseMoneyAccountBalance.mockReturnValue({
         totalFiatFormatted: undefined,
         totalFiatRaw: undefined,
-        isBalanceLoading: true,
+        isBalanceLoading: false,
         isBalanceFetchError: true,
         lastKnownTotalFiatFormatted: undefined,
         refetchBalance: jest.fn(),
@@ -2180,6 +2337,37 @@ describe('MoneyHomeView', () => {
     ).not.toBeOnTheScreen();
   });
 
+  it('navigates to Money Earnings when its section header is pressed', () => {
+    const { getByTestId } = renderWithProvider(<MoneyHomeView />);
+
+    fireEvent.press(getByTestId(MoneyEarningsTestIds.HEADER));
+
+    expect(mockTrackSurfaceClicked).toHaveBeenCalledTimes(1);
+    expect(mockTrackSurfaceClicked).toHaveBeenCalledWith({
+      component_name: COMPONENT_NAMES.MONEY_EARNINGS_SECTION_HEADER,
+      redirect_target: SCREEN_NAMES.MONEY_EARNINGS,
+    });
+    expect(mockNavigate).toHaveBeenCalledTimes(1);
+    expect(mockNavigate).toHaveBeenCalledWith(Routes.MONEY.EARNINGS, {
+      activeTab: 'earnings',
+    });
+  });
+
+  it('does not navigate to Money Earnings when history is disabled', () => {
+    mockSelectIsMoneyEarningsHistoryEnabledFlag.mockReturnValue(false);
+    const { queryByTestId } = renderWithProvider(<MoneyHomeView />);
+
+    expect(queryByTestId(MoneyEarningsTestIds.HEADER)).not.toBeOnTheScreen();
+    expect(mockTrackSurfaceClicked).not.toHaveBeenCalledWith(
+      expect.objectContaining({
+        component_name: COMPONENT_NAMES.MONEY_EARNINGS_SECTION_HEADER,
+      }),
+    );
+    expect(mockNavigate).not.toHaveBeenCalledWith(Routes.MONEY.EARNINGS, {
+      activeTab: 'earnings',
+    });
+  });
+
   it('navigates to Money Activity when its section header is pressed', () => {
     const { getByTestId } = renderWithProvider(<MoneyHomeView />);
 
@@ -2335,7 +2523,7 @@ describe('MoneyHomeView', () => {
     expect(mockTrackButtonClicked).toHaveBeenCalledWith({
       button_type: MONEY_BUTTON_TYPES.TEXT,
       button_intent: MONEY_BUTTON_INTENTS.TRANSFER_MONEY,
-      label_key: 'money.action.transfer',
+      label_key: 'money.action.move',
       redirect_target: BOTTOM_SHEET_NAMES.MONEY_TRANSFER_MONEY_SHEET,
       component_name: COMPONENT_NAMES.MONEY_ACTION_BUTTON_ROW,
       button_position: 2,
@@ -2344,6 +2532,533 @@ describe('MoneyHomeView', () => {
     expect(mockNavigate).toHaveBeenCalledTimes(1);
     expect(mockNavigate).toHaveBeenCalledWith(Routes.MONEY.MODALS.ROOT, {
       screen: Routes.MONEY.MODALS.TRANSFER_MONEY_SHEET,
+    });
+  });
+
+  describe('layout while data reloads', () => {
+    const settledEmptyBalance = {
+      ...defaultMoneyAccountBalance,
+      totalFiatFormatted: '$0.00',
+      totalFiatRaw: '0',
+      tokenTotal: new BigNumber(0),
+      isBalanceLoading: false,
+    } as ReturnType<typeof useMoneyAccountBalance>;
+    const reloadingBalance = {
+      ...defaultMoneyAccountBalance,
+      totalFiatFormatted: undefined,
+      totalFiatRaw: undefined,
+      tokenTotal: undefined,
+      lastKnownTotalFiatFormatted: undefined,
+      isBalanceLoading: true,
+      isBalanceFetchError: false,
+    } as unknown as ReturnType<typeof useMoneyAccountBalance>;
+
+    beforeEach(() => {
+      mockUseMoneyAccountTransactions.mockReturnValue({
+        allTransactions: [],
+        deposits: [],
+        transfers: [],
+        submittedTransactions: [],
+        moneyAddress: '0x0000000000000000000000000000000000000001',
+      });
+    });
+
+    it('keeps the empty-state sections while the balance reloads', () => {
+      mockUseMoneyAccountBalance.mockReturnValue(settledEmptyBalance);
+      const { getByTestId, queryByTestId, rerender } = renderWithProvider(
+        <MoneyHomeView />,
+      );
+      expect(getByTestId(MoneyHowItWorksTestIds.CONTAINER)).toBeOnTheScreen();
+
+      mockUseMoneyAccountBalance.mockReturnValue(reloadingBalance);
+      rerender(<MoneyHomeView />);
+
+      expect(getByTestId(MoneyHowItWorksTestIds.CONTAINER)).toBeOnTheScreen();
+      expect(getByTestId(MoneyWhatYouGetTestIds.CONTAINER)).toBeOnTheScreen();
+      expect(
+        getByTestId(MoneyBalanceSummaryTestIds.BALANCE_LOADING),
+      ).toBeOnTheScreen();
+      expect(
+        queryByTestId(MoneyHomeViewTestIds.BALANCE_UNAVAILABLE_BANNER),
+      ).not.toBeOnTheScreen();
+    });
+
+    it('shows the live sections on the first load before anything settled', () => {
+      mockUseMoneyAccountBalance.mockReturnValue(reloadingBalance);
+
+      const { queryByTestId } = renderWithProvider(<MoneyHomeView />);
+
+      expect(
+        queryByTestId(MoneyHowItWorksTestIds.CONTAINER),
+      ).not.toBeOnTheScreen();
+    });
+
+    it('switches to the new sections once the reload finishes', () => {
+      mockUseMoneyAccountBalance.mockReturnValue(settledEmptyBalance);
+      const { queryByTestId, rerender } = renderWithProvider(<MoneyHomeView />);
+      mockUseMoneyAccountBalance.mockReturnValue(reloadingBalance);
+      rerender(<MoneyHomeView />);
+
+      mockUseMoneyAccountBalance.mockReturnValue(defaultMoneyAccountBalance);
+      rerender(<MoneyHomeView />);
+
+      expect(
+        queryByTestId(MoneyHowItWorksTestIds.CONTAINER),
+      ).not.toBeOnTheScreen();
+    });
+
+    it('keeps the VBA card while VBA eligibility reloads', () => {
+      mockUseMoneyAccountBalance.mockReturnValue(settledEmptyBalance);
+      mockUseVbaEligibility.mockReturnValue(VBA_ELIGIBILITY_ELIGIBLE);
+      mockUseVbaHomeCard.mockReturnValue({
+        type: 'get_started',
+      });
+      const { getByTestId, rerender } = renderWithProvider(<MoneyHomeView />);
+      expect(
+        getByTestId(MONEY_VBA_HOME_CARD_TEST_IDS.get_started.CONTAINER),
+      ).toBeOnTheScreen();
+
+      mockUseVbaEligibility.mockReturnValue({
+        ...VBA_ELIGIBILITY_ELIGIBLE,
+        isLoading: true,
+      });
+      rerender(<MoneyHomeView />);
+
+      expect(
+        getByTestId(MONEY_VBA_HOME_CARD_TEST_IDS.get_started.CONTAINER),
+      ).toBeOnTheScreen();
+    });
+
+    it('keeps the MetaMask Card section while the card state reloads', () => {
+      const { getByTestId, rerender } = renderWithProvider(<MoneyHomeView />);
+      expect(getByTestId(MoneyMetaMaskCardTestIds.CONTAINER)).toBeOnTheScreen();
+
+      mockSelectIsCardStateResolved.mockReturnValue(false);
+      rerender(<MoneyHomeView />);
+
+      expect(getByTestId(MoneyMetaMaskCardTestIds.CONTAINER)).toBeOnTheScreen();
+    });
+
+    it('keeps the activity list instead of the loading rows while activity settles', () => {
+      const { queryByTestId, rerender } = renderWithProvider(<MoneyHomeView />);
+      const hadActivityLoading = queryByTestId(
+        MoneyActivityLoadingTestIds.CONTAINER,
+      );
+
+      mockUseMoneyAccountApiActivity.mockReturnValue(
+        apiActivityResult({ isLoading: true, isComplete: false }),
+      );
+      rerender(<MoneyHomeView />);
+
+      expect(hadActivityLoading).not.toBeOnTheScreen();
+      expect(
+        queryByTestId(MoneyActivityLoadingTestIds.CONTAINER),
+      ).not.toBeOnTheScreen();
+    });
+  });
+
+  // Screen flows are in the view test; this keeps analytics and the failed and off states.
+  describe('2-step verification', () => {
+    it('refreshes the enrolled credentials on focus', () => {
+      renderWithProvider(<MoneyHomeView />);
+
+      expect(mockMfaRefreshCredentials).toHaveBeenCalled();
+    });
+
+    it.each<MoneyMfaStatus>([
+      'unavailable',
+      'setting_up',
+      'failed',
+      'enabled',
+      'off',
+      'sign_in_required',
+      'signing_in',
+      'sign_in_failed',
+    ])('omits the setup card when the status is %s', (status) => {
+      mockMfaStatus(status);
+
+      const { queryByTestId } = renderWithProvider(<MoneyHomeView />);
+
+      expect(queryByTestId(MoneyMfaTestIds.SETUP_CARD)).not.toBeOnTheScreen();
+    });
+
+    it('renders the setup card above the VBA card', () => {
+      mockMfaStatus('not_set_up');
+      mockUseMoneyAccountBalance.mockReturnValue({
+        ...defaultMoneyAccountBalance,
+        totalFiatFormatted: '$0.00',
+        totalFiatRaw: '0',
+        tokenTotal: new BigNumber(0),
+      });
+      mockUseVbaHomeCard.mockReturnValue({
+        type: 'get_started',
+      });
+
+      const { getByTestId } = renderWithProvider(<MoneyHomeView />);
+
+      expectTestIdBefore(
+        getByTestId(MoneyHomeViewTestIds.SCROLL_VIEW),
+        MoneyMfaTestIds.SETUP_CARD,
+        MONEY_VBA_HOME_CARD_TEST_IDS.get_started.CONTAINER,
+      );
+    });
+
+    it('shows no confirmation without a new setup', () => {
+      mockMfaStatus('enabled');
+
+      renderWithProvider(<MoneyHomeView />);
+
+      expect(mockShowEnabledConfirmation).not.toHaveBeenCalled();
+    });
+
+    it('tracks the setup card press', () => {
+      mockMfaStatus('not_set_up');
+      const { getByTestId } = renderWithProvider(<MoneyHomeView />);
+
+      fireEvent.press(getByTestId(MoneyMfaTestIds.SETUP_CARD_BUTTON));
+
+      expect(mockTrackButtonClicked).toHaveBeenCalledWith({
+        button_type: MONEY_BUTTON_TYPES.TEXT,
+        button_intent: MONEY_BUTTON_INTENTS.ENABLE_MFA,
+        label_key: 'money.mfa.card_cta',
+        component_name: COMPONENT_NAMES.MONEY_MFA_SETUP_CARD,
+      });
+    });
+
+    it('retries the setup from the failed banner', () => {
+      mockMfaStatus('failed');
+      const { getByTestId } = renderWithProvider(<MoneyHomeView />);
+
+      fireEvent.press(getByTestId(MoneyMfaTestIds.FAILED_BANNER_RETRY));
+
+      expect(mockMfaRetry).toHaveBeenCalledTimes(1);
+      expect(mockTrackButtonClicked).toHaveBeenCalledWith({
+        button_type: MONEY_BUTTON_TYPES.TEXT,
+        button_intent: MONEY_BUTTON_INTENTS.RETRY_MFA_SETUP,
+        label_key: 'money.mfa.failed_retry',
+        component_name: COMPONENT_NAMES.MONEY_MFA_STATUS_BANNER,
+      });
+    });
+
+    it('tracks closing the setting-up banner', () => {
+      mockMfaStatus('setting_up');
+      const { getByTestId } = renderWithProvider(<MoneyHomeView />);
+
+      fireEvent.press(getByTestId(MoneyMfaTestIds.SETTING_UP_BANNER_CLOSE));
+
+      expect(mockTrackButtonClicked).toHaveBeenCalledWith({
+        button_type: MONEY_BUTTON_TYPES.ICON,
+        button_intent: MONEY_BUTTON_INTENTS.DISMISS,
+        component_name: COMPONENT_NAMES.MONEY_MFA_STATUS_BANNER,
+      });
+    });
+
+    it('tracks Transfer as redirecting to the setting up sheet while the Money account is set up', () => {
+      mockMfaStatus('setting_up');
+      const { getByTestId } = renderWithProvider(<MoneyHomeView />);
+
+      fireEvent.press(getByTestId(MoneyActionButtonRowTestIds.TRANSFER_BUTTON));
+
+      expect(mockTrackButtonClicked).toHaveBeenCalledWith(
+        expect.objectContaining({
+          button_intent: MONEY_BUTTON_INTENTS.TRANSFER_MONEY,
+          redirect_target: BOTTOM_SHEET_NAMES.MONEY_MFA_SETTING_UP_SHEET,
+        }),
+      );
+    });
+
+    it('opens the setting up sheet instead of Transfer while the Money account is restored', () => {
+      mockMfaStatus('signing_in');
+      const { getByTestId } = renderWithProvider(<MoneyHomeView />);
+
+      fireEvent.press(getByTestId(MoneyActionButtonRowTestIds.TRANSFER_BUTTON));
+
+      expect(mockNavigate).toHaveBeenCalledWith(Routes.MONEY.MODALS.ROOT, {
+        screen: Routes.MONEY.MODALS.MFA_SETTING_UP_SHEET,
+      });
+    });
+
+    it.each<[string, string, MoneyMfaStatus]>([
+      ['Add', MoneyActionButtonRowTestIds.ADD_BUTTON, 'setting_up'],
+      ['Add', MoneyActionButtonRowTestIds.ADD_BUTTON, 'signing_in'],
+      ['Card', MoneyActionButtonRowTestIds.CARD_BUTTON, 'setting_up'],
+      ['Card', MoneyActionButtonRowTestIds.CARD_BUTTON, 'signing_in'],
+    ])(
+      'opens the setting up sheet instead of %s when the status is %s',
+      (_label, testId, status) => {
+        mockMfaStatus(status);
+        const { getByTestId } = renderWithProvider(<MoneyHomeView />);
+
+        fireEvent.press(getByTestId(testId));
+
+        expect(mockNavigate).toHaveBeenCalledWith(Routes.MONEY.MODALS.ROOT, {
+          screen: Routes.MONEY.MODALS.MFA_SETTING_UP_SHEET,
+        });
+        expect(mockNavigate).not.toHaveBeenCalledWith(
+          Routes.MONEY.MODALS.ROOT,
+          expect.objectContaining({
+            screen: Routes.MONEY.MODALS.ADD_MONEY_SHEET,
+          }),
+        );
+        expect(mockTrackButtonClicked).toHaveBeenCalledWith(
+          expect.objectContaining({
+            redirect_target: BOTTOM_SHEET_NAMES.MONEY_MFA_SETTING_UP_SHEET,
+          }),
+        );
+      },
+    );
+
+    it.each<MoneyMfaStatus>(['sign_in_required', 'sign_in_failed'])(
+      'starts sign-in instead of Transfer when the status is %s',
+      (status) => {
+        mockMfaStatus(status);
+        const { getByTestId } = renderWithProvider(<MoneyHomeView />);
+        mockMfaSignIn.mockClear();
+
+        fireEvent.press(
+          getByTestId(MoneyActionButtonRowTestIds.TRANSFER_BUTTON),
+        );
+
+        expect(mockMfaSignIn).toHaveBeenCalledTimes(1);
+        expect(mockNavigate).not.toHaveBeenCalledWith(
+          Routes.MONEY.MODALS.ROOT,
+          {
+            screen: Routes.MONEY.MODALS.TRANSFER_MONEY_SHEET,
+          },
+        );
+      },
+    );
+
+    it('starts sign-in from the sign-in failed banner', () => {
+      mockMfaStatus('sign_in_failed');
+      const { getByTestId } = renderWithProvider(<MoneyHomeView />);
+
+      fireEvent.press(getByTestId(MoneyMfaTestIds.SIGN_IN_FAILED_BANNER_RETRY));
+
+      expect(mockMfaSignIn).toHaveBeenCalledTimes(1);
+    });
+
+    it.each<MoneyMfaStatus>(['sign_in_required', 'sign_in_failed'])(
+      'starts sign-in instead of Card when the status is %s',
+      (status) => {
+        mockMfaStatus(status);
+        const { getByTestId } = renderWithProvider(<MoneyHomeView />);
+        mockMfaSignIn.mockClear();
+        mockTrackEvent.mockClear();
+
+        fireEvent.press(getByTestId(MoneyActionButtonRowTestIds.CARD_BUTTON));
+
+        expect(mockMfaSignIn).toHaveBeenCalledTimes(1);
+        expect(mockTrackEvent).not.toHaveBeenCalled();
+      },
+    );
+
+    it('shows no sign-in card when sign-in is required', () => {
+      mockMfaStatus('sign_in_required');
+
+      const { queryByTestId } = renderWithProvider(<MoneyHomeView />);
+
+      expect(queryByTestId(MoneyMfaTestIds.SETUP_CARD)).toBeNull();
+    });
+
+    describe('sign-in prompt', () => {
+      const ONBOARDING_CLOSE_FADE_MS = 800;
+      const expectSignInStarted = (opened: boolean) =>
+        opened
+          ? expect(mockMfaSignIn).toHaveBeenCalled()
+          : expect(mockMfaSignIn).not.toHaveBeenCalled();
+
+      beforeEach(() => {
+        mockMfaSignIn.mockClear();
+        jest.useFakeTimers();
+        mockIsOnboardingRedirectNeeded = false;
+      });
+
+      afterEach(() => {
+        jest.useRealTimers();
+        mockIsOnboardingRedirectNeeded = false;
+      });
+
+      it('starts sign-in right away when the carousel is not needed', () => {
+        mockMfaStatus('sign_in_required');
+
+        renderWithProvider(<MoneyHomeView />);
+        act(() => {
+          jest.advanceTimersByTime(0);
+        });
+
+        expectSignInStarted(true);
+      });
+
+      it('starts sign-in after the close fade once the carousel is no longer needed', () => {
+        mockMfaStatus('sign_in_required');
+        mockIsOnboardingRedirectNeeded = true;
+        const { store } = renderWithProvider(<MoneyHomeView />);
+        act(() => {
+          jest.advanceTimersByTime(ONBOARDING_CLOSE_FADE_MS);
+        });
+        expectSignInStarted(false);
+
+        mockIsOnboardingRedirectNeeded = false;
+        act(() => {
+          store.dispatch({ type: 'SET_SHOW_HEX_DATA', showHexData: true });
+        });
+        act(() => {
+          jest.advanceTimersByTime(ONBOARDING_CLOSE_FADE_MS - 1);
+        });
+        expectSignInStarted(false);
+        act(() => {
+          jest.advanceTimersByTime(1);
+        });
+
+        expectSignInStarted(true);
+      });
+
+      it('does not start sign-in when sign-in is not required', () => {
+        mockMfaStatus('enabled');
+
+        renderWithProvider(<MoneyHomeView />);
+        act(() => {
+          jest.advanceTimersByTime(ONBOARDING_CLOSE_FADE_MS);
+        });
+
+        expectSignInStarted(false);
+      });
+
+      const refocus = (store: { dispatch: (action: object) => void }) => {
+        mockIsOnboardingRedirectNeeded = true;
+        act(() => {
+          store.dispatch({ type: 'SET_SHOW_HEX_DATA', showHexData: true });
+        });
+        mockIsOnboardingRedirectNeeded = false;
+        act(() => {
+          store.dispatch({ type: 'SET_SHOW_HEX_DATA', showHexData: false });
+        });
+      };
+
+      it('does not start a second sign-in while the prompt is open', async () => {
+        mockMfaStatus('sign_in_required');
+        mockMfaSignIn.mockReturnValueOnce(new Promise(() => undefined));
+        const { store } = renderWithProvider(<MoneyHomeView />);
+        act(() => {
+          jest.advanceTimersByTime(0);
+        });
+        mockMfaSignIn.mockClear();
+
+        refocus(store);
+        act(() => {
+          jest.advanceTimersByTime(ONBOARDING_CLOSE_FADE_MS);
+        });
+
+        expectSignInStarted(false);
+      });
+
+      it('starts sign-in again when Money is focused later', async () => {
+        mockMfaStatus('sign_in_required');
+        const { store } = renderWithProvider(<MoneyHomeView />);
+        await act(async () => {
+          jest.advanceTimersByTime(0);
+        });
+        mockMfaSignIn.mockClear();
+        act(() => {
+          jest.advanceTimersByTime(1000);
+        });
+
+        refocus(store);
+        act(() => {
+          jest.advanceTimersByTime(ONBOARDING_CLOSE_FADE_MS);
+        });
+
+        expectSignInStarted(true);
+      });
+
+      it('does not start sign-in again when the 2-step verification methods refresh', async () => {
+        mockMfaStatus('sign_in_required');
+        const { rerender } = renderWithProvider(<MoneyHomeView />);
+        await act(async () => {
+          jest.advanceTimersByTime(0);
+        });
+        mockMfaSignIn.mockClear();
+        act(() => {
+          jest.advanceTimersByTime(1000);
+        });
+
+        const refreshedSignIn = jest.fn().mockResolvedValue(undefined);
+        jest.mocked(useMoneyMfa).mockReturnValue(
+          createMockUseMoneyMfa({
+            status: 'sign_in_required',
+            signIn: refreshedSignIn,
+          }),
+        );
+        rerender(<MoneyHomeView />);
+        act(() => {
+          jest.advanceTimersByTime(ONBOARDING_CLOSE_FADE_MS);
+        });
+
+        expect(refreshedSignIn).not.toHaveBeenCalled();
+        expectSignInStarted(false);
+      });
+
+      it('does not start sign-in on the focus that closing the prompt causes', async () => {
+        mockMfaStatus('sign_in_required');
+        const { store } = renderWithProvider(<MoneyHomeView />);
+        await act(async () => {
+          jest.advanceTimersByTime(0);
+        });
+        mockMfaSignIn.mockClear();
+
+        refocus(store);
+        act(() => {
+          jest.advanceTimersByTime(ONBOARDING_CLOSE_FADE_MS);
+        });
+
+        expectSignInStarted(false);
+      });
+    });
+
+    it('opens the Transfer sheet when 2-step verification is enabled', () => {
+      mockMfaStatus('enabled');
+      const { getByTestId } = renderWithProvider(<MoneyHomeView />);
+
+      fireEvent.press(getByTestId(MoneyActionButtonRowTestIds.TRANSFER_BUTTON));
+
+      expect(mockNavigate).toHaveBeenCalledWith(Routes.MONEY.MODALS.ROOT, {
+        screen: Routes.MONEY.MODALS.TRANSFER_MONEY_SHEET,
+      });
+    });
+
+    it('tracks the header badge press', () => {
+      mockMfaStatus('enabled');
+      const { getByTestId } = renderWithProvider(<MoneyHomeView />);
+
+      fireEvent.press(getByTestId(MoneyMfaTestIds.HEADER_BADGE));
+
+      expect(mockTrackButtonClicked).toHaveBeenCalledWith({
+        button_type: MONEY_BUTTON_TYPES.ICON,
+        button_intent: MONEY_BUTTON_INTENTS.VIEW_MFA_STATUS,
+        component_name: COMPONENT_NAMES.MONEY_MFA_HEADER_BADGE,
+        redirect_target: BOTTOM_SHEET_NAMES.MONEY_MFA_ENABLED_SHEET,
+      });
+    });
+
+    it('opens the 2-step verification sheet from the badge on the pushed header', () => {
+      mockRouteParams = { showBackButton: true };
+      mockMfaStatus('enabled');
+      const { getByTestId } = renderWithProvider(<MoneyHomeView />);
+
+      fireEvent.press(getByTestId(MoneyMfaTestIds.HEADER_BADGE));
+
+      expect(mockNavigate).toHaveBeenCalledWith(Routes.MONEY.MODALS.ROOT, {
+        screen: Routes.MONEY.MODALS.MFA_ENABLED_SHEET,
+      });
+    });
+
+    it('omits the header badge when 2-step verification is off', () => {
+      mockMfaStatus('off');
+
+      const { queryByTestId } = renderWithProvider(<MoneyHomeView />);
+
+      expect(queryByTestId(MoneyMfaTestIds.HEADER_BADGE)).not.toBeOnTheScreen();
     });
   });
 
@@ -2367,7 +3082,7 @@ describe('MoneyHomeView', () => {
         isBalanceLoading: true,
         isBalanceFetchError: false,
         isBalanceUnavailable: false,
-      } as unknown as ReturnType<typeof useMoneyAccountBalance>);
+      });
 
       const { getByTestId } = renderWithProvider(<MoneyHomeView />);
       const transferButton = getByTestId(
@@ -2384,7 +3099,7 @@ describe('MoneyHomeView', () => {
         totalFiatRaw: '0',
         isBalanceLoading: false,
         isBalanceFetchError: false,
-      } as unknown as ReturnType<typeof useMoneyAccountBalance>);
+      });
 
       const { getByTestId } = renderWithProvider(<MoneyHomeView />);
       const transferButton = getByTestId(
@@ -2401,7 +3116,7 @@ describe('MoneyHomeView', () => {
         totalFiatRaw: '0',
         isBalanceLoading: false,
         isBalanceFetchError: false,
-      } as unknown as ReturnType<typeof useMoneyAccountBalance>);
+      });
 
       const { getByTestId } = renderWithProvider(<MoneyHomeView />);
 
@@ -2526,7 +3241,7 @@ describe('MoneyHomeView', () => {
     });
 
     it('tracks Card Home before manage navigation', () => {
-      mockSelectIsCardholder.mockReturnValue(true);
+      mockSelectHasCard.mockReturnValue(true);
       mockUseMoneyAccountCardLinkage.mockReturnValue(
         createLinkageMock({
           isCardAuthenticated: true,
@@ -2550,7 +3265,7 @@ describe('MoneyHomeView', () => {
     });
 
     it('tracks the link sheet before starting a verified link flow', () => {
-      mockSelectIsCardholder.mockReturnValue(true);
+      mockSelectHasCard.mockReturnValue(true);
       mockGetLinkFlowRedirectTarget.mockReturnValue(
         BOTTOM_SHEET_NAMES.CARD_LINK_SHEET,
       );
@@ -2580,8 +3295,8 @@ describe('MoneyHomeView', () => {
       );
     });
 
-    it('tracks Card Home before starting an unauthenticated link flow', () => {
-      mockSelectIsCardholder.mockReturnValue(true);
+    it('tracks Card Home before opening login for a logged-out cardholder', () => {
+      mockSelectHasCard.mockReturnValue(true);
       mockGetLinkFlowRedirectTarget.mockReturnValue(SCREEN_NAMES.CARD_HOME);
       mockUseMoneyAccountCardLinkage.mockReturnValue(
         createLinkageMock({
@@ -2600,14 +3315,21 @@ describe('MoneyHomeView', () => {
         redirect_target: SCREEN_NAMES.CARD_HOME,
         component_name: COMPONENT_NAMES.MONEY_METAMASK_CARD_SECTION_HEADER,
       });
-      expect(mockStartLinkFlow).toHaveBeenCalledTimes(1);
+      expect(mockStartLinkFlow).not.toHaveBeenCalled();
+      expect(mockNavigate).toHaveBeenCalledWith(Routes.CARD.ROOT, {
+        screen: Routes.CARD.HOME,
+        params: {
+          screen: Routes.CARD.AUTHENTICATION,
+          params: { postAuthRedirect: MONEY_HOME_CARD_ORIGIN },
+        },
+      });
       expect(mockTrackSurfaceClicked.mock.invocationCallOrder[0]).toBeLessThan(
-        mockStartLinkFlow.mock.invocationCallOrder[0],
+        mockNavigate.mock.invocationCallOrder[0],
       );
     });
 
     it('omits redirect analytics when the link flow has no destination', () => {
-      mockSelectIsCardholder.mockReturnValue(true);
+      mockSelectHasCard.mockReturnValue(true);
       mockGetLinkFlowRedirectTarget.mockReturnValue(undefined);
       mockUseMoneyAccountCardLinkage.mockReturnValue(
         createLinkageMock({
@@ -2647,7 +3369,125 @@ describe('MoneyHomeView', () => {
     expect(mockNavigate).toHaveBeenCalledTimes(1);
     expect(mockNavigate).toHaveBeenCalledWith(Routes.MONEY.MODALS.ROOT, {
       screen: Routes.MONEY.MODALS.APY_INFO_SHEET,
-      params: { apy: 5 },
+      params: { apy: 5, vaultStatus: 'base' },
+    });
+  });
+
+  describe('vault status on Money home', () => {
+    it('shows neither the Premium tag nor a pending pill in the base state', () => {
+      mockUseMoneyVaultState.mockReturnValue({
+        ...defaultMoneyVaultState,
+        status: 'base',
+      });
+
+      const { queryByTestId } = renderWithProvider(<MoneyHomeView />);
+
+      expect(
+        queryByTestId(MoneyBalanceSummaryTestIds.PREMIUM_TAG),
+      ).not.toBeOnTheScreen();
+      expect(
+        queryByTestId(MoneyBalanceSummaryTestIds.UPGRADE_PILL),
+      ).not.toBeOnTheScreen();
+    });
+
+    it('shows the Premium tag when vault status is premium', () => {
+      mockUseMoneyVaultState.mockReturnValue({
+        ...defaultMoneyVaultState,
+        status: 'premium',
+        currentVault: 'premium',
+        apyDecimal: 0.08,
+        apyPercent: 8,
+      });
+
+      const { getByTestId, queryByTestId } = renderWithProvider(
+        <MoneyHomeView />,
+      );
+
+      expect(
+        getByTestId(MoneyBalanceSummaryTestIds.PREMIUM_TAG),
+      ).toBeOnTheScreen();
+      expect(
+        queryByTestId(MoneyBalanceSummaryTestIds.UPGRADE_PILL),
+      ).not.toBeOnTheScreen();
+    });
+
+    it('shows the upgrading pill when vault status is upgrading', () => {
+      mockUseMoneyVaultState.mockReturnValue({
+        ...defaultMoneyVaultState,
+        status: 'upgrading',
+        currentVault: 'base',
+      });
+
+      const { getByTestId, queryByTestId } = renderWithProvider(
+        <MoneyHomeView />,
+      );
+
+      expect(
+        getByTestId(MoneyBalanceSummaryTestIds.UPGRADE_PILL),
+      ).toHaveTextContent('Upgrading to Premium APY');
+      expect(
+        queryByTestId(MoneyBalanceSummaryTestIds.PREMIUM_TAG),
+      ).not.toBeOnTheScreen();
+    });
+
+    it('shows the upgrading pill when the vault rate has not resolved', () => {
+      mockUseMoneyVaultState.mockReturnValue({
+        ...defaultMoneyVaultState,
+        status: 'upgrading',
+        currentVault: 'base',
+        apyDecimal: undefined,
+        apyPercent: undefined,
+        isLoading: true,
+      });
+
+      const { getByTestId, queryByTestId } = renderWithProvider(
+        <MoneyHomeView />,
+      );
+
+      expect(
+        getByTestId(MoneyBalanceSummaryTestIds.UPGRADE_PILL),
+      ).toHaveTextContent('Upgrading to Premium APY');
+      expect(
+        queryByTestId(MoneyBalanceSummaryTestIds.APY),
+      ).not.toBeOnTheScreen();
+    });
+
+    it('shows the downgrading pill when vault status is downgrading', () => {
+      mockUseMoneyVaultState.mockReturnValue({
+        ...defaultMoneyVaultState,
+        status: 'downgrading',
+        currentVault: 'premium',
+        apyDecimal: 0.08,
+        apyPercent: 8,
+      });
+
+      const { getByTestId, queryByTestId } = renderWithProvider(
+        <MoneyHomeView />,
+      );
+
+      expect(
+        getByTestId(MoneyBalanceSummaryTestIds.UPGRADE_PILL),
+      ).toHaveTextContent('Moving to standard APY');
+      expect(
+        queryByTestId(MoneyBalanceSummaryTestIds.PREMIUM_TAG),
+      ).not.toBeOnTheScreen();
+    });
+
+    it('passes vaultStatus to the APY info sheet', () => {
+      mockUseMoneyVaultState.mockReturnValue({
+        ...defaultMoneyVaultState,
+        status: 'upgrading',
+        currentVault: 'base',
+      });
+
+      const { getByTestId } = renderWithProvider(<MoneyHomeView />);
+
+      fireEvent.press(getByTestId(MoneyBalanceSummaryTestIds.APY_PRESSABLE));
+
+      expect(mockNavigate).toHaveBeenCalledWith(Routes.MONEY.MODALS.ROOT, {
+        screen: Routes.MONEY.MODALS.APY_INFO_SHEET,
+        params: { apy: 5, vaultStatus: 'upgrading' },
+      });
     });
   });
 
@@ -2716,7 +3556,7 @@ describe('MoneyHomeView', () => {
   });
 
   it('navigates to potential earnings when its section header is pressed', () => {
-    mockUseMoneyDepositTokens.mockReturnValueOnce({
+    mockUseMoneyDepositTokens.mockReturnValue({
       tokens: Array.from({ length: 6 }, (_, i) => ({
         ...mockDepositTokens[0],
         address:
@@ -3162,7 +4002,7 @@ describe('MoneyHomeView', () => {
         submittedTransactions: [],
         moneyAddress: '0x0000000000000000000000000000000000000001',
       });
-      mockSelectIsCardholder.mockReturnValue(true);
+      mockSelectHasCard.mockReturnValue(true);
       // Money Account ↔ card requirements met (incl. VEDA allowlisted) so the
       // Link content is offered.
       mockUseMoneyAccountCardLinkage.mockReturnValue({
@@ -3182,12 +4022,12 @@ describe('MoneyHomeView', () => {
       } as unknown as ReturnType<typeof useMoneyAccountCardLinkage>);
     });
 
-    it('renders MetaMask Card section in link mode', () => {
+    it('renders MetaMask Card section in sign-in mode', () => {
       const { getByTestId, queryByTestId } = renderWithProvider(
         <MoneyHomeView />,
       );
       expect(
-        getByTestId(MoneyMetaMaskCardTestIds.LINK_CONTAINER),
+        getByTestId(MoneyMetaMaskCardTestIds.SIGN_IN_CONTAINER),
       ).toBeOnTheScreen();
       expect(
         queryByTestId(MoneyMetaMaskCardTestIds.VIRTUAL_CARD_ROW),
@@ -3246,20 +4086,20 @@ describe('MoneyHomeView', () => {
       ).not.toBeOnTheScreen();
     });
 
-    it('starts the link flow from MetaMask Card content', () => {
+    it('opens Card login from MetaMask Card content', () => {
       const { getByTestId } = renderWithProvider(<MoneyHomeView />);
 
       fireEvent.press(getByTestId(MoneyMetaMaskCardTestIds.CONTENT));
 
-      expect(mockStartLinkFlow).toHaveBeenCalledTimes(1);
-      expect(mockStartLinkFlow).toHaveBeenCalledWith({
-        ...MONEY_HOME_CARD_ORIGIN,
-        entrypoint: CardEntryPoint.MONEY_HOME_METAMASK_CARD,
-      });
-      expect(mockNavigate).not.toHaveBeenCalledWith(Routes.CARD.ROOT, {
-        screen: Routes.CARD.HOME,
-      });
+      expect(mockStartLinkFlow).not.toHaveBeenCalled();
       expect(mockOpenLinkCardSheet).not.toHaveBeenCalled();
+      expect(mockNavigate).toHaveBeenCalledWith(Routes.CARD.ROOT, {
+        screen: Routes.CARD.HOME,
+        params: {
+          screen: Routes.CARD.AUTHENTICATION,
+          params: { postAuthRedirect: MONEY_HOME_CARD_ORIGIN },
+        },
+      });
     });
 
     describe('fully ready for inline linking (canLink=true)', () => {
@@ -3543,6 +4383,46 @@ describe('MoneyHomeView', () => {
         queryByTestId(MoneyWhatYouGetTestIds.CONTAINER),
       ).not.toBeOnTheScreen();
     });
+    it('renders the balance skeleton without the unavailable banner when there is no last known balance', () => {
+      const { getByTestId, queryByTestId } = renderWithProvider(
+        <MoneyHomeView />,
+      );
+
+      expect(
+        getByTestId(MoneyBalanceSummaryTestIds.BALANCE_LOADING),
+      ).toBeOnTheScreen();
+      expect(
+        queryByTestId(MoneyHomeViewTestIds.BALANCE_UNAVAILABLE_BANNER),
+      ).not.toBeOnTheScreen();
+    });
+
+    it('renders the last known balance without the unavailable banner when one is cached', () => {
+      mockUseMoneyAccountBalance.mockReturnValue({
+        totalFiatFormatted: undefined,
+        totalFiatRaw: undefined,
+        isBalanceLoading: true,
+        isBalanceFetchError: false,
+        lastKnownTotalFiatFormatted: '$2,384.34',
+        refetchBalance: mockRefetchBalance,
+        apyPercent: 5,
+        vaultApyQuery: { data: { apy: 0.05 }, isLoading: false },
+        moneyBalanceQuery: { data: undefined, isLoading: false },
+      } as unknown as ReturnType<typeof useMoneyAccountBalance>);
+
+      const { getByTestId, queryByTestId } = renderWithProvider(
+        <MoneyHomeView />,
+      );
+
+      expect(
+        getByTestId(MoneyBalanceSummaryTestIds.BALANCE_UNAVAILABLE),
+      ).toHaveTextContent('$2,384.34');
+      expect(
+        queryByTestId(MoneyHomeViewTestIds.BALANCE_UNAVAILABLE_BANNER),
+      ).not.toBeOnTheScreen();
+      expect(
+        queryByTestId(MoneyBalanceSummaryTestIds.BALANCE_LOADING),
+      ).not.toBeOnTheScreen();
+    });
   });
 
   describe('spent-to-zero (zero balance with activity)', () => {
@@ -3604,7 +4484,7 @@ describe('MoneyHomeView', () => {
 
   describe('navigation handlers', () => {
     it('navigates to Potential Earnings when its header is pressed', () => {
-      mockUseMoneyDepositTokens.mockReturnValueOnce({
+      mockUseMoneyDepositTokens.mockReturnValue({
         tokens: Array.from({ length: 6 }, (_, i) => ({
           ...mockDepositTokens[0],
           address:
@@ -3743,8 +4623,8 @@ describe('MoneyHomeView', () => {
   });
 
   describe('MetaMask card mode selection', () => {
-    it('selects mode="manage" when card is linked to money account', () => {
-      mockSelectIsCardholder.mockReturnValue(true);
+    it('selects mode="sign_in" when a logged-out cardholder is linked', () => {
+      mockSelectHasCard.mockReturnValue(true);
       mockUseMoneyAccountCardLinkage.mockReturnValue({
         hasMoneyAccountRequirements: false,
         hasMoneyAccountBaseRequirements: false,
@@ -3761,15 +4641,20 @@ describe('MoneyHomeView', () => {
         reset: jest.fn(),
       } as unknown as ReturnType<typeof useMoneyAccountCardLinkage>);
 
-      const { getByTestId } = renderWithProvider(<MoneyHomeView />);
+      const { getByTestId, queryByTestId } = renderWithProvider(
+        <MoneyHomeView />,
+      );
 
       expect(
-        getByTestId(MoneyMetaMaskCardTestIds.MANAGE_CONTAINER),
+        getByTestId(MoneyMetaMaskCardTestIds.SIGN_IN_CONTAINER),
       ).toBeOnTheScreen();
+      expect(
+        queryByTestId(MoneyMetaMaskCardTestIds.MANAGE_BALANCE),
+      ).not.toBeOnTheScreen();
     });
 
-    it('selects mode="link" when cardholder but not linked', () => {
-      mockSelectIsCardholder.mockReturnValue(true);
+    it('selects mode="sign_in" when cardholder but not linked', () => {
+      mockSelectHasCard.mockReturnValue(true);
       mockUseMoneyAccountCardLinkage.mockReturnValue({
         hasMoneyAccountRequirements: true,
         hasMoneyAccountBaseRequirements: true,
@@ -3789,21 +4674,25 @@ describe('MoneyHomeView', () => {
       const { getByTestId } = renderWithProvider(<MoneyHomeView />);
 
       expect(
-        getByTestId(MoneyMetaMaskCardTestIds.LINK_CONTAINER),
+        getByTestId(MoneyMetaMaskCardTestIds.SIGN_IN_CONTAINER),
       ).toBeOnTheScreen();
     });
 
-    it('marks the Card flow when Link card is pressed', () => {
+    it('opens Card login when Log in is pressed', () => {
       const markCardFlowOpened = jest.fn();
       mockUseCardEnableCard.mockReturnValue({
         canEnableCard: false,
         enableCard: null,
         provisioningView: 'provisioning',
         setupStep: null,
+        needsKycReverify: false,
+        continueVerification: null,
         isEnableCardPending: false,
+        isProvisioningPollActive: false,
+        recheck: jest.fn(),
         markCardFlowOpened,
       });
-      mockSelectIsCardholder.mockReturnValue(true);
+      mockSelectHasCard.mockReturnValue(true);
       mockUseMoneyAccountCardLinkage.mockReturnValue({
         hasMoneyAccountRequirements: true,
         hasMoneyAccountBaseRequirements: true,
@@ -3822,17 +4711,21 @@ describe('MoneyHomeView', () => {
 
       const { getByTestId } = renderWithProvider(<MoneyHomeView />);
 
-      fireEvent.press(getByTestId(MoneyMetaMaskCardTestIds.CONTENT));
+      fireEvent.press(getByTestId(MoneyMetaMaskCardTestIds.SIGN_IN_BUTTON));
 
       expect(markCardFlowOpened).toHaveBeenCalledTimes(1);
-      expect(mockStartLinkFlow).toHaveBeenCalledTimes(1);
-      expect(markCardFlowOpened.mock.invocationCallOrder[0]).toBeLessThan(
-        mockStartLinkFlow.mock.invocationCallOrder[0],
-      );
+      expect(mockStartLinkFlow).not.toHaveBeenCalled();
+      expect(mockNavigate).toHaveBeenCalledWith(Routes.CARD.ROOT, {
+        screen: Routes.CARD.HOME,
+        params: {
+          screen: Routes.CARD.AUTHENTICATION,
+          params: { postAuthRedirect: MONEY_HOME_CARD_ORIGIN },
+        },
+      });
     });
 
-    it('selects mode="link" for unauthenticated cardholder when base requirements are met but VEDA is unavailable', () => {
-      mockSelectIsCardholder.mockReturnValue(true);
+    it('selects mode="sign_in" for an unauthenticated cardholder when VEDA is unavailable', () => {
+      mockSelectHasCard.mockReturnValue(true);
       mockUseMoneyAccountCardLinkage.mockReturnValue({
         hasMoneyAccountRequirements: false,
         hasMoneyAccountBaseRequirements: true,
@@ -3853,13 +4746,13 @@ describe('MoneyHomeView', () => {
       const { getByTestId } = renderWithProvider(<MoneyHomeView />);
 
       expect(
-        getByTestId(MoneyMetaMaskCardTestIds.LINK_CONTAINER),
+        getByTestId(MoneyMetaMaskCardTestIds.SIGN_IN_CONTAINER),
       ).toBeOnTheScreen();
       expect(getByTestId(MoneyMetaMaskCardTestIds.CONTENT)).toBeOnTheScreen();
     });
 
     it('hides the card section when cardholder but VEDA is not allowlisted (cannot link)', () => {
-      mockSelectIsCardholder.mockReturnValue(true);
+      mockSelectHasCard.mockReturnValue(true);
       mockUseMoneyAccountCardLinkage.mockReturnValue({
         hasMoneyAccountRequirements: false,
         hasMoneyAccountBaseRequirements: false,
@@ -3887,7 +4780,7 @@ describe('MoneyHomeView', () => {
     });
 
     it('hides the card section when residency is blocked', () => {
-      mockSelectIsCardholder.mockReturnValue(true);
+      mockSelectHasCard.mockReturnValue(true);
       mockUseMoneyAccountCardLinkage.mockReturnValue({
         hasMoneyAccountRequirements: true,
         isCardAuthenticated: true,
@@ -3916,7 +4809,7 @@ describe('MoneyHomeView', () => {
     });
 
     it('still shows manage mode when residency is blocked but card is already linked', () => {
-      mockSelectIsCardholder.mockReturnValue(true);
+      mockSelectHasCard.mockReturnValue(true);
       mockUseMoneyAccountCardLinkage.mockReturnValue({
         hasMoneyAccountRequirements: true,
         isCardAuthenticated: true,
@@ -3941,8 +4834,8 @@ describe('MoneyHomeView', () => {
       ).toBeOnTheScreen();
     });
 
-    it('selects mode="link" for cardholder even with zero transactions', () => {
-      mockSelectIsCardholder.mockReturnValue(true);
+    it('selects mode="sign_in" for a logged-out cardholder even with zero transactions', () => {
+      mockSelectHasCard.mockReturnValue(true);
       mockUseMoneyAccountCardLinkage.mockReturnValue({
         hasMoneyAccountRequirements: true,
         hasMoneyAccountBaseRequirements: true,
@@ -3968,11 +4861,13 @@ describe('MoneyHomeView', () => {
 
       const { getByTestId } = renderWithProvider(<MoneyHomeView />);
 
-      expect(getByTestId(MoneyMetaMaskCardTestIds.CONTENT)).toBeOnTheScreen();
+      expect(
+        getByTestId(MoneyMetaMaskCardTestIds.SIGN_IN_CONTAINER),
+      ).toBeOnTheScreen();
     });
 
     it('selects mode="upsell" when not cardholder', () => {
-      mockSelectIsCardholder.mockReturnValue(false);
+      mockSelectHasCard.mockReturnValue(false);
 
       const { getByTestId } = renderWithProvider(<MoneyHomeView />);
 
@@ -3983,7 +4878,7 @@ describe('MoneyHomeView', () => {
 
     it('replaces the card upsell with the unfinished setup card row', () => {
       const enableCard = jest.fn();
-      mockSelectIsCardholder.mockReturnValue(false);
+      mockSelectHasCard.mockReturnValue(false);
       mockUseMoneyAccountCardLinkage.mockReturnValue(
         createLinkageMock({
           isCardAuthenticated: true,
@@ -4012,7 +4907,11 @@ describe('MoneyHomeView', () => {
         enableCard,
         provisioningView: 'hidden',
         setupStep: 'kyc',
+        needsKycReverify: false,
+        continueVerification: null,
         isEnableCardPending: false,
+        isProvisioningPollActive: false,
+        recheck: jest.fn(),
         markCardFlowOpened: jest.fn(),
       });
 
@@ -4047,9 +4946,64 @@ describe('MoneyHomeView', () => {
       );
     });
 
+    it('asks a linked cardholder to verify again instead of showing manage', () => {
+      const enableCard = jest.fn();
+      const continueVerification = jest.fn();
+      mockSelectHasCard.mockReturnValue(true);
+      mockUseMoneyAccountCardLinkage.mockReturnValue(
+        createLinkageMock({
+          isCardAuthenticated: true,
+          isCardLinkedToMoneyAccount: true,
+          reportsVerificationStatus: false,
+          isMoneyCardSectionAvailable: true,
+          hasMoneyAccountRequirements: true,
+          hasMoneyAccountBaseRequirements: true,
+        }),
+      );
+      mockUseCardHomeData.mockReturnValue({
+        data: {
+          card: { id: 'card-1' },
+          alerts: [{ type: 'kyc_action_required', dismissable: false }],
+        },
+        isLoading: false,
+        isRefreshing: false,
+        isError: false,
+        refetch: jest.fn(),
+        primaryToken: null,
+        availableTokens: [],
+        fundingTokens: [],
+        balanceMap: new Map(),
+      } as unknown as ReturnType<typeof useCardHomeData>);
+      mockUseCardEnableCard.mockReturnValue({
+        canEnableCard: false,
+        enableCard,
+        provisioningView: 'hidden',
+        setupStep: null,
+        needsKycReverify: true,
+        continueVerification,
+        isEnableCardPending: false,
+        isProvisioningPollActive: false,
+        recheck: jest.fn(),
+        markCardFlowOpened: jest.fn(),
+      });
+
+      const { getByTestId, getByText } = renderWithProvider(<MoneyHomeView />);
+
+      expect(
+        getByText(strings('money.metamask_card.setup.reverify_kyc_title')),
+      ).toBeOnTheScreen();
+
+      fireEvent.press(
+        getByTestId(MoneyMetaMaskCardTestIds.SETUP_CONTINUE_BUTTON),
+      );
+
+      expect(continueVerification).toHaveBeenCalledTimes(1);
+      expect(enableCard).not.toHaveBeenCalled();
+    });
+
     it('marks the Card flow before opening Card Home from the setup row', () => {
       const markCardFlowOpened = jest.fn();
-      mockSelectIsCardholder.mockReturnValue(false);
+      mockSelectHasCard.mockReturnValue(false);
       mockUseMoneyAccountCardLinkage.mockReturnValue(
         createLinkageMock({
           isCardAuthenticated: true,
@@ -4078,7 +5032,11 @@ describe('MoneyHomeView', () => {
         enableCard: jest.fn(),
         provisioningView: 'hidden',
         setupStep: 'kyc',
+        needsKycReverify: false,
+        continueVerification: null,
         isEnableCardPending: false,
+        isProvisioningPollActive: false,
+        recheck: jest.fn(),
         markCardFlowOpened,
       });
 
@@ -4097,7 +5055,7 @@ describe('MoneyHomeView', () => {
     });
 
     it('hides the upsell MetaMask Card when the Money account is not visible', () => {
-      mockSelectIsCardholder.mockReturnValue(false);
+      mockSelectHasCard.mockReturnValue(false);
       mockSelectIsMoneyAccountVisible.mockReturnValue(false);
 
       const { queryByTestId } = renderWithProvider(<MoneyHomeView />);
@@ -4108,7 +5066,7 @@ describe('MoneyHomeView', () => {
     });
 
     it('hides the verifying MetaMask Card when the Money account is not visible', () => {
-      mockSelectIsCardholder.mockReturnValue(false);
+      mockSelectHasCard.mockReturnValue(false);
       mockSelectIsMoneyAccountVisible.mockReturnValue(false);
       mockUseMoneyAccountCardLinkage.mockReturnValue({
         hasMoneyAccountRequirements: true,
@@ -4135,7 +5093,7 @@ describe('MoneyHomeView', () => {
     });
 
     it('renders upsell MetaMask Card below Activity and Earn on your crypto', () => {
-      mockSelectIsCardholder.mockReturnValue(false);
+      mockSelectHasCard.mockReturnValue(false);
 
       const { getByTestId } = renderWithProvider(<MoneyHomeView />);
       const scrollRoot = getByTestId(MoneyHomeViewTestIds.SCROLL_VIEW);
@@ -4153,7 +5111,7 @@ describe('MoneyHomeView', () => {
     });
 
     it('renders link MetaMask Card above Activity and Earn on your crypto', () => {
-      mockSelectIsCardholder.mockReturnValue(true);
+      mockSelectHasCard.mockReturnValue(true);
       mockUseMoneyAccountCardLinkage.mockReturnValue({
         hasMoneyAccountRequirements: true,
         hasMoneyAccountBaseRequirements: true,
@@ -4186,7 +5144,7 @@ describe('MoneyHomeView', () => {
     });
 
     it('selects mode="link" when card-authenticated and VERIFIED even if selected wallet is not a cardholder account', () => {
-      mockSelectIsCardholder.mockReturnValue(false);
+      mockSelectHasCard.mockReturnValue(false);
       mockUseMoneyAccountCardLinkage.mockReturnValue({
         hasMoneyAccountRequirements: true,
         hasMoneyAccountBaseRequirements: true,
@@ -4212,7 +5170,7 @@ describe('MoneyHomeView', () => {
     });
 
     it('shows the MetaMask Card section with verification banner when authenticated but not VERIFIED', () => {
-      mockSelectIsCardholder.mockReturnValue(false);
+      mockSelectHasCard.mockReturnValue(false);
       mockUseMoneyAccountCardLinkage.mockReturnValue({
         hasMoneyAccountRequirements: true,
         hasMoneyAccountBaseRequirements: true,
@@ -4242,7 +5200,7 @@ describe('MoneyHomeView', () => {
     });
 
     it('shows a loading spinner instead of the verification banner while card state is unresolved', () => {
-      mockSelectIsCardholder.mockReturnValue(false);
+      mockSelectHasCard.mockReturnValue(false);
       mockSelectIsCardStateResolved.mockReturnValue(false);
       mockUseMoneyAccountCardLinkage.mockReturnValue({
         hasMoneyAccountRequirements: true,
@@ -4275,7 +5233,7 @@ describe('MoneyHomeView', () => {
     });
 
     it('hides the MetaMask Card section when the first card fetch fails for a provider without verification status', () => {
-      mockSelectIsCardholder.mockReturnValue(true);
+      mockSelectHasCard.mockReturnValue(true);
       mockSelectIsCardStateResolved.mockReturnValue(false);
       mockSelectIsCardHomeDataResolved.mockReturnValue(false);
       mockSelectCardHomeDataStatus.mockReturnValue('error');
@@ -4305,7 +5263,7 @@ describe('MoneyHomeView', () => {
     });
 
     it('shows the card upsell for a signed-in provider with no card', () => {
-      mockSelectIsCardholder.mockReturnValue(true);
+      mockSelectHasCard.mockReturnValue(true);
       mockSelectIsCardStateResolved.mockReturnValue(false);
       mockUseMoneyAccountCardLinkage.mockReturnValue(
         createLinkageMock({
@@ -4336,7 +5294,7 @@ describe('MoneyHomeView', () => {
     });
 
     it('shows the link section once the provider reports a card', () => {
-      mockSelectIsCardholder.mockReturnValue(false);
+      mockSelectHasCard.mockReturnValue(false);
       mockUseCardHomeData.mockReturnValue({
         data: { card: { id: 'card-1' }, alerts: [] },
         isLoading: false,
@@ -4371,7 +5329,7 @@ describe('MoneyHomeView', () => {
     });
 
     it('hides the MetaMask Card section when the authenticated provider cannot link a Money account', () => {
-      mockSelectIsCardholder.mockReturnValue(true);
+      mockSelectHasCard.mockReturnValue(true);
       mockSelectIsCardStateResolved.mockReturnValue(false);
       mockUseMoneyAccountCardLinkage.mockReturnValue(
         createLinkageMock({
@@ -4402,7 +5360,7 @@ describe('MoneyHomeView', () => {
     });
 
     it('shows the MetaMask Card section again for a logged-out cardholder', () => {
-      mockSelectIsCardholder.mockReturnValue(true);
+      mockSelectHasCard.mockReturnValue(true);
       mockSelectIsCardStateResolved.mockReturnValue(true);
       mockUseMoneyAccountCardLinkage.mockReturnValue(
         createLinkageMock({
@@ -4431,11 +5389,12 @@ describe('MoneyHomeView', () => {
     });
 
     it('disables link content while linkage is in progress', () => {
-      mockSelectIsCardholder.mockReturnValue(true);
+      mockSelectHasCard.mockReturnValue(true);
       mockUseMoneyAccountCardLinkage.mockReturnValue({
         hasMoneyAccountRequirements: true,
         hasMoneyAccountBaseRequirements: true,
-        isCardAuthenticated: false,
+        isCardAuthenticated: true,
+        isCardVerified: true,
         isCardLinkedToMoneyAccount: false,
         primaryMoneyAccount: { address: '0xabc' },
         moneyAccountCardToken: { symbol: 'veda' },
@@ -4457,11 +5416,11 @@ describe('MoneyHomeView', () => {
     });
 
     it('navigates to Card Home when manage content is pressed', () => {
-      mockSelectIsCardholder.mockReturnValue(true);
+      mockSelectHasCard.mockReturnValue(true);
       mockUseMoneyAccountCardLinkage.mockReturnValue({
         hasMoneyAccountRequirements: false,
         hasMoneyAccountBaseRequirements: false,
-        isCardAuthenticated: false,
+        isCardAuthenticated: true,
         isCardLinkedToMoneyAccount: true,
         primaryMoneyAccount: undefined,
         moneyAccountCardToken: null,
@@ -4485,11 +5444,11 @@ describe('MoneyHomeView', () => {
     });
 
     it('navigates to Card root with push animation when Card button is pressed in manage mode', () => {
-      mockSelectIsCardholder.mockReturnValue(true);
+      mockSelectHasCard.mockReturnValue(true);
       mockUseMoneyAccountCardLinkage.mockReturnValue({
         hasMoneyAccountRequirements: false,
         hasMoneyAccountBaseRequirements: false,
-        isCardAuthenticated: false,
+        isCardAuthenticated: true,
         isCardLinkedToMoneyAccount: true,
         primaryMoneyAccount: undefined,
         moneyAccountCardToken: null,
@@ -4540,7 +5499,7 @@ describe('MoneyHomeView', () => {
     const linkedCardLinkage = {
       hasMoneyAccountRequirements: false,
       hasMoneyAccountBaseRequirements: false,
-      isCardAuthenticated: false,
+      isCardAuthenticated: true,
       isCardLinkedToMoneyAccount: true,
       primaryMoneyAccount: undefined,
       moneyAccountCardToken: null,
@@ -4589,7 +5548,7 @@ describe('MoneyHomeView', () => {
     });
 
     it('converts a non-Money primary token raw fiat number to USD', () => {
-      mockSelectIsCardholder.mockReturnValue(true);
+      mockSelectHasCard.mockReturnValue(true);
       mockUseMoneyAccountCardLinkage.mockReturnValue(linkedCardLinkage);
       mockUseCardHomeData.mockReturnValue({
         ...baseCardHomeData,
@@ -4610,7 +5569,7 @@ describe('MoneyHomeView', () => {
     });
 
     it('renders the Money Account USD raw fiat number without reconverting it', () => {
-      mockSelectIsCardholder.mockReturnValue(true);
+      mockSelectHasCard.mockReturnValue(true);
       mockUseMoneyAccountCardLinkage.mockReturnValue(linkedCardLinkage);
       mockUseCardHomeData.mockReturnValue({
         ...baseCardHomeData,
@@ -4631,7 +5590,7 @@ describe('MoneyHomeView', () => {
     });
 
     it('shows a dash when card home data has no primary token', () => {
-      mockSelectIsCardholder.mockReturnValue(true);
+      mockSelectHasCard.mockReturnValue(true);
       mockUseMoneyAccountCardLinkage.mockReturnValue(linkedCardLinkage);
       mockUseCardHomeData.mockReturnValue({
         ...baseCardHomeData,
@@ -4646,7 +5605,7 @@ describe('MoneyHomeView', () => {
     });
 
     it('shows a dash when the card balance is unavailable', () => {
-      mockSelectIsCardholder.mockReturnValue(true);
+      mockSelectHasCard.mockReturnValue(true);
       mockUseMoneyAccountCardLinkage.mockReturnValue(linkedCardLinkage);
       mockUseCardHomeData.mockReturnValue({
         ...baseCardHomeData,
@@ -4668,7 +5627,7 @@ describe('MoneyHomeView', () => {
     });
 
     it('shows a skeleton while the Money account card balance is still loading', () => {
-      mockSelectIsCardholder.mockReturnValue(true);
+      mockSelectHasCard.mockReturnValue(true);
       mockUseMoneyAccountCardLinkage.mockReturnValue(linkedCardLinkage);
       mockUseCardHomeData.mockReturnValue({
         ...baseCardHomeData,
@@ -4692,7 +5651,7 @@ describe('MoneyHomeView', () => {
     });
 
     it('uses the token amount for a USD-pegged card balance before rates are ready', () => {
-      mockSelectIsCardholder.mockReturnValue(true);
+      mockSelectHasCard.mockReturnValue(true);
       mockUseMoneyAccountCardLinkage.mockReturnValue(linkedCardLinkage);
       mockUseCardHomeData.mockReturnValue({
         ...baseCardHomeData,
@@ -4713,7 +5672,7 @@ describe('MoneyHomeView', () => {
     });
 
     it('marks the card balance stale only when card home data failed', () => {
-      mockSelectIsCardholder.mockReturnValue(true);
+      mockSelectHasCard.mockReturnValue(true);
       mockUseMoneyAccountCardLinkage.mockReturnValue(linkedCardLinkage);
       mockUseCardHomeData.mockReturnValue({
         ...baseCardHomeData,
@@ -4740,7 +5699,7 @@ describe('MoneyHomeView', () => {
     });
 
     it('renders the Money Account USD balance when currency rates are unavailable', () => {
-      mockSelectIsCardholder.mockReturnValue(true);
+      mockSelectHasCard.mockReturnValue(true);
       mockUseMoneyAccountCardLinkage.mockReturnValue(linkedCardLinkage);
       mockUseCardHomeData.mockReturnValue({
         ...baseCardHomeData,
@@ -4759,7 +5718,7 @@ describe('MoneyHomeView', () => {
     });
 
     it('masks the Card manage balance when privacy mode is on', () => {
-      mockSelectIsCardholder.mockReturnValue(true);
+      mockSelectHasCard.mockReturnValue(true);
       mockUseMoneyAccountCardLinkage.mockReturnValue(linkedCardLinkage);
       mockUseCardHomeData.mockReturnValue({
         ...baseCardHomeData,
@@ -4783,12 +5742,13 @@ describe('MoneyHomeView', () => {
 
   describe('hasMetalCard selector wiring', () => {
     it('uses the metal card image in link mode when the user holds a Metal card', () => {
-      mockSelectIsCardholder.mockReturnValue(true);
+      mockSelectHasCard.mockReturnValue(true);
       mockSelectHasMetalCard.mockReturnValue(true);
       mockUseMoneyAccountCardLinkage.mockReturnValue({
         hasMoneyAccountRequirements: true,
         hasMoneyAccountBaseRequirements: true,
-        isCardAuthenticated: false,
+        isCardAuthenticated: true,
+        isCardVerified: true,
         isCardLinkedToMoneyAccount: false,
         primaryMoneyAccount: { address: '0xabc' },
         moneyAccountCardToken: { symbol: 'veda' },

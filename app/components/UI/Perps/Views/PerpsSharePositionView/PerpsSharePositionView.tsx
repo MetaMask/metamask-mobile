@@ -21,9 +21,7 @@ import {
   PERPS_EVENT_VALUE,
 } from '@metamask/perps-controller';
 import { strings } from '../../../../../../locales/i18n';
-import Foxicon, {
-  FoxiconVariant,
-} from '../../../../../component-library/components-temp/Foxicon';
+import MetaMaskFox from '../../../../../images/fox.svg';
 import Routes from '../../../../../constants/navigation/Routes';
 import { MetaMetricsEvents } from '../../../../../core/Analytics';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
@@ -45,7 +43,7 @@ const PerpsSharePositionView = () => {
   const navigation = useNavigation<AppNavigationProp>();
   const { params } =
     useRoute<RouteProp<PerpsModalsNavigationParamList, 'PerpsSharePosition'>>();
-  const { position, marketPrice, socialPosition } = params;
+  const { position, marketPrice, socialPosition, source } = params;
   const sheetRef = useRef<BottomSheetRef>(null);
   const hasSelectedOptionRef = useRef(false);
   const { openComposer } = useOpenSocialPostComposer();
@@ -70,8 +68,9 @@ const PerpsSharePositionView = () => {
         direction === 'long'
           ? PERPS_EVENT_VALUE.DIRECTION.LONG
           : PERPS_EVENT_VALUE.DIRECTION.SHORT,
+      ...(source ? { [PERPS_EVENT_PROPERTY.SOURCE]: source } : {}),
     }),
-    [direction, position.symbol],
+    [direction, position.symbol, source],
   );
   const { track } = usePerpsEventTracking({
     eventName: MetaMetricsEvents.PERPS_UI_INTERACTION,
@@ -95,6 +94,7 @@ const PerpsSharePositionView = () => {
       socialPosition,
       symbol: position.symbol,
       direction,
+      source,
       track,
       openComposer,
     });
@@ -105,6 +105,7 @@ const PerpsSharePositionView = () => {
     openComposer,
     position.symbol,
     socialPosition,
+    source,
     track,
   ]);
 
@@ -145,7 +146,7 @@ const PerpsSharePositionView = () => {
       </BottomSheetHeaderGlass>
       <ListItem
         isInteractive
-        avatar={<Foxicon variant={FoxiconVariant.Base} size={24} />}
+        avatar={<MetaMaskFox name="metamask-fox" width={24} height={24} />}
         title={strings('perps.share_position.post_to_metamask')}
         titleEndAccessory={
           <Tag severity={TagSeverity.Info}>

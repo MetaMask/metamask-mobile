@@ -43,7 +43,7 @@ const BottomSheetHeaderGlass = ({
         onClose={onClose}
         closeButtonProps={closeButtonProps}
         style={style}
-        twClassName={twClassName}
+        className={twClassName}
       />
     );
   }
@@ -52,7 +52,7 @@ const BottomSheetHeaderGlass = ({
     <HeaderBaseGlass
       {...props}
       isFloating={false}
-      style={[tw.style('px-2', twClassName), style]}
+      style={[tw.style('px-4', twClassName), style]}
       startButtonIconProps={
         onBack
           ? {

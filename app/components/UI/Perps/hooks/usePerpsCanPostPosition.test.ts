@@ -18,7 +18,10 @@ import {
   SOCIAL_V1_AB_KEY,
   SocialV1Variant,
 } from '../../../Views/SocialLeaderboard/SocialV1View/abTestConfig';
-import { PERPS_SHARE_POSITION_INTERACTION_TYPE } from '../Views/PerpsSharePositionView/PerpsSharePositionView.constants';
+import {
+  PERPS_SHARE_POSITION_INTERACTION_TYPE,
+  PERPS_SHARE_POSITION_SOURCE,
+} from '../Views/PerpsSharePositionView/PerpsSharePositionView.constants';
 import {
   findIndexedPerpsSocialPosition,
   getPerpsShareDirection,
@@ -98,12 +101,10 @@ const mockUseSelector = useSelector as jest.MockedFunction<typeof useSelector>;
 
 const renderCanPost = ({
   perpsSocialEnabled = true,
-  socialLeaderboardEnabled = true,
   hasSocialProfile = true,
   isSignedIn = true,
 }: {
   perpsSocialEnabled?: boolean;
-  socialLeaderboardEnabled?: boolean;
   hasSocialProfile?: boolean;
   isSignedIn?: boolean;
 } = {}) => {
@@ -113,14 +114,12 @@ const renderCanPost = ({
         RemoteFeatureFlagController: {
           remoteFeatureFlags: {
             [PERPS_SOCIAL_ENABLED_FLAG_KEY]: {
-              enabled: perpsSocialEnabled,
+              enabled: true,
               minimumVersion: '0.0.0',
             },
-            [SOCIAL_V1_AB_KEY]: SocialV1Variant.Treatment,
-            aiSocialLeaderboardEnabled: {
-              enabled: socialLeaderboardEnabled,
-              minimumVersion: '0.0.0',
-            },
+            [SOCIAL_V1_AB_KEY]: perpsSocialEnabled
+              ? SocialV1Variant.Treatment
+              : SocialV1Variant.Control,
           } as Record<string, Json>,
           cacheTimestamp: 0,
         },
@@ -238,6 +237,49 @@ describe('postPerpsPositionToFeed', () => {
       entryPoint: 'perps',
     });
   });
+
+  it('sends the button source as the event source and the composer post trigger', () => {
+    const track = jest.fn();
+    const openComposer = jest.fn();
+
+    postPerpsPositionToFeed({
+      socialPosition: indexedEthLong,
+      symbol: 'ETH',
+      direction: 'long',
+      track,
+      openComposer,
+      source: PERPS_SHARE_POSITION_SOURCE.PRO_POSITIONS_PANEL,
+    });
+
+    expect(track).toHaveBeenCalledWith(
+      MetaMetricsEvents.PERPS_UI_INTERACTION,
+      expect.objectContaining({
+        [PERPS_EVENT_PROPERTY.SOURCE]: 'pro_positions_panel',
+      }),
+    );
+    expect(openComposer).toHaveBeenCalledWith({
+      position: indexedEthLong,
+      entryPoint: 'perps',
+      postTrigger: 'pro_positions_panel',
+    });
+  });
+
+  it('omits the source and post trigger when the caller does not pass one', () => {
+    const track = jest.fn();
+    const openComposer = jest.fn();
+
+    postPerpsPositionToFeed({
+      socialPosition: indexedEthLong,
+      symbol: 'ETH',
+      direction: 'long',
+      track,
+      openComposer,
+    });
+
+    const [, properties] = track.mock.calls[0];
+    expect(properties).not.toHaveProperty(PERPS_EVENT_PROPERTY.SOURCE);
+    expect(openComposer.mock.calls[0][0]).not.toHaveProperty('postTrigger');
+  });
 });
 
 describe('usePerpsCanPostPosition', () => {
@@ -261,7 +303,6 @@ describe('usePerpsCanPostPosition', () => {
 
   it.each([
     ['Perps social is off', { perpsSocialEnabled: false }],
-    ['the Social leaderboard is off', { socialLeaderboardEnabled: false }],
     ['the user is signed out', { isSignedIn: false, hasSocialProfile: false }],
     ['the user has no profile', { hasSocialProfile: false }],
   ])('cannot post when %s', (_, gates) => {

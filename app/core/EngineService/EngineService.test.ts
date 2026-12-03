@@ -332,7 +332,7 @@ describe('EngineService', () => {
     const mockGetAllPersistedState = jest.mocked(
       ControllerStorage.getAllPersistedState,
     );
-    const [stats] = mockGetAllPersistedState.mock.calls[0];
+    const [, stats] = mockGetAllPersistedState.mock.calls[0];
     expect(stats).toEqual({
       chars: 0,
       parseMs: 0,

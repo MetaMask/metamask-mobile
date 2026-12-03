@@ -1,7 +1,9 @@
 export { useVenueCapabilities } from './useVenueCapabilities';
 export {
   canPerformVenueAction,
+  getVenueEnvironment,
   getVenueFeedId,
+  getVenueLiveCompanionFeedId,
   isVenueSearchSupported,
   resolveSurfaceFeeds,
 } from './venueCapabilities';
