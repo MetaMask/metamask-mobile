@@ -383,7 +383,6 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
 
   // Hold the heavy sections out of the opening transition.
   const isDeferredReady = useScreenTransitionComplete();
-  const { sharePosition, findSocialPosition } = usePerpsSharePosition();
   const route =
     useRoute<RouteProp<{ params: MarketDetailsRouteParams }, 'params'>>();
   const {
@@ -895,6 +894,8 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
     asset: market?.symbol || '',
     loadOnMount: true,
   });
+  const { sharePosition, findSocialPosition } =
+    usePerpsSharePosition(existingPosition);
 
   const {
     account,
@@ -2077,6 +2078,10 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
   // Social tabs: the Feed tab's posts are rows of the screen's own list.
   const [activeSocialTab, setActiveSocialTab] =
     useState<PerpsMarketSocialTab>('overview');
+  // The About section only counts as viewed while Overview is the open tab.
+  useEffect(() => {
+    setAboutTrackingEnabled(activeSocialTab === 'overview');
+  }, [activeSocialTab, setAboutTrackingEnabled]);
   const feedAssetIds = useMemo(() => {
     const assetId = market?.symbol
       ? toFeedAssetId({
@@ -2388,7 +2393,7 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
             <PerpsMarketSocialTabs
               symbol={market.symbol}
               onOverviewLayout={handleAboutContainerLayout}
-              onOverviewVisibilityChange={setAboutTrackingEnabled}
+              activeTab={activeSocialTab}
               onTabChange={setActiveSocialTab}
               footer={isFeedScroller ? riskDisclaimer : undefined}
               overview={
@@ -2467,7 +2472,10 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
           >
             <PerpsFeedScroller
               enabled={activeSocialTab === 'feed'}
-              isActive={activeSocialTab === 'feed'}
+              // Keep the native refresh control. The Rive pull-to-refresh
+              // swaps the scroll container when it activates or the screen
+              // loses focus, which remounts the header (tabs and chart).
+              isActive={false}
               refreshProgressViewOffset={isScrollLaidOut ? headerInset : 0}
               scope="all"
               chains={PERPS_FEED_CHAINS}
