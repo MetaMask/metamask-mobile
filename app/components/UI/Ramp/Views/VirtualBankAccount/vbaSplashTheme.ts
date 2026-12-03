@@ -16,9 +16,10 @@ export const VBA_SPLASH_THEME = {
   buttonBackground: '#5E1D0B',
   buttonText: '#F4AA87',
   /**
-   * Not now. Slightly deeper than the pill so 16px text clears 4.5:1 on the
-   * orange end of the gradient (4.52:1 on #EE6A33). #5E1D0B gives 4.07:1 there.
+   * Not now. Deeper than the pill so 16px text keeps well over 4.5:1 contrast
+   * on the orange end of the gradient (about 5.6:1 on #EE6A33). #5E1D0B gives
+   * 4.07:1 there.
    */
-  secondaryText: '#51190A',
+  secondaryText: '#330E04',
 } as const;
 /* eslint-enable @metamask/design-tokens/color-no-hex */
