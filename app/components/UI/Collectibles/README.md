@@ -68,7 +68,8 @@ The [provider](providers/pack-partner/README.md) orchestrates purchase/open/buyb
 sessions and delegates signing guards to the Solana Snap. The legacy direct
 partner client, schemas and model mappers have been removed.
 
-The controller now activates the provider; endpoint and operation hooks follow in 6.5.
+The controller activates the provider. [Endpoint and operation hooks](hooks/README.md)
+are available independently of screens; presentation and Social remain in rest.
 The homepage entry and existing screens are unchanged by this infrastructure.
 
 ## Controller registration and persistence
