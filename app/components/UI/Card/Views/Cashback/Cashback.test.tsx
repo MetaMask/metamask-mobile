@@ -165,6 +165,7 @@ let mockHookReturn = {
     type: string;
   } | null,
   isLoading: false,
+  isFetchingWallet: false,
   error: null as Error | null,
   estimation: null as {
     wei: string;
@@ -188,6 +189,20 @@ let mockHookReturn = {
 jest.mock('../../hooks/useRedeemableWallet', () => ({
   __esModule: true,
   default: jest.fn(() => mockHookReturn),
+}));
+
+const mockFetchCardHomeData = jest.fn().mockResolvedValue(undefined);
+
+jest.mock('../../../../../core/Engine', () => ({
+  __esModule: true,
+  default: {
+    context: {
+      CardController: {
+        fetchCardHomeData: (...args: unknown[]) =>
+          mockFetchCardHomeData(...args),
+      },
+    },
+  },
 }));
 
 import React from 'react';
@@ -238,6 +253,7 @@ describe('Cashback Component', () => {
     mockHookReturn = {
       wallet: null,
       isLoading: false,
+      isFetchingWallet: false,
       error: null,
       estimation: null,
       isEstimating: false,
@@ -283,6 +299,71 @@ describe('Cashback Component', () => {
 
       expect(
         screen.queryByTestId(CashbackSelectors.DETAILS_CARD),
+      ).not.toBeOnTheScreen();
+    });
+
+    it('refetches only the wallet when the wallet query failed and retry is pressed', () => {
+      const fetchWallet = jest.fn().mockResolvedValue(undefined);
+      mockHookReturn.error = new Error('Network error');
+      mockHookReturn.fetchWallet = fetchWallet;
+
+      render();
+      fireEvent.press(
+        screen.getByTestId(CashbackSelectors.LOADING_ERROR_RETRY_BUTTON),
+      );
+
+      expect(fetchWallet).toHaveBeenCalledTimes(1);
+      expect(mockFetchCardHomeData).not.toHaveBeenCalled();
+    });
+
+    it('forces a card home refetch only when card home data failed and retry is pressed', () => {
+      const fetchWallet = jest.fn().mockResolvedValue(undefined);
+      mockHookReturn.fetchWallet = fetchWallet;
+
+      render({ cardHomeDataStatus: 'error' });
+      fireEvent.press(
+        screen.getByTestId(CashbackSelectors.LOADING_ERROR_RETRY_BUTTON),
+      );
+
+      expect(mockFetchCardHomeData).toHaveBeenCalledWith({ force: true });
+      expect(fetchWallet).not.toHaveBeenCalled();
+    });
+
+    it('retries both sources when the wallet and card home data both failed', () => {
+      const fetchWallet = jest.fn().mockResolvedValue(undefined);
+      mockHookReturn.error = new Error('Network error');
+      mockHookReturn.fetchWallet = fetchWallet;
+
+      render({ cardHomeDataStatus: 'error' });
+      fireEvent.press(
+        screen.getByTestId(CashbackSelectors.LOADING_ERROR_RETRY_BUTTON),
+      );
+
+      expect(fetchWallet).toHaveBeenCalledTimes(1);
+      expect(mockFetchCardHomeData).toHaveBeenCalledWith({ force: true });
+    });
+
+    it('disables retry while the wallet refetch is in flight', () => {
+      const fetchWallet = jest.fn().mockResolvedValue(undefined);
+      mockHookReturn.error = new Error('Network error');
+      mockHookReturn.isFetchingWallet = true;
+      mockHookReturn.fetchWallet = fetchWallet;
+
+      render();
+      const retryButton = screen.getByTestId(
+        CashbackSelectors.LOADING_ERROR_RETRY_BUTTON,
+      );
+      fireEvent.press(retryButton);
+
+      expect(retryButton).toBeDisabled();
+      expect(fetchWallet).not.toHaveBeenCalled();
+    });
+
+    it('does not render the retry button when nothing failed', () => {
+      render();
+
+      expect(
+        screen.queryByTestId(CashbackSelectors.LOADING_ERROR_RETRY_BUTTON),
       ).not.toBeOnTheScreen();
     });
   });

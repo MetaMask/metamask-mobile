@@ -24,6 +24,8 @@ const mockIndicators = {
   showVolume: true,
   maLabel: 'MA',
   toggleIndicator: jest.fn(),
+  showFills: true,
+  toggleFills: jest.fn(),
   openMAPicker: jest.fn(),
   trackMAPickerOpened: jest.fn(),
   selectedMAs: [] as string[],
@@ -36,6 +38,11 @@ jest.mock('../../../../Charts/AdvancedChart/MAPickerSheet', () => {
 });
 jest.mock('../../../hooks/usePerpsChartIndicators', () => ({
   usePerpsChartIndicators: () => mockIndicators,
+}));
+
+const mockFills = jest.fn();
+jest.mock('../../../hooks/usePerpsMarketFills', () => ({
+  usePerpsMarketFills: (params: unknown) => ({ fills: mockFills(params) }),
 }));
 
 const mockAdvancedChart = jest.fn<React.ReactNode, [unknown]>(() => null);
@@ -132,8 +139,10 @@ describe('PerpsAdvancedChart', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockIndicators.isEnabled = false;
+    mockIndicators.showFills = true;
     mockIndicators.chartIndicators = [];
     mockIndicators.showVolume = true;
+    mockFills.mockReturnValue([]);
     mockUsePerpsAdvancedChartAdapter.mockReturnValue(mockAdapterResult);
   });
 
@@ -155,6 +164,55 @@ describe('PerpsAdvancedChart', () => {
       }),
     );
     expect(screen.queryByLabelText('RSI')).toBeNull();
+  });
+
+  describe('trade markers', () => {
+    const fills = [
+      { fillId: 'f1', orderId: 'o1', side: 'buy', timestamp: 1000 },
+      { orderId: 'o2', side: 'sell', timestamp: 2000 },
+    ];
+
+    it('shows one B or S pill per order in treatment', () => {
+      mockIndicators.isEnabled = true;
+      mockFills.mockReturnValue([
+        ...fills,
+        { fillId: 'f3', orderId: 'o1', side: 'buy', timestamp: 1500 },
+      ]);
+
+      renderChart();
+
+      expect(mockFills).toHaveBeenCalledWith(
+        expect.objectContaining({ enabled: true }),
+      );
+      expect(advancedChartProps().tradeMarkers).toEqual([
+        { id: 'o1', time: 1000, intent: 'enter', label: 'B' },
+        { id: 'o2', time: 2000, intent: 'exit', label: 'S' },
+      ]);
+    });
+
+    it('shows no markers when fills are turned off', () => {
+      mockIndicators.isEnabled = true;
+      mockIndicators.showFills = false;
+      mockFills.mockReturnValue(fills);
+
+      renderChart();
+
+      expect(mockFills).toHaveBeenCalledWith(
+        expect.objectContaining({ enabled: false }),
+      );
+      expect(advancedChartProps().tradeMarkers).toBeUndefined();
+    });
+
+    it('shows no markers in control', () => {
+      mockFills.mockReturnValue(fills);
+
+      renderChart();
+
+      expect(mockFills).toHaveBeenCalledWith(
+        expect.objectContaining({ enabled: false }),
+      );
+      expect(advancedChartProps().tradeMarkers).toBeUndefined();
+    });
   });
 
   describe('indicators treatment', () => {
