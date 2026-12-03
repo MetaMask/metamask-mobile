@@ -156,6 +156,8 @@ const VbaModuleAnimation = ({
     setIntroStarted(false);
     setPhase('intro');
     setHandoffDone(false);
+    // A tilt failure should not rule out the handoff on every later visit.
+    setHasTiltError(false);
     setReplayKey((key) => key + 1);
   }, [isFocused]);
 
