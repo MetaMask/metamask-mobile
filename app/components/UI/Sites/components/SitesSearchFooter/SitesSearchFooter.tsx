@@ -110,7 +110,8 @@ const SitesSearchFooter: React.FC<SitesSearchFooterProps> = ({
           <Box className="flex-1">
             <Text
               variant={TextVariant.BodyMd}
-              twClassName="text-primary"
+              // eslint-disable-next-line tailwindcss/no-custom-classname
+              className="text-primary"
               numberOfLines={1}
             >
               {searchQuery}
@@ -120,7 +121,8 @@ const SitesSearchFooter: React.FC<SitesSearchFooterProps> = ({
             <Icon
               name={IconName.Arrow2UpRight}
               size={IconSize.Md}
-              twClassName="text-primary"
+              // eslint-disable-next-line tailwindcss/no-custom-classname
+              className="text-primary"
             />
           </Box>
         </TouchableOpacity>
@@ -134,20 +136,23 @@ const SitesSearchFooter: React.FC<SitesSearchFooterProps> = ({
         <Box className="flex-1 flex-row items-center">
           <Text
             variant={TextVariant.BodyMd}
-            twClassName="text-primary shrink-0"
+            // eslint-disable-next-line tailwindcss/no-custom-classname
+            className="text-primary shrink-0"
           >
             Search for {'"'}
           </Text>
           <Text
             variant={TextVariant.BodyMd}
-            twClassName="text-primary shrink"
+            // eslint-disable-next-line tailwindcss/no-custom-classname
+            className="text-primary shrink"
             numberOfLines={1}
           >
             {searchQuery}
           </Text>
           <Text
             variant={TextVariant.BodyMd}
-            twClassName="text-primary shrink-0"
+            // eslint-disable-next-line tailwindcss/no-custom-classname
+            className="text-primary shrink-0"
           >
             {'"'} on {searchEngineLabel}
           </Text>
@@ -156,7 +161,8 @@ const SitesSearchFooter: React.FC<SitesSearchFooterProps> = ({
           <Icon
             name={IconName.Arrow2UpRight}
             size={IconSize.Md}
-            twClassName="text-primary"
+            // eslint-disable-next-line tailwindcss/no-custom-classname
+            className="text-primary"
           />
         </Box>
       </TouchableOpacity>
