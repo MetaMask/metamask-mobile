@@ -306,12 +306,14 @@ export default class MockServerE2E implements Resource {
     // (including testSpecificMock forPost such as Polygon Sentinel / relay)
     // and unmatched forwards — prefer this over per-handler duplicates.
     if (isMockRequestLogEnabled()) {
-      this._server.on('request', (request) => {
-        void this._logCompletedRequest({
+      await this._server.on('request', (request) => {
+        this._logCompletedRequest({
           method: request.method,
           url: request.url,
           matchedRuleId: request.matchedRuleId,
           body: request.body,
+        }).catch((error) => {
+          logger.debug('Mock request log failed:', error);
         });
       });
       logger.info('Mock request logging enabled (E2E_MOCK_REQUEST_LOG=1)');

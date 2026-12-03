@@ -34,7 +34,7 @@ interface ProbeResult {
 
 const probeElement = async (testId: string): Promise<ProbeResult> => {
   const matched = await Matchers.getElementByID(testId);
-  const raw = await matched.unwrap();
+  const raw = matched.unwrap();
   const exists = await raw.isExisting();
   if (!exists) {
     return { id: testId, exists: false };
@@ -58,7 +58,7 @@ const readAssistiveOrAlertText = async (): Promise<string> => {
   for (const testId of candidates) {
     try {
       const matched: AppiumElement = await Matchers.getElementByID(testId);
-      const raw = await matched.unwrap();
+      const raw = matched.unwrap();
       if (!(await raw.isExisting())) {
         continue;
       }
