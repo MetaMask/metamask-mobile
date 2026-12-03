@@ -257,6 +257,7 @@ const Benefits = ({
             variant={TextVariant.DisplayMd}
             fontWeight={FontWeight.Bold}
             className="mt-3"
+            accessibilityRole="header"
             testID={BenefitsTestIds.TITLE}
           >
             {strings('pro_subscription.splash.title')}

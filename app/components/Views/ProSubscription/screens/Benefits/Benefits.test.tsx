@@ -1,4 +1,5 @@
 import React from 'react';
+import { AccessibilityInfo } from 'react-native';
 import { act, render, fireEvent, waitFor } from '@testing-library/react-native';
 import {
   PRODUCT_TYPES,
@@ -196,6 +197,14 @@ describe('Benefits', () => {
       );
       expect(getByTestId(BenefitsTestIds.BODY)).toHaveTextContent(
         strings('pro_subscription.splash.body'),
+      );
+    });
+
+    it('marks the splash title as a header for screen readers', () => {
+      const { getByTestId } = renderBenefits();
+
+      expect(getByTestId(BenefitsTestIds.TITLE).props.accessibilityRole).toBe(
+        'header',
       );
     });
 
@@ -629,6 +638,30 @@ describe('Benefits', () => {
       expect(getByTestId(BenefitsTestIds.JOIN_ERROR)).toHaveTextContent(
         errorMessage,
       );
+    });
+
+    it('announces the join error to screen readers when the banner shows', () => {
+      const announceSpy = jest
+        .spyOn(AccessibilityInfo, 'announceForAccessibility')
+        .mockImplementation(() => undefined);
+      const errorMessage = strings('pro_subscription.join_error');
+      mockStartSubscriptionState({ errorMessage });
+
+      renderBenefitsWithSheet();
+
+      expect(announceSpy).toHaveBeenCalledWith(errorMessage);
+      announceSpy.mockRestore();
+    });
+
+    it('does not announce anything when there is no join error', () => {
+      const announceSpy = jest
+        .spyOn(AccessibilityInfo, 'announceForAccessibility')
+        .mockImplementation(() => undefined);
+
+      renderBenefitsWithSheet();
+
+      expect(announceSpy).not.toHaveBeenCalled();
+      announceSpy.mockRestore();
     });
 
     it('shows the insufficient balance message when the join fails on balance', () => {

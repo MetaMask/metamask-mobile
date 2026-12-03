@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useEffect } from 'react';
+import { AccessibilityInfo } from 'react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import {
   BannerAlert,
@@ -108,6 +109,16 @@ const PlanSelectionSheet = ({
 }: PlanSelectionSheetProps) => {
   const tw = useTailwind();
   const showPricingNotice = !isPricingLoading && !hasError;
+
+  // A live region alone is not read on iOS. The sheet mounts when it reopens
+  // after a failed checkout, so this also covers the reopen case
+  // (WCAG 4.1.3 status messages).
+  useEffect(() => {
+    if (!errorMessage) {
+      return;
+    }
+    AccessibilityInfo.announceForAccessibility(errorMessage);
+  }, [errorMessage]);
 
   return (
     <BottomSheet
