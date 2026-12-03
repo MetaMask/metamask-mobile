@@ -18,48 +18,86 @@ export type CachedIdentifierSession = Omit<
  */
 const EXPIRY_MARGIN_SECONDS = 30;
 
-let cachedSession: CachedIdentifierSession | undefined;
-
-/** Replaces any cached session with `session`. */
-export function setCachedIdentifierSession(
-  session: CachedIdentifierSession,
-): void {
-  cachedSession = session;
-}
+const currentSeconds = (): number => Math.floor(Date.now() / 1000);
 
 /**
- * Returns the cached session when it proves a social `identifier` and its
- * token is still valid. The issuer must match exactly. `value` is not compared,
- * because Auth's copy of the identifier can differ from the provider ID-token
- * subject. An expired session is cleared.
- *
- * @param identifier - The identifier a recovery read wants to prove.
- * @param nowSeconds - Current Unix time in seconds.
- * @returns The cached session, or `undefined` when none applies.
+ * Holds the single key-bound social-login session that recovery reads may
+ * reuse. The session is kept in memory only.
  */
-export function getCachedIdentifierSession(
-  identifier: Identifier,
-  nowSeconds: number = Math.floor(Date.now() / 1000),
-): CachedIdentifierSession | undefined {
-  const session = cachedSession;
-  if (!session) {
-    return undefined;
+export class IdentifierSessionStore {
+  #session: CachedIdentifierSession | undefined;
+
+  /** Replaces any cached session with `session`. */
+  set(session: CachedIdentifierSession): void {
+    this.#session = session;
   }
-  if (session.token.notAfter - EXPIRY_MARGIN_SECONDS <= nowSeconds) {
-    cachedSession = undefined;
-    return undefined;
+
+  /**
+   * Returns the cached session when it proves a social `identifier` and its
+   * token is still valid. Both the issuer and `value` (the auth-service subject)
+   * must match exactly. An expired session is cleared.
+   *
+   * @param identifier - The identifier a recovery read wants to prove.
+   * @param nowSeconds - Current Unix time in seconds.
+   * @returns The cached session, or `undefined` when none applies.
+   */
+  get(
+    identifier: Identifier,
+    nowSeconds: number = currentSeconds(),
+  ): CachedIdentifierSession | undefined {
+    const session = this.#session;
+    if (!session) {
+      return undefined;
+    }
+    if (!this.#isLive(session, nowSeconds)) {
+      this.#session = undefined;
+      return undefined;
+    }
+    return this.#proves(session, identifier) ? session : undefined;
   }
-  if (
-    identifier.type !== 'social' ||
-    session.token.identifier.type !== 'social' ||
-    session.token.identifier.namespace !== identifier.namespace
-  ) {
-    return undefined;
+
+  /**
+   * Returns the social identifier the cached session proves, when that session
+   * is still valid. Read-only: it never clears the cache, so the cache is only
+   * cleared by {@link IdentifierSessionStore.get} or {@link IdentifierSessionStore.clear}.
+   *
+   * @param nowSeconds - Current Unix time in seconds.
+   * @returns The cached social identifier, or `undefined` when none applies.
+   */
+  socialIdentifier(
+    nowSeconds: number = currentSeconds(),
+  ): Identifier | undefined {
+    const session = this.#session;
+    if (
+      !session ||
+      !this.#isLive(session, nowSeconds) ||
+      session.token.identifier.type !== 'social'
+    ) {
+      return undefined;
+    }
+    return session.token.identifier;
   }
-  return session;
+
+  /** Zeroes and drops the cached session, if any. */
+  clear(): void {
+    this.#session?.ephemeralPrivateKey?.fill(0);
+    this.#session = undefined;
+  }
+
+  #isLive(session: CachedIdentifierSession, nowSeconds: number): boolean {
+    return session.token.notAfter - EXPIRY_MARGIN_SECONDS > nowSeconds;
+  }
+
+  #proves(session: CachedIdentifierSession, identifier: Identifier): boolean {
+    const cached = session.token.identifier;
+    return (
+      identifier.type === 'social' &&
+      cached.type === 'social' &&
+      cached.namespace === identifier.namespace &&
+      cached.value === identifier.value
+    );
+  }
 }
 
-/** Drops the cached session, if any. */
-export function clearCachedIdentifierSession(): void {
-  cachedSession = undefined;
-}
+/** The one session cache shared by the OAuth login, controller and recovery. */
+export const identifierSessionStore = new IdentifierSessionStore();

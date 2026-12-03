@@ -56,10 +56,7 @@ import {
 } from './oauthLifecycleTracking';
 import ReduxService from '../redux';
 import { setSeedlessOnboarding } from '../../actions/onboarding';
-import {
-  clearCachedIdentifierSession,
-  setCachedIdentifierSession,
-} from '../MfaRecovery/identifierSessionCache';
+import { identifierSessionStore } from '../MfaRecovery/identifierSessionCache';
 import type { IdentifierLoginTokens } from './seedlessTokensViaIdentifierLogin';
 
 /**
@@ -412,7 +409,7 @@ export class OAuthService {
         );
         seedlessAuthSuccess = true;
         // Cache only once seedless authenticate has confirmed the account.
-        setCachedIdentifierSession(recoverySession);
+        identifierSessionStore.set(recoverySession);
       } catch (error) {
         const errorMessage =
           error instanceof Error ? error.message : 'Unknown error';
@@ -576,7 +573,7 @@ export class OAuthService {
       );
     }
     // A new login replaces any session cached by an earlier one.
-    clearCachedIdentifierSession();
+    identifierSessionStore.clear();
     this.updateLocalState({ userClickedRehydration });
     this.#dispatchLogin();
 
