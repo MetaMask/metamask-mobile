@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { usePredictPortfolio } from '../../../../Predict/hooks/usePredictPortfolio';
+import { isPolymarketEdgeBlockedError } from '../../../../Predict/providers/polymarket/edgeBlock';
 import type { PredictPortfolioValue } from '../../types';
 
 const LOADING: PredictPortfolioValue = { status: 'loading' };
@@ -13,9 +14,11 @@ const ERROR: PredictPortfolioValue = { status: 'error' };
  * `portfolioValue` already degrades a failed positions read to zero rather than
  * failing, so a value it reports can understate the holdings. When the positions
  * themselves could not be read the value is reported as `partial`, so a caller
- * shows the balance instead of discarding it. `error` covers the balance read
- * only; the positions errors are read from the same model, so this adds no
- * request and no extra query observer.
+ * shows the balance instead of discarding it. The exception is an edge block:
+ * positions are unreadable for as long as the region is blocked, so that case
+ * reports `ready`. `error` covers the balance read only; the positions errors
+ * are read from the same model, so this adds no request and no extra query
+ * observer.
  */
 export const usePredictPortfolioValue = ({
   enabled,
@@ -38,7 +41,18 @@ export const usePredictPortfolioValue = ({
   return useMemo(() => {
     if (error) return ERROR;
     if (isLoading) return LOADING;
-    return openPositionsError || claimablePositionsError
+    // An edge block means the positions can never be read in this region, so
+    // they are not a gap in an otherwise complete total. Only a positions read
+    // that failed for another reason makes the value partial.
+    const hasUnreadPositions = [
+      openPositionsError,
+      claimablePositionsError,
+    ].some(
+      (positionsError) =>
+        positionsError !== null &&
+        !isPolymarketEdgeBlockedError(positionsError),
+    );
+    return hasUnreadPositions
       ? { status: 'partial', valueUsd: portfolioValue }
       : { status: 'ready', valueUsd: portfolioValue };
   }, [

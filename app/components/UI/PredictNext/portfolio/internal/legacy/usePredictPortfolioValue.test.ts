@@ -3,6 +3,7 @@ import {
   usePredictPortfolio,
   type PredictPortfolioModel,
 } from '../../../../Predict/hooks/usePredictPortfolio';
+import { PolymarketEdgeBlockedError } from '../../../../Predict/providers/polymarket/edgeBlock';
 import { usePredictPortfolioValue } from './usePredictPortfolioValue';
 
 jest.mock('../../../../Predict/hooks/usePredictPortfolio');
@@ -64,6 +65,34 @@ describe('legacy usePredictPortfolioValue', () => {
   it('reports partial when only the claimable positions read fails', () => {
     givenPortfolio({
       portfolioValue: 60,
+      claimablePositionsError: new Error('Failed to get positions'),
+    });
+
+    const { result } = renderHook(() =>
+      usePredictPortfolioValue({ enabled: true }),
+    );
+
+    expect(result.current).toEqual({ status: 'partial', valueUsd: 60 });
+  });
+
+  it('reports ready when the edge block stops the positions reads', () => {
+    givenPortfolio({
+      portfolioValue: 60,
+      openPositionsError: new PolymarketEdgeBlockedError(451),
+      claimablePositionsError: new PolymarketEdgeBlockedError(451),
+    });
+
+    const { result } = renderHook(() =>
+      usePredictPortfolioValue({ enabled: true }),
+    );
+
+    expect(result.current).toEqual({ status: 'ready', valueUsd: 60 });
+  });
+
+  it('reports partial when an edge-blocked read sits beside a non-block failure', () => {
+    givenPortfolio({
+      portfolioValue: 60,
+      openPositionsError: new PolymarketEdgeBlockedError(451),
       claimablePositionsError: new Error('Failed to get positions'),
     });
 
