@@ -24,7 +24,7 @@ import { selectAvatarAccountType } from '../../../../selectors/settings';
 import type { LinkableSocialAccount } from '../hooks/useLinkableSocialAccounts';
 
 export interface SocialAccountSectionListProps {
-  accounts: LinkableSocialAccount[];
+  accounts: readonly LinkableSocialAccount[];
   selectedAccountId?: string | null;
   onSelect: (account: LinkableSocialAccount) => void;
   /** Prefix for each row test id, joined with the account id. */
@@ -42,7 +42,7 @@ interface SocialAccountSection {
  * Rows from the same wallet stay together because the hook walks wallets in tree order.
  */
 const groupLinkableAccountsByWallet = (
-  accounts: LinkableSocialAccount[],
+  accounts: readonly LinkableSocialAccount[],
 ): SocialAccountSection[] => {
   const sections: SocialAccountSection[] = [];
 

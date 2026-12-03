@@ -16,7 +16,7 @@ import { AccessibilityInfo, ScrollView } from 'react-native';
 import { useSelector } from 'react-redux';
 import { strings } from '../../../../../../locales/i18n';
 import { selectSelectedInternalAccount } from '../../../../../selectors/accountsController';
-import { useProvenLinkableSocialAccounts } from '../../hooks/useProvenLinkableSocialAccounts';
+import { useVerifiedLinkableSocialAccounts } from '../../hooks/useVerifiedLinkableSocialAccounts';
 import SocialAccountSectionList from '../../shared/SocialAccountSectionList';
 import ManageProfileScreenChrome from '../components/ManageProfileScreenChrome';
 import { ManageProfileLinkedAccountSelectorsIDs } from '../ManageProfileView.testIds';
@@ -37,7 +37,7 @@ const getLinkedEvmAddress = (linkedAddress: string): string | undefined => {
 };
 
 const ManageProfileLinkedAccountView: React.FC = () => {
-  const { accounts } = useProvenLinkableSocialAccounts();
+  const { accounts } = useVerifiedLinkableSocialAccounts();
   const selectedAccount = useSelector(selectSelectedInternalAccount);
   const { isControllerBacked, profile, linkedAddresses, updateProfile } =
     useProfileController();

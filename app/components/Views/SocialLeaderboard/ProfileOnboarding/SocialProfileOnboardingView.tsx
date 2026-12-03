@@ -113,7 +113,7 @@ import ProfileOnboardingIntroAnimation from './ProfileOnboardingIntroAnimation';
 import ProfileReadyAnimation from './ProfileReadyAnimation';
 import { SocialProfileOnboardingSelectorsIDs } from './SocialProfileOnboardingView.testIds';
 import { type LinkableSocialAccount } from '../hooks/useLinkableSocialAccounts';
-import { useProvenLinkableSocialAccounts } from '../hooks/useProvenLinkableSocialAccounts';
+import { useVerifiedLinkableSocialAccounts } from '../hooks/useVerifiedLinkableSocialAccounts';
 import { lookUpExistingSocialProfile } from '../hooks/lookUpExistingSocialProfile';
 import ProfileAvatarPicker from './ProfileAvatarPicker';
 import {
@@ -593,7 +593,7 @@ const SocialProfileOnboardingView: React.FC = () => {
     () => ({ top: 0, bottom: 0, left: insets.left, right: insets.right }),
     [insets.left, insets.right],
   );
-  const { accounts } = useProvenLinkableSocialAccounts();
+  const { accounts } = useVerifiedLinkableSocialAccounts();
   const { playSelection } = useHaptics();
   const {
     profile: controllerProfile,

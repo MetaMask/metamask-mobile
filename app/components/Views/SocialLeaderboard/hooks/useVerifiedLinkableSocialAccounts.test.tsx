@@ -2,7 +2,7 @@ import React from 'react';
 import { renderHook, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { CaipAccountId } from '@metamask/utils';
-import { useProvenLinkableSocialAccounts } from './useProvenLinkableSocialAccounts';
+import { useVerifiedLinkableSocialAccounts } from './useVerifiedLinkableSocialAccounts';
 import type { LinkableSocialAccount } from './useLinkableSocialAccounts';
 
 const EVM_A = '0xA000000000000000000000000000000000000001';
@@ -17,8 +17,8 @@ const row = (address: string): LinkableSocialAccount =>
 
 let mockRows: LinkableSocialAccount[] = [];
 let mockUnlocked = true;
-const mockFetchProfileAccounts = jest.fn();
 let mockProfileId: string | undefined = 'p1';
+const mockMessengerCall = jest.fn();
 
 jest.mock('./useLinkableSocialAccounts', () => ({
   useLinkableSocialAccounts: (): unknown => mockRows,
@@ -33,7 +33,7 @@ jest.mock('../../../../selectors/keyringController', () => ({
 }));
 jest.mock('../../../../core/Engine', () => ({
   controllerMessenger: {
-    call: (...args: unknown[]): unknown => mockFetchProfileAccounts(...args),
+    call: (...args: unknown[]): unknown => mockMessengerCall(...args),
   },
 }));
 jest.mock('../../../../util/social/useSocialProfileId', () => ({
@@ -55,7 +55,7 @@ const wrapper = ({
   return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
 };
 
-describe('useProvenLinkableSocialAccounts', () => {
+describe('useVerifiedLinkableSocialAccounts', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockRows = [row(EVM_A), row(EVM_B)];
@@ -64,56 +64,53 @@ describe('useProvenLinkableSocialAccounts', () => {
   });
 
   it('returns no rows while loading', () => {
-    mockFetchProfileAccounts.mockReturnValue(new Promise(() => undefined));
-    const { result } = renderHook(() => useProvenLinkableSocialAccounts(), {
+    mockMessengerCall.mockReturnValue(new Promise(() => undefined));
+
+    const { result } = renderHook(() => useVerifiedLinkableSocialAccounts(), {
       wrapper,
     });
-    expect(result.current).toMatchObject({ accounts: [], status: 'loading' });
+
+    expect(result.current).toEqual({ accounts: [], isLoading: true });
   });
 
-  it('keeps only verified rows', async () => {
-    mockFetchProfileAccounts.mockResolvedValue([
+  it('keeps only the rows Auth verified', async () => {
+    mockMessengerCall.mockResolvedValue([
       { account: EVM_A, scopes: ['eip155:0'], verified: true },
       { account: EVM_B, scopes: ['eip155:0'], verified: false },
     ]);
-    const { result } = renderHook(() => useProvenLinkableSocialAccounts(), {
+
+    const { result } = renderHook(() => useVerifiedLinkableSocialAccounts(), {
       wrapper,
     });
-    await waitFor(() => expect(result.current.status).toBe('filtered'));
-    expect(mockFetchProfileAccounts).toHaveBeenCalledWith(
+
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    expect(mockMessengerCall).toHaveBeenCalledWith(
       'ProfileMetricsService:getAccounts',
     );
     expect(result.current.accounts.map((a) => a.address)).toEqual([EVM_A]);
-    expect(result.current.totalRows).toBe(2);
-  });
-
-  it('reports none-proven when nothing is verified', async () => {
-    mockFetchProfileAccounts.mockResolvedValue([]);
-    const { result } = renderHook(() => useProvenLinkableSocialAccounts(), {
-      wrapper,
-    });
-    await waitFor(() => expect(result.current.status).toBe('none-proven'));
-    expect(result.current.accounts).toEqual([]);
   });
 
   it('returns every row without calling Auth when signed out', () => {
     mockProfileId = undefined;
-    const { result } = renderHook(() => useProvenLinkableSocialAccounts(), {
+
+    const { result } = renderHook(() => useVerifiedLinkableSocialAccounts(), {
       wrapper,
     });
-    expect(result.current.status).toBe('fallback');
-    expect(result.current.accounts).toHaveLength(2);
-    expect(mockFetchProfileAccounts).not.toHaveBeenCalled();
+
+    expect(result.current).toEqual({ accounts: mockRows, isLoading: false });
+    expect(mockMessengerCall).not.toHaveBeenCalled();
   });
 
-  it('falls back to every row when Auth fails', async () => {
-    mockFetchProfileAccounts.mockRejectedValue(new Error('boom'));
-    const { result } = renderHook(() => useProvenLinkableSocialAccounts(), {
+  it('returns every row when Auth fails', async () => {
+    mockMessengerCall.mockRejectedValue(new Error('boom'));
+
+    const { result } = renderHook(() => useVerifiedLinkableSocialAccounts(), {
       wrapper,
     });
-    await waitFor(() => expect(result.current.status).toBe('fallback'), {
+
+    await waitFor(() => expect(result.current.isLoading).toBe(false), {
       timeout: 4000,
     });
-    expect(result.current.accounts).toHaveLength(2);
+    expect(result.current.accounts).toEqual(mockRows);
   });
 });

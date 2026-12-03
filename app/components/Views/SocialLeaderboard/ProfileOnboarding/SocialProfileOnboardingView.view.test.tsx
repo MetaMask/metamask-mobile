@@ -2295,6 +2295,63 @@ describe('SocialProfileOnboardingView', () => {
     );
   });
 
+  it('offers and links only the account Auth has verified', async () => {
+    const messengerCall = jest.mocked(Engine.controllerMessenger.call);
+    const defaultImplementation = messengerCall.getMockImplementation();
+    messengerCall.mockImplementation((async (
+      ...args: [string, ...unknown[]]
+    ) => {
+      if (args[0] === 'ProfileMetricsService:getAccounts') {
+        return [
+          {
+            account: SECOND_ONBOARDING_EVM_ACCOUNT.address,
+            scopes: ['eip155:0'],
+            verified: true,
+          },
+        ];
+      }
+      return defaultImplementation?.(
+        ...(args as Parameters<typeof Engine.controllerMessenger.call>),
+      );
+    }) as typeof Engine.controllerMessenger.call);
+
+    try {
+      await renderOnboarding([{ name: Routes.HOME_TABS }], {
+        includeSecondEvmAccount: true,
+      });
+      fireEvent.press(
+        screen.getByTestId(
+          SocialProfileOnboardingSelectorsIDs.CREATE_MANUALLY_BUTTON,
+        ),
+      );
+      await continueFromUsername();
+      fireEvent.press(
+        screen.getByTestId(SocialProfileOnboardingSelectorsIDs.CONTINUE_BUTTON),
+      );
+
+      // The unverified first account is skipped when picking the default.
+      await waitFor(() =>
+        expect(screen.getByText('Account 2')).toBeOnTheScreen(),
+      );
+      expect(screen.queryByText('Account 1')).not.toBeOnTheScreen();
+      fireEvent.press(
+        screen.getByTestId(
+          SocialProfileOnboardingSelectorsIDs.ACCOUNT_SELECTOR,
+        ),
+      );
+      await waitFor(() =>
+        expect(screen.getByText('Select an account')).toBeOnTheScreen(),
+      );
+      expect(
+        screen.getAllByTestId(
+          new RegExp(`^${SocialProfileOnboardingSelectorsIDs.ACCOUNT_ROW}-`),
+        ),
+      ).toHaveLength(1);
+    } finally {
+      messengerCall.mockImplementation(defaultImplementation);
+    }
+  });
+
   it('disables continue when the linked account leaves the profile', async () => {
     const { store } = await renderOnboarding();
     await openAccountStep();

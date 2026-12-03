@@ -14,7 +14,7 @@ import { backgroundState } from '../../../../../util/test/initial-root-state';
 import { createMockAccountGroup } from '../../../../../component-library/components-temp/MultichainAccounts/test-utils';
 import { renderShortAddress } from '../../../../../util/address';
 import type { LinkableSocialAccount } from '../../hooks/useLinkableSocialAccounts';
-import type { UseProvenLinkableSocialAccountsResult } from '../../hooks/useProvenLinkableSocialAccounts';
+import type { UseVerifiedLinkableSocialAccountsResult } from '../../hooks/useVerifiedLinkableSocialAccounts';
 import { ManageProfileLinkedAccountSelectorsIDs } from '../ManageProfileView.testIds';
 import type { UseProfileControllerResult } from '../hooks/useProfileController';
 import ManageProfileLinkedAccountView from './ManageProfileLinkedAccountView';
@@ -25,8 +25,8 @@ const MOCK_SOLANA_ADDRESS = '7EcDhSYGxXyscszYEp35KHN8vvw3svAuLKTzXwCFLtV';
 const mockGoBack = jest.fn();
 const mockUseProfileController = jest.fn<UseProfileControllerResult, []>();
 const mockUseLinkableSocialAccounts = jest.fn<LinkableSocialAccount[], []>();
-const mockUseProvenLinkableSocialAccounts = jest.fn<
-  UseProvenLinkableSocialAccountsResult,
+const mockUseVerifiedLinkableSocialAccounts = jest.fn<
+  UseVerifiedLinkableSocialAccountsResult,
   []
 >();
 
@@ -43,10 +43,10 @@ jest.mock('../../hooks/useLinkableSocialAccounts', () => ({
   useLinkableSocialAccounts: () => mockUseLinkableSocialAccounts(),
 }));
 
-jest.mock('../../hooks/useProvenLinkableSocialAccounts', () => ({
-  useProvenLinkableSocialAccounts: (): ReturnType<
-    typeof mockUseProvenLinkableSocialAccounts
-  > => mockUseProvenLinkableSocialAccounts(),
+jest.mock('../../hooks/useVerifiedLinkableSocialAccounts', () => ({
+  useVerifiedLinkableSocialAccounts: (): ReturnType<
+    typeof mockUseVerifiedLinkableSocialAccounts
+  > => mockUseVerifiedLinkableSocialAccounts(),
 }));
 
 jest.mock('@metamask/design-system-react-native', () => {
@@ -151,17 +151,16 @@ describe('ManageProfileLinkedAccountView', () => {
     mockUseProfileController.mockReturnValue(controllerResult());
     mockUseLinkableSocialAccounts.mockReturnValue(linkableAccounts);
     // By default every row is verified; tests narrow it with mockReturnValue.
-    mockUseProvenLinkableSocialAccounts.mockImplementation(() => {
+    mockUseVerifiedLinkableSocialAccounts.mockImplementation(() => {
       const accounts = mockUseLinkableSocialAccounts();
-      return { accounts, status: 'filtered', totalRows: accounts.length };
+      return { accounts, isLoading: false };
     });
   });
 
   it('lists only the accounts Auth has verified', () => {
-    mockUseProvenLinkableSocialAccounts.mockReturnValue({
+    mockUseVerifiedLinkableSocialAccounts.mockReturnValue({
       accounts: [linkableAccounts[0]],
-      status: 'filtered',
-      totalRows: linkableAccounts.length,
+      isLoading: false,
     });
 
     renderWithProvider(<ManageProfileLinkedAccountView />, { state });

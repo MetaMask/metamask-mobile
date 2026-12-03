@@ -41,7 +41,7 @@ const styles = StyleSheet.create({
 });
 
 interface LinkedAccountPickerProps {
-  accounts: LinkableSocialAccount[];
+  accounts: readonly LinkableSocialAccount[];
   selectedAccountId: string | null;
   shareTradingActivity: boolean;
   onSelect: (account: LinkableSocialAccount) => void;
