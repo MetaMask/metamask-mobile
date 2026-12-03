@@ -442,7 +442,10 @@ const PerpsHomeView = () => {
     [],
   );
   const { isMultiProviderEnabled } = usePerpsProvider();
-  // Hardware picks the position skeleton length. Network NONE shows the
+  // Required by the repo device-capability rule (AGENTS.md, "Device
+  // capability"): a screen that renders a list skeleton reads both tiers and
+  // applies the UX matrix in app/util/deviceCapability/README.md. Hardware
+  // picks the position skeleton length. Network NONE shows the
   // positions already on the stream instead of a spinner. Null stays on the
   // full skeleton, so an unknown device or transport is not treated as low-end
   // or offline.

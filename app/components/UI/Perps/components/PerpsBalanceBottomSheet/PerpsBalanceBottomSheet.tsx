@@ -184,6 +184,13 @@ const PerpsBalanceBottomSheet: React.FC<PerpsBalanceBottomSheetProps> = ({
         }),
     [defaultProvider, venues],
   );
+  // With two or more venues reporting, the sheet is the per-exchange breakdown:
+  // each row carries its own deposit and withdraw, so the combined available,
+  // unrealized P&L, cross margin summary and the Add funds / Withdraw footer
+  // are intentionally not drawn. TAT-4415 scopes this as the "simple version"
+  // and defers a cross-margin-aware design to TAT-4410, because a single
+  // account ratio across venues would mislead (margin is per venue). One venue,
+  // or Lighter off, keeps the full single-pool sheet below.
   const showVenueBreakdown = isMultiProviderEnabled && orderedVenues.length > 1;
   const {
     hasCrossExposure,

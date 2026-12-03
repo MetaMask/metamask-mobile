@@ -432,17 +432,24 @@ jest.mock('../../components/PerpsHomeSection', () => {
     title?: string;
     children?: React.ReactNode;
     isEmpty?: boolean;
+    isLoading?: boolean;
     showWhenEmpty?: boolean;
     onActionPress?: () => void;
+    renderSkeleton?: () => React.ReactNode;
   }
 
   return function MockPerpsHomeSection({
     title,
     children,
     isEmpty,
+    isLoading,
     showWhenEmpty,
     onActionPress,
+    renderSkeleton,
   }: MockPerpsHomeSectionProps) {
+    if (isLoading && renderSkeleton) {
+      return <View>{renderSkeleton()}</View>;
+    }
     if (isEmpty && !showWhenEmpty) return null;
     return (
       <View>
@@ -516,6 +523,22 @@ jest.mock(
   },
 );
 jest.mock('../../components/PerpsCard', () => 'PerpsCard');
+jest.mock('../../components/PerpsRowSkeleton', () => 'PerpsRowSkeleton');
+
+const mockGetHardwareTier = jest.fn<'LOW' | 'MID' | 'HIGH' | null, []>(
+  () => null,
+);
+jest.mock('../../../../../util/deviceCapability', () => ({
+  ...jest.requireActual('../../../../../util/deviceCapability'),
+  getHardwareTier: () => mockGetHardwareTier(),
+}));
+
+const mockUseNetworkTier = jest.fn<'NONE' | 'LOW' | 'MID' | 'HIGH' | null, []>(
+  () => null,
+);
+jest.mock('../../../../../hooks/useNetworkTier', () => ({
+  useNetworkTier: () => mockUseNetworkTier(),
+}));
 jest.mock('../../components/PerpsMoreSection', () => {
   const { View, TouchableOpacity, Text } = jest.requireActual('react-native');
 
@@ -695,6 +718,8 @@ describe('PerpsHomeView', () => {
     // Pin the default inset so a mockReturnValue set by one test cannot leak
     // into later ones (clearAllMocks resets call state, not return values).
     mockUseBottomSafeAreaInset.mockReturnValue(0);
+    mockGetHardwareTier.mockReturnValue(null);
+    mockUseNetworkTier.mockReturnValue(null);
     mockUsePerpsOutreachCampaign.mockReturnValue({
       campaign: null,
       dismiss: jest.fn(),
@@ -2186,6 +2211,69 @@ describe('PerpsHomeView', () => {
       expect(
         view.queryByTestId(FLOATING_HEADER_FADE_TEST_ID),
       ).not.toBeOnTheScreen();
+    });
+  });
+
+  // UX matrix (app/util/deviceCapability/README.md): home reads hardware and
+  // network tiers separately and never treats an unknown (`null`) tier as low-end
+  // or offline.
+  describe('positions loading skeleton by device capability', () => {
+    const renderLoadingPositions = () => {
+      mockUsePerpsHomeData.mockReturnValue({
+        ...mockDefaultData,
+        isLoading: { ...mockDefaultData.isLoading, positions: true },
+      });
+      return render(<PerpsHomeView />);
+    };
+
+    it.each([
+      ['LOW', 1],
+      ['MID', 2],
+      ['HIGH', 2],
+      [null, 2],
+    ] as const)(
+      'renders the position skeleton with the right row count for hardware tier %s',
+      (hardwareTier, expectedRows) => {
+        mockGetHardwareTier.mockReturnValue(hardwareTier);
+
+        const { UNSAFE_getByType } = renderLoadingPositions();
+
+        expect(UNSAFE_getByType('PerpsRowSkeleton' as never).props.count).toBe(
+          expectedRows,
+        );
+      },
+    );
+
+    it('keeps the full skeleton when the network tier is unknown', () => {
+      mockUseNetworkTier.mockReturnValue(null);
+
+      const { UNSAFE_getByType } = renderLoadingPositions();
+
+      expect(UNSAFE_getByType('PerpsRowSkeleton' as never)).toBeTruthy();
+    });
+
+    it('hides the positions loading skeleton when the network tier is NONE', () => {
+      mockUseNetworkTier.mockReturnValue('NONE');
+
+      const { UNSAFE_queryByType } = renderLoadingPositions();
+
+      expect(UNSAFE_queryByType('PerpsRowSkeleton' as never)).toBeNull();
+    });
+
+    it('still shows positions already on the stream when the network tier is NONE', () => {
+      mockUseNetworkTier.mockReturnValue('NONE');
+      mockUsePerpsHomeData.mockReturnValue({
+        ...mockDefaultData,
+        positions: [{ symbol: 'ETH', providerId: 'hyperliquid' }],
+        isLoading: { ...mockDefaultData.isLoading, positions: true },
+      });
+
+      const { UNSAFE_getByType, UNSAFE_queryByType } = render(
+        <PerpsHomeView />,
+      );
+
+      expect(UNSAFE_getByType('PerpsCard' as never)).toBeTruthy();
+      expect(UNSAFE_queryByType('PerpsRowSkeleton' as never)).toBeNull();
     });
   });
 });
