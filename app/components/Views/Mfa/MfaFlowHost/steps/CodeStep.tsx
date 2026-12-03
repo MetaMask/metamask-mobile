@@ -45,8 +45,8 @@ import StepLayout, { StepError, type StepProps } from './StepLayout';
 
 const CELL_COUNT = 6;
 
-/** Copy and extras for a partner flow reusing this screen. */
-export interface CodeStepPartnerProps {
+/** Copy and extras that override this screen's defaults, for flows that reuse it. */
+export interface CodeStepOverridesProps {
   title?: string;
   description?: string;
   /** Replaces the error copy shown under the boxes. */
@@ -85,8 +85,8 @@ const CodeStep = ({
   step,
   state,
   onAction,
-  partner,
-}: StepProps<'otp'> & { partner?: CodeStepPartnerProps }) => {
+  overrides,
+}: StepProps<'otp'> & { overrides?: CodeStepOverridesProps }) => {
   const tw = useTailwind();
   const [code, setCode] = useState('');
   const inputRef = useBlurOnFulfill({ value: code, cellCount: CELL_COUNT });
@@ -184,15 +184,15 @@ const CodeStep = ({
     showError && error !== undefined && getErrorHandling(error) === 'restart';
   // A wrong code clears the boxes; the error goes once the user types again.
   const showErrorState = showError && code.length === 0;
-  const partnerError =
-    showErrorState && error ? partner?.errorMessage : undefined;
+  const overrideError =
+    showErrorState && error ? overrides?.errorMessage : undefined;
 
   // An alert role alone is not read out on iOS, so speak the error.
   useEffect(() => {
-    if (partnerError) {
-      AccessibilityInfo.announceForAccessibility(partnerError);
+    if (overrideError) {
+      AccessibilityInfo.announceForAccessibility(overrideError);
     }
-  }, [partnerError]);
+  }, [overrideError]);
   // Matches the design system's text field: red on an error, else darker
   // when focused.
   const getCellBorder = (isFocused: boolean) => {
@@ -220,8 +220,8 @@ const CodeStep = ({
   const canResend = !isCoolingDown && !busy;
 
   const getDescription = () => {
-    if (partner?.description) {
-      return partner.description;
+    if (overrides?.description) {
+      return overrides.description;
     }
     if (isTotp) {
       return strings('mfa.otp.description_totp');
@@ -244,7 +244,7 @@ const CodeStep = ({
   return (
     <StepLayout
       onAction={onAction}
-      title={partner?.title ?? strings('mfa.otp.title')}
+      title={overrides?.title ?? strings('mfa.otp.title')}
       description={getDescription()}
       footer={
         isTotp && !codeSent && !busy ? (
@@ -286,17 +286,17 @@ const CodeStep = ({
                 ? strings('mfa.otp.get_new_code')
                 : getResendLabel()}
             </Button>
-            {partner?.secondaryAction ? (
+            {overrides?.secondaryAction ? (
               <Button
                 variant={ButtonVariant.Secondary}
                 size={ButtonSize.Lg}
                 isFullWidth
                 // Like resend: a send or check in flight must finish first.
                 isDisabled={busy}
-                onPress={partner.secondaryAction.onPress}
+                onPress={overrides.secondaryAction.onPress}
                 testID={MfaFlowSelectorsIDs.PARTNER_SECONDARY_ACTION}
               >
-                {partner.secondaryAction.label}
+                {overrides.secondaryAction.label}
               </Button>
             ) : null}
           </>
@@ -363,13 +363,13 @@ const CodeStep = ({
             </Text>
           </Box>
         ) : null}
-        {partnerError ? (
+        {overrideError ? (
           <HelpText
             severity={HelpTextSeverity.Danger}
             accessibilityRole="alert"
             testID={MfaFlowSelectorsIDs.ERROR}
           >
-            {partnerError}
+            {overrideError}
           </HelpText>
         ) : showErrorState && error ? (
           <StepError code={error} method={step.method} onAction={onAction} />
