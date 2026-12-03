@@ -15,6 +15,7 @@ import {
 import {
   flushMicrotasks,
   makeDepositTransferTx,
+  makePayRouteTxs,
 } from '../../../funding/deposit/testUtils';
 import {
   addPayDepositSession,
@@ -111,27 +112,10 @@ const makeTx = (overrides: Partial<TransactionMeta> = {}): TransactionMeta =>
     ...overrides,
   });
 
-/** A MetaMask Pay transfer the wallet failed at startup after its Relay
- * route broadcast a source transaction. */
-const makeDispatchedPayRoute = (): TransactionMeta[] => [
-  makeTx({
-    id: 'tx-pay-parent',
-    type: TransactionType.predictKalshiDeposit,
-    status: TransactionStatus.failed,
-    hash: undefined,
-    requiredTransactionIds: ['tx-relay-source'],
-  }),
-  {
-    id: 'tx-relay-source',
-    chainId: '0xa4b1',
-    networkClientId: 'arbitrum-mainnet',
-    status: TransactionStatus.failed,
-    time: Date.now(),
-    type: TransactionType.relayDeposit,
-    hash: `0x${'cd'.repeat(32)}`,
-    txParams: { from: FUNDING_WALLET, to: USDC, data: '0x', value: '0x0' },
-  },
-];
+const makeDispatchedPayRoute = () =>
+  makePayRouteTxs(makeDeposit(), {
+    parent: { txParams: makeTx().txParams },
+  });
 
 const TEST_STATE = {
   engine: {

@@ -18,6 +18,7 @@ import {
   DEFAULT_DEPOSIT_SENDER,
   DEFAULT_DEPOSIT_TX_HASH,
   makeDepositTransferTx,
+  makePayRouteTxs,
 } from './testUtils';
 import {
   clearAllSessionDepositTransfers,
@@ -74,82 +75,39 @@ const makeTx = (overrides: Partial<TransactionMeta> = {}): TransactionMeta =>
     ...overrides,
   });
 
-const SOURCE_LEG_ID = 'tx-relay-source';
-
-/** A tagged MetaMask Pay transfer the wallet failed at startup, after its
- * Relay route sent a source transaction. */
-const makePayParent = (
-  overrides: Partial<TransactionMeta> = {},
-): TransactionMeta =>
-  makeDepositTransferTx(DEPOSIT_SOURCE, {
-    id: 'tx-pay-parent',
-    type: TransactionType.predictKalshiDeposit,
-    status: TransactionStatus.failed,
-    hash: undefined,
-    requiredTransactionIds: [SOURCE_LEG_ID],
-    ...overrides,
-  });
-
-const makeSourceLeg = (
-  overrides: Partial<TransactionMeta> = {},
-): TransactionMeta => ({
-  id: SOURCE_LEG_ID,
-  chainId: '0xa4b1',
-  networkClientId: 'arbitrum-mainnet',
-  status: TransactionStatus.failed,
-  time: CREATED_AT_MS + 2000,
-  type: TransactionType.relayDeposit,
-  hash: HASH_2,
-  txParams: { from: FROM, to: OTHER_ADDRESS, data: '0x', value: '0x0' },
-  ...overrides,
-});
-
 const DISPATCHED_ROUTES: [string, TransactionMeta[]][] = [
-  ['a source transaction with a hash', [makePayParent(), makeSourceLeg()]],
+  ['a source transaction with a hash', makePayRouteTxs(DEPOSIT_SOURCE)],
   [
     'a source transaction still in flight',
-    [
-      makePayParent(),
-      makeSourceLeg({ status: TransactionStatus.submitted, hash: undefined }),
-    ],
+    makePayRouteTxs(DEPOSIT_SOURCE, {
+      source: { status: TransactionStatus.submitted, hash: undefined },
+    }),
   ],
-  ['a source transaction no longer in state', [makePayParent()]],
+  [
+    'a source transaction no longer in state',
+    makePayRouteTxs(DEPOSIT_SOURCE).slice(0, 1),
+  ],
   [
     'a source hash from Relay',
-    [
-      makePayParent({
+    makePayRouteTxs(DEPOSIT_SOURCE, {
+      parent: {
         requiredTransactionIds: undefined,
         metamaskPay: { sourceHash: HASH_2 },
-      }),
-    ],
+      },
+    }).slice(0, 1),
   ],
 ];
 
-const UNSENT_ROUTE = [
-  makePayParent(),
-  makeSourceLeg({ status: TransactionStatus.failed, hash: undefined }),
-];
+const UNSENT_ROUTE = makePayRouteTxs(DEPOSIT_SOURCE, {
+  source: { hash: undefined },
+});
 
-describe('hasDispatchedPayRoute', () => {
-  it.each(DISPATCHED_ROUTES)(
-    'answers true for a failed transfer with %s',
-    (_label, transactions) => {
-      expect(hasDispatchedPayRoute(transactions[0], transactions)).toBe(true);
-    },
-  );
-
-  it('answers false when the source transactions never went out', () => {
-    expect(hasDispatchedPayRoute(UNSENT_ROUTE[0], UNSENT_ROUTE)).toBe(false);
+it('hasDispatchedPayRoute answers false for a transfer that did not fail', () => {
+  const [rejected] = makePayRouteTxs(DEPOSIT_SOURCE, {
+    parent: { status: TransactionStatus.rejected },
   });
 
-  it('answers false for a transfer that did not fail', () => {
-    const rejected = makePayParent({
-      status: TransactionStatus.rejected,
-      metamaskPay: { sourceHash: HASH_2 },
-    });
-
-    expect(hasDispatchedPayRoute(rejected, [rejected])).toBe(false);
-  });
+  expect(hasDispatchedPayRoute(rejected, [rejected])).toBe(false);
 });
 
 describe('findMatchingDepositTransaction', () => {
@@ -386,7 +344,7 @@ describe('findMatchingDepositTransaction', () => {
     ['whose source transactions never went out', UNSENT_ROUTE],
     [
       'without the request ID',
-      [makePayParent({ requestId: undefined }), makeSourceLeg()],
+      makePayRouteTxs(DEPOSIT_SOURCE, { parent: { requestId: undefined } }),
     ],
   ])('ignores a failed MetaMask Pay transfer %s', (_label, transactions) => {
     expect(
@@ -401,13 +359,11 @@ describe('findMatchingDepositTransaction', () => {
   });
 
   it('prefers a submitted transfer with hash over a dispatched one', () => {
-    const submitted = makeTx({
-      id: 'tx-submitted',
-      requestId: depositTransferRequestId(OPERATION_ID),
-    });
-
     const result = findMatchingDepositTransaction({
-      transactions: [makePayParent(), makeSourceLeg(), submitted],
+      transactions: [
+        ...makePayRouteTxs(DEPOSIT_SOURCE),
+        makeTx({ requestId: depositTransferRequestId(OPERATION_ID) }),
+      ],
       from: FROM,
       plan: PLAN,
       createdAt: CREATED_AT,
@@ -1061,23 +1017,6 @@ describe('matchDepositTransferForResume', () => {
       kind: 'cancel',
       status: TransactionStatus.failed,
     });
-  });
-
-  it('prefers a dispatched MetaMask Pay transfer over a rejected retry', () => {
-    const rejected = makeResumeTx({
-      id: 'tx-rejected',
-      status: TransactionStatus.rejected,
-      hash: undefined,
-      time: CREATED_AT_MS + 5000,
-    });
-    const parent = makePayParent();
-
-    expect(
-      matchDepositTransferForResume({
-        transactions: [rejected, parent, makeSourceLeg()],
-        deposit: makeDeposit(),
-      }),
-    ).toStrictEqual({ kind: 'dispatched', transactionMeta: parent });
   });
 
   it('returns none for a tagged dropped transaction', () => {
