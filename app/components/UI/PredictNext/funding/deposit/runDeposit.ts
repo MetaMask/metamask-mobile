@@ -89,7 +89,8 @@ export interface DepositWorkflowDeps {
  * report failed in transit: the funds moved, so the deposit is left open
  * for the backend and the resume path to settle, never cancelled.
  * - `in_progress`: another deposit is open (or this one is still waiting
- * for its address). `deposit` is it, when it could be read.
+ * for its address, or a MetaMask Pay route already went out for it and may
+ * still pay it). `deposit` is it, when it could be read.
  * - `plan_mismatch`: the Funding Plan was refused before any wallet call,
  * and the deposit cancelled.
  * - `rejected`: the user rejected the transfer; the deposit was cancelled.
@@ -161,19 +162,23 @@ export const paysPlan = (
   );
 };
 
-/** Cancels a deposit the app will not pay. Best effort: an open deposit
- * left behind blocks only the next one, which then offers Cancel. */
+/** Cancels a deposit the app will not pay, and answers whether it did. Best
+ * effort: an open deposit left behind blocks only the next one, which then
+ * offers Cancel. A caller that still holds the deposit keeps it when this
+ * answers false, so it can cancel it again. */
 export const cancelQuietly = async (
   deps: {
     funding: Pick<DepositFunding, 'cancelDeposit'>;
     logError: DepositWorkflowDeps['logError'];
   },
   deposit: PredictDepositOperation,
-): Promise<void> => {
+): Promise<boolean> => {
   try {
     await deps.funding.cancelDeposit(deposit.operationId);
+    return true;
   } catch (error) {
     deps.logError(error, 'PredictNext: failed to cancel an unpaid deposit');
+    return false;
   }
 };
 
@@ -270,7 +275,7 @@ const isCommittedExistingTransfer = (
   existing: ExistingDepositTransfer | undefined,
 ): boolean =>
   existing !== undefined &&
-  (existing.kind === 'submitted' ||
+  (existing.kind !== 'pending' ||
     existing.status !== TransactionStatus.unapproved);
 
 /**
@@ -279,6 +284,8 @@ const isCommittedExistingTransfer = (
  * already-created transfer for the deposit and identity before sending a new
  * one, checks the submitted call data still pays the plan, and reports the
  * hash. A refused plan, a rejection or a failed transfer cancels the deposit.
+ * A MetaMask Pay route that already went out for it answers `in_progress`,
+ * and nothing is sent or cancelled.
  */
 export const payDeposit = async (
   deps: DepositWorkflowDeps,
@@ -307,6 +314,9 @@ export const payDeposit = async (
     existingFromDeps ??
     (recorded ? { kind: 'submitted', transfer: recorded } : undefined);
 
+  if (existing?.kind === 'dispatched') {
+    return { kind: 'in_progress', deposit };
+  }
   if (!isCommittedExistingTransfer(existing)) {
     if (!deps.network || !deps.executor) {
       return {
