@@ -20651,9 +20651,6 @@
     },
     "typescript/prefer-readonly": {
       "count": 1
-    },
-    "typescript/promise-function-async": {
-      "count": 1
     }
   },
   "app/core/Engine/controllers/analytics-controller/BrazePlugin.ts": {

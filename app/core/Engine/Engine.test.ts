@@ -553,6 +553,48 @@ describe('Engine', () => {
     expect(engine).not.toStrictEqual(newEngine);
   });
 
+  it('awaits collection storage cleanup before destroying service messengers', async () => {
+    const engine = Engine.init(TEST_ANALYTICS_ID, {});
+    const cleanup = createDeferredPromise<void>();
+    const service = engine.context.CollectiblesApiDataService;
+    const clearCache = jest
+      .spyOn(service, 'clearCache')
+      .mockReturnValueOnce(cleanup.promise);
+    const destroy = jest.spyOn(service, 'destroy');
+
+    const destroying = Engine.destroyEngine();
+
+    try {
+      expect(clearCache).toHaveBeenCalledTimes(1);
+      expect(destroy).not.toHaveBeenCalled();
+    } finally {
+      cleanup.resolve();
+      await destroying;
+    }
+    expect(destroy).toHaveBeenCalledTimes(1);
+  });
+
+  it('finishes clearing wallet data and destroys services when collection storage fails', async () => {
+    const engine = Engine.init(TEST_ANALYTICS_ID, {});
+    const failure = new Error('Collection storage unavailable');
+    const service = engine.context.CollectiblesApiDataService;
+    jest.spyOn(service, 'clearCache').mockRejectedValueOnce(failure);
+    const clearCollectibles = jest.spyOn(
+      engine.context.CollectiblesController,
+      'clearState',
+    );
+    const clearNfts = jest.spyOn(engine.context.NftController, 'resetState');
+    const destroy = jest.spyOn(service, 'destroy');
+
+    const destroying = Engine.destroyEngine();
+
+    await expect(destroying).rejects.toThrow(failure.message);
+    expect(clearCollectibles).toHaveBeenCalledTimes(1);
+    expect(clearNfts).toHaveBeenCalledTimes(1);
+    expect(destroy).toHaveBeenCalledTimes(1);
+    expect(EngineClass.instance).toBeNull();
+  });
+
   // Use this to keep the unit test initial background state fixture up-to-date
   it('matches initial state fixture', () => {
     Engine.init(TEST_ANALYTICS_ID, {});
@@ -1445,6 +1487,35 @@ describe('Engine', () => {
       await reset;
 
       expect(resetCircuitBreakersSpy).toHaveBeenCalledTimes(1);
+    });
+
+    // The CV and domain integration harnesses replace Engine. Exercise the
+    // real Engine reset ordering here, isolating the asynchronous Snap cleanup.
+    it('fences Collectibles while the earlier profile reset is still pending', async () => {
+      const engine = Engine.init(TEST_ANALYTICS_ID, backgroundState);
+      const profileReset = createDeferredPromise<void>();
+      jest
+        .spyOn(engine.context.ProfileMetricsController, 'clearState')
+        .mockReturnValue(profileReset.promise);
+      const clearSession = jest.spyOn(
+        engine.context.CollectiblesController,
+        'clearState',
+      );
+      const clearReads = [engine.context.CollectiblesApiDataService].map(
+        (service) => jest.spyOn(service, 'clearCache'),
+      );
+
+      const reset = engine.resetState();
+
+      try {
+        expect(clearSession).toHaveBeenCalledTimes(1);
+        for (const clearCache of clearReads) {
+          expect(clearCache).toHaveBeenCalledTimes(1);
+        }
+      } finally {
+        profileReset.resolve();
+        await reset;
+      }
     });
 
     it('calls MoneyAccountController.clearState', async () => {

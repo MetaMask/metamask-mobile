@@ -1352,7 +1352,27 @@ export class Engine {
     }
   };
 
-  resetState = async () => {
+  resetState = async (): Promise<void> => {
+    // Fence old-wallet transactions and reads immediately. Wait for every cleanup
+    // even if an independent write fails.
+    const resets = [
+      async (): Promise<void> =>
+        this.context.CollectiblesController.clearState(),
+      async (): Promise<void> =>
+        this.context.CollectiblesApiDataService.clearCache(),
+      async (): Promise<void> => this.#resetWalletControllers(),
+    ];
+    const results = await Promise.allSettled(
+      resets.map(async (reset) => reset()),
+    );
+    for (const cleanup of results) {
+      if (cleanup.status === 'rejected') {
+        throw ensureError(cleanup.reason, 'Engine.resetState');
+      }
+    }
+  };
+
+  async #resetWalletControllers(): Promise<void> {
     // Whenever we are gonna start a new wallet
     // either imported or created, we need to
     // get rid of the old data from state
@@ -1377,7 +1397,6 @@ export class Engine {
       PredictPortfolioService,
       PredictDeviceAuthService,
       PredictVenueController,
-      CollectiblesController,
     } = this.context;
 
     // Wait for any in-flight profile metrics poll before clearing its state
@@ -1387,6 +1406,7 @@ export class Engine {
 
     // Remove all permissions.
     PermissionController?.clearState?.();
+
     await SnapController.clearState();
 
     // Clear selected network
@@ -1460,10 +1480,7 @@ export class Engine {
     // The Venue Selection Preference and the last Active Venue are device
     // Venue history, not the next person's choice.
     PredictVenueController.clearState();
-
-    // Collectibles:
-    CollectiblesController.clearState();
-  };
+  }
 
   removeAllListeners() {
     this.controllerMessenger.clearSubscriptions();
@@ -1474,18 +1491,22 @@ export class Engine {
     this.appStateWebSocketManager.cleanup();
   }
 
-  async destroyEngineInstance() {
-    // TODO: Replace "any" with type
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    Object.values(this.context).forEach((controller: any) => {
-      if (controller.destroy) {
-        controller.destroy();
-      }
-    });
-    this.removeAllListeners();
-    await this.resetState();
-
-    Engine.instance = null;
+  async destroyEngineInstance(): Promise<void> {
+    // Reset persisted state while service messenger actions are still registered.
+    // DataService.destroy() removes those actions, including storage cleanup.
+    try {
+      await this.resetState();
+    } finally {
+      // TODO: Replace "any" with type
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      Object.values(this.context).forEach((controller: any) => {
+        if (controller.destroy) {
+          controller.destroy();
+        }
+      });
+      this.removeAllListeners();
+      Engine.instance = null;
+    }
   }
 
   rejectPendingApproval(
@@ -1764,14 +1785,17 @@ export default {
     return instance.hasFunds();
   },
 
-  resetState() {
+  async resetState(): Promise<void> {
     assertEngineExists(instance);
     return instance.resetState();
   },
 
-  destroyEngine: async () => {
-    await instance?.destroyEngineInstance();
-    instance = null;
+  destroyEngine: async (): Promise<void> => {
+    try {
+      await instance?.destroyEngineInstance();
+    } finally {
+      instance = null;
+    }
   },
 
   init(
