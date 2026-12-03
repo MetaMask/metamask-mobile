@@ -31,11 +31,10 @@ export const perpsControllerInit: MessengerClientInitFunction<
       ...MOBILE_PRO_LAYOUT_DEFAULTS,
     },
   };
-  // Mobile always runs in All Providers (aggregated) mode. A provider picked
-  // in a previous version must not stick, so the persisted value is overridden.
+  // A provider picked in an older version must not block the controller's
+  // switch to aggregated mode once perpsMultiProviderModeEnabled is on.
   const perpsControllerState = {
     ...baseState,
-    activeProvider: 'aggregated' as const,
     hasExplicitProviderSelection: false,
   };
 
