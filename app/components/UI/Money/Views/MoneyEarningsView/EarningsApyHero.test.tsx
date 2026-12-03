@@ -1,4 +1,5 @@
 import React from 'react';
+import { Skeleton } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../../locales/i18n';
 import renderWithProvider from '../../../../../util/test/renderWithProvider';
 import EarningsApyHero from './EarningsApyHero';
@@ -47,6 +48,18 @@ const renderHero = (
   );
 
 describe('EarningsApyHero', () => {
+  it('disables loading skeleton animations when animations are disabled', () => {
+    const { UNSAFE_getAllByType: getAllByType } = renderWithProvider(
+      <EarningsApyHero isLoading animationsEnabled={false} />,
+    );
+
+    expect(getAllByType(Skeleton).map(({ props }) => props.autoPlay)).toEqual([
+      false,
+      false,
+      false,
+    ]);
+  });
+
   it('renders localized current APY, positive change, and UTC date range', () => {
     const { getByTestId, getByText } = renderHero();
 

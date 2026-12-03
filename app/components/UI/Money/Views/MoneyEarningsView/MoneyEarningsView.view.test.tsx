@@ -6,13 +6,16 @@ import {
   within,
   type RenderAPI,
 } from '@testing-library/react-native';
-import { StyleSheet } from 'react-native';
+import { AccessibilityInfo, StyleSheet } from 'react-native';
+import { Skeleton } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../../locales/i18n';
 import Routes from '../../../../../constants/navigation/Routes';
 import Logger from '../../../../../util/Logger';
 import {
   moneyHistoricalEarningsResponse,
+  withNeverParticipatedHistory,
   withRangeOverride,
+  withZeroEarningsHistory,
 } from '../../__fixtures__/moneyInterestHistory';
 import { moneyVaultCompositionResponse } from '../../__fixtures__/moneyVaultComposition';
 import {
@@ -30,6 +33,7 @@ import {
 import { getRouteProbeTestId } from '../../../../../../tests/component-view/render';
 import { MoneyEarningsViewTestIds } from './MoneyEarningsView.testIds';
 import { MoneyVaultCompositionChartTestIds } from './components/MoneyVaultCompositionChart/MoneyVaultCompositionChart.testIds';
+import { MoneyVaultCompositionHeroTestIds } from './components/MoneyVaultCompositionHero/MoneyVaultCompositionHero.testIds';
 import { MoneyVaultCompositionMarketRowTestIds } from './components/MoneyVaultCompositionMarketRow/MoneyVaultCompositionMarketRow.testIds';
 import { MoneyVaultCompositionMarketsTableTestIds } from './components/MoneyVaultCompositionMarketsTable/MoneyVaultCompositionMarketsTable.testIds';
 import { AllocationDetailsTestIds } from './components/AllocationDetails/AllocationDetails.testIds';
@@ -68,6 +72,33 @@ const retryApyRequest = async (
   await act(async () => {
     fireEvent.press(getByTestId(MoneyEarningsViewTestIds.APY_RETRY));
   });
+};
+
+const expectZeroEarningsAcrossRanges = async ({
+  findByTestId,
+  getByLabelText,
+  getByTestId,
+  getByText,
+  queryByTestId,
+  queryByText,
+}: RenderAPI): Promise<void> => {
+  await findByTestId(MoneyEarningsViewTestIds.EMPTY);
+  await waitFor(() =>
+    expect(getByTestId(MoneyEarningsViewTestIds.HERO_TOTAL)).toHaveTextContent(
+      '$0.00',
+    ),
+  );
+  expect(getByText('Oct 18 – Nov 15')).toBeOnTheScreen();
+  expect(queryByTestId(MoneyEarningsViewTestIds.ERROR)).not.toBeOnTheScreen();
+  expect(queryByTestId(MoneyEarningsViewTestIds.SUMMARY)).not.toBeOnTheScreen();
+
+  fireEvent.press(getByLabelText(strings('money.earnings.range_1w')));
+
+  await waitFor(() => expect(getByText('Nov 15')).toBeOnTheScreen());
+  expect(getByTestId(MoneyEarningsViewTestIds.HERO_TOTAL)).toHaveTextContent(
+    '$0.00',
+  );
+  expect(queryByText('Oct 18 – Nov 15')).not.toBeOnTheScreen();
 };
 
 describe('MoneyEarningsView', () => {
@@ -257,29 +288,20 @@ describe('MoneyEarningsView', () => {
     ).toHaveTextContent('+$30.00');
   });
 
-  it('shows empty state without a summary when the selected range has no buckets', async () => {
-    const response = withRangeOverride(
-      moneyHistoricalEarningsResponse,
-      '30d',
-      (range) => ({
-        ...range,
-        buckets: [],
-        totals: {
-          ...range.totals,
-          interest_earned_usd: '0',
-        },
-      }),
-    );
-    setupMoneyEarningsApiMock({ response });
+  it('shows zero earnings and empty state for users who never participated', async () => {
+    setupMoneyEarningsApiMock({
+      response: withNeverParticipatedHistory(moneyHistoricalEarningsResponse),
+    });
 
-    const { findByTestId, queryByTestId } = renderMoneyEarningsView();
+    await expectZeroEarningsAcrossRanges(renderMoneyEarningsView());
+  });
 
-    expect(
-      await findByTestId(MoneyEarningsViewTestIds.EMPTY),
-    ).toBeOnTheScreen();
-    expect(
-      queryByTestId(MoneyEarningsViewTestIds.SUMMARY),
-    ).not.toBeOnTheScreen();
+  it('shows zero earnings and empty state for available zero ranges', async () => {
+    setupMoneyEarningsApiMock({
+      response: withZeroEarningsHistory(moneyHistoricalEarningsResponse),
+    });
+
+    await expectZeroEarningsAcrossRanges(renderMoneyEarningsView());
   });
 
   it('shows unavailable-range error without a summary', async () => {
@@ -779,6 +801,7 @@ describe('MoneyEarningsView', () => {
 
     afterEach(() => {
       clearMoneyAllocationApiMocks();
+      jest.restoreAllMocks();
     });
 
     const renderOnAllocationTab = async () => {
@@ -811,15 +834,27 @@ describe('MoneyEarningsView', () => {
         getByTestId(MoneyEarningsViewTestIds.ALLOCATION_PANEL),
       ).toBeOnTheScreen();
       expect(
-        getByTestId(MoneyVaultCompositionChartTestIds.CENTER_PERCENTAGE),
-      ).toHaveTextContent('60%');
+        getByTestId(MoneyVaultCompositionHeroTestIds.VALUE),
+      ).toHaveTextContent('100%');
+      expect(
+        getByText(
+          strings('money.earnings.vault_composition_positions_other', {
+            count: 2,
+          }),
+        ),
+      ).toBeOnTheScreen();
+      act(() => {
+        getByTestId(MoneyVaultCompositionChartTestIds.BAR).props.onLayout({
+          nativeEvent: { layout: { width: 342, height: 198 } },
+        });
+      });
       expect(
         getByTestId(
-          MoneyVaultCompositionChartTestIds.WEDGE('direct_idle_usdc'),
+          MoneyVaultCompositionChartTestIds.SEGMENT('direct_idle_usdc'),
         ),
       ).toBeOnTheScreen();
       expect(
-        getByTestId(MoneyVaultCompositionChartTestIds.WEDGE('aave_v3_musd')),
+        getByTestId(MoneyVaultCompositionChartTestIds.SEGMENT('aave_v3_musd')),
       ).toBeOnTheScreen();
 
       expect(
@@ -896,29 +931,98 @@ describe('MoneyEarningsView', () => {
       ).toBeOnTheScreen();
     });
 
-    it('opens the Allocation tab from the allocation route parameter', async () => {
-      const { findByTestId, queryByTestId } = renderMoneyEarningsView({
-        initialParams: { activeTab: 'allocation' },
+    it('updates the allocation hero while a segment is held and resets it on release', async () => {
+      const { findByTestId, getByTestId, getByText } =
+        await renderOnAllocationTab();
+      await findByTestId(MoneyVaultCompositionChartTestIds.CHART);
+
+      act(() => {
+        getByTestId(MoneyVaultCompositionChartTestIds.BAR).props.onLayout({
+          nativeEvent: { layout: { width: 342, height: 198 } },
+        });
+      });
+      await waitFor(() =>
+        expect(
+          getByTestId(
+            MoneyVaultCompositionChartTestIds.SEGMENT('direct_idle_usdc'),
+          ),
+        ).toBeOnTheScreen(),
+      );
+      const touch = createChartGestureEvent(250);
+
+      act(() => {
+        getByTestId(
+          MoneyVaultCompositionChartTestIds.BAR,
+        ).props.onResponderGrant(touch, {});
       });
 
       expect(
+        getByTestId(MoneyVaultCompositionHeroTestIds.VALUE),
+      ).toHaveTextContent('40%');
+      expect(getByText('Cash reserve • USDC')).toBeOnTheScreen();
+
+      act(() => {
+        getByTestId(
+          MoneyVaultCompositionChartTestIds.BAR,
+        ).props.onResponderRelease(touch, {});
+      });
+
+      expect(
+        getByTestId(MoneyVaultCompositionHeroTestIds.VALUE),
+      ).toHaveTextContent('100%');
+    });
+
+    it('opens the Allocation tab from the allocation route parameter', async () => {
+      const { findByTestId, getByTestId, queryByTestId } =
+        renderMoneyEarningsView({
+          initialParams: { activeTab: 'allocation' },
+        });
+
+      expect(
+        getByTestId(MoneyVaultCompositionChartTestIds.LOADING),
+      ).toBeOnTheScreen();
+      expect(
         await findByTestId(MoneyVaultCompositionChartTestIds.CHART),
       ).toBeOnTheScreen();
+      await waitFor(() =>
+        expect(
+          getByTestId(MoneyVaultCompositionHeroTestIds.VALUE),
+        ).toHaveTextContent('100%'),
+      );
       expect(
         queryByTestId(MoneyEarningsViewTestIds.EARNINGS_PANEL),
       ).not.toBeOnTheScreen();
     });
 
     it('shows allocation loading state before composition data resolves', async () => {
-      const { findByTestId, getAllByTestId, getByTestId } =
-        await renderOnAllocationTab();
+      const reduceMotionSpy = jest
+        .spyOn(AccessibilityInfo, 'isReduceMotionEnabled')
+        .mockResolvedValue(true);
+      const {
+        findByTestId,
+        getAllByTestId,
+        getByTestId,
+        UNSAFE_getAllByType: getAllByType,
+      } = await renderOnAllocationTab();
+      const loadingBarSkeleton = getAllByType(Skeleton).find(
+        ({ props }) =>
+          props.testID === MoneyVaultCompositionChartTestIds.LOADING,
+      );
 
+      expect(reduceMotionSpy).toHaveBeenCalled();
       expect(
         getByTestId(MoneyVaultCompositionChartTestIds.LOADING),
       ).toBeOnTheScreen();
+      expect(loadingBarSkeleton?.props.autoPlay).toBe(false);
+      expect(
+        getByTestId(MoneyVaultCompositionHeroTestIds.VALUE_SKELETON),
+      ).toBeOnTheScreen();
+      expect(
+        getByTestId(MoneyVaultCompositionHeroTestIds.SUPPORTING_TEXT_SKELETON),
+      ).toBeOnTheScreen();
       expect(
         getAllByTestId(MoneyVaultCompositionMarketRowTestIds.LOADING),
-      ).toHaveLength(3);
+      ).toHaveLength(4);
       expect(
         await findByTestId(MoneyVaultCompositionChartTestIds.CHART),
       ).toBeOnTheScreen();

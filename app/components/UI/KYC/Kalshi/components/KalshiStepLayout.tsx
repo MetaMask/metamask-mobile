@@ -6,8 +6,11 @@ import {
   BoxAlignItems,
   BoxJustifyContent,
   Button,
+  ButtonIcon,
+  ButtonIconSize,
   ButtonSize,
   ButtonVariant,
+  IconName,
   Text,
   TextColor,
   TextVariant,
@@ -74,14 +77,13 @@ const KalshiStepLayout = ({
       testID={KalshiOnboardingTestIds.CONTAINER}
     >
       <Box paddingHorizontal={4} twClassName="flex-row py-2">
-        <Button
-          variant={ButtonVariant.Tertiary}
-          size={ButtonSize.Sm}
+        <ButtonIcon
+          iconName={IconName.ArrowLeft}
+          size={ButtonIconSize.Md}
           onPress={onBack}
+          accessibilityLabel={strings('kyc.kalshi_onboarding.back')}
           testID={KalshiOnboardingTestIds.BACK}
-        >
-          {strings('kyc.kalshi_onboarding.back')}
-        </Button>
+        />
       </Box>
       <ScrollView
         style={tw.style('flex-1')}

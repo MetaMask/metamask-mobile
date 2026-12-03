@@ -185,6 +185,11 @@ export interface LeaderboardApiMockOptions {
    */
   traderProfileFailuresBeforeSuccess?: number;
   openPositions?: SocialPosition[];
+  /**
+   * Open-position responses in fetch order. The last list is reused after the
+   * sequence ends. When set, it replaces `openPositions`.
+   */
+  openPositionsByFetch?: SocialPosition[][];
   /** Profiles returned by `fetchFollowing`. Omit to leave unintercepted. */
   following?: FollowingResponse['following'];
   /** Response from `fetchTraderProfile`; null means no trader data. */
@@ -223,6 +228,7 @@ export function setupLeaderboardApiMock(
     followingFailuresBeforeSuccess = 0,
     traderProfileFailuresBeforeSuccess = 0,
     openPositions,
+    openPositionsByFetch,
     following,
     traderProfile,
     traderFeedItems,
@@ -234,6 +240,7 @@ export function setupLeaderboardApiMock(
   let remainingFeedFailures = feedFailuresBeforeSuccess;
   let remainingFollowingFailures = followingFailuresBeforeSuccess;
   let remainingTraderProfileFailures = traderProfileFailuresBeforeSuccess;
+  let openPositionFetchCount = 0;
 
   const originalCall = Engine.controllerMessenger.call.bind(
     Engine.controllerMessenger,
@@ -310,13 +317,25 @@ export function setupLeaderboardApiMock(
       }
 
       if (
-        openPositions !== undefined &&
+        (openPositions !== undefined || openPositionsByFetch !== undefined) &&
         (action === 'SocialService:fetchOpenPositions' ||
           action === 'SocialService:fetchClosedPositions')
       ) {
+        let positions: SocialPosition[] = [];
+        if (action === 'SocialService:fetchOpenPositions') {
+          if (openPositionsByFetch && openPositionsByFetch.length > 0) {
+            const index = Math.min(
+              openPositionFetchCount,
+              openPositionsByFetch.length - 1,
+            );
+            openPositionFetchCount += 1;
+            positions = openPositionsByFetch[index] ?? [];
+          } else {
+            positions = openPositions ?? [];
+          }
+        }
         return Promise.resolve({
-          positions:
-            action === 'SocialService:fetchOpenPositions' ? openPositions : [],
+          positions,
           pagination: { hasMore: false },
         }) as ReturnType<typeof Engine.controllerMessenger.call>;
       }

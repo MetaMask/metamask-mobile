@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { predictQueries } from '../queries';
 import type { OrderPreview } from '../types';
 import { calculateMaxBetAmount } from '../utils/orders';
+import { usePredictEdgeBlocked } from './usePredictEdgeBlocked';
 
 interface UsePredictMaxBetAmountParams {
   availableBalance: number;
@@ -20,7 +21,8 @@ export function usePredictMaxBetAmount({
   preview,
   enabled = true,
 }: UsePredictMaxBetAmountParams) {
-  const shouldCalculate = enabled && availableBalance > 0;
+  const isEdgeBlocked = usePredictEdgeBlocked();
+  const shouldCalculate = enabled && !isEdgeBlocked && availableBalance > 0;
   const query = useQuery({
     ...predictQueries.maxBuyOrderPreview.options({
       marketId,

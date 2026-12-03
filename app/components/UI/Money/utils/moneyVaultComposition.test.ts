@@ -12,7 +12,6 @@ describe('formatVaultCompositionLabel', () => {
       formatVaultCompositionLabel(
         createVaultCompositionComponent({
           protocol: 'aave_v3',
-          assets: [{ asset_symbol: 'mUSD', amount: '1', value_usd: '1' }],
         }),
       ),
     ).toBe('Aave v3 · mUSD');
@@ -23,7 +22,15 @@ describe('formatVaultCompositionLabel', () => {
       formatVaultCompositionLabel(
         createVaultCompositionComponent({
           protocol: 'morpho_v2',
-          assets: [{ asset_symbol: 'USDC', amount: '1', value_usd: '1' }],
+          assets: [
+            {
+              asset_symbol: 'USDC',
+              asset_id:
+                'eip155:143/erc20:0x754704bc059f8c67012fed69bc8a327a5aafb603',
+              amount: '1',
+              value_usd: '1',
+            },
+          ],
         }),
       ),
     ).toBe('Morpho v2 · USDC');
@@ -40,7 +47,15 @@ describe('formatVaultCompositionLabel', () => {
       formatVaultCompositionLabel(
         createVaultCompositionComponent({
           protocol: 'compound_v3' as VaultCompositionComponent['protocol'],
-          assets: [{ asset_symbol: 'USDC', amount: '1', value_usd: '1' }],
+          assets: [
+            {
+              asset_symbol: 'USDC',
+              asset_id:
+                'eip155:143/erc20:0x754704bc059f8c67012fed69bc8a327a5aafb603',
+              amount: '1',
+              value_usd: '1',
+            },
+          ],
         }),
       ),
     ).toBe('Compound v3 · USDC');
@@ -52,8 +67,20 @@ describe('formatVaultCompositionLabel', () => {
         createVaultCompositionComponent({
           protocol: 'aave_v3',
           assets: [
-            { asset_symbol: 'mUSD', amount: '1', value_usd: '1' },
-            { asset_symbol: 'USDC', amount: '1', value_usd: '1' },
+            {
+              asset_symbol: 'mUSD',
+              asset_id:
+                'eip155:143/erc20:0xaca92e438df0b2401ff60da7e4337b687a2435da',
+              amount: '1',
+              value_usd: '1',
+            },
+            {
+              asset_symbol: 'USDC',
+              asset_id:
+                'eip155:143/erc20:0x754704bc059f8c67012fed69bc8a327a5aafb603',
+              amount: '1',
+              value_usd: '1',
+            },
           ],
         }),
       ),
@@ -75,8 +102,20 @@ describe('vault composition label helpers', () => {
   it('returns the first asset symbol', () => {
     const component = createVaultCompositionComponent({
       assets: [
-        { asset_symbol: 'mUSD', amount: '1', value_usd: '1' },
-        { asset_symbol: 'USDC', amount: '1', value_usd: '1' },
+        {
+          asset_symbol: 'mUSD',
+          asset_id:
+            'eip155:143/erc20:0xaca92e438df0b2401ff60da7e4337b687a2435da',
+          amount: '1',
+          value_usd: '1',
+        },
+        {
+          asset_symbol: 'USDC',
+          asset_id:
+            'eip155:143/erc20:0x754704bc059f8c67012fed69bc8a327a5aafb603',
+          amount: '1',
+          value_usd: '1',
+        },
       ],
     });
 

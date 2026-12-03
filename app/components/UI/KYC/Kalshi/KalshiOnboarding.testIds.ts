@@ -7,4 +7,5 @@ export const KalshiOnboardingTestIds = {
   TERTIARY: 'kalshi-onboarding-tertiary',
   ERROR: 'kalshi-onboarding-error',
   LOADER: 'kalshi-onboarding-loader',
+  LEARN_MORE: 'kalshi-onboarding-learn-more',
 } as const;
