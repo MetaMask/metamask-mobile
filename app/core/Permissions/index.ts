@@ -239,10 +239,10 @@ export const getDefaultCaip25CaveatValue = (): Caip25CaveatValue => ({
 // Returns the CAIP-25 caveat or undefined if it does not exist
 export const getCaip25Caveat = (origin: string) => {
   return Engine.context.PermissionController.getCaveat(
-      origin,
-      Caip25EndowmentPermissionName,
-      Caip25CaveatType,
-    );
+    origin,
+    Caip25EndowmentPermissionName,
+    Caip25CaveatType,
+  );
 };
 
 export const addPermittedAccounts = (
@@ -513,18 +513,18 @@ export const getPermittedAccounts = (
     return [];
   }
 
-    if (INTERNAL_ORIGINS.includes(origin)) {
-      const selectedAccountAddress =
-        AccountsController.getSelectedAccount().address;
+  if (INTERNAL_ORIGINS.includes(origin)) {
+    const selectedAccountAddress =
+      AccountsController.getSelectedAccount().address;
 
-      return [selectedAccountAddress];
-    }
+    return [selectedAccountAddress];
+  }
 
-    const caveat = PermissionController.getCaveat(
-      origin,
-      Caip25EndowmentPermissionName,
-      Caip25CaveatType,
-    );
+  const caveat = PermissionController.getCaveat(
+    origin,
+    Caip25EndowmentPermissionName,
+    Caip25CaveatType,
+  );
 
   if (!KeyringController.isUnlocked() && !ignoreLock) {
     return [];
@@ -549,10 +549,10 @@ export const getPermittedCaipChainIds = async (
   const { PermissionController } = Engine.context;
 
   const caveat = PermissionController.getCaveat(
-      hostname,
-      Caip25EndowmentPermissionName,
-      Caip25CaveatType,
-    );
+    hostname,
+    Caip25EndowmentPermissionName,
+    Caip25CaveatType,
+  );
 
   if (caveat) {
     return getAllScopesFromCaip25CaveatValue(caveat.value).filter(

@@ -1148,12 +1148,12 @@ export class BackgroundBridge extends EventEmitter {
       this.lastSelectedSolanaAccountAddress = account.address;
 
       const caip25Caveat = Engine.context.PermissionController.getCaveat(
-          this.channelIdOrOrigin,
-          Caip25EndowmentPermissionName,
-          Caip25CaveatType,
-        );
+        this.channelIdOrOrigin,
+        Caip25EndowmentPermissionName,
+        Caip25CaveatType,
+      );
 
-              if (!caip25Caveat) {
+      if (!caip25Caveat) {
         return;
       }
 
@@ -1198,22 +1198,21 @@ export class BackgroundBridge extends EventEmitter {
    */
   handleSessionChangedFromSelectedAccountGroupChanges = () => {
     const caip25Caveat = Engine.context.PermissionController.getCaveat(
-        this.channelIdOrOrigin,
-        Caip25EndowmentPermissionName,
-        Caip25CaveatType,
+      this.channelIdOrOrigin,
+      Caip25EndowmentPermissionName,
+      Caip25CaveatType,
+    );
+
+    if (!caip25Caveat) {
+      return;
+    }
+
+    this.notifyCaipAuthorizationChange(caip25Caveat.value).catch((err) => {
+      Logger.error(
+        err,
+        'BackgroundBridge: failed to notify CAIP authorization change',
       );
-
-      if(!caip25Caveat) {
-        return;
-      }
-
-        this.notifyCaipAuthorizationChange(caip25Caveat.value).catch((err) => {
-          Logger.error(
-            err,
-            'BackgroundBridge: failed to notify CAIP authorization change',
-          );
-        });
-
+    });
   };
 
   getSolanaAccountFromSelectedAccountGroup() {
@@ -1293,10 +1292,10 @@ export class BackgroundBridge extends EventEmitter {
       this.lastSelectedTronAccountAddress = account.address;
 
       const caip25Caveat = Engine.context.PermissionController.getCaveat(
-          this.channelIdOrOrigin,
-          Caip25EndowmentPermissionName,
-          Caip25CaveatType,
-        );
+        this.channelIdOrOrigin,
+        Caip25EndowmentPermissionName,
+        Caip25CaveatType,
+      );
 
       if (!caip25Caveat) {
         return;
@@ -1502,10 +1501,10 @@ export class BackgroundBridge extends EventEmitter {
    */
   notifySolanaAccountChangedForCurrentAccount() {
     const caip25Caveat = Engine.context.PermissionController.getCaveat(
-        this.channelIdOrOrigin,
-        Caip25EndowmentPermissionName,
-        Caip25CaveatType,
-      );
+      this.channelIdOrOrigin,
+      Caip25EndowmentPermissionName,
+      Caip25CaveatType,
+    );
     if (!caip25Caveat) {
       return;
     }
@@ -1559,10 +1558,10 @@ export class BackgroundBridge extends EventEmitter {
    */
   notifyTronAccountChangedForCurrentAccount() {
     const caip25Caveat = Engine.context.PermissionController.getCaveat(
-        this.channelIdOrOrigin,
-        Caip25EndowmentPermissionName,
-        Caip25CaveatType,
-      );
+      this.channelIdOrOrigin,
+      Caip25EndowmentPermissionName,
+      Caip25CaveatType,
+    );
 
     if (!caip25Caveat) {
       return;

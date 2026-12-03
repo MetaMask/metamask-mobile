@@ -349,17 +349,8 @@ export const getRpcMethodMiddlewareHooks = ({
   channelId?: string;
   getSource: () => string;
 }) => ({
-  getCaveat: ({
-    target,
-    caveatType,
-  }: {
-    target: string;
-    caveatType: string;
-  }) => Engine.context.PermissionController.getCaveat(
-        origin,
-        target,
-        caveatType,
-      ),
+  getCaveat: ({ target, caveatType }: { target: string; caveatType: string }) =>
+    Engine.context.PermissionController.getCaveat(origin, target, caveatType),
   requestPermittedChainsPermissionIncrementalForOrigin: (options: {
     chainId: Hex;
     autoApprove: boolean;
