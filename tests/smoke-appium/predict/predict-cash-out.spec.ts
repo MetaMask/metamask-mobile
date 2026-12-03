@@ -30,7 +30,10 @@ import {
 } from './helpers/predict-helpers.js';
 import { resolveE2EWaitTimeoutMs } from '../../framework/Constants.js';
 import ToastModal from '../../page-objects/wallet/ToastModal.js';
-import { waitForWalletHomePlaywright } from '../../flows/wallet.flow.js';
+import {
+  dismissToWalletHomePlaywright,
+  waitForWalletHomePlaywright,
+} from '../../flows/wallet.flow.js';
 import { openPredictHomeFromWallet } from '../../flows/predict.flow.js';
 
 /*
@@ -127,10 +130,25 @@ appiumTest.describe(SmokePredictions('Predictions'), () => {
           // Top toast covers the market-details back control until it auto-dismisses.
           await ToastModal.waitForToastToDismiss();
           await PredictDetailsPage.tapBackButton();
-          // Wait for wallet home before scrolling — Android scrollIntoView
-          // fails with getElementRect(elementId=undefined) if wallet-scroll-view
-          // is not yet in the hierarchy after market-details pop.
-          await waitForWalletHomePlaywright(resolveE2EWaitTimeoutMs(20_000));
+          // A successful back tap can still race the market-details pop. Wait
+          // until that screen leaves the hierarchy before polling wallet home.
+          // Android scrollIntoView fails if wallet-scroll-view is not mounted.
+          await Assertions.expectElementToNotExist(
+            PredictDetailsPage.container,
+            {
+              description:
+                'Predict market details should leave the hierarchy after back',
+            },
+          );
+          // Nested Predict chrome can linger on Android after details dismiss —
+          // same settle path as MM Pay Predict withdraw smokes.
+          if (currentDeviceDetails.platform === 'android') {
+            await dismissToWalletHomePlaywright(
+              resolveE2EWaitTimeoutMs(30_000),
+            );
+          } else {
+            await waitForWalletHomePlaywright(resolveE2EWaitTimeoutMs(20_000));
+          }
           await openPredictHomeFromWallet({
             description: 'Predict home should be visible after cash out',
           });
