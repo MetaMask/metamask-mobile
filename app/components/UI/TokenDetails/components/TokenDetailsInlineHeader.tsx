@@ -1,12 +1,7 @@
 import type { TokenSecurityData } from '@metamask/assets-controllers';
 import type { Hex } from '@metamask/utils';
 import { AnimationDuration } from '@metamask/design-tokens';
-import React, {
-  useCallback,
-  useContext,
-  useMemo,
-  type ReactNode,
-} from 'react';
+import React, { useCallback, useContext, useMemo, type ReactNode } from 'react';
 import { View, type LayoutChangeEvent } from 'react-native';
 import type { NativeStackHeaderItem } from '@react-navigation/native-stack';
 // LOCAL-DUO: transitive dep of react-navigation; local spike only.
@@ -367,7 +362,8 @@ export const TokenDetailsInlineHeader = ({
       ? (starButton.props as WatchlistStarButtonProps)
       : NO_WATCHLIST_STAR;
   const watchlistStar = useWatchlistStarToggle(starProps);
-  const resolvedTitleEndAccessory = titleEndAccessory ?? defaultTitleEndAccessory;
+  const resolvedTitleEndAccessory =
+    titleEndAccessory ?? defaultTitleEndAccessory;
   const nativeLeftItems = useCallback(
     (): NativeStackHeaderItem[] => [
       {
@@ -411,7 +407,13 @@ export const TokenDetailsInlineHeader = ({
         ),
       },
     ],
-    [networkBadgeSource, onBackPress, resolvedTitleEndAccessory, token, tokenName],
+    [
+      networkBadgeSource,
+      onBackPress,
+      resolvedTitleEndAccessory,
+      token,
+      tokenName,
+    ],
   );
   const nativeRightItems = useCallback((): NativeStackHeaderItem[] => {
     // Visual order star, alert, share (React Navigation flips for UIKit).

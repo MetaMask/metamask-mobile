@@ -84,7 +84,7 @@ export const useMoneyNativeHeader = ({
     const titleItem: NativeStackHeaderItem = {
       type: 'custom',
       hidesSharedBackground: true,
-      element: (
+      element:
         // UIKit's leading bar-item inset varies by device width. Measure the
         // root title and move it to the screen's 16pt content inset. A pushed
         // screen keeps the system inset so the title clears the back button.
@@ -95,8 +95,7 @@ export const useMoneyNativeHeader = ({
           />
         ) : (
           <MoneyNativeTitle alignToScreenEdge={!onBack} />
-        )
-      ),
+        ),
     };
     if (!onBack) {
       return [titleItem];

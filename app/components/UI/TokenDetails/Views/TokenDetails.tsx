@@ -751,7 +751,10 @@ const TokenDetails: React.FC<{
 
   return (
     <View style={styles.wrapper}>
-      <View style={[styles.content, duoColumnPadding]} testID={TokenDetailsTestIds.CONTENT}>
+      <View
+        style={[styles.content, duoColumnPadding]}
+        testID={TokenDetailsTestIds.CONTENT}
+      >
         <TokenDetailsInlineHeader
           token={token}
           securityData={securityData}

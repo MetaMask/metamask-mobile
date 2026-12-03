@@ -232,11 +232,7 @@ interface ExploreTabsProps {
  * LOCAL-DUO: reports the top safe area of this screen's own native view,
  * which includes the status bar and the native bar.
  */
-const NativeBarTopReporter = ({
-  onTop,
-}: {
-  onTop: (top: number) => void;
-}) => {
+const NativeBarTopReporter = ({ onTop }: { onTop: (top: number) => void }) => {
   const { top } = useSafeAreaInsets();
   useEffect(() => {
     onTop(top);
@@ -284,9 +280,7 @@ const ExploreTabs = forwardRef<ExploreTabsHandle, ExploreTabsProps>(
     // slides up 1:1 with the active page's scroll, like Social's tabs.
     const isDuo = duoBarBottom !== undefined;
     const duoBarTop = duoBarBottom ?? 0;
-    const [duoTabsHeight, setDuoTabsHeight] = useState(
-      DUO_DEFAULT_TABS_HEIGHT,
-    );
+    const [duoTabsHeight, setDuoTabsHeight] = useState(DUO_DEFAULT_TABS_HEIGHT);
     const handleDuoTabsLayout = useCallback((event: LayoutChangeEvent) => {
       const nextHeight = event.nativeEvent.layout.height;
       setDuoTabsHeight((current) =>
@@ -305,10 +299,7 @@ const ExploreTabs = forwardRef<ExploreTabsHandle, ExploreTabsProps>(
     );
     const duoTabsStyle = useAnimatedStyle(() => {
       const maxOffset = duoBarTop + duoTabsHeight;
-      const offset = Math.max(
-        0,
-        Math.min(duoActiveScrollY.value, maxOffset),
-      );
+      const offset = Math.max(0, Math.min(duoActiveScrollY.value, maxOffset));
       return { transform: [{ translateY: -offset }] };
     }, [duoBarTop, duoTabsHeight]);
     const duoScrollByKey = useMemo(() => {

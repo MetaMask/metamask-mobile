@@ -1,10 +1,6 @@
 // LOCAL-DUO: keep content clear of side system bars (iPhone Duo rail, landscape notch).
 import React, { createContext, useContext, useMemo } from 'react';
-import {
-  Dimensions,
-  useWindowDimensions,
-  type ViewStyle,
-} from 'react-native';
+import { Dimensions, useWindowDimensions, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 type HorizontalPadding = Pick<ViewStyle, 'paddingLeft' | 'paddingRight'>;
