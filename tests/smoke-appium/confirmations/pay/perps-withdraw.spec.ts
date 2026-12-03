@@ -23,7 +23,6 @@ import FooterActions from '../../../page-objects/Browser/Confirmations/FooterAct
 import ActivitiesView from '../../../page-objects/Transactions/ActivitiesView.js';
 import ActivityDetails from '../../../page-objects/Transactions/ActivityDetails.js';
 import { setupRemoteFeatureFlagsMock } from '../../../api-mocking/helpers/remoteFeatureFlagsHelper.js';
-import { remoteFeatureFlagSocialV1 } from '../../../api-mocking/mock-responses/feature-flags-mocks.js';
 import { perpsWithdrawFlags } from '../../../api-mocking/mock-responses/pay/feature-flag-mocks.js';
 import { PERPS_WITHDRAW_MOCKS } from '../../../api-mocking/mock-responses/pay/perps-withdraw-mocks.js';
 import { applyTokenHoldingsMocks } from '../../../api-mocking/mock-responses/pay/holdings-mocks.js';
@@ -66,11 +65,7 @@ appiumTest.describe(SmokeConfirmations('MM Pay - Perps withdraw'), () => {
           restartDevice: true,
           disableLocalNodes: true,
           testSpecificMock: async (mockServer: Mockttp) => {
-            // Social V1 home slows wallet-home UI calls ~10x on CI; not under test here.
-            await setupRemoteFeatureFlagsMock(mockServer, {
-              ...perpsWithdrawFlags(),
-              ...remoteFeatureFlagSocialV1('control'),
-            });
+            await setupRemoteFeatureFlagsMock(mockServer, perpsWithdrawFlags());
             await applyTokenHoldingsMocks(mockServer, PERPS_WITHDRAW_HOLDINGS);
             await PERPS_WITHDRAW_MOCKS(mockServer);
           },
