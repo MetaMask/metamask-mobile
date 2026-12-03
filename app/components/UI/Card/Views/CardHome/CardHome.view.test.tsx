@@ -703,8 +703,8 @@ describe('CardHome', () => {
         ),
         extraRoutes: [
           {
-            name: Routes.MONEY.ROOT,
-            Component: createRouteParamsProbe(Routes.MONEY.ROOT),
+            name: Routes.MONEY.ACTIVITY,
+            Component: createRouteParamsProbe(Routes.MONEY.ACTIVITY),
           },
         ],
       });
@@ -714,12 +714,11 @@ describe('CardHome', () => {
       );
 
       expect(view.queryByTestId(CardHomeSelectors.HOME_SEGMENTS)).toBeNull();
-      const paramsEl = await view.findByTestId(
-        getRouteParamsProbeTestId(Routes.MONEY.ROOT),
-      );
-      expect(JSON.parse(paramsEl.props.children as string)).toEqual({
-        screen: Routes.MONEY.ACTIVITY,
-      });
+      expect(
+        await view.findByTestId(
+          getRouteParamsProbeTestId(Routes.MONEY.ACTIVITY),
+        ),
+      ).toBeOnTheScreen();
     });
 
     it('opens Transaction history from See all', async () => {
