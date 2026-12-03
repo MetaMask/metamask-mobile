@@ -5,6 +5,7 @@ import {
   PERPS_EXCHANGE_STAT_MISSING,
   summarizeExchangeMarkets,
 } from './defaultExchangeStats';
+import { formatVolume } from './formatUtils';
 
 const market = (
   providerId: PerpsMarketData['providerId'],
@@ -50,10 +51,28 @@ describe('summarizeExchangeMarkets', () => {
       PROVIDER_CONFIG.DefaultProvider,
     );
 
-    expect(summary.marketCount).toBe(2);
-    expect(summary.maxLeverage).toBe('50x');
-    expect(summary.openInterest).not.toBe(PERPS_EXCHANGE_STAT_MISSING);
-    expect(summary.volume24h).not.toBe(PERPS_EXCHANGE_STAT_MISSING);
+    // Hyperliquid rows only: open interest 10 + 2, volume 4 + 1. Summing the
+    // Lighter row too would give 19 and 8.
+    expect(summary).toEqual({
+      marketCount: 2,
+      maxLeverage: '50x',
+      openInterest: formatVolume(12),
+      volume24h: formatVolume(5),
+    });
+  });
+
+  it('sums only the Lighter row when summarizing Lighter', () => {
+    const summary = summarizeExchangeMarkets(
+      markets,
+      PROVIDER_CONFIG.LighterProvider,
+    );
+
+    expect(summary).toEqual({
+      marketCount: 1,
+      maxLeverage: '20x',
+      openInterest: formatVolume(7),
+      volume24h: formatVolume(3),
+    });
   });
 
   it('reports missing stats when a venue published no rows', () => {

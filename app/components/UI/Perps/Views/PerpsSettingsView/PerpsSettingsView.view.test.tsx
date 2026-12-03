@@ -4,13 +4,30 @@
  */
 import '../../../../../../tests/component-view/mocks';
 
+import React, { type ComponentType } from 'react';
 import {
+  act,
   cleanup,
   fireEvent,
   screen,
   waitFor,
 } from '@testing-library/react-native';
+import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import {
+  PERPS_EVENT_PROPERTY,
+  PERPS_EVENT_VALUE,
+} from '@metamask/perps-controller';
 import Engine from '../../../../../core/Engine';
+import Routes from '../../../../../constants/navigation/Routes';
+import { MetaMetricsEvents } from '../../../../../core/Analytics';
+import { analytics } from '../../../../../util/analytics/analytics';
+import {
+  createRouteParamsProbe,
+  getRouteParamsProbeTestId,
+} from '../../../../../../tests/component-view/render';
+import SupportConsentSheet from '../../../SupportConsentSheet';
+import { SUPPORT_CONSENT_SHEET_TEST_IDS } from '../../../SupportConsentSheet/SupportConsentSheet.testIds';
+import { FEEDBACK_CONFIG, SUPPORT_CONFIG } from '../../constants/perpsConfig';
 import type { DeepPartial } from '../../../../../util/test/renderWithProvider';
 import type { RootState } from '../../../../../reducers';
 import { strings } from '../../../../../../locales/i18n';
@@ -28,6 +45,7 @@ const lighterFlag = {
 const settingsState = (
   lighterEnabled: boolean,
   perps: Record<string, unknown> = {},
+  extraRemoteFlags: Record<string, unknown> = {},
 ): DeepPartial<RootState> => ({
   engine: {
     backgroundState: {
@@ -36,11 +54,14 @@ const settingsState = (
         isFirstTimeUser: { mainnet: false, testnet: false },
         ...perps,
       },
-      ...(lighterEnabled
+      ...(lighterEnabled || Object.keys(extraRemoteFlags).length > 0
         ? {
             RemoteFeatureFlagController: {
               remoteFeatureFlags: {
-                perpsLighterProviderEnabled: lighterFlag,
+                ...(lighterEnabled
+                  ? { perpsLighterProviderEnabled: lighterFlag }
+                  : {}),
+                ...extraRemoteFlags,
               },
             },
           }
@@ -74,9 +95,11 @@ describe('PerpsSettingsView', () => {
   it('shows Hyperliquid in the default exchange row with no header Save', async () => {
     renderPerpsSettingsView({ overrides: settingsState(true) });
 
-    expect(
-      await screen.findByTestId(PerpsSettingsViewSelectorsIDs.DEFAULT_EXCHANGE),
-    ).toHaveTextContent(/HyperLiquid/);
+    await waitFor(() =>
+      expect(
+        screen.getByTestId(PerpsSettingsViewSelectorsIDs.DEFAULT_EXCHANGE),
+      ).toHaveTextContent(/HyperLiquid/),
+    );
     expect(
       screen.getByTestId(
         PerpsSettingsViewSelectorsIDs.DEFAULT_EXCHANGE_CHEVRON,
@@ -93,17 +116,21 @@ describe('PerpsSettingsView', () => {
       }),
     });
 
-    expect(
-      await screen.findByTestId(PerpsSettingsViewSelectorsIDs.DEFAULT_EXCHANGE),
-    ).toHaveTextContent(/Lighter/);
+    await waitFor(() =>
+      expect(
+        screen.getByTestId(PerpsSettingsViewSelectorsIDs.DEFAULT_EXCHANGE),
+      ).toHaveTextContent(/Lighter/),
+    );
   });
 
   it('hides the default exchange row when Lighter is off', async () => {
     renderPerpsSettingsView({ overrides: settingsState(false) });
 
-    expect(
-      await screen.findByTestId(PerpsSettingsViewSelectorsIDs.SUPPORT_BUTTON),
-    ).toBeOnTheScreen();
+    await waitFor(() =>
+      expect(
+        screen.getByTestId(PerpsSettingsViewSelectorsIDs.SUPPORT_BUTTON),
+      ).toBeOnTheScreen(),
+    );
     expect(
       screen.queryByTestId(PerpsSettingsViewSelectorsIDs.DEFAULT_EXCHANGE),
     ).toBeNull();
@@ -116,9 +143,11 @@ describe('PerpsSettingsView', () => {
       await screen.findByTestId(PerpsSettingsViewSelectorsIDs.DEFAULT_EXCHANGE),
     );
 
-    expect(
-      await screen.findByTestId(PerpsDefaultExchangeSheetSelectorsIDs.TABLE),
-    ).toBeOnTheScreen();
+    await waitFor(() =>
+      expect(
+        screen.getByTestId(PerpsDefaultExchangeSheetSelectorsIDs.TABLE),
+      ).toBeOnTheScreen(),
+    );
     expect(
       screen.getByText(strings('perps.settings.your_default')),
     ).toBeOnTheScreen();
@@ -171,6 +200,12 @@ describe('PerpsSettingsView', () => {
     );
 
     expect(setDefaultProvider).toHaveBeenCalledWith('lighter');
+    // The bottom sheet closes asynchronously after a successful save. Flush
+    // first, so a rejected save that wrongly closed it would already be gone.
+    await act(async () => undefined);
+    expect(
+      screen.getByTestId(PerpsDefaultExchangeSheetSelectorsIDs.SHEET),
+    ).toBeOnTheScreen();
     expect(
       screen.getByTestId(PerpsDefaultExchangeSheetSelectorsIDs.TABLE),
     ).toBeOnTheScreen();
@@ -198,5 +233,189 @@ describe('PerpsSettingsView', () => {
     );
 
     expect(setDefaultProvider).toHaveBeenCalledWith('lighter');
+  });
+
+  describe('settings actions', () => {
+    // Mirrors the production RootModalFlow nesting so the consent sheet route
+    // resolves its params the way it does in the app.
+    const RootModalFlowStack = (): React.JSX.Element => {
+      const NestedStack = createNativeStackNavigator();
+      return (
+        <NestedStack.Navigator>
+          <NestedStack.Screen
+            name={Routes.MODAL.SUPPORT_CONSENT_SHEET}
+            component={SupportConsentSheet}
+          />
+        </NestedStack.Navigator>
+      );
+    };
+
+    const settingsRoutes = [
+      {
+        name: Routes.WEBVIEW.MAIN,
+        Component: createRouteParamsProbe(
+          Routes.WEBVIEW.MAIN,
+        ) as ComponentType<unknown>,
+      },
+      {
+        name: Routes.PERPS.TUTORIAL,
+        Component: createRouteParamsProbe(
+          Routes.PERPS.TUTORIAL,
+        ) as ComponentType<unknown>,
+      },
+      {
+        name: Routes.MODAL.ROOT_MODAL_FLOW,
+        Component: RootModalFlowStack as ComponentType<unknown>,
+      },
+    ];
+
+    const readRouteParams = (routeName: string): unknown =>
+      JSON.parse(
+        String(
+          screen.getByTestId(getRouteParamsProbeTestId(routeName)).props
+            .children,
+        ),
+      );
+
+    let trackEventSpy: jest.SpyInstance;
+
+    beforeEach(() => {
+      trackEventSpy = jest.spyOn(analytics, 'trackEvent');
+    });
+
+    afterEach(() => {
+      trackEventSpy.mockRestore();
+    });
+
+    it('tracks the settings screen view', async () => {
+      renderPerpsSettingsView({ overrides: settingsState(true) });
+
+      await waitFor(() => {
+        expect(trackEventSpy).toHaveBeenCalledWith(
+          expect.objectContaining({
+            name: MetaMetricsEvents.PERPS_SCREEN_VIEWED.category,
+            properties: expect.objectContaining({
+              [PERPS_EVENT_PROPERTY.SCREEN_TYPE]: 'perps_settings',
+            }),
+          }),
+        );
+      });
+    });
+
+    it('opens the support page after consent and tracks Contact support from settings', async () => {
+      renderPerpsSettingsView({
+        overrides: settingsState(true),
+        extraRoutes: settingsRoutes,
+      });
+
+      fireEvent.press(
+        await screen.findByTestId(PerpsSettingsViewSelectorsIDs.SUPPORT_BUTTON),
+      );
+      fireEvent.press(
+        await screen.findByTestId(SUPPORT_CONSENT_SHEET_TEST_IDS.REJECT),
+      );
+
+      await waitFor(() =>
+        expect(
+          screen.getByTestId(getRouteParamsProbeTestId(Routes.WEBVIEW.MAIN)),
+        ).toBeOnTheScreen(),
+      );
+      expect(readRouteParams(Routes.WEBVIEW.MAIN)).toEqual({
+        screen: Routes.WEBVIEW.SIMPLE,
+        params: {
+          url: SUPPORT_CONFIG.Url,
+          title: strings(SUPPORT_CONFIG.TitleKey),
+        },
+      });
+      expect(trackEventSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          name: MetaMetricsEvents.PERPS_UI_INTERACTION.category,
+          properties: expect.objectContaining({
+            [PERPS_EVENT_PROPERTY.INTERACTION_TYPE]:
+              PERPS_EVENT_VALUE.INTERACTION_TYPE.CONTACT_SUPPORT,
+            [PERPS_EVENT_PROPERTY.LOCATION]: 'perps_settings',
+          }),
+        }),
+      );
+    });
+
+    it('opens the feedback page and tracks Give feedback from settings', async () => {
+      renderPerpsSettingsView({
+        overrides: settingsState(
+          true,
+          {},
+          {
+            perpsFeedbackEnabled: { enabled: true, minimumVersion: '0.0.0' },
+          },
+        ),
+        extraRoutes: settingsRoutes,
+      });
+
+      fireEvent.press(
+        await screen.findByTestId(
+          PerpsSettingsViewSelectorsIDs.FEEDBACK_BUTTON,
+        ),
+      );
+
+      await waitFor(() =>
+        expect(
+          screen.getByTestId(getRouteParamsProbeTestId(Routes.WEBVIEW.MAIN)),
+        ).toBeOnTheScreen(),
+      );
+      expect(readRouteParams(Routes.WEBVIEW.MAIN)).toEqual({
+        screen: Routes.WEBVIEW.SIMPLE,
+        params: {
+          url: FEEDBACK_CONFIG.Url,
+          title: strings(FEEDBACK_CONFIG.TitleKey),
+        },
+      });
+      expect(trackEventSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          name: MetaMetricsEvents.PERPS_UI_INTERACTION.category,
+          properties: expect.objectContaining({
+            [PERPS_EVENT_PROPERTY.INTERACTION_TYPE]:
+              PERPS_EVENT_VALUE.INTERACTION_TYPE.BUTTON_CLICKED,
+            [PERPS_EVENT_PROPERTY.BUTTON_CLICKED]:
+              PERPS_EVENT_VALUE.BUTTON_CLICKED.GIVE_FEEDBACK,
+            [PERPS_EVENT_PROPERTY.BUTTON_LOCATION]: 'perps_settings',
+          }),
+        }),
+      );
+    });
+
+    it('hides Give feedback when the feedback flag is off', async () => {
+      renderPerpsSettingsView({ overrides: settingsState(true) });
+
+      await waitFor(() =>
+        expect(
+          screen.getByTestId(PerpsSettingsViewSelectorsIDs.LEARN_MORE_BUTTON),
+        ).toBeOnTheScreen(),
+      );
+      expect(
+        screen.queryByTestId(PerpsSettingsViewSelectorsIDs.FEEDBACK_BUTTON),
+      ).toBeNull();
+    });
+
+    it('opens the tutorial from Learn more with the settings source', async () => {
+      renderPerpsSettingsView({
+        overrides: settingsState(true),
+        extraRoutes: settingsRoutes,
+      });
+
+      fireEvent.press(
+        await screen.findByTestId(
+          PerpsSettingsViewSelectorsIDs.LEARN_MORE_BUTTON,
+        ),
+      );
+
+      await waitFor(() =>
+        expect(
+          screen.getByTestId(getRouteParamsProbeTestId(Routes.PERPS.TUTORIAL)),
+        ).toBeOnTheScreen(),
+      );
+      expect(readRouteParams(Routes.PERPS.TUTORIAL)).toEqual({
+        source: 'perps_settings',
+      });
+    });
   });
 });

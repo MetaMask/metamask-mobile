@@ -56,9 +56,11 @@ const waitForContinueDebounce = async () => {
 };
 
 const goToLastScreen = async () => {
-  expect(
-    await screen.findByText(strings('perps.tutorial.what_are_perps.title')),
-  ).toBeOnTheScreen();
+  await waitFor(() =>
+    expect(
+      screen.getByText(strings('perps.tutorial.what_are_perps.title')),
+    ).toBeOnTheScreen(),
+  );
 
   const tutorialScreenTitles = [
     strings('perps.tutorial.go_long_or_short.title'),
@@ -73,7 +75,7 @@ const goToLastScreen = async () => {
       screen.getByTestId(PerpsTutorialSelectorsIDs.CONTINUE_BUTTON),
     );
     await waitForContinueDebounce();
-    expect(await screen.findByText(title)).toBeOnTheScreen();
+    await waitFor(() => expect(screen.getByText(title)).toBeOnTheScreen());
   }
 };
 
@@ -186,11 +188,11 @@ describe('PerpsTutorialCarousel', () => {
     const { navigationDispatch } = setupFirstTimeTutorial();
     await goToLastScreen();
 
-    expect(
-      await screen.findByTestId(
-        PerpsTutorialSelectorsIDs.SELECT_DEFAULT_EXCHANGE,
-      ),
-    ).toBeOnTheScreen();
+    await waitFor(() =>
+      expect(
+        screen.getByTestId(PerpsTutorialSelectorsIDs.SELECT_DEFAULT_EXCHANGE),
+      ).toBeOnTheScreen(),
+    );
     expect(
       screen.getByText(strings('perps.settings.not_now_default_hint')),
     ).toBeOnTheScreen();
@@ -239,5 +241,41 @@ describe('PerpsTutorialCarousel', () => {
       expect(markTutorialCompleted).toHaveBeenCalledTimes(1);
       expectRoutedToPerpsHome(navigationDispatch);
     });
+  });
+
+  it('keeps the tutorial open on the sheet when the default exchange cannot be saved', async () => {
+    const markTutorialCompleted = Engine.context.PerpsController
+      .markTutorialCompleted as jest.Mock;
+    const perpsController = Engine.context
+      .PerpsController as MockablePerpsController;
+    const setDefaultProvider = jest.fn().mockReturnValue({ success: false });
+    perpsController.setDefaultProvider = setDefaultProvider;
+
+    const { navigationDispatch } = setupFirstTimeTutorial();
+    await goToLastScreen();
+
+    fireEvent.press(
+      await screen.findByTestId(
+        PerpsTutorialSelectorsIDs.SELECT_DEFAULT_EXCHANGE,
+      ),
+    );
+    fireEvent.press(
+      await screen.findByTestId(
+        `${PerpsDefaultExchangeSheetSelectorsIDs.COLUMN}-lighter`,
+      ),
+    );
+    fireEvent.press(
+      screen.getByTestId(PerpsDefaultExchangeSheetSelectorsIDs.SAVE),
+    );
+
+    expect(setDefaultProvider).toHaveBeenCalledWith('lighter');
+    // Flush the async continue path so a wrongly finished tutorial would have
+    // completed and routed before the negative assertions below.
+    await act(async () => undefined);
+    expect(markTutorialCompleted).not.toHaveBeenCalled();
+    expect(navigationDispatch).not.toHaveBeenCalled();
+    expect(
+      screen.getByTestId(PerpsDefaultExchangeSheetSelectorsIDs.SHEET),
+    ).toBeOnTheScreen();
   });
 });

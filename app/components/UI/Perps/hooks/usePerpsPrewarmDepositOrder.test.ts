@@ -2,7 +2,10 @@ import { renderHook } from '@testing-library/react-hooks';
 import { useSelector } from 'react-redux';
 import type { TransactionActiveAbTestEntry } from '../../../../util/transactions/transaction-active-ab-test-attribution-registry';
 import { PROVIDER_CONFIG } from '../constants/perpsConfig';
-import { selectPerpsProvider } from '../selectors/perpsController';
+import {
+  selectPerpsDefaultProvider,
+  selectPerpsProvider,
+} from '../selectors/perpsController';
 import { selectPerpsSelectedAccountAddress } from '../selectors/selectedAccountAddress';
 import {
   discardPrewarmedDepositOrder,
@@ -50,6 +53,7 @@ const mockReleasePrewarmedDepositOrderClaim = jest.mocked(
 describe('usePerpsPrewarmDepositOrder', () => {
   const mockDepositWithOrder = jest.fn();
   let mockActiveProvider: string | undefined;
+  let mockDefaultProvider: string | undefined;
   let mockAccountAddress: string | undefined;
   let mockIsInitialized: boolean;
   let deferredIdleTask: (() => void) | undefined;
@@ -58,6 +62,7 @@ describe('usePerpsPrewarmDepositOrder', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockActiveProvider = PROVIDER_CONFIG.DefaultProvider;
+    mockDefaultProvider = undefined;
     mockAccountAddress = '0xabc';
     mockIsInitialized = true;
     deferredIdleTask = undefined;
@@ -69,6 +74,7 @@ describe('usePerpsPrewarmDepositOrder', () => {
 
     mockUseSelector.mockImplementation((selector: unknown) => {
       if (selector === selectPerpsProvider) return mockActiveProvider;
+      if (selector === selectPerpsDefaultProvider) return mockDefaultProvider;
       if (selector === selectPerpsSelectedAccountAddress)
         return mockAccountAddress;
       return undefined;
@@ -103,6 +109,27 @@ describe('usePerpsPrewarmDepositOrder', () => {
 
   it('prewarms against the default provider while aggregated', () => {
     mockActiveProvider = PROVIDER_CONFIG.AggregatedProvider;
+
+    renderHook(() => usePerpsPrewarmDepositOrder({ enabled: true }));
+
+    expect(mockPrewarmDepositOrder).toHaveBeenCalledWith(
+      expect.objectContaining({ providerId: PROVIDER_CONFIG.DefaultProvider }),
+      expect.any(Function),
+    );
+  });
+
+  it('does not prewarm while aggregated with Lighter saved as the default, which has no deposit-with-order route', () => {
+    mockActiveProvider = PROVIDER_CONFIG.AggregatedProvider;
+    mockDefaultProvider = PROVIDER_CONFIG.LighterProvider;
+
+    renderHook(() => usePerpsPrewarmDepositOrder({ enabled: true }));
+
+    expect(mockPrewarmDepositOrder).not.toHaveBeenCalled();
+  });
+
+  it('prewarms against the saved default while aggregated', () => {
+    mockActiveProvider = PROVIDER_CONFIG.AggregatedProvider;
+    mockDefaultProvider = PROVIDER_CONFIG.DefaultProvider;
 
     renderHook(() => usePerpsPrewarmDepositOrder({ enabled: true }));
 

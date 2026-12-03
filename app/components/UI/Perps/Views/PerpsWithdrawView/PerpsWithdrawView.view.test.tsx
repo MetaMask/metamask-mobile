@@ -5,11 +5,27 @@
 import '../../../../../../tests/component-view/mocks';
 
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import type { DeepPartial } from '../../../../../util/test/renderWithProvider';
+import type { RootState } from '../../../../../reducers';
 import Engine from '../../../../../core/Engine';
 import { strings } from '../../../../../../locales/i18n';
 import { renderPerpsWithdrawView } from '../../../../../../tests/component-view/renderers/perpsViewRenderer';
 import { PerpsWithdrawViewSelectorsIDs } from '../../Perps.testIds';
 import { createFundedAccountForViews as fundedAccount } from '../../../../../../tests/component-view/fixtures/perpsViewFixtures';
+
+const providerState = (
+  activeProvider: 'aggregated' | 'hyperliquid' | 'lighter',
+  defaultProvider?: 'hyperliquid' | 'lighter',
+): DeepPartial<RootState> => ({
+  engine: {
+    backgroundState: {
+      PerpsController: {
+        activeProvider,
+        ...(defaultProvider ? { defaultProvider } : {}),
+      },
+    },
+  },
+});
 
 describe('PerpsWithdrawView', () => {
   beforeEach(() => {
@@ -96,5 +112,42 @@ describe('PerpsWithdrawView', () => {
       screen.queryByTestId(PerpsWithdrawViewSelectorsIDs.CONTINUE_BUTTON),
     ).not.toBeOnTheScreen();
     expect(withdraw).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    {
+      name: 'sends the saved Lighter default when the aggregated view is active',
+      overrides: providerState('aggregated', 'lighter'),
+      expectedProviderId: 'lighter',
+    },
+    {
+      name: 'sends Hyperliquid when Hyperliquid is the active provider, even with a saved Lighter default',
+      overrides: providerState('hyperliquid', 'lighter'),
+      expectedProviderId: 'hyperliquid',
+    },
+    {
+      name: 'falls back to Hyperliquid when the aggregated view has no saved default',
+      overrides: providerState('aggregated'),
+      expectedProviderId: 'hyperliquid',
+    },
+  ])('$name', async ({ overrides, expectedProviderId }) => {
+    const withdraw = Engine.context.PerpsController.withdraw as jest.Mock;
+
+    renderPerpsWithdrawView({
+      overrides,
+      streamOverrides: { account: fundedAccount('250') },
+    });
+
+    await screen.findByTestId(PerpsWithdrawViewSelectorsIDs.BACK_BUTTON);
+    fireEvent.press(screen.getByText('Max'));
+    fireEvent.press(
+      await screen.findByTestId(PerpsWithdrawViewSelectorsIDs.CONTINUE_BUTTON),
+    );
+
+    await waitFor(() => {
+      expect(withdraw).toHaveBeenCalledWith(
+        expect.objectContaining({ providerId: expectedProviderId }),
+      );
+    });
   });
 });

@@ -30,16 +30,12 @@ import { useHasNewMarkets } from '../../hooks/useHasNewMarkets';
 import { selectWhatsHappeningEnabled } from '../../../../../selectors/featureFlagController/whatsHappening';
 import { mockTheme } from '../../../../../util/theme';
 import { createActiveABTestAssignment } from '../../../../../util/analytics/activeABTestAssignments';
-import {
-  PerpsHomeViewSelectorsIDs,
-  PerpsModeToggleSelectorsIDs,
-} from '../../Perps.testIds';
+import { PerpsHomeViewSelectorsIDs } from '../../Perps.testIds';
 import { createPerpsCrossMarginSummaryMock } from '../../__mocks__/perpsHooksMocks';
 import {
   HOME_SCREEN_CONFIG,
   SUPPORT_CONFIG,
 } from '../../constants/perpsConfig';
-import Routes from '../../../../../constants/navigation/Routes';
 
 // Mock react-native-reanimated
 jest.mock('react-native-reanimated', () => {
@@ -825,18 +821,6 @@ describe('PerpsHomeView', () => {
     expect(flattenStyle(getByTestId('perps-home'))).not.toHaveProperty(
       'marginTop',
     );
-  });
-
-  it('opens settings from the header gear', () => {
-    const { getByTestId, queryByTestId } = render(<PerpsHomeView />);
-
-    expect(getByTestId(PerpsHomeViewSelectorsIDs.SEARCH_TOGGLE)).toBeTruthy();
-    expect(getByTestId(PerpsHomeViewSelectorsIDs.SETTINGS_BUTTON)).toBeTruthy();
-    expect(queryByTestId(PerpsModeToggleSelectorsIDs.CONTAINER)).toBeNull();
-
-    fireEvent.press(getByTestId(PerpsHomeViewSelectorsIDs.SETTINGS_BUTTON));
-
-    expect(mockNavigate).toHaveBeenCalledWith(Routes.PERPS.SETTINGS);
   });
 
   it('navigates to market list view with search enabled when search button is pressed', () => {
