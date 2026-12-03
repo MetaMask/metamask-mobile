@@ -33,6 +33,14 @@ import { bytesToHex } from '@metamask/utils';
 import Logger from '../../../util/Logger';
 import { createSiweIdentifier } from '../../Engine/controllers/mfa-recovery-controller/auth/identifier-auth-provider';
 import {
+  mintLockedAal2Token,
+  withLockedVerificationToken,
+} from '../lockedApproval';
+import {
+  clearCachedIdentifierSession,
+  getCachedIdentifierSession,
+} from '../identifierSessionCache';
+import {
   createSrpSiweSignerFromMessenger,
   type SiweSigner,
 } from '../../Engine/controllers/mfa-recovery-controller/auth/srp-siwe-signer';
@@ -296,29 +304,44 @@ export class MfaRecoveryService {
   async readRecoverySecret(
     identifier: Identifier,
   ): Promise<{ epoch: number; recoverySecret: Uint8Array }> {
+    const { epoch, recoverySecret } =
+      await this.#getRecoverySecretForIdentifier(identifier);
+    return { epoch, recoverySecret: copyRecoverySecret(recoverySecret) };
+  }
+
+  /**
+   * Reads the Recovery Secret with the cached social-login session when it
+   * proves `identifier`. A rejected cached session is dropped and the read is
+   * retried once with a fresh identifier login.
+   */
+  async #getRecoverySecretForIdentifier(
+    identifier: Identifier,
+  ): Promise<{ epoch: number; recoverySecret: Uint8Array }> {
+    const cachedSession = getCachedIdentifierSession(identifier);
+    if (cachedSession) {
+      try {
+        return await this.#messenger.call(
+          'MfaRecoveryController:getRecoverySecret',
+          cachedSession,
+        );
+      } catch (error) {
+        Logger.log(error, {
+          message:
+            'MFA recovery: cached identifier session was rejected, logging in again',
+        });
+        clearCachedIdentifierSession();
+      }
+    }
     const identifierSession = await this.#messenger.call(
       'MfaRecoveryController:authenticateIdentifier',
       identifier,
     );
-    let recoverySecret: Uint8Array | undefined;
     try {
-      const result = await this.#messenger.call(
+      return await this.#messenger.call(
         'MfaRecoveryController:getRecoverySecret',
         identifierSession,
       );
-      ({ recoverySecret } = result);
-      if (recoverySecret.length !== RECOVERY_SECRET_LENGTH) {
-        throw new MfaRecoveryControllerError(
-          'The escrow returned a Recovery Secret of the wrong length',
-          'recovery_secret_invalid',
-        );
-      }
-      return {
-        epoch: result.epoch,
-        recoverySecret: new Uint8Array(recoverySecret),
-      };
     } finally {
-      recoverySecret?.fill(0);
       identifierSession.ephemeralPrivateKey?.fill(0);
     }
   }
@@ -330,13 +353,92 @@ export class MfaRecoveryService {
    * @param approvalOperation - The MFA reason the approval is requested for.
    */
   async openRecoverySession(approvalOperation: string): Promise<void> {
-    const aal2Token = await this.mintAal2Token(approvalOperation);
+    await this.#authenticateForRecovery(
+      await this.mintAal2Token(approvalOperation),
+    );
+  }
+
+  /** Opens the TOPRF recovery session with an aal2 token already minted. */
+  async #authenticateForRecovery(aal2Token: string): Promise<void> {
     const { authConnectionId, groupedAuthConnectionId } =
       getToprfRecoveryConfig();
     await this.#messenger.call(
       'SeedlessOnboardingController:authenticateForRecovery',
       { aal2Token, authConnectionId, groupedAuthConnectionId },
     );
+  }
+
+  /**
+   * Recovers the vault on a locked social wallet. Reads the Recovery Secret with
+   * the cached social-login session (no second login), mints an aal2 approval
+   * with the verification token from the locked social MFA flow, and recovers
+   * the vault under `password`.
+   *
+   * Returns `null` without contacting the escrow when there is no verification
+   * token or no cached session proves Auth's social identifier, so the caller
+   * can fall back. Errors propagate; a rejected cached session is not retried
+   * with a fresh login.
+   *
+   * @param options - Recovery options.
+   * @param options.password - Password the recovered local vault is created under.
+   * @param options.verificationAccessToken - Verification token from the locked
+   * social MFA flow, used as the bearer of the approval request.
+   * @returns The recovered secrets, primary SRP first, or `null` when recovery
+   * cannot start. The caller rebuilds the wallet from them.
+   */
+  async recoverLockedVault({
+    password,
+    verificationAccessToken,
+  }: {
+    password: string;
+    verificationAccessToken: string | null;
+  }): Promise<SecretMetadata[] | null> {
+    if (!verificationAccessToken) {
+      Logger.log('MfaRecovery locked recovery skipped: no verification token');
+      return null;
+    }
+    // Both reads request approvals through the controller; while locked they are
+    // answered with the verification token (see `withLockedApprovalFallback`).
+    const escrowSecret = await withLockedVerificationToken(
+      verificationAccessToken,
+      async () => {
+        const identifier = await this.findRecoveryIdentifier({
+          identifierType: 'social',
+          canProveSocialIdentifier: true,
+        });
+        const session = identifier
+          ? getCachedIdentifierSession(identifier)
+          : undefined;
+        if (!session) {
+          // Logs the reason only, never the identifier or session.
+          Logger.log(
+            'MfaRecovery locked recovery skipped: no usable social session',
+            { hasApprovedIdentifier: identifier !== null },
+          );
+          return null;
+        }
+        const { recoverySecret } = await this.#messenger.call(
+          'MfaRecoveryController:getRecoverySecret',
+          session,
+        );
+        return recoverySecret;
+      },
+    );
+    if (!escrowSecret) {
+      return null;
+    }
+    const recoverySecret = copyRecoverySecret(escrowSecret);
+    try {
+      const aal2Token = await mintLockedAal2Token({
+        accessToken: verificationAccessToken,
+        requestHash: bytesToHex(randomBytes(APPROVAL_REQUEST_HASH_LENGTH)),
+        audience: getToprfRecoveryConfig().aal2Audience,
+      });
+      await this.#authenticateForRecovery(aal2Token);
+      return await this.recoverWithRecoverySecret(recoverySecret, password);
+    } finally {
+      recoverySecret.fill(0);
+    }
   }
 
   /**
@@ -669,6 +771,26 @@ export class MfaRecoveryService {
 
   #seedlessState() {
     return this.#messenger.call('SeedlessOnboardingController:getState');
+  }
+}
+
+/**
+ * Copies an escrow-returned Recovery Secret and zeroes the original buffer.
+ *
+ * @param escrowSecret - Secret as returned by `MfaRecoveryController:getRecoverySecret`.
+ * @returns A copy the caller owns and must zero when done.
+ */
+function copyRecoverySecret(escrowSecret: Uint8Array): Uint8Array {
+  try {
+    if (escrowSecret.length !== RECOVERY_SECRET_LENGTH) {
+      throw new MfaRecoveryControllerError(
+        'The escrow returned a Recovery Secret of the wrong length',
+        'recovery_secret_invalid',
+      );
+    }
+    return new Uint8Array(escrowSecret);
+  } finally {
+    escrowSecret.fill(0);
   }
 }
 

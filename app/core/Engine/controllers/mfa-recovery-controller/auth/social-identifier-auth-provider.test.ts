@@ -121,32 +121,34 @@ const NOT_AFTER = 1_900_000_000;
 const googleIdentifier: Identifier = {
   type: 'social',
   namespace: 'https://accounts.google.com',
-  value: 'google-sub-1',
+  value: 'auth-sub',
   verifier: { auds: ['client-id'] },
 };
 
 const appleIdentifier: Identifier = {
   type: 'social',
   namespace: 'https://appleid.apple.com',
-  value: 'apple-sub-1',
+  value: 'apple-auth-sub',
   verifier: { auds: ['client-id'] },
 };
 
 const telegramIdentifier: Identifier = {
   type: 'social',
   namespace: 'https://oauth.telegram.org',
-  value: 'telegram-sub-1',
+  value: 'telegram-auth-sub',
   verifier: { auds: ['client-id'] },
 };
 
 const appleSeedlessAuthData = {
   authConnection: AuthConnection.Apple,
   authConnectionId: 'ios-apple',
+  userId: 'apple-auth-sub',
 };
 
 const telegramSeedlessAuthData = {
   authConnection: AuthConnection.Telegram,
   authConnectionId: 'ios-telegram',
+  userId: 'telegram-auth-sub',
 };
 
 const toBase64Url = (value: string) => Buffer.from(value).toString('base64url');
@@ -169,7 +171,7 @@ const appleTokenFor = (
 ) =>
   tokenFor(nonce, {
     iss: appleIdentifier.namespace,
-    sub: appleIdentifier.value,
+    sub: 'apple-sub-1',
     ...overrides,
   });
 
@@ -179,7 +181,7 @@ const telegramTokenFor = (
 ) =>
   tokenFor(nonce, {
     iss: telegramIdentifier.namespace,
-    sub: telegramIdentifier.value,
+    sub: 'telegram-sub-1',
     ...overrides,
   });
 
@@ -909,7 +911,7 @@ describe('SocialIdentifierAuthProvider', () => {
     );
 
     expect(login.token.providerAssertion).toBe(providerIdToken);
-    expect(login.token.identifier.value).toBe('apple-sub-1');
+    expect(login.token.identifier.value).toBe('apple-auth-sub');
   });
 
   it('accepts Apple ID tokens with a double-hashed nonce claim', async () => {
@@ -922,7 +924,7 @@ describe('SocialIdentifierAuthProvider', () => {
       mockSeedlessLogin(appleTokenFor(doubleHashed), appleSeedlessAuthData),
     );
 
-    expect(login.token.identifier.value).toBe('apple-sub-1');
+    expect(login.token.identifier.value).toBe('apple-auth-sub');
   });
 
   it('rejects Google ID tokens that only match Apple hashed-nonce encoding', async () => {
@@ -980,7 +982,7 @@ describe('SocialIdentifierAuthProvider', () => {
     );
 
     expect(login.token.providerAssertion).toBe(providerIdToken);
-    expect(login.token.identifier.value).toBe('telegram-sub-1');
+    expect(login.token.identifier.value).toBe('telegram-auth-sub');
   });
 
   it('accepts Apple ID tokens with plaintext <server-nonce>.<client-nonce> claim', async () => {
@@ -991,7 +993,7 @@ describe('SocialIdentifierAuthProvider', () => {
       mockSeedlessLogin(providerIdToken, appleSeedlessAuthData),
     );
 
-    expect(login.token.identifier.value).toBe('apple-sub-1');
+    expect(login.token.identifier.value).toBe('apple-auth-sub');
   });
 
   it('rejects combined claims whose client suffix does not match', async () => {
@@ -1024,19 +1026,38 @@ describe('SocialIdentifierAuthProvider', () => {
     ).rejects.toThrow(nonceMismatchError);
   });
 
-  it('discovers provider subject when identifier.value is empty', async () => {
+  it('uses the auth-service subject, not the provider subject, as the identifier value', async () => {
     const login = await requestKeyBoundLogin(
       { ...googleIdentifier, value: '' },
       mockSeedlessLogin(tokenFor(expectedNonce)),
     );
 
-    expect(login.token.identifier.value).toBe('google-sub-1');
+    expect(login.token.identifier.value).toBe('auth-sub');
+    expect(login.token.identifier.value).not.toBe('google-sub-1');
   });
 
-  it('rejects when a pre-known provider subject does not match the ID token', async () => {
+  it('accepts a pre-known identifier value that matches the auth-service subject', async () => {
+    const login = await requestKeyBoundLogin(
+      { ...googleIdentifier, value: 'auth-sub' },
+      mockSeedlessLogin(tokenFor(expectedNonce)),
+    );
+
+    expect(login.token.identifier.value).toBe('auth-sub');
+  });
+
+  it('rejects when a pre-known identifier value does not match the auth-service subject', async () => {
     await expect(
       requestKeyBoundLogin(
-        { ...googleIdentifier, value: 'other-google-sub' },
+        { ...googleIdentifier, value: 'other-auth-sub' },
+        mockSeedlessLogin(tokenFor(expectedNonce)),
+      ),
+    ).rejects.toThrow('MFA recovery: signed in with a different account');
+  });
+
+  it('rejects a pre-known value that only matches the provider subject', async () => {
+    await expect(
+      requestKeyBoundLogin(
+        { ...googleIdentifier, value: 'google-sub-1' },
         mockSeedlessLogin(tokenFor(expectedNonce)),
       ),
     ).rejects.toThrow('MFA recovery: signed in with a different account');
