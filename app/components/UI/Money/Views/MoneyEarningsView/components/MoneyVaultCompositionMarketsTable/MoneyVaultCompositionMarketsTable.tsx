@@ -26,6 +26,7 @@ const MoneyVaultCompositionMarketsTable = ({
   apyLabel,
   components,
   isLoading = false,
+  animationsEnabled = true,
   marketLabel,
   networkLabel,
 }: MoneyVaultCompositionMarketsTableProps): React.ReactElement => {
@@ -78,6 +79,7 @@ const MoneyVaultCompositionMarketsTable = ({
             <MoneyVaultCompositionMarketRow
               key={key}
               isLoading
+              animationsEnabled={animationsEnabled}
               networkLabel={networkLabel}
             />
           ))

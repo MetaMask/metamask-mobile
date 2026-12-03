@@ -22,10 +22,12 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null;
 
 interface EarningsTabProps {
+  animationsEnabled: boolean;
   isScreenTransitionComplete: boolean;
 }
 
 const EarningsTab = ({
+  animationsEnabled,
   isScreenTransitionComplete,
 }: EarningsTabProps): React.ReactElement => {
   const tw = useTailwind();
@@ -126,7 +128,7 @@ const EarningsTab = ({
       showsVerticalScrollIndicator={false}
     >
       {isLoading ? (
-        <EarningsHero isLoading />
+        <EarningsHero isLoading animationsEnabled={animationsEnabled} />
       ) : hasValidSelectedRange && selectedRangeData ? (
         <EarningsHero
           totalEarnedUsd={
@@ -155,9 +157,10 @@ const EarningsTab = ({
         onActiveIndexChange={setActivePointIndex}
         setScrollEnabled={setScrollEnabled}
         isScreenTransitionComplete={isScreenTransitionComplete}
+        animationsEnabled={animationsEnabled}
       />
       {isLoading ? (
-        <EarningsSummary isLoading />
+        <EarningsSummary isLoading animationsEnabled={animationsEnabled} />
       ) : hasHistoricalEarnings && selectedRangeData ? (
         <Box className="pb-4">
           <EarningsSummary

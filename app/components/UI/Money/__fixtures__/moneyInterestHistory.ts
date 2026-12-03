@@ -233,6 +233,37 @@ export const withNeverParticipatedHistory = (
   })),
 });
 
+/**
+ * Marks every range and bucket as available with zero earnings.
+ *
+ * @param response - Canonical interest history response to override.
+ * @returns A response representing an account with available zero earnings.
+ */
+export const withZeroEarningsHistory = (
+  response: InterestHistoryResponse,
+): InterestHistoryResponse => ({
+  ...response,
+  ranges: response.ranges.map((range) => ({
+    ...range,
+    availability: available,
+    unavailable_reasons: [],
+    totals: {
+      interest_earned_musd_assets: '0',
+      interest_earned_usd: '0',
+    },
+    buckets: range.buckets.map((bucket) => ({
+      ...bucket,
+      availability: available,
+      unavailable_reasons: [],
+      interest_earned_musd_assets: '0',
+      interest_earned_usd: '0',
+      musd_price_usd: '1',
+      price_as_of: bucket.start,
+      price_source: 'metamask_price_api',
+    })),
+  })),
+});
+
 export const withRangeOverride = (
   response: InterestHistoryResponse,
   rangeKey: InterestHistoryRangeKey,
