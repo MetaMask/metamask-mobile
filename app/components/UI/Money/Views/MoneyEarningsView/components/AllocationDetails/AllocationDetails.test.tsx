@@ -1,5 +1,5 @@
 import React from 'react';
-import { TextColor } from '@metamask/design-system-react-native';
+import { Skeleton, TextColor } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../../../../locales/i18n';
 import renderWithProvider from '../../../../../../../util/test/renderWithProvider';
 import type { VaultApyHistoryResponse } from '../../../../types/moneyHistoricalVaultApys';
@@ -70,6 +70,21 @@ describe('AllocationDetails', () => {
     expect(
       queryByText(strings('money.earnings.unavailable')),
     ).not.toBeOnTheScreen();
+  });
+
+  it('disables the loading skeleton animation when animations are disabled', () => {
+    mockUseHistoricalVaultApys.mockReturnValue({
+      data: undefined,
+      isLoading: true,
+    } as ReturnType<typeof useHistoricalVaultApys>);
+
+    const { UNSAFE_getAllByType: getAllByType } = renderWithProvider(
+      <AllocationDetails animationsEnabled={false} />,
+    );
+
+    expect(getAllByType(Skeleton).map(({ props }) => props.autoPlay)).toEqual([
+      false,
+    ]);
   });
 
   it('renders detail rows in the specified order', () => {

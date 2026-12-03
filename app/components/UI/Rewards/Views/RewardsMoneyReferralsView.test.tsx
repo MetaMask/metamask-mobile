@@ -12,6 +12,7 @@ import {
 import { useReferralEarningsLedger } from '../hooks/useReferralEarningsLedger';
 import { EARN_ACTION_HEADER_TEST_IDS } from '../components/Money/EarnActionHeader.testIds';
 import { EARN_FAMILY_EARNINGS_TEST_IDS } from '../components/Money/EarnFamilyEarningsSection.testIds';
+import { EARN_PAGE_HEADER_TEST_IDS } from '../components/Money/EarnPageHeader.testIds';
 import { SHARE_CODE_SHEET_TEST_IDS } from '../components/Money/ShareCodeSheet';
 import RewardsMoneyReferralsView, {
   REWARDS_MONEY_REFERRALS_VIEW_TEST_IDS,
@@ -121,16 +122,23 @@ const stateWith = ({
   },
 });
 
-const listResult = (items: LedgerEarningEntryDto[]) => ({
+const listResult = (
+  items: LedgerEarningEntryDto[] | null,
+  overrides: {
+    isLoading?: boolean;
+    isRefreshing?: boolean;
+    error?: Error | null;
+  } = {},
+) => ({
   items,
-  isLoading: false,
+  isLoading: overrides.isLoading ?? false,
   isLoadingMore: false,
   hasMore: false,
-  error: null,
+  error: overrides.error ?? null,
   loadMore: jest.fn(),
   refresh: jest.fn(),
   retry: jest.fn(),
-  isRefreshing: false,
+  isRefreshing: overrides.isRefreshing ?? false,
 });
 
 describe('RewardsMoneyReferralsView', () => {
@@ -156,6 +164,49 @@ describe('RewardsMoneyReferralsView', () => {
       getByTestId(EARN_ACTION_HEADER_TEST_IDS.DESCRIPTION),
     ).toHaveTextContent(LOCALIZED_TEXT.earnEligibleFeesDescription);
     expect(useReferralEarningsLedger).toHaveBeenCalledWith(PROFILE_ID);
+  });
+
+  it('shows the recent activities title above the rows', () => {
+    const { getByTestId } = renderWithProvider(<RewardsMoneyReferralsView />, {
+      state: stateWith(),
+    });
+
+    expect(
+      getByTestId(EARN_PAGE_HEADER_TEST_IDS.HISTORY_HEADER),
+    ).toBeOnTheScreen();
+  });
+
+  it('hides the recent activities title when the list loaded with no rows', () => {
+    (useReferralEarningsLedger as jest.Mock).mockReturnValue(listResult([]));
+
+    const { queryByTestId, getByTestId } = renderWithProvider(
+      <RewardsMoneyReferralsView />,
+      { state: stateWith() },
+    );
+
+    expect(queryByTestId(EARN_PAGE_HEADER_TEST_IDS.HISTORY_HEADER)).toBeNull();
+    expect(getByTestId(EARN_ACTION_HEADER_TEST_IDS.TITLE)).toBeOnTheScreen();
+  });
+
+  it.each([
+    ['is still loading', listResult(null, { isLoading: true })],
+    ['has not been fetched yet', listResult(null)],
+    ['failed with no rows', listResult([], { error: new Error('boom') })],
+    ['is refreshing with no rows', listResult([], { isRefreshing: true })],
+    [
+      'is refreshing cached rows',
+      listResult([EARNING], { isRefreshing: true }),
+    ],
+  ])('keeps the recent activities title while the list %s', (_name, result) => {
+    (useReferralEarningsLedger as jest.Mock).mockReturnValue(result);
+
+    const { getByTestId } = renderWithProvider(<RewardsMoneyReferralsView />, {
+      state: stateWith(),
+    });
+
+    expect(
+      getByTestId(EARN_PAGE_HEADER_TEST_IDS.HISTORY_HEADER),
+    ).toBeOnTheScreen();
   });
 
   it('shows the referral code under the Share code button', () => {

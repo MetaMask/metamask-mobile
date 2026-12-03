@@ -129,6 +129,7 @@ window.CONFIG = {
   theme: {
     backgroundColor: '${theme.colors.background.default}',
     borderColor: '${stripHexAlpha(theme.colors.border.muted)}',
+    borderDefaultColor: '${stripHexAlpha(theme.colors.border.default)}',
     textColor: '${axisTextColor}',
     textDefaultColor: '${textDefaultColor}',
     sectionBackgroundColor: '${sectionBackgroundColor}',
@@ -140,6 +141,8 @@ window.CONFIG = {
     lineColor: '${lineColor}',
     gridLineColor: '${features.gridLineColorOverride ? formatTradingViewCssColor(features.gridLineColorOverride) : 'transparent'}',
     errorColor: '${errorColor}',
+    successInverseColor: '${theme.colors.success.inverse}',
+    errorInverseColor: '${theme.colors.error.inverse}',
     volumeSuccessColor: '${volumeSuccessColor}',
     volumeErrorColor: '${volumeErrorColor}',
     primaryColor: '${theme.colors.primary.default}',
