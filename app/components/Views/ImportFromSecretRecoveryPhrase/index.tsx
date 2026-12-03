@@ -721,30 +721,48 @@ const ImportFromSecretRecoveryPhrase = () => {
         },
       ],
     });
+    const optinMetricsParams = {
+      accountType: AccountType.Imported,
+      successFlow: ONBOARDING_SUCCESS_FLOW.IMPORT_FROM_SEED_PHRASE,
+    };
     endTrace({ name: TraceName.OnboardingSRPAccountImportTime });
     endTrace({ name: TraceName.OnboardingExistingSrpImport });
     endTrace({ name: TraceName.OnboardingJourneyOverall });
 
-    if (isMetricsEnabled()) {
+    // QR sync opens Import SRP on AppFlow (alongside AddDevice / scanner).
+    // OptinMetrics and SuccessFlow live under OnboardingNav, so resetting this
+    // navigator to those names is a no-op and leaves the password screen up.
+    if (isQrSyncImport) {
+      navigation.reset({
+        index: 0,
+        routes: [
+          {
+            name: Routes.ONBOARDING.ROOT_NAV,
+            params: {
+              screen: Routes.ONBOARDING.NAV,
+              params: isMetricsEnabled()
+                ? {
+                    screen: Routes.ONBOARDING.SUCCESS_FLOW,
+                    params: {
+                      screen: Routes.ONBOARDING.SUCCESS,
+                      params: {
+                        successFlow:
+                          ONBOARDING_SUCCESS_FLOW.IMPORT_FROM_SEED_PHRASE,
+                      },
+                    },
+                  }
+                : {
+                    screen: Routes.ONBOARDING.OPTIN_METRICS,
+                    params: optinMetricsParams,
+                  },
+            },
+          },
+        ],
+      });
+    } else if (isMetricsEnabled()) {
       navigation.dispatch(resetAction);
     } else {
-      // Reset instead of push: QR sync (and other deep onboarding stacks) leave
-      // Onboarding under Import SRP. A plain navigate flashes that screen before
-      // OptinMetrics even if the Import wallet sheet was already dismissed.
-      navigation.dispatch(
-        CommonActions.reset({
-          index: 0,
-          routes: [
-            {
-              name: Routes.ONBOARDING.OPTIN_METRICS,
-              params: {
-                accountType: AccountType.Imported,
-                successFlow: ONBOARDING_SUCCESS_FLOW.IMPORT_FROM_SEED_PHRASE,
-              },
-            },
-          ],
-        }),
-      );
+      navigation.navigate('OptinMetrics', optinMetricsParams);
     }
   };
 
