@@ -1,6 +1,7 @@
 import '../mocks';
 import React from 'react';
 import type { QueryClient } from '@tanstack/react-query';
+import { toast } from '@metamask/design-system-react-native';
 import { Text } from 'react-native';
 import { act } from '@testing-library/react-native';
 import {
@@ -196,10 +197,8 @@ export const renderPredictEventScreen = (
     privacyMode?: boolean;
   } = {},
 ) => {
-  const showToast = jest.fn();
-  const toastRef = {
-    current: { showToast, closeToast: jest.fn() },
-  } as unknown as React.RefObject<ToastRef | null>;
+  const showToast = jest.mocked(toast);
+  showToast.mockClear();
 
   const view = renderScreenWithRoutes(
     EventScreen,
@@ -211,12 +210,6 @@ export const renderPredictEventScreen = (
         .build(),
     },
     { ...initialParams },
-    undefined,
-    (children) => (
-      <ToastContext.Provider value={{ toastRef }}>
-        {children}
-      </ToastContext.Provider>
-    ),
   );
 
   return { ...view, showToast };
