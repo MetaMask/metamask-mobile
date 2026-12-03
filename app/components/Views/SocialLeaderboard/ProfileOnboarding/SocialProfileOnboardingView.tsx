@@ -1691,7 +1691,7 @@ const SocialProfileOnboardingView: React.FC = () => {
       <HeaderStandardGlass
         isGlass={isGlassHeader}
         isFloating={false}
-        twClassName="px-4"
+        className="px-4"
         title=""
         onBack={hasBackStep ? handleBack : undefined}
         onClose={handleClose}

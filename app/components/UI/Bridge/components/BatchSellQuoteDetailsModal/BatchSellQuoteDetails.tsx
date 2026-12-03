@@ -62,7 +62,7 @@ function QuoteDetailsRow({
         <Skeleton
           width={VALUE_SKELETON_WIDTH}
           height={VALUE_SKELETON_HEIGHT}
-          twClassName="rounded-lg"
+          className="rounded-lg"
           testID={`${BatchSellQuoteDetailsModalSelectorsIDs.QUOTE_ROW_RECEIVED_AMOUNT_SKELETON}-${rowKey}`}
         />
       ) : isRowQuoteUnavailable ? (
@@ -153,7 +153,7 @@ export function TotalReceivedSummaryRow({
           <Skeleton
             width={VALUE_SKELETON_WIDTH}
             height={VALUE_SKELETON_HEIGHT}
-            twClassName="rounded-lg"
+            className="rounded-lg"
             testID={
               BatchSellQuoteDetailsModalSelectorsIDs.TOTAL_RECEIVED_SKELETON
             }
@@ -189,7 +189,7 @@ export function TotalReceivedSummaryRow({
           <Skeleton
             width={VALUE_SKELETON_WIDTH}
             height={VALUE_SKELETON_HEIGHT}
-            twClassName="rounded-lg"
+            className="rounded-lg"
             testID={
               BatchSellQuoteDetailsModalSelectorsIDs.MINIMUM_RECEIVED_SKELETON
             }
