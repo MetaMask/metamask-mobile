@@ -5,6 +5,8 @@ import { Authentication } from '../Authentication';
  */
 export default () => ({
   unlockWallet: Authentication.unlockWallet,
+  rehydrateWallet: Authentication.rehydrateWallet,
+  rehydrateRecoveredWallet: Authentication.rehydrateRecoveredWallet,
   lockApp: Authentication.lockApp,
   reauthenticate: Authentication.reauthenticate,
   revealSRP: Authentication.revealSRP,

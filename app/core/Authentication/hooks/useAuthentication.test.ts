@@ -13,6 +13,8 @@ describe('useAuthentication', () => {
       const { result } = renderHook(() => useAuthentication());
 
       expect(result.current.unlockWallet).toBeDefined();
+      expect(result.current.rehydrateWallet).toBeDefined();
+      expect(result.current.rehydrateRecoveredWallet).toBeDefined();
       expect(result.current.lockApp).toBeDefined();
       expect(result.current.reauthenticate).toBeDefined();
       expect(result.current.revealSRP).toBeDefined();
@@ -26,6 +28,8 @@ describe('useAuthentication', () => {
       expect(result.current.checkIsSeedlessPasswordOutdated).toBeDefined();
 
       expect(typeof result.current.unlockWallet).toBe('function');
+      expect(typeof result.current.rehydrateWallet).toBe('function');
+      expect(typeof result.current.rehydrateRecoveredWallet).toBe('function');
       expect(typeof result.current.lockApp).toBe('function');
       expect(typeof result.current.reauthenticate).toBe('function');
       expect(typeof result.current.revealSRP).toBe('function');
