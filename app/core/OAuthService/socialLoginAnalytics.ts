@@ -7,6 +7,7 @@ import { AuthConnection } from './OAuthInterface';
 import { OAuthError, OAuthErrorType } from './error';
 import {
   getOAuthBackgroundAnalyticsProperties,
+  getOAuthBrowserFallbackAnalyticsProperties,
   OAUTH_RESUME_OUTCOME,
 } from './oauthLifecycleTracking';
 
@@ -91,6 +92,20 @@ export function markIdentifierLoginErrorCategory<ThrownValue>(
 }
 
 /**
+ * @param error - The error being inspected.
+ * @returns The step recorded by {@link markIdentifierLoginErrorCategory}, if
+ * any. Unlike {@link getIdentifierLoginErrorCategory} it never guesses from the
+ * error code.
+ */
+export function getMarkedIdentifierLoginErrorCategory(
+  error: unknown,
+): SocialLoginFailureErrorCategory | undefined {
+  return error instanceof Error
+    ? identifierLoginErrorCategories.get(error)
+    : undefined;
+}
+
+/**
  * Classifies failures from the key-bound identifier login step
  * (`authenticateIdentifier`) in {@link OAuthService.handleOAuthLogin}. Provider
  * cancel / login and the auth-token exchange happen inside that call. The
@@ -103,11 +118,9 @@ export function markIdentifierLoginErrorCategory<ThrownValue>(
 export function getIdentifierLoginErrorCategory(
   error: unknown,
 ): SocialLoginFailureErrorCategory {
-  if (error instanceof Error) {
-    const markedCategory = identifierLoginErrorCategories.get(error);
-    if (markedCategory) {
-      return markedCategory;
-    }
+  const markedCategory = getMarkedIdentifierLoginErrorCategory(error);
+  if (markedCategory) {
+    return markedCategory;
   }
   if (
     error instanceof OAuthError &&
@@ -165,6 +178,7 @@ export function trackSocialLoginFailed({
             ? OAUTH_RESUME_OUTCOME.DISMISSED
             : OAUTH_RESUME_OUTCOME.FAILED,
         ),
+        ...getOAuthBrowserFallbackAnalyticsProperties(),
       })
       .build(),
   );

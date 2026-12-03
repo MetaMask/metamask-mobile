@@ -97,6 +97,7 @@ import {
 import {
   getOAuthBackgroundAnalyticsProperties,
   isOAuthLifecycleInProgress,
+  recordOAuthBrowserFallback,
   resetOAuthLifecycleTrackingForTests,
 } from '../../../core/OAuthService/oauthLifecycleTracking';
 import { IconName } from '../../../component-library/components/Icons/Icon';
@@ -1568,6 +1569,50 @@ describe('Onboarding', () => {
 
       dateNowSpy.mockRestore();
     });
+
+    it.each([[false], [true]])(
+      'sets used_browser_fallback to %s on Social Login Completed',
+      async (usedFallback) => {
+        (mockAnalytics.isEnabled as jest.Mock).mockReturnValue(true);
+        mockCreateLoginHandler.mockReturnValue('mockGoogleHandler');
+        mockOAuthService.handleOAuthLogin.mockImplementation(async () => {
+          if (usedFallback) {
+            recordOAuthBrowserFallback();
+          }
+          return {
+            type: 'success',
+            existingUser: false,
+            accountName: 'test@example.com',
+          };
+        });
+
+        const { getByTestId } = renderScreen(
+          Onboarding,
+          { name: 'Onboarding' },
+          { state: mockInitialState },
+        );
+
+        await act(async () => {
+          fireEvent.press(getByTestId(OnboardingSelectorIDs.NEW_WALLET_BUTTON));
+        });
+        await act(async () => {
+          fireEvent.press(
+            getByTestId(OnboardingSheetSelectorIDs.GOOGLE_LOGIN_BUTTON),
+          );
+        });
+
+        await waitFor(() => {
+          expect(mockAnalytics.trackEvent).toHaveBeenCalledWith(
+            expect.objectContaining({
+              name: 'Social Login Completed',
+              properties: expect.objectContaining({
+                used_browser_fallback: usedFallback,
+              }),
+            }),
+          );
+        });
+      },
+    );
 
     it('attaches persisted attribution to Social Login Completed for Apple create wallet when marketing consent is granted', async () => {
       (mockAnalytics.isEnabled as jest.Mock).mockReturnValue(true);

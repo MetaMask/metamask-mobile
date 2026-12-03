@@ -98,6 +98,7 @@ import {
   detectOAuthProcessRestart,
   finalizeOAuthLifecycle,
   getOAuthBackgroundAnalyticsProperties,
+  getOAuthBrowserFallbackAnalyticsProperties,
   getOAuthLifecycleAuthConnection,
   OAUTH_RESUME_OUTCOME,
   recordOAuthBackgrounded,
@@ -652,6 +653,7 @@ const Onboarding = () => {
 
       const backgroundProperties = {
         ...getOAuthBackgroundAnalyticsProperties(),
+        ...getOAuthBrowserFallbackAnalyticsProperties(),
         resume_outcome: OAUTH_RESUME_OUTCOME.SUCCESS,
       };
       finalizeOAuthLifecycle(OAUTH_RESUME_OUTCOME.SUCCESS).catch((error) => {

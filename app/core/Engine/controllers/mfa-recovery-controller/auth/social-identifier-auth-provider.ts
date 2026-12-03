@@ -19,6 +19,7 @@ import {
 } from '../../../../OAuthService/OAuthLoginHandlers/utils';
 import { OAuthError, OAuthErrorType } from '../../../../OAuthService/error';
 import { getIdentifierLoginParentTraceContext } from '../../../../OAuthService/identifierLoginTraceContext';
+import { recordOAuthBrowserFallback } from '../../../../OAuthService/oauthLifecycleTracking';
 import {
   endTrace,
   trace,
@@ -197,6 +198,8 @@ export const loginWithNonceAndSeedlessAuthViaHandlers: LoginWithNonceAndSeedless
         parentContext,
       });
       endTrace({ name: TraceName.OnboardingOAuthProviderLoginError });
+      // Terminal analytics events report that this attempt used the fallback.
+      recordOAuthBrowserFallback();
       handler = createHandler(true);
       result = await handler.login(nonce);
     }

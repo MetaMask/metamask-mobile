@@ -7,6 +7,11 @@ import { createLoginHandler } from '../../../../OAuthService/OAuthLoginHandlers'
 import { withIdentifierLoginParentTraceContext } from '../../../../OAuthService/identifierLoginTraceContext';
 import { getIdentifierLoginErrorCategory } from '../../../../OAuthService/socialLoginAnalytics';
 import {
+  getOAuthBrowserFallbackAnalyticsProperties,
+  resetOAuthLifecycleTrackingForTests,
+  startOAuthLifecycleTracking,
+} from '../../../../OAuthService/oauthLifecycleTracking';
+import {
   TraceName,
   TraceOperation,
   type TraceContext,
@@ -23,6 +28,12 @@ import type { Identifier } from '@metamask/mfa-recovery-controller';
 
 jest.mock('../../../../OAuthService/OAuthLoginHandlers', () => ({
   createLoginHandler: jest.fn(),
+}));
+
+jest.mock('../../../../../store/storage-wrapper', () => ({
+  setItem: jest.fn(async () => undefined),
+  getItem: jest.fn(async () => null),
+  removeItem: jest.fn(async () => undefined),
 }));
 
 const mockTrace = jest.fn();
@@ -475,6 +486,46 @@ describe('loginWithNonceAndSeedlessAuthViaHandlers', () => {
           }),
         }),
       );
+    });
+
+    it('records the browser fallback for the attempt in progress', async () => {
+      resetOAuthLifecycleTrackingForTests();
+      await startOAuthLifecycleTracking(AuthConnection.Google);
+      mockLoginHandler({ clientId: 'android-google-client' });
+      mockCreateLoginHandler.mockReturnValueOnce({
+        login: jest
+          .fn()
+          .mockRejectedValue(
+            new OAuthError(
+              'Credential Manager failed',
+              OAuthErrorType.GoogleLoginOneTapFailure,
+            ),
+          ),
+        getAuthTokens: jest.fn(),
+        getUserInfo: jest.fn(),
+        options: { clientId: 'android-google-client' },
+      } as never);
+
+      await loginViaHandlers();
+
+      expect(getOAuthBrowserFallbackAnalyticsProperties()).toStrictEqual({
+        used_browser_fallback: true,
+      });
+    });
+
+    it('does not record a browser fallback when native sign-in succeeds', async () => {
+      resetOAuthLifecycleTrackingForTests();
+      await startOAuthLifecycleTracking(AuthConnection.Google);
+      mockLoginHandler({
+        clientId: 'android-google-client',
+        providerIdToken: tokenFor('0xabc'),
+      });
+
+      await loginViaHandlers();
+
+      expect(getOAuthBrowserFallbackAnalyticsProperties()).toStrictEqual({
+        used_browser_fallback: false,
+      });
     });
 
     it('does not retry in the browser when the user cancels', async () => {
