@@ -194,7 +194,10 @@ export const KalshiDebugPanel = ({
         presentationStyle="pageSheet"
         onRequestClose={() => setVisible(false)}
       >
-        <ScrollView contentContainerStyle={tw.style('p-4 gap-3')}>
+        <ScrollView
+          style={tw.style('flex-1 bg-default')}
+          contentContainerStyle={tw.style('p-4 gap-3')}
+        >
           <Text variant={TextVariant.HeadingMd}>User demo debug</Text>
           <Text variant={TextVariant.BodyXs} color={TextColor.TextAlternative}>
             Temporary. Where this profile stands in the Kalshi demo onboarding.
