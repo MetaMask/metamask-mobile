@@ -959,9 +959,7 @@ jest.mock('../../component-library/components/BottomSheets/BottomSheet', () => {
 
 // The real module throws on import when its native (Fabric) component is not
 // linked, and its `/mock` entry is ESM, which Jest cannot require.
-jest.mock('@lodev09/react-native-true-sheet', () =>
-  require('./trueSheetMock'),
-);
+jest.mock('@lodev09/react-native-true-sheet', () => require('./trueSheetMock'));
 
 // Mock @metamask/design-system-react-native BottomSheet to render children immediately
 // and run open/close callbacks synchronously (bypasses reanimated animations).
