@@ -45,6 +45,7 @@ import { useNetworkTier } from '../../../hooks/useNetworkTier';
 import { isNotificationsFeatureEnabled } from '../../../util/notifications/constants';
 import { selectBasicFunctionalityEnabled } from '../../../selectors/settings';
 import { setPushPrePromptAnswered } from '../../../util/notifications/constants/notification-storage-keys';
+import { withTimeout } from '../../../util/notifications/methods/common';
 import { resolveNativePushPermissionStatus } from '../../../util/notifications/utils/push-notification-status';
 import { requestPushPermissionWithAnalytics } from '../../../util/notifications/utils/request-push-permission-with-analytics';
 import { usePushPermissionNotificationSetup } from '../../../util/notifications/hooks/usePushPermissionNotificationSetup';
@@ -198,7 +199,6 @@ const OnboardingNotificationPermission = (): React.ReactElement => {
 
   useEffect(() => {
     let cancelled = false;
-    let timeoutId: ReturnType<typeof setTimeout> | undefined;
 
     const resolveEligibility = async (): Promise<void> => {
       const isEligible =
@@ -212,16 +212,10 @@ const OnboardingNotificationPermission = (): React.ReactElement => {
       }
 
       try {
-        const status = await Promise.race([
+        const status = await withTimeout(
           resolveNativePushPermissionStatus(),
-          new Promise<never>((_, reject) => {
-            timeoutId = setTimeout(
-              () =>
-                reject(new Error('Notification permission check timed out')),
-              RESOLVE_TIMEOUT_MS,
-            );
-          }),
-        ]);
+          RESOLVE_TIMEOUT_MS,
+        );
         if (
           !status.nativeOsPermissionEnabled &&
           !status.nativeOsPermissionPromptable
@@ -245,15 +239,12 @@ const OnboardingNotificationPermission = (): React.ReactElement => {
         if (!cancelled) {
           navigateForwardRef.current();
         }
-      } finally {
-        clearTimeout(timeoutId);
       }
     };
 
     void resolveEligibility();
     return () => {
       cancelled = true;
-      clearTimeout(timeoutId);
     };
   }, [isBasicFunctionalityEnabled]);
 

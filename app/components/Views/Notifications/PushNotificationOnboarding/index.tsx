@@ -223,7 +223,7 @@ const PushNotificationOnboarding = ({
     } finally {
       dismissPrePrompt();
       onComplete('engage');
-      enableNotificationsInBackground(
+      void enableNotificationsInBackground(
         nativePermissionEnabled,
         hasMarketingConsent,
       );
@@ -264,7 +264,10 @@ const PushNotificationOnboarding = ({
     // OS prompt runs. Still initialize AUS notification preferences here —
     // otherwise later settings toggles no-op and Braze never gets notifications_*
     // attributes. Android < 13 with notifications on only ever sees this sheet.
-    enableNotificationsInBackground(nativeOsPermissionEnabled === true, true);
+    void enableNotificationsInBackground(
+      nativeOsPermissionEnabled === true,
+      true,
+    );
   }, [
     dismissPrePrompt,
     enableMarketingConsent,
