@@ -97,7 +97,6 @@ const renderComponent = (
     onTransactionHistory?: () => void;
     showTransactionHistoryDuringSetup?: boolean;
     hasPriorityTokenBalance?: boolean;
-    isTravelEnabled?: boolean;
     hasAlertOnlyState?: boolean;
     isAuthenticated?: boolean;
     showHowToUseApplePay?: boolean;
@@ -159,7 +158,6 @@ const renderComponent = (
       onChangeAsset={overrides.onChangeAsset ?? jest.fn()}
       currentFundingToken={overrides.currentFundingToken}
       hasPriorityTokenBalance={overrides.hasPriorityTokenBalance ?? true}
-      isTravelEnabled={overrides.isTravelEnabled ?? true}
       hiddenQuickActionRows={overrides.hiddenQuickActionRows}
       onCashback={jest.fn()}
       onTravel={jest.fn()}
@@ -341,15 +339,6 @@ describe('ManageCardOptions travel gating', () => {
   it('hides the travel option when supportsTravel is false', () => {
     const { queryByTestId } = renderComponent(
       buildCapabilities({ supportsTravel: false }),
-    );
-
-    expect(queryByTestId(CardHomeSelectors.TRAVEL_ITEM)).toBeNull();
-  });
-
-  it('hides the travel option when the travel flag is off', () => {
-    const { queryByTestId } = renderComponent(
-      buildCapabilities({ supportsTravel: true }),
-      { isTravelEnabled: false },
     );
 
     expect(queryByTestId(CardHomeSelectors.TRAVEL_ITEM)).toBeNull();

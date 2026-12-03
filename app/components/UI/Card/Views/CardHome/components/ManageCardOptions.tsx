@@ -55,8 +55,6 @@ interface ManageCardOptionsProps {
   account: CardAccountStatus | null | undefined;
   capabilities: CardProviderCapabilities | null;
   isMetalCardCheckoutEnabled: boolean;
-  /** Remote `cardTravelEnabled` gate. Off hides the travel row. */
-  isTravelEnabled?: boolean;
   isAuthenticated: boolean;
   isLoading: boolean;
   hasSetupActions: boolean;
@@ -211,7 +209,6 @@ const ManageCardOptions = ({
   account,
   capabilities,
   isMetalCardCheckoutEnabled,
-  isTravelEnabled = false,
   isAuthenticated,
   isLoading,
   hasSetupActions,
@@ -635,21 +632,18 @@ const ManageCardOptions = ({
           testID={CardHomeSelectors.TRANSACTION_HISTORY_ITEM}
         />
       ) : null}
-      {isTravelEnabled &&
-        capabilities?.supportsTravel &&
-        isFullySetUp &&
-        !hideManageOptions && (
-          <ManageCardListItem
-            title={strings('card.card_home.manage_card_options.travel_title')}
-            description={strings(
-              'card.card_home.manage_card_options.travel_description',
-            )}
-            rightIcon={IconName.ArrowSquareOut}
-            onPress={onTravel}
-            avatar={<RowIcon name={IconName.Global} />}
-            testID={CardHomeSelectors.TRAVEL_ITEM}
-          />
-        )}
+      {capabilities?.supportsTravel && isFullySetUp && !hideManageOptions && (
+        <ManageCardListItem
+          title={strings('card.card_home.manage_card_options.travel_title')}
+          description={strings(
+            'card.card_home.manage_card_options.travel_description',
+          )}
+          rightIcon={IconName.ArrowSquareOut}
+          onPress={onTravel}
+          avatar={<RowIcon name={IconName.Global} />}
+          testID={CardHomeSelectors.TRAVEL_ITEM}
+        />
+      )}
     </>
   );
 };
