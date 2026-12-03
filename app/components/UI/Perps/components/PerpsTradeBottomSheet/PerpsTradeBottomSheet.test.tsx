@@ -1,3 +1,4 @@
+import { strings } from '../../../../../../locales/i18n';
 import React from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import {
@@ -263,7 +264,9 @@ describe('PerpsTradeBottomSheet', () => {
 
     act(() => openCallback?.());
     fireEvent.press(screen.getByTestId('open-account-unsupported'));
-    expect(screen.getByText('Account not supported')).toBeOnTheScreen();
+    expect(
+      screen.getByText(strings('perps.tooltips.account_not_supported.title')),
+    ).toBeOnTheScreen();
 
     act(() => {
       expect(hardwareBackHandler?.({} as HardwareBackPressEvent)).toBe(true);

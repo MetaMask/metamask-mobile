@@ -1,6 +1,5 @@
 import React from 'react';
 import Logger from '../../../../util/Logger';
-import { MetaMetricsEvents } from '../../../../core/Analytics/MetaMetrics.events';
 import { Provider } from 'react-redux';
 import { configureStore, createAction, createReducer } from '@reduxjs/toolkit';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
@@ -11,9 +10,17 @@ import type {
 } from '@metamask/perps-controller';
 import { usePerpsAccountSupport } from './usePerpsAccountSupport';
 
-const mockTrack = jest.fn();
-jest.mock('./usePerpsEventTracking', () => ({
-  usePerpsEventTracking: () => ({ track: mockTrack }),
+const mockNetworkTier = jest.fn();
+const mockHardwareTier = jest.fn();
+jest.mock('../../../../hooks/useNetworkTier', () => ({
+  useNetworkTier: () => mockNetworkTier(),
+}));
+jest.mock('../../../../util/deviceCapability', () => ({
+  getHardwareTier: () => mockHardwareTier(),
+}));
+jest.mock('../selectors/selectedAccountAddress', () => ({
+  selectPerpsSelectedAccountAddress: (state: { signer: string }) =>
+    state.signer,
 }));
 jest.mock('../../../../util/Logger', () => ({ error: jest.fn() }));
 const mockGetAccountSupport = jest.fn();
@@ -48,6 +55,7 @@ const DEFAULT_CONTEXT: SupportContext = {
 };
 
 const buildState = ({ address, provider, isTestnet }: SupportContext) => ({
+  signer: address,
   engine: {
     backgroundState: {
       AccountsController: {
@@ -115,6 +123,21 @@ describe('usePerpsAccountSupport', () => {
 
     await waitFor(() => expect(mockGetAccountSupport).toHaveBeenCalledTimes(1));
 
+    expect(result.current.unsupportedContentKey).toBeNull();
+  });
+
+  it('does not present an unsupported result after its order attempt retires', async () => {
+    const { result } = renderAccountSupport({ skipPrefetch: true });
+    const resolve = holdNextSupportRead();
+    let retired = false;
+    const decision = result.current.checkAccountSupport('hyperliquid', {
+      isRetired: () => retired,
+    });
+    retired = true;
+    await act(async () => {
+      resolve({ isSupported: false, reason: 'multi_sig_account' });
+      expect(await decision).toBe('stale');
+    });
     expect(result.current.unsupportedContentKey).toBeNull();
   });
 
@@ -429,7 +452,7 @@ describe('usePerpsAccountSupport', () => {
         expect.objectContaining({
           name: 'Perps Account Support Check',
           op: 'perps.operation',
-          tags: { provider: 'lighter' },
+          tags: { provider: 'lighter', source: 'test-screen' },
         }),
       );
       expect(mockEndTrace).toHaveBeenCalledWith({
@@ -462,29 +485,20 @@ describe('usePerpsAccountSupport', () => {
     expect(result.current.unsupportedContentKey).toBeNull();
   });
 
-  it('tracks one view per presentation, not per read or prefetch', async () => {
-    mockGetAccountSupport.mockResolvedValue({
-      isSupported: false,
-      reason: 'multi_sig_account',
-    });
-    const { result } = renderAccountSupport();
-    await act(async () => {
-      await result.current.checkAccountSupport();
-      await result.current.checkAccountSupport();
-    });
-    expect(mockTrack).toHaveBeenCalledTimes(1);
-    expect(mockTrack).toHaveBeenCalledWith(
-      MetaMetricsEvents.PERPS_SCREEN_VIEWED,
-      {
-        screen_type: 'account_unsupported',
-        source: 'test-screen',
-      },
-    );
-    expect(result.current.unsupportedContentKey).toBe('account_not_supported');
-    act(() => result.current.closeAccountUnsupportedModal());
-    await act(async () => {
-      await result.current.checkAccountSupport();
-    });
-    expect(mockTrack).toHaveBeenCalledTimes(2);
-  });
+  it.each([
+    ['NONE', 'HIGH'],
+    ['SLOW_CELLULAR', 'LOW'],
+  ])(
+    'skips prefetch on %s and %s without skipping the action check',
+    async (network, hardware) => {
+      mockNetworkTier.mockReturnValue(network);
+      mockHardwareTier.mockReturnValue(hardware);
+      const { result } = renderAccountSupport();
+      expect(mockGetAccountSupport).not.toHaveBeenCalled();
+      await act(async () => {
+        await result.current.checkAccountSupport();
+      });
+      expect(mockGetAccountSupport).toHaveBeenCalledTimes(1);
+    },
+  );
 });

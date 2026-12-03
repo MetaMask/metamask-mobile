@@ -4,6 +4,7 @@
  */
 
 import { buildPerpsAccountSupportHarness } from '../../../../../tests/integration/harnesses/perps/perps';
+import { PERPS_ERROR_CODES } from '@metamask/perps-controller';
 
 describe('Perps account support — integration', () => {
   it('supports a regular Hyperliquid account', async () => {
@@ -17,6 +18,34 @@ describe('Perps account support — integration', () => {
 
       expect(support).toStrictEqual({ isSupported: true });
       expect(infoClient.userToMultiSigSigners).toHaveBeenCalledTimes(1);
+    } finally {
+      await controller.disconnect();
+    }
+  });
+
+  it('resolves the signing venue and blocks a multisig order before exchange I/O', async () => {
+    const { controller, infoClient, exchangeClient } =
+      buildPerpsAccountSupportHarness();
+    infoClient.userToMultiSigSigners.mockResolvedValue({});
+    await controller.init();
+    try {
+      const route = await controller.resolveWithdrawalRoute();
+      expect(route).toEqual({ status: 'resolved', providerId: 'hyperliquid' });
+      if (route.status !== 'resolved')
+        throw new Error('Expected resolved venue');
+      const result = await controller.placeOrder({
+        providerId: route.providerId,
+        symbol: 'ETH',
+        size: '1',
+        orderType: 'limit',
+        price: '2500',
+        isBuy: true,
+      });
+      expect(result).toMatchObject({
+        success: false,
+        error: PERPS_ERROR_CODES.EXCHANGE_MULTI_SIG_REQUIRED,
+      });
+      expect(exchangeClient.order).not.toHaveBeenCalled();
     } finally {
       await controller.disconnect();
     }

@@ -1,3 +1,5 @@
+import { TraceName } from '../../../../../util/trace';
+import { usePerpsMeasurement } from '../../hooks/usePerpsMeasurement';
 import type { UnsupportedContentKey } from '../../hooks/usePerpsAccountSupport';
 import { Box, HeaderStandard } from '@metamask/design-system-react-native';
 import {
@@ -85,6 +87,11 @@ export const PerpsTradeAccountUnsupportedScreen: React.FC<{
   onDismiss: () => void;
   contentKey: UnsupportedContentKey | null;
 }> = ({ onDismiss, contentKey }) => {
+  usePerpsMeasurement({
+    traceName: TraceName.PerpsAccountUnsupportedView,
+    startConditions: [Boolean(contentKey)],
+    endConditions: [!contentKey],
+  });
   const { goBack } = usePerpsTradeSheet();
   const handleBack = useCallback(() => {
     onDismiss();
@@ -98,7 +105,7 @@ export const PerpsTradeAccountUnsupportedScreen: React.FC<{
     () => () => {
       // Android hardware back pops this screen through the sheet's
       // BackHandler without running handleBack. Clear the explanation so the
-      // next presentation in the same context re-emits the screen view.
+      // next presentation in the same context starts cleanly.
       onDismiss();
     },
     [onDismiss],

@@ -28,6 +28,7 @@ const mockWithdrawalToasts = {
 };
 jest.mock('./usePerpsToasts', () => () => mockWithdrawalToasts);
 const mockCheckAccountSupport = jest.fn();
+const mockReadContextKey = jest.fn(() => 'signing-context');
 const mockResolveWithdrawalRoute = jest.fn();
 
 jest.mock('../../../../core/Engine', () => ({
@@ -84,6 +85,7 @@ jest.mock('./usePerpsTrading', () => ({
 jest.mock('./usePerpsAccountSupport', () => ({
   usePerpsAccountSupport: () => ({
     unsupportedContentKey: null,
+    readContextKey: mockReadContextKey,
     checkAccountSupport: mockCheckAccountSupport,
     closeAccountUnsupportedModal: jest.fn(),
   }),
@@ -625,6 +627,17 @@ describe('usePerpsHomeActions', () => {
       expect(mockNavigation.navigate).toHaveBeenCalledTimes(1);
     });
 
+    it('abandons withdrawal if the signer changes during route resolution', async () => {
+      mockReadContextKey.mockReturnValueOnce('old').mockReturnValueOnce('new');
+      const { result } = renderHook(() => usePerpsHomeActions());
+      await act(async () => {
+        await result.current.handleWithdraw();
+      });
+      expect(mockResolveWithdrawalRoute).toHaveBeenCalledTimes(1);
+      expect(mockCheckAccountSupport).not.toHaveBeenCalled();
+      expect(mockWithdrawWithConfirmation).not.toHaveBeenCalled();
+    });
+
     it('checks the venue Core resolves for the withdrawal', async () => {
       mockResolveWithdrawalRoute.mockResolvedValue({
         status: 'resolved',
@@ -818,6 +831,21 @@ describe('usePerpsHomeActions', () => {
 
       expect(mockWithdrawWithConfirmation).toHaveBeenCalledTimes(1);
       expect(mockNavigation.navigate).not.toHaveBeenCalled();
+    });
+
+    it('resolves the route and rechecks support before retrying confirmation', async () => {
+      const { result } = renderHook(() => usePerpsHomeActions());
+      await act(async () => {
+        await result.current.handleWithdraw();
+      });
+      const [retry] = mockWithdrawWithConfirmation.mock.calls[0];
+      mockCheckAccountSupport.mockResolvedValueOnce('unsupported');
+      await act(async () => {
+        await retry();
+      });
+      expect(mockResolveWithdrawalRoute).toHaveBeenCalledTimes(2);
+      expect(mockCheckAccountSupport).toHaveBeenCalledTimes(2);
+      expect(mockWithdrawWithConfirmation).toHaveBeenCalledTimes(1);
     });
 
     it('triggers onWithdrawSuccess after withdrawWithConfirmation', async () => {

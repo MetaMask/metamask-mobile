@@ -1,3 +1,5 @@
+import { formatSlippagePercent } from '../utils/formatUtils';
+import { usePerpsNetwork } from './usePerpsNetwork';
 import { useCallback, useLayoutEffect, useRef, type RefObject } from 'react';
 import { CommonActions } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../core/NavigationService/types';
@@ -124,6 +126,9 @@ export interface UsePerpsOrderSubmitOptions {
     params: OrderParams,
   ) => Promise<{ success?: boolean } | undefined>;
   updatePositionTPSL: ReturnType<typeof usePerpsTrading>['updatePositionTPSL'];
+  readContextKey: ReturnType<
+    typeof usePerpsLiteOrderSubmitGate
+  >['readContextKey'];
   checkBeforeSubmit: ReturnType<
     typeof usePerpsLiteOrderSubmitGate
   >['checkBeforeSubmit'];
@@ -154,6 +159,7 @@ export interface UsePerpsOrderSubmitOptions {
 export const usePerpsOrderSubmit = (
   options: UsePerpsOrderSubmitOptions,
 ): { submitUserOrder: () => Promise<'accountUnsupported' | undefined> } => {
+  const network = usePerpsNetwork();
   const {
     navigation,
     navigationMarketData,
@@ -203,6 +209,7 @@ export const usePerpsOrderSubmit = (
     orderProviderId,
     executeOrder,
     updatePositionTPSL,
+    readContextKey,
     checkBeforeSubmit,
     navigateToMarketAfterOrder,
     handleDepositConfirm,
@@ -285,11 +292,11 @@ export const usePerpsOrderSubmit = (
       PerpsToastOptions.formValidation.orderForm.validationError(
         strings(
           useBottomSheet
-            ? 'perps.slippage.exceeds_max_reduce_size'
-            : 'perps.slippage.exceeds_max',
+            ? 'perps.slippage.estimate_above_cap_reduce_size'
+            : 'perps.slippage.estimate_above_cap',
           {
-            est: estPct.toFixed(2),
-            max: maxPct.toFixed(2),
+            est: formatSlippagePercent(estPct),
+            max: formatSlippagePercent(maxPct),
           },
         ),
       ),
@@ -643,6 +650,7 @@ export const usePerpsOrderSubmit = (
       delete orderWithoutTPSL.takeProfitPrice;
       delete orderWithoutTPSL.stopLossPrice;
 
+      const signingContext = readContextKey(orderProviderId);
       const orderResult = await executeOrder(orderWithoutTPSL);
       if (!orderResult?.success) {
         return false;
@@ -650,6 +658,14 @@ export const usePerpsOrderSubmit = (
 
       // Route to the same venue that just received the fill, matching the
       // `providerId` the order itself was placed with.
+      if (readContextKey(orderProviderId) !== signingContext) {
+        showToast(
+          PerpsToastOptions.positionManagement.tpsl.updateTPSLError(
+            strings('perps.order.validation.error'),
+          ),
+        );
+        return true; // The primary order already filled.
+      }
       const tpslResult = await updatePositionTPSL({
         symbol: orderForm.asset,
         takeProfitPrice: orderForm.takeProfitPrice,
@@ -675,6 +691,7 @@ export const usePerpsOrderSubmit = (
       currentMarketPosition,
       orderProviderId,
       executeOrder,
+      readContextKey,
       updatePositionTPSL,
       showToast,
       PerpsToastOptions.positionManagement.tpsl,
@@ -697,10 +714,6 @@ export const usePerpsOrderSubmit = (
     setLimitPrice(undefined);
   }, [orderForm.asset, updateOrderForm, setLimitPrice]);
 
-  // Note: order_execution_latency_ms is intentionally not emitted
-  // here — the terminal Perp transaction event is owned by the perps
-  // controller, and the latency field lands with the @metamask/perps-controller
-  // 9.2.2 bump (TrackingData.orderExecutionLatencyMs) in a follow-up PR.
   const placeOrderDirectly = useCallback(
     async (forceTrade: boolean) => {
       isSubmittingRef.current = true;
@@ -812,12 +825,24 @@ export const usePerpsOrderSubmit = (
           const name = 'PerpsOrderView.placeOrderAfterDeposit';
           Logger.error(ensureError(error, name), {
             tags: { feature: PERPS_CONSTANTS.FeatureName },
-            context: { name, data: {} },
+            context: {
+              name,
+              data: {
+                providerId: orderProviderId ?? activePerpsProvider,
+                network,
+              },
+            },
           });
           notPlaced();
         });
     },
-    [showToast, PerpsToastOptions],
+    [
+      showToast,
+      PerpsToastOptions,
+      orderProviderId,
+      activePerpsProvider,
+      network,
+    ],
   );
 
   // Validation may yield again after support resolves. Use the blocker from

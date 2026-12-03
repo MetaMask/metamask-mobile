@@ -51,7 +51,7 @@ export function usePerpsOrderSubmitGate(
       const support =
         origin === 'postDeposit'
           ? await checkAccountSupport(providerId, { showExplanation: false })
-          : await checkAccountSupport(providerId);
+          : await checkAccountSupport(providerId, { isRetired });
       if (
         isRetired() ||
         support === 'stale' ||
@@ -97,6 +97,7 @@ export function usePerpsLiteOrderSubmitGate({
   );
   return {
     ...gate,
+    readContextKey: support.readContextKey,
     unsupportedContentKey: support.unsupportedContentKey,
     closeAccountUnsupportedModal: support.closeAccountUnsupportedModal,
   };

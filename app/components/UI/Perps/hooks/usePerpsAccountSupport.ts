@@ -6,7 +6,6 @@ import {
   type PerpsAccountUnsupportedReason,
   type PerpsProviderType,
   PERPS_CONSTANTS,
-  PERPS_EVENT_PROPERTY,
 } from '@metamask/perps-controller';
 import Engine from '../../../../core/Engine';
 import type { RootState } from '../../../../reducers';
@@ -16,26 +15,18 @@ import {
   TraceName,
   TraceOperation,
 } from '../../../../util/trace';
-import { selectSelectedInternalAccountAddress } from '../../../../selectors/accountsController';
+import { selectPerpsSelectedAccountAddress } from '../selectors/selectedAccountAddress';
+import { useNetworkTier } from '../../../../hooks/useNetworkTier';
+import { getHardwareTier } from '../../../../util/deviceCapability';
 import {
   selectPerpsNetwork,
   selectPerpsProvider,
 } from '../selectors/perpsController';
 
-import { MetaMetricsEvents } from '../../../../core/Analytics/MetaMetrics.events';
 import Logger from '../../../../util/Logger';
 import { DevLogger } from '../../../../core/SDKConnect/utils/DevLogger';
 import { ensureError } from '../../../../util/errorUtils';
 import type { PerpsTooltipContentKey } from '../components/PerpsBottomSheetTooltip/PerpsBottomSheetTooltip.types';
-import { usePerpsEventTracking } from './usePerpsEventTracking';
-
-/**
- * `screen_type` value emitted with `Perp Screen Viewed` when an
- * unsupported-account explanation is presented. Mobile-local; a candidate to
- * move into Core's `PERPS_EVENT_VALUE.SCREEN_TYPE`.
- */
-export const PERPS_ACCOUNT_UNSUPPORTED_SCREEN_TYPE = 'account_unsupported';
-
 const unsupportedContent = {
   multi_sig_account: 'account_not_supported',
 } as const satisfies Record<
@@ -61,6 +52,7 @@ export interface CheckPerpsAccountSupportOptions {
   bindActiveProvider?: boolean;
   /** A committed deposit reports its outcome via the progress toast instead. */
   showExplanation?: boolean;
+  isRetired?: () => boolean;
 }
 
 export interface UsePerpsAccountSupportOptions {
@@ -91,7 +83,7 @@ const getSupportContextKey = (
 ) => {
   const activeProvider = selectPerpsProvider(state);
   const context = [
-    selectSelectedInternalAccountAddress(state),
+    selectPerpsSelectedAccountAddress(state),
     providerId ?? activeProvider,
     selectPerpsNetwork(state),
     bindActiveProvider ? activeProvider : undefined,
@@ -131,19 +123,6 @@ export const usePerpsAccountSupport = (
     explanation?.contextKey === contextKey
       ? unsupportedContent[explanation.reason]
       : null;
-  const { track } = usePerpsEventTracking();
-  const shownContext = useRef<string | null>(null);
-  useEffect(() => {
-    if (unsupportedContentKey && shownContext.current !== contextKey) {
-      track(MetaMetricsEvents.PERPS_SCREEN_VIEWED, {
-        [PERPS_EVENT_PROPERTY.SCREEN_TYPE]:
-          PERPS_ACCOUNT_UNSUPPORTED_SCREEN_TYPE,
-        [PERPS_EVENT_PROPERTY.SOURCE]: source,
-      });
-    }
-    shownContext.current = unsupportedContentKey ? contextKey : null;
-  }, [contextKey, source, track, unsupportedContentKey]);
-
   const readAccountSupport = useCallback(
     async (
       providerId?: PerpsProviderType,
@@ -181,12 +160,18 @@ export const usePerpsAccountSupport = (
     [store],
   );
 
+  const networkTier = useNetworkTier();
+  const hardwareTier = getHardwareTier();
+  const skipPrefetch =
+    options?.skipPrefetch === true ||
+    networkTier === 'NONE' ||
+    (networkTier === 'SLOW_CELLULAR' && hardwareTier === 'LOW');
   useEffect(() => {
-    if (options?.skipPrefetch) {
+    prefetched.current = null;
+    if (skipPrefetch) {
       return undefined;
     }
     let current = true;
-    prefetched.current = null;
     void readAccountSupport(prefetchProviderId, false).then((support) => {
       if (current && !support.isSupported) {
         prefetched.current = { contextKey, reason: support.reason };
@@ -195,12 +180,7 @@ export const usePerpsAccountSupport = (
     return () => {
       current = false;
     };
-  }, [
-    contextKey,
-    options?.skipPrefetch,
-    prefetchProviderId,
-    readAccountSupport,
-  ]);
+  }, [contextKey, skipPrefetch, prefetchProviderId, readAccountSupport]);
 
   const showPrefetchedUnsupported = useCallback(() => {
     const known = prefetched.current;
@@ -233,8 +213,9 @@ export const usePerpsAccountSupport = (
       // An explicit providerId ignores the active provider on its own, so
       // withdrawals also bind the active provider mode.
       if (
+        options?.isRetired?.() ||
         readContextKey(providerId, options?.bindActiveProvider) !==
-        requestedContext
+          requestedContext
       ) {
         return 'stale';
       }
@@ -267,6 +248,7 @@ export const usePerpsAccountSupport = (
         id: traceId,
         op: TraceOperation.PerpsOperation,
         tags: {
+          source,
           provider:
             providerId ?? selectPerpsProvider(store.getState()) ?? 'unknown',
         },
@@ -282,7 +264,7 @@ export const usePerpsAccountSupport = (
         });
       }
     },
-    [resolveSupportCheck, store],
+    [resolveSupportCheck, store, source],
   );
 
   const closeAccountUnsupportedModal = useCallback(() => {

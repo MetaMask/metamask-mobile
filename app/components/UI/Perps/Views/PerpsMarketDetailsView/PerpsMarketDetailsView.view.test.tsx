@@ -222,7 +222,41 @@ describe('PerpsMarketDetailsView', () => {
   });
 
   describe('Trade on sheet', () => {
+    const netInfo = NetInfo as unknown as typeof NetInfoMock;
+    beforeEach(() =>
+      netInfo.__setMockNetInfo({ type: 'wifi', isInternetReachable: true }),
+    );
+    afterEach(() => netInfo.__resetMockNetInfo());
     withLighterBuildEnabled();
+
+    it('refreshes account support for the venue selected in Trade on', async () => {
+      const hl = createEthMarketForViews({ providerId: 'hyperliquid' });
+      const lighter = createEthMarketForViews({ providerId: 'lighter' });
+      const scenario = perpsTwoExchangeState('sameMarketOnBoth');
+      const support = jest.mocked(
+        Engine.context.PerpsController.getAccountSupport,
+      );
+      renderPerpsMarketDetailsView({
+        ...scenario,
+        initialParams: { market: hl, providerId: 'hyperliquid' },
+        streamOverrides: {
+          ...scenario.streamOverrides,
+          positions: [],
+          marketData: [hl, lighter],
+        },
+      });
+      fireEvent.press(await screen.findByTestId(PerpsTradeOnSelectorsIDs.ROW));
+      support.mockClear();
+      fireEvent.press(
+        screen.getByTestId(`${PerpsTradeOnSelectorsIDs.SHEET_OPTION}-lighter`),
+      );
+      fireEvent.press(
+        screen.getByTestId(`${PerpsTradeOnSelectorsIDs.SHEET}-save`),
+      );
+      await waitFor(() =>
+        expect(support).toHaveBeenCalledWith({ providerId: 'lighter' }),
+      );
+    });
 
     it('stays closed when a second venue returns after the selector disappears', async () => {
       const hyperliquidMarket = createEthMarketForViews({
@@ -318,6 +352,11 @@ describe('PerpsMarketDetailsView', () => {
   });
 
   describe('Lite order sheet account support', () => {
+    const netInfo = NetInfo as unknown as typeof NetInfoMock;
+    beforeEach(() =>
+      netInfo.__setMockNetInfo({ type: 'wifi', isInternetReachable: true }),
+    );
+    afterEach(() => netInfo.__resetMockNetInfo());
     // A Lighter market opens the Lite order sheet through BALANCE_ORDER after
     // switching the venue from aggregated mode.
     const market = createEthMarketForViews({ providerId: 'lighter' });
