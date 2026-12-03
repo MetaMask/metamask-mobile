@@ -24,6 +24,8 @@ const mockIndicators = {
   showVolume: true,
   maLabel: 'MA',
   toggleIndicator: jest.fn(),
+  showFills: true,
+  toggleFills: jest.fn(),
   openMAPicker: jest.fn(),
   trackMAPickerOpened: jest.fn(),
   selectedMAs: [] as string[],
@@ -137,6 +139,7 @@ describe('PerpsAdvancedChart', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockIndicators.isEnabled = false;
+    mockIndicators.showFills = true;
     mockIndicators.chartIndicators = [];
     mockIndicators.showVolume = true;
     mockFills.mockReturnValue([]);
@@ -182,6 +185,16 @@ describe('PerpsAdvancedChart', () => {
         { id: ':o1:buy', time: 1000, intent: 'enter', label: 'B' },
         { id: ':o2:sell', time: 2000, intent: 'exit', label: 'S' },
       ]);
+    });
+
+    it('shows no markers when fills are turned off', () => {
+      mockIndicators.isEnabled = true;
+      mockIndicators.showFills = false;
+      mockFills.mockReturnValue(fills);
+
+      renderChart();
+
+      expect(advancedChartProps().tradeMarkers).toBeUndefined();
     });
 
     it('shows no markers in control', () => {

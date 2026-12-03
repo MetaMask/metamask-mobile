@@ -48,4 +48,20 @@ describe('IndicatorBar', () => {
     expect(onMAPress).toHaveBeenCalledTimes(1);
     expect(onIndicatorToggle).toHaveBeenCalledWith('RSI');
   });
+
+  it('shows the fills toggle only when onFillsToggle is given', () => {
+    const onFillsToggle = jest.fn();
+    const { queryByLabelText, getByLabelText, rerender } = render(
+      <IndicatorBar />,
+    );
+    expect(queryByLabelText('Fills')).toBeNull();
+
+    rerender(<IndicatorBar onFillsToggle={onFillsToggle} fillsActive />);
+    fireEvent.press(getByLabelText('Fills'));
+
+    expect(onFillsToggle).toHaveBeenCalledTimes(1);
+    expect(getByLabelText('Fills').props.accessibilityState).toEqual(
+      expect.objectContaining({ selected: true }),
+    );
+  });
 });
