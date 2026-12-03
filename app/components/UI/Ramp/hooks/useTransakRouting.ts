@@ -1157,6 +1157,8 @@ export const useTransakRouting = (config?: UseTransakRoutingConfig) => {
       walletAddress,
       themeAppearance,
       colors,
+      submitSourceOfIncome,
+      submitAdditionalDetailsNationality,
     ],
   );
 
