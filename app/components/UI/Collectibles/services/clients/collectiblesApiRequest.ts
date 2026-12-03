@@ -59,7 +59,7 @@ export function createCollectiblesRequest(
     const token = await getAccessToken();
     if (!token) throw new Error('Missing Collectibles API access token');
     const controller = new AbortController();
-    const abort = () => controller.abort();
+    const abort = (): void => controller.abort();
     if (signal?.aborted) abort();
     else signal?.addEventListener('abort', abort);
     const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);

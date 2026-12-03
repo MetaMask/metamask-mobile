@@ -18,3 +18,10 @@ a separate client and is implemented in the remainder branch.
 Run `yarn jest -c jest.config.integration.js --runInBand --watchman=false
 CollectiblesCommands.integration.test.ts` for authenticated command transport.
 The service layer adds read, query cache and offline snapshot coverage.
+
+Unit tests in `collectiblesApiRequest.test.ts` cover URL policy, authentication,
+query/body encoding, cancellation, timeout and cleanup. Tests in
+`createCollectiblesApiClient.test.ts` cover HTTP/mock selection and ensure a
+configured server failure never falls back to fixtures. These are narrow
+transport contracts without a screen or native boundary; the command integration
+suite above covers their use by the real client.
