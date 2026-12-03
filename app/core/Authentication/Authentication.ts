@@ -1085,6 +1085,11 @@ class AuthenticationService {
    * Rebuilds the local wallet from already-recovered seedless secrets
    * (passwordless MFA recovery), then unlocks and navigates home.
    *
+   * This is the only keyring restore on the recovery path. The seedless vault
+   * was already written under `password` by `recoverWithRecoverySecret`, and
+   * that call returns the secrets passed in here, so nothing is fetched or
+   * restored twice.
+   *
    * @param options - Recovery rehydration options.
    * @param options.password - Generated password for the new local vault.
    * @param options.authPreference - Auth preference chosen after MFA.
