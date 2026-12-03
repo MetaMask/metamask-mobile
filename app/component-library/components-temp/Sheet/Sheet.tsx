@@ -25,10 +25,9 @@ export function Sheet({ ref, children, onDismiss, testID }: Props) {
   const { style } = useTailwind();
   const bottomSheetRef = useRef<BottomSheetRef>(null);
   const { value: isOpen, setTrue: present, setFalse: close } = useBoolean();
-
   const dismiss = () => bottomSheetRef.current?.onCloseBottomSheet();
 
-  const handleClosed = () => {
+  const handleClose = () => {
     close();
     onDismiss?.();
   };
@@ -43,7 +42,7 @@ export function Sheet({ ref, children, onDismiss, testID }: Props) {
         <GestureHandlerRootView style={style('flex-1')}>
           <BottomSheet
             ref={bottomSheetRef}
-            goBack={handleClosed}
+            goBack={handleClose}
             keyboardAvoidingViewEnabled={false}
             testID={testID}
           >

@@ -18,12 +18,12 @@ interface Props {
 }
 
 export function EpicHuntInfoSheet({ ref }: Props) {
-  const dismiss = () => ref.current?.dismiss();
+  const close = () => ref.current?.dismiss();
 
   return (
     <Sheet ref={ref} testID={collectiblesTestIds.epicHuntInfoSheet}>
       <BottomSheetHeader
-        onClose={dismiss}
+        onClose={close}
         closeButtonProps={{
           testID: collectiblesTestIds.epicHuntInfoClose,
         }}
