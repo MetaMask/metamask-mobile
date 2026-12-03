@@ -12,7 +12,20 @@ const VENUE_ACTIVITY_CHAIN_IDS: ReadonlyMap<string, CaipChainId> = new Map([
   ['kalshi', KALSHI_VENUE_CHAIN_ID],
 ]);
 
+/**
+ * The chain each Venue's deposits are sent on. A deposit is a wallet
+ * transaction, so its row keeps this real chain for explorer links.
+ */
+const VENUE_FUNDING_CHAIN_IDS: ReadonlyMap<string, CaipChainId> = new Map([
+  ['kalshi', 'eip155:8453'],
+]);
+
 export const getVenueActivityChainId = (
   venueId: PredictVenueId | undefined,
 ): CaipChainId | undefined =>
   venueId === undefined ? undefined : VENUE_ACTIVITY_CHAIN_IDS.get(venueId);
+
+export const getVenueFundingChainId = (
+  venueId: PredictVenueId | undefined,
+): CaipChainId | undefined =>
+  venueId === undefined ? undefined : VENUE_FUNDING_CHAIN_IDS.get(venueId);
