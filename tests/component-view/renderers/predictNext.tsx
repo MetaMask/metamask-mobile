@@ -76,6 +76,11 @@ const withOrderFlow =
     </PredictOrderFlowProvider>
   );
 
+/** Stands in for the KYC flow, which these screens reach after a step-up. */
+const KalshiOnboardingProbe = () => (
+  <Text testID={getRouteProbeTestId(PredictNextRoutes.KALSHI_ONBOARDING)} />
+);
+
 const EventScreen = withOrderFlow(
   PredictEventScreen as unknown as React.ComponentType,
 );
@@ -160,6 +165,10 @@ export const renderPredictNext = (
       { name: PredictNextRoutes.SEARCH, Component: SearchScreen },
       { name: PredictNextRoutes.DEPOSIT },
       { name: PredictNextRoutes.WITHDRAW, Component: WithdrawScreen },
+      {
+        name: PredictNextRoutes.KALSHI_ONBOARDING,
+        Component: KalshiOnboardingProbe,
+      },
       // A probe: Home never leaves Predict for the app's Explore tab.
       { name: Routes.TRENDING_VIEW },
     ],
@@ -341,6 +350,10 @@ export const renderPredictDepositScreen = (
     { name: PredictNextRoutes.HOME },
     [
       { name: PredictNextRoutes.DEPOSIT, Component: PredictDepositScreen },
+      {
+        name: PredictNextRoutes.KALSHI_ONBOARDING,
+        Component: KalshiOnboardingProbe,
+      },
       {
         name: Routes.CONFIRMATION_REQUEST_MODAL,
         Component: ConfirmationSheetProbe,

@@ -41,6 +41,8 @@ export enum PredictErrorCode {
   /** The signed deposit, or its client operation ID, names another
    * request. Nothing was stored or relayed. */
   DEPOSIT_MISMATCH = 'DEPOSIT_MISMATCH',
+  /** Kalshi needs additional identity verification before the operation. */
+  STEP_UP_VERIFICATION_REQUIRED = 'STEP_UP_VERIFICATION_REQUIRED',
   /** The reported transfer does not fit the deposit: another chain, a
    * hash the backend refuses, another hash than the one it has, a hash
    * another deposit holds, or a deposit that takes no transfer. The backend
@@ -229,6 +231,11 @@ export const predictErrorRegistry: Record<
   [PredictErrorCode.DEPOSIT_MISMATCH]: {
     category: 'action_failed',
     message: 'The signed deposit does not match this request. Start again.',
+    recoverable: true,
+  },
+  [PredictErrorCode.STEP_UP_VERIFICATION_REQUIRED]: {
+    category: 'action_failed',
+    message: 'Kalshi needs more identity verification before you can continue.',
     recoverable: true,
   },
   [PredictErrorCode.DEPOSIT_TRANSFER_MISMATCH]: {

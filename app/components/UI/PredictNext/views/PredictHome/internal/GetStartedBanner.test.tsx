@@ -103,13 +103,18 @@ describe('GetStartedBanner', () => {
     );
   });
 
-  it('asks for more info when Kalshi wants another identity check', () => {
+  it('opens identity verification when Kalshi wants another check', () => {
     const screen = render('sumsub', 'retry');
 
     expect(screen.getByText(copy('step_up', 'title'))).toBeOnTheScreen();
     expect(
       screen.queryByTestId(PredictHomeTestIds.GET_STARTED_BANNER_DISMISS),
     ).toBeNull();
+
+    fireEvent.press(screen.getByTestId(PredictHomeTestIds.GET_STARTED_BANNER));
+    expect(mockNavigate).toHaveBeenCalledWith(
+      PredictNextRoutes.KALSHI_ONBOARDING,
+    );
   });
 
   it('shows the review as pending and static', () => {
