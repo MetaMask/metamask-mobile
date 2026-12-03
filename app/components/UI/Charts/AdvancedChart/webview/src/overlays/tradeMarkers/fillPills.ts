@@ -15,9 +15,7 @@ import {
 } from '../../core/state';
 import type { OHLCVBar, TVActiveChart } from '../../core/types';
 import type { TradeMarker } from '../../messages/contract';
-import { findNearestBarIndex } from './index';
 import { getPlotWidth, priceToY } from './markerHitTest';
-import { getLabelledMarkers, onLabelledMarkersChanged } from './state';
 
 const LAYER_ID = 'fill-pill-layer';
 /** Pill diameter (px). */
@@ -77,45 +75,25 @@ export function clusterMarkers(
 let rafId: number | null = null;
 let layer: HTMLDivElement | null = null;
 let signature = '';
-/** Markers snapped to their candle index; rebuilt when markers or data change. */
-let snapped: { marker: TradeMarker; index: number }[] = [];
-let snappedKey: { markers: unknown; data: unknown; length: number } | null =
-  null;
-
-function getContainer(): HTMLElement | null {
-  return document.getElementById('tv_chart_container');
-}
+let pillMarkers: TradeMarker[] = [];
 
 function ensureLayer(): HTMLDivElement | null {
   if (layer?.isConnected) return layer;
-  const container = getContainer();
+  const container = document.getElementById('tv_chart_container');
   if (!container) return null;
-  const existing = document.getElementById(LAYER_ID);
-  existing?.remove();
-  const div = document.createElement('div');
-  div.id = LAYER_ID;
-  div.style.cssText =
+  layer = document.createElement('div');
+  layer.id = LAYER_ID;
+  layer.style.cssText =
     'position:absolute;top:0;left:0;right:0;bottom:0;overflow:hidden;' +
     'pointer-events:none;z-index:4;';
-  container.appendChild(div);
-  layer = div;
-  return div;
+  container.appendChild(layer);
+  return layer;
 }
 
 function removeLayer(): void {
   layer?.remove();
   layer = null;
   signature = '';
-}
-
-function getActiveChart(): TVActiveChart | null {
-  const widget = getWidget();
-  if (!widget || !isChartReady()) return null;
-  try {
-    return widget.activeChart() ?? null;
-  } catch {
-    return null;
-  }
 }
 
 function getVisiblePriceRange(
@@ -137,49 +115,37 @@ function getVisiblePriceRange(
   }
 }
 
-function createPill(
-  marker: TradeMarker,
-  color: string,
-  textColor: string,
-  left: number,
-  top: number,
-  slot: number,
-): HTMLDivElement {
-  const pill = document.createElement('div');
-  pill.textContent = marker.label ?? '';
-  pill.style.cssText =
-    `position:absolute;left:${left}px;top:${top}px;` +
-    `width:${PILL_SIZE}px;height:${PILL_SIZE}px;border-radius:50%;` +
-    `background:${color};color:${textColor};font:700 11px/${PILL_SIZE}px sans-serif;` +
-    'text-align:center;box-shadow:0 0 0 1.5px rgba(0,0,0,0.6);' +
-    `z-index:${1000 - slot};`;
-  return pill;
-}
-
-function refreshSnapped(markers: TradeMarker[], data: OHLCVBar[]): void {
-  if (
-    snappedKey?.markers === markers &&
-    snappedKey.data === data &&
-    snappedKey.length === data.length
-  ) {
-    return;
+/**
+ * Index of the candle that contains `timeMs`, or -1 when it falls before the
+ * first loaded candle or after the last one (older fills than the loaded
+ * history must not pile onto the first candle).
+ */
+export function findContainingBarIndex(
+  data: readonly OHLCVBar[],
+  timeMs: number,
+): number {
+  if (!data.length || !Number.isFinite(timeMs) || timeMs < data[0].time) {
+    return -1;
   }
-  snappedKey = { markers, data, length: data.length };
-  snapped = markers
-    .map((marker) => ({
-      marker,
-      index: findNearestBarIndex(data, marker.time),
-    }))
-    .filter(({ index }) => index >= 0);
-  signature = '';
+  const last = data[data.length - 1];
+  const barMs =
+    data.length > 1 ? last.time - data[data.length - 2].time : Infinity;
+  if (timeMs >= last.time + barMs) return -1;
+  let lo = 0;
+  let hi = data.length - 1;
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1;
+    if (data[mid].time <= timeMs) lo = mid;
+    else hi = mid - 1;
+  }
+  return lo;
 }
 
 function render(): void {
-  const chart = getActiveChart();
   const theme = getTheme();
+  const chart = isChartReady() ? getWidget()?.activeChart() : null;
   if (!chart || !theme) return;
   const data = getOhlcvData();
-  refreshSnapped(getLabelledMarkers(), data);
 
   const price = getVisiblePriceRange(chart);
   const plotW = getPlotWidth(chart);
@@ -192,6 +158,7 @@ function render(): void {
     plotW,
     spacing,
     offset,
+    data[0]?.time,
     data.length,
     data.at(-1)?.high,
     price.lo,
@@ -208,7 +175,9 @@ function render(): void {
   // The last bar sits `rightOffset` bars (+ half a bar) from the right edge,
   // and bars are `barSpacing` px apart.
   const placed: PlacedMarker[] = [];
-  for (const { marker, index } of snapped) {
+  for (const marker of pillMarkers) {
+    const index = findContainingBarIndex(data, marker.time);
+    if (index < 0) continue;
     const high = Number(data[index].high);
     const x = plotW - (offset + (data.length - 1 - index) + 0.5) * spacing;
     if (x < 0 || x > plotW || high < price.lo || high > price.hi) continue;
@@ -223,26 +192,25 @@ function render(): void {
       const textColor =
         (isSell ? theme.errorInverseColor : theme.successInverseColor) ??
         'white';
-      target.appendChild(
-        createPill(
-          marker,
-          color,
-          textColor,
-          stack.x - PILL_SIZE / 2,
-          stack.highY - PILL_GAP - PILL_SIZE - slot * PILL_STEP,
-          slot,
-        ),
-      );
+      const left = stack.x - PILL_SIZE / 2;
+      const top = stack.highY - PILL_GAP - PILL_SIZE - slot * PILL_STEP;
+      const pill = document.createElement('div');
+      pill.textContent = marker.label ?? '';
+      // z-index puts the lower slots (buys) in front of the sells above them.
+      pill.style.cssText =
+        `position:absolute;left:${left}px;top:${top}px;` +
+        `width:${PILL_SIZE}px;height:${PILL_SIZE}px;border-radius:50%;` +
+        `background:${color};color:${textColor};` +
+        `font:700 11px/${PILL_SIZE}px sans-serif;text-align:center;` +
+        `box-shadow:0 0 0 1.5px rgba(0,0,0,0.6);z-index:${1000 - slot};`;
+      target.appendChild(pill);
     });
   }
 }
 
 function frame(): void {
   rafId = null;
-  if (!getLabelledMarkers().length) {
-    removeLayer();
-    return;
-  }
+  if (!pillMarkers.length) return;
   try {
     render();
   } catch {
@@ -251,26 +219,18 @@ function frame(): void {
   rafId = requestAnimationFrame(frame);
 }
 
-function start(): void {
+/** Sets the markers to draw as pills (empty clears them). */
+export function setFillPillMarkers(next: TradeMarker[]): void {
+  pillMarkers = next;
   signature = '';
-  if (!getLabelledMarkers().length) {
-    removeLayer();
-    return;
-  }
-  rafId ??= requestAnimationFrame(frame);
-}
-
-/** Wires the pill overlay to labelled-marker updates. Called once from bootstrap. */
-export function registerFillPillOverlay(): void {
-  onLabelledMarkersChanged(start);
+  if (!next.length) removeLayer();
+  else rafId ??= requestAnimationFrame(frame);
 }
 
 /** Test-only: stop the loop and drop the layer. */
 export function __resetFillPillsForTests(): void {
   if (rafId !== null) cancelAnimationFrame(rafId);
   rafId = null;
-  snapped = [];
-  snappedKey = null;
+  pillMarkers = [];
   removeLayer();
-  onLabelledMarkersChanged(null);
 }

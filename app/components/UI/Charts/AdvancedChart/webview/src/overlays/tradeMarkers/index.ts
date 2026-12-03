@@ -43,10 +43,10 @@ import {
   getShapeIds,
   getShapesByMarkerId,
   pushShapeId,
-  setLabelledMarkers,
   setMarkers,
   setShapesForMarkerId,
 } from './state';
+import { setFillPillMarkers } from './fillPills';
 
 /** FontAwesome fa-circle glyph — same icon used elsewhere for the line-end dot. */
 const TRADE_MARKER_ICON = 0xf111;
@@ -62,15 +62,16 @@ const REFRESH_DEBOUNCE_MS = 150;
 let refreshDebounce: ReturnType<typeof setTimeout> | null = null;
 
 /**
- * Index of the bar (in `data`) closest in time to `tMs`. Ties favor the
- * earlier bar — the candle the trade actually falls within. Returns -1 when
- * the series is empty or `tMs` is non-finite.
+ * Bar (from `data`) closest in time to `tMs`. Ties favor the earlier bar
+ * — the candle the trade actually falls within. Returns null when the
+ * series is empty, `tMs` is non-finite, or the nearest close is not a
+ * number.
  */
-export function findNearestBarIndex(
+export function snapMarkerToNearestBar(
   data: readonly OHLCVBar[],
   tMs: number,
-): number {
-  if (!data.length || !Number.isFinite(tMs)) return -1;
+): { timeSec: number; close: number } | null {
+  if (!data.length || !Number.isFinite(tMs)) return null;
 
   let lo = 0;
   let hi = data.length - 1;
@@ -85,19 +86,9 @@ export function findNearestBarIndex(
     const curDiff = data[lo].time - tMs;
     if (prevDiff <= curDiff) best = lo - 1;
   }
-  return best;
-}
-
-export function snapMarkerToNearestBar(
-  data: readonly OHLCVBar[],
-  tMs: number,
-): { timeSec: number; close: number } | null {
-  const index = findNearestBarIndex(data, tMs);
-  if (index < 0) return null;
-  const bar = data[index];
-  const close = Number(bar.close);
+  const close = Number(data[best].close);
   if (!Number.isFinite(close)) return null;
-  return { timeSec: Math.floor(bar.time / 1000), close };
+  return { timeSec: Math.floor(data[best].time / 1000), close };
 }
 
 function createTradeMarkerIcon(
@@ -160,7 +151,7 @@ export function handleSetTradeMarkers(payload: SetTradeMarkersPayload): void {
   // circle-on-line overlay below.
   const labelled = all.filter((m) => m.label);
   const circles = all.filter((m) => !m.label);
-  setLabelledMarkers(labelled);
+  setFillPillMarkers(labelled);
   setMarkers(circles.length ? circles : null);
 
   const widget = getWidget();

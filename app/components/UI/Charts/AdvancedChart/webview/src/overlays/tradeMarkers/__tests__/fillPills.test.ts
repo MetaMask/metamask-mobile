@@ -6,9 +6,9 @@ import {
   PILL_STEP,
   __resetFillPillsForTests,
   clusterMarkers,
-  registerFillPillOverlay,
+  findContainingBarIndex,
+  setFillPillMarkers,
 } from '../fillPills';
-import { __resetTradeMarkerStateForTests, setLabelledMarkers } from '../state';
 import {
   __resetStateForTests,
   setChartReady,
@@ -39,12 +39,33 @@ const marker = (
   label: intent === 'enter' ? 'B' : 'S',
 });
 
+describe('findContainingBarIndex', () => {
+  it('returns the candle that contains the time, not the nearest open', () => {
+    expect(findContainingBarIndex(bars, 60_000)).toBe(0);
+    expect(findContainingBarIndex(bars, 119_000)).toBe(0);
+    expect(findContainingBarIndex(bars, 121_000)).toBe(1);
+  });
+
+  it('ignores times before the first loaded candle', () => {
+    expect(findContainingBarIndex(bars, 59_000)).toBe(-1);
+  });
+
+  it('ignores times after the last candle has ended', () => {
+    expect(findContainingBarIndex(bars, 239_000)).toBe(2);
+    expect(findContainingBarIndex(bars, 240_000)).toBe(-1);
+  });
+
+  it('returns -1 for an empty series or a non-finite time', () => {
+    expect(findContainingBarIndex([], 1)).toBe(-1);
+    expect(findContainingBarIndex(bars, Infinity)).toBe(-1);
+  });
+});
+
 describe('fill pill overlay', () => {
   let frames: FrameRequestCallback[];
 
   beforeEach(() => {
     __resetStateForTests();
-    __resetTradeMarkerStateForTests();
     __resetFillPillsForTests();
     document.body.innerHTML = '<div id="tv_chart_container"></div>';
     frames = [];
@@ -82,7 +103,6 @@ describe('fill pill overlay', () => {
       activeChart: () => chart,
     } as unknown as TVChartingLibraryWidget);
     setChartReady(true);
-    registerFillPillOverlay();
   });
 
   afterEach(() => {
@@ -91,7 +111,7 @@ describe('fill pill overlay', () => {
   });
 
   it('stacks buys in front of sells above the candle high', () => {
-    setLabelledMarkers([
+    setFillPillMarkers([
       marker('b', 120_000, 'enter'),
       marker('s', 120_000, 'exit'),
     ]);
@@ -114,7 +134,7 @@ describe('fill pill overlay', () => {
   });
 
   it('redraws when a new series of the same length arrives', () => {
-    setLabelledMarkers([marker('b', 120_000, 'enter')]);
+    setFillPillMarkers([marker('b', 120_000, 'enter')]);
     frames.shift()?.(0);
     const pillTop = () =>
       document.querySelector<HTMLDivElement>('#fill-pill-layer > div')?.style
@@ -128,12 +148,19 @@ describe('fill pill overlay', () => {
     expect(pillTop()).toBe(`${100 - 4 - PILL_SIZE}px`);
   });
 
+  it('draws nothing for fills older than the loaded history', () => {
+    setFillPillMarkers([marker('old', 1_000, 'enter')]);
+    frames.shift()?.(0);
+
+    expect(document.querySelectorAll('#fill-pill-layer > div')).toHaveLength(0);
+  });
+
   it('removes the layer when the markers are cleared', () => {
-    setLabelledMarkers([marker('b', 120_000, 'enter')]);
+    setFillPillMarkers([marker('b', 120_000, 'enter')]);
     frames.shift()?.(0);
     expect(document.getElementById('fill-pill-layer')).not.toBeNull();
 
-    setLabelledMarkers([]);
+    setFillPillMarkers([]);
 
     expect(document.getElementById('fill-pill-layer')).toBeNull();
   });

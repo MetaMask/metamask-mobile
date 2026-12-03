@@ -22,8 +22,6 @@ interface TradeMarkerState {
   shapesByMarkerId: Map<string, MarkerShapePair>;
   /** Full marker set from the last SET_TRADE_MARKERS. null when cleared. */
   markers: TradeMarker[] | null;
-  /** Labelled markers (B/S pills), drawn by ./fillPills. */
-  labelledMarkers: TradeMarker[];
   /** Bumped on every placement round; stale createShape resolves discard on mismatch. */
   placementGeneration: number;
   /** Bumped on every pulse; a newer pulse cancels the previous animation loop. */
@@ -34,7 +32,6 @@ const state: TradeMarkerState = {
   shapeIds: [],
   shapesByMarkerId: new Map(),
   markers: null,
-  labelledMarkers: [],
   placementGeneration: 0,
   pulseGeneration: 0,
 };
@@ -68,22 +65,6 @@ export function setMarkers(markers: TradeMarker[] | null): void {
   state.markers = markers;
 }
 
-export function getLabelledMarkers(): TradeMarker[] {
-  return state.labelledMarkers;
-}
-
-let labelledMarkersListener: (() => void) | null = null;
-
-/** Lets the pill overlay react to new labelled markers without a cycle. */
-export function onLabelledMarkersChanged(listener: (() => void) | null): void {
-  labelledMarkersListener = listener;
-}
-
-export function setLabelledMarkers(markers: TradeMarker[]): void {
-  state.labelledMarkers = markers;
-  labelledMarkersListener?.();
-}
-
 export function bumpPlacementGeneration(): number {
   state.placementGeneration += 1;
   return state.placementGeneration;
@@ -107,7 +88,6 @@ export function __resetTradeMarkerStateForTests(): void {
   state.shapeIds = [];
   state.shapesByMarkerId = new Map();
   state.markers = null;
-  state.labelledMarkers = [];
   state.placementGeneration = 0;
   state.pulseGeneration = 0;
 }

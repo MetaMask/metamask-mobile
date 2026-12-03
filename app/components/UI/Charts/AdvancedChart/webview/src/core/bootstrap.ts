@@ -56,7 +56,6 @@ import {
   registerVolumeThemeSync,
 } from '../features/volume';
 import { registerTradeMarkerOverlay } from '../overlays/tradeMarkers';
-import { registerFillPillOverlay } from '../overlays/tradeMarkers/fillPills';
 import { registerTradeMarkerPulseHandler } from '../overlays/tradeMarkers/animation';
 import { attachMarkerHitTest } from '../overlays/tradeMarkers/markerHitTest';
 import { registerFocusTimeOverlay } from '../overlays/focusTime';
@@ -142,7 +141,6 @@ export function bootstrap(): ChartConfig {
   });
 
   registerTradeMarkerOverlay();
-  registerFillPillOverlay();
   registerTradeMarkerPulseHandler();
   registerFocusTimeOverlay();
   registerPositionLinesOverlay();

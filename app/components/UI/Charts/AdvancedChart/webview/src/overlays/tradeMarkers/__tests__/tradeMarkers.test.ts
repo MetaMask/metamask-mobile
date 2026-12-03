@@ -14,9 +14,9 @@ import {
   __resetTradeMarkerStateForTests,
   getShapeIds,
   getShapesByMarkerId,
-  getLabelledMarkers,
   getMarkers,
 } from '../state';
+import { __resetFillPillsForTests } from '../fillPills';
 import { __resetHandlersForTests } from '../../../messages/handler';
 import {
   __resetDataLifecycleForTests,
@@ -169,8 +169,8 @@ describe('handleSetTradeMarkers', () => {
 
     handleSetTradeMarkers({ markers: [pill, entryMarker('a', 2_000)] });
 
-    expect(getLabelledMarkers()).toEqual([pill]);
     expect(getMarkers()).toEqual([entryMarker('a', 2_000)]);
+    __resetFillPillsForTests();
   });
 
   it('null payload clears drawn shapes', () => {
