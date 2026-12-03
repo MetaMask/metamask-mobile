@@ -5,6 +5,14 @@ import FooterActions from '../page-objects/Browser/Confirmations/FooterActions';
 import PredictHome from '../page-objects/Predict/PredictHome';
 import TabBarComponent from '../page-objects/wallet/TabBarComponent';
 import WalletActionsBottomSheet from '../page-objects/wallet/WalletActionsBottomSheet';
+import {
+  logSentinelMockDiagnosticsBeforeConfirm,
+  resetSentinelMockDiagnostics,
+} from '../api-mocking/mock-request-log';
+import {
+  attachPredictWithdrawReviewFailureDiagnostics,
+  logPredictWithdrawReviewAttempt,
+} from './predict-withdraw-diagnostics';
 
 /**
  * Opens Predict Home from wallet via Trade actions.
@@ -62,46 +70,57 @@ export const confirmLegacyPredictWithdraw = async (
   amount = '5',
   confirmTimeoutMs = 60_000,
 ): Promise<void> => {
+  resetSentinelMockDiagnostics();
   await TransactionPayConfirmation.enterAmountAndContinue(amount);
 
-  await Utilities.executeWithRetry(
-    async () =>
-      withImplicitWait(300, async () => {
-        const keyboardStillOpen = await (
-          await TransactionPayConfirmation.keyboardContinueButton
-        )
-          .unwrap()
-          .isExisting();
-        if (keyboardStillOpen) {
-          await TransactionPayConfirmation.tapKeyboardContinueButton({
-            timeout: 5_000,
-          });
-        }
+  let attempt = 0;
+  try {
+    await Utilities.executeWithRetry(
+      async () =>
+        withImplicitWait(300, async () => {
+          attempt += 1;
+          await logPredictWithdrawReviewAttempt(attempt);
 
-        const totalExists = await (await TransactionPayConfirmation.total)
-          .unwrap()
-          .isExisting();
-        if (totalExists) {
-          return;
-        }
+          const keyboardStillOpen = await (
+            await TransactionPayConfirmation.keyboardContinueButton
+          )
+            .unwrap()
+            .isExisting();
+          if (keyboardStillOpen) {
+            await TransactionPayConfirmation.tapKeyboardContinueButton({
+              timeout: 5_000,
+            });
+          }
 
-        const receiveExists = await (await TransactionPayConfirmation.receive)
-          .unwrap()
-          .isExisting();
-        if (receiveExists) {
-          return;
-        }
+          const totalExists = await (await TransactionPayConfirmation.total)
+            .unwrap()
+            .isExisting();
+          if (totalExists) {
+            return;
+          }
 
-        throw new Error(
-          'Predict withdraw review not ready after amount commit (no total/receive)',
-        );
-      }),
-    {
-      timeout: confirmTimeoutMs,
-      interval: 1000,
-      description: 'Predict withdraw review after amount commit',
-    },
-  );
+          const receiveExists = await (await TransactionPayConfirmation.receive)
+            .unwrap()
+            .isExisting();
+          if (receiveExists) {
+            return;
+          }
 
+          throw new Error(
+            'Predict withdraw review not ready after amount commit (no total/receive)',
+          );
+        }),
+      {
+        timeout: confirmTimeoutMs,
+        interval: 1000,
+        description: 'Predict withdraw review after amount commit',
+      },
+    );
+  } catch (error) {
+    await attachPredictWithdrawReviewFailureDiagnostics();
+    throw error;
+  }
+
+  logSentinelMockDiagnosticsBeforeConfirm();
   await FooterActions.tapConfirmButton(confirmTimeoutMs);
 };
