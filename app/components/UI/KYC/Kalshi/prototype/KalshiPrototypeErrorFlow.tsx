@@ -17,6 +17,7 @@ import {
   AvatarIcon,
   AvatarIconSeverity,
   Box,
+  BoxJustifyContent,
   Button,
   ButtonSize,
   ButtonVariant,
@@ -26,7 +27,6 @@ import {
   Text,
   TextColor,
   TextVariant,
-  TitleAlert,
   TitleStandard,
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
@@ -36,13 +36,14 @@ import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagC
 import KalshiPrototypeStepUp from './KalshiPrototypeStepUp';
 import {
   PROTOTYPE_ERROR_SCENARIOS,
+  getPrototypeErrorArt,
   getPrototypeErrorScreenBody,
   getPrototypeErrorStub,
   getPrototypeErrorStubLine,
   type PrototypeErrorScenarioId,
   type PrototypeErrorStubChain,
 } from './prototypeErrorScenarios';
-import { PROTOTYPE_ERROR_TONE_ALERT } from './prototypeErrorTones';
+import KalshiPrototypeErrorHero from './KalshiPrototypeErrorHero';
 import { KalshiPrototypeErrorFlowSelectorsIDs } from './KalshiPrototypeErrorFlow.testIds';
 
 export const KalshiPrototypeErrorRoutes = {
@@ -168,15 +169,43 @@ export const KalshiPrototypeErrorScreen = ({
         </>
       }
     >
+      {/* The same layout KycPending uses: the hero as the title's top
+          accessory, title and body centred. */}
       <Box
         twClassName={
           checklist ? 'px-4 pt-6 pb-4' : 'flex-1 justify-center px-4'
         }
       >
-        <TitleAlert
-          severity={PROTOTYPE_ERROR_TONE_ALERT[row.tone]}
-          title={row.screen.title}
-          description={body}
+        <TitleStandard
+          topAccessory={
+            <KalshiPrototypeErrorHero
+              art={getPrototypeErrorArt(errorScenario)}
+              testID={KalshiPrototypeErrorFlowSelectorsIDs.HERO}
+            />
+          }
+          title={
+            <Text
+              variant={TextVariant.HeadingLg}
+              twClassName="w-full text-center"
+            >
+              {row.screen.title}
+            </Text>
+          }
+          bottomLabel={
+            body ? (
+              <Text
+                variant={TextVariant.BodySm}
+                color={TextColor.TextAlternative}
+                twClassName="text-center"
+              >
+                {body}
+              </Text>
+            ) : undefined
+          }
+          titleWrapperProps={{ justifyContent: BoxJustifyContent.Center }}
+          bottomLabelWrapperProps={{
+            justifyContent: BoxJustifyContent.Center,
+          }}
         />
       </Box>
       {checklist ? (

@@ -2,12 +2,12 @@
 import {
   PROTOTYPE_ERROR_SCENARIO_IDS,
   PROTOTYPE_ERROR_SCENARIOS,
+  getPrototypeErrorArt,
   getPrototypeErrorCodesLabel,
   getPrototypeErrorScreenBody,
   getPrototypeErrorStub,
   getPrototypeErrorStubLine,
 } from './prototypeErrorScenarios';
-import { PROTOTYPE_ERROR_TONE_ALERT } from './prototypeErrorTones';
 import {
   activateKalshiPrototypeErrorScenario,
   activateKalshiPrototypeScenario,
@@ -106,12 +106,12 @@ describe('prototypeErrorScenarios', () => {
     });
   });
 
-  it('maps each tone to a screen severity', () => {
-    expect(PROTOTYPE_ERROR_TONE_ALERT).toEqual({
-      neutral: 'info',
-      amber: 'warning',
-      red: 'danger',
-    });
+  it('uses the ID scan art for every row but the final one, which gets the red X', () => {
+    PROTOTYPE_ERROR_SCENARIO_IDS.forEach((id) =>
+      expect(getPrototypeErrorArt(id)).toBe(
+        id === '04' ? 'cantVerify' : 'idScan',
+      ),
+    );
   });
 
   it('gives every card a CTA except the final row, which is dismiss only', () => {

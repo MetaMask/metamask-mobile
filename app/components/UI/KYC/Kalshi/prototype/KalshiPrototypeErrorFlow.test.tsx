@@ -106,6 +106,8 @@ describe('KalshiPrototypeErrorScreen', () => {
     expect(getByText('Try again')).toBeOnTheScreen();
     expect(getByText('Not now')).toBeOnTheScreen();
     expect(queryByTestId(IDS.FOLLOW_ON_NOTE)).toBeNull();
+    // The card's ID scan art as the hero, not an alert icon.
+    expect(getByTestId(IDS.HERO)).toBeOnTheScreen();
 
     fireEvent.press(getByTestId(IDS.PRIMARY_BUTTON));
     fireEvent.press(getByTestId(IDS.SECONDARY_BUTTON));
@@ -128,6 +130,8 @@ describe('KalshiPrototypeErrorScreen', () => {
     expect(getByText('Done')).toBeOnTheScreen();
     expect(getByText('Contact support')).toBeOnTheScreen();
     expect(getByTestId(IDS.FOLLOW_ON_NOTE)).toBeOnTheScreen();
+    // The red X art as the hero.
+    expect(getByTestId(IDS.HERO)).toBeOnTheScreen();
   });
 
   it('renders the checklist variant with one row per item', () => {
@@ -147,6 +151,7 @@ describe('KalshiPrototypeErrorScreen', () => {
       getByTestId(`${IDS.CHECKLIST_ITEM}-selfie_resubmit`),
     ).toBeOnTheScreen();
     expect(getByText('Start')).toBeOnTheScreen();
+    expect(getByTestId(IDS.HERO)).toBeOnTheScreen();
   });
 });
 

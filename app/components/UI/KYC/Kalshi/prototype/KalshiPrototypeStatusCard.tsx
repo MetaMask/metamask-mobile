@@ -15,6 +15,7 @@ import { MONEY_VBA_HOME_CARD_CONFIG } from '../../../Money/components/MoneyVbaHo
 import { PROTOTYPE_COPY } from './prototypeConstants';
 import {
   PROTOTYPE_ERROR_SCENARIOS,
+  getPrototypeErrorArt,
   type PrototypeErrorScenarioId,
 } from './prototypeErrorScenarios';
 import type { KalshiPrototypeCardState } from './prototypeRuntime';
@@ -171,7 +172,7 @@ const KalshiPrototypeStatusCard = ({
     // art so it reads as a next step, not an alarm. Only the final row
     // keeps the red X.
     const thumbnail =
-      errorRow.tone === 'red'
+      getPrototypeErrorArt(errorScenario) === 'cantVerify'
         ? CANT_VERIFY_THUMBNAIL
         : IDENTITY_ANIMATION_THUMBNAIL;
     return (
@@ -191,7 +192,11 @@ const KalshiPrototypeStatusCard = ({
   const copy = PROTOTYPE_COPY.card[state];
   const config = CARD_STATE_CONFIG[state];
   const handlePress =
-    state === 'cantVerify' ? () => Linking.openURL(SUPPORT_URL) : onPress;
+    state === 'cantVerify'
+      ? () => {
+          Linking.openURL(SUPPORT_URL).catch(() => undefined);
+        }
+      : onPress;
 
   return (
     <BannerCompact

@@ -534,3 +534,19 @@ export const getPrototypeErrorStubLine = (
   id: PrototypeErrorScenarioId,
   stub: PrototypeErrorStub,
 ): string => `[PROTO] Reached from error row ${id}, code ${stub.code}.`;
+
+/** The art a row's card and screen share. */
+export type PrototypeErrorArt = 'idScan' | 'cantVerify';
+
+/**
+ * The art for a row: the get-started card's ID scan for every step-up and
+ * try-again row, so they read as a next step, and the red X only on the
+ * final row. The card and the screen it opens use the same art.
+ *
+ * @param id - The board row.
+ * @returns Which art to show.
+ */
+export const getPrototypeErrorArt = (
+  id: PrototypeErrorScenarioId,
+): PrototypeErrorArt =>
+  PROTOTYPE_ERROR_SCENARIOS[id].tone === 'red' ? 'cantVerify' : 'idScan';
