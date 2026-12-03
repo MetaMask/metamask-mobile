@@ -1,13 +1,13 @@
 import type { MfaRecoveryControllerMessenger } from '@metamask/mfa-recovery-controller';
 import { withLockedApprovalFallback } from './lockedApprovalMessenger';
-import {
-  getActiveLockedVerificationToken,
-  requestLockedApproval,
-} from './lockedApproval';
+import { requestLockedApproval } from './lockedApproval';
+import { lockedVerificationScope } from './lockedVerificationScope';
 
 jest.mock('./lockedApproval', () => ({
-  getActiveLockedVerificationToken: jest.fn(),
   requestLockedApproval: jest.fn(),
+}));
+jest.mock('./lockedVerificationScope', () => ({
+  lockedVerificationScope: { current: jest.fn() },
 }));
 
 /** The wrapped messenger, typed loosely so tests can pass any action and params. */
@@ -46,13 +46,13 @@ function createTarget(): {
 
 describe('withLockedApprovalFallback', () => {
   beforeEach(() => {
-    jest.mocked(getActiveLockedVerificationToken).mockReset();
+    jest.mocked(lockedVerificationScope.current).mockReset();
     jest.mocked(requestLockedApproval).mockReset();
   });
 
   it('answers the approval with the locked verification token while a recovery read runs', async () => {
     jest
-      .mocked(getActiveLockedVerificationToken)
+      .mocked(lockedVerificationScope.current)
       .mockReturnValue('verification-token');
     jest.mocked(requestLockedApproval).mockResolvedValue({
       approval: 'approval-jwt',
@@ -79,7 +79,7 @@ describe('withLockedApprovalFallback', () => {
 
   it('treats a missing includeIdentifiers as false', async () => {
     jest
-      .mocked(getActiveLockedVerificationToken)
+      .mocked(lockedVerificationScope.current)
       .mockReturnValue('verification-token');
     jest.mocked(requestLockedApproval).mockResolvedValue({
       approval: 'approval-jwt',
@@ -98,7 +98,7 @@ describe('withLockedApprovalFallback', () => {
   });
 
   it('passes approvals through to the real messenger when no locked token is active', async () => {
-    jest.mocked(getActiveLockedVerificationToken).mockReturnValue(null);
+    jest.mocked(lockedVerificationScope.current).mockReturnValue(null);
     const { target, call } = createTarget();
     const messenger = wrapMessenger(target);
 
@@ -112,7 +112,7 @@ describe('withLockedApprovalFallback', () => {
 
   it('passes other actions through even while a locked token is active', async () => {
     jest
-      .mocked(getActiveLockedVerificationToken)
+      .mocked(lockedVerificationScope.current)
       .mockReturnValue('verification-token');
     const { target, call } = createTarget();
     const messenger = wrapMessenger(target);
