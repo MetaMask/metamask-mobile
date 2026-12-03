@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import {
   type PerpsAvailableToTrade,
+  type PerpsProviderType,
   type SubscribeAvailableToTradeParams,
 } from '@metamask/perps-controller';
 import Engine from '../../../../../core/Engine';
@@ -9,6 +10,8 @@ import DevLogger from '../../../../../core/SDKConnect/utils/DevLogger';
 export interface UsePerpsLiveAvailableToTradeOptions {
   /** Market the venue reports available to trade for, including any routing prefix. */
   symbol: string;
+  /** Provider that lists the market; aggregated mode routes by it. */
+  providerId?: PerpsProviderType;
   /** When false, the hook stays idle and reports no value. */
   enabled?: boolean;
 }
@@ -72,6 +75,7 @@ export const readMaxAvailableToTradeUsd = (
  */
 export function usePerpsLiveAvailableToTrade({
   symbol,
+  providerId,
   enabled = true,
 }: UsePerpsLiveAvailableToTradeOptions): UsePerpsLiveAvailableToTradeReturn {
   const [availableToTrade, setAvailableToTrade] =
@@ -97,10 +101,15 @@ export function usePerpsLiveAvailableToTrade({
     let unsubscribe: (() => void) | undefined;
     const params: SubscribeAvailableToTradeParams = {
       symbol,
+      ...(providerId !== undefined && { providerId }),
       callback: (update) => {
         // The controller reports `symbol` as subscribed, routing prefix
         // included, so an exact match drops only an update for another market.
-        if (!active || update.symbol !== symbol) {
+        if (
+          !active ||
+          update.symbol !== symbol ||
+          (providerId !== undefined && update.providerId !== providerId)
+        ) {
           return;
         }
         setAvailableToTrade(update);
@@ -135,7 +144,7 @@ export function usePerpsLiveAvailableToTrade({
       active = false;
       unsubscribe?.();
     };
-  }, [enabled, symbol]);
+  }, [enabled, symbol, providerId]);
 
   return { availableToTrade, isInitialLoading, isUnavailable };
 }

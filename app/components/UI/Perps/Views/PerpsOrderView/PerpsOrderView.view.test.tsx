@@ -177,6 +177,15 @@ describe('PerpsOrderView', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    // Hyperliquid reports its $10 order minimum through order capabilities.
+    jest
+      .mocked(Engine.context.PerpsController.getOrderCapabilities)
+      .mockResolvedValue({
+        status: 'ready',
+        providerId: 'hyperliquid',
+        supportedStrategies: ['twap', 'scale', 'chase'],
+        orderLimits: { sizeDecimals: 5, minOrderNotionalUsd: 10 },
+      });
     jest
       .mocked(Engine.context.PerpsController.calculateLiquidationPrice)
       .mockReset()
@@ -368,6 +377,38 @@ describe('PerpsOrderView', () => {
       expect(
         screen.queryByTestId(PerpsOrderViewSelectorsIDs.FEES_VALUE_TAKER),
       ).not.toBeOnTheScreen();
+    });
+
+    it('shows the fee placeholder instead of $0 when the fee quote fails', async () => {
+      const calculateFees = Engine.context.PerpsController
+        .calculateFees as jest.Mock;
+      calculateFees.mockRejectedValue(new Error('fee quote failed'));
+      const { stream } = renderPerpsOrderView({
+        overrides: withFeeDisplayVariant('control'),
+        initialParams: {
+          asset: 'ETH',
+          direction: 'long',
+          amount: '120',
+          leverage: 4,
+        },
+        streamOverrides: {
+          account,
+          positions: [],
+          orders: [],
+          marketData: [ethMarket],
+        },
+        extraRoutes: [marketDetailsRoute],
+      });
+
+      await waitForDeferredOrderData();
+      emitEthPrice(stream);
+
+      await waitFor(() => {
+        expect(calculateFees).toHaveBeenCalled();
+        expect(
+          screen.getByTestId(PerpsOrderViewSelectorsIDs.FEES_VALUE),
+        ).toHaveTextContent(PERPS_CONSTANTS.FallbackDataDisplay);
+      });
     });
 
     it("requests the opposite side as a limit execution (not this market order's own type) and renders both rates for treatment", async () => {

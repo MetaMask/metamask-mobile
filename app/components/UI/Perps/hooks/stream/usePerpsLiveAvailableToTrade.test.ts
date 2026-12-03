@@ -189,6 +189,31 @@ describe('usePerpsLiveAvailableToTrade', () => {
     expect(result.current.isInitialLoading).toBe(false);
   });
 
+  it('forwards providerId and ignores updates from other providers', () => {
+    const { result } = renderHook(() =>
+      usePerpsLiveAvailableToTrade({
+        symbol: 'ETH',
+        providerId: 'lighter',
+      }),
+    );
+
+    expect(subscribe()).toHaveBeenCalledWith(
+      expect.objectContaining({ symbol: 'ETH', providerId: 'lighter' }),
+    );
+
+    act(() => {
+      latestParams().callback({
+        providerId: 'hyperliquid',
+        symbol: 'ETH',
+        long: '75',
+        short: '60',
+      });
+    });
+
+    expect(result.current.availableToTrade).toBeNull();
+    expect(result.current.isInitialLoading).toBe(true);
+  });
+
   it('ignores an update for another market', () => {
     const { result } = renderHook(() =>
       usePerpsLiveAvailableToTrade({ symbol: 'xyz:TSLA' }),
