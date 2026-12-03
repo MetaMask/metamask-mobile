@@ -137,6 +137,29 @@ describe('getMembershipDetails', () => {
     expect(result.trialLabel).toBe('14-day free trial');
   });
 
+  it('adds a trial label while the trial is still provisional', () => {
+    const result = getMembershipDetails(
+      createSubscription({
+        status: SUBSCRIPTION_STATUSES.provisional,
+        trialPeriodDays: 14,
+      }),
+      readyPricing,
+      beforePeriodEnd,
+    );
+
+    expect(result.trialLabel).toBe('14-day free trial');
+  });
+
+  it('omits the trial label for a provisional plan without a trial', () => {
+    const result = getMembershipDetails(
+      createSubscription({ status: SUBSCRIPTION_STATUSES.provisional }),
+      readyPricing,
+      beforePeriodEnd,
+    );
+
+    expect(result.trialLabel).toBeUndefined();
+  });
+
   it('omits the trial label when the subscription is active', () => {
     const result = getMembershipDetails(
       createSubscription({ trialPeriodDays: 14 }),

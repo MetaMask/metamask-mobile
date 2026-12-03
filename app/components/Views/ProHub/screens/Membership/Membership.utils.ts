@@ -2,11 +2,11 @@ import {
   PAYMENT_TYPES,
   PRODUCT_TYPES,
   RECURRING_INTERVALS,
-  SUBSCRIPTION_STATUSES,
   type Currency,
   type Subscription,
 } from '@metamask/subscription-controller';
 import { strings } from '../../../../../../locales/i18n';
+import { isMoneyAccountPlusFreeTrial } from '../../../../../selectors/subscriptionController';
 import { formatSubscriptionFiat } from '../../../../../util/subscription/formatSubscriptionFiat';
 import {
   formatSubscriptionPeriodEnd,
@@ -130,13 +130,14 @@ const getAnnualSavings = (
 
 /**
  * Label for the free trial tag. Only a plan that is in its trial shows it.
+ * A trial that is still `provisional` counts, the same as the hub banner.
  *
  * @param subscription - Active Money Account Plus subscription.
  * @returns The trial label, or undefined when there is no trial.
  */
 const getTrialLabel = (subscription: Subscription): string | undefined => {
   if (
-    subscription.status !== SUBSCRIPTION_STATUSES.trialing ||
+    !isMoneyAccountPlusFreeTrial(subscription) ||
     !subscription.trialPeriodDays
   ) {
     return undefined;
