@@ -31,6 +31,8 @@ import { createProjectLogger } from '@metamask/utils';
 import { useReduceMotionState } from '../../hooks/useReduceMotion';
 import { useRiveParallaxTilt } from '../../hooks/useRiveParallaxTilt';
 import { shapeCardTilt, smoothParallaxTilt } from '../../utils/parallax';
+import { getHardwareTier } from '../../../../../util/deviceCapability';
+import { RIVE_LOAD_TIMEOUT_MS } from '../MoneyNextBestActionParallax/MoneyNextBestActionParallax';
 import VbaModuleRive from '../../../../../animations/vbas_module_v1.riv';
 import {
   VBA_MODULE_ARTBOARD_INTRO,
@@ -72,9 +74,9 @@ export type VbaModuleAnimationMode = 'banner' | 'splash';
 interface VbaModuleAnimationProps {
   mode: VbaModuleAnimationMode;
   /**
-   * Static art shown when Reduce Motion is on or Rive reports an error. It is
-   * not shown while Reduce Motion is still being read, so the user never sees
-   * a static image swap for the animation.
+   * Static art shown when Reduce Motion is on, the hardware tier is LOW, Rive
+   * errors or is not ready in time, and while the Intro is not drawing yet. It
+   * is not shown while Reduce Motion is still being read.
    */
   fallback: ImageSourcePropType;
   /**
@@ -137,7 +139,14 @@ const VbaModuleAnimation = ({
   const tilt = useRive();
 
   const isBanner = mode === 'banner';
-  const animate = reduceMotion === false && !hasRiveError;
+  const isLowHardware = getHardwareTier() === 'LOW';
+  // Latched when the Intro view stays pending past RIVE_LOAD_TIMEOUT_MS.
+  const [hasLoadTimedOut, setHasLoadTimedOut] = useState(false);
+  const animate =
+    reduceMotion === false &&
+    !isLowHardware &&
+    !hasRiveError &&
+    !hasLoadTimedOut;
   const canRender = animate && !riveFileError && Boolean(riveFile);
 
   const { instance: introInstance } = useViewModelInstance(
@@ -146,6 +155,19 @@ const VbaModuleAnimation = ({
   );
   const isIntroReady =
     animate && Boolean(riveFile && introInstance && intro.riveViewRef);
+
+  // After the handoff the Intro is unmounted on purpose, not a load failure.
+  const isLoadPending = animate && !isIntroReady && !handoffDone;
+  useEffect(() => {
+    if (!isLoadPending) {
+      return undefined;
+    }
+    const timeout = setTimeout(
+      () => setHasLoadTimedOut(true),
+      RIVE_LOAD_TIMEOUT_MS,
+    );
+    return (): void => clearTimeout(timeout);
+  }, [isLoadPending]);
 
   // Back to the Intro each time the host screen gains focus (the banner on
   // every visit to Money, the splash each time it opens).
@@ -320,10 +342,16 @@ const VbaModuleAnimation = ({
     [height, width],
   );
 
-  // Nothing while Reduce Motion is unresolved, so a user who has it on never
-  // sees the animation start, and one who does not never sees static art swap.
+  // Nothing while Reduce Motion is unresolved. Once it is off, the static art
+  // stands in whenever the Intro is not drawing, so the card is never empty.
+  const isIntroVisible = isIntroReady && introStarted;
   const showFallback =
-    reduceMotion === true || hasRiveError || Boolean(riveFileError);
+    reduceMotion === true ||
+    isLowHardware ||
+    hasRiveError ||
+    hasLoadTimedOut ||
+    Boolean(riveFileError) ||
+    (animate && !isIntroVisible && !handoffDone);
 
   return (
     <Box
