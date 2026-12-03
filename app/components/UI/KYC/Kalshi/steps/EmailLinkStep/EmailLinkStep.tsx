@@ -134,9 +134,52 @@ const EmailLinkStep = ({ mfaSession, onBack }: EmailLinkStepProps) => {
 
   /**
    * Opens the session on the first send, or sends a new code on it later.
-   * MetaMask is asked to confirm again only when `canAskMetaMask` is set, so
-   * opening the page never shows its prompt. The code page stays busy until
-   * it ends, whichever page started it.
+   *
+   * @param email - The address to send the code to.
+   * @param canAskMetaMask - Whether MetaMask may be asked to confirm.
+   * @returns Whether the code went out. False when MetaMask had to confirm
+   * and may not be asked.
+   */
+  const deliverEmailCode = async (
+    email: string,
+    canAskMetaMask: boolean,
+  ): Promise<boolean> => {
+    if (emailSent) {
+      await runKalshiSignedAction(async () =>
+        VendorOnboardingController.sendEmailOtp({
+          vendor: KALSHI_VENDOR,
+          email,
+        }),
+      );
+      return true;
+    }
+    const heldToken = mfaSession.getToken();
+    if (heldToken) {
+      await startSessionWithEmail(email, heldToken);
+      mfaSession.setToken(undefined);
+      return true;
+    }
+    try {
+      await startSessionWithEmail(email);
+      return true;
+    } catch (caught) {
+      if (!isAal2TokenRequiredError(caught)) {
+        throw caught;
+      }
+      if (!canAskMetaMask) {
+        return false;
+      }
+      await startSessionWithEmail(email, await verify());
+      mfaSession.setToken(undefined);
+      return true;
+    }
+  };
+
+  /**
+   * Sends a code, opening the session on the first send. MetaMask is asked to
+   * confirm again only when `canAskMetaMask` is set, so opening the page never
+   * shows its prompt. The code page stays busy until it ends, whichever page
+   * started it.
    *
    * @param email - The address to send the code to.
    * @param options - Whether MetaMask may be asked to confirm.
@@ -150,34 +193,10 @@ const EmailLinkStep = ({ mfaSession, onBack }: EmailLinkStepProps) => {
     setIsSendingCode(true);
     try {
       const completed = await runQuietly(async () => {
-        if (emailSent) {
-          await runKalshiSignedAction(async () =>
-            VendorOnboardingController.sendEmailOtp({
-              vendor: KALSHI_VENDOR,
-              email,
-            }),
-          );
-        } else {
-          const heldToken = mfaSession.getToken();
-          if (heldToken) {
-            await startSessionWithEmail(email, heldToken);
-            mfaSession.setToken(undefined);
-          } else {
-            try {
-              await startSessionWithEmail(email);
-            } catch (caught) {
-              if (!isAal2TokenRequiredError(caught)) {
-                throw caught;
-              }
-              if (!canAskMetaMask) {
-                return;
-              }
-              await startSessionWithEmail(email, await verify());
-              mfaSession.setToken(undefined);
-            }
-          }
+        sent = await deliverEmailCode(email, canAskMetaMask);
+        if (!sent) {
+          return;
         }
-        sent = true;
         const now = Date.now();
         markKalshiEmailCodeSent(now);
         setResendAvailableAt(now + KALSHI_RESEND_COOLDOWN_MS);
