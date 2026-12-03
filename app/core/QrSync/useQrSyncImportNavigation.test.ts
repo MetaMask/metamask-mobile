@@ -204,7 +204,7 @@ describe('useQrSyncImportNavigation', () => {
     await waitFor(() => {
       expect(mockImportRemainingSecrets).toHaveBeenCalledTimes(1);
       expect(mockProvisionFromMetadata).toHaveBeenCalledTimes(1);
-      expect(mockNavigate).toHaveBeenCalledWith(Routes.WALLET_VIEW);
+      expect(mockNavigate).toHaveBeenCalledWith(Routes.WALLET.HOME);
     });
 
     expect(mockResetState).not.toHaveBeenCalled();
@@ -232,7 +232,7 @@ describe('useQrSyncImportNavigation', () => {
     expect(mockImportRemainingSecrets).toHaveBeenCalledTimes(1);
     expect(mockProvisionFromMetadata).toHaveBeenCalledTimes(1);
     expect(mockResetState).not.toHaveBeenCalled();
-    expect(mockNavigate).toHaveBeenCalledWith(Routes.WALLET_VIEW);
+    expect(mockNavigate).toHaveBeenCalledWith(Routes.WALLET.HOME);
     expect(mockShowImportFailedSheet).not.toHaveBeenCalled();
   });
 
@@ -255,7 +255,7 @@ describe('useQrSyncImportNavigation', () => {
 
     expect(mockProvisionFromMetadata).not.toHaveBeenCalled();
     expect(mockShowAlreadySyncedSheet).not.toHaveBeenCalled();
-    expect(mockNavigate).toHaveBeenCalledWith(Routes.WALLET_VIEW);
+    expect(mockNavigate).toHaveBeenCalledWith(Routes.WALLET.HOME);
   });
 
   it('navigates home and starts Phase C without resetting when sync adds accounts', async () => {
@@ -275,7 +275,7 @@ describe('useQrSyncImportNavigation', () => {
     await waitFor(() => {
       expect(mockImportRemainingSecrets).toHaveBeenCalledTimes(1);
       expect(mockProvisionFromMetadata).toHaveBeenCalledTimes(1);
-      expect(mockNavigate).toHaveBeenCalledWith(Routes.WALLET_VIEW);
+      expect(mockNavigate).toHaveBeenCalledWith(Routes.WALLET.HOME);
     });
 
     expect(mockResetState).not.toHaveBeenCalled();
@@ -295,14 +295,14 @@ describe('useQrSyncImportNavigation', () => {
 
     await waitFor(() => {
       expect(mockResetState).toHaveBeenCalled();
-      expect(mockNavigate).toHaveBeenCalledWith(Routes.WALLET_VIEW);
+      expect(mockNavigate).toHaveBeenCalledWith(Routes.WALLET.HOME);
     });
 
     expect(mockLoggerLog).toHaveBeenCalled();
     expect(mockProvisionFromMetadata).not.toHaveBeenCalled();
   });
 
-  it('resets handled flag when import is no longer ready', () => {
+  it('resets handled flag when import is no longer ready', async () => {
     mockShouldNavigateToImport = true;
     mockCompletedOnboarding = false;
 
@@ -320,11 +320,27 @@ describe('useQrSyncImportNavigation', () => {
       { initialProps: { enabled: true, shouldNavigate: true } },
     );
 
+    await flushAsync();
     expect(mockNavigateToQrSyncImport).toHaveBeenCalledTimes(1);
 
     rerender({ enabled: true, shouldNavigate: false });
     mockNavigateToQrSyncImport.mockClear();
     rerender({ enabled: true, shouldNavigate: true });
+
+    await flushAsync();
+    expect(mockNavigateToQrSyncImport).toHaveBeenCalledTimes(1);
+  });
+
+  it('navigates only once when AddDevice and QRTabSwitcher hooks both fire', async () => {
+    mockCompletedOnboarding = false;
+    mockShouldNavigateToImport = true;
+
+    renderUseQrSyncImportNavigation(() => {
+      useQrSyncImportNavigation({ enabled: true });
+      useQrSyncImportNavigation({ enabled: true });
+    });
+
+    await flushAsync();
 
     expect(mockNavigateToQrSyncImport).toHaveBeenCalledTimes(1);
   });

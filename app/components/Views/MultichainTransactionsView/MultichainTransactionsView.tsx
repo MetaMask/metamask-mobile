@@ -29,7 +29,6 @@ import PriceChartContext, {
 import { isCrossChain } from '@metamask/bridge-controller';
 import { KnownCaipNamespace, parseCaipChainId } from '@metamask/utils';
 import { SupportedCaipChainId } from '@metamask/multichain-network-controller';
-import { TabEmptyState } from '../../../component-library/components-temp/TabEmptyState';
 import { TransactionDetailLocation } from '../../../core/Analytics/events/transactions';
 import { useMultichainActivityMaliciousTokenKeys } from '../../hooks/useMultichainActivityMaliciousTokenKeys/useMultichainActivityMaliciousTokenKeys';
 import { filterMultichainTransactionsExcludingMaliciousTokenActivity } from '../../../util/multichain/multichainTransactionTokenScan';
@@ -43,7 +42,7 @@ import {
 } from '../../../util/activity-adapters';
 import ActivityListDateHeader from '../../UI/ActivityListItemRow/ActivityListDateHeader';
 import { ActivityListItemRow } from '../../UI/ActivityListItemRow/ActivityListItemRow';
-import { Box } from '@metamask/design-system-react-native';
+import { Box, TabEmptyState } from '@metamask/design-system-react-native';
 import { selectBridgeHistoryForAccount } from '../../../selectors/bridgeStatusController';
 import { findBridgeHistoryItem } from '../../../util/bridge/findBridgeHistoryItem';
 import { handleUnifiedSwapsTxHistoryItemClick } from '../../UI/Bridge/utils/transaction-history';
@@ -350,7 +349,7 @@ const MultichainTransactionsView = ({
 
     if (bridgeTransactionByActivityItem.has(item.item)) {
       return (
-        <Box twClassName="px-4">
+        <Box className="px-4">
           <ActivityListItemRow
             item={item.item}
             index={index}

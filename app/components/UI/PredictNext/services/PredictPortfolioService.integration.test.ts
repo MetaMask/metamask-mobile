@@ -257,8 +257,8 @@ describe('PredictNext account-scoped Portfolio reads', () => {
     expect(harness.fetchMock).toHaveBeenCalledTimes(1);
   });
 
-  describe('C1 contract fixtures', () => {
-    it('pages the C1 holdings by status and newest first, then reads the Summary', async () => {
+  describe('contract fixtures', () => {
+    it('pages the holdings by status and newest first, then reads the Summary', async () => {
       const harness = buildPredictNextIntegrationHarness(
         routePredictApi({
           [POSITIONS_PATH]: (url) => ({
@@ -352,7 +352,7 @@ describe('PredictNext account-scoped Portfolio reads', () => {
       expect(summary.totalValue).toBe('74.40');
     });
 
-    it('serves the C1 trades and Settlement in the pinned order with the archive horizon', async () => {
+    it('serves the trades and Settlement in the pinned order with the archive horizon', async () => {
       const horizon = '2026-08-27T00:00:00.000Z';
       const harness = buildPredictNextIntegrationHarness(
         routePredictApi({

@@ -240,7 +240,7 @@ const AgenticCliDashboardWebview: React.FC = () => {
         <Text
           variant={TextVariant.BodyMd}
           fontWeight={FontWeight.Regular}
-          twClassName="text-error-default text-center"
+          className="text-center text-error-default"
         >
           {error}
         </Text>

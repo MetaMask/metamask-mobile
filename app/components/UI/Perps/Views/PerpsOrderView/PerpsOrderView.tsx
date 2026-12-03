@@ -63,6 +63,8 @@ import {
   ARBITRUM_USDC,
   PERPS_CURRENCY,
 } from '../../../../Views/confirmations/constants/perps';
+import { useRampNavigation } from '../../../Ramp/hooks/useRampNavigation';
+import { useComplianceGate } from '../../../Compliance';
 import {
   useIsTransactionPayQuoteLoading,
   useIsTransactionPaySubmitReady,
@@ -229,6 +231,7 @@ import {
   resetPerpsPaymentTokenSelection,
 } from '../../utils/perpsPaymentTokenSelection';
 import { useNoPayTokenQuotesAlert } from '../../../../Views/confirmations/hooks/alerts/useNoPayTokenQuotesAlert';
+import { AlertKeys } from '../../../../Views/confirmations/constants/alerts';
 import { useInitPerpsPaymentToken } from './useInitPerpsPaymentToken';
 import { useVipTier } from '../../../Rewards/hooks/useVipTier';
 import { isHardwareAccount } from '../../../../../util/address';
@@ -1470,6 +1473,7 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
                         composerEntry:
                           SocialEvent.ComposerEntry.POST_TRADE_PERPS,
                         source: shareAnalyticsSource,
+                        tradeType: SocialEvent.Trade.PERPS,
                         shareId,
                         orderId,
                       });
@@ -1485,6 +1489,7 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
                             filledSize: result?.filledSize,
                           }),
                           analyticsSource: shareAnalyticsSource,
+                          postTrigger: SocialEvent.PostTrigger.FILL_TOAST,
                           shareId,
                         }),
                       );
@@ -1640,6 +1645,7 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
       isInputFocused || isLimitPriceFocused || isAvailableToTradeLoading,
     originalUsdAmount: orderForm.amount,
     maxLeverage: maxLeverage ?? undefined,
+    szDecimals: szDecimals ?? undefined,
   });
 
   // Filter out specific validation error(s) from display (similar to ClosePositionView pattern)
@@ -1654,6 +1660,15 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
   const { insufficientBalanceErrors } = orderValidation;
   const hasInsufficientFundsError =
     hasInsufficientPayTokenBalance || insufficientBalanceErrors.length > 0;
+
+  // The "Insufficient funds to cover the trade" banner already states this
+  // condition, so the matching pay-token alert must not repeat it. The alert
+  // still blocks submission through `hasBlockingPayAlerts`.
+  const displayedPayAlertMessage =
+    hasInsufficientFundsError &&
+    blockingPayAlerts[0]?.key === AlertKeys.InsufficientPayTokenBalance
+      ? undefined
+      : blockingPayAlertMessage;
 
   // The banner above already states the insufficient-funds condition, so drop
   // only those messages here — any other blocking error stays visible.
@@ -2798,6 +2813,36 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
     navigation.goBack();
   }, [fromTokenDetails, navigation]);
 
+  // Add funds closes the sheet first: iOS would present Ramp from the bottom
+  // over a modal, so Ramp opens as a normal page once the sheet is gone.
+  const { goToBuy } = useRampNavigation();
+  const { gate: complianceGate } = useComplianceGate(
+    getSelectedAccountByScope('eip155:1')?.address,
+  );
+  const isAddFundsPendingRef = useRef(false);
+  const handleAddFundsPress = useCallback(() => {
+    isAddFundsPendingRef.current = true;
+  }, []);
+  const handleTradeSheetClosed = useCallback(() => {
+    handleTradeSheetClose();
+    if (isAddFundsPendingRef.current) {
+      isAddFundsPendingRef.current = false;
+      // Same compliance check as the other Perps add-funds entry points. The
+      // click is tracked inside the gate so blocked wallets do not emit it.
+      complianceGate(async () => {
+        track(MetaMetricsEvents.PERPS_UI_INTERACTION, {
+          [PERPS_EVENT_PROPERTY.INTERACTION_TYPE]:
+            PERPS_EVENT_VALUE.INTERACTION_TYPE.BUTTON_CLICKED,
+          [PERPS_EVENT_PROPERTY.BUTTON_CLICKED]:
+            PERPS_EVENT_VALUE.BUTTON_CLICKED.DEPOSIT,
+          [PERPS_EVENT_PROPERTY.BUTTON_LOCATION]:
+            PERPS_EVENT_VALUE.BUTTON_LOCATION.SCREEN,
+        });
+        await goToBuy();
+      }).catch(logRejection('addFunds'));
+    }
+  }, [complianceGate, goToBuy, handleTradeSheetClose, track]);
+
   const handleTradeSheetInteractive = useCallback(() => {
     completePerpsTradeSheetInteractiveTrace();
   }, []);
@@ -2932,12 +2977,21 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
             effectivePrice,
             orderLiquidation.distancePrice,
           );
+    // No funds to trade with: the submit button becomes an Add funds CTA.
+    // Wait for the live available-to-trade balance so it can't flash early,
+    // and never swap the button while an order is being placed.
+    const isAddFundsMode =
+      !isLoadingAccount &&
+      !isAvailableToTradeLoading &&
+      !isPlacingOrder &&
+      (spendableBalance === 0 || hasInsufficientFundsError);
     const submitDisabled =
-      isOrderSubmissionBlocked ||
-      isLoadingAccount ||
-      isLoadingMarketData ||
-      isMarketDataUnavailable ||
-      isFeesLoading;
+      !isAddFundsMode &&
+      (isOrderSubmissionBlocked ||
+        isLoadingAccount ||
+        isLoadingMarketData ||
+        isMarketDataUnavailable ||
+        isFeesLoading);
     const bottomSheetErrors = [
       ...(isMarketDataUnavailable && !isMarketDataLoading
         ? [
@@ -2963,13 +3017,13 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
             message: error,
           }))
         : []),
-      ...(hasBlockingPayAlerts && blockingPayAlertMessage
+      ...(hasBlockingPayAlerts && displayedPayAlertMessage
         ? [
             {
               key:
                 blockingPayAlerts[0]?.key ??
-                `pay-alert-${String(blockingPayAlertMessage)}`,
-              message: blockingPayAlertMessage,
+                `pay-alert-${String(displayedPayAlertMessage)}`,
+              message: displayedPayAlertMessage,
             },
           ]
         : []),
@@ -3019,7 +3073,7 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
     return (
       <>
         <PerpsTradeBottomSheet<PerpsTradeSheetScreen>
-          onClose={handleTradeSheetClose}
+          onClose={handleTradeSheetClosed}
           onOpen={handleTradeSheetOpen}
           onInteractive={handleTradeSheetInteractive}
           onCancelBeforeInteractive={handleTradeSheetCancelBeforeInteractive}
@@ -3077,9 +3131,6 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
                   !isAvailableToTradeLoading &&
                   spendableBalance === 0
                 }
-                amountWarningMessage={strings(
-                  'perps.order.validation.insufficient_funds_to_cover_trade',
-                )}
                 isInputFocused={isInputFocused}
                 isLimitPriceFocused={isLimitPriceFocused}
                 payWithName={payWithName}
@@ -3094,7 +3145,9 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
                 feeDiscountKind={rewardsState.feeDiscountKind}
                 isSubmitting={isPlacingOrder}
                 isSubmitDisabled={submitDisabled}
-                submitLabel={placeOrderLabel}
+                submitLabel={
+                  isAddFundsMode ? strings('perps.add_funds') : placeOrderLabel
+                }
                 errorMessages={bottomSheetErrors}
                 isAtOICap={isAtOICap}
                 showServiceInterruptionBanner={
@@ -3113,7 +3166,12 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
                 onLimitPricePresetPress={handleTradeSheetLimitPricePreset}
                 onLimitPriceDonePress={handleTradeSheetLimitPriceDone}
                 onPayWithPress={handlePayWithPress}
-                onSubmit={() => handlePlaceOrder()}
+                closesSheetOnSubmit={isAddFundsMode}
+                onSubmit={
+                  isAddFundsMode
+                    ? handleAddFundsPress
+                    : () => handlePlaceOrder()
+                }
               />
             ),
             leverage: (
@@ -3517,7 +3575,7 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
               variant={ButtonVariant.Secondary}
               size={ButtonSizeRNDesignSystem.Lg}
               onPress={() => handlePercentagePress(0.25)}
-              twClassName="flex-1 min-w-0 h-12 rounded-xl"
+              className="h-12 min-w-0 flex-1 rounded-xl"
             >
               25%
             </Button>
@@ -3526,7 +3584,7 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
               variant={ButtonVariant.Secondary}
               size={ButtonSizeRNDesignSystem.Lg}
               onPress={() => handlePercentagePress(0.5)}
-              twClassName="flex-1 min-w-0 h-12 rounded-xl"
+              className="h-12 min-w-0 flex-1 rounded-xl"
             >
               50%
             </Button>
@@ -3535,7 +3593,7 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
               variant={ButtonVariant.Secondary}
               size={ButtonSizeRNDesignSystem.Lg}
               onPress={handleMaxPress}
-              twClassName="flex-1 min-w-0 h-12 rounded-xl"
+              className="h-12 min-w-0 flex-1 rounded-xl"
             >
               {strings('perps.deposit.max_button')}
             </Button>
@@ -3544,7 +3602,7 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
               variant={ButtonVariant.Secondary}
               size={ButtonSizeRNDesignSystem.Lg}
               onPress={handleDonePress}
-              twClassName="flex-1 min-w-0 h-12 rounded-xl"
+              className="h-12 min-w-0 flex-1 rounded-xl"
             >
               {strings('perps.deposit.done_button')}
             </Button>
@@ -3561,7 +3619,7 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
       )}
       {/* OI Cap Warning - Shows when market is at capacity */}
       {!isInputFocused && isAtOICap && (
-        <Box twClassName="px-4 mb-4">
+        <Box className="mb-4 px-4">
           <PerpsOICapWarning symbol={orderForm.asset} variant="banner" />
         </Box>
       )}
@@ -3577,7 +3635,7 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
             notionalUsd={orderForm.amount}
             twClassName="mb-3"
           />
-          <Box twClassName="-mx-4 mb-3 border-t border-muted" />
+          <Box className="-mx-4 mb-3 border-t border-muted" />
 
           {footerErrors.length > 0 &&
             !isLoadingMarketData &&
@@ -3595,10 +3653,10 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
               </View>
             )}
 
-          {hasBlockingPayAlerts && !!blockingPayAlertMessage && (
+          {hasBlockingPayAlerts && !!displayedPayAlertMessage && (
             <View style={styles.validationContainer}>
               <Text variant={TextVariant.BodySm} color={TextColor.ErrorDefault}>
-                {blockingPayAlertMessage}
+                {displayedPayAlertMessage}
               </Text>
             </View>
           )}

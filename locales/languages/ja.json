@@ -733,7 +733,7 @@
     "rewards": "報酬",
     "trending": "閲覧",
     "money": "マネー",
-    "social": "社会"
+    "social": "交流"
   },
   "drawer": {
     "send_button": "送信",
@@ -3491,7 +3491,7 @@
       "gainers": "上昇銘柄",
       "losers": "下落銘柄",
       "recently_added": "最近追加された市場",
-      "social_feed": "社会",
+      "social_feed": "交流",
       "live_trades": "ライブトレード",
       "live_trades_subtitle": "Top traders latest moves",
       "win_rate": "勝率",
@@ -3936,7 +3936,6 @@
       "unavailable": "現在利用できるマーケットはありません。"
     },
     "home_categories": {
-      "title": "カテゴリー",
       "politics": "政治",
       "sports": "スポーツ"
     },
@@ -10628,8 +10627,7 @@
       "perps_withdraw": "出金",
       "predict_deposit": "予測資金を追加",
       "predict_withdraw": "出金",
-      "money_account_deposit_header": "MetaMask Moneyに追加",
-      "money_account_send": "送金"
+      "money_account_deposit_header": "MetaMask Moneyに追加"
     },
     "sub_title": {
       "permit": "このサイトがトークンの使用許可を求めています。",
@@ -10786,7 +10784,6 @@
     "deposit_edit_amount_done": "資金を追加",
     "deposit_edit_amount_convert_token": "{{symbol}}を交換",
     "deposit_edit_amount_predict_withdraw": "出金",
-    "deposit_edit_amount_money_account_send": "送金",
     "deposit_edit_amount_musd_conversion": "mUSDに変換",
     "preparing_order": "注文を準備しています"
   },
@@ -13648,7 +13645,7 @@
       "macro": "マクロ",
       "regulatory": "規制",
       "technical": "技術",
-      "social": "社会",
+      "social": "交流",
       "other": "その他"
     }
   },

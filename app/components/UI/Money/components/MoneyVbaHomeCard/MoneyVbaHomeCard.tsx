@@ -13,6 +13,7 @@ import {
   TextColor,
   TextVariant,
 } from '@metamask/design-system-react-native';
+import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { strings } from '../../../../../../locales/i18n';
 import { METAMASK_SUPPORT_URL } from '../../../../../constants/urls';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
@@ -44,6 +45,7 @@ import {
   MONEY_URLS,
   SCREEN_NAMES,
 } from '../../constants/moneyEvents';
+import MarketingMomentTitle from '../../../MarketingMomentTitle';
 import {
   MONEY_VBA_HOME_CARD_CONFIG,
   type MoneyVbaHomeCardVariant,
@@ -75,9 +77,11 @@ const HERO_GRADIENT_ANGLE = 224;
 /**
  * VBA identity-status card on Money home. Renders every card variant
  * (get_started, identity_verified, account_is_ready, kyc_pending,
- * finish_verification, kyc_decision, kyc_retry). Per-variant differences —
- * copy, analytics names, CTA treatment, hero art, and optional Rive hero —
- * live in {@link MONEY_VBA_HOME_CARD_CONFIG}.
+ * finish_verification, kyc_decision, kyc_retry). Every title uses
+ * {@link MarketingMomentTitle} at DisplayMd so Grotzec locales get the hero
+ * face and other locales fall back. Remaining per-variant differences — copy,
+ * analytics names, CTA treatment, hero art, and optional Rive hero — live in
+ * {@link MONEY_VBA_HOME_CARD_CONFIG}.
  *
  * The card variant is chosen by {@link useVbaHomeCard}. The CTA hydrates while
  * this card remains visible, then opens the resolved onboarding destination.
@@ -99,6 +103,7 @@ const MoneyVbaHomeCard = ({
   /** Called when the CTA starts and stops resolving its destination. */
   onRoutingChange?: (isRouting: boolean) => void;
 }) => {
+  const tw = useTailwind();
   const config = MONEY_VBA_HOME_CARD_CONFIG[variant];
   const testIds = MONEY_VBA_HOME_CARD_TEST_IDS[variant];
   const navigation = useNavigation<AppNavigationProp>();
@@ -299,7 +304,7 @@ const MoneyVbaHomeCard = ({
     <ButtonBase
       size={ButtonBaseSize.Lg}
       isFullWidth
-      twClassName={cta.className}
+      className={cta.className}
       textClassName={() => cta.textClassName}
       isLoading={isRouting}
       onPress={handleCtaPress}
@@ -312,7 +317,7 @@ const MoneyVbaHomeCard = ({
   return (
     <Box
       testID={testIds.CONTAINER}
-      twClassName="mx-4 mt-2 rounded-2xl bg-muted p-4"
+      className="mx-4 mt-2 rounded-2xl bg-muted p-4"
     >
       <LinearGradient
         colors={HERO_GRADIENT_COLORS}
@@ -337,15 +342,17 @@ const MoneyVbaHomeCard = ({
           />
         )}
       </LinearGradient>
-      <Box twClassName="gap-1 py-4">
-        <Text
-          variant={TextVariant.HeadingLg}
-          fontWeight={FontWeight.Bold}
+      <Box className="gap-1 py-4">
+        <MarketingMomentTitle
+          variant={TextVariant.DisplayMd}
           color={TextColor.TextDefault}
+          // `style` wins over `twClassName` inside MarketingMomentTitle.
+          // These classes match the StepperCard title line box.
+          style={tw.style('leading-[32px] tracking-[0px] py-0 mb-0')}
           testID={testIds.TITLE}
         >
           {strings(`${config.i18nPrefix}.title`)}
-        </Text>
+        </MarketingMomentTitle>
         <Text
           variant={TextVariant.BodyMd}
           fontWeight={FontWeight.Medium}
@@ -356,20 +363,20 @@ const MoneyVbaHomeCard = ({
         </Text>
       </Box>
       {config.isDismissible ? (
-        <Box twClassName="flex-row gap-3">
-          <Box twClassName="flex-1">
+        <Box className="flex-row gap-3">
+          <Box className="flex-1">
             <ButtonBase
               size={ButtonBaseSize.Lg}
               isFullWidth
-              twClassName="bg-muted"
-              textProps={{ twClassName: 'text-default' }}
+              className="bg-muted"
+              textProps={{ className: 'text-default' }}
               onPress={handleDismissPress}
               testID={testIds.DISMISS_BUTTON}
             >
               {strings(`${config.i18nPrefix}.dismiss`)}
             </ButtonBase>
           </Box>
-          <Box twClassName="flex-1">{ctaButton}</Box>
+          <Box className="flex-1">{ctaButton}</Box>
         </Box>
       ) : (
         ctaButton

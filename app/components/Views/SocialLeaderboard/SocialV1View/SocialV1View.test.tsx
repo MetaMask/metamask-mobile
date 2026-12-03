@@ -196,6 +196,7 @@ jest.mock('../analytics', () => {
     ...events,
     ...socialEvents,
     useSocialLeaderboardAnalytics: () => ({ track: mockTrack }),
+    useTrackSocialActionBlocked: () => jest.fn(),
     useSocialFeedInteractions: () => mockFeedInteractions,
     useSocialInteraction: () => mockTrack,
     useSocialScreenAnalytics: () => mockTrack,
@@ -936,6 +937,7 @@ describe('SocialV1View', () => {
     expect(mockOpenComposer).toHaveBeenCalledWith({
       composerEntry: 'social_feed',
       analyticsSource: 'home_banner',
+      postTrigger: 'feed_post_button',
     });
   });
 
@@ -947,6 +949,7 @@ describe('SocialV1View', () => {
     expect(mockOpenComposer).toHaveBeenCalledWith({
       composerEntry: 'social_feed',
       analyticsSource: undefined,
+      postTrigger: 'feed_post_button',
     });
   });
 
