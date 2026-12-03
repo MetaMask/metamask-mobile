@@ -18,9 +18,8 @@ independent of those helpers; expose structured data/errors and controller comma
 
 - Trust first-party API response contracts. Runtime snapshot checks protect stored versions only. Never add generic transaction retries.
 - Keep plural Collectibles feature names and neutral PackPartner vendor names.
-- Direct API keys are temporary pending the proxy: `PACK_PARTNER_DEVNET_API_KEY` is local development/devnet only. Never add a mainnet key or put it in CI/shared/release builds; keep the HTTP-client guard for explicit options too. Remove the workaround once proxy authentication is configured.
 - Never commit private endpoints/keys or a filesystem dependency on a local Snap.
-  Signing and the operation journal arrive in the controller change.
+  The Snap owns signing guards; the API owns durable receipts.
 - No QuickBuy integration. Future UI disables purchases with insufficient USDC
   until MetaMask Pay supports Solana.
 - Enforce [the index-file policy](README.md#module-boundary): within Collectibles,
