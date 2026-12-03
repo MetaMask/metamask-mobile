@@ -20,7 +20,9 @@ jest.mock('../../../Money/components/VbaModuleAnimation', () => {
 
 const mockUseReduceMotionState = jest.mocked(useReduceMotionState);
 
-const TITLE_LINES = strings('virtual_bank_account.splash.title').split('\n');
+const TITLE_LINES: string[] = strings(
+  'virtual_bank_account.splash.title',
+).split('\n');
 
 const renderSplash = (props: Partial<React.ComponentProps<typeof VbaSplash>>) =>
   render(
