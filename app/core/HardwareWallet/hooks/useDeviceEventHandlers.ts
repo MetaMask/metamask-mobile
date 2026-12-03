@@ -1,6 +1,5 @@
 import { useCallback } from 'react';
 import {
-  HardwareWalletError,
   ErrorCode,
   HardwareWalletType,
   HardwareWalletConnectionState,
@@ -65,16 +64,11 @@ export const useDeviceEventHandlers = ({
 
   const handleError = useCallback(
     (error: unknown) => {
-      let hwError: HardwareWalletError;
-
-      if (error instanceof HardwareWalletError) {
-        hwError = error;
-      } else {
-        hwError = parseErrorByType(
-          error,
-          walletType ?? refs.adapterRef.current?.walletType,
-        );
-      }
+      const hwError = parseErrorByType(
+        error,
+        walletType ?? refs.adapterRef.current?.walletType,
+        { isSigning: refs.pendingOperationWalletTypeRef.current !== null },
+      );
 
       updateConnectionState({
         status: ConnectionStatus.ErrorState,

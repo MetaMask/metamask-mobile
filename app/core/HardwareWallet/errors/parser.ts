@@ -3,13 +3,41 @@ import {
   HardwareWalletError,
   LEDGER_ERROR_MAPPINGS,
   HardwareWalletType,
+  Category,
+  Severity,
   getDmkErrorFromTag,
   DMK_MESSAGE_PATTERNS,
 } from '@metamask/hw-wallet-sdk';
 import { add0x } from '@metamask/utils';
 import { LedgerCommunicationErrors } from '../../Ledger/ledgerErrors';
+import { strings } from '../../../../locales/i18n';
 import { createHardwareWalletError } from './factory';
 import { ERROR_NAME_MAPPINGS } from './mappings';
+import { getHardwareWalletTypeName } from '../helpers';
+
+/** What the caller knows about the flow an error came from. */
+export interface ParseErrorContext {
+  /** A signing operation is pending: the user picked a device for one specific account. */
+  isSigning?: boolean;
+}
+
+/**
+ * Wrong device for the account being signed: the user picked a Ledger other
+ * than the one bound to the keyring.
+ */
+const createWrongSigningDeviceError = (): HardwareWalletError =>
+  new HardwareWalletError(
+    'A different Ledger than the one bound to the signing account',
+    {
+      code: ErrorCode.DeviceUsedElsewhere,
+      severity: Severity.Err,
+      category: Category.DeviceState,
+      userMessage: strings('hardware_wallet.errors.wrong_device_signing', {
+        device: getHardwareWalletTypeName(HardwareWalletType.Ledger),
+      }),
+      metadata: { walletType: HardwareWalletType.Ledger },
+    },
+  );
 
 const USER_REJECTED_STATUS_CODE = Object.entries(LEDGER_ERROR_MAPPINGS).find(
   ([_, mapping]) => mapping.code === ErrorCode.UserRejected,
@@ -408,13 +436,24 @@ function parseErrorByMessage(
  *
  * @param error - The error to parse
  * @param walletType - The type of hardware wallet
+ * @param context - What the caller knows about the flow; see {@link ParseErrorContext}
  * @returns A structured HardwareWalletError
  */
 export function parseErrorByType(
   error: unknown,
   walletType?: HardwareWalletType | null,
+  context?: ParseErrorContext,
 ): HardwareWalletError {
   if (error instanceof HardwareWalletError) {
+    // While signing, the user picked a Ledger for one specific account, so
+    // the keyring's rebind rejection is the wrong device for that account,
+    // not a second connected Ledger.
+    if (
+      context?.isSigning &&
+      error.code === ErrorCode.DeviceMultipleConnected
+    ) {
+      return createWrongSigningDeviceError();
+    }
     return error;
   }
 

@@ -35,6 +35,56 @@ describe('parseErrorByType', () => {
 
       expect(result).toBe(existingError);
     });
+
+    it('reports a Ledger rebind rejection as the wrong device while signing', () => {
+      const rebindError = new HardwareWalletError(
+        'A different Ledger is already bound; multi-device is not supported',
+        {
+          code: ErrorCode.DeviceMultipleConnected,
+          severity: Severity.Err,
+          category: Category.DeviceState,
+          userMessage: 'Ledger already connected',
+        },
+      );
+
+      const result = parseErrorByType(rebindError, walletType, {
+        isSigning: true,
+      });
+
+      expect(result).toMatchObject({
+        code: ErrorCode.DeviceUsedElsewhere,
+        userMessage: expect.stringMatching(
+          /^hardware_wallet\.errors\.wrong_device_signing\b/,
+        ),
+      });
+    });
+
+    it('keeps a Ledger rebind rejection unchanged outside signing', () => {
+      const rebindError = new HardwareWalletError('rebind', {
+        code: ErrorCode.DeviceMultipleConnected,
+        severity: Severity.Err,
+        category: Category.DeviceState,
+        userMessage: 'Ledger already connected',
+      });
+
+      expect(parseErrorByType(rebindError, walletType)).toBe(rebindError);
+      expect(
+        parseErrorByType(rebindError, walletType, { isSigning: false }),
+      ).toBe(rebindError);
+    });
+
+    it('keeps other codes unchanged while signing', () => {
+      const existingError = new HardwareWalletError('Test error', {
+        code: ErrorCode.DeviceDisconnected,
+        severity: Severity.Err,
+        category: Category.Connection,
+        userMessage: 'Device disconnected',
+      });
+
+      expect(
+        parseErrorByType(existingError, walletType, { isSigning: true }),
+      ).toBe(existingError);
+    });
   });
 
   describe('when error has explicit ErrorCode', () => {

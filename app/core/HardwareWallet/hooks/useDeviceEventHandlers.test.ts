@@ -16,6 +16,22 @@ import {
   HardwareWalletStateSetters,
 } from './useHardwareWalletStateManager';
 
+jest.mock('../../../../locales/i18n', () => ({
+  strings: jest.fn((key: string) => key),
+}));
+
+/** What the connect pre-check and the keyring rebind guards throw. */
+const createRebindError = () =>
+  new HardwareWalletError(
+    'A different Ledger is already bound; multi-device is not supported',
+    {
+      code: ErrorCode.DeviceMultipleConnected,
+      severity: Severity.Err,
+      category: Category.DeviceState,
+      userMessage: 'Ledger already connected',
+    },
+  );
+
 describe('useDeviceEventHandlers', () => {
   let mockRefs: HardwareWalletRefs;
   let mockSetters: HardwareWalletStateSetters;
@@ -177,6 +193,59 @@ describe('useDeviceEventHandlers', () => {
       });
 
       expect(mockRefs.isConnectingRef.current).toBe(false);
+    });
+
+    it('reports the Ledger rebind rejection as the wrong device while a signing operation is pending', () => {
+      mockRefs.pendingOperationWalletTypeRef.current =
+        HardwareWalletType.Ledger;
+      const { result } = createHook();
+
+      act(() => {
+        result.current.handleError(createRebindError());
+      });
+
+      expect(lastConnectionState.status).toBe(ConnectionStatus.ErrorState);
+      if (lastConnectionState.status === ConnectionStatus.ErrorState) {
+        expect(lastConnectionState.error).toMatchObject({
+          code: ErrorCode.DeviceUsedElsewhere,
+          userMessage: expect.stringMatching(
+            /^hardware_wallet\.errors\.wrong_device_signing\b/,
+          ),
+        });
+      }
+    });
+
+    it('keeps the Ledger rebind rejection outside a signing operation', () => {
+      const { result } = createHook();
+      const rebindError = createRebindError();
+
+      act(() => {
+        result.current.handleError(rebindError);
+      });
+
+      if (lastConnectionState.status === ConnectionStatus.ErrorState) {
+        expect(lastConnectionState.error).toBe(rebindError);
+      }
+    });
+
+    it('keeps other errors untouched while a signing operation is pending', () => {
+      mockRefs.pendingOperationWalletTypeRef.current =
+        HardwareWalletType.Ledger;
+      const { result } = createHook();
+      const disconnectedError = new HardwareWalletError('Disconnected', {
+        code: ErrorCode.DeviceDisconnected,
+        severity: Severity.Err,
+        category: Category.Connection,
+        userMessage: 'Ledger disconnected',
+      });
+
+      act(() => {
+        result.current.handleError(disconnectedError);
+      });
+
+      if (lastConnectionState.status === ConnectionStatus.ErrorState) {
+        expect(lastConnectionState.error).toBe(disconnectedError);
+      }
     });
   });
 
