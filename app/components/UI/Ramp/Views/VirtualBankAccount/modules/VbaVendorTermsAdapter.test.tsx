@@ -12,11 +12,11 @@ const mockAcceptDisclaimers = jest.fn();
 
 jest.mock('@react-navigation/native', () => ({
   ...jest.requireActual('@react-navigation/native'),
-  useNavigation: () => ({ goBack: jest.fn() }),
+  useNavigation: (): { goBack: jest.Mock } => ({ goBack: jest.fn() }),
 }));
 
 jest.mock('../hooks/useVbaOnboardingRouting', () => ({
-  useOpenVbaOnboarding: () => mockAdvance,
+  useOpenVbaOnboarding: (): typeof mockAdvance => mockAdvance,
 }));
 
 jest.mock('../../../../../../core/Engine', () => ({

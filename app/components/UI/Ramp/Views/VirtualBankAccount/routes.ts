@@ -26,7 +26,7 @@ export const VbaOnboardingRoutes = {
 // React Navigation param lists must remain type aliases for strict route keys.
 // eslint-disable-next-line @typescript-eslint/consistent-type-definitions
 export type VbaOnboardingParamList = {
-  VbaSplash: undefined;
+  [VbaOnboardingRoutes.SPLASH]: undefined;
   VbaVendorTerms: undefined;
   VbaOnboardingLoading: { source?: string } | undefined;
   VbaEmail: undefined;

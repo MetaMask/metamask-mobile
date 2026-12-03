@@ -113,7 +113,10 @@ const SPINNER_PROPS = {
  * Fade and rise for one step of the stagger. `scale` also grows the title
  * lines slightly as they land.
  */
-const useRiseStyle = (progress: SharedValue<number>, scale = false) =>
+const useRiseStyle = (
+  progress: SharedValue<number>,
+  scale = false,
+): ReturnType<typeof useAnimatedStyle> =>
   useAnimatedStyle(() => ({
     opacity: progress.value,
     transform: [
@@ -147,7 +150,7 @@ const VbaSplash = ({
   onGetStarted,
   onNotNow,
   isLoading = false,
-}: VbaSplashProps) => {
+}: VbaSplashProps): React.JSX.Element => {
   const insets = useSafeAreaInsets();
   const { height: screenHeight } = useWindowDimensions();
   const reduceMotion = useReduceMotionState();
@@ -178,7 +181,7 @@ const VbaSplash = ({
       artworkIn.value = 1;
       return undefined;
     }
-    const text = (delay: number) =>
+    const text = (delay: number): number =>
       withDelay(
         delay,
         withTiming(1, { duration: TEXT_DURATION_MS, easing: TEXT_EASING }),
@@ -194,7 +197,7 @@ const VbaSplash = ({
         easing: ARTWORK_EASING,
       }),
     );
-    return () => {
+    return (): void => {
       cancelAnimation(titleLineOneIn);
       cancelAnimation(titleLineTwoIn);
       cancelAnimation(descriptionIn);

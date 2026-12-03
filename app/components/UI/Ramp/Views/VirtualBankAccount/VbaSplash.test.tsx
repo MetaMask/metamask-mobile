@@ -1,5 +1,9 @@
 import React from 'react';
-import { fireEvent, render } from '@testing-library/react-native';
+import {
+  fireEvent,
+  render,
+  type RenderResult,
+} from '@testing-library/react-native';
 import VbaSplash from './VbaSplash';
 import { VbaSplashSelectorsIDs } from './VbaSplash.testIds';
 import { VBA_SPLASH_THEME } from './vbaSplashTheme';
@@ -10,7 +14,7 @@ jest.mock('../../../Money/hooks/useReduceMotion');
 jest.mock('../../../Money/components/VbaModuleAnimation', () => {
   const { View } = jest.requireActual('react-native');
   const ReactActual = jest.requireActual('react');
-  const MockAnimation = (props: Record<string, unknown>) =>
+  const MockAnimation = (props: Record<string, unknown>): React.ReactElement =>
     ReactActual.createElement(View, {
       testID: 'mock-vba-module-animation',
       ...props,
@@ -24,7 +28,9 @@ const TITLE_LINES: string[] = strings(
   'virtual_bank_account.splash.title',
 ).split('\n');
 
-const renderSplash = (props: Partial<React.ComponentProps<typeof VbaSplash>>) =>
+const renderSplash = (
+  props: Partial<React.ComponentProps<typeof VbaSplash>>,
+): RenderResult =>
   render(
     <VbaSplash onGetStarted={jest.fn()} onNotNow={jest.fn()} {...props} />,
   );

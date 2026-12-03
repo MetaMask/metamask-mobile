@@ -12,7 +12,7 @@ import { VBA_CUF_END_REASON } from '../vbaCufTags';
  * loading screen, for example from the Money home card, which resolves status
  * in place and only then navigates.
  */
-const VbaSplashAdapter = () => {
+const VbaSplashAdapter = (): React.JSX.Element => {
   const navigation = useNavigation<AppNavigationProp>();
 
   const handleGetStarted = useCallback(() => {

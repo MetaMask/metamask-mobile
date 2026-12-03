@@ -13,8 +13,8 @@ const mockGoBack = jest.fn();
 
 jest.mock('@react-navigation/native', () => ({
   ...jest.requireActual('@react-navigation/native'),
-  useNavigation: () => ({ goBack: mockGoBack }),
-  useIsFocused: () => true,
+  useNavigation: (): { goBack: jest.Mock } => ({ goBack: mockGoBack }),
+  useIsFocused: (): boolean => true,
 }));
 
 jest.mock('../hooks/useVbaOnboardingRouting', () => ({
@@ -22,8 +22,8 @@ jest.mock('../hooks/useVbaOnboardingRouting', () => ({
 }));
 jest.mock('../vbaCufTrace', () => ({ endVbaCufJourney: jest.fn() }));
 jest.mock('../../../../Money/hooks/useReduceMotion', () => ({
-  useReduceMotion: () => false,
-  useReduceMotionState: () => false,
+  useReduceMotion: (): boolean => false,
+  useReduceMotionState: (): boolean => false,
 }));
 
 describe('VbaSplashAdapter', () => {
