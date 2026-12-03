@@ -8,7 +8,10 @@ import { useTailwind } from '@metamask/design-system-twrnc-preset';
 
 import HeaderBaseGlass from '../HeaderBaseGlass';
 
-export type BottomSheetHeaderGlassProps = BottomSheetHeaderProps & {
+export type BottomSheetHeaderGlassProps = Omit<
+  BottomSheetHeaderProps,
+  'twClassName'
+> & {
   /**
    * The screen's flag. On, back and close render in glass capsules; off, it is
    * the plain MMDS `BottomSheetHeader`.
@@ -30,7 +33,6 @@ const BottomSheetHeaderGlass = ({
   closeButtonProps,
   style,
   className,
-  twClassName,
   ...props
 }: BottomSheetHeaderGlassProps) => {
   const tw = useTailwind();
@@ -44,9 +46,7 @@ const BottomSheetHeaderGlass = ({
         onClose={onClose}
         closeButtonProps={closeButtonProps}
         style={style}
-        className={
-          [twClassName, className].filter(Boolean).join(' ') || undefined
-        }
+        className={className}
       />
     );
   }
@@ -55,7 +55,7 @@ const BottomSheetHeaderGlass = ({
     <HeaderBaseGlass
       {...props}
       isFloating={false}
-      style={[tw.style('px-4', twClassName, className), style]}
+      style={[tw.style('px-4', className), style]}
       startButtonIconProps={
         onBack
           ? {
