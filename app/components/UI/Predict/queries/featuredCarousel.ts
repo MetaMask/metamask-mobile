@@ -1,6 +1,7 @@
 import { queryOptions } from '@tanstack/react-query';
 import Engine from '../../../../core/Engine';
 import type { PredictMarket } from '../types';
+import { shouldRetryPredictQuery } from './retry';
 
 /**
  * Query key factory for Predict featured carousel queries.
@@ -22,4 +23,5 @@ export const predictFeaturedCarouselOptions = () =>
       return controller.getCarouselMarkets();
     },
     staleTime: 10_000,
+    retry: shouldRetryPredictQuery,
   });
