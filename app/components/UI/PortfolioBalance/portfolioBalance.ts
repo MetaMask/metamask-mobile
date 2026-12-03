@@ -1,4 +1,10 @@
-export type PortfolioSliceStatus = 'loading' | 'ready' | 'error' | 'ineligible';
+export type PortfolioSliceStatus =
+  | 'loading'
+  | 'ready'
+  /** A real value where part of the source could not be read. */
+  | 'partial'
+  | 'error'
+  | 'ineligible';
 
 export interface PortfolioSlice {
   status: PortfolioSliceStatus;
@@ -74,7 +80,9 @@ export const rememberPortfolioTotal = (
 
 /**
  * Sum perps, predictions, DeFi, and money. An ineligible product is skipped.
- * An errored product is skipped so one failure does not hide the rest.
+ * An errored product is skipped so one failure does not hide the rest. A
+ * partial product contributes its value: the money on the parts that did
+ * report is real.
  */
 export const nonTokenContribution = (
   slices: Partial<Record<NonTokenSliceKey, PortfolioSlice>>,
@@ -91,7 +99,10 @@ export const nonTokenContribution = (
       isLoading = true;
       continue;
     }
-    if (slice.status === 'ready' && Number.isFinite(slice.valueFiat)) {
+    if (
+      (slice.status === 'ready' || slice.status === 'partial') &&
+      Number.isFinite(slice.valueFiat)
+    ) {
       totalFiat += slice.valueFiat;
     }
   }

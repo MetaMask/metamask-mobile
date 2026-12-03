@@ -61,11 +61,10 @@ describe('usePredictSlice', () => {
     });
   });
 
-  it('keeps a ready zero value ready', () => {
+  it('keeps a zero value hidden as ineligible', () => {
     const slice = renderSlice({ status: 'ready', valueUsd: 0 });
 
-    expect(slice.status).toBe('ready');
-    expect(slice.valueFiat).toBe(0);
+    expect(slice).toMatchObject({ status: 'ineligible', isVisible: false });
   });
 
   it.each([
@@ -171,14 +170,46 @@ describe('usePredictSlice', () => {
       });
     });
 
+    it('still shows a balance when the Polymarket edge blocks the region', () => {
+      const slice = renderSlice(
+        { status: 'ready', valueUsd: 25 },
+        { isEdgeBlocked: true },
+      );
+
+      expect(slice).toMatchObject({
+        status: 'ready',
+        valueFiat: 50,
+        isVisible: true,
+      });
+    });
+
+    it('shows a partial balance when positions could not be read', () => {
+      const slice = renderSlice(
+        { status: 'partial', valueUsd: 25 },
+        { isEdgeBlocked: true },
+      );
+
+      expect(slice).toMatchObject({
+        status: 'partial',
+        valueFiat: 50,
+        isVisible: true,
+      });
+    });
+
     it('treats a failed read as ineligible when Polymarket is edge blocked', () => {
       const slice = renderSlice({ status: 'error' }, { isEdgeBlocked: true });
 
       expect(slice).toMatchObject({ status: 'ineligible', isVisible: false });
     });
 
-    it('keeps a failed read as an error when the user is only ineligible', () => {
+    it('hides a failed read for an ineligible user instead of showing an error row', () => {
       const slice = renderSlice({ status: 'error' }, { isIneligible: true });
+
+      expect(slice).toMatchObject({ status: 'ineligible', isVisible: false });
+    });
+
+    it('keeps a failed read as an error for an eligible user', () => {
+      const slice = renderSlice({ status: 'error' });
 
       expect(slice).toMatchObject({ status: 'error', isVisible: true });
     });

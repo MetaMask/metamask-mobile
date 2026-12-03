@@ -14,6 +14,8 @@ const givenPortfolio = (overrides: Partial<PredictPortfolioModel>) =>
     portfolioValue: 0,
     isLoading: false,
     error: null,
+    openPositionsError: null,
+    claimablePositionsError: null,
     ...overrides,
   } as PredictPortfolioModel);
 
@@ -44,6 +46,42 @@ describe('legacy usePredictPortfolioValue', () => {
     );
 
     expect(result.current).toEqual({ status: 'ready', valueUsd: 1234.5678 });
+  });
+
+  it('keeps the balance and reports partial when open positions fail', () => {
+    givenPortfolio({
+      portfolioValue: 60,
+      openPositionsError: new Error('Failed to get positions'),
+    });
+
+    const { result } = renderHook(() =>
+      usePredictPortfolioValue({ enabled: true }),
+    );
+
+    expect(result.current).toEqual({ status: 'partial', valueUsd: 60 });
+  });
+
+  it('reports partial when only the claimable positions read fails', () => {
+    givenPortfolio({
+      portfolioValue: 60,
+      claimablePositionsError: new Error('Failed to get positions'),
+    });
+
+    const { result } = renderHook(() =>
+      usePredictPortfolioValue({ enabled: true }),
+    );
+
+    expect(result.current).toEqual({ status: 'partial', valueUsd: 60 });
+  });
+
+  it('remains an error when the balance itself fails, even if positions load', () => {
+    givenPortfolio({ portfolioValue: 0, error: new Error('balance failed') });
+
+    const { result } = renderHook(() =>
+      usePredictPortfolioValue({ enabled: true }),
+    );
+
+    expect(result.current).toEqual({ status: 'error' });
   });
 
   it.each([

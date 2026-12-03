@@ -207,6 +207,10 @@ import {
   POLYMARKET_READ_TIMEOUT_MS,
   isExpectedPolymarketRequestAbort,
 } from './fetchWithTimeout';
+import {
+  isPolymarketEdgeBlocked,
+  isPolymarketEdgeBlockedError,
+} from './edgeBlock';
 
 /** Page size for Data API v2 paginated reads (positions). */
 const PREDICT_POSITIONS_PAGE_SIZE = 100;
@@ -3661,6 +3665,44 @@ export class PolymarketProvider implements PredictProvider {
     );
   }
 
+  /**
+   * The activity probe that decides between the legacy Safe and the deposit
+   * wallet. An edge block (or a block that lapsed mid-check) means the answer
+   * is unknowable, not that the account has no history, so `undefined` is
+   * returned and the caller falls through to the deposit-wallet branch.
+   *
+   * This matters because `getBalance` sits on top of this method: throwing here
+   * made the on-chain balance unreadable in a blocked region, which hid a
+   * user's funds from the homepage instead of showing them.
+   *
+   * @param params - The legacy Safe address to probe.
+   * @returns Whether the account has activity, or `undefined` if unknowable.
+   */
+  async #hasPolymarketActivityForAccountState({
+    address,
+  }: {
+    address: string;
+  }): Promise<boolean | undefined> {
+    try {
+      return await this.#hasPolymarketActivity({ address });
+    } catch (error) {
+      if (
+        isPolymarketEdgeBlockedError(error) ||
+        isPolymarketEdgeBlocked() ||
+        isExpectedPolymarketRequestAbort(error)
+      ) {
+        DevLogger.log(
+          'PolymarketProvider: account activity probe skipped, Polymarket unreachable',
+          {
+            error: error instanceof Error ? error.message : 'Unknown error',
+          },
+        );
+        return undefined;
+      }
+      throw error;
+    }
+  }
+
   public async getAccountState(
     params: GetAccountStateParams,
   ): Promise<AccountState> {
@@ -3699,7 +3741,7 @@ export class PolymarketProvider implements PredictProvider {
       );
 
       if (legacySafeIsDeployed) {
-        const hasActivity = await this.#hasPolymarketActivity({
+        const hasActivity = await this.#hasPolymarketActivityForAccountState({
           address: legacySafeAddress,
         });
 

@@ -1,5 +1,7 @@
 import {
   PolymarketEdgeBlockedError,
+  POLYMARKET_EDGE_BLOCK_TTL_MS,
+  clearPolymarketEdgeBlocked,
   isPolymarketEdgeBlockResponse,
   isPolymarketEdgeBlocked,
   isPolymarketEdgeBlockedError,
@@ -76,6 +78,58 @@ describe('edgeBlock', () => {
       markPolymarketEdgeBlocked();
 
       expect(listener).not.toHaveBeenCalled();
+    });
+
+    it('lapses after the TTL so leaving the region recovers', () => {
+      jest.useFakeTimers();
+      const listener = jest.fn();
+      subscribePolymarketEdgeBlocked(listener);
+
+      markPolymarketEdgeBlocked();
+      expect(isPolymarketEdgeBlocked()).toBe(true);
+
+      jest.advanceTimersByTime(POLYMARKET_EDGE_BLOCK_TTL_MS);
+
+      expect(isPolymarketEdgeBlocked()).toBe(false);
+      // The lapse must notify, or a mounted hook would keep rendering true.
+      expect(listener).toHaveBeenCalledTimes(2);
+
+      jest.useRealTimers();
+    });
+
+    it('re-latches after a lapse', () => {
+      jest.useFakeTimers();
+      markPolymarketEdgeBlocked();
+      jest.advanceTimersByTime(POLYMARKET_EDGE_BLOCK_TTL_MS);
+      expect(isPolymarketEdgeBlocked()).toBe(false);
+
+      markPolymarketEdgeBlocked();
+
+      expect(isPolymarketEdgeBlocked()).toBe(true);
+      jest.useRealTimers();
+    });
+
+    it('does not extend the TTL on a repeated latch', () => {
+      jest.useFakeTimers();
+      markPolymarketEdgeBlocked();
+
+      jest.advanceTimersByTime(POLYMARKET_EDGE_BLOCK_TTL_MS - 1_000);
+      markPolymarketEdgeBlocked();
+      jest.advanceTimersByTime(1_000);
+
+      expect(isPolymarketEdgeBlocked()).toBe(false);
+      jest.useRealTimers();
+    });
+
+    it('clears immediately on an explicit clear and notifies', () => {
+      const listener = jest.fn();
+      subscribePolymarketEdgeBlocked(listener);
+      markPolymarketEdgeBlocked();
+
+      clearPolymarketEdgeBlocked();
+
+      expect(isPolymarketEdgeBlocked()).toBe(false);
+      expect(listener).toHaveBeenCalledTimes(2);
     });
   });
 });

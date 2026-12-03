@@ -87,6 +87,42 @@ describe('fetchWithTimeout', () => {
     expect(isPolymarketEdgeBlocked()).toBe(false);
   });
 
+  it('does not read a large 403 body to look for the edge code', async () => {
+    const text = jest.fn().mockResolvedValue('error code: 1026');
+    const response = {
+      ok: false,
+      status: 403,
+      headers: { get: () => String(1024 * 1024) },
+      clone: () => ({ text }),
+    } as unknown as Response;
+    mockFetch.mockResolvedValue(response);
+
+    await expect(fetchWithTimeout('https://example.com')).resolves.toBe(
+      response,
+    );
+
+    expect(text).not.toHaveBeenCalled();
+    expect(isPolymarketEdgeBlocked()).toBe(false);
+  });
+
+  it('still detects the edge code on a 403 within the size guard', async () => {
+    const text = jest.fn().mockResolvedValue('error code: 1026');
+    const response = {
+      ok: false,
+      status: 403,
+      headers: { get: () => '24' },
+      clone: () => ({ text }),
+    } as unknown as Response;
+    mockFetch.mockResolvedValue(response);
+
+    await expect(fetchWithTimeout('https://example.com')).rejects.toThrow(
+      PolymarketEdgeBlockedError,
+    );
+
+    expect(text).toHaveBeenCalledTimes(1);
+    expect(isPolymarketEdgeBlocked()).toBe(true);
+  });
+
   it('classifies the internal Polymarket timeout', async () => {
     const abortError = new Error('The operation was aborted');
     abortError.name = 'AbortError';

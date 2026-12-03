@@ -19,6 +19,13 @@ export const POLYMARKET_GEOBLOCK_TIMEOUT_MS = 5_000;
  */
 export const POLYMARKET_READ_TIMEOUT_MS = 15_000;
 
+/**
+ * Largest 403 body worth reading to look for the edge block code. The code
+ * appears at the start of the edge payload, so a body above this is a normal
+ * error response and must not pay a full read.
+ */
+const EDGE_BLOCK_PROBE_MAX_BYTES = 2_048;
+
 export interface FetchWithTimeoutOptions {
   /** Overrides {@link POLYMARKET_REQUEST_TIMEOUT_MS}. */
   timeoutMs?: number;
@@ -102,30 +109,58 @@ export async function fetchWithTimeout(
 }
 
 /**
- * Throws {@link PolymarketEdgeBlockedError} and latches the session flag when
- * Polymarket's edge rejected the request for the current region. Only a 451,
- * or a 403 whose body carries the edge block code, is inspected; the body is
+ * Throws {@link PolymarketEdgeBlockedError} and latches the block when
+ * Polymarket's edge rejected the request for the current region.
+ *
+ * Polymarket answers a 451 with the edge code, so the status alone settles it.
+ * A 403 is only inspected when its body carries the edge code, and the body is
  * read from a clone so callers can still consume the original response.
+ *
+ * The clone is skipped when the declared body exceeds
+ * {@link EDGE_BLOCK_PROBE_MAX_BYTES}: the edge code is a few bytes at the start
+ * of the payload, so a legitimate 403 (auth, rate limit) with a large body — an
+ * HTML error page, say — pays no extra full-body read on every occurrence.
  *
  * @param response - The fetch response.
  */
 async function throwIfEdgeBlocked(response: Response): Promise<void> {
   const status = response?.status;
-  if (status !== POLYMARKET_EDGE_BLOCK_STATUS && status !== 403) {
+
+  if (status === POLYMARKET_EDGE_BLOCK_STATUS) {
+    markPolymarketEdgeBlocked();
+    throw new PolymarketEdgeBlockedError(status);
+  }
+
+  if (status !== 403 || typeof response.clone !== 'function') {
+    return;
+  }
+
+  if (declaredBodySize(response) > EDGE_BLOCK_PROBE_MAX_BYTES) {
     return;
   }
 
   let body: string | undefined;
-  if (status === 403 && typeof response.clone === 'function') {
-    try {
-      body = await response.clone().text();
-    } catch {
-      body = undefined;
-    }
+  try {
+    body = await response.clone().text();
+  } catch {
+    body = undefined;
   }
 
   if (isPolymarketEdgeBlockResponse(status, body)) {
     markPolymarketEdgeBlocked();
     throw new PolymarketEdgeBlockedError(status);
   }
+}
+
+/**
+ * The body length a response declares, or 0 when it declares nothing.
+ *
+ * @param response - The fetch response.
+ * @returns The declared byte length.
+ */
+function declaredBodySize(response: Response): number {
+  const header = response?.headers?.get?.('content-length');
+  const declared =
+    header === null || header === undefined ? NaN : Number(header);
+  return Number.isFinite(declared) && declared > 0 ? declared : 0;
 }

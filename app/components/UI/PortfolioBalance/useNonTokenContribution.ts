@@ -80,8 +80,8 @@ export const useNonTokenContribution = (): NonTokenContribution => {
   const predictValue = usePredictPortfolioValue();
   let predict: PortfolioSlice = SKIP;
   if (predictAvailable && predictValue.status !== 'unavailable') {
-    if (predictValue.status !== 'ready') {
-      predict = { status: predictValue.status, valueFiat: 0 };
+    if (predictValue.status !== 'ready' && predictValue.status !== 'partial') {
+      predict = { status: 'error', valueFiat: 0 };
     } else {
       const predictFiat =
         typeof predictValue.valueUsd === 'number'
@@ -90,7 +90,13 @@ export const useNonTokenContribution = (): NonTokenContribution => {
       predict =
         predictFiat === undefined
           ? { status: 'error', valueFiat: 0 }
-          : { status: 'ready', valueFiat: predictFiat };
+          : // A partial Predict total is real money on the part that
+            // reported, so it is added like a ready slice (same rule as the
+            // homepage's partial Perps total, TAT-4407).
+            {
+              status: predictValue.status === 'partial' ? 'partial' : 'ready',
+              valueFiat: predictFiat,
+            };
     }
   }
 

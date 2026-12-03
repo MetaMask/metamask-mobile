@@ -3286,8 +3286,9 @@ export class PredictController extends BaseController<
       if (isPolymarketEdgeBlockedError(error)) {
         // Polymarket's edge rejected the region before the geoblock API could
         // answer. That is a definitive "cannot trade here", not an outage, so
-        // it must not be retried or reported as an error. The country is not
-        // known; 'UNKNOWN' matches Perps' geolocation convention.
+        // it must not be retried. The country is not known; 'UNKNOWN' matches
+        // Perps' geolocation convention. `reportPredictError` downgrades this
+        // error to a breadcrumb, so it never opens a Sentry issue.
         const eligibility: PredictEligibility = {
           status: 'ineligible',
           country: 'UNKNOWN',

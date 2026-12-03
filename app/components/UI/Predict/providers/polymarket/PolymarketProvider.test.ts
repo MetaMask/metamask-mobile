@@ -33,6 +33,7 @@ import {
   PolymarketProvider,
 } from './PolymarketProvider';
 import { OrderType, SignatureType } from './types';
+import { resetPolymarketEdgeBlockedForTesting } from './edgeBlock';
 import {
   executeDepositWalletBatch,
   getDepositWalletRelayerTransactionId,
@@ -3386,6 +3387,39 @@ describe('PolymarketProvider', () => {
       address: '0x9999999999999999999999999999999999999999',
       tokenAddress: USDC_E_ADDRESS,
     });
+  });
+
+  it('still reads the balance when Polymarket answers 451 on the activity probe', async () => {
+    // A blocked region (HTTP 451) must not hide funds: the activity probe that
+    // decides the wallet type is the only Polymarket read behind getBalance.
+    const fetchMock = jest.fn().mockResolvedValue({
+      ok: false,
+      status: 451,
+      headers: { get: () => null },
+    });
+    global.fetch = fetchMock;
+    mockIsSmartContractAddress.mockResolvedValue(true);
+    mockGetRawBalance.mockResolvedValue(3_000_000n);
+
+    await expect(
+      createProvider().getBalance({ address: signer.address }),
+    ).resolves.toBeGreaterThan(0);
+    resetPolymarketEdgeBlockedForTesting();
+  });
+
+  it('surfaces the edge block from a positions read', async () => {
+    const fetchMock = jest.fn().mockResolvedValue({
+      ok: false,
+      status: 451,
+      headers: { get: () => null },
+    });
+    global.fetch = fetchMock;
+    mockIsSmartContractAddress.mockResolvedValue(true);
+
+    await expect(
+      createProvider().getPositions({ address: signer.address }),
+    ).rejects.toMatchObject({ name: 'PolymarketEdgeBlockedError' });
+    resetPolymarketEdgeBlockedForTesting();
   });
 
   it('caches zero legacy USDC.e balances in memory', async () => {
