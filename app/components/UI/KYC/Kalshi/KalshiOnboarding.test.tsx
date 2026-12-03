@@ -1,5 +1,12 @@
-import { fireEvent, waitFor } from '@testing-library/react-native';
+import {
+  act,
+  fireEvent,
+  render as renderInStore,
+  waitFor,
+} from '@testing-library/react-native';
+import { configureStore } from '@reduxjs/toolkit';
 import React from 'react';
+import { Provider } from 'react-redux';
 import type { KycStep, KycStepStatus } from '@metamask/kyc-controller';
 import Engine from '../../../../core/Engine';
 import renderWithProvider from '../../../../util/test/renderWithProvider';
@@ -174,4 +181,80 @@ describe('KalshiOnboarding', () => {
 
     expect(mockGoBack).toHaveBeenCalledTimes(1);
   });
+
+  it('shows the retry page again when the flow returns to retry after SumSub', () => {
+    const store = createFlowStore({
+      step: 'decision',
+      status: 'retry',
+      mfaCompleted: true,
+    });
+    const screen = renderInStore(
+      <Provider store={store}>
+        <KalshiOnboarding />
+      </Provider>,
+    );
+    fireEvent.press(screen.getByText('retry'));
+    expect(screen.getByText('sumsub')).toBeOnTheScreen();
+
+    act(() => {
+      store.dispatch(setFlow('sumsub', 'none'));
+    });
+    expect(screen.getByText('sumsub:none')).toBeOnTheScreen();
+
+    act(() => {
+      store.dispatch(setFlow('decision', 'retry'));
+    });
+
+    expect(screen.getByText('retry')).toBeOnTheScreen();
+    expect(screen.queryByText('sumsub')).toBeNull();
+  });
 });
+
+interface TestFlow {
+  step: KycStep;
+  status: KycStepStatus;
+  mfaCompleted: boolean;
+}
+
+interface TestState {
+  engine: {
+    backgroundState: {
+      // Must match the controller's state key, which is PascalCase.
+      // eslint-disable-next-line @typescript-eslint/naming-convention
+      VendorOnboardingController: { vendors: { kalshi: TestFlow } };
+    };
+  };
+}
+
+const SET_FLOW = 'test/setKalshiFlow';
+
+const flowState = (flow: TestFlow): TestState => ({
+  engine: {
+    backgroundState: {
+      VendorOnboardingController: { vendors: { kalshi: flow } },
+    },
+  },
+});
+
+const setFlow = (step: KycStep, status: KycStepStatus) => ({
+  type: SET_FLOW,
+  payload: { step, status, mfaCompleted: true } satisfies TestFlow,
+});
+
+/**
+ * A store whose Kalshi flow a test can move with `setFlow`, as kyc-api would.
+ *
+ * @param flow - The flow the store starts with.
+ * @returns A Redux store with only the state the page reads.
+ */
+function createFlowStore(flow: TestFlow) {
+  return configureStore({
+    reducer: (
+      state: TestState = flowState(flow),
+      action: { type: string; payload?: TestFlow },
+    ): TestState =>
+      action.type === SET_FLOW && action.payload
+        ? flowState(action.payload)
+        : state,
+  });
+}

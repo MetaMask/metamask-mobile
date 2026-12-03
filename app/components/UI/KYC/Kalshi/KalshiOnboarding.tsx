@@ -32,6 +32,14 @@ const KalshiOnboarding = () => {
     void refreshKalshiStep();
   }, []);
 
+  // kyc-api can move the step while the retry overlay is open. Clear the flag
+  // then, so a later return to the retry page starts on that page again.
+  useEffect(() => {
+    if (screen !== 'retry') {
+      setRetryingSumSub(false);
+    }
+  }, [screen]);
+
   const exit = useCallback(() => navigation.goBack(), [navigation]);
   const startSumSubRetry = useCallback(() => setRetryingSumSub(true), []);
   const endSumSubRetry = useCallback(() => setRetryingSumSub(false), []);
