@@ -1,6 +1,7 @@
 import { act } from '@testing-library/react-native';
 import {
   TransactionStatus,
+  TransactionType,
   type TransactionMeta,
 } from '@metamask/transaction-controller';
 import Engine from '../../../../../../core/Engine';
@@ -101,6 +102,28 @@ const makeTx = (overrides: Partial<TransactionMeta> = {}): TransactionMeta =>
     ...overrides,
   });
 
+/** A MetaMask Pay transfer the wallet failed at startup after its Relay
+ * route broadcast a source transaction. */
+const makeDispatchedPayRoute = (): TransactionMeta[] => [
+  makeTx({
+    id: 'tx-pay-parent',
+    type: TransactionType.predictKalshiDeposit,
+    status: TransactionStatus.failed,
+    hash: undefined,
+    requiredTransactionIds: ['tx-relay-source'],
+  }),
+  {
+    id: 'tx-relay-source',
+    chainId: '0xa4b1',
+    networkClientId: 'arbitrum-mainnet',
+    status: TransactionStatus.failed,
+    time: Date.now(),
+    type: TransactionType.relayDeposit,
+    hash: `0x${'cd'.repeat(32)}`,
+    txParams: { from: FUNDING_WALLET, to: USDC, data: '0x', value: '0x0' },
+  },
+];
+
 const TEST_STATE = {
   engine: {
     backgroundState,
@@ -154,6 +177,10 @@ describe('useDepositFlow', () => {
         makeTx({ status: TransactionStatus.failed, hash: TX_HASH }),
       ];
       expect(result.current.hasSubmittedTransfer(deposit)).toBe(false);
+
+      Engine.context.TransactionController.state.transactions =
+        makeDispatchedPayRoute();
+      expect(result.current.hasSubmittedTransfer(deposit)).toBe(true);
 
       Engine.context.TransactionController.state.transactions = [];
       recordSessionDepositTransfer(
@@ -262,6 +289,40 @@ describe('useDepositFlow', () => {
         expect.anything(),
         expect.anything(),
       );
+      expect(
+        Engine.context.TransactionController.addTransaction,
+      ).not.toHaveBeenCalled();
+    });
+
+    it('answers in_progress on payOpenDeposit for a deposit whose MetaMask Pay route went out, and sends or cancels nothing', async () => {
+      const deposit = makeDeposit();
+      Engine.context.TransactionController.state.transactions =
+        makeDispatchedPayRoute();
+      jest
+        .mocked(Engine.controllerMessenger.call)
+        .mockImplementation((async (action: string) =>
+          action === 'PredictFundingService:getDeposit'
+            ? deposit
+            : undefined) as never);
+
+      const { result } = renderHookWithProvider(
+        () =>
+          useDepositFlow({
+            venueId: VENUE_ID,
+            environment: undefined,
+            fundingWallet: FUNDING_WALLET,
+            addressPollIntervalMs: 1000,
+          }),
+        { state: TEST_STATE },
+      );
+
+      let outcome: unknown;
+      await act(async () => {
+        outcome = await result.current.payOpenDeposit(deposit);
+      });
+
+      expect(outcome).toStrictEqual({ kind: 'in_progress', deposit });
+      expect(Engine.controllerMessenger.call).toHaveBeenCalledTimes(1);
       expect(
         Engine.context.TransactionController.addTransaction,
       ).not.toHaveBeenCalled();
