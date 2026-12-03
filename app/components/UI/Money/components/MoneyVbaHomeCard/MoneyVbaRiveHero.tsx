@@ -183,8 +183,7 @@ const SplashArtboard = ({
   onError,
   isFocused,
   playDelayMs,
-  mountedAt,
-}: ArtboardProps & { playDelayMs: number; mountedAt: number }) => {
+}: ArtboardProps & { playDelayMs: number }) => {
   const { instance } = useViewModelInstance(riveFile, {
     viewModelName: INTRO_VIEW_MODEL,
     async: true,
@@ -202,14 +201,13 @@ const SplashArtboard = ({
     let cancelled = false;
     let revealTimer: ReturnType<typeof setTimeout> | undefined;
     setStarted(false);
-    const remainingDelay = Math.max(0, playDelayMs - (Date.now() - mountedAt));
     const fireTimer = setTimeout(() => {
       const run = async () => {
         try {
           await riveViewRef.awaitViewReady();
-          // Fresh view on each splash mount: no reset needed (it only added
-          // delay). Bind so the trigger reaches the state machine.
+          await riveViewRef.reset();
           riveViewRef.bindViewModelInstance(instance);
+          await riveViewRef.play();
         } catch (e) {
           Logger.log('[MoneyVbaRiveHero] intro prep failed', String(e));
         }
@@ -218,13 +216,13 @@ const SplashArtboard = ({
         revealTimer = setTimeout(() => setStarted(true), REVEAL_DELAY_MS);
       };
       run();
-    }, remainingDelay);
+    }, playDelayMs);
     return () => {
       cancelled = true;
       clearTimeout(fireTimer);
       if (revealTimer) clearTimeout(revealTimer);
     };
-  }, [fireIntro, instance, isFocused, mountedAt, playDelayMs, riveViewRef]);
+  }, [fireIntro, instance, isFocused, playDelayMs, riveViewRef]);
 
   if (!instance) return null;
   return (
@@ -254,9 +252,6 @@ const MoneyVbaRiveHero = ({
 }: MoneyVbaRiveHeroProps) => {
   const reduceMotion = useReduceMotion();
   const isFocused = useIsFocused();
-  // Splash play delay counts from here (hero mount), not from when Rive has
-  // loaded, so load time doesn't stack on top of the delay.
-  const [mountedAt] = useState(() => Date.now());
   const [hasRiveError, setHasRiveError] = useState(false);
   const animate = !reduceMotion && !hasRiveError;
   const { riveFile, error: riveFileError } = useRiveFile(
@@ -300,7 +295,6 @@ const MoneyVbaRiveHero = ({
           onError={handleError}
           isFocused={isFocused}
           playDelayMs={playDelayMs}
-          mountedAt={mountedAt}
         />
       )}
     </Box>

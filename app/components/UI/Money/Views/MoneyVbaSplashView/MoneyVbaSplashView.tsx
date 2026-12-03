@@ -91,7 +91,7 @@ const styles = StyleSheet.create({
 
 // Animation comes in alongside the title/body (MFA used 680ms; too slow here).
 // The Rive intro trigger fires at the same moment.
-const ARTWORK_DELAY_MS = 200;
+const ARTWORK_DELAY_MS = 150;
 const TEXT_DURATION_MS = 700;
 const TEXT_RISE_PX = 48;
 
@@ -129,7 +129,7 @@ const MoneyVbaSplashView = () => {
     descriptionIn.value = ease(550, TEXT_DURATION_MS, textEasing);
     buttonsIn.value = ease(830, TEXT_DURATION_MS, textEasing);
     // Softer, longer fade so the early art doesn't mask the text stagger.
-    artworkIn.value = ease(ARTWORK_DELAY_MS, 500);
+    artworkIn.value = ease(ARTWORK_DELAY_MS, 1000);
     return () => {
       cancelAnimation(titleIn);
       cancelAnimation(titleLine2In);
