@@ -55,6 +55,7 @@ const HeaderStandardGlass = ({
   isFloating,
   scrollY,
   onLayout,
+  className,
   twClassName,
   style,
   isNativeHeaderEnabled = false,
@@ -62,13 +63,16 @@ const HeaderStandardGlass = ({
   ...props
 }: HeaderStandardGlassProps) => {
   // Force 16px horizontal padding via style prop. HeaderStandard always merges
-  // 'px-2' via mergeTwClassName, so overriding via twClassName alone is not
+  // 'px-2' via mergeTwClassName, so overriding via className alone is not
   // reliable across all test environments. The style prop is applied last in
   // HeaderBase's style array and always wins.
   const glassPaddingStyle: StyleProp<ViewStyle> = [
     { paddingLeft: 16, paddingRight: 16 },
     style,
   ];
+  // `className` is last so it wins over the deprecated `twClassName`.
+  const resolvedClassName =
+    [twClassName, className].filter(Boolean).join(' ') || undefined;
   const isNativeSupported = useIsNativeHeader();
   const nativeConfig =
     isGlass &&
@@ -85,7 +89,7 @@ const HeaderStandardGlass = ({
         {...props}
         onLayout={onLayout}
         style={glassPaddingStyle}
-        className={twClassName}
+        className={resolvedClassName}
       />
     );
   }
@@ -101,7 +105,7 @@ const HeaderStandardGlass = ({
       <HeaderStandard
         {...props}
         style={glassPaddingStyle}
-        className={twClassName}
+        className={resolvedClassName}
         startAccessory={resolveStartAccessoryGlass(props)}
         endAccessory={resolveEndAccessoryGlass(props)}
       />
@@ -113,7 +117,7 @@ const HeaderStandardGlass = ({
       <HeaderStandardNative
         config={nativeConfig}
         fallback={glassHeader}
-        twClassName={twClassName}
+        className={resolvedClassName}
         style={style}
         testID={props.testID}
         onLayout={onLayout}

@@ -22,7 +22,13 @@ import { PackTile } from './PackTile';
 const renderItem = ({ item }: { item: EpicHuntPack }) => (
   <PackTile
     pack={item}
-    badge={<EpicOverdueBadge code={item.code} value={item.pullsOverAverage} />}
+    badge={
+      <EpicOverdueBadge
+        code={item.code}
+        value={item.pullsOverAverage}
+        ratio={item.ratio}
+      />
+    }
     caption={item.subtitle}
   />
 );
