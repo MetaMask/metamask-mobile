@@ -5,11 +5,11 @@ import {
 import AUTHENTICATION_TYPE from '../../../constants/userProperties';
 import type { AuthData } from '../../../core/Authentication/Authentication';
 import {
-  generateLockedRecoveryPassword,
-  runLockedRecoveryAfterMfa,
-  type LockedRecoveryDeps,
-  type LockedRecoveryOutcome,
-} from './lockedRecoveryAfterMfa';
+  generateMfaRecoveryPassword,
+  runMfaRecovery,
+  type MfaRecoveryDeps,
+  type MfaRecoveryOutcome,
+} from './mfaRecovery';
 
 jest.mock('../../../util/Logger');
 
@@ -29,9 +29,7 @@ const biometricPreference: AuthData = {
   oauth2Login: true,
 };
 
-function createDeps(
-  overrides: Partial<LockedRecoveryDeps> = {},
-): LockedRecoveryDeps {
+function createDeps(overrides: Partial<MfaRecoveryDeps> = {}): MfaRecoveryDeps {
   return {
     recoverLockedVault: jest.fn().mockResolvedValue(RECOVERED_SECRETS),
     storePassword: jest.fn().mockResolvedValue(undefined),
@@ -42,7 +40,7 @@ function createDeps(
 }
 
 const run = async (
-  deps: LockedRecoveryDeps,
+  deps: MfaRecoveryDeps,
   {
     authPreference = biometricPreference,
     verificationAccessToken = VERIFICATION_TOKEN,
@@ -50,14 +48,14 @@ const run = async (
     authPreference?: AuthData;
     verificationAccessToken?: string | null;
   } = {},
-): Promise<LockedRecoveryOutcome> =>
-  runLockedRecoveryAfterMfa(deps, {
+): Promise<MfaRecoveryOutcome> =>
+  runMfaRecovery(deps, {
     authPreference,
     verificationAccessToken,
     generatePassword: (): string => GENERATED,
   });
 
-describe('runLockedRecoveryAfterMfa', () => {
+describe('runMfaRecovery', () => {
   it('stores the generated password, recovers, then unlocks with biometrics', async () => {
     const deps = createDeps();
 
@@ -186,7 +184,7 @@ describe('runLockedRecoveryAfterMfa', () => {
   it('generates the password with the default source when none is injected', async () => {
     const deps = createDeps();
 
-    await runLockedRecoveryAfterMfa(deps, {
+    await runMfaRecovery(deps, {
       authPreference: biometricPreference,
       verificationAccessToken: VERIFICATION_TOKEN,
     });
@@ -196,10 +194,10 @@ describe('runLockedRecoveryAfterMfa', () => {
   });
 });
 
-describe('generateLockedRecoveryPassword', () => {
+describe('generateMfaRecoveryPassword', () => {
   it('returns a 64-character hex password that differs between calls', () => {
-    const first = generateLockedRecoveryPassword();
-    const second = generateLockedRecoveryPassword();
+    const first = generateMfaRecoveryPassword();
+    const second = generateMfaRecoveryPassword();
 
     expect(first).toMatch(/^[0-9a-f]{64}$/u);
     expect(second).toMatch(/^[0-9a-f]{64}$/u);

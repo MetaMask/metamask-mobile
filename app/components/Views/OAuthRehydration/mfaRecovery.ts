@@ -6,7 +6,7 @@ import Logger from '../../../util/Logger';
 /** Length of the generated recovery password, in random bytes. */
 const GENERATED_PASSWORD_BYTES = 32;
 
-export interface LockedRecoveryDeps {
+export interface MfaRecoveryDeps {
   /** Runs the recovery with the cached session and the verification token; `null` when it cannot start. */
   recoverLockedVault: (params: {
     password: string;
@@ -30,10 +30,10 @@ export interface LockedRecoveryDeps {
  * `skipped`: biometrics were not chosen or there is no verification token, so
  * recovery did not run and the keychain was not touched.
  */
-export type LockedRecoveryOutcome = 'unlocked' | 'failed' | 'skipped';
+export type MfaRecoveryOutcome = 'unlocked' | 'failed' | 'skipped';
 
 /** Returns a fresh random password: 32 random bytes as 64 lowercase hex chars. */
-export function generateLockedRecoveryPassword(): string {
+export function generateMfaRecoveryPassword(): string {
   return Array.from(
     globalThis.crypto.getRandomValues(new Uint8Array(GENERATED_PASSWORD_BYTES)),
     (byte) => byte.toString(16).padStart(2, '0'),
@@ -41,31 +41,31 @@ export function generateLockedRecoveryPassword(): string {
 }
 
 /**
- * After locked social MFA verifies, recovers the vault without the user's
- * password when biometric unlock was chosen and the verification token is
- * available. Stores a generated password in the biometric keychain first,
- * recovers under it, then unlocks with it. On any failure the keychain entry is
- * cleared and the caller shows the password step. Never throws.
+ * After social MFA verifies, recovers the vault without the user's password
+ * when biometric unlock was chosen and the verification token is available.
+ * Stores a generated password in the biometric keychain first, recovers under
+ * it, then unlocks with it. On any failure the keychain entry is cleared and
+ * the caller shows the password step. Never throws.
  *
  * @param deps - Side-effect dependencies (recovery, keychain, unlock).
  * @param options - Options for the run.
  * @param options.authPreference - Auth chosen right after MFA.
- * @param options.verificationAccessToken - Verification token from the locked MFA flow, or null.
+ * @param options.verificationAccessToken - Verification token from the social MFA flow, or null.
  * @param options.generatePassword - Password source; defaults to a random hex password.
- * @returns The outcome, see `LockedRecoveryOutcome`.
+ * @returns The outcome, see `MfaRecoveryOutcome`.
  */
-export async function runLockedRecoveryAfterMfa(
-  deps: LockedRecoveryDeps,
+export async function runMfaRecovery(
+  deps: MfaRecoveryDeps,
   {
     authPreference,
     verificationAccessToken,
-    generatePassword = generateLockedRecoveryPassword,
+    generatePassword = generateMfaRecoveryPassword,
   }: {
     authPreference: AuthData;
     verificationAccessToken: string | null;
     generatePassword?: () => string;
   },
-): Promise<LockedRecoveryOutcome> {
+): Promise<MfaRecoveryOutcome> {
   // BIOMETRIC is still the stored value for biometric unlock, so it stays in the check.
   const usesBiometrics =
     // oxlint-disable-next-line typescript/no-deprecated

@@ -18,12 +18,12 @@ import type {
 import type { WalletRecoveryMethod } from './WalletRecovery/WalletRecoveryVerify';
 import { reportIncident1745Shape1IfNeeded } from '../../../core/Authentication/incident1745';
 import { promptPostMfaDeviceBiometrics } from './promptPostMfaDeviceBiometrics';
-import { runLockedRecoveryAfterMfa } from './lockedRecoveryAfterMfa';
+import { runMfaRecovery } from './mfaRecovery';
 
-/** Screens of the locked social wallet recovery. `password` is also the legacy unlock. */
+/** Screens of the social wallet recovery. `password` is also the legacy unlock. */
 export type WalletRecoveryStep = 'loading' | 'verify' | 'password';
 
-/** How long to wait for the social auth connection before giving up on locked MFA. */
+/** How long to wait for the social auth connection before giving up on social MFA. */
 const SOCIAL_AUTH_CONNECTION_WAIT_MS = 10_000;
 
 type RecoveryAuthActions = Pick<
@@ -33,8 +33,8 @@ type RecoveryAuthActions = Pick<
   | 'requestBiometricsAccessControlForIOS'
 >;
 
-export interface UseLockedSocialRecoveryParams extends RecoveryAuthActions {
-  /** Whether the MFA feature flags allow the locked social MFA check. */
+export interface UseMfaSocialRecoveryParams extends RecoveryAuthActions {
+  /** Whether the MFA feature flags allow the social MFA check. */
   canAttemptSocialMfaVerify: boolean;
   /** Seedless auth connection of the social account, or an empty string. */
   authConnection: string;
@@ -46,10 +46,10 @@ const errorMessageOf = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
 
 /**
- * Pairs the social identifier with the auth server before locked MFA verify.
+ * Pairs the social identifier with the auth server before social MFA verify.
  * Failure is non-fatal: verify can still proceed.
  */
-const exchangeSocialTokenForLockedMfa = async () => {
+const exchangeSocialTokenForMfa = async () => {
   try {
     await Engine.context.AuthenticationController.exchangeSocialAccessToken();
   } catch (exchangeError) {
@@ -60,7 +60,7 @@ const exchangeSocialTokenForLockedMfa = async () => {
 };
 
 /**
- * Owns the locked social wallet recovery: lists the enrolled MFA factors, runs
+ * Owns the social wallet MFA recovery: lists the enrolled MFA factors, runs
  * the verify, recovers the vault without a password when biometrics were
  * chosen, and tells the screen which step to show.
  *
@@ -71,7 +71,7 @@ const exchangeSocialTokenForLockedMfa = async () => {
  * screen's error and password setters.
  * @returns The recovery step state and handlers the screen renders from.
  */
-export function useLockedSocialRecovery({
+export function useMfaSocialRecovery({
   canAttemptSocialMfaVerify,
   authConnection,
   rehydrateRecoveredWallet,
@@ -79,7 +79,7 @@ export function useLockedSocialRecovery({
   requestBiometricsAccessControlForIOS,
   setError,
   setPassword,
-}: UseLockedSocialRecoveryParams) {
+}: UseMfaSocialRecoveryParams) {
   const { listActiveSocialLoginMethods, verifyForSocialLogin } = useMfa();
 
   // Google and Apple sign-in email is never a recovery factor, so only Telegram
@@ -121,14 +121,14 @@ export function useLockedSocialRecovery({
   /** Prevent overlapping post-MFA biometric prompts. */
   const continueAfterVerifiedInFlightRef = useRef(false);
   /** Arrival verify (OS sheet) is in flight. Hardware back must not leave it. */
-  const lockedVerifyInFlightRef = useRef(false);
-  /** Locked recovery unlocked the vault; keep the loader instead of the password step. */
-  const lockedRecoveryUnlockedRef = useRef(false);
-  /** Verification token from the last locked social MFA verify; the recovery's approval bearer. */
-  const lockedVerificationAccessTokenRef = useRef<string | null>(null);
-  const hasOfferedLockedSocialMfa = useRef(false);
+  const mfaVerifyInFlightRef = useRef(false);
+  /** MFA recovery unlocked the vault; keep the loader instead of the password step. */
+  const mfaRecoveryUnlockedRef = useRef(false);
+  /** Verification token from the last social MFA verify; the recovery's approval bearer. */
+  const mfaVerificationAccessTokenRef = useRef<string | null>(null);
+  const hasOfferedSocialMfa = useRef(false);
 
-  const lockedMfaReason = useMemo(
+  const socialMfaReason = useMemo(
     (): MfaReason => ({
       operation: 'settings.social_mfa_verify',
       presentation: 'modal',
@@ -138,7 +138,7 @@ export function useLockedSocialRecovery({
   );
 
   /**
-   * After MFA verified: prompt device biometrics, then try the locked recovery.
+   * After MFA verified: prompt device biometrics, then try MFA recovery.
    * Falls through to the password step when the recovery does not unlock.
    */
   const continueAfterVerified = useCallback(async () => {
@@ -168,17 +168,17 @@ export function useLockedSocialRecovery({
       );
       postMfaAuthPreferenceRef.current = authPreference;
 
-      // Locked recovery: recover the vault with the cached social session and
+      // MFA recovery: recover the vault with the cached social session and
       // a generated password kept in the biometric keychain. Any failure falls
       // through to the password step below.
-      const outcome = await runLockedRecoveryAfterMfa(
+      const outcome = await runMfaRecovery(
         {
           recoverLockedVault: async (params) => {
             try {
               return await getMfaRecoveryService().recoverLockedVault(params);
             } catch (error) {
               // Report Shape A even if the user never proceeds with password
-              // fallback after locked recovery fails.
+              // fallback after MFA recovery fails.
               reportIncident1745Shape1IfNeeded(error, 'recoverLockedVault');
               throw error;
             }
@@ -207,13 +207,13 @@ export function useLockedSocialRecovery({
         },
         {
           authPreference,
-          verificationAccessToken: lockedVerificationAccessTokenRef.current,
+          verificationAccessToken: mfaVerificationAccessTokenRef.current,
         },
       );
       // 'failed' keeps the chosen biometric preference for the password unlock
       // below; the keychain entry was already cleared by the helper.
       if (outcome === 'unlocked') {
-        lockedRecoveryUnlockedRef.current = true;
+        mfaRecoveryUnlockedRef.current = true;
         return;
       }
     } finally {
@@ -232,11 +232,11 @@ export function useLockedSocialRecovery({
   ]);
 
   /**
-   * Pre-password locked social MFA via `useMfa`.
+   * Pre-password social MFA via `useMfa`.
    * Lists enrolled factors once, verifies the highest allowed one, and on
    * cancel opens the full-screen methods list.
    */
-  const offerLockedSocialMfaVerify = useCallback(async () => {
+  const offerSocialMfaVerify = useCallback(async () => {
     if (!canAttemptSocialMfaVerify) {
       setIsListingSocialMfaFactors(false);
       setHasEnrolledSocialMfaFactor(false);
@@ -247,7 +247,7 @@ export function useLockedSocialRecovery({
     setError(null);
     setVerifyError(null);
     setPasswordFromVerify(false);
-    lockedVerifyInFlightRef.current = true;
+    mfaVerifyInFlightRef.current = true;
     let allowedMethods: MfaMethod[] = [];
     try {
       try {
@@ -274,12 +274,12 @@ export function useLockedSocialRecovery({
       setIsListingSocialMfaFactors(false);
 
       const highestMethod = allowedMethods[0];
-      await exchangeSocialTokenForLockedMfa();
+      await exchangeSocialTokenForMfa();
       const verified = await verifyForSocialLogin({
-        reason: lockedMfaReason,
+        reason: socialMfaReason,
         method: highestMethod,
       });
-      lockedVerificationAccessTokenRef.current =
+      mfaVerificationAccessTokenRef.current =
         verified.token?.accessToken ?? null;
       Logger.log('OAuthRehydration: locked social MFA', {
         status: 'verified',
@@ -312,10 +312,10 @@ export function useLockedSocialRecovery({
         message: errorMessageOf(mfaError),
       });
     } finally {
-      lockedVerifyInFlightRef.current = false;
+      mfaVerifyInFlightRef.current = false;
       setIsListingSocialMfaFactors(false);
       setWalletRecoveryStep((step) =>
-        step === 'loading' && !lockedRecoveryUnlockedRef.current
+        step === 'loading' && !mfaRecoveryUnlockedRef.current
           ? 'password'
           : step,
       );
@@ -323,7 +323,7 @@ export function useLockedSocialRecovery({
   }, [
     canAttemptSocialMfaVerify,
     isEmailOtpAllowed,
-    lockedMfaReason,
+    socialMfaReason,
     listActiveSocialLoginMethods,
     verifyForSocialLogin,
     continueAfterVerified,
@@ -352,12 +352,12 @@ export function useLockedSocialRecovery({
       setVerifyError(null);
       setError(null);
       try {
-        await exchangeSocialTokenForLockedMfa();
+        await exchangeSocialTokenForMfa();
         const verified = await verifyForSocialLogin({
-          reason: lockedMfaReason,
+          reason: socialMfaReason,
           method: mfaMethod,
         });
-        lockedVerificationAccessTokenRef.current =
+        mfaVerificationAccessTokenRef.current =
           verified.token?.accessToken ?? null;
         Logger.log('OAuthRehydration: locked social MFA', {
           status: 'verified',
@@ -383,7 +383,7 @@ export function useLockedSocialRecovery({
     },
     [
       isEmailOtpAllowed,
-      lockedMfaReason,
+      socialMfaReason,
       verifyForSocialLogin,
       continueAfterVerified,
       setError,
@@ -397,23 +397,19 @@ export function useLockedSocialRecovery({
     [handleRecoveryMethodSelect],
   );
 
-  // Wait for the social auth connection before locked MFA, because OAuth can
+  // Wait for the social auth connection before social MFA, because OAuth can
   // land here before the social state is written.
   useEffect(() => {
     if (
       !canAttemptSocialMfaVerify ||
       !isSocialAuthConnection ||
-      hasOfferedLockedSocialMfa.current
+      hasOfferedSocialMfa.current
     ) {
       return;
     }
-    hasOfferedLockedSocialMfa.current = true;
-    void offerLockedSocialMfaVerify();
-  }, [
-    canAttemptSocialMfaVerify,
-    isSocialAuthConnection,
-    offerLockedSocialMfaVerify,
-  ]);
+    hasOfferedSocialMfa.current = true;
+    void offerSocialMfaVerify();
+  }, [canAttemptSocialMfaVerify, isSocialAuthConnection, offerSocialMfaVerify]);
 
   // Safety: give up waiting for the social state, so a late connection cannot
   // start MFA after we have already settled on legacy unlock.
@@ -425,7 +421,7 @@ export function useLockedSocialRecovery({
       Logger.log(
         'OAuthRehydration: locked MFA gate timed out waiting for social auth',
       );
-      hasOfferedLockedSocialMfa.current = true;
+      hasOfferedSocialMfa.current = true;
       setHasEnrolledSocialMfaFactor(false);
       setIsListingSocialMfaFactors(false);
     }, SOCIAL_AUTH_CONNECTION_WAIT_MS);
@@ -444,7 +440,7 @@ export function useLockedSocialRecovery({
     passwordFromVerify,
     onRecoveryMethodSelect,
     postMfaAuthPreferenceRef,
-    lockedVerifyInFlightRef,
+    mfaVerifyInFlightRef,
     continueAfterVerifiedInFlightRef,
   };
 }

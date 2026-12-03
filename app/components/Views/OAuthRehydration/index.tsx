@@ -110,7 +110,7 @@ import {
   WalletRecoveryPassword,
   WalletRecoveryVerify,
 } from './WalletRecovery';
-import { useLockedSocialRecovery } from './useLockedSocialRecovery';
+import { useMfaSocialRecovery } from './useMfaSocialRecovery';
 
 interface OAuthRehydrationProps {
   saveOnboardingEvent: (...eventArgs: [ITrackingEvent]) => void;
@@ -218,9 +218,9 @@ const OAuthRehydration: React.FC<OAuthRehydrationProps> = ({
     passwordFromVerify,
     onRecoveryMethodSelect,
     postMfaAuthPreferenceRef,
-    lockedVerifyInFlightRef,
+    mfaVerifyInFlightRef,
     continueAfterVerifiedInFlightRef,
-  } = useLockedSocialRecovery({
+  } = useMfaSocialRecovery({
     canAttemptSocialMfaVerify,
     authConnection,
     rehydrateRecoveredWallet,
@@ -826,7 +826,7 @@ const OAuthRehydration: React.FC<OAuthRehydrationProps> = ({
     // flight (list → verify), else exit via other method so OAuth resets.
     if (!canOfferSocialMfaVerify) {
       if (isListingLoader) {
-        if (lockedVerifyInFlightRef.current) {
+        if (mfaVerifyInFlightRef.current) {
           return true;
         }
         handleUseOtherMethod();
@@ -853,8 +853,7 @@ const OAuthRehydration: React.FC<OAuthRehydrationProps> = ({
     // Leaving now would keep that prompt running after navigation.
     if (
       walletRecoveryStep === 'loading' &&
-      (lockedVerifyInFlightRef.current ||
-        continueAfterVerifiedInFlightRef.current)
+      (mfaVerifyInFlightRef.current || continueAfterVerifiedInFlightRef.current)
     ) {
       return true;
     }
@@ -865,7 +864,7 @@ const OAuthRehydration: React.FC<OAuthRehydrationProps> = ({
     canOfferSocialMfaVerify,
     isListingSocialMfaFactors,
     walletRecoveryStep,
-    lockedVerifyInFlightRef,
+    mfaVerifyInFlightRef,
     continueAfterVerifiedInFlightRef,
     finalLoading,
     verifyBusy,
