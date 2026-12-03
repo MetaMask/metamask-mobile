@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { toChecksumHexAddress } from '@metamask/controller-utils';
 import {
@@ -133,6 +133,7 @@ const KalshiCard = ({ venueId }: { venueId: PredictVenueId }) => {
   const networkTier = useNetworkTier();
   const hardwareTier = getHardwareTier();
   const [open, setOpen] = useState(false);
+  const prompted = useRef(false);
   const account = accounts.find(
     (item) => item.address.toLowerCase() === selectedAddress?.toLowerCase(),
   );
@@ -155,6 +156,13 @@ const KalshiCard = ({ venueId }: { venueId: PredictVenueId }) => {
     [enabled],
   );
   const status = useKalshiActivationStatus({ client, enabled });
+  // Prompt once per Home mount. After "Not now" the card remains as the
+  // entry point, so returning to Home does not reopen the sheet.
+  useEffect(() => {
+    if (status.status !== 'approved' || prompted.current) return;
+    prompted.current = true;
+    setOpen(true);
+  }, [status.status]);
   if (!client || !walletAddress || !mode || status.status !== 'approved')
     return null;
   return (

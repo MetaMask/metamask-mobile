@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render } from '@testing-library/react-native';
+import { act, fireEvent, render } from '@testing-library/react-native';
 
 import { KALSHI_VENUE_ID } from '../adapters/remote/KalshiRemoteAdapter';
 import { DEMO_PAYOUT_WALLET } from './walletActivationConfig';
@@ -126,11 +126,31 @@ describe('KalshiWalletActivationCard', () => {
     expect(renderCard().toJSON()).toBeNull();
   });
 
-  it('opens the sheet with the demo wallet address', () => {
+  it('opens the sheet automatically with the demo wallet address', () => {
     const view = renderCard();
-    expect(mockSheet).not.toHaveBeenCalled();
-    fireEvent.press(view.getByText('Set up'));
+
+    expect(view.getByTestId(TestIds.CARD)).toBeOnTheScreen();
     expect(mockSheet).toHaveBeenCalledWith(
+      expect.objectContaining({ walletAddress: DEMO_PAYOUT_WALLET }),
+    );
+  });
+
+  it('does not auto-open again after the user dismisses it', () => {
+    const view = renderCard();
+    const firstSheetProps = mockSheet.mock.calls[0][0] as {
+      onDismiss: () => void;
+    };
+
+    act(() => {
+      firstSheetProps.onDismiss();
+    });
+
+    expect(mockSheet).toHaveBeenCalledTimes(1);
+
+    fireEvent.press(view.getByText('Set up'));
+
+    expect(mockSheet).toHaveBeenCalledTimes(2);
+    expect(mockSheet).toHaveBeenLastCalledWith(
       expect.objectContaining({ walletAddress: DEMO_PAYOUT_WALLET }),
     );
   });
