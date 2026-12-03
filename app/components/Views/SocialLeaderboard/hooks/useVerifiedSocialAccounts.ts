@@ -1,9 +1,11 @@
 import type { ProfileAccount } from '@metamask/profile-sync-controller/sdk';
+import { KnownCaipNamespace, parseCaipAccountId } from '@metamask/utils';
 import { useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import Engine from '../../../../core/Engine';
 import { useLogSocialQueryError } from '../../../../util/social/socialServiceTelemetry';
 import type { LinkableSocialAccount } from './useLinkableSocialAccounts';
+
 export const PROFILE_ACCOUNTS_QUERY_KEY = [
   'social',
   'profileAccounts',
@@ -29,8 +31,10 @@ const PENDING: UseVerifiedSocialAccountsResult = {
 };
 
 /**
- * Splits rows by whether the profile has proven ownership of the row's
- * address. A row the authentication API does not list is unverified.
+ * Splits rows by whether the profile has proven ownership of the addresses the
+ * Profile API checks: the row's EVM address and every Solana address in its
+ * account group. Other namespaces in `linkedAddresses` (Bitcoin, Tron) are not
+ * checked. An address the authentication API does not list is unverified.
  *
  * `null` means the list could not be read. Every row stays linkable then, and
  * profile creation remains the final check.
@@ -42,15 +46,30 @@ export const partitionByVerification = (
   if (!profileAccounts) {
     return { verifiedAccounts: accounts, unverifiedAccounts: [] };
   }
-  const verifiedAddresses = new Set(
-    profileAccounts
-      .filter((profileAccount) => profileAccount.verified)
-      .map((profileAccount) => profileAccount.account.toLowerCase()),
+  const verified = profileAccounts.filter(
+    (profileAccount) => profileAccount.verified,
   );
+  // EVM addresses are case-insensitive hex; Solana addresses are base58 and
+  // must match exactly.
+  const verifiedEvmAddresses = new Set(
+    verified.map((profileAccount) => profileAccount.account.toLowerCase()),
+  );
+  const verifiedAddresses = new Set(
+    verified.map((profileAccount) => profileAccount.account),
+  );
+  const isVerified = (account: LinkableSocialAccount): boolean =>
+    verifiedEvmAddresses.has(account.address.toLowerCase()) &&
+    account.linkedAddresses.every((caipAccountId) => {
+      const { address, chain } = parseCaipAccountId(caipAccountId);
+      return (
+        chain.namespace !== KnownCaipNamespace.Solana ||
+        verifiedAddresses.has(address)
+      );
+    });
   const verifiedAccounts: LinkableSocialAccount[] = [];
   const unverifiedAccounts: LinkableSocialAccount[] = [];
   accounts.forEach((account) => {
-    if (verifiedAddresses.has(account.address.toLowerCase())) {
+    if (isVerified(account)) {
       verifiedAccounts.push(account);
     } else {
       unverifiedAccounts.push(account);

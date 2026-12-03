@@ -77,6 +77,71 @@ describe('partitionByVerification', () => {
     expect(result.unverifiedAccounts).toEqual([unverifiedRow, unlistedRow]);
   });
 
+  describe('account groups with non-EVM addresses', () => {
+    const SOLANA_SCOPE = 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp';
+    const SOLANA_ADDRESS = '7EcDhSYGxXyscszYEp35KHN8vvw3svAuLKTzXwCFLtV';
+    const BITCOIN_ADDRESS = 'bc1q5cwyrjn2cvxuskex5ed68xl3m4c7007yjn09rq';
+    const TRON_ADDRESS = 'TCXrZ9gYkLvoNH4FLhF8YZuNAP3Bh9UxDg';
+
+    const groupRow: LinkableSocialAccount = {
+      ...verifiedRow,
+      linkedAddresses: [
+        `eip155:1:${VERIFIED_ADDRESS}`,
+        `${SOLANA_SCOPE}:${SOLANA_ADDRESS}`,
+        `bip122:000000000019d6689c085ae165831e93:${BITCOIN_ADDRESS}`,
+        `tron:728126428:${TRON_ADDRESS}`,
+      ],
+    };
+
+    it('keeps a row whose EVM and Solana addresses are verified, whatever its Bitcoin and Tron status', () => {
+      const result = partitionByVerification(
+        [groupRow],
+        [
+          profileAccount(VERIFIED_ADDRESS, true),
+          profileAccount(SOLANA_ADDRESS, true),
+          profileAccount(BITCOIN_ADDRESS, false),
+          profileAccount(TRON_ADDRESS, false),
+        ],
+      );
+
+      expect(result.verifiedAccounts).toEqual([groupRow]);
+    });
+
+    it('moves a row with a verified EVM address but an unverified Solana address to unverified', () => {
+      const result = partitionByVerification(
+        [groupRow],
+        [
+          profileAccount(VERIFIED_ADDRESS, true),
+          profileAccount(SOLANA_ADDRESS, false),
+        ],
+      );
+
+      expect(result.verifiedAccounts).toEqual([]);
+      expect(result.unverifiedAccounts).toEqual([groupRow]);
+    });
+
+    it('moves a row whose Solana address is not listed to unverified', () => {
+      const result = partitionByVerification(
+        [groupRow],
+        [profileAccount(VERIFIED_ADDRESS, true)],
+      );
+
+      expect(result.unverifiedAccounts).toEqual([groupRow]);
+    });
+
+    it('matches Solana addresses with their exact case', () => {
+      const result = partitionByVerification(
+        [groupRow],
+        [
+          profileAccount(VERIFIED_ADDRESS, true),
+          profileAccount(SOLANA_ADDRESS.toLowerCase(), true),
+        ],
+      );
+
+      expect(result.unverifiedAccounts).toEqual([groupRow]);
+    });
+  });
+
   it('keeps every row linkable when the profile accounts are unavailable', () => {
     const result = partitionByVerification(ROWS, null);
 
