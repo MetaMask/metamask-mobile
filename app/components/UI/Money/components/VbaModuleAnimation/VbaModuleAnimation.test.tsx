@@ -13,6 +13,7 @@ import {
 } from './vbaModuleRiveConstants';
 import { useReduceMotionState } from '../../hooks/useReduceMotion';
 import { useRiveParallaxTilt } from '../../hooks/useRiveParallaxTilt';
+import { CARD_TILT_DEADZONE } from '../../utils/parallax';
 import {
   __getUseRiveViewMethods,
   __mockRiveTriggerPropertyFire,
@@ -242,6 +243,15 @@ describe('VbaModuleAnimation', () => {
       await advance(VBA_MODULE_INTRO_DURATION_MS);
 
       expect(getByTestId(VbaModuleAnimationTestIds.PARALLAX)).toBeOnTheScreen();
+    });
+
+    it('shapes the device tilt with the card deadzone', () => {
+      renderAnimation('banner');
+      const insideCardDeadzone = (CARD_TILT_DEADZONE * 0.9) ** 2;
+
+      const shaped = lastTiltOptions()?.shapeTilt(insideCardDeadzone, 0, 60);
+
+      expect(shaped).toEqual({ x: 0, y: 0 });
     });
 
     it('keeps the tilt artboard instead of the Intro when focus is lost after the handoff', async () => {

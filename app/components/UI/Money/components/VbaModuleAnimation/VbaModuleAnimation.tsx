@@ -30,7 +30,7 @@ import {
 import { createProjectLogger } from '@metamask/utils';
 import { useReduceMotionState } from '../../hooks/useReduceMotion';
 import { useRiveParallaxTilt } from '../../hooks/useRiveParallaxTilt';
-import { shapeVbaModuleTilt, smoothParallaxTilt } from '../../utils/parallax';
+import { shapeCardTilt, smoothParallaxTilt } from '../../utils/parallax';
 import VbaModuleRive from '../../../../../animations/vbas_module_v1.riv';
 import {
   VBA_MODULE_ARTBOARD_INTRO,
@@ -255,8 +255,8 @@ const VbaModuleAnimation = ({
 
   const shapeTilt = useCallback((x: number, y: number, hz: number) => {
     smoothedTilt.current = {
-      x: smoothParallaxTilt(smoothedTilt.current.x, shapeVbaModuleTilt(x), hz),
-      y: smoothParallaxTilt(smoothedTilt.current.y, shapeVbaModuleTilt(y), hz),
+      x: smoothParallaxTilt(smoothedTilt.current.x, shapeCardTilt(x), hz),
+      y: smoothParallaxTilt(smoothedTilt.current.y, shapeCardTilt(y), hz),
     };
     return smoothedTilt.current;
   }, []);
