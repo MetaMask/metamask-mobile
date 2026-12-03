@@ -115,6 +115,20 @@ export const postPerpsPositionToFeed = ({
   });
 };
 
+interface UnindexedPositionRefresh {
+  intervalMs: number;
+  maxAttempts: number;
+}
+
+export const DEFAULT_UNINDEXED_POSITION_REFRESH: UnindexedPositionRefresh = {
+  intervalMs: 3_000,
+  maxAttempts: 10,
+};
+export const SLOW_CELLULAR_UNINDEXED_POSITION_REFRESH: UnindexedPositionRefresh =
+  { intervalMs: 15_000, maxAttempts: 4 };
+export const LOW_END_SLOW_CELLULAR_UNINDEXED_POSITION_REFRESH: UnindexedPositionRefresh =
+  { intervalMs: 30_000, maxAttempts: 3 };
+
 /**
  * How often to reload social open positions while a live position is not
  * indexed yet. Offline skips the reload. Unknown hardware is not treated as
@@ -126,16 +140,16 @@ export const getUnindexedPositionRefresh = ({
 }: {
   hardwareTier: HardwareTier | null;
   networkTier: NetworkTier | null;
-}): { intervalMs: number; maxAttempts: number } | undefined => {
+}): UnindexedPositionRefresh | undefined => {
   if (networkTier === 'NONE') {
     return undefined;
   }
   if (networkTier === 'SLOW_CELLULAR') {
     return hardwareTier === 'LOW'
-      ? { intervalMs: 30_000, maxAttempts: 3 }
-      : { intervalMs: 15_000, maxAttempts: 4 };
+      ? LOW_END_SLOW_CELLULAR_UNINDEXED_POSITION_REFRESH
+      : SLOW_CELLULAR_UNINDEXED_POSITION_REFRESH;
   }
-  return { intervalMs: 3_000, maxAttempts: 10 };
+  return DEFAULT_UNINDEXED_POSITION_REFRESH;
 };
 
 export interface UsePerpsCanPostPositionResult {

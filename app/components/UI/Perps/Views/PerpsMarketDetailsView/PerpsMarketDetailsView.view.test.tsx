@@ -1277,32 +1277,63 @@ describe('PerpsMarketDetailsView', () => {
       ).toBeOnTheScreen();
     });
 
-    it('shows Post to feed when a later mocked social index includes the position', async () => {
+    describe('when the social index lags the live position', () => {
       const netInfoMock = NetInfo as unknown as typeof NetInfoMock;
-      netInfoMock.__setMockNetInfo({
-        type: 'wifi',
-        isInternetReachable: true,
+      const countOpenPositionFetches = () =>
+        getLeaderboardMessengerSpy().mock.calls.filter(
+          ([action]) => action === 'SocialService:fetchOpenPositions',
+        ).length;
+
+      afterEach(() => {
+        netInfoMock.__resetMockNetInfo();
       });
-      try {
+
+      it('shows Post to feed when a later social index includes the position', async () => {
+        netInfoMock.__setMockNetInfo({
+          type: 'wifi',
+          isInternetReachable: true,
+        });
         setupLeaderboardApiMock({
           openPositionsByFetch: [[], [indexedEthLong]],
         });
+
         renderPerpsMarketDetailsView({
           overrides: canPostOverrides,
         });
 
+        await waitFor(() =>
+          expect(
+            screen.getByTestId(
+              PerpsPositionCardSelectorsIDs.POST_TO_FEED_BUTTON,
+            ),
+          ).toBeOnTheScreen(),
+        );
+        expect(countOpenPositionFetches()).toBeGreaterThanOrEqual(2);
+      });
+
+      it('keeps Post to feed hidden and does not reload the social index while offline', async () => {
+        // The NetInfo mock starts offline.
+        setupLeaderboardApiMock({
+          openPositionsByFetch: [[], [indexedEthLong]],
+        });
+
+        renderPerpsMarketDetailsView({
+          overrides: canPostOverrides,
+        });
+
+        await screen.findByTestId(PerpsPositionCardSelectorsIDs.SHARE_BUTTON);
+        await waitFor(() => expect(countOpenPositionFetches()).toBe(1));
+        await act(async () => {
+          await new Promise((resolve) => setTimeout(resolve, 0));
+        });
+
         expect(
-          await screen.findByTestId(
+          screen.queryByTestId(
             PerpsPositionCardSelectorsIDs.POST_TO_FEED_BUTTON,
           ),
-        ).toBeOnTheScreen();
-        const openFetches = getLeaderboardMessengerSpy().mock.calls.filter(
-          ([action]) => action === 'SocialService:fetchOpenPositions',
-        );
-        expect(openFetches.length).toBeGreaterThanOrEqual(2);
-      } finally {
-        netInfoMock.__resetMockNetInfo();
-      }
+        ).not.toBeOnTheScreen();
+        expect(countOpenPositionFetches()).toBe(1);
+      });
     });
 
     it('opens the composer from Post to feed and tracks the Post to MetaMask interaction', async () => {

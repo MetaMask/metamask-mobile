@@ -1622,113 +1622,122 @@ function installPostToFeedProofMock(): {
     return { ok: false, error: 'ProfileController.update is unavailable' };
   }
 
-  const previousProfile = profileController.state?.profile;
-  RemoteFeatureFlagController.setFlagOverride('perpsSocialEnabled', {
-    enabled: true,
-    minimumVersion: '0.0.0',
-  });
-  RemoteFeatureFlagController.setFlagOverride(
-    'socialAiTSA1122AbtestSocialBundleV1',
-    'treatment',
-  );
-  RemoteFeatureFlagController.setFlagOverride('aiSocialLeaderboardEnabled', {
-    enabled: true,
-    minimumVersion: '0.0.0',
-  });
-  profileController.update((state: { profile: unknown }) => {
-    state.profile = {
-      profileId: 'proof-profile',
-      username: 'trader',
-      displayName: 'trader',
-      bio: '',
-      linkedAddresses: [`eip155:1:${address}`],
-      avatarUrl: '',
-      tradingPrivacy: 'public',
-      connectedToX: false,
-      createdAt: '',
-      updatedAt: '',
-    };
-  });
-
-  const socialPosition = {
-    positionId: 'proof-eth-long',
-    tokenSymbol: 'ETH',
-    tokenName: 'Ethereum',
-    tokenAddress: 'ETH',
-    chain: 'hyperliquid',
-    positionAmount: 1,
-    isOpen: true,
-    boughtUsd: 2500,
-    soldUsd: 0,
-    realizedPnl: 0,
-    costBasis: 2500,
-    trades: [],
-    lastTradeAt: 1_700_000_000,
-    currentValueUSD: 2600,
-    pnlValueUsd: 100,
-    pnlPercent: 4,
-    perpPositionType: 'long',
-    perpLeverage: 3,
-    positionAmountWithLeverage: 1,
-  };
-  let openFetches = 0;
   const messenger = Engine.controllerMessenger as unknown as {
     call: (...args: unknown[]) => unknown;
   };
-  const messengerCall = messenger.call.bind(messenger);
-  messenger.call = (action: unknown, ...args: unknown[]) => {
-    if (action === 'SocialService:fetchOpenPositions') {
-      openFetches += 1;
-      return Promise.resolve({
-        positions: openFetches === 1 ? [] : [socialPosition],
-        pagination: { hasMore: false },
-      });
-    }
-    if (action === 'SocialService:fetchClosedPositions') {
-      return Promise.resolve({
-        positions: [],
-        pagination: { hasMore: false },
-      });
-    }
-    return messengerCall(action, ...args);
-  };
-
   const perpsController = PerpsController as {
     subscribeToPositions: (...args: unknown[]) => unknown;
   };
+  // Store the restore record before the first patch, so a failure part way
+  // through can always be rolled back by clearPostToFeedProofMock.
+  const messengerCall = messenger.call.bind(messenger);
   const subscribeToPositions =
     perpsController.subscribeToPositions.bind(perpsController);
-  perpsController.subscribeToPositions = () => () => undefined;
-
-  const positions = getStreamManagerInstance().positions;
-  const mockedPositions = [
-    {
-      symbol: 'ETH',
-      size: '1',
-      marginUsed: '833.33',
-      entryPrice: '2500',
-      liquidationPrice: '1800',
-      unrealizedPnl: '100',
-      returnOnEquity: '0.10',
-      leverage: { value: 3, type: 'isolated' as const },
-      cumulativeFunding: { sinceOpen: '0', allTime: '0', sinceChange: '0' },
-      positionValue: '2500',
-      maxLeverage: 50,
-      takeProfitCount: 0,
-      stopLossCount: 0,
-    },
-  ];
-  positions.disconnect();
-  positions.setAccountContext(address.toLowerCase());
-  positions.seedCache('positions', mockedPositions);
-  positions.publish(mockedPositions);
-
   (globalThis as Record<string, unknown>)[POST_TO_FEED_PROOF_KEY] = {
     subscribeToPositions,
     messengerCall,
-    previousProfile,
-  };
-  return { ok: true, address };
+    previousProfile: profileController.state?.profile,
+  } satisfies PostToFeedProofRestore;
+
+  try {
+    RemoteFeatureFlagController.setFlagOverride('perpsSocialEnabled', {
+      enabled: true,
+      minimumVersion: '0.0.0',
+    });
+    RemoteFeatureFlagController.setFlagOverride(
+      'socialAiTSA1122AbtestSocialBundleV1',
+      'treatment',
+    );
+    RemoteFeatureFlagController.setFlagOverride('aiSocialLeaderboardEnabled', {
+      enabled: true,
+      minimumVersion: '0.0.0',
+    });
+    profileController.update((state: { profile: unknown }) => {
+      state.profile = {
+        profileId: 'proof-profile',
+        username: 'trader',
+        displayName: 'trader',
+        bio: '',
+        linkedAddresses: [`eip155:1:${address}`],
+        avatarUrl: '',
+        tradingPrivacy: 'public',
+        connectedToX: false,
+        createdAt: '',
+        updatedAt: '',
+      };
+    });
+
+    const socialPosition = {
+      positionId: 'proof-eth-long',
+      tokenSymbol: 'ETH',
+      tokenName: 'Ethereum',
+      tokenAddress: 'ETH',
+      chain: 'hyperliquid',
+      positionAmount: 1,
+      isOpen: true,
+      boughtUsd: 2500,
+      soldUsd: 0,
+      realizedPnl: 0,
+      costBasis: 2500,
+      trades: [],
+      lastTradeAt: 1_700_000_000,
+      currentValueUSD: 2600,
+      pnlValueUsd: 100,
+      pnlPercent: 4,
+      perpPositionType: 'long',
+      perpLeverage: 3,
+      positionAmountWithLeverage: 1,
+    };
+    let openFetches = 0;
+    messenger.call = (action: unknown, ...args: unknown[]) => {
+      if (action === 'SocialService:fetchOpenPositions') {
+        openFetches += 1;
+        return Promise.resolve({
+          positions: openFetches === 1 ? [] : [socialPosition],
+          pagination: { hasMore: false },
+        });
+      }
+      if (action === 'SocialService:fetchClosedPositions') {
+        return Promise.resolve({
+          positions: [],
+          pagination: { hasMore: false },
+        });
+      }
+      return messengerCall(action, ...args);
+    };
+
+    perpsController.subscribeToPositions = () => () => undefined;
+
+    const positions = getStreamManagerInstance().positions;
+    const mockedPositions = [
+      {
+        symbol: 'ETH',
+        size: '1',
+        marginUsed: '833.33',
+        entryPrice: '2500',
+        liquidationPrice: '1800',
+        unrealizedPnl: '100',
+        returnOnEquity: '0.10',
+        leverage: { value: 3, type: 'isolated' as const },
+        cumulativeFunding: { sinceOpen: '0', allTime: '0', sinceChange: '0' },
+        positionValue: '2500',
+        maxLeverage: 50,
+        takeProfitCount: 0,
+        stopLossCount: 0,
+      },
+    ];
+    positions.disconnect();
+    positions.setAccountContext(address.toLowerCase());
+    positions.seedCache('positions', mockedPositions);
+    positions.publish(mockedPositions);
+    return { ok: true, address };
+  } catch (error) {
+    clearPostToFeedProofMock();
+    return {
+      ok: false,
+      error: error instanceof Error ? error.message : String(error),
+    };
+  }
 }
 
 function clearPostToFeedProofMock(): { ok: boolean } {
@@ -1759,7 +1768,11 @@ function clearPostToFeedProofMock(): { ok: boolean } {
   flags.removeFlagOverride?.('socialAiTSA1122AbtestSocialBundleV1');
   flags.removeFlagOverride?.('aiSocialLeaderboardEnabled');
   delete (globalThis as Record<string, unknown>)[POST_TO_FEED_PROOF_KEY];
-  getStreamManagerInstance().positions.reconnect();
+  // Drops the seeded cache and account context, then resubscribes to the
+  // real positions stream.
+  const positions = getStreamManagerInstance().positions;
+  positions.clearCache();
+  positions.reconnect();
   return { ok: true };
 }
 
