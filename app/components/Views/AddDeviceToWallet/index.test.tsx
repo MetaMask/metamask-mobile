@@ -134,14 +134,11 @@ describe('AddDeviceToWallet', () => {
     });
 
     it('renders the instruction titles and descriptions', () => {
-      const { getByText } = renderComponent();
+      const { getByText, queryByText } = renderComponent();
 
       expect(
-        getByText(strings('app_settings.add_device.points.one_title')),
-      ).toBeOnTheScreen();
-      expect(
-        getByText(strings('app_settings.add_device.points.one_description')),
-      ).toBeOnTheScreen();
+        queryByText(strings('app_settings.add_device.points.one_title')),
+      ).not.toBeOnTheScreen();
       expect(
         getByText(strings('app_settings.add_device.points.two_title')),
       ).toBeOnTheScreen();
@@ -309,10 +306,28 @@ describe('AddDeviceToWallet', () => {
         phase: QrSyncPhases.AWAITING_SYNC_READY,
       });
 
-      expect(getByTestId('device-added-loader')).toBeOnTheScreen();
+      expect(getByTestId('extension-handoff-animation')).toBeOnTheScreen();
       expect(
         getByText(strings('app_settings.add_device.waiting_for_extension')),
       ).toBeOnTheScreen();
+    });
+
+    it('shows the sync failure screen when the session failed', () => {
+      const { getByText, queryByText } = renderComponent({
+        phase: QrSyncPhases.FAILED,
+        error: {
+          code: 'CHANNEL_DISCONNECTED',
+          message: 'Sync failed',
+        },
+      });
+
+      expect(
+        getByText(strings('app_settings.add_device.connection_lost_title')),
+      ).toBeOnTheScreen();
+      expect(queryByText('Sync failed')).toBeNull();
+      expect(
+        queryByText(strings('app_settings.add_device.add_device_to_wallet')),
+      ).toBeNull();
     });
 
     it('cancels QR sync when back is pressed on the waiting screen', async () => {
@@ -326,21 +341,6 @@ describe('AddDeviceToWallet', () => {
         expect(mockCancelSession).toHaveBeenCalledTimes(1);
       });
       expect(mockGoBack).not.toHaveBeenCalled();
-    });
-
-    it('does not show sync error message on the instructions screen', () => {
-      const { queryByText, getByText } = renderComponent({
-        phase: QrSyncPhases.FAILED,
-        error: {
-          code: 'SYNC_FAILED',
-          message: 'Sync failed',
-        },
-      });
-
-      expect(
-        getByText(strings('app_settings.add_device.add_device_to_wallet')),
-      ).toBeOnTheScreen();
-      expect(queryByText('Sync failed')).toBeNull();
     });
   });
 
@@ -374,7 +374,7 @@ describe('AddDeviceToWallet', () => {
         expect(mockNavigate).toHaveBeenCalledWith(
           Routes.ONBOARDING.IMPORT_FROM_SECRET_RECOVERY_PHRASE,
           {
-            initialStep: 1,
+            initialStep: 2,
             qrSyncImport: true,
           },
           { pop: true },
@@ -393,7 +393,7 @@ describe('AddDeviceToWallet', () => {
         expect(mockNavigate).toHaveBeenCalledWith(
           Routes.ONBOARDING.IMPORT_FROM_SECRET_RECOVERY_PHRASE,
           {
-            initialStep: 1,
+            initialStep: 2,
             qrSyncImport: true,
           },
           { pop: true },
