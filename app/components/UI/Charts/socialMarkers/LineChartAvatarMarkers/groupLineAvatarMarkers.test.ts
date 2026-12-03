@@ -80,6 +80,32 @@ describe('groupLineAvatarMarkers', () => {
     expect(left.cy).toBe(100 - LINE_MARKER_GAP - HALF);
   });
 
+  it('groups trades by the clamped face position near the chart edges', () => {
+    // Two slots apart on the raw axis, but the edge faces are pushed inward
+    // and would overlap if grouped before clamping.
+    const gap = LINE_MARKER_SLOT_PX + 2;
+    const groups = groupLineAvatarMarkers(
+      [
+        marker('left-edge', 0),
+        marker('left-next', gap),
+        marker('right-prev', WIDTH - gap),
+        marker('right-edge', WIDTH),
+      ],
+      project,
+      WIDTH,
+    );
+
+    expect(groups.map((g) => g.ids)).toEqual([
+      ['left-edge', 'left-next'],
+      ['right-prev', 'right-edge'],
+    ]);
+    for (let i = 1; i < groups.length; i++) {
+      expect(groups[i].cx - groups[i - 1].cx).toBeGreaterThanOrEqual(
+        LINE_MARKER_SLOT_PX,
+      );
+    }
+  });
+
   it('clamps the face below the chart top', () => {
     const [group] = groupLineAvatarMarkers(
       [marker('a', 50)],
