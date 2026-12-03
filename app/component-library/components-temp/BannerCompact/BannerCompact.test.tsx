@@ -16,10 +16,11 @@ describe('BannerCompact', () => {
     jest.clearAllMocks();
   });
 
-  it('renders the title and the description, without a line cap', () => {
+  it('renders the title capped at two lines and the description uncapped', () => {
     const { getByText, getByTestId } = renderBanner({});
 
     expect(getByText(TITLE)).toBeOnTheScreen();
+    expect(getByText(TITLE).props.numberOfLines).toBe(2);
     expect(getByText(DESCRIPTION)).toBeOnTheScreen();
     expect(getByText(DESCRIPTION).props.numberOfLines).toBeUndefined();
     expect(getByTestId(BannerCompactSelectorsIDs.CONTAINER)).toBeOnTheScreen();

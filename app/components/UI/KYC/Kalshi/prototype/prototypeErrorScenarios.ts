@@ -88,6 +88,8 @@ export type PrototypeErrorScenarioId =
 
 const RETRY_TITLE = 'We need a bit more info';
 const FINAL_TITLE = 'We couldn’t verify your identity';
+/** Shorter so the Predictions card title fits on one line. */
+const FINAL_CARD_TITLE = 'We couldn’t verify you';
 const NOT_NOW = 'Not now';
 
 const FINAL_CODES = [
@@ -219,7 +221,7 @@ export const PROTOTYPE_ERROR_SCENARIOS: Record<
     boardNode: '86:2786',
     codes: FINAL_CODES.map((code) => ({ code, body: FINAL_BODY })),
     card: {
-      title: FINAL_TITLE,
+      title: FINAL_CARD_TITLE,
       body: FINAL_BODY,
     },
     screen: {

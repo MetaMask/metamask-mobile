@@ -114,6 +114,15 @@ describe('prototypeErrorScenarios', () => {
     );
   });
 
+  it('gives the final row a short card title and keeps the full screen title', () => {
+    expect(PROTOTYPE_ERROR_SCENARIOS['04'].card.title).toBe(
+      'We couldn’t verify you',
+    );
+    expect(PROTOTYPE_ERROR_SCENARIOS['04'].screen.title).toBe(
+      'We couldn’t verify your identity',
+    );
+  });
+
   it('gives every card a CTA except the final row, which is dismiss only', () => {
     PROTOTYPE_ERROR_SCENARIO_IDS.forEach((id) => {
       const { card } = PROTOTYPE_ERROR_SCENARIOS[id];

@@ -19,7 +19,7 @@ export interface BannerCompactProps extends Omit<PressableProps, 'onPress'> {
    */
   thumbnailShape?: BannerCompactThumbnailShape;
   /**
-   * The banner's title.
+   * The banner's title. It wraps to two lines at most, then truncates.
    */
   title: string;
   /**

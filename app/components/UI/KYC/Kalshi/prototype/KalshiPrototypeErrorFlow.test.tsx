@@ -70,7 +70,7 @@ describe('KalshiPrototypeStatusCard with an error scenario', () => {
       />,
     );
 
-    expect(getByText('We couldn’t verify your identity')).toBeOnTheScreen();
+    expect(getByText('We couldn’t verify you')).toBeOnTheScreen();
     expect(
       queryByTestId(
         `${KalshiPrototypeStatusCardSelectorsIDs.CONTAINER}-action`,

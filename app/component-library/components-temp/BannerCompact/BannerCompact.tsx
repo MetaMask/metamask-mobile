@@ -29,6 +29,13 @@ import { BannerCompactSelectorsIDs } from './BannerCompact.testIds';
 /** The 72x72 thumbnail slot, from the compact banner spec. */
 const THUMBNAIL_SIZE = 72;
 
+/**
+ * The title wraps to two lines at most, so a longer status (for example
+ * "We couldn't verify your identity") reads in full beside the thumbnail
+ * instead of truncating mid-word.
+ */
+const TITLE_MAX_LINES = 2;
+
 /** The row's layout, shared by the pressable and the static render. */
 const ROW_CLASSES = 'flex-row items-start gap-4 rounded-xl bg-muted px-4 py-3';
 
@@ -98,19 +105,17 @@ const RowContent = ({
         </Box>
       )}
       <Box twClassName="flex-1 gap-0.5">
-        {/* pr-8 keeps the title clear of the close button over its row. */}
+        {/* pr-8 keeps both title lines clear of the close button, which
+            sits at the row's top padding level with the first line. */}
         <Text
           variant={TextVariant.BodyMd}
           fontWeight={FontWeight.Medium}
           twClassName={hasCloseButton ? 'pr-8' : undefined}
-          numberOfLines={1}
+          numberOfLines={TITLE_MAX_LINES}
         >
           {title}
         </Text>
-        <Text
-          variant={TextVariant.BodySm}
-          color={TextColor.TextAlternative}
-        >
+        <Text variant={TextVariant.BodySm} color={TextColor.TextAlternative}>
           {description}
         </Text>
         {actionLabel ? (
@@ -132,8 +137,10 @@ const RowContent = ({
 };
 
 /**
- * A compact status banner: a leading 72x72 thumbnail beside a title, a
- * description, and an optional small secondary button. The whole row is one
+ * A compact status banner: a leading 72x72 thumbnail beside a title (up to
+ * two lines), a description (unlimited lines), and an optional small
+ * secondary button. The thumbnail and the close button stay top-aligned
+ * with the title's first line however far the copy wraps. The whole row is one
  * press target when `onPress` is given, and the optional close button is
  * laid over its top-right corner as a sibling rather than nested inside it,
  * because on Android a press on a nested pressable can also press the row.
