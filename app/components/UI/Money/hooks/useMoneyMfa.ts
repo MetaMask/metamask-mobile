@@ -8,10 +8,7 @@ import {
 import { useSelector } from 'react-redux';
 import { strings } from '../../../../../locales/i18n';
 import { useMfa } from '../../../../util/identity/mfa';
-import type {
-  MfaMethod,
-  MfaReason,
-} from '../../../../util/identity/mfa/engine/types';
+import type { MfaReason } from '../../../../util/identity/mfa/engine/types';
 import { mobileMfaControllerAdapter } from '../../../../util/identity/mfa/bindings';
 import { ToastContext } from '../../../../component-library/components/Toast';
 import {
@@ -30,10 +27,10 @@ import { moneyAccountMigration } from '../../../../lib/Money/mfa/moneyAccountMig
 import type { MoneyMfaSetupTrigger } from '../../../../util/analytics/moneyMfaTracking';
 import { moneyAccountRestore } from '../../../../lib/Money/mfa/moneyAccountRestore';
 import { verifyMoneyMfa } from '../../../../lib/Money/mfa/verifyMoneyMfa';
+import { MONEY_MFA_METHODS } from '../../../../lib/Money/mfa/constants';
 import { selectMfaMoneyAccountLifecycle } from '../../../../selectors/moneyAccountLifecycleController';
 import { selectPrimaryMoneyAccount } from '../../../../selectors/moneyAccountController';
-
-export const MONEY_MFA_METHODS: MfaMethod[] = ['passkey', 'totp'];
+import { MONEY_MPC_RESTORE_OPERATION } from '../../../../core/MpcMoneyKeyring/constants';
 
 export type MoneyMfaStatus =
   | 'unavailable'
@@ -223,7 +220,7 @@ export const useMoneyMfa = () => {
           methods: MONEY_MFA_METHODS,
           maxSessionAgeMs: 0,
           reason: {
-            operation: 'money.mpcRestore',
+            operation: MONEY_MPC_RESTORE_OPERATION,
             verifyDescription: strings('money.mfa.sign_in_verify_description'),
           },
         },
