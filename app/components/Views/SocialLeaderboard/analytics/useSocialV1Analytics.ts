@@ -16,7 +16,6 @@ import {
   type SocialBlockedAction,
   type SocialBlockedHandler,
   type SocialBlockedReason,
-  type SocialChartMarkersAnalyticsProperties,
   type SocialCopyTradeAnalyticsProperties,
   type SocialPositionAnalyticsProperties,
   type SocialScreenName,
@@ -43,7 +42,6 @@ interface UseSocialScreenViewedOptions {
   resetWhenInactive?: boolean;
 }
 type SocialScreenContextProperties = SocialPositionAnalyticsProperties &
-  SocialChartMarkersAnalyticsProperties &
   Pick<
     SocialScreenViewedProperties,
     | 'composer_entry'

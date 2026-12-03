@@ -73,8 +73,6 @@ export const SocialEvent = {
     POST_TO_FEED_TOAST: 'post_to_feed_toast',
     TOKEN_DETAILS_FEED: 'token_details_feed',
     TOKEN_DETAILS_HOLDERS: 'token_details_holders',
-    /** Followed-trader avatar markers on the token details price chart. */
-    TOKEN_DETAILS_CHART: 'token_details_chart',
     PERPS_MARKET_FEED: 'perps_market_feed',
     PERPS_MARKET_HOLDERS: 'perps_market_holders',
     FOLLOW_CONNECTIONS: 'follow_connections',
@@ -331,24 +329,8 @@ export interface SocialCopyTradeAnalyticsProperties
   post_id?: string;
   author_trader_id?: string;
 }
-/**
- * Followed-trader avatar markers on the token details price chart. Sent with
- * `screen_name: token_details_chart` only.
- */
-export interface SocialChartMarkersAnalyticsProperties {
-  /** Chart mode the markers are drawn on. */
-  chart_type?: 'line' | 'candlestick';
-  /** Selected chart time range, for example `1D`. */
-  chart_timeframe?: string;
-  /**
-   * Followed-trader trades: drawn on the chart for the view, or under the
-   * tapped face for a tap.
-   */
-  marker_count?: number;
-}
 export interface SocialScreenViewedProperties
-  extends SocialPositionAnalyticsProperties,
-    SocialChartMarkersAnalyticsProperties {
+  extends SocialPositionAnalyticsProperties {
   screen_name: SocialScreenName;
   tab_name?: SocialTabName;
   source?: SocialEventSource;
@@ -410,8 +392,7 @@ export type SocialBlockedSubmitReason =
   | 'no_position'
   | 'too_long';
 export interface SocialUIInteractionProperties
-  extends SocialPositionAnalyticsProperties,
-    SocialChartMarkersAnalyticsProperties {
+  extends SocialPositionAnalyticsProperties {
   interaction_type: SocialInteractionType;
   screen_name: SocialScreenName;
   tab_name?: SocialTabName;

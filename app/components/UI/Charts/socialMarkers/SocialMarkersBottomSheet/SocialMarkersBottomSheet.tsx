@@ -1,4 +1,10 @@
-import React, { useCallback, useMemo, useRef, useState } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { useNavigation } from '@react-navigation/native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 // The gesture-handler ScrollView works with the sheet's drag-to-dismiss pan;
@@ -38,7 +44,14 @@ import {
   formatTradeDate,
   formatTradeUnitPrice,
 } from '../../../SocialFeed/utils/formatters';
+import { MetaMetricsEvents } from '../../../../../core/Analytics';
+import { useAnalytics } from '../../../../hooks/useAnalytics/useAnalytics';
 import type { CandleAvatarMarkerEntry } from '../mapFollowingPositionsToCandleAvatarMarkers';
+import {
+  buildSheetRowTappedProperties,
+  summarizeMarkerEntries,
+  type ChartSocialMarkersSheetViewedProperties,
+} from '../analytics/chartSocialMarkersEvents';
 import type {
   SocialMarkersBottomSheetParams,
   TradeFilter,
@@ -148,8 +161,9 @@ const TradeRow = ({ entry, onPress }: TradeRowProps): React.JSX.Element => {
 const SocialMarkersBottomSheet = (): React.JSX.Element => {
   const tw = useTailwind();
   const navigation = useNavigation<AppNavigationProp>();
-  const { entries: unsortedEntries } =
+  const { entries: unsortedEntries, chartContext } =
     useParams<SocialMarkersBottomSheetParams>();
+  const analytics = useAnalytics();
   const sheetRef = useRef<BottomSheetRef>(null);
   const [filter, setFilter] = useState<TradeFilter>('all');
 
@@ -178,6 +192,27 @@ const SocialMarkersBottomSheet = (): React.JSX.Element => {
       : FILTER_OPTIONS.filter((option) => option.value === 'all');
   }, [entries]);
 
+  // One view per sheet open. The sheet stays mounted under the position
+  // sheet, so coming back from it does not count again.
+  const hasTrackedViewRef = useRef(false);
+  useEffect(() => {
+    if (hasTrackedViewRef.current) return;
+    hasTrackedViewRef.current = true;
+    const properties: ChartSocialMarkersSheetViewedProperties = {
+      ...chartContext,
+      chart_type: chartContext?.chart_type ?? 'candlestick',
+      ...summarizeMarkerEntries(entries),
+      source: SocialEvent.Source.TOKEN_DETAILS_CHART,
+      has_filters: filterOptions.length > 0,
+    };
+    analytics.trackEvent(
+      analytics
+        .createEventBuilder(MetaMetricsEvents.CHART_SOCIAL_MARKERS_SHEET_VIEWED)
+        .addProperties(properties)
+        .build(),
+    );
+  }, [chartContext, entries, filterOptions, analytics]);
+
   const handleClose = useCallback(() => {
     sheetRef.current?.onCloseBottomSheet();
   }, []);
@@ -192,8 +227,25 @@ const SocialMarkersBottomSheet = (): React.JSX.Element => {
   );
 
   const handleRowPress = useCallback(
-    ({ actor, position }: CandleAvatarMarkerEntry) => {
+    (entry: CandleAvatarMarkerEntry) => {
+      const { actor, position } = entry;
       playSelection().catch(() => undefined);
+      analytics.trackEvent(
+        analytics
+          .createEventBuilder(
+            MetaMetricsEvents.CHART_SOCIAL_MARKERS_SHEET_ROW_TAPPED,
+          )
+          .addProperties(
+            buildSheetRowTappedProperties(entry, {
+              ...chartContext,
+              chart_type: chartContext?.chart_type ?? 'candlestick',
+              source: SocialEvent.Source.TOKEN_DETAILS_CHART,
+              row_index: visibleEntries.findIndex(({ id }) => id === entry.id),
+              filter,
+            }),
+          )
+          .build(),
+      );
       navigation.navigate(Routes.SOCIAL.POSITION_SHEET, {
         positionId: position.positionId,
         position,
@@ -213,7 +265,7 @@ const SocialMarkersBottomSheet = (): React.JSX.Element => {
         showBackButton: true,
       });
     },
-    [navigation],
+    [navigation, analytics, chartContext, visibleEntries, filter],
   );
 
   return (

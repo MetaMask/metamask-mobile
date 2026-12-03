@@ -31,6 +31,9 @@ import {
 } from '../../../../Views/SocialLeaderboard/PositionDetailsSheet/positionDetailsSheet.fixtures';
 import type { CandleAvatarMarkerEntry } from '../mapFollowingPositionsToCandleAvatarMarkers';
 import { SocialMarkersBottomSheetSelectorsIDs } from './SocialMarkersBottomSheet.testIds';
+import { findTrackedEvent } from '../../../../../../tests/component-view/helpers/analytics';
+import { analytics } from '../../../../../util/analytics/analytics';
+import { MetaMetricsEvents } from '../../../../../core/Analytics';
 
 const PREVIOUS_ROUTE = 'PreviousScreen';
 
@@ -78,7 +81,10 @@ const openSheet = async (
   entries: CandleAvatarMarkerEntry[],
   extraRoutes: Parameters<typeof renderSocialMarkersBottomSheet>[1] = [],
 ) => {
-  renderSocialMarkersBottomSheet({ entries }, extraRoutes);
+  renderSocialMarkersBottomSheet(
+    { entries, chartContext: { chart_type: 'line', chart_timeframe: '1W' } },
+    extraRoutes,
+  );
   await screen.findByTestId(SocialMarkersBottomSheetSelectorsIDs.CONTAINER);
 };
 
@@ -224,5 +230,82 @@ describe('SocialMarkersBottomSheet', () => {
     expect(
       screen.getByTestId(getRouteProbeTestId(SOCIAL_MARKERS_SHEET_ENTRY_ROUTE)),
     ).toBeOnTheScreen();
+  });
+  describe('analytics', () => {
+    let trackEventSpy: jest.SpyInstance;
+
+    beforeEach(() => {
+      trackEventSpy = jest.spyOn(analytics, 'trackEvent');
+    });
+
+    afterEach(() => {
+      trackEventSpy.mockRestore();
+    });
+
+    it('tracks Chart Social Markers Sheet Viewed once when the sheet opens', async () => {
+      await openSheet([alice, bob, carol]);
+
+      const viewed = trackEventSpy.mock.calls.filter(
+        ([event]) =>
+          event.name ===
+          MetaMetricsEvents.CHART_SOCIAL_MARKERS_SHEET_VIEWED.category,
+      );
+      expect(viewed).toHaveLength(1);
+      expect(viewed[0][0].properties).toEqual({
+        chart_type: 'line',
+        chart_timeframe: '1W',
+        marker_count: 3,
+        trader_count: 3,
+        buy_count: 2,
+        sell_count: 1,
+        source: 'token_details_chart',
+        has_filters: true,
+      });
+    });
+
+    it('tracks Chart Social Markers Sheet Row Tapped with the tapped trade', async () => {
+      await openSheet(
+        [alice, bob, carol],
+        [
+          {
+            name: Routes.SOCIAL.POSITION_SHEET,
+            Component: createRouteNameAndParamsProbe(
+              Routes.SOCIAL.POSITION_SHEET,
+            ),
+          },
+        ],
+      );
+      fireEvent.press(
+        screen.getByText(
+          strings('social_leaderboard.chart_markers_sheet.filter_sells'),
+        ),
+      );
+
+      fireEvent.press(
+        screen.getAllByTestId(SocialMarkersBottomSheetSelectorsIDs.ROW)[0],
+      );
+
+      expect(
+        findTrackedEvent(
+          trackEventSpy,
+          MetaMetricsEvents.CHART_SOCIAL_MARKERS_SHEET_ROW_TAPPED.category,
+        )?.properties,
+      ).toEqual(
+        expect.objectContaining({
+          chart_type: 'line',
+          chart_timeframe: '1W',
+          source: 'token_details_chart',
+          trader_address: '0xBob',
+          trader_username: 'Bob',
+          direction: 'sell',
+          intent: 'exit',
+          trade_type: 'spot',
+          amount_usd: bob.trade.usdCost,
+          trade_timestamp: bob.trade.timestamp,
+          row_index: 0,
+          filter: 'sell',
+        }),
+      );
+    });
   });
 });
