@@ -130,7 +130,7 @@ export function getNavbar({
           endAccessory={customRight}
           style={overrides?.headerStyle}
           includesTopInset={false}
-          twClassName="bg-default"
+          className="bg-default"
         >
           {customTitle}
         </ConfirmationHeader>
