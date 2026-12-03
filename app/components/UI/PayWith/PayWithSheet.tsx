@@ -15,16 +15,16 @@ interface Props {
 }
 
 export function PayWithSheet({ ref, selectedToken, onSelect }: Props) {
-  const dismiss = () => ref.current?.dismiss();
+  const onClose = () => ref.current?.dismiss();
 
   const handleSelect = (token: BridgeToken) => {
     onSelect(token);
-    dismiss();
+    onClose();
   };
 
   return (
     <Sheet ref={ref}>
-      <BottomSheetHeader onClose={dismiss}>
+      <BottomSheetHeader onClose={onClose}>
         {strings('collectibles.buy_sheet.pay_with')}
       </BottomSheetHeader>
 

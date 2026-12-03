@@ -61,7 +61,9 @@ export function BuySheetView({ name, priceUsd, onDismiss }: Props) {
   const [selectedPayToken, setSelectedPayToken] = useState<BridgeToken | null>(
     null,
   );
-  const payWithSheetRef = useRef<SheetRef>(null);
+  const payWithRef = useRef<SheetRef>(null);
+  const openPayWithSheet = () => payWithRef.current?.present();
+  const closePayWithSheet = () => payWithRef.current?.dismiss();
   const { options: payWithOptions } = usePayWithTokens();
   const { openQuickBuy, quickBuySheet } = useQuickBuySheet();
 
@@ -193,7 +195,7 @@ export function BuySheetView({ name, priceUsd, onDismiss }: Props) {
               }
             />
             <Pressable
-              onPress={() => payWithSheetRef.current?.present()}
+              onPress={openPayWithSheet}
               testID={collectiblesTestIds.payWithRow}
               accessibilityRole="button"
               accessibilityHint={strings(
@@ -338,7 +340,7 @@ export function BuySheetView({ name, priceUsd, onDismiss }: Props) {
       </BottomSheet>
 
       <PayWithSheet
-        ref={payWithSheetRef}
+        ref={payWithRef}
         selectedToken={selectedPayToken}
         onSelect={setSelectedPayToken}
       />

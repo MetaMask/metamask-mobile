@@ -31,13 +31,13 @@ export function InlineInfo({
 }: Props) {
   const sheetRef = useRef<SheetRef>(null);
 
-  const present = () => sheetRef.current?.present();
+  const open = () => sheetRef.current?.present();
 
-  const dismiss = () => sheetRef.current?.dismiss();
+  const close = () => sheetRef.current?.dismiss();
 
   return (
     <>
-      <Pressable onPress={present} accessibilityRole="button">
+      <Pressable onPress={open} accessibilityRole="button">
         <Text
           variant={variant}
           className="border-b border-dotted border-default"
@@ -48,7 +48,7 @@ export function InlineInfo({
 
       <Sheet ref={sheetRef}>
         {title && (
-          <BottomSheetHeader onClose={dismiss}>{title}</BottomSheetHeader>
+          <BottomSheetHeader onClose={close}>{title}</BottomSheetHeader>
         )}
         <View className="gap-4 px-4 pb-4">
           {content}
@@ -57,7 +57,7 @@ export function InlineInfo({
               variant={ButtonVariant.Primary}
               size={ButtonSize.Lg}
               isFullWidth
-              onPress={dismiss}
+              onPress={close}
             >
               {ctaLabel}
             </Button>
