@@ -41,6 +41,7 @@ const MoneyVaultCompositionChart = ({
   isLoading = false,
   setScrollEnabled,
   isScreenTransitionComplete = true,
+  animationsEnabled = true,
 }: MoneyVaultCompositionChartProps): React.ReactElement => {
   const { colors } = useTheme();
   const tw = useTailwind();
@@ -58,9 +59,6 @@ const MoneyVaultCompositionChart = ({
   const segments = barModel.status === 'ready' ? barModel.segments : [];
   const barRevealWidth = useSharedValue(0);
   const hasBarRevealStartedRef = useRef(false);
-  const barRevealStyle = useAnimatedStyle(() => ({
-    width: barRevealWidth.value,
-  }));
   const { activeKey, isInteracting, panHandlers } =
     useMoneyVaultCompositionChartInteraction({
       segments,
@@ -82,8 +80,19 @@ const MoneyVaultCompositionChart = ({
   }, []);
 
   const barWidth = barModel.status === 'ready' ? barModel.width : null;
+  const barRevealStyle = useAnimatedStyle(() => ({
+    width: animationsEnabled ? barRevealWidth.value : (barWidth ?? 0),
+  }));
 
   useEffect(() => {
+    if (!animationsEnabled) {
+      cancelAnimation(barRevealWidth);
+      if (barWidth !== null && barWidth > 0) {
+        barRevealWidth.value = barWidth;
+      }
+      return;
+    }
+
     if (
       isLoading ||
       !isScreenTransitionComplete ||
@@ -106,6 +115,7 @@ const MoneyVaultCompositionChart = ({
       easing: Easing.out(Easing.cubic),
     });
   }, [
+    animationsEnabled,
     barRevealWidth,
     barWidth,
     compositionModel.status,
@@ -121,6 +131,7 @@ const MoneyVaultCompositionChart = ({
         <MoneyVaultCompositionHero
           components={components}
           isLoading
+          animationsEnabled={animationsEnabled}
           positionCount={0}
         />
         <Skeleton
@@ -130,7 +141,8 @@ const MoneyVaultCompositionChart = ({
           accessible
           accessibilityRole="progressbar"
           accessibilityLabel={strings('money.earnings.allocation_loading')}
-          twClassName="rounded-md"
+          className="rounded-md"
+          autoPlay={animationsEnabled}
         />
       </Box>
     );
@@ -170,6 +182,7 @@ const MoneyVaultCompositionChart = ({
     >
       <MoneyVaultCompositionHero
         components={components}
+        animationsEnabled={animationsEnabled}
         activeComponentKey={activeKey}
         positionCount={
           compositionModel.status === 'ready'
