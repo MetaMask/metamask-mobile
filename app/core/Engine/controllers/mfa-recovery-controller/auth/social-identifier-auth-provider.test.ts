@@ -5,7 +5,10 @@ import { AuthConnection } from '../../../../OAuthService/OAuthInterface';
 import { OAuthError, OAuthErrorType } from '../../../../OAuthService/error';
 import { createLoginHandler } from '../../../../OAuthService/OAuthLoginHandlers';
 import { withIdentifierLoginParentTraceContext } from '../../../../OAuthService/identifierLoginTraceContext';
-import { getIdentifierLoginErrorCategory } from '../../../../OAuthService/socialLoginAnalytics';
+import {
+  getIdentifierLoginErrorCategory,
+  isUnexpectedEmptySocialLoginResult,
+} from '../../../../OAuthService/socialLoginAnalytics';
 import {
   getOAuthBrowserFallbackAnalyticsProperties,
   resetOAuthLifecycleTrackingForTests,
@@ -375,6 +378,7 @@ describe('loginWithNonceAndSeedlessAuthViaHandlers', () => {
       code: OAuthErrorType.LoginError,
       message: expect.stringContaining('login returned no result'),
     });
+    expect(isUnexpectedEmptySocialLoginResult(error)).toBe(true);
     expect(getAuthTokens).not.toHaveBeenCalled();
   });
 

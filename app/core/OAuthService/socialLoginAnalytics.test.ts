@@ -14,6 +14,7 @@ import {
   isPreOAuthSocialLoginFailure,
   isUnexpectedEmptySocialLoginResult,
   markIdentifierLoginErrorCategory,
+  markUnexpectedEmptySocialLoginResult,
   shouldAttemptAndroidGoogleBrowserFallback,
   trackSocialLoginFailed,
 } from './socialLoginAnalytics';
@@ -149,8 +150,40 @@ describe('socialLoginAnalytics', () => {
     });
   });
 
+  describe('markUnexpectedEmptySocialLoginResult', () => {
+    it('returns the same error so it can be rethrown inline', () => {
+      const error = new OAuthError(
+        'MFA recovery: apple login returned no result',
+        OAuthErrorType.LoginError,
+      );
+
+      const marked = markUnexpectedEmptySocialLoginResult(error);
+
+      expect(marked).toBe(error);
+      expect(isUnexpectedEmptySocialLoginResult(marked)).toBe(true);
+    });
+
+    it('passes non-Error values through without marking them', () => {
+      expect(markUnexpectedEmptySocialLoginResult('boom')).toBe('boom');
+      expect(isUnexpectedEmptySocialLoginResult('boom')).toBe(false);
+    });
+  });
+
   describe('isUnexpectedEmptySocialLoginResult', () => {
-    it('returns true for LoginError with the empty-result marker', () => {
+    it('returns true only for errors tagged with the WeakSet marker', () => {
+      expect(
+        isUnexpectedEmptySocialLoginResult(
+          markUnexpectedEmptySocialLoginResult(
+            new OAuthError(
+              'MFA recovery: apple login returned no result',
+              OAuthErrorType.LoginError,
+            ),
+          ),
+        ),
+      ).toBe(true);
+    });
+
+    it('does not match on message text alone', () => {
       expect(
         isUnexpectedEmptySocialLoginResult(
           new OAuthError(
@@ -158,7 +191,7 @@ describe('socialLoginAnalytics', () => {
             OAuthErrorType.LoginError,
           ),
         ),
-      ).toBe(true);
+      ).toBe(false);
     });
 
     it('returns false for other LoginErrors', () => {

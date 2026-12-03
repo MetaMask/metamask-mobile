@@ -109,18 +109,36 @@ export function getMarkedIdentifierLoginErrorCategory(
 export const EMPTY_SOCIAL_LOGIN_RESULT_MARKER = 'login returned no result';
 
 /**
+ * WeakSet marker for unexpected empty provider login results. Callers check
+ * {@link isUnexpectedEmptySocialLoginResult} instead of parsing `error.message`.
+ */
+const unexpectedEmptySocialLoginResults = new WeakSet<Error>();
+
+/**
+ * Tags `error` as an unexpected empty provider login result so Onboarding can
+ * silence the oauth error sheet / ErrorBoundary without string-matching.
+ *
+ * @param error - The error being thrown. Non-`Error` values are returned as is.
+ * @returns The same `error`, so it can be rethrown inline.
+ */
+export function markUnexpectedEmptySocialLoginResult<ThrownValue>(
+  error: ThrownValue,
+): ThrownValue {
+  if (error instanceof Error) {
+    unexpectedEmptySocialLoginResults.add(error);
+  }
+  return error;
+}
+
+/**
  * True when the provider login returned no result. Analytics treat this as a
- * failure; Onboarding should not show the oauth error sheet.
+ * failure; Onboarding should not show the oauth error sheet or ErrorBoundary.
  *
  * @param error - The thrown login error.
  * @returns Whether this is the empty-result failure.
  */
 export function isUnexpectedEmptySocialLoginResult(error: unknown): boolean {
-  return (
-    error instanceof OAuthError &&
-    error.code === OAuthErrorType.LoginError &&
-    error.message.includes(EMPTY_SOCIAL_LOGIN_RESULT_MARKER)
-  );
+  return error instanceof Error && unexpectedEmptySocialLoginResults.has(error);
 }
 
 /**

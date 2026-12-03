@@ -29,6 +29,7 @@ import {
 import {
   EMPTY_SOCIAL_LOGIN_RESULT_MARKER,
   markIdentifierLoginErrorCategory,
+  markUnexpectedEmptySocialLoginResult,
   shouldAttemptAndroidGoogleBrowserFallback,
 } from '../../../../OAuthService/socialLoginAnalytics';
 import { fromByteArray } from 'react-native-quick-base64';
@@ -206,11 +207,14 @@ export const loginWithNonceAndSeedlessAuthViaHandlers: LoginWithNonceAndSeedless
     }
     if (!result) {
       // Cancel/dismiss throws; a missing result is unexpected. LoginError so
-      // analytics record Social Login Failed;
+      // analytics record Social Login Failed; WeakSet marker so Onboarding
+      // can skip the error sheet without parsing the message.
       throw markIdentifierLoginErrorCategory(
-        new OAuthError(
-          `MFA recovery: ${authConnection} ${EMPTY_SOCIAL_LOGIN_RESULT_MARKER}`,
-          OAuthErrorType.LoginError,
+        markUnexpectedEmptySocialLoginResult(
+          new OAuthError(
+            `MFA recovery: ${authConnection} ${EMPTY_SOCIAL_LOGIN_RESULT_MARKER}`,
+            OAuthErrorType.LoginError,
+          ),
         ),
         'provider_login',
       );

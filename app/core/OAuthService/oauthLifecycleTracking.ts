@@ -143,7 +143,12 @@ export async function finalizeOAuthLifecycle(
 
   lifecycleState.resumeOutcome = outcome;
   const properties = getOAuthBackgroundAnalyticsProperties();
+  const usedBrowserFallback =
+    outcome === OAUTH_RESUME_OUTCOME.ABANDONED
+      ? lifecycleState.usedBrowserFallback
+      : false;
   lifecycleState = createDefaultState();
+  lifecycleState.usedBrowserFallback = usedBrowserFallback;
   await StorageWrapper.removeItem(OAUTH_IN_PROGRESS);
   return properties;
 }

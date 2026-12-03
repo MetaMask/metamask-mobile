@@ -820,7 +820,9 @@ const Onboarding = () => {
           return;
         }
         if (isUnexpectedEmptySocialLoginResult(error)) {
-          handleOAuthLoginError(error, socialConnectionType, false);
+          if (metrics.isEnabled()) {
+            handleOAuthLoginError(error, socialConnectionType, false);
+          }
           endSocialLoginAttemptTrace(false, 'social_login_failed');
           return;
         }
@@ -893,7 +895,7 @@ const Onboarding = () => {
         },
       });
     },
-    [navigation, handleOAuthLoginError, endSocialLoginAttemptTrace],
+    [navigation, handleOAuthLoginError, endSocialLoginAttemptTrace, metrics],
   );
 
   const onPressContinueWithSocialLogin = useCallback(

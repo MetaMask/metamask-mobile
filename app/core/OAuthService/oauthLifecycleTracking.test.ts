@@ -147,6 +147,29 @@ describe('oauthLifecycleTracking', () => {
       });
     });
 
+    it('keeps the fallback after an abandoned finalize so a late Completed can report it', async () => {
+      await startOAuthLifecycleTracking('google');
+      recordOAuthBrowserFallback();
+
+      await finalizeOAuthLifecycle(OAUTH_RESUME_OUTCOME.ABANDONED);
+
+      expect(getOAuthBrowserFallbackAnalyticsProperties()).toStrictEqual({
+        used_browser_fallback: true,
+      });
+    });
+
+    it('clears a preserved abandoned fallback when the next attempt starts', async () => {
+      await startOAuthLifecycleTracking('google');
+      recordOAuthBrowserFallback();
+      await finalizeOAuthLifecycle(OAUTH_RESUME_OUTCOME.ABANDONED);
+
+      await startOAuthLifecycleTracking('google');
+
+      expect(getOAuthBrowserFallbackAnalyticsProperties()).toStrictEqual({
+        used_browser_fallback: false,
+      });
+    });
+
     it('does not carry a fallback into the next attempt', async () => {
       await startOAuthLifecycleTracking('google');
       recordOAuthBrowserFallback();
