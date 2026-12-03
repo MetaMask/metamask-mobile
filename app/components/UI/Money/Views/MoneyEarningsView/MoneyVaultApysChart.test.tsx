@@ -1,12 +1,15 @@
 import React from 'react';
-import { fireEvent } from '@testing-library/react-native';
+import { act, fireEvent } from '@testing-library/react-native';
 import { withTiming } from 'react-native-reanimated';
 import renderWithProvider from '../../../../../util/test/renderWithProvider';
 import { strings } from '../../../../../../locales/i18n';
 import MoneyVaultApysChart from './MoneyVaultApysChart';
 import { MoneyEarningsViewTestIds } from './MoneyEarningsView.testIds';
 import type { MoneyVaultApysChartModel } from './MoneyVaultApysChart.types';
-import { createMoneyVaultApyChartPoints } from './EarningsChart.testUtils';
+import {
+  createChartGestureEvent,
+  createMoneyVaultApyChartPoints,
+} from './EarningsChart.testUtils';
 
 jest.mock('react-native-reanimated', () => {
   const { createReanimatedChartMock } = jest.requireActual<
@@ -94,5 +97,42 @@ describe('MoneyVaultApysChart', () => {
     );
 
     expect(withTimingMock).toHaveBeenCalled();
+  });
+  it('shows only the selector line during scrub and restores the latest marker on release', () => {
+    const { getByTestId, queryByTestId } = renderWithProvider(
+      <MoneyVaultApysChart model={createModel()} />,
+    );
+    const plot = getByTestId(MoneyEarningsViewTestIds.APY_CHART_PLOT);
+
+    act(() => {
+      plot.props.onResponderGrant(createChartGestureEvent(0), {});
+    });
+    expect(
+      queryByTestId(MoneyEarningsViewTestIds.APY_CHART_MARKER),
+    ).not.toBeOnTheScreen();
+    expect(
+      queryByTestId(MoneyEarningsViewTestIds.APY_CHART_MARKER_INNER),
+    ).not.toBeOnTheScreen();
+    expect(
+      getByTestId(MoneyEarningsViewTestIds.APY_CHART_SELECTOR_LINE).props,
+    ).toEqual(
+      expect.objectContaining({
+        x1: 0,
+        x2: 0,
+        y1: 0,
+        y2: 160,
+        strokeWidth: 1,
+      }),
+    );
+
+    act(() => {
+      plot.props.onResponderRelease(createChartGestureEvent(0), {});
+    });
+    expect(
+      getByTestId(MoneyEarningsViewTestIds.APY_CHART_MARKER).props.cx,
+    ).toBe(304);
+    expect(
+      queryByTestId(MoneyEarningsViewTestIds.APY_CHART_SELECTOR_LINE),
+    ).not.toBeOnTheScreen();
   });
 });

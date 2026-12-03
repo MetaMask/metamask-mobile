@@ -9,7 +9,18 @@ export const createVaultCompositionComponent = (
   component_key: 'direct_idle_musd',
   label: 'Idle mUSD',
   protocol: 'liquidity_buffer',
-  assets: [{ asset_symbol: 'mUSD', amount: '1', value_usd: '1' }],
+  assets: [
+    {
+      asset_symbol: 'mUSD',
+      asset_id: 'eip155:143/erc20:0xaca92e438df0b2401ff60da7e4337b687a2435da',
+      amount: '1',
+      value_usd: '1',
+    },
+  ],
+  position_asset: {
+    asset_symbol: 'mUSD',
+    asset_id: 'eip155:143/erc20:0xaca92e438df0b2401ff60da7e4337b687a2435da',
+  },
   allocation_value_usd: '1',
   allocation_fraction: '1',
   organic_supply_apy: '0',
@@ -48,7 +59,19 @@ export const moneyVaultCompositionResponse: VaultCompositionResponse = {
       component_key: 'direct_idle_usdc',
       label: 'Liquidity buffer',
       protocol: 'liquidity_buffer',
-      assets: [{ asset_symbol: 'USDC', amount: '40', value_usd: '40' }],
+      assets: [
+        {
+          asset_symbol: 'USDC',
+          asset_id:
+            'eip155:143/erc20:0x754704bc059f8c67012fed69bc8a327a5aafb603',
+          amount: '40',
+          value_usd: '40',
+        },
+      ],
+      position_asset: {
+        asset_symbol: 'USDC',
+        asset_id: 'eip155:143/erc20:0x754704bc059f8c67012fed69bc8a327a5aafb603',
+      },
       allocation_value_usd: '40',
       allocation_fraction: '0.4',
       organic_supply_apy: '0',
@@ -63,7 +86,19 @@ export const moneyVaultCompositionResponse: VaultCompositionResponse = {
       component_key: 'aave_v3_musd',
       label: 'Aave mUSD',
       protocol: 'aave_v3',
-      assets: [{ asset_symbol: 'mUSD', amount: '60', value_usd: '60' }],
+      assets: [
+        {
+          asset_symbol: 'mUSD',
+          asset_id:
+            'eip155:143/erc20:0xaca92e438df0b2401ff60da7e4337b687a2435da',
+          amount: '60',
+          value_usd: '60',
+        },
+      ],
+      position_asset: {
+        asset_symbol: 'aMonmUSD',
+        asset_id: 'eip155:143/erc20:0xdbb2e1b6bc94328df2662a1796ab6a23fcde3199',
+      },
       allocation_value_usd: '60',
       allocation_fraction: '0.6',
       organic_supply_apy: '0.052',
