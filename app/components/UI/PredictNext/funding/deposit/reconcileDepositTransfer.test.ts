@@ -711,6 +711,21 @@ describe('matchDepositTransferForResume', () => {
     });
   });
 
+  it('returns none for a tagged contractInteraction transaction on resume', () => {
+    const result = matchDepositTransferForResume({
+      transactions: [
+        makeResumeTx({
+          type: TransactionType.contractInteraction,
+          status: TransactionStatus.submitted,
+          hash: HASH_1,
+        }),
+      ],
+      deposit: makeDeposit(),
+    });
+
+    expect(result).toStrictEqual({ kind: 'none' });
+  });
+
   it('matches a tagged transaction for the same operationId even when device clock is behind createdAt', () => {
     const result = matchDepositTransferForResume({
       transactions: [
