@@ -92,7 +92,7 @@ const KalshiPhoneCode = ({
         state={state}
         reason={REASON}
         onAction={onAction}
-        partner={{
+        overrides={{
           title: strings('kyc.kalshi_phone_code.title'),
           description: strings('kyc.kalshi_phone_code.description', {
             phoneNumber,
