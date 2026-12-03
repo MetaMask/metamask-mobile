@@ -1908,25 +1908,65 @@ describe('OAuthRehydration', () => {
       addEventListenerSpy.mockRestore();
     });
 
-    it('shows forgot password on the recovery password screen', async () => {
+    it('shows forgot password on enter-password after MFA, not on picker password', async () => {
       enableMfaFlags();
-      mockRoute.mockReturnValue({
-        params: {
-          locked: false,
-          oauthLoginSuccess: true,
-          isSeedlessPasswordOutdated: true,
-        },
+      cancelHighestFactorOnce();
+      mockVerifyForSocialLogin.mockResolvedValueOnce({
+        token: { accessToken: 'aal2-token' },
       });
-      mockVerifyForSocialLogin.mockResolvedValue({
-        verifiedMethod: 'passkey',
-      });
+      mockListActiveSocialLoginMethods.mockResolvedValue(['passkey']);
 
-      const { getByTestId, getByText } = renderWithProvider(
+      const { getByTestId, getByText, queryByTestId } = renderWithProvider(
         <OAuthRehydration />,
         {
           state: mfaState,
         },
       );
+
+      await completePasskeyVerify(getByTestId);
+
+      await waitFor(() => {
+        expect(
+          getByTestId(WalletRecoverySelectorsIDs.ENTER_PASSWORD_SCREEN),
+        ).toBeOnTheScreen();
+      });
+      expect(
+        getByText(strings('wallet_recovery_mfa.enter_password_description')),
+      ).toBeOnTheScreen();
+      expect(getByTestId(LoginViewSelectors.RESET_WALLET)).toBeOnTheScreen();
+      expect(
+        queryByTestId(WalletRecoverySelectorsIDs.PASSWORD_SCREEN),
+      ).not.toBeOnTheScreen();
+
+      fireEvent.press(getByTestId(LoginViewSelectors.RESET_WALLET));
+      expect(mockNavigate).toHaveBeenCalledWith(
+        Routes.ONBOARDING.CHOOSE_PASSWORD,
+        expect.objectContaining({
+          mfaForgotPassword: true,
+        }),
+      );
+    });
+
+    it('hides forgot password on picker password verify', async () => {
+      enableMfaFlags();
+      cancelHighestFactorOnce();
+      mockListActiveSocialLoginMethods.mockResolvedValue(['passkey']);
+
+      const { getByTestId, queryByTestId } = renderWithProvider(
+        <OAuthRehydration />,
+        { state: mfaState },
+      );
+
+      await waitFor(() => {
+        expect(
+          getByTestId(WalletRecoverySelectorsIDs.METHOD_PASSWORD),
+        ).toBeOnTheScreen();
+      });
+      await act(async () => {
+        fireEvent.press(
+          getByTestId(WalletRecoverySelectorsIDs.METHOD_PASSWORD),
+        );
+      });
 
       await waitFor(() => {
         expect(
@@ -1934,17 +1974,11 @@ describe('OAuthRehydration', () => {
         ).toBeOnTheScreen();
       });
       expect(
-        getByText(strings('wallet_recovery_mfa.password_description')),
-      ).toBeOnTheScreen();
-      expect(getByTestId(LoginViewSelectors.RESET_WALLET)).toBeOnTheScreen();
-
-      fireEvent.press(getByTestId(LoginViewSelectors.RESET_WALLET));
-      expect(mockNavigate).toHaveBeenCalledWith(
-        Routes.MODAL.ROOT_MODAL_FLOW,
-        expect.objectContaining({
-          screen: Routes.MODAL.DELETE_WALLET,
-        }),
-      );
+        queryByTestId(LoginViewSelectors.RESET_WALLET),
+      ).not.toBeOnTheScreen();
+      expect(
+        queryByTestId(WalletRecoverySelectorsIDs.ENTER_PASSWORD_SCREEN),
+      ).not.toBeOnTheScreen();
     });
 
     it('skips MFA when mfaRecovery is off even if password is outdated', async () => {
