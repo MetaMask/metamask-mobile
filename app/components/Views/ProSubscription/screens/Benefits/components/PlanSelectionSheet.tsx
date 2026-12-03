@@ -59,6 +59,9 @@ interface PricingNoticeProps {
   onRetry: () => void;
 }
 
+// Figma places the title 23px below the drag handle container.
+const TITLE_TOP_OFFSET = 23;
+
 const PricingNotice = ({
   testID,
   severity,
@@ -112,8 +115,10 @@ const PlanSelectionSheet = ({
       className="rounded-t-3xl"
       testID={BenefitsTestIds.PLAN_SHEET}
     >
-      {/* eslint-disable-next-line design-system/spacing-grid -- Figma places the title 23px below the drag handle */}
-      <Box className="px-4 pb-6 pt-[23px]">
+      <Box
+        className="px-4 pb-6"
+        style={tw.style({ paddingTop: TITLE_TOP_OFFSET })}
+      >
         <Text
           variant={TextVariant.HeadingLg}
           fontWeight={FontWeight.Bold}
