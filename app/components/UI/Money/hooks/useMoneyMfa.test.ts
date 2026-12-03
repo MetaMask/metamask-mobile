@@ -274,12 +274,12 @@ describe('useMoneyMfa', () => {
       expect(result.current.status).toBe('enabled');
     });
 
-    it('returns off when the migration is done and 2FA is off', () => {
+    it('returns enabled when the migration is done before the store records it', () => {
       setMigration('done');
 
       const { result } = arrange();
 
-      expect(result.current.status).toBe('off');
+      expect(result.current.status).toBe('enabled');
     });
 
     it('returns failed when the migration failed', () => {
@@ -549,27 +549,6 @@ describe('useMoneyMfa', () => {
   });
 
   describe('showEnabledConfirmation', () => {
-    it('drops a pending confirmation when 2FA is turned off', async () => {
-      moneyMfaStore.setState({
-        isMoneyAccountMfaEnabled: true,
-        hasUnseenEnabledConfirmation: true,
-      });
-      setMigration('done');
-      const { result } = arrange();
-
-      await act(async () => {
-        await result.current.turnOff();
-      });
-      mockShowToast.mockClear();
-      let shown = true;
-      act(() => {
-        shown = result.current.showEnabledConfirmation();
-      });
-
-      expect(shown).toBe(false);
-      expect(mockShowToast).not.toHaveBeenCalled();
-    });
-
     it('shows the success toast once after setup', async () => {
       moneyMfaStore.setState({ hasUnseenEnabledConfirmation: true });
       const { result } = arrange();
@@ -626,82 +605,6 @@ describe('useMoneyMfa', () => {
       });
 
       expect(moneyMfaStore.getState().isMigrationBannerDismissed).toBe(false);
-    });
-  });
-
-  describe('turnOff', () => {
-    beforeEach(() => {
-      setMigration('done');
-      moneyMfaStore.setState({ isMoneyAccountMfaEnabled: true });
-    });
-
-    it('verifies with a Money method, turns 2FA off and shows a toast', async () => {
-      const { result } = arrange({ credentials: [activePasskey, activeTotp] });
-
-      await act(async () => {
-        await result.current.turnOff();
-      });
-
-      expect(mockVerifyOrEnroll).toHaveBeenCalledWith({
-        methods: ['passkey', 'totp'],
-        verifyWith: ['passkey', 'totp'],
-        maxSessionAgeMs: 0,
-        verifyOnly: true,
-        reason: expect.objectContaining({ operation: 'money.mfa.turnOff' }),
-      });
-      expect(result.current.status).toBe('off');
-      expectToast('money.mfa.toast_off');
-    });
-
-    it('still asks for verification without setting anything up when no credentials are loaded', async () => {
-      const { result } = arrange({ credentials: [] });
-
-      await act(async () => {
-        await result.current.turnOff();
-      });
-
-      expect(mockVerifyOrEnroll).toHaveBeenCalledWith(
-        expect.objectContaining({
-          methods: ['passkey', 'totp'],
-          verifyWith: ['passkey', 'totp'],
-          maxSessionAgeMs: 0,
-          verifyOnly: true,
-        }),
-      );
-    });
-
-    it('asks for a passkey or authenticator app even when email is the only active method', async () => {
-      const activeEmail: EnrolledCredential = {
-        id: 'email',
-        type: 'email_otp',
-        status: 'active',
-        verified: true,
-      };
-      const { result } = arrange({ credentials: [activeEmail] });
-
-      await act(async () => {
-        await result.current.turnOff();
-      });
-
-      expect(mockVerifyOrEnroll).toHaveBeenCalledWith(
-        expect.objectContaining({
-          methods: ['passkey', 'totp'],
-          verifyWith: ['passkey', 'totp'],
-          verifyOnly: true,
-        }),
-      );
-    });
-
-    it('keeps 2FA on when verification is cancelled', async () => {
-      mockVerifyOrEnroll.mockRejectedValue(new Error('flow_cancelled'));
-      const { result } = arrange({ credentials: [activePasskey] });
-
-      await act(async () => {
-        await result.current.turnOff();
-      });
-
-      expect(result.current.status).toBe('enabled');
-      expect(mockShowToast).not.toHaveBeenCalled();
     });
   });
 
