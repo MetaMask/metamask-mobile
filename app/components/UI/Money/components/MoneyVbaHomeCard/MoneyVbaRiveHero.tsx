@@ -207,9 +207,9 @@ const SplashArtboard = ({
       const run = async () => {
         try {
           await riveViewRef.awaitViewReady();
-          await riveViewRef.reset();
+          // Fresh view on each splash mount: no reset needed (it only added
+          // delay). Bind so the trigger reaches the state machine.
           riveViewRef.bindViewModelInstance(instance);
-          await riveViewRef.play();
         } catch (e) {
           Logger.log('[MoneyVbaRiveHero] intro prep failed', String(e));
         }
