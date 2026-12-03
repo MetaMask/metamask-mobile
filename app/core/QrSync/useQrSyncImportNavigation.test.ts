@@ -17,6 +17,7 @@ const mockProvisionFromMetadata = jest.fn();
 const mockNavigateToQrSyncImport = jest.fn();
 const mockShowAlreadySyncedSheet = jest.fn();
 const mockShowImportFailedSheet = jest.fn();
+const mockShowToast = jest.fn();
 const mockLoggerLog = jest.fn();
 
 let mockCompletedOnboarding = false;
@@ -82,11 +83,23 @@ jest.mock('../Engine', () => ({
         return mockQrSyncControllerState;
       },
       resetState: () => mockResetState(),
+      importRemainingSecrets: async (...args: unknown[]) =>
+        mockImportRemainingSecrets(...args),
+    },
+    KeyringController: {
+      getAccounts: async (...args: unknown[]) => mockGetAccounts(...args),
     },
     QrSyncProvisioningService: {
       provisionFromMetadata: (...args: unknown[]) =>
         mockProvisionFromMetadata(...args),
     },
+  },
+}));
+
+jest.mock('../ToastService/ToastService', () => ({
+  __esModule: true,
+  default: {
+    showToast: (...args: unknown[]) => mockShowToast(...args),
   },
 }));
 
@@ -213,6 +226,7 @@ describe('useQrSyncImportNavigation', () => {
 
     expect(mockResetState).not.toHaveBeenCalled();
     expect(mockShowAlreadySyncedSheet).not.toHaveBeenCalled();
+    expect(mockShowToast).toHaveBeenCalled();
   });
 
   it('runs Phase C and shows already-synced sheet when existing-user sync adds no accounts', async () => {
@@ -242,6 +256,7 @@ describe('useQrSyncImportNavigation', () => {
       { pop: true },
     );
     expect(mockShowImportFailedSheet).not.toHaveBeenCalled();
+    expect(mockShowToast).not.toHaveBeenCalled();
   });
 
   it('shows import-failed sheet when existing-user sync throws and adds no accounts', async () => {
@@ -270,7 +285,7 @@ describe('useQrSyncImportNavigation', () => {
     );
   });
 
-  it('leaves the waiting screen before Phase B import finishes', async () => {
+  it('imports secrets before leaving the waiting screen', async () => {
     mockCompletedOnboarding = true;
     mockShouldNavigateToImport = true;
     mockQrSyncControllerState.pendingSecretImports =
@@ -290,18 +305,18 @@ describe('useQrSyncImportNavigation', () => {
     );
 
     await waitFor(() => {
+      expect(mockImportRemainingSecrets).toHaveBeenCalledTimes(1);
+    });
+
+    expect(mockNavigate).not.toHaveBeenCalled();
+    resolveImport();
+
+    await waitFor(() => {
       expect(mockNavigate).toHaveBeenCalledWith(
         Routes.ONBOARDING.HOME_NAV,
         undefined,
         { pop: true },
       );
-    });
-
-    expect(mockProvisionFromMetadata).not.toHaveBeenCalled();
-    resolveImport();
-
-    await waitFor(() => {
-      expect(mockProvisionFromMetadata).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -332,6 +347,7 @@ describe('useQrSyncImportNavigation', () => {
     expect(mockResetState).not.toHaveBeenCalled();
     expect(mockShowAlreadySyncedSheet).not.toHaveBeenCalled();
     expect(mockShowImportFailedSheet).not.toHaveBeenCalled();
+    expect(mockShowToast).toHaveBeenCalled();
   });
 
   it('resets QR sync and goes home when existing user has no pending secrets', async () => {

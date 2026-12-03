@@ -14,6 +14,14 @@ import { showAlreadySyncedSheet } from '../../components/Views/AddDeviceToWallet
 import { showImportFailedSheet } from '../../components/Views/AddDeviceToWallet/showImportFailedSheet';
 import { startExistingUserQrMetadataProvisioning } from './startExistingUserQrMetadataProvisioning';
 import Logger from '../../util/Logger';
+import Engine from '../Engine';
+import ToastService from '../ToastService/ToastService';
+import { ToastVariants } from '../../component-library/components/Toast/Toast.types';
+import {
+  IconColor,
+  IconName,
+} from '../../component-library/components/Icons/Icon';
+import { strings } from '../../../locales/i18n';
 import {
   QrSyncOperations,
   QrSyncSurfaces,
@@ -50,22 +58,50 @@ const leaveExistingUserAddDeviceFlow = (
   navigation: AppNavigationProp,
 ): void => {
   // AppFlow still has Add Device + QRTabSwitcher on top of HomeNav. WalletTabHome
-  // is nested under HomeNav, so navigate(HOME) leaves the waiting screen mounted
-  // while Phase B runs (Rive dies, copy stays). Pop back to HomeNav first.
+  // is nested under HomeNav, so navigate(HOME) leaves the waiting screen mounted.
   navigation.navigate(Routes.ONBOARDING.HOME_NAV, undefined, { pop: true });
+};
+
+const showAccountsImportedToast = (importedCount: number): void => {
+  try {
+    ToastService.showToast({
+      variant: ToastVariants.Icon,
+      hasNoTimeout: false,
+      iconName: IconName.Confirmation,
+      iconColor: IconColor.Success,
+      labelOptions: [
+        {
+          label:
+            importedCount === 1
+              ? strings(
+                  'app_settings.add_device.import_summary.one_account_title',
+                )
+              : strings(
+                  'app_settings.add_device.import_summary.accounts_title',
+                  {
+                    count: importedCount,
+                  },
+                ),
+          isBold: true,
+        },
+      ],
+    });
+  } catch {
+    // Homepage toast host may not be mounted yet.
+  }
 };
 
 const finishExistingUserSyncWithoutMnemonic = async (
   navigation: AppNavigationProp,
-  messenger: RouteMessengerInstance,
 ): Promise<void> => {
-  leaveExistingUserAddDeviceFlow(navigation);
-
-  const accountsBefore = await messenger.call('KeyringController:getAccounts');
+  // Import through Engine, not the route messenger. Popping HomeNav unmounts
+  // Add Device / QRTabSwitcher and revokes that messenger, which skipped Phase B.
+  const qrSyncController = Engine.context.QrSyncController;
+  const accountsBefore = await Engine.context.KeyringController.getAccounts();
   let importFailed = false;
 
   try {
-    await messenger.call('QrSyncController:importRemainingSecrets');
+    await qrSyncController.importRemainingSecrets();
   } catch (error) {
     importFailed = true;
     reportQrSyncFailure(error, {
@@ -76,11 +112,14 @@ const finishExistingUserSyncWithoutMnemonic = async (
     });
   }
 
-  const accountsAfter = await messenger.call('KeyringController:getAccounts');
-  const addedNewAccounts = accountsAfter.length > accountsBefore.length;
+  const accountsAfter = await Engine.context.KeyringController.getAccounts();
+  const importedCount = accountsAfter.length - accountsBefore.length;
+  const addedNewAccounts = importedCount > 0;
+
+  leaveExistingUserAddDeviceFlow(navigation);
 
   if (importFailed && !addedNewAccounts) {
-    await messenger.call('QrSyncController:resetState');
+    qrSyncController.resetState();
     showImportFailedSheet(navigation);
     return;
   }
@@ -93,10 +132,12 @@ const finishExistingUserSyncWithoutMnemonic = async (
     QrSyncTelemetrySources.FINISH_EXISTING_USER_WITHOUT_MNEMONIC,
   );
 
-  // Show "already synced" sheet after navigation when no new wallets were imported.
   if (!addedNewAccounts) {
     showAlreadySyncedSheet(navigation);
+    return;
   }
+
+  showAccountsImportedToast(importedCount);
 };
 
 /**
@@ -164,16 +205,16 @@ export const useQrSyncImportNavigation = ({
         Logger.log(
           'QR sync existing-user import: no pending secrets in sync data',
         );
-        await messenger.call('QrSyncController:resetState');
+        Engine.context.QrSyncController.resetState();
         leaveExistingUserAddDeviceFlow(navigation);
         return;
       }
 
       try {
-        await finishExistingUserSyncWithoutMnemonic(navigation, messenger);
+        await finishExistingUserSyncWithoutMnemonic(navigation);
       } catch (error: unknown) {
         hasHandledImportNavigationRef.current = false;
-        await messenger.call('QrSyncController:resetState');
+        Engine.context.QrSyncController.resetState();
         reportQrSyncFailure(error, {
           surface: QrSyncSurfaces.IMPORT,
           operation: QrSyncOperations.EXISTING_USER_IMPORT_NAVIGATION,
