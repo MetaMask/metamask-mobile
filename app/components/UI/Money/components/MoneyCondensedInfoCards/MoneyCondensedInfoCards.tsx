@@ -76,7 +76,7 @@ const CondensedCard = ({
       testID={testID}
       style={({ pressed }) =>
         tw.style(
-          // eslint-disable-next-line design-system/spacing-grid -- prototype: 1px border.muted is inside the box, so padding is trimmed 1px to keep the footprint
+          // eslint-disable-next-line @metamask/design-tokens/spacing-grid -- prototype: 1px border.muted is inside the box, so padding is trimmed 1px to keep the footprint
           'flex-row items-center gap-4 rounded-xl border border-muted bg-section p-[15px]',
           pressed && 'opacity-70',
         )

@@ -59,9 +59,9 @@ const PillRow: React.FC<PillRowProps> = ({
                 style={tw.style(
                   'rounded-full',
                   isSelected
-                    ? // eslint-disable-next-line design-system/spacing-grid -- prototype: 1px border.muted is inside the box, so padding is trimmed 1px to keep the footprint
+                    ? // eslint-disable-next-line @metamask/design-tokens/spacing-grid -- prototype: 1px border.muted is inside the box, so padding is trimmed 1px to keep the footprint
                       'bg-icon-default px-[12px] py-2'
-                    : // eslint-disable-next-line design-system/spacing-grid -- prototype: 1px border.muted is inside the box, so padding is trimmed 1px to keep the footprint
+                    : // eslint-disable-next-line @metamask/design-tokens/spacing-grid -- prototype: 1px border.muted is inside the box, so padding is trimmed 1px to keep the footprint
                       'border border-muted bg-muted px-[11px] py-[7px]',
                 )}
               >

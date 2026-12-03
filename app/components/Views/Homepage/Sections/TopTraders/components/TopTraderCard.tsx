@@ -83,7 +83,7 @@ const TopTraderCard: React.FC<TopTraderCardProps> = ({
         )
       }
     >
-      {/* eslint-disable-next-line design-system/spacing-grid -- prototype: 1px border offset */}
+      {/* eslint-disable-next-line @metamask/design-tokens/spacing-grid -- prototype: 1px border offset */}
       <Box className="gap-4 p-[15px]">
         <Box
           flexDirection={BoxFlexDirection.Row}
