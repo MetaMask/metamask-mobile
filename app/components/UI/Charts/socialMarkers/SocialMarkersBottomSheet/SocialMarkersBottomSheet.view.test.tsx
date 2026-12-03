@@ -25,6 +25,10 @@ import {
   getRouteParamsProbeTestId,
   getRouteProbeTestId,
 } from '../../../../../../tests/component-view/render';
+import {
+  buildPosition,
+  buildTrade,
+} from '../../../../Views/SocialLeaderboard/PositionDetailsSheet/positionDetailsSheet.fixtures';
 import type { CandleAvatarMarkerEntry } from '../mapFollowingPositionsToCandleAvatarMarkers';
 import { SocialMarkersBottomSheetSelectorsIDs } from './SocialMarkersBottomSheet.testIds';
 
@@ -35,25 +39,28 @@ const buildEntry = (
   direction: Trade['direction'],
   timestamp: number,
   tradeIndex = 0,
-): CandleAvatarMarkerEntry =>
-  ({
+): CandleAvatarMarkerEntry => {
+  const actor = {
+    profileId: `id-${name}`,
+    address: `0x${name}`,
+    name,
+    imageUrl: null,
+  };
+  return {
     id: `id-${name}-0xhash-${name}-${tradeIndex}`,
-    actor: {
-      profileId: `id-${name}`,
-      address: `0x${name}`,
-      name,
-      imageUrl: null,
-    },
-    trade: {
+    actor,
+    trade: buildTrade({
       direction,
       intent: direction === 'buy' ? 'enter' : 'exit',
-      tokenAmount: 2,
-      usdCost: 200,
       timestamp,
       transactionHash: `0xhash-${name}`,
+    }),
+    position: {
+      ...buildPosition({ positionId: `pos-${name}`, tokenSymbol: 'ETH' }),
+      actor,
     },
-    position: { positionId: `pos-${name}`, tokenSymbol: 'ETH' },
-  }) as unknown as CandleAvatarMarkerEntry;
+  };
+};
 
 const alice = buildEntry('Alice', 'buy', 1_700_000_200_000);
 const bob = buildEntry('Bob', 'sell', 1_700_000_100_000);

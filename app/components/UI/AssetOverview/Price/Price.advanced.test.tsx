@@ -70,10 +70,7 @@ jest.mock('react-redux', () => {
   };
 });
 
-jest.mock('../../../../util/haptics', () => ({
-  ...jest.requireActual('../../../../util/haptics'),
-  playImpact: jest.fn(async () => undefined),
-}));
+jest.mock('../../../../util/haptics');
 
 const mockNavigate = jest.fn();
 jest.mock('@react-navigation/native', () => ({
