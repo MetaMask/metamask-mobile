@@ -240,57 +240,60 @@ export function BuySheetView({ name, priceUsd, onDismiss }: Props) {
                   title={strings('collectibles.buy_sheet.price_details_title')}
                   ctaLabel={strings('collectibles.buy_sheet.price_details_cta')}
                   content={
-                    <>
-                      <View className="flex-row items-start justify-between">
-                        <View className="flex-1 gap-0.5">
-                          <Text>
-                            {strings(
-                              'collectibles.buy_sheet.price_details_packs',
-                            )}
-                          </Text>
-                          <Text
-                            variant={TextVariant.BodySm}
-                            color={TextColor.TextAlternative}
-                          >
-                            {strings(
-                              'collectibles.buy_sheet.price_details_packs_detail',
-                              {
-                                count: quantity,
-                                price: formatCurrency(priceUsd, 'USD'),
-                              },
-                            )}
-                          </Text>
-                        </View>
-                        <Text>{total}</Text>
-                      </View>
-                      <View className="flex-row items-start justify-between">
-                        <View className="flex-1 gap-0.5">
-                          <Text>
-                            {strings(
-                              'collectibles.buy_sheet.price_details_bridge_fee',
-                            )}
-                          </Text>
-                          <Text
-                            variant={TextVariant.BodySm}
-                            color={TextColor.TextAlternative}
-                          >
-                            {strings(
-                              'collectibles.buy_sheet.price_details_bridge_fee_detail',
-                            )}
-                          </Text>
-                        </View>
-                        <Text>
-                          {strings(
-                            'collectibles.buy_sheet.price_details_bridge_fee_free',
-                          )}
-                        </Text>
-                      </View>
+                    <View className="-mx-4 gap-4">
                       <KeyValueRow
-                        className="-mx-4"
+                        keyLabel={
+                          <View>
+                            <Text>
+                              {strings(
+                                'collectibles.buy_sheet.price_details_packs',
+                              )}
+                            </Text>
+                            <Text
+                              variant={TextVariant.BodySm}
+                              color={TextColor.TextAlternative}
+                            >
+                              {strings(
+                                'collectibles.buy_sheet.price_details_packs_detail',
+                                {
+                                  count: quantity,
+                                  price: formatCurrency(priceUsd, 'USD'),
+                                },
+                              )}
+                            </Text>
+                          </View>
+                        }
+                        value={total}
+                      />
+
+                      <KeyValueRow
+                        keyLabel={
+                          <View>
+                            <Text>
+                              {strings(
+                                'collectibles.buy_sheet.price_details_bridge_fee',
+                              )}
+                            </Text>
+                            <Text
+                              variant={TextVariant.BodySm}
+                              color={TextColor.TextAlternative}
+                            >
+                              {strings(
+                                'collectibles.buy_sheet.price_details_bridge_fee_detail',
+                              )}
+                            </Text>
+                          </View>
+                        }
+                        value={strings(
+                          'collectibles.buy_sheet.price_details_bridge_fee_free',
+                        )}
+                      />
+
+                      <KeyValueRow
                         keyLabel={strings('collectibles.buy_sheet.total')}
                         value={total}
                       />
-                    </>
+                    </View>
                   }
                 >
                   {strings('collectibles.buy_sheet.total')}
