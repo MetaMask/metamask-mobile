@@ -1751,6 +1751,8 @@
       "retry": "Try again",
       "posting": "Posting...",
       "post_failed": "Couldn't create post. Try again.",
+      "toast_add_position": "Add a position to post",
+      "toast_add_words": "Add a few words to post",
       "linked_account_missing": "Your linked Social account isn't in this wallet.",
       "showing_linked_account": "Showing positions from {{account}}",
       "post_pending_index": "Posted. It will appear in the feed once the trade is indexed.",
@@ -7062,6 +7064,8 @@
     },
     "ma_picker_title": "Moving average",
     "fills_toggle": "Fills",
+    "fill_buy_label": "B",
+    "fill_sell_label": "S",
     "done": "Done",
     "no_chart_data": {
       "title": "No chart data",
@@ -11361,6 +11365,9 @@
       "predict_deposit": {
         "transaction_fee": "We'll swap your tokens for pUSD on Polygon, the network used by Predictions. Swap providers may charge a fee, but MetaMask won't."
       },
+      "predict_kalshi_deposit": {
+        "transaction_fee": "We'll swap your tokens for USDC on Base to fund Predictions. Fees include network costs and may include provider fees."
+      },
       "perps_withdraw": {
         "swap_to_token": "MetaMask will swap to your desired token for you."
       },
@@ -13078,7 +13085,8 @@
       "withdrawal_success_description": "It may take up to a few minutes for these funds to appear in your account.",
       "withdrawal_failed": "Withdrawal failed. Try again.",
       "no_cashback": "No mUSD back available",
-      "loading_error": "Failed to load mUSD back. Try again.",
+      "loading_error": "Failed to load mUSD back.",
+      "retry": "Try again",
       "funding_required": {
         "title": "Set up Linea funding",
         "description": "You need at least one approved funding source on Linea before redeeming mUSD back.",
@@ -13101,7 +13109,8 @@
       "withdraw_unavailable": "Redemption unavailable",
       "withdrawal_success": "Redemption completed successfully",
       "withdrawal_failed": "Redemption failed. Try again.",
-      "loading_error": "Failed to load credit. Try again.",
+      "loading_error": "Failed to load credit.",
+      "retry": "Try again",
       "funding_required": {
         "title": "Set up funding",
         "description": "You need at least one approved funding source before redeeming your credit.",
