@@ -3,6 +3,11 @@ export interface ChoosePasswordRouteParams {
   oauthLoginSuccess?: boolean;
   provider?: string;
   previous_screen?: string;
+  /**
+   * Locked MFA rehydration forgot-password path: Create Password without
+   * marketing consent, then Seedless global reset + secret fetch → wallet.
+   */
+  mfaForgotPassword?: boolean;
 }
 
 export interface BiometryType {
