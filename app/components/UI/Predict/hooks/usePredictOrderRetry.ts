@@ -18,7 +18,6 @@ import {
   getPredictTicksWorse,
 } from '../utils/prices';
 import { sanitizePredictFailureReason } from '../utils/analytics';
-import { formatPercentage } from '../utils/format';
 import type { PlaceOrderOutcome } from './usePredictPlaceOrder';
 import type { RefetchPreviewResult } from './usePredictOrderPreview';
 import {
@@ -62,9 +61,12 @@ interface UsePredictOrderRetryParams {
   attempt?: PredictBuyAttempt;
 }
 
-/** Applied band as a percentage string, e.g. 0.05 → '5%' (sell) / 0.03 → '3%'. */
+/**
+ * Applied band for analytics, e.g. 0.05 → '5%' (sell) / 0.03 → '3%'.
+ * Not localized, so every language reports the same value.
+ */
 function getSlippageBand(slippage: number): string {
-  return formatPercentage(Math.round(slippage * 100));
+  return `${Math.round(slippage * 100)}%`;
 }
 
 /**

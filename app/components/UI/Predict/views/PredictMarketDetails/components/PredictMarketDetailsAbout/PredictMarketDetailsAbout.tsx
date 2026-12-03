@@ -24,6 +24,14 @@ export interface PredictMarketDetailsAboutProps {
   onPolymarketResolution: () => void;
 }
 
+// Intl throws on an invalid date, which would crash the screen.
+const formatEndDate = (endDate?: string): string => {
+  const date = new Date(endDate ?? '');
+  return isNaN(date.getTime())
+    ? 'N/A'
+    : getIntlDateTimeFormatter(I18n.locale).format(date);
+};
+
 interface AboutRowProps {
   icon: IconName;
   label: string;
@@ -74,13 +82,7 @@ const PredictMarketDetailsAbout = memo(
         <AboutRow
           icon={IconName.Clock}
           label={strings('predict.market_details.end_date')}
-          value={
-            market?.endDate
-              ? getIntlDateTimeFormatter(I18n.locale).format(
-                  new Date(market.endDate),
-                )
-              : 'N/A'
-          }
+          value={formatEndDate(market?.endDate)}
         />
         <AboutRow
           icon={IconName.Bank}
