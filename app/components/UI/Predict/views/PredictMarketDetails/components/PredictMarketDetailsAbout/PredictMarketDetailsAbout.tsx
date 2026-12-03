@@ -1,6 +1,7 @@
 import React, { memo } from 'react';
 import { Pressable } from 'react-native';
-import { strings } from '../../../../../../../../locales/i18n';
+import I18n, { strings } from '../../../../../../../../locales/i18n';
+import { getIntlDateTimeFormatter } from '../../../../../../../util/intl';
 import {
   Box,
   BoxFlexDirection,
@@ -75,7 +76,9 @@ const PredictMarketDetailsAbout = memo(
           label={strings('predict.market_details.end_date')}
           value={
             market?.endDate
-              ? new Date(market?.endDate).toLocaleDateString()
+              ? getIntlDateTimeFormatter(I18n.locale).format(
+                  new Date(market.endDate),
+                )
               : 'N/A'
           }
         />

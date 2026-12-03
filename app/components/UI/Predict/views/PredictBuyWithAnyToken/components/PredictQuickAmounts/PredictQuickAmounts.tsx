@@ -6,6 +6,7 @@ import Button, {
   ButtonSize,
   ButtonVariants,
 } from '../../../../../../../component-library/components/Buttons/Button';
+import { formatPrice } from '../../../../utils/format';
 
 const QUICK_AMOUNTS = [20, 50, 100, 250] as const;
 
@@ -28,7 +29,7 @@ function PredictQuickAmounts({
           key={amount}
           variant={ButtonVariants.Secondary}
           size={ButtonSize.Md}
-          label={`$${amount}`}
+          label={formatPrice(amount)}
           onPress={async () => {
             playImpact(ImpactMoment.QuickAmountSelection);
             onSelectAmount(amount);

@@ -18,6 +18,7 @@ import {
   getPredictTicksWorse,
 } from '../utils/prices';
 import { sanitizePredictFailureReason } from '../utils/analytics';
+import { formatPercentage } from '../utils/format';
 import type { PlaceOrderOutcome } from './usePredictPlaceOrder';
 import type { RefetchPreviewResult } from './usePredictOrderPreview';
 import {
@@ -63,7 +64,7 @@ interface UsePredictOrderRetryParams {
 
 /** Applied band as a percentage string, e.g. 0.05 → '5%' (sell) / 0.03 → '3%'. */
 function getSlippageBand(slippage: number): string {
-  return `${Math.round(slippage * 100)}%`;
+  return formatPercentage(Math.round(slippage * 100));
 }
 
 /**

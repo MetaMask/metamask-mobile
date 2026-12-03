@@ -15,8 +15,11 @@ import {
   getCashoutInfoText,
 } from './format';
 import { Recurrence, PredictSeries } from '../types';
+import I18n from '../../../../../locales/i18n';
 
 jest.mock('../../../../../locales/i18n', () => ({
+  __esModule: true,
+  default: { locale: 'en' },
   strings: jest.fn(
     (key: string, params?: Record<string, string>) =>
       `${key}:${JSON.stringify(params)}`,
@@ -1808,6 +1811,56 @@ describe('format utils', () => {
 
       expect(result).toContain('"amount":"$25.50"');
       expect(result).toContain('"initialPrice":"33¢"');
+    });
+  });
+
+  describe('in the app language', () => {
+    beforeEach(() => {
+      I18n.locale = 'de';
+    });
+
+    afterEach(() => {
+      I18n.locale = 'en';
+    });
+
+    it('formats prices', () => {
+      expect(formatPrice(1234.5678)).toBe('1.234,57\u00a0$');
+      expect(formatPrice(50000)).toBe('50.000\u00a0$');
+      expect(formatPrice('not-a-number')).toBe('0,00\u00a0$');
+      expect(formatCurrencyValue(-1234.56, { showSign: true })).toBe(
+        '-1.234,56\u00a0$',
+      );
+    });
+
+    it('formats percentages', () => {
+      expect(formatPercentage(5.25)).toBe('5,25\u00a0%');
+      expect(formatPercentage(-0.001)).toBe('0\u00a0%');
+      expect(formatPercentage(1500)).toBe('1500\u00a0%');
+      expect(formatPercentage(100, { truncate: true })).toBe('>99\u00a0%');
+      expect(formatPercentage(0.5, { truncate: true })).toBe('<1\u00a0%');
+    });
+
+    it('formats unrealized PnL parts', () => {
+      expect(
+        formatPredictUnrealizedPnLStringParts({
+          cashUpnl: -10.5,
+          percentUpnl: -3.25,
+        }),
+      ).toEqual({ amount: '-10,50\u00a0$', percent: '-3,25\u00a0%' });
+    });
+
+    it('formats cents and position sizes', () => {
+      expect(formatCents(0.456)).toBe('45,6¢');
+      expect(formatCents(-0.0001)).toBe('0¢');
+      expect(formatPositionSize(1234.567)).toBe('1234,57');
+      expect(formatPositionSize(0.5)).toBe('0,5000');
+      expect(formatPositionSize(-0.00001)).toBe('0');
+    });
+
+    it('formats the market end date', () => {
+      expect(formatMarketEndDate('2026-04-09T19:45:00Z')).toBe(
+        '9. April um 15:45',
+      );
     });
   });
 });
