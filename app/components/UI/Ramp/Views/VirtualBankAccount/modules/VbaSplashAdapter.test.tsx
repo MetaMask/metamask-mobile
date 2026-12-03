@@ -39,14 +39,14 @@ describe('VbaSplashAdapter', () => {
     expect(getByTestId(VbaSplashSelectorsIDs.DISMISS_BUTTON)).toBeOnTheScreen();
   });
 
-  it('marks the splash seen as soon as it is shown', () => {
+  it('does not mark the splash seen when it is shown', () => {
     const { store } = renderWithProvider(<VbaSplashAdapter />);
 
-    expect(store.getState().user.vbaSplashSeen).toBe(true);
+    expect(store.getState().user.vbaSplashSeen).toBe(false);
   });
 
-  it('opens vendor terms on Get started', () => {
-    const { getByTestId } = renderWithProvider(<VbaSplashAdapter />);
+  it('opens vendor terms on Get started without marking the splash seen', () => {
+    const { getByTestId, store } = renderWithProvider(<VbaSplashAdapter />);
 
     fireEvent.press(getByTestId(VbaSplashSelectorsIDs.CTA_BUTTON));
 
@@ -54,10 +54,11 @@ describe('VbaSplashAdapter', () => {
       expect.anything(),
       VbaOnboardingRoutes.VENDOR_TERMS,
     );
+    expect(store.getState().user.vbaSplashSeen).toBe(false);
   });
 
-  it('ends the journey and goes back on Not now', () => {
-    const { getByTestId } = renderWithProvider(<VbaSplashAdapter />);
+  it('ends the journey and goes back on Not now without marking the splash seen', () => {
+    const { getByTestId, store } = renderWithProvider(<VbaSplashAdapter />);
 
     fireEvent.press(getByTestId(VbaSplashSelectorsIDs.DISMISS_BUTTON));
 
@@ -67,5 +68,6 @@ describe('VbaSplashAdapter', () => {
     );
     expect(mockGoBack).toHaveBeenCalledTimes(1);
     expect(openAsOnlyOnboardingRoute).not.toHaveBeenCalled();
+    expect(store.getState().user.vbaSplashSeen).toBe(false);
   });
 });

@@ -12,18 +12,18 @@ import Logger from '../../../../../util/Logger';
 import { selectIsUnlocked } from '../../../../../selectors/keyringController';
 import VbaFoxLoader from './VbaFoxLoader';
 import VbaSplash from './VbaSplash';
-import { setVbaSplashSeen } from '../../../../../actions/user';
 import VbaOnboardingStub from './VbaOnboardingStub';
 import {
   navigateToVbaOnboardingDestination,
+  openAsOnlyOnboardingRoute,
   resolveVbaOnboarding,
   shouldShowVbaSplash,
   type ResolvedVbaOnboarding,
 } from './hooks/useVbaOnboardingRouting';
-import type { VbaOnboardingParamList } from './routes';
+import { VbaOnboardingRoutes, type VbaOnboardingParamList } from './routes';
 import { endVbaCufJourney, startVbaCufJourney } from './vbaCufTrace';
 import { VBA_CUF_END_REASON } from './vbaCufTags';
-import { useDispatch, useSelector } from 'react-redux';
+import { useSelector } from 'react-redux';
 import HeaderStandardGlass from '../../../../../component-library/components-temp/HeaderStandardGlass';
 import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagController/glassHeaders';
 
@@ -52,13 +52,12 @@ export const VbaOnboardingLoadingSelectorsIDs = {
 const VbaOnboardingLoading = ({ route }: VbaOnboardingLoadingProps) => {
   const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const navigation = useNavigation<AppNavigationProp>();
-  const dispatch = useDispatch();
   const tw = useTailwind();
   const source = route?.params?.source ?? VBA_LOADING_SOURCE;
   const [attempt, setAttempt] = useState(0);
   const [hasError, setHasError] = useState(false);
   // First-time users see the splash in place of the fox loader. Read once, so
-  // marking it seen does not swap the screen before navigation lands.
+  // a store change does not swap the screen before navigation lands.
   const [showSplash] = useState(shouldShowVbaSplash);
   // The first-time destination is held until the user taps Get started.
   const [heldResolution, setHeldResolution] = useState<Extract<
@@ -74,14 +73,6 @@ const VbaOnboardingLoading = ({ route }: VbaOnboardingLoadingProps) => {
     endVbaCufJourney(false, VBA_CUF_END_REASON.BAILED);
     navigation.goBack();
   }, [navigation]);
-
-  // Shown once: marked seen when the splash first appears, so leaving it by
-  // any route (Not now, back, a failed load) does not bring it back.
-  useEffect(() => {
-    if (showSplash) {
-      dispatch(setVbaSplashSeen(true));
-    }
-  }, [dispatch, showSplash]);
 
   const handleGetStarted = useCallback(() => {
     setIsStarting(true);
@@ -158,11 +149,9 @@ const VbaOnboardingLoading = ({ route }: VbaOnboardingLoadingProps) => {
       snapshot: heldResolution.snapshot,
       destinationId: heldResolution.destinationId,
     });
-    navigateToVbaOnboardingDestination(
-      navigation,
-      heldResolution.destinationId,
-      heldResolution.snapshot,
-    );
+    // The splash is not marked seen until vendor terms are accepted, so the
+    // splash gate in navigateToVbaOnboardingDestination would open it again.
+    openAsOnlyOnboardingRoute(navigation, VbaOnboardingRoutes.VENDOR_TERMS);
   }, [heldResolution, isStarting, navigation, source]);
 
   useEffect(() => {

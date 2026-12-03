@@ -7,9 +7,11 @@ import VbaOnboardingLoading, {
 import { VbaOnboardingStubSelectorsIDs } from './VbaOnboardingStub';
 import {
   navigateToVbaOnboardingDestination,
+  openAsOnlyOnboardingRoute,
   resolveVbaOnboarding,
   shouldShowVbaSplash,
 } from './hooks/useVbaOnboardingRouting';
+import { VbaOnboardingRoutes } from './routes';
 import { VbaSplashSelectorsIDs } from './VbaSplash.testIds';
 import { EMPTY_VBA_ONBOARDING_SNAPSHOT } from './vbaOnboardingSnapshot';
 import { endVbaCufJourney, startVbaCufJourney } from './vbaCufTrace';
@@ -27,6 +29,7 @@ jest.mock('@react-navigation/native', () => ({
 jest.mock('./hooks/useVbaOnboardingRouting', () => ({
   resolveVbaOnboarding: jest.fn(),
   navigateToVbaOnboardingDestination: jest.fn(),
+  openAsOnlyOnboardingRoute: jest.fn(),
   shouldShowVbaSplash: jest.fn(() => false),
 }));
 jest.mock('../../../Money/hooks/useReduceMotion', () => ({
@@ -54,6 +57,8 @@ const mockResolve = jest.mocked(resolveVbaOnboarding);
 const mockNavigateToDestination = jest.mocked(
   navigateToVbaOnboardingDestination,
 );
+
+const mockOpenAsOnlyOnboardingRoute = jest.mocked(openAsOnlyOnboardingRoute);
 
 const mockShouldShowVbaSplash = jest.mocked(shouldShowVbaSplash);
 
@@ -265,18 +270,36 @@ describe('VbaOnboardingLoading', () => {
 
       await waitFor(() => expect(mockResolve).toHaveBeenCalledTimes(1));
       await Promise.resolve();
-      expect(mockNavigateToDestination).not.toHaveBeenCalled();
+      expect(mockOpenAsOnlyOnboardingRoute).not.toHaveBeenCalled();
+      expect(store.getState().user.vbaSplashSeen).toBe(false);
 
       fireEvent.press(getByTestId(VbaSplashSelectorsIDs.CTA_BUTTON));
 
       await waitFor(() => {
-        expect(mockNavigateToDestination).toHaveBeenCalledWith(
+        expect(mockOpenAsOnlyOnboardingRoute).toHaveBeenCalledWith(
           expect.anything(),
-          'vendorTerms',
-          readyVendorTerms.snapshot,
+          VbaOnboardingRoutes.VENDOR_TERMS,
         );
       });
-      expect(store.getState().user.vbaSplashSeen).toBe(true);
+      expect(store.getState().user.vbaSplashSeen).toBe(false);
+    });
+
+    it('opens vendor terms directly on Get started so the splash route does not open again', async () => {
+      mockResolve.mockResolvedValue(readyVendorTerms);
+      const { getByTestId } = renderLoading();
+      await waitFor(() => expect(mockResolve).toHaveBeenCalledTimes(1));
+      await Promise.resolve();
+
+      fireEvent.press(getByTestId(VbaSplashSelectorsIDs.CTA_BUTTON));
+
+      await waitFor(() => {
+        expect(mockOpenAsOnlyOnboardingRoute).toHaveBeenCalledTimes(1);
+      });
+      expect(mockOpenAsOnlyOnboardingRoute).not.toHaveBeenCalledWith(
+        expect.anything(),
+        VbaOnboardingRoutes.SPLASH,
+      );
+      expect(mockNavigateToDestination).not.toHaveBeenCalled();
     });
 
     it('navigates once status resolves when Get started was tapped early', async () => {
@@ -291,14 +314,18 @@ describe('VbaOnboardingLoading', () => {
       const { getByTestId } = renderLoading();
 
       fireEvent.press(getByTestId(VbaSplashSelectorsIDs.CTA_BUTTON));
-      expect(mockNavigateToDestination).not.toHaveBeenCalled();
+      expect(mockOpenAsOnlyOnboardingRoute).not.toHaveBeenCalled();
       expect(getByTestId(VbaSplashSelectorsIDs.CTA_SPINNER)).toBeOnTheScreen();
 
       resolvePending(readyVendorTerms);
 
       await waitFor(() => {
-        expect(mockNavigateToDestination).toHaveBeenCalledTimes(1);
+        expect(mockOpenAsOnlyOnboardingRoute).toHaveBeenCalledTimes(1);
       });
+      expect(mockOpenAsOnlyOnboardingRoute).toHaveBeenCalledWith(
+        expect.anything(),
+        VbaOnboardingRoutes.VENDOR_TERMS,
+      );
     });
 
     it('does not hold a destination other than vendor terms', async () => {
@@ -319,13 +346,28 @@ describe('VbaOnboardingLoading', () => {
       });
     });
 
-    it('goes back and marks the splash seen on Not now', () => {
+    it('goes back on Not now without marking the splash seen', () => {
       const { getByTestId, store } = renderLoading();
 
       fireEvent.press(getByTestId(VbaSplashSelectorsIDs.DISMISS_BUTTON));
 
       expect(mockGoBack).toHaveBeenCalledTimes(1);
-      expect(store.getState().user.vbaSplashSeen).toBe(true);
+      expect(store.getState().user.vbaSplashSeen).toBe(false);
+    });
+
+    it('shows the splash again on the next visit after Not now', () => {
+      const firstVisit = renderLoading();
+      fireEvent.press(
+        firstVisit.getByTestId(VbaSplashSelectorsIDs.DISMISS_BUTTON),
+      );
+      firstVisit.unmount();
+      mockShouldShowVbaSplash.mockImplementation(
+        () => !firstVisit.store.getState().user.vbaSplashSeen,
+      );
+
+      const { getByTestId } = renderLoading();
+
+      expect(getByTestId(VbaSplashSelectorsIDs.CONTAINER)).toBeOnTheScreen();
     });
   });
 });

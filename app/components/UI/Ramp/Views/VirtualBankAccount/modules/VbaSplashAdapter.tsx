@@ -1,8 +1,6 @@
-import React, { useCallback, useEffect } from 'react';
-import { useDispatch } from 'react-redux';
+import React, { useCallback } from 'react';
 import { useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../../../core/NavigationService/types';
-import { setVbaSplashSeen } from '../../../../../../actions/user';
 import VbaSplash from '../VbaSplash';
 import { openAsOnlyOnboardingRoute } from '../hooks/useVbaOnboardingRouting';
 import { VbaOnboardingRoutes } from '../routes';
@@ -16,12 +14,6 @@ import { VBA_CUF_END_REASON } from '../vbaCufTags';
  */
 const VbaSplashAdapter = () => {
   const navigation = useNavigation<AppNavigationProp>();
-  const dispatch = useDispatch();
-
-  // Shown once: marked seen when the splash first appears.
-  useEffect(() => {
-    dispatch(setVbaSplashSeen(true));
-  }, [dispatch]);
 
   const handleGetStarted = useCallback(() => {
     openAsOnlyOnboardingRoute(navigation, VbaOnboardingRoutes.VENDOR_TERMS);
