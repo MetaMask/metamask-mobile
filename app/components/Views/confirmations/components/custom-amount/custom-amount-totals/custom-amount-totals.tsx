@@ -1,14 +1,12 @@
 import React from 'react';
-import {
-  TransactionType,
-  hasTransactionType,
-} from '@metamask/transaction-controller';
+import { hasTransactionType } from '@metamask/transaction-controller';
 import { BridgeFeeRow } from '../../rows/bridge-fee-row';
 import { BridgeTimeRow } from '../../rows/bridge-time-row';
 import { TotalRow } from '../../rows/total-row';
 import { InfoRowSkeleton } from '../../UI/info-row/info-row';
 import { CustomAmountStage } from '../../../hooks/custom-amount/useCustomAmountStage';
 import { useTransactionMetadataRequest } from '../../../hooks/transactions/useTransactionMetadataRequest';
+import { MONEY_ACCOUNT_DEPOSIT_TYPES } from '../../../constants/confirmations';
 
 export function CustomAmountTotals({
   stage,
@@ -16,9 +14,10 @@ export function CustomAmountTotals({
   stage: CustomAmountStage;
 }>) {
   const transactionMeta = useTransactionMetadataRequest();
-  const isMoneyAccountDeposit = hasTransactionType(transactionMeta, [
-    TransactionType.moneyAccountDeposit,
-  ]);
+  const isMoneyAccountDeposit = hasTransactionType(
+    transactionMeta,
+    MONEY_ACCOUNT_DEPOSIT_TYPES,
+  );
 
   if (stage === CustomAmountStage.Loading) {
     return (
