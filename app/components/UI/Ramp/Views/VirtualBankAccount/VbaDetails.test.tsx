@@ -19,6 +19,11 @@ import {
   VBA_TEST_PIX_INSTRUCTIONS as pixInstructions,
   VBA_TEST_US_BANK_INSTRUCTIONS as usBankInstructions,
 } from '../../../../../../tests/component-view/fixtures/vba';
+import {
+  VBA_TEST_MUSD_ON_MONAD,
+  VBA_TEST_USDC_ON_ETHEREUM,
+  vbaTestBrlAbilities,
+} from '../../../../../../tests/component-view/presets/vba';
 import VbaDetails, { VbaDetailsSelectorsIDs } from './VbaDetails';
 import { VbaDepositDebugSelectorsIDs } from './VbaDepositDebugSheet';
 import { resetMusdAutorampSetupGuard } from './ensureMusdAutoramp';
@@ -275,25 +280,6 @@ const restoreNeoBankService = () => {
   };
 };
 
-const MUSD_ON_MONAD = {
-  currency: { type: 'Crypto', token: 'mUSD', blockchain: 'Monad' },
-  flows: ['Onramp', 'Offramp', 'Swap'],
-  counterparts: [],
-};
-
-const abilitiesWithoutMusd = (pix: 'Active' | 'Pending') => ({
-  fiat_deposit: { brl: { pix, pix_thirdparty: pix } },
-  fiat_payout: {},
-  currencies: [
-    {
-      currency: { type: 'Crypto', token: 'USDC', blockchain: 'Ethereum' },
-      flows: ['Onramp'],
-      counterparts: [],
-    },
-  ],
-  blocking_abilities: {},
-});
-
 describe('VbaDetails', () => {
   beforeEach(() => {
     jest.clearAllMocks();
@@ -338,7 +324,7 @@ describe('VbaDetails', () => {
         usd: { ach: 'Active', ach_thirdparty: 'Active' },
       },
       fiat_payout: {},
-      currencies: [MUSD_ON_MONAD],
+      currencies: [VBA_TEST_MUSD_ON_MONAD],
       blocking_abilities: {},
     });
     setAutoramps([{ ...approvedAutoramp }]);
@@ -1435,7 +1421,7 @@ describe('VbaDetails', () => {
 
     it('opens the unavailable screen without creating or logging an error', async () => {
       mockRefreshCustomerAbilities.mockResolvedValue(
-        abilitiesWithoutMusd('Active'),
+        vbaTestBrlAbilities([VBA_TEST_USDC_ON_ETHEREUM]),
       );
 
       renderWithProvider(<VbaDetails />);
@@ -1455,7 +1441,7 @@ describe('VbaDetails', () => {
 
     it('keeps waiting while the deposit rail is pending', async () => {
       mockRefreshCustomerAbilities.mockResolvedValue(
-        abilitiesWithoutMusd('Pending'),
+        vbaTestBrlAbilities([VBA_TEST_USDC_ON_ETHEREUM], 'Pending'),
       );
 
       const { findByText } = renderWithProvider(<VbaDetails />);
@@ -1471,7 +1457,7 @@ describe('VbaDetails', () => {
 
     it('creates the account on the next visit once mUSD is offered', async () => {
       mockRefreshCustomerAbilities.mockResolvedValueOnce(
-        abilitiesWithoutMusd('Active'),
+        vbaTestBrlAbilities([VBA_TEST_USDC_ON_ETHEREUM]),
       );
       const firstVisit = renderWithProvider(<VbaDetails />);
       await waitFor(() => {

@@ -74,14 +74,18 @@ export const VBA_TEST_USDC_ON_ETHEREUM = {
 };
 
 /**
- * MoonPay customer abilities with an Active Pix rail, listing `currencies`.
+ * MoonPay customer abilities with a Pix rail, listing `currencies`.
  * Leave mUSD on Monad out to model a customer who is not offered it.
  *
  * @param currencies - Abilities `currencies` entries.
+ * @param pix - Status of the Pix rails.
  * @returns Customer abilities for a BRL customer.
  */
-export const vbaTestBrlAbilities = (currencies: unknown[]) => ({
-  fiat_deposit: { brl: { pix: 'Active', pix_thirdparty: 'Active' } },
+export const vbaTestBrlAbilities = (
+  currencies: unknown[],
+  pix: 'Active' | 'Pending' = 'Active',
+) => ({
+  fiat_deposit: { brl: { pix, pix_thirdparty: pix } },
   fiat_payout: {},
   currencies,
   blocking_abilities: {},

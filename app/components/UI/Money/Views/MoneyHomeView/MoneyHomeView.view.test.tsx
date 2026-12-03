@@ -2,7 +2,7 @@ import '../../../../../../tests/component-view/mocks';
 import NetInfo from '@react-native-community/netinfo';
 import { act, fireEvent, waitFor } from '@testing-library/react-native';
 import Engine from '../../../../../core/Engine';
-import { updateBgState } from '../../../../../core/redux/slices/engine';
+import { createEngineStateHarness } from '../../../../../../tests/component-view/helpers/createEngineStateHarness';
 import { strings } from '../../../../../../locales/i18n';
 import { describeForPlatforms } from '../../../../../../tests/component-view/platform';
 import {
@@ -152,25 +152,9 @@ const rampsController = Engine.context.RampsController as unknown as {
   refreshCustomerAbilities?: jest.Mock;
 };
 
-// Publishes RampsController state the way an Engine state change reaches Redux.
-const setRampsControllerState = (
-  store: ReturnType<typeof renderMoneyHomeVbaCard>['store'],
-  patch: Record<string, unknown>,
-): void => {
-  const engineWithState = Engine as unknown as {
-    state: Record<string, unknown>;
-  };
-  engineWithState.state = {
-    ...engineWithState.state,
-    RampsController: {
-      ...store.getState().engine.backgroundState.RampsController,
-      ...patch,
-    },
-  };
-  store.dispatch(updateBgState({ key: 'RampsController' }));
-};
-
 describeForPlatforms('MoneyHomeView Identity verified card', () => {
+  let cleanupEngineState: (() => void) | undefined;
+
   beforeEach(() => {
     // The abilities fetch is skipped offline, and view tests start offline.
     netInfoMock.__setMockNetInfo({ type: 'wifi', isInternetReachable: true });
@@ -178,6 +162,8 @@ describeForPlatforms('MoneyHomeView Identity verified card', () => {
   });
 
   afterEach(() => {
+    cleanupEngineState?.();
+    cleanupEngineState = undefined;
     netInfoMock.__resetMockNetInfo();
     delete rampsController.refreshCustomerAbilities;
   });
@@ -202,9 +188,12 @@ describeForPlatforms('MoneyHomeView Identity verified card', () => {
         MONEY_VBA_HOME_CARD_TEST_IDS.identity_verified.CONTAINER,
       ),
     ).toBeOnTheScreen();
+    const ramps = createEngineStateHarness(view.store, 'RampsController');
+    cleanupEngineState = ramps.cleanup;
 
     act(() => {
-      setRampsControllerState(view.store, {
+      ramps.publish({
+        ...view.store.getState().engine.backgroundState.RampsController,
         vbaCustomerAbilities: vbaTestBrlAbilities([VBA_TEST_USDC_ON_ETHEREUM]),
       });
     });

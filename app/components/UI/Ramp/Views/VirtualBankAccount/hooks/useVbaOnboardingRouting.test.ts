@@ -31,6 +31,7 @@ import { buildVbaBaseProperties } from '../vbaAnalytics';
 import { TraceName } from '../../../../../../util/trace';
 import { endVbaCufChildTrace, startVbaCufChildTrace } from '../vbaCufTrace';
 import { VBA_CUF_END_REASON } from '../vbaCufTags';
+import { VBA_TEST_MUSD_ON_MONAD } from '../../../../../../../tests/component-view/presets/vba';
 import {
   MONEY_MOVEMENT_NEOBANK_BRL_FLAG_KEY,
   MONEY_MOVEMENT_NEOBANK_EUR_FLAG_KEY,
@@ -1577,10 +1578,6 @@ describe('resolveVbaOnboarding when mUSD may not be offered', () => {
     currency: { type: 'Fiat', code: 'EUR' },
     flows: ['Onramp', 'Offramp'],
   };
-  const musdOnMonad = {
-    currency: { type: 'Crypto', token: 'mUSD', blockchain: 'Monad' },
-    flows: ['Onramp'],
-  };
   const abilities = ({
     sepa = 'Active',
     currencies = [euroOnramp],
@@ -1664,7 +1661,10 @@ describe('resolveVbaOnboarding when mUSD may not be offered', () => {
   });
 
   it.each([
-    ['mUSD is offered', abilities({ currencies: [euroOnramp, musdOnMonad] })],
+    [
+      'mUSD is offered',
+      abilities({ currencies: [euroOnramp, VBA_TEST_MUSD_ON_MONAD] }),
+    ],
     ['the rail is pending', abilities({ sepa: 'Pending' })],
     ['the rail is blocked', abilities({ sepa: 'Blocked' })],
     ['currencies are missing', { ...abilities(), currencies: undefined }],
