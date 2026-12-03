@@ -180,34 +180,6 @@ export function shapeParallaxTilt(tilt: number): number {
 }
 
 /**
- * Fraction of the device's tilt travel the VBA bank hero treats as stillness.
- */
-export const VBA_MODULE_TILT_DEADZONE = 0.06;
-
-/**
- * Shapes the VBA bank hero's response above the deadzone. The bank artboard's
- * `xValue` / `yValue` timelines barely move near the resting value, so the
- * squared response the Next Best Action graphic uses left a 10 to 15 degree
- * tilt at 2 to 5 points of travel, which then drifted back to rest: on a
- * device it read as not moving at all. A slightly eased, close to
- * proportional curve roughly triples the travel at those angles while the
- * extremes still reach full travel.
- */
-export const VBA_MODULE_TILT_RESPONSE_EXPONENT = 0.8;
-
-/**
- * Shapes a normalized device tilt into the value driving the VBA bank hero's
- * `ParallaxInteraction` artboard.
- */
-export function shapeVbaModuleTilt(tilt: number): number {
-  return shapeTilt(
-    tilt,
-    VBA_MODULE_TILT_DEADZONE,
-    VBA_MODULE_TILT_RESPONSE_EXPONENT,
-  );
-}
-
-/**
  * Per-sample weight that settles in the same wall-clock time at any sample
  * rate, derived from `PARALLAX_SMOOTHING` at the reference rate.
  *
