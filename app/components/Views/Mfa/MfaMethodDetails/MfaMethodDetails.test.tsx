@@ -75,6 +75,10 @@ jest.mock(
   },
 );
 
+jest.mock('../../../../selectors/featureFlagController/mfaRecovery', () => ({
+  selectMfaRecoveryEnabled: () => true,
+}));
+
 jest.mock('../../../../util/identity/mfa/engine/activeFlow', () => ({
   startMfaFlow: jest.fn(),
 }));
