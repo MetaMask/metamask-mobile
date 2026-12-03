@@ -4519,7 +4519,10 @@
       },
       "notification": {
         "completed_title": "Deposit complete",
-        "completed_description": "{{amount}} is ready to trade."
+        "completed_description": "{{amount}} is ready to trade.",
+        "pending_description": "Your funds are on their way",
+        "unknown_title": "Deposit not confirmed yet",
+        "unknown_description": "Track it before you add more funds"
       }
     },
     "withdraw": {
