@@ -28,3 +28,8 @@ suite above covers their use by the real client.
 
 Run `yarn lint-staged` before the final test run: ESLint auto-fixes can change
 async test ordering. Re-run affected tests on the exact staged code before pushing.
+
+`CollectiblesApiClient.test.ts` checks each read endpoint's path, filters and
+unchanged response. Snapshot-schema tests reject incompatible persisted cards;
+scope tests verify API/fixture cache isolation. Mock tests cover disabled signing
+and the different feed/ranking response shapes, without duplicating static data.

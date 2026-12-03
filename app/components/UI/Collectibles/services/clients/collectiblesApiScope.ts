@@ -1,7 +1,7 @@
 import { apiBaseUrl } from './collectiblesApiRequest';
 
 /** Use the same normalized endpoint for storage and HTTP. Invalid URLs never enter persisted keys. */
-function apiScope(value: string | undefined): string {
+export function apiScope(value: string | undefined): string {
   if (!value?.trim()) return 'fixtures';
   try {
     return encodeURIComponent(apiBaseUrl(value.trim()));
