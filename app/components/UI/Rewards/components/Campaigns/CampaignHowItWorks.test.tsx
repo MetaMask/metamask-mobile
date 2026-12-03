@@ -1,5 +1,5 @@
 import React from 'react';
-import { render } from '@testing-library/react-native';
+import { render, screen } from '@testing-library/react-native';
 import type { Json } from '@metamask/utils';
 import CampaignHowItWorks, {
   CAMPAIGN_HOW_IT_WORKS_TEST_IDS,
@@ -134,14 +134,12 @@ describe('CampaignHowItWorks', () => {
         },
       ],
     });
-    const { UNSAFE_getAllByProps } = render(
-      <CampaignHowItWorks howItWorks={howItWorks} showStepDividers />,
-    );
+    render(<CampaignHowItWorks howItWorks={howItWorks} showStepDividers />);
 
-    const [first] = UNSAFE_getAllByProps({
+    const [first] = screen.UNSAFE_getAllByProps({
       testID: `${CAMPAIGN_HOW_IT_WORKS_TEST_IDS.STEP}-0`,
     });
-    const [last] = UNSAFE_getAllByProps({
+    const [last] = screen.UNSAFE_getAllByProps({
       testID: `${CAMPAIGN_HOW_IT_WORKS_TEST_IDS.STEP}-1`,
     });
     expect(first.props.className).toContain('py-4');

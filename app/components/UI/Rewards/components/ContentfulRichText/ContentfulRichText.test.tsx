@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, fireEvent } from '@testing-library/react-native';
+import { render, fireEvent, screen } from '@testing-library/react-native';
 import type { Json } from '@metamask/utils';
 import ContentfulRichText, { documentToPlainText } from './ContentfulRichText';
 import Routes from '../../../../../constants/navigation/Routes';
@@ -95,12 +95,10 @@ describe('ContentfulRichText', () => {
       ),
       paragraph(text('bold text', [{ type: 'bold' }])),
     );
-    const { UNSAFE_getAllByProps } = render(
-      <ContentfulRichText document={doc} testID="rt" />,
-    );
+    render(<ContentfulRichText document={doc} testID="rt" />);
 
-    const [styled] = UNSAFE_getAllByProps({ children: 'styled text' });
-    const [bold] = UNSAFE_getAllByProps({ children: 'bold text' });
+    const [styled] = screen.UNSAFE_getAllByProps({ children: 'styled text' });
+    const [bold] = screen.UNSAFE_getAllByProps({ children: 'bold text' });
     expect(styled.props.className).toContain(' italic underline');
     expect(bold.props.className).not.toContain('italic');
     expect(bold.props.className).not.toContain('underline');
