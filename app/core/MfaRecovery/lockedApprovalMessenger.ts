@@ -1,9 +1,6 @@
 import type { MfaRecoveryControllerMessenger } from '@metamask/mfa-recovery-controller';
-import {
-  getActiveLockedVerificationToken,
-  requestLockedApproval,
-  type LockedApproval,
-} from './lockedApproval';
+import { requestLockedApproval, type LockedApproval } from './lockedApproval';
+import { lockedVerificationScope } from './lockedVerificationScope';
 
 const APPROVAL_ACTION = 'AuthenticationController:requestMfaApproval';
 
@@ -35,7 +32,7 @@ export function withLockedApprovalFallback(
     get(target, property) {
       if (property === 'call') {
         return (action: string, ...params: unknown[]): unknown => {
-          const accessToken = getActiveLockedVerificationToken();
+          const accessToken = lockedVerificationScope.current();
           if (action !== APPROVAL_ACTION || accessToken === null) {
             return callAction.call(target, action, ...params);
           }

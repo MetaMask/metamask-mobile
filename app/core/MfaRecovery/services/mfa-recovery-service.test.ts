@@ -7,33 +7,21 @@ import { bytesToHex, sha256 } from '@metamask/utils';
 import { createSiweIdentifier } from '../../Engine/controllers/mfa-recovery-controller/auth/identifier-auth-provider';
 import { createSrpSiweSigner } from '../../Engine/controllers/mfa-recovery-controller/auth/srp-siwe-signer';
 import { MfaRecoveryService } from './mfa-recovery-service';
-import {
-  getActiveLockedVerificationToken,
-  mintLockedAal2Token,
-} from '../lockedApproval';
+import { mintLockedAal2Token } from '../lockedApproval';
+import { lockedVerificationScope } from '../lockedVerificationScope';
 
-jest.mock('../lockedApproval', () => {
-  let active: string | null = null;
-  return {
-    mintLockedAal2Token: jest.fn(),
-    getActiveLockedVerificationToken: (): string | null => active,
-    withLockedVerificationToken: async <ReturnValue>(
-      token: string,
-      fn: () => Promise<ReturnValue>,
-    ): Promise<ReturnValue> => {
-      active = token;
-      try {
-        return await fn();
-      } finally {
-        active = null;
-      }
-    },
-  };
+jest.mock('../lockedApproval', () => ({
+  mintLockedAal2Token: jest.fn(),
+}));
+// The real scope is used so the token is visible only while a read runs.
+jest.mock('../lockedVerificationScope', () => {
+  const { LockedVerificationScope } = jest.requireActual<
+    typeof import('../lockedVerificationScope')
+  >('../lockedVerificationScope');
+  return { lockedVerificationScope: new LockedVerificationScope() };
 });
 import {
-  clearCachedIdentifierSession,
-  getCachedIdentifierSession,
-  setCachedIdentifierSession,
+  identifierSessionStore,
   type CachedIdentifierSession,
 } from '../identifierSessionCache';
 import { IdentifierNotApprovedError } from '../../Engine/controllers/mfa-recovery-controller/errors';
@@ -602,16 +590,16 @@ describe('MfaRecoveryService', () => {
         },
         requestId: 'request-id',
       };
-      setCachedIdentifierSession(session as unknown as CachedIdentifierSession);
+      identifierSessionStore.set(session as unknown as CachedIdentifierSession);
       return session as unknown as CachedIdentifierSession;
     };
 
     beforeEach(() => {
-      clearCachedIdentifierSession();
+      identifierSessionStore.clear();
     });
 
     afterEach(() => {
-      clearCachedIdentifierSession();
+      identifierSessionStore.clear();
     });
 
     it('reads the secret with the cached session instead of logging in again', async () => {
@@ -681,7 +669,7 @@ describe('MfaRecoveryService', () => {
         'identifier-session',
       );
       expect(result.epoch).toBe(1);
-      expect(getCachedIdentifierSession(SOCIAL)).toBeUndefined();
+      expect(identifierSessionStore.get(SOCIAL)).toBeUndefined();
     });
 
     it('propagates a network error from the cached read without logging in again', async () => {
@@ -695,7 +683,7 @@ describe('MfaRecoveryService', () => {
       );
 
       expect(controller.authenticateIdentifier).not.toHaveBeenCalled();
-      expect(getCachedIdentifierSession(SOCIAL)).toBeDefined();
+      expect(identifierSessionStore.get(SOCIAL)).toBeDefined();
     });
 
     it('propagates an approval error from the cached read without logging in again', async () => {
@@ -712,7 +700,7 @@ describe('MfaRecoveryService', () => {
       );
 
       expect(controller.authenticateIdentifier).not.toHaveBeenCalled();
-      expect(getCachedIdentifierSession(SOCIAL)).toBeDefined();
+      expect(identifierSessionStore.get(SOCIAL)).toBeDefined();
     });
 
     it('drops the cached session without logging in again when the escrow read fails', async () => {
@@ -727,7 +715,7 @@ describe('MfaRecoveryService', () => {
       await expect(service.readRecoverySecret(SOCIAL)).rejects.toBe(readError);
 
       expect(controller.authenticateIdentifier).not.toHaveBeenCalled();
-      expect(getCachedIdentifierSession(SOCIAL)).toBeUndefined();
+      expect(identifierSessionStore.get(SOCIAL)).toBeUndefined();
     });
 
     it('rethrows the fresh login error and logs the original stale-session error', async () => {
@@ -744,7 +732,7 @@ describe('MfaRecoveryService', () => {
       await expect(service.readRecoverySecret(SOCIAL)).rejects.toBe(loginError);
 
       expect(mockLoggerLog).toHaveBeenCalledWith(staleError, expect.anything());
-      expect(getCachedIdentifierSession(SOCIAL)).toBeUndefined();
+      expect(identifierSessionStore.get(SOCIAL)).toBeUndefined();
     });
   });
 
@@ -774,18 +762,18 @@ describe('MfaRecoveryService', () => {
         },
         requestId: 'request-id',
       } as unknown as CachedIdentifierSession;
-      setCachedIdentifierSession(session);
+      identifierSessionStore.set(session);
       return session;
     };
 
     beforeEach(() => {
-      clearCachedIdentifierSession();
+      identifierSessionStore.clear();
       jest.mocked(mintLockedAal2Token).mockReset();
       jest.mocked(mintLockedAal2Token).mockResolvedValue('minted-aal2');
     });
 
     afterEach(() => {
-      clearCachedIdentifierSession();
+      identifierSessionStore.clear();
     });
 
     it('returns false without contacting the escrow or minting when there is no verification token', async () => {
@@ -955,11 +943,11 @@ describe('MfaRecoveryService', () => {
       let tokenDuringRead: string | null = null;
       let tokenDuringIdentifiers: string | null = null;
       getIdentifiers.mockImplementationOnce(async () => {
-        tokenDuringIdentifiers = getActiveLockedVerificationToken();
+        tokenDuringIdentifiers = lockedVerificationScope.current();
         return await listIdentifiers();
       });
       getRecoverySecret.mockImplementationOnce(async (session: unknown) => {
-        tokenDuringRead = getActiveLockedVerificationToken();
+        tokenDuringRead = lockedVerificationScope.current();
         return await read(session);
       });
 
@@ -970,7 +958,7 @@ describe('MfaRecoveryService', () => {
 
       expect(tokenDuringIdentifiers).toBe(VERIFICATION_TOKEN);
       expect(tokenDuringRead).toBe(VERIFICATION_TOKEN);
-      expect(getActiveLockedVerificationToken()).toBeNull();
+      expect(lockedVerificationScope.current()).toBeNull();
     });
 
     it('zeroes both the escrow secret and the copy when recovery fails, then rethrows', async () => {

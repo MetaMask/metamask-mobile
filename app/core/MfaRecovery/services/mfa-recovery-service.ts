@@ -33,15 +33,9 @@ import type {
 import { bytesToHex } from '@metamask/utils';
 import Logger from '../../../util/Logger';
 import { createSiweIdentifier } from '../../Engine/controllers/mfa-recovery-controller/auth/identifier-auth-provider';
-import {
-  mintLockedAal2Token,
-  withLockedVerificationToken,
-} from '../lockedApproval';
-import {
-  clearCachedIdentifierSession,
-  getCachedIdentifierSession,
-  getCachedSocialIdentifier,
-} from '../identifierSessionCache';
+import { mintLockedAal2Token } from '../lockedApproval';
+import { lockedVerificationScope } from '../lockedVerificationScope';
+import { identifierSessionStore } from '../identifierSessionCache';
 import {
   createSrpSiweSignerFromMessenger,
   type SiweSigner,
@@ -326,7 +320,7 @@ export class MfaRecoveryService {
   async #getRecoverySecretForIdentifier(
     identifier: Identifier,
   ): Promise<{ epoch: number; recoverySecret: Uint8Array }> {
-    const cachedSession = getCachedIdentifierSession(identifier);
+    const cachedSession = identifierSessionStore.get(identifier);
     if (cachedSession) {
       try {
         return await this.#messenger.call(
@@ -335,7 +329,7 @@ export class MfaRecoveryService {
         );
       } catch (error) {
         if (isReadFailedError(error)) {
-          clearCachedIdentifierSession();
+          identifierSessionStore.clear();
         }
         if (!isStaleSessionError(error)) {
           throw error;
@@ -344,7 +338,7 @@ export class MfaRecoveryService {
           message:
             'MFA recovery: cached identifier session was rejected, logging in again',
         });
-        clearCachedIdentifierSession();
+        identifierSessionStore.clear();
         return await this.#readWithFreshIdentifierLogin(identifier, error);
       }
     }
@@ -441,12 +435,12 @@ export class MfaRecoveryService {
     }
     // Both reads request approvals through the controller; while locked they are
     // answered with the verification token (see `withLockedApprovalFallback`).
-    const escrowSecret = await withLockedVerificationToken(
+    const escrowSecret = await lockedVerificationScope.run(
       verificationAccessToken,
       async () => {
         // Pick the identifier the cached session proves, so a second approved
         // social identifier (another provider) cannot shadow it.
-        const cachedIdentifier = getCachedSocialIdentifier();
+        const cachedIdentifier = identifierSessionStore.socialIdentifier();
         const identifier = cachedIdentifier
           ? await this.findRecoveryIdentifier({
               identifierType: 'social',
@@ -455,7 +449,7 @@ export class MfaRecoveryService {
             })
           : null;
         const session = identifier
-          ? getCachedIdentifierSession(identifier)
+          ? identifierSessionStore.get(identifier)
           : undefined;
         if (!session) {
           // Logs the reason only, never the identifier or session.
