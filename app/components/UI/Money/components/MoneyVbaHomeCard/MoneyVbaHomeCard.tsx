@@ -25,6 +25,7 @@ import {
   openVbaAccountSetup,
   openVbaEntry,
   resolveVbaOnboarding,
+  shouldShowVbaSplash,
 } from '../../../Ramp/Views/VirtualBankAccount/hooks/useVbaOnboardingRouting';
 import { selectMoneyMovementNeobank } from '../../../../../selectors/featureFlagController/moneyAccount';
 import type { VbaSourceCurrency } from '../../../../../util/region/getVbaSourceCurrency';
@@ -54,10 +55,12 @@ import { MONEY_VBA_HOME_CARD_TEST_IDS } from './MoneyVbaHomeCard.testIds';
 import MoneyVbaHomeCardHeroAnimation from './MoneyVbaHomeCardHeroAnimation';
 import VbaModuleAnimation from '../VbaModuleAnimation';
 
+const HERO_HEIGHT = 185;
+
 const styles = StyleSheet.create({
   heroContainer: {
     alignSelf: 'stretch',
-    height: 185,
+    height: HERO_HEIGHT,
     borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
@@ -197,6 +200,14 @@ const MoneyVbaHomeCard = ({
       return;
     }
 
+    // First-time users get the splash straight away. The loading screen shows
+    // it and resolves status behind it, so the card never waits first.
+    if (variant === 'get_started' && shouldShowVbaSplash()) {
+      openVbaEntry(navigation, { source: config.source });
+      hasPendingCtaOpenRef.current = false;
+      return;
+    }
+
     setIsRouting(true);
     try {
       const resolved = await resolveVbaOnboarding(config.source);
@@ -308,6 +319,7 @@ const MoneyVbaHomeCard = ({
     hero = (
       <VbaModuleAnimation
         mode="banner"
+        height={HERO_HEIGHT}
         fallback={config.heroArt.source}
         fallbackSize={{
           width: config.heroArt.width,

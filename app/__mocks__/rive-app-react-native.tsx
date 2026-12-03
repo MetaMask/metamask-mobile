@@ -59,6 +59,8 @@ interface RiveViewMethodsMock {
   pause: jest.Mock;
   playIfNeeded: jest.Mock;
   awaitViewReady: jest.Mock;
+  reset: jest.Mock;
+  bindViewModelInstance: jest.Mock;
   setBooleanInputValue: jest.Mock;
   triggerInput: jest.Mock;
 }
@@ -68,6 +70,8 @@ const createRiveViewMethods = (): RiveViewMethodsMock => ({
   pause: jest.fn().mockResolvedValue(undefined),
   playIfNeeded: jest.fn(),
   awaitViewReady: jest.fn().mockResolvedValue(undefined),
+  reset: jest.fn().mockResolvedValue(undefined),
+  bindViewModelInstance: jest.fn(),
   setBooleanInputValue: jest.fn(),
   triggerInput: __mockRiveTriggerInput,
 });
@@ -78,6 +82,12 @@ const propertyValues = new Map<string, unknown>();
 const propertyListeners = new Map<string, Set<(value: unknown) => void>>();
 const triggerCallbacks = new Map<string, Set<() => void>>();
 const unavailableProperties = new Set<string>();
+
+const useRiveViewMethods: RiveViewMethodsMock[] = [];
+
+/** View methods handed out by `useRive`, in the order the hooks first ran. */
+export const __getUseRiveViewMethods = (): RiveViewMethodsMock[] =>
+  useRiveViewMethods;
 
 export const __getLastRiveViewMethods = (): RiveViewMethodsMock | undefined =>
   lastRiveViewMethods;
@@ -138,6 +148,7 @@ export const __resetRiveMocks = (): void => {
   __mockRiveTriggerPropertyFire.mockClear();
   lastRiveViewMethods = undefined;
   lastRiveViewOnError = undefined;
+  useRiveViewMethods.length = 0;
   propertySetters.clear();
   propertyValues.clear();
   propertyListeners.clear();
@@ -217,7 +228,11 @@ export const useRiveFile = (_input?: unknown, _options?: unknown) => ({
 });
 
 export const useRive = () => {
-  const methods = useMemo(() => createRiveViewMethods(), []);
+  const methods = useMemo(() => {
+    const created = createRiveViewMethods();
+    useRiveViewMethods.push(created);
+    return created;
+  }, []);
   // Stable ref object across renders, mirroring the real useRive's useRef —
   // call sites listing riveRef in deps must not tear down effects each render.
   const riveRef = useRef(methods);

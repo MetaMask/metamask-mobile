@@ -22,6 +22,7 @@ jest.mock('../hooks/useVbaOnboardingRouting', () => ({
 jest.mock('../vbaCufTrace', () => ({ endVbaCufJourney: jest.fn() }));
 jest.mock('../../../../Money/hooks/useReduceMotion', () => ({
   useReduceMotion: () => false,
+  useReduceMotionState: () => false,
 }));
 
 describe('VbaSplashAdapter', () => {
@@ -30,33 +31,36 @@ describe('VbaSplashAdapter', () => {
   });
 
   it('renders the splash copy and actions', () => {
-    const { getByTestId } = renderWithProvider(<VbaSplashAdapter />);
+    const { getByTestId, getByText } = renderWithProvider(<VbaSplashAdapter />);
 
-    expect(getByTestId(VbaSplashSelectorsIDs.TITLE)).toHaveTextContent(
-      'Bank transfers are here',
-    );
+    expect(getByText('Bank transfers')).toBeOnTheScreen();
+    expect(getByText('are here')).toBeOnTheScreen();
     expect(getByTestId(VbaSplashSelectorsIDs.CTA_BUTTON)).toBeOnTheScreen();
     expect(getByTestId(VbaSplashSelectorsIDs.DISMISS_BUTTON)).toBeOnTheScreen();
   });
 
-  it('marks the splash seen and opens vendor terms on Get started', () => {
-    const { getByTestId, store } = renderWithProvider(<VbaSplashAdapter />);
+  it('marks the splash seen as soon as it is shown', () => {
+    const { store } = renderWithProvider(<VbaSplashAdapter />);
+
+    expect(store.getState().user.vbaSplashSeen).toBe(true);
+  });
+
+  it('opens vendor terms on Get started', () => {
+    const { getByTestId } = renderWithProvider(<VbaSplashAdapter />);
 
     fireEvent.press(getByTestId(VbaSplashSelectorsIDs.CTA_BUTTON));
 
-    expect(store.getState().user.vbaSplashSeen).toBe(true);
     expect(openAsOnlyOnboardingRoute).toHaveBeenCalledWith(
       expect.anything(),
       VbaOnboardingRoutes.VENDOR_TERMS,
     );
   });
 
-  it('marks the splash seen, ends the journey, and goes back on Not now', () => {
-    const { getByTestId, store } = renderWithProvider(<VbaSplashAdapter />);
+  it('ends the journey and goes back on Not now', () => {
+    const { getByTestId } = renderWithProvider(<VbaSplashAdapter />);
 
     fireEvent.press(getByTestId(VbaSplashSelectorsIDs.DISMISS_BUTTON));
 
-    expect(store.getState().user.vbaSplashSeen).toBe(true);
     expect(endVbaCufJourney).toHaveBeenCalledWith(
       false,
       VBA_CUF_END_REASON.BAILED,

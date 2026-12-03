@@ -75,10 +75,13 @@ const VbaOnboardingLoading = ({ route }: VbaOnboardingLoadingProps) => {
     navigation.goBack();
   }, [navigation]);
 
-  const handleNotNow = useCallback(() => {
-    dispatch(setVbaSplashSeen(true));
-    handleBack();
-  }, [dispatch, handleBack]);
+  // Shown once: marked seen when the splash first appears, so leaving it by
+  // any route (Not now, back, a failed load) does not bring it back.
+  useEffect(() => {
+    if (showSplash) {
+      dispatch(setVbaSplashSeen(true));
+    }
+  }, [dispatch, showSplash]);
 
   const handleGetStarted = useCallback(() => {
     setIsStarting(true);
@@ -150,8 +153,6 @@ const VbaOnboardingLoading = ({ route }: VbaOnboardingLoadingProps) => {
     if (!isStarting || !heldResolution) {
       return;
     }
-    // Seen first, so the routing gate opens vendor terms instead of the splash.
-    dispatch(setVbaSplashSeen(true));
     Logger.log('[vba-onboarding] resume', {
       source,
       snapshot: heldResolution.snapshot,
@@ -162,7 +163,7 @@ const VbaOnboardingLoading = ({ route }: VbaOnboardingLoadingProps) => {
       heldResolution.destinationId,
       heldResolution.snapshot,
     );
-  }, [dispatch, heldResolution, isStarting, navigation, source]);
+  }, [heldResolution, isStarting, navigation, source]);
 
   useEffect(() => {
     if (hasError) {
@@ -178,7 +179,7 @@ const VbaOnboardingLoading = ({ route }: VbaOnboardingLoadingProps) => {
     return (
       <VbaSplash
         onGetStarted={handleGetStarted}
-        onNotNow={handleNotNow}
+        onNotNow={handleBack}
         isLoading={isStarting}
       />
     );

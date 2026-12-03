@@ -1,57 +1,123 @@
-import React, { useEffect, useRef } from 'react';
-import { Animated, Pressable, StyleSheet } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import React, { useEffect, useState } from 'react';
+import {
+  StatusBar,
+  StyleSheet,
+  TouchableOpacity,
+  useWindowDimensions,
+  View,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import LinearGradient from 'react-native-linear-gradient';
-import { brandColor } from '@metamask/design-tokens';
+import Animated, {
+  cancelAnimation,
+  Easing,
+  interpolate,
+  useAnimatedStyle,
+  useSharedValue,
+  withDelay,
+  withTiming,
+  type SharedValue,
+} from 'react-native-reanimated';
 import {
   Box,
-  BoxAlignItems,
-  BoxJustifyContent,
   ButtonBase,
   ButtonBaseSize,
   FontWeight,
   Text,
   TextVariant,
 } from '@metamask/design-system-react-native';
-import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { strings } from '../../../../../../locales/i18n';
 import MarketingMomentTitle from '../../../MarketingMomentTitle';
 import VbaModuleAnimation from '../../../Money/components/VbaModuleAnimation';
 import moneyVbaGetStartedArt from '../../../../../images/money-vba-get-started-art.png';
-import { useReduceMotion } from '../../../Money/hooks/useReduceMotion';
+import { useReduceMotionState } from '../../../Money/hooks/useReduceMotion';
 import { VbaSplashSelectorsIDs } from './VbaSplash.testIds';
+import { VBA_SPLASH_THEME } from './vbaSplashTheme';
 
-/** Vertical gradient, matched to the design video with the nearest brand tokens. */
-const SPLASH_GRADIENT_COLORS = [
-  brandColor.orange800,
-  brandColor.orange500,
-  brandColor.orange300,
-];
-const SPLASH_GRADIENT_LOCATIONS = [0, 0.5, 1];
-const SPLASH_TITLE_COLOR = brandColor.orange200;
-const SPLASH_CTA_BACKGROUND = brandColor.orange800;
-const SPLASH_DISMISS_COLOR = brandColor.orange800;
-const FADE_IN_DURATION_MS = 400;
+/** Stagger and motion, from the design preview (#41160). */
+const TEXT_DURATION_MS = 700;
+const TEXT_RISE_PX = 48;
+const TITLE_LINE_ONE_DELAY_MS = 100;
+const TITLE_LINE_TWO_DELAY_MS = 280;
+const DESCRIPTION_DELAY_MS = 550;
+const BUTTONS_DELAY_MS = 830;
+const ARTWORK_DELAY_MS = 220;
+const ARTWORK_DURATION_MS = 1000;
+const ARTWORK_RISE_PX = 12;
+const TEXT_EASING = Easing.out(Easing.poly(4));
+const ARTWORK_EASING = Easing.out(Easing.cubic);
+
+const FALLBACK_SIZE = { width: 106.5, height: 88 };
 
 const styles = StyleSheet.create({
-  fill: {
+  root: { flex: 1 },
+  content: {
     flex: 1,
+    alignItems: 'center',
+    paddingHorizontal: 24,
+    minHeight: 0,
   },
-  title: {
-    color: SPLASH_TITLE_COLOR,
-    textAlign: 'center',
-  },
+  textContainer: { alignItems: 'center' },
+  title: { marginTop: 8, textAlign: 'center' },
+  titleNextLine: { marginTop: 0 },
   description: {
-    color: SPLASH_TITLE_COLOR,
+    maxWidth: 336,
+    // eslint-disable-next-line design-system/spacing-grid -- 10px gap under the title is from the design preview
+    marginTop: 10,
     textAlign: 'center',
+    lineHeight: 24,
   },
-  cta: {
-    backgroundColor: SPLASH_CTA_BACKGROUND,
+  // Full screen width (cancels the content padding) and all the free height
+  // between the text and the buttons. Nothing clips it, so art that sits past
+  // the artboard edge, such as the euro coin, is drawn.
+  artworkContainer: {
+    flex: 1,
+    alignSelf: 'stretch',
+    marginHorizontal: -24,
+    minHeight: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  dismiss: {
-    color: SPLASH_DISMISS_COLOR,
+  // The hero sits slightly above the center of its area.
+  heroOffset: { transform: [{ translateY: -24 }] },
+  footer: { paddingHorizontal: 16, paddingTop: 8 },
+  buttonContainer: { width: '100%' },
+  button: {
+    borderRadius: 28,
+    backgroundColor: VBA_SPLASH_THEME.buttonBackground,
   },
+  buttonText: { color: VBA_SPLASH_THEME.buttonText },
+  notNowButton: {
+    width: '100%',
+    height: 40,
+    marginTop: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  notNowText: { color: VBA_SPLASH_THEME.secondaryText },
 });
+
+const GRADIENT_COLORS = [
+  VBA_SPLASH_THEME.backgroundTop,
+  VBA_SPLASH_THEME.backgroundBottom,
+];
+const GRADIENT_START = { x: 0.5, y: 0 };
+const GRADIENT_END = { x: 0.5, y: 1 };
+
+/**
+ * Fade and rise for one step of the stagger. `scale` also grows the title
+ * lines slightly as they land.
+ */
+const useRiseStyle = (progress: SharedValue<number>, scale = false) =>
+  useAnimatedStyle(() => ({
+    opacity: progress.value,
+    transform: [
+      { translateY: interpolate(progress.value, [0, 1], [TEXT_RISE_PX, 0]) },
+      ...(scale
+        ? [{ scale: interpolate(progress.value, [0, 1], [0.95, 1]) }]
+        : []),
+    ],
+  }));
 
 interface VbaSplashProps {
   /** Starts onboarding. The screen decides where that goes. */
@@ -67,94 +133,205 @@ interface VbaSplashProps {
  * `Intro` animation under the "Bank transfers are here" copy. Presentational.
  * `VbaOnboardingLoading` renders it while status resolves, and the `VbaSplash`
  * route renders it when onboarding opens without that loading screen.
+ *
+ * Layout, colors and motion follow the design preview (#41160). The two title
+ * lines, the description, the buttons and the artwork come in one after the
+ * other. With Reduce Motion on, everything is shown at once.
  */
 const VbaSplash = ({
   onGetStarted,
   onNotNow,
   isLoading = false,
 }: VbaSplashProps) => {
-  const tw = useTailwind();
-  const reduceMotion = useReduceMotion();
-  const opacity = useRef(new Animated.Value(reduceMotion ? 1 : 0)).current;
+  const insets = useSafeAreaInsets();
+  const { height: screenHeight } = useWindowDimensions();
+  const reduceMotion = useReduceMotionState();
+  const [artworkArea, setArtworkArea] = useState({ width: 0, height: 0 });
+
+  const titleLines: string[] = strings(
+    'virtual_bank_account.splash.title',
+  ).split('\n');
+  const titleSize = screenHeight < 750 ? 40 : 45;
+
+  const titleLineOneIn = useSharedValue(0);
+  const titleLineTwoIn = useSharedValue(0);
+  const descriptionIn = useSharedValue(0);
+  const buttonsIn = useSharedValue(0);
+  const artworkIn = useSharedValue(0);
 
   useEffect(() => {
-    if (reduceMotion) {
-      opacity.setValue(1);
-      return;
+    // Hidden until Reduce Motion is known, so a user who has it on never sees
+    // the stagger start, and one who does not never sees it skipped.
+    if (reduceMotion === null) {
+      return undefined;
     }
-    Animated.timing(opacity, {
-      toValue: 1,
-      duration: FADE_IN_DURATION_MS,
-      useNativeDriver: true,
-    }).start();
-  }, [opacity, reduceMotion]);
+    if (reduceMotion) {
+      titleLineOneIn.value = 1;
+      titleLineTwoIn.value = 1;
+      descriptionIn.value = 1;
+      buttonsIn.value = 1;
+      artworkIn.value = 1;
+      return undefined;
+    }
+    const text = (delay: number) =>
+      withDelay(
+        delay,
+        withTiming(1, { duration: TEXT_DURATION_MS, easing: TEXT_EASING }),
+      );
+    titleLineOneIn.value = text(TITLE_LINE_ONE_DELAY_MS);
+    titleLineTwoIn.value = text(TITLE_LINE_TWO_DELAY_MS);
+    descriptionIn.value = text(DESCRIPTION_DELAY_MS);
+    buttonsIn.value = text(BUTTONS_DELAY_MS);
+    artworkIn.value = withDelay(
+      ARTWORK_DELAY_MS,
+      withTiming(1, {
+        duration: ARTWORK_DURATION_MS,
+        easing: ARTWORK_EASING,
+      }),
+    );
+    return () => {
+      cancelAnimation(titleLineOneIn);
+      cancelAnimation(titleLineTwoIn);
+      cancelAnimation(descriptionIn);
+      cancelAnimation(buttonsIn);
+      cancelAnimation(artworkIn);
+    };
+  }, [
+    artworkIn,
+    buttonsIn,
+    descriptionIn,
+    reduceMotion,
+    titleLineOneIn,
+    titleLineTwoIn,
+  ]);
+
+  const titleLineOneStyle = useRiseStyle(titleLineOneIn, true);
+  const titleLineTwoStyle = useRiseStyle(titleLineTwoIn, true);
+  const descriptionStyle = useRiseStyle(descriptionIn);
+  const buttonsStyle = useRiseStyle(buttonsIn);
+  const artworkStyle = useAnimatedStyle(() => ({
+    opacity: artworkIn.value,
+    transform: [
+      {
+        translateY: interpolate(artworkIn.value, [0, 1], [ARTWORK_RISE_PX, 0]),
+      },
+    ],
+  }));
 
   return (
     <LinearGradient
-      colors={SPLASH_GRADIENT_COLORS}
-      locations={SPLASH_GRADIENT_LOCATIONS}
-      style={styles.fill}
+      colors={GRADIENT_COLORS}
+      start={GRADIENT_START}
+      end={GRADIENT_END}
+      style={styles.root}
       testID={VbaSplashSelectorsIDs.CONTAINER}
     >
-      <SafeAreaView style={styles.fill}>
-        <Animated.View style={[styles.fill, { opacity }]}>
-          <Box className="gap-3 px-4 pt-12" alignItems={BoxAlignItems.Center}>
-            <MarketingMomentTitle
-              variant={TextVariant.DisplayLg}
-              style={styles.title}
-              testID={VbaSplashSelectorsIDs.TITLE}
+      <StatusBar barStyle="light-content" />
+      <Box style={[styles.content, { paddingTop: insets.top + 56 }]}>
+        {/* Each title line animates on its own, one after the other. */}
+        <View
+          accessible
+          accessibilityRole="header"
+          accessibilityLabel={titleLines.join(' ')}
+          testID={VbaSplashSelectorsIDs.TITLE}
+        >
+          {titleLines.map((line, index) => (
+            <Animated.View
+              key={line}
+              style={[
+                styles.textContainer,
+                index === 0 ? titleLineOneStyle : titleLineTwoStyle,
+              ]}
             >
-              {strings('virtual_bank_account.splash.title')}
-            </MarketingMomentTitle>
+              <MarketingMomentTitle
+                variant={TextVariant.HeadingLg}
+                accessibilityRole="text"
+                style={[
+                  styles.title,
+                  index > 0 && styles.titleNextLine,
+                  {
+                    color: VBA_SPLASH_THEME.title,
+                    fontSize: titleSize,
+                    lineHeight: titleSize,
+                  },
+                ]}
+              >
+                {line}
+              </MarketingMomentTitle>
+            </Animated.View>
+          ))}
+        </View>
+        <Animated.View style={[styles.textContainer, descriptionStyle]}>
+          <Text
+            variant={TextVariant.BodyMd}
+            fontWeight={FontWeight.Medium}
+            style={[styles.description, { color: VBA_SPLASH_THEME.body }]}
+            testID={VbaSplashSelectorsIDs.DESCRIPTION}
+          >
+            {strings('virtual_bank_account.splash.description')}
+          </Text>
+        </Animated.View>
+        <Animated.View
+          style={[styles.artworkContainer, artworkStyle]}
+          onLayout={(event) =>
+            setArtworkArea({
+              width: event.nativeEvent.layout.width,
+              height: event.nativeEvent.layout.height,
+            })
+          }
+        >
+          {artworkArea.width > 0 && (
+            <Box style={styles.heroOffset}>
+              <VbaModuleAnimation
+                mode="splash"
+                width={artworkArea.width}
+                height={artworkArea.height}
+                fallback={moneyVbaGetStartedArt}
+                fallbackSize={FALLBACK_SIZE}
+                playDelayMs={ARTWORK_DELAY_MS}
+              />
+            </Box>
+          )}
+        </Animated.View>
+      </Box>
+      <Box
+        style={[
+          styles.footer,
+          { paddingBottom: Math.max(insets.bottom, 16) + 12 },
+        ]}
+      >
+        <Animated.View style={[styles.buttonContainer, buttonsStyle]}>
+          <ButtonBase
+            size={ButtonBaseSize.Lg}
+            isFullWidth
+            isLoading={isLoading}
+            style={styles.button}
+            textProps={{
+              variant: TextVariant.BodyMd,
+              fontWeight: FontWeight.Medium,
+              style: styles.buttonText,
+            }}
+            onPress={onGetStarted}
+            testID={VbaSplashSelectorsIDs.CTA_BUTTON}
+          >
+            {strings('virtual_bank_account.splash.cta')}
+          </ButtonBase>
+          <TouchableOpacity
+            accessibilityRole="button"
+            onPress={onNotNow}
+            style={styles.notNowButton}
+            testID={VbaSplashSelectorsIDs.DISMISS_BUTTON}
+          >
             <Text
               variant={TextVariant.BodyMd}
               fontWeight={FontWeight.Medium}
-              style={styles.description}
-              testID={VbaSplashSelectorsIDs.DESCRIPTION}
+              style={styles.notNowText}
             >
-              {strings('virtual_bank_account.splash.description')}
+              {strings('virtual_bank_account.splash.dismiss')}
             </Text>
-          </Box>
-          <Box
-            className="flex-1 px-4"
-            alignItems={BoxAlignItems.Center}
-            justifyContent={BoxJustifyContent.Center}
-          >
-            <VbaModuleAnimation
-              mode="splash"
-              fallback={moneyVbaGetStartedArt}
-            />
-          </Box>
-          <Box className="gap-4 px-4 pb-4" alignItems={BoxAlignItems.Center}>
-            <ButtonBase
-              size={ButtonBaseSize.Lg}
-              isFullWidth
-              isLoading={isLoading}
-              style={styles.cta}
-              textProps={{ style: styles.title }}
-              onPress={onGetStarted}
-              testID={VbaSplashSelectorsIDs.CTA_BUTTON}
-            >
-              {strings('virtual_bank_account.splash.cta')}
-            </ButtonBase>
-            <Pressable
-              accessibilityRole="button"
-              onPress={onNotNow}
-              hitSlop={12}
-              style={tw.style('py-2')}
-              testID={VbaSplashSelectorsIDs.DISMISS_BUTTON}
-            >
-              <Text
-                variant={TextVariant.BodyMd}
-                fontWeight={FontWeight.Medium}
-                style={styles.dismiss}
-              >
-                {strings('virtual_bank_account.splash.dismiss')}
-              </Text>
-            </Pressable>
-          </Box>
+          </TouchableOpacity>
         </Animated.View>
-      </SafeAreaView>
+      </Box>
     </LinearGradient>
   );
 };

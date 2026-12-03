@@ -31,6 +31,7 @@ jest.mock('./hooks/useVbaOnboardingRouting', () => ({
 }));
 jest.mock('../../../Money/hooks/useReduceMotion', () => ({
   useReduceMotion: () => false,
+  useReduceMotionState: () => false,
 }));
 
 jest.mock('./vbaCufTrace', () => ({

@@ -12,6 +12,11 @@ import {
   type ImageSourcePropType,
 } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
+import Animated, {
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
 import { Box } from '@metamask/design-system-react-native';
 import {
   Alignment,
@@ -23,19 +28,21 @@ import {
   type RiveError,
 } from '@rive-app/react-native';
 import { createProjectLogger } from '@metamask/utils';
-import { useReduceMotion } from '../../hooks/useReduceMotion';
+import { useReduceMotionState } from '../../hooks/useReduceMotion';
 import { useRiveParallaxTilt } from '../../hooks/useRiveParallaxTilt';
-import { useRiveRevealTrigger } from '../../hooks/useRiveRevealTrigger';
 import { shapeParallaxTilt, smoothParallaxTilt } from '../../utils/parallax';
 import VbaModuleRive from '../../../../../animations/vbas_module_v1.riv';
 import {
   VBA_MODULE_ARTBOARD_INTRO,
   VBA_MODULE_ARTBOARD_PARALLAX,
   VBA_MODULE_ASPECT_RATIO,
+  VBA_MODULE_HANDOFF_FADE_MS,
+  VBA_MODULE_HANDOFF_SETTLE_MS,
   VBA_MODULE_INTRO_DURATION_MS,
-  VBA_MODULE_INTRO_HANDOVER_MARGIN_MS,
+  VBA_MODULE_INTRO_REVEAL_DELAY_MS,
   VBA_MODULE_STATE_MACHINE,
   VBA_MODULE_TRIGGER_INTRO,
+  VBA_MODULE_VIEW_MODEL_INTRO,
 } from './vbaModuleRiveConstants';
 import { VbaModuleAnimationTestIds } from './VbaModuleAnimation.testIds';
 
@@ -57,16 +64,17 @@ const styles = StyleSheet.create({
 });
 
 /**
- * `banner` plays the Intro once, then hands over to the device-tilt artboard.
- * `splash` plays the Intro once and holds its last pose.
+ * `banner` plays the Intro, then hands over to the device-tilt artboard.
+ * `splash` plays the Intro and holds its last pose.
  */
 export type VbaModuleAnimationMode = 'banner' | 'splash';
 
 interface VbaModuleAnimationProps {
   mode: VbaModuleAnimationMode;
   /**
-   * Static art shown while the Rive view loads, when Reduce Motion is on, and
-   * when Rive reports an error.
+   * Static art shown when Reduce Motion is on or Rive reports an error. It is
+   * not shown while Reduce Motion is still being read, so the user never sees
+   * a static image swap for the animation.
    */
   fallback: ImageSourcePropType;
   /**
@@ -76,72 +84,164 @@ interface VbaModuleAnimationProps {
   fallbackSize?: { width: number; height: number };
   /** Rendered width. Defaults to the full width of the parent. */
   width?: DimensionValue;
+  /**
+   * Rendered height. Defaults to the artboard aspect ratio of the width. A
+   * larger box than the artboard lets art that sits past the artboard edge
+   * draw, because `Fit.Contain` scales to the shorter side and the view does
+   * not clip.
+   */
+  height?: DimensionValue;
+  /** Wait before the Intro starts, for example while a screen fades in. */
+  playDelayMs?: number;
   testID?: string;
 }
+
+type Phase = 'intro' | 'parallax';
 
 /**
  * Bank-and-coins hero from `vbas_module_v1.riv`.
  *
- * Both artboards are 658 x 370 and the height follows from the width. The
- * static fallback stays visible until the Intro view is ready, so there is no
- * blank or first-frame flash, and it is the only thing rendered when Reduce
- * Motion is on or Rive fails.
+ * The Intro only advances when its trigger reaches a state machine that is
+ * bound to the `Intro` view model. Firing as soon as the view exists is
+ * silently dropped, and `reset()` drops the binding, so the sequence is: wait
+ * for the native view, reset, bind the instance again, play, then fire the
+ * trigger. The view stays invisible until a few frames after the trigger, so
+ * the design-time pose (the finished Intro) never flashes.
  *
- * In `banner` mode the tilt artboard is mounted hidden underneath the Intro
- * from the start. After the Intro has had time to finish, and only once the
- * tilt view reports ready, it is revealed in a single step. A tilt view that is
- * still loading at that point would otherwise flash the fallback.
+ * In `banner` mode the Intro is followed, after its duration, by the tilt
+ * artboard. The runtime reports no completion for a state machine, so that is a
+ * bounded timer. The tilt view is faded in over the Intro once it has drawn a
+ * few frames, and the Intro is removed after the fade. The Intro replays each
+ * time the screen regains focus.
  */
 const VbaModuleAnimation = ({
   mode,
   fallback,
   fallbackSize,
   width = '100%',
+  height,
+  playDelayMs = 0,
   testID,
 }: VbaModuleAnimationProps) => {
-  const reduceMotion = useReduceMotion();
+  const reduceMotion = useReduceMotionState();
   const isFocused = useIsFocused();
   const [hasRiveError, setHasRiveError] = useState(false);
   const [hasTiltError, setHasTiltError] = useState(false);
-  const [hasIntroElapsed, setHasIntroElapsed] = useState(false);
-  const { riveFile } = useRiveFile(VbaModuleRive);
+  const [phase, setPhase] = useState<Phase>('intro');
+  const [introStarted, setIntroStarted] = useState(false);
+  const [replayKey, setReplayKey] = useState(0);
+  const [handoffDone, setHandoffDone] = useState(false);
+  const { riveFile, error: riveFileError } = useRiveFile(VbaModuleRive);
   // Non-null only once the native view resolves awaitViewReady.
   const intro = useRive();
   const tilt = useRive();
 
-  const animate = !reduceMotion && !hasRiveError;
   const isBanner = mode === 'banner';
-  const isIntroReady =
-    animate && Boolean(riveFile) && Boolean(intro.riveViewRef);
-  const canTilt = isBanner && animate && !hasTiltError;
-  const isTiltViewReady = canTilt && Boolean(tilt.riveViewRef);
-  const showTilt = isTiltViewReady && hasIntroElapsed;
+  const animate = reduceMotion === false && !hasRiveError;
+  const canRender = animate && !riveFileError && Boolean(riveFile);
 
   const { instance: introInstance } = useViewModelInstance(
     animate ? riveFile : null,
-    { artboardName: VBA_MODULE_ARTBOARD_INTRO, async: true },
+    { viewModelName: VBA_MODULE_VIEW_MODEL_INTRO, async: true },
   );
+  const isIntroReady =
+    animate && Boolean(riveFile && introInstance && intro.riveViewRef);
 
-  useRiveRevealTrigger({
-    instance: introInstance,
-    riveViewRef: intro.riveViewRef,
-    triggerName: VBA_MODULE_TRIGGER_INTRO,
-    enabled: animate,
-    artboardName: VBA_MODULE_ARTBOARD_INTRO,
-    log,
-  });
+  // Back to the Intro each time the host screen gains focus (the banner on
+  // every visit to Money, the splash each time it opens).
+  useEffect(() => {
+    if (!isFocused) {
+      return;
+    }
+    setIntroStarted(false);
+    setPhase('intro');
+    setHandoffDone(false);
+    setReplayKey((key) => key + 1);
+  }, [isFocused]);
+
+  const introViewRef = intro.riveViewRef;
+  useEffect(() => {
+    if (
+      !isIntroReady ||
+      !isFocused ||
+      phase !== 'intro' ||
+      !introViewRef ||
+      !introInstance
+    ) {
+      return undefined;
+    }
+    let cancelled = false;
+    let revealTimer: ReturnType<typeof setTimeout> | undefined;
+    let handoverTimer: ReturnType<typeof setTimeout> | undefined;
+    setIntroStarted(false);
+
+    const fireTimer = setTimeout(() => {
+      const run = async () => {
+        try {
+          await introViewRef.awaitViewReady();
+          await introViewRef.reset();
+          introViewRef.bindViewModelInstance(introInstance);
+          await introViewRef.play();
+        } catch (error) {
+          log(`Intro preparation failed: ${String(error)}`);
+        }
+        if (cancelled) {
+          return;
+        }
+        const trigger = introInstance.triggerProperty(VBA_MODULE_TRIGGER_INTRO);
+        if (trigger) {
+          trigger.trigger();
+        } else {
+          log('Intro skipped: trigger property not found');
+        }
+        revealTimer = setTimeout(
+          () => setIntroStarted(true),
+          VBA_MODULE_INTRO_REVEAL_DELAY_MS,
+        );
+        if (isBanner) {
+          handoverTimer = setTimeout(
+            () => setPhase('parallax'),
+            VBA_MODULE_INTRO_DURATION_MS,
+          );
+        }
+      };
+      void run();
+    }, playDelayMs);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(fireTimer);
+      if (revealTimer) {
+        clearTimeout(revealTimer);
+      }
+      if (handoverTimer) {
+        clearTimeout(handoverTimer);
+      }
+    };
+    // replayKey: replay on every focus.
+  }, [
+    introInstance,
+    introViewRef,
+    isBanner,
+    isFocused,
+    isIntroReady,
+    phase,
+    playDelayMs,
+    replayKey,
+  ]);
 
   // Last values shaped for the artboard, in tilt units (0 = at rest). Kept in
   // a ref rather than state so smoothing costs no re-renders.
   const smoothedTilt = useRef({ x: 0, y: 0 });
-  const tiltEnabled = canTilt && showTilt && isFocused;
+  const wantsTilt =
+    animate && isBanner && isFocused && phase === 'parallax' && !hasTiltError;
 
-  // A freshly revealed artboard starts at its own rest pose, and carrying a
+  // A freshly mounted artboard starts at its own rest pose, and carrying a
   // stale smoothed value across would jump it away from rest on the first
   // sample.
   useEffect(() => {
     smoothedTilt.current = { x: 0, y: 0 };
-  }, [tiltEnabled]);
+  }, [wantsTilt]);
 
   const shapeTilt = useCallback((x: number, y: number, hz: number) => {
     smoothedTilt.current = {
@@ -151,24 +251,43 @@ const VbaModuleAnimation = ({
     return smoothedTilt.current;
   }, []);
 
-  const tiltInstance = useRiveParallaxTilt(canTilt ? riveFile : null, {
-    artboardName: VBA_MODULE_ARTBOARD_PARALLAX,
-    enabled: tiltEnabled,
-    shapeTilt,
-  });
+  const tiltInstance = useRiveParallaxTilt(
+    isBanner && animate ? riveFile : null,
+    {
+      artboardName: VBA_MODULE_ARTBOARD_PARALLAX,
+      enabled: wantsTilt,
+      shapeTilt,
+    },
+  );
+  const isTiltReady = wantsTilt && Boolean(tiltInstance && tilt.riveViewRef);
 
-  // The runtime reports no completion for a state machine, so the hand-over to
-  // the tilt artboard is a bounded timer started once the Intro is running.
+  // The Intro stays on its last pose until the tilt view is ready and has
+  // drawn a few frames. The tilt then fades in on top, and only after that is
+  // the Intro removed.
+  const tiltOpacity = useSharedValue(0);
   useEffect(() => {
-    if (!isBanner || !isIntroReady || hasIntroElapsed) {
+    if (!isTiltReady) {
+      tiltOpacity.value = 0;
+      setHandoffDone(false);
       return undefined;
     }
-    const timeout = setTimeout(
-      () => setHasIntroElapsed(true),
-      VBA_MODULE_INTRO_DURATION_MS + VBA_MODULE_INTRO_HANDOVER_MARGIN_MS,
+    const settleTimer = setTimeout(() => {
+      tiltOpacity.value = withTiming(1, {
+        duration: VBA_MODULE_HANDOFF_FADE_MS,
+      });
+    }, VBA_MODULE_HANDOFF_SETTLE_MS);
+    const doneTimer = setTimeout(
+      () => setHandoffDone(true),
+      VBA_MODULE_HANDOFF_SETTLE_MS + VBA_MODULE_HANDOFF_FADE_MS,
     );
-    return () => clearTimeout(timeout);
-  }, [hasIntroElapsed, isBanner, isIntroReady]);
+    return () => {
+      clearTimeout(settleTimer);
+      clearTimeout(doneTimer);
+    };
+  }, [isTiltReady, tiltOpacity]);
+  const tiltFadeStyle = useAnimatedStyle(() => ({
+    opacity: tiltOpacity.value,
+  }));
 
   const handleError = useCallback((riveError: RiveError) => {
     log(`Rive error: ${riveError.message}`);
@@ -182,11 +301,17 @@ const VbaModuleAnimation = ({
   }, []);
 
   const size = useMemo(
-    () => ({ width, aspectRatio: VBA_MODULE_ASPECT_RATIO }),
-    [width],
+    () =>
+      height === undefined
+        ? { width, aspectRatio: VBA_MODULE_ASPECT_RATIO }
+        : { width, height },
+    [height, width],
   );
 
-  const showFallback = !animate || (!isIntroReady && !showTilt);
+  // Nothing while Reduce Motion is unresolved, so a user who has it on never
+  // sees the animation start, and one who does not never sees static art swap.
+  const showFallback =
+    reduceMotion === true || hasRiveError || Boolean(riveFileError);
 
   return (
     <Box
@@ -205,35 +330,43 @@ const VbaModuleAnimation = ({
           />
         </Box>
       )}
-      {animate && riveFile && !showTilt && (
+      {canRender && riveFile && introInstance && !handoffDone && (
         <RiveView
+          key="vba-intro"
           hybridRef={intro.setHybridRef}
           file={riveFile}
           artboardName={VBA_MODULE_ARTBOARD_INTRO}
           stateMachineName={VBA_MODULE_STATE_MACHINE}
-          dataBind={introInstance ?? undefined}
+          dataBind={introInstance}
           autoPlay
           fit={Fit.Contain}
           alignment={Alignment.Center}
-          style={[size, styles.layer, !isIntroReady && styles.hidden]}
+          style={[
+            size,
+            styles.layer,
+            !(isIntroReady && introStarted) && styles.hidden,
+          ]}
           onError={handleError}
           testID={VbaModuleAnimationTestIds.INTRO}
         />
       )}
-      {canTilt && riveFile && tiltInstance && (
-        <RiveView
-          hybridRef={tilt.setHybridRef}
-          file={riveFile}
-          artboardName={VBA_MODULE_ARTBOARD_PARALLAX}
-          stateMachineName={VBA_MODULE_STATE_MACHINE}
-          dataBind={tiltInstance}
-          autoPlay
-          fit={Fit.Contain}
-          alignment={Alignment.Center}
-          style={[size, styles.layer, !showTilt && styles.hidden]}
-          onError={handleTiltError}
-          testID={VbaModuleAnimationTestIds.PARALLAX}
-        />
+      {canRender && riveFile && wantsTilt && tiltInstance && (
+        <Animated.View style={[size, styles.layer, tiltFadeStyle]}>
+          <RiveView
+            key="vba-parallax"
+            hybridRef={tilt.setHybridRef}
+            file={riveFile}
+            artboardName={VBA_MODULE_ARTBOARD_PARALLAX}
+            stateMachineName={VBA_MODULE_STATE_MACHINE}
+            dataBind={tiltInstance}
+            autoPlay
+            fit={Fit.Contain}
+            alignment={Alignment.Center}
+            style={size}
+            onError={handleTiltError}
+            testID={VbaModuleAnimationTestIds.PARALLAX}
+          />
+        </Animated.View>
       )}
     </Box>
   );
