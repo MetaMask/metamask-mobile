@@ -80,6 +80,7 @@ import {
 } from '../../../../../core/Engine/controllers/card-controller/provider-types';
 import {
   isCardUkMigrationEligible,
+  selectCardTravelEnabled,
   selectMetalCardCheckoutFeatureFlag,
 } from '../../../../../selectors/featureFlagController/card';
 import { useIsSwapEnabledForPriorityToken } from '../../hooks/useIsSwapEnabledForPriorityToken';
@@ -215,6 +216,7 @@ const CardHome = () => {
   const isMetalCardCheckoutEnabled = useSelector(
     selectMetalCardCheckoutFeatureFlag,
   );
+  const isTravelEnabled = useSelector(selectCardTravelEnabled);
   const navigation = useNavigation<AppNavigationProp>();
   const isFocused = useIsFocused();
   const { trackEvent, createEventBuilder } = useAnalytics();
@@ -1602,6 +1604,7 @@ const CardHome = () => {
                     data?.primaryFundingAsset?.symbol
                   }
                   isMetalCardCheckoutEnabled={isMetalCardCheckoutEnabled}
+                  isTravelEnabled={isTravelEnabled}
                   isAuthenticated={isAuthenticated}
                   isLoading={isLoading}
                   hasSetupActions={hasSetupActions}

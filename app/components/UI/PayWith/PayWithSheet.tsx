@@ -12,12 +12,6 @@ import { strings } from '../../../../locales/i18n';
 import type { BridgeToken } from '../Bridge/types';
 import { TokenPickerList } from './TokenPickerList';
 
-// TODO: remove once multi-token support is added
-// Non-EVM BridgeToken.address holds the full CAIP-19 asset ID
-const allowedPayMethods = [
-  'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp/token:EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v',
-];
-
 interface Props {
   selectedToken: BridgeToken | null;
   onSelect: (token: BridgeToken) => void;
@@ -36,14 +30,7 @@ export function PayWithSheet({ selectedToken, onSelect, onClose }: Props) {
   };
 
   return (
-    <Modal
-      visible
-      transparent
-      animationType="none"
-      presentationStyle="overFullScreen"
-      statusBarTranslucent
-      onRequestClose={close}
-    >
+    <Modal transparent statusBarTranslucent onRequestClose={close}>
       <ModalSafeAreaProvider>
         <GestureHandlerRootView style={style('flex-1')}>
           <BottomSheet
@@ -54,10 +41,10 @@ export function PayWithSheet({ selectedToken, onSelect, onClose }: Props) {
             <BottomSheetHeader onClose={close}>
               {strings('collectibles.buy_sheet.pay_with')}
             </BottomSheetHeader>
+
             <TokenPickerList
               selectedToken={selectedToken}
               onSelect={handleSelect}
-              allowedMethods={allowedPayMethods}
             />
           </BottomSheet>
         </GestureHandlerRootView>
