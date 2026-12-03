@@ -1353,7 +1353,7 @@ describe('PositionDetailsSheet', () => {
         Math.min(frame.height * 0.9, frame.height - insets.top),
       );
 
-      expect(screen.UNSAFE_getByType(BottomSheet).props.twClassName).toBe(
+      expect(screen.UNSAFE_getByType(BottomSheet).props.className).toBe(
         `h-[${expectedHeight}px]`,
       );
     });
