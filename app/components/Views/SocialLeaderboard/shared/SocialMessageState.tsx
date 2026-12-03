@@ -11,8 +11,8 @@ import {
 } from '@metamask/design-system-react-native';
 import React from 'react';
 
-/** Props for {@link TraderSearchMessage}. */
-export interface TraderSearchMessageProps {
+/** Props for {@link SocialMessageState}. */
+export interface SocialMessageStateProps {
   /** Heading text for the state. */
   title: string;
   /** Marks the title as an alert, so screen readers announce it when it appears. */
@@ -26,10 +26,11 @@ export interface TraderSearchMessageProps {
 }
 
 /**
- * Centered title and description for the search states that have no list: no
- * matches, and a failed search (which adds a retry button).
+ * Shared Social message state: a centered title and description for screens
+ * that have no list to show, such as no matches or a failed load. Add
+ * `retryLabel` and `onRetry` to offer a retry button.
  */
-const TraderSearchMessage: React.FC<TraderSearchMessageProps> = ({
+const SocialMessageState: React.FC<SocialMessageStateProps> = ({
   title,
   isAlert,
   description,
@@ -73,4 +74,4 @@ const TraderSearchMessage: React.FC<TraderSearchMessageProps> = ({
   </Box>
 );
 
-export default TraderSearchMessage;
+export default SocialMessageState;

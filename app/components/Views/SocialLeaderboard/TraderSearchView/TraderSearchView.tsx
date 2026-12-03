@@ -25,7 +25,7 @@ import ConnectionRow from '../FollowConnectionsView/components/ConnectionRow';
 import { useFollowWithNotificationSetup } from '../hooks/useFollowWithNotificationSetup';
 import { navigateToSocialV1Profile } from '../navigation/navigateToSocialV1Profile';
 import { SCROLLABLE_SCREEN_SAFE_AREA_EDGES } from '../shared/scrollableScreenSafeArea';
-import TraderSearchMessage from './components/TraderSearchMessage';
+import SocialMessageState from '../shared/SocialMessageState';
 import TraderSearchRowSkeleton from './components/TraderSearchRowSkeleton';
 import { TRADER_SEARCH_SKELETON_ROW_COUNT } from './constants';
 import { TraderSearchViewSelectorsIDs } from './TraderSearchView.testIds';
@@ -211,7 +211,7 @@ const TraderSearchView: React.FC = () => {
         );
       case 'error':
         return (
-          <TraderSearchMessage
+          <SocialMessageState
             isAlert
             title={strings('social_leaderboard.feed.error.title')}
             description={strings('social_leaderboard.feed.error.description')}
@@ -223,7 +223,7 @@ const TraderSearchView: React.FC = () => {
         );
       case 'empty':
         return (
-          <TraderSearchMessage
+          <SocialMessageState
             title={strings('social_leaderboard.trader_search.empty_title')}
             description={strings(
               'social_leaderboard.trader_search.empty_description',
