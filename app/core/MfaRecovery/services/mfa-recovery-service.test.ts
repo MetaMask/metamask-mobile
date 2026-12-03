@@ -639,6 +639,24 @@ describe('MfaRecoveryService', () => {
       expect(controller.authenticateIdentifier).toHaveBeenCalledWith(SIWE);
     });
 
+    it('does not use a cached social session for a different account with the same issuer', async () => {
+      const { service, controller } = createService();
+      const cachedSession = cacheSocialSession();
+      const otherSocial = { ...SOCIAL, value: 'other-user' };
+
+      await service.readRecoverySecret(otherSocial);
+
+      expect(controller.authenticateIdentifier).toHaveBeenCalledWith(
+        otherSocial,
+      );
+      expect(controller.getRecoverySecret).not.toHaveBeenCalledWith(
+        cachedSession,
+      );
+      expect(controller.getRecoverySecret).toHaveBeenCalledWith(
+        'identifier-session',
+      );
+    });
+
     it('drops a rejected cached session and retries once with a fresh login', async () => {
       const { service, controller } = createService();
       cacheSocialSession();
@@ -730,6 +748,31 @@ describe('MfaRecoveryService', () => {
         recoverWithRecoverySecret: jest.fn().mockResolvedValue([]),
       });
       const { service } = createService({ controller, seedless });
+
+      await expect(
+        service.recoverLockedVault({
+          password: LOCKED_PASSWORD,
+          verificationAccessToken: VERIFICATION_TOKEN,
+        }),
+      ).resolves.toBeNull();
+
+      expect(controller.getRecoverySecret).not.toHaveBeenCalled();
+      expect(controller.authenticateIdentifier).not.toHaveBeenCalled();
+      expect(mintLockedAal2Token).not.toHaveBeenCalled();
+      expect(seedless.recoverWithRecoverySecret).not.toHaveBeenCalled();
+    });
+
+    it('returns null without contacting the escrow when the cached session is for a different account', async () => {
+      const otherSocial = { ...SOCIAL, value: 'other-user' };
+      const controller = createController({
+        identifiers: [otherSocial],
+        authIdentifiers: [otherSocial],
+      });
+      const seedless = Object.assign(createSeedless(), {
+        recoverWithRecoverySecret: jest.fn().mockResolvedValue([]),
+      });
+      const { service } = createService({ controller, seedless });
+      cacheSocialSession();
 
       await expect(
         service.recoverLockedVault({

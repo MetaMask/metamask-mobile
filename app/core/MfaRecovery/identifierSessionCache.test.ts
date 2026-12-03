@@ -43,7 +43,7 @@ describe('identifierSessionCache', () => {
     expect(result).toBeUndefined();
   });
 
-  it('returns the cached session for a social identifier with the same issuer', () => {
+  it('returns the cached session for a social identifier with the same issuer and value', () => {
     const session = createSession();
     setCachedIdentifierSession(session);
 
@@ -52,16 +52,18 @@ describe('identifierSessionCache', () => {
     expect(result).toBe(session);
   });
 
-  it('ignores the identifier value, which can differ from the provider subject', () => {
+  it('returns nothing when the identifier value differs without clearing the cache', () => {
     const session = createSession();
     setCachedIdentifierSession(session);
 
-    const result = getCachedIdentifierSession(
+    const mismatched = getCachedIdentifierSession(
       { ...GOOGLE, value: 'different-value' },
       NOW,
     );
+    const matched = getCachedIdentifierSession(GOOGLE, NOW);
 
-    expect(result).toBe(session);
+    expect(mismatched).toBeUndefined();
+    expect(matched).toBe(session);
   });
 
   it('returns nothing when the issuer differs', () => {
