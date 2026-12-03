@@ -6475,7 +6475,7 @@ describe('Authentication', () => {
       expect(rehydrateSeedPhraseSpy).not.toHaveBeenCalled();
     });
 
-    it('updates auth preference with fallbackToPassword true', async () => {
+    it('updates auth preference without a password fallback so a failed biometric save throws', async () => {
       const seedlessRehydration = jest.requireActual<
         typeof import('./seedlessRehydration')
       >('./seedlessRehydration');
@@ -6495,7 +6495,7 @@ describe('Authentication', () => {
       expect(updateAuthPreferenceSpy).toHaveBeenCalledWith({
         password: passwordToUse,
         authType: authPreference.currentAuthType,
-        fallbackToPassword: true,
+        fallbackToPassword: false,
       });
     });
 

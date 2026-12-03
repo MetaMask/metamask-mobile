@@ -7,7 +7,6 @@ import type useAuthentication from '../../../core/Authentication/hooks/useAuthen
 import Engine from '../../../core/Engine';
 import { getSocialIdentifierIssuer } from '../../../core/Engine/controllers/mfa-recovery-controller/auth/social-issuers';
 import { getMfaRecoveryService } from '../../../core/MfaRecovery/engineBindings';
-import AUTHENTICATION_TYPE from '../../../constants/userProperties';
 import Logger from '../../../util/Logger';
 import { endTrace, TraceName } from '../../../util/trace';
 import { useMfa } from '../../../util/identity/mfa';
@@ -205,7 +204,7 @@ export function useMfaSocialRecovery({
         },
       );
       // 'failed' keeps the chosen biometric preference for the password unlock
-      // below; the keychain entry was already cleared by the helper.
+      // below. If unlock ran, the helper already cleared the keychain entry.
       if (outcome === 'unlocked') {
         mfaRecoveryUnlockedRef.current = true;
         return;
