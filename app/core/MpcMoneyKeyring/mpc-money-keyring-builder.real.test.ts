@@ -1,5 +1,5 @@
 import { MpcMoneyKeyring as RealMpcMoneyKeyring } from '@metamask/eth-money-mpc-keyring';
-import { buildRealMpcMoneyKeyringBuilder } from './mpc-money-keyring-builder';
+import { buildMpcMoneyKeyringBuilder } from './mpc-money-keyring-builder';
 
 jest.mock('@metamask/eth-money-mpc-keyring', () => ({
   MpcMoneyKeyring: Object.assign(
@@ -16,7 +16,7 @@ jest.mock('@metamask/mpc-react-native', () => ({
 const TOKEN = 'profile-token';
 
 const buildKeyring = (
-  build = buildRealMpcMoneyKeyringBuilder,
+  build = buildMpcMoneyKeyringBuilder,
   getTwoFactorApproval?: (hash: Uint8Array) => Promise<string>,
   getTwoFactorToken?: () => Promise<string>,
 ): {
@@ -37,13 +37,13 @@ const buildKeyring = (
   return { options: keyring.options, getBearerToken, getPrimaryMnemonic };
 };
 
-describe('buildRealMpcMoneyKeyringBuilder', () => {
+describe('buildMpcMoneyKeyringBuilder', () => {
   afterEach(() => {
     jest.restoreAllMocks();
   });
 
   it('is keyed by the MPC money keyring type', () => {
-    const builder = buildRealMpcMoneyKeyringBuilder({
+    const builder = buildMpcMoneyKeyringBuilder({
       getBearerToken: jest.fn(),
       getPrimaryMnemonic: jest.fn(),
     });
@@ -102,7 +102,7 @@ describe('buildRealMpcMoneyKeyringBuilder', () => {
       jest.replaceProperty(process, 'env', env);
 
       jest.isolateModules(() => {
-        const { buildRealMpcMoneyKeyringBuilder: build } = jest.requireActual<
+        const { buildMpcMoneyKeyringBuilder: build } = jest.requireActual<
           typeof import('./mpc-money-keyring-builder')
         >('./mpc-money-keyring-builder');
 
