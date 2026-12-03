@@ -19,6 +19,7 @@ let mockRows: LinkableSocialAccount[] = [];
 let mockUnlocked = true;
 let mockProfileId: string | undefined = 'p1';
 const mockMessengerCall = jest.fn();
+const mockLoggerError = jest.fn();
 
 jest.mock('./useLinkableSocialAccounts', () => ({
   useLinkableSocialAccounts: (): unknown => mockRows,
@@ -42,7 +43,9 @@ jest.mock('../../../../util/social/useSocialProfileId', () => ({
     isLoading: false,
   }),
 }));
-jest.mock('../../../../util/Logger', () => ({ log: jest.fn() }));
+jest.mock('../../../../util/Logger', () => ({
+  error: (...args: unknown[]): unknown => mockLoggerError(...args),
+}));
 
 const wrapper = ({
   children,
@@ -70,7 +73,11 @@ describe('useVerifiedLinkableSocialAccounts', () => {
       wrapper,
     });
 
-    expect(result.current).toEqual({ accounts: [], isLoading: true });
+    expect(result.current).toEqual({
+      accounts: [],
+      unsupportedAccounts: [],
+      isLoading: true,
+    });
   });
 
   it('keeps only the rows Auth verified', async () => {
@@ -88,6 +95,41 @@ describe('useVerifiedLinkableSocialAccounts', () => {
       'ProfileMetricsService:getAccounts',
     );
     expect(result.current.accounts.map((a) => a.address)).toEqual([EVM_A]);
+    expect(result.current.unsupportedAccounts.map((a) => a.address)).toEqual([
+      EVM_B,
+    ]);
+  });
+
+  it('keeps the row of the current link even when it is unverified', async () => {
+    mockMessengerCall.mockResolvedValue([
+      { account: EVM_A, scopes: ['eip155:0'], verified: true },
+    ]);
+
+    const { result } = renderHook(
+      () => useVerifiedLinkableSocialAccounts({ keepAddress: EVM_B }),
+      { wrapper },
+    );
+
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    expect(result.current.accounts.map((a) => a.address)).toEqual([
+      EVM_A,
+      EVM_B,
+    ]);
+  });
+
+  it('returns every row while loading when asked to show them', () => {
+    mockMessengerCall.mockReturnValue(new Promise(() => undefined));
+
+    const { result } = renderHook(
+      () => useVerifiedLinkableSocialAccounts({ showWhileLoading: true }),
+      { wrapper },
+    );
+
+    expect(result.current).toEqual({
+      accounts: mockRows,
+      unsupportedAccounts: [],
+      isLoading: true,
+    });
   });
 
   it('returns every row without calling Auth when signed out', () => {
@@ -97,7 +139,11 @@ describe('useVerifiedLinkableSocialAccounts', () => {
       wrapper,
     });
 
-    expect(result.current).toEqual({ accounts: mockRows, isLoading: false });
+    expect(result.current).toEqual({
+      accounts: mockRows,
+      unsupportedAccounts: [],
+      isLoading: false,
+    });
     expect(mockMessengerCall).not.toHaveBeenCalled();
   });
 
@@ -112,5 +158,25 @@ describe('useVerifiedLinkableSocialAccounts', () => {
       timeout: 4000,
     });
     expect(result.current.accounts).toEqual(mockRows);
+  });
+
+  it('reports the failure to Sentry as a profile_accounts error', async () => {
+    mockMessengerCall.mockRejectedValue(new Error('boom'));
+
+    const { result } = renderHook(() => useVerifiedLinkableSocialAccounts(), {
+      wrapper,
+    });
+
+    await waitFor(() => expect(result.current.isLoading).toBe(false), {
+      timeout: 4000,
+    });
+    await waitFor(() =>
+      expect(mockLoggerError).toHaveBeenCalledWith(
+        expect.any(Error),
+        expect.objectContaining({
+          tags: expect.objectContaining({ endpoint: 'profile_accounts' }),
+        }),
+      ),
+    );
   });
 });

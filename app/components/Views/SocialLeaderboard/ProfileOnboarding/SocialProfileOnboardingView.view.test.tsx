@@ -154,6 +154,44 @@ const openAccountStep = async () => {
   expect(await screen.findByText('Account 1')).toBeOnTheScreen();
 };
 
+/**
+ * The verified accounts request retries once, about a second later, before
+ * the list falls open. That retry delay is the async boundary to wait out.
+ */
+const FAIL_OPEN_TIMEOUT_MS = 5000;
+
+/** Walks the manual path to the linked account step without waiting for rows. */
+const reachAccountStep = async () => {
+  fireEvent.press(
+    screen.getByTestId(
+      SocialProfileOnboardingSelectorsIDs.CREATE_MANUALLY_BUTTON,
+    ),
+  );
+  await continueFromUsername();
+  fireEvent.press(
+    screen.getByTestId(SocialProfileOnboardingSelectorsIDs.CONTINUE_BUTTON),
+  );
+};
+
+/**
+ * Answers `ProfileMetricsService:getAccounts` through the Engine messenger
+ * mock and leaves every other action on its default answer. Returns a restore
+ * function; call it in `finally`.
+ */
+const stubVerifiedAccounts = (answer: () => Promise<unknown>): (() => void) => {
+  const messengerCall = jest.mocked(Engine.controllerMessenger.call);
+  const defaultImplementation = messengerCall.getMockImplementation();
+  messengerCall.mockImplementation((async (...args: [string, ...unknown[]]) => {
+    if (args[0] === 'ProfileMetricsService:getAccounts') {
+      return answer();
+    }
+    return defaultImplementation?.(
+      ...(args as Parameters<typeof Engine.controllerMessenger.call>),
+    );
+  }) as typeof Engine.controllerMessenger.call);
+  return () => messengerCall.mockImplementation(defaultImplementation);
+};
+
 const leaveReadyStep = async () => {
   await waitFor(() => {
     expect(letsGoDisabled()).toBe(false);
@@ -2295,39 +2333,20 @@ describe('SocialProfileOnboardingView', () => {
     );
   });
 
-  it('offers and links only the account Auth has verified', async () => {
-    const messengerCall = jest.mocked(Engine.controllerMessenger.call);
-    const defaultImplementation = messengerCall.getMockImplementation();
-    messengerCall.mockImplementation((async (
-      ...args: [string, ...unknown[]]
-    ) => {
-      if (args[0] === 'ProfileMetricsService:getAccounts') {
-        return [
-          {
-            account: SECOND_ONBOARDING_EVM_ACCOUNT.address,
-            scopes: ['eip155:0'],
-            verified: true,
-          },
-        ];
-      }
-      return defaultImplementation?.(
-        ...(args as Parameters<typeof Engine.controllerMessenger.call>),
-      );
-    }) as typeof Engine.controllerMessenger.call);
+  it('offers only the account Auth has verified and lists the rest as unsupported', async () => {
+    const restore = stubVerifiedAccounts(async () => [
+      {
+        account: SECOND_ONBOARDING_EVM_ACCOUNT.address,
+        scopes: ['eip155:0'],
+        verified: true,
+      },
+    ]);
 
     try {
       await renderOnboarding([{ name: Routes.HOME_TABS }], {
         includeSecondEvmAccount: true,
       });
-      fireEvent.press(
-        screen.getByTestId(
-          SocialProfileOnboardingSelectorsIDs.CREATE_MANUALLY_BUTTON,
-        ),
-      );
-      await continueFromUsername();
-      fireEvent.press(
-        screen.getByTestId(SocialProfileOnboardingSelectorsIDs.CONTINUE_BUTTON),
-      );
+      await reachAccountStep();
 
       // The unverified first account is skipped when picking the default.
       await waitFor(() =>
@@ -2342,13 +2361,75 @@ describe('SocialProfileOnboardingView', () => {
       await waitFor(() =>
         expect(screen.getByText('Select an account')).toBeOnTheScreen(),
       );
-      expect(
-        screen.getAllByTestId(
-          new RegExp(`^${SocialProfileOnboardingSelectorsIDs.ACCOUNT_ROW}-`),
-        ),
-      ).toHaveLength(1);
+      // The verified account first, then the unverified one under Unsupported.
+      const rows = screen.getAllByTestId(
+        new RegExp(`^${SocialProfileOnboardingSelectorsIDs.ACCOUNT_ROW}-`),
+      );
+      expect(rows.map((row) => row.props.accessibilityState)).toEqual([
+        { disabled: false, selected: true },
+        { disabled: true, selected: false },
+      ]);
+      expect(screen.getByText('Unsupported')).toBeOnTheScreen();
     } finally {
-      messengerCall.mockImplementation(defaultImplementation);
+      restore();
+    }
+  });
+
+  it('offers no account and blocks continue when Auth has verified none', async () => {
+    const restore = stubVerifiedAccounts(async () => []);
+
+    try {
+      await renderOnboarding();
+      await reachAccountStep();
+
+      await waitFor(() =>
+        expect(Engine.controllerMessenger.call).toHaveBeenCalledWith(
+          'ProfileMetricsService:getAccounts',
+        ),
+      );
+      await waitFor(() => expect(continueDisabled()).toBe(true));
+      expect(screen.queryByText('Account 1')).not.toBeOnTheScreen();
+
+      // The account is still listed, under Unsupported, and cannot be picked.
+      fireEvent.press(
+        screen.getByTestId(
+          SocialProfileOnboardingSelectorsIDs.ACCOUNT_SELECTOR,
+        ),
+      );
+      await waitFor(() =>
+        expect(screen.getByText('Unsupported')).toBeOnTheScreen(),
+      );
+      const rows = screen.getAllByTestId(
+        new RegExp(`^${SocialProfileOnboardingSelectorsIDs.ACCOUNT_ROW}-`),
+      );
+      expect(rows.map((row) => row.props.accessibilityState)).toEqual([
+        { disabled: true, selected: false },
+      ]);
+      fireEvent.press(rows[0]);
+      expect(
+        Engine.context.ProfileController.createProfile,
+      ).not.toHaveBeenCalled();
+    } finally {
+      restore();
+    }
+  });
+
+  it('offers every account when the verified list cannot be read', async () => {
+    const restore = stubVerifiedAccounts(async () => {
+      throw new Error('auth unavailable');
+    });
+
+    try {
+      await renderOnboarding();
+      await reachAccountStep();
+
+      await waitFor(
+        () => expect(screen.getByText('Account 1')).toBeOnTheScreen(),
+        { timeout: FAIL_OPEN_TIMEOUT_MS },
+      );
+      expect(continueDisabled()).toBe(false);
+    } finally {
+      restore();
     }
   });
 

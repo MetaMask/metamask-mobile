@@ -593,7 +593,7 @@ const SocialProfileOnboardingView: React.FC = () => {
     () => ({ top: 0, bottom: 0, left: insets.left, right: insets.right }),
     [insets.left, insets.right],
   );
-  const { accounts } = useVerifiedLinkableSocialAccounts();
+  const { accounts, unsupportedAccounts } = useVerifiedLinkableSocialAccounts();
   const { playSelection } = useHaptics();
   const {
     profile: controllerProfile,
@@ -1908,6 +1908,7 @@ const SocialProfileOnboardingView: React.FC = () => {
                   </OnboardingTitle>
                   <LinkedAccountPicker
                     accounts={accounts}
+                    unsupportedAccounts={unsupportedAccounts}
                     selectedAccountId={draft.linkedAccountId}
                     shareTradingActivity={draft.shareTradingActivity}
                     onShareTradingActivityChange={(enabled) => {

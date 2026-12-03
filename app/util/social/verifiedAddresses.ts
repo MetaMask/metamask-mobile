@@ -80,26 +80,43 @@ export const buildVerifiedAddressMatcher = (
 };
 
 /**
- * Keeps rows whose EVM id is verified and drops unverified ids from the rest,
- * preserving their order. Rows are returned unchanged when nothing needed
- * removing, so referential equality is preserved.
+ * Splits rows into those the Profile API accepts and those it does not,
+ * preserving their order.
+ *
+ * A row is verified when its EVM id is. Unverified ids are dropped from the
+ * rest of a verified row, which is returned unchanged when nothing needed
+ * removing, so referential equality is preserved. A row whose EVM id is
+ * unverified, or missing, is unverified.
+ *
+ * A row for which `keep` returns true is verified as is. Use it for the row
+ * the profile is already linked to, so the current link stays selectable.
  */
-export const filterVerifiedRows = <Row extends VerifiableRow>(
+export const partitionVerifiedRows = <Row extends VerifiableRow>(
   rows: readonly Row[],
   isVerified: (id: CaipAccountId) => boolean,
-): Row[] =>
-  rows.flatMap((row) => {
+  keep?: (row: Row) => boolean,
+): { verified: Row[]; unverified: Row[] } => {
+  const verified: Row[] = [];
+  const unverified: Row[] = [];
+  for (const row of rows) {
+    if (keep?.(row)) {
+      verified.push(row);
+      continue;
+    }
     const evmId = row.linkedAddresses.find(isEvmAccountId);
     if (!evmId || !isVerified(evmId)) {
-      return [];
+      unverified.push(row);
+      continue;
     }
     const verifiedIds = row.linkedAddresses.filter((id) => isVerified(id));
-    return [
+    verified.push(
       verifiedIds.length === row.linkedAddresses.length
         ? row
         : { ...row, linkedAddresses: verifiedIds },
-    ];
-  });
+    );
+  }
+  return { verified, unverified };
+};
 
 /** What is known about Auth's verified accounts for the signed-in profile. */
 export type VerifiedAccountsSource =
@@ -135,34 +152,56 @@ export const toVerifiedAccountsSource = ({
 };
 
 export interface VerifiedRows<Row> {
-  /** Rows to show. Empty while loading so nothing is auto-selected. */
+  /** Rows to offer. Empty while loading so nothing is auto-selected. */
   accounts: readonly Row[];
+  /** Rows Auth has not verified, to list as unsupported. */
+  unsupportedAccounts: readonly Row[];
   isLoading: boolean;
 }
 
+export interface DeriveVerifiedRowsOptions<Row> {
+  /** Rows to keep even when unverified, such as the current link. */
+  keep?: (row: Row) => boolean;
+  /**
+   * Return every row while loading instead of none, for a consumer that shows
+   * them disabled. Leave it off for one that auto-selects, which would
+   * otherwise pick a row that is filtered out afterwards.
+   */
+  showWhileLoading?: boolean;
+}
+
 /**
- * Narrows `rows` to the verified ones. While loading it returns no rows, so a
- * consumer that auto-selects the first row never picks one that is filtered
- * out afterwards. When Auth cannot be reached it returns every row, as before
- * the filter existed.
+ * Splits `rows` into the verified ones to offer and the unsupported rest.
+ * While loading it offers no rows (see `showWhileLoading`) and lists none as
+ * unsupported. When Auth cannot be reached it offers every row, as before the
+ * filter existed.
  */
 export const deriveVerifiedRows = <Row extends VerifiableRow>(
   rows: readonly Row[],
   source: VerifiedAccountsSource,
+  { keep, showWhileLoading = false }: DeriveVerifiedRowsOptions<Row> = {},
 ): VerifiedRows<Row> => {
   switch (source.status) {
     case 'loading':
-      return { accounts: [], isLoading: true };
-    case 'unavailable':
-      return { accounts: rows, isLoading: false };
-    case 'ready':
       return {
-        accounts: filterVerifiedRows(
-          rows,
-          buildVerifiedAddressMatcher(source.accounts),
-        ),
+        accounts: showWhileLoading ? rows : [],
+        unsupportedAccounts: [],
+        isLoading: true,
+      };
+    case 'unavailable':
+      return { accounts: rows, unsupportedAccounts: [], isLoading: false };
+    case 'ready': {
+      const { verified, unverified } = partitionVerifiedRows(
+        rows,
+        buildVerifiedAddressMatcher(source.accounts),
+        keep,
+      );
+      return {
+        accounts: verified,
+        unsupportedAccounts: unverified,
         isLoading: false,
       };
+    }
     default:
       return source satisfies never;
   }

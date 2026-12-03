@@ -3,7 +3,7 @@ import type { CaipAccountId } from '@metamask/utils';
 import {
   buildVerifiedAddressMatcher,
   deriveVerifiedRows,
-  filterVerifiedRows,
+  partitionVerifiedRows,
   toVerifiedAccountsSource,
   type VerifiedAccountsSource,
 } from './verifiedAddresses';
@@ -62,46 +62,80 @@ describe('buildVerifiedAddressMatcher', () => {
   });
 });
 
-describe('filterVerifiedRows', () => {
+describe('partitionVerifiedRows', () => {
   const evmId = id(`eip155:1:${EVM}`);
   const solId = id(`solana:5eykt:${SOL}`);
 
-  it('drops rows whose EVM id is unverified', () => {
-    expect(
-      filterVerifiedRows([{ linkedAddresses: [evmId] }], () => false),
-    ).toEqual([]);
+  it('puts rows whose EVM id is unverified in unverified', () => {
+    const row = { linkedAddresses: [evmId] };
+    expect(partitionVerifiedRows([row], () => false)).toEqual({
+      verified: [],
+      unverified: [row],
+    });
   });
 
-  it('drops unverified non-EVM ids but keeps the row', () => {
+  it('drops unverified non-EVM ids but keeps the row verified', () => {
     const rows = [{ linkedAddresses: [evmId, solId] }];
-    expect(filterVerifiedRows(rows, (value) => value === evmId)).toEqual([
-      { linkedAddresses: [evmId] },
-    ]);
+    expect(partitionVerifiedRows(rows, (value) => value === evmId)).toEqual({
+      verified: [{ linkedAddresses: [evmId] }],
+      unverified: [],
+    });
   });
 
   it('finds the EVM id wherever it sits and keeps the order', () => {
     const otherSolId = id('solana:5eykt:OtherSolanaAddress');
     const rows = [{ linkedAddresses: [solId, evmId, otherSolId] }];
-    expect(filterVerifiedRows(rows, (value) => value !== solId)).toEqual([
-      { linkedAddresses: [evmId, otherSolId] },
-    ]);
+    expect(
+      partitionVerifiedRows(rows, (value) => value !== solId).verified,
+    ).toEqual([{ linkedAddresses: [evmId, otherSolId] }]);
   });
 
-  it('drops a row that has no EVM id even when its other ids are verified', () => {
-    expect(
-      filterVerifiedRows([{ linkedAddresses: [solId] }], () => true),
-    ).toEqual([]);
+  it('treats a row with no EVM id as unverified even when its other ids are verified', () => {
+    const row = { linkedAddresses: [solId] };
+    expect(partitionVerifiedRows([row], () => true)).toEqual({
+      verified: [],
+      unverified: [row],
+    });
   });
 
   it('returns untouched rows by reference', () => {
     const row = { linkedAddresses: [evmId, solId] };
-    expect(filterVerifiedRows([row], () => true)[0]).toBe(row);
+    expect(partitionVerifiedRows([row], () => true).verified[0]).toBe(row);
   });
 
-  it('drops rows with no linked addresses', () => {
-    expect(filterVerifiedRows([{ linkedAddresses: [] }], () => true)).toEqual(
-      [],
+  it('keeps the order of both lists', () => {
+    const rows = [
+      { linkedAddresses: [id('eip155:1:0xa')] },
+      { linkedAddresses: [id('eip155:1:0xb')] },
+      { linkedAddresses: [id('eip155:1:0xc')] },
+      { linkedAddresses: [id('eip155:1:0xd')] },
+    ];
+    const isVerified = (value: CaipAccountId): boolean =>
+      value.endsWith('0xb') || value.endsWith('0xd');
+    expect(partitionVerifiedRows(rows, isVerified)).toEqual({
+      verified: [rows[1], rows[3]],
+      unverified: [rows[0], rows[2]],
+    });
+  });
+
+  it('keeps an unverified row that `keep` selects as verified, unchanged', () => {
+    const current = { linkedAddresses: [evmId, solId] };
+    const other = { linkedAddresses: [id('eip155:1:0xOther')] };
+    const result = partitionVerifiedRows(
+      [current, other],
+      () => false,
+      (row) => row === current,
     );
+    expect(result).toEqual({ verified: [current], unverified: [other] });
+    expect(result.verified[0]).toBe(current);
+  });
+
+  it('puts a row with no linked addresses in unverified', () => {
+    const row = { linkedAddresses: [] };
+    expect(partitionVerifiedRows([row], () => true)).toEqual({
+      verified: [],
+      unverified: [row],
+    });
   });
 });
 
@@ -171,32 +205,62 @@ describe('deriveVerifiedRows', () => {
     { linkedAddresses: [id('eip155:1:0xOther')] },
   ];
 
-  it('returns no rows while loading', () => {
+  it('offers no rows and lists none as unsupported while loading', () => {
     expect(deriveVerifiedRows(rows, { status: 'loading' })).toEqual({
       accounts: [],
+      unsupportedAccounts: [],
       isLoading: true,
     });
   });
 
-  it('returns every row when Auth is unavailable', () => {
+  it('offers every row while loading when asked to show them', () => {
+    expect(
+      deriveVerifiedRows(
+        rows,
+        { status: 'loading' },
+        { showWhileLoading: true },
+      ),
+    ).toEqual({ accounts: rows, unsupportedAccounts: [], isLoading: true });
+  });
+
+  it('offers every row, none unsupported, when Auth is unavailable', () => {
     expect(deriveVerifiedRows(rows, { status: 'unavailable' })).toEqual({
       accounts: rows,
+      unsupportedAccounts: [],
       isLoading: false,
     });
   });
 
-  it('keeps only verified rows when ready', () => {
+  it('splits verified from unsupported rows when ready', () => {
     expect(
       deriveVerifiedRows(rows, {
         status: 'ready',
         accounts: [record(EVM, ['eip155:0'])],
       }),
-    ).toEqual({ accounts: [rows[0]], isLoading: false });
+    ).toEqual({
+      accounts: [rows[0]],
+      unsupportedAccounts: [rows[1]],
+      isLoading: false,
+    });
   });
 
-  it('returns no rows when nothing is verified', () => {
+  it('keeps the rows `keep` selects verified when ready, in their original order', () => {
+    expect(
+      deriveVerifiedRows(
+        rows,
+        { status: 'ready', accounts: [record(EVM, ['eip155:0'])] },
+        { keep: (row) => row === rows[1] },
+      ),
+    ).toEqual({
+      accounts: [rows[0], rows[1]],
+      unsupportedAccounts: [],
+      isLoading: false,
+    });
+  });
+
+  it('lists every row as unsupported when nothing is verified', () => {
     expect(deriveVerifiedRows(rows, { status: 'ready', accounts: [] })).toEqual(
-      { accounts: [], isLoading: false },
+      { accounts: [], unsupportedAccounts: rows, isLoading: false },
     );
   });
 });

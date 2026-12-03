@@ -13,6 +13,7 @@ import {
 import React, { memo, useCallback, useMemo } from 'react';
 import { Pressable } from 'react-native';
 import { useSelector } from 'react-redux';
+import { strings } from '../../../../../locales/i18n';
 import AccountListBalanceProviders from '../../../hooks/AccountListBalanceProviders';
 import AccountListCell from '../../../../component-library/components-temp/MultichainAccounts/MultichainAccountSelectorList/AccountListCell';
 import AccountListHeader from '../../../../component-library/components-temp/MultichainAccounts/MultichainAccountSelectorList/AccountListHeader';
@@ -30,6 +31,8 @@ export interface SocialAccountSectionListProps {
   /** Prefix for each row test id, joined with the account id. */
   rowTestIdPrefix: string;
   disabled?: boolean;
+  /** Listed last under "Unsupported", dimmed and never selectable. */
+  unsupportedAccounts?: readonly LinkableSocialAccount[];
 }
 
 interface SocialAccountSection {
@@ -179,6 +182,7 @@ const SocialAccountSections = ({
   onSelect,
   rowTestIdPrefix,
   disabled = false,
+  unsupportedAccounts = [],
 }: SocialAccountSectionListProps): React.JSX.Element => {
   const avatarAccountType = useSelector(selectAvatarAccountType);
   const sections = useMemo(
@@ -207,6 +211,26 @@ const SocialAccountSections = ({
           ))}
         </React.Fragment>
       ))}
+      {unsupportedAccounts.length > 0 ? (
+        <>
+          <AccountListHeader
+            title={strings('social_leaderboard.unsupported_accounts')}
+          />
+          <Box className="opacity-50" pointerEvents="none">
+            {unsupportedAccounts.map((account) => (
+              <SocialAccountRow
+                key={account.id}
+                account={account}
+                avatarAccountType={avatarAccountType}
+                disabled
+                isSelected={false}
+                onSelect={onSelect}
+                testID={`${rowTestIdPrefix}-${account.id}`}
+              />
+            ))}
+          </Box>
+        </>
+      ) : null}
     </>
   );
 };
