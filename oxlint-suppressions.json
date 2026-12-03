@@ -187,7 +187,7 @@
       "count": 1
     },
     "typescript/prefer-nullish-coalescing": {
-      "count": 2
+      "count": 1
     }
   },
   "app/component-library/components-temp/Tabs/TabsList/TabsList.test.tsx": {
@@ -8073,12 +8073,12 @@
   },
   "app/components/UI/Predict/components/PredictAddFundsSheet/PredictAddFundsSheet.tsx": {
     "typescript/no-floating-promises": {
-      "count": 2
+      "count": 1
     }
   },
   "app/components/UI/Predict/components/PredictBalance/PredictBalance.tsx": {
     "typescript/no-floating-promises": {
-      "count": 5
+      "count": 1
     }
   },
   "app/components/UI/Predict/components/PredictChipList/PredictChipList.tsx": {
@@ -8269,9 +8269,6 @@
     }
   },
   "app/components/UI/Predict/components/PredictPositionsHeader/PredictPositionsHeader.tsx": {
-    "typescript/no-floating-promises": {
-      "count": 2
-    },
     "typescript/no-misused-promises": {
       "count": 1
     }
@@ -8601,7 +8598,7 @@
   },
   "app/components/UI/Predict/hooks/usePredictPositions.test.ts": {
     "typescript/promise-function-async": {
-      "count": 2
+      "count": 1
     }
   },
   "app/components/UI/Predict/hooks/usePredictPriceHistory.test.tsx": {
@@ -8941,11 +8938,6 @@
   },
   "app/components/UI/Predict/views/PredictBuyWithAnyToken/components/PredictBuyAmountSection/PredictBuyAmountSection.test.tsx": {
     "typescript/restrict-template-expressions": {
-      "count": 1
-    }
-  },
-  "app/components/UI/Predict/views/PredictBuyWithAnyToken/components/PredictBuyBottomContent/PredictBuyBottomContent.tsx": {
-    "typescript/no-floating-promises": {
       "count": 1
     }
   },
@@ -15990,9 +15982,6 @@
     }
   },
   "app/components/Views/Onboarding/index.test.tsx": {
-    "typescript/await-thenable": {
-      "count": 34
-    },
     "typescript/no-unnecessary-type-assertion": {
       "count": 3
     },
@@ -16376,9 +16365,6 @@
     "typescript/no-floating-promises": {
       "count": 3
     },
-    "typescript/prefer-nullish-coalescing": {
-      "count": 1
-    },
     "typescript/promise-function-async": {
       "count": 1
     }
@@ -16389,9 +16375,6 @@
     }
   },
   "app/components/Views/SDK/SDKDisconnectModal/SDKDisconnectModal.tsx": {
-    "typescript/no-floating-promises": {
-      "count": 3
-    },
     "typescript/no-misused-promises": {
       "count": 1
     },
@@ -21957,11 +21940,6 @@
       "count": 3
     }
   },
-  "app/core/SDKConnect/Connection/ConnectionLifecycle/disconnect.ts": {
-    "typescript/no-floating-promises": {
-      "count": 1
-    }
-  },
   "app/core/SDKConnect/Connection/ConnectionLifecycle/pause.ts": {
     "typescript/no-floating-promises": {
       "count": 1
@@ -26237,7 +26215,7 @@
   },
   "tests/smoke-appium/perps/perps-order-amount-keypad-done.spec.ts": {
     "typescript/promise-function-async": {
-      "count": 2
+      "count": 1
     }
   },
   "tests/smoke-appium/perps/perps-position-stop-loss.spec.ts": {

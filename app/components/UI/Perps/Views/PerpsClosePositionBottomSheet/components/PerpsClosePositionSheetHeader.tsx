@@ -76,7 +76,7 @@ const PerpsClosePositionSheetHeader: React.FC<
         {leverage ? (
           <Tag
             severity={TagSeverity.Neutral}
-            twClassName="self-center"
+            className="self-center"
             testID={PerpsClosePositionBottomSheetSelectorsIDs.HEADER_LEVERAGE}
           >
             {formatLeverage(leverage)}

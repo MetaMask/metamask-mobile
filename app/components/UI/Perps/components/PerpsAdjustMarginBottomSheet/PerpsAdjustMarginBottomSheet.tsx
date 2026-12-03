@@ -557,7 +557,7 @@ const PerpsAdjustMarginBottomSheet: React.FC<
         testID={PerpsAdjustMarginBottomSheetSelectorsIDs.CONTAINER}
       >
         <HeaderSubpage
-          twClassName="h-16 min-h-[64px] px-4"
+          className="h-16 min-h-[64px] px-4"
           accessoryGap={2}
           title={strings('perps.adjust_margin.edit_title')}
           titleProps={{
@@ -621,8 +621,8 @@ const PerpsAdjustMarginBottomSheet: React.FC<
           }
         />
 
-        <Box accessible={false} twClassName="gap-4 py-3">
-          <Box accessible={false} twClassName="gap-4 px-4">
+        <Box accessible={false} className="gap-4 py-3">
+          <Box accessible={false} className="gap-4 px-4">
             <PerpsAmountDisplay
               variant="tradeSheet"
               amount={marginAmountString}
@@ -668,7 +668,7 @@ const PerpsAdjustMarginBottomSheet: React.FC<
             {displayedError && (
               <HelpText
                 severity={HelpTextSeverity.Danger}
-                twClassName="justify-center text-center"
+                className="justify-center text-center"
                 testID={PerpsAdjustMarginBottomSheetSelectorsIDs.ERROR}
                 accessibilityRole="alert"
               >
@@ -678,7 +678,7 @@ const PerpsAdjustMarginBottomSheet: React.FC<
 
             {hasNoRemovableMargin && !displayedError && (
               <HelpText
-                twClassName="justify-center text-center"
+                className="justify-center text-center"
                 testID={
                   PerpsAdjustMarginBottomSheetSelectorsIDs.NO_REMOVABLE_MARGIN
                 }
@@ -803,7 +803,7 @@ const PerpsAdjustMarginBottomSheet: React.FC<
                   variant={ButtonVariant.Secondary}
                   size={ButtonSize.Md}
                   onPress={() => handlePercentagePress(percentage)}
-                  twClassName="flex-1"
+                  className="flex-1"
                 >
                   {label}
                 </Button>
@@ -812,7 +812,7 @@ const PerpsAdjustMarginBottomSheet: React.FC<
                 variant={ButtonVariant.Secondary}
                 size={ButtonSize.Md}
                 onPress={() => setIsInputFocused(false)}
-                twClassName="flex-1"
+                className="flex-1"
                 testID={PerpsAdjustMarginBottomSheetSelectorsIDs.DONE_BUTTON}
               >
                 {strings('perps.deposit.done_button')}

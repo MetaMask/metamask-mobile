@@ -298,7 +298,7 @@ const PerpsClosePositionBottomSheet: React.FC = () => {
                 ),
               }),
             }}
-            twClassName="pt-3"
+            className="pt-3"
           />
 
           {feePercentage ? (

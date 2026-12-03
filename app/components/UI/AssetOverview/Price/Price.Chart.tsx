@@ -7,6 +7,7 @@ import TimeRangeSelector from '../../Charts/AdvancedChart/TimeRangeSelector';
 import IndicatorBar from '../../Charts/AdvancedChart/IndicatorBar';
 import IntervalBar from '../../Charts/AdvancedChart/IntervalBar';
 import LinePriceChart from '../PriceChart/PriceChart';
+import { useFollowingTokenCandleAvatarMarkers } from '../../Charts/socialMarkers';
 import NoDataOverlay from '../NoDataOverlay/NoDataOverlay';
 import type { TimePeriod } from '../../../../components/hooks/useTokenHistoricalPrices';
 import {
@@ -131,7 +132,7 @@ const BottomChrome = ({
 
   if (isTechnicalIndicatorsEnabled && chartType === ChartType.Candles) {
     return (
-      <Box twClassName={`w-full ${indicatorBarSpacing}`}>
+      <Box className={`w-full ${indicatorBarSpacing}`}>
         <IndicatorBar
           maLabel={maLabel}
           onMAPress={handleMAPress}
@@ -185,6 +186,7 @@ export const PriceChartSection = ({
     activeIndicators,
     ambientErrorRed,
     ambientSuccessGreen,
+    assetId,
     chartHeight,
     chartLoading,
     chartPresets,
@@ -221,6 +223,13 @@ export const PriceChartSection = ({
     visibleToMs,
   } = usePriceChartContext();
 
+  // Followed-trader avatar markers (ASSETS-4102). Gated inside the hook on the
+  // Chart Social Markers flag + Social access; nothing is fetched in line mode.
+  const { markers: candleAvatarMarkers, avatars: candleAvatarImages } =
+    useFollowingTokenCandleAvatarMarkers(assetId, {
+      enabled: chartType === ChartType.Candles,
+    });
+
   // The interval bar above the chart already adds 8px of bottom padding.
   let chartMarginTop = 'mt-3 ';
   if (isTechnicalIndicatorsEnabled) {
@@ -239,7 +248,7 @@ export const PriceChartSection = ({
       {/* ── Chart area ─────────────────────────────────────────────────── */}
       {isLineMode && (
         <Box
-          twClassName={`${chartMarginTop}w-full overflow-hidden`}
+          className={`${chartMarginTop}w-full overflow-hidden`}
           style={{ height: chartHeight }}
         >
           <LinePriceChart
@@ -259,7 +268,7 @@ export const PriceChartSection = ({
       {/* ── Candle empty state (no OHLCV data / chart error / init failed) ── */}
       {showCandleEmptyState && (
         <Box
-          twClassName={`${chartMarginTop}w-full`}
+          className={`${chartMarginTop}w-full`}
           style={{ height: chartHeight }}
         >
           <NoDataOverlay
@@ -271,7 +280,7 @@ export const PriceChartSection = ({
 
       {/* Keep AdvancedChart mounted but hidden in line mode or candle empty state */}
       <Box
-        twClassName={`${chartMarginTop}w-full`}
+        className={`${chartMarginTop}w-full`}
         style={
           isLineMode || showCandleEmptyState
             ? styles.hiddenChartContainer
@@ -296,6 +305,8 @@ export const PriceChartSection = ({
             showVolume={showVolume}
             volumeOverlay
             chartType={chartType}
+            avatarMarkers={candleAvatarMarkers}
+            avatarImages={candleAvatarImages}
             indicators={showChartIndicators ? indicatorsArray : []}
             subPaneHeightRatio={chartPresets.subPaneHeightRatio}
             useSubscriptPriceFormat={chartPresets.useSubscriptPriceFormat}

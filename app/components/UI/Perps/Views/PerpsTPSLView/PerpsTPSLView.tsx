@@ -180,7 +180,7 @@ const RoeSignBadge: React.FC<{
     testID={testID}
     accessibilityLabel={accessibilityLabel}
     accessibilityValue={{ text: sign }}
-    twClassName="shrink-0 self-center"
+    className="shrink-0 self-center"
   />
 );
 
@@ -1127,7 +1127,7 @@ const PerpsTPSLView: React.FC<PerpsTPSLViewProps> = ({
               size={ButtonSize.Sm}
               // ButtonBase hardcodes px-4, which clips these labels once five
               // buttons share the row. Trim the padding so the text governs.
-              twClassName="flex-1 px-2"
+              className="flex-1 px-2"
               onPress={preset.onPress}
               testID={preset.testID}
               isDisabled={inputsDisabled}
@@ -1138,7 +1138,7 @@ const PerpsTPSLView: React.FC<PerpsTPSLViewProps> = ({
           <Button
             variant={ButtonVariant.Secondary}
             size={ButtonSize.Sm}
-            twClassName="px-3"
+            className="px-3"
             onPress={dismissKeypad}
             testID={PerpsTPSLViewSelectorsIDs.DONE_BUTTON}
           >
@@ -1187,7 +1187,7 @@ const PerpsTPSLView: React.FC<PerpsTPSLViewProps> = ({
             {position && (
               <KeyValueRow
                 variant={KeyValueRowVariant.Summary}
-                twClassName={isSheet ? 'h-8' : undefined}
+                className={isSheet ? 'h-8' : undefined}
                 keyLabel={strings('perps.tpsl.entry_price')}
                 value={entryPriceDisplay}
                 keyTextProps={keyTextProps}
@@ -1196,7 +1196,7 @@ const PerpsTPSLView: React.FC<PerpsTPSLViewProps> = ({
             )}
             <KeyValueRow
               variant={KeyValueRowVariant.Summary}
-              twClassName={isSheet ? 'h-8' : undefined}
+              className={isSheet ? 'h-8' : undefined}
               keyLabel={
                 orderType === 'limit' &&
                 limitPrice &&
@@ -1210,7 +1210,7 @@ const PerpsTPSLView: React.FC<PerpsTPSLViewProps> = ({
             />
             <KeyValueRow
               variant={KeyValueRowVariant.Summary}
-              twClassName={isSheet ? 'h-8' : undefined}
+              className={isSheet ? 'h-8' : undefined}
               keyLabel={strings('perps.tpsl.liquidation_price')}
               value={
                 liquidationDistanceDisplay ? (
@@ -1290,7 +1290,7 @@ const PerpsTPSLView: React.FC<PerpsTPSLViewProps> = ({
                       key={percentage}
                       variant={ButtonVariant.Secondary}
                       size={ButtonSize.Md}
-                      twClassName="flex-1"
+                      className="flex-1"
                       onPress={() => handleTakeProfitPresetPress(percentage)}
                       testID={getPerpsTPSLViewSelector.takeProfitPercentageButton(
                         percentage,
@@ -1434,7 +1434,7 @@ const PerpsTPSLView: React.FC<PerpsTPSLViewProps> = ({
                       key={percentage}
                       variant={ButtonVariant.Secondary}
                       size={ButtonSize.Md}
-                      twClassName="flex-1"
+                      className="flex-1"
                       onPress={() => handleStopLossPresetPress(percentage)}
                       testID={getPerpsTPSLViewSelector.stopLossPercentageButton(
                         percentage,
@@ -1553,7 +1553,7 @@ const PerpsTPSLView: React.FC<PerpsTPSLViewProps> = ({
         goBack={navigation.goBack}
         // The dialog surface defaults to `bg-elevated1`; this sheet sits on
         // `background.default`.
-        twClassName="bg-default"
+        className="bg-default"
         testID={PerpsTPSLViewSelectorsIDs.BOTTOM_SHEET}
       >
         <BottomSheetHeaderGlass isGlass={isGlassHeader}>

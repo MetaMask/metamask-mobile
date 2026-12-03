@@ -178,7 +178,7 @@ const PriceField = ({
             size={ButtonBaseSize.Sm}
             onPress={onUseMidPress}
             className="h-[26px] shrink-0 rounded-md bg-subsection px-2 py-0.5"
-            contentWrapperProps={{ twClassName: 'justify-end' }}
+            contentWrapperProps={{ className: 'justify-end' }}
             textProps={{
               variant: TextVariant.BodyXs,
               fontWeight: FontWeight.Medium,
@@ -259,7 +259,7 @@ const OrderSummary = ({
             ...summaryValueTextProps,
             testID: ids.SUMMARY_TWAP_RUNTIME_VALUE,
           }}
-          twClassName={summaryRowClassName}
+          className={summaryRowClassName}
           style={summaryRowStyle}
           testID={ids.SUMMARY_TWAP_RUNTIME}
         />
@@ -273,7 +273,7 @@ const OrderSummary = ({
             ...summaryValueTextProps,
             testID: ids.SUMMARY_TWAP_SIZE_PER_SUBORDER_VALUE,
           }}
-          twClassName={summaryRowClassName}
+          className={summaryRowClassName}
           style={summaryRowStyle}
           testID={ids.SUMMARY_TWAP_SIZE_PER_SUBORDER}
         />
@@ -284,7 +284,7 @@ const OrderSummary = ({
       value={margin}
       keyTextProps={summaryKeyTextProps}
       valueTextProps={summaryBeforeAfterValueTextProps}
-      twClassName={summaryBeforeAfterRowClassName}
+      className={summaryBeforeAfterRowClassName}
       style={summaryRowStyle}
       testID={ids.SUMMARY_MARGIN}
     />
@@ -297,7 +297,7 @@ const OrderSummary = ({
           ...summaryBeforeAfterValueTextProps,
           testID: ids.SUMMARY_LIQUIDATION_VALUE,
         }}
-        twClassName={summaryBeforeAfterRowClassName}
+        className={summaryBeforeAfterRowClassName}
         style={summaryRowStyle}
         testID={ids.SUMMARY_LIQUIDATION}
       />
@@ -320,7 +320,7 @@ const OrderSummary = ({
         }}
         keyTextProps={summaryKeyTextProps}
         valueTextProps={summaryValueTextProps}
-        twClassName={summaryRowClassName}
+        className={summaryRowClassName}
         style={summaryRowStyle}
         testID={ids.SUMMARY_SLIPPAGE}
       />
@@ -349,7 +349,7 @@ const OrderSummary = ({
       )}
       keyTextProps={summaryKeyTextProps}
       valueTextProps={summaryValueTextProps}
-      twClassName={summaryFeesRowClassName}
+      className={summaryFeesRowClassName}
       style={summaryRowStyle}
       testID={ids.SUMMARY_FEES}
     />
@@ -435,7 +435,7 @@ const ScalePreview = ({
           ...summaryValueTextProps,
           testID: ids.SCALE_PREVIEW_START_VALUE,
         }}
-        twClassName={summaryRowClassName}
+        className={summaryRowClassName}
         style={summaryRowStyle}
       />
       <KeyValueRow
@@ -450,7 +450,7 @@ const ScalePreview = ({
           ...summaryValueTextProps,
           testID: ids.SCALE_PREVIEW_END_VALUE,
         }}
-        twClassName={summaryRowClassName}
+        className={summaryRowClassName}
         style={summaryRowStyle}
       />
       <KeyValueRow
@@ -461,7 +461,7 @@ const ScalePreview = ({
           ...summaryValueTextProps,
           testID: ids.SCALE_PREVIEW_MARGIN_VALUE,
         }}
-        twClassName={summaryRowClassName}
+        className={summaryRowClassName}
         style={summaryRowStyle}
       />
       <KeyValueRow
@@ -472,7 +472,7 @@ const ScalePreview = ({
           ...summaryValueTextProps,
           testID: ids.SCALE_PREVIEW_LIQUIDATION_VALUE,
         }}
-        twClassName={summaryRowClassName}
+        className={summaryRowClassName}
         style={summaryRowStyle}
       />
       <KeyValueRow
@@ -488,7 +488,7 @@ const ScalePreview = ({
           ...summaryValueTextProps,
           testID: ids.SCALE_PREVIEW_FEES_VALUE,
         }}
-        twClassName={summaryFeesRowClassName}
+        className={summaryFeesRowClassName}
         style={summaryRowStyle}
       />
     </Box>
@@ -754,7 +754,7 @@ const PerpsProOrderForm = ({
                 className={`px-1 ${isLong ? 'bg-success-muted' : ''}`}
                 testID={ids.DIRECTION_LONG}
                 textProps={{
-                  twClassName: isLong
+                  className: isLong
                     ? TextColor.SuccessDefault
                     : TextColor.TextAlternative,
                   ellipsizeMode: 'tail',
@@ -768,7 +768,7 @@ const PerpsProOrderForm = ({
                 className={`px-1 ${!isLong ? 'bg-error-muted' : ''}`}
                 testID={ids.DIRECTION_SHORT}
                 textProps={{
-                  twClassName: isLong
+                  className: isLong
                     ? TextColor.TextAlternative
                     : TextColor.ErrorDefault,
                   ellipsizeMode: 'tail',
@@ -858,7 +858,7 @@ const PerpsProOrderForm = ({
               onPress={handleOrderTypeButtonPress}
               isDisabled={isScaleFormLocked}
               className="h-[48px] w-full bg-transparent px-3"
-              contentWrapperProps={{ twClassName: 'w-full justify-between' }}
+              contentWrapperProps={{ className: 'w-full justify-between' }}
               textProps={{ variant: TextVariant.BodySm }}
               endIconName={IconName.ArrowDown}
               endIconProps={{
@@ -1051,7 +1051,7 @@ const PerpsProOrderForm = ({
               isDisabled={isScaleFormLocked}
               onChange={handleReduceOnlyChange}
               testID={ids.REDUCE_ONLY}
-              twClassName="w-full flex-row-reverse justify-between"
+              className="w-full flex-row-reverse justify-between"
             />
           </Box>
           {showsTpSl ? (

@@ -537,7 +537,7 @@ const PerpsLeverageBottomSheet: React.FC<PerpsLeverageBottomSheetProps> = ({
                           }
                           size={IconSize.Sm}
                           color={IconColor.IconAlternative}
-                          twClassName="ml-1"
+                          className="ml-1"
                           testID={
                             PerpsLeverageBottomSheetSelectorsIDs.LIQUIDATION_TREND_ICON
                           }
@@ -670,7 +670,7 @@ const PerpsLeverageBottomSheet: React.FC<PerpsLeverageBottomSheetProps> = ({
           onPress: handleConfirm,
           children: strings('perps.order.leverage_modal.set'),
           testID: PerpsLeverageBottomSheetSelectorsIDs.SET_BUTTON,
-          twClassName: 'mb-4',
+          className: 'mb-4',
         }}
       />
     </>
