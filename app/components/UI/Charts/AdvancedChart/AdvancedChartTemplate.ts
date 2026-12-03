@@ -129,6 +129,7 @@ window.CONFIG = {
   theme: {
     backgroundColor: '${theme.colors.background.default}',
     borderColor: '${stripHexAlpha(theme.colors.border.muted)}',
+    borderDefaultColor: '${stripHexAlpha(theme.colors.border.default)}',
     textColor: '${axisTextColor}',
     textDefaultColor: '${textDefaultColor}',
     sectionBackgroundColor: '${sectionBackgroundColor}',

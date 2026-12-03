@@ -8,6 +8,7 @@ import {
   type AdvancedChartRef,
   type PositionLines,
   type TradeMarker,
+  type AvatarMarker,
   type PositionLineColors,
 } from '../AdvancedChart.types';
 import { mockTheme } from '../../../../../util/theme';
@@ -1400,6 +1401,74 @@ describe('AdvancedChart', () => {
         payload: { markers: null },
       }),
     );
+  });
+
+  it('sends SET_AVATAR_MARKERS with markers and images once per change', () => {
+    const avatarMarkers: AvatarMarker[] = [
+      { id: 'm1', time: 1000000, intent: 'enter', rank: 0 },
+    ];
+    const avatarImages = { 'https://cdn/a.png': 'data:image/png;base64,AAA' };
+    const { getByTestId, rerender } = render(
+      <AdvancedChart ohlcvData={MOCK_BARS} />,
+    );
+    act(() => {
+      getByTestId('mock-webview').props.onMessage({
+        nativeEvent: {
+          data: JSON.stringify({ type: 'CHART_READY', payload: {} }),
+        },
+      });
+    });
+    mockPostMessage.mockClear();
+
+    rerender(
+      <AdvancedChart
+        ohlcvData={MOCK_BARS}
+        avatarMarkers={avatarMarkers}
+        avatarImages={avatarImages}
+      />,
+    );
+    rerender(
+      <AdvancedChart
+        ohlcvData={MOCK_BARS}
+        avatarMarkers={avatarMarkers}
+        avatarImages={avatarImages}
+      />,
+    );
+
+    const avatarPosts = mockPostMessage.mock.calls.filter(([raw]) =>
+      String(raw).includes('SET_AVATAR_MARKERS'),
+    );
+    expect(avatarPosts).toEqual([
+      [
+        JSON.stringify({
+          type: 'SET_AVATAR_MARKERS',
+          payload: { markers: avatarMarkers, avatars: avatarImages },
+        }),
+      ],
+    ]);
+  });
+
+  it('calls onAvatarMarkerPress with every id from AVATAR_MARKER_PRESSED', () => {
+    const onAvatarMarkerPress = jest.fn();
+    const { getByTestId } = render(
+      <AdvancedChart
+        ohlcvData={MOCK_BARS}
+        onAvatarMarkerPress={onAvatarMarkerPress}
+      />,
+    );
+
+    act(() => {
+      getByTestId('mock-webview').props.onMessage({
+        nativeEvent: {
+          data: JSON.stringify({
+            type: 'AVATAR_MARKER_PRESSED',
+            payload: { ids: ['m1', 'm2'] },
+          }),
+        },
+      });
+    });
+
+    expect(onAvatarMarkerPress).toHaveBeenCalledWith(['m1', 'm2']);
   });
 
   it('sends REALTIME_UPDATE when realtimeBar changes', () => {

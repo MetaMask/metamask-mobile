@@ -7,6 +7,7 @@ import TimeRangeSelector from '../../Charts/AdvancedChart/TimeRangeSelector';
 import IndicatorBar from '../../Charts/AdvancedChart/IndicatorBar';
 import IntervalBar from '../../Charts/AdvancedChart/IntervalBar';
 import LinePriceChart from '../PriceChart/PriceChart';
+import { useFollowingTokenCandleAvatarMarkers } from '../../Charts/socialMarkers';
 import NoDataOverlay from '../NoDataOverlay/NoDataOverlay';
 import type { TimePeriod } from '../../../../components/hooks/useTokenHistoricalPrices';
 import {
@@ -185,6 +186,7 @@ export const PriceChartSection = ({
     activeIndicators,
     ambientErrorRed,
     ambientSuccessGreen,
+    assetId,
     chartHeight,
     chartLoading,
     chartPresets,
@@ -220,6 +222,13 @@ export const PriceChartSection = ({
     visibleFromMs,
     visibleToMs,
   } = usePriceChartContext();
+
+  // Followed-trader avatar markers (ASSETS-4102). Gated inside the hook on the
+  // Chart Social Markers flag + Social access; nothing is fetched in line mode.
+  const { markers: candleAvatarMarkers, avatars: candleAvatarImages } =
+    useFollowingTokenCandleAvatarMarkers(assetId, {
+      enabled: chartType === ChartType.Candles,
+    });
 
   // The interval bar above the chart already adds 8px of bottom padding.
   let chartMarginTop = 'mt-3 ';
@@ -296,6 +305,8 @@ export const PriceChartSection = ({
             showVolume={showVolume}
             volumeOverlay
             chartType={chartType}
+            avatarMarkers={candleAvatarMarkers}
+            avatarImages={candleAvatarImages}
             indicators={showChartIndicators ? indicatorsArray : []}
             subPaneHeightRatio={chartPresets.subPaneHeightRatio}
             useSubscriptPriceFormat={chartPresets.useSubscriptPriceFormat}
