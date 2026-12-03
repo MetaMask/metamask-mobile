@@ -7,6 +7,7 @@ import { openAsOnlyOnboardingRoute } from '../hooks/useVbaOnboardingRouting';
 import { VbaOnboardingRoutes } from '../routes';
 import { endVbaCufJourney } from '../vbaCufTrace';
 import { VBA_CUF_END_REASON } from '../vbaCufTags';
+import { strings } from '../../../../../../../locales/i18n';
 
 const mockGoBack = jest.fn();
 
@@ -30,13 +31,19 @@ describe('VbaSplashAdapter', () => {
     jest.clearAllMocks();
   });
 
-  it('renders the splash copy and actions', () => {
-    const { getByTestId, getByText } = renderWithProvider(<VbaSplashAdapter />);
+  it('renders the splash', () => {
+    const { getByTestId } = renderWithProvider(<VbaSplashAdapter />);
 
-    expect(getByText('Bank transfers')).toBeOnTheScreen();
-    expect(getByText('are here')).toBeOnTheScreen();
-    expect(getByTestId(VbaSplashSelectorsIDs.CTA_BUTTON)).toBeOnTheScreen();
-    expect(getByTestId(VbaSplashSelectorsIDs.DISMISS_BUTTON)).toBeOnTheScreen();
+    expect(getByTestId(VbaSplashSelectorsIDs.CONTAINER)).toBeOnTheScreen();
+  });
+
+  it('renders the splash title from the locale string', () => {
+    const { getByTestId } = renderWithProvider(<VbaSplashAdapter />);
+
+    expect(getByTestId(VbaSplashSelectorsIDs.TITLE)).toHaveProp(
+      'accessibilityLabel',
+      strings('virtual_bank_account.splash.title').split('\n').join(' '),
+    );
   });
 
   it('does not mark the splash seen when it is shown', () => {
@@ -45,8 +52,8 @@ describe('VbaSplashAdapter', () => {
     expect(store.getState().user.vbaSplashSeen).toBe(false);
   });
 
-  it('opens vendor terms on Get started without marking the splash seen', () => {
-    const { getByTestId, store } = renderWithProvider(<VbaSplashAdapter />);
+  it('opens vendor terms on Get started', () => {
+    const { getByTestId } = renderWithProvider(<VbaSplashAdapter />);
 
     fireEvent.press(getByTestId(VbaSplashSelectorsIDs.CTA_BUTTON));
 
@@ -54,11 +61,18 @@ describe('VbaSplashAdapter', () => {
       expect.anything(),
       VbaOnboardingRoutes.VENDOR_TERMS,
     );
+  });
+
+  it('leaves the splash unseen on Get started', () => {
+    const { getByTestId, store } = renderWithProvider(<VbaSplashAdapter />);
+
+    fireEvent.press(getByTestId(VbaSplashSelectorsIDs.CTA_BUTTON));
+
     expect(store.getState().user.vbaSplashSeen).toBe(false);
   });
 
-  it('ends the journey and goes back on Not now without marking the splash seen', () => {
-    const { getByTestId, store } = renderWithProvider(<VbaSplashAdapter />);
+  it('ends the journey as bailed on Not now', () => {
+    const { getByTestId } = renderWithProvider(<VbaSplashAdapter />);
 
     fireEvent.press(getByTestId(VbaSplashSelectorsIDs.DISMISS_BUTTON));
 
@@ -66,8 +80,22 @@ describe('VbaSplashAdapter', () => {
       false,
       VBA_CUF_END_REASON.BAILED,
     );
+  });
+
+  it('goes back on Not now without opening an onboarding route', () => {
+    const { getByTestId } = renderWithProvider(<VbaSplashAdapter />);
+
+    fireEvent.press(getByTestId(VbaSplashSelectorsIDs.DISMISS_BUTTON));
+
     expect(mockGoBack).toHaveBeenCalledTimes(1);
     expect(openAsOnlyOnboardingRoute).not.toHaveBeenCalled();
+  });
+
+  it('leaves the splash unseen on Not now', () => {
+    const { getByTestId, store } = renderWithProvider(<VbaSplashAdapter />);
+
+    fireEvent.press(getByTestId(VbaSplashSelectorsIDs.DISMISS_BUTTON));
+
     expect(store.getState().user.vbaSplashSeen).toBe(false);
   });
 });

@@ -20,6 +20,8 @@ jest.mock('../../../Money/components/VbaModuleAnimation', () => {
 
 const mockUseReduceMotionState = jest.mocked(useReduceMotionState);
 
+const TITLE_LINES = strings('virtual_bank_account.splash.title').split('\n');
+
 const renderSplash = (props: Partial<React.ComponentProps<typeof VbaSplash>>) =>
   render(
     <VbaSplash onGetStarted={jest.fn()} onNotNow={jest.fn()} {...props} />,
@@ -31,14 +33,20 @@ describe('VbaSplash', () => {
     mockUseReduceMotionState.mockReturnValue(false);
   });
 
-  it('renders the title on two lines, the description and both actions', () => {
-    const { getByText, getByTestId } = renderSplash({});
+  it.each(TITLE_LINES)('renders the title line "%s"', (line) => {
+    const { getByText } = renderSplash({});
 
-    expect(getByText('Bank transfers')).toBeOnTheScreen();
-    expect(getByText('are here')).toBeOnTheScreen();
-    expect(getByTestId(VbaSplashSelectorsIDs.DESCRIPTION)).toBeOnTheScreen();
-    expect(getByTestId(VbaSplashSelectorsIDs.CTA_BUTTON)).toBeOnTheScreen();
-    expect(getByTestId(VbaSplashSelectorsIDs.DISMISS_BUTTON)).toBeOnTheScreen();
+    expect(getByText(line)).toBeOnTheScreen();
+  });
+
+  it.each([
+    VbaSplashSelectorsIDs.DESCRIPTION,
+    VbaSplashSelectorsIDs.CTA_BUTTON,
+    VbaSplashSelectorsIDs.DISMISS_BUTTON,
+  ])('renders %s', (testID) => {
+    const { getByTestId } = renderSplash({});
+
+    expect(getByTestId(testID)).toBeOnTheScreen();
   });
 
   it('reads the title as one sentence for assistive tech', () => {
@@ -46,30 +54,41 @@ describe('VbaSplash', () => {
 
     expect(getByTestId(VbaSplashSelectorsIDs.TITLE)).toHaveProp(
       'accessibilityLabel',
-      'Bank transfers are here',
+      TITLE_LINES.join(' '),
     );
   });
 
-  it('uses the design colors for the pill and Not now', () => {
-    const { getByTestId, getByText } = renderSplash({});
+  it('fills the Get started pill with the design color', () => {
+    const { getByTestId } = renderSplash({});
 
     expect(getByTestId(VbaSplashSelectorsIDs.CTA_BUTTON)).toHaveStyle({
       backgroundColor: VBA_SPLASH_THEME.buttonBackground,
     });
+  });
+
+  it('colors the Not now label with the design secondary color', () => {
+    const { getByText } = renderSplash({});
+
     expect(
       getByText(strings('virtual_bank_account.splash.dismiss')),
     ).toHaveStyle({ color: VBA_SPLASH_THEME.secondaryText });
   });
 
-  it('calls onGetStarted and onNotNow from the buttons', () => {
+  it('calls onGetStarted when Get started is pressed', () => {
     const onGetStarted = jest.fn();
-    const onNotNow = jest.fn();
-    const { getByTestId } = renderSplash({ onGetStarted, onNotNow });
+    const { getByTestId } = renderSplash({ onGetStarted });
 
     fireEvent.press(getByTestId(VbaSplashSelectorsIDs.CTA_BUTTON));
-    fireEvent.press(getByTestId(VbaSplashSelectorsIDs.DISMISS_BUTTON));
 
     expect(onGetStarted).toHaveBeenCalledTimes(1);
+  });
+
+  it('calls onNotNow when Not now is pressed', () => {
+    const onNotNow = jest.fn();
+    const { getByTestId } = renderSplash({ onNotNow });
+
+    fireEvent.press(getByTestId(VbaSplashSelectorsIDs.DISMISS_BUTTON));
+
     expect(onNotNow).toHaveBeenCalledTimes(1);
   });
 
@@ -98,11 +117,11 @@ describe('VbaSplash', () => {
     ).not.toBeOnTheScreen();
   });
 
-  it('renders the content when Reduce Motion is on', () => {
+  it('renders the title when Reduce Motion is on', () => {
     mockUseReduceMotionState.mockReturnValue(true);
 
-    const { getByText } = renderSplash({});
+    const { getByTestId } = renderSplash({});
 
-    expect(getByText('Bank transfers')).toBeOnTheScreen();
+    expect(getByTestId(VbaSplashSelectorsIDs.TITLE)).toBeOnTheScreen();
   });
 });
