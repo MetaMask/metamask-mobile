@@ -88,6 +88,24 @@ describe('ContentfulRichText', () => {
     expect(getByText('bold text')).toBeOnTheScreen();
   });
 
+  it('adds italic and underline classes for those marks', () => {
+    const doc = makeDoc(
+      paragraph(
+        text('styled text', [{ type: 'italic' }, { type: 'underline' }]),
+      ),
+      paragraph(text('bold text', [{ type: 'bold' }])),
+    );
+    const { UNSAFE_getAllByProps } = render(
+      <ContentfulRichText document={doc} testID="rt" />,
+    );
+
+    const [styled] = UNSAFE_getAllByProps({ children: 'styled text' });
+    const [bold] = UNSAFE_getAllByProps({ children: 'bold text' });
+    expect(styled.props.className).toContain(' italic underline');
+    expect(bold.props.className).not.toContain('italic');
+    expect(bold.props.className).not.toContain('underline');
+  });
+
   it('renders a hyperlink and opens in-app browser on press', () => {
     const doc = makeDoc(
       paragraph(

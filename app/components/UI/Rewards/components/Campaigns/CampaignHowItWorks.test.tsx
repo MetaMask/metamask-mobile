@@ -119,6 +119,37 @@ describe('CampaignHowItWorks', () => {
     ).toHaveTextContent('Step B');
   });
 
+  it('draws a divider under every step but the last when showStepDividers is set', () => {
+    const howItWorks = createHowItWorks({
+      steps: [
+        {
+          iconName: 'star',
+          title: 'Step A',
+          description: makeRichText('Desc A'),
+        },
+        {
+          iconName: 'circle',
+          title: 'Step B',
+          description: makeRichText('Desc B'),
+        },
+      ],
+    });
+    const { UNSAFE_getAllByProps } = render(
+      <CampaignHowItWorks howItWorks={howItWorks} showStepDividers />,
+    );
+
+    const [first] = UNSAFE_getAllByProps({
+      testID: `${CAMPAIGN_HOW_IT_WORKS_TEST_IDS.STEP}-0`,
+    });
+    const [last] = UNSAFE_getAllByProps({
+      testID: `${CAMPAIGN_HOW_IT_WORKS_TEST_IDS.STEP}-1`,
+    });
+    expect(first.props.className).toContain('py-4');
+    expect(first.props.className).toContain('border-b border-border-muted');
+    expect(last.props.className).toContain('py-4');
+    expect(last.props.className).not.toContain('border-b');
+  });
+
   it('renders gracefully with no steps', () => {
     const howItWorks = createHowItWorks({ steps: [] });
     const { getByTestId, queryByTestId } = render(
