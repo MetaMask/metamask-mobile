@@ -103,10 +103,14 @@ import PerpsPriceDeviationWarning from '../../components/PerpsPriceDeviationWarn
 import PerpsRelatedMarkets from '../../components/PerpsRelatedMarkets';
 import PerpsHomeSection from '../../components/PerpsHomeSection/PerpsHomeSection';
 import PerpsHomeSectionList from '../../components/PerpsHomeSectionList';
+import {
+  PERPS_FEED_CHAINS,
+  usePerpsSocialTabsPrefetch,
+} from '../../hooks/usePerpsSocialTabsPrefetch';
 import PerpsMarketSocialTabs from '../../components/PerpsMarketSocialTabs';
 import type { PerpsMarketSocialTab } from '../../components/PerpsMarketSocialTabs/PerpsMarketSocialTabs';
 import SocialFeedVirtualized from '../../../SocialFeed/components/SocialFeedVirtualized';
-import { HYPERLIQUID_CAIP2_CHAIN_ID, toFeedAssetId } from '../../../SocialFeed';
+import { toFeedAssetId } from '../../../SocialFeed';
 import { HYPERLIQUID_CHAIN_NAME } from '../../../SocialFeed/utils/perp';
 import type { SocialFeedPageHandle } from '../../../SocialFeed/types';
 import { useSocialFeedPostNavigation } from '../../../../Views/SocialLeaderboard/hooks/useSocialFeedPostNavigation';
@@ -321,8 +325,6 @@ const resolveAccountSectionState = (
   return hasAccount ? 'content' : 'empty';
 };
 
-const PERPS_FEED_CHAINS = [HYPERLIQUID_CAIP2_CHAIN_ID];
-
 type PerpsFeedScrollerProps = Omit<
   React.ComponentProps<typeof SocialFeedVirtualized>,
   'scrollMode' | 'onAuthorPress' | 'onPositionPress'
@@ -381,7 +383,6 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
 
   // Hold the heavy sections out of the opening transition.
   const isDeferredReady = useScreenTransitionComplete();
-  const { sharePosition, findSocialPosition } = usePerpsSharePosition();
   const route =
     useRoute<RouteProp<{ params: MarketDetailsRouteParams }, 'params'>>();
   const {
@@ -893,6 +894,8 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
     asset: market?.symbol || '',
     loadOnMount: true,
   });
+  const { sharePosition, findSocialPosition } =
+    usePerpsSharePosition(existingPosition);
 
   const {
     account,
@@ -2084,6 +2087,12 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
       : null;
     return assetId ? [assetId] : null;
   }, [market?.symbol]);
+
+  usePerpsSocialTabsPrefetch({
+    symbol: market?.symbol,
+    feedAssetIds,
+    enabled: isPerpsSocialEnabled && isDeferredReady,
+  });
 
   if (!market) {
     return (

@@ -4403,14 +4403,14 @@ describe('MoneyHomeView', () => {
         queryByTestId(MoneyWhatYouGetTestIds.CONTAINER),
       ).not.toBeOnTheScreen();
     });
-    it('renders the balance skeleton without the unavailable banner when there is no last known balance', () => {
+    it('renders the muted zero placeholder without the unavailable banner when there is no last known balance', () => {
       const { getByTestId, queryByTestId } = renderWithProvider(
         <MoneyHomeView />,
       );
 
       expect(
         getByTestId(MoneyBalanceSummaryTestIds.BALANCE_LOADING),
-      ).toBeOnTheScreen();
+      ).toHaveTextContent(/\$/);
       expect(
         queryByTestId(MoneyHomeViewTestIds.BALANCE_UNAVAILABLE_BANNER),
       ).not.toBeOnTheScreen();

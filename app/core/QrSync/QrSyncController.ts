@@ -607,7 +607,12 @@ export class QrSyncController extends BaseController<
         this.destroySession().catch(() => undefined);
         break;
       case QrSyncActionTypes.SYNC_CANCEL:
-        this.clearControllerState();
+        // Peer-originated cancel (e.g. extension back) — keep FAILED so mobile
+        // can show Import canceled instead of dropping to the scanner.
+        this.markSessionFailed({
+          code: 'SYNC_REJECTED',
+          message: 'Sync was canceled on the extension.',
+        });
         this.destroySession().catch(() => undefined);
         break;
       case QrSyncActionTypes.SYNC_ERROR:
