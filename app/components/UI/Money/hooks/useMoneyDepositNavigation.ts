@@ -16,7 +16,7 @@ import {
 } from './useMoneyAccount';
 import type { TrackMoneyEntry } from './useMoneyNavigation.types';
 
-interface NavigateToMoneyDepositOptions extends InitiateDepositOptions {
+export interface NavigateToMoneyDepositOptions extends InitiateDepositOptions {
   track?: TrackMoneyEntry;
 }
 
@@ -51,14 +51,19 @@ const useDepositNavigation = (entryContext: MoneyEntryContext) => {
       }
 
       if (decision.destination === 'splash') {
-        const { preferredPaymentToken, autoSelectFiatPayment, intent } =
-          options;
+        const {
+          preferredPaymentToken,
+          autoSelectFiatPayment,
+          intent,
+          launchedFrom,
+        } = options;
         navigation.navigate(Routes.MONEY.SPLASH, {
           postOnboardingRedirect: {
             type: MoneyPostOnboardingRedirectType.DEPOSIT,
             preferredPaymentToken,
             autoSelectFiatPayment,
             intent,
+            ...(launchedFrom ? { launchedFrom } : {}),
           },
         });
         return;

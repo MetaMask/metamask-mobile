@@ -1271,6 +1271,12 @@
         "description": "We couldn't finish setting up bank transfers for you. Try again in a few minutes.",
         "primary": "Try again",
         "secondary": "Done"
+      },
+      "unavailable": {
+        "title": "Your region isn’t supported yet",
+        "description": "Bank transfers to your Money account aren’t available yet for residents of your region.",
+        "primary": "Done",
+        "secondary": "Contact support"
       }
     },
     "error": {
@@ -1431,6 +1437,9 @@
       "send_code": "Send code",
       "verify_phone": "Verify phone",
       "use_another_number": "Use another number",
+      "sumsub_retry_title": "Verify your ID to keep trading",
+      "sumsub_retry_body": "Kalshi needs to confirm your identity before you can continue. It takes a few minutes.",
+      "not_now": "Not now",
       "errors": {
         "invalid_or_expired_code": "That code is wrong or has expired. Check it and try again, or send a new code.",
         "signed_request_rejected": "Kalshi couldn’t confirm this request. Try again.",
@@ -1450,6 +1459,12 @@
     }
   },
   "social_leaderboard": {
+    "chart_markers_sheet": {
+      "title": "Trader activity",
+      "filter_buys": "Buys",
+      "filter_sells": "Sells",
+      "amount_at_price": "{{amount}} at {{price}}"
+    },
     "account_disabled": {
       "title": "Your account is temporarily disabled",
       "reason": "Reason: {{reason}}",
@@ -4513,7 +4528,10 @@
       },
       "notification": {
         "completed_title": "Deposit complete",
-        "completed_description": "{{amount}} is ready to trade."
+        "completed_description": "{{amount}} is ready to trade.",
+        "pending_description": "Your funds are on their way",
+        "unknown_title": "Deposit not confirmed yet",
+        "unknown_description": "Track it before you add more funds"
       }
     },
     "withdraw": {
@@ -5387,6 +5405,22 @@
       "skip": "Skip",
       "progress_a11y": "Step {{current}} of {{total}}",
       "balance_loading_a11y": "Loading wallet balance"
+    },
+    "home_funding_list": {
+      "title": "Add funds to get started",
+      "subtitle_prefix": "Move them into Money to earn ",
+      "subtitle_apy": "{{percentage}}% APY",
+      "subtitle_suffix": ".",
+      "subtitle_no_apy": "Move them into Money to earn APY.",
+      "receive_title": "Receive crypto",
+      "receive_subtitle": "From another wallet or exchange",
+      "most_used_badge": "Most used",
+      "receive_badge": "Most used",
+      "receive_hint": "Opens your receiving addresses",
+      "buy_title": "Buy crypto",
+      "buy_subtitle": "With a card, bank, or other method",
+      "buy_hint": "Opens buy crypto",
+      "loading_a11y": "Loading funding options"
     },
     "add_funds": "Add funds",
     "next": "Next",
@@ -6653,15 +6687,15 @@
       "enter_verification_code_desc": "For security, enter the code shown in the MetaMask app on your device.",
       "add_device_to_wallet": "Import from MetaMask extension",
       "points": {
-        "one_title": "Open MetaMask",
-        "one_description": "On your other device.",
-        "two_title": "Add device",
-        "two_description_prefix": "Go to",
-        "two_description_path": "Settings > Add device",
+        "one_title": "Open MetaMask extension",
+        "one_description": "On your computer, open your unlocked wallet.",
+        "two_title": "Open extension on your computer",
+        "two_description_prefix": "In the MetaMask extension, go to",
+        "two_description_path": "Settings > Add to mobile.",
         "three_title": "Scan the QR code",
         "three_description": "Point this device's camera at the code.",
-        "four_title": "Enter the security code",
-        "four_description": "Type it on your other device to confirm"
+        "four_title": "Enter the verification code",
+        "four_description": "Type it in your extension to confirm."
       },
       "scan_qr_code_button": "Scan QR code",
       "scanner": {
@@ -6683,17 +6717,34 @@
       "done": "Done",
       "waiting_for_extension": "Waiting for extension",
       "waiting_for_extension_description": "Finish choosing accounts on your computer. Don’t go back or close MetaMask until your accounts are imported.",
-      "extension_cancelled_title": "Import cancelled",
-      "extension_cancelled_description": "The account import was cancelled/failed. Try again.",
+      "extension_cancelled_title": "Import canceled",
+      "extension_cancelled_description": "The account import was canceled. Try again.",
       "extension_cancelled_button": "Try again",
-      "already_synced_title": "Account already synced",
-      "already_synced_description": "This account has already been synced to this device.",
+      "already_synced_title": "Account already imported",
+      "already_synced_description": "This account has already been imported to this device.",
       "already_synced_button": "Close",
       "import_failed_title": "Couldn't add account",
       "import_failed_description": "Something went wrong while adding the account from your extension. Try again.",
       "import_failed_button": "Close",
       "verification_code_expires_in": "Expires in {{time}}",
-      "verification_code_expired": "Code expired. Start again with a new QR code."
+      "verification_code_expired": "Code expired. Start again with a new QR code.",
+      "import_summary": {
+        "one_account_title": "1 account imported",
+        "accounts_title": "{{count}} accounts imported",
+        "one_wallet_description": "Your wallet is now on this device. Next, create a password to keep it secure.",
+        "wallets_description": "Your {{count}} wallets are now on this device. Next, create a password to keep them secure.",
+        "wallet_fallback": "Wallet {{count}}",
+        "wallet_one_account": "{{name}} (1 account)",
+        "wallet_accounts": "{{name}} ({{count}} accounts)",
+        "account_fallback": "Account {{count}}",
+        "create_password": "Create password",
+        "discard_title": "Discard these accounts",
+        "discard_description": "These accounts will be removed from this device. To import them again, start over from your extension.",
+        "discard_action": "Discard",
+        "discard_cancel": "Cancel"
+      },
+      "connection_lost_title": "Connection lost",
+      "connection_lost_description": "We lost the connection to your extension. Open MetaMask on your computer and try again."
     }
   },
   "aes_crypto_test_form": {
@@ -6736,6 +6787,7 @@
     "disconnect_all_accounts_desc": "If you disconnect all accounts from {{dapp}}, you will need to give permissions to reconnect them.",
     "disconnect_account_desc": "If you disconnect {{account}} from {{dapp}}, you will need to give permissions to reconnect it.",
     "disconnect_confirm": "Disconnect",
+    "disconnect_failed": "Couldn't disconnect. Try again.",
     "cancel": "Cancel"
   },
   "sdk_return_to_app_toast": {
@@ -6788,7 +6840,7 @@
     ],
     "private_key_explanation": "Save it somewhere safe and secret.",
     "private_key_warning": "This is the private key for the current selected account: {{accountName}}. Never disclose this key. Anyone with your private key can fully control your account, including transferring away any of your funds.",
-    "seed_phrase_warning_explanation": "Make sure nobody is looking at your screen. MetaMask Support will never ask for this.",
+    "seed_phrase_warning_explanation": "Make sure nobody is looking at your screen. MetaMask Support will never ask for this. No website needs your Secret Recovery Phrase to sign you in.",
     "private_key_warning_explanation": "Never disclose this key. Anyone with your private key can fully control your account, including transferring away any of your funds.",
     "reveal_srp_description": "Your Secret Recovery Phrase gives full access to your wallet. Do not share it with anyone.",
     "reveal_credential_modal": [
@@ -7008,6 +7060,7 @@
       "all": "All"
     },
     "ma_picker_title": "Moving average",
+    "fills_toggle": "Fills",
     "done": "Done",
     "no_chart_data": {
       "title": "No chart data",
@@ -10455,6 +10508,9 @@
       "chart_bucket_unavailable_accessibility_label": "{{date}}, unavailable",
       "add_funds": "Add funds",
       "chart_allocation_accessibility_label": "{{label}}, {{percentage}}",
+      "vault_composition": "MetaMask Money Vault",
+      "vault_composition_position_one": "{{count}} position",
+      "vault_composition_positions_other": "{{count}} positions",
       "cash_reserve": "Cash reserve",
       "markets": "Markets",
       "allocation": "Allocation",
@@ -10469,6 +10525,7 @@
       "apy_current": "Current APY",
       "apy_past": "Past APY",
       "apy_change": "{{change}}",
+      "apy_less_than_percentage": "<{{percentage}}%",
       "apy_axis_label": "{{percentage}}%",
       "apy_point_accessibility": "{{percentage}}% APY on {{date}}",
       "apy_current_accessibility": "Current APY, {{percentage}}% APY",
@@ -10734,7 +10791,8 @@
       "where_it_comes_from_title": "Where it comes from",
       "where_it_comes_from_body": "Your funds go into a DeFi vault that lends across established markets. Veda manages the vault, and Steakhouse Financial oversees its risk.",
       "paragraph_3": "When you link your MetaMask Card, purchases will be deducted from this balance.",
-      "paragraph_4": "Money account is powered by Monad."
+      "paragraph_4": "Money account is powered by Monad.",
+      "learn_more": "Learn more"
     },
     "estimated_balance_sheet": {
       "title": "Your {{depositAmount}} could grow to {{projectedAmount}}",
@@ -11511,8 +11569,7 @@
       "try_again": "Try again",
       "today": "Today"
     },
-          "money_name": "MetaMask USD",
-
+    "money_name": "MetaMask USD",
     "limit": {
       "pair": "{{source}} → {{dest}}",
       "expiry": "Expires after: {{timeLeft}}",
@@ -12180,7 +12237,7 @@
     "private_key_list": {
       "list_title": "Private keys",
       "warning_title": "Don't share your private key",
-      "warning_description": "This key grants full control of your account for the associated chain.",
+      "warning_description": "This key grants full control of your account for the associated chain. No website needs your Private Key to sign you in.",
       "learn_more": "Learn more",
       "enter_password": "Enter your password",
       "password_placeholder": "Password",

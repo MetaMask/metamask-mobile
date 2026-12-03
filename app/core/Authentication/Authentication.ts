@@ -15,6 +15,7 @@ import {
   passwordSet,
   setExistingUser,
   setMoneySplashSeen,
+  setVbaSplashSeen,
 } from '../../actions/user';
 import {
   clearOnboarding,
@@ -114,6 +115,11 @@ import { navigateToPostUnlockHome } from '../DeeplinkManager/utils/startupDeepli
 import { clearBrazeUser } from '../Braze';
 import { clearMoneyMfaDeviceState } from '../../lib/Money/mfa/clearMoneyMfaDeviceState';
 import { cancelDeeplinkNavigatedTrace } from '../Performance/DeeplinkPerformance';
+import {
+  cancelHomepageReadyTrace,
+  discardColdHomepageReadyTrace,
+  recordColdHomepageReadyContext,
+} from '../Performance/HomepageReady';
 import {
   clearUnlockAppStartType,
   getUnlockAppStartType,
@@ -1052,6 +1058,7 @@ class AuthenticationService {
           if (!isOptinMetaMetricsUISeen && !isMetricsEnabled) {
             const deeplinkAppStartType = getUnlockAppStartType();
             cancelDeeplinkNavigatedTrace({ reason: 'metrics_opt_in' });
+            cancelHomepageReadyTrace({ reason: 'metrics_opt_in' });
             clearUnlockAppStartType();
 
             NavigationService.navigation?.reset({
@@ -1673,12 +1680,29 @@ class AuthenticationService {
   tryBiometricUnlock = async (options?: {
     navigationBehavior?: 'default' | 'preserve';
   }): Promise<void> => {
+    const isColdStartAttempt = options?.navigationBehavior !== 'preserve';
+    if (isColdStartAttempt) {
+      const state = ReduxService.store.getState();
+      recordColdHomepageReadyContext({
+        authType: state?.security?.allowLoginWithRememberMe
+          ? 'remember_me'
+          : 'biometric',
+        seedlessPasswordCheck: Boolean(
+          state?.engine?.backgroundState &&
+            selectSeedlessOnboardingLoginFlow(state),
+        ),
+      });
+    }
+
     if (
       await this.checkIsSeedlessPasswordOutdated({
         skipCache: true,
         captureSentryError: false,
       })
     ) {
+      if (isColdStartAttempt) {
+        discardColdHomepageReadyTrace();
+      }
       NavigationService.navigation?.reset({
         routes: [
           {
@@ -1695,7 +1719,12 @@ class AuthenticationService {
       return;
     }
 
-    await this.unlockWallet();
+    try {
+      await this.unlockWallet();
+    } catch (error) {
+      discardColdHomepageReadyTrace();
+      throw error;
+    }
   };
 
   /**
@@ -1815,6 +1844,7 @@ class AuthenticationService {
     // The Money splash flag lives in persisted user state and is not wiped by
     // the Engine rebuild, so without this the splash is skipped after a reset.
     ReduxService.store.dispatch(setMoneySplashSeen(false));
+    ReduxService.store.dispatch(setVbaSplashSeen(false));
   };
 
   /**

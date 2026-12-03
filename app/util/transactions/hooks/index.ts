@@ -24,6 +24,7 @@ import {
 } from '../../../selectors/smartTransactionsController';
 import {
   isNoOpQuote,
+  isPayingWithRequiredToken,
   isPayTokenSubmitReady,
 } from '../../../selectors/transactionPayController';
 import {
@@ -307,19 +308,17 @@ function validateRequiredQuote(
     throw new Error('MetaMask Pay: Cannot submit without quote');
   }
 
-  // Quotes can be empty for a direct route in the window before the
-  // controller stores the no-op quote. Allow that only when the pay config
-  // is set and no conversion is pending. A destination token is not
-  // required: withdraws with no preferred or last-used token intentionally
-  // leave paymentToken unset and default to a direct, same-token transfer
-  // (see getBestToken in useAutomaticTransactionPayToken), which never
-  // populates sourceAmounts either. A withdraw that lost its quotes or
-  // never initialised isPostQuote still cannot submit without the
-  // conversion.
+  // Allow empty quotes on a post-quote direct route only when pay config is
+  // set, no conversion is pending, and paymentToken is unset or matches the
+  // required token.
+  const isDirectPaymentToken =
+    !data?.paymentToken || isPayingWithRequiredToken(data);
+
   const isValidatedDirectRoute =
     !isQuoteRequiredType &&
-    data?.isPostQuote === true &&
-    !data.sourceAmounts?.length;
+    Boolean(data?.isPostQuote) &&
+    !data?.sourceAmounts?.length &&
+    isDirectPaymentToken;
 
   if (isValidatedDirectRoute) {
     return;
