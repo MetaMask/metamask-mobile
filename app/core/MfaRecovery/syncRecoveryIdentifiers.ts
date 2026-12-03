@@ -77,10 +77,8 @@ export async function removePasskeyFromRecovery(
 ): Promise<void> {
   const service = getMfaRecoveryService();
 
-  if (service.getStatus() === 'NotEnabled') {
-    return;
-  }
-
+  // Checked even when recovery is not set up: a failed setup can leave the
+  // passkey registered in Cubist before the vault is sealed.
   const passkey = await service.findEnrolledPasskeyIdentifier(credentialId);
   if (passkey) {
     await verifyMfa();
