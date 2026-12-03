@@ -473,7 +473,7 @@ export class MfaRecoveryService {
           );
           return recoverySecret;
         } catch (error) {
-          if (isReadFailedError(error)) {
+          if (isReadFailedError(error) || isStaleSessionError(error)) {
             identifierSessionStore.clear();
           }
           if (isStaleSessionError(error)) {
