@@ -1,4 +1,6 @@
 // PROTOTYPE-DO-NOT-MERGE
+import { renderHook } from '@testing-library/react-native';
+import { useKalshiPrototypeRuntime } from './useKalshiPrototype';
 import {
   PROTOTYPE_ERROR_CHECKLIST_COPY,
   PROTOTYPE_ERROR_PUSH_COPY,
@@ -11,6 +13,7 @@ import {
   getPrototypeErrorScreenBody,
   getPrototypeErrorStub,
   getPrototypeErrorStubLine,
+  isPrototypeErrorScenarioId,
   type PrototypeErrorScenarioId,
 } from './prototypeErrorScenarios';
 import {
@@ -356,6 +359,14 @@ describe('prototypeErrorScenarios', () => {
     expect(getPrototypeErrorStub('11', 2)).toBeUndefined();
   });
 
+  it('tells current entry ids from stale ones', () => {
+    expect(isPrototypeErrorScenarioId('08a')).toBe(true);
+    expect(isPrototypeErrorScenarioId('04')).toBe(true);
+    expect(isPrototypeErrorScenarioId('01')).toBe(false);
+    expect(isPrototypeErrorScenarioId('toString')).toBe(false);
+    expect(isPrototypeErrorScenarioId(null)).toBe(false);
+  });
+
   it('names the code on the stub', () => {
     const step = getPrototypeErrorStub('08a', 0);
     expect(step && getPrototypeErrorStubLine('08a', step.stub)).toBe(
@@ -415,6 +426,21 @@ describe('prototypeRuntime error scenarios', () => {
     activateKalshiPrototypeErrorScenario('08b');
     resetKalshiPrototype();
     expect(getKalshiPrototypeRuntime().errorScenario).toBeNull();
+  });
+
+  it('reads a stale id (from a hot reload) as no error scenario', () => {
+    activateKalshiPrototypeErrorScenario(
+      '01' as unknown as PrototypeErrorScenarioId,
+    );
+    const { result } = renderHook(() => useKalshiPrototypeRuntime());
+    expect(result.current.errorScenario).toBeNull();
+    expect(result.current.active).toBe(true);
+  });
+
+  it('keeps a current id', () => {
+    activateKalshiPrototypeErrorScenario('08a');
+    const { result } = renderHook(() => useKalshiPrototypeRuntime());
+    expect(result.current.errorScenario).toBe('08a');
   });
 
   it('is inert outside __DEV__', () => {

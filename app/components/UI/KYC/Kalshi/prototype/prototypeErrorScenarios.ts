@@ -465,6 +465,19 @@ export const PROTOTYPE_ERROR_SCENARIOS: Record<
 };
 
 /**
+ * Whether an id is a current picker entry. The runtime keeps the picked id in
+ * memory, so after a hot reload that renames entries it can hold a stale one.
+ *
+ * @param id - The stored id.
+ * @returns True for an entry in PROTOTYPE_ERROR_SCENARIOS.
+ */
+export const isPrototypeErrorScenarioId = (
+  id: string | null | undefined,
+): id is PrototypeErrorScenarioId =>
+  typeof id === 'string' &&
+  Object.prototype.hasOwnProperty.call(PROTOTYPE_ERROR_SCENARIOS, id);
+
+/**
  * The picker row's small text: every code the entry covers.
  *
  * @param id - The picker entry.
