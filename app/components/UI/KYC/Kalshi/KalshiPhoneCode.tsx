@@ -17,27 +17,34 @@ const REASON: MfaReason = {
 interface KalshiPhoneCodeProps {
   /** The number the code went to, as the user entered it. */
   phoneNumber: string;
+  /**
+   * How many codes have gone to this number. Past one, the resent notice
+   * shows, and the boxes clear, so the new code is typed fresh.
+   */
+  codesSent: number;
   /** When "Resend code" turns on again. */
   resendAvailableAt?: number;
+  /** A code is being texted, so Verify and Resend wait. */
+  isSending: boolean;
   /** Checks the code. Resolves a message to show if Kalshi refuses it. */
   onSubmit: (code: string) => Promise<string | undefined>;
-  /** Sends a new code. Resolves whether it went out. */
-  onResend: () => Promise<boolean>;
+  /** Sends a new code. The caller shows any failure and counts the send. */
+  onResend: () => Promise<void>;
   onBack: () => void;
 }
 
 /** Kalshi's phone code screen: MFA's code entry under the Kalshi logo. */
 const KalshiPhoneCode = ({
   phoneNumber,
+  codesSent,
   resendAvailableAt,
+  isSending,
   onSubmit,
   onResend,
   onBack,
 }: KalshiPhoneCodeProps) => {
   const [isVerifying, setIsVerifying] = useState(false);
-  const [isResending, setIsResending] = useState(false);
   const [refusedMessage, setRefusedMessage] = useState<string>();
-  const [resentCount, setResentCount] = useState(0);
 
   // Keep onAction stable: CodeStep resubmits when it changes on a full code.
   const latest = useRef({ onSubmit, onResend });
@@ -56,15 +63,7 @@ const KalshiPhoneCode = ({
     }
     if (action.type === 'resend') {
       setRefusedMessage(undefined);
-      setIsResending(true);
-      void latest.current
-        .onResend()
-        .then((sent) => {
-          if (sent) {
-            setResentCount((count) => count + 1);
-          }
-        })
-        .finally(() => setIsResending(false));
+      void latest.current.onResend();
     }
   }, []);
 
@@ -77,10 +76,10 @@ const KalshiPhoneCode = ({
   };
   const state: MfaFlowState = {
     step,
-    busy: isVerifying || isResending,
+    busy: isVerifying || isSending,
     resendAvailableAt,
     error: refusedMessage ? 'invalid_code' : undefined,
-    codeResent: resentCount > 0,
+    codeResent: codesSent > 1,
     progress: { current: 1, total: 1 },
   };
 
@@ -88,7 +87,7 @@ const KalshiPhoneCode = ({
     <KalshiOtpLayout onBack={onBack}>
       <CodeStep
         // A new code clears the boxes.
-        key={resentCount}
+        key={codesSent}
         step={step}
         state={state}
         reason={REASON}

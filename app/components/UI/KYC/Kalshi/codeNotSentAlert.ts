@@ -9,6 +9,9 @@ export type KalshiCodeChannel = 'email' | 'phone';
  * Sends a Kalshi code. On failure, shows a dialog whose Try again resends.
  * Never rejects.
  *
+ * Try again runs `send` again, so any state `send` sets is set then too. The
+ * caller does not get Try again's result back.
+ *
  * @param send - Resolves `false` to stop quietly, without a dialog.
  * @param channel - Where the code is going, which picks the default message.
  * @returns Whether the code went out.

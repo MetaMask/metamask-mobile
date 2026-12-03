@@ -10,8 +10,10 @@ type Props = React.ComponentProps<typeof KalshiPhoneCode>;
 
 const buildProps = (overrides: Partial<Props> = {}): Props => ({
   phoneNumber: '+1 (888) 888-8888',
+  codesSent: 1,
+  isSending: false,
   onSubmit: jest.fn().mockResolvedValue(undefined),
-  onResend: jest.fn().mockResolvedValue(true),
+  onResend: jest.fn().mockResolvedValue(undefined),
   onBack: jest.fn(),
   ...overrides,
 });
@@ -94,38 +96,29 @@ describe('KalshiPhoneCode', () => {
     expect(screen.getByTestId(MfaFlowSelectorsIDs.ERROR)).toBeOnTheScreen();
   });
 
-  it('shows the resent notice after a new code went out', async () => {
+  it('asks the parent to send a new code when Resend is pressed', () => {
     const screen = renderCode();
 
     fireEvent.press(screen.getByTestId(MfaFlowSelectorsIDs.RESEND_BUTTON));
 
-    expect(
-      await screen.findByText('We sent you a new code.'),
-    ).toBeOnTheScreen();
     expect(screen.props.onResend).toHaveBeenCalledTimes(1);
   });
 
-  it('shows no resent notice when the send did not go out', async () => {
-    const screen = renderCode({ onResend: jest.fn().mockResolvedValue(false) });
-
-    fireEvent.press(screen.getByTestId(MfaFlowSelectorsIDs.RESEND_BUTTON));
-
-    await waitFor(() => expect(screen.props.onResend).toHaveBeenCalled());
+  it('shows the resent notice once a second code has gone out', () => {
+    const screen = renderCode();
     expect(screen.queryByText('We sent you a new code.')).toBeNull();
+
+    screen.rerender(<KalshiPhoneCode {...screen.props} codesSent={2} />);
+
+    expect(screen.getByText('We sent you a new code.')).toBeOnTheScreen();
   });
 
-  it('keeps resend off while a send is in flight', async () => {
-    const screen = renderCode({
-      onResend: jest.fn(async () => new Promise<boolean>(() => undefined)),
-    });
+  it('keeps resend off while a send is in flight', () => {
+    const screen = renderCode({ isSending: true });
 
-    fireEvent.press(screen.getByTestId(MfaFlowSelectorsIDs.RESEND_BUTTON));
-
-    await waitFor(() =>
-      expect(
-        screen.getByTestId(MfaFlowSelectorsIDs.RESEND_BUTTON),
-      ).toBeDisabled(),
-    );
+    expect(
+      screen.getByTestId(MfaFlowSelectorsIDs.RESEND_BUTTON),
+    ).toBeDisabled();
   });
 
   describe('resend cooldown', () => {

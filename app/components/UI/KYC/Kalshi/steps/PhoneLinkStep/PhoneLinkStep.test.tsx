@@ -261,6 +261,55 @@ describe('PhoneLinkStep', () => {
       expect(screen.queryByText('We sent you a new code.')).toBeNull();
       expect(screen.getByText(CODE_COPY)).toBeOnTheScreen();
     });
+
+    it('reads the step again instead of showing the dialog when the session moved on', async () => {
+      const screen = await reachResend();
+      flow.sendPhoneOtp.mockRejectedValueOnce(
+        new KycApiError(409, 'moved', 'session_not_in_email_verification'),
+      );
+
+      await act(async () => {
+        fireEvent.press(screen.getByTestId(MfaFlowSelectorsIDs.RESEND_BUTTON));
+      });
+
+      expect(flow.refreshStep).toHaveBeenCalledWith({ vendor: 'kalshi' });
+      expect(Alert.alert).not.toHaveBeenCalled();
+      expect(screen.queryByText('We sent you a new code.')).toBeNull();
+    });
+
+    it('shows the new code notice when Try again sends it after a failed resend', async () => {
+      const screen = await reachResend();
+      flow.sendPhoneOtp.mockRejectedValueOnce(new Error('down'));
+      await act(async () => {
+        fireEvent.press(screen.getByTestId(MfaFlowSelectorsIDs.RESEND_BUTTON));
+      });
+
+      await act(async () => {
+        dialogButtons()
+          .find(({ text }) => text === 'Try again')
+          ?.onPress?.();
+      });
+
+      expect(flow.sendPhoneOtp).toHaveBeenCalledTimes(3);
+      expect(screen.getByText('We sent you a new code.')).toBeOnTheScreen();
+    });
+  });
+
+  it('keeps Send code locked while Try again is still sending', async () => {
+    flow.sendPhoneOtp.mockRejectedValueOnce(new Error('down'));
+    const screen = render();
+    typePhone(screen, '8888888888');
+    await sendCode(screen);
+    flow.sendPhoneOtp.mockReturnValueOnce(new Promise(() => undefined));
+
+    await act(async () => {
+      dialogButtons()
+        .find(({ text }) => text === 'Try again')
+        ?.onPress?.();
+    });
+    await sendCode(screen);
+
+    expect(flow.sendPhoneOtp).toHaveBeenCalledTimes(2);
   });
 
   it('goes back to the number from the code screen, to use another one', async () => {

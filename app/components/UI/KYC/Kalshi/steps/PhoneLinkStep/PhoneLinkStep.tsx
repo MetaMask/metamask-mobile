@@ -53,74 +53,73 @@ const PhoneLinkStep = ({ onBack }: PhoneLinkStepProps) => {
   const { VendorOnboardingController } = Engine.context;
   const [sent, setSent] = useState<SentCode>();
   const [resendAvailableAt, setResendAvailableAt] = useState<number>();
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  // Codes that have gone to the number on the code screen. Back resets it.
+  const [codesSent, setCodesSent] = useState(0);
+  // True while a code is being texted, Try again included, so nothing is
+  // sent twice.
+  const [isSending, setIsSending] = useState(false);
   const [refusal, setRefusal] = useState<string>();
 
   /**
-   * Texts a code, and holds "Resend code" back once it is out.
+   * Texts a code to the number, with the retry dialog if it fails. Try again
+   * runs this again, so the lock, the count and the cooldown are set on every
+   * attempt, not only the first.
+   *
+   * A refusal Kalshi can explain goes to `onRefusal` when there is one, and
+   * to the dialog otherwise. A session that has moved on is read again.
    *
    * @param phoneNumber - The number to text, in E.164 format.
+   * @param onRefusal - Shows what Kalshi refused the number for.
+   * @param onSent - Runs once a code has gone out.
+   * @returns Whether the code went out.
    */
-  const deliverCode = async (phoneNumber: string): Promise<void> => {
-    try {
-      await VendorOnboardingController.sendPhoneOtp({
-        vendor: KALSHI_VENDOR,
-        phoneNumber,
-      });
-    } catch (caught) {
-      logKalshiError(caught);
-      throw caught;
-    }
-    setResendAvailableAt(Date.now() + KALSHI_RESEND_COOLDOWN_MS);
-  };
+  const sendCode = (
+    phoneNumber: string,
+    onRefusal?: (message: string) => void,
+    onSent?: () => void,
+  ): Promise<boolean> =>
+    sendCodeWithRetryDialog(async () => {
+      setIsSending(true);
+      try {
+        await VendorOnboardingController.sendPhoneOtp({
+          vendor: KALSHI_VENDOR,
+          phoneNumber,
+        });
+      } catch (caught) {
+        logKalshiError(caught);
+        if (shouldRefreshAfter(caught)) {
+          await refreshKalshiStep();
+          return false;
+        }
+        const message = describeKalshiError(caught);
+        if (message === undefined || onRefusal === undefined) {
+          throw caught;
+        }
+        onRefusal(message);
+        return false;
+      } finally {
+        setIsSending(false);
+      }
+      setResendAvailableAt(Date.now() + KALSHI_RESEND_COOLDOWN_MS);
+      setCodesSent((count) => count + 1);
+      onSent?.();
+      return true;
+    }, 'phone');
 
   /**
-   * Texts the first code. A refusal that says something to the user shows
-   * under the number; any other failure gets the retry dialog.
+   * Texts the first code. A refusal shows under the number.
    *
    * @param phone - The valid number the user entered.
    */
   const sendFirstCode = async (phone: PhoneNumberValue): Promise<void> => {
-    setIsSubmitting(true);
     setRefusal(undefined);
-    try {
-      await sendCodeWithRetryDialog(async () => {
-        try {
-          await deliverCode(phone.e164);
-        } catch (caught) {
-          if (shouldRefreshAfter(caught)) {
-            await refreshKalshiStep();
-            return false;
-          }
-          const message = describeKalshiError(caught);
-          if (message === undefined) {
-            throw caught;
-          }
-          setRefusal(message);
-          return false;
-        }
-        setSent({
-          phoneNumber: phone.e164,
-          displayNumber: formatDisplayNumber(phone),
-        });
-        return true;
-      }, 'phone');
-    } finally {
-      setIsSubmitting(false);
-    }
+    await sendCode(phone.e164, setRefusal, () =>
+      setSent({
+        phoneNumber: phone.e164,
+        displayNumber: formatDisplayNumber(phone),
+      }),
+    );
   };
-
-  /**
-   * Texts the same number a new code, with the retry dialog if it fails.
-   *
-   * @param phoneNumber - The number the first code went to.
-   * @returns Whether the code went out.
-   */
-  const resendCode = async (phoneNumber: string): Promise<boolean> =>
-    sendCodeWithRetryDialog(async () => {
-      await deliverCode(phoneNumber);
-      return true;
-    }, 'phone');
 
   /**
    * Checks the code. The step it ends on is saved, so the router shows the
@@ -149,15 +148,22 @@ const PhoneLinkStep = ({ onBack }: PhoneLinkStepProps) => {
   return sent ? (
     <KalshiPhoneCode
       phoneNumber={sent.displayNumber}
+      codesSent={codesSent}
       resendAvailableAt={resendAvailableAt}
+      isSending={isSending}
       onSubmit={verifyCode}
-      onResend={async () => resendCode(sent.phoneNumber)}
-      onBack={() => setSent(undefined)}
+      onResend={async () => {
+        await sendCode(sent.phoneNumber);
+      }}
+      onBack={() => {
+        setCodesSent(0);
+        setSent(undefined);
+      }}
     />
   ) : (
     <KalshiPhoneEntry
       onSubmit={sendFirstCode}
-      isSubmitting={isSubmitting}
+      isSubmitting={isSending}
       error={refusal}
       onBack={onBack}
     />
