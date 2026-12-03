@@ -2180,6 +2180,171 @@ describe('Trace', () => {
       });
       expect(spanEndMock).toHaveBeenCalledTimes(1);
     });
+
+    it('reconnects buffered manual child spans to their buffered parent via parentTraceName', async () => {
+      const parentSpan = {
+        end: jest.fn(),
+        setStatus: jest.fn(),
+        setAttribute: jest.fn(),
+      } as unknown as Span;
+      const childSpan = {
+        end: jest.fn(),
+        setStatus: jest.fn(),
+        setAttribute: jest.fn(),
+      } as unknown as Span;
+      startSpanManualMock
+        .mockImplementationOnce((_, fn) => fn(parentSpan, () => undefined))
+        .mockImplementationOnce((_, fn) => fn(childSpan, () => undefined));
+
+      trace({ name: TraceName.UIStartup, op: TraceOperation.UIStartup });
+      trace({
+        name: TraceName.StoreInit,
+        parentContext: undefined,
+        parentTraceName: TraceName.UIStartup,
+        op: TraceOperation.StoreInit,
+      });
+      endTrace({ name: TraceName.StoreInit });
+      endTrace({ name: TraceName.UIStartup });
+
+      updateCachedConsent(true);
+      await flushBufferedTraces();
+
+      expect(startSpanManualMock).toHaveBeenCalledTimes(2);
+      expect(startSpanManualMock).toHaveBeenNthCalledWith(
+        1,
+        expect.objectContaining({
+          name: TraceName.UIStartup,
+          parentSpan: null,
+        }),
+        expect.any(Function),
+      );
+      expect(startSpanManualMock).toHaveBeenNthCalledWith(
+        2,
+        expect.objectContaining({
+          name: TraceName.StoreInit,
+          parentSpan,
+        }),
+        expect.any(Function),
+      );
+    });
+
+    it('reconnects buffered callback child spans to their buffered parent via parentTraceName', async () => {
+      const parentSpan = {
+        end: jest.fn(),
+        setStatus: jest.fn(),
+        setAttribute: jest.fn(),
+      } as unknown as Span;
+      const childSpan = {
+        end: jest.fn(),
+        setStatus: jest.fn(),
+        setAttribute: jest.fn(),
+      } as unknown as Span;
+      startSpanManualMock
+        .mockImplementationOnce((_, fn) => fn(parentSpan, () => undefined))
+        .mockImplementationOnce((_, fn) => fn(childSpan, () => undefined));
+
+      trace({ name: TraceName.UIStartup, op: TraceOperation.UIStartup });
+      const result = trace(
+        {
+          name: TraceName.NestedTest1,
+          parentContext: undefined,
+          parentTraceName: TraceName.UIStartup,
+        },
+        () => 'ok',
+      );
+      endTrace({ name: TraceName.UIStartup });
+
+      expect(result).toBe('ok');
+
+      updateCachedConsent(true);
+      await flushBufferedTraces();
+
+      expect(startSpanManualMock).toHaveBeenNthCalledWith(
+        2,
+        expect.objectContaining({
+          name: TraceName.NestedTest1,
+          parentSpan,
+        }),
+        expect.any(Function),
+      );
+    });
+
+    it('reconnects buffered child spans to an already-active parent trace via parentTraceName', async () => {
+      const parentSpan = {
+        end: jest.fn(),
+        setStatus: jest.fn(),
+        setAttribute: jest.fn(),
+      } as unknown as Span;
+      const childSpan = {
+        end: jest.fn(),
+        setStatus: jest.fn(),
+        setAttribute: jest.fn(),
+      } as unknown as Span;
+      startSpanManualMock
+        .mockImplementationOnce((_, fn) => fn(parentSpan, () => undefined))
+        .mockImplementationOnce((_, fn) => fn(childSpan, () => undefined));
+
+      updateCachedConsent(true);
+      trace({ name: TraceName.UIStartup, op: TraceOperation.UIStartup });
+
+      updateCachedConsent(false);
+      trace({
+        name: TraceName.StoreInit,
+        parentContext: undefined,
+        parentTraceName: TraceName.UIStartup,
+      });
+      endTrace({ name: TraceName.StoreInit });
+
+      updateCachedConsent(true);
+      await flushBufferedTraces();
+
+      expect(startSpanManualMock).toHaveBeenNthCalledWith(
+        2,
+        expect.objectContaining({
+          name: TraceName.StoreInit,
+          parentSpan,
+        }),
+        expect.any(Function),
+      );
+      endTrace({ name: TraceName.UIStartup });
+    });
+
+    it('falls back to parentContext._name when buffering without explicit parentTraceName', async () => {
+      const parentSpan = {
+        _name: TraceName.UIStartup,
+        end: jest.fn(),
+        setStatus: jest.fn(),
+        setAttribute: jest.fn(),
+      } as unknown as Span;
+      const childSpan = {
+        end: jest.fn(),
+        setStatus: jest.fn(),
+        setAttribute: jest.fn(),
+      } as unknown as Span;
+      startSpanManualMock
+        .mockImplementationOnce((_, fn) => fn(parentSpan, () => undefined))
+        .mockImplementationOnce((_, fn) => fn(childSpan, () => undefined));
+
+      trace({ name: TraceName.UIStartup, op: TraceOperation.UIStartup });
+      trace({
+        name: TraceName.StoreInit,
+        parentContext: parentSpan,
+      });
+      endTrace({ name: TraceName.StoreInit });
+      endTrace({ name: TraceName.UIStartup });
+
+      updateCachedConsent(true);
+      await flushBufferedTraces();
+
+      expect(startSpanManualMock).toHaveBeenNthCalledWith(
+        2,
+        expect.objectContaining({
+          name: TraceName.StoreInit,
+          parentSpan,
+        }),
+        expect.any(Function),
+      );
+    });
   });
 
   describe('performance timeline', () => {

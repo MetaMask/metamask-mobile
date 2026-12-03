@@ -1,3 +1,5 @@
+import type { Identifier } from '@metamask/mfa-recovery-controller';
+
 /** Error raised by the MFA recovery integration. */
 export class MfaRecoveryControllerError extends Error {
   readonly code: string;
@@ -6,6 +8,20 @@ export class MfaRecoveryControllerError extends Error {
     super(message);
     this.name = 'MfaRecoveryControllerError';
     this.code = code;
+  }
+}
+
+/** Auth approved no identifier of the requested type for this profile. */
+export class IdentifierNotApprovedError extends MfaRecoveryControllerError {
+  readonly identifierType: Identifier['type'];
+
+  constructor(identifierType: Identifier['type']) {
+    super(
+      `Auth has no approved ${identifierType} identifier for this profile`,
+      'identifier_not_approved',
+    );
+    this.name = 'IdentifierNotApprovedError';
+    this.identifierType = identifierType;
   }
 }
 
