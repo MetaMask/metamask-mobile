@@ -45,6 +45,7 @@ import type {
 } from '../../types';
 import { TraceName } from '../../../../../util/trace';
 import { DepositStatusLine } from '../../components/DepositStatusLine';
+import { KalshiUserDebugPanel } from '../../components/KalshiUserDebugPanel';
 import { KalshiWalletActivationCard } from '../../walletActivation';
 import { BalanceSummary } from './internal/BalanceSummary';
 import { FeedPreviewSection } from './internal/FeedPreviewSection';
@@ -552,6 +553,7 @@ const PredictHomeView = ({
             visibleKeys={visibleKeys}
             onSectionLayout={onSectionLayout}
           />
+          <KalshiUserDebugPanel />
         </Box>
       </Reanimated.ScrollView>
     </Box>
