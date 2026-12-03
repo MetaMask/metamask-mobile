@@ -231,16 +231,16 @@ const MoneyBalanceSummary = ({
         testID={MoneyBalanceSummaryTestIds.CONTAINER}
         // TitleHub hardcodes gap-1. gap-0 is listed after it so the amount's
         // 24px margin is the only space under the title.
-        twClassName="px-4 pb-3 gap-0"
+        className="gap-0 px-4 pb-3"
         title={strings('money.title')}
         titleProps={{ testID: MoneyBalanceSummaryTestIds.TITLE }}
         amount={renderBalanceSlot()}
         amountWrapperProps={{
-          twClassName: 'mt-6',
+          className: 'mt-6',
           testID: MoneyBalanceSummaryTestIds.AMOUNT,
         }}
         bottomLabel={apyLabel}
-        bottomLabelWrapperProps={{ twClassName: 'mt-1' }}
+        bottomLabelWrapperProps={{ className: 'mt-1' }}
       />
     );
   }

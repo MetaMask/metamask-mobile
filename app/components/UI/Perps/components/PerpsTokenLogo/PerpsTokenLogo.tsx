@@ -115,7 +115,8 @@ const PerpsTokenLogo: React.FC<PerpsTokenLogoProps> = ({
         showFallback && testID ? { testID: `${testID}-fallback` } : undefined
       }
       testID={testID}
-      twClassName={`w-[${size}px] h-[${size}px]`}
+      // eslint-disable-next-line tailwindcss/no-custom-classname
+      className={`w-[${size}px] h-[${size}px]`}
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       style={backgroundColor ? ({ backgroundColor } as any) : undefined}
     >

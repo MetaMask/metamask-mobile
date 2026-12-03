@@ -105,7 +105,7 @@ const AllocationDetails = (): React.ReactElement => {
                 width="75"
                 height={18}
                 accessible={false}
-                twClassName="ml-auto rounded-md"
+                className="ml-auto rounded-md"
               />
             ) : (
               <Text
