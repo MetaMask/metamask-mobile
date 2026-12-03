@@ -241,7 +241,6 @@ describe('SumSubStep', () => {
 
       expect(visibleText(screen)).toMatchInlineSnapshot(`
         [
-          "Back",
           "Verify your ID to keep trading",
           "Kalshi needs to confirm your identity before you can continue. It takes a few minutes.",
           " ",
@@ -301,7 +300,6 @@ describe('SumSubStep', () => {
       expect(screen.onBack).not.toHaveBeenCalled();
       expect(visibleText(screen)).toMatchInlineSnapshot(`
         [
-          "Back",
           "Verify your ID to keep trading",
           "Kalshi needs to confirm your identity before you can continue. It takes a few minutes.",
           " ",
@@ -349,7 +347,6 @@ describe('SumSubStep', () => {
       expect(screen.onBack).not.toHaveBeenCalled();
       expect(visibleText(screen)).toMatchInlineSnapshot(`
         [
-          "Back",
           "Verify your ID to keep trading",
           "Kalshi needs to confirm your identity before you can continue. It takes a few minutes.",
           " ",
@@ -385,7 +382,6 @@ describe('SumSubStep', () => {
       );
       expect(visibleText(screen)).toMatchInlineSnapshot(`
         [
-          "Back",
           "Verify your ID to keep trading",
           "Kalshi needs to confirm your identity before you can continue. It takes a few minutes.",
           " ",
