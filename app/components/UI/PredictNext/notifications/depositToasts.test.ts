@@ -1,4 +1,5 @@
-import { toast, ToastSeverity } from '@metamask/design-system-react-native';
+import { AccessibilityInfo } from 'react-native';
+import { IconColor } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../locales/i18n';
 import { ButtonVariants } from '../../../../component-library/components/Buttons/Button';
 import { IconName } from '../../../../component-library/components/Icons/Icon';
@@ -9,168 +10,237 @@ import {
   showDepositCompletedToast,
   showDepositFailedToast,
   showDepositPendingToast,
+  showDepositUnknownToast,
 } from './depositToasts';
 
-const shownToast = (showToast: jest.Mock): ToastOptions =>
-  showToast.mock.calls[0][0];
+interface MockHost {
+  showToast: jest.Mock;
+  closeToast: jest.Mock;
+}
+
+const createHost = (): MockHost => ({
+  showToast: jest.fn(),
+  closeToast: jest.fn(),
+});
+
+const shownToast = (host: MockHost): ToastOptions =>
+  host.showToast.mock.calls[0][0];
+
+const pressCloseButton = (options: ToastOptions): void => {
+  options.closeButtonOptions?.onPress?.();
+};
+
+const closeButtonMatcher = expect.objectContaining({
+  label: strings('navigation.close'),
+  variant: ButtonVariants.Link,
+});
 
 describe('depositToasts', () => {
+  let announceSpy: jest.SpyInstance;
+
   beforeEach(() => {
     jest.clearAllMocks();
+    announceSpy = jest
+      .spyOn(AccessibilityInfo, 'announceForAccessibility')
+      .mockImplementation(() => undefined);
+  });
+
+  afterEach(() => {
+    announceSpy.mockRestore();
   });
 
   describe('showDepositPendingToast', () => {
-    it('shows the adding funds title and the one minute estimate', () => {
-      const showToast = jest.fn();
+    it('shows the adding funds title without a time estimate', () => {
+      const host = createHost();
 
-      showDepositPendingToast({ showToast, onTrack: jest.fn() });
+      showDepositPendingToast({ host, onTrack: jest.fn() });
 
-      expect(showToast).toHaveBeenCalledTimes(1);
-      expect(shownToast(showToast)).toEqual(
+      expect(host.showToast).toHaveBeenCalledTimes(1);
+      expect(shownToast(host)).toEqual(
         expect.objectContaining({
           variant: ToastVariants.Icon,
           iconName: IconName.Loading,
           hasNoTimeout: false,
           labelOptions: [
-            { label: strings('predict.deposit.adding_funds'), isBold: true },
+            { label: 'Adding funds', isBold: true },
             { label: '\n', isBold: false },
-            {
-              label: strings('predict.deposit.available_in_minutes', {
-                minutes: 1,
-              }),
-              isBold: false,
-            },
+            { label: 'Your funds are on their way', isBold: false },
           ],
-        }),
-      );
-    });
-
-    it('shows a Track link button', () => {
-      const showToast = jest.fn();
-
-      showDepositPendingToast({ showToast, onTrack: jest.fn() });
-
-      expect(shownToast(showToast)).toEqual(
-        expect.objectContaining({
           closeButtonOptions: expect.objectContaining({
-            label: strings('predict.deposit.track'),
+            label: 'Track',
             variant: ButtonVariants.Link,
           }),
         }),
       );
     });
 
-    it('calls onTrack when the Track button is pressed', () => {
-      const showToast = jest.fn();
+    it('closes the toast and calls onTrack when Track is pressed', () => {
+      const host = createHost();
       const onTrack = jest.fn();
-      showDepositPendingToast({ showToast, onTrack });
-      const options = shownToast(showToast);
+      showDepositPendingToast({ host, onTrack });
 
-      if (options.variant !== ToastVariants.Icon) {
-        throw new Error('Expected an icon toast');
-      }
-      options.closeButtonOptions?.onPress?.();
+      pressCloseButton(shownToast(host));
 
+      expect(host.closeToast).toHaveBeenCalledTimes(1);
       expect(onTrack).toHaveBeenCalledTimes(1);
+    });
+
+    it('announces the status to screen readers', () => {
+      showDepositPendingToast({ host: createHost(), onTrack: jest.fn() });
+
+      expect(announceSpy).toHaveBeenCalledWith(
+        'Adding funds. Your funds are on their way',
+      );
     });
   });
 
   describe('showDepositCompletedToast', () => {
     it('shows the ready to trade title with the credited amount', () => {
-      const showToast = jest.fn();
+      const host = createHost();
 
       showDepositCompletedToast({
-        showToast,
+        host,
         amount: '25.50',
         iconColor: mockTheme.colors.success.default,
       });
 
-      expect(showToast).toHaveBeenCalledTimes(1);
-      expect(shownToast(showToast)).toEqual({
+      expect(host.showToast).toHaveBeenCalledTimes(1);
+      expect(shownToast(host)).toEqual({
         variant: ToastVariants.Icon,
         iconName: IconName.Confirmation,
         iconColor: mockTheme.colors.success.default,
         hasNoTimeout: false,
         labelOptions: [
-          { label: strings('predict.deposit.ready_to_trade'), isBold: true },
+          { label: 'Ready to trade', isBold: true },
           { label: '\n', isBold: false },
-          {
-            label: strings('predict.deposit.account_ready_description', {
-              amount: '$25.50',
-            }),
-            isBold: false,
-          },
+          { label: '$25.50 added to your balance', isBold: false },
         ],
       });
+      expect(announceSpy).toHaveBeenCalledWith(
+        'Ready to trade. $25.50 added to your balance',
+      );
     });
 
     it.each(['0', '0.00', 'not-a-number', ''])(
       'shows the account ready description without an amount for amount "%s"',
       (amount) => {
-        const showToast = jest.fn();
+        const host = createHost();
 
         showDepositCompletedToast({
-          showToast,
+          host,
           amount,
           iconColor: mockTheme.colors.success.default,
         });
 
-        expect(shownToast(showToast)).toEqual(
-          expect.objectContaining({
-            labelOptions: [
-              {
-                label: strings('predict.deposit.ready_to_trade'),
-                isBold: true,
-              },
-              { label: '\n', isBold: false },
-              {
-                label: strings('predict.deposit.account_ready'),
-                isBold: false,
-              },
-            ],
-          }),
-        );
+        expect(shownToast(host).labelOptions).toEqual([
+          { label: 'Ready to trade', isBold: true },
+          { label: '\n', isBold: false },
+          { label: 'Your account is ready', isBold: false },
+        ]);
       },
     );
   });
 
   describe('showDepositFailedToast', () => {
-    it('shows the danger toast with a Try again button when onRetry is given', () => {
-      showDepositFailedToast(jest.fn());
+    it('shows a persistent error toast with Try again and Close when onRetry is given', () => {
+      const host = createHost();
 
-      expect(toast).toHaveBeenCalledTimes(1);
-      expect(toast).toHaveBeenCalledWith({
-        title: strings('predict.deposit.error_title'),
-        description: strings('predict.deposit.error_description'),
-        severity: ToastSeverity.Danger,
-        hasNoTimeout: false,
-        showCloseButton: false,
-        actionButtonLabel: strings('predict.deposit.try_again'),
-        actionButtonOnPress: expect.any(Function),
+      showDepositFailedToast({ host, onRetry: jest.fn() });
+
+      expect(host.showToast).toHaveBeenCalledTimes(1);
+      expect(shownToast(host)).toEqual({
+        variant: ToastVariants.Icon,
+        iconName: IconName.Danger,
+        iconColor: IconColor.ErrorDefault,
+        hasNoTimeout: true,
+        labelOptions: [
+          { label: 'Something went wrong', isBold: true },
+          { label: '\n', isBold: false },
+          { label: "Your account wasn't funded", isBold: false },
+        ],
+        linkButtonOptions: {
+          label: 'Try again',
+          onPress: expect.any(Function),
+        },
+        closeButtonOptions: closeButtonMatcher,
       });
+      expect(announceSpy).toHaveBeenCalledWith(
+        "Something went wrong. Your account wasn't funded",
+      );
     });
 
-    it('calls onRetry when the Try again button is pressed', () => {
+    it('closes the toast and calls onRetry when Try again is pressed', () => {
+      const host = createHost();
       const onRetry = jest.fn();
-      showDepositFailedToast(onRetry);
-      const { actionButtonOnPress } = jest.mocked(toast).mock.calls[0][0];
+      showDepositFailedToast({ host, onRetry });
 
-      actionButtonOnPress?.({} as never);
+      shownToast(host).linkButtonOptions?.onPress();
 
+      expect(host.closeToast).toHaveBeenCalledTimes(1);
       expect(onRetry).toHaveBeenCalledTimes(1);
     });
 
-    it('shows the danger toast without a Try again button when onRetry is omitted', () => {
-      showDepositFailedToast();
+    it('shows no Try again button when onRetry is omitted', () => {
+      const host = createHost();
 
-      expect(toast).toHaveBeenCalledTimes(1);
-      expect(toast).toHaveBeenCalledWith({
-        title: strings('predict.deposit.error_title'),
-        description: strings('predict.deposit.error_description'),
-        severity: ToastSeverity.Danger,
-        hasNoTimeout: false,
-        showCloseButton: false,
+      showDepositFailedToast({ host });
+
+      expect(shownToast(host).linkButtonOptions).toBeUndefined();
+      expect(shownToast(host).closeButtonOptions).toEqual(closeButtonMatcher);
+    });
+
+    it('closes the toast when Close is pressed', () => {
+      const host = createHost();
+      showDepositFailedToast({ host });
+
+      pressCloseButton(shownToast(host));
+
+      expect(host.closeToast).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('showDepositUnknownToast', () => {
+    it('shows a persistent neutral toast with Track and Close and no retry', () => {
+      const host = createHost();
+
+      showDepositUnknownToast({ host, onTrack: jest.fn() });
+
+      expect(host.showToast).toHaveBeenCalledTimes(1);
+      expect(shownToast(host)).toEqual({
+        variant: ToastVariants.Icon,
+        iconName: IconName.Info,
+        hasNoTimeout: true,
+        labelOptions: [
+          { label: 'Deposit not confirmed yet', isBold: true },
+          { label: '\n', isBold: false },
+          { label: 'Track it before you add more funds', isBold: false },
+        ],
+        linkButtonOptions: { label: 'Track', onPress: expect.any(Function) },
+        closeButtonOptions: closeButtonMatcher,
       });
+      expect(announceSpy).toHaveBeenCalledWith(
+        'Deposit not confirmed yet. Track it before you add more funds',
+      );
+    });
+
+    it('closes the toast and calls onTrack when Track is pressed', () => {
+      const host = createHost();
+      const onTrack = jest.fn();
+      showDepositUnknownToast({ host, onTrack });
+
+      shownToast(host).linkButtonOptions?.onPress();
+
+      expect(host.closeToast).toHaveBeenCalledTimes(1);
+      expect(onTrack).toHaveBeenCalledTimes(1);
+    });
+
+    it('closes the toast when Close is pressed', () => {
+      const host = createHost();
+      showDepositUnknownToast({ host, onTrack: jest.fn() });
+
+      pressCloseButton(shownToast(host));
+
+      expect(host.closeToast).toHaveBeenCalledTimes(1);
     });
   });
 });
