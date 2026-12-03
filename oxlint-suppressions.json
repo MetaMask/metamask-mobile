@@ -14069,9 +14069,6 @@
     }
   },
   "app/components/UI/UpdateNeeded/UpdateNeeded.tsx": {
-    "typescript/no-floating-promises": {
-      "count": 1
-    },
     "typescript/no-unnecessary-boolean-literal-compare": {
       "count": 1
     },
@@ -14814,9 +14811,6 @@
     }
   },
   "app/components/Views/CashTokensFullView/CashTokensFullView.tsx": {
-    "typescript/no-floating-promises": {
-      "count": 1
-    },
     "typescript/no-misused-promises": {
       "count": 2
     },
@@ -14899,9 +14893,6 @@
   "app/components/Views/ConnectQRHardware/index.tsx": {
     "typescript/await-thenable": {
       "count": 2
-    },
-    "typescript/no-floating-promises": {
-      "count": 1
     },
     "typescript/no-misused-promises": {
       "count": 7

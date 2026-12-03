@@ -83,7 +83,9 @@ const UpdateNeeded = () => {
 
     Linking.canOpenURL(link).then(
       (supported) => {
-        supported && Linking.openURL(link);
+        if (supported) {
+          void Linking.openURL(link);
+        }
       },
       (err) => Logger.error(err, 'Unable to perform update'),
     );

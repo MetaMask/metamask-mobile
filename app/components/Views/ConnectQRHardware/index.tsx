@@ -118,7 +118,7 @@ const ConnectQRHardware = ({ navigation, route }: IConnectQRHardwareProps) => {
   }, [setQrScanRetryHandler, setTargetWalletType]);
 
   useEffect(() => {
-    KeyringController.getAccounts().then((value: string[]) => {
+    void KeyringController.getAccounts().then((value: string[]) => {
       setExistingAccounts(value);
     });
   }, [KeyringController]);
