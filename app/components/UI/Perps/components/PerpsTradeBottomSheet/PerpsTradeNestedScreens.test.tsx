@@ -1,3 +1,4 @@
+import { strings } from '../../../../../../locales/i18n';
 import React from 'react';
 import {
   act,
@@ -456,7 +457,9 @@ describe('PerpsTradeNestedScreens', () => {
         />,
       );
 
-      expect(screen.getByText('Account not supported')).toBeOnTheScreen();
+      expect(
+        screen.getByText(strings('perps.tooltips.account_not_supported.title')),
+      ).toBeOnTheScreen();
       expect(
         screen.getByText(
           "Hyperliquid multi-sig accounts aren't currently supported by MetaMask.",

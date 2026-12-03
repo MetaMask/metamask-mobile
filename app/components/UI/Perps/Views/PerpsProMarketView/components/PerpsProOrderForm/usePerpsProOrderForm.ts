@@ -128,6 +128,7 @@ import {
   formatWithSignificantDigits,
   PRICE_RANGES_MINIMAL_VIEW,
   PRICE_RANGES_UNIVERSAL,
+  formatSlippagePercent,
 } from '../../../../utils/formatUtils';
 import {
   buildPerpsOrderParams,
@@ -3008,9 +3009,9 @@ export const usePerpsProOrderForm = ({
       const maxPct = bpsToPercent(resolvedMaxSlippageBps);
       showToast(
         PerpsToastOptions.formValidation.orderForm.validationError(
-          strings('perps.slippage.exceeds_max', {
-            est: estPct.toFixed(2),
-            max: maxPct.toFixed(2),
+          strings('perps.slippage.estimate_above_cap', {
+            est: formatSlippagePercent(estPct),
+            max: formatSlippagePercent(maxPct),
           }),
         ),
       );

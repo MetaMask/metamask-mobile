@@ -518,13 +518,14 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
     [market?.symbol, selectVenue, track],
   );
 
+  const tradeOrderProviderId = orderProviderId ?? market?.providerId;
   const {
     unsupportedContentKey,
     showPrefetchedUnsupported,
     closeAccountUnsupportedModal,
   } = usePerpsAccountSupport(
     PERPS_EVENT_VALUE.SOURCE.PERP_ASSET_SCREEN,
-    market?.providerId,
+    tradeOrderProviderId,
   );
 
   // About section: fires displayed (on render) + viewed (on scroll into view)
@@ -1398,7 +1399,7 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
           asset: market.symbol,
           // Multi-provider mode routes to the selected venue; flag-off
           // keeps the route market's original venue.
-          providerId: orderProviderId ?? market.providerId,
+          providerId: tradeOrderProviderId,
           source: resolvePerpsSocialOrderSource(
             source,
             PERPS_EVENT_VALUE.SOURCE.PERP_ASSET_SCREEN,
@@ -1422,12 +1423,11 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
       navigation,
       track,
       navigateToOrder,
-      orderProviderId,
+      tradeOrderProviderId,
       source,
       source_section,
       transactionActiveAbTests,
       market?.symbol,
-      market?.providerId,
       marketData,
       chartLibrary,
       useBottomSheet,

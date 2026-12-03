@@ -7724,14 +7724,14 @@ describe('PerpsOrderView', () => {
         useTradeSheet: false,
         // The full-screen form has a slippage setting, so the copy may point
         // the user at the cap.
-        expectedCopyKey: 'perps.slippage.exceeds_max',
+        expectedCopyKey: 'perps.slippage.estimate_above_cap',
       },
       {
         surface: 'Trade sheet',
         useTradeSheet: true,
         // The Trade sheet has no slippage control (product decision), so the
         // copy must only suggest reducing the order size.
-        expectedCopyKey: 'perps.slippage.exceeds_max_reduce_size',
+        expectedCopyKey: 'perps.slippage.estimate_above_cap_reduce_size',
       },
     ])(
       'blocks placeOrder on the $surface when estimated slippage exceeds the configured cap',

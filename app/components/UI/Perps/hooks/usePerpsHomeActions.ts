@@ -1,4 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import { useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../core/NavigationService/types';
 
@@ -129,6 +135,7 @@ export const usePerpsHomeActions = (
   const { gate } = useComplianceGate(selectedAddress);
   const {
     unsupportedContentKey,
+    readContextKey,
     checkAccountSupport,
     closeAccountUnsupportedModal,
   } = usePerpsAccountSupport(
@@ -313,6 +320,7 @@ export const usePerpsHomeActions = (
   ]);
 
   /** Bind support to Core's withdrawal route and reject a live venue switch before signing. */
+  const withdrawRetry = useRef<(() => Promise<void>) | null>(null);
   const handleWithdraw = useCallback(async () => {
     // The support check is async, so a second tap would otherwise start a
     // second withdrawal while the first is still waiting on it.
@@ -344,8 +352,11 @@ export const usePerpsHomeActions = (
     });
 
     try {
+      const signingContext = readContextKey();
       const route =
         await Engine.context.PerpsController.resolveWithdrawalRoute();
+      if (!navigation.isFocused() || readContextKey() !== signingContext)
+        return;
       if (route.status !== 'resolved') {
         const routeError = new Error(route.error);
         setError(routeError);
@@ -360,12 +371,18 @@ export const usePerpsHomeActions = (
       const support = await checkAccountSupport(route.providerId, {
         bindActiveProvider: true,
       });
-      if (support !== 'supported' || !navigation.isFocused()) {
+      if (
+        support !== 'supported' ||
+        !navigation.isFocused() ||
+        readContextKey() !== signingContext
+      ) {
         return;
       }
 
       if (perpsWithdrawConfig.enabled) {
-        await withdrawWithConfirmation();
+        await withdrawWithConfirmation(async () => {
+          if (navigation.isFocused()) await withdrawRetry.current?.();
+        });
         DevLogger.log(
           '[usePerpsHomeActions] Started withdraw-to-any-token flow',
         );
@@ -415,8 +432,16 @@ export const usePerpsHomeActions = (
     onError,
     track,
     buttonLocation,
+    readContextKey,
     checkAccountSupport,
   ]);
+
+  useLayoutEffect(() => {
+    withdrawRetry.current = handleWithdraw;
+    return () => {
+      withdrawRetry.current = null;
+    };
+  }, [handleWithdraw]);
 
   const closeEligibilityModal = useCallback(() => {
     DevLogger.log('[usePerpsHomeActions] Closing eligibility modal');

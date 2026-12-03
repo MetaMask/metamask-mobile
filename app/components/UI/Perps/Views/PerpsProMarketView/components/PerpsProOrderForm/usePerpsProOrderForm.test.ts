@@ -2724,7 +2724,9 @@ describe('usePerpsProOrderForm', () => {
       form.rerender({});
       await act(async () => capturedResult);
 
-      expect(mockCheckAccountSupport).toHaveBeenCalledWith('hyperliquid');
+      expect(mockCheckAccountSupport).toHaveBeenCalledWith('hyperliquid', {
+        isRetired: expect.any(Function),
+      });
       expect(refresh).not.toHaveBeenCalled();
       expect(validationError).toHaveBeenCalledWith(
         strings('perps.order.validation.error'),
@@ -3499,7 +3501,9 @@ describe('usePerpsProOrderForm', () => {
           submission = form.result.current.onPlaceOrderPress();
         });
         await waitFor(() =>
-          expect(mockCheckAccountSupport).toHaveBeenCalledWith('hyperliquid'),
+          expect(mockCheckAccountSupport).toHaveBeenCalledWith('hyperliquid', {
+            isRetired: expect.any(Function),
+          }),
         );
         if (transition === 'unmount') {
           form.unmount();
@@ -3540,7 +3544,9 @@ describe('usePerpsProOrderForm', () => {
         submission = form.result.current.onPlaceOrderPress();
       });
       await waitFor(() =>
-        expect(mockCheckAccountSupport).toHaveBeenCalledWith('hyperliquid'),
+        expect(mockCheckAccountSupport).toHaveBeenCalledWith('hyperliquid', {
+          isRetired: expect.any(Function),
+        }),
       );
       mockSlippageReady = true;
       mockCanFillWithinSlippage = false;
@@ -3575,7 +3581,9 @@ describe('usePerpsProOrderForm', () => {
         submission = form.result.current.onPlaceOrderPress();
       });
       await waitFor(() =>
-        expect(mockCheckAccountSupport).toHaveBeenCalledWith('hyperliquid'),
+        expect(mockCheckAccountSupport).toHaveBeenCalledWith('hyperliquid', {
+          isRetired: expect.any(Function),
+        }),
       );
       scaleOptions.pending = false;
       form.rerender({});
@@ -6682,7 +6690,9 @@ describe('usePerpsProOrderForm', () => {
           submission = form.result.current.onPlaceOrderPress();
         });
         await waitFor(() =>
-          expect(mockCheckAccountSupport).toHaveBeenCalledWith('hyperliquid'),
+          expect(mockCheckAccountSupport).toHaveBeenCalledWith('hyperliquid', {
+            isRetired: expect.any(Function),
+          }),
         );
         if (transition === 'unmount') {
           form.unmount();

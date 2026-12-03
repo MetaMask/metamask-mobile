@@ -344,6 +344,7 @@ export interface PerpsFeeResolutionHarness {
 }
 
 export interface PerpsAccountSupportHarness {
+  exchangeClient: ReturnType<typeof createMockExchangeClient>;
   controller: PerpsController;
   infoClient: ReturnType<typeof createMockInfoClient>;
 }
@@ -656,6 +657,7 @@ export function buildPerpsAccountSupportHarness(): PerpsAccountSupportHarness {
 
   return {
     controller: buildHarnessController(mocks.infrastructure),
+    exchangeClient: mocks.exchangeClient,
     infoClient: mocks.infoClient,
   };
 }

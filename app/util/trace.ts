@@ -181,6 +181,7 @@ export enum TraceName {
   PerpsDeposit = 'Perps Deposit',
   PerpsWithdraw = 'Perps Withdraw',
   /** Account-support read awaited before a trade or withdrawal can continue. */
+  PerpsAccountUnsupportedView = 'Perps Account Unsupported View',
   PerpsAccountSupportCheck = 'Perps Account Support Check',
   PerpsPlaceOrder = 'Perps Place Order',
   PerpsEditOrder = 'Perps Edit Order',

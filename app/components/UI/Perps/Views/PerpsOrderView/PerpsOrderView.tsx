@@ -779,6 +779,7 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
   );
   const payTokenIdentity = payToken?.assetId ?? '';
   const {
+    readContextKey,
     checkBeforeSubmit,
     retireAttempts,
     unsupportedContentKey,
@@ -2222,6 +2223,7 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
     orderProviderId,
     executeOrder,
     updatePositionTPSL,
+    readContextKey,
     checkBeforeSubmit,
     navigateToMarketAfterOrder,
     handleDepositConfirm,

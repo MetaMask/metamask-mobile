@@ -379,28 +379,36 @@ describe('PerpsOrderView', () => {
         }),
       );
     });
+    await waitFor(() =>
+      expect(
+        Engine.context.PerpsController.clearPendingTradeConfiguration,
+      ).toHaveBeenCalledWith('ETH'),
+    );
   });
 
-  it('sets TP/SL on the route venue after a routed market order fills', async () => {
-    const placeOrder = jest.mocked(Engine.context.PerpsController.placeOrder);
-    const updatePositionTPSL = jest.mocked(
-      Engine.context.PerpsController.updatePositionTPSL,
-    );
-    // The pending take-profit belongs to the active venue (Hyperliquid); the
-    // route sends the order to Lighter, so TP/SL must follow the route.
-    const { stream } = renderPerpsOrderView({
-      overrides: {
-        engine: {
-          backgroundState: {
-            PerpsController: {
-              ...eligibleOverrides.engine.backgroundState.PerpsController,
-              tradeConfigurations: {
-                mainnet: {
-                  hyperliquid: {
-                    ETH: {
-                      pendingConfig: {
-                        takeProfitPrice: '3500',
-                        timestamp: Date.now(),
+  it.each(['same signer', 'changed signer'] as const)(
+    'binds the follow-up TP/SL to the signer and route after a market fill: %s',
+    async (scenario) => {
+      const placeOrder = jest.mocked(Engine.context.PerpsController.placeOrder);
+      const updatePositionTPSL = jest.mocked(
+        Engine.context.PerpsController.updatePositionTPSL,
+      );
+      // The pending take-profit belongs to the active venue (Hyperliquid); the
+      // route sends the order to Lighter, so TP/SL must follow the route.
+      const { store, stream } = renderPerpsOrderView({
+        overrides: {
+          engine: {
+            backgroundState: {
+              PerpsController: {
+                ...eligibleOverrides.engine.backgroundState.PerpsController,
+                tradeConfigurations: {
+                  mainnet: {
+                    hyperliquid: {
+                      ETH: {
+                        pendingConfig: {
+                          takeProfitPrice: '3500',
+                          timestamp: Date.now(),
+                        },
                       },
                     },
                   },
@@ -409,44 +417,67 @@ describe('PerpsOrderView', () => {
             },
           },
         },
-      },
-      initialParams: {
-        asset: 'ETH',
-        direction: 'long',
-        amount: '120',
-        leverage: 4,
-        providerId: 'lighter',
-      },
-      streamOverrides: {
-        account,
-        positions: [],
-        orders: [],
-        marketData: [ethMarket],
-      },
-    });
-    await waitForDeferredOrderData();
-    emitEthPrice(stream);
-    const placeOrderButton = await waitForEnabledPlaceOrderButton();
-
-    await act(async () => {
-      fireEvent.press(placeOrderButton);
-    });
-
-    await waitFor(() => {
-      expect(updatePositionTPSL).toHaveBeenCalledWith({
-        symbol: 'ETH',
-        takeProfitPrice: '3500',
-        stopLossPrice: undefined,
-        providerId: 'lighter',
+        initialParams: {
+          asset: 'ETH',
+          direction: 'long',
+          amount: '120',
+          leverage: 4,
+          providerId: 'lighter',
+        },
+        streamOverrides: {
+          account,
+          positions: [],
+          orders: [],
+          marketData: [ethMarket],
+        },
       });
-    });
-    expect(placeOrder).toHaveBeenCalledWith(
-      expect.objectContaining({ symbol: 'ETH', providerId: 'lighter' }),
-    );
-    expect(placeOrder).toHaveBeenCalledWith(
-      expect.not.objectContaining({ takeProfitPrice: '3500' }),
-    );
-  });
+      await waitForDeferredOrderData();
+      emitEthPrice(stream);
+      const placeOrderButton = await waitForEnabledPlaceOrderButton();
+
+      let fill!: () => void;
+      placeOrder.mockReturnValueOnce(
+        new Promise((resolve) => {
+          fill = () => resolve({ success: true, orderId: '42' });
+        }),
+      );
+      fireEvent.press(placeOrderButton);
+      await waitFor(() => expect(placeOrder).toHaveBeenCalledTimes(1));
+      const switcher = createAccountSwitcher(store);
+      try {
+        if (scenario === 'changed signer')
+          act(() =>
+            switcher.switchTo(
+              'second-trader',
+              '0x0000000000000000000000000000000000000002',
+            ),
+          );
+        await act(async () => fill());
+        await waitFor(() =>
+          expect(
+            Engine.context.PerpsController.clearPendingTradeConfiguration,
+          ).toHaveBeenCalledWith('ETH'),
+        );
+        if (scenario === 'changed signer')
+          expect(updatePositionTPSL).not.toHaveBeenCalled();
+        else
+          expect(updatePositionTPSL).toHaveBeenCalledWith({
+            symbol: 'ETH',
+            takeProfitPrice: '3500',
+            stopLossPrice: undefined,
+            providerId: 'lighter',
+          });
+      } finally {
+        switcher.cleanup();
+      }
+      expect(placeOrder).toHaveBeenCalledWith(
+        expect.objectContaining({ symbol: 'ETH', providerId: 'lighter' }),
+      );
+      expect(placeOrder).toHaveBeenCalledWith(
+        expect.not.objectContaining({ takeProfitPrice: '3500' }),
+      );
+    },
+  );
 
   it('blocks an unsupported full-screen order and dismisses the explanation', async () => {
     const getAccountSupport = jest.mocked(
@@ -1008,9 +1039,6 @@ describe('PerpsOrderView', () => {
     >((resolve) => {
       resolveAccountSupport = resolve;
     });
-    getAccountSupport
-      .mockResolvedValueOnce({ isSupported: true })
-      .mockReturnValueOnce(pendingAccountSupport);
     const { stream, store } = renderPerpsOrderView({
       overrides: eligibleOverrides,
       initialParams: {
@@ -1033,7 +1061,7 @@ describe('PerpsOrderView', () => {
       PerpsTradeSheetSelectorsIDs.PLACE_ORDER_BUTTON,
     );
 
-    getAccountSupport.mockClear();
+    getAccountSupport.mockClear().mockReturnValueOnce(pendingAccountSupport);
     fireEvent.press(submitButton);
     await waitFor(() => expect(getAccountSupport).toHaveBeenCalledTimes(1));
     switchPerpsSupportContext(store);
