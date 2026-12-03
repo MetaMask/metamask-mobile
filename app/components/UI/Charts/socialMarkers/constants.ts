@@ -88,3 +88,40 @@ export const EMPTY_CANDLE_AVATAR_MARKERS: CandleAvatarMarkersResult = {
   markers: [],
   byId: {},
 };
+
+// ---------------------------------------------------------------------------
+// Line chart avatar markers (see LineChartAvatarMarkers/). Sizes mirror the
+// WebView overlay constants so both charts draw the same face.
+// ---------------------------------------------------------------------------
+
+/** Avatar circle diameter (px), border ring included. */
+export const LINE_AVATAR_SIZE = 26;
+/** Buy/sell border ring width (px). */
+export const LINE_AVATAR_RING_WIDTH = 2;
+/** Count badge height / min width (px). */
+export const LINE_COUNT_BADGE_SIZE = 14;
+/** Count badge horizontal padding (px). */
+export const LINE_COUNT_BADGE_PADDING_X = 3;
+/** Approximate width (px) of one tabular digit at the badge font size. */
+export const LINE_COUNT_BADGE_CHAR_WIDTH = 5.5;
+/** Count badge label size (px). */
+export const LINE_COUNT_BADGE_FONT_SIZE = 9;
+/** How far (px) the badge sticks out past the avatar's right edge. */
+export const LINE_COUNT_BADGE_OVERHANG_RIGHT = 4;
+/** How far (px) the badge sticks out past the avatar's bottom edge. */
+export const LINE_COUNT_BADGE_OVERHANG_BOTTOM = 2;
+/** Count badge label for counts above this value is `99+`. */
+export const LINE_COUNT_BADGE_MAX = 99;
+/** Gap (px) between the line and the bottom edge of the avatar. */
+export const LINE_MARKER_GAP = 6;
+/** Smallest face center Y (px) so the face never clips the chart top. */
+export const LINE_MIN_FACE_CENTER_Y = LINE_AVATAR_SIZE / 2 + 2;
+/**
+ * Horizontal room (px) one face takes. Trades closer than this on screen are
+ * grouped into one face, so the grouping adapts to the time range and width.
+ */
+export const LINE_MARKER_SLOT_PX = LINE_AVATAR_SIZE + 2;
+/** Half the tap target (px): 44pt square around the face center. */
+export const LINE_MARKER_HIT_SLOP = 22;
+/** Max finger travel (px) that is still a tap; past it the touch scrubs. */
+export const LINE_MARKER_TAP_TOLERANCE_PX = 10;

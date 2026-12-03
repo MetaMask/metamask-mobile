@@ -5397,6 +5397,22 @@
       "progress_a11y": "Step {{current}} of {{total}}",
       "balance_loading_a11y": "Loading wallet balance"
     },
+    "home_funding_list": {
+      "title": "Add funds to get started",
+      "subtitle_prefix": "Move them into Money to earn ",
+      "subtitle_apy": "{{percentage}}% APY",
+      "subtitle_suffix": ".",
+      "subtitle_no_apy": "Move them into Money to earn APY.",
+      "receive_title": "Receive crypto",
+      "receive_subtitle": "From another wallet or exchange",
+      "most_used_badge": "Most used",
+      "receive_badge": "Most used",
+      "receive_hint": "Opens your receiving addresses",
+      "buy_title": "Buy crypto",
+      "buy_subtitle": "With a card, bank, or other method",
+      "buy_hint": "Opens buy crypto",
+      "loading_a11y": "Loading funding options"
+    },
     "add_funds": "Add funds",
     "next": "Next",
     "buy_asset": "Buy {{asset}}",
@@ -6815,7 +6831,7 @@
     ],
     "private_key_explanation": "Save it somewhere safe and secret.",
     "private_key_warning": "This is the private key for the current selected account: {{accountName}}. Never disclose this key. Anyone with your private key can fully control your account, including transferring away any of your funds.",
-    "seed_phrase_warning_explanation": "Make sure nobody is looking at your screen. MetaMask Support will never ask for this.",
+    "seed_phrase_warning_explanation": "Make sure nobody is looking at your screen. MetaMask Support will never ask for this. No website needs your Secret Recovery Phrase to sign you in.",
     "private_key_warning_explanation": "Never disclose this key. Anyone with your private key can fully control your account, including transferring away any of your funds.",
     "reveal_srp_description": "Your Secret Recovery Phrase gives full access to your wallet. Do not share it with anyone.",
     "reveal_credential_modal": [
@@ -10482,6 +10498,9 @@
       "chart_bucket_unavailable_accessibility_label": "{{date}}, unavailable",
       "add_funds": "Add funds",
       "chart_allocation_accessibility_label": "{{label}}, {{percentage}}",
+      "vault_composition": "MetaMask Money Vault",
+      "vault_composition_position_one": "{{count}} position",
+      "vault_composition_positions_other": "{{count}} positions",
       "cash_reserve": "Cash reserve",
       "markets": "Markets",
       "allocation": "Allocation",
@@ -10496,6 +10515,7 @@
       "apy_current": "Current APY",
       "apy_past": "Past APY",
       "apy_change": "{{change}}",
+      "apy_less_than_percentage": "<{{percentage}}%",
       "apy_axis_label": "{{percentage}}%",
       "apy_point_accessibility": "{{percentage}}% APY on {{date}}",
       "apy_current_accessibility": "Current APY, {{percentage}}% APY",
@@ -10761,7 +10781,8 @@
       "where_it_comes_from_title": "Where it comes from",
       "where_it_comes_from_body": "Your funds go into a DeFi vault that lends across established markets. Veda manages the vault, and Steakhouse Financial oversees its risk.",
       "paragraph_3": "When you link your MetaMask Card, purchases will be deducted from this balance.",
-      "paragraph_4": "Money account is powered by Monad."
+      "paragraph_4": "Money account is powered by Monad.",
+      "learn_more": "Learn more"
     },
     "estimated_balance_sheet": {
       "title": "Your {{depositAmount}} could grow to {{projectedAmount}}",
@@ -12206,7 +12227,7 @@
     "private_key_list": {
       "list_title": "Private keys",
       "warning_title": "Don't share your private key",
-      "warning_description": "This key grants full control of your account for the associated chain.",
+      "warning_description": "This key grants full control of your account for the associated chain. No website needs your Private Key to sign you in.",
       "learn_more": "Learn more",
       "enter_password": "Enter your password",
       "password_placeholder": "Password",

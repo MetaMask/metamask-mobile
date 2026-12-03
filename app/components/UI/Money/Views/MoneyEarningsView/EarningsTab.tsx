@@ -48,6 +48,17 @@ const EarningsTab = ({
     (!isRecord(data) || hasInvalidInterestHistoryResponse(data));
   const historicalEarningsResponse: InterestHistoryResponse | undefined =
     !hasMalformedHistory && isRecord(data) ? data : undefined;
+  const hasNeverParticipated = useMemo(
+    () =>
+      historicalEarningsResponse !== undefined &&
+      historicalEarningsResponse.ranges.length > 0 &&
+      historicalEarningsResponse.ranges.every(
+        (range) =>
+          range.availability.earnings === 'not_applicable' &&
+          range.unavailable_reasons.includes('before_user_earnings_inception'),
+      ),
+    [historicalEarningsResponse],
+  );
 
   const selectedRangeData = useMemo(
     () => getSelectedRange(historicalEarningsResponse, selectedRange),
@@ -69,13 +80,26 @@ const EarningsTab = ({
   );
   const hasUnavailableRange =
     selectedRangeData !== undefined &&
-    (selectedRangeData.availability.earnings !== 'available' ||
-      selectedRangeData.availability.usd_pricing !== 'available');
-  const hasHistoricalEarnings =
+    (selectedRangeData.availability.earnings === 'unavailable' ||
+      selectedRangeData.availability.usd_pricing === 'unavailable');
+  const hasAvailableSelectedRange =
+    selectedRangeData?.availability.earnings === 'available' &&
+    selectedRangeData.availability.usd_pricing === 'available' &&
+    Number.isFinite(selectedRangeTotalUsd);
+  const hasValidSelectedRange =
     !isLoading &&
     !isError &&
     !hasMalformedHistory &&
-    Number.isFinite(selectedRangeTotalUsd) &&
+    !hasUnavailableRange &&
+    selectedRangeData !== undefined &&
+    (hasAvailableSelectedRange || hasNeverParticipated);
+  const hasZeroEarnings =
+    hasNeverParticipated ||
+    (hasAvailableSelectedRange && selectedRangeTotalUsd === 0);
+
+  const hasHistoricalEarnings =
+    hasValidSelectedRange &&
+    !hasZeroEarnings &&
     chartPoints.some(isAvailableBucket);
 
   const handleRetry = useCallback((): void => {
@@ -103,9 +127,12 @@ const EarningsTab = ({
     >
       {isLoading ? (
         <EarningsHero isLoading />
-      ) : hasHistoricalEarnings && selectedRangeData ? (
+      ) : hasValidSelectedRange && selectedRangeData ? (
         <EarningsHero
-          totalEarnedUsd={activePoint?.amountUsd ?? selectedRangeTotalUsd}
+          totalEarnedUsd={
+            activePoint?.amountUsd ??
+            (hasNeverParticipated ? 0 : selectedRangeTotalUsd)
+          }
           periodStart={activePoint?.start ?? selectedRangeData.range_start}
           periodEndExclusive={
             activePoint?.periodEndExclusive ?? selectedRangeData.range_end
@@ -121,6 +148,7 @@ const EarningsTab = ({
         historicalEarningsResponse={historicalEarningsResponse}
         isLoading={isLoading}
         isError={isError || hasMalformedHistory || hasUnavailableRange}
+        isEmpty={hasZeroEarnings}
         onRetry={handleRetry}
         selectedRange={selectedRange}
         onRangeChange={handleRangeChange}

@@ -31,17 +31,17 @@ export interface FollowingTokenCandleAvatarMarkers {
 
 export interface UseFollowingTokenCandleAvatarMarkersOptions {
   /**
-   * Whether the candlestick chart is on screen. In line mode the markers are
-   * never drawn, so nothing is fetched or downloaded. Defaults to true.
+   * Whether a chart that draws the markers is on screen. When false nothing
+   * is fetched or downloaded. Defaults to true.
    */
   enabled?: boolean;
 }
 
 /**
- * Candlestick-chart entry point: resolves the followed-traders avatar markers
- * for a token as timestamp-anchored {@link AvatarMarker}s, gated behind the
- * Chart Social Markers flag AND Social access (the sheets a marker opens only
- * exist then), the caller's `enabled` (candle chart shown), and the asset's
+ * Chart entry point (candlestick and line): resolves the followed-traders
+ * avatar markers for a token as timestamp-anchored {@link AvatarMarker}s,
+ * gated behind the Chart Social Markers flag AND Social access (the sheets a
+ * marker opens only exist then), the caller's `enabled`, and the asset's
  * chain being one social-api serves (other chains get a 400, so no request is
  * sent — same check as `useOpenPositionForAsset`).
  *

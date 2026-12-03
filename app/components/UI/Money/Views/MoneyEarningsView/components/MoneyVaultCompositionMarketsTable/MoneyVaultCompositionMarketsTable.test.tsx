@@ -55,7 +55,7 @@ describe('MoneyVaultCompositionMarketsTable', () => {
     ).toHaveTextContent('Markets');
     expect(
       getAllByTestId(MoneyVaultCompositionMarketRowTestIds.LOADING),
-    ).toHaveLength(3);
+    ).toHaveLength(4);
   });
 
   it('filters zero allocations and preserves chart ordering', () => {
