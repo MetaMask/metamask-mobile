@@ -1,18 +1,22 @@
 import React from 'react';
+import { StyleSheet } from 'react-native';
 import { act, render, type RenderResult } from '@testing-library/react-native';
 import { RiveErrorType, type RiveError } from '@rive-app/react-native';
 import VbaModuleAnimation from './VbaModuleAnimation';
 import { VbaModuleAnimationTestIds } from './VbaModuleAnimation.testIds';
 import {
+  VBA_MODULE_ARTBOARD_HEIGHT,
   VBA_MODULE_ARTBOARD_INTRO,
   VBA_MODULE_ARTBOARD_PARALLAX,
-  VBA_MODULE_HANDOFF_FADE_MS,
-  VBA_MODULE_HANDOFF_SETTLE_MS,
-  VBA_MODULE_INTRO_DURATION_MS,
+  VBA_MODULE_ARTBOARD_WIDTH,
+  VBA_MODULE_ASPECT_RATIO,
   VBA_MODULE_INTRO_REVEAL_DELAY_MS,
 } from './vbaModuleRiveConstants';
 import { useReduceMotionState } from '../../hooks/useReduceMotion';
-import { useRiveParallaxTilt } from '../../hooks/useRiveParallaxTilt';
+import {
+  setParallaxRestPose,
+  useRiveParallaxTilt,
+} from '../../hooks/useRiveParallaxTilt';
 import { CARD_TILT_DEADZONE } from '../../utils/parallax';
 import { getHardwareTier } from '../../../../../util/deviceCapability';
 import { RIVE_LOAD_TIMEOUT_MS } from '../MoneyNextBestActionParallax/MoneyNextBestActionParallax';
@@ -31,14 +35,12 @@ jest.mock('../../../../../util/deviceCapability');
 interface MockRiveViewRecordedProps {
   testID?: string;
   artboardName?: string;
+  style?: unknown;
   onError?: (error: RiveError) => void;
 }
 const mockRiveViewProps: Record<string, MockRiveViewRecordedProps> = {};
 // Keeps the native view from resolving, so `riveViewRef` stays null.
 let mockRiveViewNeverReady = false;
-const mockDisposedViews = new Set<string>();
-// How long a tilt view mounted after a disposed one takes to be ready.
-let mockTiltReadyMs = 1;
 
 jest.mock('@rive-app/react-native', () => {
   const actual = jest.requireActual('@rive-app/react-native');
@@ -49,42 +51,12 @@ jest.mock('@rive-app/react-native', () => {
   }): React.ReactElement => {
     mockRiveViewProps[props.testID] = props;
     // The shared mock reports the view's own methods, while `useRive` holds
-    // the hook's, so report those. Like the real view, an unmounted one is
-    // disposed (its native methods stop working), `useRive` keeps pointing at
-    // it, and the next view takes a moment to be ready.
-    const hookMethods = (): { awaitViewReady: jest.Mock } =>
-      actual.getUseRiveViewMethods()[
-        props.testID === 'vba-module-animation-intro' ? 0 : 1
-      ];
-    ReactActual.useEffect(
-      () => (): void => {
-        mockDisposedViews.add(props.testID);
-        hookMethods().awaitViewReady.mockRejectedValue(
-          new TypeError('view disposed'),
-        );
-      },
-      // eslint-disable-next-line react-hooks/exhaustive-deps
-      [],
-    );
-    const report = (): void => {
-      hookMethods().awaitViewReady.mockResolvedValue(undefined);
-      mockDisposedViews.delete(props.testID);
-      props.hybridRef.f(hookMethods());
-    };
+    // the hook's, so report those.
     const hybridRef = {
       f: (node: unknown): void => {
-        if (node === null) {
-          props.hybridRef.f(null);
-        } else if (mockDisposedViews.has(props.testID)) {
-          setTimeout(
-            report,
-            props.testID === 'vba-module-animation-parallax'
-              ? mockTiltReadyMs
-              : 1,
-          );
-        } else {
-          report();
-        }
+        props.hybridRef.f(
+          node === null ? null : actual.getUseRiveViewMethods()[0],
+        );
       },
     };
     return ReactActual.createElement(actual.RiveView, { ...props, hybridRef });
@@ -104,9 +76,9 @@ jest.mock('@react-navigation/native', () => ({
 
 const mockUseReduceMotionState = jest.mocked(useReduceMotionState);
 const mockUseRiveParallaxTilt = jest.mocked(useRiveParallaxTilt);
+const mockSetParallaxRestPose = jest.mocked(setParallaxRestPose);
 
 const FALLBACK = { uri: 'fallback' };
-const HANDOFF_MS = VBA_MODULE_HANDOFF_SETTLE_MS + VBA_MODULE_HANDOFF_FADE_MS;
 
 const TILT_INSTANCE = { __tilt: true } as unknown as ReturnType<
   typeof useRiveParallaxTilt
@@ -114,14 +86,14 @@ const TILT_INSTANCE = { __tilt: true } as unknown as ReturnType<
 
 const renderAnimation = (
   mode: 'banner' | 'splash',
-  props: { playDelayMs?: number } = {},
+  props: { playDelayMs?: number; artboardScale?: number } = {},
 ): RenderResult =>
   render(<VbaModuleAnimation mode={mode} fallback={FALLBACK} {...props} />);
 
 /**
- * Advances fake time and lets the async Intro preparation finish. The Intro
- * timers are scheduled after the preparation awaits, so the first timer tick
- * is taken on its own before the rest of the time is advanced.
+ * Advances fake time and lets the async preparation finish. The reveal timer
+ * is scheduled after the preparation awaits, so the first timer tick is taken
+ * on its own before the rest of the time is advanced.
  */
 const advance = async (ms: number): Promise<void> => {
   await act(async () => {
@@ -139,6 +111,11 @@ const lastTiltOptions = ():
   return calls[calls.length - 1]?.[1];
 };
 
+const lastTiltFile = (): unknown => {
+  const calls = mockUseRiveParallaxTilt.mock.calls;
+  return calls[calls.length - 1]?.[0];
+};
+
 describe('VbaModuleAnimation', () => {
   beforeEach(() => {
     jest.clearAllMocks();
@@ -146,8 +123,6 @@ describe('VbaModuleAnimation', () => {
     jest.useFakeTimers();
     mockIsFocused = true;
     mockRiveViewNeverReady = false;
-    mockDisposedViews.clear();
-    mockTiltReadyMs = 1;
     jest.mocked(getHardwareTier).mockReturnValue('HIGH');
     Object.keys(mockRiveViewProps).forEach((key) => {
       delete mockRiveViewProps[key];
@@ -160,14 +135,30 @@ describe('VbaModuleAnimation', () => {
     jest.useRealTimers();
   });
 
-  describe('Intro', () => {
-    it('mounts the Intro artboard', () => {
-      const { getByTestId } = renderAnimation('banner');
+  describe('splash mode', () => {
+    it('mounts only the Intro artboard', async () => {
+      const { getByTestId, queryByTestId } = renderAnimation('splash');
+
+      await advance(5000);
 
       expect(getByTestId(VbaModuleAnimationTestIds.INTRO)).toBeOnTheScreen();
       expect(
         mockRiveViewProps[VbaModuleAnimationTestIds.INTRO]?.artboardName,
       ).toBe(VBA_MODULE_ARTBOARD_INTRO);
+      expect(
+        queryByTestId(VbaModuleAnimationTestIds.PARALLAX),
+      ).not.toBeOnTheScreen();
+    });
+
+    it('never loads or enables the tilt artboard', async () => {
+      renderAnimation('splash');
+
+      await advance(5000);
+
+      expect(lastTiltFile()).toBeNull();
+      expect(lastTiltOptions()).toEqual(
+        expect.objectContaining({ enabled: false }),
+      );
     });
 
     it('prepares the view, binds the instance, plays, then fires the trigger', async () => {
@@ -175,18 +166,29 @@ describe('VbaModuleAnimation', () => {
 
       await advance(0);
 
-      const [introMethods] = getUseRiveViewMethods();
-      expect(introMethods.awaitViewReady).toHaveBeenCalledTimes(1);
-      expect(introMethods.reset).toHaveBeenCalledTimes(1);
-      expect(introMethods.bindViewModelInstance).toHaveBeenCalledTimes(1);
-      expect(introMethods.play).toHaveBeenCalledTimes(1);
+      const [methods] = getUseRiveViewMethods();
+      expect(methods.awaitViewReady).toHaveBeenCalledTimes(1);
+      expect(methods.reset).toHaveBeenCalledTimes(1);
+      expect(methods.bindViewModelInstance).toHaveBeenCalledTimes(1);
+      expect(methods.play).toHaveBeenCalledTimes(1);
       expect(mockRiveTriggerPropertyFire).toHaveBeenCalledTimes(1);
-      expect(introMethods.reset.mock.invocationCallOrder[0]).toBeLessThan(
-        introMethods.bindViewModelInstance.mock.invocationCallOrder[0],
+      expect(methods.reset.mock.invocationCallOrder[0]).toBeLessThan(
+        methods.bindViewModelInstance.mock.invocationCallOrder[0],
       );
       expect(
-        introMethods.bindViewModelInstance.mock.invocationCallOrder[0],
-      ).toBeLessThan(introMethods.play.mock.invocationCallOrder[0]);
+        methods.bindViewModelInstance.mock.invocationCallOrder[0],
+      ).toBeLessThan(methods.play.mock.invocationCallOrder[0]);
+      expect(methods.play.mock.invocationCallOrder[0]).toBeLessThan(
+        mockRiveTriggerPropertyFire.mock.invocationCallOrder[0],
+      );
+    });
+
+    it('does not write the parallax rest pose', async () => {
+      renderAnimation('splash');
+
+      await advance(0);
+
+      expect(mockSetParallaxRestPose).not.toHaveBeenCalled();
     });
 
     it('keeps the Intro invisible until a few frames after the trigger', async () => {
@@ -215,95 +217,176 @@ describe('VbaModuleAnimation', () => {
 
     it('does not start while the screen is not focused', async () => {
       mockIsFocused = false;
-      renderAnimation('banner');
+      renderAnimation('splash');
 
-      await advance(VBA_MODULE_INTRO_DURATION_MS * 2);
+      await advance(5000);
 
       expect(mockRiveTriggerPropertyFire).not.toHaveBeenCalled();
-      expect(lastTiltOptions()).toEqual(
-        expect.objectContaining({ enabled: false }),
-      );
     });
-  });
 
-  describe('splash mode', () => {
-    it('keeps the Intro and never mounts or enables the tilt artboard', async () => {
-      const { getByTestId, queryByTestId } = renderAnimation('splash');
+    it('does not fire the trigger when the preparation fails', async () => {
+      renderAnimation('splash');
+      const [methods] = getUseRiveViewMethods();
+      methods.play.mockRejectedValueOnce(new Error('play failed'));
 
-      await advance(VBA_MODULE_INTRO_DURATION_MS * 3);
+      await advance(VBA_MODULE_INTRO_REVEAL_DELAY_MS);
 
-      expect(getByTestId(VbaModuleAnimationTestIds.INTRO)).toBeOnTheScreen();
-      expect(
-        queryByTestId(VbaModuleAnimationTestIds.PARALLAX),
-      ).not.toBeOnTheScreen();
-      expect(lastTiltOptions()).toEqual(
-        expect.objectContaining({ enabled: false }),
-      );
+      expect(mockRiveTriggerPropertyFire).not.toHaveBeenCalled();
+    });
+
+    it('fires the trigger again when focus returns', async () => {
+      const { rerender } = renderAnimation('splash');
+      await advance(VBA_MODULE_INTRO_REVEAL_DELAY_MS);
+      mockIsFocused = false;
+      rerender(<VbaModuleAnimation mode="splash" fallback={FALLBACK} />);
+      mockIsFocused = true;
+      rerender(<VbaModuleAnimation mode="splash" fallback={FALLBACK} />);
+
+      await advance(VBA_MODULE_INTRO_REVEAL_DELAY_MS);
+
+      expect(mockRiveTriggerPropertyFire).toHaveBeenCalledTimes(2);
     });
   });
 
   describe('banner mode', () => {
-    it('keeps tilt off and unmounted while the Intro plays', async () => {
-      const { queryByTestId } = renderAnimation('banner');
+    it('mounts only the ParallaxInteraction artboard, with no handoff', async () => {
+      const { getByTestId, queryByTestId } = renderAnimation('banner');
 
-      await advance(VBA_MODULE_INTRO_DURATION_MS - 1);
-
-      expect(
-        queryByTestId(VbaModuleAnimationTestIds.PARALLAX),
-      ).not.toBeOnTheScreen();
-      expect(lastTiltOptions()).toEqual(
-        expect.objectContaining({
-          artboardName: VBA_MODULE_ARTBOARD_PARALLAX,
-          enabled: false,
-        }),
-      );
-    });
-
-    it('mounts the tilt artboard once the Intro has played', async () => {
-      const { getByTestId } = renderAnimation('banner');
-
-      await advance(VBA_MODULE_INTRO_DURATION_MS);
+      await advance(5000);
 
       expect(getByTestId(VbaModuleAnimationTestIds.PARALLAX)).toBeOnTheScreen();
       expect(
         mockRiveViewProps[VbaModuleAnimationTestIds.PARALLAX]?.artboardName,
       ).toBe(VBA_MODULE_ARTBOARD_PARALLAX);
+      expect(
+        queryByTestId(VbaModuleAnimationTestIds.INTRO),
+      ).not.toBeOnTheScreen();
+      expect(
+        mockRiveViewProps[VbaModuleAnimationTestIds.INTRO],
+      ).toBeUndefined();
+    });
+
+    it('drives the ParallaxInteraction view model for the tilt', () => {
+      renderAnimation('banner');
+
+      expect(lastTiltFile()).not.toBeNull();
+      expect(lastTiltOptions()).toEqual(
+        expect.objectContaining({ artboardName: VBA_MODULE_ARTBOARD_PARALLAX }),
+      );
+    });
+
+    it('does not fire the intro trigger, since the artboard plays it itself', async () => {
+      renderAnimation('banner');
+
+      await advance(5000);
+
+      expect(mockRiveTriggerPropertyFire).not.toHaveBeenCalled();
+    });
+
+    it('resets, binds the instance, writes the rest pose, then plays', async () => {
+      renderAnimation('banner');
+
+      await advance(0);
+
+      const [methods] = getUseRiveViewMethods();
+      expect(methods.reset).toHaveBeenCalledTimes(1);
+      expect(methods.bindViewModelInstance).toHaveBeenCalledWith(TILT_INSTANCE);
+      expect(mockSetParallaxRestPose).toHaveBeenCalledWith(TILT_INSTANCE);
+      expect(methods.play).toHaveBeenCalledTimes(1);
+      expect(methods.reset.mock.invocationCallOrder[0]).toBeLessThan(
+        methods.bindViewModelInstance.mock.invocationCallOrder[0],
+      );
+      expect(
+        methods.bindViewModelInstance.mock.invocationCallOrder[0],
+      ).toBeLessThan(mockSetParallaxRestPose.mock.invocationCallOrder[0]);
+      expect(mockSetParallaxRestPose.mock.invocationCallOrder[0]).toBeLessThan(
+        methods.play.mock.invocationCallOrder[0],
+      );
+    });
+
+    it('keeps the tilt off until the instance is bound', async () => {
+      renderAnimation('banner');
+      expect(lastTiltOptions()).toEqual(
+        expect.objectContaining({ enabled: false }),
+      );
+
+      await advance(0);
+
       expect(lastTiltOptions()).toEqual(
         expect.objectContaining({ enabled: true }),
       );
     });
 
-    it('removes the Intro only after the tilt artboard has faded in', async () => {
-      const { getByTestId, queryByTestId } = renderAnimation('banner');
+    it('enables the tilt right after binding, without waiting for the entrance', async () => {
+      renderAnimation('banner');
 
-      await advance(VBA_MODULE_INTRO_DURATION_MS);
-      await advance(HANDOFF_MS - 1);
-      expect(getByTestId(VbaModuleAnimationTestIds.INTRO)).toBeOnTheScreen();
+      await advance(VBA_MODULE_INTRO_REVEAL_DELAY_MS);
+
+      expect(lastTiltOptions()).toEqual(
+        expect.objectContaining({ enabled: true }),
+      );
+    });
+
+    it('waits for playDelayMs before binding and tilting', async () => {
+      renderAnimation('banner', { playDelayMs: 220 });
+
+      await advance(219);
+      expect(lastTiltOptions()).toEqual(
+        expect.objectContaining({ enabled: false }),
+      );
 
       await advance(1);
-      expect(
-        queryByTestId(VbaModuleAnimationTestIds.INTRO),
-      ).not.toBeOnTheScreen();
+      expect(lastTiltOptions()).toEqual(
+        expect.objectContaining({ enabled: true }),
+      );
+    });
+
+    it('does not start or tilt while the screen is not focused', async () => {
+      mockIsFocused = false;
+      renderAnimation('banner');
+
+      await advance(5000);
+
+      const [methods] = getUseRiveViewMethods();
+      expect(methods.play).not.toHaveBeenCalled();
+      expect(lastTiltOptions()).toEqual(
+        expect.objectContaining({ enabled: false }),
+      );
+    });
+
+    it('stops the tilt sensor when focus is lost and keeps the view mounted', async () => {
+      const { getByTestId, rerender } = renderAnimation('banner');
+      await advance(VBA_MODULE_INTRO_REVEAL_DELAY_MS);
+
+      mockIsFocused = false;
+      rerender(<VbaModuleAnimation mode="banner" fallback={FALLBACK} />);
+
+      expect(lastTiltOptions()).toEqual(
+        expect.objectContaining({ enabled: false }),
+      );
       expect(getByTestId(VbaModuleAnimationTestIds.PARALLAX)).toBeOnTheScreen();
     });
 
-    it('mounts the tilt artboard again after a tilt error once focus returns', async () => {
-      const { getByTestId, rerender } = renderAnimation('banner');
-      await advance(VBA_MODULE_INTRO_DURATION_MS);
-      await act(async () => {
-        mockRiveViewProps[VbaModuleAnimationTestIds.PARALLAX]?.onError?.({
-          message: 'tilt failed',
-          type: RiveErrorType.IncorrectArtboardName,
-        });
-      });
+    it('replays the entrance and rebinds before tilting again when focus returns', async () => {
+      const { rerender } = renderAnimation('banner');
+      await advance(VBA_MODULE_INTRO_REVEAL_DELAY_MS);
       mockIsFocused = false;
       rerender(<VbaModuleAnimation mode="banner" fallback={FALLBACK} />);
       mockIsFocused = true;
       rerender(<VbaModuleAnimation mode="banner" fallback={FALLBACK} />);
+      expect(lastTiltOptions()).toEqual(
+        expect.objectContaining({ enabled: false }),
+      );
 
-      await advance(VBA_MODULE_INTRO_DURATION_MS);
+      await advance(VBA_MODULE_INTRO_REVEAL_DELAY_MS);
 
-      expect(getByTestId(VbaModuleAnimationTestIds.PARALLAX)).toBeOnTheScreen();
+      const [methods] = getUseRiveViewMethods();
+      expect(methods.reset).toHaveBeenCalledTimes(2);
+      expect(methods.bindViewModelInstance).toHaveBeenCalledTimes(2);
+      expect(methods.play).toHaveBeenCalledTimes(2);
+      expect(lastTiltOptions()).toEqual(
+        expect.objectContaining({ enabled: true }),
+      );
     });
 
     it('shapes the device tilt with the card deadzone', () => {
@@ -315,109 +398,56 @@ describe('VbaModuleAnimation', () => {
       expect(shaped).toEqual({ x: 0, y: 0 });
     });
 
-    it('keeps the tilt artboard instead of the Intro when focus is lost after the handoff', async () => {
-      const { getByTestId, queryByTestId, rerender } =
-        renderAnimation('banner');
-      await advance(VBA_MODULE_INTRO_DURATION_MS);
-      await advance(HANDOFF_MS);
+    it('never enables the tilt when the preparation fails', async () => {
+      const { getByTestId } = renderAnimation('banner');
+      const [methods] = getUseRiveViewMethods();
+      methods.play.mockRejectedValueOnce(new Error('play failed'));
 
-      mockIsFocused = false;
-      rerender(<VbaModuleAnimation mode="banner" fallback={FALLBACK} />);
-      await advance(HANDOFF_MS);
+      await advance(5000);
 
-      expect(getByTestId(VbaModuleAnimationTestIds.PARALLAX)).toBeOnTheScreen();
-      expect(
-        queryByTestId(VbaModuleAnimationTestIds.INTRO),
-      ).not.toBeOnTheScreen();
-    });
-
-    it('stops the tilt sensor when focus is lost after the handoff', async () => {
-      const { rerender } = renderAnimation('banner');
-      await advance(VBA_MODULE_INTRO_DURATION_MS);
-      await advance(HANDOFF_MS);
-
-      mockIsFocused = false;
-      rerender(<VbaModuleAnimation mode="banner" fallback={FALLBACK} />);
-
+      expect(getByTestId(VbaModuleAnimationTestIds.FALLBACK)).toBeOnTheScreen();
       expect(lastTiltOptions()).toEqual(
         expect.objectContaining({ enabled: false }),
       );
     });
 
-    describe('after the views are disposed', () => {
-      const playBannerThenSwitchTabs = async (): Promise<RenderResult> => {
-        const result = renderAnimation('banner');
-        await advance(VBA_MODULE_INTRO_DURATION_MS);
-        await advance(HANDOFF_MS);
-        mockIsFocused = false;
-        result.rerender(
-          <VbaModuleAnimation mode="banner" fallback={FALLBACK} />,
-        );
-        mockIsFocused = true;
-        result.rerender(
-          <VbaModuleAnimation mode="banner" fallback={FALLBACK} />,
-        );
-        // The remounted Intro view becomes ready a moment after it mounts.
-        await advance(1);
-        return result;
-      };
+    describe('sizing', () => {
+      it('fits the artboard aspect ratio when no height is given', () => {
+        const { getByTestId } = renderAnimation('banner');
 
-      it('replays the Intro when focus returns instead of settling on the static art', async () => {
-        const { getByTestId, queryByTestId } = await playBannerThenSwitchTabs();
-
-        await advance(VBA_MODULE_INTRO_REVEAL_DELAY_MS + 10);
-
-        expect(mockRiveTriggerPropertyFire).toHaveBeenCalledTimes(2);
-        expect(getByTestId(VbaModuleAnimationTestIds.INTRO)).toBeOnTheScreen();
         expect(
-          queryByTestId(VbaModuleAnimationTestIds.FALLBACK),
-        ).not.toBeOnTheScreen();
+          StyleSheet.flatten(
+            getByTestId(VbaModuleAnimationTestIds.CONTAINER).props.style,
+          ),
+        ).toMatchObject({ aspectRatio: VBA_MODULE_ASPECT_RATIO });
+        expect(VBA_MODULE_ASPECT_RATIO).toBeCloseTo(728 / 516);
       });
 
-      it('keeps the Intro until the remounted tilt view is ready', async () => {
-        mockTiltReadyMs = 2000;
-        const { getByTestId, queryByTestId } = await playBannerThenSwitchTabs();
+      it('draws the artboard at the given scale instead of fitting it to the box', () => {
+        renderAnimation('banner', { artboardScale: 0.5 });
 
-        await advance(VBA_MODULE_INTRO_DURATION_MS + HANDOFF_MS + 100);
-        expect(getByTestId(VbaModuleAnimationTestIds.INTRO)).toBeOnTheScreen();
-
-        await advance(mockTiltReadyMs);
-        await advance(HANDOFF_MS);
         expect(
-          queryByTestId(VbaModuleAnimationTestIds.INTRO),
-        ).not.toBeOnTheScreen();
-        expect(
-          getByTestId(VbaModuleAnimationTestIds.PARALLAX),
-        ).toBeOnTheScreen();
-      });
-    });
-
-    it('keeps the Intro on screen when the tilt artboard errors', async () => {
-      const { getByTestId, queryByTestId } = renderAnimation('banner');
-      await advance(VBA_MODULE_INTRO_DURATION_MS);
-
-      await act(async () => {
-        mockRiveViewProps[VbaModuleAnimationTestIds.PARALLAX]?.onError?.({
-          message: 'tilt failed',
-          type: RiveErrorType.IncorrectArtboardName,
+          StyleSheet.flatten(
+            mockRiveViewProps[VbaModuleAnimationTestIds.PARALLAX]?.style as
+              | object
+              | undefined,
+          ),
+        ).toMatchObject({
+          width: VBA_MODULE_ARTBOARD_WIDTH * 0.5,
+          height: VBA_MODULE_ARTBOARD_HEIGHT * 0.5,
         });
       });
-      await advance(HANDOFF_MS * 2);
-
-      expect(getByTestId(VbaModuleAnimationTestIds.INTRO)).toBeOnTheScreen();
-      expect(
-        queryByTestId(VbaModuleAnimationTestIds.PARALLAX),
-      ).not.toBeOnTheScreen();
     });
   });
 
   describe('fallbacks', () => {
     it.each(['banner', 'splash'] as const)(
       'renders only the static art in %s mode when Reduce Motion is on',
-      (mode) => {
+      async (mode) => {
         mockUseReduceMotionState.mockReturnValue(true);
 
         const { getByTestId, queryByTestId } = renderAnimation(mode);
+        await advance(5000);
 
         expect(
           getByTestId(VbaModuleAnimationTestIds.FALLBACK),
@@ -428,6 +458,10 @@ describe('VbaModuleAnimation', () => {
         expect(
           queryByTestId(VbaModuleAnimationTestIds.PARALLAX),
         ).not.toBeOnTheScreen();
+        expect(lastTiltOptions()).toEqual(
+          expect.objectContaining({ enabled: false }),
+        );
+        expect(mockSetParallaxRestPose).not.toHaveBeenCalled();
       },
     );
 
@@ -440,47 +474,17 @@ describe('VbaModuleAnimation', () => {
         queryByTestId(VbaModuleAnimationTestIds.FALLBACK),
       ).not.toBeOnTheScreen();
       expect(
-        queryByTestId(VbaModuleAnimationTestIds.INTRO),
-      ).not.toBeOnTheScreen();
-    });
-
-    it('shows the static art when the Intro preparation fails', async () => {
-      const { getByTestId, queryByTestId } = renderAnimation('banner');
-      const [introMethods] = getUseRiveViewMethods();
-      introMethods.awaitViewReady.mockRejectedValueOnce(new Error('not ready'));
-
-      await advance(VBA_MODULE_INTRO_DURATION_MS);
-
-      expect(getByTestId(VbaModuleAnimationTestIds.FALLBACK)).toBeOnTheScreen();
-      expect(
-        queryByTestId(VbaModuleAnimationTestIds.INTRO),
-      ).not.toBeOnTheScreen();
-      expect(
         queryByTestId(VbaModuleAnimationTestIds.PARALLAX),
       ).not.toBeOnTheScreen();
     });
 
-    it('does not fire the Intro trigger when the Intro preparation fails', async () => {
-      renderAnimation('splash');
-      const [introMethods] = getUseRiveViewMethods();
-      introMethods.play.mockRejectedValueOnce(new Error('play failed'));
-
-      await advance(VBA_MODULE_INTRO_REVEAL_DELAY_MS);
-
-      expect(mockRiveTriggerPropertyFire).not.toHaveBeenCalled();
-    });
-
-    it('shows the static art until the Intro draws, and again when it restarts on focus', async () => {
-      const { getByTestId, queryByTestId, rerender } =
-        renderAnimation('banner');
+    it('shows the static art until the animation draws, and again when it restarts on focus', async () => {
+      const { queryByTestId, rerender } = renderAnimation('banner');
       const fallback = (): ReturnType<typeof queryByTestId> =>
         queryByTestId(VbaModuleAnimationTestIds.FALLBACK);
       expect(fallback()).toBeOnTheScreen();
 
       await advance(VBA_MODULE_INTRO_REVEAL_DELAY_MS);
-      expect(fallback()).not.toBeOnTheScreen();
-      await advance(VBA_MODULE_INTRO_DURATION_MS + HANDOFF_MS);
-      expect(getByTestId(VbaModuleAnimationTestIds.PARALLAX)).toBeOnTheScreen();
       expect(fallback()).not.toBeOnTheScreen();
 
       mockIsFocused = false;
@@ -495,21 +499,22 @@ describe('VbaModuleAnimation', () => {
       const { getByTestId, queryByTestId } = renderAnimation('banner');
 
       await advance(RIVE_LOAD_TIMEOUT_MS - 1);
-      expect(getByTestId(VbaModuleAnimationTestIds.INTRO)).toBeOnTheScreen();
+      expect(getByTestId(VbaModuleAnimationTestIds.PARALLAX)).toBeOnTheScreen();
 
       await advance(1);
-      await advance(VBA_MODULE_INTRO_DURATION_MS * 2);
+      await advance(5000);
       expect(getByTestId(VbaModuleAnimationTestIds.FALLBACK)).toBeOnTheScreen();
       expect(
-        queryByTestId(VbaModuleAnimationTestIds.INTRO),
+        queryByTestId(VbaModuleAnimationTestIds.PARALLAX),
       ).not.toBeOnTheScreen();
-      expect(mockRiveTriggerPropertyFire).not.toHaveBeenCalled();
+      expect(lastTiltOptions()).toEqual(
+        expect.objectContaining({ enabled: false }),
+      );
     });
 
     it('does not apply the load timeout once the view is ready', async () => {
       const { getByTestId, queryByTestId } = renderAnimation('banner');
 
-      await advance(VBA_MODULE_INTRO_DURATION_MS + HANDOFF_MS);
       await advance(RIVE_LOAD_TIMEOUT_MS * 2);
 
       expect(getByTestId(VbaModuleAnimationTestIds.PARALLAX)).toBeOnTheScreen();
@@ -524,7 +529,7 @@ describe('VbaModuleAnimation', () => {
         jest.mocked(getHardwareTier).mockReturnValue('LOW');
 
         const { getByTestId, queryByTestId } = renderAnimation(mode);
-        await advance(VBA_MODULE_INTRO_DURATION_MS * 2);
+        await advance(5000);
 
         expect(
           getByTestId(VbaModuleAnimationTestIds.FALLBACK),
@@ -532,24 +537,36 @@ describe('VbaModuleAnimation', () => {
         expect(
           queryByTestId(VbaModuleAnimationTestIds.INTRO),
         ).not.toBeOnTheScreen();
+        expect(
+          queryByTestId(VbaModuleAnimationTestIds.PARALLAX),
+        ).not.toBeOnTheScreen();
         expect(mockRiveTriggerPropertyFire).not.toHaveBeenCalled();
+        expect(lastTiltOptions()).toEqual(
+          expect.objectContaining({ enabled: false }),
+        );
       },
     );
 
-    it('shows the static art when the Intro view reports an error', async () => {
-      const { getByTestId, queryByTestId } = renderAnimation('splash');
+    it.each([
+      ['banner', VbaModuleAnimationTestIds.PARALLAX],
+      ['splash', VbaModuleAnimationTestIds.INTRO],
+    ] as const)(
+      'shows the static art in %s mode when the view reports an error',
+      async (mode, viewTestId) => {
+        const { getByTestId, queryByTestId } = renderAnimation(mode);
 
-      await act(async () => {
-        mockRiveViewProps[VbaModuleAnimationTestIds.INTRO]?.onError?.({
-          message: 'boom',
-          type: RiveErrorType.MalformedFile,
+        await act(async () => {
+          mockRiveViewProps[viewTestId]?.onError?.({
+            message: 'boom',
+            type: RiveErrorType.MalformedFile,
+          });
         });
-      });
 
-      expect(getByTestId(VbaModuleAnimationTestIds.FALLBACK)).toBeOnTheScreen();
-      expect(
-        queryByTestId(VbaModuleAnimationTestIds.INTRO),
-      ).not.toBeOnTheScreen();
-    });
+        expect(
+          getByTestId(VbaModuleAnimationTestIds.FALLBACK),
+        ).toBeOnTheScreen();
+        expect(queryByTestId(viewTestId)).not.toBeOnTheScreen();
+      },
+    );
   });
 });
