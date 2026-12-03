@@ -14587,6 +14587,7 @@
       "membership_value": "Membership value",
       "payment_details": "Payment details",
       "total": "Total",
+      "total_with_original_a11y": "Was {{original}}, now {{total}}",
       "paying_with": "Paying with",
       "money_account": "MetaMask Money",
       "renews_on": "Renews on",

@@ -18,6 +18,7 @@ import {
   IconColor,
   IconName,
   IconSize,
+  SectionDivider,
   Tag,
   TagSeverity,
   Text,
@@ -51,13 +52,6 @@ import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagC
 
 // ─── Sub-components ───────────────────────────────────────────────────────────
 
-// The design uses a 40px band with the line in the middle.
-const SectionDivider = () => (
-  <Box className="-mx-4 h-10 justify-center">
-    <Box className="border-b border-border-muted" />
-  </Box>
-);
-
 interface SectionHeadingProps {
   children: string;
   testID?: string;
@@ -67,6 +61,7 @@ const SectionHeading = ({ children, testID }: SectionHeadingProps) => (
   <Text
     variant={TextVariant.HeadingMd}
     color={TextColor.TextDefault}
+    accessibilityRole="header"
     testID={testID}
     className="mb-3"
   >
@@ -375,7 +370,7 @@ const Membership = () => {
           />
         </Box>
 
-        <SectionDivider />
+        <SectionDivider className="-mx-4" />
 
         {/* ── Payment details ───────────────────────────────────────────── */}
         <Box testID={MembershipTestIds.PAYMENT_SECTION}>
@@ -407,6 +402,14 @@ const Membership = () => {
                 variant={TextVariant.BodyMd}
                 fontWeight={FontWeight.Medium}
                 color={TextColor.TextDefault}
+                accessibilityLabel={
+                  membershipDetails.totalOriginal
+                    ? strings('pro_hub.membership.total_with_original_a11y', {
+                        original: membershipDetails.totalOriginal,
+                        total: membershipDetails.total,
+                      })
+                    : undefined
+                }
               >
                 {membershipDetails.totalOriginal ? (
                   <Text
@@ -479,7 +482,7 @@ const Membership = () => {
           />
         </Box>
 
-        <SectionDivider />
+        <SectionDivider className="-mx-4" />
 
         {/* ── Manage ───────────────────────────────────────────────────────── */}
         <Box

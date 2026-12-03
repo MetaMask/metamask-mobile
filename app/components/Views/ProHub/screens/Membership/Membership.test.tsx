@@ -188,6 +188,18 @@ describe('Membership', () => {
       );
     });
 
+    it('marks every section heading as a header for screen readers', () => {
+      const { getByText } = renderMembership();
+
+      [
+        'pro_hub.membership.title',
+        'pro_hub.membership.payment_details',
+        'pro_hub.membership.manage',
+      ].forEach((key) => {
+        expect(getByText(strings(key)).props.accessibilityRole).toBe('header');
+      });
+    });
+
     it('renders the title from i18n', () => {
       const { getByTestId } = renderMembership();
 
@@ -273,6 +285,19 @@ describe('Membership', () => {
       expect(totalRow).toHaveTextContent(
         toRegex(formatSubscriptionFiat(99, 'usd')),
       );
+    });
+
+    it('labels the total for screen readers with the original and current price', () => {
+      const { getByLabelText } = renderMembership();
+
+      expect(
+        getByLabelText(
+          strings('pro_hub.membership.total_with_original_a11y', {
+            original: formatSubscriptionFiat(119.88, 'usd'),
+            total: formatSubscriptionFiat(99, 'usd'),
+          }),
+        ),
+      ).toBeOnTheScreen();
     });
 
     it('renders the savings tag on an annual plan', () => {
