@@ -14,6 +14,8 @@ import {
 import { useReduceMotionState } from '../../hooks/useReduceMotion';
 import { useRiveParallaxTilt } from '../../hooks/useRiveParallaxTilt';
 import { CARD_TILT_DEADZONE } from '../../utils/parallax';
+import { getHardwareTier } from '../../../../../util/deviceCapability';
+import { RIVE_LOAD_TIMEOUT_MS } from '../MoneyNextBestActionParallax/MoneyNextBestActionParallax';
 import {
   getUseRiveViewMethods,
   mockRiveTriggerPropertyFire,
@@ -22,6 +24,7 @@ import {
 
 jest.mock('../../hooks/useReduceMotion');
 jest.mock('../../hooks/useRiveParallaxTilt');
+jest.mock('../../../../../util/deviceCapability');
 
 // The shared Nitro mock renders RiveView as a plain View and drops its props.
 // This wrapper keeps the props of each mounted view, keyed by testID.
@@ -31,6 +34,8 @@ interface MockRiveViewRecordedProps {
   onError?: (error: RiveError) => void;
 }
 const mockRiveViewProps: Record<string, MockRiveViewRecordedProps> = {};
+// Keeps the native view from resolving, so `riveViewRef` stays null.
+let mockRiveViewNeverReady = false;
 
 jest.mock('@rive-app/react-native', () => {
   const actual = jest.requireActual('@rive-app/react-native');
@@ -39,7 +44,11 @@ jest.mock('@rive-app/react-native', () => {
     mockRiveViewProps[props.testID] = props;
     return ReactActual.createElement(actual.RiveView, props);
   };
-  return { __esModule: true, ...actual, RiveView: MockRiveView };
+  const useRive = (): ReturnType<typeof actual.useRive> => {
+    const rive = actual.useRive();
+    return mockRiveViewNeverReady ? { ...rive, riveViewRef: null } : rive;
+  };
+  return { __esModule: true, ...actual, RiveView: MockRiveView, useRive };
 });
 
 let mockIsFocused = true;
@@ -91,6 +100,8 @@ describe('VbaModuleAnimation', () => {
     __resetRiveMocks();
     jest.useFakeTimers();
     mockIsFocused = true;
+    mockRiveViewNeverReady = false;
+    jest.mocked(getHardwareTier).mockReturnValue('HIGH');
     Object.keys(mockRiveViewProps).forEach((key) => {
       delete mockRiveViewProps[key];
     });
@@ -363,6 +374,72 @@ describe('VbaModuleAnimation', () => {
 
       expect(mockRiveTriggerPropertyFire).not.toHaveBeenCalled();
     });
+
+    it('shows the static art until the Intro draws, and again when it restarts on focus', async () => {
+      const { getByTestId, queryByTestId, rerender } =
+        renderAnimation('banner');
+      const fallback = (): ReturnType<typeof queryByTestId> =>
+        queryByTestId(VbaModuleAnimationTestIds.FALLBACK);
+      expect(fallback()).toBeOnTheScreen();
+
+      await advance(VBA_MODULE_INTRO_REVEAL_DELAY_MS);
+      expect(fallback()).not.toBeOnTheScreen();
+      await advance(VBA_MODULE_INTRO_DURATION_MS + HANDOFF_MS);
+      expect(getByTestId(VbaModuleAnimationTestIds.PARALLAX)).toBeOnTheScreen();
+      expect(fallback()).not.toBeOnTheScreen();
+
+      mockIsFocused = false;
+      rerender(<VbaModuleAnimation mode="banner" fallback={FALLBACK} />);
+      mockIsFocused = true;
+      rerender(<VbaModuleAnimation mode="banner" fallback={FALLBACK} />);
+      expect(fallback()).toBeOnTheScreen();
+    });
+
+    it('settles on the static art when the native view is not ready by the load timeout', async () => {
+      mockRiveViewNeverReady = true;
+      const { getByTestId, queryByTestId } = renderAnimation('banner');
+
+      await advance(RIVE_LOAD_TIMEOUT_MS - 1);
+      expect(getByTestId(VbaModuleAnimationTestIds.INTRO)).toBeOnTheScreen();
+
+      await advance(1);
+      await advance(VBA_MODULE_INTRO_DURATION_MS * 2);
+      expect(getByTestId(VbaModuleAnimationTestIds.FALLBACK)).toBeOnTheScreen();
+      expect(
+        queryByTestId(VbaModuleAnimationTestIds.INTRO),
+      ).not.toBeOnTheScreen();
+      expect(mockRiveTriggerPropertyFire).not.toHaveBeenCalled();
+    });
+
+    it('does not apply the load timeout once the view is ready', async () => {
+      const { getByTestId, queryByTestId } = renderAnimation('banner');
+
+      await advance(VBA_MODULE_INTRO_DURATION_MS + HANDOFF_MS);
+      await advance(RIVE_LOAD_TIMEOUT_MS * 2);
+
+      expect(getByTestId(VbaModuleAnimationTestIds.PARALLAX)).toBeOnTheScreen();
+      expect(
+        queryByTestId(VbaModuleAnimationTestIds.FALLBACK),
+      ).not.toBeOnTheScreen();
+    });
+
+    it.each(['banner', 'splash'] as const)(
+      'renders only the static art in %s mode on LOW hardware',
+      async (mode) => {
+        jest.mocked(getHardwareTier).mockReturnValue('LOW');
+
+        const { getByTestId, queryByTestId } = renderAnimation(mode);
+        await advance(VBA_MODULE_INTRO_DURATION_MS * 2);
+
+        expect(
+          getByTestId(VbaModuleAnimationTestIds.FALLBACK),
+        ).toBeOnTheScreen();
+        expect(
+          queryByTestId(VbaModuleAnimationTestIds.INTRO),
+        ).not.toBeOnTheScreen();
+        expect(mockRiveTriggerPropertyFire).not.toHaveBeenCalled();
+      },
+    );
 
     it('shows the static art when the Intro view reports an error', async () => {
       const { getByTestId, queryByTestId } = renderAnimation('splash');
