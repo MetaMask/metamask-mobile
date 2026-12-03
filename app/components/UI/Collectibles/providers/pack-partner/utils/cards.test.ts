@@ -1,17 +1,33 @@
 import { PACK_PARTNER_TIMINGS } from '../constants/packPartner';
-import { PpWalletCardStruct, type PpWalletCard } from '../schemas/packPartner';
+import {
+  PpNftWonStruct,
+  PpWalletCardStruct,
+  type PpNftWon,
+  type PpWalletCard,
+} from '../schemas/packPartner';
 import { create } from '@metamask/superstruct';
-import type { PackPartnerCard } from '../types/packPartner';
+import { nftWon } from '../services/api.fixtures';
+import type {
+  OpenPackResult,
+  PackStatus,
+} from '../../../services/clients/PackPartnerApiClient';
+import type {
+  PackPartnerCard,
+  PackPartnerPackOperation,
+} from '../types/packPartner';
 import {
   buybackFromAvailability,
+  cardFromOpenPack,
+  cardFromPackStatus,
   cardFromWalletCard,
+  isBuybackBelow,
   isInBuybackWindow,
   inventoryCardFromNft,
+  normalizeNftStandard,
   sortOwnedCards,
 } from './cards';
 
 const NOW = 1_800_000_000_000;
-
 const MINT = 'MintA111111111111111111111111111111111111111';
 
 describe('inventoryCardFromNft', () => {
@@ -55,6 +71,45 @@ describe('inventoryCardFromNft', () => {
   });
 });
 
+const createOperation = (
+  overrides: Partial<PackPartnerPackOperation> = {},
+): PackPartnerPackOperation => ({
+  memo: 'cc-memo-1',
+  packCode: 'pokemon_50',
+  packName: 'Elite Pokémon Collectibles Pack',
+  price: 50,
+  priceAmount: '50000000',
+  status: 'submitted',
+  createdAt: NOW - 1000,
+  updatedAt: NOW - 1000,
+  ...overrides,
+});
+
+const createNftWon = (overrides: Partial<PpNftWon> = {}): PpNftWon => ({
+  content: {
+    files: [
+      { uri: 'https://arweave.net/front', cc_cdn: 'https://cdn/front' },
+      {
+        uri: 'https://arweave.net/back',
+        cc_cdn: 'https://cdn/back',
+        mime: 'image/jpeg',
+      },
+    ],
+    metadata: {
+      name: 'Giratina EX',
+      attributes: [
+        { trait_type: 'The Grade', value: 'GEM-MT 10' },
+        { trait_type: 'Grading Company', value: 'PSA' },
+        { trait_type: 'Insured Value', value: '37' },
+        { trait_type: 'Category', value: 'Pokemon' },
+        { trait_type: 'Year', value: '2012' },
+        { trait_type: 'Set', value: 'Plasma Blast' },
+      ],
+    },
+  },
+  ...overrides,
+});
+
 const createWalletCard = (
   overrides: Partial<PpWalletCard> = {},
 ): PpWalletCard => ({
@@ -86,6 +141,280 @@ const createCard = (
   acquiredAt: NOW - 10_000,
   buyback: { status: 'unknown' },
   ...overrides,
+});
+
+describe('normalizeNftStandard', () => {
+  it.each([
+    ['core', 'core'],
+    ['MplCoreAsset', 'core'],
+    ['PROGRAMMABLE_NFT', 'pnft'],
+    ['ProgrammableNonFungible', 'pnft'],
+    ['NonFungible', 'nft'],
+    ['cnft-core', 'cnft-core'],
+    ['CompressedCoreAsset', 'unknown'],
+    ['cnft', 'unknown'],
+    ['compressed', 'unknown'],
+    ['BubblegumV1', 'unknown'],
+    ['UNKNOWN', 'unknown'],
+    [undefined, 'unknown'],
+  ] as const)('maps %p to %s', (raw, expected) => {
+    const standard = normalizeNftStandard(raw);
+
+    expect(standard).toBe(expected);
+  });
+});
+
+describe('cardFromPackStatus', () => {
+  const DELIVERED: PackStatus = {
+    memo: 'cc-memo-1',
+    isPaid: true,
+    isDelivered: true,
+    isRefunded: false,
+    mint: MINT,
+    rarity: 'uncommon',
+    insuredValue: 80,
+  };
+
+  const deliveredPack = {
+    mint: MINT,
+    status: DELIVERED,
+    operation: createOperation(),
+    now: NOW,
+  };
+
+  it('builds the delivered card from the pack status and the operation', () => {
+    const card = cardFromPackStatus(deliveredPack);
+
+    expect(card).toStrictEqual({
+      mint: MINT,
+      name: 'Elite Pokémon Collectibles Pack',
+      insuredValue: 80,
+      rarity: 'uncommon',
+      memo: 'cc-memo-1',
+      packCode: 'pokemon_50',
+      acquiredAt: NOW,
+      buyback: { status: 'unknown' },
+    });
+  });
+
+  it('copies the purchase batch from the operation', () => {
+    const card = cardFromPackStatus({
+      ...deliveredPack,
+      operation: createOperation({ batchId: 'yolo-1' }),
+    });
+
+    expect(card.batchId).toBe('yolo-1');
+  });
+
+  it('records the confirmed Turbo payout as an automatic sale without an offer', () => {
+    const card = cardFromPackStatus({
+      ...deliveredPack,
+      status: { ...DELIVERED, automaticSale: true, buybackAmount: '42500000' },
+    });
+
+    expect(card.buyback).toStrictEqual({ status: 'unavailable' });
+    expect(card.sale).toStrictEqual({
+      status: 'completed',
+      automatic: true,
+      amount: '42500000',
+      updatedAt: NOW,
+    });
+  });
+});
+
+describe('cardFromOpenPack', () => {
+  type Award = Extract<OpenPackResult, { status: 'awarded' }>;
+  const createAward = (overrides: Partial<Award> = {}): Award => ({
+    status: 'awarded',
+    mint: MINT,
+    transactionSignature: 'sendSig',
+    nft: createNftWon(),
+    ...overrides,
+  });
+
+  it('retains the awarded compressed asset ID and cnft-core standard', () => {
+    const result = createAward({
+      nft: createNftWon({ nft_standard: 'cnft-core' }),
+    });
+
+    const card = cardFromOpenPack(result, createOperation(), NOW);
+
+    expect(card).toMatchObject({ mint: MINT, nftStandard: 'cnft-core' });
+  });
+
+  it('reads the grading certificate from the recorded award attributes', () => {
+    const result = createAward({
+      mint: nftWon.id,
+      nft: create(nftWon, PpNftWonStruct),
+    });
+
+    const card = cardFromOpenPack(result, createOperation(), NOW);
+
+    expect(card.gradingId).toBe('145822162');
+    expect(card.nftStandard).toBe('core');
+  });
+
+  it('builds the card from the awarded NFT and the operation', () => {
+    const result = createAward({
+      rarity: 'rare',
+      buybackAmount: '42500000',
+    });
+
+    const card = cardFromOpenPack(result, createOperation(), NOW);
+
+    expect(card).toStrictEqual({
+      mint: MINT,
+      name: 'Giratina EX',
+      nftStandard: 'unknown',
+      image: 'https://arweave.net/front',
+      mediumImage: 'https://cdn/front',
+      backImage: 'https://arweave.net/back',
+      mediumBackImage: 'https://cdn/back',
+      grade: 'GEM-MT 10',
+      gradingCompany: 'PSA',
+      insuredValue: 37,
+      category: 'Pokemon',
+      year: '2012',
+      set: 'Plasma Blast',
+      rarity: 'rare',
+      memo: 'cc-memo-1',
+      packCode: 'pokemon_50',
+      acquiredAt: NOW,
+      buyback: { status: 'available', amount: '42500000' },
+    });
+  });
+
+  it('copies the purchase batch from the operation', () => {
+    const result = createAward();
+
+    const card = cardFromOpenPack(
+      result,
+      createOperation({ batchId: 'yolo-1' }),
+      NOW,
+    );
+
+    expect(card.batchId).toBe('yolo-1');
+  });
+
+  it('records the confirmed Turbo payout as an automatic sale without an offer', () => {
+    const result = createAward({
+      transactionSignature: 'turbo-signature',
+      buybackAmount: '42500000',
+      automaticSale: true,
+    });
+
+    const card = cardFromOpenPack(result, createOperation(), NOW);
+
+    expect(card.buyback).toStrictEqual({ status: 'unavailable' });
+    expect(card.sale).toStrictEqual({
+      status: 'completed',
+      automatic: true,
+      amount: '42500000',
+      signature: 'turbo-signature',
+      updatedAt: NOW,
+    });
+  });
+
+  it('marks the buyback unknown without a valid amount', () => {
+    const result = createAward({
+      buybackAmount: '0',
+    });
+
+    const card = cardFromOpenPack(result, createOperation(), NOW);
+
+    expect(card.buyback).toStrictEqual({ status: 'unknown' });
+    expect(card.rarity).toBeUndefined();
+  });
+
+  it('prefers json_name and falls back to other images and insuredValue', () => {
+    const nft = createNftWon({
+      content: {
+        links: { image: 'https://links/image' },
+        metadata: {
+          name: 'Trunc…',
+          json_name: 'Full card name',
+          insuredValue: '$12.50',
+        },
+      },
+    });
+    const result = createAward({ nft });
+
+    const card = cardFromOpenPack(result, createOperation(), NOW);
+
+    expect(card.name).toBe('Full card name');
+    expect(card.image).toBe('https://links/image');
+    expect(card.insuredValue).toBe(12.5);
+    expect(card.backImage).toBeUndefined();
+  });
+
+  it.each(['video/mp4', 'application/json', undefined])(
+    'omits the second file when its MIME type is %p',
+    (mime) => {
+      const nft = createNftWon();
+      nft.content.files = [
+        { uri: 'https://cdn/front' },
+        { uri: 'https://cdn/other-file', mime },
+      ];
+      const result = createAward({ nft });
+
+      const card = cardFromOpenPack(result, createOperation(), NOW);
+
+      expect(card.backImage).toBeUndefined();
+      expect(card.mediumBackImage).toBeUndefined();
+    },
+  );
+
+  it.each([
+    [
+      { cdn_uri: 'https://cdn/back', uri: 'https://origin/back' },
+      'https://origin/back',
+    ],
+    [{ uri: 'https://origin/back' }, 'https://origin/back'],
+    [{ cc_cdn: 'https://cdn/back' }, 'https://cdn/back'],
+    [{ cdn_uri: 'https://proxy/back' }, 'https://proxy/back'],
+  ])('uses the available back image URL from %p', (file, expected) => {
+    const nft = createNftWon();
+    nft.content.files = [
+      { uri: 'https://cdn/front' },
+      { ...file, mime: 'image/jpeg' },
+    ];
+    const result = createAward({ nft });
+
+    const card = cardFromOpenPack(result, createOperation(), NOW);
+
+    expect(card.backImage).toBe(expected);
+  });
+
+  it('keeps original images separate from the recorded CDN previews', () => {
+    const result = createAward({
+      mint: nftWon.id,
+      nft: create(nftWon, PpNftWonStruct),
+    });
+
+    const card = cardFromOpenPack(result, createOperation(), NOW);
+
+    expect(card.image).toBe(nftWon.content.files[0].uri);
+    expect(card.mediumImage).toBe(nftWon.content.files[0].cc_cdn);
+    expect(card.backImage).toBe(nftWon.content.files[1].uri);
+    expect(card.mediumBackImage).toBe(nftWon.content.files[1].cc_cdn);
+  });
+
+  it('uses the proxy preview when PackPartner CDN URLs are absent', () => {
+    const nft = createNftWon();
+    nft.content.files = [
+      { uri: 'https://origin/front', cdn_uri: 'https://proxy/front' },
+      {
+        uri: 'https://origin/back',
+        cdn_uri: 'https://proxy/back',
+        mime: 'image/jpeg',
+      },
+    ];
+
+    const card = cardFromOpenPack(createAward({ nft }), createOperation(), NOW);
+
+    expect(card.mediumImage).toBe('https://proxy/front');
+    expect(card.mediumBackImage).toBe('https://proxy/back');
+  });
 });
 
 describe('cardFromWalletCard', () => {
@@ -248,6 +577,25 @@ describe('isInBuybackWindow', () => {
 
     expect(inWindow).toBe(expected);
   });
+});
+
+describe('isBuybackBelow', () => {
+  it.each([
+    ['equal', '100', '100', false],
+    ['higher', '101', '100', false],
+    ['lower', '99', '100', true],
+    ['zero', '0', '100', true],
+    ['negative', '-1', '-2', true],
+    ['missing', undefined, '100', true],
+    ['confirmed without an amount', '100', '', true],
+    ['confirmed as malformed', '100', '1.5', true],
+    ['confirmed as negative', '100', '-1', true],
+  ])(
+    'compares a %s offer with the confirmed amount',
+    (_label, amount, expectedAmount, expected) => {
+      expect(isBuybackBelow(amount, expectedAmount)).toBe(expected);
+    },
+  );
 });
 
 describe('sortOwnedCards', () => {
