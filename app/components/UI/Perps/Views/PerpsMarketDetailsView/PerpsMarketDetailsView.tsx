@@ -2471,6 +2471,10 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
           >
             <PerpsFeedScroller
               enabled={activeSocialTab === 'feed'}
+              // Keep the native refresh control. The Rive pull-to-refresh
+              // swaps the scroll container when it activates or the screen
+              // loses focus, which remounts the header (tabs and chart).
+              isActive={false}
               refreshProgressViewOffset={isScrollLaidOut ? headerInset : 0}
               scope="all"
               chains={PERPS_FEED_CHAINS}
