@@ -1086,6 +1086,15 @@ describe('PredictController', () => {
   });
 
   describe('invalidateBalanceCache', () => {
+    beforeEach(() => {
+      jest.useFakeTimers();
+      jest.setSystemTime(new Date('2024-01-01T00:00:00.000Z'));
+    });
+
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
     it('drops the cached optimistic balance case-insensitively so getBalance fetches fresh data', async () => {
       const now = Date.now();
       mockPolymarketProvider.getBalance.mockResolvedValue(420);
