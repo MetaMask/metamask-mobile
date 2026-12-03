@@ -43,8 +43,7 @@ export type MoneyMfaStatus =
   | 'sign_in_failed'
   | 'setting_up'
   | 'failed'
-  | 'enabled'
-  | 'off';
+  | 'enabled';
 
 const getReason = (presentation?: MfaReason['presentation']): MfaReason => ({
   operation: 'money.mfa.setup',
@@ -53,11 +52,6 @@ const getReason = (presentation?: MfaReason['presentation']): MfaReason => ({
 
 const getAddPasskeyReason = (): MfaReason => ({
   operation: 'money.mfa.addPasskey',
-});
-
-const getTurnOffReason = (): MfaReason => ({
-  operation: 'money.mfa.turnOff',
-  verifyDescription: strings('money.mfa.turn_off_verify_description'),
 });
 
 let activeMigration: Promise<void> | undefined;
@@ -147,12 +141,10 @@ export const useMoneyMfa = () => {
     }
   } else if (migrationStatus === 'migrating') {
     status = 'setting_up';
-  } else if (isMoneyAccountMfaEnabled) {
+  } else if (isMoneyAccountMfaEnabled || isMigrated) {
     status = 'enabled';
   } else if (isFlagEnabled && migrationStatus === 'failed') {
     status = 'failed';
-  } else if (isMigrated) {
-    status = 'off';
   } else {
     status = isFlagEnabled ? 'not_set_up' : 'unavailable';
   }
@@ -214,27 +206,6 @@ export const useMoneyMfa = () => {
       // The kit has already shown any error.
     }
   }, [activeMethods, enroll]);
-
-  const turnOff = useCallback(async () => {
-    // Turning this off needs a passkey or TOTP; email alone can't.
-    try {
-      await verifyMoneyMfa(
-        {
-          methods: MONEY_MFA_METHODS,
-          maxSessionAgeMs: 0,
-          reason: getTurnOffReason(),
-        },
-        credentials,
-      );
-    } catch {
-      return;
-    }
-    moneyMfaStore.setState({
-      isMoneyAccountMfaEnabled: false,
-      hasUnseenEnabledConfirmation: false,
-    });
-    showToast('money.mfa.toast_off');
-  }, [credentials, showToast]);
 
   const currentMpcAddress = mfaLifecycle?.identity.currentAddress;
   const signIn = useCallback(async () => {
@@ -316,7 +287,6 @@ export const useMoneyMfa = () => {
     turnOn,
     addPasskey,
     retry,
-    turnOff,
     signIn,
     isSettingUpBannerDismissed: isMigrationBannerDismissed,
     dismissSettingUpBanner,
