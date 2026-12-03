@@ -43,6 +43,7 @@ import {
   getShapeIds,
   getShapesByMarkerId,
   pushShapeId,
+  setLabelledMarkers,
   setMarkers,
   setShapesForMarkerId,
 } from './state';
@@ -61,16 +62,15 @@ const REFRESH_DEBOUNCE_MS = 150;
 let refreshDebounce: ReturnType<typeof setTimeout> | null = null;
 
 /**
- * Bar (from `data`) closest in time to `tMs`. Ties favor the earlier bar
- * — the candle the trade actually falls within. Returns null when the
- * series is empty, `tMs` is non-finite, or the nearest close is not a
- * number.
+ * Index of the bar (in `data`) closest in time to `tMs`. Ties favor the
+ * earlier bar — the candle the trade actually falls within. Returns -1 when
+ * the series is empty or `tMs` is non-finite.
  */
-export function snapMarkerToNearestBar(
+export function findNearestBarIndex(
   data: readonly OHLCVBar[],
   tMs: number,
-): { timeSec: number; close: number } | null {
-  if (!data.length || !Number.isFinite(tMs)) return null;
+): number {
+  if (!data.length || !Number.isFinite(tMs)) return -1;
 
   let lo = 0;
   let hi = data.length - 1;
@@ -85,9 +85,19 @@ export function snapMarkerToNearestBar(
     const curDiff = data[lo].time - tMs;
     if (prevDiff <= curDiff) best = lo - 1;
   }
-  const close = Number(data[best].close);
+  return best;
+}
+
+export function snapMarkerToNearestBar(
+  data: readonly OHLCVBar[],
+  tMs: number,
+): { timeSec: number; close: number } | null {
+  const index = findNearestBarIndex(data, tMs);
+  if (index < 0) return null;
+  const bar = data[index];
+  const close = Number(bar.close);
   if (!Number.isFinite(close)) return null;
-  return { timeSec: Math.floor(data[best].time / 1000), close };
+  return { timeSec: Math.floor(bar.time / 1000), close };
 }
 
 function createTradeMarkerIcon(
@@ -145,14 +155,20 @@ export function clearTradeMarkers(): void {
 }
 
 export function handleSetTradeMarkers(payload: SetTradeMarkersPayload): void {
+  const all = payload?.markers ?? [];
+  // Labelled markers (B/S pills) are drawn by ./fillPills; the rest keep the
+  // circle-on-line overlay below.
+  const labelled = all.filter((m) => m.label);
+  const circles = all.filter((m) => !m.label);
+  setLabelledMarkers(labelled);
+  setMarkers(circles.length ? circles : null);
+
   const widget = getWidget();
   if (!widget || !isChartReady()) {
-    // Not ready yet — stash the markers and place them once the widget
+    // Not ready yet — the markers are stashed and placed once the widget
     // reports ready via the ohlcvReset lifecycle event.
-    setMarkers(payload?.markers?.length ? payload.markers : null);
     return;
   }
-  setMarkers(payload?.markers?.length ? payload.markers : null);
   if (getMarkers() === null) {
     clearTradeMarkers();
     return;

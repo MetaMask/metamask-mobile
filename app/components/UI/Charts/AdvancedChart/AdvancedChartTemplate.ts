@@ -140,6 +140,8 @@ window.CONFIG = {
     lineColor: '${lineColor}',
     gridLineColor: '${features.gridLineColorOverride ? formatTradingViewCssColor(features.gridLineColorOverride) : 'transparent'}',
     errorColor: '${errorColor}',
+    successInverseColor: '${theme.colors.success.inverse}',
+    errorInverseColor: '${theme.colors.error.inverse}',
     volumeSuccessColor: '${volumeSuccessColor}',
     volumeErrorColor: '${volumeErrorColor}',
     primaryColor: '${theme.colors.primary.default}',

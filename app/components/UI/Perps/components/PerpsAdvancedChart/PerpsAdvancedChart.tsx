@@ -33,6 +33,8 @@ import { playImpact, ImpactMoment } from '../../../../../util/haptics';
 import IndicatorBar from '../../../Charts/AdvancedChart/IndicatorBar';
 import { MAPicker } from '../../../Charts/AdvancedChart/MAPickerSheet';
 import { usePerpsChartIndicators } from '../../hooks/usePerpsChartIndicators';
+import { usePerpsMarketFills } from '../../hooks/usePerpsMarketFills';
+import { getFillMarkers } from '../../utils/fillMarkers';
 import { usePerpsAdvancedChartAdapter } from '../../hooks/usePerpsAdvancedChartAdapter';
 import TradingViewChart, {
   type OhlcData,
@@ -257,6 +259,12 @@ const PerpsAdvancedChart: React.FC<PerpsAdvancedChartProps> = ({
     trackMAPickerOpened,
   } = usePerpsChartIndicators(symbol);
   const [isMAPickerOpen, setIsMAPickerOpen] = useState(false);
+  const { fills } = usePerpsMarketFills({ symbol });
+  // B/S pills for the user's fills, shown with the indicators (treatment).
+  const tradeMarkers = useMemo(
+    () => (isIndicatorsEnabled ? getFillMarkers(fills) : undefined),
+    [fills, isIndicatorsEnabled],
+  );
   const handleMAPress = (): void => {
     trackMAPickerOpened();
     if (inlineMAPicker) {
@@ -666,6 +674,7 @@ const PerpsAdvancedChart: React.FC<PerpsAdvancedChartProps> = ({
       skeletonVariant="candles"
       positionLines={positionLines}
       positionLineColors={positionLineColors}
+      tradeMarkers={tradeMarkers}
       rnBackedPagination={{ enabled: true }}
       onFetchOlderBarsRequest={handleFetchOlderBarsRequest}
       onCrosshairMove={handleCrosshairMove}
