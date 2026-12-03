@@ -716,7 +716,7 @@ const PhysicalAddress = () => {
           }
           // Top-align the box with multi-line legal copy (DS gap: Checkbox has
           // no top-align option).
-          twClassName="items-start"
+          className="items-start"
           testID="physical-address-electronic-consent-checkbox"
         />
       )}
@@ -750,7 +750,7 @@ const PhysicalAddress = () => {
           }
           // Top-align the box with multi-line legal copy (DS gap: Checkbox has
           // no top-align option).
-          twClassName="items-start"
+          className="items-start"
           testID="physical-address-coinme-terms-checkbox"
         />
       )}
@@ -796,7 +796,7 @@ const PhysicalAddress = () => {
           }
           // Top-align the box with multi-line legal copy (DS gap: Checkbox has
           // no top-align option).
-          twClassName="items-start"
+          className="items-start"
           testID="physical-address-crb-consent-checkbox"
         />
       )}
