@@ -89,7 +89,7 @@ jest.mock('../Engine', () => ({
         mockImportRemainingSecrets(...args),
     },
     KeyringController: {
-      getAccounts: async (...args: unknown[]) => mockGetAccounts(...args),
+      getAccounts: async () => mockGetAccounts(),
     },
     QrSyncProvisioningService: {
       provisionFromMetadata: (...args: unknown[]) =>
