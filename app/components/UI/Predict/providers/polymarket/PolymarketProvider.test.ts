@@ -29,6 +29,7 @@ import type { PredictFeatureFlags } from '../../types/flags';
 import {
   ACCOUNT_STATE_CACHE_TTL_MS,
   ACCOUNT_STATE_NOT_DEPLOYED_CACHE_TTL_MS,
+  normalizeFillAmount,
   PolymarketProvider,
 } from './PolymarketProvider';
 import { OrderType, SignatureType } from './types';
@@ -2154,6 +2155,89 @@ describe('PolymarketProvider', () => {
       }),
     );
   });
+
+  describe('normalizeFillAmount', () => {
+    it.each([
+      { input: '25.5', expected: '25.5' },
+      { input: ' 25.5 ', expected: '25.5' },
+      { input: '0', expected: '0' },
+      { input: '', expected: '0' },
+      { input: ' ', expected: '0' },
+      { input: '\t\n', expected: '0' },
+      { input: 'NaN', expected: '0' },
+      { input: 'abc', expected: '0' },
+      { input: '$5.00', expected: '0' },
+      { input: '1e400', expected: '0' },
+      { input: 'Infinity', expected: '0' },
+      { input: undefined, expected: '0' },
+      { input: null, expected: '0' },
+      { input: 5, expected: '0' },
+      { input: {}, expected: '0' },
+    ])('normalizes %j to $expected', ({ input, expected }) => {
+      expect(normalizeFillAmount(input)).toBe(expected);
+    });
+  });
+
+  it.each([
+    { label: 'empty string', makingAmount: '', takingAmount: '' },
+    { label: 'whitespace', makingAmount: ' ', takingAmount: '   ' },
+    {
+      label: 'undefined',
+      makingAmount: undefined,
+      takingAmount: undefined,
+    },
+    {
+      label: 'non-string numeric',
+      makingAmount: 5 as unknown as string,
+      takingAmount: 10 as unknown as string,
+    },
+  ])(
+    'normalizes $label makingAmount and takingAmount to 0 and skips optimistic position',
+    async ({ makingAmount, takingAmount }) => {
+      const provider = createProvider();
+      const preview = await previewWithWarmVersionCache(
+        provider,
+        v1MarketEvent,
+      );
+
+      (global.fetch as jest.Mock).mockResolvedValue({
+        ok: true,
+        headers: new Headers(),
+        json: jest.fn().mockResolvedValue({ data: [{}] }),
+        text: jest.fn().mockResolvedValue(JSON.stringify({ data: [] })),
+      });
+
+      mockSubmitProtocolClobOrder.mockResolvedValueOnce({
+        success: true,
+        response: {
+          success: true,
+          orderID: 'order-empty-amounts',
+          makingAmount,
+          takingAmount,
+        },
+      });
+
+      const result = await provider.placeOrder({
+        signer,
+        preview,
+      });
+
+      expect(result).toEqual({
+        success: true,
+        response: {
+          id: 'order-empty-amounts',
+          spentAmount: '0',
+          receivedAmount: '0',
+          txHashes: undefined,
+        },
+      });
+
+      const positions = await provider.getPositions({
+        address: signer.address,
+      });
+      expect(positions).toEqual([]);
+    },
+  );
 
   it('includes the membership builder code in the signed CLOB order', async () => {
     const membershipBuilderCode =

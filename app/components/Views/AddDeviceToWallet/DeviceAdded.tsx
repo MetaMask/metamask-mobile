@@ -1,4 +1,5 @@
 import React, { useEffect } from 'react';
+import { StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import {
@@ -18,9 +19,20 @@ import Animated, {
 } from 'react-native-reanimated';
 import { strings } from '../../../../locales/i18n';
 import { useTheme } from '../../../util/theme';
+import HeaderStandardGlass from '../../../component-library/components-temp/HeaderStandardGlass';
 
 const LOADER_SIZE = 48;
 const LOADER_BORDER_WIDTH = 4;
+
+const styles = StyleSheet.create({
+  content: {
+    transform: [{ translateY: -32 }],
+  },
+});
+
+interface DeviceAddedProps {
+  onCancel: () => void;
+}
 
 const DeviceAddedLoader = () => {
   const tw = useTailwind();
@@ -62,12 +74,30 @@ const DeviceAddedLoader = () => {
   );
 };
 
-const DeviceAdded = () => {
+const DeviceAdded = ({ onCancel }: DeviceAddedProps): React.ReactElement => {
   const tw = useTailwind();
 
   return (
-    <SafeAreaView style={tw.style('flex-1 bg-default')}>
-      <Box className="flex-1 items-center justify-center gap-4 px-4">
+    <SafeAreaView
+      edges={['bottom', 'left', 'right']}
+      style={tw.style('flex-1 bg-default')}
+    >
+      <HeaderStandardGlass
+        isFloating={false}
+        // Waiting screen remounts across SYNC_READY / Phase B updates; the iOS 26
+        // native bar's setOptions path nests updates and can hit max depth here.
+        isNativeHeaderEnabled={false}
+        includesTopInset
+        onBack={onCancel}
+        backButtonProps={{
+          accessibilityLabel: strings('navigation.back'),
+          onPress: onCancel,
+        }}
+      />
+      <Box
+        className="flex-1 items-center justify-center gap-3 px-4"
+        style={styles.content}
+      >
         <DeviceAddedLoader />
         <Text
           variant={TextVariant.HeadingLg}

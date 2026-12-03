@@ -1,10 +1,19 @@
 import { CLAIMABLE_REWARDS_CARD_TEST_IDS } from '../../../app/components/UI/Rewards/components/Money/ClaimableRewardsCard.testIds';
 import { WAYS_TO_EARN_TAB_TEST_IDS } from '../../../app/components/UI/Rewards/components/Money/Tabs/WaysToEarnTab.testIds';
+import { REWARDS_MONEY_DASHBOARD_TEST_IDS } from '../../../app/components/UI/Rewards/Views/RewardsMoneyDashboard.testIds';
 import { Assertions, Matchers, type AppiumElement } from '../../framework';
 
 const DEEPLINK_SCREEN_TIMEOUT = 20_000;
 
 class RewardsMoneyView {
+  /**
+   * Money dashboard screen root. Rendered only after the dashboard's loading,
+   * error and subscription-pending states have settled.
+   */
+  get dashboard(): Promise<AppiumElement> {
+    return Matchers.getElementByID(REWARDS_MONEY_DASHBOARD_TEST_IDS.CONTAINER);
+  }
+
   get waysToEarnTab(): Promise<AppiumElement> {
     return Matchers.getElementByID(WAYS_TO_EARN_TAB_TEST_IDS.CONTAINER);
   }

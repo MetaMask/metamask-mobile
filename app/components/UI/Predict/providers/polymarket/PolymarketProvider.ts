@@ -256,6 +256,25 @@ class PolymarketPriceHistoryHttpError extends Error {
   }
 }
 
+/**
+ * Normalizes a CLOB order fill amount (`makingAmount` / `takingAmount`) to a
+ * finite numeric string, falling back to `'0'` for missing, non-string,
+ * whitespace-only, or non-finite values.
+ */
+export function normalizeFillAmount(value: unknown): string {
+  if (typeof value !== 'string') {
+    return '0';
+  }
+
+  const trimmed = value.trim();
+  if (trimmed.length === 0) {
+    return '0';
+  }
+
+  const parsed = parseFloat(trimmed);
+  return Number.isFinite(parsed) ? trimmed : '0';
+}
+
 /** Converts a fidelity in minutes to a Data API v2 `bucket_seconds` value. */
 const fidelityToBucketSeconds = (fidelityMinutes: number): number =>
   Math.min(
@@ -2957,11 +2976,18 @@ export class PolymarketProvider implements PredictProvider {
         protocol,
       });
 
+      const normalizedSpentAmount = normalizeFillAmount(
+        orderResponse.makingAmount,
+      );
+      const normalizedReceivedAmount = normalizeFillAmount(
+        orderResponse.takingAmount,
+      );
+
       if (side === Side.BUY) {
         this.#lastBuyOrderTimestampByAddress.set(signer.address, Date.now());
 
-        const spentAmount = parseFloat(orderResponse.makingAmount ?? '');
-        const receivedAmount = parseFloat(orderResponse.takingAmount ?? '');
+        const spentAmount = parseFloat(normalizedSpentAmount);
+        const receivedAmount = parseFloat(normalizedReceivedAmount);
 
         if (isPositiveAmount(spentAmount) && isPositiveAmount(receivedAmount)) {
           try {
@@ -3033,8 +3059,8 @@ export class PolymarketProvider implements PredictProvider {
         success: true,
         response: {
           id: orderResponse.orderID ?? '',
-          spentAmount: orderResponse.makingAmount ?? '0',
-          receivedAmount: orderResponse.takingAmount ?? '0',
+          spentAmount: normalizedSpentAmount,
+          receivedAmount: normalizedReceivedAmount,
           txHashes: orderResponse.transactionsHashes,
         },
       } as OrderResult;
