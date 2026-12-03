@@ -210,7 +210,7 @@ describe('EmailLinkStep', () => {
   });
 
   describe('the email', () => {
-    it('keeps "Use my Kalshi email" disabled until the first code is sent', async () => {
+    it('keeps "Use a different email" disabled until the first code is sent', async () => {
       let finishStart: (step: string) => void = () => undefined;
       flow.startSession.mockReturnValueOnce(
         new Promise((resolve) => {

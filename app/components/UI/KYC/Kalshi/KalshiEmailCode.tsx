@@ -98,7 +98,7 @@ const KalshiEmailCode = ({
         state={state}
         reason={REASON}
         onAction={onAction}
-        partner={{
+        overrides={{
           title: strings('kyc.kalshi_email_code.title'),
           description: email
             ? strings('kyc.kalshi_email_code.description', {

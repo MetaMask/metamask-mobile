@@ -207,7 +207,7 @@ describe('KalshiEmailCode', () => {
   it('offers to use the Kalshi email', () => {
     const screen = renderCode();
 
-    fireEvent.press(screen.getByText('Use my Kalshi email'));
+    fireEvent.press(screen.getByText('Use a different email'));
 
     expect(screen.props.onUseDifferentEmail).toHaveBeenCalledTimes(1);
   });
@@ -215,7 +215,7 @@ describe('KalshiEmailCode', () => {
   it('hides the Kalshi email button when there is nothing to open', () => {
     const { queryByText } = renderCode({ onUseDifferentEmail: undefined });
 
-    expect(queryByText('Use my Kalshi email')).toBeNull();
+    expect(queryByText('Use a different email')).toBeNull();
   });
 
   it('goes back from the back button', () => {
