@@ -1,7 +1,6 @@
-import {
+import type {
   CubeSignerClient,
-  envs,
-  type SessionData,
+  SessionData,
 } from '@cubist-labs/cubesigner-sdk';
 import { getCubistConfig, type CubistConfig } from './config';
 import { MfaRecoveryControllerError } from './errors';
@@ -70,15 +69,17 @@ export function createCubistClientGetter({
       await tokenProvider.getAccessToken(),
       fetchFn,
     );
-    const sessionResponse = await CubeSignerClient.createOidcSession(
-      envs[config.environment],
+    // Loaded on first use so the ESM-only CubeSigner SDK is not evaluated at app start.
+    const cubeSigner = await import('@cubist-labs/cubesigner-sdk');
+    const sessionResponse = await cubeSigner.CubeSignerClient.createOidcSession(
+      cubeSigner.envs[config.environment],
       config.orgId,
       oidcToken.idToken,
       config.scopes,
     );
     const sessionData = sessionResponse.data();
     return {
-      client: await CubeSignerClient.create(sessionData),
+      client: await cubeSigner.CubeSignerClient.create(sessionData),
       expiresAt: resolveSessionExpiry(sessionData, oidcToken.expiresAt),
     };
   };
