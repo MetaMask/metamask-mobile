@@ -3058,42 +3058,46 @@ describe('PerpsOrderView', () => {
       },
     );
 
-    it('replaces the deposit progress toast if the draft changes during the final support read', async () => {
-      const toasts = mockDefaultUsePerpsToasts();
-      (usePerpsToasts as jest.Mock).mockReturnValue(toasts);
-      const {
-        submit,
-        settleConfirm,
-        confirmDepositOnChain,
-        rerender,
-        placeOrder,
-      } = arrangeDepositFlow();
-      await submit();
-      await settleConfirm();
-      let allowSupport!: () => void;
-      mockCheckAccountSupport.mockReturnValueOnce(
-        new Promise((resolve) => {
-          allowSupport = () => resolve('supported');
-        }),
-      );
-      await confirmDepositOnChain();
-      (usePerpsOrderContext as jest.Mock).mockReturnValue({
-        ...defaultMockHooks.usePerpsOrderContext,
-        orderForm: {
-          ...defaultMockHooks.usePerpsOrderContext.orderForm,
-          amount: '987',
-        },
-      });
-      rerender(<PerpsOrderView />);
-      await act(async () => {
-        allowSupport();
-        await flushAsync();
-      });
-      expect(placeOrder).not.toHaveBeenCalled();
-      expect(toasts.showToast).toHaveBeenCalledWith(
-        toasts.PerpsToastOptions.accountManagement.deposit.orderNotPlaced,
-      );
-    });
+    it.each(['before credit', 'during the support read'])(
+      'does not place a replacement draft edited %s',
+      async (timing) => {
+        const toasts = mockDefaultUsePerpsToasts();
+        (usePerpsToasts as jest.Mock).mockReturnValue(toasts);
+        const {
+          submit,
+          settleConfirm,
+          confirmDepositOnChain,
+          rerender,
+          placeOrder,
+        } = arrangeDepositFlow();
+        await submit();
+        await settleConfirm();
+        let allowSupport!: () => void;
+        mockCheckAccountSupport.mockReturnValueOnce(
+          new Promise((resolve) => {
+            allowSupport = () => resolve('supported');
+          }),
+        );
+        if (timing === 'during the support read') await confirmDepositOnChain();
+        (usePerpsOrderContext as jest.Mock).mockReturnValue({
+          ...defaultMockHooks.usePerpsOrderContext,
+          orderForm: {
+            ...defaultMockHooks.usePerpsOrderContext.orderForm,
+            amount: '987',
+          },
+        });
+        rerender(<PerpsOrderView />);
+        if (timing === 'before credit') await confirmDepositOnChain();
+        await act(async () => {
+          allowSupport();
+          await flushAsync();
+        });
+        expect(placeOrder).not.toHaveBeenCalled();
+        expect(toasts.showToast).toHaveBeenCalledWith(
+          toasts.PerpsToastOptions.accountManagement.deposit.orderNotPlaced,
+        );
+      },
+    );
 
     // Unit fallback. A view test cannot fire the deposit tracker's credit
     // callback, let alone twice while the first re-entry is in flight.

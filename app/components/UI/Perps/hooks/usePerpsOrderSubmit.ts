@@ -80,6 +80,7 @@ export interface UsePerpsOrderSubmitOptions {
   estimatedSlippageBps: number | null;
   exceedsMaxSlippage: boolean;
   liquidityError: string | undefined;
+  isTpSlBlocked: boolean;
   useBottomSheet: boolean;
   showToast: ReturnType<typeof usePerpsToasts>['showToast'];
   PerpsToastOptions: ReturnType<typeof usePerpsToasts>['PerpsToastOptions'];
@@ -167,6 +168,7 @@ export const usePerpsOrderSubmit = (
     estimatedSlippageBps,
     exceedsMaxSlippage,
     liquidityError,
+    isTpSlBlocked,
     useBottomSheet,
     showToast,
     PerpsToastOptions,
@@ -794,27 +796,36 @@ export const usePerpsOrderSubmit = (
 
   // The tracker may re-enter after the sheet is gone. Give its progress
   // toast a terminal outcome even when there is no screen left to notify.
-  const placeOrderAfterDeposit = useCallback(() => {
-    const notPlaced = () =>
-      showToast(PerpsToastOptions.accountManagement.deposit.orderNotPlaced);
-    handlePlaceOrderRef
-      .current?.({ origin: 'postDeposit' })
-      .then((result) => {
-        // `alreadySubmitting` means another attempt owns the order and will
-        // report its own outcome; toasting here would announce a failure for
-        // an order that still goes through.
-        if (result && result !== 'alreadySubmitting') notPlaced();
-      })
-      .catch((error: unknown) => {
-        // Keeps the view's Sentry name so existing issue groups continue.
-        const name = 'PerpsOrderView.placeOrderAfterDeposit';
-        Logger.error(ensureError(error, name), {
-          tags: { feature: PERPS_CONSTANTS.FeatureName },
-          context: { name, data: {} },
+  const placeOrderAfterDeposit = useCallback(
+    (confirmedHandler: PlaceOrderHandler) => {
+      const notPlaced = () =>
+        showToast(PerpsToastOptions.accountManagement.deposit.orderNotPlaced);
+      confirmedHandler({ origin: 'postDeposit' })
+        .then((result) => {
+          // `alreadySubmitting` means another attempt owns the order and will
+          // report its own outcome; toasting here would announce a failure for
+          // an order that still goes through.
+          if (result && result !== 'alreadySubmitting') notPlaced();
+        })
+        .catch((error: unknown) => {
+          // Keeps the view's Sentry name so existing issue groups continue.
+          const name = 'PerpsOrderView.placeOrderAfterDeposit';
+          Logger.error(ensureError(error, name), {
+            tags: { feature: PERPS_CONSTANTS.FeatureName },
+            context: { name, data: {} },
+          });
+          notPlaced();
         });
-        notPlaced();
-      });
-  }, [showToast, PerpsToastOptions]);
+    },
+    [showToast, PerpsToastOptions],
+  );
+
+  // Validation may yield again after support resolves. Use the blocker from
+  // the latest committed render before starting either financial action.
+  const tpSlBlockedRef = useRef(isTpSlBlocked);
+  useLayoutEffect(() => {
+    tpSlBlockedRef.current = isTpSlBlocked;
+  }, [isTpSlBlocked]);
 
   const submitCheckedOrder = useCallback(
     async (
@@ -822,7 +833,7 @@ export const usePerpsOrderSubmit = (
       isAttemptRetired: () => boolean,
     ): Promise<'abort' | undefined> => {
       const forceTrade = origin.origin === 'postDeposit';
-      if (isAttemptRetired()) return 'abort';
+      if (isAttemptRetired() || tpSlBlockedRef.current) return 'abort';
       if (isDraggingSlider) {
         commitAmount(liveDragAmount);
         return 'abort';
@@ -838,7 +849,7 @@ export const usePerpsOrderSubmit = (
       const validation = await resolveSubmissionValidation();
       // Even cached validation yields to the event loop. Check ownership
       // here, before starting either the deposit or direct placement.
-      if (isAttemptRetired()) return 'abort';
+      if (isAttemptRetired() || tpSlBlockedRef.current) return 'abort';
       if (!validation.isValid) {
         reportValidationFailure(validation.errors);
         return;
@@ -852,7 +863,13 @@ export const usePerpsOrderSubmit = (
         hasCustomTokenSelected;
 
       if (needsDeposit && !forceTrade) {
-        await confirmDepositBeforeOrder(placeOrderAfterDeposit);
+        // Capture the handler whose support gate owns this draft. Looking it
+        // up at credit time would start a fresh gate for a replacement order.
+        const confirmedHandler = handlePlaceOrderRef.current;
+        if (!confirmedHandler) return 'abort';
+        await confirmDepositBeforeOrder(() =>
+          placeOrderAfterDeposit(confirmedHandler),
+        );
         return;
       }
 
