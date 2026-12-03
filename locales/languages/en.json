@@ -14656,8 +14656,8 @@
           "title": "Member pricing",
           "body": "No MetaMask fee on first trades each month"
         },
-        "shield": {
-          "title": "Transaction Shield",
+        "protection": {
+          "title": "Transaction Protection",
           "body": "Up to $10,000 on eligible extension transactions"
         },
         "card": {

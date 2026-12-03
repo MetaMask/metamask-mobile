@@ -74,9 +74,9 @@ export const SPLASH_BENEFITS: SplashBenefit[] = [
     body: 'pro_subscription.splash.benefits.pricing.body',
   },
   {
-    id: 'shield',
-    title: 'pro_subscription.splash.benefits.shield.title',
-    body: 'pro_subscription.splash.benefits.shield.body',
+    id: 'protection',
+    title: 'pro_subscription.splash.benefits.protection.title',
+    body: 'pro_subscription.splash.benefits.protection.body',
   },
   {
     id: 'card',
