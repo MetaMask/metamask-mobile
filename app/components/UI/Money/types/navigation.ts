@@ -45,6 +45,7 @@ export type MoneyPostOnboardingRedirect =
       preferredPaymentToken?: MoneyPreferredPaymentToken;
       autoSelectFiatPayment?: boolean;
       intent?: MoneyAccountDepositIntent;
+      launchedFrom?: ConfirmationLaunchSource;
     }
   | {
       type: MoneyPostOnboardingRedirectType.CARD;
