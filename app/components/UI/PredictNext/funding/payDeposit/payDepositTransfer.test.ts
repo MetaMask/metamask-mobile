@@ -420,6 +420,55 @@ describe('preparePayDepositTransfer', () => {
     expect(getPayDepositSession(TRANSACTION_ID)?.plan).toBeUndefined();
   });
 
+  it('keeps a refused deposit with no plan when its cancel fails, and cancels it on the next Continue', async () => {
+    const { deps, funding } = setup();
+    deps.walletAddresses = [FROM, DEPOSIT_ADDRESS];
+    funding.cancelDeposit.mockRejectedValueOnce(new Error('offline'));
+
+    await expectFailure(
+      preparePayDepositTransfer(TRANSACTION_ID, '25.50', deps),
+      'plan_mismatch',
+    );
+
+    expect(getPayDepositSession(TRANSACTION_ID)).toMatchObject({
+      deposit: { operationId: OPERATION_ID },
+      plan: undefined,
+      clientOperation: undefined,
+    });
+    expect(deps.writeTransfer).not.toHaveBeenCalled();
+
+    deps.walletAddresses = [FROM];
+    funding.prepareDeposit.mockResolvedValueOnce(
+      awaitingTransfer({ operationId: SECOND_OPERATION_ID }),
+    );
+
+    await preparePayDepositTransfer(TRANSACTION_ID, '25.50', deps);
+
+    expect(funding.cancelDeposit).toHaveBeenCalledTimes(2);
+    expect(funding.cancelDeposit).toHaveBeenLastCalledWith(OPERATION_ID);
+    expect(getPayDepositSession(TRANSACTION_ID)?.deposit?.operationId).toBe(
+      SECOND_OPERATION_ID,
+    );
+  });
+
+  it('fails Continue and keeps the earlier deposit with no plan when its cancel fails', async () => {
+    const { deps, funding } = setup();
+    await preparePayDepositTransfer(TRANSACTION_ID, '25.50', deps);
+    funding.cancelDeposit.mockRejectedValueOnce(new Error('offline'));
+
+    await expectFailure(
+      preparePayDepositTransfer(TRANSACTION_ID, '30', deps),
+      'failed',
+    );
+
+    expect(funding.prepareDeposit).toHaveBeenCalledTimes(1);
+    expect(getPayDepositSession(TRANSACTION_ID)).toMatchObject({
+      deposit: { operationId: OPERATION_ID },
+      plan: undefined,
+      clientOperation: undefined,
+    });
+  });
+
   it('cancels the deposit it made when the screen closed during Continue', async () => {
     const { deps, funding } = setup();
     funding.prepareDeposit.mockImplementationOnce(async () => {

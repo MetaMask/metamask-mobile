@@ -248,7 +248,7 @@ export const useDepositFlow = ({
           createdAt,
           operationId,
         });
-        if (matched?.kind === 'submitted') {
+        if (matched?.kind === 'submitted' || matched?.kind === 'dispatched') {
           return matched;
         }
         if (matched?.kind === 'pending') {
@@ -309,7 +309,7 @@ export const useDepositFlow = ({
     [addressPollIntervalMs, presentPendingTransfer, store, venueId],
   );
 
-  /** Whether an open deposit already has a submitted or committed transfer waiting to finish and report. */
+  /** Whether an open deposit already has a submitted or committed transfer waiting to finish and report, or a MetaMask Pay route that went out and may still pay it. */
   const hasSubmittedTransfer = useCallback(
     (deposit: PredictDepositOperation | null): boolean => {
       if (
@@ -334,6 +334,7 @@ export const useDepositFlow = ({
       });
       if (
         matched?.kind === 'submitted' ||
+        matched?.kind === 'dispatched' ||
         (matched?.kind === 'pending' &&
           matched.transactionMeta.status !== TransactionStatus.unapproved)
       ) {

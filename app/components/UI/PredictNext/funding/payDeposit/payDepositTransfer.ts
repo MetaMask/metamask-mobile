@@ -41,7 +41,8 @@ import type {
  * - `address_pending`: the venue has not prepared the deposit address yet.
  * Continue again resumes the same deposit.
  * - `plan_mismatch`: the Funding Plan failed `checkDepositPlan`; the deposit
- * was cancelled.
+ * was cancelled. When the cancel fails, the session keeps the deposit, with
+ * no plan, so the next Continue or closing the screen cancels it again.
  * - `signing_refused`: the device key did not sign the deposit request.
  * - `unavailable`: the Predict API could not be reached.
  * - `dismissed`: the screen closed while Continue ran; the deposit it made
@@ -180,8 +181,10 @@ const canRetryClientOperation = (error: unknown): boolean => {
  *
  * A plan already prepared for the same amount, with more than two minutes
  * left, is reused. Any other earlier deposit is cancelled first, so it does
- * not block this one. Throws {@link PayDepositContinueError}; the transfer
- * keeps no plan then, and the check before submit blocks Add funds.
+ * not block this one; when that cancel fails, Continue fails and the session
+ * keeps the earlier deposit to cancel again. Throws
+ * {@link PayDepositContinueError}; the transfer keeps no plan then, and the
+ * check before submit blocks Add funds.
  */
 export const preparePayDepositTransfer = async (
   transactionId: string,
@@ -231,7 +234,13 @@ export const preparePayDepositTransfer = async (
     isSameUsdAmount(session.clientOperation.amount, amount);
   let { clientOperation } = session;
   if (session.deposit && !isResumable) {
-    await cancelQuietly(deps, session.deposit);
+    if (!(await cancelQuietly(deps, session.deposit))) {
+      deps.updateSession(transactionId, {
+        plan: undefined,
+        clientOperation: undefined,
+      });
+      throw new PayDepositContinueError('failed');
+    }
     clientOperation = undefined;
     deps.updateSession(transactionId, {
       deposit: undefined,
@@ -292,9 +301,9 @@ export const preparePayDepositTransfer = async (
       new Error(`Funding Plan refused: ${check.reason}`),
       'PredictNext: refused a deposit Funding Plan',
     );
-    await cancelQuietly(deps, deposit);
+    const cancelled = await cancelQuietly(deps, deposit);
     deps.updateSession(transactionId, {
-      deposit: undefined,
+      deposit: cancelled ? undefined : deposit,
       clientOperation: undefined,
     });
     throw new PayDepositContinueError('plan_mismatch');

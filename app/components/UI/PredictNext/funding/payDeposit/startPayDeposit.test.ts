@@ -327,6 +327,58 @@ describe('startPayDeposit', () => {
     expect(getPayDepositSession(TRANSACTION_ID)).toBeUndefined();
   });
 
+  it('keeps the deposit open when the transfer fails after its Relay route went out', async () => {
+    start();
+    await flushMicrotasks();
+    prepareSession();
+    setTransactions([
+      {
+        ...makeTransaction(encodeUsdcTransfer(DEPOSIT_ADDRESS, AMOUNT)),
+        status: TransactionStatus.failed,
+        hash: undefined,
+        requiredTransactionIds: ['tx-relay-source'],
+      },
+      {
+        id: 'tx-relay-source',
+        chainId: '0xa4b1',
+        networkClientId: 'arbitrum-mainnet',
+        status: TransactionStatus.confirmed,
+        time: Date.now(),
+        type: TransactionType.relayDeposit,
+        hash: `0x${'ef'.repeat(32)}`,
+        txParams: { from: FROM, to: USDC, data: '0x', value: '0x0' },
+      },
+    ]);
+
+    rejectResult(new Error('Polling timed out (last status: pending)'));
+    await flushMicrotasks();
+
+    expect(messengerCallMock).not.toHaveBeenCalled();
+    expect(getPayDepositSession(TRANSACTION_ID)).toBeUndefined();
+  });
+
+  it('cancels the deposit when the transfer fails before its route went out', async () => {
+    start();
+    await flushMicrotasks();
+    prepareSession();
+    setTransactions([
+      {
+        ...makeTransaction(encodeUsdcTransfer(DEPOSIT_ADDRESS, AMOUNT)),
+        status: TransactionStatus.failed,
+        hash: undefined,
+      },
+    ]);
+
+    rejectResult(new Error('Quote expired'));
+    await flushMicrotasks();
+
+    expect(messengerCallMock).toHaveBeenCalledWith(
+      'PredictFundingService:cancelDeposit',
+      'kalshi',
+      OPERATION_ID,
+    );
+  });
+
   it('forgets the session without a deposit to cancel when closed before Continue', async () => {
     start();
     await flushMicrotasks();

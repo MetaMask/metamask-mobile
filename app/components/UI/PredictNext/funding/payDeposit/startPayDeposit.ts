@@ -9,6 +9,7 @@ import { isUserRejectedError } from '../../../../../util/errorHandling/isUserRej
 import type { PredictDepositNetwork } from '../../config/depositEnvironment';
 import type { PredictAmount, PredictHex, PredictVenueId } from '../../types';
 import type { SubmittedDepositTransfer } from '../deposit/depositTransferExecutor';
+import { hasDispatchedPayRoute } from '../deposit/reconcileDepositTransfer';
 import { cancelQuietly, payDeposit } from '../deposit/runDeposit';
 import { encodeUsdcTransfer } from '../deposit/usdcTransfer';
 import {
@@ -46,24 +47,33 @@ const readChainId = (chainId: string | undefined, fallback: number): number => {
   return Number.isNaN(parsed) ? fallback : parsed;
 };
 
-/** Cancels the deposit the screen prepared, if any, and forgets the
- * session: the user closed the screen, rejected, or the transfer failed. */
+/** Cancels the deposit the screen prepared, if any: the user closed the
+ * screen, rejected, or the transfer failed before its route went out. A
+ * route that went out may still pay the deposit, so it stays open for the
+ * resume path and the Predict API. */
 const settleUnpaid = async (
   session: PayDepositSession | undefined,
+  transactionId: string,
   error: unknown,
 ): Promise<void> => {
   if (!isUserRejectedError(error, '')) {
     logPayDepositError(error, 'PredictNext: the deposit transfer failed');
   }
-  if (session?.deposit) {
-    await cancelQuietly(
-      {
-        funding: createEngineDepositFunding(session.venueId),
-        logError: logPayDepositError,
-      },
-      session.deposit,
-    );
+  if (!session?.deposit) {
+    return;
   }
+  const { transactions } = Engine.context.TransactionController.state;
+  const transaction = transactions.find(({ id }) => id === transactionId);
+  if (transaction && hasDispatchedPayRoute(transaction, transactions)) {
+    return;
+  }
+  await cancelQuietly(
+    {
+      funding: createEngineDepositFunding(session.venueId),
+      logError: logPayDepositError,
+    },
+    session.deposit,
+  );
 };
 
 /**
@@ -173,7 +183,7 @@ const runPayDeposit = async (
   } catch (error) {
     const session = getPayDepositSession(transactionMeta.id);
     removePayDepositSession(transactionMeta.id);
-    await settleUnpaid(session, error);
+    await settleUnpaid(session, transactionMeta.id, error);
     return;
   }
   const session = getPayDepositSession(transactionMeta.id);
