@@ -1567,6 +1567,7 @@ const MoneyHomeView = () => {
             displayState={displayState}
             onApyInfoPress={handleApyInfoPress}
             privacyMode={privacyMode}
+            animateBalance
             onBalancePress={handleBalancePress}
             showTitle={isPushed && !isNativeHeader}
             isPremium={vaultStatus === MoneyVaultStatus.Premium}

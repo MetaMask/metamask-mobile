@@ -244,6 +244,15 @@ const PerpsMarketStatisticsCard: React.FC<PerpsMarketStatisticsCardProps> = ({
                   }
                 />
               }
+              style={styles.statisticsItem}
+              keyLabel={strings('perps.market.funding_rate')}
+              keyTextProps={{ className: 'flex-1 min-w-0' }}
+              keyEndButtonIconProps={{
+                iconName: IconName.Info,
+                onPress: () => onTooltipPress('funding_rate'),
+                testID:
+                  PerpsMarketDetailsViewSelectorsIDs.FUNDING_RATE_INFO_ICON,
+              }}
               value={fundingValueContent}
             />
             <KeyValueColumn

@@ -119,7 +119,7 @@ const PerpsExchangeFilterSheet: React.FC<PerpsExchangeFilterSheetProps> = ({
         })}
       </Box>
       <BottomSheetFooter
-        twClassName="pt-2"
+        className="pt-2"
         primaryButtonProps={{
           children: strings('perps.selection_sheet.save'),
           onPress: handleSave,

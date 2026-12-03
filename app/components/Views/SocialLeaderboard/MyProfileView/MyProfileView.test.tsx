@@ -619,6 +619,7 @@ describe('MyProfileView', () => {
       openError: null,
       closedError: null,
       refetch: jest.fn().mockResolvedValue(undefined),
+      refetchOpen: jest.fn().mockResolvedValue(undefined),
     });
   });
 
@@ -853,6 +854,7 @@ describe('MyProfileView', () => {
       openError: null,
       closedError: null,
       refetch: jest.fn().mockResolvedValue(undefined),
+      refetchOpen: jest.fn().mockResolvedValue(undefined),
     });
 
     renderWithProvider(<MyProfileView />);
@@ -1320,6 +1322,7 @@ describe('MyProfileView', () => {
       openError: null,
       closedError: null,
       refetch: refetchPositions,
+      refetchOpen: refetchPositions,
     });
 
     try {
@@ -1673,6 +1676,7 @@ describe('MyProfileView', () => {
         openError: null,
         closedError: null,
         refetch: jest.fn().mockResolvedValue(undefined),
+        refetchOpen: jest.fn().mockResolvedValue(undefined),
       });
 
       renderWithProvider(<MyProfileView />);
@@ -1738,6 +1742,7 @@ describe('MyProfileView', () => {
         openError: null,
         closedError: null,
         refetch: refetchPositions,
+        refetchOpen: refetchPositions,
       });
 
       try {
@@ -2213,6 +2218,7 @@ describe('MyProfileView', () => {
       openError: null,
       closedError: null,
       refetch: jest.fn().mockResolvedValue(undefined),
+      refetchOpen: jest.fn().mockResolvedValue(undefined),
     });
 
     renderWithProvider(<MyProfileView />);
@@ -2261,6 +2267,7 @@ describe('MyProfileView', () => {
       openError: null,
       closedError: null,
       refetch: jest.fn().mockResolvedValue(undefined),
+      refetchOpen: jest.fn().mockResolvedValue(undefined),
     });
 
     renderWithProvider(<MyProfileView />);
@@ -2382,6 +2389,7 @@ describe('MyProfileView', () => {
       openError: 'open failed',
       closedError: null,
       refetch: jest.fn().mockResolvedValue(undefined),
+      refetchOpen: jest.fn().mockResolvedValue(undefined),
     });
 
     renderWithProvider(<MyProfileView />);
@@ -2420,6 +2428,7 @@ describe('MyProfileView', () => {
       openError: null,
       closedError: null,
       refetch: jest.fn().mockResolvedValue(undefined),
+      refetchOpen: jest.fn().mockResolvedValue(undefined),
     });
 
     renderWithProvider(<MyProfileView />);
@@ -2481,6 +2490,7 @@ describe('MyProfileView', () => {
       openError: null,
       closedError: null,
       refetch: jest.fn().mockResolvedValue(undefined),
+      refetchOpen: jest.fn().mockResolvedValue(undefined),
     });
 
     renderWithProvider(<MyProfileView />);
@@ -2519,6 +2529,7 @@ describe('MyProfileView', () => {
       openError: null,
       closedError: null,
       refetch: jest.fn().mockResolvedValue(undefined),
+      refetchOpen: jest.fn().mockResolvedValue(undefined),
     });
 
     renderWithProvider(<MyProfileView />);
@@ -2574,6 +2585,7 @@ describe('MyProfileView', () => {
       openError: null,
       closedError: null,
       refetch: jest.fn().mockResolvedValue(undefined),
+      refetchOpen: jest.fn().mockResolvedValue(undefined),
     });
 
     renderWithProvider(<MyProfileView />);
@@ -2659,6 +2671,7 @@ describe('MyProfileView', () => {
       openError: null,
       closedError: null,
       refetch: jest.fn().mockResolvedValue(undefined),
+      refetchOpen: jest.fn().mockResolvedValue(undefined),
     });
     const measureLayout = jest
       .spyOn(NativeView.prototype, 'measureLayout')
@@ -2753,6 +2766,7 @@ describe('MyProfileView', () => {
         openError: null,
         closedError: null,
         refetch: jest.fn().mockResolvedValue(undefined),
+        refetchOpen: jest.fn().mockResolvedValue(undefined),
       });
       measureLayout = jest
         .spyOn(NativeView.prototype, 'measureLayout')
@@ -2849,6 +2863,7 @@ describe('MyProfileView', () => {
       openError: null,
       closedError: null,
       refetch: jest.fn().mockResolvedValue(undefined),
+      refetchOpen: jest.fn().mockResolvedValue(undefined),
     });
     const measureLayout = jest
       .spyOn(NativeView.prototype, 'measureLayout')
@@ -2949,6 +2964,7 @@ describe('MyProfileView', () => {
       openError: null,
       closedError: null,
       refetch: jest.fn().mockResolvedValue(undefined),
+      refetchOpen: jest.fn().mockResolvedValue(undefined),
     });
 
     renderWithProvider(<MyProfileView />);
@@ -3001,6 +3017,7 @@ describe('MyProfileView', () => {
       openError: null,
       closedError: null,
       refetch: jest.fn().mockResolvedValue(undefined),
+      refetchOpen: jest.fn().mockResolvedValue(undefined),
     });
 
     renderWithProvider(<MyProfileView />);
@@ -3094,6 +3111,7 @@ describe('MyProfileView', () => {
       openError: null,
       closedError: null,
       refetch: jest.fn().mockResolvedValue(undefined),
+      refetchOpen: jest.fn().mockResolvedValue(undefined),
     });
 
     renderWithProvider(<MyProfileView />);
@@ -3137,6 +3155,7 @@ describe('MyProfileView', () => {
       openError: null,
       closedError: null,
       refetch: jest.fn().mockResolvedValue(undefined),
+      refetchOpen: jest.fn().mockResolvedValue(undefined),
       hasMoreOpen: false,
       hasMoreClosed: false,
       isFetchingMoreOpen: false,
