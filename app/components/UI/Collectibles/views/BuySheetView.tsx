@@ -35,6 +35,7 @@ import { usePayWithTokens } from '../../QuickBuy/hooks/usePayWithTokens';
 import { useQuickBuySheet } from '../../QuickBuy/QuickBuySheetHost';
 import QuickBuyTokenIcon from '../../QuickBuy/components/QuickBuyTokenIcon';
 import { PayWithSheet } from '../../PayWith/PayWithSheet';
+import type { SheetRef } from '../../../../component-library/components-temp/Sheet/Sheet';
 import { usdcSolanaAssetId } from '../../PayWith/constants';
 import { InlineInfo } from '../../InlineInfo/InlineInfo';
 
@@ -60,11 +61,7 @@ export function BuySheetView({ name, priceUsd, onDismiss }: Props) {
   const [selectedPayToken, setSelectedPayToken] = useState<BridgeToken | null>(
     null,
   );
-  const {
-    value: showPayWithSheet,
-    setTrue: openPayWithSheet,
-    setFalse: closePayWithSheet,
-  } = useBoolean();
+  const payWithSheetRef = useRef<SheetRef>(null);
   const { options: payWithOptions } = usePayWithTokens();
   const { openQuickBuy, quickBuySheet } = useQuickBuySheet();
 
@@ -196,7 +193,7 @@ export function BuySheetView({ name, priceUsd, onDismiss }: Props) {
               }
             />
             <Pressable
-              onPress={openPayWithSheet}
+              onPress={() => payWithSheetRef.current?.present()}
               testID={collectiblesTestIds.payWithRow}
               accessibilityRole="button"
               accessibilityHint={strings(
@@ -340,13 +337,11 @@ export function BuySheetView({ name, priceUsd, onDismiss }: Props) {
         </View>
       </BottomSheet>
 
-      {showPayWithSheet && (
-        <PayWithSheet
-          selectedToken={selectedPayToken}
-          onSelect={setSelectedPayToken}
-          onClose={closePayWithSheet}
-        />
-      )}
+      <PayWithSheet
+        ref={payWithSheetRef}
+        selectedToken={selectedPayToken}
+        onSelect={setSelectedPayToken}
+      />
       {quickBuySheet}
     </>
   );

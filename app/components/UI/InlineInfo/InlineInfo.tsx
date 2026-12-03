@@ -1,19 +1,17 @@
-import React from 'react';
-import { Modal, Pressable } from 'react-native';
-import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import React, { useRef } from 'react';
+import { Pressable } from 'react-native';
 import {
-  BottomSheet,
   BottomSheetHeader,
   Button,
   ButtonSize,
   ButtonVariant,
   Text,
   TextVariant,
-  type BottomSheetRef,
 } from '@metamask/design-system-react-native';
-import { useTailwind } from '@metamask/design-system-twrnc-preset';
-import ModalSafeAreaProvider from '../../../component-library/components-temp/ModalSafeAreaProvider';
-import { useBoolean } from '../../hooks/useBoolean';
+import {
+  Sheet,
+  type SheetRef,
+} from '../../../component-library/components-temp/Sheet/Sheet';
 import { View } from '../primitives/View';
 
 interface Props {
@@ -31,15 +29,15 @@ export function InlineInfo({
   ctaLabel,
   variant = TextVariant.BodyMd,
 }: Props) {
-  const { style } = useTailwind();
-  const sheetRef = React.useRef<BottomSheetRef>(null);
-  const { value: isOpen, setTrue: open, setFalse: close } = useBoolean();
+  const sheetRef = useRef<SheetRef>(null);
 
-  const closeSheet = () => sheetRef.current?.onCloseBottomSheet();
+  const present = () => sheetRef.current?.present();
+
+  const dismiss = () => sheetRef.current?.dismiss();
 
   return (
     <>
-      <Pressable onPress={open} accessibilityRole="button">
+      <Pressable onPress={present} accessibilityRole="button">
         <Text
           variant={variant}
           className="border-b border-dotted border-default"
@@ -48,38 +46,24 @@ export function InlineInfo({
         </Text>
       </Pressable>
 
-      {isOpen && (
-        <Modal transparent statusBarTranslucent onRequestClose={closeSheet}>
-          <ModalSafeAreaProvider>
-            <GestureHandlerRootView style={style('flex-1')}>
-              <BottomSheet
-                ref={sheetRef}
-                goBack={close}
-                keyboardAvoidingViewEnabled={false}
-              >
-                {title && (
-                  <BottomSheetHeader onClose={closeSheet}>
-                    {title}
-                  </BottomSheetHeader>
-                )}
-                <View className="gap-4 px-4 pb-4">
-                  {content}
-                  {ctaLabel && (
-                    <Button
-                      variant={ButtonVariant.Primary}
-                      size={ButtonSize.Lg}
-                      isFullWidth
-                      onPress={closeSheet}
-                    >
-                      {ctaLabel}
-                    </Button>
-                  )}
-                </View>
-              </BottomSheet>
-            </GestureHandlerRootView>
-          </ModalSafeAreaProvider>
-        </Modal>
-      )}
+      <Sheet ref={sheetRef}>
+        {title && (
+          <BottomSheetHeader onClose={dismiss}>{title}</BottomSheetHeader>
+        )}
+        <View className="gap-4 px-4 pb-4">
+          {content}
+          {ctaLabel && (
+            <Button
+              variant={ButtonVariant.Primary}
+              size={ButtonSize.Lg}
+              isFullWidth
+              onPress={dismiss}
+            >
+              {ctaLabel}
+            </Button>
+          )}
+        </View>
+      </Sheet>
     </>
   );
 }
