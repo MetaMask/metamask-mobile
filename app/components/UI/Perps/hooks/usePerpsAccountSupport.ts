@@ -204,7 +204,7 @@ export const usePerpsAccountSupport = (
 
   const showPrefetchedUnsupported = useCallback(() => {
     const known = prefetched.current;
-    if (!known || known.contextKey !== readContextKey(prefetchProviderId, true))
+    if (known?.contextKey !== readContextKey(prefetchProviderId, true))
       return false;
     setExplanation(known);
     return true;
