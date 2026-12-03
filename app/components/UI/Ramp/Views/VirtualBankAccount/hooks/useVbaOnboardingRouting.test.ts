@@ -21,8 +21,10 @@ import {
   openVbaAccountSetup,
   openVbaEntry,
   resolveVbaOnboarding,
+  shouldShowVbaSplash,
   useOpenVbaOnboarding,
 } from './useVbaOnboardingRouting';
+import { setVbaSplashSeen } from '../../../../../../actions/user';
 import { readVbaKycStatusOverrideEnv } from '../vbaDevOverrides.env';
 import { EMPTY_VBA_ONBOARDING_SNAPSHOT } from '../vbaOnboardingSnapshot';
 import { VbaOnboardingRoutes } from '../routes';
@@ -133,9 +135,11 @@ jest.mock('../../../../../../core/Engine', () => ({
   },
 }));
 
+const mockStoreDispatch = jest.fn();
 jest.mock('../../../../../../core/redux', () => ({
   store: {
     getState: () => mockGetState(),
+    dispatch: (...args: unknown[]) => mockStoreDispatch(...args),
   },
 }));
 jest.mock('../vbaCufTrace', () => ({
@@ -150,6 +154,9 @@ jest.mock('../../../../../../selectors/rampsController', () => ({
   findUsableVbaAutoramp: jest.requireActual(
     '../../../../../../selectors/rampsController',
   ).findUsableVbaAutoramp,
+  selectRampsControllerState: jest.requireActual(
+    '../../../../../../selectors/rampsController',
+  ).selectRampsControllerState,
   selectSelectedVbaWalletAddress: jest.fn(
     (state: { address?: string }) => state.address ?? null,
   ),
@@ -650,6 +657,102 @@ describe('useOpenVbaOnboarding', () => {
       navigateToVbaOnboardingDestination(navigation, 'email');
 
       expectResetTo({ name: VbaOnboardingRoutes.EMAIL });
+    });
+  });
+
+  describe('shouldShowVbaSplash', () => {
+    const withBackgroundState = (backgroundState: Record<string, unknown>) => ({
+      ...unseenSplashState,
+      engine: { backgroundState },
+    });
+
+    it('returns true for a first-time user with no KYC or account record', () => {
+      mockGetState.mockReturnValue(unseenSplashState);
+
+      const result = shouldShowVbaSplash();
+
+      expect(result).toBe(true);
+    });
+
+    it('returns false once the splash has been seen', () => {
+      mockGetState.mockReturnValue(seenSplashState);
+
+      const result = shouldShowVbaSplash();
+
+      expect(result).toBe(false);
+    });
+
+    it.each([
+      [
+        'a KYC session exists',
+        { KycController: { sessionStatus: { id: 'session-1' } } },
+      ],
+      [
+        'the identity provider flow has started',
+        {
+          KycController: {
+            sessionStatus: null,
+            providerFlowStatus: 'abandoned',
+          },
+        },
+      ],
+      [
+        'vendor terms were accepted',
+        {
+          KycController: {
+            sessionStatus: null,
+            providerFlowStatus: 'not_started',
+            vendorDisclaimersAccepted: {
+              moonpay: { disclaimerIds: ['terms'] },
+              iron: null,
+            },
+          },
+        },
+      ],
+      [
+        'an autoramp exists',
+        {
+          RampsController: {
+            autoramps: [
+              { id: 'ar-1', walletAddress: '0xabc', status: 'Approved' },
+            ],
+            moneyAccountWalletRegistrations: [],
+          },
+        },
+      ],
+      [
+        'the Money wallet is registered',
+        {
+          RampsController: {
+            autoramps: [],
+            moneyAccountWalletRegistrations: [
+              { walletAddress: '0xabc', status: 'active', updatedAt: 1 },
+            ],
+          },
+        },
+      ],
+    ])('returns false when %s', (_label, backgroundState) => {
+      mockGetState.mockReturnValue(withBackgroundState(backgroundState));
+
+      const result = shouldShowVbaSplash();
+
+      expect(result).toBe(false);
+    });
+
+    it('opens vendor terms instead of the splash for a user with an existing autoramp', () => {
+      mockGetState.mockReturnValue(
+        withBackgroundState({
+          RampsController: {
+            autoramps: [
+              { id: 'ar-1', walletAddress: '0xabc', status: 'Approved' },
+            ],
+          },
+        }),
+      );
+
+      navigateToVbaOnboardingDestination(navigation, 'vendorTerms');
+
+      expectResetTo({ name: VbaOnboardingRoutes.VENDOR_TERMS });
     });
   });
 
@@ -1260,6 +1363,59 @@ describe('resolveVbaOnboarding', () => {
     expect(resolved).toEqual(
       expect.objectContaining({ status: 'ready', destinationId: 'complete' }),
     );
+  });
+
+  it('marks the splash seen when a user who has not seen it resolves to an existing account', async () => {
+    mockGetState.mockReturnValue(unseenSplashState);
+    mockHydrate.mockResolvedValue({
+      ...EMPTY_VBA_ONBOARDING_SNAPSHOT,
+      sessionExists: true,
+      vendorDisclaimersComplete: true,
+      sessionDisclaimersComplete: true,
+      kycStatus: 'approved',
+      autorampStatus: 'ready',
+    });
+
+    const resolved = await resolveVbaOnboarding('vba-action-row-details');
+
+    expect(resolved).toEqual(
+      expect.objectContaining({ status: 'ready', destinationId: 'complete' }),
+    );
+    expect(mockStoreDispatch).toHaveBeenCalledWith(setVbaSplashSeen(true));
+  });
+
+  it('marks the splash seen when a user who has not seen it resolves past vendor terms', async () => {
+    mockGetState.mockReturnValue(unseenSplashState);
+    mockHasAcceptedVbaVendorTerms.mockResolvedValue(true);
+
+    const resolved = await resolveVbaOnboarding('money-home-card');
+
+    expect(resolved).toEqual(
+      expect.objectContaining({ status: 'ready', destinationId: 'email' }),
+    );
+    expect(mockStoreDispatch).toHaveBeenCalledWith(setVbaSplashSeen(true));
+  });
+
+  it('leaves the splash unseen when a first-time user resolves to vendor terms', async () => {
+    mockGetState.mockReturnValue(unseenSplashState);
+
+    const resolved = await resolveVbaOnboarding('money-home-card');
+
+    expect(resolved).toEqual(
+      expect.objectContaining({
+        status: 'ready',
+        destinationId: 'vendorTerms',
+      }),
+    );
+    expect(mockStoreDispatch).not.toHaveBeenCalled();
+  });
+
+  it('does not dispatch again when the splash is already seen', async () => {
+    mockHasAcceptedVbaVendorTerms.mockResolvedValue(true);
+
+    await resolveVbaOnboarding('money-home-card');
+
+    expect(mockStoreDispatch).not.toHaveBeenCalled();
   });
 
   it.each([

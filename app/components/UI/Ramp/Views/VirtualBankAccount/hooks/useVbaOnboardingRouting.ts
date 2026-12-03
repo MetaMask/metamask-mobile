@@ -12,11 +12,17 @@ import ReduxService from '../../../../../../core/redux';
 import Logger from '../../../../../../util/Logger';
 import {
   findUsableVbaAutoramp,
+  selectRampsControllerState,
   selectSelectedVbaWalletAddress,
 } from '../../../../../../selectors/rampsController';
 import type { RootState } from '../../../../../../reducers';
 import { selectVbaSplashSeen } from '../../../../../../reducers/user/selectors';
-import { selectKycSessionStatus } from '../../../../../../selectors/kycController';
+import { setVbaSplashSeen } from '../../../../../../actions/user';
+import {
+  selectKycProviderFlowStatus,
+  selectKycSessionStatus,
+  selectKycVendorDisclaimersAccepted,
+} from '../../../../../../selectors/kycController';
 import Routes from '../../../../../../constants/navigation/Routes';
 import {
   getVbaDestinationForSnapshot,
@@ -342,13 +348,40 @@ export const openVbaEntry = (
   openAsOnlyOnboardingRoute(navigation, VbaOnboardingRoutes.LOADING, params);
 };
 
+const hasStartedVbaKyc = (state: RootState): boolean => {
+  if (
+    selectKycSessionStatus(state) !== null ||
+    selectKycProviderFlowStatus(state) !== 'not_started'
+  ) {
+    return true;
+  }
+  const vendorDisclaimers = selectKycVendorDisclaimersAccepted(state);
+  return Boolean(vendorDisclaimers?.moonpay ?? vendorDisclaimers?.iron);
+};
+
+// Not scoped to the Money wallet: any autoramp or registration means this
+// profile already went through onboarding.
+const hasVbaAccountRecord = (state: RootState): boolean => {
+  const rampsState = selectRampsControllerState(state);
+  return Boolean(
+    rampsState?.autoramps?.length ||
+      rampsState?.moneyAccountWalletRegistrations?.length,
+  );
+};
+
 /**
  * Whether the first-time splash comes before vendor terms: the user has not
- * seen it and has no KYC session, so this is their first time.
+ * seen it and nothing persisted shows a started KYC or an existing account.
+ * Users with an account made before the splash existed have not seen it, so
+ * the KYC and account records keep it from flashing before their details.
  */
 export const shouldShowVbaSplash = (): boolean => {
   const state = ReduxService.store.getState();
-  return !selectVbaSplashSeen(state) && !selectKycSessionStatus(state);
+  return (
+    !selectVbaSplashSeen(state) &&
+    !hasStartedVbaKyc(state) &&
+    !hasVbaAccountRecord(state)
+  );
 };
 
 /** First-time users see the splash before vendor terms. */
@@ -564,9 +597,20 @@ export const resolveVbaOnboarding = async (
           walletAddress,
         ),
       );
+    const destinationId = hasExistingAccount ? 'complete' : funnelDestination;
+    // A device with no local KYC or account record cannot know before this
+    // that the user is past vendor terms. Marking the splash seen here keeps
+    // it from showing on their next entry.
+    if (
+      destinationId !== 'vendorTerms' &&
+      destinationId !== 'error' &&
+      !selectVbaSplashSeen(ReduxService.store.getState())
+    ) {
+      ReduxService.store.dispatch(setVbaSplashSeen(true));
+    }
     return {
       status: 'ready',
-      destinationId: hasExistingAccount ? 'complete' : funnelDestination,
+      destinationId,
       snapshot,
     };
   } catch (error) {
