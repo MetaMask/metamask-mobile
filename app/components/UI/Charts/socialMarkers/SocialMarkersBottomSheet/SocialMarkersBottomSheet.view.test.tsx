@@ -204,6 +204,7 @@ describe('SocialMarkersBottomSheet', () => {
       },
       isClosed: false,
       isSnapshotLive: false,
+      analyticsSource: 'token_details_chart',
       showBackButton: true,
     });
   });

@@ -13,6 +13,8 @@ import { selectTokenOverviewChartType } from '../../../../reducers/user/selector
 import { selectTokenDetailsTechnicalIndicatorsEnabled } from '../../../../selectors/featureFlagController/tokenDetailsTechnicalIndicators';
 import Routes from '../../../../constants/navigation/Routes';
 import { ImpactMoment, playImpact } from '../../../../util/haptics';
+import { MetaMetricsEvents } from '../../../../core/Analytics';
+import { selectIsSocialV1Enabled } from '../../../../selectors/featureFlagController/socialV1';
 
 jest.mock('../../../hooks/useAnalytics/useAnalytics');
 
@@ -79,6 +81,7 @@ jest.mock('@react-navigation/native', () => ({
     navigate: mockNavigate,
     goBack: jest.fn(),
   }),
+  useIsFocused: () => true,
 }));
 
 jest.mock('react-native-skeleton-placeholder', () => {
@@ -351,6 +354,7 @@ describe('PriceAdvanced', () => {
       if (selector === selectTokenDetailsTechnicalIndicatorsEnabled) {
         return mockSelectTechnicalIndicatorsEnabled();
       }
+      if (selector === selectIsSocialV1Enabled) return true;
       return ChartType.Candles;
     });
   });
@@ -452,6 +456,83 @@ describe('PriceAdvanced', () => {
       Routes.SOCIAL.CHART_MARKERS_SHEET,
       expect.anything(),
     );
+  });
+
+  describe('social markers analytics', () => {
+    const socialEvents = (event: { category: string }) =>
+      mockTrackEvent.mock.calls
+        .map(([built]) => built)
+        .filter(({ name }) => name === event.category);
+
+    it('tracks one chart markers view when markers are drawn', () => {
+      mockUseFollowingTokenCandleAvatarMarkers.mockReturnValue({
+        markers: [
+          { id: 'm1', time: 300, intent: 'enter', rank: 0 },
+          { id: 'm2', time: 300, intent: 'exit', rank: 1 },
+        ],
+        avatars: {},
+        byId: {},
+      });
+
+      const { rerender } = render(<PriceAdvanced {...baseProps} />);
+      rerender(<PriceAdvanced {...baseProps} />);
+
+      const views = socialEvents(MetaMetricsEvents.SOCIAL_SCREEN_VIEWED);
+      expect(views).toHaveLength(1);
+      expect(views[0].properties).toEqual(
+        expect.objectContaining({
+          screen_name: 'token_details_chart',
+          source: 'token_details_chart',
+          outcome: 'content',
+          chart_type: 'candlestick',
+          chart_timeframe: '1D',
+          marker_count: 2,
+        }),
+      );
+    });
+
+    it('does not track a chart markers view when there are no markers', () => {
+      render(<PriceAdvanced {...baseProps} />);
+
+      expect(socialEvents(MetaMetricsEvents.SOCIAL_SCREEN_VIEWED)).toEqual([]);
+    });
+
+    it('tracks a marker tap with the number of trades under the face', () => {
+      mockUseFollowingTokenCandleAvatarMarkers.mockReturnValue({
+        markers: [{ id: 'm1', time: 300, intent: 'enter', rank: 0 }],
+        avatars: {},
+        byId: { m1: { id: 'm1' }, m2: { id: 'm2' } },
+      });
+
+      const { getByTestId } = render(<PriceAdvanced {...baseProps} />);
+      act(() => {
+        getByTestId('mock-advanced-chart').props.onAvatarMarkerPress([
+          'm1',
+          'm2',
+        ]);
+      });
+
+      const taps = socialEvents(MetaMetricsEvents.SOCIAL_UI_INTERACTION);
+      expect(taps).toHaveLength(1);
+      expect(taps[0].properties).toEqual(
+        expect.objectContaining({
+          interaction_type: 'tap',
+          screen_name: 'token_details_chart',
+          source: 'token_details_chart',
+          chart_type: 'candlestick',
+          marker_count: 2,
+        }),
+      );
+    });
+
+    it('does not track a tap whose ids are not in the lookup', () => {
+      const { getByTestId } = render(<PriceAdvanced {...baseProps} />);
+      act(() => {
+        getByTestId('mock-advanced-chart').props.onAvatarMarkerPress(['gone']);
+      });
+
+      expect(socialEvents(MetaMetricsEvents.SOCIAL_UI_INTERACTION)).toEqual([]);
+    });
   });
 
   describe('line chart avatar markers', () => {

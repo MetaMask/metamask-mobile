@@ -15,6 +15,8 @@ import type { CandleAvatarMarkerEntry } from '../../Charts/socialMarkers/mapFoll
 import Routes from '../../../../constants/navigation/Routes';
 import type { AppNavigationProp } from '../../../../core/NavigationService/types';
 import { ImpactMoment, playImpact } from '../../../../util/haptics';
+import { SocialEvent } from '../../../Views/SocialLeaderboard/analytics/socialEvents';
+import { useSocialScreenAnalytics } from '../../../Views/SocialLeaderboard/analytics/useSocialV1Analytics';
 import NoDataOverlay from '../NoDataOverlay/NoDataOverlay';
 import type { TimePeriod } from '../../../../components/hooks/useTokenHistoricalPrices';
 import {
@@ -239,6 +241,30 @@ export const PriceChartSection = ({
     byId: avatarMarkerLookup,
   } = useFollowingTokenCandleAvatarMarkers(assetId);
 
+  // One view per focus once markers are drawn. Losing every marker (e.g. a
+  // range with no trades) ends the activation, so the next markers fire again.
+  const markerCount = avatarMarkers.length;
+  const markerAnalyticsProperties = useMemo(
+    () => ({
+      chart_type:
+        chartType === ChartType.Candles
+          ? ('candlestick' as const)
+          : ('line' as const),
+      chart_timeframe: timeRange,
+      marker_count: markerCount,
+    }),
+    [chartType, timeRange, markerCount],
+  );
+  const trackMarkerInteraction = useSocialScreenAnalytics(
+    SocialEvent.Screen.TOKEN_DETAILS_CHART,
+    {
+      source: SocialEvent.Source.TOKEN_DETAILS_CHART,
+      outcome: SocialEvent.Outcome.CONTENT,
+      properties: markerAnalyticsProperties,
+      isActive: markerCount > 0,
+    },
+  );
+
   // A marker tap sends the ids of every trade on that candle. Open the markers
   // sheet listing them. The hook only yields markers when that route is
   // registered (same gate: selectIsChartSocialMarkersAvailable).
@@ -250,9 +276,12 @@ export const PriceChartSection = ({
         .filter((entry): entry is CandleAvatarMarkerEntry => Boolean(entry));
       if (!entries.length) return;
       playImpact(ImpactMoment.SecondaryCTA).catch(() => undefined);
+      trackMarkerInteraction(SocialEvent.Interaction.TAP, {
+        marker_count: entries.length,
+      });
       navigation.navigate(Routes.SOCIAL.CHART_MARKERS_SHEET, { entries });
     },
-    [avatarMarkerLookup, navigation],
+    [avatarMarkerLookup, navigation, trackMarkerInteraction],
   );
 
   const lineAvatarMarkers = useMemo<PriceChartAvatarMarkers | undefined>(

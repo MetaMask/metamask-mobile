@@ -30,6 +30,7 @@ import Routes from '../../../../../constants/navigation/Routes';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
 import { useParams } from '../../../../../util/navigation/navUtils';
 import { playSelection } from '../../../../../util/haptics';
+import { SocialEvent } from '../../../../Views/SocialLeaderboard/analytics/socialEvents';
 import TraderAvatar from '../../../SocialFeed/components/TraderAvatar';
 import {
   formatAbbreviatedUsd,
@@ -208,6 +209,7 @@ const SocialMarkersBottomSheet = (): React.JSX.Element => {
         isClosed: false,
         // Not streamed here, so the sheet refetches the position on open.
         isSnapshotLive: false,
+        analyticsSource: SocialEvent.Source.TOKEN_DETAILS_CHART,
         showBackButton: true,
       });
     },
