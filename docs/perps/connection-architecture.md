@@ -55,6 +55,7 @@ Code: `app/components/UI/Perps/providers/PerpsAlwaysOnProvider.tsx` `scheduleSil
 - Calls `startMarketDataPreload()` when Perps is enabled and `stopMarketDataPreload()` when it is disabled or unmounts.
 - Starts lifecycle tracking for the CUF `lifecycle_context` tag.
 - Runs Chase discovery, suspends Chase orders before a disconnect, handles `PerpsController:chaseOrderMaxDistanceReached`, and mounts `ChaseNotificationPreference`.
+- The max-distance notification says a limit order remains only when the event includes a resting child ID. A Chase can stop before its first child rests.
 - Provides no React context, knows no screens, and holds no stream subscriptions.
 
 Code: `app/components/Views/Wallet/index.tsx`; `app/components/UI/Perps/providers/PerpsAlwaysOnProvider.tsx` `PerpsAlwaysOnProvider`; `app/components/UI/Perps/utils/perpsLifecycleContext.ts` `initPerpsLifecycleTracking`; `app/components/UI/Perps/hooks/usePerpsChaseOrders.ts` `usePerpsChaseOrders`.
@@ -110,6 +111,8 @@ After the first successful ping, `preloadSubscriptions()` runs once per session:
 Code: `app/components/UI/Perps/services/PerpsConnectionManager.ts` `preloadSubscriptions`, `cleanupPreloadedSubscriptions`; `app/components/UI/Perps/providers/PerpsStreamManager.tsx` `prewarm`.
 
 ## Stream channel guards
+
+A controller `onReset` is a change of source, not an empty venue response. Account balances, available-to-trade amounts, and TWAP schedules drop the previous source’s values while waiting for the next delivery.
 
 Each channel's `connect()` calls `ensureReady()` before subscribing:
 
