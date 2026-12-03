@@ -3,7 +3,10 @@
  * State-driven via Redux and stream overrides; no hook mocks.
  */
 import '../../../../../../tests/component-view/mocks';
-import { createRouteParamsProbe } from '../../../../../../tests/component-view/render';
+import {
+  createRouteParamsProbe,
+  getRouteProbeTestId,
+} from '../../../../../../tests/component-view/render';
 
 import type { ComponentType } from 'react';
 import { Text } from 'react-native';
@@ -61,7 +64,6 @@ import {
   type PerpsStreamOverrides,
 } from '../../../../../../tests/component-view/renderers/perpsViewRenderer';
 import { createAccountSwitcher } from '../../../../../../tests/component-view/helpers/accountSwitcher';
-import { getRouteProbeTestId } from '../../../../../../tests/component-view/render';
 import {
   PerpsBottomSheetTooltipSelectorsIDs,
   PerpsLimitPriceBottomSheetSelectorsIDs,
@@ -1422,7 +1424,7 @@ describe('PerpsOrderView', () => {
     ).toBeOnTheScreen();
   });
 
-  it('keeps a long order disabled when take profit is below the current price', async () => {
+  it('blocks an in-flight submit when the market crosses its take profit during the support check', async () => {
     const placeOrder = jest.mocked(Engine.context.PerpsController.placeOrder);
     const { stream } = renderPerpsOrderView({
       overrides: {
@@ -1435,7 +1437,7 @@ describe('PerpsOrderView', () => {
                   hyperliquid: {
                     ETH: {
                       pendingConfig: {
-                        takeProfitPrice: '2000',
+                        takeProfitPrice: '2600',
                         timestamp: Date.now(),
                       },
                     },
@@ -1463,6 +1465,20 @@ describe('PerpsOrderView', () => {
     await waitForDeferredOrderData();
     emitEthPrice(stream);
 
+    const button = await waitForEnabledPlaceOrderButton();
+    const support = jest.mocked(
+      Engine.context.PerpsController.getAccountSupport,
+    );
+    let allowSupport!: () => void;
+    support.mockClear().mockReturnValueOnce(
+      new Promise((resolve) => {
+        allowSupport = () => resolve({ isSupported: true });
+      }),
+    );
+    fireEvent.press(button);
+    await waitFor(() => expect(support).toHaveBeenCalledTimes(1));
+    emitEthPrice(stream, '2', '2700');
+
     expect(
       await screen.findByText(
         strings('perps.tpsl.take_profit_wrong_side_warning', {
@@ -1476,7 +1492,8 @@ describe('PerpsOrderView', () => {
     );
     expect(placeOrderButton).toBeDisabled();
 
-    fireEvent.press(placeOrderButton);
+    await act(async () => allowSupport());
+    await waitForDeferredOrderData();
 
     expect(placeOrder).not.toHaveBeenCalled();
   });

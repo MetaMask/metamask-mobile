@@ -1972,66 +1972,6 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
     });
   }, [navigation, navigationMarketData, orderForm.asset, stayOnCurrentScreen]);
 
-  const { submitUserOrder } = usePerpsOrderSubmit({
-    navigation,
-    navigationMarketData,
-    fromTokenDetails,
-    stayOnCurrentScreen,
-    orderForm,
-    updateOrderForm,
-    setLimitPrice,
-    sizing: { effectivePrice, positionSize, marginRequired },
-    maxSlippageBps,
-    maxSlippageSource,
-    estimatedSlippageBps,
-    exceedsMaxSlippage,
-    liquidityError,
-    useBottomSheet,
-    showToast,
-    PerpsToastOptions,
-    orderValidation,
-    validateOrderNow,
-    isDraggingSlider,
-    liveDragAmount,
-    commitAmount,
-    fireImpact,
-    track,
-    readShownSizeUnit,
-    activeTransactionMeta,
-    depositAmount,
-    hasCustomTokenSelected,
-    isTradeWithAnyTokenEnabled,
-    isCrossMarginEnabled,
-    currentMarketPosition,
-    activePerpsProvider,
-    isPerpsProModeActive,
-    canShareCopyTrade,
-    copyTradeOrigin,
-    resolvePostTradePrompt,
-    shareAnalyticsSource,
-    source,
-    sourceSection,
-    chartLibrary,
-    vipTier,
-    payToken,
-    payTokenChainId,
-    feeResults,
-    assetData,
-    orderProviderId,
-    executeOrder,
-    updatePositionTPSL,
-    checkBeforeSubmit,
-    navigateToMarketAfterOrder,
-    handleDepositConfirm,
-    onDepositConfirm,
-    hasPlacedOrderRef,
-    isClosedByUserRef,
-    hasDismissedAfterSubmitRef,
-    perpsShareSessionIdRef,
-    perpsPostTradePromptRef,
-    inputMethodRef,
-  });
-
   // Setup transaction custom amount for deposit
   // Note: This hook requires activeTransactionMeta to exist, otherwise it will crash
   // We create the transaction in useEffect below when depositAmount is set
@@ -2231,6 +2171,69 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
 
   const hasInvalidTPSL = isTakeProfitPriceInvalid || isStopLossPriceInvalid;
 
+  const isTpSlBlocked = doesStopLossRiskLiquidation || hasInvalidTPSL;
+
+  const { submitUserOrder } = usePerpsOrderSubmit({
+    navigation,
+    navigationMarketData,
+    fromTokenDetails,
+    stayOnCurrentScreen,
+    orderForm,
+    updateOrderForm,
+    setLimitPrice,
+    sizing: { effectivePrice, positionSize, marginRequired },
+    maxSlippageBps,
+    maxSlippageSource,
+    estimatedSlippageBps,
+    exceedsMaxSlippage,
+    liquidityError,
+    isTpSlBlocked,
+    useBottomSheet,
+    showToast,
+    PerpsToastOptions,
+    orderValidation,
+    validateOrderNow,
+    isDraggingSlider,
+    liveDragAmount,
+    commitAmount,
+    fireImpact,
+    track,
+    readShownSizeUnit,
+    activeTransactionMeta,
+    depositAmount,
+    hasCustomTokenSelected,
+    isTradeWithAnyTokenEnabled,
+    isCrossMarginEnabled,
+    currentMarketPosition,
+    activePerpsProvider,
+    isPerpsProModeActive,
+    canShareCopyTrade,
+    copyTradeOrigin,
+    resolvePostTradePrompt,
+    shareAnalyticsSource,
+    source,
+    sourceSection,
+    chartLibrary,
+    vipTier,
+    payToken,
+    payTokenChainId,
+    feeResults,
+    assetData,
+    orderProviderId,
+    executeOrder,
+    updatePositionTPSL,
+    checkBeforeSubmit,
+    navigateToMarketAfterOrder,
+    handleDepositConfirm,
+    onDepositConfirm,
+    hasPlacedOrderRef,
+    isClosedByUserRef,
+    hasDismissedAfterSubmitRef,
+    perpsShareSessionIdRef,
+    perpsPostTradePromptRef,
+    inputMethodRef,
+  });
+
   // Keep every order-validity and submission-safety gate shared between the
   // full-screen and Trade-sheet CTAs. Async validation is intentionally not a
   // presentation blocker: both surfaces allow the tap and handlePlaceOrder
@@ -2239,8 +2242,7 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
     Boolean(liquidityError) ||
     !orderValidation.isValid ||
     isPlacingOrder ||
-    doesStopLossRiskLiquidation ||
-    hasInvalidTPSL ||
+    isTpSlBlocked ||
     isAtOICap ||
     shouldBlockBecauseOfFeesLoading ||
     hasBlockingPayAlerts;
