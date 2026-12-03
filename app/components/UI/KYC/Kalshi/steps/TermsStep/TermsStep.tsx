@@ -9,6 +9,12 @@ import {
   TextVariant,
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
+import type {
+  KycCatalogDocument,
+  KycConsentRecord,
+  KycDisclaimersCatalog,
+  SubmitKalshiTermsParams,
+} from '@metamask/kyc-controller';
 import Engine from '../../../../../../core/Engine';
 import { strings } from '../../../../../../../locales/i18n';
 import HeaderStandardGlass from '../../../../../../component-library/components-temp/HeaderStandardGlass';
@@ -37,17 +43,32 @@ type TermsPage = (typeof TERMS_PAGE)[keyof typeof TERMS_PAGE];
 
 const TOTAL_PAGES = 3;
 
-interface KalshiVendorTerms {
-  documents: KalshiTermsDocument[];
-  disclaimerIds: string[];
+// TODO: drop these local shapes once the pinned @metamask/kyc-controller
+// includes MetaMask/core#11918, which adds `kycConsumer` to the catalog and
+// replaces `disclaimerIds` with `country` and `kycConsumer` on Kalshi terms.
+type CountryConsentsCatalog = KycDisclaimersCatalog & {
+  kycConsumer?: KycCatalogDocument[];
+};
+
+interface SubmitKalshiConsumerTermsParams
+  extends Omit<SubmitKalshiTermsParams, 'disclaimerIds'> {
+  country: string;
+  kycConsumer: KycConsentRecord[];
 }
 
-const getKycService = () => {
-  const { KycService } = Engine.context;
-  if (!KycService) {
-    throw new Error('KYC service is unavailable');
+interface KalshiVendorTerms {
+  documents: KalshiTermsDocument[];
+  records: KycConsentRecord[];
+  /** kyc-api checks the accepted keys against this country's catalog. */
+  country: string;
+}
+
+const getKycController = () => {
+  const { KycController } = Engine.context;
+  if (!KycController) {
+    throw new Error('KYC controller is unavailable');
   }
-  return KycService;
+  return KycController;
 };
 
 interface TermsStepProps {
@@ -77,24 +98,23 @@ const TermsStep = ({ onBack }: TermsStepProps) => {
 
   // Kalshi's own agreements load while the user reads the shared pages. The
   // country catalog needs no session, so this can load before one exists.
+  // An empty `kycConsumer` is a successful load with nothing to list.
   const loadVendorTerms = useCallback(
     () =>
       run(async () => {
         // Same country as the shared pages, since one submitTerms sends both.
         const country = await resolveGeoCountry();
-        const documents = await getKycService().fetchVendorDisclaimers({
-          vendor: KALSHI_VENDOR,
-          country,
-        });
+        const countryCatalog: CountryConsentsCatalog =
+          await getKycController().fetchSessionDisclaimers({ country });
+        const kycConsumer = countryCatalog.kycConsumer ?? [];
         setVendorTerms({
-          documents: documents.map(
-            ({ id, display_name: displayName, url }) => ({
-              key: id,
-              title: displayName,
-              url,
-            }),
-          ),
-          disclaimerIds: documents.map(({ id }) => id),
+          documents: kycConsumer.map(({ key, title, url }) => ({
+            key,
+            title,
+            url,
+          })),
+          records: kycConsumer.map(({ key, version }) => ({ key, version })),
+          country,
         });
       }),
     [run],
@@ -109,15 +129,19 @@ const TermsStep = ({ onBack }: TermsStepProps) => {
     partners: KycCatalogDisclaimerLink[],
   ) => {
     const { idos, kycProvider } = groupDisclaimers(partners);
+    const params: SubmitKalshiConsumerTermsParams = {
+      vendor: KALSHI_VENDOR,
+      country: terms.country,
+      kycConsumer: terms.records,
+      idOS: idos.map(({ key, version }) => ({ key, version })),
+      kycProvider: kycProvider.map(({ key, version }) => ({ key, version })),
+      // Demo choice. Whether the user is asked is a product decision.
+      credentialReusabilityConsentGiven: false,
+    };
     run(async () =>
-      Engine.context.VendorOnboardingController.submitTerms({
-        vendor: KALSHI_VENDOR,
-        disclaimerIds: terms.disclaimerIds,
-        idOS: idos.map(({ key, version }) => ({ key, version })),
-        kycProvider: kycProvider.map(({ key, version }) => ({ key, version })),
-        // Demo choice. Whether the user is asked is a product decision.
-        credentialReusabilityConsentGiven: false,
-      }),
+      Engine.context.VendorOnboardingController.submitTerms(
+        params as unknown as SubmitKalshiTermsParams,
+      ),
     );
   };
 
