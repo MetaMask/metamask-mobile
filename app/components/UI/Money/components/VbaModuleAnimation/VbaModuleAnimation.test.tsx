@@ -225,6 +225,25 @@ describe('VbaModuleAnimation', () => {
       expect(getByTestId(VbaModuleAnimationTestIds.PARALLAX)).toBeOnTheScreen();
     });
 
+    it('mounts the tilt artboard again after a tilt error once focus returns', async () => {
+      const { getByTestId, rerender } = renderAnimation('banner');
+      await advance(VBA_MODULE_INTRO_DURATION_MS);
+      await act(async () => {
+        mockRiveViewProps[VbaModuleAnimationTestIds.PARALLAX]?.onError?.({
+          message: 'tilt failed',
+          type: RiveErrorType.IncorrectArtboardName,
+        });
+      });
+      mockIsFocused = false;
+      rerender(<VbaModuleAnimation mode="banner" fallback={FALLBACK} />);
+      mockIsFocused = true;
+      rerender(<VbaModuleAnimation mode="banner" fallback={FALLBACK} />);
+
+      await advance(VBA_MODULE_INTRO_DURATION_MS);
+
+      expect(getByTestId(VbaModuleAnimationTestIds.PARALLAX)).toBeOnTheScreen();
+    });
+
     it('keeps the tilt artboard instead of the Intro when focus is lost after the handoff', async () => {
       const { getByTestId, queryByTestId, rerender } =
         renderAnimation('banner');
