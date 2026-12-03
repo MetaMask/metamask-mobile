@@ -669,6 +669,7 @@ describe('PriceAdvanced', () => {
     const markers = [{ id: 'm1', time: 300, intent: 'enter', rank: 0 }];
     const avatars = { 'https://cdn/a.png': 'data:image/png;base64,AAA' };
 
+
     const renderLineMode = () => {
       mockUseSelector.mockImplementation((selector: unknown) => {
         if (selector === selectTokenIndicatorsActual) return [];

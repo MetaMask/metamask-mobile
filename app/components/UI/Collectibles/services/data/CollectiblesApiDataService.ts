@@ -4,7 +4,7 @@ import {
   type DataServiceEvents,
 } from '@metamask/base-data-service';
 import type { Messenger } from '@metamask/messenger';
-import type { CollectiblesApiClient } from '../clients/CollectiblesApiClient';
+import type { CollectiblesApiClient } from '../clients/CollectiblesApi.types';
 
 const NAME = 'CollectiblesApiDataService';
 export type CollectiblesApiDataServiceActions = DataServiceActions<typeof NAME>;

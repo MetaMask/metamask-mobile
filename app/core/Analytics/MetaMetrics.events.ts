@@ -136,6 +136,10 @@ enum EVENT_NAME {
   DEFI_PROTOCOL_DETAILS_OPENED = 'DeFi Protocol Details Opened',
   VIEW_ALL_ASSETS_CLICKED = 'View All Assets Clicked',
   HOME_VIEWED = 'Home Viewed',
+  /** TMCU-1950 treatment funding list impression. */
+  HOME_FUNDING_SHEET_VIEWED = 'Home Funding Sheet Viewed',
+  /** TMCU-1950 funding list option tap (Receive / Buy). */
+  HOME_FUNDING_OPTION_CLICKED = 'Home Funding Option Clicked',
   POSITION_SCREEN_VIEWED = 'Position Screen Viewed',
 
   // Price Alerts
@@ -1069,6 +1073,10 @@ const events = {
   ),
   VIEW_ALL_ASSETS_CLICKED: generateOpt(EVENT_NAME.VIEW_ALL_ASSETS_CLICKED),
   HOME_VIEWED: generateOpt(EVENT_NAME.HOME_VIEWED),
+  HOME_FUNDING_SHEET_VIEWED: generateOpt(EVENT_NAME.HOME_FUNDING_SHEET_VIEWED),
+  HOME_FUNDING_OPTION_CLICKED: generateOpt(
+    EVENT_NAME.HOME_FUNDING_OPTION_CLICKED,
+  ),
   POSITION_SCREEN_VIEWED: generateOpt(EVENT_NAME.POSITION_SCREEN_VIEWED),
 
   // Price Alerts
