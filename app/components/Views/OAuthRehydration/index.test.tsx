@@ -248,12 +248,10 @@ jest.mock('../../../core/MfaRecovery/engineBindings', () => ({
   }),
 }));
 
-const mockStorePassword = jest.fn();
 const mockResetPassword = jest.fn();
 jest.mock('../../../core/Authentication', () => ({
   __esModule: true,
   default: {
-    storePassword: (...args: unknown[]): unknown => mockStorePassword(...args),
     resetPassword: (...args: unknown[]): unknown => mockResetPassword(...args),
   },
 }));
@@ -370,8 +368,6 @@ describe('OAuthRehydration', () => {
     // keep the password step.
     mockRecoverLockedVault.mockReset();
     mockRecoverLockedVault.mockResolvedValue(null);
-    mockStorePassword.mockReset();
-    mockStorePassword.mockResolvedValue(undefined);
     mockResetPassword.mockReset();
     mockResetPassword.mockResolvedValue(undefined);
     mockTraceDefault();
@@ -2745,20 +2741,15 @@ describe('OAuthRehydration', () => {
           { type: 'mnemonic', data: new Uint8Array([1]) },
         ];
         mockRecoverLockedVault.mockResolvedValueOnce(recoveredSecrets);
-
         const { queryByTestId } = renderWithProvider(<OAuthRehydration />, {
           state: mfaState,
         });
 
         await finishBiometricDelay();
 
-        const generatedPassword = mockStorePassword.mock.calls[0]?.[0];
+        const generatedPassword =
+          mockRecoverLockedVault.mock.calls[0]?.[0]?.password;
         expect(generatedPassword).toMatch(/^[0-9a-f]{64}$/);
-        expect(mockStorePassword).toHaveBeenCalledWith(
-          generatedPassword,
-          // oxlint-disable-next-line typescript/no-deprecated -- stored legacy auth type, still read from keychain
-          AUTHENTICATION_TYPE.BIOMETRIC,
-        );
         expect(mockRecoverLockedVault).toHaveBeenCalledWith({
           password: generatedPassword,
           verificationAccessToken: 'verification-token',
@@ -2798,12 +2789,8 @@ describe('OAuthRehydration', () => {
 
         await finishBiometricDelay();
 
-        expect(mockStorePassword).toHaveBeenCalledWith(
-          expect.any(String),
-          // oxlint-disable-next-line typescript/no-deprecated -- stored legacy auth type, still read from keychain
-          AUTHENTICATION_TYPE.BIOMETRIC,
-        );
-        expect(mockResetPassword).toHaveBeenCalledTimes(1);
+        expect(mockRecoverLockedVault).toHaveBeenCalledTimes(1);
+        expect(mockResetPassword).not.toHaveBeenCalled();
         expect(mockRehydrateRecoveredWallet).not.toHaveBeenCalled();
         expect(mockRehydrateWallet).not.toHaveBeenCalled();
         expect(
@@ -2858,7 +2845,6 @@ describe('OAuthRehydration', () => {
 
         await finishBiometricDelay();
 
-        expect(mockStorePassword).not.toHaveBeenCalled();
         expect(mockRecoverLockedVault).not.toHaveBeenCalled();
         expect(mockResetPassword).not.toHaveBeenCalled();
         expect(
@@ -2882,7 +2868,6 @@ describe('OAuthRehydration', () => {
 
         await finishBiometricDelay();
 
-        expect(mockStorePassword).not.toHaveBeenCalled();
         expect(mockRecoverLockedVault).not.toHaveBeenCalled();
         expect(
           getByTestId(WalletRecoverySelectorsIDs.PASSWORD_SCREEN),

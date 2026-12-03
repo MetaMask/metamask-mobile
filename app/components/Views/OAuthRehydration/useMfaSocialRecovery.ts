@@ -168,8 +168,9 @@ export function useMfaSocialRecovery({
       );
       postMfaAuthPreferenceRef.current = authPreference;
 
-      // MFA recovery: recover the vault with the cached social session and
-      // a generated password kept in the biometric keychain. Any failure falls
+      // MFA recovery: recover the vault with the cached social session under a
+      // generated password, then unlock. The biometric keychain write happens
+      // inside unlock, after the keyring vault is created. Any failure falls
       // through to the password step below.
       const outcome = await runMfaRecovery(
         {
@@ -182,13 +183,6 @@ export function useMfaSocialRecovery({
               reportIncident1745Shape1IfNeeded(error, 'recoverLockedVault');
               throw error;
             }
-          },
-          storePassword: async (generatedPassword) => {
-            await Authentication.storePassword(
-              generatedPassword,
-              // oxlint-disable-next-line typescript/no-deprecated -- stored legacy auth type, still read from keychain
-              AUTHENTICATION_TYPE.BIOMETRIC,
-            );
           },
           resetPassword: async () => {
             await Authentication.resetPassword();
