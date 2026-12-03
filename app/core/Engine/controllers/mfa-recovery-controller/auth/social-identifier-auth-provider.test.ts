@@ -358,21 +358,34 @@ describe('loginWithNonceAndSeedlessAuthViaHandlers', () => {
     });
   });
 
-  it('throws OAuthError UserCancelled when login returns empty', async () => {
-    mockLoginHandler({
+  it('throws OAuthError LoginError, not a cancel, when login returns no result', async () => {
+    const { getAuthTokens } = mockLoginHandler({
       clientId: 'ios-apple-client',
       login: jest.fn().mockResolvedValue(undefined),
       getAuthTokens: jest.fn(),
       getUserInfo: jest.fn(),
     });
 
-    await expect(loginViaHandlers(AuthConnection.Apple)).rejects.toBeInstanceOf(
-      OAuthError,
+    const error = await loginViaHandlers(AuthConnection.Apple).catch(
+      (caught: unknown) => caught,
     );
 
-    await expect(loginViaHandlers(AuthConnection.Apple)).rejects.toMatchObject({
-      code: OAuthErrorType.UserCancelled,
+    expect(error).toBeInstanceOf(OAuthError);
+    expect(error).toMatchObject({
+      code: OAuthErrorType.LoginError,
+      message: expect.stringContaining('login returned no result'),
     });
+    expect(getAuthTokens).not.toHaveBeenCalled();
+  });
+
+  it('still rethrows a handler UserCancelled error unchanged', async () => {
+    const cancel = new OAuthError('cancelled', OAuthErrorType.UserCancelled);
+    mockLoginHandler({
+      clientId: 'ios-apple-client',
+      login: jest.fn().mockRejectedValue(cancel),
+    });
+
+    await expect(loginViaHandlers(AuthConnection.Apple)).rejects.toBe(cancel);
   });
 
   it('passes the telegramLoginEnabled remote flag through', async () => {
@@ -832,7 +845,7 @@ describe('loginWithNonceAndSeedlessAuthViaHandlers', () => {
       await expect(getFailureCategory()).resolves.toBe('provider_login');
     });
 
-    it('reports an empty login result (cancel) as provider_login', async () => {
+    it('reports an empty login result as provider_login', async () => {
       mockLoginHandler({
         clientId: 'ios-apple-client',
         login: jest.fn().mockResolvedValue(undefined),

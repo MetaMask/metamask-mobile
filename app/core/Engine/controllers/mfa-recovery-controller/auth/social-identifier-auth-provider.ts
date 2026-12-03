@@ -204,9 +204,13 @@ export const loginWithNonceAndSeedlessAuthViaHandlers: LoginWithNonceAndSeedless
       result = await handler.login(nonce);
     }
     if (!result) {
-      throw new OAuthError(
-        `MFA recovery: ${authConnection} login was cancelled`,
-        OAuthErrorType.UserCancelled,
+      // Cancel/dismiss throws; a missing result is unexpected — treat as login error.
+      throw markIdentifierLoginErrorCategory(
+        new OAuthError(
+          `MFA recovery: ${authConnection} login returned no result`,
+          OAuthErrorType.LoginError,
+        ),
+        'provider_login',
       );
     }
 
