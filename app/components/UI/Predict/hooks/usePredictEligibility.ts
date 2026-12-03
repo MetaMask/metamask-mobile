@@ -6,9 +6,12 @@ import Engine from '../../../../core/Engine';
 import DevLogger from '../../../../core/SDKConnect/utils/DevLogger';
 import { RootState } from '../../../../reducers';
 import { PredictEligibility } from '../types';
-import { isPolymarketEdgeBlocked } from '../providers/polymarket/edgeBlock';
+import {
+  isPolymarketEdgeBlocked,
+  subscribePolymarketEdgeBlocked,
+} from '../providers/polymarket/edgeBlock';
 
-export const selectPredictEligibility = createSelector(
+const selectPredictEligibility = createSelector(
   (state: RootState) => state.engine.backgroundState.PredictController,
   (predictState) => predictState.eligibility,
 );
@@ -43,6 +46,7 @@ class EligibilityRefreshManager {
   private static instance: EligibilityRefreshManager | null = null;
   private activeListeners = 0;
   private appStateSubscription: { remove: () => void } | null = null;
+  private edgeBlockUnsubscribe: (() => void) | null = null;
   private lastRefreshTime = 0;
   private refreshPromise: Promise<PredictEligibility> | null = null;
   private retryAttemptCount = 0;
@@ -71,6 +75,7 @@ class EligibilityRefreshManager {
         activeListeners: this.activeListeners,
       });
       this.setupAppStateListener();
+      this.setupEdgeBlockListener();
       this.startRecoveryIfNeeded();
     } else {
       DevLogger.log('PredictController: Additional listener registered', {
@@ -88,6 +93,7 @@ class EligibilityRefreshManager {
     if (this.activeListeners === 0) {
       DevLogger.log('PredictController: Stopping eligibility refresh manager');
       this.cleanupAppStateListener();
+      this.cleanupEdgeBlockListener();
       this.clearRetryTimer();
       this.retryAttemptCount = 0;
       this.retryInFlight = false;
@@ -196,6 +202,46 @@ class EligibilityRefreshManager {
     }
   }
 
+  /**
+   * Re-check eligibility when an edge block lapses while eligibility is still
+   * the synthetic `ineligible` (`country: 'UNKNOWN'`) recorded from that block.
+   */
+  private setupEdgeBlockListener(): void {
+    let wasEdgeBlocked = isPolymarketEdgeBlocked();
+
+    this.edgeBlockUnsubscribe = subscribePolymarketEdgeBlocked(() => {
+      const isBlocked = isPolymarketEdgeBlocked();
+      const didLapse = wasEdgeBlocked && !isBlocked;
+      wasEdgeBlocked = isBlocked;
+
+      if (!didLapse || this.refreshPromise) {
+        return;
+      }
+
+      const eligibility = currentEligibility();
+      if (
+        eligibility.status === 'ineligible' &&
+        eligibility.country === 'UNKNOWN'
+      ) {
+        this.refresh(true).catch((error) => {
+          DevLogger.log(
+            'PredictController: Edge-block recovery refresh failed',
+            {
+              error: error instanceof Error ? error.message : 'Unknown',
+            },
+          );
+        });
+      }
+    });
+  }
+
+  private cleanupEdgeBlockListener(): void {
+    if (this.edgeBlockUnsubscribe) {
+      this.edgeBlockUnsubscribe();
+      this.edgeBlockUnsubscribe = null;
+    }
+  }
+
   private clearRetryTimer(): void {
     if (this.retryTimeoutId) {
       clearTimeout(this.retryTimeoutId);
@@ -205,6 +251,19 @@ class EligibilityRefreshManager {
 
   private startRecoveryIfNeeded(): void {
     const eligibility = currentEligibility();
+    if (
+      eligibility.status === 'ineligible' &&
+      eligibility.country === 'UNKNOWN' &&
+      !isPolymarketEdgeBlocked()
+    ) {
+      this.refresh(true).catch((error) => {
+        DevLogger.log('PredictController: Edge-block recovery refresh failed', {
+          error: error instanceof Error ? error.message : 'Unknown',
+        });
+      });
+      return;
+    }
+
     if (isDefinitiveEligibility(eligibility)) {
       return;
     }
@@ -325,6 +384,7 @@ class EligibilityRefreshManager {
    */
   reset(): void {
     this.cleanupAppStateListener();
+    this.cleanupEdgeBlockListener();
     this.clearRetryTimer();
     this.activeListeners = 0;
     this.lastRefreshTime = 0;

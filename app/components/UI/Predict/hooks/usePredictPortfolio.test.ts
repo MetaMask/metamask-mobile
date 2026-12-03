@@ -1,4 +1,9 @@
-import { renderHook } from '@testing-library/react-native';
+import { act, renderHook } from '@testing-library/react-native';
+import {
+  clearPolymarketEdgeBlocked,
+  markPolymarketEdgeBlocked,
+  resetPolymarketEdgeBlockedForTesting,
+} from '../providers/polymarket/edgeBlock';
 import { PredictPosition, PredictPositionStatus } from '../types';
 import { usePredictPortfolio } from './usePredictPortfolio';
 
@@ -77,6 +82,7 @@ describe('usePredictPortfolio', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    resetPolymarketEdgeBlockedForTesting();
 
     mockUsePredictBalance.mockReturnValue(createQuery<number>({ data: 0 }));
     mockUsePredictPositions.mockImplementation(
@@ -447,5 +453,43 @@ describe('usePredictPortfolio', () => {
 
     expect(result.current.error).toBeNull();
     expect(result.current.accountStateError).toBe(accountStateError);
+  });
+
+  it('pauses positions and account state queries while edge blocked while keeping balance enabled', () => {
+    mockUsePredictBalance.mockReturnValue(createQuery<number>({ data: 25 }));
+    markPolymarketEdgeBlocked();
+
+    renderHook(() => usePredictPortfolio({ enabled: true }));
+
+    expect(mockUsePredictBalance).toHaveBeenLastCalledWith({ enabled: true });
+    expect(mockUsePredictPositions).toHaveBeenCalledWith({
+      claimable: false,
+      enabled: false,
+      livePriceUpdates: true,
+    });
+    expect(mockUsePredictPositions).toHaveBeenCalledWith({
+      claimable: true,
+      enabled: false,
+    });
+    expect(mockUsePredictAccountState).toHaveBeenLastCalledWith({
+      enabled: false,
+    });
+
+    act(() => {
+      clearPolymarketEdgeBlocked();
+    });
+
+    expect(mockUsePredictPositions).toHaveBeenCalledWith({
+      claimable: false,
+      enabled: true,
+      livePriceUpdates: true,
+    });
+    expect(mockUsePredictPositions).toHaveBeenCalledWith({
+      claimable: true,
+      enabled: true,
+    });
+    expect(mockUsePredictAccountState).toHaveBeenLastCalledWith({
+      enabled: true,
+    });
   });
 });

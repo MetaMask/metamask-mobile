@@ -33,7 +33,12 @@ import {
   PolymarketProvider,
 } from './PolymarketProvider';
 import { OrderType, SignatureType } from './types';
-import { resetPolymarketEdgeBlockedForTesting } from './edgeBlock';
+import {
+  isPolymarketEdgeBlocked,
+  markPolymarketEdgeBlocked,
+  PolymarketEdgeBlockedError,
+  resetPolymarketEdgeBlockedForTesting,
+} from './edgeBlock';
 import {
   executeDepositWalletBatch,
   getDepositWalletRelayerTransactionId,
@@ -741,6 +746,16 @@ describe('PolymarketProvider', () => {
       await expect(provider.listMarkets({})).rejects.toThrow('Failed');
     });
 
+    it('does not log edge blocks to Logger.error in listMarkets', async () => {
+      const Logger = jest.requireMock('../../../../../util/Logger').default;
+      (Logger.error as jest.Mock).mockClear();
+      const edgeError = new PolymarketEdgeBlockedError(451);
+      mockFetchMarketsFromPolymarketApi.mockRejectedValue(edgeError);
+
+      await expect(createProvider().listMarkets({})).rejects.toBe(edgeError);
+      expect(Logger.error).not.toHaveBeenCalled();
+    });
+
     it('lists filter options from related tags, defaulting the slug to "all"', async () => {
       const provider = createProvider();
       mockFetchRelatedTagsFromPolymarketApi.mockResolvedValue([
@@ -805,6 +820,19 @@ describe('PolymarketProvider', () => {
       ).resolves.toEqual([]);
     });
 
+    it('does not log edge blocks to Logger.error in listFilterOptions', async () => {
+      const Logger = jest.requireMock('../../../../../util/Logger').default;
+      (Logger.error as jest.Mock).mockClear();
+      mockFetchRelatedTagsFromPolymarketApi.mockRejectedValue(
+        new PolymarketEdgeBlockedError(451),
+      );
+
+      await expect(
+        createProvider().listFilterOptions({ source: 'hot-tags' }),
+      ).resolves.toEqual([]);
+      expect(Logger.error).not.toHaveBeenCalled();
+    });
+
     it('searches markets through public-search events and filters empty outcomes', async () => {
       const provider = createProvider();
       const events = [{ id: 'event-1' }];
@@ -836,6 +864,18 @@ describe('PolymarketProvider', () => {
         totalResults: 0,
       });
       expect(mockSearchEventsFromPolymarketApi).not.toHaveBeenCalled();
+    });
+
+    it('does not log edge blocks to Logger.error in searchMarkets', async () => {
+      const Logger = jest.requireMock('../../../../../util/Logger').default;
+      (Logger.error as jest.Mock).mockClear();
+      const edgeError = new PolymarketEdgeBlockedError(451);
+      mockSearchEventsFromPolymarketApi.mockRejectedValue(edgeError);
+
+      await expect(
+        createProvider().searchMarkets({ q: 'bitcoin' }),
+      ).rejects.toBe(edgeError);
+      expect(Logger.error).not.toHaveBeenCalled();
     });
 
     it('propagates feed failures to the query error state', async () => {
@@ -968,6 +1008,25 @@ describe('PolymarketProvider', () => {
           endDateMax: '2026-12-31',
         }),
       ).rejects.toThrow('Network error');
+    });
+
+    it('does not log edge blocks to Logger.error in getMarketSeries or getCarouselMarkets', async () => {
+      const Logger = jest.requireMock('../../../../../util/Logger').default;
+      (Logger.error as jest.Mock).mockClear();
+      const edgeError = new PolymarketEdgeBlockedError(451);
+      mockFetchCarouselFromPolymarketApi.mockRejectedValue(edgeError);
+      global.fetch = jest.fn().mockRejectedValue(edgeError);
+
+      await expect(createProvider().getCarouselMarkets()).resolves.toEqual([]);
+      await expect(
+        createProvider().getMarketSeries({
+          seriesId: 'series-1',
+          endDateMin: '2026-01-01',
+          endDateMax: '2026-12-31',
+        }),
+      ).rejects.toBe(edgeError);
+
+      expect(Logger.error).not.toHaveBeenCalled();
     });
   });
 
@@ -1475,6 +1534,18 @@ describe('PolymarketProvider', () => {
         isEligible: true,
         country: 'PT',
       });
+    });
+
+    it('clears a live edge block when geoblock returns a valid 2xx response', async () => {
+      markPolymarketEdgeBlocked();
+      expect(isPolymarketEdgeBlocked()).toBe(true);
+      mockJson({ blocked: false, country: 'PT' });
+
+      await expect(createProvider().isEligible()).resolves.toEqual({
+        isEligible: true,
+        country: 'PT',
+      });
+      expect(isPolymarketEdgeBlocked()).toBe(false);
     });
 
     it('returns ineligible for a complete blocked response', async () => {
@@ -2021,6 +2092,21 @@ describe('PolymarketProvider', () => {
       await expect(
         createProvider().getActivity({ address: signer.address }),
       ).rejects.toThrow('Network failed');
+    });
+
+    it('does not log edge blocks to Logger.error in getActivity', async () => {
+      const Logger = jest.requireMock('../../../../../util/Logger').default;
+      (Logger.error as jest.Mock).mockClear();
+      const edgeError = new PolymarketEdgeBlockedError(451);
+      global.fetch = jest
+        .fn()
+        .mockResolvedValueOnce(mockLegacySafeAccountStateFetch())
+        .mockRejectedValueOnce(edgeError);
+
+      await expect(
+        createProvider().getActivity({ address: signer.address }),
+      ).rejects.toBe(edgeError);
+      expect(Logger.error).not.toHaveBeenCalled();
     });
   });
 
@@ -4484,6 +4570,23 @@ describe('PolymarketProvider', () => {
     );
   });
 
+  it('does not log edge blocks to Logger.error in getCryptoPriceHistory', async () => {
+    const Logger = jest.requireMock('../../../../../util/Logger').default;
+    (Logger.error as jest.Mock).mockClear();
+    const edgeError = new PolymarketEdgeBlockedError(451);
+    global.fetch = jest.fn().mockRejectedValue(edgeError);
+
+    await expect(
+      createProvider().getCryptoPriceHistory({
+        symbol: 'BTC',
+        eventStartTime: '2025-01-01T00:00:00Z',
+        variant: 'hourly',
+      }),
+    ).rejects.toBe(edgeError);
+
+    expect(Logger.error).not.toHaveBeenCalled();
+  });
+
   describe('getPriceHistory (Data API v2)', () => {
     const PRICES_HISTORY_URL =
       'https://data-api.polymarket.com/v2/prices-history';
@@ -4868,6 +4971,18 @@ describe('PolymarketProvider', () => {
           }),
         }),
       );
+    });
+
+    it('does not log edge blocks to Logger.error in getPriceHistory', async () => {
+      global.fetch = jest.fn().mockResolvedValue(createErrorResponse(451));
+
+      const result = await createProvider().getPriceHistory({
+        marketId: 'token-123',
+        interval: PredictPriceHistoryInterval.ONE_HOUR,
+      });
+
+      expect(result).toEqual([]);
+      expect(Logger.error).not.toHaveBeenCalled();
     });
   });
 

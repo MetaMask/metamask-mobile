@@ -208,6 +208,7 @@ import {
   isExpectedPolymarketRequestAbort,
 } from './fetchWithTimeout';
 import {
+  clearPolymarketEdgeBlocked,
   isPolymarketEdgeBlocked,
   isPolymarketEdgeBlockedError,
 } from './edgeBlock';
@@ -1296,12 +1297,14 @@ export class PolymarketProvider implements PredictProvider {
     } catch (error) {
       DevLogger.log('Error fetching markets by IDs:', error);
 
-      Logger.error(
-        error instanceof Error ? error : new Error(String(error)),
-        this.getErrorContext('getMarketsByIds', {
-          marketIdsCount: marketIds.length,
-        }),
-      );
+      if (!isPolymarketEdgeBlockedError(error)) {
+        Logger.error(
+          error instanceof Error ? error : new Error(String(error)),
+          this.getErrorContext('getMarketsByIds', {
+            marketIdsCount: marketIds.length,
+          }),
+        );
+      }
 
       return [];
     }
@@ -1401,12 +1404,14 @@ export class PolymarketProvider implements PredictProvider {
     } catch (error) {
       DevLogger.log('Error listing markets via Polymarket API:', error);
 
-      Logger.error(
-        error instanceof Error ? error : new Error(String(error)),
-        this.getErrorContext('listMarkets', {
-          hasAfterCursor: Boolean(params?.afterCursor),
-        }),
-      );
+      if (!isPolymarketEdgeBlockedError(error)) {
+        Logger.error(
+          error instanceof Error ? error : new Error(String(error)),
+          this.getErrorContext('listMarkets', {
+            hasAfterCursor: Boolean(params?.afterCursor),
+          }),
+        );
+      }
 
       throw error;
     }
@@ -1430,13 +1435,15 @@ export class PolymarketProvider implements PredictProvider {
       // an empty list so the UI can keep static filters and hide dynamic ones.
       DevLogger.log('Error listing filter options via Polymarket API:', error);
 
-      Logger.error(
-        error instanceof Error ? error : new Error(String(error)),
-        this.getErrorContext('listFilterOptions', {
-          source: params.source,
-          slug,
-        }),
-      );
+      if (!isPolymarketEdgeBlockedError(error)) {
+        Logger.error(
+          error instanceof Error ? error : new Error(String(error)),
+          this.getErrorContext('listFilterOptions', {
+            source: params.source,
+            slug,
+          }),
+        );
+      }
 
       return [];
     }
@@ -1467,12 +1474,14 @@ export class PolymarketProvider implements PredictProvider {
     } catch (error) {
       DevLogger.log('Error searching markets via Polymarket API:', error);
 
-      Logger.error(
-        error instanceof Error ? error : new Error(String(error)),
-        this.getErrorContext('searchMarkets', {
-          hasSearchQuery: Boolean(query),
-        }),
-      );
+      if (!isPolymarketEdgeBlockedError(error)) {
+        Logger.error(
+          error instanceof Error ? error : new Error(String(error)),
+          this.getErrorContext('searchMarkets', {
+            hasSearchQuery: Boolean(query),
+          }),
+        );
+      }
 
       throw error;
     }
@@ -1536,12 +1545,14 @@ export class PolymarketProvider implements PredictProvider {
     } catch (error) {
       DevLogger.log('Error fetching series events via Polymarket API:', error);
 
-      Logger.error(
-        error instanceof Error ? error : new Error(String(error)),
-        this.getErrorContext('getMarketSeries', {
-          seriesId: params.seriesId,
-        }),
-      );
+      if (!isPolymarketEdgeBlockedError(error)) {
+        Logger.error(
+          error instanceof Error ? error : new Error(String(error)),
+          this.getErrorContext('getMarketSeries', {
+            seriesId: params.seriesId,
+          }),
+        );
+      }
 
       throw error;
     }
@@ -1598,10 +1609,12 @@ export class PolymarketProvider implements PredictProvider {
     } catch (error) {
       DevLogger.log('Error fetching carousel markets:', error);
 
-      Logger.error(
-        error instanceof Error ? error : new Error(String(error)),
-        this.getErrorContext('getCarouselMarkets', {}),
-      );
+      if (!isPolymarketEdgeBlockedError(error)) {
+        Logger.error(
+          error instanceof Error ? error : new Error(String(error)),
+          this.getErrorContext('getCarouselMarkets', {}),
+        );
+      }
 
       return [];
     }
@@ -1696,20 +1709,22 @@ export class PolymarketProvider implements PredictProvider {
     } catch (error) {
       DevLogger.log('Error getting price history via Polymarket API:', error);
 
-      Logger.error(
-        error instanceof Error ? error : new Error(String(error)),
-        this.getErrorContext('getPriceHistory', {
-          marketId,
-          fidelity,
-          interval,
-          startTs,
-          endTs,
-          ...(error instanceof PolymarketPriceHistoryHttpError && {
-            status: error.status,
-            retryAfter: error.retryAfter,
+      if (!isPolymarketEdgeBlockedError(error)) {
+        Logger.error(
+          error instanceof Error ? error : new Error(String(error)),
+          this.getErrorContext('getPriceHistory', {
+            marketId,
+            fidelity,
+            interval,
+            startTs,
+            endTs,
+            ...(error instanceof PolymarketPriceHistoryHttpError && {
+              status: error.status,
+              retryAfter: error.retryAfter,
+            }),
           }),
-        }),
-      );
+        );
+      }
 
       return [];
     }
@@ -1794,7 +1809,7 @@ export class PolymarketProvider implements PredictProvider {
           normalizedError.message,
           errorContext,
         );
-      } else {
+      } else if (!isPolymarketEdgeBlockedError(normalizedError)) {
         Logger.error(normalizedError, errorContext);
       }
 
@@ -2794,10 +2809,12 @@ export class PolymarketProvider implements PredictProvider {
     } catch (error) {
       DevLogger.log('Error getting activity via Polymarket API:', error);
 
-      Logger.error(
-        error instanceof Error ? error : new Error(String(error)),
-        this.getErrorContext('fetchActivity'),
-      );
+      if (!isPolymarketEdgeBlockedError(error)) {
+        Logger.error(
+          error instanceof Error ? error : new Error(String(error)),
+          this.getErrorContext('fetchActivity'),
+        );
+      }
 
       throw error;
     }
@@ -3477,6 +3494,8 @@ export class PolymarketProvider implements PredictProvider {
         'Polymarket geoblock check returned an incomplete response',
       );
     }
+
+    clearPolymarketEdgeBlocked();
 
     return { isEligible: payload.blocked === false, country: payload.country };
   }

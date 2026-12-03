@@ -104,8 +104,40 @@ export async function fetchWithTimeout(
     init.signal?.removeEventListener('abort', abortFromCaller);
   }
 
-  await throwIfEdgeBlocked(response);
+  if (isPolymarketHost(input)) {
+    await throwIfEdgeBlocked(response);
+  }
   return response;
+}
+
+function extractHostname(input: RequestInfo | URL): string | undefined {
+  let rawUrl: string;
+  if (typeof input === 'string') {
+    rawUrl = input;
+  } else if (input instanceof URL) {
+    return input.hostname.toLowerCase();
+  } else {
+    rawUrl = input.url;
+  }
+
+  try {
+    return new URL(rawUrl).hostname.toLowerCase();
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Only Polymarket hosts participate in edge-block latching; MetaMask's own
+ * relayer (`CLOB_RELAYER`) shares `fetchWithTimeout` and must not trip the
+ * Polymarket edge-block latch or report as a Polymarket edge block.
+ */
+function isPolymarketHost(input: RequestInfo | URL): boolean {
+  const hostname = extractHostname(input);
+  if (!hostname) {
+    return false;
+  }
+  return hostname === 'polymarket.com' || hostname.endsWith('.polymarket.com');
 }
 
 /**

@@ -52,7 +52,7 @@ describe('fetchWithTimeout', () => {
     mockFetch.mockResolvedValue({ ok: false, status: 451 });
 
     await expect(
-      fetchWithTimeout('https://example.com'),
+      fetchWithTimeout('https://clob.polymarket.com/prices'),
     ).rejects.toBeInstanceOf(PolymarketEdgeBlockedError);
     expect(isPolymarketEdgeBlocked()).toBe(true);
   });
@@ -65,12 +65,12 @@ describe('fetchWithTimeout', () => {
       clone: () => ({ text }),
     });
 
-    await expect(fetchWithTimeout('https://example.com')).rejects.toMatchObject(
-      {
-        name: 'PolymarketEdgeBlockedError',
-        status: 403,
-      },
-    );
+    await expect(
+      fetchWithTimeout('https://gamma-api.polymarket.com/markets'),
+    ).rejects.toMatchObject({
+      name: 'PolymarketEdgeBlockedError',
+      status: 403,
+    });
   });
 
   it('returns other 403 responses to the caller unchanged', async () => {
@@ -81,9 +81,9 @@ describe('fetchWithTimeout', () => {
     } as unknown as Response;
     mockFetch.mockResolvedValue(response);
 
-    await expect(fetchWithTimeout('https://example.com')).resolves.toBe(
-      response,
-    );
+    await expect(
+      fetchWithTimeout('https://clob.polymarket.com/prices'),
+    ).resolves.toBe(response);
     expect(isPolymarketEdgeBlocked()).toBe(false);
   });
 
@@ -97,9 +97,9 @@ describe('fetchWithTimeout', () => {
     } as unknown as Response;
     mockFetch.mockResolvedValue(response);
 
-    await expect(fetchWithTimeout('https://example.com')).resolves.toBe(
-      response,
-    );
+    await expect(
+      fetchWithTimeout('https://clob.polymarket.com/prices'),
+    ).resolves.toBe(response);
 
     expect(text).not.toHaveBeenCalled();
     expect(isPolymarketEdgeBlocked()).toBe(false);
@@ -115,12 +115,36 @@ describe('fetchWithTimeout', () => {
     } as unknown as Response;
     mockFetch.mockResolvedValue(response);
 
-    await expect(fetchWithTimeout('https://example.com')).rejects.toThrow(
-      PolymarketEdgeBlockedError,
-    );
+    await expect(
+      fetchWithTimeout('https://polymarket.com/api/geoblock'),
+    ).rejects.toThrow(PolymarketEdgeBlockedError);
 
     expect(text).toHaveBeenCalledTimes(1);
     expect(isPolymarketEdgeBlocked()).toBe(true);
+  });
+
+  it('does not latch Polymarket edge block on non-Polymarket hosts such as MetaMask relayer', async () => {
+    const relayer451 = { ok: false, status: 451 } as Response;
+    mockFetch.mockResolvedValueOnce(relayer451);
+
+    await expect(
+      fetchWithTimeout('https://predict.api.cx.metamask.io/order'),
+    ).resolves.toBe(relayer451);
+    expect(isPolymarketEdgeBlocked()).toBe(false);
+
+    const text = jest.fn().mockResolvedValue('error code: 1026');
+    const relayer403 = {
+      ok: false,
+      status: 403,
+      clone: () => ({ text }),
+    } as unknown as Response;
+    mockFetch.mockResolvedValueOnce(relayer403);
+
+    await expect(
+      fetchWithTimeout('https://predict.api.cx.metamask.io/transaction'),
+    ).resolves.toBe(relayer403);
+    expect(text).not.toHaveBeenCalled();
+    expect(isPolymarketEdgeBlocked()).toBe(false);
   });
 
   it('classifies the internal Polymarket timeout', async () => {

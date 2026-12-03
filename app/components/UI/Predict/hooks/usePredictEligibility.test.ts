@@ -9,6 +9,7 @@ import {
 } from './usePredictEligibility';
 import {
   markPolymarketEdgeBlocked,
+  POLYMARKET_EDGE_BLOCK_TTL_MS,
   resetPolymarketEdgeBlockedForTesting,
 } from '../providers/polymarket/edgeBlock';
 
@@ -427,6 +428,95 @@ describe('usePredictEligibility', () => {
       });
 
       expect(mockRefreshEligibility).toHaveBeenCalledTimes(1);
+    });
+
+    it('refreshes eligibility when the edge block latch lapses while ineligible with UNKNOWN', async () => {
+      mockState.engine.backgroundState.PredictController.eligibility = {
+        status: 'ineligible',
+        country: 'UNKNOWN',
+      };
+      (
+        Engine.context.PredictController as {
+          state: { eligibility: unknown };
+        }
+      ).state.eligibility =
+        mockState.engine.backgroundState.PredictController.eligibility;
+      markPolymarketEdgeBlocked();
+
+      renderHook(() => usePredictEligibility());
+      expect(mockRefreshEligibility).not.toHaveBeenCalled();
+
+      await act(async () => {
+        jest.advanceTimersByTime(POLYMARKET_EDGE_BLOCK_TTL_MS);
+        await Promise.resolve();
+      });
+
+      expect(mockRefreshEligibility).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not refresh on latch lapse when eligibility is already a known country', async () => {
+      mockState.engine.backgroundState.PredictController.eligibility = {
+        status: 'ineligible',
+        country: 'DE',
+      };
+      (
+        Engine.context.PredictController as {
+          state: { eligibility: unknown };
+        }
+      ).state.eligibility =
+        mockState.engine.backgroundState.PredictController.eligibility;
+      markPolymarketEdgeBlocked();
+
+      renderHook(() => usePredictEligibility());
+
+      await act(async () => {
+        jest.advanceTimersByTime(POLYMARKET_EDGE_BLOCK_TTL_MS);
+        await Promise.resolve();
+      });
+
+      expect(mockRefreshEligibility).not.toHaveBeenCalled();
+    });
+
+    it('refreshes on mount when eligibility is UNKNOWN and the edge-block latch has expired', async () => {
+      mockState.engine.backgroundState.PredictController.eligibility = {
+        status: 'ineligible',
+        country: 'UNKNOWN',
+      };
+      (
+        Engine.context.PredictController as {
+          state: { eligibility: unknown };
+        }
+      ).state.eligibility =
+        mockState.engine.backgroundState.PredictController.eligibility;
+
+      renderHook(() => usePredictEligibility());
+
+      await act(async () => {
+        await Promise.resolve();
+      });
+
+      expect(mockRefreshEligibility).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not refresh on mount when eligibility is already a known country and not edge-blocked', async () => {
+      mockState.engine.backgroundState.PredictController.eligibility = {
+        status: 'ineligible',
+        country: 'DE',
+      };
+      (
+        Engine.context.PredictController as {
+          state: { eligibility: unknown };
+        }
+      ).state.eligibility =
+        mockState.engine.backgroundState.PredictController.eligibility;
+
+      renderHook(() => usePredictEligibility());
+
+      await act(async () => {
+        await Promise.resolve();
+      });
+
+      expect(mockRefreshEligibility).not.toHaveBeenCalled();
     });
 
     it('allows refresh when more than debounce interval has elapsed', async () => {

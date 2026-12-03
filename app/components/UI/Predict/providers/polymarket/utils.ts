@@ -44,6 +44,7 @@ import {
   getSportsMarketTeamLogo,
   resolveNegRiskMoneylineShortTitles,
 } from './sportsUtils';
+import { isPolymarketEdgeBlockedError } from './edgeBlock';
 import { fetchWithTimeout } from './fetchWithTimeout';
 import type {
   GetMarketsParams,
@@ -459,7 +460,10 @@ export const getClobMarketInfoSafe = async ({
   try {
     return await getClobMarketInfo({ conditionId, clobVersion, clobBaseUrl });
   } catch (error) {
-    if (!reportedClobMarketInfoFailures.has(failureKey)) {
+    if (
+      !isPolymarketEdgeBlockedError(error) &&
+      !reportedClobMarketInfoFailures.has(failureKey)
+    ) {
       Logger.error(
         ensureClobMarketInfoError(error),
         getClobMarketInfoFailureContext(conditionId),

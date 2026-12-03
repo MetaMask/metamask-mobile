@@ -6,6 +6,7 @@ import { usePredictPrices } from './usePredictPrices';
 import Logger from '../../../../util/Logger';
 import {
   markPolymarketEdgeBlocked,
+  POLYMARKET_EDGE_BLOCK_TTL_MS,
   PolymarketEdgeBlockedError,
   resetPolymarketEdgeBlockedForTesting,
 } from '../providers/polymarket/edgeBlock';
@@ -1213,6 +1214,50 @@ describe('usePredictPrices', () => {
         1,
       );
       expect(loggerErrorSpy).not.toHaveBeenCalled();
+    });
+
+    it('resumes polling once the edge block latch expires', async () => {
+      jest.useFakeTimers();
+      (Engine.context.PredictController.getPrices as jest.Mock)
+        .mockImplementationOnce(async () => {
+          markPolymarketEdgeBlocked();
+          throw new PolymarketEdgeBlockedError(451);
+        })
+        .mockResolvedValue(mockPrices);
+
+      const { result } = renderHook(() =>
+        usePredictPrices({
+          queries: [
+            {
+              marketId: 'market-1',
+              outcomeId: 'outcome-1',
+              outcomeTokenId: 'token-1',
+            },
+          ],
+          pollingInterval: 5000,
+        }),
+      );
+
+      await waitFor(() => {
+        expect(
+          Engine.context.PredictController.getPrices,
+        ).toHaveBeenCalledTimes(1);
+      });
+
+      await act(async () => {
+        jest.advanceTimersByTime(POLYMARKET_EDGE_BLOCK_TTL_MS);
+        await Promise.resolve();
+      });
+
+      await waitFor(() => {
+        expect(
+          Engine.context.PredictController.getPrices,
+        ).toHaveBeenCalledTimes(2);
+      });
+      await waitFor(() => {
+        expect(result.current.prices).toEqual(mockPrices);
+      });
+      expect(result.current.error).toBeNull();
     });
 
     it('preserves last-good prices when a subsequent poll errors', async () => {

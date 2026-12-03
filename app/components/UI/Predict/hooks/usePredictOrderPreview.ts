@@ -4,11 +4,11 @@ import { OrderPreview, PreviewOrderParams } from '../types';
 import { predictQueries } from '../queries';
 import {
   parseErrorMessage,
-  ensureError,
   isPredictNoMatchError,
+  reportPredictError,
 } from '../utils/predictErrorHandler';
 import { PREDICT_ERROR_CODES, PREDICT_CONSTANTS } from '../constants/errors';
-import Logger from '../../../../util/Logger';
+import { usePredictEdgeBlocked } from './usePredictEdgeBlocked';
 
 /**
  * Outcome of an explicit re-fetch for the retry flow. 'no_match' means the
@@ -74,13 +74,15 @@ export function usePredictOrderPreview(
     return () => clearTimeout(timer);
   }, [marketId, outcomeId, outcomeTokenId, side, size, positionId]);
 
+  const isEdgeBlocked = usePredictEdgeBlocked();
   const hasValidSize = !!debouncedParams.size && debouncedParams.size > 0;
+  const queryEnabled = hasValidSize && !isEdgeBlocked;
 
   const query = useQuery({
     ...predictQueries.orderPreview.options(debouncedParams),
-    enabled: hasValidSize,
+    enabled: queryEnabled,
     refetchInterval:
-      hasValidSize && autoRefreshTimeout ? autoRefreshTimeout : false,
+      queryEnabled && autoRefreshTimeout ? autoRefreshTimeout : false,
   });
 
   const [stickyError, setStickyError] = useState<string | null>(null);
@@ -110,7 +112,7 @@ export function usePredictOrderPreview(
   useEffect(() => {
     if (!query.error) return;
 
-    Logger.error(ensureError(query.error), {
+    reportPredictError(query.error, {
       tags: {
         feature: PREDICT_CONSTANTS.FEATURE_NAME,
         component: 'usePredictOrderPreview',

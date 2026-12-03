@@ -9,6 +9,7 @@ import { usePredictAccountState } from './usePredictAccountState';
 import { usePredictBalance } from './usePredictBalance';
 import { usePredictClaim } from './usePredictClaim';
 import { usePredictDeposit } from './usePredictDeposit';
+import { usePredictEdgeBlocked } from './usePredictEdgeBlocked';
 import { usePredictPositions } from './usePredictPositions';
 import { usePredictWithdraw } from './usePredictWithdraw';
 
@@ -85,6 +86,12 @@ export function usePredictPortfolio({
   enabled = true,
   livePriceUpdates = true,
 }: UsePredictPortfolioOptions = {}): PredictPortfolioModel {
+  // Keep balance enabled so on-chain collateral stays visible during an edge
+  // block, while pausing Polymarket API reads (positions, account state)
+  // until the latch expires.
+  const isEdgeBlocked = usePredictEdgeBlocked();
+  const polymarketApiEnabled = enabled && !isEdgeBlocked;
+
   const {
     data: availableBalance = 0,
     isLoading: isBalanceLoading,
@@ -95,12 +102,12 @@ export function usePredictPortfolio({
 
   const activePositionsQuery = usePredictPositions({
     claimable: false,
-    enabled,
+    enabled: polymarketApiEnabled,
     livePriceUpdates,
   });
   const claimablePositionsQuery = usePredictPositions({
     claimable: true,
-    enabled,
+    enabled: polymarketApiEnabled,
   });
 
   const activePositions = activePositionsQuery.data ?? EMPTY_POSITIONS;
@@ -135,7 +142,7 @@ export function usePredictPortfolio({
   const { withdraw, withdrawTransaction } = usePredictWithdraw();
 
   const accountStateQuery = usePredictAccountState({
-    enabled: enabled && portfolioValue > 0,
+    enabled: polymarketApiEnabled && portfolioValue > 0,
   });
   const refetchAccountState = accountStateQuery.refetch;
   const totalUnrealizedPnl = useMemo(

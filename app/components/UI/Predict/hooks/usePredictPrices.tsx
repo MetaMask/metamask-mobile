@@ -5,6 +5,7 @@ import {
   isPolymarketEdgeBlocked,
   isPolymarketEdgeBlockedError,
 } from '../providers/polymarket/edgeBlock';
+import { usePredictEdgeBlocked } from './usePredictEdgeBlocked';
 import { DevLogger } from '../../../../core/SDKConnect/utils/DevLogger';
 import { PREDICT_CONSTANTS } from '../constants/errors';
 import { ensureError } from '../utils/predictErrorHandler';
@@ -33,7 +34,14 @@ export interface UsePredictPricesResult {
 export const usePredictPrices = (
   options: UsePredictPricesOptions,
 ): UsePredictPricesResult => {
-  const { queries = [], enabled = true, pollingInterval } = options;
+  const {
+    queries = [],
+    enabled: isRequested = true,
+    pollingInterval,
+  } = options;
+  // Subscribing restarts polling automatically once a 15-minute edge block lapses.
+  const isEdgeBlocked = usePredictEdgeBlocked();
+  const enabled = isRequested && !isEdgeBlocked;
 
   const [prices, setPrices] = useState<GetPriceResponse>({
     providerId: '',
@@ -126,9 +134,9 @@ export const usePredictPrices = (
       DevLogger.log('usePredictPrices: Error fetching prices', err);
 
       // An edge block is the region's answer, not a bug: no Sentry error.
-      const isEdgeBlocked = isPolymarketEdgeBlockedError(err);
+      const isEdgeBlockedError = isPolymarketEdgeBlockedError(err);
 
-      if (!isEdgeBlocked) {
+      if (!isEdgeBlockedError) {
         Logger.error(ensureError(err), {
           tags: {
             feature: PREDICT_CONSTANTS.FEATURE_NAME,

@@ -11022,6 +11022,35 @@ describe('PredictController', () => {
         ).rejects.toThrow('Preview failed synchronously');
       });
     });
+
+    it('does not log edge blocks to Logger.error', async () => {
+      const edgeError = new PolymarketEdgeBlockedError(451);
+      mockPolymarketProvider.previewOrder.mockRejectedValue(edgeError);
+      const loggerErrorSpy = jest
+        .spyOn(Logger, 'error')
+        .mockImplementation(() => undefined);
+
+      try {
+        await withController(async ({ controller }) => {
+          await controller.refreshEligibility();
+          loggerErrorSpy.mockClear();
+
+          await expect(
+            controller.previewOrder({
+              marketId: 'market-1',
+              outcomeId: 'outcome-1',
+              outcomeTokenId: 'token-1',
+              side: Side.BUY,
+              size: 100,
+            }),
+          ).rejects.toBe(edgeError);
+
+          expect(loggerErrorSpy).not.toHaveBeenCalled();
+        });
+      } finally {
+        loggerErrorSpy.mockRestore();
+      }
+    });
   });
 
   describe('previewMaxBuyOrder', () => {
@@ -11101,6 +11130,34 @@ describe('PredictController', () => {
           process.env.MM_PREDICT_SUBSCRIPTION_FEE_WAIVER_ENABLED =
             previousFeeWaiverOverride;
         }
+      }
+    });
+
+    it('does not log edge blocks to Logger.error', async () => {
+      const edgeError = new PolymarketEdgeBlockedError(451);
+      mockPolymarketProvider.previewMaxBuyOrder.mockRejectedValue(edgeError);
+      const loggerErrorSpy = jest
+        .spyOn(Logger, 'error')
+        .mockImplementation(() => undefined);
+
+      try {
+        await withController(async ({ controller }) => {
+          await controller.refreshEligibility();
+          loggerErrorSpy.mockClear();
+
+          await expect(
+            controller.previewMaxBuyOrder({
+              marketId: 'market-1',
+              outcomeId: 'outcome-1',
+              outcomeTokenId: 'token-1',
+              availableBalance: 100,
+            }),
+          ).rejects.toBe(edgeError);
+
+          expect(loggerErrorSpy).not.toHaveBeenCalled();
+        });
+      } finally {
+        loggerErrorSpy.mockRestore();
       }
     });
   });
