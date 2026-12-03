@@ -9,7 +9,7 @@ import type {
   MfaReason,
 } from '../../../../../util/identity/mfa/engine/types';
 import { MfaFlowSelectorsIDs } from '../../Mfa.testIds';
-import CodeStep, { type CodeStepPartnerProps } from './CodeStep';
+import CodeStep, { type CodeStepOverridesProps } from './CodeStep';
 import EmailEntryStep from './EmailEntryStep';
 import FailureStep from './FailureStep';
 import IntroStep from './IntroStep';
@@ -442,7 +442,7 @@ describe('CodeStep', () => {
     step: MfaFlowStep,
     extra: Partial<MfaFlowState> = {},
     onAction = jest.fn(),
-    partner?: CodeStepPartnerProps,
+    overrides?: CodeStepOverridesProps,
   ) => {
     const props = buildState(step, extra);
     return {
@@ -453,7 +453,7 @@ describe('CodeStep', () => {
           state={props.state}
           reason={reason}
           onAction={onAction}
-          partner={partner}
+          overrides={overrides}
         />,
       ),
     };
@@ -839,7 +839,7 @@ describe('CodeStep', () => {
     expect(getByText(message)).toBeOnTheScreen();
   });
 
-  describe('partner', () => {
+  describe('overrides', () => {
     it('replaces the title and the description', () => {
       const { getByText, queryByText } = renderCode(otp(true), {}, jest.fn(), {
         title: 'Partner title',
