@@ -305,8 +305,13 @@ export function useMfaSocialRecovery({
     } finally {
       mfaVerifyInFlightRef.current = false;
       setIsListingSocialMfaFactors(false);
+      // A concurrent continueAfterVerified returns early while the first run is
+      // still recovering. Do not demote the loader until that run finishes (or
+      // until unlocked navigation takes over).
       setWalletRecoveryStep((step) =>
-        step === 'loading' && !mfaRecoveryUnlockedRef.current
+        step === 'loading' &&
+        !mfaRecoveryUnlockedRef.current &&
+        !continueAfterVerifiedInFlightRef.current
           ? 'password'
           : step,
       );
