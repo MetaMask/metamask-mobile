@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useSelector } from 'react-redux';
 import {
@@ -11,6 +11,14 @@ import { MetaMetricsEvents } from '../../../../core/Analytics';
 import Engine from '../../../../core/Engine';
 import { areAddressesEqual } from '../../../../util/address';
 import { resolveSocialProfileId } from '../../../../util/social/getSocialProfileId';
+import {
+  useNetworkTier,
+  type NetworkTier,
+} from '../../../../hooks/useNetworkTier';
+import {
+  getHardwareTier,
+  type HardwareTier,
+} from '../../../../util/deviceCapability';
 import { selectIsSignedIn } from '../../../../selectors/identity';
 import { selectSelectedInternalAccountByScope } from '../../../../selectors/multichainAccounts/accounts';
 import { getLinkedEvmAddress } from '../../../../selectors/profileController';
@@ -24,7 +32,10 @@ import {
   isPerpPosition,
 } from '../../SocialFeed/utils/perp';
 import { PROVIDER_CONFIG } from '../constants/perpsConfig';
-import { PERPS_SHARE_POSITION_INTERACTION_TYPE } from '../Views/PerpsSharePositionView/PerpsSharePositionView.constants';
+import {
+  PERPS_SHARE_POSITION_INTERACTION_TYPE,
+  type PerpsSharePositionSource,
+} from '../Views/PerpsSharePositionView/PerpsSharePositionView.constants';
 import { usePerpsSocialEnabled } from './usePerpsSocialEnabled';
 
 const PERPS_SHARE_SOCIAL_PROFILE_QUERY_KEY = [
@@ -78,6 +89,8 @@ interface PostPerpsPositionToFeedParams {
   socialPosition: SocialPosition;
   symbol: string;
   direction: PerpsPostDirection;
+  /** Button that started the post. Sent as `source` and as the composer's `post_trigger` when known. */
+  source?: PerpsSharePositionSource;
   track: (
     event: (typeof MetaMetricsEvents)['PERPS_UI_INTERACTION'],
     properties: Record<string, string>,
@@ -89,6 +102,7 @@ export const postPerpsPositionToFeed = ({
   socialPosition,
   symbol,
   direction,
+  source,
   track,
   openComposer,
 }: PostPerpsPositionToFeedParams): void => {
@@ -100,11 +114,50 @@ export const postPerpsPositionToFeed = ({
       direction === 'long'
         ? PERPS_EVENT_VALUE.DIRECTION.LONG
         : PERPS_EVENT_VALUE.DIRECTION.SHORT,
+    ...(source ? { [PERPS_EVENT_PROPERTY.SOURCE]: source } : {}),
   });
   openComposer({
     position: socialPosition,
     entryPoint: 'perps',
+    ...(source ? { postTrigger: source } : {}),
   });
+};
+
+interface UnindexedPositionRefresh {
+  intervalMs: number;
+  maxAttempts: number;
+}
+
+export const DEFAULT_UNINDEXED_POSITION_REFRESH: UnindexedPositionRefresh = {
+  intervalMs: 3_000,
+  maxAttempts: 10,
+};
+export const SLOW_CELLULAR_UNINDEXED_POSITION_REFRESH: UnindexedPositionRefresh =
+  { intervalMs: 15_000, maxAttempts: 4 };
+export const LOW_END_SLOW_CELLULAR_UNINDEXED_POSITION_REFRESH: UnindexedPositionRefresh =
+  { intervalMs: 30_000, maxAttempts: 3 };
+
+/**
+ * How often to reload social open positions while a live position is not
+ * indexed yet. Offline skips the reload. Unknown hardware is not treated as
+ * low-end, and an unknown network uses the default cadence.
+ */
+export const getUnindexedPositionRefresh = ({
+  hardwareTier,
+  networkTier,
+}: {
+  hardwareTier: HardwareTier | null;
+  networkTier: NetworkTier | null;
+}): UnindexedPositionRefresh | undefined => {
+  if (networkTier === 'NONE') {
+    return undefined;
+  }
+  if (networkTier === 'SLOW_CELLULAR') {
+    return hardwareTier === 'LOW'
+      ? LOW_END_SLOW_CELLULAR_UNINDEXED_POSITION_REFRESH
+      : SLOW_CELLULAR_UNINDEXED_POSITION_REFRESH;
+  }
+  return DEFAULT_UNINDEXED_POSITION_REFRESH;
 };
 
 export interface UsePerpsCanPostPositionResult {
@@ -116,7 +169,9 @@ export interface UsePerpsCanPostPositionResult {
   ) => SocialPosition | undefined;
 }
 
-export const usePerpsCanPostPosition = (): UsePerpsCanPostPositionResult => {
+export const usePerpsCanPostPosition = (
+  watchPosition?: Position | null,
+): UsePerpsCanPostPositionResult => {
   const isSocialFeedAvailable = usePerpsSocialEnabled();
   const isSignedIn = useSelector(selectIsSignedIn);
   const accountAddress = useSelector(selectSelectedInternalAccountByScope)(
@@ -156,8 +211,16 @@ export const usePerpsCanPostPosition = (): UsePerpsCanPostPositionResult => {
   const linkedAddress = socialProfile
     ? getLinkedEvmAddress(socialProfile.linkedAddresses)
     : null;
-  const { openPositions } = useTraderPositions(
+  const { openPositions, refetchOpen } = useTraderPositions(
     isSocialFeedAvailable && linkedAddress ? linkedAddress : '',
+  );
+  const refetchOpenRef = useRef(refetchOpen);
+  refetchOpenRef.current = refetchOpen;
+  const networkTier = useNetworkTier();
+  const [hardwareTier] = useState((): HardwareTier | null => getHardwareTier());
+  const refresh = useMemo(
+    () => getUnindexedPositionRefresh({ hardwareTier, networkTier }),
+    [hardwareTier, networkTier],
   );
 
   const findSocialPosition = useCallback(
@@ -180,6 +243,54 @@ export const usePerpsCanPostPosition = (): UsePerpsCanPostPositionResult => {
       openPositions,
     ],
   );
+
+  const watchSymbol = watchPosition?.symbol;
+  const watchDirection = watchPosition
+    ? getPerpsShareDirection(watchPosition)
+    : undefined;
+  const watchProvider =
+    watchPosition?.providerId ?? PROVIDER_CONFIG.DefaultProvider;
+  const indexedWatchPosition = watchPosition
+    ? findSocialPosition(watchPosition)
+    : undefined;
+  const shouldRefreshIndex = Boolean(
+    watchPosition &&
+      refresh &&
+      isSocialFeedAvailable &&
+      hasProfile &&
+      watchProvider === PROVIDER_CONFIG.DefaultProvider &&
+      linkedAddress &&
+      accountAddress !== undefined &&
+      areAddressesEqual(accountAddress, linkedAddress) &&
+      !indexedWatchPosition,
+  );
+
+  useEffect(() => {
+    if (!shouldRefreshIndex || !refresh) {
+      return undefined;
+    }
+    let attempts = 0;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let cancelled = false;
+    const pull = () => {
+      if (cancelled) {
+        return;
+      }
+      attempts += 1;
+      void Promise.resolve(refetchOpenRef.current()).catch(() => undefined);
+      if (attempts >= refresh.maxAttempts) {
+        return;
+      }
+      timer = setTimeout(pull, refresh.intervalMs);
+    };
+    pull();
+    return () => {
+      cancelled = true;
+      if (timer !== undefined) {
+        clearTimeout(timer);
+      }
+    };
+  }, [refresh, shouldRefreshIndex, watchDirection, watchProvider, watchSymbol]);
 
   const canPost = useCallback(
     (position: Position, shareAccount = accountAddress) =>

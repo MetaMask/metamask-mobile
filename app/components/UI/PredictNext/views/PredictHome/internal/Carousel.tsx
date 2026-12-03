@@ -101,41 +101,62 @@ export function Carousel<T>({
 
   const totalPages = displayData.length;
   const activePage = Math.max(0, Math.min(visiblePage, totalPages - 1));
+  const contentContainerStyle = useMemo(() => tw.style('px-4'), [tw]);
+  const itemSlotStyle = useMemo(
+    () => tw.style({ width: slotWidth, paddingRight: gap }),
+    [tw, slotWidth, gap],
+  );
+  const lastSlotStyle = useMemo(
+    () => tw.style({ width: cardWidth }),
+    [tw, cardWidth],
+  );
+
+  const renderCell = useCallback<ListRenderItem<T | undefined>>(
+    ({ item, index }) => {
+      const isLastItem = index === totalPages - 1;
+      return (
+        <Box
+          borderColor={BoxBorderColor.BorderDefault}
+          style={isLastItem ? lastSlotStyle : itemSlotStyle}
+          className="overflow-hidden rounded-[20px]"
+          testID={`${idPrefix}-card-${index}`}
+        >
+          {isLoading ? (
+            <Skeleton />
+          ) : (
+            renderItem({
+              item: item as T,
+              index,
+              target: 'Cell',
+            })
+          )}
+        </Box>
+      );
+    },
+    [
+      idPrefix,
+      isLoading,
+      itemSlotStyle,
+      lastSlotStyle,
+      renderItem,
+      Skeleton,
+      totalPages,
+    ],
+  );
+
+  const keyExtractor = useCallback(
+    (_: T | undefined, index: number) =>
+      isLoading ? `${idPrefix}-skeleton-${index}` : `${idPrefix}-${index}`,
+    [idPrefix, isLoading],
+  );
 
   const list = (
     <FlashList
       key={isLoading ? 'loading' : 'loaded'}
       data={displayData}
-      renderItem={({ item, index }) => {
-        const isLastItem = index === displayData.length - 1;
-        return (
-          <Box
-            borderColor={BoxBorderColor.BorderDefault}
-            style={tw.style({
-              width: isLastItem ? cardWidth : slotWidth,
-              ...(isLastItem ? {} : { paddingRight: gap }),
-            })}
-            twClassName="rounded-[20px] overflow-hidden"
-            testID={`${idPrefix}-card-${index}`}
-          >
-            {isLoading ? (
-              <Skeleton />
-            ) : (
-              renderItem({
-                item: item as T,
-                index,
-                target: 'Cell',
-              })
-            )}
-          </Box>
-        );
-      }}
-      contentContainerStyle={tw.style('px-4')}
-      keyExtractor={
-        isLoading
-          ? (_, index) => `${idPrefix}-skeleton-${index}`
-          : (_, index) => `${idPrefix}-${index}`
-      }
+      renderItem={renderCell}
+      contentContainerStyle={contentContainerStyle}
+      keyExtractor={keyExtractor}
       horizontal
       pagingEnabled={false}
       showsHorizontalScrollIndicator={false}

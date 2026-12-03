@@ -159,8 +159,16 @@ export interface PredictMarket {
   rules?: string;
   outcomes: readonly [PredictOutcome, PredictOutcome];
   status: PredictMarketStatus;
+  /** The side that won. Present once the Market is determined. */
+  result?: PredictOutcomeSide;
   group?: PredictMarketGroup;
   layout?: PredictMarketLayout;
+  /** The Venue fills buys in hundredths of a contract. Absent means whole
+   * contracts only. */
+  fractionalTradingEnabled?: boolean;
+  /** The Market's own image, such as a candidate's photo. Absent when the
+   * Venue has only placeholder art or the Event's image for it. */
+  imageUrl?: PredictHttpsUrl;
   /**
    * Last traded price, yes-side, as of `updatedAt`. Absent when the Market has
    * never traded. Streamed only; the REST read model does not carry it.
@@ -187,6 +195,34 @@ export interface PredictSettlementSource {
   url: PredictHttpsUrl;
 }
 
+/**
+ * A crypto Up/Down round: will the coin's index price end above the price to
+ * beat at the window close? The window's own times stay on the Event
+ * (`startsAt` is the open time, `closesAt` the close time).
+ */
+export interface PredictCryptoUpDownWindow {
+  kind: 'crypto_up_down';
+  /** The coin's ticker, for example `BTC`. */
+  coin: string;
+  /** Absent from Kalshi just after the open; `null` means "not set yet". */
+  priceToBeat: string | null;
+  /**
+   * The settled index price. `null` (or absent) until Kalshi determines the
+   * market, a few seconds after the close. The payout stays on the Market.
+   */
+  settledPrice?: string | null;
+  /** Decimal places to show for index prices. */
+  priceDecimals: number;
+  indexName: string;
+  /** Length of the average that settles the Market. */
+  averagingSeconds: number;
+  /** The round that opens when this one closes. */
+  next?: { eventId: PredictEntityId; opensAt: PredictTimestamp };
+}
+
+/** The timed-window context of an Event. A missing value is a standard Event. */
+export type PredictEventWindow = PredictCryptoUpDownWindow;
+
 export interface PredictEvent {
   venueId: PredictVenueId;
   id: PredictEntityId;
@@ -202,6 +238,8 @@ export interface PredictEvent {
   volume24h?: string;
   imageUrl?: string;
   sports?: PredictSportsContext;
+  /** Present on a timed-window Event such as a crypto Up/Down round. */
+  window?: PredictEventWindow;
   settlementSources?: readonly PredictSettlementSource[];
   markets: readonly PredictMarket[];
 }
@@ -285,6 +323,10 @@ export interface PredictVenueFeedScreen {
   id: string;
   title: string;
   subtitle?: string;
+  /** The server's design-system icon name, for example `TrendUp`, unchecked
+   * against the app's icons. PRED-1611 maps it to an `IconName` for the
+   * Category pill. */
+  icon?: string;
   /** In display order; never empty. */
   tabs: readonly PredictVenueFeedScreenTab[];
 }
@@ -292,7 +334,8 @@ export interface PredictVenueFeedScreen {
 /**
  * One PredictNext Home section (PRED-1527). `screen` names the Feed Screen
  * its header opens; the header opens nothing while the Venue's `screens` lack
- * it. Feed keys are keys of the same catalog's `feeds`.
+ * it. Feed keys are keys of the same catalog's `feeds`. A `limit` is how
+ * many Events the section shows, from 1 to 10; without it the app decides.
  */
 export type PredictHomeSection =
   /** The Trending carousel, ranked from the Games of its source Feeds. */
@@ -300,6 +343,9 @@ export type PredictHomeSection =
       kind: 'trending';
       /** In read order; never empty. */
       sources: readonly PredictFeedKey[];
+      /** The server's title; without it the app titles the carousel. */
+      title?: string;
+      limit?: number;
       screen?: string;
     }
   /** A row of the Games of one Feed. */
@@ -318,6 +364,7 @@ export type PredictHomeSection =
       id: string;
       title: string;
       feed: PredictFeedKey;
+      limit?: number;
       screen: string;
     };
 
@@ -362,6 +409,11 @@ export type PredictOrderPreviewParams =
       action: 'buy';
       /** The entered maximum USD spend before fees. */
       amount: PredictAmount;
+      /** The Market's `fractionalTradingEnabled`. It drives both the
+       * preview's `allowFractionalContracts` and the signed count, so the
+       * quote and the signature agree. Without it the buy asks for and signs
+       * whole contracts only. */
+      fractionalTradingEnabled?: boolean;
       /** Phone-generated id. The preview stores it as `client_order_id`. */
       idempotencyKey: string;
     }
@@ -378,15 +430,19 @@ export type PredictOrderPreviewParams =
     };
 
 /** Wire-shape twin of PredictOrderPreviewParams for the API transport.
- * Version tolerance (ADR-0001): a buy keeps the exact PRED-1194 body — a
- * strict deployed schema rejects unknown keys, so it carries no `action` —
- * while a sell carries the `action: 'sell'` discriminator it needs. The
- * adapter maps the canonical union to this shape. */
+ * Version tolerance (ADR-0001): a buy carries no `action` — a strict
+ * deployed schema rejects unknown keys — while a sell carries the
+ * `action: 'sell'` discriminator it needs. The adapter maps the canonical
+ * union to this shape. */
 export type FetchOrderPreviewParams =
   | {
       marketId: string;
       side: PredictOutcomeSide;
       amount: string;
+      /** The phone will sign fractional counts (PRED-1615): the buy's
+       * `fractionalTradingEnabled`. The backend quotes them only when this
+       * is true and its Market has fractional trading enabled. */
+      allowFractionalContracts?: boolean;
       idempotencyKey: string;
     }
   | {
@@ -415,6 +471,8 @@ interface PredictOrderPreviewBase {
   venueId: PredictVenueId;
   marketId: PredictEntityId;
   side: PredictOutcomeSide;
+  /** Positive, with at most two decimals: a buy on a fractional Market can
+   * quote hundredths of a contract. */
   estimatedContracts: number;
   averagePrice: PredictDecimal;
   /** The worst per-contract price the quote walked — the worst ask on a
@@ -517,7 +575,8 @@ interface PredictOrderReceiptBase {
   marketId: PredictEntityId;
   side: PredictOutcomeSide;
   status: PredictOrderReceiptStatus;
-  /** Contracts the committed Order Preview quoted; never zero. */
+  /** Contracts the committed Order Preview quoted; never zero, with at most
+   * two decimals. */
   quotedContracts: number;
   /** Venue order identifier once the Venue has produced one. */
   venueOrderId: string | null;

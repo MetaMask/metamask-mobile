@@ -19,6 +19,7 @@ const pack: EpicHuntPack = {
   openedCount: 48210,
   priceUsd: 25,
   pullsOverAverage: -68,
+  ratio: 0.32,
 };
 
 describe('EpicHuntSection', () => {
@@ -65,7 +66,7 @@ describe('EpicHuntSection', () => {
 
   it('signs a gauge above the average', () => {
     mockResult = {
-      data: [{ ...pack, pullsOverAverage: 12 }],
+      data: [{ ...pack, pullsOverAverage: 12, ratio: 1.12 }],
       isPending: false,
     };
     render(<EpicHuntSection />);
@@ -74,7 +75,10 @@ describe('EpicHuntSection', () => {
   });
 
   it('shows an unsigned zero at the average', () => {
-    mockResult = { data: [{ ...pack, pullsOverAverage: 0 }], isPending: false };
+    mockResult = {
+      data: [{ ...pack, pullsOverAverage: 0, ratio: 1.0 }],
+      isPending: false,
+    };
     render(<EpicHuntSection />);
 
     expect(screen.getByText('0')).toBeOnTheScreen();
