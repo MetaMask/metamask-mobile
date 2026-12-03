@@ -204,7 +204,11 @@ describe('useQrSyncImportNavigation', () => {
     await waitFor(() => {
       expect(mockImportRemainingSecrets).toHaveBeenCalledTimes(1);
       expect(mockProvisionFromMetadata).toHaveBeenCalledTimes(1);
-      expect(mockNavigate).toHaveBeenCalledWith(Routes.WALLET.HOME);
+      expect(mockNavigate).toHaveBeenCalledWith(
+        Routes.ONBOARDING.HOME_NAV,
+        undefined,
+        { pop: true },
+      );
     });
 
     expect(mockResetState).not.toHaveBeenCalled();
@@ -232,7 +236,11 @@ describe('useQrSyncImportNavigation', () => {
     expect(mockImportRemainingSecrets).toHaveBeenCalledTimes(1);
     expect(mockProvisionFromMetadata).toHaveBeenCalledTimes(1);
     expect(mockResetState).not.toHaveBeenCalled();
-    expect(mockNavigate).toHaveBeenCalledWith(Routes.WALLET.HOME);
+    expect(mockNavigate).toHaveBeenCalledWith(
+      Routes.ONBOARDING.HOME_NAV,
+      undefined,
+      { pop: true },
+    );
     expect(mockShowImportFailedSheet).not.toHaveBeenCalled();
   });
 
@@ -255,7 +263,46 @@ describe('useQrSyncImportNavigation', () => {
 
     expect(mockProvisionFromMetadata).not.toHaveBeenCalled();
     expect(mockShowAlreadySyncedSheet).not.toHaveBeenCalled();
-    expect(mockNavigate).toHaveBeenCalledWith(Routes.WALLET.HOME);
+    expect(mockNavigate).toHaveBeenCalledWith(
+      Routes.ONBOARDING.HOME_NAV,
+      undefined,
+      { pop: true },
+    );
+  });
+
+  it('leaves the waiting screen before Phase B import finishes', async () => {
+    mockCompletedOnboarding = true;
+    mockShouldNavigateToImport = true;
+    mockQrSyncControllerState.pendingSecretImports =
+      mockPendingSecretImportsPayload;
+    mockHasPendingSecretImports.mockResolvedValue(true);
+    mockGetAccounts.mockResolvedValue(['0xold']);
+
+    let resolveImport: () => void = () => undefined;
+    mockImportRemainingSecrets.mockImplementation(async () => {
+      await new Promise<void>((resolve) => {
+        resolveImport = resolve;
+      });
+    });
+
+    renderUseQrSyncImportNavigation(() =>
+      useQrSyncImportNavigation({ enabled: true }),
+    );
+
+    await waitFor(() => {
+      expect(mockNavigate).toHaveBeenCalledWith(
+        Routes.ONBOARDING.HOME_NAV,
+        undefined,
+        { pop: true },
+      );
+    });
+
+    expect(mockProvisionFromMetadata).not.toHaveBeenCalled();
+    resolveImport();
+
+    await waitFor(() => {
+      expect(mockProvisionFromMetadata).toHaveBeenCalledTimes(1);
+    });
   });
 
   it('navigates home and starts Phase C without resetting when sync adds accounts', async () => {
@@ -275,7 +322,11 @@ describe('useQrSyncImportNavigation', () => {
     await waitFor(() => {
       expect(mockImportRemainingSecrets).toHaveBeenCalledTimes(1);
       expect(mockProvisionFromMetadata).toHaveBeenCalledTimes(1);
-      expect(mockNavigate).toHaveBeenCalledWith(Routes.WALLET.HOME);
+      expect(mockNavigate).toHaveBeenCalledWith(
+        Routes.ONBOARDING.HOME_NAV,
+        undefined,
+        { pop: true },
+      );
     });
 
     expect(mockResetState).not.toHaveBeenCalled();
@@ -295,7 +346,11 @@ describe('useQrSyncImportNavigation', () => {
 
     await waitFor(() => {
       expect(mockResetState).toHaveBeenCalled();
-      expect(mockNavigate).toHaveBeenCalledWith(Routes.WALLET.HOME);
+      expect(mockNavigate).toHaveBeenCalledWith(
+        Routes.ONBOARDING.HOME_NAV,
+        undefined,
+        { pop: true },
+      );
     });
 
     expect(mockLoggerLog).toHaveBeenCalled();

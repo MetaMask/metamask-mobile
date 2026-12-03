@@ -46,10 +46,21 @@ let inFlightImportNavigation: Promise<void> | null = null;
  * Account count before vs. after Phase B determines whether to show the
  * "already synced" sheet after navigation (Phase C always runs either way).
  */
+const leaveExistingUserAddDeviceFlow = (
+  navigation: AppNavigationProp,
+): void => {
+  // AppFlow still has Add Device + QRTabSwitcher on top of HomeNav. WalletTabHome
+  // is nested under HomeNav, so navigate(HOME) leaves the waiting screen mounted
+  // while Phase B runs (Rive dies, copy stays). Pop back to HomeNav first.
+  navigation.navigate(Routes.ONBOARDING.HOME_NAV, undefined, { pop: true });
+};
+
 const finishExistingUserSyncWithoutMnemonic = async (
   navigation: AppNavigationProp,
   messenger: RouteMessengerInstance,
 ): Promise<void> => {
+  leaveExistingUserAddDeviceFlow(navigation);
+
   const accountsBefore = await messenger.call('KeyringController:getAccounts');
   let importFailed = false;
 
@@ -70,7 +81,6 @@ const finishExistingUserSyncWithoutMnemonic = async (
 
   if (importFailed && !addedNewAccounts) {
     await messenger.call('QrSyncController:resetState');
-    navigation.navigate(Routes.WALLET.HOME);
     showImportFailedSheet(navigation);
     return;
   }
@@ -82,7 +92,6 @@ const finishExistingUserSyncWithoutMnemonic = async (
   startExistingUserQrMetadataProvisioning(
     QrSyncTelemetrySources.FINISH_EXISTING_USER_WITHOUT_MNEMONIC,
   );
-  navigation.navigate(Routes.WALLET.HOME);
 
   // Show "already synced" sheet after navigation when no new wallets were imported.
   if (!addedNewAccounts) {
@@ -156,7 +165,7 @@ export const useQrSyncImportNavigation = ({
           'QR sync existing-user import: no pending secrets in sync data',
         );
         await messenger.call('QrSyncController:resetState');
-        navigation.navigate(Routes.WALLET.HOME);
+        leaveExistingUserAddDeviceFlow(navigation);
         return;
       }
 
