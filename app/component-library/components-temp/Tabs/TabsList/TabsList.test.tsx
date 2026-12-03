@@ -1,6 +1,6 @@
 // Third party dependencies.
 import React from 'react';
-import { render, fireEvent, act } from '@testing-library/react-native';
+import { render, fireEvent, act, screen } from '@testing-library/react-native';
 import { View, InteractionManager } from 'react-native';
 
 // External dependencies.
@@ -908,7 +908,7 @@ describe('TabsList', () => {
     const contentClassName = 'mt-2 flex-1 px-4 bg-muted';
 
     // Act
-    const { UNSAFE_getAllByProps } = render(
+    render(
       <TabsList tabsListContentClassName="bg-muted">
         <View {...({ tabLabel: 'Tab 1' } as TabViewProps)}>
           <Text>Tab 1 Content</Text>
@@ -918,7 +918,7 @@ describe('TabsList', () => {
 
     // Assert
     expect(
-      UNSAFE_getAllByProps({ className: contentClassName }).length,
+      screen.UNSAFE_getAllByProps({ className: contentClassName }).length,
     ).toBeGreaterThan(0);
   });
 });
