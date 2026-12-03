@@ -1768,7 +1768,7 @@ describe('TokenInputArea', () => {
       chainId: '0x1',
     };
 
-    it('does not render the amount label and hides the dest amount, fiat, and subtitle', () => {
+    it('renders the amount replacement label and hides the dest amount, fiat, and subtitle', () => {
       mockUseDisplayCurrencyValue.mockReturnValue('$100.00');
 
       const { getByTestId, getByText, queryByTestId, queryByText } =
