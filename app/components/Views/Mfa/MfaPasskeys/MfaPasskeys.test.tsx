@@ -7,6 +7,7 @@ import Routes from '../../../../constants/navigation/Routes';
 import { ToastContext } from '../../../../component-library/components/Toast';
 import { startMfaFlow } from '../../../../util/identity/mfa/engine/activeFlow';
 import { syncRecoveryAfterEnroll } from '../../../../core/MfaRecovery/syncRecoveryIdentifiers';
+import { mobileMfaControllerAdapter } from '../../../../util/identity/mfa/bindings';
 import { RECOVERY_SETUP_PROGRESS_TEST_IDS } from '../../shared/RecoverySetupProgressBottomSheet';
 import { MfaPasskeysSelectorsIDs } from '../Mfa.testIds';
 import MfaPasskeys from './MfaPasskeys';
@@ -25,6 +26,12 @@ jest.mock('../../../../util/identity/mfa/engine/activeFlow', () => ({
   startMfaFlow: jest.fn(),
 }));
 
+jest.mock('../../../../util/identity/mfa/bindings', () => ({
+  mobileMfaControllerAdapter: {
+    getVerificationToken: jest.fn(),
+  },
+}));
+
 jest.mock('../../../../core/MfaRecovery/syncRecoveryIdentifiers', () => ({
   syncRecoveryAfterEnroll: jest.fn(),
   removePasskeyFromRecovery: jest.fn(),
@@ -36,6 +43,7 @@ jest.mock('../../../../core/MfaRecovery/engineBindings', () => ({
 
 const mockSyncRecovery = jest.mocked(syncRecoveryAfterEnroll);
 const mockStartMfaFlow = jest.mocked(startMfaFlow);
+const mockAdapter = jest.mocked(mobileMfaControllerAdapter);
 const mockShowToast = jest.fn();
 
 const renderPasskeys = (enrolledCredentials: EnrolledCredential[]) =>
@@ -133,9 +141,13 @@ describe('MfaPasskeys', () => {
 
   it('shows the recovery progress sheet while the recovery sync is pending', async () => {
     let finishSync: () => void = () => undefined;
-    mockSyncRecovery.mockImplementation(
-      async () => new Promise<void>((resolve) => (finishSync = resolve)),
-    );
+    mockAdapter.getVerificationToken.mockResolvedValue({
+      accessToken: 'token',
+    } as never);
+    mockSyncRecovery.mockImplementation(async (_method, { verifyMfa }) => {
+      await verifyMfa();
+      await new Promise<void>((resolve) => (finishSync = resolve));
+    });
     const { findByTestId, getByTestId, queryByTestId } = renderPasskeys([]);
 
     await act(async () => {
