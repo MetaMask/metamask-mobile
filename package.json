@@ -288,6 +288,8 @@
     "valibot@npm:1.1.0": "1.4.2",
     "valibot@npm:^1.2.0": "1.4.2",
     "valibot@npm:^1.4.1": "1.4.2",
+    "websocket-driver@npm:>=0.5.1": "0.8.2",
+    "websocket-driver@npm:^0.7.4": "0.8.2",
     "protobufjs": "7.6.6",
     "@protobufjs/utf8": "1.1.1",
     "simple-git": "3.36.0",
