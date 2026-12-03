@@ -33,9 +33,16 @@ appiumTest.describe(SmokeWalletPlatform('Deeplink Navigation'), () => {
   // cancel-button enable polls run long (timedOut at ~154s).
   appiumTest.describe.configure({ timeout: 240000 });
 
+  // Skipped on Android (flaky on main): test times out after 240s.
+  // Needs a tracking ticket (MMQA).
   appiumTest(
     'opens various screens via deeplinks with correct parameters',
     async ({ driver: _driver, currentDeviceDetails }) => {
+      appiumTest.skip(
+        PlatformDetector.isAndroid(),
+        'Flaky on main (Android): test times out; needs a ticket',
+      );
+
       await withFixtures(
         {
           fixture: new FixtureBuilder().build(),

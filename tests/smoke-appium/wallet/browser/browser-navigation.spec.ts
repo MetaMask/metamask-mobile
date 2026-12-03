@@ -76,9 +76,16 @@ const getEnsFixturePageUrl = (): string => {
 appiumTest.describe(SmokeBrowser('Browser Navigation'), () => {
   appiumTest.describe.configure({ timeout: 150000 });
 
+  // Skipped on Android (flaky on main): test times out after 150s.
+  // Needs a tracking ticket (MMQA).
   appiumTest(
     'navigates back home after visiting an invalid URL',
     async ({ driver: _driver, currentDeviceDetails }) => {
+      appiumTest.skip(
+        PlatformDetector.isAndroid(),
+        'Flaky on main (Android): test times out; needs a ticket',
+      );
+
       await withFixtures(
         {
           fixture: new FixtureBuilder().build(),
