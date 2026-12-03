@@ -17,7 +17,7 @@ import type {
 import type { WalletRecoveryMethod } from './WalletRecovery/WalletRecoveryVerify';
 import { reportIncident1745Shape1IfNeeded } from '../../../core/Authentication/incident1745';
 import { promptPostMfaDeviceBiometrics } from './promptPostMfaDeviceBiometrics';
-import { runMfaRecovery } from './mfaRecovery';
+import { runMfaRecovery, type MfaRecoveryOutcome } from './mfaRecovery';
 
 /** Screens of the social wallet recovery. `password` is also the legacy unlock. */
 export type WalletRecoveryStep = 'loading' | 'verify' | 'password';
@@ -157,6 +157,7 @@ export function useMfaSocialRecovery({
     // 1) Passkey / SMS / etc. = identity MFA
     // 2) This prompt = enable device unlock biometrics
     //    Accept or reject → existing password unlock (wallet needs a password today)
+    let outcome: MfaRecoveryOutcome | null = null;
     try {
       const authPreference = await promptPostMfaDeviceBiometrics(
         {
@@ -169,9 +170,10 @@ export function useMfaSocialRecovery({
 
       // MFA recovery: recover the vault with the cached social session under a
       // generated password, then unlock. The biometric keychain write happens
-      // inside unlock, after the keyring vault is created. Any failure falls
+      // inside unlock, after the keyring vault is created, and is kept if unlock
+      // fails later so the generated password is not lost. Any failure falls
       // through to the password step below.
-      const outcome = await runMfaRecovery(
+      outcome = await runMfaRecovery(
         {
           recoverLockedVault: async (params) => {
             try {
@@ -182,9 +184,6 @@ export function useMfaSocialRecovery({
               reportIncident1745Shape1IfNeeded(error, 'recoverLockedVault');
               throw error;
             }
-          },
-          resetPassword: async () => {
-            await Authentication.resetPassword();
           },
           unlock: async (unlockParams) => {
             await rehydrateRecoveredWallet({
@@ -204,7 +203,7 @@ export function useMfaSocialRecovery({
         },
       );
       // 'failed' keeps the chosen biometric preference for the password unlock
-      // below. If unlock ran, the helper already cleared the keychain entry.
+      // below, which overwrites any keychain entry the failed unlock wrote.
       if (outcome === 'unlocked') {
         mfaRecoveryUnlockedRef.current = true;
         return;
@@ -213,8 +212,14 @@ export function useMfaSocialRecovery({
       continueAfterVerifiedInFlightRef.current = false;
     }
 
-    // Existing MetaMask password unlock.
-    // Ideal Figma end state is Wallet; password is still required to unlock today.
+    // Existing MetaMask password unlock. Ideal Figma end state is Wallet;
+    // password is still required to unlock today. Explain only when recovery
+    // was attempted and did not finish — skipped (no biometrics / no token)
+    // is the normal password path.
+    if (outcome === 'failed') {
+      Logger.log('OAuthRehydration: locked recovery', { status: 'failed' });
+      setError(strings('wallet_recovery_mfa.recovery_failed'));
+    }
     setWalletRecoveryStep('password');
   }, [
     componentAuthenticationType,
@@ -307,8 +312,13 @@ export function useMfaSocialRecovery({
     } finally {
       mfaVerifyInFlightRef.current = false;
       setIsListingSocialMfaFactors(false);
+      // A concurrent continueAfterVerified returns early while the first run is
+      // still recovering. Do not demote the loader until that run finishes (or
+      // until unlocked navigation takes over).
       setWalletRecoveryStep((step) =>
-        step === 'loading' && !mfaRecoveryUnlockedRef.current
+        step === 'loading' &&
+        !mfaRecoveryUnlockedRef.current &&
+        !continueAfterVerifiedInFlightRef.current
           ? 'password'
           : step,
       );
@@ -345,31 +355,36 @@ export function useMfaSocialRecovery({
       setVerifyError(null);
       setError(null);
       try {
-        await exchangeSocialTokenForMfa();
-        const verified = await verifyForSocialLogin({
-          reason: socialMfaReason,
-          method: mfaMethod,
-        });
-        mfaVerificationAccessTokenRef.current =
-          verified.token?.accessToken ?? null;
-        Logger.log('OAuthRehydration: locked social MFA', {
-          status: 'verified',
-          method: mfaMethod,
-        });
-        lastVerifiedMfaMethodRef.current = mfaMethod;
-        await continueAfterVerified();
-      } catch (mfaError) {
-        const code = getMfaErrorCode(mfaError);
-        Logger.log('OAuthRehydration: locked social MFA factor', {
-          status: 'failed',
-          method: mfaMethod,
-          code,
-        });
-        if (code === 'flow_cancelled') {
-          // Stay on full-screen verify; no error line.
+        try {
+          await exchangeSocialTokenForMfa();
+          const verified = await verifyForSocialLogin({
+            reason: socialMfaReason,
+            method: mfaMethod,
+          });
+          mfaVerificationAccessTokenRef.current =
+            verified.token?.accessToken ?? null;
+          Logger.log('OAuthRehydration: locked social MFA', {
+            status: 'verified',
+            method: mfaMethod,
+          });
+          lastVerifiedMfaMethodRef.current = mfaMethod;
+        } catch (mfaError) {
+          const code = getMfaErrorCode(mfaError);
+          Logger.log('OAuthRehydration: locked social MFA factor', {
+            status: 'failed',
+            method: mfaMethod,
+            code,
+          });
+          if (code !== 'flow_cancelled') {
+            setVerifyError(strings('wallet_recovery_mfa.method_failed'));
+          }
+          // Stay on full-screen verify for cancel and verify failures.
           return;
         }
-        setVerifyError(strings('wallet_recovery_mfa.method_failed'));
+
+        // Post-verify recovery failures are not MFA method failures:
+        // continueAfterVerified shows them on the password step.
+        await continueAfterVerified();
       } finally {
         setVerifyBusy(false);
       }

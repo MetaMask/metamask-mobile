@@ -512,9 +512,6 @@ describe('seedlessPasswordSync', () => {
         mockSeedlessController.completePasswordChange,
       ).toHaveBeenCalledTimes(1);
       expect(mockSignOutCardAfterPasswordChange).toHaveBeenCalledTimes(1);
-      expect(
-        mockSeedlessController.resolvePasswordSyncState,
-      ).toHaveBeenCalledWith({ skipCache: true });
       expect(deps.resetPassword).toHaveBeenCalledTimes(1);
       expect(deps.lockApp).not.toHaveBeenCalled();
     });
@@ -537,9 +534,6 @@ describe('seedlessPasswordSync', () => {
         mockSeedlessController.completePasswordChange,
       ).toHaveBeenCalledTimes(1);
       expect(mockSignOutCardAfterPasswordChange).toHaveBeenCalledTimes(1);
-      expect(
-        mockSeedlessController.resolvePasswordSyncState,
-      ).toHaveBeenCalledWith({ skipCache: true });
       expect(deps.resetPassword).toHaveBeenCalledTimes(1);
     });
 

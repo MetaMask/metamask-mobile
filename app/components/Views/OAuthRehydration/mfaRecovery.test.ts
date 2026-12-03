@@ -32,7 +32,6 @@ const biometricPreference: AuthData = {
 function createDeps(overrides: Partial<MfaRecoveryDeps> = {}): MfaRecoveryDeps {
   return {
     recoverLockedVault: jest.fn().mockResolvedValue(RECOVERED_SECRETS),
-    resetPassword: jest.fn().mockResolvedValue(undefined),
     unlock: jest.fn().mockResolvedValue(undefined),
     ...overrides,
   };
@@ -69,7 +68,6 @@ describe('runMfaRecovery', () => {
       authPreference: biometricPreference,
       recoveredSecrets: RECOVERED_SECRETS,
     });
-    expect(deps.resetPassword).not.toHaveBeenCalled();
     const recoverOrder = jest.mocked(deps.recoverLockedVault).mock
       .invocationCallOrder[0];
     const unlockOrder = jest.mocked(deps.unlock).mock.invocationCallOrder[0];
@@ -105,7 +103,6 @@ describe('runMfaRecovery', () => {
 
     expect(deps.recoverLockedVault).not.toHaveBeenCalled();
     expect(deps.unlock).not.toHaveBeenCalled();
-    expect(deps.resetPassword).not.toHaveBeenCalled();
   });
 
   it('skips recovery without touching the keychain when there is no verification token', async () => {
@@ -116,19 +113,17 @@ describe('runMfaRecovery', () => {
     );
 
     expect(deps.recoverLockedVault).not.toHaveBeenCalled();
-    expect(deps.resetPassword).not.toHaveBeenCalled();
   });
 
-  it('fails without unlocking or touching the keychain when no cached session applies', async () => {
+  it('skips without unlocking or touching the keychain when no cached session applies', async () => {
     const deps = createDeps({
       recoverLockedVault: jest.fn().mockResolvedValue(null),
     });
 
-    await expect(run(deps)).resolves.toBe('failed');
+    await expect(run(deps)).resolves.toBe('skipped');
 
     expect(deps.recoverLockedVault).toHaveBeenCalledTimes(1);
     expect(deps.unlock).not.toHaveBeenCalled();
-    expect(deps.resetPassword).not.toHaveBeenCalled();
   });
 
   it('fails without unlocking or touching the keychain when recovery throws', async () => {
@@ -141,29 +136,17 @@ describe('runMfaRecovery', () => {
     await expect(run(deps)).resolves.toBe('failed');
 
     expect(deps.unlock).not.toHaveBeenCalled();
-    expect(deps.resetPassword).not.toHaveBeenCalled();
   });
 
-  it('clears the keychain and fails when unlock throws', async () => {
+  it('fails without throwing when unlock throws', async () => {
     const deps = createDeps({
       unlock: jest.fn().mockRejectedValue(new Error('unlock failed')),
     });
 
     await expect(run(deps)).resolves.toBe('failed');
 
+    expect(deps.recoverLockedVault).toHaveBeenCalledTimes(1);
     expect(deps.unlock).toHaveBeenCalledTimes(1);
-    expect(deps.resetPassword).toHaveBeenCalledTimes(1);
-  });
-
-  it('still fails without throwing when clearing the keychain also throws', async () => {
-    const deps = createDeps({
-      unlock: jest.fn().mockRejectedValue(new Error('unlock failed')),
-      resetPassword: jest.fn().mockRejectedValue(new Error('reset failed')),
-    });
-
-    await expect(run(deps)).resolves.toBe('failed');
-
-    expect(deps.resetPassword).toHaveBeenCalledTimes(1);
   });
 
   it('generates the password with the default source when none is injected', async () => {
