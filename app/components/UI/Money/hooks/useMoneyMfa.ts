@@ -85,11 +85,8 @@ export const useMoneyMfa = () => {
   const { credentials, enroll, verifyOrEnroll } = useMfa();
   const { toastRef } = useContext(ToastContext);
   const theme = useTheme();
-  const {
-    isMoneyAccountMfaEnabled,
-    isMigrationBannerDismissed,
-    hasUnseenEnabledConfirmation,
-  } = useSyncExternalStore(moneyMfaStore.subscribe, moneyMfaStore.getState);
+  const { isMoneyAccountMfaEnabled, hasUnseenEnabledConfirmation } =
+    useSyncExternalStore(moneyMfaStore.subscribe, moneyMfaStore.getState);
   const migrationStatus = useSyncExternalStore(
     moneyAccountMigration.subscribe,
     moneyAccountMigration.getStatus,
@@ -187,7 +184,6 @@ export const useMoneyMfa = () => {
         showToast('money.mfa.toast_on');
         return;
       }
-      moneyMfaStore.setState({ isMigrationBannerDismissed: false });
       await migrate('turn_on');
     },
     [isFlagEnabled, isMigrated, verifyOrEnroll, showToast],
@@ -240,13 +236,8 @@ export const useMoneyMfa = () => {
     if (!isFlagEnabled) {
       return;
     }
-    moneyMfaStore.setState({ isMigrationBannerDismissed: false });
     return migrate('retry');
   }, [isFlagEnabled]);
-
-  const dismissSettingUpBanner = useCallback(() => {
-    moneyMfaStore.setState({ isMigrationBannerDismissed: true });
-  }, []);
 
   // Money home calls this when it's on screen, so the confirmation never shows on another tab.
   const showEnabledConfirmation = useCallback(() => {
@@ -285,8 +276,6 @@ export const useMoneyMfa = () => {
     addPasskey,
     retry,
     signIn,
-    isSettingUpBannerDismissed: isMigrationBannerDismissed,
-    dismissSettingUpBanner,
     refreshCredentials,
     hasUnseenEnabledConfirmation,
     showEnabledConfirmation,
