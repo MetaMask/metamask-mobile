@@ -29,9 +29,8 @@ export function setCachedIdentifierSession(
 
 /**
  * Returns the cached session when it proves a social `identifier` and its
- * token is still valid. The issuer must match exactly. `value` is not compared,
- * because Auth's copy of the identifier can differ from the provider ID-token
- * subject. An expired session is cleared.
+ * token is still valid. Both the issuer and `value` (the auth-service subject)
+ * must match exactly. An expired session is cleared.
  *
  * @param identifier - The identifier a recovery read wants to prove.
  * @param nowSeconds - Current Unix time in seconds.
@@ -52,7 +51,8 @@ export function getCachedIdentifierSession(
   if (
     identifier.type !== 'social' ||
     session.token.identifier.type !== 'social' ||
-    session.token.identifier.namespace !== identifier.namespace
+    session.token.identifier.namespace !== identifier.namespace ||
+    session.token.identifier.value !== identifier.value
   ) {
     return undefined;
   }

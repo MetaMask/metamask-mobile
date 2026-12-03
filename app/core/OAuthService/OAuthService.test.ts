@@ -498,13 +498,13 @@ describe('OAuth login service', () => {
     const cachedIdentifier = {
       type: 'social' as const,
       namespace: 'https://accounts.google.com',
-      value: '',
+      value: 'auth-user',
     };
     const recoverySessionFor =
       (): IdentifierLoginTokens['recoverySession'] => ({
         ...defaultIdentifierLoginTokens().recoverySession,
         token: {
-          identifier: { ...cachedIdentifier, value: 'provider-subject' },
+          identifier: cachedIdentifier,
           proofPublicKey: new Uint8Array(32),
           requestHash: 'request-hash',
           notAfter: Math.floor(Date.now() / 1000) + 300,

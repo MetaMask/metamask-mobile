@@ -4,6 +4,7 @@ import type {
 } from '@metamask/keyring-controller';
 import type { Messenger } from '@metamask/messenger';
 import {
+  MfaRecoveryError,
   MutationRejectedError,
   type Identifier,
   type MfaRecoveryControllerAcquireLockAction,
@@ -311,8 +312,10 @@ export class MfaRecoveryService {
 
   /**
    * Reads the Recovery Secret with the cached social-login session when it
-   * proves `identifier`. A rejected cached session is dropped and the read is
-   * retried once with a fresh identifier login.
+   * proves `identifier`. Only a session the controller reports as stale
+   * (`invalid_identifier_session`) is dropped and the read is retried once with
+   * a fresh identifier login. Every other read error propagates unchanged, so
+   * it is not masked by a login prompt.
    */
   async #getRecoverySecretForIdentifier(
     identifier: Identifier,
@@ -325,24 +328,57 @@ export class MfaRecoveryService {
           cachedSession,
         );
       } catch (error) {
+        if (isReadFailedError(error)) {
+          clearCachedIdentifierSession();
+        }
+        if (!isStaleSessionError(error)) {
+          throw error;
+        }
         Logger.log(error, {
           message:
             'MFA recovery: cached identifier session was rejected, logging in again',
         });
         clearCachedIdentifierSession();
+        return await this.#readWithFreshIdentifierLogin(identifier, error);
       }
     }
-    const identifierSession = await this.#messenger.call(
-      'MfaRecoveryController:authenticateIdentifier',
-      identifier,
-    );
+    return await this.#readWithFreshIdentifierLogin(identifier);
+  }
+
+  /**
+   * Logs in with `identifier` and reads the Recovery Secret with the new
+   * session. When a stale cached session triggered this, its error is logged if
+   * the fresh attempt fails, so the original cause is not lost.
+   *
+   * @param identifier - The identifier to log in with.
+   * @param staleSessionError - The stale-session error that led to this login.
+   * @returns The epoch and the Recovery Secret read with the fresh session.
+   */
+  async #readWithFreshIdentifierLogin(
+    identifier: Identifier,
+    staleSessionError?: unknown,
+  ): Promise<{ epoch: number; recoverySecret: Uint8Array }> {
     try {
-      return await this.#messenger.call(
-        'MfaRecoveryController:getRecoverySecret',
-        identifierSession,
+      const identifierSession = await this.#messenger.call(
+        'MfaRecoveryController:authenticateIdentifier',
+        identifier,
       );
-    } finally {
-      identifierSession.ephemeralPrivateKey?.fill(0);
+      try {
+        return await this.#messenger.call(
+          'MfaRecoveryController:getRecoverySecret',
+          identifierSession,
+        );
+      } finally {
+        identifierSession.ephemeralPrivateKey?.fill(0);
+      }
+    } catch (error) {
+      if (staleSessionError !== undefined) {
+        Logger.log(staleSessionError, {
+          message:
+            'MFA recovery: fresh login after rejected cached session also failed',
+        });
+      }
+      throw error;
     }
   }
 
@@ -796,4 +832,29 @@ function copyRecoverySecret(escrowSecret: Uint8Array): Uint8Array {
 
 function randomBytes(length: number): Uint8Array {
   return globalThis.crypto.getRandomValues(new Uint8Array(length));
+}
+
+/**
+ * Returns true when the controller rejected the cached identifier session
+ * itself (its request hash does not match), so a fresh login can fix it.
+ *
+ * @param error - The error from `MfaRecoveryController:getRecoverySecret`.
+ * @returns Whether the error means the cached session is stale.
+ */
+function isStaleSessionError(error: unknown): boolean {
+  return (
+    error instanceof MfaRecoveryError &&
+    error.code === 'invalid_identifier_session'
+  );
+}
+
+/**
+ * Returns true when the escrow read failed without a session-specific cause.
+ * The session may have been rejected, so it is dropped, but no login is retried.
+ *
+ * @param error - The error from `MfaRecoveryController:getRecoverySecret`.
+ * @returns Whether the error is a failed escrow read.
+ */
+function isReadFailedError(error: unknown): boolean {
+  return error instanceof MfaRecoveryError && error.code === 'read_failed';
 }
