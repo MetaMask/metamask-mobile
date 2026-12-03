@@ -26,6 +26,7 @@ import {
   useRiveFile,
   useViewModelInstance,
   type RiveError,
+  type RiveViewRef,
 } from '@rive-app/react-native';
 import { createProjectLogger } from '@metamask/utils';
 import { useReduceMotionState } from '../../hooks/useReduceMotion';
@@ -101,6 +102,40 @@ interface VbaModuleAnimationProps {
 type Phase = 'intro' | 'parallax';
 
 /**
+ * `useRive` keeps `riveViewRef` pointing at a view that has unmounted and been
+ * disposed, until the next view resolves. The ref counts as ready only while
+ * the view is mounted and is the node that view reported, so a remounted view
+ * is waited for instead of being driven through its predecessor.
+ */
+const useMountedRive = (
+  isMounted: boolean,
+): {
+  hybridRef: { f: (node: RiveViewRef | null) => void };
+  riveViewRef: RiveViewRef | null;
+} => {
+  const { riveViewRef, setHybridRef } = useRive();
+  const [mountedNode, setMountedNode] = useState<RiveViewRef | null>(null);
+  const setRiveHybridRef = setHybridRef.f;
+  const hybridRef = useMemo(
+    () => ({
+      f: (node: RiveViewRef | null): void => {
+        setMountedNode(node);
+        setRiveHybridRef?.(node);
+      },
+    }),
+    [setRiveHybridRef],
+  );
+  useEffect(() => {
+    if (!isMounted) {
+      setMountedNode(null);
+    }
+  }, [isMounted]);
+  const isReady =
+    isMounted && Boolean(riveViewRef) && riveViewRef === mountedNode;
+  return { hybridRef, riveViewRef: isReady ? (riveViewRef ?? null) : null };
+};
+
+/**
  * Bank-and-coins hero from `vbas_module_v1.riv`.
  *
  * The Intro only advances when its trigger reaches a state machine that is
@@ -134,9 +169,6 @@ const VbaModuleAnimation = ({
   const [replayKey, setReplayKey] = useState(0);
   const [handoffDone, setHandoffDone] = useState(false);
   const { riveFile, error: riveFileError } = useRiveFile(VbaModuleRive);
-  // Non-null only once the native view resolves awaitViewReady.
-  const intro = useRive();
-  const tilt = useRive();
 
   const isBanner = mode === 'banner';
   const isLowHardware = getHardwareTier() === 'LOW';
@@ -153,6 +185,11 @@ const VbaModuleAnimation = ({
     animate ? riveFile : null,
     { viewModelName: VBA_MODULE_VIEW_MODEL_INTRO, async: true },
   );
+  const isIntroMounted = Boolean(
+    canRender && riveFile && introInstance && !handoffDone,
+  );
+  // Non-null only once the mounted native view resolves awaitViewReady.
+  const intro = useMountedRive(isIntroMounted);
   const isIntroReady =
     animate && Boolean(riveFile && introInstance && intro.riveViewRef);
 
@@ -293,6 +330,10 @@ const VbaModuleAnimation = ({
       shapeTilt,
     },
   );
+  const isTiltMounted = Boolean(
+    canRender && riveFile && showTilt && tiltInstance,
+  );
+  const tilt = useMountedRive(isTiltMounted);
   const isTiltReady = showTilt && Boolean(tiltInstance && tilt.riveViewRef);
 
   // The Intro stays on its last pose until the tilt view is ready and has
@@ -370,10 +411,10 @@ const VbaModuleAnimation = ({
           />
         </Box>
       )}
-      {canRender && riveFile && introInstance && !handoffDone && (
+      {isIntroMounted && riveFile && introInstance && (
         <RiveView
           key="vba-intro"
-          hybridRef={intro.setHybridRef}
+          hybridRef={intro.hybridRef}
           file={riveFile}
           artboardName={VBA_MODULE_ARTBOARD_INTRO}
           stateMachineName={VBA_MODULE_STATE_MACHINE}
@@ -390,11 +431,11 @@ const VbaModuleAnimation = ({
           testID={VbaModuleAnimationTestIds.INTRO}
         />
       )}
-      {canRender && riveFile && showTilt && tiltInstance && (
+      {isTiltMounted && riveFile && tiltInstance && (
         <Animated.View style={[size, styles.layer, tiltFadeStyle]}>
           <RiveView
             key="vba-parallax"
-            hybridRef={tilt.setHybridRef}
+            hybridRef={tilt.hybridRef}
             file={riveFile}
             artboardName={VBA_MODULE_ARTBOARD_PARALLAX}
             stateMachineName={VBA_MODULE_STATE_MACHINE}
