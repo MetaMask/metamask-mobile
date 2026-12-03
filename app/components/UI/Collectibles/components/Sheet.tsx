@@ -6,8 +6,8 @@ import {
   type BottomSheetRef,
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
-import ModalSafeAreaProvider from '#app/component-library/components-temp/ModalSafeAreaProvider';
-import { useBoolean } from '#app/components/hooks/useBoolean';
+import ModalSafeAreaProvider from '../../../../component-library/components-temp/ModalSafeAreaProvider';
+import { useBoolean } from '../../../hooks/useBoolean';
 
 export interface SheetRef {
   present: () => void;
