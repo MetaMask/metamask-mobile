@@ -29,13 +29,13 @@ import { PlatformDetector } from '../../framework/PlatformLocator.js';
 
 appiumTest.describe(SmokePredictions('Claim winnings:'), () => {
   // Skipped on Android (flaky on main): scrolling to the Spurs vs. Pelicans position
-  // fails. Needs a tracking ticket (MMQA).
+  // fails. Tracked in MMQA-2676 (https://consensyssoftware.atlassian.net/browse/MMQA-2676).
   appiumTest(
     'claim winnings via market details',
     async ({ driver: _driver, currentDeviceDetails }) => {
       appiumTest.skip(
         PlatformDetector.isAndroid(),
-        'Flaky on main (Android): Spurs vs. Pelicans position scroll/tap fails; needs a ticket',
+        'Flaky on main (Android): Spurs vs. Pelicans position scroll/tap fails; tracked in MMQA-2676',
       );
 
       await withFixtures(
