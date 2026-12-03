@@ -13,11 +13,6 @@ export interface MfaRecoveryDeps {
     verificationAccessToken: string | null;
   }) => Promise<SecretMetadata[] | null>;
   /**
-   * Clears the biometric keychain entry. Runs only after an unlock failure, because
-   * unlock may write the keychain before it fails.
-   */
-  resetPassword: () => Promise<void>;
-  /**
    * Creates the keyring vault from the recovered secrets, unlocks it with the generated
    * password, and saves that password to the biometric keychain (via the post-unlock
    * auth preference update) before navigation.
@@ -32,6 +27,7 @@ export interface MfaRecoveryDeps {
 /**
  * `unlocked`: recovery and unlock succeeded; navigation is handled by unlock.
  * `failed`: recovery was attempted and did not finish; show the password step.
+ * The keychain is left as unlock wrote it, see `runMfaRecovery`.
  * `skipped`: biometrics were not chosen or there is no verification token, so
  * recovery did not run and the keychain was not touched.
  */
@@ -49,11 +45,15 @@ export function generateMfaRecoveryPassword(): string {
  * After social MFA verifies, recovers the vault without the user's password
  * when biometric unlock was chosen and the verification token is available.
  * Recovers under a generated password first, then unlocks. The keychain write
- * happens inside unlock, after the keyring vault is created. If recovery does
- * not start or fails, the keychain is never touched. If unlock fails, the
- * keychain entry is cleared and the caller shows the password step. Never throws.
+ * happens inside unlock, after the keyring vault is created under that same
+ * password. If recovery does not start or fails, the keychain is never touched.
+ * If unlock fails, the keychain is deliberately not cleared: any entry unlock
+ * wrote matches the vault it just created, so the generated password stays the
+ * only credential that can still open that vault. Clearing it would leave a
+ * vault nobody knows the password to. The caller shows the password step, and a
+ * successful password unlock overwrites the entry. Never throws.
  *
- * @param deps - Side-effect dependencies (recovery, unlock, keychain reset).
+ * @param deps - Side-effect dependencies (recovery, unlock).
  * @param options - Options for the run.
  * @param options.authPreference - Auth chosen right after MFA.
  * @param options.verificationAccessToken - Verification token from the social MFA flow, or null.
@@ -83,14 +83,12 @@ export async function runMfaRecovery(
   }
 
   const password = generatePassword();
-  let unlockStarted = false;
   try {
     const recovered = await deps.recoverLockedVault({
       password,
       verificationAccessToken,
     });
     if (recovered) {
-      unlockStarted = true;
       await deps.unlock({
         password,
         authPreference,
@@ -104,16 +102,5 @@ export async function runMfaRecovery(
     });
   }
 
-  // Recovery never started or failed before unlock: the keychain was not touched.
-  if (unlockStarted) {
-    try {
-      await deps.resetPassword();
-    } catch (resetError) {
-      Logger.log('OAuthRehydration: locked recovery reset failed', {
-        message:
-          resetError instanceof Error ? resetError.message : String(resetError),
-      });
-    }
-  }
   return 'failed';
 }

@@ -2799,7 +2799,7 @@ describe('OAuthRehydration', () => {
       });
     });
 
-    it('clears the keychain and shows the password step when unlock fails after recovery', async () => {
+    it('keeps the keychain entry and shows the password step when unlock fails after recovery', async () => {
       await withPlatform('android', async () => {
         enableMfaFlags();
         offerDeviceBiometrics(AUTHENTICATION_TYPE.PASSWORD);
@@ -2822,7 +2822,7 @@ describe('OAuthRehydration', () => {
         await finishBiometricDelay();
 
         expect(mockRehydrateRecoveredWallet).toHaveBeenCalledTimes(1);
-        expect(mockResetPassword).toHaveBeenCalledTimes(1);
+        expect(mockResetPassword).not.toHaveBeenCalled();
         expect(
           getByTestId(WalletRecoverySelectorsIDs.PASSWORD_SCREEN),
         ).toBeOnTheScreen();

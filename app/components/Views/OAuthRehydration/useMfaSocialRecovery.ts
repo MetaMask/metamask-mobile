@@ -169,7 +169,8 @@ export function useMfaSocialRecovery({
 
       // MFA recovery: recover the vault with the cached social session under a
       // generated password, then unlock. The biometric keychain write happens
-      // inside unlock, after the keyring vault is created. Any failure falls
+      // inside unlock, after the keyring vault is created, and is kept if unlock
+      // fails later so the generated password is not lost. Any failure falls
       // through to the password step below.
       const outcome = await runMfaRecovery(
         {
@@ -182,9 +183,6 @@ export function useMfaSocialRecovery({
               reportIncident1745Shape1IfNeeded(error, 'recoverLockedVault');
               throw error;
             }
-          },
-          resetPassword: async () => {
-            await Authentication.resetPassword();
           },
           unlock: async (unlockParams) => {
             await rehydrateRecoveredWallet({
@@ -204,7 +202,7 @@ export function useMfaSocialRecovery({
         },
       );
       // 'failed' keeps the chosen biometric preference for the password unlock
-      // below. If unlock ran, the helper already cleared the keychain entry.
+      // below, which overwrites any keychain entry the failed unlock wrote.
       if (outcome === 'unlocked') {
         mfaRecoveryUnlockedRef.current = true;
         return;
