@@ -199,7 +199,10 @@ const Benefits = ({
       if (isSubscriptionAlreadyStartingError(error)) {
         return;
       }
-      // The hook logs the failure and exposes localized error state.
+      // The hook logs the failure and exposes localized error state. The
+      // error banner lives in the plan sheet, so reopen it when the user
+      // dismissed the sheet while checkout was running.
+      setIsPlanSheetOpen(true);
       onCheckoutError();
     }
   }, [

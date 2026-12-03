@@ -4,6 +4,7 @@ import {
   PRODUCT_TYPES,
   RECURRING_INTERVALS,
 } from '@metamask/subscription-controller';
+import { BottomSheet } from '@metamask/design-system-react-native';
 import Benefits from './Benefits';
 import { BenefitsTestIds } from './Benefits.testIds';
 import { PLANS, SPLASH_BENEFITS, type PlanId } from './Benefits.constants';
@@ -592,6 +593,31 @@ describe('Benefits', () => {
         expect(mockStartSubscription).toHaveBeenCalledTimes(1),
       );
       expect(mockOnSuccess).not.toHaveBeenCalled();
+    });
+
+    it('reopens the plan sheet when checkout fails after the sheet was dismissed', async () => {
+      let rejectStart: (error: Error) => void = () => undefined;
+      mockStartSubscription.mockReturnValue(
+        new Promise((_resolve, reject) => {
+          rejectStart = reject;
+        }),
+      );
+      const view = renderBenefitsWithSheet();
+      const { getByTestId, queryByTestId } = view;
+
+      fireEvent.press(getByTestId(BenefitsTestIds.PLAN_SHEET_CTA_BUTTON));
+      act(() => {
+        view.UNSAFE_getByType(BottomSheet).props.onClose();
+      });
+
+      expect(queryByTestId(BenefitsTestIds.PLAN_SHEET)).toBeNull();
+
+      await act(async () => {
+        rejectStart(new Error('start failed'));
+      });
+
+      expect(getByTestId(BenefitsTestIds.PLAN_SHEET)).toBeOnTheScreen();
+      expect(mockOnCheckoutError).toHaveBeenCalledTimes(1);
     });
 
     it('shows the join error banner in the sheet when starting fails', () => {
