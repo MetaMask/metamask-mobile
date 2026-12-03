@@ -93,6 +93,57 @@ const render = (
     },
   });
 
+interface TestFlow {
+  step: KycStep;
+  status: KycStepStatus;
+  mfaCompleted: boolean;
+}
+
+interface TestState {
+  engine: {
+    backgroundState: {
+      // Must match the controller's state key, which is PascalCase.
+      // eslint-disable-next-line @typescript-eslint/naming-convention
+      VendorOnboardingController: { vendors: { kalshi: TestFlow } };
+    };
+  };
+}
+
+const SET_FLOW = 'test/setKalshiFlow';
+
+const flowState = (flow: TestFlow): TestState => ({
+  engine: {
+    backgroundState: {
+      VendorOnboardingController: { vendors: { kalshi: flow } },
+    },
+  },
+});
+
+const setFlow = (step: KycStep, status: KycStepStatus) => ({
+  type: SET_FLOW,
+  payload: { step, status, mfaCompleted: true } satisfies TestFlow,
+});
+
+/**
+ * A store whose Kalshi flow a test can move with `setFlow`, as kyc-api would.
+ *
+ * @param flow - The flow the store starts with.
+ * @returns A Redux store with only the state the page reads.
+ */
+function createFlowStore(flow: TestFlow) {
+  return configureStore({
+    reducer: (
+      state: TestState | undefined,
+      action: { type: string; payload?: TestFlow },
+    ): TestState => {
+      if (action.type === SET_FLOW && action.payload) {
+        return flowState(action.payload);
+      }
+      return state ?? flowState(flow);
+    },
+  });
+}
+
 describe('KalshiOnboarding', () => {
   beforeEach(() => {
     jest.clearAllMocks();
@@ -209,52 +260,3 @@ describe('KalshiOnboarding', () => {
     expect(screen.queryByText('sumsub')).toBeNull();
   });
 });
-
-interface TestFlow {
-  step: KycStep;
-  status: KycStepStatus;
-  mfaCompleted: boolean;
-}
-
-interface TestState {
-  engine: {
-    backgroundState: {
-      // Must match the controller's state key, which is PascalCase.
-      // eslint-disable-next-line @typescript-eslint/naming-convention
-      VendorOnboardingController: { vendors: { kalshi: TestFlow } };
-    };
-  };
-}
-
-const SET_FLOW = 'test/setKalshiFlow';
-
-const flowState = (flow: TestFlow): TestState => ({
-  engine: {
-    backgroundState: {
-      VendorOnboardingController: { vendors: { kalshi: flow } },
-    },
-  },
-});
-
-const setFlow = (step: KycStep, status: KycStepStatus) => ({
-  type: SET_FLOW,
-  payload: { step, status, mfaCompleted: true } satisfies TestFlow,
-});
-
-/**
- * A store whose Kalshi flow a test can move with `setFlow`, as kyc-api would.
- *
- * @param flow - The flow the store starts with.
- * @returns A Redux store with only the state the page reads.
- */
-function createFlowStore(flow: TestFlow) {
-  return configureStore({
-    reducer: (
-      state: TestState = flowState(flow),
-      action: { type: string; payload?: TestFlow },
-    ): TestState =>
-      action.type === SET_FLOW && action.payload
-        ? flowState(action.payload)
-        : state,
-  });
-}
