@@ -173,6 +173,29 @@ const canRetryClientOperation = (error: unknown): boolean => {
   );
 };
 
+/** Cancels an unpaid deposit. Answers whether the session may forget it:
+ * cancelled, unknown to the venue, or past cancelling (a new deposit then
+ * answers `in_progress`). */
+const cancelOrForget = async (
+  deps: PayDepositContinueDeps,
+  deposit: PredictDepositOperation,
+): Promise<boolean> => {
+  try {
+    await deps.funding.cancelDeposit(deposit.operationId);
+    return true;
+  } catch (error) {
+    if (
+      error instanceof PredictError &&
+      (error.code === PredictErrorCode.DEPOSIT_NOT_CANCELLABLE ||
+        error.code === PredictErrorCode.DEPOSIT_NOT_FOUND)
+    ) {
+      return true;
+    }
+    deps.logError(error, 'PredictNext: failed to cancel an unpaid deposit');
+    return false;
+  }
+};
+
 /**
  * Continue on the deposit screen: creates the deposit in the Predict API,
  * waits for the venue's address, checks the Funding Plan against the typed
@@ -234,7 +257,11 @@ export const preparePayDepositTransfer = async (
     isSameUsdAmount(session.clientOperation.amount, amount);
   let { clientOperation } = session;
   if (session.deposit && !isResumable) {
-    if (!(await cancelQuietly(deps, session.deposit))) {
+    const gone = await cancelOrForget(deps, session.deposit);
+    if (!deps.getSession(transactionId)) {
+      throw new PayDepositContinueError('dismissed');
+    }
+    if (!gone) {
       deps.updateSession(transactionId, {
         plan: undefined,
         clientOperation: undefined,
@@ -301,9 +328,9 @@ export const preparePayDepositTransfer = async (
       new Error(`Funding Plan refused: ${check.reason}`),
       'PredictNext: refused a deposit Funding Plan',
     );
-    const cancelled = await cancelQuietly(deps, deposit);
+    const gone = await cancelOrForget(deps, deposit);
     deps.updateSession(transactionId, {
-      deposit: cancelled ? undefined : deposit,
+      deposit: gone ? undefined : deposit,
       clientOperation: undefined,
     });
     throw new PayDepositContinueError('plan_mismatch');
