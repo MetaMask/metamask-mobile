@@ -56,10 +56,12 @@ const VbaOnboardingLoading = ({ route }: VbaOnboardingLoadingProps) => {
   const source = route?.params?.source ?? VBA_LOADING_SOURCE;
   const [attempt, setAttempt] = useState(0);
   const [hasError, setHasError] = useState(false);
-  // A first-time user's vendor terms destination, held behind the splash until
-  // they tap Get started. The splash waits for hydrate: a reinstalled or new
-  // device has no local KYC or account record, so an existing customer looks
-  // first-time until hydrate finds their account.
+  // Users with no local onboarding record see the splash from the first frame,
+  // with status resolving behind it. Read once, so hydrate reattaching a KYC
+  // session does not swap the splash for the fox. A reinstalled customer also
+  // has no local record: they see the splash until status routes them on.
+  const [showSplash] = useState(shouldShowVbaSplash);
+  // The first-time destination is held until the user taps Get started.
   const [heldResolution, setHeldResolution] = useState<Extract<
     ResolvedVbaOnboarding,
     { status: 'ready' }
@@ -106,7 +108,7 @@ const VbaOnboardingLoading = ({ route }: VbaOnboardingLoadingProps) => {
           return;
         }
 
-        if (resolved.destinationId === 'vendorTerms' && shouldShowVbaSplash()) {
+        if (showSplash && resolved.destinationId === 'vendorTerms') {
           setHeldResolution(resolved);
           return;
         }
@@ -138,7 +140,7 @@ const VbaOnboardingLoading = ({ route }: VbaOnboardingLoadingProps) => {
     return () => {
       active = false;
     };
-  }, [attempt, isUnlocked, navigation, source]);
+  }, [attempt, isUnlocked, navigation, showSplash, source]);
 
   useEffect(() => {
     if (!isStarting || !heldResolution) {
@@ -164,7 +166,7 @@ const VbaOnboardingLoading = ({ route }: VbaOnboardingLoadingProps) => {
     return <VbaOnboardingStub variant="error" onContinue={handleRetry} />;
   }
 
-  if (heldResolution) {
+  if (showSplash) {
     return (
       <VbaSplash
         onGetStarted={handleGetStarted}

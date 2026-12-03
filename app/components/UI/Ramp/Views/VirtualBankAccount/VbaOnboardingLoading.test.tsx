@@ -255,7 +255,19 @@ describe('VbaOnboardingLoading', () => {
       mockShouldShowVbaSplash.mockReturnValue(false);
     });
 
-    it('shows the fox loader, not the splash, while status resolves', () => {
+    it('shows the splash from the first render, with no fox loader, while status resolves', () => {
+      const { getByTestId, queryByTestId } = renderLoading();
+
+      expect(getByTestId(VbaSplashSelectorsIDs.CONTAINER)).toBeOnTheScreen();
+      expect(
+        queryByTestId(VbaOnboardingLoadingSelectorsIDs.SPINNER),
+      ).not.toBeOnTheScreen();
+      expect(mockNavigateToDestination).not.toHaveBeenCalled();
+    });
+
+    it('shows the fox loader, not the splash, to a user with local onboarding records', () => {
+      mockShouldShowVbaSplash.mockReturnValue(false);
+
       const { getByTestId, queryByTestId } = renderLoading();
 
       expect(
@@ -264,20 +276,6 @@ describe('VbaOnboardingLoading', () => {
       expect(
         queryByTestId(VbaSplashSelectorsIDs.CONTAINER),
       ).not.toBeOnTheScreen();
-    });
-
-    it('shows the splash in place of the fox loader once status resolves to vendor terms', async () => {
-      mockResolve.mockResolvedValue(readyVendorTerms);
-
-      const { findByTestId, queryByTestId } = renderLoading();
-
-      expect(
-        await findByTestId(VbaSplashSelectorsIDs.CONTAINER),
-      ).toBeOnTheScreen();
-      expect(
-        queryByTestId(VbaOnboardingLoadingSelectorsIDs.SPINNER),
-      ).not.toBeOnTheScreen();
-      expect(mockNavigateToDestination).not.toHaveBeenCalled();
     });
 
     it('holds vendor terms until the user taps Get started', async () => {
@@ -315,7 +313,33 @@ describe('VbaOnboardingLoading', () => {
       expect(mockNavigateToDestination).not.toHaveBeenCalled();
     });
 
-    it('never shows the splash to an existing customer whose device has no local record', async () => {
+    it('navigates once status resolves when Get started was tapped early', async () => {
+      let resolvePending: (
+        value: Awaited<ReturnType<typeof resolveVbaOnboarding>>,
+      ) => void = () => undefined;
+      mockResolve.mockReturnValue(
+        new Promise((resolve) => {
+          resolvePending = resolve;
+        }),
+      );
+      const { getByTestId } = renderLoading();
+
+      fireEvent.press(getByTestId(VbaSplashSelectorsIDs.CTA_BUTTON));
+      expect(mockOpenAsOnlyOnboardingRoute).not.toHaveBeenCalled();
+      expect(getByTestId(VbaSplashSelectorsIDs.CTA_SPINNER)).toBeOnTheScreen();
+
+      resolvePending(readyVendorTerms);
+
+      await waitFor(() => {
+        expect(mockOpenAsOnlyOnboardingRoute).toHaveBeenCalledTimes(1);
+      });
+      expect(mockOpenAsOnlyOnboardingRoute).toHaveBeenCalledWith(
+        expect.anything(),
+        VbaOnboardingRoutes.VENDOR_TERMS,
+      );
+    });
+
+    it('routes an existing customer with no local record from the splash once status resolves', async () => {
       let finish: (
         value: Awaited<ReturnType<typeof resolveVbaOnboarding>>,
       ) => void = () => undefined;
@@ -325,12 +349,7 @@ describe('VbaOnboardingLoading', () => {
         }),
       );
       const { getByTestId, queryByTestId } = renderLoading();
-      expect(
-        getByTestId(VbaOnboardingLoadingSelectorsIDs.SPINNER),
-      ).toBeOnTheScreen();
-      expect(
-        queryByTestId(VbaSplashSelectorsIDs.CONTAINER),
-      ).not.toBeOnTheScreen();
+      expect(getByTestId(VbaSplashSelectorsIDs.CONTAINER)).toBeOnTheScreen();
 
       finish({
         status: 'ready',
@@ -353,28 +372,26 @@ describe('VbaOnboardingLoading', () => {
         );
       });
       expect(
-        queryByTestId(VbaSplashSelectorsIDs.CONTAINER),
+        queryByTestId(VbaOnboardingLoadingSelectorsIDs.SPINNER),
       ).not.toBeOnTheScreen();
     });
 
-    it('skips the splash when hydrate stores a KYC session and still lands on vendor terms', async () => {
+    it('keeps the splash when hydrate stores a KYC session and still lands on vendor terms', async () => {
       mockResolve.mockImplementation(async () => {
         mockShouldShowVbaSplash.mockReturnValue(false);
         return readyVendorTerms;
       });
+      const { getByTestId } = renderLoading();
 
-      const { queryByTestId } = renderLoading();
+      fireEvent.press(getByTestId(VbaSplashSelectorsIDs.CTA_BUTTON));
 
       await waitFor(() => {
-        expect(mockNavigateToDestination).toHaveBeenCalledWith(
+        expect(mockOpenAsOnlyOnboardingRoute).toHaveBeenCalledWith(
           expect.anything(),
-          'vendorTerms',
-          readyVendorTerms.snapshot,
+          VbaOnboardingRoutes.VENDOR_TERMS,
         );
       });
-      expect(
-        queryByTestId(VbaSplashSelectorsIDs.CONTAINER),
-      ).not.toBeOnTheScreen();
+      expect(mockNavigateToDestination).not.toHaveBeenCalled();
     });
 
     it('does not hold a destination other than vendor terms', async () => {
@@ -395,32 +412,28 @@ describe('VbaOnboardingLoading', () => {
       });
     });
 
-    it('goes back on Not now without marking the splash seen', async () => {
-      mockResolve.mockResolvedValue(readyVendorTerms);
-      const { findByTestId, store } = renderLoading();
+    it('goes back on Not now without marking the splash seen', () => {
+      const { getByTestId, store } = renderLoading();
 
-      fireEvent.press(await findByTestId(VbaSplashSelectorsIDs.DISMISS_BUTTON));
+      fireEvent.press(getByTestId(VbaSplashSelectorsIDs.DISMISS_BUTTON));
 
       expect(mockGoBack).toHaveBeenCalledTimes(1);
       expect(store.getState().user.vbaSplashSeen).toBe(false);
     });
 
-    it('shows the splash again on the next visit after Not now', async () => {
-      mockResolve.mockResolvedValue(readyVendorTerms);
+    it('shows the splash again on the next visit after Not now', () => {
       const firstVisit = renderLoading();
       fireEvent.press(
-        await firstVisit.findByTestId(VbaSplashSelectorsIDs.DISMISS_BUTTON),
+        firstVisit.getByTestId(VbaSplashSelectorsIDs.DISMISS_BUTTON),
       );
       firstVisit.unmount();
       mockShouldShowVbaSplash.mockImplementation(
         () => !firstVisit.store.getState().user.vbaSplashSeen,
       );
 
-      const { findByTestId } = renderLoading();
+      const { getByTestId } = renderLoading();
 
-      expect(
-        await findByTestId(VbaSplashSelectorsIDs.CONTAINER),
-      ).toBeOnTheScreen();
+      expect(getByTestId(VbaSplashSelectorsIDs.CONTAINER)).toBeOnTheScreen();
     });
   });
 });
