@@ -96,6 +96,7 @@ interface EarningsChartPlotProps {
   setScrollEnabled?: (enabled: boolean) => void;
   isScreenTransitionComplete?: boolean;
   shouldAnimateRange?: boolean;
+  animationsEnabled?: boolean;
   onAnimationStart?: () => void;
 }
 
@@ -114,15 +115,23 @@ const EarningsChartPlot = ({
   setScrollEnabled,
   isScreenTransitionComplete = true,
   shouldAnimateRange = true,
+  animationsEnabled = true,
   onAnimationStart,
 }: EarningsChartPlotProps): React.ReactElement => {
   const tw = useTailwind();
-  const animationProgress = useSharedValue(shouldAnimateRange ? 0 : 1);
+  const shouldAnimate = animationsEnabled && shouldAnimateRange;
+  const animationProgress = useSharedValue(shouldAnimate ? 0 : 1);
   const animationTotalDuration =
     BAR_ANIMATION_DURATION +
     Math.max(points.length - 1, 0) * BAR_ANIMATION_STAGGER;
 
   React.useLayoutEffect(() => {
+    if (!animationsEnabled) {
+      cancelAnimation(animationProgress);
+      animationProgress.value = 1;
+      return;
+    }
+
     if (
       !isScreenTransitionComplete ||
       points.length === 0 ||
@@ -140,6 +149,7 @@ const EarningsChartPlot = ({
   }, [
     animationProgress,
     animationTotalDuration,
+    animationsEnabled,
     isScreenTransitionComplete,
     onAnimationStart,
     points.length,
@@ -230,7 +240,7 @@ const EarningsChartPlot = ({
                     animationProgress={animationProgress}
                     animationStart={animationStart}
                     animationEnd={animationEnd}
-                    shouldAnimate={shouldAnimateRange}
+                    shouldAnimate={shouldAnimate}
                     isSelected={activeIndex === null || isSelected}
                     testID={MoneyEarningsViewTestIds.CHART_FILL(index)}
                     tw={tw}

@@ -26,10 +26,12 @@ export const setAllocationScrollEnabled = (
 };
 
 interface AllocationTabProps {
+  animationsEnabled: boolean;
   isScreenTransitionComplete?: boolean;
 }
 
 const AllocationTab = ({
+  animationsEnabled,
   isScreenTransitionComplete = true,
 }: AllocationTabProps): React.ReactElement => {
   const tw = useTailwind();
@@ -112,6 +114,7 @@ const AllocationTab = ({
             components={data?.components ?? []}
             isLoading={isCompositionLoading}
             isScreenTransitionComplete={isScreenTransitionComplete}
+            animationsEnabled={animationsEnabled}
             setScrollEnabled={setScrollEnabled}
           />
         </Box>
@@ -119,6 +122,7 @@ const AllocationTab = ({
           <MoneyVaultCompositionMarketsTable
             components={data?.components ?? []}
             isLoading={isCompositionLoading}
+            animationsEnabled={animationsEnabled}
             marketLabel={strings('money.earnings.markets')}
             allocationLabel={strings('money.earnings.allocation')}
             apyLabel={strings('money.earnings.apy')}
@@ -131,7 +135,7 @@ const AllocationTab = ({
           className="m-0 -mx-4"
         />
         <Box className="w-full">
-          <AllocationDetails />
+          <AllocationDetails animationsEnabled={animationsEnabled} />
         </Box>
         <SectionDivider
           testID={MoneyEarningsViewTestIds.ALLOCATION_RISKS_DIVIDER}

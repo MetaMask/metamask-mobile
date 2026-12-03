@@ -1,6 +1,7 @@
 import React from 'react';
 import {
   PanResponder,
+  StyleSheet,
   View,
   type PanResponderGestureState,
 } from 'react-native';
@@ -136,6 +137,33 @@ describe('MoneyVaultCompositionChart segmented bar', () => {
         easing: expect.any(Function),
       }),
     );
+  });
+
+  it('renders the full bar without starting animation when disabled', () => {
+    const withTimingMock = jest.mocked(withTiming);
+    const { getByTestId } = renderWithProvider(
+      <MoneyVaultCompositionChart
+        components={createInteractionComponents()}
+        animationsEnabled={false}
+      />,
+    );
+    const chart = getByTestId(MoneyVaultCompositionChartTestIds.BAR);
+
+    act(() => {
+      chart.props.onLayout(BAR_LAYOUT_EVENT);
+    });
+
+    expect(withTimingMock).not.toHaveBeenCalled();
+    expect(
+      StyleSheet.flatten(
+        getByTestId(MoneyVaultCompositionChartTestIds.BAR_REVEAL).props.style,
+      ),
+    ).toEqual(expect.objectContaining({ width: 300 }));
+    expect(
+      getByTestId(
+        MoneyVaultCompositionChartTestIds.SEGMENT('direct_idle_musd'),
+      ),
+    ).toBeOnTheScreen();
   });
 
   it('waits for the screen transition before starting the bar reveal', () => {

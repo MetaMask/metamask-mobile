@@ -1,5 +1,5 @@
 import React from 'react';
-import { TextColor } from '@metamask/design-system-react-native';
+import { Skeleton, TextColor } from '@metamask/design-system-react-native';
 import renderWithProvider from '../../../../../../../util/test/renderWithProvider';
 import { strings } from '../../../../../../../../locales/i18n';
 import { createVaultCompositionComponent } from '../../../../__fixtures__/moneyVaultComposition';
@@ -7,6 +7,24 @@ import MoneyVaultCompositionMarketRow from './MoneyVaultCompositionMarketRow';
 import { MoneyVaultCompositionMarketRowTestIds } from './MoneyVaultCompositionMarketRow.testIds';
 
 describe('MoneyVaultCompositionMarketRow', () => {
+  it('disables loading skeleton animations when animations are disabled', () => {
+    const { UNSAFE_getAllByType: getAllByType } = renderWithProvider(
+      <MoneyVaultCompositionMarketRow
+        isLoading
+        animationsEnabled={false}
+        networkLabel="Monad"
+      />,
+    );
+
+    expect(getAllByType(Skeleton).map(({ props }) => props.autoPlay)).toEqual([
+      false,
+      false,
+      false,
+      false,
+      false,
+    ]);
+  });
+
   it('renders loading placeholders without component data', () => {
     const { getByTestId } = renderWithProvider(
       <MoneyVaultCompositionMarketRow isLoading networkLabel="Monad" />,

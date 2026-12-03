@@ -7403,9 +7403,6 @@
     }
   },
   "app/components/UI/Perps/hooks/usePerpsMarketFills.ts": {
-    "typescript/no-floating-promises": {
-      "count": 1
-    },
     "typescript/restrict-template-expressions": {
       "count": 1
     }
@@ -8785,11 +8782,6 @@
     },
     "typescript/promise-function-async": {
       "count": 1
-    }
-  },
-  "app/components/UI/Predict/providers/polymarket/fetchWithTimeout.test.ts": {
-    "typescript/promise-function-async": {
-      "count": 2
     }
   },
   "app/components/UI/Predict/providers/polymarket/outcomeGrouping.ts": {
