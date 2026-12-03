@@ -27,6 +27,7 @@ import { useCollectiblesWalletsPokedex } from './useCollectiblesWalletsPokedex';
 import { useCollectiblesWalletPacks } from './useCollectiblesWalletPacks';
 import { useCollectiblesWalletCards } from './useCollectiblesWalletCards';
 import { useCollectiblesCard } from './useCollectiblesCard';
+import { useCollectiblesPackTypeEpicIntervals } from './useCollectiblesPackTypeEpicIntervals';
 
 jest.mock('../../../../../hooks/useNetworkTier');
 jest.mock('../../providers/pack-partner/hooks/usePackPartnerAccount', () => ({
@@ -169,6 +170,17 @@ it('does not request a disabled read', () => {
 });
 
 const readCases = [
+  {
+    method: 'getPackTypeEpicIntervals',
+    request: { packType: 'pack_partner:pokemon_25', limit: 7 },
+    useRead: (
+      options?: CollectiblesQueryOptions,
+    ): ReturnType<typeof useCollectiblesPackTypeEpicIntervals> =>
+      useCollectiblesPackTypeEpicIntervals(
+        { packType: 'pack_partner:pokemon_25', limit: 7 },
+        options,
+      ),
+  },
   {
     method: 'getCardStats',
     request: { cardId: 'card' },
