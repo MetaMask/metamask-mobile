@@ -106,7 +106,7 @@ jest.mock('../../hooks/useReduceMotion', () => {
   const mockReduceMotion = jest.fn();
   return {
     useReduceMotion: mockReduceMotion,
-    useReduceMotionState: () => mockReduceMotion(),
+    useReduceMotionState: (): boolean | null => mockReduceMotion(),
   };
 });
 
@@ -163,7 +163,7 @@ jest.mock('@react-navigation/native', () => {
   return {
     ...actual,
     useNavigation: () => mockNavigation,
-    useIsFocused: () => true,
+    useIsFocused: (): boolean => true,
     useFocusEffect: (callback: () => void) => {
       mockFocusCallback = callback;
       ReactActual.useEffect(() => {

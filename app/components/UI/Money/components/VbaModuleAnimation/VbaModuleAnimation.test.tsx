@@ -1,5 +1,5 @@
 import React from 'react';
-import { act, render } from '@testing-library/react-native';
+import { act, render, type RenderResult } from '@testing-library/react-native';
 import { RiveErrorType, type RiveError } from '@rive-app/react-native';
 import VbaModuleAnimation from './VbaModuleAnimation';
 import { VbaModuleAnimationTestIds } from './VbaModuleAnimation.testIds';
@@ -15,8 +15,8 @@ import { useReduceMotionState } from '../../hooks/useReduceMotion';
 import { useRiveParallaxTilt } from '../../hooks/useRiveParallaxTilt';
 import { CARD_TILT_DEADZONE } from '../../utils/parallax';
 import {
-  __getUseRiveViewMethods,
-  __mockRiveTriggerPropertyFire,
+  getUseRiveViewMethods,
+  mockRiveTriggerPropertyFire,
   __resetRiveMocks,
 } from '../../../../../__mocks__/rive-app-react-native';
 
@@ -35,7 +35,7 @@ const mockRiveViewProps: Record<string, MockRiveViewRecordedProps> = {};
 jest.mock('@rive-app/react-native', () => {
   const actual = jest.requireActual('@rive-app/react-native');
   const ReactActual = jest.requireActual('react');
-  const MockRiveView = (props: { testID: string }) => {
+  const MockRiveView = (props: { testID: string }): React.ReactElement => {
     mockRiveViewProps[props.testID] = props;
     return ReactActual.createElement(actual.RiveView, props);
   };
@@ -45,7 +45,7 @@ jest.mock('@rive-app/react-native', () => {
 let mockIsFocused = true;
 jest.mock('@react-navigation/native', () => ({
   ...jest.requireActual('@react-navigation/native'),
-  useIsFocused: () => mockIsFocused,
+  useIsFocused: (): boolean => mockIsFocused,
 }));
 
 const mockUseReduceMotionState = jest.mocked(useReduceMotionState);
@@ -61,14 +61,15 @@ const TILT_INSTANCE = { __tilt: true } as unknown as ReturnType<
 const renderAnimation = (
   mode: 'banner' | 'splash',
   props: { playDelayMs?: number } = {},
-) => render(<VbaModuleAnimation mode={mode} fallback={FALLBACK} {...props} />);
+): RenderResult =>
+  render(<VbaModuleAnimation mode={mode} fallback={FALLBACK} {...props} />);
 
 /**
  * Advances fake time and lets the async Intro preparation finish. The Intro
  * timers are scheduled after the preparation awaits, so the first timer tick
  * is taken on its own before the rest of the time is advanced.
  */
-const advance = async (ms: number) => {
+const advance = async (ms: number): Promise<void> => {
   await act(async () => {
     jest.advanceTimersByTime(0);
   });
@@ -77,7 +78,9 @@ const advance = async (ms: number) => {
   });
 };
 
-const lastTiltOptions = () => {
+const lastTiltOptions = ():
+  | Parameters<typeof useRiveParallaxTilt>[1]
+  | undefined => {
   const calls = mockUseRiveParallaxTilt.mock.calls;
   return calls[calls.length - 1]?.[1];
 };
@@ -114,12 +117,12 @@ describe('VbaModuleAnimation', () => {
 
       await advance(0);
 
-      const [introMethods] = __getUseRiveViewMethods();
+      const [introMethods] = getUseRiveViewMethods();
       expect(introMethods.awaitViewReady).toHaveBeenCalledTimes(1);
       expect(introMethods.reset).toHaveBeenCalledTimes(1);
       expect(introMethods.bindViewModelInstance).toHaveBeenCalledTimes(1);
       expect(introMethods.play).toHaveBeenCalledTimes(1);
-      expect(__mockRiveTriggerPropertyFire).toHaveBeenCalledTimes(1);
+      expect(mockRiveTriggerPropertyFire).toHaveBeenCalledTimes(1);
       expect(introMethods.reset.mock.invocationCallOrder[0]).toBeLessThan(
         introMethods.bindViewModelInstance.mock.invocationCallOrder[0],
       );
@@ -146,10 +149,10 @@ describe('VbaModuleAnimation', () => {
       renderAnimation('splash', { playDelayMs: 220 });
 
       await advance(219);
-      expect(__mockRiveTriggerPropertyFire).not.toHaveBeenCalled();
+      expect(mockRiveTriggerPropertyFire).not.toHaveBeenCalled();
 
       await advance(1);
-      expect(__mockRiveTriggerPropertyFire).toHaveBeenCalledTimes(1);
+      expect(mockRiveTriggerPropertyFire).toHaveBeenCalledTimes(1);
     });
 
     it('does not start while the screen is not focused', async () => {
@@ -158,7 +161,7 @@ describe('VbaModuleAnimation', () => {
 
       await advance(VBA_MODULE_INTRO_DURATION_MS * 2);
 
-      expect(__mockRiveTriggerPropertyFire).not.toHaveBeenCalled();
+      expect(mockRiveTriggerPropertyFire).not.toHaveBeenCalled();
       expect(lastTiltOptions()).toEqual(
         expect.objectContaining({ enabled: false }),
       );
@@ -337,7 +340,7 @@ describe('VbaModuleAnimation', () => {
 
     it('shows the static art when the Intro preparation fails', async () => {
       const { getByTestId, queryByTestId } = renderAnimation('banner');
-      const [introMethods] = __getUseRiveViewMethods();
+      const [introMethods] = getUseRiveViewMethods();
       introMethods.awaitViewReady.mockRejectedValueOnce(new Error('not ready'));
 
       await advance(VBA_MODULE_INTRO_DURATION_MS);
@@ -353,12 +356,12 @@ describe('VbaModuleAnimation', () => {
 
     it('does not fire the Intro trigger when the Intro preparation fails', async () => {
       renderAnimation('splash');
-      const [introMethods] = __getUseRiveViewMethods();
+      const [introMethods] = getUseRiveViewMethods();
       introMethods.play.mockRejectedValueOnce(new Error('play failed'));
 
       await advance(VBA_MODULE_INTRO_REVEAL_DELAY_MS);
 
-      expect(__mockRiveTriggerPropertyFire).not.toHaveBeenCalled();
+      expect(mockRiveTriggerPropertyFire).not.toHaveBeenCalled();
     });
 
     it('shows the static art when the Intro view reports an error', async () => {

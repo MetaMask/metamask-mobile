@@ -49,7 +49,7 @@ export interface RiveError {
 export const __mockRiveTriggerInput = jest.fn();
 
 /** `trigger()` calls on any `instance.triggerProperty(path)` handle. */
-export const __mockRiveTriggerPropertyFire = jest.fn();
+export const mockRiveTriggerPropertyFire = jest.fn();
 
 /** `set` calls on any `instance.imageProperty(path)` handle. */
 export const __mockRiveImagePropertySet = jest.fn();
@@ -86,7 +86,7 @@ const unavailableProperties = new Set<string>();
 const useRiveViewMethods: RiveViewMethodsMock[] = [];
 
 /** View methods handed out by `useRive`, in the order the hooks first ran. */
-export const __getUseRiveViewMethods = (): RiveViewMethodsMock[] =>
+export const getUseRiveViewMethods = (): RiveViewMethodsMock[] =>
   useRiveViewMethods;
 
 export const __getLastRiveViewMethods = (): RiveViewMethodsMock | undefined =>
@@ -145,7 +145,7 @@ export const __fireRiveViewError = (error: RiveError): void => {
 export const __resetRiveMocks = (): void => {
   __mockRiveTriggerInput.mockClear();
   __mockRiveImagePropertySet.mockClear();
-  __mockRiveTriggerPropertyFire.mockClear();
+  mockRiveTriggerPropertyFire.mockClear();
   lastRiveViewMethods = undefined;
   lastRiveViewOnError = undefined;
   useRiveViewMethods.length = 0;
@@ -203,7 +203,9 @@ const MOCK_RIVE_FILE = { __mockRiveFile: true };
 const MOCK_VIEW_MODEL_INSTANCE = {
   __mockViewModelInstance: true,
   imageProperty: () => ({ set: __mockRiveImagePropertySet }),
-  triggerProperty: () => ({ trigger: __mockRiveTriggerPropertyFire }),
+  triggerProperty: (): { trigger: jest.Mock } => ({
+    trigger: mockRiveTriggerPropertyFire,
+  }),
   numberProperty: (path: string) =>
     unavailableProperties.has(path)
       ? undefined
