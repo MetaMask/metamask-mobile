@@ -15,6 +15,7 @@ const RECIPIENT_SUB_ACCOUNT_TYPES = [
   TransactionType.perpsDeposit,
   TransactionType.perpsLighterDeposit,
   TransactionType.predictDeposit,
+  TransactionType.predictKalshiDeposit,
 ] as const;
 
 export function usePaySectionRecipientMetrics(
@@ -96,6 +97,7 @@ function getRecipientSectionId(
     hasTransactionType(transactionMeta, [
       TransactionType.predictDeposit,
       TransactionType.predictDepositAndOrder,
+      TransactionType.predictKalshiDeposit,
     ])
   ) {
     return 'predict';
