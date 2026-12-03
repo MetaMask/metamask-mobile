@@ -265,6 +265,24 @@ export const isMovingAverage = (name: string): boolean =>
   Object.prototype.hasOwnProperty.call(DEFAULT_DEFINITIONS, name) &&
   DEFAULT_DEFINITIONS[name].group === MA_GROUP;
 
+/**
+ * Applies a moving-average picker selection to the active indicators.
+ * Non-MA indicators are kept first, then the selected MAs. `added` and
+ * `removed` are the MAs whose state changed (one toggle event each).
+ */
+export const applyMASelection = (
+  current: Iterable<string>,
+  selected: string[],
+): { next: string[]; added: string[]; removed: string[] } => {
+  const active = [...current];
+  const previousMAs = active.filter(isMovingAverage);
+  return {
+    next: [...active.filter((name) => !isMovingAverage(name)), ...selected],
+    added: selected.filter((ma) => !previousMAs.includes(ma)),
+    removed: previousMAs.filter((ma) => !selected.includes(ma)),
+  };
+};
+
 /** Label for the MA picker trigger: 'MA', 'MA20' or 'MA x3'. */
 export const getMALabel = (indicators: Iterable<string>): string => {
   const movingAverages = [...indicators].filter(isMovingAverage);
