@@ -285,13 +285,6 @@ export const syncPasswordAndUnlockWallet = async (
           SeedlessOnboardingControllerErrorMessage.CouldNotRecoverPassword,
         );
     }
-
-    // `reconcilePassword` updates the Seedless vault but does not invalidate
-    // the controller's cached outdated-password result. Refresh it so the
-    // post-recovery check on Main sees in-sync state instead of a stale modal.
-    await SeedlessOnboardingController.resolvePasswordSyncState({
-      skipCache: true,
-    });
   } catch (err) {
     Logger.error(err as Error, 'Error in syncPasswordAndUnlockWallet');
 
