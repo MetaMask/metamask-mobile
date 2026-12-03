@@ -33,6 +33,7 @@ import { recordVbaOnboardingSnapshot } from '../vbaAnalytics';
 import {
   getVbaVendorTermsAcceptance,
   hasAcceptedVbaVendorTerms,
+  hasAcceptedVbaVendorTermsSync,
 } from '../vbaVendorTermsStorage';
 import {
   VBA_DEFAULT_CALLER_ROUTE,
@@ -374,18 +375,26 @@ const hasVbaAccountRecord = (state: RootState): boolean => {
   );
 };
 
+// Before a KYC session exists, accepted vendor terms are only in local storage.
+const hasAcceptedVbaVendorTermsLocally = (state: RootState): boolean => {
+  const walletAddress = selectSelectedVbaWalletAddress(state);
+  return Boolean(walletAddress && hasAcceptedVbaVendorTermsSync(walletAddress));
+};
+
 /**
  * Whether the first-time splash comes before vendor terms: the user has not
- * seen it and nothing persisted shows a started KYC or an existing account.
- * Users with an account made before the splash existed have not seen it, so
- * the KYC and account records keep it from flashing before their details.
+ * seen it and nothing persisted shows accepted vendor terms, a started KYC, or
+ * an existing account. Users with an account made before the splash existed
+ * have not seen it, so these records keep it from flashing before their
+ * details.
  */
 export const shouldShowVbaSplash = (): boolean => {
   const state = ReduxService.store.getState();
   return (
     !selectVbaSplashSeen(state) &&
     !hasStartedVbaKyc(state) &&
-    !hasVbaAccountRecord(state)
+    !hasVbaAccountRecord(state) &&
+    !hasAcceptedVbaVendorTermsLocally(state)
   );
 };
 

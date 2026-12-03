@@ -34,11 +34,6 @@ const InstrumentedSplash = withScreenPerformance(
   VBA_SCREEN_PERFORMANCE_CONFIG,
   VBA_SCREEN_ID.SPLASH,
 );
-const InstrumentedLoading = withScreenPerformance(
-  VbaOnboardingLoading,
-  VBA_SCREEN_PERFORMANCE_CONFIG,
-  VBA_SCREEN_ID.ONBOARDING_LOADING,
-);
 const InstrumentedEmail = withScreenPerformance(
   KycEmailAdapter,
   VBA_SCREEN_PERFORMANCE_CONFIG,
@@ -90,9 +85,10 @@ const VbaOnboardingStack = () => (
       name={VbaOnboardingRoutes.VENDOR_TERMS}
       component={VbaVendorTermsAdapter}
     />
+    {/* Records its own screen id, which is the splash while it shows one. */}
     <Stack.Screen
       name={VbaOnboardingRoutes.LOADING}
-      component={InstrumentedLoading}
+      component={VbaOnboardingLoading}
     />
     <Stack.Screen
       name={VbaOnboardingRoutes.EMAIL}

@@ -26,6 +26,11 @@ import { VBA_CUF_END_REASON } from './vbaCufTags';
 import { useSelector } from 'react-redux';
 import HeaderStandardGlass from '../../../../../component-library/components-temp/HeaderStandardGlass';
 import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagController/glassHeaders';
+import { useScreenPerformance } from '../../../../../hooks/useScreenPerformance';
+import {
+  VBA_SCREEN_ID,
+  VBA_SCREEN_PERFORMANCE_CONFIG,
+} from './vbaScreenPerformance';
 
 const VBA_LOADING_SOURCE = 'money-add-money-bank-account';
 
@@ -59,9 +64,16 @@ const VbaOnboardingLoading = ({ route }: VbaOnboardingLoadingProps) => {
   // Users with no local onboarding record see the splash from the first frame,
   // with status resolving behind it. Read once, so hydrate reattaching a KYC
   // session does not swap the splash for the fox. A reinstalled customer also
-  // has no local record: they see the splash until status routes them on.
+  // has no local record: they see the splash until they tap Get started.
   const [showSplash] = useState(shouldShowVbaSplash);
-  // The first-time destination is held until the user taps Get started.
+  useScreenPerformance({
+    config: VBA_SCREEN_PERFORMANCE_CONFIG,
+    screenId: showSplash
+      ? VBA_SCREEN_ID.SPLASH
+      : VBA_SCREEN_ID.ONBOARDING_LOADING,
+    contentReady: true,
+  });
+  // While the splash shows, every destination is held until Get started.
   const [heldResolution, setHeldResolution] = useState<Extract<
     ResolvedVbaOnboarding,
     { status: 'ready' }
@@ -128,7 +140,7 @@ const VbaOnboardingLoading = ({ route }: VbaOnboardingLoadingProps) => {
           return;
         }
 
-        if (showSplash && resolved.destinationId === 'vendorTerms') {
+        if (showSplash) {
           setHeldResolution(resolved);
           return;
         }
@@ -171,6 +183,14 @@ const VbaOnboardingLoading = ({ route }: VbaOnboardingLoadingProps) => {
       snapshot: heldResolution.snapshot,
       destinationId: heldResolution.destinationId,
     });
+    if (heldResolution.destinationId !== 'vendorTerms') {
+      navigateToVbaOnboardingDestination(
+        navigationRef.current,
+        heldResolution.destinationId,
+        heldResolution.snapshot,
+      );
+      return;
+    }
     // The splash is not marked seen until vendor terms are accepted, so the
     // splash gate in navigateToVbaOnboardingDestination would open it again.
     openAsOnlyOnboardingRoute(

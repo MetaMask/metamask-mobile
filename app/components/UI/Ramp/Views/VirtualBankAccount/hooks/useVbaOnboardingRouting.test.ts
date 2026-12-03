@@ -109,6 +109,7 @@ const unseenSplashState = {
   user: { vbaSplashSeen: false },
 };
 const mockHasAcceptedVbaVendorTerms = jest.fn();
+const mockHasAcceptedVbaVendorTermsSync = jest.fn();
 const mockGetVbaVendorTermsAcceptance = jest.fn();
 const mockRecordVendorDisclaimers = jest.fn();
 const mockReadSessionStatus = jest.fn();
@@ -189,6 +190,8 @@ jest.mock('../vbaDevOverrides.env', () => ({
 jest.mock('../vbaVendorTermsStorage', () => ({
   hasAcceptedVbaVendorTerms: (...args: unknown[]) =>
     mockHasAcceptedVbaVendorTerms(...args),
+  hasAcceptedVbaVendorTermsSync: (...args: unknown[]): unknown =>
+    mockHasAcceptedVbaVendorTermsSync(...args),
   getVbaVendorTermsAcceptance: (...args: unknown[]) =>
     mockGetVbaVendorTermsAcceptance(...args),
 }));
@@ -198,6 +201,7 @@ describe('useOpenVbaOnboarding', () => {
     jest.clearAllMocks();
     mockGetState.mockReturnValue(seenSplashState);
     mockHasAcceptedVbaVendorTerms.mockResolvedValue(false);
+    mockHasAcceptedVbaVendorTermsSync.mockReturnValue(false);
     mockGetVbaVendorTermsAcceptance.mockResolvedValue(null);
     mockRecordVendorDisclaimers.mockResolvedValue([]);
     mockKycState.email = null;
@@ -696,6 +700,29 @@ describe('useOpenVbaOnboarding', () => {
       const result = shouldShowVbaSplash();
 
       expect(result).toBe(false);
+    });
+
+    it('returns false when vendor terms were accepted only on this device, before a KYC session exists', () => {
+      mockGetState.mockReturnValue(unseenSplashState);
+      mockHasAcceptedVbaVendorTermsSync.mockReturnValue(true);
+
+      const result = shouldShowVbaSplash();
+
+      expect(result).toBe(false);
+      expect(mockHasAcceptedVbaVendorTermsSync).toHaveBeenCalledWith('0xabc');
+    });
+
+    it('returns true when no wallet is selected to look up local vendor terms', () => {
+      mockGetState.mockReturnValue({
+        ...unseenSplashState,
+        address: undefined,
+      });
+      mockHasAcceptedVbaVendorTermsSync.mockReturnValue(true);
+
+      const result = shouldShowVbaSplash();
+
+      expect(result).toBe(true);
+      expect(mockHasAcceptedVbaVendorTermsSync).not.toHaveBeenCalled();
     });
 
     it.each([
@@ -1395,6 +1422,7 @@ describe('resolveVbaOnboarding', () => {
     jest.mocked(readVbaKycStatusOverrideEnv).mockReturnValue(undefined);
     mockGetState.mockReturnValue(seenSplashState);
     mockHasAcceptedVbaVendorTerms.mockResolvedValue(false);
+    mockHasAcceptedVbaVendorTermsSync.mockReturnValue(false);
     mockGetVbaVendorTermsAcceptance.mockResolvedValue(null);
     mockRecordVendorDisclaimers.mockResolvedValue([]);
     mockKycState.email = null;
