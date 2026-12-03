@@ -943,7 +943,7 @@ const ImportFromSecretRecoveryPhrase = () => {
         style={tw.style('w-full bg-default')}
       >
         <FooterGlass
-          twClassName="py-2"
+          className="py-2"
           primaryButtonProps={
             currentStep === 1
               ? {
