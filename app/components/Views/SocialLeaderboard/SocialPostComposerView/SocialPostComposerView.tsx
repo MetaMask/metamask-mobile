@@ -15,6 +15,8 @@ import {
   Text,
   TextColor,
   TextVariant,
+  toast,
+  ToastSeverity,
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import type { Position } from '@metamask/social-controllers';
@@ -27,7 +29,6 @@ import {
 import { useSelector } from 'react-redux';
 import React, {
   useCallback,
-  useContext,
   useEffect,
   useMemo,
   useRef,
@@ -51,11 +52,6 @@ import {
   useSafeAreaInsets,
 } from 'react-native-safe-area-context';
 import { strings } from '../../../../../locales/i18n';
-import {
-  ToastContext,
-  ToastVariants,
-} from '../../../../component-library/components/Toast';
-import { IconName as ComponentLibraryIconName } from '../../../../component-library/components/Icons/Icon';
 import ReactQueryService from '../../../../core/ReactQueryService';
 import Routes from '../../../../constants/navigation/Routes';
 import type { AppNavigationProp } from '../../../../core/NavigationService/types';
@@ -463,7 +459,6 @@ const ComposerPreview = ({
 const SocialPostComposerEditor: React.FC = () => {
   const tw = useTailwind();
   const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
-  const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const navigation = useNavigation<AppNavigationProp>();
   const route = useRoute();
@@ -471,7 +466,6 @@ const SocialPostComposerEditor: React.FC = () => {
   const tradeInFlightParams = routeParams?.tradeInFlight;
   const tradeInFlightPreview = routeParams?.preview;
   const routedPosition = routeParams?.position;
-  const { toastRef } = useContext(ToastContext);
   const isScreenTransitionComplete = useScreenTransitionComplete();
   const { profile } = useMyProfile();
   const linkedAccountAddress = profile?.linkedAccountAddress?.trim() ?? '';
@@ -731,16 +725,10 @@ const SocialPostComposerEditor: React.FC = () => {
           post: pendingPost,
         });
       } else if (tradeInFlightParams) {
-        toastRef?.current?.showToast({
-          variant: ToastVariants.Icon,
-          iconName: ComponentLibraryIconName.Confirmation,
-          iconColor: colors.success.default,
-          labelOptions: [
-            {
-              label: strings('social_leaderboard.composer.post_pending_index'),
-            },
-          ],
-          hasNoTimeout: false,
+        toast({
+          severity: ToastSeverity.Success,
+          title: strings('social_leaderboard.composer.post_pending_index'),
+          showCloseButton: false,
         });
       }
       await Promise.all([
@@ -795,14 +783,10 @@ const SocialPostComposerEditor: React.FC = () => {
       AccessibilityInfo.announceForAccessibility(
         strings('social_leaderboard.composer.post_failed_announcement'),
       );
-      toastRef?.current?.showToast({
-        variant: ToastVariants.Icon,
-        iconName: ComponentLibraryIconName.Danger,
-        iconColor: colors.error.default,
-        labelOptions: [
-          { label: strings('social_leaderboard.composer.post_failed') },
-        ],
-        hasNoTimeout: false,
+      toast({
+        severity: ToastSeverity.Danger,
+        title: strings('social_leaderboard.composer.post_failed'),
+        showCloseButton: false,
       });
     } finally {
       setIsSubmitting(false);
@@ -810,8 +794,6 @@ const SocialPostComposerEditor: React.FC = () => {
   }, [
     authorName,
     analyticsTradeType,
-    colors.error.default,
-    colors.success.default,
     gifUri,
     isSubmitting,
     navigation,
@@ -821,7 +803,6 @@ const SocialPostComposerEditor: React.FC = () => {
     selectedPosition,
     textStore,
     trackInteraction,
-    toastRef,
     tradeCorrelation,
     tradeInFlightParams,
     tradeInFlightPreview,
