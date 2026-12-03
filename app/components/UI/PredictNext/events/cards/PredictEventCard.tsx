@@ -1,6 +1,4 @@
 import React from 'react';
-import { useSelector } from 'react-redux';
-import { selectPredictCryptoUpDownEnabled } from '../../selectors/predictConfig';
 import type { PredictEvent, PredictMarket, PredictOutcome } from '../../types';
 import { getEventGame } from '../game';
 import { isUpDownCardEvent } from '../window';
@@ -50,38 +48,10 @@ export interface PredictEventCardProps {
 }
 
 /**
- * The card of an Event with a live window. It reads the Up/Down flag, so only
- * these Events need a store: with the flag off the Event shows as a standard
- * Event.
- */
-const WindowEventCard = ({
-  event,
-  variant,
-  onPress,
-  onOrder,
-}: PredictEventCardProps & { variant: PredictEventCardVariant }) => {
-  const isUpDownEnabled = useSelector(selectPredictCryptoUpDownEnabled);
-
-  if (isUpDownEnabled) {
-    return (
-      <EventCardUpDown event={event} onPress={onPress} onOrder={onOrder} />
-    );
-  }
-  return (
-    <EventCardStandard
-      event={event}
-      variant={STANDARD_VARIANT[variant]}
-      onPress={onPress}
-      onOrder={onOrder}
-    />
-  );
-};
-
-/**
  * An Event card for a feed surface: the game card for an Event with a Game,
- * the Up/Down card for a Kalshi Event with a valid window (flag on), the
- * standard card otherwise. Whether the Event shows as live is derived inside
- * the cards, never passed in. A Feed key never picks the Up/Down card.
+ * the Up/Down card for a Kalshi Event with a valid window, the standard card
+ * otherwise. Whether the Event shows as live is derived inside the cards,
+ * never passed in. A Feed key never picks the Up/Down card.
  */
 export const PredictEventCard = ({
   event,
@@ -101,12 +71,7 @@ export const PredictEventCard = ({
   }
   if (isUpDownCardEvent(event)) {
     return (
-      <WindowEventCard
-        event={event}
-        variant={variant}
-        onPress={onPress}
-        onOrder={onOrder}
-      />
+      <EventCardUpDown event={event} onPress={onPress} onOrder={onOrder} />
     );
   }
   return (
