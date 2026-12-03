@@ -111,9 +111,6 @@ const finishExistingUserSyncWithoutMnemonic = async (
   );
   const accountsBefore = await Engine.context.KeyringController.getAccounts();
 
-  // Leave waiting as soon as the extension is done; Phase B continues in Engine.
-  leaveExistingUserAddDeviceFlow(navigation);
-
   let importFailed = false;
 
   try {
@@ -130,6 +127,10 @@ const finishExistingUserSyncWithoutMnemonic = async (
 
   const accountsAfter = await Engine.context.KeyringController.getAccounts();
   const addedNewAccounts = accountsAfter.length > accountsBefore.length;
+
+  // Keep waiting (and the fox animation) until secrets are imported, then pop
+  // Add Device + scanner so WalletTabHome is actually visible.
+  leaveExistingUserAddDeviceFlow(navigation);
 
   if (importFailed && !addedNewAccounts) {
     qrSyncController.resetState();

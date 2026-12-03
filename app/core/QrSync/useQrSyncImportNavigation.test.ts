@@ -288,7 +288,7 @@ describe('useQrSyncImportNavigation', () => {
     );
   });
 
-  it('leaves the waiting screen before Phase B import finishes', async () => {
+  it('keeps the waiting screen until Phase B import finishes', async () => {
     mockCompletedOnboarding = true;
     mockShouldNavigateToImport = true;
     mockQrSyncControllerState.pendingSecretImports =
@@ -308,18 +308,18 @@ describe('useQrSyncImportNavigation', () => {
     );
 
     await waitFor(() => {
+      expect(mockImportRemainingSecrets).toHaveBeenCalledTimes(1);
+    });
+
+    expect(mockNavigate).not.toHaveBeenCalled();
+    resolveImport();
+
+    await waitFor(() => {
       expect(mockNavigate).toHaveBeenCalledWith(
         Routes.ONBOARDING.HOME_NAV,
         undefined,
         { pop: true },
       );
-    });
-
-    expect(mockProvisionFromMetadata).not.toHaveBeenCalled();
-    resolveImport();
-
-    await waitFor(() => {
-      expect(mockProvisionFromMetadata).toHaveBeenCalledTimes(1);
     });
   });
 
