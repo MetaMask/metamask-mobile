@@ -121,21 +121,21 @@ const NOT_AFTER = 1_900_000_000;
 const googleIdentifier: Identifier = {
   type: 'social',
   namespace: 'https://accounts.google.com',
-  value: 'auth-sub',
+  value: '',
   verifier: { auds: ['client-id'] },
 };
 
 const appleIdentifier: Identifier = {
   type: 'social',
   namespace: 'https://appleid.apple.com',
-  value: 'apple-auth-sub',
+  value: '',
   verifier: { auds: ['client-id'] },
 };
 
 const telegramIdentifier: Identifier = {
   type: 'social',
   namespace: 'https://oauth.telegram.org',
-  value: 'telegram-auth-sub',
+  value: '',
   verifier: { auds: ['client-id'] },
 };
 
@@ -1036,31 +1036,19 @@ describe('SocialIdentifierAuthProvider', () => {
     expect(login.token.identifier.value).not.toBe('google-sub-1');
   });
 
-  it('accepts a pre-known identifier value that matches the auth-service subject', async () => {
-    const login = await requestKeyBoundLogin(
-      { ...googleIdentifier, value: 'auth-sub' },
-      mockSeedlessLogin(tokenFor(expectedNonce)),
-    );
+  it.each([
+    ['the auth-service subject', 'auth-sub'],
+    ['the provider subject', 'google-sub-1'],
+  ])('rejects a non-empty identifier value (%s)', async (_label, value) => {
+    const loginWithNonceAndSeedlessAuth = jest.fn();
 
-    expect(login.token.identifier.value).toBe('auth-sub');
-  });
-
-  it('rejects when a pre-known identifier value does not match the auth-service subject', async () => {
     await expect(
       requestKeyBoundLogin(
-        { ...googleIdentifier, value: 'other-auth-sub' },
-        mockSeedlessLogin(tokenFor(expectedNonce)),
+        { ...googleIdentifier, value },
+        loginWithNonceAndSeedlessAuth,
       ),
-    ).rejects.toThrow('MFA recovery: signed in with a different account');
-  });
-
-  it('rejects a pre-known value that only matches the provider subject', async () => {
-    await expect(
-      requestKeyBoundLogin(
-        { ...googleIdentifier, value: 'google-sub-1' },
-        mockSeedlessLogin(tokenFor(expectedNonce)),
-      ),
-    ).rejects.toThrow('MFA recovery: signed in with a different account');
+    ).rejects.toThrow('MFA recovery: unsupported non-empty identifier value');
+    expect(loginWithNonceAndSeedlessAuth).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -1069,11 +1057,6 @@ describe('SocialIdentifierAuthProvider', () => {
       'a missing subject',
       () => googleIdentifier,
       () => tokenFor(expectedNonce, { sub: '' }),
-    ],
-    [
-      'a different pre-known account',
-      () => ({ ...googleIdentifier, value: 'other-google-sub' }),
-      () => tokenFor(expectedNonce),
     ],
   ])(
     'reports %s as identifier_validation, not provider_login',
