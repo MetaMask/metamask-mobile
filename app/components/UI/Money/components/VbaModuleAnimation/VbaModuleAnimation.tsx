@@ -96,6 +96,59 @@ interface VbaModuleAnimationProps {
   testID?: string;
 }
 
+const VBA_ARTBOARD_BY_MODE: Record<VbaModuleAnimationMode, string> = {
+  banner: VBA_MODULE_ARTBOARD_PARALLAX,
+  splash: VBA_MODULE_ARTBOARD_INTRO,
+};
+
+const VBA_TEST_ID_BY_MODE: Record<VbaModuleAnimationMode, string> = {
+  banner: VbaModuleAnimationTestIds.PARALLAX,
+  splash: VbaModuleAnimationTestIds.INTRO,
+};
+
+const getVbaPlaybackState = ({
+  shouldLoadRiveFile,
+  riveFile,
+  riveFileError,
+  hasRiveError,
+  hasLoadTimedOut,
+  isBanner,
+  isFocused,
+  isBound,
+}: {
+  shouldLoadRiveFile: boolean;
+  riveFile: ReturnType<typeof useRiveFile>['riveFile'];
+  riveFileError: ReturnType<typeof useRiveFile>['error'];
+  hasRiveError: boolean;
+  hasLoadTimedOut: boolean;
+  isBanner: boolean;
+  isFocused: boolean;
+  isBound: boolean;
+}): {
+  hasRiveFileError: boolean;
+  animate: boolean;
+  activeRiveFile: ReturnType<typeof useRiveFile>['riveFile'] | null;
+  tiltFile: ReturnType<typeof useRiveFile>['riveFile'] | null;
+  introFile: ReturnType<typeof useRiveFile>['riveFile'] | null;
+  wantsTilt: boolean;
+} => {
+  const hasRiveFileError = shouldLoadRiveFile && Boolean(riveFileError);
+  const animate =
+    shouldLoadRiveFile &&
+    !hasRiveError &&
+    !hasLoadTimedOut &&
+    !hasRiveFileError;
+  const activeRiveFile = animate && riveFile ? riveFile : null;
+  return {
+    hasRiveFileError,
+    animate,
+    activeRiveFile,
+    tiltFile: isBanner ? activeRiveFile : null,
+    introFile: isBanner ? null : activeRiveFile,
+    wantsTilt: animate && isBanner && isFocused && isBound,
+  };
+};
+
 const prepareVbaRiveView = async ({
   viewRef,
   instance,
@@ -180,36 +233,40 @@ const VbaModuleAnimation = ({
   const { riveFile, error: riveFileError } = useRiveFile(
     shouldLoadRiveFile ? VbaModuleRive : undefined,
   );
-  const hasRiveFileError = shouldLoadRiveFile && Boolean(riveFileError);
-  const animate =
-    shouldLoadRiveFile &&
-    !hasRiveError &&
-    !hasLoadTimedOut &&
-    !hasRiveFileError;
-  const canRender = animate && Boolean(riveFile);
-
-  const wantsTilt = animate && isBanner && isFocused && isBound;
+  const {
+    hasRiveFileError,
+    animate,
+    activeRiveFile,
+    tiltFile,
+    introFile,
+    wantsTilt,
+  } = getVbaPlaybackState({
+    shouldLoadRiveFile,
+    riveFile,
+    riveFileError,
+    hasRiveError,
+    hasLoadTimedOut,
+    isBanner,
+    isFocused,
+    isBound,
+  });
   const shapeTilt = useSmoothedTiltShaper(shapeCardTilt, wantsTilt);
 
-  const tiltInstance = useRiveParallaxTilt(
-    isBanner && animate ? riveFile : null,
-    {
-      artboardName: VBA_MODULE_ARTBOARD_PARALLAX,
-      enabled: wantsTilt,
-      shapeTilt,
-    },
-  );
-  const { instance: introInstance } = useViewModelInstance(
-    !isBanner && animate ? riveFile : null,
-    { viewModelName: VBA_MODULE_VIEW_MODEL_INTRO, async: true },
-  );
+  const tiltInstance = useRiveParallaxTilt(tiltFile, {
+    artboardName: VBA_MODULE_ARTBOARD_PARALLAX,
+    enabled: wantsTilt,
+    shapeTilt,
+  });
+  const { instance: introInstance } = useViewModelInstance(introFile, {
+    viewModelName: VBA_MODULE_VIEW_MODEL_INTRO,
+    async: true,
+  });
   const instance = isBanner ? tiltInstance : introInstance;
 
-  const isViewMounted = Boolean(canRender && riveFile && instance);
+  const isViewMounted = Boolean(activeRiveFile && instance);
   // Non-null only once the mounted native view resolves awaitViewReady.
   const view = useMountedRiveView({ isMounted: isViewMounted });
-  const isViewReady =
-    animate && Boolean(riveFile && instance && view.riveViewRef);
+  const isViewReady = Boolean(isViewMounted && view.riveViewRef);
 
   const isLoadPending = animate && !isViewReady;
   useEffect(() => {
@@ -340,16 +397,12 @@ const VbaModuleAnimation = ({
           />
         </Box>
       )}
-      {isViewMounted && riveFile && instance && (
+      {isViewMounted && activeRiveFile && instance && (
         <Box style={[StyleSheet.absoluteFill, styles.centeredLayer]}>
           <RiveView
             hybridRef={view.hybridRef}
-            file={riveFile}
-            artboardName={
-              isBanner
-                ? VBA_MODULE_ARTBOARD_PARALLAX
-                : VBA_MODULE_ARTBOARD_INTRO
-            }
+            file={activeRiveFile}
+            artboardName={VBA_ARTBOARD_BY_MODE[mode]}
             stateMachineName={VBA_MODULE_STATE_MACHINE}
             dataBind={instance}
             autoPlay
@@ -357,11 +410,7 @@ const VbaModuleAnimation = ({
             alignment={Alignment.Center}
             style={[viewSize, !isVisible && styles.hidden]}
             onError={handleError}
-            testID={
-              isBanner
-                ? VbaModuleAnimationTestIds.PARALLAX
-                : VbaModuleAnimationTestIds.INTRO
-            }
+            testID={VBA_TEST_ID_BY_MODE[mode]}
           />
         </Box>
       )}
