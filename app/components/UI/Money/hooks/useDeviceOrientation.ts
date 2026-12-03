@@ -7,6 +7,10 @@ import {
   setUpdateIntervalForType,
 } from 'react-native-sensors';
 import { getTotalMemorySync } from 'react-native-device-info';
+import {
+  isSimulatedTiltEnabled,
+  simulatedTiltReading,
+} from '../utils/simulatedTilt';
 
 const DEG = Math.PI / 180;
 // Rotation away from neutral (per axis) that maps to a full ±1 tilt.
@@ -190,34 +194,48 @@ export function useDeviceOrientation(
     neutralPitch.current = null;
     neutralRoll.current = null;
 
+    const handleSample = (sample: Acceleration) => {
+      const { x, y, z } = normalizeReading(sample, Platform.OS);
+      const pitch = accelerationToPitch(x, y, z);
+      const roll = accelerationToRoll(x, y, z);
+      neutralPitch.current = trackNeutralAngle(neutralPitch.current, pitch, hz);
+      neutralRoll.current = trackNeutralAngle(neutralRoll.current, roll, hz);
+      const tilt = accelerationToTilt(x, y, z, {
+        pitch: neutralPitch.current,
+        roll: neutralRoll.current,
+      });
+      smoothed.current = {
+        x: smoothed.current.x + SMOOTHING * (tilt.x - smoothed.current.x),
+        y: smoothed.current.y + SMOOTHING * (tilt.y - smoothed.current.y),
+      };
+      onOrientationRef.current(
+        applyResponseCurve(smoothed.current.x),
+        applyResponseCurve(smoothed.current.y),
+        hz,
+      );
+    };
+
+    // Declared before subscribing: the sensor can report itself unavailable
+    // synchronously, from inside `subscribe`.
+    let simulationTimer: ReturnType<typeof setInterval> | undefined;
     const subscription = accelerometer.subscribe({
-      next: (sample) => {
-        const { x, y, z } = normalizeReading(sample, Platform.OS);
-        const pitch = accelerationToPitch(x, y, z);
-        const roll = accelerationToRoll(x, y, z);
-        neutralPitch.current = trackNeutralAngle(
-          neutralPitch.current,
-          pitch,
-          hz,
-        );
-        neutralRoll.current = trackNeutralAngle(neutralRoll.current, roll, hz);
-        const tilt = accelerationToTilt(x, y, z, {
-          pitch: neutralPitch.current,
-          roll: neutralRoll.current,
-        });
-        smoothed.current = {
-          x: smoothed.current.x + SMOOTHING * (tilt.x - smoothed.current.x),
-          y: smoothed.current.y + SMOOTHING * (tilt.y - smoothed.current.y),
-        };
-        onOrientationRef.current(
-          applyResponseCurve(smoothed.current.x),
-          applyResponseCurve(smoothed.current.y),
-          hz,
-        );
+      next: handleSample,
+      error: () => {
+        if (!isSimulatedTiltEnabled()) return;
+        const startedAt = Date.now();
+        simulationTimer = setInterval(() => {
+          const seconds = (Date.now() - startedAt) / 1000;
+          // Fed through the same platform convention a real reading arrives in.
+          handleSample(
+            normalizeReading(simulatedTiltReading(seconds), Platform.OS),
+          );
+        }, 1000 / hz);
       },
-      error: () => undefined,
     });
 
-    return () => subscription.unsubscribe();
+    return () => {
+      subscription.unsubscribe();
+      if (simulationTimer) clearInterval(simulationTimer);
+    };
   }, [enabled]);
 }

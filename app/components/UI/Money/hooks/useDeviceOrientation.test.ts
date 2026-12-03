@@ -35,6 +35,12 @@ jest.mock('@react-navigation/native', () => ({
   useIsFocused: () => mockUseIsFocused(),
 }));
 
+const mockIsSimulatedTiltEnabled = jest.fn(() => false);
+jest.mock('../utils/simulatedTilt', () => ({
+  ...jest.requireActual('../utils/simulatedTilt'),
+  isSimulatedTiltEnabled: () => mockIsSimulatedTiltEnabled(),
+}));
+
 const TWO_GB = 2 * 1024 * 1024 * 1024;
 const FOUR_GB = 4 * 1024 * 1024 * 1024;
 const G = 9.81;
@@ -722,6 +728,56 @@ describe('useDeviceOrientation', () => {
     renderHook(() => useDeviceOrientation(jest.fn(), { enabled: true }));
 
     expect(() => mockSubscribe.mock.calls[0][0].error()).not.toThrow();
+  });
+
+  describe('simulated tilt', () => {
+    beforeEach(() => {
+      jest.useFakeTimers();
+    });
+
+    afterEach(() => {
+      jest.useRealTimers();
+      mockIsSimulatedTiltEnabled.mockReturnValue(false);
+    });
+
+    it('emits nothing after a sensor error when the simulation is off', () => {
+      const onOrientation = jest.fn();
+      renderHook(() => useDeviceOrientation(onOrientation, { enabled: true }));
+
+      mockSubscribe.mock.calls[0][0].error();
+      jest.advanceTimersByTime(3000);
+
+      expect(onOrientation).not.toHaveBeenCalled();
+    });
+
+    it('emits a swaying roll after a sensor error when the simulation is on', () => {
+      mockIsSimulatedTiltEnabled.mockReturnValue(true);
+      const onOrientation = jest.fn();
+      renderHook(() => useDeviceOrientation(onOrientation, { enabled: true }));
+
+      mockSubscribe.mock.calls[0][0].error();
+      jest.advanceTimersByTime(6000);
+
+      const rolls = onOrientation.mock.calls.map(([x]) => x);
+      expect(Math.max(...rolls)).toBeGreaterThan(0.05);
+      expect(Math.min(...rolls)).toBeLessThan(-0.05);
+    });
+
+    it('stops the simulation on unmount', () => {
+      mockIsSimulatedTiltEnabled.mockReturnValue(true);
+      const onOrientation = jest.fn();
+      const { unmount } = renderHook(() =>
+        useDeviceOrientation(onOrientation, { enabled: true }),
+      );
+      mockSubscribe.mock.calls[0][0].error();
+      jest.advanceTimersByTime(500);
+
+      unmount();
+      onOrientation.mockClear();
+      jest.advanceTimersByTime(3000);
+
+      expect(onOrientation).not.toHaveBeenCalled();
+    });
   });
 
   describe('roll neutral', () => {
