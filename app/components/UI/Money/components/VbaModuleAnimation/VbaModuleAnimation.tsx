@@ -184,6 +184,12 @@ const VbaModuleAnimation = ({
           await introViewRef.play();
         } catch (error) {
           log(`Intro preparation failed: ${String(error)}`);
+          // A trigger fired without a bound, playing state machine is
+          // dropped, and revealing the view would show the design-time pose.
+          if (!cancelled) {
+            setHasRiveError(true);
+          }
+          return;
         }
         if (cancelled) {
           return;
@@ -233,8 +239,10 @@ const VbaModuleAnimation = ({
   // Last values shaped for the artboard, in tilt units (0 = at rest). Kept in
   // a ref rather than state so smoothing costs no re-renders.
   const smoothedTilt = useRef({ x: 0, y: 0 });
-  const wantsTilt =
-    animate && isBanner && isFocused && phase === 'parallax' && !hasTiltError;
+  // After the handoff the tilt view stays mounted while the screen is
+  // unfocused, since it can still show under a sheet. Only the sensor stops.
+  const showTilt = animate && isBanner && phase === 'parallax' && !hasTiltError;
+  const wantsTilt = showTilt && isFocused;
 
   // A freshly mounted artboard starts at its own rest pose, and carrying a
   // stale smoothed value across would jump it away from rest on the first
@@ -259,7 +267,7 @@ const VbaModuleAnimation = ({
       shapeTilt,
     },
   );
-  const isTiltReady = wantsTilt && Boolean(tiltInstance && tilt.riveViewRef);
+  const isTiltReady = showTilt && Boolean(tiltInstance && tilt.riveViewRef);
 
   // The Intro stays on its last pose until the tilt view is ready and has
   // drawn a few frames. The tilt then fades in on top, and only after that is
@@ -350,7 +358,7 @@ const VbaModuleAnimation = ({
           testID={VbaModuleAnimationTestIds.INTRO}
         />
       )}
-      {canRender && riveFile && wantsTilt && tiltInstance && (
+      {canRender && riveFile && showTilt && tiltInstance && (
         <Animated.View style={[size, styles.layer, tiltFadeStyle]}>
           <RiveView
             key="vba-parallax"
