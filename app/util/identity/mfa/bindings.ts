@@ -3,6 +3,7 @@ import type {
   VerificationToken,
 } from '@metamask/profile-sync-controller/sdk';
 import Engine from '../../../core/Engine';
+import { trustPasskeyBestEffort } from '../../../core/MfaRecovery/passkeyTrust';
 import { MfaFlowError } from './engine/errors';
 import type { MfaControllerAdapter } from './engine/types';
 
@@ -11,10 +12,14 @@ export const mobileMfaControllerAdapter: MfaControllerAdapter = {
     Engine.context.AuthenticationController.refreshEnrolledCredentials(),
   beginCredentialEnrollment: (request) =>
     Engine.context.AuthenticationController.beginCredentialEnrollment(request),
-  completeCredentialEnrollment: (request) =>
-    Engine.context.AuthenticationController.completeCredentialEnrollment(
-      request,
-    ),
+  completeCredentialEnrollment: async (request) => {
+    const credentials =
+      await Engine.context.AuthenticationController.completeCredentialEnrollment(
+        request,
+      );
+    await trustPasskeyBestEffort(request);
+    return credentials;
+  },
   beginCredentialVerification: (request) =>
     Engine.context.AuthenticationController.beginCredentialVerification(
       request,

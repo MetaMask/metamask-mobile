@@ -1,4 +1,5 @@
 import Engine from '../../../core/Engine';
+import { trustPasskeyBestEffort } from '../../../core/MfaRecovery/passkeyTrust';
 import {
   createSocialLoginControllerAdapter,
   mobileMfaControllerAdapter,
@@ -22,10 +23,18 @@ jest.mock('../../../core/Engine', () => ({
   },
 }));
 
+jest.mock('../../../core/MfaRecovery/passkeyTrust', () => ({
+  trustPasskeyBestEffort: jest.fn(async () => undefined),
+}));
+
 const controller = jest.mocked(Engine.context.AuthenticationController);
 const reason = { operation: 'qa.test' };
 
 describe('mobileMfaControllerAdapter', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
   it('forwards refreshEnrolledCredentials', async () => {
     controller.refreshEnrolledCredentials.mockResolvedValue([]);
 
@@ -52,6 +61,57 @@ describe('mobileMfaControllerAdapter', () => {
     expect(controller.completeCredentialEnrollment).toHaveBeenCalledWith(
       request,
     );
+  });
+
+  it('returns the credentials Auth enrolled', async () => {
+    const credentials = [{ id: 'passkey', type: 'passkey' as const }];
+    controller.completeCredentialEnrollment.mockResolvedValueOnce(
+      credentials as never,
+    );
+
+    expect(
+      await mobileMfaControllerAdapter.completeCredentialEnrollment({
+        flowId: 'flow',
+        proof: { type: 'email_otp', code: '123456' },
+        reason,
+      }),
+    ).toBe(credentials);
+  });
+
+  it('trusts a passkey only after Auth enrolls it', async () => {
+    const request = {
+      flowId: 'flow',
+      proof: {
+        type: 'passkey' as const,
+        attestation: { id: 'cred' },
+      },
+      reason,
+    };
+    await mobileMfaControllerAdapter.completeCredentialEnrollment(
+      request as never,
+    );
+
+    expect(trustPasskeyBestEffort).toHaveBeenCalledWith(request);
+    expect(
+      jest.mocked(trustPasskeyBestEffort).mock.invocationCallOrder[0],
+    ).toBeGreaterThan(
+      controller.completeCredentialEnrollment.mock.invocationCallOrder[0],
+    );
+  });
+
+  it('does not trust anything when Auth rejects the enrollment', async () => {
+    controller.completeCredentialEnrollment.mockRejectedValueOnce(
+      new Error('rejected'),
+    );
+
+    await expect(
+      mobileMfaControllerAdapter.completeCredentialEnrollment({
+        flowId: 'flow',
+        proof: { type: 'passkey', attestation: { id: 'cred' } } as never,
+        reason,
+      }),
+    ).rejects.toThrow('rejected');
+    expect(trustPasskeyBestEffort).not.toHaveBeenCalled();
   });
 
   it('forwards beginCredentialVerification with its request', async () => {
