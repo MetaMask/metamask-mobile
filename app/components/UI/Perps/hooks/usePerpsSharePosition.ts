@@ -4,16 +4,22 @@ import type { Position } from '@metamask/perps-controller';
 import type { Position as SocialPosition } from '@metamask/social-controllers';
 import Routes from '../../../../constants/navigation/Routes';
 import type { AppNavigationProp } from '../../../../core/NavigationService/types';
+import type { PerpsSharePositionSource } from '../Views/PerpsSharePositionView/PerpsSharePositionView.constants';
 import { usePerpsCanPostPosition } from './usePerpsCanPostPosition';
 
 interface PerpsShareRequest {
   position: Position;
   marketPrice?: string;
   accountAddress?: string;
+  source?: PerpsSharePositionSource;
 }
 
 export interface UsePerpsSharePositionResult {
-  sharePosition: (position: Position, marketPrice?: string) => void;
+  sharePosition: (
+    position: Position,
+    marketPrice?: string,
+    source?: PerpsSharePositionSource,
+  ) => void;
   findSocialPosition: (position: Position) => SocialPosition | undefined;
 }
 
@@ -27,6 +33,7 @@ export const usePerpsSharePosition = (): UsePerpsSharePositionResult => {
       position,
       marketPrice,
       accountAddress: shareAccount,
+      source,
     }: PerpsShareRequest) => {
       const socialPosition = findSocialPositionForAccount(
         position,
@@ -40,6 +47,7 @@ export const usePerpsSharePosition = (): UsePerpsSharePositionResult => {
             marketPrice,
             accountAddress: shareAccount,
             socialPosition,
+            source,
           },
         });
         return;
@@ -53,8 +61,12 @@ export const usePerpsSharePosition = (): UsePerpsSharePositionResult => {
   );
 
   const sharePosition = useCallback(
-    (position: Position, marketPrice?: string) => {
-      openShare({ position, marketPrice, accountAddress });
+    (
+      position: Position,
+      marketPrice?: string,
+      source?: PerpsSharePositionSource,
+    ) => {
+      openShare({ position, marketPrice, accountAddress, source });
     },
     [accountAddress, openShare],
   );
