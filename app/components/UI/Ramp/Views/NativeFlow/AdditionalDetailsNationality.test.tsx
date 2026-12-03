@@ -215,6 +215,7 @@ describe('AdditionalDetailsNationality', () => {
     expect(mockGetAdditionalRequirements).toHaveBeenCalledWith('test-quote-id');
     expect(mockRouteAfterAuthentication).toHaveBeenCalledWith(
       mockUseParamsReturn.quote,
+      undefined,
     );
   });
 
