@@ -383,7 +383,6 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
 
   // Hold the heavy sections out of the opening transition.
   const isDeferredReady = useScreenTransitionComplete();
-  const { sharePosition, findSocialPosition } = usePerpsSharePosition();
   const route =
     useRoute<RouteProp<{ params: MarketDetailsRouteParams }, 'params'>>();
   const {
@@ -895,6 +894,8 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
     asset: market?.symbol || '',
     loadOnMount: true,
   });
+  const { sharePosition, findSocialPosition } =
+    usePerpsSharePosition(existingPosition);
 
   const {
     account,

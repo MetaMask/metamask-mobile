@@ -14,6 +14,8 @@ import { EMPTY_CANDLE_AVATAR_MARKERS } from './constants';
  * {@link CandleAvatarMarkerLookup}.
  */
 export interface CandleAvatarMarkerEntry {
+  /** The marker id; unique per fill, so it doubles as a stable list key. */
+  id: string;
   actor: FollowingPositionActor;
   trade: Trade;
   position: FollowingPositionItem;
@@ -90,7 +92,7 @@ export function mapFollowingPositionsToCandleAvatarMarkersWithLookup(
         avatarUrl: actor.imageUrl ?? undefined,
         traderName: actor.name,
       });
-      byId[id] = { actor, trade, position };
+      byId[id] = { id, actor, trade, position };
     });
   });
 
