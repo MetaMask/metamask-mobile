@@ -1,10 +1,5 @@
 import type { WalletOptions } from '@metamask/wallet';
-import type { CaipChainId } from '@metamask/utils';
-import {
-  getCaveatSpecifications,
-  getPermissionSpecifications,
-  unrestrictedMethods,
-} from '../../../Permissions/specifications';
+import { getCaveatSpecifications, unrestrictedMethods } from '../../../Permissions/specifications';
 import { getSnapPermissionSpecifications } from '../../../Snaps/permissions/specifications';
 import type { PermissionControllerInitMessenger } from '../messengers/permission-controller-messenger';
 
@@ -16,29 +11,8 @@ export function getPermissionControllerInstanceOptions(
   messenger: PermissionControllerInitMessenger,
 ): PermissionControllerInstanceOptions {
   return {
-    caveatSpecifications: getCaveatSpecifications({
-      listAccounts: (...args) =>
-        messenger.call('AccountsController:listAccounts', ...args),
-      findNetworkClientIdByChainId: (...args) =>
-        messenger.call(
-          'NetworkController:findNetworkClientIdByChainId',
-          ...args,
-        ),
-      isNonEvmScopeSupported: (scope) =>
-        messenger.call(
-          'MultichainRoutingService:isSupportedScope',
-          scope as CaipChainId,
-        ),
-      getNonEvmAccountAddresses: (scope) =>
-        messenger.call(
-          'MultichainRoutingService:getSupportedAccounts',
-          scope as CaipChainId,
-        ),
-    }),
-    permissionSpecifications: {
-      ...getPermissionSpecifications(),
-      ...getSnapPermissionSpecifications(messenger),
-    },
+    caveatSpecifications: getCaveatSpecifications(),
+    permissionSpecifications: getSnapPermissionSpecifications(messenger),
     unrestrictedMethods,
   };
 }
