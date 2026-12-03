@@ -112,14 +112,14 @@ const PerpsMarketHeaderCompactPrice = ({
 }: {
   symbol: string;
   currentPrice: number;
-  percentChange24h?: number;
+  percentChange24h?: number | null;
   testIDPrice?: string;
   testIDChange?: string;
 }) => (
   <LivePriceHeader
     symbol={symbol}
     currentPrice={currentPrice}
-    percentChange24h={percentChange24h}
+    percentChange24h={percentChange24h ?? null}
     testIDPrice={testIDPrice}
     testIDChange={testIDChange}
   />
@@ -147,6 +147,7 @@ const PerpsMarketHeader = ({
   onModeChange,
   enableHaptics = false,
   enableModeHaptics = false,
+  providerId,
   scrollY,
   priceSectionHeight,
   currentPrice: currentPriceOverride,
@@ -225,6 +226,7 @@ const PerpsMarketHeader = ({
   }));
 
   const livePrices = usePerpsLivePrices({
+    providerId: market.providerId,
     symbols: [market.symbol],
     throttleMs: 1000,
   });
@@ -250,7 +252,7 @@ const PerpsMarketHeader = ({
         <PerpsMarketHeaderCompactPrice
           symbol={market.symbol}
           currentPrice={currentPrice}
-          percentChange24h={percentChange24h}
+          percentChange24h={percentChange24h ?? null}
           testIDPrice=""
           testIDChange=""
         />
@@ -265,7 +267,7 @@ const PerpsMarketHeader = ({
         <PerpsMarketHeaderCompactPrice
           symbol={market.symbol}
           currentPrice={currentPrice}
-          percentChange24h={percentChange24h}
+          percentChange24h={percentChange24h ?? null}
           testIDPrice={testIDs.headerPrice}
           testIDChange={testIDs.headerPriceChange}
         />
@@ -283,14 +285,16 @@ const PerpsMarketHeader = ({
       <BadgeWrapper
         key="wallet"
         // The wrapper pins itself to the top of the row. Center it with the star.
-        twClassName="self-center"
+        className="self-center"
         testID={
           testIDs.walletButton ? `${testIDs.walletButton}-wrapper` : undefined
         }
         position={BadgeWrapperPosition.TopRight}
         positionAnchorShape={BadgeWrapperPositionAnchorShape.Circular}
-        positionXOffset={-4}
-        positionYOffset={4}
+        // Pull the badge in so it hugs the wallet glyph's top-right corner and
+        // stays inside the capsule instead of straddling its top edge.
+        positionXOffset={-6}
+        positionYOffset={8}
         badge={
           walletRiskBadge ? (
             <Box
@@ -298,7 +302,7 @@ const PerpsMarketHeader = ({
               importantForAccessibility="no-hide-descendants"
               alignItems={BoxAlignItems.Center}
               justifyContent={BoxJustifyContent.Center}
-              twClassName={`h-3 w-3 rounded-full ${walletRiskBadge.backgroundClassName}`}
+              className={`size-3 rounded-full ${walletRiskBadge.backgroundClassName}`}
               testID={
                 testIDs.walletButton
                   ? `${testIDs.walletButton}-risk-badge`
@@ -354,7 +358,7 @@ const PerpsMarketHeader = ({
       <Box
         flexDirection={BoxFlexDirection.Row}
         alignItems={BoxAlignItems.Center}
-        twClassName="gap-2"
+        className="gap-2"
       >
         {/* On glass the icons share one capsule, as on the home header. */}
         {isBrandRefresh && iconButtons.length > 0 ? (
@@ -385,7 +389,7 @@ const PerpsMarketHeader = ({
       testID={testIDs.container}
       style={styles.container}
       // The glass backdrop replaces the solid background.
-      twClassName={isBrandRefresh ? 'px-4' : 'bg-default px-4'}
+      className={isBrandRefresh ? 'px-4' : 'bg-default px-4'}
       flexDirection={BoxFlexDirection.Row}
       alignItems={BoxAlignItems.Center}
       gap={2}
@@ -400,12 +404,13 @@ const PerpsMarketHeader = ({
         />
       ) : null}
 
-      <Box twClassName="flex-1">
+      <Box className="flex-1">
         {showMarketIdentity ? (
           <PerpsMarketIdentity
             symbol={market.symbol}
             name={market.name}
             maxLeverage={market.maxLeverage}
+            providerId={providerId}
             size={32}
             gap={2}
             onPress={onIdentityPress ? handleIdentityPress : undefined}

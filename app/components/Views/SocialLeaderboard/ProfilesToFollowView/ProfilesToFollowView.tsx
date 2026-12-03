@@ -40,6 +40,7 @@ const ProfilesToFollowView: React.FC = () => {
   const navigation = useNavigation<NavigationProp<RootStackParamList>>();
   const tw = useTailwind();
   const { followWithSetup } = useFollowWithNotificationSetup({
+    screenName: SocialEvent.Screen.PROFILES_TO_FOLLOW,
     requireSocialTerms: true,
     requireSocialProfile: true,
   });
@@ -103,6 +104,7 @@ const ProfilesToFollowView: React.FC = () => {
         subtitle={formatFollowerCountLabel(item.followerCount)}
         address={item.address}
         avatarUri={item.avatarUri}
+        isVerified={item.verified}
         isFollowing={item.isFollowing}
         followVariant={ButtonVariant.Secondary}
         onFollowPress={() => {
@@ -118,7 +120,7 @@ const ProfilesToFollowView: React.FC = () => {
     if (showLoading) {
       return (
         <Box
-          twClassName="flex-1"
+          className="flex-1"
           alignItems={BoxAlignItems.Center}
           paddingTop={12}
           testID={ProfilesToFollowViewSelectorsIDs.LOADING}
@@ -130,7 +132,7 @@ const ProfilesToFollowView: React.FC = () => {
     if (showError) {
       return (
         <Box
-          twClassName="flex-1"
+          className="flex-1"
           alignItems={BoxAlignItems.Center}
           paddingHorizontal={4}
           paddingTop={12}
@@ -155,7 +157,7 @@ const ProfilesToFollowView: React.FC = () => {
     if (traders.length === 0) {
       return (
         <Box
-          twClassName="flex-1"
+          className="flex-1"
           alignItems={BoxAlignItems.Center}
           paddingTop={12}
           paddingHorizontal={4}
@@ -194,7 +196,7 @@ const ProfilesToFollowView: React.FC = () => {
         }}
         testID={ProfilesToFollowViewSelectorsIDs.HEADER}
       />
-      <Box twClassName="flex-1">{listContent}</Box>
+      <Box className="flex-1">{listContent}</Box>
     </SafeAreaView>
   );
 };

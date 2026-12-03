@@ -67,7 +67,7 @@ export class AndroidAppleLoginHandler
    *
    * @returns LoginHandlerCodeResult
    */
-  async login(): Promise<LoginHandlerCodeResult> {
+  async login(nonce?: string): Promise<LoginHandlerCodeResult> {
     const { codeVerifier, challenge } = this.generateCodeVerifierChallenge();
 
     const state = JSON.stringify({
@@ -87,6 +87,7 @@ export class AndroidAppleLoginHandler
       state,
       extraParams: {
         response_mode: 'form_post',
+        ...(nonce ? { nonce } : {}),
       },
     });
 

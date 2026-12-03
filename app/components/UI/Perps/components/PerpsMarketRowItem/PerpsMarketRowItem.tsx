@@ -3,10 +3,15 @@ import { useSelector } from 'react-redux';
 import { getPerpsMarketRowItemSelector } from '../../Perps.testIds';
 import { strings } from '../../../../../../locales/i18n';
 import {
+  Box,
+  BoxAlignItems,
+  BoxFlexDirection,
   ButtonIcon,
   ButtonIconSize,
   IconName,
   ListItem,
+  Tag,
+  TagSeverity,
   TextColor,
 } from '@metamask/design-system-react-native';
 import {
@@ -31,18 +36,30 @@ import PerpsTokenLogo from '../PerpsTokenLogo';
 import { PerpsMarketRowItemProps } from './PerpsMarketRowItem.types';
 import { selectPerpsShowFullAssetNamesFlag } from '../../selectors/featureFlags';
 
+const titleStyle = { flexShrink: 1 };
+
 const PerpsMarketRowItem = ({
   market,
   onPress,
+  onLongPress,
   iconSize = HOME_SCREEN_CONFIG.DefaultIconSize,
   displayMetric = 'volume',
   showBadge = false,
+  venueProviderId,
+  showTypeTag = false,
   compact = false,
+  enableLivePrices = true,
   onAddPress,
-}: PerpsMarketRowItemProps) => {
+  onWatchlistPress,
+  isWatchlisted = false,
+  twClassName,
+  accessibilityActions,
+  onAccessibilityAction,
+}: PerpsMarketRowItemProps): React.JSX.Element => {
   // Subscribe to live prices for just this symbol
   const livePrices = usePerpsLivePrices({
-    symbols: [market.symbol],
+    providerId: market.providerId,
+    symbols: enableLivePrices ? [market.symbol] : [],
     throttleMs: 3000, // 3 seconds for list view
   });
 
@@ -50,7 +67,7 @@ const PerpsMarketRowItem = ({
 
   // Merge live price into market data
   const displayMarket = useMemo(() => {
-    const livePrice = livePrices[market.symbol];
+    const livePrice = enableLivePrices ? livePrices[market.symbol] : undefined;
     if (!livePrice) {
       return market;
     }
@@ -108,9 +125,9 @@ const PerpsMarketRowItem = ({
     }
 
     return updatedMarket;
-  }, [market, livePrices]);
+  }, [enableLivePrices, market, livePrices]);
 
-  const handlePress = () => {
+  const handlePress = (): void => {
     onPress?.(displayMarket);
   };
 
@@ -170,10 +187,16 @@ const PerpsMarketRowItem = ({
     <ListItem
       isInteractive
       onPress={handlePress}
+      onLongPress={onLongPress}
+      accessibilityActions={accessibilityActions}
+      onAccessibilityAction={onAccessibilityAction}
       testID={getPerpsMarketRowItemSelector.rowItem(market.symbol)}
       avatar={
         <PerpsTokenLogo
           symbol={displayMarket.symbol}
+          marketKey={displayMarket.marketKey}
+          iconProviderId={displayMarket.providerId}
+          providerId={venueProviderId}
           size={iconSize}
           recyclingKey={displayMarket.symbol}
           testID={getPerpsMarketRowItemSelector.tokenLogo(displayMarket.symbol)}
@@ -185,13 +208,29 @@ const PerpsMarketRowItem = ({
         numberOfLines: 1,
         // flexShrink lets the title text yield space to the leverage badge so
         // it doesn't overflow into the price column on long asset names.
-        // eslint-disable-next-line react-native/no-inline-styles
-        style: { flexShrink: 1 },
+        style: titleStyle,
       }}
       titleEndAccessory={
-        <PerpsLeverage maxLeverage={displayMarket.maxLeverage} />
+        showTypeTag ? (
+          <Box
+            flexDirection={BoxFlexDirection.Row}
+            alignItems={BoxAlignItems.Center}
+            className="gap-1"
+          >
+            <Tag severity={TagSeverity.Neutral} twClassName="self-center">
+              {strings('token_watchlist.perp_tag')}
+            </Tag>
+            <PerpsLeverage maxLeverage={displayMarket.maxLeverage} />
+          </Box>
+        ) : (
+          <PerpsLeverage maxLeverage={displayMarket.maxLeverage} />
+        )
       }
       description={description}
+      descriptionProps={{
+        numberOfLines: 1,
+        ellipsizeMode: 'tail',
+      }}
       descriptionEndAccessory={
         showBadge && badgeType ? (
           <PerpsBadge
@@ -208,22 +247,28 @@ const PerpsMarketRowItem = ({
           : TextColor.ErrorDefault,
       }}
       endAccessory={
-        onAddPress ? (
+        onWatchlistPress || onAddPress ? (
           <ButtonIcon
-            iconName={IconName.Star}
+            iconName={isWatchlisted ? IconName.StarFilled : IconName.Star}
             size={ButtonIconSize.Md}
-            onPress={() => onAddPress(displayMarket)}
-            accessibilityLabel={strings(
-              'perps.market_details.add_to_watchlist',
-            )}
+            onPress={() => (onWatchlistPress ?? onAddPress)?.(displayMarket)}
+            accessibilityLabel={
+              isWatchlisted
+                ? strings('token_watchlist.remove_from_watchlist')
+                : strings('perps.market_details.add_to_watchlist')
+            }
             testID={getPerpsMarketRowItemSelector.addButton(
               displayMarket.symbol,
             )}
           />
         ) : undefined
       }
-      accessoryGap={onAddPress ? 3 : undefined}
-      twClassName={compact ? 'py-2 min-h-0' : undefined}
+      accessoryGap={onWatchlistPress || onAddPress ? 3 : undefined}
+      className={
+        [compact ? 'py-2 min-h-0' : undefined, twClassName]
+          .filter(Boolean)
+          .join(' ') || undefined
+      }
     />
   );
 };

@@ -26,6 +26,16 @@ const PLUGIN_RULES = [
   'component-view/no-bare-query-timeout',
   'component-view/no-clear-all-mocks-without-reset',
 ] as const;
+const SPACING_RULE = '@metamask/design-tokens/spacing-grid';
+const SPACING_RULES = [
+  SPACING_RULE,
+  '@metamask/design-tokens/spacing-grid-disable-reason',
+] as const;
+// Synthetic paths: calculateConfigForFile resolves globs without the file
+// existing, so the spacing wiring checks pin no real repo file.
+const SPACING_FILE = 'app/components/UI/example.ts';
+const SPACING_TEST_FILE = 'app/components/UI/example.test.tsx';
+const SPACING_STORY_FILE = 'app/components/UI/example.stories.tsx';
 const REPO_ROOT = path.join(__dirname, '..');
 const VIEW_TEST_FILE =
   'app/components/UI/Perps/Views/PerpsTransactionsView/PerpsPositionTransactionView.view.test.tsx';
@@ -172,7 +182,7 @@ const { ESLint } = require('eslint');
 const fs = require('node:fs');
 const path = require('node:path');
 const files = ${JSON.stringify(unique)};
-const pluginRules = ${JSON.stringify(PLUGIN_RULES)};
+const pluginRules = ${JSON.stringify([...PLUGIN_RULES, ...SPACING_RULES])};
 const cwd = ${JSON.stringify(REPO_ROOT)};
 const outPath = ${JSON.stringify(outPath)};
 const eslint = new ESLint({ cwd });
@@ -212,6 +222,10 @@ const { syntax: resolvedRules, plugin: resolvedPluginRules } = loadResolvedRules
   [
     ...FENCE_CASES.map((item) => item.file),
     'app/core/Engine/Engine.ts',
+    SPACING_FILE,
+    SPACING_TEST_FILE,
+    SPACING_STORY_FILE,
+    'tests/component-view/platform.ts',
   ],
 );
 const linter = new Linter({ cwd: REPO_ROOT });
@@ -425,5 +439,38 @@ describe('component-view flake fences', () => {
       return;
     }
     expect(messages.some((item) => item.includes(message))).toBe(true);
+  });
+});
+
+// eslint.config.mjs decides what is on and off, and the plugin's own suite
+// owns rule behaviour. This only checks the spacing rules did not silently
+// fall off the config, in particular the disable-reason rule, whose loss is
+// invisible in any diff.
+describe('design-system spacing grid wiring', () => {
+  it('enables spacing-grid as an error for app source', () => {
+    const rule = resolvedPluginRules[SPACING_FILE]?.[SPACING_RULE];
+
+    expect(Array.isArray(rule) ? rule[0] : rule).toBe(2);
+  });
+
+  it('enables spacing-grid-disable-reason as an error for app source', () => {
+    const rule = resolvedPluginRules[SPACING_FILE]?.[SPACING_RULES[1]];
+
+    expect(Array.isArray(rule) ? rule[0] : rule).toBe(2);
+  });
+
+  it.each([SPACING_TEST_FILE, SPACING_STORY_FILE])(
+    'leaves %s unwired',
+    (file) => {
+      for (const ruleId of SPACING_RULES) {
+        expect(resolvedPluginRules[file]?.[ruleId] ?? null).toBeNull();
+      }
+    },
+  );
+
+  it('keeps the base no-restricted-syntax bans on app source', () => {
+    const selectors = selectorsOf(resolvedRules[SPACING_FILE]);
+
+    expect(selectors).toStrictEqual(['WithStatement', 'SequenceExpression']);
   });
 });

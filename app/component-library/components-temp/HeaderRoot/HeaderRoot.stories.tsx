@@ -19,7 +19,7 @@ const HeaderRootMeta = {
     title: {
       control: 'text',
     },
-    twClassName: {
+    className: {
       control: 'text',
     },
   },
@@ -41,7 +41,7 @@ export const WithTitleAccessory = {
         <Icon
           name={IconName.Info}
           color={IconColor.IconAlternative}
-          twClassName="ml-1"
+          className="ml-1"
         />
       }
     />
@@ -58,7 +58,7 @@ export const WithChildren = {
         },
       ]}
     >
-      <Box twClassName="items-start">
+      <Box className="items-start">
         <Text variant={TextVariant.HeadingSm}>Custom Title</Text>
         <Text variant={TextVariant.BodySm}>Subtitle text</Text>
       </Box>

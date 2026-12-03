@@ -57,6 +57,8 @@ const cvFlakeSelectors = [
     message: CV_FIXED_SLEEP_MESSAGE,
   },
 ];
+const designTokens = require('@metamask/eslint-plugin-design-tokens');
+
 const here = path.dirname(fileURLToPath(import.meta.url));
 const compat = new FlatCompat({
   baseDirectory: here,
@@ -382,9 +384,26 @@ export default [
     ],
     plugins: { 'component-view': componentViewPlugin },
     rules: {
-      'component-view/no-restricted-syntax': ['warn', ...cvFlakeSelectors],
-      'component-view/no-bare-query-timeout': 'warn',
-      'component-view/no-clear-all-mocks-without-reset': 'warn',
+      'component-view/no-restricted-syntax': ['error', ...cvFlakeSelectors],
+      'component-view/no-bare-query-timeout': 'error',
+      'component-view/no-clear-all-mocks-without-reset': 'error',
+    },
+  },
+  // Existing violations are baselined in eslint-suppressions.json. After
+  // fixing one, run `yarn eslint <file> --prune-suppressions`. The
+  // disable-reason rule keeps every exception to spacing-grid documented in
+  // the disable comment itself.
+  {
+    files: ['app/**/*.{js,jsx,ts,tsx}'],
+    ignores: [
+      '**/*.test.{js,jsx,ts,tsx}',
+      '**/*.stories.{js,jsx,ts,tsx}',
+      '**/__mocks__/**',
+    ],
+    plugins: { '@metamask/design-tokens': designTokens },
+    rules: {
+      '@metamask/design-tokens/spacing-grid': 'error',
+      '@metamask/design-tokens/spacing-grid-disable-reason': 'error',
     },
   },
 ];

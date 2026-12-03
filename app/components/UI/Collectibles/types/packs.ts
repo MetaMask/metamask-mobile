@@ -3,5 +3,66 @@ export interface HomePack {
   code: string;
   name: string;
   subtitle: string;
-  counterLabel: string;
+  imageUrl?: string;
+  imageContentFit?: 'contain' | 'cover';
+  // Packs opened over the past 7 days, across all users.
+  openedCount: number;
+  priceUsd: number;
+}
+
+export interface PopularPack {
+  code: string;
+  name: string;
+  category: string;
+  tier: number;
+  imageUrl?: string;
+  priceUsd?: number;
+  isMachineOpen: boolean;
+}
+
+export interface AvailablePopularPack extends PopularPack {
+  priceUsd: number;
+}
+
+export interface CatalogPack {
+  code: string;
+  name: string;
+  openedCount: number;
+  priceUsd?: number;
+  isMachineOpen: boolean;
+  imageUrl?: string;
+}
+
+export interface ListedPack extends CatalogPack {
+  priceUsd: number;
+  categoryId?: string;
+}
+
+export interface PackCategory {
+  id: string;
+  name: string;
+  iconUrl?: string;
+}
+
+export interface PackCategoryMapping {
+  categories: PackCategory[];
+  packCategories: Record<string, string>;
+}
+
+export interface EpicHuntMachine extends CatalogPack {
+  isApproved: boolean;
+  epicOdds?: number;
+  pullsSinceEpic: number;
+}
+
+export interface RankedEpicHuntPack extends EpicHuntMachine {
+  priceUsd: number;
+  epicOdds: number;
+  averagePulls: number;
+  ratio: number;
+}
+
+export interface EpicHuntPack extends HomePack {
+  pullsOverAverage: number;
+  ratio: number;
 }

@@ -55,8 +55,9 @@ export interface UserState {
   multichainAccountsIntroModalSeen: boolean;
   musdConversionEducationSeen: boolean;
   musdConversionAssetDetailCtasSeen: Record<string, boolean>;
-  moneyOnboardingSeen: boolean;
   moneySplashSeen: boolean;
+  /** The first-time Virtual Bank Account splash has been shown. */
+  vbaSplashSeen: boolean;
   moneyEarnBannerDismissedTokens: Record<string, boolean>;
   tokenOverviewChartType: ChartType;
   /** Candle interval (e.g. '15m') when technical indicators chart is enabled. */

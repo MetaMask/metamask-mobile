@@ -1,6 +1,4 @@
 import {
-  AvatarAccount,
-  AvatarAccountSize,
   BannerAlert,
   BannerAlertSeverity,
   Box,
@@ -46,6 +44,7 @@ import {
   useSafeAreaInsets,
 } from 'react-native-safe-area-context';
 import { strings } from '../../../../../locales/i18n';
+import UserCirclePlusIcon from '../../../../images/user-circle-plus.svg';
 import { playSelection } from '../../../../util/haptics';
 import NotificationService from '../../../../util/notifications/services/NotificationService';
 import {
@@ -55,7 +54,9 @@ import {
   SocialLeaderboardEventValues,
   useSocialLeaderboardAnalytics,
   useSocialInteraction,
+  useTrackSocialActionBlocked,
 } from '../analytics';
+import type { SocialGate } from '../analytics/socialEvents';
 import { MetaMetricsEvents } from '../../../../core/Analytics';
 import type { SocialTabPageHandle } from '../shared/tabPageScroll';
 import { SCROLLABLE_SCREEN_SAFE_AREA_EDGES } from '../shared/scrollableScreenSafeArea';
@@ -90,13 +91,12 @@ import { useSocialLivePrices } from '../../../UI/SocialFeed/live/SocialLivePrice
 import SocialHeaderGlassSurface from '../components/SocialHeaderGlassSurface';
 import { useHeaderGlassInset } from '../../../../component-library/components-temp/HeaderGlass';
 import HeaderStandardAnimatedGlass from '../../../../component-library/components-temp/HeaderStandardAnimatedGlass';
+import { useScreenTransitionComplete } from '../../../hooks/useScreenTransitionComplete';
 import Routes from '../../../../constants/navigation/Routes';
-import { getAvatarAccountVariant } from '../../../../component-library/components-temp/MultichainAccounts/avatarAccountVariant';
-import { selectSelectedInternalAccountFormattedAddress } from '../../../../selectors/accountsController';
-import { selectAvatarAccountType } from '../../../../selectors/settings';
 import ProfileAvatar from '../MyProfileView/components/ProfileAvatar';
 import { useMyProfile } from '../MyProfileView/hooks';
 import { useOpenSocialPostComposer } from '../hooks/useOpenSocialPostComposer';
+import { useRequireSocialProfileOnboarding } from '../hooks/useRequireSocialProfileOnboarding';
 import { markSocialTabVisited } from '../utils/socialTabVisit';
 import type { SocialV1FeedItem } from '../../../UI/SocialFeed/types';
 import { toSpotCopyTradeTarget } from '../../../UI/SocialFeed/utils/copyTrade';
@@ -192,6 +192,14 @@ const SOCIAL_EVENT_TAB_CONTEXT = {
   leaderboard: [Screen.LEADERBOARD, Tab.LEADERBOARD],
 } as const;
 
+/** The header avatar opens My Profile, which needs a Social profile. */
+const MY_PROFILE_GATE: SocialGate = {
+  trigger: SocialEvent.OnboardingTrigger.MY_PROFILE_AVATAR,
+};
+
+/** Matches the icons of the header's Md `ButtonIcon`s (`IconSize.Lg`). */
+const ANON_AVATAR_ICON_SIZE = 24;
+
 const SocialFeedPageProviders: React.FC<{
   isActive: boolean;
   rotatesTraderStats: boolean;
@@ -220,12 +228,17 @@ const SocialV1ViewContent: React.FC = () => {
     useRoute<
       RouteProp<RootStackParamList, 'SocialV1View' | 'SocialLeaderboardTab'>
     >();
+
+  // Hold the tab pages out of the opening transition: the landing page is the
+  // whole cost of this screen's first commit. The header and tab bar stay
+  // eager so the screen paints its chrome immediately.
+  const isPushedScreen = route.name !== Routes.SOCIAL.TAB;
+  const isTransitionComplete = useScreenTransitionComplete();
+  // A tab has no entering transition to protect, so it never waits.
+  const isDeferredReady = !isPushedScreen || isTransitionComplete;
+
   const analyticsSource = getSocialEventSource(route.params?.source);
   const { profile: myProfile } = useMyProfile();
-  const accountAddress = useSelector(
-    selectSelectedInternalAccountFormattedAddress,
-  );
-  const avatarAccountType = useSelector(selectAvatarAccountType);
   const { openComposer } = useOpenSocialPostComposer();
   const { track } = useSocialLeaderboardAnalytics();
   const programmaticTabChangeRef = useRef(false);
@@ -246,6 +259,12 @@ const SocialV1ViewContent: React.FC = () => {
     getLandingIndex(route.params?.initialTab),
   );
   const [activeIndex, setActiveIndex] = useState(landingIndex);
+  const onActionBlocked = useTrackSocialActionBlocked(
+    SOCIAL_EVENT_TAB_CONTEXT[tabOrder[activeIndex] ?? 'trending'][0],
+  );
+  const { ensureSocialProfileOnboarding } = useRequireSocialProfileOnboarding({
+    onBlocked: onActionBlocked,
+  });
   const { pageActiveIndex, activate, onPagerRest } =
     usePageActivation(landingIndex);
   const socialPerformanceByTab = useMemo(
@@ -440,13 +459,20 @@ const SocialV1ViewContent: React.FC = () => {
 
   const handleOpenMyProfile = useCallback(() => {
     playSelection().catch(() => undefined);
+    if (!ensureSocialProfileOnboarding(MY_PROFILE_GATE)) {
+      return;
+    }
     navigation.navigate(Routes.SOCIAL.MY_PROFILE);
-  }, [navigation]);
+  }, [ensureSocialProfileOnboarding, navigation]);
 
   const handleOpenComposer = useCallback(() => {
     playSelection().catch(() => undefined);
-    openComposer({ composerEntry: SocialEvent.ComposerEntry.SOCIAL_FEED });
-  }, [openComposer]);
+    openComposer({
+      composerEntry: SocialEvent.ComposerEntry.SOCIAL_FEED,
+      analyticsSource,
+      postTrigger: SocialEvent.PostTrigger.FEED_POST_BUTTON,
+    });
+  }, [analyticsSource, openComposer]);
 
   const handleOpenRewards = useCallback(() => {
     navigation.navigate(Routes.REWARDS_VIEW);
@@ -518,7 +544,7 @@ const SocialV1ViewContent: React.FC = () => {
 
       openQuickBuy(
         target,
-        commentId ? { commentId } : undefined,
+        commentId ? { commentId, authorId: item.author.id } : undefined,
         'buy',
         source,
         item.author.address,
@@ -889,7 +915,9 @@ const SocialV1ViewContent: React.FC = () => {
           rotatesTraderStats={isFocused && isPageActive}
           windowOffsetY={pagerTopInset}
         >
-          {renderPage(tab, isPageActive, pageRefs[tab])}
+          {isDeferredReady
+            ? renderPage(tab, isPageActive, pageRefs[tab])
+            : null}
         </SocialFeedPageProviders>
       </View>
     );
@@ -935,11 +963,12 @@ const SocialV1ViewContent: React.FC = () => {
                     size="sm"
                   />
                 ) : (
-                  <AvatarAccount
-                    address={accountAddress ?? ''}
-                    variant={getAvatarAccountVariant(avatarAccountType)}
-                    size={AvatarAccountSize.Sm}
-                    testID={SocialV1ViewSelectorsIDs.ACCOUNT_AVATAR}
+                  <UserCirclePlusIcon
+                    width={ANON_AVATAR_ICON_SIZE}
+                    height={ANON_AVATAR_ICON_SIZE}
+                    color={tw.color('icon-default')}
+                    name="user-circle-plus"
+                    testID={SocialV1ViewSelectorsIDs.ANON_AVATAR}
                   />
                 )}
               </SocialHeaderGlassSurface>
@@ -956,7 +985,7 @@ const SocialV1ViewContent: React.FC = () => {
                   'wallet.rewards_accessibility_label',
                 )}
                 testID={SocialV1ViewSelectorsIDs.REWARDS_BUTTON}
-                twClassName="bg-transparent"
+                className="bg-transparent"
               />
               <ButtonIcon
                 iconName={IconName.FeedPost}
@@ -964,7 +993,7 @@ const SocialV1ViewContent: React.FC = () => {
                 size={ButtonIconSize.Md}
                 onPress={handleOpenComposer}
                 testID={SocialV1ViewSelectorsIDs.PLUS_BUTTON}
-                twClassName="bg-transparent"
+                className="bg-transparent"
               />
             </SocialHeaderGlassSurface>
           }
@@ -973,7 +1002,7 @@ const SocialV1ViewContent: React.FC = () => {
 
         {showNotificationsBanner && (
           <Box style={{ paddingTop: headerInset }}>
-            <Box twClassName="px-4 pt-2">
+            <Box className="px-4 pt-2">
               <BannerAlert
                 severity={BannerAlertSeverity.Info}
                 description={strings(
@@ -990,7 +1019,7 @@ const SocialV1ViewContent: React.FC = () => {
           </Box>
         )}
 
-        <Box twClassName="flex-1">
+        <Box className="flex-1">
           <TabView
             navigationState={navigationState}
             renderScene={renderScene}
