@@ -11154,6 +11154,20 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@metamask/money-account-api-data-service@npm:@metamask-previews/money-account-api-data-service@2.5.0-preview-f835748a0":
+  version: 2.5.0-preview-f835748a0
+  resolution: "@metamask-previews/money-account-api-data-service@npm:2.5.0-preview-f835748a0"
+  dependencies:
+    "@metamask/base-data-service": "npm:^2.1.0"
+    "@metamask/controller-utils": "npm:^13.0.0"
+    "@metamask/messenger": "npm:^3.0.0"
+    "@metamask/superstruct": "npm:^3.4.1"
+    "@metamask/utils": "npm:^12.1.0"
+    "@tanstack/query-core": "npm:^5.108.4"
+  checksum: 10/ca3efc0a3e1c5acc8858cab0c5108a9fcbfdf69c428d265a75d7afb9cbb2265bee6f54216e937d1d67bacd854024e2490eae9ecf5bab1a7b779750dddd395493
+  languageName: node
+  linkType: hard
+
 "@metamask/money-account-api-data-service@npm:^2.5.0":
   version: 2.5.0
   resolution: "@metamask/money-account-api-data-service@npm:2.5.0"
@@ -38916,7 +38930,7 @@ __metadata:
     "@metamask/mobile-provider": "npm:^3.0.0"
     "@metamask/mobile-wallet-protocol-core": "npm:^0.4.0"
     "@metamask/mobile-wallet-protocol-wallet-client": "npm:^0.3.0"
-    "@metamask/money-account-api-data-service": "npm:^2.5.0"
+    "@metamask/money-account-api-data-service": "npm:@metamask-previews/money-account-api-data-service@2.5.0-preview-f835748a0"
     "@metamask/money-account-balance-service": "npm:^3.2.1"
     "@metamask/money-account-controller": "npm:^3.0.1"
     "@metamask/money-account-lifecycle-controller": "npm:^1.1.0"

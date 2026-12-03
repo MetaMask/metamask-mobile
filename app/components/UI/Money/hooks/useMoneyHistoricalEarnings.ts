@@ -1,10 +1,10 @@
-import { useQuery, type UseQueryResult } from '@tanstack/react-query';
 import { useSelector } from 'react-redux';
+import type { InterestHistoryResponse } from '@metamask/money-account-api-data-service';
+import { useQuery } from '@metamask/react-data-query';
+import type { UseQueryResult } from '@tanstack/react-query';
 import { selectMoneyAccountVaultConfig } from '../../../../selectors/featureFlagController/moneyAccount';
 import { selectPrimaryMoneyAccount } from '../../../../selectors/moneyAccountController';
-import { MoneyQueryKeys } from '../queryKeys';
-import { fetchMoneyInterestHistory } from '../services/moneyInterestHistory';
-import type { InterestHistoryResponse } from '../types/moneyInterestHistory';
+import { MoneyAccountApiDataServiceQueryKeys } from '../queryKeys';
 import { getMoneyVaultChainId } from '../utils/getMoneyVaultChainId';
 
 export interface UseMoneyHistoricalEarningsOptions {
@@ -28,22 +28,12 @@ export const useMoneyHistoricalEarnings = ({
 
   return useQuery({
     queryKey: [
-      MoneyQueryKeys.FETCH_INTEREST_HISTORY,
-      normalizedAddress,
-      chainId,
+      MoneyAccountApiDataServiceQueryKeys.FETCH_INTEREST_HISTORY,
+      normalizedAddress as string,
+      { chainId: chainId as number },
     ],
-    queryFn: async () => {
-      if (!normalizedAddress || chainId === undefined) {
-        throw new Error(
-          'Cannot fetch Money historical earnings without an account address and valid chain ID',
-        );
-      }
-
-      return await fetchMoneyInterestHistory(normalizedAddress, chainId);
-    },
-    staleTime: 1000 * 60 * 60 * 12, // 12 hours
     enabled: isEnabled,
-  });
+  }) as UseQueryResult<InterestHistoryResponse>;
 };
 
 export default useMoneyHistoricalEarnings;

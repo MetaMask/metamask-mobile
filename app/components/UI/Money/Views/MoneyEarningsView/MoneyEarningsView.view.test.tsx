@@ -347,11 +347,11 @@ describe('MoneyEarningsView', () => {
     ).not.toBeOnTheScreen();
   });
 
-  it('shows malformed-response error without a summary', async () => {
+  it('shows an error without a summary when the service returns an invalid timestamp', async () => {
     setupMoneyEarningsApiMock({
       response: {
         ...moneyHistoricalEarningsResponse,
-        address: null,
+        updated_through: 'not-a-date',
       },
     });
 
