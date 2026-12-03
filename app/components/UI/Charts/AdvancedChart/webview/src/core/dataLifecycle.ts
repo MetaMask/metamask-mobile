@@ -16,7 +16,9 @@ import { reportErrorToRN } from './bridge';
 export type DataLifecycleEvent =
   | 'ohlcvReset'
   | 'ohlcvPrepended'
-  | 'visibleRangeChanged';
+  | 'visibleRangeChanged'
+  /** A REALTIME_UPDATE replaced or appended the last bar. */
+  | 'realtimeBar';
 
 type Listener = () => void;
 
@@ -24,6 +26,7 @@ const listeners: Record<DataLifecycleEvent, Listener[]> = {
   ohlcvReset: [],
   ohlcvPrepended: [],
   visibleRangeChanged: [],
+  realtimeBar: [],
 };
 
 export function onDataLifecycle(
@@ -54,4 +57,5 @@ export function __resetDataLifecycleForTests(): void {
   listeners.ohlcvReset = [];
   listeners.ohlcvPrepended = [];
   listeners.visibleRangeChanged = [];
+  listeners.realtimeBar = [];
 }

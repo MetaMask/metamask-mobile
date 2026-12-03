@@ -69,11 +69,10 @@ const isLiveCompanionKey = (feedKey: PredictFeedKey): boolean =>
 /**
  * `sections` without the live Up/Down Feed
  * (`PREDICT_SURFACE_FEED_KEYS.liveCompanions`) while `isUpDownEnabled` is
- * false, so Home never reads it with the Up/Down flag off or on a Venue that
- * is not Kalshi. Trending loses that source only, and goes only when no
- * source is left: Live now keeps its Games. A section that reads only the
- * live Feed (a preview or a games row) goes. Both the read plan and the
- * section choice take the filtered list.
+ * false, so Home never reads it on a Venue that is not Kalshi. Trending loses
+ * that source only, and goes only when no source is left: Live now keeps its
+ * Games. A section that reads only the live Feed (a preview or a games row)
+ * goes. Both the read plan and the section choice take the filtered list.
  */
 export const filterHomeSectionsForUpDown = (
   sections: readonly PredictHomeSection[],
@@ -233,7 +232,7 @@ const isLiveGame = (event: PredictEvent): boolean =>
 
 /** How Live now treats Up/Down windows. */
 export interface HomeUpDownOptions {
-  /** The Up/Down flag (`useUpDownEnabled`): off, Live now takes Games only. */
+  /** Whether the Venue supports live Up/Down windows (`useUpDownEnabled`): off, Live now takes Games only. */
   isEnabled: boolean;
   /** The time the windows are judged at (see `dropSupersededWindows`). */
   nowMs: number;
@@ -242,7 +241,7 @@ export interface HomeUpDownOptions {
 const UP_DOWN_OFF: HomeUpDownOptions = { isEnabled: false, nowMs: 0 };
 
 /**
- * Trending takes game Events and, with the Up/Down flag on, live Up/Down
+ * Trending takes game Events and, when enabled for the Venue, live Up/Down
  * windows (`isUpDownCardEvent`), from its source reads. Live Games and the
  * windows rank first, then the rest; each group keeps read order: read by
  * read, each in backend order, so the catalog's source order decides. Each
@@ -513,4 +512,110 @@ export const assignHomeReadSlots = (
   return slots.every((read, index) => isSameRead(read, previous[index]))
     ? previous
     : slots;
+};
+
+const sameEvents = (
+  a: readonly PredictEvent[],
+  b: readonly PredictEvent[],
+): boolean =>
+  a.length === b.length && a.every((event, index) => event === b[index]);
+
+const sameSectionMetadata = <TRead extends HomeFeedReadEvents>(
+  previous: HomeSectionView<TRead>,
+  next: HomeSectionView<TRead>,
+): boolean => {
+  if (previous.kind !== next.kind || previous.key !== next.key) {
+    return false;
+  }
+  switch (next.kind) {
+    case 'categories':
+      return true;
+    case 'trending':
+      return (
+        previous.kind === 'trending' &&
+        previous.title === next.title &&
+        previous.screen === next.screen &&
+        previous.isLoading === next.isLoading
+      );
+    case 'games-row':
+      return (
+        previous.kind === 'games-row' &&
+        previous.id === next.id &&
+        previous.title === next.title &&
+        previous.screen === next.screen &&
+        previous.isLoading === next.isLoading
+      );
+    case 'feed-preview':
+      return (
+        previous.kind === 'feed-preview' &&
+        previous.id === next.id &&
+        previous.title === next.title &&
+        previous.screen === next.screen &&
+        previous.limit === next.limit &&
+        previous.read === next.read
+      );
+    default:
+      return false;
+  }
+};
+
+/**
+ * Splits `liveEvents` back into `sections` in order, reusing unchanged section
+ * objects and `events` arrays from `previous` so a live update in one section
+ * does not change prop references for any other section.
+ */
+export const splitLiveHomeSections = <TRead extends HomeFeedReadEvents>(
+  previous: readonly HomeSectionView<TRead>[],
+  sections: readonly HomeSectionView<TRead>[],
+  liveEvents: readonly PredictEvent[],
+): readonly HomeSectionView<TRead>[] => {
+  const previousByKey = new Map(
+    previous.map((section) => [section.key, section]),
+  );
+  let start = 0;
+  let changed = previous.length !== sections.length;
+
+  const split = sections.map((section, index): HomeSectionView<TRead> => {
+    const prev = previousByKey.get(section.key);
+    if (!('events' in section)) {
+      const kept = prev && sameSectionMetadata(prev, section) ? prev : section;
+      if (kept !== previous[index]) {
+        changed = true;
+      }
+      return kept;
+    }
+
+    const end = start + section.events.length;
+    const nextEvents = liveEvents.slice(start, end);
+    start = end;
+
+    if (
+      prev &&
+      'events' in prev &&
+      sameSectionMetadata(prev, section) &&
+      sameEvents(prev.events, nextEvents)
+    ) {
+      if (prev !== previous[index]) {
+        changed = true;
+      }
+      return prev;
+    }
+
+    const reusedEvents =
+      prev && 'events' in prev && sameEvents(prev.events, nextEvents)
+        ? prev.events
+        : sameEvents(section.events, nextEvents)
+          ? section.events
+          : nextEvents;
+    const candidate =
+      reusedEvents === section.events
+        ? section
+        : { ...section, events: reusedEvents };
+    if (candidate !== previous[index]) {
+      changed = true;
+    }
+    return candidate;
+  });
+
+  return changed ? split : previous;
 };

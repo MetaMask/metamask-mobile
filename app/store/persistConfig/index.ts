@@ -197,6 +197,7 @@ const persistUserTransform = createTransform<UserState, PersistedUserState>(
   (outboundState) => ({
     ...outboundState,
     moneySplashSeen: outboundState.moneySplashSeen ?? false,
+    vbaSplashSeen: outboundState.vbaSplashSeen ?? false,
     initialScreen: '',
     isAuthChecked: false,
     appServicesReady: false,
