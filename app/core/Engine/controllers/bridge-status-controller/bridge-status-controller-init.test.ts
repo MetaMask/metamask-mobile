@@ -348,6 +348,7 @@ describe('BridgeStatusController Init', () => {
       onQuoteStatusManagerError?.(error);
 
       expect(captureException).toHaveBeenCalledWith(error, {
+        level: 'log',
         tags: {
           feature: 'swap',
         },
