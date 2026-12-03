@@ -32,6 +32,7 @@ import { moneyAccountRestore } from '../../../../lib/Money/mfa/moneyAccountResto
 import { verifyMoneyMfa } from '../../../../lib/Money/mfa/verifyMoneyMfa';
 import { selectMfaMoneyAccountLifecycle } from '../../../../selectors/moneyAccountLifecycleController';
 import { selectPrimaryMoneyAccount } from '../../../../selectors/moneyAccountController';
+import { MONEY_MPC_RESTORE_OPERATION } from '../../../../core/MpcMoneyKeyring/constants';
 
 export const MONEY_MFA_METHODS: MfaMethod[] = ['passkey', 'totp'];
 
@@ -250,7 +251,7 @@ export const useMoneyMfa = () => {
           methods: MONEY_MFA_METHODS,
           maxSessionAgeMs: 0,
           reason: {
-            operation: 'money.mpcRestore',
+            operation: MONEY_MPC_RESTORE_OPERATION,
             verifyDescription: strings('money.mfa.sign_in_verify_description'),
           },
         },

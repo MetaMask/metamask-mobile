@@ -29,6 +29,7 @@ import { MpcMoneyKeyring } from '@metamask/eth-money-mpc-keyring';
 import { buildMpcMoneyKeyringBuilder } from '../../MpcMoneyKeyring/mpc-money-keyring-builder';
 import { MfaFlowError } from '../../../util/identity/mfa/engine/errors';
 import { verifyOrEnroll } from '../../../util/identity/mfa/useMfa';
+import { moneyAccountRestore } from '../../../lib/Money/mfa/moneyAccountRestore';
 
 jest.mock('../../MpcMoneyKeyring/mpc-money-keyring-builder', () => ({
   ...jest.requireActual('../../MpcMoneyKeyring/mpc-money-keyring-builder'),
@@ -39,6 +40,9 @@ jest.mock('../../MpcMoneyKeyring/mpc-money-keyring-builder', () => ({
 }));
 jest.mock('../../../util/identity/mfa/useMfa', () => ({
   verifyOrEnroll: jest.fn(),
+}));
+jest.mock('../../../lib/Money/mfa/moneyAccountRestore', () => ({
+  moneyAccountRestore: { getStatus: jest.fn(() => 'idle') },
 }));
 
 jest.mock('../../../store', () => ({
@@ -492,6 +496,38 @@ describe('wallet-init/keyrings', () => {
 
       expect(verifyOrEnroll).toHaveBeenCalledWith(
         expect.objectContaining({ verifyOnly: true }),
+      );
+    });
+
+    it('reuses a recent verification for the restore prompt while a restore runs', async () => {
+      jest.mocked(moneyAccountRestore.getStatus).mockReturnValue('restoring');
+      jest
+        .mocked(verifyOrEnroll)
+        .mockResolvedValue({ token: { accessToken: 'token' } } as never);
+
+      await getTwoFactorToken();
+
+      expect(verifyOrEnroll).toHaveBeenCalledWith(
+        expect.objectContaining({
+          maxSessionAgeMs: 2 * 60_000,
+          reason: { operation: 'money.mpcRestore' },
+        }),
+      );
+    });
+
+    it('asks for a fresh verification for key-share calls outside a restore', async () => {
+      jest.mocked(moneyAccountRestore.getStatus).mockReturnValue('idle');
+      jest
+        .mocked(verifyOrEnroll)
+        .mockResolvedValue({ token: { accessToken: 'token' } } as never);
+
+      await getTwoFactorToken();
+
+      expect(verifyOrEnroll).toHaveBeenCalledWith(
+        expect.objectContaining({
+          maxSessionAgeMs: 0,
+          reason: { operation: 'money.mpcKeyShare' },
+        }),
       );
     });
 
