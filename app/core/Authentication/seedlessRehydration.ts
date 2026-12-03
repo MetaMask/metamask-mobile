@@ -25,6 +25,7 @@ import { navigateToPostUnlockHome } from '../DeeplinkManager/utils/startupDeepli
 import Engine from '../Engine';
 import NavigationService from '../NavigationService';
 import { cancelDeeplinkNavigatedTrace } from '../Performance/DeeplinkPerformance';
+import { cancelHomepageReadyTrace } from '../Performance/HomepageReady';
 import {
   clearUnlockAppStartType,
   getUnlockAppStartType,
@@ -266,6 +267,8 @@ export const completeRehydration = async (
   if (!isOptinMetaMetricsUISeen && !isMetricsEnabled) {
     const deeplinkAppStartType = getUnlockAppStartType();
     cancelDeeplinkNavigatedTrace({ reason: 'metrics_opt_in' });
+    // Match unlockWallet: rehydration starts Homepage Ready via startUnlockTraces.
+    cancelHomepageReadyTrace({ reason: 'metrics_opt_in' });
     clearUnlockAppStartType();
 
     NavigationService.navigation?.reset({
