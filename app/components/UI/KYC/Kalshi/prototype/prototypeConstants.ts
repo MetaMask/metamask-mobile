@@ -145,7 +145,11 @@ export const PROTOTYPE_COPY = {
       scenarios: 'Start a scenario',
       resolveReview: 'Resolve the review',
       failures: 'Simulate failures',
+      errorScenarios: 'Error scenarios',
     },
+    clearErrorScenario: 'Clear error scenario',
+    clearErrorScenarioNone: 'No error scenario set',
+    clearErrorScenarioActive: 'Showing row',
     failCodeSendsLabel: 'Fail Kalshi code sends',
     failSumsubLaunchLabel: 'Fail the Sumsub launch',
     resolveReview: {

@@ -65,6 +65,7 @@ import KalshiPrototypeSumsubScreen from './KalshiPrototypeSumsubScreen';
 import { strings } from '../../../../../../locales/i18n';
 import KalshiPrototypeLoading from './KalshiPrototypeLoading';
 import KalshiPrototypeStepUp from './KalshiPrototypeStepUp';
+import KalshiPrototypeErrorFlow from './KalshiPrototypeErrorFlow';
 import { sendCodeWithRetryDialog } from './codeNotSentAlert';
 
 const vendor = getKalshiPrototypeVendorOnboarding();
@@ -642,7 +643,7 @@ const KalshiPrototypeFlowStack = () => {
  */
 const KalshiPrototypeOnboarding = () => {
   const navigation = useNavigation<AppNavigationProp>();
-  const { active } = useKalshiPrototypeRuntime();
+  const { active, errorScenario } = useKalshiPrototypeRuntime();
 
   const leave = useCallback(() => navigation.goBack(), [navigation]);
 
@@ -652,6 +653,14 @@ const KalshiPrototypeOnboarding = () => {
         message="[PROTO] Kalshi prototype is off. Turn it on from Developer Options."
         onBack={leave}
       />
+    );
+  }
+
+  // An error scenario from the failure-reasons board replaces the flow with
+  // that row's screen and stubs.
+  if (errorScenario) {
+    return (
+      <KalshiPrototypeErrorFlow errorScenario={errorScenario} onLeave={leave} />
     );
   }
 

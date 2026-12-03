@@ -116,10 +116,13 @@ const KalshiPrototypePredictionsHome = () => {
   const navigation = useNavigation<AppNavigationProp>();
   const runtime = useKalshiPrototypeRuntime();
   const cardState = deriveKalshiPrototypeCardState(runtime.script);
+  const { errorScenario } = runtime;
   // The get-started card is persistent: it always shows while that state
-  // applies. Only the terminal states' dismissal lives in the runtime, until
-  // the scenario resets.
-  const isCardHidden = runtime.cardDismissed && cardState !== 'getStarted';
+  // applies. Only the terminal states' (and the error scenarios') dismissal
+  // lives in the runtime, until the scenario resets.
+  const isCardHidden =
+    runtime.cardDismissed &&
+    (errorScenario !== null || cardState !== 'getStarted');
 
   const startFlow = useCallback(() => {
     navigation.navigate(Routes.SETTINGS.KALSHI_PROTOTYPE_ONBOARDING);
@@ -128,7 +131,7 @@ const KalshiPrototypePredictionsHome = () => {
   // While the review is pending and this screen is in front, poll the fake
   // the way the app would, so the card turns to verified (or can't verify)
   // on its own after the verifying screen was closed.
-  const isVerifying = cardState === 'verifying';
+  const isVerifying = errorScenario === null && cardState === 'verifying';
   useFocusEffect(
     useCallback(() => {
       if (!isVerifying) {
@@ -161,6 +164,7 @@ const KalshiPrototypePredictionsHome = () => {
         {isCardHidden ? null : (
           <KalshiPrototypeStatusCard
             state={cardState}
+            errorScenario={errorScenario}
             onPress={startFlow}
             onClose={dismissKalshiPrototypeCard}
             testID={KalshiPrototypePredictionsHomeSelectorsIDs.GET_STARTED_CARD}

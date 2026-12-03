@@ -26,7 +26,15 @@ import {
   type PrototypeScenarioId,
 } from './prototypeConstants';
 import {
+  PROTOTYPE_ERROR_SCENARIO_IDS,
+  PROTOTYPE_ERROR_SCENARIOS,
+  getPrototypeErrorCodesLabel,
+  type PrototypeErrorScenarioId,
+} from './prototypeErrorScenarios';
+import {
+  activateKalshiPrototypeErrorScenario,
   activateKalshiPrototypeScenario,
+  clearKalshiPrototypeErrorScenario,
   resetKalshiPrototype,
   resolveKalshiPrototypeDecision,
   setKalshiPrototypeCodeSendsFail,
@@ -61,6 +69,13 @@ const KalshiPrototypeSettings = () => {
   // screen; its status card starts (or resumes) the flow.
   const startScenario = (scenario: PrototypeScenarioId) => {
     activateKalshiPrototypeScenario(scenario);
+    navigation.navigate(Routes.SETTINGS.KALSHI_PROTOTYPE_HOME);
+  };
+
+  // Each error row shows its card on the prototype Predictions screen; the
+  // card opens the row's screen.
+  const startErrorScenario = (errorScenario: PrototypeErrorScenarioId) => {
+    activateKalshiPrototypeErrorScenario(errorScenario);
     navigation.navigate(Routes.SETTINGS.KALSHI_PROTOTYPE_HOME);
   };
 
@@ -126,6 +141,31 @@ const KalshiPrototypeSettings = () => {
             ))}
           </>
         ) : null}
+        <SectionHeader title={copy.groups.errorScenarios} />
+        {PROTOTYPE_ERROR_SCENARIO_IDS.map((errorScenario) => (
+          <ActionListItem
+            key={errorScenario}
+            label={`${errorScenario} ${PROTOTYPE_ERROR_SCENARIOS[errorScenario].title}`}
+            description={getPrototypeErrorCodesLabel(errorScenario)}
+            onPress={() => startErrorScenario(errorScenario)}
+            pressableProps={{
+              testID: `${KalshiPrototypeDevSectionSelectorsIDs.ERROR_SCENARIO_OPTION}-${errorScenario}`,
+            }}
+          />
+        ))}
+        <ActionListItem
+          label={copy.clearErrorScenario}
+          description={
+            runtime.errorScenario
+              ? `${copy.clearErrorScenarioActive} ${runtime.errorScenario}`
+              : copy.clearErrorScenarioNone
+          }
+          isDisabled={runtime.errorScenario === null}
+          onPress={() => clearKalshiPrototypeErrorScenario()}
+          pressableProps={{
+            testID: KalshiPrototypeDevSectionSelectorsIDs.CLEAR_ERROR_SCENARIO,
+          }}
+        />
         <SectionHeader title={copy.groups.failures} />
         <ActionListItem
           label={copy.failCodeSendsLabel}

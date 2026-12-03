@@ -10,4 +10,6 @@ export const KalshiPrototypeDevSectionSelectorsIDs = {
   SCENARIO_OPTION: 'kalshi-prototype-dev-scenario-option',
   RESOLVE_VERIFIED: 'kalshi-prototype-dev-resolve-verified',
   RESOLVE_CANT_VERIFY: 'kalshi-prototype-dev-resolve-cant-verify',
+  ERROR_SCENARIO_OPTION: 'kalshi-prototype-dev-error-scenario-option',
+  CLEAR_ERROR_SCENARIO: 'kalshi-prototype-dev-clear-error-scenario',
 } as const;

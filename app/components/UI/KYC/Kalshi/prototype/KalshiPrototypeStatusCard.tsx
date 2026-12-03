@@ -1,7 +1,12 @@
 // PROTOTYPE-DO-NOT-MERGE
 // Paper screens: KP-29, KP-31, KP-33 (see prototypeScreens.ts)
+// Error scenario cards: SLE-25 board rows 01-11 (see prototypeErrorScenarios.ts)
 import React from 'react';
 import { Image, Linking } from 'react-native';
+import {
+  AvatarIcon,
+  AvatarIconSize,
+} from '@metamask/design-system-react-native';
 import BannerCompact, {
   type BannerCompactProps,
 } from '../../../../../component-library/components-temp/BannerCompact';
@@ -12,6 +17,11 @@ import kycVerifiedCheckArt from '../../components/assets/kyc-identity-verified-a
 import MoneyVbaHomeCardHeroAnimation from '../../../Money/components/MoneyVbaHomeCard/MoneyVbaHomeCardHeroAnimation';
 import { MONEY_VBA_HOME_CARD_CONFIG } from '../../../Money/components/MoneyVbaHomeCard/MoneyVbaHomeCardConfig';
 import { PROTOTYPE_COPY } from './prototypeConstants';
+import {
+  PROTOTYPE_ERROR_SCENARIOS,
+  type PrototypeErrorScenarioId,
+} from './prototypeErrorScenarios';
+import { PROTOTYPE_ERROR_TONE_AVATAR } from './prototypeErrorTones';
 import type { KalshiPrototypeCardState } from './prototypeRuntime';
 import { KalshiPrototypeStatusCardSelectorsIDs } from './KalshiPrototypeStatusCard.testIds';
 
@@ -130,6 +140,12 @@ interface KalshiPrototypeStatusCardProps {
   /** The verification state the prototype runtime reports. */
   state: KalshiPrototypeCardState;
   /**
+   * An error scenario from the failure-reasons board. When set, the card shows
+   * that row's card instead of `state`: tone icon, title, body, CTA (none on
+   * the final row) and a close button.
+   */
+  errorScenario?: PrototypeErrorScenarioId | null;
+  /**
    * Opens, or resumes, the flow. The tappable states call it; the rest
    * ignore it.
    */
@@ -149,10 +165,34 @@ interface KalshiPrototypeStatusCardProps {
  */
 const KalshiPrototypeStatusCard = ({
   state,
+  errorScenario,
   onPress,
   onClose,
   testID = KalshiPrototypeStatusCardSelectorsIDs.CONTAINER,
 }: KalshiPrototypeStatusCardProps) => {
+  if (errorScenario) {
+    const errorRow = PROTOTYPE_ERROR_SCENARIOS[errorScenario];
+    const avatar = PROTOTYPE_ERROR_TONE_AVATAR[errorRow.tone];
+    return (
+      <BannerCompact
+        thumbnail={
+          <AvatarIcon
+            iconName={avatar.iconName}
+            severity={avatar.severity}
+            size={AvatarIconSize.Xl}
+          />
+        }
+        title={errorRow.card.title}
+        description={errorRow.card.body}
+        actionLabel={errorRow.card.action}
+        // The final row has no CTA, but the card still opens its screen so
+        // the prototype can walk it.
+        onPress={onPress}
+        onClose={onClose}
+        testID={testID}
+      />
+    );
+  }
   const copy = PROTOTYPE_COPY.card[state];
   const config = CARD_STATE_CONFIG[state];
   const handlePress =

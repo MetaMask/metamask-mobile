@@ -4,6 +4,7 @@ import { fireEvent, render } from '@testing-library/react-native';
 import KalshiPrototypeSettings from './KalshiPrototypeSettings';
 import { KalshiPrototypeDevSectionSelectorsIDs } from './KalshiPrototypeDevSection.testIds';
 import {
+  activateKalshiPrototypeErrorScenario,
   activateKalshiPrototypeScenario,
   getKalshiPrototypeRuntime,
   resetKalshiPrototype,
@@ -107,5 +108,35 @@ describe('KalshiPrototypeSettings', () => {
       getByTestId(KalshiPrototypeDevSectionSelectorsIDs.RESOLVE_CANT_VERIFY),
     );
     expect(getKalshiPrototypeRuntime().script?.vendor.status).toBe('rejected');
+  });
+
+  it('lists the 11 error rows, and picking one sets it', () => {
+    const { getByTestId } = render(<KalshiPrototypeSettings />);
+
+    ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11'].forEach(
+      (row) =>
+        expect(
+          getByTestId(
+            `${KalshiPrototypeDevSectionSelectorsIDs.ERROR_SCENARIO_OPTION}-${row}`,
+          ),
+        ).toBeOnTheScreen(),
+    );
+
+    fireEvent.press(
+      getByTestId(
+        `${KalshiPrototypeDevSectionSelectorsIDs.ERROR_SCENARIO_OPTION}-05`,
+      ),
+    );
+    expect(getKalshiPrototypeRuntime().errorScenario).toBe('05');
+  });
+
+  it('clears the error row', () => {
+    activateKalshiPrototypeErrorScenario('04');
+    const { getByTestId } = render(<KalshiPrototypeSettings />);
+
+    fireEvent.press(
+      getByTestId(KalshiPrototypeDevSectionSelectorsIDs.CLEAR_ERROR_SCENARIO),
+    );
+    expect(getKalshiPrototypeRuntime().errorScenario).toBeNull();
   });
 });

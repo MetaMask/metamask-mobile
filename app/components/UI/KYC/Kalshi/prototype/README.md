@@ -6,6 +6,12 @@ A dev-only build of the Kalshi identity flow with a faked backend, for engineers
 
 Developer options > **Open Kalshi prototype**. That screen lets you start a scenario, resolve a pending review, simulate failures and reset. Verification codes are always `000000`.
 
+## Error scenarios
+
+Open Kalshi prototype > **Error scenarios** lists the 11 rows of the KYC failure-reasons board (Figma `6QSgmsL8pDFWqNd7of3cKr`, board `77:497`, SLE-25). Picking a row opens Predictions with that row's card; the card opens the row's screen (the board's universal template), and its buttons lead to stubs named after the views they stand in for (`Stub: KP21 ...`). Row 05 reuses the real KP-23 step-up page before its stub. **Clear error scenario** goes back to the get-started card.
+
+The rows, codes, copy and destinations live in [`prototypeErrorScenarios.ts`](./prototypeErrorScenarios.ts), with each row's Figma lane node in `boardNode`. The screen body shows the row's first code.
+
 ## Find a screen from Paper
 
 The designs live on the [Kalshi real-screens page](https://app.paper.design/file/01M78EE7WQ41JDTCG688FYYEJ6/p-4-2). Each screen there has an ID tag above its caption (`KP-01`, `KP-02`, ...), and its layer is named after that ID.

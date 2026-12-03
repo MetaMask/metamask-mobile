@@ -1,6 +1,7 @@
 // PROTOTYPE-DO-NOT-MERGE
 import type { KycStep, KycStepStatus } from '@metamask/kyc-controller';
 import type { PrototypeScenarioId } from './prototypeConstants';
+import type { PrototypeErrorScenarioId } from './prototypeErrorScenarios';
 import {
   acceptTerms,
   enterScenario,
@@ -47,6 +48,12 @@ export interface PrototypeRuntimeState {
   failCodeSends: boolean;
   /** Developer Options: the Sumsub launch fails, as `useLaunchSumSub` would. */
   failSumsubLaunch: boolean;
+  /**
+   * An error scenario from the failure-reasons board (rows 01 to 11). While
+   * set, the Predictions card and the flow show that row instead of the
+   * script's state.
+   */
+  errorScenario: PrototypeErrorScenarioId | null;
 }
 
 const IDLE: PrototypeRuntimeState = {
@@ -57,6 +64,7 @@ const IDLE: PrototypeRuntimeState = {
   cardDismissed: false,
   failCodeSends: false,
   failSumsubLaunch: false,
+  errorScenario: null,
 };
 
 let runtime: PrototypeRuntimeState = IDLE;
@@ -186,7 +194,43 @@ export const activateKalshiPrototypeScenario = (
     cardDismissed: false,
     failCodeSends: runtime.failCodeSends,
     failSumsubLaunch: runtime.failSumsubLaunch,
+    errorScenario: null,
   });
+};
+
+/**
+ * Shows one error scenario from the failure-reasons board: the prototype
+ * turns on with no script, so the Predictions card and the flow show the
+ * row's card, screen and stubs. No-op outside `__DEV__`.
+ *
+ * @param errorScenario - The board row.
+ */
+export const activateKalshiPrototypeErrorScenario = (
+  errorScenario: PrototypeErrorScenarioId,
+) => {
+  if (!__DEV__) {
+    return;
+  }
+  settlePending();
+  installPrototypeBackend(() => runtime.script);
+  setRuntime({
+    ...IDLE,
+    active: true,
+    failCodeSends: runtime.failCodeSends,
+    failSumsubLaunch: runtime.failSumsubLaunch,
+    errorScenario,
+  });
+};
+
+/**
+ * Drops the error scenario, back to the get-started card. The prototype
+ * stays on.
+ */
+export const clearKalshiPrototypeErrorScenario = () => {
+  if (runtime.errorScenario === null) {
+    return;
+  }
+  setRuntime({ ...runtime, errorScenario: null, cardDismissed: false });
 };
 
 /**
