@@ -55,7 +55,15 @@ jest.mock('./steps/PhoneLinkStep/PhoneLinkStep', () => mockPage('phone'));
 jest.mock('./steps/SumSubStep/SumSubStep', () => mockPage('sumsub'));
 jest.mock('./steps/WaitingStep/WaitingStep', () => mockPage('waiting'));
 jest.mock('./steps/ErrorStep/ErrorStep', () => mockPage('error'));
-jest.mock('../Views/Status/KycRejectedV2', () => mockPage('rejected'));
+jest.mock('../Views/Status/KycRejectedV2', () => {
+  const { createElement } = jest.requireActual('react');
+  const { Text } = jest.requireActual('react-native');
+  return {
+    __esModule: true,
+    default: (props: { action: string; onAction: () => void }) =>
+      createElement(Text, { onPress: props.onAction }, 'retry'),
+  };
+});
 jest.mock('../Views/Status/IdentityVerifiedV2', () => mockPage('verified'));
 
 const refreshStep = Engine.context.VendorOnboardingController
@@ -110,7 +118,8 @@ describe('KalshiOnboarding', () => {
     ['kalshi_phone_link', 'none', 'phone'],
     ['sumsub', 'retry', 'sumsub'],
     ['decision', 'pending', 'waiting'],
-    ['decision', 'rejected', 'rejected'],
+    ['decision', 'rejected', 'retry'],
+    ['decision', 'retry', 'retry'],
     ['decision', 'approved', 'verified'],
     ['error', 'none', 'error'],
   ] as const)('shows the %s step (%s) on the %s page', (step, status, page) => {
@@ -127,7 +136,6 @@ describe('KalshiOnboarding', () => {
 
   it.each([
     ['terms', 'none', 'terms'],
-    ['decision', 'rejected', 'rejected'],
     ['decision', 'approved', 'verified'],
     ['error', 'none', 'error'],
   ] as const)('leaves the flow from the %s (%s) page', (step, status, page) => {
@@ -136,6 +144,26 @@ describe('KalshiOnboarding', () => {
     fireEvent.press(screen.getByText(page));
 
     expect(mockGoBack).toHaveBeenCalledTimes(1);
+  });
+
+  it('reopens SumSub from the retry page', () => {
+    const screen = render('decision', 'retry');
+
+    fireEvent.press(screen.getByText('retry'));
+
+    expect(screen.getByText('sumsub')).toBeOnTheScreen();
+    expect(screen.queryByText('retry')).toBeNull();
+    expect(mockGoBack).not.toHaveBeenCalled();
+  });
+
+  it('returns to the retry page when SumSub is closed', () => {
+    const screen = render('decision', 'retry');
+    fireEvent.press(screen.getByText('retry'));
+
+    fireEvent.press(screen.getByText('sumsub'));
+
+    expect(screen.getByText('retry')).toBeOnTheScreen();
+    expect(mockGoBack).not.toHaveBeenCalled();
   });
 
   it('leaves the flow from the loader', () => {

@@ -24,6 +24,8 @@ const KalshiOnboarding = () => {
   const navigation = useNavigation();
   const flow = useSelector(selectKalshiFlow);
   const [mfaSession] = useState(createKalshiMfaSession);
+  /** The retry page's Try again, which reopens SumSub over the page. */
+  const [retryingSumSub, setRetryingSumSub] = useState(false);
   const screen = deriveKalshiScreen(flow?.step, flow?.status ?? 'none');
 
   useEffect(() => {
@@ -31,6 +33,8 @@ const KalshiOnboarding = () => {
   }, []);
 
   const exit = useCallback(() => navigation.goBack(), [navigation]);
+  const startSumSubRetry = useCallback(() => setRetryingSumSub(true), []);
+  const endSumSubRetry = useCallback(() => setRetryingSumSub(false), []);
 
   switch (screen) {
     case 'loading':
@@ -53,8 +57,15 @@ const KalshiOnboarding = () => {
       return <SumSubStep onBack={exit} />;
     case 'waiting':
       return <WaitingStep onBack={exit} />;
-    case 'rejected':
-      return <KycRejectedV2 action="contactSupport" onAction={exit} />;
+    case 'retry':
+      // Closing SumSub, or a launch the user gives up on, returns to the retry
+      // page. A submission ends the retry too, and kyc-api's next answer picks
+      // the page.
+      return retryingSumSub ? (
+        <SumSubStep onBack={endSumSubRetry} onSubmitted={endSumSubRetry} />
+      ) : (
+        <KycRejectedV2 action="retry" onAction={startSumSubRetry} />
+      );
     case 'done':
       return <KycIdentityVerifiedV2 onExit={exit} onContinue={exit} />;
     case 'error':

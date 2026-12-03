@@ -18,6 +18,8 @@ import { KALSHI_VENDOR } from '../../kalshiFlow';
 
 interface SumSubStepProps {
   onBack: () => void;
+  /** Called once the user submitted their documents to SumSub. */
+  onSubmitted?: () => void;
 }
 
 /**
@@ -26,7 +28,7 @@ interface SumSubStepProps {
  * The fox stays underneath the SumSub experience. If SumSub cannot open, a
  * dialog offers another try or a way out. Closing SumSub early leaves the flow.
  */
-const SumSubStep = ({ onBack }: SumSubStepProps) => {
+const SumSubStep = ({ onBack, onSubmitted }: SumSubStepProps) => {
   const tw = useTailwind();
   const { run } = useKalshiAction();
   /** The SDK starts once per visit. Try again calls the launcher directly. */
@@ -73,8 +75,9 @@ const SumSubStep = ({ onBack }: SumSubStepProps) => {
         openRetryDialog();
         throw new Error(strings('kyc.sumsub_kyc.error_description'));
       }
+      onSubmitted?.();
     });
-  }, [onBack, run]);
+  }, [onBack, onSubmitted, run]);
 
   launchRef.current = launchSumSub;
 
