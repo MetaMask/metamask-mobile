@@ -15,6 +15,11 @@ on:
         description: 'AI-audit every scenario, not only flagged ones'
         type: boolean
         default: false
+      # TEMPORARY (model compare)
+      audit_model:
+        description: 'LiteLLM model for the AI audit'
+        type: string
+        default: 'claude-opus-5-5'
 
 permissions:
   contents: read
@@ -41,6 +46,8 @@ jobs:
         env:
           DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
           AUDIT_ALL: ${{ github.event_name == 'workflow_dispatch' && inputs.audit_all }}
+          # TEMPORARY (model compare)
+          AUDIT_MODEL: ${{ github.event_name == 'workflow_dispatch' && inputs.audit_model || 'claude-opus-5-5' }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           OUT_DIR: /tmp/swaps-cpu-profile-report

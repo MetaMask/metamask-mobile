@@ -155,7 +155,8 @@ async function askModel(apiKey, system, prompt) {
     },
     // Thinking counts toward max_tokens and can't be turned off on this model.
     body: JSON.stringify({
-      model: AUDIT_MODEL,
+      // TEMPORARY (model compare)
+      model: process.env.AUDIT_MODEL || AUDIT_MODEL,
       max_tokens: 16000,
       reasoning_effort: 'medium',
       messages: [
@@ -302,10 +303,15 @@ async function main() {
       env.AUDIT_ALL === 'true',
     ),
   };
+  const fullReport = buildFullReport(scenarios, details);
   fs.writeFileSync(
     env.GITHUB_STEP_SUMMARY || path.join(env.OUT_DIR, 'report.md'),
-    buildFullReport(scenarios, details),
+    fullReport,
   );
+  // TEMPORARY (model compare)
+  if (env.DRY_RUN === 'true') {
+    console.log(`[model: ${env.AUDIT_MODEL || AUDIT_MODEL}]\n${fullReport}`);
+  }
   const message = buildSlackMessage(scenarios, {
     ...details,
     runUrl: env.GITHUB_RUN_URL || '',
