@@ -6,20 +6,17 @@ import type { MoneyMfaStatus } from '../../hooks/useMoneyMfa';
 import MoneyMfaStatusBanner from './MoneyMfaStatusBanner';
 import { MoneyMfaTestIds } from './MoneyMfa.testIds';
 
-const renderBanner = (status: MoneyMfaStatus, isSettingUpDismissed = false) => {
+const renderBanner = (status: MoneyMfaStatus) => {
   const onRetry = jest.fn();
   const onRetrySignIn = jest.fn();
-  const onDismissSettingUp = jest.fn();
   const utils = render(
     <MoneyMfaStatusBanner
       status={status}
-      isSettingUpDismissed={isSettingUpDismissed}
-      onDismissSettingUp={onDismissSettingUp}
       onRetry={onRetry}
       onRetrySignIn={onRetrySignIn}
     />,
   );
-  return { ...utils, onRetry, onRetrySignIn, onDismissSettingUp };
+  return { ...utils, onRetry, onRetrySignIn };
 };
 
 describe('MoneyMfaStatusBanner', () => {
@@ -36,8 +33,8 @@ describe('MoneyMfaStatusBanner', () => {
   });
 
   describe('signing_in', () => {
-    it('renders the signing-in title without a description or close button', () => {
-      const { getByTestId, getByText, queryByText, queryByTestId } =
+    it('renders the signing-in title without a description', () => {
+      const { getByTestId, getByText, queryByText } =
         renderBanner('signing_in');
 
       expect(getByTestId(MoneyMfaTestIds.SIGNING_IN_BANNER)).toBeOnTheScreen();
@@ -47,15 +44,6 @@ describe('MoneyMfaStatusBanner', () => {
       expect(
         queryByText(strings('money.mfa.setting_up_description')),
       ).not.toBeOnTheScreen();
-      expect(
-        queryByTestId(MoneyMfaTestIds.SETTING_UP_BANNER_CLOSE),
-      ).not.toBeOnTheScreen();
-    });
-
-    it('stays visible when the setting-up banner was dismissed', () => {
-      const { getByTestId } = renderBanner('signing_in', true);
-
-      expect(getByTestId(MoneyMfaTestIds.SIGNING_IN_BANNER)).toBeOnTheScreen();
     });
   });
 
@@ -102,27 +90,13 @@ describe('MoneyMfaStatusBanner', () => {
       ).not.toBeOnTheScreen();
     });
 
-    it('calls onDismissSettingUp when close is pressed', () => {
-      const { getByTestId, onDismissSettingUp } = renderBanner('setting_up');
+    it('has no close button and announces the banner', () => {
+      const { queryByLabelText } = renderBanner('setting_up');
 
-      fireEvent.press(getByTestId(MoneyMfaTestIds.SETTING_UP_BANNER_CLOSE));
-
-      expect(onDismissSettingUp).toHaveBeenCalledTimes(1);
-    });
-
-    it('labels the close button Dismiss and announces the banner', () => {
-      const { getByLabelText } = renderBanner('setting_up');
-
-      expect(getByLabelText(strings('money.mfa.dismiss'))).toBeOnTheScreen();
+      expect(queryByLabelText('Close banner')).not.toBeOnTheScreen();
       expect(announce).toHaveBeenCalledWith(
         strings('money.mfa.setting_up_title'),
       );
-    });
-
-    it('renders nothing once the user closed it', () => {
-      const { toJSON } = renderBanner('setting_up', true);
-
-      expect(toJSON()).toBeNull();
     });
   });
 
@@ -154,17 +128,15 @@ describe('MoneyMfaStatusBanner', () => {
       expect(onRetry).toHaveBeenCalledTimes(1);
     });
 
-    it('has no close button, even when the setting-up banner was closed', () => {
-      const { getByTestId, queryByTestId } = renderBanner('failed', true);
+    it('has no close button', () => {
+      const { getByTestId, queryByLabelText } = renderBanner('failed');
 
       expect(getByTestId(MoneyMfaTestIds.FAILED_BANNER)).toBeOnTheScreen();
-      expect(
-        queryByTestId(MoneyMfaTestIds.SETTING_UP_BANNER_CLOSE),
-      ).not.toBeOnTheScreen();
+      expect(queryByLabelText('Close banner')).not.toBeOnTheScreen();
     });
   });
 
-  it.each<MoneyMfaStatus>(['unavailable', 'not_set_up', 'enabled', 'off'])(
+  it.each<MoneyMfaStatus>(['unavailable', 'not_set_up', 'enabled'])(
     'renders nothing when the status is %s',
     (status) => {
       const { toJSON } = renderBanner(status);

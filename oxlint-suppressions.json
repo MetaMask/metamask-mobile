@@ -21613,11 +21613,6 @@
       "count": 1
     }
   },
-  "app/core/MpcMoneyKeyring/mpc-money-keyring-builder.test.ts": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 1
-    }
-  },
   "app/core/Multichain/utils.ts": {
     "typescript/prefer-optional-chain": {
       "count": 3

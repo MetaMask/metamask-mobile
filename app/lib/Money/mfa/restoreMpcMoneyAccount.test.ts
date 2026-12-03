@@ -1,6 +1,9 @@
 import Engine from '../../../core/Engine';
 import Logger from '../../../util/Logger';
-import { restoreMpcMoneyAccount } from './restoreMpcMoneyAccount';
+import {
+  MpcMoneyAccountMismatchError,
+  restoreMpcMoneyAccount,
+} from './restoreMpcMoneyAccount';
 
 jest.mock('../../../core/Engine', () => ({
   __esModule: true,
@@ -8,6 +11,7 @@ jest.mock('../../../core/Engine', () => ({
     context: {
       MoneyAccountController: {
         createMoneyAccount: jest.fn(),
+        getMoneyAccount: jest.fn(),
         setDefaultMoneyAccount: jest.fn(),
       },
       MoneyAccountLifecycleController: {
@@ -24,6 +28,9 @@ jest.mock('../../../util/Logger', () => ({
 
 const mockCreateMoneyAccount = jest.mocked(
   Engine.context.MoneyAccountController.createMoneyAccount,
+);
+const mockGetMoneyAccount = jest.mocked(
+  Engine.context.MoneyAccountController.getMoneyAccount,
 );
 const mockSetDefault = jest.mocked(
   Engine.context.MoneyAccountController.setDefaultMoneyAccount,
@@ -44,6 +51,7 @@ describe('restoreMpcMoneyAccount', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockRefresh.mockResolvedValue(undefined);
+    mockGetMoneyAccount.mockReturnValue(undefined);
   });
 
   it('creates the MPC Money account, makes it the default and refreshes the lifecycle when the address matches', async () => {
@@ -90,5 +98,28 @@ describe('restoreMpcMoneyAccount', () => {
 
     expect(mockSetDefault).not.toHaveBeenCalled();
     expect(mockRefresh).not.toHaveBeenCalled();
+  });
+
+  it('uses an existing MPC Money account without creating one when the address matches', async () => {
+    mockGetMoneyAccount.mockReturnValue(restoredAccount(MPC_ADDRESS));
+
+    await restoreMpcMoneyAccount(MPC_ADDRESS);
+
+    expect(mockGetMoneyAccount).toHaveBeenCalledWith({ type: 'mpc' });
+    expect(mockCreateMoneyAccount).not.toHaveBeenCalled();
+    expect(mockSetDefault).toHaveBeenCalledWith(MPC_ID);
+  });
+
+  it('throws MpcMoneyAccountMismatchError without creating an account when the existing MPC account has a different address', async () => {
+    mockGetMoneyAccount.mockReturnValue(
+      restoredAccount('0x0000000000000000000000000000000000000002'),
+    );
+
+    await expect(restoreMpcMoneyAccount(MPC_ADDRESS)).rejects.toBeInstanceOf(
+      MpcMoneyAccountMismatchError,
+    );
+
+    expect(mockCreateMoneyAccount).not.toHaveBeenCalled();
+    expect(mockSetDefault).not.toHaveBeenCalled();
   });
 });

@@ -365,8 +365,6 @@ const MoneyHomeView = () => {
   const {
     status: mfaStatus,
     retry: retryMfaSetup,
-    isSettingUpBannerDismissed: isMfaBannerDismissed,
-    dismissSettingUpBanner: dismissMfaBanner,
     refreshCredentials: refreshMfaCredentials,
     hasUnseenEnabledConfirmation,
     showEnabledConfirmation,
@@ -472,15 +470,6 @@ const MoneyHomeView = () => {
     });
     void retryMfaSetup();
   }, [retryMfaSetup, trackButtonClicked]);
-
-  const handleMfaBannerDismiss = useCallback(() => {
-    trackButtonClicked({
-      button_type: MONEY_BUTTON_TYPES.ICON,
-      button_intent: MONEY_BUTTON_INTENTS.DISMISS,
-      component_name: COMPONENT_NAMES.MONEY_MFA_STATUS_BANNER,
-    });
-    dismissMfaBanner();
-  }, [dismissMfaBanner, trackButtonClicked]);
 
   const handleMfaBadgePress = useCallback(() => {
     trackButtonClicked({
@@ -1560,8 +1549,6 @@ const MoneyHomeView = () => {
         >
           <MoneyMfaStatusBanner
             status={mfaStatus}
-            isSettingUpDismissed={isMfaBannerDismissed}
-            onDismissSettingUp={handleMfaBannerDismiss}
             onRetry={handleMfaRetry}
             onRetrySignIn={handleMfaSignIn}
           />

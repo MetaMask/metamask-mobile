@@ -10,6 +10,7 @@ import { moneyAccountRestore } from './moneyAccountRestore';
 import { restoreMpcMoneyAccount } from './restoreMpcMoneyAccount';
 
 jest.mock('./restoreMpcMoneyAccount', () => ({
+  ...jest.requireActual('./restoreMpcMoneyAccount'),
   restoreMpcMoneyAccount: jest.fn(),
 }));
 
@@ -45,7 +46,6 @@ describe('clearMoneyMfaDeviceState', () => {
   it('resets 2FA verification, migration and the home prompt, and removes the saved values', async () => {
     moneyMfaStore.setState({
       isMoneyAccountMfaEnabled: true,
-      isMigrationBannerDismissed: true,
       isHomePromptDismissed: true,
       hasUnseenEnabledConfirmation: false,
     });
@@ -56,7 +56,6 @@ describe('clearMoneyMfaDeviceState', () => {
 
     expect(moneyMfaStore.getState()).toEqual({
       isMoneyAccountMfaEnabled: false,
-      isMigrationBannerDismissed: false,
       isHomePromptDismissed: false,
       hasUnseenEnabledConfirmation: false,
     });
