@@ -94,7 +94,7 @@ describe('MoneyMfaStatusBanner', () => {
       const { queryByLabelText } = renderBanner('setting_up');
 
       expect(
-        queryByLabelText(strings('money.mfa.dismiss')),
+        queryByLabelText('Close banner'),
       ).not.toBeOnTheScreen();
       expect(announce).toHaveBeenCalledWith(
         strings('money.mfa.setting_up_title'),
@@ -135,7 +135,7 @@ describe('MoneyMfaStatusBanner', () => {
 
       expect(getByTestId(MoneyMfaTestIds.FAILED_BANNER)).toBeOnTheScreen();
       expect(
-        queryByLabelText(strings('money.mfa.dismiss')),
+        queryByLabelText('Close banner'),
       ).not.toBeOnTheScreen();
     });
   });
