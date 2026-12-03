@@ -220,6 +220,7 @@ const DEPENDENCIES_TO_TRANSPILE = [
   '@metamask/earn-controller',
   '@metamask/multichain-transactions-controller',
   '@metamask/react-data-query',
+  '@cubist-labs/cubesigner-sdk',
 ];
 
 const config = {

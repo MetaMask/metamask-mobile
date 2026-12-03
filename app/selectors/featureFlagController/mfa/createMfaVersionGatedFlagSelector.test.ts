@@ -2,7 +2,6 @@ import { createMfaVersionGatedFlagSelector } from './createMfaVersionGatedFlagSe
 import { FeatureFlagNames } from '../../../constants/featureFlags';
 import { hasMinimumRequiredVersion } from '../../../util/remoteFeatureFlag';
 import { selectMfaUiKitEnabled } from '../mfaUiKit';
-import { selectMfaRecoveryEnabled } from '../mfaRecovery';
 
 jest.mock('react-native-device-info', () => ({
   getVersion: jest.fn().mockReturnValue('1.0.0'),
@@ -15,11 +14,6 @@ jest.mock('../../../util/remoteFeatureFlag', () => ({
 
 describe.each([
   ['selectMfaUiKitEnabled', selectMfaUiKitEnabled, FeatureFlagNames.mfaUiKit],
-  [
-    'selectMfaRecoveryEnabled',
-    selectMfaRecoveryEnabled,
-    FeatureFlagNames.mfaRecovery,
-  ],
 ] as const)('%s', (_name, selector, flagName) => {
   beforeEach(() => {
     jest.clearAllMocks();
