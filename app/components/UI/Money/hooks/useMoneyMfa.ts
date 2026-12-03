@@ -135,10 +135,14 @@ export const useMoneyMfa = () => {
     }
   } else if (migrationStatus === 'migrating') {
     status = 'setting_up';
+  } else if (
+    isFlagEnabled &&
+    migrationStatus === 'failed' &&
+    !isMoneyAccountMfaEnabled
+  ) {
+    status = 'failed';
   } else if (isMoneyAccountMfaEnabled || isMigrated) {
     status = 'enabled';
-  } else if (isFlagEnabled && migrationStatus === 'failed') {
-    status = 'failed';
   } else {
     status = isFlagEnabled ? 'not_set_up' : 'unavailable';
   }
