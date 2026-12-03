@@ -211,7 +211,7 @@ describe('clusterMarkers', () => {
       PILL_SIZE,
     );
     expect(out).toHaveLength(1);
-    expect(out[0].x).toBe(30);
+    expect(out[0].x).toBe(45);
     expect(out[0].highY).toBe(80);
     expect(out[0].markers.map((m) => m.id)).toEqual(['1', '3', '2']);
   });
@@ -227,6 +227,22 @@ describe('clusterMarkers', () => {
     );
     expect(out).toHaveLength(2);
     expect(out[1].x - out[0].x).toBeGreaterThanOrEqual(PILL_SIZE);
+  });
+
+  it('draws each stack on its highest candle, at least one pill apart', () => {
+    const out = clusterMarkers(
+      [
+        { marker: b('1'), x: 0, highY: 100 },
+        { marker: b('2'), x: 19, highY: 50 },
+        { marker: b('3'), x: 30, highY: 80 },
+        { marker: b('4'), x: 40, highY: 40 },
+      ],
+      PILL_SIZE,
+    );
+    expect(out.map((s) => [s.x, s.highY])).toEqual([
+      [19, 50],
+      [40, 40],
+    ]);
   });
 
   it('stacks buys below sells on the same candle', () => {

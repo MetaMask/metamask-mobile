@@ -42,8 +42,9 @@ export interface PillStack {
 }
 
 /**
- * Merges markers whose candles are closer than `minGap` px into one stack,
- * drawn at the cluster's first candle and anchored above its highest candle.
+ * Merges markers whose candles are closer than `minGap` px to the cluster's
+ * highest candle into one stack, drawn on top of that candle. The anchor only
+ * moves right, so consecutive stacks stay at least `minGap` apart.
  */
 export function clusterMarkers(
   items: readonly PlacedMarker[],
@@ -52,22 +53,25 @@ export function clusterMarkers(
   const sorted = [...items].sort((a, b) => a.x - b.x);
   const stacks: PillStack[] = [];
   let cluster: PlacedMarker[] = [];
+  let anchor: PlacedMarker | null = null;
   const flush = () => {
-    if (!cluster.length) return;
+    if (!anchor) return;
     const markers = cluster.map((c) => c.marker);
     stacks.push({
-      x: cluster[0].x,
-      highY: Math.min(...cluster.map((c) => c.highY)),
+      x: anchor.x,
+      highY: anchor.highY,
       markers: [
         ...markers.filter((m) => m.intent !== 'exit'),
         ...markers.filter((m) => m.intent === 'exit'),
       ],
     });
     cluster = [];
+    anchor = null;
   };
   for (const item of sorted) {
-    if (cluster.length && item.x - cluster[0].x >= minGap) flush();
+    if (anchor && item.x - anchor.x >= minGap) flush();
     cluster.push(item);
+    if (!anchor || item.highY < anchor.highY) anchor = item;
   }
   flush();
   return stacks;
