@@ -1,11 +1,8 @@
 import React from 'react';
-import { StyleSheet } from 'react-native';
 import { TextColor } from '@metamask/design-system-react-native';
 import renderWithProvider from '../../../../../../../util/test/renderWithProvider';
-import { mockTheme } from '../../../../../../../util/theme';
 import { strings } from '../../../../../../../../locales/i18n';
 import { createVaultCompositionComponent } from '../../../../__fixtures__/moneyVaultComposition';
-import { getVaultCompositionComponentColor } from '../MoneyVaultCompositionChart/MoneyVaultCompositionChart.utils';
 import MoneyVaultCompositionMarketRow from './MoneyVaultCompositionMarketRow';
 import { MoneyVaultCompositionMarketRowTestIds } from './MoneyVaultCompositionMarketRow.testIds';
 
@@ -20,15 +17,10 @@ describe('MoneyVaultCompositionMarketRow', () => {
     ).toBeOnTheScreen();
   });
 
-  it('renders market, asset, allocation, and estimated APY values', () => {
+  it('renders the resolved market icon', () => {
     const component = createVaultCompositionComponent({
       component_key: 'aave_v3_musd',
-      label: 'Aave mUSD',
       protocol: 'aave_v3',
-      allocation_value_usd: '0.38',
-      allocation_fraction: '0.38',
-      organic_supply_apy: '0.1234',
-      estimated_total_annual_rate: '0.051',
     });
 
     const { getByTestId } = renderWithProvider(
@@ -40,30 +32,9 @@ describe('MoneyVaultCompositionMarketRow', () => {
 
     expect(
       getByTestId(
-        MoneyVaultCompositionMarketRowTestIds.PRIMARY_LABEL(
-          component.component_key,
-        ),
+        MoneyVaultCompositionMarketRowTestIds.ICON(component.component_key),
       ),
-    ).toHaveTextContent('Aave v3 • Monad');
-    expect(
-      getByTestId(
-        MoneyVaultCompositionMarketRowTestIds.SECONDARY_LABEL(
-          component.component_key,
-        ),
-      ),
-    ).toHaveTextContent('MetaMask USD');
-    expect(
-      getByTestId(
-        MoneyVaultCompositionMarketRowTestIds.ALLOCATION(
-          component.component_key,
-        ),
-      ),
-    ).toHaveTextContent('38%');
-    expect(
-      getByTestId(
-        MoneyVaultCompositionMarketRowTestIds.APY(component.component_key),
-      ),
-    ).toHaveTextContent('5.1%');
+    ).toBeOnTheScreen();
   });
 
   it('renders unavailable when estimated APY is null', () => {
@@ -180,34 +151,18 @@ describe('MoneyVaultCompositionMarketRow', () => {
     ).toHaveTextContent('12.4%');
   });
 
-  it('uses the shared chart color and hides the indicator from accessibility', () => {
+  it('marks positive APY as successful text', () => {
     const component = createVaultCompositionComponent({
-      component_key: 'aave_v3_musd',
-      protocol: 'aave_v3',
       estimated_total_annual_rate: '0.051',
     });
 
-    const { getByTestId, UNSAFE_getAllByProps: getAllByProps } =
-      renderWithProvider(
-        <MoneyVaultCompositionMarketRow
-          component={component}
-          networkLabel="Monad"
-        />,
-      );
-    const row = getByTestId(
-      MoneyVaultCompositionMarketRowTestIds.ROW(component.component_key),
+    const { UNSAFE_getAllByProps: getAllByProps } = renderWithProvider(
+      <MoneyVaultCompositionMarketRow
+        component={component}
+        networkLabel="Monad"
+      />,
     );
-    const indicator = getByTestId(
-      MoneyVaultCompositionMarketRowTestIds.INDICATOR(component.component_key),
-    );
-    expect(row.props.accessible).toBe(false);
-    expect(indicator.props.accessible).toBe(false);
-    expect(StyleSheet.flatten(indicator.props.style).backgroundColor).toBe(
-      getVaultCompositionComponentColor(
-        component.component_key,
-        mockTheme.colors,
-      ),
-    );
+
     expect(
       getAllByProps({
         testID: MoneyVaultCompositionMarketRowTestIds.APY(

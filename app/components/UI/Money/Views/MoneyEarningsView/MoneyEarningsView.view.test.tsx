@@ -12,6 +12,7 @@ import Routes from '../../../../../constants/navigation/Routes';
 import Logger from '../../../../../util/Logger';
 import {
   moneyHistoricalEarningsResponse,
+  withNeverParticipatedHistory,
   withRangeOverride,
 } from '../../__fixtures__/moneyInterestHistory';
 import { moneyVaultCompositionResponse } from '../../__fixtures__/moneyVaultComposition';
@@ -30,6 +31,7 @@ import {
 import { getRouteProbeTestId } from '../../../../../../tests/component-view/render';
 import { MoneyEarningsViewTestIds } from './MoneyEarningsView.testIds';
 import { MoneyVaultCompositionChartTestIds } from './components/MoneyVaultCompositionChart/MoneyVaultCompositionChart.testIds';
+import { MoneyVaultCompositionHeroTestIds } from './components/MoneyVaultCompositionHero/MoneyVaultCompositionHero.testIds';
 import { MoneyVaultCompositionMarketRowTestIds } from './components/MoneyVaultCompositionMarketRow/MoneyVaultCompositionMarketRow.testIds';
 import { MoneyVaultCompositionMarketsTableTestIds } from './components/MoneyVaultCompositionMarketsTable/MoneyVaultCompositionMarketsTable.testIds';
 import { AllocationDetailsTestIds } from './components/AllocationDetails/AllocationDetails.testIds';
@@ -257,26 +259,106 @@ describe('MoneyEarningsView', () => {
     ).toHaveTextContent('+$30.00');
   });
 
-  it('shows empty state without a summary when the selected range has no buckets', async () => {
+  it('shows zero earnings and empty state for users who never participated', async () => {
+    setupMoneyEarningsApiMock({
+      response: withNeverParticipatedHistory(moneyHistoricalEarningsResponse),
+    });
+
+    const {
+      findByTestId,
+      getByLabelText,
+      getByTestId,
+      getByText,
+      queryByTestId,
+      queryByText,
+    } = renderMoneyEarningsView();
+
+    await findByTestId(MoneyEarningsViewTestIds.EMPTY);
+    await waitFor(() =>
+      expect(
+        getByTestId(MoneyEarningsViewTestIds.HERO_TOTAL),
+      ).toHaveTextContent('$0.00'),
+    );
+    expect(getByText('Oct 18 – Nov 15')).toBeOnTheScreen();
+    expect(queryByTestId(MoneyEarningsViewTestIds.ERROR)).not.toBeOnTheScreen();
+    expect(
+      queryByTestId(MoneyEarningsViewTestIds.SUMMARY),
+    ).not.toBeOnTheScreen();
+
+    fireEvent.press(getByLabelText(strings('money.earnings.range_1w')));
+
+    await waitFor(() => expect(getByText('Nov 15')).toBeOnTheScreen());
+    expect(getByTestId(MoneyEarningsViewTestIds.HERO_TOTAL)).toHaveTextContent(
+      '$0.00',
+    );
+    expect(queryByText('Oct 18 – Nov 15')).not.toBeOnTheScreen();
+  });
+
+  it('shows zero earnings and empty state for available zero ranges', async () => {
     const response = withRangeOverride(
-      moneyHistoricalEarningsResponse,
-      '30d',
+      withRangeOverride(moneyHistoricalEarningsResponse, '30d', (range) => ({
+        ...range,
+        buckets: range.buckets.map((bucket) => ({
+          ...bucket,
+          availability: {
+            earnings: 'available',
+            usd_pricing: 'available',
+          },
+          unavailable_reasons: [],
+          interest_earned_musd_assets: '0',
+          interest_earned_usd: '0',
+          musd_price_usd: '1',
+          price_as_of: bucket.start,
+          price_source: 'metamask_price_api',
+        })),
+        totals: {
+          interest_earned_musd_assets: '0',
+          interest_earned_usd: '0',
+        },
+      })),
+      '7d',
       (range) => ({
         ...range,
-        buckets: [],
+        buckets: range.buckets.map((bucket) => ({
+          ...bucket,
+          interest_earned_musd_assets: '0',
+          interest_earned_usd: '0',
+        })),
         totals: {
-          ...range.totals,
+          interest_earned_musd_assets: '0',
           interest_earned_usd: '0',
         },
       }),
     );
     setupMoneyEarningsApiMock({ response });
 
-    const { findByTestId, queryByTestId } = renderMoneyEarningsView();
+    const {
+      findByTestId,
+      getByLabelText,
+      getByTestId,
+      getByText,
+      queryByTestId,
+      queryByText,
+    } = renderMoneyEarningsView();
 
+    await findByTestId(MoneyEarningsViewTestIds.EMPTY);
+    await waitFor(() =>
+      expect(
+        getByTestId(MoneyEarningsViewTestIds.HERO_TOTAL),
+      ).toHaveTextContent('$0.00'),
+    );
+    expect(getByText('Oct 18 – Nov 15')).toBeOnTheScreen();
     expect(
-      await findByTestId(MoneyEarningsViewTestIds.EMPTY),
-    ).toBeOnTheScreen();
+      queryByTestId(MoneyEarningsViewTestIds.SUMMARY),
+    ).not.toBeOnTheScreen();
+
+    fireEvent.press(getByLabelText(strings('money.earnings.range_1w')));
+
+    await waitFor(() => expect(getByText('Nov 15')).toBeOnTheScreen());
+    expect(getByTestId(MoneyEarningsViewTestIds.HERO_TOTAL)).toHaveTextContent(
+      '$0.00',
+    );
+    expect(queryByText('Oct 18 – Nov 15')).not.toBeOnTheScreen();
     expect(
       queryByTestId(MoneyEarningsViewTestIds.SUMMARY),
     ).not.toBeOnTheScreen();
@@ -811,15 +893,27 @@ describe('MoneyEarningsView', () => {
         getByTestId(MoneyEarningsViewTestIds.ALLOCATION_PANEL),
       ).toBeOnTheScreen();
       expect(
-        getByTestId(MoneyVaultCompositionChartTestIds.CENTER_PERCENTAGE),
-      ).toHaveTextContent('60%');
+        getByTestId(MoneyVaultCompositionHeroTestIds.VALUE),
+      ).toHaveTextContent('100%');
+      expect(
+        getByText(
+          strings('money.earnings.vault_composition_positions_other', {
+            count: 2,
+          }),
+        ),
+      ).toBeOnTheScreen();
+      act(() => {
+        getByTestId(MoneyVaultCompositionChartTestIds.BAR).props.onLayout({
+          nativeEvent: { layout: { width: 342, height: 198 } },
+        });
+      });
       expect(
         getByTestId(
-          MoneyVaultCompositionChartTestIds.WEDGE('direct_idle_usdc'),
+          MoneyVaultCompositionChartTestIds.SEGMENT('direct_idle_usdc'),
         ),
       ).toBeOnTheScreen();
       expect(
-        getByTestId(MoneyVaultCompositionChartTestIds.WEDGE('aave_v3_musd')),
+        getByTestId(MoneyVaultCompositionChartTestIds.SEGMENT('aave_v3_musd')),
       ).toBeOnTheScreen();
 
       expect(
@@ -896,14 +990,64 @@ describe('MoneyEarningsView', () => {
       ).toBeOnTheScreen();
     });
 
-    it('opens the Allocation tab from the allocation route parameter', async () => {
-      const { findByTestId, queryByTestId } = renderMoneyEarningsView({
-        initialParams: { activeTab: 'allocation' },
+    it('updates the allocation hero while a segment is held and resets it on release', async () => {
+      const { findByTestId, getByTestId, getByText } =
+        await renderOnAllocationTab();
+      await findByTestId(MoneyVaultCompositionChartTestIds.CHART);
+
+      act(() => {
+        getByTestId(MoneyVaultCompositionChartTestIds.BAR).props.onLayout({
+          nativeEvent: { layout: { width: 342, height: 198 } },
+        });
+      });
+      await waitFor(() =>
+        expect(
+          getByTestId(
+            MoneyVaultCompositionChartTestIds.SEGMENT('direct_idle_usdc'),
+          ),
+        ).toBeOnTheScreen(),
+      );
+      const touch = createChartGestureEvent(250);
+
+      act(() => {
+        getByTestId(
+          MoneyVaultCompositionChartTestIds.BAR,
+        ).props.onResponderGrant(touch, {});
       });
 
       expect(
+        getByTestId(MoneyVaultCompositionHeroTestIds.VALUE),
+      ).toHaveTextContent('40%');
+      expect(getByText('Cash reserve • USDC')).toBeOnTheScreen();
+
+      act(() => {
+        getByTestId(
+          MoneyVaultCompositionChartTestIds.BAR,
+        ).props.onResponderRelease(touch, {});
+      });
+
+      expect(
+        getByTestId(MoneyVaultCompositionHeroTestIds.VALUE),
+      ).toHaveTextContent('100%');
+    });
+
+    it('opens the Allocation tab from the allocation route parameter', async () => {
+      const { findByTestId, getByTestId, queryByTestId } =
+        renderMoneyEarningsView({
+          initialParams: { activeTab: 'allocation' },
+        });
+
+      expect(
+        getByTestId(MoneyVaultCompositionChartTestIds.LOADING),
+      ).toBeOnTheScreen();
+      expect(
         await findByTestId(MoneyVaultCompositionChartTestIds.CHART),
       ).toBeOnTheScreen();
+      await waitFor(() =>
+        expect(
+          getByTestId(MoneyVaultCompositionHeroTestIds.VALUE),
+        ).toHaveTextContent('100%'),
+      );
       expect(
         queryByTestId(MoneyEarningsViewTestIds.EARNINGS_PANEL),
       ).not.toBeOnTheScreen();
@@ -917,8 +1061,14 @@ describe('MoneyEarningsView', () => {
         getByTestId(MoneyVaultCompositionChartTestIds.LOADING),
       ).toBeOnTheScreen();
       expect(
+        getByTestId(MoneyVaultCompositionHeroTestIds.VALUE_SKELETON),
+      ).toBeOnTheScreen();
+      expect(
+        getByTestId(MoneyVaultCompositionHeroTestIds.SUPPORTING_TEXT_SKELETON),
+      ).toBeOnTheScreen();
+      expect(
         getAllByTestId(MoneyVaultCompositionMarketRowTestIds.LOADING),
-      ).toHaveLength(3);
+      ).toHaveLength(4);
       expect(
         await findByTestId(MoneyVaultCompositionChartTestIds.CHART),
       ).toBeOnTheScreen();

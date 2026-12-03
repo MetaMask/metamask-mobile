@@ -193,6 +193,46 @@ export const createInterestHistoryResponse = ({
 
 export const moneyHistoricalEarningsResponse = createInterestHistoryResponse();
 
+/**
+ * Marks every range and bucket as occurring before earnings participation.
+ *
+ * @param response - Canonical interest history response to override.
+ * @returns A response representing an account that has never earned yield.
+ */
+export const withNeverParticipatedHistory = (
+  response: InterestHistoryResponse,
+): InterestHistoryResponse => ({
+  ...response,
+  ranges: response.ranges.map((range) => ({
+    ...range,
+    period_status: 'not_applicable',
+    availability: {
+      earnings: 'not_applicable',
+      usd_pricing: 'not_applicable',
+    },
+    unavailable_reasons: ['before_user_earnings_inception'],
+    totals: {
+      interest_earned_musd_assets: null,
+      interest_earned_usd: null,
+    },
+    buckets: range.buckets.map((bucket) => ({
+      ...bucket,
+      period_status: 'not_applicable',
+      availability: {
+        earnings: 'not_applicable',
+        usd_pricing: 'not_applicable',
+      },
+      unavailable_reasons: ['before_user_earnings_inception'],
+      interest_earned_musd_assets: null,
+      interest_earned_usd: null,
+      musd_price_usd: null,
+      price_as_of: null,
+      price_source: null,
+      by_vault: [],
+    })),
+  })),
+});
+
 export const withRangeOverride = (
   response: InterestHistoryResponse,
   rangeKey: InterestHistoryRangeKey,
