@@ -45,11 +45,8 @@ const normalizeHostname = (hostname: string): string =>
   hostname.toLowerCase().replace(/\.$/, '');
 
 const isValidHttpsAuthority = (url: string): boolean => {
-  if (url.includes('\\')) {
-    return false;
-  }
   const authority = HTTPS_AUTHORITY_PATTERN.exec(url)?.[1];
-  if (!authority) {
+  if (!authority || url.includes('\\')) {
     return false;
   }
   return !authority.includes('@');

@@ -38,16 +38,12 @@ export function useOpenLink(): {
       setIsOpening(true);
 
       const { closeSheet, ...openOptions } = options;
-      const onSheetDismissed = closeSheet
-        ? () => {
-            if (isMountedRef.current) {
-              closeSheet();
-            }
-          }
-        : undefined;
-
       try {
-        return await runOpenLink(url, openOptions, onSheetDismissed);
+        return await runOpenLink(url, openOptions, () => {
+          if (isMountedRef.current) {
+            closeSheet?.();
+          }
+        });
       } finally {
         isInFlightRef.current = false;
         if (isMountedRef.current) {
