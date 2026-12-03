@@ -126,17 +126,19 @@ describe('getSessionCapabilities', () => {
   });
 
   describe('sessionCapabilities', () => {
-    it('computes capabilities for the address and chains in the background', async () => {
+    it('computes capabilities for the address and chains', async () => {
       mockGetCapabilities.mockResolvedValue({
         '0x1': { atomic: { status: 'supported' } },
       });
 
-      await expect(
-        sessionCapabilities.getCapabilities({
-          address: SELECTED_ADDRESS,
-          chainIds: ['0x1'],
-        }),
-      ).rejects.toThrow('Session capabilities are not ready yet');
+      const result = await sessionCapabilities.getCapabilities({
+        address: SELECTED_ADDRESS,
+        chainIds: ['0x1'],
+      });
+
+      expect(result).toStrictEqual({
+        '0x1': { atomic: { status: 'supported' } },
+      });
 
       expect(mockGetCapabilities).toHaveBeenCalledWith(
         expect.any(Object),
