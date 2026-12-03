@@ -15,8 +15,10 @@ interface ApprovalRequest {
 type CallAction = (action: string, ...params: unknown[]) => unknown;
 
 /**
- * Checks the approval request shape the locked path relies on. Only a request
- * that requires verification is answered with the locked token.
+ * Checks the approval request shape the locked path relies on. The locked
+ * recovery reads send both read-only and verified approvals, and the locked
+ * verification token is the bearer for either, so `requireVerification` is not
+ * checked here.
  *
  * @param value - The first parameter of the approval call.
  * @returns Whether `value` is a locked-eligible approval request.
@@ -27,9 +29,7 @@ function isLockedApprovalRequest(value: unknown): value is ApprovalRequest {
   }
   const request = value as ApprovalRequest;
   return (
-    typeof request.requestHash === 'string' &&
-    Array.isArray(request.audiences) &&
-    request.requireVerification === true
+    typeof request.requestHash === 'string' && Array.isArray(request.audiences)
   );
 }
 

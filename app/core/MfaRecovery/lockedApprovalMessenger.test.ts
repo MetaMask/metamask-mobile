@@ -114,7 +114,64 @@ describe('withLockedApprovalFallback', () => {
     expect(requestLockedApproval).not.toHaveBeenCalled();
   });
 
-  it('rejects an approval that does not require verification, without calling the approval', async () => {
+  it('answers a read-only approval that does not require verification with the locked token', async () => {
+    jest
+      .mocked(lockedVerificationScope.current)
+      .mockReturnValue('verification-token');
+    jest.mocked(requestLockedApproval).mockResolvedValue({
+      approval: 'approval-jwt',
+      expiresIn: 300,
+      identifiers: [],
+    });
+    const { target, call } = createTarget();
+    const messenger = wrapMessenger(target);
+
+    await expect(
+      messenger.call(APPROVAL, {
+        requestHash: '0xdef',
+        audiences: ['toprf-audience'],
+        requireVerification: false,
+        includeIdentifiers: true,
+      }),
+    ).resolves.toStrictEqual({
+      approval: 'approval-jwt',
+      expiresIn: 300,
+      identifiers: [],
+    });
+
+    expect(requestLockedApproval).toHaveBeenCalledWith({
+      accessToken: 'verification-token',
+      requestHash: '0xdef',
+      audiences: ['toprf-audience'],
+      includeIdentifiers: true,
+    });
+    expect(call).not.toHaveBeenCalled();
+  });
+
+  it('answers an approval without requireVerification with the locked token', async () => {
+    jest
+      .mocked(lockedVerificationScope.current)
+      .mockReturnValue('verification-token');
+    jest.mocked(requestLockedApproval).mockResolvedValue({
+      approval: 'approval-jwt',
+      expiresIn: 300,
+    });
+    const { target } = createTarget();
+    const messenger = wrapMessenger(target);
+
+    await expect(
+      messenger.call(APPROVAL, {
+        requestHash: '0xabc',
+        audiences: ['a'],
+      }),
+    ).resolves.toStrictEqual({ approval: 'approval-jwt', expiresIn: 300 });
+
+    expect(requestLockedApproval).toHaveBeenCalledWith(
+      expect.objectContaining({ includeIdentifiers: false }),
+    );
+  });
+
+  it('rejects an approval request without a string requestHash, without calling the approval', async () => {
     jest
       .mocked(lockedVerificationScope.current)
       .mockReturnValue('verification-token');
@@ -122,7 +179,22 @@ describe('withLockedApprovalFallback', () => {
     const messenger = wrapMessenger(target);
 
     await expect(
-      messenger.call(APPROVAL, { ...REQUEST, requireVerification: false }),
+      messenger.call(APPROVAL, { audiences: ['a'], requireVerification: true }),
+    ).rejects.toThrow('Invalid locked approval request');
+
+    expect(requestLockedApproval).not.toHaveBeenCalled();
+    expect(call).not.toHaveBeenCalled();
+  });
+
+  it('rejects an approval request without an audiences array, without calling the approval', async () => {
+    jest
+      .mocked(lockedVerificationScope.current)
+      .mockReturnValue('verification-token');
+    const { target, call } = createTarget();
+    const messenger = wrapMessenger(target);
+
+    await expect(
+      messenger.call(APPROVAL, { requestHash: '0xabc' }),
     ).rejects.toThrow('Invalid locked approval request');
 
     expect(requestLockedApproval).not.toHaveBeenCalled();
