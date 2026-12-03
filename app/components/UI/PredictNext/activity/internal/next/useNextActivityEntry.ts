@@ -9,8 +9,9 @@ export interface NextActivityEntryResult {
 
 /**
  * Finds a canonical Activity entry by its id in the Venue's Activity pages.
- * The Activity list reads the same query, so an entry opened from the list is
- * already cached. The id is opaque and matched exactly.
+ * `usePredictActivityDetailsItem` calls this when the shared Activity source
+ * has no row, then maps the entry once. Trade details render that item and
+ * do not call this. The id is opaque and matched exactly.
  *
  * @param venueId - The Venue the entry belongs to, or `undefined` to skip.
  * @param id - The canonical entry id, or `undefined` to skip.

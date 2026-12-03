@@ -10,7 +10,8 @@ const NO_VENUE = '' as PredictVenueId;
 
 /**
  * The Venue's canonical Activity query, shared by the Activity list and the
- * details lookup. Runs only for a Venue, so the legacy branch reads nothing.
+ * details item resolver. Trade details render the mapped item and do not read
+ * this again. Runs only for a Venue, so the legacy branch reads nothing.
  *
  * @param venueId - The active next Venue, or `undefined` to stay idle.
  * @param enabled - Whether to read.
