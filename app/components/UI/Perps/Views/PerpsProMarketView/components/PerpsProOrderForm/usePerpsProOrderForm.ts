@@ -207,6 +207,17 @@ const SCALE_VALIDATION_MAX_ATTEMPTS = 2;
 const CHASE_VALIDATION_MAX_ATTEMPTS = 2;
 const occupiesChasePlacementSlot = (order: Pick<ChaseOrder, 'status'>) =>
   CHASE_RETAINED_STATUSES.has(order.status);
+function chaseSubmissionChangedMessage(
+  accountChanged: boolean,
+  routeChanged: boolean,
+) {
+  if (accountChanged)
+    return strings('perps.order.validation.chase_account_changed');
+  if (routeChanged)
+    return strings('perps.order.validation.chase_route_changed');
+  return strings('perps.order.validation.chase_details_changed');
+}
+
 type ScaleOrderValidationCode =
   | 'prices_required'
   | 'size_required'
@@ -2808,16 +2819,25 @@ export const usePerpsProOrderForm = ({
     [isCrossMarginAvailableForMarket, navigation, track],
   );
 
-  const handlePlaceOrder = async (
-    expectedState: string,
-    expectedSelectedAddress: string,
-    isChaseSubmission: boolean,
-    expectedChaseProviderId: PerpsProviderType | null,
-    expectedNetwork: typeof network,
-    expectedLifecycleGeneration: number,
-    expectedComplianceState: string,
-    isDraftRetired: () => boolean,
-  ) => {
+  const handlePlaceOrder = async ({
+    expectedState,
+    expectedSelectedAddress,
+    isChaseSubmission,
+    expectedChaseProviderId,
+    expectedNetwork,
+    expectedLifecycleGeneration,
+    expectedComplianceState,
+    isDraftRetired,
+  }: {
+    expectedState: string;
+    expectedSelectedAddress: string;
+    isChaseSubmission: boolean;
+    expectedChaseProviderId: PerpsProviderType | null;
+    expectedNetwork: typeof network;
+    expectedLifecycleGeneration: number;
+    expectedComplianceState: string;
+    isDraftRetired: () => boolean;
+  }) => {
     if (isSubmittingRef.current || isMarginModeLockPendingRef.current) {
       return;
     }
@@ -2849,12 +2869,9 @@ export const usePerpsProOrderForm = ({
       );
     const reportChaseSubmissionChanged = () =>
       reportValidationFailure(
-        strings(
-          selectedAddressRef.current !== expectedSelectedAddress
-            ? 'perps.order.validation.chase_account_changed'
-            : hasChaseRouteChanged()
-              ? 'perps.order.validation.chase_route_changed'
-              : 'perps.order.validation.chase_details_changed',
+        chaseSubmissionChangedMessage(
+          selectedAddressRef.current !== expectedSelectedAddress,
+          hasChaseRouteChanged(),
         ),
       );
     const isCurrentLifecycle = () =>
@@ -4860,13 +4877,10 @@ export const usePerpsProOrderForm = ({
           if (isChaseSubmission) {
             showToast(
               PerpsToastOptions.formValidation.orderForm.validationError(
-                strings(
-                  selectedAddressRef.current !== expectedSelectedAddress
-                    ? 'perps.order.validation.chase_account_changed'
-                    : chaseProviderIdRef.current !== expectedChaseProviderId ||
-                        networkRef.current !== expectedNetwork
-                      ? 'perps.order.validation.chase_route_changed'
-                      : 'perps.order.validation.chase_details_changed',
+                chaseSubmissionChangedMessage(
+                  selectedAddressRef.current !== expectedSelectedAddress,
+                  chaseProviderIdRef.current !== expectedChaseProviderId ||
+                    networkRef.current !== expectedNetwork,
                 ),
               ),
             );
@@ -4928,16 +4942,16 @@ export const usePerpsProOrderForm = ({
         }
         // Re-read pricing, blockers and validateNow from the same committed
         // render. A quote tick is not an edit to the user's order intent.
-        await handlePlaceOrderRef.current(
-          expectedSubmissionState,
+        await handlePlaceOrderRef.current({
+          expectedState: expectedSubmissionState,
           expectedSelectedAddress,
           isChaseSubmission,
           expectedChaseProviderId,
           expectedNetwork,
           expectedLifecycleGeneration,
           expectedComplianceState,
-          decision.isRetired,
-        );
+          isDraftRetired: decision.isRetired,
+        });
       });
     } finally {
       if (locksScalePlacement) {
