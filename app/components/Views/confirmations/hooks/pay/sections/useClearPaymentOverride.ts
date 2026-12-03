@@ -4,11 +4,7 @@ import { hasTransactionType } from '@metamask/transaction-controller';
 
 import Engine from '../../../../../../core/Engine';
 import { RootState } from '../../../../../../reducers';
-import {
-  selectPaymentOverrideByTransactionId,
-  selectTransactionPayIsMaxAmountByTransactionId,
-} from '../../../../../../selectors/transactionPayController';
-import { isPremiumDepositCandidate } from '../../../../../UI/Money/utils/moneyAccountPremiumDeposit';
+import { selectPaymentOverrideByTransactionId } from '../../../../../../selectors/transactionPayController';
 import { MONEY_ACCOUNT_DEPOSIT_TYPES } from '../../../constants/confirmations';
 import { useTransactionMetadataRequest } from '../../transactions/useTransactionMetadataRequest';
 
@@ -17,10 +13,9 @@ import { useTransactionMetadataRequest } from '../../transactions/useTransaction
  * Call from every non-money-account section's press handler so that
  * switching away from money account correctly resets the override.
  *
- * `atomic` is re-derived rather than blindly cleared: a max-amount Money
- * Account deposit sets `atomic: false` independently of the pay-with
- * selection (via `useTransactionCustomAmount`'s `setIsMax`), so it must survive
- * a payment-method switch while `isMaxAmount` remains on.
+ * `atomic` is left alone for Money Account deposits: the override never sets
+ * it for them, and `useTransactionCustomAmount` owns their max and premium
+ * rules. Re-selecting the current pay token does not re-run that hook.
  */
 export function useClearPaymentOverride() {
   const transactionMeta = useTransactionMetadataRequest();
@@ -28,20 +23,9 @@ export function useClearPaymentOverride() {
   const paymentOverride = useSelector((state: RootState) =>
     selectPaymentOverrideByTransactionId(state, transactionId),
   );
-  const isMaxAmount = useSelector((state: RootState) =>
-    selectTransactionPayIsMaxAmountByTransactionId(state, transactionId),
-  );
   const isMoneyAccountDeposit = hasTransactionType(
     transactionMeta,
     MONEY_ACCOUNT_DEPOSIT_TYPES,
-  );
-
-  const isPremiumDeposit = useSelector((state: RootState) =>
-    Boolean(
-      transactionMeta &&
-        hasTransactionType(transactionMeta, MONEY_ACCOUNT_DEPOSIT_TYPES) &&
-        isPremiumDepositCandidate(state, transactionMeta.chainId),
-    ),
   );
 
   return useCallback(() => {
@@ -51,18 +35,11 @@ export function useClearPaymentOverride() {
         (config) => {
           config.paymentOverride = undefined;
           config.refundTo = undefined;
-          config.atomic =
-            isPremiumDeposit || (isMoneyAccountDeposit && isMaxAmount)
-              ? false
-              : undefined;
+          if (!isMoneyAccountDeposit) {
+            config.atomic = undefined;
+          }
         },
       );
     }
-  }, [
-    isMaxAmount,
-    isMoneyAccountDeposit,
-    isPremiumDeposit,
-    paymentOverride,
-    transactionId,
-  ]);
+  }, [isMoneyAccountDeposit, paymentOverride, transactionId]);
 }
