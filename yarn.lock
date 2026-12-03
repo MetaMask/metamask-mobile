@@ -12411,18 +12411,18 @@ __metadata:
   linkType: hard
 
 "@metamask/social-controllers@npm:^3.24.0":
-  version: 3.24.0
-  resolution: "@metamask/social-controllers@npm:3.24.0"
+  version: 3.24.1
+  resolution: "@metamask/social-controllers@npm:3.24.1"
   dependencies:
     "@metamask/base-controller": "npm:^10.1.0"
     "@metamask/base-data-service": "npm:^2.1.0"
     "@metamask/controller-utils": "npm:^13.0.0"
-    "@metamask/core-backend": "npm:^14.1.0"
+    "@metamask/core-backend": "npm:^15.0.0"
     "@metamask/messenger": "npm:^3.0.0"
     "@metamask/profile-sync-controller": "npm:^36.1.2"
     "@metamask/superstruct": "npm:^3.4.1"
     "@metamask/utils": "npm:^12.0.2"
-  checksum: 10/8a43cb2cca4a354cbeef559abab25a4c5ac107512ce44e084040e3d84e19d8cf0ecdbfc6a60c301ad9937809d4385621480f2e78bb9d83db99bd65ed7b3306ee
+  checksum: 10/b90077058c8f0412e5b829dd5b3d312d8a270d9824d21d725b3fd59f4ead95360acc920f1517c9fdf80def6cdb0b7af7220963450a01dcf882c377763c20f68e
   languageName: node
   linkType: hard
 
