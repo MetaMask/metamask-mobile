@@ -23,7 +23,8 @@ export function getFillMarkers(fills: readonly OrderFill[]): TradeMarker[] {
     }
   }
   return [...firstFillByOrder.entries()].map(([key, fill]) => {
-    const isBuy = fill.side === 'buy';
+    // REST fills say 'buy' / 'sell'; HyperLiquid live fills keep the raw 'B' / 'A'.
+    const isBuy = fill.side === 'buy' || fill.side === 'B';
     return {
       id: key,
       time: fill.timestamp,
