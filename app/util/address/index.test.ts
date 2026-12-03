@@ -17,7 +17,6 @@ import {
   getKeyringByAddress,
   getLabelTextByAddress,
   isSnapAccount,
-  isMpcMoneyAccount,
   toFormattedAddress,
   isHDOrFirstPartySnapAccount,
   renderAccountName,
@@ -650,32 +649,6 @@ describe('isSnapAccount,', () => {
     expect(
       isSnapAccount('0xD5955C0d639D99699Bfd7Ec54d9FaFEe40e4D278'),
     ).toBeFalsy();
-  });
-});
-
-describe('isMpcMoneyAccount', () => {
-  const mpcAddress = '0x1111111111111111111111111111111111111111';
-  const { keyrings } =
-    jest.requireMock('../../core/Engine').context.KeyringController.state;
-
-  beforeAll(() => {
-    keyrings.push({
-      type: KeyringTypes.mpcMoney,
-      accounts: [mpcAddress],
-      metadata: { id: 'mpc', name: '' },
-    });
-  });
-
-  afterAll(() => {
-    keyrings.pop();
-  });
-
-  it('returns true for an account in the Money MPC keyring', () => {
-    expect(isMpcMoneyAccount(mpcAddress)).toBe(true);
-  });
-
-  it('returns false for an account in another keyring', () => {
-    expect(isMpcMoneyAccount(mockSnapAddress1)).toBe(false);
   });
 });
 

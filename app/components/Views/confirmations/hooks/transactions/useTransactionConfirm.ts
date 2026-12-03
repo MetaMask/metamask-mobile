@@ -11,10 +11,7 @@ import {
   hasTransactionType,
 } from '@metamask/transaction-controller';
 import { useNetworkEnablement } from '../../../../hooks/useNetworkEnablement/useNetworkEnablement';
-import {
-  isHardwareAccount,
-  isMpcMoneyAccount,
-} from '../../../../../util/address';
+import { isHardwareAccount } from '../../../../../util/address';
 import { useParams } from '../../../../../util/navigation/navUtils';
 import { useNavigateToPerpsHome } from '../../../../UI/Perps/utils/perpsModeSwitch';
 import {
@@ -37,8 +34,6 @@ import { cloneDeep } from 'lodash';
 import { useTransactionPayQuotes } from '../pay/useTransactionPayData';
 import { navigateToActivityAfterConfirmation } from '../../../../../util/navigation/navigateToActivityAfterConfirmation';
 import { useFiatConfirm } from '../pay/useFiatConfirm';
-import { useIsMoneyAccountPaymentOverride } from '../pay/useIsMoneyAccountPaymentOverride';
-import { selectPrimaryMoneyAccount } from '../../../../../selectors/moneyAccountController';
 import { useHandleHwSend } from '../../../../UI/HardwareWallet/Swaps/useHandleHwSend';
 import { useTransactionPayingAccount } from './useTransactionPayingAccount';
 
@@ -94,17 +89,8 @@ export function useTransactionConfirm() {
   // confirmation waiting to drive the awaiting UI and surface errors.
   const isPayerHardwareWallet = isHardwareAccount(payingAccount ?? '');
 
-  // MPC signs only after 2-step verification, so the confirmation waits for it.
-  const primaryMoneyAccount = useSelector(selectPrimaryMoneyAccount);
-  const isMoneyAccountPayment = useIsMoneyAccountPaymentOverride();
-  const isMpcMoneyAccountTransaction =
-    isMpcMoneyAccount(transactionMetadata?.txParams?.from ?? '') ||
-    (isMoneyAccountPayment &&
-      isMpcMoneyAccount(primaryMoneyAccount?.address ?? ''));
-
   const waitForResult =
     isPayerHardwareWallet ||
-    isMpcMoneyAccountTransaction ||
     (!isSmartTransaction && !quotes?.length && !selectedGasFeeToken);
 
   const handleSmartTransaction = useCallback(
