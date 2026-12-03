@@ -105,6 +105,24 @@ export function getMarkedIdentifierLoginErrorCategory(
     : undefined;
 }
 
+/** Substring for an unexpected empty provider login result (not a user cancel). */
+export const EMPTY_SOCIAL_LOGIN_RESULT_MARKER = 'login returned no result';
+
+/**
+ * True when the provider login returned no result. Analytics treat this as a
+ * failure; Onboarding should not show the oauth error sheet.
+ *
+ * @param error - The thrown login error.
+ * @returns Whether this is the empty-result failure.
+ */
+export function isUnexpectedEmptySocialLoginResult(error: unknown): boolean {
+  return (
+    error instanceof OAuthError &&
+    error.code === OAuthErrorType.LoginError &&
+    error.message.includes(EMPTY_SOCIAL_LOGIN_RESULT_MARKER)
+  );
+}
+
 /**
  * Classifies failures from the key-bound identifier login step
  * (`authenticateIdentifier`) in {@link OAuthService.handleOAuthLogin}. Provider

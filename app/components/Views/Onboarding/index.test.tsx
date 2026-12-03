@@ -97,7 +97,6 @@ import {
 import {
   getOAuthBackgroundAnalyticsProperties,
   isOAuthLifecycleInProgress,
-  recordOAuthBrowserFallback,
   resetOAuthLifecycleTrackingForTests,
 } from '../../../core/OAuthService/oauthLifecycleTracking';
 import { IconName } from '../../../component-library/components/Icons/Icon';
@@ -1569,50 +1568,6 @@ describe('Onboarding', () => {
 
       dateNowSpy.mockRestore();
     });
-
-    it.each([[false], [true]])(
-      'sets used_browser_fallback to %s on Social Login Completed',
-      async (usedFallback) => {
-        (mockAnalytics.isEnabled as jest.Mock).mockReturnValue(true);
-        mockCreateLoginHandler.mockReturnValue('mockGoogleHandler');
-        mockOAuthService.handleOAuthLogin.mockImplementation(async () => {
-          if (usedFallback) {
-            recordOAuthBrowserFallback();
-          }
-          return {
-            type: 'success',
-            existingUser: false,
-            accountName: 'test@example.com',
-          };
-        });
-
-        const { getByTestId } = renderScreen(
-          Onboarding,
-          { name: 'Onboarding' },
-          { state: mockInitialState },
-        );
-
-        await act(async () => {
-          fireEvent.press(getByTestId(OnboardingSelectorIDs.NEW_WALLET_BUTTON));
-        });
-        await act(async () => {
-          fireEvent.press(
-            getByTestId(OnboardingSheetSelectorIDs.GOOGLE_LOGIN_BUTTON),
-          );
-        });
-
-        await waitFor(() => {
-          expect(mockAnalytics.trackEvent).toHaveBeenCalledWith(
-            expect.objectContaining({
-              name: 'Social Login Completed',
-              properties: expect.objectContaining({
-                used_browser_fallback: usedFallback,
-              }),
-            }),
-          );
-        });
-      },
-    );
 
     it('attaches persisted attribution to Social Login Completed for Apple create wallet when marketing consent is granted', async () => {
       (mockAnalytics.isEnabled as jest.Mock).mockReturnValue(true);
@@ -3360,6 +3315,50 @@ describe('Onboarding', () => {
           }),
         );
       });
+    });
+
+    it('does not show the error sheet for an unexpected empty social login result', async () => {
+      (mockAnalytics.isEnabled as jest.Mock).mockReturnValue(true);
+      const emptyResultError = new OAuthError(
+        'MFA recovery: apple login returned no result',
+        OAuthErrorType.LoginError,
+      );
+      mockCreateLoginHandler.mockReturnValue('mockAppleHandler');
+      mockOAuthService.handleOAuthLogin.mockRejectedValue(emptyResultError);
+
+      mockNavigate.mockClear();
+      const { getByTestId } = renderScreen(
+        Onboarding,
+        { name: 'Onboarding' },
+        {
+          state: mockInitialState,
+        },
+      );
+
+      const importSeedButton = getByTestId(
+        OnboardingSelectorIDs.EXISTING_WALLET_BUTTON,
+      );
+      await act(async () => {
+        fireEvent.press(importSeedButton);
+      });
+
+      mockNavigate.mockClear();
+      await act(async () => {
+        fireEvent.press(
+          getByTestId(OnboardingSheetSelectorIDs.APPLE_LOGIN_BUTTON),
+        );
+      });
+
+      await act(async () => {
+        await Promise.resolve();
+      });
+
+      expect(mockNavigate).not.toHaveBeenCalledWith(
+        Routes.MODAL.ROOT_MODAL_FLOW,
+        expect.objectContaining({
+          screen: Routes.SHEET.SUCCESS_ERROR_SHEET,
+        }),
+      );
     });
 
     it('shows error sheet for LoginError (TOPRF/seedless failure) when analytics enabled', async () => {

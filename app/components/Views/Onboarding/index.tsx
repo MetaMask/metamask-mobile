@@ -91,6 +91,7 @@ import { OAuthError, OAuthErrorType } from '../../../core/OAuthService/error';
 import { createLoginHandler } from '../../../core/OAuthService/OAuthLoginHandlers';
 import {
   isPreOAuthSocialLoginFailure,
+  isUnexpectedEmptySocialLoginResult,
   shouldAttemptAndroidGoogleBrowserFallback,
   trackSocialLoginFailed,
 } from '../../../core/OAuthService/socialLoginAnalytics';
@@ -815,6 +816,11 @@ const Onboarding = () => {
           ) {
             handleOAuthLoginError(error, socialConnectionType, true);
           }
+          endSocialLoginAttemptTrace(false, 'social_login_failed');
+          return;
+        }
+        if (isUnexpectedEmptySocialLoginResult(error)) {
+          handleOAuthLoginError(error, socialConnectionType, false);
           endSocialLoginAttemptTrace(false, 'social_login_failed');
           return;
         }

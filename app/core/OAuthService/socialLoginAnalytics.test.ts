@@ -12,6 +12,7 @@ import {
   getIdentifierLoginErrorCategory,
   getMarkedIdentifierLoginErrorCategory,
   isPreOAuthSocialLoginFailure,
+  isUnexpectedEmptySocialLoginResult,
   markIdentifierLoginErrorCategory,
   shouldAttemptAndroidGoogleBrowserFallback,
   trackSocialLoginFailed,
@@ -145,6 +146,30 @@ describe('socialLoginAnalytics', () => {
     it('returns undefined for non-Error values', () => {
       expect(getMarkedIdentifierLoginErrorCategory('boom')).toBeUndefined();
       expect(getMarkedIdentifierLoginErrorCategory(undefined)).toBeUndefined();
+    });
+  });
+
+  describe('isUnexpectedEmptySocialLoginResult', () => {
+    it('returns true for LoginError with the empty-result marker', () => {
+      expect(
+        isUnexpectedEmptySocialLoginResult(
+          new OAuthError(
+            'MFA recovery: apple login returned no result',
+            OAuthErrorType.LoginError,
+          ),
+        ),
+      ).toBe(true);
+    });
+
+    it('returns false for other LoginErrors', () => {
+      expect(
+        isUnexpectedEmptySocialLoginResult(
+          new OAuthError(
+            'SeedlessOnboardingController - Authentication error',
+            OAuthErrorType.LoginError,
+          ),
+        ),
+      ).toBe(false);
     });
   });
 

@@ -27,6 +27,7 @@ import {
   TraceOperation,
 } from '../../../../../util/trace';
 import {
+  EMPTY_SOCIAL_LOGIN_RESULT_MARKER,
   markIdentifierLoginErrorCategory,
   shouldAttemptAndroidGoogleBrowserFallback,
 } from '../../../../OAuthService/socialLoginAnalytics';
@@ -204,10 +205,11 @@ export const loginWithNonceAndSeedlessAuthViaHandlers: LoginWithNonceAndSeedless
       result = await handler.login(nonce);
     }
     if (!result) {
-      // Cancel/dismiss throws; a missing result is unexpected — treat as login error.
+      // Cancel/dismiss throws; a missing result is unexpected. LoginError so
+      // analytics record Social Login Failed;
       throw markIdentifierLoginErrorCategory(
         new OAuthError(
-          `MFA recovery: ${authConnection} login returned no result`,
+          `MFA recovery: ${authConnection} ${EMPTY_SOCIAL_LOGIN_RESULT_MARKER}`,
           OAuthErrorType.LoginError,
         ),
         'provider_login',
