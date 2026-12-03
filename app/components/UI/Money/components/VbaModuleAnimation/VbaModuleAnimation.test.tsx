@@ -225,6 +225,35 @@ describe('VbaModuleAnimation', () => {
       expect(getByTestId(VbaModuleAnimationTestIds.PARALLAX)).toBeOnTheScreen();
     });
 
+    it('keeps the tilt artboard instead of the Intro when focus is lost after the handoff', async () => {
+      const { getByTestId, queryByTestId, rerender } =
+        renderAnimation('banner');
+      await advance(VBA_MODULE_INTRO_DURATION_MS);
+      await advance(HANDOFF_MS);
+
+      mockIsFocused = false;
+      rerender(<VbaModuleAnimation mode="banner" fallback={FALLBACK} />);
+      await advance(HANDOFF_MS);
+
+      expect(getByTestId(VbaModuleAnimationTestIds.PARALLAX)).toBeOnTheScreen();
+      expect(
+        queryByTestId(VbaModuleAnimationTestIds.INTRO),
+      ).not.toBeOnTheScreen();
+    });
+
+    it('stops the tilt sensor when focus is lost after the handoff', async () => {
+      const { rerender } = renderAnimation('banner');
+      await advance(VBA_MODULE_INTRO_DURATION_MS);
+      await advance(HANDOFF_MS);
+
+      mockIsFocused = false;
+      rerender(<VbaModuleAnimation mode="banner" fallback={FALLBACK} />);
+
+      expect(lastTiltOptions()).toEqual(
+        expect.objectContaining({ enabled: false }),
+      );
+    });
+
     it('keeps the Intro on screen when the tilt artboard errors', async () => {
       const { getByTestId, queryByTestId } = renderAnimation('banner');
       await advance(VBA_MODULE_INTRO_DURATION_MS);
@@ -275,6 +304,32 @@ describe('VbaModuleAnimation', () => {
       expect(
         queryByTestId(VbaModuleAnimationTestIds.INTRO),
       ).not.toBeOnTheScreen();
+    });
+
+    it('shows the static art when the Intro preparation fails', async () => {
+      const { getByTestId, queryByTestId } = renderAnimation('banner');
+      const [introMethods] = __getUseRiveViewMethods();
+      introMethods.awaitViewReady.mockRejectedValueOnce(new Error('not ready'));
+
+      await advance(VBA_MODULE_INTRO_DURATION_MS);
+
+      expect(getByTestId(VbaModuleAnimationTestIds.FALLBACK)).toBeOnTheScreen();
+      expect(
+        queryByTestId(VbaModuleAnimationTestIds.INTRO),
+      ).not.toBeOnTheScreen();
+      expect(
+        queryByTestId(VbaModuleAnimationTestIds.PARALLAX),
+      ).not.toBeOnTheScreen();
+    });
+
+    it('does not fire the Intro trigger when the Intro preparation fails', async () => {
+      renderAnimation('splash');
+      const [introMethods] = __getUseRiveViewMethods();
+      introMethods.play.mockRejectedValueOnce(new Error('play failed'));
+
+      await advance(VBA_MODULE_INTRO_REVEAL_DELAY_MS);
+
+      expect(__mockRiveTriggerPropertyFire).not.toHaveBeenCalled();
     });
 
     it('shows the static art when the Intro view reports an error', async () => {
