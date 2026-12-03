@@ -41097,6 +41097,26 @@ __metadata:
   languageName: node
   linkType: hard
 
+"node-gyp@npm:11.4.2":
+  version: 11.4.2
+  resolution: "node-gyp@npm:11.4.2"
+  dependencies:
+    env-paths: "npm:^2.2.0"
+    exponential-backoff: "npm:^3.1.1"
+    graceful-fs: "npm:^4.2.6"
+    make-fetch-happen: "npm:^14.0.3"
+    nopt: "npm:^8.0.0"
+    proc-log: "npm:^5.0.0"
+    semver: "npm:^7.3.5"
+    tar: "npm:^7.4.3"
+    tinyglobby: "npm:^0.2.12"
+    which: "npm:^5.0.0"
+  bin:
+    node-gyp: bin/node-gyp.js
+  checksum: 10/de0fdd1a23d27976974f2480b1c5a2954180050f4d7d682b2fcd36a7c996100981fc37ba0c893d02471ccf1730240f73c3073a6a9397c5eb3bb7578ca82808ed
+  languageName: node
+  linkType: hard
+
 "node-gyp@npm:^10.0.0":
   version: 10.1.0
   resolution: "node-gyp@npm:10.1.0"
@@ -41117,9 +41137,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"node-gyp@npm:latest":
+"node-gyp@patch:node-gyp@npm%3A11.4.2#~/.yarn/patches/node-gyp-npm-11.4.2-f9d5b0b5a3.patch":
   version: 11.4.2
-  resolution: "node-gyp@npm:11.4.2"
+  resolution: "node-gyp@patch:node-gyp@npm%3A11.4.2#~/.yarn/patches/node-gyp-npm-11.4.2-f9d5b0b5a3.patch::version=11.4.2&hash=4e4bfd"
   dependencies:
     env-paths: "npm:^2.2.0"
     exponential-backoff: "npm:^3.1.1"
@@ -41133,7 +41153,7 @@ __metadata:
     which: "npm:^5.0.0"
   bin:
     node-gyp: bin/node-gyp.js
-  checksum: 10/de0fdd1a23d27976974f2480b1c5a2954180050f4d7d682b2fcd36a7c996100981fc37ba0c893d02471ccf1730240f73c3073a6a9397c5eb3bb7578ca82808ed
+  checksum: 10/568fceb02230a2eddf9f2e99f529a02d0dbeaa6b9adb72aa2b6b488a126c8c60743418d542985f53f2b4c0b1ab1871d460e8c03e82a6d535822973b04808fcc3
   languageName: node
   linkType: hard
 
@@ -49989,6 +50009,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"tar@npm:^8.0.2":
+  version: 8.0.3
+  resolution: "tar@npm:8.0.3"
+  checksum: 10/55c098ab9bc2786c7488f1075a071c3b11b7e44aef2ad70247dfd6bb1c04542f78415084c8a07b2b595c481cfde3951bdd027701861816c3bf16dc7278eeee6e
+  languageName: node
+  linkType: hard
+
 "tcp-port-used@npm:^1.0.2":
   version: 1.0.2
   resolution: "tcp-port-used@npm:1.0.2"
@@ -50088,8 +50115,8 @@ __metadata:
   linkType: hard
 
 "terser@npm:^5.10.0, terser@npm:^5.15.0, terser@npm:^5.15.1, terser@npm:^5.31.1, terser@npm:^5.51.0":
-  version: 5.51.2
-  resolution: "terser@npm:5.51.2"
+  version: 5.51.4
+  resolution: "terser@npm:5.51.4"
   dependencies:
     "@jridgewell/source-map": "npm:^0.3.3"
     acorn: "npm:^8.15.0"
@@ -50097,7 +50124,7 @@ __metadata:
     source-map-support: "npm:~0.5.20"
   bin:
     terser: bin/terser
-  checksum: 10/1cb6f4189eba6406ef3aad5356ce1441bfe5ab419b5e66a1054db254fd92ce881d6c4718097621044c777922282640397104fb22e651974245bbabd5e138f3d9
+  checksum: 10/d6460ed13339687abb2eee7caac30b1b446dde984692fc5dfee7d0eeb69d15aca23e8611bd35184016c508cd5be8e566ef8da45669b35132fbef7e78a2adcab1
   languageName: node
   linkType: hard
 
