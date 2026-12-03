@@ -7061,6 +7061,8 @@
     },
     "ma_picker_title": "Moving average",
     "fills_toggle": "Fills",
+    "fill_buy_label": "B",
+    "fill_sell_label": "S",
     "done": "Done",
     "no_chart_data": {
       "title": "No chart data",

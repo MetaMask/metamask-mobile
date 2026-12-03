@@ -7,7 +7,9 @@ import {
   PILL_STEP,
   __resetFillPillsForTests,
   clusterMarkers,
-  findContainingBarIndex,
+  attachFillPillSync,
+  barIndexForFill,
+  wakeFillPills,
   setFillPillMarkers,
 } from '../fillPills';
 import {
@@ -45,25 +47,25 @@ const marker = (
   label: intent === 'enter' ? 'B' : 'S',
 });
 
-describe('findContainingBarIndex', () => {
+describe('barIndexForFill', () => {
   it('returns the candle that contains the time, not the nearest open', () => {
-    expect(findContainingBarIndex(bars, 60_000)).toBe(0);
-    expect(findContainingBarIndex(bars, 119_000)).toBe(0);
-    expect(findContainingBarIndex(bars, 121_000)).toBe(1);
+    expect(barIndexForFill(bars, 60_000)).toBe(0);
+    expect(barIndexForFill(bars, 119_000)).toBe(0);
+    expect(barIndexForFill(bars, 121_000)).toBe(1);
   });
 
   it('ignores times before the first loaded candle', () => {
-    expect(findContainingBarIndex(bars, 59_000)).toBe(-1);
+    expect(barIndexForFill(bars, 59_000)).toBe(-1);
   });
 
   it('ignores times after the last candle has ended', () => {
-    expect(findContainingBarIndex(bars, 239_000)).toBe(2);
-    expect(findContainingBarIndex(bars, 240_000)).toBe(-1);
+    expect(barIndexForFill(bars, 239_000)).toBe(2);
+    expect(barIndexForFill(bars, 240_000)).toBe(-1);
   });
 
   it('returns -1 for an empty series or a non-finite time', () => {
-    expect(findContainingBarIndex([], 1)).toBe(-1);
-    expect(findContainingBarIndex(bars, Infinity)).toBe(-1);
+    expect(barIndexForFill([], 1)).toBe(-1);
+    expect(barIndexForFill(bars, Infinity)).toBe(-1);
   });
 });
 
@@ -130,10 +132,14 @@ describe('fill pill overlay', () => {
     expect(pills.map((p) => p.style.color)).toEqual(['black', 'yellow']);
     // High 80 of 0-100 on a 200px pane is y = 40.
     const bottomTop = 40 - 4 - PILL_SIZE;
-    expect(pills[0].style.top).toBe(`${bottomTop}px`);
-    expect(pills[1].style.top).toBe(`${bottomTop - PILL_STEP}px`);
     // Bar 2 of 3: x = 240 - (0 + 0 + 0.5) * 80 - 80 = 120, centred on the candle.
-    expect(pills[0].style.left).toBe(`${120 - PILL_SIZE / 2}px`);
+    const left = 120 - PILL_SIZE / 2;
+    expect(pills[0].style.transform).toBe(
+      `translate(${left}px,${bottomTop}px)`,
+    );
+    expect(pills[1].style.transform).toBe(
+      `translate(${left}px,${bottomTop - PILL_STEP}px)`,
+    );
     expect(Number(pills[0].style.zIndex)).toBeGreaterThan(
       Number(pills[1].style.zIndex),
     );
@@ -143,15 +149,16 @@ describe('fill pill overlay', () => {
     setFillPillMarkers([marker('b', 120_000, 'enter')]);
     frames.shift()?.(0);
     const pillTop = () =>
-      document.querySelector<HTMLDivElement>('#fill-pill-layer > div')?.style
-        .top;
-    expect(pillTop()).toBe(`${40 - 4 - PILL_SIZE}px`);
+      document
+        .querySelector<HTMLDivElement>('#fill-pill-layer > div')
+        ?.style.transform.split(',')[1];
+    expect(pillTop()).toBe(`${40 - 4 - PILL_SIZE}px)`);
 
     setOhlcvData(bars.map((bar) => ({ ...bar, high: 50 })));
     frames.shift()?.(0);
 
     // High 50 of 0-100 on a 200px pane is y = 100.
-    expect(pillTop()).toBe(`${100 - 4 - PILL_SIZE}px`);
+    expect(pillTop()).toBe(`${100 - 4 - PILL_SIZE}px)`);
   });
 
   it('draws nothing for fills older than the loaded history', () => {
@@ -173,6 +180,92 @@ describe('fill pill overlay', () => {
     frames.shift()?.(0);
 
     expect(reportErrorToRN).toHaveBeenCalledTimes(1);
+  });
+
+  it('reuses pill elements across frames', () => {
+    setFillPillMarkers([marker('b', 120_000, 'enter')]);
+    frames.shift()?.(0);
+    const first = document.querySelector('#fill-pill-layer > div');
+
+    frames.shift()?.(0);
+
+    expect(document.querySelector('#fill-pill-layer > div')).toBe(first);
+    expect(document.querySelectorAll('#fill-pill-layer > div')).toHaveLength(1);
+  });
+
+  it('hides pills whose candle is not in the loaded range', () => {
+    setFillPillMarkers([marker('b', 120_000, 'enter')]);
+    frames.shift()?.(0);
+    const pill = document.querySelector<HTMLDivElement>(
+      '#fill-pill-layer > div',
+    );
+    expect(pill?.style.display).toBe('');
+
+    setOhlcvData(bars.slice(2));
+    frames.shift()?.(0);
+
+    expect(pill?.style.display).toBe('none');
+  });
+
+  it('stops the frame loop once it has settled and restarts on wake', () => {
+    const now = jest.spyOn(Date, 'now').mockReturnValue(1_000);
+    setFillPillMarkers([marker('b', 120_000, 'enter')]);
+    frames.shift()?.(0);
+    expect(frames).toHaveLength(1);
+
+    now.mockReturnValue(1_000 + 10_000);
+    frames.shift()?.(0);
+    expect(frames).toHaveLength(0);
+
+    wakeFillPills();
+    expect(frames).toHaveLength(1);
+  });
+
+  it('wakes on pan, zoom and touch signals from the chart', () => {
+    const handlers: Record<string, () => void> = {};
+    const sub = (name: string) => ({
+      subscribe: (_scope: unknown, cb: () => void) => {
+        handlers[name] = cb;
+      },
+    });
+    const chart = {
+      onVisibleRangeChanged: () => sub('range'),
+      onDataLoaded: () => sub('data'),
+      getTimeScale: () => ({
+        barSpacingChanged: () => sub('zoom'),
+        rightOffsetChanged: () => sub('pan'),
+      }),
+    };
+    const widget = {
+      subscribe: (name: string, cb: () => void) => {
+        handlers[name] = cb;
+      },
+    };
+    const now = jest.spyOn(Date, 'now').mockReturnValue(1_000);
+    setFillPillMarkers([marker('b', 120_000, 'enter')]);
+    attachFillPillSync(
+      widget as unknown as TVChartingLibraryWidget,
+      chart as never,
+    );
+
+    expect(Object.keys(handlers).sort()).toEqual(
+      [
+        'data',
+        'mouse_down',
+        'mouse_up',
+        'pan',
+        'panes_height_changed',
+        'range',
+        'zoom',
+      ].sort(),
+    );
+
+    // While a finger is down the loop keeps running past the settle time.
+    handlers.mouse_down();
+    now.mockReturnValue(1_000 + 10_000);
+    frames.shift()?.(0);
+    expect(frames).toHaveLength(1);
+    handlers.mouse_up();
   });
 
   it('removes the layer when the markers are cleared', () => {

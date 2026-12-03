@@ -1,4 +1,5 @@
 import type { OrderFill } from '@metamask/perps-controller';
+import { strings } from '../../../../../locales/i18n';
 import type { TradeMarker } from '../../Charts/AdvancedChart/AdvancedChart.types';
 
 const isLiquidation = (fill: OrderFill): boolean =>
@@ -29,7 +30,11 @@ export function getFillMarkers(fills: readonly OrderFill[]): TradeMarker[] {
       id: key,
       time: fill.timestamp,
       intent: isBuy ? 'enter' : 'exit',
-      label: isBuy ? 'B' : 'S',
+      label: strings(
+        isBuy
+          ? 'asset_overview.fill_buy_label'
+          : 'asset_overview.fill_sell_label',
+      ),
     };
   });
 }

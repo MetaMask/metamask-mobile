@@ -21,6 +21,7 @@ import {
   applyThemeColors,
   flushPendingTheme,
   initThemeFromConfig,
+  subscribeTheme,
 } from '../widget/theme';
 import { customDatafeed } from '../widget/datafeed';
 import { advancedChartPriceFormatterFactory } from '../widget/priceFormatter';
@@ -56,6 +57,10 @@ import {
   registerVolumeThemeSync,
 } from '../features/volume';
 import { registerTradeMarkerOverlay } from '../overlays/tradeMarkers';
+import {
+  attachFillPillSync,
+  wakeFillPills,
+} from '../overlays/tradeMarkers/fillPills';
 import { registerTradeMarkerPulseHandler } from '../overlays/tradeMarkers/animation';
 import { attachMarkerHitTest } from '../overlays/tradeMarkers/markerHitTest';
 import { registerFocusTimeOverlay } from '../overlays/focusTime';
@@ -145,6 +150,7 @@ export function bootstrap(): ChartConfig {
   });
 
   registerTradeMarkerOverlay();
+  subscribeTheme(wakeFillPills);
   registerTradeMarkerPulseHandler();
   registerFocusTimeOverlay();
   registerPositionLinesOverlay();
@@ -196,6 +202,7 @@ export function bootstrap(): ChartConfig {
               attachMarkerHitTest(widget, chart);
               attachVisibleRangeListeners(chart);
               attachAvatarMarkerSync(widget, chart);
+              attachFillPillSync(widget, chart);
               chart
                 .selection()
                 .onChanged()
